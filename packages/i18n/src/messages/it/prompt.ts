@@ -25,6 +25,7 @@ export const messages = {
   "prompt.approval.agentWorkspace": "Workspace dell'agente",
   "prompt.approval.allow": "Consenti",
   "prompt.approval.alwaysAllow": "Consenti ogni volta",
+  "prompt.approval.allowForRequest": "Consenti per questa richiesta",
   "prompt.approval.deny": "Rifiuta",
   "prompt.approval.cut":
     "Questa scheda mostra solo l’inizio della richiesta, quindi offre solo Rifiuta. Se Consenti non appare a breve, aggiorna OpenBot sul server.",

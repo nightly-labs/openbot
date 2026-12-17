@@ -26,6 +26,11 @@ export const messages = {
   "startup.newerDataLoopBody":
     "גרסה חדשה יותר של OpenBot שמרה את הנתונים שלך, והגרסה הזו ({version}) אינה יכולה לפתוח אותם. OpenBot {loopVersion} נעצר לפני שנפתח כמה פעמים ברצף, ולכן הוא לא יותקן שוב.\n\nיש להתקין גרסה חדשה יותר מ-{loopVersion} כשתהיה זמינה. לקבלת עזרה, יש לפתוח את המדריך.\n\nהנתונים המקומיים שלך לא אופסו ולא נדרסו.",
   "startup.newerDataReleases": "הצגת הגרסאות",
+  "startup.windowBlockedTitle": "OpenBot לא הצליח לפתוח את החלון שלו",
+  "startup.windowBlockedBody":
+    "כנראה שתוכנת אבטחה במחשב הזה עצרה את החלון של OpenBot. יש להתקין את הגרסה האחרונה של OpenBot ולהפעיל אותו שוב. אם OpenBot עדיין לא נפתח, יש להוסיף את OpenBot.exe כאפליקציה מהימנה בתוכנת האבטחה. לבקרת אפליקציות חכמה באבטחת Windows אין הגדרה לכך.\n\nהנתונים המקומיים שלך לא אופסו ולא נדרסו.",
+  "startup.windowBlockedUpdatingBody":
+    "כנראה שתוכנת אבטחה במחשב הזה עצרה את החלון של OpenBot. OpenBot מתקין את הגרסה האחרונה ואז נפתח מחדש.\n\nהנתונים המקומיים שלך לא אופסו ולא נדרסו.",
   "startup.recoveryWindowTitle": "שחזור OpenBot",
   "startup.recoveryTitle": "OpenBot לא נפתח",
   "startup.recoveryBody": {

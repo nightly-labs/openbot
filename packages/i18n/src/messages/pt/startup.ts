@@ -26,6 +26,11 @@ export const messages = {
   "startup.newerDataLoopBody":
     "Uma versão mais recente do OpenBot salvou seus dados, e esta versão ({version}) não consegue abri-los. O OpenBot {loopVersion} parou antes de abrir várias vezes seguidas, então ele não será instalado de novo.\n\nInstale uma versão mais recente que a {loopVersion} quando houver uma disponível. Para obter ajuda, abra o guia.\n\nSeus dados locais não foram redefinidos nem substituídos.",
   "startup.newerDataReleases": "Ver versões",
+  "startup.windowBlockedTitle": "O OpenBot não conseguiu abrir a janela",
+  "startup.windowBlockedBody":
+    "Um software de segurança neste computador provavelmente parou a janela do OpenBot. Instale a versão mais recente do OpenBot e abra-o de novo. Se o OpenBot ainda não abrir, adicione o OpenBot.exe como aplicativo confiável no seu software de segurança. O Controle Inteligente de Aplicativos da Segurança do Windows não tem uma configuração para isso.\n\nSeus dados locais não foram redefinidos nem substituídos.",
+  "startup.windowBlockedUpdatingBody":
+    "Um software de segurança neste computador provavelmente parou a janela do OpenBot. O OpenBot instala a versão mais recente e depois abre de novo.\n\nSeus dados locais não foram redefinidos nem substituídos.",
   "startup.recoveryWindowTitle": "Recuperação do OpenBot",
   "startup.recoveryTitle": "O OpenBot não abriu",
   "startup.recoveryBody": {

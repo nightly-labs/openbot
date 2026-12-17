@@ -715,6 +715,7 @@ export const messages = {
   "mobile.chat.approval.report.send": "إرسال إلى فريق OpenBot",
   "mobile.chat.approval.report.phoneAdds": "يضيف هذا الهاتف إلى البلاغ:",
   "mobile.chat.approval.allow": "سماح",
+  "mobile.chat.approval.allowForRequest": "السماح لهذا الطلب",
   "mobile.chat.approval.deny": "رفض",
   "mobile.chat.approval.reconnect": "اتصل بـ {server} للإجابة عن هذا الطلب.",
   "mobile.chat.approval.sendFailed": "تعذّر إرسال قرارك. حاول مرة أخرى.",

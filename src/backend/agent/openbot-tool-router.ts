@@ -254,6 +254,7 @@ import {
 import type { DrainScheduler } from "./drain-scheduler";
 import {
   type AgentEmail,
+  type AgentEmailLinks,
   AgentEmailTools,
   EMAIL_AUTO_SEND_AFTER_MS,
   EMAIL_SEND_ACTION_ID,
@@ -650,6 +651,7 @@ export interface OpenBotToolRouterOptions {
   crm?: (() => CrmHandle | null) | undefined;
   crmAgentVisibleToMembers?: ((agentId: string) => boolean) | undefined;
   email?: (() => AgentEmail | null) | undefined;
+  emailLinks?: (() => AgentEmailLinks | null) | undefined;
   personCanAdminister?: ((personId: string) => boolean) | undefined;
   mcpServerOwners?: McpServerOwnerHooks | undefined;
   apiKeys?: AgentApiKeys | null | undefined;
@@ -860,7 +862,7 @@ export class OpenBotToolRouter {
     this.#agentFolders = options.agentFolders ?? (() => null);
     this.#crm = options.crm ?? (() => null);
     this.#crmAgentVisibleToMembers = options.crmAgentVisibleToMembers ?? (() => true);
-    this.#email = new AgentEmailTools(options.email ?? (() => null));
+    this.#email = new AgentEmailTools(options.email ?? (() => null), options.emailLinks);
     this.#personCanAdminister = options.personCanAdminister ?? (() => true);
     this.#mcpServerOwners = options.mcpServerOwners ?? null;
     this.#apiKeys = options.apiKeys ?? null;
@@ -1407,18 +1409,23 @@ export class OpenBotToolRouter {
     const computerUse = found.config.id === COMPUTER_USE_MCP_SERVER_ID;
     if (computerUse && client.relaysMcpServer?.(params.threadId, found.config) !== true) return null;
     const decision = yield* this.#attention
-      .awaitToolApproval(client, request, {
-        requestId: request.id,
-        agentId,
-        threadId: this.#conversation.publicThreadId(agentId, params.threadId),
-        turnId: params.turnId,
-        kind: "permissions",
-        command: null,
-        cwd: null,
-        reason: sourceText("status.agent.mcpToolCall", { tool: found.tool, name: found.config.name }),
-        grantRoot: null,
-        permissions: null,
-      })
+      .awaitToolApproval(
+        client,
+        request,
+        {
+          requestId: request.id,
+          agentId,
+          threadId: this.#conversation.publicThreadId(agentId, params.threadId),
+          turnId: params.turnId,
+          kind: "permissions",
+          command: null,
+          cwd: null,
+          reason: sourceText("status.agent.mcpToolCall", { tool: found.tool, name: found.config.name }),
+          grantRoot: null,
+          permissions: null,
+        },
+        { appTool: [found.config.id, found.tool].join("\u0000") },
+      )
       .pipe(Effect.catch(() => Effect.succeed("cancel" as const)));
     if (decision !== "accept") return openBotToolFailure(sourceText("error.agent.mcpToolDeclined"));
     const relayed =

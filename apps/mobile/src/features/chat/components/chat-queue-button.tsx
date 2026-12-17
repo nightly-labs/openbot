@@ -1,5 +1,5 @@
 import { providerDisplayName } from "@openbot/contracts/agent-providers";
-import type { QueueDelivery } from "@openbot/contracts/ipc";
+import { type QueueDelivery, queuedMessageRunsInNewThread } from "@openbot/contracts/ipc";
 import { GlassView } from "expo-glass-effect";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
@@ -215,7 +215,7 @@ function ChatQueueCard({
           >
             <Pencil color={foreground} size={18} />
           </CardAction>
-          {queue.canRunAsThread ? (
+          {queue.canRunAsThread && next && queuedMessageRunsInNewThread(next) ? (
             <CardAction
               accessibilityLabel={t("mobile.chat.queue.runNextInNewThread")}
               disabled={locked || editedElsewhere || Boolean(locks?.heldForEdit)}

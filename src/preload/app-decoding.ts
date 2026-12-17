@@ -20,6 +20,7 @@ import {
   type CustomServerCheckoutResult,
   parseCustomServerCheckoutResult,
 } from "@openbot/contracts/custom-server-plans";
+import { type EmailLink, emailLinkFromParts } from "@openbot/contracts/email-links";
 import {
   type HostedServerCatalog,
   type HostedServerList,
@@ -780,6 +781,12 @@ export function decodePendingListing(value: unknown): string | null {
 
 export function decodePendingAgentTemplate(value: unknown): string | null {
   return typeof value === "string" && isAgentTemplateId(value) ? value : null;
+}
+
+export function decodePendingEmailLink(value: unknown): EmailLink | null {
+  if (!isDynamicRecord(value) || !isString(value.serverId) || !isString(value.accountId) || !isString(value.messageId))
+    return null;
+  return emailLinkFromParts(value.serverId, value.accountId, value.messageId);
 }
 
 export function decodePendingMarketplaceListing(value: unknown): MarketplaceListingLink | null {

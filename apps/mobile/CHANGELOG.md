@@ -7,7 +7,133 @@ the [root changelog](../../CHANGELOG.md).
 
 ## [Unreleased]
 
-## [1.4.17] - In review
+## [1.4.17.1] - 2026-12-17 (iOS)
+
+### Added
+
+- In the thought steps of a turn that ran while the app was open, a failed tool step has "Show error", which shows the error that the tool sent back.
+
+### Changed
+
+- The Meta Ads listing explains what to do if Facebook shows “App inactive”.
+- On a server that you do not own, the credits bar in the server drawer shows only the credits of that server. Before, it also showed your own credits. On your own server, it still shows your credits and the credits of the server.
+
+### Fixed
+
+- A stopped task list in a chat now shows its usual title as soon as the agent starts on your next
+  message. Before, it said "Stopped" while the agent already worked on that message, until the agent
+  showed its first step or reply.
+- A chat message that the server did not accept now shows the reason under "Not sent", for example
+  that the provider of the agent is not downloaded on that server. Before, the reason showed only
+  when you touched and held the message.
+- Server settings > Transfer > Import no longer stops with an out-of-memory error for a large
+  transfer file. The app now sends the file in small parts, and a file can be up to 2 GB,
+  as on a computer.
+- The Live Activity no longer shows "Approve" and "Deny" again for a request that was already
+  decided when you open the app. Before, it showed the old request until the phone was connected
+  again, and a tap on it showed "This approval is no longer active". Now a tap on a request that is
+  closed only opens its chat.
+- A chat image that you save to Photos or to the gallery now keeps the name of the attachment. Before,
+  it got a name such as `1796790752542-download.jpg` or `0 (1).jpg`.
+- In a long thread, scrolling to the top now loads the older messages, back to the start of the
+  thread. Before, a thread showed only its newest 100 records. The steps of an older turn in a thread
+  also load now.
+- The phone app now lets you pin more than 16 chats, the same as the desktop app.
+- Show a chart, diagram or page block in the chat when an agent writes it before it uses a tool.
+  Before, the phone showed such a block from OpenCode, Gemini, Grok and other ACP agents only in the
+  agent's steps.
+- A workflow run that waits for your approval now shows the question one time, in the card with
+  Decline and Approve. Before, the step showed the same question two times.
+- "Mark unread" in the menu of an agent now marks only the newest agent reply unread, as on the
+  desktop. Before, it marked the full chat history unread, so the badge showed the count of all
+  messages.
+- When you come back to the app while an agent works, the agent's picture in the chat activity line
+  no longer goes blank for a moment.
+- In the message box, when you press Return on an empty item of a numbered list to leave the list,
+  the items below it now keep their numbers in order. Before, the numbers after the empty line
+  skipped one, for example 1, 3, 4.
+- The arrow that jumps to the newest message no longer flashes when you close the keyboard at the
+  end of a chat, or blinks for a moment while a reply arrives.
+- A chat message shows a table on the phone when the table has an indent or comes directly after an
+  HTML line, as on the computer. This applies to agent replies and to your own messages. Before, the
+  phone showed the table as lines of `|` text or as code.
+- Agent replies and thinking steps in the chat no longer show web source markers such as
+  "citeturn5view0". Before, a Codex reply that used web sources showed these markers as text between
+  the paragraphs.
+- The last-message line in the chat list, the chat preview that opens on a long press, and the last
+  reply on the watch and the widgets no longer show web source markers such as "citeturn5view0".
+  Before, they showed these markers after a Codex reply that used web sources.
+- On iPhone, dictation in a chat now tries once more with Apple's speech recognition when the speech
+  service on the phone stops before it hears you. Before, dictation stopped at once and showed
+  "Speech recognition needs a network connection", also when the phone was online. If the second
+  try also fails, the message now says "Speech recognition failed. Try again."
+- In an agent chat, a form that the agent still waits for no longer shows "Form expired" when a newer
+  form comes. It shows "Answer form", so you can answer each open form and the agent can continue.
+  The newest form opens first. The choices that you made in a form stay when you go to another form
+  and come back.
+- Send waits for the microphone to start. If you go back while OpenBot finishes a dictated
+  message, the chat stays open until it accepts the message. Before, going back could cancel the send.
+- Long thinking steps with many tags open faster. The phone shows up to 8,192 characters for
+  each step. The full message stays in the chat history.
+- On iPhone, the message box is empty after you send a message. Before, iOS autocorrect could put
+  the sent text back in the box, and the next message sent it again.
+- A chat with many pictures scrolls smoothly again. A stack of pictures now keeps only the cards
+  near the top in memory, so the phone no longer loads every picture of each stack.
+- An earlier Tasks card in a chat no longer shows a spinner after the agent finished the job. When
+  you open the chat again, the card now shows its final state.
+- Show tables, headings and lists in a plan on the plan approval card. Before, the card showed the
+  Markdown marks of a plan as raw text, such as `|---|`. A long plan shows its start, with Show all.
+- On Android, the icon before a link in a chat reply no longer shows on a different line or covers
+  the link text when the paragraph wraps. On Android, a link in a chat reply now shows only its
+  underlined name.
+- When you create an agent and its AI provider is not set up on the server, the app now shows a clear
+  message that names the provider. Owners and admins get an Open Providers button to set it up;
+  other members are told to ask the server owner. Before, the only sign was a small red line at the
+  bottom of the form.
+- Plan limits shows each connected provider account again, also when the server could not read the
+  usage of the account. The account has a gray ring and the text "Could not read usage" or "No usage
+  reading", and it shows after the accounts with a reading. Before, the account was not in the list.
+- Plan limits no longer shows a reset time that has already passed. Before, a Gemini row could show,
+  for example, "Resets 7:00 p.m." at 7:47 p.m.
+- In an agent thread, touch and hold on a message now shows "Select text", as in the main chat, so you
+  can select and copy a part of the message.
+- With Message color set to Custom color, your messages use the chat color of your account. A color
+  that you set on the desktop or the web shows on the phone, and a color that you select on the phone
+  shows on your other devices and to the people on your servers. Before, the phone kept its own color.
+- The Vault saves a card when you type the expiry year with two digits, for example `27`. Before,
+  the app refused the card with "Enter a valid expiry month and year."
+- Server settings > Providers: **Sign in again** on the primary account of a provider now opens the
+  provider's sign-in. Before, it showed "This account is not on this computer".
+- When you send a message while the keyboard is open, the chat moves your message to its place
+  once while the keyboard closes. Before, the message jumped up, down and up again.
+- The Signal server row in Server settings no longer appears late. Until the server answers, it
+  shows as unavailable with 0 ms.
+- "Waiting for replies" shows a teammate's question only one time. Before, when an agent sent a
+  follow-up to a teammate that waited for your answer, the list showed the question twice.
+- The card that asks you to confirm before an agent sends a Gmail email now shows its title, labels
+  and buttons in the app language. Before, they were always in English.
+- With the sort "Unread in a group", unread chats in a folder now also go to the "Unread" group
+  below "Needs you".
+- A thread opens at its first unread message also when that message is older than the newest page,
+  as the main agent chat does. A linked or pinned message in an older page opens the same way.
+- A thread shows the arrow that goes to the newest message when you scroll up.
+- A thread that you open again does not play the messages it catches up on as new arrivals, and it
+  shows "Checking for new messages" while it catches up.
+- A thread does not mark new messages read while you scroll up to read older messages.
+- Show a Vault login whose website holds several addresses separated by commas by the name of its
+  first web address. Before, the name was a wrong host, such as `example.com,androidapp`.
+- On Android, Share location now also asks the phone's own location service when Google Play services finds no location, so phones where other apps find the location can share it with an agent.
+- When a channel task stops, for example because the lead's model reached its usage limit, the
+  channel chat now shows a card with Resume, Reassign and Cancel task, as on the desktop. Before,
+  the chat showed only the message, and the actions were only in the "Actions needed" menu.
+- When the provider of an agent sends no update for 1 minute, the chat shows "Waiting for" and the provider name, and a warning, as on desktop.
+- In the Natural response style, the phone chat again shows the progress note that a Claude agent writes before it thinks, when the agent then writes another note and continues its work. Before, the note showed only in the steps of the reply. A note just before the final answer stays in the steps.
+- When you add or change an agent, Provider has a "Custom" choice for the models of your custom providers, as on the desktop. Before, these models were hidden in the long OpenCode or Pi list. Only owners and admins who can manage providers see it.
+- Supertonic 3 has no Norwegian voice. It now reads a Norwegian reply with its Danish voice, the
+  nearest one, and no longer changes between Danish and Swedish in the same reply.
+- Long chats: a reply streams with less lag. Before, each new word made the app check the text of every earlier reply and thinking step again.
+
+## [1.4.17] - 2026-12-17 (iOS)
 
 ### Added
 

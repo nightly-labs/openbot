@@ -26,6 +26,11 @@ export const messages = {
   "startup.newerDataLoopBody":
     "Una versione più recente di OpenBot ha salvato i tuoi dati e questa versione ({version}) non può aprirli. OpenBot {loopVersion} si è fermato prima di aprirsi più volte di seguito, quindi non viene installato di nuovo.\n\nInstalla una versione più recente di {loopVersion} quando sarà disponibile. Per ricevere aiuto, apri la guida.\n\nI tuoi dati locali non sono stati reimpostati né sovrascritti.",
   "startup.newerDataReleases": "Mostra versioni",
+  "startup.windowBlockedTitle": "OpenBot non è riuscito ad aprire la sua finestra",
+  "startup.windowBlockedBody":
+    "Probabilmente un software di sicurezza su questo computer ha fermato la finestra di OpenBot. Installa l’ultima versione di OpenBot, poi avvialo di nuovo. Se OpenBot ancora non si apre, aggiungi OpenBot.exe come applicazione attendibile nel tuo software di sicurezza. Il Controllo intelligente delle app di Sicurezza di Windows non ha un’impostazione per questo.\n\nI tuoi dati locali non sono stati reimpostati né sovrascritti.",
+  "startup.windowBlockedUpdatingBody":
+    "Probabilmente un software di sicurezza su questo computer ha fermato la finestra di OpenBot. OpenBot installa l’ultima versione e poi si riapre.\n\nI tuoi dati locali non sono stati reimpostati né sovrascritti.",
   "startup.recoveryWindowTitle": "Ripristino di OpenBot",
   "startup.recoveryTitle": "OpenBot non si è aperto",
   "startup.recoveryBody": {
