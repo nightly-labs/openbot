@@ -931,6 +931,16 @@ export const messages = {
   "settings.tab.keyboard.description": "Wijzig de sneltoetsen op dit apparaat.",
   "settings.shortcuts.section": "Sneltoetsen",
   "settings.shortcuts.fixed.section": "Vaste sneltoetsen",
+  "settings.shortcuts.command.readSelection": "Geselecteerde tekst voorlezen",
+  "settings.shortcuts.readSelection.description":
+    "Selecteer tekst in een app en klik op het luidsprekerpictogram. Je kunt het voorlezen ook starten of stoppen met de sneltoets. OpenBot downloadt zo nodig Supertonic 3 (145 MB).",
+  "settings.shortcuts.readSelection.permission":
+    "Geef OpenBot toegang via Systeeminstellingen > Privacy en beveiliging > Toegankelijkheid.",
+  "settings.shortcuts.readSelection.empty":
+    "Selecteer tekst in een app die toegang tot de selectie toestaat en probeer het opnieuw.",
+  "settings.shortcuts.readSelection.tooLong": "Selecteer maximaal 100.000 tekens tegelijk.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic kan deze taal niet voorlezen.",
+  "settings.shortcuts.readSelection.failed": "Kan de geselecteerde tekst niet voorlezen.",
   "settings.shortcuts.command.newThread": "Nieuwe thread",
   "settings.shortcuts.command.previousThread": "Vorige thread",
   "settings.shortcuts.command.nextThread": "Volgende thread",

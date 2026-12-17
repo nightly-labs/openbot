@@ -412,7 +412,7 @@ export function SettingsModal(props: SettingsModalProps) {
         </Tabs.Content>
 
         <Tabs.Content value="keyboard" class="settings-modal-tab-panel" data-tab="keyboard">
-          <SettingsKeyboardTab />
+          <SettingsKeyboardTab selectMount={modalElement} />
         </Tabs.Content>
 
         <Show when={dynamicIslandShown()}>

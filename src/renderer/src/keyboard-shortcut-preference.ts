@@ -1,5 +1,6 @@
 import type { AppTextKey } from "@openbot/i18n";
 import {
+  type GlobalShortcutCommand,
   parseShortcutOverrides,
   punctuationPosition,
   resolveShortcut,
@@ -69,13 +70,19 @@ export function useShortcutOverrides(): () => ShortcutOverrides {
 }
 
 export function setShortcut(command: ShortcutCommand, key: ShortcutChord | null): void {
-  const next = withShortcut(overrides(), command, key);
-  writeOverrides(next);
-  setOverridesSignal(next);
+  setOverridesSignal((previous) => {
+    const next = withShortcut(previous, command, key);
+    writeOverrides(next);
+    return next;
+  });
 }
 
-export function resetShortcuts(keep?: ShortcutCommand): void {
-  const next = keep ? withShortcut({}, keep, overrides()[keep] ?? null) : {};
+export function resetShortcuts(keep: GlobalShortcutCommand[]): void {
+  const next: ShortcutOverrides = {};
+  for (const command of keep) {
+    const key = overrides()[command];
+    if (key) next[command] = key;
+  }
   writeOverrides(next);
   setOverridesSignal(next);
 }
@@ -93,7 +100,7 @@ export function insideOverlay(target: EventTarget | null): boolean {
 }
 
 export function createShortcut(
-  command: Exclude<ShortcutCommand, "askScreen">,
+  command: Exclude<ShortcutCommand, GlobalShortcutCommand>,
   action: () => void,
   options: { target?: () => Window | Document | null; enabled?: () => boolean } = {},
 ): void {
