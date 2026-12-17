@@ -886,6 +886,15 @@ export const messages = {
   "settings.tab.keyboard.description": "이 기기의 키보드 단축키를 변경합니다.",
   "settings.shortcuts.section": "단축키",
   "settings.shortcuts.fixed.section": "고정 단축키",
+  "settings.shortcuts.command.readSelection": "선택한 텍스트 읽어 주기",
+  "settings.shortcuts.readSelection.description":
+    "앱에서 텍스트를 선택하고 스피커 아이콘을 클릭하세요. 단축키로 읽기를 시작하거나 중지할 수도 있습니다. 필요한 경우 OpenBot이 Supertonic 3(145MB)를 다운로드합니다.",
+  "settings.shortcuts.readSelection.permission":
+    "시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 OpenBot을 허용하세요.",
+  "settings.shortcuts.readSelection.empty": "선택한 텍스트에 접근할 수 있는 앱에서 텍스트를 선택한 후 다시 시도하세요.",
+  "settings.shortcuts.readSelection.tooLong": "한 번에 최대 100,000자까지 선택하세요.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic은 이 언어를 읽을 수 없습니다.",
+  "settings.shortcuts.readSelection.failed": "선택한 텍스트를 읽을 수 없어요.",
   "settings.shortcuts.command.newThread": "새 스레드",
   "settings.shortcuts.command.previousThread": "이전 스레드",
   "settings.shortcuts.command.nextThread": "다음 스레드",

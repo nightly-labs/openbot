@@ -1930,8 +1930,9 @@ Network traffic can also occur when:
   the recording in memory, writes it as a WAV file to the app's cache folder only while the request
   runs, and deletes it after. The address and the choices are saved in the phone's keychain, and the
   API key in a separate keychain entry. **Remove voice server** deletes both;
-- the user turns on Read replies aloud, starts a voice conversation for the first time, or presses Download
-  in the Spoken replies section of **Settings → Voice**. OpenBot downloads the Supertonic 3 voice
+- the user turns on Read replies aloud, starts a voice conversation for the first time, starts
+  reading a text selection, or presses Download in the Spoken replies section of
+  **Settings → Voice**. If necessary, OpenBot downloads the Supertonic 3 voice
   model that it pins from `huggingface.co`, checks its size and SHA-256, and keeps it in `runtimes`
   in the application data folder. The request carries no user data. When Supertonic reads a reply
   aloud, the text and its audio stay on the computer. The setting and the chosen voice are saved in
@@ -2602,6 +2603,21 @@ give an agent a task you would not allow a local command-line tool to perform.
 
 On first launch, OpenBot explains this access and does not start the agent services until you
 explicitly accept it. The acceptance record stays in OpenBot's local application-support directory.
+
+You can turn on **Read selected text aloud** in **Settings → Keyboard**. It is off by default.
+When this setting is on, OpenBot checks for changes to the selection in the active app.
+It uses the selection position, the active window and input activity to place a **Read aloud**
+button. It does not record the keys you press. On Linux with X11, it checks for text formats
+in the primary selection. OpenBot saves the reader shortcut, speed and voice on this
+computer. These choices apply only to selected text.
+
+Only when you click **Read aloud** or press the shortcut does OpenBot request the text.
+It uses macOS Accessibility, Windows UI Automation or the Linux primary selection. OpenBot
+does not change your clipboard. Only Supertonic 3 on this computer reads the text, even if you
+use a cloud voice or a voice server for chat. If the model is missing, OpenBot downloads it
+from `huggingface.co`. The download request contains no selected text. OpenBot does not save
+the selection or audio, add it to a chat, or send it to an agent, a server, or a speech
+provider. Click **Stop reading** or press the shortcut again to stop.
 
 When you start **Ask about the screen**, the desktop app takes one picture of the display under
 the pointer. It finds highlights on your computer. The picture stays in memory while you select

@@ -19,7 +19,7 @@ import {
   UserRound,
 } from "@openbot/ui";
 import { SHORTCUT_COMMANDS, SHORTCUT_TITLES } from "@openbot/ui/features/settings/keyboard-shortcuts";
-import { screenAskAvailable } from "../screen-ask/screen-ask-preference";
+import { screenShortcut, selectionShortcut } from "../../global-shortcut-preference";
 
 export type SettingsTab =
   | "general"
@@ -48,7 +48,8 @@ type SettingsRow = {
 };
 
 export function settingsRowShown(row: SettingsRow, platform: AppInfo["platform"] | undefined): boolean {
-  if (row.titleKey === SHORTCUT_TITLES.askScreen && !screenAskAvailable()) return false;
+  if (row.titleKey === SHORTCUT_TITLES.askScreen && !screenShortcut.available()) return false;
+  if (row.titleKey === SHORTCUT_TITLES.readSelection && !selectionShortcut.available()) return false;
   if (row.windows !== undefined && row.windows !== (platform === "win32")) return false;
   return row.macOS === undefined || row.macOS === (platform === "darwin");
 }
@@ -178,6 +179,11 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     icon: Keyboard,
     rows: [
       { titleKey: SHORTCUT_TITLES.askScreen, descriptionKey: "agent.screenAsk.shortcut" },
+      {
+        titleKey: SHORTCUT_TITLES.readSelection,
+        descriptionKey: "settings.shortcuts.readSelection.description",
+        searchKeys: ["settings.voice.speech.speed.title", "settings.voice.speech.voice.title"],
+      },
       ...SHORTCUT_COMMANDS.map((command) => ({ titleKey: SHORTCUT_TITLES[command] })),
     ],
   },

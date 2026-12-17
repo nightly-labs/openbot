@@ -11,6 +11,7 @@ import {
   type SpeechLanguage,
   type SpeechModelStatus,
   type SpeechSettings,
+  type SpeechSpeed,
   type SpeechVoice,
   speechVoiceGender,
   VOICE_KEY_PROVIDER_NAMES,
@@ -76,6 +77,7 @@ class HostFailure extends Error {
 
 interface LocalSpeechInput extends SpeechInput {
   language: SpeechLanguage;
+  selectionSpeed?: SpeechSpeed;
 }
 
 interface PendingRequest {
@@ -152,6 +154,18 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
     return yield* this.announceStatus();
   }).bind(this);
 
+  readonly prepareLocalModel = Effect.fn("VoiceSpeech.prepareLocalModel")(function* (
+    this: VoiceSpeechService,
+    onDownload: () => void,
+  ) {
+    if (this.#runtimeMissing()) return "runtime" as const;
+    const local = yield* this.#model.getStatus();
+    if (local.phase === "ready") return "ready" as const;
+    onDownload();
+    const status = yield* this.#model.prepare();
+    return status.phase === "ready" ? ("ready" as const) : ("model" as const);
+  }).bind(this);
+
   readonly downloadModel = Effect.fn("VoiceSpeech.downloadModel")(function* (this: VoiceSpeechService) {
     return this.#cloudStatus() ?? this.#runtimeMissing() ?? (yield* this.#model.prepare());
   }).bind(this);
@@ -201,15 +215,22 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
     const { language } = input;
     if (language === null)
       return yield* new VoiceOperationError({ cause: new Error(sourceText("error.voice.speech.failed")) });
-    const speakerId = SPEECH_VOICES.indexOf(input.voice ?? settings.voice);
+    return yield* this.speakLocal({ ...input, language });
+  }).bind(this);
+
+  readonly speakLocal = Effect.fn("VoiceSpeech.speakLocal")(function* (
+    this: VoiceSpeechService,
+    input: LocalSpeechInput,
+  ) {
+    const speakerId = SPEECH_VOICES.indexOf(input.voice ?? this.#preferences.get().voice);
     const startedAt = Date.now();
     const speech = Effect.gen({ self: this }, function* () {
-      const status = yield* this.getModelStatus();
+      const status = this.#runtimeMissing() ?? (yield* this.#model.getStatus());
       if (status.phase !== "ready")
         return yield* new VoiceOperationError({
           cause: new Error(status.message ?? sourceText("error.voice.speech.modelRequired")),
         });
-      return yield* this.#request({ ...input, language }, speakerId).pipe(
+      return yield* this.#request(input, speakerId).pipe(
         Effect.mapError((error) => {
           logger.error(
             `Speech of ${input.text.length} characters failed after ${Date.now() - startedAt}ms.`,
@@ -279,7 +300,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
       progress: null,
       message: sourceText("error.voice.speech.runtimeUnavailable"),
     };
-    this.emit("modelStatus", status);
+    if (this.#preferences.get().modelId === SPEECH_MODEL_ID) this.emit("modelStatus", status);
     return status;
   }
 
@@ -307,6 +328,7 @@ export class VoiceSpeechService extends EventEmitter<VoiceSpeechEvents> {
         text: input.text,
         language: input.language,
         startOfVoiceReply: input.startOfVoiceReply === true,
+        ...(input.selectionSpeed !== undefined ? { selectionSpeed: input.selectionSpeed } : {}),
         speakerId,
         loadOnly,
         numThreads: SPEECH_HOST_THREADS,

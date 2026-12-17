@@ -924,6 +924,16 @@ export const messages = {
   "settings.tab.keyboard.description": "Cambia los atajos de teclado en este dispositivo.",
   "settings.shortcuts.section": "Atajos",
   "settings.shortcuts.fixed.section": "Atajos fijos",
+  "settings.shortcuts.command.readSelection": "Leer en voz alta el texto seleccionado",
+  "settings.shortcuts.readSelection.description":
+    "Selecciona texto en una aplicación y haz clic en el icono del altavoz. También puedes usar el atajo para iniciar o detener la lectura. OpenBot descarga Supertonic 3 (145 MB) si es necesario.",
+  "settings.shortcuts.readSelection.permission":
+    "Da permiso a OpenBot en Ajustes del Sistema > Privacidad y seguridad > Accesibilidad.",
+  "settings.shortcuts.readSelection.empty":
+    "Selecciona texto en una aplicación que permita acceder a la selección y vuelve a intentarlo.",
+  "settings.shortcuts.readSelection.tooLong": "Selecciona hasta 100.000 caracteres a la vez.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic no puede leer en este idioma.",
+  "settings.shortcuts.readSelection.failed": "No se pudo leer en voz alta el texto seleccionado.",
   "settings.shortcuts.command.newThread": "Nuevo hilo",
   "settings.shortcuts.command.previousThread": "Hilo anterior",
   "settings.shortcuts.command.nextThread": "Hilo siguiente",

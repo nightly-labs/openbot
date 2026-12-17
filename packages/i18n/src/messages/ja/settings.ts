@@ -903,6 +903,16 @@ export const messages = {
   "settings.tab.keyboard.description": "このデバイスのキーボードショートカットを変更します。",
   "settings.shortcuts.section": "ショートカット",
   "settings.shortcuts.fixed.section": "固定ショートカット",
+  "settings.shortcuts.command.readSelection": "選択したテキストを読み上げる",
+  "settings.shortcuts.readSelection.description":
+    "アプリでテキストを選択し、スピーカーのアイコンをクリックします。ショートカットでも読み上げを開始または停止できます。必要に応じて、OpenBot が Supertonic 3（145 MB）をダウンロードします。",
+  "settings.shortcuts.readSelection.permission":
+    "「システム設定」>「プライバシーとセキュリティ」>「アクセシビリティ」で OpenBot を許可してください。",
+  "settings.shortcuts.readSelection.empty":
+    "選択範囲へのアクセスを許可するアプリでテキストを選択し、もう一度お試しください。",
+  "settings.shortcuts.readSelection.tooLong": "一度に選択できるのは 100,000 文字までです。",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic はこの言語の読み上げに対応していません。",
+  "settings.shortcuts.readSelection.failed": "選択したテキストを読み上げられませんでした。",
   "settings.shortcuts.command.newThread": "新しいスレッド",
   "settings.shortcuts.command.previousThread": "前のスレッド",
   "settings.shortcuts.command.nextThread": "次のスレッド",
