@@ -19,6 +19,7 @@ const BUDGET_CLAUDE = "anthropic/claude-opus-4.5";
 const COMPLETIONS = "openai/gpt-5.5";
 const KEY = "sk-or-v1-stand-in$key";
 const ANSWER = "Hello from the stand-in.";
+const ANSWER_ROOM = 1024;
 
 let affordable = 0;
 const requests: { path: string; maxTokens: number; thinkingBudget: number | null; authorization: string | null }[] = [];
@@ -91,9 +92,9 @@ const server = Bun.serve({
     const thinkingBudget = Number.isFinite(thinking) ? thinking : null;
     requests.push({ path, maxTokens, thinkingBudget, authorization: request.headers.get("authorization") });
     if (maxTokens > affordable) return refusal(maxTokens);
-    if (thinkingBudget !== null && thinkingBudget >= maxTokens)
+    if (thinkingBudget !== null && maxTokens - thinkingBudget < ANSWER_ROOM)
       return Response.json(
-        { error: { message: "max_tokens must be greater than thinking.budget_tokens" } },
+        { error: { message: `max_tokens leaves less than ${ANSWER_ROOM} tokens after thinking.budget_tokens` } },
         { status: 400 },
       );
     const model = String(body.model);
@@ -172,6 +173,14 @@ try {
     BUDGET_CLAUDE,
     12_000,
     [64_000, 12_000],
+    true,
+    "high",
+  );
+  await expectCase(
+    "Claude thinking budget just below the affordable amount",
+    BUDGET_CLAUDE,
+    17_000,
+    [64_000, 17_000],
     true,
     "high",
   );

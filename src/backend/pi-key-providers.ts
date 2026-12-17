@@ -159,7 +159,9 @@ function retryWithAffordableOutput(key) {
       return response;
     }
     const lowered = withAffordableOutput(payload, affordable);
-    return lowered ? send(input, { ...init, body: JSON.stringify(lowered) }) : response;
+    if (!lowered) return response;
+    await response.body?.cancel();
+    return send(input, { ...init, body: JSON.stringify(lowered) });
   };
 }
 
@@ -168,11 +170,12 @@ function withAffordableOutput(payload, affordable) {
   if (lowered.length === 0) return undefined;
   const budget = payload.thinking?.budget_tokens ?? 0;
   const thinkingRoom = affordable - MIN_AFFORDABLE_OUTPUT;
-  if (budget >= affordable && thinkingRoom < MIN_AFFORDABLE_OUTPUT) return undefined;
+  const lowerBudget = budget > thinkingRoom;
+  if (lowerBudget && thinkingRoom < MIN_AFFORDABLE_OUTPUT) return undefined;
   return {
     ...payload,
     ...Object.fromEntries(lowered.map((name) => [name, affordable])),
-    ...(budget >= affordable ? { thinking: { ...payload.thinking, budget_tokens: thinkingRoom } } : {}),
+    ...(lowerBudget ? { thinking: { ...payload.thinking, budget_tokens: thinkingRoom } } : {}),
   };
 }
 
