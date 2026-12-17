@@ -553,6 +553,9 @@ export function editedPreviewQuestions(
 const API_KEY_WAITING_NOTE =
   "The user has not saved the key yet. The form stays open in the chat. When the user saves the key, its name and file path arrive as the user's next message, which quotes the form title. Do not call request_api_key again before that message, also not for another key: a new form in this chat closes this one. End your turn unless other work does not need the key.";
 
+const API_KEY_SKIPPED_NOTE =
+  "The user closed the form, so no key is saved. Tell the user once, in one sentence, what still needs the key, and continue the work that does not need it. Do not call request_api_key for this key again in this turn. Later, show the form again only when the user asks for the key or agrees in a reply.";
+
 export function apiKeyWaitingResult(blockId: string): DynamicToolResult {
   const value = { status: "waiting", blockId, next: API_KEY_WAITING_NOTE };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
@@ -685,7 +688,7 @@ export function apiKeyPromptResult(blockId: string, saved: SavedApiKey | null): 
         path: saved.path,
         ...(saved.source ? { source: saved.source } : {}),
       }
-    : { status: "skipped", blockId };
+    : { status: "skipped", blockId, next: API_KEY_SKIPPED_NOTE };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
 

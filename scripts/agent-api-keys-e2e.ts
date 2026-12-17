@@ -255,10 +255,10 @@ try {
   await step("a skip saves nothing and returns no value", async () => {
     const skipped = requestKey({ name: "STRIPE_API_KEY", title: "Stripe key" }, "turn-3");
     await answer(skipped.id, {});
-    assert.deepEqual(agentAnswer(client.answers.get(skipped.id)), {
-      status: "skipped",
-      blockId: `block-${skipped.id}`,
-    });
+    const result = agentAnswer(client.answers.get(skipped.id));
+    assert.equal(result.status, "skipped");
+    assert.equal(result.blockId, `block-${skipped.id}`);
+    assert.match(String(result.next), /Do not call request_api_key for this key again in this turn/);
     const names = (await Effect.runPromise(apiKeys.list(AGENT))).map((key) => key.name);
     assert.deepEqual(names, ["OPENAI_API_KEY"]);
   });
