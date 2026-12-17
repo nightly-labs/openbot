@@ -72,7 +72,7 @@ export interface NarrationItem {
 }
 
 export type TurnTimelineEntry =
-  | { readonly kind: "input"; readonly turnId: string; readonly createdAt: string }
+  | { readonly kind: "input"; readonly turnId: string; readonly createdAt: string; readonly steered: boolean }
   | {
       readonly kind: "note";
       readonly turnId: string;
@@ -87,17 +87,22 @@ function isSteerAnswerNote(id: string): boolean {
 }
 
 export function steerAnswerNoteIds(entries: Iterable<TurnTimelineEntry>): ReadonlySet<string> {
-  const turns = new Map<string, { inputs: string[]; notes: Extract<TurnTimelineEntry, { kind: "note" }>[] }>();
+  const turns = new Map<
+    string,
+    { inputs: Extract<TurnTimelineEntry, { kind: "input" }>[]; notes: Extract<TurnTimelineEntry, { kind: "note" }>[] }
+  >();
   for (const entry of entries) {
     if (entry.kind === "note" && !isSteerAnswerNote(entry.id)) continue;
     const turn = turns.get(entry.turnId) ?? { inputs: [], notes: [] };
-    if (entry.kind === "input") turn.inputs.push(entry.createdAt);
+    if (entry.kind === "input") turn.inputs.push(entry);
     else turn.notes.push(entry);
     turns.set(entry.turnId, turn);
   }
   const answers = new Set<string>();
   for (const { inputs, notes } of turns.values()) {
-    const steers = inputs.sort().slice(1);
+    const steers = [...inputs]
+      .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+      .flatMap((input, index) => (input.steered || index > 0 ? [input.createdAt] : []));
     const timed = [...notes].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
     for (const [index, steerAt] of steers.entries()) {
       const nextSteerAt = steers[index + 1];

@@ -41,7 +41,8 @@ function turnTimelineEntries(message: AgentMessage): TurnTimelineEntry[] {
       return [{ kind: "note", turnId, createdAt, id, text, streaming: message.itemStreaming?.[index] === true }];
     });
   const input = message.author === "you" || message.exchange?.direction === "incoming";
-  return input && message.createdAt ? [{ kind: "input", turnId, createdAt: message.createdAt }] : [];
+  if (!input || !message.createdAt) return [];
+  return [{ kind: "input", turnId, createdAt: message.createdAt, steered: message.steered === true }];
 }
 
 export function steerAnswerIds(messages: readonly AgentMessage[]): ReadonlySet<string> {
