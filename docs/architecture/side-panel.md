@@ -102,7 +102,9 @@ its user can view.
 - On this computer, a link opens any file or folder that the OpenBot process can read, also for a
   Workspace only agent (`resolveLocalWorkspaceFile` and `listLocalWorkspaceDirectory` in
   `agent-service.ts`). A relative link still finds a file in the agent's added folders.
-  "Open file externally" shows a file outside the workspace in Finder or Explorer; it does not run it.
+  "Open file externally" opens a file outside the workspace in its default app only when its type is
+  on the openable list (`OPENABLE_ATTACHMENT_EXTENSIONS`), as for shared files. It shows all other
+  files outside the workspace in Finder or Explorer, so it does not run a program.
 - An owner or admin on a joined computer opens files the same way through `/v1/workspace-files`.
   A folder list from a joined computer (`route-workspace-directory.ts`) still shows only the workspace.
 - A read with `exactPath`, such as an inline picture that loads with no click, keeps the agent's

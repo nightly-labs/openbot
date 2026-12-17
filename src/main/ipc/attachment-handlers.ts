@@ -262,7 +262,7 @@ export function attachmentIpcHandlers({
           const workspaceFile = await runCauseEffect(service.resolveLocalWorkspaceFile(parsed.agentId, parsed.path));
           await deliverLocalFile(workspaceFile.path, workspaceFile.name, parsed.action, async () => {
             if (workspaceFile.insideWorkspace) await openPath(workspaceFile.path);
-            else shell.showItemInFolder(workspaceFile.path);
+            else await openOrRevealPath(workspaceFile.path);
           });
         },
         remote: async (parsed, serverId) => {
