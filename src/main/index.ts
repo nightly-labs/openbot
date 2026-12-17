@@ -2288,7 +2288,7 @@ if (!hasSingleInstanceLock) {
         logger.warn("The quit stopped the start:", toLogValue(error));
         return;
       }
-      if (windowHolder.current?.isDestroyed()) {
+      if (process.platform !== "darwin" && windowHolder.current?.isDestroyed()) {
         logger.warn("The main window closed during the start:", toLogValue(error));
         quitFor("main_window_closed");
         return;
@@ -2329,6 +2329,8 @@ if (!hasSingleInstanceLock) {
           return;
         }
         if (error instanceof BlockedWindowError) {
+          const blockedWindow = windowHolder.current;
+          if (blockedWindow && !blockedWindow.isDestroyed()) blockedWindow.hide();
           recoverFromBlockedWindow({ translate, updater: services?.updater ?? null }).catch((recoveryError) => {
             logger.error("The update after a blocked window failed:", toLogValue(recoveryError));
             app.quit();

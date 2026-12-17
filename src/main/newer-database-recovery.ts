@@ -138,7 +138,18 @@ async function installLatest(
 ): Promise<void> {
   updater.start(false);
   const downloaded = nextPhase(updater, ["ready", "up-to-date", "unsupported", "error"]);
-  const checked = await Effect.runPromise(updater.checkForUpdates());
+  const runningCheck = nextPhase(updater, [
+    "idle",
+    "available",
+    "downloading",
+    "ready",
+    "up-to-date",
+    "unsupported",
+    "error",
+  ]);
+  const requested = await Effect.runPromise(updater.checkForUpdates());
+  const checked = requested.phase === "checking" ? await runningCheck.status : requested;
+  runningCheck.cancel();
   logger.info(`${reason} Update check: ${checked.phase}.`);
   if (checked.phase !== "available" && checked.phase !== "downloading" && checked.phase !== "ready") {
     downloaded.cancel();
