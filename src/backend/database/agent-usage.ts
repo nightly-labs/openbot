@@ -250,7 +250,11 @@ export class AgentUsage {
 
   startTurn(agentId: string, sessionId: string, turnId: string, provider: string, model: string): void {
     this.#core.connection
-      .prepare("INSERT OR IGNORE INTO agent_usage_activity VALUES (?, ?, ?, ?, ?, ?, 'turn', ?)")
+      .prepare(
+        `INSERT INTO agent_usage_activity VALUES (?, ?, ?, ?, ?, ?, 'turn', ?)
+        ON CONFLICT(agent_id, activity_id) DO UPDATE SET provider = excluded.provider, model = excluded.model
+        WHERE agent_usage_activity.kind = 'turn' AND agent_usage_activity.model <> excluded.model`,
+      )
       .run(agentId, `turn:${sessionId}:${turnId}`, sessionId, turnId, provider, model, new Date().toISOString());
   }
 
