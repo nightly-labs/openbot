@@ -9,9 +9,14 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { ToolApprovalDecision } from "../src/backend/agent/attention-registry";
 import { handleSetCommitCoAuthorTool } from "../src/backend/agent/commit-co-author-tool";
-import { developerInstructions } from "../src/backend/agent/developer-instructions";
+import {
+  developerInstructions,
+  isTurnContextBlock,
+  withoutTurnContext,
+} from "../src/backend/agent/developer-instructions";
 import { PROFILE_TOOL_NAMES, profileToolErrorMessage } from "../src/backend/agent/profile-tools";
 import { openBotToolFailure } from "../src/backend/agent/routine-tools";
+import { TurnContext } from "../src/backend/agent/turn-context";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -214,6 +219,31 @@ try {
     assert.equal(cards.length, before);
     assert.equal(store.agentDefaults().commitCoAuthor, true);
     return { missing: missing.value, extra: extra.value };
+  });
+
+  await step("A chat that had the trailer gets one hidden note when it turns off", async () => {
+    const context = new TurnContext();
+    const offNotes = (threadId: string) =>
+      context.take(threadId, {}).filter((block) => block.startsWith("<openbot_commit_co_author>"));
+    context.set("open", { commitCoAuthor: true }, false);
+    assert.deepEqual(offNotes("open"), [], "A chat with the trailer on gets no note.");
+    context.set("open", { commitCoAuthor: false }, true);
+    const [note = ""] = offNotes("open");
+    assert.ok(note.includes(OPENBOT_COMMIT_TRAILER), "The note names the trailer.");
+    assert.ok(isTurnContextBlock(note), "The history readers hide the note.");
+    assert.equal(withoutTurnContext(`${note}\nHello`), "Hello", "The chat shows only the user's text.");
+    assert.deepEqual(offNotes("open"), [], "The note goes once.");
+    context.resend("open");
+    assert.equal(offNotes("open").length, 1, "A compaction or a new process sends the note again.");
+    context.set("open", { commitCoAuthor: true }, true);
+    assert.deepEqual(offNotes("open"), [], "Turning it on again sends no note.");
+    context.set("resumed", { commitCoAuthor: false }, true);
+    assert.equal(offNotes("resumed").length, 1, "A chat from before a restart gets the note.");
+    context.set("new", { commitCoAuthor: false }, false);
+    assert.deepEqual(offNotes("new"), [], "A new chat with the trailer off gets no note.");
+    context.resend("new");
+    assert.deepEqual(offNotes("new"), [], "A new chat that never had the trailer gets no note after a compaction.");
+    return { note };
   });
   report.passed = true;
 } catch (error) {
