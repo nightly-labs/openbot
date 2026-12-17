@@ -356,6 +356,8 @@ stop_programs() {
     echo "service=$service" >>"$STOPPED_PROGRAMS"
     echo "Stopping the systemd manager of $SERVICE_USER and its $(grep -c . <<<"$USER_UNITS" || true) units from the home." >&2
     systemctl stop "$service"
+  elif [ -e "$STOPPED_PROGRAMS" ] && grep -qxF "service=$service" "$STOPPED_PROGRAMS"; then
+    USER_UNITS=$(sed -n 's/^user_unit=//p' "$STOPPED_PROGRAMS" | grep -E "$UNIT_NAME" | sort -u || true)
   fi
   mapfile -t pids < <(user_programs)
   if [ "${#pids[@]}" -gt 0 ]; then
