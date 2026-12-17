@@ -35,6 +35,7 @@ export const messages = {
   "customProvider.error.contextWindowInvalid": "Saisissez un nombre entier de jetons entre {min} et {max}.",
   "customProvider.error.maxOutputInvalid": "Saisissez un nombre entier de jetons entre {min} et {max}.",
   "customProvider.error.maxOutputNeedsWindow": "La sortie maximale nécessite une fenêtre de contexte.",
+  "customProvider.error.maxOutputAboveWindow": "La sortie maximale doit être inférieure à la fenêtre de contexte.",
   "customProvider.error.headerNameRequired": "Saisissez un nom d’en-tête.",
   "customProvider.error.headerNameInvalid": "Utilisez un nom d’en-tête HTTP valide.",
   "customProvider.error.headerDuplicate": "Ce fournisseur définit déjà {name}.",

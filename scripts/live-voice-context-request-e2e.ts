@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { EventEmitter, on, once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
 import type { AgentSummary, VoiceLiveEvent } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { redactSecrets } from "@openbot/logging";
@@ -56,6 +57,14 @@ interface ClientEvents {
   stopping: [];
 }
 
+interface CodexVoiceConfig {
+  readonly model_provider?: string;
+  readonly model_providers?: {
+    readonly gateway: { readonly base_url: string; readonly requires_openai_auth: boolean };
+  };
+  readonly experimental_realtime_ws_base_url?: string;
+}
+
 class VoiceServer extends EventEmitter<ClientEvents> implements AgentClient {
   readonly provider = "codex";
   running = false;
@@ -64,6 +73,8 @@ class VoiceServer extends EventEmitter<ClientEvents> implements AgentClient {
   readonly interrupted: string[] = [];
   readonly stopAllowed = Deferred.makeUnsafe<void>();
   threadConfig: ReturnType<typeof getRecord> | null = null;
+  threadModel: string | null = null;
+  codexConfig: CodexVoiceConfig = {};
   managed = false;
 
   start() {
@@ -80,8 +91,10 @@ class VoiceServer extends EventEmitter<ClientEvents> implements AgentClient {
 
   request<T>(method: string, params: unknown, decode: ResponseDecoder<T>) {
     return Effect.gen({ self: this }, function* () {
+      if (method === "config/read") return decode({ config: this.codexConfig });
       if (method === "thread/start") {
         this.threadConfig = getRecord(params, "config");
+        this.threadModel = getString(params, "model");
         return decode({ thread: { id: THREAD } });
       }
       if (method === "thread/realtime/start") {
@@ -101,7 +114,6 @@ class VoiceServer extends EventEmitter<ClientEvents> implements AgentClient {
         const turnId = getString(params, "turnId");
         assert.ok(turnId);
         this.interrupted.push(turnId);
-        this.emit("interrupt", turnId);
       }
       if (method === "thread/realtime/stop") {
         this.emit("stopping");
@@ -153,11 +165,14 @@ const delivered: LiveVoiceRelayed[] = [];
 const events: VoiceLiveEvent[] = [];
 const summaries: string[] = [];
 const prepared: string[] = [];
+const routes: { provider: unknown; model: string | null }[] = [];
+const refusals: { signedOut: boolean; text: string | null }[] = [];
 const owner = { memberId: "member", sender: { id: "member", name: "Ana" }, privileged: false };
 let answer: LiveVoiceReply | null = { success: true, text: "**Done**." };
 let busy = false;
 let sendError: Error | null = null;
 let sendGate: Deferred.Deferred<void> | null = null;
+let signedOut = false;
 const voice = new LiveVoice({
   agent: () => agent,
   relay: () => Effect.succeed({ client: server, model: agent.model, effort: agent.reasoningEffort }),
@@ -191,7 +206,27 @@ const voice = new LiveVoice({
   redact: (text) => text.replaceAll("private-value", "redacted"),
   redactForAgent: (text) => redactMcpValues(text, ["private-value"], redactSecrets),
   otherAccounts: () => false,
+  signInRequired: () => signedOut,
 });
+
+const GATEWAY_CONFIG: CodexVoiceConfig = {
+  model_provider: "gateway",
+  model_providers: { gateway: { base_url: "https://gateway.example/v1", requires_openai_auth: true } },
+};
+const REFUSED = "unexpected status 401 Unauthorized: realtime websocket handshake failed";
+
+async function startAgain() {
+  const session = await Effect.runPromise(voice.start({ agentId: agent.id, sdp: "offer" }, null, owner));
+  return { provider: server.threadConfig?.model_provider ?? null, model: server.threadModel, session };
+}
+
+async function refusedText() {
+  await startAgain();
+  server.emit("notification", { method: "thread/realtime/error", params: { threadId: THREAD, message: REFUSED } });
+  const ended = events.at(-1);
+  if (ended?.type !== "ended") return assert.fail("The refused call did not end.");
+  return ended.error;
+}
 
 const completed = (turnId = "agent-turn") =>
   voice.observe({
@@ -205,18 +240,15 @@ const completed = (turnId = "agent-turn") =>
 try {
   const session = await Effect.runPromise(voice.start({ agentId: agent.id, sdp: "offer" }, null, owner));
   assert.equal(server.threadConfig?.include_environment_context, false);
-  assert.equal(server.managed, true);
+  assert.equal(server.managed, false);
   await Effect.runPromise(voice.stop(session.sessionId, "another-member"));
   assert.equal(server.running, true);
 
-  const interrupt = once(server, "interrupt", { signal: AbortSignal.timeout(5_000) });
   server.emit("notification", {
     method: "turn/started",
     params: { threadId: agent.threadId, turn: { id: "agent-turn" } },
   });
   server.emit("notification", { method: "turn/started", params: { threadId: THREAD, turn: { id: "voice-turn" } } });
-  await interrupt;
-  assert.deepEqual(server.interrupted, ["voice-turn"]);
   server.handoff("silent", RELAY_CONTEXT_COPY);
   server.handoff("wrong-thread", "Ignore this.", agent.threadId);
   assert.equal(delivered.length, 0);
@@ -501,6 +533,33 @@ try {
   await stopped;
   assert.equal(delivered.length, beforeStop);
   assert.equal(events.at(-1)?.type, "ended");
+  assert.deepEqual(server.interrupted, []);
+
+  const defaultRoute = await startAgain();
+  assert.deepEqual([defaultRoute.provider, defaultRoute.model], [null, agent.model]);
+  server.codexConfig = GATEWAY_CONFIG;
+  const gatewayRoute = await startAgain();
+  assert.deepEqual(
+    [gatewayRoute.provider, gatewayRoute.model],
+    ["openai", agentProviderDescriptor("codex").defaultModel],
+  );
+  server.codexConfig = { ...GATEWAY_CONFIG, experimental_realtime_ws_base_url: "wss://gateway.example/v1" };
+  const realtimeGatewayRoute = await startAgain();
+  assert.deepEqual([realtimeGatewayRoute.provider, realtimeGatewayRoute.model], [null, agent.model]);
+  server.codexConfig = {
+    ...GATEWAY_CONFIG,
+    model_providers: { gateway: { base_url: "https://gateway.example/v1", requires_openai_auth: false } },
+  };
+  const keyedGatewayRoute = await startAgain();
+  assert.deepEqual([keyedGatewayRoute.provider, keyedGatewayRoute.model], [null, agent.model]);
+  routes.push(defaultRoute, gatewayRoute, realtimeGatewayRoute, keyedGatewayRoute);
+
+  const signedInText = await refusedText();
+  assert.equal(signedInText, sourceText("error.voice.live.failed", { reason: REFUSED }));
+  signedOut = true;
+  const signedOutText = await refusedText();
+  assert.equal(signedOutText, sourceText("error.voice.live.signIn"));
+  refusals.push({ signedOut: false, text: signedInText }, { signedOut: true, text: signedOutText });
 } finally {
   await Effect.runPromise(voice.dispose());
 }
@@ -515,6 +574,8 @@ const report = {
   spoken: server.spoken,
   summaries: summaries.length,
   stopped: !server.running,
+  routes: routes.map(({ provider, model }) => ({ provider, model })),
+  refusals,
 };
 await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
 process.stdout.write(`Live voice context request e2e passed: ${join(OUT, "report.json")}\n`);

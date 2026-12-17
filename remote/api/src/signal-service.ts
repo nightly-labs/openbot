@@ -56,6 +56,7 @@ import {
 } from "@openbot/contracts/signal-protocol/watch-relay";
 import {
   WEBHOOK_ROUTES_LIMIT,
+  type WebhookBodyType,
   type WebhookRoute,
   type WebhookSignatureFormat,
 } from "@openbot/contracts/signal-protocol/webhook-route";
@@ -279,7 +280,7 @@ interface ActiveConnection {
   host: SignalSocket;
 }
 
-export const WEBHOOK_ANSWER_STATUSES = [200, 202, 400, 401, 404, 413, 415, 429, 503] as const;
+export const WEBHOOK_ANSWER_STATUSES = [200, 202, 400, 401, 404, 413, 415, 429, 503, 504] as const;
 export type WebhookAnswerStatus = (typeof WEBHOOK_ANSWER_STATUSES)[number];
 const SLOW_WEBHOOK_WAIT_MILLISECONDS = 5_000;
 export const AUTHENTICATION_FAILURE_REASONS = [
@@ -405,10 +406,11 @@ export interface WebhookDelivery {
   signature: string;
   body: Uint8Array;
   format?: WebhookSignatureFormat;
+  bodyType?: WebhookBodyType;
 }
 
 interface WebhookDeliveryResponse {
-  status: WebhookDeliveryStatus;
+  status: WebhookDeliveryStatus | 504;
 }
 
 export interface GitHubDelivery {
@@ -426,6 +428,8 @@ export interface GitHubDeliveryResponse {
 type IngressDeliveryKind = "slack" | "webhook" | "github";
 
 type IngressDeliveryResult = Extract<SignalClientMessage, { type: `${IngressDeliveryKind}-delivery-result` }>;
+
+const SENT_WITHOUT_ANSWER = { type: "sent-without-answer" } as const;
 
 type TelegramDeliveryMessage = Extract<QueuedSignalMessage, { type: "telegram-delivery" }>;
 
@@ -502,6 +506,7 @@ const DEFAULT_INGRESS_DELIVERY_LIMITS: IngressDeliveryLimits = {
 };
 
 const UNAVAILABLE = { status: 503 } as const;
+const RESULT_UNKNOWN = { status: 504 } as const;
 const TOO_LARGE = { status: 413 } as const;
 const REFUSED_FORMAT = { status: 401 } as const;
 
@@ -641,7 +646,7 @@ export class SignalService {
     discordApiFailures: 0,
     webhookDeliveries: 0,
     webhookDeliveriesUnavailable: 0,
-    webhookAnswers: { 200: 0, 202: 0, 400: 0, 401: 0, 404: 0, 413: 0, 415: 0, 429: 0, 503: 0 },
+    webhookAnswers: { 200: 0, 202: 0, 400: 0, 401: 0, 404: 0, 413: 0, 415: 0, 429: 0, 503: 0, 504: 0 },
     webhookWaits: 0,
     webhookWaitMilliseconds: 0,
     webhookSlowWaits: 0,
@@ -1500,11 +1505,12 @@ export class SignalService {
       signature: delivery.signature,
       bodyBase64,
       ...(delivery.format ? { format: delivery.format } : {}),
+      ...(delivery.bodyType ? { bodyType: delivery.bodyType } : {}),
     })).pipe(
-      Effect.map(
-        (result): WebhookDeliveryResponse =>
-          result?.type === "webhook-delivery-result" ? { status: result.status } : UNAVAILABLE,
-      ),
+      Effect.map((result): WebhookDeliveryResponse => {
+        if (result?.type === "webhook-delivery-result") return { status: result.status };
+        return result === SENT_WITHOUT_ANSWER ? RESULT_UNKNOWN : UNAVAILABLE;
+      }),
     );
   });
 
@@ -1681,8 +1687,9 @@ export class SignalService {
         }
         const requestId = randomIdentifier();
         const sentAt = performance.now();
-        return yield* Effect.callback<IngressDeliveryResult | null>((resume) => {
-          const resolve = (result: IngressDeliveryResult | null) => resume(Effect.succeed(result));
+        return yield* Effect.callback<IngressDeliveryResult | typeof SENT_WITHOUT_ANSWER>((resume) => {
+          const resolve = (result: IngressDeliveryResult | null) =>
+            resume(Effect.succeed(result ?? SENT_WITHOUT_ANSWER));
           const timer = setTimeout(
             () => this.#settleDelivery(requestId, null),
             this.#deliveryLimits.timeoutMilliseconds,

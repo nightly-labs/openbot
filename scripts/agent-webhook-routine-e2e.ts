@@ -8,10 +8,15 @@ import { AGENT_PROVIDERS, type AgentEvent, routineConversationEvent } from "@ope
 import type { EventActivity, EventRoutine } from "@openbot/contracts/ipc-events";
 import {
   STANDARD_WEBHOOKS_FORMAT,
+  URL_TOKEN_WEBHOOK_FORMAT,
   WEBHOOK_DELIVERY_ID_HEADER,
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_TIMESTAMP_HEADER,
+  WEBHOOK_URL_TOKEN_LABEL,
+  type WebhookSignatureFormat,
 } from "@openbot/contracts/signal-protocol/webhook-route";
+import { EVENTS_CODECS, EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
+import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { completeLines } from "./complete-lines";
@@ -22,6 +27,7 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
+const turnInputLog = join(root, "turn-inputs.jsonl");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -50,6 +56,7 @@ if (process.argv.includes("--version")) {
   process.exit(0);
 }
 const LOG = ${JSON.stringify(fakeLog)};
+const INPUT_LOG = ${JSON.stringify(turnInputLog)};
 const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
 let buffer = "";
 let threads = 0;
@@ -85,6 +92,7 @@ const answer = (message) => {
     case "turn/start": {
       const turnId = "turn-" + (++turns);
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
+      appendFileSync(INPUT_LOG, JSON.stringify({ text }) + "\\n");
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const match = text.includes(${JSON.stringify(CALL_MARK)}) ? /<<ARGS([\\s\\S]*?)ARGS>>/.exec(text) : null;
@@ -177,6 +185,10 @@ const report: {
     cardStandard: number;
     legacyStandard: number;
     activity: EventActivity[];
+    queuedDeliveryId: string;
+    listedWithDelivery: boolean;
+    retry: number;
+    runsAfterRetry: number;
   };
   standard?: {
     refusals: { shortSecret: string | null; scheduleRoutine: string | null };
@@ -184,6 +196,10 @@ const report: {
     activity: EventActivity[];
   };
   agentMail?: {
+    statuses: Record<string, number>;
+    activity: EventActivity[];
+  };
+  sender?: {
     statuses: Record<string, number>;
     activity: EventActivity[];
   };
@@ -223,15 +239,46 @@ const browser: AgentBrowserHost = {
   agentTab: () => null,
 };
 
-async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
+async function waitFor<T>(
+  label: string,
+  read: () => T | null | undefined | false | Promise<T | null | undefined | false>,
+  timeoutMs = 20_000,
+): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const value = read();
+    const value = await read();
     if (value) return value;
     if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
     await new Promise((done) => setTimeout(done, 25));
   }
 }
+
+interface RunEventEnvelope {
+  id: string;
+  type: string;
+  occurredAt: string;
+  receivedAt: string;
+}
+
+function runEventEnvelopes(): RunEventEnvelope[] {
+  let text = "";
+  try {
+    text = readFileSync(turnInputLog, "utf8");
+  } catch {
+    return [];
+  }
+  return completeLines(text)
+    .filter(Boolean)
+    .flatMap((line) => {
+      const input: { text: string } = JSON.parse(line);
+      return input.text.split("\n");
+    })
+    .filter((line) => line.startsWith('{"version":1,'))
+    .map((line): RunEventEnvelope => JSON.parse(line));
+}
+
+const runEvent = (deliveryId: string) =>
+  waitFor(`the run of ${deliveryId}`, () => runEventEnvelopes().find((envelope) => envelope.id === deliveryId));
 
 function toolLogs(): ToolLog[] {
   let text = "";
@@ -443,14 +490,38 @@ try {
   const { secret } = await Effect.runPromise(events.rotateSecret({ owner, id: result.routineId }));
   const routeId = new URL(result.url ?? "").pathname.split("/").at(-1) ?? "";
   const body = new TextEncoder().encode(JSON.stringify({ type: "build.failed", data: { branch: "main" } }));
-  const deliver = (key: string) => {
+  const deliver = (key: string, deliveryId = randomUUID()) => {
     const timestamp = String(Math.floor(Date.now() / 1000));
-    const deliveryId = randomUUID();
     const signature = `sha256=${createHmac("sha256", key).update(`${timestamp}.${deliveryId}.`).update(body).digest("hex")}`;
     return Effect.runPromise(events.receive({ routeId, deliveryId, timestamp, signature, body }));
   };
   const wrong = await deliver("whsec_not-the-secret");
-  const signed = await deliver(secret);
+  const webhookRoutineId = result.routineId;
+  const listedDeliveries: (string | null)[] = [];
+  const listRunsOnChange = (event: { type: string }) => {
+    if (event.type !== "routines-changed" || !webhookRoutineId) return;
+    for (const run of agents.routineRecords.listRuns(owner, webhookRoutineId, 10))
+      if (run.source === "webhook" && "deliveryId" in run) listedDeliveries.push(run.deliveryId ?? null);
+  };
+  agents.on("event", listRunsOnChange);
+  const signedId = randomUUID();
+  const signed = await deliver(secret, signedId);
+  const webhookRuns = () =>
+    Effect.runPromise(events.listRoutineRuns({ owner, routineId: webhookRoutineId })).then((runs) =>
+      runs.filter((run) => run.source === "webhook"),
+    );
+  const queuedDeliveryId = await waitFor("the webhook run queued after the answer", async () => {
+    const [run, ...others] = await webhookRuns();
+    return run && others.length === 0 && "deliveryId" in run ? run.deliveryId : null;
+  });
+  const listedWithDelivery = await waitFor(
+    "a routines-changed event with the queued delivery",
+    () => listedDeliveries.includes(queuedDeliveryId),
+    10_000,
+  ).catch(() => false);
+  agents.off("event", listRunsOnChange);
+  const retry = await deliver(secret, signedId);
+  const runsAfterRetry = (await webhookRuns()).length;
   const cardStandardBody = new TextEncoder().encode(JSON.stringify({ type: "build.failed", branch: "main" }));
   const deliverCardStandard = (key: Buffer) => {
     const timestamp = String(Math.floor(Date.now() / 1000));
@@ -481,11 +552,21 @@ try {
     cardStandard: cardStandard.status,
     legacyStandard: legacyStandard.status,
     activity,
+    queuedDeliveryId,
+    listedWithDelivery,
+    retry: retry.status,
+    runsAfterRetry,
   };
   pass("A request with another secret is refused", wrong.status === 401);
   pass(
     "A request signed with the card's secret starts the routine",
     signed.status === 202 && activity.some((item) => item.status === "started"),
+  );
+  pass("The run is queued for the agent after the host answers 202", queuedDeliveryId.length > 0);
+  pass("The routine list is told when the queued run gets its delivery", listedWithDelivery);
+  pass(
+    "A retry with the same delivery ID gets 200 and starts no second run",
+    retry.status === 200 && runsAfterRetry === 1,
   );
   pass("The card's secret is standard base64", /^whsec_[A-Za-z0-9+/]{43}=$/.test(secret));
   pass("A Standard Webhooks sender signs with the card's secret", cardStandard.status === 202);
@@ -687,6 +768,131 @@ try {
       otherNameReceipt.reason === "event-type",
   );
 
+  const senderSecret = randomBytes(24).toString("hex");
+  await Effect.runPromise(events.setSecret({ owner, id: result.routineId, secret: senderSecret }));
+  const urlToken = (key: string) => createHmac("sha256", key).update(WEBHOOK_URL_TOKEN_LABEL).digest("base64url");
+  const deliverSender = (format: WebhookSignatureFormat, signature: string, payload: string, form = false) =>
+    Effect.runPromise(
+      events.receive({
+        routeId,
+        deliveryId: randomUUID(),
+        timestamp: String(Math.floor(Date.now() / 1000)),
+        signature,
+        body: new TextEncoder().encode(payload),
+        format,
+        ...(form ? { bodyType: "form" as const } : {}),
+      }),
+    );
+  const senderRoutineId = result.routineId;
+  const setSenderTrigger = (label: string, eventType: string, filters: { pointer: string; value: string }[]) =>
+    callTool(label, agent.id, { __tool: "update_webhook_routine", routineId: senderRoutineId, eventType, filters });
+  const senderStatuses: Record<string, number> = {};
+  await setSenderTrigger("tally trigger", "FORM_RESPONSE", [{ pointer: "/data/formName", value: "Signup" }]);
+  const tallyEventId = `tally-${randomUUID()}`;
+  const tallyBody = (eventId: string) =>
+    JSON.stringify({
+      eventId,
+      eventType: "FORM_RESPONSE",
+      createdAt: "2026-12-16T07:00:00.000Z",
+      data: { formName: "Signup", fields: [{ label: "Email", value: "buyer@example.com" }] },
+    });
+  const tallyPayload = tallyBody(tallyEventId);
+  senderStatuses.tally = (await deliverSender(URL_TOKEN_WEBHOOK_FORMAT, urlToken(senderSecret), tallyPayload)).status;
+  senderStatuses.tallyRetry = (
+    await deliverSender(URL_TOKEN_WEBHOOK_FORMAT, urlToken(senderSecret), tallyPayload)
+  ).status;
+  senderStatuses.tallyWrongToken = (
+    await deliverSender(URL_TOKEN_WEBHOOK_FORMAT, urlToken("not-the-secret"), tallyBody(`tally-${randomUUID()}`))
+  ).status;
+  await setSenderTrigger("form trigger", "webhook", [{ pointer: "/price", value: "100" }]);
+  const formPayload = (price: string) =>
+    `sale_id=${randomUUID()}&price=${price}&email=buyer%40example.com&variants%5B%5D=a&variants%5B%5D=b`;
+  const formDelivery = (token: string, price: string) =>
+    deliverSender(URL_TOKEN_WEBHOOK_FORMAT, token, formPayload(price), true);
+  senderStatuses.form = (await formDelivery(urlToken(senderSecret), "100")).status;
+  senderStatuses.formOtherPrice = (await formDelivery(urlToken(senderSecret), "999")).status;
+  senderStatuses.formWrongToken = (await formDelivery(randomBytes(32).toString("base64url"), "100")).status;
+  senderStatuses.formAsJson = (
+    await deliverSender(URL_TOKEN_WEBHOOK_FORMAT, urlToken(senderSecret), formPayload("100"))
+  ).status;
+  await setSenderTrigger("json token trigger", "order.paid", []);
+  const orderEventId = `order-${randomUUID()}`;
+  const orderPayload = JSON.stringify({
+    event_id: orderEventId,
+    event_type: "order.paid",
+    created_at: "2026-12-16T08:00:00.000Z",
+    order: { id: 7 },
+  });
+  senderStatuses.tokenJson = (
+    await deliverSender(URL_TOKEN_WEBHOOK_FORMAT, urlToken(senderSecret), orderPayload)
+  ).status;
+  senderStatuses.tokenJsonRetry = (
+    await deliverSender(URL_TOKEN_WEBHOOK_FORMAT, urlToken(senderSecret), orderPayload)
+  ).status;
+  await setSenderTrigger("any json trigger", "webhook", []);
+  senderStatuses.anyJson = (
+    await deliverSender(URL_TOKEN_WEBHOOK_FORMAT, urlToken(senderSecret), JSON.stringify({ hello: "world" }))
+  ).status;
+  await setSenderTrigger("restore trigger", "message.sent", []);
+  const senderActivity = await Effect.runPromise(events.listActivity({ owner, routineId: result.routineId }));
+  report.sender = { statuses: senderStatuses, activity: senderActivity };
+  const [anyJsonReceipt, tokenJsonReceipt, formIgnoredReceipt, formReceipt] = senderActivity;
+  const tallyReceipts = senderActivity.filter((item) => item.deliveryId === tallyEventId);
+  pass(
+    "A Tally body with the URL token starts the routine for its eventType",
+    senderStatuses.tally === 202 &&
+      tallyReceipts.length === 1 &&
+      tallyReceipts[0]?.status === "started" &&
+      tallyReceipts[0].eventType === "FORM_RESPONSE",
+  );
+  pass("A Tally retry with the same eventId is a duplicate", senderStatuses.tallyRetry === 200);
+  const tallyRun = await runEvent(tallyEventId);
+  pass(
+    "The run of a Tally request has the event time from createdAt",
+    tallyRun.type === "FORM_RESPONSE" && tallyRun.occurredAt === "2026-12-16T07:00:00.000Z",
+  );
+  pass("A Tally body with another URL token is refused", senderStatuses.tallyWrongToken === 401);
+  pass(
+    "A log line masks the URL token of a secret that the host used",
+    !redactText(`url ${urlToken(senderSecret)}`).includes(urlToken(senderSecret)),
+  );
+  pass(
+    "A form body with the URL token starts the routine, and a filter reads its fields",
+    senderStatuses.form === 202 && formReceipt?.status === "started" && formReceipt.eventType === "webhook",
+  );
+  pass(
+    "A form body outside the filter is ignored",
+    senderStatuses.formOtherPrice === 202 &&
+      formIgnoredReceipt?.status === "ignored" &&
+      formIgnoredReceipt.reason === "filter",
+  );
+  pass("A form body with another URL token is refused", senderStatuses.formWrongToken === 401);
+  pass("A form body sent as JSON is a bad body", senderStatuses.formAsJson === 400);
+  pass(
+    "A URL token JSON body takes its type from event_type",
+    senderStatuses.tokenJson === 202 &&
+      tokenJsonReceipt?.status === "started" &&
+      tokenJsonReceipt.eventType === "order.paid",
+  );
+  pass(
+    "A URL token JSON body takes its delivery ID from event_id, and a retry is a duplicate",
+    tokenJsonReceipt?.deliveryId === orderEventId && senderStatuses.tokenJsonRetry === 200,
+  );
+  const tokenJsonRun = tokenJsonReceipt ? await runEvent(tokenJsonReceipt.deliveryId) : null;
+  pass(
+    "The run of a URL token JSON body has the event time from created_at",
+    tokenJsonRun?.occurredAt === "2026-12-16T08:00:00.000Z",
+  );
+  const anyJsonRun = anyJsonReceipt ? await runEvent(anyJsonReceipt.deliveryId) : null;
+  pass(
+    "The run of a body with no event time uses the receipt time",
+    anyJsonRun !== null && anyJsonRun.occurredAt === anyJsonRun.receivedAt,
+  );
+  pass(
+    "A URL token JSON body with no type starts a routine for webhook",
+    senderStatuses.anyJson === 202 && anyJsonReceipt?.status === "started" && anyJsonReceipt.eventType === "webhook",
+  );
+
   const ownKey = async () =>
     (await Effect.runPromise(apiKeys.list(agent.id))).find((key) => key.name === keyName && key.source === undefined);
   const keyValue = async () => {
@@ -710,6 +916,16 @@ try {
   pass("The secret from before stops working", keyStatuses.secretBefore === 401);
   const regenerated = await Effect.runPromise(events.rotateSecret({ owner, id: result.routineId }));
   pass("A regenerated secret updates the agent's key", (await keyValue()) === regenerated.secret);
+  pass("A regenerated secret comes with its URL token", regenerated.urlToken === urlToken(regenerated.secret));
+  pass(
+    "A log line masks the URL token of a regenerated secret",
+    regenerated.urlToken !== undefined && !redactText(`url ${regenerated.urlToken}`).includes(regenerated.urlToken),
+  );
+  const rotatedOnWire = EVENTS_CODECS.get(EVENTS_ROUTES.rotateSecret)?.response(200, regenerated);
+  pass(
+    "The Team API client keeps the URL token of a regenerated secret",
+    JSON.stringify(rotatedOnWire) === JSON.stringify({ secret: regenerated.secret, urlToken: regenerated.urlToken }),
+  );
   const pasted = randomBytes(24).toString("hex");
   await Effect.runPromise(events.setSecret({ owner, id: result.routineId, secret: pasted }));
   pass("A sender's secret updates the agent's key", (await keyValue()) === pasted);

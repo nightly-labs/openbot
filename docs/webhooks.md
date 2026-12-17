@@ -154,9 +154,10 @@ if (response.status !== 200 && response.status !== 202) {
 | `401` | A header or the signature is not valid, or the timestamp is not within 5 minutes of the host clock. | No. Correct the secret, the headers, or the clock. |
 | `404` | The host does not know the route. | No |
 | `413` | The body is larger than 512 KiB (64 KiB on an older server), or the routine instruction and the event together are longer than 100,000 characters. | No. Send less data or shorten the instruction. |
-| `415` | `Content-Type` is not `application/json`. | No |
+| `415` | `Content-Type` is not `application/json`. A request with the [URL token](#url-token-senders) can also use `application/x-www-form-urlencoded`. | No |
 | `429` | Too many requests to this route from your address. | Yes, later |
-| `503` | The host is offline, busy, or did not answer in 2.5 seconds. The relay does not know the route, the host cannot read the secret, or the agent or channel cannot take a run now. | Yes, later |
+| `503` | The host is offline or busy. The relay does not know the route, the host cannot read the secret, or the agent or channel cannot take a run now. | Yes, later, with the same delivery ID |
+| `504` | The relay sent the event to the host, but the host did not answer in 2.5 seconds. The host can have saved the event and started the run. | Yes, with the same delivery ID |
 
 A `202` response does not mean that the run is complete. Look at the routine history for the run
 result. The relay does not keep requests while the host is offline. If you do not retry, the event
@@ -218,6 +219,47 @@ The responses and the retry rules are the same as for the OpenBot format, with o
 the host saves the event, the relay answers `200`, not `202`. Some senders, such as Composio, accept
 only `200` or `201` as success. Thus a `200` can be a new event or a duplicate. A host that has an
 older OpenBot version cannot check this format, and the relay answers `401`.
+
+## URL token senders
+
+Some senders cannot make the OpenBot signature, for example Tally and Gumroad. Give these senders the
+**URL with secret**.
+OpenBot shows it next to the signing secret, at the same time as the secret: when you make the routine
+or make a new secret. The URL with secret is the routine URL followed by `/<token>`. The token comes
+from the signing secret, so a new secret makes a new token and the old token stops working. A sender
+secret that you paste does not show a URL with secret; make a new secret to get one.
+
+You can also send the token in a header to the routine URL: `Authorization: Bearer <token>`.
+
+For a Gumroad sale, paste the URL with secret as the Ping URL in Gumroad. Gumroad sends a form body,
+for example `price` (in cents), `sale_id`, `product_permalink` and `email`. Set the event type of the
+routine to `webhook`, and use filters such as `/product_permalink`. Gumroad tries again each hour
+for 3 hours until it gets `200`.
+
+For a Tally form, open **Integrations** > **Webhooks** and paste the URL with secret as the endpoint
+URL. Do not add a signing secret in Tally: OpenBot does not check the `Tally-Signature` header. Set
+the event type of the routine to `FORM_RESPONSE`, and use filters such as `/data/formName`.
+
+The body can be any JSON value or an `application/x-www-form-urlencoded` form. OpenBot reads the
+request as follows:
+
+| Event field | Value |
+| --- | --- |
+| `type` | The first string of these body fields: `type`, `eventType`, `event_type`, `event`. Otherwise `webhook`. |
+| `occurredAt` | The first date string of these body fields: `occurredAt`, `createdAt`, `timestamp`, `created_at`. Otherwise the receipt time. |
+| `data` | The complete body. A form becomes an object of strings. A field that the form sends more than once becomes an array of strings. |
+
+The delivery ID is the `eventId` or the `event_id` field of the body when it is a string of at most 256
+letters, digits and `._:-`. A sender retry with the same ID, such as a Tally retry, does not start a
+second run. When the body has no such field, the relay makes a new delivery ID for each request, so a
+sender retry starts a new run. The host does not check the clock. When the host saves the event, the relay answers `200`.
+
+The token is a password. Anyone who has the URL with secret can start the routine. Keep it out of
+public pages and logs. The relay sees the token but does not keep or log it. Use a signed format
+when the sender can sign.
+
+A host that has an older OpenBot version cannot check the URL token, and the relay
+answers `401`.
 
 ## History
 

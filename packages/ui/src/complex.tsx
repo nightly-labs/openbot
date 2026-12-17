@@ -11,14 +11,17 @@ import * as KobalteSelect from "@kobalte/core/select";
 import * as TabsPrimitive from "@kobalte/core/tabs";
 import * as TooltipPrimitive from "@kobalte/core/tooltip";
 import type { JSX, ValidComponent } from "@solidjs/web";
+import { HotkeysProvider } from "@tanstack/solid-hotkeys";
 import {
   createContext,
   createEffect,
   createSignal,
+  createUniqueId,
   flush,
   merge,
   onCleanup,
   onSettled,
+  type ParentProps,
   untrack,
   useContext,
 } from "solid-js";
@@ -234,11 +237,17 @@ const [mountedDialogs, setMountedDialogs] = createSignal(0);
 
 export const dialogShown = () => mountedDialogs() > 0;
 
-function countMountedDialog() {
+function DialogScope(props: ParentProps) {
+  const scope = `dialog-${createUniqueId()}`;
   onSettled(() => {
     setMountedDialogs((count) => count + 1);
     return () => setMountedDialogs((count) => count - 1);
   });
+  return (
+    <HotkeysProvider scope={scope} exclusive>
+      {props.children}
+    </HotkeysProvider>
+  );
 }
 
 export const Dialog: DialogApi = {
@@ -246,9 +255,8 @@ export const Dialog: DialogApi = {
   Portal: (props) => <DialogPrimitive.Portal {...props} />,
   Trigger: (props) => <DialogPrimitive.Trigger data-cuelume-open="" {...props} />,
   Overlay: (props) => <DialogPrimitive.Overlay {...props} class={withBaseClass("ui-dialog-overlay", props.class)} />,
-  Content: (props) => {
-    countMountedDialog();
-    return (
+  Content: (props) => (
+    <DialogScope>
       <DialogPrimitive.Content
         {...props}
         class={withBaseClass("ui-dialog-content", props.class)}
@@ -258,8 +266,8 @@ export const Dialog: DialogApi = {
           if (target instanceof Element && target.closest("[data-kb-top-layer]")) event.preventDefault();
         }}
       />
-    );
-  },
+    </DialogScope>
+  ),
   Title: (props) => <DialogPrimitive.Title {...props} />,
   Description: (props) => <DialogPrimitive.Description {...props} />,
   CloseButton: (props) => <DialogPrimitive.CloseButton data-cuelume-close="" {...props} />,
@@ -285,10 +293,11 @@ export const AlertDialog: AlertDialogApi = {
   Overlay: (props) => (
     <AlertDialogPrimitive.Overlay {...props} class={withBaseClass("ui-dialog-overlay", props.class)} />
   ),
-  Content: (props) => {
-    countMountedDialog();
-    return <AlertDialogPrimitive.Content {...props} class={withBaseClass("ui-dialog-content", props.class)} />;
-  },
+  Content: (props) => (
+    <DialogScope>
+      <AlertDialogPrimitive.Content {...props} class={withBaseClass("ui-dialog-content", props.class)} />
+    </DialogScope>
+  ),
   Title: (props) => <AlertDialogPrimitive.Title {...props} />,
   Description: (props) => <AlertDialogPrimitive.Description {...props} />,
   CloseButton: (props) => <AlertDialogPrimitive.CloseButton data-cuelume-close="" {...props} />,

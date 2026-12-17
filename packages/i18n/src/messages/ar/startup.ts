@@ -26,6 +26,11 @@ export const messages = {
   "startup.newerDataLoopBody":
     "حفظ إصدار أحدث من OpenBot بياناتك، ولا يستطيع هذا الإصدار ({version}) فتحها. توقف OpenBot {loopVersion} قبل أن يُفتح عدة مرات متتالية، لذلك لن يُثبَّت مرة أخرى.\n\nثبّت إصدارًا أحدث من {loopVersion} عندما يتوفر. للحصول على المساعدة، افتح الدليل.\n\nلم تتم إعادة تعيين بياناتك المحلية أو الكتابة فوقها.",
   "startup.newerDataReleases": "عرض الإصدارات",
+  "startup.windowBlockedTitle": "تعذّر على OpenBot فتح نافذته",
+  "startup.windowBlockedBody":
+    "من المحتمل أن برنامج الحماية على هذا الكمبيوتر أوقف نافذة OpenBot. ثبّت أحدث إصدار من OpenBot، ثم شغّله مرة أخرى. إذا لم يفتح OpenBot بعد ذلك، فأضف OpenBot.exe كتطبيق موثوق في برنامج الحماية. لا يحتوي التحكم الذكي في التطبيقات في أمان Windows على إعداد لذلك.\n\nلم تتم إعادة تعيين بياناتك المحلية أو الكتابة فوقها.",
+  "startup.windowBlockedUpdatingBody":
+    "من المحتمل أن برنامج الحماية على هذا الكمبيوتر أوقف نافذة OpenBot. يثبّت OpenBot أحدث إصدار ثم يفتح مرة أخرى.\n\nلم تتم إعادة تعيين بياناتك المحلية أو الكتابة فوقها.",
   "startup.recoveryWindowTitle": "استرداد OpenBot",
   "startup.recoveryTitle": "لم يُفتح OpenBot",
   "startup.recoveryBody": {

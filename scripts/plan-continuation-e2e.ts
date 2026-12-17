@@ -822,6 +822,8 @@ try {
   await check("a short line that starts an action now continues", async () => {
     const agent = await createAgent("Announcer");
     const answers = [
+      "I'll check in the logs now.",
+      "I'll check in before then. I'll run the tests now.",
       "Calling it now.",
       "Asking for the Last.fm shared secret now.",
       "Asking for the secret … now …",
@@ -855,6 +857,17 @@ try {
     assert.equal(continuationLines(agent.id).length, 0);
     return { answers: answers.length };
   };
+
+  await check("a future check-in starts no immediate work or finish check", async () => {
+    const checks = loggedChecks().length;
+    const result = await answersDoNotContinue("Later", [
+      "Got it. I’ll check in before the 6 pm meeting.",
+      "I'll check in before then.",
+      "I will check back with you at 4.",
+    ]);
+    assert.equal(loggedChecks().length, checks);
+    return result;
+  });
 
   await check("a status that is true now does not continue", () =>
     answersDoNotContinue("Status", [
@@ -2456,6 +2469,7 @@ try {
   await check("a done or user verdict, a bad answer, or a turn with no tool ends the request", async () => {
     const agent = await createAgent("Settled");
     const cases: { name: string; verdict: Verdict; commands: string[]; checks: number }[] = [
+      { name: "no tool", verdict: { verdict: "continue", missing: "Do more." }, commands: [], checks: 0 },
       { name: "done", verdict: { verdict: "done" }, commands: ["bun test"], checks: 1 },
       {
         name: "user",
@@ -2466,7 +2480,6 @@ try {
       { name: "blocked", verdict: { verdict: "blocked" }, commands: ["curl https://example.com"], checks: 1 },
       { name: "no JSON", verdict: "The request looks finished to me.", commands: ["ls"], checks: 1 },
       { name: "continue with no gap", verdict: { verdict: "continue" }, commands: ["ls"], checks: 1 },
-      { name: "no tool", verdict: { verdict: "continue", missing: "Do more." }, commands: [], checks: 0 },
     ];
     const results = [];
     for (const item of cases) {
@@ -2583,7 +2596,6 @@ try {
   );
 
   await check("a turn with no tool that ends on a promise gets a finish check", async () => {
-    const agent = await createAgent("Promiser");
     const cases = [
       { answer: "Sure, I'll research the three options now.", verdict: { verdict: "continue", missing: "Do it." } },
       { answer: "Pode deixar, vou pesquisar isso agora.", verdict: { verdict: "continue", missing: "Faça." } },
@@ -2624,7 +2636,8 @@ try {
       },
     ] satisfies { answer: string; verdict: Verdict }[];
     const results = [];
-    for (const item of cases) {
+    for (const [index, item] of cases.entries()) {
+      const agent = await createAgent(`Promiser${index}`);
       const mark = loggedTurns().length;
       const checks = loggedChecks().length;
       const id = await send(
@@ -2663,6 +2676,7 @@ try {
       ],
       "A promise or an admission of undone work continues on a continue verdict, ends on done, and a closing, a refusal or a report gets no check.",
     );
+    const agent = await createAgent("Admitter");
     const mark = loggedTurns().length;
     const checks = loggedChecks().length;
     const id = await send(
@@ -2681,6 +2695,50 @@ try {
       [turnsSince(mark).length, loggedChecks().length - checks],
       [3, 2],
       "An admission after a continuation gets a check and continues again.",
+    );
+    return { results };
+  });
+
+  await check("a text-only reply after tool work in this or the previous request gets a finish check", async () => {
+    const agent = await createAgent("Corrector");
+    const ask = async (text: string) => {
+      const mark = loggedTurns().length;
+      const checks = loggedChecks().length;
+      assert.equal(await settled(await send(agent.id, text)), "completed");
+      return [turnsSince(mark).length, loggedChecks().length - checks];
+    };
+    const results = [
+      await ask(
+        `Make the header green. ${verdicts({ verdict: "done" })} ${plan({ steps: [], commands: ["edit theme.css"], answer: "The header is green now." })}`,
+      ),
+      await ask(
+        `The header is still blue. ${verdicts({ verdict: "continue", missing: "Fix the color in header.css." }, { verdict: "done" })} ${plan(
+          {
+            steps: [],
+            answer:
+              "You are right. I changed the color in theme.css, but the header keeps its own value in header.css. That was my mistake.",
+          },
+          { steps: [], commands: ["edit header.css"], answer: "The header is green now." },
+        )}`,
+      ),
+      await ask(`Thanks. ${verdicts({ verdict: "done" })} ${plan({ steps: [], answer: "Glad it works now." })}`),
+      await ask(
+        `Make it brighter. ${verdicts({ verdict: "continue", missing: "Do more." })} ${plan({ steps: [], answer: "Which green do you want: lime or mint?" })}`,
+      ),
+      await ask(
+        `Lime. ${verdicts({ verdict: "continue", missing: "Do more." })} ${plan({ steps: [], answer: "Lime is a good choice for a header." })}`,
+      ),
+    ];
+    assert.deepEqual(
+      results,
+      [
+        [1, 1],
+        [2, 2],
+        [1, 1],
+        [1, 0],
+        [1, 0],
+      ],
+      "A text-only correction after tool work continues; a closing after tool work gets one check; a question and a reply two requests after the tool work get no check.",
     );
     return { results };
   });

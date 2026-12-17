@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "تعذّر تغيير الاستباقية. تحقق من صلاحياتك وحاول مرة أخرى.",
+  "error.agent.followUpsStale": "تغيّرت الاستباقية على جهاز آخر. أعد تحميلها.",
+  "error.agent.followUpsRead": "تعذّر تحميل الاستباقية.",
   "error.agent.historyUnavailable":
     "السجل غير متاح لهذا الطلب. اقرأ السجل الحديث مرة أخرى، أو استخدم channel_history لعمل القنوات.",
   "error.agent.historyArgumentsInvalid":

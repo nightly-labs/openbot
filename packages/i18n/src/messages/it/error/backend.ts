@@ -458,6 +458,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Accedi a OpenBot per pubblicare una pagina.",
   "error.backend.dashboardPageContent":
     "Il titolo o il testo della pagina è vuoto o troppo lungo, oppure le sue fonti o la sua routine non sono valide.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot nasconde i segreti quando mostra una pagina e nasconderebbe parte di questo testo, ad esempio il valore di un campo chiamato key. Rinomina il campo o rimuovi il segreto, poi scrivi di nuovo la pagina.",
   "error.backend.workflowFolderLimit": "Un server può avere al massimo {limit} cartelle di workflow.",
   "error.backend.workflowFolderPlacementLimit": "Ci sono troppi workflow nelle cartelle.",
   "error.backend.sectionNameDuplicate": "Ogni sezione deve avere un nome diverso.",

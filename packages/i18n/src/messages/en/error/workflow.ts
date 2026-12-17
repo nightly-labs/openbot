@@ -79,6 +79,9 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.stepMissing": "This step no longer exists.",
   "error.workflow.nodeMissing": "This step is not in the workflow.",
   "error.workflow.runMissing": "This run no longer exists.",
+  "error.workflow.queuedMissing": "This queued event no longer exists.",
+  "error.workflow.githubItemBusy":
+    "A run for this issue or pull request is still open. This event starts when that run ends.",
   "error.workflow.notRetryable": "Only a step that failed or stopped can run again.",
   "error.workflow.noDecision": "This step does not wait for a decision.",
   "error.workflow.outputPlaceMissing": "Choose a messaging place for this output.",

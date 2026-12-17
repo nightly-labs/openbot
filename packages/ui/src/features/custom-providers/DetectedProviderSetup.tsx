@@ -17,6 +17,7 @@ interface DetectedProviderSetupProps {
   provider: DetectedProvider | null;
   api: DetectedProviderApi;
   host?: boolean | undefined;
+  modelSettings?: boolean | undefined;
   takenProviderIds?: readonly string[] | undefined;
   takenAgentIds?: readonly string[] | undefined;
   harnesses?: readonly CustomProviderHarnessChoice[] | undefined;
@@ -113,7 +114,7 @@ export function DetectedProviderSetup(props: DetectedProviderSetupProps) {
         takenProviderIds={taken(props.takenProviderIds)}
         providerIdLocked={Boolean(models()?.added)}
         apiKeyKept={Boolean(models()?.added && models()?.keyStored)}
-        contextWindows={!props.host}
+        contextWindows={!props.host || Boolean(props.modelSettings)}
         harnesses={props.harnesses}
         onDownloadHarness={props.onDownloadHarness}
         harnessError={props.harnessError}

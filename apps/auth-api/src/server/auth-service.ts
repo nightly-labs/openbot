@@ -1,5 +1,6 @@
 import { ACCOUNT_BOOKMARK_HEADER, isAccountBookmark } from "@openbot/contracts/account-bookmark";
 import type { FirstTouch } from "@openbot/contracts/first-touch";
+import { isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { type AvatarColor, isAvatarColor } from "@openbot/contracts/ipc";
 import type { MobileConnectHostBinding } from "@openbot/contracts/mobile-connect";
 import { type DynamicRecord, isBoolean, isNumber, isString } from "@openbot/contracts/runtime-values";
@@ -26,7 +27,7 @@ import type { AccountAttribution } from "./account-attribution";
 import { randomToken, sha256 } from "./crypto";
 import { AuthStoreError } from "./d1-auth-repository";
 import { acceptEveryMailDomain, type MailDomainCheck } from "./mail-domain";
-import { allowEveryRecipient, type MailGuard } from "./mail-guard";
+import { allowEveryRecipient, type MailGuard, type MailPurpose } from "./mail-guard";
 import { mailDomainTypo } from "./mail-typo";
 import type { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
@@ -155,7 +156,7 @@ export function readChatColor(body: DynamicRecord): AvatarColor | null | undefin
 
 const STRICT_ACCOUNT_PATHS = [
   /^\/v1\/me\/(?:billing|license|credits)(?:\/|$)/u,
-  /^\/v1\/me\/deletion$/u,
+  /^\/v1\/me\/(?:deletion|follow-ups)$/u,
   /\/checkout(?:\/|$)/u,
 ];
 
@@ -266,7 +267,7 @@ export class AuthService {
       }
 
       const storeReviewCode = storeReviewCodeFor(dependencies.storeReviewSignIn, email);
-      if (!storeReviewCode && (yield* admitRecipient(dependencies, email, now))) {
+      if (!storeReviewCode && (yield* admitRecipient(dependencies, email, now, "sign_in"))) {
         yield* this.#enforceRateLimit(`start:new-address:ip:${normalizeSourceIp(sourceIp)}`, 5, now).pipe(
           Effect.tapError(() => dependencies.mailGuard.releaseRecipient(email, now)),
         );
@@ -641,6 +642,30 @@ export class AuthService {
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   ).bind(this);
 
+  readonly updateFollowUpPreferences = Effect.fn("AuthService.updateFollowUpPreferences")(
+    function* (
+      this: AuthService,
+      user: AuthUser,
+      body: DynamicRecord,
+    ): Effect.fn.Return<AuthUser, AuthWorkflowFailure, AuthDependencies> {
+      if (Object.keys(body).length !== 1 || !isFollowUpPreferences(body.preferences))
+        return yield* new AuthServiceError(
+          400,
+          "invalid_follow_up_preferences",
+          sourceText("error.agent.followUpsChange"),
+        );
+      const dependencies = yield* AuthDependencies;
+      const now = dependencies.now();
+      yield* this.#enforceRateLimit(`profile:user:${user.id}`, 20, now);
+      const updated = yield* dependencies.repository.updateUserFollowUpPreferences(user.id, body.preferences, now);
+      if (!updated)
+        return yield* new AuthServiceError(409, "follow_ups_stale", sourceText("error.agent.followUpsStale"));
+      yield* dependencies.profileChanged(user.id).pipe(Effect.catch(() => Effect.void));
+      return updated;
+    },
+    (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
+  ).bind(this);
+
   readonly updateAvatar = Effect.fn("AuthService.updateAvatar")(
     function* (
       this: AuthService,
@@ -689,7 +714,7 @@ export class AuthService {
     function* (recipientEmail: string): Effect.fn.Return<void, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
       const email = yield* authValidate(() => normalizeEmail(recipientEmail));
-      yield* admitRecipient(dependencies, email, dependencies.now());
+      yield* admitRecipient(dependencies, email, dependencies.now(), "invitation");
     },
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   );
@@ -1069,6 +1094,13 @@ export class AuthService {
           );
         }
       }
+      if (yield* dependencies.repository.isPoolServerSession(user.id, sessionId)) {
+        return yield* new AuthServiceError(
+          409,
+          "hosted_server_session_protected",
+          sourceText("error.auth.hostedServerSessionProtected"),
+        );
+      }
       yield* dependencies.repository.revokeAccountSession(user.id, sessionId, dependencies.now());
       yield* dependencies.flushSessionRevocations();
     },
@@ -1140,9 +1172,10 @@ const admitRecipient = Effect.fn("AuthService.admitRecipient")(function* (
   dependencies: Pick<AuthDependencies["Service"], "receivesMail" | "mailGuard">,
   email: string,
   now: number,
+  purpose: MailPurpose,
 ) {
   yield* ensureMailDomain(dependencies, email);
-  const admission = yield* dependencies.mailGuard.admitRecipient(email, now);
+  const admission = yield* dependencies.mailGuard.admitRecipient(email, now, purpose);
   if (admission.kind === "suppressed") return yield* undeliverableEmail();
   if (admission.kind === "daily_limit") {
     return yield* new AuthServiceError(

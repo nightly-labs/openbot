@@ -34,6 +34,7 @@ type PersonalRow = {
   tab: SettingsTab;
   titleKey: AppTextKey;
   descriptionKey?: AppTextKey;
+  searchKeys?: readonly AppTextKey[];
   anchor?: AppTextKey;
   macOS?: boolean;
   windows?: boolean;
@@ -52,7 +53,12 @@ type MarketplaceRow = { app: ConnectorId | null; titleKey: AppTextKey; descripti
 type SearchRow = PersonalRow | ServerRow | MarketplaceRow;
 
 const SEARCH_ROWS: ReadonlyArray<PersonalRow> = navItems.flatMap((item) => [
-  { tab: item.value, titleKey: item.titleKey, descriptionKey: item.descriptionKey },
+  {
+    tab: item.value,
+    titleKey: item.titleKey,
+    descriptionKey: item.descriptionKey,
+    ...(item.searchKeys && { searchKeys: item.searchKeys }),
+  },
   ...item.rows.map((row) => ({ tab: item.value, ...row, anchor: row.titleKey })),
 ]);
 
@@ -100,7 +106,8 @@ function rankRows(query: string, rows: ReadonlyArray<SearchRow>, text: (key: App
     if (title.includes(needle)) return 1;
     const described = [
       ...(row.descriptionKey ? [text(row.descriptionKey)] : []),
-      ...("section" in row ? [...(row.searchKeys ?? []).map(text), ...(row.searchNames ?? [])] : []),
+      ...("searchKeys" in row ? (row.searchKeys ?? []).map(text) : []),
+      ...("section" in row ? (row.searchNames ?? []) : []),
     ];
     return described.some((words) => words.toLocaleLowerCase().includes(needle)) ? 2 : 3;
   };
@@ -112,7 +119,7 @@ function rankRows(query: string, rows: ReadonlyArray<SearchRow>, text: (key: App
     .map((entry) => entry.row);
 }
 
-export function SettingsPage(props: { kind: SettingsKind }) {
+export function SettingsPage(props: { kind: SettingsKind; onFollowUps: (() => void) | undefined }) {
   const i18n = useI18n();
   const windowPage = useWindowPage();
   const settings = useSettings();
@@ -127,7 +134,11 @@ export function SettingsPage(props: { kind: SettingsKind }) {
     props.kind === "personal" ? setPersonalQuery(value) : windowPage.setServerSettingsQuery(value);
   onCleanup(() => windowPage.setServerSettingsQuery(""));
   const tabShown = (tab: SettingsTab) =>
-    settingsTabShown(tab, { platform: platform.appInfo()?.platform, chatWindow: platform.secondaryWindow });
+    settingsTabShown(tab, {
+      platform: platform.appInfo()?.platform,
+      chatWindow: platform.secondaryWindow,
+      proactivity: props.onFollowUps !== undefined,
+    });
   const searchRows = (): SearchRow[] => {
     const server = activeServer();
     const personal = SEARCH_ROWS.filter(
@@ -182,7 +193,8 @@ export function SettingsPage(props: { kind: SettingsKind }) {
     }
     settings.openAppSettings(null, undefined);
     flush();
-    settings.openAppSettings(null, row.tab);
+    if (row.tab === "proactivity") props.onFollowUps?.();
+    else settings.openAppSettings(null, row.tab);
     flush();
     if (!content) return;
     for (const marked of content.querySelectorAll("[data-search-match]")) marked.removeAttribute("data-search-match");
@@ -195,9 +207,18 @@ export function SettingsPage(props: { kind: SettingsKind }) {
     const target = found?.closest(".settings-modal-card > *") ?? found;
     if (!(target instanceof HTMLElement)) return false;
     for (const marked of root.querySelectorAll("[data-search-match]")) marked.removeAttribute("data-search-match");
+    for (
+      let details = target.closest("details");
+      details;
+      details = details.parentElement?.closest("details") ?? null
+    ) {
+      details.open = true;
+    }
     target.setAttribute("data-search-match", "");
     target.scrollIntoView({ block: "center" });
-    target.querySelector<HTMLElement>("button, input, select, [tabindex]")?.focus({ preventScroll: true });
+    const control =
+      target.tagName === "SUMMARY" ? target : target.querySelector<HTMLElement>("button, input, select, [tabindex]");
+    control?.focus({ preventScroll: true });
     return true;
   };
 

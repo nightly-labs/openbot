@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { parseEmailLink } from "@openbot/contracts/email-links";
 import type {
   ConversationSnapshot,
   EmailAccount,
@@ -439,6 +440,12 @@ const mail: AgentEmail = {
     const file = stored?.message.attachments.find((entry) => entry.part === input.part);
     return bytes && file ? Effect.succeed({ name: file.name, type: file.type, bytes }) : Effect.fail(missing());
   },
+  messageLink: (input) => {
+    const stored = findStored(input.accountId, input.ref);
+    return stored
+      ? Effect.succeed({ messageId: `<${stored.threadId}.${stored.ref.uid}@acme.test>` })
+      : Effect.fail(missing());
+  },
   sendsWithoutAsking: (agentId) => Effect.sync(() => sendsWithoutAsking.has(agentId)),
   setSendsWithoutAsking: (agentId, allowed) =>
     Effect.sync(() => {
@@ -447,7 +454,12 @@ const mail: AgentEmail = {
     }),
 };
 
-const tools = new AgentEmailTools(() => mail);
+const LINK_SERVER = "server-e2e-1";
+const tools = new AgentEmailTools(
+  () => mail,
+  () => ({ serverId: LINK_SERVER, webOrigin: "https://openbot.run" }),
+);
+const toolsWithoutLinks = new AgentEmailTools(() => mail);
 const workspace = await mkdtemp(join(tmpdir(), "email-agent-tools-"));
 const context = {
   workspacePath: () => workspace,
@@ -800,6 +812,39 @@ try {
     return result.text;
   });
 
+  await step(
+    "email_read gives each conversation a web link that names this server, the mailbox and the message",
+    async () => {
+      const result = await call("email_read", { ids: [orderId] });
+      assert.ok(result.ok, result.text);
+      const answer = z
+        .object({ note: z.string(), conversations: z.array(z.object({ id: z.string(), link: z.string() })) })
+        .parse(result.json);
+      assert.ok(answer.note.includes("Markdown link"), answer.note);
+      const entry = answer.conversations[0];
+      assert.ok(entry);
+      assert.ok(entry.link.startsWith("https://openbot.run/app?"), entry.link);
+      const parsed = parseEmailLink(entry.link);
+      assert.ok(parsed, entry.link);
+      assert.equal(parsed.serverId, LINK_SERVER);
+      assert.equal(parsed.accountId, SUPPORT.id);
+      assert.match(parsed.messageId, new RegExp(`^<${LONG_THREAD}\\.\\d+@acme\\.test>$`, "u"));
+      const listed = found(
+        JSON.parse(textOf(await Effect.runPromise(toolsWithoutLinks.handle("email_find", {}, context)))),
+      );
+      const firstId = listed.threads[0]?.id;
+      assert.ok(firstId);
+      const noServer = await Effect.runPromise(toolsWithoutLinks.handle("email_read", { ids: [firstId] }, context));
+      const plain = z
+        .object({ note: z.string(), conversations: z.array(z.object({ link: z.string().optional() })) })
+        .parse(JSON.parse(textOf(noServer)));
+      assert.ok(noServer.success);
+      assert.ok(!plain.note.includes("Markdown link"), plain.note);
+      assert.equal(plain.conversations[0]?.link, undefined);
+      return { link: entry.link };
+    },
+  );
+
   await step("email_update tags, marks read and archives, and the id still works after the move", async () => {
     const tagged = await call("email_update", { ids: [orderId], action: "tag", tag: "vip" });
     assert.deepEqual(tagged.json, { done: 1 });
@@ -840,6 +885,27 @@ try {
       return result.letter;
     },
   );
+
+  await step("a reply to a contact form email goes to its Reply-To address, not to the form sender", async () => {
+    const form = addMessage(SUPPORT.id, "t-contact-form", {
+      from: person("OpenBot", "noreply@openbot.test"),
+      replyTo: [person("", "visitor@visitor.test")],
+      subject: "Contact form message",
+      text: "Please call me back.",
+    });
+    try {
+      const listed = found((await call("email_find", { query: "Contact form message" })).json);
+      const formId = listed.threads[0]?.id;
+      assert.ok(formId, "the contact form conversation is missing");
+      const result = await plan({ replyTo: formId, text: "Thanks, we will call you." });
+      assert.equal(result.kind, "confirm");
+      if (result.kind !== "confirm") return;
+      assert.deepEqual(result.letter.to, ["visitor@visitor.test"]);
+      return result.letter.to;
+    } finally {
+      store.splice(store.indexOf(form), 1);
+    }
+  });
 
   await step("email_mailboxes shows the folders with counts, the tags with colors and the aliases", async () => {
     const all = mailboxesSchema.parse((await call("email_mailboxes", {})).json);

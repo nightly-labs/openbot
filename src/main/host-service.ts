@@ -484,6 +484,7 @@ export class HostService extends EventEmitter<HostEvents> {
             agents: options.agents,
             ...(options.signInWaits === undefined ? {} : { signInWaits: options.signInWaits }),
             ...(options.workflowNotices === undefined ? {} : { workflowNotices: options.workflowNotices }),
+            ...(options.agents.followUps && { followUps: options.agents.followUps }),
             ...(options.taskReports === undefined ? {} : { taskReports: options.taskReports }),
             workflowDetail: (workflowId) => this.#workflowDetail(workflowId),
             workflowAllows: (viewer, graph, need) => this.#workflowAllows(viewer, graph, need),
@@ -1770,7 +1771,13 @@ export class HostService extends EventEmitter<HostEvents> {
 
   #forgetNotificationLevels(memberId: string): Effect.Effect<void> {
     const store = this.#options.agentNotificationLevels;
-    if (!store || memberId === this.#options.store.getOwnerMemberId()) return Effect.void;
+    if (memberId === this.#options.store.getOwnerMemberId()) return Effect.void;
+    try {
+      this.#options.agents.followUps?.forget(memberId);
+    } catch {
+      logger.warn("The removed member's follow-ups could not be deleted.");
+    }
+    if (!store) return Effect.void;
     return store
       .removeMember(memberId)
       .pipe(Effect.andThen(this.#options.notificationRules?.removeMember(memberId) ?? Effect.void))
@@ -2175,6 +2182,18 @@ export class HostService extends EventEmitter<HostEvents> {
       .listMembers()
       .some(
         (member) => member.role === "member" && !member.disabled && this.#api.agentLevel(member, agentId) !== "none",
+      );
+  }
+
+  agentChatSoleViewer(personId: string, agentId: string): boolean {
+    if (this.channelPersonIsRemote(personId)) return false;
+    if (!this.#options.store.configured) return true;
+    const localIds = new Set([personId, this.#findCurrentMemberId()]);
+    if (this.#options.passwordOwner === true) localIds.add(this.#options.store.getOwnerMemberId());
+    return this.#options.store
+      .listMembers()
+      .every(
+        (member) => member.disabled || localIds.has(member.id) || this.#api.agentLevel(member, agentId) === "none",
       );
   }
 

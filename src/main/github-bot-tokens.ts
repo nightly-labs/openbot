@@ -38,6 +38,7 @@ export class GitHubBotTokens {
   readonly #fetch: GitHubFetch;
   readonly #now: () => number;
   #byRepository = new Map<string, GitHubBotToken>();
+  #owners: ReadonlySet<string> = new Set();
   #nextAt = 0;
   #epoch = 0;
   #invalidations = 0;
@@ -61,6 +62,14 @@ export class GitHubBotTokens {
       .map(([repository, entry]) => [repository, entry.token]);
   }
 
+  reachesOwner(owner: string): boolean {
+    return this.#owners.has(owner.toLowerCase());
+  }
+
+  owners(): readonly string[] {
+    return [...this.#owners];
+  }
+
   due(): boolean {
     return this.#now() >= this.#nextAt;
   }
@@ -72,6 +81,7 @@ export class GitHubBotTokens {
 
   clear(): void {
     this.#byRepository = new Map();
+    this.#owners = new Set();
     this.#nextAt = 0;
     this.#epoch += 1;
   }
@@ -118,6 +128,7 @@ export class GitHubBotTokens {
         }
       }
       this.#byRepository = next;
+      this.#owners = new Set(answer.installations.map((installation) => installation.account.toLowerCase()));
       const firstExpiry = Math.min(...[...next.values()].map((entry) => entry.expiresAt));
       this.#nextAt = next.size > 0 ? firstExpiry - RENEW_MARGIN_MS : this.#now() + RETRY_MS;
       this.#failureLogged = false;

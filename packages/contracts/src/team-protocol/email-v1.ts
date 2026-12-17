@@ -13,6 +13,10 @@ import {
   isEmailEnhanceResult,
   isEmailListInput,
   isEmailListPage,
+  isEmailLocateInput,
+  isEmailLocateResult,
+  isEmailMessageLinkInput,
+  isEmailMessageLinkResult,
   isEmailOverview,
   isEmailPictureData,
   isEmailPictureRef,
@@ -56,6 +60,9 @@ export const EMAIL_DOMAIN_RULES_CAPABILITY = "email-domain-rules-v1";
 
 export const EMAIL_MULTI_ACCOUNT_CAPABILITY = "email-multi-account-v1";
 
+export const EMAIL_BCC_CAPABILITY = "email-bcc-v1";
+export const EMAIL_LINKS_CAPABILITY = "email-links-v1";
+
 export const EMAIL_ROUTES = {
   settings: "/v1/email/settings",
   setSettings: "/v1/email/set-settings",
@@ -87,6 +94,11 @@ export const EMAIL_TEMPLATE_ROUTES = {
 export const EMAIL_SIGNATURE_CARD_ROUTES = {
   cards: "/v1/email/signature-cards",
   saveCard: "/v1/email/save-signature-card",
+} as const;
+
+export const EMAIL_LINK_ROUTES = {
+  messageLink: "/v1/email/message-link",
+  locate: "/v1/email/locate",
 } as const;
 
 export const EMAIL_ADMIN_ROUTES: ReadonlySet<string> = new Set([
@@ -196,4 +208,12 @@ export const EMAIL_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
     adminRoute(guarded(isEmailSuggestInput, "reply request"), guarded(isEmailSuggestResult, "reply suggestions")),
   ],
   [EMAIL_ROUTES.attachment, adminRoute(guarded(isEmailAttachmentInput, "attachment request"), fileOnly)],
+  [
+    EMAIL_LINK_ROUTES.messageLink,
+    adminRoute(guarded(isEmailMessageLinkInput, "link request"), guarded(isEmailMessageLinkResult, "link")),
+  ],
+  [
+    EMAIL_LINK_ROUTES.locate,
+    adminRoute(guarded(isEmailLocateInput, "link"), guarded(isEmailLocateResult, "locate result")),
+  ],
 ]);

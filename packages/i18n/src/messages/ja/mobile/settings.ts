@@ -292,6 +292,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "参加しているチャンネルの新しいメッセージ。",
   "mobile.settings.notificationRules.kind.thread": "スレッドの返信",
   "mobile.settings.notificationRules.kind.threadHint": "フォローしているサイドスレッドの返信。",
+  "mobile.settings.notificationRules.onlyMyAgents": "自分のエージェントのみ",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "ロールが他のメンバーだけに与えたエージェントをミュートします。質問と承認もミュートされます。",
   "mobile.settings.notificationRules.exceptionsTitle": "例外",
   "mobile.settings.notificationRules.exceptionsFooter":
     "エージェント、サーバー、チャンネルごとに種類、デバイス、ミュートを設定できます。",
@@ -584,9 +587,11 @@ export const messages = {
   "mobile.settings.voice.recognition.groq": "Groq Whisper large-v3 turbo",
   "mobile.settings.voice.models.description.parakeetUltra": "同じ 25 のヨーロッパ言語で Parakeet v3 より誤りが少ない。",
   "mobile.settings.voice.models.description.zipformerThai": "タイ語のみ。小さくて速い。",
+  "mobile.settings.voice.models.description.lomasubOpen": "タイ語のみ。Zipformer Thai より誤りが少ない。",
   "mobile.settings.voice.models.description.senseVoice": "中国語、広東語、日本語、韓国語、英語。速い。",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "90 以上の言語。音声を ElevenLabs に送ります。",
   "mobile.settings.voice.models.description.serverListen": "あなたの音声サーバー（Whisper など）で動作します。",

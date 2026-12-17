@@ -2,6 +2,16 @@ import { isBoolean, isDynamicRecord, isNumber, isString } from "./runtime-values
 
 export type GitHubConnectorState = "disconnected" | "pending" | "connected" | "expired";
 
+export type GitHubConnectorAccountState = "connected" | "expired";
+
+export const MAX_GITHUB_CONNECTOR_ACCOUNTS = 10;
+
+export interface GitHubConnectorAccount {
+  login: string;
+  avatarUrl: string | null;
+  state: GitHubConnectorAccountState;
+}
+
 function isGitHubConnectorState(value: unknown): value is GitHubConnectorState {
   return value === "disconnected" || value === "pending" || value === "connected" || value === "expired";
 }
@@ -14,6 +24,7 @@ export interface GitHubConnectorStatus {
   userCode: string | null;
   verificationUri: string | null;
   error: string | null;
+  accounts: GitHubConnectorAccount[] | null;
 }
 
 export const DISCONNECTED_GITHUB_CONNECTOR: GitHubConnectorStatus = {
@@ -24,10 +35,39 @@ export const DISCONNECTED_GITHUB_CONNECTOR: GitHubConnectorStatus = {
   userCode: null,
   verificationUri: null,
   error: null,
+  accounts: null,
 };
+
+export function githubConnectorAccountsState(status: GitHubConnectorStatus): GitHubConnectorState {
+  if (status.state !== "pending" || !status.accounts?.length) return status.state;
+  return status.accounts.some((account) => account.state === "connected") ? "connected" : "expired";
+}
 
 function isNullableString(value: unknown): value is string | null {
   return value === null || isString(value);
+}
+
+function parseGitHubConnectorAccount(value: unknown): GitHubConnectorAccount | null {
+  if (
+    !isDynamicRecord(value) ||
+    !isString(value.login) ||
+    !isNullableString(value.avatarUrl) ||
+    (value.state !== "connected" && value.state !== "expired")
+  )
+    return null;
+  return { login: value.login, avatarUrl: value.avatarUrl, state: value.state };
+}
+
+function parseGitHubConnectorAccounts(value: unknown): GitHubConnectorAccount[] | null | undefined {
+  if (value === undefined || value === null) return null;
+  if (!Array.isArray(value) || value.length > MAX_GITHUB_CONNECTOR_ACCOUNTS) return undefined;
+  const accounts: GitHubConnectorAccount[] = [];
+  for (const item of value) {
+    const account = parseGitHubConnectorAccount(item);
+    if (!account) return undefined;
+    accounts.push(account);
+  }
+  return accounts;
 }
 
 export function parseGitHubConnectorStatus(value: unknown): GitHubConnectorStatus | null {
@@ -43,6 +83,8 @@ export function parseGitHubConnectorStatus(value: unknown): GitHubConnectorStatu
   ) {
     return null;
   }
+  const accounts = parseGitHubConnectorAccounts(value.accounts);
+  if (accounts === undefined) return null;
   return {
     available: value.available,
     state: value.state,
@@ -51,6 +93,7 @@ export function parseGitHubConnectorStatus(value: unknown): GitHubConnectorStatu
     userCode: value.userCode,
     verificationUri: value.verificationUri,
     error: value.error,
+    accounts,
   };
 }
 
@@ -105,8 +148,8 @@ export function decodeHostGitHubConnectorRepositories(value: unknown): GitHubCon
 }
 
 export function withoutGitHubPages(status: HostGitHubConnectorStatus): GitHubConnectorStatus {
-  const { available, state, login, avatarUrl, userCode, verificationUri, error } = status;
-  return { available, state, login, avatarUrl, userCode, verificationUri, error };
+  const { available, state, login, avatarUrl, userCode, verificationUri, error, accounts } = status;
+  return { available, state, login, avatarUrl, userCode, verificationUri, error, accounts };
 }
 
 export function githubPage(address: string | null): string | null {

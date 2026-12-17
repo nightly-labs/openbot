@@ -437,6 +437,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Sayfa yayımlamak için OpenBot'ta oturum açın.",
   "error.backend.dashboardPageContent":
     "Sayfanın başlığı veya metni boş ya da çok uzun ya da kaynakları veya rutini geçersiz.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot bir sayfayı gösterirken gizli bilgileri gizler ve bu metnin bir kısmını gizlerdi, örneğin key adlı bir alanın değerini. Alanı yeniden adlandırın veya gizli bilgiyi kaldırın, sonra sayfayı yeniden yazın.",
   "error.backend.workflowFolderLimit": "Bir sunucuda en fazla {limit} iş akışı klasörü olabilir.",
   "error.backend.workflowFolderPlacementLimit": "Klasörlerde çok fazla iş akışı var.",
   "error.backend.sectionNameDuplicate": "Bölüm adları benzersiz olmalı.",

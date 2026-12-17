@@ -48,6 +48,13 @@ export const messages = {
   "sitePage.connect.restartHint": "En OpenBot, abre {marketplace}, luego {apps}, luego {name}, y selecciona {connect}.",
   "sitePage.connect.notOpened":
     "Inicia OpenBot y vuelve a intentarlo. Si OpenBot no está en este ordenador, descárgalo y conecta {name} desde la app.",
+  "sitePage.mcpReturn.sending": "Enviando el inicio de sesión a OpenBot…",
+  "sitePage.mcpReturn.sent": "Tu pestaña de OpenBot termina el inicio de sesión. Puedes cerrar esta pestaña.",
+  "sitePage.mcpReturn.pasteTitle": "Termina el inicio de sesión en OpenBot",
+  "sitePage.mcpReturn.pasteBody":
+    "Ninguna pestaña de OpenBot de este navegador recibió este inicio de sesión. Copia esta dirección y pégala en la ventana de inicio de sesión de OpenBot.",
+  "sitePage.mcpReturn.copy": "Copiar dirección",
+  "sitePage.mcpReturn.copied": "Dirección copiada",
   "sitePage.openApp.title": "¿No se abrió nada?",
   "sitePage.openApp.dismiss": "Ahora no",
   "sitePage.billing.pageTitle": "Facturación de OpenBot",

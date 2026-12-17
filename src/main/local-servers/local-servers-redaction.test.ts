@@ -122,6 +122,7 @@ function servers(
       warn: (message, detail) => logger.warn(message, detail === undefined ? "" : toLogValue(detail)),
     },
     platform,
+    telemetryOff: () => false,
     spawn: (_command: string, args: readonly string[], options: SpawnOptions) => {
       const child = new ReadyChild();
       spawned.push({ args, secret: options.env?.[LOCAL_SERVER_ENVIRONMENT.secret], child });

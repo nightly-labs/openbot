@@ -23,6 +23,27 @@ export const messages = {
   "settings.codeFont.title": "Czcionka kodu",
   "settings.codeFont.description": "Czcionka kodu, terminali i ścieżek plików.",
   "settings.codeFont.default": "Domyślna",
+  "settings.textWeight.title": "Grubość tekstu",
+  "settings.textWeight.description": "Jak grube są litery tekstu.",
+  "settings.textWeight.light": "Cienka",
+  "settings.textWeight.regular": "Normalna",
+  "settings.textWeight.medium": "Średnia",
+  "settings.letterSpacing.title": "Odstęp między literami",
+  "settings.letterSpacing.description": "Odstęp między literami tekstu.",
+  "settings.letterSpacing.tight": "Ciasny",
+  "settings.letterSpacing.regular": "Normalny",
+  "settings.letterSpacing.wide": "Szeroki",
+  "settings.chatTextSize.title": "Rozmiar tekstu czatu",
+  "settings.chatTextSize.description": "Rozmiar tekstu wiadomości w czatach.",
+  "settings.chatTextSize.small": "Mały",
+  "settings.chatTextSize.regular": "Normalny",
+  "settings.chatTextSize.large": "Duży",
+  "settings.chatTextSize.larger": "Większy",
+  "settings.chatLineSpacing.title": "Interlinia czatu",
+  "settings.chatLineSpacing.description": "Odstęp między wierszami wiadomości czatu.",
+  "settings.chatLineSpacing.compact": "Zwarta",
+  "settings.chatLineSpacing.regular": "Normalna",
+  "settings.chatLineSpacing.relaxed": "Luźna",
   "settings.motion.title": "Ruch",
   "settings.backgroundBlur.title": "Rozmycie tła",
   "settings.backgroundBlur.description":
@@ -100,6 +121,9 @@ export const messages = {
   "settings.keepRunning.description": "Aktywne zadania działają dalej po zamknięciu okna.",
   "settings.menuBar.title": "Pokazuj OpenBot na pasku menu",
   "settings.menuBar.description": "Z paska menu możesz zadać pytanie o zawartość ekranu lub otworzyć OpenBot.",
+  "settings.showInDock.title": "Pokazuj OpenBot w Docku",
+  "settings.showInDock.description":
+    "Gdy ta opcja jest wyłączona, ikona w Docku jest widoczna tylko wtedy, gdy okno OpenBot jest otwarte.",
   "settings.keepAwake.title": "Nie usypiaj komputera",
   "settings.keepAwake.description":
     "Rutyny działają o czasie, gdy komputer jest podłączony do zasilania. Ekran nadal może się wyłączyć.",
@@ -234,6 +258,10 @@ export const messages = {
     "Włącz każdy rodzaj powiadomień, który chcesz. To ustawienie domyślne dla wszystkich serwerów, agentów i kanałów.",
   "settings.notificationRules.groupNeedsMe": "Gdy agent mnie potrzebuje",
   "settings.notificationRules.groupUpdates": "Aktualności",
+  "settings.notificationRules.groupAgents": "Agenci",
+  "settings.notificationRules.onlyMyAgents": "Tylko moi agenci",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Wycisz agentów, których rola daje tylko innym członkom. Wycisza to także ich pytania i prośby o zgodę.",
   "settings.notificationRules.kindInput": "Pytania",
   "settings.notificationRules.kindInputDetail": "Agent o coś pyta i czeka.",
   "settings.notificationRules.kindApproval": "Zgody",
@@ -408,6 +436,13 @@ export const messages = {
     "Włączone: metadane użycia i niezawodności trafiają do samodzielnie hostowanej analityki OpenBot wraz z ID konta i adresem e-mail, a także strony odwiedzane przez Ciebie i Twoich agentów, użycie narzędzi i dzienne podsumowanie konfiguracji. Wyłączone: trafia tylko podstawowe użycie, takie jak tury i liczba tokenów, z losowym ID instalacji. Czaty, pliki i prompty nigdy nie są wysyłane.",
   "settings.analytics.webDescription":
     "Włączone: metadane użycia i niezawodności trafiają do samodzielnie hostowanej analityki OpenBot wraz z ID konta i adresem e-mail. Wyłączone: te same metadane trafiają tylko z losowym ID instalacji. Czaty, pliki i prompty nigdy nie są wysyłane. To ustawienie dotyczy tej przeglądarki.",
+  "settings.telemetryOff.title": "Wyłącz całą telemetrię",
+  "settings.telemetryOff.description":
+    "Ta aplikacja i serwer na tym komputerze nie wysyłają danych o użyciu ani raportów błędów. OpenBot usuwa losowy identyfikator instalacji.",
+  "settings.telemetryOff.confirmTitle": "Wyłączyć całą telemetrię?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot przestaje wysyłać dane o użyciu i raporty błędów z tej aplikacji i z serwera na tym komputerze. Gdy coś nie działa, nie widzimy tego, więc naprawimy to wolniej.",
+  "settings.telemetryOff.confirm": "Wyłącz",
   "settings.tab.general.title": "Ogólne",
   "settings.tab.general.description": "Określ, jak działają czaty i co udostępnia OpenBot.",
   "settings.tab.agents.title": "Agenci",
@@ -688,6 +723,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Hostowany serwer",
   "settings.profile.sessions.hostedServerNote":
     "Rozłączenie wylogowuje serwer. Uruchom serwer ponownie, aby go znowu zalogować.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Ten serwer pozostaje zalogowany. Aby go usunąć, otwórz Rozliczenia.",
   "settings.profile.sessions.details": "{kind} · Zalogowano {signedIn} · Ostatnia aktywność {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Odłącz sesję {name} z {signedIn}",
   "settings.profile.sessions.loadFailed": "Nie udało się wczytać sesji konta. Spróbuj ponownie.",
@@ -945,6 +982,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Pokaż skróty klawiszowe",
   "settings.shortcuts.command.openSettings": "Otwórz ustawienia",
   "settings.shortcuts.command.stopAllAgents": "Zatrzymaj wszystkich agentów",
+  "settings.shortcuts.command.switchAgent": "Przełącz agenta",
   "settings.shortcuts.command.switchServer": "Przełącz serwer",
   "settings.shortcuts.command.zoom": "Powiększenie",
   "settings.shortcuts.refused.invalid": "Dodaj klawisz modyfikujący",
@@ -998,10 +1036,13 @@ export const messages = {
     "Wolniejszy. 30 języków, także chiński mieszany z angielskim. Sam rozpoznaje język mowy.",
   "settings.voice.model.senseVoice.description": "Szybki. Chiński, kantoński, japoński, koreański i angielski.",
   "settings.voice.model.zipformerThai.description": "Szybki. Tylko tajski. Mały plik do pobrania.",
+  "settings.voice.model.lomasubOpen.description": "Mniej błędów niż Zipformer Thai. Tylko tajski. Wolniejszy.",
   "settings.voice.language.findsItself":
     "Ten model sam rozpoznaje język mowy. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai rozpoznaje tylko tajski. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open rozpoznaje tylko tajski. Aby ustawić język, użyj Whisper, Cohere lub ElevenLabs.",
   "settings.voice.languages.title": "Preferowane języki",
   "settings.voice.languages.description": "Modele, które dobrze znają te języki, są na górze, jako sugerowane.",
   "settings.voice.languages.edit": "Edytuj preferowane języki",

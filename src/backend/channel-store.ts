@@ -29,6 +29,7 @@ import { deleteAggregateHistory, deleteReceiptsOf, deleteThreadAttachments } fro
 import {
   databaseRow,
   databaseRows,
+  optionalNumberColumn,
   optionalStringColumn,
   requiredNumberColumn,
   requiredStringColumn,
@@ -246,8 +247,24 @@ interface ChannelChange {
   assignments: ChannelAssignment[];
 }
 
+interface ShownExtent {
+  readonly sequence: number;
+  readonly shownCount: number;
+  readonly oldestAt: string | null;
+}
+
+const SHOWN_EXTENT_CACHE_LIMIT = 256;
+const SEQUENCE_RANGE_SQL = `SELECT
+  (SELECT MIN(sequence) FROM projection_channel_messages WHERE channel_id = ?) AS first_sequence,
+  (SELECT MAX(sequence) FROM projection_channel_messages WHERE channel_id = ?) AS last_sequence`;
+const NEWER_SHOWN_COUNT_SQL = `SELECT COUNT(*) AS newer_count FROM projection_channel_messages
+  WHERE channel_id = ? AND sequence >= ? AND ${SHOWN_MESSAGE_SQL}`;
+const CHANNEL_CHANGE_SEQUENCE_SQL =
+  "SELECT MAX(sequence) AS sequence FROM sync_message_changes WHERE scope = 'channel' AND owner_id = ?";
+
 export class ChannelStore {
   readonly #completedMessageChanges = new Map<string, number>();
+  readonly #shownExtents = new Map<string, ShownExtent>();
   readonly #unreadCounts = new Map<string, Map<string, number>>();
   readonly #taskCounts = new Map<string, Map<string, TaskCounts>>();
   #countsConnection: DatabaseSync | null = null;
@@ -774,6 +791,34 @@ export class ChannelStore {
   }
 
   olderExtent(channelId: string, before: number): { olderCount: number; oldestAt?: string } {
+    const connection = this.database.connection;
+    const sequenceRow = connection.isTransaction
+      ? undefined
+      : databaseRow(cachedStatement(connection, CHANNEL_CHANGE_SEQUENCE_SQL).get(channelId));
+    const sequence = sequenceRow ? optionalNumberColumn(sequenceRow, "sequence") : null;
+    if (sequence === null || !this.#nearerNewest(channelId, before)) {
+      return this.#olderExtentFromStart(channelId, before);
+    }
+    const newerRow = databaseRow(cachedStatement(connection, NEWER_SHOWN_COUNT_SQL).get(channelId, before));
+    const newer = newerRow ? requiredNumberColumn(newerRow, "newer_count") : 0;
+    const known = this.#shownExtents.get(channelId);
+    if (known && known.sequence === sequence) {
+      return {
+        olderCount: Math.max(known.shownCount - newer, 0),
+        ...(known.oldestAt ? { oldestAt: known.oldestAt } : {}),
+      };
+    }
+    const extent = this.#olderExtentFromStart(channelId, before);
+    if (this.#shownExtents.size >= SHOWN_EXTENT_CACHE_LIMIT) this.#shownExtents.clear();
+    this.#shownExtents.set(channelId, {
+      sequence,
+      shownCount: extent.olderCount + newer,
+      oldestAt: extent.oldestAt ?? null,
+    });
+    return extent;
+  }
+
+  #olderExtentFromStart(channelId: string, before: number): { olderCount: number; oldestAt?: string } {
     const row = databaseRow(
       this.database.connection
         .prepare(
@@ -786,6 +831,13 @@ export class ChannelStore {
     );
     const oldestAt = row ? optionalStringColumn(row, "oldest_at") : null;
     return { olderCount: row ? requiredNumberColumn(row, "older_count") : 0, ...(oldestAt ? { oldestAt } : {}) };
+  }
+
+  #nearerNewest(channelId: string, before: number): boolean {
+    const row = databaseRow(cachedStatement(this.database.connection, SEQUENCE_RANGE_SQL).get(channelId, channelId));
+    const first = row ? optionalNumberColumn(row, "first_sequence") : null;
+    const last = row ? optionalNumberColumn(row, "last_sequence") : null;
+    return first !== null && last !== null && last - before < before - first;
   }
 
   commit(operationId: string, change: ChannelChange, written?: (db: DatabaseSync, sequence: number) => void): Channel {

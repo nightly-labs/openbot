@@ -2328,6 +2328,13 @@ export class BrowserHost {
     }
   }
 
+  #releaseLeftDocument(tab: BrowserHostTab): void {
+    const marked = [...(tab.scriptedOrigins ?? []), ...(tab.workerExposedOrigins ?? [])];
+    if (marked.length === 0) return;
+    const shown = new Set(frameOrigins(tab.contents));
+    if (!marked.some((origin) => shown.has(origin))) this.#releaseScriptedDocument(tab);
+  }
+
   #sessionTabs(target: Session): BrowserHostTab[] {
     return [...this.#tabs.values()].filter((other) => this.#tabSession(other) === target);
   }
@@ -3278,9 +3285,10 @@ export class BrowserHost {
     close_tab: ({ args }, params) =>
       Effect.gen({ self: this }, function* () {
         const tabId = args.tabId;
+        if (!this.#closingTabDrains.has(tabId))
+          yield* browserSync(() => this.#requireToolTab(params, tabId, true, true));
         const tab = this.#tabs.get(tabId);
         if (tab) {
-          yield* browserSync(() => this.#requireToolTab(params, tabId, true, true));
           logger.info("Agent closed a browser tab.", {
             tabId,
             host: logUrlHost(tab.requestedUrl),
@@ -4611,7 +4619,9 @@ export class BrowserHost {
       if (details.level === "error") this.#emitPageChange();
     });
     contents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
-      if (!isMainFrame || code === -3 || tab.secret || tab.keptSecrets) return;
+      if (!isMainFrame || code === -3) return;
+      if (tab.contents === contents) this.#releaseLeftDocument(tab);
+      if (tab.secret || tab.keptSecrets) return;
       tab.diagnostics.add({
         kind: "load",
         level: "error",

@@ -10,12 +10,14 @@ describe("development Auth API LAN access", () => {
 
   it("exposes mobile connections and account settings to the local network", () => {
     for (const path of [
+      "/mcp-sign-in/app?code=code-1&state=state-1",
       "/v1/mobile-auth/redeem",
       "/v1/mobile-auth/session",
       "/v1/me",
       "/v1/me/profile",
       "/v1/me/analytics",
       "/v1/me/chat-color",
+      "/v1/me/follow-ups",
       "/v1/me/avatar",
       "/v1/me/credits/transfer",
       "/v1/mobile/features?platform=ios&version=1.2.0",
@@ -59,6 +61,8 @@ describe("development Auth API LAN access", () => {
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/auth/logout")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/auth/email/start")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/mobile-auth/email/verify")).toBe(false);
+    expect(developmentNetworkRequestAllowed("192.168.1.20", "/mcp-sign-in/web?code=code-1&state=state-1")).toBe(false);
+    expect(developmentNetworkRequestAllowed("192.168.1.20", "/mcp-sign-in/app/other")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/mobile-auth/ticket")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/mobile-auth/devices/session-id/other")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/me/other")).toBe(false);
@@ -68,6 +72,7 @@ describe("development Auth API LAN access", () => {
       false,
     );
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/me/chat-color/other")).toBe(false);
+    expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/me/follow-ups/other")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/mobile/other")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/mobile/changelog/other")).toBe(false);
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v1/avatars/user-id/other")).toBe(false);

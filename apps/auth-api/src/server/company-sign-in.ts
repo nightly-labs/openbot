@@ -1,11 +1,10 @@
 import { MOBILE_COMPANY_SIGN_IN_RETURN } from "@openbot/contracts/company-sign-in";
-import { isAvatarColor } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { isValidHostname, normalizeEmailAddress } from "@openbot/contracts/validation";
 import { Effect, Schema } from "effect";
 import { createRemoteJWKSet, customFetch, jwtVerify } from "jose";
 import { decodeBase64Url, deriveSecret, encodeBase64Url, hmacSha256, randomToken, sha256 } from "./crypto";
-import { mobileSessionStatements } from "./d1-auth-repository";
+import { mapUser, mobileSessionStatements, type UserRow } from "./d1-auth-repository";
 import { hostD1 } from "./host-d1";
 import { d1Wrote, primaryD1 } from "./observed-d1";
 import type { RemoteFailure } from "./remote-control-plane";
@@ -167,26 +166,6 @@ interface FlowRow {
   client_state: string;
   client_challenge: string;
   expires_at: number;
-}
-
-interface UserRow {
-  id: string;
-  email: string;
-  name: string | null;
-  avatar_url: string | null;
-  analytics_enabled: number | null;
-  chat_color: string | null;
-}
-
-function mapUser(row: UserRow): AuthUser {
-  return {
-    id: row.id,
-    email: row.email,
-    name: row.name,
-    avatarUrl: row.avatar_url,
-    analyticsEnabled: row.analytics_enabled === null ? null : row.analytics_enabled === 1,
-    chatColor: isAvatarColor(row.chat_color) ? row.chat_color : null,
-  };
 }
 
 function emailDomain(email: string): string {
@@ -568,7 +547,7 @@ export class CompanySignInService {
     const row = yield* storeCall(() =>
       this.#database
         .prepare(
-          `SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color
+          `SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color, users.follow_up_preferences
            FROM auth_sessions JOIN users ON users.id = auth_sessions.user_id WHERE auth_sessions.id = ?`,
         )
         .bind(session.id)

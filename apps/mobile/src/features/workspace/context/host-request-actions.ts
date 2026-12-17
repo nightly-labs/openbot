@@ -126,6 +126,7 @@ import {
 import { AGENT_THREAD_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
 import { AGENT_THREAD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-pages-v1";
 import { AGENT_THREAD_READS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
+import { AGENT_THREAD_REPLIES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-replies-v1";
 import { AGENT_THREAD_UNREAD_CAPABILITY } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-threads-v1";
 import { AGENT_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-update-v1";
@@ -149,7 +150,7 @@ import { BROWSING_MEMORY_CAPABILITY } from "@openbot/contracts/team-protocol/bro
 import { CHANNEL_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-folders-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CHAT_HISTORY_CAPABILITY, CHAT_HISTORY_ROUTES } from "@openbot/contracts/team-protocol/chat-history-v1";
-import { CONNECTORS_CAPABILITY } from "@openbot/contracts/team-protocol/connectors-v1";
+import { CONNECTORS_CAPABILITY, GITHUB_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/connectors-v1";
 import {
   CONTEXT_COMPACT_CAPABILITY,
   CONTEXT_COMPACT_ROUTES,
@@ -176,6 +177,7 @@ import {
 import { CUSTOM_WIDGETS_CAPABILITY, CUSTOM_WIDGETS_ROUTES } from "@openbot/contracts/team-protocol/custom-widgets-v1";
 import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
+import { FOLLOW_UPS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { GOOGLE_APPS_USAGE_CAPABILITY } from "@openbot/contracts/team-protocol/google-apps-usage-v1";
 import { HOST_AGENT_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/host-agent-limit-v1";
 import { HOST_MEMBER_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/host-member-update-v1";
@@ -220,7 +222,10 @@ import {
   MODEL_VISIBILITY_KEPT_CAPABILITY,
   MODEL_VISIBILITY_KEPT_ROUTES,
 } from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
-import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
+import {
+  NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY,
+  NOTIFICATION_RULES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
 import { OPENBOT_MCP_CAPABILITY } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { PASSWORD_MANAGERS_CAPABILITY } from "@openbot/contracts/team-protocol/password-managers-v1";
@@ -234,9 +239,9 @@ import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol
 import {
   compactRoutineCalendar,
   decodeCompactRoutineCalendar,
-  decodeRoutineCalendarResponse,
   ROUTINE_CALENDAR_CAPABILITY,
   ROUTINE_CALENDAR_ROUTES,
+  routineCalendarOfCompact,
 } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import {
   decodeRemovedRoutineCheckScript,
@@ -254,6 +259,7 @@ import {
   SIDE_QUESTION_CAPABILITY,
   SIDE_QUESTION_ROUTES,
 } from "@openbot/contracts/team-protocol/side-question-v1";
+import { SIGN_IN_RELAY_RETURN_CAPABILITY } from "@openbot/contracts/team-protocol/sign-in-relay-return-v1";
 import { SIGN_IN_RELAY_CAPABILITY } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
 import { SKILL_LEARNING_CAPABILITY } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { SKILLS_ADMIN_CAPABILITY } from "@openbot/contracts/team-protocol/skills-admin-v1";
@@ -288,6 +294,7 @@ import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { sourceText } from "@openbot/i18n/source";
 import { readHostAnalytics } from "@openbot/team-client";
+import { requestFollowUpServer, requestFollowUpStatus, requestFollowUps } from "@openbot/team-client/follow-ups";
 import { readPlanLimits } from "@openbot/team-client/plan-limits";
 import {
   MOBILE_ATTACHMENT_BYTES,
@@ -295,7 +302,11 @@ import {
   type RemoteFileUpload,
   type RemoteLargeDownload,
 } from "@openbot/team-client/remote-peer";
-import { buildRoutineCalendar, type RoutineCalendarSource } from "@openbot/team-client/routine-calendar";
+import {
+  buildRoutineCalendar,
+  type RoutineCalendarSource,
+  splitHostRoutineCalendar,
+} from "@openbot/team-client/routine-calendar";
 import {
   createOnceAgentRoutine,
   isOnceSchedule,
@@ -349,6 +360,7 @@ import {
   getHostUpdateStatus,
   getHostVoiceModel,
   getRoutineResultDestination,
+  githubConnectorDisconnectAccount,
   githubConnectorRepositories,
   githubConnectorRequest,
   giveEventRoutineSecretToAgent,
@@ -434,6 +446,7 @@ import {
   signOutMcpServer,
   startHostUpdate,
   startMcpSignInRelay,
+  startMcpSignInRelayWithReturn,
   testEventRoutine,
   testMcpServer,
   uninstallAgentSkill,
@@ -586,6 +599,9 @@ type HostRequestActions = Pick<
   | "searchMessages"
   | "searchFiles"
   | "loadAgentTasks"
+  | "followUpServer"
+  | "followUpStatus"
+  | "followUps"
   | "loadAttentionQueue"
   | "loadAgentTaskConversation"
   | "loadOlderAgentTaskMessages"
@@ -712,6 +728,7 @@ type HostRequestActions = Pick<
   | "setNotificationException"
   | "removeNotificationException"
   | "githubConnector"
+  | "disconnectGitHubAccount"
   | "loadGitHubRepositories"
   | "loadOnePasswordConnector"
   | "connectOnePassword"
@@ -885,6 +902,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
   return {
     canSearchFiles: (serverId) => has(serverId, CONVERSATION_FILE_SEARCH_CAPABILITY),
     canUseTasks: (serverId) => has(serverId, AGENT_TASKS_CAPABILITY),
+    canUseFollowUps: (serverId) => has(serverId, FOLLOW_UPS_CAPABILITY),
     canUseAttentionQueue: (serverId) => has(serverId, ATTENTION_QUEUE_CAPABILITY),
     canRunQueuedMessageAsTask: (serverId) =>
       has(serverId, AGENT_QUEUE_TASK_CAPABILITY) && has(serverId, AGENT_TASKS_CAPABILITY),
@@ -894,6 +912,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canReadThreadUnread: (serverId) =>
       has(serverId, AGENT_THREAD_READS_CAPABILITY) && has(serverId, AGENT_THREAD_UNREAD_CAPABILITY),
     canAttachThreadFiles: (serverId) => has(serverId, AGENT_THREAD_FILES_CAPABILITY),
+    canReplyInThreads: (serverId) => has(serverId, AGENT_THREAD_REPLIES_CAPABILITY),
     canPinMessages: (serverId) => has(serverId, MESSAGE_PINS_CAPABILITY),
     canAskSideQuestion: (serverId) => has(serverId, SIDE_QUESTION_CAPABILITY),
     canBranchThreads: (serverId) => has(serverId, AGENT_THREAD_BRANCHES_CAPABILITY),
@@ -923,6 +942,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canControlComputer: (serverId) => has(serverId, REMOTE_DESKTOP_CAPABILITY),
     canSetAgentNotificationLevel: (serverId) => has(serverId, AGENT_NOTIFICATION_LEVELS_CAPABILITY),
     canSetNotificationRules: (serverId) => has(serverId, NOTIFICATION_RULES_CAPABILITY),
+    canSetOnlyMyAgents: (serverId) => has(serverId, NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY),
     canStartNewChat: (serverId) => has(serverId, CONTEXT_RESET_CAPABILITY),
     canCompactContext: (serverId) => has(serverId, CONTEXT_COMPACT_CAPABILITY),
     canDeleteChatHistory: (serverId) => has(serverId, CHAT_HISTORY_CAPABILITY),
@@ -998,6 +1018,7 @@ export function createHostRequestActions({
     serverId: string,
     owners?: readonly RoutineCalendarOwner[],
     upcomingRunLimit?: number,
+    pausedDayTimeZone?: string,
   ) =>
     runTeamRequest(
       buildRoutineCalendar(
@@ -1011,7 +1032,24 @@ export function createHostRequestActions({
         ),
         upcomingRunLimit,
         OLDER_HOST_CALENDAR_REQUESTS,
+        pausedDayTimeZone,
       ),
+    );
+  const hostRoutineCalendar = (
+    input: RoutineCalendarInput,
+    serverId: string,
+    upcomingRunLimit?: number,
+    pausedDayTimeZone?: string,
+  ) =>
+    splitHostRoutineCalendar(
+      (range) =>
+        teamApi(serverId)("POST", ROUTINE_CALENDAR_ROUTES.calendar, decodeCompactRoutineCalendar, {
+          ...hostCalendarRange(range),
+          ...(upcomingRunLimit === undefined ? {} : { upcomingRunLimit }),
+          ...(pausedDayTimeZone === undefined ? {} : { pausedDayTimeZone }),
+        }),
+      input,
+      upcomingRunLimit,
     );
   const routineResultsAdmin = (serverId: string) =>
     capabilityApi(serverId, ROUTINE_RESULTS_CAPABILITY, "mobile.agent.record.resultDestinationUnsupported");
@@ -1029,10 +1067,15 @@ export function createHostRequestActions({
     capabilityApi(serverId, AGENT_QUEUE_TASK_CAPABILITY, "mobile.server.threads.unsupported");
   const threadsApi = (serverId: string) =>
     capabilityApi(serverId, AGENT_THREADS_CAPABILITY, "mobile.chat.threads.unsupported");
-  const threadMessageApi = (serverId: string, attachmentDraftIds: readonly string[] | undefined) =>
-    attachmentDraftIds?.length
-      ? capabilityApi(serverId, AGENT_THREAD_FILES_CAPABILITY, "mobile.chat.threads.filesUnsupported")
-      : tasksApi(serverId);
+  const threadMessageApi = (
+    serverId: string,
+    { attachmentDraftIds, replyToMessageId }: { attachmentDraftIds?: readonly string[]; replyToMessageId?: string },
+  ) =>
+    replyToMessageId
+      ? capabilityApi(serverId, AGENT_THREAD_REPLIES_CAPABILITY, "mobile.chat.threads.unsupported")
+      : attachmentDraftIds?.length
+        ? capabilityApi(serverId, AGENT_THREAD_FILES_CAPABILITY, "mobile.chat.threads.filesUnsupported")
+        : tasksApi(serverId);
   const threadReadsApi = (serverId: string) =>
     capabilityApi(serverId, AGENT_THREAD_READS_CAPABILITY, "mobile.chat.threads.unsupported");
   const messagePinsApi = (serverId: string) =>
@@ -1213,6 +1256,13 @@ export function createHostRequestActions({
       runTeamRequest(removeHostNotificationException(notificationRulesApi(serverId), input)),
     githubConnector: async (route, serverId) =>
       runTeamRequest(githubConnectorRequest(connectorsAdmin(serverId), route)),
+    disconnectGitHubAccount: async (login, serverId) =>
+      runTeamRequest(
+        githubConnectorDisconnectAccount(
+          capabilityApi(serverId, GITHUB_ACCOUNTS_CAPABILITY, "mobile.server.connectors.unsupported"),
+          login,
+        ),
+      ),
     loadGitHubRepositories: async (serverId) => runTeamRequest(githubConnectorRepositories(connectorsAdmin(serverId))),
     loadOnePasswordConnector: async (serverId) =>
       runTeamRequest(onePasswordConnectorRequest(onePasswordAdmin(serverId), "status")),
@@ -1668,30 +1718,23 @@ export function createHostRequestActions({
           ),
       ),
     loadRoutineCalendar: async (input, serverId, owners, upcomingRunLimit) => {
-      if (has(serverId, ROUTINE_CALENDAR_CAPABILITY)) {
-        const calendar = await teamApi(serverId)(
-          "POST",
-          ROUTINE_CALENDAR_ROUTES.calendar,
-          decodeRoutineCalendarResponse,
-          {
-            ...hostCalendarRange(input),
-            ...(upcomingRunLimit === undefined ? {} : { upcomingRunLimit }),
-          },
-        );
-        if (calendar) return owners ? ownersCalendar(calendar, owners) : calendar;
+      const compact = has(serverId, ROUTINE_CALENDAR_CAPABILITY)
+        ? await hostRoutineCalendar(input, serverId, upcomingRunLimit)
+        : null;
+      if (compact) {
+        const calendar = routineCalendarOfCompact(compact);
+        return owners ? ownersCalendar(calendar, owners) : calendar;
       }
       return builtRoutineCalendar(input, serverId, owners, upcomingRunLimit);
     },
     loadCompactRoutineCalendar: async (input, serverId) => {
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const fromHost = has(serverId, ROUTINE_CALENDAR_CAPABILITY)
-        ? await teamApi(serverId)(
-            "POST",
-            ROUTINE_CALENDAR_ROUTES.calendar,
-            decodeCompactRoutineCalendar,
-            hostCalendarRange(input),
-          )
+        ? await hostRoutineCalendar(input, serverId, undefined, timeZone)
         : null;
-      return fromHost ?? compactRoutineCalendar(await builtRoutineCalendar(input, serverId));
+      return (
+        fromHost ?? compactRoutineCalendar(await builtRoutineCalendar(input, serverId, undefined, undefined, timeZone))
+      );
     },
     loadHostAnalytics: (input, serverId) =>
       runTeamRequest(readHostAnalytics(teamApi(serverId), capabilities.get(serverId) ?? [], input)),
@@ -1719,6 +1762,12 @@ export function createHostRequestActions({
       const links = await runTeamRequest(listAgentThreadBranches(threadBranchesApi(serverId), agentId));
       return withAgentThreadBranches(snapshot, links);
     },
+    followUpStatus: (serverId, preferences) =>
+      requestFollowUpStatus(capabilityApi(serverId, FOLLOW_UPS_CAPABILITY, "error.agent.followUpsRead"), preferences),
+    followUpServer: (serverId, change) =>
+      requestFollowUpServer(capabilityApi(serverId, FOLLOW_UPS_CAPABILITY, "error.agent.followUpsRead"), change),
+    followUps: (serverId, change) =>
+      requestFollowUps(capabilityApi(serverId, FOLLOW_UPS_CAPABILITY, "error.agent.followUpsRead"), change),
     loadAttentionQueue: async (serverId) =>
       runTeamRequest(
         listAttentionQueue(capabilityApi(serverId, ATTENTION_QUEUE_CAPABILITY, "mobile.agent.attention.unsupported")),
@@ -1732,12 +1781,11 @@ export function createHostRequestActions({
           input,
         ),
       ),
-    startAgentTask: async (input, serverId) =>
-      runTeamRequest(startAgentTask(threadMessageApi(serverId, input.attachmentDraftIds), input)),
+    startAgentTask: async (input, serverId) => runTeamRequest(startAgentTask(threadMessageApi(serverId, input), input)),
     runQueuedMessageAsTask: async (input, serverId) =>
       runTeamRequest(runQueuedMessageAsAgentTask(queueTaskApi(serverId), input)),
     sendAgentTaskMessage: async (input, serverId) =>
-      runTeamRequest(sendAgentTaskMessage(threadMessageApi(serverId, input.attachmentDraftIds), input)),
+      runTeamRequest(sendAgentTaskMessage(threadMessageApi(serverId, input), input)),
     controlAgentTask: async (action, input, serverId) =>
       runTeamRequest(agentTaskControl(tasksApi(serverId), action, input)),
     archiveIdleThread: async (input, serverId) =>
@@ -2172,8 +2220,17 @@ export function createHostRequestActions({
     },
     mcpSignInRelay: (serverId) => {
       const relay = capabilityApi(serverId, SIGN_IN_RELAY_CAPABILITY, "mobile.marketplace.error.signInUnsupported");
+      const hostedReturn = has(serverId, SIGN_IN_RELAY_RETURN_CAPABILITY);
       return {
-        start: async (config) => (await runTeamRequest(startMcpSignInRelay(relay, { config }))).flowId,
+        hostedReturn,
+        start: async (config) =>
+          (
+            await runTeamRequest(
+              hostedReturn
+                ? startMcpSignInRelayWithReturn(relay, { config }, "app")
+                : startMcpSignInRelay(relay, { config }),
+            )
+          ).flowId,
         status: (flowId) => runTeamRequest(signInRelayStatus(relay, flowId)),
         complete: (flowId, query) => runTeamRequest(completeSignInRelay(relay, flowId, query)),
         cancel: (flowId) => runTeamRequest(cancelSignInRelay(relay, flowId)),

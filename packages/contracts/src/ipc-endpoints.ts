@@ -23,6 +23,7 @@ import type {
   CreditTransferRequest,
 } from "./credits";
 import type { CustomServerCheckoutRequest, CustomServerCheckoutResult } from "./custom-server-plans";
+import type { EmailLink } from "./email-links";
 import type {
   ExtensionSignInAnswer,
   ExtensionSignInAnswerInput,
@@ -30,6 +31,7 @@ import type {
   ExtensionSignInDenyInput,
   ExtensionSignInRequests,
 } from "./extension-sign-in";
+import type { FollowUpPreferences } from "./follow-up-preferences";
 import type { GoogleAppsLimitUpdate, GoogleAppsUsage } from "./google-apps-usage";
 import type {
   CreateHostedServerInput,
@@ -218,6 +220,7 @@ import type {
   SentMessageStats,
   SetAnalyticsPreferenceInput,
   SetCompanySignInEnabledInput,
+  TelemetryPreference,
   TestCompanySignInInput,
   TestCompanySignInResult,
   UpdatePreference,
@@ -417,6 +420,10 @@ import type {
   EmailInlinePicture,
   EmailListInput,
   EmailListPage,
+  EmailLocateInput,
+  EmailLocateResult,
+  EmailMessageLinkInput,
+  EmailMessageLinkResult,
   EmailOverview,
   EmailPictureData,
   EmailPictureResult,
@@ -653,6 +660,7 @@ import type {
   Routine,
   RoutineCalendar,
   RoutineCalendarInput,
+  RoutineCalendarWorkflow,
   RoutineFeed,
   RoutineRun,
   TestRoutineInput,
@@ -807,10 +815,13 @@ import type {
 import type {
   CreateWorkflowInput,
   DecideWorkflowStepInput,
+  RemoveWorkflowQueuedInput,
   RenameWorkflowInput,
   RetryWorkflowStepInput,
+  RunWorkflowQueuedInput,
   RunWorkflowStepInput,
   SaveWorkflowGraphInput,
+  SetWorkflowConcurrencyInput,
   SetWorkflowPausedInput,
   StartWorkflowRunInput,
   WorkflowDetail,
@@ -820,12 +831,16 @@ import type {
   WorkflowMediaPrice,
   WorkflowMediaPriceRequest,
   WorkflowMediaProviders,
+  WorkflowQueueClearResult,
+  WorkflowQueueInput,
+  WorkflowQueuePage,
   WorkflowRunDetail,
   WorkflowRunPage,
   WorkflowRunsInput,
   WorkflowSaveResult,
   WorkflowStep,
   WorkflowStepSettings,
+  WorkflowStopAllRunsResult,
   WorkflowSummary,
   WorkflowTriggerInput,
   WorkflowVersion,
@@ -847,6 +862,13 @@ import type { PluginCatalog } from "./plugin-catalog";
 import type { ReferralPageRequest, ReferralState } from "./referral";
 import type { AgentActiveQueues } from "./team-protocol/agent-active-queues-v1";
 import type { ChannelCompactAvailability } from "./team-protocol/channel-compact-availability-v1";
+import type {
+  FollowUpChange,
+  FollowUpInclusion,
+  FollowUpServerStatus,
+  FollowUpSnapshot,
+  FollowUpStatus,
+} from "./team-protocol/follow-ups-v1";
 import type { ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
 import type { T3CodeRuntime } from "./team-protocol/t3-code-v1";
 import type { WorkflowSpotInput } from "./team-protocol/workflow-presence-v1";
@@ -927,6 +949,8 @@ export const IPC_ENDPOINTS = {
     getAnalyticsDefault: request<undefined, AnalyticsPreference>()("app:get-analytics-default"),
     analyticsPreference: event<AnalyticsPreference>()("app:analytics-preference"),
     setAnalyticsPreference: request<SetAnalyticsPreferenceInput, AnalyticsPreference>()("app:set-analytics-preference"),
+    telemetryPreference: event<TelemetryPreference>()("app:telemetry-preference"),
+    setTelemetryPreference: request<TelemetryPreference, TelemetryPreference>()("app:set-telemetry-preference"),
     reportRendererTiming: request<RendererTimingReport, void>()("app:report-renderer-timing"),
     getApprovalAutomation: request<undefined, ApprovalAutomationPreference>()("app:get-approval-automation"),
     approvalAutomation: event<ApprovalAutomationPreference>()("app:approval-automation"),
@@ -1551,6 +1575,7 @@ export const IPC_ENDPOINTS = {
     connect: request<undefined, GitHubConnectorStatus>()("github-connector:connect"),
     cancel: request<undefined, GitHubConnectorStatus>()("github-connector:cancel"),
     disconnect: request<undefined, GitHubConnectorStatus>()("github-connector:disconnect"),
+    disconnectAccount: request<string, GitHubConnectorStatus>()("github-connector:disconnect-account"),
     repositories: request<undefined, GitHubConnectorRepositories>()("github-connector:repositories"),
     openVerification: request<undefined, void>()("github-connector:open-verification"),
     openInstall: request<undefined, void>()("github-connector:open-install"),
@@ -1559,6 +1584,9 @@ export const IPC_ENDPOINTS = {
     hostConnect: scopedQuery<GitHubConnectorStatus, "required">()("github-connector:host-connect"),
     hostCancel: scopedQuery<GitHubConnectorStatus, "required">()("github-connector:host-cancel"),
     hostDisconnect: scopedQuery<GitHubConnectorStatus, "required">()("github-connector:host-disconnect"),
+    hostDisconnectAccount: scopedRequest<string, GitHubConnectorStatus, "required">()(
+      "github-connector:host-disconnect-account",
+    ),
     hostRepositories: scopedQuery<GitHubConnectorRepositories, "required">()("github-connector:host-repositories"),
     hostOpenVerification: scopedQuery<void, "required">()("github-connector:host-open-verification"),
     hostOpenInstall: scopedQuery<void, "required">()("github-connector:host-open-install"),
@@ -1739,6 +1767,7 @@ export const IPC_ENDPOINTS = {
     verifyEmailCode: request<VerifyEmailCodeInput, CentralAuthState>()("auth:verify-email-code"),
     updateName: request<string, CentralAuthState>()("auth:update-name"),
     updateAvatar: request<AvatarImageInput | null, CentralAuthState>()("auth:update-avatar"),
+    updateFollowUpPreferences: request<FollowUpPreferences, CentralAuthState>()("auth:update-follow-up-preferences"),
     updateChatColor: request<AvatarColor | null, CentralAuthState>()("auth:update-chat-color"),
     createMobileConnect: request<undefined, MobileConnectTicket>()("auth:create-mobile-connect"),
     cancelMobileConnect: request<undefined, void>()("auth:cancel-mobile-connect"),
@@ -1799,6 +1828,7 @@ export const IPC_ENDPOINTS = {
     test: request<undefined, void>()("notifications:test"),
     openSettings: request<undefined, void>()("notifications:open-settings"),
     opened: event<NotificationOpenedEvent>()("notifications:opened-event"),
+    followUpsOpened: event<{ serverId: string }>()("notifications:follow-ups-opened-event"),
     workflowOpened: event<WorkflowNotificationOpenedEvent>()("notifications:workflow-opened-event"),
   },
   agent: {
@@ -1838,6 +1868,12 @@ export const IPC_ENDPOINTS = {
     seedSidebarPins: scopedRequest<SetSidebarPinsInput, SidebarPinsSnapshot>()("agent:sidebar-pins:seed"),
     listHiddenAgents: scopedQuery<HiddenAgentsSnapshot>()("agent:hidden:list"),
     setAgentHidden: scopedRequest<SetAgentHiddenInput, HiddenAgentsSnapshot>()("agent:hidden:set"),
+    followUpStatus: scopedRequest<FollowUpPreferences | null, FollowUpStatus, "required">()("agent:follow-ups:status"),
+    followUpServer: scopedRequest<FollowUpInclusion | null, FollowUpServerStatus, "required">()(
+      "agent:follow-ups:server",
+    ),
+    followUps: scopedQuery<FollowUpSnapshot, "required">()("agent:follow-ups:list"),
+    changeFollowUps: scopedRequest<FollowUpChange, FollowUpSnapshot, "required">()("agent:follow-ups:change"),
     listAgentNotificationLevels: scopedQuery<AgentNotificationLevelsSnapshot>()("agent:notification-levels:list"),
     setAgentNotificationLevel: scopedRequest<SetAgentNotificationLevelInput, AgentNotificationLevelsSnapshot>()(
       "agent:notification-levels:set",
@@ -1965,6 +2001,9 @@ export const IPC_ENDPOINTS = {
     listRoutineRuns: scopedRequest<ListRoutineRunsInput, RoutineRun[]>()("agent:list-routine-runs"),
     automationRunCommand: scopedRequest<TestRoutineInput, string>()("agent:automation-run-command"),
     routineCalendar: scopedRequest<RoutineCalendarInput, RoutineCalendar>()("agent:routine-calendar"),
+    routineCalendarWorkflows: scopedRequest<RoutineCalendarInput, RoutineCalendarWorkflow[]>()(
+      "agent:routine-calendar-workflows",
+    ),
   },
   channelMemories: {
     listChannelMemories: scopedRequest<string, ChannelMemory[]>()("agent:channel-memories:list"),
@@ -1996,6 +2035,12 @@ export const IPC_ENDPOINTS = {
     create: scopedRequest<CreateWorkflowInput, WorkflowDetail>()("workflows:create"),
     rename: scopedRequest<RenameWorkflowInput, WorkflowSummary>()("workflows:rename"),
     setPaused: scopedRequest<SetWorkflowPausedInput, WorkflowSummary>()("workflows:setPaused"),
+    setConcurrency: scopedRequest<SetWorkflowConcurrencyInput, WorkflowSummary>()("workflows:set-concurrency"),
+    queue: scopedRequest<WorkflowQueueInput, WorkflowQueuePage>()("workflows:queue"),
+    runQueued: scopedRequest<RunWorkflowQueuedInput, WorkflowRunDetail>()("workflows:run-queued"),
+    removeQueued: scopedRequest<RemoveWorkflowQueuedInput, boolean>()("workflows:remove-queued"),
+    clearQueue: scopedRequest<string, WorkflowQueueClearResult>()("workflows:clear-queue"),
+    stopAllRuns: scopedRequest<string, WorkflowStopAllRunsResult>()("workflows:stop-all-runs"),
     exportFile: scopedRequest<string, WorkflowFileSaveResult>()("workflows:export-file"),
     delete: scopedRequest<string, void>()("workflows:delete"),
     saveGraph: scopedRequest<SaveWorkflowGraphInput, WorkflowSaveResult>()("workflows:save-graph"),
@@ -2077,6 +2122,8 @@ export const IPC_ENDPOINTS = {
     addPicture: scopedRequest<EmailPictureUpload, EmailPictureResult>()("email:add-picture"),
     picture: scopedRequest<EmailTemplateRef, EmailPictureData>()("email:picture"),
     suggest: scopedRequest<EmailSuggestInput, EmailSuggestResult>()("email:suggest"),
+    messageLink: scopedRequest<EmailMessageLinkInput, EmailMessageLinkResult>()("email:message-link"),
+    locate: scopedRequest<EmailLocateInput, EmailLocateResult>()("email:locate"),
   },
   routineResults: {
     options: scopedQuery<RoutineResultConnectionOption[], "required">()("routine-results:options"),
@@ -2389,6 +2436,11 @@ export const IPC_ENDPOINTS = {
     takePendingListing: request<undefined, MarketplaceListingLink | null>()("marketplace:take-pending-listing"),
     openListing: event<MarketplaceListingLink>()("marketplace:open-listing"),
   },
+  emailLinks: {
+    takePending: request<undefined, EmailLink | null>()("email-links:take-pending"),
+    openInMainWindow: request<EmailLink, void>()("email-links:open-in-main-window"),
+    open: event<EmailLink>()("email-links:open"),
+  },
   host: {
     getStatus: request<undefined, HostStatus>()("host:get-status"),
     configure: request<ConfigureHostInput, HostStatus>()("host:configure"),
@@ -2514,6 +2566,7 @@ export const IPC_GROUP_PATHS = {
   instanceTransfer: "instanceTransfer",
   plugins: "plugins",
   marketplace: "marketplace",
+  emailLinks: "emailLinks",
   host: "host",
   events: "events",
   remoteDesktop: "remoteDesktop",

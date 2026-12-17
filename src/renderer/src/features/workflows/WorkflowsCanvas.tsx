@@ -328,6 +328,7 @@ export function WorkflowsCanvas(props: {
   });
   const builderShown = () => props.admin && props.host.builderSupported() && !workflows.readOnly();
   const [builderCover, setBuilderCover] = createSignal(0);
+  const [runsOpen, setRunsOpen] = createSignal(false);
   return (
     <Show
       when={workflows.detail()}
@@ -361,6 +362,7 @@ export function WorkflowsCanvas(props: {
             agentProgress={props.agentProgress}
             presence={presence()}
             fitCover={builderCover}
+            onRunsOpenChange={setRunsOpen}
             {...workflows.props}
             onRotateWebhookSecret={props.admin ? workflows.props.onRotateWebhookSecret : undefined}
           />
@@ -374,6 +376,7 @@ export function WorkflowsCanvas(props: {
                 graph={workflow().graph}
                 models={props.models}
                 status={props.status}
+                runsOpen={runsOpen()}
                 onCover={setBuilderCover}
               />
             )}

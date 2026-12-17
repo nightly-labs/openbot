@@ -110,6 +110,7 @@ export const messages = defineMessages("mobile.marketplace", {
   "mobile.marketplace.app.connecting": "Connecting",
   "mobile.marketplace.app.connected": "Connected",
   "mobile.marketplace.app.connectedHint": "Your agents can use this app. Manage it in the MCP settings of the server.",
+  "mobile.marketplace.app.connectAgainHint": "The server keeps the sign-in. To add the app, do the same step again.",
   "mobile.marketplace.app.connectFailed": "The app did not connect.",
   "mobile.marketplace.app.linkInvalid": "Use an https link on {hostname}.",
   "mobile.marketplace.app.docs": "Get a key",

@@ -37,6 +37,7 @@ interface SheetScrollViewProps extends PropsWithChildren {
   scrollRef?: Ref<KeyboardAwareScrollViewRef>;
   onScroll?: ScrollViewProps["onScroll"];
   onContentSizeChange?: ScrollViewProps["onContentSizeChange"];
+  scrollEnabled?: boolean;
 }
 
 export function SheetScrollView({
@@ -56,6 +57,7 @@ export function SheetScrollView({
   scrollRef,
   onScroll,
   onContentSizeChange,
+  scrollEnabled = true,
 }: SheetScrollViewProps) {
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   const headerShown = useContext(HeaderShownContext);
@@ -125,6 +127,7 @@ export function SheetScrollView({
           keyboardDismissMode={keyboardDismissMode}
           keyboardShouldPersistTaps={keyboardShouldPersistTaps}
           showsVerticalScrollIndicator={showsVerticalScrollIndicator}
+          scrollEnabled={scrollEnabled}
           stickyHeaderIndices={stickyEdge ? [0] : undefined}
           onScroll={handleScroll}
           scrollEventThrottle={handleScroll ? 16 : undefined}

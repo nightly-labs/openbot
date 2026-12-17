@@ -74,7 +74,7 @@ export interface GitHubMcpProxyOptions {
   fetch?: GitHubFetch;
   secret: () => string;
   userToken: () => Effect.Effect<string | null, GitHubOperationError>;
-  botToken: (owner: string, name: string) => string | null;
+  repositoryToken: (owner: string, name: string) => string | null;
   canRead: (owner: string, name: string, signal: AbortSignal) => Effect.Effect<boolean | null>;
   refused: (token: string) => Effect.Effect<void>;
 }
@@ -346,7 +346,7 @@ export class GitHubMcpProxy {
       );
       mcp.setRequestHandler(ReadResourceRequestSchema, ({ params }, extra) => {
         const [, owner, name] = /^repo:\/\/([^/]+)\/([^/]+)\//u.exec(params.uri) ?? [];
-        const token = (owner && name && this.#options.botToken(owner, name)) || userToken;
+        const token = (owner && name && this.#options.repositoryToken(owner, name)) || userToken;
         return forward(token, (client) => client.readResource(params, requestOptions(extra.signal)));
       });
     }
@@ -354,7 +354,7 @@ export class GitHubMcpProxy {
   });
 
   #toolToken(userToken: string, owner: string | null, name: string | null): string {
-    return (owner && name && this.#options.botToken(owner, name)) || userToken;
+    return (owner && name && this.#options.repositoryToken(owner, name)) || userToken;
   }
 
   #pageAllowed(userToken: string, { user, source, owner, name }: GitHubResultAccess): boolean {

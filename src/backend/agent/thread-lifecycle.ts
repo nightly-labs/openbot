@@ -1775,6 +1775,7 @@ export class ThreadLifecycle {
       method: string,
       params: unknown,
       decoder: ResponseDecoder<T>,
+      retryParams?: () => unknown,
     ) {
       const response = yield* Effect.result(client.request(method, params, decoder).pipe(toThreadOperationFailed));
       if (Result.isSuccess(response)) return response.success;
@@ -1782,7 +1783,8 @@ export class ThreadLifecycle {
       const threadId = getString(params, "threadId");
       if (!threadId) return yield* response.failure;
       yield* this.resumeThread(agent, client, threadId);
-      return yield* client.request(method, params, decoder).pipe(toThreadOperationFailed);
+      const retry = retryParams ? yield* threadStep(retryParams) : params;
+      return yield* client.request(method, retry, decoder).pipe(toThreadOperationFailed);
     },
   );
 

@@ -226,6 +226,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "İmzalama gizli anahtarı, gizli",
   "mobile.agent.webhook.secretOnce": "Bu gizli anahtarı şimdi kopyalayın. Tekrar gösterilmez.",
   "mobile.agent.webhook.copySecret": "Gizli anahtarı kopyala",
+  "mobile.agent.webhook.secretUrl": "Gizli anahtarlı URL",
+  "mobile.agent.webhook.copySecretUrl": "Gizli anahtarlı URL’yi kopyala",
+  "mobile.agent.webhook.secretUrlHint":
+    "Bu URL'yi OpenBot imzasını oluşturamayan bir göndericiye verin, örneğin Tally veya Gumroad. Her JSON gövdesini veya bir form gövdesini kabul eder.",
   "mobile.agent.webhook.copyFailed": "Kopyalanamadı. Tekrar deneyin.",
   "mobile.agent.webhook.rotate": "İmzalama gizli anahtarını yeniden oluştur",
   "mobile.agent.webhook.events": "Olaylar",
@@ -805,8 +809,6 @@ export const messages = {
   "mobile.agent.instructionsFile.readFailed": "Talimat dosyası okunamadı.",
   "mobile.agent.instructionsFile.loading": "Talimat dosyası yükleniyor…",
   "mobile.agent.instructionsFile.unsupported": "Bu ana bilgisayar, talimat dosyasını uzak bir cihazdan düzenleyemez.",
-  "mobile.agent.edit.offlineBody":
-    "Sunucu bağlandığında değişiklik yapabilirsiniz. Düzenlemeleriniz bu sayfayı kapatana kadar kalır.",
   "mobile.agent.runtime.modelsFailed": "Modeller yüklenemedi.",
   "mobile.agent.record.changeFailedTitle": "Rutin değiştirilemedi",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Yanıtların gideceği yer değiştirilemedi",

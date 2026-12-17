@@ -62,6 +62,15 @@ of their own computer. That computer then sends the address the page returns to,
 sign-in code, to the host through the same encrypted host connection, not through the account
 Worker. A Slack or Discord install sends its sealed grant to the host on the same path; the user's
 computer cannot open it. Neither computer logs the code, and the host keeps the grant.
+When the sign-in to an MCP server of a joined server starts in the web client or the phone app, and
+the server's authorization service accepts it, the sign-in page returns to an OpenBot page on
+`openbot.run` (`/mcp-sign-in/web` or `/mcp-sign-in/app`) with the grant and the sign-in's random
+state in its address. The site keeps and logs nothing. The web page gives them to the open OpenBot
+tab in the same browser, which sends them to the host through the encrypted host connection; with
+no such tab, it shows the address for the user to copy into OpenBot. The app address sends the
+phone on at once to the OpenBot app, which sends them to the host the same way. The phone keeps the
+server, the sign-in's random state and its relay ID for at most 10 minutes, until the sign-in ends.
+The grant cannot be used without a code that only the host holds.
 When a member of a joined server selects "Sign in on this computer" in that server's browser, the
 desktop app opens the site in a window on their computer, with a session in memory only. When the
 member selects Done, it sends the cookies of that site,
@@ -255,7 +264,9 @@ account service or analytics by these tools.
 ## Incoming MCP connections
 
 The [OpenBot MCP server](docs/openbot-mcp.md) is off by default. The owner or an admin selects the agents,
-actions and resources that each app or peer can use. The listener runs on loopback. If you
+actions and resources that each app or peer can use. The agents can be any agents that are not hidden,
+also agents with Full access, Computer Use or added folders. Such an agent can act on this computer
+for the app as it does for you. The listener runs on loopback. If you
 configure [remote access](docs/openbot-mcp-remote.md), the HTTPS proxy can see requests,
 credentials, responses and files. Only use a proxy that you trust. When you accept an invitation,
 the host contacts the address in the link and saves a disabled MCP connection with a bearer token.
@@ -365,8 +376,8 @@ domains. Connector events name only the connector type,
 such as Slack; channel events send no channel name. Message events can send the kinds of the
 attached files (image, document, spreadsheet, ZIP or other), never their names or types. For each
 webhook request that reaches the computer, the app records the kind of owner (agent, channel or
-workflow), the result, the HTTP status, the body size and the times, at most 60 each minute; it
-never sends the URL, a route or delivery ID, the secret, the event type or the body. Event properties are limited to metadata such as counts, result states, timing, provider,
+workflow), the request format (OpenBot, Standard Webhooks or URL token), the result, the HTTP status, the body size and the times, at most 60 each minute; it
+never sends the URL, a route or delivery ID, the secret, the URL token, the event type or the body. Event properties are limited to metadata such as counts, result states, timing, provider,
 model, reasoning effort, application version, operating system, and coarse failure codes. Voice events
 send only lengths, times, counts, the chosen voice (for example `F1`), whether the server is local or
 remote, and whether speech recognition runs on the computer or in the cloud. They never send what
@@ -452,7 +463,7 @@ for that Checkout page. It is not sent to analytics. When you open an invite lin
 address with `?ref=CODE`), the website saves the code and the time in its `localStorage` for 30 days.
 When you sign in on the web, the web client sends the code to the account service and removes it from
 `localStorage`. On the desktop, on the web and on the phone, you can also type an invite link or code
-on the sign-in screen; the app sends only the code. The account service uses a code only for a new account. It is not sent to analytics. The invite page shows the first name from the profile of the account that made the link to anyone who opens the link. It shows no other name, picture or email. When you choose a language on the website, it saves
+on the sign-in screen; the app sends only the code. The account service uses a code only for a new account. It is not sent to analytics. An email link (an openbot.run address with `?email=…&emailAccount=…&emailMessage=…`, made by "Copy link" or by an agent) has the ID of the OpenBot server, the ID of the mailbox and the Message-ID of the email, which often has the domain of the sender. It has no subject, sender name or text. When you open the link in a browser, the browser sends the address to openbot.run, which only gives the web client page and does not store or log it. The web client removes the values from the address and sends the Message-ID only to the OpenBot server, which finds the email. The invite page shows the first name from the profile of the account that made the link to anyone who opens the link. It shows no other name, picture or email. When you choose a language on the website, it saves
 the language code, and nothing else, in the `openbot_lang` cookie for one year, so that the next
 pages open in that language. The browser sends this cookie only to openbot.run. OpenPanel can also derive
 session, device, browser, operating-system, network, and approximate geographic metadata from a
@@ -609,7 +620,22 @@ network and the browser, on the day that you turn analytics off, OpenPanel can s
 with your account and the first events with the install ID in one session. The install ID is used
 only while analytics is off: with analytics on, events of a signed-out user carry no ID.
 
+The desktop app also has a switch that turns off all telemetry. To show it, hold Option (Alt on
+Windows and Linux) and click **Link analytics to my account** in Settings > General. When you turn
+the switch on, the local host sends one last event, `system_telemetry_disabled`, with your account ID
+when analytics is linked, or else with the install ID. After it, the desktop app, the local host and
+the other servers that the app runs on this computer send no product events and no error reports,
+with or without an account, and OpenBot deletes their install ID files. The **Link analytics to my account** setting
+does not change, but it has no effect while the switch is on. When you turn the switch off again,
+OpenBot makes a new install ID. The switch applies only to this computer: the browser app, the
+mobile app and joined servers do not use it.
+
 ## Data stored by the central account service
+
+When you change Proactivity or its topics, the account service stores the current topics,
+whether checks and alerts are on, your alert hours, your time zone and the revision number.
+It sends a profile change notice to your devices. The notice has no settings or chat text.
+The service does not receive your list, drafts, priorities, source messages or agent selections.
 
 The account service runs on Cloudflare Workers. It uses Cloudflare D1 for structured records and
 Cloudflare R2 for files: account avatars, host logos, published hosted site files, marketplace skill
@@ -1049,9 +1075,10 @@ recognizer chosen under **Speech recognition** in **Settings → Voice**:
   `huggingface.co`, checks the SHA-256 of each file, and keeps it in the app's storage outside the
   device backup until you remove it. The request carries no user data. The audio and the recognized
   text stay on the phone.
-- Parakeet Ultra, Whisper large-v3 turbo, Zipformer Thai and SenseVoice Small. When you press
-  Download, the phone downloads the pinned files of that model from `huggingface.co` (Parakeet Ultra
-  from a community conversion of Moondream's model, Whisper with the same files as desktop), checks
+- Parakeet Ultra, Whisper large-v3 turbo, Zipformer Thai, Lomasub-open and SenseVoice Small. When
+  you press Download, the phone downloads the pinned files of that model from `huggingface.co`
+  (Parakeet Ultra from a community conversion of Moondream's model, Whisper and Lomasub-open with the
+  same files as desktop), checks
   the SHA-256 of each file, and keeps them in the app's storage outside the device backup until you
   remove them. The request carries no user data. The audio and the recognized text stay on the phone.
 - Groq Whisper large-v3 turbo, only with your own Groq API key, which the phone tests by listing
@@ -1261,6 +1288,76 @@ the old and the new machine type, and the ID of the old machine.
 
 ## Data stored on the OpenBot computer
 
+Proactivity is on by default for new messages you send in main agent chats. You can pause
+it in your Settings. A connected client sends your settings to each supported server. Before you
+save settings, it uses your device time zone. A disconnected server can use the last settings until
+a client reconnects. Each server checks only the messages you sent there. OpenBot sends the agent's
+model provider short excerpts, the date and time, your topics, your priorities for that server and
+relevant open items for that agent. OpenBot applies secret redaction first. Each server can use up
+to 12 model reviews per person each day. Reviews can use your plan or credits. You can ask for a
+review of up to 12 recent messages from the last 7 days. OpenBot does not send drafts to recipients.
+
+Go to Settings > Proactivity > Servers to choose which servers can check in. All supported
+servers start selected. Each server stores your choice for your account. The Servers list
+does not load saved messages or drafts. Turning a server off stops checks and alerts for
+you on that server. You stay connected. Your sources and saved items stay on the server.
+
+Choose topics in Settings > Proactivity. When you turn a topic off, its saved items stay on
+the server until they expire or you delete them.
+They stay out of the list, alerts and review prompts. The model still checks new messages for
+the topics that remain on. Turning off Replies also pauses email and GitHub checks and discards
+pending email reviews. It keeps your source choices. You can remove a source in Proactivity data.
+
+OpenBot can use a later message to change or close a reminder from the same chat.
+When you return to a plan, the server can match your message to a reminder from that chat.
+It can ask the agent to help with the next step in its reply or check a condition you gave earlier.
+This instruction adds no reminder text, draft or message from another chat to the request.
+In a shared agent chat, people with access can read your messages and the agent's replies.
+They do not get your private list.
+
+If only you can see the agent's main chat, the agent can write to you there on its own.
+The queue stores a reference to your reminders without the plan text or drafts. OpenBot
+checks access again before it sends the check-in request to the model.
+For plans from that chat, OpenBot sends the agent's model provider the redacted titles,
+reasons, due times, time left and drafts. The reminder note excludes the source messages.
+The agent can use its usual tools to check a detail or prepare a draft. OpenBot instructs
+the agent to ask you before it takes an action such as sending a message. The agent's
+usual tool permissions still apply.
+
+If a check-in includes mail or GitHub, the provider gets redacted titles, reasons and due
+times and an indication of whether a draft exists. It gets no source text or draft for
+that check-in and uses no tools. For up to two days, your next message or a direct reply
+can give the same provider the check-in and the redacted details of open reminders,
+including drafts, if the chat is still private.
+
+Check-ins stay in the chat like other replies. Notifications can show a preview if you
+enable previews. If you are a joined member or other people can see the chat, you get a
+private alert with no reminder text. You also get this alert if you change the provider
+or account after the agent reviews a plan from chat. If the agent fails before it can reply,
+OpenBot can send the same private alert while the plan is still due.
+
+If you enable mail, OpenBot checks the selected mailbox and its Sent folder. The selected agent's
+provider receives excerpts of new mail that can need a reply. If you enable GitHub, OpenBot checks
+the status of pull requests that you link. When you stop a check, the server keeps it for 7 days
+so that you can watch it again. When you turn GitHub off, the server removes them. Both sources require an account connection and permission
+to administer that server. Both are off by default.
+
+The server keeps your Proactivity items, quoted text, drafts and source references in its SQLite database.
+To let you undo an automatic change or reopen a task, the server can keep one previous version,
+including its draft. The next change replaces or removes that version. It expires with the item.
+Your device can receive the earlier message ID, time and quote. It does not get the earlier draft
+unless you restore that version. Your device combines lists when you open Proactivity data or a private
+alert. To review sources and delete saved follow-ups, go to Settings > Proactivity > Proactivity data.
+A Proactivity alert has no source text or draft.
+Other members do not get your list. A person with access to the server's database can read its data.
+OpenBot removes completed and dismissed items after 30 days. It can remove them earlier when the list
+is full. Pinned open items stay until you unpin or close them or remove their source. Other open
+items expire 30 days after the latest change, deadline or snooze time. When you hide an agent or
+lose access to it, the server keeps that agent's items out of your list until the agent is
+available again. They still expire on their dates, and deletion of the agent removes them. Delete
+Proactivity data clears the list and source settings on that server. It keeps the server off for you and keeps the daily limits.
+It leaves your chats and personal account settings in place.
+
 Saved agent memories, their inclusion settings, and their full-text search index stay in the local
 SQLite database. Essential memories enter the agent's provider instructions within a fixed size
 limit. Other saved memories reach the provider only when the agent retrieves them with a memory
@@ -1318,16 +1415,18 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
 - The GitHub connection (Marketplace › Apps › GitHub) is kept in
   `~/Library/Application Support/OpenBot/openbot-github-connector-v1.json`, encrypted by the operating
   system's secret storage. It holds the GitHub access and refresh tokens, the account name, ID and
-  avatar address, and the port and secret of the local GitHub MCP server.
+  avatar address of each connected account (up to 10), and the port and secret of the local GitHub
+  MCP server.
   The server masks secrets in GitHub tool text, metadata and structured data before it makes pages.
   For a large GitHub reply, the server can keep the next pages in host memory for up to five minutes.
   The cache has an 8 MiB limit. A page read checks the current account and repository credentials
   on the host. It does not send the original operation to GitHub again. When OpenBot detects a
   loss of access, it discards the affected pages, including search results that can contain data
   from that repository. Disconnecting clears the cache.
-  While the connection is on, `provider-state/github` in the same folder holds the access token and
-  the OpenBot GitHub App's installation tokens in plain text, with mode 0600, for `gh` and `git` in
-  agent tools. OpenBot deletes that folder when you disconnect and when the app closes; after a crash
+  While the connection is on, `provider-state/github` in the same folder holds the access token of
+  each connected account, the account names, the owners that each account reaches, and the OpenBot
+  GitHub App's installation tokens in plain text, with mode 0600, for `gh` and `git` in agent tools.
+  Removing one account deletes its tokens from that folder. OpenBot deletes that folder when you disconnect and when the app closes; after a crash
   it stays until the next start. The tokens are redacted from logs, exports and diagnostics.
 - The Link payment account (Server settings › Vault › Cards) is kept in
   `~/Library/Application Support/OpenBot/openbot-link-account-v1.json`, encrypted by the operating
@@ -1813,7 +1912,7 @@ Network traffic can also occur when:
   data;
 - the user dictates or starts a voice conversation for the first time, or presses Download in **Settings →
   Voice**. OpenBot downloads the speech model that it pins, Parakeet TDT, Parakeet Unified EN,
-  Underdog Bark 3.0 Plus, Whisper turbo or Cohere Transcribe, from `huggingface.co`, checks its size and SHA-256, and keeps it in `runtimes` in
+  Underdog Bark 3.0 Plus, Whisper turbo, Cohere Transcribe or Lomasub-open, from `huggingface.co`, checks its size and SHA-256, and keeps it in `runtimes` in
   the application data folder. The request carries no user data. Dictation audio from these models
   stays on the computer, and the chosen model and language are saved in `voice-preference.json` in
   the same folder;
@@ -1950,8 +2049,9 @@ Network traffic can also occur when:
   from `api.github.com`. The GitHub page in Server settings loads the account picture from the
   address that GitHub gives, on GitHub's image host. Agents then reach the
   GitHub MCP server at `api.githubcopilot.com` and GitHub itself through `gh` and `git`, with that
-  token. So that GitHub shows the OpenBot app as the author of an agent's work, OpenBot sends that
-  token to the central account service (`api.openbot.run`) about once an hour, and when you open the
+  token. With more than one connected account, `git` and the GitHub MCP server use the token of the
+  account that can reach the repository, and `gh` uses the token of the first account. So that GitHub shows the OpenBot app as the author of an agent's work, OpenBot sends
+  the token of each connected account to the central account service (`api.openbot.run`) about once an hour, and when you open the
   repository list. The service uses it
   only to ask GitHub which repositories you can push to, and gets back short-lived installation
   tokens for those repositories. When you open the repository list, the service also gives the names
@@ -2113,9 +2213,9 @@ graph, or ID.
   reviews and checks. GitHub sends each event to OpenBot's Signal service (`signal.openbot.run`).
   Signal checks GitHub's signature, reads only the installation and repository IDs, and passes the
   event to every computer that watches the repository, in transit only: it does not store or log it.
-  When the Signal connection opens, the computer sends the account service its GitHub sign-in and the
-  repositories that its GitHub triggers watch. The account service asks GitHub which of them that
-  sign-in can see, signs a 5-minute route for those repositories, and stores neither the sign-in nor
+  When the Signal connection opens, the computer sends the account service the GitHub sign-in of each
+  connected account and the repositories that its GitHub triggers watch. The account service asks
+  GitHub which of them those sign-ins can see, signs a 5-minute route for those repositories, and stores neither the sign-in nor
   the list. The computer keeps the newest 50 deliveries of each trigger, without the event body: the
   delivery ID, event name, item number, time, and whether it started a run. An event that arrives
   while the computer is offline is lost; the history shows the gap.

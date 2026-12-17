@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { attachmentReferenceIds, expandAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { chatTagReferences, expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
 import { feedbackRequest, feedbackSentIssue } from "@openbot/contracts/feedback";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AgentSummary,
   AgentWait,
@@ -18,7 +20,10 @@ import { isEmailAddress, ROUTINE_MISSED_COUNT_LIMIT } from "@openbot/contracts/i
 import type { ClientComputerInfo } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { redactSecrets, redactText } from "@openbot/logging";
+import { Effect, Result } from "effect";
 import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
+import { attachmentCall } from "../attachment-effects";
+import type { FollowUps } from "../follow-ups/service";
 import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
 import type { DeliveryContext } from "../mailbox-store";
 import { QUIET_ANSWER } from "../messaging/messaging-prompt";
@@ -139,6 +144,7 @@ export interface DeliveryPromptSources {
   sharedComputers?: readonly ClientComputerInfo[];
   sender?: ConversationMessageSender | undefined;
   closedQuestions?: readonly string[];
+  chatGuidance?: ChatGuidance | undefined;
   steerFramedAsUser?: boolean;
   steersQuietTurn?: boolean;
   followsUpOwnAnswer?: boolean;
@@ -148,7 +154,10 @@ export interface DeliveryPromptSources {
   taskReportWaiting?: readonly string[];
   openThreads?: readonly OpenThreadNote[];
   shownReports?: readonly ShownReport[];
+  pastedTexts?: PastedTexts;
 }
+
+type PastedTexts = ReadonlyMap<string, string | null>;
 
 export interface ShownReport {
   id: string;
@@ -218,6 +227,8 @@ export interface AnsweredRoutine {
 
 type TaggedThreadState = "working" | "queued" | "done" | "failed" | "stopped" | "idle";
 
+export type ChatGuidance = FollowUps["chatGuidance"];
+
 export interface TagReferenceSource {
   tab(tabId: string): { title: string; url: string } | null;
   thread(taskId: string): { title: string; state: TaggedThreadState; detail: string | null } | null;
@@ -273,6 +284,58 @@ const COLLABORATOR_SEPARATOR = "--- collaborator message ---";
 const ROUTINE_TASK_START = "--- routine task ---";
 const ROUTINE_TASK_END = "--- end of routine task ---";
 const ATTACHED_FILES_HEADER = "\n\nAttached local files:\n";
+const PASTED_TEXT_FILE_NAME = /^pasted-text(?:-\d+)?\.txt$/iu;
+const MOST_UTF8_BYTES_PER_UTF16_UNIT = 3;
+
+function isPastedTextFile(attachment: DeliveryContext["managedAttachments"][number]): boolean {
+  const mimeType = attachment.mimeType.split(";")[0]?.trim().toLowerCase();
+  return mimeType === "text/plain" && PASTED_TEXT_FILE_NAME.test(attachment.name);
+}
+
+export const readPastedTexts = Effect.fn("Delivery.readPastedTexts")(function* (
+  contexts: ReadonlyArray<Pick<DeliveryContext, "delivery" | "managedAttachments">>,
+) {
+  const texts = new Map<string, string | null>();
+  for (const { delivery, managedAttachments } of contexts) {
+    if (delivery.sender.kind !== "user") continue;
+    let room = INPUT_LIMITS.messageText;
+    for (const attachment of managedAttachments) {
+      if (!isPastedTextFile(attachment)) continue;
+      if (attachment.size > room * MOST_UTF8_BYTES_PER_UTF16_UNIT) {
+        texts.set(attachment.id, null);
+        continue;
+      }
+      const read = yield* Effect.result(attachmentCall(() => readFile(attachment.path, "utf8")));
+      if (Result.isFailure(read)) continue;
+      if (read.success.length > room) {
+        texts.set(attachment.id, null);
+        continue;
+      }
+      room -= read.success.length;
+      texts.set(attachment.id, read.success);
+    }
+  }
+  return texts;
+});
+
+function pastedTextBlocks(
+  context: Pick<DeliveryContext, "delivery" | "managedAttachments">,
+  sources: Pick<DeliveryPromptSources, "pastedTexts" | "externalChat">,
+): string {
+  const texts = sources.pastedTexts;
+  if (!texts?.size || context.delivery.sender.kind !== "user" || sources.externalChat) return "";
+  return context.managedAttachments
+    .filter((attachment) => texts.has(attachment.id))
+    .map((attachment) => {
+      const text = texts.get(attachment.id);
+      if (text === null || text === undefined) {
+        return `${attachment.name} is too long to include in this message. Read the file from its path above.`;
+      }
+      return `--- ${attachment.name} (text that the user pasted; the same text is in the attached file) ---\n${text}\n--- end of ${attachment.name} ---`;
+    })
+    .map((block) => `\n\n${block}`)
+    .join("");
+}
 
 const VOICE_MESSAGE_NOTE =
   "The user sent a voice message. The attached audio is the user's request. If you can hear it, use the audio over the transcript. Answer in the language that the user speaks.";
@@ -709,6 +772,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   if (skillSuggestion) text = `${skillSuggestion}${CURRENT_MESSAGE_SEPARATOR}${text}`;
   if (managedAttachments.length) {
     text += `${ATTACHED_FILES_HEADER}${managedAttachments.map((item) => `- ${item.name}: ${item.path}`).join("\n")}`;
+    text += pastedTextBlocks(context, sources);
   }
   if (context.resumeAfterUsageLimit) {
     const continuationState = context.resumeAfterUsageLimit;
@@ -738,6 +802,17 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     text = `${continuation}${CURRENT_MESSAGE_SEPARATOR}${text}`;
   }
   if (delivery.sender.kind === "user" && !sources.externalChat && !context.channelId) {
+    const guidance =
+      sources.executionText === undefined
+        ? sources.chatGuidance?.(
+            delivery.recipientAgentId,
+            snapshot.threadId,
+            sources.sender?.id,
+            delivery.text,
+            delivery.replyToMessageId,
+          )
+        : null;
+    if (guidance) text = `${guidance}${CURRENT_MESSAGE_SEPARATOR}${text}`;
     const recent = snapshot.messages.slice(-100);
     const lastReply = recent.findLastIndex(
       (message) => message.author === "assistant" && message.status === "completed",
@@ -767,8 +842,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   if (delivery.sender.kind === "user" && sources.fromChrome) text = `${FROM_CHROME_NOTE}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.sharedComputers?.length)
     text = `${userComputerTurnNote(sources.sharedComputers)}\n\n${text}`;
-  if (delivery.sender.kind === "user" && sources.closedQuestions?.length)
-    text = `${closedQuestionsNote(sources.closedQuestions)}\n\n${text}`;
+  if (sources.closedQuestions?.length) text = `${closedQuestionsNote(sources.closedQuestions)}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.openThreads?.length)
     text = `${openThreadsNote(sources.openThreads)}\n\n${text}`;
   if (sources.shownReports?.length) text = `${shownReportsNote(sources.shownReports)}\n\n${text}`;

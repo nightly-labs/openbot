@@ -199,6 +199,8 @@ export const messages = {
   "composer.compaction.estimated": "推定の進行状況",
   "composer.context.noAuto": "このエージェントはコンテキストを圧縮しません。",
   "composer.context.lastCompaction": "前回の圧縮: {before} → {after} トークン",
+  "composer.context.newChatHint":
+    "新しいタスクには新しいチャットを始めてください。エージェントは要約からではなく、新しく始めます。",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
   "composer.newChat.action": "新しいチャット",
   "composer.context.compact": "今すぐ圧縮",
