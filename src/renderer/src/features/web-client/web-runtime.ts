@@ -463,7 +463,7 @@ export interface WebWorkspaceRuntime {
   acceptInvite(url: string): Promise<RemoteTeamHost>;
   connect(host: RemoteTeamHost, options?: WebConnectOptions): Promise<string[]>;
   disconnect(): Promise<void>;
-  listAgents(): Promise<ClientAgentSummary[]>;
+  listAgents(fromHost?: boolean): Promise<ClientAgentSummary[]>;
   conversation(
     agentId: string,
     before?: string,
@@ -1711,8 +1711,10 @@ export function createWebWorkspaceRuntime(
         void hosts?.select(null);
       }
     },
-    async listAgents() {
-      return syncedRead((state) => state.agents()) ?? readAgents();
+    async listAgents(fromHost = false) {
+      const synced = syncedRead((state) => state.agents());
+      if (!synced) return readAgents();
+      return fromHost ? readAgents().catch(() => synced) : synced;
     },
     async conversation(id, before, fromHost, openingChat = false, limit = 50) {
       const synced = before || fromHost ? null : await syncedRead((state) => state.conversationPage(id));

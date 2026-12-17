@@ -2537,8 +2537,8 @@ export function createWebWorkspace(
     extensionSignInNotices,
     hostViews,
     shownAgents,
-    listShownAgents: async () => {
-      const agents = await runtime.listAgents();
+    listShownAgents: async (fromHost = false) => {
+      const agents = await runtime.listAgents(fromHost);
       const loaded = avatars();
       return agents.map((agent) => withShownPicture(agent, loaded));
     },
