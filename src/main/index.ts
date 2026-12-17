@@ -176,6 +176,7 @@ import { recoverFromNewerDatabase } from "./newer-database-recovery";
 import { removeOrcaPaneEnvironment } from "./orca-pane-environment";
 import { forwardOwnerTransferReloads } from "./owner-transfer-reloads";
 import { flushMainLog, startMainLog } from "./provider-log";
+import { completeMessagingInstall } from "./relayed-messaging-installs";
 import { notifyRemoteControlStarted } from "./remote-control-question";
 import { watchRemoteHostDirectory } from "./remote-server-host-directory";
 import { predatesRemoteChatContent } from "./remote-server-summaries";
@@ -1586,16 +1587,8 @@ function receiveMessagingInstall(link: Extract<DeepLink, { kind: "slack-workspac
   const current = services;
   if (!current) return;
   const platform = link.kind === "slack-workspace" ? "slack" : "discord";
-  const completed =
-    platform === "slack"
-      ? current.messaging.completeSlackWorkspace(link.nonce, link.grant)
-      : current.messaging.completeDiscordGuild(link.nonce, link.grant);
   void Effect.runPromise(
-    completed.pipe(
-      Effect.flatMap((accepted) =>
-        accepted ? Effect.succeed(true) : current.relayedMessagingInstalls.forward(platform, link.nonce, link.grant),
-      ),
-    ),
+    completeMessagingInstall(current.messaging, current.relayedMessagingInstalls, platform, link.nonce, link.grant),
   )
     .then((accepted) => {
       if (!accepted) {

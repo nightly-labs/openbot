@@ -7,6 +7,8 @@ import {
   Button,
   Checkbox,
   ExternalLink,
+  Field,
+  Input,
   Item,
   ItemActions,
   ItemContent,
@@ -67,6 +69,7 @@ export interface SlackIntegrationPanelProps extends IntegrationPageSlots {
   busy: boolean;
   models?: SlackOrchestratorModels | undefined;
   onConnectWorkspace: () => void;
+  onFinishLink?: ((link: string) => Promise<boolean>) | undefined;
   onDisconnectWorkspace: (workspaceId: string) => void;
   onDisconnectAll: () => void;
   onReconnect: (workspaceId: string) => void;
@@ -431,6 +434,7 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
         busy={props.busy}
         models={props.models}
         onConnectWorkspace={props.onConnectWorkspace}
+        onFinishLink={props.onFinishLink}
         onAddOrchestrator={props.onAddOrchestrator}
         onClose={() => setTarget(null)}
       />
@@ -687,6 +691,7 @@ export function SlackConnectDialog(props: {
   busy: boolean;
   models?: SlackOrchestratorModels | undefined;
   onConnectWorkspace: () => void;
+  onFinishLink?: ((link: string) => Promise<boolean>) | undefined;
   onAddOrchestrator: (workspaceId: string, choice: SlackOrchestratorChoice | null) => void;
   onClose: () => void;
 }) {
@@ -775,6 +780,7 @@ export function SlackConnectDialog(props: {
       <Switch>
         <Match when={step() === 0}>
           <ChannelConnectChecklist text={text()} waiting={waiting()} />
+          <Show when={waiting() && props.onFinishLink}>{(finish) => <PastedInstallLink onFinish={finish()} />}</Show>
         </Match>
         <Match when={step() === 1}>
           <ChannelOrchestratorStep
@@ -788,5 +794,51 @@ export function SlackConnectDialog(props: {
         </Match>
       </Switch>
     </WizardDialog>
+  );
+}
+
+function PastedInstallLink(props: { onFinish: (link: string) => Promise<boolean> }) {
+  const { t } = useText();
+  const [link, setLink] = createSignal("");
+  const [submitting, setSubmitting] = createSignal(false);
+  const [failed, setFailed] = createSignal(false);
+  const submit = async () => {
+    const value = link().trim();
+    if (!value || submitting()) return;
+    setSubmitting(true);
+    setFailed(false);
+    const finished = await props.onFinish(value);
+    setSubmitting(false);
+    setFailed(!finished);
+  };
+  return (
+    <form
+      class="channel-paste-link"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+    >
+      <Field
+        class="channel-paste-link-field"
+        label={t("connector.messaging.pasteLinkLabel")}
+        description={t("connector.messaging.pasteLinkHint")}
+        error={failed() ? t("connector.messaging.pasteLinkFailed") : undefined}
+      >
+        <Input
+          value={link()}
+          autocomplete="off"
+          spellcheck={false}
+          disabled={submitting()}
+          onValueChange={(value) => {
+            setLink(value);
+            setFailed(false);
+          }}
+        />
+      </Field>
+      <Button type="submit" size="sm" variant="outline" loading={submitting()} disabled={!link().trim()}>
+        {t("connector.messaging.pasteLinkFinish")}
+      </Button>
+    </form>
   );
 }

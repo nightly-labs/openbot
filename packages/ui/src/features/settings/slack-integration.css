@@ -43,6 +43,18 @@
   justify-content: center;
 }
 
+.channel-paste-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--openbot-space-2);
+  align-items: flex-start;
+  margin-top: var(--openbot-space-4);
+}
+
+.channel-paste-link-field {
+  align-self: stretch;
+}
+
 .channel-orchestrator-card {
   display: flex;
   gap: var(--openbot-space-3);

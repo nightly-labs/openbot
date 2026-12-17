@@ -43,6 +43,8 @@ export const messages = {
   "sitePage.connect.restartHint": "在 OpenBot 中，依次開啟{marketplace}、{apps}、{name}，然後選擇{connect}。",
   "sitePage.connect.notOpened":
     "請啟動 OpenBot，然後重試。如果這台電腦上沒有 OpenBot，請下載它，並在應用中連線 {name}。",
+  "sitePage.connect.notOpenedCopy":
+    "如果 OpenBot 已開啟，請選擇「複製連結」，然後把連結貼上到 OpenBot 的 {name} 視窗中。如果這台電腦上沒有 OpenBot，請下載後在應用中連線 {name}。",
   "sitePage.openApp.title": "沒有反應？",
   "sitePage.openApp.dismiss": "以後再說",
   "sitePage.billing.pageTitle": "OpenBot 的帳單",

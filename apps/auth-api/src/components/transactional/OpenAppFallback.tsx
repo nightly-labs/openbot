@@ -9,6 +9,7 @@ const OPEN_APP_HINT_DELAY_MS = 1200;
 
 export interface OpenAppFallback {
   arm: () => void;
+  armUntilBlur: () => void;
   open: Accessor<boolean>;
   close: () => void;
 }
@@ -23,17 +24,19 @@ export function createOpenAppFallback(): OpenAppFallback {
   };
   onCleanup(cancel);
 
-  const arm = () => {
+  const start = (stopOnBlur: boolean) => {
     cancel();
     const stop = () => {
       cancel();
       window.removeEventListener("pagehide", stop);
+      window.removeEventListener("blur", stop);
       document.removeEventListener("visibilitychange", onVisibility);
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") stop();
     };
     window.addEventListener("pagehide", stop);
+    if (stopOnBlur) window.addEventListener("blur", stop);
     document.addEventListener("visibilitychange", onVisibility);
     timer = setTimeout(() => {
       stop();
@@ -41,10 +44,14 @@ export function createOpenAppFallback(): OpenAppFallback {
     }, OPEN_APP_HINT_DELAY_MS);
   };
 
-  return { arm, open, close: () => setOpen(false) };
+  return { arm: () => start(false), armUntilBlur: () => start(true), open, close: () => setOpen(false) };
 }
 
-export function OpenAppFallbackDialog(props: { fallback: OpenAppFallback; text: OpenAppFallbackText }) {
+export function OpenAppFallbackDialog(props: {
+  fallback: OpenAppFallback;
+  text: OpenAppFallbackText;
+  copyLink?: string | undefined;
+}) {
   const titleId = createUniqueId();
   let dialog: HTMLDialogElement | undefined;
   const platform = () => detectDownloadPlatform(globalThis.navigator ?? {}) ?? "macos";
@@ -71,12 +78,42 @@ export function OpenAppFallbackDialog(props: { fallback: OpenAppFallback; text: 
             <button class="plugin-dialog-dismiss" type="button" onClick={() => dialog?.close()}>
               {props.text.dismiss}
             </button>
-            <Button autofocus href={OPENBOT_DOWNLOAD_LINKS[platform()]} variant="primary" size="sm" icon="download">
+            <Show when={props.copyLink}>{(link) => <CopyAppLinkButton link={link()} text={props.text} />}</Show>
+            <Button
+              autofocus={!props.copyLink}
+              href={OPENBOT_DOWNLOAD_LINKS[platform()]}
+              variant={props.copyLink ? "secondary" : "primary"}
+              size="sm"
+              icon="download"
+            >
               {props.text.download[platform()]}
             </Button>
           </div>
         </dialog>
       </Portal>
     </Show>
+  );
+}
+
+function CopyAppLinkButton(props: { link: string; text: OpenAppFallbackText }) {
+  const [copied, setCopied] = createSignal(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(props.link);
+    } catch {
+      return;
+    }
+    setCopied(true);
+  };
+  return (
+    <button
+      type="button"
+      autofocus
+      class="landing-button landing-button-primary landing-button-sm"
+      data-icon={copied() ? "check" : "copy"}
+      onClick={() => void copy()}
+    >
+      {copied() ? props.text.copied : props.text.copyLink}
+    </button>
   );
 }

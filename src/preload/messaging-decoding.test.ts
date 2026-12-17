@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  decodeMessagingInstallFinishedReply,
   decodeWhatsAppGroupsReply,
   decodeWhatsAppLinkStateReply,
   decodeWhatsAppOverviewReply,
@@ -90,5 +91,14 @@ describe("WhatsApp replies from main", () => {
     {},
   ])("rejects a malformed group list %#", (value) => {
     expect(() => decodeWhatsAppGroupsReply(value)).toThrow();
+  });
+});
+
+describe("Messaging install replies from main", () => {
+  it("accepts only a boolean", () => {
+    expect(decodeMessagingInstallFinishedReply(true)).toBe(true);
+    expect(decodeMessagingInstallFinishedReply(false)).toBe(false);
+    expect(() => decodeMessagingInstallFinishedReply("true")).toThrow();
+    expect(() => decodeMessagingInstallFinishedReply({ accepted: true })).toThrow();
   });
 });

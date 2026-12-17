@@ -47,6 +47,8 @@ export const messages = {
     "OpenBot'ta {marketplace}, ardından {apps}, ardından {name} bölümünü açın ve {connect} seçeneğini seçin.",
   "sitePage.connect.notOpened":
     "OpenBot'u başlatın, sonra tekrar deneyin. OpenBot bu bilgisayarda yoksa indirin ve {name} bağlantısını uygulamadan kurun.",
+  "sitePage.connect.notOpenedCopy":
+    "OpenBot açıksa Bağlantıyı kopyala'yı seçin ve bağlantıyı OpenBot'taki {name} penceresine yapıştırın. OpenBot bu bilgisayarda yoksa indirin ve {name} bağlantısını uygulamadan kurun.",
   "sitePage.openApp.title": "Hiçbir şey açılmadı mı?",
   "sitePage.openApp.dismiss": "Şimdi değil",
   "sitePage.billing.pageTitle": "OpenBot faturalandırma",

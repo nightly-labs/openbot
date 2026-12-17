@@ -46,6 +46,8 @@ export const messages = defineMessages("sitePage", {
   "sitePage.connect.restartHint": "In OpenBot, open {marketplace}, then {apps}, then {name}, and select {connect}.",
   "sitePage.connect.notOpened":
     "Start OpenBot, then try again. If OpenBot is not on this computer, download it and connect {name} from the app.",
+  "sitePage.connect.notOpenedCopy":
+    "If OpenBot is open, select Copy link, then paste the link in the {name} window in OpenBot. If OpenBot is not on this computer, download it and connect {name} from the app.",
   "sitePage.openApp.title": "Nothing opened?",
   "sitePage.openApp.dismiss": "Not now",
   "sitePage.billing.pageTitle": "OpenBot billing",

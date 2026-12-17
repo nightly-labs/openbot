@@ -8,7 +8,7 @@ import type { JSX } from "@solidjs/web";
 import { createSignal, onSettled, Show } from "solid-js";
 import { handOffToWebClient } from "../landing/web-messaging-handoff";
 import { Button } from "../ui/button";
-import { createOpenAppFallback, OpenAppFallbackDialog } from "./OpenAppFallback";
+import { createOpenAppFallback, type OpenAppFallback, OpenAppFallbackDialog } from "./OpenAppFallback";
 import type { MessagingConnectText } from "./page-text";
 import { TransactionalPage } from "./TransactionalPage";
 
@@ -92,6 +92,7 @@ export function MessagingConnectPage(props: {
   const [openUrl, setOpenUrl] = createSignal("");
   const [failure, setFailure] = createSignal<string | null>(null);
   const [webClient, setWebClient] = createSignal(false);
+  const fallback = createOpenAppFallback();
 
   onSettled(() => {
     const provider = MESSAGING_PROVIDERS[props.provider];
@@ -109,6 +110,7 @@ export function MessagingConnectPage(props: {
       return;
     }
     setOpenUrl(target);
+    fallback.armUntilBlur();
     window.location.assign(target);
   });
 
@@ -120,6 +122,7 @@ export function MessagingConnectPage(props: {
       openUrl={openUrl()}
       failure={failure()}
       webClient={webClient()}
+      fallback={fallback}
     />
   );
 }
@@ -131,12 +134,15 @@ export function MessagingConnectView(props: {
   openUrl: string;
   failure: string | null;
   webClient?: boolean;
+  fallback?: OpenAppFallback;
 }) {
   const provider = () => MESSAGING_PROVIDERS[props.provider];
   const kind = () => (props.failure ? failureKind(provider(), props.failure) : null);
-  const fallback = createOpenAppFallback();
+  const fallback = props.fallback ?? createOpenAppFallback();
   const titleId = () => `${props.provider}-connect-title`;
   const actionsId = () => `${props.provider}-connect-open`;
+  const copyLink = () => (kind() === null && props.openUrl ? props.openUrl : undefined);
+  const fallbackText = () => (copyLink() ? props.text.openAppFallbackCopy : props.text.openAppFallback);
 
   return (
     <TransactionalPage titleId={titleId()} lang={props.lang}>
@@ -192,7 +198,7 @@ export function MessagingConnectView(props: {
           </>
         )}
       </Show>
-      <OpenAppFallbackDialog fallback={fallback} text={props.text.openAppFallback} />
+      <OpenAppFallbackDialog fallback={fallback} text={fallbackText()} copyLink={copyLink()} />
     </TransactionalPage>
   );
 }

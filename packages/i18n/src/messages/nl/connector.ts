@@ -194,6 +194,12 @@ export const messages = {
   "connector.discord.connectStepReturn": "Dit venster gaat verder als Discord klaar is",
   "connector.discord.connectInDiscord": "Verbinden in Discord",
   "connector.discord.connectWaiting": "Wachten op Discord. Rond de autorisatie af in je browser.",
+  "connector.messaging.pasteLinkLabel": "Link van de browserpagina",
+  "connector.messaging.pasteLinkHint":
+    "Ging OpenBot niet open vanuit de browser? Kies op die pagina Link kopiëren en plak de link hier.",
+  "connector.messaging.pasteLinkFinish": "Verbinding voltooien",
+  "connector.messaging.pasteLinkFailed":
+    "Deze link werkte niet. Kopieer de link opnieuw van de browserpagina, of sluit dit venster en maak opnieuw verbinding.",
   "connector.discord.agentStepTitle": "Voeg de Discord Orchestrator toe",
   "connector.discord.agentStepDescription":
     "Deze nieuwe agent beantwoordt alles wat mensen naar @OpenBot sturen in {workspace}.",
