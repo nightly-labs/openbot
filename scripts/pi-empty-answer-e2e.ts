@@ -287,6 +287,7 @@ try {
     capturedSteps: () => Effect.succeed(null),
     pageText: () => Effect.succeed(null),
     recentThreads: () => [],
+    threadState: () => "idle",
   });
   const read = await runCauseEffect(history.call(agent.id, threadId, "history_read", { taskId: "main", limit: 20 }));
   const readText = read.contentItems.flatMap((item) => (item.type === "inputText" ? [item.text] : [])).join("");

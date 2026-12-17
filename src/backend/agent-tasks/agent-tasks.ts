@@ -1218,12 +1218,23 @@ export class AgentTasks implements TaskLanes {
       .filter((task) => task.routineId === null && !this.#finished(task)).length;
   }
 
-  #finished(task: AgentThreadRecord): boolean {
+  threadState(agentId: string, threadId: string): "running" | "queued" | "idle" {
+    const task = this.#store.taskForThread(threadId);
+    if (!task) return this.#turnRuns(agentId, threadId) ? "running" : "idle";
+    if (task.closedAt !== null) return "idle";
+    if (!this.#finished(task)) return "running";
+    return (this.#mailbox.taskWork(agentId).get(task.taskId)?.queuedMessages.length ?? 0) > 0 ? "queued" : "idle";
+  }
+
+  #turnRuns(agentId: string, threadId: string): boolean {
     return (
-      !this.#conversation.loadedExecutionSnapshot(task.threadId)?.activeTurnId &&
-      !this.#hooks.turnActive(task.agentId, task.threadId) &&
-      !this.#mailbox.taskBusy(task.agentId, task.taskId)
+      Boolean(this.#conversation.loadedExecutionSnapshot(threadId)?.activeTurnId) ||
+      this.#hooks.turnActive(agentId, threadId)
     );
+  }
+
+  #finished(task: AgentThreadRecord): boolean {
+    return !this.#turnRuns(task.agentId, task.threadId) && !this.#mailbox.taskBusy(task.agentId, task.taskId);
   }
 
   #taskOf(threadId: string | null): AgentThreadRecord | null {
