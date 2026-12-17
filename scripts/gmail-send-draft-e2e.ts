@@ -282,7 +282,13 @@ const snapshot: ConversationSnapshot = {
   messages: [],
 };
 const events: AgentEvent[] = [];
+const lateTexts: string[] = [];
+const lateAnswers = { open: false, texts: lateTexts };
 const registry = new AttentionRegistry({
+  lateAnswerTarget: () => (lateAnswers.open ? {} : null),
+  sendLateAnswer: (_agentId, _target, text) => {
+    lateAnswers.texts.push(text);
+  },
   conversation: {
     agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
     publicThreadId: (_agentId, threadId) => threadId,
@@ -306,7 +312,10 @@ const registry = new AttentionRegistry({
 
 let nextRequest = 1;
 
-async function showDraft(draftId: string): Promise<{ id: number; spec: UiBlockSpec; draft: GmailDraft }> {
+async function showDraft(
+  draftId: string,
+  detachAfterMs?: number,
+): Promise<{ id: number; spec: UiBlockSpec; draft: GmailDraft }> {
   const args = sendGmailDraftToolSchema.parse({ draftId });
   const draft = await Effect.runPromise(findGmailDraft(currentAccounts(), args.draftId, api));
   assert.ok(draft, `no account has ${draftId}`);
@@ -316,7 +325,12 @@ async function showDraft(draftId: string): Promise<{ id: number; spec: UiBlockSp
   const note = gmailRedirectNote(draft);
   registry.surfaceUiBlock(
     client,
-    { id, method: "item/tool/call", params: { threadId: THREAD, turnId: `turn-${id}` } },
+    {
+      id,
+      method: "item/tool/call",
+      params: { threadId: THREAD, turnId: `turn-${id}` },
+      ...(detachAfterMs === undefined ? {} : { detachAfterMs }),
+    },
     {
       blockId: `block-${id}`,
       spec,
@@ -604,6 +618,24 @@ try {
     assert.equal(answer.status, "skipped");
     assert.ok(answer.note?.includes(ORIGINAL_LINK), answer.note);
     return answer;
+  });
+
+  await step("a card that detaches tells the agent at once, and the late answer quotes the warning", async () => {
+    lateAnswers.open = true;
+    const card = await showDraft(REDIRECTED_DRAFT, 50);
+    await client.answered(card.id);
+    const waiting = agentAnswer(client.answers.get(card.id));
+    assert.equal(waiting.status, "waiting");
+    assert.ok(waiting.note?.includes(ORIGINAL_LINK), waiting.note);
+    await press(card.id, card.spec, GMAIL_SEND_ACTION_ID, ADMIN);
+    lateAnswers.open = false;
+    assert.deepEqual(sent.at(-1), { id: REDIRECTED_DRAFT, token: live.second });
+    const late = lateAnswers.texts.at(-1) ?? "";
+    assert.ok(
+      late.includes(sourceText("status.agent.gmailSend.redirectedLinks")) && late.includes(ORIGINAL_LINK),
+      late,
+    );
+    return { waiting: waiting.note, late: late.slice(0, 300) };
   });
 
   await step("a draft with no changed links has no warning and no note", async () => {

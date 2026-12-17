@@ -521,9 +521,10 @@ export function closedQuestionsNote(titles: readonly string[]): string {
 export function detachedPromptResult(
   responseKind: "dynamic-tool" | "mcp-elicitation" | "user-input" | "ui-block",
   note = DETACHED_PROMPT_NOTE,
+  blockNote?: string,
 ): DynamicToolResult | { answers: Record<string, never>; note: string } {
   if (responseKind === "user-input") return { answers: {}, note };
-  const value = { status: "waiting", next: note };
+  const value = { status: "waiting", next: note, ...(blockNote ? { note: blockNote } : {}) };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
 
