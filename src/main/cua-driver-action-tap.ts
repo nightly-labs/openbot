@@ -72,6 +72,7 @@ interface ObservedRequest {
   action: ObservedAction | null;
   pointer: ObservedPointer | "unplaced" | null;
   sessionId: string | null;
+  endsSession: boolean;
   typesText: boolean;
   element: ElementTarget | null;
   readScope: WindowReadScope | null;
@@ -96,6 +97,12 @@ interface TypingWaiter {
   resume: () => void;
 }
 
+function forgetSession(agent: AgentTap, sessionId: string): void {
+  agent.sessionIds.delete(sessionId);
+  agent.endedSessionIds.delete(sessionId);
+  agent.reviveSessionIds.delete(sessionId);
+}
+
 function isStopped(agent: AgentTap | null): boolean {
   return agent !== null && agent.stoppedThreadIds.size > 0;
 }
@@ -106,6 +113,7 @@ const NOTHING: ObservedRequest = {
   action: null,
   pointer: null,
   sessionId: null,
+  endsSession: false,
   typesText: false,
   element: null,
   readScope: null,
@@ -141,17 +149,26 @@ function readRequest(line: string, at: number, screenshotWidth: (windowId: numbe
   if (!isDynamicRecord(parsed)) return NOTHING;
   const sessionId = typeof parsed.session_id === "string" ? parsed.session_id : null;
   if (parsed.method === "list") return { ...TOOL_LIST, sessionId };
+  if (parsed.method === "session_end") return { ...NOTHING, sessionId, endsSession: true };
   if (parsed.method !== "call") return { ...NOTHING, sessionId };
   const tool = parsed.name;
   if (typeof tool !== "string") return { ...NOTHING, sessionId };
   const args: DynamicRecord = isDynamicRecord(parsed.args) ? parsed.args : {};
   const readScope = readScopeOf(tool, args);
   if (tool === RUN_STEPS_TOOL)
-    return { tool, list: false, sessionId, readScope, ...readSteps(args, at, screenshotWidth, sessionId) };
+    return {
+      tool,
+      list: false,
+      sessionId,
+      endsSession: false,
+      readScope,
+      ...readSteps(args, at, screenshotWidth, sessionId),
+    };
   return {
     tool,
     list: false,
     sessionId,
+    endsSession: false,
     action: readTarget(tool, args, at),
     pointer: readPointer(tool, args, at, screenshotWidth),
     typesText: tool === TYPE_TEXT_TOOL,
@@ -963,7 +980,10 @@ export class CuaDriverActionTap {
         ? (answer: DynamicRecord) => this.#keepSnapshot(sessionId, readScope, answer)
         : undefined;
       answers.expect(list ? "list" : tool === null ? null : { tool, at, settle, onAnswer });
-      if (agent && sessionId) agent.sessionIds.add(sessionId);
+      if (agent && sessionId) {
+        if (request.endsSession) forgetSession(agent, sessionId);
+        else agent.sessionIds.add(sessionId);
+      }
       if (action) this.#action = action;
       if (pointer) this.#pointer = pointer === "unplaced" ? null : pointer;
       if (element) this.#placeOnElement(agent, element);
