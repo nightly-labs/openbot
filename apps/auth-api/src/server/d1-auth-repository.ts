@@ -138,6 +138,7 @@ interface HostBindingHost {
 interface HostedSessionServer {
   auth_session_id: string;
   name: string | null;
+  operator_host: string | null;
 }
 
 const SESSION_ACTIVITY_WRITES_KEPT = 10_000;
@@ -1709,7 +1710,7 @@ export class D1AuthRepository implements AuthRepository {
           storeCall(() =>
             this.#hosts
               .prepare(
-                `SELECT auth_session_id, name FROM hosted_servers
+                `SELECT auth_session_id, name, operator_host FROM hosted_servers
                   WHERE owner_user_id = ? AND auth_session_id IS NOT NULL AND desired_state != 'deleted'`,
               )
               .bind(userId)
@@ -1721,11 +1722,13 @@ export class D1AuthRepository implements AuthRepository {
       const result = {
         results: accountRows.results.flatMap(({ device_name, ...session }) => {
           const servers = serverRows.results.filter((server) => server.auth_session_id === session.sessionId);
-          if (servers.length === 0) return [{ ...session, name: device_name ?? "Desktop", is_hosted_server: 0 }];
+          if (servers.length === 0)
+            return [{ ...session, name: device_name ?? "Desktop", is_hosted_server: 0, is_pool_server: false }];
           return servers.map((server) => ({
             ...session,
             name: device_name ?? server.name ?? "Desktop",
             is_hosted_server: 1,
+            is_pool_server: server.operator_host !== null,
           }));
         }),
       };
@@ -1735,14 +1738,33 @@ export class D1AuthRepository implements AuthRepository {
         now,
         sessions: result.results.map((session) => ({ id: session.sessionId, mobile: session.kind === "mobile" })),
       });
-      return result.results.map(({ is_current, is_hosted_server, ...session }) => ({
+      return result.results.map(({ is_current, is_hosted_server, is_pool_server, ...session }) => ({
         ...session,
         current: is_current === 1,
         ...(is_hosted_server === 1 ? { hostedServer: true } : {}),
+        ...(is_pool_server ? { revocable: false } : {}),
       }));
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
+
+  readonly isPoolServerSession = Effect.fn("D1AuthRepository.isPoolServerSession")(function* (
+    this: D1AuthRepository,
+    userId: string,
+    sessionId: string,
+  ): Effect.fn.Return<boolean, AuthStoreError> {
+    const row = yield* storeCall(() =>
+      this.#hosts
+        .prepare(
+          `SELECT 1 AS pool FROM hosted_servers
+           WHERE owner_user_id = ? AND auth_session_id = ? AND operator_host IS NOT NULL AND desired_state != 'deleted'
+           LIMIT 1`,
+        )
+        .bind(userId, sessionId)
+        .first<{ pool: number }>(),
+    );
+    return row !== null;
+  }).bind(this);
 
   readonly revokeAccountSession = Effect.fn("D1AuthRepository.revokeAccountSession")(
     function* (

@@ -628,6 +628,7 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "เซิร์ฟเวอร์โฮสต์",
   "settings.profile.sessions.hostedServerNote":
     "การยกเลิกการเชื่อมต่อจะทำให้เซิร์ฟเวอร์ออกจากระบบ รีสตาร์ตเซิร์ฟเวอร์เพื่อลงชื่อเข้าใช้อีกครั้ง",
+  "settings.profile.sessions.hostedServerPoolNote": "เซิร์ฟเวอร์นี้จะยังลงชื่อเข้าใช้อยู่ หากต้องการลบ ให้เปิดการเรียกเก็บเงิน",
   "settings.profile.sessions.details": "{kind} · ลงชื่อเข้าใช้ {signedIn} · ใช้งานล่าสุด {lastActive}",
   "settings.profile.sessions.disconnectLabel": "ยกเลิกการเชื่อมต่อเซสชัน {name} จาก {signedIn}",
   "settings.profile.sessions.loadFailed": "ไม่สามารถโหลดเซสชันของบัญชี ลองอีกครั้ง",

@@ -655,6 +655,7 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "호스팅 서버",
   "settings.profile.sessions.hostedServerNote":
     "연결을 해제하면 서버가 로그아웃돼요. 다시 로그인하려면 서버를 재시작해 주세요.",
+  "settings.profile.sessions.hostedServerPoolNote": "이 서버는 로그인 상태로 유지돼요. 삭제하려면 결제를 열어 주세요.",
   "settings.profile.sessions.details": "{kind} · 로그인 {signedIn} · 마지막 활동 {lastActive}",
   "settings.profile.sessions.disconnectLabel": "{signedIn}에 시작된 {name} 세션 연결 해제",
   "settings.profile.sessions.loadFailed": "계정 세션을 불러올 수 없어요. 다시 시도해 주세요.",

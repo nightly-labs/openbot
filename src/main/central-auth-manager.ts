@@ -642,6 +642,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
                   connectedAt: z.number().finite(),
                   lastActiveAt: z.number().finite(),
                   hostedServer: z.boolean().exactOptional(),
+                  revocable: z.boolean().exactOptional(),
                 }),
               ),
             })

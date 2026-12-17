@@ -676,6 +676,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Gehoste server",
   "settings.profile.sessions.hostedServerNote":
     "Verbreken logt de server uit. Start de server opnieuw om hem weer in te loggen.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Deze server blijft ingelogd. Open Facturering om hem te verwijderen.",
   "settings.profile.sessions.details": "{kind} · Ingelogd {signedIn} · Laatst actief {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Verbreek sessie {name} van {signedIn}",
   "settings.profile.sessions.loadFailed": "Kan accountsessies niet laden. Probeer het opnieuw.",

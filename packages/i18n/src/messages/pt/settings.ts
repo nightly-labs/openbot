@@ -677,6 +677,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Servidor hospedado",
   "settings.profile.sessions.hostedServerNote":
     "Desconectar encerra a sessão do servidor. Reinicie o servidor para conectá-lo de novo.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Este servidor continua conectado. Para excluí-lo, abra Faturamento.",
   "settings.profile.sessions.details": "{kind} · Entrou {signedIn} · Última atividade {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Desconectar a sessão {name} de {signedIn}",
   "settings.profile.sessions.loadFailed": "Não foi possível carregar as sessões da conta. Tente de novo.",

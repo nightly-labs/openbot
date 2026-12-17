@@ -669,6 +669,7 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Barındırılan sunucu",
   "settings.profile.sessions.hostedServerNote":
     "Bağlantıyı kesmek sunucunun oturumunu kapatır. Yeniden oturum açması için sunucuyu yeniden başlatın.",
+  "settings.profile.sessions.hostedServerPoolNote": "Bu sunucu oturum açık kalır. Silmek için Faturalama’yı açın.",
   "settings.profile.sessions.details": "{kind} · Oturum açıldı: {signedIn} · Son etkinlik: {lastActive}",
   "settings.profile.sessions.disconnectLabel": "{signedIn} tarihinde açılan {name} oturumunun bağlantısını kes",
   "settings.profile.sessions.loadFailed": "Hesap oturumları yüklenemedi. Lütfen yeniden deneyin.",

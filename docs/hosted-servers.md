@@ -813,7 +813,11 @@ signs in at its next start. After the 10 minutes that follow the first redeem, t
 accepts the claim again, until the owner revokes the session of the server: then its next start makes
 the claim work again, and the server signs in with a new session. The account device list shows the
 session with the server name and `hostedServer: true`, so the owner can see which session to revoke
-when its token leaks. A new `REMOTE_TICKET_PRIVATE_JWK` changes
+when its token leaks. This is true for a boat server only. The Worker never wakes a server on a pool VPS
+(`operator_host` set), so nothing makes its claim work again after a revoke. Thus the device
+list sends the session of a pool VPS server with `revocable: false`, desktop and web show no
+Disconnect for it, and `revokeAccountSession` refuses it with 409 `hosted_server_session_protected`.
+To end that session, the owner deletes the server in Billing. A new `REMOTE_TICKET_PRIVATE_JWK` changes
 each claim, so a VM that has no working session cannot sign in after the change; delete that server.
 
 A start that cannot reach the account server does not use the claim. The start retry signs in

@@ -695,6 +695,7 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "خادم مستضاف",
   "settings.profile.sessions.hostedServerNote":
     "يؤدي قطع الاتصال إلى تسجيل خروج الخادم. أعد تشغيل الخادم لتسجيل دخوله مرة أخرى.",
+  "settings.profile.sessions.hostedServerPoolNote": "يبقى هذا الخادم مسجّل الدخول. لحذفه، افتح الفوترة.",
   "settings.profile.sessions.details": "{kind} · سجّل الدخول {signedIn} · آخر نشاط {lastActive}",
   "settings.profile.sessions.disconnectLabel": "قطع اتصال جلسة {name} من {signedIn}",
   "settings.profile.sessions.loadFailed": "تعذّر تحميل جلسات الحساب. حاول مرة أخرى.",

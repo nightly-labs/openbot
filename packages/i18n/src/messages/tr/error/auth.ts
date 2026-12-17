@@ -26,6 +26,8 @@ export const messages = {
   "error.auth.codeNotSent": "OpenBot oturum açma kodunu gönderemedi.",
   "error.auth.emailUndeliverable":
     "Bu adrese gönderilen e-posta geri döndü. Adresi kontrol edin veya başka bir e-posta kullanın.",
+  "error.auth.hostedServerSessionProtected":
+    "Bu sunucunun oturumunun bağlantısı kesilemez. Sunucuyu silmek için Faturalama’yı açın.",
   "error.auth.deliveryTimeout":
     "OpenBot teslimatı zamanında doğrulayamadı. Kod yine de gelebilir; yeniden göndermeden önce teslimatı kontrol edin.",
   "error.auth.deliveryInterrupted":

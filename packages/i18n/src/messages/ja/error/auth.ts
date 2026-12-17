@@ -26,6 +26,8 @@ export const messages = {
   "error.auth.codeNotSent": "OpenBot がサインインコードを送信できませんでした。",
   "error.auth.emailUndeliverable":
     "このアドレスへのメールは届きませんでした。アドレスを確認するか、別のメールアドレスを使ってください。",
+  "error.auth.hostedServerSessionProtected":
+    "このサーバーのセッションは接続を解除できません。サーバーを削除するには、お支払いを開いてください。",
   "error.auth.deliveryTimeout":
     "OpenBot が時間内に配信を確認できませんでした。コードが後で届く場合があります。再送信する前に配信を確認してください。",
   "error.auth.deliveryInterrupted":

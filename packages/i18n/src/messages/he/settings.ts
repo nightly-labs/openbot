@@ -655,6 +655,7 @@ export const messages = {
   "settings.profile.sessions.kind.mobile": "נייד",
   "settings.profile.sessions.kind.hostedServer": "שרת מתארח",
   "settings.profile.sessions.hostedServerNote": "ניתוק מתנתק את השרת. יש להפעיל את השרת מחדש כדי להתחבר שוב.",
+  "settings.profile.sessions.hostedServerPoolNote": "השרת הזה נשאר מחובר. כדי למחוק אותו, יש לפתוח את חיוב.",
   "settings.profile.sessions.details": "{kind} · התחבר {signedIn} · פעילות אחרונה {lastActive}",
   "settings.profile.sessions.disconnectLabel": "ניתוק הסשן של {name} מ-{signedIn}",
   "settings.profile.sessions.loadFailed": "לא ניתן לטעון את הסשנים של החשבון. יש לנסות שוב.",

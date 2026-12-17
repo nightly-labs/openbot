@@ -630,6 +630,7 @@ export const messages = {
   "settings.profile.sessions.kind.mobile": "手机版",
   "settings.profile.sessions.kind.hostedServer": "云托管服务器",
   "settings.profile.sessions.hostedServerNote": "断开连接会让服务器退出登录。重启服务器可让它重新登录。",
+  "settings.profile.sessions.hostedServerPoolNote": "此服务器会保持登录。要删除它，请打开账单与付款。",
   "settings.profile.sessions.details": "{kind} · 登录于 {signedIn} · 最近活跃 {lastActive}",
   "settings.profile.sessions.disconnectLabel": "断开 {name} 自 {signedIn} 的会话",
   "settings.profile.sessions.loadFailed": "无法加载账号会话。请重试。",
