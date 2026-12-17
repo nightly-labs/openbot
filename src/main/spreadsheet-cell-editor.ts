@@ -1,13 +1,16 @@
-import { randomUUID } from "node:crypto";
-import { chmod, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, extname, join } from "node:path";
-import { initWasm, openWorkbook, type WorkbookHandle } from "@betteroffice/xlsx";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { Worker } from "node:worker_threads";
 import type { SpreadsheetCellValue } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import type {
+  SpreadsheetEditRefusal,
+  SpreadsheetWorkerJob,
+  SpreadsheetWorkerReply,
+  SpreadsheetWorkerRequest,
+} from "./spreadsheet-cell-worker-protocol";
 
-const MAX_WORKBOOK_BYTES = 50 * 1024 * 1024;
-
-export type SpreadsheetEditRefusal = "too-large" | "sheet-missing" | "not-editable";
+const WORKER_IDLE_MS = 30_000;
 
 export class SpreadsheetEditRefused extends Error {
   constructor(readonly reason: SpreadsheetEditRefusal) {
@@ -21,64 +24,87 @@ export class SpreadsheetEditRefused extends Error {
   }
 }
 
-function engineStep<T>(run: () => T): T {
-  try {
-    return run();
-  } catch {
-    throw new SpreadsheetEditRefused("not-editable");
-  }
+interface PendingJob {
+  resolve: (value: SpreadsheetCellValue | null) => void;
+  reject: (error: Error) => void;
 }
 
-let engine: Promise<void> | null = null;
-const pendingWrites = new Map<string, Promise<unknown>>();
+let worker: Worker | null = null;
+let nextJobId = 0;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+const pendingJobs = new Map<number, PendingJob>();
+const fileQueues = new Map<string, Promise<unknown>>();
 
-function startEngine(): Promise<void> {
-  engine ??= initWasm(undefined, { png: false }).catch((error: unknown) => {
-    engine = null;
-    throw error;
+function workerPath(): string {
+  const built = join(__dirname, "spreadsheet-cell-worker.js");
+  return existsSync(built) ? built : join(__dirname, "spreadsheet-cell-worker.ts");
+}
+
+function failPendingJobs(error: Error): void {
+  for (const job of pendingJobs.values()) job.reject(error);
+  pendingJobs.clear();
+}
+
+function settle(reply: SpreadsheetWorkerReply): void {
+  const job = pendingJobs.get(reply.id);
+  if (!job) return;
+  pendingJobs.delete(reply.id);
+  if ("refusal" in reply) job.reject(new SpreadsheetEditRefused(reply.refusal));
+  else if ("failure" in reply) job.reject(new Error(reply.failure));
+  else job.resolve(reply.value);
+  if (pendingJobs.size === 0) idle();
+}
+
+function idle(): void {
+  const current = worker;
+  if (!current) return;
+  current.unref();
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (worker !== current || pendingJobs.size > 0) return;
+    worker = null;
+    void current.terminate();
+  }, WORKER_IDLE_MS);
+  idleTimer.unref();
+}
+
+function startWorker(): Worker {
+  clearTimeout(idleTimer);
+  if (worker) {
+    worker.ref();
+    return worker;
+  }
+  const started = new Worker(workerPath());
+  started.on("message", settle);
+  started.on("error", (error) => {
+    if (worker === started) worker = null;
+    failPendingJobs(error);
   });
-  return engine;
+  started.on("exit", () => {
+    if (worker === started) worker = null;
+    failPendingJobs(new Error("The spreadsheet worker stopped."));
+  });
+  worker = started;
+  return started;
+}
+
+function runInWorker(job: SpreadsheetWorkerJob): Promise<SpreadsheetCellValue | null> {
+  return new Promise((resolve, reject) => {
+    const id = nextJobId++;
+    pendingJobs.set(id, { resolve, reject });
+    startWorker().postMessage({ ...job, id } satisfies SpreadsheetWorkerRequest);
+  });
 }
 
 function serialized<T>(path: string, run: () => Promise<T>): Promise<T> {
-  const previous = pendingWrites.get(path) ?? Promise.resolve();
+  const previous = fileQueues.get(path) ?? Promise.resolve();
   const next = previous.then(run, run);
   const settled = next.catch(() => undefined);
-  pendingWrites.set(path, settled);
+  fileQueues.set(path, settled);
   void settled.then(() => {
-    if (pendingWrites.get(path) === settled) pendingWrites.delete(path);
+    if (fileQueues.get(path) === settled) fileQueues.delete(path);
   });
   return next;
-}
-
-async function withWorkbook<T>(path: string, sheet: string, use: (workbook: WorkbookHandle, index: number) => T) {
-  if (extname(path).toLowerCase() !== ".xlsx") throw new SpreadsheetEditRefused("not-editable");
-  const metadata = await stat(path);
-  if (metadata.size > MAX_WORKBOOK_BYTES) throw new SpreadsheetEditRefused("too-large");
-  await startEngine().catch(() => {
-    throw new SpreadsheetEditRefused("not-editable");
-  });
-  const bytes = new Uint8Array(await readFile(path));
-  const workbook = engineStep(() => openWorkbook(bytes));
-  try {
-    const index = workbook.sheetInfo().sheetNames.indexOf(sheet);
-    if (index < 0) throw new SpreadsheetEditRefused("sheet-missing");
-    return { result: engineStep(() => use(workbook, index)), mode: metadata.mode };
-  } finally {
-    workbook.dispose();
-  }
-}
-
-async function replaceFile(path: string, bytes: Uint8Array, mode: number) {
-  const temporary = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);
-  try {
-    await writeFile(temporary, bytes, { mode: 0o600, flag: "wx" });
-    await chmod(temporary, mode & 0o7777);
-    await rename(temporary, path);
-  } catch (error) {
-    await rm(temporary, { force: true });
-    throw error;
-  }
 }
 
 export function readSpreadsheetCell(
@@ -88,8 +114,9 @@ export function readSpreadsheetCell(
   column: number,
 ): Promise<SpreadsheetCellValue> {
   return serialized(path, async () => {
-    const { result } = await withWorkbook(path, sheet, (workbook, index) => workbook.cell(index, row, column));
-    return { input: result.input, formula: result.isFormula };
+    const value = await runInWorker({ kind: "read", path, sheet, row, column });
+    if (!value) throw new SpreadsheetEditRefused("not-editable");
+    return value;
   });
 }
 
@@ -101,10 +128,6 @@ export function editSpreadsheetCell(
   input: string,
 ): Promise<void> {
   return serialized(path, async () => {
-    const { result, mode } = await withWorkbook(path, sheet, (workbook, index) => {
-      const edit = workbook.editCell(index, row, column, input);
-      return edit.applied ? workbook.save() : null;
-    });
-    if (result) await replaceFile(path, result, mode);
+    await runInWorker({ kind: "edit", path, sheet, row, column, input });
   });
 }

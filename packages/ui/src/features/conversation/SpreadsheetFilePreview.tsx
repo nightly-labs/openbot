@@ -57,6 +57,10 @@ function pointKey(point: GridPoint): string {
   return `${point.position}:${point.column}`;
 }
 
+function savedKey(sheet: string, point: GridPoint): string {
+  return `${sheet}\u0000${pointKey(point)}`;
+}
+
 function EditableSheet(props: {
   workbook: SpreadsheetData;
   sheet: SpreadsheetSheet;
@@ -84,7 +88,9 @@ function EditableSheet(props: {
   };
   const shownValue = (point: GridPoint, value: string) => {
     const pending = saved();
-    return pending?.workbook === props.workbook ? (pending.values.get(pointKey(point)) ?? value) : value;
+    return pending?.workbook === props.workbook
+      ? (pending.values.get(savedKey(props.sheet.name, point)) ?? value)
+      : value;
   };
 
   const focusCell = (point: GridPoint) => {
@@ -129,11 +135,12 @@ function EditableSheet(props: {
       return;
     }
     setDraft({ ...current, busy: true });
+    const target = cellRef(current);
     try {
-      await editing.save(cellRef(current), current.value);
+      await editing.save(target, current.value);
       const pending = saved();
       const values = new Map(pending?.workbook === props.workbook ? pending.values : []);
-      values.set(pointKey(current), current.value);
+      values.set(savedKey(target.sheet, current), current.value);
       setSaved({ workbook: props.workbook, values });
       setDraft(null);
       flush();
