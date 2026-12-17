@@ -661,6 +661,7 @@ export const messages = defineMessages("settings", {
   "settings.profile.sessions.kind.hostedServer": "Hosted server",
   "settings.profile.sessions.hostedServerNote":
     "Disconnect signs the server out. Restart the server to sign it in again.",
+  "settings.profile.sessions.hostedServerPoolNote": "This server stays signed in. To delete it, open Billing.",
   "settings.profile.sessions.details": "{kind} · Signed in {signedIn} · Last active {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Disconnect {name} session from {signedIn}",
   "settings.profile.sessions.loadFailed": "Could not load account sessions. Please try again.",

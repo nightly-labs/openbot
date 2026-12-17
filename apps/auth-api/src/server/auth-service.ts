@@ -1069,6 +1069,13 @@ export class AuthService {
           );
         }
       }
+      if (yield* dependencies.repository.isPoolServerSession(user.id, sessionId)) {
+        return yield* new AuthServiceError(
+          409,
+          "hosted_server_session_protected",
+          sourceText("error.auth.hostedServerSessionProtected"),
+        );
+      }
       yield* dependencies.repository.revokeAccountSession(user.id, sessionId, dependencies.now());
       yield* dependencies.flushSessionRevocations();
     },

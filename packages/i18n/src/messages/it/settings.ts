@@ -678,6 +678,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Server in hosting",
   "settings.profile.sessions.hostedServerNote":
     "Disconnetti fa uscire il server dall’account. Riavvia il server per farlo accedere di nuovo.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Questo server resta connesso all’account. Per eliminarlo, apri Fatturazione.",
   "settings.profile.sessions.details": "{kind} · Accesso effettuato {signedIn} · Ultima attività {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Disconnetti la sessione {name} iniziata il {signedIn}",
   "settings.profile.sessions.loadFailed": "Impossibile caricare le sessioni dell’account. Riprova.",

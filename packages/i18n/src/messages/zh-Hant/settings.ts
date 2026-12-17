@@ -631,6 +631,7 @@ export const messages = {
   "settings.profile.sessions.kind.mobile": "手機版",
   "settings.profile.sessions.kind.hostedServer": "雲託管伺服器",
   "settings.profile.sessions.hostedServerNote": "斷開連線會讓伺服器登出。重新啟動伺服器可讓它重新登入。",
+  "settings.profile.sessions.hostedServerPoolNote": "此伺服器會保持登入。要刪除它，請開啟帳單與付款。",
   "settings.profile.sessions.details": "{kind} · 登入於 {signedIn} · 最近活躍 {lastActive}",
   "settings.profile.sessions.disconnectLabel": "斷開 {name} 自 {signedIn} 的會話",
   "settings.profile.sessions.loadFailed": "無法載入帳號會話。請重試。",

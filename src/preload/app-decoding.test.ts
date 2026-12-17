@@ -405,6 +405,16 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     decodeAccountSessions,
     [
       { sessionId: "session-1", name: "Mac", kind: "desktop", current: true, connectedAt: 1, lastActiveAt: 2 },
+      {
+        sessionId: "session-2",
+        name: "Team server",
+        kind: "desktop",
+        current: false,
+        connectedAt: 1,
+        lastActiveAt: 2,
+        hostedServer: true,
+        revocable: false,
+      },
     ] satisfies AccountSession[],
   ],
   [
@@ -686,6 +696,11 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
   ],
   ["a device on an unknown platform", decodeMobileConnectedDevices, [{ sessionId: "s", name: "n", platform: "tv" }]],
   ["account sessions that are not a list", decodeAccountSessions, { sessionId: "s" }],
+  [
+    "an account session with a text revocable",
+    decodeAccountSessions,
+    [{ sessionId: "s", name: "n", kind: "desktop", current: false, connectedAt: 1, lastActiveAt: 2, revocable: "no" }],
+  ],
   ["update status in an unknown phase", decodeUpdateStatus, { ...updateStatus, phase: "done" }],
   ["update status with an unknown failure", decodeUpdateStatus, { ...updateStatus, errorCode: "boom" }],
   ["update status with a staged release that is not text", decodeUpdateStatus, { ...updateStatus, stagedVersion: 68 }],
