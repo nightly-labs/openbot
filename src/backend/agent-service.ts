@@ -1488,12 +1488,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             );
             this.#returnToListedModels(provider);
           }),
-        onAccountModelsListed: (provider, accountId) => {
-          this.#refreshPoolInUse(provider);
-          return requireProviderDriver(provider).catalog?.partialListAtStart
+        onAccountModelsListed: (provider, accountId) =>
+          (requireProviderDriver(provider).catalog?.partialListAtStart
             ? Effect.void
-            : this.#endpoints.moveAccountAgentsOffUnlistedModels(provider, accountId);
-        },
+            : this.#endpoints.moveAccountAgentsOffUnlistedModels(provider, accountId)
+          ).pipe(Effect.andThen(Effect.sync(() => this.#refreshPoolInUse(provider)))),
         onProviderResumed: (provider) => {
           this.#drain.providerResumed(provider);
           this.#drain.scheduleDrains(
