@@ -695,7 +695,7 @@ export class AgentTasks implements TaskLanes {
     const idempotencyKey = `message-task:${createHash("sha256")
       .update(JSON.stringify([caller.agentId, params.turnId, params.callId]))
       .digest("hex")}`;
-    if (this.#mailbox.deliveryForKey(idempotencyKey)) return messagedTaskResult(task, false);
+    if (this.#mailbox.deliveryForKey(idempotencyKey)) return messagedTaskResult(task, false, this.#waitingNames(task));
     const running = task.closedAt === null && !this.#finished(task);
     if (!running && this.#unfinishedTasks(caller.agentId) >= AGENT_STARTED_UNFINISHED_TASKS)
       return openBotToolFailure(
@@ -713,6 +713,7 @@ export class AgentTasks implements TaskLanes {
         sender: { kind: "agent", agentId: caller.agentId },
         requesterIds: caller.requesterIds,
         taskId: task.taskId,
+        heldRequestIds: this.#mailbox.openTeammateRequestIds(caller.agentId, params.turnId),
         recipientAgentIds: [caller.agentId],
         text: input.text,
         replyToMessageId: null,
@@ -731,7 +732,7 @@ export class AgentTasks implements TaskLanes {
     this.#briefedIn(task.taskId, params.turnId);
     this.changed(caller.agentId);
     this.#hooks.queued(caller.agentId);
-    return messagedTaskResult(task, running);
+    return messagedTaskResult(task, running, this.#waitingNames(task));
   });
 
   readonly #close = Effect.fn("AgentTasks.close")(function* (
@@ -830,14 +831,17 @@ export class AgentTasks implements TaskLanes {
   }
 
   #startedResult(task: AgentThreadRecord): OpenBotToolResponse {
-    const waiting = [
+    return startedTaskResult(task, this.#waitingNames(task));
+  }
+
+  #waitingNames(task: AgentThreadRecord): string[] {
+    return [
       ...new Set(
         this.#mailbox
           .openRequestsHeldByTask(task.agentId, task.taskId)
           .flatMap((requestId) => this.#mailbox.requestSenderAgentId(requestId) ?? []),
       ),
     ].map((agentId) => this.#hooks.agent(agentId)?.name ?? agentId);
-    return startedTaskResult(task, waiting);
   }
 
   readonly releaseHeldRequests = Effect.fn("AgentTasks.releaseHeldRequests")(function* (
@@ -1324,20 +1328,30 @@ function startedTaskResult(task: AgentThreadRecord, waiting: readonly string[]):
   return openBotToolResult({
     taskId: task.taskId,
     title: task.title,
-    note:
-      waiting.length === 0
-        ? note
-        : `${note} ${waiting.join(", ")} still wait for the result of their request: OpenBot sends them your answer to the task report as your reply. Do not send them a status or a result now.`,
+    note: withWaitingTeammates(note, waiting),
   });
 }
 
-function messagedTaskResult(task: AgentThreadRecord, running: boolean): OpenBotToolResponse {
+function messagedTaskResult(
+  task: AgentThreadRecord,
+  running: boolean,
+  waiting: readonly string[],
+): OpenBotToolResponse {
   return openBotToolResult({
     taskId: task.taskId,
     title: task.title,
     state: running ? "queued after the current turn of the task" : "sent",
-    note: "The task answers in its own conversation, and OpenBot shows that answer to the user in your main chat. Continue with other work or end your turn.",
+    note: withWaitingTeammates(
+      "The task answers in its own conversation, and OpenBot shows that answer to the user in your main chat. Continue with other work or end your turn.",
+      waiting,
+    ),
   });
+}
+
+function withWaitingTeammates(note: string, waiting: readonly string[]): string {
+  return waiting.length === 0
+    ? note
+    : `${note} ${waiting.join(", ")} still wait for the result of their request: OpenBot sends them your answer to the task report as your reply. Do not send them a status or a result now.`;
 }
 
 function isStartedTask(task: AgentThreadRecord): boolean {
