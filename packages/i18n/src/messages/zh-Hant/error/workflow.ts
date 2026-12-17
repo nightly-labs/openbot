@@ -89,6 +89,8 @@ export const messages = {
   "error.workflow.githubActionMissing": "選擇該輸出在 GitHub 上執行的操作。",
   "error.workflow.githubRepositoryMissing": "為該輸出選擇一個儲存庫。",
   "error.workflow.githubItemMissing": "該輸出沒有議題或拉取請求。從 GitHub 事件啟動執行，或在它的輸入中填入編號。",
+  "error.workflow.githubItemOtherRepository":
+    "該 GitHub 事件來自 {eventRepository}，但該輸出設為 {repository}。將它的儲存庫設為「與觸發器相同」，或在它的輸入中填入編號。",
   "error.workflow.githubPullRequestOnly": "該操作僅適用於拉取請求。",
   "error.workflow.githubTextMissing": "該輸出沒有可傳送的文字。連線一個生成文字的步驟。",
   "error.workflow.githubEventText": "該輸出無法傳送觸發器的原始事件。在觸發器和該輸出之間放置一個助手。",

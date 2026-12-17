@@ -124,6 +124,8 @@ export const messages = {
   "error.workflow.githubRepositoryMissing": "Kies een repository voor deze uitvoer.",
   "error.workflow.githubItemMissing":
     "Deze uitvoer heeft geen issue of pull request. Start de run vanuit een GitHub-event of zet het nummer in de invoer.",
+  "error.workflow.githubItemOtherRepository":
+    "Het GitHub-event komt uit {eventRepository}, maar deze uitvoer staat op {repository}. Zet de repository op “Zelfde als trigger”, of zet het nummer in de invoer.",
   "error.workflow.githubPullRequestOnly": "Deze actie werkt alleen bij pull requests.",
   "error.workflow.githubTextMissing":
     "Deze uitvoer heeft geen tekst om te sturen. Verbind een stap die de tekst schrijft.",

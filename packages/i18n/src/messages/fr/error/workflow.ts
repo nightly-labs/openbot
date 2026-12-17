@@ -126,6 +126,8 @@ export const messages = {
   "error.workflow.githubRepositoryMissing": "Choisissez un dépôt pour cette sortie.",
   "error.workflow.githubItemMissing":
     "Cette sortie n’a ni issue ni pull request. Lancez l’exécution depuis un événement GitHub, ou mettez le numéro dans son entrée.",
+  "error.workflow.githubItemOtherRepository":
+    "L’événement GitHub vient de {eventRepository}, mais cette sortie utilise {repository}. Réglez son dépôt sur « Comme le déclencheur », ou mettez le numéro dans son entrée.",
   "error.workflow.githubPullRequestOnly": "Cette action ne fonctionne que sur les pull requests.",
   "error.workflow.githubTextMissing": "Cette sortie n’a aucun texte à envoyer. Connectez une étape qui l’écrit.",
   "error.workflow.githubEventText":

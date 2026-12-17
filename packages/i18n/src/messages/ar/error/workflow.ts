@@ -101,6 +101,8 @@ export const messages = {
   "error.workflow.githubRepositoryMissing": "اختر مستودعًا لهذا المُخرَج.",
   "error.workflow.githubItemMissing":
     "ليس لهذا المُخرَج مشكلة (issue) أو طلب سحب. ابدأ التشغيل من حدث GitHub، أو ضع الرقم في مدخلاته.",
+  "error.workflow.githubItemOtherRepository":
+    "حدث GitHub من {eventRepository}، لكن هذا المُخرَج مضبوط على {repository}. اضبط مستودعه على «مثل المشغّل»، أو ضع الرقم في مدخلاته.",
   "error.workflow.githubPullRequestOnly": "يعمل هذا الإجراء على طلبات السحب فقط.",
   "error.workflow.githubTextMissing": "ليس لهذا المُخرَج نص لإرساله. اربط خطوة تكتبه.",
   "error.workflow.githubEventText": "لا يستطيع هذا المُخرَج إرسال الحدث الخام للمشغّل. ضع وكيلًا بين المشغّل وهذا المُخرَج.",

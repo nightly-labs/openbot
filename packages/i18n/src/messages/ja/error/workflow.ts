@@ -125,6 +125,8 @@ export const messages = {
   "error.workflow.githubRepositoryMissing": "この出力のリポジトリを選択してください。",
   "error.workflow.githubItemMissing":
     "この出力には Issue もプルリクエストもありません。GitHub イベントから実行を開始するか、入力に番号を入れてください。",
+  "error.workflow.githubItemOtherRepository":
+    "GitHub イベントは {eventRepository} からのものですが、この出力は {repository} に設定されています。リポジトリを「トリガーと同じ」にするか、入力に番号を入れてください。",
   "error.workflow.githubPullRequestOnly": "この操作はプルリクエストでのみ使えます。",
   "error.workflow.githubTextMissing":
     "この出力には送信するテキストがありません。テキストを書くステップを接続してください。",

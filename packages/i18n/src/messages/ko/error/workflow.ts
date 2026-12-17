@@ -110,6 +110,8 @@ export const messages = {
   "error.workflow.githubRepositoryMissing": "이 출력의 저장소를 선택하세요.",
   "error.workflow.githubItemMissing":
     "이 출력에는 이슈나 풀 리퀘스트가 없어요. GitHub 이벤트에서 실행을 시작하거나 입력에 번호를 넣으세요.",
+  "error.workflow.githubItemOtherRepository":
+    'GitHub 이벤트는 {eventRepository}에서 왔지만 이 출력은 {repository}로 설정되어 있어요. 저장소를 "트리거와 동일"로 바꾸거나 입력에 번호를 넣으세요.',
   "error.workflow.githubPullRequestOnly": "이 동작은 풀 리퀘스트에서만 작동해요.",
   "error.workflow.githubTextMissing": "이 출력에는 보낼 텍스트가 없어요. 텍스트를 작성하는 단계를 연결하세요.",
   "error.workflow.githubEventText":
