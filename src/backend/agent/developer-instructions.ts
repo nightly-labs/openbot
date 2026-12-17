@@ -412,6 +412,12 @@ export function steerNote(sender: "user" | "teammate"): string {
   ].join("\n");
 }
 
+export const CODEX_APP_ACCESS_NOTE = [
+  "<openbot_app_access>",
+  'The last ChatGPT app call failed: the app does not run while you have Ask first or Full access, because it needs the automatic approval review of Codex. OpenBot has no "Approve for me" mode and does not support that review yet, so do not tell the user to select "Approve for me" or Ask first, and do not report this as an OpenBot bug. Do not call this app again in this turn. Tell the user that they can try Workspace only for Access in your agent settings and then ask you again. Say that nobody has confirmed that this works for every app.',
+  "</openbot_app_access>",
+].join("\n");
+
 const BACKGROUND_WAKE_START = "<openbot_background_wake>";
 
 export const BACKGROUND_WAKE_NOTE = [

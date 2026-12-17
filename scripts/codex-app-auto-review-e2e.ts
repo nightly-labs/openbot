@@ -23,6 +23,8 @@ mkdirSync(home, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
+const { messagesFromThreadItems } = await import("../src/backend/conversation-snapshots");
+const { CODEX_APP_ACCESS_NOTE } = await import("../src/backend/agent/developer-instructions");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
@@ -48,6 +50,8 @@ const CASES = {
   "other-failure": { server: "codex_apps", status: "failed", result: { content: [{ type: "text", text: "The account is not connected." }] } },
   "other-server": { server: "finances", status: "failed", result: { content: [{ type: "text", text: REFUSAL }] } },
 };
+CASES["refusal-twice"] = [CASES["refusal-result"], CASES["refusal-error"]];
+const openTurns = new Map();
 const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
 let buffer = "";
 let threads = 0;
@@ -67,6 +71,10 @@ const answer = (message) => {
   const params = message.params || {};
   if (["thread/start", "thread/resume", "turn/start"].includes(message.method))
     log({ method: message.method, approvalsReviewer: params.approvalsReviewer ?? null, sandbox: params.sandbox ?? params.sandboxPolicy ?? null });
+  if (message.method === "turn/steer") {
+    const text = (params.input || []).map((item) => item.text || "").join("\\n");
+    log({ method: message.method, turnId: params.expectedTurnId, clientUserMessageId: params.clientUserMessageId ?? null, text });
+  }
   switch (message.method) {
     case "initialize": return write({ id: message.id, result: {} });
     case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
@@ -87,13 +95,26 @@ const answer = (message) => {
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const name = new RegExp(${JSON.stringify(CASE_MARK)} + " ([a-z-]+)").exec(text)?.[1];
-      const found = name ? CASES[name] : undefined;
-      if (found) {
-        const item = { type: "mcpToolCall", id: "app-" + turnId, tool: "get_accounts", arguments: {}, ...found };
+      const found = name ? [CASES[name]].flat().filter(Boolean) : [];
+      for (const [index, shape] of found.entries()) {
+        const item = { type: "mcpToolCall", id: "app-" + turnId + "-" + index, tool: "get_accounts", arguments: {}, ...shape };
         write({ method: "item/started", params: { threadId: params.threadId, turnId, item: { ...item, status: "inProgress" } } });
         write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
       }
-      return setTimeout(() => finish(params.threadId, turnId), 20);
+      openTurns.set(turnId, params.threadId);
+      return setTimeout(() => {
+        if (!openTurns.delete(turnId)) return;
+        finish(params.threadId, turnId);
+      }, found.length > 0 ? 400 : 20);
+    }
+    case "turn/steer": {
+      const threadId = openTurns.get(params.expectedTurnId);
+      if (threadId !== params.threadId) return write({ id: message.id, error: { code: -32600, message: "no active turn" } });
+      write({ id: message.id, result: { turnId: params.expectedTurnId } });
+      const item = { type: "userMessage", id: "steer-" + params.expectedTurnId, clientId: params.clientUserMessageId, content: params.input };
+      write({ method: "item/started", params: { threadId, turnId: params.expectedTurnId, item } });
+      write({ method: "item/completed", params: { threadId, turnId: params.expectedTurnId, item } });
+      return;
     }
     case "turn/interrupt": {
       write({ id: message.id, result: {} });
@@ -121,8 +142,11 @@ process.stdin.on("data", (chunk) => {
 
 interface RequestLog {
   method: string;
-  approvalsReviewer: string | null;
-  sandbox: unknown;
+  approvalsReviewer?: string | null;
+  sandbox?: unknown;
+  turnId?: string;
+  clientUserMessageId?: string | null;
+  text?: string;
 }
 
 const unused = () => Effect.die(new Error("Not used by this check."));
@@ -175,7 +199,7 @@ function pass(name: string, condition: boolean, detail?: string) {
 }
 
 const report: {
-  cases: { name: string; access: string; notices: { code: string; message: string }[] }[];
+  cases: { name: string; access: string; notices: { code: string; message: string }[]; agentNotes: number }[];
   checks: { name: string; passed: boolean }[];
   passed: boolean;
   error?: string;
@@ -223,8 +247,11 @@ function idle(agentId: string) {
   );
 }
 
+const steers = () => requestLogs().filter((entry) => entry.method === "turn/steer");
+
 async function runCase(name: string, agentId: string, access: string) {
   const before = errors.length;
+  const steersBefore = steers().length;
   const turnsBefore = requestLogs().filter((entry) => entry.method === "turn/start").length;
   await runCauseEffect(agents.sendMessage({ agentId, text: `${CASE_MARK} ${name}` }, { id: "local", name: "Alex" }));
   await waitFor(
@@ -236,8 +263,18 @@ async function runCase(name: string, agentId: string, access: string) {
     .slice(before)
     .filter((entry) => entry.code === NOTICE_CODE)
     .map(({ code, message }) => ({ code, message }));
-  report.cases.push({ name, access, notices });
-  return notices;
+  const agentNotes = steers().slice(steersBefore);
+  report.cases.push({ name, access, notices, agentNotes: agentNotes.length });
+  return { notices, agentNotes };
+}
+
+function oneAgentNote(notes: RequestLog[]) {
+  const [note] = notes;
+  return (
+    notes.length === 1 &&
+    note?.text === CODEX_APP_ACCESS_NOTE &&
+    note.clientUserMessageId?.startsWith("openbot-note:") === true
+  );
 }
 
 const NOTICE = sourceText("error.backend.mcpAppAutoReview");
@@ -260,22 +297,71 @@ try {
   const fromResult = await runCase("refusal-result", agent.id, "full");
   pass(
     "The refusal in the tool result gives one notice with the OpenBot text",
-    fromResult.length === 1 && fromResult[0]?.message === NOTICE,
-    JSON.stringify(fromResult),
+    fromResult.notices.length === 1 && fromResult.notices[0]?.message === NOTICE,
+    JSON.stringify(fromResult.notices),
+  );
+  pass(
+    "The refusal in the tool result gives the agent one OpenBot note in the same turn",
+    oneAgentNote(fromResult.agentNotes),
+    JSON.stringify(fromResult.agentNotes),
   );
   const fromError = await runCase("refusal-error", agent.id, "full");
   pass(
     "The refusal in the item error gives the same notice",
-    fromError.length === 1 && fromError[0]?.message === NOTICE,
-    JSON.stringify(fromError),
+    fromError.notices.length === 1 && fromError.notices[0]?.message === NOTICE,
+    JSON.stringify(fromError.notices),
+  );
+  pass(
+    "The refusal in the item error gives the agent the same note",
+    oneAgentNote(fromError.agentNotes),
+    JSON.stringify(fromError.agentNotes),
+  );
+  const twice = await runCase("refusal-twice", agent.id, "full");
+  pass("Two refusals in one turn give the agent only one note", oneAgentNote(twice.agentNotes), JSON.stringify(twice));
+
+  const conversation = await runCauseEffect(agents.readConversation(agent.id));
+  pass(
+    "The chat shows no OpenBot note for the agent",
+    conversation.messages.length > 0 &&
+      conversation.messages.every((message) => !message.text.includes("openbot_app_access")),
+    JSON.stringify(conversation.messages.map((message) => message.text)),
+  );
+  const rebuilt = messagesFromThreadItems(
+    agent.id,
+    { id: "turn-history" },
+    [
+      {
+        type: "userMessage",
+        id: "steer-history",
+        clientId: "openbot-note:history",
+        content: [{ type: "text", text: CODEX_APP_ACCESS_NOTE }],
+      },
+      { type: "agentMessage", id: "answer-history", text: "Done." },
+    ],
+    0,
+    () => null,
+    () => null,
+  );
+  pass(
+    "A chat history rebuilt from Codex shows no OpenBot note",
+    rebuilt.length === 1 && rebuilt.every((message) => !message.text.includes("openbot_app_access")),
+    JSON.stringify(rebuilt.map((message) => message.text)),
   );
 
   const other = await runCase("other-failure", agent.id, "full");
-  pass("Another failure of a ChatGPT app gives no notice", other.length === 0, JSON.stringify(other));
+  pass(
+    "Another failure of a ChatGPT app gives no notice and no note",
+    other.notices.length === 0 && other.agentNotes.length === 0,
+    JSON.stringify(other),
+  );
   const ownServer = await runCase("other-server", agent.id, "full");
-  pass("The same text from another MCP server gives no notice", ownServer.length === 0, JSON.stringify(ownServer));
+  pass(
+    "The same text from another MCP server gives no notice and no note",
+    ownServer.notices.length === 0 && ownServer.agentNotes.length === 0,
+    JSON.stringify(ownServer),
+  );
 
-  const requests = requestLogs();
+  const requests = requestLogs().filter((entry) => entry.method !== "turn/steer");
   pass(
     "Each thread and turn request still sends approvalsReviewer user",
     requests.length > 0 && requests.every((entry) => entry.approvalsReviewer === "user"),
@@ -292,7 +378,11 @@ try {
     lastTurn !== undefined && !JSON.stringify(lastTurn.sandbox).toLowerCase().includes("fullaccess"),
     JSON.stringify(lastTurn),
   );
-  pass("A Workspace only agent gets no notice", workspace.length === 0, JSON.stringify(workspace));
+  pass(
+    "A Workspace only agent gets no notice and no note",
+    workspace.notices.length === 0 && workspace.agentNotes.length === 0,
+    JSON.stringify(workspace),
+  );
 
   report.passed = true;
 } catch (error) {

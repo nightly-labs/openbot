@@ -24,6 +24,15 @@ import type { DeliveryContext } from "./mailbox-store";
 import type { ThreadItem } from "./protocol";
 
 const REALTIME_DELEGATION = "<realtime_delegation>";
+const OPENBOT_NOTE_CLIENT_ID = "openbot-note:";
+
+export function openBotNoteClientId(): string {
+  return `${OPENBOT_NOTE_CLIENT_ID}${crypto.randomUUID()}`;
+}
+
+export function isOpenBotNote(item: ThreadItem): boolean {
+  return item.type === "userMessage" && isString(item.clientId) && item.clientId.startsWith(OPENBOT_NOTE_CLIENT_ID);
+}
 
 export interface ThreadTurnMessageContext {
   id: string;
@@ -45,6 +54,7 @@ export function messagesFromThreadItems(
   for (const [pageIndex, item] of items.entries()) {
     const itemIndex = itemOffset + pageIndex;
     const createdAt = new Date(baseTime + itemIndex).toISOString();
+    if (isOpenBotNote(item)) continue;
     if (item.type === "userMessage" && isString(item.id)) {
       const text = (item.content ?? [])
         .filter((part) => part.type === "text" && isString(part.text))
@@ -143,7 +153,9 @@ export function threadTurnBaseTime(
   items: readonly ThreadItem[],
   findDelivery: (deliveryId: string) => DeliveryContext | null,
 ): number {
-  const firstUserItem = items.find((item) => item.type === "userMessage" && isString(item.clientId));
+  const firstUserItem = items.find(
+    (item) => item.type === "userMessage" && isString(item.clientId) && !isOpenBotNote(item),
+  );
   const firstDelivery = firstUserItem?.clientId ? findDelivery(firstUserItem.clientId) : null;
   const deliveryTime = firstDelivery ? Date.parse(firstDelivery.delivery.createdAt) : Number.NaN;
   const turnStartedAt = typeof turn.startedAt === "number" ? turn.startedAt * 1_000 : Number.NaN;
