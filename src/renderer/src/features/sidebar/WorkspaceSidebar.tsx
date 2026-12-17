@@ -50,7 +50,7 @@ import { useSettings } from "../settings/settings-context";
 import { usePresence } from "../team/team-context";
 import { SidebarUpdateIsland } from "../updates/SidebarUpdateIsland";
 import { useWindowPage } from "../window/window-page-context";
-import { createNumberedShortcuts } from "../window/workspace-shortcuts";
+import { createNeighborAgentShortcuts, createNumberedShortcuts } from "../window/workspace-shortcuts";
 import { useWrapped } from "../wrapped/wrapped-context";
 import { createCommunityCardVisibility } from "./community-card";
 import { DevWorktreeLabel } from "./DevWorktreeLabel";
@@ -292,6 +292,12 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     if (!agentId) return false;
     openAgent(agentId);
     return true;
+  });
+  createNeighborAgentShortcuts({
+    order: agentJumpOrder,
+    activeId: activeAgentId,
+    open: openAgent,
+    enabled: () => !platform.landingPreview && Boolean(platform.appInfo()),
   });
   const sideThreads = createMemo(() =>
     platform.secondaryWindow

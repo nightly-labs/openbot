@@ -477,7 +477,7 @@ import {
 } from "../window/SettingsPageFrame";
 import { WindowBackdrop } from "../window/WindowBackdrop";
 import type { SettingsKind, WindowPage } from "../window/window-page-context";
-import { useWorkspaceShortcuts } from "../window/workspace-shortcuts";
+import { createNeighborAgentShortcuts, useWorkspaceShortcuts } from "../window/workspace-shortcuts";
 import { workflowAgentProgress } from "../workflows/workflow-agent-progress";
 import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits";
 import { createWrappedController } from "../wrapped/wrapped-controller";
@@ -3351,6 +3351,21 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     userOpensChat("agent", id);
     return openAgentChat(id);
   }
+  function openSidebarAgent(id: string): void {
+    const threads = agentThreads();
+    const tabId =
+      id === sidebarActiveAgentId() && !pageCovered()
+        ? MAIN_THREAD_ID
+        : sideThreadToOpen(
+            threads?.tasks,
+            workspace.state.agents.find((agent) => agent.id === id),
+            threadWaits(),
+            sidebarAgentStates()[id],
+          )?.id;
+    if (tabId) threads?.tabs.open(id, tabId);
+    setMobilePane("conversation");
+    void select(id);
+  }
   async function openAgentChat(id: string) {
     setCreating(false);
     setHeldUnreadAgentId(null);
@@ -3498,6 +3513,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       setKeyboardFocusRequest(++keyboardFocusNonce);
       openAccountSettings();
     },
+  });
+  createNeighborAgentShortcuts({
+    order: () => searchAgents().flatMap((agent) => (hiddenAgentIds().has(agent.id) ? [] : [agent.id])),
+    activeId: sidebarActiveAgentId,
+    open: openSidebarAgent,
   });
   const followUpRequest = (id: string) => {
     const request = workspace.runtime.followUpRequest?.(id);
@@ -4211,21 +4231,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       }
                       onReorderPinned={workspace.preferences.reorderPinnedSidebarItems}
                       onReorderPeople={() => {}}
-                      onSelectAgent={(id) => {
-                        const threads = agentThreads();
-                        const tabId =
-                          id === sidebarActiveAgentId() && !pageCovered()
-                            ? MAIN_THREAD_ID
-                            : sideThreadToOpen(
-                                threads?.tasks,
-                                workspace.state.agents.find((agent) => agent.id === id),
-                                threadWaits(),
-                                sidebarAgentStates()[id],
-                              )?.id;
-                        if (tabId) threads?.tabs.open(id, tabId);
-                        setMobilePane("conversation");
-                        void select(id);
-                      }}
+                      onSelectAgent={openSidebarAgent}
                       onSelectPerson={() => {}}
                       onCreateAgent={startCreate}
                       createSupported={createSupported()}

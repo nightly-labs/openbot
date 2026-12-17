@@ -1296,6 +1296,25 @@ export function createConversationViewScope(props: ConversationProps) {
     if (sideThreadOpen()) requestThreadFocus();
     else setComposerFocusRequest((value) => value + 1);
   };
+  const dictationTarget = (): { threadKey?: string } | undefined => {
+    if (voiceConversationOpen()) return undefined;
+    if (!sideThreadOpen()) {
+      const available = !props.runtime || props.runtime.dictation === true;
+      return available && (props.agent || channel) && agentReady() && !providerUpdateRequired() ? {} : undefined;
+    }
+    const threadKey = threadComposer.openDraftKey();
+    return threadKey !== undefined && !props.runtime ? { threadKey } : undefined;
+  };
+  const toggleDictation = (): void => {
+    if (voicePhase() === "recording") {
+      stopVoiceRecording();
+      return;
+    }
+    const target = voicePhase() === "idle" ? dictationTarget() : undefined;
+    if (!target) return;
+    focusComposer();
+    void startVoiceRecording(target.threadKey);
+  };
   function besideDraftKey(): string | undefined {
     const id = activeRightPanel() === "thread" ? shownPanelThreadId() : null;
     return id === null ? undefined : threadComposer.sideDraftKey(id);
@@ -1910,6 +1929,7 @@ export function createConversationViewScope(props: ConversationProps) {
   createShortcut("previousThread", () => openNeighborThread(-1), neighborOptions);
   createShortcut("nextThread", () => openNeighborThread(1), neighborOptions);
   createShortcut("focusComposer", focusComposer, shortcutOptions);
+  createShortcut("toggleDictation", toggleDictation, shortcutOptions);
   createShortcut("searchChat", () => activeSearch().openChatSearch(), {
     target: keyboardDocument,
     enabled: searchEnabled,
