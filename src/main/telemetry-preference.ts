@@ -1,10 +1,12 @@
 import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import type { TelemetryPreference } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect, Semaphore } from "effect";
 import { PreferenceFileFailure, readPreferenceFile, writePreferenceFile } from "./preference-file";
 
 export const TELEMETRY_PREFERENCE_FILE = "openbot-telemetry-v1.json";
+export const ANALYTICS_INSTALL_ID_FILE = "openbot-analytics-install-id-v1.json";
 
 export const readTelemetryPreference = Effect.fn("readTelemetryPreference")((path: string) =>
   readPreferenceFile(
@@ -21,6 +23,14 @@ export const removeFileIfPresent = Effect.fn("removeFileIfPresent")((path: strin
     catch: (cause) => new PreferenceFileFailure({ cause }),
   }),
 );
+
+export const copyTelemetryPreference = Effect.fn("copyTelemetryPreference")(function* (
+  userDataPath: string,
+  off: boolean,
+) {
+  yield* writePreferenceFile(join(userDataPath, TELEMETRY_PREFERENCE_FILE), { version: 1, off });
+  if (off) yield* removeFileIfPresent(join(userDataPath, ANALYTICS_INSTALL_ID_FILE));
+});
 
 export interface TelemetryState {
   off: boolean;

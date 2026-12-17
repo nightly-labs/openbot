@@ -582,6 +582,7 @@ import { TeamWebRtcBridge } from "./team-webrtc-bridge";
 import { TeamWebRtcClientTransport } from "./team-webrtc-client-transport";
 import type { TeardownRegistry } from "./teardown-registry";
 import {
+  ANALYTICS_INSTALL_ID_FILE,
   readTelemetryPreference,
   removeFileIfPresent,
   TELEMETRY_PREFERENCE_FILE,
@@ -659,7 +660,6 @@ const SETUP_FILE = "openbot-setup-v2.json";
 const SHARED_COMPUTER_USE_HIGHLIGHT_ID = "shared";
 const ANALYTICS_PREFERENCE_FILE = "openbot-analytics-preference-v1.json";
 const ANALYTICS_INVENTORY_FILE = "openbot-analytics-inventory-v1.json";
-const ANALYTICS_INSTALL_ID_FILE = "openbot-analytics-install-id-v1.json";
 const APPROVAL_AUTOMATION_FILE = "openbot-approval-automation-v3.json";
 const V2_APPROVAL_AUTOMATION_FILE = "openbot-approval-automation-v2.json";
 const ROUTINE_FEED_FILE = "openbot-routine-feed-v1.json";
@@ -4946,9 +4946,10 @@ export async function createApplicationServices({
     installId: analyticsInstallId,
     readInstallId,
     removeInstallId: () => removeFileIfPresent(analyticsInstallIdFile),
-    recordOff: () => analytics.recordTelemetryOff(),
+    recordOff: () => (localServerChild ? Effect.void : analytics.recordTelemetryOff()),
     changed: (state) => {
       applyTelemetry(state);
+      localServersForTeam?.setTelemetryOff(state.off);
       for (const window of BrowserWindow.getAllWindows())
         sendToRenderer(window, IPC_ENDPOINTS.app.telemetryPreference, { off: state.off });
     },
@@ -5239,6 +5240,7 @@ export async function createApplicationServices({
             warn: (message, detail) => logger.warn(message, detail === undefined ? "" : toLogValue(detail)),
           },
           platform: process.platform,
+          telemetryOff: () => telemetry.state().off,
         });
   if (localServers) {
     localServersForTeam = localServers;
@@ -5279,6 +5281,7 @@ export async function createApplicationServices({
         writeReady: (line) => process.stdout.write(line),
         members: localServerMembers,
         marketplace: localServerMarketplace,
+        setTelemetryOff: (off) => telemetry.set(off),
         readCommands: (onLine) => {
           if (localServerControl) createInterface({ input: localServerControl }).on("line", onLine);
         },
