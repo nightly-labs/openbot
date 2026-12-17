@@ -26,7 +26,7 @@ import { browserElementNotesMessage } from "./browser-element-notes-message";
 import { browserSecretVault } from "./browser-secret-vault";
 import { conversationPort } from "./conversation-port";
 import { conversationRuntime } from "./conversation-runtime";
-import { useConversationViewScope } from "./conversation-scope";
+import { type BrowserThreadTarget, useConversationViewScope } from "./conversation-scope";
 import type { ComposerContextHold } from "./stores/composer-actions";
 
 export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; overlay: boolean }) {
@@ -41,6 +41,9 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     submitComposerWithContext,
     changeBrowserElementNotes,
     takeBrowserElementNotes,
+    browserThread,
+    closeBrowserFullView,
+    agentReady,
     composerFocusRequest,
     installedSkills,
     mcpServers,
@@ -55,11 +58,24 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     releaseBrowserControl,
     localSignIn,
     openExternalMessageUrl,
-    setActiveRightPanel,
   } = useConversationViewScope();
   const { t } = useText();
   const control = () => (adapterProps.tab ? browserControlForTab(adapterProps.tab) : undefined);
-  const working = () => Boolean(props.activeTurnId) || control()?.phase === "acting";
+  const inMainChat = () => browserThread() === undefined;
+  const turnWorking = () => browserThread()?.working() ?? Boolean(props.activeTurnId);
+  const working = () => turnWorking() || control()?.phase === "acting";
+  const dockText = () => browserThread()?.text() ?? currentDraft().text;
+  const setDockText = (text: string) => {
+    const thread = browserThread();
+    if (thread) thread.setText(text);
+    else updateCurrentDraft({ text });
+  };
+  const dockEditingId = () => (inMainChat() ? editingDeliveryId() : null);
+  const stopTurn = () => {
+    const thread = browserThread();
+    if (thread?.working()) thread.stop();
+    else props.onStop();
+  };
   const [handoffPending, setHandoffPending] = createSignal(false);
   const [dismissedReplies, setDismissedReplies] = createSignal<ReadonlySet<string>>(new Set());
   const [openedAfter, setOpenedAfter] = createSignal<ReadonlyMap<string, string | null>>(new Map());
@@ -83,7 +99,8 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     if (!prompt || prompt.agentId !== props.agent?.id || prompt.questions.length === 0) return undefined;
     if (answered().has(promptCardKey(prompt))) return undefined;
     const [first] = prompt.questions;
-    const fromField = prompt.questions.length === 1 && first && first.options === null && !first.isSecret;
+    const fromField =
+      inMainChat() && prompt.questions.length === 1 && first && first.options === null && !first.isSecret;
     const card: BrowserIslandContent = {
       kind: "prompt",
       requestId: prompt.requestId,
@@ -105,6 +122,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     return isBrowserDockIsland(card) ? card : undefined;
   });
   const reply = createMemo(() => {
+    if (!inMainChat()) return undefined;
     const agentId = props.agent?.id;
     const marker = agentId ? openedAfter().get(agentId) : undefined;
     if (marker === undefined) return undefined;
@@ -141,7 +159,11 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
       return { kind: "activity", control: "agent", label: t(browserActionLabel(session)) };
     }
     if (working()) {
-      return { kind: "activity", control: "agent", label: props.activityDetail || t("chat.activity.workingOnIt") };
+      return {
+        kind: "activity",
+        control: "agent",
+        label: (inMainChat() && props.activityDetail) || t("chat.activity.workingOnIt"),
+      };
     }
     const answer = reply();
     return answer ? { kind: "reply", id: answer.id, body: answer.body } : null;
@@ -161,8 +183,9 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     return () => takeBrowserControl(tab.id);
   };
 
-  const deliveries = presentedQueueDeliveries;
-  const canSteer = () => Boolean(props.activeTurnId) && !routineRunsTurn(props.queue?.deliveries, props.activeTurnId);
+  const deliveries = () => (inMainChat() ? presentedQueueDeliveries() : []);
+  const canSteer = () =>
+    inMainChat() && Boolean(props.activeTurnId) && !routineRunsTurn(props.queue?.deliveries, props.activeTurnId);
   const hold = () => {
     const current = props.queue?.hold;
     return current && queueHoldWorker(current) !== props.agent?.id ? current : null;
@@ -177,7 +200,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
   const [heldReason, setHeldReason] = createSignal<string | null>(null);
   const heldContext = createMemo(
     () =>
-      `${props.agent?.id ?? ""}\n${currentDraft().text}\n${elementNotes()
+      `${props.agent?.id ?? ""}\n${dockText()}\n${elementNotes()
         .map((note) => note.id)
         .join("\n")}`,
   );
@@ -229,22 +252,47 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     return action ? () => void handoff(action) : undefined;
   });
 
+  const [threadSending, setThreadSending] = createSignal(false);
+  function sendToThread(thread: BrowserThreadTarget, context: string, onSent: () => void): void {
+    const held = !agentReady() ? "agent" : threadSending() ? "sending" : thread.fits(context) ? undefined : "too-long";
+    if (held) {
+      setHeldReason(holdText(held));
+      return;
+    }
+    setThreadSending(true);
+    void thread
+      .send(context)
+      .then((sent) => {
+        if (sent) onSent();
+        else setHeldReason(holdText("sending"));
+      })
+      .catch(() => setHeldReason(holdText("sending")))
+      .finally(() => setThreadSending(false));
+  }
+
   function send(text: string) {
     setHeldReason(null);
     const tab = adapterProps.tab;
     const notes = elementNotes();
     const asked = question();
+    const thread = browserThread();
+    const editing = dockEditingId();
     if (tab && notes.length > 0 && !asked?.first) {
       const tabId = tab.id;
       const takeNotes = () => void takeBrowserElementNotes(tabId);
+      const context = browserElementNotesMessage(t, tabId, notes);
+      if (thread) {
+        sendToThread(thread, context, takeNotes);
+        return;
+      }
       const hold = (reason: ComposerContextHold) => setHeldReason(holdText(reason));
-      if (submitComposerWithContext(browserElementNotesMessage(t, tabId, notes), takeNotes, hold)) return;
+      if (submitComposerWithContext(context, takeNotes, hold)) return;
     }
-    if (notes.length > 0 && !text.trim() && !editingDeliveryId()) {
+    if (notes.length > 0 && !text.trim() && !editing) {
       setHeldReason(t("browser.dock.held.question"));
       return;
     }
-    if (asked?.first && !editingDeliveryId()) {
+    if (asked?.first && !editing) {
       const answer = text.trim();
       if (!answer) return;
       const target = currentTarget();
@@ -255,6 +303,10 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
         presentResolution(prompt);
         if (target) clearSubmittedDraft(target, { ...draft, attachments: [] });
       });
+      return;
+    }
+    if (thread) {
+      if (text.trim()) sendToThread(thread, "", () => undefined);
       return;
     }
     void submitComposer();
@@ -305,12 +357,12 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
   }
 
   let overlayText: string | undefined;
-  let draftText = untrack(() => currentDraft().text);
+  let draftText = untrack(dockText);
   let draftRevision = 0;
   const presentation = createMemo((): BrowserDockPresentation | null => {
     const agent = props.agent;
     if (!adapterProps.overlay || !adapterProps.tab || !agent) return null;
-    const text = currentDraft().text;
+    const text = dockText();
     if (text !== draftText) {
       draftText = text;
       if (text !== overlayText) draftRevision += 1;
@@ -331,10 +383,10 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
       working: working(),
       deliveries: deliveries().slice(0, BROWSER_DOCK_LIMITS.deliveries),
       hold: hold(),
-      editingDeliveryId: editingDeliveryId() ?? null,
+      editingDeliveryId: dockEditingId() ?? null,
       canSteer: canSteer(),
       steerSupported: agentSteersTurns(agent, props.modelOptions),
-      canRunAsTask: Boolean(props.threads?.onRunQueuedMessage),
+      canRunAsTask: inMainChat() && Boolean(props.threads?.onRunQueuedMessage),
       island: dockIsland(island()),
       handoffPending: handoffPending(),
       canHandoff: Boolean(onHandoff()),
@@ -358,13 +410,13 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     switch (action.type) {
       case "value-change":
         overlayText = action.text;
-        updateCurrentDraft({ text: action.text });
+        setDockText(action.text);
         return;
       case "send":
         send(action.text);
         return;
       case "stop":
-        props.onStop();
+        stopTurn();
         return;
       case "steer":
         props.onSteerQueuedMessage(action.deliveryId);
@@ -405,7 +457,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
         void respondApproval(action.requestId, action.decision);
         return;
       case "open-chat":
-        setActiveRightPanel("browser");
+        closeBrowserFullView();
         return;
       case "select-agent":
         props.onSelectAgent(action.agentId);
@@ -441,21 +493,21 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
             agents={props.agents}
             skills={installedSkills()}
             mcpServers={mcpServers()}
-            value={currentDraft().text}
+            value={dockText()}
             focusRequest={composerFocusRequest() > shownAt ? composerFocusRequest() : undefined}
             sendShortcut={deviceSendShortcut(props.platform)}
             working={working()}
             deliveries={deliveries()}
             hold={hold()}
-            editingDeliveryId={editingDeliveryId()}
+            editingDeliveryId={dockEditingId()}
             canSteer={canSteer()}
             island={island()}
             handoffPending={handoffPending()}
-            onValueChange={(text) => updateCurrentDraft({ text })}
+            onValueChange={setDockText}
             onSend={send}
-            onStop={props.onStop}
+            onStop={stopTurn}
             onSteer={agentSteersTurns(agent(), props.modelOptions) ? props.onSteerQueuedMessage : undefined}
-            onRunAsTask={props.threads?.onRunQueuedMessage}
+            onRunAsTask={inMainChat() ? props.threads?.onRunQueuedMessage : undefined}
             onCancel={props.onCancelQueuedMessage}
             onEdit={(delivery) => void editQueuedMessage(delivery)}
             onCancelEdit={() => void cancelQueuedMessageEdit()}
@@ -471,7 +523,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
             error={dockError()}
             onOpenNote={(id) => changeNote("open", id)}
             onRemoveNote={(id) => changeNote("remove", id)}
-            onOpenChat={() => setActiveRightPanel("browser")}
+            onOpenChat={closeBrowserFullView}
             onSelectAgent={props.onSelectAgent}
             onOpenLink={(url) => void openExternalMessageUrl(url)}
           />

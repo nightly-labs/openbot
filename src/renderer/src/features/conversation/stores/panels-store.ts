@@ -73,6 +73,8 @@ export interface SideSplitState {
 
 export type SidePanelTarget = { group: number; before?: SidePanelPane | null } | { newGroupAt: number };
 
+export type BrowserThreadSource = { panelThreadId: string } | { openThreadId: string };
+
 function placeBefore(
   panes: readonly SidePanelPane[],
   pane: SidePanelPane,
@@ -365,7 +367,30 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     showInMainGroup(mode, agentId);
   }
 
+  const [browserThreadSources, setBrowserThreadSources] = createSignal<Record<string, BrowserThreadSource>>({});
+  const browserThreadSource = (): BrowserThreadSource | null => {
+    const agentId = conversationOwnerId(deps.props);
+    return agentId ? (browserThreadSources()[agentId] ?? null) : null;
+  };
+  function threadShownBeside(agentId: string, current: RightPanelMode): BrowserThreadSource | null {
+    const panelThreadId = current === "thread" ? panels.threads[agentId] : undefined;
+    if (panelThreadId) return { panelThreadId };
+    const openThreadId = agentId === conversationOwnerId(deps.props) ? deps.props.threads?.open?.id : undefined;
+    return openThreadId ? { openThreadId } : null;
+  }
+  function rememberBrowserThread(agentId: string, current: RightPanelMode, mode: RightPanelMode) {
+    if (isBrowsingMode(mode) && isBrowsingMode(current)) return;
+    const source = isBrowsingMode(mode) ? threadShownBeside(agentId, current) : null;
+    setBrowserThreadSources((sources) => {
+      if (source) return { ...sources, [agentId]: source };
+      if (!(agentId in sources)) return sources;
+      const { [agentId]: _removed, ...rest } = sources;
+      return rest;
+    });
+  }
+
   function showInMainGroup(mode: RightPanelMode, agentId: string, keepSettingsRequests = false) {
+    rememberBrowserThread(agentId, deps.rightPanels()[agentId] ?? "none", mode);
     if (isBrowserScreenMode(mode) && splitIndex(agentId, "browser") >= 0) {
       const current = deps.rightPanels()[agentId] ?? "none";
       if (!isBrowserScreenMode(current)) splitReturn[agentId] = current;
@@ -976,6 +1001,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     openSubagentPanel,
     panelThreadId,
     openPanelThread,
+    browserThreadSource,
     sidePanel,
     sidePanelOpen,
     setSidePanelMaximized,
@@ -1100,6 +1126,10 @@ function samePreview(next: FilePreview, shown: FilePreview): boolean {
 
 function isBrowserScreenMode(mode: RightPanelMode): boolean {
   return mode === "browser-expanded" || mode === "browser-pip";
+}
+
+function isBrowsingMode(mode: RightPanelMode): boolean {
+  return mode === "browser" || isBrowserScreenMode(mode);
 }
 
 function withoutBrowserScreens(current: Record<string, RightPanelMode>): Record<string, RightPanelMode> {
