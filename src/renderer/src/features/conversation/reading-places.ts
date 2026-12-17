@@ -5,6 +5,7 @@ const KEPT_PLACES = 200;
 export interface ChatReadingPlace {
   rowId: string;
   offset: number;
+  newestMessageId: string | null;
 }
 
 function createReadingPlaces<Place>() {

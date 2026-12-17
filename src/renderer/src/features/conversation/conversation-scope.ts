@@ -1112,6 +1112,7 @@ export function createConversationViewScope(props: ConversationProps) {
       return request !== null && request.agentId === props.agent?.id && !handledMessageFocusRequests.has(request);
     },
     unreadBoundaryMessageId,
+    newestMessageId: () => props.messages.findLast((message) => !message.id.startsWith("thinking:"))?.id ?? null,
     scrollElement: () => scrollElement,
     timelineMessages,
     timelineIndexById,
