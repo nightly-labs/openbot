@@ -7,6 +7,9 @@ export function hostSetupProviderProps(settings: HostProviderSettings): SetupPro
     get customProviderHarnessChoice() {
       return settings.customProviderHarnessChoice;
     },
+    get customProviderModelSettings() {
+      return settings.customProviderModelSettings;
+    },
     get agentStatus() {
       return settings.agentStatus;
     },

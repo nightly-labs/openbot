@@ -96,6 +96,7 @@ export const messages = {
   "mobile.workflow.webhook.newSecret": "สร้างรหัสลับใหม่",
   "mobile.workflow.webhook.secretTitle": "รหัสลับ webhook",
   "mobile.workflow.webhook.copySecret": "คัดลอก",
+  "mobile.workflow.webhook.copySecretUrl": "คัดลอก URL",
   "mobile.workflow.webhook.secretFailed": "ไม่สามารถสร้างรหัสลับได้",
   "mobile.workflow.output.notify": "การแจ้งเตือน",
   "mobile.workflow.output.channel": "ที่ส่งข้อความ",

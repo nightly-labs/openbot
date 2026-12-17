@@ -10,6 +10,7 @@ import type {
   MediaApprovalRead,
 } from "@openbot/contracts/ipc";
 import { browserPermissionSite } from "@openbot/contracts/team-protocol/browser-permissions-v1";
+import { approvalToolKey } from "@openbot/team-client/approval-tool";
 import { type FeedbackApproval, feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { approvalIsCut } from "@openbot/team-client/runtime-attention";
 import { classifyFailure } from "@openbot/telemetry";
@@ -36,6 +37,7 @@ export function ApprovalCard(props: {
   onApprove: () => Promise<boolean>;
   onReject: () => Promise<boolean>;
   onAlwaysAllow?: (() => Promise<boolean>) | undefined;
+  onAllowForRequest?: (() => Promise<boolean>) | undefined;
   agentName?: string | undefined;
   sending?: boolean | undefined;
   media?: MediaApprovalControls | undefined;
@@ -101,18 +103,23 @@ export function ApprovalCard(props: {
     if (!save || !kind) return undefined;
     return (model: string | null) => save(kind, model);
   };
-  const submit = async (decision: "accept" | "decline", choice?: MediaApprovalChoice) => {
+  const allowForRequest = () =>
+    props.onAllowForRequest && approvalToolKey(props.approval) ? props.onAllowForRequest : null;
+  const submit = async (decision: "accept" | "decline", choice?: MediaApprovalChoice | "request") => {
     if (submitting()) return;
     setSubmitting(true);
     setAccepting(decision === "accept");
     hold.begin();
     const allowMedia = props.media?.allow;
+    const allowRequest = allowForRequest();
     try {
       const completed = await (decision === "decline"
         ? props.onReject()
-        : choice && allowMedia
-          ? allowMedia(props.approval, choice)
-          : props.onApprove());
+        : choice === "request" && allowRequest
+          ? allowRequest()
+          : choice && choice !== "request" && allowMedia
+            ? allowMedia(props.approval, choice)
+            : props.onApprove());
       if (completed) {
         hold.answered(decision === "accept" ? "accepted" : "declined");
         return;
@@ -206,6 +213,17 @@ export function ApprovalCard(props: {
                       onClick={() => setConfirmingAlways(true)}
                     >
                       {t("prompt.approval.alwaysAllow")}
+                    </Button>
+                  </Show>
+                  <Show when={allowForRequest() && !cut()}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      type="button"
+                      disabled={submitting()}
+                      onClick={() => void submit("accept", "request")}
+                    >
+                      {t("prompt.approval.allowForRequest")}
                     </Button>
                   </Show>
                   <Show when={!cut()}>

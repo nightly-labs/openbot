@@ -63,6 +63,8 @@ export const messages = {
   "error.workflow.stepMissing": "השלב הזה כבר לא קיים.",
   "error.workflow.nodeMissing": "השלב הזה אינו בתהליך העבודה.",
   "error.workflow.runMissing": "ההרצה הזו כבר לא קיימת.",
+  "error.workflow.queuedMissing": "האירוע הממתין הזה כבר לא קיים.",
+  "error.workflow.githubItemBusy": "הרצה עבור הבעיה או בקשת המשיכה הזו עדיין פתוחה. האירוע הזה יתחיל כשההרצה תסתיים.",
   "error.workflow.notRetryable": "אפשר להריץ שוב רק שלב שנכשל או שנעצר.",
   "error.workflow.noDecision": "השלב הזה לא ממתין להחלטה.",
   "error.workflow.outputPlaceMissing": "יש לבחור מקום הודעות לפלט הזה.",

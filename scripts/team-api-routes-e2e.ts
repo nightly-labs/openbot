@@ -255,6 +255,7 @@ import {
 } from "@openbot/contracts/team-protocol/agent-waits-v1";
 import { ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-account-code-sign-in-v1";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
+import { APPROVAL_REQUEST_SCOPE_CAPABILITY } from "@openbot/contracts/team-protocol/approval-request-scope-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import {
   ATTACHMENT_RANGE_MAX_BYTES,
@@ -410,6 +411,12 @@ import {
   CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import {
+  CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY,
+  CUSTOM_PROVIDER_MODEL_SETTINGS_CODECS,
+  CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES,
+  decodeCustomProviderModelSettingsSummaries,
+} from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
+import {
   CUSTOM_PROVIDER_HARNESS_CAPABILITY,
   CUSTOM_PROVIDER_HARNESS_CODECS,
   CUSTOM_PROVIDER_HARNESS_ROUTES,
@@ -423,6 +430,7 @@ import {
   DASHBOARD_NUMBER_FORMS_CAPABILITY,
   DASHBOARD_ROUTES,
 } from "@openbot/contracts/team-protocol/dashboard-v1";
+import { CUSTOM_WIDGETS_CAPABILITY, CUSTOM_WIDGETS_ROUTES } from "@openbot/contracts/team-protocol/custom-widgets-v1";
 import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
@@ -772,6 +780,7 @@ import {
   WEBHOOK_AGENT_SECRET_ROUTES,
 } from "@openbot/contracts/team-protocol/webhook-agent-secret-v1";
 import { WEBHOOK_DOMAIN_CAPABILITY, WEBHOOK_DOMAIN_ROUTES } from "@openbot/contracts/team-protocol/webhook-domain-v1";
+import { WEBHOOK_SENDER_FORMATS_CAPABILITY } from "@openbot/contracts/team-protocol/webhook-sender-formats-v1";
 import {
   WHATSAPP_AGENT_CONNECTOR_CAPABILITY,
   WHATSAPP_AGENT_CONNECTOR_CODECS,
@@ -821,6 +830,7 @@ import {
   type DashboardPageSaved,
   runDashboardPageTool,
 } from "../src/backend/agent/dashboard-page-tools";
+import { CustomWidgetInputFailed, runCustomWidgetTool } from "../src/backend/agent/custom-widget-tools";
 import { GeminiLiveVoice } from "../src/backend/agent/gemini-live-voice";
 import { ForbiddenAttentionAnswer, InactiveAttentionRequest } from "../src/backend/agent/inactive-attention-request";
 import type { LiveVoiceRelayed, LiveVoiceReply } from "../src/backend/agent/live-voice";
@@ -835,6 +845,8 @@ import type { BrowserTabSession } from "../src/backend/browser-state";
 import { ChannelImages } from "../src/backend/channel-images";
 import { ChannelService } from "../src/backend/channel-service";
 import { ConversationSearchBusy, ConversationSearchTimedOut } from "../src/backend/conversation-search";
+import { CustomWidgetRefresher } from "../src/backend/custom-widget-refresher";
+import { CUSTOM_WIDGETS_FILE, CustomWidgetStore } from "../src/backend/custom-widget-store";
 import { DASHBOARD_PAGES_FILE, DashboardPagesStore } from "../src/backend/dashboard-pages-store";
 import { DashboardRefresher, dashboardCommandEnvironment } from "../src/backend/dashboard-refresher";
 import { DASHBOARD_FILE, DashboardStore } from "../src/backend/dashboard-store";
@@ -1612,6 +1624,15 @@ const dashboardRefresher = new DashboardRefresher({
 });
 const dashboard = new DashboardService({ store: dashboardStore, refresher: dashboardRefresher });
 const dashboardPagesStore = new DashboardPagesStore(join(root, DASHBOARD_PAGES_FILE));
+let nextWidgetNumber = 0;
+const customWidgetStore = new CustomWidgetStore(join(root, CUSTOM_WIDGETS_FILE), {
+  newId: () => `widget-${++nextWidgetNumber}`,
+});
+const customWidgetRefresher = new CustomWidgetRefresher({
+  store: customWidgetStore,
+  context: () => Effect.succeed({ cwd: root, env: dashboardCommandEnvironment(null) }),
+});
+customWidgetStore.bindRefresher((widgetId) => customWidgetRefresher.runNow(widgetId));
 const dashboardPages = new DashboardPagesService(dashboardPagesStore);
 const dashboardPageRoutine: DashboardPageRoutine = {
   id: "routine-ada-report",
@@ -3840,6 +3861,10 @@ try {
   dashboardPagesStore.onChanged(() => {
     for (const listener of agentEventListeners) listener({ type: "dashboard-pages-changed" });
   });
+  await Effect.runPromise(customWidgetStore.initialize());
+  customWidgetStore.onChanged(() => {
+    for (const listener of agentEventListeners) listener({ type: "custom-widgets-changed" });
+  });
   const agentFolders = createAgentFolders({
     service: {
       listAgents: () => agents,
@@ -3940,6 +3965,7 @@ try {
     libraryFolders,
     dashboard,
     dashboardPages,
+    customWidgets: customWidgetStore,
     store,
     agents: fakeAgents,
     openbotMcp: {
@@ -4337,6 +4363,14 @@ try {
               record("peerHarnessUpdateCustomProvider", input, harness);
               customEndpoints = customEndpoints.map((endpoint) =>
                 endpoint.id === input.id ? { ...endpoint, name: input.name, harness } : endpoint,
+              );
+              return customEndpointResult();
+            }),
+          peerModelSettingsUpdate: (input, kept) =>
+            Effect.sync(() => {
+              record("peerModelSettingsUpdateCustomProvider", input, [...kept.entries()]);
+              customEndpoints = customEndpoints.map((endpoint) =>
+                endpoint.id === input.id ? { ...endpoint, name: input.name, models: input.models } : endpoint,
               );
               return customEndpointResult();
             }),
@@ -10544,6 +10578,7 @@ try {
               excludeRoutineQuietAnswers: true,
               excludeSettingLinks: true,
               excludeDashboardPageEvents: true,
+              excludeCustomWidgetEvents: true,
             },
           ],
         ]),
@@ -16843,6 +16878,214 @@ try {
       summary(choiceDeleted),
     );
 
+    const settings = {
+      token: adaToken,
+      capabilities: [CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY],
+      protocol: TEAM_PROTOCOL_V10,
+    };
+    const settingsDecoded = (route: string, reply: Reply) =>
+      CUSTOM_PROVIDER_MODEL_SETTINGS_CODECS.get(route)?.response(200, reply.body);
+    const settingsCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    check(
+      "the host advertises custom-provider-model-settings-v1 to a protocol 10 peer only",
+      list(field(settingsCompatibility.body, "capabilities")).includes(CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY) &&
+        !list(field(compatibility.body, "capabilities")).includes(CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY),
+      [summary(settingsCompatibility), summary(compatibility)],
+    );
+    const labSettings = { ...lab, models: [{ id: "qwen3-coder", name: "Qwen3 Coder", contextWindow: 131072 }] };
+    const fullModel = {
+      id: "gpt-oss",
+      name: "GPT-OSS",
+      contextWindow: 131072,
+      maxOutput: 8192,
+      reasoningEfforts: ["low", "high"],
+      inputs: ["image", "pdf"],
+    };
+    const settingsSaved = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customSave, {
+      ...settings,
+      json: {
+        id: "studio",
+        name: "Studio Local",
+        baseUrl: "http://127.0.0.1:11434/v1",
+        apiKey: null,
+        models: [
+          fullModel,
+          { id: "tiny", name: "Tiny", contextWindow: null, maxOutput: null, reasoningEfforts: [], inputs: null },
+        ],
+        headers: [],
+        harness: "pi",
+      },
+    });
+    const studioSettings = {
+      id: "studio",
+      name: "Studio Local",
+      baseUrl: "http://127.0.0.1:11434/v1",
+      hasApiKey: false,
+      models: [fullModel, { id: "tiny", name: "Tiny", reasoningEfforts: [] }],
+      harness: "pi",
+      headerNames: [],
+    };
+    check(
+      "a save on the model settings route keeps the four model fields and drops the null ones",
+      settingsSaved.status === 200 &&
+        isDeepStrictEqual(callsOf("saveCustomProvider").at(-1), ["studio", "pi"]) &&
+        isDeepStrictEqual(settingsDecoded(CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customSave, settingsSaved), {
+          providers: [labSettings, studioSettings],
+          restart: "not-running",
+        }),
+      summary(settingsSaved),
+    );
+    const settingsListed = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customList, {
+      ...settings,
+      json: {},
+    });
+    const choiceAfterSettings = await call("POST", CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES.customList, {
+      ...choice,
+      json: {},
+    });
+    const editAfterSettings = await call("POST", CUSTOM_PROVIDER_EDIT_ROUTES.customList, { ...edit, json: {} });
+    const studioReleased = {
+      ...studioSettings,
+      models: [
+        { id: "gpt-oss", name: "GPT-OSS" },
+        { id: "tiny", name: "Tiny" },
+      ],
+    };
+    check(
+      "the model settings list returns the four fields, and the released lists send the same bytes as before",
+      settingsListed.status === 200 &&
+        isDeepStrictEqual(settingsListed.body, [labSettings, studioSettings]) &&
+        isDeepStrictEqual(decodeCustomProviderModelSettingsSummaries(settingsListed.body), [
+          labSettings,
+          studioSettings,
+        ]) &&
+        isDeepStrictEqual(choiceAfterSettings.body, [lab, studioReleased]) &&
+        isDeepStrictEqual(editAfterSettings.body, [lab, studioReleased]),
+      [summary(settingsListed), summary(choiceAfterSettings), summary(editAfterSettings)],
+    );
+    const settingsUpdated = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate, {
+      ...settings,
+      json: {
+        id: "studio",
+        name: "Studio",
+        baseUrl: "http://127.0.0.1:11434/v1",
+        models: [
+          { id: "gpt-oss", name: "GPT-OSS", contextWindow: 65536, reasoningEfforts: null },
+          { id: "tiny", name: "Tiny" },
+        ],
+      },
+    });
+    check(
+      "an update on the model settings route sends a value, clears a null and keeps an absent field",
+      settingsUpdated.status === 200 &&
+        isDeepStrictEqual(callsOf("peerModelSettingsUpdateCustomProvider"), [
+          [
+            {
+              id: "studio",
+              name: "Studio",
+              baseUrl: "http://127.0.0.1:11434/v1",
+              models: [
+                { id: "gpt-oss", name: "GPT-OSS", contextWindow: 65536 },
+                { id: "tiny", name: "Tiny" },
+              ],
+            },
+            [
+              ["gpt-oss", ["maxOutput", "inputs"]],
+              ["tiny", ["contextWindow", "maxOutput", "reasoningEfforts", "inputs"]],
+            ],
+          ],
+        ]),
+      [summary(settingsUpdated), callsOf("peerModelSettingsUpdateCustomProvider")],
+    );
+    const outputAboveWindow = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customSave, {
+      ...settings,
+      json: {
+        id: "wide",
+        name: "Wide",
+        baseUrl: "http://127.0.0.1:11434/v1",
+        apiKey: null,
+        models: [{ id: "wide", name: "Wide", contextWindow: 8192, maxOutput: 8192 }],
+        headers: [],
+        harness: "opencode",
+      },
+    });
+    const keptWindowBelowOutput = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate, {
+      ...settings,
+      json: {
+        id: "studio",
+        name: "Studio",
+        baseUrl: "http://127.0.0.1:11434/v1",
+        models: [
+          { id: "gpt-oss", name: "GPT-OSS", maxOutput: 70000 },
+          { id: "tiny", name: "Tiny" },
+        ],
+      },
+    });
+    check(
+      "the host refuses a max output that is not less than the sent or the kept context window",
+      errorIs(outputAboveWindow, 400, sourceText("error.provider.maxOutputAboveWindow")) &&
+        errorIs(keptWindowBelowOutput, 400, sourceText("error.provider.maxOutputAboveWindow")) &&
+        !callsOf("saveCustomProvider").some((saved) => isDeepStrictEqual(saved, ["wide", "opencode"])) &&
+        callsOf("peerModelSettingsUpdateCustomProvider").length === 1,
+      [summary(outputAboveWindow), summary(keptWindowBelowOutput)],
+    );
+    check(
+      "a client drops an unknown effort, an unknown input and a bad number from a newer host",
+      isDeepStrictEqual(
+        decodeCustomProviderModelSettingsSummaries([
+          {
+            ...studioSettings,
+            models: [
+              {
+                id: "gpt-oss",
+                name: "GPT-OSS",
+                contextWindow: -1,
+                maxOutput: 4096,
+                reasoningEfforts: ["ultra", "high"],
+                inputs: ["video"],
+              },
+            ],
+          },
+        ]),
+        [
+          {
+            ...studioSettings,
+            models: [{ id: "gpt-oss", name: "GPT-OSS", maxOutput: 4096, reasoningEfforts: ["high"] }],
+          },
+        ],
+      ),
+      "lenient decode",
+    );
+    const choiceOnly = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate, {
+      ...choice,
+      json: { id: "studio", name: "Studio", baseUrl: "http://127.0.0.1:11434/v1", models: [] },
+    });
+    const settingsMember = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customUpdate, {
+      ...settings,
+      token: bobToken,
+      json: { id: "studio", name: "Studio", baseUrl: "http://127.0.0.1:11434/v1", models: [] },
+    });
+    check(
+      "the model settings route with only custom-provider-harness-choice-v1 gets 400, and a member gets 403",
+      errorIs(choiceOnly, 400, sourceText("error.team.providersUnsupported")) &&
+        errorIs(settingsMember, 403, sourceText("error.team.adminRequired")) &&
+        callsOf("peerModelSettingsUpdateCustomProvider").length === 1,
+      [summary(choiceOnly), summary(settingsMember)],
+    );
+    const settingsDeleted = await call("POST", CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customDelete, {
+      ...settings,
+      json: { id: "studio" },
+    });
+    check(
+      "an admin removes the endpoint on the model settings route",
+      settingsDeleted.status === 200 &&
+        isDeepStrictEqual(settingsDecoded(CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES.customDelete, settingsDeleted), {
+          providers: [labSettings],
+          restart: "not-running",
+        }),
+      summary(settingsDeleted),
+    );
+
     const store = new CustomProviderStore({
       path: join(root, "custom-providers.json"),
       cipher: { ...fakeCipher, canPersist: () => true },
@@ -16932,6 +17175,67 @@ try {
           },
         ]),
       [harnesses, store.list()],
+    );
+    await Effect.runPromise(
+      changes.peerModelSettingsUpdate(
+        {
+          id: "spark",
+          name: "Spark Lab",
+          baseUrl: "http://spark.local:8080/v1",
+          models: [
+            { id: "qwen3-coder", name: "Qwen3", maxOutput: 4096, reasoningEfforts: ["high"] },
+            { id: "gpt-oss", name: "GPT-OSS", inputs: ["image"] },
+          ],
+        },
+        new Map([
+          ["qwen3-coder", ["contextWindow", "inputs"] as const],
+          ["gpt-oss", ["contextWindow", "maxOutput", "reasoningEfforts"] as const],
+        ]),
+      ),
+    );
+    check(
+      "a joined admin's model settings edit sets new values and keeps the absent fields",
+      isDeepStrictEqual(store.configs(), [
+        {
+          id: "spark",
+          name: "Spark Lab",
+          baseUrl: "http://spark.local:8080/v1",
+          apiKey: "sk-spark-host",
+          models: [
+            { id: "qwen3-coder", name: "Qwen3", contextWindow: 131072, maxOutput: 4096, reasoningEfforts: ["high"] },
+            { id: "gpt-oss", name: "GPT-OSS", inputs: ["image"] },
+          ],
+          headers: [{ name: "X-Tenant", value: "acme" }],
+          harness: "opencode",
+        },
+      ]),
+      store.list(),
+    );
+    await Effect.runPromise(
+      changes.peerModelSettingsUpdate(
+        {
+          id: "spark",
+          name: "Spark Lab",
+          baseUrl: "http://spark.local:8080/v1",
+          models: [{ id: "qwen3-coder", name: "Qwen3" }],
+        },
+        new Map([["qwen3-coder", []]]),
+      ),
+    );
+    check(
+      "a joined admin's model settings edit with null fields clears the saved values",
+      isDeepStrictEqual(store.configs(), [
+        {
+          id: "spark",
+          name: "Spark Lab",
+          baseUrl: "http://spark.local:8080/v1",
+          apiKey: "sk-spark-host",
+          models: [{ id: "qwen3-coder", name: "Qwen3" }],
+          headers: [{ name: "X-Tenant", value: "acme" }],
+          harness: "opencode",
+        },
+      ]),
+      store.list(),
     );
   }
 
@@ -19141,6 +19445,17 @@ try {
         isDeepStrictEqual(given.body, { name: "WEBHOOK_SECRET_ROUTINEHOOK" }) &&
         isDeepStrictEqual(callsOf("giveSecretToAgent"), [[json]]),
       summary(given),
+    );
+  }
+
+  {
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises webhook-sender-formats-v1 to a protocol 10 peer and not to a protocol 9 peer",
+      list(field(compatibility.body, "capabilities")).includes(WEBHOOK_SENDER_FORMATS_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(WEBHOOK_SENDER_FORMATS_CAPABILITY),
+      [summary(compatibility), summary(older)],
     );
   }
 
@@ -21634,6 +21949,51 @@ try {
         { owner: false, person: { id: adaId, canAdminister: true } },
       ]),
       { status: adminAnswer.status, call: callsOf("respondToApproval").at(-1) },
+    );
+    const scopeCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const scopeOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const scoped = { capabilities: [APPROVAL_REQUEST_SCOPE_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const forRequest = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "accept", scope: "request" },
+    });
+    const forRequestCall = callsOf("respondToApproval").at(-1);
+    const withoutCapability = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...v9,
+      json: { requestId: 7, decision: "accept", scope: "request" },
+    });
+    const withoutCapabilityCall = callsOf("respondToApproval").at(-1);
+    const declinedForRequest = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "decline", scope: "request" },
+    });
+    const declinedForRequestCall = callsOf("respondToApproval").at(-1);
+    const answersBefore = callsOf("respondToApproval").length;
+    const badScope = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "accept", scope: "forever" },
+    });
+    check(
+      "the host advertises approval-request-scope-v1 to a protocol 10 peer only, passes an accept for this request to the agent service, drops the scope without the capability or on a decline, and refuses an unknown scope (400)",
+      list(field(scopeCompatibility.body, "capabilities")).includes(APPROVAL_REQUEST_SCOPE_CAPABILITY) &&
+        !list(field(scopeOlder.body, "capabilities")).includes(APPROVAL_REQUEST_SCOPE_CAPABILITY) &&
+        forRequest.status === 403 &&
+        isDeepStrictEqual(forRequestCall?.[0], { requestId: 7, decision: "accept", scope: "request" }) &&
+        withoutCapability.status === 403 &&
+        isDeepStrictEqual(withoutCapabilityCall?.[0], { requestId: 7, decision: "accept" }) &&
+        declinedForRequest.status === 403 &&
+        isDeepStrictEqual(declinedForRequestCall?.[0], { requestId: 7, decision: "decline" }) &&
+        badScope.status === 400 &&
+        callsOf("respondToApproval").length === answersBefore,
+      {
+        advertised: [scopeCompatibility.status, scopeOlder.status].join(),
+        calls: [forRequestCall?.[0], withoutCapabilityCall?.[0], declinedForRequestCall?.[0]],
+        replies: [summary(forRequest), summary(withoutCapability), summary(declinedForRequest), summary(badScope)],
+      },
     );
     const editedAnswers = { action: ["Send"], [UI_CONFIRM_PREVIEW_ANSWER_ID]: ["Hi Ann, see you on Tuesday."] };
     const edited = await call("POST", TEAM_API_ROUTES.respond.prompt, {
@@ -24992,6 +25352,657 @@ try {
   }
 
   {
+    const use = { protocol: TEAM_PROTOCOL_V10, capabilities: [CUSTOM_WIDGETS_CAPABILITY] };
+    const read = (token: string) => call("POST", CUSTOM_WIDGETS_ROUTES.read, { ...use, token, json: {} });
+    const act = (token: string, json: Json) => call("POST", CUSTOM_WIDGETS_ROUTES.actions, { ...use, token, json });
+    const widgetIds = (reply: Reply) => list(field(reply.body, "widgets")).map((widget) => field(widget, "id"));
+    const bobAccountId = store.getMemberAccountId(bobId);
+    assert.ok(bobAccountId, "bob has no account for the widget check.");
+    const posted: string[] = [];
+    const previewPages: { html: string; width: number; appearance: string }[] = [];
+    const tool = async (
+      args: Parameters<typeof runCustomWidgetTool>[1],
+      ownerIds: readonly string[],
+      routineTurn = false,
+    ) => {
+      const response = await Effect.runPromise(
+        runCustomWidgetTool(customWidgetStore, args, {
+          agentId: "agent-ada",
+          threadId: "thread-ada",
+          ownerIds,
+          createRefusal: null,
+          routineTurn,
+          mayUse: (widget) => routineTurn || ownerIds.some((id) => widget.ownerIds.includes(id)),
+          onSaved: (action, widget) => posted.push(`${action}:${widget.id}`),
+          readPicture: (path) =>
+            Effect.try({
+              try: () => new Uint8Array(readFileSync(path)),
+              catch: () => new CustomWidgetInputFailed({ reason: `${path} was not found.` }),
+            }),
+          capture: (html, width, appearance) =>
+            Effect.sync(() => {
+              previewPages.push({ html, width, appearance });
+              return `data:image/png;base64,${appearance}`;
+            }),
+        }),
+      );
+      const text = response.contentItems[0]?.type === "inputText" ? response.contentItems[0].text : "{}";
+      const result: Json = JSON.parse(text);
+      const images = response.contentItems.filter((item) => item.type === "inputImage").length;
+      return { success: response.success, result, images };
+    };
+
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    assert.ok(channelHost?.port, "The channel host of the widget check does not run.");
+    const withoutWidgets = await call("GET", TEAM_API_ROUTES.compatibility, {
+      base: `http://127.0.0.1:${channelHost.port}`,
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const noCapability = await call("POST", CUSTOM_WIDGETS_ROUTES.read, { token: bobToken, json: {} });
+    check(
+      "the host advertises custom-widgets-v1 to a protocol 10 peer only, a host without widgets does not, and a client without it gets 400",
+      list(field(compatibility.body, "capabilities")).includes(CUSTOM_WIDGETS_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(CUSTOM_WIDGETS_CAPABILITY) &&
+        !list(field(withoutWidgets.body, "capabilities")).includes(CUSTOM_WIDGETS_CAPABILITY) &&
+        errorIs(noCapability, 400, sourceText("error.team.customWidgetsUnsupported")),
+      [summary(compatibility), summary(withoutWidgets), summary(noCapability)],
+    );
+
+    const bobNumber = await tool(
+      {
+        action: "create",
+        name: "Signups",
+        layout: "number",
+        value: 1240,
+        caption: "this week",
+        trend: { points: [3, 7] },
+      },
+      [bobId],
+    );
+    const bobAccountList = await tool(
+      {
+        action: "create",
+        name: "Groceries",
+        layout: "list",
+        accent: "green",
+        items: [
+          { label: "Milk", value: "2" },
+          { label: "Eggs", value: "12" },
+        ],
+      },
+      [`local-user:${bobAccountId}`],
+    );
+    const adaText = await tool({ action: "create", name: "Note", layout: "text", text: "Call the bank." }, [adaId]);
+    const badContent = await tool({ action: "create", name: "Bad", layout: "progress", value: 3 }, [bobId]);
+    const wrongField = await tool({ action: "create", name: "Bad", layout: "text", text: "Hi", items: [] }, [bobId]);
+    const adaList = await tool({ action: "list" }, [adaId]);
+    check(
+      "the agent tool makes widgets with the requesters as owners, refuses content that does not fit the layout, and lists only the requesters' widgets",
+      bobNumber.success &&
+        field(bobNumber.result, "widget", "widgetId") === "widget-1" &&
+        field(bobNumber.result, "widget", "value") === "1240" &&
+        field(bobNumber.result, "widget", "accent") === "blue" &&
+        bobAccountList.success &&
+        adaText.success &&
+        !badContent.success &&
+        !wrongField.success &&
+        isDeepStrictEqual(
+          list(field(adaList.result, "widgets")).map((widget) => field(widget, "widgetId")),
+          ["widget-3"],
+        ) &&
+        isDeepStrictEqual(posted, ["created:widget-1", "created:widget-2", "created:widget-3"]) &&
+        customWidgetStore.find("widget-1")?.threadId === "thread-ada" &&
+        isDeepStrictEqual(customWidgetStore.find("widget-2")?.ownerIds, [`local-user:${bobAccountId}`]),
+      [bobNumber, bobAccountList, adaText, badContent, wrongField, adaList, posted],
+    );
+
+    await Effect.runPromise(
+      customWidgetStore.create({
+        agentId: "agent-gone",
+        ownerIds: [bobId],
+        name: "Old agent",
+        accent: "gray",
+        body: { layout: "text", text: "Gone." },
+      }),
+    );
+    await Effect.runPromise(
+      customWidgetStore.create({
+        agentId: "agent-oc",
+        ownerIds: [bobId],
+        name: "Hidden agent",
+        accent: "teal",
+        body: { layout: "text", text: "Hidden." },
+      }),
+    );
+    const accessBefore = accessLevels;
+    accessLevels = { revision: 201, everyone: { "agent-oc": "none" }, roles: [] };
+    const bobRead = await read(bobToken);
+    const adaRead = await read(adaToken);
+    const ownerRead = await read(owner.sessionToken);
+    const hiddenRename = await act(bobToken, { type: "rename", widgetId: "widget-5", name: "Seen" });
+    accessLevels = { ...accessBefore, revision: 202 };
+    check(
+      "a member reads only the widgets that they asked for, by member id or account, of agents that they can see; an admin and the owner do not see them",
+      bobRead.status === 200 &&
+        isDeepStrictEqual(widgetIds(bobRead), ["widget-1", "widget-2"]) &&
+        isDeepStrictEqual(field(list(field(bobRead.body, "widgets"))[0], "body"), {
+          layout: "number",
+          value: "1240",
+          caption: "this week",
+          trend: { points: [3, 7] },
+        }) &&
+        list(field(bobRead.body, "widgets")).every((widget) => field(widget, "ownerIds") === undefined) &&
+        adaRead.status === 200 &&
+        isDeepStrictEqual(widgetIds(adaRead), ["widget-3"]) &&
+        ownerRead.status === 200 &&
+        widgetIds(ownerRead).length === 0 &&
+        errorIs(hiddenRename, 404, sourceText("error.backend.customWidgetGone")) &&
+        customWidgetStore.find("widget-5")?.name === "Hidden agent",
+      [summary(bobRead), summary(adaRead), summary(ownerRead), summary(hiddenRename)],
+    );
+
+    const withEvents = await openEventSocket([CUSTOM_WIDGETS_CAPABILITY]);
+    const withoutEvents = await openEventSocket(null);
+    const isWidgetsChanged = (event: DynamicRecord) => event.type === "custom-widgets-changed";
+    const renamed = await act(bobToken, { type: "rename", widgetId: "widget-1", name: "  New   signups " });
+    const changeArrived = await withEvents.arrived(isWidgetsChanged, 5_000);
+    const foreignRename = await act(bobToken, { type: "rename", widgetId: "widget-3", name: "Mine" });
+    const foreignRemove = await act(bobToken, { type: "remove", widgetId: "widget-3" });
+    const adminRemove = await act(adaToken, { type: "remove", widgetId: "widget-1" });
+    const unknown = await act(bobToken, { type: "remove", widgetId: "widget-missing" });
+    const malformed = await act(bobToken, { type: "rename", widgetId: "widget-1", name: "x".repeat(80) });
+    const removed = await act(bobToken, { type: "remove", widgetId: "widget-2" });
+    for (const listener of agentEventListeners)
+      listener({ type: "conversation-invalidated", agentId: "agent-ada", revision: 93_500 });
+    const barrier = await withoutEvents.arrived(
+      (event) => event.type === "conversation-invalidated" && event.revision === 93_500,
+      5_000,
+    );
+    withEvents.socket.close();
+    withoutEvents.socket.close();
+    const noRequesterUpdate = await tool({ action: "update", widgetId: "widget-1", value: "1,300" }, []);
+    const ownUpdate = await tool(
+      { action: "update", widgetId: "widget-1", layout: "progress", value: 7, max: 10, accent: "orange" },
+      [bobId],
+    );
+    check(
+      "a member renames and removes their own widget, the change reaches a client with custom-widgets-v1 only with no data, and a widget of another member or a missing one gives 404",
+      renamed.status === 200 &&
+        field(list(field(renamed.body, "widgets"))[0], "name") === "New signups" &&
+        changeArrived &&
+        withEvents.events.filter(isWidgetsChanged).every((event) => isDeepStrictEqual(Object.keys(event), ["type"])) &&
+        barrier &&
+        !withoutEvents.events.some(isWidgetsChanged) &&
+        errorIs(foreignRename, 404, sourceText("error.backend.customWidgetGone")) &&
+        errorIs(foreignRemove, 404, sourceText("error.backend.customWidgetGone")) &&
+        errorIs(adminRemove, 404, sourceText("error.backend.customWidgetGone")) &&
+        errorIs(unknown, 404, sourceText("error.backend.customWidgetGone")) &&
+        malformed.status === 400 &&
+        removed.status === 200 &&
+        isDeepStrictEqual(widgetIds(removed), ["widget-1", "widget-5"]) &&
+        customWidgetStore.find("widget-3")?.name === "Note" &&
+        customWidgetStore.find("widget-2") === undefined &&
+        !noRequesterUpdate.success &&
+        ownUpdate.success &&
+        isDeepStrictEqual(customWidgetStore.find("widget-1")?.body, { layout: "progress", value: 7, max: 10 }) &&
+        customWidgetStore.find("widget-1")?.accent === "orange",
+      [
+        summary(renamed),
+        summary(foreignRename),
+        summary(foreignRemove),
+        summary(adminRemove),
+        summary(unknown),
+        summary(malformed),
+        summary(removed),
+        noRequesterUpdate,
+        ownUpdate,
+        withoutEvents.events.map((event) => event.type),
+      ],
+    );
+
+    const pagePath = `${TEAM_API_ROUTES.agent.conversationPage("agent-ada")}?limit=20`;
+    const widgetCardExclusion = () => {
+      const options = callsOf("readConversationPageFor").at(-1)?.[4];
+      return options && typeof options === "object" && "excludeCustomWidgetEvents" in options
+        ? options.excludeCustomWidgetEvents
+        : undefined;
+    };
+    const withCards = await call("GET", pagePath, { ...use, token: bobToken });
+    const withCardsExcluded = widgetCardExclusion();
+    const withoutCards = await call("GET", pagePath, { token: bobToken, protocol: TEAM_PROTOCOL_V10 });
+    const withoutCardsExcluded = widgetCardExclusion();
+    check(
+      "a conversation page keeps the widget chat cards only for a client with custom-widgets-v1",
+      withCards.status === 200 &&
+        withCardsExcluded === false &&
+        withoutCards.status === 200 &&
+        withoutCardsExcluded === true,
+      [summary(withCards), withCardsExcluded, summary(withoutCards), withoutCardsExcluded],
+    );
+
+    const pictureRoute = (token: string, json: Json) =>
+      call("POST", CUSTOM_WIDGETS_ROUTES.picture, { ...use, token, json });
+    const skyBytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const skyPath = join(root, "widget-sky.png");
+    writeFileSync(skyPath, skyBytes);
+    const notPicturePath = join(root, "widget-note.txt");
+    writeFileSync(notPicturePath, "not a picture");
+    const white = "#FFFFFF";
+    const soft = "#FFFFFFCC";
+    const place = {
+      type: "hstack",
+      spacing: 6,
+      children: [
+        { type: "icon", name: { value: "icon" }, size: 20, color: white },
+        { type: "text", text: "{city}", style: "footnote", weight: "semibold", color: white, lines: 1 },
+      ],
+    };
+    const now = [
+      { type: "text", text: "{temp}", style: "largeTitle", weight: "bold", color: white },
+      { type: "text", text: "{summary}", style: "caption", color: soft, lines: 1 },
+    ];
+    const range = {
+      type: "hstack",
+      spacing: 16,
+      children: [
+        { type: "vstack", spacing: 2, children: [{ type: "text", text: "High", style: "caption", color: soft }, { type: "text", text: "{high}", style: "headline", color: white }] },
+        { type: "vstack", spacing: 2, children: [{ type: "text", text: "Low", style: "caption", color: soft }, { type: "text", text: "{low}", style: "headline", color: white }] },
+        { type: "vstack", spacing: 2, children: [{ type: "text", text: "Rain", style: "caption", color: soft }, { type: "text", text: "{rain}", style: "headline", color: white }] },
+      ],
+    };
+    const hourly = (kind: string, height: number) => ({
+      type: "chart",
+      kind,
+      points: { value: "hourly" },
+      labels: { value: "hours" },
+      color: white,
+      height,
+    });
+    const weatherDesign = {
+      background: { picture: "sky", tone: "dark", dim: 0.25 },
+      families: {
+        small: { type: "vstack", children: [place, { type: "spacer" }, ...now] },
+        medium: {
+          type: "hstack",
+          spacing: 16,
+          children: [
+            { type: "vstack", fill: true, children: [place, { type: "spacer" }, ...now] },
+            { type: "vstack", fill: true, children: [{ type: "spacer" }, hourly("bar", 64)] },
+          ],
+        },
+        large: {
+          type: "vstack",
+          children: [place, ...now, { type: "spacer" }, hourly("line", 80), range],
+        },
+        extraLarge: {
+          type: "vstack",
+          spacing: 16,
+          children: [place, ...now, range, hourly("line", 96), { type: "spacer" }, hourly("area", 140)],
+        },
+      },
+      values: {
+        city: "Warsaw",
+        icon: "cloud-sun",
+        temp: "21°",
+        summary: "Partly cloudy",
+        high: "24°",
+        low: "14°",
+        rain: "10%",
+        hourly: [16, 18, 21, 23, 22, 19],
+        hours: ["9", "12", "15", "18", "21", "0"],
+      },
+    };
+    const preview = await tool({ action: "preview", design: weatherDesign, pictures: { sky: skyPath } }, [bobId]);
+    for (const page of previewPages) writeFileSync(join(OUT, `custom-widget-preview-${page.appearance}.html`), page.html);
+    const designCreate = await tool(
+      { action: "create", name: "Weather", design: weatherDesign, pictures: { sky: skyPath } },
+      [bobId],
+    );
+    const designId = String(field(designCreate.result, "widget", "widgetId"));
+    const savedDesign = customWidgetStore.find(designId)?.body;
+    const skyHash = createHash("sha256").update(skyBytes).digest("hex");
+    const designRead = await read(bobToken);
+    const readBody = field(
+      list(field(designRead.body, "widgets")).find((widget) => field(widget, "id") === designId),
+      "body",
+    );
+    const skyPicture = await pictureRoute(bobToken, { widgetId: designId, key: "sky" });
+    const missingPicture = await pictureRoute(bobToken, { widgetId: designId, key: "sea" });
+    const foreignPicture = await pictureRoute(adaToken, { widgetId: designId, key: "sky" });
+    const badPictureRequest = await pictureRoute(bobToken, { widgetId: designId, key: "Sky!" });
+    check(
+      "an agent previews and makes a design widget with a picture of every size, and its owner reads the same design and the picture bytes with their hash",
+      preview.success &&
+        preview.images === 2 &&
+        isDeepStrictEqual(field(preview.result, "problems"), []) &&
+        previewPages.length === 2 &&
+        previewPages.every((page) => page.html.includes("extraLarge") && page.html.includes("Warsaw")) &&
+        designCreate.success &&
+        savedDesign?.layout === "design" &&
+        isDeepStrictEqual(savedDesign.design.pictures, [
+          { key: "sky", type: "image/png", bytes: skyBytes.byteLength, hash: skyHash },
+        ]) &&
+        isDeepStrictEqual(readBody, JSON.parse(JSON.stringify(savedDesign))) &&
+        skyPicture.status === 200 &&
+        field(skyPicture.body, "hash") === skyHash &&
+        field(skyPicture.body, "type") === "image/png" &&
+        Buffer.from(String(field(skyPicture.body, "data")), "base64").equals(skyBytes) &&
+        errorIs(missingPicture, 404, sourceText("error.backend.customWidgetPictureGone")) &&
+        errorIs(foreignPicture, 404, sourceText("error.backend.customWidgetGone")) &&
+        badPictureRequest.status === 400,
+      [
+        preview,
+        designCreate,
+        summary(designRead),
+        summary(skyPicture),
+        summary(missingPicture),
+        summary(foreignPicture),
+        summary(badPictureRequest),
+      ],
+    );
+
+    const valuesUpdate = await tool(
+      { action: "values", widgetId: designId, values: { temp: "19°", hourly: [15, 17, 19, 20, 18, 16] } },
+      [bobId],
+    );
+    const afterValues = customWidgetStore.find(designId)?.body;
+    const wrongKind = await tool({ action: "values", widgetId: designId, values: { hourly: "many" } }, [bobId]);
+    check(
+      "the values action changes only the values of a saved design and refuses a value of the wrong kind",
+      valuesUpdate.success &&
+        afterValues?.layout === "design" &&
+        savedDesign?.layout === "design" &&
+        afterValues.design.values?.temp === "19°" &&
+        afterValues.design.values?.city === "Warsaw" &&
+        isDeepStrictEqual(afterValues.design.families, savedDesign.design.families) &&
+        isDeepStrictEqual(afterValues.design.pictures, savedDesign.design.pictures) &&
+        !wrongKind.success &&
+        JSON.stringify(wrongKind.result).includes("values.hourly"),
+      [valuesUpdate, wrongKind],
+    );
+
+    const refreshIcon = { type: "icon", name: "refresh", size: 16, color: white, action: "refresh" };
+    const refreshDesign = {
+      ...weatherDesign,
+      families: {
+        ...weatherDesign.families,
+        small: { type: "vstack", children: [{ ...place, children: [...place.children, refreshIcon] }, { type: "spacer" }, ...now] },
+      },
+    };
+    const goodCommand = `printf '%s\\n' 'reading the forecast' '{"values":{"temp":"5°","summary":"Snow"}}'`;
+    const iconWithoutRefresh = await tool(
+      { action: "create", name: "Icon only", design: refreshDesign, pictures: { sky: skyPath } },
+      [bobId],
+    );
+    const refreshCreate = await tool(
+      {
+        action: "create",
+        name: "Live weather",
+        design: refreshDesign,
+        pictures: { sky: skyPath },
+        refresh: { command: goodCommand, everyMinutes: 15, on: false },
+      },
+      [bobId],
+    );
+    const refreshId = String(field(refreshCreate.result, "widget", "widgetId"));
+    const agentRefresh = await tool({ action: "refresh", widgetId: refreshId }, [bobId]);
+    const afterRefresh = customWidgetStore.find(refreshId);
+    const refreshedRead = await read(bobToken);
+    const wireWidget = list(field(refreshedRead.body, "widgets")).find((widget) => field(widget, "id") === refreshId);
+    const agentList = await tool({ action: "list" }, [bobId]);
+    const listedRefresh = list(field(agentList.result, "widgets")).find(
+      (widget) => field(widget, "widgetId") === refreshId,
+    );
+    check(
+      "an agent gives a design widget a refresh command and a refresh icon, tests it with action refresh, and the values change with no model; a refresh icon without a refresh is refused, and the command never leaves the host",
+      !iconWithoutRefresh.success &&
+        JSON.stringify(iconWithoutRefresh.result).includes("refresh icon") &&
+        refreshCreate.success &&
+        String(field(refreshCreate.result, "next")).includes("action refresh") &&
+        agentRefresh.success &&
+        field(agentRefresh.result, "values", "temp") === "5°" &&
+        afterRefresh?.body.layout === "design" &&
+        afterRefresh.body.design.values?.summary === "Snow" &&
+        afterRefresh.body.design.values?.city === "Warsaw" &&
+        afterRefresh.refresh?.source === "command" &&
+        typeof afterRefresh.refresh.refreshedAt === "string" &&
+        afterRefresh.refreshCommand === goodCommand &&
+        field(wireWidget, "refresh", "source") === "command" &&
+        field(wireWidget, "refresh", "on") === false &&
+        field(wireWidget, "refresh", "everyMinutes") === 15 &&
+        typeof field(wireWidget, "refresh", "refreshedAt") === "string" &&
+        !JSON.stringify(refreshedRead.body).includes("reading the forecast") &&
+        field(listedRefresh, "refresh", "command") === goodCommand,
+      [iconWithoutRefresh, refreshCreate, agentRefresh, summary(refreshedRead), listedRefresh],
+    );
+
+    const autoOn = await act(bobToken, { type: "autoRefresh", widgetId: refreshId, on: true, everyMinutes: 60 });
+    const autoOnWidget = customWidgetStore.find(refreshId)?.refresh;
+    const badInterval = await act(bobToken, { type: "autoRefresh", widgetId: refreshId, on: true, everyMinutes: 7 });
+    const foreignAuto = await act(adaToken, { type: "autoRefresh", widgetId: refreshId, on: false });
+    const failingSet = await tool(
+      { action: "update", widgetId: refreshId, refresh: { command: "echo broken >&2; exit 3", everyMinutes: 60 } },
+      [bobId],
+    );
+    const failingAgent = await tool({ action: "refresh", widgetId: refreshId }, [bobId]);
+    const garbageSet = await tool(
+      { action: "update", widgetId: refreshId, refresh: { command: "echo hello", everyMinutes: 60 } },
+      [bobId],
+    );
+    const garbageRoute = await act(bobToken, { type: "refresh", widgetId: refreshId });
+    const garbageWire = list(field(garbageRoute.body, "widgets")).find((widget) => field(widget, "id") === refreshId);
+    const wrongValuesSet = await tool(
+      {
+        action: "update",
+        widgetId: refreshId,
+        refresh: { command: `echo '{"values":{"hourly":"many"}}'`, everyMinutes: 60 },
+      },
+      [bobId],
+    );
+    const wrongValues = await tool({ action: "refresh", widgetId: refreshId }, [bobId]);
+    const keptValues = customWidgetStore.find(refreshId)?.body;
+    check(
+      "the owner turns automatic refresh on with an interval from the phone; a bad interval and another member are refused; a failing command, output that is not values JSON and values that do not fit keep the last values and save the failure",
+      autoOn.status === 200 &&
+        autoOnWidget?.source === "command" &&
+        autoOnWidget.on &&
+        autoOnWidget.everyMinutes === 60 &&
+        badInterval.status === 400 &&
+        errorIs(foreignAuto, 404, sourceText("error.backend.customWidgetGone")) &&
+        failingSet.success &&
+        !failingAgent.success &&
+        JSON.stringify(failingAgent.result).includes("(exit)") &&
+        JSON.stringify(failingAgent.result).includes("broken") &&
+        garbageSet.success &&
+        garbageRoute.status === 200 &&
+        field(garbageWire, "refresh", "failure") === "output" &&
+        typeof field(garbageWire, "refresh", "failedAt") === "string" &&
+        wrongValuesSet.success &&
+        !wrongValues.success &&
+        JSON.stringify(wrongValues.result).includes("values.hourly") &&
+        keptValues?.layout === "design" &&
+        keptValues.design.values?.temp === "5°",
+      [summary(autoOn), summary(badInterval), summary(foreignAuto), failingAgent, summary(garbageRoute), wrongValues],
+    );
+
+    const scheduledCommand = `echo '{"values":{"temp":"-2°"}}'`;
+    const scheduledCreate = await tool(
+      {
+        action: "create",
+        name: "Scheduled weather",
+        design: refreshDesign,
+        pictures: { sky: skyPath },
+        refresh: { command: scheduledCommand, everyMinutes: 15 },
+      },
+      [bobId],
+    );
+    const scheduledId = String(field(scheduledCreate.result, "widget", "widgetId"));
+    const scheduledTemp = () => {
+      const body = customWidgetStore.find(scheduledId)?.body;
+      return body?.layout === "design" ? body.design.values?.temp : undefined;
+    };
+    customWidgetRefresher.start();
+    const scheduledRan = await new Promise<boolean>((resolve) => {
+      if (scheduledTemp() === "-2°") return resolve(true);
+      const timer = setTimeout(() => {
+        stop();
+        resolve(false);
+      }, 15_000);
+      const stop = customWidgetStore.onChanged(() => {
+        if (scheduledTemp() !== "-2°") return;
+        clearTimeout(timer);
+        stop();
+        resolve(true);
+      });
+    });
+    await Effect.runPromise(customWidgetRefresher.dispose());
+    const healthDesign = {
+      ...weatherDesign,
+      values: { ...weatherDesign.values, steps: "0", week: [0, 0, 0, 0, 0, 0, 0], days: ["M", "T", "W", "T", "F", "S", "S"] },
+    };
+    const healthMissing = await tool(
+      {
+        action: "create",
+        name: "Steps",
+        design: weatherDesign,
+        pictures: { sky: skyPath },
+        refresh: { health: { type: "steps", days: 7, keys: { total: "steps" } } },
+      },
+      [bobId],
+    );
+    const healthCreate = await tool(
+      {
+        action: "create",
+        name: "Steps",
+        design: healthDesign,
+        pictures: { sky: skyPath },
+        refresh: { health: { type: "steps", days: 7, keys: { total: "steps", daily: "week", labels: "days" } } },
+      },
+      [bobId],
+    );
+    const healthId = String(field(healthCreate.result, "widget", "widgetId"));
+    const healthRefresh = await tool({ action: "refresh", widgetId: healthId }, [bobId]);
+    const healthOff = await act(bobToken, { type: "autoRefresh", widgetId: healthId, on: false });
+    const healthWire = list(field(healthOff.body, "widgets")).find((widget) => field(widget, "id") === healthId);
+    check(
+      "the host runs an automatic refresh by itself; an Apple Health source needs its keys in the design values, reaches the phone with its keys, and the host does not run it",
+      scheduledCreate.success &&
+        scheduledRan &&
+        !healthMissing.success &&
+        JSON.stringify(healthMissing.result).includes("steps") &&
+        healthCreate.success &&
+        !healthRefresh.success &&
+        JSON.stringify(healthRefresh.result).includes("Apple Health") &&
+        healthOff.status === 200 &&
+        isDeepStrictEqual(field(healthWire, "refresh"), {
+          source: "health",
+          on: false,
+          health: { type: "steps", days: 7, keys: { total: "steps", daily: "week", labels: "days" } },
+        }),
+      [scheduledCreate, scheduledRan, healthMissing, healthCreate, healthRefresh, summary(healthOff)],
+    );
+    const blankName = await tool({ action: "create", name: "   ", layout: "text", text: "Hi" }, [bobId]);
+    const blankRename = await tool({ action: "update", widgetId: refreshId, name: "  " }, [bobId]);
+    const routineValues = await tool({ action: "values", widgetId: refreshId, values: { temp: "7°" } }, [], true);
+    const routineRemove = await tool({ action: "remove", widgetId: refreshId }, [], true);
+    const routineUpdate = await tool({ action: "update", widgetId: refreshId, name: "Taken" }, [], true);
+    const levelsBefore = accessLevels;
+    accessLevels = { revision: 203, everyone: { "agent-ada": "view" }, roles: [] };
+    const viewRead = await read(bobToken);
+    const viewRename = await act(bobToken, { type: "rename", widgetId: refreshId, name: "Viewer" });
+    const viewRefresh = await act(bobToken, { type: "refresh", widgetId: refreshId });
+    accessLevels = { ...levelsBefore, revision: 204 };
+    const afterGuards = customWidgetStore.find(refreshId);
+    check(
+      "the tool refuses a name of only spaces; a routine turn changes values but cannot remove or update a widget; a member with view access reads the widget but cannot change or refresh it",
+      !blankName.success &&
+        !blankRename.success &&
+        routineValues.success &&
+        !routineRemove.success &&
+        !routineUpdate.success &&
+        JSON.stringify(routineRemove.result).includes("routine") &&
+        viewRead.status === 200 &&
+        widgetIds(viewRead).includes(refreshId) &&
+        viewRename.status === 403 &&
+        viewRefresh.status === 403 &&
+        afterGuards?.name === "Live weather" &&
+        afterGuards.body.layout === "design" &&
+        afterGuards.body.design.values?.temp === "7°",
+      [blankName, blankRename, routineValues, routineRemove, routineUpdate, summary(viewRename), summary(viewRefresh)],
+    );
+    for (const id of [refreshId, scheduledId, healthId]) await tool({ action: "remove", widgetId: id }, [bobId]);
+
+    const darkText = { type: "text", text: "Fine", style: "body", color: "#1C1C1E" };
+    const brokenDesign = {
+      background: "#F2F2F7",
+      families: {
+        small: {
+          type: "vstack",
+          children: [
+            { type: "text", text: "{missing}", style: "body", color: white },
+            ...Array.from({ length: 9 }, () => ({ type: "text", text: "Line", style: "title", color: "#1C1C1E" })),
+          ],
+        },
+        medium: darkText,
+        large: darkText,
+        extraLarge: darkText,
+      },
+    };
+    const refused = await tool({ action: "create", name: "Broken", design: brokenDesign }, [bobId]);
+    const refusedPreview = await tool({ action: "preview", design: brokenDesign }, [bobId]);
+    const notPicture = await tool(
+      { action: "create", name: "Note picture", design: weatherDesign, pictures: { sky: notPicturePath } },
+      [bobId],
+    );
+    const missingFamily = await tool(
+      { action: "create", name: "Half", design: { ...brokenDesign, families: { small: darkText, medium: darkText } } },
+      [bobId],
+    );
+    const problemPaths = list(field(refused.result, "problems")).map((problem) => String(field(problem, "path")));
+    const problemText = JSON.stringify(field(refused.result, "problems"));
+    check(
+      "OpenBot refuses a design with bad contrast, a missing value, too much content or a missing size, and a picture that is not an image, and gives every problem with its path",
+      !refused.success &&
+        problemPaths.includes("design.families.small.children[0]") &&
+        problemPaths.includes("design.families.small.children[0].text") &&
+        problemPaths.includes("design.families.small") &&
+        problemText.includes("contrast") &&
+        problemText.includes("missing") &&
+        problemText.includes("height") &&
+        refusedPreview.success &&
+        list(field(refusedPreview.result, "problems")).length === problemPaths.length &&
+        !notPicture.success &&
+        JSON.stringify(notPicture.result).includes("not a PNG, JPEG or WebP") &&
+        !missingFamily.success &&
+        JSON.stringify(missingFamily.result).includes("design.families") &&
+        customWidgetStore.snapshot(() => true).widgets.every((widget) => widget.name !== "Broken"),
+      [refused, refusedPreview, notPicture, missingFamily],
+    );
+
+    const plainDesign = {
+      ...weatherDesign,
+      background: { gradient: ["#1E3A8A", "#0F172A"], angle: 180 },
+    };
+    const withoutPicture = await tool({ action: "update", widgetId: designId, design: plainDesign }, [bobId]);
+    const goneSky = await pictureRoute(bobToken, { widgetId: designId, key: "sky" });
+    const pictureFolder = join(root, "custom-widgets", designId);
+    const removedDesign = await tool({ action: "remove", widgetId: designId }, [bobId]);
+    check(
+      "a design update without the picture and the widget removal delete the picture files",
+      withoutPicture.success &&
+        errorIs(goneSky, 404, sourceText("error.backend.customWidgetPictureGone")) &&
+        !existsSync(join(pictureFolder, "sky.png")) &&
+        removedDesign.success &&
+        !existsSync(pictureFolder),
+      [withoutPicture, summary(goneSky), removedDesign],
+    );
+  }
+
+  {
     const use = { protocol: TEAM_PROTOCOL_V10, capabilities: [DASHBOARD_PAGES_CAPABILITY] };
     const listPages = (token: string) => call("POST", DASHBOARD_PAGES_ROUTES.list, { ...use, token, json: {} });
     const readPage = (token: string, pageId: string) =>
@@ -25096,6 +26107,52 @@ try {
         cleared.result.nextRefreshAt === undefined &&
         dashboardPages.list().pages.find((page) => page.id === "page-1")?.nextRefreshAt === undefined,
       [unchanged, cleared, revisionAfterSameWrite],
+    );
+
+    const keyedItems = (name: string) =>
+      `<script>const items = [{"n":1,"${name}":"item-1"},{"n":2,"${name}":"item-2"}];</script>`;
+    const pageCountBeforeKeyed = dashboardPagesStore.getSnapshot().pages.length;
+    const revisionBeforeKeyed = dashboardPagesStore.getSnapshot().revision;
+    const keyedNew = await tool("agent-ada", { action: "write", title: "Approvals", html: keyedItems("key") });
+    const keyedUpdate = await tool("agent-ada", { action: "write", pageId: "page-1", html: keyedItems("keys") });
+    const labeledSecret = await tool("agent-ada", {
+      action: "write",
+      pageId: "page-1",
+      markdown: "Admin password: sample-value-31804",
+    });
+    const afterRefused = dashboardPagesStore.getSnapshot();
+    const keptPage = await readPage(bobToken, "page-1");
+    const cidPage = await tool("agent-ada", { action: "write", pageId: "page-1", html: keyedItems("cid") });
+    const cidRead = await readPage(bobToken, "page-1");
+    const restored = await tool("agent-ada", { action: "write", pageId: "page-1", markdown });
+    const restoredRead = await readPage(bobToken, "page-1");
+    const maskedRefusal = sourceText("error.backend.dashboardPageMasked");
+    check(
+      "a write that the read masking would change is refused with a clear reason and keeps the page, and the same items under another field name keep distinct ids",
+      !keyedNew.success &&
+        keyedNew.result.error === maskedRefusal &&
+        !keyedUpdate.success &&
+        keyedUpdate.result.error === maskedRefusal &&
+        !labeledSecret.success &&
+        labeledSecret.result.error === maskedRefusal &&
+        !String(labeledSecret.result.error).includes("sample-value-31804") &&
+        afterRefused.pages.length === pageCountBeforeKeyed &&
+        afterRefused.revision === revisionBeforeKeyed &&
+        field(keptPage.body, "page", "markdown") === markdown &&
+        cidPage.success &&
+        field(cidRead.body, "page", "html") === keyedItems("cid") &&
+        restored.success &&
+        field(restoredRead.body, "page", "markdown") === markdown,
+      [
+        keyedNew,
+        keyedUpdate,
+        labeledSecret,
+        summary(keptPage),
+        cidPage,
+        summary(cidRead),
+        restored,
+        summary(restoredRead),
+      ],
     );
 
     const madeMain = await actPage(bobToken, { type: "set-main", pageId: "page-2" });
@@ -25273,19 +26330,25 @@ try {
     );
 
     const secret = "ghp_e2eDashboardSecret1234567890";
-    await tool("agent-ada", {
-      action: "write",
-      pageId: "page-1",
-      markdown: `${markdown}\n\nKey: ${secret}\n\n<script>alert(1)</script>`,
-    });
+    const secretMarkdown = `${markdown}\n\nKey: ${secret}\n\n<script>alert(1)</script>`;
+    const secretRefused = await tool("agent-ada", { action: "write", pageId: "page-1", markdown: secretMarkdown });
+    await Effect.runPromise(
+      dashboardPagesStore.mutate({
+        type: "write",
+        edit: { title: false, content: true },
+        page: { id: "page-1", agentId: "agent-ada", title: "Weekly report", markdown: secretMarkdown },
+      }),
+    );
     const published = await actPage(adaToken, { type: "publish", pageId: "page-1" });
     const firstUpload = siteCalls[0];
     const publicUrl = "https://openbot.run/artifacts/weekly-report-a1b2c3d4e5";
     const publishedSummary = list(field(published.body, "pages")).find((page) => field(page, "id") === "page-1");
     const publishedRead = await readPage(bobToken, "page-1");
     check(
-      "an admin publishes a Markdown page: the host uploads one static page in the host language with its sources line, no secret, no script and no action link, removes the temporary folder, and every member sees the public link",
-      published.status === 200 &&
+      "an agent cannot write a secret into a page, and an admin publishes a Markdown page saved with a secret: the host uploads one static page in the host language with its sources line, no secret, no script and no action link, removes the temporary folder, and every member sees the public link",
+      !secretRefused.success &&
+        !JSON.stringify(secretRefused.result).includes(secret) &&
+        published.status === 200 &&
         field(publishedSummary, "publicUrl") === publicUrl &&
         field(field(publishedRead.body, "page"), "publicUrl") === publicUrl &&
         firstUpload?.call === "publish" &&
@@ -25301,7 +26364,7 @@ try {
         readdirSync(artifactFolder).length === 0 &&
         !JSON.stringify(publishedRead.body).includes(secret) &&
         dashboardPagesStore.getSnapshot().pages.find((page) => page.id === "page-1")?.published?.siteId === "site-1",
-      [summary(published), summary(publishedRead), firstUpload?.html.slice(0, 400)],
+      [secretRefused, summary(published), summary(publishedRead), firstUpload?.html.slice(0, 400)],
     );
 
     const beforeAgentChange = siteCalls.length;

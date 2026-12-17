@@ -171,6 +171,7 @@ interface HostServiceOptions {
   libraryFolders?: ForwardedApiOptions["libraryFolders"];
   dashboard?: ForwardedApiOptions["dashboard"];
   dashboardPages?: ForwardedApiOptions["dashboardPages"];
+  customWidgets?: ForwardedApiOptions["customWidgets"];
   machine?: ForwardedApiOptions["machine"];
   backgroundProcesses?: ForwardedApiOptions["backgroundProcesses"];
   liveVoice?: ForwardedApiOptions["liveVoice"];
@@ -556,6 +557,7 @@ export class HostService extends EventEmitter<HostEvents> {
       ...(options.libraryFolders === undefined ? {} : { libraryFolders: options.libraryFolders }),
       ...(options.dashboard === undefined ? {} : { dashboard: options.dashboard }),
       ...(options.dashboardPages === undefined ? {} : { dashboardPages: options.dashboardPages }),
+      ...(options.customWidgets === undefined ? {} : { customWidgets: options.customWidgets }),
       ...(options.machine === undefined ? {} : { machine: options.machine }),
       ...(options.backgroundProcesses === undefined ? {} : { backgroundProcesses: options.backgroundProcesses }),
       ...(options.liveVoice === undefined ? {} : { liveVoice: options.liveVoice }),

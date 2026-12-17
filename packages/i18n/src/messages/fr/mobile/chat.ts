@@ -603,6 +603,7 @@ export const messages = {
   "mobile.chat.approval.report.send": "Envoyer à l'équipe OpenBot",
   "mobile.chat.approval.report.phoneAdds": "Ce téléphone ajoute au rapport :",
   "mobile.chat.approval.allow": "Autoriser",
+  "mobile.chat.approval.allowForRequest": "Autoriser pour cette demande",
   "mobile.chat.approval.deny": "Refuser",
   "mobile.chat.approval.reconnect": "Connectez-vous à {server} pour répondre à cette demande.",
   "mobile.chat.approval.sendFailed": "Impossible d’envoyer votre décision. Veuillez réessayer.",

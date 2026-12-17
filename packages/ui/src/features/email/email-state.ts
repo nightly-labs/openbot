@@ -58,6 +58,7 @@ export interface EmailComposeDraft {
   from: string;
   to: string[];
   cc: string[];
+  bcc: string[];
   subject: string;
   text: string;
   template: EmailChosenTemplate | null;
@@ -87,6 +88,7 @@ interface EmailViewStore {
   replies: Record<string, string>;
   replyFiles: Record<string, DraftAttachment[]>;
   replyCc: Record<string, string[]>;
+  replyBcc: Record<string, string[]>;
 }
 
 export const INBOX_TARGET = "inbox";
@@ -141,6 +143,7 @@ export function createEmailView(
     replies: {},
     replyFiles: {},
     replyCc: {},
+    replyBcc: {},
   });
 
   const data = model.data;
@@ -342,6 +345,11 @@ export function createEmailView(
       if (cc.length === 0) delete draft.replyCc[key];
       else draft.replyCc[key] = [...cc];
     });
+  const setReplyBcc = (key: string, bcc: readonly string[]) =>
+    setState((draft) => {
+      if (bcc.length === 0) delete draft.replyBcc[key];
+      else draft.replyBcc[key] = [...bcc];
+    });
   onCleanup(() => {
     const ids = Object.values(untrack(() => state.replyFiles)).flatMap((files) => files.map((file) => file.id));
     if (ids.length > 0) model.discardFiles(ids);
@@ -351,6 +359,7 @@ export function createEmailView(
       delete draft.replies[key];
       delete draft.replyFiles[key];
       delete draft.replyCc[key];
+      delete draft.replyBcc[key];
     });
   const toggleCollapsedId = (id: string) =>
     setState((draft) => {
@@ -641,6 +650,7 @@ export function createEmailView(
     setReply,
     setReplyFiles,
     setReplyCc,
+    setReplyBcc,
     clearReply,
     toggleCollapsed,
     isCollapsed,

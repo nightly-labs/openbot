@@ -395,6 +395,12 @@ import { CUSTOM_AGENTS_ROUTES } from "@openbot/contracts/team-protocol/custom-ag
 import { CUSTOM_PROVIDER_EDIT_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import type { CUSTOM_PROVIDER_HARNESS_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import {
+  CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES,
+  customProviderModelSettingsBody,
+  decodeCustomProviderModelSettingsResult,
+  decodeCustomProviderModelSettingsSummaries,
+} from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
 import { DISCORD_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/discord-access-v1";
 import { EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
 import { GITHUB_SKILLS_ROUTES } from "@openbot/contracts/team-protocol/github-skills-v1";
@@ -2216,6 +2222,7 @@ export function checkProviderRuntimeUpdates(
 }
 
 export type CustomProviderRoutes =
+  | typeof CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES
   | typeof CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES
   | typeof CUSTOM_PROVIDER_EDIT_ROUTES
   | typeof CUSTOM_PROVIDER_HARNESS_ROUTES
@@ -2225,7 +2232,7 @@ export function listCustomProviders(
   request: TeamApiRequest,
   routes: CustomProviderRoutes = PROVIDERS_ADMIN_ROUTES,
 ): Effect.Effect<CustomProviderSummary[], TeamAdminRequestError> {
-  return adminCall(() => request("POST", routes.customList, decodeCustomProviderSummaries, {}));
+  return adminCall(() => request("POST", routes.customList, customSummariesDecoder(routes), {}));
 }
 
 export function saveCustomProvider(
@@ -2233,23 +2240,53 @@ export function saveCustomProvider(
   input: SaveCustomProviderInput,
   routes: CustomProviderRoutes = PROVIDERS_ADMIN_ROUTES,
 ): Effect.Effect<CustomProviderResult, TeamAdminRequestError> {
+  const modelSettings = routes === CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES;
   return adminCall(() =>
-    request("POST", routes.customSave, decodeCustomProviderResult, {
+    request("POST", routes.customSave, customResultDecoder(routes), {
       ...input,
-      models: input.models.map(({ id, name }) => ({ id, name })),
+      models: input.models.map((model) =>
+        modelSettings ? customProviderModelSettingsBody(model) : { id: model.id, name: model.name },
+      ),
       headers: input.headers.map(({ name, value }) => ({ name, value })),
-      ...(routes === CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES
+      ...(modelSettings || routes === CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES
         ? { harness: input.harness ?? DEFAULT_CUSTOM_PROVIDER_HARNESS }
         : {}),
     }),
   );
 }
 
+function customSummariesDecoder(routes: CustomProviderRoutes): (value: unknown) => CustomProviderSummary[] {
+  return routes === CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES
+    ? decodeCustomProviderModelSettingsSummaries
+    : decodeCustomProviderSummaries;
+}
+
+function customResultDecoder(routes: CustomProviderRoutes): (value: unknown) => CustomProviderResult {
+  return routes === CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES
+    ? decodeCustomProviderModelSettingsResult
+    : decodeCustomProviderResult;
+}
+
 export function updateCustomProvider(
   request: TeamApiRequest,
   input: UpdateCustomProviderInput,
-  routes: typeof CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES | typeof CUSTOM_PROVIDER_EDIT_ROUTES,
+  routes:
+    | typeof CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES
+    | typeof CUSTOM_PROVIDER_HARNESS_CHOICE_ROUTES
+    | typeof CUSTOM_PROVIDER_EDIT_ROUTES,
 ): Effect.Effect<CustomProviderResult, TeamAdminRequestError> {
+  if (routes === CUSTOM_PROVIDER_MODEL_SETTINGS_ROUTES)
+    return adminCall(() =>
+      request("POST", routes.customUpdate, decodeCustomProviderModelSettingsResult, {
+        id: input.id,
+        name: input.name,
+        baseUrl: input.baseUrl,
+        models: input.models.map(customProviderModelSettingsBody),
+        ...(input.apiKey !== undefined ? { apiKey: input.apiKey } : {}),
+        ...(input.headers !== undefined ? { headers: input.headers.map(({ name, value }) => ({ name, value })) } : {}),
+        ...(input.harness !== undefined ? { harness: input.harness } : {}),
+      }),
+    );
   const body = {
     id: input.id,
     name: input.name,
@@ -2270,7 +2307,7 @@ export function deleteCustomProvider(
   input: DeleteCustomProviderInput,
   routes: CustomProviderRoutes = PROVIDERS_ADMIN_ROUTES,
 ): Effect.Effect<CustomProviderResult, TeamAdminRequestError> {
-  return adminCall(() => request("POST", routes.customDelete, decodeCustomProviderResult, { id: input.id }));
+  return adminCall(() => request("POST", routes.customDelete, customResultDecoder(routes), { id: input.id }));
 }
 
 export function listCustomAgents(request: TeamApiRequest): Effect.Effect<CustomAgentSummary[], TeamAdminRequestError> {

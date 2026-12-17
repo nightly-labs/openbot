@@ -317,12 +317,23 @@ earlier version worked, because the security software does not know the new `Ope
 same can occur after an update of the security software. Your local data was not reset or
 overwritten.
 
-1. To find the OpenBot folder, right-click the OpenBot shortcut and click **Open file location**.
-2. In your security software, add `OpenBot.exe` from that folder as a trusted application. In
+Smart App Control in Windows Security blocks each program file that has no valid signature. OpenBot
+0.90.0 had two unsigned files, `ffmpeg.dll` and `dxcompiler.dll`, so Smart App Control stopped it.
+OpenBot 0.91.1 and later sign all their files. Smart App Control has no list of trusted
+applications, and an exclusion in Microsoft Defender or another antivirus does not change it. In
+the Event Viewer, Smart App Control writes events 3077 and 3033 under **Applications and Services
+Logs > Microsoft > Windows > CodeIntegrity > Operational**.
+
+1. Install the latest version of OpenBot from https://openbot.run/download, over the installed
+   version. When automatic downloads are on, versions after 0.91.1 install the latest version
+   themselves when their window is blocked.
+2. If the latest version is also blocked, find the OpenBot folder: right-click the OpenBot shortcut
+   and click **Open file location**.
+3. In your security software, add `OpenBot.exe` from that folder as a trusted application. In
    Kaspersky, open **Exclusions and actions on object detection** in the security settings, then
    **Specify trusted applications**. Add `OpenBot.exe`, and select **Do not monitor application
    activity** and **Do not monitor child application activity** (apply recursively).
-3. Start OpenBot again.
+4. Start OpenBot again.
 
 Do not start OpenBot with `--no-sandbox`. It is not a supported workaround.
 

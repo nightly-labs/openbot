@@ -338,23 +338,42 @@ optional capabilities gate the newer features:
 Capability `email-sync-v1`. The host sends `email-sync-changed` only to a client that has it. A host
 without it sends no event and no `sync` field, and the client shows no sync toast.
 
+Bcc needs the capability `email-bcc-v1`. Without it the client hides "Add Bcc" and the Bcc rows,
+and the desktop refuses a send or a draft save with Bcc to such a host. A client sends `bcc` only
+when the list is not empty, because an older host refuses an unknown field. `EmailMessage.bcc` is
+optional, and an older client ignores it.
+
 Drafts need the capability `email-drafts-v1` (`/v1/email/save-draft` and `/v1/email/delete-draft`, every
 member). Without it the client shows no Drafts place and does not save drafts, and the Drafts folder
 shows as a plain folder.
 
-## Cc and attachments
+## Cc, Bcc and attachments
 
-- New email has a Cc button on the To row. It opens a Cc row. A reply has "Reply all": it fills the
-  Cc row with the To and Cc addresses of the newest incoming message of the thread
-  (`replyAllAddresses`), less the user's own addresses and the reply recipient. The user can change
-  the row. Each field holds at most `EMAIL_LIMITS.recipients` addresses.
-- The composer sends to at most `EMAIL_LIMITS.sendRecipients` (50) different addresses in To and Cc
-  together; a reply counts its recipient too. With more, it marks the fields, shows
+- New email has "Add Cc" and "Add Bcc" buttons on the To row. Each opens its row. A saved draft
+  opens in the same composer with its Cc and Bcc rows.
+- The reply bar has one "Cc" button. It opens the Cc row of the reply, and that row has "Add Bcc".
+  The To of a reply stays the person that the user replies to. The thread keeps the Cc and Bcc
+  values of its reply (`replyCc`, `replyBcc` in `email-state.ts`) when the user goes to another
+  thread and back. Discard closes both rows.
+- "Reply all" adds the To and Cc addresses of the newest incoming message of the thread
+  (`replyAllAddresses`), less the user's own addresses and the reply recipient, to the addresses
+  that the user typed in Cc. It shows as on only when all of them are in Cc. A second click removes
+  only those addresses and keeps the typed ones. Each field holds at most `EMAIL_LIMITS.recipients`
+  addresses.
+- The composer sends to at most `EMAIL_LIMITS.sendRecipients` (50) different addresses in To, Cc and
+  Bcc together; a reply counts its recipient too. With more, it marks the fields, shows
   `email.compose.tooManyRecipients` and turns off Send. Private Email and other hosted mail servers
-  refuse a message with more recipients. "Reply all" fills all addresses, so the user removes some.
+  refuse a message with more recipients. "Reply all" adds all addresses, so the user removes some.
   The host send route keeps the `EMAIL_LIMITS.recipients` decoder limit and has no own check: a new
   error code would break clients in the support window, and the mail server refusal shows as before.
-- An open message shows its To and Cc lines.
+- Bcc (`EmailSendInput.bcc`, `EmailDraftInput.bcc`): `composeMessage`
+  (`src/main/email/email-send.ts`) builds the sent message with no `Bcc:` header, and a second copy
+  (`ownCopy`, MailComposer `keepBcc`) that keeps it. The SMTP envelope has the To, Cc and Bcc
+  addresses, each one time (case-insensitive). The service APPENDs `ownCopy` to the Sent folder when
+  it saves the sent copy itself (not `savesSent`), and the draft save APPENDs `ownCopy` to Drafts. A
+  provider that saves sent mail itself decides if its Sent copy keeps Bcc. `EmailMessage.bcc` reads
+  the header back, so the Drafts and Sent copies show it.
+- An open message shows its To and Cc lines, and its Bcc line when the copy has one.
 - `EmailAttachment.part` is the IMAP body part. `email:saveAttachment` (desktop) and
   `EMAIL_ROUTES.attachment` (`/v1/email/attachment`, every member) download one part with
   `client.download` (`src/main/email/email-attachment.ts`). The host stops at

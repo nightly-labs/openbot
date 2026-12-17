@@ -34,6 +34,7 @@ export const messages = {
   "customProvider.error.contextWindowInvalid": "Введите целое число токенов от {min} до {max}.",
   "customProvider.error.maxOutputInvalid": "Введите целое число токенов от {min} до {max}.",
   "customProvider.error.maxOutputNeedsWindow": "Для максимального вывода нужно контекстное окно.",
+  "customProvider.error.maxOutputAboveWindow": "Максимальный вывод должен быть меньше контекстного окна.",
   "customProvider.error.headerNameRequired": "Укажите имя заголовка.",
   "customProvider.error.headerNameInvalid": "Укажите корректное имя HTTP-заголовка.",
   "customProvider.error.headerDuplicate": "Этот провайдер уже задаёт {name}.",
