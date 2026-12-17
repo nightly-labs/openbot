@@ -255,6 +255,7 @@ import {
 } from "@openbot/contracts/team-protocol/agent-waits-v1";
 import { ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-account-code-sign-in-v1";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
+import { APPROVAL_REQUEST_SCOPE_CAPABILITY } from "@openbot/contracts/team-protocol/approval-request-scope-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import {
   ATTACHMENT_RANGE_MAX_BYTES,
@@ -21948,6 +21949,51 @@ try {
         { owner: false, person: { id: adaId, canAdminister: true } },
       ]),
       { status: adminAnswer.status, call: callsOf("respondToApproval").at(-1) },
+    );
+    const scopeCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const scopeOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const scoped = { capabilities: [APPROVAL_REQUEST_SCOPE_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const forRequest = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "accept", scope: "request" },
+    });
+    const forRequestCall = callsOf("respondToApproval").at(-1);
+    const withoutCapability = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...v9,
+      json: { requestId: 7, decision: "accept", scope: "request" },
+    });
+    const withoutCapabilityCall = callsOf("respondToApproval").at(-1);
+    const declinedForRequest = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "decline", scope: "request" },
+    });
+    const declinedForRequestCall = callsOf("respondToApproval").at(-1);
+    const answersBefore = callsOf("respondToApproval").length;
+    const badScope = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "accept", scope: "forever" },
+    });
+    check(
+      "the host advertises approval-request-scope-v1 to a protocol 10 peer only, passes an accept for this request to the agent service, drops the scope without the capability or on a decline, and refuses an unknown scope (400)",
+      list(field(scopeCompatibility.body, "capabilities")).includes(APPROVAL_REQUEST_SCOPE_CAPABILITY) &&
+        !list(field(scopeOlder.body, "capabilities")).includes(APPROVAL_REQUEST_SCOPE_CAPABILITY) &&
+        forRequest.status === 403 &&
+        isDeepStrictEqual(forRequestCall?.[0], { requestId: 7, decision: "accept", scope: "request" }) &&
+        withoutCapability.status === 403 &&
+        isDeepStrictEqual(withoutCapabilityCall?.[0], { requestId: 7, decision: "accept" }) &&
+        declinedForRequest.status === 403 &&
+        isDeepStrictEqual(declinedForRequestCall?.[0], { requestId: 7, decision: "decline" }) &&
+        badScope.status === 400 &&
+        callsOf("respondToApproval").length === answersBefore,
+      {
+        advertised: [scopeCompatibility.status, scopeOlder.status].join(),
+        calls: [forRequestCall?.[0], withoutCapabilityCall?.[0], declinedForRequestCall?.[0]],
+        replies: [summary(forRequest), summary(withoutCapability), summary(declinedForRequest), summary(badScope)],
+      },
     );
     const editedAnswers = { action: ["Send"], [UI_CONFIRM_PREVIEW_ANSWER_ID]: ["Hi Ann, see you on Tuesday."] };
     const edited = await call("POST", TEAM_API_ROUTES.respond.prompt, {

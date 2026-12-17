@@ -64,6 +64,7 @@ import { AGENT_WAITS_CAPABILITY } from "./agent-waits-v1";
 import { AGENT_WELCOME_CAPABILITY } from "./agent-welcome-v1";
 import { ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY } from "./antigravity-account-code-sign-in-v1";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "./antigravity-code-sign-in-v1";
+import { APPROVAL_REQUEST_SCOPE_CAPABILITY } from "./approval-request-scope-v1";
 import { TEAM_ATTACHMENT_DIMENSIONS_CAPABILITY } from "./attachment-dimensions-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "./attachment-preview-v1";
 import { ATTACHMENT_RANGES_CAPABILITY } from "./attachment-ranges-v1";
@@ -1129,6 +1130,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY, V10],
   [WORKFLOWS_CONCURRENCY_CAPABILITY, V10],
   [ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY, V10],
+  [APPROVAL_REQUEST_SCOPE_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

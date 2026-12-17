@@ -581,6 +581,7 @@ export const messages = {
   "mobile.chat.approval.report.send": "OpenBot 팀에 보내기",
   "mobile.chat.approval.report.phoneAdds": "이 휴대폰이 신고에 추가하는 정보:",
   "mobile.chat.approval.allow": "허용",
+  "mobile.chat.approval.allowForRequest": "이 요청에서 허용",
   "mobile.chat.approval.deny": "거부",
   "mobile.chat.approval.reconnect": "이 요청에 응답하려면 {server}에 연결해 주세요.",
   "mobile.chat.approval.sendFailed": "결정을 보내지 못했어요. 다시 시도해 주세요.",

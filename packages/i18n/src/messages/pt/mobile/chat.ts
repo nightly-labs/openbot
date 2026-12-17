@@ -592,6 +592,7 @@ export const messages = {
   "mobile.chat.approval.report.send": "Enviar para a equipe do OpenBot",
   "mobile.chat.approval.report.phoneAdds": "Este celular adiciona ao relato:",
   "mobile.chat.approval.allow": "Permitir",
+  "mobile.chat.approval.allowForRequest": "Permitir neste pedido",
   "mobile.chat.approval.deny": "Negar",
   "mobile.chat.approval.reconnect": "Conecte-se a {server} para responder a esta solicitação.",
   "mobile.chat.approval.sendFailed": "Não foi possível enviar sua decisão. Tente novamente.",
