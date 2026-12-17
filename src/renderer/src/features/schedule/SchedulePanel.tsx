@@ -1,6 +1,5 @@
 import type {
   RoutineCalendar as HostCalendar,
-  RoutineCalendarInput,
   RoutineCalendarRunStatus,
   RoutineCalendarWorkflow,
 } from "@openbot/contracts/ipc";
@@ -21,10 +20,18 @@ import { serverSupportsCapability } from "../servers/server-capabilities";
 import { useServers } from "../servers/servers-context";
 import { createPageHeaderFrame } from "../window/page-header-frame";
 import { useWindowPage } from "../window/window-page-context";
+import {
+  firstScheduleRange,
+  firstVisibleRange,
+  type LoadedSchedule,
+  loadedSchedule,
+  loadedScheduleOf,
+  rangeAround,
+  rememberSchedule,
+  SMALLEST_LOADED_SPAN,
+} from "./schedule-cache";
 import { desktopScheduleSource, type ScheduleSource } from "./schedule-port";
 import { scheduleRoutineCreate, scheduleRoutinePorts } from "./schedule-routine-create";
-
-const DAY = 86_400_000;
 
 interface SchedulePanelProps {
   serverId: string;
@@ -44,37 +51,6 @@ interface ScheduleViewProps extends SchedulePanelProps {
   onOpenWorkflow: (workflowId: string) => void;
   onCreateRoutine: (agentId: string) => void;
   routinePorts?: ((agentId: string) => RoutinesPort) | undefined;
-}
-
-const SMALLEST_LOADED_SPAN = 28 * DAY;
-const KEPT_RANGES = 6;
-
-interface LoadedSchedule {
-  range: RoutineCalendarInput;
-  calendar: HostCalendar;
-  workflows: RoutineCalendarWorkflow[];
-}
-
-const loadedSchedules = new Map<string, LoadedSchedule[]>();
-
-function rangeAround(first: number, last: number, smallestSpan = 0): RoutineCalendarInput {
-  const pad = Math.max(0, (smallestSpan - (last - first)) / 2);
-  return { from: new Date(first - DAY - pad).toISOString(), to: new Date(last + 2 * DAY + pad).toISOString() };
-}
-
-function covers(outer: RoutineCalendarInput, inner: RoutineCalendarInput): boolean {
-  return Date.parse(outer.from) <= Date.parse(inner.from) && Date.parse(outer.to) >= Date.parse(inner.to);
-}
-
-function loadedSchedule(serverId: string, needed: RoutineCalendarInput): LoadedSchedule | undefined {
-  return loadedSchedules.get(serverId)?.find((loaded) => covers(loaded.range, needed));
-}
-
-function rememberSchedule(serverId: string, loaded: LoadedSchedule): void {
-  const others = (loadedSchedules.get(serverId) ?? []).filter(
-    (kept) => kept.range.from !== loaded.range.from || kept.range.to !== loaded.range.to,
-  );
-  loadedSchedules.set(serverId, [loaded, ...others].slice(0, KEPT_RANGES));
 }
 
 function coalesced(run: () => Promise<void>): () => void {
@@ -185,7 +161,8 @@ export function ScheduleView(props: ScheduleViewProps) {
     calendar: null,
     workflows: [],
   });
-  let range = rangeAround(Date.now(), Date.now(), SMALLEST_LOADED_SPAN);
+  let range = firstScheduleRange();
+  let visible = firstVisibleRange();
   let generation = 0;
   let workflowGeneration = 0;
   const refresh = coalesced(() => load(true));
@@ -228,7 +205,8 @@ export function ScheduleView(props: ScheduleViewProps) {
   }
 
   function showRange(first: number, last: number): void {
-    const loaded = loadedSchedule(props.serverId, rangeAround(first, last));
+    visible = rangeAround(first, last);
+    const loaded = loadedSchedule(props.serverId, visible);
     if (!loaded) {
       range = rangeAround(first, last, SMALLEST_LOADED_SPAN);
       void load();
@@ -247,7 +225,7 @@ export function ScheduleView(props: ScheduleViewProps) {
     const requested = range;
     const workflows = await props.source.workflows({ ...requested }, serverId).catch(() => null);
     if (!workflows || request !== workflowGeneration || props.serverId !== serverId) return;
-    const loaded = loadedSchedules.get(serverId)?.find((kept) => kept.range === requested);
+    const loaded = loadedScheduleOf(serverId, requested);
     if (loaded) rememberSchedule(serverId, { ...loaded, workflows });
     showWorkflows(workflows);
   }
@@ -318,7 +296,7 @@ export function ScheduleView(props: ScheduleViewProps) {
   createEffect(
     () => props.serverId,
     (serverId) => {
-      const loaded = loadedSchedule(serverId, range);
+      const loaded = loadedSchedule(serverId, visible);
       if (loaded) {
         show(serverId, loaded);
         void load(true);
