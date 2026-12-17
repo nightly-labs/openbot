@@ -275,11 +275,14 @@ export const messages = {
   "routine.settings.name": "Nome",
   "routine.settings.namePlaceholder": "Briefing del mattino",
   "routine.settings.whenToRun": "Quando eseguire",
+  "routine.settings.nameRequired": "Assegna un nome alla routine.",
+  "routine.settings.instructionRequired": "Descrivi cosa fare quando la routine viene eseguita.",
   "routine.settings.triggerWebhook": "Webhook",
   "routine.settings.webhookSummary": "Quando arriva un evento {eventType}",
   "routine.settings.webhookSummaryAny": "Quando arriva una chiamata webhook",
   "routine.trigger.change": "Cambia trigger",
   "routine.trigger.groupSchedule": "Orario",
+  "routine.trigger.kind": "Cosa avvia la routine",
   "routine.trigger.onceDescription": "In una data e a un’ora scelte",
   "routine.trigger.hourlyDescription": "Ogni ora nelle ore scelte",
   "routine.trigger.dailyDescription": "Ogni giorno a un’ora scelta",
@@ -345,9 +348,34 @@ export const messages = {
   "routine.webhook.giveSecretConfirm": "Dai segreto",
   "routine.webhook.giveSecretFailed": "Impossibile dare il segreto di firma a {name}.",
   "routine.webhook.secretGiven": "{name} ha il nuovo segreto per la firma.",
+  "routine.webhook.stepDone": "Fatto",
+  "routine.webhook.stepUrl": "Copia l'endpoint nel servizio mittente",
+  "routine.webhook.stepUrlHint": "Il mittente invia una richiesta POST con un corpo JSON di al massimo 64 KiB.",
+  "routine.webhook.saveForUrl": "Salva e ottieni l'endpoint",
+  "routine.webhook.stepSecret": "Aggiungi il segreto di firma al mittente",
+  "routine.webhook.stepSecretHint":
+    "Il mittente firma ogni richiesta con questo segreto. OpenBot rifiuta le richieste senza firma valida.",
+  "routine.webhook.howToSign": "Come firmare una richiesta",
+  "routine.webhook.howToSignHint":
+    "Conserva il segreto in OPENBOT_WEBHOOK_SECRET sul mittente. Non metterlo nel codice.",
+  "routine.webhook.stepTest": "Invia un evento di test",
+  "routine.webhook.stepTestHint":
+    "OpenBot firma un evento che corrisponde a questa routine e lo riceve come richiesta reale. La routine viene eseguita una volta.",
+  "routine.webhook.sendTest": "Invia evento di test",
+  "routine.webhook.sendingTest": "Invio…",
+  "routine.webhook.testStarted":
+    "L'evento di test {eventType} ha avviato un'esecuzione. Compare nella cronologia delle esecuzioni.",
+  "routine.webhook.testIgnoredInactive": "La routine è in pausa, quindi l'evento di test non ha avviato un'esecuzione.",
+  "routine.webhook.testIgnoredEventType":
+    "L'evento di test non corrispondeva al tipo di evento, quindi nessuna esecuzione è partita.",
+  "routine.webhook.testIgnoredFilter":
+    "L'evento di test non ha superato i filtri, quindi nessuna esecuzione è partita.",
+  "routine.webhook.testFailed": "Impossibile inviare l'evento di test.",
+  "routine.webhook.pointerInvalid": 'Il pointer deve iniziare con "/", ad esempio /order/status.',
   "routine.settings.instruction": "Istruzioni",
   "routine.settings.instructionPlaceholderAgent": "Spiega che cosa deve fare questo agente.",
   "routine.settings.instructionPlaceholderChannel": "Spiega che cosa deve fare questo canale.",
+
   "routine.settings.instructionNoUpdateHint":
     "Per restare in silenzio quando non c’è nulla da segnalare, chiedi all’agente di rispondere [[no-update]].",
   "routine.settings.limitPolicy": "Se l’account ha raggiunto il limite",
