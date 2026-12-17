@@ -46,6 +46,7 @@ import {
   type EmailThreadSummary,
   emailReplyAllAddresses,
   emailReplyFrom,
+  emailReplyRecipient,
   isEmailAddress,
   isEmailDomain,
   isEmailIcon,
@@ -796,7 +797,7 @@ export class AgentEmailTools {
         if (subject === "") subject = replySubject(last.subject);
         from = emailReplyFrom(account, messages);
         if (recipients.to.length === 0)
-          recipients.to = incoming ? [incoming.from.address] : last.to.map((p) => p.address);
+          recipients.to = incoming ? [emailReplyRecipient(incoming).address] : last.to.map((p) => p.address);
         if (input.replyAll)
           recipients.cc = merge(recipients.cc, emailReplyAllAddresses(account, messages, [...recipients.to, from]));
       } else {

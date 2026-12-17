@@ -886,6 +886,27 @@ try {
     },
   );
 
+  await step("a reply to a contact form email goes to its Reply-To address, not to the form sender", async () => {
+    const form = addMessage(SUPPORT.id, "t-contact-form", {
+      from: person("OpenBot", "noreply@openbot.test"),
+      replyTo: [person("", "visitor@visitor.test")],
+      subject: "Contact form message",
+      text: "Please call me back.",
+    });
+    try {
+      const listed = found((await call("email_find", { query: "Contact form message" })).json);
+      const formId = listed.threads[0]?.id;
+      assert.ok(formId, "the contact form conversation is missing");
+      const result = await plan({ replyTo: formId, text: "Thanks, we will call you." });
+      assert.equal(result.kind, "confirm");
+      if (result.kind !== "confirm") return;
+      assert.deepEqual(result.letter.to, ["visitor@visitor.test"]);
+      return result.letter.to;
+    } finally {
+      store.splice(store.indexOf(form), 1);
+    }
+  });
+
   await step("email_mailboxes shows the folders with counts, the tags with colors and the aliases", async () => {
     const all = mailboxesSchema.parse((await call("email_mailboxes", {})).json);
     assert.deepEqual(

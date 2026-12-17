@@ -282,6 +282,7 @@ export interface EmailInlinePicture {
 export interface EmailMessage {
   ref: EmailMessageRef;
   from: EmailPerson;
+  replyTo?: EmailPerson[];
   to: EmailPerson[];
   cc: EmailPerson[];
   bcc?: EmailPerson[];
@@ -713,6 +714,10 @@ export function emailReplyFrom(owner: EmailOwner, messages: readonly EmailMessag
   );
 }
 
+export function emailReplyRecipient(message: Pick<EmailMessage, "from" | "replyTo">): EmailPerson {
+  return message.replyTo?.find((person) => isEmailAddress(person.address)) ?? message.from;
+}
+
 export function emailReplyAllAddresses(
   owner: EmailOwner,
   messages: readonly EmailMessage[],
@@ -1030,6 +1035,9 @@ function isMessage(value: unknown): value is EmailMessage {
     isDynamicRecord(value) &&
     isEmailMessageRef(value.ref) &&
     isPerson(value.from) &&
+    isOptional(value.replyTo, (replyTo): replyTo is EmailPerson[] =>
+      isListOf(replyTo, EMAIL_LIMITS.recipients, isPerson),
+    ) &&
     isListOf(value.to, EMAIL_LIMITS.recipients, isPerson) &&
     isListOf(value.cc, EMAIL_LIMITS.recipients, isPerson) &&
     isOptional(value.bcc, (bcc): bcc is EmailPerson[] => isListOf(bcc, EMAIL_LIMITS.recipients, isPerson)) &&
