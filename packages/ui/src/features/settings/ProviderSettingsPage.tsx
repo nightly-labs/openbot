@@ -740,6 +740,7 @@ function disconnectDescription(
     usedBy: readonly string[];
     otherAccounts: boolean;
     movesTo: string | null;
+    keepsAccounts: boolean;
   },
 ): string {
   const { provider, usedBy } = options;
@@ -752,12 +753,17 @@ function disconnectDescription(
         : t("provider.settings.disconnectLocal", { provider }),
     usedBy.length === 0
       ? t("provider.settings.removeUnused")
-      : options.movesTo
-        ? t("provider.settings.removeMoves", { agents, name: options.movesTo })
-        : options.otherAccounts
-          ? t("provider.settings.disconnectBackup", { agents })
-          : t("provider.settings.accountBlocked", { agents }),
-  ].join(" ");
+      : !options.keepsAccounts
+        ? t("provider.settings.accountBlocked", { agents })
+        : options.movesTo
+          ? t("provider.settings.removeMoves", { agents, name: options.movesTo })
+          : options.otherAccounts
+            ? t("provider.settings.disconnectBackup", { agents })
+            : t("provider.settings.accountBlocked", { agents }),
+    !options.keepsAccounts && options.otherAccounts ? t("provider.settings.disconnectOthers", { provider }) : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 const ACCOUNT_KEY_TEXT: Partial<Record<AgentProviderId, KeyDialogText>> = {
@@ -1075,6 +1081,7 @@ function AccountsSection(props: SectionProps) {
                 usedBy: disconnecting()?.usedBy ?? [],
                 otherAccounts: accounts().length > 1,
                 movesTo: disconnectTarget(),
+                keepsAccounts: Boolean(props.accountActions?.signOutKeepsAccounts),
               })
             : ""
         }
@@ -1702,6 +1709,7 @@ function SignInSection(props: SectionProps & { keyShown: boolean; runtimeMissing
           usedBy: props.option.usedBy ?? [],
           otherAccounts: false,
           movesTo: null,
+          keepsAccounts: Boolean(props.accountActions?.signOutKeepsAccounts),
         })}
         confirmLabel={t("provider.account.disconnect")}
         onCancel={() => setDisconnecting(false)}

@@ -248,7 +248,7 @@ import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "./provider-many-accounts-v1";
 import { PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY } from "./provider-many-accounts-v2";
 import { PROVIDER_MODEL_SOURCE_CAPABILITY } from "./provider-model-source-v1";
 import { PROVIDER_SIGN_IN_RELAY_V2_CAPABILITY } from "./provider-sign-in-relay-v2";
-import { PROVIDER_SIGN_OUT_CAPABILITY } from "./provider-sign-out-v1";
+import { PROVIDER_SIGN_OUT_CAPABILITY, PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY } from "./provider-sign-out-v1";
 import { PROVIDER_USAGE_RESET_CAPABILITY } from "./provider-usage-reset-v1";
 import { PROVIDER_USE_CAPABILITY } from "./provider-use-v1";
 import { PROVIDERS_ADMIN_CAPABILITY } from "./providers-v1";
@@ -578,6 +578,7 @@ export {
   PROVIDER_MODEL_SOURCE_CAPABILITY,
   PROVIDER_SIGN_IN_RELAY_V2_CAPABILITY,
   PROVIDER_SIGN_OUT_CAPABILITY,
+  PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
   PROVIDER_USAGE_RESET_CAPABILITY,
   PROVIDER_USE_CAPABILITY,
   PROVIDERS_ADMIN_CAPABILITY,
@@ -1133,6 +1134,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY, V10],
   [APPROVAL_REQUEST_SCOPE_CAPABILITY, V10],
   [EMAIL_LINKS_CAPABILITY, V10],
+  [PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

@@ -322,6 +322,7 @@ export const messages = {
   "provider.account.poolInUse": "{pool} · используется {name}",
   "provider.settings.accountsPooledDescription": "{count} из {max}. Агенты используют эти аккаунты вместе.",
   "provider.settings.disconnectTitle": "Отключить {name}?",
+  "provider.settings.disconnectOthers": "Другие аккаунты {provider} ждут, пока вы снова не подключите {provider}.",
   "provider.settings.disconnectBackup":
     "{agents} будут использовать запасную модель, если она готова. Если нет, они не смогут работать, пока вы снова не войдёте.",
   "provider.settings.disconnectLocal":

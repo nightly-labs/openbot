@@ -325,6 +325,7 @@ export const messages = {
   "provider.account.poolInUse": "{pool} · w użyciu {name}",
   "provider.settings.accountsPooledDescription": "{count} z {max}. Agenci dzielą te konta.",
   "provider.settings.disconnectTitle": "Odłączyć {name}?",
+  "provider.settings.disconnectOthers": "Pozostałe konta {provider} czekają, aż ponownie połączysz {provider}.",
   "provider.settings.disconnectBackup":
     "{agents} użyją modelu zapasowego, jeśli jakiś jest gotowy. Jeśli nie, nie będą działać, dopóki nie zalogujesz się ponownie.",
   "provider.settings.disconnectLocal":

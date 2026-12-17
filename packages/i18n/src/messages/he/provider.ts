@@ -335,6 +335,7 @@ export const messages = {
   "provider.settings.removeUnused": "אף סוכן לא משתמש בחשבון הזה.",
   "provider.settings.removeCredentials": "OpenBot מוחק את ההתחברות של החשבון הזה מהמחשב הזה.",
   "provider.settings.disconnectTitle": "לנתק את {name}?",
+  "provider.settings.disconnectOthers": "שאר החשבונות של {provider} ימתינו עד שתחבר את {provider} שוב.",
   "provider.settings.disconnectBackup":
     "{agents} ישתמשו במודל גיבוי אם יש אחד מוכן. אחרת הם לא יוכלו לפעול עד שתתחבר שוב.",
   "provider.settings.disconnectLocal":

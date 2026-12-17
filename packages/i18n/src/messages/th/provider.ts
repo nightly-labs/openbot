@@ -318,6 +318,7 @@ export const messages = {
   "provider.settings.removeUnused": "ไม่มีเอเจนต์ที่ใช้บัญชีนี้",
   "provider.settings.removeCredentials": "OpenBot จะลบข้อมูลการลงชื่อเข้าใช้ของบัญชีนี้ออกจากคอมพิวเตอร์เครื่องนี้",
   "provider.settings.disconnectTitle": "ยกเลิกการเชื่อมต่อ {name} ไหม",
+  "provider.settings.disconnectOthers": "บัญชี {provider} อื่นจะรอจนกว่าคุณจะเชื่อมต่อ {provider} อีกครั้ง",
   "provider.settings.disconnectBackup":
     "{agents} จะใช้โมเดลสำรองหากมีโมเดลที่พร้อม หากไม่มี จะทำงานไม่ได้จนกว่าคุณจะลงชื่อเข้าใช้อีกครั้ง",
   "provider.settings.disconnectLocal":
