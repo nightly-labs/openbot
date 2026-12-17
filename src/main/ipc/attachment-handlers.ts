@@ -119,7 +119,15 @@ export function attachmentIpcHandlers({
     const resolved =
       file.kind === "shared"
         ? await runCauseEffect(service.resolveSharedFile(file.path))
-        : await runCauseEffect(service.resolveLocalWorkspaceFile(file.agentId, file.path, { exactPath: true }));
+        : await runCauseEffect(
+            service
+              .resolveLocalWorkspaceFile(file.agentId, file.path)
+              .pipe(
+                Effect.flatMap((shown) =>
+                  service.resolveLocalWorkspaceFile(file.agentId, shown.path, { exactPath: true }),
+                ),
+              ),
+          );
     return resolved.path;
   }
 

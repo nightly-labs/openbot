@@ -95,6 +95,7 @@ function EditableSheet(props: {
   const startEdit = async (point: GridPoint, value: string) => {
     const editing = props.editing;
     if (!editing || draft()) return;
+    cancelled = false;
     setEditError(null);
     setActive(point);
     setDraft({ ...point, value, original: null, busy: true });
@@ -114,14 +115,15 @@ function EditableSheet(props: {
   const finishEdit = async () => {
     const current = draft();
     const editing = props.editing;
-    if (!current || current.busy || !editing) return;
-    if (cancelled || current.value === current.original) {
+    if (!current || !editing) return;
+    if (cancelled || (!current.busy && current.value === current.original)) {
       cancelled = false;
       setDraft(null);
       flush();
       focusCell(current);
       return;
     }
+    if (current.busy) return;
     setDraft({ ...current, busy: true });
     try {
       await editing.save(cellRef(current), current.value);

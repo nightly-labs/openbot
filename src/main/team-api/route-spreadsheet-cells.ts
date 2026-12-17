@@ -4,6 +4,7 @@ import {
   SPREADSHEET_CELLS_ROUTES,
 } from "@openbot/contracts/team-protocol/spreadsheet-cells-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { parseEditSpreadsheetCell, parseSpreadsheetCell } from "../ipc/agent-inputs";
 import { editSpreadsheetCell, readSpreadsheetCell, SpreadsheetEditRefused } from "../spreadsheet-cell-editor";
@@ -47,7 +48,11 @@ async function spreadsheetPath(
   requireAgentLevel(context, file.agentId, write ? "chat" : "view");
   const resolved = await runCauseEffect(
     canAdministerServer(context.member.role)
-      ? agents.resolveLocalWorkspaceFile(file.agentId, file.path, { exactPath: true })
+      ? agents
+          .resolveLocalWorkspaceFile(file.agentId, file.path)
+          .pipe(
+            Effect.flatMap((shown) => agents.resolveLocalWorkspaceFile(file.agentId, shown.path, { exactPath: true })),
+          )
       : agents.resolveWorkspaceFile(file.agentId, file.path),
   ).catch(rethrowWorkspacePathError);
   return resolved.path;

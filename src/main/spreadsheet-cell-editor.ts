@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { initWasm, openWorkbook, type WorkbookHandle } from "@betteroffice/xlsx";
 import type { SpreadsheetCellValue } from "@openbot/contracts/ipc";
@@ -72,7 +72,8 @@ async function withWorkbook<T>(path: string, sheet: string, use: (workbook: Work
 async function replaceFile(path: string, bytes: Uint8Array, mode: number) {
   const temporary = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);
   try {
-    await writeFile(temporary, bytes, { mode: mode & 0o777, flag: "wx" });
+    await writeFile(temporary, bytes, { mode: 0o600, flag: "wx" });
+    await chmod(temporary, mode & 0o7777);
     await rename(temporary, path);
   } catch (error) {
     await rm(temporary, { force: true });

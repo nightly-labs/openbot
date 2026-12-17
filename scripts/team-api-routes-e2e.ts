@@ -21614,14 +21614,15 @@ try {
       json: workspaceCell(2, 1),
     });
     check(
-      "spreadsheet cells: a client with no capability gets 400, and the owner reads the formula through the local exact resolver",
+      "spreadsheet cells: a client with no capability gets 400, and the owner finds the file as the preview does, then checks it with the agent's own folder access",
       errorIs(unsupported, 400, sourceText("error.team.spreadsheetCellsUnsupported")) &&
         ownerRead.status === 200 &&
         field(ownerRead.body, "input") === "=SUM(B1:B2)" &&
         field(ownerRead.body, "formula") === true &&
-        callsOf("resolveLocalWorkspaceFile").length === localReads + 1 &&
-        isDeepStrictEqual(callsOf("resolveLocalWorkspaceFile").at(-1), ["agent-ada", "workspace-budget.xlsx", true]),
-      [summary(unsupported), summary(ownerRead)],
+        callsOf("resolveLocalWorkspaceFile").length === localReads + 2 &&
+        isDeepStrictEqual(callsOf("resolveLocalWorkspaceFile").at(-2), ["agent-ada", "workspace-budget.xlsx", false]) &&
+        isDeepStrictEqual(callsOf("resolveLocalWorkspaceFile").at(-1), ["agent-ada", workspaceWorkbookPath, true]),
+      [summary(unsupported), summary(ownerRead), callsOf("resolveLocalWorkspaceFile").slice(-2)],
     );
     const memberEdit = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
       ...use,

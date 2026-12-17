@@ -60,7 +60,7 @@ async function main() {
   try {
     const path = join(folder, "budget.xlsx");
     await writeFile(path, budgetWorkbook());
-    await chmod(path, 0o640);
+    await chmod(path, 0o664);
 
     const formula = await readSpreadsheetCell(path, "Budget", 4, 1);
     evidence.formulaRead = formula;
@@ -75,7 +75,7 @@ async function main() {
     check(checks, "recalculates the formula in B5", /<v>1300<\/v>/u.test(String(evidence.b5)));
     check(checks, "keeps the formula in B5", /<f>SUM\(B3:B4\)<\/f>/u.test(String(evidence.b5)));
     check(checks, "keeps the bold header style", /s="2"/u.test(String(sheetCell(edited, "A2"))));
-    check(checks, "keeps the file mode", ((await stat(path)).mode & 0o777) === 0o640);
+    check(checks, "keeps the file mode", ((await stat(path)).mode & 0o777) === 0o664);
 
     await Promise.all([
       editSpreadsheetCell(path, "Budget", 2, 1, "1100"),
