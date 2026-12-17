@@ -9,7 +9,7 @@ import {
   summarizeRendererProfile,
 } from "./main-loop-profile";
 
-export const RENDERER_PROFILE_START_LONG_TASKS = 2;
+const RENDERER_PROFILE_START_LONG_TASKS = 2;
 const RENDERER_PROFILE_KEEP_LONG_TASKS = 1;
 const RENDERER_PROFILE_START_INTERVAL_MS = 30 * 60_000;
 const RENDERER_PROFILE_SEND_INTERVAL_MS = 6 * 60 * 60_000;

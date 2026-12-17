@@ -134,7 +134,7 @@ function rendererFramePlace(url: string, lineNumber: number, columnNumber: numbe
   return `app:${file}:${position(lineNumber)}:${position(columnNumber)}`;
 }
 
-export function rendererProfileFrameLabel(callFrame: CpuProfileCallFrame): string {
+function rendererProfileFrameLabel(callFrame: CpuProfileCallFrame): string {
   const { functionName, url, lineNumber, columnNumber } = callFrame;
   if (ENGINE_NAMES.has(functionName)) return functionName;
   const place = rendererFramePlace(url, lineNumber, columnNumber ?? 0);
