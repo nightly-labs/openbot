@@ -2012,10 +2012,8 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     return machine.provider === "contabo" ? await this.#contaboKeys() : [];
   }
 
-  async #leasewebState(machine: Vps) {
-    const response = await this.#leaseweb(machine.key, `/${machine.id}`, {}, 60_000);
-    if (!response.ok) throw new Error(`Leaseweb answered ${response.status} for ${machine.host}.`);
-    return z.object({ state: z.string() }).parse(await response.json()).state;
+  #stoppedAtLeaseweb(machine: Vps) {
+    return machine.provider === "leaseweb" && machine.state === LEASEWEB_STOPPED;
   }
 
   async #startLeaseweb(machine: Vps) {
@@ -2026,7 +2024,13 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
   }
 
   async #isStopped(machine: Vps) {
-    return machine.provider === "leaseweb" && (await this.#leasewebState(machine)) === LEASEWEB_STOPPED;
+    if (machine.provider !== "leaseweb") return false;
+    try {
+      return this.#stoppedAtLeaseweb(await this.#vps(machine.id));
+    } catch (error) {
+      logger.warn(`Leaseweb did not give the state of ${machine.host}: ${errorText(error)}`);
+      return false;
+    }
   }
 
   async #failWhenStoppedAgain(machine: Vps, startedAt: number) {
@@ -2036,8 +2040,8 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     );
   }
 
-  async #startStopped(machine: Vps) {
-    if (!(await this.#isStopped(machine))) return;
+  async #startStopped(machine: Vps, stopped: boolean) {
+    if (!stopped) return;
     const startedAt = await this.#startLeaseweb(machine);
     const deadline = startedAt + REINSTALL_WAIT_MS;
     while (Date.now() < deadline) {
@@ -2049,7 +2053,7 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
   }
 
   async #erase(machine: Vps, contaboKeys: number[]) {
-    await this.#startStopped(machine);
+    await this.#startStopped(machine, await this.#isStopped(machine));
     const oldKeys = this.#hostKeys(machine);
     if (oldKeys === "") throw new Error(`${machine.host} does not answer on SSH, so it is not reinstalled.`);
     if (machine.provider === "contabo") {
@@ -2372,11 +2376,12 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     const release = await this.#release();
     for (const id of ids) {
       const machine = await this.#freeMachine(id);
-      if (!this.#apply && (await this.#isStopped(machine))) {
+      const stopped = this.#stoppedAtLeaseweb(machine);
+      if (!this.#apply && stopped) {
         logger.info(`${id} is stopped at Leaseweb. --apply starts it, then reads its state.`);
         continue;
       }
-      if (this.#apply) await this.#startStopped(machine);
+      if (this.#apply) await this.#startStopped(machine, stopped);
       const keyState = this.#machineState(machine);
       const newKeyState =
         keyState === null && !reinstall && this.#apply ? await this.#stateWithNewHostKey(machine) : null;
