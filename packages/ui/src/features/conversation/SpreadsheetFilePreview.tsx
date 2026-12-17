@@ -119,7 +119,7 @@ function EditableSheet(props: {
     }
   };
 
-  const finishEdit = async () => {
+  const finishEdit = async (refocus: boolean) => {
     const current = draft();
     const editing = props.editing;
     if (!current || !editing) return;
@@ -132,7 +132,7 @@ function EditableSheet(props: {
       cancelled = false;
       setDraft(null);
       flush();
-      focusCell(current);
+      if (refocus) focusCell(current);
       return;
     }
     setDraft({ ...current, busy: true });
@@ -145,8 +145,10 @@ function EditableSheet(props: {
       setSaved({ workbook: props.workbook, values });
       setDraft(null);
       flush();
-      refocusAfterReload = true;
-      focusCell(current);
+      if (refocus) {
+        refocusAfterReload = true;
+        focusCell(current);
+      }
     } catch (error) {
       setDraft({ ...current, busy: false });
       setEditError(errorMessage(error, t("preview.spreadsheet.saveCellFailed")));
@@ -185,12 +187,12 @@ function EditableSheet(props: {
   const onDraftKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Enter") {
       event.preventDefault();
-      void finishEdit();
+      void finishEdit(true);
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
       cancelled = true;
-      void finishEdit();
+      void finishEdit(true);
     }
   };
 
@@ -207,7 +209,7 @@ function EditableSheet(props: {
           value={draft()?.value ?? ""}
           onValueChange={(next) => setDraft((current) => (current ? { ...current, value: next } : current))}
           onKeyDown={onDraftKeyDown}
-          onBlur={() => void finishEdit()}
+          onBlur={() => void finishEdit(false)}
           ref={(element: HTMLInputElement) => queueMicrotask(() => element.focus())}
         />
       </Show>

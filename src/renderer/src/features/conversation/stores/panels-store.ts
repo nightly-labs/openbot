@@ -869,7 +869,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     void read.then(
       (preview) => {
         const overLimit = preview.bytes === null && file.preview?.bytes;
-        if (!current() || overLimit || (file.preview && samePreview(preview, file.preview))) {
+        if (!current() || overLimit || (!options.afterEdit && file.preview && samePreview(preview, file.preview))) {
           releaseFilePreviewPage(preview.pageUrl);
           return;
         }
