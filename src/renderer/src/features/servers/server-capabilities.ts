@@ -8,6 +8,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
+import { FOLLOW_UPS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mistral-code-sign-in-v1";
 import { PROVIDER_HOST_SIGN_IN_PROVIDERS } from "@openbot/contracts/team-protocol/provider-host-sign-in-v1";
 import { providerSignInRelayProviders } from "@openbot/contracts/team-protocol/provider-sign-in-relays";
@@ -17,12 +18,17 @@ import { PROVIDERS_V4_SIGN_IN_PROVIDERS } from "@openbot/contracts/team-protocol
 import { PROVIDERS_V8_CAPABILITY } from "@openbot/contracts/team-protocol/providers-v8";
 import { SIGN_IN_RELAY_PROVIDERS } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
 
+export function serverHasFollowUps(server: ServerSummary | undefined): boolean {
+  return !!server && serverSupportsCapability(server, FOLLOW_UPS_CAPABILITY);
+}
+
 export function serverSupportsCapability(
   server: ServerSummary | undefined,
   capability: TeamCurrentCapability,
 ): boolean {
   if (
-    (capability === "remote-desktop-setup" ||
+    (capability === "follow-ups-v1" ||
+      capability === "remote-desktop-setup" ||
       capability === "channel-chats-v1" ||
       capability === "channel-delete-v1" ||
       capability === "channel-attention-v1" ||

@@ -20,6 +20,7 @@ import {
   type CustomServerCheckoutResult,
   parseCustomServerCheckoutResult,
 } from "@openbot/contracts/custom-server-plans";
+import { decodeFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import {
   type HostedServerCatalog,
   type HostedServerList,
@@ -396,6 +397,7 @@ function decodeCentralAuthUser(value: unknown): CentralAuthUser {
     name: nullableString(user, "name"),
     avatarUrl: nullableString(user, "avatarUrl"),
     ...optionalAnalyticsEnabled(user),
+    ...decodeFollowUpPreferences(user.followUpPreferences),
     ...optionalChatColor(user),
   };
 }
@@ -603,6 +605,10 @@ export function decodeNotificationOpenedEvent(value: unknown): NotificationOpene
     threadId: nullableString(opened, "threadId"),
     ...(opened.channelId === undefined ? {} : { channelId: requiredString(opened, "channelId") }),
   };
+}
+
+export function decodeFollowUpsOpenedEvent(value: unknown): { serverId: string } {
+  return { serverId: requiredString(decodeRecord(value, "opened follow-up notification"), "serverId") };
 }
 
 export function decodeWorkflowNotificationOpenedEvent(value: unknown): WorkflowNotificationOpenedEvent {

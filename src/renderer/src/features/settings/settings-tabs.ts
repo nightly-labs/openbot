@@ -15,6 +15,7 @@ import {
   Server,
   Settings,
   Smartphone,
+  Sparkles,
   UserRound,
 } from "@openbot/ui";
 import { SHORTCUT_COMMANDS, SHORTCUT_TITLES } from "@openbot/ui/features/settings/keyboard-shortcuts";
@@ -24,6 +25,7 @@ export type SettingsTab =
   | "general"
   | "appearance"
   | "app-behavior"
+  | "proactivity"
   | "notifications"
   | "voice"
   | "keyboard"
@@ -40,6 +42,7 @@ export type SettingsTab =
 type SettingsRow = {
   titleKey: AppTextKey;
   descriptionKey?: AppTextKey;
+  searchKeys?: readonly AppTextKey[];
   macOS?: boolean;
   windows?: boolean;
 };
@@ -56,6 +59,7 @@ type SettingsNavItem = {
   descriptionKey: AppTextKey;
   icon: typeof Settings;
   group?: AppTextKey;
+  searchKeys?: readonly AppTextKey[];
   rows: ReadonlyArray<SettingsRow>;
 };
 
@@ -101,6 +105,29 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
       { titleKey: "settings.backgroundBlur.title", descriptionKey: "settings.backgroundBlur.description" },
       { titleKey: "settings.movingFaces.title", descriptionKey: "settings.movingFaces.description" },
       { titleKey: "settings.startupAnimation.title", descriptionKey: "settings.startupAnimation.description" },
+    ],
+  },
+  {
+    value: "proactivity",
+    titleKey: "followUps.title",
+    descriptionKey: "followUps.intro",
+    icon: Sparkles,
+    searchKeys: [
+      "followUps.reminders",
+      "followUps.topics",
+      "followUps.commitment",
+      "followUps.waiting",
+      "followUps.goal",
+      "followUps.idea",
+    ],
+    rows: [
+      {
+        titleKey: "server.rail.label",
+        searchKeys: ["followUps.personal", "followUps.allServers", "followUps.include"],
+      },
+      { titleKey: "followUps.data", searchKeys: ["followUps.forget"] },
+      { titleKey: "followUps.list" },
+      { titleKey: "followUps.sources", searchKeys: ["followUps.email", "followUps.github"] },
     ],
   },
   {
@@ -291,9 +318,10 @@ export function navItem(tab: SettingsTab): SettingsNavItem {
 
 export function settingsTabShown(
   tab: SettingsTab,
-  window: { platform: AppInfo["platform"] | undefined; chatWindow: boolean },
+  window: { platform: AppInfo["platform"] | undefined; chatWindow: boolean; proactivity?: boolean },
 ): boolean {
   if (tab === "hosted-servers") return false;
+  if (tab === "proactivity") return window.proactivity === true;
   if (tab === "dynamic-island") return dynamicIslandSettingsShown(window.platform, window.chatWindow);
   if (tab === "agent-dock") return window.platform !== undefined && !window.chatWindow;
   return true;

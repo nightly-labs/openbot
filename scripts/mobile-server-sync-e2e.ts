@@ -5,7 +5,13 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { CHANNEL_CHATS_CAPABILITY, type ConversationMessage, type ConversationPage } from "@openbot/contracts/ipc";
+import { defaultFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
+import {
+  type AgentEvent,
+  CHANNEL_CHATS_CAPABILITY,
+  type ConversationMessage,
+  type ConversationPage,
+} from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
@@ -16,6 +22,11 @@ import {
 } from "@openbot/contracts/team-protocol";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { encodeTeamCapabilitiesV10 } from "@openbot/contracts/team-protocol/current";
+import {
+  FOLLOW_UPS_CAPABILITY,
+  type FollowUpsEvent,
+  followUpsEvent,
+} from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { AGENTS_SYNC_COLLECTION, CHANNELS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
 import {
   AGENT_MESSAGES_SYNC_LOG,
@@ -30,8 +41,17 @@ import {
 } from "@openbot/contracts/team-protocol/sync-v1";
 import { TEAM_ABSENT_CAPABILITIES_HEADER, TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { WORKFLOWS_ROUTES } from "@openbot/contracts/team-protocol/workflows-v1";
+import {
+  requestFollowUpServer,
+  requestFollowUpStatus,
+  requestFollowUps,
+  withFollowUpTopic,
+} from "@openbot/team-client/follow-ups";
+import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
+import { QueryClient } from "@tanstack/react-query";
 import { plugin } from "bun";
 import { Effect } from "effect";
+import { type QueryScope, queryKeys } from "../apps/mobile/src/features/workspace/model/query-keys";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -52,7 +72,7 @@ const HOST_VERSION = "0.0.0-e2e";
 const OWNER = { username: "owner-user", password: "owner-password-123" };
 const SERVER = "mobile-server-sync-e2e";
 const STEP_DEADLINE_MS = 30_000;
-const CAPABILITIES = [CHANNEL_CHATS_CAPABILITY];
+const CAPABILITIES = [CHANNEL_CHATS_CAPABILITY, FOLLOW_UPS_CAPABILITY];
 const SYNC_CAPABILITIES = [...CAPABILITIES, SYNC_CAPABILITY];
 const BASE_TIME = Date.UTC(2026, 11, 1, 10, 0, 0);
 const BULK_MESSAGES = 100;
@@ -479,7 +499,21 @@ try {
   const agent = await runCauseEffect(
     agentStore.createAgent({ name: "Visible", description: "", avatarSeed: "visible", avatarHue: null }),
   );
-  const service = new AgentService({ store: agentStore, mailbox, browser: agentBrowser, sidebarLayout: sidebar });
+  const service = new AgentService({
+    store: agentStore,
+    mailbox,
+    browser: agentBrowser,
+    sidebarLayout: sidebar,
+    followUpSources: {
+      active: () => true,
+      canChat: (_member, id) => id === agent.id,
+      canUseConnectors: () => false,
+      mailboxes: () => [],
+      githubAvailable: () => false,
+      readMail: unused,
+      readPull: unused,
+    },
+  });
   agents = service;
   server = new TeamApiServer({
     store: team,
@@ -495,6 +529,92 @@ try {
   });
   port = await Effect.runPromise(server.start());
   const token = await login();
+  await step("Personal follow-ups only refresh the matching account and server on the phone", async () => {
+    const {
+      syncEventQueries,
+    }: { syncEventQueries: (client: QueryClient, scope: QueryScope, serverId: string, event: AgentEvent) => void } =
+      await import(pathToFileURL(join(MOBILE_SRC, "features/workspace/model/team-events.ts")).href);
+    const client = new QueryClient();
+    const scope: QueryScope = ["http://localhost", "member", 1];
+    const otherScope: QueryScope = [scope[0], "other", 2];
+    const keys = (account: QueryScope, id: string) => [...queryKeys.followUpsReady(account, id), 0];
+    const request: TeamApiRequest = async (method, path, decode, body) => {
+      const response = await call(method, path, { token, body });
+      assert.equal(response.status, 200);
+      return decode(response.body);
+    };
+    const socket = await openSocket(token);
+    const changed = deferred<FollowUpsEvent>();
+    try {
+      socket.addEventListener("message", (message) => {
+        const event = followUpsEvent(JSON.parse(String(message.data)));
+        if (event) changed.resolve(event);
+      });
+      const selection = await requestFollowUpServer(request);
+      const old = await requestFollowUps(request);
+      assert.deepEqual(selection, { revision: old.revision, included: true, preferences: null });
+      assert.equal(old.settings.enabled, true);
+      for (const [account, id] of [
+        [scope, SERVER],
+        [scope, "inactive"],
+        [otherScope, SERVER],
+      ] as const) {
+        client.setQueryData(keys(account, id), true);
+        client.setQueryData(queryKeys.followUps(account, id), old);
+        client.setQueryData(queryKeys.followUpServer(account, id), selection);
+      }
+      const preferences = { ...defaultFollowUpPreferences("Europe/Paris"), revision: 1, enabled: false };
+      assert.equal(await requestFollowUpStatus(request, preferences), false);
+      const event = await changed.promise;
+      assert.deepEqual(event, { type: "follow-ups-changed", alert: false, ready: false });
+      syncEventQueries(client, scope, SERVER, event);
+      assert.equal(client.getQueryData(keys(scope, SERVER)), false);
+      assert.equal(client.getQueryState(queryKeys.followUps(scope, SERVER))?.isInvalidated, true);
+      assert.equal(client.getQueryState(queryKeys.followUpServer(scope, SERVER))?.isInvalidated, true);
+      syncEventQueries(client, scope, SERVER, { type: "agent-access-changed", revision: 1 });
+      assert.equal(client.getQueryData(queryKeys.followUps(scope, SERVER)), undefined);
+      assert.equal(client.getQueryData(queryKeys.followUpServer(scope, SERVER)), undefined);
+      assert.equal(client.getQueryData(keys(scope, SERVER)), undefined);
+      for (const [account, id] of [
+        [scope, "inactive"],
+        [otherScope, SERVER],
+      ] as const) {
+        assert.equal(client.getQueryData(keys(account, id)), true);
+        assert.equal(client.getQueryState(queryKeys.followUps(account, id))?.isInvalidated, false);
+        assert.equal(client.getQueryState(queryKeys.followUpServer(account, id))?.isInvalidated, false);
+      }
+      const latest = await requestFollowUps(request);
+      assert.deepEqual(latest.preferences, preferences);
+      assert.equal(latest.settings.enabled, false);
+      const single = { ...withFollowUpTopic(preferences, "goal", true), revision: 2 };
+      await requestFollowUpStatus(request, single);
+      await requestFollowUpStatus(request, preferences);
+      const resumed = await requestFollowUps(request);
+      assert.deepEqual(resumed.settings.topics, ["goal"]);
+      assert.equal(resumed.settings.enabled, true);
+      const paused = { ...withFollowUpTopic(single, "goal", false), revision: 3 };
+      await requestFollowUpStatus(request, paused);
+      const last = await requestFollowUps(request);
+      assert.equal(last.settings.enabled, false);
+      assert.deepEqual(last.settings.topics, ["goal"]);
+      await requestFollowUpStatus(request, { ...paused, revision: 4, enabled: true });
+      const final = await requestFollowUps(request);
+      assert.equal(final.settings.enabled, true);
+      assert.deepEqual(final.settings.topics, ["goal"]);
+      const excluded = await requestFollowUpServer(request, { revision: final.revision, included: false });
+      assert.equal(excluded.included, false);
+      assert.equal((await requestFollowUps(request)).settings.enabled, false);
+      assert.equal(
+        (await requestFollowUpServer(request, { revision: excluded.revision, included: true })).included,
+        true,
+      );
+      assert.deepEqual((await requestFollowUps(request)).settings, final.settings);
+      return { ready: event.ready, privateEvent: true, changedServers: 1, selectionRestored: true };
+    } finally {
+      socket.close();
+      client.clear();
+    }
+  });
 
   const writeAgentMessages = (changedMessages: ConversationMessage[]) => {
     const threadId = agentStore.ensureThreadIdNow(agent.id);

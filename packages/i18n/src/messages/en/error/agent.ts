@@ -1,6 +1,9 @@
 import { defineMessages } from "../../../message";
 
 export const messages = defineMessages("error.agent", {
+  "error.agent.followUpsChange": "Could not change Proactivity. Check your access and try again.",
+  "error.agent.followUpsStale": "Proactivity changed on another device. Load it again.",
+  "error.agent.followUpsRead": "Could not load Proactivity.",
   "error.agent.historyUnavailable":
     "History is unavailable for this request. Read recent history again, or use channel_history for channel work.",
   "error.agent.historyArgumentsInvalid":

@@ -1,4 +1,5 @@
 import type { AttachmentSupport } from "@openbot/contracts/attachment-files";
+import type { FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import type { GoogleAppsLimitUpdate, GoogleAppsUsage } from "@openbot/contracts/google-apps-usage";
 import type {
   AddAgentFolderInput,
@@ -239,6 +240,12 @@ import type {
 } from "@openbot/contracts/ipc-events";
 import type { AgentUsageLimits } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import type { AttentionQueueSnapshot } from "@openbot/contracts/team-protocol/attention-queue-v1";
+import type {
+  FollowUpChange,
+  FollowUpInclusion,
+  FollowUpServerStatus,
+  FollowUpSnapshot,
+} from "@openbot/contracts/team-protocol/follow-ups-v1";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { LiveVoiceSessionResponse, LiveVoiceStartRequest } from "@openbot/contracts/team-protocol/live-voice-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
@@ -848,6 +855,7 @@ export interface MobileWorkspaceContextValue {
   canSearchFiles: (serverId: string) => boolean;
   searchFiles: (query: string, serverId: string, cursor?: string) => Promise<ConversationFileSearchPage>;
   canUseTasks: (serverId: string) => boolean;
+  canUseFollowUps: (serverId: string) => boolean;
   canUseAttentionQueue: (serverId: string) => boolean;
   canRunQueuedMessageAsTask: (serverId: string) => boolean;
   canEditThreads: (serverId: string) => boolean;
@@ -893,6 +901,9 @@ export interface MobileWorkspaceContextValue {
   runWorkflowGitHubLastEvent: (input: WorkflowTriggerInput, serverId: string) => Promise<WorkflowRunDetail>;
   keepWorkflowPicture: (draftId: string, serverId: string) => Promise<{ fileId: string }>;
   loadAgentTasks: (agentId: string, serverId: string) => Promise<AgentTasksSnapshot>;
+  followUpStatus: (serverId: string, preferences: FollowUpPreferences | null) => Promise<boolean>;
+  followUpServer: (serverId: string, change: FollowUpInclusion | null) => Promise<FollowUpServerStatus>;
+  followUps: (serverId: string, change?: FollowUpChange) => Promise<FollowUpSnapshot>;
   loadAttentionQueue: (serverId: string) => Promise<AttentionQueueSnapshot>;
   loadAgentTaskConversation: (
     input: AgentTaskInput,
@@ -1003,6 +1014,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canInstallAgentTemplate"
   | "canSearchFiles"
   | "canUseTasks"
+  | "canUseFollowUps"
   | "canUseAttentionQueue"
   | "canRunQueuedMessageAsTask"
   | "canEditThreads"

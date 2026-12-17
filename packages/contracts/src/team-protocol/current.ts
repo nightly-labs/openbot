@@ -148,6 +148,7 @@ import {
 import { EVENTS_CAPABILITY } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "./feedback-withdraw-v1";
 import { FOCUS_USE_CAPABILITY } from "./focus-use-v1";
+import { FOLLOW_UPS_CAPABILITY } from "./follow-ups-v1";
 import { FRAME_DEFLATE_CAPABILITY } from "./frame-deflate-v1";
 import { GEMINI_LIVE_VOICE_CAPABILITY } from "./gemini-live-voice-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "./github-skills-v1";
@@ -1088,6 +1089,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [VOICE_MESSAGE_AUDIO_CAPABILITY, V10],
   [ROUTINE_CALENDAR_CAPABILITY, V10],
   [MEMBER_MESSAGE_STATS_CAPABILITY, V10],
+  [FOLLOW_UPS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

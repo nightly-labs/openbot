@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "修复 {pull} 的检查",
+  "status.agent.followUpsFailedReason": "最新提交的 GitHub 检查失败。",
   "status.agent.mcpToolApproval": "使用 {app} 应用：{tool}",
   "status.agent.claudeWriteOutside": "写入 {path}，它位于助手的工作区、共享文件夹和临时文件夹之外。",
   "status.agent.contextCleared": "上下文已清除。新的聊天从这里开始。",

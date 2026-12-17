@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "Kan de proactiviteit niet wijzigen. Controleer je toegang en probeer het opnieuw.",
+  "error.agent.followUpsStale": "De proactiviteit is gewijzigd op een ander apparaat. Laad de gegevens opnieuw.",
+  "error.agent.followUpsRead": "Kan de proactiviteit niet laden.",
   "error.agent.historyUnavailable":
     "De geschiedenis is niet beschikbaar voor dit verzoek. Lees de recente geschiedenis opnieuw, of gebruik channel_history voor werk in een kanaal.",
   "error.agent.historyArgumentsInvalid":

@@ -304,6 +304,7 @@ import {
   EMAIL_TEMPLATES_CAPABILITY,
 } from "@openbot/contracts/team-protocol/email-v1";
 import { FOCUS_USE_INTERVAL_MS } from "@openbot/contracts/team-protocol/focus-use-v1";
+import { FOLLOW_UPS_CAPABILITY, type FollowUpsEvent } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { GEMINI_LIVE_VOICE_CAPABILITY } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "@openbot/contracts/team-protocol/github-skills-v1";
 import { GOOGLE_APPS_USAGE_CAPABILITY } from "@openbot/contracts/team-protocol/google-apps-usage-v1";
@@ -624,6 +625,7 @@ import { routeEvents } from "./team-api/route-events";
 import { routeFeedbackWithdraw } from "./team-api/route-feedback-withdraw";
 import { routeFiles } from "./team-api/route-files";
 import { routeFocusUse } from "./team-api/route-focus-use";
+import { routeFollowUps } from "./team-api/route-follow-ups";
 import { geminiLiveVoiceWireEvent, routeGeminiLiveVoice } from "./team-api/route-gemini-live-voice";
 import { routeGithubSkills } from "./team-api/route-github-skills";
 import { routeGoogleAppsUsage } from "./team-api/route-google-apps-usage";
@@ -916,6 +918,7 @@ export class TeamApiServer {
   readonly #geminiLiveSessions = new TeamLiveVoiceSessions();
   #stopNotificationLevelsListener: (() => void) | null = null;
   #stopSidebarPinsListener: (() => void) | null = null;
+  #stopFollowUpsListener: (() => void) | null = null;
   #stopNotificationRulesListener: (() => void) | null = null;
   #localTypingAgentId: string | null = null;
   readonly #workflowPresence: WorkflowPresenceRelay<EventClientState | "local">;
@@ -1084,6 +1087,8 @@ export class TeamApiServer {
       this.#options.agentNotificationLevels?.subscribe((memberId) => this.#sendNotificationLevels(memberId)) ?? null;
     this.#stopSidebarPinsListener =
       this.#options.sidebarPins?.subscribe((memberId) => this.#sendSidebarPins(memberId)) ?? null;
+    this.#stopFollowUpsListener =
+      this.#options.agents.followUps?.subscribe((memberId, event) => this.#sendFollowUps(memberId, event)) ?? null;
     this.#stopNotificationRulesListener =
       this.#options.notificationRules?.subscribe((memberId) => this.#sendNotificationRules(memberId)) ?? null;
     this.#heartbeat = setInterval(() => {
@@ -1122,6 +1127,8 @@ export class TeamApiServer {
     this.#stopNotificationLevelsListener = null;
     this.#stopSidebarPinsListener?.();
     this.#stopSidebarPinsListener = null;
+    this.#stopFollowUpsListener?.();
+    this.#stopFollowUpsListener = null;
     this.#stopNotificationRulesListener?.();
     this.#stopNotificationRulesListener = null;
     yield* Scope.close(this.#legacyConversationScope, Exit.void);
@@ -1422,6 +1429,18 @@ export class TeamApiServer {
         JSON.stringify({ type: "agent-notification-levels-changed", ...levels.snapshot(memberId, hidden) }),
         UNCOMPRESSED_EVENT_SEND,
       );
+    }
+  }
+
+  #sendFollowUps(memberId: string, event: FollowUpsEvent): void {
+    for (const [client, connection] of this.#eventClients) {
+      if (
+        connection.memberId !== memberId ||
+        !connection.capabilities.has(FOLLOW_UPS_CAPABILITY) ||
+        client.readyState !== webSockets.WebSocket.OPEN
+      )
+        continue;
+      client.send(JSON.stringify(event), UNCOMPRESSED_EVENT_SEND);
     }
   }
 
@@ -1975,6 +1994,7 @@ export class TeamApiServer {
       )
         return;
       if ((await routePendingPrompts(context, this.#options.agents, hidden)) === "handled") return;
+      if ((await routeFollowUps(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routeAttentionQueue(context, this.#options.agents, hidden)) === "handled") return;
       if ((await routePhoneFeedback(context, this.#options.agents)) === "handled") return;
       if ((await routeMessagePins(context, this.#options.agents, this.#options.agentTasks, hidden)) === "handled")
@@ -3797,6 +3817,7 @@ export class TeamApiServer {
   }
 
   agentAccessChanged(): void {
+    this.#options.agents.followUps?.reconcile();
     const serverId = this.#options.store.getIdentity()?.serverId;
     if (!this.#options.agentAccess || !serverId) return;
     const revision = this.#options.agentAccess.get(serverId).revision;
@@ -4181,6 +4202,7 @@ export class TeamApiServer {
           return this.#options.agentNotificationLevels !== undefined;
         if (capability === SIDEBAR_PINS_CAPABILITY || capability === SIDEBAR_FOLDER_PINS_CAPABILITY)
           return this.#options.sidebarPins !== undefined;
+        if (capability === FOLLOW_UPS_CAPABILITY) return this.#options.agents.followUps !== undefined;
         if (capability === NOTIFICATION_RULES_CAPABILITY) return this.#options.notificationRules !== undefined;
         if (capability === WATCH_RELAY_TEAM_CAPABILITY) return this.#options.watchRelay?.available() === true;
         if (capability === PLUGIN_CATALOG_CAPABILITY) return this.#options.pluginCatalogLoaded?.() === true;

@@ -52,6 +52,7 @@ import {
   type FailedTurnEvidence,
   type MailboxStore,
   MESSAGING_LANE,
+  type ReminderReference,
   type UsageLimitContinuation,
 } from "../mailbox-store";
 import type { ModelTextMask } from "../mcp-redaction";
@@ -366,6 +367,8 @@ export interface TurnHooks {
   taskBackgroundLost(taskId: string): void;
   taskReporting(taskId: string): boolean;
   taskFailed(taskId: string, message: string): void;
+  followUpMessages(agentId: string, messages: readonly ConversationMessage[]): void;
+  reminderFailed(ref: ReminderReference): void;
   conversationTurnEnded(
     agentId: string,
     sideThreadId: string | null,
@@ -4068,8 +4071,13 @@ export class TurnLifecycle {
         !answerText?.trim() &&
         deliveries.length > 0 &&
         deliveries.every(({ delivery }) => delivery.sender.kind === "user");
+      const failedReminder =
+        userTurnFailed && deliveries.length === 1 && deliveries[0]
+          ? this.#mailbox.reminderReference(deliveries[0].delivery.id)
+          : undefined;
+      if (failedReminder) this.#hooks.reminderFailed(failedReminder);
       const failedProvider = provider ?? this.#store.get(agentId)?.provider;
-      if (userTurnFailed && !signInExpired && failedProvider !== undefined)
+      if (userTurnFailed && !failedReminder && !signInExpired && failedProvider !== undefined)
         snapshot.messages.push(
           turnFailureNotice(
             turnId,
@@ -4112,11 +4120,11 @@ export class TurnLifecycle {
         turnId,
         status: outcome,
         origin: deliveries[0]?.delivery.sender.kind ?? "unknown",
-        ...(quiet ? { quiet: true as const } : {}),
+        ...(quiet || failedReminder ? { quiet: true as const } : {}),
         ...(continuation ? { continues: true as const } : {}),
         ...(answersUser ? { answersUser: true as const } : {}),
       });
-      if (
+      const directChat =
         outcome === "completed" &&
         ownLane &&
         !quiet &&
@@ -4126,9 +4134,15 @@ export class TurnLifecycle {
         !routineSession &&
         deliveries.length > 0 &&
         deliveries.every(({ delivery }) => delivery.sender.kind === "user") &&
-        !this.#hooks.inMessagingLane(agentId, publicThreadId) &&
-        this.#promptSuggestions.offer(threadId, { agentId, publicThreadId, turnId })
-      ) {
+        !this.#hooks.inMessagingLane(agentId, publicThreadId);
+      if (directChat) {
+        const ids = new Set(deliveries.map(({ delivery }) => delivery.id));
+        this.#hooks.followUpMessages(
+          agentId,
+          snapshot.messages.filter((message) => ids.has(message.id)),
+        );
+      }
+      if (directChat && this.#promptSuggestions.offer(threadId, { agentId, publicThreadId, turnId })) {
         if (running?.client.provider === "codex")
           Effect.runFork(
             this.#promptSuggestions

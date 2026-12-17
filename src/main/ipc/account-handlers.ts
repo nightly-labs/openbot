@@ -5,6 +5,7 @@ import {
   isExtensionSignInChoice,
   isExtensionSignInRequestId,
 } from "@openbot/contracts/extension-sign-in";
+import { isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { LOCAL_SERVER_ID, type TestCompanySignInInput } from "@openbot/contracts/ipc";
 import type { MobileConnectHostBinding } from "@openbot/contracts/mobile-connect";
@@ -63,6 +64,13 @@ export function accountIpcHandlers({
       ),
       updateName: payloadHandler(parseProfileName, (name) => runCauseEffect(centralAuth.updateName(name))),
       updateAvatar: payloadHandler(parseAvatarImage, (parsed) => runCauseEffect(centralAuth.updateAvatar(parsed))),
+      updateFollowUpPreferences: payloadHandler(
+        (value) => {
+          if (!isFollowUpPreferences(value)) throw new Error(sourceText("error.agent.followUpsChange"));
+          return value;
+        },
+        (preferences) => runCauseEffect(centralAuth.updateFollowUpPreferences(preferences)),
+      ),
       updateChatColor: payloadHandler(parseChatColor, (chatColor) =>
         runCauseEffect(centralAuth.updateChatColor(chatColor)),
       ),

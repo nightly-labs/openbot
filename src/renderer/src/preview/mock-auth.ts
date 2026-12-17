@@ -125,6 +125,15 @@ export function createMockAuth(options: MockAuthOptions, { emit }: MockRuntime) 
       emitAuthState(authState);
       return clone(authState);
     },
+    updateFollowUpPreferences: async (preferences) => {
+      if (authState.status !== "signed_in") return clone(authState);
+      authState = {
+        ...authState,
+        user: { ...authState.user, followUpPreferences: { ...preferences, revision: preferences.revision + 1 } },
+      };
+      emitAuthState(authState);
+      return clone(authState);
+    },
     updateChatColor: async (chatColor) => {
       if (authState.status !== "signed_in") return clone(authState);
       authState = { ...authState, user: { ...authState.user, chatColor } };

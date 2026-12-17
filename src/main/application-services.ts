@@ -30,6 +30,7 @@ import type {
   VoiceStreamTranscript,
 } from "@openbot/contracts/ipc";
 import {
+  agentAccessRank,
   agentBrowserProfile,
   agentOpenBotMemoryActive,
   type ChannelCommand,
@@ -2871,6 +2872,23 @@ export async function createApplicationServices({
     sharedInstructions: () => serverSharedInstructions.get(),
     timezone: () => serverTimezone.effective(),
     chosenTimezone: () => serverTimezone.get().timezone,
+    followUpSources: {
+      canStart: (memberId) => memberId === host.channelActor().id,
+      memberAccountId: (memberId) => teamStore.getMemberAccountId(memberId),
+      active: (memberId) => {
+        if (memberId === host.channelActor().id) return true;
+        const member = teamStore.configured ? teamStore.getMember(memberId) : null;
+        return !!member && !member.disabled;
+      },
+      canChat: (memberId, agentId) =>
+        agentAccessRank(host.channelPersonAgentLevel(memberId, agentId)) >= agentAccessRank("chat"),
+      soleViewer: (memberId, agentId) => host.agentChatSoleViewer(memberId, agentId),
+      canUseConnectors: (memberId) => host.personCanAdminister(memberId),
+      mailboxes: () => emailHandle?.followUpMailboxes() ?? null,
+      readMail: (ref) => emailHandle?.checkFollowUp(ref) ?? Effect.fail("unavailable"),
+      githubAvailable: () => githubConnector.status().state === "connected",
+      readPull: (repo, number) => githubRest.checkPull(repo, number),
+    },
     extraRoutineSources: () => (workflowTriggers ? [workflowTriggers] : []),
     channelPersonAgentLevel: (personId, agentId) => host.channelPersonAgentLevel(personId, agentId),
     channelRemotePerson: (personId) => host.channelPersonIsRemote(personId),
@@ -3214,6 +3232,7 @@ export async function createApplicationServices({
     directory: app.getPath("userData"),
     cipher: secretCipher,
     onChanged: () => service.notifyEmailChanged(),
+    onMailboxRemoved: (accountId) => service.followUps.removeMailbox(accountId),
     onTemplatesChanged: () => service.notifyEmailTemplatesChanged(),
     onSyncChanged: (accounts) => service.notifyEmailSyncChanged(accounts),
     generateText: (request) =>
@@ -3249,8 +3268,10 @@ export async function createApplicationServices({
       );
   });
   email.setArrivalListener({
-    wants: (accountId) => workflowsOpen && workflowRuntime.wantsEmail(accountId),
+    wants: (accountId) =>
+      (workflowsOpen && workflowRuntime.wantsEmail(accountId)) || service.followUps.wantsMail(accountId),
     arrived: (arrivals) => {
+      service.followUps.arrived(arrivals);
       Effect.runFork(Effect.forEach(arrivals, receiveEmailArrival, { discard: true }));
     },
   });
@@ -3315,6 +3336,7 @@ export async function createApplicationServices({
     openLink,
   });
   githubConnector.onAgentAccessChanged(() => {
+    service.followUps.reconcile();
     void runCauseEffect(service.notifyGitHubConnectorChanged()).catch((error) =>
       logger.warn("Provider tools did not refresh.", toLogValue(error)),
     );

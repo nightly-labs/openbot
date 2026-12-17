@@ -12,12 +12,14 @@ import MessagesSquare from "lucide-react-native/icons/messages-square";
 import Mic from "lucide-react-native/icons/mic";
 import Palette from "lucide-react-native/icons/palette";
 import Shield from "lucide-react-native/icons/shield";
+import Sparkles from "lucide-react-native/icons/sparkles";
 import SquareMenu from "lucide-react-native/icons/square-menu";
 import Vibrate from "lucide-react-native/icons/vibrate";
 import WandSparkles from "lucide-react-native/icons/wand-sparkles";
 import { useCallback } from "react";
 import { mobileUserName } from "@/features/auth/api/mobile-user-name";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
+import { useFollowUpServers } from "@/features/servers/model/use-follow-ups";
 import { CreditStar } from "@/features/settings/components/credit-star";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
@@ -31,6 +33,7 @@ import { useText } from "@/shared/lib/text";
 const CREDITS_FRESH_MS = 30_000;
 
 export function SettingsScreen() {
+  const followUps = useFollowUpServers().length > 0;
   const { session } = useMobileSession();
   const { t, format } = useText();
   const displayName = session ? mobileUserName(session.user) : t("mobile.settings.home.profile");
@@ -119,6 +122,11 @@ export function SettingsScreen() {
         <SettingsRow leading={<RowIcon icon={Mic} />} onPress={() => router.push("/settings/voice")}>
           <Typography.Paragraph>{t("mobile.settings.voice.title")}</Typography.Paragraph>
         </SettingsRow>
+        {followUps ? (
+          <SettingsRow leading={<RowIcon icon={Sparkles} />} onPress={() => router.push("/settings/proactivity")}>
+            <Typography.Paragraph>{t("followUps.title")}</Typography.Paragraph>
+          </SettingsRow>
+        ) : null}
         <SettingsRow leading={<RowIcon icon={Bell} />} onPress={() => router.push("/settings/notifications")}>
           <Typography.Paragraph>{t("mobile.settings.notifications.title")}</Typography.Paragraph>
         </SettingsRow>

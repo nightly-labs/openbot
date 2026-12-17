@@ -446,6 +446,9 @@ import {
   readUsageReportInWorker,
 } from "./database/usage-report-reader";
 import { reportOriginalFailure } from "./effect-boundary";
+import { type FollowUpModel, followUpComposer, followUpReviewer } from "./follow-ups/review";
+import { FollowUps } from "./follow-ups/service";
+import type { FollowUpSources } from "./follow-ups/sources";
 import { GMAIL_MCP_URL } from "./gmail-drafts";
 import { type HostMemory, lowMemoryStopText } from "./host-memory";
 import type { SignInRegion } from "./kimi-region";
@@ -454,6 +457,7 @@ import {
   KEPT_DRAFT_SWEEP_INTERVAL_MS,
   type MailboxStore,
   MESSAGING_LANE,
+  type ReminderReference,
   type TeammateRequestSender,
 } from "./mailbox-store";
 import { toMcpOperationError } from "./mcp-effects";
@@ -631,6 +635,8 @@ export interface AgentServiceOptions {
   memoryReviewInterval?: () => number;
   timezone?: () => string;
   chosenTimezone?: () => string | null;
+  followUpSources?: FollowUpSources;
+  followUpIdleMs?: number;
   extraRoutineSources?: () => Iterable<RoutineDueSource>;
   channelPersonAgentLevel?: (personId: string, agentId: string) => AgentAccessLevel;
   channelRemotePerson?: (personId: string) => boolean;
@@ -759,6 +765,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #messagePins: MessagePins;
   readonly #tables: AgentTables | null;
   readonly #routines: RoutineScheduler;
+  readonly followUps: FollowUps;
   readonly #routineTimer: RoutineTimer;
   readonly #channelRoutines: ChannelRoutineScheduler;
   readonly #channelRequestReturns: ChannelRequestReturns;
@@ -1060,8 +1067,61 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.memoryReviewInterval ? { interval: options.memoryReviewInterval } : {}),
       cursors: new MemoryReviewCursors(join(store.database.userDataPath, "memory-review-cursors.json")),
     });
+    const followUpModel: FollowUpModel = {
+      profileClients: this.#profileClients,
+      models: (agent) =>
+        this.#providers.ensureProvider(agent.provider).pipe(Effect.map(() => this.#agentModels(agent))),
+      createProfileClient: (agent) => this.#providers.createProfileClient(agent.provider, agent.providerAccountId),
+      usageObserver: (agent, model) =>
+        sideSessionUsageObserver("follow-up", store.database.usage, agent.id, agent.provider, model.id),
+      redact: (text) => this.#mcp.redact(text),
+    };
+    const composeFollowUp = followUpComposer(followUpModel);
+    this.followUps = new FollowUps({
+      database: store.database,
+      agents: () => this.listAgents(),
+      timezone: options.chosenTimezone,
+      agent: (id) => store.get(id),
+      sources: options.followUpSources,
+      idleMs: options.followUpIdleMs,
+      review: followUpReviewer(followUpModel),
+      compose: (input) =>
+        composeFollowUp(input).pipe(
+          Effect.tapError((error) =>
+            Effect.sync(() =>
+              logger.warn("Could not write a message for a due reminder.", {
+                reason: typeof error === "string" ? error : error instanceof Error ? error.name : "unknown",
+              }),
+            ),
+          ),
+        ),
+      post: (agentId, message) => {
+        const threadId = store.get(agentId)?.threadId;
+        if (!threadId) return null;
+        this.#appendSystemMessage(agentId, message, "thread.proactive-message");
+        return threadId;
+      },
+      turn: (agentId, ref, current) =>
+        this.#startReminderTurn(agentId, ref, current).pipe(
+          Effect.tapError((error) =>
+            Effect.sync(() =>
+              logger.warn("Could not start a turn for a due reminder.", { agentId, operation: error.operation }),
+            ),
+          ),
+        ),
+      busy: (id) => !!this.#conversation.workingSnapshot(id)?.activeTurnId || !!this.#mailbox.nextQueued(id),
+      chatSenders: (agentId) => this.#mailbox.mainChatSenders(agentId),
+      spare: (id) =>
+        !this.#stopping &&
+        this.#profileClients.hasSpare() &&
+        !this.#conversation.workingSnapshot(id)?.activeTurnId &&
+        !this.#mailbox.nextQueued(id),
+      redact: (text) => this.#mcp.redact(text),
+      arm: () => this.#routineTimer.arm(),
+      failed: () => logger.warn("Could not check follow-ups."),
+    });
     this.#routineTimer = new RoutineTimer(
-      () => [this.#routines, this.#channelRoutines, ...(options.extraRoutineSources?.() ?? [])],
+      () => [this.#routines, this.#channelRoutines, this.followUps, ...(options.extraRoutineSources?.() ?? [])],
       () => this.#initialized && !this.#stopping,
       (code, error) => this.#emitError(code, error),
       this.#forkRoutineRun,
@@ -2198,6 +2258,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         sendsVoiceAudio: (provider) => this.#sendsVoiceAudio?.(provider) === true,
         sharedComputers: (memberId) => this.#sharedComputers(memberId),
         closedQuestions: (deliveryId) => this.#closedQuestionNotes.get(deliveryId)?.titles ?? [],
+        chatGuidance: (...args) => this.followUps.chatGuidance(...args),
+        reminderText: (agent, threadId, ref) => this.followUps.reminderText(agent, threadId, ref),
+        reminderFailed: (ref) => this.followUps.reminderFailed(ref),
         isStopping: () => this.#stopping,
         isDeleting: (agentId) => this.#removal.deleting().has(agentId),
         servesModel: (model, provider, configRevision) => this.#endpoints.servesClient(model, provider, configRevision),
@@ -2334,6 +2397,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         sendsVoiceAudio: (provider) => this.#sendsVoiceAudio?.(provider) === true,
         sharedComputers: (memberId) => this.#sharedComputers(memberId),
         closedQuestions: (deliveryId) => this.#closedQuestionNotes.get(deliveryId)?.titles ?? [],
+        chatGuidance: (...args) => this.followUps.chatGuidance(...args),
         turnSession: (turnId) => this.#turn.turnSession(turnId),
         asksUserInTurn: (agentId, threadId, turnId) => this.#attention.asksUserInTurn(agentId, threadId, turnId),
       },
@@ -2391,6 +2455,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#tools.endQuietRoutineRun(turnId);
         },
         closeRoutineSession: (externalThreadId, archive) => this.#threads.closeRoutineThread(externalThreadId, archive),
+        followUpMessages: (agentId, messages) => this.followUps.completed(agentId, messages),
+        reminderFailed: (ref) => this.followUps.reminderFailed(ref),
         conversationTurnEnded: (agentId, sideThreadId, counts, memoryCommitted) =>
           this.#memoryReview.turnEnded(agentId, sideThreadId, counts, memoryCommitted),
         turnStopped: (agentId, taskId, turnId) =>
@@ -5848,6 +5914,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
     this.#emit({ type: "agents-changed", agents: this.listAgents() });
     this.#messagePins.messagesDeleted(agentId);
+    this.followUps.reconcile();
     yield* this.#threads.endThreadContext(target.threadId);
     yield* this.#memoryReview.chatCleared(agentId);
   }, Effect.uninterruptible).bind(this);
@@ -6291,6 +6358,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   deleteAgent(agentId: string): Effect.Effect<void, AgentLifecycleFailed> {
     return Effect.sync(() => this.#planContinuation.cancel(agentId)).pipe(
       Effect.andThen(this.#removal.delete(agentId)),
+      Effect.tap(() => Effect.sync(() => this.followUps.reconcile())),
       Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "deleteAgent", cause: failure.cause })),
       Effect.andThen(this.#removeAgentMemoryApps(agentId)),
     );
@@ -8222,7 +8290,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     access: MessageDeleteAccess,
   ): Effect.Effect<void, MessageDeleteRefused | AgentLifecycleFailed> {
     return this.#messageDeletion.delete(input, access).pipe(
-      Effect.tap(() => Effect.sync(() => this.#messagePins.messagesDeleted(input.agentId))),
+      Effect.tap(() =>
+        Effect.sync(() => {
+          this.#messagePins.messagesDeleted(input.agentId);
+          this.followUps.reconcile();
+        }),
+      ),
       Effect.catchTag("StoredStateFailure", ({ cause }) =>
         Effect.fail(new AgentLifecycleFailed({ operation: "deleteConversationMessage", cause })),
       ),
@@ -8587,6 +8660,40 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       },
     };
   }
+
+  readonly #startReminderTurn = Effect.fn("AgentService.startReminderTurn")(function* (
+    this: AgentService,
+    agentId: string,
+    ref: ReminderReference,
+    current: () => boolean,
+  ) {
+    const agent = this.#store.get(agentId);
+    if (!agent?.threadId || this.#stopping) return false;
+    const validateRecipient = yield* lifecycleStep("prepare reminder delivery", () =>
+      this.#mailbox.prepareDelivery([agentId]),
+    );
+    if (!this.#providers.wakesAfterIdleStop(providerForAgent(agent)))
+      yield* this.#providers
+        .ensureProvider(providerForAgent(agent))
+        .pipe(
+          Effect.mapError(
+            (failure) => new AgentLifecycleFailed({ operation: "ensure reminder provider", cause: failure.cause }),
+          ),
+        );
+    yield* lifecycleStep("validate reminder recipient", validateRecipient);
+    const receipt = yield* this.#mailbox
+      .enqueue({ sender: { kind: "user" }, recipientAgentIds: [agentId], text: "OpenBot", reminder: { ref, current } })
+      .pipe(
+        Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "enqueue reminder", cause: failure.cause })),
+      );
+    if (!receipt.deliveries[0]) return false;
+    const snapshot = this.#conversation.ensureSnapshot(agentId, agent.threadId);
+    this.#mailboxSync.syncMailboxMessages(snapshot);
+    this.#conversation.emitConversation(snapshot);
+    this.#mailboxSync.emitQueue(agentId);
+    this.#drain.scheduleDrain(agentId);
+    return true;
+  }, Effect.uninterruptible).bind(this);
 
   readonly #skipWelcome = Effect.fn("AgentService.skipWelcome")(function* (
     this: AgentService,

@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "Controles van {pull} herstellen",
+  "status.agent.followUpsFailedReason": "Een GitHub-controle is mislukt bij de laatste commit.",
   "status.agent.mcpToolApproval": "De app {app} gebruiken: {tool}",
   "status.agent.claudeWriteOutside":
     "{path} schrijven, buiten de werkruimte van de agent, de gedeelde map en de tijdelijke mappen.",

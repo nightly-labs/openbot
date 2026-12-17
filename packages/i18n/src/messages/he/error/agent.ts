@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "לא ניתן לשנות את הפרואקטיביות. יש לבדוק את הרשאות הגישה ולנסות שוב.",
+  "error.agent.followUpsStale": "הפרואקטיביות השתנתה במכשיר אחר. יש לטעון אותה מחדש.",
+  "error.agent.followUpsRead": "לא ניתן לטעון את הפרואקטיביות.",
   "error.agent.historyUnavailable":
     "ההיסטוריה אינה זמינה לבקשה הזו. יש לקרוא שוב את ההיסטוריה האחרונה, או להשתמש ב-channel_history לעבודה בערוץ.",
   "error.agent.historyArgumentsInvalid":

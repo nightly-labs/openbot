@@ -2,6 +2,7 @@ import { isKnownAgentProvider, providerDisplayName } from "@openbot/contracts/ag
 import type { AppAppearance } from "@openbot/contracts/app-appearance";
 import type { AppLanguage } from "@openbot/contracts/app-language";
 import type { CreditMediaGenerationKind } from "@openbot/contracts/credit-media";
+import type { FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { HOSTED_SERVER_CONTACT_URL } from "@openbot/contracts/hosted-servers";
 import {
   type AddedAgent,
@@ -147,6 +148,7 @@ import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import { channelForThread } from "@openbot/team-client/channel-notifications";
+import { requestFollowUpServer, requestFollowUpStatus, requestFollowUps } from "@openbot/team-client/follow-ups";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import {
   cancelHostUpdate,
@@ -282,6 +284,7 @@ import { matchesShortcut } from "../../keyboard-shortcut-preference";
 import { queuedDeliveriesInOrder } from "../../queue-reconciliation";
 import { backgroundWorkKey } from "../conversation/background-work-key";
 import { dashboardModelPicker } from "../dashboard/dashboard-model-picker";
+import { createFollowUps } from "../follow-ups/FollowUps";
 import "katex/contrib/copy-tex";
 import "../../selection-copy";
 import type { CreationPreference } from "@openbot/ui/features/agents/agent-creation-model";
@@ -551,6 +554,7 @@ type WebWorkspaceProps = {
   accountName?: string | null;
   accountAvatarUrl?: string | null;
   accountChatColor?: AvatarColor | null;
+  followUpPreferences?: FollowUpPreferences | null;
   accountFetch: typeof fetch;
   onSessionCheck: () => Promise<void>;
   accountSessionEnded?: () => boolean;
@@ -1006,6 +1010,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     t,
     format: text.format,
     onOpen: (hostId, agentId) => void openNotified(hostId, agentId),
+    onOpenFollowUps: (hostId) => followUps.openAlert(hostId),
     onOpenChannel: (hostId, channelId) => void openNotifiedChannel(hostId, channelId),
     channelForThread: (hostId, threadId) =>
       hostId === workspace.state.host?.hostId
@@ -1047,10 +1052,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   let notificationFocusNonce = 0;
   const [keyboardFocusRequest, setKeyboardFocusRequest] = createSignal<number | null>(null);
   let keyboardFocusNonce = 0;
+  const [followUpsFocusRequest, setFollowUpsFocusRequest] = createSignal<number | null>(null);
+  let followUpsFocusNonce = 0;
   createEffect(accountSettingsOpen, (open) => {
     if (open) return;
     setNotificationFocusRequest(null);
     setKeyboardFocusRequest(null);
+    setFollowUpsFocusRequest(null);
   });
   function openNotificationSettings(serverId: string): void {
     setNotificationFocusRequest({ serverId, nonce: ++notificationFocusNonce });
@@ -1139,10 +1147,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     void select(agentId);
   }
   async function openMessage(agentId: string, messageId: string) {
+    const hostId = workspace.state.host?.hostId;
     setMobilePane("conversation");
     await workspace.run(async () => {
       await select(agentId);
-      if (workspace.state.selectedId !== agentId) return;
+      if (workspace.state.host?.hostId !== hostId || workspace.state.selectedId !== agentId) return;
       await openSelectedMessage(agentId, messageId);
     });
   }
@@ -3449,6 +3458,59 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       return true;
     },
   });
+  const followUpRequest = (id: string) => {
+    const request = workspace.runtime.followUpRequest?.(id);
+    if (!request) throw new Error(t("webClient.error.connectionUnavailable"));
+    return request;
+  };
+  const followUps = createFollowUps({
+    servers,
+    supported: (server) => !!workspace.runtime.followUpRequest?.(server.id),
+    account: () => ({ id: props.accountId, followUpPreferences: props.followUpPreferences }),
+    save: accountCalls.setFollowUpPreferences,
+    syncPreferences: async (id, preferences) => {
+      await requestFollowUpStatus(followUpRequest(id), preferences);
+    },
+    server: (id, change) => requestFollowUpServer(followUpRequest(id), change),
+    request: (id, change) => requestFollowUps(followUpRequest(id), change),
+    subscribe: (listener) => {
+      const off = workspace.onHostEvent((event) => {
+        const id = workspace.state.host?.hostId;
+        if (!id) return;
+        if (event.type === "follow-ups-changed") listener(id, event);
+        if (event.type === "agent-access-changed") listener(id);
+        if (event.type === "agents-changed") listener(id, event.type);
+      });
+      const others = workspace.onHostNotice((id, event) => {
+        if (event.type === "follow-ups-changed") listener(id, event);
+        if (event.type === "agent-access-changed") listener(id);
+      });
+      const resync = workspace.onHostResync(() => {
+        const id = workspace.state.host?.hostId;
+        if (id) listener(id);
+      });
+      return () => {
+        off();
+        others();
+        resync();
+      };
+    },
+    openMessage: async (id, agentId, messageId) => {
+      if (id !== workspace.state.host?.hostId) {
+        const host = workspace.state.hosts.find((item) => item.hostId === id);
+        if (host) await workspace.connect(host);
+      }
+      if (workspace.state.host?.hostId !== id) throw new Error(t("webClient.error.hostChanged"));
+      if (workspace.state.status !== "online") throw new Error(t("webClient.error.connectionUnavailable"));
+      showAgentsPage();
+      agentThreads()?.tabs.open(agentId, MAIN_THREAD_ID);
+      await openMessage(agentId, messageId);
+    },
+    openSettings: () => {
+      setFollowUpsFocusRequest(++followUpsFocusNonce);
+      openAccountSettings();
+    },
+  });
   const railPage = (): PageRailPage | null => {
     const current = page();
     if (current === "agents") return "agents";
@@ -4325,8 +4387,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         referral={referralCalls}
                         onSignOut={signOut}
                         notifications={notificationSettings}
+                        followUpSettings={followUps.settings()}
                         notificationFocusRequest={notificationFocusRequest()}
                         keyboardFocusRequest={keyboardFocusRequest()}
+                        followUpsFocusRequest={followUpsFocusRequest()}
                         extensionSignInReloadKey={extensionSignInReloadKey()}
                         server={server()}
                         usage={usageCalls}

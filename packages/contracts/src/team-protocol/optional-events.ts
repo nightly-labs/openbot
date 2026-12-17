@@ -30,6 +30,7 @@ import {
   emailSyncEvent,
   emailTemplatesEvent,
 } from "./email-v1";
+import { type FollowUpsEvent, followUpsEvent } from "./follow-ups-v1";
 import { type GeminiLiveVoiceEvent, geminiLiveVoiceEvent } from "./gemini-live-voice-v1";
 import { type HostAppearanceEvent, hostAppearanceEvent } from "./host-appearance-v1";
 import { type HostTurnLimitsEvent, hostTurnLimitsEvent } from "./host-turn-limits-events-v1";
@@ -70,6 +71,7 @@ export type OptionalTeamEvent =
   | AgentHiddenEvent
   | AgentNotificationLevelsEvent
   | NotificationRulesEvent
+  | FollowUpsEvent
   | AgentSessionSettingsEvent
   | AgentVoicesEvent
   | AgentThreadReadsEvent
@@ -132,6 +134,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     agentHiddenEvent(value) ??
     agentNotificationLevelsEvent(value) ??
     notificationRulesEvent(value) ??
+    followUpsEvent(value) ??
     agentSessionSettingsEvent(value) ??
     agentVoicesEvent(value) ??
     chatColorsEvent(value) ??

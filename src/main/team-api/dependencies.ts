@@ -235,6 +235,10 @@ type TeamApiAgentMethods = Pick<
 >;
 
 export type TeamApiAgents = TeamApiAgentMethods & {
+  followUps?: Pick<
+    AgentService["followUps"],
+    "status" | "serverStatus" | "list" | "change" | "subscribe" | "reconcile" | "forget"
+  >;
   on: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
   off: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
 };

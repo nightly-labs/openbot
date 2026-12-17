@@ -1,5 +1,6 @@
 import { ACCOUNT_BOOKMARK_HEADER, isAccountBookmark } from "@openbot/contracts/account-bookmark";
 import type { FirstTouch } from "@openbot/contracts/first-touch";
+import { isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { type AvatarColor, isAvatarColor } from "@openbot/contracts/ipc";
 import type { MobileConnectHostBinding } from "@openbot/contracts/mobile-connect";
 import { type DynamicRecord, isBoolean, isNumber, isString } from "@openbot/contracts/runtime-values";
@@ -142,7 +143,7 @@ export function readChatColor(body: DynamicRecord): AvatarColor | null | undefin
 
 const STRICT_ACCOUNT_PATHS = [
   /^\/v1\/me\/(?:billing|license|credits)(?:\/|$)/u,
-  /^\/v1\/me\/deletion$/u,
+  /^\/v1\/me\/(?:deletion|follow-ups)$/u,
   /\/checkout(?:\/|$)/u,
 ];
 
@@ -587,6 +588,30 @@ export class AuthService {
       if (user.chatColor !== updated.chatColor) {
         yield* dependencies.profileChanged(user.id).pipe(Effect.catch(() => Effect.void));
       }
+      return updated;
+    },
+    (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly updateFollowUpPreferences = Effect.fn("AuthService.updateFollowUpPreferences")(
+    function* (
+      this: AuthService,
+      user: AuthUser,
+      body: DynamicRecord,
+    ): Effect.fn.Return<AuthUser, AuthWorkflowFailure, AuthDependencies> {
+      if (Object.keys(body).length !== 1 || !isFollowUpPreferences(body.preferences))
+        return yield* new AuthServiceError(
+          400,
+          "invalid_follow_up_preferences",
+          sourceText("error.agent.followUpsChange"),
+        );
+      const dependencies = yield* AuthDependencies;
+      const now = dependencies.now();
+      yield* this.#enforceRateLimit(`profile:user:${user.id}`, 20, now);
+      const updated = yield* dependencies.repository.updateUserFollowUpPreferences(user.id, body.preferences, now);
+      if (!updated)
+        return yield* new AuthServiceError(409, "follow_ups_stale", sourceText("error.agent.followUpsStale"));
+      yield* dependencies.profileChanged(user.id).pipe(Effect.catch(() => Effect.void));
       return updated;
     },
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),

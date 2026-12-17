@@ -13,6 +13,10 @@ export default function SettingsLayout() {
   return (
     <Stack screenListeners={sheetBackHaptics} screenOptions={sheetStackOptions(background)}>
       <Stack.Screen name="index" options={{ title: t("mobile.app.route.settings") }} />
+      <Stack.Screen name="proactivity" options={{ title: t("followUps.title") }} />
+      <Stack.Screen name="proactivity-options" options={{ title: t("followUps.data") }} />
+      <Stack.Screen name="proactivity-sources" options={{ title: t("followUps.sources") }} />
+      <Stack.Screen name="proactivity-edit" options={{ title: t("common.edit") }} />
       <Stack.Screen name="profile" options={{ title: t("mobile.app.route.profile") }} />
       <Stack.Screen name="appearance" options={{ title: t("mobile.settings.appearance.title") }} />
       <Stack.Screen name="app-icon" options={{ title: t("mobile.settings.appearance.appIcon") }} />

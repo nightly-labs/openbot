@@ -256,6 +256,9 @@ export const queryKeys = {
     ownerKey,
   ],
   serverTasks: (scope: QueryScope, serverId: string) => ["server-tasks", ...scope, serverId],
+  followUps: (scope: QueryScope, serverId: string) => ["follow-ups", ...scope, serverId],
+  followUpServer: (scope: QueryScope, serverId: string) => ["follow-ups-server", ...scope, serverId],
+  followUpsReady: (scope: QueryScope, serverId: string) => ["follow-ups-ready", ...scope, serverId],
   attentionQueue: (scope: QueryScope, serverId: string) => ["attention-queue", ...scope, serverId],
   agentTasks: (scope: QueryScope, serverId: string, agentId: string) => [
     ...queryKeys.serverTasks(scope, serverId),

@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "Impossible de modifier la proactivité. Vérifiez vos droits d’accès et réessayez.",
+  "error.agent.followUpsStale": "La proactivité a changé sur un autre appareil. Rechargez les données.",
+  "error.agent.followUpsRead": "Impossible de charger la proactivité.",
   "error.agent.historyUnavailable":
     "L’historique n’est pas disponible pour cette demande. Relisez l’historique récent, ou utilisez channel_history pour le travail dans un canal.",
   "error.agent.historyArgumentsInvalid":

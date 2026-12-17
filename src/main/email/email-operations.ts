@@ -40,7 +40,10 @@ import type {
   EmailThreadInput,
 } from "@openbot/contracts/ipc";
 import { EMAIL_ERROR_CODES } from "@openbot/contracts/ipc";
+import type { FollowUpMailbox } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { type Effect, Schema } from "effect";
+import type { MailCheck } from "../../backend/follow-ups/sources";
+import type { FollowUpMail } from "../../backend/follow-ups/store";
 import type { SecretStorageCipher } from "../secret-storage-cipher";
 import type { DictationGenerator } from "./email-dictation";
 import type { EmailArrival } from "./email-watcher";
@@ -103,6 +106,7 @@ export interface EmailServiceOptions {
   cipher: SecretStorageCipher;
   onChanged: () => void;
   onTemplatesChanged: () => void;
+  onMailboxRemoved?: (accountId: string | null) => void;
   onSyncChanged: (accounts: EmailSyncStatus[]) => void;
   generateText: DictationGenerator;
   drafts: EmailDraftFiles;
@@ -129,6 +133,8 @@ export interface EmailWorkflowSend {
 }
 
 export interface EmailService extends EmailOperations {
+  followUpMailboxes(): FollowUpMailbox[] | null;
+  checkFollowUp(ref: FollowUpMail): Effect.Effect<MailCheck, EmailError>;
   setArrivalListener(listener: EmailArrivalListener | null): void;
   readArrival(arrival: EmailArrival): Effect.Effect<EmailArrivalMail | null, EmailError>;
   sendFromWorkflow(input: EmailWorkflowSend): Effect.Effect<EmailSendResult, EmailError>;

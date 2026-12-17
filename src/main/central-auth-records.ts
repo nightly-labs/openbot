@@ -1,4 +1,5 @@
 import { type CustomServerPlan, optionalCustomServerPayment } from "@openbot/contracts/custom-server-plans";
+import { decodeFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { type HostKeyHandover, optionalHostKeyHandovers } from "@openbot/contracts/host-key-handover";
 import { inviteUseCount, isPermanentInvite } from "@openbot/contracts/invite-links";
 import {
@@ -104,6 +105,7 @@ export function decodeCentralAuthUser(value: unknown): CentralAuthUser {
     name,
     avatarUrl,
     analyticsEnabled,
+    ...decodeFollowUpPreferences(record.followUpPreferences),
     ...optionalChatColor(record.chatColor),
   };
 }

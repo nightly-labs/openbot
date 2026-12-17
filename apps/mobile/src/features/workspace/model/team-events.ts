@@ -82,6 +82,24 @@ export function syncEventQueries(
   if (event.type === "queue-changed" || event.type === "queue-invalidated") {
     void applyMobileQueueEvent(queryClient, serverId, event);
   }
+  if (event.type === "agent-access-changed") {
+    void queryClient.resetQueries({ queryKey: queryKeys.followUps(scope, serverId), exact: true });
+    void queryClient.resetQueries({ queryKey: queryKeys.followUpServer(scope, serverId), exact: true });
+    void queryClient.resetQueries({ queryKey: queryKeys.followUpsReady(scope, serverId) });
+  }
+  if (event.type === "follow-ups-changed") {
+    const server = { queryKey: queryKeys.followUpServer(scope, serverId), exact: true };
+    if (!queryClient.getQueryData(server.queryKey) && queryClient.isFetching(server))
+      void queryClient.resetQueries(server);
+    else void queryClient.invalidateQueries(server);
+    const ready = { queryKey: queryKeys.followUpsReady(scope, serverId) };
+    const list = { queryKey: queryKeys.followUps(scope, serverId), exact: true };
+    void queryClient.cancelQueries(ready);
+    queryClient.setQueriesData(ready, event.ready);
+    if (!queryClient.getQueryData(list.queryKey) && queryClient.isFetching(list)) void queryClient.resetQueries(list);
+    else void queryClient.invalidateQueries(list);
+    return;
+  }
   applyTaskEvent(queryClient, scope, serverId, event);
   if (event.type === "runtime-snapshot") void refreshAgentUsageLimits(queryClient, scope, serverId);
   if (event.type === "agent-voices-changed") {
