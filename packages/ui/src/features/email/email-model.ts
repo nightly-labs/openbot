@@ -11,6 +11,7 @@ import {
   type EmailOverview,
   type EmailPictureType,
   type EmailRule,
+  type EmailSecurity,
   type EmailSendInput,
   type EmailSignature,
   type EmailSignatureCardEntry,
@@ -31,6 +32,22 @@ import {
   isEmailDomain,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
+
+export interface EmailServerDraft {
+  host: string;
+  port: string;
+  security: EmailSecurity;
+}
+
+export interface EmailConnectDraft {
+  address: string;
+  username: string;
+  imap: EmailServerDraft;
+  smtp: EmailServerDraft;
+  detected: EmailDetectResult | null;
+  detectedFor: string;
+  servers: boolean;
+}
 
 export const EMAIL_SYSTEM_PLACES = ["inbox", "unread", "starred", "drafts", "sent", "archive"] as const;
 export type EmailSystemPlace = (typeof EMAIL_SYSTEM_PLACES)[number];
@@ -141,6 +158,8 @@ export interface EmailModel {
   deleteTag(tagId: string): void;
   detect(address: string): Promise<EmailDetectResult | null>;
   addAccount(input: EmailAccountInput): Promise<EmailErrorCode | null>;
+  connectDraft(): EmailConnectDraft | null;
+  keepConnectDraft(draft: EmailConnectDraft | null): void;
   setDefaultAccount(accountId: string | null): Promise<boolean>;
   removeAccount(accountId: string): void;
   renameAccount(accountId: string, name: string): Promise<boolean>;
