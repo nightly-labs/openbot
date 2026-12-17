@@ -177,6 +177,14 @@ export function PrivacyPolicy() {
           credits purchases, taxes, transaction references, and information required to administer paid Services.
         </li>
         <li>
+          <strong>Referral Program information</strong> – referral links and codes, identifiers of referring and
+          referred Users, qualifying purchases and payment records, referral discounts, Referral Credit balances and
+          allocation records, and information necessary to verify referral eligibility, identify prohibited
+          self-referrals, and prevent misuse of the Referral Program. Where applicable, OpenBot may also process
+          information indicating whether a payment card has previously been used by the referring User, without
+          collecting or storing complete payment card numbers.
+        </li>
+        <li>
           <strong>Support and communication information</strong> – information voluntarily provided when contacting
           OpenBot, requesting assistance, reporting a problem, or communicating with us.
         </li>
@@ -217,8 +225,9 @@ export function PrivacyPolicy() {
       </ul>
       <p>
         Customer Data is generally stored on the computer or server running OpenBot and is not stored in OpenBot's
-        central account database. As an exception, images generated through the Platform are temporarily stored by
-        OpenBot for recovery purposes, as described in this Privacy Policy.
+        central account database. For image and video generation, OpenBot's central services transmit prompts, reference
+        images, and generated outputs without storing their contents. Generation providers may temporarily retain such
+        data to process requests and deliver completed results.
       </p>
       <p>
         Where users operate their own computers or servers, they retain control over the storage environment. Where they
@@ -264,8 +273,8 @@ export function PrivacyPolicy() {
       <p>OpenBot processes personal data for the following purposes:</p>
       <ul>
         <li>
-          to provide, operate, maintain, and secure the Services, including the temporary storage and recovery of
-          generated images;
+          to provide, operate, maintain, and secure the Services, including the transmission of image and video
+          generation requests and the delivery of generated outputs;
         </li>
         <li>to create, authenticate, and manage user accounts;</li>
         <li>to enable AI agents to perform tasks and collaborate within user-defined environments;</li>
@@ -290,6 +299,10 @@ export function PrivacyPolicy() {
         </li>
         <li>to administer the allocation, purchase, balance, and use of credits;</li>
         <li>
+          to administer the Referral Program, attribute referrals, verify eligibility for referral discounts, calculate
+          and allocate Referral Credits, prevent fraudulent or abusive referrals, and resolve related disputes;
+        </li>
+        <li>
           to provide image and video generation functionalities and calculate the corresponding credit consumption;
         </li>
         <li>to process refunds, withdrawal requests, complaints, and payment-related disputes;</li>
@@ -309,14 +322,16 @@ export function PrivacyPolicy() {
       <ul>
         <li>
           <strong>Performance of a Contract – Article 6(1)(b) GDPR</strong> – where processing is necessary to provide
-          the Services, manage user accounts, enable authentication and access to platform functionalities, administer
-          subscriptions, payments and credits, or fulfil our contractual obligations.
+          the Services, manage user accounts, enable authentication and access to Platform functionalities, administer
+          subscriptions, payments and Credits, manage participation in the Referral Program, allocate referral discounts
+          and Referral Credits, or fulfil our contractual obligations.
         </li>
         <li>
           <strong>Legitimate Interests – Article 6(1)(f) GDPR</strong> – where processing is necessary to operate,
-          maintain, secure, improve, and develop the Services, prevent fraud and unauthorised access, monitor technical
-          performance, respond to inquiries, protect our legal interests, or generate anonymised operational statistics,
-          provided that such interests are not overridden by your rights and freedoms.
+          maintain, secure, improve, and develop the Services, prevent fraud and unauthorised access, verify compliance
+          with Referral Program rules, detect prohibited self-referrals or abusive referral activities, monitor
+          technical performance, respond to inquiries, or protect our legal interests, provided that such interests are
+          not overridden by the rights and freedoms of the individuals concerned.
         </li>
         <li>
           <strong>Consent – Article 6(1)(a) GDPR</strong> – where processing requires your prior consent, including
@@ -436,7 +451,8 @@ export function PrivacyPolicy() {
           <strong>Service Providers</strong> – third-party providers that support the operation, maintenance, and
           security of the Services, including cloud infrastructure, hosted servers, authentication, payment processing,
           email delivery, technical support, and communication services. These providers include Cloudflare, Dedale AI,
-          Corp. (operating as boat), Leaseweb, Contabo, Backblaze and Stripe.
+          Corp. (operating as boat), Leaseweb, Contabo, Backblaze, Stripe, Amazon Web Services (AWS), Namecheap Private
+          Email, and Vultr.
         </li>
         <li>
           <strong>Third-Party AI Providers</strong> – external AI providers, including OpenAI, Anthropic, Google, xAI,
@@ -470,6 +486,13 @@ export function PrivacyPolicy() {
           parties involved in a merger, acquisition, financing, restructuring, or sale of all or part of our business,
           subject to appropriate confidentiality and data protection safeguards.
         </li>
+        <li>
+          <strong>Operational and Technical Service Providers</strong> – providers supporting internal transaction
+          notifications, push notifications, public issue reporting, VAT verification, application updates, and other
+          technical functionalities. Depending on the service, these providers may receive account identifiers, email
+          addresses, transaction details, device information, IP addresses, or other data necessary for the relevant
+          functionality. Publicly submitted issue reports may be accessible to third parties.
+        </li>
       </ul>
       <p>
         We do not sell or rent personal data to third parties. Where we engage third-party service providers to process
@@ -499,7 +522,7 @@ export function PrivacyPolicy() {
         </li>
         <li>
           <strong>Leaseweb Netherlands B.V. and Leaseweb USA, Inc.</strong> – provide virtual servers in the Netherlands
-          and in the United States used to host OpenBot Hosted Server environments.
+          and the United States used to host OpenBot Hosted Server environments.
         </li>
         <li>
           <strong>Stripe</strong> – processes payments and manages subscriptions and one-time purchases, including
@@ -512,6 +535,24 @@ export function PrivacyPolicy() {
         <li>
           <strong>Backblaze, Inc.</strong> – stores encrypted archives of Hosted Servers whose subscription ended, in
           its European Union region, until the archive is deleted. Backblaze does not receive the key to the archive.
+        </li>
+        <li>
+          <strong>Amazon Web Services (Amazon SES and SNS, United States)</strong> – provides transactional email
+          delivery and delivery status processing, including authentication codes, team invitations, welcome and
+          licensing notifications, and messages submitted through the contact form.
+        </li>
+        <li>
+          <strong>Namecheap Private Email</strong> – provides backup transactional email delivery services.
+        </li>
+        <li>
+          <strong>Vultr</strong> – provides regional connection testing endpoints used to measure network latency and
+          assist Users in selecting a Hosted Server location. These endpoints may process technical connection
+          information, including IP addresses, but are not used to host OpenBot Hosted Server environments.
+        </li>
+        <li>
+          <strong>Sunra, APIMart and Higgsfield</strong> – provide AI image and video generation services. Depending on
+          the selected model, generation requests, prompts, uploaded reference images, and related content may be
+          processed by these providers and their underlying AI model or infrastructure providers.
         </li>
       </ul>
       <p>
@@ -704,8 +745,10 @@ export function PrivacyPolicy() {
       </p>
       <p>
         Account information and other data necessary for the operation of the Services may be processed through
-        OpenBot's central infrastructure. This includes the temporary storage of generated images for 3 days from the
-        date of generation to enable their recovery by the User who generated them.
+        OpenBot's central infrastructure. For image and video generation, OpenBot transmits prompts, reference images,
+        and generated outputs without storing their contents centrally. Generation providers may retain submitted
+        reference images for up to 3 days and temporarily store completed outputs until they are retrieved by the User's
+        device. The retention period for completed outputs depends on the relevant provider.
       </p>
 
       <h2>Product Analytics and Anonymisation</h2>
@@ -776,33 +819,40 @@ export function PrivacyPolicy() {
 
       <h2>International Data Transfers</h2>
       <p>
-        OpenBot is established in Poland and processes personal data primarily within the European Economic Area (EEA),
-        including data stored on hosted servers located in the European Union. A hosted server purchased in US dollars
-        or Brazilian reais may be located in the United States at the user's request.
+        OpenBot is established in Poland and processes personal data primarily within the European Economic Area (EEA).
       </p>
       <p>
-        However, the provision of the Services may involve transfers of personal data outside the EEA, particularly
-        where third-party infrastructure providers, payment services, AI providers, or external integrations process
-        information in other jurisdictions.
+        For standard Hosted Server plans (Starter, Standard and Pro), servers purchased in euros (EUR) or Polish złoty
+        (PLN) are generally hosted in Amsterdam, with alternative locations in Frankfurt or other EU-based
+        infrastructure operated by Leaseweb, Contabo or boat, depending on availability. Servers purchased in US dollars
+        (USD) or Brazilian reais (BRL) are generally hosted near Washington, D.C., with EU-based alternatives if
+        capacity is unavailable.
       </p>
       <p>
-        Where OpenBot transfers personal data outside the EEA, we ensure that such transfers comply with applicable data
-        protection laws, including Chapter V of the GDPR.
+        Through the "Customize server" functionality, Users may select one of eight Hosted Server locations provided
+        through Leaseweb infrastructure: Amsterdam (Netherlands), London (United Kingdom), Washington, D.C. (United
+        States), Montreal (Canada), Los Angeles (United States), San Francisco (United States), Sydney (Australia), and
+        Tokyo (Japan). The selected location determines where the Hosted Server environment and its associated Customer
+        Data are hosted, regardless of the billing currency.
       </p>
       <p>
-        Where required, we implement appropriate safeguards, including adequacy decisions issued by the European
-        Commission, Standard Contractual Clauses (SCCs), or other lawful transfer mechanisms recognised under the GDPR.
-        Where necessary, supplementary technical and organisational measures are implemented to ensure an adequate level
-        of protection.
+        Users may test connection speeds to available locations through endpoints operated by Leaseweb and Vultr. These
+        tests are performed on the User's device, and their results are not transmitted to OpenBot. The testing
+        endpoints may receive technical connection data, including the User's IP address.
       </p>
       <p>
-        Users may contact us using the contact details provided in this Privacy Policy to obtain further information
-        about applicable transfer safeguards and how to access them.
+        Selecting a Hosted Server within the EEA does not guarantee that all personal data will remain there. Transfers
+        outside the EEA may also occur through payment processors, third-party AI providers, external integrations and
+        infrastructure services.
       </p>
       <p>
-        Where users independently connect third-party AI providers or external services, the processing and
-        international transfer of personal data by those providers are subject to their applicable contractual
-        arrangements, privacy policies, and data protection obligations.
+        Where OpenBot transfers personal data outside the EEA, we comply with Chapter V of the GDPR and apply
+        appropriate safeguards, including European Commission adequacy decisions, Standard Contractual Clauses (SCCs),
+        or other lawful transfer mechanisms, as applicable.
+      </p>
+      <p>
+        Users may contact OpenBot using the details provided in this Privacy Policy for further information about
+        international transfers and applicable safeguards.
       </p>
 
       <h2>Data Retention</h2>
@@ -829,6 +879,17 @@ export function PrivacyPolicy() {
           Payment information processed independently by Stripe is subject to Stripe's applicable retention policies.
         </li>
         <li>
+          <strong>Hosted Server Data</strong> – where a Hosted Server subscription expires and is not renewed, the
+          associated server data is retained for 14 days following the end of the paid billing period. If the
+          subscription is not renewed or reactivated during this period, the associated data is deleted. Where a User
+          requests the deletion of a Hosted Server, the associated environment and its contents are deleted in
+          accordance with the selected deletion procedure. Where a refund for a Hosted Server subscription is approved,
+          or where a payment dispute or chargeback occurs within 30 days of the start of the subscription, the
+          associated Hosted Server and its contents are deleted immediately, without the standard 14-day retention
+          period. Limited administrative, billing, or security records may be retained where required or permitted by
+          applicable law.
+        </li>
+        <li>
           <strong>Analytics and Technical Data</strong> – personal data collected for analytics and technical purposes
           is retained only for as long as necessary for the relevant processing activities. Product analytics data is
           anonymised and separated from individual user identities, except for information necessary for authentication,
@@ -836,9 +897,11 @@ export function PrivacyPolicy() {
           information no longer constitutes personal data under the GDPR.
         </li>
         <li>
-          <strong>Generated images</strong> – images generated through the Platform are temporarily stored by OpenBot
-          for 3 days from the date of generation to enable their recovery by the User who generated them. After this
-          period, the images are automatically and permanently deleted.
+          <strong>Generated Images and Videos</strong> – OpenBot does not centrally store prompts, reference images, or
+          generated files. Generation providers may retain submitted reference images for up to 3 days and temporarily
+          store completed outputs to enable their delivery, including when a User closes the application before
+          generation is complete. Retention of completed outputs by generation providers is subject to their applicable
+          retention practices.
         </li>
         <li>
           <strong>Credits Data</strong> – information relating to credit balances, allocations, purchases, and
@@ -846,6 +909,13 @@ export function PrivacyPolicy() {
           Services. Transaction records and related contractual declarations may be retained for longer periods where
           necessary to comply with applicable legal, tax, and accounting obligations, resolve disputes, or establish,
           exercise, or defend legal claims.
+        </li>
+        <li>
+          <strong>Referral Program Data</strong> – information relating to referral attribution, eligibility, referral
+          discounts, Referral Credit balances, allocation records, and associated transactions is retained for as long
+          as necessary to administer the Referral Program and settle the corresponding benefits. Relevant records may be
+          retained for longer where necessary to comply with legal, tax, or accounting obligations, investigate
+          suspected misuse, resolve disputes, or establish, exercise, or defend legal claims.
         </li>
         <li>
           <strong>Publicly Shared Content</strong> – agent templates and other content published through the Services
@@ -874,13 +944,14 @@ export function PrivacyPolicy() {
       </p>
       <p>
         Users can delete their account in the profile settings of OpenBot when the account has no active paid plan,
-        license or hosted server, and owns no server that has other members. The deletion takes effect 30 days after the
-        request, and users can cancel it until then.
+        Commercial license or hosted server, and owns no server that has other members. The deletion takes effect 30
+        days after the request, and users can cancel it until then.
       </p>
       <p>
         Upon account deletion, OpenBot removes personal data associated with the account from its central account
-        services, including temporarily stored generated images, except where continued retention is necessary to comply
-        with legal obligations, protect legitimate interests, or maintain essential security and operational records.
+        services, except where continued retention is necessary to comply with legal obligations, protect legitimate
+        interests, or maintain essential security and operational records. Generated files stored on the User's device
+        or temporarily retained by external generation providers are not stored in OpenBot's central account database.
       </p>
       <p>
         Because OpenBot allows users to store Customer Data on their own devices or independently managed servers,
@@ -936,6 +1007,10 @@ export function PrivacyPolicy() {
         may request additional information where necessary to verify your identity before processing your request. We
         will respond without undue delay and generally within one month, subject to any extensions permitted by
         applicable law.
+      </p>
+      <p>
+        Users can also request the deletion of their OpenBot account directly through the account settings within the
+        application.
       </p>
       <p>
         Where OpenBot processes personal data solely on behalf of a customer as a Data Processor, requests relating to
