@@ -292,7 +292,7 @@ export const readOneMessage = Effect.fn("EmailRead.one")(function* (
   return read[0]?.message ?? null;
 });
 
-export const findMessageUid = Effect.fn("EmailRead.findUid")(function* (
+const findMessageUid = Effect.fn("EmailRead.findUid")(function* (
   session: ImapSession,
   folderPath: string,
   messageId: string,
