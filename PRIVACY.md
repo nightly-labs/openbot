@@ -2040,8 +2040,8 @@ Network traffic can also occur when:
   from `api.github.com`. The GitHub page in Server settings loads the account picture from the
   address that GitHub gives, on GitHub's image host. Agents then reach the
   GitHub MCP server at `api.githubcopilot.com` and GitHub itself through `gh` and `git`, with that
-  token. With more than one connected account, each call uses the token of the account that can reach
-  the repository. So that GitHub shows the OpenBot app as the author of an agent's work, OpenBot sends
+  token. With more than one connected account, `git` and the GitHub MCP server use the token of the
+  account that can reach the repository, and `gh` uses the token of the first account. So that GitHub shows the OpenBot app as the author of an agent's work, OpenBot sends
   the token of each connected account to the central account service (`api.openbot.run`) about once an hour, and when you open the
   repository list. The service uses it
   only to ask GitHub which repositories you can push to, and gets back short-lived installation
