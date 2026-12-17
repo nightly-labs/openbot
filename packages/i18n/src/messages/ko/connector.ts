@@ -61,6 +61,19 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "채팅, 파일, 에이전트 메모리는 {host}에 그대로 남아요.",
   "connector.github.keepConnected": "연결 유지",
   "connector.github.close": "닫기",
+  "connector.github.accountsTitle": "계정",
+  "connector.github.accountsDescription":
+    "에이전트는 각 저장소에 접근할 수 있는 계정을 사용합니다. 첫 번째 계정이 기본값입니다.",
+  "connector.github.addAccount": "계정 추가",
+  "connector.github.addAccountHint":
+    "브라우저에서 GitHub가 열렸습니다. 추가할 계정으로 로그인한 다음 코드를 입력하세요.",
+  "connector.github.removeAccount": "제거",
+  "connector.github.removeAccountLabel": "@{login} 제거",
+  "connector.github.removeAccountConfirmTitle": "@{login}을(를) 제거할까요?",
+  "connector.github.removeAccountConfirmDescription":
+    "에이전트는 @{login}만 접근할 수 있는 저장소를 잃습니다. 다른 GitHub 계정은 연결된 상태로 유지됩니다.",
+  "connector.github.disconnectAllDescription": "연결을 해제하면 이 컴퓨터에서 모든 GitHub 계정이 제거됩니다.",
+  "connector.github.disconnectAllDescriptionHost": "연결을 해제하면 {host}에서 모든 GitHub 계정이 제거됩니다.",
   "connector.dangerZone": "위험 구역",
   "connector.statusUnknown": "알 수 없음",
   "connector.readFailed": "OpenBot이 이 연결의 상태를 읽지 못했어요.",

@@ -992,6 +992,19 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "Отключить GitHub?",
   "mobile.server.connectors.github.disconnectBody":
     "Вход @{login} будет удалён с {host}, и все агенты потеряют инструменты GitHub, gh и git. Затем откроется GitHub, где можно отозвать доступ OpenBot.",
+  "mobile.server.connectors.github.accountsTitle": "Аккаунты",
+  "mobile.server.connectors.github.accountsFooter":
+    "Агенты используют аккаунт, у которого есть доступ к нужному репозиторию. Первый аккаунт используется по умолчанию.",
+  "mobile.server.connectors.github.addAccount": "Добавить аккаунт",
+  "mobile.server.connectors.github.addAccountFooter":
+    "Войдите в GitHub под аккаунтом, который нужно добавить, затем введите код.",
+  "mobile.server.connectors.github.removeAccount": "Удалить",
+  "mobile.server.connectors.github.removeAccountTitle": "Удалить @{login}?",
+  "mobile.server.connectors.github.expiredAccountTitle": "Вход @{login} истёк",
+  "mobile.server.connectors.github.removeAccountBody":
+    "Агенты на {host} потеряют репозитории, к которым есть доступ только у @{login}. Другие аккаунты GitHub останутся подключены. Затем откроется GitHub, где можно отозвать доступ OpenBot.",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "Это удалит все аккаунты GitHub с {host}, и все агенты потеряют инструменты GitHub, gh и git. Затем откроется GitHub, где можно отозвать доступ OpenBot.",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "Предоставьте OpenBot на {host} доступ к отдельному хранилищу 1Password через сервисный аккаунт, чтобы агенты на {host} могли входить на сайты в его браузере.",

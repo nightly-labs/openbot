@@ -70,7 +70,7 @@ async function main(): Promise<void> {
     fetch: sessionFetch,
     secret: () => TOOL_SECRET,
     userToken: () => Effect.succeed("user-token"),
-    botToken: () => null,
+    repositoryToken: () => null,
     canRead: () => Effect.succeed(null),
     refused: () => Effect.void,
   });
