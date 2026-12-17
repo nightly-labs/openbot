@@ -87,7 +87,7 @@ export const readCodexRoutesToOpenai = Effect.fn("Agent.readCodexRoutesToOpenai"
 
 const REALTIME_ROUTE_SETTINGS = ["experimental_realtime_ws_base_url", "experimental_realtime_webrtc_call_base_url"];
 
-function codexVoiceChatgptRoute(config: unknown): { readonly model_provider: string } | null {
+function codexVoiceChatgptRoute(config: unknown) {
   const providerId = getString(config, "model_provider")?.trim();
   if (!providerId || providerId === OPENAI_PROVIDER_ID) return null;
   if (getRecord(getRecord(config, "model_providers"), providerId)?.requires_openai_auth !== true) return null;
