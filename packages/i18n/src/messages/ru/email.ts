@@ -20,6 +20,8 @@ export const messages = {
   "email.list.label": "Цепочки",
   "email.list.empty": "Нет писем",
   "email.list.noMatch": "Нет подходящих писем",
+  "email.list.unsearchable":
+    "Почтовый сервер {mailboxes} не поддерживает поиск писем. Ищите в веб-почте вашего почтового сервиса.",
   "email.list.clear": "Сбросить поиск и фильтры",
   "email.list.loading": "Загрузка почты",
 

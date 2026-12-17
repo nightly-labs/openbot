@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { EmailListFlag, EmailPerson } from "@openbot/contracts/ipc";
 import { EMAIL_LIMITS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
@@ -74,22 +75,94 @@ function listing(folderPath: string, message: FetchMessageObject, preview: strin
   };
 }
 
-function searchCriteria(
-  query: string | undefined,
+function filterCriteria(
   before: number | undefined,
   tagId: string | undefined,
   flag: EmailListFlag | undefined,
-): SearchObject | null {
-  const trimmed = query?.trim();
-  const range: SearchObject = {
+): SearchObject {
+  return {
     ...(before === undefined ? {} : { uid: `1:${before - 1}` }),
     ...(tagId === undefined ? {} : { keyword: tagId }),
     ...(flag === "starred" ? { flagged: true } : {}),
     ...(flag === "unread" ? { seen: false } : {}),
   };
-  if (trimmed) return { ...range, or: [{ subject: trimmed }, { from: trimmed }, { body: trimmed }] };
-  return Object.keys(range).length === 0 ? null : range;
 }
+
+type TextKey = "subject" | "from" | "body";
+
+const TEXT_KEYS: readonly TextKey[] = ["subject", "from", "body"];
+
+type TextSearch = "combined" | "keyed" | "none";
+
+const textSearchModes = new WeakMap<object, Map<string, TextSearch>>();
+
+function textSearchMemory(session: ImapSession): Map<string, TextSearch> {
+  const known = textSearchModes.get(session.client);
+  if (known) return known;
+  const created = new Map<string, TextSearch>();
+  textSearchModes.set(session.client, created);
+  return created;
+}
+
+const NON_ASCII = /[\u0080-\uffff]/;
+
+function charClass(text: string): "ascii" | "unicode" {
+  return NON_ASCII.test(text) ? "unicode" : "ascii";
+}
+
+function nowhereText(text: string): string {
+  const random = randomUUID().replaceAll("-", "");
+  return charClass(text) === "unicode" ? `${random}\u00e9` : random;
+}
+
+function keyed(key: TextKey, text: string): SearchObject {
+  if (key === "subject") return { subject: text };
+  return key === "from" ? { from: text } : { body: text };
+}
+
+function combinedText(filters: SearchObject, text: string): SearchObject {
+  return { ...filters, or: TEXT_KEYS.map((key) => keyed(key, text)) };
+}
+
+const foundUids = Effect.fn("EmailList.found")(function* (session: ImapSession, criteria: SearchObject) {
+  const found = yield* session.call((client) => client.search(criteria, { uid: true }));
+  return [...(found || [])];
+});
+
+const textSearchOf = Effect.fn("EmailList.textSearchOf")(function* (
+  session: ImapSession,
+  filters: SearchObject,
+  text: string,
+) {
+  const nowhere = nowhereText(text);
+  const ignores = (criteria: SearchObject) => Effect.map(foundUids(session, criteria), (uids) => uids.length > 0);
+  if (!(yield* ignores(combinedText(filters, nowhere)))) return "combined" satisfies TextSearch;
+  for (const key of TEXT_KEYS)
+    if (yield* ignores({ ...filters, ...keyed(key, nowhere) })) return "none" satisfies TextSearch;
+  return "keyed" satisfies TextSearch;
+});
+
+const keyedUids = Effect.fn("EmailList.keyed")(function* (session: ImapSession, filters: SearchObject, text: string) {
+  const found = yield* Effect.forEach(TEXT_KEYS, (key) => foundUids(session, { ...filters, ...keyed(key, text) }));
+  return [...new Set(found.flat())];
+});
+
+const textSearchedUids = Effect.fn("EmailList.textSearched")(function* (
+  session: ImapSession,
+  filters: SearchObject,
+  text: string,
+) {
+  const memory = textSearchMemory(session);
+  const known = memory.get(charClass(text));
+  if (known === "none") return null;
+  if (known === "keyed") return yield* keyedUids(session, filters, text);
+  const found = yield* foundUids(session, combinedText(filters, text));
+  if (known === "combined" || found.length === 0) return found;
+  const mode = yield* textSearchOf(session, filters, text);
+  memory.set(charClass(text), mode);
+  if (mode === "none") return null;
+  return mode === "combined" ? found : yield* keyedUids(session, filters, text);
+});
 
 const fetchPreviews = Effect.fn("EmailList.previews")(function* (
   session: ImapSession,
@@ -122,6 +195,7 @@ const fetchPreviews = Effect.fn("EmailList.previews")(function* (
 export interface ListedPage {
   messages: ListedMessage[];
   next: number | null;
+  unsearchable?: true;
 }
 
 const LISTING_FIELDS = {
@@ -189,11 +263,10 @@ const newestUids = Effect.fn("EmailList.newest")(function* (
   } satisfies PageUids;
 });
 
-const searchedUids = Effect.fn("EmailList.searched")(function* (session: ImapSession, criteria: SearchObject) {
-  const found = yield* session.call((client) => client.search(criteria, { uid: true }));
-  const uids = [...(found || [])].sort((left, right) => right - left);
-  return { uids: uids.slice(0, LIST_PAGE_SIZE), more: uids.length > LIST_PAGE_SIZE, flags: null } satisfies PageUids;
-});
+function searchedPage(found: readonly number[]): PageUids {
+  const uids = [...found].sort((left, right) => right - left);
+  return { uids: uids.slice(0, LIST_PAGE_SIZE), more: uids.length > LIST_PAGE_SIZE, flags: null };
+}
 
 export const listMessages = Effect.fn("EmailList.messages")(function* (
   session: ImapSession,
@@ -210,10 +283,15 @@ export const listMessages = Effect.fn("EmailList.messages")(function* (
   const openBefore = session.client.mailbox ? session.client.mailbox.path : null;
   return yield* session.withMailbox(scope.folderPath, (mailbox) =>
     Effect.gen(function* () {
-      const criteria = searchCriteria(search.query, search.before, search.tagId, search.flag);
-      const listed = criteria
-        ? yield* searchedUids(session, criteria)
-        : yield* newestUids(session, mailbox, openBefore === mailbox.path);
+      const filters = filterCriteria(search.before, search.tagId, search.flag);
+      const text = search.query?.trim();
+      const found = text
+        ? yield* textSearchedUids(session, filters, text)
+        : Object.keys(filters).length > 0
+          ? yield* foundUids(session, filters)
+          : undefined;
+      if (found === null) return { messages: [], next: null, unsearchable: true } satisfies ListedPage;
+      const listed = found ? searchedPage(found) : yield* newestUids(session, mailbox, openBefore === mailbox.path);
       const page = listed.uids;
       if (page.length === 0) return { messages: [], next: null } satisfies ListedPage;
       const box = mailboxKey(scope, mailbox);

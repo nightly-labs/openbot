@@ -20,6 +20,7 @@ export const messages = {
   "email.list.label": "스레드",
   "email.list.empty": "메일 없음",
   "email.list.noMatch": "일치하는 메일 없음",
+  "email.list.unsearchable": "{mailboxes}의 메일 서버는 메일을 검색할 수 없어요. 메일 서비스의 웹메일에서 검색하세요.",
   "email.list.clear": "검색 및 필터 지우기",
   "email.list.loading": "메일 불러오는 중",
 

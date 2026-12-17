@@ -118,7 +118,7 @@ function fittedList(page: EmailListPage, folderPath: string): EmailListPage {
     if (thread) dropped.push(thread);
     bytes -= bytesOf(thread) + 1;
   }
-  return fitted({ threads, next: cursorAfter(dropped, folderPath) ?? page.next });
+  return fitted({ ...page, threads, next: cursorAfter(dropped, folderPath) ?? page.next });
 }
 
 function oldestIndex(messages: readonly EmailMessage[]): number {

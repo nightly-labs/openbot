@@ -20,6 +20,8 @@ export const messages = {
   "email.list.label": "Conversas",
   "email.list.empty": "Nenhum e-mail",
   "email.list.noMatch": "Nenhum e-mail corresponde",
+  "email.list.unsearchable":
+    "O servidor de e-mail de {mailboxes} não consegue buscar e-mails. Busque no webmail do seu provedor.",
   "email.list.clear": "Limpar busca e filtros",
   "email.list.loading": "Carregando e-mails",
 

@@ -284,6 +284,7 @@ const INITIAL: EmailData = {
   allInboxes: false,
   query: "",
   threads: [],
+  unsearchable: [],
   loading: false,
   more: false,
   selectedKey: null,
@@ -570,6 +571,7 @@ export function createEmailController(
       setData((draft) => {
         draft.failed = false;
         draft.loading = false;
+        draft.unsearchable = [];
       });
       showThreads(structuredClone(cached.threads), run);
       flush();
@@ -584,6 +586,7 @@ export function createEmailController(
         draft.failed = false;
         if (mode === "reset") {
           draft.threads = [];
+          draft.unsearchable = [];
           draft.more = false;
         }
       });
@@ -625,6 +628,8 @@ export function createEmailController(
       cachePlace(cacheKey, shown);
       setData((draft) => {
         draft.loading = false;
+        if (mode !== "more")
+          draft.unsearchable = pages.flatMap(({ source, page }) => (page.unsearchable ? [source.accountId] : []));
       });
     } catch (error) {
       if (disposed || run !== listRun) return;
