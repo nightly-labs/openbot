@@ -827,6 +827,7 @@ export const messages = {
     "质量最佳，支持 90 多种语言，但速度慢。把回复文字发送给 ElevenLabs。使用你自己的 API 密钥，ElevenLabs 会按次计费。",
   "settings.voice.speech.model.xai.description": "把回复文字发送给 xAI。使用你自己的 API 密钥，xAI 会按次计费。",
   "settings.voice.speech.serverSpeaks": "现在由你的语音服务器朗读回复。",
+  "settings.voice.speech.serverVoice": "由你的语音服务器生成语音回复。",
   "settings.voice.speech.section": "语音播报",
   "settings.voice.speech.model.description": "在本机朗读回复，支持 31 种语言。",
   "settings.voice.speech.readReplies.title": "自动朗读回复",

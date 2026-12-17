@@ -3,6 +3,11 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/server";
 
 export const messages = {
+  "mobile.server.incomingMcp.title": "MCP 存取權限",
+  "mobile.server.incomingMcp.refresh": "重新整理連線",
+  "mobile.server.incomingMcp.empty": "沒有應用或伺服器擁有存取權限。",
+  "mobile.server.incomingMcp.revoke": "要撤銷 {name} 的存取權限嗎？",
+  "mobile.server.incomingMcp.revocation": "該連線將失去存取權限。已傳送的資料無法收回。",
   "mobile.server.drawer.local": "本機",
   "mobile.server.remoteDesktop.title": "控制電腦",
   "mobile.server.remoteDesktop.unlockPrompt": "解鎖以控制電腦",

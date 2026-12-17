@@ -2,6 +2,11 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/server";
 
 export const messages = {
+  "mobile.server.incomingMcp.title": "MCP 访问权限",
+  "mobile.server.incomingMcp.refresh": "刷新连接",
+  "mobile.server.incomingMcp.empty": "没有应用或服务器拥有访问权限。",
+  "mobile.server.incomingMcp.revoke": "要撤销 {name} 的访问权限吗？",
+  "mobile.server.incomingMcp.revocation": "该连接将失去访问权限。已发送的数据无法撤回。",
   "mobile.server.drawer.local": "本机",
   "mobile.server.remoteDesktop.title": "控制电脑",
   "mobile.server.remoteDesktop.unlockPrompt": "解锁以控制电脑",
