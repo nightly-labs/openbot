@@ -126,11 +126,20 @@ the extension list for a host without it.
 The main chat and each side thread of an agent can use the tabs that the main chat, a side thread
 of that agent, or no chat opened. `list_tabs` and `status` give each tab its `chat` (`this chat`,
 `main chat`, a side thread with its title and `taskId`, `another conversation`, or `none`). They
-set `otherChatWorking` when another chat has a browser call on the tab or used it in the last 2
-minutes. It is a hint to the agent, not a lock. A channel or messaging thread uses only its own
-tabs, and its tabs stay out of the other chats. Any chat also uses the tabs that a person tags
-with @ in it (`sharedThreadIds`).
+set `otherChatWorking` while a turn in another chat uses the tab, including the time between
+calls. This hint also covers the last 2 minutes of recent use. It does not lock the tab.
+A channel or messaging thread uses only its own tabs. Other chats cannot see those tabs.
+Any chat also uses the tabs that a person tags with @ in it (`sharedThreadIds`).
 `request_takeover`, `submit_secret` and `list_logins` use the same check (`toolCanUseTab`).
+
+When a person takes control of a tab, calls to that tab wait for release. The same applies to
+`open`, `list_tabs` and `status` for the owner, a chat that shares the tab, a turn that used the tab,
+or a tab without a thread. Other chats can still open and list their own tabs. The host omits the
+held tab and its download notes from their results.
+
+An element reference includes its revision, frame target and node ID. If the agent sends only
+the first number, the tool explains how to copy the full reference. It sends no input to the page.
+
 Targeted typing checks that the target still holds focus before the End key, the text, and the
 Enter key. A page focus or input handler that moves focus stops it with an error that says if the
 text is already in the field. The check also reads each frame element that holds the target,

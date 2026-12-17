@@ -1,5 +1,6 @@
 import type { ExtensionSignInRequests } from "@openbot/contracts/extension-sign-in";
 import type { AppFormat } from "@openbot/i18n/mobile";
+import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { create } from "zustand";
 import { readExtensionSignInRequests } from "@/features/auth/api/extension-sign-in";
@@ -28,7 +29,7 @@ export function useExtensionSignInRequests() {
           }
         }
       : skipToken,
-    staleTime: 0,
+    staleTime: REMOTE_ACCOUNT_CHECK_INTERVAL_MS,
     retry: (count, error) => !(error instanceof MobileSessionExpiredError) && count < 2,
   });
 }

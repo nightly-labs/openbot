@@ -313,6 +313,10 @@ export interface TestRoutineInput {
   routineId: string;
 }
 
+export interface StopRoutineRunInput extends TestRoutineInput {
+  runId: string;
+}
+
 export interface ListRoutineRunsInput {
   agentId: string;
   routineId: string;

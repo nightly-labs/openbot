@@ -117,7 +117,27 @@ export interface AgentMessageMarkerModel {
   expanded?: boolean;
 }
 
+export interface RoutineRunCardControls {
+  progress?: string | undefined;
+  request?: "approval" | "question" | "takeover" | undefined;
+  question?: string | undefined;
+  details?:
+    | (() =>
+        | {
+            instruction: string;
+            endedAt?: string | undefined;
+            steps: { id: string; text: string }[];
+            answer: string | undefined;
+          }
+        | undefined)
+    | undefined;
+  onExpand?: (() => void) | undefined;
+  onOpenThread?: (() => void) | undefined;
+  onStop?: (() => void) | undefined;
+}
+
 export interface RoutineRunMarkerModel {
+  card?: boolean;
   kind: "routine-run";
   sourceAgentId: string | null;
   routineId: string;
@@ -151,6 +171,11 @@ export type ChatActionMarkerModel =
       timestamp: string;
     }
   | RoutineRunMarkerModel
+  | {
+      kind: "routine-run-cards";
+      runs: Array<{ id: string; marker: RoutineRunMarkerModel }>;
+      timestamp: string;
+    }
   | {
       kind: "routine-run-group";
       routineId: string;
