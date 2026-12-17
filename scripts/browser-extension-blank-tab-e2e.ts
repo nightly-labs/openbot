@@ -97,6 +97,7 @@ interface Report {
   lateSnapshot?: Answer;
   otherAgentClose?: Answer;
   openerClose?: Answer;
+  movedClose?: Answer;
 }
 const report: Report = { base, passed: false };
 try {
@@ -162,15 +163,19 @@ try {
   report.closeWhileLoading = closeWhileLoading;
   assert.ok(closeWhileLoading.ok, "An agent can close a tab that is loading a web page.");
 
-  const late = await run({ kind: "open", url: `${base}/late-empty` });
-  assert.ok(late.ok && late.tabId);
-  assert.match(late.text, /is still loading/u);
-  const lateTab = Number(late.tabId);
-  for (let tries = 0; tries < 100; tries++) {
-    const tab = await worker.evaluate<{ url?: string; pendingUrl?: string }>(`chrome.tabs.get(${lateTab})`);
-    if (!tab.pendingUrl && !tab.url) break;
-    await Bun.sleep(200);
-  }
+  const tabUrl = (tabId: string) => worker.evaluate<{ url?: string; pendingUrl?: string }>(`chrome.tabs.get(${tabId})`);
+  const openLateEmpty = async (): Promise<string> => {
+    const answer = await run({ kind: "open", url: `${base}/late-empty` });
+    assert.ok(answer.ok && answer.tabId);
+    assert.match(answer.text, /is still loading/u);
+    for (let tries = 0; tries < 100; tries++) {
+      const tab = await tabUrl(answer.tabId);
+      if (!tab.pendingUrl && !tab.url) break;
+      await Bun.sleep(200);
+    }
+    return answer.tabId;
+  };
+  const late = { tabId: await openLateEmpty() };
   const lateSnapshot = await run({ kind: "snapshot", tabId: late.tabId });
   report.lateSnapshot = lateSnapshot;
   assert.equal(lateSnapshot.ok, false);
@@ -181,6 +186,14 @@ try {
   const openerClose = await run({ kind: "close_tab", tabId: late.tabId });
   report.openerClose = openerClose;
   assert.ok(openerClose.ok, "The agent that opened the empty tab can close it.");
+
+  const moved = await openLateEmpty();
+  await worker.evaluate(`chrome.tabs.update(${moved}, { url: "chrome://version" })`);
+  for (let tries = 0; tries < 100 && !(await tabUrl(moved)).url?.startsWith("chrome:"); tries++) await Bun.sleep(200);
+  const movedClose = await run({ kind: "close_tab", tabId: moved });
+  report.movedClose = movedClose;
+  assert.equal(movedClose.ok, false, "The agent cannot close its tab after the person moves it to a non-web page.");
+  await worker.evaluate(`chrome.tabs.remove(${moved})`);
 
   assert.deepEqual(await newTabs(), [], "No test tab stays open.");
   assert.equal(await openedRecords(), 0, "No opened-tab record stays.");

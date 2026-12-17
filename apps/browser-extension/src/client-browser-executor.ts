@@ -161,7 +161,7 @@ export function installExecutor(): void {
     forgetOpenedTab(tabId);
   });
   chrome.tabs.onUpdated.addListener((tabId, change) => {
-    if (isWebUrl(change.url)) forgetOpenedTab(tabId);
+    if (change.url) forgetOpenedTab(tabId);
   });
   chrome.debugger.onEvent.addListener((source, method, params) => {
     const { tabId } = source;
