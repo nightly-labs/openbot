@@ -71,6 +71,31 @@ export function collapseBlankLines(text: string): string {
     .trim();
 }
 
+const LEADING_MIME_HEADERS = /^(?:(?:content-[a-z-]+|mime-version)[ \t]*:[^\n]*\n(?:[ \t]+[^\n]*\n)*)+[ \t]*\n/iu;
+const WEB_ADDRESS = /\b(?:https?:\/\/|www\.)\S+/giu;
+const STUB_TEXT_CHARS = 500;
+const RICHER_HTML_FACTOR = 3;
+
+function comparableText(text: string): string {
+  return text.replace(WEB_ADDRESS, " ").replace(/\s+/gu, " ").trim().toLowerCase();
+}
+
+function htmlSaysMore(plain: string, htmlText: string): boolean {
+  const shortPlain = comparableText(plain);
+  const longHtml = comparableText(htmlText);
+  if (longHtml.length < Math.max(1, shortPlain.length) * RICHER_HTML_FACTOR) return false;
+  return shortPlain.length <= STUB_TEXT_CHARS || longHtml.includes(shortPlain);
+}
+
+export function readableBody(plain: string, html: string | null | undefined): string {
+  const text = collapseBlankLines(collapseBlankLines(plain).replace(LEADING_MIME_HEADERS, ""));
+  if (!html) return text;
+  if (!text) return htmlToText(html);
+  if (html.length < text.length * RICHER_HTML_FACTOR) return text;
+  const htmlText = htmlToText(html);
+  return htmlSaysMore(text, htmlText) ? htmlText : text;
+}
+
 export function clip(text: string, max: number): { text: string; truncated: boolean } {
   if (text.length <= max) return { text, truncated: false };
   return { text: text.slice(0, max), truncated: true };
