@@ -1387,28 +1387,22 @@ export class ThreadLifecycle {
     const instructionsFile = yield* this.#instructionsFile(agent, client);
     const newline = stored.success.indexOf("\n");
     const storedFingerprint = newline < 0 ? stored.success : stored.success.slice(0, newline);
-    const matches = (sessionApprovals: CodexToolApprovals, sections: readonly (SectionTeammates | null)[]) =>
-      threadStep(() =>
-        sections.some(
-          (legacySection) =>
-            storedFingerprint ===
-            this.toolFingerprint(
-              client,
-              agent,
-              configs,
-              own,
-              sessionApprovals,
-              toolRuntimes,
-              environment,
-              proxy,
-              instructionsFile,
-              legacySection,
-            ),
-        ),
+    const fingerprintFor = (access: CodexToolApprovals, legacy: SectionTeammates | null = null) =>
+      this.toolFingerprint(
+        client,
+        agent,
+        configs,
+        own,
+        access,
+        toolRuntimes,
+        environment,
+        proxy,
+        instructionsFile,
+        legacy,
       );
-    const fingerprint = yield* threadStep(() =>
-      this.toolFingerprint(client, agent, configs, own, approvals, toolRuntimes, environment, proxy, instructionsFile),
-    );
+    const matches = (access: CodexToolApprovals, sections: readonly (SectionTeammates | null)[]) =>
+      threadStep(() => sections.some((legacy) => storedFingerprint === fingerprintFor(access, legacy)));
+    const fingerprint = yield* threadStep(() => fingerprintFor(approvals));
     if (storedFingerprint === fingerprint) return true;
     if (section && (yield* matches(approvals, [section]))) {
       yield* this.#writeToolManifest(sessionId, fingerprint, approvals);

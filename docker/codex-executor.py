@@ -7,6 +7,7 @@ import secrets
 import select
 import signal
 import socketserver
+import stat
 import subprocess
 import threading
 from contextlib import ExitStack
@@ -36,9 +37,8 @@ class Relay(socketserver.BaseRequestHandler):
         ) as child:
             try:
                 while True:
-                    for stream in select.select([self.request, child.stdout], [], [])[
-                        0
-                    ]:
+                    ready, _, _ = select.select([self.request, child.stdout], [], [])
+                    for stream in ready:
                         data = os.read(stream.fileno(), 65536)
                         if not data:
                             return
@@ -128,24 +128,26 @@ def main():
     ):
         parser.error("Use the local rootful Docker daemon")
     os.environ["DOCKER_HOST"] = "unix:///var/run/docker.sock"
-    if "name=apparmor" not in docker("info", "-f", "{{json .SecurityOptions}}"):
-        parser.error("AppArmor is required")
     storage = args.storage.resolve() / args.agent
     channels = args.channels.resolve()
     runtime = args.runtime.resolve(strict=True)
     if not (runtime / "bin/codex-exec-server").is_file():
         parser.error("Missing executor runtime")
     prepare_channels(channels, args.controller)
+    channel = channels.lstat()
     if (
-        channels.stat().st_gid != args.controller
-        or channels.stat().st_mode & 0o777 != 0o750
+        not stat.S_ISDIR(channel.st_mode)
+        or channel.st_uid != 0
+        or channel.st_gid != args.controller
+        or stat.S_IMODE(channel.st_mode) != 0o750
     ):
         parser.error(
             "Use a dedicated channel directory owned by root and the controller group"
         )
-    for path in [storage.parent, storage, channels]:
+    for path in [storage.parent, storage]:
         path.mkdir(exist_ok=True)
-        if path.is_symlink() or path.stat().st_uid or path.stat().st_mode & 0o022:
+        info = path.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid or info.st_mode & 0o022:
             parser.error("Use private administrator-owned directories")
     endpoint = channels / (args.agent + ".sock")
     credential = channels / (args.agent + ".token")
@@ -157,11 +159,11 @@ def main():
         if not path.exists():
             path.mkdir()
             os.chown(path, args.uid, args.uid)
+        info = path.lstat()
         if (
-            path.is_symlink()
-            or not path.is_dir()
-            or path.stat().st_uid != args.uid
-            or path.stat().st_mode & 0o077
+            not stat.S_ISDIR(info.st_mode)
+            or info.st_uid != args.uid
+            or info.st_mode & 0o077
         ):
             parser.error("Invalid executor storage")
         mounts.extend(["--mount", f"type=bind,src={path},dst=/{name}"])
@@ -178,44 +180,26 @@ def main():
         container = docker(
             "run",
             "-d",
-            "--cidfile",
-            str(cidfile),
+            f"--cidfile={cidfile}",
             "--rm",
             "--pull=never",
-            "--name",
-            "openbot-" + args.agent,
-            "--user",
-            f"{args.uid}:{args.uid}",
-            "--network",
-            "none",
-            "--cap-drop",
-            "ALL",
+            f"--name=openbot-{args.agent}",
+            f"--user={args.uid}:{args.uid}",
+            "--network=none",
+            "--cap-drop=ALL",
             "--read-only",
-            "--pids-limit",
-            "140",
-            "--memory",
-            "600m",
-            "--shm-size",
-            "1g",
-            "--security-opt",
-            f"seccomp={profile}",
-            "--security-opt",
-            "no-new-privileges:true",
-            "--security-opt",
-            "apparmor=docker-default",
-            "--tmpfs",
-            "/tmp:rw,nosuid,nodev,size=96m",
-            "-e",
-            "HOME=/data",
-            "-e",
-            "CODEX_HOME=/data/.codex",
-            "-e",
-            "PATH=/runtime/bin:/usr/local/bin:/usr/bin:/bin",
-            "-w",
-            "/work",
+            "--pids-limit=140",
+            "--memory=600m",
+            "--shm-size=1g",
+            f"--security-opt=seccomp={profile}",
+            "--security-opt=no-new-privileges:true",
+            "--tmpfs=/tmp:rw,nosuid,nodev,size=96m",
+            "--env=HOME=/data",
+            "--env=CODEX_HOME=/data/.codex",
+            "--env=PATH=/runtime/bin:/usr/local/bin:/usr/bin:/bin",
+            "--workdir=/work",
             *mounts,
-            "--entrypoint",
-            "/runtime/bin/codex-exec-server",
+            "--entrypoint=/runtime/bin/codex-exec-server",
             args.image,
             "--listen",
             "ws://127.0.0.1:8765",

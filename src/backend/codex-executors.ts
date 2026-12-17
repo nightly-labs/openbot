@@ -32,8 +32,7 @@ function selected(thread: unknown, owner: string) {
 }
 
 export class CodexExecutors {
-  readonly #toolless = new Set<string>();
-  readonly #owners = new Map<string, string>();
+  readonly #owners = new Map<string, string | null>();
   readonly #registrations = new Map<string, Effect.Effect<void, ProviderClientOperationError>>();
   readonly #close = new Set<() => void>();
   #stopped = false;
@@ -43,7 +42,6 @@ export class CodexExecutors {
   ) {}
   forget(threadId: string) {
     this.#owners.delete(threadId);
-    this.#toolless.delete(threadId);
   }
   stop() {
     this.#stopped = true;
@@ -155,13 +153,14 @@ export class CodexExecutors {
       const key = getString(thread, "id");
       if (!key || !thread || !Array.isArray(thread.environments) || thread.environments.length !== 0)
         return yield* unavailable();
-      this.#toolless.add(key);
+      if (this.#owners.has(key)) return yield* unavailable();
+      this.#owners.set(key, null);
       return yield* Effect.try({ try: () => decoder(result), catch: unavailable });
     }
     if (
       method === "turn/start" &&
       id &&
-      this.#toolless.has(id) &&
+      this.#owners.get(id) === null &&
       owner === undefined &&
       params.sandboxPolicy === undefined
     ) {

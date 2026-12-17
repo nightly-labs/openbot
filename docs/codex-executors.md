@@ -1,20 +1,22 @@
 # Per-agent Codex executors
 
-Use this experimental mode on a dedicated Linux controller with Workspace only Codex agents.
-The operator starts one executor per agent. The controller keeps the account and the shared
-Codex app-server. No executor receives the controller home, a Docker socket or a published port.
-OpenBot does not provision executors when you add an agent. The setting applies to the
-whole Codex client on that server. It applies to requests from joined clients too.
-Leave other providers and backup models unconfigured on this test server. A provider switch
-leaves this mode. Other providers keep their own permissions.
+On a dedicated Linux server, one Codex app-server can run shell commands in a separate
+Docker container for each Workspace only agent. This experimental setting applies to
+all Codex turns on the server, including requests from joined clients. The controller
+keeps the provider sign-in. Start one executor per agent manually.
+
+Use only Codex on the test server. Other providers, including backups, use their own
+permissions.
 
 ## Boundary
 
-Codex 0.174.0 uses its experimental environments API. In this mode OpenBot disables the local
-environment. It checks the selected agent ID, directory and roots before a turn. On cold resume it
-binds the thread again and reads back the selection. Missing bindings and other access modes fail
-closed for agent commands. A turn uses `externalSandbox` with restricted network access. Docker
-enforces the boundary. This does not make nested Bubblewrap work.
+OpenBot uses the experimental environments API in Codex 0.174.0. It disables the local
+executor, verifies the agent ID and workspace before each turn and rechecks them on resume.
+A missing binding or incompatible access mode blocks the command.
+
+Docker enforces isolation for `externalSandbox` turns. The launcher leaves AppArmor policy
+to Docker. A host without AppArmor has no AppArmor protection. The launcher still applies
+the repository seccomp profile, drops all capabilities and prevents privilege gains.
 
 - Each executor can read the image, runtime, its own process information and its own files.
   It can run image tools. Its writable areas include persistent `/work` and `/data`, temporary
@@ -38,7 +40,7 @@ enforces the boundary. This does not make nested Bubblewrap work.
 
 ## Prepare the test server
 
-Use a local rootful Docker daemon with AppArmor, Python 3, the repository's
+Use a local rootful Docker daemon, Python 3, the repository's
 `docker/seccomp.json` and a locally available, trusted OpenBot Linux image with
 `/usr/bin/socat`. Use an immutable digest. Use an administrator-owned directory for runtime
 files only. Verify the architecture-specific Codex release archive against the SHA-256 in
@@ -46,13 +48,11 @@ files only. Verify the architecture-specific Codex release archive against the S
 `bin/codex-exec-server`, `codex-path/` and `codex-resources/` from that package in the runtime
 directory. They must be readable and the binaries executable by the executor UIDs.
 
-Use two existing synthetic agent IDs from the test controller. Use a different unused numeric
-UID for each executor. The controller defaults to UID and GID 1000. Set `--controller` if both
-use another number. Use short, dedicated paths under a trusted parent. The launcher creates
-the storage and channel directories. Run each command in its own supervised process on the
-Docker host as administrator. Use a separate shell for each command. Set `IMAGE_DIGEST`
-to the trusted executor image ID or repository digest. Set `SAGE_ID` and `IRIS_ID` to
-the agent IDs, including the `agent-` prefix. Do not use display names.
+Set `SAGE_ID` and `IRIS_ID` to two synthetic agent IDs, including the `agent-` prefix.
+Set `IMAGE_DIGEST` to the trusted image ID or repository digest. Use distinct unused
+executor UIDs. The controller UID and GID default to 1000. If both use a different
+number, pass it with `--controller`. Run each launcher as a supervised process under
+an administrator account. Use short paths under a trusted parent.
 
 ```sh
 python3 docker/codex-executor.py "$SAGE_ID" 1011 "$IMAGE_DIGEST" /opt/exec-runtime /srv/exec-data /run/exec-channels
@@ -95,14 +95,13 @@ export OPENBOT_CODEX_EXECUTORS_DIR=/run/exec-channels
 bun scripts/codex-executors-e2e.ts "$SAGE_ID" "$IRIS_ID" 1011 1012
 ```
 
-Use the pinned controller CLI path and the two executor UIDs from the launch commands.
 Check `.openbot-build/codex-executors.json`. Both shells must report `/work` and the
 expected UID. A different agent ID and a different access policy must fail before a model call.
 
-For a scheduled test, put a different random value in each executor's `work/input.txt`
-as its executor UID. Create one routine per test agent in a separate thread. Ask each to
-copy `input.txt` to `result.txt` and return the contents. Compare the saved reply with
-the input and output in each agent's storage. Check the file owner and routine status.
+For a live scheduled test, sign in on the test controller. Put a different random value
+in each executor's `work/input.txt` as its executor UID. Create one routine per test agent
+in a separate thread. Ask each to copy `input.txt` to `result.txt` and return the contents.
+Compare each saved reply with the input and output. Check the file owner and routine status.
 Stop one launcher and verify the next routine fails without a controller write.
 
 ## Rollback

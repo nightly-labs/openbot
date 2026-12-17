@@ -83,14 +83,18 @@ async function check(client: CodexAppServerClient) {
   const refusal = { message: sourceText("error.agent.executorUnavailable") };
   await assert.rejects(turn(firstId, second), refusal);
   await assert.rejects(turn(firstId, first, "readOnly"), refusal);
-  assert.equal(requests, 0);
   const profile = await request("thread/start", {
     ephemeral: true,
     sandbox: "read-only",
     approvalPolicy: "never",
     dynamicTools: [],
   });
-  assert.deepEqual(getRecord(profile, "thread")?.environments, []);
+  const profileThread = getRecord(profile, "thread");
+  assert.deepEqual(profileThread?.environments, []);
+  const profileId = getString(profileThread, "id");
+  assert(profileId);
+  await assert.rejects(turn(profileId, first), refusal);
+  assert.equal(requests, 0);
   async function runShell(thread: string, owner: string, uid: string) {
     const commands: string[] = [];
     const completion = Promise.withResolvers<string>();
@@ -109,13 +113,14 @@ async function check(client: CodexAppServerClient) {
       const [, status] = await Promise.all([turn(thread, owner), completion.promise]);
       assert.equal(status, "completed");
       assert.deepEqual(commands, [`/work\n${uid}`]);
+      return commands[0];
     } finally {
       clearTimeout(deadline);
       client.off("notification", observe);
     }
   }
-  await runShell(firstId, first, firstUid);
-  await runShell(secondId, second, secondUid);
+  const firstOutput = await runShell(firstId, first, firstUid);
+  const secondOutput = await runShell(secondId, second, secondUid);
   assert.equal(requests, 4);
   mkdirSync(".openbot-build", { recursive: true });
   writeFileSync(
@@ -124,10 +129,8 @@ async function check(client: CodexAppServerClient) {
       version,
       local: local.status,
       verified: 2,
-      executorUids: [firstUid, secondUid],
-      wrongOwnerRejected: true,
-      unexpectedPolicyRejected: true,
-      profileEnvironments: [],
+      outputs: [firstOutput, secondOutput],
+      requests,
     }),
   );
 }
