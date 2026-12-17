@@ -479,6 +479,7 @@ import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits"
 import { createWrappedController } from "../wrapped/wrapped-controller";
 import { WebAgentSettings } from "./WebAgentSettings";
 import { WebConnectComputer } from "./WebConnectComputer";
+import { WebServerIdentityChanged } from "./WebServerIdentityChanged";
 import { WebServerOtherTab } from "./WebServerOtherTab";
 import { createWebAccountCalls } from "./web-account";
 import type { WebAccountLiveFactory } from "./web-account-live";
@@ -3583,21 +3584,40 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       />
     );
   };
+  const identityChangeKey = () => {
+    const change = workspace.state.identityChange;
+    return change && change.hostId === workspace.state.host?.hostId ? change.publicKey : null;
+  };
+  const workspaceShown = () => !workspace.state.otherTab && identityChangeKey() === null;
   const workspaceView = () => (
     <ConversationControllerProvider controller={controller}>
       <ChannelsControllerProvider controller={channels}>
         <Show
-          when={!workspace.state.otherTab}
+          when={workspaceShown()}
           fallback={
             <div class="web-other-tab-window">
               <Show when={shownServers().length > 1}>
                 <ServerRail servers={shownServers()} onSelect={selectServer} onReorder={reorderShownServers} />
               </Show>
-              <WebServerOtherTab
-                name={workspace.state.host?.name ?? ""}
-                busy={workspace.state.status === "connecting"}
-                onUseHere={() => void workspace.run(workspace.useHere)}
-              />
+              <Show
+                when={identityChangeKey() !== null}
+                fallback={
+                  <WebServerOtherTab
+                    name={workspace.state.host?.name ?? ""}
+                    busy={workspace.state.status === "connecting"}
+                    onUseHere={() => void workspace.run(workspace.useHere)}
+                  />
+                }
+              >
+                <WebServerIdentityChanged
+                  name={workspace.state.host?.name ?? ""}
+                  publicKey={identityChangeKey() ?? ""}
+                  busy={workspace.state.status === "connecting"}
+                  canTrust={workspace.canTrustIdentity}
+                  onTrust={() => void workspace.run(workspace.trustIdentity)}
+                  onCancel={workspace.dismissIdentityChange}
+                />
+              </Show>
             </div>
           }
         >

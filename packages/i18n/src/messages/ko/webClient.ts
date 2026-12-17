@@ -41,6 +41,11 @@ export const messages = {
   "webClient.otherTab.title": "{name}이(가) 다른 탭에서 열려 있습니다",
   "webClient.otherTab.description": "OpenBot은 한 번에 하나의 탭에서만 서버를 사용할 수 있습니다.",
   "webClient.otherTab.useHere": "여기서 사용",
+  "webClient.identityChanged.title": "{name}의 ID가 새로 바뀌었어요",
+  "webClient.identityChanged.description":
+    "이 브라우저는 {name}의 다른 ID를 알고 있어요. 소유자가 서버를 다시 설정하면 이렇게 돼요. 새 ID를 신뢰하기 전에 소유자에게 확인하세요.",
+  "webClient.identityChanged.code": "새 ID 코드: {code}",
+  "webClient.identityChanged.trust": "새 ID 신뢰",
   "webClient.agent.modelsFailed": "서버 모델을 불러올 수 없었어요.",
   "webClient.agent.refreshFailed":
     "에이전트를 만들었지만 워크스페이스를 새로 고치지 못했어요. 다시 시도하기 전에 페이지를 새로 고쳐 주세요.",

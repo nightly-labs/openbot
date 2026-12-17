@@ -42,6 +42,11 @@ export const messages = {
   "webClient.otherTab.title": "{name} başka bir sekmede açık",
   "webClient.otherTab.description": "OpenBot bir sunucuyu aynı anda yalnızca bir sekmede kullanabilir.",
   "webClient.otherTab.useHere": "Burada kullan",
+  "webClient.identityChanged.title": "{name} yeni bir kimliğe sahip",
+  "webClient.identityChanged.description":
+    "Bu tarayıcı {name} için farklı bir kimlik biliyor. Sahip sunucuyu yeniden kurduğunda bu normaldir. Yeni kimliğe güvenmeden önce sahibine sorun.",
+  "webClient.identityChanged.code": "Yeni kimlik kodu: {code}",
+  "webClient.identityChanged.trust": "Yeni kimliğe güven",
   "webClient.agent.modelsFailed": "Sunucu modelleri yüklenemedi.",
   "webClient.agent.refreshFailed":
     "Ajan oluşturuldu, ancak çalışma alanı yenilenemedi. Yeniden denemeden önce sayfayı yenileyin.",

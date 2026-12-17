@@ -40,6 +40,11 @@ export const messages = {
   "webClient.otherTab.title": "{name} 已在另一个标签页中打开",
   "webClient.otherTab.description": "OpenBot 一次只能在一个标签页中使用服务器。",
   "webClient.otherTab.useHere": "在此使用",
+  "webClient.identityChanged.title": "{name} 的身份已更新",
+  "webClient.identityChanged.description":
+    "此浏览器保存了 {name} 的另一个身份。所有者重新设置服务器时会出现这种情况。信任新身份前，请先询问所有者。",
+  "webClient.identityChanged.code": "新身份代码：{code}",
+  "webClient.identityChanged.trust": "信任新身份",
   "webClient.agent.modelsFailed": "服务器的模型加载失败。",
   "webClient.agent.refreshFailed": "助手已创建，但工作区无法刷新。请重新加载后再试。",
   "webClient.agent.unconfirmed": "结果尚未确认。请关闭此表单并检查服务器，然后再试。",

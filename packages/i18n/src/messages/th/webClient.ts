@@ -46,6 +46,11 @@ export const messages = {
   "webClient.otherTab.title": "{name} เปิดอยู่ในแท็บอื่น",
   "webClient.otherTab.description": "OpenBot ใช้เซิร์ฟเวอร์ได้ครั้งละหนึ่งแท็บ",
   "webClient.otherTab.useHere": "ใช้ที่นี่",
+  "webClient.identityChanged.title": "{name} มีตัวตนใหม่",
+  "webClient.identityChanged.description":
+    "เบราว์เซอร์นี้รู้จักตัวตนอื่นของ {name} ซึ่งเป็นเรื่องปกติเมื่อเจ้าของตั้งค่าเซิร์ฟเวอร์ใหม่ โปรดถามเจ้าของก่อนเชื่อถือตัวตนใหม่",
+  "webClient.identityChanged.code": "รหัสตัวตนใหม่: {code}",
+  "webClient.identityChanged.trust": "เชื่อถือตัวตนใหม่",
   "webClient.agent.modelsFailed": "โหลดโมเดลของเซิร์ฟเวอร์ไม่สำเร็จ",
   "webClient.agent.refreshFailed": "สร้างเอเจนต์แล้ว แต่รีเฟรชเวิร์กสเปซไม่สำเร็จ โหลดหน้าใหม่ก่อนลองอีกครั้ง",
   "webClient.agent.unconfirmed": "ยังไม่ได้ยืนยันผลลัพธ์ ปิดฟอร์มนี้และตรวจสอบเซิร์ฟเวอร์ก่อนลองอีกครั้ง",

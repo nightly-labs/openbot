@@ -453,6 +453,7 @@ export interface WebWorkspaceRuntime {
   currentMemberId?: () => Promise<string>;
   respondToTakeover(input: RespondToBrowserTakeoverInput): Promise<void>;
   listHosts(): Promise<RemoteTeamHost[]>;
+  trustHostIdentity?: (hostId: string, publicKey: string) => Promise<RemoteTeamHost | null>;
   leaveHost(hostId: string, membershipId: string): Promise<void>;
   removeOwnedHost?: (hostId: string) => Promise<void>;
   setHostHidden?: (hostId: string, hidden: boolean) => Promise<void>;
@@ -672,10 +673,15 @@ function savedHostProtocol(accountId: string, hostId: string): number | undefine
   return Number.isSafeInteger(protocol) && protocol > 0 ? protocol : undefined;
 }
 
+function webHostKeyName(accountId: string, hostId: string): string {
+  return `openbot.web.host-key:${accountId}:${hostId}`;
+}
+
 function pinWebHostKey(accountId: string, host: RemoteTeamHost): void {
-  const key = `openbot.web.host-key:${accountId}:${host.hostId}`;
+  const key = webHostKeyName(accountId, host.hostId);
   const pinned = localStorage.getItem(key);
-  if (pinned && pinned !== host.devicePublicKey) throw new WebHostConnectionError("identity_changed");
+  if (host.unverifiedPublicKey || (pinned && pinned !== host.devicePublicKey))
+    throw new WebHostConnectionError("identity_changed");
   localStorage.setItem(key, host.devicePublicKey);
 }
 
@@ -699,8 +705,8 @@ export function createWebWorkspaceRuntime(
       events.liveTicket?.(sessionId, clientPublicKey) ?? Promise.resolve(null),
     liveHosts: (bookmark) => events.liveHosts?.(bookmark) ?? Promise.resolve(null),
     hostKeys: {
-      get: async (id) => localStorage.getItem(`openbot.web.host-key:${accountId}:${id}`),
-      set: async (id, key) => localStorage.setItem(`openbot.web.host-key:${accountId}:${id}`, key),
+      get: async (id) => localStorage.getItem(webHostKeyName(accountId, id)),
+      set: async (id, key) => localStorage.setItem(webHostKeyName(accountId, id), key),
     },
   });
   let sessionsEnded = false;
@@ -1648,6 +1654,12 @@ export function createWebWorkspaceRuntime(
     respondToTakeover: (input) =>
       Effect.runPromise(respondToBrowserTakeover(teamApi, input).pipe(Effect.mapError((error) => error.cause))),
     listHosts: () => runTeamEffect(directory.listHosts()),
+    async trustHostIdentity(hostId, publicKey) {
+      const listed = (await runTeamEffect(directory.listHosts())).find((host) => host.hostId === hostId);
+      if (listed?.unverifiedPublicKey !== publicKey) return listed ?? null;
+      localStorage.setItem(webHostKeyName(accountId, hostId), publicKey);
+      return (await runTeamEffect(directory.listHosts())).find((host) => host.hostId === hostId) ?? null;
+    },
     leaveHost: (hostId, membershipId) => runTeamEffect(directory.leaveHost(hostId, membershipId)),
     setHostHidden: (hostId, hidden) => runTeamEffect(directory.setHostHidden(hostId, hidden)),
     ownerTransfers: {

@@ -41,6 +41,11 @@ export const messages = {
   "webClient.otherTab.title": "{name} è aperto in un'altra scheda",
   "webClient.otherTab.description": "OpenBot può usare un server in una sola scheda alla volta.",
   "webClient.otherTab.useHere": "Usa qui",
+  "webClient.identityChanged.title": "{name} ha una nuova identità",
+  "webClient.identityChanged.description":
+    "Questo browser conosce un'altra identità per {name}. È normale quando il proprietario configura di nuovo il server. Chiedi al proprietario prima di fidarti della nuova identità.",
+  "webClient.identityChanged.code": "Codice della nuova identità: {code}",
+  "webClient.identityChanged.trust": "Fidati della nuova identità",
   "webClient.agent.modelsFailed": "Impossibile caricare i modelli del server.",
   "webClient.agent.refreshFailed":
     "L’agente è stato creato, ma non è stato possibile aggiornare il workspace. Ricarica prima di riprovare.",
