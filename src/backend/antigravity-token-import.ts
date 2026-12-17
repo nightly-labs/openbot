@@ -5,7 +5,7 @@ import { Effect, Option, Schema } from "effect";
 
 const LEGACY_TOKEN_FILE = "acp_token.json";
 
-export const ANTIGRAVITY_TOKEN_FILE = "antigravity-oauth-token";
+const ANTIGRAVITY_TOKEN_FILE = "antigravity-oauth-token";
 
 const ANTIGRAVITY_UNIFIED_TOKEN_FILE = "antigravity-oauth-token-unified";
 
