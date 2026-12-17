@@ -802,6 +802,8 @@ const CUSTOM_ANTIGRAVITY_FLAVOR: AcpFlavor = {
   elicitationQuestionInTitle: true,
 };
 
+const KIRO_CLI_FLAVOR: AcpFlavor = { ...CUSTOM_ACP_FLAVOR, mcpToolCallLimitMs: 120_000, modelConfigId: "model" };
+
 const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   omp: OMP_ACP_FLAVOR,
   agy: CUSTOM_ANTIGRAVITY_FLAVOR,
@@ -852,15 +854,30 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   },
   copilot: { ...CUSTOM_ACP_FLAVOR, openToolStallMs: 30 * 60_000 },
   devin: { ...CUSTOM_ACP_FLAVOR, compactsItself: true },
-  "kiro-cli": { ...CUSTOM_ACP_FLAVOR, mcpToolCallLimitMs: 120_000, modelConfigId: "model" },
+  "kiro-cli": KIRO_CLI_FLAVOR,
   opencode: { ...CUSTOM_ACP_FLAVOR, openCodeExecute: true },
 };
 
-export function customAgentFlavor(command: string): AcpFlavor {
+const KIRO_TOP_LEVEL_SCHEMA_REFUSAL = /input_schema does not support oneOf, allOf, or anyOf at the top level/iu;
+
+const KIRO_CLI_DEFAULT_ENGINE_FLAVOR: AcpFlavor = {
+  ...KIRO_CLI_FLAVOR,
+  turnFailure: (error, detail, _redact, _log, _model, _endpoint, _savedKey, _providerKeyStored, label) =>
+    KIRO_TOP_LEVEL_SCHEMA_REFUSAL.test(detail)
+      ? sourceText("error.provider.kiroNeedsV3Engine", { provider: label })
+      : customRefusal(error, detail, label),
+};
+
+function choosesKiroEngine(args: readonly string[]): boolean {
+  return args.some((arg) => arg === "--agent-engine" || arg.startsWith("--agent-engine="));
+}
+
+export function customAgentFlavor(command: string, args: readonly string[] = []): AcpFlavor {
   const name = win32
     .basename(command)
     .toLowerCase()
     .replace(/\.(?:exe|cmd|bat)$/u, "");
+  if (name === "kiro-cli" && !choosesKiroEngine(args)) return KIRO_CLI_DEFAULT_ENGINE_FLAVOR;
   return CUSTOM_AGENT_FLAVORS[name] ?? CUSTOM_ACP_FLAVOR;
 }
 

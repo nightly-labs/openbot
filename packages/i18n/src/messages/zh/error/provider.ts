@@ -357,6 +357,8 @@ export const messages = {
   "error.provider.grokServiceFailure": "Grok 服务繁忙或出错。请过几分钟再试，或选择其他模型。",
   "error.provider.grokConnectionFailed": "Grok 无法连接到其服务。请检查网络连接，然后重新发送消息。",
   "error.provider.grokRefused": "Grok 模型拒绝了此请求。请修改请求，或为此智能体选择其他模型，然后重试。\n{detail}",
+  "error.provider.kiroNeedsV3Engine":
+    "{provider} 在旧引擎上无法使用该助手的工具。编辑该自定义 ACP 助手，将命令参数设为“acp --agent-engine v3”，然后重新发送消息。需要 Kiro CLI 2.36 或更高版本。",
   "error.provider.antigravityRemoteWindowsSignIn":
     "在 Windows 主机上，Gemini 会在主机本身打开 Google 页面。请在主机电脑上连接 Gemini。",
   "error.provider.cursorArchivePath": "Cursor 压缩包中有意外的文件。",

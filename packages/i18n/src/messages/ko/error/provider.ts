@@ -405,6 +405,8 @@ export const messages = {
     "Grok이 서비스에 연결할 수 없어요. 인터넷 연결을 확인한 다음 메시지를 다시 보내 주세요.",
   "error.provider.grokRefused":
     "Grok 모델이 이 요청을 거부했어요. 요청을 바꾸거나 이 에이전트에 다른 모델을 선택한 다음 다시 시도해 주세요.\n{detail}",
+  "error.provider.kiroNeedsV3Engine":
+    '{provider}이(가) 이전 엔진에서는 이 에이전트의 도구를 쓸 수 없어요. 이 사용자 지정 ACP 에이전트를 편집해 인수를 "acp --agent-engine v3"(으)로 설정한 다음 메시지를 다시 보내 주세요. Kiro CLI 2.36 이상이 필요해요.',
   "error.provider.antigravityRemoteWindowsSignIn":
     "Windows 호스트에서는 Gemini가 Google 페이지를 호스트에서 직접 엽니다. 호스트 컴퓨터에서 Gemini를 연결하세요.",
   "error.provider.cursorArchivePath": "Cursor 아카이브에 예상하지 못한 파일이 있어요.",

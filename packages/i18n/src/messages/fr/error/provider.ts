@@ -426,6 +426,8 @@ export const messages = {
     "Grok ne parvient pas à se connecter à son service. Vérifiez votre connexion internet, puis renvoyez le message.",
   "error.provider.grokRefused":
     "Le modèle Grok a refusé cette demande. Modifiez la demande ou choisissez un autre modèle pour cet agent, puis réessayez.\n{detail}",
+  "error.provider.kiroNeedsV3Engine":
+    "{provider} ne peut pas utiliser les outils de cet agent avec son ancien moteur. Modifiez cet agent ACP personnalisé, définissez Arguments sur « acp --agent-engine v3 », puis renvoyez le message. Kiro CLI 2.36 ou une version ultérieure est nécessaire.",
   "error.provider.antigravityRemoteWindowsSignIn":
     "Sur un hôte Windows, Gemini ouvre la page Google sur l’hôte lui-même. Connectez Gemini sur l’ordinateur hôte.",
   "error.provider.cursorArchivePath": "L’archive Cursor contient un fichier inattendu.",

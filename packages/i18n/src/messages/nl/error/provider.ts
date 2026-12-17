@@ -410,6 +410,8 @@ export const messages = {
     "Grok kan geen verbinding maken met zijn service. Controleer je internetverbinding en stuur het bericht daarna opnieuw.",
   "error.provider.grokRefused":
     "Het Grok-model heeft dit verzoek geweigerd. Wijzig het verzoek of kies een ander model voor deze agent en probeer het daarna opnieuw.\n{detail}",
+  "error.provider.kiroNeedsV3Engine":
+    '{provider} kan de tools van deze agent niet gebruiken met de oudere engine. Bewerk deze eigen ACP-agent, zet Argumenten op "acp --agent-engine v3" en stuur het bericht opnieuw. Hiervoor heb je Kiro CLI 2.36 of nieuwer nodig.',
   "error.provider.antigravityRemoteWindowsSignIn":
     "Op een Windows-host opent Gemini de Google-pagina op de host zelf. Verbind Gemini op de hostcomputer.",
   "error.provider.cursorArchivePath": "Het Cursor-archief bevat een onverwacht bestand.",

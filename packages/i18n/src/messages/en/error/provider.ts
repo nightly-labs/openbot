@@ -397,6 +397,8 @@ export const messages = defineMessages("error.provider", {
     "Grok cannot connect to its service. Check your internet connection, then send the message again.",
   "error.provider.grokRefused":
     "The Grok model refused this request. Change the request, or select a different model for this agent, then try again.\n{detail}",
+  "error.provider.kiroNeedsV3Engine":
+    '{provider} cannot use the tools of this agent on its older engine. Edit this custom ACP agent, set Arguments to "acp --agent-engine v3", and send the message again. This needs Kiro CLI 2.36 or later.',
   "error.provider.antigravityRemoteWindowsSignIn":
     "On a Windows host, Gemini opens the Google page on the host itself. Connect Gemini on the host computer.",
   "error.provider.cursorArchivePath": "The Cursor archive has an unexpected file.",
