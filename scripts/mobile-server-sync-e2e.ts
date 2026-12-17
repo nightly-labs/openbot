@@ -48,10 +48,10 @@ import {
   withFollowUpTopic,
 } from "@openbot/team-client/follow-ups";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
-import { QueryClient } from "@tanstack/react-query";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import { type QueryScope, queryKeys } from "../apps/mobile/src/features/workspace/model/query-keys";
+import { queryClient as client } from "../apps/mobile/src/shared/lib/query-client";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -532,9 +532,9 @@ try {
   await step("Personal follow-ups only refresh the matching account and server on the phone", async () => {
     const {
       syncEventQueries,
-    }: { syncEventQueries: (client: QueryClient, scope: QueryScope, serverId: string, event: AgentEvent) => void } =
-      await import(pathToFileURL(join(MOBILE_SRC, "features/workspace/model/team-events.ts")).href);
-    const client = new QueryClient();
+    }: {
+      syncEventQueries: (queryClient: typeof client, scope: QueryScope, serverId: string, event: AgentEvent) => void;
+    } = await import(pathToFileURL(join(MOBILE_SRC, "features/workspace/model/team-events.ts")).href);
     const scope: QueryScope = ["http://localhost", "member", 1];
     const otherScope: QueryScope = [scope[0], "other", 2];
     const keys = (account: QueryScope, id: string) => [...queryKeys.followUpsReady(account, id), 0];

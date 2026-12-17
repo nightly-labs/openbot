@@ -471,6 +471,7 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
             <NotificationRules
               servers={props.notifications.rules.servers()}
               defaults={props.notifications.rules.defaults()}
+              onlyMyAgentsAvailable={props.notifications.rules.onlyMyAgentsAvailable()}
               onSetDefaults={props.notifications.rules.setDefaults}
               onSetException={props.notifications.rules.setException}
               onRemoveException={props.notifications.rules.removeException}

@@ -292,6 +292,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "Katıldığın bir kanalda yeni bir mesaj.",
   "mobile.settings.notificationRules.kind.thread": "İleti dizisi yanıtları",
   "mobile.settings.notificationRules.kind.threadHint": "Takip ettiğin bir yan ileti dizisinde bir yanıt.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Yalnızca ajanlarım",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Bir rolün yalnızca diğer üyelere verdiği ajanları sessize alır. Soruları ve onayları da sessize alınır.",
   "mobile.settings.notificationRules.exceptionsTitle": "İstisnalar",
   "mobile.settings.notificationRules.exceptionsFooter":
     "Bir ajan, sunucu veya kanalın kendi türleri, cihazları ve sessize alma ayarı olabilir.",

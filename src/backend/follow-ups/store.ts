@@ -80,7 +80,6 @@ const Unwatched = Schema.Struct({
   items: Schema.Array(Entry),
   at: Schema.String,
 });
-export type FollowUpUnwatched = typeof Unwatched.Type;
 
 const Post = Schema.Struct({
   providerKey: Schema.optional(Schema.String),

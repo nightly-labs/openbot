@@ -45,7 +45,7 @@ function useFinish(dirty: boolean, pending: boolean) {
   };
 }
 
-export function FollowUpToggle({
+function FollowUpToggle({
   value,
   disabled,
   label,
@@ -99,7 +99,7 @@ function ReloadSettings({ reload }: { reload: () => void }) {
   );
 }
 
-export function ConfirmChange({
+function ConfirmChange({
   title,
   description,
   action,

@@ -9,7 +9,7 @@ import { Button, Checkbox, Input, NativeSelect, ShieldCheck, Textarea } from "@o
 import { useText } from "@openbot/ui/text";
 import { createMemo, createSignal, createUniqueId, For, Show, untrack } from "solid-js";
 
-export type FollowUpAgent = { id: string; name: string };
+type FollowUpAgent = { id: string; name: string };
 
 export interface FollowUpControls {
   snapshot: FollowUpSnapshot;

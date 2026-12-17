@@ -1,6 +1,6 @@
 import { calendarDayOf } from "@openbot/team-client/routine-calendar-dates";
 import { router } from "expo-router";
-import { prefetchFirstScheduleWeeks } from "@/features/servers/model/schedule-weeks";
+import { prefetchFirstScheduleWeek } from "@/features/servers/model/schedule-weeks";
 import type { QueryScope } from "@/features/workspace/model/query-keys";
 import { forgetRoutineReads } from "@/features/workspace/model/routine-read-cache";
 import type { MobileWorkspaceContextValue } from "@/features/workspace/model/workspace-types";
@@ -84,7 +84,7 @@ function createRoutinesPerfProbe() {
     const current = workspace?.();
     if (!current || !scope) throw new Error("The workspace is not ready.");
     const today = calendarDayOf(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
-    void prefetchFirstScheduleWeeks(queryClient, scope, serverId, today, current.loadCompactRoutineCalendar);
+    void prefetchFirstScheduleWeek(queryClient, scope, serverId, today, current.loadCompactRoutineCalendar);
   };
 
   const open = async (serverId: string, latency: number, cold: boolean, prefetchMs: number | null = null) => {
@@ -154,6 +154,7 @@ function createRoutinesPerfProbe() {
   workloadProbe?.registerCalls(calls);
 
   return {
+    requests: () => requests,
     readWorkspace: (reader: () => MobileWorkspaceContextValue, queryScope: QueryScope) => {
       workspace = reader;
       scope = queryScope;
