@@ -151,6 +151,12 @@ function rowTime(runtime: Runtime, deliveryId: string): string {
   return row.createdAt;
 }
 
+function liveRowTime(snapshot: ConversationSnapshot, deliveryId: string): string {
+  const row = snapshot.messages.find((message) => message.id === deliveryId);
+  assert.ok(row, `the live chat has the row of ${deliveryId}`);
+  return row.createdAt;
+}
+
 function publishedIds(runtime: Runtime, shown: readonly string[]): string[] {
   const published = runtime.events.findLast(
     (event): event is Extract<AgentEvent, { type: "conversation" }> => event.type === "conversation",
@@ -216,15 +222,22 @@ async function batchKeepsSendOrder(runtime: Runtime, checks: Checks): Promise<vo
 }
 
 async function startBackToQueue(runtime: Runtime, checks: Checks): Promise<void> {
+  const snapshot: ConversationSnapshot = runtime.conversation.ensureSnapshot(runtime.agentId, runtime.threadId);
   const waited = await send(runtime, "Start that fails");
+  runtime.sync.syncMailboxMessages(snapshot);
   const sentAt = rowTime(runtime, waited);
   await nextMillisecond();
   await runCauseEffect(runtime.mailbox.markStarting(waited));
+  runtime.sync.syncDeliveryMessage(snapshot, waited);
   const firstTakenAt = rowTime(runtime, waited);
   assert.ok(firstTakenAt > sentAt, "a started row shows when the agent took it");
+  assert.equal(liveRowTime(snapshot, waited), firstTakenAt, "the live row shows when the agent took it");
   await runCauseEffect(runtime.mailbox.restoreQueued(waited));
+  runtime.sync.syncDeliveryMessage(snapshot, waited);
   checks.queuedAgainAt = rowTime(runtime, waited);
   assert.equal(checks.queuedAgainAt, sentAt, "a row back in the queue shows its send time");
+  checks.liveQueuedAgainAt = liveRowTime(snapshot, waited);
+  assert.equal(checks.liveQueuedAgainAt, sentAt, "the live row back in the queue shows its send time");
   await runTurn(runtime, [waited], "turn-retry");
   checks.retriedAt = rowTime(runtime, waited);
   assert.ok(rowTime(runtime, waited) > firstTakenAt, "the next start gives the row a new time");
