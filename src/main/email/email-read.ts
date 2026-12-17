@@ -303,6 +303,25 @@ export const findMessageUid = Effect.fn("EmailRead.findUid")(function* (
   return [...(found || [])].sort((left, right) => right - left)[0] ?? null;
 });
 
+function refreshOpenMailbox(session: ImapSession, folderPath: string): Effect.Effect<void, EmailError> {
+  if (!session.client.mailbox || session.client.mailbox.path !== folderPath) return Effect.void;
+  return session.withMailbox(folderPath, () => session.call((client) => client.noop()));
+}
+
+export const readArrivalMessage = Effect.fn("EmailRead.arrival")(function* (
+  session: ImapSession,
+  arrival: { folderPath: string; uid: number | null; messageId: string | null },
+  owner: EmailOwner,
+) {
+  yield* refreshOpenMailbox(session, arrival.folderPath);
+  const uid =
+    arrival.uid ?? (arrival.messageId ? yield* findMessageUid(session, arrival.folderPath, arrival.messageId) : null);
+  if (uid === null) return null;
+  const ref = { folderPath: arrival.folderPath, uid };
+  const message = yield* readOneMessage(session, ref, owner);
+  return message ? { ref, text: message.text, truncated: message.truncated } : null;
+});
+
 const readFolder = Effect.fn("EmailRead.folder")(function* (
   session: ImapSession,
   scope: MessageCacheScope,

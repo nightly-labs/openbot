@@ -103,7 +103,7 @@ import type {
 } from "./email-operations";
 import { AGENTS_SEND_WITHOUT_ASKING, EmailPreferenceStore, type EmailPreferences } from "./email-preferences";
 import { domainOf, presetForDomain, presetForHost } from "./email-presets";
-import { findMessageUid, type InFolder, type ReadMessage, readOneMessage, readThread } from "./email-read";
+import { type InFolder, type ReadMessage, readArrivalMessage, readThread } from "./email-read";
 import {
   appendSent,
   composeMessage,
@@ -1554,17 +1554,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
 
   const readArrival = Effect.fn("EmailService.readArrival")(function* (arrival: EmailArrival) {
     const access = yield* requireAccess(arrival.accountId);
-    return yield* withSession(arrival.accountId, (session) =>
-      Effect.gen(function* () {
-        const uid =
-          arrival.uid ??
-          (arrival.messageId ? yield* findMessageUid(session, arrival.folderPath, arrival.messageId) : null);
-        if (uid === null) return null;
-        const ref = { folderPath: arrival.folderPath, uid };
-        const message = yield* readOneMessage(session, ref, access.account);
-        return message ? { ref, text: message.text, truncated: message.truncated } : null;
-      }),
-    );
+    return yield* withSession(arrival.accountId, (session) => readArrivalMessage(session, arrival, access.account));
   });
 
   const sendFromWorkflow = Effect.fn("EmailService.sendFromWorkflow")(function* (input: EmailWorkflowSend) {
