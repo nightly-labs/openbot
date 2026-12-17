@@ -1959,8 +1959,9 @@ Network traffic can also occur when:
   else the default Codex sign-in. The microphone audio then goes from this computer to OpenAI, and the
   spoken reply comes back, until the pane closes. OpenAI gets the voice instructions and the agent's
   name. OpenBot does not send the chat history to the voice. The voice can answer simple questions
-  directly. These exchanges do not appear in the chat. For work or questions about the user, the agent,
-  the user's chat or files, the voice sends the request to the agent. The request appears in the chat. The agent's
+  directly. These exchanges do not appear in the chat. For work or questions about the user, the
+  agent, the user's chat or files, the voice sends the request to the agent. The request appears
+  in the chat. The agent's
   provider also gets recent lines from the call as context for the request. The agent's
   text answer then goes to OpenAI to be spoken. OpenBot never reads the Codex credentials. The voice
   transcript is not added to the chat; no recording is kept. OpenAI handles the audio and the text
