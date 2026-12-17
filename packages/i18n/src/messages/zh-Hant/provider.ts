@@ -327,6 +327,7 @@ export const messages = {
   "provider.settings.removeCredentials": "OpenBot 會從這台電腦上刪除此帳戶的登入資訊。",
   "provider.settings.disconnectTitle": "斷開 {name}？",
   "provider.settings.disconnectOthers": "在你重新連線 {provider} 之前，其他 {provider} 帳號會等待。",
+  "provider.settings.disconnectBackup": "如果有可用的備用模型，{agents} 會使用它。否則，在你重新登入之前它們無法執行。",
   "provider.settings.disconnectLocal": "OpenBot 會在這台電腦上登出 {provider}。終端中的 {provider} CLI 也會登出。",
   "provider.settings.disconnectHost": "OpenBot 會在伺服器上登出 {provider}。",
   "provider.settings.usageLow": "還剩 {percent} · {window}",
