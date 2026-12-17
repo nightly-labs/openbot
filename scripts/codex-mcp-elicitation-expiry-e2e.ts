@@ -14,12 +14,14 @@ import { runTurn, startThread } from "./provider-fakes/host";
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-mcp-elicitation-expiry-e2e");
 const AGENT = "codex-agent";
 const ANSWER_LIMIT_MS = 400;
-const WATCH_MS = 1_200;
+const REPLY_DEADLINE_MS = 15_000;
+const NO_REPLY_WINDOW_MS = ANSWER_LIMIT_MS * 3;
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
 const step = (ms) => new Promise((done) => setTimeout(done, ms));
 const replies = new Map();
+const replied = new Map();
 let turns = 0;
 const form = (properties) => ({ type: "object", properties, required: Object.keys(properties) });
 const ASKS = {
@@ -31,13 +33,15 @@ const ASKS = {
 async function runTurn(threadId, turnId, kind) {
   const id = "ask-" + kind;
   replies.set(id, []);
+  const firstReply = new Promise((done) => replied.set(id, done));
   write({ id, method: "mcpServer/elicitation/request", params: { threadId, turnId, serverName: "mail", mode: "form",
     message: "Change the labels of 1 thread?", requestedSchema: ASKS[kind] } });
   if (kind === "RESOLVED") {
     await step(100);
     write({ method: "serverRequest/resolved", params: { threadId, requestId: id } });
   }
-  await step(${WATCH_MS});
+  if (kind === "LIMIT" || kind === "ANSWER") await Promise.race([firstReply, step(${REPLY_DEADLINE_MS})]);
+  await step(${NO_REPLY_WINDOW_MS});
   write({ method: "item/completed", params: { threadId, turnId,
     item: { type: "agentMessage", id: "reply-" + turnId, text: JSON.stringify(replies.get(id)) } } });
   write({ method: "turn/completed", params: { threadId, turn: { id: turnId, status: "completed" } } });
@@ -71,7 +75,10 @@ process.stdin.on("data", (chunk) => {
     if (line) {
       const message = JSON.parse(line);
       if (message.method && message.id !== undefined) answer(message);
-      else if (message.method === undefined && replies.has(message.id)) replies.get(message.id).push(message.result ?? message.error);
+      else if (message.method === undefined && replies.has(message.id)) {
+        replies.get(message.id).push(message.result ?? message.error);
+        replied.get(message.id)?.();
+      }
     }
     newline = buffer.indexOf("\\n");
   }
