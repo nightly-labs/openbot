@@ -127,7 +127,7 @@ const answer = (message) => {
         const collab = { type: "collabAgentToolCall", id: "collab-" + turnId, tool: "spawnAgent", receiverThreadIds: [child], prompt: "Build.", status: "inProgress" };
         const reply = { type: "agentMessage", id: "message-" + turnId, text: "The builder works.", phase: "final_answer" };
         held.set(childTurn, { threadId: child, late: false });
-        return write(...opening, { method: "item/started", params: { threadId, turnId, item: collab } }, { method: "item/completed", params: { threadId, turnId, item: { ...collab, status: "completed" } } }, { method: "turn/started", params: { threadId: child, turn: { id: childTurn } } }, startCommand(child, childTurn, "helper-build", true), { method: "item/completed", params: { threadId, turnId, item: reply } }, endTurn(threadId, turnId, "completed"));
+        return write(...opening, { method: "item/started", params: { threadId, turnId, item: collab } }, { method: "item/completed", params: { threadId, turnId, item: { ...collab, status: "completed" } } }, { method: "turn/started", params: { threadId: child, turn: { id: childTurn } } }, startCommand(child, childTurn, "helper-build", true), startCommand(threadId, turnId, "builder-server", true), { method: "item/completed", params: { threadId, turnId, item: reply } }, endTurn(threadId, turnId, "completed"));
       }
       const tag = text.includes("Render the video.") ? "render" : "mix";
       held.set(turnId, { threadId, late: text.includes("Mix the audio.") });
@@ -400,7 +400,7 @@ try {
     onlySubagentFrom,
     [builderThread, `child-of-${builderThread}`],
     ["helper-build"],
-    ["preview-server"],
+    ["builder-server", "preview-server"],
   );
   report.passed = true;
 } catch (error) {

@@ -9220,7 +9220,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         : this.#turn
             .workingCodexChildren(agentId, turnId)
             .map((child) => ({ client: child.client, externalThreadId: child.threadId, turnId: child.turnId }));
-    return [...(externalThreadId && client ? [{ client, externalThreadId, turnId }] : []), ...subagents];
+    if (subagents.length > 0) return subagents;
+    return externalThreadId && client ? [{ client, externalThreadId, turnId }] : [];
   }
 
   #stopTurnCommands(
