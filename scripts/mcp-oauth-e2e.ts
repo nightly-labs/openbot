@@ -1074,6 +1074,7 @@ async function unfinishedSignInCases(auth: Awaited<ReturnType<typeof startAuthor
   const serverUrl = `${resource.base}/mcp`;
   const opened: string[] = [];
   let oauth: McpOAuth | null = null;
+  let gateway: McpGateway | null = null;
   try {
     await runCauseEffect(database.initialize());
     const servers = new McpServerStore(database);
@@ -1087,7 +1088,7 @@ async function unfinishedSignInCases(auth: Awaited<ReturnType<typeof startAuthor
       redirectUrl: REDIRECT_URL,
       logger: createOpenBotLogger("mcp-oauth", () => undefined),
     });
-    const gateway = new McpGateway({
+    gateway = new McpGateway({
       servers,
       credentials: { ...NO_PROVIDER_CREDENTIALS, mcpOAuth: oauth },
       agents: () => [],
@@ -1118,9 +1119,9 @@ async function unfinishedSignInCases(auth: Awaited<ReturnType<typeof startAuthor
     assert.equal(withRow.error, cancelled);
     assert.equal(opened.length, 2);
     assert.ok(records.get(row.url)?.client, "A cancelled sign-in of a saved app lost its record.");
-    await runCauseEffect(gateway.close());
     return { unfinishedDropped: { withoutRow: "dropped", withSavedRow: "kept" } };
   } finally {
+    if (gateway) await runCauseEffect(gateway.close());
     if (oauth) await runCauseEffect(oauth.close());
     await resource.close();
     database.close();

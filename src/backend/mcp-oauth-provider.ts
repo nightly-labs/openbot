@@ -215,6 +215,7 @@ export interface McpOAuthAuthority {
 
 export class McpOAuth implements McpOAuthAuthority {
   readonly #options: McpOAuthOptions;
+  readonly #storedRecords: McpOAuthStorage;
   readonly #waiting = new Map<string, (code: string | null) => void>();
   readonly #openedElsewhere = new Set<string>();
   readonly #exchanges = new Map<string, Deferred.Deferred<boolean>>();
@@ -232,6 +233,7 @@ export class McpOAuth implements McpOAuthAuthority {
     const refusal = describeUnusableRedirectUrl(options.redirectUrl);
     if (refusal) throw new Error(refusal);
     this.googleMcpUsage = options.googleSignIn?.usage;
+    this.#storedRecords = options.storage;
     this.#options = options.googleSignIn
       ? { ...options, storage: withGoogleSignInApp(options.storage, options.googleSignIn) }
       : options;
@@ -639,9 +641,9 @@ export class McpOAuth implements McpOAuthAuthority {
   readonly dropUnfinishedSignIn = Effect.fn("McpOAuth.dropUnfinishedSignIn")(function* (this: McpOAuth, url: string) {
     const key = mcpOAuthAccountKey(url);
     if (!key || this.#attempts.has(key)) return;
-    const record = this.#options.storage.read(key);
+    const record = this.#storedRecords.read(key);
     if (!record || !holdsOnlyUnfinishedSignIn(record)) return;
-    yield* this.#options.storage.clear(key);
+    yield* this.#storedRecords.clear(key);
   }).bind(this);
 
   readonly signOut = Effect.fn("McpOAuth.signOut")(function* (this: McpOAuth, url: string) {
