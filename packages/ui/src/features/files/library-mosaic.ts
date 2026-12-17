@@ -5,7 +5,6 @@ const LEAST_TILE_WIDTH = 220;
 const TILE_WIDTH = "--library-tile-width";
 const TILE_X = "--library-tile-x";
 const TILE_Y = "--library-tile-y";
-const MOSAIC_HEIGHT = "--library-mosaic-height";
 
 function pixels(value: string): number {
   return Number.parseFloat(value) || 0;
@@ -15,8 +14,8 @@ function columnCount(width: number, gap: number): number {
   return Math.min(MOST_COLUMNS, Math.max(1, Math.floor((width + gap) / (LEAST_TILE_WIDTH + gap))));
 }
 
-function setPixels(element: HTMLElement, name: string, value: number): void {
-  const next = `${value}px`;
+function setPixels(element: HTMLElement, name: string, value: number | null): void {
+  const next = value === null ? "" : `${value}px`;
   if (element.style.getPropertyValue(name) !== next) element.style.setProperty(name, next);
 }
 
@@ -25,7 +24,10 @@ function tilesOf(grid: HTMLElement): HTMLElement[] {
 }
 
 function place(grid: HTMLElement): void {
-  if (grid.dataset.layout !== "mosaic") return;
+  if (grid.dataset.layout !== "mosaic") {
+    setPixels(grid, "height", null);
+    return;
+  }
   const style = getComputedStyle(grid);
   const columnGap = pixels(style.columnGap);
   const rowGap = pixels(style.rowGap);
@@ -43,24 +45,33 @@ function place(grid: HTMLElement): void {
     setPixels(tile, TILE_Y, top);
     tops[column] = top + (heights[index] ?? 0) + rowGap;
   });
-  setPixels(grid, MOSAIC_HEIGHT, Math.max(0, Math.max(...tops) - rowGap));
+  setPixels(grid, "height", Math.max(0, Math.max(...tops) - rowGap));
 }
 
 export function createLibraryMosaic() {
   let grid: HTMLElement | undefined;
+  let placed = false;
   const placeGrid = () => {
-    if (grid) place(grid);
+    if (!grid) return;
+    place(grid);
+    placed = true;
   };
   const sized = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(placeGrid);
   const changed =
     typeof MutationObserver === "undefined"
       ? undefined
       : new MutationObserver((records) => {
+          let moved = false;
           for (const record of records) {
-            for (const node of record.removedNodes) if (node instanceof HTMLElement) sized?.unobserve(node);
+            if (record.type === "attributes") moved = true;
+            for (const node of record.removedNodes) {
+              if (!(node instanceof HTMLElement)) continue;
+              sized?.unobserve(node);
+              moved = true;
+            }
             for (const node of record.addedNodes) if (node instanceof HTMLElement) sized?.observe(node);
           }
-          placeGrid();
+          if (sized === undefined || (placed && moved)) placeGrid();
         });
   onCleanup(() => {
     sized?.disconnect();
@@ -72,6 +83,7 @@ export function createLibraryMosaic() {
       sized?.disconnect();
       changed?.disconnect();
       grid = element;
+      placed = false;
       sized?.observe(element);
       for (const tile of tilesOf(element)) sized?.observe(tile);
       changed?.observe(element, { childList: true, attributes: true, attributeFilter: ["data-layout"] });

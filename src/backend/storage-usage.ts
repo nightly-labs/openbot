@@ -258,7 +258,8 @@ export class StorageUsageScanner {
     const placements = yield* this.#placements(db, threadById);
     const files = yield* this.#measureFiles(input, placements, threadById, channelFiles);
     const threadSizes = new Map<string, { messageCount: number; bytes: number }>();
-    for (const thread of threads) {
+    const filesOnly = input.filesOnly === true;
+    for (const thread of filesOnly ? [] : threads) {
       threadSizes.set(thread.threadId, yield* storedSync(() => storageThreadSize(db, thread.threadId)));
       yield* yieldToEventLoop;
     }
@@ -272,7 +273,7 @@ export class StorageUsageScanner {
       }
     let truncated = false;
     const conversations = largestFirst(
-      threads.flatMap(
+      (filesOnly ? [] : threads).flatMap(
         (thread) => this.#conversationRow(thread, threadSizes, filesByThread.get(thread.threadId) ?? []) ?? [],
       ),
       STORAGE_LIMITS.conversations,
@@ -292,7 +293,9 @@ export class StorageUsageScanner {
     const chatBytes = [...threadSizes.values()].reduce((total, size) => total + size.bytes, 0);
     let breakdown: StorageBreakdown[];
     let agentRows: AgentStorageRow[] = [];
-    if (input.scope === "host") {
+    if (filesOnly) {
+      breakdown = [];
+    } else if (input.scope === "host") {
       const measured = yield* this.#hostFolders(agents);
       truncated ||= !measured.complete;
       breakdown = [
@@ -339,7 +342,7 @@ export class StorageUsageScanner {
       conversationId: input.conversationId ?? null,
       ...(input.channelId === undefined ? {} : { channelId: input.channelId }),
       scannedAt,
-      freeBytes: yield* freeBytes(this.#sources.roots.data),
+      freeBytes: filesOnly ? null : yield* freeBytes(this.#sources.roots.data),
       breakdown,
       agents: agentRows,
       conversations: conversations.rows,
@@ -566,7 +569,13 @@ const clearStorageCategory = Effect.fn("StorageUsage.clearCategory")(function* (
 });
 
 function scopeKey(input: GetStorageUsageInput): string {
-  return JSON.stringify([input.scope, input.agentId ?? null, input.conversationId ?? null, input.channelId ?? null]);
+  return JSON.stringify([
+    input.scope,
+    input.agentId ?? null,
+    input.conversationId ?? null,
+    input.channelId ?? null,
+    input.filesOnly === true,
+  ]);
 }
 
 export class StorageUsageService {
@@ -615,8 +624,12 @@ export class StorageUsageService {
     const work = yield* this.#scanGate.withPermit(
       Effect.gen({ self: this }, function* () {
         const key = scopeKey(input);
-        const cached = this.#cache.get(key);
-        if (!input.force && cached && this.#now() - cached.at < CACHE_TTL_MS) return Effect.succeed(cached.scan);
+        const fresh = (entry: { at: number; scan: StorageScan } | undefined) =>
+          !input.force && entry !== undefined && this.#now() - entry.at < CACHE_TTL_MS ? entry.scan : undefined;
+        const cached =
+          fresh(this.#cache.get(key)) ??
+          (input.filesOnly ? fresh(this.#cache.get(scopeKey({ ...input, filesOnly: false }))) : undefined);
+        if (cached) return Effect.succeed(cached);
         const running = this.#running.get(key);
         if (running) return Fiber.join(running.fiber);
         const generation = this.#generation;

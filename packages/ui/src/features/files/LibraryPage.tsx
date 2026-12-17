@@ -75,6 +75,7 @@ import {
 } from "./library-folders-view";
 import { createLibraryMosaic } from "./library-mosaic";
 import { createLibraryPictureLoader } from "./library-picture-loader";
+import { createLibraryTileBatches } from "./library-tile-batches";
 import { createMarqueeSelection } from "./marquee-selection";
 
 export type { LibraryLocation } from "./library-folders-view";
@@ -334,6 +335,11 @@ export function LibraryPage(props: LibraryPageProps) {
   const searched = createMemo(() => queryFiles(scope(), { search: search(), type: "all", sort: "newest" }));
   const shown = createMemo(() => queryFiles(scope(), { search: search(), type: type(), sort: "newest" }));
   const typeCounts = createMemo(() => fileTypeCounts(searched()));
+  const tileLimit = createLibraryTileBatches(
+    () => shown().length,
+    () => [place(), search(), type(), view()],
+  );
+  const tiles = createMemo(() => shown().slice(0, tileLimit()));
   const filtered = () => search().trim() !== "" || type() !== "all";
   const emptyHere = () => folderMode() && !filtered() && scope().length === 0;
   const [selection, setSelection] = createSignal<LibrarySelection | null>(null);
@@ -1164,7 +1170,7 @@ export function LibraryPage(props: LibraryPageProps) {
               }
             >
               <ul ref={mosaic.attach} class="library-grid" data-layout={view()}>
-                <For each={shown()} keyed={(file) => file.id}>
+                <For each={tiles()} keyed={(file) => file.id}>
                   {(file) => {
                     const id = untrack(() => file().id);
                     onCleanup(() => thumbnails.delete(id));
