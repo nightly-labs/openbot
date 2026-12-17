@@ -52,7 +52,9 @@ import { type BillingPurchase, purchaseEvent, reportPurchase, subscriptionEnd } 
 import type { BillingSales } from "./billing-sales";
 import type { CheckoutTax } from "./billing-tax";
 import type { LicenseEmailInput } from "./email-templates";
+import { d1Wrote } from "./observed-d1";
 import type { RemoteFailure } from "./remote-control-plane";
+import { purgeLockedCurrency, type ServerWalletCache } from "./server-wallet-cache";
 import type { SmtpLicenseMessage } from "./smtp-email-delivery";
 import {
   isBillingCurrency,
@@ -144,6 +146,7 @@ interface LicenseUserRow {
 export interface LicenseServiceOptions {
   database: D1Database;
   hosts?: D1Database;
+  serverWallets?: ServerWalletCache | null;
   stripe: StripeClient;
   secretKey: string;
   trialEnd?: number | null;
@@ -178,6 +181,7 @@ export class LicenseService {
   readonly #onLicenseChanged: LicenseServiceOptions["onLicenseChanged"] | null;
   readonly #onLicenseEmail: LicenseServiceOptions["onLicenseEmail"] | null;
   readonly #onPurchase: ((purchase: BillingPurchase) => void) | null;
+  readonly #serverWallets: ServerWalletCache | null;
 
   constructor(options: LicenseServiceOptions) {
     this.#secretKey = options.secretKey;
@@ -192,6 +196,7 @@ export class LicenseService {
     this.#onLicenseChanged = options.onLicenseChanged ?? null;
     this.#onLicenseEmail = options.onLicenseEmail ?? null;
     this.#onPurchase = options.onPurchase ?? null;
+    this.#serverWallets = options.serverWallets ?? null;
     this.#layer = Layer.succeed(LicenseDependencies, {
       database: options.database,
       hosts: options.hosts ?? options.database,
@@ -750,6 +755,7 @@ export class LicenseService {
         ]),
       );
       const previous = before?.results[0] ?? null;
+      if (d1Wrote(written)) yield* purgeLockedCurrency(this.#serverWallets, [ownerId], dependencies.now());
       const change =
         written?.meta.changes === 1
           ? licenseChange(previous, { users, status, cancelAtPeriodEnd, plan, currency })
