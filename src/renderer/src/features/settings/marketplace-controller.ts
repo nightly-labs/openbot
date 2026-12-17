@@ -228,6 +228,7 @@ const MAC_AUTOMATION_APP_NAME = {
 
 const SIGN_IN_RELAY_POLL_MS = 1_000;
 const GITHUB_READ_KEPT_MS = 5 * 60_000;
+const MCP_SERVERS_REFRESH_DELAY_MS = 250;
 
 export interface MarketplaceSignInRelayState {
   url: string;
@@ -1026,6 +1027,19 @@ export function createMarketplaceController(
     if (signInRequest === signInsRead) setSignIns(states);
     setServersReadFor(serverId);
   }
+  async function refreshServers(serverId: string) {
+    const request = ++serversRead;
+    const signInRequest = ++signInsRead;
+    const [configs, states] = await Promise.all([
+      calls()
+        .mcp.listMcpServers(serverId)
+        .catch(() => null),
+      listSignIns(serverId),
+    ]);
+    if (!configs || request !== serversRead || props.pluginServerId !== serverId) return;
+    if (JSON.stringify(configs) !== JSON.stringify(servers())) setServers(configs);
+    if (signInRequest === signInsRead) setSignIns(states);
+  }
   function listSignIns(serverId: string): Promise<Record<string, McpSignInState>> {
     return calls()
       .mcp.listMcpSignIns(serverId)
@@ -1046,6 +1060,21 @@ export function createMarketplaceController(
     () => (props.open ? props.pluginServerId : undefined),
     (serverId) => {
       if (serverId) void readServers(serverId);
+    },
+  );
+  createEffect(
+    () => [props.open ? props.pluginServerId : undefined, calls().onMcpServersChanged] as const,
+    ([serverId, onChanged]) => {
+      if (!serverId || !onChanged) return;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const stop = onChanged(serverId, () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => void refreshServers(serverId), MCP_SERVERS_REFRESH_DELAY_MS);
+      });
+      return () => {
+        clearTimeout(timer);
+        stop();
+      };
     },
   );
   createEffect(

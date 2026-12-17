@@ -32,6 +32,7 @@ export interface MarketplaceCalls {
     | "testMcpServer"
   >;
   mcpAccess?: MarketplaceMcpAccessCalls | undefined;
+  onMcpServersChanged?: ((serverId: string, listener: () => void) => () => void) | undefined;
   addAgent: (input: InstallMarketplaceAgentInput, serverId: string | undefined) => Promise<AddedAgent>;
   openUrl: (url: string) => Promise<void>;
   signInRelay?: MarketplaceSignInRelay | undefined;
@@ -62,6 +63,10 @@ export function desktopMarketplaceCalls(): MarketplaceCalls {
     agents: port.marketplaceAgents,
     agentSkills: agentSkillCalls,
     mcp: port.agent,
+    onMcpServersChanged: (serverId, listener) =>
+      port.agent.onScopedEvent((scoped) => {
+        if (scoped.serverId === serverId && scoped.event.type === "mcp-servers-changed") listener();
+      }),
     mcpAccess: {
       get: (serverId) => port.agent.getMcpAccess(serverId),
       set: (input, serverId) => port.agent.setMcpAccess(input, serverId),
