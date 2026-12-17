@@ -86,7 +86,7 @@ import { markRemoteSync } from "@openbot/team-client/sync-profile";
 import { duplicateSection as duplicateSectionWith } from "@openbot/ui/features/sidebar/duplicate-section";
 import { currentText } from "@openbot/ui/text";
 import { errorReference, type UserErrorDetails } from "@openbot/user-errors";
-import { createEffect, createMemo, createSignal, createStore, onSettled } from "solid-js";
+import { createEffect, createMemo, createSignal, createStore, onSettled, snapshot } from "solid-js";
 import { toAgentProfile } from "../../app-message-projection";
 import {
   cancelQueueEdit,
@@ -906,7 +906,11 @@ export function createWebWorkspace(
   createEffect(
     () =>
       state.status === "online" && state.host && !state.panelsLoading && !state.panelsFailed
-        ? { hostId: state.host.hostId, sidebarLayout: state.sidebarLayout, hiddenAgents: state.userHiddenAgents }
+        ? {
+            hostId: state.host.hostId,
+            sidebarLayout: snapshot(state.sidebarLayout),
+            hiddenAgents: snapshot(state.userHiddenAgents),
+          }
         : null,
     (frame) => {
       if (frame)
@@ -2291,14 +2295,14 @@ export function createWebWorkspace(
   }
   function markRead() {
     const id = selectedId;
-    if (!id || state.status !== "online") return Promise.resolve();
+    if (!id) return Promise.resolve();
     const current = generation;
     const write = (readWrites.get(id) ?? Promise.resolve())
       .catch(() => undefined)
       .then(async () => {
         const conversation = state.conversations[id];
         const page = conversation?.page;
-        if (!page || conversation.around || disposed || current !== generation) return;
+        if (!page || conversation.around || disposed || current !== generation || state.status !== "online") return;
         const readState = await runtime.markRead(id, page.messages.at(-1)?.id ?? null);
         if (disposed || current !== generation) return;
         setState((draft) => {

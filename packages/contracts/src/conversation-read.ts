@@ -15,7 +15,7 @@ import {
   TURN_FAILURE_NOTICE_ITEM_TYPE,
 } from "./ipc-conversation-events";
 import { CONVERSATION_MEMORY_CHANGES_ITEM_TYPE } from "./ipc-conversation-memory-changes";
-import { ROUTINE_QUIET_ANSWER_ITEM_TYPE } from "./ipc-conversation-messages";
+import { ROUTINE_QUIET_ANSWER_ITEM_TYPE, ROUTINE_REPORTED_ANSWER_ITEM_TYPE } from "./ipc-conversation-messages";
 import { CONVERSATION_PLAN_ITEM_TYPE } from "./ipc-conversation-plan";
 import { CONVERSATION_SUBAGENTS_ITEM_TYPE } from "./ipc-conversation-subagents";
 import { DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX } from "./ipc-dashboard-pages";
@@ -33,6 +33,8 @@ export const READ_EXCLUDED_ITEM_TYPES = [
   TURN_FAILURE_NOTICE_ITEM_TYPE,
   AGENT_INSTRUCTIONS_CHANGE_ITEM_TYPE,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
+  ROUTINE_REPORTED_ANSWER_ITEM_TYPE,
+  "routine",
   "agent_attachment",
   AGENT_EXCHANGE_ITEM_TYPE,
   CONTEXT_RESET_ITEM_TYPE,

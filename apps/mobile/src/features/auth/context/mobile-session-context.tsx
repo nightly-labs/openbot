@@ -295,7 +295,7 @@ export function MobileSessionProvider({ children }: PropsWithChildren) {
     if (foreground) accountLive.current?.resume();
     else accountLive.current?.suspend();
     if (foreground) void retryMobileSessionRevocations();
-    if (foreground) void queryClient.invalidateQueries({ queryKey: queryKeys.extensionSignIn() });
+    if (foreground) void queryClient.refetchQueries({ queryKey: queryKeys.extensionSignIn(), stale: true });
   }, [foreground]);
 
   const signOut = useCallback(async () => {

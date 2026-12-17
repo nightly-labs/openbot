@@ -48,7 +48,7 @@ export function createWebNotificationRouting(options: {
   notifications: ReturnType<typeof createWebServerNotifications>;
   t: TextValue["t"];
   format: TextValue["format"];
-  onOpen: (hostId: string, agentId: string) => void;
+  onOpen: (hostId: string, agentId: string, taskId?: string | null) => void;
   onOpenFollowUps: (hostId: string) => void;
   onOpenChannel: (hostId: string, channelId: string) => void;
   channelForThread: (hostId: string, threadId: string) => AgentNotificationChannel | null;
@@ -211,7 +211,9 @@ export function createWebNotificationRouting(options: {
       format: options.format,
       channel: threadId === null ? null : options.channelForThread(hostId, threadId),
       onOpen: (agentId, channelId) =>
-        channelId ? options.onOpenChannel(hostId, channelId) : options.onOpen(hostId, agentId),
+        channelId
+          ? options.onOpenChannel(hostId, channelId)
+          : options.onOpen(hostId, agentId, event.type === "turn-completed" ? event.routineReport?.taskId : undefined),
     });
   }
   function notifyChannelReplies(hostId: string, previous: ChannelSummary[] | null, next: ChannelSummary[]): void {

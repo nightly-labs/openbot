@@ -662,6 +662,7 @@ import type {
   RoutineCalendarWorkflow,
   RoutineFeed,
   RoutineRun,
+  StopRoutineRunInput,
   TestRoutineInput,
   UpdateRoutineInput,
 } from "./ipc-routines";
@@ -1994,6 +1995,7 @@ export const IPC_ENDPOINTS = {
     createRoutine: scopedRequest<CreateRoutineInput, Routine>()("agent:create-routine"),
     updateRoutine: scopedRequest<UpdateRoutineInput, Routine>()("agent:update-routine"),
     deleteRoutine: scopedRequest<DeleteRoutineInput, void>()("agent:delete-routine"),
+    stopRoutineRun: scopedRequest<StopRoutineRunInput, void>()("agent:stop-routine-run"),
     testRoutine: scopedRequest<TestRoutineInput, RoutineRun>()("agent:test-routine"),
     listRoutineRuns: scopedRequest<ListRoutineRunsInput, RoutineRun[]>()("agent:list-routine-runs"),
     automationRunCommand: scopedRequest<TestRoutineInput, string>()("agent:automation-run-command"),

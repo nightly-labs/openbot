@@ -112,6 +112,7 @@ import type { TurnStepsSummary } from "@/features/chat/model/turn-thinking";
 import { ChatCustomWidgetCard } from "@/features/custom-widgets/components/chat-custom-widget-card";
 import { readableOn } from "@/features/onboarding/model/onboarding-colors";
 import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
+import { useAgentAccessLevels } from "@/features/servers/model/use-server-roles";
 import { useChatBackdrop } from "@/features/settings/model/chat-backdrop";
 import { useChatRowShown, useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
 import {
@@ -1134,7 +1135,9 @@ const MessageRow = memo(function MessageRow({
   const replyPreview =
     source?.kind === "message"
       ? mentionDraft(source.body).text || t("mobile.chat.reply.attachment")
-      : t("mobile.chat.reply.unavailable");
+      : source?.kind === "routine" && source.card
+        ? source.routineName
+        : t("mobile.chat.reply.unavailable");
   return (
     <View
       key={message.id}
@@ -2251,16 +2254,32 @@ export const ChatMessageList = memo(function ChatMessageList({
     groups: new Map(),
   }));
   const managesRoutines = useMobileWorkspaceSelector((current) => current.canManageEvents(target.serverId));
-  const openRoutine = useMemo(
+  const access = useAgentAccessLevels(target.serverId);
+  const level = target.kind === "agent" ? access.level(target.id) : null;
+  const cardsAvailable = useMobileWorkspaceSelector(
+    (workspace) =>
+      workspace.canUseRoutineCards(target.serverId) &&
+      workspace.servers.some((server) => server.id === target.serverId && server.state === "online"),
+  );
+  const canControlRuns = cardsAvailable && (!access.limited || level === "chat" || level === "manage");
+  const routineChat = useMemo(
     () =>
-      target.kind === "agent" && managesRoutines
-        ? (routineId: string) =>
-            router.push({
-              pathname: "/agent-info/[agentId]/routine",
-              params: { agentId: target.id, serverId: target.serverId, recordId: routineId },
-            })
+      target.kind === "agent"
+        ? {
+            agentId: target.id,
+            serverId: target.serverId,
+            canReadRuns: canControlRuns || (cardsAvailable && level === "view"),
+            canControlRuns,
+            openRoutine: managesRoutines
+              ? (routineId: string) =>
+                  router.push({
+                    pathname: "/agent-info/[agentId]/routine",
+                    params: { agentId: target.id, serverId: target.serverId, recordId: routineId },
+                  })
+              : undefined,
+          }
         : null,
-    [target.kind, target.id, target.serverId, managesRoutines],
+    [target.kind, target.id, target.serverId, managesRoutines, cardsAvailable, level, canControlRuns],
   );
   const canManageInstructions = useMobileWorkspaceSelector((current) =>
     current.canManageAgentInstructions(target.serverId),
@@ -2753,7 +2772,7 @@ export const ChatMessageList = memo(function ChatMessageList({
                           <ChatTimesMountedContext value={timesMounted}>
                             <ListHeaderContext value={listHeader}>
                               <ListFooterContext value={listFooter}>
-                                <RoutineOpenContext value={openRoutine}>
+                                <RoutineOpenContext value={routineChat}>
                                   <ChatEventActionsContext value={eventActions}>
                                     <PreviewListContext value={listRef}>{list}</PreviewListContext>
                                   </ChatEventActionsContext>
