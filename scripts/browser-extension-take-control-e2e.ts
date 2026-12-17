@@ -33,6 +33,7 @@ const started = new Map();
 Object.assign(globalThis, {
   start: (key, command, holdMs) => {
     const context = {
+      agentId: "e2e-agent",
       groupId: null,
       allow: async () => undefined,
       addToGroup: async () => undefined,
