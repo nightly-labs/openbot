@@ -685,7 +685,12 @@ function NumbersBody(props: { numbers: DashboardNumbersBody }) {
   );
 }
 
-function CardBody(props: { card: DashboardCard; height: number; onOpenLink: (url: string) => void }) {
+function CardBody(props: {
+  card: DashboardCard;
+  height: number;
+  onOpenLink: (url: string) => void;
+  onOpenPage: ((pageId: string) => void) | undefined;
+}) {
   const body = () => props.card.body;
   const chartSource = () => {
     const value = body();
@@ -721,6 +726,7 @@ function CardBody(props: { card: DashboardCard; height: number; onOpenLink: (url
               agents={[]}
               onSelectAgent={() => undefined}
               onOpenLink={props.onOpenLink}
+              onOpenDashboardPage={props.onOpenPage}
             />
           </div>
         )}
@@ -758,6 +764,7 @@ function DashboardGridCard(props: {
   agentName: (agentId: string) => string | undefined;
   onAskUpdate: ((card: DashboardCard) => void) | undefined;
   onOpenLink: (url: string) => void;
+  onOpenPage: ((pageId: string) => void) | undefined;
 }) {
   const { t, format } = useText();
   const agent = () => props.agentName(props.card.agentId);
@@ -827,7 +834,7 @@ function DashboardGridCard(props: {
             />
           </Show>
         </header>
-        <CardBody card={props.card} height={height()} onOpenLink={props.onOpenLink} />
+        <CardBody card={props.card} height={height()} onOpenLink={props.onOpenLink} onOpenPage={props.onOpenPage} />
         <Show when={props.canChange}>
           <Button
             variant="ghost"
@@ -934,6 +941,7 @@ function DashboardCards(props: DashboardViewProps & { grid: DashboardGrid; now: 
               agentName={props.agentName}
               onAskUpdate={props.onAskUpdate}
               onOpenLink={props.onOpenLink}
+              onOpenPage={props.onSelectPage}
             />
           )}
         </For>
@@ -1006,6 +1014,7 @@ function DashboardPageArea(
           onSetIcon={setIcon()}
           onOpenChat={openChat()}
           onOpenLink={props.onOpenLink}
+          onOpenPage={props.onSelectPage}
           publishing={publishing()}
           remoteContent={props.remoteContent}
           htmlSource={props.pageSource}

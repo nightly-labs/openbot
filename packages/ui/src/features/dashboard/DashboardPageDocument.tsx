@@ -83,6 +83,7 @@ export type DashboardPageDocumentProps = Readonly<{
   onSetIcon?: ((icon: DashboardPageIcon | null) => void) | undefined;
   onOpenChat?: (() => void) | undefined;
   onOpenLink: (url: string) => void;
+  onOpenPage?: ((pageId: string) => void) | undefined;
   publishing?: DashboardPagePublishing | undefined;
   remoteContent?: boolean | undefined;
   htmlSource?: string | null | undefined;
@@ -1409,6 +1410,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
         agents={[]}
         onSelectAgent={() => undefined}
         onOpenLink={props.onOpenLink}
+        onOpenDashboardPage={props.onOpenPage}
         onAction={props.readOnly ? undefined : (action, label) => choose(part, raw, action, label)}
         actionState={actionState(part, raw)}
       />

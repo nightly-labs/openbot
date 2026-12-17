@@ -44,9 +44,20 @@ type MarkdownMessageTextProps = Omit<RichMessageTextProps, "showCitationFooter">
   document?: boolean | undefined;
   onAction?: ((action: string, label: string) => void) | undefined;
   actionState?: ((action: string) => MarkdownActionState | undefined) | undefined;
+  onOpenDashboardPage?: ((pageId: string) => void) | undefined;
 };
 
 export type MarkdownActionState = "chosen" | "other";
+
+function dashboardPageOpener(
+  content: Pick<MarkdownContentProps, "onOpenDashboardPage" | "onOpenTag">,
+  pageId: string,
+): (() => void) | undefined {
+  const open = content.onOpenDashboardPage;
+  if (open) return () => open(pageId);
+  const openTag = content.onOpenTag;
+  return openTag ? () => openTag("dashboard", pageId) : undefined;
+}
 
 const PRIMARY_ACTION_TITLE = "primary";
 
@@ -317,6 +328,7 @@ export function MarkdownMessageText(props: MarkdownMessageTextProps) {
       remoteContent: props.remoteContent,
       onAction: props.onAction,
       actionState: props.actionState,
+      onOpenDashboardPage: props.onOpenDashboardPage,
       fileDirectory: fileDirectory(),
     }),
   );
@@ -357,6 +369,7 @@ export function MarkdownInlineText(
     onOpenTag: props.onOpenTag,
     linkFavicons: props.linkFavicons,
     remoteContent: props.remoteContent,
+    onOpenDashboardPage: props.onOpenDashboardPage,
     fileDirectory: messageFileDirectory(props.body),
   });
   return <MarkdownInline tokens={tokens()} content={contentProps()} />;
@@ -783,9 +796,7 @@ function MarkdownInline(props: {
                   name={markdownInlinePlainText(token.tokens) || token.text}
                   class="message-reference-chip"
                   icon={<LayoutDashboard />}
-                  onClick={
-                    props.content.onOpenTag ? () => props.content.onOpenTag?.("dashboard", dashboardPageId) : undefined
-                  }
+                  onClick={dashboardPageOpener(props.content, dashboardPageId)}
                 />
               );
             }
