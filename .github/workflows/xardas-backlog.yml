@@ -40,4 +40,4 @@ jobs:
           dry-run: ${{ inputs.dry-run }}
           until: ${{ inputs.until }}
           limit: ${{ inputs.limit }}
-          close-min-confidence: "0"
+          close-min-confidence: "0.6"
