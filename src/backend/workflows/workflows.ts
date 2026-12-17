@@ -213,6 +213,7 @@ import {
   modelStepPrompt,
   nextActions,
   runScope,
+  type StepRecord,
   soloInputs,
   stepRecord,
   unsupportedNode,
@@ -1432,6 +1433,22 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           };
         };
 
+        const approvalSettings = (
+          node: WorkflowNode,
+          graph: WorkflowGraph,
+          latest: ReadonlyMap<string, StoredWorkflowStep>,
+          settings: StepRecord["settings"],
+        ) =>
+          node.kind !== "approval" || settings === undefined
+            ? settings
+            : {
+                ...settings,
+                question: fillWorkflowTemplate(
+                  fieldText(node, "question"),
+                  templateValues(graph, node.id, latest, "person"),
+                ),
+              };
+
         const stepInput = (
           node: WorkflowNode,
           workflowId: string,
@@ -1539,6 +1556,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               for (const action of actions) {
                 const node = nodes.get(action.nodeId);
                 if (!node) return;
+                const record = action.action === "run" ? stepRecord(run.graph, node, latest) : null;
                 const step = runs.addStep(
                   {
                     workflowId: run.workflowId,
@@ -1550,7 +1568,9 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                     status: action.action === "skip" ? "skipped" : "running",
                     input:
                       action.action === "skip" ? "" : stepInput(node, run.workflowId, action.inputs, run.graph, latest),
-                    ...(action.action === "run" ? stepRecord(run.graph, node, latest) : {}),
+                    ...(record
+                      ? { ...record, settings: approvalSettings(node, run.graph, latest, record.settings) }
+                      : {}),
                   },
                   now(),
                 );

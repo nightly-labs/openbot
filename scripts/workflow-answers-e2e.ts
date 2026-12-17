@@ -801,6 +801,12 @@ try {
     report.handoffs[strictHandoffs]?.text,
   );
   check("the approval question gets plain text", report.notices.includes('Send a, b "c" now?'), report.notices);
+  const approvalSettings = await runCauseEffect(workflows.stepSettings(stepOf(detail, "ask")?.id ?? ""));
+  check(
+    "the approval step keeps the question with the answers in it",
+    approvalSettings.settings?.question === 'Send a, b "c" now?',
+    approvalSettings,
+  );
   complete(report.handoffs[strictHandoffs]?.deliveryId ?? "", "Done.");
   await runCauseEffect(workflows.stopRun(strict));
 
