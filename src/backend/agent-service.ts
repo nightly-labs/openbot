@@ -134,6 +134,7 @@ import type {
   SignOutMcpServerInput,
   StartAgentTaskInput,
   SteerQueuedMessageInput,
+  StopContextCompactionInput,
   TestChannelRoutineInput,
   TestMcpServerInput,
   TestRoutineInput,
@@ -5965,6 +5966,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     });
     yield* this.#compaction.request(input.agentId, externalThreadId);
   }, Effect.uninterruptible).bind(this);
+
+  readonly stopContextCompaction = Effect.fn("AgentService.stopContextCompaction")(function* (
+    this: AgentService,
+    input: StopContextCompactionInput,
+  ) {
+    yield* lifecycleStep("stop context compaction", () => {
+      this.#conversation.requireKnownAgent(input.agentId);
+      if (this.#compaction.stopRunning(input.agentId, input.compactionId) === "handoff")
+        throw new ContextCompactRefusedError(sourceText("error.agent.compactionStopUnavailable"));
+    });
+  }).bind(this);
 
   #taskSessionToCompact(input: AgentTaskInput): { agentId: string; threadId: string; externalSessionId: string } {
     const agent = this.#conversation.requireKnownAgent(input.agentId);

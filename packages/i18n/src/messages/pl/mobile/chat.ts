@@ -47,6 +47,8 @@ export const messages = {
     "Skompaktowano kontekst przed wygaśnięciem pamięci podręcznej promptów",
   "mobile.chat.compaction.tokens": "{before} → {after} tokenów",
   "mobile.chat.compaction.continues": "Wiadomości z kolejki są dalej przetwarzane.",
+  "mobile.chat.compaction.stop": "Zatrzymaj",
+  "mobile.chat.compaction.stopFailed": "Nie udało się zatrzymać kompaktowania.",
   "mobile.chat.skill.created": "Utworzono umiejętność",
   "mobile.chat.skill.revised": "Zmieniono umiejętność",
   "mobile.chat.skill.installed": "Zainstalowano umiejętność",

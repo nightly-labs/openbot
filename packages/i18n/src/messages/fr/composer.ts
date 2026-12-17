@@ -213,6 +213,8 @@ export const messages = {
   "composer.context.newChatHint":
     "Pour une nouvelle tâche, lancez une nouvelle discussion. L’agent repart alors de zéro, pas d’un résumé.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
+  "composer.compaction.stop": "Arrêter",
+  "composer.compaction.stopFailed": "Impossible d’arrêter le compactage.",
   "composer.newChat.action": "Nouvelle discussion",
   "composer.context.compact": "Compacter",
   "composer.context.compactFailed": "Impossible de compacter le contexte. Réessayez.",

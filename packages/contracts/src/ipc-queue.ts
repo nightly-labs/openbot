@@ -231,4 +231,9 @@ export interface InterruptTurnInput {
   turnId: string;
 }
 
+export interface StopContextCompactionInput {
+  agentId: string;
+  compactionId: string;
+}
+
 export type EditQueuedMessageInput = QueueEditRequest & { agentId: string };

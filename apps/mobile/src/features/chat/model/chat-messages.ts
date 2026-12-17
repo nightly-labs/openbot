@@ -117,6 +117,7 @@ export type ChatMessage =
       status: ContextCompactionState["status"];
       reason?: ContextCompactionState["reason"];
       tokens?: { before: number; after: number };
+      stop?: CompactionStop;
     }
   | { id: string; kind: "no-answer"; text: string }
   | { id: string; kind: "plan-stopped"; text: string }
@@ -1442,6 +1443,12 @@ function exchangeGroup(first: ExchangeMarker, exchanges: ExchangeMarker[]): Exch
 
 export type CompactionMarker = Extract<ChatMessage, { kind: "compaction" }>;
 
+export interface CompactionStop {
+  agentId: string;
+  serverId: string;
+  compactionId: string;
+}
+
 const compactionMarkers = new WeakMap<ContextCompactionState, CompactionMarker>();
 
 function compactionMarker(compaction: ContextCompactionState): CompactionMarker {
@@ -1469,9 +1476,13 @@ function rowStartedAt(row: ChatMessage): string | undefined {
 export function withCompactionMarker(
   messages: ChatMessage[],
   compaction: ContextCompactionState | null | undefined,
+  stopper?: Omit<CompactionStop, "compactionId"> | null,
 ): ChatMessage[] {
   if (!compaction) return messages;
-  const marker = compactionMarker(compaction);
+  const marker =
+    stopper && compaction.status === "running"
+      ? { ...compactionMarker(compaction), stop: { ...stopper, compactionId: compaction.id } }
+      : compactionMarker(compaction);
   const after = messages.findIndex((row) => {
     const startedAt = rowStartedAt(row);
     return startedAt !== undefined && Date.parse(startedAt) > compaction.startedAt;

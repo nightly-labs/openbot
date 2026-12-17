@@ -201,6 +201,8 @@ export const messages = {
   "composer.context.lastCompaction": "آخر ضغط: {before} ← {after} رمز",
   "composer.context.newChatHint": "لمهمة جديدة، ابدأ دردشة جديدة. عندها يبدأ الوكيل من جديد، لا من ملخص.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
+  "composer.compaction.stop": "إيقاف",
+  "composer.compaction.stopFailed": "تعذّر إيقاف الضغط.",
   "composer.newChat.action": "دردشة جديدة",
   "composer.context.compact": "الضغط الآن",
   "composer.context.compactFailed": "تعذّر ضغط السياق. حاول مرة أخرى.",

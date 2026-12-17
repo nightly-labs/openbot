@@ -198,6 +198,8 @@ export const messages = {
   "composer.context.lastCompaction": "הכיווץ האחרון: {before} ← {after} טוקנים",
   "composer.context.newChatHint": "למשימה חדשה, התחילו צ'אט חדש. כך הסוכן מתחיל מחדש, לא מתוך סיכום.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
+  "composer.compaction.stop": "עצירה",
+  "composer.compaction.stopFailed": "לא ניתן היה לעצור את הכיווץ.",
   "composer.newChat.action": "צ'אט חדש",
   "composer.context.compact": "כיווץ עכשיו",
   "composer.context.compactFailed": "לא ניתן לכווץ את ההקשר. יש לנסות שוב.",

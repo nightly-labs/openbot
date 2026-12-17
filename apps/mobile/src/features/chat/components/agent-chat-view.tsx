@@ -228,9 +228,19 @@ export function MobileChatView({
   }, [online, threadId, projected, threadWaits, agent.id]);
   const agentError = useAgentError(agent.serverId, agent.id);
   const compaction = useContextCompaction({ serverId: agent.serverId, agentId: agent.id }, threadId);
+  const canStopCompaction = useMobileWorkspaceSelector((current) => current.canStopContextCompaction(agent.serverId));
+  const compactionStopper = useMemo(
+    () => (canStopCompaction && !conversation?.activeTurnId ? { agentId: agent.id, serverId: agent.serverId } : null),
+    [canStopCompaction, conversation?.activeTurnId, agent.id, agent.serverId],
+  );
   const messages = useMemo(
-    () => withCompactionMarker(withFailureReasons(withLiveQuestions, queue.deliveries, agentError), compaction),
-    [withLiveQuestions, queue.deliveries, agentError, compaction],
+    () =>
+      withCompactionMarker(
+        withFailureReasons(withLiveQuestions, queue.deliveries, agentError),
+        compaction,
+        compactionStopper,
+      ),
+    [withLiveQuestions, queue.deliveries, agentError, compaction, compactionStopper],
   );
   const [historyLoadFailed, setHistoryLoadFailed] = useState(false);
   const [catchingUp, setCatchingUp] = useState(false);

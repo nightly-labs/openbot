@@ -202,6 +202,8 @@ export const messages = {
   "composer.context.newChatHint":
     "新しいタスクには新しいチャットを始めてください。エージェントは要約からではなく、新しく始めます。",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
+  "composer.compaction.stop": "停止",
+  "composer.compaction.stopFailed": "圧縮を停止できませんでした。",
   "composer.newChat.action": "新しいチャット",
   "composer.context.compact": "今すぐ圧縮",
   "composer.context.compactFailed": "コンテキストを圧縮できませんでした。もう一度お試しください。",

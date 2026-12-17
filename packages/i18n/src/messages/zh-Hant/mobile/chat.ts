@@ -39,6 +39,8 @@ export const messages = {
   "mobile.chat.compaction.cacheExpiryCompleted": "已在提示快取過期前壓縮上下文",
   "mobile.chat.compaction.tokens": "{before} → {after} 個 token",
   "mobile.chat.compaction.continues": "排隊中的訊息會繼續執行。",
+  "mobile.chat.compaction.stop": "停止",
+  "mobile.chat.compaction.stopFailed": "無法停止壓縮。",
   "mobile.chat.skill.created": "建立了技能",
   "mobile.chat.skill.revised": "修改了技能",
   "mobile.chat.skill.installed": "安裝了技能",

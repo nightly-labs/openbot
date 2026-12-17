@@ -629,6 +629,7 @@ import type {
   QueueSnapshot,
   ReorderQueueInput,
   SteerQueuedMessageInput,
+  StopContextCompactionInput,
   UpdateQueuedMessageInput,
 } from "./ipc-queue";
 import type { HostRemoteChatContent, RemoteChatContentChange } from "./ipc-remote-chat-content";
@@ -1938,6 +1939,7 @@ export const IPC_ENDPOINTS = {
     deleteHistory: scopedRequest<string, void>()("agent:delete-history"),
     compactContext: scopedRequest<string, void>()("agent:compact-context"),
     compactTaskContext: scopedRequest<AgentTaskInput, void>()("agent:tasks:compact-context"),
+    stopContextCompaction: scopedRequest<StopContextCompactionInput, void>()("agent:stop-context-compaction"),
     respondToPrompt: scopedRequest<RespondToPromptInput, void>()("agent:respond-to-prompt"),
     respondToApproval: scopedRequest<RespondToApprovalInput, void>()("agent:respond-to-approval"),
     readPendingApproval: scopedRequest<ReadPendingApprovalInput, AgentApproval | null>()("agent:read-pending-approval"),

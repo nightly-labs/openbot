@@ -367,6 +367,10 @@ import {
   ContextCompactRefusedError,
 } from "@openbot/contracts/team-protocol/context-compact-v1";
 import {
+  CONTEXT_COMPACTION_STOP_CAPABILITY,
+  CONTEXT_COMPACTION_STOP_ROUTE,
+} from "@openbot/contracts/team-protocol/context-compaction-stop-v1";
+import {
   CONTEXT_COMPACTION_SIZES_CAPABILITY,
   CONTEXT_COMPACTION_SIZES_CODECS,
   CONTEXT_COMPACTION_SIZES_ROUTES,
@@ -2422,6 +2426,17 @@ const fakeAgents: TeamApiAgents = {
         new AgentLifecycleFailed({
           operation: "compact task context",
           cause: new ContextCompactRefusedError(sourceText("error.agent.waitBeforeCompactContext")),
+        }),
+      );
+    return Effect.void;
+  },
+  stopContextCompaction: (input) => {
+    record("stopContextCompaction", input);
+    if (input.compactionId === "compaction-handoff")
+      return Effect.fail(
+        new AgentLifecycleFailed({
+          operation: "stop context compaction",
+          cause: new ContextCompactRefusedError(sourceText("error.agent.compactionStopUnavailable")),
         }),
       );
     return Effect.void;
@@ -10109,6 +10124,48 @@ try {
         errorIs(hidden, 404, sourceText("error.team.agentNotFound")) &&
         callsOf("compactAgentContext").length === 1,
       [summary(missing), summary(hidden)],
+    );
+  }
+
+  {
+    const stopCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, CONTEXT_COMPACTION_STOP_CAPABILITY];
+    const stops = () => callsOf("stopContextCompaction");
+    const stopBody = { agentId: "agent-ada", compactionId: "compaction-1" };
+    const unsupported = await call("POST", CONTEXT_COMPACTION_STOP_ROUTE, { token: bobToken, json: stopBody });
+    check(
+      "the compaction stop route without the capability gets 400 contextCompactionStopUnsupported, and stops nothing",
+      errorIs(unsupported, 400, sourceText("error.team.contextCompactionStopUnsupported")) && stops().length === 0,
+      summary(unsupported),
+    );
+    const stopped = await call("POST", CONTEXT_COMPACTION_STOP_ROUTE, {
+      token: bobToken,
+      json: stopBody,
+      capabilities: stopCapabilities,
+    });
+    check(
+      "a member stops the running compaction of an agent, with an empty answer",
+      stopped.status === 200 && isDeepStrictEqual(stopped.body, {}) && isDeepStrictEqual(stops(), [[stopBody]]),
+      summary(stopped),
+    );
+    const handoff = await call("POST", CONTEXT_COMPACTION_STOP_ROUTE, {
+      token: bobToken,
+      json: { agentId: "agent-ada", compactionId: "compaction-handoff" },
+      capabilities: stopCapabilities,
+    });
+    check(
+      "a compaction that cannot stop gets 409 with the host's sentence",
+      errorIs(handoff, 409, sourceText("error.agent.compactionStopUnavailable")),
+      summary(handoff),
+    );
+    const missing = await call("POST", CONTEXT_COMPACTION_STOP_ROUTE, {
+      token: bobToken,
+      json: { agentId: "agent-none", compactionId: "compaction-1" },
+      capabilities: stopCapabilities,
+    });
+    check(
+      "an unknown agent gets 404 and stops nothing",
+      errorIs(missing, 404, sourceText("error.team.agentNotFound")) && stops().length === 2,
+      summary(missing),
     );
   }
 

@@ -79,6 +79,7 @@ import {
 import { CONNECTORS_CAPABILITY } from "@openbot/contracts/team-protocol/connectors-v1";
 import { CONTEXT_COMPACT_CAPABILITY } from "@openbot/contracts/team-protocol/context-compact-v1";
 import { CONTEXT_COMPACTION_SIZES_CAPABILITY } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
+import { CONTEXT_COMPACTION_STOP_CAPABILITY } from "@openbot/contracts/team-protocol/context-compaction-stop-v1";
 import { CONTEXT_RESET_CAPABILITY } from "@openbot/contracts/team-protocol/context-reset-v1";
 import { CONVERSATION_FILE_SEARCH_CAPABILITY } from "@openbot/contracts/team-protocol/conversation-file-search-v1";
 import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
@@ -2896,6 +2897,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       return undefined;
     return () => compactContext(agent.id);
   });
+  const stopSelectedContextCompaction = createMemo(() => {
+    const agent = workspace.selected();
+    const stopContextCompaction = workspace.runtime.stopContextCompaction;
+    if (!agent || !stopContextCompaction || !workspace.state.capabilities.includes(CONTEXT_COMPACTION_STOP_CAPABILITY))
+      return undefined;
+    return (compactionId: string) => stopContextCompaction(agent.id, compactionId);
+  });
   const [selectedWaits, setSelectedWaits] = createSignal<AgentWaitsSnapshot | null>(null);
   const cachedWaits = new Map<string, AgentWaitsSnapshot>();
   let waitsRequest = 0;
@@ -5059,6 +5067,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onDeleteAgentHistory={deleteSelectedAgentHistory()}
                   onDeleteAgent={agentDeleteAllowed() ? workspace.deleteAgent : undefined}
                   onCompactAgentContext={compactSelectedAgentContext()}
+                  onStopContextCompaction={stopSelectedContextCompaction()}
                   contextState={
                     workspace.state.selectedId ? workspace.state.contextStates[workspace.state.selectedId] : undefined
                   }

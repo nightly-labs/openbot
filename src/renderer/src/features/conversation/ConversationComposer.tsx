@@ -294,6 +294,10 @@ export function ConversationComposer() {
       : undefined;
   const newChat = () =>
     props.agent && props.onClearAgentContext ? { agent: props.agent, start: props.onClearAgentContext } : undefined;
+  const compactionStop = (compactionId: string) => {
+    const stop = props.onStopContextCompaction;
+    return stop && !props.activeTurnId ? () => stop(compactionId) : undefined;
+  };
   const newChatMenuItem = () => {
     const action = newChat();
     return action && { ...action, disabled: context()?.compaction?.status === "running" };
@@ -936,6 +940,7 @@ export function ConversationComposer() {
                 expectedMs={compaction()?.expectedMs}
                 status={compaction()?.status}
                 reason={compaction()?.reason}
+                onStop={compactionStop(id)}
                 onDone={() =>
                   setDismissedCompactions((current) => ({ ...current, [currentChatConversationKey() ?? ""]: id }))
                 }

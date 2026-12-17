@@ -209,6 +209,8 @@ export const messages = {
   "composer.context.newChatHint":
     "Per una nuova attività, avvia una nuova chat. L’agente riparte da zero, non da un riepilogo.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
+  "composer.compaction.stop": "Interrompi",
+  "composer.compaction.stopFailed": "Impossibile interrompere la compattazione.",
   "composer.newChat.action": "Nuova chat",
   "composer.context.compact": "Compatta ora",
   "composer.context.compactFailed": "Impossibile compattare il contesto. Riprova.",

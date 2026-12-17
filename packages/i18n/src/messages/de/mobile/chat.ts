@@ -42,6 +42,8 @@ export const messages = {
   "mobile.chat.compaction.cacheExpiryCompleted": "Kontext komprimiert, bevor der Prompt-Cache abgelaufen ist",
   "mobile.chat.compaction.tokens": "{before} → {after} Tokens",
   "mobile.chat.compaction.continues": "Nachrichten in der Warteschlange werden weiter verarbeitet.",
+  "mobile.chat.compaction.stop": "Stoppen",
+  "mobile.chat.compaction.stopFailed": "Die Komprimierung konnte nicht gestoppt werden.",
   "mobile.chat.skill.created": "Fähigkeit erstellt",
   "mobile.chat.skill.revised": "Fähigkeit überarbeitet",
   "mobile.chat.skill.installed": "Fähigkeit installiert",

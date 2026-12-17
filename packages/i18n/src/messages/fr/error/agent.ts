@@ -107,6 +107,8 @@ export const messages = {
   "error.agent.waitBeforeDeleteHistory":
     "Attendez la fin du tour actif et de la file d’attente avant de supprimer l’historique.",
   "error.agent.compactContextUnavailable": "Cet agent ne peut pas compacter son contexte maintenant.",
+  "error.agent.compactionStopUnavailable":
+    "Ce compactage ne peut pas être arrêté. Il se termine de lui-même dans quelques minutes.",
   "error.agent.unknown": "Agent inconnu : {id}",
   "error.agent.onlyUserWidensSettings":
     "Seul l’utilisateur peut donner à un agent l’accès complet ou activer Computer Use. Demandez à l’utilisateur de le modifier dans les réglages de l’agent.",

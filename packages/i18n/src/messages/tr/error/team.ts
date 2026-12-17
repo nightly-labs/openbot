@@ -116,6 +116,7 @@ export const messages = {
   "error.team.agentUpdateUnsupported": "Ajan güncelleme bu bağlantıda desteklenmiyor.",
   "error.team.contextResetUnsupported": "Yeni sohbet başlatma bu bağlantıda desteklenmiyor.",
   "error.team.contextCompactUnsupported": "Bu bağlantı bağlamı sıkıştırmayı desteklemiyor.",
+  "error.team.contextCompactionStopUnsupported": "Bu bağlantı sıkıştırmayı durdurmayı desteklemiyor.",
   "error.team.messageDeleteUnsupported": "Bu bağlantı mesaj silmeyi desteklemiyor.",
   "error.team.workspaceDirectoryUnsupported": "Klasörleri gösterme bu bağlantı tarafından desteklenmiyor.",
   "error.team.conversationFileSearchUnsupported": "Dosya arama bu bağlantı tarafından desteklenmiyor.",

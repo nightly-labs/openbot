@@ -174,6 +174,7 @@ export function serverSupportsCapability(
       capability === "agent-folders-v1" ||
       capability === "agent-fast-mode-v1" ||
       capability === "context-compact-v1" ||
+      capability === "context-compaction-stop-v1" ||
       capability === "agent-instructions-v1" ||
       capability === "message-delete-v1" ||
       capability === "feedback-withdraw-v1" ||

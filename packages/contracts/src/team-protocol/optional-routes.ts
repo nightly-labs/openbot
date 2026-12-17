@@ -73,6 +73,7 @@ import { COMPUTER_ACTIVITY_CODECS } from "./computer-activity-v1";
 import { CONNECTORS_CODECS } from "./connectors-v1";
 import { CONTEXT_COMPACT_CODECS } from "./context-compact-v1";
 import { CONTEXT_COMPACTION_SIZES_CODECS } from "./context-compaction-sizes-v1";
+import { CONTEXT_COMPACTION_STOP_CODECS } from "./context-compaction-stop-v1";
 import { CONTEXT_RESET_CODECS } from "./context-reset-v1";
 import { CONVERSATION_FILE_SEARCH_CODECS } from "./conversation-file-search-v1";
 import { CONVERSATION_UNREAD_FROM_CODECS } from "./conversation-unread-from-v1";
@@ -323,6 +324,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...AGENT_SPEED_CODECS,
   ...WATCH_RELAY_CODECS,
   ...CONTEXT_COMPACT_CODECS,
+  ...CONTEXT_COMPACTION_STOP_CODECS,
   ...AGENT_INSTRUCTIONS_CODECS,
   ...MCP_SIGN_IN_CODECS,
   ...PROVIDER_HOST_SIGN_IN_CODECS,

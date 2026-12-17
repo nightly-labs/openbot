@@ -87,6 +87,7 @@ import {
   type SidebarLayoutAction,
   type StartAgentTaskInput,
   type SteerQueuedMessageInput,
+  type StopContextCompactionInput,
   type TestChannelRoutineInput,
   type TestRoutineInput,
   type UpdateAgentInput,
@@ -1120,6 +1121,14 @@ export function parseInterrupt(value: unknown): InterruptTurnInput {
   return {
     agentId: requireString(value.agentId, "agentId"),
     turnId: requireString(value.turnId, "turnId"),
+  };
+}
+
+export function parseStopContextCompaction(value: unknown): StopContextCompactionInput {
+  if (!isObject(value)) throw new Error("Invalid compaction stop request.");
+  return {
+    agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
+    compactionId: requireString(value.compactionId, "compactionId", INPUT_LIMITS.identifier),
   };
 }
 

@@ -334,10 +334,23 @@ export function ComposerCompactionNotice(props: {
   status?: ContextCompactionView["status"] | undefined;
   reason?: AgentContextCompactionReason | undefined;
   onDone?: (() => void) | undefined;
+  onStop?: (() => Promise<void>) | undefined;
 }) {
-  const { t, format } = useText();
+  const { t, format, errorMessage } = useText();
   const [now, setNow] = createSignal(Date.now());
   const [leaving, setLeaving] = createSignal(false);
+  const [stopping, setStopping] = createSignal(false);
+  const [stopError, setStopError] = createSignal<string | null>(null);
+  const stop = async (request: () => Promise<void>) => {
+    setStopping(true);
+    setStopError(null);
+    try {
+      await request();
+    } catch (error) {
+      setStopError(errorMessage(error, t("composer.compaction.stopFailed")));
+      setStopping(false);
+    }
+  };
   const status = () => props.status ?? "running";
   createEffect(status, (current) => {
     setLeaving(false);
@@ -394,6 +407,9 @@ export function ComposerCompactionNotice(props: {
         <Show when={status() === "failed"}>
           <span> · {t("chat.compaction.continues")}</span>
         </Show>
+        <Show when={status() === "running" && stopError()}>
+          {(message) => <span role="alert"> · {message()}</span>}
+        </Show>
       </p>
       <Show
         when={status() === "failed"}
@@ -418,6 +434,20 @@ export function ComposerCompactionNotice(props: {
         >
           <CloseIcon />
         </Button>
+      </Show>
+      <Show when={status() === "running" ? props.onStop : undefined}>
+        {(request) => (
+          <Button
+            variant="ghost"
+            type="button"
+            size="sm"
+            class="context-compaction-notice-stop"
+            disabled={stopping()}
+            onClick={() => void stop(request())}
+          >
+            {t("composer.compaction.stop")}
+          </Button>
+        )}
       </Show>
     </div>
   );

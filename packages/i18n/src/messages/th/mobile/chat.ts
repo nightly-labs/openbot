@@ -39,6 +39,8 @@ export const messages = {
   "mobile.chat.compaction.cacheExpiryCompleted": "บีบอัดบริบทแล้วก่อนแคชพรอมต์หมดอายุ",
   "mobile.chat.compaction.tokens": "{before} → {after} โทเค็น",
   "mobile.chat.compaction.continues": "ข้อความในคิวจะดำเนินการต่อ",
+  "mobile.chat.compaction.stop": "หยุด",
+  "mobile.chat.compaction.stopFailed": "หยุดการบีบอัดไม่ได้",
   "mobile.chat.skill.created": "สร้างสกิลแล้ว",
   "mobile.chat.skill.revised": "แก้ไขสกิลแล้ว",
   "mobile.chat.skill.installed": "ติดตั้งสกิลแล้ว",

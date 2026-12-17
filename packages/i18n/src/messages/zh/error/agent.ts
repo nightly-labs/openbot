@@ -83,6 +83,7 @@ export const messages = {
   "error.agent.waitBeforeCompactContext": "请等当前轮次和队列完成后，再压缩上下文。",
   "error.agent.waitBeforeDeleteHistory": "请等当前轮次和队列结束后再删除历史记录。",
   "error.agent.compactContextUnavailable": "该助手目前无法压缩上下文。",
+  "error.agent.compactionStopUnavailable": "无法停止此次压缩。它会在几分钟内自行结束。",
   "error.agent.unknown": "未知智能体：{id}",
   "error.agent.onlyUserWidensSettings":
     "只有用户可以给助手“完全访问”权限或开启 Computer Use。请让用户在助手设置中更改。",

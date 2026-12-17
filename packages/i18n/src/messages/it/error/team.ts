@@ -128,6 +128,7 @@ export const messages = {
   "error.team.agentUpdateUnsupported": "L’aggiornamento degli agenti non è supportato da questa connessione.",
   "error.team.contextResetUnsupported": "Avviare una nuova chat non è supportato da questa connessione.",
   "error.team.contextCompactUnsupported": "Questa connessione non supporta la compattazione del contesto.",
+  "error.team.contextCompactionStopUnsupported": "Questa connessione non supporta l’interruzione della compattazione.",
   "error.team.messageDeleteUnsupported": "Questa connessione non supporta l’eliminazione dei messaggi.",
   "error.team.workspaceDirectoryUnsupported": "Mostrare le cartelle non è supportato da questa connessione.",
   "error.team.conversationFileSearchUnsupported": "La ricerca dei file non è supportata da questa connessione.",

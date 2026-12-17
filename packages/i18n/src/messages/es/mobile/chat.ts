@@ -42,6 +42,8 @@ export const messages = {
   "mobile.chat.compaction.cacheExpiryCompleted": "Contexto compactado antes de que caducara la caché de prompts",
   "mobile.chat.compaction.tokens": "{before} → {after} tokens",
   "mobile.chat.compaction.continues": "Los mensajes en cola continúan.",
+  "mobile.chat.compaction.stop": "Detener",
+  "mobile.chat.compaction.stopFailed": "No se pudo detener la compactación.",
   "mobile.chat.skill.created": "Habilidad creada",
   "mobile.chat.skill.revised": "Habilidad revisada",
   "mobile.chat.skill.installed": "Habilidad instalada",

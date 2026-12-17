@@ -31,6 +31,15 @@ interface FakeLine {
   text?: string;
   blocks?: number;
   failed?: boolean;
+  hangs?: string;
+}
+
+interface StopResult {
+  compaction: AgentContextState["compaction"];
+  usedTokens: number | null;
+  stopMs: number;
+  errors: string[];
+  queuedMessageRan: boolean;
 }
 
 interface Report {
@@ -39,6 +48,9 @@ interface Report {
   automatic?: { compaction: AgentContextState["compaction"]; usedTokens: number | null };
   manual?: { compaction: AgentContextState["compaction"]; usedTokens: number | null };
   failed?: { compaction: AgentContextState["compaction"]; errors: string[] };
+  stopIgnored?: StopResult;
+  stopLate?: StopResult;
+  repeatedStop?: string;
   fake?: FakeLine[];
   error?: string;
 }
@@ -101,6 +113,47 @@ const finished = (agentId: string, previous: string | null = null) => {
   return compaction && compaction.status !== "running" && compaction.id !== previous ? compaction : null;
 };
 const fake = () => readJsonl<FakeLine>(logPath);
+const FAILURE_CODES = ["context_compaction_failed", "context_compaction_timeout", "context_compaction_stopped"];
+
+async function stopsHungCompaction(
+  name: string,
+  initialMessage: string,
+  hangs: "ignoresCancel" | "finishesOnCancel",
+): Promise<StopResult> {
+  const agent = await runCauseEffect(
+    agents.createAgent({
+      name,
+      description: "Checks that Stop ends an OpenCode compaction that does not finish.",
+      avatarSeed: `opencode-compaction-${hangs === "ignoresCancel" ? "ignored-stop" : "late-stop"}`,
+      avatarHue: null,
+      initialMessage,
+    }),
+  );
+  const deadline = Date.now() + 30_000;
+  while (!(await fake()).some((line) => line.event === "compact" && line.hangs === hangs)) {
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for the hung compaction of ${name}.`);
+    await new Promise((done) => setTimeout(done, 25));
+  }
+  const running = await waitFor(`the running compaction of ${name}`, () => {
+    const compaction = contextState(agent.id)?.compaction;
+    return compaction?.status === "running" ? compaction : null;
+  });
+  const queuedText = `Queued during the compaction of ${name}.`;
+  await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: queuedText }));
+  const started = Date.now();
+  await runCauseEffect(agents.stopContextCompaction({ agentId: agent.id, compactionId: running.id }));
+  const ended = await waitFor(`the stopped compaction of ${name} to end`, () => finished(agent.id), 60_000);
+  const stopMs = Date.now() - started;
+  await waitFor(`the queued message of ${name} to run`, () => idle(agent.id), 60_000);
+  const lines = await fake();
+  return {
+    compaction: ended,
+    usedTokens: contextState(agent.id)?.usage?.usedTokens ?? null,
+    stopMs,
+    errors: errors.filter((error) => error.agentId === agent.id).map((error) => error.code),
+    queuedMessageRan: lines.some((line) => line.event === "prompt" && line.text?.includes(queuedText)),
+  };
+}
 
 try {
   await runCauseEffect(agents.initialize());
@@ -155,6 +208,29 @@ try {
     report.failures.push("A compaction prompt was not the bare /compact command.");
   if (compacts.some((line) => !prompted.has(line.sessionId)))
     report.failures.push("A compaction did not run in the session of its agent.");
+
+  const ignored = await stopsHungCompaction("Ignores cancel", "Hang first.", "ignoresCancel");
+  report.stopIgnored = ignored;
+  if (ignored.compaction?.status !== "failed")
+    report.failures.push(`A stopped compaction that ignored the cancel shows ${ignored.compaction?.status}.`);
+  if (!ignored.queuedMessageRan) report.failures.push("The queued message did not run after Stop.");
+  if (ignored.stopMs > 45_000) report.failures.push(`Stop took ${ignored.stopMs} ms to release the chat.`);
+  if (ignored.errors.some((code) => FAILURE_CODES.includes(code)))
+    report.failures.push(`Stop reported a compaction failure: ${ignored.errors.join(", ")}.`);
+  const repeated = await runCauseEffect(agents.stopContextCompaction({ agentId: full.id, compactionId: "gone" })).then(
+    () => "accepted",
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  );
+  report.repeatedStop = repeated;
+  if (repeated !== "accepted") report.failures.push(`A stop of a compaction that ended failed: ${repeated}.`);
+
+  const late = await stopsHungCompaction("Finishes on stop", "Finish on stop.", "finishesOnCancel");
+  report.stopLate = late;
+  if (late.compaction?.status !== "completed")
+    report.failures.push(`A compaction that finished as it stopped shows ${late.compaction?.status}.`);
+  if (!late.queuedMessageRan) report.failures.push("The queued message did not run after a late compaction.");
+  if (late.errors.some((code) => FAILURE_CODES.includes(code)))
+    report.failures.push(`A late compaction reported a failure: ${late.errors.join(", ")}.`);
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

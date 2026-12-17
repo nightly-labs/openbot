@@ -1,9 +1,10 @@
 import type { AgentProviderId } from "@openbot/contracts/agent-providers";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
-import { Typography } from "heroui-native";
-import { createContext, useContext } from "react";
+import { Button, Typography } from "heroui-native";
+import { createContext, useContext, useState } from "react";
 import { Pressable, View } from "react-native";
 import type { ChatMessage, ChatNoticeKind, CompactionMarker } from "@/features/chat/model/chat-messages";
+import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 import {
@@ -134,8 +135,11 @@ function CompactionIcon({ status, colors }: { status: CompactionMarker["status"]
 }
 
 export function CompactionRow({ message }: { message: CompactionMarker }) {
-  const { t, format } = useText();
+  const { t, format, errorMessage } = useText();
   const colors = useActivityColors();
+  const stopCompaction = useMobileWorkspaceSelector((workspace) => workspace.stopContextCompaction);
+  const [stopping, setStopping] = useState(false);
+  const [stopError, setStopError] = useState<string | null>(null);
   const labels = message.reason === "cacheExpiry" ? CACHE_EXPIRY_COMPACTION_LABELS : COMPACTION_LABELS;
   const label = t(labels[message.status]);
   const meta =
@@ -147,25 +151,49 @@ export function CompactionRow({ message }: { message: CompactionMarker }) {
             after: format.compact(message.tokens.after),
           })
         : null;
+  const detail = message.stop ? (stopError ?? meta) : meta;
+  const stop = (target: NonNullable<CompactionMarker["stop"]>) => {
+    void haptics.selection();
+    setStopping(true);
+    setStopError(null);
+    stopCompaction(target.agentId, target.compactionId, target.serverId).catch((error: unknown) => {
+      void haptics.notification("error");
+      setStopError(errorMessage(error, t("mobile.chat.compaction.stopFailed")));
+      setStopping(false);
+    });
+  };
   return (
-    <View
-      accessible
-      accessibilityLabel={[label, meta].filter(Boolean).join(", ")}
-      className="max-w-full flex-row items-start gap-1.5 self-start px-1 py-1"
-    >
-      <View style={{ marginTop: 2 }}>
-        <CompactionIcon status={message.status} colors={colors} />
-      </View>
-      <Typography.Paragraph
-        type="body-xs"
-        className="shrink"
-        style={{ color: colors.muted, fontVariant: ["tabular-nums"] }}
+    <View className="max-w-full flex-row items-center gap-2 self-start">
+      <View
+        accessible
+        accessibilityLabel={[label, detail].filter(Boolean).join(", ")}
+        className="shrink flex-row items-start gap-1.5 px-1 py-1"
       >
-        {label}
-        {meta ? (
-          <Typography.Paragraph type="body-xs" style={{ color: colors.dim }}>{` · ${meta}`}</Typography.Paragraph>
-        ) : null}
-      </Typography.Paragraph>
+        <View style={{ marginTop: 2 }}>
+          <CompactionIcon status={message.status} colors={colors} />
+        </View>
+        <Typography.Paragraph
+          type="body-xs"
+          className="shrink"
+          style={{ color: colors.muted, fontVariant: ["tabular-nums"] }}
+        >
+          {label}
+          {detail ? (
+            <Typography.Paragraph type="body-xs" style={{ color: colors.dim }}>{` · ${detail}`}</Typography.Paragraph>
+          ) : null}
+        </Typography.Paragraph>
+      </View>
+      {message.stop ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="rounded-full"
+          isDisabled={stopping}
+          onPress={() => message.stop && stop(message.stop)}
+        >
+          <Button.Label>{t("mobile.chat.compaction.stop")}</Button.Label>
+        </Button>
+      ) : null}
     </View>
   );
 }

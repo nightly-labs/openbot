@@ -402,6 +402,7 @@ const fakeAgents: TeamApiAgents = {
   deleteChannelHistory: unused("deleteChannelHistory"),
   compactAgentContext: unused("compactAgentContext"),
   compactTaskContext: unused("compactTaskContext"),
+  stopContextCompaction: unused("stopContextCompaction"),
   agentIdForRequest: unused("agentIdForRequest"),
   pendingApproval: unused("pendingApproval"),
   pendingMediaApproval: unused("pendingMediaApproval"),
