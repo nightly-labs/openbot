@@ -1972,16 +1972,8 @@ export class AttentionRegistry {
         (kind === "file-change" ? legacyFileChangeTarget(request.params) : null),
       permissions: null,
     };
-    const appTool = getString(request.params, "appTool") ?? undefined;
-    if (this.#answerWithoutAsking(client, request, approval, appTool)) return;
-    this.#holdApproval({
-      client,
-      id: request.id,
-      method: request.method,
-      params: request.params,
-      approval,
-      ...(appTool ? { appTool } : {}),
-    });
+    if (this.#answerWithoutAsking(client, request, approval, undefined)) return;
+    this.#holdApproval({ client, id: request.id, method: request.method, params: request.params, approval });
   }
 
   readonly #checkLoginBeforeTakeover = Effect.fn("AttentionRegistry.checkLoginBeforeTakeover")(function* (
