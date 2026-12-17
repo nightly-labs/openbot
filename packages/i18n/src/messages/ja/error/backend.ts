@@ -412,6 +412,8 @@ export const messages = {
     "OpenBot はこのサーバーのローカルサインイン接続を開始できませんでした。OpenBot を再起動してから、もう一度お試しください。",
   "error.backend.mcpOAuthSignInNeeded":
     "この MCP サーバーへのサインインは終了しました。ユーザーは OpenBot でもう一度サインインする必要があります。",
+  "error.backend.mcpOAuthScopeUnavailable":
+    "このリクエストには、OpenBot の Google サインインで付与できる範囲を超えるアクセスが MCP サーバーに必要です。サインインはほかのツールのために維持されます。新しくサインインしても、このアクセスは付与できません。ユーザーはこの操作をアプリ自体（たとえばその Web ページ）で行うか、OpenBot でこのサーバー用の独自のサインインアプリを保存できます。",
   "error.backend.mcpServerUnreachable":
     "OpenBot はサーバーに接続できませんでした。URL とネットワークを確認してください。",
   "error.backend.mcpServerCertificateUntrusted":

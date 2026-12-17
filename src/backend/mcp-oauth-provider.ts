@@ -38,7 +38,14 @@ import { Deferred, Effect, Exit, Fiber, Result, Scope } from "effect";
 import { getDomain } from "tldts";
 import { z } from "zod";
 import { runCauseEffect } from "./effect-boundary";
-import { GOOGLE_MCP_SCOPES, type GoogleSignIn, isGoogleSignInApp, withGoogleTokenBroker } from "./google-mcp-sign-in";
+import {
+  GOOGLE_MCP_SCOPES,
+  type GoogleSignIn,
+  grantableScope,
+  isGoogleSignInApp,
+  scopesWithin,
+  withGoogleTokenBroker,
+} from "./google-mcp-sign-in";
 import type { GoogleMcpUsage } from "./google-mcp-usage";
 import { readLimitedBody } from "./limited-body";
 import { McpOperationError, mcpCall, mcpFailure, mcpSync, toMcpOperationError } from "./mcp-effects";
@@ -189,11 +196,17 @@ export type McpSignInOpener = (url: string) => Promise<void>;
 
 export type McpSignInAddressOutcome = "received" | "ended" | "invalid";
 
+export type McpScopeRefusal = "sign-in" | "unavailable";
+
 export interface McpOAuthAuthority {
   accessToken: (url: string) => Effect.Effect<string | null, McpOperationError>;
   refreshAccessToken: (url: string, rejected: string) => Effect.Effect<string | null, McpOperationError>;
   endRefusedSignIn: (url: string, rejected: string) => Effect.Effect<boolean, McpOperationError>;
-  recordScopeRefusal: (url: string, rejected: string, scope: string | null) => Effect.Effect<void, McpOperationError>;
+  recordScopeRefusal: (
+    url: string,
+    rejected: string,
+    scope: string | null,
+  ) => Effect.Effect<McpScopeRefusal, McpOperationError>;
   signIn: (url: string, open?: McpSignInOpener, deepLinkRedirectUrl?: string) => McpSignIn | null;
   cancelSignIn: (url: string) => boolean;
   signInLink: (url: string) => string | null;
@@ -297,14 +310,24 @@ export class McpOAuth implements McpOAuthAuthority {
     url: string,
     rejected: string,
     scope: string | null,
-  ): Effect.fn.Return<void, McpOperationError> {
+  ): Effect.fn.Return<McpScopeRefusal, McpOperationError> {
     const key = mcpOAuthAccountKey(url);
     const stored = key === null ? null : yield* mcpSync(() => this.#options.storage.read(key));
-    if (key === null || stored?.tokens?.access_token !== rejected) return;
-    const union = scopeUnion(stored.neededScope, scope);
+    const appScope = key === null ? undefined : this.#googleSignInAppScope(mcpOAuthServerUrl(key), stored?.app);
+    const named =
+      scope !== null && appScope !== undefined ? grantableScope(scope, appScope, stored?.tokens?.scope) : scope;
+    if (named === "") return "unavailable";
+    if (key === null || stored?.tokens?.access_token !== rejected) return "sign-in";
+    const union = scopeUnion(stored.neededScope, named);
     const neededScope = union.length <= MAX_NEEDED_SCOPE_LENGTH ? union : (stored.neededScope ?? "");
     if (neededScope !== stored.neededScope) yield* this.#options.storage.write(key, { ...stored, neededScope });
+    return "sign-in";
   }).bind(this);
+
+  #googleSignInAppScope(server: string, app: McpOAuthApp | undefined): string | undefined {
+    if (!this.#options.googleSignIn || !app || !isGoogleSignInApp(server, app)) return undefined;
+    return GOOGLE_MCP_SCOPES[server];
+  }
 
   readonly #end = Effect.fn("McpOAuth.end")(function* (this: McpOAuth, key: string, rejected: string) {
     const stored = yield* mcpSync(() => this.#options.storage.read(key));
@@ -1623,7 +1646,14 @@ function withGoogleSignInApp(storage: McpOAuthStorage, google: GoogleSignIn): Mc
       if (!scope) return record;
       const app = record?.app;
       if (app && !isGoogleSignInApp(server, app)) return record;
-      return { ...record, app: { ...app, clientId: google.clientId, scope } };
+      const current: McpOAuthRecord = record ?? {};
+      const { neededScope, ...rest } = current;
+      const grantable = neededScope ? scopesWithin(neededScope, scope) || undefined : neededScope;
+      return {
+        ...rest,
+        app: { ...app, clientId: google.clientId, scope },
+        ...(grantable === undefined ? {} : { neededScope: grantable }),
+      };
     },
     write: (key, record) => storage.write(key, record),
     clear: (key) => storage.clear(key),

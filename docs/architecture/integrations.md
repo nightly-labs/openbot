@@ -468,6 +468,18 @@ Google page; it can still save its own sign-in app. To add a
 Google server, add its URL and scopes to `GOOGLE_MCP_SCOPES` and its scopes to the OAuth consent
 screen of the OpenBot Google Cloud project. `bun run test:mcp-google-broker` checks the sign-in.
 
+Google verified the OpenBot app only for the scopes in `GOOGLE_MCP_SCOPES`, and it blocks a sign-in
+page of that app that asks for another scope. So when a Google server refuses a tool call with
+`403 insufficient_scope` and the account uses the OpenBot app, OpenBot keeps only the named scopes
+that are in that list. When none is, for example `gmail.settings.basic` for Gmail's `create_filter`,
+or when the refusal also names a scope outside the list and the sign-in already holds each named
+scope of the list, a new sign-in cannot help. Then OpenBot keeps the sign-in, does not ask for a new
+one, and gives the agent the
+`error.backend.mcpOAuthScopeUnavailable` text: the user can do the action in the app itself, or save
+their own sign-in app. A scope outside the list that an older version stored is ignored when the
+record is read. An account with its own sign-in app keeps the usual new sign-in.
+`bun scripts/mcp-google-scope-refusal-e2e.ts` checks both refusal paths.
+
 All accounts that use the OpenBot app share the daily quota of that project, and Google bills each
 call of the Scaled Tier. So [`google-mcp-usage.ts`](../../src/backend/google-mcp-usage.ts) gives each
 account with the OpenBot app a number of units a day for each Google server, counted on the host and
