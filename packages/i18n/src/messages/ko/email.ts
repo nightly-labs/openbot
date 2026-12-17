@@ -307,4 +307,12 @@ export const messages = {
   "email.connect.cancel": "취소",
   "email.connect.taken": "{address}은(는) 이미 연결되어 있어요.",
   "email.connect.connected": "{address} 연결됨",
+  "email.action.copyLink": "링크 복사",
+  "email.action.copyAppLink": "앱 링크 복사",
+  "email.link.copied": "링크를 복사했습니다",
+  "email.link.copyFailed": "링크를 복사할 수 없습니다.",
+  "email.link.unavailable": "이 메일에는 메시지 ID가 없어 링크를 만들 수 없습니다.",
+  "email.link.notFound": "OpenBot이 이 메일을 찾을 수 없습니다. 삭제되었거나 볼 수 없는 메일함에 있습니다.",
+  "email.link.openFailed": "메일을 열 수 없습니다.",
+  "email.link.noServer": "이 메일의 OpenBot 서버 멤버가 아닙니다.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -326,4 +326,12 @@ export const messages = {
   "email.connect.cancel": "إلغاء",
   "email.connect.taken": "{address} مرتبط بالفعل.",
   "email.connect.connected": "تم ربط {address}",
+  "email.action.copyLink": "نسخ الرابط",
+  "email.action.copyAppLink": "نسخ رابط التطبيق",
+  "email.link.copied": "تم نسخ الرابط",
+  "email.link.copyFailed": "تعذّر نسخ الرابط.",
+  "email.link.unavailable": "لا يحتوي هذا البريد على معرّف رسالة، لذا لا يمكن أن يكون له رابط.",
+  "email.link.notFound": "لا يجد OpenBot هذا البريد. تم حذفه أو هو في صندوق بريد لا يمكنك رؤيته.",
+  "email.link.openFailed": "تعذّر فتح البريد.",
+  "email.link.noServer": "لست عضوًا في خادم OpenBot الخاص بهذا البريد.",
 } as const satisfies PartialTranslation<typeof source>;

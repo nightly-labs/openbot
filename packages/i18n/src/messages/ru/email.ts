@@ -320,4 +320,12 @@ export const messages = {
   "email.connect.cancel": "Отмена",
   "email.connect.taken": "{address} уже подключён.",
   "email.connect.connected": "{address} подключён",
+  "email.action.copyLink": "Копировать ссылку",
+  "email.action.copyAppLink": "Копировать ссылку для приложения",
+  "email.link.copied": "Ссылка скопирована",
+  "email.link.copyFailed": "Не удалось скопировать ссылку.",
+  "email.link.unavailable": "У этого письма нет идентификатора сообщения, поэтому у него не может быть ссылки.",
+  "email.link.notFound": "OpenBot не может найти это письмо. Оно удалено или находится в ящике, который вам не виден.",
+  "email.link.openFailed": "Не удалось открыть письмо.",
+  "email.link.noServer": "Вы не участник сервера OpenBot этого письма.",
 } as const satisfies PartialTranslation<typeof source>;

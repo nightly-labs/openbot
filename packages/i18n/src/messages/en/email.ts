@@ -307,4 +307,12 @@ export const messages = defineMessages("email", {
   "email.connect.cancel": "Cancel",
   "email.connect.taken": "{address} is already connected.",
   "email.connect.connected": "Connected {address}",
+  "email.action.copyLink": "Copy link",
+  "email.action.copyAppLink": "Copy app link",
+  "email.link.copied": "Link copied",
+  "email.link.copyFailed": "The link could not be copied.",
+  "email.link.unavailable": "This email has no message ID, so it cannot have a link.",
+  "email.link.notFound": "OpenBot cannot find this email. It was deleted, or it is in a mailbox that you cannot see.",
+  "email.link.openFailed": "The email could not be opened.",
+  "email.link.noServer": "You are not a member of the OpenBot server of this email.",
 });

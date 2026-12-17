@@ -308,4 +308,12 @@ export const messages = {
   "email.connect.cancel": "取消",
   "email.connect.taken": "{address} 已連線。",
   "email.connect.connected": "已連線 {address}",
+  "email.action.copyLink": "複製連結",
+  "email.action.copyAppLink": "複製應用連結",
+  "email.link.copied": "已複製連結",
+  "email.link.copyFailed": "無法複製連結。",
+  "email.link.unavailable": "這封郵件沒有郵件 ID，因此無法生成連結。",
+  "email.link.notFound": "OpenBot 找不到這封郵件。它已被刪除，或位於你無法檢視的電子郵件中。",
+  "email.link.openFailed": "無法開啟這封郵件。",
+  "email.link.noServer": "你不是這封郵件所在 OpenBot 伺服器的成員。",
 } as const satisfies PartialTranslation<typeof source>;

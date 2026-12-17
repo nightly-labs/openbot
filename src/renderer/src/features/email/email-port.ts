@@ -18,6 +18,10 @@ import type {
   EmailInlinePicture,
   EmailListInput,
   EmailListPage,
+  EmailLocateInput,
+  EmailLocateResult,
+  EmailMessageLinkInput,
+  EmailMessageLinkResult,
   EmailOverview,
   EmailPictureData,
   EmailPictureResult,
@@ -53,6 +57,13 @@ export interface EmailFeatures {
   signatureCards: boolean;
   domainRules: boolean;
   bcc: boolean;
+  links: boolean;
+}
+
+export interface EmailLinkTarget {
+  serverId: string;
+  webOrigin: string;
+  copy(text: string): Promise<void>;
 }
 
 export interface EmailHost {
@@ -81,6 +92,8 @@ export interface EmailHost {
   addPicture(input: EmailPictureUpload): Promise<EmailPictureResult>;
   picture(input: EmailTemplateRef): Promise<EmailPictureData>;
   suggest(input: EmailSuggestInput): Promise<EmailSuggestResult>;
+  messageLink(input: EmailMessageLinkInput): Promise<EmailMessageLinkResult>;
+  locate(input: EmailLocateInput): Promise<EmailLocateResult>;
   previewPdf(input: EmailAttachmentInput): Promise<EmailPdfPreview | null>;
   saveAttachment(input: EmailAttachmentInput): Promise<boolean>;
   inlinePicture(input: EmailAttachmentInput): Promise<EmailInlinePicture>;
@@ -119,6 +132,8 @@ export function desktopEmailHost(serverId: string): EmailHost {
     addPicture: (input) => api().addPicture(input, serverId),
     picture: (input) => api().picture(input, serverId),
     suggest: (input) => api().suggest(input, serverId),
+    messageLink: (input) => api().messageLink(input, serverId),
+    locate: (input) => api().locate(input, serverId),
     async previewPdf(input) {
       const url = await api().previewPdf(input, serverId);
       return url ? { url, release: () => releaseFilePreviewPage(url) } : null;

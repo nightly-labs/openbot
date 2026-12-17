@@ -15,6 +15,10 @@ import type {
   EmailEnhanceResult,
   EmailListInput,
   EmailListPage,
+  EmailLocateInput,
+  EmailLocateResult,
+  EmailMessageLinkInput,
+  EmailMessageLinkResult,
   EmailMessageRef,
   EmailOverview,
   EmailPictureData,
@@ -78,6 +82,8 @@ export interface EmailOperations {
   picture(ref: EmailTemplateRef): Effect.Effect<EmailPictureData, EmailError>;
   suggest(input: EmailSuggestInput): Effect.Effect<EmailSuggestResult, EmailError>;
   attachment(input: EmailAttachmentInput): Effect.Effect<EmailFile, EmailError>;
+  messageLink(input: EmailMessageLinkInput): Effect.Effect<EmailMessageLinkResult, EmailError>;
+  locate(input: EmailLocateInput): Effect.Effect<EmailLocateResult, EmailError>;
 }
 
 export interface EmailFile {

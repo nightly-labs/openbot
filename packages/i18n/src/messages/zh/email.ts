@@ -307,4 +307,12 @@ export const messages = {
   "email.connect.cancel": "取消",
   "email.connect.taken": "{address} 已连接。",
   "email.connect.connected": "已连接 {address}",
+  "email.action.copyLink": "复制链接",
+  "email.action.copyAppLink": "复制应用链接",
+  "email.link.copied": "已复制链接",
+  "email.link.copyFailed": "无法复制链接。",
+  "email.link.unavailable": "这封邮件没有邮件 ID，因此无法生成链接。",
+  "email.link.notFound": "OpenBot 找不到这封邮件。它已被删除，或位于你无法查看的邮箱中。",
+  "email.link.openFailed": "无法打开这封邮件。",
+  "email.link.noServer": "你不是这封邮件所在 OpenBot 服务器的成员。",
 } as const satisfies PartialTranslation<typeof source>;

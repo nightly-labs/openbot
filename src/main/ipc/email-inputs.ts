@@ -9,6 +9,8 @@ import {
   type EmailDraftRef,
   type EmailEnhanceInput,
   type EmailListInput,
+  type EmailLocateInput,
+  type EmailMessageLinkInput,
   type EmailPictureUpload,
   type EmailSendInput,
   type EmailSettings,
@@ -29,6 +31,8 @@ import {
   isEmailDraftRef,
   isEmailEnhanceInput,
   isEmailListInput,
+  isEmailLocateInput,
+  isEmailMessageLinkInput,
   isEmailPictureRef,
   isEmailPictureUpload,
   isEmailSendInput,
@@ -142,6 +146,16 @@ export function parseEmailPictureRef(value: unknown): EmailTemplateRef {
 
 export function parseEmailSuggest(value: unknown): EmailSuggestInput {
   if (!isEmailSuggestInput(value)) throw new Error("Invalid email reply request.");
+  return value;
+}
+
+export function parseEmailMessageLink(value: unknown): EmailMessageLinkInput {
+  if (!isEmailMessageLinkInput(value)) throw new Error("Invalid email link request.");
+  return value;
+}
+
+export function parseEmailLocate(value: unknown): EmailLocateInput {
+  if (!isEmailLocateInput(value)) throw new Error("Invalid email link.");
   return value;
 }
 
