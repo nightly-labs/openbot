@@ -793,3 +793,70 @@ describe("createOpenBotLogger", () => {
     expect(error).toHaveBeenCalledOnce();
   });
 });
+
+describe("saved values in a serialized payload", () => {
+  function withSavedValues(values: string[], check: () => void) {
+    replaceSecretValueGroup("test-json-literals", [{ values, allowShort: true }]);
+    try {
+      check();
+    } finally {
+      replaceSecretValueGroup("test-json-literals", []);
+    }
+  }
+
+  it.each([
+    ["a newline", "Tasks:\nadmin reports"],
+    ["a tab", "Tasks:\tadmin reports"],
+    ["a control character", "Tasks:\u0001admin reports"],
+  ])("masks a saved value after %s and keeps the rest of the payload", (_case, description) => {
+    withSavedValues(["admin"], () => {
+      const payload = JSON.stringify({ id: "agent-1", description, model: "m" });
+      for (const redacted of [redactText(payload), redactSecrets(payload)]) {
+        expect(JSON.parse(redacted)).toEqual({
+          id: "agent-1",
+          description: description.replace("admin", "[redacted]"),
+          model: "m",
+        });
+      }
+    });
+  });
+
+  it("masks a saved value inside a number, true or null as a string", () => {
+    withSavedValues(["4711", "true", "null"], () => {
+      const payload = JSON.stringify({ nextRunAt: 1797471100000, done: true, owner: null, note: "x\n4711" });
+      expect(JSON.parse(redactText(payload))).toEqual({
+        nextRunAt: "[redacted]",
+        done: "[redacted]",
+        owner: "[redacted]",
+        note: "x\n[redacted]",
+      });
+    });
+  });
+
+  it("keeps the payload rules for secret names and headers", () => {
+    withSavedValues(["admin"], () => {
+      const payload = JSON.stringify({
+        apiKey: "plain-value-1",
+        headers: { "X-Tenant": "tenant-one" },
+        description: "Tasks:\nadmin",
+      });
+      expect(JSON.parse(redactText(payload))).toEqual({
+        apiKey: "[redacted]",
+        headers: { "X-Tenant": "[redacted]" },
+        description: "Tasks:\n[redacted]",
+      });
+    });
+  });
+
+  it("drops the payload when the saved value is only in the escaped text", () => {
+    withSavedValues(["ntoken-7788"], () => {
+      expect(redactText(JSON.stringify({ note: "x\ntoken-7788" }))).toBe("[redacted-unscanned]");
+    });
+  });
+
+  it("drops a payload that does not parse before the saved value is masked", () => {
+    withSavedValues(["admin"], () => {
+      expect(redactText('{"role": admin, "note": "Tasks:\\nadmin"}')).toBe("[redacted-unscanned]");
+    });
+  });
+});
