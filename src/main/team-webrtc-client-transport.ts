@@ -810,6 +810,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
                 ? sideRoute.response(path, status, wire.body, {
                     historyExtent: true,
                     channelAttention: true,
+                    routineCards: true,
                     agentTaskUiBlocks: true,
                     promptMultiSelect: true,
                     channelIsolation: true,
@@ -2017,6 +2018,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       const optional =
         frame.type === "event"
           ? optionalTeamEvent(frame.payload, {
+              routineCards: true,
               agentTaskUiBlocks: true,
               promptMultiSelect: true,
               deltaItemType: true,

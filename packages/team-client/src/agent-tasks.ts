@@ -1,5 +1,32 @@
 import { chatTagReferences } from "@openbot/contracts/chat-tag-references";
-import type { AgentTask } from "@openbot/contracts/ipc";
+import {
+  type AgentTask,
+  type ConversationMessage,
+  isAgentAnswer,
+  ROUTINE_REPORTED_ANSWER_ITEM_TYPE,
+} from "@openbot/contracts/ipc";
+
+export function routineRunDetails(messages: readonly ConversationMessage[], runId: string) {
+  const request = messages.find((message) => message.routine?.runId === runId);
+  if (!request) return undefined;
+  const turn = request.turnId
+    ? messages.filter((message) => message.turnId === request.turnId && message.author === "assistant")
+    : [];
+  const steps = new Map<string, string>();
+  for (const message of turn) {
+    for (const step of message.trace?.steps ?? []) {
+      if (step.kind === "tool" && step.text?.trim()) steps.set(step.id, step.text.trim());
+    }
+  }
+  const answer = turn.findLast(isAgentAnswer);
+  return {
+    messageId: request.id,
+    instruction: request.text,
+    endedAt: answer?.createdAt,
+    steps: [...steps].slice(-4).map(([id, text]) => ({ id, text })),
+    answer: answer?.itemType === ROUTINE_REPORTED_ANSWER_ITEM_TYPE ? undefined : answer?.text,
+  };
+}
 
 export const TASKS_CLOSED_SHOWN = 2;
 
@@ -12,6 +39,7 @@ export interface TasksSection {
 }
 
 export const isAgentTaskOpen = (task: AgentTask): boolean => task.state !== "closed";
+export const isAgentTaskListed = (task: AgentTask): boolean => task.routineThreadOpened !== false;
 export const isAgentTaskActive = (task: AgentTask): boolean => task.state === "running" || task.state === "queued";
 
 export const taskNeedsYou = (task: AgentTask) => task.state === "idle" && task.outcome !== null;

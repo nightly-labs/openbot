@@ -8,10 +8,11 @@ import { loadPlushArt } from "./plush-assets";
 import { drawPlush } from "./plush-draw";
 import { plushGeometry, plushRestFrame } from "./plush-frames";
 
-export const PLUSH_STYLE = "plush-2";
+export const PLUSH_STYLE = "plush-4";
 const FOLDER = "plush-avatars-v1";
 const MAX_FILES = 400;
 const EVICT_EVERY = 50;
+const EXPORTED_AVATAR_SIZE = 44;
 
 export interface PlushPictureSpec {
   seed: string;
@@ -19,6 +20,7 @@ export interface PlushPictureSpec {
   color: AvatarColor | null;
   mood: AvatarMood;
   thinkingDots?: boolean;
+  size?: number;
   pixels: number;
   saturation: number;
 }
@@ -29,11 +31,13 @@ export function nameHash(value: string): string {
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
 
+function pictureGeometry({ seed, mood, thinkingDots, size = EXPORTED_AVATAR_SIZE }: PlushPictureSpec) {
+  return plushGeometry(seed, mood, thinkingDots, size);
+}
+
 export function plushPictureName(spec: PlushPictureSpec): string {
   const key =
-    avatarStyleForSeed(spec.seed) === "flat"
-      ? flatGeometryKey(spec.seed, spec.mood)
-      : plushGeometry(spec.seed, spec.mood, spec.thinkingDots).key;
+    avatarStyleForSeed(spec.seed) === "flat" ? flatGeometryKey(spec.seed, spec.mood) : pictureGeometry(spec).key;
   const color = avatarHeadColor(spec.seed, spec.hue, spec.color);
   return `${nameHash(`${PLUSH_STYLE}|${key}|${color}|${spec.pixels}|${spec.saturation}`)}.png`;
 }
@@ -45,7 +49,7 @@ export async function renderPlushPicture(spec: PlushPictureSpec): Promise<string
   if (avatarStyleForSeed(spec.seed) === "flat") {
     drawFlat(surface.getCanvas(), flatRestFrame(spec.seed, spec.mood), color, spec.pixels, spec.saturation);
   } else {
-    const geometry = plushGeometry(spec.seed, spec.mood, spec.thinkingDots);
+    const geometry = pictureGeometry(spec);
     const art = await loadPlushArt(geometry.shape, color, spec.pixels);
     drawPlush(surface.getCanvas(), plushRestFrame(geometry), art, spec.pixels, spec.saturation);
   }

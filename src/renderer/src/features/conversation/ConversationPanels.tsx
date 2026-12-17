@@ -893,6 +893,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
             <AgentSettingsPanel
               remoteClient={Boolean(props.runtime)}
               localHost={props.server?.kind === "local"}
+              routineCards={serverSupportsCapability(props.server, "routine-cards-v1")}
               routineRunPlace={
                 props.server?.kind === "remote" && serverSupportsCapability(props.server, "routine-run-place-v1")
               }

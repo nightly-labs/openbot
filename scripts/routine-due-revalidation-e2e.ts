@@ -25,6 +25,7 @@ import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { RoutineTimer } from "../src/backend/routine-timer";
 import { WorkflowStore } from "../src/backend/workflows/workflow-store";
 import { WorkflowTriggers, workflowScheduleDueAt } from "../src/backend/workflows/workflow-triggers";
+import { routineTestThreads } from "./routine-test-threads";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "routine-due-revalidation-e2e");
@@ -150,7 +151,7 @@ async function openFixture(root: string): Promise<Fixture> {
         excludedAgents: () => new Set(),
         isRunning: () => false,
         usageLimited: (agentId) => limited.has(agentId),
-        routineThread: () => null,
+        routineThread: routineTestThreads(store, mailbox, conversation),
         waitThread: () => null,
         queueHold: () => null,
         routineDeleted: () => Effect.void,
@@ -216,8 +217,8 @@ function seed(fixture: Fixture, kind: ScheduleKind, mutation: Mutation): Seed {
 
 function deliveryCount(fixture: Fixture, routine: Routine): number {
   return fixture.mailbox
-    .conversationMessages(fixture.agentId)
-    .filter((message) => message.routine?.routineId === routine.id).length;
+    .taskRoutineDeliveries(fixture.agentId)
+    .filter((message) => message.sender.kind === "routine" && message.sender.routineId === routine.id).length;
 }
 
 function runCount(fixture: Fixture, routine: Routine): number {
@@ -318,8 +319,9 @@ async function raceCase(fixture: Fixture, kind: ScheduleKind, mutation: Mutation
     assert.equal(run?.routineName, "Current name");
     assert.equal(
       fixture.mailbox
-        .conversationMessages(fixture.agentId)
-        .filter((message) => message.routine?.routineId === saved.changed.id)[0]?.text,
+        .taskRoutineDeliveries(fixture.agentId)
+        .filter((message) => message.sender.kind === "routine" && message.sender.routineId === saved.changed.id)[0]
+        ?.text,
       "Current instruction",
     );
   }

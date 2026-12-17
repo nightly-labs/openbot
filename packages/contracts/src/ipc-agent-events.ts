@@ -70,6 +70,17 @@ function isAgentTurnOrigin(value: unknown): value is AgentTurnOrigin {
   return value === "user" || value === "routine" || value === "agent" || value === "unknown";
 }
 
+export interface RoutineReportTarget {
+  threadId: string;
+  taskId: string | null;
+}
+
+export function isRoutineReportTarget(value: unknown): value is RoutineReportTarget {
+  return (
+    isDynamicRecord(value) && isIdentifier(value.threadId) && (value.taskId === null || isIdentifier(value.taskId))
+  );
+}
+
 export interface AgentTurnCompletedEvent {
   type: "turn-completed";
   agentId: string;
@@ -80,6 +91,7 @@ export interface AgentTurnCompletedEvent {
   quiet?: true;
   continues?: true;
   answersUser?: true;
+  routineReport?: RoutineReportTarget;
 }
 
 export type AgentEvent =
@@ -405,7 +417,8 @@ export function isAgentEvent(value: unknown): value is AgentEvent {
         (value.origin === undefined || isAgentTurnOrigin(value.origin)) &&
         (value.quiet === undefined || value.quiet === true) &&
         (value.continues === undefined || value.continues === true) &&
-        (value.answersUser === undefined || value.answersUser === true)
+        (value.answersUser === undefined || value.answersUser === true) &&
+        (value.routineReport === undefined || isRoutineReportTarget(value.routineReport))
       );
     case "prompt":
       return (

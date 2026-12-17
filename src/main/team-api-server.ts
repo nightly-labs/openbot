@@ -409,6 +409,7 @@ import {
   ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY,
   ROUTINE_CALENDAR_WORKFLOWS_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-calendar-workflows-v1";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import { ROUTINE_QUIET_ANSWERS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-quiet-answers-v1";
 import { ROUTINE_RESULTS_WHATSAPP_CAPABILITY } from "@openbot/contracts/team-protocol/routine-results-whatsapp-v1";
 import { ROUTINE_RUN_COMMAND_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-command-v1";
@@ -603,7 +604,7 @@ import { routeAgentPendingRuntime } from "./team-api/route-agent-pending-runtime
 import { routeAgentPublish } from "./team-api/route-agent-publish";
 import { routeAgentQueueTask } from "./team-api/route-agent-queue-task";
 import { routeAgentSessionSettings } from "./team-api/route-agent-session-settings";
-import { agentTasksWireSnapshot, routeAgentTasks } from "./team-api/route-agent-tasks";
+import { agentTasksWireSnapshot, routeAgentTasks, routeRoutineCards } from "./team-api/route-agent-tasks";
 import { routeAgentThreadQueue } from "./team-api/route-agent-thread-queue";
 import { routeAgentThreadRequests } from "./team-api/route-agent-thread-requests";
 import {
@@ -1948,6 +1949,7 @@ export class TeamApiServer {
         })) === "handled"
       )
         return;
+      if ((await routeRoutineCards(context, this.#options.agentTasks, hidden)) === "handled") return;
       if ((await routeAgentTasks(context, this.#options.agentTasks, hidden)) === "handled") return;
       if ((await routeAgentQueueTask(context, this.#options.agentTasks, hidden)) === "handled") return;
       if ((await routeAgentActiveQueues(context, this.#options.agents, hidden)) === "handled") return;
@@ -2648,9 +2650,18 @@ export class TeamApiServer {
                         snapshot: conversationSnapshotForCapabilities(event.snapshot, connection.capabilities),
                       }
                     : event.type === "agent-tasks-changed"
-                      ? { ...event, snapshot: agentTasksWireSnapshot(event.snapshot, connection.capabilities) }
+                      ? {
+                          ...event,
+                          snapshot: agentTasksWireSnapshot(
+                            event.snapshot,
+                            connection.capabilities,
+                            this.#options.agentTasks,
+                            connection.memberId,
+                          ),
+                        }
                       : event,
                   {
+                    routineCards: connection.capabilities.has(ROUTINE_CARDS_CAPABILITY),
                     agentTaskUiBlocks: connection.capabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
                     promptMultiSelect: connection.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
                     deltaItemType: connection.capabilities.has(CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY),
@@ -2660,7 +2671,13 @@ export class TeamApiServer {
         (this.#options.logger ?? logger).warn("Team API event could not be encoded:", toLogValue(error));
         continue;
       }
-      if (event.type === "thread-turn-completed") optional = routineThreadTurnForPeer(event);
+      if (event.type === "thread-turn-completed") {
+        const turn = routineThreadTurnForPeer(event);
+        optional =
+          turn && event.turn.routineReport && connection.capabilities.has(ROUTINE_CARDS_CAPABILITY)
+            ? { ...turn, routineReport: event.turn.routineReport }
+            : turn;
+      }
       if (
         event.type === "turn-completed" &&
         event.answersUser &&
@@ -2692,6 +2709,12 @@ export class TeamApiServer {
           agentAccessRank(this.agentLevel(member, optional.requests.agentId)) < agentAccessRank("chat")
         )
           continue;
+        if (
+          optional.type === "agent-tasks-changed" &&
+          connection.capabilities.has(ROUTINE_CARDS_CAPABILITY) &&
+          this.agentLevel(member, optional.snapshot.agentId) === "view"
+        )
+          optional.snapshot.readOnly = true;
         outgoing = JSON.stringify(
           optional.type === "hidden-agents-changed"
             ? {
@@ -3521,6 +3544,7 @@ export class TeamApiServer {
       providerManyAccountsV2: route.capabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
       routineResultsWhatsApp: route.capabilities.has(ROUTINE_RESULTS_WHATSAPP_CAPABILITY),
       storageWorkflowFiles: route.capabilities.has(STORAGE_WORKFLOW_FILES_CAPABILITY),
+      routineCards: route.capabilities.has(ROUTINE_CARDS_CAPABILITY),
       agentTaskUiBlocks: route.capabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
       uiBlocks: route.capabilities.has(TEAM_UI_BLOCKS_CAPABILITY),
       subagents: route.capabilities.has(TEAM_SUBAGENTS_CAPABILITY),
@@ -4080,7 +4104,8 @@ export class TeamApiServer {
         if (capability === AGENT_VOICES_CAPABILITY) return true;
         if (capability === ATTACHMENT_RANGES_CAPABILITY) return true;
         if (capability === CHAT_COLORS_CAPABILITY) return true;
-        if (capability === AGENT_TASKS_CAPABILITY) return this.#options.agentTasks !== undefined;
+        if (capability === AGENT_TASKS_CAPABILITY || capability === ROUTINE_CARDS_CAPABILITY)
+          return this.#options.agentTasks !== undefined;
         if (capability === AGENT_QUEUE_TASK_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_THREAD_QUEUE_CAPABILITY) return this.#options.agentTasks !== undefined;
         if (capability === AGENT_THREAD_REQUESTS_CAPABILITY) return this.#options.agentTasks !== undefined;

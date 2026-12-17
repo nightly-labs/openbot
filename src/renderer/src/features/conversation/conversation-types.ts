@@ -35,7 +35,13 @@ import type {
   WorkspaceDirectory,
 } from "@openbot/contracts/ipc";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
-import type { AgentMessage, AgentProfile, ComposerThreadMessageMatch } from "@openbot/ui/data";
+import type {
+  AgentMessage,
+  AgentProfile,
+  ComposerThreadMessageMatch,
+  RoutineRunCardControls,
+  RoutineRunMarkerModel,
+} from "@openbot/ui/data";
 import type { BrowserViewRuntime } from "@openbot/ui/features/browser/BrowserLiveView";
 import type { ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
 import type { AwaitingReplyItem } from "@openbot/ui/features/conversation/AwaitingReplies";
@@ -330,6 +336,7 @@ export interface ConversationMessagePins {
 }
 
 export interface ConversationThreads {
+  readOnly?: boolean | undefined;
   header: ThreadHeaderProps;
   side: SideThreads;
   open: AgentTask | null | undefined;
@@ -353,6 +360,8 @@ export interface ConversationThreads {
   onBranch?: ((sourceTaskId: string | null, messageId: string) => Promise<boolean>) | undefined;
   onDeleteMessage?: ((taskId: string, messageId: string) => Promise<void>) | undefined;
   branchSource: (task: AgentTask) => ConversationBranchSource | undefined;
+  routineCard?: ((run: RoutineRunMarkerModel) => RoutineRunCardControls) | undefined;
+  loadThreadMessage?: ((taskId: string, messageId: string) => Promise<boolean>) | undefined;
   routineThread: (routineId: string) => (() => void) | undefined;
   onOpenRoutineThread: (routineId: string) => Promise<boolean>;
   onOpenRoutineRun: (routineId: string, messageId: string) => Promise<boolean>;

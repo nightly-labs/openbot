@@ -8,8 +8,8 @@
   --sidebar-felt-ring-border: 3px;
   --sidebar-felt-box: 16px;
 
-  inset-inline-end: calc(-3px - var(--sidebar-felt-ring-border));
-  bottom: calc(-1px - var(--sidebar-felt-ring-border));
+  inset-inline-end: -6px;
+  bottom: -4px;
   box-sizing: border-box;
   min-width: calc(var(--sidebar-felt-box) + 2 * var(--sidebar-felt-ring-border));
   height: calc(var(--sidebar-felt-box) + 2 * var(--sidebar-felt-ring-border));
@@ -25,16 +25,22 @@
   --felt-box: var(--sidebar-felt-box);
 
   overflow: clip;
-  padding: 0 3px;
+  padding: 0 4px;
   color: var(--openbot-felt-cream);
-  font-size: var(--openbot-text-lg);
-  line-height: 16px;
+  font-size: var(--openbot-text-sm);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--sidebar-felt-box);
+}
+
+.agent-row-agent-status-unread:has(> .agent-row-unread-count) {
+  --sidebar-felt-ring-width: 2.5px;
+  --sidebar-felt-ring-border: 2px;
+  --sidebar-felt-box: 18px;
 }
 
 .agent-row-unread-count {
   position: relative;
-  margin-inline-end: -0.06em;
-  letter-spacing: 0.06em;
 }
 
 .agent-row-agent-status.agent-row-agent-status-routine-failed {
@@ -88,7 +94,6 @@
   position: absolute;
   inset: 0;
   display: grid;
-  margin: 0;
   place-items: center;
 }
 

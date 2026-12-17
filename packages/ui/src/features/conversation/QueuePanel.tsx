@@ -23,6 +23,7 @@ interface QueuePanelProps {
   onSteer?: ((deliveryId: string) => void) | undefined;
   sendsNow?: boolean | undefined;
   routineRuns?: boolean | undefined;
+  routineThread?: boolean | undefined;
   agentRequestRuns?: boolean | undefined;
   onRunAsTask?: ((deliveryId: string) => void) | undefined;
   onCancel: (deliveryId: string) => void;
@@ -456,7 +457,7 @@ export function QueuePanel(props: QueuePanelProps) {
                           <span class="sr-only"> {steerFailedReason()}</span>
                         </span>
                       </Show>
-                      <Show when={props.onSteer}>
+                      <Show when={!(props.routineThread && delivery.sender.kind === "routine") && props.onSteer}>
                         {(steer) => {
                           const steerWaitsForRoutine = () =>
                             !props.sendsNow && Boolean(props.routineRuns) && !props.canSteer;

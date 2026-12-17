@@ -43,6 +43,7 @@
 
 .subagents-group .subagents-group-header {
   display: flex;
+  max-width: 100%;
   height: auto;
   align-self: flex-start;
   align-items: center;
@@ -80,6 +81,10 @@
 }
 
 .subagents-group-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: var(--openbot-weight-medium);
 }
 
@@ -147,9 +152,21 @@
 }
 
 .subagents-dock-live {
+  container: run-activity / inline-size;
   display: flex;
   min-width: 0;
   flex: 1 1 auto;
+}
+
+@container run-activity (width < 96px) {
+  .subagents-dock-live .subagents-live {
+    display: none;
+  }
+}
+
+.subagents-dock-live .subagents-live-text {
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .subagents-dock-chevron {
