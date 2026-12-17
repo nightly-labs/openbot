@@ -15,6 +15,15 @@ export const messages = {
     "Serwer poczty nie zapewnił prawidłowego bezpiecznego połączenia. Sprawdź nazwę serwera i ustawienie zabezpieczeń.",
   "error.email.timeout": "Serwer poczty nie odpowiedział na czas. Spróbuj ponownie.",
   "error.email.server": "Serwer poczty odrzucił żądanie. Spróbuj ponownie później.",
+  "error.email.senderRefused":
+    "Serwer poczty nie pozwala tej skrzynce wysyłać z tego adresu. Wybierz inny adres w polu Od.",
+  "error.email.recipientRefused": "Serwer poczty odrzucił jednego z odbiorców. Sprawdź adresy w polach Do, DW i UDW.",
+  "error.email.messageRefused":
+    "Serwer poczty odrzucił tę wiadomość i jej nie wysłał. Zmień wiadomość albo zapytaj dostawcę poczty o powód.",
+  "error.email.busy":
+    "Serwer poczty nie może teraz przyjąć tej wiadomości, więc nie została wysłana. Spróbuj ponownie później.",
+  "error.email.maybeSent":
+    "Serwer poczty nie potwierdził tej wiadomości, więc mogła już zostać wysłana. Zapytaj odbiorcę, zanim wyślesz ją ponownie.",
   "error.email.keywords": "Ten serwer poczty nie może przechowywać tagów wiadomości.",
   "error.email.duplicate": "To już istnieje.",
   "error.email.limit": "Ten serwer ma maksymalną liczbę skrzynek. Usuń jedną, zanim dodasz kolejną.",

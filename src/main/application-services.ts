@@ -1027,6 +1027,7 @@ function emailPostFailure(code: EmailErrorCode): MessagingPostFailure {
     case "tls":
       return "not-running";
     case "timeout":
+    case "maybe-sent":
       return "unknown";
     default:
       return "refused";

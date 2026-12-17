@@ -3,6 +3,7 @@ import type {
   EmailErrorCode,
   EmailListPage,
   EmailMessage,
+  EmailSendResult,
   EmailThread,
   EmailThreadSummary,
 } from "@openbot/contracts/ipc";
@@ -13,6 +14,7 @@ import {
   EMAIL_LINK_ROUTES,
   EMAIL_LINKS_CAPABILITY,
   EMAIL_ROUTES,
+  EMAIL_SEND_REFUSALS_CAPABILITY,
   EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
   EMAIL_TEMPLATE_ROUTES,
@@ -73,7 +75,31 @@ const EMAIL_ERROR_STATUS: Record<EmailErrorCode, number> = {
   missing: 404,
   "too-large": 413,
   "files-gone": 409,
+  "sender-refused": 502,
+  "recipient-refused": 502,
+  "message-refused": 502,
+  busy: 502,
+  "maybe-sent": 502,
 };
+
+function earlierSendError(code: EmailErrorCode): EmailErrorCode {
+  switch (code) {
+    case "sender-refused":
+    case "recipient-refused":
+    case "message-refused":
+    case "busy":
+      return "server";
+    case "maybe-sent":
+      return "timeout";
+    default:
+      return code;
+  }
+}
+
+function sendResultFor(result: EmailSendResult, capabilities: ReadonlySet<string>): EmailSendResult {
+  if (result.ok || capabilities.has(EMAIL_SEND_REFUSALS_CAPABILITY)) return result;
+  return { ok: false, error: earlierSendError(result.error) };
+}
 
 function parse<A>(decode: (value: unknown) => A, body: unknown): A {
   try {
@@ -213,7 +239,7 @@ export async function routeEmail(
     case EMAIL_ROUTES.apply:
       return json(200, await run(email.apply(parse(parseEmailChange, body))));
     case EMAIL_ROUTES.send:
-      return json(200, await run(email.send(parse(parseEmailSend, body))));
+      return json(200, sendResultFor(await run(email.send(parse(parseEmailSend, body))), capabilities));
     case EMAIL_DRAFTS_ROUTES.saveDraft:
       return json(200, await run(email.saveDraft(parse(parseEmailDraft, body))));
     case EMAIL_DRAFTS_ROUTES.deleteDraft:

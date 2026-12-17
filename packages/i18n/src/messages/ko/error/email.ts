@@ -14,6 +14,15 @@ export const messages = {
   "error.email.tls": "메일 서버가 유효한 보안 연결을 제공하지 않았어요. 서버 이름과 보안 설정을 확인하세요.",
   "error.email.timeout": "메일 서버가 제시간에 응답하지 않았어요. 다시 시도하세요.",
   "error.email.server": "메일 서버가 요청을 거부했어요. 나중에 다시 시도하세요.",
+  "error.email.senderRefused":
+    "메일 서버가 이 메일함에서 이 주소로 보내는 것을 허용하지 않아요. 다른 보낸 사람 주소를 선택하세요.",
+  "error.email.recipientRefused":
+    "메일 서버가 받는 사람 한 명을 거부했어요. 받는 사람, 참조, 숨은 참조 주소를 확인하세요.",
+  "error.email.messageRefused":
+    "메일 서버가 이 메일을 거부해서 보내지 않았어요. 메일을 바꾸거나 메일 서비스 제공업체에 이유를 물어보세요.",
+  "error.email.busy": "메일 서버가 지금은 이 메일을 받을 수 없어서 보내지 않았어요. 나중에 다시 시도하세요.",
+  "error.email.maybeSent":
+    "메일 서버가 이 메일을 확인하지 않아서 이미 보내졌을 수 있어요. 다시 보내기 전에 받는 사람에게 물어보세요.",
   "error.email.keywords": "이 메일 서버는 메시지에 태그를 저장할 수 없어요.",
   "error.email.duplicate": "이미 있어요.",
   "error.email.limit": "이 서버는 사서함의 최대 개수에 도달했습니다. 다른 사서함을 추가하기 전에 하나를 제거하세요.",

@@ -79,6 +79,11 @@ export const EMAIL_ERROR_CODES = [
   "missing",
   "too-large",
   "files-gone",
+  "sender-refused",
+  "recipient-refused",
+  "message-refused",
+  "busy",
+  "maybe-sent",
 ] as const;
 export type EmailErrorCode = (typeof EMAIL_ERROR_CODES)[number];
 
