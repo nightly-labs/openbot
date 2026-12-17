@@ -10,12 +10,12 @@ import {
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { dashboardPageActionId, dashboardPageLinkId } from "@openbot/contracts/ipc";
 import { markdownImageName } from "@openbot/contracts/markdown-preview-text";
-import { createReplyTableParser } from "@openbot/contracts/markdown-tables";
+import { replyTables } from "@openbot/contracts/markdown-tables";
 import { isMaskedLinkTarget } from "@openbot/contracts/masked-text";
 import { Button, Check, Checkbox, Image as ImageIcon, LayoutDashboard } from "@openbot/ui";
 import { ReferenceChip } from "@openbot/ui/reference-chip";
 import { Dynamic } from "@solidjs/web";
-import { Marked, type Token, type Tokens, type TokensList } from "marked";
+import { Marked, type MarkedExtension, type Token, type Tokens, type TokensList } from "marked";
 import markedCjkFriendly from "marked-cjk-friendly";
 import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import { ScrollEdges } from "../../components/ScrollEdges";
@@ -97,7 +97,7 @@ interface MathToken extends Tokens.Generic {
   display: boolean;
 }
 
-const markdown = new Marked({
+const options: MarkedExtension = {
   gfm: true,
   breaks: true,
   tokenizer: {
@@ -141,9 +141,9 @@ const markdown = new Marked({
       },
     },
   ],
-});
-markdown.use(markedCjkFriendly());
-const withLooseTables = createReplyTableParser(markdown);
+};
+const markdown = new Marked(options, markedCjkFriendly());
+const replyMarkdown = new Marked(options, markedCjkFriendly(), replyTables);
 
 const VOID_HTML_ELEMENTS = new Set([
   "area",
@@ -202,22 +202,24 @@ class LexerCache<T> {
 const lexerCache = new LexerCache<TokensList>();
 const inlineLexerCache = new LexerCache<Token[]>();
 
-function lexBlockTokens(body: string): TokensList {
-  const cached = lexerCache.get(body);
+function lexBlockTokens(body: string, parser = markdown): TokensList {
+  const key = (parser === replyMarkdown ? "reply:" : "text:") + body;
+  const cached = lexerCache.get(key);
   if (cached) return cached;
-  const tokens = markdown.lexer(body);
-  lexerCache.set(body, tokens);
+  const tokens = parser.lexer(body);
+  lexerCache.set(key, tokens);
   return tokens;
 }
 
 interface StreamedTokens {
+  parser: Marked;
   body: string;
   tokens: TokensList;
 }
 
-function lexStreamingTokens(body: string, previous: StreamedTokens | undefined): TokensList {
-  if (!previous || !body.startsWith(previous.body) || Object.keys(previous.tokens.links).length > 0) {
-    return markdown.lexer(body);
+function lexStreamingTokens(body: string, previous: StreamedTokens | undefined, parser: Marked): TokensList {
+  if (previous?.parser !== parser || !body.startsWith(previous.body) || Object.keys(previous.tokens.links).length > 0) {
+    return parser.lexer(body);
   }
   let kept = previous.tokens.length - 1;
   while (kept > 0 && previous.tokens[kept]?.type === "space") kept -= 1;
@@ -235,9 +237,9 @@ function lexStreamingTokens(body: string, previous: StreamedTokens | undefined):
   const settled = previous.tokens.slice(0, kept);
   const settledLength = settled.reduce((length, token) => length + token.raw.length, 0);
   const previousLength = previous.tokens.reduce((length, token) => length + token.raw.length, 0);
-  if (settled.length === 0 || previousLength !== previous.body.length) return markdown.lexer(body);
-  const tail = markdown.lexer(body.slice(settledLength));
-  if (Object.keys(tail.links).length > 0) return markdown.lexer(body);
+  if (settled.length === 0 || previousLength !== previous.body.length) return parser.lexer(body);
+  const tail = parser.lexer(body.slice(settledLength));
+  if (Object.keys(tail.links).length > 0) return parser.lexer(body);
   return Object.assign([...settled, ...tail], { links: tail.links });
 }
 
@@ -284,22 +286,23 @@ export function markdownBlocks(body: string): MarkdownBlocksOfBody {
 export function MarkdownMessageText(props: MarkdownMessageTextProps) {
   let streamed: StreamedTokens | undefined;
   const tokens = createMemo(() => {
+    const parser = props.agentReply ? replyMarkdown : markdown;
     if (props.streaming !== true) {
       streamed = undefined;
-      return lexBlockTokens(props.body);
+      return lexBlockTokens(props.body, parser);
     }
     const body = props.body.replace(/\r\n?/gu, "\n");
-    const tokens = lexStreamingTokens(body, streamed);
-    streamed = { body, tokens };
+    const tokens = lexStreamingTokens(body, streamed, parser);
+    streamed = { body, tokens, parser };
     return tokens;
   });
   const shownTokens = createMemo(() => {
     const all = tokens();
     if (props.excerpt)
       return all.filter((token) => token.type !== "space" && token.type !== "def").slice(0, EXCERPT_BLOCK_LIMIT);
-    return props.agentReply ? withLooseTables(all) : all;
+    return all;
   });
-  const fileDirectory = createMemo(() => (props.document === true ? null : messageFileDirectory(tokens())), {
+  const fileDirectory = createMemo(() => (props.document || props.agentReply ? null : messageFileDirectory(tokens())), {
     equals: (previous, next) => previous?.path === next?.path && previous?.kind === next?.kind,
   });
   const contentProps = createMemo(
@@ -404,6 +407,7 @@ function MarkdownBlocks(props: {
   streamingTailAfter?: number | undefined;
 }) {
   const tokens = createMemo(() => props.tokens);
+  const directories = createMemo(() => (props.agentReply ? replyFileDirectories(tokens()) : undefined));
   const tailAfter = createTailOffsets(tokens, () => props.streamingTailAfter);
   const renderedTokens = createMemo<{ linkDefinitions: string; items: RenderedToken[] }>((previous) => {
     const values = tokens();
@@ -433,6 +437,10 @@ function MarkdownBlocks(props: {
           const token = item().token;
           if (tokenIs(token, type)) return token;
         };
+        const content = createMemo(() => {
+          const directory = directories()?.get(item().index);
+          return directory ? { ...props.content, fileDirectory: directory } : props.content;
+        });
         const after = () => tailAfter()[item().index];
         const streamingContainer = () => {
           const { token, streaming } = item();
@@ -445,13 +453,13 @@ function MarkdownBlocks(props: {
         return (
           <Switch>
             <Match when={tokenOf("code")}>
-              {(token) => <MarkdownCode token={token()} content={props.content} streaming={item().streaming} />}
+              {(token) => <MarkdownCode token={token()} content={content()} streaming={item().streaming} />}
             </Match>
             <Match when={tokenOf("table")}>
               {(token) => (
                 <MarkdownTable
                   token={token()}
-                  content={props.content}
+                  content={content()}
                   streaming={item().streaming}
                   agentReply={props.agentReply}
                 />
@@ -461,7 +469,7 @@ function MarkdownBlocks(props: {
               {(token) => (
                 <MarkdownList
                   token={token()}
-                  content={props.content}
+                  content={content()}
                   linkDefinitions={props.linkDefinitions}
                   streaming={streamingContainer()}
                   streamingTailAfter={after()}
@@ -476,7 +484,7 @@ function MarkdownBlocks(props: {
                 >
                   <MarkdownBlocks
                     tokens={token().tokens}
-                    content={props.content}
+                    content={content()}
                     linkDefinitions={props.linkDefinitions}
                     streaming={streamingContainer()}
                     streamingTailAfter={tailInside(token(), token().tokens, after())}
@@ -488,7 +496,7 @@ function MarkdownBlocks(props: {
               {(block) => (
                 <MarkdownTextBlock
                   token={block.token}
-                  content={props.content}
+                  content={content()}
                   streaming={block.streaming}
                   streamingTailAfter={after()}
                 />
@@ -508,7 +516,13 @@ function MarkdownCode(props: { token: Tokens.Code; content: MarkdownContentProps
     const filename = name.join(" ");
     return { type: "code", language, code: props.token.text, ...(filename ? { filename } : {}) };
   });
-  const preview = createMemo(() => codePreviewKind(block().language));
+  const preview = createMemo(
+    () => {
+      const kind = codePreviewKind(block().language);
+      return kind && { kind, source: props.streaming ? undefined : props.token.raw };
+    },
+    { equals: (previous, next) => previous?.kind === next?.kind && previous?.source === next?.source },
+  );
   return (
     <Switch fallback={<CodeBlock block={block()} streaming={props.streaming} document={props.content.document} />}>
       <Match when={props.content.excerpt}>
@@ -519,11 +533,12 @@ function MarkdownCode(props: { token: Tokens.Code; content: MarkdownContentProps
       <Match when={block().language.toLowerCase() === "math"}>
         <MathFormula tex={props.token.text} raw={props.token.raw} display block />
       </Match>
-      <Match when={preview()}>
-        {(kind) => (
+      <Match when={preview()} keyed>
+        {({ kind }) => (
           <CodePreview
             block={block()}
-            kind={kind()}
+            kind={kind}
+            document={props.content.document}
             streaming={props.streaming}
             onOpenLink={props.content.onOpenLink}
             remoteContent={props.content.remoteContent}
@@ -1531,6 +1546,22 @@ function workspaceFileTarget(value: string): string | null {
   return path;
 }
 
+function replyFileDirectories(tokens: Token[]) {
+  if (!tokens.some((token) => /[/\\] *`/u.test(token.raw))) return;
+  const directories = new Map<number, FileDirectoryContext>();
+  let start = 0;
+  for (let end = 0; end <= tokens.length; end += 1) {
+    const token = tokens[end];
+    if (token && token.type !== "code" && token.type !== "table") continue;
+    const directory = messageFileDirectory(tokens.slice(start, end));
+    if (directory) {
+      for (let index = start; index < end; index += 1) directories.set(index, directory);
+    }
+    start = end + 1;
+  }
+  return directories;
+}
+
 function messageFileDirectory(tokens: Token[]): FileDirectoryContext | null {
   if (!tokens.some((token) => /[/\\] *`/u.test(token.raw))) return null;
   const contexts = new Map<string, FileDirectoryContext>();
@@ -1583,17 +1614,21 @@ export type MessageImageFile = FileDirectoryContext;
 export function messageImageFiles(body: string): MessageImageFile[] {
   if (!body.includes("`") && !body.includes("[")) return [];
   const files = new Map<string, MessageImageFile>();
-  const tokens = lexBlockTokens(body).filter((token) => token.type !== "table");
-  const directory = messageFileDirectory(tokens);
-  void markdown.walkTokens(tokens, (token) => {
-    const file = tokenIs(token, "codespan")
-      ? mentionedFileTarget(token.text, directory)
-      : tokenIs(token, "link")
-        ? linkFileTarget(writtenLinkTarget(token))
-        : null;
-    if (file && IMAGE_FILE_PATTERN.test(fileReferenceName(file.path)))
-      files.set(`${file.kind}:${file.path}`, { path: file.path, kind: file.kind });
-  });
+  const tokens = lexBlockTokens(body, replyMarkdown);
+  const directories = replyFileDirectories(tokens);
+  for (const [index, block] of tokens.entries()) {
+    if (block.type === "table" || block.type === "code") continue;
+    const directory = directories?.get(index) ?? null;
+    void markdown.walkTokens([block], (token) => {
+      const file = tokenIs(token, "codespan")
+        ? mentionedFileTarget(token.text, directory)
+        : tokenIs(token, "link")
+          ? linkFileTarget(writtenLinkTarget(token))
+          : null;
+      if (file && IMAGE_FILE_PATTERN.test(fileReferenceName(file.path)))
+        files.set(`${file.kind}:${file.path}`, { path: file.path, kind: file.kind });
+    });
+  }
   return [...files.values()].slice(0, IMAGE_FILE_LIMIT);
 }
 

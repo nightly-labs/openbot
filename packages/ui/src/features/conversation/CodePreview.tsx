@@ -21,6 +21,7 @@ type PreviewView = "preview" | "code";
 
 export function CodePreview(props: {
   block: MessageCodeBlock;
+  document?: boolean | undefined;
   kind: CodePreviewKind;
   streaming?: boolean;
   onOpenLink: (url: string) => void;
@@ -200,6 +201,7 @@ export function CodePreview(props: {
     >
       <CodeBlock
         block={props.block}
+        document={props.document}
         streaming={props.streaming}
         canWrap={!previewable() || view() === "code"}
         actions={

@@ -1,90 +1,59 @@
-import type { Marked, Token, Tokens, TokensList } from "marked";
+import { type MarkedExtension, Tokenizer } from "marked";
 
-const TABLE_DELIMITER = /^[\s|:-]*-[\s|:-]*$/u;
+const COLUMN_SEPARATOR = /(?:^|[^\\])(?:\\\\)*\|/u;
 const RAW_HTML_START = /^ {0,3}<(?:!--|\?|!\[CDATA\[|![a-z]|(?:pre|script|style|textarea)(?:[\s>]|$))/iu;
 
-type ParseFragment = (body: string) => TokensList;
-
-function isIndentedCode(token: Token): token is Tokens.Code {
-  return token.type === "code" && token.codeBlockStyle === "indented";
-}
-
-function isHtmlBlock(token: Token): token is Tokens.HTML {
-  return token.type === "html" && token.block === true;
-}
-
-function tableWithRows(token: Token | undefined): token is Tokens.Table {
-  return token?.type === "table" && token.rows.length > 0;
-}
-
-function indentedTable(token: Tokens.Code, parse: ParseFragment): Token[] | undefined {
-  if (!token.text.includes("|")) return undefined;
-  const lines = token.text.split("\n").filter((line) => line.trim() !== "");
-  if (!lines.every((line) => line.includes("|"))) return undefined;
-  const blocks = parse(token.text).filter((block) => block.type !== "space");
-  const [table] = blocks;
-  if (blocks.length === 1 && tableWithRows(table)) return [{ ...table, raw: token.raw }];
-}
-
-function tableAfterHtml(token: Tokens.HTML, parse: ParseFragment): Token[] | undefined {
-  if (!token.raw.includes("|") || RAW_HTML_START.test(token.raw)) return undefined;
-  const lines = token.raw.split("\n");
-  let head = "";
-  for (const [index, line] of lines.entries()) {
-    head += `${line}\n`;
-    const header = lines[index + 1];
-    const delimiter = lines[index + 2];
-    if (!header?.includes("|") || !delimiter || !TABLE_DELIMITER.test(delimiter)) continue;
-    const [table, ...rest] = parse(token.raw.slice(head.length));
-    if (!tableWithRows(table)) continue;
-    return [{ ...token, raw: head, text: head }, ...(proseAfterTable(table, parse) ?? [table]), ...rest];
-  }
-}
-
-function proseAfterTable(token: Tokens.Table, parse: ParseFragment): Token[] | undefined {
-  if (token.header.length < 2 || token.rows.length < 2) return undefined;
-  const lines = token.raw.split("\n");
-  const end = lines.findIndex((line, index) => index >= 2 && line.trim() !== "" && !line.includes("|"));
-  if (end < 3) return undefined;
-  const raw = `${lines.slice(0, end).join("\n")}\n`;
-  return [{ ...token, raw, rows: token.rows.slice(0, end - 2) }, ...parse(token.raw.slice(raw.length))];
-}
-
-export function createReplyTableParser(markdown: Marked) {
-  const recoveredTokens = new WeakMap<Token, Token[]>();
-  const recoveredLists = new WeakMap<TokensList, Token[]>();
-  return function withLooseTables(tokens: TokensList): Token[] {
-    const cached = recoveredLists.get(tokens);
-    if (cached) return cached;
-    const parse = (source: string) => {
-      const lexer = new markdown.Lexer(markdown.defaults);
-      Object.assign(lexer.tokens.links, tokens.links);
-      return lexer.lex(source);
-    };
-    const cacheToken = Object.keys(tokens.links).length === 0;
-    const recover = (token: Token): Token[] | undefined => {
-      if (!isIndentedCode(token) && !isHtmlBlock(token) && !tableWithRows(token)) return undefined;
-      const cached = cacheToken ? recoveredTokens.get(token) : undefined;
-      if (cached) return cached;
-      const recovered = isIndentedCode(token)
-        ? indentedTable(token, parse)
-        : isHtmlBlock(token)
-          ? tableAfterHtml(token, parse)
-          : proseAfterTable(token, parse);
-      if (cacheToken) recoveredTokens.set(token, recovered ?? [token]);
-      return recovered;
-    };
-    let result: Token[] | undefined;
-    for (const [index, token] of tokens.entries()) {
-      const replacement = recover(token);
-      if (replacement && replacement[0] !== token) {
-        result ??= tokens.slice(0, index);
-        result.push(...replacement);
-      } else {
-        result?.push(token);
+export const replyTables: MarkedExtension = {
+  tokenizer: {
+    table(source) {
+      const table = Tokenizer.prototype.table.call(this, source);
+      if (!table || !this.lexer.state.top || this.lexer.state.inBlockquote) return table;
+      if (table.header.length < 2 || table.rows.length < 2) return table;
+      const lines = table.raw.split("\n");
+      const end = lines.findIndex((line, index) => index >= 2 && !COLUMN_SEPARATOR.test(line));
+      if (end < 3) return table;
+      table.raw = lines.slice(0, end).join("\n");
+      table.rows.length = end - 2;
+      return table;
+    },
+    html(source) {
+      const html = Tokenizer.prototype.html.call(this, source);
+      if (!html || !this.lexer.state.top || this.lexer.state.inBlockquote || RAW_HTML_START.test(html.raw)) return html;
+      for (const newline of html.raw.matchAll(/\n/gu)) {
+        const rest = html.raw.slice(newline.index + 1);
+        const header = this.rules.other.tableHeader.exec(rest);
+        if (
+          !this.rules.other.fencesBeginRegex(3).test(rest) &&
+          !(header?.[1] && COLUMN_SEPARATOR.test(header[1]) && this.rules.block.table.exec(rest)?.[3]?.trim())
+        )
+          continue;
+        const raw = html.raw.slice(0, newline.index);
+        return { ...html, raw, text: raw };
       }
-    }
-    recoveredLists.set(tokens, result ?? tokens);
-    return result ?? tokens;
-  };
-}
+      return html;
+    },
+  },
+  extensions: [
+    {
+      name: "indentedReplyTable",
+      level: "block",
+      tokenizer(source, tokens) {
+        if (tokens !== this.lexer.tokens || !/^(?: {4}| {0,3}\t)/u.test(source)) return;
+        const tokenizer = this.lexer.options.tokenizer;
+        const code = tokenizer?.code(source);
+        if (
+          !code?.text.includes("|") ||
+          !code.text
+            .trimEnd()
+            .split("\n")
+            .every((line) => COLUMN_SEPARATOR.test(line))
+        )
+          return;
+        const table = tokenizer?.table(code.text);
+        if (table && table.rows.length > 0 && table.raw.trimEnd() === code.text.trimEnd()) {
+          return { ...table, raw: code.raw };
+        }
+      },
+    },
+  ],
+};

@@ -67,7 +67,6 @@ import {
   parseFinishedChatMarkdown,
   parseInlineChatMarkdown,
   parseStreamingChatMarkdown,
-  withLooseTables,
 } from "../model/chat-markdown-parser";
 import { plainMentionParts } from "../model/chat-mentions";
 import { storeCodePreview } from "../model/code-preview-store";
@@ -1318,8 +1317,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
 const NO_AGENTS: readonly MobileAgent[] = [];
 
 function parseChatBody(body: string, finished: boolean, looseTables: boolean): Token[] {
-  const tokens = finished ? parseFinishedChatMarkdown(body) : parseStreamingChatMarkdown(body);
-  return looseTables ? withLooseTables(tokens) : tokens;
+  return finished ? parseFinishedChatMarkdown(body, looseTables) : parseStreamingChatMarkdown(body, looseTables);
 }
 
 export function chatMarkdownHasTable(body: string, finished: boolean, looseTables = false): boolean {

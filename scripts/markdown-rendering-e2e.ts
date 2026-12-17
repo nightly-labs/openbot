@@ -5,7 +5,6 @@ import { chromium, type Locator, type Page } from "playwright-core";
 import {
   parseFinishedChatMarkdown,
   parseStreamingChatMarkdown,
-  withLooseTables,
 } from "../apps/mobile/src/features/chat/model/chat-markdown-parser";
 import { updateStoryArgs } from "./storybook-args";
 
@@ -103,24 +102,100 @@ async function checkTableBoundaries(page: Page) {
   await checkCopy(page.getByRole("button", { name: "Copy as Markdown" }), TABLE);
   report.checks.push("Tables keep escaped pipes, indentation and links. Text after a table stays outside it.");
 
+  const repeated = [`<div>First</div>`, table, "<div>Second</div>", TABLE, `[guide]: ${GUIDE}`].join("\n");
+  await reply(page, repeated);
+  const linkedCell = page.getByRole("table").getByRole("link", { name: "Import" });
+  assert.equal(await linkedCell.getAttribute("href"), GUIDE);
+  assert.equal(await page.getByRole("table").count(), 2);
+  const fenced = ["<div>Example</div>", "```md", table, "```"].join("\n");
+  await reply(page, fenced);
+  await checkCopy(page.getByRole("button", { name: "Copy code" }), table);
+  assert.equal(await page.getByRole("table").count(), 0);
+  await reply(page, `${table}\nUse \\| for a literal pipe.`);
+  await page.getByText("Use | for a literal pipe.", { exact: true }).waitFor();
+  await checkCopy(page.getByRole("button", { name: "Copy as Markdown" }), table);
+  report.checks.push("HTML headings keep each table, code sample, and link definition separate.");
+
   for (const parse of [parseStreamingChatMarkdown, parseFinishedChatMarkdown]) {
     const sample = ["~~~md", table, "~~~"].join("\n");
     const content = `${sample}\n\n${table}\n${note}\n\n${withReference}`;
-    parse(content.slice(0, content.indexOf(note)));
-    const blocks = withLooseTables(parse(content)).filter((token) => !["space", "def"].includes(token.type));
+    parse(content.slice(0, content.indexOf(note)), true);
+    const blocks = parse(content, true).filter((token) => !["space", "def"].includes(token.type));
     assert.deepEqual(
       blocks.map((block) => block.type),
       ["code", "table", "paragraph", "table"],
     );
     assert.equal(blocks[2]?.raw.trim(), note);
+    const groups = parse(repeated, true);
     assert.deepEqual(
-      withLooseTables(parse(body))
-        .slice(0, 3)
-        .map((token) => token.type),
-      ["html", "table", "paragraph"],
+      groups.map((token) => token.type),
+      ["html", "table", "html", "table", "def"],
+    );
+    assert.equal(groups.links.guide?.href, GUIDE);
+    assert.deepEqual(
+      parse(fenced, true).map((token) => token.type),
+      ["html", "code"],
+    );
+    assert.deepEqual(
+      parse(fenced).map((token) => token.type),
+      ["html"],
     );
   }
   report.checks.push("The mobile parser separates code, tables and text during and after a reply.");
+}
+
+async function checkImageAfterTable(page: Page) {
+  const story = "conversation-messagebody--named-image-file";
+  await open(page, story);
+  await page.getByRole("img", { name: "logo.svg" }).waitFor();
+  const body = [
+    TABLE,
+    "See `/data/OpenBot/Shared/demo/maczeciarz/` and `banner.svg`.",
+    "",
+    "~~~txt",
+    "Example",
+    "~~~",
+    "",
+    "Keep the other files in `archive/`.",
+  ].join("\n");
+  await updateStoryArgs(page, story, {
+    message: { id: "named-image-file", author: "agent", time: "10:00", body, attachments: [] },
+  });
+  await page.getByRole("button", { name: "Open shared file banner.svg" }).waitFor();
+  await page.getByRole("img", { name: "banner.svg" }).waitFor();
+  report.checks.push("A file after a table uses its own folder for the link and image preview.");
+}
+
+async function checkDiagramPermission(page: Page) {
+  const story = "conversation-filepreviewpanel--markdown";
+  await page.route("https://diagram.invalid/**", (route) => route.abort());
+  await open(page, story);
+  await page.getByRole("heading", { name: "Release notes", exact: true }).first().waitFor();
+  const load = page.getByRole("button", { name: "Load diagram" });
+  for (const name of ["First", "Second"]) {
+    const bytes = new TextEncoder().encode(
+      [
+        `# ${name}`,
+        "",
+        "```mermaid",
+        "flowchart LR",
+        `  A@{ img: "https://diagram.invalid/${name}.svg", label: "Build", h: 40, w: 40 }`,
+        "  A --> B[Release]",
+        "```",
+      ].join("\n"),
+    );
+    await updateStoryArgs(page, story, {
+      preview: { name: `${name}.md`, mimeType: "text/markdown", size: bytes.length, previewKind: "markdown", bytes },
+      remoteContent: false,
+    });
+    await page.getByRole("heading", { name, exact: true }).waitFor();
+    await load.waitFor();
+    if (name === "First") {
+      await load.click();
+      await load.waitFor({ state: "hidden" });
+    }
+  }
+  report.checks.push("A different diagram needs a new click when remote content is off.");
 }
 
 async function checkLongReply(page: Page) {
@@ -201,6 +276,7 @@ try {
   await checkStreaming(page);
   await checkTableBoundaries(page);
   await checkLongReply(page);
+  await checkImageAfterTable(page);
   await page.setViewportSize({ width: 380, height: 820 });
   await checkOpenFence(page);
   await open(page, "conversation-messagebody--comparison-table");
@@ -211,6 +287,7 @@ try {
   report.checks.push("The comparison table keeps its values in a narrow window.");
   await page.setViewportSize({ width: 980, height: 850 });
   await checkFile(page);
+  await checkDiagramPermission(page);
   assert.deepEqual(report.errors, []);
   report.passed = true;
 } catch (error) {
