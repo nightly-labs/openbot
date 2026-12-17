@@ -1650,6 +1650,18 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setFrame: async () => undefined,
       onShown: () => () => undefined,
     },
+    selectionSpeech: {
+      configure: async () => "unavailable",
+      popupReady: async () => undefined,
+      onPopup: () => () => undefined,
+      popupAction: async () => undefined,
+      onOpenSettings: () => () => undefined,
+      onControls: () => () => undefined,
+      publishLevel: async () => false,
+      speak: async () => null,
+      onReading: () => () => undefined,
+      finish: async () => undefined,
+    },
     screenAsk: {
       configure: async () => "unavailable",
       previewShortcut: async () => "unavailable",

@@ -3,8 +3,10 @@ import { dirname, join } from "node:path";
 import type { VoiceSpeechFailure, VoiceSpeechRequest, VoiceSpeechResponse } from "./voice-speech-protocol";
 
 const DENOISING_STEPS = 8;
-const VOICE_REPLY_STEPS = 5;
+const FAST_DENOISING_STEPS = 5;
 const VOICE_LEAD_SECONDS = 0.04;
+const SELECTION_LEAD_SECONDS = 0.08;
+const SELECTION_TAIL_SECONDS = 0.16;
 const VOICE_ONSET_PEAK = 0.005;
 const VIETNAMESE_MODEL_SPEED = 1.4;
 const MAXIMUM_THREADS = 64;
@@ -153,12 +155,26 @@ function voiceStart(samples: Float32Array, sampleRate: number, gain: number): nu
   return Math.max(0, onset - Math.round(sampleRate * VOICE_LEAD_SECONDS));
 }
 
-function toPcm(samples: Float32Array, sampleRate: number, startOfVoiceReply: boolean): Uint8Array {
+function trimSilence(samples: Float32Array, sampleRate: number, gain: number): Float32Array {
+  const audible = (sample: number) => Math.abs(sample * gain) >= VOICE_ONSET_PEAK;
+  const first = samples.subarray(0, sampleRate).findIndex(audible);
+  const tail = samples.subarray(-sampleRate);
+  const last = tail.findLastIndex(audible);
+  const start = first < 0 ? 0 : Math.max(0, first - Math.round(sampleRate * SELECTION_LEAD_SECONDS));
+  const end =
+    last < 0
+      ? samples.length
+      : samples.length - tail.length + last + 1 + Math.round(sampleRate * SELECTION_TAIL_SECONDS);
+  return samples.subarray(start, end);
+}
+
+function toPcm(samples: Float32Array, sampleRate: number, request: VoiceSpeechRequest): Uint8Array {
   const gain = replyGain(samples);
-  const start = startOfVoiceReply ? voiceStart(samples, sampleRate, gain) : 0;
-  const pcm = new Int16Array(samples.length - start);
+  const start = request.startOfVoiceReply ? voiceStart(samples, sampleRate, gain) : 0;
+  const audio = request.selectionSpeed === undefined ? samples.subarray(start) : trimSilence(samples, sampleRate, gain);
+  const pcm = new Int16Array(audio.length);
   for (let index = 0; index < pcm.length; index += 1) {
-    const sample = Math.max(-1, Math.min(1, (samples[index + start] ?? 0) * gain));
+    const sample = Math.max(-1, Math.min(1, (audio[index] ?? 0) * gain));
     pcm[index] = Math.round(sample < 0 ? sample * 32_768 : sample * 32_767);
   }
   return new Uint8Array(pcm.buffer);
@@ -171,19 +187,20 @@ function modelSpeed(language: string) {
 async function speak(request: VoiceSpeechRequest): Promise<{ pcm: Uint8Array; sampleRate: number }> {
   const { addon, tts } = await ttsFor(request);
   if (request.loadOnly) return { pcm: new Uint8Array(0), sampleRate: 0 };
+  const fast = request.startOfVoiceReply || request.selectionSpeed === 2;
   try {
     const audio = await addon.offlineTtsGenerateAsyncWithConfig(tts, {
       text: request.text,
       generationConfig: {
         sid: request.speakerId,
         speed: modelSpeed(request.language),
-        numSteps: request.startOfVoiceReply ? VOICE_REPLY_STEPS : DENOISING_STEPS,
+        numSteps: fast ? FAST_DENOISING_STEPS : DENOISING_STEPS,
         extra: { lang: request.language },
       },
       enableExternalBuffer: false,
     });
     return {
-      pcm: toPcm(audio.samples, audio.sampleRate, request.startOfVoiceReply === true),
+      pcm: toPcm(audio.samples, audio.sampleRate, request),
       sampleRate: audio.sampleRate,
     };
   } catch {
@@ -210,6 +227,8 @@ function isRequest(value: unknown): value is VoiceSpeechRequest {
     "loadOnly" in value &&
     typeof value.loadOnly === "boolean" &&
     (!("startOfVoiceReply" in value) || typeof value.startOfVoiceReply === "boolean") &&
+    (!("selectionSpeed" in value) ||
+      (typeof value.selectionSpeed === "number" && Number.isFinite(value.selectionSpeed))) &&
     "numThreads" in value &&
     typeof value.numThreads === "number" &&
     Number.isInteger(value.numThreads) &&
