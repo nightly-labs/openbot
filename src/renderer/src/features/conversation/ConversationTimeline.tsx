@@ -58,11 +58,7 @@ import { planItems, planTitle, replacedPlanIds } from "../../app-message-project
 import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { useCompactMessageActions } from "../../compact-message-actions-preference";
 import { useRemoteChatContent } from "../servers/remote-chat-content";
-import {
-  remoteRoutineRecovery,
-  serverRoleCanAdminister,
-  serverSupportsCapability,
-} from "../servers/server-capabilities";
+import { serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
 import { speechModelMissing, speechModelReady } from "../speech/speech-model";
 import { recordingGone, speechReading, spokenReply } from "../speech/speech-playback";
 import {
@@ -102,8 +98,12 @@ import { createMessageImageFiles, decodedPath } from "./message-image-files";
 import { nearWalletApi, useNearPaymentApproval } from "./near-payment-approval";
 import { RoutineChatCard } from "./RoutineChatCard";
 import { createChatWebhookRoutines, RoutineWebhookChatCard } from "./RoutineWebhookChatCard";
+import {
+  createWebhookRoutineSource,
+  routineMarkerAvailable,
+  withWebhookRoutineIds,
+} from "./routine-marker-availability";
 import { createRoutineRunFailures, type RoutineRunFailureSource } from "./routine-run-failures";
-import { desktopChatEventRoutinesApi } from "./routine-webhooks-api";
 import { ServerInstallChatCard } from "./ServerInstallChatCard";
 import { SettingLinkChatCard } from "./SettingLinkChatCard";
 import { SkillSuggestionChatCard, skillSuggestionOutcome } from "./SkillSuggestionChatCard";
@@ -142,15 +142,6 @@ function rowDrawsTime(message: AgentMessage): boolean {
 function markerRowEndsWithMarker(message: AgentMessage): boolean {
   if (!markerOnlyMessage(message)) return false;
   return !(message.exchange?.direction === "incoming" && (message.attachments?.length ?? 0) > 0);
-}
-
-function routineMarkerAvailable(
-  marker: ChatActionMarkerModel,
-  availableRoutineIds: readonly string[] | undefined,
-): boolean {
-  if (!("routineId" in marker)) return true;
-  if (marker.kind === "routine-lifecycle" && marker.action === "deleted") return false;
-  return availableRoutineIds?.includes(marker.routineId) === true;
 }
 
 const REPLY_KINDS: ReadonlySet<MessageKind> = new Set(["text", "question"]);
@@ -629,19 +620,7 @@ export function ConversationTimeline() {
       return marker !== undefined && marker.action !== "deleted" && !scheduled.has(marker.routineId);
     });
   });
-  const webhookRoutineSource = createMemo(
-    () => {
-      const agentId = props.agent?.id;
-      const api = webhookRoutinesNeeded() ? desktopChatEventRoutinesApi(props.server, props.runtime) : undefined;
-      return agentId && api
-        ? { api, agentId, serverId: props.server?.id, recovery: remoteRoutineRecovery(props.server) }
-        : undefined;
-    },
-    {
-      equals: (left, right) =>
-        left?.agentId === right?.agentId && left?.serverId === right?.serverId && left?.recovery === right?.recovery,
-    },
-  );
+  const webhookRoutineSource = createWebhookRoutineSource(props, webhookRoutinesNeeded);
   const webhookRoutines = createChatWebhookRoutines(webhookRoutineSource);
   const threadTitle = (taskId: string) => props.threads?.tasks.find((task) => task.id === taskId)?.title;
   const openRoutineThread = (routineId: string) => {
@@ -670,9 +649,7 @@ export function ConversationTimeline() {
   );
   const routineRunFailure = createRoutineRunFailures(routineRunFailureSource, timelineMessages);
   const availableRoutineIds = createMemo(() =>
-    props.availableRoutineIds
-      ? [...props.availableRoutineIds, ...webhookRoutines.state.routines.map((routine) => routine.id)]
-      : undefined,
+    withWebhookRoutineIds(props.availableRoutineIds, webhookRoutines.state.routines),
   );
   const webhookRoutineCard = (message: AgentMessage | undefined, marker: ChatActionMarkerModel) => {
     const source = webhookRoutineSource();

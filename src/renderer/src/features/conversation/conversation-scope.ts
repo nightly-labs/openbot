@@ -405,6 +405,7 @@ export function createConversationViewScope(props: ConversationProps) {
   const changeMarkerActions = createChangeMarkerActions(props, Boolean(channel), {
     skill: openSkillSettings,
     instructions: openInstructionsSettings,
+    routine: openRoutineSettings,
   });
   const sideQuestions = createSideQuestionStore({
     props,

@@ -33,6 +33,7 @@ import { useThreadNearPaymentCard } from "./NearPaymentThreadCard";
 import { classicThreadRows, naturalThreadRows } from "./narration-rows";
 import { nearWalletApi, useNearPaymentApproval } from "./near-payment-approval";
 import { threadReadingPlaces } from "./reading-places";
+import { createThreadRoutineAvailability } from "./routine-marker-availability";
 import { useThreadSettingLinkCard } from "./SettingLinkChatCard";
 import { createThreadQuestionCard } from "./ThreadQuestionCard";
 import { createTurnSteps } from "./turn-steps";
@@ -91,6 +92,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
     return messages ? toAgentMessages(messages, view.agent?.id) : [];
   });
   const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
+  const routineAvailable = createThreadRoutineAvailability(view, () => messages);
   const streamHeld = createTurnStreamHold(() => thread()?.task.activeTurnId);
   const shownMessages = createMemo(() =>
     view.responseStyle === "natural"
@@ -295,6 +297,7 @@ export function ConversationSideThread(props: { threadId: string; resizer: JSX.E
             onSelectAgent={view.onSelectAgent}
             onOpenWaitingAgent={openWaitingAgent}
             changeMarkerActions={changeMarkerActions}
+            routineAvailable={routineAvailable}
             onPreview={(attachment) => fromThread(() => void previewAttachment(attachment))}
             onAttachmentAction={(attachment, action) => fromThread(() => attachmentAction(attachment, action))}
             remoteContent={remoteChatContent.enabled(view.server?.id ?? LOCAL_SERVER_ID)}

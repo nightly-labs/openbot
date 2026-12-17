@@ -8,7 +8,11 @@ import { agentSkillsMode } from "./installed-skills-source";
 export function createChangeMarkerActions(
   props: Pick<ConversationProps, "server" | "runtime">,
   channel: boolean,
-  open: { skill: (skill: { skillId: string }) => void; instructions: (agentId: string) => void },
+  open: {
+    skill: (skill: { skillId: string }) => void;
+    instructions: (agentId: string) => void;
+    routine: (routine: { routineId: string; name: string }) => void;
+  },
 ): ChangeMarkerActions {
   const localInstructions = agentInstructionsCalls();
   const webInstructionsApi = createMemo(() => props.runtime?.agentInstructions);
@@ -33,5 +37,6 @@ export function createChangeMarkerActions(
     get onOpenInstructions() {
       return channel || !instructions() ? undefined : open.instructions;
     },
+    onOpenRoutine: open.routine,
   };
 }

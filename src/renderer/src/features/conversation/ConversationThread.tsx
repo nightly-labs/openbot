@@ -36,6 +36,7 @@ import { useThreadNearPaymentCard } from "./NearPaymentThreadCard";
 import { classicThreadRows, naturalThreadRows, questionContextRows } from "./narration-rows";
 import { nearWalletApi, useNearPaymentApproval } from "./near-payment-approval";
 import { threadReadingPlaces } from "./reading-places";
+import { createThreadRoutineAvailability } from "./routine-marker-availability";
 import { useThreadSettingLinkCard } from "./SettingLinkChatCard";
 import { withQuestionContext } from "./stores/scroll-store";
 import { createThreadQuestionCard } from "./ThreadQuestionCard";
@@ -112,6 +113,7 @@ export function ConversationThread() {
     return messages ? toAgentMessages(messages, props.agent?.id) : [];
   });
   const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
+  const routineAvailable = createThreadRoutineAvailability(props, () => messages);
   const streamHeld = createTurnStreamHold(() => props.threads?.open?.activeTurnId);
   const shownMessages = createMemo(() =>
     withQuestionContext(
@@ -347,6 +349,7 @@ export function ConversationThread() {
             }
             onSelectAgent={props.onSelectAgent}
             changeMarkerActions={changeMarkerActions}
+            routineAvailable={routineAvailable}
             onPreview={(attachment) => fromThread(() => void previewAttachment(attachment))}
             onAttachmentAction={(attachment, action) => fromThread(() => attachmentAction(attachment, action))}
             mediaSource={props.runtime?.attachmentMedia}
