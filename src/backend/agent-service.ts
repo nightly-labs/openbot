@@ -175,6 +175,7 @@ import {
   DEFAULT_RESPONSE_STYLE,
   GITHUB_CONNECTOR_MCP_SERVER_NAME,
   type HostSharedInstructions,
+  isAgentAnswer,
   isContextResetMarker,
   isCustomProviderHarness,
   type MacPermissionId,
@@ -187,6 +188,7 @@ import {
   type RespondToMediaApprovalInput,
   type ResponseStyle,
   type RetryTurnInput,
+  ROUTINE_REPORTED_ANSWER_ITEM_TYPE,
   type ServerRecap,
   type SkillLearningMode,
   sameAgentBrowserProfile,
@@ -360,6 +362,7 @@ import { QueueControls } from "./agent/queue-controls";
 import { runRoutineCheckScript } from "./agent/routine-check-script";
 import {
   type FollowsUpOwnAnswer,
+  isNoUpdateAnswer,
   quietRoutineRun,
   quietTeammateDelivery,
   quietTeammateTurnDelivery,
@@ -1011,6 +1014,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         },
         reportShown: (report) => this.#reportShown(report),
         turnActive: (agentId, threadId) => this.#store.database.readActiveTurnId(agentId, threadId) !== null,
+        backgroundWork: (agentId, threadId) => this.#turn.hasThreadBackgroundWork(agentId, threadId),
         archived: Effect.fn("AgentService.archivedTasks")(function* (
           this: AgentService,
           agentId: string,
@@ -1900,6 +1904,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         executionThreads: () => [...this.channels.store.executionThreads(), ...this.messaging.store.executionThreads()],
         taskThreads: () => this.#tasks.executionThreads(),
         deliveryThreadId: (deliveryId) => this.#deliveryThreadId(deliveryId),
+        recoverRoutineReport: (deliveryId) => this.#recoverRoutineReport(deliveryId),
         deliverySettled: (deliveryId, terminal) => this.messaging.deliverySettled(deliveryId, terminal),
         taskOpen: (taskId) => this.#tasks.threadId(taskId) !== null,
         questionsClosed: (agentId, threadId, titles) => this.#attention.noteClosedQuestions(agentId, threadId, titles),
@@ -2532,39 +2537,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                 deliveryIds.includes(wait.requestMessageId) ||
                 (wait.wakeDeliveryId !== null && deliveryIds.includes(wait.wakeDeliveryId)),
             ),
-        routineAnswered: (agentId, deliveryId, answer, messages) => {
-          const agent = this.#store.get(agentId);
-          const run = this.#routines.runForDelivery(deliveryId);
-          if (!agent || !run || run.status === "cancelled") return Effect.succeed(null);
-          const thread = this.#tasks.threadOfRoutine(agentId, run.routineId);
-          const routineThread = thread && thread.taskId === this.#mailbox.taskIdForDelivery(deliveryId) ? thread : null;
-          const route = this.#routines.cards.route(run);
-          if (route && !this.#routines.cards.hasSource(agentId, route)) return Effect.succeed(null);
-          const report =
-            route?.returnAnswer && routineThread?.taskId === route.taskId
-              ? this.#routines.cards.report(run, route, answer, messages).pipe(
-                  Effect.tap((threadId) =>
-                    threadId && !route.sideThreadId && answer.text.trim()
-                      ? this.#updateReportPreview(agentId, answer.text)
-                      : Effect.void,
-                  ),
-                  Effect.catchCause((failure) =>
-                    Effect.sync(() => {
-                      this.#emitError("routine_report_failed", failure, agentId);
-                      return null;
-                    }),
-                  ),
-                )
-              : Effect.succeed(null);
-          return this.#threads
-            .addRoutineDigest(agent, run.routineName, answer.text, route?.sideThreadId ?? undefined)
-            .pipe(
-              Effect.catch((failure) =>
-                Effect.sync(() => this.#emitError("routine_digest_failed", failure.cause, agentId)),
-              ),
-              Effect.andThen(report),
-            );
-        },
+        routineAnswered: (agentId, deliveryId, answer, worker) =>
+          this.#routineAnswered(agentId, deliveryId, answer, worker),
         attachAnswerFiles: (agentId, snapshot, answer, paths) =>
           this.#attachments
             .attachAnswerFiles(agentId, snapshot, answer, paths)
@@ -3306,6 +3280,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   listRoutines(agentId: string): Routine[] {
     return this.#routines.list(agentId);
+  }
+
+  mainChatRoutineIds(agentId: string): ReadonlySet<string> {
+    return this.#routines.mainChatRoutineIds(agentId);
   }
 
   createRoutine(input: CreateRoutineInput, options: RoutineMutationOptions = {}): Routine {
@@ -6606,6 +6584,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       this.#initialized = true;
       this.#memoryHold.start();
     });
+    for (const { agentId, taskId, runs } of yield* lifecycleStep("recover routine threads", () =>
+      this.#routines.cards.threadsToRecover(),
+    )) {
+      if (!runs.length) this.#tasks.archiveFinishedRoutine(agentId, taskId);
+      for (const run of runs) {
+        if (run.deliveryId && this.#mailbox.getDelivery(run.deliveryId)?.delivery.status === "completed")
+          yield* this.#recoverRoutineReport(run.deliveryId);
+      }
+    }
     yield* this.#boot.backfillMessageSearch().pipe(Effect.forkIn(this.#scope));
     if (options.rosterLoaded) yield* options.rosterLoaded;
     if (options.beforeProviderStart) yield* options.beforeProviderStart;
@@ -8398,10 +8385,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#tasks.rename(this.#tasks.require(input.agentId, input.taskId), title);
   }
 
-  listTaskReads(agentId: string, memberId: string, options?: ConversationMarkerExclusions): AgentTaskReadState[] {
-    return this.#tasks
-      .snapshot(agentId)
-      .tasks.filter((task) => task.state !== "closed")
+  listTaskReads(
+    agentId: string,
+    memberId: string,
+    options?: ConversationMarkerExclusions,
+    includeUnopened = false,
+  ): AgentTaskReadState[] {
+    const open = this.#tasks.snapshot(agentId).tasks.filter((task) => task.state !== "closed");
+    const visible = includeUnopened ? open : this.#routines.cards.threadsForReader(open, memberId);
+    return visible
+      .filter((task) => task.routineThreadOpened !== false)
       .slice(0, AGENT_THREAD_READS_LIMIT)
       .map((task) => ({ taskId: task.id, ...this.#reader.readThread(memberId, task.threadId, options) }));
   }
@@ -9573,6 +9566,64 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.emit("taskReportShown", report);
     return this.#updateReportPreview(agentId, text);
   }
+
+  #routineAnswered(agentId: string, deliveryId: string, answer: ConversationMessage, worker: ConversationSnapshot) {
+    const agent = this.#store.get(agentId);
+    const run = this.#routines.runForDelivery(deliveryId);
+    if (!agent || !run || run.status === "cancelled") return Effect.succeed(null);
+    const thread = this.#tasks.threadOfRoutine(agentId, run.routineId);
+    const routineThread = thread && thread.taskId === this.#mailbox.taskIdForDelivery(deliveryId) ? thread : null;
+    const route = this.#routines.cards.route(run);
+    if (route && !this.#routines.cards.hasSource(agentId, route)) return Effect.succeed(null);
+    const report =
+      route?.returnAnswer && routineThread?.taskId === route.taskId
+        ? this.#routines.cards.report(run, route, answer, worker).pipe(
+            Effect.tap((threadId) =>
+              threadId && !route.sideThreadId && answer.text.trim()
+                ? this.#updateReportPreview(agentId, answer.text)
+                : Effect.void,
+            ),
+            Effect.catchCause((failure) =>
+              Effect.sync(() => {
+                this.#emitError("routine_report_failed", failure, agentId);
+                return null;
+              }),
+            ),
+          )
+        : Effect.succeed(null);
+    return this.#threads.addRoutineDigest(agent, run.routineName, answer.text, route?.sideThreadId ?? undefined).pipe(
+      Effect.catch((failure) => Effect.sync(() => this.#emitError("routine_digest_failed", failure.cause, agentId))),
+      Effect.andThen(report),
+    );
+  }
+
+  readonly #recoverRoutineReport = Effect.fn("AgentService.recoverRoutineReport")(function* (
+    this: AgentService,
+    deliveryId: string,
+  ) {
+    const run = this.#routines.runForDelivery(deliveryId);
+    if (!run || run.status === "cancelled") return;
+    const route = this.#routines.cards.route(run);
+    const delivery = this.#mailbox.getDelivery(deliveryId)?.delivery;
+    if (!route?.returnAnswer || delivery?.status !== "completed" || !delivery.turnId) return;
+    const thread = this.#tasks.threadOfRoutine(run.agentId, run.routineId);
+    if (thread?.taskId !== route.taskId || thread.taskId !== this.#mailbox.taskIdForDelivery(deliveryId)) return;
+    this.#conversation.registerTaskThread(run.agentId, thread.threadId);
+    this.#boot.refreshBackfilledConversation(run.agentId, thread.threadId);
+    const worker = this.#conversation.ensureSnapshot(run.agentId, thread.threadId);
+    const answers = worker.messages.filter(
+      (message) =>
+        message.turnId === delivery.turnId && message.author === "assistant" && message.status === "completed",
+    );
+    if (answers.some((message) => message.itemType === ROUTINE_REPORTED_ANSWER_ITEM_TYPE)) return;
+    const answer = answers.findLast(isAgentAnswer) ?? answers.findLast((message) => message.attachments?.length);
+    if (!answer || isNoUpdateAnswer(answer.text)) return;
+    if (yield* this.#routineAnswered(run.agentId, deliveryId, answer, worker))
+      this.#conversation.emitConversation(worker, "routine.report-recovered", {
+        runId: run.id,
+        turnId: delivery.turnId,
+      });
+  }).bind(this);
 
   #updateReportPreview(agentId: string, text: string): Effect.Effect<void> {
     return this.#store.updatePreview(agentId, withDashboardPageLinkTitles(text)).pipe(

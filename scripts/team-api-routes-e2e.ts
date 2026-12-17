@@ -1677,6 +1677,7 @@ const dashboardPageRoutines = (agentId: string) => (agentId === "agent-ada" ? [d
 dashboardPages.bindRoutines(dashboardPageRoutines);
 
 const routineRecordTimes = { createdAt: "2026-11-01T08:00:00.000Z", updatedAt: "2026-11-01T08:00:00.000Z" };
+const mainChatRoutines = new Set(["routine-ada", "routine-hook", "routine-once"]);
 let routineRecords: OwnedRoutineRecord[] = [
   {
     id: "routine-ada",
@@ -1793,6 +1794,10 @@ const fakeRoutineRunPlaces: TeamApiRoutineRunPlaces = {
     routineRecords.find((routine) => routine.ownerId === owner.id && routine.id === routineId) ?? null,
   save: (owner, routineId, input) => {
     record("saveRoutineRecord", owner, routineId, input);
+    if (routineId && input.runIn) {
+      if (input.legacyChat) mainChatRoutines.add(routineId);
+      else mainChatRoutines.delete(routineId);
+    }
     const current = routineRecords.find((routine) => routine.id === routineId);
     if (!current) throw new Error("No routine record to save.");
     const saved = { ...current, ...(input.runIn ? { runIn: input.runIn } : {}) };
@@ -2185,14 +2190,16 @@ const fakeAgents: TeamApiAgents = {
   updateMemory: unused("updateMemory"),
   deleteMemory: unused("deleteMemory"),
   clearMemories: unused("clearMemories"),
+  mainChatRoutineIds: () => mainChatRoutines,
   listRoutines: (agentId) =>
     routineRecords
       .filter((routine) => routine.ownerId === agentId && routine.trigger.kind === "schedule")
       .map(agentRoutineOf),
-  createRoutine: (input) => {
+  createRoutine: (input, options) => {
     record("createRoutine", input);
     const { agentId, schedule, limitPolicy, missedPolicy, runIn, ...fields } = input;
     const id = `routine-new-${routineRecords.length + 1}`;
+    if (options?.legacyChat && runIn !== "thread") mainChatRoutines.add(id);
     const created: OwnedRoutineRecord = {
       id,
       ownerId: agentId,
@@ -2215,6 +2222,10 @@ const fakeAgents: TeamApiAgents = {
   },
   updateRoutine: (input, options) => {
     record("updateRoutine", input, options);
+    if (input.runIn) {
+      if (options?.legacyChat) mainChatRoutines.add(input.routineId);
+      else mainChatRoutines.delete(input.routineId);
+    }
     const current = routineRecords.find(
       (routine) => routine.ownerId === input.agentId && routine.id === input.routineId,
     );
@@ -20108,18 +20119,28 @@ try {
     accessLevels = { revision: 8, everyone: { "agent-ada": "view" }, roles: [] };
     const denied = await stop(json);
     const path = AGENT_TASKS_ROUTES.list;
-    const threads = async (cards: boolean, sessionToken = token) => {
+    const threadList = async (cards: boolean, sessionToken = token) => {
       const reply = await call("POST", path, {
         token: sessionToken,
         protocol,
         capabilities: cards ? capabilities : [AGENT_TASKS_CAPABILITY],
         json: { agentId: json.agentId },
       });
-      const decoded = teamSideRouteCodec(path)?.response(path, reply.status, reply.body, { routineCards: true });
-      return list(field(decoded, "tasks"));
+      return teamSideRouteCodec(path)?.response(path, reply.status, reply.body, { routineCards: cards });
     };
-    const current = await threads(true);
-    const previous = await threads(false);
+    const threads = async (cards: boolean, sessionToken = token) =>
+      list(field(await threadList(cards, sessionToken), "tasks"));
+    const viewList = await threadList(true);
+    const oldList = await threadList(false);
+    const current = list(field(viewList, "tasks"));
+    const previous = list(field(oldList, "tasks"));
+    check(
+      "Only a viewer with routine cards skips the thread requests and queues that require chat access",
+      field(viewList, "readOnly") === true &&
+        field(oldList, "readOnly") === undefined &&
+        field(await threadList(true, owner.sessionToken), "readOnly") === undefined,
+      { viewList, oldList },
+    );
     check(
       "the thread list identifies a routine only for peers with routine cards",
       field(current[1], "routineId") === json.routineId &&
@@ -20356,6 +20377,36 @@ try {
         saves().length === 2,
       [summary(gone), summary(badPlace), summary(missing), summary(hiddenAgent)],
     );
+    const changePlace = (cards: boolean, runIn: "chat" | "thread") =>
+      call("POST", ROUTINE_RUN_PLACE_ROUTES.set, {
+        token: adaToken,
+        json: { agentId: "agent-ada", routineId: "routine-ada", runIn },
+        capabilities: cards ? [...capabilities, ROUTINE_CARDS_CAPABILITY] : capabilities,
+      });
+    const foreground = await changePlace(false, "chat");
+    check(
+      "The released chat option runs in the main chat",
+      foreground.status === 200 && mainChatRoutines.has("routine-ada"),
+      summary(foreground),
+    );
+    const report = await changePlace(true, "chat");
+    const listPlaces = (cards: boolean) =>
+      call("POST", ROUTINE_RUN_PLACE_ROUTES.list, {
+        token: adaToken,
+        json: { agentId: "agent-ada" },
+        capabilities: cards ? [...capabilities, ROUTINE_CARDS_CAPABILITY] : capabilities,
+      });
+    const original = await listPlaces(false);
+    const current = await listPlaces(true);
+    check(
+      "An older client sees the execution thread and a current client sees the report destination",
+      report.status === 200 &&
+        !mainChatRoutines.has("routine-ada") &&
+        field(list(field(original.body, "routines"))[0], "runIn") === "thread" &&
+        field(list(field(current.body, "routines"))[0], "runIn") === "chat",
+      [summary(original), summary(current)],
+    );
+    await changePlace(false, "thread");
   }
 
   {

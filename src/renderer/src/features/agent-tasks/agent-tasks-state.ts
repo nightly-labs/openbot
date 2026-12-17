@@ -676,6 +676,7 @@ export function createAgentTasks(options: AgentTasksOptions) {
   }
 
   function loadUnread(agentId: string): void {
+    if (untrack(() => state.snapshots[agentId]?.readOnly)) return;
     const list = untrack(readable) ? port().listTaskReads : undefined;
     if (!list) return;
     const request = nextUnreadRequest(agentId);

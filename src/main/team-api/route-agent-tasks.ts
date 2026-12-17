@@ -92,8 +92,11 @@ export async function routeAgentTasks(
   const agentId = stringField(body, "agentId");
   if (hiddenAgentIds.has(agentId)) throw new HttpError(404, sourceText("error.team.agentNotFound"));
   requireListedAgent(tasks, agentId);
-  if (url.pathname === AGENT_TASKS_ROUTES.list)
-    return json(200, agentTasksWireSnapshot(tasks.listTasks(agentId), capabilities, tasks, member.id));
+  if (url.pathname === AGENT_TASKS_ROUTES.list) {
+    const snapshot = agentTasksWireSnapshot(tasks.listTasks(agentId), capabilities, tasks, member.id);
+    if (capabilities.has(ROUTINE_CARDS_CAPABILITY) && context.agentLevel(agentId) === "view") snapshot.readOnly = true;
+    return json(200, snapshot);
+  }
   if (url.pathname !== AGENT_TASKS_ROUTES.read) requireAgentLevel(context, agentId, "chat");
   if (url.pathname === AGENT_TASKS_ROUTES.start)
     return json(

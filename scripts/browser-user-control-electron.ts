@@ -268,6 +268,19 @@ async function main(): Promise<void> {
       }
       userControlEnded(success(await readHeldTab));
       recordCases("other-chat-omits-held-tab", "other-chat-opens-own-tab", "other-chat-still-waits-on-held-tab");
+      const login = inThread("fixture-side", "list_logins", { tabId: mainTab.id });
+      assert.equal(host.toolCanUseTab(login, channelTab.id, "use"), false);
+      assert.equal(host.toolCanUseTab(login, mainTab.id, "use"), true);
+      await runCauseEffect(host.takeUserControl(mainTab.id, { kind: "local" }));
+      try {
+        for (const tool of ["status", "list_tabs", "open"])
+          assert.equal(host.userControlTabFor(inThread("fixture-side", tool, {})), mainTab.id);
+        host.endControl(login.threadId, login.turnId);
+        assert.equal(host.userControlTabFor(inThread("fixture-side", "status", {})), null);
+      } finally {
+        host.releaseUserControl(mainTab.id);
+      }
+      recordCases("hold-pauses-the-turn-that-checked-logins", "hold-expires-for-a-finished-turn");
       const sideRead = success(
         await routed(inThread("fixture-side", "snapshot", { tabId: mainTab.id, image: "never" }), never),
       );
@@ -514,7 +527,11 @@ async function main(): Promise<void> {
           };
         });
       const press = async (y: number, x = 50) => {
-        const before = Number(await contents.executeJavaScript("window.presses"));
+        const before = Number(
+          await contents.executeJavaScript(
+            "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.presses))))",
+          ),
+        );
         contents.sendInputEvent({ type: "mouseMove", x, y });
         contents.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1 });
         contents.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: 1 });

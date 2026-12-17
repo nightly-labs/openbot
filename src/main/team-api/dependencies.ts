@@ -166,6 +166,7 @@ type TeamApiAgentMethods = Pick<
   | "deleteMemory"
   | "clearMemories"
   | "listRoutines"
+  | "mainChatRoutineIds"
   | "createRoutine"
   | "updateRoutine"
   | "deleteRoutine"

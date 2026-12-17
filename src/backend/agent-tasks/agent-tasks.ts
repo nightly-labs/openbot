@@ -120,6 +120,7 @@ export interface AgentTasksHooks {
   messagedTask(agentId: string, threadId: string, deliveryId: string): void;
   reportShown(report: ShownTaskReport): Effect.Effect<void>;
   turnActive(agentId: string, threadId: string): boolean;
+  backgroundWork(agentId: string, threadId: string): boolean;
   archived(agentId: string, tasks: readonly AgentThreadRecord[]): Effect.Effect<void>;
   turnAnswer(agentId: string, threadId: string, turnId: string): string | null;
   closeTask(agentId: string, taskId: string): Effect.Effect<void, unknown>;
@@ -168,7 +169,7 @@ export class AgentTasks implements TaskLanes {
   readonly #progressPublish = new Map<string, NodeJS.Timeout>();
   readonly #turnEndWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
   readonly #pendingReports = new Map<string, number>();
-  readonly #pendingRoutineArchives = new Map<string, string>();
+  readonly #pendingRoutineArchives = new Map<string, { agentId: string; threadId: string; background: boolean }>();
   readonly #briefTurns = new Map<string, string>();
   readonly #notedReports = new Set<string>();
   readonly #directReports = new Set<string>();
@@ -312,7 +313,11 @@ export class AgentTasks implements TaskLanes {
     if (!task || task.agentId !== agentId || task.closedAt !== null || !this.#unopenedRoutine(task)) return;
     if (this.#store.threadIdsWithUserMessages([task.threadId]).has(task.threadId)) return;
     if (!this.#finished(task) || this.#mailbox.openRequestsHeldByTask(agentId, taskId).length) {
-      this.#pendingRoutineArchives.set(taskId, agentId);
+      this.#pendingRoutineArchives.set(taskId, {
+        agentId,
+        threadId: task.threadId,
+        background: this.#hooks.backgroundWork(agentId, task.threadId),
+      });
       return;
     }
     this.close(task);
@@ -1040,12 +1045,15 @@ export class AgentTasks implements TaskLanes {
         if (this.#pendingRoutineArchives.has(task.taskId)) this.archiveFinishedRoutine(task.agentId, task.taskId);
         return true;
       }
+      case "runtime-snapshot":
       case "queue-changed":
         if (this.#pendingRoutineArchives.size > 0) {
-          for (const [taskId, agentId] of [...this.#pendingRoutineArchives]) {
-            if (agentId === event.snapshot.agentId) this.archiveFinishedRoutine(agentId, taskId);
+          for (const [taskId, { agentId, threadId, background }] of [...this.#pendingRoutineArchives]) {
+            if (event.type === "runtime-snapshot" ? !background : agentId !== event.snapshot.agentId) continue;
+            if (!this.#hooks.backgroundWork(agentId, threadId)) this.archiveFinishedRoutine(agentId, taskId);
           }
         }
+        if (event.type === "runtime-snapshot") return false;
         if (this.#store.openTaskIds(event.snapshot.agentId).length > 0) this.changed(event.snapshot.agentId);
         return false;
       default:
@@ -1273,7 +1281,9 @@ export class AgentTasks implements TaskLanes {
       !this.#conversation.loadedExecutionSnapshot(task.threadId)?.activeTurnId &&
       !this.#hooks.turnActive(task.agentId, task.threadId) &&
       !this.#mailbox.taskBusy(task.agentId, task.taskId) &&
-      (task.routineId === null || !this.#mailbox.taskAwaitsTeammate(task.agentId, task.taskId))
+      (task.routineId === null ||
+        (!this.#hooks.backgroundWork(task.agentId, task.threadId) &&
+          !this.#mailbox.taskAwaitsTeammate(task.agentId, task.taskId)))
     );
   }
 

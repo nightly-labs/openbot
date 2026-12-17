@@ -144,6 +144,7 @@ export interface OwnedRoutineRecord extends Omit<OwnedRoutine, "trigger"> {
 }
 
 export interface RoutineRecordInput {
+  legacyChat?: boolean;
   name: string;
   instruction: string;
   active: boolean;
@@ -434,6 +435,7 @@ export class RoutineStore {
             limitPolicy,
             missedPolicy,
             ...(runIn ? { runIn } : {}),
+            ...(input.runIn ? { legacyChat: input.legacyChat === true } : {}),
             trigger: eventTrigger,
           },
         },

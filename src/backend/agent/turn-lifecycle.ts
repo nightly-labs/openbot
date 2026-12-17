@@ -28,7 +28,6 @@ import {
   PLAN_CONTINUATION_ITEM_TYPE,
   PLAN_STOPPED_ID_SUFFIX,
   type QueueDelivery,
-  ROUTINE_REPORTED_ANSWER_ITEM_TYPE,
   SIGN_IN_FAILURE_ITEM_TYPE_PREFIX,
   TURN_FAILURE_NOTICE_ITEM_TYPE,
   type TurnRetryWait,
@@ -391,7 +390,7 @@ export interface TurnHooks {
     agentId: string,
     deliveryId: string,
     answer: ConversationMessage,
-    messages: readonly ConversationMessage[],
+    worker: ConversationSnapshot,
   ): Effect.Effect<string | null>;
   attachAnswerFiles(
     agentId: string,
@@ -641,6 +640,18 @@ export class TurnLifecycle {
 
   holdsRestartForBackgroundWork(now: number): boolean {
     return [...this.#waitingThreads.values()].some((work) => now - work.since < PROVIDER_BACKGROUND_WORK_WAIT_MS);
+  }
+
+  hasThreadBackgroundWork(agentId: string, threadId: string): boolean {
+    const matches = (id: string) => this.#conversation.publicThreadId(agentId, id) === threadId;
+    for (const [id, work] of this.#waitingThreads) if (work.agentId === agentId && matches(id)) return true;
+    for (const child of this.#codexChildren.values())
+      if (child.agentId === agentId && matches(child.threadId)) return true;
+    for (const turnId of this.#subagentTurns.get(agentId) ?? []) {
+      const id = this.#subagentThreads.get(turnId);
+      if (id && matches(id)) return true;
+    }
+    return false;
   }
 
   forgetAgent(agentId: string): void {
@@ -3631,7 +3642,11 @@ export class TurnLifecycle {
       });
       const subagents = snapshot.messages.find((message) => message.id === `${turnId}:subagents`);
       const ownChat = !transientRoutine && snapshot.threadId === this.#store.get(agentId)?.threadId;
-      const working = new Set(ownChat ? this.#workingCodexChildren(turnId).map(({ threadId: child }) => child) : []);
+      const working = new Set(
+        ownChat || (taskTurn && routineRun)
+          ? this.#workingCodexChildren(turnId).map(({ threadId: child }) => child)
+          : [],
+      );
       stopRunningSubagents(subagents?.subagents, new Date().toISOString(), { background: false, keep: working });
       if (this.#trackSubagents(agentId, turnId, subagents?.subagents)) this.#hooks.emitRuntimeSnapshot();
       if (transientRoutine && !this.#subagentsWork(agentId, turnId)) this.#archivableRoutineSessions.add(threadId);
@@ -3822,11 +3837,12 @@ export class TurnLifecycle {
         latestAssistant !== undefined &&
         deliveries.some(({ delivery }) => delivery.sender.kind === "routine") &&
         isNoUpdateAnswer(latestAssistant.text);
-      const routineDelivery = routineRun
-        ? deliveries[0]?.delivery.id
-        : taskTurn && deliveries.length > 0 && this.#hooks.isRoutineThread(publicThreadId)
-          ? this.#routineReplySource(deliveries)
-          : undefined;
+      let routineDelivery = routineRun ? deliveries[0]?.delivery.id : undefined;
+      if (!routineRun && laneTaskId && this.#hooks.isRoutineThread(publicThreadId)) {
+        if (deliveries.length) routineDelivery = this.#routineReplySource(deliveries);
+        else if (running?.unprompted && running.continues.length)
+          routineDelivery = this.#mailbox.routineDeliveryOfTurns(agentId, running.continues, laneTaskId)?.delivery.id;
+      }
       const requestTurns = new Set([
         turnId,
         ...deliveries.flatMap(({ resumeAfterUsageLimit, planContinuation }) => [
@@ -4192,15 +4208,7 @@ export class TurnLifecycle {
           snapshot.messages.findLast(
             (message) => message.turnId === turnId && message.author === "assistant" && message.attachments?.length,
           );
-        if (answer)
-          reportedTo = yield* this.#hooks.routineAnswered(agentId, routineDelivery, answer, snapshot.messages);
-        if (reportedTo) {
-          snapshot.messages = snapshot.messages.map((message) =>
-            message.turnId === turnId && isAgentAnswer(message)
-              ? { ...message, itemType: ROUTINE_REPORTED_ANSWER_ITEM_TYPE }
-              : message,
-          );
-        }
+        if (answer) reportedTo = yield* this.#hooks.routineAnswered(agentId, routineDelivery, answer, snapshot);
       }
       this.#conversation.emitConversation(snapshot, "turn.completed", { turnId, status: outcome });
       if (deliveries.length > 0) {

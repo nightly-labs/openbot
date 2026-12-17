@@ -1096,10 +1096,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                   {stepsDisclosure()}
                   <Show when={message().kind !== "thinking" && agentMessageMarker(message())}>
                     {(marker) => (
-                      <article
-                        data-chat-search-message={message().id}
-                        data-chat-search-group={groupedMessageIds(message())}
-                      >
+                      <article data-chat-search-message={message().id}>
                         <ChatActionMarker
                           marker={marker()}
                           agents={props.agents}
@@ -1123,7 +1120,10 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                   </Show>
                   <Show when={message().kind !== "thinking" && changeMarker(message())}>
                     {(marker) => (
-                      <article data-chat-search-message={message().id}>
+                      <article
+                        data-chat-search-message={message().id}
+                        data-chat-search-group={groupedMessageIds(message())}
+                      >
                         <ChatActionMarker
                           marker={marker()}
                           agents={props.agents}
@@ -1316,6 +1316,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                           agents={props.agents}
                           skills={props.skills}
                           editingDeliveryId={queue().editingDeliveryId}
+                          routineThread={Boolean(props.task?.routineId)}
                           canSteer={Boolean(props.task?.activeTurnId)}
                           onSteer={queue().onSteer}
                           onCancel={(deliveryId) => queue().onCancel(deliveryId)}

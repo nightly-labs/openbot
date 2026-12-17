@@ -376,17 +376,18 @@ function AgentTaskChat({
   const [openingPagesRead, setOpeningPagesRead] = useState(0);
   const [openingSeekExpired, setOpeningSeekExpired] = useState(false);
   const loadOlderMessages = older.loadOlder;
+  const seekingRun = focusing && focusRunId !== null;
   const olderMayHoldTarget =
-    openingPagesRead < OPENING_TARGET_PAGES &&
+    (seekingRun || openingPagesRead < OPENING_TARGET_PAGES) &&
     !older.olderError &&
     (older.olderChecking || older.olderLoading || older.hasOlder);
   const seekingOpeningTarget =
-    openingTargetMissing && online && !openingSeekExpired && (catchingUp || olderMayHoldTarget);
+    openingTargetMissing && online && (seekingRun || !openingSeekExpired) && (catchingUp || olderMayHoldTarget);
   useEffect(() => {
-    if (!seekingOpeningTarget) return;
+    if (!seekingOpeningTarget || seekingRun) return;
     const timer = setTimeout(() => setOpeningSeekExpired(true), OPENING_TARGET_SEEK_MS);
     return () => clearTimeout(timer);
-  }, [seekingOpeningTarget]);
+  }, [seekingOpeningTarget, seekingRun]);
   useEffect(() => {
     if (!seekingOpeningTarget || catchingUp || older.olderChecking || older.olderLoading || !older.hasOlder) return;
     setOpeningPagesRead((read) => read + 1);

@@ -22,6 +22,7 @@ import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
 import { PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import { createFormat, resolveLocale, translateFor } from "@openbot/i18n";
 import { redactText, toLogValue } from "@openbot/logging";
 import {
@@ -835,7 +836,12 @@ export class PushNotificationService {
     const threadUnread = (agentId: string, taskId: string): boolean | null => {
       let agentReads = threadReads.get(agentId);
       if (!agentReads) {
-        agentReads = this.#options.agents.listTaskReads(agentId, memberId, exclusions);
+        agentReads = this.#options.agents.listTaskReads(
+          agentId,
+          memberId,
+          exclusions,
+          !registration.capabilities.has(ROUTINE_CARDS_CAPABILITY),
+        );
         threadReads.set(agentId, agentReads);
       }
       const read = agentReads.find((candidate) => candidate.taskId === taskId);

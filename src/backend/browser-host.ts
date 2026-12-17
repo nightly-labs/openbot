@@ -5224,8 +5224,7 @@ export class BrowserHost {
     if (this.#takeoverTabIds.has(tabId)) throw new Error(`Browser tab is under user takeover: ${tabId}`);
     if (this.#heldByUser(tabId)) throw new BrowserUserControlHeld(tabId);
     tab.lastToolChat = { threadId: params.threadId, at: Date.now() };
-    tab.activeToolTurns ??= new Map();
-    tab.activeToolTurns.set(params.threadId, params.turnId);
+    this.#noteToolTurn(tab, params);
     const { engine } = tab;
     const dialog = engine.dialog;
     if (!dialog || dialogTool) return;
@@ -5265,9 +5264,16 @@ export class BrowserHost {
     if (this.#pageClosedTabs.size > PAGE_CLOSED_TAB_LIMIT && oldest !== undefined) this.#pageClosedTabs.delete(oldest);
   }
 
-  toolCanUseTab(params: DynamicToolCallParams, tabId: string): boolean {
+  #noteToolTurn(tab: BrowserHostTab, params: DynamicToolCallParams): void {
+    tab.activeToolTurns ??= new Map();
+    tab.activeToolTurns.set(params.threadId, params.turnId);
+  }
+
+  toolCanUseTab(params: DynamicToolCallParams, tabId: string, access?: "use"): boolean {
     const tab = this.#liveTab(tabId);
-    return tab !== undefined && this.#canUseToolTab(params, tab);
+    if (!tab || !this.#canUseToolTab(params, tab)) return false;
+    if (access === "use") this.#noteToolTurn(tab, params);
+    return true;
   }
 
   shareTab(tabId: string, target: { agentId: string; threadId: string }): void {

@@ -88,8 +88,6 @@ function webAgentTasksPort(
 ): AgentTasksPort {
   const run = async <A>(call: (request: TeamApiRequest) => Effect.Effect<A, TeamRequestError>) =>
     runTeamEffect(call(request()).pipe(Effect.mapError((error) => error.cause)));
-  const readQueues = (agentId: string) =>
-    request()("POST", AGENT_THREAD_QUEUE_ROUTES.list, decodeThreadQueues, { agentId });
   const queue: NonNullable<AgentTasksPort["queue"]> = {
     cancelQueuedMessage: (input) => run((host) => cancelQueuedMessage(host, input)),
     steerQueuedMessage: (input) => run((host) => steerQueuedMessage(host, input)),
@@ -100,17 +98,21 @@ function webAgentTasksPort(
   };
   return {
     listTasks: async (agentId) => {
-      const [tasks, branches, requests, queues] = await Promise.all([
+      const api = request();
+      const withRequests = untrack(requested);
+      const withQueues = untrack(queued);
+      const [snapshot, branches] = await Promise.all([
         run((host) => listAgentTasks(host, agentId)),
-        untrack(branchable) ? run((host) => listAgentThreadBranches(host, agentId)) : Promise.resolve(null),
-        untrack(requested)
-          ? request()("POST", AGENT_THREAD_REQUESTS_ROUTES.list, decodeThreadRequests, { agentId })
-          : Promise.resolve(null),
-        untrack(queued) ? readQueues(agentId) : Promise.resolve(null),
+        untrack(branchable) ? run((host) => listAgentThreadBranches(host, agentId)) : null,
       ]);
-      const withBranches = branches ? withAgentThreadBranches(tasks, branches) : tasks;
-      const withRequests = requests ? withAgentThreadRequests(withBranches, requests) : withBranches;
-      return queues ? withAgentThreadQueues(withRequests, queues) : withRequests;
+      const withBranches = branches ? withAgentThreadBranches(snapshot, branches) : snapshot;
+      if (snapshot.readOnly) return withBranches;
+      const [requests, queues] = await Promise.all([
+        withRequests ? api("POST", AGENT_THREAD_REQUESTS_ROUTES.list, decodeThreadRequests, { agentId }) : null,
+        withQueues ? api("POST", AGENT_THREAD_QUEUE_ROUTES.list, decodeThreadQueues, { agentId }) : null,
+      ]);
+      const tasks = requests ? withAgentThreadRequests(withBranches, requests) : withBranches;
+      return queues ? withAgentThreadQueues(tasks, queues) : tasks;
     },
     get queue() {
       return queued() ? queue : undefined;

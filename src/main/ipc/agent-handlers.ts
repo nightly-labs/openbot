@@ -1705,6 +1705,7 @@ export function agentIpcHandlers({
                 );
                 snapshot = withAgentThreadBranches(snapshot, links.branches);
               }
+              if (snapshot.readOnly) return snapshot;
               if (requested) {
                 const requests = yield* remoteServers.request(
                   serverId,

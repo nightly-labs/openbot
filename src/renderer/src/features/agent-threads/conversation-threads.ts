@@ -160,7 +160,7 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
     newerMessages: open ? newerMessages(open.id) : undefined,
     approval,
     acceptsFiles: !readOnly && tasks.filesAccepted(),
-    acceptsReplies: input.canChat && tasks.repliable(),
+    acceptsReplies: !readOnly && tasks.repliable(),
     onSend: (text, attachmentDraftIds, replyToMessageId) =>
       open
         ? tabs.send(agentId, open.id, text, attachmentDraftIds, replyToMessageId)

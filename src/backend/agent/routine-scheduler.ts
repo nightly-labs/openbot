@@ -85,6 +85,7 @@ import {
 } from "./webhook-routine-tool";
 
 export interface RoutineMutationOptions {
+  legacyChat?: boolean;
   recordConversationEvent?: boolean;
   turnId?: string | undefined;
   sideThreadId?: string | undefined;
@@ -239,6 +240,10 @@ export class RoutineScheduler implements RoutineDueSource {
     return this.#routines.list(agentId);
   }
 
+  mainChatRoutineIds(agentId: string): ReadonlySet<string> {
+    return this.#routines.mainChatRoutineIds(agentId);
+  }
+
   hasActiveRuns(queuedRunsWait: (agentId: string) => boolean): boolean {
     for (const agent of this.#hooks.listAgents()) {
       const waits = queuedRunsWait(agent.id);
@@ -380,13 +385,14 @@ export class RoutineScheduler implements RoutineDueSource {
 
   create(input: CreateRoutineInput, options: RoutineMutationOptions = {}): Routine {
     this.#conversation.requireKnownAgent(input.agentId);
+    const fields = options.legacyChat && input.runIn !== "thread" ? { ...input, legacyChat: true } : input;
     const routine =
       options.recordConversationEvent === false
-        ? this.#routines.create(input)
+        ? this.#routines.create(fields)
         : this.#mutateWithConversation(
             input.agentId,
             "created",
-            () => this.#routines.create(input),
+            () => this.#routines.create(fields),
             (created) => created,
             options.turnId,
             undefined,
@@ -399,13 +405,16 @@ export class RoutineScheduler implements RoutineDueSource {
 
   update(input: UpdateRoutineInput, options: RoutineMutationOptions = {}): Routine {
     this.#conversation.requireKnownAgent(input.agentId);
+    const fields = input.runIn
+      ? { ...input, legacyChat: options.legacyChat === true && input.runIn === "chat" }
+      : input;
     const routine =
       options.recordConversationEvent === false
-        ? this.#routines.update(input)
+        ? this.#routines.update(fields)
         : this.#mutateWithConversation(
             input.agentId,
             "updated",
-            () => this.#routines.update(input),
+            () => this.#routines.update(fields),
             (updated) => updated,
             options.turnId,
             undefined,
@@ -1215,18 +1224,24 @@ export class RoutineScheduler implements RoutineDueSource {
         const waitTaskId = waitId ? this.#waits.sideThreadOfWait(agent.id, waitId) : null;
         return waitTaskId ? this.#hooks.waitThread(agent.id, waitTaskId) : null;
       });
-      const thread =
-        waitThread ?? (yield* routineStep(() => this.#hooks.routineThread(agent.id, run.routineId, run.routineName)));
-      if (!thread)
+      const mainChat =
+        !waitThread &&
+        record?.runIn === "chat" &&
+        (yield* routineStep(() => this.#routines.mainChatRoutineIds(agent.id, run.routineId).has(run.routineId)));
+      const thread = mainChat
+        ? null
+        : (waitThread ??
+          (yield* routineStep(() => this.#hooks.routineThread(agent.id, run.routineId, run.routineName))));
+      if (!thread && !mainChat)
         return yield* new RoutineOperationFailed({
           cause: new RoutineInputError(
             sourceText("error.backend.threadOpenLimitReached", { count: INPUT_LIMITS.agentTasks }),
           ),
         });
-      if (!waitThread) routineTaskId = thread.taskId;
+      if (!waitThread) routineTaskId = thread?.taskId;
       const receipt = yield* this.#mailbox
         .enqueue({
-          taskId: thread.taskId,
+          ...(thread ? { taskId: thread.taskId } : {}),
           sender: {
             kind: "routine",
             routineId: run.routineId,
@@ -1253,7 +1268,8 @@ export class RoutineScheduler implements RoutineDueSource {
         try {
           return withDatabaseTransaction(this.#store.database, () => {
             const attached = this.#routines.attachDelivery(run.id, deliveryId);
-            if (!waitThread) this.cards.start(attached, thread.taskId, record?.runIn !== "thread", sideThreadId);
+            if (thread && !waitThread)
+              this.cards.start(attached, thread.taskId, record?.runIn !== "thread", sideThreadId);
             return attached;
           });
         } catch (error) {
@@ -1271,10 +1287,20 @@ export class RoutineScheduler implements RoutineDueSource {
         });
         return queued ?? { ...run, status: "cancelled" as const };
       }
-      const inRequestChats = yield* routineStep(() => this.#waits.wakeForRun(run, deliveryId, waitId, thread.taskId));
+      const inRequestChats = yield* routineStep(() =>
+        this.#waits.wakeForRun(run, deliveryId, waitId, thread?.taskId ?? null),
+      );
       for (const [taskId, waitIds] of inRequestChats)
         yield* this.#wakeInRequestChat(run, agent, taskId, waitIds, deliveryId);
       yield* routineStep(() => {
+        if (!thread) {
+          const snapshot = this.#conversation.ensureSnapshot(agent.id, agent.threadId);
+          this.#hooks.syncMailboxMessages(snapshot);
+          this.#conversation.emitConversation(snapshot, "routine.run-queued", {
+            routineId: run.routineId,
+            runId: run.id,
+          });
+        }
         this.#hooks.emitQueue(agent.id);
         this.#hooks.scheduleDrain(agent.id);
       });

@@ -304,6 +304,10 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
       open(entry.agentId, entry.id);
     } else if (messageId) await openAt(entry.agentId, entry.id, messageId);
     else await restore(entry.agentId, entry.id);
+    if (!messageId && scopeIsCurrent() && tasks.newerMessages(entry.id)) {
+      const first = tasks.conversation(entry.id)?.messages[0];
+      if (!run || !first || first.createdAt < run.timestamp) await tasks.loadLatest(entry.agentId, entry.id);
+    }
     if (!messageId && run && scopeIsCurrent()) {
       oldestRequested = undefined;
       setRoutineTarget({ agentId: entry.agentId, taskId: entry.id, runId: run.runId, timestamp: run.timestamp });

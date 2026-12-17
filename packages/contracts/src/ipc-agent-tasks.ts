@@ -127,6 +127,7 @@ export interface AgentTasksSnapshot {
   agentId: string;
   tasks: AgentTask[];
   limit: number;
+  readOnly?: true;
 }
 
 export interface StartAgentTaskInput {
@@ -292,6 +293,7 @@ export function isArchivedAgentTasksPage(value: unknown): value is ArchivedAgent
 export function isAgentTasksSnapshot(value: unknown): value is AgentTasksSnapshot {
   return (
     isDynamicRecord(value) &&
+    (value.readOnly === undefined || value.readOnly === true) &&
     isIdentifier(value.agentId) &&
     Array.isArray(value.tasks) &&
     value.tasks.length <= INPUT_LIMITS.agentTasks &&

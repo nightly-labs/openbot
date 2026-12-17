@@ -81,7 +81,12 @@ export function withRoutineCardThreads(
   }
   if (route !== AGENT_TASKS_ROUTES.list) return projected;
   if (!isAgentTasksSnapshot(projected)) throw new Error("Invalid routine threads.");
-  return copyJsonValue(withRoutineIds(projected, source));
+  const snapshot = withRoutineIds(projected, source);
+  if (isDynamicRecord(source) && source.readOnly !== undefined) {
+    if (source.readOnly !== true) throw new Error("Invalid thread access.");
+    snapshot.readOnly = true;
+  }
+  return copyJsonValue(snapshot);
 }
 
 export function withRoutineCardThreadEvent(event: OptionalTeamEvent, source: unknown): OptionalTeamEvent {

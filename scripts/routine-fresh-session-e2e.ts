@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
   AGENT_PROVIDERS,
@@ -12,6 +12,7 @@ import {
   COMPUTER_USE_MCP_SERVER_NAME,
   decodeUsageTokens,
   parseRoutineRunConversationEventItemType,
+  ROUTINE_REPORTED_ANSWER_ITEM_TYPE,
   routineCardMessageId,
   routineReportMessageId,
 } from "@openbot/contracts/ipc";
@@ -36,6 +37,8 @@ const fakeHold = join(root, "hold");
 const fakeMissing = join(root, "missing");
 const fakeCompact = join(root, "compact");
 const fakeChatHold = join(root, "hold-chat");
+const fakeStartHold = join(root, "hold-start");
+const fakeHistory = join(root, "history.json");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -65,7 +68,7 @@ const PASSWORD = "fixture-routine-password";
 const CODE = "739182";
 
 const FAKE_CODEX = `#!/usr/bin/env node
-const { appendFileSync, existsSync, readFileSync, writeFileSync } = require("node:fs");
+const { appendFileSync, existsSync, readFileSync, watch, writeFileSync } = require("node:fs");
 if (process.argv.includes("--version")) {
   process.stdout.write("codex-cli 0.160.1\\n");
   process.exit(0);
@@ -75,6 +78,8 @@ const HOLD = ${JSON.stringify(fakeHold)};
 const MISSING = ${JSON.stringify(fakeMissing)};
 const COMPACT = ${JSON.stringify(fakeCompact)};
 const CHAT_HOLD = ${JSON.stringify(fakeChatHold)};
+const START_HOLD = ${JSON.stringify(fakeStartHold)};
+const HISTORY = ${JSON.stringify(fakeHistory)};
 const CONTEXT = ${JSON.stringify(join(root, "sessions.json"))};
 const BASE = ${BASE_TOKENS};
 const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
@@ -134,9 +139,26 @@ const answer = (message) => {
       log({ method: "thread/archive", threadId: params.threadId });
       return write({ id: message.id, result: {} });
     case "thread/turns/list":
-    case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
+    case "thread/items/list": {
+      const history = existsSync(HISTORY) ? JSON.parse(readFileSync(HISTORY, "utf8")) : null;
+      const turn = history?.threadId === params.threadId ? history.turn : null;
+      const data = !turn ? [] : message.method === "thread/turns/list" ? [turn] :
+        turn.items.map((item) => ({ turnId: turn.id, item }));
+      if (turn && message.method === "thread/items/list") log({ method: "recovery/history", threadId: params.threadId });
+      return write({ id: message.id, result: { data, nextCursor: null } });
+    }
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
+      if (existsSync(START_HOLD)) {
+        const start = () => {
+          if (existsSync(START_HOLD)) return;
+          watcher.close();
+          answer(message);
+        };
+        const watcher = watch(START_HOLD, start);
+        log({ method: "turn/start-held", threadId: params.threadId });
+        return;
+      }
       const turnId = "turn-" + process.pid + "-" + (++turns);
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
       const state = context.get(params.threadId) ?? { characters: 0, prompt: 0, input: 0, cached: 0, output: 0 };
@@ -185,8 +207,13 @@ const answer = (message) => {
         if (subagent) {
           const spawn = { type: "collabAgentToolCall", id: "spawn-" + turnId, tool: "spawnAgent", status: "completed", senderThreadId: params.threadId, receiverThreadIds: ["child-" + turnId], prompt: "Check the logs", model: "gpt-6-luna", agentsStates: { ["child-" + turnId]: { status: "running", message: null } } };
           write({ method: "item/completed", params: { threadId: params.threadId, turnId, item: spawn } });
+          write({ method: "turn/started", params: { threadId: "child-" + turnId, turn: { id: "helper-" + turnId } } });
         }
         state.answer = reply;
+        if (file) {
+          const item = { type: "imageGeneration", id: "image-" + turnId, status: "completed", result: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" };
+          write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
+        }
         writeFileSync(CONTEXT, JSON.stringify([...context]));
         const item = { type: "agentMessage", id: "message-" + turnId, text: reply, phase: "final_answer" };
         write({ method: "item/completed", params: { threadId: params.threadId, turnId, item } });
@@ -202,7 +229,7 @@ const answer = (message) => {
       let held = false;
       const finish = () => {
         if (interrupted.has(turnId)) return;
-        if (!existsSync(routine || card || side ? HOLD : CHAT_HOLD)) return answerTurn();
+        if (!existsSync(routine || card || side || quiet ? HOLD : CHAT_HOLD)) return answerTurn();
         if (!held) log({ method: "turn/held", threadId: params.threadId, turnId });
         held = true;
         setTimeout(finish, 20);
@@ -417,10 +444,10 @@ function pass(name: string, condition: boolean, detail?: string) {
 }
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
-function openHost() {
-  const database = new OpenBotDatabase(userData);
-  const store = new AgentStore(userData, home, database);
-  const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
+function openHost(profile = userData) {
+  const database = new OpenBotDatabase(profile);
+  const store = new AgentStore(profile, home, database);
+  const mailbox = new MailboxStore(profile, store.sharedRoot, store.database);
   const agents = new AgentService({
     store,
     mailbox,
@@ -994,6 +1021,12 @@ try {
     "Restoring the thread keeps each member's visibility",
     listedThreads("routine-reader").includes(workerId) && !listedThreads("other-reader").includes(workerId),
   );
+  pass(
+    "Thread badges include only visible threads and keep the old client list",
+    agents.listTaskReads(agent.id, "routine-reader").some((read) => read.taskId === workerId) &&
+      !agents.listTaskReads(agent.id, "other-reader").some((read) => read.taskId === workerId) &&
+      agents.listTaskReads(agent.id, "other-reader", undefined, true).some((read) => read.taskId === workerId),
+  );
   const noticeFor = (routineId: string) => routineNotices.find((notice) => notice.taskId === workerFor(routineId).id);
   const chatTarget = noticeFor(chatRoutine.id)?.turn.routineReport;
   pass(
@@ -1218,10 +1251,19 @@ try {
     timezone: "UTC",
     schedule: { kind: "daily", time: "17:00" },
   });
+  await writeFile(fakeHold, "");
   const quietRun = await runCauseEffect(agents.testRoutine({ agentId: agent.id, routineId: quietRoutine.id }));
   assert.ok(quietRun.deliveryId);
+  const quietDeliveryId = quietRun.deliveryId;
+  await waitFor("the quiet run to start", () => mailbox.getDelivery(quietDeliveryId)?.delivery.status === "running");
+  await runCauseEffect(agents.markConversationRead(agent.id, "quiet-reader", routineCardMessageId(quietRun.id)));
+  await send(agent.id, "Check the next release date.", "a reply after the quiet card");
+  const unreadAfterCard = () => agents.listConversationReads("quiet-reader")[agent.id]?.unreadCount;
+  assert.equal(unreadAfterCard(), 1);
+  await rm(fakeHold);
   await settled(quietRun.deliveryId, "quiet routine");
   await waitFor("quiet completion", () => runStatus(quietRoutine.id, quietRun.id) === "succeeded");
+  pass("Removing a quiet card keeps a later reply unread", unreadAfterCard() === 1);
   pass(
     "A quiet run stays in History and leaves no card or answer",
     !(await mainMessages()).some(
@@ -1234,6 +1276,28 @@ try {
     workerFor(quietRoutine.id).state === "closed" && workerUnread(quietRoutine.id) === undefined,
   );
   pass("A quiet run sends no reply notification", noticeFor(quietRoutine.id) === undefined);
+  await writeFile(fakeHold, "");
+  const overlap = await runCauseEffect(agents.testRoutine({ agentId: agent.id, routineId: quietRoutine.id }));
+  const overlapId = overlap.deliveryId;
+  assert.ok(overlapId);
+  await waitFor("the next quiet run to start", () => mailbox.getDelivery(overlapId)?.delivery.status === "running");
+  await writeFile(fakeStartHold, "");
+  const starting = await runCauseEffect(
+    agents.sendMessage({ agentId: agent.id, text: "Check the release date again." }),
+  );
+  const startingId = starting.deliveries[0]?.id;
+  assert.ok(startingId);
+  await waitFor("chat startup", () =>
+    fakeEntries().some((entry) => entry.method === "turn/start-held" && entry.threadId === mainBefore),
+  );
+  await rm(fakeHold);
+  await waitFor("quiet completion during startup", () => runStatus(quietRoutine.id, overlap.id) === "succeeded");
+  await rm(fakeStartHold);
+  await settled(startingId, "chat startup after a quiet routine");
+  pass(
+    "Chat startup does not restore a removed card",
+    !(await mainMessages()).some((message) => message.id === routineCardMessageId(overlap.id)),
+  );
   const workspace = store.get(agent.id)?.workspacePath;
   assert.ok(workspace);
   const reportPath = join(workspace, "report.csv");
@@ -1246,15 +1310,31 @@ try {
     timezone: "UTC",
     schedule: { kind: "daily", time: "15:00" },
   });
+  await writeFile(fakeChatHold, "");
   const fileRun = await runCauseEffect(agents.testRoutine({ agentId: agent.id, routineId: fileRoutine.id }));
   assert.ok(fileRun.deliveryId);
+  const fileWorker = workerFor(fileRoutine.id);
+  agents.readTask(agent.id, fileWorker.id, "chat", "routine-reader");
+  await rm(fakeChatHold);
   await settled(fileRun.deliveryId, "file routine");
   await waitFor("file completion", () => runStatus(fileRoutine.id, fileRun.id) === "succeeded");
   const returnedFile = (await mainMessages()).find((message) => message.id === routineReportMessageId(fileRun.id))
     ?.attachments?.[0];
-  const workerFile = agents
-    .readTask(agent.id, workerFor(fileRoutine.id).id)
-    .messages.find((message) => message.author === "assistant")?.attachments?.[0];
+  const workerFiles = agents.readTask(agent.id, fileWorker.id).messages;
+  const workerFile = workerFiles.find((message) => message.author === "assistant" && !message.imageGeneration)
+    ?.attachments?.[0];
+  const generated = workerFiles.find((message) => message.imageGeneration);
+  const shown = (await mainMessages()).find(
+    (message) => message.id.startsWith(routineReportMessageId(fileRun.id)) && message.imageGeneration,
+  );
+  pass(
+    "The copied picture is readable and only the report counts as unread",
+    !!generated?.attachments?.length &&
+      !!shown?.attachments?.length &&
+      generated.attachments[0]?.id !== shown.attachments[0]?.id &&
+      generated.itemType === ROUTINE_REPORTED_ANSWER_ITEM_TYPE &&
+      workerUnread(fileRoutine.id) === 0,
+  );
   assert.ok(workerFile && returnedFile, "The file must be available in the worker and the source chat");
   const storedFile = await runCauseEffect(mailbox.resolveAttachment(returnedFile.id));
   pass(
@@ -1383,11 +1463,13 @@ try {
   );
   await rm(fakeChatHold);
   await settled(activeChatId, "set the warehouse");
+  pass("The worker waits for the running helper", workerFor(subagentRoutine.id).state !== "closed");
   await runCauseEffect(agents.stop());
   closeReader();
   database.close();
   ({ database, store, mailbox, agents } = openHost());
   await runCauseEffect(agents.initialize());
+  pass("Startup archives a worker after its helper has stopped", workerFor(subagentRoutine.id).state === "closed");
   const resumed = await runStockCheck("stock check after host restart");
   pass(
     "The host resumes the archived worker after a restart",
@@ -1408,6 +1490,7 @@ try {
     () => mailbox.getDelivery(activeDeliveryId)?.delivery.turnId,
   );
   const followup = "Use pallet 37 for the next stock check.";
+  await writeFile(fakeChatHold, "");
   const reply = await runCauseEffect(agents.sendMessage({ ...stockTask, text: followup }));
   const followupId = reply.deliveries[0]?.id;
   assert.ok(followupId);
@@ -1424,6 +1507,21 @@ try {
   );
   await rm(fakeHold);
   await settled(activeDeliveryId, "stock check before the user reply");
+  const userTurn = await waitFor("the reply to start", () => mailbox.getDelivery(followupId)?.delivery.turnId);
+  const pending = await runCauseEffect(agents.testRoutine({ agentId: agent.id, routineId: continuity.id }));
+  const pendingId = pending.deliveryId;
+  assert.ok(pendingId);
+  await assert.rejects(
+    runCauseEffect(agents.steerQueuedMessage({ agentId: agent.id, deliveryId: pendingId, expectedTurnId: userTurn })),
+    SteerUnsupportedError,
+  );
+  await runCauseEffect(agents.stopRoutineRun({ agentId: agent.id, routineId: continuity.id, runId: pending.id }));
+  pass(
+    "Stopping a queued routine cannot stop the user turn it tried to steer",
+    mailbox.getDelivery(followupId)?.delivery.status === "running" &&
+      mailbox.getDelivery(pendingId)?.delivery.status === "cancelled",
+  );
+  await rm(fakeChatHold);
   await settled(followupId, "reply in the routine thread");
   const replyTurn = fakeEntries().find(
     (item) => item.method === "turn/start" && item.turnId === mailbox.getDelivery(followupId)?.delivery.turnId,
@@ -1527,6 +1625,38 @@ try {
       workerFor(continuity.id).id === stockThread.id &&
       activeSessions(chatThread).join() === mainBefore,
   );
+  const oldClient = agents.createRoutine(
+    {
+      agentId: agent.id,
+      name: "Older client",
+      instruction: "Confirm the release.",
+      active: false,
+      timezone: "UTC",
+      schedule: { kind: "daily", time: "15:30" },
+      runIn: "chat",
+    },
+    { legacyChat: true },
+  );
+  const oldRef = { agentId: agent.id, routineId: oldClient.id };
+  agents.updateRoutine({ ...oldRef, name: "Renamed by the user" });
+  const inChat = await runCauseEffect(agents.testRoutine(oldRef));
+  assert.ok(inChat.deliveryId);
+  await settled(inChat.deliveryId, "older client");
+  pass(
+    "An older client's chat setting survives an unrelated edit",
+    mailbox.taskIdForDelivery(inChat.deliveryId) === null && agents.mainChatRoutineIds(agent.id).has(oldClient.id),
+  );
+  agents.updateRoutine({ ...oldRef, runIn: "chat" });
+  const withReport = await runCauseEffect(agents.testRoutine(oldRef));
+  assert.ok(withReport.deliveryId);
+  await settled(withReport.deliveryId, "background run");
+  await waitFor("the new run to finish", () => runStatus(oldClient.id, withReport.id) === "succeeded");
+  pass(
+    "The new chat option returns a report from a separate thread",
+    !agents.mainChatRoutineIds(agent.id).has(oldClient.id) &&
+      mailbox.taskIdForDelivery(withReport.deliveryId) === workerFor(oldClient.id).id &&
+      (await mainMessages()).some((message) => message.id === routineReportMessageId(withReport.id)),
+  );
   const legacyReceipt = sqlite()
     .prepare("UPDATE orchestration_command_receipts SET result_json = 'null' WHERE command_id = ?")
     .run(`agent-thread:${buildThread.threadId}`);
@@ -1545,6 +1675,71 @@ try {
   pass(
     "An older thread remains visible and open after the next run",
     workerFor(routine.id).state !== "closed" && listedThreads("other-reader").includes(buildThread.taskId),
+  );
+  await writeFile(fakeHold, "");
+  const recoveryRun = await runCauseEffect(agents.testRoutine({ agentId: agent.id, routineId: continuity.id }));
+  const recoveryId = recoveryRun.deliveryId;
+  assert.ok(recoveryId);
+  const turnId = await waitFor("a run before the restart", () => mailbox.getDelivery(recoveryId)?.delivery.turnId);
+  const recoveryTurn = fakeEntries().find((entry) => entry.method === "turn/start" && entry.turnId === turnId);
+  assert.ok(recoveryTurn?.threadId);
+  const recoveredText = "The provider completed this check while the host was away.";
+  const profile = join(root, "recovery");
+  mkdirSync(profile);
+  sqlite()
+    .prepare("VACUUM INTO ?")
+    .run(join(profile, basename(database.path)));
+  await runCauseEffect(agents.stop());
+  closeReader();
+  database.close();
+  await rm(fakeHold);
+  await writeFile(
+    fakeHistory,
+    JSON.stringify({
+      threadId: recoveryTurn.threadId,
+      turn: {
+        id: turnId,
+        status: "completed",
+        items: [
+          {
+            type: "userMessage",
+            id: `request-${turnId}`,
+            clientId: recoveryId,
+            content: [{ type: "text", text: "Check the build." }],
+          },
+          { type: "agentMessage", id: `message-${turnId}`, text: recoveredText, phase: "final_answer" },
+        ],
+      },
+    }),
+  );
+  ({ database, store, mailbox, agents } = openHost(profile));
+  await runCauseEffect(agents.initialize());
+  await waitFor("the recovered routine to finish", () => runStatus(continuity.id, recoveryRun.id) === "succeeded");
+  const recoveredReplies = async () =>
+    (await mainMessages()).filter((message) => message.id === routineReportMessageId(recoveryRun.id));
+  const recoveredAnswers = await recoveredReplies();
+  pass(
+    "The host returns one confirmed answer after a restart",
+    recoveredAnswers.length === 1 && recoveredAnswers[0]?.text === recoveredText,
+  );
+  const historyReads = () => fakeEntries().filter((entry) => entry.method === "recovery/history").length;
+  await waitFor("the worker history after recovery", () => historyReads() >= 2);
+  const reportedOnce = () => {
+    const messages = agents
+      .readTask(agent.id, stockThread.id)
+      .messages.filter((message) => message.turnId === turnId && message.author === "assistant");
+    return messages.length === 1 && messages[0]?.itemType === ROUTINE_REPORTED_ANSWER_ITEM_TYPE;
+  };
+  pass("The recovered answer is read in the worker", reportedOnce());
+  await runCauseEffect(agents.stop());
+  closeReader();
+  database.close();
+  ({ database, store, mailbox, agents } = openHost(profile));
+  await runCauseEffect(agents.initialize());
+  await waitFor("the worker history after the next restart", () => historyReads() >= 3);
+  pass(
+    "Importing the same history preserves the answer and its read status",
+    (await recoveredReplies()).length === 1 && reportedOnce(),
   );
   report.passed = true;
 } catch (error) {

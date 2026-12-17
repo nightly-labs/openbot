@@ -113,6 +113,12 @@ export class AgentThreadStore {
     return this.#database.commandResult(agentThreadCreationKey(threadId)) === HIDDEN_ROUTINE_THREAD;
   }
 
+  openRoutineThreads(): AgentThreadRecord[] {
+    return databaseRows(
+      this.#database.connection.prepare(`${SELECT_THREAD} WHERE archived_at IS NULL AND routine_id IS NOT NULL`).all(),
+    ).map(decodeThread);
+  }
+
   routineThreadsOpenedBy(readerId: string): string[] {
     return databaseRows(
       this.#database.connection

@@ -6,6 +6,7 @@ import {
   type ConversationMessage,
   type ConversationSnapshot,
   isAgentAnswer,
+  ROUTINE_REPORTED_ANSWER_ITEM_TYPE,
   type RoutineRun,
   routineCardMessageId,
   routineReportMessageId,
@@ -74,6 +75,23 @@ export class RoutineCards {
     if (!isString(threadId)) return null;
     const task = this.#threads.taskForThread(threadId);
     return task?.agentId === agentId && !task.workflowId && !task.routineId ? task.threadId : null;
+  }
+
+  threadsToRecover() {
+    const threads = this.#threads.openRoutineThreads();
+    const byRoutine = new Map<string, RoutineRun[]>();
+    for (const agentId of new Set(threads.map((thread) => thread.agentId))) {
+      for (const run of this.#routines.openRuns(agentId)) {
+        const runs = byRoutine.get(run.routineId) ?? [];
+        runs.push(run);
+        byRoutine.set(run.routineId, runs);
+      }
+    }
+    return threads.map(({ agentId, taskId, routineId }) => ({
+      agentId,
+      taskId,
+      runs: routineId ? (byRoutine.get(routineId) ?? []) : [],
+    }));
   }
 
   threadsForReader(tasks: AgentTask[], readerId: string): AgentTask[] {
@@ -253,7 +271,7 @@ export class RoutineCards {
     run: RoutineRun,
     route: RoutineCardRoute,
     answer: ConversationMessage,
-    messages: readonly ConversationMessage[],
+    worker: ConversationSnapshot,
   ) {
     const { agentId } = run;
     const threadId = route.sideThreadId ?? this.#store.ensureThreadIdNow(agentId);
@@ -263,7 +281,21 @@ export class RoutineCards {
       firstTurn && answer.turnId && answer.turnId !== firstTurn ? `${reportId}:reply:${answer.turnId}` : reportId;
     const files = new Map<string, AttachmentSummary>();
     const staged: string[] = [];
-    const originals = messages.filter((message) => message.turnId === answer.turnId && message.author === "assistant");
+    const originals = worker.messages.filter(
+      (message) => message.turnId === answer.turnId && message.author === "assistant",
+    );
+    const markReported = () => {
+      worker.messages = worker.messages.map((message) => {
+        if (message.turnId !== answer.turnId || message.author !== "assistant") return message;
+        const media =
+          (message.imageGeneration || message.videoGeneration) &&
+          message.attachments?.length &&
+          message.attachments.every((file) => files.has(file.id));
+        return isAgentAnswer(message) || media ? { ...message, itemType: ROUTINE_REPORTED_ANSWER_ITEM_TYPE } : message;
+      });
+      return threadId;
+    };
+    if (this.#store.database.readConversationMessages(agentId, threadId, [id]).length) return markReported();
     const discard = () => this.#mailbox.discardStagedGeneratedAttachments(staged).pipe(Effect.ignore);
     return yield* Effect.gen({ self: this }, function* () {
       for (const original of originals) {
@@ -299,7 +331,7 @@ export class RoutineCards {
       const snapshot = this.#conversation.ensureSnapshot(agentId, threadId);
       if (snapshot.messages.some((message) => message.id === id)) {
         yield* discard();
-        return threadId;
+        return markReported();
       }
       const cardId = routineCardMessageId(run.id);
       const replyTo =
@@ -312,7 +344,7 @@ export class RoutineCards {
         return null;
       }
       this.#publish(snapshot, threadId, run, reports, staged);
-      return threadId;
+      return markReported();
     }).pipe(Effect.onError(discard));
   });
 

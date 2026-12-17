@@ -19,6 +19,7 @@ export function routineTestThreads(store: AgentStore, mailbox: MailboxStore, con
       messagedTask: () => {},
       reportShown: () => Effect.void,
       turnActive: () => false,
+      backgroundWork: () => false,
       archived: () => Effect.void,
       turnAnswer: () => null,
       closeTask: () => Effect.void,

@@ -476,8 +476,12 @@ the host copies their visits with their read positions.
 
 The host archives the routine thread when the last run ends if no member has opened it.
 This also applies when the run fails, stops or returns no update. The host waits for active
-turns, queued messages and open requests to end. This includes requests to other agents.
-A delayed answer follows the report setting and destination of its original run.
+turns, background work, queued messages and open requests to end. This includes requests to other agents.
+A delayed answer follows the report setting and destination of its original run. This also applies
+when the agent makes a second request after it receives a reply.
+On restart, the host checks for unfinished work before it archives an unopened thread. If the
+provider confirms that a run finished, the host imports the answer and returns a missing report
+without running the task again.
 User messages and user titles also keep
 the thread open. The rule applies only to the routine thread. It does not close the source
 conversation or a thread where the routine continues a wait.
@@ -499,7 +503,10 @@ The saved `runIn` value controls report delivery. The default `chat` returns the
 source conversation. With `thread`, the report stays in the routine thread. Select the run to
 open that thread. Both settings use the same background thread. Changing the setting affects
 later runs. Migration 57 and the released wire values stay unchanged. Older hosts still use the
-setting to select the execution thread.
+setting to select the execution thread. A client without `routine-cards-v1` gets the execution
+location. If it selects `chat`, the host records that choice in the routine event and runs the
+routine in the main chat. A later change to the report setting from a current client restores
+background execution.
 
 The desktop and web client show a single run in one row. Adjacent runs use the same list as
 subagents. A new day, an unread divider or a different message starts a new list. Each run
@@ -557,7 +564,9 @@ the host keeps the result in the routine thread. It does not send the result to 
 
 The host reads the creation, visit and card receipts for a page of threads in one query.
 The optional Team API capability `routine-cards-v1` adds the routine ID and the member's
-`routineThreadOpened` flag to task lists and task events. A client hides a thread only when
+`routineThreadOpened` flag to task lists and task events. With view access, the task list
+has `readOnly`. The client skips the queue and request calls that need chat access.
+A client hides a thread only when
 the flag is false. This keeps threads from older hosts accessible. The capability also adds
 the report destination to routine completion events and the route
 `/v1/routine-cards/stop`. The host checks chat access and the agent, routine and run IDs.
