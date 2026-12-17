@@ -532,6 +532,17 @@ function feedbackForm(url: string, next: string): OpenBotToolResponse {
   return openBotToolResult({ status: "ready", url, next });
 }
 
+const TRAILING_VARIATION_SELECTORS = /[︎️]+$/u;
+const VARIATION_SELECTORS = /[︎️]/gu;
+
+function agentReactionEmoji(value: unknown): string | undefined {
+  if (!isString(value)) return undefined;
+  const trimmed = value.trim();
+  return [trimmed, trimmed.replace(TRAILING_VARIATION_SELECTORS, ""), trimmed.replace(VARIATION_SELECTORS, "")].find(
+    isMessageReaction,
+  );
+}
+
 function isIssueNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
 }
@@ -4792,9 +4803,11 @@ export class OpenBotToolRouter {
       senderAgentId: string,
     ): Effect.fn.Return<OpenBotToolResponse, ToolOperationFailed> {
       const args = params.arguments;
-      if (!isRecord(args) || !isMessageReaction(args.emoji)) {
-        throw new Error("emoji must be exactly one complete Unicode emoji.");
-      }
+      const emoji = isRecord(args) ? agentReactionEmoji(args.emoji) : undefined;
+      if (!emoji)
+        return openBotToolFailure(
+          "emoji must be exactly one complete Unicode emoji, such as 👍, with no text or spaces. Retry with one bare emoji, or answer in text.",
+        );
       if (this.#conversation.isExecutionThread(this.#conversation.publicThreadId(senderAgentId, params.threadId)))
         return openBotToolFailure(
           "Reactions show only in your own chat, not in this thread. Do not react here; answer in text if needed.",
@@ -4806,14 +4819,13 @@ export class OpenBotToolRouter {
         return openBotToolFailure(
           "This turn has no user message, so there is nothing to react to. Do not react in this turn; answer in text if needed.",
         );
-      const emoji = args.emoji;
       yield* this.#mailbox
         .setReaction(senderAgentId, delivery.delivery.id, { kind: "agent", agentId: senderAgentId }, emoji)
         .pipe(toToolOperationFailed);
       const snapshot = this.#conversation.ensureSnapshot(senderAgentId, params.threadId);
       this.#mailboxSync.syncMailboxMessages(snapshot);
       this.#conversation.emitConversation(snapshot);
-      return openBotToolResult({ status: "reacted", messageId: delivery.delivery.id, emoji: args.emoji });
+      return openBotToolResult({ status: "reacted", messageId: delivery.delivery.id, emoji });
     },
     Effect.catchDefect((cause) => Effect.fail(new ToolOperationFailed({ cause }))),
     Effect.uninterruptible,
