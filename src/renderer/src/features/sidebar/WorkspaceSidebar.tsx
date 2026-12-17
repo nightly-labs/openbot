@@ -222,7 +222,12 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     content: () => (
       <Show when={wrapped.entry()}>
         {(entry) => (
-          <WrappedPromoCard year={entry().year} onOpen={() => entry().onOpen()} onDismiss={wrapped.dismissPromo} />
+          <WrappedPromoCard
+            year={entry().year}
+            onOpen={() => entry().onOpen()}
+            onDismiss={wrapped.dismissPromo}
+            onSeen={wrapped.markPromoSeen}
+          />
         )}
       </Show>
     ),
