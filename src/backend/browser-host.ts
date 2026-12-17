@@ -3278,7 +3278,8 @@ export class BrowserHost {
     close_tab: ({ args }, params) =>
       Effect.gen({ self: this }, function* () {
         const tabId = args.tabId;
-        yield* browserSync(() => this.#requireToolTab(params, tabId, true, true));
+        if (!this.#closingTabDrains.has(tabId))
+          yield* browserSync(() => this.#requireToolTab(params, tabId, true, true));
         const tab = this.#tabs.get(tabId);
         if (tab) {
           logger.info("Agent closed a browser tab.", {
