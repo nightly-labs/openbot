@@ -138,6 +138,8 @@ export const messages = {
     "De verbinding viel weg terwijl de agent zijn context comprimeerde, dus de taak is gestopt. Controleer je internetverbinding en stuur dan een bericht om verder te gaan.",
   "error.agent.compactionConnectionLostAddress":
     "De verbinding viel weg terwijl de agent zijn context comprimeerde, dus de taak is gestopt. Controleer je internetverbinding. Controleer ook of {variable} onder Variabelen in de instellingen van {provider} het API-adres van je modeldienst is (vaak eindigend op /v1). Stuur daarna een bericht.",
+  "error.agent.offlineRunsAgain":
+    "{provider} kon niet antwoorden omdat deze computer geen internetverbinding heeft. Het bericht wordt opnieuw uitgevoerd zodra de verbinding terug is.",
   "error.agent.compactionLoopStopped":
     "{provider} heeft de context steeds opnieuw gecomprimeerd, en elke keer bleef die te vol om door te gaan. Daarom heeft OpenBot deze beurt gestopt. Kies een model met een groter contextvenster. Als jij of de agent hebt gewijzigd wanneer {provider} comprimeert, maak die wijziging dan ongedaan.",
   "error.agent.compactionLoopFreshSession":

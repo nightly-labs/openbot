@@ -135,6 +135,8 @@ export const messages = {
     "La conexión se detuvo mientras el agente compactaba su contexto, así que la tarea se detuvo. Comprueba tu conexión a internet y envía un mensaje para continuar.",
   "error.agent.compactionConnectionLostAddress":
     "La conexión se detuvo mientras el agente compactaba su contexto, así que la tarea se detuvo. Comprueba tu conexión a internet y que {variable}, en Variables de los ajustes de {provider}, sea la dirección API de tu servicio de modelos (suele terminar en /v1). Luego envía un mensaje.",
+  "error.agent.offlineRunsAgain":
+    "{provider} no pudo responder porque este equipo no tiene conexión a internet. El mensaje se ejecuta de nuevo cuando vuelva la conexión.",
   "error.agent.compactionLoopStopped":
     "{provider} compactó el contexto una y otra vez, y cada vez quedó demasiado lleno para continuar, así que OpenBot detuvo este turno. Elige un modelo con una ventana de contexto más grande. Si tú o el agente cambiasteis cuándo compacta {provider}, deshaz ese cambio.",
   "error.agent.compactionLoopFreshSession":

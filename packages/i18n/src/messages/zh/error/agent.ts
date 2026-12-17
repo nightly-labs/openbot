@@ -108,6 +108,7 @@ export const messages = {
     "助手压缩上下文时连接中断，因此任务已停止。请检查网络连接，然后发送消息以继续。",
   "error.agent.compactionConnectionLostAddress":
     "助手压缩上下文时连接中断，因此任务已停止。请检查网络连接，并确认 {provider} 设置中“变量”下的 {variable} 是模型服务的 API 地址（通常以 /v1 结尾）。然后发送一条消息。",
+  "error.agent.offlineRunsAgain": "这台电脑没有网络连接，因此 {provider} 无法回复。连接恢复后，该消息会再次运行。",
   "error.agent.compactionLoopStopped":
     "{provider} 反复压缩上下文，但每次压缩后仍然太满，无法继续，因此 OpenBot 停止了这一轮。请选择上下文窗口更大的模型。如果你或智能体更改过 {provider} 的压缩时机，请撤销该更改。",
   "error.agent.compactionLoopFreshSession":

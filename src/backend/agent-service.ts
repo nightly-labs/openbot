@@ -258,6 +258,7 @@ import type { ClientBrowser } from "./agent/client-browser-tools";
 import type { ClientComputer } from "./agent/client-computer-tools";
 import { CodexIdleSessions } from "./agent/codex-idle-sessions";
 import type { SetCommitCoAuthor } from "./agent/commit-co-author-tool";
+import { type ConnectionCheck, connectionCheck, isOfflineDiagnostic } from "./agent/connection-check";
 import { ContextCompaction, type ContextCompactionReport, compactsOnRequest } from "./agent/context-compaction";
 import { ConversationReader } from "./agent/conversation-reader";
 import { ConversationRuntime } from "./agent/conversation-runtime";
@@ -592,6 +593,7 @@ export interface AgentServiceOptions {
   conversationSearch?: ConversationSearchHandle;
   hiddenModels?: (provider: AgentProvider) => ReadonlySet<string> | undefined;
   sendsVoiceAudio?: (provider: string) => boolean;
+  connection?: ConnectionCheck;
   marketplaceAppServer?: (appId: string) => MarketplaceAppServer | null;
   listedMarketplaceApps?: () => readonly string[];
   passwordManagerConnected?: (manager: PasswordManagerId) => boolean;
@@ -786,6 +788,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #conversationSearch: ConversationSearchHandle;
   readonly #hiddenModels: AgentServiceOptions["hiddenModels"];
   readonly #sendsVoiceAudio: AgentServiceOptions["sendsVoiceAudio"];
+  readonly #connection: ConnectionCheck;
   readonly #clearPictureBackground: AgentServiceOptions["clearPictureBackground"];
   readonly #providers: ProviderRuntime;
   readonly #providerUseChanges = Semaphore.makeUnsafe(1);
@@ -856,6 +859,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#conversationSearch = options.conversationSearch ?? mainThreadConversationSearch(options.store.database);
     this.#hiddenModels = options.hiddenModels;
     this.#sendsVoiceAudio = options.sendsVoiceAudio;
+    this.#connection = options.connection ?? connectionCheck();
     this.#clearPictureBackground = options.clearPictureBackground;
     const {
       store,
@@ -1888,20 +1892,27 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                   FAILOVER_CAUSES.has(failed.causeCode) &&
                   (this.#usageLimitBackup(lead.id) !== undefined || this.#poolBackup(lead.id))
                 ) {
-                  logger.info("A provider error stopped a routing turn, so the lead moves to its backup model.", {
-                    provider: lead.provider,
-                    model: lead.model,
-                    cause: failed.causeCode,
-                  });
                   const resetDelayMs = providerResetDelayMs(failed.message);
                   const spent = resetDelayMs === null && isBalanceDiagnostic(failed.message);
                   const refused = failed.causeCode === "authentication";
                   const run = runAccountOf(lead);
-                  return (
-                    spent && !refused
-                      ? this.#usageLimits.spentWindowReset(lead.id, lead.model, run)
-                      : Effect.succeed(null)
+                  const online = isOfflineDiagnostic(failed.message)
+                    ? this.#connection.offline().pipe(Effect.map((offline) => !offline))
+                    : Effect.succeed(true);
+                  const moveLead = Effect.sync(() =>
+                    logger.info("A provider error stopped a routing turn, so the lead moves to its backup model.", {
+                      provider: lead.provider,
+                      model: lead.model,
+                      cause: failed.causeCode,
+                    }),
                   ).pipe(
+                    Effect.andThen(
+                      spent && !refused
+                        ? this.#usageLimits.spentWindowReset(lead.id, lead.model, run)
+                        : Effect.succeed(null),
+                    ),
+                  );
+                  return moveLead.pipe(
                     Effect.flatMap((windowReset) =>
                       windowReset !== null
                         ? this.#usageLimits.reached(lead.id, windowReset, lead.model, run)
@@ -1920,6 +1931,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                             ),
                           ),
                     ),
+                    Effect.when(online),
                   );
                 }
                 return Effect.void;
@@ -2404,6 +2416,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         turnModel: (agentId, turnId) => this.#drain.modelForTurn(agentId, turnId),
         turnAccount: (agentId, turnId) => this.#drain.accountForTurn(agentId, turnId),
         mayFailOver: (agentId) => this.#mayFailOver(agentId),
+        computerOffline: () => this.#connection.offline(),
+        waitForConnection: () => this.#connection.waitUntilOnline(),
         backupReadyAt: (agentId) => this.#backupReadyAt(agentId),
         blockedBackups: (agentId) => this.#blockedBackups(agentId),
         poolHasOtherAccount: (agentId) => this.#poolHasOtherAccount(agentId),

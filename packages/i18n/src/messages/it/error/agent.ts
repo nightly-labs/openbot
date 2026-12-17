@@ -139,6 +139,8 @@ export const messages = {
     "La connessione si è interrotta mentre l'agente compattava il contesto, quindi l’attività si è fermata. Controlla la connessione a internet, poi invia un messaggio per continuare.",
   "error.agent.compactionConnectionLostAddress":
     "La connessione si è interrotta mentre l'agente compattava il contesto, quindi l’attività si è fermata. Controlla la connessione a internet e che {variable}, in Variabili nelle impostazioni di {provider}, sia l’indirizzo API del servizio di modelli (spesso finisce in /v1). Poi invia un messaggio.",
+  "error.agent.offlineRunsAgain":
+    "{provider} non ha potuto rispondere perché questo computer non ha una connessione a internet. Il messaggio riparte quando la connessione torna.",
   "error.agent.compactionLoopStopped":
     "{provider} ha compattato il contesto più e più volte, e ogni volta è rimasto troppo pieno per continuare, quindi OpenBot ha fermato questo turno. Scegli un modello con una finestra di contesto più grande. Se tu o l'agente avete cambiato quando {provider} compatta, annulla la modifica.",
   "error.agent.compactionLoopFreshSession":

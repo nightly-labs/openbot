@@ -126,6 +126,8 @@ export const messages = defineMessages("error.agent", {
     "The connection stopped while the agent compacted its context, so the task stopped. Check your internet connection, then send a message to continue.",
   "error.agent.compactionConnectionLostAddress":
     "The connection stopped while the agent compacted its context, so the task stopped. Check your internet connection. Also make sure that {variable} under Variables in the {provider} settings is the API address of your model service, which often ends in /v1. Then send a message.",
+  "error.agent.offlineRunsAgain":
+    "{provider} could not reply because this computer has no internet connection. The message runs again when the connection comes back.",
   "error.agent.compactionLoopStopped":
     "{provider} compacted the context again and again, and each time it stayed too full to continue, so OpenBot stopped this turn. Choose a model with a larger context window. If you or the agent changed when {provider} compacts, undo that change.",
   "error.agent.compactionLoopFreshSession":
