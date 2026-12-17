@@ -38,6 +38,7 @@ export interface QueueControlsHooks {
   fromChrome(deliveryId: string): boolean;
   sendsVoiceAudio(provider: string): boolean;
   sharedComputers(memberId: string | undefined): readonly ClientComputerInfo[];
+  delegatedComputers(agentId: string): readonly ClientComputerInfo[];
   closedQuestions(deliveryId: string): readonly string[];
   turnSession(turnId: string): string | undefined;
   asksUserInTurn(agentId: string, threadId: string, turnId: string): boolean;
@@ -356,6 +357,7 @@ export class QueueControls {
               fromChrome: this.#hooks.fromChrome(input.deliveryId),
               sendsVoiceAudio: this.#hooks.sendsVoiceAudio(providerForAgent(agent)),
               sharedComputers: this.#hooks.sharedComputers(this.#mailbox.senderMember(context.delivery.messageId)?.id),
+              delegatedComputers: this.#hooks.delegatedComputers(agent.id),
               sender: this.#mailbox.senderMember(context.delivery.messageId),
               closedQuestions: this.#hooks.closedQuestions(input.deliveryId),
               steerFramedAsUser: providerForAgent(agent) === "claude",

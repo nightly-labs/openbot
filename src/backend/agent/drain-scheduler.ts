@@ -129,6 +129,7 @@ export interface DrainHooks {
   fromChrome(deliveryId: string): boolean;
   sendsVoiceAudio(provider: string): boolean;
   sharedComputers(memberId: string | undefined): readonly ClientComputerInfo[];
+  delegatedComputers(agentId: string): readonly ClientComputerInfo[];
   closedQuestions(deliveryId: string): readonly string[];
   requeueChannelDelivery(deliveryId: string, continueWork?: boolean): Effect.Effect<boolean>;
   mayFailOver(agentId: string): boolean;
@@ -1120,6 +1121,7 @@ export class DrainScheduler {
               fromChrome: this.#hooks.fromChrome(item.delivery.id),
               sendsVoiceAudio: this.#hooks.sendsVoiceAudio(providerForAgent(agent)),
               sharedComputers: this.#hooks.sharedComputers(this.#mailbox.senderMember(item.delivery.messageId)?.id),
+              delegatedComputers: this.#hooks.delegatedComputers(agent.id),
               sender: this.#mailbox.senderMember(item.delivery.messageId),
               closedQuestions: this.#hooks.closedQuestions(item.delivery.id),
               externalChat: this.#messaging?.ownsDelivery(item.delivery.id) === true,

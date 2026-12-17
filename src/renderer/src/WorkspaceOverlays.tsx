@@ -1122,6 +1122,7 @@ function ServerSettings() {
                   calls: window.openbot.agent,
                   onServersChanged: window.openbot.servers.onEvent,
                   computerUse: serverSupportsCapability(server(), CLIENT_COMPUTER_USE_CAPABILITY),
+                  listAgents: () => appPort().agent.listAgents(server().id),
                 }
               : undefined
           }

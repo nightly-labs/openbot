@@ -12,11 +12,13 @@ import {
   type ClientComputerAnswer,
   type ClientComputerCommand,
   type ClientComputerCommandEvent,
+  type ClientComputerDelegation,
   type ClientComputerEvent,
   type ClientComputerInfo,
   type ClientComputerPlatform,
   type ClientComputerPresence,
   type ClientComputerResult,
+  clientComputerDelegates,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { Effect, Fiber, Semaphore } from "effect";
 import { ClientComputerFailed } from "../backend/agent/client-computer-tools";
@@ -45,6 +47,7 @@ export interface ClientComputerApprovalRequest {
   serverName: string;
   agentName: string;
   command: ClientComputerCommand;
+  delegated: boolean;
 }
 
 export interface ClientComputerDevice {
@@ -60,6 +63,7 @@ export interface ClientComputerServers {
   renameComputer(name: string): Effect.Effect<void, Error>;
   sharedServerIds(): readonly string[];
   access(serverId: string): ClientComputerAccess | null;
+  delegation(serverId: string): ClientComputerDelegation | null;
   computerUseHost(serverId: string): boolean;
   serverName(serverId: string): string;
   post(serverId: string, route: string, body: unknown): Effect.Effect<void, Error>;
@@ -501,6 +505,7 @@ export class ClientComputerClient {
   #info(serverId: string, access: ClientComputerAccess): ClientComputerInfo | null {
     const platform = computerPlatform(this.#machine.platform);
     if (platform === null) return null;
+    const delegation = this.#servers.delegation(serverId);
     return {
       id: this.#servers.computerId().slice(0, CLIENT_COMPUTER_LIMITS.computerId),
       name: this.#servers.computerName().slice(0, CLIENT_COMPUTER_LIMITS.name),
@@ -509,7 +514,13 @@ export class ClientComputerClient {
       shell: shellCommand(this.#machine).name.slice(0, CLIENT_COMPUTER_LIMITS.shell),
       access,
       ...(this.#computerUseOn(serverId) ? { computerUse: true as const } : {}),
+      ...(delegation ? { delegation } : {}),
     };
+  }
+
+  #allows(serverId: string, event: ClientComputerCommandEvent): boolean {
+    if (this.#servers.access(serverId) === null) return false;
+    return event.delegated !== true || clientComputerDelegates(this.#servers.delegation(serverId), event.agentId);
   }
 
   #computerUseOn(serverId: string): boolean {
@@ -581,8 +592,10 @@ export class ClientComputerClient {
   ): Effect.Effect<ClientComputerResult, ClientComputerFailed> {
     const self = this;
     return Effect.gen(function* () {
-      if (self.#servers.access(serverId) === null) return yield* failed("not-shared", "");
+      if (!self.#allows(serverId, event)) return yield* failed("not-shared", "");
       const command = event.command;
+      if (command.kind === "rename" && event.delegated === true)
+        return yield* failed("failed", "rename_machine needs a request from the person who shares the computer.");
       if (command.kind === "computer_tools") {
         const computerUse = yield* self.#computerUseFor(serverId);
         return yield* computerUse.tools(command.tool);
@@ -593,11 +606,11 @@ export class ClientComputerClient {
         const refused = computerUse.refusal(agent, command.tool);
         if (refused !== null) return yield* refused;
         yield* self.#approve(serverId, event, deadline);
-        if (self.#servers.access(serverId) === null) return yield* failed("not-shared", "");
+        if (!self.#allows(serverId, event)) return yield* failed("not-shared", "");
         return yield* computerUse.call(agent, command.tool, command.arguments);
       }
       yield* self.#approve(serverId, event, deadline);
-      if (self.#servers.access(serverId) === null) return yield* failed("not-shared", "");
+      if (!self.#allows(serverId, event)) return yield* failed("not-shared", "");
       if (command.kind === "rename") return yield* self.#rename(command.name);
       return yield* runClientComputerCommand(self.#machine, self.#device, command);
     });
@@ -684,6 +697,7 @@ export class ClientComputerClient {
         serverName: this.#servers.serverName(serverId),
         agentName: event.agentName,
         command: event.command,
+        delegated: event.delegated === true,
       };
       this.#device.approve(request, controller.signal).then(
         (answer) => {

@@ -26,7 +26,7 @@ import { attachmentCall } from "../attachment-effects";
 import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
 import type { DeliveryContext } from "../mailbox-store";
 import { QUIET_ANSWER } from "../messaging/messaging-prompt";
-import { userComputerTurnNote } from "./client-computer-tools";
+import { delegatedComputerTurnNote, userComputerTurnNote } from "./client-computer-tools";
 import { deliveryObservations } from "./feedback-observations";
 import type { LiveVoiceRelayed } from "./live-voice";
 import {
@@ -141,6 +141,7 @@ export interface DeliveryPromptSources {
   fromChrome?: boolean;
   sendsVoiceAudio?: boolean;
   sharedComputers?: readonly ClientComputerInfo[];
+  delegatedComputers?: readonly ClientComputerInfo[];
   sender?: ConversationMessageSender | undefined;
   closedQuestions?: readonly string[];
   steerFramedAsUser?: boolean;
@@ -827,6 +828,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   if (delivery.sender.kind === "user" && sources.fromChrome) text = `${FROM_CHROME_NOTE}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.sharedComputers?.length)
     text = `${userComputerTurnNote(sources.sharedComputers)}\n\n${text}`;
+  if (delivery.sender.kind !== "user" && sources.delegatedComputers?.length)
+    text = `${delegatedComputerTurnNote(sources.delegatedComputers)}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.closedQuestions?.length)
     text = `${closedQuestionsNote(sources.closedQuestions)}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.openThreads?.length)

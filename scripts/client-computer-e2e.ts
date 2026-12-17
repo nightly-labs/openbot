@@ -2,14 +2,22 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { ClientComputerAccess } from "@openbot/contracts/team-protocol/client-computer-v1";
+import type {
+  ClientComputerAccess,
+  ClientComputerDelegation,
+} from "@openbot/contracts/team-protocol/client-computer-v1";
 import {
+  CLIENT_COMPUTER_EVENT,
   CLIENT_COMPUTER_ROUTES,
   decodeClientComputerAnswer,
   decodeClientComputerPresence,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { Effect, Fiber } from "effect";
-import { runUserComputerTool, userComputerTurnNote } from "../src/backend/agent/client-computer-tools";
+import {
+  delegatedComputerTurnNote,
+  runUserComputerTool,
+  userComputerTurnNote,
+} from "../src/backend/agent/client-computer-tools";
 import {
   type ClientComputerApproval,
   type ClientComputerApprovalRequest,
@@ -25,6 +33,7 @@ const SESSION_ID = "session-bob-desktop";
 const SECOND_SESSION_ID = "session-bob-linux";
 const AGENT = { id: "agent-ada", name: "Ada" };
 const OTHER_AGENT = { id: "agent-max", name: "Max" };
+const HIDDEN_AGENT = { id: "agent-eve", name: "Eve" };
 const PIXEL = Buffer.from("e2e-picture").toString("base64");
 
 type Answer = ClientComputerApproval | "never";
@@ -71,8 +80,16 @@ async function until(ready: () => boolean | Promise<boolean>, ms = 5_000): Promi
 
 async function main() {
   const home = await mkdtemp(join(tmpdir(), "openbot-client-computer-"));
-  const settings: { sharing: boolean; access: ClientComputerAccess } = { sharing: true, access: "ask" };
-  const hub = new ClientComputerHub({ presenceMs: 60_000, reconnectMs: 3_000, waitMs: () => 15_000 });
+  const settings: { sharing: boolean; access: ClientComputerAccess; delegation: ClientComputerDelegation | null } = {
+    sharing: true,
+    access: "ask",
+    delegation: null,
+  };
+  const hub = new ClientComputerHub(
+    { presenceMs: 60_000, reconnectMs: 3_000, waitMs: () => 15_000 },
+    () => null,
+    (memberId, agentId) => memberId === MEMBER_ID && agentId !== HIDDEN_AGENT.id,
+  );
   const posts: { route: string; body: unknown; accepted: boolean }[] = [];
   const asked: ClientComputerApprovalRequest[] = [];
   const answers: Answer[] = [];
@@ -94,6 +111,7 @@ async function main() {
       sharedServerIds: () => (settings.sharing ? [SERVER_ID] : []),
       computerUseHost: () => false,
       access: (serverId) => (serverId === SERVER_ID && settings.sharing ? settings.access : null),
+      delegation: (serverId) => (serverId === SERVER_ID && settings.sharing ? settings.delegation : null),
       serverName: () => "Team VPS",
       post: (_serverId, route, body) =>
         Effect.try({
@@ -149,6 +167,7 @@ async function main() {
       sharedServerIds: () => [SERVER_ID],
       computerUseHost: () => false,
       access: () => "full",
+      delegation: () => null,
       serverName: () => "Team VPS",
       post: (_serverId, route, body) =>
         Effect.try({
@@ -178,6 +197,8 @@ async function main() {
     return true;
   });
   const tool = (args: unknown, agent = AGENT) => Effect.runPromise(runUserComputerTool(hub, [MEMBER_ID], agent, args));
+  const delegatedTool = (args: unknown, agent = AGENT) =>
+    Effect.runPromise(runUserComputerTool(hub, [], agent, args, true));
   const shared = () => hub.computers(MEMBER_ID)[0] ?? null;
   const results = () => posts.filter((post) => post.route === CLIENT_COMPUTER_ROUTES.result).length;
   const pidFile = async (name: string) => {
@@ -516,6 +537,145 @@ async function main() {
       "while sharing is off the agent gets not-shared and no command reaches the computer",
       !afterStop.success && text(afterStop) === text(stopped),
       { afterStop },
+    );
+
+    settings.sharing = true;
+    settings.access = "full";
+    settings.delegation = null;
+    client.reconcile();
+    await until(() => shared()?.access === "full");
+    const offByDefault = await delegatedTool({ action: "run", command: "echo default" });
+    const notDelegatedTurn = await Effect.runPromise(
+      runUserComputerTool(hub, [], AGENT, { action: "run", command: "echo routine" }),
+    );
+    check(
+      "by default a routine, channel task or agent request gets no shared computer, and no command reaches it",
+      !offByDefault.success &&
+        text(offByDefault).startsWith("No person sent this work") &&
+        !notDelegatedTurn.success &&
+        text(notDelegatedTurn).includes("does not share a computer") &&
+        hub.delegatedComputers(AGENT.id).length === 0 &&
+        shared()?.delegation === undefined,
+      { offByDefault, notDelegatedTurn },
+    );
+
+    settings.delegation = { agents: [AGENT.id] };
+    client.reconcile();
+    await until(() => shared()?.delegation !== undefined);
+    const resultsBeforeDelegated = results();
+    const nameBeforeDelegated = machine.name;
+    const delegatedRun = await delegatedTool({ action: "run", command: "echo delegated" });
+    const lastAnswer = posts.filter((post) => post.route === CLIENT_COMPUTER_ROUTES.result).at(-1);
+    const otherAgent = await delegatedTool({ action: "run", command: "echo other" }, OTHER_AGENT);
+    const delegatedRename = await delegatedTool({ action: "rename_machine", name: "Taken over" });
+    const delegatedMachines = await delegatedTool({ action: "list_machines" });
+    const delegatedNote = delegatedComputerTurnNote(hub.delegatedComputers(AGENT.id).map((entry) => entry.computer));
+    check(
+      "with chosen agents only the chosen agent uses the computer in a turn that no person sent; another agent and a rename are refused",
+      delegatedRun.success &&
+        text(delegatedRun).includes("delegated") &&
+        results() === resultsBeforeDelegated + 1 &&
+        lastAnswer?.accepted === true &&
+        !otherAgent.success &&
+        text(otherAgent).startsWith("No person sent this work") &&
+        !delegatedRename.success &&
+        text(delegatedRename).startsWith("rename_machine needs a request") &&
+        machine.name === nameBeforeDelegated &&
+        delegatedMachines.success &&
+        text(delegatedMachines).includes("id machine-bob-mac") &&
+        delegatedNote.startsWith("No person sent this message.") &&
+        delegatedNote.includes(`"${nameBeforeDelegated}"`),
+      { delegatedRun, otherAgent, delegatedRename, delegatedMachines, delegatedNote },
+    );
+
+    settings.access = "ask";
+    client.reconcile();
+    await until(() => shared()?.access === "ask");
+    const questionsBeforeDelegated = asked.length;
+    answers.push("allow");
+    const askedRun = await delegatedTool({ action: "run", command: "echo asked" });
+    answers.push("deny");
+    const deniedRun = await delegatedTool({ action: "write_file", path: "~/delegated-denied.txt", text: "no" });
+    const deniedMissing = await readFile(join(home, "delegated-denied.txt")).then(
+      () => false,
+      () => true,
+    );
+    check(
+      "in ask mode a delegated action still asks the person, the question says that no person sent it, and a denial is final",
+      askedRun.success &&
+        asked.length === questionsBeforeDelegated + 2 &&
+        asked.at(-2)?.delegated === true &&
+        asked.at(-1)?.delegated === true &&
+        asked.at(-2)?.agentName === "Ada" &&
+        !deniedRun.success &&
+        text(deniedRun).startsWith("The person denied this action") &&
+        deniedMissing,
+      { askedRun, deniedRun, questions: asked.slice(questionsBeforeDelegated) },
+    );
+
+    settings.access = "full";
+    settings.delegation = { agents: "all" };
+    client.reconcile();
+    await until(() => shared()?.access === "full" && shared()?.delegation?.agents === "all");
+    const allOther = await delegatedTool({ action: "run", command: "echo all" }, OTHER_AGENT);
+    const hiddenAgent = await delegatedTool({ action: "run", command: "echo hidden" }, HIDDEN_AGENT);
+    check(
+      "all agents lets every agent that the member can use reach the computer, and not an agent that the member cannot use",
+      allOther.success &&
+        text(allOther).includes("all") &&
+        !hiddenAgent.success &&
+        text(hiddenAgent).startsWith("No person sent this work"),
+      { allOther, hiddenAgent },
+    );
+
+    settings.delegation = { agents: [AGENT.id] };
+    client.reconcile();
+    await until(() => shared()?.delegation?.agents !== "all");
+    const forgedId = "forged-delegated-command";
+    client.receive(SERVER_ID, {
+      type: CLIENT_COMPUTER_EVENT,
+      id: forgedId,
+      agentId: OTHER_AGENT.id,
+      agentName: OTHER_AGENT.name,
+      agentColor: null,
+      command: { kind: "run", command: "touch forged.txt", cwd: home, timeoutMs: 5_000 },
+      delegated: true,
+    });
+    const forgedResult = () =>
+      posts
+        .filter((post) => post.route === CLIENT_COMPUTER_ROUTES.result)
+        .map((post) => decodeClientComputerAnswer(post.body))
+        .find((answer) => answer.id === forgedId);
+    const forgedAnswered = await until(() => forgedResult() !== undefined);
+    const forgedAnswer = forgedResult();
+    const forgedMissing = await readFile(join(home, "forged.txt")).then(
+      () => false,
+      () => true,
+    );
+    check(
+      "the computer itself refuses a delegated command for an agent that the member did not choose, also when the host sends it",
+      forgedAnswered && forgedAnswer?.ok === false && forgedAnswer.code === "not-shared" && forgedMissing,
+      { forgedAnswer, forgedMissing },
+    );
+
+    const delegatedLong = delegatedTool({
+      action: "run",
+      command: `sleep 30 & echo $! > "${join(home, "delegated.pid")}"; wait`,
+    });
+    const delegatedPid = await pidFile("delegated.pid");
+    settings.sharing = false;
+    client.reconcile();
+    const delegatedStopped = await delegatedLong;
+    const delegatedEnded = delegatedPid !== null && (await until(() => !alive(delegatedPid)));
+    const afterOff = await delegatedTool({ action: "screenshot" });
+    check(
+      "turning sharing off stops a running delegated command and its process and ends all delegated use",
+      !delegatedStopped.success &&
+        delegatedEnded &&
+        !afterOff.success &&
+        text(afterOff).startsWith("No person sent this work") &&
+        hub.delegatedComputers(AGENT.id).length === 0,
+      { delegatedStopped, delegatedPid, delegatedEnded, afterOff },
     );
   } finally {
     client.dispose();

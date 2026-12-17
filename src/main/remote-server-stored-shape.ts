@@ -13,7 +13,9 @@ import {
   CLIENT_COMPUTER_ACCESS,
   CLIENT_COMPUTER_LIMITS,
   type ClientComputerAccess,
+  type ClientComputerDelegation,
   clientComputerName,
+  decodeClientComputerDelegation,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
 import {
   optionalServerAppearanceField,
@@ -61,6 +63,7 @@ export interface StoredRemoteServers {
   serverNotifications: Record<string, StoredServerNotifications>;
   browserEgressServerIds: string[];
   computerSharing: Record<string, ClientComputerAccess>;
+  computerDelegation: Record<string, ClientComputerDelegation>;
   computerId: string | null;
   computerName: string | null;
   unreadableServers: PreservedRemoteServer[];
@@ -73,6 +76,24 @@ function readComputerSharing(value: unknown): Record<string, ClientComputerAcces
   for (const [serverId, access] of Object.entries(value))
     if (isOneOf(CLIENT_COMPUTER_ACCESS, access)) sharing[serverId] = access;
   return sharing;
+}
+
+function readDelegation(value: unknown): ClientComputerDelegation | null {
+  try {
+    return decodeClientComputerDelegation(value);
+  } catch {
+    return null;
+  }
+}
+
+function readComputerDelegation(value: unknown): Record<string, ClientComputerDelegation> {
+  const delegation: Record<string, ClientComputerDelegation> = {};
+  if (!isDynamicRecord(value)) return delegation;
+  for (const [serverId, entry] of Object.entries(value)) {
+    const read = readDelegation(entry);
+    if (read) delegation[serverId] = read;
+  }
+  return delegation;
 }
 
 function readComputerId(value: unknown): string | null {
@@ -99,6 +120,7 @@ export function emptyStoredRemoteServers(): StoredRemoteServers {
     serverNotifications: {},
     browserEgressServerIds: [],
     computerSharing: {},
+    computerDelegation: {},
     computerId: null,
     computerName: null,
     unreadableServers: [],
@@ -138,6 +160,7 @@ export function readStoredRemoteServers(value: unknown): StoredRemoteServers | n
       ? value.browserEgressServerIds.filter(isString)
       : [],
     computerSharing: readComputerSharing(value.computerSharing),
+    computerDelegation: readComputerDelegation(value.computerDelegation),
     computerId: readComputerId(value.computerId),
     computerName: readComputerName(value.computerName),
     unreadableServers,
@@ -154,6 +177,7 @@ export function serializeStoredRemoteServers(state: StoredRemoteServers): {
   serverNotifications: Record<string, StoredServerNotifications>;
   browserEgressServerIds: string[];
   computerSharing: Record<string, ClientComputerAccess>;
+  computerDelegation?: Record<string, ClientComputerDelegation>;
   computerId?: string;
   computerName?: string;
 } {
@@ -186,6 +210,7 @@ export function serializeStoredRemoteServers(state: StoredRemoteServers): {
     serverNotifications: state.serverNotifications,
     browserEgressServerIds: state.browserEgressServerIds,
     computerSharing: state.computerSharing,
+    ...(Object.keys(state.computerDelegation).length ? { computerDelegation: state.computerDelegation } : {}),
     ...(state.computerId === null ? {} : { computerId: state.computerId }),
     ...(state.computerName === null ? {} : { computerName: state.computerName }),
   };

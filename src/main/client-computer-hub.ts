@@ -11,11 +11,16 @@ import {
   type ClientComputerPresence,
   type ClientComputerResult,
   clientComputerAgentColor,
+  clientComputerDelegates,
   clientComputerNeedsComputerUse,
   clientComputerWaitMs,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { Effect } from "effect";
-import { type ClientComputer, ClientComputerFailed } from "../backend/agent/client-computer-tools";
+import {
+  type ClientComputer,
+  ClientComputerFailed,
+  type DelegatedClientComputer,
+} from "../backend/agent/client-computer-tools";
 
 type Deliver = (memberId: string, sessionId: string, event: ClientComputerEvent) => boolean;
 
@@ -52,6 +57,7 @@ export class ClientComputerHub implements ClientComputer {
   readonly #deliver = new Set<Deliver>();
   readonly #timing: ClientComputerHubTiming;
   readonly #agentColor: (agentId: string) => string | null;
+  readonly #agentAccess: (memberId: string, agentId: string) => boolean;
   #order = 0;
 
   constructor(
@@ -61,9 +67,11 @@ export class ClientComputerHub implements ClientComputer {
       waitMs: clientComputerWaitMs,
     },
     agentColor: (agentId: string) => string | null = () => null,
+    agentAccess: (memberId: string, agentId: string) => boolean = () => false,
   ) {
     this.#timing = timing;
     this.#agentColor = agentColor;
+    this.#agentAccess = agentAccess;
   }
 
   setPresence(memberId: string, sessionId: string, presence: ClientComputerPresence): void {
@@ -126,15 +134,27 @@ export class ClientComputerHub implements ClientComputer {
     return this.#sessions(memberId).map(({ presence }) => presence.computer);
   }
 
+  delegatedComputers(agentId: string): DelegatedClientComputer[] {
+    const members = new Set([...this.#presence.values()].map((presence) => presence.memberId));
+    return [...members].flatMap((memberId) =>
+      this.#sessions(memberId)
+        .filter(({ presence }) => this.#delegates(presence, agentId))
+        .map(({ presence }) => ({ memberId, computer: presence.computer })),
+    );
+  }
+
   call(
     memberId: string,
     computerId: string,
     agent: { id: string; name: string },
     command: ClientComputerCommand,
+    delegated = false,
   ): Effect.Effect<ClientComputerResult, ClientComputerFailed> {
     return Effect.suspend(() => {
       const current = this.#sessions(memberId).find(({ presence }) => presence.computer.id === computerId);
       if (!current) return Effect.fail(new ClientComputerFailed({ code: "not-shared", message: "" }));
+      if (delegated && !this.#delegates(current.presence, agent.id))
+        return Effect.fail(new ClientComputerFailed({ code: "not-shared", message: "" }));
       if (clientComputerNeedsComputerUse(command) && current.presence.computer.computerUse !== true)
         return Effect.fail(new ClientComputerFailed({ code: "not-shared", message: "" }));
       const event: ClientComputerCommandEvent = {
@@ -144,6 +164,7 @@ export class ClientComputerHub implements ClientComputer {
         agentName: agent.name.slice(0, CLIENT_COMPUTER_LIMITS.agentName),
         agentColor: clientComputerAgentColor(this.#agentColor(agent.id)),
         command,
+        ...(delegated ? { delegated: true as const } : {}),
       };
       const { sessionId } = current;
       return Effect.callback<ClientComputerAnswer>((resume) => {
@@ -214,6 +235,12 @@ export class ClientComputerHub implements ClientComputer {
   #renamed(sessionId: string, memberId: string, name: string): void {
     const presence = this.#presence.get(sessionId);
     if (presence?.memberId === memberId) presence.computer = { ...presence.computer, name };
+  }
+
+  #delegates(presence: Presence, agentId: string): boolean {
+    return (
+      clientComputerDelegates(presence.computer.delegation, agentId) && this.#agentAccess(presence.memberId, agentId)
+    );
   }
 
   #sessions(memberId: string): { sessionId: string; presence: Presence }[] {

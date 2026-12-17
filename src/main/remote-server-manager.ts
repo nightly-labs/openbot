@@ -115,8 +115,10 @@ import {
 import { CHAT_COLORS_CAPABILITY, CHAT_COLORS_ROUTES } from "@openbot/contracts/team-protocol/chat-colors-v1";
 import {
   CLIENT_COMPUTER_CAPABILITY,
+  CLIENT_COMPUTER_DELEGATION_CAPABILITY,
   CLIENT_COMPUTER_LIMITS,
   type ClientComputerAccess,
+  type ClientComputerDelegation,
   type ClientComputerEvent,
   clientComputerName,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
@@ -1217,7 +1219,14 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     if (serverId === LOCAL_SERVER_ID || !this.#store.find(serverId)) return null;
     if (!this.supportsCapability(serverId, CLIENT_COMPUTER_CAPABILITY)) return null;
     const access = this.#store.computerSharing(serverId);
-    return { sharing: access !== null, access: access ?? "ask", name: this.computerName() };
+    const delegationAvailable = this.supportsCapability(serverId, CLIENT_COMPUTER_DELEGATION_CAPABILITY);
+    return {
+      sharing: access !== null,
+      access: access ?? "ask",
+      name: this.computerName(),
+      delegationAvailable,
+      delegation: delegationAvailable ? this.#store.computerDelegation(serverId) : null,
+    };
   }
 
   computerId(): string {
@@ -1251,6 +1260,11 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     return this.computerAccess(serverId)?.sharing ? this.#store.computerSharing(serverId) : null;
   }
 
+  computerSharingDelegation(serverId: string): ClientComputerDelegation | null {
+    const setting = this.computerAccess(serverId);
+    return setting?.sharing ? setting.delegation : null;
+  }
+
   readonly setComputerAccess = Effect.fn("RemoteManager.setComputerAccess")(
     function* (
       this: RemoteServerManager,
@@ -1259,7 +1273,9 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     ): Effect.fn.Return<void, RemoteWorkflowError, RemoteRequest> {
       if (this.computerAccess(serverId) === null)
         return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.team.clientComputerUnsupported")) });
-      yield* this.#store.setComputerSharing(serverId, setting.sharing ? setting.access : null);
+      const delegation =
+        setting.sharing && this.computerAccess(serverId)?.delegationAvailable ? setting.delegation : null;
+      yield* this.#store.setComputerSharing(serverId, setting.sharing ? setting.access : null, delegation);
       if (setting.name !== this.computerName()) yield* this.renameComputer(setting.name);
       this.#emitChanged();
     },

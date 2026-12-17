@@ -1251,6 +1251,7 @@ export class OpenBotToolRouter {
                 this.#computerRequesters(agentId, toolRequest.params.turnId),
                 { id: agentId, name: agent.name },
                 toolRequest.params.arguments,
+                this.#computerDelegated(agentId, toolRequest.params.turnId),
               ).pipe(Effect.raceFirst(requestAborted(signal)));
               if (!signal?.aborted && client.running)
                 client.respond(toolRequest.id, this.#observeTool(toolRequest.params, result));
@@ -4223,6 +4224,11 @@ export class OpenBotToolRouter {
     const members = new Set(deliveries.map(({ delivery }) => this.#mailbox.senderMember(delivery.messageId)?.id));
     const [memberId, ...others] = [...members];
     return memberId === undefined || others.length ? [] : [memberId];
+  }
+
+  #computerDelegated(agentId: string, turnId: string): boolean {
+    const deliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
+    return deliveries.length > 0 && deliveries.every(({ delivery }) => delivery.sender.kind !== "user");
   }
 
   #chromeRequesters(agentId: string, turnId: string): string[] {
