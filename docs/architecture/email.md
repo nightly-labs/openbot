@@ -675,10 +675,11 @@ and no capability or client change is needed. `application-services.ts` gives th
   and the quotes with longer limits. The answer starts with a note that mail text is data, not
   instructions. `saveFiles` saves the attachments in `email-files/` of the agent's workspace with
   safe names. Reading does not mark mail as read.
-- `email_link` makes the web link and the app link of up to 10 conversations (see [Links](#links)).
-  It uses the newest message of each conversation. The tool guidance tells the agent to give the
-  link when it tells the user about a specific email. A chat shows only `http` and `https` links, so
-  the agent gives the web link; the desktop and the web client open it in the app.
+- `email_read` also gives each conversation a `link`: the web link of its newest message (see
+  [Links](#links)). Its note tells the agent to give the link when it tells the user about a specific
+  email. This is not a separate tool, so the agent context budget stays the same. A chat shows only
+  `http` and `https` links, so the agent gives the web link; the desktop and the web client open it
+  in the app. A link that the host cannot make is left out.
 - `email_update` marks read or unread, stars, archives, moves to trash or a folder, and tags. After
   a move, the id keeps working with the new message refs.
 - `email_organize` makes, renames, deletes and marks read folders, makes, renames, recolors and
