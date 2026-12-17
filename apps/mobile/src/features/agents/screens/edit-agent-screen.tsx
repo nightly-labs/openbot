@@ -353,7 +353,7 @@ function AgentForm({
 
   async function keepCurrentRuntime(): Promise<void> {
     const { provider: current, model: currentModel, reasoningEffort: currentEffort } = agent;
-    if (!queued || !current || !currentModel || !currentEffort || !available || pending.current) return;
+    if (!queued || !current || !currentModel || !available || pending.current) return;
     pending.current = true;
     setSaving(true);
     clear();
@@ -364,7 +364,7 @@ function AgentForm({
           agentId: agent.id,
           provider: current,
           model: currentModel,
-          reasoningEffort: currentEffort,
+          ...(currentEffort ? { reasoningEffort: currentEffort } : {}),
           ...(hostAccounts ? { providerAccountId: currentAccount } : {}),
         },
         agent.serverId,
