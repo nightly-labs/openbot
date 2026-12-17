@@ -2,6 +2,14 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.mcpConsentAllowOnce": "Zezwól raz",
+  "status.agent.mcpConsentAllowOnceDetail": "Zezwól na to żądanie od {name}.",
+  "status.agent.mcpConsentAllowAlways": "Zawsze zezwalaj",
+  "status.agent.mcpConsentAllowAlwaysDetail": "Zapamiętaj ten dostęp dla przyszłych żądań od {name}.",
+  "status.agent.mcpConsentAllowAlwaysToolDetail":
+    "Nie pytaj więcej o to narzędzie. Inne narzędzia {name} mogą nadal pytać.",
+  "status.agent.mcpConsentDecline": "Nie zezwalaj",
+  "status.agent.mcpConsentDeclineDetail": "Dostęp pozostaje zablokowany.",
   "status.agent.mcpToolApproval": "Użyj aplikacji {app}: {tool}",
   "status.agent.claudeWriteOutside":
     "Zapis {path} poza obszarem roboczym agenta, folderem współdzielonym i folderami tymczasowymi.",
