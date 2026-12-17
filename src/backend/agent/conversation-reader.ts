@@ -174,6 +174,13 @@ export class ConversationReader {
     });
   }, Effect.uninterruptible);
 
+  keepTurnRead(agentId: string, threadId: string, turnId: string): void {
+    const members = this.#reads.markTurnRead(threadId, turnId);
+    if (members.length === 0) return;
+    const revision = this.#store.database.readConversationRevision(agentId, threadId);
+    for (const memberId of members) this.#hooks.emit({ type: "conversation-invalidated", agentId, revision }, memberId);
+  }
+
   readonly markUnread = Effect.fn("ConversationReader.markUnread")(function* (
     this: ConversationReader,
     agentId: string,

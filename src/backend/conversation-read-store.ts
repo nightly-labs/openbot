@@ -150,6 +150,50 @@ export class ConversationReadStore {
     return this.#withSupportedCursor(threadId, this.#stateFromDatabase(threadId, nextThroughMessageId), options);
   }
 
+  markTurnRead(threadId: string, turnId: string): string[] {
+    const members = this.database.connection
+      .prepare("SELECT member_id, through_message_id FROM projection_thread_reads WHERE thread_id = ?")
+      .all(threadId);
+    if (!Array.isArray(members)) throw new Error("The conversation read states are malformed.");
+    const moved: string[] = [];
+    for (const row of members) {
+      if (!isDynamicRecord(row) || !isString(row.member_id))
+        throw new Error("The conversation read state is malformed.");
+      const cursor = row.through_message_id;
+      if (cursor !== null && !isString(cursor)) throw new Error("The conversation read cursor is malformed.");
+      const boundaryKey = cursor === null ? undefined : this.#messageOrderKey(threadId, cursor);
+      if (cursor !== null && !boundaryKey) continue;
+      const lastOfTurn = this.#lastUnreadOfOnlyTurn(threadId, turnId, boundaryKey);
+      if (!lastOfTurn) continue;
+      this.#saveCursor(threadId, row.member_id, lastOfTurn, "marked");
+      moved.push(row.member_id);
+    }
+    return moved;
+  }
+
+  #lastUnreadOfOnlyTurn(threadId: string, turnId: string, boundaryKey: MessageOrderKey | undefined): string | null {
+    const afterBoundary = boundaryKey ? `AND (${ORDER_KEY_COLUMNS}) > (?, ?, ?, ?, ?, ?, ?)` : "";
+    const parameters = boundaryKey ? [threadId, ...boundaryKey] : [threadId];
+    const otherTurn = cachedStatement(
+      this.database.connection,
+      `SELECT 1 FROM projection_thread_messages
+       WHERE thread_id = ? ${afterBoundary} AND ${UNREAD_FILTER} AND turn_id IS NOT ?
+       LIMIT 1`,
+    ).get(...parameters, turnId);
+    if (otherTurn !== undefined) return null;
+    const last = cachedStatement(
+      this.database.connection,
+      `SELECT message_id FROM projection_thread_messages
+       WHERE thread_id = ? ${afterBoundary} AND ${UNREAD_FILTER}
+       ORDER BY ${ORDER_KEY_DESC} LIMIT 1`,
+    ).get(...parameters);
+    if (last === undefined) return null;
+    if (!isDynamicRecord(last) || !isString(last.message_id)) {
+      throw new Error("The latest unread conversation message is malformed.");
+    }
+    return last.message_id;
+  }
+
   markUnread(memberId: string, snapshot: ConversationSnapshot): ConversationReadState {
     if (!snapshot.threadId) return emptyReadState();
     this.#saveCursor(snapshot.threadId, memberId, null, "marked");

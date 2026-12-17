@@ -378,6 +378,7 @@ export interface TurnHooks {
     counts: boolean,
     memoryCommitted: boolean,
   ): Effect.Effect<void>;
+  keepTeammateTurnRead(agentId: string, threadId: string, turnId: string): void;
   turnStopped(agentId: string, taskId: string | null, turnId: string): boolean;
   newChatRequested(agentId: string): boolean;
   hasOpenWait(agentId: string, deliveryIds: readonly string[]): boolean;
@@ -1138,6 +1139,18 @@ export class TurnLifecycle {
     );
     const first = origins[0] ?? null;
     return first !== null && origins.every((origin) => origin?.delivery.id === first.delivery.id) ? first : null;
+  }
+
+  #onlyTeammatesAsked(agentId: string, deliveries: readonly DeliveryContext[]): boolean {
+    return (
+      deliveries.length > 0 &&
+      deliveries.every(
+        ({ delivery }) =>
+          delivery.sender.kind === "agent" &&
+          delivery.sender.agentId !== agentId &&
+          this.#mailbox.userRequestOfReply(agentId, delivery.messageId) === null,
+      )
+    );
   }
 
   #answersUser(agentId: string, outcome: string, deliveries: readonly DeliveryContext[]): boolean {
@@ -4148,6 +4161,19 @@ export class TurnLifecycle {
         } catch (error) {
           this.#hooks.emitError("delivery_reconciliation_pending", error, agentId);
           this.#mailboxSync.retryDeliveryReconciliation(agentId);
+        }
+      }
+      if (
+        outcome === "completed" &&
+        ownLane &&
+        !routineSession &&
+        publicThreadId === this.#store.get(agentId)?.threadId &&
+        this.#onlyTeammatesAsked(agentId, deliveries)
+      ) {
+        try {
+          this.#hooks.keepTeammateTurnRead(agentId, publicThreadId, turnId);
+        } catch (error) {
+          logger.warn("A teammate's turn could not keep the chat read.", { error });
         }
       }
       const answersUser =
