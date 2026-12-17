@@ -4,6 +4,7 @@ import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contract
 import { Effect } from "effect";
 import { AuthService, AuthServiceError, analyticsRegionDefault, readAnalyticsAnswer } from "../src/server/auth-service";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
+import { setReplicaRoute } from "../src/server/observed-d1";
 import { sqliteD1 } from "./sqlite-d1";
 
 const SOURCE_IP = "127.0.0.1";
@@ -11,8 +12,45 @@ const databasePath = process.argv[2];
 if (!databasePath) throw new Error("Pass the database path.");
 const database = new DatabaseSync(databasePath);
 database.exec("PRAGMA foreign_keys = ON");
+let laggingReplica = false;
+const primaryQueries: string[] = [];
+const primary = sqliteD1(database, async (query) => {
+  primaryQueries.push(query.replace(/\s+/gu, " ").trim());
+});
+const replicaBase = sqliteD1(database);
+const emptyResult = <T>(): D1Result<T> => ({
+  success: true,
+  results: [],
+  meta: { changes: 0, duration: 0, last_row_id: 0, changed_db: false, size_after: 0, rows_read: 0, rows_written: 0 },
+});
+function laggingStatement(source: D1PreparedStatement): D1PreparedStatement {
+  return {
+    bind: (...values: unknown[]) => laggingStatement(source.bind(...values)),
+    first: async <T>(column?: string) => (laggingReplica ? null : column ? source.first<T>(column) : source.first<T>()),
+    all: async <T>() => (laggingReplica ? emptyResult<T>() : source.all<T>()),
+    run: async <T>() => source.run<T>(),
+    raw: () => {
+      throw new Error("Unused raw");
+    },
+  };
+}
+const replica: D1Database = {
+  prepare: (query) => laggingStatement(replicaBase.prepare(query)),
+  batch: (statements) => replicaBase.batch(statements),
+  exec: (query) => replicaBase.exec(query),
+  withSession: (constraint) => {
+    const session = replicaBase.withSession(constraint);
+    return {
+      prepare: (query) => laggingStatement(session.prepare(query)),
+      batch: (statements) => session.batch(statements),
+      getBookmark: () => session.getBookmark(),
+    };
+  },
+  dump: () => replicaBase.dump(),
+};
+setReplicaRoute(primary, replica);
 const service = new AuthService({
-  repository: new D1AuthRepository(sqliteD1(database)),
+  repository: new D1AuthRepository(primary),
   delivery: null,
   exposeDevelopmentCode: true,
 });
@@ -62,6 +100,11 @@ function route(request: IncomingMessage, body: DynamicRecord) {
       edgeCountry = isString(body.country) ? body.country : null;
       return { status: 204 };
     }
+    if (key === "POST /test/lagging-replica") {
+      laggingReplica = body.lagging === true;
+      return { status: 204 };
+    }
+    if (key === "GET /test/primary-queries") return { status: 200, body: primaryQueries };
     if (key === "POST /test/region-rule") {
       const country = isString(body.country) ? body.country : null;
       return { status: 200, body: { onByDefault: analyticsRegionDefault(edgeRequest(url, country), body) } };

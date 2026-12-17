@@ -423,10 +423,16 @@ import {
 import {
   decodeScreenAskReplies,
   decodeScreenAskSnapshot,
-  decodeScreenAskStatus,
   decodeScreenAskTarget,
   decodeScreenChat,
 } from "./screen-ask-decoding";
+import {
+  decodeGlobalShortcutStatus,
+  decodeSelectionChange,
+  decodeSelectionMeterActive,
+  decodeSelectionPopup,
+  decodeSelectionSpeech,
+} from "./shortcut-decoding";
 import {
   decodeAgentInstallation,
   decodeAgentPublicationPreview,
@@ -989,9 +995,21 @@ const openbotApi: OpenBotDesktopApi = {
     setFrame: decodeVoid,
     shown: decodeBrowserDockShown,
   }),
+  selectionSpeech: bridgeGroup(IPC_ENDPOINTS.selectionSpeech, {
+    configure: decodeGlobalShortcutStatus,
+    popupReady: decodeVoid,
+    popup: decodeSelectionPopup,
+    popupAction: decodeVoid,
+    openSettings: decodeVoid,
+    controls: decodeSelectionChange,
+    publishLevel: decodeSelectionMeterActive,
+    speak: (value) => (value === null ? null : decodeSpeechAudio(value)),
+    reading: decodeSelectionSpeech,
+    finish: decodeVoid,
+  }),
   screenAsk: bridgeGroup(IPC_ENDPOINTS.screenAsk, {
-    configure: decodeScreenAskStatus,
-    previewShortcut: decodeScreenAskStatus,
+    configure: decodeGlobalShortcutStatus,
+    previewShortcut: decodeGlobalShortcutStatus,
     open: decodeVoid,
     takeSnapshot: decodeScreenAskSnapshot,
     ready: decodeVoid,
@@ -1706,6 +1724,7 @@ const openbotApi: OpenBotDesktopApi = {
       createRoutine: decodeRoutine,
       updateRoutine: decodeRoutine,
       deleteRoutine: decodeVoid,
+      stopRoutineRun: decodeVoid,
       testRoutine: decodeRoutineRun,
       listRoutineRuns: decodeRoutineRuns,
       automationRunCommand: decodeAutomationRunCommand,

@@ -2153,6 +2153,7 @@ export function createRemoteTeamPeer(
                     sideRoute.response(pending.path, status, body, {
                       historyExtent: true,
                       channelAttention: true,
+                      routineCards: true,
                       agentTaskUiBlocks: true,
                       promptMultiSelect: true,
                       channelIsolation: true,
@@ -2231,7 +2232,12 @@ export function createRemoteTeamPeer(
         return;
       }
       const channel = yield* peerDecode(() =>
-        optionalTeamEvent(frame.payload, { agentTaskUiBlocks: true, promptMultiSelect: true, deltaItemType: true }),
+        optionalTeamEvent(frame.payload, {
+          routineCards: true,
+          agentTaskUiBlocks: true,
+          promptMultiSelect: true,
+          deltaItemType: true,
+        }),
       );
       const decoded = channel
         ? { status: "known" as const, event: optionalTeamEventToCurrent(channel) }

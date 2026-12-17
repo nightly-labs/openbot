@@ -1,4 +1,5 @@
 import type { AgentTaskReadState, AgentTasksSnapshot } from "@openbot/contracts/ipc";
+import { isAgentTaskListed } from "@openbot/team-client/agent-tasks";
 import { useQuery } from "@tanstack/react-query";
 import type { Href } from "expo-router";
 import { useCallback, useMemo } from "react";
@@ -48,9 +49,9 @@ export function useAgentOpenThread(
     (snapshot: AgentTasksSnapshot) => {
       if (threadId !== null) return snapshot.tasks.find((task) => task.threadId === threadId)?.id ?? null;
       const newest = snapshot.tasks
-        .filter((task) => unreadTaskIds.includes(task.id))
+        .filter((task) => isAgentTaskListed(task) && unreadTaskIds.includes(task.id))
         .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0];
-      return newest?.id ?? unreadTaskIds[0] ?? null;
+      return newest?.id ?? unreadTaskIds.find((id) => !snapshot.tasks.some((task) => task.id === id)) ?? null;
     },
     [threadId, unreadTaskIds],
   );

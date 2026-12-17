@@ -80,6 +80,7 @@ export interface BrowserHostTab {
   unsentText?: boolean;
   lastUsedAt: number;
   lastToolChat?: { threadId: string; at: number } | undefined;
+  activeToolTurns?: Map<string, string>;
   focusOnVisible: boolean;
   focusOnCommit?: boolean | undefined;
   focusedAtPageClose?: boolean | undefined;

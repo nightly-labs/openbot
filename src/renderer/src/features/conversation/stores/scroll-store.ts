@@ -1,6 +1,7 @@
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import type { AgentMessage } from "@openbot/ui/data";
 import type { RoutineRunToggleMarkerModel } from "@openbot/ui/features/conversation/ChatActionMarker";
+import { groupRoutineCards } from "@openbot/ui/features/conversation/chat-grouping";
 import {
   calculateChatScrollMargin,
   chatHistoryBoundaryReached,
@@ -89,7 +90,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   const [showScrollToLatest, setShowScrollToLatest] = createSignal(false);
   const [latestScrollAt, setLatestScrollAt] = createSignal<number | null>(null);
   const [atHistoryBoundary, setAtHistoryBoundary] = createSignal(false);
-  const [unreadDividerVisible, setUnreadDividerVisible] = createSignal(false);
+  const [unreadDividerVisible, setUnreadDividerVisible] = createSignal<boolean>();
   const [newMessageCount, setNewMessageCount] = createSignal(0);
   const [usedPageIds, setUsedPageIds] = createSignal<ReadonlySet<string>>(new Set());
   let unreadVisibilityFrame: number | undefined;
@@ -317,14 +318,13 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     return deps.props.messages.slice(start).find((message) => drawn.has(message.id))?.id ?? null;
   });
   const timelineMessages = createMemo(() => {
-    const group = (messages: readonly AgentMessage[]) =>
-      groupSkillInstallMarkers(
-        groupRoutineRunMarkers(
-          groupAgentMessageMarkers(messages, unreadBoundaryMessageId()),
-          unreadBoundaryMessageId(),
-        ),
-        unreadBoundaryMessageId(),
-      );
+    const boundaryId = unreadBoundaryMessageId();
+    const group = (messages: readonly AgentMessage[]) => {
+      const cards = groupRoutineCards(messages, boundaryId);
+      const agentMessages = groupAgentMessageMarkers(cards, boundaryId);
+      const routines = groupRoutineRunMarkers(agentMessages, boundaryId);
+      return groupSkillInstallMarkers(routines, boundaryId);
+    };
     const state = deps.props.contextState;
     const startedAt =
       state?.agentId === deps.props.agent?.id && state?.threadId === deps.props.agent?.threadId
@@ -345,6 +345,9 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     timelineMessages().forEach((message, index) => {
       indexes.set(message.id, index);
       indexes.set(rowKey(message), index);
+      if (message.actionMarker?.kind === "routine-run-cards") {
+        for (const run of message.actionMarker.runs) indexes.set(run.id, index);
+      }
     });
     return indexes;
   });
@@ -495,20 +498,21 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   }
 
   function updateUnreadDividerVisibility(): void {
+    if (deps.sticky.getCurrentUnreadCount() === 0) {
+      setUnreadDividerVisible(undefined);
+      return;
+    }
     const scrollElement = deps.elements.scrollElement();
     const unreadMessagesDivider = deps.elements.unreadMessagesDivider();
     setUnreadDividerVisible(
       Boolean(
-        deps.sticky.getCurrentUnreadCount() > 0 &&
-          scrollElement &&
-          unreadMessagesDivider &&
-          unreadMessagesDividerIsVisible(scrollElement, unreadMessagesDivider),
+        scrollElement && unreadMessagesDivider && unreadMessagesDividerIsVisible(scrollElement, unreadMessagesDivider),
       ),
     );
   }
 
   function scheduleUnreadDividerVisibilityUpdate(): void {
-    if (unreadVisibilityFrame !== undefined) cancelAnimationFrame(unreadVisibilityFrame);
+    if (unreadVisibilityFrame !== undefined) return;
     unreadVisibilityFrame = requestAnimationFrame(() => {
       unreadVisibilityFrame = undefined;
       updateUnreadDividerVisibility();

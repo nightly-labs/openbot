@@ -1,3 +1,0 @@
-### Fixed
-
-- When Gmail, Google Calendar, Drive, Docs or another Google Workspace app that you signed in to in OpenBot asks for your approval before an action, OpenBot now shows the approval in the chat or thread of the agent that asked. Before, the action failed with "This action requires user confirmation, which this client does not support". This works for every provider. In a chat-app conversation nobody can answer the approval, so the agent gets a plain message. With a Codex agent, answer within about 30 seconds: Codex can end its turn before that, and then the approval closes and the app does not do the action. On a joined server, the server must also be on this version.

@@ -126,6 +126,12 @@ export const messages = {
   "routine.history.ranLate": "Eseguita in ritardo alle {time}",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Non è stato possibile caricare le richieste del webhook.",
+  "routine.card.running": { one: "{count} routine in esecuzione", other: "{count} routine in esecuzione" },
+  "routine.card.ran": { one: "{count} routine eseguita", other: "{count} routine eseguite" },
+  "routine.card.settings": "Impostazioni routine",
+  "routine.card.stopped": { one: "{count} interrotta", other: "{count} interrotte" },
+  "routine.card.progressLabel": "Routine terminate",
+  "routine.card.actions": "Altre azioni su {name}",
   "routine.runStatus.queued": "Accodata",
   "routine.runStatus.running": "In corso",
   "routine.runStatus.needsAttention": "Serve attenzione",
@@ -358,6 +364,7 @@ export const messages = {
   "routine.settings.missedPolicy.runOnce": "Esegui una volta all’apertura di OpenBot",
 
   "routine.settings.runInThread": "Esegui in un thread separato",
+  "routine.settings.keepReportsInThread": "Conserva i report nel thread della routine",
   "routine.settings.runInSaveFailed": "La routine è salvata, ma la sua impostazione del thread separato no. Riprova.",
   "routine.settings.checkScript.label": "Script di controllo",
   "routine.settings.checkScript.help":

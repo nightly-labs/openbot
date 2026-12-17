@@ -26,6 +26,7 @@ export const messages = {
   "mobile.chat.routine.failed": "فشلت المهمة الدورية",
   "mobile.chat.routine.interrupted": "توقفت المهمة الدورية",
   "mobile.chat.routine.cancelled": "تم إلغاء المهمة الدورية",
+  "mobile.chat.routine.openThread": "فتح السلسلة",
   "mobile.chat.routine.created": "تم إنشاء مهمة دورية",
   "mobile.chat.routine.updated": "تم تحديث المهمة الدورية",
   "mobile.chat.routine.deleted": "تم حذف المهمة الدورية",

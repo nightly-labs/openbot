@@ -247,6 +247,10 @@ export class OpenBotDatabase {
     return this.#conversations.readActiveTurnId(agentId, threadId);
   }
 
+  readLatestMessageTimes(notAfter: string): Map<string, number> {
+    return this.#conversations.readLatestMessageTimes(notAfter);
+  }
+
   readRunningTurnIds(): Map<string, string[]> {
     return this.#conversations.readRunningTurnIds();
   }

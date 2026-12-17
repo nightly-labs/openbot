@@ -612,12 +612,15 @@ export class AuthService {
       onByDefault: boolean | null,
     ): Effect.fn.Return<AnalyticsSetting, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
-      const user = yield* this.authenticate(sessionToken);
+      const user = yield* this.authenticate(sessionToken, "replica");
       if (!user) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
-      if (onByDefault !== null) yield* dependencies.repository.recordUserAnalyticsRegion(user.id, onByDefault);
-      const analytics = yield* dependencies.repository.readUserAnalytics(user.id);
+      const analytics = yield* dependencies.repository.readUserAnalytics(user.id, "replica");
       if (!analytics) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
-      return analytics;
+      if (onByDefault === null || analytics.regionDefault === onByDefault) return analytics;
+      yield* dependencies.repository.recordUserAnalyticsRegion(user.id, onByDefault);
+      const updated = yield* dependencies.repository.readUserAnalytics(user.id);
+      if (!updated) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
+      return updated;
     },
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   ).bind(this);
