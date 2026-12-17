@@ -690,7 +690,8 @@ export class MobileChannelStore {
     if (options?.waitForRefresh && command.type === "send") await this.refreshHistory(serverId, result.id);
     else if (
       options?.waitForRefresh &&
-      (command.type === "resume" ||
+      (command.type === "stop" ||
+        command.type === "resume" ||
         command.type === "reassign" ||
         command.type === "cancel" ||
         command.type === "retry-now" ||

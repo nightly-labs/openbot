@@ -28,17 +28,19 @@ export function channelStoppedRuns(tasks: readonly ChannelTask[]) {
   return [...roots.values()].map((task) => ({ ...task, runAgentIds: channelRunAgentIds(tasks, task.rootTaskId) }));
 }
 
+export function channelTaskActive(task: ChannelTask | undefined): task is ChannelTask {
+  return task?.state === "queued" || task?.state === "running" || task?.state === "waiting";
+}
+
 export function channelActiveRuns(tasks: readonly ChannelTask[]): string[] {
   const byId = new Map(tasks.map((task) => [task.id, task]));
-  const active = (task: ChannelTask | undefined) =>
-    task?.state === "queued" || task?.state === "running" || task?.state === "waiting";
   const activeParent = (task: ChannelTask) => {
     const parent = task.parentTaskId ? byId.get(task.parentTaskId) : undefined;
-    return active(parent) ? parent : undefined;
+    return channelTaskActive(parent) ? parent : undefined;
   };
   const runs = new Set<string>();
   for (const task of tasks) {
-    if (!active(task)) continue;
+    if (!channelTaskActive(task)) continue;
     let top = task;
     for (let parent = activeParent(top); parent; parent = activeParent(top)) top = parent;
     runs.add(top.id);

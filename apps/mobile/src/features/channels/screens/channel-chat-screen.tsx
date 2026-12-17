@@ -1,4 +1,4 @@
-import type { ChannelTask, ChannelTaskWait, RespondToPromptInput } from "@openbot/contracts/ipc";
+import type { ChannelTaskWait, RespondToPromptInput } from "@openbot/contracts/ipc";
 import { channelLimitWaits } from "@openbot/team-client/channel-limit-waits";
 import { useQuery } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
@@ -40,8 +40,6 @@ import {
   channelTasksNeedingAction,
 } from "../model/channel-task-actions";
 import { firstUnreadChannelMessageId } from "../model/channel-unread";
-
-const NO_TASKS: readonly ChannelTask[] = [];
 
 export function ChannelChatScreen() {
   const { channelId, serverId, questionAgentId } = useLocalSearchParams<{
@@ -100,10 +98,7 @@ function ChannelChat({
     [serverAgents, channel?.members],
   );
   const stoppedRuns = useMemo(() => (archived ? [] : channelStoppedRuns(page?.tasks ?? [])), [archived, page?.tasks]);
-  const activeRuns = useMemo(
-    () => (archived ? [] : channelActiveRuns(page?.tasks ?? NO_TASKS)),
-    [archived, page?.tasks],
-  );
+  const activeRuns = useMemo(() => (archived ? [] : channelActiveRuns(page?.tasks ?? [])), [archived, page?.tasks]);
   const {
     pending: taskPending,
     historyPending,
@@ -115,7 +110,7 @@ function ChannelChat({
     channelId,
     online,
     archived: channel?.archived,
-    tasks: page?.tasks ?? NO_TASKS,
+    tasks: stoppedRuns,
   });
   const stopWork = useMemo(
     () =>
