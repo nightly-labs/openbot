@@ -591,6 +591,7 @@ export const messages = {
   "mobile.chat.approval.report.send": "שליחה לצוות OpenBot",
   "mobile.chat.approval.report.phoneAdds": "הטלפון הזה מוסיף לדיווח:",
   "mobile.chat.approval.allow": "אישור",
+  "mobile.chat.approval.allowForRequest": "אישור לבקשה הזו",
   "mobile.chat.approval.deny": "דחייה",
   "mobile.chat.approval.reconnect": "יש להתחבר אל {server} כדי להשיב לבקשה הזו.",
   "mobile.chat.approval.sendFailed": "לא ניתן לשלוח את ההחלטה שלך. יש לנסות שוב.",

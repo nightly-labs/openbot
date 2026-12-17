@@ -7,6 +7,7 @@ import {
   type RespondToApprovalInput,
   type RespondToPromptInput,
 } from "@openbot/contracts/ipc";
+import { APPROVAL_REQUEST_SCOPE_CAPABILITY } from "@openbot/contracts/team-protocol/approval-request-scope-v1";
 import { withWholePromptText } from "@openbot/team-client/runtime-attention";
 import type { AgentMessage } from "@openbot/ui/data";
 import { createEffect, createMemo, createProjection, createSignal, mapArray } from "solid-js";
@@ -50,6 +51,14 @@ export function createWebConversationView(options: {
     return async () => {
       await workspace.approve({ requestId: item.requestId, decision: "accept" });
       await remoteAgentAdmin.update(agentPermissionUpdate(agent.id, "full"));
+      return true;
+    };
+  });
+  const allowForRequestApproval = createMemo(() => {
+    const item = approval();
+    if (!item || !workspace.state.capabilities.includes(APPROVAL_REQUEST_SCOPE_CAPABILITY)) return undefined;
+    return async () => {
+      await workspace.approve({ requestId: item.requestId, decision: "accept", scope: "request" });
       return true;
     };
   });
@@ -168,6 +177,7 @@ export function createWebConversationView(options: {
   return {
     approval,
     alwaysAllowApproval,
+    allowForRequestApproval,
     prompt,
     promptUiBlock,
     messages,

@@ -25,6 +25,7 @@ export const messages = {
   "prompt.approval.agentWorkspace": "סביבת העבודה של הסוכן",
   "prompt.approval.allow": "אישור",
   "prompt.approval.alwaysAllow": "אישור תמיד",
+  "prompt.approval.allowForRequest": "אישור לבקשה הזו",
   "prompt.approval.deny": "דחייה",
   "prompt.approval.cut":
     "הכרטיס מציג רק את תחילת הבקשה, ולכן אפשר רק לדחות. אם כפתור האישור לא יופיע בקרוב, יש לעדכן את OpenBot בשרת.",
