@@ -1545,7 +1545,7 @@ try {
         },
       });
       const cards = () => vaultEvents.filter((event) => event.type === "browser-takeover-requested").length;
-      const signIn = (turnId: string, loginId: string) =>
+      const signIn = (turnId: string, loginId?: string) =>
         runCauseEffect(
           vaultRegistry.surfaceBrowserTakeover(client, {
             id: nextRequest++,
@@ -1562,12 +1562,12 @@ try {
                 targets: [{ kind: "css", selector: "#password" }],
                 submission: "click",
                 submitTarget: { kind: "css", selector: "#submit" },
-                loginId,
+                ...(loginId === undefined ? {} : { loginId }),
               },
             },
           }),
         );
-      const settled = async (turnId: string, loginId: string) => {
+      const settled = async (turnId: string, loginId?: string) => {
         const before = cards();
         const call = signIn(turnId, loginId);
         let answered = false;
@@ -1601,10 +1601,20 @@ try {
       const failed = answerOf(await failedCall);
       assert.equal(failed.success, false, "the failed fill was reported as a success");
       assert.match(failed.next ?? "", /could not finish filling saved login openbot:a/u);
+      const { call: unnamedCall } = await settled("routine-unnamed-login");
+      assert.equal(cards(), 0, "a password card opened in a routine for a call without loginId");
+      const unnamed = answerOf(await unnamedCall);
+      assert.equal(unnamed.success, false, "the call without loginId was reported as a success");
+      assert.match(
+        unnamed.next ?? "",
+        /call list_logins and pass its loginId/u,
+        "the agent was not told to pass loginId",
+      );
+      assert.match(unnamed.next ?? "", /routine run/u, "the agent was not told that nobody answers in a routine");
       assert.equal(vaultRegistry.runtimeAttention().pendingBrowserTakeovers.length, 0, "the takeover stayed open");
       assert.equal(
         browserLog.filter((entry) => entry === "secret-cancelled").length,
-        cancelledBefore + 3,
+        cancelledBefore + 4,
         "the secure input lock of the tab was not released",
       );
       assert(!attention.some((entry) => entry.startsWith("needs:")), "the routine was marked as waiting for the user");

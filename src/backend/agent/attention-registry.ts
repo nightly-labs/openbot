@@ -647,6 +647,7 @@ interface PendingBrowserTakeover {
   submitting?: boolean;
   vaultLoginId?: string;
   vaultSkipped?: string;
+  savedLoginFits?: true;
   personCompleted?: true;
   memberCompleted?: true;
   personCancelled?: true;
@@ -2161,7 +2162,7 @@ export class AttentionRegistry {
               ),
             );
             this.#resolveBrowserTakeover(requestId, pending, "cancel");
-          } else if (getString(args, "loginId") && this.#routines.runsTurn(turnId)) {
+          } else if ((getString(args, "loginId") || pending.savedLoginFits) && this.#routines.runsTurn(turnId)) {
             pending.resolve(
               browserTakeoverError(
                 `${pending.vaultSkipped ?? "OpenBot did not fill a saved login: no password manager is connected."} ${ROUTINE_SAVED_LOGIN_NOT_FILLED}`,
@@ -3483,6 +3484,7 @@ export class AttentionRegistry {
     }
     const login = found.success;
     if (this.#takeovers.get(requestId) !== pending) return false;
+    if (!login.chosen && login.saved) pending.savedLoginFits = true;
     if (!login.chosen)
       return skip(
         "no-login-id",
