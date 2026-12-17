@@ -2178,6 +2178,12 @@ export class HostService extends EventEmitter<HostEvents> {
       );
   }
 
+  personRole(personId: string): TeamRole | null {
+    if (!this.#options.store.configured) return null;
+    const member = this.#options.store.getMember(personId);
+    return member && !member.disabled ? member.role : null;
+  }
+
   personCanAdminister(personId: string): boolean {
     if (!this.channelPersonIsRemote(personId)) return true;
     const member = this.#options.store.getMember(personId);
