@@ -32,23 +32,13 @@ export function scheduleWeekQuery(
   };
 }
 
-function firstScheduleWeeks(today: CalendarDay): { shown: CalendarDay; sides: CalendarDay[] } {
-  const shown = calendarWeekStart(today, SCHEDULE_WEEK_STARTS_ON);
-  return { shown, sides: [addCalendarDays(shown, -7), addCalendarDays(shown, 7)] };
-}
-
-export async function prefetchFirstScheduleWeeks(
+export async function prefetchFirstScheduleWeek(
   queryClient: QueryClient,
   queryScope: QueryScope,
   serverId: string,
   today: CalendarDay,
   load: LoadRoutineCalendar,
 ): Promise<void> {
-  const { shown, sides } = firstScheduleWeeks(today);
+  const shown = calendarWeekStart(today, SCHEDULE_WEEK_STARTS_ON);
   await queryClient.prefetchQuery(scheduleWeekQuery(queryScope, serverId, shown, load));
-  if (queryClient.getQueryState(scheduleWeekQuery(queryScope, serverId, shown, load).queryKey)?.status !== "success")
-    return;
-  await Promise.all(
-    sides.map((weekStart) => queryClient.prefetchQuery(scheduleWeekQuery(queryScope, serverId, weekStart, load))),
-  );
 }
