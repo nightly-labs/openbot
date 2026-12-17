@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: openbot-hub/xardas
-          ref: cb4825c6b627f38d13e1a95e4e5d5ee4abbaba52 # v1
+          ref: 67e75071225f5e85a1619c401f3d26c3935d8623 # v1
           token: ${{ secrets.XARDAS_READ_TOKEN }}
           path: .xardas
           persist-credentials: false
@@ -40,5 +40,4 @@ jobs:
           dry-run: ${{ inputs.dry-run }}
           until: ${{ inputs.until }}
           limit: ${{ inputs.limit }}
-          close-min-confidence: "0.75"
-          label-min-confidence: "0.6"
+          close-min-confidence: "0"
