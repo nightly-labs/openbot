@@ -862,6 +862,7 @@ export interface MobileWorkspaceContextValue {
   canReadThreads: (serverId: string) => boolean;
   canReadThreadUnread: (serverId: string) => boolean;
   canAttachThreadFiles: (serverId: string) => boolean;
+  canReplyInThreads: (serverId: string) => boolean;
   canPinMessages: (serverId: string) => boolean;
   canAskSideQuestion: (serverId: string) => boolean;
   canBranchThreads: (serverId: string) => boolean;
@@ -914,7 +915,12 @@ export interface MobileWorkspaceContextValue {
   ) => Promise<AgentTask>;
   runQueuedMessageAsTask: (input: { agentId: string; deliveryId: string }, serverId: string) => Promise<AgentTask>;
   sendAgentTaskMessage: (
-    input: AgentTaskInput & { text: string; attachmentDraftIds?: string[]; clientMessageId: string },
+    input: AgentTaskInput & {
+      text: string;
+      attachmentDraftIds?: string[];
+      replyToMessageId?: string;
+      clientMessageId: string;
+    },
     serverId: string,
   ) => Promise<QueuedMessageReceipt>;
   controlAgentTask: (action: "stop" | "close" | "reopen", input: AgentTaskInput, serverId: string) => Promise<void>;
@@ -1018,6 +1024,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canReadThreads"
   | "canReadThreadUnread"
   | "canAttachThreadFiles"
+  | "canReplyInThreads"
   | "canPinMessages"
   | "canAskSideQuestion"
   | "canBranchThreads"
