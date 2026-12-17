@@ -780,6 +780,8 @@ import type {
   GeminiLiveStop,
   HostVoiceModel,
   HostVoiceModelChange,
+  MeetModelRequest,
+  MeetModelSettings,
   SetVoiceAudioInput,
   SpeechApiKeyInput,
   SpeechAudio,
@@ -1862,6 +1864,7 @@ export const IPC_ENDPOINTS = {
     getUsage: scopedRequest<string | undefined, AccountUsage>()("agent:get-usage"),
     listModels: scopedQuery<ClientAgentModelOption[]>()("agent:list-models"),
     listAgents: scopedQuery<ClientAgentSummary[]>()("agent:list"),
+    meetModelSettings: scopedRequest<MeetModelRequest, MeetModelSettings, "required">()("agent:meet-model-settings"),
     readAgentSessionSettings: scopedRequest<string, AgentSessionSettings>()("agent:session-settings:read"),
     setAgentSessionSetting: scopedRequest<SetAgentSessionSettingInput, AgentSessionSettings>()(
       "agent:session-settings:set",

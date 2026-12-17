@@ -1,5 +1,6 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { ContextMenu, Input, SlidingTabs, X } from "@openbot/ui";
+import { sourceTextValues } from "@openbot/i18n";
+import { Archive, ContextMenu, Input, SlidingTabs, X } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, flush, onSettled, Show } from "solid-js";
@@ -52,7 +53,15 @@ function ThreadTab(props: {
   onRename: () => void;
   renaming: boolean;
 }) {
-  const { t } = useText();
+  const { t, format } = useText();
+  const tabTitle = () => {
+    const title = props.thread.title;
+    const time = sourceTextValues(title, "status.agent.meetThreadTitle")?.time;
+    if (!time) return title;
+    const date = new Date(`${time.replace(" ", "T")}Z`);
+    if (Number.isNaN(date.getTime())) return title;
+    return t("chat.meet.tab", { time: format.date(date, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) });
+  };
   const stop = (event: Event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -109,12 +118,17 @@ function ThreadTab(props: {
           <ThreadTabIcon
             status={props.thread.status}
             unread={props.thread.unread}
-            idle={() => props.icon?.(props.thread.id)}
+            idle={() =>
+              props.thread.kind === "archived" ? <Archive aria-hidden="true" /> : props.icon?.(props.thread.id)
+            }
           />
         </span>
         <X class="agent-threads-tab-x" />
       </span>
-      <ThreadTitle class="agent-threads-tab-title" title={props.thread.title} naming={props.thread.naming} />
+      <Show when={props.thread.kind === "archived"}>
+        <span class="sr-only">{t("conversation.threads.archived")}</span>
+      </Show>
+      <ThreadTitle class="agent-threads-tab-title" title={tabTitle()} naming={props.thread.naming} />
       <ThreadStatusText status={props.thread.status} unread={props.thread.unread} />
     </SlidingTabs.Trigger>
   );

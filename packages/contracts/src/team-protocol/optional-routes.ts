@@ -17,6 +17,7 @@ import { AGENT_IMPORT_CODECS } from "./agent-import-v1";
 import { AGENT_IMPORT_V2_CODECS } from "./agent-import-v2";
 import { AGENT_INSTALL_CODECS } from "./agent-install-v1";
 import { AGENT_INSTRUCTIONS_CODECS } from "./agent-instructions-v1";
+import { AGENT_MEET_MODEL_CODECS } from "./agent-meet-model-v1";
 import { AGENT_MEMORIES_CODECS } from "./agent-memories-v1";
 import { AGENT_MEMORY_LIMIT_CODECS } from "./agent-memory-limit-v1";
 import { AGENT_MEMORY_SOURCE_CODECS } from "./agent-memory-source-v1";
@@ -266,6 +267,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...CUSTOM_PROVIDER_MODEL_SETTINGS_CODECS,
   ...FEEDBACK_WITHDRAW_CODECS,
   ...CUSTOM_AGENTS_CODECS,
+  ...AGENT_MEET_MODEL_CODECS,
   ...AGENT_SESSION_SETTINGS_CODECS,
   ...ACP_REGISTRY_CODECS,
   ...HOST_ADMIN_CODECS,

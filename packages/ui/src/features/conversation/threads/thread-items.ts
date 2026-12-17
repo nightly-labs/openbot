@@ -24,6 +24,7 @@ export function sideThreadItem(
   };
   if (unread !== undefined) item.unread = unread;
   if (task.naming === true) item.naming = true;
+  if (task.liveMeeting) item.liveMeeting = true;
   return item;
 }
 
@@ -51,7 +52,7 @@ export function threadLists(input: ThreadListsInput): ThreadLists {
   for (const task of input.tasks) {
     if (input.hidden.has(task.id)) continue;
     const item = sideThreadItem(task, input.waitsFor(task), input.unread?.(task));
-    if (task.state !== "closed" || task.routineId) items.set(task.id, item);
+    items.set(task.id, task.state === "closed" && !task.routineId ? { ...item, kind: "archived" } : item);
     if (task.state === "closed") {
       if (isAgentTaskListed(task)) archived.push(item);
     } else {
