@@ -33,6 +33,7 @@ const namespace: DynamicToolNamespace = {
 const report: Report = { passed: false, calls: [], refusals: [] };
 const bridge = new LocalMcpBridge();
 const turns = new Map<string, string | null>();
+let lastSubagent: boolean | null = null;
 
 async function open(threadId: string, directory?: string): Promise<LocalMcpSession> {
   turns.set(threadId, null);
@@ -41,7 +42,10 @@ async function open(threadId: string, directory?: string): Promise<LocalMcpSessi
       threadId,
       [namespace],
       () => turns.get(threadId) ?? null,
-      (call) => Effect.succeed({ success: true, contentItems: [{ type: "inputText" as const, text: call.threadId }] }),
+      (call, _signal, _detachAfterMs, subagent) => {
+        lastSubagent = subagent;
+        return Effect.succeed({ success: true, contentItems: [{ type: "inputText" as const, text: call.threadId }] });
+      },
       directory,
     ),
   );
@@ -115,6 +119,16 @@ async function refused(session: LocalMcpSession): Promise<boolean> {
   } catch (error) {
     report.refusals?.push(String(error));
     return /unauthorized/.test(String(error));
+  }
+}
+
+async function unnamed(session: LocalMcpSession, caller?: string): Promise<boolean> {
+  try {
+    await whoami(session, caller);
+    return false;
+  } catch (error) {
+    report.refusals?.push(String(error));
+    return /did not name its session/.test(String(error));
   }
 }
 
@@ -194,6 +208,36 @@ try {
   joiner.close();
   for (const token of [firstToken, secondToken, thirdToken])
     assert.ok(await refused(withToken(slow, token)), "All tokens end with the last session in the directory.");
+
+  const rootOne = await open("thread-root-one", "/agents/children");
+  const rootTwo = await open("thread-root-two", "/agents/children");
+  turns.set("thread-root-one", "turn-root-one");
+  turns.set("thread-root-two", "turn-root-two");
+  assert.ok(await unnamed(rootTwo, "ses-child"), "A child session that OpenCode has not reported is refused.");
+  bridge.linkChildSession("ses-child", "thread-root-one");
+  assert.equal(await whoami(rootTwo, "ses-child"), "thread-root-one", "A child session's call reaches its root chat.");
+  assert.equal(lastSubagent, true, "A child session's call is a subagent call.");
+  bridge.linkChildSession("ses-grandchild", "thread-root-one");
+  assert.equal(await whoami(rootOne, "ses-grandchild"), "thread-root-one", "A nested child reaches its root chat.");
+  assert.equal(await whoami(rootOne, "thread-root-two"), "thread-root-two", "A chat's own session still wins.");
+  assert.equal(lastSubagent, false, "A chat's own call is not a subagent call.");
+  assert.ok(await unnamed(rootOne), "A call with no session is refused while two chats are busy.");
+  bridge.linkChildSession("ses-stray", "thread-elsewhere");
+  assert.ok(await unnamed(rootOne, "ses-stray"), "A child of a chat on another route is refused.");
+  bridge.linkChildSession("ses-child-two", "thread-root-two");
+  const recovered = await open("thread-root-two", "/agents/children");
+  rootTwo.close();
+  assert.equal(
+    await whoami(rootOne, "ses-child-two"),
+    "thread-root-two",
+    "A reopened chat keeps its child sessions when the old session closes.",
+  );
+  recovered.close();
+  const reopened = await open("thread-root-two", "/agents/children");
+  turns.set("thread-root-two", "turn-root-two-again");
+  assert.ok(await unnamed(rootOne, "ses-child-two"), "A closed chat's child sessions are forgotten.");
+  reopened.close();
+  rootOne.close();
 
   const traced = await open("thread-traced", "/agents/traced");
   const tracedFrom = Date.now();

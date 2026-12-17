@@ -5206,6 +5206,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       return;
     }
     if (method.replace(/^_/, "") !== OPENCODE_CHILD_UPDATE_METHOD || !this.#flavor.childSessionUpdates) return;
+    if (isString(params.childSessionId) && isString(params.rootSessionId))
+      this.#bridge.linkChildSession(params.childSessionId, params.rootSessionId);
     const thread = isString(params.rootSessionId) ? this.#threads.get(params.rootSessionId) : undefined;
     const turn = thread?.activeTurn ?? null;
     if (thread && turn) {
