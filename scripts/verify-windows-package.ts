@@ -14,6 +14,7 @@ const logger = createOpenBotLogger("verify-windows-package");
 
 const FUSE_DISABLED = 48;
 const FUSE_ENABLED = 49;
+const MICROSOFT_LIBRARY_SIGNERS = ["Microsoft Windows", "Microsoft Corporation"];
 
 const launchStepLimitMs = 5 * 60_000;
 
@@ -250,8 +251,6 @@ function runWindowsPowerShell(command: string): string {
     env: environment,
   }).trim();
 }
-
-const MICROSOFT_LIBRARY_SIGNERS = ["Microsoft Windows", "Microsoft Corporation"];
 
 function signatureProblem(path: string, signers: readonly string[]): string | undefined {
   const signature = readAuthenticode(path);
