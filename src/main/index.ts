@@ -1832,7 +1832,12 @@ if (!hasSingleInstanceLock) {
       let webhookAgentIds = new Set(service.listAgents().map((agent) => agent.id));
       const onAgentEvent = (event: AgentEvent): void => {
         trace.observeAgentEvent(event);
-        forwardAgentEvent("local", event);
+        forwardAgentEvent(
+          "local",
+          event.type === "agent-tasks-changed"
+            ? { ...event, snapshot: host.tasksForCurrentReader(event.snapshot) }
+            : event,
+        );
         switch (event.type) {
           case "error":
             if (refreshesProvidersOnAuthError && classifyUserError(event.message) === "auth")

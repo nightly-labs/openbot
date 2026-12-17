@@ -585,7 +585,7 @@ export function createRendererForwarders({
     });
     const ownThreadId = agents.find((agent) => agent.id === content.agentId)?.threadId ?? null;
     if (content.channelId) trackChatNotification(serverId, { channelId: content.channelId }, notification);
-    else if (!routineTaskId && (ownThreadId === null || ownThreadId === content.threadId))
+    else if (ownThreadId === content.threadId || (!routineTaskId && ownThreadId === null))
       trackChatNotification(serverId, { agentId: content.agentId }, notification);
     showRetainedNotification(notification);
   }

@@ -1,6 +1,6 @@
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 
-const REF = /^(\d+):[^:\s]+:\d+$/u;
+export const BROWSER_ELEMENT_REF = /^(\d+):[^:\s]+:\d+$/u;
 const REF_LINE = /^(\d+:[^:\s]+:\d+)\s/u;
 const ROLE_LINE = /^([a-z]+) "(.+)"$/u;
 const CSS_PREFIX = /^css:?\s+(.+)$/su;
@@ -58,7 +58,7 @@ function repairTarget(value: unknown): DynamicRecord | undefined {
 function targetForm(value: unknown): DynamicRecord | undefined {
   if (typeof value === "string") {
     const text = value.trim();
-    if (REF.test(text)) return refTarget(text);
+    if (BROWSER_ELEMENT_REF.test(text)) return refTarget(text);
     const line = REF_LINE.exec(text)?.[1];
     if (line !== undefined) return refTarget(line);
     const css = CSS_PREFIX.exec(text)?.[1];
@@ -79,7 +79,8 @@ function targetForm(value: unknown): DynamicRecord | undefined {
   }
   if (target.kind === "ref" && typeof target.ref === "string") {
     const ref = REF_LINE.exec(target.ref.trim())?.[1] ?? target.ref.trim();
-    if (REF.test(ref)) target = { ...target, ref, revision: target.revision ?? Number(ref.split(":", 1)[0]) };
+    if (BROWSER_ELEMENT_REF.test(ref))
+      target = { ...target, ref, revision: target.revision ?? Number(ref.split(":", 1)[0]) };
   }
   if (target.kind === "role" && isDynamicRecord(target.name)) {
     const { name, exact } = target.name;
@@ -126,7 +127,9 @@ function repairFields(tool: string, fields: DynamicRecord): DynamicRecord {
     if (args.revision === undefined) {
       const revisions = new Set(
         list.map((field) =>
-          isDynamicRecord(field) && typeof field.ref === "string" ? REF.exec(field.ref)?.[1] : undefined,
+          isDynamicRecord(field) && typeof field.ref === "string"
+            ? BROWSER_ELEMENT_REF.exec(field.ref)?.[1]
+            : undefined,
         ),
       );
       const [only] = revisions;

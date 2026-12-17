@@ -113,7 +113,7 @@ export function groupRoutineRunMarkers(
 
 function completedRunMarker(message: AgentMessage): RoutineRunMarker | null {
   const marker = routineRunMarker(message);
-  return marker?.status === "succeeded" ? marker : null;
+  return marker?.status === "succeeded" && !marker.card ? marker : null;
 }
 
 type RoutineRunGroupMarker = Extract<ChatActionMarkerModel, { kind: "routine-run-group" }>;

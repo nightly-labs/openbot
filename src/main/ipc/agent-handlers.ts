@@ -228,6 +228,7 @@ import {
   PROVIDER_ACCOUNTS_CAPABILITY,
   PROVIDER_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-accounts-v1";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import { SERVER_RECAP_CAPABILITY, SERVER_RECAP_ROUTES } from "@openbot/contracts/team-protocol/server-recap-v1";
 import {
   decodeSideQuestionResponse,
@@ -1679,7 +1680,7 @@ export function agentIpcHandlers({
         },
       }),
       listTasks: scopedHandler(parseAgentId, {
-        local: (agentId) => service.listTasks(agentId),
+        local: (agentId) => host.tasksForCurrentReader(service.listTasks(agentId)),
         remote: (agentId, serverId) => {
           if (!remoteServers.supportsCapability(serverId, AGENT_TASKS_CAPABILITY))
             return { agentId, tasks: [], limit: 1 };
@@ -1704,6 +1705,7 @@ export function agentIpcHandlers({
                 );
                 snapshot = withAgentThreadBranches(snapshot, links.branches);
               }
+              if (snapshot.readOnly) return snapshot;
               if (requested) {
                 const requests = yield* remoteServers.request(
                   serverId,
@@ -1726,20 +1728,22 @@ export function agentIpcHandlers({
         },
       }),
       readTask: scopedHandler(parseReadAgentTask, {
-        local: (parsed) => service.readTask(parsed.agentId, parsed.taskId, parsed.openingChat ? "chat" : "background"),
+        local: (parsed) => host.readAgentTask(parsed.agentId, parsed.taskId, parsed.openingChat),
         remote: (parsed, serverId) =>
           remoteTaskRequest(
             serverId,
             feedbackChatPath(
               AGENT_TASKS_ROUTES.read,
-              parsed.openingChat === true && remoteServers.supportsCapability(serverId, FEEDBACK_CHECK_CAPABILITY),
+              parsed.openingChat === true &&
+                (remoteServers.supportsCapability(serverId, FEEDBACK_CHECK_CAPABILITY) ||
+                  remoteServers.supportsCapability(serverId, ROUTINE_CARDS_CAPABILITY)),
             ),
             decodeRemoteTaskConversation,
             agentTaskBody(parsed),
           ),
       }),
       listArchivedTasks: scopedHandler(parseListArchivedAgentTasks, {
-        local: (input) => service.listArchivedTasks(input),
+        local: (input) => host.tasksForCurrentReader(service.listArchivedTasks(input)),
         remote: (input, serverId) => {
           if (!remoteServers.supportsCapability(serverId, AGENT_ARCHIVED_THREADS_CAPABILITY)) taskRemoteUnsupported();
           return runCauseEffect(

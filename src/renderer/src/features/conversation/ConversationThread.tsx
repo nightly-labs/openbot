@@ -295,6 +295,9 @@ export function ConversationThread() {
             />
           </Show>
           <AgentThreadView
+            readOnly={current().threads.readOnly}
+            routineTasks={current().threads.tasks}
+            loadThreadMessage={current().threads.loadThreadMessage}
             scrollRef={setThreadScrollElement}
             readingPlaces={readingPlaces()}
             leaveLatestRequest={threadSearchReveal()}
