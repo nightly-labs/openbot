@@ -532,7 +532,7 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     title: "Google apps",
     place: `On a computer: ${SERVER_SETTINGS} > Google apps. On the phone app: the server's Server settings > Google apps.`,
     about:
-      "Only the owner or an admin, and only on a server with OpenBot 0.88.0 or newer; a member asks the owner. The calls that agents make to Gmail, Google Calendar and Google Drive this month. Each server gets free calls each month; after them, calls use the server's OpenBot credits. When the server has no credits or reaches its monthly credit limit, these calls stop. Here the owner or admin buys credits and changes the monthly credit limit.",
+      "Only the owner or an admin, and only on a server with OpenBot 0.88.0 or newer; a member asks the owner. The calls that agents make to Gmail, Google Calendar and Google Drive this month. Each server gets free calls each month; after them, calls use the server's OpenBot credits. When the server has no credits or reaches its monthly credit limit, these calls stop. Here the owner or admin changes the monthly credit limit, and on a computer also buys credits.",
     words: "google gmail calendar drive calls credit credits limit usage buy balance",
     foundWithoutServerWord: ["google", "gmail", "calendar", "drive"],
   },
