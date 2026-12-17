@@ -1,6 +1,8 @@
 import { join, posix } from "node:path";
 import { MANAGED_SKILL_FOLDERS } from "@openbot/contracts/agent-providers";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { InstalledSkill } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { registerPublicValues } from "@openbot/logging";
 import { Effect } from "effect";
 import type { LocalSkillTools } from "../backend/agent/skill-tools";
@@ -15,6 +17,18 @@ export const keepSkillIdsReadable = (installed: readonly InstalledSkill[]) =>
         .flatMap((skill) => [skill.skillId, ...skill.skillId.split(":")]),
     ),
   );
+
+const insideManagedFolder = (source: string) =>
+  MANAGED_SKILL_FOLDERS.some((folder) => source === folder || source.startsWith(`${folder}/`));
+
+const requireSkillRoom = (skills: SkillMarketplaceService, agentId: string) =>
+  Effect.gen(function* () {
+    const locked = yield* skills.lockedSkillIds(agentId).pipe(toToolOperationFailed);
+    if (locked.length < INPUT_LIMITS.agentSkills) return;
+    return yield* new ToolOperationFailed({
+      cause: new Error(sourceText("error.skill.tooManySkills", { limit: INPUT_LIMITS.agentSkills })),
+    });
+  });
 
 export function localSkillTools(skills: SkillMarketplaceService): LocalSkillTools {
   const library = skills.requireLocalLibrary();
@@ -59,8 +73,9 @@ export function localSkillTools(skills: SkillMarketplaceService): LocalSkillTool
     uninstall: (input) => skills.uninstall(input).pipe(toToolOperationFailed),
     create: (input) =>
       Effect.gen(function* () {
-        const skill = yield* library.create(input.agentId, input.sourcePath).pipe(toToolOperationFailed);
         const source = posix.normalize(input.sourcePath);
+        if (!insideManagedFolder(source)) yield* requireSkillRoom(skills, input.agentId);
+        const skill = yield* library.create(input.agentId, input.sourcePath).pipe(toToolOperationFailed);
         if (MANAGED_SKILL_FOLDERS.some((folder) => source === `${folder}/${skill.slug}`)) return skill;
         yield* skills.installLocal({ agentId: input.agentId, skillId: skill.id, revision: skill.version }).pipe(
           Effect.mapError(
