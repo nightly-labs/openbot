@@ -363,9 +363,13 @@ export class BootRecovery {
         .filter((message) => message.turnId === recoveryTurnId && message.status === "streaming");
       return { agent, threadId, turnId: recoveryTurnId, streaming };
     });
+    const retriesRoutine =
+      this.#mailbox.getDelivery(delivery.id)?.restartedResult !== true &&
+      this.#hooks.retriesAfterRestart?.(delivery.id) === true;
     const lowMemoryStop = this.#lostToProviderExit.get(delivery.id) ?? null;
     const cut =
       recovered.terminal === "interrupted" &&
+      !retriesRoutine &&
       target?.streaming.some((message) => message.author === "assistant" && message.text.trim() !== "") === true;
     const stoppedBeforeAnswer = yield* recoveryStep(() =>
       !cut &&
