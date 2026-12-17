@@ -33,7 +33,7 @@ import { useSetup } from "../onboarding/onboarding-context";
 import { mcpSignInRecord } from "../servers/mcp-servers";
 import { desktopMarketplaceCalls } from "./marketplace-calls";
 import { settingsPort } from "./settings-port";
-import { isOpenSettingsShortcut } from "./settings-shortcut";
+import { createSettingsShortcut } from "./settings-shortcut";
 import type { SettingsTab } from "./settings-tabs";
 
 interface AppSettingRowRequest {
@@ -90,6 +90,8 @@ const Settings = createSimpleContext({
     const { setupState } = useSetup();
 
     const [analyticsPreferenceLoaded, setAnalyticsPreferenceLoaded] = createSignal<boolean | null>(null);
+    const [telemetryOffChange, setTelemetryOffChange] = createSignal<boolean | null>(null);
+    const telemetryOff = () => telemetryOffChange() ?? appInfo()?.telemetryOff === true;
     const [preferencesLoad, setPreferencesLoad] = createSignal<"loading" | "loaded" | "failed">("loading");
     const [skillsMarketplaceOpen, setSkillsMarketplaceOpen] = createSignal(false);
     const [builtInDisplayGeometry, setBuiltInDisplayGeometry] = createSignal<DynamicIslandGeometry | undefined>();
@@ -191,6 +193,7 @@ const Settings = createSimpleContext({
     let externalLinkTargetChanged = false;
     let launchAtLoginChanged = false;
     let keepRunningInBackgroundChanged = false;
+    let showInDockChanged = false;
     let keepAwakeChanged = false;
     let keepAwakeOnBatteryChanged = false;
     let quitGuardChanged = false;
@@ -351,6 +354,14 @@ const Settings = createSimpleContext({
           (preference) => preference.keepRunningInBackground,
         );
       }
+      if (value.showInDock !== null && previous.showInDock !== value.showInDock) {
+        showInDockChanged = true;
+        persistField(
+          "showInDock",
+          settingsPort().setAppBehaviorPreference({ showInDock: value.showInDock }),
+          (preference) => preference.showInDock,
+        );
+      }
       if (value.keepAwake !== null && previous.keepAwake !== value.keepAwake) {
         keepAwakeChanged = true;
         persistField(
@@ -458,6 +469,8 @@ const Settings = createSimpleContext({
       setAppSettingsOpenRequest((count) => count + 1);
     }
 
+    createSettingsShortcut(openAppSettings);
+
     function openNotificationLevels(serverId?: string, trigger?: HTMLElement | null): void {
       if (serverId) setNotificationFocusRequest({ serverId, nonce: ++notificationFocusNonce });
       setAppSettingsTab(undefined);
@@ -486,13 +499,27 @@ const Settings = createSimpleContext({
       setMobileInstallRequest(null);
     }
 
+    function applyTelemetryOff(off: boolean): void {
+      setTelemetryOffChange(off);
+      if (off) {
+        desktopAnalytics.setTelemetryOff(true, null);
+        return;
+      }
+      void settingsPort()
+        .getAppInfo()
+        .then((info) => {
+          if (telemetryOff()) return;
+          desktopAnalytics.setTelemetryOff(false, info.analyticsInstallId ?? null);
+        })
+        .catch(() => undefined);
+    }
+
+    async function setTelemetryOff(off: boolean): Promise<void> {
+      const preference = await settingsPort().setTelemetryPreference({ off });
+      if (telemetryOffChange() !== preference.off) applyTelemetryOff(preference.off);
+    }
+
     onSettled(() => {
-      const handleSettingsShortcut = (event: KeyboardEvent) => {
-        if (!isOpenSettingsShortcut(event)) return;
-        event.preventDefault();
-        openAppSettings(event.target instanceof HTMLElement ? event.target : null);
-      };
-      window.addEventListener("keydown", handleSettingsShortcut);
       const unsubscribe = settingsPort().onOpenSettings(() => openAppSettings());
       const unsubscribeUpdateSettings = settingsPort().onOpenUpdateSettings(() =>
         openAppSettings(undefined, "updates"),
@@ -502,6 +529,7 @@ const Settings = createSimpleContext({
         setAnalyticsPreferenceLoaded(enabled);
         setGeneralSettings((current) => ({ ...current, productAnalytics: enabled }));
       });
+      const unsubscribeTelemetry = settingsPort().onTelemetryPreference(({ off }) => applyTelemetryOff(off));
       const unsubscribeMemoryLimit = settingsPort().onAgentMemoryLimitPreference(({ limit }) => {
         agentMemoryLimitChanged = true;
         setGeneralSettings((current) => ({ ...current, agentMemoryLimit: limit }));
@@ -567,12 +595,12 @@ const Settings = createSimpleContext({
         });
       });
       return () => {
-        window.removeEventListener("keydown", handleSettingsShortcut);
         unsubscribeLinkFallback();
         unsubscribe();
         unsubscribeUpdateSettings();
         unsubscribeApprovals();
         unsubscribeAnalytics();
+        unsubscribeTelemetry();
         unsubscribeMemoryLimit();
         unsubscribeUpdates();
         unsubscribeIsland();
@@ -638,6 +666,7 @@ const Settings = createSimpleContext({
               keepRunningInBackground: keepRunningInBackgroundChanged
                 ? current.keepRunningInBackground
                 : preference.keepRunningInBackground,
+              showInDock: showInDockChanged ? current.showInDock : preference.showInDock,
               keepAwake: keepAwakeChanged ? current.keepAwake : preference.keepAwake,
               keepAwakeOnBattery: keepAwakeOnBatteryChanged
                 ? current.keepAwakeOnBattery
@@ -702,6 +731,8 @@ const Settings = createSimpleContext({
 
     return {
       analyticsPreferenceLoaded,
+      telemetryOff,
+      setTelemetryOff,
       preferencesLoadFailed: () => preferencesLoad() === "failed",
       reloadPreferences: loadPreferences,
       generalSettings,

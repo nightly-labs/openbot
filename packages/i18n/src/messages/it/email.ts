@@ -13,6 +13,7 @@ export const messages = {
   "email.side.moveDown": "Sposta giù",
   "email.side.moved": "Spostato in posizione {position} di {total}.",
   "email.accounts.label": "Account della casella, {account}",
+  "email.accounts.allInboxes": "Tutte le caselle",
   "email.accounts.add": "Aggiungi account",
   "email.accounts.defaultTag": "Predefinita",
   "email.list.resize": "Ridimensiona l'elenco delle conversazioni",

@@ -28,6 +28,26 @@ export function channelStoppedRuns(tasks: readonly ChannelTask[]) {
   return [...roots.values()].map((task) => ({ ...task, runAgentIds: channelRunAgentIds(tasks, task.rootTaskId) }));
 }
 
+export function channelTaskActive(task: ChannelTask | undefined): task is ChannelTask {
+  return task?.state === "queued" || task?.state === "running" || task?.state === "waiting";
+}
+
+export function channelActiveRuns(tasks: readonly ChannelTask[]): string[] {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const activeParent = (task: ChannelTask) => {
+    const parent = task.parentTaskId ? byId.get(task.parentTaskId) : undefined;
+    return channelTaskActive(parent) ? parent : undefined;
+  };
+  const runs = new Set<string>();
+  for (const task of tasks) {
+    if (!channelTaskActive(task)) continue;
+    let top = task;
+    for (let parent = activeParent(top); parent; parent = activeParent(top)) top = parent;
+    runs.add(top.id);
+  }
+  return [...runs];
+}
+
 export function channelTaskCancelCards(tasks: readonly ChannelTask[]) {
   const byRun = new Map<string, string>();
   for (const task of tasks) {

@@ -15,6 +15,8 @@ export const messages = {
   "error.voice.modelUnavailable": "نموذج الصوت غير متاح.",
   "error.voice.transcriptionTimedOut": "انتهت مهلة التفريغ الصوتي.",
   "error.voice.prepareRequired": "التفريغ الصوتي المحلي غير متاح. شغّل `bun run voice:prepare` وأعد تشغيل OpenBot.",
+  "error.voice.runtimeLoadFailed":
+    "تعذّر بدء التفريغ الصوتي المحلي. حدّث OpenBot، أو اختر نموذج إملاء سحابيًا أو خادم صوت في الإعدادات → الصوت.",
   "error.voice.transcriptionFailed": "تعذّر على OpenBot تفريغ هذا التسجيل.",
   "error.voice.notUnderstood":
     "تعذّر على OpenBot فهم هذا التسجيل. تحدّث مرة أخرى، أو تحقّق من اللغة ونموذج التعرّف على الكلام في الإعدادات → الصوت.",

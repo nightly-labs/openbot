@@ -159,6 +159,7 @@ import {
 import { EVENTS_CAPABILITY } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CAPABILITY } from "./feedback-withdraw-v1";
 import { FOCUS_USE_CAPABILITY } from "./focus-use-v1";
+import { FOLLOW_UPS_CAPABILITY } from "./follow-ups-v1";
 import { FRAME_DEFLATE_CAPABILITY } from "./frame-deflate-v1";
 import { GEMINI_LIVE_VOICE_CAPABILITY } from "./gemini-live-voice-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "./github-skills-v1";
@@ -216,7 +217,7 @@ import { MODEL_VISIBILITY_KEPT_CAPABILITY } from "./model-visibility-kept-v1";
 import { MODEL_VISIBILITY_CAPABILITY } from "./model-visibility-v1";
 import { TEAM_NEAR_PAYMENT_CAPABILITY } from "./near-payment-v1";
 import { NEAR_WALLET_CAPABILITY } from "./near-wallet-v1";
-import { NOTIFICATION_RULES_CAPABILITY } from "./notification-rules-v1";
+import { NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY, NOTIFICATION_RULES_CAPABILITY } from "./notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "./onepassword-connector-v1";
 import { OPENBOT_CREDITS_EVENTS_CAPABILITY } from "./openbot-credits-events-v1";
 import { OPENBOT_MCP_CAPABILITY } from "./openbot-mcp-v1";
@@ -248,7 +249,7 @@ import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "./provider-many-accounts-v1";
 import { PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY } from "./provider-many-accounts-v2";
 import { PROVIDER_MODEL_SOURCE_CAPABILITY } from "./provider-model-source-v1";
 import { PROVIDER_SIGN_IN_RELAY_V2_CAPABILITY } from "./provider-sign-in-relay-v2";
-import { PROVIDER_SIGN_OUT_CAPABILITY } from "./provider-sign-out-v1";
+import { PROVIDER_SIGN_OUT_CAPABILITY, PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY } from "./provider-sign-out-v1";
 import { PROVIDER_USAGE_RESET_CAPABILITY } from "./provider-usage-reset-v1";
 import { PROVIDER_USE_CAPABILITY } from "./provider-use-v1";
 import { PROVIDERS_ADMIN_CAPABILITY } from "./providers-v1";
@@ -579,6 +580,7 @@ export {
   PROVIDER_MODEL_SOURCE_CAPABILITY,
   PROVIDER_SIGN_IN_RELAY_V2_CAPABILITY,
   PROVIDER_SIGN_OUT_CAPABILITY,
+  PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
   PROVIDER_USAGE_RESET_CAPABILITY,
   PROVIDER_USE_CAPABILITY,
   PROVIDERS_ADMIN_CAPABILITY,
@@ -1135,6 +1137,9 @@ const TEAM_CAPABILITY_REGISTRY = [
   [ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY, V10],
   [APPROVAL_REQUEST_SCOPE_CAPABILITY, V10],
   [EMAIL_LINKS_CAPABILITY, V10],
+  [PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY, V10],
+  [NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY, V10],
+  [FOLLOW_UPS_CAPABILITY, V10],
   [SIGN_IN_RELAY_RETURN_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 

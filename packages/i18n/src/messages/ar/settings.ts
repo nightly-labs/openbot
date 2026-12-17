@@ -97,6 +97,8 @@ export const messages = {
   "settings.keepRunning.description": "إبقاء المهام النشطة قيد التشغيل بعد إغلاق النافذة.",
   "settings.menuBar.title": "عرض OpenBot في شريط القوائم",
   "settings.menuBar.description": "اطرح سؤالًا عن الشاشة أو افتح OpenBot من شريط القوائم.",
+  "settings.showInDock.title": "عرض OpenBot في Dock",
+  "settings.showInDock.description": "عند إيقاف هذا الخيار، تظهر أيقونة Dock فقط أثناء فتح نافذة OpenBot.",
   "settings.keepAwake.title": "إبقاء هذا الحاسوب في وضع التشغيل",
   "settings.keepAwake.description":
     "تعمل المهام الدورية في موعدها ما دام الحاسوب متصلًا بالكهرباء. يمكن أن تنطفئ الشاشة مع ذلك.",
@@ -232,6 +234,10 @@ export const messages = {
     "شغّل كل نوع من الإشعارات تريده. هذا هو الافتراضي لكل الخوادم والوكلاء والقنوات.",
   "settings.notificationRules.groupNeedsMe": "عندما يحتاج إليّ وكيل",
   "settings.notificationRules.groupUpdates": "التحديثات",
+  "settings.notificationRules.groupAgents": "الوكلاء",
+  "settings.notificationRules.onlyMyAgents": "وكلائي فقط",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "كتم الوكلاء الذين يمنحهم دور لأعضاء آخرين فقط. يكتم هذا أيضًا أسئلتهم وطلبات الموافقة.",
   "settings.notificationRules.kindInput": "الأسئلة",
   "settings.notificationRules.kindInputDetail": "يسألك وكيل عن شيء وينتظر.",
   "settings.notificationRules.kindApproval": "الموافقات",
@@ -403,6 +409,13 @@ export const messages = {
     "مفعّل: تُرسل بيانات الاستخدام والموثوقية الوصفية إلى تحليلات OpenBot المستضافة ذاتيًا مع معرّف حسابك وبريدك الإلكتروني، ومع المواقع التي تزورها أنت ووكلاؤك، واستخدام الأدوات وملخص يومي لإعدادك. متوقف: يُرسل الاستخدام الأساسي فقط، مثل الأدوار وأعداد الرموز، مع معرّف تثبيت عشوائي. لا تُرسل الدردشات والملفات والموجّهات أبدًا.",
   "settings.analytics.webDescription":
     "مفعّل: تُرسل بيانات الاستخدام والموثوقية الوصفية إلى تحليلات OpenBot المستضافة ذاتيًا مع معرّف حسابك وبريدك الإلكتروني. متوقف: تُرسل البيانات الوصفية نفسها مع معرّف تثبيت عشوائي فقط. لا تُرسل الدردشات والملفات والموجّهات أبدًا. ينطبق هذا الإعداد على هذا المتصفح.",
+  "settings.telemetryOff.title": "إيقاف كل بيانات القياس",
+  "settings.telemetryOff.description":
+    "لا تُرسل أي بيانات استخدام أو تقارير أخطاء من هذا التطبيق أو من الخادم على هذا الكمبيوتر. يحذف OpenBot معرّف التثبيت العشوائي.",
+  "settings.telemetryOff.confirmTitle": "إيقاف كل بيانات القياس؟",
+  "settings.telemetryOff.confirmDescription":
+    "يوقف OpenBot كل بيانات الاستخدام وتقارير الأخطاء من هذا التطبيق ومن الخادم على هذا الكمبيوتر. عندما يفشل شيء لا نراه، لذلك قد يتأخر إصلاحه.",
+  "settings.telemetryOff.confirm": "إيقاف",
   "settings.tab.general.title": "عام",
   "settings.tab.general.description": "اختر كيف تعمل المحادثات وما يشاركه OpenBot.",
   "settings.tab.agents.title": "الوكلاء",
@@ -688,6 +701,7 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "خادم مستضاف",
   "settings.profile.sessions.hostedServerNote":
     "يؤدي قطع الاتصال إلى تسجيل خروج الخادم. أعد تشغيل الخادم لتسجيل دخوله مرة أخرى.",
+  "settings.profile.sessions.hostedServerPoolNote": "يبقى هذا الخادم مسجّل الدخول. لحذفه، افتح الفوترة.",
   "settings.profile.sessions.details": "{kind} · سجّل الدخول {signedIn} · آخر نشاط {lastActive}",
   "settings.profile.sessions.disconnectLabel": "قطع اتصال جلسة {name} من {signedIn}",
   "settings.profile.sessions.loadFailed": "تعذّر تحميل جلسات الحساب. حاول مرة أخرى.",
@@ -1020,10 +1034,13 @@ export const messages = {
     "أبطأ. 30 لغة، ومنها الصينية الممزوجة بالإنجليزية. يتعرّف على اللغة المنطوقة بنفسه.",
   "settings.voice.model.senseVoice.description": "سريع. الصينية والكانتونية واليابانية والكورية والإنجليزية.",
   "settings.voice.model.zipformerThai.description": "سريع. التايلاندية فقط. تنزيل صغير.",
+  "settings.voice.model.lomasubOpen.description": "أخطاء أقل من Zipformer Thai. التايلاندية فقط. أبطأ.",
   "settings.voice.language.findsItself":
     "يتعرّف هذا النموذج على اللغة المنطوقة بنفسه. لتحديد لغة، استخدم Whisper أو Cohere أو ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "يتعرّف Zipformer Thai على التايلاندية فقط. لتحديد لغة، استخدم Whisper أو Cohere أو ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "يتعرّف Lomasub-open على التايلاندية فقط. لتحديد لغة، استخدم Whisper أو Cohere أو ElevenLabs.",
   "settings.voice.languages.title": "اللغات المفضلة",
   "settings.voice.languages.description": "تظهر النماذج التي تعرف هذه اللغات جيدًا أولًا، كمقترحة.",
   "settings.voice.languages.edit": "تعديل اللغات المفضلة",

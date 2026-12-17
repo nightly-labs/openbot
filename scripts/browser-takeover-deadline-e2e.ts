@@ -762,6 +762,8 @@ try {
     limited.clearForTurn(THREAD, "turn-limit-5", true);
     assert.equal(limitedCards().length, 1);
     const late = releasedAnswers.length;
+    limited.closeDetachedPrompts(AGENT, THREAD, false, false);
+    assert.equal(limitedCards().length, 1, "a message of the agent to its task closed the card");
     limited.closeDetachedForUserMessage(AGENT, THREAD);
     assert.equal(limitedCards().length, 0, "the message did not close the card");
     assert.equal(releasedAnswers.length, late, "the agent got a late answer for the user's own message");

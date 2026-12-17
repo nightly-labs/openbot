@@ -33,7 +33,6 @@ import {
   SIGNAL_MESSAGE_BYTES_LIMIT,
   SIGNAL_TEAM_RELAY_PATH,
   WEBHOOK_DELIVERY_BODY_BYTES_LIMIT,
-  type WebhookDeliveryStatus,
 } from "@openbot/contracts/signal-protocol/messages";
 import { SLACK_EVENTS_PATH } from "@openbot/contracts/signal-protocol/slack-route";
 import {
@@ -1003,7 +1002,7 @@ function senderDelivery(
   return { timestamp: String(Math.floor(Date.now() / 1000)), deliveryId: randomUUID(), signature, format };
 }
 
-function webhookResponse(status: WebhookDeliveryStatus | 415): Response {
+function webhookResponse(status: WebhookAnswerStatus): Response {
   return new Response(null, { status, headers: { "Cache-Control": "no-store" } });
 }
 

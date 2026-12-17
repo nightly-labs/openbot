@@ -13,6 +13,7 @@ export const messages = {
   "email.side.moveDown": "아래로 이동",
   "email.side.moved": "{total}개 중 {position}번째로 이동했습니다.",
   "email.accounts.label": "사서함 계정, {account}",
+  "email.accounts.allInboxes": "모든 받은편지함",
   "email.accounts.add": "계정 추가",
   "email.accounts.defaultTag": "기본",
   "email.list.resize": "스레드 목록 크기 조정",

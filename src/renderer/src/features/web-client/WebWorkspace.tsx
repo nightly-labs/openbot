@@ -3,6 +3,7 @@ import type { AppAppearance } from "@openbot/contracts/app-appearance";
 import type { AppLanguage } from "@openbot/contracts/app-language";
 import type { CreditMediaGenerationKind } from "@openbot/contracts/credit-media";
 import { type EmailLink, emailLinkWebOrigin } from "@openbot/contracts/email-links";
+import type { FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { HOSTED_SERVER_CONTACT_URL } from "@openbot/contracts/hosted-servers";
 import {
   type AddedAgent,
@@ -152,6 +153,7 @@ import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import { channelForThread } from "@openbot/team-client/channel-notifications";
+import { requestFollowUpServer, requestFollowUpStatus, requestFollowUps } from "@openbot/team-client/follow-ups";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import {
   cancelHostUpdate,
@@ -290,10 +292,11 @@ import {
 } from "solid-js";
 import { writeClipboardText } from "../../clipboard";
 import { createGlobalSearchVisibility } from "../../global-search-visibility";
-import { matchesShortcut } from "../../keyboard-shortcut-preference";
+import { createShortcut } from "../../keyboard-shortcut-preference";
 import { queuedDeliveriesInOrder } from "../../queue-reconciliation";
 import { backgroundWorkKey } from "../conversation/background-work-key";
 import { dashboardModelPicker } from "../dashboard/dashboard-model-picker";
+import { createFollowUps } from "../follow-ups/FollowUps";
 import "katex/contrib/copy-tex";
 import "../../selection-copy";
 import type { CreationPreference } from "@openbot/ui/features/agents/agent-creation-model";
@@ -453,6 +456,7 @@ import type { HostModelVisibilityCalls } from "../settings/provider-model-visibi
 import type { HostPromptCacheTtlCalls } from "../settings/provider-prompt-cache";
 import type { HostPromptSuggestionsCalls } from "../settings/provider-prompt-suggestions";
 import type { HostVoiceAudioCalls } from "../settings/provider-voice-audio";
+import { createSettingsShortcut } from "../settings/settings-shortcut";
 import { createCommunityCardVisibility } from "../sidebar/community-card";
 import { createSidebarAlertCards, SidebarAlertCards } from "../sidebar/SidebarAlertCards";
 import { ServerUpgradeOffer } from "../sidebar/server-upgrade-offer";
@@ -566,6 +570,7 @@ type WebWorkspaceProps = {
   accountName?: string | null;
   accountAvatarUrl?: string | null;
   accountChatColor?: AvatarColor | null;
+  followUpPreferences?: FollowUpPreferences | null;
   accountFetch: typeof fetch;
   onSessionCheck: () => Promise<void>;
   accountSessionEnded?: () => boolean;
@@ -1020,6 +1025,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     t,
     format: text.format,
     onOpen: (hostId, agentId) => void openNotified(hostId, agentId),
+    onOpenFollowUps: (hostId) => followUps.openAlert(hostId),
     onOpenChannel: (hostId, channelId) => void openNotifiedChannel(hostId, channelId),
     channelForThread: (hostId, threadId) =>
       hostId === workspace.state.host?.hostId
@@ -1061,10 +1067,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   let notificationFocusNonce = 0;
   const [keyboardFocusRequest, setKeyboardFocusRequest] = createSignal<number | null>(null);
   let keyboardFocusNonce = 0;
+  const [followUpsFocusRequest, setFollowUpsFocusRequest] = createSignal<number | null>(null);
+  let followUpsFocusNonce = 0;
   createEffect(accountSettingsOpen, (open) => {
     if (open) return;
     setNotificationFocusRequest(null);
     setKeyboardFocusRequest(null);
+    setFollowUpsFocusRequest(null);
   });
   function openNotificationSettings(serverId: string): void {
     setNotificationFocusRequest({ serverId, nonce: ++notificationFocusNonce });
@@ -1087,16 +1096,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     messageId: string;
     nonce: number;
   } | null>(null);
-  onSettled(() => {
-    const toggleSearch = (event: KeyboardEvent) => {
-      if (!matchesShortcut(event, "globalSearch")) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (!event.repeat) searchVisibility.setOpen(!searchOpen());
-    };
-    window.addEventListener("keydown", toggleSearch);
-    return () => window.removeEventListener("keydown", toggleSearch);
-  });
+  createShortcut("globalSearch", () => searchVisibility.setOpen(true));
   const searchHitThreads = new Map<string, string>();
   const searchHitKey = (agentId: string, messageId: string) => `${agentId}\n${messageId}`;
   async function searchAllMessages(query: string, cursor?: string) {
@@ -1154,10 +1154,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     void select(agentId);
   }
   async function openMessage(agentId: string, messageId: string) {
+    const hostId = workspace.state.host?.hostId;
     setMobilePane("conversation");
     await workspace.run(async () => {
       await select(agentId);
-      if (workspace.state.selectedId !== agentId) return;
+      if (workspace.state.host?.hostId !== hostId || workspace.state.selectedId !== agentId) return;
       await openSelectedMessage(agentId, messageId);
     });
   }
@@ -3484,25 +3485,71 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     showAgents();
     setCreating(true);
   }
+  createSettingsShortcut(openAccountSettings);
   useWorkspaceShortcuts({
-    newAgent: () => {
-      if (!createSupported()) return false;
-      startCreate();
-      return true;
-    },
+    canCreateAgent: createSupported,
+    newAgent: startCreate,
     toggleSidebar: () => {
-      if (phone()) {
-        showAgentsPage();
-        return true;
-      }
-      if (layout.sidebarClosed()) layout.expandSidebar();
+      if (phone()) showAgentsPage();
+      else if (layout.sidebarClosed()) layout.expandSidebar();
       else closeSidebar();
-      return true;
     },
     showShortcuts: () => {
       setKeyboardFocusRequest(++keyboardFocusNonce);
       openAccountSettings();
-      return true;
+    },
+  });
+  const followUpRequest = (id: string) => {
+    const request = workspace.runtime.followUpRequest?.(id);
+    if (!request) throw new Error(t("webClient.error.connectionUnavailable"));
+    return request;
+  };
+  const followUps = createFollowUps({
+    servers,
+    supported: (server) => !!workspace.runtime.followUpRequest?.(server.id),
+    account: () => ({ id: props.accountId, followUpPreferences: props.followUpPreferences }),
+    save: accountCalls.setFollowUpPreferences,
+    syncPreferences: async (id, preferences) => {
+      await requestFollowUpStatus(followUpRequest(id), preferences);
+    },
+    server: (id, change) => requestFollowUpServer(followUpRequest(id), change),
+    request: (id, change) => requestFollowUps(followUpRequest(id), change),
+    subscribe: (listener) => {
+      const off = workspace.onHostEvent((event) => {
+        const id = workspace.state.host?.hostId;
+        if (!id) return;
+        if (event.type === "follow-ups-changed") listener(id, event);
+        if (event.type === "agent-access-changed") listener(id);
+        if (event.type === "agents-changed") listener(id, event.type);
+      });
+      const others = workspace.onHostNotice((id, event) => {
+        if (event.type === "follow-ups-changed") listener(id, event);
+        if (event.type === "agent-access-changed") listener(id);
+      });
+      const resync = workspace.onHostResync(() => {
+        const id = workspace.state.host?.hostId;
+        if (id) listener(id);
+      });
+      return () => {
+        off();
+        others();
+        resync();
+      };
+    },
+    openMessage: async (id, agentId, messageId) => {
+      if (id !== workspace.state.host?.hostId) {
+        const host = workspace.state.hosts.find((item) => item.hostId === id);
+        if (host) await workspace.connect(host);
+      }
+      if (workspace.state.host?.hostId !== id) throw new Error(t("webClient.error.hostChanged"));
+      if (workspace.state.status !== "online") throw new Error(t("webClient.error.connectionUnavailable"));
+      showAgentsPage();
+      agentThreads()?.tabs.open(agentId, MAIN_THREAD_ID);
+      await openMessage(agentId, messageId);
+    },
+    openSettings: () => {
+      setFollowUpsFocusRequest(++followUpsFocusNonce);
+      openAccountSettings();
     },
   });
   const railPage = (): PageRailPage | null => {
@@ -4228,6 +4275,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                                         year={entry().year}
                                         onOpen={() => entry().onOpen()}
                                         onDismiss={wrapped.dismissPromo}
+                                        onSeen={wrapped.markPromoSeen}
                                       />
                                     ),
                                   },
@@ -4402,8 +4450,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         referral={referralCalls}
                         onSignOut={signOut}
                         notifications={notificationSettings}
+                        followUpSettings={followUps.settings()}
                         notificationFocusRequest={notificationFocusRequest()}
                         keyboardFocusRequest={keyboardFocusRequest()}
+                        followUpsFocusRequest={followUpsFocusRequest()}
                         extensionSignInReloadKey={extensionSignInReloadKey()}
                         server={server()}
                         usage={usageCalls}

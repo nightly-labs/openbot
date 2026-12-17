@@ -99,6 +99,8 @@ export const messages = {
   "settings.keepRunning.description": "창을 닫은 뒤에도 진행 중인 작업을 계속 실행해요.",
   "settings.menuBar.title": "메뉴 막대에 OpenBot 표시",
   "settings.menuBar.description": "메뉴 막대에서 화면에 대해 질문하거나 OpenBot을 여세요.",
+  "settings.showInDock.title": "Dock에 OpenBot 표시",
+  "settings.showInDock.description": "끄면 OpenBot 창이 열려 있을 때만 Dock에 아이콘이 표시돼요.",
   "settings.keepAwake.title": "이 컴퓨터를 절전 모드로 전환하지 않기",
   "settings.keepAwake.description": "컴퓨터가 전원에 연결되어 있으면 루틴이 제시간에 실행돼요. 화면은 꺼질 수 있어요.",
   "settings.keepAwakeOnBattery.title": "배터리 사용 중에도 적용",
@@ -227,6 +229,10 @@ export const messages = {
     "원하는 알림 종류를 켜세요. 모든 서버, 에이전트, 채널의 기본값입니다.",
   "settings.notificationRules.groupNeedsMe": "에이전트가 나를 필요로 할 때",
   "settings.notificationRules.groupUpdates": "업데이트",
+  "settings.notificationRules.groupAgents": "에이전트",
+  "settings.notificationRules.onlyMyAgents": "내 에이전트만",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "역할이 다른 멤버에게만 준 에이전트를 음소거합니다. 질문과 승인도 음소거됩니다.",
   "settings.notificationRules.kindInput": "질문",
   "settings.notificationRules.kindInputDetail": "에이전트가 무언가를 묻고 기다립니다.",
   "settings.notificationRules.kindApproval": "승인",
@@ -399,6 +405,13 @@ export const messages = {
     "켜짐: 사용 및 안정성 메타데이터를 계정 ID 및 이메일과 함께 OpenBot의 자체 호스팅 분석 서비스로 보내요. 나와 에이전트가 방문한 웹사이트, 도구 사용 현황, 하루 단위 설정 요약도 함께 보내요. 꺼짐: 턴 수와 토큰 수 같은 기본 사용 현황만 임의의 설치 ID와 함께 보내요. 채팅, 파일, 프롬프트는 절대 보내지 않아요.",
   "settings.analytics.webDescription":
     "켜짐: 사용 및 안정성 메타데이터를 계정 ID 및 이메일과 함께 OpenBot의 자체 호스팅 분석 서비스로 보내요. 꺼짐: 같은 메타데이터를 임의의 설치 ID만 함께 보내요. 채팅, 파일, 프롬프트는 절대 보내지 않아요. 이 설정은 이 브라우저에 적용돼요.",
+  "settings.telemetryOff.title": "모든 원격 분석 끄기",
+  "settings.telemetryOff.description":
+    "이 앱과 이 컴퓨터의 서버에서 사용 데이터와 오류 보고서를 보내지 않습니다. OpenBot이 임의 설치 ID를 삭제합니다.",
+  "settings.telemetryOff.confirmTitle": "모든 원격 분석을 끌까요?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot이 이 앱과 이 컴퓨터의 서버에서 사용 데이터와 오류 보고서를 더 이상 보내지 않습니다. 문제가 생겨도 저희가 볼 수 없어 수정이 늦어집니다.",
+  "settings.telemetryOff.confirm": "끄기",
   "settings.tab.general.title": "일반",
   "settings.tab.general.description": "채팅 동작과 OpenBot이 공유하는 내용을 설정해요.",
   "settings.tab.agents.title": "에이전트",
@@ -648,6 +661,7 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "호스팅 서버",
   "settings.profile.sessions.hostedServerNote":
     "연결을 해제하면 서버가 로그아웃돼요. 다시 로그인하려면 서버를 재시작해 주세요.",
+  "settings.profile.sessions.hostedServerPoolNote": "이 서버는 로그인 상태로 유지돼요. 삭제하려면 결제를 열어 주세요.",
   "settings.profile.sessions.details": "{kind} · 로그인 {signedIn} · 마지막 활동 {lastActive}",
   "settings.profile.sessions.disconnectLabel": "{signedIn}에 시작된 {name} 세션 연결 해제",
   "settings.profile.sessions.loadFailed": "계정 세션을 불러올 수 없어요. 다시 시도해 주세요.",
@@ -939,10 +953,13 @@ export const messages = {
     "느려요. 30개 언어를 지원하고 영어가 섞인 중국어도 인식해요. 말하는 언어를 스스로 찾아내요.",
   "settings.voice.model.senseVoice.description": "빨라요. 중국어, 광둥어, 일본어, 한국어, 영어를 지원해요.",
   "settings.voice.model.zipformerThai.description": "빨라요. 태국어 전용이에요. 다운로드 크기가 작아요.",
+  "settings.voice.model.lomasubOpen.description": "Zipformer Thai보다 오류가 적어요. 태국어 전용이에요. 더 느려요.",
   "settings.voice.language.findsItself":
     "이 모델은 말하는 언어를 스스로 찾아내요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai는 태국어만 인식해요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open는 태국어만 인식해요. 언어를 지정하려면 Whisper, Cohere 또는 ElevenLabs를 사용해 주세요.",
   "settings.voice.languages.title": "선호 언어",
   "settings.voice.languages.description": "이 언어를 잘 아는 모델이 맨 위에 추천으로 표시됩니다.",
   "settings.voice.languages.edit": "선호 언어 편집",

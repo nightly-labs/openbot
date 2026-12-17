@@ -39,7 +39,7 @@ import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
 import { classifyUserError, userErrorMessage } from "@openbot/user-errors";
 import { Cause, Deferred, Effect, Exit, Schedule, Schema, Scope } from "effect";
-import type { AgentClient } from "../agent-client";
+import type { AgentClient, AgentProvider } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import type { BrowserOperationError } from "../browser-effects";
 import type { BrowserDynamicToolHooks } from "../browser-tool-actions";
@@ -52,8 +52,10 @@ import {
   type FailedTurnEvidence,
   type MailboxStore,
   MESSAGING_LANE,
+  type ReminderReference,
   type UsageLimitContinuation,
 } from "../mailbox-store";
+import type { McpCallOrigin } from "../mcp-approval-relay";
 import type { ModelTextMask } from "../mcp-redaction";
 import { perfCount } from "../perf-probe-hooks";
 import {
@@ -371,6 +373,8 @@ export interface TurnHooks {
   taskBackgroundLost(taskId: string): void;
   taskReporting(taskId: string): boolean;
   taskFailed(taskId: string, message: string): void;
+  followUpMessages(agentId: string, messages: readonly ConversationMessage[]): void;
+  reminderFailed(ref: ReminderReference): void;
   conversationTurnEnded(
     agentId: string,
     sideThreadId: string | null,
@@ -458,6 +462,12 @@ interface HeldQuietAnswer {
   message: ConversationMessage;
 }
 
+export interface McpToolTurn {
+  provider: AgentProvider;
+  threadId: string;
+  turnId: string;
+}
+
 interface RunningTurn {
   client: AgentClient;
   agentId: string;
@@ -478,6 +488,7 @@ interface RunningTurn {
   narrationStepKnown: boolean;
   narrationOpenTools: ReadonlySet<string>;
   openTools: Set<string>;
+  openMcpTools: Map<string, string>;
   failureReports: Set<string>;
   lastEventAt: number;
   ownFailureAt: number | null;
@@ -766,6 +777,24 @@ export class TurnLifecycle {
 
   turnSession(turnId: string): string | undefined {
     return this.#runningTurns.get(turnId)?.threadId;
+  }
+
+  turnClient(turnId: string): AgentClient | undefined {
+    return this.#runningTurns.get(turnId)?.client;
+  }
+
+  turnForMcpTool(agentId: string, tool: string, origin: McpCallOrigin): McpToolTurn | null {
+    const turns = [...this.#runningTurns].filter(([, running]) => running.agentId === agentId);
+    const exact = turns.filter(
+      ([, running]) =>
+        running.threadId === origin.threadId || (origin.itemId !== null && running.openMcpTools.has(origin.itemId)),
+    );
+    const calling = turns.filter(([, running]) => [...running.openMcpTools.values()].includes(tool));
+    const candidates = [exact, calling, turns].find((group) => group.length > 0) ?? [];
+    const [match] = candidates;
+    if (!match || candidates.length > 1) return null;
+    const [turnId, running] = match;
+    return { provider: running.client.provider, threadId: running.threadId, turnId };
   }
 
   startedTask(turnId: string): void {
@@ -1094,6 +1123,7 @@ export class TurnLifecycle {
     answer: string | undefined,
   ): FinishCheckMode {
     if (deliveries.length === 0 || this.#planContinuation.limit <= 0) return "no";
+    if (deliveries.every(({ delivery }) => this.#mailbox.isReminderDelivery(delivery.id))) return "no";
     if (
       !deliveries.every(
         ({ delivery, channelId }) =>
@@ -2125,6 +2155,7 @@ export class TurnLifecycle {
         const turn = getRecord(params, "turn");
         const turnId = getString(turn, "id");
         if (!turnId) return;
+        const endedBeforeStart = this.hasEnded(turnId);
         if (this.#compaction.claimTurn(agentId, threadId, turnId)) return;
         this.#compaction.beginTurn(threadId);
         const unprompted = isRecord(params) && params.unprompted === true;
@@ -2158,6 +2189,7 @@ export class TurnLifecycle {
           narrationStepKnown: false,
           narrationOpenTools: new Set(),
           openTools: new Set(),
+          openMcpTools: new Map(),
           failureReports: new Set(),
           lastEventAt: Date.now(),
           ownFailureAt: null,
@@ -2201,8 +2233,14 @@ export class TurnLifecycle {
             this.#mailboxSync.syncMailboxMessages(snapshot);
           }
         }
+        const endedWhileStarting = () => !endedBeforeStart && this.hasEnded(turnId);
+        if (endedWhileStarting()) return;
         const workspace = this.#store.get(agentId)?.workspacePath;
         if (workspace) yield* this.#instructions.startTurn(agentId, turnId, workspace);
+        if (endedWhileStarting()) {
+          this.#instructions.dropTurn(agentId, turnId);
+          return;
+        }
         this.#hooks.emit({ type: "turn-started", agentId, threadId: publicThreadId, turnId, origin });
         this.#conversation.emitConversation(snapshot, "turn.started", { turnId });
         return;
@@ -4097,8 +4135,13 @@ export class TurnLifecycle {
         !answerText?.trim() &&
         deliveries.length > 0 &&
         deliveries.every(({ delivery }) => delivery.sender.kind === "user");
+      const failedReminder =
+        userTurnFailed && deliveries.length === 1 && deliveries[0]
+          ? this.#mailbox.reminderReference(deliveries[0].delivery.id)
+          : undefined;
+      if (failedReminder) this.#hooks.reminderFailed(failedReminder);
       const failedProvider = provider ?? this.#store.get(agentId)?.provider;
-      if (userTurnFailed && !signInExpired && failedProvider !== undefined)
+      if (userTurnFailed && !failedReminder && !signInExpired && failedProvider !== undefined)
         snapshot.messages.push(
           turnFailureNotice(
             turnId,
@@ -4141,11 +4184,11 @@ export class TurnLifecycle {
         turnId,
         status: outcome,
         origin: deliveries[0]?.delivery.sender.kind ?? "unknown",
-        ...(quiet ? { quiet: true as const } : {}),
+        ...(quiet || failedReminder ? { quiet: true as const } : {}),
         ...(continuation ? { continues: true as const } : {}),
         ...(answersUser ? { answersUser: true as const } : {}),
       });
-      if (
+      const directChat =
         outcome === "completed" &&
         ownLane &&
         !quiet &&
@@ -4155,9 +4198,16 @@ export class TurnLifecycle {
         !routineSession &&
         deliveries.length > 0 &&
         deliveries.every(({ delivery }) => delivery.sender.kind === "user") &&
-        !this.#hooks.inMessagingLane(agentId, publicThreadId) &&
-        this.#promptSuggestions.offer(threadId, { agentId, publicThreadId, turnId })
-      ) {
+        deliveries.some(({ delivery }) => !this.#mailbox.isReminderDelivery(delivery.id)) &&
+        !this.#hooks.inMessagingLane(agentId, publicThreadId);
+      if (directChat) {
+        const ids = new Set(deliveries.map(({ delivery }) => delivery.id));
+        this.#hooks.followUpMessages(
+          agentId,
+          snapshot.messages.filter((message) => ids.has(message.id)),
+        );
+      }
+      if (directChat && this.#promptSuggestions.offer(threadId, { agentId, publicThreadId, turnId })) {
         if (running && this.#promptSuggestions.samples(running.client))
           Effect.runFork(
             this.#promptSuggestions
@@ -4833,6 +4883,9 @@ export class TurnLifecycle {
       running.toolsSinceCompaction.add(item.id);
       if (completed) lastToolClosed = openTools.delete(item.id) && openTools.size === 0;
       else openTools.add(item.id);
+      const mcpTool = completed ? undefined : toolUsage(item)?.tool;
+      if (completed) running.openMcpTools.delete(item.id);
+      else if (mcpTool) running.openMcpTools.set(item.id, mcpTool);
     }
     const failure = completed ? toolFailureText(item, (text) => this.#hooks.redactMcp(text)) : null;
     this.#observeTraceStep(turnId, item, completed, toolProgress, failure);

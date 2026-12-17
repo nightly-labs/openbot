@@ -69,6 +69,7 @@ import { repairBrowserToolInput } from "../browser-tool-input";
 import { type BrowserToolArguments, parseBrowserToolCall } from "../browser-tools";
 import { causeHelpers } from "../effect-boundary";
 import { LINK_CARD_ID_PREFIX, type LinkWallet } from "../link-wallet";
+import type { McpFormAnswer } from "../mcp-approval-relay";
 import type { NearPaymentResult, NearWallet } from "../near-wallet";
 import {
   isWebProtocol,
@@ -158,8 +159,19 @@ import { isDynamicToolCall } from "./thread-items";
 
 const logger = createOpenBotLogger("attention-registry");
 
+type PromptClient = Pick<AgentClient, "provider" | "running" | "respond" | "userInputNote">;
+
+export interface McpApprovalCard {
+  provider: AgentProvider;
+  threadId: string;
+  turnId: string;
+  serverName: string;
+  message: string;
+  requestedSchema: DynamicRecord;
+}
+
 interface PendingPrompt {
-  client: AgentClient;
+  client: PromptClient;
   id: RequestId;
   responseKind: "dynamic-tool" | "mcp-elicitation" | "user-input" | "ui-block";
   params: unknown;
@@ -2957,7 +2969,7 @@ export class AttentionRegistry {
     });
   }
 
-  #answerMcpToolConsentWithoutAsking(client: AgentClient, request: AppServerRequest, agentId: string): boolean {
+  #answerMcpToolConsentWithoutAsking(client: PromptClient, request: AppServerRequest, agentId: string): boolean {
     if (!this.#answersMcpToolConsent(request.params, agentId)) return false;
     client.respond(request.id, { action: "accept", content: {}, _meta: null });
     return true;
@@ -2985,7 +2997,52 @@ export class AttentionRegistry {
     };
   }
 
-  surfaceMcpElicitation(client: AgentClient, request: AppServerRequest): void {
+  awaitMcpApproval(card: McpApprovalCard, signal: AbortSignal): Effect.Effect<McpFormAnswer | null> {
+    return Effect.callback<McpFormAnswer | null>((resume) => {
+      const params = {
+        threadId: card.threadId,
+        turnId: card.turnId,
+        serverName: card.serverName,
+        mode: "form",
+        message: card.message,
+        requestedSchema: card.requestedSchema,
+      };
+      const owner = this.#requestOwner(params);
+      if (
+        !owner ||
+        !mcpElicitationQuestions(params) ||
+        this.#messagingThread(owner.publicThreadId) ||
+        this.#messagingRequestTurn(owner.agentId, owner.turnId)
+      ) {
+        resume(Effect.succeed(null));
+        return;
+      }
+      const id = `mcp-approval:${randomUUID()}`;
+      const stop = () => {
+        const pending = this.#prompts.get(id);
+        if (!pending) return;
+        this.#routines.markRunningForTurn(pending.turnId);
+        this.#expirePrompt(id, pending);
+      };
+      const client: PromptClient = {
+        provider: card.provider,
+        running: true,
+        respond: (_requestId, result) => {
+          signal.removeEventListener("abort", stop);
+          resume(Effect.succeed(mcpFormAnswer(result)));
+        },
+      };
+      signal.addEventListener("abort", stop, { once: true });
+      this.surfaceMcpElicitation(client, { id, method: "mcpServer/elicitation/request", params });
+      if (signal.aborted) stop();
+      return Effect.sync(() => {
+        signal.removeEventListener("abort", stop);
+        stop();
+      });
+    });
+  }
+
+  surfaceMcpElicitation(client: PromptClient, request: AppServerRequest): void {
     const owner = this.#requestOwner(request.params);
     const questions = mcpElicitationQuestions(request.params);
     if (!owner || !questions) {
@@ -3095,6 +3152,15 @@ export class AttentionRegistry {
   }
 
   closeDetachedForUserMessage(agentId: string, publicThreadId: string, privileged = true, spoken = false): void {
+    this.closeDetachedPrompts(agentId, publicThreadId, privileged, spoken);
+    for (const [requestId, pending] of this.#takeovers) {
+      if (!pending.released || pending.submitting) continue;
+      if (pending.request.agentId !== agentId || pending.request.threadId !== publicThreadId) continue;
+      this.#resolveBrowserTakeover(requestId, pending, "cancel");
+    }
+  }
+
+  closeDetachedPrompts(agentId: string, publicThreadId: string, privileged: boolean, spoken: boolean): void {
     let changed = false;
     for (const [requestId, pending] of this.#prompts) {
       if (!pending.detached || pending.saving) continue;
@@ -3106,11 +3172,6 @@ export class AttentionRegistry {
       changed = true;
     }
     if (changed) this.#emitRuntimeSnapshot();
-    for (const [requestId, pending] of this.#takeovers) {
-      if (!pending.released || pending.submitting) continue;
-      if (pending.request.agentId !== agentId || pending.request.threadId !== publicThreadId) continue;
-      this.#resolveBrowserTakeover(requestId, pending, "cancel");
-    }
   }
 
   #closeForUserMessage(requestId: RequestId, pending: PendingPrompt): boolean {
@@ -3803,4 +3864,11 @@ function approvalReply(
   if (method === "applyPatchApproval" || method === "execCommandApproval")
     return { decision: decision === "accept" ? "approved" : { denied: { rejection } } };
   return { decision };
+}
+
+function mcpFormAnswer(result: unknown): McpFormAnswer {
+  const action = isRecord(result) ? result.action : undefined;
+  if (action !== "accept") return { action: action === "decline" ? "decline" : "cancel", content: null };
+  const content = isRecord(result) && isRecord(result.content) ? result.content : {};
+  return { action, content };
 }

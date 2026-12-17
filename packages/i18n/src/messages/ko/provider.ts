@@ -327,6 +327,8 @@ export const messages = {
   "provider.settings.removeCredentials": "OpenBot이 이 컴퓨터에서 이 계정의 로그인 정보를 삭제해요.",
   "provider.settings.disconnectTitle": "{name} 연결을 해제할까요?",
   "provider.settings.disconnectOthers": "{provider}을(를) 다시 연결할 때까지 다른 {provider} 계정은 대기합니다.",
+  "provider.settings.disconnectBackup":
+    "{agents}은(는) 준비된 백업 모델이 있으면 그 모델을 사용합니다. 없으면 다시 로그인할 때까지 실행할 수 없습니다.",
   "provider.settings.disconnectLocal":
     "OpenBot이 이 컴퓨터에서 {provider}에서 로그아웃합니다. 터미널의 {provider} CLI도 로그아웃됩니다.",
   "provider.settings.disconnectHost": "OpenBot이 서버에서 {provider}에서 로그아웃합니다.",

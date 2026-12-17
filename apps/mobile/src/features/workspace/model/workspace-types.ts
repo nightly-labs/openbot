@@ -1,5 +1,6 @@
 import type { AttachmentSupport } from "@openbot/contracts/attachment-files";
 import type { CustomWidgetAction, CustomWidgetPicture, CustomWidgetSnapshot } from "@openbot/contracts/custom-widgets";
+import type { FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import type { GoogleAppsLimitUpdate, GoogleAppsUsage } from "@openbot/contracts/google-apps-usage";
 import type {
   AddAgentFolderInput,
@@ -243,6 +244,12 @@ import type {
 import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
 import type { AgentUsageLimits } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import type { AttentionQueueSnapshot } from "@openbot/contracts/team-protocol/attention-queue-v1";
+import type {
+  FollowUpChange,
+  FollowUpInclusion,
+  FollowUpServerStatus,
+  FollowUpSnapshot,
+} from "@openbot/contracts/team-protocol/follow-ups-v1";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { LiveVoiceSessionResponse, LiveVoiceStartRequest } from "@openbot/contracts/team-protocol/live-voice-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
@@ -465,6 +472,7 @@ export interface MobileWorkspaceContextValue {
     serverId: string,
   ) => Promise<AgentNotificationLevelsSnapshot>;
   canSetNotificationRules: (serverId: string) => boolean;
+  canSetOnlyMyAgents: (serverId: string) => boolean;
   loadNotificationRules: (serverId: string) => Promise<NotificationRules>;
   setNotificationDefaults: (input: SetNotificationDefaultsInput, serverId: string) => Promise<NotificationRules>;
   setNotificationException: (input: SetNotificationExceptionInput, serverId: string) => Promise<NotificationRules>;
@@ -862,12 +870,14 @@ export interface MobileWorkspaceContextValue {
   canSearchFiles: (serverId: string) => boolean;
   searchFiles: (query: string, serverId: string, cursor?: string) => Promise<ConversationFileSearchPage>;
   canUseTasks: (serverId: string) => boolean;
+  canUseFollowUps: (serverId: string) => boolean;
   canUseAttentionQueue: (serverId: string) => boolean;
   canRunQueuedMessageAsTask: (serverId: string) => boolean;
   canEditThreads: (serverId: string) => boolean;
   canReadThreads: (serverId: string) => boolean;
   canReadThreadUnread: (serverId: string) => boolean;
   canAttachThreadFiles: (serverId: string) => boolean;
+  canReplyInThreads: (serverId: string) => boolean;
   canPinMessages: (serverId: string) => boolean;
   canAskSideQuestion: (serverId: string) => boolean;
   canBranchThreads: (serverId: string) => boolean;
@@ -907,6 +917,9 @@ export interface MobileWorkspaceContextValue {
   runWorkflowGitHubLastEvent: (input: WorkflowTriggerInput, serverId: string) => Promise<WorkflowRunDetail>;
   keepWorkflowPicture: (draftId: string, serverId: string) => Promise<{ fileId: string }>;
   loadAgentTasks: (agentId: string, serverId: string) => Promise<AgentTasksSnapshot>;
+  followUpStatus: (serverId: string, preferences: FollowUpPreferences | null) => Promise<boolean>;
+  followUpServer: (serverId: string, change: FollowUpInclusion | null) => Promise<FollowUpServerStatus>;
+  followUps: (serverId: string, change?: FollowUpChange) => Promise<FollowUpSnapshot>;
   loadAttentionQueue: (serverId: string) => Promise<AttentionQueueSnapshot>;
   loadAgentTaskConversation: (
     input: AgentTaskInput,
@@ -920,7 +933,12 @@ export interface MobileWorkspaceContextValue {
   ) => Promise<AgentTask>;
   runQueuedMessageAsTask: (input: { agentId: string; deliveryId: string }, serverId: string) => Promise<AgentTask>;
   sendAgentTaskMessage: (
-    input: AgentTaskInput & { text: string; attachmentDraftIds?: string[]; clientMessageId: string },
+    input: AgentTaskInput & {
+      text: string;
+      attachmentDraftIds?: string[];
+      replyToMessageId?: string;
+      clientMessageId: string;
+    },
     serverId: string,
   ) => Promise<QueuedMessageReceipt>;
   controlAgentTask: (action: "stop" | "close" | "reopen", input: AgentTaskInput, serverId: string) => Promise<void>;
@@ -1019,12 +1037,14 @@ export type MobileWorkspaceCapabilityCheck =
   | "canInstallAgentTemplate"
   | "canSearchFiles"
   | "canUseTasks"
+  | "canUseFollowUps"
   | "canUseAttentionQueue"
   | "canRunQueuedMessageAsTask"
   | "canEditThreads"
   | "canReadThreads"
   | "canReadThreadUnread"
   | "canAttachThreadFiles"
+  | "canReplyInThreads"
   | "canPinMessages"
   | "canAskSideQuestion"
   | "canBranchThreads"
@@ -1043,7 +1063,8 @@ export type MobileWorkspaceCapabilityCheck =
   | "canLoadRoutineCalendar"
   | "canControlComputer"
   | "canSetAgentNotificationLevel"
-  | "canSetNotificationRules";
+  | "canSetNotificationRules"
+  | "canSetOnlyMyAgents";
 
 type ServerCheckKey =
   | Exclude<MobileWorkspaceCapabilityCheck, "browserViewSupport">

@@ -44,7 +44,7 @@ export function PlanLimitsHeaderButton({
   const { t } = useText();
   const lowest = lowestPlanLimitsFirst(rows);
   const shown = mostLeftAccountPerProvider(rows).slice(0, 2);
-  const more = rows.length - shown.length;
+  const more = isAndroid ? rows.length - shown.length : 0;
   const summary = lowest
     .map((row) => {
       if (row.unavailable) return `${planLimitName(row, accounts, t)} ${planLimitUnavailableText(row.unavailable, t)}`;

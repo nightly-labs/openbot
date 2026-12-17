@@ -126,7 +126,7 @@ export function messageChipFileNames(body: string, agentId: string | undefined):
   const names = new Set<string>();
   if (!body.includes("`") && !body.includes("[") && !body.includes("<")) return names;
   const directory = messageFileDirectory(body);
-  walkChatMarkdown(parseFinishedChatMarkdown(body), (token) => {
+  walkChatMarkdown(parseFinishedChatMarkdown(body, true), (token) => {
     const link =
       token.type === "link" && typeof token.href === "string" ? messageLinkFileTargets(token.href, agentId) : null;
     const files = link

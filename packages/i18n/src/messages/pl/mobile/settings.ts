@@ -310,6 +310,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "Nowa wiadomość w kanale, do którego należysz.",
   "mobile.settings.notificationRules.kind.thread": "Odpowiedzi w wątkach",
   "mobile.settings.notificationRules.kind.threadHint": "Odpowiedź w wątku pobocznym, który obserwujesz.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Tylko moi agenci",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Wycisz agentów, których rola daje tylko innym członkom. Wycisza to także ich pytania i prośby o zgodę.",
   "mobile.settings.notificationRules.exceptionsTitle": "Wyjątki",
   "mobile.settings.notificationRules.exceptionsFooter":
     "Agent, serwer lub kanał może mieć własne rodzaje, urządzenia i wyciszenie.",
@@ -622,9 +625,11 @@ export const messages = {
   "mobile.settings.voice.models.description.parakeetUltra":
     "Mniej błędów niż Parakeet v3, w tych samych 25 językach europejskich.",
   "mobile.settings.voice.models.description.zipformerThai": "Tylko tajski. Mały i szybki.",
+  "mobile.settings.voice.models.description.lomasubOpen": "Tylko tajski. Mniej błędów niż Zipformer Thai.",
   "mobile.settings.voice.models.description.senseVoice": "Chiński, kantoński, japoński, koreański i angielski. Szybki.",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "Ponad 90 języków. Wysyła Twoją mowę do ElevenLabs.",
   "mobile.settings.voice.models.description.serverListen":

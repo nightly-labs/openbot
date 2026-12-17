@@ -951,15 +951,15 @@ function sendErrorText(code: EmailErrorCode): string {
 
 function pickAccount(overview: EmailOverview, wanted: string) {
   const key = wanted.trim().toLowerCase();
-  const account = overview.accounts.find(
-    (entry) =>
-      entry.id === wanted ||
-      entry.address.toLowerCase() === key ||
-      entry.aliases.some((alias) => alias.toLowerCase() === key) ||
-      entry.name.trim().toLowerCase() === key ||
-      (entry.catchAll && isEmailAddress(key) && canSendFromEmailAddress(entry, key)),
-  );
-  if (account) return Effect.succeed(account);
+  const matchesInPriorityOrder: ReadonlyArray<(entry: EmailAccount) => boolean> = [
+    (entry) => entry.id === wanted || entry.address.toLowerCase() === key || entry.name.trim().toLowerCase() === key,
+    (entry) => entry.aliases.some((alias) => alias.toLowerCase() === key),
+    (entry) => entry.catchAll && isEmailAddress(key) && canSendFromEmailAddress(entry, key),
+  ];
+  for (const matches of matchesInPriorityOrder) {
+    const account = overview.accounts.find(matches);
+    if (account) return Effect.succeed(account);
+  }
   const known = overview.accounts.map((entry) => entry.address).join(", ");
   return Effect.fail(failure(`No mailbox "${wanted}". Mailboxes: ${known}.`));
 }

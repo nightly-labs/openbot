@@ -1302,7 +1302,13 @@ a Reconnect does not sign the account out. A relayed sign-in from the desktop ap
 on this computer is not from another device: its Team API session is a password session of the
 owner, which only that app can open. The owner's other devices connect through Signal and stay
 refused. The sign-in runs as a Connect on this computer, the CLI opens the page here, and the relay
-ends with no page (#11677). The Windows test of 1.5.4 confirmed this. A valid saved Google token answers `authenticate` with no browser page.
+ends with no page (#11677). The Windows test of 1.5.4 confirmed this. With 1.5.32 that page stays
+black: it dials its WebSocket on its own port, and OpenBot cannot add `useWebSocket=false` to an
+address it never sees. ACP sign-in opens it through `osappopen`, by the full path
+`%SYSTEMROOT%\System32\rundll32.exe`, and refuses an SSH session (#32402). So on a Windows computer
+the desktop app's Connect, Add account and Sign in again for Gemini start Log in with code
+(`browserSignInOnThisComputer`), and the code entries that would repeat them are hidden. A valid
+saved Google token answers `authenticate` with no browser page.
 So a Reconnect of a connected Google sign-in, with no saved key, first calls ACP `logout`, which
 `initialize` advertises in `agentCapabilities.auth.logout`. `logout` deletes `antigravity-oauth-token`
 and `cache/acp-auth-state.json` only: it does not revoke the token at Google, and a copy of the old

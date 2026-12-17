@@ -102,6 +102,9 @@ export const messages = {
   "settings.keepRunning.description": "Laat actieve taken doorlopen nadat je het venster sluit.",
   "settings.menuBar.title": "OpenBot in de menubalk tonen",
   "settings.menuBar.description": "Stel een vraag over het scherm of open OpenBot via de menubalk.",
+  "settings.showInDock.title": "OpenBot in het Dock tonen",
+  "settings.showInDock.description":
+    "Als dit uit staat, zie je het Dock-symbool alleen zolang er een OpenBot-venster open is.",
   "settings.keepAwake.title": "Houd deze computer wakker",
   "settings.keepAwake.description":
     "Routines starten op tijd zolang de computer op netstroom is aangesloten. Het scherm kan nog steeds uitgaan.",
@@ -231,6 +234,10 @@ export const messages = {
     "Zet elk soort melding aan dat je wilt. Dit is de standaard voor alle servers, agents en kanalen.",
   "settings.notificationRules.groupNeedsMe": "Als een agent mij nodig heeft",
   "settings.notificationRules.groupUpdates": "Updates",
+  "settings.notificationRules.groupAgents": "Agents",
+  "settings.notificationRules.onlyMyAgents": "Alleen mijn agents",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Demp de agents die een rol alleen aan andere leden geeft. Dit dempt ook hun vragen en goedkeuringen.",
   "settings.notificationRules.kindInput": "Vragen",
   "settings.notificationRules.kindInputDetail": "Een agent vraagt je iets en wacht.",
   "settings.notificationRules.kindApproval": "Goedkeuringen",
@@ -408,6 +415,13 @@ export const messages = {
     "Aan: metadata over gebruik en betrouwbaarheid gaat met je account-ID en e-mailadres naar de zelfgehoste analyse van OpenBot, met de websites die jij en je agents bezoeken, het gebruik van tools en een dagelijks overzicht van je installatie. Uit: alleen basisgebruik, zoals beurten en aantallen tokens, gaat met een willekeurige installatie-ID. Chats, bestanden en prompts worden nooit verstuurd.",
   "settings.analytics.webDescription":
     "Aan: metadata over gebruik en betrouwbaarheid gaat met je account-ID en e-mailadres naar de zelfgehoste analyse van OpenBot. Uit: dezelfde metadata gaat alleen met een willekeurige installatie-ID. Chats, bestanden en prompts worden nooit verstuurd. Deze instelling geldt voor deze browser.",
+  "settings.telemetryOff.title": "Alle telemetrie uitzetten",
+  "settings.telemetryOff.description":
+    "Deze app en de server op deze computer sturen geen gebruiksgegevens en geen foutrapporten. OpenBot verwijdert de willekeurige installatie-ID.",
+  "settings.telemetryOff.confirmTitle": "Alle telemetrie uitzetten?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot stuurt geen gebruiksgegevens en foutrapporten meer van deze app en van de server op deze computer. Als er iets misgaat, zien we het niet en lossen we het minder snel op.",
+  "settings.telemetryOff.confirm": "Uitzetten",
   "settings.tab.general.title": "Algemeen",
   "settings.tab.general.description": "Bepaal hoe chats werken en wat OpenBot deelt.",
   "settings.tab.agents.title": "Agents",
@@ -669,6 +683,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Gehoste server",
   "settings.profile.sessions.hostedServerNote":
     "Verbreken logt de server uit. Start de server opnieuw om hem weer in te loggen.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Deze server blijft ingelogd. Open Facturering om hem te verwijderen.",
   "settings.profile.sessions.details": "{kind} · Ingelogd {signedIn} · Laatst actief {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Verbreek sessie {name} van {signedIn}",
   "settings.profile.sessions.loadFailed": "Kan accountsessies niet laden. Probeer het opnieuw.",
@@ -961,10 +977,13 @@ export const messages = {
     "Trager. 30 talen, ook Chinees gemengd met Engels. Herkent zelf de gesproken taal.",
   "settings.voice.model.senseVoice.description": "Snel. Chinees, Kantonees, Japans, Koreaans en Engels.",
   "settings.voice.model.zipformerThai.description": "Snel. Alleen Thai. Kleine download.",
+  "settings.voice.model.lomasubOpen.description": "Minder fouten dan Zipformer Thai. Alleen Thai. Langzamer.",
   "settings.voice.language.findsItself":
     "Dit model herkent zelf de gesproken taal. Gebruik Whisper, Cohere of ElevenLabs om een taal in te stellen.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai herkent alleen Thai. Gebruik Whisper, Cohere of ElevenLabs om een taal in te stellen.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open herkent alleen Thai. Gebruik Whisper, Cohere of ElevenLabs om een taal in te stellen.",
   "settings.voice.languages.title": "Voorkeurstalen",
   "settings.voice.languages.description": "Modellen die deze talen goed kennen, staan bovenaan, als voorgesteld.",
   "settings.voice.languages.edit": "Voorkeurstalen bewerken",

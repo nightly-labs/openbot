@@ -359,6 +359,35 @@ routine prompt, for example "post the summary to #bot-inflow on Discord".
 - Discord listing needs a Signal that knows the `listChannels` call. An older Signal refuses it
   with `invalid_request`; posting works with any Signal.
 
+## Discord forum posts that an agent changes
+
+`openbot.messaging_change_post` changes a forum post or a thread of a connected Discord server.
+`place` is the ID of the post. `action` is `rename` (with `name`, at most 100 characters), `lock`,
+`unlock`, `close`, `reopen`, `pin`, `unpin`, `tags` or `delete`. A delete removes the post and all
+its messages, and cannot be undone.
+
+- `pin`, `unpin` and `tags` work only on a forum post.
+- `tags` sets the full tag list of the post: `tags` gives up to 5 names of the forum's tags, in any
+  case. An unknown name gives the agent the forum's tags, and the post does not change. A forum that
+  needs a tag refuses an empty list.
+
+- OpenBot traces each request of the turn back to where it started, also through teammates.
+- A request of the OpenBot user in their own chat with an agent can change any post that the bot can
+  change.
+- A request from a Discord message needs **Manage Threads** in that place for each person who asked.
+  Signal reads the person's roles, timeout and the permissions of the forum. A person who cannot see
+  the forum, or who has a timeout, does not have it. The server owner and an administrator always
+  have it. A person of another connection cannot ask.
+- A routine or a workflow cannot change a post: it does not record who asked for it, and a person on
+  a chat platform can ask an agent to make one. A turn that OpenBot cannot trace, such as a request
+  of an agent whose own request is gone, cannot either.
+- A name is redacted before it leaves this computer.
+- Signal changes only a thread of the linked Discord server, never a channel. A change to a closed
+  post reopens it for the change and closes it again.
+- The bot needs **Manage Threads**. A new install asks for it. A Discord server that installed
+  OpenBot before needs a Discord admin to give it to the OpenBot role in **Server Settings → Roles**.
+- An older Signal refuses the call with `invalid_request`.
+
 ## Limits
 
 These limits are for Slack. Discord's are in [apps/discord-app/README.md](../apps/discord-app/README.md#limits-of-discord),

@@ -35,6 +35,7 @@ import type {
   VoiceStreamTranscript,
 } from "@openbot/contracts/ipc";
 import {
+  agentAccessRank,
   agentBrowserProfile,
   agentOpenBotMemoryActive,
   type ChannelCommand,
@@ -172,7 +173,7 @@ import { ACCOUNT_ACTIVITY_PATH, HostAccountActivity } from "./account-activity-r
 import { type AccountLiveConnection, createAccountLiveConnection } from "./account-live-connection";
 import { centralAuthApiUrl, createCentralAuthManager, safeStorageCipher } from "./account-service-access";
 import { type AcpRegistry, createAcpRegistry } from "./acp-registry";
-import { AGENT_ACCESS_FILE, AgentAccessStore } from "./agent-access-store";
+import { AGENT_ACCESS_FILE, AgentAccessStore, otherMembersAgentIds } from "./agent-access-store";
 import { type AgentAdminSettingsService, createAgentAdminSettings } from "./agent-admin-settings";
 import { checkDatabaseIntegrityOffMainThread, spawnAgentDatabaseHost } from "./agent-database-host-process";
 import {
@@ -583,6 +584,14 @@ import { LEGACY_TEAM_STORE_FILE, TEAM_STORE_FILE, TeamStore } from "./team-store
 import { TeamWebRtcBridge } from "./team-webrtc-bridge";
 import { TeamWebRtcClientTransport } from "./team-webrtc-client-transport";
 import type { TeardownRegistry } from "./teardown-registry";
+import {
+  ANALYTICS_INSTALL_ID_FILE,
+  readTelemetryPreference,
+  removeFileIfPresent,
+  TELEMETRY_PREFERENCE_FILE,
+  type TelemetryState,
+  TelemetrySwitch,
+} from "./telemetry-preference";
 import { THEME_PALETTE_DIRECTORY } from "./theme-palette-files";
 import { TraceFile } from "./trace-file";
 import {
@@ -619,6 +628,7 @@ import { openScribeSocket } from "./voice-cloud-stream";
 import {
   BARK_PLUS_MODEL_DIRECTORY,
   COHERE_TRANSCRIBE_MODEL_DIRECTORY,
+  LOMASUB_OPEN_MODEL_DIRECTORY,
   PARAKEET_MODEL_DIRECTORY,
   PARAKEET_ULTRA_MODEL_DIRECTORY,
   PARAKEET_UNIFIED_MODEL_DIRECTORY,
@@ -654,7 +664,6 @@ const SETUP_FILE = "openbot-setup-v2.json";
 const SHARED_COMPUTER_USE_HIGHLIGHT_ID = "shared";
 const ANALYTICS_PREFERENCE_FILE = "openbot-analytics-preference-v1.json";
 const ANALYTICS_INVENTORY_FILE = "openbot-analytics-inventory-v1.json";
-const ANALYTICS_INSTALL_ID_FILE = "openbot-analytics-install-id-v1.json";
 const APPROVAL_AUTOMATION_FILE = "openbot-approval-automation-v3.json";
 const V2_APPROVAL_AUTOMATION_FILE = "openbot-approval-automation-v2.json";
 const ROUTINE_FEED_FILE = "openbot-routine-feed-v1.json";
@@ -888,7 +897,7 @@ export interface ApplicationServices {
   requiredUpdate: RequiredUpdate | null;
   setupFile: string;
   analyticsPreferences: AnalyticsPreferenceService;
-  analyticsInstallId: string | null;
+  telemetry: TelemetrySwitch;
   updatePreferenceFile: string;
   approvalAutomation: ApprovalAutomation;
   agentAdminSettings: AgentAdminSettingsService;
@@ -1979,6 +1988,13 @@ export async function createApplicationServices({
   const notificationRules = new NotificationRulesStore(
     join(app.getPath("userData"), NOTIFICATION_RULES_FILE),
     agentNotificationLevels,
+    (key) => {
+      const serverId = teamStore.configured ? teamStore.getIdentity()?.serverId : undefined;
+      const memberId = key === OWNER_NOTIFICATION_KEY ? teamStore.getOwnerMemberId() : key;
+      if (!serverId || !memberId) return [];
+      const existing = new Set(service.listAgents().map((agent) => agent.id));
+      return otherMembersAgentIds(agentAccess.levels(serverId), memberId).filter((agentId) => existing.has(agentId));
+    },
   );
   const sidebarPins = new SidebarPinStore(join(app.getPath("userData"), SIDEBAR_PINS_FILE));
   const skillLearning = new SkillLearningPreferenceStore(join(app.getPath("userData"), SKILL_LEARNING_PREFERENCE_FILE));
@@ -2135,6 +2151,10 @@ export async function createApplicationServices({
   const analyticsPreference = await Effect.runPromise(
     readAnalyticsPreference(analyticsPreferenceFile, setupState.completed),
   );
+  const telemetryPreference = await Effect.runPromise(
+    readTelemetryPreference(join(app.getPath("userData"), TELEMETRY_PREFERENCE_FILE)),
+  );
+  const analyticsOnAtStart = analyticsPreference.enabled && !telemetryPreference.off;
   teardown.push(TEARDOWN_ORDER.themePalettes, "the theme palette watch", palettesWatch);
   if (!rolesLoaded)
     logger.warn("The roles file did not load. Members get no access to agents until an admin saves the roles.");
@@ -2972,6 +2992,23 @@ export async function createApplicationServices({
     sharedInstructions: () => serverSharedInstructions.get(),
     timezone: () => serverTimezone.effective(),
     chosenTimezone: () => serverTimezone.get().timezone,
+    followUpSources: {
+      canStart: (memberId) => memberId === host.channelActor().id,
+      memberAccountId: (memberId) => teamStore.getMemberAccountId(memberId),
+      active: (memberId) => {
+        if (memberId === host.channelActor().id) return true;
+        const member = teamStore.configured ? teamStore.getMember(memberId) : null;
+        return !!member && !member.disabled;
+      },
+      canChat: (memberId, agentId) =>
+        agentAccessRank(host.channelPersonAgentLevel(memberId, agentId)) >= agentAccessRank("chat"),
+      soleViewer: (memberId, agentId) => host.agentChatSoleViewer(memberId, agentId),
+      canUseConnectors: (memberId) => host.personCanAdminister(memberId),
+      mailboxes: () => emailHandle?.followUpMailboxes() ?? null,
+      readMail: (ref) => emailHandle?.checkFollowUp(ref) ?? Effect.fail("unavailable"),
+      githubAvailable: () => githubConnector.status().state === "connected",
+      readPull: (repo, number) => githubRest.checkPull(repo, number),
+    },
     extraRoutineSources: () => (workflowTriggers ? [workflowTriggers] : []),
     channelPersonAgentLevel: (personId, agentId) => host.channelPersonAgentLevel(personId, agentId),
     channelRemotePerson: (personId) => host.channelPersonIsRemote(personId),
@@ -3446,6 +3483,7 @@ export async function createApplicationServices({
     directory: app.getPath("userData"),
     cipher: secretCipher,
     onChanged: () => service.notifyEmailChanged(),
+    onMailboxRemoved: (accountId) => service.followUps.removeMailbox(accountId),
     onTemplatesChanged: () => service.notifyEmailTemplatesChanged(),
     onSyncChanged: (accounts) => service.notifyEmailSyncChanged(accounts),
     generateText: (request) =>
@@ -3482,8 +3520,10 @@ export async function createApplicationServices({
       );
   });
   email.setArrivalListener({
-    wants: (accountId) => workflowsOpen && workflowRuntime.wantsEmail(accountId),
+    wants: (accountId) =>
+      (workflowsOpen && workflowRuntime.wantsEmail(accountId)) || service.followUps.wantsMail(accountId),
     arrived: (arrivals) => {
+      service.followUps.arrived(arrivals);
       Effect.runFork(Effect.forEach(arrivals, receiveEmailArrival, { discard: true }));
     },
   });
@@ -3548,6 +3588,7 @@ export async function createApplicationServices({
     openLink,
   });
   githubConnector.onAgentAccessChanged(() => {
+    service.followUps.reconcile();
     void runCauseEffect(service.notifyGitHubConnectorChanged()).catch((error) =>
       logger.warn("Provider tools did not refresh.", toLogValue(error)),
     );
@@ -4266,7 +4307,7 @@ export async function createApplicationServices({
       : null;
   };
   const accountActivity = new HostAccountActivity({
-    analyticsOn: analyticsPreference.enabled,
+    analyticsOn: analyticsOnAtStart,
     resolveOwner: resolveHostOwner,
     memberAccountId: (memberId) => teamStore.getMemberAccountId(memberId),
     send: (accounts) =>
@@ -4279,7 +4320,7 @@ export async function createApplicationServices({
   const serverUsage = runsAsServer
     ? new ServerUsageReporter({
         path: join(app.getPath("userData"), "server-usage.json"),
-        analyticsOn: analyticsPreference.enabled,
+        analyticsOn: analyticsOnAtStart,
         canSend: () => resolveHostOwner() !== null && Boolean(teamStore.getIdentity()?.serverId),
         send: (report) =>
           centralAuth.requestAuthorized(
@@ -4826,11 +4867,10 @@ export async function createApplicationServices({
   }
   performance.mark("openbot:services.remote-desktop");
   const analyticsEnabled = (app.isPackaged && appVariant === "production") || analyticsCaptureUrl !== null;
-  const analyticsInstallId = analyticsEnabled
-    ? await Effect.runPromise(
-        readAnalyticsInstallId(join(app.getPath("userData"), ANALYTICS_INSTALL_ID_FILE), Date.now()),
-      )
-    : null;
+  const analyticsInstallIdFile = join(app.getPath("userData"), ANALYTICS_INSTALL_ID_FILE);
+  const readInstallId = () =>
+    analyticsEnabled ? readAnalyticsInstallId(analyticsInstallIdFile, Date.now()) : Effect.succeed(null);
+  const analyticsInstallId = telemetryPreference.off ? null : await Effect.runPromise(readInstallId());
   const failureReports = analyticsEnabled
     ? new ReportQueue(
         fileReportStorage(join(app.getPath("userData"), "openbot-error-reports-v1.json")),
@@ -4878,7 +4918,7 @@ export async function createApplicationServices({
     ...(failureReports ? { reports: failureReports } : {}),
     enabled: analyticsEnabled,
     ...(analyticsCaptureUrl ? { apiUrl: analyticsCaptureUrl } : {}),
-    trackingEnabled: analyticsPreference.enabled,
+    trackingEnabled: analyticsOnAtStart,
     installId: analyticsInstallId,
     appVersion: app.getVersion(),
     platform: analyticsPlatform,
@@ -4930,15 +4970,32 @@ export async function createApplicationServices({
     uncleanExit: previousUncleanExit,
   });
   teardown.push(TEARDOWN_ORDER.analytics, "host analytics", () => Effect.runPromise(analytics.close()));
+  const applyTelemetry = (state: TelemetryState) => {
+    analytics.setInstallId(state.installId);
+    accountActivity.setAnalyticsOn(state.analyticsOn);
+    serverUsage?.setAnalyticsOn(state.analyticsOn);
+    analytics.setTrackingEnabled(state.analyticsOn);
+  };
+  const telemetry = new TelemetrySwitch({
+    path: join(app.getPath("userData"), TELEMETRY_PREFERENCE_FILE),
+    off: telemetryPreference.off,
+    analyticsWanted: analyticsPreference.enabled,
+    installId: analyticsInstallId,
+    readInstallId,
+    removeInstallId: () => removeFileIfPresent(analyticsInstallIdFile),
+    recordOff: () => (localServerChild ? Effect.void : analytics.recordTelemetryOff()),
+    changed: (state) => {
+      applyTelemetry(state);
+      localServersForTeam?.setTelemetryOff(state.off);
+      for (const window of BrowserWindow.getAllWindows())
+        sendToRenderer(window, IPC_ENDPOINTS.app.telemetryPreference, { off: state.off });
+    },
+  });
   const analyticsPreferences = new AnalyticsPreferenceService({
     path: analyticsPreferenceFile,
     account: centralAuth,
     server: runsAsServer,
-    setTrackingEnabled: (enabled) => {
-      accountActivity.setAnalyticsOn(enabled);
-      serverUsage?.setAnalyticsOn(enabled);
-      analytics.setTrackingEnabled(enabled);
-    },
+    setTrackingEnabled: (enabled) => applyTelemetry(telemetry.wantAnalytics(enabled)),
     followed: (enabled) => {
       for (const window of BrowserWindow.getAllWindows())
         sendToRenderer(window, IPC_ENDPOINTS.app.analyticsPreference, { enabled });
@@ -5220,6 +5277,7 @@ export async function createApplicationServices({
             warn: (message, detail) => logger.warn(message, detail === undefined ? "" : toLogValue(detail)),
           },
           platform: process.platform,
+          telemetryOff: () => telemetry.state().off,
         });
   if (localServers) {
     localServersForTeam = localServers;
@@ -5260,6 +5318,7 @@ export async function createApplicationServices({
         writeReady: (line) => process.stdout.write(line),
         members: localServerMembers,
         marketplace: localServerMarketplace,
+        setTelemetryOff: (off) => telemetry.set(off),
         readCommands: (onLine) => {
           if (localServerControl) createInterface({ input: localServerControl }).on("line", onLine);
         },
@@ -5387,6 +5446,9 @@ export async function createApplicationServices({
       "zipformer-thai": app.isPackaged
         ? join(app.getPath("userData"), "runtimes", ZIPFORMER_THAI_MODEL_DIRECTORY)
         : resolve(".openbot-build/voice", ZIPFORMER_THAI_MODEL_DIRECTORY),
+      "lomasub-open": app.isPackaged
+        ? join(app.getPath("userData"), "runtimes", LOMASUB_OPEN_MODEL_DIRECTORY)
+        : resolve(".openbot-build/voice", LOMASUB_OPEN_MODEL_DIRECTORY),
     },
     preferences: voicePreferences,
     apiKeys: { elevenlabs: voiceApiKeys, groq: groqVoiceKeys },
@@ -5812,7 +5874,7 @@ export async function createApplicationServices({
     updater,
     setupFile,
     analyticsPreferences,
-    analyticsInstallId,
+    telemetry,
     updatePreferenceFile,
     approvalAutomation,
     agentAdminSettings,

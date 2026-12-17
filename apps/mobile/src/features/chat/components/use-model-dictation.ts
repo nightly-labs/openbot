@@ -43,6 +43,7 @@ const STOP_TIMEOUT_MS = {
   "whisper-turbo": 30_000,
   "parakeet-ultra": 8_000,
   "zipformer-thai": 8_000,
+  "lomasub-open": 15_000,
   "sense-voice": 8_000,
   elevenlabs: 12_000,
   "voice-server": 125_000,

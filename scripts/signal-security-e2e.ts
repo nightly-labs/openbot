@@ -90,6 +90,8 @@ const SECOND_CHAT = "-300";
 const WEBHOOK_ROUTE = "route-e2e";
 const STANDARD_HOST_ID = "host-standard-e2e";
 const STANDARD_ROUTE = "route-standard-e2e";
+const LATE_HOST_ID = "host-late-answer-e2e";
+const LATE_ROUTE = "route-late-answer-e2e";
 const SENDER_HOST_ID = "host-sender-e2e";
 const SENDER_ROUTE = "route-sender-e2e";
 const SENDER_URL_TOKEN = randomBytes(32).toString("base64url");
@@ -1739,6 +1741,79 @@ try {
       peer.socket.close();
     }
     return `older host 401, malformed 401, ${statuses.join(", ")} with the format`;
+  });
+
+  await check("A webhook that reached the host but got no answer in time gets 504, not 503", async () => {
+    const answers = () => signalMetric(healthPort, 'openbot_remote_webhook_answers_total{status="504"}');
+    const answersBefore = await answers();
+    const lateHost = async () => {
+      const peer = await connect(signalUrl);
+      peer.socket.send(
+        JSON.stringify({
+          type: "hello",
+          version: 1,
+          peer: "ingress",
+          token: await remoteTicket({ hostId: LATE_HOST_ID, membershipId: `${LATE_HOST_ID}:host` }),
+          webhookRoute: await sign(
+            { hid: LATE_HOST_ID, routes: [{ id: LATE_ROUTE, linkedAt: 1_000 }] },
+            WEBHOOK_ROUTE_AUDIENCE,
+          ),
+        }),
+      );
+      await peer.next((frame) => frame.includes('"type":"webhook-ready"'), "late host webhook ready");
+      return peer;
+    };
+    const post = (deliveryId: string) => {
+      const sentAt = Date.now();
+      return fetch(`${base}${WEBHOOK_EVENTS_PATH}/${LATE_ROUTE}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          [WEBHOOK_TIMESTAMP_HEADER]: nowSeconds(),
+          [WEBHOOK_DELIVERY_ID_HEADER]: deliveryId,
+          [WEBHOOK_SIGNATURE_HEADER]: `sha256=${"d".repeat(64)}`,
+        },
+        body: JSON.stringify({ type: "late" }),
+      }).then((response) => ({ status: response.status, milliseconds: Date.now() - sentAt }));
+    };
+    const delivery = async (peer: Peer, deliveryId: string, after?: string) =>
+      JSON.parse(
+        await peer.next(
+          (frame) =>
+            frame.includes('"type":"webhook-delivery"') &&
+            frame.includes(`"${deliveryId}"`) &&
+            (after === undefined || !frame.includes(`"${after}"`)),
+          deliveryId,
+        ),
+      );
+    const answer = (peer: Peer, requestId: string, status: number) =>
+      peer.socket.send(JSON.stringify({ type: "webhook-delivery-result", version: 1, requestId, status }));
+    const peer = await lateHost();
+    try {
+      const late = post("late-1");
+      const first = await delivery(peer, "late-1");
+      const unanswered = await late;
+      expect(unanswered.status === 504, `no answer in time: ${unanswered.status}`);
+      answer(peer, first.requestId, 202);
+      await peer.next((frame) => frame.includes('"type":"error"'), "late answer refused");
+      const retry = post("late-1");
+      const second = await delivery(peer, "late-1", first.requestId);
+      answer(peer, second.requestId, 200);
+      const duplicate = await retry;
+      expect(duplicate.status === 200, `retry with the same delivery ID: ${duplicate.status}`);
+      const closing = post("late-2");
+      await delivery(peer, "late-2");
+      peer.socket.close();
+      const closed = await closing;
+      expect(closed.status === 504, `socket closed after the send: ${closed.status}`);
+      const unheld = await post("late-3");
+      expect(unheld.status === 503, `route that no host holds now: ${unheld.status}`);
+      const counted = (await answers()) - answersBefore;
+      expect(counted === 2, `504 answers counted: ${counted}`);
+      return `no answer in ${unanswered.milliseconds} ms 504, late 202 refused, same-ID retry 200, closed socket 504, unheld 503, 504 metric +2`;
+    } finally {
+      peer.socket.close();
+    }
   });
 
   await check("A URL token request reaches only a host that names the format", async () => {

@@ -1,7 +1,6 @@
 import type { AppTextKey } from "@openbot/i18n";
-import type { ShortcutKeyEvent } from "@openbot/ui/features/settings/keyboard-shortcuts";
 import { createStore } from "solid-js";
-import { matchesShortcut, shortcutLabel } from "./keyboard-shortcut-preference";
+import { shortcutLabel } from "./keyboard-shortcut-preference";
 
 export type ChatHistoryEntry = { kind: "agent" | "channel" | "person"; id: string; thread?: string };
 
@@ -59,11 +58,6 @@ export function createChatHistory(exists: (entry: ChatHistoryEntry) => boolean) 
       });
     },
   };
-}
-
-export function chatHistoryShortcut(event: ShortcutKeyEvent): "back" | "forward" | undefined {
-  if (matchesShortcut(event, "back")) return "back";
-  return matchesShortcut(event, "forward") ? "forward" : undefined;
 }
 
 export function chatHistoryKeys(translate: (key: AppTextKey) => string) {

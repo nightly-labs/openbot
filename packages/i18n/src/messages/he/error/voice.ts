@@ -15,6 +15,8 @@ export const messages = {
   "error.voice.modelUnavailable": "מודל הקול אינו זמין.",
   "error.voice.transcriptionTimedOut": "תמלול הקול חרג מהזמן המותר.",
   "error.voice.prepareRequired": "תמלול קול מקומי אינו זמין. יש להריץ `bun run voice:prepare` ולהפעיל מחדש את OpenBot.",
+  "error.voice.runtimeLoadFailed":
+    "לא ניתן היה להפעיל תמלול קול מקומי. יש לעדכן את OpenBot, או לבחור מודל הכתבה בענן או שרת קול בהגדרות ← קול.",
   "error.voice.transcriptionFailed": "OpenBot לא הצליח לתמלל את ההקלטה הזו.",
   "error.voice.notUnderstood":
     "OpenBot לא הצליח להבין את ההקלטה הזו. יש לדבר שוב או לבדוק את השפה ואת מודל זיהוי הדיבור בהגדרות ← קול.",
