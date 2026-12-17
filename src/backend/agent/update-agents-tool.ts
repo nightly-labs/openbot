@@ -10,7 +10,13 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import type { DynamicToolCallParams } from "../protocol";
-import { agentReasoningEffort, requestedRuntime, requestedToolModel, requireRunnableChange } from "./model-tools";
+import {
+  agentModelName,
+  agentReasoningEffort,
+  requestedRuntime,
+  requestedToolModel,
+  requireRunnableChange,
+} from "./model-tools";
 import type { OpenBotToolRouterHooks } from "./openbot-tool-router";
 import {
   profileToolErrorMessage,
@@ -29,6 +35,7 @@ function agentSettings(agent: AgentSummary, models: AgentModelOption[]) {
     name: agent.name,
     provider: agent.provider,
     model: agent.model,
+    ...agentModelName(agent, models),
     ...agentReasoningEffort(agent, models),
     ...(agent.pendingRuntime ? { pendingRuntime: agent.pendingRuntime } : {}),
     access: workspaceAccessEnforced(agent) ? "workspace" : "full",

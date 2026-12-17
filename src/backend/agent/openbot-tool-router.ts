@@ -132,6 +132,7 @@ import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
 import type { ChannelService } from "../channel-service";
 import type { CrmHandle } from "../crm/crm";
 import type { ProviderSession } from "../database/provider-sessions";
+import { providerModelValueAfterProvider } from "../encoded-model-id";
 import {
   findGmailDraft,
   GMAIL_SEND_ACTION_ID,
@@ -296,6 +297,7 @@ import {
 import type { AgentPinRefusal, MessagePins } from "./message-pins";
 import {
   agentAccountSetup,
+  agentModelName,
   agentReasoningEffort,
   type ListedCustomEndpoint,
   listModelsPayload,
@@ -1959,7 +1961,7 @@ export class OpenBotToolRouter {
       version: facts.version,
       os: facts.os,
       ...bugReportProviderFacts(provider, providerVersion),
-      model: String(agent.model).slice(0, FEEDBACK_LIMITS.fact),
+      model: providerModelValueAfterProvider(agent.model).slice(0, FEEDBACK_LIMITS.fact),
       effort: String(agent.reasoningEffort).slice(0, FEEDBACK_LIMITS.fact),
       host: facts.host ?? null,
       surface,
@@ -2491,6 +2493,7 @@ export class OpenBotToolRouter {
     }
     const access = workspaceAccessEnforced(agent) ? "workspace" : "full";
     const permissions = this.#permissionLevel(agent);
+    const models = this.#hooks.agentModels({ provider: agent.provider, providerAccountId: agent.providerAccountId });
     return {
       id: agent.id,
       name: agent.name,
@@ -2498,10 +2501,8 @@ export class OpenBotToolRouter {
       description: agent.description,
       provider: agent.provider,
       model: agent.model,
-      ...agentReasoningEffort(
-        agent,
-        this.#hooks.agentModels({ provider: agent.provider, providerAccountId: agent.providerAccountId }),
-      ),
+      ...agentModelName(agent, models),
+      ...agentReasoningEffort(agent, models),
       ...(agent.pendingRuntime ? { pendingRuntime: agent.pendingRuntime } : {}),
       ...agentAccountSetup(agent),
       access,
@@ -4655,6 +4656,10 @@ export class OpenBotToolRouter {
             type: "inputText",
             text: JSON.stringify({
               ...created,
+              ...agentModelName(
+                created,
+                this.#hooks.agentModels({ provider: created.provider, providerAccountId: created.providerAccountId }),
+              ),
               ...(foldersAdded.length > 0
                 ? {
                     foldersAdded,
@@ -4774,6 +4779,10 @@ export class OpenBotToolRouter {
       } else if (args.avatarSeed !== undefined) {
         updated = yield* this.#hooks.setAvatar(agentId, null).pipe(toToolOperationFailed);
       }
+      const models = this.#hooks.agentModels({
+        provider: updated.provider,
+        providerAccountId: updated.providerAccountId,
+      });
       return {
         success: true,
         contentItems: [
@@ -4789,10 +4798,8 @@ export class OpenBotToolRouter {
               avatarUrl: updated.avatarUrl,
               provider: updated.provider,
               model: updated.model,
-              ...agentReasoningEffort(
-                updated,
-                this.#hooks.agentModels({ provider: updated.provider, providerAccountId: updated.providerAccountId }),
-              ),
+              ...agentModelName(updated, models),
+              ...agentReasoningEffort(updated, models),
               ...(updated.pendingRuntime ? { pendingRuntime: updated.pendingRuntime } : {}),
               ...agentAccountSetup(updated),
               access: workspaceAccessEnforced(updated) ? "workspace" : "full",

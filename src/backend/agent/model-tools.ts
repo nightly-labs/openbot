@@ -21,7 +21,7 @@ import {
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import type { AgentProvider } from "../agent-client";
-import { isEncodedModelOf } from "../encoded-model-id";
+import { isEncodedModelOf, providerModelValueAfterProvider } from "../encoded-model-id";
 import { shortenDiagnostic } from "../stderr-diagnostics";
 import { AgentSettingsRefused } from "./agent-settings-refused";
 import { providerLabel } from "./thread-items";
@@ -535,6 +535,15 @@ export function agentReasoningEffort(
 ): { reasoningEffort?: AgentReasoningEffort } {
   const model = models.find((candidate) => candidate.provider === agent.provider && candidate.id === agent.model);
   return model?.reasoningEffortConfigurable === false ? {} : { reasoningEffort: agent.reasoningEffort };
+}
+
+export function agentModelName(
+  agent: Pick<AgentSummary, "provider" | "model">,
+  models: AgentModelOption[],
+): { modelName?: string } {
+  const listed = models.find((candidate) => candidate.provider === agent.provider && candidate.id === agent.model);
+  const name = listed?.name || providerModelValueAfterProvider(agent.model);
+  return name === agent.model ? {} : { modelName: name };
 }
 
 function ownProviderFirst(models: AgentModelOption[], provider: AgentProvider): AgentModelOption[] {
