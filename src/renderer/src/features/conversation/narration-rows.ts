@@ -22,7 +22,7 @@ export type NarrationItemFilter = (
 
 const progressNote: NarrationItemFilter = (item, provider) => isProgressBubbleItemId(item.id, provider);
 
-export const visualUpdate: NarrationItemFilter = (item, _provider, lifted) => lifted.has(item.id);
+const visualUpdate: NarrationItemFilter = (item, _provider, lifted) => lifted.has(item.id);
 
 export function visualUpdateOrSteerAnswer(steerAnswers: ReadonlySet<string>): NarrationItemFilter {
   if (steerAnswers.size === 0) return visualUpdate;
