@@ -533,8 +533,10 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   so Windows can remove the workspace (#6266).
 - Codex keeps the commands of a turn after `turn/interrupt`. So the Stop of a chat turn (`AgentService.interrupt`:
   the Stop button, and a stop from a routine, channel or chat app) and "Stop all agents" also end the commands
-  that the stopped turn started, and those of the subagent turns that the Stop interrupted
-  (`CodexAppServerClient.stopTurnCommands`). It matches the thread's background terminals to the turn's
+  that the stopped turn started, and those of the subagent turns that this Stop interrupted
+  (`CodexAppServerClient.stopTurnCommands`). When only subagents still work after the turn, the Stop ends the
+  commands of each subagent turn that it interrupts. A subagent turn that an earlier stop interrupted keeps its
+  commands. It matches the thread's background terminals to the turn's
   `commandExecution` items by item ID or process ID, sends `thread/backgroundTerminals/terminate` for each, and
   lists them again. A command that the turn starts after the Stop ends too. Commands of earlier turns, such as
   a server, keep running. The step runs in the background for up to 5 s and only logs a failure. A task Stop, a

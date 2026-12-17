@@ -50,6 +50,7 @@ const startCommand = (threadId, turnId, label, withProcessId) => {
   const processId = String(9000 + (++commands));
   const id = "exec-" + label + "-" + commands;
   terminals.set(processId, { threadId, turnId, itemId: id, label });
+  log({ launched: label, threadId });
   const item = { type: "commandExecution", id, command: label, status: "inProgress", ...(withProcessId ? { processId } : {}) };
   return { method: "item/started", params: { threadId, turnId, item } };
 };
@@ -74,7 +75,8 @@ const answer = (message) => {
       const start = Number(params.cursor ?? 0);
       const nextCursor = start + 1 < rows.length ? String(start + 1) : null;
       write({ id: message.id, result: { data: rows.slice(start, start + 1), nextCursor } });
-      return log({ answered: message.method, threadId: params.threadId, running: rows.map((row) => row.command) });
+      const table = [...terminals.values()].map((terminal) => terminal.threadId + " " + terminal.label);
+      return log({ answered: message.method, threadId: params.threadId, running: table });
     }
     case "thread/backgroundTerminals/terminate": {
       const terminal = terminals.get(params.processId);
@@ -93,6 +95,7 @@ const answer = (message) => {
       const turnId = "turn-" + process.pid + "-" + (++turns);
       const threadId = params.threadId;
       const text = textOf(params.input);
+      log({ started: turnId, threadId });
       const user = { type: "userMessage", id: "user-" + turnId, content: params.input };
       const opening = [
         { id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } },
@@ -117,6 +120,14 @@ const answer = (message) => {
         }
         const reply = { type: "agentMessage", id: "message-" + turnId, text: "The helper server runs.", phase: "final_answer" };
         return write(...opening, { method: "item/started", params: { threadId, turnId, item: collab } }, ...childWork, endTurn(child, childTurn, "completed"), { method: "item/completed", params: { threadId, turnId, item: { ...collab, status: "completed" } } }, { method: "item/completed", params: { threadId, turnId, item: reply } }, endTurn(threadId, turnId, "completed"));
+      }
+      if (text.includes("Spawn a builder.")) {
+        const child = "child-of-" + threadId;
+        const childTurn = "turn-" + process.pid + "-" + (++turns);
+        const collab = { type: "collabAgentToolCall", id: "collab-" + turnId, tool: "spawnAgent", receiverThreadIds: [child], prompt: "Build.", status: "inProgress" };
+        const reply = { type: "agentMessage", id: "message-" + turnId, text: "The builder works.", phase: "final_answer" };
+        held.set(childTurn, { threadId: child, late: false });
+        return write(...opening, { method: "item/started", params: { threadId, turnId, item: collab } }, { method: "item/completed", params: { threadId, turnId, item: { ...collab, status: "completed" } } }, { method: "turn/started", params: { threadId: child, turn: { id: childTurn } } }, startCommand(child, childTurn, "helper-build", true), { method: "item/completed", params: { threadId, turnId, item: reply } }, endTurn(threadId, turnId, "completed"));
       }
       const tag = text.includes("Render the video.") ? "render" : "mix";
       held.set(turnId, { threadId, late: text.includes("Mix the audio.") });
@@ -199,6 +210,8 @@ async function waitFor<T>(
 }
 
 interface ProtocolEntry {
+  started: string | null;
+  launched: string | null;
   answered: string | null;
   threadId: string | null;
   command: string | null;
@@ -211,6 +224,8 @@ function protocol(): ProtocolEntry[] {
     .map((line): unknown => JSON.parse(line))
     .filter(isRecord)
     .map((entry) => ({
+      started: getString(entry, "started"),
+      launched: getString(entry, "launched"),
       answered: getString(entry, "answered"),
       threadId: getString(entry, "threadId"),
       command: getString(entry, "command"),
@@ -228,11 +243,16 @@ function terminatedCommands(from: number): string[] {
     .sort();
 }
 
+function commandStarted(threadId: string, command: string): boolean {
+  return protocol().some((entry) => entry.launched === command && entry.threadId === threadId);
+}
+
 function runningCommands(threadId: string): string[] {
-  const lists = protocol().filter(
-    (entry) => entry.answered === "thread/backgroundTerminals/list" && entry.threadId === threadId,
-  );
-  return lists.at(-1)?.running ?? [];
+  const table = protocol()
+    .filter((entry) => entry.answered === "thread/backgroundTerminals/list")
+    .at(-1)?.running;
+  const prefix = `${threadId} `;
+  return (table ?? []).filter((row) => row.startsWith(prefix)).map((row) => row.slice(prefix.length));
 }
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
@@ -251,15 +271,21 @@ const agents = new AgentService({
 const activeTurn = async (agentId: string) => (await runCauseEffect(agents.readConversation(agentId))).activeTurnId;
 const threadOf = (agentId: string) => store.activeProviderSession(agentId)?.externalSessionId;
 
-async function startAgent(name: string, firstMessage: string) {
+async function startAgent(name: string, firstMessage: string, welcome = false) {
   const agent = await runCauseEffect(
-    agents.createAgent({
-      name,
-      description: "Runs long commands.",
-      avatarSeed: name.toLowerCase(),
-      avatarHue: null,
-      initialMessage: firstMessage,
-    }),
+    agents.createAgent(
+      {
+        name,
+        description: "Runs long commands.",
+        avatarSeed: name.toLowerCase(),
+        avatarHue: null,
+        initialMessage: firstMessage,
+      },
+      undefined,
+      undefined,
+      undefined,
+      welcome,
+    ),
   );
   return agent.id;
 }
@@ -329,6 +355,53 @@ try {
   const subagentFrom = protocol().length;
   await runCauseEffect(agents.interrupt(lead, leadTurn));
   await checkCase("subagent", subagentFrom, [`child-of-${leadThread}`], ["helper-render"], ["helper-server"]);
+
+  const planner = await startAgent("Planner", "Delegate the render.", true);
+  const welcomeTurn = await waitFor("planner: the welcome turn", () => activeTurn(planner));
+  const plannerThread = threadOf(planner);
+  assert.ok(plannerThread, "planner: no Codex thread");
+  await waitFor("planner: the helper render runs", () => commandStarted(`child-of-${plannerThread}`, "helper-render"));
+  const plannerTurn = await startWork(planner, "Render the video.");
+  assert.notEqual(plannerTurn, welcomeTurn, "planner: the welcome turn was not skipped");
+  const laterStopFrom = protocol().length;
+  await runCauseEffect(agents.interrupt(planner, plannerTurn));
+  await checkCase(
+    "stop after an earlier subagent stop",
+    laterStopFrom,
+    [plannerThread, `child-of-${plannerThread}`],
+    ["render-child", "render-job"],
+    ["helper-render"],
+  );
+
+  const builder = await startAgent("Builder", "Start the preview server.");
+  await waitFor("builder: the server turn ends", async () => threadOf(builder) && (await activeTurn(builder)) === null);
+  const builderThread = threadOf(builder);
+  assert.ok(builderThread, "builder: no Codex thread");
+  const spawnFrom = protocol().length;
+  await runCauseEffect(agents.sendMessage({ agentId: builder, text: "Spawn a builder." }));
+  const builderTurn = await waitFor(
+    "builder: the spawn turn",
+    () =>
+      protocol()
+        .slice(spawnFrom)
+        .find((entry) => entry.started && entry.threadId === builderThread)?.started,
+  );
+  await waitFor("builder: only the subagent works", async () => {
+    const conversation = await runCauseEffect(agents.readConversation(builder));
+    return (
+      conversation.messages.some((message) => message.id === `${builderTurn}:subagents`) &&
+      conversation.messages.some((message) => message.text === "The builder works.")
+    );
+  });
+  const onlySubagentFrom = protocol().length;
+  await runCauseEffect(agents.interrupt(builder, builderTurn));
+  await checkCase(
+    "stop while only a subagent works",
+    onlySubagentFrom,
+    [builderThread, `child-of-${builderThread}`],
+    ["helper-build"],
+    ["preview-server"],
+  );
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

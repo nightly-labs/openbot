@@ -9191,24 +9191,36 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const endContinuation =
         executionThreadId && taskId === null ? Effect.void : this.#drain.endPlanContinuation(agentId, taskId);
       const stop = this.#interruptTurn(agentId, turnId, executionThreadId, undefined, options.dropsQueued === true);
-      const commandOwner = this.#turnCommandOwner(agentId, turnId, executionThreadId);
+      const commandOwners = this.#turnCommandOwners(agentId, turnId, executionThreadId);
       return endContinuation.pipe(
         Effect.andThen(executionThreadId ? stop : this.#steerAfterFailedStop(agentId, null, turnId, stop)),
-        Effect.tap((stopped) => (stopped ? this.#stopTurnCommands(agentId, commandOwner, turnId) : Effect.void)),
+        Effect.tap((stopped) =>
+          stopped
+            ? Effect.forEach(commandOwners, (owner) => this.#stopTurnCommands(agentId, owner, owner.turnId), {
+                discard: true,
+              })
+            : Effect.void,
+        ),
       );
     }).pipe(Effect.asVoid);
   }
 
-  #turnCommandOwner(
+  #turnCommandOwners(
     agentId: string,
     turnId: string,
     executionThreadId: string | undefined,
-  ): { client: AgentClient; externalThreadId: string } | null {
+  ): { client: AgentClient; externalThreadId: string; turnId: string }[] {
     const agent = this.#store.get(agentId);
     const threadId = executionThreadId ?? this.#conversation.snapshotWithTurn(agentId, turnId)?.threadId;
     const externalThreadId = agent ? this.#runningSession(agent, threadId) : undefined;
     const client = externalThreadId ? this.#conversation.openClientFor(externalThreadId) : undefined;
-    return externalThreadId && client ? { client, externalThreadId } : null;
+    const subagents =
+      executionThreadId || this.#turn.turnStartedAt(turnId) !== null
+        ? []
+        : this.#turn
+            .workingCodexChildren(agentId, turnId)
+            .map((child) => ({ client: child.client, externalThreadId: child.threadId, turnId: child.turnId }));
+    return [...(externalThreadId && client ? [{ client, externalThreadId, turnId }] : []), ...subagents];
   }
 
   #stopTurnCommands(
