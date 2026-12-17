@@ -198,6 +198,7 @@ interface CaseReport {
   readonly effortUpdatesOff: boolean;
   readonly requests: readonly CapturedRequest[];
   readonly exitCode: number | null;
+  readonly switchExitCode: number | null;
 }
 const cases: CaseReport[] = [];
 const report: { binary: string; model: string; cases: CaseReport[]; result?: "pass" | "fail"; error?: string } = {
@@ -263,13 +264,26 @@ try {
     assert.equal(config.effortUpdatesOff, item.effortUpdatesOff, `${item.name}: effort updates off`);
     const before = requests.length;
     const run = await runOpenCode(config.content, item.name);
+    const firstTurn = requests.slice(before).filter((request) => request.path === item.path && request.status === 200);
+    assert.ok(
+      firstTurn.length > 0,
+      `${item.name}: no answered request to ${item.path} (exit ${run.code}): ${run.stderr}`,
+    );
+    assert.equal(run.code, 0, `${item.name}: OpenCode exit ${run.code}: ${run.stderr}`);
+    let switchExitCode: number | null = null;
     if (item.path.endsWith("/responses")) {
       const firstTurnEnd = requests.length;
+      const firstTurnInputs = Math.max(...firstTurn.map((request) => request.inputTypes.length));
       const switched = await runOpenCode(config.content, item.name, { variant: "medium", continueSession: true });
+      switchExitCode = switched.code;
       assert.equal(switched.code, 0, `${item.name}: effort switch exit ${switched.code}: ${switched.stderr}`);
       const afterSwitch = requests.slice(firstTurnEnd).filter((request) => request.path === item.path);
       assert.ok(afterSwitch.length > 0, `${item.name}: no request after the effort switch`);
       for (const request of afterSwitch) {
+        assert.ok(
+          request.inputTypes.length > firstTurnInputs,
+          `${item.name}: the effort switch did not continue the chat`,
+        );
         const updates = request.inputTypes.filter((type) => type === "configuration_update").length;
         if (item.effortUpdatesOff) {
           assert.equal(updates, 0, `${item.name}: sent a configuration_update item`);
@@ -278,9 +292,6 @@ try {
       }
     }
     const sent = requests.slice(before);
-    const turn = sent.filter((request) => request.path === item.path && request.status === 200);
-    assert.ok(turn.length > 0, `${item.name}: no answered request to ${item.path} (exit ${run.code}): ${run.stderr}`);
-    assert.equal(run.code, 0, `${item.name}: OpenCode exit ${run.code}: ${run.stderr}`);
     for (const request of sent) {
       assert.notEqual(request.authorization, `Bearer ${ENV_OPENAI_KEY}`, `${item.name}: sent OPENAI_API_KEY`);
       if (item.apiKey) assert.equal(request.authorization, `Bearer ${item.apiKey}`, `${item.name}: key`);
@@ -294,6 +305,7 @@ try {
       effortUpdatesOff: config.effortUpdatesOff,
       requests: sent,
       exitCode: run.code,
+      switchExitCode,
     });
   }
   report.result = "pass";
