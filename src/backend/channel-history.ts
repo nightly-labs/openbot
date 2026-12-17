@@ -164,7 +164,7 @@ function inConversation(
       return turnId === undefined || answeredTurns.has(turnId) ? [] : [turnId];
     }),
   );
-  for (const message of store.messagesMentioning(channelId, reset, [...unknownTurns])) {
+  for (const message of store.messagesOfTurns(channelId, reset, [...unknownTurns])) {
     const turnId = answeredTurn(message);
     if (turnId) answeredTurns.add(turnId);
   }

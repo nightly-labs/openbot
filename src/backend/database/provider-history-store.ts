@@ -77,6 +77,7 @@ const compactedSql = (column: string) => `substr(${column}, 1, ${COMPACTED_PREFI
 const COMPACTION_SCHEMA_VERSION = compactionMigration.version;
 const COMPACTION_BATCH_ROWS = 256;
 const COMPACTION_BATCH_BYTES = 4 * 1024 * 1024;
+const COMPACTION_SCAN_ROWS = 1024;
 
 export function compactedItemJson(itemJson: string): string {
   return JSON.stringify(`sha256:${createHash("sha256").update(itemJson).digest("hex")}`);
@@ -416,23 +417,29 @@ export class ProviderHistoryStore {
         `SELECT s.rowid AS row_id, s.item_json FROM provider_history_staging s
          CROSS JOIN provider_history_turns t ON t.session_id = s.session_id AND t.turn_id = s.turn_id
          CROSS JOIN provider_history_imports i ON i.session_id = s.session_id
-         WHERE s.rowid > ? AND s.imported = 1 AND NOT ${compactedSql("s.item_json")}
+         WHERE s.rowid > ? AND s.rowid <= ? AND s.imported = 1 AND NOT ${compactedSql("s.item_json")}
            AND t.complete = 1 AND t.imported = 1 AND i.provider IN ${COMPACTED_PROVIDERS_SQL}
          ORDER BY s.rowid`,
       );
+      const maxRow = databaseRow(db.prepare("SELECT MAX(rowid) AS max_row_id FROM provider_history_staging").get());
+      const maxRowId = maxRow ? optionalNumberColumn(maxRow, "max_row_id") : null;
+      if (maxRowId === null || maxRowId <= afterRowId) return { lastRowId: null, rows: 0, bytes: 0 };
+      const scanEnd = Math.min(afterRowId + COMPACTION_SCAN_ROWS, maxRowId);
       const rows: DynamicRecord[] = [];
-      let lastRowId = afterRowId;
+      let lastRowId = scanEnd;
       let bytes = 0;
-      for (const value of select.iterate(afterRowId)) {
+      for (const value of select.iterate(afterRowId, scanEnd)) {
         const row = databaseRow(value);
         if (!row) continue;
         rows.push(row);
-        lastRowId = requiredNumberColumn(row, "row_id");
         bytes += Buffer.byteLength(requiredStringColumn(row, "item_json"));
-        if (rows.length >= COMPACTION_BATCH_ROWS || bytes >= COMPACTION_BATCH_BYTES) break;
+        if (rows.length >= COMPACTION_BATCH_ROWS || bytes >= COMPACTION_BATCH_BYTES) {
+          lastRowId = requiredNumberColumn(row, "row_id");
+          break;
+        }
       }
       const saved = compactRows(db, rows);
-      return { lastRowId: rows.length === 0 ? null : lastRowId, rows: rows.length, bytes: saved };
+      return { lastRowId, rows: rows.length, bytes: saved };
     });
   }
 

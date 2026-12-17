@@ -132,6 +132,10 @@ export class ConversationQueries {
              SELECT 1 FROM thread_message_search_map fts_map
              WHERE fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
            )
+           AND NOT EXISTS (
+             SELECT 1 FROM thread_message_search_pending pending
+             WHERE pending.thread_id = message.thread_id AND pending.message_id = message.message_id
+           )
          LIMIT 1`,
       )
       .get(this.#backfillAfterRowid);
@@ -157,6 +161,10 @@ export class ConversationQueries {
                AND NOT EXISTS (
                  SELECT 1 FROM thread_message_search_map fts_map
                  WHERE fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
+               )
+               AND NOT EXISTS (
+                 SELECT 1 FROM thread_message_search_pending pending
+                 WHERE pending.thread_id = message.thread_id AND pending.message_id = message.message_id
                )
              ORDER BY message.rowid ASC
              LIMIT ?`,

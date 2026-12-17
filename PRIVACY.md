@@ -595,6 +595,13 @@ The local host also records how the agents are used:
   JavaScript heap in the main process. The report excludes heap contents. Memory is rounded to 50 MB.
   Process IDs, program names, command lines and paths are not sent. A day that ends while analytics
   is off is sent with the install ID, and is not sent when there is no install ID.
+- **Slow windows.** When an app window reports 2 or more tasks over 200 ms in a minute, the host
+  records a CPU profile of that window until its next report, in memory. If that report also has a
+  task over 200 ms, the host sends the five functions of OpenBot's window code that used the most
+  time, with their callers: function names and places in OpenBot's own script files (file name, line
+  and column), the number of long tasks, whether it was the main window, and whether this computer
+  is a server. It holds no URL, directory, argument, value or text of the user. At most one profile
+  starts in 30 minutes, and at most one is sent in 6 hours.
 - **Startup time.** Once per start, the host sends how long the start took, rounded: until the
   window could show, until the services were ready, and until the workspace loaded; the name of the
   slowest startup step from a fixed list, and how long each step of that list took; and whether it was the first start since the computer
