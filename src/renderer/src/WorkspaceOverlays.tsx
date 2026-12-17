@@ -37,7 +37,7 @@ import { desktopAnalytics } from "./analytics";
 import { appPort } from "./app-port";
 import { ProviderSignInDialogs } from "./components/ProviderSignInDialogs";
 import { useAuth } from "./features/account/account-context";
-import { ExtensionSignInPrompt } from "./features/account/ExtensionSignInPrompt";
+import { ExtensionSignInPrompt, type ExtensionSignInPromptCalls } from "./features/account/ExtensionSignInPrompt";
 import { useAgents } from "./features/agents/agents-context";
 import { desktopBrowserProfileCalls } from "./features/browser/browser-profiles-port";
 import { createBrowserProfilesStore } from "./features/browser/stores/browser-profiles-store";
@@ -110,12 +110,17 @@ import {
   SharedAgentInstallOverlay,
 } from "./WorkspaceOverlayViews";
 
-const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 60_000;
 const EXTENSION_SIGN_IN_SNOOZE_CALLS = {
   snoozedUntil: () =>
     appPort()
       .auth.listExtensionSignInRequests()
       .then((listed) => listed.snoozedUntil),
+  unsnooze: () => appPort().auth.unsnoozeExtensionSignIn(),
+};
+const EXTENSION_SIGN_IN_PROMPT_CALLS: ExtensionSignInPromptCalls = {
+  list: () => appPort().auth.listExtensionSignInRequests(),
+  answer: (id, number) => appPort().auth.answerExtensionSignInRequest({ id, number }),
+  deny: (id, snooze) => appPort().auth.denyExtensionSignInRequest({ id, snooze }),
   unsnooze: () => appPort().auth.unsnoozeExtensionSignIn(),
 };
 
@@ -199,7 +204,7 @@ function ExtensionSignIns(props: AccountProps) {
   };
   const unsubscribe = appPort().auth.onExtensionSignInRequestsChanged(reload);
   const focus = () => {
-    if (Date.now() - reloadedAt >= EXTENSION_SIGN_IN_FOCUS_RELOAD_MS) reload();
+    if (Date.now() - reloadedAt >= REMOTE_ACCOUNT_CHECK_INTERVAL_MS) reload();
   };
   window.addEventListener("focus", focus);
   onCleanup(() => {
@@ -209,12 +214,7 @@ function ExtensionSignIns(props: AccountProps) {
   return (
     <Show when={!platform.secondaryWindow}>
       <ExtensionSignInPrompt
-        calls={{
-          list: () => appPort().auth.listExtensionSignInRequests(),
-          answer: (id, number) => appPort().auth.answerExtensionSignInRequest({ id, number }),
-          deny: (id, snooze) => appPort().auth.denyExtensionSignInRequest({ id, snooze }),
-          unsnooze: () => appPort().auth.unsnoozeExtensionSignIn(),
-        }}
+        calls={EXTENSION_SIGN_IN_PROMPT_CALLS}
         email={props.account().email}
         reloadKey={reloadRequest()}
       />
