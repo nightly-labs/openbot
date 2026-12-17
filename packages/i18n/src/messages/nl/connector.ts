@@ -65,6 +65,19 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "Chats, bestanden en het geheugen van agents blijven op {host}.",
   "connector.github.keepConnected": "Verbonden houden",
   "connector.github.close": "Sluiten",
+  "connector.github.accountsTitle": "Accounts",
+  "connector.github.accountsDescription":
+    "Agents gebruiken het account dat bij elke repository kan. Het eerste account is de standaard.",
+  "connector.github.addAccount": "Account toevoegen",
+  "connector.github.addAccountHint":
+    "GitHub is geopend in je browser. Meld je daar aan met het account dat je wilt toevoegen en typ dan de code.",
+  "connector.github.removeAccount": "Verwijderen",
+  "connector.github.removeAccountLabel": "@{login} verwijderen",
+  "connector.github.removeAccountConfirmTitle": "@{login} verwijderen?",
+  "connector.github.removeAccountConfirmDescription":
+    "Agents verliezen de repositories die alleen @{login} kan bereiken. De andere GitHub-accounts blijven verbonden.",
+  "connector.github.disconnectAllDescription": "Ontkoppelen verwijdert alle GitHub-accounts van deze computer.",
+  "connector.github.disconnectAllDescriptionHost": "Ontkoppelen verwijdert alle GitHub-accounts van {host}.",
   "connector.dangerZone": "Gevarenzone",
   "connector.statusUnknown": "Onbekend",
   "connector.readFailed": "OpenBot kan de status van deze verbinding niet lezen.",

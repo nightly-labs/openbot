@@ -92,6 +92,7 @@ import { EMAIL_CODECS } from "./email-v1";
 import { EVENTS_CODECS } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CODECS } from "./feedback-withdraw-v1";
 import { FOCUS_USE_CODECS } from "./focus-use-v1";
+import { FOLLOW_UP_CODECS } from "./follow-ups-v1";
 import { GEMINI_LIVE_VOICE_CODECS } from "./gemini-live-voice-v1";
 import { GITHUB_SKILLS_CODECS } from "./github-skills-v1";
 import { GOOGLE_APPS_USAGE_CODECS } from "./google-apps-usage-v1";
@@ -193,6 +194,7 @@ import { SIDE_QUESTION_CODECS } from "./side-question-v1";
 import { SIDEBAR_FOLDERS_CODECS } from "./sidebar-folders-v1";
 import { SIDEBAR_PINS_CODECS } from "./sidebar-pins-v1";
 import { SIGN_IN_RELAY_DEEP_LINK_CODECS } from "./sign-in-relay-deep-link-v1";
+import { SIGN_IN_RELAY_RETURN_CODECS } from "./sign-in-relay-return-v1";
 import { SIGN_IN_RELAY_CODECS } from "./sign-in-relay-v1";
 import { SKILL_LEARNING_CODECS } from "./skill-learning-v1";
 import { SKILL_LIBRARY_CODECS } from "./skill-library-v1";
@@ -274,6 +276,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...HOST_TURN_LIMITS_CODECS,
   ...HOST_AGENT_LIMIT_CODECS,
   ...ATTENTION_QUEUE_CODECS,
+  ...FOLLOW_UP_CODECS,
   ...HOST_PERSONALITY_CODECS,
   ...HOST_SHARED_INSTRUCTIONS_CODECS,
   ...HOST_KEY_ROTATION_CODECS,
@@ -329,6 +332,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...MCP_SIGN_IN_APP_CODECS,
   ...SIGN_IN_RELAY_CODECS,
   ...SIGN_IN_RELAY_DEEP_LINK_CODECS,
+  ...SIGN_IN_RELAY_RETURN_CODECS,
   ...FOCUS_USE_CODECS,
   ...COMPUTER_ACTIVITY_CODECS,
   ...CONNECTORS_CODECS,

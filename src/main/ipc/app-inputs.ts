@@ -283,6 +283,7 @@ export function parseIdleRestartTarget(input: unknown): IdleRestartTarget {
 const APP_BEHAVIOR_SWITCHES = [
   "launchAtLogin",
   "keepRunningInBackground",
+  "showInDock",
   "keepAwake",
   "keepAwakeOnBattery",
   "useGpu",

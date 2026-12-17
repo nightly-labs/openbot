@@ -909,6 +909,19 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "Desconectar GitHub?",
   "mobile.server.connectors.github.disconnectBody":
     "Isso remove o login de @{login} de {host}, e todos os agentes perdem as ferramentas do GitHub, gh e git. Em seguida, o GitHub abre para você revogar o OpenBot.",
+  "mobile.server.connectors.github.accountsTitle": "Contas",
+  "mobile.server.connectors.github.accountsFooter":
+    "Os agentes usam a conta que acede a cada repositório. A primeira conta é a predefinida.",
+  "mobile.server.connectors.github.addAccount": "Adicionar conta",
+  "mobile.server.connectors.github.addAccountFooter":
+    "Inicie sessão no GitHub com a conta a adicionar e depois escreva o código.",
+  "mobile.server.connectors.github.removeAccount": "Remover",
+  "mobile.server.connectors.github.removeAccountTitle": "Remover @{login}?",
+  "mobile.server.connectors.github.expiredAccountTitle": "A sessão de @{login} expirou",
+  "mobile.server.connectors.github.removeAccountBody":
+    "Os agentes em {host} perdem os repositórios que só @{login} consegue aceder. As outras contas do GitHub continuam ligadas. Depois o GitHub abre, onde pode revogar o OpenBot.",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "Isto remove todas as contas do GitHub de {host}, e cada agente perde as ferramentas do GitHub, gh e git. Depois o GitHub abre, onde pode revogar o OpenBot.",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "Compartilhe um cofre dedicado do 1Password com o OpenBot em {host} por meio de uma conta de serviço, para que os agentes em {host} possam entrar em sites no navegador dele.",

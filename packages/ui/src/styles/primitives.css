@@ -1037,6 +1037,12 @@ html.ui-textarea-resizing {
   gap: var(--openbot-space-0-5);
 }
 
+.ui-switch-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-1);
+}
+
 .ui-switch-label {
   color: var(--openbot-text-primary);
   font-size: var(--openbot-text-md);

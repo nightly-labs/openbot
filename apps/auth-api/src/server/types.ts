@@ -1,3 +1,4 @@
+import type { FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import type { AvatarColor } from "@openbot/contracts/ipc";
 import type { AccountSession } from "@openbot/contracts/mobile-connect";
 import { isDynamicRecord, isFunction } from "@openbot/contracts/runtime-values";
@@ -265,6 +266,7 @@ export interface AuthUser {
   avatarUrl: string | null;
   analyticsEnabled: boolean | null;
   chatColor: AvatarColor | null;
+  followUpPreferences?: FollowUpPreferences | null;
 }
 
 export interface AnalyticsSetting {
@@ -412,6 +414,11 @@ export interface AuthRepository {
     chatColor: AvatarColor | null,
     now: number,
   ): Effect.Effect<AuthUser, AuthStoreError>;
+  updateUserFollowUpPreferences(
+    userId: string,
+    preferences: FollowUpPreferences,
+    now: number,
+  ): Effect.Effect<AuthUser | null, AuthStoreError>;
   updateUserAvatar(
     userId: string,
     avatarUrl: string | null,

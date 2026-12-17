@@ -253,6 +253,7 @@ import { useSyncedNotificationLevelsLoader } from "@/features/push-notifications
 import { QuickActionsSync } from "@/features/quick-actions/quick-actions-sync";
 import { perfMarks, routinePerfMarks } from "@/features/screen-metrics/perf-marks";
 import { workloadProbe } from "@/features/screen-metrics/workload-probe";
+import { forgetMcpSignInReturns, retainMcpSignInReturns } from "@/features/servers/model/mcp-sign-in-returns";
 import { forgetAgentBackdrops, retainAgentBackdrops } from "@/features/settings/model/chat-backdrop";
 import { setSyncedNotificationLevels } from "@/features/settings/model/notification-levels";
 import { clearNotificationRules, setNotificationRules } from "@/features/settings/model/notification-rules";
@@ -863,6 +864,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       forgetLocationAlwaysAllowed(serverIds);
       forgetHealthAlwaysAllowed(serverIds);
       forgetSignalHomes(serverIds);
+      forgetMcpSignInReturns(serverIds);
       setSidebarByServer((current) => withoutKeys(current, serverIds));
       setHostHidden((current) => withoutKeys(current, serverIds));
       hostColors.current = withoutKeys(hostColors.current, serverIds);
@@ -905,6 +907,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         retainLocationAlwaysAllowed([...available]);
         retainHealthAlwaysAllowed([...available]);
         retainSignalHomes([...available]);
+        retainMcpSignInReturns([...available]);
         for (const host of hosts) removedServers.current.delete(host.hostId);
         keepHosts(listed);
       }

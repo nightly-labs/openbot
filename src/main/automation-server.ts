@@ -285,7 +285,14 @@ export class AutomationServer {
           ...prompt,
           questions: prompt.requiresOpenBot
             ? []
-            : prompt.questions.map(({ id, header, question, options }) => ({ id, header, question, options })),
+            : prompt.questions.map(({ id, header, question, detail, options, multiSelect }) => ({
+                id,
+                header,
+                question,
+                ...(detail ? { detail } : {}),
+                options,
+                ...(multiSelect ? { multiSelect: true } : {}),
+              })),
         })),
       });
     }

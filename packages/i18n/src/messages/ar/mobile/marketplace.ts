@@ -109,6 +109,7 @@ export const messages = {
   "mobile.marketplace.app.connecting": "جارٍ الاتصال",
   "mobile.marketplace.app.connected": "متصل",
   "mobile.marketplace.app.connectedHint": "يمكن لوكلائك استخدام هذا التطبيق. أدره من إعدادات MCP على الخادم.",
+  "mobile.marketplace.app.connectAgainHint": "يحتفظ الخادم بتسجيل الدخول. لإضافة التطبيق، كرّر الخطوة نفسها.",
   "mobile.marketplace.app.connectFailed": "لم يتصل التطبيق.",
   "mobile.marketplace.app.linkInvalid": "استخدم رابط https على {hostname}.",
   "mobile.marketplace.app.docs": "الحصول على مفتاح",

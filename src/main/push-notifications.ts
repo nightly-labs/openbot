@@ -17,6 +17,7 @@ import {
   type NotificationSound,
 } from "@openbot/contracts/notification-relay";
 import { TEAM_CHANNEL_ATTENTION_CAPABILITY } from "@openbot/contracts/team-protocol/current";
+import { FOLLOW_UPS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
 import { PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS } from "@openbot/contracts/team-protocol/push-notification-voice-call-v1";
@@ -57,6 +58,7 @@ import type { McpSignInWait, ProviderSignInWait, ProviderSignInWaits } from "../
 import { isNoUpdateAnswer } from "../backend/agent/routine-quiet-runs";
 import type { AgentService } from "../backend/agent-service";
 import type { ShownTaskReport } from "../backend/agent-tasks/agent-tasks";
+import type { FollowUpPost } from "../backend/follow-ups/service";
 import type { WorkflowNotice } from "../backend/workflows/workflows";
 import { LONGEST_AWAY_MS, notificationRulesAwayAfterMs } from "./notification-rule-filters";
 import type { PushNotificationStore, PushTarget, StoredPushRegistration } from "./push-notification-store";
@@ -116,6 +118,7 @@ export interface WorkflowNoticeSource {
 
 interface PushNotificationOptions {
   agents: PushNotificationAgents;
+  followUps?: Pick<AgentService["followUps"], "subscribe">;
   signInWaits?: Pick<ProviderSignInWaits, "on" | "off">;
   workflowNotices?: WorkflowNoticeSource;
   taskReports?: TaskReportSource;
@@ -207,6 +210,7 @@ export class PushNotificationService {
     const notice: SignInWaitNotice = { type: "mcp-sign-in-wait", ...wait, server: redactText(wait.server) };
     Effect.runFork(this.#deliver(notice).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
   };
+  #stopFollowUps: (() => void) | undefined;
   readonly #workflowListener = (notice: WorkflowNotice) => {
     const received: WorkflowPushNotice = { type: "workflow-notice", notice };
     Effect.runFork(this.#deliver(received).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
@@ -329,6 +333,8 @@ export class PushNotificationService {
       this.#options.agents.off("event", this.#listener);
       this.#options.signInWaits?.off("signInWait", this.#signInListener);
       this.#options.signInWaits?.off("mcpSignInWait", this.#mcpSignInListener);
+      this.#stopFollowUps?.();
+      this.#stopFollowUps = undefined;
       this.#options.workflowNotices?.off("notice", this.#workflowListener);
       this.#options.taskReports?.off("taskReportShown", this.#taskReportListener);
     }
@@ -547,6 +553,67 @@ export class PushNotificationService {
       yield* this.#send(registration, content, notice.body).pipe(
         Effect.forkIn(this.#scope, { startImmediately: true }),
       );
+    }
+  });
+
+  #deliverPost(memberId: string, post: FollowUpPost): void {
+    const notice: TaskReportPushNotice = {
+      type: "task-report-shown",
+      turn: {
+        type: "turn-completed",
+        agentId: post.agentId,
+        threadId: post.threadId,
+        turnId: post.turnId,
+        status: "completed",
+      },
+      answer: { id: post.turnId, text: post.text, createdAt: post.createdAt },
+    };
+    for (const registration of this.#registrations.values()) {
+      if (registration.stored.memberId !== memberId) continue;
+      Effect.runFork(this.#deliver(notice, registration).pipe(Effect.forkIn(this.#scope, { startImmediately: true })));
+    }
+  }
+
+  #deliverFollowUp = Effect.fn("PushNotifications.deliverFollowUp")(function* (
+    this: PushNotificationService,
+    memberId: string,
+    event: Extract<AgentEvent, { type: "follow-ups-changed" }>,
+  ) {
+    const now = this.#now();
+    for (const registration of this.#registrations.values()) {
+      const { stored } = registration;
+      const { value } = stored;
+      if (memberId !== stored.memberId || !registration.capabilities.has(FOLLOW_UPS_CAPABILITY)) continue;
+      if (stored.platform !== "android" && value.token === null) continue;
+      if (
+        !this.#reaches(registration, event, null, {
+          desktopNotifies: true,
+          hostEvent: null,
+          now,
+          only: undefined,
+          sendWhileOpen: true,
+        })
+      )
+        continue;
+      const rules = this.#options.memberRules?.(memberId);
+      const level = this.#options.memberLevels?.(memberId).server ?? value.level;
+      if (
+        rules
+          ? !notificationRulesAllow(rules, { kind: "workflow", agentId: null, channelId: null }, "phone", now)
+          : level !== "all"
+      )
+        continue;
+      const translate = translateFor(resolveLocale("system", value.locale));
+      const body = translate("followUps.alert");
+      const content: PushNotificationContent = {
+        serverId: value.serverId,
+        agentId: "",
+        threadId: null,
+        kind: "follow-up",
+        title: translate("followUps.title"),
+        body,
+      };
+      yield* this.#send(registration, content, body).pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
     }
   });
 
@@ -805,6 +872,13 @@ export class PushNotificationService {
     this.#options.agents.on("event", this.#listener);
     this.#options.signInWaits?.on("signInWait", this.#signInListener);
     this.#options.signInWaits?.on("mcpSignInWait", this.#mcpSignInListener);
+    this.#stopFollowUps = this.#options.followUps?.subscribe((memberId, event, posts) => {
+      for (const post of posts) this.#deliverPost(memberId, post);
+      if (!event.alert) return;
+      Effect.runFork(
+        this.#deliverFollowUp(memberId, event).pipe(Effect.forkIn(this.#scope, { startImmediately: true })),
+      );
+    });
     this.#options.workflowNotices?.on("notice", this.#workflowListener);
     this.#options.taskReports?.on("taskReportShown", this.#taskReportListener);
     this.#listening = true;

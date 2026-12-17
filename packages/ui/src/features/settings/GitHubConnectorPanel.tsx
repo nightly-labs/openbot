@@ -1,4 +1,10 @@
-import type { GitHubConnectorRepositories, GitHubConnectorStatus } from "@openbot/contracts/ipc";
+import {
+  type GitHubConnectorAccount,
+  type GitHubConnectorRepositories,
+  type GitHubConnectorStatus,
+  githubConnectorAccountsState,
+  MAX_GITHUB_CONNECTOR_ACCOUNTS,
+} from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
   Alert,
@@ -14,12 +20,14 @@ import {
   ExternalLink,
   Input,
   Item,
+  ItemActions,
   ItemContent,
   ItemGroup,
   ItemMedia,
   ItemTitle,
   Link2Off,
   Lock,
+  Plus,
   PlushLoader,
   Search,
   SettingsSection,
@@ -49,6 +57,7 @@ export interface GitHubConnectorPanelProps extends IntegrationPageSlots {
   onConnect: () => void;
   onCancel: () => void;
   onDisconnect: () => void;
+  onDisconnectAccount: (login: string) => void;
   onOpenVerification: () => void;
   onOpenInstall: () => void;
 }
@@ -74,6 +83,27 @@ function connectStep(status: GitHubConnectorStatus, busy: boolean): ConnectStep 
   return busy ? "waiting" : "failed";
 }
 
+function addAccountStep(status: GitHubConnectorStatus, busy: boolean, signInStarted: boolean): ConnectStep {
+  if (status.state === "pending") return status.userCode ? "code" : "waiting";
+  if (busy) return "waiting";
+  if (status.error) return "failed";
+  if (!signInStarted) return "waiting";
+  return status.state === "connected" ? "connected" : "failed";
+}
+
+function addedAccount(
+  status: GitHubConnectorStatus,
+  knownAccounts: readonly GitHubConnectorAccount[],
+): GitHubConnectorAccount | null {
+  const before = new Map(knownAccounts.map((account) => [account.login.toLowerCase(), account.state]));
+  return (
+    (status.accounts ?? []).find((account) => {
+      const state = before.get(account.login.toLowerCase());
+      return state === undefined || (state === "expired" && account.state === "connected");
+    }) ?? null
+  );
+}
+
 export const GITHUB_STATUS = {
   disconnected: { status: "idle", label: "marketplace.app.notConnected" },
   pending: { status: "connecting", label: "connector.github.statusConnecting" },
@@ -85,6 +115,8 @@ export function GitHubConnectorPanel(props: GitHubConnectorPanelProps) {
   const { t } = useText();
   const [connectOpen, setConnectOpen] = createSignal(false);
   const [confirmOpen, setConfirmOpen] = createSignal(false);
+  const [removing, setRemoving] = createSignal<string | null>(null);
+  const [knownAccounts, setKnownAccounts] = createSignal<readonly GitHubConnectorAccount[]>([]);
   createEffect(
     () => props.status.state,
     (state) => {
@@ -99,17 +131,30 @@ export function GitHubConnectorPanel(props: GitHubConnectorPanelProps) {
     return { title: t("connector.github.actionFailed"), message };
   };
 
+  const accounts = () => props.status.accounts ?? [];
+  const multiAccount = () => props.status.accounts !== null;
+  const accountsState = () => githubConnectorAccountsState(props.status);
+  const hasAccount = () => accountsState() === "connected" || accountsState() === "expired";
+  const canAddAccount = () =>
+    multiAccount() && accounts().length > 0 && accounts().length < MAX_GITHUB_CONNECTOR_ACCOUNTS && hasAccount();
   const connect = () => {
+    setKnownAccounts(accounts());
     setConnectOpen(true);
     props.onConnect();
   };
   const closeConnect = () => {
-    cancelRunning(props);
+    if (props.status.state === "pending") props.onCancel();
+    else cancelRunning(props);
     setConnectOpen(false);
   };
   const confirmDisconnect = () => {
     setConfirmOpen(false);
     props.onDisconnect();
+  };
+  const confirmRemove = () => {
+    const login = removing();
+    setRemoving(null);
+    if (login) props.onDisconnectAccount(login);
   };
 
   return (
@@ -154,7 +199,7 @@ export function GitHubConnectorPanel(props: GitHubConnectorPanelProps) {
       intro={props.intro}
       details={props.details}
       danger={
-        <Show when={props.status.state === "connected" || props.status.state === "expired"}>
+        <Show when={hasAccount()}>
           <DangerZone
             title={t("connector.github.disconnectTitle")}
             description={t("connector.github.disconnectSummary")}
@@ -165,22 +210,36 @@ export function GitHubConnectorPanel(props: GitHubConnectorPanelProps) {
         </Show>
       }
     >
-      <Show when={props.status.state === "connected" || props.status.state === "expired"}>
-        <SettingsSection title={t("connector.github.accountTitle")}>
-          <ItemGroup class="settings-modal-card">
-            <Item class="settings-modal-row">
-              <ItemMedia>
-                <GitHubAvatar login={login()} avatarUrl={props.status.avatarUrl} />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>@{login()}</ItemTitle>
-              </ItemContent>
-            </Item>
-          </ItemGroup>
-        </SettingsSection>
+      <Show when={hasAccount()}>
+        <Show
+          when={multiAccount() && accounts().length > 0}
+          fallback={
+            <SettingsSection title={t("connector.github.accountTitle")}>
+              <ItemGroup class="settings-modal-card">
+                <Item class="settings-modal-row">
+                  <ItemMedia>
+                    <GitHubAvatar login={login()} avatarUrl={props.status.avatarUrl} />
+                  </ItemMedia>
+                  <ItemContent>
+                    <ItemTitle>@{login()}</ItemTitle>
+                  </ItemContent>
+                </Item>
+              </ItemGroup>
+            </SettingsSection>
+          }
+        >
+          <AccountsSection
+            accounts={accounts()}
+            busy={props.busy}
+            canAdd={canAddAccount()}
+            onAdd={connect}
+            onReconnect={connect}
+            onRemove={setRemoving}
+          />
+        </Show>
       </Show>
 
-      <Show when={props.status.state === "connected"}>
+      <Show when={accountsState() === "connected"}>
         <RepositoriesSection
           busy={props.busy}
           repositories={props.repositories}
@@ -189,14 +248,16 @@ export function GitHubConnectorPanel(props: GitHubConnectorPanelProps) {
         />
       </Show>
 
-      <ConnectDialog {...props} open={connectOpen()} onClose={closeConnect} />
+      <ConnectDialog {...props} open={connectOpen()} knownAccounts={knownAccounts()} onClose={closeConnect} />
       <DisconnectDialog
         open={confirmOpen()}
         login={login()}
         hostName={props.hostName}
         onConfirm={confirmDisconnect}
+        allAccounts={accounts().length > 1}
         onClose={() => setConfirmOpen(false)}
       />
+      <RemoveAccountDialog login={removing()} onConfirm={confirmRemove} onClose={() => setRemoving(null)} />
     </IntegrationPage>
   );
 }
@@ -207,6 +268,99 @@ function GitHubAvatar(props: { login: string; avatarUrl: string | null }) {
       user={{ name: props.login, email: `${props.login}@users.noreply.github.com`, avatarUrl: props.avatarUrl }}
       class="github-connector-avatar"
       decorative
+    />
+  );
+}
+
+function AccountsSection(props: {
+  accounts: readonly GitHubConnectorAccount[];
+  busy: boolean;
+  canAdd: boolean;
+  onAdd: () => void;
+  onReconnect: () => void;
+  onRemove: (login: string) => void;
+}) {
+  const { t } = useText();
+  return (
+    <SettingsSection
+      title={t("connector.github.accountsTitle")}
+      description={props.accounts.length > 1 ? t("connector.github.accountsDescription") : undefined}
+      actions={
+        <Show when={props.canAdd}>
+          <Button type="button" size="sm" variant="outline" disabled={props.busy} onClick={props.onAdd}>
+            <Plus size={14} aria-hidden="true" />
+            {t("connector.github.addAccount")}
+          </Button>
+        </Show>
+      }
+    >
+      <ItemGroup class="settings-modal-card">
+        <For each={props.accounts} keyed={(account) => account.login}>
+          {(account) => (
+            <Item class="settings-modal-row">
+              <ItemMedia>
+                <GitHubAvatar login={account().login} avatarUrl={account().avatarUrl} />
+              </ItemMedia>
+              <ItemContent>
+                <ItemTitle>@{account().login}</ItemTitle>
+              </ItemContent>
+              <ItemActions>
+                <Show when={account().state === "expired"}>
+                  <Badge variant="secondary">{t("connector.github.statusExpired")}</Badge>
+                  <Button type="button" size="sm" variant="outline" disabled={props.busy} onClick={props.onReconnect}>
+                    {t("connector.github.reconnect")}
+                  </Button>
+                </Show>
+                <Show when={props.accounts.length > 1}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={props.busy}
+                    aria-label={t("connector.github.removeAccountLabel", { login: account().login })}
+                    onClick={() => props.onRemove(account().login)}
+                  >
+                    {t("connector.github.removeAccount")}
+                  </Button>
+                </Show>
+              </ItemActions>
+            </Item>
+          )}
+        </For>
+      </ItemGroup>
+    </SettingsSection>
+  );
+}
+
+function RemoveAccountDialog(props: { login: string | null; onConfirm: () => void; onClose: () => void }) {
+  const { t } = useText();
+  return (
+    <WizardDialog
+      open={props.login !== null}
+      closeLabel={t("connector.github.close")}
+      onClose={props.onClose}
+      logo={<GitHubTile />}
+      link="broken"
+      title={t("connector.github.removeAccountConfirmTitle", { login: props.login ?? "" })}
+      description={t("connector.github.removeAccountConfirmDescription", { login: props.login ?? "" })}
+      footer={
+        <>
+          <Button type="button" variant="ghost" onClick={props.onClose}>
+            {t("connector.github.keepConnected")}
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            class="integration-confirm"
+            data-cuelume-tap="close"
+            data-cuelume-emphasis="strong"
+            onClick={props.onConfirm}
+          >
+            <Link2Off aria-hidden="true" />
+            {t("connector.github.removeAccount")}
+          </Button>
+        </>
+      }
     />
   );
 }
@@ -327,9 +481,35 @@ export function GitHubConnectDialog(props: GitHubConnection & { open: boolean; o
   return <ConnectDialog {...props} onClose={close} />;
 }
 
-function ConnectDialog(props: GitHubConnection & { open: boolean; onClose: () => void }) {
+function ConnectDialog(
+  props: GitHubConnection & {
+    open: boolean;
+    knownAccounts?: readonly GitHubConnectorAccount[];
+    onClose: () => void;
+  },
+) {
   const { t, sourceText } = useText();
-  const step = () => connectStep(props.status, props.busy);
+  const [signInStarted, setSignInStarted] = createSignal(false);
+  createEffect(
+    () => props.open,
+    (open) => {
+      if (!open) setSignInStarted(false);
+    },
+  );
+  createEffect(
+    () => props.status.state,
+    (state) => {
+      if (state === "pending") setSignInStarted(true);
+    },
+  );
+  const adding = () => (props.knownAccounts?.length ?? 0) > 0;
+  const step = () =>
+    adding() ? addAccountStep(props.status, props.busy, signInStarted()) : connectStep(props.status, props.busy);
+  const connectedAccount = () =>
+    addedAccount(props.status, props.knownAccounts ?? []) ?? {
+      login: props.status.login ?? "",
+      avatarUrl: props.status.avatarUrl,
+    };
   const link = (): WizardLink => (step() === "connected" ? "connected" : step() === "failed" ? "broken" : "connecting");
   const noRepositories = () => props.repositories?.total === 0;
   const running = () => step() === "waiting" || step() === "code";
@@ -342,7 +522,7 @@ function ConnectDialog(props: GitHubConnection & { open: boolean; onClose: () =>
       case "failed":
         return t("connector.github.failedTitle");
       case "connected":
-        return t("connector.github.connectedAs", { login: props.status.login ?? "" });
+        return t("connector.github.connectedAs", { login: connectedAccount().login });
     }
   };
   const description = () => {
@@ -350,7 +530,7 @@ function ConnectDialog(props: GitHubConnection & { open: boolean; onClose: () =>
       case "waiting":
         return t("connector.github.requestingCode");
       case "code":
-        return t("connector.github.pendingDescription");
+        return adding() ? t("connector.github.addAccountHint") : t("connector.github.pendingDescription");
       case "failed":
         return props.status.error ? sourceText(props.status.error) : t("connector.github.actionFailed");
       case "connected":
@@ -454,9 +634,9 @@ function ConnectDialog(props: GitHubConnection & { open: boolean; onClose: () =>
         </Match>
         <Match when={step() === "connected"}>
           <div class="github-connector-done">
-            <GitHubAvatar login={props.status.login ?? ""} avatarUrl={props.status.avatarUrl} />
+            <GitHubAvatar login={connectedAccount().login} avatarUrl={connectedAccount().avatarUrl} />
             <div>
-              <Text variant="label">@{props.status.login ?? ""}</Text>
+              <Text variant="label">@{connectedAccount().login}</Text>
               <Show
                 when={props.repositories}
                 fallback={
@@ -516,6 +696,7 @@ function DisconnectDialog(props: {
   open: boolean;
   login: string;
   hostName: string | undefined;
+  allAccounts: boolean;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -528,11 +709,7 @@ function DisconnectDialog(props: {
       logo={<GitHubTile />}
       link="broken"
       title={t("connector.github.disconnectConfirmTitle")}
-      description={
-        props.hostName
-          ? t("connector.github.disconnectConfirmDescriptionHost", { login: props.login, host: props.hostName })
-          : t("connector.github.disconnectConfirmDescription", { login: props.login })
-      }
+      description={disconnectDescription(props, t)}
       footer={
         <>
           <Button type="button" variant="ghost" onClick={props.onClose}>
@@ -576,4 +753,18 @@ function DisconnectDialog(props: {
       </ul>
     </WizardDialog>
   );
+}
+
+function disconnectDescription(
+  props: { login: string; hostName: string | undefined; allAccounts: boolean },
+  t: ReturnType<typeof useText>["t"],
+) {
+  if (props.allAccounts) {
+    return props.hostName
+      ? t("connector.github.disconnectAllDescriptionHost", { host: props.hostName })
+      : t("connector.github.disconnectAllDescription");
+  }
+  return props.hostName
+    ? t("connector.github.disconnectConfirmDescriptionHost", { login: props.login, host: props.hostName })
+    : t("connector.github.disconnectConfirmDescription", { login: props.login });
 }

@@ -31,6 +31,7 @@ import type {
   ExtensionSignInDenyInput,
   ExtensionSignInRequests,
 } from "./extension-sign-in";
+import type { FollowUpPreferences } from "./follow-up-preferences";
 import type { GoogleAppsLimitUpdate, GoogleAppsUsage } from "./google-apps-usage";
 import type {
   CreateHostedServerInput,
@@ -860,6 +861,13 @@ import type { PluginCatalog } from "./plugin-catalog";
 import type { ReferralPageRequest, ReferralState } from "./referral";
 import type { AgentActiveQueues } from "./team-protocol/agent-active-queues-v1";
 import type { ChannelCompactAvailability } from "./team-protocol/channel-compact-availability-v1";
+import type {
+  FollowUpChange,
+  FollowUpInclusion,
+  FollowUpServerStatus,
+  FollowUpSnapshot,
+  FollowUpStatus,
+} from "./team-protocol/follow-ups-v1";
 import type { ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
 import type { T3CodeRuntime } from "./team-protocol/t3-code-v1";
 import type { WorkflowSpotInput } from "./team-protocol/workflow-presence-v1";
@@ -1566,6 +1574,7 @@ export const IPC_ENDPOINTS = {
     connect: request<undefined, GitHubConnectorStatus>()("github-connector:connect"),
     cancel: request<undefined, GitHubConnectorStatus>()("github-connector:cancel"),
     disconnect: request<undefined, GitHubConnectorStatus>()("github-connector:disconnect"),
+    disconnectAccount: request<string, GitHubConnectorStatus>()("github-connector:disconnect-account"),
     repositories: request<undefined, GitHubConnectorRepositories>()("github-connector:repositories"),
     openVerification: request<undefined, void>()("github-connector:open-verification"),
     openInstall: request<undefined, void>()("github-connector:open-install"),
@@ -1574,6 +1583,9 @@ export const IPC_ENDPOINTS = {
     hostConnect: scopedQuery<GitHubConnectorStatus, "required">()("github-connector:host-connect"),
     hostCancel: scopedQuery<GitHubConnectorStatus, "required">()("github-connector:host-cancel"),
     hostDisconnect: scopedQuery<GitHubConnectorStatus, "required">()("github-connector:host-disconnect"),
+    hostDisconnectAccount: scopedRequest<string, GitHubConnectorStatus, "required">()(
+      "github-connector:host-disconnect-account",
+    ),
     hostRepositories: scopedQuery<GitHubConnectorRepositories, "required">()("github-connector:host-repositories"),
     hostOpenVerification: scopedQuery<void, "required">()("github-connector:host-open-verification"),
     hostOpenInstall: scopedQuery<void, "required">()("github-connector:host-open-install"),
@@ -1754,6 +1766,7 @@ export const IPC_ENDPOINTS = {
     verifyEmailCode: request<VerifyEmailCodeInput, CentralAuthState>()("auth:verify-email-code"),
     updateName: request<string, CentralAuthState>()("auth:update-name"),
     updateAvatar: request<AvatarImageInput | null, CentralAuthState>()("auth:update-avatar"),
+    updateFollowUpPreferences: request<FollowUpPreferences, CentralAuthState>()("auth:update-follow-up-preferences"),
     updateChatColor: request<AvatarColor | null, CentralAuthState>()("auth:update-chat-color"),
     createMobileConnect: request<undefined, MobileConnectTicket>()("auth:create-mobile-connect"),
     cancelMobileConnect: request<undefined, void>()("auth:cancel-mobile-connect"),
@@ -1814,6 +1827,7 @@ export const IPC_ENDPOINTS = {
     test: request<undefined, void>()("notifications:test"),
     openSettings: request<undefined, void>()("notifications:open-settings"),
     opened: event<NotificationOpenedEvent>()("notifications:opened-event"),
+    followUpsOpened: event<{ serverId: string }>()("notifications:follow-ups-opened-event"),
     workflowOpened: event<WorkflowNotificationOpenedEvent>()("notifications:workflow-opened-event"),
   },
   agent: {
@@ -1853,6 +1867,12 @@ export const IPC_ENDPOINTS = {
     seedSidebarPins: scopedRequest<SetSidebarPinsInput, SidebarPinsSnapshot>()("agent:sidebar-pins:seed"),
     listHiddenAgents: scopedQuery<HiddenAgentsSnapshot>()("agent:hidden:list"),
     setAgentHidden: scopedRequest<SetAgentHiddenInput, HiddenAgentsSnapshot>()("agent:hidden:set"),
+    followUpStatus: scopedRequest<FollowUpPreferences | null, FollowUpStatus, "required">()("agent:follow-ups:status"),
+    followUpServer: scopedRequest<FollowUpInclusion | null, FollowUpServerStatus, "required">()(
+      "agent:follow-ups:server",
+    ),
+    followUps: scopedQuery<FollowUpSnapshot, "required">()("agent:follow-ups:list"),
+    changeFollowUps: scopedRequest<FollowUpChange, FollowUpSnapshot, "required">()("agent:follow-ups:change"),
     listAgentNotificationLevels: scopedQuery<AgentNotificationLevelsSnapshot>()("agent:notification-levels:list"),
     setAgentNotificationLevel: scopedRequest<SetAgentNotificationLevelInput, AgentNotificationLevelsSnapshot>()(
       "agent:notification-levels:set",

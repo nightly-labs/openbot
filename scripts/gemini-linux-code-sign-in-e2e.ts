@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { browserSignInOnThisComputer } from "@openbot/contracts/agent-providers";
 import { sourceText } from "@openbot/i18n/source";
 import { Cause, Effect, Exit } from "effect";
 import { accountCodeSignInOffered, type ProviderAccountActions } from "../packages/ui/src/components/provider-accounts";
@@ -71,32 +72,23 @@ try {
   }
   assert.deepEqual(report.routes.linux, { connect: "browser", alternative: "code", addressWhileSigningIn: true });
   assert.deepEqual(report.routes.darwin, { connect: "browser", alternative: null, addressWhileSigningIn: true });
-  assert.deepEqual(report.routes.win32, { connect: "browser", alternative: "code", addressWhileSigningIn: false });
+  assert.deepEqual(report.routes.win32, { connect: "browser", alternative: null, addressWhileSigningIn: false });
+  assert.equal(browserSignInOnThisComputer("antigravity", "win32"), false);
+  assert.equal(browserSignInOnThisComputer("antigravity", "darwin"), true);
+  assert.equal(browserSignInOnThisComputer("claude", "win32"), true);
   assert.equal(providerConnectRoute("claude", { kind: "computer", platform: "linux" }).addressWhileSigningIn, false);
 
   report.accounts = {
-    linuxComputer: accountCodeSignInOffered(
-      "antigravity",
-      accountActions({ pasteCodeSignIn: true, windowsCodeSignIn: false, local: true }),
-    ),
-    macComputer: accountCodeSignInOffered(
-      "antigravity",
-      accountActions({ pasteCodeSignIn: false, windowsCodeSignIn: false, local: true }),
-    ),
-    windowsComputer: accountCodeSignInOffered(
-      "antigravity",
-      accountActions({ pasteCodeSignIn: false, windowsCodeSignIn: true, local: true }),
-    ),
+    linuxComputer: accountCodeSignInOffered("antigravity", accountActions({ pasteCodeSignIn: true, local: true })),
+    macComputer: accountCodeSignInOffered("antigravity", accountActions({ pasteCodeSignIn: false, local: true })),
+    windowsComputer: accountCodeSignInOffered("antigravity", accountActions({ pasteCodeSignIn: false, local: true })),
     joinedServer: accountCodeSignInOffered("antigravity", accountActions({ pasteCodeSignIn: true })),
-    claudeWindowsComputer: accountCodeSignInOffered(
-      "claude",
-      accountActions({ pasteCodeSignIn: false, windowsCodeSignIn: true, local: true }),
-    ),
+    claudeWindowsComputer: accountCodeSignInOffered("claude", accountActions({ pasteCodeSignIn: false, local: true })),
   };
   assert.deepEqual(report.accounts, {
     linuxComputer: true,
     macComputer: false,
-    windowsComputer: true,
+    windowsComputer: false,
     joinedServer: false,
     claudeWindowsComputer: false,
   });

@@ -474,13 +474,7 @@ export class RoutineScheduler implements RoutineDueSource {
   ) {
     if (!this.mayDrain(agentId)) return { kind: "unavailable" } as const;
     const result = yield* routineStep(() => this.#routines.receiveWebhook(agentId, routineId, event));
-    if (result.kind === "started") {
-      yield* this.#enqueueRunEffect(result.run).pipe(
-        Effect.catch((failure) =>
-          Effect.sync(() => this.#hooks.emitError("routine_delivery_failed", failure.cause, agentId)),
-        ),
-      );
-    }
+    if (result.kind === "started") yield* this.#dispatchRun(result.run, "routine_delivery_failed", this.#hooks.forkRun);
     yield* routineStep(() => this.stateChanged(agentId));
     return result;
   }, Effect.uninterruptible);
@@ -1088,6 +1082,7 @@ export class RoutineScheduler implements RoutineDueSource {
     const enqueue = this.#enqueueRunEffect(run).pipe(
       Effect.asVoid,
       Effect.catch((failure) => Effect.sync(() => this.#hooks.emitError(failureCode, failure.cause, run.agentId))),
+      Effect.andThen(Effect.sync(() => this.stateChanged(run.agentId))),
     );
     if (!forkRun) {
       const runsCheckScript = yield* routineStep(

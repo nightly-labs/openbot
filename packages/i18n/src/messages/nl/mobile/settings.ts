@@ -295,6 +295,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "Een nieuw bericht in een kanaal waar je lid van bent.",
   "mobile.settings.notificationRules.kind.thread": "Antwoorden in threads",
   "mobile.settings.notificationRules.kind.threadHint": "Een antwoord in een zijthread die je volgt.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Alleen mijn agents",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Demp de agents die een rol alleen aan andere leden geeft. Dit dempt ook hun vragen en goedkeuringen.",
   "mobile.settings.notificationRules.exceptionsTitle": "Uitzonderingen",
   "mobile.settings.notificationRules.exceptionsFooter":
     "Een agent, server of kanaal kan eigen soorten, apparaten en dempen hebben.",

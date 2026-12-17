@@ -83,16 +83,10 @@ export class MessagePins {
     options: { exclude: ReadonlySet<string>; pinned: boolean },
   ): ConversationMessage | null {
     if (!this.#pinnableThread(agentId, threadId)) return null;
-    const database = this.#store.database;
     return (
-      database
-        .threadMessagesContaining(threadId, quote, QUOTE_MATCH_LIMIT)
-        .find(
-          (message) =>
-            canPin(message) &&
-            !options.exclude.has(message.id) &&
-            (options.pinned || database.threadMessagePinner(threadId, message.id) !== null),
-        ) ?? null
+      this.#store.database
+        .threadMessagesContaining(threadId, quote, { limit: QUOTE_MATCH_LIMIT, pinnedOnly: !options.pinned })
+        .find((message) => canPin(message) && !options.exclude.has(message.id)) ?? null
     );
   }
 

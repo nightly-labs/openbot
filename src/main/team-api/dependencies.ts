@@ -238,6 +238,10 @@ type TeamApiAgentMethods = Pick<
 >;
 
 export type TeamApiAgents = TeamApiAgentMethods & {
+  followUps?: Pick<
+    AgentService["followUps"],
+    "status" | "serverStatus" | "list" | "change" | "subscribe" | "reconcile" | "forget"
+  >;
   on: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
   off: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
 };
@@ -268,7 +272,10 @@ export type TeamApiMcpSignIns = Pick<
 >;
 
 export interface TeamApiConnectors {
-  github: Pick<GitHubConnectorService, "status" | "pages" | "connect" | "cancel" | "disconnect" | "repositories">;
+  github: Pick<
+    GitHubConnectorService,
+    "status" | "pages" | "connect" | "cancel" | "disconnect" | "disconnectAccount" | "repositories"
+  >;
   messaging: Pick<
     MessagingService,
     | "slackOverview"
@@ -312,7 +319,14 @@ export interface TeamApiConnectors {
 
 export type TeamApiSignInRelay = Pick<
   SignInRelayHost,
-  "startMcp" | "startProvider" | "startProviderAccount" | "startLink" | "status" | "complete" | "cancel"
+  | "startMcp"
+  | "startMcpReturn"
+  | "startProvider"
+  | "startProviderAccount"
+  | "startLink"
+  | "status"
+  | "complete"
+  | "cancel"
 >;
 
 export type TeamApiProviderHostSignIns = Pick<ProviderHostSignIns, "start" | "status" | "cancel">;

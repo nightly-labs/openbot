@@ -204,6 +204,7 @@ const oauth: McpOAuthAuthority = {
   cancelSignIn: () => false,
   signInLink: () => null,
   receiveSignInAddress: () => "ended",
+  finishSignInAddress: () => Effect.succeed("ended"),
   signedIn: () => true,
   needsSignIn: () => false,
   hasSignIn: () => true,

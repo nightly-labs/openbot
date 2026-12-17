@@ -78,7 +78,7 @@ export function usePluginConnect(serverId: string, app: MobilePluginApp | null, 
     }
     if (method.kind === "link")
       return run(async () => {
-        await relay.signIn(base);
+        await relay.signIn(base, true);
         await save(base);
       });
   }

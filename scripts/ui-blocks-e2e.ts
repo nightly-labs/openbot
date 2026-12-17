@@ -727,6 +727,25 @@ try {
     assert.equal(noTarget.message.uiBlock?.state.status, "closed");
   });
 
+  await step("a message of the agent to its task closes the detached card (#32159)", async () => {
+    lateAnswersOn = true;
+    try {
+      const plain = ask(repliesSpec, "turn-task-1");
+      const ownerOnly = ask(ownerOnlySpec, "turn-task-1");
+      registry.cancelRequest(client, plain.id, true);
+      registry.cancelRequest(client, ownerOnly.id, true);
+      assert.equal(plain.message.uiBlock?.state.status, "pending");
+      registry.closeDetachedPrompts("agent-1", THREAD, false, false);
+      assert.equal(plain.message.uiBlock?.state.status, "closed", "the task message did not close the card");
+      assert.ok(registry.takeClosedQuestions("agent-1", THREAD).length > 0, "the closed card has no note");
+      assert.equal(ownerOnly.message.uiBlock?.state.status, "pending", "the task message closed an owner-only card");
+      await answer(ownerOnly.id, asNewClient(ownerOnly.spec, { actionId: "yes" }), OWNER);
+      return { plain: plain.message.uiBlock?.state, ownerOnly: ownerOnly.message.uiBlock?.state };
+    } finally {
+      lateAnswersOn = false;
+    }
+  });
+
   await step("a spoken turn in a voice call keeps the card open for a later answer (#31649)", async () => {
     lateAnswersOn = true;
     try {

@@ -37,6 +37,7 @@ import { LanguageSelect } from "@openbot/ui/features/settings/LanguageSelect";
 import { LogoColorPicker } from "@openbot/ui/features/settings/LogoColorPicker";
 import { SendShortcutSelect } from "@openbot/ui/features/settings/SendShortcutSelect";
 import { SidebarChatOrderSelect } from "@openbot/ui/features/settings/SidebarChatOrderSelect";
+import { TextStyleRows } from "@openbot/ui/features/settings/TextStyleRows";
 import { useText } from "@openbot/ui/text";
 import { createSignal, createUniqueId, Show } from "solid-js";
 import { useInstalledFonts } from "../../app-fonts";
@@ -46,6 +47,7 @@ import { useI18n } from "../../i18n-context";
 import { useInterfaceSizeChoice } from "../../interface-size";
 import { useLayout } from "../../layout";
 import { useLogoColorChoice } from "../../logo-color";
+import { setTextStyle, useTextStyle } from "../../text-style-preference";
 import { idleRestartTarget, updatesPort } from "../updates/updates-port";
 import { ChatBackdropSetting } from "./ChatBackdropSetting";
 import { ExternalLinkSelect } from "./ExternalLinkSelect";
@@ -239,6 +241,16 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
                   description={i18n.t(backgroundRow().description)}
                 />
               </Show>
+              <Show when={props.value.showInDock !== null}>
+                <SwitchField
+                  data-settings-row="settings.showInDock.title"
+                  checked={props.value.showInDock === true}
+                  disabled={props.value.keepRunningInBackground !== true}
+                  onChange={(checked) => props.onUpdateSetting("showInDock", checked)}
+                  label={i18n.t("settings.showInDock.title")}
+                  description={i18n.t("settings.showInDock.description")}
+                />
+              </Show>
               <Show when={props.value.keepAwake !== null}>
                 <SwitchField
                   data-settings-row="settings.keepAwake.title"
@@ -378,6 +390,7 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
   const bubbleStyle = useChatBubbleStyle();
   const interfaceSize = useInterfaceSizeChoice();
   const installedFonts = useInstalledFonts();
+  const textStyle = useTextStyle();
   const interfaceFontTitleId = `settings-interface-font-${createUniqueId()}`;
   const codeFontTitleId = `settings-code-font-${createUniqueId()}`;
   const { format, errorMessage } = useText();
@@ -540,6 +553,7 @@ function AppearanceRows(props: SettingsGeneralTabProps) {
               />
             </ItemActions>
           </Item>
+          <TextStyleRows value={textStyle()} onChange={setTextStyle} mount={props.selectMount} />
         </ItemGroup>
       </SettingsSection>
       <SettingsSection title={i18n.t("settings.motion.title")}>
