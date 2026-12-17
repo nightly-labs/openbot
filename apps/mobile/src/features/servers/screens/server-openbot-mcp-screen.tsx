@@ -27,7 +27,7 @@ type McpAccessPath =
   | "/server-settings/openbot-mcp-connection"
   | "/server-settings/openbot-mcp-activity";
 
-export function openMcpAccessPage(pathname: McpAccessPath, serverId: string, params: Record<string, string> = {}) {
+function openMcpAccessPage(pathname: McpAccessPath, serverId: string, params: Record<string, string> = {}) {
   router.push({ pathname, params: { serverId, ...params } });
 }
 

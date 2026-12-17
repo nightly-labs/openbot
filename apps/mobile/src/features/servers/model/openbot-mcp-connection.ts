@@ -4,7 +4,7 @@ import { create } from "zustand";
 
 export const MCP_CONNECTION_NAME = /^[A-Za-z0-9-]{1,48}$/;
 export const COMMON_MCP_ACTIONS: ReadonlySet<string> = new Set(["tasks", "control", "files", "agents"]);
-export const MANUAL_MCP_TARGETS: ReadonlySet<string> = new Set(["tables", "crm", "admin", "delegate"]);
+const MANUAL_MCP_TARGETS: ReadonlySet<string> = new Set(["tables", "crm", "admin", "delegate"]);
 
 export const MCP_ACTION_KEYS: Readonly<Record<string, MobileTextKey>> = {
   tasks: "mobile.server.incomingMcp.action.tasks",
@@ -47,7 +47,7 @@ export interface ConnectionDraft {
   redirectUri: string;
 }
 
-export interface CreatedConnection {
+interface CreatedConnection {
   serverId: string;
   name: string;
   url: string | null;
