@@ -256,6 +256,7 @@ try {
     const skipped = requestKey({ name: "STRIPE_API_KEY", title: "Stripe key" }, "turn-3");
     await answer(skipped.id, {});
     const result = agentAnswer(client.answers.get(skipped.id));
+    assert.deepEqual(Object.keys(result).sort(), ["blockId", "next", "status"]);
     assert.equal(result.status, "skipped");
     assert.equal(result.blockId, `block-${skipped.id}`);
     assert.match(String(result.next), /Do not call request_api_key for this key again in this turn/);
