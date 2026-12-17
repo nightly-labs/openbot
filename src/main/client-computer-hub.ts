@@ -85,9 +85,7 @@ export class ClientComputerHub implements ClientComputer {
 
   connectionLost(sessionId: string): void {
     const presence = this.#presence.get(sessionId);
-    if (!presence || presence.reconnecting) return;
-    presence.reconnecting = setTimeout(() => this.sessionEnded(sessionId), this.#timing.reconnectMs);
-    presence.reconnecting.unref?.();
+    if (presence) this.#awaitReconnect(sessionId, presence);
   }
 
   connectionBack(memberId: string, sessionId: string): void {
@@ -155,7 +153,9 @@ export class ClientComputerHub implements ClientComputer {
         };
         this.#pending.set(event.id, pending);
         if (this.#send(memberId, sessionId, event)) return;
-        if (this.#presence.get(sessionId)?.reconnecting) {
+        const presence = this.#presence.get(sessionId);
+        if (presence) {
+          this.#awaitReconnect(sessionId, presence);
           pending.undelivered = event;
           return;
         }
@@ -195,6 +195,12 @@ export class ClientComputerHub implements ClientComputer {
     for (const [id, pending] of this.#pending) pending.answer(refused(id, "not-shared"));
     this.#pending.clear();
     this.#deliver.clear();
+  }
+
+  #awaitReconnect(sessionId: string, presence: Presence): void {
+    if (presence.reconnecting) return;
+    presence.reconnecting = setTimeout(() => this.sessionEnded(sessionId), this.#timing.reconnectMs);
+    presence.reconnecting.unref?.();
   }
 
   #cancel(id: string): void {
