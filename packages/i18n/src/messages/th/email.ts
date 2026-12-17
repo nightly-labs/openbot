@@ -13,6 +13,7 @@ export const messages = {
   "email.side.moveDown": "ย้ายลง",
   "email.side.moved": "ย้ายไปที่ตำแหน่ง {position} จาก {total} แล้ว",
   "email.accounts.label": "บัญชีกล่องจดหมาย {account}",
+  "email.accounts.allInboxes": "กล่องจดหมายเข้าทั้งหมด",
   "email.accounts.add": "เพิ่มบัญชี",
   "email.accounts.defaultTag": "ค่าเริ่มต้น",
   "email.list.resize": "ปรับขนาดรายการเธรด",
