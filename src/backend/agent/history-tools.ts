@@ -215,15 +215,20 @@ interface HistoryToolOptions {
     limit: number,
     last: ThreadListPosition | null,
   ): readonly AgentThreadRecord[];
+  threadState(agentId: string, threadId: string): ThreadState;
 }
+
+type ThreadState = "running" | "queued" | "idle";
 
 interface ThreadEntry {
   taskId: string;
   title: string;
+  state: ThreadState;
   kind?: "chat" | "routine" | "branch";
   archived?: true;
   current?: true;
   outcome?: string;
+  previousOutcome?: string;
   lastActivityAt: string | null;
   lastRequest?: string;
   lastReply?: string;
@@ -286,7 +291,8 @@ export class HistoryTools {
     const latest = (threadId: string, author: "user" | "assistant") =>
       store.database.readAgentHistory(agentId, threadId, { author, acrossResets: true, limit: 1 }).messages[0]
         ?.message ?? null;
-    const shown = (entry: ThreadEntry) => after === null || (entry.lastActivityAt ?? "") >= after;
+    const shown = (entry: ThreadEntry) =>
+      after === null || entry.state !== "idle" || (entry.lastActivityAt ?? "") >= after;
     const listed = yield* toolStep(() => {
       const entry = (taskId: string, threadId: string, record: AgentThreadRecord | null): ThreadEntry => {
         const request = latest(threadId, "user");
@@ -294,17 +300,23 @@ export class HistoryTools {
         const messages = [request?.createdAt, reply?.createdAt].filter(
           (value): value is string => typeof value === "string",
         );
-        const activity = messages.length > 0 ? messages : record ? [record.updatedAt] : [];
+        const activity = record ? [...messages, record.updatedAt] : messages;
+        const state = this.#options.threadState(agentId, threadId);
         const kind = !record ? "chat" : record.routineId ? "routine" : record.branch ? "branch" : null;
         const title = record ? excerptText(redact(record.title), REQUEST_EXCERPT) : "Main chat";
         const lastRequest = request ? excerptText(redact(request.text), REQUEST_EXCERPT) : null;
         return {
           taskId,
           title,
+          state,
           ...(kind ? { kind } : {}),
           ...(record?.closedAt ? { archived: true as const } : {}),
           ...(threadId === currentThreadId ? { current: true as const } : {}),
-          ...(record?.outcome ? { outcome: record.outcome } : {}),
+          ...(record?.outcome
+            ? state === "idle"
+              ? { outcome: record.outcome }
+              : { previousOutcome: record.outcome }
+            : {}),
           lastActivityAt: activity.sort().at(-1) ?? null,
           ...(lastRequest && lastRequest !== title ? { lastRequest } : {}),
           ...(reply ? { lastReply: excerptText(redact(reply.text), REPLY_EXCERPT) } : {}),
@@ -488,7 +500,14 @@ export class HistoryTools {
           query: query ?? null,
         }),
       ).toString("base64url");
-    const result: { messages: HistoryEntry[]; nextCursor: string | null; order: string; next?: string } = {
+    const result: {
+      state: ThreadState;
+      messages: HistoryEntry[];
+      nextCursor: string | null;
+      order: string;
+      next?: string;
+    } = {
+      state: this.#options.threadState(agentId, threadId),
       messages: [],
       nextCursor: null,
       order: "newest-first",

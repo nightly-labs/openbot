@@ -119,6 +119,7 @@ try {
     capturedSteps: () => Effect.succeed(null),
     pageText: () => Effect.succeed(null),
     recentThreads: () => [],
+    threadState: () => "idle",
   });
   const entriesOf = async (
     tool: "history_read" | "history_search",
