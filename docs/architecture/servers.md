@@ -438,8 +438,10 @@ changed for 0.5 seconds. The comparison ignores letter case, spaces and sentence
 The host uses the order in which the user and voice started to speak. A progress update for an
 earlier request does not end a new request.
 
-The host sends updates and answers to `thread/realtime/appendSpeech`. It asks the voice to read short
-answers exactly. For longer answers the voice gives a short summary. If the quoted answer and its
+The host sends updates and answers to `thread/realtime/appendSpeech`. It asks the voice to read updates
+and short answers exactly, and to keep each name, number, unit and currency code as written: the
+model can otherwise change, for example, an amount in USDT into dollars (#32752). For longer answers
+the voice gives a short summary. If the quoted answer and its
 label exceed 4,000 UTF-8 bytes, the host asks a separate Codex session for a summary first. This
 keeps the end of the answer in the input to the summary. The full answer stays in the chat. The
 host removes secrets before it requests a summary and before it sends text for speech. If the
