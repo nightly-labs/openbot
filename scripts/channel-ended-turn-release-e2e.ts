@@ -138,7 +138,7 @@ try {
     return found;
   };
 
-  const reachEndedButRunning = async (text: string, settled: boolean) => {
+  const failAfterStart = async (text: string) => {
     await send(text);
     const queued = await until(() => {
       const found = writerAssignment();
@@ -147,27 +147,48 @@ try {
     const deliveryId = queued.deliveryId;
     assert(deliveryId);
     const turnId = `turn-${randomUUID()}`;
-    const threadId = service.store.context(channelId, writer.id).threadId;
     await Effect.runPromise(mailbox.markStarting(deliveryId));
     await Effect.runPromise(mailbox.markRunning(deliveryId, turnId));
     await Effect.runPromise(mailbox.markTerminal(deliveryId, "failed", "The provider stopped."));
-    if (settled) endedTurns.add(turnId);
-    service.event({ type: "turn-completed", agentId: writer.id, threadId, turnId, status: "failed" });
-    await runCauseEffect(service.accepted(deliveryId, "session-e2e", turnId));
-    const stuck = assignmentById(queued.id);
-    assert.equal(stuck.state, "running");
-    assert.equal(stuck.turnId, turnId);
     return { assignmentId: queued.id, taskId: queued.taskId, deliveryId, turnId };
+  };
+  const reachEndedButRunning = async (text: string, settled: boolean) => {
+    const started = await failAfterStart(text);
+    if (settled) endedTurns.add(started.turnId);
+    await runCauseEffect(service.accepted(started.deliveryId, "session-e2e", started.turnId));
+    const stuck = assignmentById(started.assignmentId);
+    assert.equal(stuck.state, "running");
+    assert.equal(stuck.turnId, started.turnId);
+    return started;
   };
   const taskCommand = (type: "stop" | "cancel", taskId: string) =>
     runCauseEffect(
       service.command({ type, taskId, channelId, operationId: randomUUID(), recipientAgentId: null }, PERSON),
     );
 
+  const race = await failAfterStart("Draft the launch post.");
+  service.event({
+    type: "turn-completed",
+    agentId: writer.id,
+    threadId: service.store.context(channelId, writer.id).threadId,
+    turnId: race.turnId,
+    status: "failed",
+  });
+  await runCauseEffect(service.accepted(race.deliveryId, "session-e2e", race.turnId));
+  report.cases.push({
+    name: "turn end reported before the start was recorded",
+    stuckBefore: false,
+    assignmentState: assignmentById(race.assignmentId).state,
+    taskState: taskById(race.taskId).state,
+    interrupts,
+  });
+  assert.equal(assignmentById(race.assignmentId).state, "failed");
+  assert.equal(taskById(race.taskId).state, "failed");
+
   const drain = await reachEndedButRunning("Write the release notes.", true);
   await runCauseEffect(service.settleEndedDelivery(drain.deliveryId));
   report.cases.push({
-    name: "turn ended before the start was recorded",
+    name: "drain settles an ended turn after the start was recorded",
     stuckBefore: true,
     assignmentState: assignmentById(drain.assignmentId).state,
     taskState: taskById(drain.taskId).state,
