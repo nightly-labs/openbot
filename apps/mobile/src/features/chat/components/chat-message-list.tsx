@@ -19,6 +19,7 @@ import CircleX from "lucide-react-native/icons/circle-x";
 import CornerUpRight from "lucide-react-native/icons/corner-up-right";
 import GitFork from "lucide-react-native/icons/git-fork";
 import MessageCircleX from "lucide-react-native/icons/message-circle-x";
+import TriangleAlert from "lucide-react-native/icons/triangle-alert";
 import {
   type ComponentProps,
   createContext,
@@ -118,6 +119,7 @@ import {
   mixColor,
   PLAIN_BUBBLE_SHARE,
   tintedMessageColor,
+  useCustomMessageColor,
   useMessageColor,
 } from "@/features/settings/model/message-color";
 import { useRoutineCollapsePreference } from "@/features/settings/model/routine-collapse";
@@ -172,6 +174,7 @@ import { ChatTagActionsContext, useTaggedTabOpener } from "./chat-tag-actions";
 import { ChatVideoGeneration } from "./chat-video-generation";
 import { HistoryShownContext } from "./use-history-shown";
 import { KeptOpenContext } from "./use-kept-open";
+import { turnUpdateKey, useProviderSilentMinutes } from "./use-provider-silence";
 import { useReplyHaptics } from "./use-reply-haptics";
 
 const TAP_SLOP = 10;
@@ -287,6 +290,7 @@ interface ChatMessageListProps {
   onKeepWorking?: () => void;
   questionForm?: QuestionPromptController;
   onSelectQuestion?: (messageId: string) => void;
+  selectableQuestionIds?: ReadonlySet<string>;
   activityAccessory?: ReactNode;
   approvals?: readonly PendingApproval[];
   browserRequests?: readonly BrowserTakeoverRequest[];
@@ -371,6 +375,7 @@ interface MessageRowShared {
   sendChannels: readonly { id: string; name: string }[];
   canSelectText: boolean;
   canSelectQuestion: boolean;
+  selectableQuestionIds: ReadonlySet<string> | undefined;
   listWidth: number;
   fileAgentId: string | undefined;
   turnAttachments: (turnId: string, speakerId: string | undefined) => AttachmentSummary[];
@@ -704,7 +709,11 @@ const MessageRow = memo(function MessageRow({
   const fileAgentId = message.kind !== "message" ? undefined : message.speaker ? speaker?.id : shared.fileAgentId;
   const fileBody = message.kind === "message" ? message.body : "";
   const finishedBody = message.kind !== "message" || !isStreamingReply(message);
-  const tableOutside = useMemo(() => chatMarkdownHasTable(fileBody, finishedBody), [fileBody, finishedBody]);
+  const looseTables = message.kind === "message";
+  const tableOutside = useMemo(
+    () => chatMarkdownHasTable(fileBody, finishedBody, looseTables),
+    [fileBody, finishedBody, looseTables],
+  );
   const openFile = shared.openFile;
   const turnAttachments = shared.turnAttachments;
   const chatAttachments = shared.chatAttachments;
@@ -777,6 +786,7 @@ const MessageRow = memo(function MessageRow({
     animationEnabled: animate,
     align: message.kind === "message" && message.author === "user" ? ("end" as const) : ("start" as const),
     literalWordStars: message.kind === "message" && message.author === "user",
+    looseTables,
     remoteContent: shared.remoteContent,
   };
   const bubbleFor = useCallback(
@@ -874,7 +884,11 @@ const MessageRow = memo(function MessageRow({
         uiBlock={message.uiBlock}
         controller={questionForm}
         canSend={canAnswer}
-        onActivate={shared.canSelectQuestion ? () => actions.selectQuestion(message.id) : undefined}
+        onActivate={
+          shared.canSelectQuestion && (shared.selectableQuestionIds?.has(message.id) ?? true)
+            ? () => actions.selectQuestion(message.id)
+            : undefined
+        }
       />
     ) : (
       <Animated.View
@@ -1592,6 +1606,19 @@ function ReplyStoppedNotice({ onKeepWorking }: { onKeepWorking: (() => void) | u
   );
 }
 
+function ProviderSilenceNotice({ provider, minutes }: { provider: string; minutes: number }) {
+  const { t } = useText();
+  return (
+    <View className="pb-3">
+      <ChatAgentNotice
+        icon={TriangleAlert}
+        tone="warning"
+        text={t("mobile.chat.providerSilent", { provider, count: minutes })}
+      />
+    </View>
+  );
+}
+
 function NoAnswerNotice({ text }: { text: string }) {
   const { sourceText } = useText();
   return <ChatAgentNotice icon={MessageCircleX} tone="muted" text={sourceText(text)} />;
@@ -1648,6 +1675,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   onKeepWorking,
   questionForm,
   onSelectQuestion,
+  selectableQuestionIds,
   activityAccessory,
   approvals = NO_APPROVALS,
   browserRequests = NO_BROWSER_REQUESTS,
@@ -1752,7 +1780,8 @@ export const ChatMessageList = memo(function ChatMessageList({
   const themeMuted = String(themeMutedColor);
   const reducedMotion = useReducedMotion();
   const textReveal = useMotionPreference("textReveal");
-  const animateMessages = isFocused && online && appActive;
+  const animateActivity = isFocused && online;
+  const animateMessages = animateActivity && appActive;
   const watchesArrivals = animateMessages && historyState === "ready" && !catchingUp;
   const replyHaptics = useReplyHaptics(watchesArrivals && motion.responseVisible);
   const conversationKey = JSON.stringify([target.serverId, target.kind, target.id]);
@@ -1780,7 +1809,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   );
   const { arriving: arrivals, entrances } = useMessageArrivals(replySession.key, messages, watchesArrivals);
   const messageColorMode = useMessageColor((state) => state.mode);
-  const customMessageColor = useMessageColor((state) => state.customColor);
+  const customMessageColor = useCustomMessageColor();
   const messageColorStyle = useMessageColor((state) => state.style);
   const backdropBubbleColor = useChatBackdrop((state) =>
     state.choice === "agent" ? state.agentPage?.bubbles?.yours : undefined,
@@ -2044,6 +2073,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       sendChannels: shownSendChannels,
       canSelectText,
       canSelectQuestion,
+      selectableQuestionIds,
       listWidth,
       fileAgentId: target.kind === "agent" ? target.id : undefined,
       turnAttachments,
@@ -2083,6 +2113,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       shownSendChannels,
       canSelectText,
       canSelectQuestion,
+      selectableQuestionIds,
       listWidth,
       target.id,
       turnAttachments,
@@ -2271,6 +2302,26 @@ export const ChatMessageList = memo(function ChatMessageList({
     ],
   );
   const showThinking = useThinkingDisplayPreference((state) => state.enabled);
+  const silenceProvider = target.kind === "agent" ? agentsById.get(target.id)?.provider : undefined;
+  const silenceTurnId = activity?.turnId ?? activeTurnId;
+  const watchesProvider =
+    silenceProvider !== undefined &&
+    silenceTurnId !== null &&
+    online &&
+    appActive &&
+    historyState === "ready" &&
+    activity?.phase !== "waiting" &&
+    !activity?.running &&
+    approvals.length === 0 &&
+    browserRequests.length === 0 &&
+    !messages.some((message) => message.kind === "compaction" && message.status === "running");
+  const providerSilentMinutes = useProviderSilentMinutes(
+    watchesProvider && silenceTurnId !== null
+      ? turnUpdateKey(messages, silenceTurnId, [activity?.phase, activity?.detail])
+      : null,
+  );
+  const silentProviderName =
+    providerSilentMinutes !== null && silenceProvider ? agentProviderName(silenceProvider) : null;
   const activitySpec = (activity?: MobileAgentActivity): ChatActivitySpec | null => {
     const latestThinking = messages.findLast(
       (message) => message.kind === "thinking" && message.turnId === (activity?.turnId ?? activeTurnId),
@@ -2285,6 +2336,10 @@ export const ChatMessageList = memo(function ChatMessageList({
     const latestStep =
       showThinking && !replying && latestThinking?.kind === "thinking" ? latestThinking.steps.at(-1) : undefined;
     const thinkingDetail = latestStep && !latestStep.progress ? activityLine(latestStep.text) : null;
+    const silentLabel =
+      silentProviderName && (activity?.agentId ?? target.id) === target.id
+        ? t("mobile.chat.activity.waitingForProvider", { provider: silentProviderName })
+        : null;
     const activityLabel =
       sending && !activity
         ? t("common.sending")
@@ -2305,15 +2360,17 @@ export const ChatMessageList = memo(function ChatMessageList({
                   browserRequests.some((request) => request.agentId === (activity.agentId ?? target.id))
                 ? t("mobile.chat.activity.waitingForBrowser")
                 : t("mobile.chat.activity.waitingOnDesktop")
-          : thinkingDetail
-            ? thinkingDetail
-            : activity?.phase === "responding"
-              ? t("mobile.chat.activity.responding")
-              : activity?.detail
-                ? activityLine(sourceText(activity.detail))
-                : replying
-                  ? t("mobile.chat.activity.responding")
-                  : t("mobile.chat.activity.thinking");
+          : silentLabel
+            ? silentLabel
+            : thinkingDetail
+              ? thinkingDetail
+              : activity?.phase === "responding"
+                ? t("mobile.chat.activity.responding")
+                : activity?.detail
+                  ? activityLine(sourceText(activity.detail))
+                  : replying
+                    ? t("mobile.chat.activity.responding")
+                    : t("mobile.chat.activity.thinking");
     const activityAgent = activity?.agentId
       ? agentsById.get(activity.agentId)
       : target.kind === "agent"
@@ -2327,16 +2384,17 @@ export const ChatMessageList = memo(function ChatMessageList({
       label: activityLabel,
       accessibilityLabel: `${activityAgent?.name ?? target.name}: ${activityLabel}`,
       agent: activityAgent,
-      mood: animateMessages ? agentActivityMood(activity) : "idle",
+      mood: animateActivity ? agentActivityMood(activity) : "idle",
       online,
-      animateAvatar: animateMessages,
+      animateAvatar: animateActivity,
       onPress: onOpenTurn && turnId ? () => onOpenTurn(turnId) : undefined,
       shimmer:
-        animateMessages &&
+        animateActivity &&
         motion.historyVisible &&
         motion.responseVisible &&
         !reducedMotion &&
-        activity?.phase !== "waiting",
+        activity?.phase !== "waiting" &&
+        !silentLabel,
     };
   };
   const openTaggedTab = useTaggedTabOpener(target.serverId);
@@ -2390,6 +2448,7 @@ export const ChatMessageList = memo(function ChatMessageList({
     startsAtEnd: listStartsAtEnd,
     followsEnd,
     composerHeight,
+    keyboardFreeze,
     keyboardLiftBehavior,
     onContentSizeChange,
     onViewportLayout,
@@ -2429,6 +2488,7 @@ export const ChatMessageList = memo(function ChatMessageList({
         sharedValues={sharedValues}
         contentInsetEndAdjustment={composerHeight}
         keyboardOffset={keyboardOffset}
+        freeze={keyboardFreeze}
         keyboardLiftBehavior={keyboardLiftBehavior}
         applyWorkaroundForContentInsetHitTestBug
         automaticallyAdjustKeyboardInsets={false}
@@ -2465,6 +2525,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       sharedValues,
       composerHeight,
       keyboardOffset,
+      keyboardFreeze,
       keyboardLiftBehavior,
       onReady,
       onStartReached,
@@ -2527,6 +2588,9 @@ export const ChatMessageList = memo(function ChatMessageList({
           />
         ))}
       </Animated.View>
+      {silentProviderName && providerSilentMinutes !== null ? (
+        <ProviderSilenceNotice provider={silentProviderName} minutes={providerSilentMinutes} />
+      ) : null}
       {activityAccessory}
       {onRespondApproval && approvals.length ? (
         <View className="gap-3 pb-3">

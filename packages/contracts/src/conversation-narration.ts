@@ -1,4 +1,6 @@
 import type { AgentProviderRef } from "./agent-providers";
+import { isChatChartLanguage, parseChatChart } from "./chat-chart";
+import { chatPreviewKind } from "./chat-preview";
 
 const NARRATION_ITEM_ID = /:(?:narration:\d+|assistant(?::\d+)?|text:\d+)$/u;
 
@@ -19,6 +21,35 @@ export function isProgressBubbleItemId(id: string | undefined, provider: AgentPr
   return provider === "claude" || !TURN_ANSWER_ITEM_ID.test(id);
 }
 
+const CLAUDE_ASIDE_NOTE_PARTS = /^(.*):narration:(\d+):aside$/u;
+
+const CLAUDE_NOTE_PARTS = /^(.*):narration:(\d+)$/u;
+
+export function claudeAsideNotesWithLaterNote(ids: Iterable<string | undefined>): ReadonlySet<string> {
+  const lastNote = new Map<string, number>();
+  const asides: { id: string; turn: string; index: number }[] = [];
+  for (const id of ids) {
+    if (id === undefined) continue;
+    const aside = CLAUDE_ASIDE_NOTE_PARTS.exec(id);
+    if (aside) {
+      asides.push({ id, turn: aside[1] ?? "", index: Number(aside[2]) });
+      continue;
+    }
+    const note = CLAUDE_NOTE_PARTS.exec(id);
+    if (note) lastNote.set(note[1] ?? "", Math.max(lastNote.get(note[1] ?? "") ?? -1, Number(note[2])));
+  }
+  return new Set(asides.filter((aside) => (lastNote.get(aside.turn) ?? -1) > aside.index).map((aside) => aside.id));
+}
+
+export function isChatProgressItemId(
+  id: string | undefined,
+  provider: AgentProviderRef | undefined,
+  asidesWithLaterNote: ReadonlySet<string>,
+): boolean {
+  if (isProgressBubbleItemId(id, provider)) return true;
+  return provider === "claude" && id !== undefined && asidesWithLaterNote.has(id);
+}
+
 const CONTENT_CHARACTER = /[\p{L}\p{N}]/gu;
 
 export function narrationKey(text: string): string {
@@ -30,4 +61,62 @@ export function showsNarration(text: string, shown: Set<string>): boolean {
   if ((key.match(CONTENT_CHARACTER)?.length ?? 0) < 2 || shown.has(key)) return false;
   shown.add(key);
   return true;
+}
+
+export interface NarrationItem {
+  readonly id: string;
+  readonly text: string;
+  readonly streaming: boolean;
+}
+
+const CODE_FENCE_OPENING = /^ {0,3}(`{3,})([^`]*)$/u;
+
+function drawsVisual(language: string, code: string): boolean {
+  if (isChatChartLanguage(language)) return parseChatChart(code, language) !== null;
+  return chatPreviewKind(language) !== null;
+}
+
+function visualBlocks(text: string): string[] {
+  const lines = text.split("\n");
+  const blocks: string[] = [];
+  for (let start = 0; start < lines.length; start += 1) {
+    const opening = CODE_FENCE_OPENING.exec(lines[start] ?? "");
+    if (!opening) continue;
+    const closing = new RegExp(`^ {0,3}\`{${opening[1]?.length ?? 3},}\\s*$`, "u");
+    const end = lines.findIndex((line, index) => index > start && closing.test(line));
+    if (end < 0) break;
+    const language = opening[2]?.trim().split(/\s+/u)[0] ?? "";
+    const code = lines.slice(start + 1, end).join("\n");
+    if (code.trim() && drawsVisual(language, code)) blocks.push(code);
+    start = end;
+  }
+  return blocks;
+}
+
+export function liftsVisualBlock(item: NarrationItem, shown: ReadonlySet<string>): boolean {
+  if (item.streaming || !item.text.includes("```")) return false;
+  if (!(NARRATION_ITEM_ID.test(item.id) || CODEX_MESSAGE_ITEM_ID.test(item.id))) return false;
+  const known = [...shown];
+  return visualBlocks(item.text).some((code) => {
+    const key = narrationKey(code);
+    return !known.some((text) => text.includes(key));
+  });
+}
+
+export interface TimedNarrationItem extends NarrationItem {
+  readonly createdAt: string | undefined;
+}
+
+export function liftedVisualItemIds(
+  items: readonly TimedNarrationItem[],
+  answers: Iterable<string>,
+  answeredAt: string | undefined,
+): Set<string> {
+  const shown = new Set(answers);
+  const lifted = new Set<string>();
+  for (const item of items) {
+    const beforeAnswer = !answeredAt || !item.createdAt || item.createdAt <= answeredAt;
+    if (beforeAnswer && liftsVisualBlock(item, shown) && showsNarration(item.text, shown)) lifted.add(item.id);
+  }
+  return lifted;
 }

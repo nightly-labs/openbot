@@ -24,6 +24,8 @@ export const messages = {
   "mobile.channel.task.resume": "繼續",
   "mobile.channel.task.reassign": "重新分配",
   "mobile.channel.task.cancel": "取消任務",
+  "mobile.channel.task.assignmentLoop": "{names} 互相傳遞這個任務的次數過多。為防止迴圈，任務已停止。",
+  "mobile.channel.task.assignmentLoopMembers": "成員互相傳遞這個任務的次數過多。為防止迴圈，任務已停止。",
   "mobile.channel.actions.historyStale": "任務已更改，但對話記錄無法重新整理。",
   "mobile.channel.actions.refreshFailed": "無法重新整理任務記錄，請重試。",
   "mobile.channel.actions.changeFailed": "無法更改該任務，請重試。",

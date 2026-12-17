@@ -2,7 +2,7 @@ import { rankAgentMentions } from "@openbot/contracts/agent-mention-rank";
 import { GlassView } from "expo-glass-effect";
 import { router, useIsFocused } from "expo-router";
 import type { NativeStackNavigationProp } from "expo-router/native-stack";
-import { type ParamListBase, useNavigation } from "expo-router/react-navigation";
+import { type ParamListBase, useNavigation, usePreventRemove } from "expo-router/react-navigation";
 import { Button, Spinner, Typography } from "heroui-native";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
 import AudioLines from "lucide-react-native/icons/audio-lines";
@@ -140,7 +140,7 @@ export interface ChatComposerProps {
   muted: ViewStyle["backgroundColor"];
   raised: ViewStyle["backgroundColor"];
   onChangeDraft: (value: string) => void;
-  onSend: (text: string) => void;
+  onSend: (text: string) => boolean | Promise<boolean>;
   onStop?: () => void;
   keyboardProgress: SharedValue<number>;
   menuOpen?: boolean;
@@ -275,7 +275,7 @@ export const ChatComposer = memo(function ChatComposer({
   const inputRef = useRef<TextInputInstance>(null);
   const isFocused = useIsFocused();
   const latestTextRef = useRef(draft);
-  const [sendGate] = useState(createComposerSendGate);
+  const [sendGate] = useState(() => createComposerSendGate(isIOS));
   const voiceOpen = voice?.open ?? false;
   const dictating = dictation?.active ?? false;
   const dictationBusy = dictation?.busy ?? false;
@@ -373,6 +373,10 @@ export const ChatComposer = memo(function ChatComposer({
   useLayoutEffect(() => {
     if (fieldClears) inputRef.current?.clear();
   }, [fieldClears]);
+  function clearSentTextLeftInField(fieldText: string): void {
+    if (!isIOS || !fieldText || latestTextRef.current) return;
+    setField((current) => ({ ...current, clears: current.clears + 1 }));
+  }
   const fieldBlank = syncedField.blank;
   useLayoutEffect(() => {
     if (fieldBlank) setField(shownComposerField);
@@ -619,7 +623,11 @@ export const ChatComposer = memo(function ChatComposer({
 
   const [sendingDictation, setSendingDictation] = useState(false);
   const sendingDictationRef = useRef(false);
-  const busy = preparing || sendingDictation;
+  const leaveAfterSend = useRef<(() => void) | null>(null);
+  usePreventRemove(sendingDictation, ({ repeat }) => {
+    leaveAfterSend.current ??= repeat;
+  });
+  const busy = preparing || sendingDictation || dictation?.phase === "starting";
   const attachmentsBlocked = disabled || preparing || sendingDictation;
   const leadingBlocked = attachmentsBlocked;
   const [warningColor, dangerColor] = useCSSVariable(["--openbot-warning", "--openbot-danger"]);
@@ -675,12 +683,12 @@ export const ChatComposer = memo(function ChatComposer({
 
   const editAfterDictation = useRef(false);
   useEffect(() => {
-    if (dictationBusy) return;
+    if (dictationBusy || sendingDictation) return;
     sendGate.edit();
     if (!editAfterDictation.current) return;
     editAfterDictation.current = false;
     inputRef.current?.focus();
-  }, [dictationBusy, sendGate]);
+  }, [dictationBusy, sendingDictation, sendGate]);
   const finishDictation = useCallback(() => {
     if (!dictation || sendingDictationRef.current) return;
     editAfterDictation.current = true;
@@ -696,12 +704,17 @@ export const ChatComposer = memo(function ChatComposer({
   const accentGlyph =
     dark && (voiceAccent?.lightGlyph ?? true) ? String(foreground) : (voiceAccent?.glyph ?? String(actionForeground));
 
-  function sendAndCloseField(text: string): void {
+  function sendAndCloseField(text: string): boolean | Promise<boolean> {
     const input = inputRef.current;
     const fieldFocused = input?.isFocused() ?? false;
-    if (!sendGate.submit(fieldFocused)) return;
-    onSend(text);
+    if (!sendGate.submit(fieldFocused)) return false;
+    const accepted = onSend(text);
+    if (accepted === false) {
+      sendGate.focus();
+      return false;
+    }
     if (fieldFocused) input?.blur();
+    return accepted;
   }
 
   async function sendAfterDictation(current: ComposerDictation): Promise<void> {
@@ -709,28 +722,35 @@ export const ChatComposer = memo(function ChatComposer({
     sendingDictationRef.current = true;
     editAfterDictation.current = false;
     setSendingDictation(true);
+    let canLeave = false;
     try {
       const text = await current.finishDraft();
       if (text !== null) latestTextRef.current = text;
-      if (text === null || sendBlocked.current || (!text.trim() && !hasFiles.current)) {
-        inputRef.current?.focus();
+      const empty = !latestTextRef.current.trim() && !hasFiles.current;
+      if (text === null || sendBlocked.current || empty) {
+        canLeave = empty;
+        editAfterDictation.current = !empty || !leaveAfterSend.current;
         return;
       }
       sendGate.edit();
-      sendAndCloseField(text);
+      canLeave = await sendAndCloseField(text);
+      if (!canLeave) sendGate.allowRetry();
     } finally {
+      const leave = leaveAfterSend.current;
+      leaveAfterSend.current = null;
       sendingDictationRef.current = false;
       setSendingDictation(false);
+      if (canLeave) leave?.();
     }
   }
 
   function requestSend(): void {
-    if (disabled || preparing) return;
+    if (disabled || busy) return;
     if (dictationBusy && dictation) {
       void sendAfterDictation(dictation);
       return;
     }
-    sendAndCloseField(latestTextRef.current);
+    void sendAndCloseField(latestTextRef.current);
   }
 
   function submitKey(text: string): void {
@@ -739,7 +759,7 @@ export const ChatComposer = memo(function ChatComposer({
       requestSend();
       return;
     }
-    sendAndCloseField(editMentionDraft(latestTextRef.current, text));
+    void sendAndCloseField(editMentionDraft(latestTextRef.current, text));
   }
 
   function pressControl(): void {
@@ -1020,11 +1040,11 @@ export const ChatComposer = memo(function ChatComposer({
                       ref={inputRef}
                       nativeID="chat-composer-input"
                       accessibilityLabel={t("mobile.chat.composer.messageAgent", { name: agentName })}
-                      accessibilityState={{ disabled: disabled || voiceOpen || dictationBusy }}
+                      accessibilityState={{ disabled: disabled || voiceOpen || dictationBusy || sendingDictation }}
                       accessibilityElementsHidden={voiceOpen}
                       importantForAccessibility={voiceOpen ? "no-hide-descendants" : "auto"}
-                      editable={!disabled && !voiceOpen}
-                      showSoftInputOnFocus={!disabled && !voiceOpen}
+                      editable={!disabled && !voiceOpen && !sendingDictation}
+                      showSoftInputOnFocus={!disabled && !voiceOpen && !sendingDictation}
                       className="min-w-0 font-sans text-foreground"
                       autoCorrect
                       autoCapitalize="sentences"
@@ -1053,7 +1073,10 @@ export const ChatComposer = memo(function ChatComposer({
                       }}
                       onBlur={() => setFocused(false)}
                       onChangeText={(text) => {
-                        if (sendGate.ignoresFieldText()) return;
+                        if (sendGate.ignoresFieldText()) {
+                          clearSentTextLeftInField(text);
+                          return;
+                        }
                         if (dictationBusy) {
                           if (dictating) finishDictation();
                           return;
@@ -1088,10 +1111,15 @@ export const ChatComposer = memo(function ChatComposer({
                         setField((current) => typedComposerField(current, text));
                       }}
                       onSubmitEditing={({ nativeEvent }) => {
-                        if (!disabled) sendAndCloseField(editMentionDraft(latestTextRef.current, nativeEvent.text));
+                        if (dictationBusy) requestSend();
+                        else if (!disabled && !busy)
+                          void sendAndCloseField(editMentionDraft(latestTextRef.current, nativeEvent.text));
                       }}
                       onEndEditing={({ nativeEvent: { text } }) => {
-                        if (sendGate.endEditing()) return;
+                        if (sendGate.endEditing()) {
+                          clearSentTextLeftInField(text);
+                          return;
+                        }
                         latestTextRef.current = editMentionDraft(latestTextRef.current, text);
                       }}
                     >

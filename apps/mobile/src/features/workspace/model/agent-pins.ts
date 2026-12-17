@@ -1,7 +1,5 @@
-import { type SidebarPin, sidebarPinKey } from "@openbot/contracts/ipc";
+import { SIDEBAR_PIN_LIMIT, type SidebarPin, sidebarPinKey } from "@openbot/contracts/ipc";
 import type { createWorkspacePreferences, RemoteWorkspacePreferences } from "@openbot/team-client";
-
-const MAX_PINNED_AGENTS = 16;
 
 export function canToggleChatPin(
   pinnedAgentIds: readonly string[],
@@ -11,12 +9,12 @@ export function canToggleChatPin(
   return (
     pinnedAgentIds.includes(chatId) ||
     pinnedChannelIds.includes(chatId) ||
-    pinnedAgentIds.length + pinnedChannelIds.length < MAX_PINNED_AGENTS
+    pinnedAgentIds.length + pinnedChannelIds.length < SIDEBAR_PIN_LIMIT
   );
 }
 
 export function canAddChatPin(count: number): boolean {
-  return count < MAX_PINNED_AGENTS;
+  return count < SIDEBAR_PIN_LIMIT;
 }
 
 export function reconcileAgentPins(

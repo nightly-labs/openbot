@@ -339,6 +339,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "Обновите OpenBot, чтобы использовать {name}",
   "mobile.agent.runtime.hostDefault": "По умолчанию на хосте",
   "mobile.agent.runtime.provider": "Провайдер",
+  "mobile.agent.runtime.customProvider": "Другой",
   "mobile.agent.runtime.account": "Аккаунт",
   "mobile.agent.runtime.accountNumbered": "Аккаунт {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "API-ключ {number}",
@@ -676,6 +677,10 @@ export const messages = {
   "mobile.agent.add.descriptionPlaceholder":
     "Планировать поездки, сравнивать варианты или помогать с повседневными делами.",
   "mobile.agent.add.nameRequired": "Введите название агента.",
+  "mobile.agent.add.providerSetupTitle": "Сначала настройте провайдера",
+  "mobile.agent.add.providerSetupManage": "Откройте «Провайдеры», чтобы настроить его, и создайте агента снова.",
+  "mobile.agent.add.providerSetupAsk": "Попросите владельца сервера настроить его и повторите попытку.",
+  "mobile.agent.add.openProviders": "Открыть «Провайдеры»",
   "mobile.agent.edit.loading": "Загрузка агента…",
   "mobile.agent.edit.gone": "Этого агента больше нет на этом хосте.",
   "mobile.agent.edit.failed": "OpenBot не удалось обновить этого агента.",

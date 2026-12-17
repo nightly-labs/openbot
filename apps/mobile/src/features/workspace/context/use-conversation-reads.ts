@@ -1,5 +1,8 @@
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
-import { CONVERSATION_UNREAD_FROM_ROUTE } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
+import {
+  CONVERSATION_UNREAD_FROM_CAPABILITY,
+  CONVERSATION_UNREAD_FROM_ROUTE,
+} from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
 import { TEAM_CONVERSATION_UNREAD_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { type createRemoteReadRefresh, mergeRemoteUnreadIds, runTeamEffect } from "@openbot/team-client";
 import { Effect } from "effect";
@@ -146,6 +149,17 @@ export function useConversationReads({
     [activeServerId, removedServers, readConversationReadsNow],
   );
 
+  const latestReplyId = useCallback(
+    async (agentId: string, serverId: string): Promise<string | undefined> => {
+      if (!hasCapability(capabilities, serverId, CONVERSATION_UNREAD_FROM_CAPABILITY)) return undefined;
+      const cached = conversationStore.get(agentId);
+      const snapshot =
+        cached && conversationStore.isUpToDate(agentId) ? cached : await loadConversation(agentId, serverId);
+      return latestReadBoundaryMessage(snapshot.messages)?.id;
+    },
+    [capabilities, conversationStore, loadConversation],
+  );
+
   const failedReads = useRef(new Map<string, Map<string, FailedRead>>());
   const latestMarks = useRef(new Map<string, number>());
   const writeAgentRead = useCallback(
@@ -167,16 +181,12 @@ export function useConversationReads({
           const decode = (value: unknown) => decodeConversationReads({ [agentId]: value });
           let reads: Record<string, MobileConversationRead>;
           if (mark.kind === "unread") {
+            const fromMessageId = mark.fromMessageId ?? (await latestReplyId(agentId, serverId));
+            if (generation !== loadGeneration.current) return;
             reads =
-              mark.fromMessageId === undefined
+              fromMessageId === undefined
                 ? await request("POST", TEAM_API_ROUTES.agent.conversationUnread(agentId), decode, {}, serverId)
-                : await request(
-                    "POST",
-                    CONVERSATION_UNREAD_FROM_ROUTE,
-                    decode,
-                    { agentId, fromMessageId: mark.fromMessageId },
-                    serverId,
-                  );
+                : await request("POST", CONVERSATION_UNREAD_FROM_ROUTE, decode, { agentId, fromMessageId }, serverId);
           } else {
             const cached = conversationStore.get(agentId);
             const snapshot =
@@ -233,6 +243,7 @@ export function useConversationReads({
       request,
       readConversationReadsNow,
       loadConversation,
+      latestReplyId,
       activeServerId,
       loadGeneration,
       readRefresh,

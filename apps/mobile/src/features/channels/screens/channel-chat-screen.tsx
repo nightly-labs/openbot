@@ -30,8 +30,10 @@ import { sameAgentsApartFromMessage } from "@/features/workspace/model/directory
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { useText } from "@/shared/lib/text";
+import { ChannelStoppedTaskCards } from "../components/channel-stopped-task-cards";
+import { useChannelTaskCommand } from "../components/use-channel-task-command";
 import { useChannel } from "../components/use-channels";
-import { channelTaskActivities, channelTasksNeedingAction } from "../model/channel-task-actions";
+import { channelStoppedRuns, channelTaskActivities, channelTasksNeedingAction } from "../model/channel-task-actions";
 import { firstUnreadChannelMessageId } from "../model/channel-unread";
 
 export function ChannelChatScreen() {
@@ -89,6 +91,53 @@ function ChannelChat({
   const members = useMemo(
     () => serverAgents.filter((agent) => channel?.members.some((member) => member.agentId === agent.id)),
     [serverAgents, channel?.members],
+  );
+  const stoppedRuns = useMemo(() => (archived ? [] : channelStoppedRuns(page?.tasks ?? [])), [archived, page?.tasks]);
+  const {
+    pending: taskPending,
+    historyPending,
+    command: commandTask,
+    refreshHistory,
+  } = useChannelTaskCommand({
+    store: state.store,
+    serverId,
+    channelId,
+    online,
+    archived: channel?.archived,
+    tasks: stoppedRuns,
+  });
+  const canCancelTasks = state.canCancelTasks;
+  const memberAgentIds = useMemo(() => channel?.members.map((member) => member.agentId) ?? [], [channel?.members]);
+  const stoppedTaskCards = useMemo(
+    () => (
+      <ChannelStoppedTaskCards
+        tasks={stoppedRuns}
+        agents={serverAgents}
+        members={members}
+        memberAgentIds={memberAgentIds}
+        disabled={!online || taskPending}
+        canCancel={canCancelTasks}
+        historyPending={historyPending}
+        onCommand={(...args) => {
+          void commandTask(...args);
+        }}
+        onRefreshHistory={() => {
+          void refreshHistory();
+        }}
+      />
+    ),
+    [
+      stoppedRuns,
+      serverAgents,
+      members,
+      memberAgentIds,
+      online,
+      taskPending,
+      canCancelTasks,
+      historyPending,
+      commandTask,
+      refreshHistory,
+    ],
   );
   const progressUpdates = useProgressUpdates(serverId, serverAgents);
   const messages = useMemo(
@@ -224,7 +273,7 @@ function ChannelChat({
       if (!name) return [];
       const reset = planLimitResetDate(wait);
       return [
-        reset && reset.getTime() > Date.now()
+        reset
           ? t("mobile.channel.chat.waitLimitReset", { name, reset: format.date(reset, PLAN_LIMIT_RESET_FORMAT) })
           : t("mobile.channel.chat.waitLimit", { name }),
       ];
@@ -419,6 +468,7 @@ function ChannelChat({
       olderError={olderError}
       loadOlder={loadOlder}
       needsAction={channelTasksNeedingAction(page?.tasks ?? []).length > 0}
+      activityAccessory={stoppedTaskCards}
       channelLeadAgentId={channel?.leadAgentId ?? null}
       channelTurnSummaries={turnSummaries}
       onLeave={leaveChat}

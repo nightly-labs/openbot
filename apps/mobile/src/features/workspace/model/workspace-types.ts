@@ -36,6 +36,7 @@ import type {
   AgentTask,
   AgentTaskInput,
   AgentTaskLimitSettings,
+  AgentTaskPage,
   AgentTaskReadState,
   AgentTasksSnapshot,
   AgentTemplatePreview,
@@ -131,6 +132,7 @@ import type {
   PinnedMessagesSnapshot,
   QueuedMessageReceipt,
   QueueSnapshot,
+  ReadAgentTaskPageInput,
   RemoteAgentImportResult,
   RemoteInstanceTransferResult,
   RemoveNotificationExceptionInput,
@@ -247,7 +249,7 @@ import type {
   HostLocalServerList,
   MessagingConnectorPage,
 } from "@openbot/team-client/team-admin-requests";
-import type { AgentExportParts } from "@openbot/team-client/team-api-requests";
+import type { AgentExportParts, TransferFileParts } from "@openbot/team-client/team-api-requests";
 import type { NewAgentInput } from "@/features/agents/model/agent-initial-message";
 import type { MobileBrowserTab } from "@/features/browser/model/browser-tabs";
 import type { BrowserViewBridgeEvent, RemoteBrowserViewSession } from "@/features/browser/model/browser-view-bridge";
@@ -267,6 +269,10 @@ export interface WorkflowMediaModels {
 }
 
 export interface AgentExportFile extends AgentExportParts {
+  readAll: () => Promise<string>;
+}
+
+interface TransferZipFile extends TransferFileParts {
   readAll: () => Promise<string>;
 }
 
@@ -572,6 +578,11 @@ export interface MobileWorkspaceContextValue {
     serverId: string,
     onProgress?: (fraction: number) => void,
   ) => Promise<InstanceTransferPreview>;
+  stageInstanceTransferFile: (
+    file: TransferZipFile,
+    serverId: string,
+    onProgress?: (fraction: number) => void,
+  ) => Promise<InstanceTransferPreview>;
   applyInstanceTransfer: (input: ApplyInstanceTransferInput, serverId: string) => Promise<RemoteInstanceTransferResult>;
   discardInstanceTransfer: (token: string, serverId: string) => Promise<void>;
   loadBrowserProfiles: (serverId: string) => Promise<BrowserProfileList>;
@@ -827,6 +838,7 @@ export interface MobileWorkspaceContextValue {
   canPinMessages: (serverId: string) => boolean;
   canAskSideQuestion: (serverId: string) => boolean;
   canBranchThreads: (serverId: string) => boolean;
+  canPageThreads: (serverId: string) => boolean;
   canUseWorkflows: (serverId: string) => boolean;
   listWorkflows: (serverId: string) => Promise<WorkflowSummary[]>;
   loadWorkflow: (workflowId: string, serverId: string) => Promise<WorkflowDetail>;
@@ -864,6 +876,7 @@ export interface MobileWorkspaceContextValue {
   loadAgentTasks: (agentId: string, serverId: string) => Promise<AgentTasksSnapshot>;
   loadAttentionQueue: (serverId: string) => Promise<AttentionQueueSnapshot>;
   loadAgentTaskConversation: (input: AgentTaskInput, serverId: string) => Promise<ConversationSnapshot>;
+  loadOlderAgentTaskMessages: (input: ReadAgentTaskPageInput, serverId: string) => Promise<AgentTaskPage>;
   startAgentTask: (
     input: { agentId: string; text: string; attachmentDraftIds?: string[]; clientMessageId: string },
     serverId: string,
@@ -969,6 +982,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canPinMessages"
   | "canAskSideQuestion"
   | "canBranchThreads"
+  | "canPageThreads"
   | "canUseWorkflows"
   | "canUseWorkflowGitHub"
   | "canUseWorkflowChats"

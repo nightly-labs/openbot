@@ -326,6 +326,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "{name} kullanmak için OpenBot'u güncelleyin",
   "mobile.agent.runtime.hostDefault": "Ana makine varsayılanı",
   "mobile.agent.runtime.provider": "Sağlayıcı",
+  "mobile.agent.runtime.customProvider": "Kendi ayarım",
   "mobile.agent.runtime.account": "Hesap",
   "mobile.agent.runtime.accountNumbered": "Hesap {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "API anahtarı {number}",
@@ -635,6 +636,10 @@ export const messages = {
   "mobile.agent.add.descriptionPlaceholder":
     "Gezileri planlayın, seçenekleri karşılaştırın veya günlük işlerde yardımcı olun.",
   "mobile.agent.add.nameRequired": "Bu ajan için bir ad girin.",
+  "mobile.agent.add.providerSetupTitle": "Önce bir sağlayıcı ayarlayın",
+  "mobile.agent.add.providerSetupManage": "Ayarlamak için Sağlayıcılar’ı açın ve ajanı yeniden oluşturun.",
+  "mobile.agent.add.providerSetupAsk": "Sunucu sahibinden ayarlamasını isteyin ve yeniden deneyin.",
+  "mobile.agent.add.openProviders": "Sağlayıcılar’ı aç",
   "mobile.agent.edit.loading": "Ajan yükleniyor…",
   "mobile.agent.edit.gone": "Bu ajan bu ana makinede artık mevcut değil.",
   "mobile.agent.edit.failed": "OpenBot bu ajanı güncelleyemedi.",

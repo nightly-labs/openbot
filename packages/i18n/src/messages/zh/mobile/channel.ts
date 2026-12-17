@@ -23,6 +23,8 @@ export const messages = {
   "mobile.channel.task.resume": "继续",
   "mobile.channel.task.reassign": "重新分配",
   "mobile.channel.task.cancel": "取消任务",
+  "mobile.channel.task.assignmentLoop": "{names} 互相传递这个任务的次数过多。为防止循环，任务已停止。",
+  "mobile.channel.task.assignmentLoopMembers": "成员互相传递这个任务的次数过多。为防止循环，任务已停止。",
   "mobile.channel.actions.historyStale": "任务已更改，但对话记录无法刷新。",
   "mobile.channel.actions.refreshFailed": "无法刷新任务记录，请重试。",
   "mobile.channel.actions.changeFailed": "无法更改该任务，请重试。",

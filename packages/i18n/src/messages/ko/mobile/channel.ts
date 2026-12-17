@@ -23,6 +23,10 @@ export const messages = {
   "mobile.channel.task.resume": "재개",
   "mobile.channel.task.reassign": "다시 할당",
   "mobile.channel.task.cancel": "작업 취소",
+  "mobile.channel.task.assignmentLoop":
+    "{names} 사이에서 이 작업이 너무 많이 넘겨졌습니다. 반복을 막기 위해 중단했습니다.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "멤버들이 이 작업을 서로 너무 많이 넘겼습니다. 반복을 막기 위해 중단했습니다.",
   "mobile.channel.actions.historyStale": "작업은 변경됐지만 채팅 기록을 새로 고칠 수 없었어요.",
   "mobile.channel.actions.refreshFailed": "작업 기록을 새로 고칠 수 없어요. 다시 시도해 주세요.",
   "mobile.channel.actions.changeFailed": "이 작업을 변경할 수 없어요. 다시 시도해 주세요.",
