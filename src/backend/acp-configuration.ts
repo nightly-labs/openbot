@@ -315,8 +315,14 @@ export class AcpConfiguration {
 
   learnSessionEfforts(thread: AcpConfigurationState): void {
     const learned = this.#answeredEfforts;
-    if (!learned || !thread.currentModelId) return;
-    this.#rememberEfforts(learned.connection, thread.currentModelId, thread.configOptions);
+    const modelId = thread.currentModelId;
+    if (!learned || !modelId || learned.models.has(modelId)) return;
+    const withoutChosenEffort = thread.configOptions.map((option) =>
+      option.type === "select" && isEffortOption(option, this.#effortCategories)
+        ? { ...option, currentValue: "" }
+        : option,
+    );
+    this.#rememberEfforts(this.#connection(thread), modelId, withoutChosenEffort);
   }
 
   #learnModelEfforts(

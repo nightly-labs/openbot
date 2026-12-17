@@ -538,9 +538,7 @@ export function agentReasoningEffort(
   models: AgentModelOption[],
 ): { reasoningEffort?: AgentReasoningEffort } {
   const model = models.find((candidate) => candidate.provider === agent.provider && candidate.id === agent.model);
-  return model?.reasoningEffortConfigurable === false && !model.reasoningEffortsPending
-    ? {}
-    : { reasoningEffort: agent.reasoningEffort };
+  return model?.reasoningEffortConfigurable === false ? {} : { reasoningEffort: agent.reasoningEffort };
 }
 
 function ownProviderFirst(models: AgentModelOption[], provider: AgentProvider): AgentModelOption[] {
