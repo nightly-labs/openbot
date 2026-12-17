@@ -54,15 +54,11 @@ export function usePlanLimitRows() {
             resetsAtLabel: formatUsageReset(resetsAt, text),
           };
         });
-      return windows.length
-        ? {
-            ...row,
-            windows: [...row.windows, ...windows],
-            ringWindows: windows,
-            remainingPercent: 0,
-            tone: usageTone(0),
-          }
-        : row;
+      if (windows.length === 0) return row;
+      const withHeldRows = { ...row, windows: [...row.windows, ...windows] };
+      return row.ringWindows.length > 0
+        ? withHeldRows
+        : { ...withHeldRows, ringWindows: windows, remainingPercent: 0, tone: usageTone(0) };
     });
   });
 }
