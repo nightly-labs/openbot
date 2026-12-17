@@ -9075,6 +9075,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         }
       }
     }
+    const lostOwner =
+      !mayStop && !executionThreadId && (yield* this.#providers.agentProcessLost(agent, this.#turn.turnClient(turnId)))
+        ? this.#conversation.snapshotWithTurn(agentId, turnId)
+        : undefined;
+    if (lostOwner) {
+      logger.warn("Stop found a turn whose agent process is gone. It ends as interrupted.", { agentId, turnId });
+      const session = this.#turn.turnSession(turnId) ?? this.#runningSession(agent, lostOwner.threadId);
+      if (session) this.#attention.clearForTurn(session, turnId, false);
+      yield* this.#turn.settleOrphanedTurn(agentId, lostOwner.threadId, turnId, "interrupted");
+      return true;
+    }
     const client = yield* lifecycleStep("find interrupt provider", () =>
       this.#providers.requireReadyClientForAgent(agent),
     );
