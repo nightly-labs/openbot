@@ -23692,7 +23692,53 @@ try {
       ...onCalendar,
       json: range(start, start + 44 * day),
     });
+    channelRoutineRecords = [
+      ...releasedChannelRoutines,
+      {
+        ...template,
+        id: "channel-routine-paused-often",
+        name: "Paused often",
+        active: false,
+        trigger: {
+          ...template.trigger,
+          id: "trigger-channel-routine-paused-often",
+          routineId: "channel-routine-paused-often",
+          schedule: { kind: "interval", amount: 3, unit: "minutes", anchorAt: new Date(start).toISOString() },
+        },
+      },
+    ];
+    const pausedAll = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: owner.sessionToken,
+      ...onCalendar,
+      json: future,
+    });
+    const pausedDaily = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: owner.sessionToken,
+      ...onCalendar,
+      json: { ...future, pausedDayTimeZone: "UTC" },
+    });
+    const badTimeZone = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: owner.sessionToken,
+      ...onCalendar,
+      json: { ...future, pausedDayTimeZone: "Nowhere/Never" },
+    });
     channelRoutineRecords = releasedChannelRoutines;
+    const pausedRuns = (body: Json | undefined) =>
+      calendarOf(body).runs.filter((run) => run.routineId === "channel-routine-paused-often");
+    const activeRuns = (body: Json | undefined) =>
+      byId(calendarOf(body).runs.filter((run) => run.routineId !== "channel-routine-paused-often"));
+    const pausedDays = pausedRuns(pausedDaily.body).map((run) => run.at.slice(0, 10));
+    check(
+      "a paused day time zone keeps one scheduled run of each paused routine for each day and all runs of the active routines, and an unknown time zone gets 400 routineCalendarInvalid",
+      pausedAll.status === 200 &&
+        pausedDaily.status === 200 &&
+        pausedRuns(pausedAll.body).length > 3 * 24 * 10 &&
+        pausedDays.length === 3 &&
+        new Set(pausedDays).size === pausedDays.length &&
+        isDeepStrictEqual(activeRuns(pausedDaily.body), activeRuns(pausedAll.body)) &&
+        errorIs(badTimeZone, 400, sourceText("error.team.routineCalendarInvalid")),
+      [summary(pausedAll), summary(pausedDaily), pausedDays, summary(badTimeZone)],
+    );
     check(
       "a calendar over the WebRTC body budget answers tooLarge with no routines, so the client reads the routines one by one",
       large.status === 200 &&

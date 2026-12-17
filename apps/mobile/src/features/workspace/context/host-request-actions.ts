@@ -234,9 +234,9 @@ import { REMOTE_CHAT_CONTENT_CAPABILITY } from "@openbot/contracts/team-protocol
 import {
   compactRoutineCalendar,
   decodeCompactRoutineCalendar,
-  decodeRoutineCalendarResponse,
   ROUTINE_CALENDAR_CAPABILITY,
   ROUTINE_CALENDAR_ROUTES,
+  routineCalendarOfCompact,
 } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import {
   decodeRemovedRoutineCheckScript,
@@ -295,7 +295,11 @@ import {
   type RemoteFileUpload,
   type RemoteLargeDownload,
 } from "@openbot/team-client/remote-peer";
-import { buildRoutineCalendar, type RoutineCalendarSource } from "@openbot/team-client/routine-calendar";
+import {
+  buildRoutineCalendar,
+  type RoutineCalendarSource,
+  splitHostRoutineCalendar,
+} from "@openbot/team-client/routine-calendar";
 import {
   createOnceAgentRoutine,
   isOnceSchedule,
@@ -994,6 +998,7 @@ export function createHostRequestActions({
     serverId: string,
     owners?: readonly RoutineCalendarOwner[],
     upcomingRunLimit?: number,
+    pausedDayTimeZone?: string,
   ) =>
     runTeamRequest(
       buildRoutineCalendar(
@@ -1007,7 +1012,24 @@ export function createHostRequestActions({
         ),
         upcomingRunLimit,
         OLDER_HOST_CALENDAR_REQUESTS,
+        pausedDayTimeZone,
       ),
+    );
+  const hostRoutineCalendar = (
+    input: RoutineCalendarInput,
+    serverId: string,
+    upcomingRunLimit?: number,
+    pausedDayTimeZone?: string,
+  ) =>
+    splitHostRoutineCalendar(
+      (range) =>
+        teamApi(serverId)("POST", ROUTINE_CALENDAR_ROUTES.calendar, decodeCompactRoutineCalendar, {
+          ...hostCalendarRange(range),
+          ...(upcomingRunLimit === undefined ? {} : { upcomingRunLimit }),
+          ...(pausedDayTimeZone === undefined ? {} : { pausedDayTimeZone }),
+        }),
+      input,
+      upcomingRunLimit,
     );
   const routineResultsAdmin = (serverId: string) =>
     capabilityApi(serverId, ROUTINE_RESULTS_CAPABILITY, "mobile.agent.record.resultDestinationUnsupported");
@@ -1669,30 +1691,23 @@ export function createHostRequestActions({
           ),
       ),
     loadRoutineCalendar: async (input, serverId, owners, upcomingRunLimit) => {
-      if (has(serverId, ROUTINE_CALENDAR_CAPABILITY)) {
-        const calendar = await teamApi(serverId)(
-          "POST",
-          ROUTINE_CALENDAR_ROUTES.calendar,
-          decodeRoutineCalendarResponse,
-          {
-            ...hostCalendarRange(input),
-            ...(upcomingRunLimit === undefined ? {} : { upcomingRunLimit }),
-          },
-        );
-        if (calendar) return owners ? ownersCalendar(calendar, owners) : calendar;
+      const compact = has(serverId, ROUTINE_CALENDAR_CAPABILITY)
+        ? await hostRoutineCalendar(input, serverId, upcomingRunLimit)
+        : null;
+      if (compact) {
+        const calendar = routineCalendarOfCompact(compact);
+        return owners ? ownersCalendar(calendar, owners) : calendar;
       }
       return builtRoutineCalendar(input, serverId, owners, upcomingRunLimit);
     },
     loadCompactRoutineCalendar: async (input, serverId) => {
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const fromHost = has(serverId, ROUTINE_CALENDAR_CAPABILITY)
-        ? await teamApi(serverId)(
-            "POST",
-            ROUTINE_CALENDAR_ROUTES.calendar,
-            decodeCompactRoutineCalendar,
-            hostCalendarRange(input),
-          )
+        ? await hostRoutineCalendar(input, serverId, undefined, timeZone)
         : null;
-      return fromHost ?? compactRoutineCalendar(await builtRoutineCalendar(input, serverId));
+      return (
+        fromHost ?? compactRoutineCalendar(await builtRoutineCalendar(input, serverId, undefined, undefined, timeZone))
+      );
     },
     loadHostAnalytics: (input, serverId) =>
       runTeamRequest(readHostAnalytics(teamApi(serverId), capabilities.get(serverId) ?? [], input)),
