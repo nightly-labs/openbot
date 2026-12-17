@@ -7,7 +7,7 @@ const LEGACY_TOKEN_FILE = "acp_token.json";
 
 export const ANTIGRAVITY_TOKEN_FILE = "antigravity-oauth-token";
 
-export const ANTIGRAVITY_UNIFIED_TOKEN_FILE = "antigravity-oauth-token-unified";
+const ANTIGRAVITY_UNIFIED_TOKEN_FILE = "antigravity-oauth-token-unified";
 
 export const ANTIGRAVITY_UNIFIED_SESSION_FILE = "antigravity-oauth-token-unified-session";
 
