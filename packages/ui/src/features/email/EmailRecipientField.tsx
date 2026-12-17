@@ -21,10 +21,6 @@ export function recipientsValid(value: RecipientValue): boolean {
   return recipientsOf(value).every((address) => isEmailAddress(address));
 }
 
-export function committedRecipients(value: RecipientValue): RecipientValue {
-  return { addresses: recipientsOf(value), pending: "" };
-}
-
 export function RecipientField(props: {
   label: string;
   value: RecipientValue;

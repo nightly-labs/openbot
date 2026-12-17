@@ -294,8 +294,8 @@ export function snippetOf(text: string): string {
 
 const RECIPIENT_SEPARATORS = new Set([",", ";", "\n", "\r", "\t"]);
 
-function recipientParts(text: string): string[] {
-  const parts: string[] = [];
+function splitRecipients(text: string): { text: string; comma: boolean }[] {
+  const parts: { text: string; comma: boolean }[] = [];
   let part = "";
   let quoted = false;
   let angled = false;
@@ -304,22 +304,46 @@ function recipientParts(text: string): string[] {
     else if (char === "<" && !quoted) angled = true;
     else if (char === ">" && !quoted) angled = false;
     if (!quoted && !angled && RECIPIENT_SEPARATORS.has(char)) {
-      parts.push(part);
+      parts.push({ text: part, comma: char === "," });
       part = "";
     } else part += char;
   }
-  parts.push(part);
+  parts.push({ text: part, comma: false });
   return parts;
+}
+
+function isNameBeforeAngled(part: { text: string; comma: boolean }, next: string | undefined): boolean {
+  return part.comma && part.text.trim() !== "" && !part.text.includes("@") && next?.includes("<") === true;
+}
+
+function recipientParts(text: string): string[] {
+  const split = splitRecipients(text);
+  const parts: string[] = [];
+  let name = "";
+  for (const [index, part] of split.entries()) {
+    if (isNameBeforeAngled(part, split[index + 1]?.text)) name += `${part.text},`;
+    else {
+      parts.push(name + part.text);
+      name = "";
+    }
+  }
+  return parts;
+}
+
+function mailtoAddress(value: string): string {
+  const address = value.replace(/^mailto:/iu, "").split("?")[0] ?? "";
+  try {
+    return decodeURIComponent(address);
+  } catch {
+    return address;
+  }
 }
 
 function bareRecipient(token: string): string {
   const trimmed = token.trim();
-  const angled = /<([^<>]*)>/u.exec(trimmed)?.[1] ?? trimmed;
-  return angled
-    .trim()
-    .replace(/^mailto:/iu, "")
-    .replace(/^["']+|["']+$/gu, "")
-    .trim();
+  const angled = (/<([^<>]*)>/u.exec(trimmed)?.[1] ?? trimmed).trim();
+  const address = /^mailto:/iu.test(angled) ? mailtoAddress(angled) : angled;
+  return address.replace(/^["']+|["']+$/gu, "").trim();
 }
 
 function recipientsOfPart(part: string): string[] {
@@ -327,9 +351,8 @@ function recipientsOfPart(part: string): string[] {
   if (trimmed === "") return [];
   if (/<[^<>]*>/u.test(trimmed)) return [bareRecipient(trimmed)];
   const words = trimmed.split(/\s+/u).map(bareRecipient).filter(Boolean);
-  const addresses = words.filter((word) => isEmailAddress(word));
-  if (addresses.length === words.length || addresses.length === 1) return addresses;
-  return [bareRecipient(trimmed)];
+  const addressWords = words.filter((word) => word.includes("@"));
+  return addressWords.length === 0 ? [bareRecipient(trimmed)] : addressWords;
 }
 
 export function recipientsIn(text: string): string[] {

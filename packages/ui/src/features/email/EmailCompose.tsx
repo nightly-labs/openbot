@@ -31,7 +31,17 @@ import {
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createSignal, createStore, For, onCleanup, onSettled, Show, untrack } from "solid-js";
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createStore,
+  For,
+  onCleanup,
+  onSettled,
+  Show,
+  untrack,
+} from "solid-js";
 import { appendVoiceTranscript } from "../../voice-recording";
 import { ComposerAttachmentRow } from "../conversation/ComposerAttachmentRow";
 import { isSendShortcutKey, type SendShortcut } from "../conversation/send-shortcut";
@@ -173,7 +183,9 @@ export function Composer(props: {
     setBccSignal(value);
     props.onBccChange?.(bccList());
   };
-  const bccShown = () => props.canBcc === true || bcc().addresses.length > 0 || bcc().pending !== "";
+  const bccShown = createMemo(
+    (shown?: boolean) => shown === true || props.canBcc === true || bcc().addresses.length > 0 || bcc().pending !== "",
+  );
   let toField: HTMLInputElement | undefined;
   let textField: HTMLTextAreaElement | undefined;
   let fileField: HTMLInputElement | undefined;
@@ -415,7 +427,7 @@ export function Composer(props: {
       label={t("email.compose.cc")}
       value={cc()}
       placeholder={t("email.compose.toPlaceholder")}
-      invalid={!ccValid() || tooManyRecipients()}
+      invalid={hasInvalidChip(cc()) || tooManyRecipients()}
       disabled={dictating()}
       onChange={setCc}
     />
@@ -425,7 +437,7 @@ export function Composer(props: {
       label={t("email.compose.bcc")}
       value={bcc()}
       placeholder={t("email.compose.toPlaceholder")}
-      invalid={!bccValid() || tooManyRecipients()}
+      invalid={hasInvalidChip(bcc()) || tooManyRecipients()}
       disabled={dictating()}
       onChange={setBcc}
     />
@@ -483,7 +495,7 @@ export function Composer(props: {
               label={t("email.compose.to")}
               value={to()}
               placeholder={t("email.compose.toPlaceholder")}
-              invalid={(recipientsOf(to()).length > 0 && !toValid()) || tooManyRecipients()}
+              invalid={hasInvalidChip(to()) || tooManyRecipients()}
               inputRef={(element) => {
                 toField = element;
               }}
