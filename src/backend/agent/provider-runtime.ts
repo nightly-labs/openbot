@@ -110,6 +110,7 @@ import { recordRestartActivity } from "../restart-activity";
 import { shortenDiagnostic } from "./../stderr-diagnostics";
 import { stopProcessTree } from "../windows-process-tree";
 import {
+  asksForAccountVerification,
   normalizeAccountUsage,
   readFailedUsageLimit,
   UsageReadFailed,
@@ -1240,7 +1241,9 @@ export class ProviderRuntime implements ProviderPort {
             const releasedCli = this.#releasedUsageCli(provider);
             const kept = released ? this.#lastUsage.get(provider) : undefined;
             const idleRead =
-              released && (kept ? usageWindowHasReset(kept) : !this.#usageUnreported.has(provider))
+              released &&
+              (this.#usageReadFailed.get(provider) === "accountVerification" ||
+                (kept ? usageWindowHasReset(kept) : !this.#usageUnreported.has(provider)))
                 ? this.#idleUsageRead(provider)
                 : undefined;
             if (releasedCli) {
@@ -1284,6 +1287,7 @@ export class ProviderRuntime implements ProviderPort {
                 const kept = this.#lastUsage.get(provider);
                 return kept !== undefined && usageWindowResetSince(kept, readAt);
               },
+              retriesSoon: asksForAccountVerification,
             })
             .pipe(
               Effect.catch((error) =>
@@ -1349,6 +1353,7 @@ export class ProviderRuntime implements ProviderPort {
     return yield* this.#usageGate(scope.provider).unlessWaiting({
       read,
       waiting: (): AccountUsage => ({ limits: [] }),
+      retriesSoon: asksForAccountVerification,
     });
   }).bind(this);
 
