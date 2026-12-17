@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { DatabaseSync } from "node:sqlite";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
+import { isAccessToken } from "../src/server/access-tokens";
 import { AuthService, AuthServiceError, analyticsRegionDefault, readAnalyticsAnswer } from "../src/server/auth-service";
 import { D1AuthRepository } from "../src/server/d1-auth-repository";
 import { setReplicaRoute } from "../src/server/observed-d1";
@@ -51,12 +52,13 @@ const replica: D1Database = {
 setReplicaRoute(primary, replica);
 const service = new AuthService({
   repository: new D1AuthRepository(primary),
+  accessTokenSecret: "server-analytics-e2e-access-token-secret",
   delivery: null,
   exposeDevelopmentCode: true,
 });
 
 let edgeCountry: string | null = null;
-const analyticsRequests: { method: string; token: string }[] = [];
+const analyticsRequests: { method: string; accessToken: boolean; token: string }[] = [];
 
 interface Answer {
   status: number;
@@ -129,12 +131,18 @@ function route(request: IncomingMessage, body: DynamicRecord) {
       };
     }
     if (!token) return failure(401, "unauthorized", "Sign in is required.");
+    if (key === "POST /v1/auth/access-token") {
+      if (isAccessToken(token)) return failure(401, "unauthorized", "Sign in is required.");
+      return { status: 200, body: yield* service.issueAccessToken(token) };
+    }
     if (key === "GET /v1/me") {
-      const user = yield* service.authenticate(token);
+      const user = isAccessToken(token)
+        ? yield* service.authenticateAccessToken(token)
+        : yield* service.authenticate(token);
       return user ? { status: 200, body: user } : failure(401, "unauthorized", "The session is invalid.");
     }
     if (url.pathname !== "/v1/me/analytics") return failure(404, "not_found", "Not found.");
-    analyticsRequests.push({ method: request.method ?? "", token });
+    analyticsRequests.push({ method: request.method ?? "", accessToken: isAccessToken(token), token });
     if (request.method === "GET") return { status: 200, body: yield* service.readAnalytics(token) };
     if (request.method === "POST") {
       const onByDefault = analyticsRegionDefault(edgeRequest(url, edgeCountry), body);
