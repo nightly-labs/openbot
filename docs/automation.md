@@ -333,9 +333,8 @@ For a question with `multiSelect: true`, send each picked label as one array val
 
 A question with `options: null` takes typed text. When an agent shows a choice block in the chat
 that allows several picks, or that has more than five options, the question has the ID `choice`,
-`options: null`, and
-the choices as a `- ` list in `question`. Send each picked label as one array value, for example
-`{ "answers": { "choice": ["Monday", "Friday"] } }`. Do not send the ` (…)` note that can follow a
+`options: null`, and the choices as a `- ` list in `question`. Send each picked label as one array
+value, for example `{ "answers": { "choice": ["Monday", "Friday"] } }`. Do not send the ` (…)` note that can follow a
 label in the list. An answer that matches no label is sent to the agent as typed text.
 
 ### `POST /v1/agents/:agentId/approvals/:requestId/respond`
