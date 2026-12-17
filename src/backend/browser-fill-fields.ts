@@ -69,7 +69,8 @@ export const fillPreparedFields = Effect.fn("BrowserFillFields.fillPrepared")(fu
 export const FILL_FIELD_STATE_FUNCTION = String.raw`function(expected, origin, select, text, requireActive) {
   if (!this.isConnected || this.ownerDocument !== document || window !== window.top || location.origin !== origin) return null;
   if (this.localName !== 'textarea' && (this.localName !== 'input' || !['text', 'search', 'tel', 'url', 'email'].includes(this.type))) return null;
-  if (this.isContentEditable || this.readOnly || this.disabled || this.matches(':disabled') || this.getAttribute('aria-disabled') === 'true') return null;
+  if (this.isContentEditable || this.disabled || this.matches(':disabled') || this.getAttribute('aria-disabled') === 'true') return null;
+  if (this.readOnly && (select || requireActive || text !== null)) return false;
   const autocomplete = (this.getAttribute('autocomplete') || this.form?.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/);
   if (autocomplete.some(value => value.includes('password') || value === 'one-time-code' || value.startsWith('cc-'))) return null;
   if (this.getClientRects().length === 0) return null;

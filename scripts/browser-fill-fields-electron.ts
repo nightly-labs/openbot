@@ -299,7 +299,6 @@ async function main(): Promise<void> {
     recordCases("sixteen-and-seventeen-fields", "exact-utf8-byte-limit");
     for (const [mode, label] of [
       ["disabled", "Field 2"],
-      ["readonly", "Field 2"],
       ["password", "Sensitive"],
       ["otp", "Sensitive"],
       ["card", "Sensitive"],
@@ -313,6 +312,39 @@ async function main(): Promise<void> {
       await close(form.tab.id);
       recordCases(`preflight-${mode}`);
     }
+    phase("readonly-after-focus");
+    const readOnly = await open("readonly");
+    const readOnlyFill = await fill(readOnly, [
+      firstField(readOnly),
+      { ref: readOnly.field("Field 2"), text: "synthetic" },
+    ]);
+    assert(
+      !readOnlyFill.result.success &&
+        readOnlyFill.outcome.status === "partial" &&
+        readOnlyFill.outcome.reason === "invalid_target" &&
+        readOnlyFill.outcome.failedIndex === 1 &&
+        readOnlyFill.outcome.uncertainIndex === null,
+      "A field that stays read-only after focus was not refused at its own index.",
+    );
+    assert(
+      recorded(readOnly.id).every((event) => event.field !== "f2" && event.values.f2 === "old-2"),
+      "A field that stays read-only after focus received input.",
+    );
+    await close(readOnly.tab.id);
+    recordCases("readonly-after-focus");
+    phase("readonly-until-focus");
+    const unlocking = await open("readonly-until-focus");
+    const unlocked = await fill(unlocking);
+    assert(
+      unlocked.result.success && unlocked.outcome.status === "completed" && unlocked.outcome.confirmed.length === 8,
+      "A field that becomes editable on focus was refused.",
+    );
+    assert(
+      recorded(unlocking.id).at(-1)?.values.f2 === "value-2",
+      "A field that becomes editable on focus was not filled.",
+    );
+    await close(unlocking.tab.id);
+    recordCases("readonly-until-focus");
     const hidden = await open();
     await hidden.contents.executeJavaScript("document.querySelector('#f2').hidden = true", false);
     const hiddenResult = (await fill(hidden)).result;
@@ -815,7 +847,7 @@ function formPage(id: string, mode: string): string {
     if (mode === "text-types" && index === 7)
       return '<label>Field 8<textarea id="f8" name="f8">old-8</textarea></label>';
     const type = mode === "text-types" ? ["text", "search", "tel", "url", "email"][index % 5] : "text";
-    return `<label>Field ${index + 1}<input id="f${index + 1}" name="f${index + 1}" type="${type}" value="old-${index + 1}" ${index === 1 && mode === "disabled" ? "disabled" : ""} ${index === 1 && mode === "readonly" ? "readonly" : ""}></label>`;
+    return `<label>Field ${index + 1}<input id="f${index + 1}" name="f${index + 1}" type="${type}" value="old-${index + 1}" ${index === 1 && mode === "disabled" ? "disabled" : ""} ${index === 1 && mode === "readonly" ? "readonly" : ""} ${index === 1 && mode === "readonly-until-focus" ? `readonly onfocus="this.removeAttribute('readonly')"` : ""}></label>`;
   }).join("");
   const sensitive =
     mode === "password"
