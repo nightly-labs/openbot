@@ -48,9 +48,10 @@ const MODEL_DIRECTORIES: Record<LocalVoiceModelId, string> = {
   "zipformer-thai": join(RESOURCES_ROOT, ZIPFORMER_THAI_MODEL_DIRECTORY),
   "lomasub-open": join(RESOURCES_ROOT, LOMASUB_OPEN_MODEL_DIRECTORY),
 };
-const NO_SPEECH_MODELS: readonly LocalVoiceModelId[] = ["whisper-turbo", "qwen3-asr-0.6b"];
+const NO_SPEECH_MODELS: readonly LocalVoiceModelId[] = ["whisper-turbo", "qwen3-asr-0.6b", "lomasub-open"];
 const THAI_ONLY_MODELS: readonly LocalVoiceModelId[] = ["zipformer-thai", "lomasub-open"];
 const CHARACTER_LANGUAGES: readonly VoiceLanguage[] = ["th"];
+const FIRST_WORD_CHARACTERS = 4;
 const MAXIMUM_WORD_ERROR_RATE = 0.15;
 const PCM_FROM_JSON = `data:text/javascript,process.prependListener("message",(m)=>{if(m&&typeof m==="object"&&Array.isArray(m.pcm))m.pcm=Uint8Array.from(m.pcm)});`;
 const FAILURES: readonly VoiceTranscriptionFailure[] = ["runtime-unavailable", "model-load-failed", "inference-failed"];
@@ -239,6 +240,11 @@ function units(text: string, language: VoiceLanguage): string[] {
   return Array.from(text.replace(/[^\p{L}\p{N}]/gu, ""));
 }
 
+function firstWord(text: string, language: VoiceLanguage): string {
+  const count = CHARACTER_LANGUAGES.includes(language) ? FIRST_WORD_CHARACTERS : 1;
+  return units(text, language).slice(0, count).join("");
+}
+
 function samplesFor(modelId: LocalVoiceModelId): readonly Sample[] {
   if (THAI_ONLY_MODELS.includes(modelId)) return SAMPLES.filter((sample) => sample.language === "th");
   const supportsLanguage = VOICE_MODELS.find((model) => model.id === modelId)?.supportsLanguage === true;
@@ -305,10 +311,10 @@ async function main(): Promise<void> {
         const { text } = await Effect.runPromise(voice.transcribe(wavBytes));
         const transcriptionMs = Date.now() - startedAt;
         const wer = errorRate(sample.text, text, sample.language);
-        const firstWord = units(text, sample.language)[0] === units(sample.text, sample.language)[0];
+        const firstWordMatches = firstWord(text, sample.language) === firstWord(sample.text, sample.language);
         const audioSeconds = (wavBytes.byteLength - 44) / WAV_BYTES_PER_SECOND;
         const longEnough = audioSeconds >= (sample.minimumSeconds ?? 0);
-        const ok = wer <= MAXIMUM_WORD_ERROR_RATE && firstWord && longEnough;
+        const ok = wer <= MAXIMUM_WORD_ERROR_RATE && firstWordMatches && longEnough;
         failed ||= !ok;
         results.push({
           modelId,
@@ -317,7 +323,7 @@ async function main(): Promise<void> {
           expected: sample.text,
           text,
           wer,
-          firstWord,
+          firstWord: firstWordMatches,
           audioSeconds,
           longEnough,
           ok,
