@@ -945,7 +945,8 @@
     "expo-speech-recognition@58.2.0": "patches/expo-speech-recognition@58.2.0.patch",
     "expo-network@58.0.6": "patches/expo-network@58.0.6.patch",
     "@norbert_bodziony/bloub@0.7.0": "patches/@norbert_bodziony%2Fbloub@0.7.0.patch",
-    "expo-sharing@58.0.24": "patches/expo-sharing@58.0.24.patch"
+    "expo-sharing@58.0.24": "patches/expo-sharing@58.0.24.patch",
+    "@lydell/node-pty@1.1.0": "patches/@lydell%2Fnode-pty@1.1.0.patch"
   },
   "trustedDependencies": [
     "electron-winstaller",
