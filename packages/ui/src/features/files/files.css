@@ -1838,6 +1838,7 @@ html.library-dragging .library-row :is(.library-row-actions, .library-row-toggle
 
   position: relative;
   min-width: 0;
+  isolation: isolate;
 }
 
 .library-folder-card:is(:hover, [data-drop="into"]) {
@@ -1910,7 +1911,7 @@ html.library-dragging .library-row :is(.library-row-actions, .library-row-toggle
   bottom: 0;
   left: 50%;
   display: grid;
-  width: 56%;
+  width: min(56%, 120px);
   aspect-ratio: 4 / 3;
   place-items: center;
   overflow: hidden;
@@ -1929,6 +1930,11 @@ html.library-dragging .library-row :is(.library-row-actions, .library-row-toggle
 
 .library-folder-card-sheet:first-child {
   z-index: 2;
+  transform-origin: 50% 100%;
+}
+
+html.library-dragging .library-folder-card-sheet {
+  pointer-events: none;
 }
 
 .library-folder-card-sheet:nth-child(2) {
@@ -1963,6 +1969,7 @@ html.library-dragging .library-row :is(.library-row-actions, .library-row-toggle
   border-top: 1px solid color-mix(in srgb, var(--openbot-text-primary) 10%, transparent);
   border-radius: var(--openbot-radius-card);
   background: color-mix(in srgb, var(--library-card-front) 52%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.7);
   backdrop-filter: blur(16px) saturate(1.7);
   transition: background-color var(--openbot-duration-hover) ease;
 }
@@ -2094,6 +2101,7 @@ html:not(.library-dragging)
 .library-folder-card.library-folder-card-new .library-folder-card-front {
   justify-content: center;
   border-top: 0;
+  -webkit-backdrop-filter: none;
   backdrop-filter: none;
   padding-inline-end: var(--openbot-space-3);
 }
@@ -2159,6 +2167,12 @@ html:not(.library-dragging)
     scale: 1.08;
     translate: 0 -10px;
     transition-delay: 0ms;
+  }
+
+  html:not(.library-dragging) .library-folder-card-main:hover .library-folder-card-sheet:first-child:hover {
+    transform: translate(-50%, -46px) scale(1.12);
+    scale: none;
+    translate: none;
   }
 
   html:not(.library-dragging) .library-folder-card:not(.library-folder-card-new):hover {
