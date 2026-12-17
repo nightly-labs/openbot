@@ -16,7 +16,7 @@ const pendingSchema = z.object({
   followUp: z.boolean().optional(),
 });
 
-export type PendingMcpSignInReturn = z.infer<typeof pendingSchema>;
+type PendingMcpSignInReturn = z.infer<typeof pendingSchema>;
 
 export interface McpSignInArrival {
   pending: PendingMcpSignInReturn;
@@ -108,10 +108,12 @@ export function deliverMcpSignInReturn(address: string): void {
   const query = mcpSignInReturnQuery(address);
   const state = query === null ? null : new URLSearchParams(query).get("state");
   if (query === null || !state) return;
+  const waiting = current().find((candidate) => candidate.state === state);
+  if (!waiting) return;
+  const live = waiting.expiresAt > Date.now();
+  if (live && receivers.get(state)?.(query)) return;
   const pending = takePending(state);
   if (!pending) return;
-  const live = pending.expiresAt > Date.now();
-  if (live && receivers.get(state)?.(query)) return;
   const arrival = { pending, query: live ? query : null };
   useMcpSignInArrivals.setState(({ arrivals }) => ({ arrivals: [...arrivals, arrival] }));
 }
