@@ -343,6 +343,8 @@ export const messages = {
   "error.backend.mcpOAuthProxyUnavailable": "OpenBot 無法為該伺服器啟動本機登入連線。請重新啟動 OpenBot 後重試。",
   "error.backend.mcpOAuthSignInNeeded": "該 MCP 伺服器的登入已結束。使用者必須在 OpenBot 中重新登入。",
   "error.backend.mcpServerUnreachable": "OpenBot 無法連線該伺服器。請檢查 URL 和你的網路。",
+  "error.backend.mcpServerUnreachableAt":
+    "執行 OpenBot 的電腦無法連線到 {host}。請確認該電腦上的防火牆、VPN、代理或 DNS 過濾器沒有阻止此地址。",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot 不信任該伺服器的安全證書。請確認執行 OpenBot 的電腦信任此證書。如果你是在 OpenBot 啟動後才信任它的，請在那台電腦上退出 OpenBot，然後重新開啟。",
   "error.backend.mcpLocalServerOff":

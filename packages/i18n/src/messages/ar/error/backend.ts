@@ -372,6 +372,8 @@ export const messages = {
   "error.backend.mcpOAuthSignInNeeded":
     "انتهى تسجيل الدخول إلى خادم MCP هذا. يجب على المستخدم تسجيل الدخول إليه مرة أخرى في OpenBot.",
   "error.backend.mcpServerUnreachable": "تعذّر على OpenBot الوصول إلى الخادم. تحقق من URL ومن شبكتك.",
+  "error.backend.mcpServerUnreachableAt":
+    "تعذّر على الكمبيوتر الذي يشغّل OpenBot الاتصال بـ {host}. تأكد من أن جدار الحماية أو VPN أو الوكيل أو مرشح DNS على ذلك الكمبيوتر لا يحظر هذا العنوان.",
   "error.backend.mcpServerCertificateUntrusted":
     "لا يثق OpenBot بشهادة الأمان لهذا الخادم. تأكد من أن الكمبيوتر الذي يشغّل OpenBot يثق بها. إذا وثقت بها بعد بدء OpenBot، فأغلق OpenBot على ذلك الكمبيوتر ثم افتحه مرة أخرى.",
   "error.backend.mcpLocalServerOff":

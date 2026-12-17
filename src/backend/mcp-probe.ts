@@ -765,7 +765,10 @@ function describeMcpErrorText(error: unknown, config: McpServerConfig, host: str
     return GITHUB_TOOL_SERVER_UNREACHABLE;
   const status = httpStatus(error);
   if (status !== null) return httpStatusMessage(status, host);
-  if (config.transport === "http" && isNetworkFailure(error)) return sourceText("error.backend.mcpServerUnreachable");
+  if (config.transport === "http" && isNetworkFailure(error))
+    return host
+      ? sourceText("error.backend.mcpServerUnreachableAt", { host })
+      : sourceText("error.backend.mcpServerUnreachable");
   if (config.transport === "http" && error instanceof McpInitializeUnreadable)
     return hasCredentialHeader(config)
       ? sourceText("error.backend.mcpServerKeyNotAccepted")

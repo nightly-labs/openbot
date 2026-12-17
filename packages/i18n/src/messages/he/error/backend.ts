@@ -366,6 +366,8 @@ export const messages = {
     "OpenBot לא הצליח להפעיל את חיבור ההתחברות המקומי שלו עבור השרת הזה. יש להפעיל מחדש את OpenBot ולנסות שוב.",
   "error.backend.mcpOAuthSignInNeeded": "ההתחברות לשרת ה-MCP הזה הסתיימה. המשתמש צריך להתחבר אליו שוב ב-OpenBot.",
   "error.backend.mcpServerUnreachable": "OpenBot לא הצליח להגיע אל השרת. יש לבדוק את ה-URL ואת הרשת.",
+  "error.backend.mcpServerUnreachableAt":
+    "המחשב שמריץ את OpenBot לא הצליח להתחבר אל {host}. יש לוודא שחומת אש, VPN, שרת proxy או מסנן DNS במחשב הזה לא חוסמים את הכתובת הזו.",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot לא סומך על אישור האבטחה של השרת הזה. יש לוודא שהמחשב שמריץ את OpenBot סומך עליו. אם סימנת אותו כמהימן אחרי ש-OpenBot נפתח, יש לצאת מ-OpenBot במחשב הזה ולפתוח אותו שוב.",
   "error.backend.mcpLocalServerOff":
