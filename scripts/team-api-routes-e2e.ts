@@ -134,6 +134,8 @@ import {
   withWhatsAppReadOnly,
   withWhatsAppStatusReactions,
   withWhatsAppWorkingMessages,
+  DISCONNECTED_GITHUB_CONNECTOR,
+  type GitHubConnectorStatus,
 } from "@openbot/contracts/ipc";
 import { mcpAccountUrl } from "@openbot/contracts/mcp-accounts";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
@@ -763,6 +765,11 @@ import {
 import { TEAM_LONG_CAPABILITY_LISTS_CAPABILITY, TEAM_PROTOCOL_V9 } from "@openbot/contracts/team-protocol/v9";
 import { encodeTeamProtocolV9WebRtcHttpRequest } from "@openbot/contracts/team-protocol/v9-webrtc-adapter";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
+import {
+  CONNECTORS_CAPABILITY,
+  GITHUB_ACCOUNTS_CAPABILITY,
+  GITHUB_ACCOUNTS_ROUTES,
+} from "@openbot/contracts/team-protocol/connectors-v1";
 import { decodeTeamProtocolV10WebRtcHttpResponse } from "@openbot/contracts/team-protocol/v10-webrtc-adapter";
 import { VAULT_IMPORT_CAPABILITY, VAULT_IMPORT_ROUTES } from "@openbot/contracts/team-protocol/vault-import-v1";
 import { VAULT_MEMBER_SAVE_CAPABILITY } from "@openbot/contracts/team-protocol/vault-member-save-v1";
@@ -3244,13 +3251,28 @@ const whatsappMessaging: TeamApiConnectors["messaging"] = {
       whatsappAgentConnections.delete(workspaceId);
     }),
 };
+const githubAccountRemovals: { login: string; opensPage: boolean }[] = [];
+let githubAccountLogins = ["octocat", "octo-org-bot"];
+const githubAccountsStatus = (): GitHubConnectorStatus => ({
+  ...DISCONNECTED_GITHUB_CONNECTOR,
+  available: true,
+  state: "connected",
+  login: githubAccountLogins[0] ?? null,
+  accounts: githubAccountLogins.map((login) => ({ login, avatarUrl: null, state: "connected" })),
+});
 const connectors: TeamApiConnectors = {
   github: {
     status: unused("github.status"),
-    pages: unused("github.pages"),
+    pages: () => ({ installUrl: null, revokeUrl: "https://github.com/settings/connections/applications/e2e" }),
     connect: unused("github.connect"),
     cancel: unused("github.cancel"),
     disconnect: unused("github.disconnect"),
+    disconnectAccount: (login, opensPage) =>
+      Effect.sync(() => {
+        githubAccountRemovals.push({ login, opensPage });
+        githubAccountLogins = githubAccountLogins.filter((known) => known.toLowerCase() !== login.toLowerCase());
+        return githubAccountsStatus();
+      }),
     repositories: unused("github.repositories"),
   },
   messaging: whatsappMessaging,
@@ -11181,6 +11203,63 @@ try {
         restoredEvent?.questions[0]?.options?.length === 2 &&
         !JSON.stringify(otherAgentEvent).includes("echo hello"),
       { plainEvent, restored: restoredEvent?.questions[0] ?? null },
+    );
+  }
+
+  {
+    const v10 = { protocol: TEAM_PROTOCOL_V10, capabilities: [CONNECTORS_CAPABILITY, GITHUB_ACCOUNTS_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises github-accounts-v1 on protocol 10 only",
+      list(field(compatibility.body, "capabilities")).includes(GITHUB_ACCOUNTS_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(GITHUB_ACCOUNTS_CAPABILITY),
+    );
+
+    const noCapability = await call("POST", GITHUB_ACCOUNTS_ROUTES.githubDisconnectAccount, {
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [CONNECTORS_CAPABILITY],
+      token: adaToken,
+      json: { login: "octo-org-bot" },
+    });
+    const member = await call("POST", GITHUB_ACCOUNTS_ROUTES.githubDisconnectAccount, {
+      ...v10,
+      token: bobToken,
+      json: { login: "octo-org-bot" },
+    });
+    check(
+      "without github-accounts-v1 the removal gets 400, a member gets 403, and the host keeps both accounts",
+      errorIs(noCapability, 400, sourceText("error.team.connectorsUnsupported")) &&
+        errorIs(member, 403, sourceText("error.team.adminRequired")) &&
+        githubAccountRemovals.length === 0,
+      { noCapability: summary(noCapability), member: summary(member) },
+    );
+
+    const removed = await call("POST", GITHUB_ACCOUNTS_ROUTES.githubDisconnectAccount, {
+      ...v10,
+      token: adaToken,
+      json: { login: "Octo-Org-Bot" },
+    });
+    const accounts = list(field(removed.body, "accounts")).map((account) => field(account, "login"));
+    check(
+      "an admin removes one GitHub account: the host keeps the other account and does not open a page",
+      removed.status === 200 &&
+        field(removed.body, "state") === "connected" &&
+        field(removed.body, "login") === "octocat" &&
+        isDeepStrictEqual(accounts, ["octocat"]) &&
+        isDeepStrictEqual(githubAccountRemovals, [{ login: "Octo-Org-Bot", opensPage: false }]),
+      summary(removed),
+    );
+
+    const blank = await call("POST", GITHUB_ACCOUNTS_ROUTES.githubDisconnectAccount, {
+      ...v10,
+      token: adaToken,
+      json: { login: "" },
+    });
+    check(
+      "a removal without a login gets 400",
+      blank.status === 400 && githubAccountRemovals.length === 1,
+      summary(blank),
     );
   }
 

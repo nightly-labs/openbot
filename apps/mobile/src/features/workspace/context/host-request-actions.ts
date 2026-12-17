@@ -149,7 +149,7 @@ import { BROWSING_MEMORY_CAPABILITY } from "@openbot/contracts/team-protocol/bro
 import { CHANNEL_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-folders-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
 import { CHAT_HISTORY_CAPABILITY, CHAT_HISTORY_ROUTES } from "@openbot/contracts/team-protocol/chat-history-v1";
-import { CONNECTORS_CAPABILITY } from "@openbot/contracts/team-protocol/connectors-v1";
+import { CONNECTORS_CAPABILITY, GITHUB_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/connectors-v1";
 import {
   CONTEXT_COMPACT_CAPABILITY,
   CONTEXT_COMPACT_ROUTES,
@@ -356,6 +356,7 @@ import {
   getHostUpdateStatus,
   getHostVoiceModel,
   getRoutineResultDestination,
+  githubConnectorDisconnectAccount,
   githubConnectorRepositories,
   githubConnectorRequest,
   giveEventRoutineSecretToAgent,
@@ -715,6 +716,7 @@ type HostRequestActions = Pick<
   | "setNotificationException"
   | "removeNotificationException"
   | "githubConnector"
+  | "disconnectGitHubAccount"
   | "loadGitHubRepositories"
   | "loadOnePasswordConnector"
   | "connectOnePassword"
@@ -1240,6 +1242,13 @@ export function createHostRequestActions({
       runTeamRequest(removeHostNotificationException(notificationRulesApi(serverId), input)),
     githubConnector: async (route, serverId) =>
       runTeamRequest(githubConnectorRequest(connectorsAdmin(serverId), route)),
+    disconnectGitHubAccount: async (login, serverId) =>
+      runTeamRequest(
+        githubConnectorDisconnectAccount(
+          capabilityApi(serverId, GITHUB_ACCOUNTS_CAPABILITY, "mobile.server.connectors.unsupported"),
+          login,
+        ),
+      ),
     loadGitHubRepositories: async (serverId) => runTeamRequest(githubConnectorRepositories(connectorsAdmin(serverId))),
     loadOnePasswordConnector: async (serverId) =>
       runTeamRequest(onePasswordConnectorRequest(onePasswordAdmin(serverId), "status")),

@@ -3545,7 +3545,7 @@ export async function createApplicationServices({
   performance.mark("openbot:services.routines");
   const githubRelay = new GitHubRelay({
     account: centralAuth,
-    githubToken: () => githubConnector.accessToken(),
+    githubTokens: () => githubConnector.accessTokens(),
     ingress: () => signalIngress,
   });
   const localServerMarketplace = new LocalServerMarketplace(

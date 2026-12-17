@@ -985,16 +985,22 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     function* (
       this: CentralAuthManager,
       hostId: string,
-      githubToken: string,
+      githubTokens: readonly string[],
       repositories: readonly string[],
     ): Effect.fn.Return<GitHubRouteTicket, CentralAuthOperationError, CentralAuthTransport> {
       const machineToken = yield* this.#hostMachineToken(hostId);
+      const [githubToken, ...otherTokens] = githubTokens;
       return yield* this.#requestEffect(
         `/v2/remote/hosts/${encodeURIComponent(hostId)}/github-route`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ machineToken, githubToken, repositories }),
+          body: JSON.stringify({
+            machineToken,
+            githubToken,
+            repositories,
+            ...(otherTokens.length ? { githubTokens: otherTokens } : {}),
+          }),
         },
         decodeGitHubRouteTicket,
       );
