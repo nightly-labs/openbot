@@ -775,7 +775,11 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       page.messages,
       preferences.get().tags,
     );
-    return { threads: summaries.slice(0, EMAIL_LIMITS.page), next: page.next } satisfies EmailListPage;
+    return {
+      threads: summaries.slice(0, EMAIL_LIMITS.page),
+      next: page.next,
+      ...(page.unsearchable ? { unsearchable: true } : {}),
+    } satisfies EmailListPage;
   });
 
   const listPage = Effect.fn("EmailService.listPage")(function* (input: EmailListInput) {

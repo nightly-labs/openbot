@@ -20,6 +20,7 @@ export const messages = {
   "email.list.label": "เธรด",
   "email.list.empty": "ไม่มีอีเมล",
   "email.list.noMatch": "ไม่มีอีเมลที่ตรงกัน",
+  "email.list.unsearchable": "เซิร์ฟเวอร์อีเมลของ {mailboxes} ค้นหาอีเมลไม่ได้ ค้นหาในเว็บเมลของผู้ให้บริการอีเมลแทน",
   "email.list.clear": "ล้างการค้นหาและตัวกรอง",
   "email.list.loading": "กำลังโหลดอีเมล",
 

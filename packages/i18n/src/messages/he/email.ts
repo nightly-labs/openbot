@@ -20,6 +20,7 @@ export const messages = {
   "email.list.label": "שרשורים",
   "email.list.empty": "אין דואר",
   "email.list.noMatch": "אין דואר תואם",
+  "email.list.unsearchable": "שרת הדואר של {mailboxes} לא יכול לחפש בדואר. יש לחפש בדואר האינטרנט של ספק הדואר.",
   "email.list.clear": "ניקוי החיפוש והמסננים",
   "email.list.loading": "טוען דואר",
 

@@ -20,6 +20,8 @@ export const messages = {
   "email.list.label": "السلاسل",
   "email.list.empty": "لا يوجد بريد",
   "email.list.noMatch": "لا يوجد بريد مطابق",
+  "email.list.unsearchable":
+    "لا يمكن لخادم البريد الخاص بـ {mailboxes} البحث في البريد. ابحث في بريد الويب لدى مزوّد بريدك.",
   "email.list.clear": "مسح البحث وعوامل التصفية",
   "email.list.loading": "جارٍ تحميل البريد",
 

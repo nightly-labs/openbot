@@ -20,6 +20,8 @@ export const messages = {
   "email.list.label": "Gesprekken",
   "email.list.empty": "Geen e-mail",
   "email.list.noMatch": "Geen e-mail gevonden",
+  "email.list.unsearchable":
+    "De mailserver van {mailboxes} kan geen e-mail doorzoeken. Zoek in de webmail van je e-mailprovider.",
   "email.list.clear": "Zoekopdracht en filters wissen",
   "email.list.loading": "E-mail laden",
 

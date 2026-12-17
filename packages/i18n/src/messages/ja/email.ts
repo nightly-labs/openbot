@@ -20,6 +20,8 @@ export const messages = {
   "email.list.label": "スレッド",
   "email.list.empty": "メールはありません",
   "email.list.noMatch": "一致するメールはありません",
+  "email.list.unsearchable":
+    "{mailboxes} のメールサーバーはメールを検索できません。メールプロバイダーのウェブメールで検索してください。",
   "email.list.clear": "検索とフィルターをクリア",
   "email.list.loading": "メールを読み込み中",
 

@@ -19,6 +19,8 @@ export const messages = defineMessages("email", {
   "email.list.label": "Threads",
   "email.list.empty": "No mail",
   "email.list.noMatch": "No mail matches",
+  "email.list.unsearchable":
+    "The mail server of {mailboxes} cannot search mail. Search in the webmail of your mail provider.",
   "email.list.clear": "Clear search and filters",
   "email.list.loading": "Loading mail",
 

@@ -20,6 +20,8 @@ export const messages = {
   "email.list.label": "İleti dizileri",
   "email.list.empty": "E-posta yok",
   "email.list.noMatch": "Eşleşen e-posta yok",
+  "email.list.unsearchable":
+    "{mailboxes} posta sunucusu e-postalarda arama yapamıyor. E-posta sağlayıcınızın web postasında arayın.",
   "email.list.clear": "Aramayı ve filtreleri temizle",
   "email.list.loading": "E-postalar yükleniyor",
 

@@ -20,6 +20,8 @@ export const messages = {
   "email.list.label": "Wątki",
   "email.list.empty": "Brak poczty",
   "email.list.noMatch": "Brak pasującej poczty",
+  "email.list.unsearchable":
+    "Serwer poczty {mailboxes} nie może przeszukiwać poczty. Szukaj w poczcie internetowej swojego dostawcy.",
   "email.list.clear": "Wyczyść wyszukiwanie i filtry",
   "email.list.loading": "Wczytywanie poczty",
 
