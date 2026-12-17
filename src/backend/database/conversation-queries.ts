@@ -287,6 +287,27 @@ export class ConversationQueries {
     return row ? optionalStringColumn(row, "active_turn_id") : null;
   }
 
+  readLatestMessageTimes(notAfter: string): Map<string, number> {
+    const times = new Map<string, number>();
+    for (const row of databaseRows(
+      this.#core.connection
+        .prepare(
+          `SELECT thread.agent_id AS agent_id, MAX((
+             SELECT message.created_at FROM projection_thread_messages AS message
+             WHERE message.thread_id = thread.thread_id AND message.author IN ('user', 'assistant')
+               AND message.created_at <= ?
+             ORDER BY message.created_at DESC LIMIT 1
+           )) AS latest_at
+           FROM projection_threads AS thread GROUP BY thread.agent_id`,
+        )
+        .all(notAfter),
+    )) {
+      const latest = Date.parse(optionalStringColumn(row, "latest_at") ?? "");
+      if (latest > 0) times.set(requiredStringColumn(row, "agent_id"), latest);
+    }
+    return times;
+  }
+
   readRunningTurnIds(): Map<string, string[]> {
     const turns = new Map<string, string[]>();
     for (const row of databaseRows(
