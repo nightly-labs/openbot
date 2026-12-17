@@ -348,6 +348,7 @@ import {
   type WebhookSecret,
   type WebhookTestResult,
 } from "@openbot/contracts/ipc-events";
+import type { McpSignInReturnClient } from "@openbot/contracts/mcp-sign-in-return";
 import {
   decodeMcpManagementState,
   type McpManagementInput,
@@ -498,6 +499,7 @@ import {
 import { SERVER_AUDIT_ROUTES } from "@openbot/contracts/team-protocol/server-audit-v1";
 import { SHARED_TABLES_ROUTES } from "@openbot/contracts/team-protocol/shared-tables-v1";
 import { SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import { SIGN_IN_RELAY_RETURN_ROUTES } from "@openbot/contracts/team-protocol/sign-in-relay-return-v1";
 import { SIGN_IN_RELAY_ROUTES } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
 import { SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
@@ -1544,6 +1546,19 @@ export function startMcpSignInRelay(
 ): Effect.Effect<{ flowId: string }, TeamAdminRequestError> {
   return adminCall(() =>
     request("POST", SIGN_IN_RELAY_ROUTES.mcpStart, decodeSignInRelayFlow, { config: mcpConfig(input.config) }),
+  );
+}
+
+export function startMcpSignInRelayWithReturn(
+  request: TeamApiRequest,
+  input: TestMcpServerInput,
+  client: McpSignInReturnClient,
+): Effect.Effect<{ flowId: string }, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", SIGN_IN_RELAY_RETURN_ROUTES.mcpStart, decodeSignInRelayFlow, {
+      config: mcpConfig(input.config),
+      client,
+    }),
   );
 }
 

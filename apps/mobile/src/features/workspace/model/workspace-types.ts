@@ -990,6 +990,7 @@ export interface MobileWorkspaceContextValue {
 }
 
 interface McpSignInRelay {
+  hostedReturn: boolean;
   start: (config: McpServerConfig) => Promise<string>;
   status: (flowId: string) => Promise<SignInRelayStatus>;
   complete: (flowId: string, query: string) => Promise<SignInRelayStatus>;

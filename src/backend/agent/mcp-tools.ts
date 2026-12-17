@@ -19,7 +19,7 @@ import { isSecretName, registerSecretValues } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentClient } from "../agent-client";
-import type { McpSignInOffer } from "../mcp-oauth-provider";
+import type { McpSignInAddressOutcome, McpSignInOffer } from "../mcp-oauth-provider";
 import type { McpProbeOutcome, McpToolArguments, McpToolCallResult } from "../mcp-probe";
 import { providerMcpServerName } from "../mcp-provider-shapes";
 import { redactMcpSecrets } from "../mcp-redaction";
@@ -34,7 +34,7 @@ const serverName = z
   .trim()
   .min(1)
   .max(INPUT_LIMITS.mcpServerName)
-  .describe("The server name, as list_mcp_servers shows it.");
+  .describe("The name list_mcp_servers shows.");
 
 const saveMcpServerToolSchema = z.strictObject({
   name: serverName.describe("The server name. A name in use changes that server; a new name adds one."),
@@ -72,11 +72,15 @@ const headerValuesArgument = z.looseObject({
 });
 
 const namedServerSchema = z.strictObject({ name: serverName });
+const testServerSchema = z.strictObject({
+  name: serverName,
+  signInAddress: z.string().optional(),
+});
 const setEnabledSchema = z.strictObject({ name: serverName, enabled: z.boolean() });
 
 const MCP_SCOPE = "The user selects which agents get each server, in Marketplace, Apps.";
 const MCP_APPROVAL =
-  "The user's request is the permission: call the tool without asking first. OpenBot asks the user to approve when your access needs it.";
+  "The user's request is the permission: do not ask first. OpenBot asks the user to approve when your access needs it.";
 
 export const MCP_SERVER_TOOL_DEFINITIONS = [
   {
@@ -92,8 +96,8 @@ export const MCP_SERVER_TOOL_DEFINITIONS = [
   {
     name: "test_mcp_server",
     description:
-      "Connect to one saved MCP server and report its tools, or what it needs: a sign-in, a key, or the error. Call it again after the user signs in or enters a key.",
-    shape: namedServerSchema.shape,
+      "Connect to one saved MCP server and report its tools, or what it needs: a sign-in, a key, or the error. Test again after the user signs in or enters a key, or pastes the sign-in address: give it as signInAddress.",
+    shape: testServerSchema.shape,
   },
   {
     name: "set_mcp_server_enabled",
@@ -126,6 +130,7 @@ export interface AgentMcpServers {
   remove(mcpServerId: string): Effect.Effect<unknown, ToolOperationFailed>;
   inspect(config: McpServerConfig, tested?: boolean): Effect.Effect<McpProbeOutcome, ToolOperationFailed>;
   signInOffer(config: McpServerConfig): Effect.Effect<McpSignInOffer>;
+  finishSignIn(config: McpServerConfig, address: string): Effect.Effect<McpSignInAddressOutcome>;
   redact(text: string): string;
   forAgent(agentId: string): McpServerConfig[];
   allowsAgent(mcpServerId: string, agentId: string): boolean;
@@ -217,6 +222,7 @@ export function mcpServersFromGateway(
     inspect: (config, tested) =>
       prepared(config).pipe(Effect.andThen(gateway.inspect(config, tested).pipe(toToolFailure))),
     signInOffer: (config) => gateway.signInOffer(config),
+    finishSignIn: (config, address) => gateway.finishSignInAddress(config.url, address),
     redact: (text) => gateway.redact(text),
     forAgent,
     allowsAgent,
@@ -314,8 +320,21 @@ const runMcpServerTool = Effect.fn("McpServerTools.handle")(function* (
       });
     }
     case "test_mcp_server": {
-      const { name } = yield* toolStep(() => namedServerSchema.parse(call.arguments));
+      const { name, signInAddress } = yield* toolStep(() => testServerSchema.parse(call.arguments));
       const config = yield* findServer(servers, name);
+      if (signInAddress !== undefined) {
+        if (signInAddress.length > INPUT_LIMITS.signInRelayAddress)
+          return openBotToolFailure(sourceText("error.mcp.relayAddressInvalid"));
+        registerSecretValues(signInAddressSecrets(signInAddress));
+        const received = yield* servers.finishSignIn(config, signInAddress);
+        if (received === "invalid") return openBotToolFailure(sourceText("error.mcp.relayAddressInvalid"));
+        if (received === "ended")
+          return openBotToolResult({
+            status: "needs_sign_in",
+            server: describeServer(config, servers.signIns()),
+            next: SIGN_IN_ENDED_NEXT,
+          });
+      }
       const outcome = yield* servers.inspect(config, true);
       const offer = outcome.error === null ? yield* servers.signInOffer(config) : "none";
       if (offer === "refused")
@@ -426,6 +445,16 @@ const findServer = (servers: AgentMcpServers, name: string) => {
 
 const SIGN_IN_NEXT =
   "A Sign in card is in this conversation. Only the user sees it: do not check it, and do not test again in this turn. Tell the user to press Sign in on it, end your turn, and test again when the user says it is done. Another needs_sign_in means only that the sign-in is not done; it is not an OpenBot fault. If the user sees no card, tell them to sign in from Marketplace, Apps, the server's page, and end your turn. Do not send openbot.send_feedback about the card unless the user asks for it, or says that the sign-in there failed too.";
+
+const SIGN_IN_ENDED_NEXT =
+  "The sign-in that this address is from ended, so the address cannot finish it. Call openbot.test_mcp_server again without signInAddress: OpenBot then shows a new Sign in card.";
+
+function signInAddressSecrets(address: string): string[] {
+  const at = address.indexOf("?");
+  if (at < 0) return [];
+  const params = new URLSearchParams(address.slice(at + 1).split("#")[0]);
+  return ["code", "state"].flatMap((name) => params.get(name) ?? []);
+}
 
 const NO_TOOLS_NEXT =
   "The server answers, but it lists no tools. Tell the user this in plain words: check which tools are turned on for this connection in the service's own settings, then test it again. It is not an OpenBot fault.";

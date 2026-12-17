@@ -293,6 +293,7 @@ import { SIDE_QUESTION_CAPABILITY, SIDE_QUESTION_THREADS_CAPABILITY } from "./si
 import { SIDEBAR_FOLDERS_CAPABILITY } from "./sidebar-folders-v1";
 import { SIDEBAR_FOLDER_PINS_CAPABILITY, SIDEBAR_PINS_CAPABILITY } from "./sidebar-pins-v1";
 import { SIGN_IN_RELAY_DEEP_LINK_CAPABILITY } from "./sign-in-relay-deep-link-v1";
+import { SIGN_IN_RELAY_RETURN_CAPABILITY } from "./sign-in-relay-return-v1";
 import { SIGN_IN_RELAY_CAPABILITY } from "./sign-in-relay-v1";
 import { SKILL_LEARNING_CAPABILITY } from "./skill-learning-v1";
 import { SKILL_LIBRARY_CAPABILITY } from "./skill-library-v1";
@@ -612,6 +613,7 @@ export {
   SIDEBAR_PINS_CAPABILITY,
   SIGN_IN_RELAY_CAPABILITY,
   SIGN_IN_RELAY_DEEP_LINK_CAPABILITY,
+  SIGN_IN_RELAY_RETURN_CAPABILITY,
   SKILL_LEARNING_CAPABILITY,
   SKILL_LIBRARY_CAPABILITY,
   SKILL_PROBLEMS_CAPABILITY,
@@ -1133,6 +1135,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY, V10],
   [APPROVAL_REQUEST_SCOPE_CAPABILITY, V10],
   [EMAIL_LINKS_CAPABILITY, V10],
+  [SIGN_IN_RELAY_RETURN_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

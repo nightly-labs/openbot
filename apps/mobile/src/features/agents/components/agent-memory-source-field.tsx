@@ -157,7 +157,7 @@ export function AgentMemorySourceField(props: AgentHostFieldsProps) {
       ) : null}
       {signInName ? (
         <SettingsGroupRow>
-          {relayPage?.paste ? (
+          {relayPage?.paste && !relayPage.returnsToApp ? (
             <SignInSteps
               steps={[
                 t("mobile.marketplace.app.stepOpen", { name: signInName }),
@@ -195,7 +195,7 @@ export function AgentMemorySourceField(props: AgentHostFieldsProps) {
                 onPress={() => void relay.paste(address)}
               >
                 <Typography.Paragraph className="text-accent">
-                  {t("mobile.marketplace.app.finishSignIn")}
+                  {relay.pasting ? t("mobile.marketplace.app.connecting") : t("mobile.marketplace.app.finishSignIn")}
                 </Typography.Paragraph>
               </SettingsRow>
             </View>

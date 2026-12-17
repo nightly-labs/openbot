@@ -48,6 +48,13 @@ export const messages = {
     "В OpenBot откройте «{marketplace}», затем «{apps}», затем {name} и выберите «{connect}».",
   "sitePage.connect.notOpened":
     "Запустите OpenBot и попробуйте снова. Если OpenBot нет на этом компьютере, скачайте его и подключите {name} в приложении.",
+  "sitePage.mcpReturn.sending": "Отправляем вход в OpenBot…",
+  "sitePage.mcpReturn.sent": "Ваша вкладка OpenBot завершает вход. Эту вкладку можно закрыть.",
+  "sitePage.mcpReturn.pasteTitle": "Завершите вход в OpenBot",
+  "sitePage.mcpReturn.pasteBody":
+    "Ни одна вкладка OpenBot в этом браузере не получила этот вход. Скопируйте этот адрес и вставьте его в окно входа OpenBot.",
+  "sitePage.mcpReturn.copy": "Копировать адрес",
+  "sitePage.mcpReturn.copied": "Адрес скопирован",
   "sitePage.openApp.title": "Ничего не открылось?",
   "sitePage.openApp.dismiss": "Не сейчас",
   "sitePage.billing.pageTitle": "Оплата OpenBot",

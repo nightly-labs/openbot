@@ -46,6 +46,13 @@ export const messages = defineMessages("sitePage", {
   "sitePage.connect.restartHint": "In OpenBot, open {marketplace}, then {apps}, then {name}, and select {connect}.",
   "sitePage.connect.notOpened":
     "Start OpenBot, then try again. If OpenBot is not on this computer, download it and connect {name} from the app.",
+  "sitePage.mcpReturn.sending": "Sending the sign-in to OpenBot…",
+  "sitePage.mcpReturn.sent": "Your OpenBot tab finishes the sign-in. You can close this tab.",
+  "sitePage.mcpReturn.pasteTitle": "Finish the sign-in in OpenBot",
+  "sitePage.mcpReturn.pasteBody":
+    "No OpenBot tab in this browser took this sign-in. Copy this address and paste it in the sign-in window of OpenBot.",
+  "sitePage.mcpReturn.copy": "Copy address",
+  "sitePage.mcpReturn.copied": "Address copied",
   "sitePage.openApp.title": "Nothing opened?",
   "sitePage.openApp.dismiss": "Not now",
   "sitePage.billing.pageTitle": "OpenBot billing",
