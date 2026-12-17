@@ -155,7 +155,7 @@ try {
   assert.ok(await refused(first), "The token ends with the last session in the directory.");
 
   const third = await open("thread-third", "/agents/borae");
-  assert.notEqual(authorization(third), authorization(first), "A new session after the last close gets a new token.");
+  assert.equal(authorization(third), authorization(first), "A new session after the last close gets the same token.");
   third.close();
 
   const own = await open("thread-own");
@@ -194,6 +194,14 @@ try {
   joiner.close();
   for (const token of [firstToken, secondToken, thirdToken])
     assert.ok(await refused(withToken(slow, token)), "All tokens end with the last session in the directory.");
+  const back = await open("thread-back", "/agents/slow");
+  assert.equal(authorization(back), thirdToken, "A directory that opens again gets its newest token.");
+  assert.equal(await refused(withToken(back, firstToken)), true, "An older token stays refused after the reopen.");
+  assert.equal(back.dropped(Date.now() - 31_000, 30_000), true, "A server not listed by the limit is given up.");
+  back.close();
+  const fresh = await open("thread-fresh", "/agents/slow");
+  assert.notEqual(authorization(fresh), thirdToken, "A given-up directory gets a new token when it opens again.");
+  fresh.close();
 
   const traced = await open("thread-traced", "/agents/traced");
   const tracedFrom = Date.now();
