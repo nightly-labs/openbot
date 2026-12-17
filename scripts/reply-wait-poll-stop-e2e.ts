@@ -294,8 +294,10 @@ try {
   assert.ok(report.sendMessageNote?.includes("end your turn"), "send_message gave no note to end the turn");
   assert.ok(polls.length >= 8 && polls.length < MAX_POLLS, `OpenBot stopped the turn after ${polls.length} polls`);
   for (const [index, text] of polls.entries()) {
-    const waiting = getString(JSON.parse(text), "status") === "waiting";
-    assert.equal(waiting, index >= 2, `poll ${index + 1} ${waiting ? "got" : "did not get"} the waiting note`);
+    const [history = "", ...notes] = text.split("\n");
+    assert.ok(isRecord(JSON.parse(history)), `poll ${index + 1} did not get the history result`);
+    const noted = notes.some((note) => note.includes("Do not check again"));
+    assert.equal(noted, index >= 2, `poll ${index + 1} ${noted ? "got" : "did not get"} the reply wait note`);
   }
   const firstDelivery = await waitFor("the first coordinator message to end", () => {
     const delivery = agents.listQueue(coordinator.id).deliveries[0];

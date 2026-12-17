@@ -507,7 +507,7 @@ interface RunningTurn {
 }
 
 interface ReplyWaitPolls {
-  readonly deliveries: string;
+  readonly mark: string;
   readonly calls: Map<string, number>;
   stopping: boolean;
 }
@@ -586,6 +586,7 @@ export class TurnLifecycle {
   readonly #quietEndTimers = new Map<string, NodeJS.Timeout>();
   readonly #quietStops = new Set<string>();
   readonly #replyWaitPolls = new WeakMap<RunningTurn, ReplyWaitPolls>();
+  readonly #replyRequests = new WeakMap<RunningTurn, Set<string>>();
   readonly #skippedWelcomes = new Set<string>();
   readonly #openBotStops = new Map<string, OpenBotStop>();
   readonly #stopNotes = new Map<string, StopNote & { agentId: string }>();
@@ -1449,11 +1450,22 @@ export class TurnLifecycle {
     this.#interruptForOpenBot(client, threadId, turnId, "compaction");
   }
 
-  #interruptForOpenBot(client: AgentClient, threadId: string, turnId: string, stop: OpenBotStop): void {
+  #interruptForOpenBot(
+    client: AgentClient,
+    threadId: string,
+    turnId: string,
+    stop: OpenBotStop,
+    failed: () => void = () => {},
+  ): void {
     this.#openBotStops.set(turnId, stop);
     Effect.runFork(
       client.request("turn/interrupt", { threadId, turnId }, decodeRecordResponse).pipe(
-        Effect.tapError(() => Effect.sync(() => this.forgetOpenBotStop(turnId))),
+        Effect.tapError(() =>
+          Effect.sync(() => {
+            this.forgetOpenBotStop(turnId);
+            failed();
+          }),
+        ),
         Effect.ignore,
       ),
     );
@@ -3122,17 +3134,24 @@ export class TurnLifecycle {
     return this.#quietRoutineTurn(agentId, threadId, deliveries, true, () => true) ? "unanswered" : "shown";
   }
 
+  trackReplyRequest(agentId: string, turnId: string, messageId: string): void {
+    const running = this.#runningTurns.get(turnId);
+    if (!running || running.agentId !== agentId) return;
+    const requests = this.#replyRequests.get(running) ?? new Set<string>();
+    requests.add(messageId);
+    this.#replyRequests.set(running, requests);
+  }
+
   countReplyWaitPoll(agentId: string, turnId: string, call: string): boolean {
     const running = this.#runningTurns.get(turnId);
     if (!running || running.agentId !== agentId) return false;
-    if (!this.#waitsForOwnRequest(running, turnId)) {
+    const mark = this.#replyWaitMark(running, turnId);
+    if (mark === null) {
       this.#replyWaitPolls.delete(running);
       return false;
     }
-    const deliveries = this.#turnDeliveryIds(agentId, turnId);
     const kept = this.#replyWaitPolls.get(running);
-    const polls =
-      kept?.deliveries === deliveries ? kept : { deliveries, calls: new Map<string, number>(), stopping: false };
+    const polls = kept?.mark === mark ? kept : { mark, calls: new Map<string, number>(), stopping: false };
     const count = (polls.calls.get(call) ?? 0) + 1;
     polls.calls.set(call, count);
     this.#replyWaitPolls.set(running, polls);
@@ -3143,34 +3162,26 @@ export class TurnLifecycle {
     return count >= REPLY_WAIT_NOTE_AFTER;
   }
 
-  #waitsForOwnRequest(running: RunningTurn, turnId: string): boolean {
-    return this.#mailbox.awaitsTeammate(
-      running.agentId,
-      this.#taskForThread(running.agentId, running.threadId),
-      new Set([turnId]),
-    );
-  }
-
-  #turnDeliveryIds(agentId: string, turnId: string): string {
-    return this.#mailbox
-      .findDeliveriesByTurn(agentId, turnId)
-      .map(({ delivery }) => delivery.id)
-      .join("\n");
+  #replyWaitMark(running: RunningTurn, turnId: string): string | null {
+    const requests = this.#replyRequests.get(running);
+    const awaited = requests ? this.#mailbox.awaitedReplies(running.agentId, requests) : [];
+    if (awaited.length === 0) return null;
+    const deliveries = this.#mailbox.findDeliveriesByTurn(running.agentId, turnId).map(({ delivery }) => delivery.id);
+    return [...awaited, ...deliveries].join("\n");
   }
 
   #endReplyWait(turnId: string, polls: ReplyWaitPolls): void {
     const check = () => {
       const running = this.#runningTurns.get(turnId);
+      if (!running || this.#quietStops.has(turnId) || this.#replyWaitPolls.get(running) !== polls) return;
       if (
-        !running ||
-        this.#quietStops.has(turnId) ||
-        this.#replyWaitPolls.get(running) !== polls ||
-        polls.deliveries !== this.#turnDeliveryIds(running.agentId, turnId) ||
-        !this.#waitsForOwnRequest(running, turnId) ||
+        polls.mark !== this.#replyWaitMark(running, turnId) ||
         this.#hooks.turnStopped(running.agentId, this.#taskForThread(running.agentId, running.threadId), turnId) ||
         this.#stopKillsBackgroundWork(running.client, running.threadId)
-      )
+      ) {
+        polls.stopping = false;
         return;
+      }
       if (running.openTools.size > 0 || this.#attention.hasAttentionForTurn(running.threadId, turnId)) {
         setTimeout(check, QUIET_REPEAT_POLL_MS).unref?.();
         return;
@@ -3181,7 +3192,10 @@ export class TurnLifecycle {
         turnId,
         provider: running.client.provider,
       });
-      this.#interruptForOpenBot(running.client, running.threadId, turnId, "replyWait");
+      this.#interruptForOpenBot(running.client, running.threadId, turnId, "replyWait", () => {
+        this.#quietStops.delete(turnId);
+        polls.stopping = false;
+      });
     };
     setTimeout(check, 0).unref?.();
   }

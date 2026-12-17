@@ -1485,6 +1485,21 @@ export class MailboxStore {
     );
   }
 
+  awaitedReplies(agentId: string, requestIds: ReadonlySet<string>): string[] {
+    const messages = this.#messagesById();
+    const awaited = this.#state.deliveries.filter(
+      (delivery) =>
+        requestIds.has(delivery.messageId) &&
+        this.#awaitsTeammateDelivery(
+          agentId,
+          messages.get(delivery.messageId)?.senderTaskId ?? null,
+          delivery,
+          messages,
+        ),
+    );
+    return [...new Set(awaited.map((delivery) => delivery.messageId))];
+  }
+
   teammateStillWorks(agentId: string, taskId: string | null): boolean {
     const messages = this.#messagesById();
     return this.#state.deliveries.some(

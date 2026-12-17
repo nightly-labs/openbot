@@ -607,6 +607,7 @@ export interface OpenBotToolRouterHooks {
     channelRun: boolean,
   ): "quiet" | "shown" | "unanswered" | null;
   countReplyWaitPoll(agentId: string, turnId: string, call: string): boolean;
+  trackReplyRequest(agentId: string, turnId: string, messageId: string): void;
   reportRoutineFailure(agentId: string, turnId: string, reason: string, channelRun: boolean): boolean;
   requestNewChat(agentId: string): void;
   steerAgentMessage(recipientAgentId: string, deliveryId: string): Effect.Effect<AgentMessageSteer>;
@@ -1028,20 +1029,20 @@ export class OpenBotToolRouter {
               params = resolved;
             }
           }
-          if (
+          const repeatedReplyPoll =
             params.namespace === "openbot" &&
             !fromSubagent &&
-            caller &&
+            caller !== undefined &&
             REPLY_WAIT_POLL_TOOLS.has(params.tool) &&
             this.#hooks.countReplyWaitPoll(
               caller,
               params.turnId,
               JSON.stringify([params.tool, params.arguments ?? null]),
-            )
-          ) {
-            client.respond(request.id, openBotToolResult({ status: "waiting", note: REPLY_WAIT_POLL_NOTE }));
-            return;
-          }
+            );
+          const replyWaitNote = (result: ToolResult): ToolResult =>
+            repeatedReplyPoll
+              ? { ...result, contentItems: [...result.contentItems, { type: "inputText", text: REPLY_WAIT_POLL_NOTE }] }
+              : result;
           if (params.namespace === "openbot" && (params.tool === "history_search" || params.tool === "history_read")) {
             const scope = this.#conversation.historyScope(params.threadId, client);
             if (!scope || this.#channels.store.channelForThread(scope.threadId)) {
@@ -1123,7 +1124,7 @@ export class OpenBotToolRouter {
               client.respond(
                 request.id,
                 currentScope?.threadId === scope.threadId
-                  ? result
+                  ? replyWaitNote(result)
                   : openBotToolFailure(sourceText("error.agent.historyUnavailable")),
               );
             return;
@@ -1374,7 +1375,7 @@ export class OpenBotToolRouter {
               ),
               Effect.tap((result) =>
                 Effect.sync(() => {
-                  client.respond(toolRequest.id, this.#observeTool(toolRequest.params, result));
+                  client.respond(toolRequest.id, replyWaitNote(this.#observeTool(toolRequest.params, result)));
                 }),
               ),
             );
@@ -5074,7 +5075,9 @@ export class OpenBotToolRouter {
       const snapshot = this.#conversation.ensureSnapshot(senderAgentId, params.threadId);
       this.#mailboxSync.syncMailboxMessages(snapshot);
       this.#conversation.emitConversation(snapshot);
-      const note = this.#mailbox.expectsReply(receipt.messageId) ? { note: REPLY_COMES_NOTE } : {};
+      const newRequest = !replyTo && answeredRequestIds.length === 0 && this.#mailbox.expectsReply(receipt.messageId);
+      if (newRequest) this.#hooks.trackReplyRequest(senderAgentId, params.turnId, receipt.messageId);
+      const note = newRequest ? { note: REPLY_COMES_NOTE } : {};
       return {
         success: true,
         contentItems: [{ type: "inputText", text: JSON.stringify({ ...receipt, deliveries, ...note }) }],
@@ -5094,13 +5097,18 @@ function sendsOnlyToSelf(args: unknown, senderAgentId: string): boolean {
   );
 }
 
+interface ToolResult {
+  readonly success: boolean;
+  readonly contentItems: readonly { readonly type: string; readonly text?: string }[];
+}
+
 const REPLY_WAIT_POLL_TOOLS: ReadonlySet<string> = new Set(["history_read", "read_agent", "list_agents"]);
 
 const REPLY_COMES_NOTE =
   "OpenBot gives you the reply when it arrives: in this turn while it runs, or in a new turn. Do the parts that do not need the reply, then end your turn. Do not check the chat, the teammate or files for the reply.";
 
 const REPLY_WAIT_POLL_NOTE =
-  "You made this same call several times in this turn while you wait for a teammate reply, and nothing new arrived. OpenBot gives you the reply when it arrives. Do not check again: end your turn now.";
+  "You made this same call several times in this turn while a teammate reply is still open. OpenBot gives you each reply when it arrives, also in a new turn. Do not check again: finish what does not need the reply and end your turn now.";
 
 const OWN_CHAT_NOTE_SENT =
   "OpenBot sent this note to your main chat. A turn there gives it to the user. The note gets no reply: do not wait for one. Continue the channel work here.";

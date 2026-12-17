@@ -2801,6 +2801,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         requestNoUpdate: (agentId, threadId, turnId, channelRun) =>
           this.#turn.requestNoUpdate(agentId, threadId, turnId, channelRun),
         countReplyWaitPoll: (agentId, turnId, call) => this.#turn.countReplyWaitPoll(agentId, turnId, call),
+        trackReplyRequest: (agentId, turnId, messageId) => this.#turn.trackReplyRequest(agentId, turnId, messageId),
         reportRoutineFailure: (agentId, turnId, reason, channelRun) =>
           this.#turn.reportRoutineFailure(agentId, turnId, reason, channelRun),
         requestNewChat: (agentId) => {
