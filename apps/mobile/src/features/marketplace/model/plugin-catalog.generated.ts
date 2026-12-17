@@ -7549,6 +7549,39 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "scavio",
+    name: "Scavio",
+    tagline: "Google, retail and video data",
+    description:
+      "Scavio lets agents read structured, real-time public data as JSON: Google search, news, shopping and Maps results; product prices, stock, offers and reviews from US retailers such as Amazon, Walmart, Target, Costco and Home Depot; TikTok, YouTube and Instagram posts and video details; Zillow, Redfin and Realtor.com listings; any public web page as markdown; and a company's published contact details from its own website. Each user signs in to their own Scavio account through the browser, and each call uses that account's credits.",
+    category: "research",
+    creatorName: "Scavio",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-price-compare", text: "Compare the price of AirPods Pro on Amazon, Walmart and Target right now." },
+      { id: "prompt-google-rank", text: "Who ranks in the top ten on Google for best standing desk?" },
+      { id: "prompt-youtube-transcript", text: "Get the transcript of this YouTube video and summarize it." },
+    ],
+    websiteUrl: "https://scavio.dev",
+    privacyPolicyUrl: "https://scavio.dev/privacy",
+    termsUrl: "https://scavio.dev/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-scavio-mcp",
+        name: "Scavio",
+        description:
+          "Google, retail, social video and property data, page reading and company lookup, over Scavio's MCP server with browser sign-in.",
+        server: {
+          name: "scavio",
+          transport: "http",
+          url: "https://mcp.scavio.dev/openbot",
+          auth: [{ id: "scavio-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "scrapecreators",
     name: "Scrape Creators",
     tagline: "Public social media data",
