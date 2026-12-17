@@ -1,5 +1,5 @@
 import { providerDisplayName } from "@openbot/contracts/agent-providers";
-import type { QueueDelivery } from "@openbot/contracts/ipc";
+import { type QueueDelivery, queuedMessageRunsInNewThread } from "@openbot/contracts/ipc";
 import { GlassView } from "expo-glass-effect";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
@@ -17,7 +17,7 @@ import { type MobileText, useText } from "@/shared/lib/text";
 import { lineDirectionStyle, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { ChevronUp, Clock, CornerDownRight, GitBranch, Pencil, Trash2 } from "@/shared/ui/icons";
 import type { QueuedUpload } from "../context/queued-messages-context";
-import { queuedMessageLocks, queuedMessagePreview, runsInNewThread } from "../model/queued-message-view";
+import { queuedMessageLocks, queuedMessagePreview } from "../model/queued-message-view";
 import { ChatGlassButton } from "./chat-glass-icon-button";
 import type { ChatQueueController } from "./use-chat-queue";
 
@@ -215,7 +215,7 @@ function ChatQueueCard({
           >
             <Pencil color={foreground} size={18} />
           </CardAction>
-          {queue.canRunAsThread && next && runsInNewThread(next) ? (
+          {queue.canRunAsThread && next && queuedMessageRunsInNewThread(next) ? (
             <CardAction
               accessibilityLabel={t("mobile.chat.queue.runNextInNewThread")}
               disabled={locked || editedElsewhere || Boolean(locks?.heldForEdit)}

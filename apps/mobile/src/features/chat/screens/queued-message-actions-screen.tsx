@@ -1,4 +1,4 @@
-import type { AttachmentSummary, QueueDelivery } from "@openbot/contracts/ipc";
+import { type AttachmentSummary, type QueueDelivery, queuedMessageRunsInNewThread } from "@openbot/contracts/ipc";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
 import { Typography } from "heroui-native";
@@ -20,7 +20,7 @@ import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { ArrowUpToLine, CornerDownRight, ExternalLink, GitBranch, Pencil, Trash2 } from "@/shared/ui/icons";
 import { AttachmentThumbnail, showsAsImage, useAttachmentFile } from "../components/attachment-preview";
 import { useQueuedChat } from "../context/queued-messages-context";
-import { queuedMessageLocks, queuedMessagePreview, runsInNewThread } from "../model/queued-message-view";
+import { queuedMessageLocks, queuedMessagePreview } from "../model/queued-message-view";
 
 const TASK_ROUTE = "task/[taskId]";
 
@@ -129,7 +129,7 @@ export function QueuedMessageActionsScreen() {
             <Typography>{t("mobile.chat.queue.moveFirst")}</Typography>
           </SettingsRow>
         )}
-        {reply || !queue.canRunAsThread || !runsInNewThread(delivery) ? null : (
+        {reply || !queue.canRunAsThread || !queuedMessageRunsInNewThread(delivery) ? null : (
           <SettingsRow
             leading={<GitBranch color={foreground} size={22} />}
             disclosure={false}

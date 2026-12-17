@@ -1,7 +1,7 @@
 import { providerDisplayName } from "@openbot/contracts/agent-providers";
 import { expandAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
-import type { QueueDelivery, QueueHold } from "@openbot/contracts/ipc";
+import { type QueueDelivery, type QueueHold, queuedMessageRunsInNewThread } from "@openbot/contracts/ipc";
 import { Button, ConfirmDialog, LabelTooltip, LabelTooltipTrigger, Plus } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
@@ -29,10 +29,6 @@ interface QueuePanelProps {
   onEdit: (delivery: QueueDelivery) => void;
   onReorder: (deliveryIds: string[]) => void;
   variant?: "docked" | "floating";
-}
-
-function runsInNewThread(delivery: QueueDelivery): boolean {
-  return delivery.sender.kind === "user";
 }
 
 interface DragSlot {
@@ -528,7 +524,7 @@ export function QueuePanel(props: QueuePanelProps) {
                           );
                         }}
                       </Show>
-                      <Show when={runsInNewThread(delivery) && props.onRunAsTask}>
+                      <Show when={queuedMessageRunsInNewThread(delivery) && props.onRunAsTask}>
                         {(runAsTask) => (
                           <LabelTooltip content={t("queue.item.runAsTask")}>
                             <LabelTooltipTrigger
