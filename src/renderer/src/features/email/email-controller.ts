@@ -1854,7 +1854,10 @@ export function createEmailController(
       }
     },
     connectDraft() {
-      return connectDrafts.get(host)?.get(serverId) ?? null;
+      const kept = connectDrafts.get(host)?.get(serverId) ?? null;
+      const address = kept?.address.trim().toLowerCase();
+      const added = data.overview?.accounts.some((account) => account.address.toLowerCase() === address) === true;
+      return added ? null : kept;
     },
     keepConnectDraft(draft) {
       const kept = connectDrafts.get(host) ?? new Map<string, EmailConnectDraft>();
