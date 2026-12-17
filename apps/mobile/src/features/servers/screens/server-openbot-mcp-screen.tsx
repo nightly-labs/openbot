@@ -48,11 +48,13 @@ function McpAccess({ serverId }: { serverId: string }) {
   const action = useLockedAction();
   const busy = action.busy || snapshot.isFetching;
   const error = action.error ?? (snapshot.error && errorMessage(snapshot.error, t("error.mcp.managementFailed")));
-  const linkStatus = (peer: MobileServer, linkState: ServerLinkState) =>
-    linkState === "linked"
-      ? t("mobile.server.incomingMcp.linked")
-      : t("mobile.server.incomingMcp.waiting", { name: peer.name });
-  const canLinkMore = links.peers.some((peer) => links.stateOf(peer.id) === "off" && links.linkable(peer));
+  const linkStatus = (peer: MobileServer, linkState: ServerLinkState) => {
+    if (linkState === "linked") return t("mobile.server.incomingMcp.linked");
+    if (linkState === "partial")
+      return t("mobile.server.incomingMcp.partial", { name: links.missingSide(peer)?.name ?? peer.name });
+    return t("mobile.server.incomingMcp.waiting", { name: peer.name });
+  };
+  const canLinkMore = links.peers.some((peer) => links.stateOf(peer) === "off" && links.linkable(peer));
   const showsLinks = Boolean(state?.hostId) && links.peers.length > 0;
   const date = (value: string) => format.date(new Date(value), { dateStyle: "medium", timeStyle: "short" });
 
@@ -64,6 +66,18 @@ function McpAccess({ serverId }: { serverId: string }) {
       t("mobile.server.incomingMcp.unlinkMessage"),
       [
         { text: t("common.cancel"), style: "cancel" },
+        ...(links.stateOf(peer) === "partial" && links.linkable(peer)
+          ? [
+              {
+                text: t("mobile.server.incomingMcp.linkAgain"),
+                onPress: () =>
+                  router.push({
+                    pathname: "/server-settings/openbot-mcp-link-confirm",
+                    params: { serverId, peerId: peer.id },
+                  }),
+              },
+            ]
+          : []),
         {
           text: t("mobile.server.incomingMcp.unlink"),
           style: "destructive",
@@ -105,8 +119,8 @@ function McpAccess({ serverId }: { serverId: string }) {
               disclosure={false}
               disabled={busy}
               leading={<ServerAvatar server={peer} size={36} />}
-              supportingText={linkStatus(peer, links.stateOf(peer.id))}
-              accessibilityLabel={`${peer.name}, ${linkStatus(peer, links.stateOf(peer.id))}`}
+              supportingText={linkStatus(peer, links.stateOf(peer))}
+              accessibilityLabel={`${peer.name}, ${linkStatus(peer, links.stateOf(peer))}`}
               onPress={() => unlink(peer)}
             >
               <Typography.Paragraph numberOfLines={1}>{peer.name}</Typography.Paragraph>

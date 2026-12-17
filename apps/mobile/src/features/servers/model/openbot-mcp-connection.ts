@@ -79,7 +79,7 @@ export const useConnectionFlow = create<ConnectionFlow>((set) => ({
         selected: [],
         resourceIds: "",
         more: false,
-        remoteKey: false,
+        remoteKey: Boolean(state.publicOrigin),
         redirectUri: "",
       },
     }),

@@ -30,7 +30,9 @@ export function ServerOpenBotMcpLinkScreen() {
   const links = useServerLinks(serverId);
   if (!available)
     return <ServerUnavailablePage serverId={serverId} permits={(checks) => checks.canManageOpenBotMcp(serverId)} />;
-  const candidates = links.peers.filter((peer) => links.stateOf(peer.id) === "off" && links.linkable(peer));
+  const candidates = links.peers.filter(
+    (peer) => ["off", "partial"].includes(links.stateOf(peer)) && links.linkable(peer),
+  );
   return (
     <SettingsContent>
       {candidates.length === 0 && links.loading ? <SettingsNote>{t("common.loading")}</SettingsNote> : null}

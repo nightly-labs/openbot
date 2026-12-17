@@ -2,7 +2,7 @@ import { MCP_GRANT_AGENT_LIMIT } from "@openbot/contracts/openbot-mcp";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { View } from "react-native";
+import { BackHandler, View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
 import { AgentSelectAllMenu } from "@/features/agents/components/agent-choice-list";
 import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar";
@@ -374,6 +374,13 @@ export function ServerOpenBotMcpCreatedScreen() {
   const held = useRef(created);
   if (created) held.current = created;
   useEffect(() => clear, [clear]);
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      backToMcpAccess(serverId);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [serverId]);
   const shown = held.current;
   if (!shown) return <SettingsContent />;
   return (

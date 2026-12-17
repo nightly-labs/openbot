@@ -12,6 +12,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.incomingMcp.linkServer": "Link a server",
   "mobile.server.incomingMcp.linked": "Linked",
   "mobile.server.incomingMcp.waiting": "Links when {name} is online",
+  "mobile.server.incomingMcp.partial": "Not linked on {name}",
+  "mobile.server.incomingMcp.linkAgain": "Link again",
   "mobile.server.incomingMcp.asleep": "Asleep",
   "mobile.server.incomingMcp.online": "Online",
   "mobile.server.incomingMcp.unlinkTitle": "Unlink {first} and {second}?",

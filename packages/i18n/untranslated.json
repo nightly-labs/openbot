@@ -4817,6 +4817,23 @@
     "tr",
     "zh"
   ],
+  "mobile.server.incomingMcp.linkAgain": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
   "mobile.server.incomingMcp.linkAsleep": [
     "ar",
     "de",
@@ -5209,6 +5226,23 @@
     "zh"
   ],
   "mobile.server.incomingMcp.pairUses": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
+  "mobile.server.incomingMcp.partial": [
     "ar",
     "de",
     "es",
