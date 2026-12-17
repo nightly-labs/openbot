@@ -7,9 +7,16 @@
 }
 
 .message-copy {
+  --message-text-scale: var(--openbot-chat-text-scale, 1);
+  --message-text-md: calc(var(--openbot-text-md) * var(--message-text-scale));
+  --message-text-lg: calc(var(--openbot-text-lg) * var(--message-text-scale));
+  --message-text-xl: calc(var(--openbot-text-xl) * var(--message-text-scale));
+  --message-text-2xl: calc(var(--openbot-text-2xl) * var(--message-text-scale));
+  --message-text-3xl: calc(var(--openbot-text-3xl) * var(--message-text-scale));
   margin: 0;
-  font-size: var(--openbot-text-lg);
-  line-height: 20px;
+  font-size: var(--message-text-lg);
+  font-weight: var(--openbot-weight-regular);
+  line-height: calc(var(--openbot-leading-lg) * var(--message-text-scale) * var(--openbot-chat-line-spacing, 1));
   overflow-wrap: anywhere;
   white-space: pre-line;
   user-select: text;
@@ -31,10 +38,6 @@
 
 .message-markdown > :not(:first-child) {
   margin-top: var(--openbot-space-3);
-}
-
-.message-content-blocks > .message-markdown {
-  line-height: var(--openbot-leading-lg);
 }
 
 :where(.message-content-blocks, .file-preview-markdown)
@@ -65,20 +68,20 @@
 }
 
 .message-markdown-heading:is([data-level="1"], [data-level="2"]) {
-  font-size: var(--openbot-text-2xl);
-  line-height: var(--openbot-leading-2xl);
+  font-size: var(--message-text-2xl, var(--openbot-text-2xl));
+  line-height: calc(var(--openbot-leading-2xl) * var(--message-text-scale, 1));
 }
 
 .message-markdown-heading:is([data-level="3"], [data-level="4"], [data-level="5"], [data-level="6"]) {
-  font-size: var(--openbot-text-xl);
-  line-height: var(--openbot-leading-xl);
+  font-size: var(--message-text-xl, var(--openbot-text-xl));
+  line-height: calc(var(--openbot-leading-xl) * var(--message-text-scale, 1));
 }
 
 :where(.message-content-blocks, .file-preview-markdown)
   > .message-markdown
   > .message-markdown-heading[data-level="1"] {
-  font-size: var(--openbot-text-3xl);
-  line-height: var(--openbot-leading-3xl);
+  font-size: var(--message-text-3xl, var(--openbot-text-3xl));
+  line-height: calc(var(--openbot-leading-3xl) * var(--message-text-scale, 1));
 }
 
 :where(.message-content-blocks, .file-preview-markdown)
@@ -179,7 +182,7 @@
   padding: var(--openbot-space-0-5) var(--openbot-space-1);
   color: var(--openbot-text-primary);
   font-family: var(--openbot-font-mono);
-  font-size: var(--openbot-text-md);
+  font-size: var(--message-text-md, var(--openbot-text-md));
   box-decoration-break: clone;
   overflow-wrap: anywhere;
   white-space: break-spaces;
@@ -944,9 +947,9 @@
   padding-block: 12px;
   color: var(--openbot-text-primary);
   font-family: var(--openbot-font-mono);
-  font-size: var(--openbot-text-md);
+  font-size: var(--message-text-md, var(--openbot-text-md));
   font-variant-numeric: tabular-nums;
-  line-height: 20px;
+  line-height: calc(20px * var(--message-text-scale, 1));
 
   overscroll-behavior-x: contain;
   tab-size: 2;
@@ -1473,7 +1476,7 @@
 }
 
 [data-slot="bubble"][data-author="user"] .message-copy {
-  font-size: var(--openbot-text-lg);
+  font-size: var(--message-text-lg);
 }
 
 .message-tag-unavailable {
