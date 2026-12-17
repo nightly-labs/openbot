@@ -1967,7 +1967,7 @@ export function createConversationViewScope(props: ConversationProps) {
         callback: closeActiveRemoteBrowserTab,
         options: {
           capture: true,
-          target: keyboardDocument()?.defaultView,
+          target: keyboardDocument()?.defaultView ?? null,
           enabled:
             shortcutOptions.enabled() &&
             props.server?.kind === "remote" &&
