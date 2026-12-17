@@ -237,7 +237,7 @@ function words(text: string): string[] {
 
 function units(text: string, language: VoiceLanguage): string[] {
   if (!CHARACTER_LANGUAGES.includes(language)) return words(text);
-  return Array.from(text.replace(/[^\p{L}\p{N}]/gu, ""));
+  return Array.from(text.replace(/[^\p{L}\p{M}\p{N}]/gu, ""));
 }
 
 function firstWord(text: string, language: VoiceLanguage): string {
