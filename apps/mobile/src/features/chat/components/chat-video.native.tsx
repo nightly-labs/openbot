@@ -153,7 +153,9 @@ async function runFileAction(action: () => Promise<void>, title: string, text: M
   }
 }
 
-export function shareMediaFile(uri: string, attachment: AttachmentSummary, text: MobileText): Promise<boolean> {
+type MediaFile = Pick<AttachmentSummary, "name" | "mimeType">;
+
+export function shareMediaFile(uri: string, attachment: MediaFile, text: MobileText): Promise<boolean> {
   return runFileAction(
     async () => {
       if (!(await Sharing.isAvailableAsync())) throw new Error(text.t("mobile.chat.attachment.sharingUnavailable"));
@@ -163,6 +165,56 @@ export function shareMediaFile(uri: string, attachment: AttachmentSummary, text:
     },
     text.t("mobile.chat.attachment.openFailed"),
     text,
+  );
+}
+
+function saveVideoToPhotos(uri: string, text: MobileText): Promise<boolean> {
+  return runFileAction(
+    async () => {
+      const MediaLibrary = await import("expo-media-library").catch(() => null);
+      if (!MediaLibrary) throw new Error(text.t("mobile.chat.attachment.photosNeedUpdate"));
+      if (!(await MediaLibrary.requestPermissionsAsync(true, ["video"])).granted) throw new PhotosAccessDenied();
+      await MediaLibrary.Asset.create(uri);
+    },
+    text.t("mobile.chat.video.saveFailed"),
+    text,
+  );
+}
+
+export function ChatVideoFileViewer({
+  file,
+  onDismissed,
+}: {
+  file: MediaFile & { uri: string };
+  onDismissed: () => void;
+}) {
+  const text = useText();
+  const hiddenSource = useSharedValue(false);
+  const [busy, setBusy] = useState(false);
+
+  async function busyWhile<T>(action: () => Promise<T>): Promise<T> {
+    setBusy(true);
+    try {
+      return await action();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <VideoViewer
+      uri={file.uri}
+      name={file.name}
+      size={null}
+      poster={null}
+      origin={null}
+      originRadius={FRAME_RADIUS}
+      hiddenSource={hiddenSource}
+      busy={busy}
+      onShare={() => void busyWhile(() => shareMediaFile(file.uri, file, text))}
+      onSave={() => busyWhile(() => saveVideoToPhotos(file.uri, text))}
+      onDismissed={onDismissed}
+    />
   );
 }
 
@@ -224,16 +276,7 @@ export function ChatVideoAttachment({
   async function saveToPhotos() {
     if (!uri) return false;
     setBusy(true);
-    const saved = await runFileAction(
-      async () => {
-        const MediaLibrary = await import("expo-media-library").catch(() => null);
-        if (!MediaLibrary) throw new Error(t("mobile.chat.attachment.photosNeedUpdate"));
-        if (!(await MediaLibrary.requestPermissionsAsync(true, ["video"])).granted) throw new PhotosAccessDenied();
-        await MediaLibrary.Asset.create(uri);
-      },
-      t("mobile.chat.video.saveFailed"),
-      text,
-    );
+    const saved = await saveVideoToPhotos(uri, text);
     setBusy(false);
     return saved;
   }

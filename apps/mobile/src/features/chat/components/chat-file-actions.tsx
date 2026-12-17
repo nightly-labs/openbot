@@ -1,4 +1,4 @@
-import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
+import { attachmentMimeTypeForName, playableMediaKind } from "@openbot/contracts/attachment-files";
 import type { AttachmentSummary } from "@openbot/contracts/ipc";
 import { matchingSourceKeys } from "@openbot/i18n/source";
 import { createContext, useCallback, useContext, useRef, useState } from "react";
@@ -14,6 +14,7 @@ import { savedDownloadOf } from "../model/large-files";
 import type { MessageFileTarget } from "../model/message-file-target";
 import { attachmentTypeLabel, shareLocalAttachment, showFileFailure } from "./attachment-preview";
 import { AttachmentPreviewSheet } from "./attachment-preview-sheet";
+import { chatVideo } from "./chat-attachment";
 import { openFilePreview } from "./use-attachment-preview";
 import { mediaFile, messageFileCopy, writeMediaFile } from "./use-media-file";
 
@@ -104,6 +105,7 @@ export function useMessageFileOpener(serverId: string) {
   const remoteContent = useRemoteChatContent(serverId);
   const { t, format, sourceText } = useText();
   const [image, setImage] = useState<LocalFile | null>(null);
+  const [video, setVideo] = useState<LocalFile | null>(null);
   const opening = useRef(false);
 
   const open = useCallback(
@@ -125,6 +127,7 @@ export function useMessageFileOpener(serverId: string) {
             });
         const kind = attachmentPreviewKind(file);
         if (file.mimeType.startsWith("image/")) setImage(file);
+        else if (chatVideo && playableMediaKind(file.mimeType) === "video") setVideo(file);
         else if (kind) await openFilePreview(kind, file, remoteContent);
         else await shareLocalAttachment(file);
       } catch (error) {
@@ -141,28 +144,31 @@ export function useMessageFileOpener(serverId: string) {
   );
 
   const sheet = (
-    <AttachmentPreviewSheet
-      index={image ? 0 : null}
-      previews={
-        image
-          ? [
-              {
-                key: image.name,
-                name: image.name,
-                uri: image.uri,
-                type: attachmentTypeLabel(image.name, image.mimeType, t),
-                size: format.fileSize(image.size),
-              },
-            ]
-          : []
-      }
-      actions={
-        image
-          ? [{ label: t("mobile.chat.preview.share"), icon: Share, onPress: () => void shareLocalAttachment(image) }]
-          : []
-      }
-      onClose={() => setImage(null)}
-    />
+    <>
+      <AttachmentPreviewSheet
+        index={image ? 0 : null}
+        previews={
+          image
+            ? [
+                {
+                  key: image.name,
+                  name: image.name,
+                  uri: image.uri,
+                  type: attachmentTypeLabel(image.name, image.mimeType, t),
+                  size: format.fileSize(image.size),
+                },
+              ]
+            : []
+        }
+        actions={
+          image
+            ? [{ label: t("mobile.chat.preview.share"), icon: Share, onPress: () => void shareLocalAttachment(image) }]
+            : []
+        }
+        onClose={() => setImage(null)}
+      />
+      {chatVideo && video ? <chatVideo.ChatVideoFileViewer file={video} onDismissed={() => setVideo(null)} /> : null}
+    </>
   );
 
   return { open, sheet };
