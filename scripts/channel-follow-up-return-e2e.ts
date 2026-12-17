@@ -26,6 +26,7 @@ interface Report {
   requesterWaitedWhileOpen?: boolean;
   returnedToRequester?: number;
   returnedToLead?: number;
+  returnedToReviewer?: number;
   repliesToFirstRequest?: boolean;
   passed: boolean;
   failure?: string;
@@ -52,7 +53,8 @@ const agent = (id: string, name: string): AgentSummary => ({
 const requester = agent("agent-requester", "Planner");
 const lead = agent("agent-lead", "Lead");
 const writer = agent("agent-writer", "Writer");
-const agents = [requester, lead, writer];
+const reviewer = agent("agent-reviewer", "Reviewer");
+const agents = [requester, lead, writer, reviewer];
 
 const directory = await mkdtemp(join(tmpdir(), "openbot-channel-follow-up-return-"));
 const database = new OpenBotDatabase(directory);
@@ -140,8 +142,9 @@ try {
   routeTo = task.id;
 
   for (let index = 0; index < FOLLOW_UPS; index++) {
-    const text = `E2E follow-up ${index + 1} from the lead`;
-    await handoff(lead.id, text, []);
+    const sender = index === 0 ? reviewer : lead;
+    const text = `E2E follow-up ${index + 1} from ${sender.name}`;
+    await handoff(sender.id, text, []);
     const followUp = await until(() => requestOf(text), `the message of follow-up ${index + 1}`);
     await until(
       () => service.store.tasks(channelId).find((item) => item.id === task.id && item.requestMessageId === followUp.id),
@@ -166,9 +169,15 @@ try {
   const toRequester = returnsTo(requester.id);
   report.returnedToRequester = toRequester.length;
   report.returnedToLead = returnsTo(lead.id).length;
+  report.returnedToReviewer = returnsTo(reviewer.id).length;
   report.repliesToFirstRequest = toRequester[0]?.replyToMessageId === firstRequest.id;
   assert.equal(report.returnedToRequester, 1, "The first requester got no result.");
   assert.equal(report.returnedToLead, 0, "The lead got the result of the first requester's task.");
+  assert.equal(
+    report.returnedToReviewer,
+    0,
+    "Another agent's follow-up took the result of the first requester's task.",
+  );
   assert.ok(report.repliesToFirstRequest, "The result does not answer the first request.");
   report.passed = true;
 } catch (error) {

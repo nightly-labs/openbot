@@ -114,8 +114,10 @@ export class ChannelRequestReturns {
   }
 
   #handoffRequest(channelId: string, task: ChannelTask): ChannelMessage | null {
-    const requests = [...new Set([task.requestMessageId, ...task.sourceMessageIds.toReversed()])].flatMap((id) => {
-      const message = this.#channels.store.message(channelId, id);
+    const ids = [...new Set([task.requestMessageId, ...task.sourceMessageIds.toReversed()])];
+    const messages = new Map(this.#channels.store.messagesById(channelId, ids).map((message) => [message.id, message]));
+    const requests = ids.flatMap((id) => {
+      const message = messages.get(id);
       return message && channelHandoffSenderAgentId(message) ? [message] : [];
     });
     const first = requests
