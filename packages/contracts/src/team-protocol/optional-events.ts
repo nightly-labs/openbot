@@ -50,7 +50,7 @@ import { type PromptSuggestionEvent, promptSuggestionEvent } from "./prompt-sugg
 import { type ProviderAccountsEvent, providerAccountsEvent } from "./provider-accounts-events-v1";
 import { type QuietTurnCompletedEvent, quietTurnEvent } from "./quiet-turn-v1";
 import { type RemoteChatContentEvent, remoteChatContentEvent } from "./remote-chat-content-v1";
-import { withRoutineCardThreadEvent } from "./routine-cards-v1";
+import { routineCardTaskEvent, withRoutineCardThreadEvent } from "./routine-cards-v1";
 import { type RoutineFlowsEvent, routineFlowsEvent } from "./routine-flows-v1";
 import {
   type RoutineThreadTurnCompletedEvent,
@@ -151,7 +151,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     browserPermissionsEvent(value) ??
     browserProfilesEvent(value) ??
     browserUserControlEvent(value) ??
-    agentTasksEvent(value) ??
+    (options?.routineCards ? routineCardTaskEvent(value) : agentTasksEvent(value)) ??
     channelEvent(value) ??
     dashboardEvent(value) ??
     dashboardPagesEvent(value) ??

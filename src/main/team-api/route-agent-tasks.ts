@@ -52,11 +52,19 @@ export function agentTasksWireSnapshot<T extends AgentTasksSnapshot | ArchivedAg
   tasks: TeamApiAgentTasks | undefined,
   memberId: string,
 ): T {
-  const view =
-    tasks && capabilities.has(ROUTINE_CARDS_CAPABILITY) ? tasks.tasksForReader(snapshot, memberId) : snapshot;
+  const cards = capabilities.has(ROUTINE_CARDS_CAPABILITY);
+  const view = tasks && cards ? tasks.tasksForReader(snapshot, memberId) : snapshot;
+  let visible = view.tasks;
+  if (!cards && visible.length > INPUT_LIMITS.agentTasks) {
+    const ordinary = visible.filter((task) => !task.routineId);
+    visible = [
+      ...ordinary,
+      ...visible.filter((task) => task.routineId).slice(0, INPUT_LIMITS.agentTasks - ordinary.length),
+    ];
+  }
   return {
     ...view,
-    tasks: view.tasks.map((task) => agentTaskWire(task, capabilities)),
+    tasks: visible.map((task) => agentTaskWire(task, capabilities)),
     ...("limit" in view ? { limit: Math.min(view.limit, AGENT_TASK_LIMIT_MAX) } : {}),
   };
 }

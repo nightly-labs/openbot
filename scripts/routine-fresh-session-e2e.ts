@@ -34,6 +34,7 @@ const home = join(root, "home");
 const fakeCodex = join(root, "codex");
 const fakeLog = join(root, "codex.jsonl");
 const fakeHold = join(root, "hold");
+const fakeInterruptFailure = join(root, "reject-interrupt");
 const fakeMissing = join(root, "missing");
 const fakeCompact = join(root, "compact");
 const fakeChatHold = join(root, "hold-chat");
@@ -260,6 +261,10 @@ const answer = (message) => {
       return;
     }
     case "turn/interrupt": {
+      if (existsSync(${JSON.stringify(fakeInterruptFailure)})) {
+        log({ method: "interrupt/rejected", turnId: params.turnId });
+        return write({ id: message.id, error: { code: -32603, message: "Cannot interrupt this turn" } });
+      }
       interrupted.add(params.turnId);
       log({ method: "turn/interrupt", threadId: params.threadId, turnId: params.turnId });
       write({ id: message.id, result: {} });
@@ -1093,6 +1098,46 @@ try {
     "A stopped run returns no report",
     !(await mainMessages()).some((message) => message.id === routineReportMessageId(held.id)),
   );
+  await writeFile(fakeHold, "");
+  const refusing = await runCauseEffect(agents.testRoutine(ref));
+  assert.ok(refusing.deliveryId);
+  const refusingId = refusing.deliveryId;
+  const refusingTurn = await waitFor("a provider turn to stop", () => mailbox.getDelivery(refusingId)?.delivery.turnId);
+  await writeFile(fakeInterruptFailure, "");
+  await runCauseEffect(agents.stopRoutineRun({ ...ref, runId: refusing.id }));
+  await rm(fakeInterruptFailure);
+  pass(
+    "A provider error cannot leave a stopped run active",
+    fakeEntries().some((entry) => entry.method === "interrupt/rejected" && entry.turnId === refusingTurn) &&
+      runStatus(ref.routineId, refusing.id) === "cancelled" &&
+      activeCards(workerId).length === 0,
+  );
+  await rm(fakeHold);
+  await settled(refusingId, "a late answer after an interrupt failed");
+  pass(
+    "A late provider reply cannot reopen a stopped card or send a report",
+    runStatus(ref.routineId, refusing.id) === "cancelled" &&
+      !(await mainMessages()).some((message) => message.id === routineReportMessageId(refusing.id)),
+  );
+  await writeFile(fakeHold, "");
+  const neighbor = await runCauseEffect(agents.testRoutine(ref));
+  const neighborId = neighbor.deliveryId;
+  assert.ok(neighborId);
+  const neighborTurn = await waitFor("a live neighbor", () => mailbox.getDelivery(neighborId)?.delivery.turnId);
+  const orphan = await runCauseEffect(agents.testRoutine(ref));
+  assert.ok(orphan.deliveryId);
+  await runCauseEffect(mailbox.markStarting(orphan.deliveryId));
+  await runCauseEffect(mailbox.markRunning(orphan.deliveryId, "missing-provider-turn"));
+  await runCauseEffect(agents.stopRoutineRun({ ...ref, runId: orphan.id }));
+  pass(
+    "Stopping an orphan ends its delivery and leaves the live provider turn alone",
+    runStatus(ref.routineId, orphan.id) === "cancelled" &&
+      mailbox.getDelivery(orphan.deliveryId)?.delivery.status === "interrupted" &&
+      mailbox.getDelivery(neighborId)?.delivery.status === "running" &&
+      agents.readTask(agent.id, workerId).activeTurnId === neighborTurn,
+  );
+  await rm(fakeHold);
+  await settled(neighborId, "the live neighbor of an orphan");
 
   const side = await runCauseEffect(agents.startTask({ agentId: agent.id, text: "The project color is amber." }));
   pass(

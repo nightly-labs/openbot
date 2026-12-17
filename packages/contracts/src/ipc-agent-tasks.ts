@@ -291,13 +291,17 @@ export function isArchivedAgentTasksPage(value: unknown): value is ArchivedAgent
 }
 
 export function isAgentTasksSnapshot(value: unknown): value is AgentTasksSnapshot {
-  return (
-    isDynamicRecord(value) &&
-    (value.readOnly === undefined || value.readOnly === true) &&
-    isIdentifier(value.agentId) &&
-    Array.isArray(value.tasks) &&
-    value.tasks.length <= INPUT_LIMITS.agentTasks &&
-    value.tasks.every(isAgentTask) &&
-    isHostAgentTaskLimit(value.limit)
-  );
+  if (
+    !isDynamicRecord(value) ||
+    (value.readOnly !== undefined && value.readOnly !== true) ||
+    !isIdentifier(value.agentId) ||
+    !Array.isArray(value.tasks) ||
+    value.tasks.length > INPUT_LIMITS.agentTasks + INPUT_LIMITS.agentRoutines ||
+    !value.tasks.every(isAgentTask) ||
+    !isHostAgentTaskLimit(value.limit)
+  )
+    return false;
+  if (value.tasks.length <= INPUT_LIMITS.agentTasks) return true;
+  const routines = value.tasks.filter((task) => task.routineId && task.state !== "closed").length;
+  return routines <= INPUT_LIMITS.agentRoutines && value.tasks.length - routines <= INPUT_LIMITS.agentTasks;
 }

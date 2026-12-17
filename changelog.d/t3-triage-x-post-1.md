@@ -7,6 +7,7 @@
   When the last run ends, OpenBot archives the thread if nobody has opened it.
   You can still open it from the card. New routine threads appear in your list when you
   open them. Threads you could see before the update stay visible.
+  You can run routines even with 50 ordinary threads open.
   Each routine keeps its own session across runs. It remembers previous results and
   your replies in its thread. It also gets new messages from the original chat.
   You can take control of a routine's browser tab while other chats use their own tabs.

@@ -1348,6 +1348,9 @@ try {
     await runCauseEffect(agents.runRoutineFromAutomation({ agentId: checker.id, routineId: quietAsk.id, payload: "" })),
   );
   const quietAnswerTurnId = await answerTurn("Quiet ask");
+  await waitFor("the worker to close after a quiet reply", () =>
+    agents.listTasks(checker.id).tasks.some((task) => task.routineId === quietAsk.id && task.state === "closed"),
+  );
   const quietAnswerResult = toolResults(quietAnswerTurnId, "routine_no_update")[0]?.result;
   const answerEvents = (turnId: string) =>
     events.filter(
@@ -1379,9 +1382,11 @@ try {
     workerWhileWaiting?.state,
   );
   const shownAnswerTurnId = await answerTurn("Shown ask");
+  const shownResult = await waitFor("the report event for the late reply", () =>
+    answerEvents(shownAnswerTurnId).find((event) => event.type === "thread-turn-completed"),
+  );
   const shownAnswerResult = toolResults(shownAnswerTurnId, "routine_no_update")[0]?.result;
   const testAnswers = store.database.readTurnAssistantMessages(checker.id, shownAnswerTurnId);
-  const shownResult = answerEvents(shownAnswerTurnId).find((event) => event.type === "thread-turn-completed");
   const shownReports = (await runCauseEffect(agents.readConversation(checker.id))).messages.filter((message) =>
     message.id.startsWith(routineReportMessageId(shown.run.id)),
   );

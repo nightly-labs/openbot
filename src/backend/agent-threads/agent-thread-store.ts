@@ -163,9 +163,10 @@ export class AgentThreadStore {
       this.#database.connection
         .prepare(
           `${SELECT_THREAD} WHERE agent_id = ?
-           ORDER BY archived_at IS NOT NULL, updated_at DESC, thread_id LIMIT ?`,
+           ORDER BY archived_at IS NOT NULL, updated_at DESC, thread_id
+           LIMIT MAX(?, (SELECT COUNT(*) FROM projection_agent_threads WHERE agent_id = ? AND archived_at IS NULL))`,
         )
-        .all(agentId, INPUT_LIMITS.agentTasks),
+        .all(agentId, INPUT_LIMITS.agentTasks, agentId),
     ).map(decodeThread);
   }
 
@@ -217,12 +218,13 @@ export class AgentThreadStore {
     ).map((row) => ({ id: requiredStringColumn(row, "agent_id"), threadId: requiredStringColumn(row, "thread_id") }));
   }
 
-  openTaskIds(agentId: string): string[] {
+  openTaskIds(agentId: string, scope: "all" | "ordinary" | "routine" = "all"): string[] {
+    const filter = scope === "all" ? "" : scope === "routine" ? "AND routine_id IS NOT NULL" : "AND routine_id IS NULL";
     return databaseRows(
       cachedStatement(
         this.#database.connection,
         `SELECT COALESCE(legacy_task_id, thread_id) AS task_id FROM projection_agent_threads
-           WHERE agent_id = ? AND archived_at IS NULL ORDER BY created_at, thread_id`,
+           WHERE agent_id = ? AND archived_at IS NULL ${filter} ORDER BY created_at, thread_id`,
       ).all(agentId),
     ).map((row) => requiredStringColumn(row, "task_id"));
   }

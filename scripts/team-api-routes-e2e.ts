@@ -2603,6 +2603,7 @@ const fakeAgents: TeamApiAgents = {
 };
 
 let longThreadQueue = false;
+let fullThreadList = false;
 let queuedTaskHold: AgentTaskHold | null = null;
 let namingTaskId: string | null = null;
 const openedRoutineThreads = new Set<string>();
@@ -2657,6 +2658,18 @@ const fakeAgentTasks: TeamApiAgentTasks = {
       closedAt: null,
       ...(id === namingTaskId ? { naming: true } : {}),
     });
+    if (fullThreadList)
+      return {
+        agentId,
+        limit: 4,
+        tasks: [
+          ...Array.from({ length: INPUT_LIMITS.agentRoutines }, (_, index) => ({
+            ...task(`worker-${index}`, []),
+            routineId: `routine-${index}`,
+          })),
+          ...Array.from({ length: INPUT_LIMITS.agentTasks }, (_, index) => task(`chat-${index}`, [])),
+        ],
+      };
     const waiting: QueueDelivery = {
       id: "delivery-thread",
       messageId: "message-thread",
@@ -20148,6 +20161,44 @@ try {
         previous.every((task) => field(task, "routineId") === undefined),
       { current, previous },
     );
+    fullThreadList = true;
+    const combined = await threadList(true);
+    assert.ok(isDynamicRecord(combined));
+    const allThreads = list(field(combined, "tasks"));
+    const compatible = await threads(false);
+    fullThreadList = false;
+    const update = optionalTeamEvent({ type: "agent-tasks-changed", snapshot: combined }, { routineCards: true });
+    check(
+      "A full thread list leaves room for routine cards in a response and a change event",
+      allThreads.length === INPUT_LIMITS.agentTasks + INPUT_LIMITS.agentRoutines &&
+        field(combined, "readOnly") === true &&
+        update?.type === "agent-tasks-changed" &&
+        update.snapshot.readOnly === true &&
+        update.snapshot.tasks.length === allThreads.length &&
+        update.snapshot.tasks.filter((task) => task.activeRoutineCards?.length).length === INPUT_LIMITS.agentRoutines &&
+        compatible.length === INPUT_LIMITS.agentTasks &&
+        compatible.every((task, index) => field(task, "id") === `chat-${index}`),
+      { current: allThreads.length, earlier: compatible.length },
+    );
+    const invalidLists = [
+      Array.from({ length: INPUT_LIMITS.agentTasks + 1 }, () => allThreads.at(-1)),
+      Array.from({ length: INPUT_LIMITS.agentRoutines + 1 }, () => allThreads[0]),
+      [...allThreads, allThreads[0]],
+      [...allThreads.slice(0, INPUT_LIMITS.agentTasks), { id: "incomplete" }],
+    ];
+    for (const tasks of invalidLists) {
+      const snapshot = { agentId: json.agentId, limit: 4, tasks };
+      assert.throws(() => teamSideRouteCodec(path)?.response(path, 200, snapshot, { routineCards: true }));
+      assert.throws(() => optionalTeamEvent({ type: "agent-tasks-changed", snapshot }, { routineCards: true }));
+    }
+    assert.throws(() => teamSideRouteCodec(path)?.response(path, 200, combined, { routineCards: false }));
+    assert.throws(() => optionalTeamEvent({ type: "agent-tasks-changed", snapshot: combined }));
+    assert.throws(() =>
+      optionalTeamEvent(
+        { type: "agent-tasks-changed", snapshot: { ...combined, readOnly: "yes" } },
+        { routineCards: true },
+      ),
+    );
     const read = (opening: boolean) =>
       call("POST", feedbackChatPath(AGENT_TASKS_ROUTES.read, opening), {
         token,
@@ -23446,6 +23497,7 @@ try {
       const turn = optionalTeamEvent(byType("routine-thread-turn-completed"), { routineCards: true });
       const current = turn && optionalTeamEventToCurrent(turn);
       return {
+        readOnly: tasks?.type === "agent-tasks-changed" ? tasks.snapshot.readOnly : null,
         routineId: tasks?.type === "agent-tasks-changed" ? tasks.snapshot.tasks[1]?.routineId : null,
         opened: tasks?.type === "agent-tasks-changed" ? tasks.snapshot.tasks[1]?.routineThreadOpened : null,
         run: tasks?.type === "agent-tasks-changed" ? tasks.snapshot.tasks[1]?.activeRoutineCards?.[0]?.runId : null,
@@ -23459,6 +23511,8 @@ try {
       scoped &&
         settled &&
         currentCards.routineId === "routine-ada" &&
+        currentCards.readOnly === undefined &&
+        previousCards.readOnly === undefined &&
         currentCards.opened === false &&
         currentCards.run === "run-ada" &&
         previousCards.run === undefined &&
@@ -23486,14 +23540,25 @@ try {
       [withEvents.seen, withoutEvents.seen, summary(compatibility)],
     );
     accessLevels = { revision: 99, everyone: { "agent-ada": "view" }, roles: [] };
-    const viewOnly = await openRequestsSocket([AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY]);
+    const viewOnly = await openRequestsSocket([
+      AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY,
+      AGENT_TASKS_CAPABILITY,
+      ROUTINE_CARDS_CAPABILITY,
+    ]);
     emitAgentEvent({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_002 });
     const viewOnlyScoped = await viewOnly.barrier(91_002);
     emitAgentEvent({ type: "agent-thread-requests-changed", requests: pushedRequests });
+    emitAgentEvent({ type: "agent-tasks-changed", snapshot: fakeAgentTasks.listTasks("agent-ada") });
     emitAgentEvent({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_003 });
     const viewOnlySettled = viewOnlyScoped && (await viewOnly.barrier(91_003));
     viewOnly.socket.close();
     accessLevels = { revision: 100, everyone: {}, roles: [] };
+    const viewCards = cardEvents(viewOnly.seen);
+    check(
+      "A routine card update keeps the thread list read-only for a viewer",
+      viewOnlySettled && viewCards.routineId === "routine-ada" && viewCards.readOnly === true,
+      viewCards,
+    );
     check(
       "a member who can only view the agent gets no request list event, as the thread requests route refuses that member",
       viewOnlySettled && requestEvents(viewOnly.seen).length === 0,

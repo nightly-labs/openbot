@@ -2708,6 +2708,12 @@ export class TeamApiServer {
           agentAccessRank(this.agentLevel(member, optional.requests.agentId)) < agentAccessRank("chat")
         )
           continue;
+        if (
+          optional.type === "agent-tasks-changed" &&
+          connection.capabilities.has(ROUTINE_CARDS_CAPABILITY) &&
+          this.agentLevel(member, optional.snapshot.agentId) === "view"
+        )
+          optional.snapshot.readOnly = true;
         outgoing = JSON.stringify(
           optional.type === "hidden-agents-changed"
             ? {

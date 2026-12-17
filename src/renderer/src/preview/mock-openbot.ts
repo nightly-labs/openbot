@@ -1100,10 +1100,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
 
   function taskList(agentId: string): AgentTasksSnapshot {
     const list = tasks.get(agentId) ?? [];
+    const open = list.filter((task) => !task.closedAt);
     const archived = list.filter((task) => task.closedAt).sort(newestTaskFirst);
     return {
       agentId,
-      tasks: clone([...list.filter((task) => !task.closedAt), ...archived].slice(0, INPUT_LIMITS.agentTasks)),
+      tasks: clone([...open, ...archived.slice(0, Math.max(0, INPUT_LIMITS.agentTasks - open.length))]),
       limit: agentTaskLimitOf(agentId),
     };
   }

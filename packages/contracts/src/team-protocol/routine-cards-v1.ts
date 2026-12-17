@@ -1,16 +1,19 @@
+import { INPUT_LIMITS } from "../input-limits";
 import { isRoutineReportTarget } from "../ipc-agent-events";
 import {
+  type AgentTask,
   type AgentTasksSnapshot,
   type ArchivedAgentTasksPage,
   isActiveRoutineCard,
+  isAgentTask,
   isAgentTasksSnapshot,
   isArchivedAgentTasksPage,
 } from "../ipc-agent-tasks";
 import { copyJsonValue } from "../json-value";
-import { isDynamicRecord } from "../runtime-values";
+import { type DynamicRecord, isDynamicRecord } from "../runtime-values";
 import { adminRoute, empty, fields, identifier, type OptionalRouteCodec } from "./admin-wire";
 import { AGENT_ARCHIVED_THREADS_ROUTES } from "./agent-archived-threads-v1";
-import { AGENT_TASKS_ROUTES } from "./agent-tasks-v1";
+import { AGENT_TASKS_ROUTES, agentTaskCodec, agentTasksEvent } from "./agent-tasks-v1";
 import type { OptionalTeamEvent } from "./optional-events";
 import { teamRoutePathname } from "./route-pathname";
 import type { TeamProtocolV2Json } from "./webrtc-framing";
@@ -28,13 +31,36 @@ export const ROUTINE_CARDS_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new
   ],
 ]);
 
+function firstThreadPage(source: unknown): DynamicRecord {
+  if (!isDynamicRecord(source) || !Array.isArray(source.tasks)) throw new Error("Invalid routine threads.");
+  if (source.tasks.length <= INPUT_LIMITS.agentTasks) return source;
+  if (source.tasks.length > INPUT_LIMITS.agentTasks + INPUT_LIMITS.agentRoutines)
+    throw new Error("Too many routine threads.");
+  return { ...source, tasks: source.tasks.slice(0, INPUT_LIMITS.agentTasks) };
+}
+
+export function routineCardThreadInput(path: string, value: unknown): DynamicRecord | null {
+  return teamRoutePathname(path) === AGENT_TASKS_ROUTES.list ? firstThreadPage(value) : null;
+}
+
+export function routineCardTaskEvent(value: unknown) {
+  if (!isDynamicRecord(value) || value.type !== "agent-tasks-changed") return agentTasksEvent(value);
+  return agentTasksEvent({ type: value.type, snapshot: firstThreadPage(value.snapshot) });
+}
+
+function additionalThread(raw: unknown): AgentTask {
+  const task = agentTaskCodec(raw);
+  if (!isAgentTask(task)) throw new Error("Invalid routine thread.");
+  return task;
+}
+
 function withRoutineIds<T extends AgentTasksSnapshot | ArchivedAgentTasksPage>(snapshot: T, source: unknown): T {
   if (!isDynamicRecord(source) || !Array.isArray(source.tasks)) throw new Error("Invalid routine threads.");
   const tasks = source.tasks;
-  return {
+  const result = {
     ...snapshot,
-    tasks: snapshot.tasks.map((task, index) => {
-      const raw = tasks[index];
+    tasks: tasks.map((raw, index) => {
+      const task = snapshot.tasks[index] ?? additionalThread(raw);
       if (!isDynamicRecord(raw) || raw.id !== task.id) throw new Error("Invalid routine thread.");
       if (
         raw.routineThreadOpened !== undefined &&
@@ -67,6 +93,13 @@ function withRoutineIds<T extends AgentTasksSnapshot | ArchivedAgentTasksPage>(s
           };
     }),
   };
+  if (tasks.length > INPUT_LIMITS.agentTasks && !isAgentTasksSnapshot(result))
+    throw new Error("Invalid routine thread count.");
+  if ("limit" in result && source.readOnly !== undefined) {
+    if (source.readOnly !== true) throw new Error("Invalid thread access.");
+    result.readOnly = true;
+  }
+  return result;
 }
 
 export function withRoutineCardThreads(
@@ -81,12 +114,7 @@ export function withRoutineCardThreads(
   }
   if (route !== AGENT_TASKS_ROUTES.list) return projected;
   if (!isAgentTasksSnapshot(projected)) throw new Error("Invalid routine threads.");
-  const snapshot = withRoutineIds(projected, source);
-  if (isDynamicRecord(source) && source.readOnly !== undefined) {
-    if (source.readOnly !== true) throw new Error("Invalid thread access.");
-    snapshot.readOnly = true;
-  }
-  return copyJsonValue(snapshot);
+  return copyJsonValue(withRoutineIds(projected, source));
 }
 
 export function withRoutineCardThreadEvent(event: OptionalTeamEvent, source: unknown): OptionalTeamEvent {

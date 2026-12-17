@@ -244,6 +244,10 @@ export class RoutineScheduler implements RoutineDueSource {
     return this.#routines.mainChatRoutineIds(agentId);
   }
 
+  activeRoutineIds(agentId: string): ReadonlySet<string> {
+    return new Set(this.#routines.openRuns(agentId).map((run) => run.routineId));
+  }
+
   hasActiveRuns(queuedRunsWait: (agentId: string) => boolean): boolean {
     for (const agent of this.#hooks.listAgents()) {
       const waits = queuedRunsWait(agent.id);
@@ -524,6 +528,7 @@ export class RoutineScheduler implements RoutineDueSource {
           const interruptedRuns = yield* this.#interruptRunsEffect(
             input.agentId,
             this.#routines.activeRuns(input.agentId, input.routineId),
+            "delete",
           );
           yield* routineStep(() => {
             const activeRuns: RoutineRun[] = [];
@@ -595,7 +600,7 @@ export class RoutineScheduler implements RoutineDueSource {
       this.#routines.activeRuns(input.agentId, input.routineId).filter((run) => run.id === input.runId),
     );
     if (!live.length) return;
-    const stopped = yield* this.#interruptRunsEffect(input.agentId, live);
+    const stopped = yield* this.#interruptRunsEffect(input.agentId, live, "stop");
     yield* routineStep(() => {
       for (const run of stopped) this.#cancelRun(run);
       this.#hooks.emitQueue(input.agentId);
@@ -1235,7 +1240,7 @@ export class RoutineScheduler implements RoutineDueSource {
       if (!thread && !mainChat)
         return yield* new RoutineOperationFailed({
           cause: new RoutineInputError(
-            sourceText("error.backend.threadOpenLimitReached", { count: INPUT_LIMITS.agentTasks }),
+            sourceText("error.backend.threadOpenLimitReached", { count: INPUT_LIMITS.agentRoutines }),
           ),
         });
       if (!waitThread) routineTaskId = thread?.taskId;
@@ -1394,6 +1399,7 @@ export class RoutineScheduler implements RoutineDueSource {
     this: RoutineScheduler,
     agentId: string,
     runs: RoutineRun[],
+    action: "stop" | "delete",
   ) {
     const startingRun = runs.find((run) => {
       if (!run.deliveryId) return false;
@@ -1425,7 +1431,16 @@ export class RoutineScheduler implements RoutineDueSource {
       cancellableRuns.push(run);
       activeTurnIds.add(delivery.turnId);
     }
-    for (const turnId of activeTurnIds) yield* this.#hooks.interrupt(agentId, turnId);
+    for (const turnId of activeTurnIds) {
+      const interrupt = this.#hooks.interrupt(agentId, turnId);
+      if (action === "delete") yield* interrupt;
+      else
+        yield* interrupt.pipe(
+          Effect.catch(() =>
+            Effect.sync(() => logger.warn("The provider did not confirm the routine stop.", { agentId, turnId })),
+          ),
+        );
+    }
     return cancellableRuns;
   });
 

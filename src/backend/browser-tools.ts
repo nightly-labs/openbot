@@ -32,8 +32,9 @@ const requiredString = (max: number) =>
     .refine((value) => value.trim().length > 0);
 const tabId = requiredString(INPUT_LIMITS.identifier);
 const revision = z.number().int().nonnegative();
-const REF_FORMAT = 'Copy the full ref from the element line, for example "2:main:17" with revision 2.';
-const elementRef = identifier.regex(BROWSER_ELEMENT_REF, REF_FORMAT).describe(REF_FORMAT);
+const elementRef = identifier
+  .regex(BROWSER_ELEMENT_REF, 'Copy the full ref from the element line, for example "2:main:17" with revision 2.')
+  .describe("Full ref like 2:main:7");
 const timeout = z.number().int().min(0).max(30_000).optional();
 const image = z.enum(["auto", "always", "never"]).optional();
 const nonBlankString = (max: number) => z.string().max(max).trim().min(1);

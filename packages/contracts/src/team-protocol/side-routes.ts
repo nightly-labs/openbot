@@ -23,7 +23,7 @@ import { optionalRouteCodec } from "./optional-routes";
 import { withAgentTaskPromptMultiSelect, withChannelPromptMultiSelect } from "./prompt-multi-select-v1";
 import { providerManyAccountsRequest, providerManyAccountsResponse } from "./provider-many-accounts-v1";
 import { providerManyAccountsV2Request, providerManyAccountsV2Response } from "./provider-many-accounts-v2";
-import { withRoutineCardThreads } from "./routine-cards-v1";
+import { routineCardThreadInput, withRoutineCardThreads } from "./routine-cards-v1";
 import { isRoutineResultsRoute, routineResultsWhatsAppResponse } from "./routine-results-whatsapp-v1";
 import { isStorageRoute, storageRequest, storageResponse } from "./storage-v1";
 import { withStorageWorkflowFiles } from "./storage-workflow-files-v1";
@@ -158,7 +158,10 @@ export function teamSideRouteCodec(path: string): TeamSideRouteCodec | null {
               ? mcpManySignInsResponse(value)
               : options?.routineResultsWhatsApp && status < 400 && isRoutineResultsRoute(path)
                 ? routineResultsWhatsAppResponse(path, value)
-                : admin.response(status, value);
+                : admin.response(
+                    status,
+                    options?.routineCards && status < 400 ? (routineCardThreadInput(path, value) ?? value) : value,
+                  );
           const withThreads =
             options?.routineCards && status < 400 ? withRoutineCardThreads(path, projected, value) : projected;
           const withBlocks =

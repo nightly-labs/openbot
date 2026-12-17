@@ -1015,6 +1015,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         reportShown: (report) => this.#reportShown(report),
         turnActive: (agentId, threadId) => this.#store.database.readActiveTurnId(agentId, threadId) !== null,
         backgroundWork: (agentId, threadId) => this.#turn.hasThreadBackgroundWork(agentId, threadId),
+        activeRoutineIds: (agentId) => this.#routines.activeRoutineIds(agentId),
         archived: Effect.fn("AgentService.archivedTasks")(function* (
           this: AgentService,
           agentId: string,
@@ -1201,10 +1202,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         interrupt: (agentId, turnId) => {
           const agent = this.#store.get(agentId);
           const threadId = this.#conversation.snapshotWithTurn(agentId, turnId)?.threadId;
-          if (!agent || !threadId || !this.#runningSession(agent, threadId))
+          if (!agent)
             return Effect.fail(
               new RoutineOperationFailed({ cause: new Error(sourceText("error.backend.routineRunNoSession")) }),
             );
+          if (!threadId || !this.#runningSession(agent, threadId)) {
+            if (this.#turn.isCompleting(turnId)) return Effect.void;
+            return this.#settleTurnWithoutProvider(agentId, turnId, threadId ?? undefined).pipe(
+              toRoutineOperationFailed,
+              Effect.asVoid,
+            );
+          }
           const taskThreadId = this.#conversation.isTaskThread(threadId) ? threadId : undefined;
           return this.interrupt(agentId, turnId, taskThreadId).pipe(toRoutineOperationFailed);
         },

@@ -544,9 +544,12 @@ as they merge the run places. A client of an older host shows only "Paused".
 `AgentTasks.routineThread` creates a thread on the first run. The unique index from migration
 54 keeps one thread per routine and agent, including archived threads. A later run opens the
 same thread and updates its title unless a user renamed it. Deleting a routine archives its
-thread. Near the open thread limit, the host can archive other idle routine threads only
-if no member has opened them and they have no user messages, user titles or open requests.
-If no slot is available, the run fails. It never uses the main chat as a spare slot.
+thread. Each agent can have 50 ordinary threads and one separate thread for each of its
+64 routines. A full list of ordinary threads does not block a run. The host can archive
+other idle routine threads only if no member has opened them and they have no user
+messages, user titles or open requests. If all routine slots are in use, the run fails.
+It never uses the main chat as a spare slot. Clients with `routine-cards-v1` can read both
+sets in one list. Earlier clients get up to 50 entries, with room for all ordinary threads.
 Routine turns count against the task limit of the agent.
 Provider limits on concurrent turns still apply.
 
@@ -565,12 +568,15 @@ the host keeps the result in the routine thread. It does not send the result to 
 The host reads the creation, visit and card receipts for a page of threads in one query.
 The optional Team API capability `routine-cards-v1` adds the routine ID and the member's
 `routineThreadOpened` flag to task lists and task events. With view access, the task list
-has `readOnly`. The client skips the queue and request calls that need chat access.
+has `readOnly` in the list response and in each live update. The client skips the
+queue and request calls that need chat access.
 A client hides a thread only when
 the flag is false. This keeps threads from older hosts accessible. The capability also adds
 the report destination to routine completion events and the route
 `/v1/routine-cards/stop`. The host checks chat access and the agent, routine and run IDs.
-A stop on a completed card cannot stop a later run. A request on a card opens the existing
+A stop on a completed card cannot stop a later run. If the provider session is gone, the
+host closes the unfinished delivery. If the provider rejects the interrupt, the host cancels
+the run and suppresses a late report. A request on a card opens the existing
 review screen of the worker thread. Older peers keep their original task and event shapes.
 
 Each side thread has the same Computer Use as the agent's chat when the agent has it on: a
