@@ -9,6 +9,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import { matchingSourceKeys } from "@openbot/i18n";
+import { toast } from "@openbot/ui";
 import type { AgentSettingLinkId, AgentSettingReveal } from "@openbot/ui/features/conversation/agent-setting-links";
 import type { ImageCopies } from "@openbot/ui/features/conversation/ImageLightbox";
 import type { MessageImageFile } from "@openbot/ui/features/conversation/MarkdownMessageText";
@@ -97,6 +98,7 @@ export interface SidePanelsState {
 
 const FILE_PREVIEW_REFRESH_MS = 750;
 const FILE_PREVIEW_REFRESH_BYTES = 8 * 1024 * 1024;
+const FILE_OPENING_TOAST_DELAY_MS = 300;
 
 export function isSidePanelMode(mode: RightPanelMode | undefined): boolean {
   return (
@@ -491,6 +493,30 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     else actionToast.error(message);
   }
 
+  let fileOpeningGeneration: number | undefined;
+  let fileOpeningTimer: ReturnType<typeof setTimeout> | undefined;
+  let fileOpeningToast: string | number | undefined;
+  function stopFileOpening() {
+    clearTimeout(fileOpeningTimer);
+    fileOpeningTimer = undefined;
+    fileOpeningGeneration = undefined;
+    if (fileOpeningToast !== undefined) toast.dismiss(fileOpeningToast);
+    fileOpeningToast = undefined;
+  }
+  function trackFileOpening(name: string, generation: number, opening: Promise<unknown>) {
+    stopFileOpening();
+    fileOpeningGeneration = generation;
+    fileOpeningTimer = setTimeout(() => {
+      fileOpeningTimer = undefined;
+      fileOpeningToast = toast.loading(t("preview.opening", { name }));
+    }, FILE_OPENING_TOAST_DELAY_MS);
+    const settle = () => {
+      if (fileOpeningGeneration === generation) stopFileOpening();
+    };
+    void opening.then(settle, settle);
+  }
+  onCleanup(stopFileOpening);
+
   async function previewAttachment(attachment: AttachmentSummary, place: FileTabPlace = "tab") {
     const ownerAgentId = conversationOwnerId(deps.props);
     if (!ownerAgentId || !canPreviewAttachment(attachment)) return;
@@ -499,7 +525,9 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     const generation = deps.nextFilePreviewGeneration();
     clearFileError(target, threadId);
     try {
-      const preview = await (deps.props.runtime?.previewAttachment?.(attachment) ?? attachmentFilePreview(attachment));
+      const opening = deps.props.runtime?.previewAttachment?.(attachment) ?? attachmentFilePreview(attachment);
+      trackFileOpening(attachment.name, generation, opening);
+      const preview = await opening;
       if (generation !== deps.currentFilePreviewGeneration() || conversationOwnerId(deps.props) !== ownerAgentId)
         return;
       showSidebarFile({ ownerAgentId, threadId, source: { kind: "attachment", attachment }, preview }, place);
@@ -586,38 +614,38 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     const target = { agentId: ownerAgentId, serverId };
     const generation = deps.nextFilePreviewGeneration();
     clearFileError(target, threadId);
-    void conversationRuntime(deps.props)
-      .agent.previewSharedFile({ path })
-      .then(
-        (preview) => {
-          if (
-            !scopeActive() ||
-            generation !== deps.currentFilePreviewGeneration() ||
-            conversationOwnerId(deps.props) !== ownerAgentId
-          ) {
-            releaseFilePreviewPage(preview.pageUrl);
-            return;
-          }
-          showSidebarFile({ ownerAgentId, threadId, source: { kind: "shared", path }, preview }, place);
-        },
-        (error) => {
+    const opening = conversationRuntime(deps.props).agent.previewSharedFile({ path });
+    trackFileOpening(linkedFileName(path), generation, opening);
+    void opening.then(
+      (preview) => {
+        if (
+          !scopeActive() ||
+          generation !== deps.currentFilePreviewGeneration() ||
+          conversationOwnerId(deps.props) !== ownerAgentId
+        ) {
+          releaseFilePreviewPage(preview.pageUrl);
+          return;
+        }
+        showSidebarFile({ ownerAgentId, threadId, source: { kind: "shared", path }, preview }, place);
+      },
+      (error) => {
+        if (!scopeActive() || generation !== deps.currentFilePreviewGeneration()) return;
+        const showError = () => {
           if (!scopeActive() || generation !== deps.currentFilePreviewGeneration()) return;
-          const showError = () => {
-            if (!scopeActive() || generation !== deps.currentFilePreviewGeneration()) return;
-            if (fallback) {
-              if (conversationOwnerId(deps.props) === ownerAgentId) openFileFromThread(threadId, fallback);
-            } else {
-              showFileError(filePreviewError(error, path), target, threadId);
-              fileTabReadFailed(place);
-            }
-          };
-          if (serverId !== "local" || deps.props.runtime) {
-            showError();
-            return;
+          if (fallback) {
+            if (conversationOwnerId(deps.props) === ownerAgentId) openFileFromThread(threadId, fallback);
+          } else {
+            showFileError(filePreviewError(error, path), target, threadId);
+            fileTabReadFailed(place);
           }
-          void conversationRuntime(deps.props).agent.openSharedFile({ path, action: "reveal" }).catch(showError);
-        },
-      );
+        };
+        if (serverId !== "local" || deps.props.runtime) {
+          showError();
+          return;
+        }
+        void conversationRuntime(deps.props).agent.openSharedFile({ path, action: "reveal" }).catch(showError);
+      },
+    );
   }
 
   function openWorkspaceFile(
@@ -644,7 +672,8 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
       conversationOwnerId(deps.props) === ownerAgentId;
     const agent = conversationRuntime(deps.props).agent;
     clearFileError(target, threadId);
-    void agent.previewWorkspaceFile({ agentId, path, ...(lookup.exactPath ? { exactPath: true } : {}) }).then(
+    const reading = agent.previewWorkspaceFile({ agentId, path, ...(lookup.exactPath ? { exactPath: true } : {}) });
+    const opening = reading.then(
       (preview) => {
         if (!current()) {
           releaseFilePreviewPage(preview.pageUrl);
@@ -676,6 +705,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
           },
         ),
     );
+    trackFileOpening(linkedFileName(path), generation, opening);
   }
 
   function openThreadFile(kind: "shared" | "workspace", agentId: string | undefined, path: string, asWritten?: string) {
@@ -1026,8 +1056,12 @@ export function filePreviewKey(source: SidebarFilePreview["source"]): string {
   return `${source.kind}\u0000${source.agentId}\u0000${source.path}`;
 }
 
+function linkedFileName(path: string): string {
+  return decodedPath(path).replaceAll("\\", "/").split("/").pop() || t("attachment.error.fileFallback");
+}
+
 function filePreviewError(error: unknown, path: string): string {
-  const name = decodedPath(path).replaceAll("\\", "/").split("/").pop() || t("attachment.error.fileFallback");
+  const name = linkedFileName(path);
   if (error instanceof Error && /\bENOENT\b/u.test(error.message)) {
     return t("attachment.error.fileNotFound", { name });
   }

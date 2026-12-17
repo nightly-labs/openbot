@@ -25,6 +25,8 @@ export const messages = {
   "preview.unsupported.openExternally": "เปิดในแอปอื่น",
   "preview.tooLarge.title": "ไฟล์ใหญ่เกินกว่าจะแสดงตัวอย่าง",
   "preview.tooLarge.description": "ตัวอย่างแสดงได้สูงสุด 100 MB คุณเปิดไฟล์นี้ได้ในแอปพลิเคชันเริ่มต้น",
+  "preview.tooLarge.pageDescription": "หน้า HTML แสดงที่นี่ได้สูงสุด {megabytes} MB เปิดไฟล์นอก OpenBot เพื่อดู",
+  "preview.opening": "กำลังเปิด {name}…",
   "preview.spreadsheet.readFailed": "อ่านสเปรดชีตนี้ไม่ได้",
   "preview.spreadsheet.tooLarge": "สเปรดชีตนี้ใหญ่เกินกว่าจะแสดงตัวอย่าง เปิดหรือดาวน์โหลดไฟล์เพื่อดูทั้งหมด",
   "preview.spreadsheet.truncated": "ตัวอย่างแสดงเฉพาะ {rows} แถวและ {columns} คอลัมน์แรก",

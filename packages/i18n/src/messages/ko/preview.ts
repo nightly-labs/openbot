@@ -25,6 +25,9 @@ export const messages = {
   "preview.unsupported.openExternally": "외부 앱에서 열기",
   "preview.tooLarge.title": "파일이 너무 커서 미리 볼 수 없음",
   "preview.tooLarge.description": "미리 보기는 100MB까지 가능해요. 이 파일은 기본 앱에서 열 수 있어요.",
+  "preview.tooLarge.pageDescription":
+    "HTML 페이지는 여기에서 {megabytes}MB까지 보여요. 파일을 보려면 OpenBot 밖에서 열어 주세요.",
+  "preview.opening": "{name} 여는 중…",
   "preview.spreadsheet.readFailed": "이 스프레드시트를 읽을 수 없어요.",
   "preview.spreadsheet.tooLarge":
     "이 스프레드시트는 너무 커서 미리 볼 수 없어요. 전체를 보려면 파일을 열거나 다운로드하세요.",
