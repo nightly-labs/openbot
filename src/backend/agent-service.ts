@@ -602,6 +602,7 @@ export interface AgentServiceOptions {
   agentFolders?: (() => AgentFolderGrants | null) | undefined;
   clientBrowser?: ClientBrowser | null;
   clientComputer?: ClientComputer | null;
+  sentFromThisApp?: (sender: ConversationMessageSender) => boolean;
   crm?: (() => CrmHandle | null) | undefined;
   crmAgentVisibleToMembers?: ((agentId: string) => boolean) | undefined;
   email?: (() => AgentEmail | null) | undefined;
@@ -808,6 +809,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #liveVoiceRelayed = new Map<string, LiveVoiceRelayed>();
   readonly #fromChrome = new Set<string>();
   readonly #clientComputer: ClientComputer | null;
+  readonly #sentFromThisApp: (sender: ConversationMessageSender) => boolean;
+  readonly #typedHere = new Set<string>();
   readonly #closedQuestionNotes = new Map<string, { threadId: string; titles: readonly string[] }>();
   readonly #queue: QueueControls;
   readonly #attachments: AttachmentGateway;
@@ -851,6 +854,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   constructor(options: AgentServiceOptions) {
     super();
     this.#clientComputer = options.clientComputer ?? null;
+    this.#sentFromThisApp = options.sentFromThisApp ?? (() => false);
     this.#mcpAgentAccess = options.mcpAgentAccess;
     this.#sharedInstructions = options.sharedInstructions;
     this.#usageReportWorkerPath = options.usageReportWorkerPath ?? null;
@@ -2617,6 +2621,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ...(options.clientBrowser === undefined ? {} : { clientBrowser: options.clientBrowser }),
       ...(options.clientComputer === undefined ? {} : { clientComputer: options.clientComputer }),
       fromChrome: (deliveryId) => this.#fromChrome.has(deliveryId),
+      typedHere: (deliveryId) => this.#typedHere.has(deliveryId),
       ...(options.crm === undefined ? {} : { crm: options.crm }),
       ...(options.email === undefined ? {} : { email: options.email }),
       ...(options.emailLinks === undefined ? {} : { emailLinks: options.emailLinks }),
@@ -8445,6 +8450,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#attention.noteClosedQuestions(agentId, note.threadId, note.titles);
   }
 
+  #noteTypedHere(deliveryId: string): void {
+    this.#typedHere.add(deliveryId);
+    for (const oldest of this.#typedHere) {
+      if (this.#typedHere.size <= FROM_CHROME_LIMIT) break;
+      this.#typedHere.delete(oldest);
+    }
+  }
+
   #noteFromChrome(deliveryIds: readonly string[]): void {
     for (const deliveryId of deliveryIds) this.#fromChrome.add(deliveryId);
     for (const deliveryId of this.#fromChrome) {
@@ -8561,6 +8574,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         operation: "send message",
         cause: new Error(sourceText("error.agent.queuedMessageCreateFailed")),
       });
+    if (sender && !("agentId" in sender) && this.#sentFromThisApp(sender)) this.#noteTypedHere(delivery.delivery.id);
     if (relayed) {
       this.#liveVoiceRelayed.set(delivery.delivery.id, relayed);
       for (const deliveryId of this.#liveVoiceRelayed.keys()) {

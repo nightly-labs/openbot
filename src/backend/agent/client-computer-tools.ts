@@ -50,6 +50,9 @@ const SHARING_STEPS =
 
 const NOT_SHARED = `The person who sent this message does not share a computer with this server now. Tell the person: ${SHARING_STEPS} Do not try another way to reach their computer.`;
 
+const TYPED_HERE =
+  "The person typed this message in OpenBot on the computer that runs you, so you already run on their computer. Use your own shell, files and browser for it. They do not need to share this computer.";
+
 const NO_SHARING_MEMBER = `No shared computer applies to this message: it did not come from one person who uses this server from another computer or a phone. When the person typed it in OpenBot on the computer that runs you, you already run on their computer: use your own shell, files and browser. Otherwise tell the person: ${SHARING_STEPS} Then they send the request to you again. Do not try another way to reach their computer.`;
 
 const FAILURES: Record<ClientComputerFailureCode, string> = {
@@ -230,9 +233,11 @@ export const runUserComputerTool = Effect.fn("runUserComputerTool")(function* (
   requesters: readonly string[],
   agent: { id: string; name: string },
   args: unknown,
+  typedHere = false,
 ) {
   const memberId = computerRequester(requesters);
   const computers = computer && memberId ? computer.computers(memberId) : [];
+  if (typedHere && computers.length === 0) return failure(TYPED_HERE);
   if (!memberId) return failure(NO_SHARING_MEMBER);
   if (!computer || computers.length === 0) return failure(NOT_SHARED);
   if (isRecord(args) && args.action === "list_machines")
