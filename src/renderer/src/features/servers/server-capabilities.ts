@@ -155,6 +155,7 @@ export function serverSupportsCapability(
       capability === "agent-hidden-v1" ||
       capability === "agent-hidden-work" ||
       capability === "agent-tasks-v1" ||
+      capability === "approval-request-scope-v1" ||
       capability === "agent-threads-v1" ||
       capability === "agent-thread-reads-v1" ||
       capability === "agent-thread-branches-v1" ||

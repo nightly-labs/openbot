@@ -584,6 +584,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.approval.report.send": "Send to the OpenBot team",
   "mobile.chat.approval.report.phoneAdds": "This phone adds to the report:",
   "mobile.chat.approval.allow": "Allow",
+  "mobile.chat.approval.allowForRequest": "Allow for this request",
   "mobile.chat.approval.deny": "Deny",
   "mobile.chat.approval.reconnect": "Connect to {server} to answer this request.",
   "mobile.chat.approval.sendFailed": "Could not send your decision. Try again.",

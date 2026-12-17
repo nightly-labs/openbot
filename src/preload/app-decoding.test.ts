@@ -40,6 +40,7 @@ import {
   decodeMobileConnectTicket,
   decodeNotificationOpenedEvent,
   decodeNotificationPreference,
+  decodePendingEmailLink,
   decodePendingMarketplaceListing,
   decodeProviderDetectionSettings,
   decodeSentMessageStats,
@@ -783,6 +784,28 @@ describe("pending Marketplace listing", () => {
     ["an id that is not text", { kind: "agent", id: 42 }],
   ])("refuses %s", (_name, value) => {
     expect(decodePendingMarketplaceListing(value)).toBeNull();
+  });
+});
+
+describe("pending email link", () => {
+  const link = { serverId: AGENT_ID, accountId: "mailbox-1", messageId: "<order-42@acme.test>" };
+
+  it("keeps a link and drops a field main did not name", () => {
+    expect(decodePendingEmailLink(link)).toEqual(link);
+    expect(decodePendingEmailLink({ ...link, open: true })).toEqual(link);
+  });
+
+  it.each([
+    ["no link", null],
+    ["a link as text", "openbot://email/server/mailbox?message=order-42%40acme.test"],
+    ["a server id with a path", { ...link, serverId: "../account" }],
+    ["a mailbox id with a slash", { ...link, accountId: "mailbox/1" }],
+    ["a message id without angle brackets", { ...link, messageId: "order-42@acme.test" }],
+    ["a message id with a space", { ...link, messageId: "<order 42@acme.test>" }],
+    ["a message id over 998 characters", { ...link, messageId: `<${"a".repeat(999)}>` }],
+    ["a mailbox id that is not text", { ...link, accountId: 42 }],
+  ])("refuses %s", (_name, value) => {
+    expect(decodePendingEmailLink(value)).toBeNull();
   });
 });
 

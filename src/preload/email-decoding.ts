@@ -6,6 +6,8 @@ import {
   isEmailEnhanceResult,
   isEmailInlinePicture,
   isEmailListPage,
+  isEmailLocateResult,
+  isEmailMessageLinkResult,
   isEmailOverview,
   isEmailPictureData,
   isEmailPictureResult,
@@ -39,6 +41,8 @@ export const decodeEmailSaveResult = guardedDecoder(isEmailSaveResult, "email sa
 export const decodeEmailPictureResult = guardedDecoder(isEmailPictureResult, "email picture response");
 export const decodeEmailPictureData = guardedDecoder(isEmailPictureData, "email picture data response");
 export const decodeEmailSuggestResult = guardedDecoder(isEmailSuggestResult, "email reply suggestions response");
+export const decodeEmailMessageLinkResult = guardedDecoder(isEmailMessageLinkResult, "email link response");
+export const decodeEmailLocateResult = guardedDecoder(isEmailLocateResult, "email locate response");
 export const decodeEmailAttachmentSaved = guardedDecoder(isBoolean, "email attachment save response");
 export const decodeEmailInlinePicture = guardedDecoder(isEmailInlinePicture, "email inline picture response");
 export const decodeEmailDraftResult = guardedDecoder(isEmailDraftResult, "email draft response");

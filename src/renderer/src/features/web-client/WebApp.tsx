@@ -1,5 +1,6 @@
 import { agentTemplateIdFromWebAppSearch, WEB_APP_AGENT_TEMPLATE_PARAM } from "@openbot/contracts/agent-template-links";
 import { companySignInErrorKey, WEB_APP_COMPANY_SIGN_IN_ERROR_PARAM } from "@openbot/contracts/company-sign-in";
+import { type EmailLink, emailLinkFromWebAppSearch, withoutEmailLinkParams } from "@openbot/contracts/email-links";
 import { type FirstTouch, readFirstTouch } from "@openbot/contracts/first-touch";
 import { inviteUrlFromWebAppSearch, WEB_APP_INVITE_FIELDS } from "@openbot/contracts/invite-links";
 import { type AppVariant, type CentralAuthState, type CentralAuthUser, isAvatarColor } from "@openbot/contracts/ipc";
@@ -173,6 +174,14 @@ function takeMarketplaceLink(): MarketplaceListingLink | null {
   return link;
 }
 
+function takeEmailLink(): EmailLink | null {
+  const url = new URL(window.location.href);
+  const link = emailLinkFromWebAppSearch(url.search);
+  const cleared = withoutEmailLinkParams(url);
+  if (cleared.href !== url.href) window.history.replaceState(window.history.state, "", cleared);
+  return link;
+}
+
 type BillingReturn = DesktopAnalyticsProperties<"billing_return_viewed">;
 
 function takeBillingReturn(): BillingReturn | null {
@@ -243,6 +252,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
   const [inviteUrl, setInviteUrl] = createSignal(takeInviteLink());
   const [pluginSlug, setPluginSlug] = createSignal(takePluginLink());
   const [marketplaceListing, setMarketplaceListing] = createSignal(takeMarketplaceLink());
+  const [emailLink, setEmailLink] = createSignal(takeEmailLink());
   const [startLink, setStartLink] = createSignal(takeStartLink());
   const extensionConnect = takeExtensionConnect();
   createEffect(
@@ -266,6 +276,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
     inviteUrl() !== null ||
     pluginSlug() !== null ||
     marketplaceListing() !== null ||
+    emailLink() !== null ||
     startLink() !== null ||
     extensionConnect !== null ||
     initialBillingReturn !== null ||
@@ -732,6 +743,8 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                         onPluginSlugConsumed={() => setPluginSlug(null)}
                         marketplaceListing={marketplaceListing()}
                         onMarketplaceListingConsumed={() => setMarketplaceListing(null)}
+                        emailLink={emailLink()}
+                        onEmailLinkConsumed={() => setEmailLink(null)}
                         start={startLink()}
                         onStartConsumed={() => setStartLink(null)}
                         billingReturn={billingReturn()}

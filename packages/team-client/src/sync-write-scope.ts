@@ -71,7 +71,7 @@ import { CUSTOM_WIDGETS_ROUTES } from "@openbot/contracts/team-protocol/custom-w
 import { DASHBOARD_PAGES_ROUTES } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import { DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { DISCORD_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/discord-access-v1";
-import { EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
+import { EMAIL_LINK_ROUTES, EMAIL_ROUTES } from "@openbot/contracts/team-protocol/email-v1";
 import { EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
 import { FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { GEMINI_LIVE_VOICE_ROUTES } from "@openbot/contracts/team-protocol/gemini-live-voice-v1";
@@ -344,6 +344,8 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   EMAIL_ROUTES.overview,
   EMAIL_ROUTES.list,
   EMAIL_ROUTES.thread,
+  EMAIL_LINK_ROUTES.messageLink,
+  EMAIL_LINK_ROUTES.locate,
   PROVIDER_ACCOUNTS_ROUTES.list,
   PROVIDER_ACCOUNTS_ROUTES.usage,
   PROVIDER_ACCOUNTS_ROUTES.signInStatus,

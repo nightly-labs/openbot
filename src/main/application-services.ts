@@ -11,6 +11,7 @@ import { avatarHeadColor } from "@openbot/brand/bloub-avatar";
 import type { HostLiveActivityResult } from "@openbot/contracts/account-live";
 import { isKeyOnlyProvider, isManagedRuntimeProvider } from "@openbot/contracts/agent-providers";
 import { leadingAddress } from "@openbot/contracts/chat-tag-references";
+import { emailLinkWebOrigin } from "@openbot/contracts/email-links";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { selfHostedApiOrigin } from "@openbot/contracts/invite-links";
 import type {
@@ -2932,6 +2933,10 @@ export async function createApplicationServices({
     clientComputer,
     crm: () => crmHandle,
     email: () => emailHandle,
+    emailLinks: () => {
+      const serverId = teamStore.getIdentity()?.serverId;
+      return serverId ? { serverId, webOrigin: emailLinkWebOrigin(new URL(centralAuthApiUrl()).origin) } : null;
+    },
     crmAgentVisibleToMembers: (agentId) => host.agentVisibleToMembers(agentId),
     personCanAdminister: (personId) => host.personCanAdminister(personId),
     mcpServerOwners: {

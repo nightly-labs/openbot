@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { parseEmailLink } from "@openbot/contracts/email-links";
 import type {
   ConversationSnapshot,
   EmailAccount,
@@ -439,6 +440,12 @@ const mail: AgentEmail = {
     const file = stored?.message.attachments.find((entry) => entry.part === input.part);
     return bytes && file ? Effect.succeed({ name: file.name, type: file.type, bytes }) : Effect.fail(missing());
   },
+  messageLink: (input) => {
+    const stored = findStored(input.accountId, input.ref);
+    return stored
+      ? Effect.succeed({ messageId: `<${stored.threadId}.${stored.ref.uid}@acme.test>` })
+      : Effect.fail(missing());
+  },
   sendsWithoutAsking: (agentId) => Effect.sync(() => sendsWithoutAsking.has(agentId)),
   setSendsWithoutAsking: (agentId, allowed) =>
     Effect.sync(() => {
@@ -447,7 +454,12 @@ const mail: AgentEmail = {
     }),
 };
 
-const tools = new AgentEmailTools(() => mail);
+const LINK_SERVER = "server-e2e-1";
+const tools = new AgentEmailTools(
+  () => mail,
+  () => ({ serverId: LINK_SERVER, webOrigin: "https://openbot.run" }),
+);
+const toolsWithoutLinks = new AgentEmailTools(() => mail);
 const workspace = await mkdtemp(join(tmpdir(), "email-agent-tools-"));
 const context = {
   workspacePath: () => workspace,
@@ -799,6 +811,39 @@ try {
     assert.ok(result.text.includes("email_find"), result.text);
     return result.text;
   });
+
+  await step(
+    "email_read gives each conversation a web link that names this server, the mailbox and the message",
+    async () => {
+      const result = await call("email_read", { ids: [orderId] });
+      assert.ok(result.ok, result.text);
+      const answer = z
+        .object({ note: z.string(), conversations: z.array(z.object({ id: z.string(), link: z.string() })) })
+        .parse(result.json);
+      assert.ok(answer.note.includes("Markdown link"), answer.note);
+      const entry = answer.conversations[0];
+      assert.ok(entry);
+      assert.ok(entry.link.startsWith("https://openbot.run/app?"), entry.link);
+      const parsed = parseEmailLink(entry.link);
+      assert.ok(parsed, entry.link);
+      assert.equal(parsed.serverId, LINK_SERVER);
+      assert.equal(parsed.accountId, SUPPORT.id);
+      assert.match(parsed.messageId, new RegExp(`^<${LONG_THREAD}\\.\\d+@acme\\.test>$`, "u"));
+      const listed = found(
+        JSON.parse(textOf(await Effect.runPromise(toolsWithoutLinks.handle("email_find", {}, context)))),
+      );
+      const firstId = listed.threads[0]?.id;
+      assert.ok(firstId);
+      const noServer = await Effect.runPromise(toolsWithoutLinks.handle("email_read", { ids: [firstId] }, context));
+      const plain = z
+        .object({ note: z.string(), conversations: z.array(z.object({ link: z.string().optional() })) })
+        .parse(JSON.parse(textOf(noServer)));
+      assert.ok(noServer.success);
+      assert.ok(!plain.note.includes("Markdown link"), plain.note);
+      assert.equal(plain.conversations[0]?.link, undefined);
+      return { link: entry.link };
+    },
+  );
 
   await step("email_update tags, marks read and archives, and the id still works after the move", async () => {
     const tagged = await call("email_update", { ids: [orderId], action: "tag", tag: "vip" });

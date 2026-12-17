@@ -25,6 +25,7 @@ export const messages = {
   "prompt.approval.agentWorkspace": "Ajanın çalışma alanı",
   "prompt.approval.allow": "Kabul et",
   "prompt.approval.alwaysAllow": "Hep kabul et",
+  "prompt.approval.allowForRequest": "Bu istekte izin ver",
   "prompt.approval.deny": "Geri çevir",
   "prompt.approval.cut":
     "Bu kart isteğin yalnızca başını gösterdiği için yalnızca Reddet sunuyor. İzin ver yakında görünmezse sunucudaki OpenBot'u güncelleyin.",

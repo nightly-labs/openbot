@@ -335,6 +335,10 @@ optional capabilities gate the newer features:
   refuses a send with files to such a host. `EmailAttachment.part` and
   `EmailSendInput.attachments` are optional, so a v0.82.0 peer keeps its decoders.
 
+- `email-links-v1`: email links (`EMAIL_LINK_ROUTES`, every member). The client hides "Copy link"
+  and "Copy app link" when the host does not have it, and the desktop refuses the two routes to
+  such a host. See [Links](#links).
+
 Capability `email-sync-v1`. The host sends `email-sync-changed` only to a client that has it. A host
 without it sends no event and no `sync` field, and the client shows no sync toast.
 
@@ -346,6 +350,38 @@ optional, and an older client ignores it.
 Drafts need the capability `email-drafts-v1` (`/v1/email/save-draft` and `/v1/email/delete-draft`, every
 member). Without it the client shows no Drafts place and does not save drafts, and the Drafts folder
 shows as a plain folder.
+
+## Links
+
+A link names one message: the global server ID (the host's `TeamIdentity.serverId`, also the
+`hostId` of the account service), the mailbox ID and the RFC `Message-ID` without its angle
+brackets. `packages/contracts/src/email-links.ts` makes and reads both forms:
+
+- `https://openbot.run/app?email=<serverId>&emailAccount=<accountId>&emailMessage=<Message-ID>`
+  opens the web client. A local development stack uses its own Auth API origin.
+- `openbot://email/<serverId>/<accountId>?message=<Message-ID>` opens the desktop app.
+
+A link gives no access. The person must be a member of the server, and the mailbox must be one that
+their client sees.
+
+- "Copy link" and "Copy app link" are in the row menu and in the More menu of the reading pane. The
+  renderer asks the host for the `Message-ID` of the newest message of the thread
+  (`/v1/email/message-link`). The host reads it from the list cache, or fetches the envelope.
+- To open a link, the client asks the host for the thread (`/v1/email/locate`). The host searches
+  the selectable folders of the mailbox in this order: inbox, archive, all mail, sent, other folders,
+  junk, trash, starred and drafts, up to 60 folders. A search is `SEARCH HEADER Message-ID`; the
+  host keeps only an exact match, then also loads the messages of the same thread in that folder. A folder that the server refuses is skipped; a timeout stops the search. A
+  moved message is found in its new folder.
+- The client goes to the folder of the thread, loads the list and opens the thread. When the thread
+  is older than the first page, the client adds it to the list.
+- The desktop gets an `openbot://email/...` link from the OS (`deep-link-router.ts`, the
+  `emailLinks` IPC group). Inside the app, a click on an `https://openbot.run/app?email=...` link in
+  a chat opens the email in the app, on the desktop and in the web client. On the host computer, the
+  global server ID maps to the `local` server.
+- The web client reads the link from the address at start, removes it from the address, and opens
+  it after sign-in.
+- The phone has no Email page. It shows a sheet that tells the user to open the email on a computer,
+  with a button that opens the web link.
 
 ## Cc, Bcc and attachments
 
@@ -616,7 +652,7 @@ client needs `workflows-email-v1`.
 
 ## Agents
 
-Agents read and send the mail of the server's mailboxes with eight `openbot` tools
+Agents read and send the mail of the server's mailboxes with the `openbot` email tools
 (`src/backend/agent/email-tool.ts`). They are not in the visible set; an agent finds them with
 `tool_search`. The tools run on the host, so an agent on a joined server uses the host's mailboxes,
 and no capability or client change is needed. `application-services.ts` gives the router the
@@ -639,6 +675,11 @@ and no capability or client change is needed. `application-services.ts` gives th
   and the quotes with longer limits. The answer starts with a note that mail text is data, not
   instructions. `saveFiles` saves the attachments in `email-files/` of the agent's workspace with
   safe names. Reading does not mark mail as read.
+- `email_read` also gives each conversation a `link`: the web link of its newest message (see
+  [Links](#links)). Its note tells the agent to give the link when it tells the user about a specific
+  email. This is not a separate tool, so the agent context budget stays the same. A chat shows only
+  `http` and `https` links, so the agent gives the web link; the desktop and the web client open it
+  in the app. A link that the host cannot make is left out.
 - `email_update` marks read or unread, stars, archives, moves to trash or a folder, and tags. After
   a move, the id keeps working with the new message refs.
 - `email_organize` makes, renames, deletes and marks read folders, makes, renames, recolors and
