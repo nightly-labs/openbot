@@ -269,19 +269,49 @@ export class AgentTasks implements TaskLanes {
     return task;
   }
 
-  routineThread(agentId: string, routineId: string, routineName: string): AgentThreadRecord | null {
-    const existing = this.#store.threadForRoutine(agentId, routineId);
+  readonly routineThread = Effect.fn("AgentTasks.routineThread")(function* (
+    this: AgentTasks,
+    agentId: string,
+    routineId: string,
+    routineName: string,
+  ): Effect.fn.Return<AgentThreadRecord, Error> {
+    const placed = yield* Effect.try({
+      try: () => this.#placeRoutineThread(agentId, routineId, routineName),
+      catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+    });
+    if (placed.archived.length > 0) yield* this.#hooks.archived(agentId, placed.archived);
+    return placed.thread;
+  });
+
+  #placeRoutineThread(
+    agentId: string,
+    routineId: string,
+    routineName: string,
+  ): { thread: AgentThreadRecord; archived: AgentThreadRecord[] } {
     const title = taskTitle(routineName);
-    if (existing) {
-      const opened = this.#openWithRoom(agentId, existing);
-      return opened ? this.#followRoutineName(opened, title) : null;
+    const existing = this.#store.threadForRoutine(agentId, routineId);
+    if (existing && existing.closedAt === null) {
+      this.#conversation.registerTaskThread(agentId, existing.threadId);
+      return { thread: this.#followRoutineName(existing, title), archived: [] };
     }
-    if (this.#store.openTaskIds(agentId).length >= INPUT_LIMITS.agentTasks) return null;
-    if (!title) return null;
-    const task = this.#store.create({ agentId, origin: "agent", title, titleSource: "agent", routineId });
+    const archived = this.#idleRoutineThreadsToFreeAPlace(agentId);
+    if (this.#store.openTaskIds(agentId).length - archived.length >= INPUT_LIMITS.agentTasks)
+      throw new AgentThreadLimitError();
+    for (const task of archived) this.#closeQuietly(task);
+    if (existing) {
+      this.reopen(existing);
+      return { thread: this.#followRoutineName(this.#store.task(existing.taskId) ?? existing, title), archived };
+    }
+    const task = this.#store.create({
+      agentId,
+      origin: "agent",
+      title: title || routineId,
+      titleSource: "agent",
+      routineId,
+    });
     this.#conversation.registerTaskThread(agentId, task.threadId);
     this.changed(agentId);
-    return task;
+    return { thread: task, archived };
   }
 
   workflowThreadOf(agentId: string, workflowId: string): AgentThreadRecord | null {
@@ -318,16 +348,35 @@ export class AgentTasks implements TaskLanes {
   });
 
   #idleWorkflowThreadsToFreeAPlace(agentId: string): AgentThreadRecord[] {
+    return this.#idleThreadsToFreeAPlace(agentId, (task) => task.workflowId !== null);
+  }
+
+  #idleRoutineThreadsToFreeAPlace(agentId: string): AgentThreadRecord[] {
+    return this.#idleThreadsToFreeAPlace(
+      agentId,
+      (task) => task.routineId !== null,
+      (idle) => {
+        const userWritten = this.#store.threadIdsWithUserMessages(idle.map((task) => task.threadId));
+        return idle.filter((task) => !userWritten.has(task.threadId));
+      },
+    );
+  }
+
+  #idleThreadsToFreeAPlace(
+    agentId: string,
+    ofKind: (task: AgentThreadRecord) => boolean,
+    archivable: (idle: AgentThreadRecord[]) => AgentThreadRecord[] = (idle) => idle,
+  ): AgentThreadRecord[] {
     const open = this.#store.openTaskIds(agentId).flatMap((taskId) => this.#store.task(taskId) ?? []);
     const placesToFree = open.length + 1 - INPUT_LIMITS.agentTasks;
     if (placesToFree <= 0) return [];
-    return open
-      .filter(
-        (task) =>
-          task.workflowId !== null &&
-          this.#finished(task) &&
-          this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0,
-      )
+    const idle = open.filter(
+      (task) =>
+        ofKind(task) &&
+        this.#finished(task) &&
+        this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0,
+    );
+    return archivable(idle)
       .sort((left, right) => left.updatedAt.localeCompare(right.updatedAt))
       .slice(0, placesToFree);
   }

@@ -105,7 +105,11 @@ export interface RoutineHooks {
   excludedAgents(): ReadonlySet<string>;
   isRunning(): boolean;
   usageLimited(agentId: string): boolean;
-  routineThread(agentId: string, routineId: string, routineName: string): { taskId: string; threadId: string } | null;
+  routineThread(
+    agentId: string,
+    routineId: string,
+    routineName: string,
+  ): Effect.Effect<{ taskId: string; threadId: string }, Error>;
   waitThread(agentId: string, taskId: string): { taskId: string; threadId: string } | null;
   queueHold(agentId: string, taskId: string | null): string | null;
   routineDeleted(agentId: string, routineId: string): Effect.Effect<void>;
@@ -1181,12 +1185,17 @@ export class RoutineScheduler implements RoutineDueSource {
     const agent = yield* this.#store.getOrCreate(run.agentId).pipe(toRoutineOperationFailed);
     return yield* Effect.gen({ self: this }, function* () {
       yield* routineStep(validateRecipient);
-      const thread = yield* routineStep(() => {
+      const waitThread = yield* routineStep(() => {
         const waitTaskId = waitId ? this.#waits.sideThreadOfWait(agent.id, waitId) : null;
-        const waitThread = waitTaskId ? this.#hooks.waitThread(agent.id, waitTaskId) : null;
-        if (waitThread) return waitThread;
-        return record?.runIn === "thread" ? this.#hooks.routineThread(agent.id, run.routineId, run.routineName) : null;
+        return waitTaskId ? this.#hooks.waitThread(agent.id, waitTaskId) : null;
       });
+      const thread =
+        waitThread ??
+        (record?.runIn === "thread"
+          ? yield* this.#hooks
+              .routineThread(agent.id, run.routineId, run.routineName)
+              .pipe(Effect.mapError((cause) => new RoutineOperationFailed({ cause })))
+          : null);
       const receipt = yield* this.#mailbox
         .enqueue({
           ...(thread ? { taskId: thread.taskId } : {}),

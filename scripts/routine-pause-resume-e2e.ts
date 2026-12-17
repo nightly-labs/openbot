@@ -96,7 +96,7 @@ async function openFixture(root: string): Promise<Fixture> {
         excludedAgents: () => new Set(),
         isRunning: () => false,
         usageLimited: () => false,
-        routineThread: () => null,
+        routineThread: () => Effect.fail(new Error("This test runs no routine in its own thread.")),
         waitThread: () => null,
         queueHold: () => null,
         routineDeleted: () => Effect.void,
