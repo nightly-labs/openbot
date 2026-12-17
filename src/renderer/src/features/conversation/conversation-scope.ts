@@ -2404,7 +2404,7 @@ export function createConversationViewScope(props: ConversationProps) {
   createEffect(
     () => ({
       identity: `${props.server?.id ?? "local"}:${conversationOwnerId(props) ?? ""}`,
-      loaded: props.loaded && props.showsKeptPage !== true,
+      loaded: props.loaded,
       live: !props.discontinuous,
       rows: timelineMessages(),
       drawn: timelineIndexById(),
@@ -2944,6 +2944,7 @@ export function createConversationViewScope(props: ConversationProps) {
     const moved = element.scrollTop - lastScrollTop;
     lastScrollTop = element.scrollTop;
     lastMaxScrollTop = element.scrollHeight - element.clientHeight;
+    if (readerDragging) readingPlace.readerMoved();
     const intent = readerIntent && performance.now() - readerIntent.at < READER_INPUT_WINDOW_MS ? readerIntent : null;
     if (moved < 0 && (readerDragging || intent?.up === true || readerScrolledUpInFrame(element))) leaveLatest();
     else if (moved > 0 && (readerDragging || intent?.up === false || readerReachedEndInFrame(element))) {
