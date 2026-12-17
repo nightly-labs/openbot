@@ -19,6 +19,7 @@ export const HOSTED_SITE_LIMITS = {
   activationsPerDay: 100,
   idleUploadMs: 60_000,
   uploadClaimLeaseMs: 90_000,
+  activationClaimLeaseMs: 90_000,
   accountSites: HOSTED_SITE_ACCOUNT_LIMIT,
   ...HOSTED_SITE_UPLOAD_LIMITS,
   siteLifetimeMs: 30 * 24 * 60 * 60_000,
