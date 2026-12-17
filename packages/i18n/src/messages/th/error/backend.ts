@@ -313,6 +313,8 @@ export const messages = {
   "error.backend.mcpServerExitedWithOutput": "เซิร์ฟเวอร์หยุดก่อนตอบ เซิร์ฟเวอร์เขียนว่า: {detail}",
   "error.backend.mcpServerDownloadFailed":
     "เซิร์ฟเวอร์ไม่เริ่มทำงาน เพราะดาวน์โหลดไม่สำเร็จ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วลองอีกครั้ง",
+  "error.backend.mcpServerCaFileUnusable":
+    "เซิร์ฟเวอร์ไม่เริ่มทำงาน เพราะไม่พบไฟล์ใบรับรอง {path} หรือไฟล์ไม่ถูกต้อง แก้ไขหรือลบบรรทัด cafile ในไฟล์ .npmrc หรือ .bunfig.toml ในโฟลเดอร์หลักของคอมพิวเตอร์ที่รัน OpenBot แล้วลองอีกครั้ง",
   "error.backend.mcpServerFailedToStart": "เซิร์ฟเวอร์ไม่เริ่มทำงาน: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot ไม่สามารถเริ่มเซิร์ฟเวอร์ MCP {name} ได้ เพราะไม่ได้ติดตั้งโปรแกรมของเซิร์ฟเวอร์บนคอมพิวเตอร์ที่รัน OpenBot ติดตั้งแอปที่ให้ {name} บนคอมพิวเตอร์เครื่องนั้น หรือปิด {name} ใน มาร์เก็ตเพลส, แอป",

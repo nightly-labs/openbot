@@ -311,6 +311,8 @@ export const messages = {
   "error.backend.mcpServerExited": "該伺服器在響應之前就停止了。請在終端中執行該命令，檢視它的錯誤。",
   "error.backend.mcpServerExitedWithOutput": "伺服器在響應之前就停止了。它輸出了：{detail}",
   "error.backend.mcpServerDownloadFailed": "伺服器沒有啟動，因為下載失敗。請檢查網路連線，然後重試。",
+  "error.backend.mcpServerCaFileUnusable":
+    "伺服器沒有啟動，因為證書檔案 {path} 不存在或無效。請在執行 OpenBot 的電腦的主資料夾中，修改或刪除 .npmrc 或 .bunfig.toml 檔案裡的 cafile 行，然後重試。",
   "error.backend.mcpServerFailedToStart": "伺服器沒有啟動：{reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot 無法啟動 MCP 伺服器 {name}，因為執行 OpenBot 的電腦上沒有安裝它的程式。請在那台電腦上安裝提供 {name} 的應用，或在 市場、應用 中關閉 {name}。",

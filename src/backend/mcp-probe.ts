@@ -752,6 +752,9 @@ function describeMcpErrorText(error: unknown, config: McpServerConfig, host: str
   if (error instanceof UnauthorizedError) return sourceText("error.backend.mcpSignInNotAccepted");
   if (error instanceof McpBotProtection)
     return sourceText("error.backend.mcpServerBlocksNetwork", { host: error.host });
+  const unusableCaFile = error instanceof McpServerExit ? UNUSABLE_CA_FILE.exec(error.output)?.[1] : undefined;
+  if (unusableCaFile)
+    return sourceText("error.backend.mcpServerCaFileUnusable", { path: redactMcpSecrets(unusableCaFile, config) });
   if (error instanceof McpServerExit && isPackageDownloadFailure(error.output))
     return sourceText("error.backend.mcpServerDownloadFailed");
   if (error instanceof McpServerExit)
@@ -788,6 +791,7 @@ function mcpRemoteBridgeUrl(config: McpServerConfig): string | null {
   return null;
 }
 
+const UNUSABLE_CA_FILE = /(?:could not find|invalid) CA file: '([^'\n]{1,300})'/u;
 const BUN_DOWNLOAD_FAILURE = /error: \w+ downloading (?:package manifest|tarball) /u;
 const NPM_DOWNLOAD_FAILURE =
   /npm (?:ERR!|error) (?:code|errno) (?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH)\b/u;

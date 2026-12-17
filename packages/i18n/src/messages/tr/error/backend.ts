@@ -355,6 +355,8 @@ export const messages = {
   "error.backend.mcpServerExitedWithOutput": "Sunucu yanıt vermeden durdu. Yazdığı: {detail}",
   "error.backend.mcpServerDownloadFailed":
     "Sunucu başlamadı, çünkü indirilmesi başarısız oldu. İnternet bağlantısını kontrol edin, sonra yeniden deneyin.",
+  "error.backend.mcpServerCaFileUnusable":
+    "Sunucu başlamadı, çünkü {path} sertifika dosyası yok veya geçerli değil. OpenBot'u çalıştıran bilgisayarın ana klasöründeki .npmrc veya .bunfig.toml dosyasında cafile satırını düzeltin veya kaldırın, sonra yeniden deneyin.",
   "error.backend.mcpServerFailedToStart": "Sunucu başlamadı: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot, {name} MCP sunucusunu başlatamadı, çünkü programı OpenBot'un çalıştığı bilgisayarda yüklü değil. {name} sağlayan uygulamayı o bilgisayara yükleyin veya Pazaryeri, Uygulamalar bölümünde {name} öğesini kapatın.",

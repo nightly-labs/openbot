@@ -362,6 +362,8 @@ export const messages = {
   "error.backend.mcpServerExitedWithOutput": "Serwer zatrzymał się przed odpowiedzią. Napisał: {detail}",
   "error.backend.mcpServerDownloadFailed":
     "Serwer się nie uruchomił, bo jego pobieranie się nie powiodło. Sprawdź połączenie z internetem, a potem spróbuj ponownie.",
+  "error.backend.mcpServerCaFileUnusable":
+    "Serwer się nie uruchomił, bo brakuje pliku certyfikatu {path} lub jest on nieprawidłowy. Popraw lub usuń wiersz cafile w pliku .npmrc lub .bunfig.toml w folderze domowym komputera, na którym działa OpenBot, a potem spróbuj ponownie.",
   "error.backend.mcpServerFailedToStart": "Serwer się nie uruchomił: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot nie może uruchomić serwera MCP {name}, ponieważ jego program nie jest zainstalowany na komputerze, na którym działa OpenBot. Zainstaluj na tym komputerze aplikację, która dostarcza {name}, albo wyłącz {name} w Marketplace, Aplikacje.",
