@@ -6,6 +6,7 @@ import {
   parseFinishedChatMarkdown,
   parseStreamingChatMarkdown,
 } from "../apps/mobile/src/features/chat/model/chat-markdown-parser";
+import { messageChipFileNames } from "../apps/mobile/src/features/chat/model/message-file-target";
 import { updateStoryArgs } from "./storybook-args";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/markdown-rendering-e2e");
@@ -164,6 +165,22 @@ async function checkImageAfterTable(page: Page) {
   await page.getByRole("button", { name: "Open shared file banner.svg" }).waitFor();
   await page.getByRole("img", { name: "banner.svg" }).waitFor();
   report.checks.push("A file after a table uses its own folder for the link and image preview.");
+
+  const files = [
+    "    | Document | Ready |",
+    "    | --- | --- |",
+    "    | [guide.pdf](/data/OpenBot/Shared/guide.pdf) | Yes |",
+    "",
+    "~~~md",
+    "[sample.pdf](/data/OpenBot/Shared/sample.pdf)",
+    "~~~",
+  ].join("\n");
+  await updateStoryArgs(page, story, {
+    message: { id: "named-image-file", author: "agent", time: "10:00", body: files, attachments: [] },
+  });
+  await page.getByRole("table").getByRole("button", { name: "Open shared file guide.pdf" }).waitFor();
+  assert.deepEqual([...messageChipFileNames(files, "agent")], ["guide.pdf"]);
+  report.checks.push("Mobile finds the file in the indented table and skips the link in the code sample.");
 }
 
 async function checkDiagramPermission(page: Page) {
