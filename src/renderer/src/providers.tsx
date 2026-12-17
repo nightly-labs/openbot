@@ -345,8 +345,14 @@ const Providers = createSimpleContext({
           await request;
           await refreshHostAccounts();
         };
+        const geminiAccountCode =
+          accountCodeServerId() === hostServerId &&
+          serverSupportsCapability(activeServer(), "antigravity-account-code-sign-in-v1");
         return {
-          connect: async (provider, accountId) => connection.connectAccount(provider, accountId),
+          connect: async (provider, accountId) =>
+            provider === "antigravity" && geminiAccountCode
+              ? connection.connectAccountWithCode(provider, accountId)
+              : connection.connectAccount(provider, accountId),
           cancel: async (provider, accountId) => {
             await accountSignIn(hostServerId).cancel(provider);
             if (accountCodeServerId() === hostServerId) await accountCode(hostServerId).cancel(provider, accountId);
@@ -403,7 +409,7 @@ const Providers = createSimpleContext({
                 connectWithCode: async (provider: AgentProviderId, accountId: string | null) =>
                   connection.connectAccountWithCode(provider, accountId),
                 pasteCodeSignIn: serverSupportsCapability(activeServer(), "providers-v3"),
-                antigravityCodeSignIn: serverSupportsCapability(activeServer(), "antigravity-account-code-sign-in-v1"),
+                antigravityCodeSignIn: geminiAccountCode,
               }
             : {}),
           ...(accountKeysServerId() === hostServerId
