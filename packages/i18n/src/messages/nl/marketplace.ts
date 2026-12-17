@@ -171,6 +171,8 @@ export const messages = {
   "marketplace.app.setup.key": "Vereist een API-sleutel van je {name}-account.",
   "marketplace.app.setup.keySaved": "{field} opgeslagen op {host}.",
   "marketplace.app.account.removeDescription": "OpenBot verwijdert de inloggegevens van dit account op {host}.",
+  "marketplace.app.account.nameTaken": "Een ander account heeft al de naam {name}. Kies een andere naam.",
+  "marketplace.app.account.nameWithApp": "{name} ({app})",
   "marketplace.app.setup.desktop": "Draait in de desktop-app van {name} op {address}.",
   "marketplace.app.setup.desktopConnected": "Verbonden met {address}.",
   "marketplace.app.setup.open": "Geen login of sleutel nodig.",

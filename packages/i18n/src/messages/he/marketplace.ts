@@ -197,6 +197,8 @@ export const messages = {
   "marketplace.app.setup.key": "נדרש מפתח API מחשבון {name} שלך.",
   "marketplace.app.setup.keySaved": "{field} נשמר ב-{host}.",
   "marketplace.app.account.removeDescription": "OpenBot מוחק את ההתחברות של החשבון הזה ב-{host}.",
+  "marketplace.app.account.nameTaken": "לחשבון אחר כבר יש את השם {name}. יש לבחור שם אחר.",
+  "marketplace.app.account.nameWithApp": "{name} ({app})",
   "marketplace.app.setup.desktop": "פועל באפליקציית שולחן העבודה של {name} בכתובת {address}.",
   "marketplace.app.setup.desktopConnected": "מחובר אל {address}.",
   "marketplace.app.setup.open": "אין צורך בהתחברות או במפתח.",

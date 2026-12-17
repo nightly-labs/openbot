@@ -205,6 +205,8 @@ export const messages = {
   "marketplace.app.setup.key": "يحتاج إلى مفتاح API من حساب {name}.",
   "marketplace.app.setup.keySaved": "حُفظ {field} على {host}.",
   "marketplace.app.account.removeDescription": "يحذف OpenBot تسجيل دخول هذا الحساب على {host}.",
+  "marketplace.app.account.nameTaken": "يوجد حساب آخر يحمل الاسم {name}. اختر اسمًا مختلفًا.",
+  "marketplace.app.account.nameWithApp": "{name} ({app})",
   "marketplace.app.setup.desktop": "يعمل في تطبيق {name} المكتبي على {address}.",
   "marketplace.app.setup.desktopConnected": "متصل بـ {address}.",
   "marketplace.app.setup.open": "لا يلزم تسجيل دخول أو مفتاح.",

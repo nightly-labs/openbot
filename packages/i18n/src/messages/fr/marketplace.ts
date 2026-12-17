@@ -178,6 +178,8 @@ export const messages = {
   "marketplace.app.setup.key": "Nécessite une clé API de votre compte {name}.",
   "marketplace.app.setup.keySaved": "{field} est enregistré sur {host}.",
   "marketplace.app.account.removeDescription": "OpenBot supprime la connexion de ce compte sur {host}.",
+  "marketplace.app.account.nameTaken": "Un autre compte porte déjà le nom {name}. Choisissez un autre nom.",
+  "marketplace.app.account.nameWithApp": "{name} ({app})",
   "marketplace.app.setup.desktop": "S’exécute dans l’app de bureau {name} à l’adresse {address}.",
   "marketplace.app.setup.desktopConnected": "Connecté à {address}.",
   "marketplace.app.setup.open": "Aucune connexion ni clé requise.",
