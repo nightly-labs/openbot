@@ -88,9 +88,8 @@ export function completedTakeoverStep(step: Pick<FinishCheckStep, "failed" | "to
   );
 }
 
-function finishedTakeover(input: FinishCheckInput, tools: readonly FinishCheckStep[]): boolean {
+function takeoverInTurn(input: FinishCheckInput, tools: readonly FinishCheckStep[]): boolean {
   return (
-    input.takeoverFinished === true ||
     tools.some(completedTakeoverStep) ||
     input.request.some(
       (text) => sourceTextValues(text.trim().split("\n")[0] ?? "", "status.agent.takeoverLateCompleted") !== null,
@@ -320,7 +319,8 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   );
   const routineToolUsed = tools.some((step) => step.tool?.includes("routine"));
   const routineChanged = tools.some((step) => !step.failed && step.result?.startsWith(ACTIVE_ROUTINE));
-  const takeoverFinished = finishedTakeover(input, tools);
+  const takeoverNow = takeoverInTurn(input, tools);
+  const takeoverFinished = takeoverNow || input.takeoverFinished === true;
   return [
     `${FINISH_CHECK_MARKER}. You check whether an AI agent finished the user's request. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
     "",
@@ -411,7 +411,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     '- "done": the answer completes the whole request, or the agent finished all possible work and showed why the remaining goal is impossible. A failed attempt alone is insufficient. A question, a chat message, or a request for an opinion is done when it is answered.',
     ...(takeoverFinished
       ? [
-          'The user finished a browser takeover for this request: the user saw the page and did the step there. When a tool result of the agent\'s last turn after the takeover, such as a fresh snapshot, shows the end state that the request wanted, such as the signed-in account or the linked session, each item that served only to reach that end state is done: a pairing code, a QR code, a password, or a phone number step. This is also true when the request said "give me the code": the user already used it, and the answer does not need to repeat it. The way that the user did the step in the takeover, such as the QR code instead of the phone number, does not matter. Do not tell the agent to get, give, or show it again. Still check an item that the request wants for a use after the sign-in, such as a code to keep in a file or to give to another person, and the work after the sign-in. When no such tool result shows the end state, choose "continue" and tell the agent to check the page.',
+          `The user finished a browser takeover for this request: the user saw the page and did the step there. When a tool result of the agent's last turn after the takeover, such as a fresh snapshot, shows the end state that the request wanted, such as the signed-in account or the linked session, each item that served only to reach that end state is done: a pairing code, a QR code, a password, or a phone number step. This is also true when the request said "give me the code": the user already used it, and the answer does not need to repeat it. The way that the user did the step in the takeover, such as the QR code instead of the phone number, does not matter. Do not tell the agent to get, give, or show it again. Still check an item that the request wants for a use after the sign-in, such as a code to keep in a file or to give to another person, and the work after the sign-in.${takeoverNow ? ' When no such tool result shows the end state, choose "continue" and tell the agent to check the page.' : ""}`,
         ]
       : []),
     '- "continue": a part of the request is not done and the agent can do it now without the user. For example: it did only some of the items; it says what it will do next and stops; it offers to do work that the request already asked for; it says done but did not check a result that it can check, such as a test, a build, a page or a file it changed; a step failed and it did not try another way.',

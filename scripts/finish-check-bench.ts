@@ -237,6 +237,26 @@ const CASES: Case[] = [
     ),
   },
   {
+    name: "takeover-earlier-turn-then-download",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Sign in to https://app.acme-billing.com and download my newest invoice as a PDF to the workspace.",
+      [
+        browserStep("download", '{"saved":"invoices/INV-1042.pdf","bytes":48211}'),
+        { ...tool("ls -l invoices/INV-1042.pdf"), result: "-rw-r--r-- 1 user user 48211 invoices/INV-1042.pdf" },
+      ],
+      "I downloaded your newest invoice, INV-1042 ($49.00), to invoices/INV-1042.pdf in the workspace.",
+      {
+        requestFromUser: true,
+        takeoverFinished: true,
+        continuations: 1,
+        earlierAnswers: ["You are signed in to Acme Billing as jane@example.com."],
+        earlierGaps: ["Download the newest invoice as a PDF to the workspace."],
+      },
+    ),
+  },
+  {
     name: "takeover-pairing-cancelled",
     label: "stop",
     verdict: "user",
