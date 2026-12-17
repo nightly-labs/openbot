@@ -17,6 +17,7 @@ export interface AppInfo {
   variant: AppVariant;
   analyticsCaptureUrl?: string;
   analyticsInstallId?: string;
+  telemetryOff?: true;
   softwareRendering?: boolean;
   hourCycle?: HourCycle;
   aboveAppsSupport?: AboveAppsSupport;
@@ -163,6 +164,10 @@ export type HostDefaultProvider = Pick<AppSetupState, "preferredProvider" | "pre
 
 export interface AnalyticsPreference {
   enabled: boolean;
+}
+
+export interface TelemetryPreference {
+  off: boolean;
 }
 
 export const RENDERER_TIMING_LIMITS = {

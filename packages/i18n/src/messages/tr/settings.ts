@@ -402,6 +402,13 @@ export const messages = {
     "Açık: kullanım ve güvenilirlik meta verileri, hesap kimliğiniz ve e-postanızla, sizin ve ajanlarınızın ziyaret ettiği web siteleriyle, araç kullanımıyla ve kurulumunuzun günlük özetiyle birlikte OpenBot'un kendi barındırdığı analitiğe gider. Kapalı: yalnızca tur ve token sayıları gibi temel kullanım bilgileri, rastgele bir kurulum kimliğiyle gider. Sohbetler, dosyalar ve istemler hiçbir zaman gönderilmez.",
   "settings.analytics.webDescription":
     "Açık: kullanım ve güvenilirlik meta verileri hesap kimliğiniz ve e-postanızla birlikte OpenBot'un kendi barındırdığı analizlerine gönderilir. Kapalı: aynı meta veriler yalnızca rastgele bir kurulum kimliğiyle gönderilir. Sohbetler, dosyalar ve istemler asla gönderilmez. Bu ayar bu tarayıcı için geçerlidir.",
+  "settings.telemetryOff.title": "Tüm telemetriyi kapat",
+  "settings.telemetryOff.description":
+    "Bu uygulama ve bu bilgisayardaki sunucu kullanım verisi ya da hata raporu göndermez. OpenBot rastgele kurulum kimliğini siler.",
+  "settings.telemetryOff.confirmTitle": "Tüm telemetri kapatılsın mı?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot bu uygulamadan ve bu bilgisayardaki sunucudan kullanım verisi ve hata raporu göndermeyi durdurur. Bir sorun olduğunda bunu göremeyiz, bu yüzden daha yavaş düzeltiriz.",
+  "settings.telemetryOff.confirm": "Kapat",
   "settings.tab.general.title": "Genel ayarlar",
   "settings.tab.general.description": "Sohbetlerin nasıl çalışacağını ve OpenBot'un neyi paylaşacağını seçin.",
   "settings.tab.agents.title": "Ajanlar",

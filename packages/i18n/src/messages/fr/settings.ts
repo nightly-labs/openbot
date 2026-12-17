@@ -414,6 +414,13 @@ export const messages = {
     "Activé : les métadonnées d’utilisation et de fiabilité sont envoyées aux services analytiques auto-hébergés d’OpenBot avec l’identifiant et l’e-mail de votre compte, ainsi que les sites web que vous et vos agents visitez, l’utilisation des outils et un résumé quotidien de votre configuration. Désactivé : seule l’utilisation de base, comme les tours et le nombre de tokens, est envoyée avec un identifiant d’installation aléatoire. Les conversations, fichiers et prompts ne sont jamais envoyés.",
   "settings.analytics.webDescription":
     "Activé : les métadonnées d’utilisation et de fiabilité sont envoyées aux services analytiques auto-hébergés d’OpenBot avec l’identifiant et l’e-mail de votre compte. Désactivé : les mêmes métadonnées sont envoyées avec un identifiant d’installation aléatoire uniquement. Les conversations, fichiers et prompts ne sont jamais envoyés. Ce réglage s’applique à ce navigateur.",
+  "settings.telemetryOff.title": "Désactiver toute la télémétrie",
+  "settings.telemetryOff.description":
+    "Cette app et le serveur de cet ordinateur n’envoient aucune donnée d’utilisation ni aucun rapport d’erreur. OpenBot supprime l’ID d’installation aléatoire.",
+  "settings.telemetryOff.confirmTitle": "Désactiver toute la télémétrie ?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot n’envoie plus de données d’utilisation ni de rapports d’erreur depuis cette app et le serveur de cet ordinateur. Si un problème survient, nous ne le verrons pas et le corrigerons moins vite.",
+  "settings.telemetryOff.confirm": "Désactiver",
   "settings.tab.general.title": "Général",
   "settings.tab.general.description": "Choisir le fonctionnement des discussions et ce qu’OpenBot partage.",
   "settings.tab.agents.title": "Agents",

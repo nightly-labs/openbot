@@ -611,6 +611,16 @@ network and the browser, on the day that you turn analytics off, OpenPanel can s
 with your account and the first events with the install ID in one session. The install ID is used
 only while analytics is off: with analytics on, events of a signed-out user carry no ID.
 
+The desktop app also has a switch that turns off all telemetry. To show it, hold Option (Alt on
+Windows and Linux) and click **Link analytics to my account** in Settings > General. When you turn
+the switch on, the local host sends one last event, `system_telemetry_disabled`, with your account ID
+when analytics is linked, or else with the install ID. After it, the desktop app, the local host and
+the other servers that the app runs on this computer send no product events and no error reports,
+with or without an account, and OpenBot deletes their install ID files. The **Link analytics to my account** setting
+does not change, but it has no effect while the switch is on. When you turn the switch off again,
+OpenBot makes a new install ID. The switch applies only to this computer: the browser app, the
+mobile app and joined servers do not use it.
+
 ## Data stored by the central account service
 
 The account service runs on Cloudflare Workers. It uses Cloudflare D1 for structured records and

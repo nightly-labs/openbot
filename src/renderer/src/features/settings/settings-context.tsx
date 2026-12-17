@@ -90,6 +90,8 @@ const Settings = createSimpleContext({
     const { setupState } = useSetup();
 
     const [analyticsPreferenceLoaded, setAnalyticsPreferenceLoaded] = createSignal<boolean | null>(null);
+    const [telemetryOffChange, setTelemetryOffChange] = createSignal<boolean | null>(null);
+    const telemetryOff = () => telemetryOffChange() ?? appInfo()?.telemetryOff === true;
     const [preferencesLoad, setPreferencesLoad] = createSignal<"loading" | "loaded" | "failed">("loading");
     const [skillsMarketplaceOpen, setSkillsMarketplaceOpen] = createSignal(false);
     const [builtInDisplayGeometry, setBuiltInDisplayGeometry] = createSignal<DynamicIslandGeometry | undefined>();
@@ -486,6 +488,26 @@ const Settings = createSimpleContext({
       setMobileInstallRequest(null);
     }
 
+    function applyTelemetryOff(off: boolean): void {
+      setTelemetryOffChange(off);
+      if (off) {
+        desktopAnalytics.setTelemetryOff(true, null);
+        return;
+      }
+      void settingsPort()
+        .getAppInfo()
+        .then((info) => {
+          if (telemetryOff()) return;
+          desktopAnalytics.setTelemetryOff(false, info.analyticsInstallId ?? null);
+        })
+        .catch(() => undefined);
+    }
+
+    async function setTelemetryOff(off: boolean): Promise<void> {
+      const preference = await settingsPort().setTelemetryPreference({ off });
+      if (telemetryOffChange() !== preference.off) applyTelemetryOff(preference.off);
+    }
+
     onSettled(() => {
       const handleSettingsShortcut = (event: KeyboardEvent) => {
         if (!isOpenSettingsShortcut(event)) return;
@@ -502,6 +524,7 @@ const Settings = createSimpleContext({
         setAnalyticsPreferenceLoaded(enabled);
         setGeneralSettings((current) => ({ ...current, productAnalytics: enabled }));
       });
+      const unsubscribeTelemetry = settingsPort().onTelemetryPreference(({ off }) => applyTelemetryOff(off));
       const unsubscribeMemoryLimit = settingsPort().onAgentMemoryLimitPreference(({ limit }) => {
         agentMemoryLimitChanged = true;
         setGeneralSettings((current) => ({ ...current, agentMemoryLimit: limit }));
@@ -573,6 +596,7 @@ const Settings = createSimpleContext({
         unsubscribeUpdateSettings();
         unsubscribeApprovals();
         unsubscribeAnalytics();
+        unsubscribeTelemetry();
         unsubscribeMemoryLimit();
         unsubscribeUpdates();
         unsubscribeIsland();
@@ -702,6 +726,8 @@ const Settings = createSimpleContext({
 
     return {
       analyticsPreferenceLoaded,
+      telemetryOff,
+      setTelemetryOff,
       preferencesLoadFailed: () => preferencesLoad() === "failed",
       reloadPreferences: loadPreferences,
       generalSettings,

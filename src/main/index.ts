@@ -840,7 +840,7 @@ function registerIpcHandlers({
   updater,
   setupFile,
   analyticsPreferences,
-  analyticsInstallId,
+  telemetry,
   updatePreferenceFile,
   requestedUpdate,
   idleRestart,
@@ -988,7 +988,7 @@ function registerIpcHandlers({
       initializeAgent: () => runCauseEffect(agentInitialization.start()),
       appVariant,
       analyticsCaptureUrl,
-      analyticsInstallId,
+      telemetry,
       dynamicIslandAvailable: dynamicIsland.available,
       getMainWindow: getDialogParent,
       isMainWindow: (sender) => {

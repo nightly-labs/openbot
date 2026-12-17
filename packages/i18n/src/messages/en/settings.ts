@@ -398,6 +398,13 @@ export const messages = defineMessages("settings", {
     "On: usage and reliability metadata goes to OpenBot’s self-hosted analytics with your account ID and email, with the websites that you and your agents visit, tool use and a daily summary of your setup. Off: only basic usage, such as turns and token counts, goes with a random install ID. Chats, files and prompts are never sent.",
   "settings.analytics.webDescription":
     "On: usage and reliability metadata goes to OpenBot’s self-hosted analytics with your account ID and email. Off: the same metadata goes with a random install ID only. Chats, files and prompts are never sent. This setting applies to this browser.",
+  "settings.telemetryOff.title": "Turn off all telemetry",
+  "settings.telemetryOff.description":
+    "No usage data or error reports go from this app or from the server on this computer. OpenBot deletes the random install ID.",
+  "settings.telemetryOff.confirmTitle": "Turn off all telemetry?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot stops all usage data and error reports from this app and from the server on this computer. When something fails, we cannot see it, so we can fix it less quickly.",
+  "settings.telemetryOff.confirm": "Turn off",
   "settings.tab.general.title": "General",
   "settings.tab.general.description": "Choose how chats work and what OpenBot shares.",
   "settings.tab.agents.title": "Agents",
