@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.parallel.label": "Agenten gleichzeitig",
+  "mobile.channel.parallel.hint": "Wie viele Mitglieder gleichzeitig arbeiten können.",
+  "mobile.channel.parallel.default": "{count} (Standard)",
   "mobile.channel.retry.when": "Keine Antwort vom Agenten",
   "mobile.channel.retry.wait": "Auf mich warten",
   "mobile.channel.retry.backup": "Bis zu 3 Versuche, dann Ersatzmodell verwenden",

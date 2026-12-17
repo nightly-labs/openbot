@@ -2,7 +2,11 @@ import { createHash, randomBytes, verify } from "node:crypto";
 import { openAsBlob } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { BROWSER_SECRET_RESPONSE_PATH, CHANNEL_TASK_RETRY_CAPABILITY } from "@openbot/contracts/ipc";
+import {
+  BROWSER_SECRET_RESPONSE_PATH,
+  CHANNEL_PARALLEL_LIMIT_CAPABILITY,
+  CHANNEL_TASK_RETRY_CAPABILITY,
+} from "@openbot/contracts/ipc";
 import { type McpLinkResult, parseMcpLinkRequest } from "@openbot/contracts/openbot-mcp";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -1065,6 +1069,7 @@ export class TeamWebRtcHostPeer {
                       channelPicture: peerCapabilities.has(CHANNEL_PICTURE_CAPABILITY),
                       channelBrowser: peerCapabilities.has(CHANNEL_BROWSER_CAPABILITY),
                       channelTaskRetry: peerCapabilities.has(CHANNEL_TASK_RETRY_CAPABILITY),
+                      channelParallelLimit: peerCapabilities.has(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
                       providerManyAccounts: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY),
                       providerManyAccountsV2: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
                     }),
@@ -1168,6 +1173,7 @@ export class TeamWebRtcHostPeer {
             channelPicture: peerCapabilities.has(CHANNEL_PICTURE_CAPABILITY),
             channelBrowser: peerCapabilities.has(CHANNEL_BROWSER_CAPABILITY),
             channelTaskRetry: peerCapabilities.has(CHANNEL_TASK_RETRY_CAPABILITY),
+            channelParallelLimit: peerCapabilities.has(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
             channelSeenSubtasks: peerCapabilities.has(CHANNEL_SEEN_SUBTASKS_CAPABILITY),
             channelTaskWaits: peerCapabilities.has(CHANNEL_TASK_WAITS_CAPABILITY),
             channelTaskWaitsV2: peerCapabilities.has(CHANNEL_TASK_WAITS_V2_CAPABILITY),

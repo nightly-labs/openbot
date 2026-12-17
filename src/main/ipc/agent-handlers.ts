@@ -9,6 +9,7 @@ import {
   assertHostAnalyticsScope,
   BROWSER_SECRET_RESPONSE_PATH,
   CHANNEL_DELETE_CAPABILITY,
+  CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_RETRY_CAPABILITY,
   type ClientAgentSummary,
   DEFAULT_PROVIDER_ACCOUNT_ID,
@@ -953,6 +954,11 @@ export function agentIpcHandlers({
           if (
             (input.type === "set-retry" || input.type === "retry-now" || input.type === "pause-retry") &&
             !remoteServers.supportsCapability(serverId, CHANNEL_TASK_RETRY_CAPABILITY)
+          )
+            throw new Error(sourceText("error.remote.channelsUnsupported"));
+          if (
+            input.type === "set-parallel-limit" &&
+            !remoteServers.supportsCapability(serverId, CHANNEL_PARALLEL_LIMIT_CAPABILITY)
           )
             throw new Error(sourceText("error.remote.channelsUnsupported"));
           if (input.type === "read") closeChatNotifications(serverId, { channelId: input.channelId });

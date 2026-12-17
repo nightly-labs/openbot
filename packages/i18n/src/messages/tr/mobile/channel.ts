@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.parallel.label": "Aynı anda çalışan aracılar",
+  "mobile.channel.parallel.hint": "Aynı anda kaç üyenin çalışabileceği.",
+  "mobile.channel.parallel.default": "{count} (varsayılan)",
   "mobile.channel.retry.when": "Aracı yanıt vermedi",
   "mobile.channel.retry.wait": "Beni bekle",
   "mobile.channel.retry.backup": "En fazla 3 kez dene, sonra yedek modeli kullan",

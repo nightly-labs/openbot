@@ -4,6 +4,7 @@ import { ATTACHMENT_PREVIEW_CODEC, isAttachmentPreviewRoute } from "./attachment
 import { isChannelAttentionRoute, withChannelAttention } from "./channel-attention-v1";
 import { withChannelBrowser, withChannelDraftBrowser } from "./channel-browser-v1";
 import { withChannelDraftIsolation, withChannelIsolation } from "./channel-isolation-v1";
+import { channelParallelLimitRequest, withChannelParallelLimit } from "./channel-parallel-limit-v1";
 import {
   channelPictureRoute,
   isChannelPictureRoute,
@@ -37,6 +38,7 @@ export interface TeamSideRouteOptions {
   channelPicture?: boolean;
   channelBrowser?: boolean;
   channelTaskRetry?: boolean;
+  channelParallelLimit?: boolean;
   channelSeenSubtasks?: boolean;
   channelTaskWaits?: boolean;
   channelTaskWaitsV2?: boolean;
@@ -57,6 +59,8 @@ const CHANNEL_CODEC: TeamSideRouteCodec = {
   request: (path, value, options) => {
     const retry = options?.channelTaskRetry && channelRetryRequest(path, value);
     if (retry) return retry;
+    const parallel = options?.channelParallelLimit && channelParallelLimitRequest(path, value);
+    if (parallel) return parallel;
     const projected = channelRequest(path, value);
     const isolated = options?.channelIsolation ? withChannelDraftIsolation(path, projected, value) : projected;
     const pictured = options?.channelPicture ? withChannelDraftPicture(path, isolated, value) : isolated;
@@ -64,7 +68,9 @@ const CHANNEL_CODEC: TeamSideRouteCodec = {
   },
   response: (path, status, value, options) => {
     const base = channelResponse(path, status, value);
-    const projected = options?.channelTaskRetry && status < 400 ? withChannelRetry(path, base, value) : base;
+    const retried = options?.channelTaskRetry && status < 400 ? withChannelRetry(path, base, value) : base;
+    const projected =
+      options?.channelParallelLimit && status < 400 ? withChannelParallelLimit(path, retried, value) : retried;
     const extended =
       options?.historyExtent && status < 400 && isChannelHistoryExtentRoute(path)
         ? withChannelHistoryExtent(projected, value)
@@ -94,7 +100,10 @@ const CHANNEL_PICTURE_CODEC: TeamSideRouteCodec = {
   response: (path, status, value, options) => {
     const base = channelPictureRoute.response(status, value);
     if (status >= 400) return base;
-    const projected = options?.channelTaskRetry ? withChannelRetry(CHANNEL_ROUTES.command, base, value) : base;
+    const retried = options?.channelTaskRetry ? withChannelRetry(CHANNEL_ROUTES.command, base, value) : base;
+    const projected = options?.channelParallelLimit
+      ? withChannelParallelLimit(CHANNEL_ROUTES.command, retried, value)
+      : retried;
     const isolated = options?.channelIsolation
       ? withChannelIsolation(CHANNEL_ROUTES.command, projected, value)
       : projected;
