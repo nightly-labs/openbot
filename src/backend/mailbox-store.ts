@@ -83,6 +83,12 @@ export interface MessagingOrigin {
   replyTo?: { authorName: string; text: string; sentAt: string };
 }
 
+export interface TurnTrace {
+  origins: MessagingOrigin[];
+  routineDeliveryIds: string[];
+  untraced: boolean;
+}
+
 export interface MessagingMergeInput {
   agentId: string;
   deliveryId: string;
@@ -2688,36 +2694,48 @@ export class MailboxStore {
   }
 
   turnServesExternalChat(agentId: string, turnId: string): boolean {
+    return this.turnTrace(agentId, turnId).origins.length > 0;
+  }
+
+  turnTrace(agentId: string, turnId: string): TurnTrace {
     const sourceTurnIds = this.#sourceTurnIds();
     const messages = this.#messagesById();
     const seen = new Set<string>();
-    const serves = (agent: string, turn: string, activeOnly: boolean): boolean => {
+    const trace: TurnTrace = { origins: [], routineDeliveryIds: [], untraced: false };
+    const collect = (agent: string, turn: string, activeOnly: boolean): void => {
       const key = `${agent}:${turn}`;
-      if (seen.has(key)) return false;
+      if (seen.has(key)) return;
       seen.add(key);
-      return this.#state.deliveries.some((delivery) => {
-        if (delivery.recipientAgentId !== agent) return false;
+      let found = false;
+      for (const delivery of this.#state.deliveries) {
+        if (delivery.recipientAgentId !== agent) continue;
         if (activeOnly) {
-          if (delivery.turnId !== turn || (delivery.status !== "starting" && delivery.status !== "running"))
-            return false;
+          if (delivery.turnId !== turn || (delivery.status !== "starting" && delivery.status !== "running")) continue;
         } else if (
           delivery.turnId !== turn &&
           delivery.resumeAfterUsageLimit?.previousTurnIds.includes(turn) !== true &&
           delivery.planContinuation?.turnIds.includes(turn) !== true
         )
-          return false;
+          continue;
+        found = true;
         const message = messages.get(delivery.messageId);
-        if (!message) return false;
-        if (message.messaging || message.messagingReturn) return true;
-        const sourceTurn = sourceTurnIds.get(message.id);
-        return (
-          message.sender.kind === "agent" &&
-          sourceTurn !== undefined &&
-          serves(message.sender.agentId, sourceTurn, false)
-        );
-      });
+        if (!message) {
+          trace.untraced = true;
+          continue;
+        }
+        const origin = message.messaging ?? message.messagingReturn;
+        if (origin) trace.origins.push(structuredClone(origin));
+        else if (message.sender.kind === "routine") trace.routineDeliveryIds.push(delivery.id);
+        else if (message.sender.kind === "agent") {
+          const sourceTurn = sourceTurnIds.get(message.id);
+          if (sourceTurn === undefined) trace.untraced = true;
+          else collect(message.sender.agentId, sourceTurn, false);
+        }
+      }
+      if (!found) trace.untraced = true;
     };
-    return serves(agentId, turnId, true);
+    collect(agentId, turnId, true);
+    return trace;
   }
 
   findDeliveriesByTurn(agentId: string, turnId: string): DeliveryContext[] {
