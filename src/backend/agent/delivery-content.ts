@@ -150,6 +150,7 @@ export interface DeliveryPromptSources {
   followsUpOwnAnswer?: boolean;
   repeatsHandledResult?: boolean;
   externalChat?: boolean;
+  meetingContext?: string | undefined;
   taskReport?: TaskReportState | null;
   taskReportWaiting?: readonly string[];
   openThreads?: readonly OpenThreadNote[];
@@ -819,6 +820,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
           )
         : null;
     if (guidance) text = `${guidance}${CURRENT_MESSAGE_SEPARATOR}${text}`;
+    if (sources.meetingContext) text = `${sources.meetingContext}${CURRENT_MESSAGE_SEPARATOR}${text}`;
     const recent = snapshot.messages.slice(-100);
     const lastReply = recent.findLastIndex(
       (message) => message.author === "assistant" && message.status === "completed",

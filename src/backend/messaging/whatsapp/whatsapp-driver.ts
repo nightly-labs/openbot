@@ -51,6 +51,7 @@ import { WhatsAppTransport } from "./whatsapp-transport";
 const WHATSAPP_FILE_BYTES_LIMIT = 64 * 1024 * 1024;
 const WHATSAPP_CAPTION_LIMIT = 1_024;
 const WHATSAPP_POST_STOPS = new Set([
+  "place_unknown",
   "place_not_allowed",
   "place_read_only",
   "no_account",
@@ -534,7 +535,12 @@ class WhatsAppAdapter implements MessagingAdapter {
       const allowed = isJidGroup(chatJid)
         ? rules.groups.has(chatJid)
         : user === identity.number || (user !== null && allowsContact(rules, user));
-      if (!allowed) return Effect.fail(new MessagingAdapterError({ cause: new Error("place_not_allowed") }));
+      if (!allowed) {
+        const unknown = !isJidGroup(chatJid) && parseWhatsAppPhoneNumber(user) === null;
+        return Effect.fail(
+          new MessagingAdapterError({ cause: new Error(unknown ? "place_unknown" : "place_not_allowed") }),
+        );
+      }
       return isReadOnlyChat(rules, chatJid)
         ? Effect.fail(new MessagingAdapterError({ cause: new Error("place_read_only") }))
         : Effect.void;

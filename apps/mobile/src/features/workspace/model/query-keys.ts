@@ -156,6 +156,13 @@ export const queryKeys = {
   serverTimezone: (scope: QueryScope, serverId: string) => ["server-timezone", ...scope, serverId],
   serverTurnLimits: (scope: QueryScope, serverId: string) => ["server-turn-limits", ...scope, serverId],
   serverAgentLimit: (scope: QueryScope, serverId: string) => ["server-agent-limit", ...scope, serverId],
+  meetModel: (scope: QueryScope, serverId: string, callId: string | null, modelId?: string) => [
+    "meet-model",
+    ...scope,
+    serverId,
+    callId,
+    modelId,
+  ],
   serverVoiceModel: (scope: QueryScope, serverId: string) => ["server-voice-model", ...scope, serverId],
   serverSignalHome: (scope: QueryScope, serverId: string) => ["server-signal-home", ...scope, serverId],
   localServers: (scope: QueryScope, serverId: string) => ["local-servers", ...scope, serverId],

@@ -47,7 +47,12 @@ type SettingsRow = {
   windows?: boolean;
 };
 
-export function settingsRowShown(row: SettingsRow, platform: AppInfo["platform"] | undefined): boolean {
+export function settingsRowShown(
+  row: SettingsRow,
+  platform: AppInfo["platform"] | undefined,
+  meetEnabled?: boolean,
+): boolean {
+  if (row.titleKey === "chat.meet.modelSection" && !meetEnabled) return false;
   if (row.titleKey === SHORTCUT_TITLES.askScreen && !screenShortcut.available()) return false;
   if (row.titleKey === SHORTCUT_TITLES.readSelection && !selectionShortcut.available()) return false;
   if (row.windows !== undefined && row.windows !== (platform === "win32")) return false;
@@ -159,6 +164,7 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
       { titleKey: "settings.voice.recognition.title" },
       { titleKey: "settings.voice.replyVoice.title" },
       { titleKey: "settings.voice.dictation.section" },
+      { titleKey: "chat.meet.modelSection", descriptionKey: "chat.meet.model" },
       { titleKey: "settings.voice.languages.title", descriptionKey: "settings.voice.languages.description" },
       { titleKey: "settings.voice.language.section", descriptionKey: "settings.voice.language.description" },
       { titleKey: "settings.voice.pause.title", descriptionKey: "settings.voice.pause.description" },
