@@ -45,7 +45,13 @@ import {
   writeUsageSavingsCollapsed,
 } from "./usage-plans-storage";
 import { type UsagePort, usagePort } from "./usage-port";
-import { cachedUsageReport, fetchUsageReport, type UsageReport, usageRange } from "./usage-report-cache";
+import {
+  cachedUsageReport,
+  fetchUsageReport,
+  prefetchUsageReport,
+  type UsageReport,
+  usageRange,
+} from "./usage-report-cache";
 
 interface AgentUsagePanelProps {
   agentId?: string | undefined;
@@ -189,8 +195,7 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
     const serverId = props.serverId;
     const agentId = state.range.agentId;
     for (const period of usagePeriods)
-      if (period !== state.period)
-        fetchUsageReport(port(), serverId, usageRange(usagePeriodDays[period], agentId), false).catch(() => undefined);
+      if (period !== state.period) prefetchUsageReport(port(), serverId, usageRange(usagePeriodDays[period], agentId));
   }
   function choosePlan(provider: UsageSavingsProvider, planId: string) {
     const serverId = props.serverId;

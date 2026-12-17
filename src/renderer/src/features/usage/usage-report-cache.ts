@@ -76,8 +76,11 @@ export function fetchUsageReport(
   return reading;
 }
 
-export function prefetchUsageReport(port: UsagePort, serverId: string): void {
-  const range = usageRange(usagePeriodDays["30d"], undefined);
+export function prefetchUsageReport(
+  port: UsagePort,
+  serverId: string,
+  range = usageRange(usagePeriodDays["30d"], undefined),
+): void {
   const key = reportKey(serverId, range);
   const kept = reports.get(key);
   if (requests.has(key) || (kept && Date.now() - kept.fetchedAt < PREFETCH_FRESH_MS)) return;
