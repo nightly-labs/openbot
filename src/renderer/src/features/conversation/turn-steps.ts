@@ -49,6 +49,8 @@ export interface TraceLabels {
 
 type TimedStep = { step: AgentStep; at: number };
 
+type StepField = string | number | undefined;
+
 interface TimedStepInputs {
   readonly thoughts: AgentMessage | undefined;
   readonly items: readonly string[];
@@ -57,8 +59,8 @@ interface TimedStepInputs {
   readonly itemStreaming: readonly (boolean | undefined)[];
   readonly answerTexts: readonly string[];
   readonly answerAt: string | undefined;
-  readonly lines: readonly unknown[];
-  readonly traceSteps: readonly unknown[];
+  readonly lines: readonly StepField[];
+  readonly traceSteps: readonly StepField[];
 }
 
 export const sameList = <T>(left: readonly T[], right: readonly T[]): boolean =>
