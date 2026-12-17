@@ -19,6 +19,7 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/opencode-mcp-tool-ca
 const ENDPOINT = "spark";
 const MODEL = "agent-model";
 const CHATS = 3;
+const LATE_REPLY_MS = 31_000;
 const run = promisify(execFile);
 
 interface Report {
@@ -64,6 +65,7 @@ const model = createServer((request, response) => {
     const { lastRole, lastContent, tools } = await readChatRequest(request);
     if (lastRole === "tool") {
       report.toolResults.push(lastContent);
+      if (report.toolResults.length === CHATS) await new Promise((wait) => setTimeout(wait, LATE_REPLY_MS));
       sse(response, { role: "assistant", content: `result ${lastContent}` }, "stop");
       return;
     }
