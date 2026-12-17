@@ -9,11 +9,13 @@ import {
   type StartWorkflowRunInput,
   WORKFLOW_AUTO_VERSION_INTERVAL_MS,
   WORKFLOW_BUILDER_AGENT_ID,
+  WORKFLOW_CONCURRENCY_DEFAULT_LIMIT,
   WORKFLOW_FORMAT,
   WORKFLOW_MAX_VERSIONS,
   WORKFLOW_MEDIA_MODELS,
   type WorkflowBuilderRuntime,
   type WorkflowBuilderSession,
+  type WorkflowConcurrency,
   type WorkflowDetail,
   type WorkflowFoldersSnapshot,
   type WorkflowGitHubCatalog,
@@ -25,6 +27,7 @@ import {
   type WorkflowMediaCatalogModel,
   type WorkflowMediaOptionValue,
   type WorkflowNode,
+  type WorkflowQueuedEvent,
   type WorkflowRun,
   type WorkflowRunDetail,
   type WorkflowRunSource,
@@ -41,6 +44,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { nextValidRoutineOccurrence } from "@openbot/team-client/routine-schedule";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@openbot/team-client/workflow-decoding";
+import { mockWebhookUrlToken } from "./mock-events";
 
 const PREVIEW_HOOKS = "https://hooks.openbot.run/wf";
 
@@ -219,14 +223,20 @@ export function mockWorkflows(
       ];
     });
   const pausedIds = new Set<string>();
-  const summaryOf = (id: string, title: string, graph: WorkflowGraph, updatedAt: string): WorkflowSummary => ({
-    id,
-    title,
-    steps: graph.nodes.filter((node) => isWorkflowStepKind(node.kind)).length,
-    updatedAt,
-    lastRun: null,
-    ...(pausedIds.has(id) ? { paused: true } : {}),
-  });
+  const concurrencies = new Map<string, WorkflowConcurrency>();
+  const queuedEvents = new Map<string, WorkflowQueuedEvent[]>();
+  const summaryOf = (id: string, title: string, graph: WorkflowGraph, updatedAt: string): WorkflowSummary => {
+    const concurrency = concurrencies.get(id);
+    return {
+      id,
+      title,
+      steps: graph.nodes.filter((node) => isWorkflowStepKind(node.kind)).length,
+      updatedAt,
+      lastRun: null,
+      ...(pausedIds.has(id) ? { paused: true } : {}),
+      ...(concurrency && concurrency.mode !== "skip" ? { concurrency } : {}),
+    };
+  };
   const put = (id: string, title: string, graph: WorkflowGraph, revision: number, updatedAt = stamp()) => {
     const versions = records.get(id)?.versions ?? [];
     const detail: WorkflowDetail = {
@@ -562,6 +572,18 @@ export function mockWorkflows(
       emit(input.workflowId);
       return structuredClone(next.summary);
     },
+    setConcurrency: async (input) => {
+      const { detail } = record(input.workflowId);
+      const nextConcurrency: WorkflowConcurrency =
+        input.mode === "parallel"
+          ? { mode: "parallel", limit: input.limit ?? WORKFLOW_CONCURRENCY_DEFAULT_LIMIT }
+          : { mode: input.mode };
+      if (nextConcurrency.mode === "skip") concurrencies.delete(input.workflowId);
+      else concurrencies.set(input.workflowId, nextConcurrency);
+      const next = put(input.workflowId, detail.summary.title, detail.graph, detail.revision);
+      emit(input.workflowId);
+      return structuredClone(next.summary);
+    },
     exportFile: async (workflowId) => {
       record(workflowId);
       return { saved: false, problem: null };
@@ -618,6 +640,21 @@ export function mockWorkflows(
       advance(runId);
       emit(entry.run.workflowId);
     },
+    stopAllRuns: async (workflowId) => {
+      record(workflowId);
+      let stopped = 0;
+      for (const entry of runs.values()) {
+        if (entry.run.workflowId !== workflowId) continue;
+        if (entry.run.status !== "running" && entry.run.status !== "approval" && entry.run.status !== "stopping")
+          continue;
+        entry.run.status = "stopping";
+        for (const step of runSteps(entry.run.id)) stopStep(step);
+        advance(entry.run.id);
+        stopped += 1;
+      }
+      if (stopped > 0) emit(workflowId);
+      return { stopped };
+    },
     retryStep: async (input) => {
       const failed = stepOf(input.stepId);
       if (failed.status !== "failed" && failed.status !== "stopped")
@@ -666,6 +703,7 @@ export function mockWorkflows(
         .filter((run) => run.workflowId === input.workflowId && (!input.before || run.startedAt < input.before))
         .sort((left, right) => right.startedAt.localeCompare(left.startedAt));
       const page = all.slice(0, input.limit);
+      const queued = queuedEvents.get(input.workflowId) ?? [];
       return {
         runs: page.map((run) => runDetail(run.id)),
         soloSteps: input.before
@@ -674,9 +712,60 @@ export function mockWorkflows(
               [...steps.values()].filter((step) => step.workflowId === input.workflowId && step.runId === null),
             ),
         nextBefore: all.length > page.length ? (page.at(-1)?.startedAt ?? null) : null,
+        ...(!input.before && queued.length > 0
+          ? { queued: structuredClone(queued.slice(0, 25)), queuedTotal: queued.length }
+          : {}),
       };
     },
     run: async (runId) => runDetail(runId),
+    queue: async (input) => {
+      record(input.workflowId);
+      const list = queuedEvents.get(input.workflowId) ?? [];
+      const query = input.query?.trim().toLowerCase();
+      const matched = query
+        ? list.filter((entry) => entry.item.toLowerCase().includes(query) || entry.source.includes(query))
+        : list;
+      const offset = Math.max(0, input.offset ?? 0);
+      return {
+        items: structuredClone(matched.slice(offset, offset + input.limit)),
+        total: matched.length,
+      };
+    },
+    runQueued: async (input) => {
+      record(input.workflowId);
+      const list = queuedEvents.get(input.workflowId) ?? [];
+      const index = list.findIndex((entry) => entry.id === input.queueId);
+      if (index === -1) throw new Error(sourceText("error.workflow.queuedMissing"));
+      const [item] = list.splice(index, 1);
+      if (!item) throw new Error(sourceText("error.workflow.queuedMissing"));
+      const detail = beginRun(
+        { workflowId: input.workflowId, requestId: `queued:${input.queueId}`, fromNodeId: item.nodeId },
+        item.source,
+      );
+      const entry = runs.get(detail.run.id);
+      if (entry) entry.run.item = item.item;
+      emit(input.workflowId);
+      return runDetail(detail.run.id);
+    },
+    removeQueued: async (input) => {
+      record(input.workflowId);
+      const list = queuedEvents.get(input.workflowId) ?? [];
+      const before = list.length;
+      queuedEvents.set(
+        input.workflowId,
+        list.filter((entry) => entry.id !== input.queueId),
+      );
+      const removed = (queuedEvents.get(input.workflowId)?.length ?? 0) < before;
+      if (removed) emit(input.workflowId);
+      return removed;
+    },
+    clearQueue: async (workflowId) => {
+      record(workflowId);
+      const cleared = queuedEvents.get(workflowId)?.length ?? 0;
+      queuedEvents.delete(workflowId);
+      if (cleared > 0) emit(workflowId);
+      return { cleared };
+    },
     stepSettings: async (stepId) =>
       structuredClone(recorded.get(stepOf(stepId).id) ?? { settings: null, sources: null }),
     rotateWebhookSecret: async (input) => {
@@ -684,7 +773,7 @@ export function mockWorkflows(
       webhooks.add(`${input.workflowId}/${input.nodeId}`);
       detail.triggers = triggersOf(input.workflowId, detail.graph);
       emit(input.workflowId);
-      return { secret: `whsec_preview_${crypto.randomUUID()}` };
+      return { secret: `whsec_preview_${crypto.randomUUID()}`, urlToken: mockWebhookUrlToken() };
     },
     keepPicture: async (draftId) => draftId,
     mediaProviders: async () =>

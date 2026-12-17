@@ -84,6 +84,9 @@ export const messages = {
   "error.workflow.stepMissing": "Dieser Schritt existiert nicht mehr.",
   "error.workflow.nodeMissing": "Dieser Schritt ist nicht im Workflow.",
   "error.workflow.runMissing": "Dieser Lauf existiert nicht mehr.",
+  "error.workflow.queuedMissing": "Dieses wartende Ereignis ist nicht mehr vorhanden.",
+  "error.workflow.githubItemBusy":
+    "Ein Lauf für dieses Issue oder diesen Pull Request ist noch offen. Dieses Ereignis startet, wenn dieser Lauf endet.",
   "error.workflow.notRetryable": "Nur ein fehlgeschlagener oder gestoppter Schritt kann erneut laufen.",
   "error.workflow.noDecision": "Dieser Schritt wartet nicht auf eine Entscheidung.",
   "error.workflow.outputPlaceMissing": "Wähle einen Messaging-Ort für diese Ausgabe.",

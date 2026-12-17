@@ -4,9 +4,13 @@ import type { messages as source } from "../en/computerUse";
 export const messages = {
   "computerUse.permission.screenRecording.title": "Schermopname",
   "computerUse.permission.screenRecording.description": "Laat OpenBot appvensters zien.",
+  "computerUse.permission.screenRecording.stillMissing":
+    "Staat de schakelaar al aan? Verwijder OpenBot dan met − uit Scherm- en systeemaudio-opname en voeg het opnieuw toe. Start OpenBot daarna opnieuw.",
   "computerUse.permission.screenRecording.pane": "Scherm- en systeemaudio-opname",
   "computerUse.permission.accessibility.title": "Toegankelijkheid",
   "computerUse.permission.accessibility.description": "Laat OpenBot klikken en typen.",
+  "computerUse.permission.accessibility.stillMissing":
+    "Staat de schakelaar al aan? Verwijder OpenBot dan met − uit Toegankelijkheid en voeg het opnieuw toe.",
   "computerUse.permission.accessibility.pane": "Toegankelijkheid",
   "computerUse.error.check": "OpenBot kan Computerbesturing niet controleren.",
   "computerUse.error.openSettings": "OpenBot kan Systeeminstellingen niet openen.",

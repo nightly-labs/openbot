@@ -292,6 +292,9 @@ export const messages = {
   "routine.calendar.loadFailed": "تعذّر تحميل المهام الدورية.",
   "routine.calendar.tomorrowAt": "غدًا في {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "مسار العمل {name}، {time}، {status}",
+  "routine.calendar.openWorkflow": "فتح مسار العمل {name}",
+  "routine.calendar.workflowEntryMeta": "مسار عمل · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "فتح {name}",
   "routine.calendar.completed": "مكتملة",
   "routine.calendar.new": "مهمة دورية جديدة",
@@ -383,6 +386,10 @@ export const messages = {
   "routine.webhook.secretWarning": "انسخ هذا السر الآن. لن يظهر مرة أخرى.",
   "routine.webhook.secretHidden": "مخفي",
   "routine.webhook.copySecret": "نسخ السر",
+  "routine.webhook.secretUrl": "الرابط مع السر",
+  "routine.webhook.copySecretUrl": "نسخ الرابط مع السر",
+  "routine.webhook.secretUrlHint":
+    "أعطِ هذا الرابط لمرسل لا يمكنه إنشاء توقيع OpenBot، مثل Tally أو Gumroad. يقبل أي نص JSON أو نص نموذج (form).",
   "routine.webhook.regenerateSecret": "إعادة إنشاء سر التوقيع",
   "routine.webhook.regenerateTitle": "إعادة إنشاء سر التوقيع؟",
   "routine.webhook.regenerateDescription":

@@ -9,7 +9,7 @@ import {
 } from "@openbot/contracts/conversation-narration";
 import type { AgentMessage } from "@openbot/ui/data";
 import { formatMessageTime } from "../../app-message-projection";
-import { liftedVisualIds, type TurnAnswer, turnAnswers } from "./turn-steps";
+import { liftedVisualIds, sameList, type TurnAnswer, type TurnAnswerLookup, turnAnswers } from "./turn-steps";
 
 export type NarrationItemFilter = (
   item: NarrationItem,
@@ -30,11 +30,103 @@ export const chatProgressOrVisualUpdate: NarrationItemFilter = (item, provider, 
   isChatProgressItemId(item.id, provider, asidesWithLaterNote) ||
   visualUpdate(item, provider, lifted, asidesWithLaterNote);
 
+interface NarrationInputs {
+  readonly items: readonly string[];
+  readonly itemIds: readonly (string | undefined)[];
+  readonly itemCreatedAt: readonly (string | undefined)[];
+  readonly itemStreaming: readonly (boolean | undefined)[];
+  readonly turnId: string | undefined;
+  readonly senderAgentId: string | undefined;
+  readonly time: string;
+  readonly animate: boolean | undefined;
+  readonly provider: AgentProviderRef | undefined;
+  readonly shownItem: NarrationItemFilter;
+  readonly answerTexts: readonly string[];
+  readonly answerAt: string | undefined;
+}
+
+const knownNarration = new WeakMap<AgentMessage, { inputs: NarrationInputs; rows: AgentMessage[] }>();
+
+function narrationInputs(
+  thinking: AgentMessage,
+  provider: AgentProviderRef | undefined,
+  shownItem: NarrationItemFilter,
+  answer: TurnAnswer | undefined,
+): NarrationInputs {
+  const items = thinking.items ?? [];
+  return {
+    items: [...items],
+    itemIds: items.map((_, index) => thinking.itemIds?.[index]),
+    itemCreatedAt: items.map((_, index) => thinking.itemCreatedAt?.[index]),
+    itemStreaming: items.map((_, index) => thinking.itemStreaming?.[index]),
+    turnId: thinking.turnId,
+    senderAgentId: thinking.senderAgentId,
+    time: thinking.time,
+    animate: thinking.animate,
+    provider,
+    shownItem,
+    answerTexts: [...(answer?.texts ?? [])],
+    answerAt: answer?.at,
+  };
+}
+
+function sameNarrationInputs(left: NarrationInputs, right: NarrationInputs): boolean {
+  return (
+    left.turnId === right.turnId &&
+    left.senderAgentId === right.senderAgentId &&
+    left.time === right.time &&
+    left.animate === right.animate &&
+    left.provider === right.provider &&
+    left.shownItem === right.shownItem &&
+    left.answerAt === right.answerAt &&
+    sameList(left.items, right.items) &&
+    sameList(left.itemIds, right.itemIds) &&
+    sameList(left.itemCreatedAt, right.itemCreatedAt) &&
+    sameList(left.itemStreaming, right.itemStreaming) &&
+    sameList(left.answerTexts, right.answerTexts)
+  );
+}
+
 export function narrationRows(
   thinking: AgentMessage,
   provider: AgentProviderRef | undefined,
   shownItem: NarrationItemFilter = progressNote,
-  answers?: ReadonlyMap<string, TurnAnswer>,
+  answers?: TurnAnswerLookup,
+): AgentMessage[] {
+  if (answers === undefined) return freshNarrationRows(thinking, provider, shownItem, answers);
+  const answer = thinking.turnId === undefined ? undefined : answers.get(thinking.turnId);
+  const inputs = narrationInputs(thinking, provider, shownItem, answer);
+  const known = knownNarration.get(thinking);
+  if (known && sameNarrationInputs(known.inputs, inputs)) return known.rows;
+  const fresh = freshNarrationRows(thinking, provider, shownItem, answers);
+  const rows = known && sameRows(known.rows, fresh) ? known.rows : fresh;
+  knownNarration.set(thinking, { inputs, rows });
+  return rows;
+}
+
+function sameRow(left: AgentMessage, right: AgentMessage | undefined): boolean {
+  return (
+    right !== undefined &&
+    left.id === right.id &&
+    left.turnId === right.turnId &&
+    left.senderAgentId === right.senderAgentId &&
+    left.body === right.body &&
+    left.time === right.time &&
+    left.createdAt === right.createdAt &&
+    left.streaming === right.streaming &&
+    left.animate === right.animate
+  );
+}
+
+function sameRows(left: readonly AgentMessage[], right: readonly AgentMessage[]): boolean {
+  return left.length === right.length && left.every((row, index) => sameRow(row, right[index]));
+}
+
+function freshNarrationRows(
+  thinking: AgentMessage,
+  provider: AgentProviderRef | undefined,
+  shownItem: NarrationItemFilter,
+  answers: TurnAnswerLookup | undefined,
 ): AgentMessage[] {
   const items = thinking.items ?? [];
   const rows: AgentMessage[] = [];

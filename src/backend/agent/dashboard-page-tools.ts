@@ -13,7 +13,8 @@ import {
   type Routine,
   withoutDashboardPageAgents,
 } from "@openbot/contracts/ipc";
-import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
+import { sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger, redactSecrets, redactText, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
 import {
@@ -148,6 +149,10 @@ function routineError(
     : "routineId is not one of your routines. Use the id that the routine tool gives.";
 }
 
+function hiddenWhenShown(args: DashboardPageToolArguments): boolean {
+  return [args.title, args.markdown, args.html].some((text) => text !== undefined && redactSecrets(text) !== text);
+}
+
 function writtenContent(
   args: DashboardPageToolArguments,
   existing: DashboardPage | undefined,
@@ -184,6 +189,7 @@ function writeChange(
   if (args.pageId !== undefined && !existing) return { error: NO_PAGE };
   if (existing && existing.agentId !== agentId) return { error: NOT_YOURS };
   if (args.markdown !== undefined && args.html !== undefined) return { error: "Give markdown or html, not both." };
+  if (hiddenWhenShown(args)) return { error: sourceText("error.backend.dashboardPageMasked") };
   const title = args.title ?? existing?.title;
   const content = writtenContent(args, existing);
   if (title === undefined || content === undefined) return { error: "A new page needs title and markdown or html." };

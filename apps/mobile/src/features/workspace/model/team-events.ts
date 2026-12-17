@@ -142,6 +142,9 @@ export function syncEventQueries(
   if (event.type === "dashboard-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverDashboard(scope, serverId) });
   }
+  if (event.type === "custom-widgets-changed") {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.customWidgets(scope, serverId) });
+  }
   if (event.type === "host-turn-limits-changed") {
     void queryClient.invalidateQueries({ queryKey: queryKeys.serverTurnLimits(scope, serverId) });
     return;

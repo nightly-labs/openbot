@@ -236,6 +236,9 @@ export const messages = {
   "routine.calendar.loadFailed": "Rutinler yüklenemedi.",
   "routine.calendar.tomorrowAt": "Yarın {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "{name} iş akışı, {time}, {status}",
+  "routine.calendar.openWorkflow": "{name} iş akışını göster",
+  "routine.calendar.workflowEntryMeta": "İş akışı · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "{name} ajanına git",
   "routine.calendar.completed": "Bitti",
   "routine.calendar.new": "Yeni rutin",
@@ -319,6 +322,10 @@ export const messages = {
   "routine.webhook.secretWarning": "Bu gizli anahtarı şimdi kopyalayın. Tekrar gösterilmez.",
   "routine.webhook.secretHidden": "Gizli",
   "routine.webhook.copySecret": "Gizli anahtarı kopyala",
+  "routine.webhook.secretUrl": "Gizli anahtarlı URL",
+  "routine.webhook.copySecretUrl": "Gizli anahtarlı URL’yi kopyala",
+  "routine.webhook.secretUrlHint":
+    "Bu URL'yi OpenBot imzasını oluşturamayan bir göndericiye verin, örneğin Tally veya Gumroad. Her JSON gövdesini veya bir form gövdesini kabul eder.",
   "routine.webhook.regenerateSecret": "İmzalama gizli anahtarını yeniden oluştur",
   "routine.webhook.regenerateTitle": "İmzalama gizli anahtarı yeniden oluşturulsun mu?",
   "routine.webhook.regenerateDescription":

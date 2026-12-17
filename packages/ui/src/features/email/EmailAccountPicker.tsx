@@ -15,6 +15,7 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
   const { t } = useText();
   const view = props.view;
   const [adding, setAdding] = createSignal(false);
+  const [dialogElement, setDialogElement] = createSignal<HTMLElement | undefined>(undefined);
   const selected = () => view.scopeAccount();
   const value = () => selected()?.id ?? "";
   const canAddAccount = () =>
@@ -94,7 +95,11 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
         >
           <Dialog.Portal>
             <Dialog.Overlay class="ui-confirm-dialog-overlay">
-              <Dialog.Content as="section" class="ui-dialog-content ui-confirm-dialog email-account-dialog">
+              <Dialog.Content
+                as="section"
+                class="ui-dialog-content ui-confirm-dialog email-account-dialog"
+                ref={setDialogElement}
+              >
                 <header class="email-account-dialog-head">
                   <Dialog.Title as="h2" class="sr-only">
                     {t("email.connect.title")}
@@ -108,6 +113,7 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
                   title={t("email.connect.title")}
                   onDone={() => setAdding(false)}
                   onCancel={() => setAdding(false)}
+                  menuMount={dialogElement()}
                 />
               </Dialog.Content>
             </Dialog.Overlay>
