@@ -1,13 +1,14 @@
 import {
   type BotExpression,
   dotPulse,
-  EXPRESSION_BY_ID,
   type ExpressionId,
   type Look,
   type RenderedEye,
   STATE_BY_ID,
   type StateId,
 } from "@norbert_bodziony/bloub";
+import { tintRamp as baseTintRamp, bodyTintRamp } from "@norbert_bodziony/bloub/plush/appearance";
+import { plushAvatarExpression } from "@openbot/brand/bloub-avatar";
 import type { AvatarMood } from "@openbot/brand/bloub-avatar-motion";
 
 const clamp01 = (value: number) => (value < 0 ? 0 : value > 1 ? 1 : value);
@@ -73,15 +74,9 @@ export function enterLook(from: Look, state: PlushState, t: number): Look {
   return look;
 }
 
-function expression(id: ExpressionId): BotExpression {
-  const face = EXPRESSION_BY_ID.get(id);
-  if (!face) throw new Error("The plush expression is unknown.");
-  return face;
-}
-
-const NEUTRAL = expression("neutre");
-const SAD = expression("triste");
-const SLEEPY = expression("somnolent");
+const NEUTRAL = plushAvatarExpression("neutre");
+const SAD = plushAvatarExpression("triste");
+const SLEEPY = plushAvatarExpression("somnolent");
 function uncataloguedFace(face: Omit<BotExpression, "id">): BotExpression {
   return { ...face, id: NEUTRAL.id };
 }
@@ -107,10 +102,10 @@ const FAILED_FACE = (() => {
   });
 })();
 
-export function plushFace(state: PlushState, resting: ExpressionId): BotExpression {
+export function plushFace(state: PlushState, resting: ExpressionId, size?: number): BotExpression {
   if (state === "asleep") return ASLEEP_FACE;
   if (state === "failed") return FAILED_FACE;
-  return expression(resting);
+  return plushAvatarExpression(resting, size);
 }
 
 const PAD = (() => {
@@ -391,22 +386,13 @@ export function sleepZs(track: DecorTrack, t: number): PlushZ[] {
   return zs;
 }
 
-const GREY = 0.55;
-const TINT = { gamma: 0.6, sheen: 0.08 };
-const toLinear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-const toSrgb = (value: number) => (value <= 0.0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - 0.055);
-
-export function tintRamp(hex: string): Uint8Array {
-  const value = Number.parseInt(hex.slice(1, 7), 16);
-  const ink = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((channel) => toLinear(channel / 255));
-  const median = toLinear(GREY);
+export function tintRamp(hex: string, avatarBody = false): Uint8Array {
+  const color = hex.slice(0, 7);
+  const rgb = avatarBody ? bodyTintRamp(color) : baseTintRamp(color);
   const ramp = new Uint8Array(256 * 4);
   for (let grey = 0; grey < 256; grey += 1) {
-    const light = (toLinear(grey / 255) / median) ** TINT.gamma;
-    const sheen = TINT.sheen * Math.max(0, (grey / 255 - GREY) / (1 - GREY)) ** 2;
     for (let channel = 0; channel < 3; channel += 1) {
-      const tinted = Math.min(1, (ink[channel] ?? 0) * light);
-      ramp[grey * 4 + channel] = Math.round(toSrgb(tinted + (1 - tinted) * sheen) * 255);
+      ramp[grey * 4 + channel] = rgb[grey * 3 + channel] ?? 0;
     }
     ramp[grey * 4 + 3] = 255;
   }
