@@ -973,10 +973,13 @@ export const messages = {
     "Più lento. 30 lingue, anche cinese misto a inglese. Riconosce da solo la lingua parlata.",
   "settings.voice.model.senseVoice.description": "Veloce. Cinese, cantonese, giapponese, coreano e inglese.",
   "settings.voice.model.zipformerThai.description": "Veloce. Solo tailandese. Download leggero.",
+  "settings.voice.model.lomasubOpen.description": "Meno errori di Zipformer Thai. Solo tailandese. Più lento.",
   "settings.voice.language.findsItself":
     "Questo modello riconosce da solo la lingua parlata. Per impostare una lingua, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai riconosce solo il tailandese. Per impostare una lingua, usa Whisper, Cohere o ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open riconosce solo il tailandese. Per impostare una lingua, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.languages.title": "Lingue preferite",
   "settings.voice.languages.description":
     "I modelli che conoscono bene queste lingue compaiono per primi, come suggeriti.",

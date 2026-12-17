@@ -1049,9 +1049,10 @@ recognizer chosen under **Speech recognition** in **Settings → Voice**:
   `huggingface.co`, checks the SHA-256 of each file, and keeps it in the app's storage outside the
   device backup until you remove it. The request carries no user data. The audio and the recognized
   text stay on the phone.
-- Parakeet Ultra, Whisper large-v3 turbo, Zipformer Thai and SenseVoice Small. When you press
-  Download, the phone downloads the pinned files of that model from `huggingface.co` (Parakeet Ultra
-  from a community conversion of Moondream's model, Whisper with the same files as desktop), checks
+- Parakeet Ultra, Whisper large-v3 turbo, Zipformer Thai, Lomasub-open and SenseVoice Small. When
+  you press Download, the phone downloads the pinned files of that model from `huggingface.co`
+  (Parakeet Ultra from a community conversion of Moondream's model, Whisper and Lomasub-open with the
+  same files as desktop), checks
   the SHA-256 of each file, and keeps them in the app's storage outside the device backup until you
   remove them. The request carries no user data. The audio and the recognized text stay on the phone.
 - Groq Whisper large-v3 turbo, only with your own Groq API key, which the phone tests by listing
@@ -1813,7 +1814,7 @@ Network traffic can also occur when:
   data;
 - the user dictates or starts a voice conversation for the first time, or presses Download in **Settings →
   Voice**. OpenBot downloads the speech model that it pins, Parakeet TDT, Parakeet Unified EN,
-  Underdog Bark 3.0 Plus, Whisper turbo or Cohere Transcribe, from `huggingface.co`, checks its size and SHA-256, and keeps it in `runtimes` in
+  Underdog Bark 3.0 Plus, Whisper turbo, Cohere Transcribe or Lomasub-open, from `huggingface.co`, checks its size and SHA-256, and keeps it in `runtimes` in
   the application data folder. The request carries no user data. Dictation audio from these models
   stays on the computer, and the chosen model and language are saved in `voice-preference.json` in
   the same folder;

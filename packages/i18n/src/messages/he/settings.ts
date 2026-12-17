@@ -965,10 +965,13 @@ export const messages = {
   "settings.voice.model.qwen.description": "איטי יותר. 30 שפות, גם סינית מעורבת באנגלית. מזהה בעצמו את השפה המדוברת.",
   "settings.voice.model.senseVoice.description": "מהיר. סינית, קנטונזית, יפנית, קוריאנית ואנגלית.",
   "settings.voice.model.zipformerThai.description": "מהיר. תאית בלבד. הורדה קטנה.",
+  "settings.voice.model.lomasubOpen.description": "פחות שגיאות מ-Zipformer Thai. תאית בלבד. איטי יותר.",
   "settings.voice.language.findsItself":
     "המודל הזה מזהה בעצמו את השפה המדוברת. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai מזהה תאית בלבד. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open מזהה תאית בלבד. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
   "settings.voice.languages.title": "שפות מועדפות",
   "settings.voice.languages.description": "מודלים שמכירים היטב את השפות האלה מופיעים ראשונים, כמוצעים.",
   "settings.voice.languages.edit": "עריכת שפות מועדפות",

@@ -954,10 +954,13 @@ export const messages = {
     "低速です。30 言語に対応し、英語まじりの中国語も扱えます。話している言語を自動で判別します。",
   "settings.voice.model.senseVoice.description": "高速です。中国語、広東語、日本語、韓国語、英語に対応します。",
   "settings.voice.model.zipformerThai.description": "高速です。タイ語のみ。ダウンロードサイズは小さめです。",
+  "settings.voice.model.lomasubOpen.description": "Zipformer Thai より誤りが少ないです。タイ語のみ。処理は遅めです。",
   "settings.voice.language.findsItself":
     "このモデルは話している言語を自動で判別します。言語を指定するには Whisper、Cohere または ElevenLabs を使用してください。",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai はタイ語のみ認識します。言語を指定するには Whisper、Cohere または ElevenLabs を使用してください。",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open はタイ語のみ認識します。言語を指定するには Whisper、Cohere または ElevenLabs を使用してください。",
   "settings.voice.languages.title": "優先する言語",
   "settings.voice.languages.description": "これらの言語に強いモデルが、先頭に「おすすめ」として表示されます。",
   "settings.voice.languages.edit": "優先する言語を編集",

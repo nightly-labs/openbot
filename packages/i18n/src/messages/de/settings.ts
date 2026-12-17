@@ -983,10 +983,13 @@ export const messages = {
   "settings.voice.model.senseVoice.description":
     "Schnell. Chinesisch, Kantonesisch, Japanisch, Koreanisch und Englisch.",
   "settings.voice.model.zipformerThai.description": "Schnell. Nur Thai. Kleiner Download.",
+  "settings.voice.model.lomasubOpen.description": "Weniger Fehler als Zipformer Thai. Nur Thai. Langsamer.",
   "settings.voice.language.findsItself":
     "Dieses Modell erkennt die gesprochene Sprache selbst. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai erkennt nur Thai. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open erkennt nur Thai. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
   "settings.voice.languages.title": "Bevorzugte Sprachen",
   "settings.voice.languages.description": "Modelle, die diese Sprachen gut können, stehen oben als Vorschlag.",
   "settings.voice.languages.edit": "Bevorzugte Sprachen bearbeiten",
