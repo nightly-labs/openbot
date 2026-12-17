@@ -1453,16 +1453,19 @@ export class TurnLifecycle {
       agentId,
       { ...failover.context, severity: "warning" },
     );
-    if (this.#offlineWaits.has(agentId)) return;
+    const waiting = this.#offlineWaits.size > 0;
     this.#offlineWaits.add(agentId);
-    this.#hooks
-      .waitForConnection()
-      .pipe(
-        Effect.ensuring(Effect.sync(() => this.#offlineWaits.delete(agentId))),
-        Effect.andThen(Effect.sync(() => this.#hooks.scheduleDrain(agentId))),
-        Effect.forkIn(this.#scope, { startImmediately: true }),
-        Effect.runFork,
-      );
+    if (waiting) return;
+    this.#hooks.waitForConnection().pipe(
+      Effect.andThen(
+        Effect.sync(() => {
+          for (const waiter of this.#offlineWaits) this.#hooks.scheduleDrain(waiter);
+        }),
+      ),
+      Effect.ensuring(Effect.sync(() => this.#offlineWaits.clear())),
+      Effect.forkIn(this.#scope, { startImmediately: true }),
+      Effect.runFork,
+    );
   }
 
   #showFailoverError(agentId: string, threadId: string, failover: HeldProviderError, showQuiet = false): void {
