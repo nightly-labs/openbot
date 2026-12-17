@@ -547,6 +547,7 @@ const CLAUDE_FAST_SERVICE_TIER = "fast";
 const AUTH_STATUS_TIMEOUT_MS = 20_000;
 
 const CLAUDE_THREAD_IDLE_RELEASE_MS = 5 * 60_000;
+const CLAUDE_PLAN_SIGN_IN_CHECK_MS = 30_000;
 
 const CLAUDE_IDLE_THREAD_LIMIT = 1;
 
@@ -914,6 +915,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   #onApiKey = false;
   #cliApiKey = false;
   #accountRead = false;
+  #planSignInCheckedAt = 0;
   readonly readHistory: ReadProviderHistory;
   readonly threadOpen = (externalThreadId: string): boolean => this.#threads.has(externalThreadId);
   readonly #threads = new IdleThreadPool<ThreadRuntime, ThreadConfig>({
@@ -1788,7 +1790,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     return yield* providerSync(() => (last?.loggedIn === true ? last : { loggedIn: true }));
   });
 
-  #usesApiKey(onFallbackKey = this.#onApiKey): boolean {
+  #usesApiKey(onFallbackKey: boolean): boolean {
     return (
       this.#cliApiKey ||
       Boolean({ ...claudeEnvironment(this.#cli), ...this.#environment(onFallbackKey) }.ANTHROPIC_API_KEY)
@@ -1798,7 +1800,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #checkPlanSignInReturned = Effect.fn("ClaudeAgentClient.checkPlanSignInReturned")(function* (
     this: ClaudeAgentClient,
   ) {
-    if (!this.#onApiKey) return;
+    if (!this.#onApiKey) return yield* this.#releaseFallbackKeyThreads();
+    if (Date.now() - this.#planSignInCheckedAt < CLAUDE_PLAN_SIGN_IN_CHECK_MS) return;
+    this.#planSignInCheckedAt = Date.now();
     const stored = yield* readClaudeStoredSignIn({ ...claudeEnvironment(this.#cli), ...this.#environment(false) });
     if (Option.isNone(stored) || !this.#onApiKey) return;
     lastAuthStatuses.set(this.#environment(false).CLAUDE_CONFIG_DIR ?? "", stored.value);
