@@ -11,6 +11,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Effect, Option } from "effect";
 import { z } from "zod";
+import { type PullCheck, validRepo } from "../backend/follow-ups/sources";
 import type { MessagingAdapterError } from "../backend/messaging/messaging-types";
 import {
   GITHUB_BODY_LIMIT,
@@ -132,7 +133,9 @@ function httpFailure(status: number, body: unknown, rateLimited: boolean): Failu
   return failure("invalid", sourceText("error.workflow.githubRefused", { detail: message }));
 }
 
-export function createGitHubRest(options: GitHubRestOptions): WorkflowGitHubApi {
+export function createGitHubRest(options: GitHubRestOptions): WorkflowGitHubApi & {
+  checkPull(repository: string, number: number): Effect.Effect<PullCheck, Failure>;
+} {
   const tokens = (repository: string) =>
     options.tokens(repository).pipe(
       Effect.mapError(() => failure("notSent", sourceText("error.workflow.githubUnreachable"))),
@@ -498,7 +501,48 @@ export function createGitHubRest(options: GitHubRestOptions): WorkflowGitHubApi 
     }
   });
 
-  return { attachFiles, change, options: repositoryOptions, recentEvents };
+  const checkPull = Effect.fn("GitHubRest.checkPull")(function* (
+    repository: string,
+    number: number,
+  ): Effect.fn.Return<PullCheck, Failure> {
+    if (!validRepo(repository) || !Number.isSafeInteger(number) || number < 1)
+      return yield* Effect.fail(failure("unreachable", sourceText("error.workflow.githubUnreachable")));
+    const found = yield* tokens(repository);
+    const token = found.bot ?? found.user;
+    const repo = `/repos/${repository}`;
+    const pull = yield* parse(
+      z.object({ state: z.enum(["open", "closed"]), head: z.object({ sha: z.string().regex(/^[0-9a-f]{40}$/i) }) }),
+      yield* call(token, "GET", `${repo}/pulls/${number}`),
+    );
+    if (pull.state === "closed") return { kind: "closed" };
+    const { sha } = pull.head;
+    const suites = yield* parse(
+      z.object({
+        total_count: z.number(),
+        check_suites: z.array(
+          z.object({ status: z.string(), conclusion: z.string().nullable(), head_sha: z.string() }),
+        ),
+      }),
+      yield* call(token, "GET", `${repo}/commits/${sha}/check-suites?per_page=100`),
+    );
+    const current = suites.check_suites.filter((suite) => suite.head_sha === sha && suite.status === "completed");
+    if (
+      current.some(
+        (suite) =>
+          suite.conclusion && ["failure", "timed_out", "action_required", "startup_failure"].includes(suite.conclusion),
+      )
+    )
+      return { kind: "failed", sha };
+    if (
+      !current.length ||
+      current.length !== suites.total_count ||
+      !current.every((suite) => suite.conclusion && ["success", "skipped", "neutral"].includes(suite.conclusion))
+    )
+      return { kind: "pending" };
+    return { kind: "clear" };
+  });
+
+  return { attachFiles, change, options: repositoryOptions, recentEvents, checkPull };
 }
 
 export interface WorkflowGitHubDirectory {

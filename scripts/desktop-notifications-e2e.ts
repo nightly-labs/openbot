@@ -48,6 +48,8 @@ interface RecordedNotification {
 
 const shown: RecordedNotification[] = [];
 const opened: unknown[] = [];
+const remindersOpened: unknown[] = [];
+let onShown: (() => void) | undefined;
 
 plugin({
   name: "desktop-notifications-electron-boundary",
@@ -76,6 +78,7 @@ plugin({
       }
       show() {
         shown.push(this.#record);
+        onShown?.();
       }
       close() {
         this.#record.closed = true;
@@ -97,6 +100,7 @@ plugin({
             mainFrame: { isDestroyed: () => false, detached: false },
             send: (channel: string, payload: unknown) => {
               if (channel === IPC_ENDPOINTS.notifications.opened.channel) opened.push(payload);
+              if (channel === IPC_ENDPOINTS.notifications.followUpsOpened.channel) remindersOpened.push(payload);
             },
           };
           isDestroyed() {
@@ -362,6 +366,26 @@ try {
     desktop({ type: "browser-takeover-resolved", requestId: 1, agentId });
     assert.equal(notification?.closed, true, "The finished browser step left its notification.");
     return { body: notification?.body };
+  });
+
+  await step("A check-in opens the main chat. Its private fallback opens Proactivity once", async () => {
+    await setLevel("all");
+    const from = shown.length;
+    const opens = opened.length;
+    desktop({ ...finished, origin: "user" });
+    shown[from]?.click();
+    assert.deepEqual(opened.slice(opens), [{ serverId: LOCAL_SERVER_ID, agentId, threadId: ids.threadId }]);
+    desktop({ ...finished, status: "failed", quiet: true });
+    const alert = new Promise<void>((resolve) => {
+      onShown = resolve;
+    });
+    desktop({ type: "follow-ups-changed", ready: true, alert: true });
+    await alert;
+    onShown = undefined;
+    assert.deepEqual(shownSince(from), [english("notification.finished"), english("followUps.alert")]);
+    shown[from + 1]?.click();
+    assert.deepEqual(remindersOpened, [{ serverId: LOCAL_SERVER_ID }]);
+    return { chat: opened.slice(opens), reminders: remindersOpened };
   });
 
   await step("A run in a routine thread notifies at the level All only, and a click opens its thread", async () => {

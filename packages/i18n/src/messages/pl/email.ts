@@ -13,6 +13,7 @@ export const messages = {
   "email.side.moveDown": "Przenieś niżej",
   "email.side.moved": "Przeniesiono na pozycję {position} z {total}.",
   "email.accounts.label": "Konto skrzynki, {account}",
+  "email.accounts.allInboxes": "Wszystkie skrzynki",
   "email.accounts.add": "Dodaj konto",
   "email.accounts.defaultTag": "Domyślna",
   "email.list.resize": "Zmień szerokość listy wątków",

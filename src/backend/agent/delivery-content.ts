@@ -23,6 +23,7 @@ import { redactSecrets, redactText } from "@openbot/logging";
 import { Effect, Result } from "effect";
 import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
 import { attachmentCall } from "../attachment-effects";
+import type { FollowUps } from "../follow-ups/service";
 import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
 import type { DeliveryContext } from "../mailbox-store";
 import { QUIET_ANSWER } from "../messaging/messaging-prompt";
@@ -143,6 +144,7 @@ export interface DeliveryPromptSources {
   sharedComputers?: readonly ClientComputerInfo[];
   sender?: ConversationMessageSender | undefined;
   closedQuestions?: readonly string[];
+  chatGuidance?: ChatGuidance | undefined;
   steerFramedAsUser?: boolean;
   steersQuietTurn?: boolean;
   followsUpOwnAnswer?: boolean;
@@ -224,6 +226,8 @@ export interface AnsweredRoutine {
 }
 
 type TaggedThreadState = "working" | "queued" | "done" | "failed" | "stopped" | "idle";
+
+export type ChatGuidance = FollowUps["chatGuidance"];
 
 export interface TagReferenceSource {
   tab(tabId: string): { title: string; url: string } | null;
@@ -798,6 +802,17 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     text = `${continuation}${CURRENT_MESSAGE_SEPARATOR}${text}`;
   }
   if (delivery.sender.kind === "user" && !sources.externalChat && !context.channelId) {
+    const guidance =
+      sources.executionText === undefined
+        ? sources.chatGuidance?.(
+            delivery.recipientAgentId,
+            snapshot.threadId,
+            sources.sender?.id,
+            delivery.text,
+            delivery.replyToMessageId,
+          )
+        : null;
+    if (guidance) text = `${guidance}${CURRENT_MESSAGE_SEPARATOR}${text}`;
     const recent = snapshot.messages.slice(-100);
     const lastReply = recent.findLastIndex(
       (message) => message.author === "assistant" && message.status === "completed",

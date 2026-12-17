@@ -55,6 +55,14 @@ import {
 } from "@openbot/contracts/ipc";
 import { decodeRecord, guardedDecoder, guardedListDecoder } from "@openbot/contracts/ipc-decoding";
 import { isDynamicRecord, isHttpsUrl, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
+import {
+  type FollowUpServerStatus,
+  type FollowUpSnapshot,
+  type FollowUpStatus,
+  isFollowUpServerStatus,
+  isFollowUpSnapshot,
+  isFollowUpStatus,
+} from "@openbot/contracts/team-protocol/follow-ups-v1";
 
 export const decodeRoutine = guardedDecoder(isRoutine, "routine response");
 export const decodeAgentHostSettingsFromMain = guardedDecoder(isAgentHostSettings, "agent host settings response");
@@ -255,6 +263,21 @@ export function decodeSidebarPinsFromMain(value: unknown): SidebarPinsSnapshot {
 
 export function decodeNotificationRulesFromMain(value: unknown): NotificationRules {
   if (!isNotificationRules(value)) throw new Error("Invalid notification rules response.");
+  return value;
+}
+
+export function decodeFollowUpServerStatusFromMain(value: unknown): FollowUpServerStatus {
+  if (!isFollowUpServerStatus(value)) throw new Error("Invalid follow-up server status.");
+  return value;
+}
+
+export function decodeFollowUpStatusFromMain(value: unknown): FollowUpStatus {
+  if (!isFollowUpStatus(value)) throw new Error("Invalid follow-up status.");
+  return value;
+}
+
+export function decodeFollowUpsFromMain(value: unknown): FollowUpSnapshot {
+  if (!isFollowUpSnapshot(value)) throw new Error("Invalid follow-ups response.");
   return value;
 }
 

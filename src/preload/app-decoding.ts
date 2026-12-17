@@ -21,6 +21,7 @@ import {
   parseCustomServerCheckoutResult,
 } from "@openbot/contracts/custom-server-plans";
 import { type EmailLink, emailLinkFromParts } from "@openbot/contracts/email-links";
+import { isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import {
   type HostedServerCatalog,
   type HostedServerList,
@@ -405,8 +406,17 @@ function decodeCentralAuthUser(value: unknown): CentralAuthUser {
     name: nullableString(user, "name"),
     avatarUrl: nullableString(user, "avatarUrl"),
     ...optionalAnalyticsEnabled(user),
+    ...optionalFollowUpPreferences(user),
     ...optionalChatColor(user),
   };
+}
+
+function optionalFollowUpPreferences(user: DynamicRecord): Pick<CentralAuthUser, "followUpPreferences"> {
+  const { followUpPreferences } = user;
+  if (followUpPreferences === undefined) return {};
+  if (followUpPreferences !== null && !isFollowUpPreferences(followUpPreferences))
+    throw new Error("Invalid personal follow-up preferences.");
+  return { followUpPreferences };
 }
 
 function optionalChatColor(user: DynamicRecord): Pick<CentralAuthUser, "chatColor"> {
@@ -625,6 +635,10 @@ export function decodeNotificationOpenedEvent(value: unknown): NotificationOpene
     threadId: nullableString(opened, "threadId"),
     ...(opened.channelId === undefined ? {} : { channelId: requiredString(opened, "channelId") }),
   };
+}
+
+export function decodeFollowUpsOpenedEvent(value: unknown): { serverId: string } {
+  return { serverId: requiredString(decodeRecord(value, "opened follow-up notification"), "serverId") };
 }
 
 export function decodeWorkflowNotificationOpenedEvent(value: unknown): WorkflowNotificationOpenedEvent {

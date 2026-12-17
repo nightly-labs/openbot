@@ -344,6 +344,22 @@ const isSignInRequired = (reply: LiveMessage | string) =>
   reply.code === "sign_in_required";
 
 try {
+  const { profile } = await probe({ op: "profile-upgrade" });
+  check(
+    "An old profile keeps its session and private preferences when an older Worker sends a later snapshot",
+    profile?.legacy === true && profile.preserved && profile.revoked,
+    profile,
+  );
+  check(
+    "Reads and stale snapshots write no rows. The upgrade and revoke each write two rows. A profile sync writes one.",
+    profile?.legacyReadRows === 0 &&
+      profile.readRows === 0 &&
+      profile.upgradeRows === 2 &&
+      profile.oldWorkerRows === 1 &&
+      profile.staleRows === 0 &&
+      profile.revokeRows === 2,
+    profile,
+  );
   await runMinuteJob();
   const lifetimes = await Promise.all(
     [null, "", "9", "10", "17", "30", "31", "15.5", "abc", " 30 "].map(async (minutes) => ({
