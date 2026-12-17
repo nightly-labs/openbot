@@ -29,6 +29,7 @@ const ANSWER_LIMIT = 100_000;
 const ASK_TOOL = "ask_agent";
 const RELAY_VERBATIM_BYTES = 600;
 const LONG_ANSWER_MARK = "[long answer]";
+const ALREADY_ASKED_MARK = "[already asked]";
 const EMPTY_REQUEST = "The request is empty.";
 const SUMMARY_RULES =
   "its most important facts in 150 words or fewer, in the language of the answer. " +
@@ -43,7 +44,9 @@ const RELAY_INSTRUCTIONS =
   `If the first line of the result is ${LONG_ANSWER_MARK}, the answer is too long for the voice: say ` +
   SUMMARY_RULES +
   "If the result has no such first line, say the complete result word for word and nothing else: " +
-  "do not shorten it, and do not change its form.";
+  "do not shorten it, and do not change its form. " +
+  `Only when the result is ${ALREADY_ASKED_MARK}, you already sent this request and its answer comes ` +
+  "in the result of your first call: say nothing.";
 
 const logger = createOpenBotLogger("gemini-live-voice");
 
@@ -196,7 +199,7 @@ export class GeminiLiveVoice {
     const words = requestWords(request);
     const same = [...this.#asks].find((ask) => ask.session === session && ask.words === words);
     if (same) {
-      same.callIds.push(input.callId);
+      this.#sendResult(session, [input.callId], true, ALREADY_ASKED_MARK);
       return;
     }
     const pending: PendingAsk = { session, callIds: [input.callId], deliveryId: null, words };
@@ -252,11 +255,15 @@ export class GeminiLiveVoice {
   }
 
   #answer(session: GeminiSession, callIds: readonly string[], reply: LiveVoiceReply): void {
-    if (!this.#sessions.has(session.id)) return;
     const text = toolText({ ...reply, text: this.#hooks.redact(reply.text) }).slice(0, ANSWER_LIMIT);
+    this.#sendResult(session, callIds, reply.success, text);
+  }
+
+  #sendResult(session: GeminiSession, callIds: readonly string[], success: boolean, text: string): void {
+    if (!this.#sessions.has(session.id)) return;
     for (const callId of callIds)
       this.#hooks.emit(
-        { type: "answer", sessionId: session.id, callId, success: reply.success, text },
+        { type: "answer", sessionId: session.id, callId, success, text },
         session.owner?.memberId ?? null,
       );
   }
