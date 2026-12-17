@@ -4,7 +4,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { serializeChatTagReference } from "@openbot/contracts/chat-tag-references";
-import { AGENT_PROVIDERS, CONVERSATION_SNAPSHOT_MESSAGE_LIMIT, type ConversationMessage } from "@openbot/contracts/ipc";
+import {
+  AGENT_PROVIDERS,
+  CONVERSATION_SNAPSHOT_MESSAGE_LIMIT,
+  type ConversationMessage,
+  latestTurnAnswer,
+} from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -80,6 +85,8 @@ const answer = (message) => {
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const step = [...text.matchAll(/STEP:([a-z0-9-]+)/g)].at(-1)?.[1];
+      if (step === "mcp-wait") return;
+      if (step === "mcp-redact") return finish(params.threadId, turnId, "Result: mcp-test-private-value");
       if (step === "quiet-preview") return finish(params.threadId, turnId, "[[no-update]]");
       if (step === "fail-preview") {
         return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "failed", error: { message: "Test failure" } } } });
@@ -194,7 +201,9 @@ function pass(name: string, condition: boolean, detail?: string) {
 }
 
 async function stepResult(step: string) {
-  const entry = await waitFor(`the ${step} tool result`, () => toolLogs().find((item) => item.step === step));
+  const entry = await waitFor(`the ${step} tool result`, () =>
+    toolLogs().find((item) => item.step === step && (!step.startsWith("mcp-") || item.result !== null)),
+  );
   const text = entry.result?.contentItems.map((item) => item.text).join("\n") ?? JSON.stringify(entry.error);
   const result = { step, success: entry.result?.success === true, text };
   report.calls.push(result);
@@ -209,7 +218,10 @@ const hidden: { agentId: string | null } = { agentId: null };
 const pages = new DashboardPagesStore(join(userData, "pages.json"));
 const dashboard = new DashboardPagesService(pages);
 let autoApprove = true;
+const { actionFixture, mcpTables } = await import("./openbot-mcp-actions-e2e");
+const tables = mcpTables(store.sharedRoot);
 const agents = new AgentService({
+  tables,
   dashboardPages: dashboard.forAgents(),
   personCanAdminister: (personId) => personId === PERSON.id,
   store,
@@ -435,6 +447,9 @@ try {
         args: { recipientAgentIds: [helper.id], text: "STEP:helper-read", expectsReply: false },
       },
       "helper-read": { tool: "dashboard_page", args: { action: "read", pageId: "private" } },
+      "mcp-approved": { tool: "send_message", args: { recipientAgentIds: [helper.id], text: "STEP:mcp-loop" } },
+      "mcp-loop": { tool: "list_agents", args: {} },
+      "mcp-delegate": { tool: "send_message", args: { recipientAgentIds: [helper.id], text: "MCP forwarding" } },
       "member-list": { tool: "list_agents", args: {} },
       "person-list": { tool: "list_agents", args: {} },
       "member-send-secret": {
@@ -614,6 +629,58 @@ try {
 
   await checkDeletedPreviews();
   await checkPreviewOutsideSnapshot();
+  await import("./openbot-mcp-remote-e2e");
+  const { checkOpenBotMcp } = await import("./openbot-mcp-e2e");
+  const reviewer = await create("Reviewer");
+  await runCauseEffect(
+    store.updateAgent({ agentId: reviewer.id, access: "workspace", computerUse: false, taskLimit: 1 }),
+  );
+  await runCauseEffect(store.updateAgent({ agentId: helper.id, access: "workspace", computerUse: false }));
+  const generated = await runCauseEffect(
+    mailbox.storeGeneratedAttachment({
+      bytes: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGOw+Q8AAXoBPJdZhK8AAAAASUVORK5CYII=",
+        "base64",
+      ),
+      name: "result.png",
+      mimeType: "image/png",
+      kind: "image",
+      ownerAgentId: reviewer.id,
+    }),
+  );
+  const revokedReceipt = await checkOpenBotMcp(
+    join(userData, "mcp"),
+    reviewer.id,
+    secret.id,
+    helper.id,
+    {
+      agents,
+      actions: () => actionFixture(agents, tables),
+      savePeer: (input) => agents.saveMcpServer(input),
+      files: () => [generated],
+      cost: () => 0.5,
+      mailbox,
+      turnAnswer: (agentId, turnId) =>
+        latestTurnAnswer(database.readTurnAssistantMessages(agentId, turnId), turnId)?.text ?? null,
+    },
+    pass,
+  );
+  await waitFor("the revoked request to fail", () => mailbox.getDelivery(revokedReceipt)?.delivery.status === "failed");
+  pass(
+    "Revocation prevents a queued MCP task from starting",
+    mailbox.getDelivery(revokedReceipt)?.delivery.turnId === null,
+  );
+  pass(
+    "An incoming MCP task cannot forward work through the agent router",
+    !(await stepResult("mcp-delegate")).success,
+  );
+  const onward = await stepResult("mcp-approved");
+  pass(
+    "A granted agent can ask a paired specialist for an answer",
+    onward.success && onward.text.includes("Done."),
+    onward.text,
+  );
+  pass("A delegated agent cannot delegate another hop", !(await stepResult("mcp-loop")).success);
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

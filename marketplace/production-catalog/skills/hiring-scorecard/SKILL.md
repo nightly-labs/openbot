@@ -61,7 +61,9 @@ Rules: a score needs a quote or a concrete note from the interview. "Good cultur
 Role: <title, level> — loop of <n> interviews
 
 Competencies and coverage
+
 | Competency | From requirement | Interviewer |
+| --- | --- | --- |
 
 Prep pack — <interviewer>
 Focus: <competency 1>, <competency 2>
@@ -70,7 +72,10 @@ Anchors: 1 ... 2 ... 3 ... 4 ...
 Do not ask: age, family, health, religion, nationality, or plans outside work.
 
 Debrief — <candidate reference>
+
 | Competency | <Interviewer A> | <Interviewer B> | Evidence |
+| --- | --- | --- | --- |
+
 Disagreements: ...
 No evidence: <competency> — next question: ...
 Missing scorecards: <names>

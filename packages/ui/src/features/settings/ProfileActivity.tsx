@@ -48,7 +48,9 @@ export function ProfileHeatmap(props: { days: ProfileDay[]; label: string }) {
     const max = Math.max(0, ...props.days.map((day) => day.tokens));
     return {
       columns: weeks.map((week) => week.map((day) => (day ? { day, level: heatLevel(day, max) } : null))),
-      months: heatmapMonths(weeks).map((month) => ({ column: month.week, label: dates.month(month.date) })),
+      months: heatmapMonths(weeks)
+        .filter((month) => weeks.length - month.week >= MONTH_LABEL_MIN_WEEKS)
+        .map((month) => ({ column: month.week, label: dates.month(month.date) })),
     };
   });
   const [hover, setHover] = createSignal<{ day: ProfileDay; x: number; y: number } | null>(null);
@@ -62,10 +64,23 @@ export function ProfileHeatmap(props: { days: ProfileDay[]; label: string }) {
   }
 
   return (
-    <div ref={root} class="profile-heatmap" style={{ "--profile-columns": String(model().columns.length) }}>
+    <div
+      ref={root}
+      class="profile-heatmap"
+      style={{ "--profile-columns": String(model().columns.length) }}
+      onScroll={() => setHover(null)}
+    >
       <div class="profile-heatmap-months" aria-hidden="true">
         <For each={model().months} keyed={(month) => month.column}>
-          {(month) => <span style={{ "grid-column": `${month().column + 1} / span 3` }}>{month().label}</span>}
+          {(month) => (
+            <span
+              style={{
+                "grid-column": `${month().column + 1} / ${monthLabelEnd(month().column, model().columns.length)}`,
+              }}
+            >
+              {month().label}
+            </span>
+          )}
         </For>
       </div>
       <div class="profile-heatmap-grid" role="img" aria-label={props.label} onPointerLeave={() => setHover(null)}>
@@ -338,4 +353,10 @@ export function ProfileActivity(props: {
       </Show>
     </>
   );
+}
+
+const MONTH_LABEL_MIN_WEEKS = 3;
+
+function monthLabelEnd(column: number, columns: number): number {
+  return Math.min(column + 5, columns + 1);
 }

@@ -52,13 +52,19 @@ import { dynamicIslandNotchSizeForDisplay } from "./dynamic-island-window";
 import { type InterfaceSizeService, type InterfaceSizeStep, interfaceSizeShortcut } from "./interface-size-service";
 import { withLocalHostSummary } from "./ipc/team-handlers";
 import { keepOverlayOnAllHyprlandWorkspaces } from "./linux-hyprland-overlay";
-import { desktopLayoutZoomFactor, onTilingLinuxDesktop, windowMinimumSize } from "./linux-tiling-desktop";
+import {
+  desktopLayoutZoomFactor,
+  NARROWEST_LAYOUT_WIDTH,
+  onTilingLinuxDesktop,
+  windowMinimumSize,
+} from "./linux-tiling-desktop";
 import { usesX11Windows } from "./linux-wayland-output";
 import {
   hidePanelFromWindowSwitchers,
   keepPanelStationary,
   keepPanelThroughAppHide,
   preventPanelActivation,
+  showPanelWithoutAnimation,
 } from "./mac-panel-activation";
 import { frontSystemSettingsWindow, type SettingsWindow } from "./mac-system-settings-window";
 import {
@@ -121,6 +127,8 @@ const CHAT_EDIT_ACTIONS = {
   ChatEditAction,
   { label: AppTextKey; accelerator: string | undefined; run: (contents: WebContents) => void }
 >;
+
+const MAIN_WINDOW_MINIMUM_SIZE = { minWidth: NARROWEST_LAYOUT_WIDTH, minHeight: 480 } as const;
 
 export interface MainWindowHolder {
   current: BrowserWindow | null;
@@ -309,6 +317,16 @@ export function createMainWindowController({
     window.setFullScreen(false);
   }
 
+  function applyMainWindowMinimumSize(window: BrowserWindow): void {
+    const interfaceSize = getServices()?.interfaceSize;
+    if (!interfaceSize || window.isDestroyed()) return;
+    const { minWidth, minHeight } = windowMinimumSize(MAIN_WINDOW_MINIMUM_SIZE);
+    window.setMinimumSize(
+      Math.ceil(minWidth * interfaceSize.zoomFactor),
+      Math.ceil(minHeight * interfaceSize.zoomFactor),
+    );
+  }
+
   function applyMainWindowZoom(window: BrowserWindow): void {
     const interfaceSize = getServices()?.interfaceSize;
     if (!interfaceSize || window.isDestroyed()) return;
@@ -318,7 +336,7 @@ export function createMainWindowController({
 
   function createWindow(): BrowserWindow {
     const cursor = screen.getCursorScreenPoint();
-    const minimumSize = windowMinimumSize({ minWidth: 960, minHeight: 640 });
+    const minimumSize = windowMinimumSize(MAIN_WINDOW_MINIMUM_SIZE);
     const bounds = resolveMainWindowBounds(
       currentMainWindowBounds(),
       screen.getAllDisplays().map((display) => display.workArea),
@@ -395,7 +413,10 @@ export function createMainWindowController({
     if (onTilingLinuxDesktop) window.webContents.setZoomMode("isolated");
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     window.webContents.on("did-navigate", onRendererLoadStarted);
-    window.webContents.on("did-navigate", () => applyMainWindowZoom(window));
+    window.webContents.on("did-navigate", () => {
+      applyMainWindowZoom(window);
+      applyMainWindowMinimumSize(window);
+    });
     window.webContents.on("render-process-gone", onRendererGone);
     window.webContents.once("destroyed", onRendererGone);
     window.webContents.on("render-process-gone", (_event, details) => {
@@ -664,7 +685,10 @@ export function createMainWindowController({
     getChatWindows: chatWindowList,
     getSecondaryWindows: secondaryWindowList,
     applyInterfaceSize: (zoomFactor: number) => {
-      if (holder.current) applyMainWindowZoom(holder.current);
+      if (holder.current) {
+        applyMainWindowZoom(holder.current);
+        applyMainWindowMinimumSize(holder.current);
+      }
       for (const window of secondaryWindowList()) window.webContents.setZoomFactor(zoomFactor);
     },
     chatWindowTarget: (window: BrowserWindow) =>
@@ -898,6 +922,7 @@ export function createScreenAskWindow(bounds: Rectangle): BrowserWindow {
   window.setAlwaysOnTop(true, process.platform === "darwin" ? "screen-saver" : "normal");
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   keepPanelStationary(window);
+  showPanelWithoutAnimation(window);
   window.setBounds(bounds, false);
   window.webContents.setZoomFactor(1);
   return window;
@@ -1178,8 +1203,8 @@ export function computerUseCoveringWindowIds(): Set<number> {
   return ids;
 }
 
-export function computerUseDesktopPoint(point: Point): Point {
-  return process.platform === "win32" ? screen.screenToDipPoint(point) : point;
+export function computerUseDesktopPoint<P extends Point>(point: P): P {
+  return process.platform === "win32" ? { ...point, ...screen.screenToDipPoint(point) } : point;
 }
 
 export function sendComputerUseHighlightPlacement(

@@ -5,6 +5,7 @@ import {
   billingListPrices,
   storageTierGb,
 } from "@openbot/contracts/billing";
+import { parseConfiguredServer } from "@openbot/contracts/configured-server";
 import {
   HOSTED_PLAN_SIZE,
   type HostedServerCatalog,
@@ -12,8 +13,8 @@ import {
   type HostedServerSummary,
 } from "@openbot/contracts/hosted-servers";
 import type { HostedServersDesktopApi } from "@openbot/contracts/ipc";
-
 import { sourceText } from "@openbot/i18n/source";
+import { measureRegionalLatency } from "@openbot/ui/features/billing/custom-server";
 
 const CREATED_AT = "2026-09-20T09:30:00.000Z";
 const MOCK_STEP_MS = 4_000;
@@ -140,15 +141,17 @@ export function createMockHostedServers(billingPlans?: BillingServerPlan[]): Hos
       });
       return structuredClone({ available: true, lifecycleAvailable: true, servers, maxServers: MOCK_MAX_SERVERS });
     },
+    measureLatency: measureRegionalLatency,
     plans: async () => structuredClone(MOCK_HOSTED_SERVER_CATALOG),
     create: async (input) => {
       const earlier = servers.find((entry) => entry.serverId === requests.get(input.requestId));
       if (earlier) return structuredClone(earlier);
+      const storageGb = parseConfiguredServer(input.configuration)?.storageGb ?? storageTierGb(input.plan, 0);
       const unpaid = servers.find((entry) => entry.state === "awaiting_payment");
       if (unpaid) {
         requests.set(input.requestId, unpaid.serverId);
         const { plan, interval, currency } = input;
-        return update(unpaid.serverId, { plan, interval, currency, size: HOSTED_PLAN_SIZE[plan] });
+        return update(unpaid.serverId, { plan, interval, currency, storageGb, size: HOSTED_PLAN_SIZE[plan] });
       }
       if (servers.length >= MOCK_MAX_SERVERS) throw new Error("This account has the maximum number of servers.");
       const now = new Date().toISOString();
@@ -156,6 +159,7 @@ export function createMockHostedServers(billingPlans?: BillingServerPlan[]): Hos
         serverId: crypto.randomUUID(),
         name: input.name,
         size: HOSTED_PLAN_SIZE[input.plan],
+        storageGb,
         plan: input.plan,
         interval: input.interval,
         currency: input.currency,

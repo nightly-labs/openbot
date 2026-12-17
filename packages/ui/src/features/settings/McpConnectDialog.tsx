@@ -23,6 +23,7 @@ export interface McpConnectDialogProps {
   onCopySignInLink?: (() => Promise<void>) | undefined;
   onPasteSignInAddress?: ((address: string) => Promise<void>) | undefined;
   signInExtra?: JSX.Element;
+  signInStepper?: JSX.Element;
 }
 
 export function McpConnectDialog(props: McpConnectDialogProps) {
@@ -69,6 +70,7 @@ export function McpConnectDialog(props: McpConnectDialogProps) {
           onConnected={props.onConnected}
           onCancel={props.onCancel}
           connectOnOpen
+          stepper={props.signInStepper}
           hostName={props.signInHostName}
           onCancelSignIn={props.onCancelSignIn}
           onCopySignInLink={props.onCopySignInLink}

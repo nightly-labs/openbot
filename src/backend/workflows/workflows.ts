@@ -12,17 +12,22 @@ import {
   nodeAgentId,
   parseWorkflowCheck,
   type QueueDeliveryStatus,
+  type RemoveWorkflowQueuedInput,
   type RenameWorkflowInput,
   type RetryWorkflowStepInput,
+  type RunWorkflowQueuedInput,
   type RunWorkflowStepInput,
   type SaveWorkflowGraphInput,
+  type SetWorkflowConcurrencyInput,
   type SetWorkflowPausedInput,
   type StartWorkflowRunInput,
   WORKFLOW_ASSET_TYPES,
   WORKFLOW_CHECK_FIELD,
+  WORKFLOW_CONCURRENCY_DEFAULT_LIMIT,
   WORKFLOW_CREDIT_MODEL_PREFIX,
   WORKFLOW_GITHUB_EVENTS,
   type WorkflowCatalogSource,
+  type WorkflowConcurrencyMode,
   type WorkflowDetail,
   type WorkflowGitHubHistory,
   type WorkflowGitHubLastEventInput,
@@ -38,6 +43,10 @@ import {
   type WorkflowMediaSpecs,
   type WorkflowNode,
   type WorkflowNodeKind,
+  type WorkflowQueueClearResult,
+  type WorkflowQueuedEvent,
+  type WorkflowQueueInput,
+  type WorkflowQueuePage,
   type WorkflowRun,
   type WorkflowRunDetail,
   type WorkflowRunPage,
@@ -46,6 +55,7 @@ import {
   type WorkflowSaveResult,
   type WorkflowStep,
   type WorkflowStepSettings,
+  type WorkflowStopAllRunsResult,
   type WorkflowSummary,
   type WorkflowVersion,
   type WorkflowVersionInput,
@@ -58,7 +68,7 @@ import {
   workflowMediaModel,
   workflowMediaSpecs,
 } from "@openbot/contracts/ipc";
-import { type DynamicRecord, isOneOf } from "@openbot/contracts/runtime-values";
+import { type DynamicRecord, isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import {
@@ -164,6 +174,7 @@ import {
 import { REPEATABLE_GITHUB_ACTIONS, type WorkflowGitHubApi } from "./workflow-github-api";
 import type { WaitingGitHubDelivery, WorkflowGitHubStore } from "./workflow-github-store";
 import { nodeTimezone } from "./workflow-graph";
+import { publicQueuedEvent, type QueuedTriggerSource, type StoredQueuedEvent } from "./workflow-queue-store";
 import {
   isOpenRun,
   isOpenStep,
@@ -175,7 +186,7 @@ import {
   type WorkflowRunStore,
   type WorkflowStepEnd,
 } from "./workflow-run-store";
-import { type WorkflowStore, WorkflowStoreError } from "./workflow-store";
+import { type ScheduledWorkflowTrigger, type WorkflowStore, WorkflowStoreError } from "./workflow-store";
 import {
   prepareWorkflowSchedules,
   type ScheduledWorkflowStart,
@@ -390,6 +401,7 @@ export interface WorkflowWebhookDelivery {
 
 export type WorkflowWebhookResult =
   | { kind: "started"; run: WorkflowRun }
+  | { kind: "queued" }
   | { kind: "ignored"; reason: "busy" | "refused" }
   | { kind: "duplicate" }
   | { kind: "gone" }
@@ -419,11 +431,21 @@ interface WorkflowsShape {
     { summary: WorkflowSummary; graph: WorkflowGraph; needsNewerApp?: true }[],
     WorkflowFailed
   >;
+  scheduledTriggers(): Effect.Effect<(ScheduledWorkflowTrigger & { timezone: string })[], WorkflowFailed>;
   get(workflowId: string): Effect.Effect<WorkflowDetail, WorkflowFailed>;
   create(input: CreateWorkflowInput, agentId?: string): Effect.Effect<WorkflowDetail, WorkflowFailed>;
   createCopy(input: CreateWorkflowInput): Effect.Effect<WorkflowDetail, WorkflowFailed>;
   rename(input: RenameWorkflowInput): Effect.Effect<WorkflowSummary, WorkflowFailed>;
   setPaused(input: SetWorkflowPausedInput): Effect.Effect<WorkflowSummary, WorkflowFailed>;
+  setConcurrency(input: SetWorkflowConcurrencyInput): Effect.Effect<WorkflowSummary, WorkflowFailed>;
+  queue(input: WorkflowQueueInput): Effect.Effect<WorkflowQueuePage, WorkflowFailed>;
+  runQueued(input: RunWorkflowQueuedInput): Effect.Effect<WorkflowRunDetail, WorkflowFailed>;
+  removeQueued(input: RemoveWorkflowQueuedInput): Effect.Effect<boolean, WorkflowFailed>;
+  clearQueue(workflowId: string): Effect.Effect<WorkflowQueueClearResult, WorkflowFailed>;
+  stopAllRuns(
+    workflowId: string,
+    mayStop?: (agentIds: readonly string[]) => boolean,
+  ): Effect.Effect<WorkflowStopAllRunsResult, WorkflowFailed>;
   remove(workflowId: string): Effect.Effect<void, WorkflowFailed>;
   saveGraph(input: SaveWorkflowGraphInput, agentId?: string): Effect.Effect<WorkflowSaveResult, WorkflowFailed>;
   versions(workflowId: string): Effect.Effect<WorkflowVersion[], WorkflowFailed>;
@@ -502,8 +524,26 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           queuedSteps.add(step.id);
           return { ...publicStep(step), waiting: true };
         };
+        const concurrencyMode = (summary: WorkflowSummary): WorkflowConcurrencyMode =>
+          summary.concurrency?.mode ?? "skip";
+        const runLimit = (summary: WorkflowSummary): number =>
+          summary.concurrency?.mode === "parallel"
+            ? (summary.concurrency.limit ?? WORKFLOW_CONCURRENCY_DEFAULT_LIMIT)
+            : 1;
+        const openRunCount = (workflowId: string) =>
+          runs.openRuns().filter((candidate) => candidate.workflowId === workflowId).length;
+        const runItemText = (run: StoredWorkflowRun): string | undefined => {
+          const gh = github.runItem(run.id);
+          if (gh) return compactLabel(`#${gh.number} ${gh.title}`);
+          return itemFromPayload(run.source, run.payload);
+        };
+        const withRunItem = (run: StoredWorkflowRun): WorkflowRun => {
+          const base = publicRun(run);
+          const item = runItemText(run);
+          return item ? { ...base, item } : base;
+        };
         const runDetail = (run: StoredWorkflowRun): WorkflowRunDetail => ({
-          run: publicRun(run),
+          run: withRunItem(run),
           steps: runs.steps(run.id).map(shownStep),
         });
         const titleOf = (workflowId: string) => store.detail(workflowId)?.summary.title ?? "";
@@ -1541,7 +1581,6 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           changed(run.workflowId);
           if (status === "running" || status === "approval" || status === "stopping") return;
           rearm();
-          if (run.source === "github" || github.runItem(run.id)) yield* requestSweep();
           dependencies.runEnded?.({
             runId: run.id,
             status,
@@ -1550,6 +1589,9 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             endedAt: endedAt.toISOString(),
             stepKinds: ends.filter((step) => step.status !== "skipped").map((step) => step.kind),
           });
+          if (runs.queue.count(run.workflowId) > 0) yield* drainTriggerQueue(run.workflowId);
+          if (run.source === "github" || github.runItem(run.id) || github.allWaiting(run.workflowId).length > 0)
+            yield* requestSweep();
         });
 
         const sweepOnce = Effect.fn("Workflows.sweepOnce")(function* () {
@@ -1594,6 +1636,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             if (ended && step.runId) runIds.add(step.runId);
           }
           for (const runId of runIds) yield* advance(runId);
+          for (const workflowId of runs.queue.workflowsWithWaiting()) yield* drainTriggerQueue(workflowId);
           for (const workflowId of github.waitingWorkflows()) yield* startWaiting(workflowId);
         });
 
@@ -1619,6 +1662,11 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
 
         const listWithGraphs = Effect.fn("Workflows.listWithGraphs")(function* () {
           return yield* attempt(() => store.listWithGraphs());
+        });
+
+        const scheduledTriggers = Effect.fn("Workflows.scheduledTriggers")(function* () {
+          const triggers = yield* attempt(() => store.scheduledTriggers());
+          return triggers.map((trigger) => ({ ...trigger, timezone: trigger.timezone ?? dependencies.timezone() }));
         });
 
         const prepareGraph = (graph: WorkflowGraph) =>
@@ -1656,11 +1704,40 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         });
 
         const setPaused = Effect.fn("Workflows.setPaused")(function* (input: SetWorkflowPausedInput) {
-          const summary = yield* attempt(() => store.setPaused(input.workflowId, input.paused, now()));
-          changed(summary.id);
-          rearm();
-          watchGitHub();
-          return summary;
+          return yield* locked(
+            Effect.gen(function* () {
+              const summary = yield* attempt(() => store.setPaused(input.workflowId, input.paused, now()));
+              changed(summary.id);
+              rearm();
+              watchGitHub();
+              if (!input.paused) {
+                if (runs.queue.count(summary.id) > 0) yield* drainTriggerQueue(summary.id);
+                if (github.allWaiting(summary.id).length > 0) yield* requestSweep();
+              }
+              return summary;
+            }),
+          );
+        });
+
+        const setConcurrency = Effect.fn("Workflows.setConcurrency")(function* (input: SetWorkflowConcurrencyInput) {
+          return yield* locked(
+            Effect.gen(function* () {
+              const summary = yield* attempt(() =>
+                store.setConcurrency(
+                  input.workflowId,
+                  input.mode === "parallel"
+                    ? { mode: "parallel", limit: input.limit ?? WORKFLOW_CONCURRENCY_DEFAULT_LIMIT }
+                    : { mode: input.mode },
+                  now(),
+                ),
+              );
+              changed(summary.id);
+              rearm();
+              if (runs.queue.count(summary.id) > 0) yield* drainTriggerQueue(summary.id);
+              if (github.allWaiting(summary.id).length > 0) yield* requestSweep();
+              return summary;
+            }),
+          );
         });
 
         const remove = Effect.fn("Workflows.remove")(function* (workflowId: string) {
@@ -1799,7 +1876,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               const trigger = detail?.graph.nodes.find((node) => node.id === input.nodeId);
               if (!detail || trigger?.kind !== "trigger" || trigger.fields.trigger !== "schedule") return;
               if (detail.summary.paused) return;
-              if (runs.openRuns().some((run) => run.workflowId === input.workflowId)) return;
+              if (openRunCount(input.workflowId) >= runLimit(detail.summary)) return;
               const scheduledFor = yield* attempt(input.claim);
               if (!scheduledFor) return;
               yield* begin(detail, trigger, {
@@ -1839,11 +1916,29 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               }
               const payload = workflowWebhookPayload(nodeId, checked.event);
               if (payload.length > INPUT_LIMITS.workflowWebhookPayload) return { kind: "too-large" };
-              if (runs.openRuns().some((run) => run.workflowId === workflowId)) {
-                yield* attempt(() =>
-                  runs.addWebhookReceipt({ ...receipt, status: "ignored", reason: "busy", runId: null }),
+              if (openRunCount(workflowId) >= runLimit(detail.summary)) {
+                if (concurrencyMode(detail.summary) === "skip") {
+                  yield* attempt(() =>
+                    runs.addWebhookReceipt({ ...receipt, status: "ignored", reason: "busy", runId: null }),
+                  );
+                  return { kind: "ignored", reason: "busy" };
+                }
+                const enqueued = yield* attempt(() =>
+                  runs.queue.enqueue(
+                    {
+                      workflowId,
+                      nodeId,
+                      source: "webhook",
+                      dedupKey: event.deliveryId,
+                      item: webhookItemLabel(checked.event),
+                      payload,
+                    },
+                    now(),
+                  ),
                 );
-                return { kind: "ignored", reason: "busy" };
+                if (!enqueued.queued) return { kind: "duplicate" };
+                changed(workflowId);
+                return { kind: "queued" };
               }
               const started = yield* begin(
                 detail,
@@ -1869,7 +1964,7 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                 return { kind: "ignored", reason: "refused" };
               }
               if (!started.success.created) return { kind: "duplicate" };
-              return { kind: "started", run: publicRun(started.success.run) };
+              return { kind: "started", run: withRunItem(started.success.run) };
             }),
           );
         });
@@ -1877,7 +1972,11 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         const receiveMention = (chat: {
           matches: (node: WorkflowNode, graph: WorkflowGraph) => boolean;
           sameMessage: (run: StoredWorkflowRun) => boolean;
-          origin: (node: WorkflowNode) => Omit<RunOrigin, "scheduledFor">;
+          origin: (node: WorkflowNode) => Omit<RunOrigin, "scheduledFor"> & {
+            source: QueuedTriggerSource;
+            dedupKey: string;
+            item: string;
+          };
           failure: string;
         }) =>
           locked(
@@ -1888,22 +1987,47 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                     ? []
                     : graph.nodes
                         .filter((node) => chat.matches(node, graph))
-                        .map((node) => ({ workflowId: summary.id, node })),
+                        .map((node) => ({ workflowId: summary.id, summary, node })),
               );
               if (triggers.length === 0) return "none";
               let started = false;
-              for (const { workflowId, node } of triggers) {
+              for (const { workflowId, summary, node } of triggers) {
                 const open = runs.openRuns().filter((run) => run.workflowId === workflowId);
                 if (open.some(chat.sameMessage)) {
                   started = true;
                   continue;
                 }
-                if (open.length > 0) continue;
+                const origin = chat.origin(node);
+                if (open.length >= runLimit(summary)) {
+                  if (concurrencyMode(summary) === "skip") continue;
+                  const payload = origin.payload;
+                  if (payload !== null) {
+                    const enqueued = yield* attempt(() =>
+                      runs.queue.enqueue(
+                        {
+                          workflowId,
+                          nodeId: node.id,
+                          source: origin.source,
+                          dedupKey: origin.dedupKey,
+                          item: origin.item,
+                          payload,
+                        },
+                        now(),
+                      ),
+                    );
+                    if (enqueued.queued) changed(workflowId);
+                    started = true;
+                  }
+                  continue;
+                }
                 const detail = yield* attempt(() => store.detail(workflowId));
                 if (!detail) continue;
-                const result = yield* begin(detail, node, { ...chat.origin(node), scheduledFor: null }).pipe(
-                  Effect.result,
-                );
+                const result = yield* begin(detail, node, {
+                  source: origin.source,
+                  idempotencyKey: origin.idempotencyKey,
+                  payload: origin.payload,
+                  scheduledFor: null,
+                }).pipe(Effect.result);
                 if (Result.isFailure(result)) {
                   if (!started && !(result.failure.cause instanceof WorkflowStoreError)) return yield* result.failure;
                   logger.warn(chat.failure, { workflowId, nodeId: node.id, cause: String(result.failure.cause) });
@@ -1922,6 +2046,8 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
               run.source === "discord" && discordTriggerMessage(run.payload)?.messageId === mention.messageId,
             origin: (node) => ({
               source: "discord",
+              dedupKey: mention.messageId,
+              item: compactLabel(mention.text) ?? compactLabel(mention.authorName) ?? "",
               idempotencyKey: `discord:${node.id}:${mention.messageId}`,
               payload: workflowDiscordPayload(node.id, mention),
             }),
@@ -1938,6 +2064,8 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             },
             origin: (node) => ({
               source: "telegram",
+              dedupKey: `${mention.connectionId}:${mention.messageId}`,
+              item: compactLabel(mention.text) ?? compactLabel(mention.authorName) ?? "",
               idempotencyKey: `telegram:${node.id}:${mention.connectionId}:${mention.messageId}`,
               payload: workflowTelegramPayload(node.id, mention),
             }),
@@ -1954,6 +2082,8 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             },
             origin: (node) => ({
               source: "slack",
+              dedupKey: `${mention.channelId}:${mention.messageId}`,
+              item: compactLabel(mention.text) ?? compactLabel(mention.authorName) ?? "",
               idempotencyKey: `slack:${node.id}:${mention.channelId}:${mention.messageId}`,
               payload: workflowSlackPayload(node.id, mention),
             }),
@@ -2000,6 +2130,8 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
             },
             origin: (node) => ({
               source: "email",
+              dedupKey: `${arrival.accountId}:${key}`,
+              item: compactLabel(arrival.subject) ?? compactLabel(arrival.from.name || arrival.from.address) ?? "",
               idempotencyKey: `email:${node.id}:${arrival.accountId}:${key}`,
               payload: workflowEmailPayload(node.id, arrival, mail),
             }),
@@ -2073,17 +2205,105 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           return null;
         });
 
+        const beginQueued = (detail: WorkflowDetail, trigger: WorkflowNode, entry: StoredQueuedEvent) =>
+          Effect.gen(function* () {
+            const started = yield* begin(
+              detail,
+              trigger,
+              {
+                source: entry.source,
+                scheduledFor: null,
+                idempotencyKey: `${entry.source}:${entry.nodeId}:${entry.dedupKey}`,
+                payload: entry.payload,
+              },
+              (run) => {
+                runs.queue.remove(entry.workflowId, entry.id);
+                if (entry.source === "webhook")
+                  runs.addWebhookReceipt({
+                    workflowId: entry.workflowId,
+                    nodeId: entry.nodeId,
+                    deliveryId: entry.dedupKey,
+                    receivedAt: entry.receivedAt,
+                    status: "started",
+                    reason: null,
+                    runId: run.id,
+                  });
+              },
+            );
+            if (!started.created) yield* attempt(() => runs.queue.remove(entry.workflowId, entry.id));
+            return started;
+          });
+
+        const draining = new Set<string>();
+        const drainQueuedEvents = Effect.fn("Workflows.drainQueuedEvents")(function* (
+          workflowId: string,
+        ): Effect.fn.Return<void, WorkflowFailed> {
+          for (;;) {
+            const detail = yield* attempt(() => store.detail(workflowId));
+            if (!detail || detail.summary.paused) return;
+            const free = runLimit(detail.summary) - (yield* attempt(() => openRunCount(workflowId)));
+            if (free <= 0) return;
+            const next = yield* attempt(() => runs.queue.peekNext(workflowId, free));
+            if (next.length === 0) return;
+            for (const entry of next) {
+              const trigger = detail.graph.nodes.find((node) => node.id === entry.nodeId && node.kind === "trigger");
+              if (!trigger) {
+                yield* attempt(() => runs.queue.remove(workflowId, entry.id));
+                changed(workflowId);
+                continue;
+              }
+              const started = yield* beginQueued(detail, trigger, entry).pipe(Effect.result);
+              if (Result.isFailure(started)) {
+                if (!(started.failure.cause instanceof WorkflowStoreError)) return yield* started.failure;
+                logger.warn("A queued workflow trigger event did not start a run.", {
+                  workflowId,
+                  nodeId: entry.nodeId,
+                  queueId: entry.id,
+                  cause: String(started.failure.cause),
+                });
+                yield* attempt(() => runs.queue.remove(workflowId, entry.id));
+              }
+              changed(workflowId);
+            }
+          }
+        });
+        const drainTriggerQueue: (workflowId: string) => Effect.Effect<void> = Effect.fn("Workflows.drainTriggerQueue")(
+          function* (workflowId: string): Effect.fn.Return<void> {
+            if (draining.has(workflowId)) return;
+            draining.add(workflowId);
+            try {
+              yield* drainQueuedEvents(workflowId).pipe(
+                Effect.catch((failure) =>
+                  Effect.sync(() => {
+                    logger.warn("The workflow trigger queue stopped. The waiting events stay in line.", {
+                      workflowId,
+                      cause: String(failure.cause),
+                    });
+                    changed(workflowId);
+                  }),
+                ),
+              );
+            } finally {
+              draining.delete(workflowId);
+            }
+          },
+        );
+
         const startWaiting = Effect.fn("Workflows.startWaiting")(function* (workflowId: string) {
           const detail = store.detail(workflowId);
+          if (detail?.summary.paused) return;
+          const capped =
+            detail?.summary.concurrency?.mode === "queue" || detail?.summary.concurrency?.mode === "parallel";
           for (const delivery of github.waiting(workflowId)) {
             if (github.runOpen(workflowId, delivery.item)) continue;
+            if (capped && detail && openRunCount(workflowId) >= runLimit(detail.summary)) break;
             const repository = delivery.item.repository.toLowerCase();
             const trigger = detail?.graph.nodes.find(
               (node) =>
                 node.id === delivery.nodeId &&
                 githubTriggerRepositories(node).some((name) => name.toLowerCase() === repository),
             );
-            if (!detail || !trigger || detail.summary.paused) github.endWaiting(delivery, { reason: "refused" });
+            if (!detail || !trigger) github.endWaiting(delivery, { reason: "refused" });
             else if (delivery.causedByBot && chainTooLong(delivery.item))
               github.endWaiting(delivery, { reason: "chain" });
             else {
@@ -2143,11 +2363,16 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
                   continue;
                 }
                 const payload = workflowGitHubPayload(node.id, input.deliveryId, event, facts, delivery.receivedAt);
-                if (github.itemBusy(workflowId, facts.item)) {
+                const detail = yield* attempt(() => store.detail(workflowId));
+                const capped =
+                  detail?.summary.concurrency?.mode === "queue" || detail?.summary.concurrency?.mode === "parallel";
+                if (
+                  github.itemBusy(workflowId, facts.item) ||
+                  (capped && detail && openRunCount(workflowId) >= runLimit(detail.summary))
+                ) {
                   yield* attempt(() => github.addDelivery({ ...delivery, outcome: "waiting", reason: null, payload }));
                   continue;
                 }
-                const detail = yield* attempt(() => store.detail(workflowId));
                 const run = detail
                   ? yield* beginGitHub(
                       detail,
@@ -2437,10 +2662,183 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
           );
         });
 
+        const githubQueueId = (nodeId: string, deliveryId: string) => `gh:${nodeId}:${deliveryId}`;
+
+        const parseGitHubQueueId = (queueId: string): { nodeId: string; deliveryId: string } | null => {
+          if (!queueId.startsWith("gh:")) return null;
+          const rest = queueId.slice(3);
+          const sep = rest.indexOf(":");
+          if (sep <= 0 || sep === rest.length - 1) return null;
+          return { nodeId: rest.slice(0, sep), deliveryId: rest.slice(sep + 1) };
+        };
+
+        const queueHead = (
+          workflowId: string,
+          count: number,
+          query: string | undefined,
+        ): { items: WorkflowQueuedEvent[]; total: number } => {
+          const items: WorkflowQueuedEvent[] = [];
+          let total = 0;
+          while (items.length < count) {
+            const want = Math.min(100, count - items.length);
+            const page = runs.queue.list(workflowId, {
+              limit: want,
+              offset: items.length,
+              ...(query === undefined ? {} : { query }),
+            });
+            total = page.total;
+            items.push(...page.items.map(publicQueuedEvent));
+            if (page.items.length < want) break;
+          }
+          return { items, total };
+        };
+
+        const listUnifiedQueue = (
+          workflowId: string,
+          options: { limit: number; offset?: number; query?: string },
+        ): WorkflowQueuePage => {
+          const ghWaiting = github.allWaiting(workflowId);
+          if (ghWaiting.length === 0) {
+            const page = runs.queue.list(workflowId, options);
+            return { items: page.items.map(publicQueuedEvent), total: page.total };
+          }
+          const query = options.query?.trim().toLowerCase();
+          const ghItems: WorkflowQueuedEvent[] = ghWaiting
+            .map((delivery) => ({
+              id: githubQueueId(delivery.nodeId, delivery.deliveryId),
+              nodeId: delivery.nodeId,
+              source: "github" as const,
+              item: compactLabel(`#${delivery.item.number} ${delivery.item.title}`) ?? `#${delivery.item.number}`,
+              receivedAt: delivery.receivedAt,
+            }))
+            .filter((entry) => !query || entry.item.toLowerCase().includes(query) || entry.source.includes(query));
+          const offset = Math.max(0, options.offset ?? 0);
+          const limit = Math.max(1, Math.min(100, options.limit));
+          const triggerHead = queueHead(workflowId, offset + limit, options.query);
+          const merged = [...triggerHead.items, ...ghItems].sort(
+            (left, right) => left.receivedAt.localeCompare(right.receivedAt) || left.id.localeCompare(right.id),
+          );
+          return {
+            items: merged.slice(offset, offset + limit),
+            total: triggerHead.total + ghItems.length,
+          };
+        };
+
+        const queue = Effect.fn("Workflows.queue")(function* (input: WorkflowQueueInput) {
+          return yield* attempt(() => {
+            detailOf(input.workflowId);
+            return listUnifiedQueue(input.workflowId, input);
+          });
+        });
+
+        const runQueued = Effect.fn("Workflows.runQueued")(function* (input: RunWorkflowQueuedInput) {
+          return yield* locked(
+            Effect.gen(function* () {
+              const detail = yield* attempt(() => detailOf(input.workflowId));
+              const ghRef = parseGitHubQueueId(input.queueId);
+              if (ghRef) {
+                const waiting = yield* attempt(() =>
+                  github.waitingByKey(input.workflowId, ghRef.nodeId, ghRef.deliveryId),
+                );
+                if (!waiting) return yield* refuse("missing", sourceText("error.workflow.queuedMissing"));
+                const trigger = detail.graph.nodes.find(
+                  (node) => node.id === waiting.nodeId && node.kind === "trigger",
+                );
+                if (!trigger) return yield* refuse("missing", sourceText("error.workflow.nodeMissing"));
+                if (yield* attempt(() => github.runOpen(input.workflowId, waiting.item)))
+                  return yield* refuse("refused", sourceText("error.workflow.githubItemBusy"));
+                const started = yield* beginGitHub(detail, trigger, waiting, (created) =>
+                  github.endWaiting(waiting, { runId: created.id }),
+                );
+                if (!started) return yield* refuse("refused", sourceText("error.workflow.runMissing"));
+                changed(input.workflowId);
+                return runDetail(started);
+              }
+              const entry = yield* attempt(() => runs.queue.get(input.workflowId, input.queueId));
+              if (!entry) return yield* refuse("missing", sourceText("error.workflow.queuedMissing"));
+              const trigger = detail.graph.nodes.find((node) => node.id === entry.nodeId && node.kind === "trigger");
+              if (!trigger) {
+                yield* attempt(() => runs.queue.remove(input.workflowId, entry.id));
+                changed(input.workflowId);
+                return yield* refuse("missing", sourceText("error.workflow.nodeMissing"));
+              }
+              const started = yield* beginQueued(detail, trigger, entry);
+              changed(input.workflowId);
+              return runDetail(started.run);
+            }),
+          );
+        });
+
+        const removeQueued = Effect.fn("Workflows.removeQueued")(function* (input: RemoveWorkflowQueuedInput) {
+          return yield* locked(
+            Effect.gen(function* () {
+              yield* attempt(() => detailOf(input.workflowId));
+              const ghRef = parseGitHubQueueId(input.queueId);
+              if (ghRef) {
+                const waiting = yield* attempt(() =>
+                  github.waitingByKey(input.workflowId, ghRef.nodeId, ghRef.deliveryId),
+                );
+                if (!waiting) return false;
+                yield* attempt(() => github.endWaiting(waiting, { reason: "refused" }));
+                changed(input.workflowId);
+                return true;
+              }
+              const removed = yield* attempt(() => runs.queue.remove(input.workflowId, input.queueId));
+              if (removed) changed(input.workflowId);
+              return removed;
+            }),
+          );
+        });
+
+        const clearQueue = Effect.fn("Workflows.clearQueue")(function* (workflowId: string) {
+          return yield* locked(
+            Effect.gen(function* () {
+              yield* attempt(() => detailOf(workflowId));
+              const clearedTrigger = yield* attempt(() => runs.queue.clear(workflowId));
+              const clearedGitHub = yield* attempt(() => github.clearWaiting(workflowId));
+              const cleared = clearedTrigger + clearedGitHub;
+              if (cleared > 0) changed(workflowId);
+              return { cleared };
+            }),
+          );
+        });
+
+        const stopAllRuns = Effect.fn("Workflows.stopAllRuns")(function* (
+          workflowId: string,
+          mayStop: (agentIds: readonly string[]) => boolean = () => true,
+        ) {
+          return yield* locked(
+            Effect.gen(function* () {
+              yield* attempt(() => detailOf(workflowId));
+              const open = yield* attempt(() =>
+                runs
+                  .openRuns()
+                  .filter(
+                    (candidate) => candidate.workflowId === workflowId && mayStop(graphAgentIds(candidate.graph)),
+                  ),
+              );
+              for (const candidate of open) yield* stopRunNow(candidate);
+              return { stopped: open.length };
+            }),
+          );
+        });
+
         const runPage = Effect.fn("Workflows.runs")(function* (input: WorkflowRunsInput) {
           return yield* attempt(() => {
             detailOf(input.workflowId);
-            return runs.page(input.workflowId, input.before, input.limit, shownStep);
+            const page = runs.page(input.workflowId, input.before, input.limit, shownStep);
+            const enrichedRuns = page.runs.map((entry) => {
+              const stored = runs.run(entry.run.id);
+              const item = stored ? runItemText(stored) : undefined;
+              return item ? { ...entry, run: { ...entry.run, item } } : entry;
+            });
+            if (input.before !== undefined) return { ...page, runs: enrichedRuns };
+            const queuedPage = listUnifiedQueue(input.workflowId, { limit: 25, offset: 0 });
+            return {
+              ...page,
+              runs: enrichedRuns,
+              ...(queuedPage.total > 0 ? { queued: queuedPage.items, queuedTotal: queuedPage.total } : {}),
+            };
           });
         });
 
@@ -2500,11 +2898,18 @@ class Workflows extends Context.Service<Workflows, WorkflowsShape>()("openbot/ba
         return Workflows.of({
           list,
           listWithGraphs,
+          scheduledTriggers,
           get,
           create,
           createCopy,
           rename,
           setPaused,
+          setConcurrency,
+          queue,
+          runQueued,
+          removeQueued,
+          clearQueue,
+          stopAllRuns,
           remove,
           saveGraph,
           versions,
@@ -2586,5 +2991,40 @@ function outputError(reason: string | null): string {
       return sourceText("error.workflow.outputRefused");
     default:
       return sourceText("error.workflow.outputUncertain");
+  }
+}
+
+function compactLabel(text: string | null | undefined): string | undefined {
+  if (!text) return undefined;
+  const flat = text.replace(/\s+/gu, " ").trim();
+  if (!flat) return undefined;
+  return flat.length <= 160 ? flat : `${flat.slice(0, 159)}…`;
+}
+
+function webhookItemLabel(event: ReceivedWebhookEvent): string {
+  return compactLabel(event.eventType) ?? "";
+}
+
+function itemFromPayload(source: WorkflowRunSource, payload: string | null): string | undefined {
+  if (!payload) return undefined;
+  if (source === "email") {
+    const mail = emailTriggerMessage(payload);
+    return compactLabel(mail?.subject) ?? compactLabel(mail?.from);
+  }
+  const start = payload.indexOf("{");
+  const end = payload.lastIndexOf("}");
+  if (start === -1 || end <= start) return undefined;
+  try {
+    const parsed = JSON.parse(payload.slice(start, end + 1));
+    if (!isDynamicRecord(parsed)) return undefined;
+    const direct = parsed.text ?? parsed.subject ?? parsed.title ?? parsed.type ?? parsed.author;
+    if (isString(direct)) return compactLabel(direct);
+    if (isDynamicRecord(parsed.data)) {
+      const nested = parsed.data.subject ?? parsed.data.title ?? parsed.data.text ?? parsed.data.type;
+      if (isString(nested)) return compactLabel(nested);
+    }
+    return undefined;
+  } catch {
+    return undefined;
   }
 }

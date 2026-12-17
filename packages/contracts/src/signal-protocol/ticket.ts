@@ -5,9 +5,11 @@ export const REMOTE_TICKET_AUDIENCE = "openbot-remote";
 
 export const REMOTE_TICKET_PROTOCOL_VERSION = 2;
 
-export type RemoteRole = "host" | "owner" | "admin" | "member";
+export type RemoteRole = "host" | "owner" | "admin" | "member" | "peer";
 
-export type RemoteMemberRole = Exclude<RemoteRole, "host">;
+export type RemoteMemberRole = Exclude<RemoteRole, "host" | "peer">;
+
+export type RemoteClientRole = Exclude<RemoteRole, "host">;
 
 export interface RemoteTicketClaims {
   aud: typeof REMOTE_TICKET_AUDIENCE;
@@ -22,6 +24,7 @@ export interface RemoteTicketClaims {
   protocolMaximum: number;
   sessionExpiresAt: number;
   clientPublicKey?: string;
+  peerHostId?: string;
   signal?: string;
   googleMcpDailyUnits?: number;
   iat: number;

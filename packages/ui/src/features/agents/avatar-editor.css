@@ -17,7 +17,12 @@
   -webkit-backdrop-filter: var(--ui-popover-frost-filter);
   backdrop-filter: var(--ui-popover-frost-filter);
   transform-origin: var(--kb-popover-content-transform-origin);
-  animation: avatar-editor-in var(--openbot-duration-normal) cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .avatar-editor {
+    animation: avatar-editor-in var(--openbot-duration-normal) cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
 }
 
 @keyframes avatar-editor-in {

@@ -59,7 +59,9 @@ Edited text
 ```
 
 Change log
+
 | # | Original | Change | Reason |
+| --- | --- | --- | --- |
 | 1 | "We are excited to announce that we have launched" | "We launched" | Stock phrase |
 | 2 | "Reports can be exported by admins" | "Admins can export reports" | Hidden actor |
 

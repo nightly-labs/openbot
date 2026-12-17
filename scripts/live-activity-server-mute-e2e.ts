@@ -80,8 +80,34 @@ plugin({
     build.module("react-native", () => ({
       loader: "object",
       exports: {
+        Platform: { OS: "ios" },
         Alert: { alert: () => undefined },
         AppState: { currentState: "active", addEventListener: () => ({ remove: () => undefined }) },
+      },
+    }));
+    const files = new Map<string, string>();
+    build.module("expo-file-system", () => ({
+      loader: "object",
+      exports: {
+        Paths: { document: OUT },
+        File: class {
+          constructor(
+            _directory: string,
+            readonly name: string,
+          ) {}
+          get exists() {
+            return files.has(this.name);
+          }
+          textSync() {
+            return files.get(this.name);
+          }
+          writeSync(data: string) {
+            files.set(this.name, data);
+          }
+          delete() {
+            files.delete(this.name);
+          }
+        },
       },
     }));
     build.module("expo-secure-store", () => ({
@@ -115,7 +141,15 @@ plugin({
     }));
     build.onLoad({ filter: /shared[/\\]lib[/\\]push-environment\.ts$/ }, () => ({
       loader: "object",
-      exports: { pushEnvironment: () => "development" },
+      exports: { usePushEnvironment: () => "development" },
+    }));
+    build.onLoad({ filter: /analytics[/\\]mobile-analytics\.ts$/ }, () => ({
+      loader: "object",
+      exports: { mobileAnalytics: { track: () => undefined } },
+    }));
+    build.onLoad({ filter: /shared[/\\]lib[/\\]state-feedback\.ts$/ }, () => ({
+      loader: "object",
+      exports: { showConfirmSheet: () => undefined },
     }));
     build.onLoad({ filter: /agents[/\\]model[/\\]bloub-activity\.ts$/ }, () => ({
       loader: "object",

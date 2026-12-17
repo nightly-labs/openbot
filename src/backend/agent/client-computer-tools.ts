@@ -6,6 +6,7 @@ import {
   type ClientComputerFailureCode,
   type ClientComputerInfo,
   type ClientComputerResult,
+  clientComputerNeedsComputerUse,
   decodeClientComputerCommand,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { redactText } from "@openbot/logging";
@@ -23,6 +24,8 @@ export const USER_COMPUTER_ACTIONS = [
   "screenshot",
   "list_machines",
   "rename_machine",
+  "computer_tools",
+  "computer_use",
 ] as const;
 
 type UserComputerAction = (typeof USER_COMPUTER_ACTIONS)[number];
@@ -98,6 +101,10 @@ function decodedCommand(args: DynamicRecord): ClientComputerCommand {
       return decodeClientComputerCommand({ kind: "open", target: args.target });
     case "rename_machine":
       return decodeClientComputerCommand({ kind: "rename", name: args.name });
+    case "computer_tools":
+      return decodeClientComputerCommand({ kind: "computer_tools", tool: optionalText(args.tool)?.trim() ?? null });
+    case "computer_use":
+      return decodeClientComputerCommand({ kind: "computer_use", tool: args.tool, arguments: args.arguments ?? {} });
     default:
       return { kind: "screenshot" };
   }
@@ -111,6 +118,8 @@ const USAGE: Record<Exclude<UserComputerAction, "list_machines">, string> = {
   open: "open needs target: an http, https or mailto URL, or a file or folder path.",
   screenshot: "screenshot takes no other arguments.",
   rename_machine: `rename_machine needs name (1 to ${CLIENT_COMPUTER_LIMITS.name} characters).`,
+  computer_tools: "computer_tools takes an optional tool: a Computer Use tool name, to get its full input schema.",
+  computer_use: `computer_use needs tool (a Computer Use tool name from computer_tools) and arguments (an object, at most ${CLIENT_COMPUTER_LIMITS.toolArguments} characters as JSON).`,
 };
 
 const VISIBLE_TEXT = "Text must not hold NUL or invisible format characters, such as bidirectional controls.";
@@ -119,7 +128,8 @@ const PLATFORM_NAMES = { darwin: "macOS", win32: "Windows", linux: "Linux" } as 
 
 function describedComputer(computer: ClientComputerInfo): string {
   const access = computer.access === "full" ? "full access" : "asks the person before each action";
-  return `"${computer.name}" (${PLATFORM_NAMES[computer.platform]}, home folder ${computer.home}, shell ${computer.shell}, ${access})`;
+  const computerUse = computer.computerUse ? ", Computer Use" : "";
+  return `"${computer.name}" (${PLATFORM_NAMES[computer.platform]}, home folder ${computer.home}, shell ${computer.shell}, ${access}${computerUse})`;
 }
 
 function sameName(left: string, right: string): boolean {
@@ -160,7 +170,12 @@ function userComputerCommand(args: unknown): ClientComputerCommand | string {
   try {
     return decodedCommand(args);
   } catch {
-    return action === "screenshot" || action === "rename_machine" ? USAGE[action] : `${USAGE[action]} ${VISIBLE_TEXT}`;
+    return action === "screenshot" ||
+      action === "rename_machine" ||
+      action === "computer_tools" ||
+      action === "computer_use"
+      ? USAGE[action]
+      : `${USAGE[action]} ${VISIBLE_TEXT}`;
   }
 }
 
@@ -186,6 +201,12 @@ function renameCheck(
   return null;
 }
 
+const COMPUTER_USE_NOTE = `A computer marked Computer Use also lets you control its apps with the mouse and keyboard through two more ${USER_COMPUTER_TOOL} actions (they are not separate tools): first action computer_tools once, for the Computer Use tool names; then action computer_use with tool (one of those names) and arguments (an object), such as get_window_state before click or type_text. The person sees your cursor and glow on their screen and can stop you.`;
+
+function computerUseMissing(computer: ClientComputerInfo): string {
+  return `Computer Use is not available on "${computer.name}". The person must update OpenBot on that computer and set up Computer Use there. You can still use the other actions.`;
+}
+
 export function userComputerTurnNote(computers: readonly ClientComputerInfo[]): string {
   const list = computers.map(describedComputer).join("; ");
   const shared =
@@ -194,8 +215,9 @@ export function userComputerTurnNote(computers: readonly ClientComputerInfo[]): 
       : `The person who sent this message shares ${computers.length} of their own computers with you: ${list}. Give machine (the computer's name) in each call.`;
   return [
     shared,
-    `To use it, call openbot.tool_call with tool "${USER_COMPUTER_TOOL}" and an action: run (a shell command), read_file, write_file, list_directory, open (a URL or a file in the person's apps), screenshot, list_machines, or rename_machine (with name) when the person asks to rename a computer.`,
+    `To use it, call openbot.tool_call with tool "openbot.${USER_COMPUTER_TOOL}" and an action: run (a shell command), read_file, write_file, list_directory, open (a URL or a file in the person's apps), screenshot, list_machines, or rename_machine (with name) when the person asks to rename a computer.`,
     "Your own shell, files and browser are on the server, not on these computers. Use user_computer when the person asks about their computer, its files, apps or browser. A denied action is final.",
+    ...(computers.some((computer) => computer.computerUse) ? [COMPUTER_USE_NOTE] : []),
   ].join(" ");
 }
 
@@ -214,6 +236,7 @@ export const runUserComputerTool = Effect.fn("runUserComputerTool")(function* (
   if (isString(command)) return failure(command);
   const target = chosenComputer(computers, isRecord(args) ? args.machine : undefined);
   if (isString(target)) return failure(target);
+  if (clientComputerNeedsComputerUse(command) && !target.computerUse) return failure(computerUseMissing(target));
   if (command.kind === "rename") {
     const renamed = renameCheck(computers, target, command.name);
     if (renamed) return renamed;

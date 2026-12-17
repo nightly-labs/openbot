@@ -90,6 +90,7 @@ export const messages = {
   "conversation.threads.name": "Название ветки",
   "conversation.threads.closeTab": "Закрыть вкладку",
   "conversation.threads.closeOthers": "Закрыть другие вкладки",
+  "conversation.threads.closeLeft": "Закрыть вкладки слева",
   "conversation.threads.closeRight": "Закрыть вкладки справа",
   "conversation.threads.toSide": "Открыть рядом с чатом",
   "conversation.threads.toChat": "Открыть в чате",

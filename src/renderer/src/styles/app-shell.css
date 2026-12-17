@@ -89,6 +89,11 @@
   animation: global-search-in var(--openbot-duration-normal) var(--openbot-ease-out);
 }
 
+.global-search-overlay[data-instant],
+.global-search-dialog[data-instant] {
+  animation: none;
+}
+
 .global-search-dialog[data-closing] {
   animation: global-search-out var(--openbot-duration-fast) var(--openbot-ease-out) both;
 }
@@ -289,6 +294,17 @@
 }
 
 .global-search-highlight[data-instant] {
+  transition: none;
+}
+
+.global-search-dialog[data-keyboard]
+  :is(
+    .global-search-filter-pill,
+    .global-search-highlight,
+    .global-search-results,
+    .global-search-result-enter,
+    [role="tab"]
+  ) {
   transition: none;
 }
 
@@ -501,6 +517,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .global-search-overlay,
   .global-search-dialog,
   .global-search-empty {
     animation: none;
@@ -845,6 +862,12 @@
   box-shadow: inset 0 0 0 1px var(--openbot-border-strong);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --panel-resize-duration: 0ms;
+  }
+}
+
 html.panel-resizing {
   --panel-resize-duration: 0ms;
 
@@ -923,98 +946,97 @@ textarea {
   padding-inline: 10px 3px;
 }
 
-@media (min-width: 721px) {
-  .app-frame-edge > .server-rail {
-    background: var(--openbot-bg-native-sidebar);
-  }
+.app-frame-edge-layout > .server-rail {
+  background: var(--openbot-bg-native-sidebar);
+}
 
-  .app-frame-edge > .server-rail::before,
-  .app-frame-edge > .server-rail::after {
-    content: none;
-  }
+.app-frame-edge-layout > .server-rail::before,
+.app-frame-edge-layout > .server-rail::after {
+  content: none;
+}
 
-  .app-frame-edge > .sidebar {
-    position: relative;
-    isolation: isolate;
-    border-inline-end: 0;
-  }
+.app-frame-edge-layout > .sidebar {
+  position: relative;
+  isolation: isolate;
+  border-inline-end: 0;
+}
 
-  .app-frame-edge > .sidebar::before {
-    position: absolute;
-    z-index: -1;
-    content: "";
-    pointer-events: none;
-  }
+.app-frame-edge-layout > .sidebar::before {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  pointer-events: none;
+}
 
-  .app-frame-edge .sidebar-topbar {
-    border-bottom: 0;
-  }
+.app-frame-edge-layout .sidebar-topbar {
+  border-bottom: 0;
+}
 
-  .app-frame-edge .sidebar-search-wrap {
-    padding-top: 11px;
-  }
+.app-frame-edge-layout .sidebar-search-wrap {
+  padding-top: 11px;
+}
 
-  .app-frame-edge .sidebar-compact-search {
-    top: 11px;
-  }
+.app-frame-edge-layout .sidebar-compact-search {
+  top: 11px;
+}
 
-  .app-frame-edge .conversation-panel,
-  .app-frame-edge .direct-conversation {
-    isolation: isolate;
-  }
+.app-frame-edge-layout .conversation-panel,
+.app-frame-edge-layout .direct-conversation {
+  isolation: isolate;
+}
 
-  .app-frame-edge .conversation-header,
-  .app-frame-edge .first-agent-setup-header {
-    border-bottom: 0;
-    background: transparent;
-  }
+.app-frame-edge-layout .conversation-header,
+.app-frame-edge-layout .first-agent-setup-header {
+  border-bottom: 0;
+  background: transparent;
+}
 
-  .app-frame-edge .header-panel-toggle[aria-expanded="true"]:not(.computer-button-agent-active, .side-panel-toggle) {
-    border-color: var(--openbot-border-strong);
-    background: var(--openbot-bg-control-hover);
-    color: var(--openbot-text-primary);
-  }
+.app-frame-edge-layout
+  .header-panel-toggle[aria-expanded="true"]:not(.computer-button-agent-active, .side-panel-toggle) {
+  border-color: var(--openbot-border-strong);
+  background: var(--openbot-bg-control-hover);
+  color: var(--openbot-text-primary);
+}
 
-  .app-frame-edge .direct-conversation-header {
-    height: var(--left-header-height);
-    border-bottom: 0;
-    background: transparent;
-  }
+.app-frame-edge-layout .direct-conversation-header {
+  height: var(--left-header-height);
+  border-bottom: 0;
+  background: transparent;
+}
 
-  .app-frame-edge .direct-conversation-person .person-avatar {
-    --agent-avatar-optical-offset: calc(26px * -0.14);
+.app-frame-edge-layout .direct-conversation-person .person-avatar {
+  --agent-avatar-optical-offset: calc(26px * -0.14);
 
-    width: 26px;
-    height: 26px;
-  }
+  width: 26px;
+  height: 26px;
+}
 
-  .app-frame-edge .remote-compatibility-screen {
-    background:
-      linear-gradient(var(--openbot-border-strong), var(--openbot-border-strong)) 0
-      calc(var(--left-header-height) - 1px) / 100% 1px no-repeat,
-      linear-gradient(var(--openbot-bg-native-sidebar), var(--openbot-bg-native-sidebar)) 0 0 / 100%
-      var(--left-header-height) no-repeat;
-  }
+.app-frame-edge-layout .remote-compatibility-screen {
+  background:
+    linear-gradient(var(--openbot-border-strong), var(--openbot-border-strong)) 0 calc(var(--left-header-height) - 1px)
+    / 100% 1px no-repeat,
+    linear-gradient(var(--openbot-bg-native-sidebar), var(--openbot-bg-native-sidebar)) 0 0 / 100%
+    var(--left-header-height) no-repeat;
+}
 
-  .app-frame-edge .settings-panel,
-  .app-frame-edge .browser-panel {
-    isolation: isolate;
-  }
+.app-frame-edge-layout .settings-panel,
+.app-frame-edge-layout .browser-panel {
+  isolation: isolate;
+}
 
-  .app-frame-edge .settings-panel::before,
-  .app-frame-edge .browser-panel::before {
-    position: absolute;
-    z-index: -1;
-    content: "";
-    pointer-events: none;
-  }
+.app-frame-edge-layout .settings-panel::before,
+.app-frame-edge-layout .browser-panel::before {
+  position: absolute;
+  z-index: -1;
+  content: "";
+  pointer-events: none;
+}
 
-  .app-frame-edge .settings-panel-header,
-  .app-frame-edge .file-preview-header {
-    height: var(--left-header-height);
-    border-bottom: 0;
-    background: transparent;
-  }
+.app-frame-edge-layout .settings-panel-header,
+.app-frame-edge-layout .file-preview-header {
+  height: var(--left-header-height);
+  border-bottom: 0;
+  background: transparent;
 }
 
 .sidebar-server-name {
@@ -1525,7 +1547,7 @@ textarea {
   font-size: var(--openbot-text-md);
   font-weight: var(--openbot-weight-regular);
   line-height: 18px;
-  cursor: var(--openbot-action-cursor, pointer);
+  cursor: pointer;
 }
 
 .search-field.sidebar-search-trigger:hover:not(:disabled) {

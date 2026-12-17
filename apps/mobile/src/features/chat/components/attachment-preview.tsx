@@ -19,9 +19,9 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { isConnectionStop, stoppedInBackground } from "@/features/workspace/model/connection-waits";
 import { queryKeys } from "@/features/workspace/model/query-keys";
+import { inShareSheetTurn } from "@/shared/lib/share-sheet-turn";
 import { showPermissionSheet } from "@/shared/lib/state-feedback";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
-import { untilActive } from "@/shared/lib/until-foreground";
 import { FileText } from "@/shared/ui/icons";
 import { noteChatMediaWritten } from "../model/chat-media-folder";
 import { createImageDimensionCache } from "../model/image-dimension-cache";
@@ -286,14 +286,6 @@ async function loadAfterBackgroundStop<T>(
   }
 }
 
-let shareSheetTurn: Promise<void> = Promise.resolve();
-
-function inShareSheetTurn(open: () => Promise<void>): Promise<void> {
-  const turn = shareSheetTurn.then(open);
-  shareSheetTurn = turn.catch(() => undefined);
-  return turn;
-}
-
 type AttachmentFileData = RemoteFileUpload & { localUri?: string; fileUri?: string };
 
 async function loadAttachmentFile(
@@ -512,13 +504,12 @@ export function useAttachmentFile(
       folder = newShareFolder();
       const file = shareCopy(folder, attachment.name);
       await writeFileData(file, data);
-      await inShareSheetTurn(async () => {
-        await untilActive();
-        await Sharing.shareAsync(file.uri, {
+      await inShareSheetTurn(() =>
+        Sharing.shareAsync(file.uri, {
           ...shareTypeOptions(file.uri, data.mimeType),
           dialogTitle: attachment.name,
-        });
-      });
+        }),
+      );
     } catch (error) {
       showFileFailure(error, t("mobile.chat.attachment.openFailed"), text);
     } finally {
@@ -669,10 +660,12 @@ export function useAttachmentFiles(serverId: string, attachments: readonly Attac
       folder = newShareFolder();
       const file = shareCopy(folder, attachment.name);
       await writeFileData(file, data);
-      await Sharing.shareAsync(file.uri, {
-        ...shareTypeOptions(file.uri, data.mimeType),
-        dialogTitle: attachment.name,
-      });
+      await inShareSheetTurn(() =>
+        Sharing.shareAsync(file.uri, {
+          ...shareTypeOptions(file.uri, data.mimeType),
+          dialogTitle: attachment.name,
+        }),
+      );
     } catch (error) {
       fail(error, failTitle);
     } finally {
@@ -704,10 +697,9 @@ export function useAttachmentFiles(serverId: string, attachments: readonly Attac
         uris.push(uri);
       }
       const imageTypes = [...types].every((type) => type.startsWith("image/"));
-      await shareFilesNative.shareAsync(
-        uris,
-        types.size === 1 ? ([...types][0] ?? "*/*") : imageTypes ? "image/*" : "*/*",
-      );
+      const mimeType = types.size === 1 ? ([...types][0] ?? "*/*") : imageTypes ? "image/*" : "*/*";
+      const nativeShare = shareFilesNative;
+      await inShareSheetTurn(() => nativeShare.shareAsync(uris, mimeType));
     } catch (error) {
       fail(
         error,
@@ -758,7 +750,9 @@ export async function shareLocalAttachment(file: { name: string; mimeType: strin
       temporary.writeSync(file.base64, { encoding: "base64" });
       uri = temporary.uri;
     }
-    await Sharing.shareAsync(uri, { ...shareTypeOptions(uri, file.mimeType), dialogTitle: file.name });
+    await inShareSheetTurn(() =>
+      Sharing.shareAsync(uri, { ...shareTypeOptions(uri, file.mimeType), dialogTitle: file.name }),
+    );
   } catch (error) {
     showFileFailure(error, t("mobile.chat.attachment.openFailed"), text);
   } finally {

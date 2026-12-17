@@ -78,6 +78,9 @@ export const messages = {
   "error.workflow.stepMissing": "Esta etapa não existe mais.",
   "error.workflow.nodeMissing": "Esta etapa não está no fluxo de trabalho.",
   "error.workflow.runMissing": "Esta execução não existe mais.",
+  "error.workflow.queuedMissing": "Este evento na fila não existe mais.",
+  "error.workflow.githubItemBusy":
+    "Uma execução para esta issue ou pull request ainda está aberta. Este evento começa quando essa execução terminar.",
   "error.workflow.notRetryable": "Somente uma etapa que falhou ou parou pode ser executada novamente.",
   "error.workflow.noDecision": "Esta etapa não aguarda uma decisão.",
   "error.workflow.outputPlaceMissing": "Escolha um local de mensagens para esta saída.",

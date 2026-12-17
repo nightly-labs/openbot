@@ -1,5 +1,6 @@
 import { type LibraryFolder, libraryFolderBranch } from "@openbot/contracts/ipc";
 import { createEffect, createMemo, createStore } from "solid-js";
+import { createDragScrollStep } from "../../components/createDragScroll";
 import { agentKey, canHoldFolder, childFolders } from "./library-folders-view";
 
 const LANDED_MS = 900;
@@ -230,7 +231,8 @@ export function createLibraryFolderDrag(options: LibraryFolderDragOptions) {
     });
   }
 
-  function scrollStep(): void {
+  const dragScroll = createDragScrollStep();
+  function scrollStep(time: number): void {
     scrollFrame = 0;
     if (!dragging) return;
     const list = document.elementFromPoint(state.x, state.y)?.closest<HTMLElement>("[data-library-autoscroll]");
@@ -239,7 +241,7 @@ export function createLibraryFolderDrag(options: LibraryFolderDragOptions) {
       const top = state.y - box.top;
       const bottom = box.bottom - state.y;
       const depth = top < SCROLL_EDGE_PX ? top - SCROLL_EDGE_PX : bottom < SCROLL_EDGE_PX ? SCROLL_EDGE_PX - bottom : 0;
-      const step = Math.round((depth / SCROLL_EDGE_PX) * SCROLL_STEP_PX);
+      const step = dragScroll((depth / SCROLL_EDGE_PX) * SCROLL_STEP_PX, time);
       if (step !== 0) {
         const before = list.scrollTop;
         list.scrollTop = before + step;

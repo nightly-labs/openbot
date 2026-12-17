@@ -145,6 +145,8 @@ export const messages = {
     "La fenêtre de contexte d’un modèle doit être un nombre entier de jetons entre {min} et {max}.",
   "error.provider.maxOutputInvalid":
     "La sortie maximale d’un modèle doit être un nombre entier de jetons entre {min} et {max}.",
+  "error.provider.maxOutputAboveWindow":
+    "La sortie maximale d’un modèle doit être inférieure à sa fenêtre de contexte.",
   "error.provider.reasoningEffortsInvalid": "Les niveaux d’effort d’un modèle ne sont pas valides.",
   "error.provider.inputsInvalid": "Les types d’entrée d’un modèle ne sont pas valides.",
   "error.provider.headersTooMany": "Il y a trop d’en-têtes.",

@@ -108,6 +108,7 @@ interface ProviderSettingsSectionProps {
   refreshCustomProviders?: (() => void) | undefined;
   localEndpoints?: boolean | undefined;
   customProviderHarnessChoice?: boolean | undefined;
+  customProviderModelSettings?: boolean | undefined;
   onSignInProvider?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
   accountActions?: ProviderAccountActions | undefined;
   connection?: ProviderConnectionApi | undefined;
@@ -315,6 +316,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
                     <DetectedProviders
                       detection={detection()}
                       onServer={!props.localEndpoints}
+                      modelSettings={props.customProviderModelSettings}
                       api={api()}
                       takenProviderIds={customProviders().map((provider) => provider.id)}
                       takenAgentIds={props.takenAgentIds}
@@ -359,7 +361,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
           draft={editDraft()}
           providerIdLocked={Boolean(editing())}
           apiKeyKept={Boolean(editing()?.hasApiKey)}
-          contextWindows={Boolean(props.localEndpoints)}
+          contextWindows={Boolean(props.localEndpoints || props.customProviderModelSettings)}
           harnesses={harnesses()}
           onDownloadHarness={downloadHarness()}
           harnessError={downloadError()}
@@ -388,6 +390,7 @@ function ProviderSettingsSection(props: ProviderSettingsSectionProps) {
               provider={presetFor()}
               api={api()}
               host={!props.localEndpoints}
+              modelSettings={props.customProviderModelSettings}
               takenProviderIds={customProviders().map((provider) => provider.id)}
               takenAgentIds={props.takenAgentIds}
               harnesses={harnesses()}
@@ -530,6 +533,7 @@ export interface HostProviderSettings {
   onDeleteCustomProvider?: ((id: string) => Promise<CustomProviderRestart>) | undefined;
   onUpdateCustomProvider?: ((input: UpdateCustomProviderInput) => Promise<CustomProviderRestart>) | undefined;
   customProviderHarnessChoice?: boolean | undefined;
+  customProviderModelSettings?: boolean | undefined;
   providerKeys?: ProviderKeyApi | undefined;
   connection?: ProviderConnectionApi | undefined;
   onCancelProviderSignIn?: ((provider: AgentProviderId) => void | Promise<void>) | undefined;
@@ -654,6 +658,7 @@ export function HostProviderSettingsPanel(
         refreshCustomProviders={props.refreshCustomProviders}
         localEndpoints={props.hostName === undefined}
         customProviderHarnessChoice={props.customProviderHarnessChoice}
+        customProviderModelSettings={props.customProviderModelSettings}
         accountActions={props.accountActions}
         providerDetection={props.detectionSettings?.enabled === false ? undefined : props.providerDetection}
         detectedProviderApi={props.detectedProviderApi}

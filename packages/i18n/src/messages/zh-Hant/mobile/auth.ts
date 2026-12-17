@@ -39,6 +39,12 @@ export const messages = {
   "mobile.auth.email.send": "傳送驗證碼",
   "mobile.auth.email.sending": "驗證碼傳送中…",
   "mobile.auth.email.tryAgainIn": "{time}後再試",
+  "mobile.auth.email.tryAgainInHours": { other: "{count} 小時後再試" },
+  "mobile.auth.email.tryAgainInDays": { other: "{count} 天后再試" },
+  "mobile.auth.email.humanCheck": "確認我是真人",
+  "mobile.auth.email.humanCheckHint":
+    "沒有收到驗證碼？請檢視垃圾郵件資料夾。或者完成一個簡短的驗證，再取得一個驗證碼。",
+  "mobile.auth.email.spamHint": "沒有收到驗證碼？請檢視垃圾郵件資料夾。",
   "mobile.auth.email.checkDelivery": "檢查送達情況",
   "mobile.auth.email.checkAgainIn": "{time}後再檢查",
   "mobile.auth.email.codeTitle": "請查收你的郵件",

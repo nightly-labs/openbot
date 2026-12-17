@@ -201,6 +201,8 @@ export const messages = {
   "error.remote.relayUnavailable":
     "Signal이 이 연결에 사용할 릴레이 서버를 보내지 않았어요. 나중에 다시 시도해 주세요.",
   "error.remote.iceFailed": "호스트에 직접 연결할 수 없어요. 방화벽, VPN 또는 프록시가 연결을 막고 있을 수 있어요.",
+  "error.remote.hostPrivateNetwork":
+    "호스트가 사설 네트워크(Tailscale 또는 같은 Wi-Fi) 주소만 제공했고, 이 기기는 그 주소에 연결할 수 없어요. 이 기기를 그 네트워크에 연결하세요. 호스트가 사설 네트워크를 사용한다면 호스트에서 모바일 연결 > 기기 연결 방식을 OpenBot을 통해 연결로 설정하세요.",
   "error.remote.iceDisconnected": "호스트와의 직접 연결이 끊어졌어요.",
   "error.remote.webrtcBlocked":
     "이 기기가 OpenBot에 필요한 연결을 차단합니다. 차단 모드가 켜져 있으면 설정 > 개인정보 보호 및 보안 > 차단 모드에서 OpenBot에 대해 끄세요.",

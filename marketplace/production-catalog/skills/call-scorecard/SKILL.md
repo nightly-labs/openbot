@@ -57,6 +57,7 @@ Call Scorecard: <call name or date>. Type: discovery. Rep: <speaker label>.
 Overall: 3.1 / 5 (6 of 7 scored)
 
 | Criterion | Score | Evidence |
+| --- | --- | --- |
 | Agenda | 2 | [00:01:12] Rep: "So, let me just show you the product." |
 | Listening ratio | 2 | Rep 71% of words (word count) |
 | Objection handling | N/A | No objection raised |

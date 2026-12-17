@@ -2,6 +2,16 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.retry.when": "Агент не ответил",
+  "mobile.channel.retry.wait": "Ждать меня",
+  "mobile.channel.retry.backup": "Повторить до 3 раз, затем использовать резервную модель",
+  "mobile.channel.retry.lead": "Повторить до 3 раз, затем передать руководителю канала",
+  "mobile.channel.retry.now": "Повторить сейчас",
+  "mobile.channel.retry.pause": "Пауза",
+  "mobile.channel.retry.all": "Продолжить все",
+  "mobile.channel.retry.pauseAll": "Приостановить все повторы",
+  "mobile.channel.retry.settings": "Настройки повторов",
+  "mobile.channel.retry.cost": "Если ход стоит больше 0,25 доллара США, повторить только один раз.",
   "mobile.channel.route.info": "Информация",
   "mobile.channel.route.memories": "Память",
   "mobile.channel.route.memory": "Память",
@@ -28,6 +38,10 @@ export const messages = {
   "mobile.channel.task.resume": "Возобновить",
   "mobile.channel.task.reassign": "Переназначить",
   "mobile.channel.task.cancel": "Отменить задачу",
+  "mobile.channel.task.assignmentLoop":
+    "{names} передавали эту задачу друг другу слишком много раз. Она остановлена, чтобы не зациклиться.",
+  "mobile.channel.task.assignmentLoopMembers":
+    "Участники передавали эту задачу друг другу слишком много раз. Она остановлена, чтобы не зациклиться.",
   "mobile.channel.actions.historyStale": "Задача изменена, но историю чата обновить не удалось.",
   "mobile.channel.actions.refreshFailed": "Не удалось обновить историю задачи. Повторите попытку.",
   "mobile.channel.actions.changeFailed": "Не удалось изменить задачу. Повторите попытку.",

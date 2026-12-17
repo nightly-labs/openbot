@@ -458,7 +458,20 @@ function decodedText<T>(source: string, text: string, decode: (text: string) => 
   }
 }
 
+const D1_BUSY_TRIES = 5;
+
 async function d1(worker: Worker, sql: string): Promise<readonly Record<string, Json>[]> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await d1Once(worker, sql);
+    } catch (error) {
+      if (attempt >= D1_BUSY_TRIES || !String(error).includes("SQLITE_BUSY")) throw error;
+      await new Promise((done) => setTimeout(done, 100 * attempt));
+    }
+  }
+}
+
+async function d1Once(worker: Worker, sql: string): Promise<readonly Record<string, Json>[]> {
   const output = await run(
     "bunx",
     [
@@ -805,6 +818,38 @@ async function phaseCompare(worker: Worker, owner: Owner): Promise<number> {
       fresh.copy.stale_at === null,
     { counted: race, copy: copyJson(fresh) },
   );
+  if (truth === null) throw new Error("The compare stage has no balance.");
+  const unnoticed = Date.now();
+  const unnoticedExpiry = unnoticed + 30 * 24 * 60 * 60_000;
+  await d1(
+    worker,
+    `INSERT INTO credit_grants(grant_id, user_id, server_id, credits_tenths, remaining_tenths, source, starts_at, expires_at, created_at)
+     VALUES ('code:billing-object:unnoticed', '${owner.userId}', NULL, 40, 40, 'code:billing-object', ${unnoticed}, ${unnoticedExpiry}, ${unnoticed});
+     INSERT INTO credit_ledger(entry_id, user_id, server_id, amount_tenths, kind, actor_user_id, reference, created_at)
+     VALUES ('grant:code:billing-object:unnoticed', '${owner.userId}', NULL, 40, 'grant', NULL, 'code:billing-object:unnoticed', ${unnoticed})`,
+  );
+  const beforeUnnoticed = await counters(worker);
+  await credits(worker, owner.token);
+  const missed = await waitForCount(worker, beforeUnnoticed, "billing.compare.different");
+  const grantedTruth = truth + 40;
+  const caught = await waitForCopy(
+    worker,
+    owner.userId,
+    (state) => state.copy !== null && state.copy.balance_tenths === grantedTruth,
+  );
+  check(
+    "compare: a grant written with no writer notice counts as different, with the source of the new expiry and the ledger kind after the copy",
+    (missed["billing.compare.different"] ?? 0) >= 1 &&
+      (missed["billing.diff.truth_balance.higher"] ?? 0) >= 1 &&
+      (missed["billing.diff.truth_expiry.appeared"] ?? 0) >= 1 &&
+      (missed["billing.diff.ledger_after_copy.grant"] ?? 0) >= 1 &&
+      (missed["billing.diff.grant.code"] ?? 0) >= 1 &&
+      (missed["billing.diff.grant_made.after_copy"] ?? 0) >= 1 &&
+      (missed["billing.diff.facts_failed"] ?? 0) === 0 &&
+      caught.copy !== null &&
+      caught.copy.expiring_at === unnoticedExpiry,
+    { counted: missed, copy: copyJson(caught) },
+  );
   await flushCounts(worker);
   const added = grown(before, await counters(worker));
   check(
@@ -814,8 +859,7 @@ async function phaseCompare(worker: Worker, owner: Owner): Promise<number> {
       (added["billing.sync.written"] ?? 0) >= 1,
     added,
   );
-  if (truth === null) throw new Error("The compare stage has no balance.");
-  return truth;
+  return grantedTruth;
 }
 
 async function phaseRead(worker: Worker, owner: Owner, truth: number): Promise<number> {

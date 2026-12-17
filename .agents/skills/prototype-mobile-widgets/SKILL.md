@@ -103,7 +103,7 @@ variant can show:
 | Part in the design | iOS (`@expo/ui/swift-ui`) | Android (`@expo/ui/jetpack-compose` in Glance) | Minimum OS | Source |
 | --- | --- | --- | --- | --- |
 | Agent picture in a circle | `Image` with `uiImage`, `clipShape("circle")` | `Image` of a circle picture that the app draws | iOS 16.4, Android 7 | `agent-live-activity-widgets.ios.tsx`, `ExpoWidgetEmittableTree.kt` |
-| Tap opens the chat | `widgetURL` (small), `Link` (medium, large) | none in 58.0.28 | iOS 16.4 | Expo docs, `WidgetInteractionAction.kt` |
+| Tap opens the chat | `widgetURL` (small), `Link` (medium, large) | none in 58.0.32 | iOS 16.4 | Expo docs, `WidgetInteractionAction.kt` |
 
 Rules for the build table:
 
@@ -120,7 +120,7 @@ Rules for the build table:
   `node_modules/expo-widgets/android/src/main/java/expo/modules/widgets/ExpoWidgetEmittableTree.kt`.
   `toPeekNodes` lists the components, and `toPeekModifier` lists the
   modifiers. Any other component draws the text "View not found", and any
-  other modifier has no effect. In 58.0.28 the components are `Box`,
+  other modifier has no effect. In 58.0.32 the components are `Box`,
   `Button`, `FilledTonalButton`, `OutlinedButton`, `ElevatedButton`,
   `TextButton`, `Checkbox`, `CircularProgressIndicator`, `Column`, `Image`,
   `LazyColumn`, `LinearProgressIndicator`, `LoadingIndicator`,
@@ -138,15 +138,15 @@ Rules for the build table:
   show --predicate 'process == "SpringBoard" AND eventMessage CONTAINS
   "CHUISWidgetRequestLaunchAction"'`) shows the URL of each tap.
 - Check the parts that look possible but are not:
-  - **Android tap.** Upstream `expo-widgets` 58.0.28 has no action that opens
+  - **Android tap.** Upstream `expo-widgets` 58.0.32 has no action that opens
     the app: a button with a `target` only runs its `onPress`, which returns
     new props. This repository patches it
-    (`patches/expo-widgets@58.0.28.patch`): the modifier
+    (`patches/expo-widgets@58.0.32.patch`): the modifier
     `{ $type: "widgetURL", url }` on a `Row`, `Column`, `Box`, `Text` or
     `Image` opens the deep link. Check that the patch is still in
     `package.json` `patchedDependencies` for the installed version. Without
     it, an Android design cannot open the app or a chat.
-  - **Android picker preview.** Upstream 58.0.28 writes no
+  - **Android picker preview.** Upstream 58.0.32 writes no
     `android:previewImage` or `previewLayout`, so the widget picker shows
     only the app icon. The repository patch adds `android.previewImage` (a
     PNG path from the app root) to each widget in `app.json`. Make a preview
@@ -169,7 +169,7 @@ Rules for the build table:
     `environment.colorScheme` when the widget draws.
   - **Android size.** There is no widget family and no timeline. The
     `environment` gives `colorScheme`, and `widgetSize` in dp only with the
-    patch above (upstream 58.0.28 does not send it). The user can resize the
+    patch above (upstream 58.0.32 does not send it). The user can resize the
     widget. The layout must choose its form from `widgetSize` and work at
     each size of the resize range.
   - **Android list spacing.** The renderer ignores `verticalArrangement={{ spacedBy }}`

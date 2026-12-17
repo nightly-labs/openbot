@@ -251,6 +251,12 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
   const server = () => props.store.state.server;
   const serverDictates = () => server()?.routes.dictation === true;
   const serverSpeaks = () => server()?.routes.speech === true;
+  const serverSpeakNote = () => {
+    if (!serverSpeaks()) return undefined;
+    return speech().settings?.readReplies
+      ? t("settings.voice.speech.serverSpeaks")
+      : t("settings.voice.speech.serverVoice");
+  };
   const fixedLanguage = () => {
     const model = activeModel();
     return model && !model.supportsLanguage && !serverDictates() ? FIXED_LANGUAGE[model.id] : undefined;
@@ -499,7 +505,7 @@ export function SettingsVoiceTab(props: SettingsVoiceTabProps) {
             model={activeSpeak()}
             state={activeSpeakState()}
             languages={preferredLanguages()}
-            note={serverSpeaks() ? t("settings.voice.speech.serverSpeaks") : undefined}
+            note={serverSpeakNote()}
             keyNote={speakKeyNote()}
             disabled={!speech().settings}
             onChange={() =>

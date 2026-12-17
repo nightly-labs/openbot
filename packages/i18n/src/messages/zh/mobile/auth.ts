@@ -38,6 +38,12 @@ export const messages = {
   "mobile.auth.email.send": "发送验证码",
   "mobile.auth.email.sending": "验证码发送中…",
   "mobile.auth.email.tryAgainIn": "{time}后再试",
+  "mobile.auth.email.tryAgainInHours": { other: "{count} 小时后再试" },
+  "mobile.auth.email.tryAgainInDays": { other: "{count} 天后再试" },
+  "mobile.auth.email.humanCheck": "确认我是真人",
+  "mobile.auth.email.humanCheckHint":
+    "没有收到验证码？请查看垃圾邮件文件夹。或者完成一个简短的验证，再获取一个验证码。",
+  "mobile.auth.email.spamHint": "没有收到验证码？请查看垃圾邮件文件夹。",
   "mobile.auth.email.checkDelivery": "检查送达情况",
   "mobile.auth.email.checkAgainIn": "{time}后再检查",
   "mobile.auth.email.codeTitle": "请查收你的邮件",

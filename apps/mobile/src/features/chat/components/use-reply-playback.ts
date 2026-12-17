@@ -44,6 +44,7 @@ function resumable(playback: ReplyPlayback | undefined, total: number) {
 export function useReplyPlayback(plan: ReturnType<typeof createReplyReveal>, playback?: ReplyPlayback) {
   const unfinished = resumable(playback, plan.words.length);
   const [resumed, setResumed] = useState(false);
+  const [flushedId, setFlushedId] = useState<string>();
   const enabled = Boolean(playback?.enabled || (playback?.active && (unfinished || resumed)));
   const held = !enabled && Boolean(playback?.paused) && unfinished;
   const [visible, setVisible] = useState(() =>
@@ -90,6 +91,7 @@ export function useReplyPlayback(plan: ReturnType<typeof createReplyReveal>, pla
         replyFlushes(words, position)
       ) {
         catchUp = replyCatchUpStep(words.length - position);
+        setFlushedId(id);
         callbacks.current.onFlush();
       }
       const behind = words.length - position;
@@ -130,5 +132,5 @@ export function useReplyPlayback(plan: ReturnType<typeof createReplyReveal>, pla
   useEffect(() => {
     if (id) perfMarks.replyVisible(id, shownWords, plan.words.length);
   }, [id, shownWords, plan.words.length]);
-  return { tokens: plan.at(shownWords), playing: enabled };
+  return { tokens: plan.at(shownWords), playing: enabled, flushed: id !== undefined && flushedId === id };
 }

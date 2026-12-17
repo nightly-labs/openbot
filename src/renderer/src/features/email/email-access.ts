@@ -1,6 +1,7 @@
 import type { ServerSummary } from "@openbot/contracts/ipc";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
+  EMAIL_BCC_CAPABILITY,
   EMAIL_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
@@ -35,6 +36,7 @@ export function serverEmailFeatures(server: ServerSummary | undefined): EmailFea
     files: serverSupportsCapability(server, EMAIL_FILES_CAPABILITY),
     signatureCards: serverSupportsCapability(server, EMAIL_SIGNATURE_CARDS_CAPABILITY),
     domainRules: serverSupportsCapability(server, EMAIL_DOMAIN_RULES_CAPABILITY),
+    bcc: serverSupportsCapability(server, EMAIL_BCC_CAPABILITY),
   };
 }
 

@@ -202,6 +202,8 @@ export const messages = {
   "error.remote.relayUnavailable": "Signal bu bağlantı için aktarma sunucusu göndermedi. Daha sonra tekrar deneyin.",
   "error.remote.iceFailed":
     "Ana makineyle doğrudan bağlantı kurulamadı. Bir güvenlik duvarı, VPN veya proxy bunu engelleyebilir.",
+  "error.remote.hostPrivateNetwork":
+    "Ana makine yalnızca özel ağ adresleri sundu (Tailscale veya aynı Wi-Fi) ve bu cihaz bu adreslere ulaşamıyor. Bu cihazı o ağa bağlayın. Ana makine Özel ağ kullanıyorsa, ana makinede Mobile Connect > Cihazlar nasıl bağlanır ayarını OpenBot üzerinden olarak değiştirin.",
   "error.remote.iceDisconnected": "Ana makineyle doğrudan bağlantı kesildi.",
   "error.remote.webrtcBlocked":
     "Bu cihaz OpenBot'un ihtiyaç duyduğu bağlantıyı engelliyor. Kilitlenme Modu açıksa Ayarlar > Gizlilik ve Güvenlik > Kilitlenme Modu'nda OpenBot için kapatın.",

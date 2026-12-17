@@ -22,7 +22,7 @@ import type { UserErrorDetails } from "@openbot/user-errors";
 import { type Accessor, createEffect, createSignal, createUniqueId, Show, untrack } from "solid-js";
 import { useText } from "../../text";
 import { type BillingDetailsDraft, BillingDetailsFields, billingDetailsRequest } from "../billing/BillingDetailsFields";
-import { OrderForm, type OrderFormOrder } from "../billing/OrderForm";
+import { OrderForm, type OrderFormOrder, type OrderFormProps } from "../billing/OrderForm";
 import { PageHeader, type PageHeaderFrame } from "../window/PageHeader";
 import { AddServerOtherOptions } from "./AddServerDialog";
 
@@ -41,6 +41,7 @@ const CONSENT_MARKERS = new RegExp(`(${CONSENT_POLICY_MARKER}|${CONSENT_TERMS_MA
 
 export interface HostedPricingPageProps {
   plans: readonly HostedServerCatalogPlan[];
+  customServer?: OrderFormProps["customServer"];
   currency?: BillingCurrency | undefined;
   currencyLocked?: boolean | undefined;
   used?: number | undefined;
@@ -75,20 +76,13 @@ export interface OrderConsent {
 export function HostedPricingPage(props: HostedPricingPageProps) {
   const { t } = useText();
   const initialOrder = untrack(() => props.initialOrder);
-  const initialServer = initialOrder ? initialOrder.server : FIRST_SERVER;
+  const initialServer = initialOrder?.configuration ? null : initialOrder ? initialOrder.server : FIRST_SERVER;
   const initialLicense = untrack(() =>
     props.offerLicense ? (initialOrder ? (initialOrder.license?.tier ?? null) : FIRST_LICENSE) : null,
   );
   const [order, setOrder] = createSignal<{ server: BillingPlanId | null; license: LicenseTier | null }>({
     server: initialServer,
     license: initialLicense,
-  });
-  const [accepted, setAccepted] = createSignal(false);
-  const earlyStartAsked = () =>
-    order().server !== null && props.serverLimit == null && isWithdrawalConsumer(props.billingDetails);
-  const [earlyStart, setEarlyStart] = createSignal(false);
-  createEffect(earlyStartAsked, (asked) => {
-    if (!asked) setEarlyStart(false);
   });
   const [controlsMount, setControlsMount] = createSignal<HTMLElement>();
 
@@ -102,11 +96,6 @@ export function HostedPricingPage(props: HostedPricingPageProps) {
   const action = (current: Accessor<OrderFormOrder>) => (
     <OrderAction
       order={current}
-      accepted={accepted}
-      onAccept={setAccepted}
-      earlyStartAsked={earlyStartAsked()}
-      earlyStart={earlyStart}
-      onEarlyStart={setEarlyStart}
       busy={props.busy}
       serverBlocked={props.serverLimit != null}
       thisComputer={props.thisComputer}
@@ -204,6 +193,7 @@ export function HostedPricingPage(props: HostedPricingPageProps) {
 
           <OrderForm
             plans={props.plans}
+            customServer={props.customServer}
             currency={props.currency}
             currencyLocked={props.currencyLocked}
             used={props.used}
@@ -241,11 +231,6 @@ export function HostedPricingPage(props: HostedPricingPageProps) {
 
 function OrderAction(props: {
   order: Accessor<OrderFormOrder>;
-  accepted: Accessor<boolean>;
-  onAccept: (accepted: boolean) => void;
-  earlyStartAsked: boolean;
-  earlyStart: Accessor<boolean>;
-  onEarlyStart: (asked: boolean) => void;
   busy: boolean;
   serverBlocked: boolean;
   thisComputer: boolean;
@@ -257,14 +242,26 @@ function OrderAction(props: {
   onOpenTerms: () => void;
 }) {
   const { t } = useText();
+  const [accepted, setAccepted] = createSignal(false);
+  const earlyStartAsked = () =>
+    props.order().server !== null && !props.serverBlocked && isWithdrawalConsumer(props.billingDetails);
+  const [earlyStart, setEarlyStart] = createSignal(false);
+  createEffect(earlyStartAsked, (asked) => {
+    if (!asked) setEarlyStart(false);
+  });
   const id = `hosted-pricing-consent-${createUniqueId()}`;
   const buying = () => props.order().server !== null || props.order().license !== null;
-  const label = () => (props.order().server === null ? t("billing.order.cta.license") : t("billing.order.cta.server"));
+  const label = () =>
+    props.order().configuration
+      ? t("billing.custom.checkout")
+      : props.order().server === null
+        ? t("billing.order.cta.license")
+        : t("billing.order.cta.server");
   const detailsMissing = () =>
     props.billingDetails !== undefined && billingDetailsRequest(props.billingDetails) === null;
   const blocked = () =>
-    !props.accepted() ||
-    (props.earlyStartAsked && !props.earlyStart()) ||
+    !accepted() ||
+    (earlyStartAsked() && !earlyStart()) ||
     props.busy ||
     detailsMissing() ||
     (props.serverBlocked && props.order().server !== null);
@@ -322,21 +319,21 @@ function OrderAction(props: {
         <div class="hosted-pricing-consent">
           <Checkbox
             id={id}
-            checked={props.accepted()}
+            checked={accepted()}
             disabled={props.busy}
-            onChange={(event) => props.onAccept(event.currentTarget.checked)}
+            onChange={(event) => setAccepted(event.currentTarget.checked)}
           />
           <label id={`${id}-label`} for={id}>
             {pieces().map(part)}
           </label>
         </div>
-        <Show when={props.earlyStartAsked}>
+        <Show when={earlyStartAsked()}>
           <div class="hosted-pricing-consent">
             <Checkbox
               id={`${id}-early-start`}
-              checked={props.earlyStart()}
+              checked={earlyStart()}
               disabled={props.busy}
-              onChange={(event) => props.onEarlyStart(event.currentTarget.checked)}
+              onChange={(event) => setEarlyStart(event.currentTarget.checked)}
             />
             <label for={`${id}-early-start`}>{t("sitePage.pricing.consent.earlyStart")}</label>
           </div>
@@ -345,7 +342,7 @@ function OrderAction(props: {
           class="hosted-pricing-pill hosted-pricing-cta"
           disabled={blocked()}
           aria-describedby={`${id}-label`}
-          onClick={() => props.onSubmit(props.order(), { earlyStart: props.earlyStartAsked && props.earlyStart() })}
+          onClick={() => props.onSubmit(props.order(), { earlyStart: earlyStartAsked() && earlyStart() })}
         >
           {label()}
           <ArrowRight aria-hidden="true" />

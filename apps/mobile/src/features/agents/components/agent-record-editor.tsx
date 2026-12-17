@@ -14,7 +14,7 @@ import {
   type UpdateRoutineInput,
   type RoutineWebhookTrigger as WebhookTriggerFields,
 } from "@openbot/contracts/ipc";
-import type { EventRoutineOwner } from "@openbot/contracts/ipc-events";
+import type { EventRoutineOwner, WebhookSecret } from "@openbot/contracts/ipc-events";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { routineOnceInstant } from "@openbot/team-client/routine-schedule";
 import {
@@ -381,7 +381,7 @@ export function RoutineEditor({
   const [givenTo, setGivenTo] = useState<string | null>(null);
   const [testStarted, setTestStarted] = useState(false);
   const [activeOverride, setActiveOverride] = useState<boolean | null>(null);
-  const [secret, setSecret] = useState<string | null>(null);
+  const [secret, setSecret] = useState<WebhookSecret | null>(null);
   const [created, setCreated] = useState<WebhookRoutine | null>(null);
   const keepOpen = useRef(false);
   const eventOwner = { kind: port ? "channel" : "agent", id: agent.id } as const;
@@ -529,7 +529,12 @@ export function RoutineEditor({
         ...(missedRuns && trigger === "schedule" && (!routine || missedPolicyChanged) ? { missedPolicy } : {}),
       };
       const result = await workspace.saveEventRoutine(input, agent.serverId);
-      if (result.secret || result.routine.trigger.kind === "schedule") setSecret(result.secret);
+      if (result.secret || result.routine.trigger.kind === "schedule")
+        setSecret(
+          result.secret
+            ? { secret: result.secret, ...(result.urlToken === undefined ? {} : { urlToken: result.urlToken }) }
+            : null,
+        );
       if (!routine && isWebhookRoutine(result.routine)) {
         keepOpen.current = true;
         setCreated(result.routine);
@@ -640,7 +645,8 @@ export function RoutineEditor({
         <RoutineWebhookTrigger
           header={triggerPicker}
           url={savedWebhook ? savedWebhook.trigger.url : undefined}
-          secret={secret}
+          secret={secret?.secret ?? null}
+          urlToken={secret?.urlToken}
           eventType={eventType}
           filters={filters}
           disabled={disabled}
@@ -657,7 +663,7 @@ export function RoutineEditor({
                       agent.serverId,
                     );
                     setGivenTo(null);
-                    setSecret(rotated.secret);
+                    setSecret(rotated);
                   })
               : undefined
           }

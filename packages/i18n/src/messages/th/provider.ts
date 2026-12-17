@@ -368,7 +368,7 @@ export const messages = {
   "provider.settings.suggestions": "คำแนะนำ",
   "provider.settings.promptSuggestions": "แนะนำข้อความถัดไป",
   "provider.settings.promptSuggestionsDescription":
-    "หลังจาก Claude หรือ Codex ตอบ ช่องพิมพ์จะแสดงข้อความถัดไปที่แนะนำ กด Tab เพื่อใช้ แต่ละคำแนะนำใช้คำขอโมเดลสั้น ๆ เพิ่มอีกหนึ่งครั้ง",
+    "หลังจากเอเจนต์ตอบ ช่องพิมพ์อาจแสดงข้อความถัดไปที่แนะนำ กด Tab เพื่อใช้ แต่ละคำแนะนำใช้คำขอโมเดลสั้น ๆ เพิ่มอีกหนึ่งครั้ง",
   "provider.settings.promptSuggestionsLoadFailed": "โหลดการตั้งค่าคำแนะนำของเซิร์ฟเวอร์นี้ไม่ได้",
   "provider.settings.voice": "เสียง",
   "provider.settings.voiceAudio": "ส่งเสียงเป็นไฟล์เสียง",

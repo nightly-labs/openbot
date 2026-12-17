@@ -134,6 +134,15 @@ Desktop analytics is enabled by default and can be disabled in General settings.
 stored in the main process before analytics initialization and gates both renderer events and host
 lifecycle. A malformed preference fails closed; a missing preference uses the documented default.
 
+A server (a hosted server or server mode) shows no analytics box, so it starts with analytics off. When its owner signs in, it follows the owner's
+account answer. With no answer, it follows the owner's region default: the account service saves it
+(`users.analytics_region_default`, on or off) when the owner's desktop app, web client or phone app
+posts to `POST /v1/me/analytics` once per start, from the request country and the time zone in the
+body, with the same rule as the box. A server reads it with `GET /v1/me/analytics` at most once in 12
+hours, or once an hour while the owner has no answer and no known region, and never posts its own
+region. The local server that a desktop starts has no account session, so it does not read it. An owner with no answer and no known region leaves the server off. A server that
+saved "off" before the account kept answers stays off, as on desktop.
+
 From web generation 2, the web app (`/app`) sends the desktop product events with `surface: web`
 and `platform: web`, through the same allowlists. It sends only from a production build on
 `https://openbot.run`. The "Share product analytics" setting of the web app gates these events and

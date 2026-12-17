@@ -133,6 +133,7 @@ function UsageRing(props: { group: ProviderUsage; pace: Pace; now: number }) {
                         y1={RING.center}
                         y2={RING.center}
                         stroke-width="1.5"
+                        stroke-linecap="round"
                         transform={`rotate(${value() * 3.6} ${RING.center} ${RING.center})`}
                       />
                     )}

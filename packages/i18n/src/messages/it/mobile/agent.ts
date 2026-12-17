@@ -11,6 +11,7 @@ export const messages = {
     "Il valore salvato {value} non è disponibile. Seleziona un altro valore o reimpostalo.",
   "mobile.agent.session.pending": "Le modifiche si applicano al turno successivo.",
   "mobile.agent.pin.pin": "Blocca in alto",
+  "mobile.agent.pin.pinToTop": "Fissa in cima",
   "mobile.agent.pin.unpin": "Rimuovi",
   "mobile.agent.pin.pinInFolder": "Fissa nella cartella",
   "mobile.agent.pin.unpinFromFolder": "Non fissare nella cartella",
@@ -228,6 +229,10 @@ export const messages = {
   "mobile.agent.webhook.secretHidden": "Secret di firma, nascosto",
   "mobile.agent.webhook.secretOnce": "Copia subito questo secret. Non verrà mostrato di nuovo.",
   "mobile.agent.webhook.copySecret": "Copia secret",
+  "mobile.agent.webhook.secretUrl": "URL con segreto",
+  "mobile.agent.webhook.copySecretUrl": "Copia l’URL con segreto",
+  "mobile.agent.webhook.secretUrlHint":
+    "Dai questo URL a un mittente che non può creare la firma di OpenBot, come Tally o Gumroad. Accetta qualsiasi corpo JSON o un corpo di modulo.",
   "mobile.agent.webhook.copyFailed": "Copia non riuscita. Prova di nuovo.",
   "mobile.agent.webhook.rotate": "Rigenera il secret di firma",
   "mobile.agent.webhook.events": "Eventi",
@@ -334,6 +339,7 @@ export const messages = {
   "mobile.agent.runtime.updateToUse": "Aggiorna OpenBot per usare {name}",
   "mobile.agent.runtime.hostDefault": "Predefinito dell'host",
   "mobile.agent.runtime.provider": "Provider",
+  "mobile.agent.runtime.customProvider": "Su misura",
   "mobile.agent.runtime.account": "Account",
   "mobile.agent.runtime.accountNumbered": "Account {number}",
   "mobile.agent.runtime.accountApiKeyNumbered": "Chiave API {number}",
@@ -438,6 +444,9 @@ export const messages = {
   "mobile.agent.browserProfile.movedNote":
     "Gli accessi ai siti restano nel profilo precedente. L'agente deve accedere di nuovo a questi siti.",
   "mobile.agent.browserProfile.saveFailed": "OpenBot non è riuscito a modificare il profilo del browser dell'agente.",
+  "mobile.agent.emailSend.label": "Invia email senza chiedere",
+  "mobile.agent.emailSend.footer":
+    "L'agente invia email dai tuoi account senza una scheda di conferma. Vedi ogni email inviata nella chat.",
   "mobile.agent.planCard.label": "Mostra il piano prima delle attività lunghe",
   "mobile.agent.planCard.footer":
     "Prima di un'attività lunga, l'agente mostra il suo piano. Inizia dopo 10 s o quando premi Avvia.",
@@ -817,8 +826,6 @@ export const messages = {
   "mobile.agent.instructionsFile.loading": "Caricamento del file delle istruzioni…",
   "mobile.agent.instructionsFile.unsupported":
     "Questo host non può modificare il file delle istruzioni da un dispositivo remoto.",
-  "mobile.agent.edit.offlineBody":
-    "Puoi fare modifiche quando il server si connette. Le tue modifiche restano finché non chiudi questo pannello.",
   "mobile.agent.runtime.modelsFailed": "Impossibile caricare i modelli.",
   "mobile.agent.record.changeFailedTitle": "Impossibile cambiare la routine",
   "mobile.agent.record.resultDestination.saveFailedTitle": "Impossibile cambiare dove vanno le risposte",

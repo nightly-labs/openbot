@@ -32,6 +32,7 @@ import { type Accessor, createEffect, createMemo, createSignal, createUniqueId, 
 import { RollingPrice } from "../../rolling-price";
 import { useText } from "../../text";
 import { cx } from "../../utils";
+import { CustomServerDialog, type CustomServerOptions } from "./CustomServerDialog";
 import { formatMinorMoney } from "./money";
 import "./order-form.css";
 
@@ -42,6 +43,7 @@ type ServerChoice = BillingPlanId | "none";
 
 export interface OrderFormProps {
   plans: readonly HostedServerCatalogPlan[];
+  customServer?: CustomServerOptions | undefined;
   currency?: BillingCurrency | undefined;
   currencyLocked?: boolean | undefined;
   ownedServer?: boolean | undefined;
@@ -505,11 +507,12 @@ export function OrderForm(props: OrderFormProps) {
     setServerId(choice);
     const plan = plans().find((item) => item.id === choice);
     if (!plan) return;
-    if (!teamFits()) {
+    const planTeamMax = Math.min(LICENSE_MAX_USERS, plan.memberLimit);
+    if (planTeamMax < minTeam()) {
       if (license() === "team") setLicense(starterFits() ? "starter" : "none");
       return;
     }
-    setMembers(clamp(members(), minTeam(), teamMax()));
+    setMembers(clamp(members(), minTeam(), planTeamMax));
   };
   const pickLicense = (choice: LicenseChoice) => setLicense(choice);
   const hasServers = () => plans().length > 0;
@@ -586,6 +589,9 @@ export function OrderForm(props: OrderFormProps) {
               <span class="order-form-yearly" data-active={isYearly() ? "" : undefined}>
                 {t("billing.order.yearlySaving", { percent: yearlyPercent() })}
               </span>
+              <Show when={props.customServer}>
+                {(options) => <CustomServerDialog action={props.action} currency={currency()} options={options()} />}
+              </Show>
             </div>
             <p class="order-form-half-summary">{t("billing.order.server.summary")}</p>
             <RadioGroup.Root

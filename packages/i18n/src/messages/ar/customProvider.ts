@@ -34,6 +34,7 @@ export const messages = {
   "customProvider.error.contextWindowInvalid": "أدخل عددًا صحيحًا من الرموز من {min} إلى {max}.",
   "customProvider.error.maxOutputInvalid": "أدخل عددًا صحيحًا من الرموز من {min} إلى {max}.",
   "customProvider.error.maxOutputNeedsWindow": "يحتاج الحد الأقصى للإخراج إلى نافذة سياق.",
+  "customProvider.error.maxOutputAboveWindow": "يجب أن يكون الحد الأقصى للإخراج أقل من نافذة السياق.",
   "customProvider.error.headerNameRequired": "أدخل اسم الترويسة.",
   "customProvider.error.headerNameInvalid": "استخدم اسم ترويسة HTTP صالحًا.",
   "customProvider.error.headerDuplicate": "يعيّن هذا المزوّد {name} بالفعل.",

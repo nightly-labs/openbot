@@ -1,6 +1,6 @@
 import { type AgentEvent, PROMPT_SUGGESTION_MAX_LENGTH } from "@openbot/contracts/ipc";
 import { createOpenBotLogger } from "@openbot/logging";
-import { Cause, Effect } from "effect";
+import { Cause, Deferred, Effect } from "effect";
 import type { AgentClient } from "../agent-client";
 import { isRecord } from "../protocol";
 
@@ -37,10 +37,22 @@ function decodeSampleText(value: unknown): string | null {
   return isRecord(value) && typeof value.text === "string" ? value.text : null;
 }
 
+const HAS_WORD_CHARACTER = /[\p{L}\p{N}]/u;
+
+function codexSample(client: AgentClient, threadId: string, turnId: string) {
+  return client.request(
+    "thread/sample",
+    { threadId, expectedTurnId: turnId, prompt: PROMPT_SUGGESTION_SAMPLE_PROMPT, effort: "low" },
+    decodeSampleText,
+    CODEX_SAMPLE_TIMEOUT_MS,
+  );
+}
+
 export class PromptSuggestions {
   readonly #options: PromptSuggestionsOptions;
   readonly #offers = new Map<string, PromptSuggestionOffer>();
   readonly #early = new Map<string, { turnId: string; text: string }>();
+  readonly #sampling = new Map<string, { turnId: string; stop: Deferred.Deferred<void> }>();
 
   constructor(options: PromptSuggestionsOptions) {
     this.#options = options;
@@ -51,6 +63,18 @@ export class PromptSuggestions {
   }
 
   withdraw(threadId: string, turnId?: string): void {
+    this.#dropOffer(threadId, turnId);
+    this.#stopSampling(threadId, turnId);
+  }
+
+  #stopSampling(threadId: string, turnId?: string): void {
+    const sampling = this.#sampling.get(threadId);
+    if (!sampling || (turnId !== undefined && sampling.turnId !== turnId)) return;
+    this.#sampling.delete(threadId);
+    Deferred.doneUnsafe(sampling.stop, Effect.void);
+  }
+
+  #dropOffer(threadId: string, turnId?: string): void {
     if (turnId === undefined || this.#offers.get(threadId)?.turnId === turnId) this.#offers.delete(threadId);
     if (turnId === undefined || this.#early.get(threadId)?.turnId === turnId) this.#early.delete(threadId);
   }
@@ -75,7 +99,7 @@ export class PromptSuggestions {
     this.#offers.delete(threadId);
     if (!this.#options.enabled()) return;
     const suggestion = this.#options.mask(text).trim();
-    if (suggestion.length === 0 || suggestion.length > PROMPT_SUGGESTION_MAX_LENGTH) return;
+    if (!HAS_WORD_CHARACTER.test(suggestion) || suggestion.length > PROMPT_SUGGESTION_MAX_LENGTH) return;
     this.#options.emit({
       type: "prompt-suggestion",
       agentId: offer.agentId,
@@ -85,30 +109,41 @@ export class PromptSuggestions {
     });
   }
 
+  samples(client: AgentClient): boolean {
+    return client.samplePromptSuggestion !== undefined || client.provider === "codex";
+  }
+
   sample(client: AgentClient, threadId: string, turnId: string): Effect.Effect<void> {
-    return client
-      .request(
-        "thread/sample",
-        { threadId, expectedTurnId: turnId, prompt: PROMPT_SUGGESTION_SAMPLE_PROMPT, effort: "low" },
-        decodeSampleText,
-        CODEX_SAMPLE_TIMEOUT_MS,
-      )
-      .pipe(
+    return Effect.suspend(() => {
+      this.#stopSampling(threadId);
+      const stop = Deferred.makeUnsafe<void>();
+      this.#sampling.set(threadId, { turnId, stop });
+      const request = client.samplePromptSuggestion
+        ? client.samplePromptSuggestion(threadId, turnId, PROMPT_SUGGESTION_SAMPLE_PROMPT)
+        : codexSample(client, threadId, turnId);
+      return request.pipe(
         Effect.flatMap((text) =>
           Effect.sync(() => {
-            if (text === null) this.withdraw(threadId, turnId);
+            if (text === null) this.#dropOffer(threadId, turnId);
             else this.received(threadId, turnId, text);
           }),
         ),
         Effect.catchCause((cause) =>
           Effect.sync(() => {
-            this.withdraw(threadId, turnId);
+            this.#dropOffer(threadId, turnId);
             logger.debug("The provider gave no suggested next prompt.", {
               provider: client.provider,
               error: Cause.squash(cause),
             });
           }),
         ),
+        Effect.raceFirst(Deferred.await(stop)),
+        Effect.ensuring(
+          Effect.sync(() => {
+            if (this.#sampling.get(threadId)?.stop === stop) this.#sampling.delete(threadId);
+          }),
+        ),
       );
+    });
   }
 }

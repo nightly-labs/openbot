@@ -2,6 +2,7 @@ import { referralCodeFromInput } from "@openbot/contracts/referral";
 import { normalizeEmailAddress } from "@openbot/contracts/validation";
 import { classifyFailure } from "@openbot/telemetry";
 import * as Crypto from "expo-crypto";
+import { openBrowserAsync } from "expo-web-browser";
 import { useRef, useState } from "react";
 import { Keyboard } from "react-native";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
@@ -24,6 +25,7 @@ export interface SignInIssue {
   code: string;
   retryAfterSeconds?: number;
   suggestion?: string;
+  humanCheckUrl?: string;
 }
 
 const CODE_ISSUES = new Set(["invalid_sign_in_code", "sign_in_code_expired", "too_many_code_attempts"]);
@@ -85,6 +87,7 @@ export function useEmailSignIn({
         code: error.code,
         ...(error.retryAfterSeconds ? { retryAfterSeconds: error.retryAfterSeconds } : {}),
         ...(error.suggestion ? { suggestion: error.suggestion } : {}),
+        ...(error.humanCheckUrl ? { humanCheckUrl: error.humanCheckUrl } : {}),
       };
     }
     return { message: errorMessage(error, fallback), code: "" };
@@ -246,6 +249,19 @@ export function useEmailSignIn({
     }
   }
 
+  async function openHumanCheck(url: string) {
+    if (pending) return;
+    try {
+      await openBrowserAsync(url);
+    } catch {
+      void haptics.notification("error");
+      return;
+    }
+    setBlockedUntil(0);
+    setEmailIssue(null);
+    setCodeIssue(null);
+  }
+
   const leaving = useRef(false);
   async function back() {
     if (pending === "send" || pending === "verify" || pending === "company" || verified || leaving.current) return;
@@ -284,6 +300,8 @@ export function useEmailSignIn({
       setInvite(value);
       setEmailIssue((issue) => (issue?.code === "invalid_invite_code" ? null : issue));
     },
+    humanCheckUrl: (step === "code" ? codeIssue : emailIssue)?.humanCheckUrl ?? null,
+    openHumanCheck: (url: string) => void openHumanCheck(url),
     sendCode: () => void requestCode("send"),
     resendCode: () => void requestCode("resend"),
     sending: pending === "send" || pending === "company",

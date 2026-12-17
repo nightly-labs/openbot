@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentClient } from "../src/backend/agent-client";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
+import { referenceRequest } from "./provider-fakes/api-reference";
 import { readJsonl, runTurn, startThread, stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-long-instructions-e2e");
@@ -19,6 +20,7 @@ interface LogEntry {
 
 interface Report {
   passed: boolean;
+  referenceProviders: string[];
   withInstructions?: {
     reply: string;
     status: string | null;
@@ -32,7 +34,7 @@ interface Report {
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-pi-long-instructions-e2e-"));
-const report: Report = { passed: false };
+const report: Report = { passed: false, referenceProviders: [] };
 const clients: AgentClient[] = [];
 
 async function installFakePi(bin: string): Promise<string> {
@@ -56,13 +58,17 @@ async function installFakePi(bin: string): Promise<string> {
   return wrapper;
 }
 
-async function open(): Promise<AgentClient> {
+async function open(provider: "pi" | "inception" | "deepseek" | "openrouter" = "pi"): Promise<AgentClient> {
   const executable = await installFakePi(join(root, "bin"));
-  const client = requireProviderDriver("pi").createClient({ executable, version: "1.4.0", source: "managed" }, 10_000, {
-    apiKey: () => null,
-    customProviders: () => [],
-    mcpServers: () => [],
-  });
+  const client = requireProviderDriver(provider).createClient(
+    { executable, version: "1.4.0", source: "managed" },
+    10_000,
+    {
+      apiKey: () => (provider === "pi" ? null : "local-test-key"),
+      customProviders: () => [],
+      mcpServers: () => [],
+    },
+  );
   clients.push(client);
   client.start();
   return client;
@@ -112,6 +118,20 @@ try {
     promptArgument: (last.promptLength ?? 0) > 0,
   };
 
+  for (const provider of ["pi", "deepseek", "inception", "openrouter"] as const) {
+    const driver = provider === "pi" ? client : await open(provider);
+    const session = await startThread(driver, { cwd: root });
+    const request = await referenceRequest(driver);
+    const result = await runTurn(driver, session, { ...request, timeoutMs: 30_000 });
+    assert.equal(result.status, "completed");
+    const next = await runTurn(driver, session, { text: "continue", timeoutMs: 30_000 });
+    assert.equal(next.status, "completed");
+    const prompts = (await readJsonl<LogEntry>(join(root, "agent.jsonl"))).filter((row) => row.event === "prompt");
+    const received = prompts.at(-2)?.text;
+    assert.ok(received?.includes(request.openBotApiReference) && received.includes(request.text));
+    assert.equal(prompts.at(-1)?.text, "continue");
+    report.referenceProviders.push(provider);
+  }
   report.passed = true;
 } catch (error) {
   report.failure = error instanceof Error ? (error.stack ?? error.message) : String(error);

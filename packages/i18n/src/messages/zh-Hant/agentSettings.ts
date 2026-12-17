@@ -248,6 +248,10 @@ export const messages = {
   "agentSettings.agentNewChat.description": "當對話變長時，允許助手開啟新對話。它會先儲存筆記。",
   "agentSettings.quickAcknowledgement.title": "長任務開始前先顯示計劃",
   "agentSettings.quickAcknowledgement.description": "長任務開始前，助手會先顯示計劃。",
+  "agentSettings.emailSendWithoutAsking.title": "無需詢問即可傳送郵件",
+  "agentSettings.emailSendWithoutAsking.description":
+    "代理無需確認卡片即可從你的帳戶傳送郵件。每封已傳送的郵件都會顯示在聊天中。",
+  "agentSettings.emailSendWithoutAsking.failed": "無法更改郵件設定。請重試。",
   "agentSettings.builtinMemory.title": "OpenBot 記憶",
   "agentSettings.builtinMemory.description":
     "助手會儲存並讀取自己的記憶。關閉後只使用記憶應用，例如 Mem0。已儲存的記憶會保留。",

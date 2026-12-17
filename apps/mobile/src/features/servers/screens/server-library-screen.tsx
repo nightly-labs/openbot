@@ -137,7 +137,7 @@ export function ServerLibraryScreen() {
   const caption =
     place.kind === "folder"
       ? [placeAgent, ...folderPath.slice(0, -1).map((folder) => folder.name)].join(" / ")
-      : server?.name;
+      : undefined;
   const segments =
     place.kind === "all"
       ? [t("mobile.server.library.folders.allFiles")]

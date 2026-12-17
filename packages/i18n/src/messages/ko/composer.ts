@@ -193,6 +193,7 @@ export const messages = {
   "composer.compaction.estimated": "예상 진행률",
   "composer.context.noAuto": "이 에이전트는 컨텍스트를 압축하지 않아요.",
   "composer.context.lastCompaction": "마지막 압축: 토큰 {before} → {after}",
+  "composer.context.newChatHint": "새 작업은 새 채팅에서 시작하세요. 그러면 에이전트가 요약이 아닌 처음부터 시작해요.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
   "composer.newChat.action": "새 채팅",
   "composer.context.compact": "지금 압축",

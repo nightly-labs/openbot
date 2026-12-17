@@ -449,6 +449,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Deze map kan daar niet naartoe worden verplaatst.",
   "error.backend.dashboardCardLimit": "Het Dashboard kan maar {limit} kaarten bevatten.",
   "error.backend.dashboardCardGone": "De kaart bestaat niet of is al verwijderd.",
+  "error.backend.customWidgetLimit": "Deze server kan maar {limit} widgets voor het beginscherm bewaren.",
+  "error.backend.customWidgetGone": "De widget bestaat niet of is al verwijderd.",
+  "error.backend.customWidgetPictureGone": "De afbeelding van de widget bestaat niet of is al vervangen.",
   "error.backend.dashboardCardSize": "De kaart kan deze grootte niet hebben.",
   "error.backend.dashboardChart": "De grafiek op de kaart is ongeldig.",
   "error.backend.dashboardContent": "De titel of inhoud van de kaart is leeg of te lang.",
@@ -459,6 +462,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Meld je aan bij OpenBot om een pagina te publiceren.",
   "error.backend.dashboardPageContent":
     "De titel of tekst van de pagina is leeg of te lang, of de bronnen of routine zijn ongeldig.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot verbergt geheimen wanneer het een pagina toont en zou een deel van deze tekst verbergen, zoals de waarde van een veld met de naam key. Hernoem het veld of verwijder het geheim en schrijf de pagina daarna opnieuw.",
   "error.backend.workflowFolderLimit": "Een server kan maximaal {limit} workflowmappen hebben.",
   "error.backend.workflowFolderPlacementLimit": "Er staan te veel workflows in mappen.",
   "error.backend.sectionNameDuplicate": "Namen van secties moeten uniek zijn.",

@@ -528,11 +528,13 @@ export const messages = {
   "connector.whatsapp.groupAdded": "تمت الإضافة",
   "connector.whatsapp.requestsTitle": "طلبات {number}",
   "connector.whatsapp.requestsDescription":
-    "كتب هؤلاء الأشخاص إلى الرقم وحصلوا على رمز. وافق على شخص فقط إذا أعطاك الرمز نفسه.",
+    "كتب هؤلاء الأشخاص إلى الرقم وحصلوا على رمز. وافق على شخص فقط إذا أعطاك الرمز نفسه. إذا رفضت طلبًا، يمكن للشخص أن يكتب مرة أخرى ليحصل على رمز جديد.",
   "connector.whatsapp.requestsEmpty": "لا توجد طلبات.",
   "connector.whatsapp.requestDetail": "الرمز {code} · {number}",
   "connector.whatsapp.approve": "موافقة",
   "connector.whatsapp.deny": "رفض",
+  "connector.whatsapp.deniedToast": "تم رفض طلب {name}",
+  "connector.whatsapp.deniedToastDetail": "إذا كتب هذا الشخص مرة أخرى، فسيظهر هنا طلب جديد.",
   "connector.onePassword.title": "1Password",
   "connector.onePassword.description":
     "شارك خزنة 1Password مخصّصة مع OpenBot عبر حساب خدمة، ليتمكن الوكلاء من تسجيل الدخول إلى المواقع في متصفح OpenBot.",
