@@ -171,7 +171,7 @@ import { ACCOUNT_ACTIVITY_PATH, HostAccountActivity } from "./account-activity-r
 import { type AccountLiveConnection, createAccountLiveConnection } from "./account-live-connection";
 import { centralAuthApiUrl, createCentralAuthManager, safeStorageCipher } from "./account-service-access";
 import { type AcpRegistry, createAcpRegistry } from "./acp-registry";
-import { AGENT_ACCESS_FILE, AgentAccessStore } from "./agent-access-store";
+import { AGENT_ACCESS_FILE, AgentAccessStore, otherMembersAgentIds } from "./agent-access-store";
 import { type AgentAdminSettingsService, createAgentAdminSettings } from "./agent-admin-settings";
 import { checkDatabaseIntegrityOffMainThread, spawnAgentDatabaseHost } from "./agent-database-host-process";
 import {
@@ -625,6 +625,7 @@ import { openScribeSocket } from "./voice-cloud-stream";
 import {
   BARK_PLUS_MODEL_DIRECTORY,
   COHERE_TRANSCRIBE_MODEL_DIRECTORY,
+  LOMASUB_OPEN_MODEL_DIRECTORY,
   PARAKEET_MODEL_DIRECTORY,
   PARAKEET_ULTRA_MODEL_DIRECTORY,
   PARAKEET_UNIFIED_MODEL_DIRECTORY,
@@ -1984,6 +1985,13 @@ export async function createApplicationServices({
   const notificationRules = new NotificationRulesStore(
     join(app.getPath("userData"), NOTIFICATION_RULES_FILE),
     agentNotificationLevels,
+    (key) => {
+      const serverId = teamStore.configured ? teamStore.getIdentity()?.serverId : undefined;
+      const memberId = key === OWNER_NOTIFICATION_KEY ? teamStore.getOwnerMemberId() : key;
+      if (!serverId || !memberId) return [];
+      const existing = new Set(service.listAgents().map((agent) => agent.id));
+      return otherMembersAgentIds(agentAccess.levels(serverId), memberId).filter((agentId) => existing.has(agentId));
+    },
   );
   const sidebarPins = new SidebarPinStore(join(app.getPath("userData"), SIDEBAR_PINS_FILE));
   const skillLearning = new SkillLearningPreferenceStore(join(app.getPath("userData"), SKILL_LEARNING_PREFERENCE_FILE));
@@ -5409,6 +5417,9 @@ export async function createApplicationServices({
       "zipformer-thai": app.isPackaged
         ? join(app.getPath("userData"), "runtimes", ZIPFORMER_THAI_MODEL_DIRECTORY)
         : resolve(".openbot-build/voice", ZIPFORMER_THAI_MODEL_DIRECTORY),
+      "lomasub-open": app.isPackaged
+        ? join(app.getPath("userData"), "runtimes", LOMASUB_OPEN_MODEL_DIRECTORY)
+        : resolve(".openbot-build/voice", LOMASUB_OPEN_MODEL_DIRECTORY),
     },
     preferences: voicePreferences,
     apiKeys: { elevenlabs: voiceApiKeys, groq: groqVoiceKeys },

@@ -104,6 +104,8 @@ export const Play = /*#__PURE__*/ interfaceIcon("play", () => drawIcon(shapes.Pl
 
 export const Pause = /*#__PURE__*/ interfaceIcon("pause", () => drawIcon(shapes.Pause));
 
+export const Stop = /*#__PURE__*/ interfaceIcon("stop", () => drawIcon(shapes.Square));
+
 export const Pin = /*#__PURE__*/ interfaceIcon("pin", () => drawIcon(shapes.Pin));
 
 export const Maximize2 = /*#__PURE__*/ interfaceIcon("maximize-2", () => drawIcon(shapes.Maximize2));

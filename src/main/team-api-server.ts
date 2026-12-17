@@ -215,6 +215,7 @@ import {
   PROVIDER_HOST_SIGN_IN_CAPABILITY,
   PROVIDER_SIGN_IN_RELAY_V2_CAPABILITY,
   PROVIDER_SIGN_OUT_CAPABILITY,
+  PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
   PROVIDER_USAGE_RESET_CAPABILITY,
   PROVIDERS_ADMIN_CAPABILITY,
   PROVIDERS_RUNTIMES_V2_CAPABILITY,
@@ -357,7 +358,10 @@ import { MODEL_STEERING_CAPABILITY } from "@openbot/contracts/team-protocol/mode
 import { MODEL_SWITCH_ERROR_CAPABILITY } from "@openbot/contracts/team-protocol/model-switch-error-v1";
 import { MODEL_VISIBILITY_KEPT_CAPABILITY } from "@openbot/contracts/team-protocol/model-visibility-kept-v1";
 import { TEAM_NEAR_PAYMENT_CAPABILITY, withNearPayments } from "@openbot/contracts/team-protocol/near-payment-v1";
-import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
+import {
+  NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY,
+  NOTIFICATION_RULES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { OPENBOT_MCP_CAPABILITY } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { type OptionalTeamEvent, optionalTeamEvent } from "@openbot/contracts/team-protocol/optional-events";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
@@ -3867,6 +3871,8 @@ export class TeamApiServer {
     this.#workflowPresence.recheck();
     for (const [client, connection] of this.#eventClients)
       if (connection.capabilities.has("agent-runtime-snapshots")) this.#sendRuntimeSnapshot(client, connection, false);
+    for (const memberId of new Set([...this.#eventClients.values()].map((connection) => connection.memberId)))
+      this.#sendNotificationRules(memberId);
     this.#publishPresence();
     const liveVoice = this.#options.liveVoice;
     if (liveVoice)
@@ -4015,6 +4021,8 @@ export class TeamApiServer {
         if (capability === PROVIDER_ACCOUNT_CODE_CAPABILITY) return this.#options.providerAccounts !== undefined;
         if (capability === PROVIDER_USAGE_RESET_CAPABILITY) return this.#options.providerUsageResets !== undefined;
         if (capability === PROVIDER_SIGN_OUT_CAPABILITY) return this.#options.providerSignOut !== undefined;
+        if (capability === PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY)
+          return this.#options.providerSignOut !== undefined;
         if (capability === STORAGE_CAPABILITY) return this.#options.storage !== undefined;
         if (capability === STORAGE_DISK_CAPABILITY) return this.#options.storage !== undefined;
         if (capability === STORAGE_USER_FILES_CAPABILITY) return this.#options.storage !== undefined;
@@ -4253,7 +4261,8 @@ export class TeamApiServer {
           return this.#options.agentNotificationLevels !== undefined;
         if (capability === SIDEBAR_PINS_CAPABILITY || capability === SIDEBAR_FOLDER_PINS_CAPABILITY)
           return this.#options.sidebarPins !== undefined;
-        if (capability === NOTIFICATION_RULES_CAPABILITY) return this.#options.notificationRules !== undefined;
+        if (capability === NOTIFICATION_RULES_CAPABILITY || capability === NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY)
+          return this.#options.notificationRules !== undefined;
         if (capability === WATCH_RELAY_TEAM_CAPABILITY) return this.#options.watchRelay?.available() === true;
         if (capability === PLUGIN_CATALOG_CAPABILITY) return this.#options.pluginCatalogLoaded?.() === true;
         return true;

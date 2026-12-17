@@ -96,6 +96,8 @@ export const messages = {
   "settings.keepRunning.description": "ให้งานที่กำลังทำงานอยู่ทำต่อหลังจากปิดหน้าต่าง",
   "settings.menuBar.title": "แสดง OpenBot ในแถบเมนู",
   "settings.menuBar.description": "ถามเกี่ยวกับหน้าจอหรือเปิด OpenBot จากแถบเมนู",
+  "settings.showInDock.title": "แสดง OpenBot ใน Dock",
+  "settings.showInDock.description": "เมื่อปิดไว้ ไอคอนใน Dock จะแสดงเฉพาะตอนที่หน้าต่าง OpenBot เปิดอยู่",
   "settings.keepAwake.title": "ไม่ให้คอมพิวเตอร์นี้เข้าสู่โหมดพัก",
   "settings.keepAwake.description": "งานประจำจะทำงานตรงเวลาขณะที่คอมพิวเตอร์เสียบไฟอยู่ หน้าจอยังคงปิดได้",
   "settings.keepAwakeOnBattery.title": "ใช้กับแบตเตอรี่ด้วย",
@@ -217,6 +219,10 @@ export const messages = {
     "เปิดการแจ้งเตือนแต่ละประเภทที่คุณต้องการ นี่คือค่าเริ่มต้นของทุกเซิร์ฟเวอร์ เอเจนต์ และช่อง",
   "settings.notificationRules.groupNeedsMe": "เมื่อเอเจนต์ต้องการฉัน",
   "settings.notificationRules.groupUpdates": "อัปเดต",
+  "settings.notificationRules.groupAgents": "เอเจนต์",
+  "settings.notificationRules.onlyMyAgents": "เฉพาะเอเจนต์ของฉัน",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "ปิดเสียงเอเจนต์ที่บทบาทมอบให้เฉพาะสมาชิกคนอื่น รวมถึงคำถามและคำขออนุมัติของเอเจนต์เหล่านั้น",
   "settings.notificationRules.kindInput": "คำถาม",
   "settings.notificationRules.kindInputDetail": "เอเจนต์ถามบางอย่างและรอคำตอบ",
   "settings.notificationRules.kindApproval": "การอนุมัติ",
@@ -628,6 +634,7 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "เซิร์ฟเวอร์โฮสต์",
   "settings.profile.sessions.hostedServerNote":
     "การยกเลิกการเชื่อมต่อจะทำให้เซิร์ฟเวอร์ออกจากระบบ รีสตาร์ตเซิร์ฟเวอร์เพื่อลงชื่อเข้าใช้อีกครั้ง",
+  "settings.profile.sessions.hostedServerPoolNote": "เซิร์ฟเวอร์นี้จะยังลงชื่อเข้าใช้อยู่ หากต้องการลบ ให้เปิดการเรียกเก็บเงิน",
   "settings.profile.sessions.details": "{kind} · ลงชื่อเข้าใช้ {signedIn} · ใช้งานล่าสุด {lastActive}",
   "settings.profile.sessions.disconnectLabel": "ยกเลิกการเชื่อมต่อเซสชัน {name} จาก {signedIn}",
   "settings.profile.sessions.loadFailed": "ไม่สามารถโหลดเซสชันของบัญชี ลองอีกครั้ง",
@@ -956,9 +963,12 @@ export const messages = {
   "settings.voice.model.qwen.description": "ช้ากว่า 30 ภาษา รวมถึงภาษาจีนปนภาษาอังกฤษ ตรวจหาภาษาที่พูดเองได้",
   "settings.voice.model.senseVoice.description": "เร็ว จีน กวางตุ้ง ญี่ปุ่น เกาหลี และอังกฤษ",
   "settings.voice.model.zipformerThai.description": "เร็ว ภาษาไทยเท่านั้น ไฟล์ดาวน์โหลดขนาดเล็ก",
+  "settings.voice.model.lomasubOpen.description": "ผิดพลาดน้อยกว่า Zipformer Thai ภาษาไทยเท่านั้น ช้ากว่า",
   "settings.voice.language.findsItself": "โมเดลนี้ตรวจหาภาษาที่พูดเองได้ หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai รู้จักเฉพาะภาษาไทย หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open รู้จักเฉพาะภาษาไทย หากต้องการตั้งภาษา ให้ใช้ Whisper, Cohere หรือ ElevenLabs",
   "settings.voice.languages.title": "ภาษาที่ต้องการ",
   "settings.voice.languages.description": "โมเดลที่รู้จักภาษาเหล่านี้ดีจะแสดงก่อน เป็นรายการแนะนำ",
   "settings.voice.languages.edit": "แก้ไขภาษาที่ต้องการ",

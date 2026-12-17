@@ -1,4 +1,3 @@
-import type { ChatVisualKey } from "@openbot/contracts/chat-visual";
 import { ATTACHMENT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type FilePreview,
@@ -79,7 +78,7 @@ interface FilePreviewPanelProps {
   onPageQuote?: ((text: string) => void) | undefined;
   onPageContext?: ((text: string) => void) | undefined;
   onPageMessage?: ((text: string) => void) | undefined;
-  isPageAppShortcut?: ((key: ChatVisualKey) => boolean) | undefined;
+  isPageAppShortcut?: ((event: KeyboardEvent) => boolean) | undefined;
   quoteShortcut?: QuoteShortcutModifier | undefined;
   macWindowControls?: boolean | undefined;
   remoteContent?: boolean | undefined;

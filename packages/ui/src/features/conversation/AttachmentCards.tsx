@@ -13,7 +13,7 @@ import {
   Play,
   RadialProgress,
   RefreshCw,
-  Square,
+  Stop,
 } from "@openbot/ui";
 import { createEffect, createSignal, For, Match, Show, Switch } from "solid-js";
 import { useText } from "../../text";
@@ -281,7 +281,7 @@ export function AttachmentCards(props: {
                         onClick={() => props.downloads?.stop?.(attachment)}
                       >
                         <RadialProgress class="attachment-download-ring" value={percent(state())} aria-hidden="true">
-                          <Square />
+                          <Stop />
                         </RadialProgress>
                       </Button>
                     )}

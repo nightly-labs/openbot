@@ -33,6 +33,7 @@ export interface ChannelRoutineHooks {
   emitError(code: string, error: unknown): void;
   excludedChannels(): ReadonlySet<string>;
   usageLimited(channelId: string): boolean;
+  forkRun: ForkRoutineRun;
 }
 
 export interface ChannelRoutineSchedulerOptions {
@@ -122,7 +123,7 @@ export class ChannelRoutineScheduler implements RoutineDueSource {
       yield* channelRoutineStep(() => this.#settle(run, { status: "cancelled", error: null }));
     } else {
       const request = yield* channelRoutineStep(() => this.#routines.attachRequest(run.id, randomUUID()));
-      yield* this.#issueEffect(request);
+      yield* this.#dispatchRun(request, this.#hooks.forkRun);
     }
     this.#changed(channelId);
     return result;

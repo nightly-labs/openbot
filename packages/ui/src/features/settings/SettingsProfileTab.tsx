@@ -207,11 +207,22 @@ export function SettingsProfileTab(props: SettingsProfileTabProps) {
                       })}
                     </ItemDescription>
                     <Show when={session.hostedServer && !session.current}>
-                      <ItemDescription>{t("settings.profile.sessions.hostedServerNote")}</ItemDescription>
+                      <ItemDescription>
+                        {session.revocable === false
+                          ? t("settings.profile.sessions.hostedServerPoolNote")
+                          : t("settings.profile.sessions.hostedServerNote")}
+                      </ItemDescription>
                     </Show>
                   </ItemContent>
                   <ItemActions>
-                    <Show when={!session.current} fallback={<Badge>{t("settings.profile.sessions.thisDevice")}</Badge>}>
+                    <Show
+                      when={!session.current && session.revocable !== false}
+                      fallback={
+                        <Show when={session.current}>
+                          <Badge>{t("settings.profile.sessions.thisDevice")}</Badge>
+                        </Show>
+                      }
+                    >
                       <Button
                         variant="outline"
                         size="sm"

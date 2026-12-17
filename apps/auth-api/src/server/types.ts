@@ -349,6 +349,7 @@ export interface AuthRepository {
     currentToken: string,
     now: number,
   ): Effect.Effect<AccountSession[], AuthStoreError>;
+  isPoolServerSession(userId: string, sessionId: string): Effect.Effect<boolean, AuthStoreError>;
   revokeAccountSession(userId: string, sessionId: string, now: number): Effect.Effect<boolean, AuthStoreError>;
   latestEmailChallengeAt(email: string): Effect.Effect<number | null, AuthStoreError>;
   findEmailChallenge(idHash: string): Effect.Effect<EmailChallengeRecord | null, AuthStoreError>;

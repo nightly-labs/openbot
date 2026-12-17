@@ -409,6 +409,7 @@ export function useActiveRecognition(): "system" | ModelRecognition {
   const whisperReady = useWhisperModel((state) => state.phase === "ready");
   const ultraReady = useLocalModelReady("parakeet-ultra");
   const thaiReady = useLocalModelReady("zipformer-thai");
+  const lomasubReady = useLocalModelReady("lomasub-open");
   const senseVoiceReady = useLocalModelReady("sense-voice");
   const serverDictates = useVoiceServer((state) => state.server?.routes.dictation === true);
   const hasGroqKey = useVoiceSettings((state) => state.hasGroqKey);
@@ -420,6 +421,7 @@ export function useActiveRecognition(): "system" | ModelRecognition {
     "whisper-turbo": whisperReady,
     "parakeet-ultra": ultraReady,
     "zipformer-thai": thaiReady,
+    "lomasub-open": lomasubReady,
     "sense-voice": senseVoiceReady,
   };
   if (isLocalRecognition(recognition) && ready[recognition] && localRecognitionSupported(recognition))

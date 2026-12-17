@@ -98,6 +98,8 @@ export const messages = {
   "settings.keepRunning.description": "משימות פעילות ממשיכות לפעול גם אחרי סגירת החלון.",
   "settings.menuBar.title": "הצגת OpenBot בשורת התפריטים",
   "settings.menuBar.description": "אפשר לשאול על המסך או לפתוח את OpenBot משורת התפריטים.",
+  "settings.showInDock.title": "הצגת OpenBot ב-Dock",
+  "settings.showInDock.description": "כשהאפשרות כבויה, סמל ה-Dock מוצג רק כשחלון של OpenBot פתוח.",
   "settings.keepAwake.title": "השארת המחשב הזה ער",
   "settings.keepAwake.description": "שגרות רצות בזמן כשהמחשב מחובר לחשמל. התצוגה עדיין יכולה להיכבות.",
   "settings.keepAwakeOnBattery.title": "גם על סוללה",
@@ -223,6 +225,10 @@ export const messages = {
     "הפעילו כל סוג התראה שאתם רוצים. זו ברירת המחדל לכל השרתים, הסוכנים והערוצים.",
   "settings.notificationRules.groupNeedsMe": "כשסוכן צריך אותי",
   "settings.notificationRules.groupUpdates": "עדכונים",
+  "settings.notificationRules.groupAgents": "סוכנים",
+  "settings.notificationRules.onlyMyAgents": "רק הסוכנים שלי",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "השתקת הסוכנים שתפקיד נותן רק לחברים אחרים. זה משתיק גם את השאלות ובקשות האישור שלהם.",
   "settings.notificationRules.kindInput": "שאלות",
   "settings.notificationRules.kindInputDetail": "סוכן שואל משהו ומחכה.",
   "settings.notificationRules.kindApproval": "אישורים",
@@ -655,6 +661,7 @@ export const messages = {
   "settings.profile.sessions.kind.mobile": "נייד",
   "settings.profile.sessions.kind.hostedServer": "שרת מתארח",
   "settings.profile.sessions.hostedServerNote": "ניתוק מתנתק את השרת. יש להפעיל את השרת מחדש כדי להתחבר שוב.",
+  "settings.profile.sessions.hostedServerPoolNote": "השרת הזה נשאר מחובר. כדי למחוק אותו, יש לפתוח את חיוב.",
   "settings.profile.sessions.details": "{kind} · התחבר {signedIn} · פעילות אחרונה {lastActive}",
   "settings.profile.sessions.disconnectLabel": "ניתוק הסשן של {name} מ-{signedIn}",
   "settings.profile.sessions.loadFailed": "לא ניתן לטעון את הסשנים של החשבון. יש לנסות שוב.",
@@ -972,10 +979,13 @@ export const messages = {
   "settings.voice.model.qwen.description": "איטי יותר. 30 שפות, גם סינית מעורבת באנגלית. מזהה בעצמו את השפה המדוברת.",
   "settings.voice.model.senseVoice.description": "מהיר. סינית, קנטונזית, יפנית, קוריאנית ואנגלית.",
   "settings.voice.model.zipformerThai.description": "מהיר. תאית בלבד. הורדה קטנה.",
+  "settings.voice.model.lomasubOpen.description": "פחות שגיאות מ-Zipformer Thai. תאית בלבד. איטי יותר.",
   "settings.voice.language.findsItself":
     "המודל הזה מזהה בעצמו את השפה המדוברת. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai מזהה תאית בלבד. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open מזהה תאית בלבד. כדי להגדיר שפה, יש להשתמש ב-Whisper, ב-Cohere או ב-ElevenLabs.",
   "settings.voice.languages.title": "שפות מועדפות",
   "settings.voice.languages.description": "מודלים שמכירים היטב את השפות האלה מופיעים ראשונים, כמוצעים.",
   "settings.voice.languages.edit": "עריכת שפות מועדפות",

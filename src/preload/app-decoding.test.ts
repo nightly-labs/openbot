@@ -131,6 +131,7 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     {
       launchAtLogin: true,
       keepRunningInBackground: false,
+      showInDock: true,
       keepAwake: null,
       keepAwakeOnBattery: null,
       quitGuard: "always",
@@ -144,6 +145,7 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     {
       launchAtLogin: true,
       keepRunningInBackground: false,
+      showInDock: true,
       keepAwake: null,
       keepAwakeOnBattery: null,
       quitGuard: null,
@@ -405,6 +407,16 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     decodeAccountSessions,
     [
       { sessionId: "session-1", name: "Mac", kind: "desktop", current: true, connectedAt: 1, lastActiveAt: 2 },
+      {
+        sessionId: "session-2",
+        name: "Team server",
+        kind: "desktop",
+        current: false,
+        connectedAt: 1,
+        lastActiveAt: 2,
+        hostedServer: true,
+        revocable: false,
+      },
     ] satisfies AccountSession[],
   ],
   [
@@ -485,6 +497,7 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     {
       launchAtLogin: true,
       keepRunningInBackground: false,
+      showInDock: true,
       keepAwake: null,
       keepAwakeOnBattery: null,
       quitGuard: "sometimes",
@@ -493,7 +506,27 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
   [
     "a missing quit guard",
     decodeAppBehaviorPreference,
-    { launchAtLogin: true, keepRunningInBackground: false, keepAwake: null, keepAwakeOnBattery: null },
+    {
+      launchAtLogin: true,
+      keepRunningInBackground: false,
+      showInDock: true,
+      keepAwake: null,
+      keepAwakeOnBattery: null,
+    },
+  ],
+  [
+    "a Dock choice that is not a switch",
+    decodeAppBehaviorPreference,
+    {
+      launchAtLogin: true,
+      keepRunningInBackground: true,
+      showInDock: "hidden",
+      keepAwake: null,
+      keepAwakeOnBattery: null,
+      quitGuard: null,
+      useGpu: null,
+      useGpuAtStart: null,
+    },
   ],
   [
     "a GPU choice that is not a switch",
@@ -501,6 +534,7 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     {
       launchAtLogin: true,
       keepRunningInBackground: false,
+      showInDock: true,
       keepAwake: null,
       keepAwakeOnBattery: null,
       quitGuard: null,
@@ -686,6 +720,11 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
   ],
   ["a device on an unknown platform", decodeMobileConnectedDevices, [{ sessionId: "s", name: "n", platform: "tv" }]],
   ["account sessions that are not a list", decodeAccountSessions, { sessionId: "s" }],
+  [
+    "an account session with a text revocable",
+    decodeAccountSessions,
+    [{ sessionId: "s", name: "n", kind: "desktop", current: false, connectedAt: 1, lastActiveAt: 2, revocable: "no" }],
+  ],
   ["update status in an unknown phase", decodeUpdateStatus, { ...updateStatus, phase: "done" }],
   ["update status with an unknown failure", decodeUpdateStatus, { ...updateStatus, errorCode: "boom" }],
   ["update status with a staged release that is not text", decodeUpdateStatus, { ...updateStatus, stagedVersion: 68 }],

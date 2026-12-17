@@ -35,7 +35,6 @@ export function ConversationView(props: ConversationProps) {
     sidePanelMaximized,
     sidePanelOpen,
     sideSplits,
-    handleChatSearchShortcut,
     sendMessageSelection,
     quoteSelection,
     conversationPanelElement,
@@ -113,7 +112,6 @@ export function ConversationView(props: ConversationProps) {
           element.addEventListener("drop", () => setTimeout(() => setDropActive(false)), { capture: true });
         }}
         aria-label={t("conversation.view.label")}
-        onKeyDown={handleChatSearchShortcut}
         class={[
           "conversation-panel",
           {

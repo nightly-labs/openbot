@@ -102,6 +102,9 @@ export const messages = {
   "settings.keepRunning.description": "Le attività in corso continuano dopo la chiusura della finestra.",
   "settings.menuBar.title": "Mostra OpenBot nella barra dei menu",
   "settings.menuBar.description": "Fai una domanda sullo schermo o apri OpenBot dalla barra dei menu.",
+  "settings.showInDock.title": "Mostra OpenBot nel Dock",
+  "settings.showInDock.description":
+    "Se è disattivato, l’icona nel Dock appare solo mentre una finestra di OpenBot è aperta.",
   "settings.keepAwake.title": "Mantieni attivo il computer",
   "settings.keepAwake.description":
     "Le routine partono in orario finché il computer è collegato alla corrente. Lo schermo può comunque spegnersi.",
@@ -233,6 +236,10 @@ export const messages = {
     "Attiva ogni tipo di notifica che vuoi. È l'impostazione predefinita per tutti i server, agenti e canali.",
   "settings.notificationRules.groupNeedsMe": "Quando un agente ha bisogno di me",
   "settings.notificationRules.groupUpdates": "Aggiornamenti",
+  "settings.notificationRules.groupAgents": "Agenti",
+  "settings.notificationRules.onlyMyAgents": "Solo i miei agenti",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Silenzia gli agenti che un ruolo dà solo ad altri membri. Silenzia anche le loro domande e approvazioni.",
   "settings.notificationRules.kindInput": "Domande",
   "settings.notificationRules.kindInputDetail": "Un agente ti chiede qualcosa e aspetta.",
   "settings.notificationRules.kindApproval": "Approvazioni",
@@ -678,6 +685,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Server in hosting",
   "settings.profile.sessions.hostedServerNote":
     "Disconnetti fa uscire il server dall’account. Riavvia il server per farlo accedere di nuovo.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Questo server resta connesso all’account. Per eliminarlo, apri Fatturazione.",
   "settings.profile.sessions.details": "{kind} · Accesso effettuato {signedIn} · Ultima attività {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Disconnetti la sessione {name} iniziata il {signedIn}",
   "settings.profile.sessions.loadFailed": "Impossibile caricare le sessioni dell’account. Riprova.",
@@ -980,10 +989,13 @@ export const messages = {
     "Più lento. 30 lingue, anche cinese misto a inglese. Riconosce da solo la lingua parlata.",
   "settings.voice.model.senseVoice.description": "Veloce. Cinese, cantonese, giapponese, coreano e inglese.",
   "settings.voice.model.zipformerThai.description": "Veloce. Solo tailandese. Download leggero.",
+  "settings.voice.model.lomasubOpen.description": "Meno errori di Zipformer Thai. Solo tailandese. Più lento.",
   "settings.voice.language.findsItself":
     "Questo modello riconosce da solo la lingua parlata. Per impostare una lingua, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai riconosce solo il tailandese. Per impostare una lingua, usa Whisper, Cohere o ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open riconosce solo il tailandese. Per impostare una lingua, usa Whisper, Cohere o ElevenLabs.",
   "settings.voice.languages.title": "Lingue preferite",
   "settings.voice.languages.description":
     "I modelli che conoscono bene queste lingue compaiono per primi, come suggeriti.",

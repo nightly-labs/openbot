@@ -7,13 +7,17 @@ import type {
   NotificationScope,
   ServerSummary,
 } from "@openbot/contracts/ipc";
-import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
+import {
+  NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY,
+  NOTIFICATION_RULES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { AGENTS_SYNC_COLLECTION, CHANNELS_SYNC_COLLECTION } from "@openbot/contracts/team-protocol/sync-collections";
 import {
-  newestNotificationDefaults,
+  newestNotificationDefaultsOf,
   putNotificationException,
   removeNotificationException,
   sameNotificationDefaults,
+  showsOnlyMyAgents,
 } from "@openbot/team-client/notification-rules";
 import type { NotificationRulesServer } from "@openbot/ui/features/settings/NotificationRules";
 import { createEffect, createMemo, createStore, onSettled } from "solid-js";
@@ -39,6 +43,7 @@ export interface NotificationRulesServerInfo {
   logoUrl: string | null;
   appearance: NotificationRulesServer["appearance"];
   offline: boolean;
+  onlyMyAgents: boolean;
 }
 
 interface ServerRulesEntry {
@@ -50,6 +55,10 @@ interface ServerRulesEntry {
 
 export function serverKeepsNotificationRules(server: ServerSummary): boolean {
   return serverSupportsCapability(server, NOTIFICATION_RULES_CAPABILITY);
+}
+
+export function serverKeepsOnlyMyAgents(server: ServerSummary): boolean {
+  return serverSupportsCapability(server, NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY);
 }
 
 function plainNotificationException(exception: NotificationException): NotificationException {
@@ -69,6 +78,7 @@ function plainNotificationDefaults(defaults: NotificationDefaults): Notification
     phoneOnlyWhenAway: defaults.phoneOnlyWhenAway,
     awayAfterSeconds: defaults.awayAfterSeconds,
     updatedAt: defaults.updatedAt,
+    ...(defaults.onlyMyAgents ? { onlyMyAgents: true } : {}),
   };
 }
 
@@ -77,6 +87,7 @@ function plainRules(rules: NotificationRules): NotificationRules {
     saved: rules.saved,
     defaults: plainNotificationDefaults(rules.defaults),
     exceptions: rules.exceptions.map(plainNotificationException),
+    ...(rules.otherMembersAgentIds ? { otherMembersAgentIds: [...rules.otherMembersAgentIds] } : {}),
   };
 }
 
@@ -168,19 +179,43 @@ export function createNotificationRulesModel(options: {
       .map((server) => server.id);
   }
 
-  const defaults = createMemo((): NotificationDefaults | null =>
-    newestNotificationDefaults(writableServerIds().map((serverId) => entries[serverId]?.rules?.defaults)),
+  function newestDefaults(serverIds: readonly string[]): NotificationDefaults | null {
+    return newestNotificationDefaultsOf(
+      serverIds.map((serverId) => ({
+        defaults: entries[serverId]?.rules?.defaults,
+        keepsOnlyMyAgents: keepsOnlyMyAgents(serverId),
+      })),
+    );
+  }
+
+  function keepsOnlyMyAgents(serverId: string): boolean {
+    return options.servers().some((server) => server.id === serverId && server.onlyMyAgents);
+  }
+
+  function sameDefaults(serverId: string, current: NotificationDefaults, wanted: NotificationDefaults): boolean {
+    return (
+      sameNotificationDefaults(current, wanted) &&
+      (!keepsOnlyMyAgents(serverId) ||
+        current.updatedAt >= wanted.updatedAt ||
+        Boolean(current.onlyMyAgents) === Boolean(wanted.onlyMyAgents))
+    );
+  }
+
+  const onlyMyAgentsAvailable = createMemo(() =>
+    writableServerIds().some((serverId) => keepsOnlyMyAgents(serverId) && showsOnlyMyAgents(entries[serverId]?.rules)),
   );
+
+  const defaults = createMemo((): NotificationDefaults | null => newestDefaults(writableServerIds()));
 
   async function replicateDefaults(): Promise<void> {
     const serverIds = writableServerIds();
-    const newest = newestNotificationDefaults(serverIds.map((serverId) => entries[serverId]?.rules?.defaults));
+    const newest = newestDefaults(serverIds);
     if (!newest) return;
     const wanted = plainNotificationDefaults(newest);
     await Promise.all(
       serverIds.map(async (serverId) => {
         const current = entries[serverId]?.rules?.defaults;
-        if (!current || sameNotificationDefaults(current, wanted) || replicating.has(serverId)) return;
+        if (!current || sameDefaults(serverId, current, wanted) || replicating.has(serverId)) return;
         replicating.add(serverId);
         try {
           setRules(serverId, await options.io.setDefaults(serverId, wanted));
@@ -313,6 +348,7 @@ export function createNotificationRulesModel(options: {
   return {
     servers,
     defaults,
+    onlyMyAgentsAvailable,
     keepsNoRules,
     setDefaults,
     setException,
@@ -349,6 +385,7 @@ export function createNotificationRulesStore(options: {
         logoUrl: server.logoUrl,
         appearance: server.appearance ?? null,
         offline: serverOffline(server),
+        onlyMyAgents: serverKeepsOnlyMyAgents(server),
       })),
     io: {
       read: async (serverId) => {

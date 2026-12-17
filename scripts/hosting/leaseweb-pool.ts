@@ -2026,11 +2026,25 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     return machine.provider === "leaseweb" && machine.state === LEASEWEB_STOPPED;
   }
 
-  async #startLeaseweb(machine: Vps) {
+  async #requestStart(machine: Vps) {
     const response = await this.#leaseweb(machine.key, `/${machine.id}/start`, { method: "POST" });
+    if (response.ok) logger.info(`${machine.host} is stopped at Leaseweb. It is started one time.`);
+    return response;
+  }
+
+  async #startLeaseweb(machine: Vps) {
+    const response = await this.#requestStart(machine);
     if (!response.ok) throw new Error(`Leaseweb refused the start of ${machine.host}: ${response.status}.`);
-    logger.info(`${machine.host} is stopped at Leaseweb. It is started one time.`);
     return Date.now();
+  }
+
+  async #startAfterReinstall(machine: Vps) {
+    const response = await this.#requestStart(machine);
+    if (response.ok) return Date.now();
+    logger.warn(
+      `Leaseweb refused the start of ${machine.host}: ${response.status}. Its reinstall can still run, so the start is tried again.`,
+    );
+    return undefined;
   }
 
   async #isStopped(machine: Vps) {
@@ -2081,7 +2095,8 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
   }
 
   async #waitForReinstall(machine: Vps, oldKeys: string) {
-    const deadline = Date.now() + REINSTALL_WAIT_MS;
+    const reinstalledAt = Date.now();
+    const deadline = reinstalledAt + REINSTALL_WAIT_MS;
     let startedAt: number | undefined;
     while (Date.now() < deadline) {
       await delay(10_000);
@@ -2089,7 +2104,9 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
       if (keys !== "" && keys !== oldKeys) return;
       if (keys !== "") continue;
       if (startedAt !== undefined) await this.#failWhenStoppedAgain(machine, startedAt);
-      else if (await this.#isStopped(machine)) startedAt = await this.#startLeaseweb(machine);
+      else if (Date.now() - reinstalledAt >= STOPPED_START_AFTER_MS && (await this.#isStopped(machine))) {
+        startedAt = await this.#startAfterReinstall(machine);
+      }
     }
     throw new Error(`${machine.host} did not finish its reinstall in ${REINSTALL_WAIT_MS / 60_000} minutes.`);
   }

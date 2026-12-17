@@ -581,6 +581,7 @@ import {
 } from "@openbot/contracts/team-protocol/model-visibility-v1";
 import { NEAR_WALLET_CAPABILITY, NEAR_WALLET_ROUTES } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import {
+  NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY,
   NOTIFICATION_RULES_CAPABILITY,
   NOTIFICATION_RULES_ROUTES,
 } from "@openbot/contracts/team-protocol/notification-rules-v1";
@@ -663,6 +664,11 @@ import {
   PROVIDER_USAGE_RESET_CAPABILITY,
   PROVIDER_USAGE_RESET_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
+import {
+  PROVIDER_SIGN_OUT_CAPABILITY,
+  PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
+  PROVIDER_SIGN_OUT_ROUTES,
+} from "@openbot/contracts/team-protocol/provider-sign-out-v1";
 import {
   PROVIDER_USE_CAPABILITY,
   PROVIDER_USE_CODECS,
@@ -872,7 +878,7 @@ import {
   resolveWorkspaceFile as resolveWorkspaceFileOnDisk,
 } from "../src/backend/workspace-paths";
 import { HostAccountActivity } from "../src/main/account-activity-reporter";
-import type { AgentAccessState } from "../src/main/agent-access-store";
+import { type AgentAccessState, otherMembersAgentIds } from "../src/main/agent-access-store";
 import { createAgentDefaultsPreferenceStore } from "../src/main/agent-defaults-preference-store";
 import { createAgentDefaultsSettings } from "../src/main/agent-defaults-settings";
 import { createAgentFolders } from "../src/main/agent-folders";
@@ -3686,7 +3692,9 @@ const remoteChatContent = new RemoteChatContentPreferenceStore(remoteChatContent
 const agentLevelsFile = join(root, "agent-notification-levels.json");
 const agentLevels = new AgentNotificationLevelStore(agentLevelsFile);
 const notificationRulesFile = join(root, "notification-rules.json");
-const notificationRules = new NotificationRulesStore(notificationRulesFile, agentLevels);
+const notificationRules = new NotificationRulesStore(notificationRulesFile, agentLevels, (memberId) =>
+  otherMembersAgentIds(accessLevels, memberId),
+);
 const sidebarPinsFile = join(root, "sidebar-pins.json");
 const sidebarPinStore = new SidebarPinStore(sidebarPinsFile);
 let customEndpoints: CustomProviderSummary[] = [
@@ -4634,6 +4642,13 @@ try {
         Effect.sync(() => {
           record("resetProviderUsage", { provider, accountId });
           return "reset" as const;
+        }),
+    },
+    providerSignOut: {
+      signOutProvider: (provider) =>
+        Effect.sync(() => {
+          record("signOutProvider", provider);
+          return providerStatus();
         }),
     },
     sidebarPins: {
@@ -13422,6 +13437,54 @@ try {
         adaDevice.events.every((event) => field(event, "rules", "defaults", "updatedAt") === 0),
       [bobEvent, adaEvent],
     );
+
+    const onlyMineCall = (json: unknown) =>
+      call("POST", NOTIFICATION_RULES_ROUTES.defaults, {
+        token: bobToken,
+        json,
+        capabilities: [...capabilities, NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY],
+      });
+    const onlyMine = await onlyMineCall({ defaults: { ...defaults, onlyMyAgents: true, updatedAt: 400 } });
+    const accessBefore = accessLevels;
+    accessLevels = {
+      revision: 90,
+      everyone: {},
+      roles: [
+        { id: "role-ada", name: "Ada", agents: { "agent-oc": "chat", "agent-pi": "manage" }, memberIds: [adaId] },
+        { id: "role-shared", name: "Shared", agents: { "agent-ada": "chat" }, memberIds: [adaId, bobId] },
+        { id: "role-viewers", name: "Viewers", agents: { "agent-ada": "view" }, memberIds: [adaId] },
+      ],
+    };
+    const bobOthers = await rulesCall(NOTIFICATION_RULES_ROUTES.read, bobToken, {});
+    const bobOthersOld = await rulesCall(NOTIFICATION_RULES_ROUTES.read, bobToken, {}, 6);
+    const adaOthers = await rulesCall(NOTIFICATION_RULES_ROUTES.read, adaToken, {});
+    accessLevels = accessBefore;
+    const olderClient = await rulesCall(NOTIFICATION_RULES_ROUTES.defaults, bobToken, {
+      defaults: { ...defaults, awayAfterSeconds: 60, updatedAt: 401 },
+    });
+    const onlyMineOff = await onlyMineCall({ defaults: { ...defaults, onlyMyAgents: false, updatedAt: 402 } });
+    check(
+      "Only my agents is saved, a client without the capability keeps it, and the rules list the agents that a role gives with chat only to other members (#32685)",
+      list(field(compatibility.body, "capabilities")).includes(NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY) &&
+        field(onlyMine.body, "defaults", "onlyMyAgents") === true &&
+        field(bobOthers.body, "defaults", "onlyMyAgents") === true &&
+        isDeepStrictEqual(field(bobOthers.body, "otherMembersAgentIds"), ["agent-oc", "agent-pi"]) &&
+        isDeepStrictEqual(field(bobOthersOld.body, "otherMembersAgentIds"), ["agent-oc"]) &&
+        field(adaOthers.body, "otherMembersAgentIds") === undefined &&
+        field(olderClient.body, "defaults", "awayAfterSeconds") === 60 &&
+        field(olderClient.body, "defaults", "onlyMyAgents") === true &&
+        onlyMineOff.status === 200 &&
+        field(onlyMineOff.body, "defaults", "onlyMyAgents") === undefined &&
+        field(onlyMineOff.body, "otherMembersAgentIds") === undefined,
+      [
+        summary(onlyMine),
+        summary(bobOthers),
+        summary(bobOthersOld),
+        summary(adaOthers),
+        summary(olderClient),
+        summary(onlyMineOff),
+      ],
+    );
   }
 
   {
@@ -17395,6 +17458,31 @@ try {
         isDeepStrictEqual(adminReset.body, { outcome: "reset" }) &&
         isDeepStrictEqual(callsOf("resetProviderUsage"), [[{ provider: "codex", accountId: "default" }]]),
       [summary(badAccount), summary(adminReset)],
+    );
+  }
+
+  {
+    const signOutCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const signOutOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const signOutCapabilities = [PROVIDER_SIGN_OUT_CAPABILITY, PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY];
+    const memberSignOut = await call("POST", PROVIDER_SIGN_OUT_ROUTES.signOut, {
+      token: bobToken,
+      json: { provider: "codex" },
+      capabilities: signOutCapabilities,
+    });
+    const adminSignOut = await call("POST", PROVIDER_SIGN_OUT_ROUTES.signOut, {
+      token: adaToken,
+      json: { provider: "codex" },
+      capabilities: signOutCapabilities,
+    });
+    check(
+      "the host advertises provider-sign-out-keeps-accounts-v1 to a protocol 10 peer only, and only an admin signs a provider out",
+      list(field(signOutCompatibility.body, "capabilities")).includes(PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY) &&
+        !list(field(signOutOlder.body, "capabilities")).includes(PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY) &&
+        errorIs(memberSignOut, 403, sourceText("error.team.adminRequired")) &&
+        adminSignOut.status === 200 &&
+        isDeepStrictEqual(callsOf("signOutProvider"), [["codex"]]),
+      [summary(memberSignOut), summary(adminSignOut)],
     );
   }
 
@@ -23820,7 +23908,53 @@ try {
       ...onCalendar,
       json: range(start, start + 44 * day),
     });
+    channelRoutineRecords = [
+      ...releasedChannelRoutines,
+      {
+        ...template,
+        id: "channel-routine-paused-often",
+        name: "Paused often",
+        active: false,
+        trigger: {
+          ...template.trigger,
+          id: "trigger-channel-routine-paused-often",
+          routineId: "channel-routine-paused-often",
+          schedule: { kind: "interval", amount: 3, unit: "minutes", anchorAt: new Date(start).toISOString() },
+        },
+      },
+    ];
+    const pausedAll = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: owner.sessionToken,
+      ...onCalendar,
+      json: future,
+    });
+    const pausedDaily = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: owner.sessionToken,
+      ...onCalendar,
+      json: { ...future, pausedDayTimeZone: "UTC" },
+    });
+    const badTimeZone = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: owner.sessionToken,
+      ...onCalendar,
+      json: { ...future, pausedDayTimeZone: "Nowhere/Never" },
+    });
     channelRoutineRecords = releasedChannelRoutines;
+    const pausedRuns = (body: Json | undefined) =>
+      calendarOf(body).runs.filter((run) => run.routineId === "channel-routine-paused-often");
+    const activeRuns = (body: Json | undefined) =>
+      byId(calendarOf(body).runs.filter((run) => run.routineId !== "channel-routine-paused-often"));
+    const pausedDays = pausedRuns(pausedDaily.body).map((run) => run.at.slice(0, 10));
+    check(
+      "a paused day time zone keeps one scheduled run of each paused routine for each day and all runs of the active routines, and an unknown time zone gets 400 routineCalendarInvalid",
+      pausedAll.status === 200 &&
+        pausedDaily.status === 200 &&
+        pausedRuns(pausedAll.body).length > 3 * 24 * 10 &&
+        pausedDays.length === 3 &&
+        new Set(pausedDays).size === pausedDays.length &&
+        isDeepStrictEqual(activeRuns(pausedDaily.body), activeRuns(pausedAll.body)) &&
+        errorIs(badTimeZone, 400, sourceText("error.team.routineCalendarInvalid")),
+      [summary(pausedAll), summary(pausedDaily), pausedDays, summary(badTimeZone)],
+    );
     check(
       "a calendar over the WebRTC body budget answers tooLarge with no routines, so the client reads the routines one by one",
       large.status === 200 &&

@@ -97,6 +97,8 @@ export const messages = defineMessages("settings", {
   "settings.keepRunning.description": "Keep active tasks running after you close the window.",
   "settings.menuBar.title": "Show OpenBot in the menu bar",
   "settings.menuBar.description": "Ask about the screen or open OpenBot from the menu bar.",
+  "settings.showInDock.title": "Show OpenBot in the Dock",
+  "settings.showInDock.description": "When this is off, the Dock icon shows only while an OpenBot window is open.",
   "settings.keepAwake.title": "Keep this computer awake",
   "settings.keepAwake.description":
     "Routines run on time while the computer is connected to power. The display can still turn off.",
@@ -225,6 +227,10 @@ export const messages = defineMessages("settings", {
     "Turn on each kind of notification that you want. This is the default for all servers, agents and channels.",
   "settings.notificationRules.groupNeedsMe": "When an agent needs me",
   "settings.notificationRules.groupUpdates": "Updates",
+  "settings.notificationRules.groupAgents": "Agents",
+  "settings.notificationRules.onlyMyAgents": "Only my agents",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Mute the agents that a role gives only to other members. This also mutes their questions and approvals.",
   "settings.notificationRules.kindInput": "Questions",
   "settings.notificationRules.kindInputDetail": "An agent asks you something and waits.",
   "settings.notificationRules.kindApproval": "Approvals",
@@ -661,6 +667,7 @@ export const messages = defineMessages("settings", {
   "settings.profile.sessions.kind.hostedServer": "Hosted server",
   "settings.profile.sessions.hostedServerNote":
     "Disconnect signs the server out. Restart the server to sign it in again.",
+  "settings.profile.sessions.hostedServerPoolNote": "This server stays signed in. To delete it, open Billing.",
   "settings.profile.sessions.details": "{kind} · Signed in {signedIn} · Last active {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Disconnect {name} session from {signedIn}",
   "settings.profile.sessions.loadFailed": "Could not load account sessions. Please try again.",
@@ -1000,10 +1007,13 @@ export const messages = defineMessages("settings", {
     "Slower. 30 languages, also Chinese mixed with English. Finds the spoken language itself.",
   "settings.voice.model.senseVoice.description": "Fast. Chinese, Cantonese, Japanese, Korean and English.",
   "settings.voice.model.zipformerThai.description": "Fast. Thai only. A small download.",
+  "settings.voice.model.lomasubOpen.description": "Fewer errors than Zipformer Thai. Thai only. Slower.",
   "settings.voice.language.findsItself":
     "This model finds the spoken language itself. To set a language, use Whisper, Cohere or ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai recognizes Thai only. To set a language, use Whisper, Cohere or ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open recognizes Thai only. To set a language, use Whisper, Cohere or ElevenLabs.",
   "settings.voice.languages.title": "Preferred languages",
   "settings.voice.languages.description": "Models that know these languages well show first, as suggested.",
   "settings.voice.languages.edit": "Edit preferred languages",

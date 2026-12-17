@@ -185,6 +185,10 @@ const report: {
     cardStandard: number;
     legacyStandard: number;
     activity: EventActivity[];
+    queuedDeliveryId: string;
+    listedWithDelivery: boolean;
+    retry: number;
+    runsAfterRetry: number;
   };
   standard?: {
     refusals: { shortSecret: string | null; scheduleRoutine: string | null };
@@ -235,10 +239,14 @@ const browser: AgentBrowserHost = {
   agentTab: () => null,
 };
 
-async function waitFor<T>(label: string, read: () => T | null | undefined | false, timeoutMs = 20_000): Promise<T> {
+async function waitFor<T>(
+  label: string,
+  read: () => T | null | undefined | false | Promise<T | null | undefined | false>,
+  timeoutMs = 20_000,
+): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
-    const value = read();
+    const value = await read();
     if (value) return value;
     if (Date.now() > deadline) throw new Error(`Timed out waiting for ${label}.`);
     await new Promise((done) => setTimeout(done, 25));
@@ -482,14 +490,38 @@ try {
   const { secret } = await Effect.runPromise(events.rotateSecret({ owner, id: result.routineId }));
   const routeId = new URL(result.url ?? "").pathname.split("/").at(-1) ?? "";
   const body = new TextEncoder().encode(JSON.stringify({ type: "build.failed", data: { branch: "main" } }));
-  const deliver = (key: string) => {
+  const deliver = (key: string, deliveryId = randomUUID()) => {
     const timestamp = String(Math.floor(Date.now() / 1000));
-    const deliveryId = randomUUID();
     const signature = `sha256=${createHmac("sha256", key).update(`${timestamp}.${deliveryId}.`).update(body).digest("hex")}`;
     return Effect.runPromise(events.receive({ routeId, deliveryId, timestamp, signature, body }));
   };
   const wrong = await deliver("whsec_not-the-secret");
-  const signed = await deliver(secret);
+  const webhookRoutineId = result.routineId;
+  const listedDeliveries: (string | null)[] = [];
+  const listRunsOnChange = (event: { type: string }) => {
+    if (event.type !== "routines-changed" || !webhookRoutineId) return;
+    for (const run of agents.routineRecords.listRuns(owner, webhookRoutineId, 10))
+      if (run.source === "webhook" && "deliveryId" in run) listedDeliveries.push(run.deliveryId ?? null);
+  };
+  agents.on("event", listRunsOnChange);
+  const signedId = randomUUID();
+  const signed = await deliver(secret, signedId);
+  const webhookRuns = () =>
+    Effect.runPromise(events.listRoutineRuns({ owner, routineId: webhookRoutineId })).then((runs) =>
+      runs.filter((run) => run.source === "webhook"),
+    );
+  const queuedDeliveryId = await waitFor("the webhook run queued after the answer", async () => {
+    const [run, ...others] = await webhookRuns();
+    return run && others.length === 0 && "deliveryId" in run ? run.deliveryId : null;
+  });
+  const listedWithDelivery = await waitFor(
+    "a routines-changed event with the queued delivery",
+    () => listedDeliveries.includes(queuedDeliveryId),
+    10_000,
+  ).catch(() => false);
+  agents.off("event", listRunsOnChange);
+  const retry = await deliver(secret, signedId);
+  const runsAfterRetry = (await webhookRuns()).length;
   const cardStandardBody = new TextEncoder().encode(JSON.stringify({ type: "build.failed", branch: "main" }));
   const deliverCardStandard = (key: Buffer) => {
     const timestamp = String(Math.floor(Date.now() / 1000));
@@ -520,11 +552,21 @@ try {
     cardStandard: cardStandard.status,
     legacyStandard: legacyStandard.status,
     activity,
+    queuedDeliveryId,
+    listedWithDelivery,
+    retry: retry.status,
+    runsAfterRetry,
   };
   pass("A request with another secret is refused", wrong.status === 401);
   pass(
     "A request signed with the card's secret starts the routine",
     signed.status === 202 && activity.some((item) => item.status === "started"),
+  );
+  pass("The run is queued for the agent after the host answers 202", queuedDeliveryId.length > 0);
+  pass("The routine list is told when the queued run gets its delivery", listedWithDelivery);
+  pass(
+    "A retry with the same delivery ID gets 200 and starts no second run",
+    retry.status === 200 && runsAfterRetry === 1,
   );
   pass("The card's secret is standard base64", /^whsec_[A-Za-z0-9+/]{43}=$/.test(secret));
   pass("A Standard Webhooks sender signs with the card's secret", cardStandard.status === 202);

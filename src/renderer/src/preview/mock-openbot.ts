@@ -613,6 +613,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let appBehavior: AppBehaviorPreference = {
     launchAtLogin: false,
     keepRunningInBackground: false,
+    showInDock: true,
     keepAwake: false,
     keepAwakeOnBattery: false,
     quitGuard: "working",
@@ -1859,7 +1860,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       agentStatus = {
         ...agentStatus,
         providers: agentStatus.providers?.map((row) =>
-          row.id === provider ? { ...row, state: "sign-in-required", email: null, message: null } : row,
+          row.id !== provider
+            ? row
+            : row.accounts?.some((account) => account.id !== DEFAULT_PROVIDER_ACCOUNT_ID)
+              ? { ...row, email: null }
+              : { ...row, state: "sign-in-required", email: null, message: null },
         ),
       };
       return clone(

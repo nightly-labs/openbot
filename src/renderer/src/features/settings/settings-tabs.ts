@@ -213,6 +213,7 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
       { titleKey: "settings.quitGuard.title", descriptionKey: "settings.quitGuard.description", macOS: true },
       { titleKey: "settings.keepRunning.title", descriptionKey: "settings.keepRunning.description", macOS: false },
       { titleKey: "settings.menuBar.title", descriptionKey: "settings.menuBar.description", macOS: true },
+      { titleKey: "settings.showInDock.title", descriptionKey: "settings.showInDock.description", macOS: true },
       { titleKey: "settings.keepAwake.title", descriptionKey: "settings.keepAwake.description" },
       { titleKey: "settings.keepAwakeOnBattery.title", descriptionKey: "settings.keepAwakeOnBattery.description" },
       { titleKey: "settings.useGpu.title", descriptionKey: "settings.useGpu.description", windows: true },
