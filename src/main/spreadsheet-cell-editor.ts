@@ -76,14 +76,13 @@ function startWorker(): Worker {
   }
   const started = new Worker(workerPath());
   started.on("message", settle);
-  started.on("error", (error) => {
-    if (worker === started) worker = null;
+  const stopped = (error: Error) => {
+    if (worker !== started) return;
+    worker = null;
     failPendingJobs(error);
-  });
-  started.on("exit", () => {
-    if (worker === started) worker = null;
-    failPendingJobs(new Error("The spreadsheet worker stopped."));
-  });
+  };
+  started.on("error", stopped);
+  started.on("exit", () => stopped(new Error("The spreadsheet worker stopped.")));
   worker = started;
   return started;
 }
