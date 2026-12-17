@@ -299,9 +299,7 @@ export class LiveVoice {
     const sdp = yield* Effect.gen({ self: this }, function* () {
       yield* startToolless(relay.client).pipe(toLiveVoiceFailed);
       const config = yield* toollessConfig(relay.client).pipe(toLiveVoiceFailed);
-      const chatgptRoute = yield* readCodexVoiceChatgptRoute(relay.client).pipe(
-        Effect.mapError((cause) => new LiveVoiceFailed({ cause })),
-      );
+      const chatgptRoute = yield* readCodexVoiceChatgptRoute(relay.client).pipe(toLiveVoiceFailed);
       const thread = yield* relay.client
         .request(
           "thread/start",

@@ -546,7 +546,13 @@ try {
   server.codexConfig = { ...GATEWAY_CONFIG, experimental_realtime_ws_base_url: "wss://gateway.example/v1" };
   const realtimeGatewayRoute = await startAgain();
   assert.deepEqual([realtimeGatewayRoute.provider, realtimeGatewayRoute.model], [null, agent.model]);
-  routes.push(defaultRoute, gatewayRoute, realtimeGatewayRoute);
+  server.codexConfig = {
+    ...GATEWAY_CONFIG,
+    model_providers: { gateway: { base_url: "https://gateway.example/v1", requires_openai_auth: false } },
+  };
+  const keyedGatewayRoute = await startAgain();
+  assert.deepEqual([keyedGatewayRoute.provider, keyedGatewayRoute.model], [null, agent.model]);
+  routes.push(defaultRoute, gatewayRoute, realtimeGatewayRoute, keyedGatewayRoute);
 
   const signedInText = await refusedText();
   assert.equal(signedInText, sourceText("error.voice.live.failed", { reason: REFUSED }));
