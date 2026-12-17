@@ -99,6 +99,14 @@ function useVoiceNames() {
   };
 }
 
+function useLiveNote(unused: () => AgentLiveVoiceUnused | undefined) {
+  const { t } = useText();
+  return () => {
+    const reason = unused();
+    return t(reason ? LIVE_UNUSED_REASON[reason] : "agentSettings.voice.liveNote");
+  };
+}
+
 interface VoiceSelectProps<Choice extends string> {
   label: string;
   rowLabel?: string | undefined;
@@ -145,6 +153,13 @@ function VoiceSelect<Choice extends string>(props: VoiceSelectProps<Choice>) {
   );
 }
 
+export type AgentLiveVoiceUnused = "spoken" | "gemini";
+
+const LIVE_UNUSED_REASON = {
+  spoken: "agentSettings.voice.liveUnused.spoken",
+  gemini: "agentSettings.voice.liveUnused.gemini",
+} as const satisfies Record<AgentLiveVoiceUnused, AppTextKey>;
+
 export interface AgentVoiceValue {
   liveVoice?: CodexLiveVoice | undefined;
   spokenVoice?: SpeechVoice | undefined;
@@ -154,9 +169,13 @@ export function AgentVoiceRows(props: {
   value: AgentVoiceValue;
   onLiveChange: (voice: CodexLiveVoice | null) => void;
   onSpokenChange: (voice: SpeechVoice | null) => void;
+  liveUnused?: AgentLiveVoiceUnused | undefined;
+  onOpenVoiceSettings?: (() => void) | undefined;
 }) {
   const { t } = useText();
   const names = useVoiceNames();
+  const liveNote = useLiveNote(() => props.liveUnused);
+  const openVoiceSettings = () => (props.liveUnused ? props.onOpenVoiceSettings : undefined);
   return (
     <>
       <SettingsLinkGroup inset title={t("agentSettings.voice.title")} class="agent-settings-runtime-rows">
@@ -169,6 +188,7 @@ export function AgentVoiceRows(props: {
           onChange={(voice) => props.onLiveChange(voice === "default" ? null : voice)}
           selectClass="agent-settings-runtime-select"
           triggerClass="agent-settings-runtime-row"
+          disabled={props.liveUnused !== undefined}
         />
         <VoiceSelect<SpokenChoice>
           label={t("settings.voice.speech.section")}
@@ -182,8 +202,21 @@ export function AgentVoiceRows(props: {
         />
       </SettingsLinkGroup>
       <Text as="p" class="agent-settings-runtime-note" variant="caption" tone="muted">
-        {t("agentSettings.voice.liveNote")}
+        {liveNote()}
       </Text>
+      <Show when={openVoiceSettings()}>
+        {(open) => (
+          <Button
+            class="agent-settings-runtime-action"
+            variant="outline"
+            size="sm"
+            type="button"
+            onClick={() => open()()}
+          >
+            {t("agentSettings.voice.liveUnused.open")}
+          </Button>
+        )}
+      </Show>
     </>
   );
 }
@@ -199,9 +232,12 @@ export function AgentVoicesList(props: {
   onChange: (changes: AgentVoiceChange[]) => void;
   disabled?: boolean | undefined;
   menuMount?: HTMLElement | undefined;
+  liveUnused?: AgentLiveVoiceUnused | undefined;
 }) {
   const { t } = useText();
   const names = useVoiceNames();
+  const liveNote = useLiveNote(() => props.liveUnused);
+  const liveDisabled = () => props.disabled === true || props.liveUnused !== undefined;
   const [search, setSearch] = createSignal("");
   const shown = createMemo(() => {
     const query = search().trim().toLocaleLowerCase();
@@ -212,7 +248,7 @@ export function AgentVoicesList(props: {
     <SettingsSection
       class="agent-voices-list"
       title={t("agentSettings.voice.list.title")}
-      description={t("agentSettings.voice.liveNote")}
+      description={liveNote()}
       actions={
         <>
           <label class="server-settings-search">
@@ -274,7 +310,7 @@ export function AgentVoicesList(props: {
                       props.onChange([{ agentId: agent().id, live: voice === "default" ? null : voice }])
                     }
                     selectClass="settings-modal-select"
-                    disabled={props.disabled}
+                    disabled={liveDisabled()}
                     mount={props.menuMount}
                   />
                   <VoiceSelect<SpokenChoice>

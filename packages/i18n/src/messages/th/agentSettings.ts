@@ -109,6 +109,10 @@ export const messages = {
   "agentSettings.voice.liveFor": "บทสนทนาด้วยเสียงของ {name}",
   "agentSettings.voice.spokenFor": "คำตอบด้วยเสียงของ {name}",
   "agentSettings.voice.liveNote": "การเปลี่ยน บทสนทนาด้วยเสียง จะมีผลในบทสนทนาครั้งถัดไป",
+  "agentSettings.voice.liveUnused.spoken":
+    "เสียงนี้ใช้กับ เสียงสดของ Codex เท่านั้น ตอนนี้บทสนทนาด้วยเสียงของคุณใช้เสียงของ คำตอบด้วยเสียง",
+  "agentSettings.voice.liveUnused.gemini": "เสียงนี้ใช้กับ เสียงสดของ Codex เท่านั้น ตอนนี้บทสนทนาด้วยเสียงของคุณใช้ เสียงสดของ Gemini",
+  "agentSettings.voice.liveUnused.open": "ตั้งค่าเสียง",
   "agentSettings.voice.list.title": "เสียงของเอเจนต์",
   "agentSettings.voice.list.search": "ค้นหาเอเจนต์",
   "agentSettings.voice.list.distinct": "ให้เอเจนต์แต่ละตัวมีเสียงของตัวเอง",

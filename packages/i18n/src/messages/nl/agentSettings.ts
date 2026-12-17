@@ -116,6 +116,11 @@ export const messages = {
   "agentSettings.voice.liveFor": "Spraakgesprek voor {name}",
   "agentSettings.voice.spokenFor": "Gesproken antwoorden voor {name}",
   "agentSettings.voice.liveNote": "Wijzigingen bij Spraakgesprek gelden vanaf het volgende gesprek.",
+  "agentSettings.voice.liveUnused.spoken":
+    "Alleen Codex live spraak gebruikt deze stem. Je spraakgesprekken gebruiken nu de stem van Gesproken antwoorden.",
+  "agentSettings.voice.liveUnused.gemini":
+    "Alleen Codex live spraak gebruikt deze stem. Je spraakgesprekken gebruiken nu Gemini live spraak.",
+  "agentSettings.voice.liveUnused.open": "Spraakinstellingen",
   "agentSettings.voice.list.title": "Agentstemmen",
   "agentSettings.voice.list.search": "Agents zoeken",
   "agentSettings.voice.list.distinct": "Geef elke agent een eigen stem",

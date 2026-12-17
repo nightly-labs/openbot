@@ -116,6 +116,11 @@ export const messages = {
   "agentSettings.voice.liveFor": "Sprachgespräch für {name}",
   "agentSettings.voice.spokenFor": "Gesprochene Antworten für {name}",
   "agentSettings.voice.liveNote": "Änderungen unter „Sprachgespräch“ gelten ab dem nächsten Gespräch.",
+  "agentSettings.voice.liveUnused.spoken":
+    "Nur die Codex-Live-Sprache nutzt diese Stimme. Deine Sprachgespräche nutzen jetzt die Stimme unter „Gesprochene Antworten“.",
+  "agentSettings.voice.liveUnused.gemini":
+    "Nur die Codex-Live-Sprache nutzt diese Stimme. Deine Sprachgespräche nutzen jetzt die Gemini-Live-Sprache.",
+  "agentSettings.voice.liveUnused.open": "Spracheinstellungen",
   "agentSettings.voice.list.title": "Agentenstimmen",
   "agentSettings.voice.list.search": "Agenten suchen",
   "agentSettings.voice.list.distinct": "Jedem Agenten eine eigene Stimme geben",

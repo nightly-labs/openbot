@@ -112,6 +112,11 @@ export const messages = defineMessages("agentSettings", {
   "agentSettings.voice.liveFor": "Voice conversation for {name}",
   "agentSettings.voice.spokenFor": "Spoken replies for {name}",
   "agentSettings.voice.liveNote": "Voice conversation changes apply to the next voice conversation.",
+  "agentSettings.voice.liveUnused.spoken":
+    "Only Codex live voice uses this voice. Your voice conversations now use the Spoken replies voice.",
+  "agentSettings.voice.liveUnused.gemini":
+    "Only Codex live voice uses this voice. Your voice conversations now use Gemini live voice.",
+  "agentSettings.voice.liveUnused.open": "Voice settings",
   "agentSettings.voice.list.title": "Agent voices",
   "agentSettings.voice.list.search": "Search agents",
   "agentSettings.voice.list.distinct": "Give each agent its own voice",

@@ -63,6 +63,7 @@ import { setWebGeminiLive, setWebLiveVoice, useWebGeminiLive, useWebLiveVoice } 
 import type { WebNotificationSettings } from "./web-notification-settings";
 
 const TABS = ["profile", "preferences", "keyboard", "referral"] as const;
+const LIVE_VOICE_REVEAL_FRAMES = 60;
 type WebAccountSettingsTab = (typeof TABS)[number];
 
 const TAB_ITEMS = {
@@ -108,6 +109,7 @@ export interface WebAccountSettingsProps {
   notifications: WebNotificationSettings;
   notificationFocusRequest?: { serverId: string; nonce: number } | null | undefined;
   keyboardFocusRequest?: number | null | undefined;
+  liveVoiceFocusRequest?: number | null | undefined;
   extensionSignInReloadKey?: unknown;
   server: ServerSummary | undefined;
   usage: UsagePort;
@@ -191,6 +193,20 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
     () => (props.open ? props.keyboardFocusRequest : null),
     (request) => {
       if (request) setActiveTab("keyboard");
+    },
+  );
+  let liveVoiceSection: HTMLElement | undefined;
+  createEffect(
+    () => (props.open ? props.liveVoiceFocusRequest : null),
+    (request) => {
+      if (!request) return;
+      setActiveTab("preferences");
+      let frames = 0;
+      let frame = requestAnimationFrame(function reveal() {
+        if (liveVoiceSection?.isConnected) liveVoiceSection.scrollIntoView({ block: "center" });
+        else if (++frames < LIVE_VOICE_REVEAL_FRAMES) frame = requestAnimationFrame(reveal);
+      });
+      return () => cancelAnimationFrame(frame);
     },
   );
 
@@ -401,7 +417,12 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
               </Item>
             </ItemGroup>
           </SettingsSection>
-          <SettingsSection title={t("settings.voice.live.section")}>
+          <SettingsSection
+            title={t("settings.voice.live.section")}
+            ref={(element: HTMLElement) => {
+              liveVoiceSection = element;
+            }}
+          >
             <ItemGroup class="settings-modal-card">
               <SwitchField
                 checked={webLiveVoice()}

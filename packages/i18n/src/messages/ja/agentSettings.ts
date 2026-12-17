@@ -110,6 +110,11 @@ export const messages = {
   "agentSettings.voice.liveFor": "{name} の音声会話",
   "agentSettings.voice.spokenFor": "{name} の音声での返信",
   "agentSettings.voice.liveNote": "「音声会話」の変更は次の会話から適用されます。",
+  "agentSettings.voice.liveUnused.spoken":
+    "この声を使うのは Codex ライブ音声だけです。現在、音声会話では「音声での返信」の声を使います。",
+  "agentSettings.voice.liveUnused.gemini":
+    "この声を使うのは Codex ライブ音声だけです。現在、音声会話では Gemini ライブ音声を使います。",
+  "agentSettings.voice.liveUnused.open": "音声の設定",
   "agentSettings.voice.list.title": "エージェントの声",
   "agentSettings.voice.list.search": "エージェントを検索",
   "agentSettings.voice.list.distinct": "エージェントごとに別の声にする",
