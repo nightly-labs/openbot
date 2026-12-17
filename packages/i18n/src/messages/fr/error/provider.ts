@@ -410,6 +410,8 @@ export const messages = {
     "Gemini a refusé cette requête sans en donner la cause. Un élément de l’historique de la conversation peut en être la cause, comme une image que l’agent a ouverte. OpenBot a démarré une nouvelle session Gemini avec l’historique de la conversation. Réessayez. Si l’erreur continue, choisissez un autre modèle.",
   "error.provider.antigravityHistoryUnreadable":
     "Gemini n’a pas pu lire l’historique enregistré de cette conversation. OpenBot a démarré une nouvelle session Gemini avec l’historique de la conversation. Renvoyez votre message.",
+  "error.provider.antigravityStoppedInNewSession":
+    "Gemini s’est arrêté avant de répondre, même dans une nouvelle session Gemini. Un programme que Gemini lance sur l’ordinateur qui exécute cet agent peut en être la cause. Choisissez un autre modèle ou un autre fournisseur, puis renvoyez votre message.",
   "error.provider.acpTurnStuck":
     "{provider} n’a pas terminé son tour précédent et n’a donc pas accepté ce message. OpenBot a démarré une nouvelle session {provider} avec l’historique de la conversation. Renvoyez votre message.",
   "error.provider.antigravityLicenseRefused":

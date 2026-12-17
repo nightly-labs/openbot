@@ -351,6 +351,8 @@ export const messages = {
     "Gemini ปฏิเสธคำขอนี้โดยไม่บอกสาเหตุ รายการในประวัติแชทอาจเป็นสาเหตุ เช่น รูปภาพที่เอเจนต์เปิด OpenBot เริ่มเซสชัน Gemini ใหม่พร้อมประวัติแชท ลองอีกครั้ง หากข้อผิดพลาดยังเกิดอยู่ ให้เลือกโมเดลอื่น",
   "error.provider.antigravityHistoryUnreadable":
     "Gemini อ่านประวัติที่บันทึกไว้ของแชทนี้ไม่ได้ OpenBot เริ่มเซสชัน Gemini ใหม่พร้อมประวัติแชท ส่งข้อความอีกครั้ง",
+  "error.provider.antigravityStoppedInNewSession":
+    "Gemini หยุดก่อนตอบ แม้ในเซสชัน Gemini ใหม่ โปรแกรมที่ Gemini เปิดบนคอมพิวเตอร์ที่รันเอเจนต์นี้อาจเป็นสาเหตุ เลือกโมเดลหรือผู้ให้บริการอื่น แล้วส่งข้อความอีกครั้ง",
   "error.provider.acpTurnStuck":
     "{provider} ไม่ได้จบรอบก่อนหน้า จึงไม่ยอมรับข้อความนี้ OpenBot เริ่มเซสชัน {provider} ใหม่พร้อมประวัติแชท ส่งข้อความอีกครั้ง",
   "error.provider.antigravityLicenseRefused":

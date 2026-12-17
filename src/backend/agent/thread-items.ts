@@ -189,6 +189,10 @@ function isUnreadableAntigravityHistory(provider: AgentProvider, message: string
   return provider === "antigravity" && GEMINI_UNREADABLE_HISTORY.test(message);
 }
 
+export function isUnencodableAntigravityText(provider: AgentProvider, message: string): boolean {
+  return provider === "antigravity" && /\bcontains invalid UTF-8\b/u.test(message);
+}
+
 function isUnsignedAntigravityThinking(provider: AgentProvider, message: string): boolean {
   return (
     provider === "antigravity" &&
