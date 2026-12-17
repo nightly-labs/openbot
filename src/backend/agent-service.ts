@@ -165,6 +165,9 @@ import {
   type BusyMessageMode,
   browserElementNotes,
   browserHttpSignInPrompts,
+  CHANNEL_ASSIGNMENT_LIMIT,
+  CHANNEL_PARALLEL_LIMIT,
+  type ChannelAssignmentLimits,
   COMPUTER_USE_MCP_SERVER_ID,
   COMPUTER_USE_MCP_SERVER_NAME,
   CONTEXT_RESET_ITEM_TYPE,
@@ -658,6 +661,7 @@ export interface AgentServiceOptions {
   agentApiKeys?: AgentApiKeys | null;
   hostMemory?: HostMemory | null;
   hostTurnLimits?: { turnLimit(): number | "unlimited" | null; agentTaskLimit(): number };
+  channelAssignmentLimits?: (channelId: string) => ChannelAssignmentLimits;
   hostedStorageGb?: () => number | null;
   agentCursorDrawn?: boolean;
   computerUseOnWayland?: boolean;
@@ -831,6 +835,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #developmentDefaults: boolean;
   readonly #busyMessageMode: () => BusyMessageMode;
   readonly #defaultTaskLimit: () => number;
+  readonly #channelAssignmentLimitsOption: ((channelId: string) => ChannelAssignmentLimits) | undefined;
   readonly #stoppedTurns = new Map<string, string>();
   readonly #welcomeSkips = new Set<string>();
   readonly #unsavedTurnEnds = new Map<string, string>();
@@ -884,6 +889,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       githubConnector = null,
       hostMemory = null,
       hostTurnLimits,
+      channelAssignmentLimits,
       busyMessageMode = () => DEFAULT_BUSY_MESSAGE_MODE,
       approvalAutomation,
     } = options;
@@ -892,6 +898,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#stopComputerUse = stopComputerUse;
     this.#busyMessageMode = busyMessageMode;
     this.#defaultTaskLimit = () => hostTurnLimits?.agentTaskLimit() ?? AGENT_TASK_LIMIT_DEFAULT;
+    this.#channelAssignmentLimitsOption = channelAssignmentLimits;
     this.#localSkillTools = localSkillTools;
     this.#routineFlowTools = routineFlowTools;
     this.#workflowTools = workflowTools;
@@ -1969,6 +1976,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ),
       loadedSnapshot: (threadId) => this.#conversation.loadedExecutionSnapshot(threadId),
       channelTurnLimit: (agentId) => this.#drain.channelTurnLimit(agentId),
+      channelAssignmentLimits: (channelId) =>
+        this.#channelAssignmentLimitsOption?.(channelId) ?? {
+          running: CHANNEL_PARALLEL_LIMIT,
+          perRequest: CHANNEL_ASSIGNMENT_LIMIT,
+        },
       busy: (agentId, channelId) =>
         this.#channelHeld(agentId) ||
         this.#drain.channelTurnFull(agentId, channelId) ||
@@ -3104,6 +3116,20 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#drain.scheduleDrains(agentIds);
     this.#drain.retrySlotWaiters();
     this.#emit({ type: "host-turn-limits-changed" });
+  }
+
+  channelAssignmentLimitsChanged(): void {
+    Effect.runFork(
+      this.channels.wake().pipe(
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            logger.warn("Could not wake channels after the assignment limits changed.", {
+              error: failure.cause,
+            }),
+          ),
+        ),
+      ),
+    );
   }
 
   providerAccountsChanged(parts: readonly ProviderAccountsPart[]): void {

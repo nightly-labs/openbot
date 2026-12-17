@@ -23,6 +23,7 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createStore, onSettled, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { ServerAgentLimitSetting } from "./ServerAgentLimitSetting";
+import { ServerChannelAssignmentLimitsSetting } from "./ServerChannelAssignmentLimitsSetting";
 import { ServerGeminiLiveKeySetting } from "./ServerGeminiLiveKeySetting";
 import { ServerMediaApprovalSetting } from "./ServerMediaApprovalSetting";
 import { ServerTimezoneSetting } from "./ServerTimezoneSetting";
@@ -107,6 +108,10 @@ export function createServerAgentsSection(
     serverCanAdminister(props.server, "host-timezone-v1") && actionsAvailable() ? props.hostTimezone : undefined;
   const turnLimits = () =>
     serverCanAdminister(props.server, "host-turn-limits-v1") && actionsAvailable() ? props.hostTurnLimits : undefined;
+  const channelAssignmentLimits = () =>
+    serverCanAdminister(props.server, "channel-assignment-limits-v1") && actionsAvailable()
+      ? props.hostChannelAssignmentLimits
+      : undefined;
   const agentLimit = () =>
     serverCanAdminister(props.server, "host-agent-limit-v1") && actionsAvailable() ? props.hostAgentLimit : undefined;
   const voiceModel = () =>
@@ -124,7 +129,14 @@ export function createServerAgentsSection(
   const voicesAvailable = () => defaultsAvailable() && serverCanAdminister(props.server, "agent-voices-v1");
   const available = () =>
     defaultsAvailable() ||
-    Boolean(timezone() || turnLimits() || voiceModel() || geminiLiveKey() || mediaApprovalCredits());
+    Boolean(
+      timezone() ||
+        turnLimits() ||
+        channelAssignmentLimits() ||
+        voiceModel() ||
+        geminiLiveKey() ||
+        mediaApprovalCredits(),
+    );
 
   function load(serverId: string): void {
     const options = props.agentDefaults;
@@ -342,6 +354,17 @@ export function createServerAgentsSection(
         </Show>
         <Show when={defaultsAvailable()}>
           <AgentDefaults />
+        </Show>
+        <Show when={!state.setting && channelAssignmentLimits()}>
+          {(options) => (
+            <ServerChannelAssignmentLimitsSetting
+              {...options()}
+              serverId={props.server.id}
+              disabled={Boolean(busy())}
+              menuMount={host.menuMount()}
+              run={run}
+            />
+          )}
         </Show>
         <Show when={!state.setting && voicesAvailable() && state.overview}>
           <AgentVoicesList

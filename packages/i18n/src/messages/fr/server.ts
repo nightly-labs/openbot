@@ -465,6 +465,17 @@ export const messages = {
   "server.settings.turnLimitAutomaticUnlimited": "Automatique (sans limite)",
   "server.settings.turnLimitUnlimited": "Sans limite",
   "server.settings.turnLimitsLoadFailed": "Impossible de charger les limites de fils de ce serveur.",
+  "server.settings.channelAssignmentLimits": "Affectations dans chaque canal",
+  "server.settings.channelAssignmentLimitsDescription":
+    "Le nombre d’affectations d’un canal qui peuvent s’exécuter en même temps, et le nombre d’affectations automatiques qu’une demande peut créer. Les limites du serveur et du fournisseur, les dépendances entre tâches et les dossiers ou navigateurs partagés s’appliquent toujours.",
+  "server.settings.channelAssignmentLimitsLoadFailed":
+    "Impossible de charger les limites d’affectations des canaux de ce serveur.",
+  "server.settings.channelAssignmentLimitsEmpty": "Aucun canal pour le moment.",
+  "server.settings.channelAssignmentLimitsDefault": "Par défaut ({count})",
+  "server.settings.channelAssignmentLimitsRunningValue": "En cours : {value}",
+  "server.settings.channelAssignmentLimitsPerRequestValue": "Par demande : {value}",
+  "server.settings.channelAssignmentLimitsRunningFor": "Affectations en cours en même temps dans {channel}",
+  "server.settings.channelAssignmentLimitsPerRequestFor": "Affectations automatiques par demande dans {channel}",
   "server.settings.agentTaskLimit": "Fils en parallèle par agent",
   "server.settings.agentTaskLimitDescription":
     "Le nombre de fils que chaque agent sans limite propre peut exécuter en même temps.",

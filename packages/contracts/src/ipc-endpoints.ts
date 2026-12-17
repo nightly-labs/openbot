@@ -298,6 +298,7 @@ import type {
 } from "./ipc-browser-proxies";
 import type { LocalBrowserSecretResponse } from "./ipc-browser-secret";
 import type { CacheExpiryCompactionSetting } from "./ipc-cache-expiry-compaction";
+import type { HostChannelAssignmentLimits, HostChannelAssignmentLimitsInput } from "./ipc-channel-assignment-limits";
 import type {
   BrowseChannelFoldersInput,
   ChannelFolderChange,
@@ -1480,6 +1481,14 @@ export const IPC_ENDPOINTS = {
     setTurnLimits: scopedRequest<HostTurnLimitsInput, HostTurnLimits, "required">()("host-admin:set-turn-limits"),
     getAgentLimit: scopedQuery<HostAgentLimit, "required">()("host-admin:get-agent-limit"),
     setAgentLimit: scopedRequest<HostAgentLimitInput, HostAgentLimit, "required">()("host-admin:set-agent-limit"),
+    getChannelAssignmentLimits: scopedQuery<HostChannelAssignmentLimits, "required">()(
+      "host-admin:get-channel-assignment-limits",
+    ),
+    setChannelAssignmentLimits: scopedRequest<
+      HostChannelAssignmentLimitsInput,
+      HostChannelAssignmentLimits,
+      "required"
+    >()("host-admin:set-channel-assignment-limits"),
     getPersonality: scopedQuery<HostPersonality, "required">()("host-admin:get-personality"),
     setPersonality: scopedRequest<HostPersonality, HostPersonality, "required">()("host-admin:set-personality"),
     getSharedInstructions: scopedQuery<HostSharedInstructions, "required">()("host-admin:get-shared-instructions"),

@@ -97,6 +97,7 @@ import {
   decodeHostAgentTemplatePublication,
   decodeHostBitwardenConnectorStatus,
   decodeHostBrowsingMemory,
+  decodeHostChannelAssignmentLimits,
   decodeHostGitHubConnectorRepositories,
   decodeHostGitHubConnectorStatus,
   decodeHostMemoryReview,
@@ -160,6 +161,8 @@ import {
   type HostAgentLimitInput,
   type HostAgentMemoryLimit,
   type HostBrowsingMemory,
+  type HostChannelAssignmentLimits,
+  type HostChannelAssignmentLimitsInput,
   type HostDiscordAccessInput,
   type HostedSiteList,
   type HostGitHubConnectorStatus,
@@ -383,6 +386,7 @@ import {
   CACHE_EXPIRY_COMPACTION_ROUTES,
   decodeCacheExpiryCompactionResponse,
 } from "@openbot/contracts/team-protocol/cache-expiry-compaction-v1";
+import { CHANNEL_ASSIGNMENT_LIMITS_ROUTES } from "@openbot/contracts/team-protocol/channel-assignment-limits-v1";
 import { CHANNEL_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/channel-folders-v1";
 import { CHAT_COLORS_ROUTES } from "@openbot/contracts/team-protocol/chat-colors-v1";
 import {
@@ -988,6 +992,27 @@ export function setHostTurnLimits(
 
 export function getHostAgentLimit(request: TeamApiRequest): Effect.Effect<HostAgentLimit, TeamAdminRequestError> {
   return adminCall(() => request("POST", HOST_AGENT_LIMIT_ROUTES.settings, decodeHostAgentLimit, {}));
+}
+
+export function getHostChannelAssignmentLimits(
+  request: TeamApiRequest,
+): Effect.Effect<HostChannelAssignmentLimits, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", CHANNEL_ASSIGNMENT_LIMITS_ROUTES.settings, decodeHostChannelAssignmentLimits, {}),
+  );
+}
+
+export function setHostChannelAssignmentLimits(
+  request: TeamApiRequest,
+  { channelId, running, perRequest }: HostChannelAssignmentLimitsInput,
+): Effect.Effect<HostChannelAssignmentLimits, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", CHANNEL_ASSIGNMENT_LIMITS_ROUTES.update, decodeHostChannelAssignmentLimits, {
+      channelId,
+      running,
+      perRequest,
+    }),
+  );
 }
 
 export function setHostAgentLimit(

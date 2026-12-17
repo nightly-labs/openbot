@@ -30,6 +30,7 @@ import {
   decodeAgentPlanCardSettings,
   decodeAgentSpeedSettings,
   decodeHostAgentLimit,
+  decodeHostChannelAssignmentLimits,
   decodeHostSignalHomeSettings,
   decodeHostTurnLimits,
   decodeHostVoiceModel,
@@ -67,6 +68,7 @@ import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
 import { BROWSER_PROXIES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-proxies-v1";
 import { TEAM_BROWSER_VIEW_CAPABILITY } from "@openbot/contracts/team-protocol/browser-view-v1";
+import { CHANNEL_ASSIGNMENT_LIMITS_ROUTES } from "@openbot/contracts/team-protocol/channel-assignment-limits-v1";
 import { CHANNEL_BROWSER_CAPABILITY } from "@openbot/contracts/team-protocol/channel-browser-v1";
 import { CHANNEL_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/channel-folders-v1";
 import { CHANNEL_ISOLATION_CAPABILITY } from "@openbot/contracts/team-protocol/channel-isolation-v1";
@@ -410,6 +412,7 @@ import type { HostAgentDefaultsCalls } from "../servers/ServerAgentsSection";
 import type { HostServerAuditCalls } from "../servers/ServerAuditSection";
 import type { HostBackgroundCompactionCalls } from "../servers/ServerBackgroundCompactionSetting";
 import type { HostBrowsingMemoryCalls } from "../servers/ServerBrowsingMemorySetting";
+import type { HostChannelAssignmentLimitsCalls } from "../servers/ServerChannelAssignmentLimitsSetting";
 import type { GeminiLiveKeyCalls } from "../servers/ServerGeminiLiveKeySetting";
 import type { HostGoogleAppsUsageCalls, ServerGoogleAppsOptions } from "../servers/ServerGoogleAppsPanel";
 import type { HostMemoryLimitCalls } from "../servers/ServerMemoryLimitSetting";
@@ -2144,6 +2147,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       hostRequest(serverId)("POST", HOST_AGENT_LIMIT_ROUTES.settings, decodeHostAgentLimit, {}),
     setAgentLimit: async ({ limit }, serverId) =>
       hostRequest(serverId)("POST", HOST_AGENT_LIMIT_ROUTES.update, decodeHostAgentLimit, { limit }),
+  };
+  const hostChannelAssignmentLimitsCalls: HostChannelAssignmentLimitsCalls = {
+    getChannelAssignmentLimits: async (serverId) =>
+      hostRequest(serverId)("POST", CHANNEL_ASSIGNMENT_LIMITS_ROUTES.settings, decodeHostChannelAssignmentLimits, {}),
+    setChannelAssignmentLimits: async ({ channelId, running, perRequest }, serverId) =>
+      hostRequest(serverId)("POST", CHANNEL_ASSIGNMENT_LIMITS_ROUTES.update, decodeHostChannelAssignmentLimits, {
+        channelId,
+        running,
+        perRequest,
+      }),
   };
   const hostPersonalityCalls: HostPersonalityCalls = {
     getPersonality: async (serverId) =>
@@ -4494,6 +4507,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                             }),
                         }}
                         hostAgentLimit={{ calls: hostAgentLimitCalls }}
+                        hostChannelAssignmentLimits={{ calls: hostChannelAssignmentLimitsCalls }}
                         mediaApprovalCredits={{ calls: hostMediaApprovalCreditsCalls }}
                         googleApps={googleAppsOptions()}
                         hostPersonality={{ calls: hostPersonalityCalls }}

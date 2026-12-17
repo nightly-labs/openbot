@@ -11,6 +11,7 @@ import {
   decodeHostAgentLimit,
   decodeHostAgentMemoryLimit,
   decodeHostBrowsingMemory,
+  decodeHostChannelAssignmentLimits,
   decodeHostMemoryReview,
   decodeHostPersonality,
   decodeHostRemoteChatContent,
@@ -29,6 +30,7 @@ import {
   decodeSetVoiceAudioInput,
   decodeVoiceAudioSetting,
   type HostAgentLimitInput,
+  type HostChannelAssignmentLimitsInput,
   type HostPersonality,
   type HostSharedInstructions,
   type HostTurnLimitsInput,
@@ -55,6 +57,7 @@ import {
   type ProviderModelVisibilityChange,
   parseAgentAccessChange,
   parseHostAgentLimitInput,
+  parseHostChannelAssignmentLimitsInput,
   parseHostTurnLimitsInput,
   parseHostVoiceModelChange,
   parseMediaApprovalCreditsUpdate,
@@ -89,6 +92,10 @@ import {
   CACHE_EXPIRY_COMPACTION_ROUTES,
   decodeCacheExpiryCompactionResponse,
 } from "@openbot/contracts/team-protocol/cache-expiry-compaction-v1";
+import {
+  CHANNEL_ASSIGNMENT_LIMITS_CAPABILITY,
+  CHANNEL_ASSIGNMENT_LIMITS_ROUTES,
+} from "@openbot/contracts/team-protocol/channel-assignment-limits-v1";
 import {
   CLAUDE_COMPACT_WINDOW_CAPABILITY,
   CLAUDE_COMPACT_WINDOW_ROUTES,
@@ -205,6 +212,7 @@ import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-sto
 import type { ContextCompactionSizesControl } from "../context-compaction-sizes-preference-store";
 import type { GoogleAppsUsageControl } from "../google-apps-allowance";
 import type { HostAgentLimitSetting } from "../host-agent-limit-preference-store";
+import type { HostChannelAssignmentLimitsSetting } from "../host-channel-assignment-limits-preference-store";
 import type { HostService } from "../host-service";
 import type { HostSignalHomeService } from "../host-signal-home";
 import type { HostTurnLimitsPreferenceStore } from "../host-turn-limits-preference-store";
@@ -261,6 +269,7 @@ interface HostAdminIpcDependencies {
   signalHome: Pick<HostSignalHomeService, "snapshot" | "set">;
   hostTurnLimits: Pick<HostTurnLimitsPreferenceStore, "get" | "set">;
   hostAgentLimit: Pick<HostAgentLimitSetting, "get" | "set">;
+  channelAssignmentLimits: Pick<HostChannelAssignmentLimitsSetting, "get" | "set">;
   serverPersonality: Pick<ServerPersonalityPreferenceStore, "get" | "set">;
   serverSharedInstructions: Pick<ServerSharedInstructionsPreferenceStore, "get" | "set">;
   agentMemoryLimit: AgentMemoryLimitSetting;
@@ -299,6 +308,7 @@ export function hostAdminIpcHandlers({
   signalHome,
   hostTurnLimits,
   hostAgentLimit,
+  channelAssignmentLimits,
   serverPersonality,
   serverSharedInstructions,
   agentMemoryLimit,
@@ -369,6 +379,17 @@ export function hostAdminIpcHandlers({
     if (!remoteServers.supportsCapability(serverId, HOST_AGENT_LIMIT_CAPABILITY))
       throw new Error(sourceText("error.team.hostAgentLimitUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostAgentLimit, { method: "POST", body }));
+  }
+  function remoteChannelAssignmentLimits(
+    serverId: string,
+    route: string,
+    body: Record<string, never> | HostChannelAssignmentLimitsInput,
+  ) {
+    if (!remoteServers.supportsCapability(serverId, CHANNEL_ASSIGNMENT_LIMITS_CAPABILITY))
+      throw new Error(sourceText("error.team.channelAssignmentLimitsUnsupported"));
+    return runCauseEffect(
+      remoteServers.request(serverId, route, decodeHostChannelAssignmentLimits, { method: "POST", body }),
+    );
   }
   function remotePersonality(serverId: string, route: string, body: Record<string, never> | HostPersonality) {
     return runCauseEffect(remoteServers.request(serverId, route, decodeHostPersonality, { method: "POST", body }));
@@ -695,6 +716,19 @@ export function hostAdminIpcHandlers({
       setAgentLimit: scopedHandler(parseHostAgentLimitInput, {
         local: (input) => runCauseEffect(hostAgentLimit.set(input)),
         remote: (input, serverId) => remoteAgentLimit(serverId, HOST_AGENT_LIMIT_ROUTES.update, input),
+      }),
+      getChannelAssignmentLimits: scopedQueryHandler({
+        local: () => channelAssignmentLimits.get(),
+        remote: (serverId) => remoteChannelAssignmentLimits(serverId, CHANNEL_ASSIGNMENT_LIMITS_ROUTES.settings, {}),
+      }),
+      setChannelAssignmentLimits: scopedHandler(parseHostChannelAssignmentLimitsInput, {
+        local: (input) => {
+          if (!channelAssignmentLimits.get().channels.some((channel) => channel.id === input.channelId))
+            throw new Error(sourceText("error.host.channelAssignmentLimitsInvalid"));
+          return runCauseEffect(channelAssignmentLimits.set(input));
+        },
+        remote: (input, serverId) =>
+          remoteChannelAssignmentLimits(serverId, CHANNEL_ASSIGNMENT_LIMITS_ROUTES.update, input),
       }),
       getPersonality: scopedQueryHandler({
         local: () => serverPersonality.get(),

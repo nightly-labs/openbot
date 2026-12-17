@@ -401,6 +401,7 @@
     "./team-protocol/sync-logs": "./src/team-protocol/sync-logs.ts",
     "./team-protocol/sync-log-meta-v1": "./src/team-protocol/sync-log-meta-v1.ts",
     "./team-protocol/host-turn-limits-v1": "./src/team-protocol/host-turn-limits-v1.ts",
+    "./team-protocol/channel-assignment-limits-v1": "./src/team-protocol/channel-assignment-limits-v1.ts",
     "./team-protocol/host-agent-limit-v1": "./src/team-protocol/host-agent-limit-v1.ts",
     "./team-protocol/attention-queue-v1": "./src/team-protocol/attention-queue-v1.ts",
     "./team-protocol/agent-thread-reads-events-v1": "./src/team-protocol/agent-thread-reads-events-v1.ts",

@@ -111,6 +111,7 @@ export function serverSupportsCapability(
       capability === "host-signal-home-v1" ||
       capability === "host-turn-limits-v1" ||
       capability === "host-agent-limit-v1" ||
+      capability === "channel-assignment-limits-v1" ||
       capability === "host-restart-v1" ||
       capability === "host-appearance-v1" ||
       capability === "agent-memory-limit-v1" ||

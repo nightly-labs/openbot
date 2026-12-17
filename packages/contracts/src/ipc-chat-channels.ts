@@ -1,6 +1,6 @@
 import { INPUT_LIMITS } from "./input-limits";
 import type { AvatarImageInput } from "./ipc-agents";
-import { isBoundedString, isIdentifier } from "./ipc-bounded-values";
+import { integerInRange, isBoundedString, isIdentifier } from "./ipc-bounded-values";
 import { isChannelFolderPaths } from "./ipc-channel-folders";
 import { type ConversationMessage, isConversationMessage } from "./ipc-conversation-messages";
 import { optionalHistoryExtent } from "./ipc-decoding";
@@ -19,9 +19,19 @@ export interface ChannelRetry {
 export const CHANNEL_TASK_CANCEL_CAPABILITY = "channel-task-cancel-v1";
 export const SIGNED_OUT_CHANNEL_MEMBER_ID = "local";
 export const CHANNEL_PARALLEL_LIMIT = 2;
+export const CHANNEL_PARALLEL_LIMIT_MAX = 16;
 export const CHANNEL_ASSIGNMENT_LIMIT = 8;
+export const CHANNEL_ASSIGNMENT_LIMIT_MAX = 64;
 export const CHANNEL_ASSIGNMENT_LIMIT_ERROR =
   "The automatic assignment limit was reached. Continue or reassign this task.";
+
+export function isChannelParallelLimit(value: unknown): value is number {
+  return integerInRange(value, 1, CHANNEL_PARALLEL_LIMIT_MAX);
+}
+
+export function isChannelAssignmentLimit(value: unknown): value is number {
+  return integerInRange(value, 1, CHANNEL_ASSIGNMENT_LIMIT_MAX);
+}
 
 export interface ChannelMember {
   agentId: string;

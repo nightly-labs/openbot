@@ -51,6 +51,7 @@ import { BROWSER_PROFILES_ROUTES } from "@openbot/contracts/team-protocol/browse
 import { BROWSER_USER_CONTROL_ROUTES } from "@openbot/contracts/team-protocol/browser-user-control-v1";
 import { BROWSING_MEMORY_ROUTES } from "@openbot/contracts/team-protocol/browsing-memory-v1";
 import { CACHE_EXPIRY_COMPACTION_ROUTES } from "@openbot/contracts/team-protocol/cache-expiry-compaction-v1";
+import { CHANNEL_ASSIGNMENT_LIMITS_ROUTES } from "@openbot/contracts/team-protocol/channel-assignment-limits-v1";
 import { CHANNEL_COMPACT_AVAILABILITY_ROUTE } from "@openbot/contracts/team-protocol/channel-compact-availability-v1";
 import { CHANNEL_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/channel-folders-v1";
 import { CHANNEL_ROUTES } from "@openbot/contracts/team-protocol/channels-v1";
@@ -202,6 +203,7 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   HOST_SIGNAL_HOME_ROUTES.settings,
   HOST_TURN_LIMITS_ROUTES.settings,
   HOST_AGENT_LIMIT_ROUTES.settings,
+  CHANNEL_ASSIGNMENT_LIMITS_ROUTES.settings,
   HOST_PERSONALITY_ROUTES.settings,
   HOST_SHARED_INSTRUCTIONS_ROUTES.settings,
   AGENT_MEMORY_LIMIT_ROUTES.settings,
@@ -468,6 +470,7 @@ const WORKSPACE_PATHS: ReadonlySet<string> = new Set([
   CUSTOM_AGENTS_ROUTES.save,
   CUSTOM_AGENTS_ROUTES.delete,
   HOST_AGENT_LIMIT_ROUTES.update,
+  CHANNEL_ASSIGNMENT_LIMITS_ROUTES.update,
   ...Object.values(ROUTINES_ONCE_ROUTES),
   ...Object.values(ROUTINE_FLOWS_ROUTES),
   ...Object.values(ROUTINE_FLOW_STOP_ROUTES),
