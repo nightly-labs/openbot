@@ -19,6 +19,7 @@ import {
   isImageGenerationItem,
   isVideoGenerationItem,
 } from "./agent/image-generation";
+import { turnStartedAt } from "./delivery-turn-start";
 import type { DeliveryContext } from "./mailbox-store";
 import type { ThreadItem } from "./protocol";
 
@@ -177,6 +178,7 @@ export function promptMessage(
   return {
     id: delivery?.id ?? row.id,
     turnId: row.turnId,
+    ...turnStartedAt(context?.turnStarts, row.turnId),
     author: delivery?.sender.kind === "agent" ? "agent" : "user",
     source: delivery?.sender.kind === "agent" ? "agent" : "user",
     senderAgentId: delivery?.sender.kind === "agent" ? delivery.sender.agentId : undefined,

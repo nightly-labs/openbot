@@ -160,4 +160,48 @@ describe("ReplyMask with saved values that have spaces", () => {
     expect(steps.some((step) => step.includes("4111"))).toBe(false);
     expect(replies.finish("message-1")?.text).toBe(`${filler}[redacted] ${"tail ".repeat(400)}`);
   });
+
+  it("never shows a saved SSH key or one line of it", () => {
+    const line = "QyNTUxOQAAACBq9xLm3Vt7Rk2Wc8Yh5Pz0aJfE1uNsTbG4dKoXyQmZ6wAAAJg8Fv1JPBb9";
+    const sshKey = [
+      "-----BEGIN OPENSSH PRIVATE KEY-----",
+      "b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW",
+      line,
+      "-----END OPENSSH PRIVATE KEY-----",
+    ].join("\n");
+    replaceSecretValueGroup("reply-mask-ssh-key", [{ values: [sshKey], allowShort: true }]);
+    try {
+      for (const reply of [`The file holds:\n${sshKey}\n${after}`, `Line two is\n${line}\n${after}`]) {
+        const replies = mask();
+        const { steps } = stream(replies, chunks(reply, 5));
+        expect(steps.some((step) => step.includes(line.slice(0, 12)))).toBe(false);
+        expect(replies.finish("message-1")?.text).not.toContain(line);
+        expect(mask().complete("message-2", reply)).not.toContain(line);
+      }
+    } finally {
+      replaceSecretValueGroup("reply-mask-ssh-key", []);
+    }
+  });
+
+  it("never shows the short last line of a saved SSH key", () => {
+    const line = "QyNTUxOQAAACBq9xLm3Vt7Rk2Wc8Yh5Pz0aJfE1uNsTbG4dKoXyQmZ6wAAAJg8Fv1JPBb9";
+    const shortLine = "AAAAAXQBAgME";
+    const tinyLine = "Bw==";
+    const end = "-----END OPENSSH PRIVATE KEY-----";
+    const sshKey = ["-----BEGIN OPENSSH PRIVATE KEY-----", line, shortLine, tinyLine, end].join("\n");
+    replaceSecretValueGroup("reply-mask-ssh-tail", [{ values: [sshKey], allowShort: true }]);
+    try {
+      for (const reply of [`Tail:\n${shortLine}\n${tinyLine}\n${end}\n${after}`, `Line ${shortLine} ${after}`]) {
+        const replies = mask();
+        const { steps } = stream(replies, chunks(reply, 3));
+        expect(steps.some((step) => step.includes(shortLine) || step.includes(`${tinyLine}\n`))).toBe(false);
+        expect(replies.finish("message-1")?.text).not.toMatch(/AAAAAXQBAgME|Bw==/u);
+      }
+      expect(mask().complete("message-2", `The hash ends in ${tinyLine} here.`)).toBe(
+        `The hash ends in ${tinyLine} here.`,
+      );
+    } finally {
+      replaceSecretValueGroup("reply-mask-ssh-tail", []);
+    }
+  });
 });

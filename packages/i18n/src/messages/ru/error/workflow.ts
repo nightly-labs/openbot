@@ -75,6 +75,9 @@ export const messages = {
   "error.workflow.stepMissing": "Этого шага больше нет.",
   "error.workflow.nodeMissing": "Этого шага нет в рабочем процессе.",
   "error.workflow.runMissing": "Этого запуска больше нет.",
+  "error.workflow.queuedMissing": "Это событие в очереди больше не существует.",
+  "error.workflow.githubItemBusy":
+    "Запуск для этой задачи или пул-реквеста ещё открыт. Это событие начнётся, когда тот запуск закончится.",
   "error.workflow.notRetryable": "Снова можно запустить только шаг, который завершился ошибкой или был остановлен.",
   "error.workflow.noDecision": "Этот шаг не ждет решения.",
   "error.workflow.outputPlaceMissing": "Выберите место в мессенджере для этого вывода.",

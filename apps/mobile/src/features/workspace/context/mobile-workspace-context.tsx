@@ -44,6 +44,7 @@ import { AGENT_PUBLISH_CAPABILITY } from "@openbot/contracts/team-protocol/agent
 import { AGENT_TASK_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-task-limit-v1";
 import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
 import { AGENT_UPDATE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-update-v1";
+import { APPROVAL_REQUEST_SCOPE_CAPABILITY } from "@openbot/contracts/team-protocol/approval-request-scope-v1";
 import { BACKGROUND_PROCESSES_CAPABILITY } from "@openbot/contracts/team-protocol/background-processes-v1";
 import { BITWARDEN_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/bitwarden-connector-v1";
 import {
@@ -2817,6 +2818,8 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
       },
       readsWholeApprovals: (serverId) =>
         hasCapability(serverCapabilities.current, serverId, PENDING_APPROVAL_CAPABILITY),
+      allowsApprovalForRequest: (serverId) =>
+        hasCapability(serverCapabilities.current, serverId, APPROVAL_REQUEST_SCOPE_CAPABILITY),
       readWholeApproval: async (serverId, approval) => {
         if (!hasCapability(serverCapabilities.current, serverId, PENDING_APPROVAL_CAPABILITY)) return;
         const read = () =>

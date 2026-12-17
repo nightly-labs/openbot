@@ -74,6 +74,9 @@ export const messages = {
   "error.workflow.stepMissing": "Bu adım artık yok.",
   "error.workflow.nodeMissing": "Bu adım iş akışında yok.",
   "error.workflow.runMissing": "Bu çalıştırma artık yok.",
+  "error.workflow.queuedMissing": "Bu bekleyen olay artık mevcut değil.",
+  "error.workflow.githubItemBusy":
+    "Bu issue veya pull request için bir çalıştırma hâlâ açık. Bu olay, o çalıştırma bitince başlar.",
   "error.workflow.notRetryable": "Yalnızca başarısız olan veya durdurulan bir adım yeniden çalışabilir.",
   "error.workflow.noDecision": "Bu adım bir karar beklemiyor.",
   "error.workflow.outputPlaceMissing": "Bu çıktı için bir mesajlaşma yeri seçin.",

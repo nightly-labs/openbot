@@ -131,6 +131,7 @@ export const messages = {
   "error.provider.modelIdDuplicate": "모델 두 개의 ID가 같아요.",
   "error.provider.contextWindowInvalid": "모델의 컨텍스트 창은 {min}에서 {max} 사이의 정수 토큰 수여야 해요.",
   "error.provider.maxOutputInvalid": "모델의 최대 출력은 {min}에서 {max} 사이의 정수 토큰 수여야 해요.",
+  "error.provider.maxOutputAboveWindow": "모델의 최대 출력은 컨텍스트 창보다 작아야 해요.",
   "error.provider.reasoningEffortsInvalid": "모델의 추론 강도가 올바르지 않아요.",
   "error.provider.inputsInvalid": "모델의 입력 종류가 올바르지 않아요.",
   "error.provider.headersTooMany": "헤더가 너무 많아요.",

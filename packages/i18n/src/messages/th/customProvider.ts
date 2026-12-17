@@ -31,6 +31,7 @@ export const messages = {
   "customProvider.error.contextWindowInvalid": "ป้อนจำนวนโทเค็นเป็นจำนวนเต็มตั้งแต่ {min} ถึง {max}",
   "customProvider.error.maxOutputInvalid": "ป้อนจำนวนโทเค็นเป็นจำนวนเต็มตั้งแต่ {min} ถึง {max}",
   "customProvider.error.maxOutputNeedsWindow": "เอาต์พุตสูงสุดต้องมีหน้าต่างบริบท",
+  "customProvider.error.maxOutputAboveWindow": "เอาต์พุตสูงสุดต้องน้อยกว่าหน้าต่างบริบท",
   "customProvider.error.headerNameRequired": "ป้อนชื่อเฮดเดอร์",
   "customProvider.error.headerNameInvalid": "ใช้ชื่อเฮดเดอร์ HTTP ที่ถูกต้อง",
   "customProvider.error.headerDuplicate": "ผู้ให้บริการนี้ตั้งค่า {name} ไว้แล้ว",

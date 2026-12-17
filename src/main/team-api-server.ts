@@ -248,6 +248,7 @@ import {
   TEAM_MEMORY_CHANGES_CAPABILITY,
   TEAM_PROMPT_MULTI_SELECT_CAPABILITY,
   TEAM_SUBAGENTS_CAPABILITY,
+  TEAM_TURN_STARTED_AT_CAPABILITY,
   TEAM_UI_BLOCKS_CAPABILITY,
   TEAM_USAGE_GROUPS_CAPABILITY,
   TEAM_USAGE_READ_FAILED_CAPABILITY,
@@ -294,6 +295,7 @@ import { CUSTOM_AGENTS_CAPABILITY } from "@openbot/contracts/team-protocol/custo
 import { CUSTOM_PROVIDER_EDIT_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
 import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-choice-v1";
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
+import { CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
 import { CUSTOM_WIDGETS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-widgets-v1";
 import { DASHBOARD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import { DASHBOARD_CAPABILITY, DASHBOARD_NUMBER_FORMS_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-v1";
@@ -396,6 +398,10 @@ import {
   type RemoteChatContentEvent,
 } from "@openbot/contracts/team-protocol/remote-chat-content-v1";
 import { ROUTINE_CALENDAR_ROUTES } from "@openbot/contracts/team-protocol/routine-calendar-v1";
+import {
+  ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY,
+  ROUTINE_CALENDAR_WORKFLOWS_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-calendar-workflows-v1";
 import { ROUTINE_QUIET_ANSWERS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-quiet-answers-v1";
 import { ROUTINE_RESULTS_WHATSAPP_CAPABILITY } from "@openbot/contracts/team-protocol/routine-results-whatsapp-v1";
 import { ROUTINE_RUN_COMMAND_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-command-v1";
@@ -500,6 +506,7 @@ import {
   type WorkflowSpotInput,
   workflowSpotControl,
 } from "@openbot/contracts/team-protocol/workflow-presence-v1";
+import { WORKFLOWS_CONCURRENCY_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-concurrency-v1";
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { isFixedSourceText, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
@@ -706,7 +713,7 @@ import { routeProviders } from "./team-api/route-providers";
 import { routePushNotifications } from "./team-api/route-push-notifications";
 import { routeRemoteChatContent } from "./team-api/route-remote-chat-content";
 import { routeRemoteScreen } from "./team-api/route-remote-screen";
-import { routeRoutineCalendar } from "./team-api/route-routine-calendar";
+import { routeRoutineCalendar, routeRoutineCalendarWorkflows } from "./team-api/route-routine-calendar";
 import { routeRoutineCheckScripts } from "./team-api/route-routine-check-scripts";
 import { routeRoutineFlows } from "./team-api/route-routine-flows";
 import { routeRoutinePauseReasons } from "./team-api/route-routine-pause-reasons";
@@ -1693,7 +1700,9 @@ export class TeamApiServer {
       const context = this.#requestContext(request, response, url, token, authenticated);
       if (
         ((method === "GET" && url.pathname === TEAM_API_ROUTES.agents.all) ||
-          (method === "POST" && url.pathname === ROUTINE_CALENDAR_ROUTES.calendar)) &&
+          (method === "POST" &&
+            (url.pathname === ROUTINE_CALENDAR_ROUTES.calendar ||
+              url.pathname === ROUTINE_CALENDAR_WORKFLOWS_ROUTES.workflows))) &&
         this.#options.agentsReady
       ) {
         await runCauseEffect(this.#options.agentsReady());
@@ -1837,6 +1846,11 @@ export class TeamApiServer {
       if ((await routeRoutinesOnce(context, this.#options.agents, this.#options.channels, hidden)) === "handled")
         return;
       if ((await routeRoutineCalendar(context, this.#options.agents, this.#options.channels, hidden)) === "handled")
+        return;
+      if (
+        (await routeRoutineCalendarWorkflows(context, this.#options.workflows, this.#options.agents, hidden)) ===
+        "handled"
+      )
         return;
       if ((await routeAgentSessionSettings(context, this.#options.admin, hidden)) === "handled") return;
       if ((await routeAgentFolders(context, this.#options.admin, hidden)) === "handled") return;
@@ -2336,6 +2350,7 @@ export class TeamApiServer {
         promptMultiSelect: capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
         videoGeneration: capabilities.has(TEAM_VIDEO_GENERATION_CAPABILITY),
         memoryChanges: capabilities.has(TEAM_MEMORY_CHANGES_CAPABILITY),
+        turnStartedAt: capabilities.has(TEAM_TURN_STARTED_AT_CAPABILITY),
       });
       if (encoded === null) return null;
       const answered = capabilities.has(TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY)
@@ -3483,6 +3498,7 @@ export class TeamApiServer {
       promptMultiSelect: route.capabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
       videoGeneration: route.capabilities.has(TEAM_VIDEO_GENERATION_CAPABILITY),
       memoryChanges: route.capabilities.has(TEAM_MEMORY_CHANGES_CAPABILITY),
+      turnStartedAt: route.capabilities.has(TEAM_TURN_STARTED_AT_CAPABILITY),
       usageTertiary: route.capabilities.has(TEAM_USAGE_TERTIARY_CAPABILITY),
       usageGroups: route.capabilities.has(TEAM_USAGE_GROUPS_CAPABILITY),
       usageReadFailed: route.capabilities.has(TEAM_USAGE_READ_FAILED_CAPABILITY),
@@ -4086,7 +4102,8 @@ export class TeamApiServer {
           capability === PROVIDER_USE_CAPABILITY ||
           capability === CUSTOM_PROVIDER_HARNESS_CAPABILITY ||
           capability === CUSTOM_PROVIDER_EDIT_CAPABILITY ||
-          capability === CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY
+          capability === CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY ||
+          capability === CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY
         )
           return this.#options.admin?.providers !== undefined;
         if (
@@ -4174,6 +4191,7 @@ export class TeamApiServer {
         if (capability === ROUTINE_FLOWS_CAPABILITY) return this.#options.routineFlows !== undefined;
         if (capability === ROUTINE_FLOW_STOP_CAPABILITY) return this.#options.routineFlows !== undefined;
         if (capability === WORKFLOWS_CAPABILITY) return this.#options.workflows !== undefined;
+        if (capability === ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOW_PRESENCE_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOW_FOLDERS_CAPABILITY)
           return this.#options.workflows !== undefined && this.#options.workflowFolders !== undefined;
@@ -4204,6 +4222,7 @@ export class TeamApiServer {
         if (capability === WORKFLOWS_MEDIA_SERVICE_ACCOUNT_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOWS_STEP_SETTINGS_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOWS_PAUSE_CAPABILITY) return this.#options.workflows !== undefined;
+        if (capability === WORKFLOWS_CONCURRENCY_CAPABILITY) return this.#options.workflows !== undefined;
         if (capability === WORKFLOW_BUILDER_CAPABILITY)
           return this.#options.workflows !== undefined && this.#options.workflowBuilder !== undefined;
         if (capability === WORKFLOWS_PORTABLE_CAPABILITY) return this.#options.workflows?.files !== undefined;
@@ -4519,6 +4538,7 @@ const EVENT_ENCODING_CAPABILITIES = [
   TEAM_PROMPT_MULTI_SELECT_CAPABILITY,
   TEAM_VIDEO_GENERATION_CAPABILITY,
   TEAM_MEMORY_CHANGES_CAPABILITY,
+  TEAM_TURN_STARTED_AT_CAPABILITY,
   TEAM_UI_BLOCK_AUTO_ANSWER_CAPABILITY,
   TEAM_UI_BLOCK_VAULT_CAPABILITY,
   TEAM_UI_BLOCK_LOCATION_CAPABILITY,

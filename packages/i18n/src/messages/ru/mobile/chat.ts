@@ -688,6 +688,7 @@ export const messages = {
   "mobile.chat.approval.report.send": "Отправить команде OpenBot",
   "mobile.chat.approval.report.phoneAdds": "Этот телефон добавляет в отчёт:",
   "mobile.chat.approval.allow": "Разрешить",
+  "mobile.chat.approval.allowForRequest": "Разрешить для запроса",
   "mobile.chat.approval.deny": "Отклонить",
   "mobile.chat.approval.reconnect": "Подключитесь к {server}, чтобы ответить на этот запрос.",
   "mobile.chat.approval.sendFailed": "Не удалось отправить решение. Повторите попытку.",

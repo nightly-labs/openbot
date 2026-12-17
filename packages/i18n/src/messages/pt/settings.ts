@@ -915,6 +915,7 @@ export const messages = {
   "settings.shortcuts.command.showShortcuts": "Mostrar atalhos de teclado",
   "settings.shortcuts.command.openSettings": "Abrir configurações",
   "settings.shortcuts.command.stopAllAgents": "Parar todos os agentes",
+  "settings.shortcuts.command.switchAgent": "Trocar de agente",
   "settings.shortcuts.command.switchServer": "Trocar de servidor",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Adicione uma tecla modificadora",

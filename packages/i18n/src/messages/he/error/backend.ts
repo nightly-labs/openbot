@@ -411,6 +411,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "יש להתחבר ל-OpenBot כדי לפרסם דף.",
   "error.backend.dashboardPageContent":
     "הכותרת או הטקסט של הדף ריקים או ארוכים מדי, או שהמקורות או השגרה שלו אינם תקינים.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot מסתיר סודות כשהוא מציג דף, והוא היה מסתיר חלק מהטקסט הזה, למשל את הערך של שדה בשם key. יש לשנות את שם השדה או להסיר את הסוד, ואז לכתוב את הדף שוב.",
   "error.backend.workflowFolderLimit": "בשרת יכולות להיות לכל היותר {limit} תיקיות של תהליכי עבודה.",
   "error.backend.workflowFolderPlacementLimit": "יש יותר מדי תהליכי עבודה בתיקיות.",
   "error.backend.sectionNameDuplicate": "שמות החלקים חייבים להיות ייחודיים.",

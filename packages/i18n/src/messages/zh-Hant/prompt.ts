@@ -26,6 +26,7 @@ export const messages = {
   "prompt.approval.agentWorkspace": "助手的工作區",
   "prompt.approval.allow": "允許",
   "prompt.approval.alwaysAllow": "總是允許",
+  "prompt.approval.allowForRequest": "本次請求中允許",
   "prompt.approval.deny": "不允許",
   "prompt.approval.cut": "此卡片只顯示請求的開頭，因此只能拒絕。如果「允許」沒有很快出現，請更新伺服器上的 OpenBot。",
   "prompt.approval.report.bugHeadline": "發現了問題？我們來修復它。",

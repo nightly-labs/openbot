@@ -162,6 +162,7 @@ import {
 import { openLocalServerControl, takeLocalServerChildEnvironment } from "./local-server-child";
 import { MacHapticFeedback } from "./mac-haptic-feedback";
 import {
+  BlockedWindowError,
   configureApplicationMenu,
   createMainWindowController,
   createMainWindowHolder,
@@ -173,7 +174,7 @@ import {
 } from "./main-window";
 import { ensureMacApplicationPresence, secondLaunchResponse } from "./main-window-state";
 import { MessageLinkRelay, openMessageLink } from "./message-link-relay";
-import { recoverFromNewerDatabase } from "./newer-database-recovery";
+import { recoverFromBlockedWindow, recoverFromNewerDatabase } from "./newer-database-recovery";
 import { removeOrcaPaneEnvironment } from "./orca-pane-environment";
 import { forwardOwnerTransferReloads } from "./owner-transfer-reloads";
 import { flushMainLog, startMainLog } from "./provider-log";
@@ -1168,7 +1169,7 @@ function registerIpcHandlers({
     }),
     ...memoryIpcHandlers({ service, remoteServers }),
     ...sharedTableIpcHandlers({ service, remoteServers }),
-    ...routineIpcHandlers({ service, remoteServers }),
+    ...routineIpcHandlers({ service, remoteServers, workflows }),
     ...workflowIpcHandlers({
       workflows,
       builder: service,
@@ -2294,6 +2295,11 @@ if (!hasSingleInstanceLock) {
         logger.warn("The quit stopped the start:", toLogValue(error));
         return;
       }
+      if (process.platform !== "darwin" && windowHolder.current?.isDestroyed()) {
+        logger.warn("The main window closed during the start:", toLogValue(error));
+        quitFor("main_window_closed");
+        return;
+      }
       const message = (error instanceof Error ? error.message : String(error)).replace(/[^\P{Cc}\n\t]/gu, "�");
       logger.error("OpenBot failed to start:", toLogValue(error));
       const damagedDatabase = isDamagedDatabaseFailure(error);
@@ -2325,6 +2331,15 @@ if (!hasSingleInstanceLock) {
             loopVersion: startAttempts?.summary().loopVersion ?? null,
           }).catch((recoveryError) => {
             logger.error("The update over newer data failed:", toLogValue(recoveryError));
+            app.quit();
+          });
+          return;
+        }
+        if (error instanceof BlockedWindowError) {
+          const blockedWindow = windowHolder.current;
+          if (blockedWindow && !blockedWindow.isDestroyed()) blockedWindow.hide();
+          recoverFromBlockedWindow({ translate, updater: services?.updater ?? null }).catch((recoveryError) => {
+            logger.error("The update after a blocked window failed:", toLogValue(recoveryError));
             app.quit();
           });
           return;

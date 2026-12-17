@@ -590,6 +590,7 @@ export const messages = {
   "mobile.chat.approval.report.send": "OpenBot チームに送信",
   "mobile.chat.approval.report.phoneAdds": "このスマートフォンがレポートに追加する情報:",
   "mobile.chat.approval.allow": "許可",
+  "mobile.chat.approval.allowForRequest": "この依頼では許可",
   "mobile.chat.approval.deny": "拒否",
   "mobile.chat.approval.reconnect": "このリクエストに回答するには {server} に接続してください。",
   "mobile.chat.approval.sendFailed": "判断を送信できませんでした。もう一度お試しください。",

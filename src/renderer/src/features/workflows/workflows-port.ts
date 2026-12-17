@@ -32,6 +32,7 @@ import {
 } from "@openbot/contracts/team-protocol/workflow-presence-v1";
 import { WORKFLOWS_AGENT_FILES_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-agent-files-v1";
 import { WORKFLOWS_ANSWERS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-answers-v1";
+import { WORKFLOWS_CONCURRENCY_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-concurrency-v1";
 import { WORKFLOWS_EMAIL_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-email-v1";
 import { WORKFLOWS_MEDIA_ACCOUNT_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-media-account-v1";
 import { WORKFLOWS_MEDIA_CLIPS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-media-clips-v1";
@@ -96,6 +97,7 @@ export interface WorkflowHost {
   answersSupported(): boolean;
   stepSettingsSupported(): boolean;
   pauseSupported(): boolean;
+  concurrencySupported(): boolean;
   portableSupported(): boolean;
   foldersSupported(): boolean;
   folders(): Promise<WorkflowFoldersSnapshot>;
@@ -234,6 +236,7 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
       create: (input) => api().create(input, serverId),
       rename: (input) => api().rename(input, serverId),
       setPaused: (input) => api().setPaused(input, serverId),
+      setConcurrency: (input) => api().setConcurrency(input, serverId),
       exportFile: (workflowId) => api().exportFile(workflowId, serverId),
       delete: (workflowId) => api().delete(workflowId, serverId),
       saveGraph: (input) => api().saveGraph(input, serverId),
@@ -244,10 +247,15 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
       runStep: (input) => api().runStep(input, serverId),
       stopStep: (stepId) => api().stopStep(stepId, serverId),
       stopRun: (runId) => api().stopRun(runId, serverId),
+      stopAllRuns: (workflowId) => api().stopAllRuns(workflowId, serverId),
       retryStep: (input) => api().retryStep(input, serverId),
       decide: (input) => api().decide(input, serverId),
       runs: (input) => api().runs(input, serverId),
       run: (runId) => api().run(runId, serverId),
+      queue: (input) => api().queue(input, serverId),
+      runQueued: (input) => api().runQueued(input, serverId),
+      removeQueued: (input) => api().removeQueued(input, serverId),
+      clearQueue: (workflowId) => api().clearQueue(workflowId, serverId),
       stepSettings: (stepId) => api().stepSettings(stepId, serverId),
       rotateWebhookSecret: (input) => api().rotateWebhookSecret(input, serverId),
       githubCatalog: () => api().githubCatalog(serverId),
@@ -437,6 +445,7 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
     answersSupported: () => local() || serverSupportsCapability(server(), WORKFLOWS_ANSWERS_CAPABILITY),
     stepSettingsSupported: () => local() || serverSupportsCapability(server(), WORKFLOWS_STEP_SETTINGS_CAPABILITY),
     pauseSupported: () => local() || serverSupportsCapability(server(), WORKFLOWS_PAUSE_CAPABILITY),
+    concurrencySupported: () => local() || serverSupportsCapability(server(), WORKFLOWS_CONCURRENCY_CAPABILITY),
     portableSupported: () => local() || serverSupportsCapability(server(), WORKFLOWS_PORTABLE_CAPABILITY),
     mediaUrl,
     mediaPreviewUrl,

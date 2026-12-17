@@ -591,6 +591,7 @@ export const messages = {
   "mobile.chat.approval.report.send": "OpenBot ekibine gönder",
   "mobile.chat.approval.report.phoneAdds": "Bu telefon rapora şunları ekler:",
   "mobile.chat.approval.allow": "İzin ver",
+  "mobile.chat.approval.allowForRequest": "Bu istekte izin ver",
   "mobile.chat.approval.deny": "Reddet",
   "mobile.chat.approval.reconnect": "Bu isteği yanıtlamak için {server} sunucusuna bağlanın.",
   "mobile.chat.approval.sendFailed": "Kararınız gönderilemedi. Lütfen tekrar deneyin.",
