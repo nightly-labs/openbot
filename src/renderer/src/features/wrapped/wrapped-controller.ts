@@ -15,6 +15,7 @@ export interface WrappedController {
   failed: () => boolean;
   entry: () => WrappedEntryProps | undefined;
   promoShown: () => boolean;
+  markPromoSeen: () => void;
   dismissPromo: () => void;
   close: () => void;
   retry: () => void;
@@ -114,17 +115,6 @@ export function createWrappedController(input: WrappedControllerInput): WrappedC
     if (id === undefined || !shown() || dismissedIds().has(id)) return undefined;
     return shownThisLaunch().has(id) || !readPromoSeen(id) ? id : undefined;
   });
-  createEffect(
-    () => {
-      const id = promoId();
-      return id && !shownThisLaunch().has(id) ? id : undefined;
-    },
-    (id) => {
-      if (!id) return;
-      savePromoSeen(id);
-      setShownThisLaunch((current) => new Set(current).add(id));
-    },
-  );
   const dismissPromo = (id: string) => {
     savePromoSeen(id);
     setDismissedIds((current) => new Set(current).add(id));
@@ -148,6 +138,12 @@ export function createWrappedController(input: WrappedControllerInput): WrappedC
     },
     entry: () => (serverId() && shown() ? { year: SERVER_RECAP_EDITION.year, onOpen: openRecap } : undefined),
     promoShown: () => promoId() !== undefined,
+    markPromoSeen: () => {
+      const id = promoId();
+      if (!id || shownThisLaunch().has(id)) return;
+      savePromoSeen(id);
+      setShownThisLaunch((current) => new Set(current).add(id));
+    },
     dismissPromo: () => {
       const id = serverId();
       if (id) dismissPromo(id);

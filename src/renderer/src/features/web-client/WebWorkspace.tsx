@@ -4226,6 +4226,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                                         year={entry().year}
                                         onOpen={() => entry().onOpen()}
                                         onDismiss={wrapped.dismissPromo}
+                                        onSeen={wrapped.markPromoSeen}
                                       />
                                     ),
                                   },
