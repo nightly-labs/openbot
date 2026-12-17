@@ -610,7 +610,10 @@ export class HostedSiteService {
             }
             const expiresAt = now + HOSTED_SITE_LIMITS.siteLifetimeMs;
             const authorizedDeployment = yield* this.authorizeActivationEffect(userId, deployment, now);
-            return yield* this.finalizeActivationEffect(userId, site, authorizedDeployment, expiresAt, now).pipe(
+            return yield* this.finalizeActivationEffect(userId, site, authorizedDeployment, expiresAt, now, {
+              key: idempotencyKey,
+              token: claimToken,
+            }).pipe(
               Effect.tapError(() =>
                 siteCall(() =>
                   database
@@ -1021,6 +1024,7 @@ export class HostedSiteService {
       deployment: DeploymentRow,
       expiresAt: number,
       now: number,
+      claim: { key: string; token: string },
     ): Effect.fn.Return<HostedSiteSummary, HostedSiteFailure, HostedSiteStorage> {
       const { database } = yield* HostedSiteStorage;
 
@@ -1104,6 +1108,13 @@ export class HostedSiteService {
           currentSite.current_deployment_id === deployment.id &&
           currentDeployment.status === "active";
         if (!alreadyActive) {
+          if (!(yield* this.holdsOperationClaimEffect(userId, claim.key, claim.token))) {
+            return yield* new HostedSiteInputError(
+              409,
+              "operation_in_progress",
+              "This site operation is already in progress.",
+            );
+          }
           yield* this.abandonDeploymentEffect(currentDeployment);
           if (currentSite.status !== "uploading") yield* this.publishAuthoritativeRouteEffect(site.id);
           yield* this.deleteDeploymentEffect(site.id, deployment.id);
@@ -1739,6 +1750,28 @@ export class HostedSiteService {
       );
       if (completed.results.length !== 1)
         return yield* Effect.fail(siteFailure(new Error("The site operation claim could not be completed.")));
+    },
+  );
+
+  private readonly holdsOperationClaimEffect = Effect.fn("HostedSites.holdsOperationClaim")(
+    { self: this },
+    function* (
+      userId: string,
+      key: string,
+      token: string,
+    ): Effect.fn.Return<boolean, HostedSiteFailure, HostedSiteStorage> {
+      const { database } = yield* HostedSiteStorage;
+
+      const row = yield* siteCall(() =>
+        database
+          .prepare(
+            `SELECT 1 AS held FROM site_operation_receipts
+         WHERE user_id = ? AND idempotency_key = ? AND status = 'pending' AND claim_token = ?`,
+          )
+          .bind(userId, key, token)
+          .first<{ held: number }>(),
+      );
+      return row?.held === 1;
     },
   );
 

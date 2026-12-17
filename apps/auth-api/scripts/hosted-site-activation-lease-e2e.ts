@@ -162,7 +162,7 @@ try {
   const stopped = Effect.runFork(sites.activate(USER_ID, stoppedUpload, "activate-2"));
   await waitForHeldBatches(1, Effect.runPromise(Fiber.await(stopped).pipe(Effect.as("stopped"))));
   await Effect.runPromise(Fiber.interrupt(stopped));
-  heldBatches.length = 0;
+  for (const batch of heldBatches.splice(0)) batch.fail();
   holdBatches = false;
   const stoppedReceipt = await receiptStatus("activate-2");
   check("a stopped activation leaves its receipt pending", stoppedReceipt === "pending", stoppedReceipt);
@@ -221,6 +221,33 @@ try {
   check("the new owner activates the site", newOwnerResult === "ok" && liveAfterRace === racedUpload, {
     newOwnerResult,
     liveAfterRace,
+  });
+
+  heldBatches.splice(0);
+  clock += 60_000;
+  const keptUpload = await upload(siteId, "<h1>v4</h1>", "replace-4");
+  holdBatches = true;
+  const blockedOwner = settle(sites.activate(USER_ID, keptUpload, "activate-4"));
+  await waitForHeldBatches(1, blockedOwner);
+  clock += LEASE + 1_000;
+  const failingOwner = settle(sites.activate(USER_ID, keptUpload, "activate-4"));
+  await waitForHeldBatches(2, failingOwner);
+  holdBatches = false;
+  heldBatches[1]?.fail();
+  const failingOwnerResult = await failingOwner;
+  heldBatches[0]?.release();
+  const blockedOwnerResult = await blockedOwner;
+  const statusAfterBlockedOwner = await deploymentStatus(keptUpload);
+  check(
+    "a former owner keeps the upload of a taken claim",
+    blockedOwnerResult === "operation_in_progress" && statusAfterBlockedOwner === "uploading",
+    { failingOwnerResult, blockedOwnerResult, statusAfterBlockedOwner },
+  );
+  const keptRetry = await settle(sites.activate(USER_ID, keptUpload, "activate-4"));
+  const liveAfterKept = await currentDeployment(siteId);
+  check("the kept upload activates on the next retry", keptRetry === "ok" && liveAfterKept === keptUpload, {
+    keptRetry,
+    liveAfterKept,
   });
 } finally {
   await proxy.dispose();
