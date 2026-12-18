@@ -163,6 +163,9 @@ export const messages = defineMessages("settings", {
   "settings.showAgentSteps.title": "Show agent steps",
   "settings.showAgentSteps.description":
     "Open the thinking, tool steps and memory changes of each turn by default on this device and browser.",
+  "settings.showAcpNotes.title": "Show notes from ACP agents",
+  "settings.showAcpNotes.description":
+    "Show the notes that Gemini, Grok and other ACP agents write between steps as chat messages on this device and browser. Some notes contain the agent's reasoning.",
   "settings.compactMessageActions.title": "Compact message actions",
   "settings.compactMessageActions.description":
     "Show React, Reply and More beside a message, and the time between messages. When this is off, every action and the time show under each message.",

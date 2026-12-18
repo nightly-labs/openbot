@@ -157,6 +157,9 @@ export const messages = {
   "settings.showAgentSteps.title": "แสดงขั้นตอนของเอเจนต์",
   "settings.showAgentSteps.description":
     "เปิดการคิด ขั้นตอนเครื่องมือ และการเปลี่ยนแปลงความจำของแต่ละรอบไว้ตั้งแต่แรกบนอุปกรณ์และเบราว์เซอร์นี้",
+  "settings.showAcpNotes.title": "แสดงบันทึกจากเอเจนต์ ACP",
+  "settings.showAcpNotes.description":
+    "แสดงบันทึกที่ Gemini, Grok และเอเจนต์ ACP อื่นๆ เขียนระหว่างขั้นตอนเป็นข้อความแชท บนอุปกรณ์และเบราว์เซอร์นี้ บันทึกบางรายการมีการคิดของเอเจนต์",
   "settings.compactMessageActions.title": "การดำเนินการข้อความแบบกะทัดรัด",
   "settings.compactMessageActions.description":
     "แสดง “แสดงความรู้สึก” “ตอบกลับ” และ “เพิ่มเติม” ข้างข้อความ และแสดงเวลาระหว่างข้อความ เมื่อปิดไว้ การดำเนินการทั้งหมดและเวลาจะแสดงใต้แต่ละข้อความ",

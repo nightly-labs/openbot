@@ -168,6 +168,9 @@ export const messages = {
   "settings.showAgentSteps.title": "エージェントのステップを表示",
   "settings.showAgentSteps.description":
     "このデバイスとこのブラウザーで、各ターンの思考、ツールのステップ、メモリーの変更を既定で開きます。",
+  "settings.showAcpNotes.title": "ACP エージェントのメモを表示",
+  "settings.showAcpNotes.description":
+    "このデバイスとこのブラウザーで、Gemini、Grok などの ACP エージェントがステップの間に書くメモをチャットメッセージとして表示します。メモにはエージェントの思考が含まれることがあります。",
   "settings.compactMessageActions.title": "コンパクトなメッセージ操作",
   "settings.compactMessageActions.description":
     "メッセージの横にリアクション、返信、その他を表示し、メッセージの間に時刻を表示します。オフにすると、すべての操作と時刻が各メッセージの下に表示されます。",

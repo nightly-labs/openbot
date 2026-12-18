@@ -189,6 +189,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "Denken des Agenten zeigen",
   "mobile.settings.appearance.showSubagents": "Subagenten zeigen",
   "mobile.settings.appearance.showMemoryChanges": "Gespeicherte Erinnerungen zeigen",
+  "mobile.settings.appearance.showAcpNotes": "Notizen von ACP-Agenten anzeigen",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Zeigt die Notizen, die Gemini, Grok und andere ACP-Agenten zwischen den Schritten schreiben, als Chatnachrichten. Manche Notizen enthalten die Überlegungen des Agenten.",
   "mobile.settings.appearance.fullVisuals": "Ganze visuelle Vorschauen zeigen",
   "mobile.settings.appearance.fullVisualsFooter":
     "Ein Visual eines Agenten erscheint im Chat in voller Höhe. Wenn dies aus ist, wird ein hohes Visual abgeschnitten. Tippe darauf, um alles zu sehen.",

@@ -188,6 +188,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "Ajanın düşünmesini göster",
   "mobile.settings.appearance.showSubagents": "Alt ajanları göster",
   "mobile.settings.appearance.showMemoryChanges": "Kaydedilen anıları göster",
+  "mobile.settings.appearance.showAcpNotes": "ACP ajanlarının notlarını göster",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Gemini, Grok ve diğer ACP ajanlarının adımlar arasında yazdığı notları sohbet mesajı olarak gösterir. Bazı notlar ajanın düşünmesini içerir.",
   "mobile.settings.appearance.fullVisuals": "Görsel önizlemeleri tam göster",
   "mobile.settings.appearance.fullVisualsFooter":
     "Bir ajanın görseli sohbette tam yüksekliğiyle görünür. Bu kapalıyken uzun bir görsel kesilir; tamamını görmek için ona dokunun.",

@@ -189,6 +189,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "Afficher la réflexion de l'agent",
   "mobile.settings.appearance.showSubagents": "Afficher les sous-agents",
   "mobile.settings.appearance.showMemoryChanges": "Afficher les souvenirs enregistrés",
+  "mobile.settings.appearance.showAcpNotes": "Afficher les notes des agents ACP",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Affiche comme messages du chat les notes que Gemini, Grok et d’autres agents ACP écrivent entre les étapes. Certaines notes contiennent la réflexion de l’agent.",
   "mobile.settings.appearance.fullVisuals": "Afficher les aperçus visuels en entier",
   "mobile.settings.appearance.fullVisualsFooter":
     "Un visuel d’un agent s’affiche dans le chat sur toute sa hauteur. Si cette option est désactivée, un visuel haut est coupé ; touchez-le pour le voir en entier.",

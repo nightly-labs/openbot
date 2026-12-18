@@ -185,6 +185,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "エージェントの思考を表示",
   "mobile.settings.appearance.showSubagents": "サブエージェントを表示",
   "mobile.settings.appearance.showMemoryChanges": "保存した記憶を表示",
+  "mobile.settings.appearance.showAcpNotes": "ACP エージェントのメモを表示",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Gemini、Grok などの ACP エージェントがステップの間に書くメモをチャットメッセージとして表示します。メモにはエージェントの思考が含まれることがあります。",
   "mobile.settings.appearance.fullVisuals": "ビジュアルのプレビューを全体表示",
   "mobile.settings.appearance.fullVisualsFooter":
     "エージェントのビジュアルをチャットに全体の高さで表示します。オフのときは高いビジュアルが途中で切れます。タップすると全体を表示します。",

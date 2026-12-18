@@ -1,6 +1,7 @@
 import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
 import {
   claudeAsideNotesWithLaterNote,
+  isAcpNoteItemId,
   isChatProgressItemId,
   isNarrationItemId,
   isProgressBubbleItemId,
@@ -26,9 +27,17 @@ export const progressOrVisualUpdate: NarrationItemFilter = (item, provider, lift
   progressNote(item, provider, lifted, asidesWithLaterNote) ||
   visualUpdate(item, provider, lifted, asidesWithLaterNote);
 
-export const chatProgressOrVisualUpdate: NarrationItemFilter = (item, provider, lifted, asidesWithLaterNote) =>
+const chatProgressOrVisualUpdate: NarrationItemFilter = (item, provider, lifted, asidesWithLaterNote) =>
   isChatProgressItemId(item.id, provider, asidesWithLaterNote) ||
   visualUpdate(item, provider, lifted, asidesWithLaterNote);
+
+const chatProgressAcpNoteOrVisualUpdate: NarrationItemFilter = (item, provider, lifted, asidesWithLaterNote) =>
+  (!item.streaming && isAcpNoteItemId(item.id, provider)) ||
+  chatProgressOrVisualUpdate(item, provider, lifted, asidesWithLaterNote);
+
+export function agentChatUpdate(showAcpNotes: boolean): NarrationItemFilter {
+  return showAcpNotes ? chatProgressAcpNoteOrVisualUpdate : chatProgressOrVisualUpdate;
+}
 
 interface NarrationInputs {
   readonly items: readonly string[];
@@ -181,8 +190,9 @@ export function naturalThreadRows(
   messages: readonly AgentMessage[],
   provider: AgentProviderRef | undefined,
   held: (message: AgentMessage) => boolean,
+  showAcpNotes: boolean,
 ): AgentMessage[] {
-  return threadRows(messages, provider, chatProgressOrVisualUpdate).filter((message) => !held(message));
+  return threadRows(messages, provider, agentChatUpdate(showAcpNotes)).filter((message) => !held(message));
 }
 
 export function classicThreadRows(
