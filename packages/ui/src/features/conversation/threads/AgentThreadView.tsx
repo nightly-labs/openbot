@@ -829,11 +829,6 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     scrollElement: () => scroller,
     showSubagents: () => !!props.subagents,
   });
-  const turnOutputShown = (turnId: string | null) =>
-    turnId !== null &&
-    shownRows().some(
-      (message) => message.turnId === turnId && message.author === "agent" && message.kind !== "thinking",
-    );
   const holdsSenderRun = (message: AgentMessage) =>
     message.kind !== "thinking" &&
     message.kind !== "plan" &&
@@ -1227,7 +1222,6 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                   steps={props.activeSteps}
                   stepsOpenByDefault={props.stepsOpenByDefault}
                   plain={plainActivity()}
-                  outputShown={turnOutputShown(task().activeTurnId)}
                 />
               </div>
             )}

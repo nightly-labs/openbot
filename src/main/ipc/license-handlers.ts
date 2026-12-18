@@ -9,11 +9,15 @@ import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { LicenseDesktopService } from "../license-service";
 import { handler, type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
+import { stringPayload } from "./validation";
 
 export function licenseIpcHandlers({ license }: { license: LicenseDesktopService }): Pick<IpcGroupHandlers, "license"> {
   return {
     license: {
       getState: handler(() => runCauseEffect(license.getState())),
+      claimReminder: payloadHandler(stringPayload("accountId"), (accountId) =>
+        runCauseEffect(license.claimReminder(accountId)),
+      ),
       openCheckout: payloadHandler(validRequest<LicenseCheckoutRequest>(parseLicenseCheckoutRequest), (request) =>
         runCauseEffect(license.openCheckout(request)),
       ),
