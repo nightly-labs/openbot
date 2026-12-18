@@ -5491,8 +5491,8 @@ function keepsNarration(item: DynamicRecord, completed: boolean): boolean {
   if (threadItem === null) return false;
   const tool = openBotTool(threadItem);
   if (tool !== null) return NARRATION_KEEPING_TOOLS.has(tool);
+  if (isToolItem(threadItem) && (!completed || getString(threadItem, "status") === "interrupted")) return true;
   if (threadItem.type !== "toolCall" || getString(threadItem, "name") !== "execute") return false;
-  if (!completed) return true;
   const calls = getArray(getRecord(getRecord(threadItem, "result"), "metadata"), "toolCalls");
   return calls.length > 0 && calls.every((call) => NARRATION_KEEPING_TOOLS.has(codeModeOpenBotTool(call) ?? ""));
 }
