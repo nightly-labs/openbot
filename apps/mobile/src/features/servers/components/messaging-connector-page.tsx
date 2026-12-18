@@ -34,6 +34,7 @@ import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-w
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { currentText, type MobileText, useText } from "@/shared/lib/text";
+import { MessagingStatusRows } from "./messaging-status-rows";
 
 const TITLE_KEYS = {
   slack: "mobile.server.connectors.slack.title",
@@ -317,6 +318,7 @@ export function MessagingConnectorPage({
                 />
               </SettingsRow>
             ) : null}
+            <MessagingStatusRows key={server.id} serverId={server.id} connection={connection} disabled={action.busy} />
             {kind === "attention" && connection.state !== "removed" ? (
               <SettingsRow
                 disclosure={false}

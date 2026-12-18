@@ -978,8 +978,42 @@ async function run() {
       start("turn-with-status-post");
       await until(() => working() > before, "the “Working on it…” post");
       assert.equal(working(), before + 1, "A number with the setting off got a “Working on it…” post.");
+      const input = { platform: "whatsapp", workspaceId: OWNER } as const;
+      const custom = "Já estou vendo isso, chefe…";
+      try {
+        hostLocale = "pt";
+        const original = await runCauseEffect(messaging.statusMessages(input));
+        const t = sourceTranslateFor("pt");
+        assert.equal(original.defaults.working, t("status.messaging.working"));
+        await runCauseEffect(messaging.statusMessages({ ...input, texts: { ...original.texts, working: custom } }));
+        start("turn-custom-working");
+        await until(
+          () =>
+            phone.sent.some(
+              ({ jid, content }) =>
+                jid === OWNER_JID &&
+                "text" in content &&
+                content.text === `${custom}\n\n${t("status.messaging.whatsappStopMenu")}`,
+            ),
+          "the custom post and the Portuguese stop command",
+        );
+        await runCauseEffect(messaging.statusMessages({ ...input, texts: { ...original.texts, working: "  " } }));
+        start("turn-translated-working");
+        await until(
+          () =>
+            phone.sent.some(
+              ({ jid, content }) =>
+                jid === OWNER_JID &&
+                "text" in content &&
+                content.text === `${original.defaults.working}\n\n${t("status.messaging.whatsappStopMenu")}`,
+            ),
+          "the translated default after reset",
+        );
+      } finally {
+        hostLocale = "en";
+      }
       await runCauseEffect(mailbox.restoreQueued(request.delivery.id));
-      return { posts: working() - before };
+      return { posts: working() - before, custom, reset: true };
     });
 
     const failRequest = async (link: MessagingLink, turnId: string, error: string) => {
@@ -1524,6 +1558,13 @@ async function run() {
         await fail("turn-group-provider", "Private provider detail");
         await until(() => notices().length === 2, "the English group notice");
         assert.deepEqual(notices(), [pt, en]);
+        const input = { platform: "whatsapp", workspaceId: OWNER } as const;
+        const { texts } = await runCauseEffect(messaging.statusMessages(input));
+        const custom = "Vou tentar mais tarde.";
+        await runCauseEffect(messaging.statusMessages({ ...input, texts: { ...texts, failed: custom } }));
+        await fail("turn-group-custom", "Private provider detail");
+        await until(() => notices().length === 3, "the custom group notice");
+        await runCauseEffect(messaging.statusMessages({ ...input, texts }));
         await runCauseEffect(messaging.setWhatsAppOwnNumber(OWNER, true));
         const personalId = await fail("turn-group-personal", signIn);
         await until(
@@ -1534,7 +1575,7 @@ async function run() {
             ),
           "the personal number failure reaction",
         );
-        assert.deepEqual(notices(), [pt, en]);
+        assert.deepEqual(notices(), [pt, en, custom]);
         return { notices: notices() };
       } finally {
         hostLocale = "en";
@@ -2165,9 +2206,26 @@ async function run() {
           quotedId: first.key.id ?? "",
           quotedParticipant: first.key.participant ?? "",
         });
-        phone.current().receive([notice, quotedNotice, second]);
+        const input = { platform: "whatsapp", workspaceId: OWNER } as const;
+        const { texts } = await runCauseEffect(messaging.statusMessages(input));
+        const failed = "Vou tentar mais tarde.";
+        await runCauseEffect(messaging.statusMessages({ ...input, texts: { ...texts, failed } }));
+        const custom = message({
+          chat: GROUP,
+          participant: "48600100903@s.whatsapp.net",
+          text: failed,
+          quotedId: first.key.id ?? "",
+          quotedParticipant: first.key.participant ?? "",
+        });
+        const translated = message({
+          chat: GROUP,
+          participant: "48600100903@s.whatsapp.net",
+          text: sourceTranslateFor("pt")("status.messaging.delegatedTo", { agent: "Ana" }),
+        });
+        phone.current().receive([notice, quotedNotice, custom, translated, second]);
         await until(() => received(agents, GROUP, second.key.id ?? ""), "the second unmentioned group message");
-        for (const post of [notice, quotedNotice])
+        await runCauseEffect(messaging.statusMessages({ ...input, texts }));
+        for (const post of [notice, quotedNotice, custom, translated])
           assert.ok(!received(agents, GROUP, post.key.id ?? ""), "A failure notice started a request.");
         const link = agents.messaging.store.linkByKey(id, GROUP, "dm");
         assert.ok(link, "The group messages are not in one group conversation.");

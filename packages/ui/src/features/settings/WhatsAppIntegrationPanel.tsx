@@ -69,6 +69,7 @@ import {
   WizardDialog,
   type WizardLink,
 } from "./IntegrationLayout";
+import { type MessagingStatusProps, MessagingStatusRow } from "./MessagingStatusRow";
 import { messagingStateUnknown } from "./SlackIntegrationPanel";
 import { telegramOrchestrator } from "./TelegramIntegrationPanel";
 
@@ -84,7 +85,7 @@ export const WHATSAPP_LINK_IDLE: WhatsAppLinkState = {
   error: null,
 };
 
-export interface WhatsAppIntegrationPanelProps extends IntegrationPageSlots {
+export interface WhatsAppIntegrationPanelProps extends IntegrationPageSlots, MessagingStatusProps {
   agents: WhatsAppIntegrationAgent[];
   hostName?: string | undefined;
   connections: MessagingConnection[];
@@ -294,42 +295,42 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
             }
           >
             <ItemGroup class="settings-modal-card">
-              <For each={props.connections}>
+              <For each={props.connections} keyed={(connection) => connection.workspaceId}>
                 {(connection) => (
                   <>
                     <ChannelConnectionRow
                       text={WHATSAPP_TEXT}
                       logo={<WhatsAppTile />}
-                      connection={connection}
-                      note={note(connection)}
+                      connection={connection()}
+                      note={note(connection())}
                       busy={props.busy}
-                      canReconnect={!needsNewLink(connection)}
+                      canReconnect={!needsNewLink(connection())}
                       action={
-                        <Show when={needsNewLink(connection)}>
+                        <Show when={needsNewLink(connection())}>
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
                             disabled={props.busy}
-                            aria-label={rowLabel(t("connector.whatsapp.linkAgain"), numberName(connection))}
+                            aria-label={rowLabel(t("connector.whatsapp.linkAgain"), numberName(connection()))}
                             onClick={() => openDialog("number")}
                           >
                             {t("connector.whatsapp.linkAgain")}
                           </Button>
                         </Show>
                       }
-                      onReconnect={() => props.onReconnect(connection.workspaceId)}
-                      onSetEnabled={(enabled) => props.onSetEnabled(connection.workspaceId, enabled)}
-                      onDisconnect={() => setDisconnecting(connection)}
+                      onReconnect={() => props.onReconnect(connection().workspaceId)}
+                      onSetEnabled={(enabled) => props.onSetEnabled(connection().workspaceId, enabled)}
+                      onDisconnect={() => setDisconnecting(connection())}
                     />
-                    <Show when={account(connection.workspaceId)}>
+                    <Show when={account(connection().workspaceId)}>
                       {(settings) => (
                         <>
                           <SwitchField
                             class="settings-modal-row"
                             checked={settings().ownNumber}
                             disabled={props.busy}
-                            onChange={(checked) => props.onSetOwnNumber(connection.workspaceId, checked)}
+                            onChange={(checked) => props.onSetOwnNumber(connection().workspaceId, checked)}
                             label={t("connector.whatsapp.ownNumber")}
                             description={t("connector.whatsapp.ownNumberDescription")}
                           />
@@ -338,7 +339,7 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
                               class="settings-modal-row"
                               checked={settings().workingMessage !== false}
                               disabled={props.busy}
-                              onChange={(checked) => props.onSetWorkingMessage(connection.workspaceId, checked)}
+                              onChange={(checked) => props.onSetWorkingMessage(connection().workspaceId, checked)}
                               label={t("connector.whatsapp.workingMessage")}
                               description={t("connector.whatsapp.workingMessageDescription")}
                             />
@@ -348,7 +349,7 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
                               class="settings-modal-row"
                               checked={settings().statusReactions !== false}
                               disabled={props.busy}
-                              onChange={(checked) => props.onSetStatusReactions(connection.workspaceId, checked)}
+                              onChange={(checked) => props.onSetStatusReactions(connection().workspaceId, checked)}
                               label={t("connector.whatsapp.statusReactions")}
                               description={t("connector.whatsapp.statusReactionsDescription")}
                             />
@@ -356,6 +357,12 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
                         </>
                       )}
                     </Show>
+                    <MessagingStatusRow
+                      connection={connection()}
+                      statusMessages={props.statusMessages}
+                      statusServer={props.statusServer}
+                      busy={props.busy}
+                    />
                   </>
                 )}
               </For>

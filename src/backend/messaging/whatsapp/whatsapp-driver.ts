@@ -1,7 +1,7 @@
 import { chmod, copyFile, stat } from "node:fs/promises";
 import { extname } from "node:path";
 import { parseWhatsAppPhoneNumber } from "@openbot/contracts/ipc";
-import { sourceText } from "@openbot/i18n/source";
+import { sourceText, sourceTranslateFor } from "@openbot/i18n/source";
 import { WhatsAppStoreUnreadable } from "@openbot/whatsapp/auth-store";
 import {
   type AnyMessageContent,
@@ -587,9 +587,10 @@ class WhatsAppAdapter implements MessagingAdapter {
 
   #statusText(body: MessageBody): string {
     const actions = new Set(body.buttons?.map((button) => button.action));
+    const t = sourceTranslateFor(this.#runtime.policy.locale());
     const menu = [
-      actions.has("accept") && actions.has("decline") ? sourceText("status.messaging.whatsappApprovalMenu") : "",
-      actions.has("stop") ? sourceText("status.messaging.whatsappStopMenu") : "",
+      actions.has("accept") && actions.has("decline") ? t("status.messaging.whatsappApprovalMenu") : "",
+      actions.has("stop") ? t("status.messaging.whatsappStopMenu") : "",
     ].filter(Boolean);
     return [whatsAppText(body.text), ...menu].join("\n\n");
   }

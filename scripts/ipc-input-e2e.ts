@@ -27,6 +27,18 @@ interface Check {
 
 const CHECKS: readonly Check[] = [
   {
+    name: "a partial status update cannot clear the other messages",
+    method: ["messaging", "statusMessages"],
+    args: [{ platform: "slack", workspaceId: "ipc-input-e2e", texts: { working: "test" } }],
+    refusal: "Invalid messaging status request.",
+  },
+  {
+    name: "the host refuses an unknown messaging platform",
+    method: ["messaging", "hostStatusMessages"],
+    args: [{ platform: "unknown", workspaceId: "ipc-input-e2e" }, "ipc-input-test-server"],
+    refusal: "Invalid messaging status request.",
+  },
+  {
     name: "openExternal opens no address that the renderer invents",
     method: ["openExternal"],
     args: ["https://attacker.example/"],

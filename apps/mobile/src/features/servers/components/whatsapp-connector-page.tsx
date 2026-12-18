@@ -33,6 +33,7 @@ import type { MobileAgent, MobileServer } from "@/features/workspace/model/works
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { type MobileText, useText } from "@/shared/lib/text";
 import { UserRound, UsersRound } from "@/shared/ui/icons";
+import { MessagingStatusRows } from "./messaging-status-rows";
 
 const AVATAR_SIZE = 32;
 const ICON_SIZE = 20;
@@ -316,6 +317,7 @@ export function WhatsAppConnectorPage({
                 />
               </SettingsRow>
             ) : null}
+            <MessagingStatusRows key={serverId} serverId={serverId} connection={connection} disabled={action.busy} />
             {connection.state === "invalid_token" || connection.state === "secret_storage_unavailable" ? (
               <SettingsRow
                 disclosure={false}

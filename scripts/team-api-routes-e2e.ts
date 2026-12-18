@@ -87,6 +87,7 @@ import {
   isWhatsAppEveryMessageList,
   isWhatsAppReadOnlyList,
   isWhatsAppStatusReactionsList,
+  decodeMessagingStatusSettings,
   isWhatsAppWorkingMessageList,
   type LibraryFolderAction,
   LOCAL_VOICE_MODEL_IDS,
@@ -850,6 +851,11 @@ import {
   WHATSAPP_STATUS_REACTIONS_CODECS,
   WHATSAPP_STATUS_REACTIONS_ROUTES,
 } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
+import {
+  MESSAGING_STATUS_CAPABILITY,
+  MESSAGING_STATUS_CODECS,
+  MESSAGING_STATUS_ROUTE,
+} from "@openbot/contracts/team-protocol/messaging-status-v1";
 import {
   WHATSAPP_WORKING_MESSAGE_CAPABILITY,
   WHATSAPP_WORKING_MESSAGE_CODECS,
@@ -3356,6 +3362,20 @@ const whatsappMessaging: TeamApiConnectors["messaging"] = {
     Effect.sync(() => {
       record("whatsapp.setOwnNumber", workspaceId, ownNumber);
       whatsappAccount.ownNumber = ownNumber;
+    }),
+  statusMessages: (input) =>
+    Effect.sync(() => {
+      record("messaging.statusMessages", input);
+      const defaults = {
+        working: "Working",
+        queued: "",
+        busy: "",
+        delegated: "",
+        stopped: "",
+        failed: "",
+        noAnswer: "",
+      };
+      return { texts: input.texts ?? { ...defaults, working: "" }, defaults };
     }),
   setWhatsAppWorkingMessage: (workspaceId, workingMessage) =>
     Effect.sync(() => {
@@ -18800,6 +18820,39 @@ try {
         isDeepStrictEqual(callsOf("whatsapp.reconnect"), [["whatsapp", WHATSAPP_NUMBER, false]]) &&
         isDeepStrictEqual(callsOf("whatsapp.disconnect"), [[WHATSAPP_NUMBER]]),
       [summary(pause), summary(reconnect), summary(disconnect)],
+    );
+  }
+
+  {
+    const scope = { protocol: TEAM_PROTOCOL_V10, capabilities: [MESSAGING_STATUS_CAPABILITY] };
+    const json = { platform: "whatsapp", workspaceId: WHATSAPP_NUMBER };
+    const codec = MESSAGING_STATUS_CODECS.get(MESSAGING_STATUS_ROUTE);
+    assert(codec);
+    const older = await call("POST", MESSAGING_STATUS_ROUTE, { token: adaToken, json, protocol: TEAM_PROTOCOL_V9 });
+    const member = await call("POST", MESSAGING_STATUS_ROUTE, { token: bobToken, json, ...scope });
+    const read = await call("POST", MESSAGING_STATUS_ROUTE, { token: adaToken, json, ...scope });
+    const { texts } = decodeMessagingStatusSettings(codec.response(read.status, read.body));
+    const change = { ...json, texts: { ...texts, working: "Já estou vendo isso…" } };
+    const denied = await call("POST", MESSAGING_STATUS_ROUTE, { token: bobToken, json: change, ...scope });
+    const bad = await call("POST", MESSAGING_STATUS_ROUTE, {
+      token: adaToken,
+      json: { ...json, texts: { ...texts, working: "x".repeat(241) } },
+      ...scope,
+    });
+    const saved = await call("POST", MESSAGING_STATUS_ROUTE, {
+      token: adaToken,
+      json: codec.request(change),
+      ...scope,
+    });
+    check(
+      "Only an admin with messaging-status-v1 can read and change status messages",
+      older.status === 400 &&
+        member.status === 403 &&
+        denied.status === 403 &&
+        bad.status === 400 &&
+        texts.working === "" &&
+        decodeMessagingStatusSettings(codec.response(saved.status, saved.body)).texts.working === change.texts.working,
+      [summary(older), summary(member), summary(bad), summary(saved)],
     );
   }
 

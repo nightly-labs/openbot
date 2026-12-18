@@ -1,6 +1,7 @@
 import { TRANSLATED_LOCALES } from "@openbot/i18n/locale";
-import { sourceText, sourceTextValues, sourceTranslateFor } from "@openbot/i18n/source";
+import { sourceTranslateFor } from "@openbot/i18n/source";
 import { CANCEL_TEXT, chatFailureReason } from "../messaging-types";
+import { whatsAppText } from "./whatsapp-render";
 
 const OLD_SPACER = /\n⠀{8,}\s*$/u;
 const OLD_QUEUED = "Waiting: OpenBot is working on another request. The answer comes here.";
@@ -23,40 +24,55 @@ export function isWhatsAppGroupFailure(text: string): boolean {
   return groupFailures.has(text.trim());
 }
 
-let known: { posts: ReadonlySet<string>; menus: readonly string[] } | null = null;
-
-function openBotPosts(): { posts: ReadonlySet<string>; menus: readonly string[] } {
-  known ??= {
-    posts: new Set([
-      OLD_QUEUED,
-      sourceText("status.messaging.queued"),
-      sourceText("status.messaging.busy"),
-      sourceText("status.messaging.failed"),
-      sourceText("status.messaging.stalled"),
-      sourceText("status.messaging.noAnswer"),
-      sourceText("status.messaging.delegated"),
-      sourceText("status.messaging.delegatedBehindOtherWork"),
-      sourceText("status.messaging.whatsappNoAgent"),
-      sourceText("status.messaging.whatsappWelcomeOwn"),
-      sourceText("status.messaging.whatsappWelcomeDedicated"),
-      sourceText("status.messaging.whatsappOtherOpenBot"),
-      sourceText("status.messaging.whatsappPaused"),
-    ]),
-    menus: [
-      `\n\n${sourceText("status.messaging.whatsappStopMenu")}`,
-      `\n\n${sourceText("status.messaging.whatsappApprovalMenu")}`,
-    ],
-  };
-  return known;
+function openBotPosts() {
+  const posts = new Set([OLD_QUEUED]);
+  const menus = new Set<string>();
+  const named: { start: string; end: string }[] = [];
+  for (const locale of TRANSLATED_LOCALES) {
+    const t = sourceTranslateFor(locale);
+    for (const key of [
+      "status.messaging.stopped",
+      "status.messaging.queued",
+      "status.messaging.busy",
+      "status.messaging.failed",
+      "status.messaging.stalled",
+      "status.messaging.noAnswer",
+      "status.messaging.delegated",
+      "status.messaging.delegatedBehindOtherWork",
+      "status.messaging.whatsappNoAgent",
+      "status.messaging.whatsappWelcomeOwn",
+      "status.messaging.whatsappWelcomeDedicated",
+      "status.messaging.whatsappOtherOpenBot",
+      "status.messaging.whatsappPaused",
+    ] as const)
+      posts.add(whatsAppText(t(key)));
+    for (const template of [
+      ...NAMED_POSTS.map((key) => t(key, { agent: "{name}" })),
+      t("error.provider.signInExpired", { provider: "{name}" }),
+      t("error.agent.turnStalled", { provider: "{name}" }),
+    ]) {
+      const [start, end] = whatsAppText(template).split("{name}");
+      if (start !== undefined && end !== undefined && (start || end)) named.push({ start, end });
+    }
+    menus.add(`\n\n${t("status.messaging.whatsappStopMenu")}`);
+    menus.add(`\n\n${t("status.messaging.whatsappApprovalMenu")}`);
+  }
+  return { posts, menus: [...menus], named };
 }
 
+let known: ReturnType<typeof openBotPosts> | undefined;
+
 export function isOtherOpenBotPost(text: string): boolean {
-  const { posts, menus } = openBotPosts();
+  known ??= openBotPosts();
+  const { posts, menus, named } = known;
   const trimmed = text.trim();
   return (
     OLD_SPACER.test(text) ||
     posts.has(trimmed) ||
-    NAMED_POSTS.some((key) => sourceTextValues(trimmed, key) !== null) ||
+    named.some(
+      ({ start, end }) =>
+        trimmed.length > start.length + end.length && trimmed.startsWith(start) && trimmed.endsWith(end),
+    ) ||
     chatFailureReason(trimmed) !== null ||
     menus.some((menu) => trimmed.endsWith(menu))
   );
