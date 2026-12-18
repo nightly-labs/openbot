@@ -366,15 +366,14 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this: CodexAppServerClient,
     threadId: string,
   ) {
-    if (!this.#primedMcpThreads.has(threadId)) {
-      this.#primedMcpThreads.add(threadId);
-      return;
-    }
+    const primed = this.#primedMcpThreads.has(threadId);
+    if (!primed) this.#primedMcpThreads.add(threadId);
     if (!this.running) return;
     if (this.#mcpReload) {
       yield* Deferred.await(this.#mcpReload);
       return;
     }
+    if (!primed) return;
     const failed = this.#failedMcpServers.get(threadId);
     if (!failed || failed.size === 0) return;
     const now = Date.now();

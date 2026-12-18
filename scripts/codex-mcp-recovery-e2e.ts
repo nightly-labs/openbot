@@ -20,14 +20,20 @@ const HTTP_TOOL = "mcp__openbot_http__http_ping";
 interface Report {
   passed: boolean;
   codexVersion?: string;
-  stdioStartupTimeoutSec?: number;
-  httpStartupTimeoutSec?: number;
+  stdioStartupTimeoutSec: number | null;
+  httpStartupTimeoutSec: number | null;
   turnTools: string[][];
   startupEvents: { threadId: string | null; name: string | null; status: string | null; error: string | null }[];
   error?: string;
 }
 
-const report: Report = { passed: false, turnTools: [], startupEvents: [] };
+const report: Report = {
+  passed: false,
+  stdioStartupTimeoutSec: null,
+  httpStartupTimeoutSec: null,
+  turnTools: [],
+  startupEvents: [],
+};
 const root = await realpath(await mkdtemp(join(tmpdir(), "openbot-codex-mcp-recovery-e2e-")));
 const clients: AgentClient[] = [];
 const saved = { ...process.env };
@@ -301,10 +307,10 @@ try {
   const httpShape = shaped.openbot_http;
   assert.ok(stdioShape && "command" in stdioShape, "Stdio server config exists.");
   assert.ok(httpShape && "url" in httpShape, "HTTP server config exists.");
-  report.stdioStartupTimeoutSec = stdioShape.startup_timeout_sec;
-  report.httpStartupTimeoutSec = "startup_timeout_sec" in httpShape ? Number(httpShape.startup_timeout_sec) : undefined;
+  report.stdioStartupTimeoutSec = stdioShape.startup_timeout_sec ?? null;
+  report.httpStartupTimeoutSec = "startup_timeout_sec" in httpShape ? Number(httpShape.startup_timeout_sec) : null;
   assert.equal(stdioShape.startup_timeout_sec, 60, "Stdio servers get a 60 second startup timeout.");
-  assert.equal(report.httpStartupTimeoutSec, undefined, "HTTP servers keep Codex default startup timeout.");
+  assert.equal(report.httpStartupTimeoutSec, null, "HTTP servers keep Codex default startup timeout.");
 
   const configToml = [
     'model_provider = "local_fake"',
