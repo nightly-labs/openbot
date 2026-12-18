@@ -23,6 +23,7 @@ import {
 } from "@openbot/contracts/health";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { API_KEY_NAME_PATTERN, CONNECTOR_IDS, VAULT_API_KEY_LIMIT, VAULT_NOTES_LIMIT } from "@openbot/contracts/ipc";
+import { OUTLOOK_CALENDAR_SLUG, OUTLOOK_MAIL_SLUG } from "@openbot/contracts/outlook-mcp";
 import { isUiBlockId, UI_BLOCK_LIMITS } from "@openbot/contracts/ui-blocks";
 import { z } from "zod";
 import pluginCatalog from "../../resources/plugin-catalog/catalog.json";
@@ -284,7 +285,13 @@ export const sendGmailDraftToolSchema = z.strictObject({
 });
 
 export const sendOutlookDraftToolSchema = z.strictObject({
-  draftId: z.string().trim().min(1).max(512).describe("The draft id from Outlook Mail create_draft."),
+  draftId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(512)
+    .refine((value) => value !== "." && value !== "..", "Invalid Outlook draft id.")
+    .describe("The draft id from Outlook Mail create_draft."),
 });
 
 export const saveGmailAttachmentsToolSchema = z.strictObject({
@@ -362,6 +369,8 @@ export const sendToChannelToolSchema = z.strictObject({
 
 export const MARKETPLACE_APP_IDS: readonly string[] = [
   ...pluginCatalog.plugins.map((plugin) => plugin.slug),
+  OUTLOOK_MAIL_SLUG,
+  OUTLOOK_CALENDAR_SLUG,
   ...CONNECTOR_IDS,
 ];
 

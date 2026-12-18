@@ -25,6 +25,30 @@ const PLUGIN_TEXT = {
       "prompt-list": "marketplace.plugin.t3Code.prompt.list",
     },
   },
+  "outlook-mail": {
+    tagline: "marketplace.plugin.outlookMail.tagline",
+    description: "marketplace.plugin.outlookMail.description",
+    apps: {
+      "app-outlook-mail-mcp": "marketplace.plugin.outlookMail.app",
+    },
+    prompts: {
+      "prompt-unread": "marketplace.plugin.outlookMail.prompt.unread",
+      "prompt-search": "marketplace.plugin.outlookMail.prompt.search",
+      "prompt-draft": "marketplace.plugin.outlookMail.prompt.draft",
+    },
+  },
+  "outlook-calendar": {
+    tagline: "marketplace.plugin.outlookCalendar.tagline",
+    description: "marketplace.plugin.outlookCalendar.description",
+    apps: {
+      "app-outlook-calendar-mcp": "marketplace.plugin.outlookCalendar.app",
+    },
+    prompts: {
+      "prompt-today": "marketplace.plugin.outlookCalendar.prompt.today",
+      "prompt-schedule": "marketplace.plugin.outlookCalendar.prompt.schedule",
+      "prompt-invites": "marketplace.plugin.outlookCalendar.prompt.invites",
+    },
+  },
   aave: {
     tagline: "marketplace.plugin.aave.tagline",
     description: "marketplace.plugin.aave.description",

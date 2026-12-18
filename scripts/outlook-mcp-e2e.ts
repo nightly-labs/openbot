@@ -3,7 +3,14 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { InvalidRequestError } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { OUTLOOK_CALENDAR_MCP_URL, OUTLOOK_MAIL_MCP_URL, OUTLOOK_MAIL_SCOPES } from "@openbot/contracts/outlook-mcp";
+import {
+  OUTLOOK_CALENDAR_MCP_URL,
+  OUTLOOK_CALENDAR_SLUG,
+  OUTLOOK_MAIL_MCP_URL,
+  OUTLOOK_MAIL_SCOPES,
+  OUTLOOK_MAIL_SLUG,
+  OUTLOOK_MCP_PLUGINS,
+} from "@openbot/contracts/outlook-mcp";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import { z } from "zod";
@@ -19,7 +26,9 @@ import {
   microsoftSignIn,
   withMicrosoftProtectedResourceMetadata,
 } from "../src/backend/microsoft-mcp-sign-in";
+import { MARKETPLACE_APP_IDS } from "../src/backend/openbot-tools";
 import { findOutlookDraft, outlookSendCardSpec, sendOutlookDraft } from "../src/backend/outlook-drafts";
+import { catalogPluginServersOf } from "../src/main/analytics-plugin-catalog";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/outlook-mcp-e2e");
 
@@ -748,10 +757,15 @@ async function runSignInChecks() {
 
 async function runDraftSendChecks() {
   await check("outlook-draft-confirm-and-send", async () => {
-    const calls: string[] = [];
+    const calls: Array<{ method: string; url: string; contentType: string | null; hasBody: boolean }> = [];
     const fakeFetch: FetchLike = async (input, init) => {
       const url = String(input);
-      calls.push(`${init?.method ?? "GET"} ${url}`);
+      calls.push({
+        method: init?.method ?? "GET",
+        url,
+        contentType: new Headers(init?.headers).get("content-type"),
+        hasBody: init?.body !== undefined && init?.body !== null,
+      });
       if (url.endsWith("/send")) return new Response(null, { status: 202 });
       return Response.json({
         id: "draft-1",
@@ -779,7 +793,65 @@ async function runDraftSendChecks() {
 
     const sent = await Effect.runPromise(sendOutlookDraft(draft, Effect.succeed(accounts), { fetch: fakeFetch }));
     assert.deepEqual(sent, { messageId: "draft-1", conversationId: "conv-1" });
-    assert.ok(calls.some((entry) => entry.startsWith("POST ") && entry.endsWith("/me/messages/draft-1/send")));
+    const sendCall = calls.find((entry) => entry.method === "POST" && entry.url.endsWith("/me/messages/draft-1/send"));
+    assert.ok(sendCall);
+    assert.equal(sendCall.hasBody, false);
+    assert.equal(sendCall.contentType, null);
+  });
+
+  await check("outlook-graph-rejects-dot-segment-ids", async () => {
+    let called = false;
+    const fakeFetch: FetchLike = async () => {
+      called = true;
+      return Response.json({});
+    };
+
+    const badEvent = await Effect.runPromise(
+      handleMicrosoftGraphMcpRequest(
+        OUTLOOK_CALENDAR_MCP_URL,
+        {
+          method: "POST",
+          headers: makeHeaders("tok-cal"),
+          body: rpc("tools/call", {
+            name: "delete_event",
+            arguments: { calendarId: "cal-1", eventId: ".." },
+          }),
+        },
+        { fetch: fakeFetch },
+      ),
+    );
+    const badEventPayload = toolCallResponseSchema.parse(await badEvent.json());
+    assert.equal(badEventPayload.result.isError, true);
+
+    const badFolder = await Effect.runPromise(
+      handleMicrosoftGraphMcpRequest(
+        OUTLOOK_MAIL_MCP_URL,
+        {
+          method: "POST",
+          headers: makeHeaders("tok-1"),
+          body: rpc("tools/call", {
+            name: "list_messages",
+            arguments: { folder: "." },
+          }),
+        },
+        { fetch: fakeFetch },
+      ),
+    );
+    const badFolderPayload = toolCallResponseSchema.parse(await badFolder.json());
+    assert.equal(badFolderPayload.result.isError, true);
+
+    const badDraft = await Effect.runPromise(
+      findOutlookDraft([{ name: "outlook-mail", token: "tok-1" }], "..", { fetch: fakeFetch }),
+    );
+    assert.equal(badDraft, null);
+    assert.equal(called, false);
+  });
+
+  await check("outlook-catalog-and-marketplace-app-ids", async () => {
+    assert.ok(MARKETPLACE_APP_IDS.includes(OUTLOOK_MAIL_SLUG));
+    assert.ok(MARKETPLACE_APP_IDS.includes(OUTLOOK_CALENDAR_SLUG));
+    const servers = catalogPluginServersOf(OUTLOOK_MCP_PLUGINS);
+    assert.deepEqual(servers.map((entry) => entry.url).sort(), [OUTLOOK_CALENDAR_MCP_URL, OUTLOOK_MAIL_MCP_URL]);
   });
 
   await check("outlook-draft-refuses-changed-draft", async () => {

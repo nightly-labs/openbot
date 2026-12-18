@@ -643,9 +643,17 @@ class GraphToolError extends Schema.TaggedError<GraphToolError>()("GraphToolErro
   message: Schema.String,
 }) {}
 
+const graphSegmentSchema = (max = 512) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((value) => value !== "." && value !== "..", "Invalid Microsoft Graph identifier.");
+
 const listFoldersSchema = z.object({ top: z.number().int().min(1).max(100).optional() });
 const listMessagesSchema = z.object({
-  folder: z.string().trim().min(1).max(256).optional(),
+  folder: graphSegmentSchema(256).optional(),
   top: z.number().int().min(1).max(50).optional(),
   skip: z.number().int().min(0).max(500).optional(),
   unreadOnly: z.boolean().optional(),
@@ -657,7 +665,7 @@ const searchMessagesSchema = z.object({
   query: z.string().trim().min(1).max(500),
   top: z.number().int().min(1).max(50).optional(),
 });
-const getMessageSchema = z.object({ messageId: z.string().trim().min(1).max(512) });
+const getMessageSchema = z.object({ messageId: graphSegmentSchema() });
 const getConversationSchema = z.object({
   conversationId: z.string().trim().min(1).max(512),
   top: z.number().int().min(1).max(25).optional(),
@@ -671,11 +679,11 @@ const createDraftSchema = z.object({
   subject: z.string().max(1_000).optional(),
   body: z.string().max(200_000).optional(),
   bodyType: z.enum(["text", "html"]).optional(),
-  replyToMessageId: z.string().trim().min(1).max(512).optional(),
+  replyToMessageId: graphSegmentSchema().optional(),
   replyAll: z.boolean().optional(),
 });
 const updateDraftSchema = z.object({
-  draftId: z.string().trim().min(1).max(512),
+  draftId: graphSegmentSchema(),
   to: emailListSchema.optional(),
   cc: emailListSchema.optional(),
   bcc: emailListSchema.optional(),
@@ -683,13 +691,13 @@ const updateDraftSchema = z.object({
   body: z.string().max(200_000).optional(),
   bodyType: z.enum(["text", "html"]).optional(),
 });
-const deleteDraftSchema = z.object({ draftId: z.string().trim().min(1).max(512) });
+const deleteDraftSchema = z.object({ draftId: graphSegmentSchema() });
 const moveMessageSchema = z.object({
-  messageId: z.string().trim().min(1).max(512),
-  destinationFolder: z.string().trim().min(1).max(256),
+  messageId: graphSegmentSchema(),
+  destinationFolder: graphSegmentSchema(256),
 });
 const updateMessageSchema = z.object({
-  messageId: z.string().trim().min(1).max(512),
+  messageId: graphSegmentSchema(),
   isRead: z.boolean().optional(),
   flagStatus: z.enum(["notFlagged", "flagged", "complete"]).optional(),
   categories: z.array(z.string().trim().min(1).max(128)).max(25).optional(),
@@ -704,13 +712,13 @@ const listCalendarsSchema = z.object({ top: z.number().int().min(1).max(50).opti
 const listEventsSchema = z.object({
   startDateTime: z.string().trim().min(1).max(64),
   endDateTime: z.string().trim().min(1).max(64),
-  calendarId: z.string().trim().min(1).max(512).optional(),
+  calendarId: graphSegmentSchema().optional(),
   timeZone: z.string().trim().min(1).max(128).optional(),
   top: z.number().int().min(1).max(100).optional(),
 });
 const getEventSchema = z.object({
-  eventId: z.string().trim().min(1).max(512),
-  calendarId: z.string().trim().min(1).max(512).optional(),
+  eventId: graphSegmentSchema(),
+  calendarId: graphSegmentSchema().optional(),
   timeZone: z.string().trim().min(1).max(128).optional(),
 });
 const createEventSchema = z.object({
@@ -718,7 +726,7 @@ const createEventSchema = z.object({
   startDateTime: z.string().trim().min(1).max(64),
   endDateTime: z.string().trim().min(1).max(64),
   timeZone: z.string().trim().min(1).max(128).optional(),
-  calendarId: z.string().trim().min(1).max(512).optional(),
+  calendarId: graphSegmentSchema().optional(),
   body: z.string().max(100_000).optional(),
   bodyType: z.enum(["text", "html"]).optional(),
   location: z.string().max(500).optional(),
@@ -727,8 +735,8 @@ const createEventSchema = z.object({
   isOnlineMeeting: z.boolean().optional(),
 });
 const updateEventSchema = z.object({
-  eventId: z.string().trim().min(1).max(512),
-  calendarId: z.string().trim().min(1).max(512).optional(),
+  eventId: graphSegmentSchema(),
+  calendarId: graphSegmentSchema().optional(),
   subject: z.string().trim().min(1).max(1_000).optional(),
   startDateTime: z.string().trim().min(1).max(64).optional(),
   endDateTime: z.string().trim().min(1).max(64).optional(),
@@ -741,11 +749,11 @@ const updateEventSchema = z.object({
   isOnlineMeeting: z.boolean().optional(),
 });
 const deleteEventSchema = z.object({
-  eventId: z.string().trim().min(1).max(512),
-  calendarId: z.string().trim().min(1).max(512).optional(),
+  eventId: graphSegmentSchema(),
+  calendarId: graphSegmentSchema().optional(),
 });
 const respondToEventSchema = z.object({
-  eventId: z.string().trim().min(1).max(512),
+  eventId: graphSegmentSchema(),
   action: z.enum(["accept", "tentativelyAccept", "decline"]),
   comment: z.string().max(2_000).optional(),
   sendResponse: z.boolean().optional(),

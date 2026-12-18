@@ -46,11 +46,17 @@ export interface OutlookApi {
 
 export const OUTLOOK_SEND_ACTION_ID = "send";
 
+function validGraphSegment(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed.length > 0 && trimmed !== "." && trimmed !== "..";
+}
+
 export const findOutlookDraft = Effect.fn("Outlook.findDraft")(function* (
   accounts: readonly OutlookAccountToken[],
   draftId: string,
   api: OutlookApi = {},
 ) {
+  if (!validGraphSegment(draftId)) return null;
   for (const account of accounts) {
     const answer = yield* outlookRequest(
       api,
@@ -71,6 +77,7 @@ export const sendOutlookDraft = Effect.fn("Outlook.sendDraft")(function* (
   accounts: Effect.Effect<readonly OutlookAccountToken[], unknown>,
   api: OutlookApi = {},
 ) {
+  if (!validGraphSegment(draft.draftId)) return yield* sendFailed("invalid draft id");
   const signedIn = yield* accounts.pipe(Effect.catch(() => Effect.succeed<readonly OutlookAccountToken[]>([])));
   const token = signedIn.find((account) => account.name === draft.account.name)?.token;
   if (!token) return yield* sendFailed("the Outlook account is not signed in");
@@ -84,7 +91,7 @@ export const sendOutlookDraft = Effect.fn("Outlook.sendDraft")(function* (
   if (!current?.success || !current.data.isDraft || current.data.changeKey !== draft.changeKey) {
     return yield* new OutlookDraftFailed({ message: sourceText("error.backend.gmailDraftChanged") });
   }
-  const sent = yield* outlookRequest(api, token, `/me/messages/${encodeURIComponent(draft.draftId)}/send`, {});
+  const sent = yield* outlookRequest(api, token, `/me/messages/${encodeURIComponent(draft.draftId)}/send`, "POST");
   if (sent.status !== 202 && sent.status !== 200 && sent.status !== 204) {
     return yield* sendFailed(graphError(sent.body) ?? `HTTP ${sent.status}`);
   }
@@ -120,7 +127,7 @@ function sendFailed(reason: string) {
   return new OutlookDraftFailed({ message: sourceText("error.backend.outlookSendFailed", { reason }) });
 }
 
-function outlookRequest(api: OutlookApi, token: string, path: string, json?: unknown) {
+function outlookRequest(api: OutlookApi, token: string, path: string, method: "GET" | "POST" = "GET") {
   const run = api.fetch ?? fetch;
   const baseUrl = (api.apiUrl ?? MICROSOFT_GRAPH_API_URL).replace(/\/+$/u, "");
   return Effect.acquireUseRelease(
@@ -130,13 +137,11 @@ function outlookRequest(api: OutlookApi, token: string, path: string, json?: unk
         const response = yield* Effect.tryPromise({
           try: () =>
             run(`${baseUrl}${path}`, {
-              method: json === undefined ? "GET" : "POST",
+              method,
               headers: {
                 Authorization: `Bearer ${token}`,
                 Accept: "application/json",
-                ...(json === undefined ? {} : { "Content-Type": "application/json" }),
               },
-              ...(json === undefined ? {} : { body: JSON.stringify(json) }),
               redirect: "error",
               signal: AbortSignal.any([controller.signal, AbortSignal.timeout(GRAPH_REQUEST_TIMEOUT_MS)]),
             }),

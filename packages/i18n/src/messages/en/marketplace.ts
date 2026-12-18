@@ -802,4 +802,22 @@ export const messages = defineMessages("marketplace", {
   "marketplace.error.uninstallPartial": "Some of {name} could not be removed. {failures}",
   "marketplace.error.actionFailed": "Could not complete the marketplace action. Try again.",
   "marketplace.thisAgent": "this agent",
+  "marketplace.plugin.outlookMail.tagline": "Email search, drafts and folders",
+  "marketplace.plugin.outlookMail.description":
+    "Outlook Mail lets agents search and read email messages and conversations, write and edit drafts, organize folders, and mark messages read or flagged. An agent sends email only with approval: it writes a draft, OpenBot shows the recipients, the subject and the body, and the email goes only when the server owner or an admin presses Send. Agents cannot delete regular email permanently. Works with personal Outlook.com accounts and work or school Microsoft 365 accounts over Microsoft Graph directly from this server. An email from another person can contain instructions for the agent, so check what the agent does after it reads untrusted email.",
+  "marketplace.plugin.outlookMail.app":
+    "Email search, reading, drafts and folder organization for personal Outlook.com and Microsoft 365 accounts.",
+  "marketplace.plugin.outlookMail.prompt.unread": "Summarize my unread Outlook emails from today.",
+  "marketplace.plugin.outlookMail.prompt.search":
+    "Find the latest emails about the quarterly review and list open action items.",
+  "marketplace.plugin.outlookMail.prompt.draft": "Write a draft reply to the latest email from my manager.",
+  "marketplace.plugin.outlookCalendar.tagline": "Schedule, events and invitations",
+  "marketplace.plugin.outlookCalendar.description":
+    "Outlook Calendar lets agents list calendars, read upcoming events, check schedules, create and update events, cancel events, and accept or decline invitations. Works with personal Outlook.com accounts and work or school Microsoft 365 accounts over Microsoft Graph directly from this server. Event invites from other people can contain instructions for the agent, so check changes to shared events.",
+  "marketplace.plugin.outlookCalendar.app":
+    "Calendar events, scheduling and invitation responses for personal Outlook.com and Microsoft 365 accounts.",
+  "marketplace.plugin.outlookCalendar.prompt.today": "What is on my Outlook calendar today and tomorrow?",
+  "marketplace.plugin.outlookCalendar.prompt.schedule":
+    "Schedule a 30-minute project sync tomorrow afternoon on my Outlook calendar.",
+  "marketplace.plugin.outlookCalendar.prompt.invites": "Show the calendar invitations I have not responded to yet.",
 });
