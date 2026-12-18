@@ -2844,8 +2844,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         runsTurn: (agentId) => this.#runsTurn(agentId),
         interrupt: (agentId, turnId, mayStop) => {
           this.#turn.markAgentStop(turnId);
+          const commandOwner = this.#turnThreadCommandOwner(agentId, turnId, undefined);
           return this.#interruptTurn(agentId, turnId, undefined, mayStop, true).pipe(
-            Effect.tap((stopped) => (stopped ? Effect.void : Effect.sync(() => this.#turn.forgetOpenBotStop(turnId)))),
+            Effect.tap((stopped) =>
+              stopped
+                ? this.#stopTurnCommands(agentId, commandOwner, turnId)
+                : Effect.sync(() => this.#turn.forgetOpenBotStop(turnId)),
+            ),
             Effect.tapError(() => Effect.sync(() => this.#turn.forgetOpenBotStop(turnId))),
             toToolOperationFailed,
           );
@@ -9423,10 +9428,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     turnId: string,
     executionThreadId: string | undefined,
   ): { client: AgentClient; externalThreadId: string; turnId: string }[] {
-    const agent = this.#store.get(agentId);
-    const threadId = executionThreadId ?? this.#conversation.snapshotWithTurn(agentId, turnId)?.threadId;
-    const externalThreadId = agent ? this.#runningSession(agent, threadId) : undefined;
-    const client = externalThreadId ? this.#conversation.openClientFor(externalThreadId) : undefined;
     const subagents =
       executionThreadId || this.#turn.turnStartedAt(turnId) !== null
         ? []
@@ -9434,7 +9435,20 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             .workingCodexChildren(agentId, turnId)
             .map((child) => ({ client: child.client, externalThreadId: child.threadId, turnId: child.turnId }));
     if (subagents.length > 0) return subagents;
-    return externalThreadId && client ? [{ client, externalThreadId, turnId }] : [];
+    const owner = this.#turnThreadCommandOwner(agentId, turnId, executionThreadId);
+    return owner ? [owner] : [];
+  }
+
+  #turnThreadCommandOwner(
+    agentId: string,
+    turnId: string,
+    executionThreadId: string | undefined,
+  ): { client: AgentClient; externalThreadId: string; turnId: string } | null {
+    const agent = this.#store.get(agentId);
+    const threadId = executionThreadId ?? this.#conversation.snapshotWithTurn(agentId, turnId)?.threadId;
+    const externalThreadId = agent ? this.#runningSession(agent, threadId) : undefined;
+    const client = externalThreadId ? this.#conversation.openClientFor(externalThreadId) : undefined;
+    return externalThreadId && client ? { client, externalThreadId, turnId } : null;
   }
 
   #stopTurnCommands(

@@ -539,8 +539,10 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   commands. It matches the thread's background terminals to the turn's
   `commandExecution` items by item ID or process ID, sends `thread/backgroundTerminals/terminate` for each, and
   lists them again. A command that the turn starts after the Stop ends too. Commands of earlier turns, such as
-  a server, keep running. The step runs in the background for up to 5 s and only logs a failure. A task Stop, a
-  stop by another agent and the welcome skip do not use it; closing a task is a separate path (#25650) (#32760).
+  a server, keep running. The step runs in the background for up to 5 s and only logs a failure. A stop by another
+  agent (`interrupt_agent`) ends the commands of the turn that it stopped, on that turn's own thread, and only after
+  the stop is allowed (#33406). A task Stop and the welcome skip do not use it; closing a task is a separate path
+  (#25650) (#32760).
 - The Codex app server keeps the tool list of each MCP server in memory for 30 minutes. With a valid
   list, a resumed thread does not wait for its MCP servers to start; without one, the first turn waits
   up to `mcp_optional_startup_grace_ms` (10 s) for each slow server. So `ProviderRuntime` stops an

@@ -42,6 +42,7 @@ let turns = 0;
 let commands = 0;
 const terminals = new Map();
 const held = new Map();
+const calls = new Map();
 process.stdout.on("error", (error) => { if (error.code === "EPIPE") process.exit(0); throw error; });
 const line = (message) => JSON.stringify(message) + "\\n";
 const write = (...messages) => process.stdout.write(messages.map(line).join(""));
@@ -103,6 +104,18 @@ const answer = (message) => {
         { method: "item/started", params: { threadId, turnId, item: user } },
         { method: "item/completed", params: { threadId, turnId, item: user } },
       ];
+      const call = text.match(/CALL:(send_message|interrupt_agent):([A-Za-z0-9_-]+)/);
+      if (call) {
+        const [, tool, agentId] = call;
+        const args = tool === "send_message" ? { recipientAgentIds: [agentId], text: "Encode the clip." } : { agentId, reason: "Stop the encode." };
+        const id = "tool-" + turnId;
+        calls.set(id, { threadId, turnId, tool });
+        return write(...opening, { id, method: "item/tool/call", params: { threadId, turnId, callId: "call-" + turnId, namespace: "openbot", tool: "tool_call", arguments: { name: "openbot." + tool, arguments: args } } });
+      }
+      if (!["Render the video.", "Mix the audio.", "Encode the clip."].some((work) => text.includes(work)) && !/Start the preview server[.]|Start a helper server[.]|Delegate the render[.]|Spawn a builder[.]/.test(text)) {
+        const reply = { type: "agentMessage", id: "message-" + turnId, text: "Noted.", phase: "final_answer" };
+        return write(...opening, { method: "item/completed", params: { threadId, turnId, item: reply } }, endTurn(threadId, turnId, "completed"));
+      }
       if (text.includes("Start the preview server.")) {
         const reply = { type: "agentMessage", id: "message-" + turnId, text: "The preview server runs.", phase: "final_answer" };
         return write(...opening, startCommand(threadId, turnId, "preview-server", true), { method: "item/completed", params: { threadId, turnId, item: reply } }, endTurn(threadId, turnId, "completed"));
@@ -129,7 +142,7 @@ const answer = (message) => {
         held.set(childTurn, { threadId: child, late: false });
         return write(...opening, { method: "item/started", params: { threadId, turnId, item: collab } }, { method: "item/completed", params: { threadId, turnId, item: { ...collab, status: "completed" } } }, { method: "turn/started", params: { threadId: child, turn: { id: childTurn } } }, startCommand(child, childTurn, "helper-build", true), startCommand(threadId, turnId, "builder-server", true), { method: "item/completed", params: { threadId, turnId, item: reply } }, endTurn(threadId, turnId, "completed"));
       }
-      const tag = text.includes("Render the video.") ? "render" : "mix";
+      const tag = text.includes("Render the video.") ? "render" : text.includes("Encode the clip.") ? "encode" : "mix";
       held.set(turnId, { threadId, late: text.includes("Mix the audio.") });
       return write(...opening, startCommand(threadId, turnId, tag + "-job", true), startCommand(threadId, turnId, tag + "-child", false));
     }
@@ -158,6 +171,13 @@ process.stdin.on("data", (chunk) => {
       const message = JSON.parse(text);
       log({ method: message.method ?? null, id: message.id ?? null, params: message.params ?? null });
       if (message.method && message.id !== undefined) answer(message);
+      else if (!message.method && calls.has(message.id)) {
+        const call = calls.get(message.id);
+        calls.delete(message.id);
+        log({ tool: call.tool, threadId: call.threadId, result: JSON.stringify(message.result ?? message.error ?? null) });
+        const reply = { type: "agentMessage", id: "message-" + call.turnId, text: "Done.", phase: "final_answer" };
+        write({ method: "item/completed", params: { threadId: call.threadId, turnId: call.turnId, item: reply } }, endTurn(call.threadId, call.turnId, "completed"));
+      }
     }
     newline = buffer.indexOf("\\n");
   }
@@ -215,6 +235,8 @@ interface ProtocolEntry {
   answered: string | null;
   threadId: string | null;
   command: string | null;
+  tool: string | null;
+  result: string | null;
   running: string[];
 }
 
@@ -229,6 +251,8 @@ function protocol(): ProtocolEntry[] {
       answered: getString(entry, "answered"),
       threadId: getString(entry, "threadId"),
       command: getString(entry, "command"),
+      tool: getString(entry, "tool"),
+      result: getString(entry, "result"),
       running: Array.isArray(entry.running)
         ? entry.running.filter((command): command is string => typeof command === "string")
         : [],
@@ -245,6 +269,14 @@ function terminatedCommands(from: number): string[] {
 
 function commandStarted(threadId: string, command: string): boolean {
   return protocol().some((entry) => entry.launched === command && entry.threadId === threadId);
+}
+
+function toolResult(from: number, tool: string): string | null {
+  return (
+    protocol()
+      .slice(from)
+      .find((entry) => entry.tool === tool)?.result ?? null
+  );
 }
 
 function runningCommands(threadId: string): string[] {
@@ -402,6 +434,45 @@ try {
     ["helper-build"],
     ["builder-server", "preview-server"],
   );
+
+  const encoder = await startAgent("Encoder", "Start the preview server.");
+  await waitFor("encoder: the server turn ends", async () => threadOf(encoder) && (await activeTurn(encoder)) === null);
+  const encoderThread = threadOf(encoder);
+  assert.ok(encoderThread, "encoder: no Codex thread");
+  const director = await startAgent("Director", "Start the preview server.");
+  await waitFor(
+    "director: the server turn ends",
+    async () => threadOf(director) && (await activeTurn(director)) === null,
+  );
+  const outsider = await startAgent("Outsider", "Start the preview server.");
+  await waitFor(
+    "outsider: the server turn ends",
+    async () => threadOf(outsider) && (await activeTurn(outsider)) === null,
+  );
+  const askFrom = protocol().length;
+  await runCauseEffect(agents.sendMessage({ agentId: director, text: `CALL:send_message:${encoder}` }));
+  assert.ok(await waitFor("director: the send_message result", () => toolResult(askFrom, "send_message")));
+  await waitFor("encoder: the encode job runs", () => commandStarted(encoderThread, "encode-child"));
+  const encoderTurn = await waitFor("encoder: the encode turn", () => activeTurn(encoder));
+  await waitFor("director: idle", async () => (await activeTurn(director)) === null);
+
+  const refusedFrom = protocol().length;
+  await runCauseEffect(agents.sendMessage({ agentId: outsider, text: `CALL:interrupt_agent:${encoder}` }));
+  const refused = await waitFor("outsider: the interrupt_agent result", () =>
+    toolResult(refusedFrom, "interrupt_agent"),
+  );
+  assert.ok(!refused.includes(encoderTurn), `outsider: the stop was not refused: ${refused}`);
+  await waitFor("outsider: idle", async () => (await activeTurn(outsider)) === null);
+  assert.equal(await activeTurn(encoder), encoderTurn, "outsider: the encode turn stopped");
+  assert.deepEqual(terminatedCommands(refusedFrom), [], "outsider: a refused stop ended a command");
+
+  const agentStopFrom = protocol().length;
+  await runCauseEffect(agents.sendMessage({ agentId: director, text: `CALL:interrupt_agent:${encoder}` }));
+  const stopped = await waitFor("director: the interrupt_agent result", () =>
+    toolResult(agentStopFrom, "interrupt_agent"),
+  );
+  assert.ok(stopped.includes(encoderTurn), `director: the stop did not interrupt the encode turn: ${stopped}`);
+  await checkCase("agent stop", agentStopFrom, [encoderThread], ["encode-child", "encode-job"], ["preview-server"]);
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
