@@ -490,6 +490,7 @@ type ReleasedAcpThread = Pick<
   | "contextUsed"
   | "promptsSinceInstructions"
   | "throwaway"
+  | "unsavedHistory"
 >;
 
 export interface AcpHistoryPersistence {
@@ -721,6 +722,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       contextUsed,
       promptsSinceInstructions,
       throwaway,
+      unsavedHistory,
     }) => ({
       cwd,
       developerInstructions,
@@ -732,6 +734,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       contextUsed,
       promptsSinceInstructions,
       throwaway,
+      unsavedHistory,
     }),
     dispose: (thread) => this.#closeSession(thread),
     reopen: (threadId, released) =>
@@ -2416,7 +2419,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               leftOutMcpServers: new Map(),
               throwaway: isRecord(params) && params.ephemeral === true,
               keepsHistory: !isRecord(params) || params.persistSession !== false,
-              unsavedHistory: [],
+              unsavedHistory: this.#threads.released(id)?.unsavedHistory ?? [],
             };
             threadRef = thread;
             providerResult(
