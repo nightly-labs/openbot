@@ -691,6 +691,7 @@ try {
   const source = turns.get(nativeTurn);
   assert.ok(source);
   const captured = await runCauseEffect(readCapturedSteps(source.client, source.threadId, nativeTurn));
+  assert.deepEqual([...captured.keys()], [nativeTurn], "All command updates count as one turn.");
   const history = captured.get(nativeTurn);
   assert.ok(history, "The original turn has work steps.");
   assert.ok(history.includes("worker.cjs native") && history.includes(BEFORE) && history.includes(AFTER));

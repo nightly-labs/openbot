@@ -1604,6 +1604,10 @@ that fails or that does not stop the turn records the turn in `#failedStops`. Th
 then join the running turn. The stop mark stays, so a late interrupted end still counts as a stop.
 `scripts/steer-before-turn-id-e2e.ts` checks both.
 
+The provider can finish a turn while OpenBot still saves the start of that turn. In this case,
+the turn completion handler sets the delivery status. The queue marks a delivery as interrupted
+only if that handler has finished and the delivery is still running on the same turn.
+
 A custom agent (`acp`) uses the same extension (#4977). Its descriptor has `steer: "reported"`: each
 agent process reports at `initialize` whether it steers, so the provider alone does not tell.
 `AcpAgentClient` adds `steersTurns` to its `model/list` answer, `CustomAcpAgentsClient` puts it on
@@ -1699,15 +1703,20 @@ with the unread messages and the original terminal IDs. The processes keep runni
 output from before the interruption. If several terminals already returned control to Codex, only
 Codex knows which ones it selected with `write_stdin`. OpenBot asks it to wait for those IDs only.
 The client maps provider events to the same OpenBot turn and sends later messages and Stop to the
-new provider turn. It sets `rootTurnId` to the first turn ID so a provider change keeps the work
-steps in order. Stop targets the foreground commands and the sessions selected for a wait.
+new provider turn. It sets `rootTurnId` to the first turn ID. After a restart, OpenBot uses the
+latest result for that ID and puts the replies in the original turn. It uses the time of the
+last saved message in each page to keep new replies in order. If Codex read the update during
+the interrupt, OpenBot keeps its delivery ID and sends only the command note. A provider
+change counts the whole sequence as one turn and keeps the work steps in order.
+Stop targets the foreground commands and the sessions selected for a wait.
 It leaves independent background terminals alone.
 
 In code mode, one cell can return control while it still waits for a shell command. A later cell
 can then start another command. The terminal list alone does not identify a cell that still waits.
 For an unread message, Stop or the inactivity check, OpenBot can read the last 512 KiB of the local
 Codex session file. It uses the path from `thread/read` only for the same thread under the Codex
-sessions folder. It checks the turn ID in the start event or, for a long turn, the last usage record.
+sessions folder. It skips incomplete JSON lines and invalid wait arguments. It checks the turn ID
+in the start event or, for a long turn, the last usage record.
 The item and process IDs must match `thread/backgroundTerminals/list`. For a direct `write_stdin`
 wait, OpenBot checks the session ID of a pending call in the current turn. It does not send the
 input again. For a running cell, it reads the JavaScript syntax without running the code.
@@ -1722,6 +1731,10 @@ the first second, a command that starts during another wait, two long outputs, a
 and Stop with two active code cells and a separate background command. The test advances the host
 clock by 61 minutes during a direct terminal wait. It checks that both commands stay alive and
 that Stop ends only the command that Codex is waiting on.
+
+`bun scripts/stuck-running-deliveries-e2e.ts` checks a restart after a Codex command received an
+update. It checks completed and failed turns, a message read during the interrupt, a partial session
+record and invalid wait arguments.
 
 Use `bun run test:codex-command-steer --long-wait` for two 65-second waits. One ends when the
 last command from the first response finishes. The other ends when a message arrives while one

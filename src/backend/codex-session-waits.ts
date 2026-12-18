@@ -9,7 +9,7 @@ import { isPathInside } from "./path-containment";
 import { getRecord, getString } from "./protocol";
 
 const MAX_TURN_BYTES = 512 * 1024;
-const decodeLine = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
+const decodeLine = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 const decodeTerminalWait = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ session_id: Schema.Int })));
 
 type WaitReason = "stop" | "stall" | "steer";
@@ -58,7 +58,7 @@ function pendingCalls(lines: string[], turnId: string, reason: WaitReason) {
   const terminals = new Map<string, string>();
   const entries = lines
     .filter((line) => /task_started|token_usage_record|custom_tool_call|function_call/u.test(line))
-    .map((line) => decodeLine(line));
+    .flatMap((line) => Option.toArray(decodeLine(line)));
   const start = entries.findLastIndex(
     (entry) =>
       getString(entry, "type") === "event_msg" && getString(getRecord(entry, "payload"), "type") === "task_started",
@@ -80,7 +80,7 @@ function pendingCalls(lines: string[], turnId: string, reason: WaitReason) {
       const wait = decodeTerminalWait(item.arguments);
       if (Option.isSome(wait)) terminals.set(id, String(wait.value.session_id));
     } else if (kind === "function_call" && item.name === "wait" && isString(item.arguments)) {
-      const cell = getString(decodeLine(item.arguments), "cell_id");
+      const cell = getString(Option.getOrNull(decodeLine(item.arguments)), "cell_id");
       if (cell) waits.set(id, cell);
     } else if (kind === "custom_tool_call_output" || kind === "function_call_output") {
       const output = Array.isArray(item.output) ? getString(item.output[0], "text") : item.output;

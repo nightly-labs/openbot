@@ -796,7 +796,9 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
           group.terminals,
         )
       : [];
+    const triggeringDeliveryId = this.#steers.get(key)?.[0]?.deliveryId;
     if (
+      !triggeringDeliveryId ||
       !this.#canWakeCommand(key, clock) ||
       !group.active.some(
         (command) => !command.result && (command.nativeWait === "initial" || polled.includes(command.sessionId)),
@@ -859,7 +861,13 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       ];
       const started = yield* this.#send(
         "turn/start",
-        { threadId, input, clientUserMessageId: deliveries[0]?.deliveryId, parentTurnId: activeId, rootTurnId: turnId },
+        {
+          threadId,
+          input,
+          clientUserMessageId: deliveries[0]?.deliveryId ?? triggeringDeliveryId,
+          parentTurnId: activeId,
+          rootTurnId: turnId,
+        },
         decodeRecordResponse,
         this.#requestTimeoutMs,
         true,
@@ -1764,7 +1772,7 @@ function toHistoryFragment(
 ): ProviderHistoryFragment {
   return {
     turnId: turn.id,
-    ...(turn.rootTurnId ? { rootTurnId: turn.rootTurnId } : {}),
+    ...(turn.rootTurnId ? { rootTurnId: turn.rootTurnId, liveTurnId: turn.rootTurnId } : {}),
     ...(turn.status === undefined ? {} : { status: turn.status }),
     ...(turn.startedAt === undefined ? {} : { startedAt: turn.startedAt }),
     ...(itemOffset === undefined ? {} : { itemOffset }),
