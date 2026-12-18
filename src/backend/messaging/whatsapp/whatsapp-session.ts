@@ -331,6 +331,13 @@ export class WhatsAppSession {
     return metadata;
   });
 
+  readonly lidOf = Effect.fn("WhatsAppSession.lidOf")(function* (this: WhatsAppSession, jid: string) {
+    const socket = this.socket();
+    if (!socket) return null;
+    const address = yield* Effect.promise(() => this.#address(socket, jid));
+    return isLidUser(address) ? address : null;
+  });
+
   readonly registered = Effect.fn("WhatsAppSession.registered")(function* (
     this: WhatsAppSession,
     numbers: readonly string[],
