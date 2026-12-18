@@ -158,6 +158,7 @@ import { VOICE_MESSAGE_AUDIO_ROUTES } from "@openbot/contracts/team-protocol/voi
 import { WHATSAPP_AGENT_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
 import { WHATSAPP_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { WHATSAPP_EVERY_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
+import { WHATSAPP_FAILURE_NOTICES_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-failure-notices-v1";
 import { WHATSAPP_READ_ONLY_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
 import { WHATSAPP_WORKING_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-working-message-v1";
@@ -240,6 +241,7 @@ const PASSIVE_READ_POSTS: readonly string[] = [
   WHATSAPP_CONNECTOR_ROUTES.linkState,
   WHATSAPP_WORKING_MESSAGE_ROUTES.list,
   WHATSAPP_STATUS_REACTIONS_ROUTES.list,
+  WHATSAPP_FAILURE_NOTICES_ROUTES.list,
   WHATSAPP_READ_ONLY_ROUTES.list,
   WHATSAPP_EVERY_MESSAGE_ROUTES.list,
   WHATSAPP_AGENT_CONNECTOR_ROUTES.overview,

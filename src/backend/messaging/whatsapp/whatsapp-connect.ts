@@ -1,16 +1,19 @@
 import { randomUUID } from "node:crypto";
+import { isAppLanguage } from "@openbot/contracts/app-language";
 import type {
   StartWhatsAppLinkInput,
   WhatsAppAccount,
+  WhatsAppFailureNotices,
   WhatsAppGroupList,
   WhatsAppLinkState,
   WhatsAppSender,
 } from "@openbot/contracts/ipc";
 import { MESSAGING_LIMITS } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { redactSecrets } from "@openbot/logging";
 import { newStoreKey } from "@openbot/whatsapp/auth-store";
 import { isJidGroup } from "@openbot/whatsapp/baileys";
-import { Effect, Schema } from "effect";
+import { Effect, Schema, Semaphore } from "effect";
 import type { MessagingHistoryStore } from "../messaging-history-store";
 import type { MessagingCredentials, MessagingOperationFailed } from "../messaging-service";
 import type { MessagingStore } from "../messaging-store";
@@ -64,6 +67,7 @@ export class WhatsAppConnect implements WhatsAppPolicy {
   readonly #credentials: MessagingCredentials;
   readonly #hooks: WhatsAppConnectHooks;
   readonly #requests = new WhatsAppPairingRequests();
+  readonly #settingsWrites = Semaphore.makeUnsafe(1);
   #link: RunningLink | null = null;
   #state: WhatsAppLinkState = IDLE;
 
@@ -180,6 +184,7 @@ export class WhatsAppConnect implements WhatsAppPolicy {
         ownNumber: this.#ownNumber(record.connectionId),
         workingMessage: this.workingMessage(record.connectionId),
         statusReactions: this.statusReactions(record.connectionId),
+        failureNotices: this.failureNotices(record.connectionId),
         allowedSenders: this.#store.allowedSenders(record.connectionId).slice(0, MESSAGING_LIMITS.allowedSenders),
         pendingRequests: this.#requests.list(record.workspaceId),
       }));
@@ -279,15 +284,23 @@ export class WhatsAppConnect implements WhatsAppPolicy {
         .pipe(Effect.catch(() => Effect.void));
   });
 
+  #saveSettings(workspaceId: string, changes: Record<string, string>) {
+    return this.#settingsWrites.withPermit(
+      Effect.gen({ self: this }, function* () {
+        const connectionId = yield* this.#connectionId(workspaceId);
+        const values = this.#credentials.get(connectionId);
+        if (!values) return yield* failure("error.messaging.whatsappNotConnected");
+        yield* this.#credentials.set(connectionId, { ...values, ...changes });
+      }),
+    );
+  }
+
   readonly setOwnNumber = Effect.fn("WhatsAppConnect.setOwnNumber")(function* (
     this: WhatsAppConnect,
     workspaceId: string,
     ownNumber: boolean,
   ) {
-    const connectionId = yield* this.#connectionId(workspaceId);
-    const values = this.#credentials.get(connectionId);
-    if (!values) return yield* failure("error.messaging.whatsappNotConnected");
-    yield* this.#credentials.set(connectionId, { ...values, ownNumber: ownNumber ? "1" : "0" });
+    yield* this.#saveSettings(workspaceId, { ownNumber: ownNumber ? "1" : "0" });
     if (ownNumber) this.#requests.clear(workspaceId);
   });
 
@@ -296,10 +309,7 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     workspaceId: string,
     workingMessage: boolean,
   ) {
-    const connectionId = yield* this.#connectionId(workspaceId);
-    const values = this.#credentials.get(connectionId);
-    if (!values) return yield* failure("error.messaging.whatsappNotConnected");
-    yield* this.#credentials.set(connectionId, { ...values, workingMessage: workingMessage ? "1" : "0" });
+    yield* this.#saveSettings(workspaceId, { workingMessage: workingMessage ? "1" : "0" });
   });
 
   readonly setStatusReactions = Effect.fn("WhatsAppConnect.setStatusReactions")(function* (
@@ -307,10 +317,15 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     workspaceId: string,
     statusReactions: boolean,
   ) {
-    const connectionId = yield* this.#connectionId(workspaceId);
-    const values = this.#credentials.get(connectionId);
-    if (!values) return yield* failure("error.messaging.whatsappNotConnected");
-    yield* this.#credentials.set(connectionId, { ...values, statusReactions: statusReactions ? "1" : "0" });
+    yield* this.#saveSettings(workspaceId, { statusReactions: statusReactions ? "1" : "0" });
+  });
+
+  readonly setFailureNotices = Effect.fn("WhatsAppConnect.setFailureNotices")(function* (
+    this: WhatsAppConnect,
+    workspaceId: string,
+    notices: Partial<WhatsAppFailureNotices>,
+  ) {
+    yield* this.#saveSettings(workspaceId, failureNoticeValues(notices));
   });
 
   readonly groups = Effect.fn("WhatsAppConnect.groups")(function* (this: WhatsAppConnect, workspaceId: string) {
@@ -358,9 +373,11 @@ export class WhatsAppConnect implements WhatsAppPolicy {
         ownNumber: ownNumber ? "1" : "0",
         ...(earlier?.workingMessage === "0" ? { workingMessage: "0" } : {}),
         ...(earlier?.statusReactions === "0" ? { statusReactions: "0" } : {}),
+        ...failureNoticeValues(this.failureNotices(connectionId)),
       });
       if (previous && previous !== link.storeId) this.#runtime.delete(previous);
     }).pipe(
+      this.#settingsWrites.withPermit,
       Effect.onError(() =>
         Effect.gen({ self: this }, function* () {
           yield* link.handle.session.stop();
@@ -446,6 +463,26 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     return values ? whatsAppCredentials(values).statusReactions : true;
   }
 
+  failureNotices(connectionId: string): WhatsAppFailureNotices {
+    const values = this.#credentials.get(connectionId);
+    const language = values?.whatsappFailureLanguage;
+    return {
+      privateGroups: values?.whatsappPrivateGroupFailures === "1",
+      language: isAppLanguage(language) && language !== "system" ? language : "en",
+      text: noticeText(values?.whatsappFailureText ?? ""),
+    };
+  }
+
+  failureDestination(connectionId: string, platformChannelId: string): "self" | "chat" | "quiet" {
+    if (isJidGroup(platformChannelId) && this.failureNotices(connectionId).privateGroups) return "self";
+    return this.postsAsOwner(connectionId, platformChannelId) ? "quiet" : "chat";
+  }
+
+  failureGroupName(connectionId: string, groupId: string): string {
+    const current = this.#handle(connectionId)?.chats.groupName(groupId);
+    return current || this.#store.allowedSenders(connectionId).find((sender) => sender.id === groupId)?.name || groupId;
+  }
+
   #connectionId(workspaceId: string): Effect.Effect<string, WhatsAppConnectFailed> {
     const record = this.#store.connectionForWorkspace("whatsapp", workspaceId);
     return record && this.#credentials.status(record.connectionId) !== "missing"
@@ -467,6 +504,18 @@ function failureError(key: WhatsAppErrorKey): WhatsAppConnectFailed {
 
 function failure(key: WhatsAppErrorKey): Effect.Effect<never, WhatsAppConnectFailed> {
   return Effect.fail(failureError(key));
+}
+
+function noticeText(text: string): string {
+  return redactSecrets(text.trim()).slice(0, MESSAGING_LIMITS.failureNotice);
+}
+
+function failureNoticeValues(notices: Partial<WhatsAppFailureNotices>): Record<string, string> {
+  const values: Record<string, string> = {};
+  if (notices.privateGroups !== undefined) values.whatsappPrivateGroupFailures = notices.privateGroups ? "1" : "0";
+  if (notices.language !== undefined) values.whatsappFailureLanguage = notices.language;
+  if (notices.text !== undefined) values.whatsappFailureText = noticeText(notices.text);
+  return values;
 }
 
 function savedName(name: string): string {

@@ -9,9 +9,12 @@ import type { JSX } from "@solidjs/web";
 import { useText } from "../../text";
 
 const options: AppLanguageOption[] = [...APP_LANGUAGE_OPTIONS];
+const languages = options.filter((option) => option.id !== "system");
 
 export interface LanguageSelectProps {
   value: AppLanguage;
+  label?: string;
+  includeSystem?: boolean;
   onChange: (value: AppLanguage) => void;
   disabled?: boolean | undefined;
   mount?: HTMLElement | undefined;
@@ -24,7 +27,7 @@ export function LanguageSelect(props: LanguageSelectProps): JSX.Element {
   return (
     <Select<AppLanguageOption>
       class="settings-modal-select"
-      options={options}
+      options={props.includeSystem === false ? languages : options}
       optionValue="id"
       optionTextValue={label}
       value={appLanguageOption(props.value)}
@@ -37,7 +40,7 @@ export function LanguageSelect(props: LanguageSelectProps): JSX.Element {
         </SelectItem>
       )}
     >
-      <SelectTrigger size="sm" aria-label={t("settings.language.title")}>
+      <SelectTrigger size="sm" aria-label={props.label ?? t("settings.language.title")}>
         <SelectValue<AppLanguageOption>>{(state) => label(state.selectedOption())}</SelectValue>
       </SelectTrigger>
       <SelectContent mount={props.mount} />

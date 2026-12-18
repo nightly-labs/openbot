@@ -1298,6 +1298,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.statusReactions": "תגובות סטטוס",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "OpenBot מגיב עם 👀 כשהודעה מגיעה ועם ✅ כשהתשובה מוכנה. יש לכבות כדי לא לשלוח תגובות.",
+  "mobile.server.connectors.whatsapp.privateGroupFailures": "שליחת הודעות כשל מקבוצות באופן פרטי",
+  "mobile.server.connectors.whatsapp.privateGroupFailuresDescription":
+    "OpenBot שולח את ההודעה, שם הקבוצה והשעה אל ״הודעה לעצמך״. הקבוצה לא מקבלת את ההודעה או את התגובה ❌.",
+  "mobile.server.connectors.whatsapp.failureLanguage": "שפת ההודעה",
+  "mobile.server.connectors.whatsapp.failureText": "הודעת כשל מותאמת אישית",
+  "mobile.server.connectors.whatsapp.failureTextDescription":
+    "יש להשאיר את השדה ריק כדי להשתמש בהודעת ברירת המחדל בשפה שנבחרה.",
   "mobile.server.connectors.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "mobile.server.connectors.whatsapp.orchestratorDescription":
     "הסוכן הזה מקבל את ההודעות ל-OpenBot מכל המספרים המקושרים שלך. הוא עונה בעצמו על הודעות קצרות, מעביר עבודה אחרת לסוכן המתאים, ועונה ב-WhatsApp.",

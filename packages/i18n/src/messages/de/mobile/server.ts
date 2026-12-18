@@ -1173,6 +1173,13 @@ export const messages = {
   "mobile.server.connectors.whatsapp.statusReactions": "Status-Reaktionen",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "OpenBot reagiert mit 👀, wenn eine Nachricht ankommt, und mit ✅, wenn die Antwort fertig ist. Schalte sie aus, um keine Reaktionen zu senden.",
+  "mobile.server.connectors.whatsapp.privateGroupFailures": "Fehlermeldungen aus Gruppen privat senden",
+  "mobile.server.connectors.whatsapp.privateGroupFailuresDescription":
+    "OpenBot sendet die Meldung mit Gruppenname und Uhrzeit an „Nachricht an dich selbst“. Die Gruppe erhält weder die Meldung noch eine ❌-Reaktion.",
+  "mobile.server.connectors.whatsapp.failureLanguage": "Sprache der Meldung",
+  "mobile.server.connectors.whatsapp.failureText": "Eigene Fehlermeldung",
+  "mobile.server.connectors.whatsapp.failureTextDescription":
+    "Lass dieses Feld leer, um die Standardmeldung in der gewählten Sprache zu verwenden.",
   "mobile.server.connectors.whatsapp.orchestratorTitle": "WhatsApp-Orchestrator",
   "mobile.server.connectors.whatsapp.orchestratorDescription":
     "Dieser Agent empfängt die Nachrichten für OpenBot von all deinen verknüpften Nummern. Kurze beantwortet er selbst, andere Aufgaben gibt er an den passenden Agenten weiter und antwortet in WhatsApp.",

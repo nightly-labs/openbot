@@ -2,10 +2,14 @@ import {
   MESSAGING_LIMITS,
   type MessagingConnection,
   type WhatsAppAccount,
+  type WhatsAppFailureNotices,
   type WhatsAppOverview,
   type WhatsAppPairingRequest,
   type WhatsAppSender,
 } from "@openbot/contracts/ipc";
+import { appLanguageOption } from "@openbot/i18n/languages";
+import { TRANSLATED_LOCALES } from "@openbot/i18n/mobile";
+import { sourceTranslateFor } from "@openbot/i18n/source";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
@@ -26,10 +30,16 @@ import {
   whatsappStatus,
 } from "@/features/servers/model/connectors";
 import { useConnectorAction } from "@/features/servers/model/use-server-connectors";
-import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
-import { SettingsSwitch } from "@/features/settings/components/settings-controls";
+import {
+  SettingsContent,
+  SettingsGroupRow,
+  SettingsRow,
+  SettingsSection,
+} from "@/features/settings/components/settings-content";
+import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
+import { SheetFormField } from "@/shared/components/sheet-form-field";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { type MobileText, useText } from "@/shared/lib/text";
 import { UserRound, UsersRound } from "@/shared/ui/icons";
@@ -66,6 +76,73 @@ function numberNote({ t, format }: MobileText, connection: MessagingConnection, 
   }
 }
 
+const NOTICE_LANGUAGES = TRANSLATED_LOCALES.map((value) => ({ value, label: appLanguageOption(value).label }));
+
+function FailureNoticeSettings({
+  notices,
+  busy,
+  onChange,
+}: {
+  notices: WhatsAppFailureNotices;
+  busy: boolean;
+  onChange: (notices: Partial<WhatsAppFailureNotices>) => void;
+}) {
+  const { t } = useText();
+  const { theme } = useUniwind();
+  const [draft, setDraft] = useState(notices.text);
+  const title = t("mobile.server.connectors.whatsapp.failureLanguage");
+  return (
+    <>
+      <SettingsRow supportingText={t("mobile.server.connectors.whatsapp.privateGroupFailuresDescription")}>
+        <SettingsSwitch
+          value={notices.privateGroups}
+          label={t("mobile.server.connectors.whatsapp.privateGroupFailures")}
+          dark={theme === "dark"}
+          disabled={busy}
+          onValueChange={(privateGroups) => onChange({ privateGroups })}
+        />
+      </SettingsRow>
+      <SettingsGroupRow>
+        <SettingsRow
+          trailing={
+            <SettingsPicker
+              value={notices.language}
+              options={NOTICE_LANGUAGES}
+              enabled={!busy}
+              dark={theme === "dark"}
+              label={title}
+              onChange={(language) => onChange({ language })}
+            />
+          }
+        >
+          <Typography.Paragraph>{title}</Typography.Paragraph>
+        </SettingsRow>
+      </SettingsGroupRow>
+      <SettingsGroupRow>
+        <SettingsRow>
+          <SheetFormField
+            label={t("mobile.server.connectors.whatsapp.failureText")}
+            hint={t("mobile.server.connectors.whatsapp.failureTextDescription")}
+            placeholder={sourceTranslateFor(notices.language)("status.messaging.failed")}
+            multiline
+            value={draft}
+            editable={!busy}
+            onChangeText={setDraft}
+            maxLength={MESSAGING_LIMITS.failureNotice}
+          />
+        </SettingsRow>
+      </SettingsGroupRow>
+      {draft.trim() !== notices.text ? (
+        <SettingsGroupRow>
+          <SettingsRow disclosure={false} disabled={busy} onPress={() => onChange({ text: draft.trim() })}>
+            <Typography.Paragraph className="text-accent">{t("common.save")}</Typography.Paragraph>
+          </SettingsRow>
+        </SettingsGroupRow>
+      ) : null}
+    </>
+  );
+}
+
 export function WhatsAppConnectorPage({
   server,
   query,
@@ -86,6 +163,7 @@ export function WhatsAppConnectorPage({
     setWhatsAppOwnNumber,
     setWhatsAppWorkingMessage,
     setWhatsAppStatusReactions,
+    setWhatsAppFailureNotices,
     setWhatsAppSenderReadOnly,
     setWhatsAppGroupEveryMessage,
     addWhatsAppOrchestrator,
@@ -315,6 +393,18 @@ export function WhatsAppConnectorPage({
                   }
                 />
               </SettingsRow>
+            ) : null}
+            {settings?.failureNotices ? (
+              <FailureNoticeSettings
+                key={settings.failureNotices.text}
+                notices={settings.failureNotices}
+                busy={action.busy}
+                onChange={(failureNotices) =>
+                  run(() =>
+                    setWhatsAppFailureNotices({ workspaceId: connection.workspaceId, failureNotices }, serverId),
+                  )
+                }
+              />
             ) : null}
             {connection.state === "invalid_token" || connection.state === "secret_storage_unavailable" ? (
               <SettingsRow

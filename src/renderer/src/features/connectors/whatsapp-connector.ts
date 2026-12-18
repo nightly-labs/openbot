@@ -36,6 +36,7 @@ export type WhatsAppPort = Pick<
   | "setWhatsAppOwnNumber"
   | "setWhatsAppWorkingMessage"
   | "setWhatsAppStatusReactions"
+  | "setWhatsAppFailureNotices"
   | "setWhatsAppSenderReadOnly"
   | "setWhatsAppGroupEveryMessage"
 >;
@@ -59,6 +60,7 @@ export type HostWhatsAppApi = Pick<
   | "hostSetWhatsAppOwnNumber"
   | "hostSetWhatsAppWorkingMessage"
   | "hostSetWhatsAppStatusReactions"
+  | "hostSetWhatsAppFailureNotices"
   | "hostSetWhatsAppSenderReadOnly"
   | "hostSetWhatsAppGroupEveryMessage"
 >;
@@ -88,6 +90,7 @@ export function hostWhatsAppPort(
     setWhatsAppOwnNumber: (input) => call((api, id) => api.hostSetWhatsAppOwnNumber(input, id)),
     setWhatsAppWorkingMessage: (input) => call((api, id) => api.hostSetWhatsAppWorkingMessage(input, id)),
     setWhatsAppStatusReactions: (input) => call((api, id) => api.hostSetWhatsAppStatusReactions(input, id)),
+    setWhatsAppFailureNotices: (input) => call((api, id) => api.hostSetWhatsAppFailureNotices(input, id)),
     setWhatsAppSenderReadOnly: (input) => call((api, id) => api.hostSetWhatsAppSenderReadOnly(input, id)),
     setWhatsAppGroupEveryMessage: (input) => call((api, id) => api.hostSetWhatsAppGroupEveryMessage(input, id)),
   };
@@ -320,6 +323,8 @@ export function createWhatsAppConnector(
           run(() => port().setWhatsAppWorkingMessage({ workspaceId, workingMessage })),
         onSetStatusReactions: (workspaceId, statusReactions) =>
           run(() => port().setWhatsAppStatusReactions({ workspaceId, statusReactions })),
+        onSetFailureNotices: (workspaceId, failureNotices) =>
+          run(() => port().setWhatsAppFailureNotices({ workspaceId, failureNotices })),
         onAddOrchestrator: (choice) =>
           run(async () => {
             const { sectionId } = await port().addWhatsAppOrchestrator({ ...(choice ?? {}) });

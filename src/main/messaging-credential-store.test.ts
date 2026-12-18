@@ -38,10 +38,16 @@ describe("MessagingCredentialStore redaction", () => {
       }),
     );
     await Effect.runPromise(
-      store.set("whatsapp-connection", { whatsappStoreKey: "c3RvcmUta2V5LXNldA==", storeId: "store-id-set-1" }),
+      store.set("whatsapp-connection", {
+        whatsappStoreKey: "c3RvcmUta2V5LXNldA==",
+        storeId: "store-id-set-1",
+        whatsappFailureLanguage: "zh-Hant",
+        whatsappFailureText: "Please try again later.",
+      }),
     );
 
     expect(redactText("Setor: Financeiro, @setor_helper_bot")).toBe("Setor: Financeiro, @setor_helper_bot");
+    expect(redactText("zh-Hant: Please try again later.")).toBe("zh-Hant: Please try again later.");
     expect(redactText("chat -1001234567890 bot 7012345678 key c3RvcmUta2V5LXNldA==")).toBe(
       "chat [redacted] bot [redacted] key [redacted]",
     );

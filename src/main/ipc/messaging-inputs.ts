@@ -14,6 +14,7 @@ import type {
   RemoveWhatsAppSenderInput,
   SetDiscordAccessInput,
   SetMessagingEnabledInput,
+  SetWhatsAppFailureNoticesInput,
   SetWhatsAppGroupEveryMessageInput,
   SetWhatsAppOwnNumberInput,
   SetWhatsAppSenderReadOnlyInput,
@@ -27,6 +28,7 @@ import {
   isAgentModel,
   isAgentProvider,
   isReasoningEffort,
+  isWhatsAppFailureNoticeUpdate,
   isWhatsAppSender,
   parseDiscordAllowedRoles,
   parseWhatsAppAgentToken,
@@ -177,6 +179,20 @@ export function parseSetWhatsAppOwnNumberInput(value: unknown): SetWhatsAppOwnNu
 export function parseSetWhatsAppWorkingMessageInput(value: unknown): SetWhatsAppWorkingMessageInput {
   if (!isObject(value) || !isBoolean(value.workingMessage)) throw new Error("A messaging request is invalid.");
   return { workspaceId: requireString(value.workspaceId, "Workspace id"), workingMessage: value.workingMessage };
+}
+
+export function parseSetWhatsAppFailureNoticesInput(value: unknown): SetWhatsAppFailureNoticesInput {
+  if (!isObject(value) || !isWhatsAppFailureNoticeUpdate(value.failureNotices))
+    throw new Error(sourceText("error.team.requestFailed"));
+  const { privateGroups, language, text } = value.failureNotices;
+  return {
+    workspaceId: requireString(value.workspaceId, "Workspace id"),
+    failureNotices: {
+      ...(privateGroups !== undefined ? { privateGroups } : {}),
+      ...(language !== undefined ? { language } : {}),
+      ...(text !== undefined ? { text: text.trim() } : {}),
+    },
+  };
 }
 
 export function parseSetWhatsAppStatusReactionsInput(value: unknown): SetWhatsAppStatusReactionsInput {

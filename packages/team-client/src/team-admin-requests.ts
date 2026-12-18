@@ -123,6 +123,7 @@ import {
   decodeHostVaultState,
   decodeHostVoiceModel,
   decodeHostWhatsAppAgentOverview,
+  decodeHostWhatsAppFailureNotices,
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
@@ -279,6 +280,7 @@ import {
   type SetProviderApiKeyInput,
   type SetRoutineResultDestinationInput,
   type SetVoiceAudioInput,
+  type SetWhatsAppFailureNoticesInput,
   type SetWhatsAppGroupEveryMessageInput,
   type SetWhatsAppOwnNumberInput,
   type SetWhatsAppSenderReadOnlyInput,
@@ -309,6 +311,7 @@ import {
   type WhatsAppAgentOverview,
   type WhatsAppAgentWorkspaceInput,
   type WhatsAppEveryMessageList,
+  type WhatsAppFailureNoticesList,
   type WhatsAppGroupList,
   type WhatsAppLinkState,
   type WhatsAppOverview,
@@ -528,6 +531,7 @@ import { WEBHOOK_TESTS_ROUTES } from "@openbot/contracts/team-protocol/webhook-t
 import { WHATSAPP_AGENT_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
 import { WHATSAPP_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { WHATSAPP_EVERY_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
+import { WHATSAPP_FAILURE_NOTICES_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-failure-notices-v1";
 import { WHATSAPP_READ_ONLY_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
 import { WHATSAPP_WORKING_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-working-message-v1";
@@ -3125,6 +3129,19 @@ export function whatsappConnectorSetStatusReactions(
   input: SetWhatsAppStatusReactionsInput,
 ): Effect.Effect<void, TeamAdminRequestError> {
   return adminCall(() => request("POST", WHATSAPP_STATUS_REACTIONS_ROUTES.update, ignoreResponse, { ...input }));
+}
+
+export function whatsappConnectorSetFailureNotices(
+  request: TeamApiRequest,
+  input: SetWhatsAppFailureNoticesInput,
+): Effect.Effect<void, TeamAdminRequestError> {
+  return adminCall(() => request("POST", WHATSAPP_FAILURE_NOTICES_ROUTES.update, ignoreResponse, { ...input }));
+}
+
+export function whatsappConnectorFailureNotices(
+  request: TeamApiRequest,
+): Effect.Effect<WhatsAppFailureNoticesList, TeamAdminRequestError> {
+  return adminCall(() => request("POST", WHATSAPP_FAILURE_NOTICES_ROUTES.list, decodeHostWhatsAppFailureNotices, {}));
 }
 
 export function whatsappConnectorReadOnly(
