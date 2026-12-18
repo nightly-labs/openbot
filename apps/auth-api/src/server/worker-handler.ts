@@ -321,38 +321,32 @@ export function createWorkerHandler(
         SigninD1Settings,
     ) {
       const bindings = { ...workerBindings, DB: observedD1(workerBindings.DB) };
+      const runTruthTask = <A, E>(work: () => Effect.Effect<A, E>): Promise<Exit.Exit<A, E>> =>
+        withHostD1Truth(bindings, () => runApiEffect(Effect.exit(work()))).catch((error) => Exit.die(error));
       if (controller.cron === SIGNAL_ENTRY_CRON) {
         const [, , delivery] = await Promise.all([
           runSignalEntryCheck(bindings),
           runApiEffect(Effect.exit(retryPendingHostStateInvalidations(bindings, controller.scheduledTime))),
-          withHostD1Truth(bindings, () =>
-            runApiEffect(
-              Effect.exit(
-                deliverRemoteAuthEvents(bindings, controller.scheduledTime, undefined, hostD1WriteTruth(bindings)),
-              ),
-            ),
+          runTruthTask(() =>
+            deliverRemoteAuthEvents(bindings, controller.scheduledTime, undefined, hostD1WriteTruth(bindings)),
           ),
           runApiEffect(Effect.exit(tickBillingD1(bindings, controller.scheduledTime))),
           runApiEffect(flushSigninD1Counts(bindings, controller.scheduledTime)),
-          withHostD1Truth(bindings, () =>
-            runApiEffect(Effect.exit(applyAppsHostChanges(bindings, hostD1WriteTruth(bindings)))),
-          ).then(() => runApiEffect(Effect.exit(tickAppsD1(bindings, controller.scheduledTime)))),
+          runTruthTask(() => applyAppsHostChanges(bindings, hostD1WriteTruth(bindings))).then(() =>
+            runApiEffect(Effect.exit(tickAppsD1(bindings, controller.scheduledTime))),
+          ),
           runApiEffect(Effect.exit(tickHostD1(bindings, controller.scheduledTime))),
           runApiEffect(
             tickSessionTruthMinute(bindings, controller.scheduledTime).pipe(
               Effect.andThen(tickSessionTruthSweep(bindings, controller.scheduledTime)),
             ),
           ),
-          withHostD1Truth(bindings, () =>
-            runApiEffect(
-              Effect.exit(
-                retryPendingHostTruthSyncs(bindings, controller.scheduledTime).pipe(
-                  Effect.andThen(sweepPendingHostTruth(bindings, controller.scheduledTime)),
-                  Effect.andThen(flushTicketTruthCounts(bindings, controller.scheduledTime)),
-                  Effect.andThen(flushMembershipTruthCounts(bindings, controller.scheduledTime)),
-                  Effect.andThen(flushBillingCopyCounts(bindings, controller.scheduledTime)),
-                ),
-              ),
+          runTruthTask(() =>
+            retryPendingHostTruthSyncs(bindings, controller.scheduledTime).pipe(
+              Effect.andThen(sweepPendingHostTruth(bindings, controller.scheduledTime)),
+              Effect.andThen(flushTicketTruthCounts(bindings, controller.scheduledTime)),
+              Effect.andThen(flushMembershipTruthCounts(bindings, controller.scheduledTime)),
+              Effect.andThen(flushBillingCopyCounts(bindings, controller.scheduledTime)),
             ),
           ),
         ]);
@@ -366,7 +360,7 @@ export function createWorkerHandler(
                 Effect.ensuring(flush),
               ),
             );
-          }),
+          }).catch(() => console.warn("Custom server email check failed.")),
         ]);
         return;
       }
@@ -409,8 +403,6 @@ export function createWorkerHandler(
         return null;
       });
       const sitesBucket = bindings.SITES;
-      const runTruthTask = <A, E>(work: () => Effect.Effect<A, E>) =>
-        withHostD1Truth(bindings, () => runApiEffect(Effect.exit(work())));
       const runPlainTask = <A, E>(effect: Effect.Effect<A, E>) => runApiEffect(Effect.exit(effect));
       const [
         retentionExit,
