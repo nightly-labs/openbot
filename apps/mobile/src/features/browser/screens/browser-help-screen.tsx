@@ -30,7 +30,7 @@ export function BrowserHelpScreen() {
   );
   return (
     <>
-      {landscape ? <SheetCloseAction onPress={() => router.back()} /> : null}
+      <SheetCloseAction hidden={!landscape} onPress={() => router.back()} />
       <SettingsContent>
         <SettingsSection title={t("mobile.browser.help.movingAround")}>
           {row(ArrowDownUp, t("mobile.browser.help.scroll.title"), t("mobile.browser.help.scroll.body"))}
