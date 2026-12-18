@@ -320,9 +320,21 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     if (!firstUnreadMessageId) return firstUnreadMessageId;
     const start = deps.props.messages.findIndex((message) => message.id === firstUnreadMessageId);
     if (start < 0) return firstUnreadMessageId;
-    const drawn = new Set(drawnMessages().map((message) => message.id));
-    const meeting = drawnMessages().find((row) => row.meetTranscript?.ids.includes(firstUnreadMessageId));
+    const rows = drawnMessages();
+    const meeting = rows.find((row) => row.meetTranscript?.ids.includes(firstUnreadMessageId));
     if (meeting) return meeting.id;
+    const index = rows.findIndex((row) => row.id === firstUnreadMessageId);
+    const answer = rows[index];
+    if (answer?.turnId && isTurnAnswer(answer)) {
+      let boundary = answer;
+      for (let i = index - 1; i >= 0; i--) {
+        const update = rows[i];
+        if (update?.itemType !== "commentary" || update.turnId !== answer.turnId) break;
+        boundary = update;
+      }
+      return boundary.id;
+    }
+    const drawn = new Set(rows.map((message) => message.id));
     return deps.props.messages.slice(start).find((message) => drawn.has(message.id))?.id ?? null;
   });
   const timelineMessages = createMemo(() => {
