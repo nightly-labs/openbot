@@ -10,6 +10,7 @@ const MAX_CHILDREN = 200;
 const IDLE_STATUS = "CASCADE_RUN_STATUS_IDLE";
 const CONVERSATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const recordedChildren = new Map<string, string>();
+const unreadableChildren = new Set<string>();
 
 export interface AntigravitySubagentUsage {
   conversationId: string;
@@ -117,6 +118,7 @@ const DESCENDANTS = `WITH RECURSIVE tree(id, depth) AS (
 )
 SELECT DISTINCT summary.conversation_id, summary.last_modified_time, summary.status, summary.not_fully_idle, summary.killed
 FROM conversation_summaries AS summary JOIN tree ON summary.conversation_id = tree.id
+ORDER BY summary.last_modified_time DESC
 LIMIT ${MAX_CHILDREN}`;
 
 function descendants(root: string, sessionId: string): ChildSummary[] {
@@ -172,14 +174,15 @@ export function readAntigravitySubagentUsage(root: string, sessionId: string): A
   return children.flatMap((child) => {
     const seenKey = `${root}\n${child.id}`;
     if (!child.finished || recordedChildren.get(seenKey) === child.modifiedAt) return [];
-    recordedChildren.set(seenKey, child.modifiedAt);
     try {
       const usage = childUsage(join(root, "conversations", `${child.id}.db`));
+      recordedChildren.set(seenKey, child.modifiedAt);
       const parsed = Date.parse(child.modifiedAt);
       const modifiedAt = Number.isFinite(parsed) ? parsed : null;
       return [...usage].map(([model, tokens]) => ({ conversationId: child.id, model, tokens, modifiedAt }));
     } catch (error) {
-      logger.warn("Antigravity subagent usage could not be read.", { error });
+      if (!unreadableChildren.has(seenKey)) logger.warn("Antigravity subagent usage could not be read.", { error });
+      unreadableChildren.add(seenKey);
       return [];
     }
   });
