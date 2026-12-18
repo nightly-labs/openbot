@@ -289,7 +289,8 @@ export class ServerUsageReporter {
   }
 
   #prune(): void {
-    const oldest = usageDay(this.#now() - KEPT_DAYS * DAY_MS);
+    const today = usageDay(this.#now());
+    const oldest = new Date(Date.parse(`${today}T00:00:00Z`) - KEPT_DAYS * DAY_MS).toISOString().slice(0, 10);
     for (const day of [...this.#days.keys()]) {
       if (day >= oldest) continue;
       this.#days.delete(day);
