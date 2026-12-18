@@ -26,6 +26,7 @@ changes, and respect the `STOP` conditions.
 | 016 | Batch channel summary queries | P1 | M | — | PARTIAL: batched unread counts were 2-100x slower; reverted |
 | 017 | Add direct remote protocol coverage | P1 | M | — | DONE |
 | 018 | Pin contract decoder edge behavior | P2 | M | — | DONE |
+| [019](019-proactive-assistance.md) | Give one agent the initiative and avoid repeated model work | P1 | L | — | IN PROGRESS |
 
 Allowed states: `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED: <reason>`,
 `REJECTED: <reason>`.

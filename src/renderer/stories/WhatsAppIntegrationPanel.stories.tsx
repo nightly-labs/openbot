@@ -59,7 +59,7 @@ const PERSONAL: WhatsAppAccount = {
   ownNumber: true,
   workingMessage: true,
   statusReactions: true,
-  failureNotices: { privateGroups: false, language: "en", text: "" },
+  failureNotices: { privateGroups: false, language: "system", text: "" },
   allowedSenders: [
     { id: "447700900456", kind: "contact", name: "Charles Babbage", readOnly: false },
     { id: "120363000000000001@g.us", kind: "group", name: "Family", readOnly: true, everyMessage: false },

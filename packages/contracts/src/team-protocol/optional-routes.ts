@@ -146,6 +146,7 @@ import { PASSWORD_MANAGERS_CODECS } from "./password-managers-v1";
 import { PENDING_APPROVAL_CODECS } from "./pending-approval-v1";
 import { PENDING_PROMPTS_CODECS } from "./pending-prompts-v1";
 import { PHONE_FEEDBACK_CODECS } from "./phone-feedback-v1";
+import { ASSISTANCE_CODECS } from "./proactive-assistance-v1";
 import { PROMPT_CACHE_TTL_CODECS } from "./prompt-cache-ttl-v1";
 import { PROMPT_SUGGESTION_CODECS } from "./prompt-suggestion-v1";
 import { PROVIDER_ACCOUNT_CODE_CODECS } from "./provider-account-code-v1";
@@ -284,6 +285,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...HOST_AGENT_LIMIT_CODECS,
   ...ATTENTION_QUEUE_CODECS,
   ...FOLLOW_UP_CODECS,
+  ...ASSISTANCE_CODECS,
   ...HOST_PERSONALITY_CODECS,
   ...HOST_SHARED_INSTRUCTIONS_CODECS,
   ...HOST_KEY_ROTATION_CODECS,

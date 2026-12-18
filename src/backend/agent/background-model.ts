@@ -18,10 +18,13 @@ export function backgroundModel(agent: AgentSummary, models: readonly AgentModel
   return ownPrice !== null && smallerPrice !== null && smallerPrice < ownPrice ? smaller : own;
 }
 
-export function withBackgroundEffort(model: AgentModelOption): AgentModelOption {
+export function withBackgroundEffort(
+  model: AgentModelOption,
+  minimum: "none" | "minimal" = "minimal",
+): AgentModelOption {
   if (model.reasoningEffortConfigurable === false) return model;
   const effort = AGENT_REASONING_EFFORTS.find(
-    (candidate) => candidate !== "none" && model.supportedReasoningEfforts.includes(candidate),
+    (candidate) => (candidate !== "none" || minimum === "none") && model.supportedReasoningEfforts.includes(candidate),
   );
   return effort ? { ...model, defaultReasoningEffort: effort } : model;
 }

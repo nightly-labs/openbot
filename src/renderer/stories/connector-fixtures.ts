@@ -199,7 +199,7 @@ export const CONNECTED_CONNECTOR_DETAILS: readonly ConnectorDetail[] = STORY_CON
               ownNumber: true,
               workingMessage: true,
               statusReactions: true,
-              failureNotices: { privateGroups: false, language: "en", text: "" },
+              failureNotices: { privateGroups: false, language: "system", text: "" },
               allowedSenders: [],
               pendingRequests: [],
             },

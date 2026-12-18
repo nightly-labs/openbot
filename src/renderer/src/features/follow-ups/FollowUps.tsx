@@ -7,7 +7,9 @@ import type {
   FollowUpSnapshot,
   FollowUpsEvent,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import type { AssistanceChange, AssistanceSnapshot } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import type { FollowUpGroup, FollowUpServer } from "@openbot/team-client/follow-ups";
+import { toast } from "@openbot/ui";
 import type { FollowUpSettingsAction } from "@openbot/ui/features/follow-ups/FollowUpsPanel";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from "solid-js";
@@ -15,6 +17,8 @@ import { createEffect, createMemo, createSignal, onCleanup, onSettled, untrack }
 interface FollowUpsSource {
   servers: () => readonly ServerSummary[];
   supported: (server: ServerSummary) => boolean;
+  hasAssistance: (server: ServerSummary) => boolean;
+  assistance: (serverId: string, change?: AssistanceChange) => Promise<AssistanceSnapshot>;
   account: () => { id: string; followUpPreferences?: FollowUpPreferences | null | undefined } | null;
   save: (preferences: FollowUpPreferences) => Promise<FollowUpPreferences>;
   syncPreferences: (serverId: string, preferences: FollowUpPreferences) => Promise<void>;
@@ -51,6 +55,28 @@ export function createFollowUps(source: FollowUpsSource) {
   let writing = false;
   let generation = 0;
 
+  const notices = new Set<string>();
+  function dismissNotices() {
+    for (const id of notices) toast.dismiss(id);
+    notices.clear();
+  }
+  function notice(serverId: string) {
+    const entry = entries.get(serverId);
+    if (!entry?.group.online || viewers || !preferences().enabled || !preferences().alerts) return;
+    const id = `follow-up-${serverId}`;
+    notices.add(id);
+    toast(t("followUps.title"), {
+      id,
+      description: t("followUps.alert"),
+      duration: 10000,
+      action: {
+        label: t("common.open"),
+        onClick: () => {
+          if (entries.get(serverId) === entry) openAlert(serverId);
+        },
+      },
+    });
+  }
   function publish() {
     setGroups(Array.from(entries.values(), (entry) => entry.group));
   }
@@ -64,12 +90,13 @@ export function createFollowUps(source: FollowUpsSource) {
     };
   }
   function viewDetails() {
+    dismissNotices();
     viewers++;
     if (viewers === 1) for (const entry of entries.values()) void load(entry);
     return () => {
       viewers--;
       if (viewers) return;
-      for (const entry of entries.values()) entry.group = { ...entry.group, snapshot: null };
+      for (const entry of entries.values()) entry.group = { ...entry.group, snapshot: null, assistance: null };
       publish();
     };
   }
@@ -102,11 +129,16 @@ export function createFollowUps(source: FollowUpsSource) {
           result = details;
         } else result = await source.server(id, null);
         if (!valid()) return false;
+        let assistance = entry.group.assistance ?? null;
+        if (viewers && details && entry.group.hasAssistance) {
+          assistance = await source.assistance(id).catch(() => null);
+          if (!valid()) return false;
+        }
         if (entry.notice === notice || change) {
           const { included, revision, preferences } = result;
           const status = { included, revision, preferences: account ? null : preferences };
           const snapshot = viewers ? (details ?? entry.group.snapshot) : null;
-          entry.group = { ...entry.group, status, snapshot, failed: false };
+          entry.group = { ...entry.group, status, snapshot, assistance: viewers ? assistance : null, failed: false };
           if (viewers && !details) entry.refresh = true;
           if (!account && preferences && preferences.revision > (policy?.revision ?? 0)) {
             policy = preferences;
@@ -121,7 +153,7 @@ export function createFollowUps(source: FollowUpsSource) {
         if (change) {
           setProblem(errorMessage(error, t("error.agent.followUpsChange")));
           entry.refresh = true;
-        } else entry.group = { ...entry.group, status: null, snapshot: null, failed: true };
+        } else entry.group = { ...entry.group, status: null, snapshot: null, assistance: null, failed: true };
       }
       return false;
     } finally {
@@ -149,7 +181,7 @@ export function createFollowUps(source: FollowUpsSource) {
       entry.loading = false;
       entry.refresh = false;
       entry.applied = -1;
-      entry.group = { ...entry.group, status: null, snapshot: null };
+      entry.group = { ...entry.group, status: null, snapshot: null, assistance: null };
       publish();
     }
     void load(entry);
@@ -157,9 +189,10 @@ export function createFollowUps(source: FollowUpsSource) {
   function reconcile(
     id: string | null,
     latest: FollowUpPreferences | null,
-    servers: readonly (FollowUpServer & { supported: boolean })[],
+    servers: readonly (FollowUpServer & { supported: boolean; hasAssistance: boolean })[],
   ) {
     if (account !== id) {
+      dismissNotices();
       generation++;
       account = id;
       policy = null;
@@ -182,9 +215,9 @@ export function createFollowUps(source: FollowUpsSource) {
         entries.delete(server.id);
         continue;
       }
-      if (!entry || server.online !== entry.group.online) {
+      if (!entry || server.online !== entry.group.online || server.hasAssistance !== entry.group.hasAssistance) {
         entry = {
-          group: { ...server, snapshot: null, failed: false },
+          group: { ...server, snapshot: null, assistance: null, failed: false },
           loading: false,
           refresh: false,
           version: 0,
@@ -211,6 +244,7 @@ export function createFollowUps(source: FollowUpsSource) {
           logoUrl: server.logoUrl,
           appearance: server.appearance,
           supported: source.supported(server),
+          hasAssistance: source.hasAssistance(server),
           online: server.kind === "local" || server.state === "online",
         })),
     }),
@@ -219,6 +253,7 @@ export function createFollowUps(source: FollowUpsSource) {
   );
   onSettled(() => source.subscribe(refresh));
   onCleanup(() => {
+    dismissNotices();
     generation++;
     entries.clear();
   });
@@ -309,6 +344,20 @@ export function createFollowUps(source: FollowUpsSource) {
     get target() {
       return focus();
     },
+    assistance: (id, command) =>
+      write(async () => {
+        const entry = entries.get(id);
+        if (!entry?.group.hasAssistance || !entry.group.online || !viewers) return false;
+        try {
+          const saved = await source.assistance(id, command);
+          if (entries.get(id) !== entry || !viewers) return false;
+          entry.group = { ...entry.group, assistance: saved };
+          publish();
+          return true;
+        } finally {
+          if (entries.get(id) === entry) void load(entry);
+        }
+      }),
     save,
     change,
     include: change,
@@ -319,5 +368,5 @@ export function createFollowUps(source: FollowUpsSource) {
     openMessage,
   };
   const settings = createMemo(() => (available() ? controls : undefined));
-  return { settings, openAlert, action: () => (available() ? open : undefined) };
+  return { settings, openAlert, notice, action: () => (available() ? open : undefined) };
 }

@@ -706,6 +706,11 @@ export class ProviderAccounts {
       .map((account) => account.id);
   }
 
+  recentUsage(accountId: string): AccountUsageLimit | null {
+    if (this.#usageFailures.has(accountId) || !this.#usageGate(accountId).hasRecentReading()) return null;
+    return this.keptUsage(accountId);
+  }
+
   keptUsage(accountId: string): AccountUsageLimit | null {
     return this.#usage.get(accountId)?.limit ?? null;
   }
@@ -1109,6 +1114,7 @@ export class ProviderAccounts {
       const limit = { ...first, id: account.provider, accountId: account.id };
       this.#usage.set(account.id, { limit, resetCredits });
       this.#usageFailures.delete(account.id);
+      this.#usageGate(account.id).recordReading();
       this.#usageGate(account.id).succeeded();
       return limit;
     });

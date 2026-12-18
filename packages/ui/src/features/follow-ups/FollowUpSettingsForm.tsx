@@ -41,7 +41,9 @@ export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => 
   );
   const ids = () => current().agentIds ?? [];
   const selected = (id: string) => ids().includes(id);
-  const firstName = () => followUpMailAgent(current(), props.agents)?.name;
+  const mailAgent = () => followUpMailAgent(current(), props.agents);
+  const firstName = () => mailAgent()?.name;
+  const mailAgents = () => props.agents.filter((agent) => current().agentIds === null || selected(agent.id));
   const canSave = () =>
     !props.pending &&
     !stale() &&
@@ -156,6 +158,19 @@ export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => 
                 {(name) => <span class="follow-up-note">{t("followUps.mailDetail", { agent: name() })}</span>}
               </Show>
             </label>
+            <Show when={current().mailboxId && mailAgents().length > 1}>
+              <label class="follow-up-field">
+                <strong>{t("followUps.mailAgent")}</strong>
+                <NativeSelect
+                  value={mailAgent()?.id ?? ""}
+                  onChange={(event) => change({ mailAgentId: event.currentTarget.value })}
+                >
+                  <For each={mailAgents()} keyed={(agent) => agent.id}>
+                    {(agent) => <option value={agent().id}>{agent().name}</option>}
+                  </For>
+                </NativeSelect>
+              </label>
+            </Show>
           </Show>
           <Show
             when={
@@ -187,7 +202,9 @@ export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => 
         </Show>
         <p class="follow-up-disclosure">
           <ShieldCheck aria-hidden="true" />
-          {t("followUps.use")}
+          <span>
+            {t("followUps.standard")} · {t("followUps.use")}
+          </span>
         </p>
       </fieldset>
       <Show when={stale() && !props.pending}>

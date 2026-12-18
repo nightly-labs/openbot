@@ -1054,6 +1054,7 @@ function computerUseCapability(state: ComputerUseState): CapabilityState {
 }
 
 interface MessagingServicesContext {
+  language: LanguageService;
   workspaceData: string;
   teardown: TeardownRegistry;
   secretCipher: SecretStorageCipher;
@@ -1076,6 +1077,7 @@ function resolveSessionProxy(url: string): Effect.Effect<string> {
 }
 
 async function createMessagingServices({
+  language,
   workspaceData,
   teardown,
   secretCipher,
@@ -1130,6 +1132,7 @@ async function createMessagingServices({
     origin: app.isPackaged ? undefined : process.env.OPENBOT_DEV_WHATSAPP_AGENT_API_URL || undefined,
   });
   const messaging = new MessagingService({
+    locale: () => language.locale,
     threads: service.messaging,
     agents: {
       listAgents: () => service.listAgents(),
@@ -3034,6 +3037,8 @@ export async function createApplicationServices({
     chosenTimezone: () => serverTimezone.get().timezone,
     followUpSources: {
       canStart: (memberId) => memberId === host.channelActor().id,
+      owner: (memberId) =>
+        teamStore.configured ? memberId === teamStore.getOwnerMemberId() : memberId === host.channelActor().id,
       memberAccountId: (memberId) => teamStore.getMemberAccountId(memberId),
       active: (memberId) => {
         if (memberId === host.channelActor().id) return true;
@@ -3042,10 +3047,12 @@ export async function createApplicationServices({
       },
       canChat: (memberId, agentId) =>
         agentAccessRank(host.channelPersonAgentLevel(memberId, agentId)) >= agentAccessRank("chat"),
+      canManage: (memberId, agentId) =>
+        agentAccessRank(host.channelPersonAgentLevel(memberId, agentId)) >= agentAccessRank("manage"),
       soleViewer: (memberId, agentId) => host.agentChatSoleViewer(memberId, agentId),
       canUseConnectors: (memberId) => host.personCanAdminister(memberId),
       mailboxes: () => emailHandle?.followUpMailboxes() ?? null,
-      readMail: (ref) => emailHandle?.checkFollowUp(ref) ?? Effect.fail("unavailable"),
+      readMail: (ref, verifySender) => emailHandle?.checkFollowUp(ref, verifySender) ?? Effect.fail("unavailable"),
       githubAvailable: () => githubConnector.status().state === "connected",
       readPull: (repo, number) => githubRest.checkPull(repo, number),
     },
@@ -3618,6 +3625,7 @@ export async function createApplicationServices({
     (path) => centralAuth.resolveApiUrl(path),
   );
   const { messaging, signalIngress } = await createMessagingServices({
+    language,
     workspaceData,
     teardown,
     secretCipher,

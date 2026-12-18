@@ -1,7 +1,7 @@
 import { useText } from "@openbot/ui/text";
 import { onSettled } from "solid-js";
 import { useAuth } from "../account/account-context";
-import { serverHasFollowUps } from "../servers/server-capabilities";
+import { serverHasAssistance, serverHasFollowUps } from "../servers/server-capabilities";
 import { useServerSelection } from "../servers/server-selection";
 import { useServerSwitch } from "../servers/server-switch";
 import { useServers } from "../servers/servers-context";
@@ -20,6 +20,11 @@ export function createDesktopFollowUps() {
   const followUps = createFollowUps({
     servers: () => servers().filter((server) => server.kind === "local" || auth.signedInAccount()),
     supported: serverHasFollowUps,
+    hasAssistance: serverHasAssistance,
+    assistance: (id, change) =>
+      change
+        ? window.openbot.agent.changeProactiveAssistance(change, id)
+        : window.openbot.agent.proactiveAssistance(id),
     account: () => auth.signedInAccount() ?? null,
     save: auth.setFollowUpPreferences,
     syncPreferences: async (id, preferences) => {
@@ -46,5 +51,6 @@ export function createDesktopFollowUps() {
     openSettings: () => settings.openAppSettings(null, "proactivity"),
   });
   onSettled(() => window.openbot.notifications.onFollowUpsOpened(({ serverId }) => followUps.openAlert(serverId)));
+  onSettled(() => window.openbot.notifications.onFollowUpsNotice(({ serverId }) => followUps.notice(serverId)));
   return followUps;
 }

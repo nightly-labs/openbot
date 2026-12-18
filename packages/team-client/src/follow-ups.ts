@@ -15,6 +15,18 @@ import {
   isFollowUpStatus,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
+import {
+  ASSISTANCE_ROUTES,
+  type AssistanceChange,
+  type AssistanceIssue,
+  type AssistanceSettings,
+  type AssistanceSnapshot,
+  type ContactFrequency,
+  decodeAssistanceResponse,
+  isAssistanceSettings,
+  type OfferKind,
+  reserveBlocksReview,
+} from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { decodeTeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import type { AppFormat, AppMessages, Translate } from "@openbot/i18n";
 import { routineOnceInstant } from "./routine-schedule";
@@ -53,6 +65,11 @@ export function requestFollowUpServer(
 export function requestFollowUps(request: TeamApiRequest, change?: FollowUpChange): Promise<FollowUpSnapshot> {
   const route = change ? FOLLOW_UP_ROUTES.change : FOLLOW_UP_ROUTES.list;
   return request("POST", route, decodeFollowUpsResponse, decodeTeamProtocolV2Json(change ?? {}));
+}
+
+export function requestAssistance(request: TeamApiRequest, change?: AssistanceChange): Promise<AssistanceSnapshot> {
+  const route = change ? ASSISTANCE_ROUTES.change : ASSISTANCE_ROUTES.list;
+  return request("POST", route, decodeAssistanceResponse, decodeTeamProtocolV2Json(change ?? {}));
 }
 
 export type FollowUpView = "today" | "following" | "history";
@@ -294,6 +311,8 @@ export interface FollowUpServer {
 }
 
 export interface FollowUpGroup extends FollowUpServer {
+  hasAssistance?: boolean;
+  assistance?: AssistanceSnapshot | null;
   status?: FollowUpServerStatus | null;
   snapshot: FollowUpSnapshot | null;
   failed: boolean;
@@ -479,3 +498,143 @@ export function followUpSummary(groups: readonly FollowUpGroup[]) {
     next,
   };
 }
+
+export const assistanceIssueLabel = {
+  access: "followUps.modelPause",
+  model: "followUps.modelPause",
+  provider: "followUps.reviewFailed",
+  paused: "followUps.paused",
+  capacity: "followUps.capacity",
+  pricing: "followUps.spendingPause",
+  usage: "followUps.spendingPause",
+  limit: "followUps.spendingPause",
+  reserve: "followUps.reservePause",
+  mail: "followUps.mailIssue",
+} as const satisfies Record<AssistanceIssue, keyof AppMessages>;
+
+export const offerLabel = {
+  conflict: "followUps.conflict",
+  unblocked: "followUps.unblocked",
+  nextStep: "followUps.action",
+} as const satisfies Record<OfferKind, keyof AppMessages>;
+
+export const frequencyLabel = {
+  quiet: "followUps.quiet",
+  normal: "followUps.normal",
+  active: "followUps.active",
+} as const satisfies Record<ContactFrequency, keyof AppMessages>;
+
+export function assistanceDraft(snapshot: AssistanceSnapshot) {
+  const { revision, settings } = snapshot;
+  return { revision, settings, limit: String(settings.dailyLimitCents ?? "") };
+}
+
+export type AssistanceDraft = ReturnType<typeof assistanceDraft>;
+
+export function editedAssistance(snapshot: AssistanceSnapshot, draft: AssistanceDraft): AssistanceDraft | null {
+  const initial = assistanceDraft(snapshot);
+  return draft.revision === initial.revision &&
+    draft.limit === initial.limit &&
+    JSON.stringify(draft.settings) === JSON.stringify(initial.settings)
+    ? null
+    : draft;
+}
+
+export function primarySelection(snapshot: AssistanceSnapshot, selection: string): Partial<AssistanceSettings> {
+  const choice = snapshot.choices.find((entry) => entry.selection === selection);
+  return {
+    agentId: choice?.agentId ?? null,
+    selection: choice?.selection ?? null,
+    allowUnpriced: false,
+    contact: false,
+  };
+}
+
+export function assistanceLimit(value: string) {
+  const text = value.trim();
+  if (!text) return null;
+  const amount = Number(text);
+  return /^\d+$/.test(text) && amount >= 1 && amount <= 1_000_000 ? amount : undefined;
+}
+
+export function assistanceUpdate(snapshot: AssistanceSnapshot, draft: AssistanceDraft): AssistanceChange | null {
+  const { revision, limit } = draft;
+  const settings = { ...draft.settings, dailyLimitCents: assistanceLimit(limit) };
+  if (revision !== snapshot.revision || !isAssistanceSettings(settings)) return null;
+  if (settings.agentId) {
+    const choice = snapshot.choices.find(
+      (entry) => entry.selection === settings.selection && entry.agentId === settings.agentId,
+    );
+    if (!choice || (!choice.priced && (!settings.allowUnpriced || settings.dailyLimitCents !== null))) return null;
+  }
+  return { kind: "settings", settings, revision };
+}
+
+export function assistanceCosts(
+  usage: Pick<AssistanceSnapshot["usage"], "costMicros" | "reservedMicros" | "unknown">,
+  t: FollowUpTranslate,
+  format: AppFormat,
+) {
+  const amount = (micros: number) => format.currencyUsd(micros / 1_000_000, { maximumFractionDigits: 6 });
+  const result = [t("followUps.cost", { cost: amount(usage.costMicros), held: amount(usage.reservedMicros) })];
+  if (usage.unknown) result.push(t("followUps.unknown", { count: format.number(usage.unknown) }));
+  return result;
+}
+
+export function assistanceStatus(
+  snapshot: AssistanceSnapshot,
+  timezone: string,
+  t: FollowUpTranslate,
+  format: AppFormat,
+  settings = snapshot.settings,
+  showTimes = true,
+) {
+  const { issue, lastCheckedAt, nextCheckAt, pending } = snapshot;
+  const date = (time: string) => format.date(new Date(time), followUpDateFormat(time, timezone));
+  const result: string[] = [];
+  if (issue && issue !== "reserve") result.push(t(assistanceIssueLabel[issue]));
+  const choice = snapshot.choices.find((entry) => entry.selection === settings.selection);
+  if (choice && reserveBlocksReview(choice.remainingPercent, settings.reservePercent)) {
+    result.push(t(choice.remainingPercent === null ? "followUps.reserveUnknown" : "followUps.reservePause"));
+  }
+  if (pending) result.push(t("followUps.pending", { total: format.number(pending) }));
+  if (showTimes && lastCheckedAt) result.push(t("followUps.checked", { time: date(lastCheckedAt) }));
+  if (showTimes && nextCheckAt) result.push(t("followUps.next", { time: date(nextCheckAt) }));
+  return result;
+}
+
+export function assistanceReport(
+  snapshot: AssistanceSnapshot,
+  timezone: string,
+  t: FollowUpTranslate,
+  format: AppFormat,
+) {
+  const { usage } = snapshot;
+  return [
+    t("followUps.smartUsage", {
+      reviews: format.number(usage.reviews),
+      checks: format.number(usage.investigations),
+      tokens: format.number(usage.tokens),
+    }),
+    ...assistanceCosts(usage, t, format),
+    t("followUps.reset", { time: format.date(new Date(usage.resetAt), followUpDateFormat(usage.resetAt, timezone)) }),
+  ];
+}
+
+export const alertHours = Array.from({ length: 25 }, (_, hour) => hour);
+export function formatAlertHour(hour: number, format: AppFormat) {
+  return format.date(new Date(Date.UTC(2026, 0, 1, hour)), { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+}
+
+export const AGENT_CHECK_IN_INSTRUCTION = [
+  "Check in on your own: find what needs the user now.",
+  "Read your memories, search your past chats, and use the apps and tools that you can already reach, such as mail, calendar, tasks and files.",
+  "Look for a date or a deadline that comes soon, a reply or a promise that waits, a question that is still open, and a change in something that the user cares about.",
+  "Only read and check. Do not send, post, pay, buy, delete or change anything outside OpenBot.",
+  "When something needs the user, write two or three short sentences: what you found, why it matters now, and what you can do next.",
+  "Do not tell the user again about a finding that you already told them, unless it changed.",
+  "When a check repeats and a fixed routine can do it better, offer that routine in one sentence.",
+  "When nothing needs the user, send nothing.",
+].join("\n");
+
+export const AGENT_CHECK_IN_SCHEDULE = { kind: "custom", expression: "0 9-21/4 * * *" } as const;

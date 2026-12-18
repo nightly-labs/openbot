@@ -7,8 +7,7 @@ import {
   type WhatsAppPairingRequest,
   type WhatsAppSender,
 } from "@openbot/contracts/ipc";
-import { appLanguageOption } from "@openbot/i18n/languages";
-import { TRANSLATED_LOCALES } from "@openbot/i18n/mobile";
+import { APP_LANGUAGE_OPTIONS } from "@openbot/i18n/languages";
 import { sourceTranslateFor } from "@openbot/i18n/source";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -78,8 +77,6 @@ function numberNote({ t, format }: MobileText, connection: MessagingConnection, 
   }
 }
 
-const NOTICE_LANGUAGES = TRANSLATED_LOCALES.map((value) => ({ value, label: appLanguageOption(value).label }));
-
 function FailureNoticeSettings({
   notices,
   draft,
@@ -96,6 +93,10 @@ function FailureNoticeSettings({
   const { t } = useText();
   const { theme } = useUniwind();
   const title = t("mobile.server.connectors.whatsapp.failureLanguage");
+  const languages = APP_LANGUAGE_OPTIONS.map(({ id, label }) => ({
+    value: id,
+    label: id === "system" ? t("mobile.settings.language.system") : label,
+  }));
   return (
     <>
       <SettingsRow supportingText={t("mobile.server.connectors.whatsapp.privateGroupFailuresDescription")}>
@@ -112,7 +113,7 @@ function FailureNoticeSettings({
           trailing={
             <SettingsPicker
               value={notices.language}
-              options={NOTICE_LANGUAGES}
+              options={languages}
               enabled={!busy}
               dark={theme === "dark"}
               label={title}
@@ -128,7 +129,11 @@ function FailureNoticeSettings({
           <SheetFormField
             label={t("mobile.server.connectors.whatsapp.failureText")}
             hint={t("mobile.server.connectors.whatsapp.failureTextDescription")}
-            placeholder={sourceTranslateFor(notices.language)("status.messaging.failed")}
+            placeholder={
+              notices.language === "system"
+                ? ""
+                : sourceTranslateFor(notices.language)("status.messaging.whatsappGroupFailed")
+            }
             multiline
             value={draft}
             editable={!busy}

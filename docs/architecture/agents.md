@@ -278,7 +278,7 @@ connection. It keeps the saved time zone after the first settings change. Until 
 in a different time zone can change the saved zone only once in 12 hours, so two devices do not
 switch it at each connection. A joined server
 starts automatic checks for a member after the first status request from a supported client.
-A direct, completed chat queues that person's new messages for review after one minute.
+A direct, completed chat usually queues that person's new messages for review after one minute.
 A welcome message, a routine, a channel message and an agent reply do not start a review.
 The host skips short acknowledgements. If a chat review fails, later messages in the same
 chat wait for the retry. Other chats can still proceed. A review uses short IDs that refer
@@ -387,8 +387,8 @@ The host can still review a message with several times. A promise to check in be
 a future event does not start another turn immediately.
 
 The host waits for a free model slot and gives foreground work priority. An explicit review
-can include up to 12 of the person's last messages from the last week. The daily limit is
-12 model reviews per member on each server. A pause keeps existing items. Deletion also stops
+can include up to 12 of the person's last messages from the last week. Standard checks have a
+daily limit of 12 model reviews per member on each server. A pause keeps existing items. Deletion also stops
 the server from starting more reviews for that person. Neither action resets the daily limits.
 
 The personal switch, topic codes, alert hours and time zone use the account profile.
@@ -448,8 +448,8 @@ reviews.
 
 Status requests carry personal preferences or null. A status response has a single ready flag.
 The host sends a change event only to the same member's supported connections. The event has a
-ready flag and an alert flag. An alert needs a deadline with a time or a current failed check.
-Each server allows one batch of check-ins per person per local day. The default hours are
+ready flag and an alert flag. A standard alert needs a deadline with a time or a current failed check.
+Each server allows one batch of standard check-ins per person per local day. The default hours are
 09:00 to 19:00. The usual alert time is four hours before the deadline. For a plan in chat,
 the host also waits until two hours after the message or one hour before the deadline,
 whichever comes first. For a short plan, the minimum wait is ten minutes or half the time
@@ -458,6 +458,109 @@ and queued chats with the same agent and for review of later messages. It stops 
 An early deadline can use the last alert hour of the previous day. The usual workflow
 notification rules apply. See [Privacy](../../PRIVACY.md#data-stored-on-the-openbot-computer)
 for data sent to providers and retention periods.
+
+### Primary agent
+
+In Settings > Proactivity > Primary agent, a person can select one agent per server.
+The host shows the background model for that agent and provider account. A change to the model
+or account stops new reviews until the user confirms the choice. The primary agent starts with
+private suggestions only. The main Proactivity switch, server selections, allowed agents, topics,
+alert hours and source permissions still apply. The selection grants no new access.
+Check-in routines are independent. People who can manage the agent can see active routines
+that match the check-in instruction or schedule, and can pause them in Routines.
+
+Migration 86 adds `proactive_assistance` for member state and `proactive_assistance_accounts`
+for shared provider costs and limits. Both stay on the host. The released follow-up queue and
+routine timer serve all clients. Each signal goes to one reviewer. Standard checks and primary
+agent checks keep separate counts. The new mode has no daily token or request limit by default.
+
+1. The host groups changes for a minute. It can wait 15 minutes for less urgent chat messages,
+   or an hour after three reviews without a useful result. It checks recent references locally
+   every four hours while there is work. An idle timer never starts a model.
+2. The host can match a meeting to an arrival on the same local day. It checks the place,
+   time and person. An example, a question or a tentative plan does not confirm a meeting.
+   A time change can create a conflict or remove one. A new delay after a recovery can
+   trigger a review. A restatement keeps the draft, its sources and its snooze time.
+   If one arrival is too late for several meetings, the host selects the earliest meeting.
+   The host can also match a pending chat plan to new mail in the mailbox assigned to
+   the primary agent. An approval needs a unique reference and a matching address. A name
+   alone is insufficient. The host checks the thread and Sent again before delivery.
+   If the confirmation fails, the host keeps the redacted review with the pending mail
+   for up to two days. A retry checks the source, settings and linked plan before it can
+   reuse the result. It does not call the model again. Mail cannot close a chat reminder.
+3. The host selects up to three related plans and sends the model redacted evidence without
+   tools. The first review uses no extra reasoning when the model offers that option.
+   For a schedule conflict alone, the host sends the two statements, their local times
+   and the delay in minutes. The model can return a message and a draft or decline to
+   suggest anything. The host attaches the original quotes and checks them again.
+   A focused investigation uses the usual background setting. For an approval, the model
+   can request one additional excerpt of the linked chat message. A request to send, book
+   or pay is outside this review. The host does not retry an invalid response.
+   A later correction can invalidate the result.
+4. After the provider starts a private thread and before it receives the prompt, the host
+   claims the work and reserves its estimated cost in one
+   SQLite transaction. A member can set a limit in US cents and a plan reserve. An owner
+   can set a shared daily limit for the provider account. A limit requires a known price
+   and complete prior usage. With no limit, unknown pricing needs explicit consent.
+   Session IDs link the requests to saved usage deltas. A late report can settle a pending
+   charge once. Daily cost periods use UTC. A clock change cannot move a period backward.
+   A plan reserve needs a provider reading from the last ten minutes. A poll that returns
+   a cached result does not change the reading time.
+5. The host saves up to 20 suggestions. A conflict expires at the earlier event. Other
+   suggestions expire after two days. The user can see evidence and edit or copy a draft.
+   Useful records a rating and leaves the draft unsent. The host gives a type more
+   priority within its group when its latest rating is Useful. A conflict in the next 24
+   hours has priority over other suggestions. Later defers a suggestion for up to two hours.
+   Stop suppresses that type until the user resets it. The user can reset the ratings after
+   one response. The host keeps ratings for 14 days.
+
+When a user enables messages, the host schedules each suggestion separately. There is no
+daily message count to reach or fixed interval between messages. The host uses only local
+data to set the time. The first suggestion can arrive as soon as the alert hours allow.
+
+- Quiet, Normal and Active start the calculation at 60, 30 and 15 minutes respectively.
+  The host uses the time of the last suggestion or timed reminder as its reference.
+  A verified approval or conflict starts with half the wait of an optional next step.
+- Unanswered suggestions increase the wait. Their weight halves every four hours.
+  A reply to a single suggestion removes it from this count. A Useful rating shortens
+  the wait for similar work. A dismissal slows that type. A clear “No thanks” to one
+  suggestion has the same effect and keeps the private draft. With more than one
+  unanswered suggestion in chat, the user must reply to the specific message.
+  A review that finishes later keeps the user's reply. Repeated dismissals increase
+  the delay. A Useful rating for that type clears the delay. Earlier ratings in a series
+  have half the weight for each day of age.
+- A conflict can shorten the wait to leave time to act before the first event or the
+  last available alert hour. The host still respects Later, Stop, active chats, alert
+  hours and the user's alert switches. A timed reminder takes priority. The host chooses
+  one ready suggestion and calculates the next time after delivery.
+
+Delivery reuses the saved result and the private chat or alert path. A stable message ID
+prevents another post after a restart. Reply context is limited to one current offer.
+The primary agent never needs an extra model call to deliver a message.
+
+A private alert contains no suggestion text. With the main window or browser tab in focus,
+the app shows a short notice. Open takes the user to the private list on the correct server.
+Other tabs stay silent. Background alerts still use the system notification. Both paths use
+the same server mute and notification rules. The desktop notice event carries only the server ID.
+The phone shows the private list on the Primary agent screen and in Proactivity data.
+Edits to a draft stay in the open form. They do not change the stored suggestion.
+
+When the remaining allowance is unknown, a positive reserve pauses model requests. The form
+warns before saving. A zero reserve permits checks when the provider gives no information.
+A known zero allowance still pauses checks.
+
+Desktop, web and mobile use the optional `proactive-assistance-v1` capability.
+`POST /v1/proactive-assistance/list` takes an empty object. Changes go to
+`POST /v1/proactive-assistance/change` with the last revision. Offer actions also require
+the offer version. The host checks access and uses the member from the session.
+Clients refresh on the existing member-only event. No private text goes into that event.
+An older client can still pause checks and remove sources. An older host has no primary agent controls.
+
+Run `bun scripts/proactive-assistance-e2e.ts` for the host cases. The script uses a test clock,
+a temporary database and a recording model. It writes the results to
+`.openbot-build/proactive-assistance/report.json`. To check the shared controls, start this
+worktree's Storybook. Run `bun scripts/proactive-assistance-ui-e2e.ts --storybook=<url>`
+with its local URL. The screenshots and `ui.json` go to the same directory.
 
 ## Routine sessions
 

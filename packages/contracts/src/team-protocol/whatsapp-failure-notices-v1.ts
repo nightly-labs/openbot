@@ -20,6 +20,7 @@ export const WHATSAPP_FAILURE_NOTICES_ROUTES = {
 const noticeFields = {
   privateGroups: boolean,
   language: oneOf(
+    "system",
     "en",
     "ar",
     "de",

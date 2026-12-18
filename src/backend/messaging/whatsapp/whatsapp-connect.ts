@@ -472,7 +472,7 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     const language = values?.whatsappFailureLanguage;
     return {
       privateGroups: values?.whatsappPrivateGroupFailures === "1",
-      language: isAppLanguage(language) && language !== "system" ? language : "en",
+      language: isAppLanguage(language) ? language : "system",
       text: noticeText(values?.whatsappFailureText ?? ""),
     };
   }

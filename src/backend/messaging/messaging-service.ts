@@ -38,7 +38,7 @@ import { TELEGRAM_LINK_CODE_TTL_SECONDS } from "@openbot/contracts/signal-protoc
 import { SLACK_ORCHESTRATOR_AVATAR } from "@openbot/contracts/slack-app";
 import { TELEGRAM_ORCHESTRATOR_AVATAR } from "@openbot/contracts/telegram-app";
 import { WHATSAPP_ORCHESTRATOR_AVATAR } from "@openbot/contracts/whatsapp-app";
-import { sourceText } from "@openbot/i18n/source";
+import { sourceText, type TranslatedLocale } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactPostText, redactText } from "@openbot/logging";
 import { Deferred, Effect, Exit, Result, Schedule, Schema, Scope, Semaphore } from "effect";
 import type { AgentLifecycleFailed } from "../agent-service";
@@ -153,6 +153,7 @@ export interface MessagingAgents {
 }
 
 export interface MessagingServiceOptions {
+  locale?: () => TranslatedLocale;
   threads: MessagingThreads;
   agents: MessagingAgents;
   credentials: MessagingCredentials;
@@ -210,6 +211,7 @@ const MENTION_MARKERS = /[\uE000-\uE001]/g;
 const RESULT_REPORT = /^\s*[*_]*Status:?[*_]*:?\s*(?:done|partial|blocked)\b/i;
 
 export class MessagingService {
+  readonly #locale: () => TranslatedLocale;
   readonly #threads: MessagingThreads;
   readonly #agents: MessagingAgents;
   readonly #credentials: MessagingCredentials;
@@ -244,6 +246,7 @@ export class MessagingService {
   #scope = Scope.makeUnsafe();
 
   constructor(options: MessagingServiceOptions) {
+    this.#locale = options.locale ?? (() => "en");
     this.#threads = options.threads;
     this.#agents = options.agents;
     this.#credentials = options.credentials;
@@ -2268,14 +2271,18 @@ export class MessagingService {
       return;
     }
     this.#targets.delete(key);
+    const whatsapp = this.#threads.store.connection(activity.link.connectionId)?.platform === "whatsapp";
+    const groupFailure =
+      whatsapp && !activity.link.isDirect && activity.type === "finished" && activity.status === "failed";
+    if (groupFailure && activity.reason) this.#noteUndelivered(activity.link.linkId, activity.reason, "main");
     const final = finalPost(
-      activity,
+      groupFailure ? { ...activity, reason: null } : activity,
       (onlyThisMessage) =>
         this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null, onlyThisMessage),
       this.#quietEnd(activity.link.connectionId, target),
       this.#withoutNotice(activity.link.connectionId, target),
       live !== undefined,
-      this.#threads.store.connection(activity.link.connectionId)?.platform === "whatsapp" ? this.#whatsapp : null,
+      whatsapp ? this.#whatsapp : null,
     );
     if (final.answer && live?.record.platform === "slack") {
       const botUserId = live.identity?.botUserId;
@@ -2361,7 +2368,7 @@ export class MessagingService {
       }
       if (whatsapp && final.whatsappFailure) {
         if (canSendFailure && !canSendFailure()) return;
-        const notice = whatsAppFailureNotice(whatsapp, live.record, post.target, final.whatsappFailure);
+        const notice = whatsAppFailureNotice(whatsapp, live.record, post.target, final.whatsappFailure, this.#locale());
         const inChat = final.whatsappFailure.destination === "chat";
         if (notice) yield* this.#say(adapter, notice.target, inChat ? placeholder : null, notice.text);
         if (!inChat && placeholder && adapter.remove)
@@ -2387,7 +2394,15 @@ export class MessagingService {
           const cause = failure instanceof MessagingOperationFailed ? failure.cause : null;
           const partlySent = cause instanceof WhatsAppAnswerPartlySent;
           if ((partlySent ? cause.cause : cause) instanceof WhatsAppRefusedError) {
-            if (final.answer || final.replacesAnswer) this.#noteUndelivered(key, final.answer && partlySent);
+            if (final.answer || final.replacesAnswer)
+              this.#noteUndelivered(
+                key.slice(0, key.indexOf(":")),
+                sourceText(
+                  final.answer && partlySent
+                    ? "status.messaging.whatsappPartlyDelivered"
+                    : "status.messaging.whatsappNotDelivered",
+                ),
+              );
             return yield* this.#forgetPost(key, post);
           }
           const quiet = final.answer && this.#quietEnd(live.record.connectionId, post.target);
@@ -2426,14 +2441,11 @@ export class MessagingService {
     yield* this.#forgetPost(key, post);
   });
 
-  #noteUndelivered(key: string, partlySent: boolean): void {
+  #noteUndelivered(linkId: string, text: string, destination?: "linked" | "main"): void {
     try {
-      this.#threads.noteUndelivered(
-        key.slice(0, key.indexOf(":")),
-        sourceText(partlySent ? "status.messaging.whatsappPartlyDelivered" : "status.messaging.whatsappNotDelivered"),
-      );
+      this.#threads.noteUndelivered(linkId, text, destination);
     } catch (error) {
-      this.#warn(error, "Could not mark a WhatsApp answer as not delivered.");
+      this.#warn(error, "Could not record a WhatsApp failure in the agent's chat.");
     }
   }
 

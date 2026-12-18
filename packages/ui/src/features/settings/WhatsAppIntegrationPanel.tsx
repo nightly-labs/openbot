@@ -498,7 +498,11 @@ function FailureNoticeSettings(props: {
   createEffect(
     () => props.notices.language,
     (language) => {
-      const notice = () => sourceTranslateFor(language)("status.messaging.failed");
+      if (language === "system") {
+        setPlaceholder("");
+        return;
+      }
+      const notice = () => sourceTranslateFor(language)("status.messaging.whatsappGroupFailed");
       if (localeLoaded(language)) {
         setPlaceholder(notice());
         return;
@@ -538,11 +542,10 @@ function FailureNoticeSettings(props: {
         <ItemActions>
           <LanguageSelect
             label={forNumber(t("connector.whatsapp.failureLanguage"))}
-            includeSystem={false}
             value={props.notices.language}
             disabled={props.busy}
             onChange={(language) => {
-              if (language !== "system" && language !== props.notices.language) props.onChange({ language });
+              if (language !== props.notices.language) props.onChange({ language });
             }}
           />
         </ItemActions>

@@ -85,6 +85,7 @@ import {
   isFollowUpSnapshot,
   isFollowUpStatus,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import { isAssistanceSnapshot } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { decodeProviderUseResponse } from "@openbot/contracts/team-protocol/provider-use-v1";
 
 export const decodeAgentHostSettingsFromHost = guardedDecoder(isAgentHostSettings, "agent host settings response");
@@ -92,6 +93,7 @@ export const decodeRemoteAgentColors = guardedDecoder(isAgentColors, "agent colo
 export const decodeRemoteChatColors = guardedDecoder(isChatColors, "chat colors response");
 export const decodeFollowUpServerStatusFromHost = guardedDecoder(isFollowUpServerStatus, "follow-up server status");
 export const decodeFollowUpStatusFromHost = guardedDecoder(isFollowUpStatus, "follow-up status");
+export const decodeAssistanceFromHost = guardedDecoder(isAssistanceSnapshot, "proactive assistance response");
 export const decodeFollowUpsFromHost = guardedDecoder(isFollowUpSnapshot, "follow-ups response");
 export const decodeHiddenAgentsFromHost = guardedDecoder(isHiddenAgentsSnapshot, "hidden agents response");
 export const decodeSidebarPinsFromHost = guardedDecoder(isSidebarPinsSnapshot, "pinned chats response");

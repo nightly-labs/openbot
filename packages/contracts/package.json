@@ -413,6 +413,7 @@
     "./team-protocol/sync-log-meta-v1": "./src/team-protocol/sync-log-meta-v1.ts",
     "./team-protocol/host-turn-limits-v1": "./src/team-protocol/host-turn-limits-v1.ts",
     "./team-protocol/host-agent-limit-v1": "./src/team-protocol/host-agent-limit-v1.ts",
+    "./team-protocol/proactive-assistance-v1": "./src/team-protocol/proactive-assistance-v1.ts",
     "./team-protocol/follow-ups-v1": "./src/team-protocol/follow-ups-v1.ts",
     "./team-protocol/attention-queue-v1": "./src/team-protocol/attention-queue-v1.ts",
     "./team-protocol/agent-thread-reads-events-v1": "./src/team-protocol/agent-thread-reads-events-v1.ts",

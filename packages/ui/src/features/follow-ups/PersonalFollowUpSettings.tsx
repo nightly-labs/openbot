@@ -32,6 +32,7 @@ export function FollowUpSources(props: Omit<PersonalFollowUpControls, "save"> & 
   return (
     <details
       class="follow-up-options"
+      aria-label={t("followUps.sources")}
       name={props.optionsId}
       onToggle={(event) => {
         if (!event.currentTarget.open) setSelected(null);
@@ -85,13 +86,15 @@ export function FollowUpSources(props: Omit<PersonalFollowUpControls, "save"> & 
               )}
             </For>
             <div class="follow-up-meta" aria-live="polite">
-              <span>{usage()}</span>
+              <span>
+                {t("followUps.standard")} · {usage()}
+              </span>
               <Show when={summary().last}>{(at) => <span>{t("followUps.checked", { time: date(at()) })}</span>}</Show>
               <Show when={summary().next}>{(at) => <span>{t("followUps.next", { time: date(at()) })}</span>}</Show>
             </div>
             <p class="follow-up-disclosure">
               <ShieldCheck aria-hidden="true" />
-              {t("followUps.use")}
+              {t("followUps.standard")} · {t("followUps.use")}
             </p>
           </div>
         }

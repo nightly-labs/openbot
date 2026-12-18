@@ -34,7 +34,7 @@ import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 import { Check } from "@/shared/ui/icons";
 
-function useFinish(dirty: boolean, pending: boolean) {
+export function useFinish(dirty: boolean, pending: boolean) {
   const [finished, setFinished] = useState(false);
   useDiscardGuard(!finished && (dirty || pending), { busy: () => pending });
   useEffect(() => {
@@ -45,7 +45,7 @@ function useFinish(dirty: boolean, pending: boolean) {
   };
 }
 
-function FollowUpToggle({
+export function FollowUpToggle({
   value,
   disabled,
   label,
@@ -88,7 +88,7 @@ function selectionOption(pending: boolean, accent: string) {
   };
 }
 
-function ReloadSettings({ reload }: { reload: () => void }) {
+export function ReloadSettings({ reload }: { reload: () => void }) {
   const { t } = useText();
   return (
     <SettingsSection>
@@ -146,7 +146,7 @@ export function PersonalFollowUpSettings({
       ? t("followUps.usage", { used: format.number(summary.used), limit: format.number(FOLLOW_UP_LIMITS.dailyReviews) })
       : t("followUps.total", { used: format.number(summary.used) });
   const checks = [
-    usage,
+    [t("followUps.standard"), usage].join(" · "),
     summary.last && t("followUps.checked", { time: date(summary.last) }),
     summary.next && t("followUps.next", { time: date(summary.next) }),
   ]
@@ -207,7 +207,9 @@ export function PersonalFollowUpSettings({
         );
       })}
       <SettingsNote>{checks}</SettingsNote>
-      <SettingsNote>{t("followUps.use")}</SettingsNote>
+      <SettingsNote>
+        {t("followUps.standard")} · {t("followUps.use")}
+      </SettingsNote>
       {children}
     </SettingsContent>
   );
@@ -359,6 +361,24 @@ export function FollowUpSettings({
           >
             <Typography.Paragraph>{t("followUps.mailbox")}</Typography.Paragraph>
           </SettingsRow>
+          {draft.mailboxId && agents.length > 1 ? (
+            <SettingsRow
+              trailing={
+                <SettingsPicker
+                  label={t("followUps.mailAgent")}
+                  dark={dark}
+                  value={selected.id}
+                  enabled={!pending}
+                  options={agents
+                    .filter((agent) => !draft.agentIds || draft.agentIds.includes(agent.id))
+                    .map((agent) => ({ value: agent.id, label: agent.name }))}
+                  onChange={(mailAgentId: string) => patch({ mailAgentId })}
+                />
+              }
+            >
+              <Typography.Paragraph>{t("followUps.mailAgent")}</Typography.Paragraph>
+            </SettingsRow>
+          ) : null}
         </SettingsSection>
       ) : null}
       {(draft.topics.includes("waiting") || base.settings.github) && snapshot.githubAvailable ? (
@@ -372,11 +392,13 @@ export function FollowUpSettings({
         </SettingsSection>
       ) : null}
       {settings.enabled && (snapshot.preferences?.enabled ?? true) ? (
-        <SettingsSection footer={t("followUps.use")}>
+        <SettingsSection title={t("followUps.standard")} footer={t("followUps.use")}>
           <FollowUpToggle value={recent} label={t("followUps.reviewRecent")} disabled={pending} onChange={setRecent} />
         </SettingsSection>
       ) : (
-        <SettingsNote>{t("followUps.use")}</SettingsNote>
+        <SettingsNote>
+          {t("followUps.standard")} · {t("followUps.use")}
+        </SettingsNote>
       )}
       <SaveError failure={failure} />
       {base.revision > 0 || snapshot.items.length > 0 || snapshot.pending > 0 || snapshot.watches.length > 0 ? (

@@ -114,6 +114,7 @@ const bridgeMessageSchema = z
     candidates: z.number().int().nonnegative().optional(),
     privateOnly: z.boolean().optional(),
     privateNetwork: z.boolean().optional(),
+    wasConnected: z.boolean().optional(),
     localCandidates: iceCandidateTallySchema.optional(),
     remoteCandidates: iceCandidateTallySchema.optional(),
   })
@@ -530,11 +531,18 @@ export class TeamWebRtcBridge extends EventEmitter<TeamWebRtcBridgeEvents> {
         `WebRTC ${message.side ?? "unknown"} connection uses ${message.path}: ${knownIceCandidateRoute(message.route)}.`,
       );
       this.emit("path", message.peerId, message.path);
-    } else if (message.type === "ice-failed" && message.localCandidates && message.remoteCandidates)
-      logger.warn(
-        `WebRTC ${message.side ?? "unknown"} connection failed. Local candidates: ${iceCandidateTallyText(message.localCandidates)}. Remote candidates: ${iceCandidateTallyText(message.remoteCandidates)}.${message.privateNetwork === undefined ? "" : ` Private network: ${message.privateNetwork ? "on" : "off"}.`}`,
-      );
-    else if (message.type === "ice-candidate-error" && message.errorCode !== undefined)
+    } else if (message.type === "ice-failed" && message.localCandidates && message.remoteCandidates) {
+      const details = [
+        `WebRTC ${message.side ?? "unknown"} connection failed.`,
+        `Local candidates: ${iceCandidateTallyText(message.localCandidates)}.`,
+        `Remote candidates: ${iceCandidateTallyText(message.remoteCandidates)}.`,
+      ];
+      if (message.privateNetwork !== undefined)
+        details.push(`Private network: ${message.privateNetwork ? "on" : "off"}.`);
+      if (message.wasConnected !== undefined)
+        details.push(`Previously connected: ${message.wasConnected ? "yes" : "no"}.`);
+      logger.warn(details.join(" "));
+    } else if (message.type === "ice-candidate-error" && message.errorCode !== undefined)
       logger.warn(
         `WebRTC ${message.side ?? "unknown"} connection cannot use ${iceServerErrorDetail(message.url ?? "", message.errorCode, message.errorText ?? "")}`,
       );

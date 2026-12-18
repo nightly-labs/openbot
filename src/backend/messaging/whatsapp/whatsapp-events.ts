@@ -14,7 +14,7 @@ import {
 import type { InboundAction, InboundFile, InboundMessage, MessageTarget } from "../messaging-types";
 import { WHATSAPP_HISTORY_KEEP_MS } from "./whatsapp-archive";
 import type { WhatsAppChatState } from "./whatsapp-chats";
-import { isFailureNoticeId, isOtherOpenBotPost } from "./whatsapp-loop-guard";
+import { isFailureNoticeId, isOtherOpenBotPost, isWhatsAppGroupFailure } from "./whatsapp-loop-guard";
 import { answersEveryMessage, type SenderDecision, senderDecision, type WhatsAppSenderRules } from "./whatsapp-senders";
 
 export const WHATSAPP_DIRECT_THREAD = "dm";
@@ -186,7 +186,8 @@ export async function whatsAppInbound(
     sentAt: isoTime(message),
     ...(files.length ? { files } : {}),
   };
-  if (historyOnly || (isGroup && !addressed && !quotedThread)) {
+  const groupFailure = isGroup && !namesMe && files.length === 0 && isWhatsAppGroupFailure(text);
+  if (historyOnly || groupFailure || (isGroup && !addressed && !quotedThread)) {
     context.chats.rememberMessage(remembered);
     return null;
   }

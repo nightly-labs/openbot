@@ -72,6 +72,24 @@ plugin({
 
 const secureStore = new Map<string, string>();
 const nativeWebRtc = { registerGlobalsCalls: 0 };
+let phoneConnection: PhoneConnection | undefined;
+
+class PhoneConnection extends LibDataChannelPeerConnection {
+  failed = false;
+  readonly firstCandidate = new Promise<void>((resolveCandidate) => {
+    this.addEventListener("icecandidate", () => resolveCandidate(), { once: true });
+  });
+
+  override get connectionState() {
+    return this.failed ? "failed" : super.connectionState;
+  }
+
+  override async setLocalDescription(description: RTCSessionDescriptionInit) {
+    phoneConnection = this;
+    await super.setLocalDescription(description);
+    await this.firstCandidate;
+  }
+}
 
 mock.module("expo-secure-store", () => ({
   getItem: (key: string) => secureStore.get(key) ?? null,
@@ -96,7 +114,7 @@ mock.module("react-native-webrtc", () => ({
     Object.defineProperty(globalThis, "RTCPeerConnection", {
       configurable: true,
       writable: true,
-      value: LibDataChannelPeerConnection,
+      value: PhoneConnection,
     });
   },
 }));
@@ -210,7 +228,16 @@ interface TicketClaims {
   clientPublicKey: string;
 }
 
-const counts = { tickets: 0, signalSockets: 0, hostPeers: 0, hostDisconnects: 0, offers: 0, sessionEnds: 0 };
+const counts = {
+  tickets: 0,
+  signalSockets: 0,
+  hostPeers: 0,
+  hostDisconnects: 0,
+  offers: 0,
+  earlyCandidates: 0,
+  candidates: 0,
+  sessionEnds: 0,
+};
 
 function channelKind(label: string): Channel | null {
   if (label === TEAM_PROTOCOL_V2_CHANNELS.rpc) return "rpc";
@@ -305,7 +332,10 @@ class HostLink {
     if (this.socket.readyState === 1) this.socket.send(JSON.stringify(message));
   }
 
+  receivedOffer = false;
+
   async offer(sdp: string): Promise<void> {
+    this.receivedOffer = true;
     counts.offers += 1;
     await this.connection.setRemoteDescription({ type: "offer", sdp });
     const answer = await this.connection.createAnswer();
@@ -320,6 +350,8 @@ class HostLink {
   }
 
   async candidate(candidate: string, sdpMid: string | null, sdpMLineIndex: number | null): Promise<void> {
+    counts.candidates += 1;
+    if (!this.receivedOffer) counts.earlyCandidates += 1;
     await this.connection.addIceCandidate({ candidate, sdpMid, sdpMLineIndex });
   }
 
@@ -843,6 +875,39 @@ try {
   };
 
   await step("Stream a reply from the host to the phone", () => streamReply("first", REPLY_CHUNKS));
+
+  await step("Keep a healthy connection on return to the phone app", async () => {
+    const before = counts.tickets;
+    transport.setActive(false);
+    transport.setActive(true);
+    const result = await transport.client.connect(serverId, hostPublicKey);
+    assert.equal(result.kept, true);
+    assert.equal(counts.tickets, before);
+    return { agentCount: await loadAgents() };
+  });
+
+  await step("Replace a failed connection on return and keep the session", async () => {
+    const previous = phoneConnection;
+    assert.ok(previous);
+    const before = counts.tickets;
+    const session = [...tickets.values()].at(-1)?.sessionId;
+    assert.ok(session);
+    transport.setActive(false);
+    previous.failed = true;
+    transport.setActive(true);
+    const result = await transport.client.connect(serverId, hostPublicKey);
+    assert.equal(result.kept, false);
+    assert.notEqual(phoneConnection, previous);
+    assert.equal(counts.tickets, before + 1);
+    assert.equal([...tickets.values()].at(-1)?.sessionId, session);
+    return { agentCount: await loadAgents(), reply: await streamReply("after-resume", 12) };
+  });
+
+  await step("Send the offer before candidates that arrive during local setup", async () => {
+    assert.ok(counts.candidates > 0);
+    assert.equal(counts.earlyCandidates, 0);
+    return { candidates: counts.candidates };
+  });
 
   await step("Connect again after the connection drops", async () => {
     const offlineAt = phoneLog.updates.length;

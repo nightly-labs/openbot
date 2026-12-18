@@ -227,13 +227,23 @@ export function workflowUsageObserver(
 }
 
 export function sideSessionUsageObserver(
-  kind: "memory-review" | "follow-up" | "finish-check" | "web-search" | "voice-summary" | "thread-title" | "meet-reply",
+  kind:
+    | "memory-review"
+    | "assistance-review"
+    | "assistance-investigation"
+    | "follow-up"
+    | "finish-check"
+    | "web-search"
+    | "voice-summary"
+    | "thread-title"
+    | "meet-reply",
   usage: AgentUsage,
   agentId: string,
   provider: ProviderSession["provider"],
   model: AgentSummary["model"],
+  sessionId = `${kind}:${randomUUID()}`,
 ): (notification: { method: string; params?: unknown }) => void {
-  const session = { id: `${kind}:${randomUUID()}`, provider, createdAt: new Date().toISOString() };
+  const session = { id: sessionId, provider, createdAt: new Date().toISOString() };
   return ({ method, params }) => {
     try {
       collectProviderUsage(usage, { id: agentId, model }, session, method, params);

@@ -113,6 +113,34 @@ try {
   {
     const agent: AgentName = "deletes";
     const from = (await readJsonl<Entry>(logPath(agent))).length;
+    const client = createProfileClient(cli, 20_000, context);
+    clients.push(client);
+    let attempts = 0;
+    await assert.rejects(
+      runCauseEffect(
+        generateTextWithoutTools(client, modelOf(agent), "Do not send this request.", undefined, {
+          beforeStart: () => {
+            attempts++;
+            return false;
+          },
+          observe: () => {},
+        }),
+      ),
+    );
+    const log = await entries(agent, from);
+    const prompted = sessions(log, "session/prompt");
+    const deleted = sessions(log, "session/delete");
+    report.cases.push({ name: "no prompt after the host refuses the reservation", answer: null, prompted, deleted });
+    assert.equal(attempts, 1);
+    assert.deepEqual(prompted, []);
+    const created = sessions(log, "session/new");
+    assert.ok(created.length > 0);
+    assert.deepEqual(deleted.toSorted(), created.toSorted());
+  }
+
+  {
+    const agent: AgentName = "deletes";
+    const from = (await readJsonl<Entry>(logPath(agent))).length;
     const client = driver.createClient(cli, 20_000, context, undefined);
     clients.push(client);
     client.start();

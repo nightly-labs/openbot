@@ -349,13 +349,13 @@ export interface WhatsAppStatusReactionsList {
 
 export type WhatsAppFailureNotices = {
   privateGroups: boolean;
-  language: Exclude<AppLanguage, "system">;
+  language: AppLanguage;
   text: string;
 };
 
 export const DEFAULT_WHATSAPP_FAILURE_NOTICES: WhatsAppFailureNotices = {
   privateGroups: false,
-  language: "en",
+  language: "system",
   text: "",
 };
 
@@ -564,7 +564,7 @@ export function isWhatsAppFailureNoticeUpdate(value: unknown): value is Partial<
     isDynamicRecord(value) &&
     (value.privateGroups !== undefined || value.language !== undefined || value.text !== undefined) &&
     (value.privateGroups === undefined || isBoolean(value.privateGroups)) &&
-    (value.language === undefined || (isAppLanguage(value.language) && value.language !== "system")) &&
+    (value.language === undefined || isAppLanguage(value.language)) &&
     (value.text === undefined || isBoundedString(value.text, MESSAGING_LIMITS.failureNotice))
   );
 }

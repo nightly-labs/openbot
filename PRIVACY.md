@@ -1354,9 +1354,35 @@ it in your Settings. A connected client sends your settings to each supported se
 save settings, it uses your device time zone. A disconnected server can use the last settings until
 a client reconnects. Each server checks only the messages you sent there. OpenBot sends the agent's
 model provider short excerpts, the date and time, your topics, your priorities for that server and
-relevant open items for that agent. OpenBot applies secret redaction first. Each server can use up
-to 12 model reviews per person each day. Reviews can use your plan or credits. You can ask for a
-review of up to 12 recent messages from the last 7 days. OpenBot does not send drafts to recipients.
+relevant open items for that agent. OpenBot applies secret redaction first. Standard checks can use
+up to 12 model reviews per person each day on each server. Reviews can use your plan or credits.
+You can ask for a review of up to 12 recent messages from the last 7 days. OpenBot does not send
+drafts to recipients.
+
+In Settings > Proactivity > Primary agent, you can select one agent per server. This is optional.
+The server shows the model before you save. For this agent, automatic reviews can exceed 12 per day.
+There is no default daily token limit. You can set a spending limit. The server checks an estimate
+before each request. The final charge can be higher. A server owner can also set a shared limit
+and see total costs for that provider account on that server.
+
+The server checks changes to your selected sources. It can compare times in two of your messages.
+For a possible conflict, the model provider can receive both redacted statements, the local times
+and the time difference.
+If you assign a mailbox to the same agent, it can compare an incoming reply with a plan from chat.
+It can check the sender address against an earlier recipient in Sent. The model provider can receive
+redacted excerpts of both the message and the plan. A second request can include a longer excerpt
+of that plan if a fact is missing. The review has no tools. The server does not send another
+request to announce a result.
+
+Suggestions start in your private list. You can turn on messages from the primary agent.
+There is no daily message limit. The server uses alert hours, event times, recent suggestions,
+replies and ratings to decide when to contact you. This timing decision runs on the server
+without a model request. Only a chat that you alone can view can receive the suggestion text.
+A shared chat gets no post. The server can record a clear “No thanks” to a specific suggestion
+as a negative rating. It keeps the draft in your list.
+A private alert contains no evidence. When you reply in a private chat, the agent can receive
+the redacted suggestion and draft to help with your reply. An existing check-in routine continues
+to run separately until you pause it.
 
 Go to Settings > Proactivity > Servers to choose which servers can check in. All supported
 servers start selected. Each server stores your choice for your account. The Servers list
@@ -1376,7 +1402,7 @@ This instruction adds no reminder text, draft or message from another chat to th
 In a shared agent chat, people with access can read your messages and the agent's replies.
 They do not get your private list.
 
-If only you can see the agent's main chat, the agent can write to you there on its own.
+For standard checks, an agent can write to you in a main chat that only you can see.
 The queue stores a reference to your reminders without the plan text or drafts. OpenBot
 checks access again before it sends the check-in request to the model.
 For plans from that chat, OpenBot sends the agent's model provider the redacted titles,
@@ -1404,6 +1430,19 @@ so that you can watch it again. When you turn GitHub off, the server removes the
 to administer that server. Both are off by default.
 
 The server keeps your Proactivity items, quoted text, drafts and source references in its SQLite database.
+For the primary agent, it can keep up to 60 dated message references for seven days.
+It keeps up to 20 suggestions. A schedule conflict expires at the earlier event. Other suggestions
+expire after two days. The host checks expiry when it reads the list or runs a check.
+The server records the time of the last timed reminder and up to eight recent suggestion times.
+When the server reads your primary agent settings or checks for suggestions, it removes
+suggestion times older than two days. This also applies when the primary agent is off.
+It keeps ratings for 14 days and up to 120 hashes for 30 days to prevent repeats.
+Your choices to stop types of suggestions stay until you reset them or delete your Proactivity data.
+Deletion keeps the amounts and request references needed to apply limits and count late charges.
+It does not delete suggestions already posted in a chat.
+If the mailbox does not respond when OpenBot checks a review result, the server can keep
+the redacted result for up to two days from receipt of the mail. It checks the mail again
+before it shows the result. A change to the mail invalidates the result.
 To let you undo an automatic change or reopen a task, the server can keep one previous version,
 including its draft. The next change replaces or removes that version. It expires with the item.
 Your device can receive the earlier message ID, time and quote. It does not get the earlier draft

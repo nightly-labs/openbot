@@ -141,7 +141,7 @@ export interface EmailWorkflowSend {
 
 export interface EmailService extends EmailOperations {
   followUpMailboxes(): FollowUpMailbox[] | null;
-  checkFollowUp(ref: FollowUpMail): Effect.Effect<MailCheck, EmailError>;
+  checkFollowUp(ref: FollowUpMail, verifySender?: boolean): Effect.Effect<MailCheck, EmailError>;
   setArrivalListener(listener: EmailArrivalListener | null): void;
   readArrival(arrival: EmailArrival): Effect.Effect<EmailArrivalMail | null, EmailError>;
   sendFromWorkflow(input: EmailWorkflowSend): Effect.Effect<EmailSendResult, EmailError>;

@@ -16,8 +16,10 @@ function pass(name: string) {
 
 const mail = { mailboxId: "work", folderPath: "INBOX", uid: 21, messageId: "<question@example.test>" };
 const address = "me@example.test";
-let sent: "none" | "earlier" | "answered" | "unavailable" = "none";
+let sent: "none" | "earlier" | "similar" | "answered" | "unavailable" = "none";
 let incoming = true;
+let parentId = "<quote@example.test>";
+let recipient = "kim@example.test";
 let lookups = 0;
 const original = ImapFlow.prototype.connect;
 ImapFlow.prototype.connect = async function () {
@@ -38,6 +40,10 @@ ImapFlow.prototype.connect = async function () {
     search: async (query: unknown, options: unknown) => {
       assert.equal(selected, "Out");
       assert.deepEqual(options, { uid: true });
+      if (query && typeof query === "object" && "header" in query) {
+        assert.deepEqual(query, { header: { "message-id": "<quote@example.test>" } });
+        return [7];
+      }
       assert.deepEqual(query, {
         or: [{ header: { "in-reply-to": mail.messageId } }, { header: { references: mail.messageId } }],
       });
@@ -46,13 +52,41 @@ ImapFlow.prototype.connect = async function () {
       if (sent === "none") return [];
       return [sent === "earlier" ? 9 : 11];
     },
-    fetchAll: async (uids: number[], fields: { flags?: boolean }, options: unknown) => {
+    fetchAll: async (uids: number[], fields: { flags?: boolean; headers?: string[] }, options: unknown) => {
       assert.deepEqual(options, { uid: true });
       assert.equal(uids.length, 1);
       const uid = uids[0];
       const out = selected === "Out";
       assert.equal(selected, out ? "Out" : "INBOX");
       if (!out && (!incoming || uid !== mail.uid)) return [];
+      if (out && uid === 7)
+        return [
+          {
+            uid,
+            envelope: {
+              messageId: parentId,
+              from: [{ address }],
+              to: [{ address: recipient }],
+              date: new Date("2027-01-03T10:00:00.000Z"),
+            },
+          },
+        ];
+      if (!out && fields.headers)
+        return [
+          {
+            uid,
+            envelope: {
+              messageId: mail.messageId,
+              from: [{ address: "kim@example.test" }],
+              inReplyTo: "<quote@example.test>",
+            },
+            headers: Buffer.from("In-Reply-To: <quote@example.test>\r\n"),
+          },
+        ];
+      if (out && fields.headers) {
+        const parent = sent === "similar" ? "<question@example.test.invalid>" : mail.messageId;
+        return [{ uid, headers: Buffer.from(`In-Reply-To: ${parent}\r\n`) }];
+      }
       const flags = new Set<string>();
       if (fields.flags && Object.keys(fields).length === 2) return [{ uid, flags }];
       const messageId = out ? "<answer@example.test>" : mail.messageId;
@@ -105,15 +139,39 @@ const disabled = mailbox(false);
 try {
   assert.equal(service.followUpMailboxes(), null);
   const pending = await Effect.runPromise(service.checkFollowUp(mail));
-  assert.deepEqual(pending, { kind: "pending", text: "Kim\nQuote\nCan you send a quote?" });
+  assert.deepEqual(pending, {
+    kind: "pending",
+    sender: "kim@example.test",
+    recipients: [],
+    receivedAt: "2027-01-04T10:00:00.000Z",
+    truncated: false,
+    text: "Kim\nQuote\nCan you send a quote?",
+  });
   assert.deepEqual(service.followUpMailboxes(), [{ id: "work", address }]);
   assert.equal(lookups, 1);
   pass("Read the matching message and check the Sent folder by both reply headers");
+  assert.deepEqual(await Effect.runPromise(service.checkFollowUp(mail, true)), {
+    ...pending,
+    recipients: ["kim@example.test"],
+  });
+  parentId = "<quote@example.test.invalid>";
+  assert.deepEqual(await Effect.runPromise(service.checkFollowUp(mail, true)), pending);
+  parentId = "<quote@example.test>";
+  recipient = "other@example.test";
+  assert.deepEqual(await Effect.runPromise(service.checkFollowUp(mail, true)), {
+    ...pending,
+    recipients: ["other@example.test"],
+  });
+  pass("Read the exact parent in Sent and keep the original recipient separate from the sender");
+  const priorChecks = lookups;
   sent = "earlier";
   assert.deepEqual(await Effect.runPromise(service.checkFollowUp(mail)), pending);
+  sent = "similar";
+  assert.deepEqual(await Effect.runPromise(service.checkFollowUp(mail)), pending);
+  pass("A similar message ID does not count as a reply");
   sent = "answered";
   assert.deepEqual(await Effect.runPromise(service.checkFollowUp(mail)), { kind: "answered" });
-  assert.equal(lookups, 3);
+  assert.equal(lookups, priorChecks + 3);
   pass("A new reply ends the follow-up. Earlier mail and cached message text do not prevent a fresh check");
   sent = "unavailable";
   assert.ok(Result.isFailure(await Effect.runPromise(Effect.result(service.checkFollowUp(mail)))));

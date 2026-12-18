@@ -32,7 +32,7 @@ const Proposal = {
   due: Schema.NullOr(text(16)),
   dateQuote: Schema.optional(Schema.NullOr(text(80))),
 };
-const Review = Schema.Struct({
+export const Review = Schema.Struct({
   items: Schema.Array(
     Schema.Struct({
       ...Proposal,
@@ -55,7 +55,7 @@ export interface ReviewInput {
   agent: AgentSummary;
   settings: FollowUpSettings;
   now: number;
-  sources: readonly { signal: FollowUpSignal; text: string }[];
+  sources: readonly { signal: FollowUpSignal; text: string; truncated?: boolean }[];
   open: readonly FollowUpItem[];
   current(): boolean;
 }
@@ -63,7 +63,7 @@ export interface ReviewInput {
 export type ReviewResult = typeof Review.Type;
 export type Reviewer = (input: ReviewInput) => Effect.Effect<ReviewResult, unknown>;
 
-function prompt(input: ReviewInput, redact: (text: string) => string): string {
+export function prompt(input: ReviewInput, redact: (text: string) => string, initiative?: string): string {
   const { timezone, topics, focus } = input.settings;
   const data = {
     timezone,
@@ -138,6 +138,7 @@ function prompt(input: ReviewInput, redact: (text: string) => string): string {
           ]
         : [],
     }),
+    initiative,
     JSON.stringify(data),
   ]
     .filter(Boolean)
@@ -165,19 +166,23 @@ export function followUpReviewer(options: FollowUpModel): Reviewer {
     );
     const json = yield* Effect.try(() => extractJsonObject(answer));
     const result = yield* Schema.decodeUnknownEffect(Review)(json);
-    const ids = new Map(input.open.map((item, index) => [reviewId(index), item.id]));
-    return {
-      items: result.items.flatMap((item) => {
-        if (item.replaces === null) return [item];
-        const replaces = ids.get(item.replaces);
-        return replaces ? [{ ...item, replaces }] : [];
-      }),
-      resolved: result.resolved.flatMap((item) => {
-        const id = ids.get(item.id);
-        return id ? [{ ...item, id }] : [];
-      }),
-    };
+    return resolveReviewIds(input, result);
   });
+}
+
+export function resolveReviewIds(input: ReviewInput, result: ReviewResult): ReviewResult {
+  const ids = new Map(input.open.map((item, index) => [reviewId(index), item.id]));
+  return {
+    items: result.items.flatMap((item) => {
+      if (item.replaces === null) return [item];
+      const replaces = ids.get(item.replaces);
+      return replaces ? [{ ...item, replaces }] : [];
+    }),
+    resolved: result.resolved.flatMap((item) => {
+      const id = ids.get(item.id);
+      return id ? [{ ...item, id }] : [];
+    }),
+  };
 }
 
 export interface ComposeInput {

@@ -1,6 +1,7 @@
 import { createFormat } from "@openbot/i18n/format";
-import { localizeSourceText, sourceText } from "@openbot/i18n/source";
+import { localizeSourceText, sourceText, sourceTranslateFor, type TranslatedLocale } from "@openbot/i18n/source";
 import { redactSecrets } from "@openbot/logging";
+import { isJidGroup } from "@openbot/whatsapp/baileys";
 import type { PendingFinal } from "../messaging-status-posts";
 import type { MessagingConnectionRecord } from "../messaging-store";
 import { chatFailureReason, type MessageTarget } from "../messaging-types";
@@ -66,15 +67,22 @@ export function whatsAppFailureNotice(
   record: MessagingConnectionRecord,
   target: MessageTarget,
   failure: WhatsAppFailure,
+  hostLocale: TranslatedLocale,
 ): { target: MessageTarget; text: string } | null {
   const { connectionId, workspaceId } = record;
   const { platformChannelId } = target;
   if (failure.destination === "quiet") return null;
   const { language, text } = whatsapp.failureNotices(connectionId);
-  const notice = text || localizeSourceText(safeReason(failure.reason), language);
+  const inGroup = isJidGroup(platformChannelId);
+  const locale = language === "system" ? (inGroup ? hostLocale : "en") : language;
+  const notice =
+    text ||
+    (inGroup && failure.reason !== sourceText("status.messaging.busy")
+      ? sourceTranslateFor(locale)("status.messaging.whatsappGroupFailed")
+      : localizeSourceText(safeReason(failure.reason), locale));
   if (failure.destination === "chat") return { target, text: redactSecrets(notice) };
   const group = whatsapp.failureGroupName(connectionId, platformChannelId).replace(/\s+/gu, " ").trim();
-  const time = createFormat(language).date(failure.at, {
+  const time = createFormat(locale).date(failure.at, {
     year: "numeric",
     month: "short",
     day: "numeric",

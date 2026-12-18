@@ -793,8 +793,9 @@ Clients merge the settings into the overview with `withWhatsAppSettings` and hid
 older hosts. Each change updates only the fields that the client sends. The host keeps them with
 the number's credentials when it links again.
 
-By default, WhatsApp keeps the same destinations and English notices. An empty custom text uses
-the selected language and a safe catalog reason. A custom text replaces the notice in all chats
+With the system default, groups get a short notice in the current language of the host.
+The agent's main chat keeps the safe reason. Direct and self chats keep their English notices.
+An explicit language applies to all notices of that number. Custom text replaces the notice in all chats
 that get one. With private group notices on, OpenBot clears its 👀 reaction and sends no ❌ or
 failure text to the group. It sends the notice, group name and time to the linked number's own
 chat without a quote. Direct chats keep their usual behavior. The local status file keeps the
