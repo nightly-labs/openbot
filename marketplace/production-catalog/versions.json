@@ -1,0 +1,286 @@
+{
+  "skills": {
+    "acceptance-check": {
+      "version": 10,
+      "sha256": "3e71e9a23cac3b21e6958bfef173f7115044c4527bc6a108ed0292ebd75a3a9d"
+    },
+    "accessibility-audit": {
+      "version": 10,
+      "sha256": "685e8bde67a3e09c9776acbeead4c5244b22bffbf1c0cbd78cf76b864a36cb3e"
+    },
+    "account-brief": {
+      "version": 10,
+      "sha256": "a8100b66af3b70dd1c4774f2f6bc08d66ebc2f65826045c8d736612af7f74558"
+    },
+    "agent-chat-healthcheck": {
+      "version": 10,
+      "sha256": "c640af25bb0766cb2304f218f50e334a71ba1393a44b146ae75f29d36b945ad2"
+    },
+    "agent-designer": {
+      "version": 10,
+      "sha256": "87da1cf0ee02524c5413c03a7b4b09754e38545eab1cd1a139ec882f32e10a81"
+    },
+    "alt-text": {
+      "version": 10,
+      "sha256": "b7cc4ed84b3630c9b26429a277818cdc88678ee8c2ee6f89347d21c7c4c15803"
+    },
+    "api-skill-builder": {
+      "version": 10,
+      "sha256": "e9657a3c9997f55318dbf9c3743fa84ecbec79e92661e8b3cd9c9b35a5d10bca"
+    },
+    "bug-triage": {
+      "version": 10,
+      "sha256": "ad1a756da7b064c305545cb304fa7cc416af6b14a03f0822e46439646b97326d"
+    },
+    "build-spec": {
+      "version": 10,
+      "sha256": "f1003e22c35a7fb80d5793468c3ece8cd1e16e57acff7c255ff707c4be23e635"
+    },
+    "call-scorecard": {
+      "version": 10,
+      "sha256": "c81a5a4d5afab5aaf68a6eafee44bbfa76bcd0e2f4c28e335836c32841116db0"
+    },
+    "campaign-analysis": {
+      "version": 10,
+      "sha256": "2e1bdfef4d9965ddc35e3a3bfeb003fcce5c651a6187146277316e987045074f"
+    },
+    "care-log": {
+      "version": 10,
+      "sha256": "b28d20a954e27a883c887e70b3ac8684c09961693f649c61c4b26e4a96d071f2"
+    },
+    "change-review": {
+      "version": 10,
+      "sha256": "404f142c1b5ba29717255304e721a0a9c9ec8d4c90e2a13d039d7af24ad17dab"
+    },
+    "competitor-comparison": {
+      "version": 10,
+      "sha256": "44ecfa0a8fd039f4a4fc15a988eafc5873b61c624bc868e82389ae8ede5da0d6"
+    },
+    "daily-brief": {
+      "version": 10,
+      "sha256": "46d5ef4cf74d83d83e7d32ade3421bc7c471eef91039c6b32d7cd2920fb7660b"
+    },
+    "data-quality-review": {
+      "version": 10,
+      "sha256": "4a00f380386a8909279fa2b470036c32ccd31ace6e934c1d090d5c5317257dae"
+    },
+    "decision-quality-check": {
+      "version": 10,
+      "sha256": "9a53937119182f54aa3c588282e7e253e4d2d26d37b2c1736eee14c4232476bc"
+    },
+    "distinctive-frontend-design": {
+      "version": 10,
+      "sha256": "db325712119eb6899932503cd33621180436f56caa5e8249ea7487bde0f43465"
+    },
+    "eggbot-getting-started": {
+      "version": 10,
+      "sha256": "2ed9d1bcee89b8cdc0ca4dd58c3d1094e1d8c338830ea04eeddb564f3a9a7dff"
+    },
+    "evidence-brief": {
+      "version": 10,
+      "sha256": "7aa03568616b5fd139e6bfb65ff2041fe1f92e4f3d3ea4dd81022554b9357869"
+    },
+    "hiring-scorecard": {
+      "version": 10,
+      "sha256": "5ec02f7be2443ceb92966dc9ad82499786fb8356b55f268cb3ea0fbf9acc1123"
+    },
+    "interface-critique": {
+      "version": 10,
+      "sha256": "8d49dad05c9338faea351692e4f26b4f10a48dfe8bd910ae7a92b709ce7a4253"
+    },
+    "internal-communications": {
+      "version": 10,
+      "sha256": "87356b89df12f82a0f396a5fcee296250973344f4ab2c2804fbe397b79029cc1"
+    },
+    "launch-notes": {
+      "version": 10,
+      "sha256": "956726677dd41eb45499bdae4d1ba3d720811e21be38c41dca891cfd78523604"
+    },
+    "meeting-actions": {
+      "version": 10,
+      "sha256": "0d75745d98344552ddd4c866c84ffd4009cbc5f4416f75ca0384c0acf780418d"
+    },
+    "outreach-draft": {
+      "version": 10,
+      "sha256": "50c920b4d7766d88a11b54aeee6e52ee80d0c897a05e8034764f60275ad0e179"
+    },
+    "pr-follow-up": {
+      "version": 10,
+      "sha256": "de881843f66beefa3ebc172f9d9a7459102bf5998c32d7f521f0b382c256674a"
+    },
+    "project-plan": {
+      "version": 10,
+      "sha256": "e01898d4105054e4f09a2541ffb68a23ba260e9ed945baecabafbc284e4756e0"
+    },
+    "prototype-build": {
+      "version": 10,
+      "sha256": "0746d6791a0384ac22842259ae0bace6c2cab2b51328ae432fa3353edc566479"
+    },
+    "pstack": {
+      "version": 10,
+      "sha256": "d430a6441b0bbc99aa1d89e547b85a2f54af67dfb29b35c1fbc42f4d4c273227"
+    },
+    "recurring-charges": {
+      "version": 10,
+      "sha256": "af70f3a6c20a612d15ac28ec8b7cec00b2d560b2836343ff55bcfe388877fce5"
+    },
+    "repository-threat-model": {
+      "version": 10,
+      "sha256": "87866758982c0e7302ccb65ec651160b01c75679e87b4a7d6eb4677e88e67800"
+    },
+    "request-scoring": {
+      "version": 10,
+      "sha256": "f3a5b20f8066bea34cd970165361216102eaa9357acb5daf6d0bab65047d04a0"
+    },
+    "routine-healthcheck": {
+      "version": 10,
+      "sha256": "51b23d3e62f4d63d21aaa81cbaac5b4f1ce98c7fb55e274eede23b2ab5d1004a"
+    },
+    "search-content-brief": {
+      "version": 10,
+      "sha256": "d1b783384e9f79cb516dcf905713bfcdbf608ba8d6e5a2dabd3bb790f8fb3911"
+    },
+    "secure-code-guidance": {
+      "version": 10,
+      "sha256": "1cc39a286af1a903e6513de229585d79f0cbac713413cf6a256d5ff49f787e5a"
+    },
+    "spend-audit": {
+      "version": 10,
+      "sha256": "fbfb67880d9b329d8c497928d2694a14e74d09203e9d9e2499590a9203fa4f78"
+    },
+    "support-reply": {
+      "version": 10,
+      "sha256": "45a2911c82533faffef75da4b36476d62b1cebc3470b8b049cceeb1a0cdee8c4"
+    },
+    "voice-edit": {
+      "version": 10,
+      "sha256": "b67674bf145c04a386e6d355808e8004bd0ec677a1cd49760d9f1f0a9c442818"
+    },
+    "workflow-playbook": {
+      "version": 10,
+      "sha256": "dc1c0b341fcb0650ab2b7d9cc2b7f5e07d6f104257ca59efe056446c13dff26b"
+    },
+    "working-with-teammate-agents": {
+      "version": 10,
+      "sha256": "cd6a4fa4a01c02dce4c5ccb1f4b8af64092122577f7370f52d2f3c970927d180"
+    }
+  },
+  "agents": {
+    "accessibility-desk": {
+      "version": 10,
+      "sha256": "43f3e3c7e13a316f41896c858c8cbac99782795ddf98a4da550c0328f073e30f"
+    },
+    "application-security-reviewer": {
+      "version": 10,
+      "sha256": "6637615d3f02c905a081314368e440a04d2acbe800ca5ceb0826393cec9742a0"
+    },
+    "bill-tracker": {
+      "version": 10,
+      "sha256": "a0f6254cc3101ff8e9afef2a01011d38f265f2772eaf12225a28c59349a2f47a"
+    },
+    "call-coach": {
+      "version": 10,
+      "sha256": "f002db71a77411d7f06eacf2d30a48beef16a1f0e27a15338504e75689ebc6c8"
+    },
+    "campaign-analyst": {
+      "version": 10,
+      "sha256": "27deed177385ec14046c08ef93706650fc4dc653f3e4dd88f08ae87960d86060"
+    },
+    "chief-of-staff": {
+      "version": 10,
+      "sha256": "f29b94018daccec88cc797543883f5227bf270afc10f5e179b0f0b87de2dab64"
+    },
+    "code-review-partner": {
+      "version": 10,
+      "sha256": "a64329229e0c6cfb635a3dd6050ea22d7d78415192a487d5596e0418c4fa2b13"
+    },
+    "copy-editor": {
+      "version": 10,
+      "sha256": "24db68870f01e80589c25a859f86de818016420781ea3e925f4a9d89c9549165"
+    },
+    "customer-support-partner": {
+      "version": 10,
+      "sha256": "836d9bd7c1e9fa849364ef8b5ed163c56df2797fb9e4fbf04182db2fd94ddd31"
+    },
+    "debugging-partner": {
+      "version": 10,
+      "sha256": "62a72b524d9f2a603b110b41dcc763390682cfc409698e2e2b525f5da678f7b5"
+    },
+    "design-critic": {
+      "version": 10,
+      "sha256": "da7fd3e197cedc86a1fd1e98852f7318d1d6074d36173db75082e08768b44dca"
+    },
+    "dr-eggbot": {
+      "version": 10,
+      "sha256": "828d3abe6a2f151860ee2e6099f46776af209681528e0f9693e7536444e03fc4"
+    },
+    "dr-eggbot-v2": {
+      "version": 10,
+      "sha256": "0771ddda5e464c51e9e41f28d3113d4adc93aa5f9664b7ba6ab00fc596836ff4"
+    },
+    "handoff-spec-writer": {
+      "version": 10,
+      "sha256": "616266235142b642220f44988f6b2c461fa2e9c9fa43c478ebde7a0fa9277990"
+    },
+    "hiring-partner": {
+      "version": 10,
+      "sha256": "ff8384990dbfaaad0329d1f7bfccc9b9f98d44ea8cafb9ee5f2ed63c69b28533"
+    },
+    "home-care-log": {
+      "version": 10,
+      "sha256": "7082cc8f74bf07faa13237d69214279969ecc46068b208353b7f38c0cdb74812"
+    },
+    "launch-coordinator": {
+      "version": 10,
+      "sha256": "36f7f1710788222bcdd9c4b3e6b274610e21c087a6d6f29f454bf2c4f522434e"
+    },
+    "ops-digest": {
+      "version": 10,
+      "sha256": "79c6da6a28be945672065c2ae76c27d9d627e58365fd15e10736511a40ef8fc4"
+    },
+    "pr-shepherd": {
+      "version": 10,
+      "sha256": "b20e10d84e2fd8c4a59cae7a356c0f08082fafe1b25ef73e924af828dc7baeac"
+    },
+    "project-partner": {
+      "version": 10,
+      "sha256": "1ffe7770ac746a5fd20e8a25acd2c295982e2612318512f27fc755a3382d3c2f"
+    },
+    "prospect-researcher": {
+      "version": 10,
+      "sha256": "eeb773e4366f682b2eafb84d163adeef574085111633169e91ac25531ccc4746"
+    },
+    "prototype-builder": {
+      "version": 10,
+      "sha256": "d75cd66308390329bdfecb1e3c2425dc660b4909d45311625af4d8841f65c338"
+    },
+    "qa-tester": {
+      "version": 10,
+      "sha256": "3d37f04abf044b72fb81cb6e5af03fd410487a254f60ccf962c4ffd682e407a1"
+    },
+    "request-triage-desk": {
+      "version": 10,
+      "sha256": "db269c0f3a4efea0fec2d0701c8fd446d7f1d7ff45a70b762d148d60a0e7443f"
+    },
+    "research-analyst": {
+      "version": 10,
+      "sha256": "59933c54d01e1b3516c7b53c77c93604878199a94354f0a858539e3fc10132ff"
+    },
+    "search-content-planner": {
+      "version": 10,
+      "sha256": "f962e102b14eee2dfc484a1e55488a5a684f83ad5213d5be0fd66367365825d0"
+    },
+    "skill-smith": {
+      "version": 10,
+      "sha256": "c907798a65dc22a786f12e2abb952386fb1468235592182bbfefc0ce110c5354"
+    },
+    "spend-auditor": {
+      "version": 10,
+      "sha256": "4e99a5304011e778a9dc03d455ab94ab1d2cadae6d896f33c1df72e72bb26fa7"
+    },
+    "x-desk": {
+      "version": 10,
+      "sha256": "0187c735a32cfb47b34e5875965b9adfee6022253fb07b75d3534fe165ebd201"
+    }
+  }
+}
