@@ -2498,6 +2498,8 @@
   "error.vault.contactEmpty": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
   "error.vault.contactMissing": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
   "error.vault.csvInvalid": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
+  "error.vault.csvPartlyImported": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
+  "error.vault.csvRowTooLarge": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
   "error.vault.csvTooLarge": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
   "error.vault.expiryInvalid": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
   "error.vault.itemMissing": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
@@ -5602,6 +5604,23 @@
     "tr",
     "zh"
   ],
+  "mobile.server.incomingMcp.noActivity": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
   "mobile.server.incomingMcp.noAgents": [
     "ar",
     "de",
@@ -5620,23 +5639,6 @@
     "zh"
   ],
   "mobile.server.incomingMcp.noAgentsMatch": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.server.incomingMcp.noActivity": [
     "ar",
     "de",
     "es",

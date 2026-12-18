@@ -23,6 +23,7 @@ import { twoStepKeySecret } from "@openbot/contracts/two-step-code";
 import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { registerSecretValue, registerSecretValues } from "@openbot/logging";
+import { importVaultCsvParts, vaultCsvParts } from "@openbot/team-client/vault-csv-parts";
 import type { Effect } from "effect";
 import { type BrowserWindow, clipboard, dialog, type OpenDialogOptions } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -109,20 +110,34 @@ export function vaultIpcHandlers({
   const remoteImportCsv = async (serverId: string): Promise<VaultImportResult> => {
     if (!remoteServers.supportsCapability(serverId, VAULT_IMPORT_CAPABILITY))
       throw new Error(sourceText("error.team.vaultUnsupported"));
-    const csv = await readCsv(VAULT_IMPORT_CSV_LIMIT * 4);
+    const csv = await readCsv(VAULT_CSV_LIMIT);
     if (csv === null) return null;
-    if (csv.length > VAULT_IMPORT_CSV_LIMIT) throw new Error(sourceText("error.vault.csvTooLarge"));
     const { logins } = parseLoginCsv(csv);
     registerSecretValues(
       logins.map((login) => login.password),
       { allowShort: true },
     );
     registerSecretValues(logins.flatMap(({ twoStepKey }) => [twoStepKey, twoStepKeySecret(twoStepKey) ?? ""]));
-    const { imported, skipped } = await runCauseEffect(
-      remoteServers.request(serverId, VAULT_IMPORT_ROUTES.import, decodeHostVaultImport, {
-        method: "POST",
-        body: { csv },
-      }),
+    const split = vaultCsvParts(csv, VAULT_IMPORT_CSV_LIMIT);
+    if (split.kind === "invalid") throw new Error(sourceText("error.vault.csvInvalid"));
+    if (split.kind === "rowTooLarge")
+      throw new Error(sourceText("error.vault.csvRowTooLarge", { size: String(VAULT_IMPORT_CSV_LIMIT / 1024) }));
+    const { imported, skipped } = await importVaultCsvParts(
+      split.parts,
+      (part) =>
+        runCauseEffect(
+          remoteServers.request(serverId, VAULT_IMPORT_ROUTES.import, decodeHostVaultImport, {
+            method: "POST",
+            body: { csv: part },
+          }),
+        ),
+      (count, cause) =>
+        new Error(
+          sourceText("error.vault.csvPartlyImported", {
+            count,
+            reason: cause instanceof Error ? cause.message : String(cause),
+          }),
+        ),
     );
     return { imported, skipped, state: await post(serverId, "list", hostState(serverId)) };
   };

@@ -12,6 +12,7 @@ import { VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
 import { runTeamEffect } from "@openbot/team-client";
 import { importHostVaultCsv } from "@openbot/team-client/team-admin-requests";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
+import { importVaultCsvParts, VAULT_CSV_FILE_LIMIT, vaultCsvParts } from "@openbot/team-client/vault-csv-parts";
 import { currentText } from "@openbot/ui/text";
 import { Effect } from "effect";
 import { remoteVaultCalls, type VaultCalls } from "../vault/vault-port";
@@ -34,11 +35,22 @@ export function webVaultCalls(
     const send = request();
     const [file] = await chooseFiles({ multiple: false, accept: ".csv,text/csv" });
     if (!file) return null;
-    if (file.size > VAULT_IMPORT_CSV_LIMIT * 4) throw new Error(currentText().t("error.vault.csvTooLarge"));
-    const csv = await file.text();
-    if (csv.length > VAULT_IMPORT_CSV_LIMIT) throw new Error(currentText().t("error.vault.csvTooLarge"));
-    const { imported, skipped } = await runTeamEffect(
-      importHostVaultCsv(send, csv).pipe(Effect.mapError((error) => error.cause)),
+    const text = currentText();
+    if (file.size > VAULT_CSV_FILE_LIMIT) throw new Error(text.t("error.vault.csvTooLarge"));
+    const split = vaultCsvParts(await file.text(), VAULT_IMPORT_CSV_LIMIT);
+    if (split.kind === "invalid") throw new Error(text.t("error.vault.csvInvalid"));
+    if (split.kind === "rowTooLarge")
+      throw new Error(text.t("error.vault.csvRowTooLarge", { size: String(VAULT_IMPORT_CSV_LIMIT / 1024) }));
+    const { imported, skipped } = await importVaultCsvParts(
+      split.parts,
+      (part) => runTeamEffect(importHostVaultCsv(send, part).pipe(Effect.mapError((error) => error.cause))),
+      (count, cause) =>
+        new Error(
+          text.t("error.vault.csvPartlyImported", {
+            count,
+            reason: text.errorMessage(cause, text.t("server.settings.actionFailed")),
+          }),
+        ),
     );
     return { imported, skipped, state: await send("POST", routes.list, state, {}) };
   };

@@ -18,4 +18,11 @@ export const messages = {
   "error.vault.contactMissing": "帳單聯絡人已不在保險庫中。",
   "error.vault.csvInvalid": "此檔案不是 CSV 格式的密碼匯出檔案。",
   "error.vault.csvTooLarge": "該 CSV 檔案太大。",
+  "error.vault.csvRowTooLarge":
+    "CSV 檔案中有一個條目大於 {size} KB。請刪除其備註，或從檔案中刪除該條目，然後重新匯入該檔案。",
+  "error.vault.csvPartlyImported": {
+    one: "{reason} 出現此錯誤前，保險庫已匯入 {count} 項登入憑據。請重新匯入該檔案以新增其餘登入憑據。保險庫會跳過已有的登入憑據。",
+    other:
+      "{reason} 出現此錯誤前，保險庫已匯入 {count} 項登入憑據。請重新匯入該檔案以新增其餘登入憑據。保險庫會跳過已有的登入憑據。",
+  },
 } as const satisfies PartialTranslation<typeof source>;

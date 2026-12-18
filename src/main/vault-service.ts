@@ -27,8 +27,10 @@ import {
   twoStepRemainingMs,
 } from "@openbot/contracts/two-step-code";
 import { vaultPrimaryWebsite, vaultWebsiteAddresses as websiteAddresses } from "@openbot/contracts/vault-website";
-import { type SourceMessages, sourceText } from "@openbot/i18n/source";
+import type { AppTextKey } from "@openbot/i18n";
+import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, replaceSecretValueGroup } from "@openbot/logging";
+import { VAULT_CSV_FILE_LIMIT } from "@openbot/team-client/vault-csv-parts";
 import { Effect, Semaphore } from "effect";
 import {
   isWebProtocol,
@@ -51,7 +53,7 @@ import { parseLoginCsv } from "./vault-csv";
 import { decodeVaultSaveInput, vaultWebsite } from "./vault-inputs";
 import type { StoredApiKey, StoredCard, StoredContact, StoredLogin, VaultRecord, VaultStore } from "./vault-store";
 
-type VaultErrorKey = Extract<keyof SourceMessages, `error.vault.${string}`>;
+type VaultErrorKey = Extract<AppTextKey, `error.vault.${string}`>;
 
 function vaultError(key: VaultErrorKey): PasswordVaultError {
   return new PasswordVaultError({ cause: new Error(sourceText(key)) });
@@ -332,7 +334,7 @@ function replaceOrAdd<T extends { id: string }>(items: readonly T[], item: T): T
     : [...items, item];
 }
 
-export const VAULT_CSV_LIMIT = 4 * 1024 * 1024;
+export const VAULT_CSV_LIMIT = VAULT_CSV_FILE_LIMIT;
 
 const logger = createOpenBotLogger("vault");
 
