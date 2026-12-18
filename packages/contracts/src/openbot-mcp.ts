@@ -49,7 +49,7 @@ export type McpManagementState = {
     config?: string;
   })[];
   agents: { id: string; name: string }[];
-  resources?: { id: string; name: string; action: string }[];
+  resources?: { id: string; name: string; action: string; agentIds?: string[] }[];
   actions: string[];
   activity: { at: string; name: string; action: string; outcome: string }[];
   connection?: { url: string; apiKey: string };
@@ -153,7 +153,12 @@ export function decodeMcpManagementState(value: unknown): McpManagementState {
     resources:
       value.resources === undefined
         ? []
-        : rows(value.resources, (row) => ({ id: text(row.id), name: text(row.name, 1024), action: text(row.action) })),
+        : rows(value.resources, (row) => ({
+            id: text(row.id),
+            name: text(row.name, 1024),
+            action: text(row.action),
+            ...(row.agentIds === undefined ? {} : { agentIds: ids(row.agentIds) }),
+          })),
     agents: rows(value.agents, (row) => ({ id: text(row.id), name: text(row.name, 1024) })),
     actions: ids(value.actions),
     activity: rows(value.activity, (row) => ({

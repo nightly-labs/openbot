@@ -141,6 +141,20 @@ export function OpenBotMcpPanel(props: {
     return /^[A-Za-z0-9-]{1,48}$/.test(draft.name) && draft.actions.length > 0 && !needsAgent();
   };
   const needsResourceIds = () => panel.draft.actions.some((action) => manualTargets.has(action));
+  const missingAgents = (id: string) =>
+    panel.state?.resources
+      ?.find((item) => item.id === id)
+      ?.agentIds?.filter((agentId) => !panel.draft.agentIds.includes(agentId)) ?? [];
+  const missingAgentsHint = (id: string) => {
+    const missing = missingAgents(id);
+    if (!missing.length) return undefined;
+    const names = missing.flatMap((agentId) => {
+      const name = panel.state?.agents.find((agent) => agent.id === agentId)?.name;
+      return name ? [name] : [];
+    });
+    if (names.length < missing.length) return t("server.mcp.channelUnavailable");
+    return t("server.mcp.channelNeedsAgents", { names: format.list(names) });
+  };
   const permissions = () =>
     panel.state?.actions.filter(
       (action) => panel.draft.more || commonPermissions.has(action) || panel.draft.actions.includes(action),
@@ -204,7 +218,7 @@ export function OpenBotMcpPanel(props: {
           .split(",")
           .map((value) => value.trim())
           .filter(Boolean),
-      ],
+      ].filter((id) => !missingAgents(id).length),
       runsPerHour: 30,
       ...(draft.remoteKey ? { remoteKey: true } : {}),
       ...(draft.redirectUri.trim() ? { redirectUri: draft.redirectUri.trim() } : {}),
@@ -214,9 +228,10 @@ export function OpenBotMcpPanel(props: {
     return (
       <Checkbox
         id={`mcp-${field}-${id}`}
-        checked={panel.draft[field].includes(id)}
+        checked={panel.draft[field].includes(id) && (field !== "selected" || !missingAgents(id).length)}
         disabled={
           panel.busy ||
+          (field === "selected" && missingAgents(id).length > 0) ||
           (field === "agentIds" &&
             panel.draft.agentIds.length >= MCP_GRANT_AGENT_LIMIT &&
             !panel.draft.agentIds.includes(id))
@@ -234,7 +249,14 @@ export function OpenBotMcpPanel(props: {
     return (
       <label for={`mcp-${field}-${id}`} class="mcp-grant-option">
         {grantCheckbox(field, id)}
-        {title()}
+        <Show when={field === "selected" && missingAgentsHint(id)} fallback={title()}>
+          {(hint) => (
+            <span class="mcp-grant-option-text">
+              {title()}
+              <ItemDescription>{hint()}</ItemDescription>
+            </span>
+          )}
+        </Show>
       </label>
     );
   }

@@ -98,6 +98,10 @@ export const draftNamed = (draft: ConnectionDraft, state: McpManagementState | u
 export const draftValid = (draft: ConnectionDraft, state: McpManagementState | undefined) =>
   draftNamed(draft, state) && draft.actions.length > 0 && !needsAgent(draft);
 
+export const missingResourceAgents = (draft: ConnectionDraft, state: McpManagementState | undefined, id: string) =>
+  state?.resources?.find((item) => item.id === id)?.agentIds?.filter((agentId) => !draft.agentIds.includes(agentId)) ??
+  [];
+
 export function draftResourceIds(draft: ConnectionDraft, state: McpManagementState | undefined): string[] {
   const chosen = draft.selected.filter((id) =>
     (state?.resources ?? []).some((item) => item.id === id && draft.actions.includes(item.action)),
@@ -108,7 +112,7 @@ export function draftResourceIds(draft: ConnectionDraft, state: McpManagementSta
         .map((value) => value.trim())
         .filter(Boolean)
     : [];
-  return [...chosen, ...typed];
+  return [...chosen, ...typed].filter((id) => !missingResourceAgents(draft, state, id).length);
 }
 
 export const canInviteServer = (grant: McpGrant, state: McpManagementState | undefined) =>

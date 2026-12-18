@@ -59,6 +59,8 @@ export const messages = defineMessages("server", {
   "server.mcp.more": "More options",
   "server.mcp.less": "Fewer options",
   "server.mcp.resources": "Resource IDs, separated by commas",
+  "server.mcp.channelNeedsAgents": "Select {names} under Agents to use this channel.",
+  "server.mcp.channelUnavailable": "This channel has an agent that apps cannot use.",
   "server.mcp.redirect": "OAuth redirect URI (optional)",
   "server.mcp.redeem": "Connect to another server",
   "server.mcp.redeemHint": "Paste the one-time invitation from a server you trust.",

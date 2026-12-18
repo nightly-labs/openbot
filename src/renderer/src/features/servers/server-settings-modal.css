@@ -675,6 +675,15 @@
   overflow-wrap: anywhere;
 }
 
+.mcp-grant-option-text {
+  display: grid;
+  gap: var(--openbot-space-1);
+}
+
+.mcp-grant-option-text .ui-item-description {
+  white-space: normal;
+}
+
 .mcp-all-agents {
   margin-inline-end: var(--openbot-space-4);
 }
