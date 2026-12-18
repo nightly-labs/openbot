@@ -113,6 +113,8 @@ export const messages = {
   "mobile.marketplace.app.connected": "Bağlandı",
   "mobile.marketplace.app.connectedHint":
     "Ajanlarınız bu uygulamayı kullanabilir. Uygulamayı sunucunun MCP ayarlarından yönetin.",
+  "mobile.marketplace.app.connectAgainHint":
+    "Sunucu oturum açmayı saklar. Uygulamayı eklemek için aynı adımı yeniden yapın.",
   "mobile.marketplace.app.connectFailed": "Uygulama bağlanamadı.",
   "mobile.marketplace.app.linkInvalid": "{hostname} üzerinde bir https bağlantısı kullanın.",
   "mobile.marketplace.app.docs": "Anahtar al",

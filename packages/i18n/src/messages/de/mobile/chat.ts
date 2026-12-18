@@ -29,6 +29,7 @@ export const messages = {
   "mobile.chat.routine.failed": "Routine fehlgeschlagen",
   "mobile.chat.routine.interrupted": "Routine unterbrochen",
   "mobile.chat.routine.cancelled": "Routine abgebrochen",
+  "mobile.chat.routine.openThread": "Thread öffnen",
   "mobile.chat.routine.created": "Routine erstellt",
   "mobile.chat.routine.updated": "Routine aktualisiert",
   "mobile.chat.routine.deleted": "Routine gelöscht",

@@ -46,6 +46,13 @@ export const messages = {
   "sitePage.connect.restartHint": "OpenBot で {marketplace}、{apps}、{name} の順に開き、{connect} を選択してください。",
   "sitePage.connect.notOpened":
     "OpenBot を起動してから、もう一度お試しください。このコンピューターに OpenBot がない場合は、ダウンロードしてアプリから {name} を接続してください。",
+  "sitePage.mcpReturn.sending": "サインインを OpenBot に送信しています…",
+  "sitePage.mcpReturn.sent": "OpenBot のタブがサインインを完了します。このタブは閉じてかまいません。",
+  "sitePage.mcpReturn.pasteTitle": "OpenBot でサインインを完了してください",
+  "sitePage.mcpReturn.pasteBody":
+    "このブラウザーの OpenBot タブはこのサインインを受け取りませんでした。このアドレスをコピーして、OpenBot のサインイン画面に貼り付けてください。",
+  "sitePage.mcpReturn.copy": "アドレスをコピー",
+  "sitePage.mcpReturn.copied": "アドレスをコピーしました",
   "sitePage.openApp.title": "何も開きませんでしたか?",
   "sitePage.openApp.dismiss": "後で",
   "sitePage.billing.pageTitle": "OpenBot の請求",
@@ -236,7 +243,7 @@ export const messages = {
     "OpenBot のエージェントが使えるアプリとツールです。OpenBot でアプリを開き、接続先をそこで決めます。",
   "sitePage.marketplace.agentTitle": "{name} — OpenBot エージェント",
   "sitePage.marketplace.skillTitle": "{name} — OpenBot スキル",
-  "sitePage.marketplace.agentImageAlt": "{name}（{creator} が作った OpenBot エージェント）",
+  "sitePage.marketplace.agentImageAlt": "{name}（OpenBot エージェント）",
   "sitePage.marketplace.skillImageAlt": "{name}（{creator} が作った OpenBot スキル）",
   "sitePage.marketplace.categories": "カテゴリー",
   "sitePage.marketplace.allCategories": "すべて",

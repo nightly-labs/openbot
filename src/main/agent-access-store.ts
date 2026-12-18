@@ -50,6 +50,19 @@ export function agentAccessLevel(
   return level;
 }
 
+export function otherMembersAgentIds(state: AgentAccessState | "closed", memberId: string): string[] {
+  if (state === "closed") return [];
+  const mine = new Set<string>();
+  const others = new Set<string>();
+  for (const role of state.roles) {
+    const target = role.memberIds.includes(memberId) ? mine : role.memberIds.length > 0 ? others : null;
+    if (!target) continue;
+    for (const [agentId, level] of Object.entries(role.agents))
+      if (agentAccessRank(level) >= agentAccessRank("chat")) target.add(agentId);
+  }
+  return [...others].filter((agentId) => !mine.has(agentId));
+}
+
 export function agentAccessSnapshot(
   state: AgentAccessState | "closed",
   member: Pick<TeamMemberSummary, "id" | "role">,

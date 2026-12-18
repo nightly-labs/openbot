@@ -63,6 +63,19 @@ export const messages = defineMessages("connector", {
   "connector.github.disconnectEffectKeptHost": "Chats, files and agent memory stay on {host}.",
   "connector.github.keepConnected": "Keep connected",
   "connector.github.close": "Close",
+  "connector.github.accountsTitle": "Accounts",
+  "connector.github.accountsDescription":
+    "Agents use the account that can reach each repository. The first account is the default.",
+  "connector.github.addAccount": "Add account",
+  "connector.github.addAccountHint":
+    "GitHub opened in your browser. Sign in there as the account to add, then type the code.",
+  "connector.github.removeAccount": "Remove",
+  "connector.github.removeAccountLabel": "Remove @{login}",
+  "connector.github.removeAccountConfirmTitle": "Remove @{login}?",
+  "connector.github.removeAccountConfirmDescription":
+    "Agents lose the repositories that only @{login} can reach. The other GitHub accounts stay connected.",
+  "connector.github.disconnectAllDescription": "Disconnect removes all GitHub accounts from this computer.",
+  "connector.github.disconnectAllDescriptionHost": "Disconnect removes all GitHub accounts from {host}.",
   "connector.dangerZone": "Danger zone",
   "connector.statusUnknown": "Unknown",
   "connector.readFailed": "OpenBot could not read the state of this connection.",

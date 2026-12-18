@@ -211,45 +211,52 @@ function readRows(
   parameters: readonly AgentDatabaseParameter[],
   limits: AgentDatabaseLimits,
 ): AgentDatabaseRows {
-  const columns = statement.columns().map((column, index) => column.name ?? column.column ?? `column${index + 1}`);
   statement.setReturnArrays(true);
-  const rows: AgentDatabaseValue[][] = [];
-  const result = { columns, rows, truncated: false, changes: 0, lastInsertRowid: null };
-  let bytes = Buffer.byteLength(JSON.stringify(result));
-  if (bytes > limits.maxResultBytes) {
-    throw new HostFailure(
-      "size-limit",
-      "The column names exceed the page size. Select fewer columns or use shorter aliases.",
-    );
-  }
-  for (const raw of statement.iterate(...parameters)) {
-    if (rows.length >= limits.maxRows) {
-      result.truncated = true;
-      break;
+  const iterator = statement.iterate(...parameters);
+  try {
+    let next = iterator.next();
+    const columns = statement.columns().map((column, index) => column.name ?? column.column ?? `column${index + 1}`);
+    const rows: AgentDatabaseValue[][] = [];
+    const result = { columns, rows, truncated: false, changes: 0, lastInsertRowid: null };
+    let bytes = Buffer.byteLength(JSON.stringify(result));
+    if (bytes > limits.maxResultBytes) {
+      throw new HostFailure(
+        "size-limit",
+        "The column names exceed the page size. Select fewer columns or use shorter aliases.",
+      );
     }
-    const cells: unknown[] = Array.isArray(raw) ? raw : Object.values(raw);
-    const row: AgentDatabaseValue[] = [];
-    let added = 2 + (rows.length === 0 ? 0 : 1);
-    for (const cell of cells) {
-      const value = cellValue(cell, limits.maxCellChars);
-      added += Buffer.byteLength(JSON.stringify(value)) + (row.length === 0 ? 0 : 1);
-      if (bytes + added > limits.maxResultBytes) break;
-      row.push(value);
-    }
-    if (bytes + added > limits.maxResultBytes) {
-      if (rows.length === 0) {
-        throw new HostFailure(
-          "size-limit",
-          "The first row exceeds the page size. Select fewer columns or read long text in parts with substr().",
-        );
+    for (; !next.done; next = iterator.next()) {
+      if (rows.length >= limits.maxRows) {
+        result.truncated = true;
+        break;
       }
-      result.truncated = true;
-      break;
+      const raw = next.value;
+      const cells: unknown[] = Array.isArray(raw) ? raw : Object.values(raw);
+      const row: AgentDatabaseValue[] = [];
+      let added = 2 + (rows.length === 0 ? 0 : 1);
+      for (const cell of cells) {
+        const value = cellValue(cell, limits.maxCellChars);
+        added += Buffer.byteLength(JSON.stringify(value)) + (row.length === 0 ? 0 : 1);
+        if (bytes + added > limits.maxResultBytes) break;
+        row.push(value);
+      }
+      if (bytes + added > limits.maxResultBytes) {
+        if (rows.length === 0) {
+          throw new HostFailure(
+            "size-limit",
+            "The first row exceeds the page size. Select fewer columns or read long text in parts with substr().",
+          );
+        }
+        result.truncated = true;
+        break;
+      }
+      bytes += added;
+      rows.push(row);
     }
-    bytes += added;
-    rows.push(row);
+    return result;
+  } finally {
+    iterator.return?.();
   }
-  return result;
 }
 
 function runStatement(statement: StatementSync, parameters: readonly AgentDatabaseParameter[]): AgentDatabaseRows {

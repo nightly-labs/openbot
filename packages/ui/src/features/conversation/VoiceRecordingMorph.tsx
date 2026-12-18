@@ -127,7 +127,7 @@ export function VoiceRecordingMorph(props: {
               aria-label={t("composer.voice.stop")}
               onClick={() => props.onFinish()}
             >
-              <Check aria-hidden="true" />
+              <Check class="openbot-icon-stop" aria-hidden="true" />
             </Button>
           </fieldset>
         </Show>
@@ -231,7 +231,7 @@ export function CoveredVoiceRecording(props: {
         title={t("composer.voice.stop")}
         onClick={() => props.onFinish()}
       >
-        <Check aria-hidden="true" />
+        <Check class="openbot-icon-stop" aria-hidden="true" />
       </Button>
     </section>
   );

@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "Correggi i controlli di {pull}",
+  "status.agent.followUpsFailedReason": "Un controllo GitHub non è riuscito sull’ultimo commit.",
   "status.agent.mcpToolApproval": "Usa l’app {app}: {tool}",
   "status.agent.claudeWriteOutside":
     "Scrivi {path}, fuori dal workspace dell’agente, dalla cartella condivisa e dalle cartelle temporanee.",
@@ -190,6 +192,7 @@ export const messages = {
   "status.agent.gmailSend.attachments": "Allegati",
   "status.agent.gmailSend.noSubject": "(nessun oggetto)",
   "status.agent.gmailSend.bodyCut": "L'email è più lunga. Apri la bozza in Gmail per leggerla tutta.",
+  "status.agent.outlookSend.bodyCut": "L'email è più lunga. Apri la bozza in Outlook per leggerla tutta.",
   "status.agent.gmailSend.textVersion": "Le app di posta che mostrano solo testo semplice mostrano questa versione:",
   "status.agent.gmailSend.send": "Invia email",
   "status.agent.gmailSend.cancel": "Non inviare",

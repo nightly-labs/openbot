@@ -193,6 +193,7 @@ const Settings = createSimpleContext({
     let externalLinkTargetChanged = false;
     let launchAtLoginChanged = false;
     let keepRunningInBackgroundChanged = false;
+    let showInDockChanged = false;
     let keepAwakeChanged = false;
     let keepAwakeOnBatteryChanged = false;
     let quitGuardChanged = false;
@@ -351,6 +352,14 @@ const Settings = createSimpleContext({
           "keepRunningInBackground",
           settingsPort().setAppBehaviorPreference({ keepRunningInBackground: value.keepRunningInBackground }),
           (preference) => preference.keepRunningInBackground,
+        );
+      }
+      if (value.showInDock !== null && previous.showInDock !== value.showInDock) {
+        showInDockChanged = true;
+        persistField(
+          "showInDock",
+          settingsPort().setAppBehaviorPreference({ showInDock: value.showInDock }),
+          (preference) => preference.showInDock,
         );
       }
       if (value.keepAwake !== null && previous.keepAwake !== value.keepAwake) {
@@ -657,6 +666,7 @@ const Settings = createSimpleContext({
               keepRunningInBackground: keepRunningInBackgroundChanged
                 ? current.keepRunningInBackground
                 : preference.keepRunningInBackground,
+              showInDock: showInDockChanged ? current.showInDock : preference.showInDock,
               keepAwake: keepAwakeChanged ? current.keepAwake : preference.keepAwake,
               keepAwakeOnBattery: keepAwakeOnBatteryChanged
                 ? current.keepAwakeOnBattery

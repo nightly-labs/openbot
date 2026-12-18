@@ -304,7 +304,9 @@ export interface PageRailProps {
   onTasks?: ((button: HTMLElement) => void) | undefined;
   onSchedule?: ((button: HTMLElement) => void) | undefined;
   onUsage: (button: HTMLElement) => void;
+  onPreloadUsage?: (() => void) | undefined;
   onLibrary?: ((button: HTMLElement) => void) | undefined;
+  onPreloadLibrary?: (() => void) | undefined;
   onProviders?: ((button: HTMLElement) => void) | undefined;
   onCrm?: ((button: HTMLElement) => void) | undefined;
   onCrmConnectors?: ((button: HTMLElement) => void) | undefined;
@@ -559,10 +561,10 @@ export function PageRail(props: PageRailProps) {
         open: onSchedule,
       });
     }
-    list.push({ id: "usage", label: t("app.rail.usage"), open: props.onUsage });
+    list.push({ id: "usage", label: t("app.rail.usage"), open: props.onUsage, preload: props.onPreloadUsage });
     const onLibrary = props.onLibrary;
     if (onLibrary) {
-      list.push({ id: "library", label: t("app.rail.library"), open: onLibrary });
+      list.push({ id: "library", label: t("app.rail.library"), open: onLibrary, preload: props.onPreloadLibrary });
     }
     const onProviders = props.onProviders;
     if (onProviders) {

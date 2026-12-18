@@ -24,6 +24,26 @@ export function useWorkspaceShortcuts(actions: WorkspaceShortcutActions): void {
   createShortcut("showShortcuts", actions.showShortcuts);
 }
 
+interface NeighborAgents {
+  order: () => readonly string[];
+  activeId: () => string;
+  open: (agentId: string) => void;
+  enabled: () => boolean;
+}
+
+export function createNeighborAgentShortcuts(agents: NeighborAgents): void {
+  const openNeighbor = (offset: 1 | -1) => {
+    const order = agents.order();
+    const index = order.indexOf(agents.activeId());
+    const next = index === -1 ? (offset === 1 ? 0 : order.length - 1) : (index + offset + order.length) % order.length;
+    const agentId = order[next];
+    if (agentId !== undefined && next !== index) agents.open(agentId);
+  };
+  const options = { enabled: agents.enabled };
+  createShortcut("previousAgent", () => openNeighbor(-1), options);
+  createShortcut("nextAgent", () => openNeighbor(1), options);
+}
+
 export function createNumberedShortcuts(numbered: NumberedShortcut, select: (index: number) => boolean): void {
   const environment = shortcutEnvironment();
   const [first] = fixedShortcutChords(numbered, environment);

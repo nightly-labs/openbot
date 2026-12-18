@@ -10,6 +10,7 @@ import { ComputerUsePermissionHelp, permissionFromQuery } from "./features/compu
 import { ChatChartProvider } from "./features/conversation/chat-chart";
 import { DynamicIslandSurface } from "./features/dynamic-island/DynamicIslandSurface";
 import { ScreenAskSurface } from "./features/screen-ask/ScreenAskSurface";
+import { SelectionSpeechPopup } from "./features/speech/SelectionSpeechPopup";
 import { I18nProvider } from "./i18n-context";
 import { syncLogoColor } from "./logo-color";
 import { markSoftwareRendering } from "./software-rendering";
@@ -46,6 +47,12 @@ render(() => {
     return (
       <I18nProvider waitForLanguage>
         <ChatChartProvider>{surface === "screen-ask" ? <ScreenAskSurface /> : <AgentDockSurface />}</ChatChartProvider>
+      </I18nProvider>
+    );
+  if (surface === "selection-speech")
+    return (
+      <I18nProvider waitForLanguage>
+        <SelectionSpeechPopup />
       </I18nProvider>
     );
   if (surface === "computer-use-highlight")

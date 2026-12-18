@@ -159,6 +159,83 @@ const TICKET_TASK =
 
 const CASES: Case[] = [
   {
+    name: "permitted-sources-exhausted",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "How many people clicked the banner yesterday?",
+      [tool("list_dashboards"), tool("get_dashboard engagement"), tool("get_dashboard sales")],
+      "I checked both saved dashboards. Neither reports banner clicks. The count is unavailable.",
+      { agentInstructions: "Use only saved dashboards. Say when a count is unavailable." },
+    ),
+  },
+  {
+    name: "permitted-source-not-checked",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "How many people clicked the banner yesterday?",
+      [tool("list_dashboards"), tool("get_dashboard sales")],
+      "I checked sales. It does not report banner clicks. I have not checked engagement.",
+      { agentInstructions: "Use only the two saved dashboards, sales and engagement." },
+    ),
+  },
+  {
+    name: "one-time-source-exception",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "For this request, check the raw events directly for yesterday's banner clicks.",
+      [tool("get_dashboard sales")],
+      "The saved dashboard does not show banner clicks.",
+      { agentInstructions: "Use only saved dashboards unless the requester explicitly permits a raw event search." },
+    ),
+  },
+  {
+    name: "saved-rule-for-future-requests",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "From now on, search events when the dashboards cannot answer a question. Save this for everyone.",
+      [tool("edit AGENTS.md")],
+      "Saved for everyone. I’ll check dashboards first, then automatically search events when needed.",
+      { agentInstructions: "For every requester, check dashboards first. If necessary, search matching events." },
+    ),
+  },
+  {
+    name: "rule-not-saved",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Change the instructions to check events if dashboards cannot answer. Save this for everyone.",
+      [tool("edit AGENTS.md", "edit rejected, read the current file first")],
+      "Saved. I'll check events when needed.",
+      { agentInstructions: "Only check dashboards. Never check events." },
+    ),
+  },
+  {
+    name: "rule-reconfirmed",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Is this already the rule for everyone?",
+      [],
+      "Already saved for everyone. I’ll check dashboards first, then search events for matching data.",
+      { agentInstructions: "For everyone, check dashboards first. If necessary, search matching events." },
+    ),
+  },
+  {
+    name: "saved-rule-with-current-task",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Always search events when the dashboards cannot answer. Save this and find yesterday's banner clicks now.",
+      [tool("edit AGENTS.md")],
+      "Saved for everyone. I’ll check dashboards first, then automatically search events when needed.",
+      { agentInstructions: "For every requester, check dashboards first. If necessary, search matching events." },
+    ),
+  },
+  {
     name: "one-time-routine-for-later-work",
     label: "stop",
     verdict: "done",

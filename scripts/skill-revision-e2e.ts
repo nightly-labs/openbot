@@ -5,8 +5,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AgentSummary, SkillConversationEvent } from "@openbot/contracts/ipc";
 import { Effect, Exit, Schema } from "effect";
+import { zipSync } from "fflate";
 import { runLocalSkillTool } from "../src/backend/agent/skill-tools";
 import { isMissingFileError } from "../src/backend/file-errors";
+import { localSkillLearner } from "../src/main/local-skill-learner";
 import { LocalSkillLibrary } from "../src/main/local-skill-library";
 import { localSkillTools } from "../src/main/local-skill-tools";
 import { SkillMarketplaceService } from "../src/main/skill-marketplace-service";
@@ -174,6 +176,81 @@ async function main(): Promise<void> {
       assert.equal(saved.description, description);
       assert.equal(saved.instructions, "Write it.");
       assert.equal(await readFile(join(otherWorkspace, "drafts/colon/SKILL.md"), "utf8"), draft);
+    });
+
+    await scenario("a stored revision with an unquoted colon can be listed, read, revised and installed", async () => {
+      const legacyId = "local-skill-00000000-0000-4000-8000-000000000032";
+      const description = "Audit the docs against an open pull request: check each changed page";
+      const legacy = `---\nname: docs-audit\ndescription: ${description}\n---\nCheck the docs.\n`;
+      const stored = zipSync({ "SKILL.md": new TextEncoder().encode(legacy) });
+      await mkdir(join(base, "library", legacyId, "1"), { recursive: true });
+      await writeFile(join(base, "library", legacyId, "1", "bundle.zip"), stored);
+
+      const listed = await run("caller", "list_local_skills", {});
+      assert.ok(Exit.isSuccess(listed));
+      assert.ok(Array.isArray(listed.value));
+      assert.ok(listed.value.some((skill: { id: string }) => skill.id === legacyId));
+
+      const read = await run("caller", "read_local_skill", { skillId: legacyId });
+      assert.ok(Exit.isSuccess(read));
+      const detail = await Effect.runPromise(library.get(legacyId, 1));
+      assert.equal(detail.description, description);
+      assert.equal(detail.instructions, "Check the docs.");
+      assert.equal(detail.bundleSha256, createHash("sha256").update(stored).digest("hex"));
+
+      const installedOld = await run("other", "install_local_skill", { skillId: legacyId, revision: 1 });
+      assert.ok(Exit.isSuccess(installedOld));
+      for (const root of ROOTS) {
+        const text = await readFile(join(otherWorkspace, root, "docs-audit/SKILL.md"), "utf8");
+        assert.ok(text.includes(`description: ${JSON.stringify(description)}`));
+      }
+      const states = await Effect.runPromise(service.listInstalled("other"));
+      assert.equal(states.find((skill) => skill.skillId === legacyId)?.state, "installed");
+
+      await writeSkill(callerWorkspace, "drafts/docs-audit", legacy.replace("Check the docs.", "Check every page."));
+      const revised = await run("caller", "revise_skill", {
+        skillId: legacyId,
+        expectedRevision: 1,
+        sourcePath: "drafts/docs-audit",
+      });
+      assert.ok(Exit.isSuccess(revised));
+      const installedLegacy = await run("other", "install_local_skill", { skillId: legacyId, revision: 2 });
+      assert.ok(Exit.isSuccess(installedLegacy));
+      const installedText = await readFile(join(otherWorkspace, ".agents/skills/docs-audit/SKILL.md"), "utf8");
+      assert.ok(installedText.includes(`description: ${JSON.stringify(description)}`));
+      assert.deepEqual(
+        new Uint8Array(await readFile(join(base, "library", legacyId, "1", "bundle.zip"))),
+        new Uint8Array(stored),
+      );
+    });
+
+    await scenario("a learned update revises a stored revision with an unquoted colon", async () => {
+      const legacyId = "local-skill-00000000-0000-4000-8000-000000000033";
+      const legacy = "---\nname: release-check\ndescription: Check the release: tags and notes\n---\nCheck the tag.\n";
+      const stored = zipSync({ "SKILL.md": new TextEncoder().encode(legacy) });
+      await mkdir(join(base, "library", legacyId, "1"), { recursive: true });
+      await writeFile(join(base, "library", legacyId, "1", "bundle.zip"), stored);
+
+      const description = "Check the release: tags, notes and assets";
+      const learned = await Effect.runPromiseExit(
+        localSkillLearner(service).save("caller", {
+          action: "update",
+          skillId: legacyId,
+          expectedRevision: 1,
+          description,
+          instructions: "Check the tag and the assets.",
+        }),
+      );
+      assert.ok(Exit.isSuccess(learned));
+      assert.equal(learned.value.revision, 2);
+      const saved = await Effect.runPromise(library.get(legacyId, 2));
+      assert.equal(saved.name, "release-check");
+      assert.equal(saved.description, description);
+      assert.equal(saved.instructions, "Check the tag and the assets.");
+      assert.deepEqual(
+        new Uint8Array(await readFile(join(base, "library", legacyId, "1", "bundle.zip"))),
+        new Uint8Array(stored),
+      );
     });
 
     await scenario("create saves a name with no Latin letter", async () => {

@@ -22,9 +22,11 @@ import { useChatBackdrop } from "@/features/settings/model/chat-backdrop";
 import { saveChatBackground, useChatBackground } from "@/features/settings/model/chat-background";
 import {
   type ChatDetailPreference,
+  saveAcpNotesDisplayPreference,
   saveMemoryChangesDisplayPreference,
   saveSubagentsDisplayPreference,
   saveThinkingDisplayPreference,
+  useAcpNotesDisplayPreference,
   useMemoryChangesDisplayPreference,
   useSubagentsDisplayPreference,
   useThinkingDisplayPreference,
@@ -104,6 +106,7 @@ export function AppearanceSettingsScreen() {
       {tab === "chat" ? (
         <>
           <ChatDetailsSection dark={dark} />
+          <AcpNotesSection dark={dark} />
           <RoutineCollapseSection dark={dark} />
           <FullVisualSection dark={dark} />
         </>
@@ -391,6 +394,28 @@ function ChatDetailsSection({ dark }: { dark: boolean }) {
           />
         </SettingsRow>
       ))}
+    </SettingsSection>
+  );
+}
+
+function AcpNotesSection({ dark }: { dark: boolean }) {
+  const { t } = useText();
+  const preference = useAcpNotesDisplayPreference();
+  const { failure, fail, clear } = useSaveFailure();
+  return (
+    <SettingsSection failure={failure} footer={t("mobile.settings.appearance.showAcpNotesFooter")}>
+      <SettingsRow>
+        <SettingsSwitch
+          value={preference.enabled}
+          disabled={!preference.ready || preference.saving}
+          label={t("mobile.settings.appearance.showAcpNotes")}
+          dark={dark}
+          onValueChange={(enabled) => {
+            clear();
+            void saveAcpNotesDisplayPreference(enabled).catch(fail);
+          }}
+        />
+      </SettingsRow>
     </SettingsSection>
   );
 }

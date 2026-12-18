@@ -549,6 +549,9 @@ function ThreadRow(props: { view: EmailViewState; item: EmailListItem }) {
             <span class="email-row-line">
               <span class="email-row-subject">{props.item.subject}</span>
               <RowTags tags={view.tagsOf(props.item)} />
+              <Show when={view.allInboxes() ? view.account(props.item.accountId) : undefined}>
+                {(account) => <span class="email-row-account">{senderName(account())}</span>}
+              </Show>
             </span>
             <span class="email-row-preview">{props.item.preview}</span>
           </span>

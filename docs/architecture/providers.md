@@ -384,12 +384,30 @@ the latest context reset, with the side-question transcript budget. The prompt h
 essential memory and as many searchable memories as fit 12,000 characters: first those that share
 the most words with the reviewed conversation, then the newest. It states how many are not shown,
 so a review stays the same size at any memory limit. Chat and memory text pass through
-the secret redaction before the prompt is made. The model answers `add`, `update` and `forget`
-operations as JSON. `AgentMemories.applyReview` commits them as one turn through the checks of the
-memory tools: the memory limit, the essential budget, duplicates and the user's selections. A
-review does not change a memory that the user wrote or whose inclusion the user chose, a memory
-whose text changed after the review read it, or a memory whose text the redaction changed. A memory
-clear during the review drops all of its changes.
+the secret redaction before the prompt is made. The model answers `add`, `update`, `forget` and
+`archive` operations as JSON. `AgentMemories.applyReview` archives first, then commits the others as
+one turn through the checks of the memory tools: the memory limit, the essential budget, duplicates
+and the user's selections. A review does not change a memory that the user wrote or whose inclusion
+the user chose, a memory whose text changed after the review read it, or a memory whose text the
+redaction changed. A memory clear during the review drops all of its changes.
+
+### Memory archive
+
+An agent memory is active or archived (`projection_agent_memories.archived_at`, migration 85). The
+memory limit counts only active memories, and the agent, the review prompt and the Memories list see
+only them. When a new memory would pass the limit, `AgentMemoryStore` first moves the least recently
+used memory to the archive: the oldest of `updated_at` and `last_used_at`, only from the memories
+that the agent saved itself, that are not essential and whose inclusion the user did not choose. When
+no memory can move, the save is refused as before. `search_memories` and site memories set
+`last_used_at` at most once a day. When `search_memories` finds fewer active matches than it can
+return, it also searches the archive, and restores each archived match. A save with the text of an
+archived memory restores that memory. Archive and restore are `agent-memory.archived` and
+`agent-memory.restored` events. Archiving keeps the memory's inclusion; a restore makes an essential
+memory searchable only when the essential budget is full. The archive has no size limit. Clearing the
+memories also deletes the archive, a duplicated agent gets a copy of it, and an instance transfer and
+a data export include it. The user archives, restores and deletes archived
+memories in Memories; a joined server serves this with `agent-memory-archive-v1`. Chat memory-change
+lines do not show archive changes, because released clients refuse an unknown action.
 
 Only one review runs at a time, and only when a profile-client slot stays free for the user. A
 review that cannot start waits, and starts when the running review ends or at the next turn. A
@@ -649,6 +667,13 @@ answered, and Bun, which is a tool runtime and not a provider, stays on it. When
 found no release for a provider that is not installed, `Download` and `Retry` look it up again,
 with the blocklist, for up to 10 seconds, before they use the pinned version. A vendor can remove an old build, as
 Cognition did for Devin CLI 3000.11.234 (#13549), so the pin alone can be a dead link.
+
+Gemini (`antigravity`) does not update automatically from upstream GitHub releases, and OpenBot
+does not show unsolicited update toasts for it. A newer upstream release stays available for manual
+update in Settings > Providers. On each update check, OpenBot also reads `native-runtime.lock.json`
+from `openbot-hub/openbot` `main`; when the pinned `antigravity` version in the lock advances (on
+`main` or in the bundled lock), OpenBot automatically updates managed Gemini installs to that
+pinned version, and first-time Gemini downloads install that pinned version.
 
 Every upstream download is checked against its source's own hash: the GitHub asset `digest` for
 Codex, Pi, Kimi, GitHub Copilot, Mistral and Gemini, the manifest `checksum` for Muse, the manifest `sha256` for Devin, and npm `dist.integrity` for Claude, OpenCode and Cline. x.ai and the ACP registry publish no hash,
@@ -1302,7 +1327,13 @@ a Reconnect does not sign the account out. A relayed sign-in from the desktop ap
 on this computer is not from another device: its Team API session is a password session of the
 owner, which only that app can open. The owner's other devices connect through Signal and stay
 refused. The sign-in runs as a Connect on this computer, the CLI opens the page here, and the relay
-ends with no page (#11677). The Windows test of 1.5.4 confirmed this. A valid saved Google token answers `authenticate` with no browser page.
+ends with no page (#11677). The Windows test of 1.5.4 confirmed this. With 1.5.32 that page stays
+black: it dials its WebSocket on its own port, and OpenBot cannot add `useWebSocket=false` to an
+address it never sees. ACP sign-in opens it through `osappopen`, by the full path
+`%SYSTEMROOT%\System32\rundll32.exe`, and refuses an SSH session (#32402). So on a Windows computer
+the desktop app's Connect, Add account and Sign in again for Gemini start Log in with code
+(`browserSignInOnThisComputer`), and the code entries that would repeat them are hidden. A valid
+saved Google token answers `authenticate` with no browser page.
 So a Reconnect of a connected Google sign-in, with no saved key, first calls ACP `logout`, which
 `initialize` advertises in `agentCapabilities.auth.logout`. `logout` deletes `antigravity-oauth-token`
 and `cache/acp-auth-state.json` only: it does not revoke the token at Google, and a copy of the old

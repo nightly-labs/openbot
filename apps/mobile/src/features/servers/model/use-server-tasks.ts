@@ -1,4 +1,5 @@
 import type { AgentTask } from "@openbot/contracts/ipc";
+import { isAgentTaskListed } from "@openbot/team-client/agent-tasks";
 import { useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -62,7 +63,9 @@ export function useServerTaskLists(
   const known = new Set(agentIds);
   const failed = lists.filter((list) => list.isError);
   return {
-    tasks: lists.flatMap((list) => list.data?.tasks ?? []).filter((task) => known.has(task.agentId)),
+    tasks: lists
+      .flatMap((list) => list.data?.tasks ?? [])
+      .filter((task) => known.has(task.agentId) && isAgentTaskListed(task)),
     online,
     supported,
     ready: lists.every((list) => list.data !== undefined || list.isError),

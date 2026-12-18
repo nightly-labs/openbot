@@ -415,6 +415,73 @@ export function isGroqVoiceModelId(value: unknown): value is GroqVoiceModelId {
   return isOneOf(GROQ_VOICE_MODEL_IDS, value);
 }
 
+export type MeetServerModelId = `voice-server-${string}`;
+export type MeetModelId = VoiceModelId | MeetServerModelId;
+
+export function isMeetModelId(value: unknown): value is MeetModelId {
+  return isVoiceModelId(value) || (typeof value === "string" && /^voice-server-[a-f0-9]{64}$/u.test(value));
+}
+
+export interface MeetModelRequest {
+  callId: string | null;
+  modelId?: MeetModelId;
+}
+
+export interface MeetModelSettings {
+  modelId: MeetModelId;
+  defaultModelId: MeetModelId;
+  available: MeetModelId[];
+  serverModelName: string | null;
+}
+
+export function parseMeetModelRequest(value: unknown): MeetModelRequest {
+  if (
+    !isDynamicRecord(value) ||
+    Object.keys(value).some((key) => key !== "callId" && key !== "modelId") ||
+    (value.callId !== null && (!isBoundedString(value.callId, 128) || !value.callId.trim())) ||
+    ("modelId" in value && !isMeetModelId(value.modelId))
+  )
+    throw new Error("Invalid Meet model request.");
+  return isMeetModelId(value.modelId) ? { callId: value.callId, modelId: value.modelId } : { callId: value.callId };
+}
+
+export function decodeMeetModelSettings(value: unknown): MeetModelSettings {
+  if (
+    !isDynamicRecord(value) ||
+    !isMeetModelId(value.modelId) ||
+    !isMeetModelId(value.defaultModelId) ||
+    !Array.isArray(value.available) ||
+    value.available.length > VOICE_MODEL_IDS.length + 1 ||
+    (value.serverModelName !== null &&
+      (!isBoundedString(value.serverModelName, 128) ||
+        !value.serverModelName.trim() ||
+        /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value.serverModelName))) ||
+    !value.available.every(isMeetModelId) ||
+    new Set(value.available).size !== value.available.length ||
+    value.available.filter((id) => !isVoiceModelId(id)).length !== (value.serverModelName === null ? 0 : 1)
+  )
+    throw new Error("Invalid Meet model settings.");
+  return {
+    modelId: value.modelId,
+    defaultModelId: value.defaultModelId,
+    available: value.available,
+    serverModelName: value.serverModelName,
+  };
+}
+
+export interface MeetModelChoice {
+  id: MeetModelId;
+  name: string;
+  kind: "local" | "cloud";
+}
+
+export function meetModelChoices(settings: MeetModelSettings): MeetModelChoice[] {
+  const choices: MeetModelChoice[] = VOICE_MODELS.filter((model) => settings.available.includes(model.id));
+  const server = settings.available.find((modelId): modelId is MeetServerModelId => !isVoiceModelId(modelId));
+  if (server && settings.serverModelName) choices.push({ id: server, kind: "cloud", name: settings.serverModelName });
+  return choices;
+}
+
 export const HOST_VOICE_MODEL_ACTIONS = ["select", "download", "cancel", "remove"] as const;
 export type HostVoiceModelAction = (typeof HOST_VOICE_MODEL_ACTIONS)[number];
 

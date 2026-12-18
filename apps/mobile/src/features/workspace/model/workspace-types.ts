@@ -1,5 +1,6 @@
 import type { AttachmentSupport } from "@openbot/contracts/attachment-files";
 import type { CustomWidgetAction, CustomWidgetPicture, CustomWidgetSnapshot } from "@openbot/contracts/custom-widgets";
+import type { FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import type { GoogleAppsLimitUpdate, GoogleAppsUsage } from "@openbot/contracts/google-apps-usage";
 import type {
   AddAgentFolderInput,
@@ -24,6 +25,7 @@ import type {
   AgentImportPreview,
   AgentInstructionsFile,
   AgentMemory,
+  AgentMemoryArchiveInput,
   AgentMemorySelectionState,
   AgentMemorySourceSettings,
   AgentModelId,
@@ -48,6 +50,7 @@ import type {
   AnswerWhatsAppRequestInput,
   ApplyAgentImportInput,
   ApplyInstanceTransferInput,
+  ArchivedAgentMemory,
   AskSideQuestionInput,
   AvatarColor,
   AvatarHue,
@@ -126,6 +129,8 @@ import type {
   McpTestResult,
   MediaApprovalCreditsSetting,
   MediaApprovalCreditsUpdate,
+  MeetModelRequest,
+  MeetModelSettings,
   MessagingOverview,
   MessagingWorkspaceInput,
   NotificationRules,
@@ -184,6 +189,7 @@ import type {
   SidebarPin,
   SignInRelayStatus,
   StartWhatsAppLinkInput,
+  StopRoutineRunInput,
   StorageDisk,
   StorageUsage,
   UninstallSkillInput,
@@ -243,6 +249,12 @@ import type {
 import type { McpManagementInput, McpManagementState } from "@openbot/contracts/openbot-mcp";
 import type { AgentUsageLimits } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
 import type { AttentionQueueSnapshot } from "@openbot/contracts/team-protocol/attention-queue-v1";
+import type {
+  FollowUpChange,
+  FollowUpInclusion,
+  FollowUpServerStatus,
+  FollowUpSnapshot,
+} from "@openbot/contracts/team-protocol/follow-ups-v1";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { LiveVoiceSessionResponse, LiveVoiceStartRequest } from "@openbot/contracts/team-protocol/live-voice-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
@@ -465,6 +477,7 @@ export interface MobileWorkspaceContextValue {
     serverId: string,
   ) => Promise<AgentNotificationLevelsSnapshot>;
   canSetNotificationRules: (serverId: string) => boolean;
+  canSetOnlyMyAgents: (serverId: string) => boolean;
   loadNotificationRules: (serverId: string) => Promise<NotificationRules>;
   setNotificationDefaults: (input: SetNotificationDefaultsInput, serverId: string) => Promise<NotificationRules>;
   setNotificationException: (input: SetNotificationExceptionInput, serverId: string) => Promise<NotificationRules>;
@@ -502,6 +515,7 @@ export interface MobileWorkspaceContextValue {
   servesServerSignalHome: (serverId: string) => boolean;
   loadServerSignalHome: (serverId: string) => Promise<HostSignalHomeSettings>;
   setServerSignalHome: (home: string | null, serverId: string) => Promise<HostSignalHomeSettings>;
+  meetModelSettings: (input: MeetModelRequest, serverId: string) => Promise<MeetModelSettings>;
   loadServerVoiceModel: (serverId: string) => Promise<HostVoiceModel>;
   changeServerVoiceModel: (change: HostVoiceModelChange, serverId: string) => Promise<HostVoiceModel>;
   canManageAgentMemoryLimit: (serverId: string) => boolean;
@@ -517,6 +531,9 @@ export interface MobileWorkspaceContextValue {
   loadGoogleAppsUsage: (serverId: string) => Promise<GoogleAppsUsage>;
   setGoogleAppsLimit: (update: GoogleAppsLimitUpdate, serverId: string) => Promise<GoogleAppsUsage>;
   canChooseCreditAsks: (serverId: string) => boolean;
+  canControlMeet: (serverId: string) => boolean;
+  canRetryMeet: (serverId: string) => boolean;
+  canManageMeetModel: (serverId: string) => boolean;
   canRetryTurn: (serverId: string) => boolean;
   canRetryTurnOnModel: (serverId: string) => boolean;
   loadCreditAsksMuted: (serverId: string) => Promise<CreditAsksMuted>;
@@ -566,6 +583,7 @@ export interface MobileWorkspaceContextValue {
   canManageBrowserProfiles: (serverId: string) => boolean;
   canManageBrowserProxies: (serverId: string) => boolean;
   githubConnector: (route: GitHubConnectorRoute, serverId: string) => Promise<HostGitHubConnectorStatus>;
+  disconnectGitHubAccount: (login: string, serverId: string) => Promise<HostGitHubConnectorStatus>;
   loadGitHubRepositories: (serverId: string) => Promise<GitHubConnectorRepositories>;
   loadOnePasswordConnector: (serverId: string) => Promise<OnePasswordConnectorStatus>;
   connectOnePassword: (token: string, serverId: string) => Promise<OnePasswordConnectorStatus>;
@@ -678,6 +696,7 @@ export interface MobileWorkspaceContextValue {
   canRelayMcpSignIn: (serverId: string) => boolean;
   macAppsUnavailable: (serverId: string) => boolean;
   hostLoadsPluginCatalog: (serverId: string) => boolean;
+  hostSupportsOutlookMcp: (serverId: string) => boolean;
   canEditUiBlockPreview: (serverId: string) => boolean;
   mcpSignInRelay: (serverId: string) => McpSignInRelay;
   listMcpSignIns: (serverId: string) => Promise<McpSignInState[]>;
@@ -729,6 +748,9 @@ export interface MobileWorkspaceContextValue {
     serverId: string,
   ) => Promise<AgentMemorySelectionState>;
   loadAgentMemories: (agentId: string, serverId: string) => Promise<AgentMemory[]>;
+  loadArchivedAgentMemories: (agentId: string, serverId: string) => Promise<ArchivedAgentMemory[]>;
+  archiveAgentMemory: (input: AgentMemoryArchiveInput, serverId: string) => Promise<void>;
+  restoreAgentMemory: (input: AgentMemoryArchiveInput, serverId: string) => Promise<void>;
   loadAgentRoutines: (agentId: string, serverId: string) => Promise<Routine[]>;
   loadOnceAgentRoutines: (agentId: string, serverId: string) => Promise<Routine[]>;
   loadRoutineCalendar: (
@@ -861,7 +883,9 @@ export interface MobileWorkspaceContextValue {
   searchMessages: (query: string, serverId: string, cursor?: string) => Promise<ConversationSearchPage>;
   canSearchFiles: (serverId: string) => boolean;
   searchFiles: (query: string, serverId: string, cursor?: string) => Promise<ConversationFileSearchPage>;
+  canUseRoutineCards: (serverId: string) => boolean;
   canUseTasks: (serverId: string) => boolean;
+  canUseFollowUps: (serverId: string) => boolean;
   canUseAttentionQueue: (serverId: string) => boolean;
   canRunQueuedMessageAsTask: (serverId: string) => boolean;
   canEditThreads: (serverId: string) => boolean;
@@ -873,6 +897,7 @@ export interface MobileWorkspaceContextValue {
   canAskSideQuestion: (serverId: string) => boolean;
   canBranchThreads: (serverId: string) => boolean;
   canPageThreads: (serverId: string) => boolean;
+  canArchiveAgentMemories: (serverId: string) => boolean;
   canUseWorkflows: (serverId: string) => boolean;
   listWorkflows: (serverId: string) => Promise<WorkflowSummary[]>;
   loadWorkflow: (workflowId: string, serverId: string) => Promise<WorkflowDetail>;
@@ -908,6 +933,14 @@ export interface MobileWorkspaceContextValue {
   runWorkflowGitHubLastEvent: (input: WorkflowTriggerInput, serverId: string) => Promise<WorkflowRunDetail>;
   keepWorkflowPicture: (draftId: string, serverId: string) => Promise<{ fileId: string }>;
   loadAgentTasks: (agentId: string, serverId: string) => Promise<AgentTasksSnapshot>;
+  followUpStatus: (serverId: string, preferences: FollowUpPreferences | null) => Promise<boolean>;
+  followUpServer: (serverId: string, change: FollowUpInclusion | null) => Promise<FollowUpServerStatus>;
+  followUps: (serverId: string, change?: FollowUpChange) => Promise<FollowUpSnapshot>;
+  loadArchivedRoutineTask: (
+    agentId: string,
+    target: { routineId: string } | { taskId: string },
+    serverId: string,
+  ) => Promise<AgentTask | null>;
   loadAttentionQueue: (serverId: string) => Promise<AttentionQueueSnapshot>;
   loadAgentTaskConversation: (
     input: AgentTaskInput,
@@ -929,6 +962,7 @@ export interface MobileWorkspaceContextValue {
     },
     serverId: string,
   ) => Promise<QueuedMessageReceipt>;
+  stopRoutineRun: (input: StopRoutineRunInput, serverId: string) => Promise<void>;
   controlAgentTask: (action: "stop" | "close" | "reopen", input: AgentTaskInput, serverId: string) => Promise<void>;
   renameAgentThread: (input: AgentTaskInput & { title: string }, serverId: string) => Promise<void>;
   deleteAgentThread: (input: AgentTaskInput, serverId: string) => Promise<void>;
@@ -996,6 +1030,7 @@ export interface MobileWorkspaceContextValue {
 }
 
 interface McpSignInRelay {
+  hostedReturn: boolean;
   start: (config: McpServerConfig) => Promise<string>;
   status: (flowId: string) => Promise<SignInRelayStatus>;
   complete: (flowId: string, query: string) => Promise<SignInRelayStatus>;
@@ -1023,7 +1058,9 @@ export type MobileWorkspaceCapabilityCheck =
   | "canChooseNewAgentModel"
   | "canInstallAgentTemplate"
   | "canSearchFiles"
+  | "canUseRoutineCards"
   | "canUseTasks"
+  | "canUseFollowUps"
   | "canUseAttentionQueue"
   | "canRunQueuedMessageAsTask"
   | "canEditThreads"
@@ -1035,6 +1072,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canAskSideQuestion"
   | "canBranchThreads"
   | "canPageThreads"
+  | "canArchiveAgentMemories"
   | "canUseWorkflows"
   | "canUseWorkflowGitHub"
   | "canUseWorkflowChats"
@@ -1049,7 +1087,8 @@ export type MobileWorkspaceCapabilityCheck =
   | "canLoadRoutineCalendar"
   | "canControlComputer"
   | "canSetAgentNotificationLevel"
-  | "canSetNotificationRules";
+  | "canSetNotificationRules"
+  | "canSetOnlyMyAgents";
 
 type ServerCheckKey =
   | Exclude<MobileWorkspaceCapabilityCheck, "browserViewSupport">
@@ -1070,6 +1109,9 @@ type ServerCheckKey =
   | "canManageMediaApprovalCredits"
   | "canManageGoogleAppsUsage"
   | "canChooseCreditAsks"
+  | "canControlMeet"
+  | "canRetryMeet"
+  | "canManageMeetModel"
   | "canRetryTurn"
   | "canRetryTurnOnModel"
   | "canManageMemoryReview"
@@ -1109,6 +1151,7 @@ type ServerCheckKey =
   | "canRelayMcpSignIn"
   | "macAppsUnavailable"
   | "hostLoadsPluginCatalog"
+  | "hostSupportsOutlookMcp"
   | "canEditUiBlockPreview"
   | "canManageMcpAccess"
   | "canAddMarketplaceAgents"

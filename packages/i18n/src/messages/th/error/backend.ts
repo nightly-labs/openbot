@@ -156,6 +156,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "เอเจนต์หนึ่งมีความจำได้สูงสุด {limit} รายการ",
   "error.backend.agentMemoryLimitReached":
     "คุณมีความจำ {saved} จาก {limit} รายการ หากต้องการเพิ่มพื้นที่ ให้อัปเดตความจำหนึ่งรายการตาม memoryId ด้วยข้อความที่รวมความจำสองรายการที่เกี่ยวข้องกัน แล้วลืมอีกรายการ หรือลืมความจำที่ไม่จริงแล้ว จากนั้นลองอีกครั้ง",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "คุณมีความจำ {saved} จาก {limit} รายการ เมื่อบันทึกความจำนี้ ความจำที่ไม่ได้ใช้นานที่สุดจะย้ายไปเก็บถาวร search_memories ยังค้นหาความจำที่เก็บถาวรและกู้คืนได้ด้วย",
+  "error.backend.agentMemoryArchiveFull":
+    "เอเจนต์นี้มีความจำ {limit} รายการ และไม่มีรายการใดที่ย้ายไปเก็บถาวรได้ ลบหรือเก็บความจำถาวรก่อน",
   "error.backend.agentMemoryLimitExceeded":
     "คุณมีความจำ {saved} รายการ และขีดจำกัดคือ {limit} ผู้ใช้ตั้งขีดจำกัดต่ำกว่าจำนวนความจำที่บันทึกไว้ ห้ามลืมความจำเพื่อเพิ่มพื้นที่ แจ้งผู้ใช้ว่าความจำนี้ไม่ได้ถูกบันทึก",
   "error.backend.channelHistoryArriving": "ข้อความที่แชร์ยังมาไม่ครบ ทำต่อเมื่อครบแล้ว",
@@ -547,6 +551,7 @@ export const messages = {
   "error.backend.uiBlockActionRunning": "OpenBot ยังทำสิ่งนี้อยู่ รอจนกว่าจะเสร็จ",
   "error.backend.gmailDraftChanged": "ฉบับร่างเปลี่ยนไปหลังจาก OpenBot แสดงแล้ว จึงไม่ได้ส่ง ขอให้เอเจนต์แสดงอีกครั้ง",
   "error.backend.gmailSendFailed": "Gmail ไม่ได้ส่งฉบับร่าง: {reason}",
+  "error.backend.outlookSendFailed": "Outlook ไม่ได้ส่งฉบับร่าง: {reason}",
   "error.backend.memorySourceSignedOut": "{name} ยังไม่ได้ลงชื่อเข้าใช้สำหรับเอเจนต์นี้ ขอให้ผู้ใช้ลงชื่อเข้าใช้อีกครั้งในการตั้งค่าของคุณ",
   "error.backend.webhookDomainInvalid": "ป้อนชื่อโดเมน เช่น hooks.example.com",
   "error.backend.webhookDomainUnreachable":

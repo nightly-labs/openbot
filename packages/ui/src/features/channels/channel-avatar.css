@@ -58,8 +58,8 @@
   grid-column: 1 / span 2;
 }
 .sidebar .channel-avatar-cluster {
-  --agent-avatar-outline-width: 3.5px;
-  --channel-avatar-ring-outline: 3px;
+  --agent-avatar-outline-width: 1.5px;
+  --channel-avatar-ring-outline: var(--agent-avatar-outline-width);
 }
 .agent-row.sidebar-pinned-row .channel-avatar-cluster {
   --channel-avatar-size: var(--sidebar-pinned-avatar-size, 56px);
@@ -88,13 +88,10 @@
   color: var(--openbot-felt-cream);
 
   font-size: var(--openbot-text-sm);
+  font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
-}
-
-:is(.channel-avatar-count, .agent-row-unread-count) {
-  font-weight: 800;
   paint-order: stroke fill;
   -webkit-text-stroke: 0.7px var(--openbot-felt-cream-stroke);
 }
@@ -121,29 +118,25 @@
   translate: 0 1.5px;
 }
 
-.sidebar .channel-avatar-cluster .agent-avatar:has(> .bloub-avatar-svg image) {
-  filter: url("#sidebar-plush-ring");
+.sidebar .channel-avatar-cluster > .agent-avatar:not(:only-child):has(> .bloub-avatar-svg image) {
+  filter: var(--sidebar-plush-ring, url("#sidebar-plush-ring"));
 }
 .sidebar .channel-avatar-cluster .agent-avatar:has(> .bloub-avatar-svg image) > .bloub-avatar-svg {
   filter: none;
 }
-.sidebar :is(.agent-row:hover, .agent-row-active) .channel-avatar-cluster .agent-avatar:has(> .bloub-avatar-svg image) {
-  filter: url("#sidebar-plush-ring-raised");
+.sidebar :is(.agent-row:hover, .agent-row-active) .channel-avatar-cluster {
+  --sidebar-plush-ring: url("#sidebar-plush-ring-raised");
 }
 @media (hover: hover) and (pointer: fine) and (min-width: 601px) {
-  .sidebar .agent-row:hover .channel-avatar-cluster .agent-avatar:has(> .bloub-avatar-svg image) {
-    filter: url("#sidebar-plush-ring-hover");
+  .sidebar .agent-row:hover .channel-avatar-cluster {
+    --sidebar-plush-ring: url("#sidebar-plush-ring-hover");
   }
 }
-.sidebar .agent-row.agent-row-active .channel-avatar-cluster .agent-avatar:has(> .bloub-avatar-svg image) {
-  filter: url("#sidebar-plush-ring-selected");
+.sidebar .agent-row.agent-row-active .channel-avatar-cluster {
+  --sidebar-plush-ring: url("#sidebar-plush-ring-selected");
 }
-.sidebar
-  .agent-list[data-sidebar-dragging]
-  .agent-row:hover:not(.agent-row-active)
-  .channel-avatar-cluster
-  .agent-avatar:has(> .bloub-avatar-svg image) {
-  filter: url("#sidebar-plush-ring");
+.sidebar .agent-list[data-sidebar-dragging] .agent-row:hover:not(.agent-row-active) .channel-avatar-cluster {
+  --sidebar-plush-ring: url("#sidebar-plush-ring");
 }
 
 .channel-avatar-picture {

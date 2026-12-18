@@ -157,7 +157,8 @@ const ACTIVITY_USES_KEPT = 10_000;
 const ACTIVITY_DAY_MS = 24 * 60 * 60_000;
 const DIRECTORY_KINDS: readonly SessionTokenKind[] = ["auth", "watch"];
 
-const SNAPSHOT_USER_SQL = "SELECT id, email, name, avatar_url, analytics_enabled, chat_color FROM users WHERE id = ?";
+const SNAPSHOT_USER_SQL =
+  "SELECT id, email, name, avatar_url, analytics_enabled, chat_color, follow_up_preferences FROM users WHERE id = ?";
 const SNAPSHOT_AUTH_SQL = `SELECT a.id, a.token_hash, a.created_at, a.expires_at, a.last_used_at, a.revoked_at,
   m.device_id, m.device_name, m.platform, m.connect_link_host_id
 FROM auth_sessions a LEFT JOIN mobile_auth_sessions m ON m.session_id = a.id
@@ -196,7 +197,7 @@ const SWEEP_USERS_SQL = "SELECT DISTINCT user_id FROM auth_sessions WHERE user_i
 const LAST_USER_CHANGE_SQL = "SELECT COALESCE(MAX(id), 0) AS id FROM auth_session_changes";
 const USER_CHANGES_SQL = "SELECT id, kind, subject_id FROM auth_session_changes WHERE id > ? ORDER BY id LIMIT ?";
 const READ_CHECK_SQL = `SELECT a.revoked_at, a.expires_at, u.email, u.name, u.avatar_url, u.analytics_enabled, u.chat_color,
-  u.updated_at, EXISTS (SELECT 1 FROM mobile_auth_sessions m WHERE m.session_id = a.id) AS mobile
+  u.follow_up_preferences, u.updated_at, EXISTS (SELECT 1 FROM mobile_auth_sessions m WHERE m.session_id = a.id) AS mobile
 FROM auth_sessions a JOIN users u ON u.id = a.user_id WHERE a.id = ? AND a.user_id = ?`;
 
 interface AuthSnapshotRow {
@@ -232,6 +233,7 @@ interface ReadCheckRow {
   avatar_url: string | null;
   analytics_enabled: number | null;
   chat_color: string | null;
+  follow_up_preferences: string | null;
   updated_at: number;
   mobile: number;
 }
@@ -607,7 +609,8 @@ function sameUser(row: ReadCheckRow, user: SessionTruthUser): boolean {
     row.name === user.name &&
     row.avatar_url === user.avatar_url &&
     row.analytics_enabled === user.analytics_enabled &&
-    row.chat_color === user.chat_color
+    row.chat_color === user.chat_color &&
+    row.follow_up_preferences === user.follow_up_preferences
   );
 }
 

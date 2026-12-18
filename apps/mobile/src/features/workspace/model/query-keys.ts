@@ -1,9 +1,18 @@
 import type { AgentProviderId } from "@openbot/contracts/ipc";
+import type { QueryFilters } from "@tanstack/react-query";
 
 export type QueryScope = readonly [apiUrl: string | null | undefined, userId: string | undefined, sessionScope: number];
 
+export function syncedFollowUps(scope: QueryScope, serverId: string): QueryFilters {
+  return {
+    queryKey: queryKeys.followUpsReady(scope, serverId),
+    predicate: ({ state }) => state.status === "success" && state.fetchStatus === "idle",
+  };
+}
+
 type AgentRecordPart =
   | "memories"
+  | "archived-memories"
   | "memory-selection"
   | "routines"
   | "storage"
@@ -148,6 +157,13 @@ export const queryKeys = {
   serverTimezone: (scope: QueryScope, serverId: string) => ["server-timezone", ...scope, serverId],
   serverTurnLimits: (scope: QueryScope, serverId: string) => ["server-turn-limits", ...scope, serverId],
   serverAgentLimit: (scope: QueryScope, serverId: string) => ["server-agent-limit", ...scope, serverId],
+  meetModel: (scope: QueryScope, serverId: string, callId: string | null, modelId?: string) => [
+    "meet-model",
+    ...scope,
+    serverId,
+    callId,
+    modelId,
+  ],
   serverVoiceModel: (scope: QueryScope, serverId: string) => ["server-voice-model", ...scope, serverId],
   serverSignalHome: (scope: QueryScope, serverId: string) => ["server-signal-home", ...scope, serverId],
   localServers: (scope: QueryScope, serverId: string) => ["local-servers", ...scope, serverId],
@@ -272,12 +288,21 @@ export const queryKeys = {
     ownerKey,
   ],
   serverTasks: (scope: QueryScope, serverId: string) => ["server-tasks", ...scope, serverId],
+  followUps: (scope: QueryScope, serverId: string) => ["follow-ups", ...scope, serverId],
+  followUpServer: (scope: QueryScope, serverId: string) => ["follow-ups-server", ...scope, serverId],
+  followUpsReady: (scope: QueryScope, serverId: string) => ["follow-ups-ready", ...scope, serverId],
   attentionQueue: (scope: QueryScope, serverId: string) => ["attention-queue", ...scope, serverId],
   agentTasks: (scope: QueryScope, serverId: string, agentId: string) => [
     ...queryKeys.serverTasks(scope, serverId),
     "agent",
     agentId,
   ],
+  archivedRoutineTask: (
+    scope: QueryScope,
+    serverId: string,
+    agentId: string,
+    target: { routineId: string } | { taskId: string },
+  ) => [...queryKeys.serverTasks(scope, serverId), "archived-routine", agentId, target],
   agentThreadUnread: (scope: QueryScope, serverId: string) => [...queryKeys.serverTasks(scope, serverId), "unread"],
   agentThreadReads: (scope: QueryScope, serverId: string, agentId: string) => [
     ...queryKeys.serverTasks(scope, serverId),

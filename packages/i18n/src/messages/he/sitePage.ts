@@ -44,6 +44,13 @@ export const messages = {
     "ב-OpenBot יש לפתוח את {marketplace}, אחר כך {apps}, אחר כך {name}, ולבחור {connect}.",
   "sitePage.connect.notOpened":
     "יש להפעיל את OpenBot ולנסות שוב. אם OpenBot אינו במחשב הזה, יש להוריד אותו ולחבר את {name} מהאפליקציה.",
+  "sitePage.mcpReturn.sending": "שולחים את ההתחברות ל-OpenBot…",
+  "sitePage.mcpReturn.sent": "הלשונית של OpenBot מסיימת את ההתחברות. אפשר לסגור את הלשונית הזו.",
+  "sitePage.mcpReturn.pasteTitle": "יש לסיים את ההתחברות ב-OpenBot",
+  "sitePage.mcpReturn.pasteBody":
+    "אף לשונית של OpenBot בדפדפן הזה לא קיבלה את ההתחברות. יש להעתיק את הכתובת הזו ולהדביק אותה בחלון ההתחברות של OpenBot.",
+  "sitePage.mcpReturn.copy": "העתקת הכתובת",
+  "sitePage.mcpReturn.copied": "הכתובת הועתקה",
   "sitePage.openApp.title": "שום דבר לא נפתח?",
   "sitePage.openApp.dismiss": "לא עכשיו",
   "sitePage.billing.pageTitle": "חיוב ב-OpenBot",
@@ -230,7 +237,7 @@ export const messages = {
     "אפליקציות וכלים שסוכן OpenBot יכול להשתמש בהם. פותחים אפליקציה ב-OpenBot ושם מחליטים למה היא מתחברת.",
   "sitePage.marketplace.agentTitle": "{name} — סוכן OpenBot",
   "sitePage.marketplace.skillTitle": "{name} — מיומנות OpenBot",
-  "sitePage.marketplace.agentImageAlt": "{name}, סוכן OpenBot מאת {creator}",
+  "sitePage.marketplace.agentImageAlt": "{name}, סוכן OpenBot",
   "sitePage.marketplace.skillImageAlt": "{name}, מיומנות OpenBot מאת {creator}",
   "sitePage.marketplace.categories": "קטגוריות",
   "sitePage.marketplace.allCategories": "הכול",

@@ -217,6 +217,30 @@ article uses. `content-art/manifest.json` records a hash of the inputs of each
 image. The build compares those hashes with the articles and fails when an image
 is missing, out of date, or belongs to no article.
 
+## Static social cards
+
+Some pages use a card that a designer made in Figma and exported as a PNG. The files are in
+`public/social/` and `src/lib/social-cards.ts` says which page uses which file.
+
+| Page | File |
+| --- | --- |
+| `/news/<slug>`, `/providers/<slug>` | `social/news/<slug>.png`, `social/providers/<slug>.png` (1200×630) |
+| `/cla` | `social/cla.png` (1600×900) |
+| `/credits` | `social/credits.png` (1600×900) |
+| An agent page with no card of its own | `social/marketplace-agent.png` (1600×900) |
+| A skill page with no card of its own | `social/marketplace-skill.png` (1600×900) |
+| `/plugins/<slug>` with an official logo | `social/plugins/<slug>.png` (1200×630) |
+| Any other `/plugins/<slug>` | `social/plugins/marketplace-bg-NN.png` (1200×630) |
+
+An article of `news` or `providers` that has no file in `ARTICLE_SOCIAL_CARDS` keeps its drawn card
+from `content-art/`. To add a plugin logo card, add the PNG and the slug in
+`PLUGIN_LOGO_CARD_SLUGS`. A plugin with no logo card gets card `hash(slug) % 40 + 1`, where the hash
+is 32-bit FNV-1a, so a plugin always has the same card. The share card of a published agent is not
+here: the desktop app draws it (see [Agent templates](../../docs/architecture/agents.md#agent-templates)).
+
+`bun apps/auth-api/scripts/site-social-cards-e2e.ts` checks that each page head points at a file
+that exists, with the size and the type that the head states.
+
 ## Home page beam
 
 The home page beam is a SolidJS port of
@@ -269,12 +293,19 @@ EMAIL_REPLY_TO=hello@openbot.run
 EMAIL_LICENSE_REPLY_TO=licenses@openbot.run
 ```
 
-Sign-in codes, invitations and welcome emails go from `EMAIL_FROM`, the `no_reply@openbot.run`
+Sign-in codes, invitations, welcome emails and custom server notices go from `EMAIL_FROM`, the `no_reply@openbot.run`
 mailbox, with `EMAIL_REPLY_TO` in `Reply-To`, so a reply goes to the team's inbox. An empty
 `EMAIL_REPLY_TO` uses `EMAIL_FROM` and adds no `Reply-To`. `EMAIL_SMTP_PASSWORD` is the password of
 the `EMAIL_SMTP_USERNAME` account (the SES SMTP password). The CI deploy reads it from the `EMAIL_SMTP_PASSWORD` secret of the
 `cloudflare-production` GitHub Environment, not from `.env.production`: when the mailbox changes,
 change both, at the time of the merge.
+
+The first successful claim for a paid custom server queues a notice in
+`custom_server_ready_emails`. Each minute the Worker checks that the owner can access the
+registered server before it sends the notice. The table stores the server ID, owner ID, times,
+number of attempts and status. An `accepted` status means the mail service accepted the message.
+An `unknown` status means the service might have accepted it. Do not retry an uncertain send.
+If the Worker cannot check the suppression list, it leaves the notice pending until the next check.
 
 License emails (the first payment, a failed renewal payment, and the end of a license) go from
 `EMAIL_LICENSE_FROM`. The SMTP account must be allowed to send as that address: on Private Email,
@@ -309,7 +340,11 @@ before.
 - A permanent bounce suppresses the address for 30 days. A spam report suppresses it with no end.
   `mail_suppressions` keeps an HMAC of the address (key from `SITE_REPORT_HASH_SECRET`), not the
   address.
-- Sign-in and invitations refuse a suppressed address with `422 email_undeliverable`. A mistyped
+- Sign-in and invitations refuse a suppressed address with `422 email_undeliverable`. Exception:
+  for sign-in, an address that has an account and only a bounce gets 1 code in one UTC day, also on
+  the day of the bounce, so the owner can sign in after a block by the receiving mail service. The
+  count uses its own `mail_recipient_days` row (`<hash>.bounce-retry`). After that code, sign-in gets
+  `429 rate_limited` until midnight UTC. A new bounce keeps the suppression. A mistyped
   domain gets `400 invalid_email` with a `suggestion`. An address gets at most 10 sign-in codes in
   one UTC day (`mail_recipient_days`). An address with no account gets 2 a day and 3 in 7 days.
 - With `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set, a refused code (`429`) also has

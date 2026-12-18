@@ -13,6 +13,7 @@ export const messages = {
   "email.side.moveDown": "Aşağı taşı",
   "email.side.moved": "{total} öğe içinde {position}. sıraya taşındı.",
   "email.accounts.label": "Posta kutusu hesabı, {account}",
+  "email.accounts.allInboxes": "Tüm gelen kutuları",
   "email.accounts.add": "Hesap ekle",
   "email.accounts.defaultTag": "Varsayılan",
   "email.list.resize": "İleti dizisi listesini yeniden boyutlandır",

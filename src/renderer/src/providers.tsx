@@ -1,4 +1,5 @@
 import {
+  browserSignInOnThisComputer,
   isKeyOnlyProvider,
   type ManagedProviderId,
   pasteCodeSignInSupported,
@@ -183,6 +184,7 @@ const Providers = createSimpleContext({
     }
 
     function connectProvider(provider: AgentProviderId): Promise<void> {
+      if (!browserSignInOnThisComputer(provider, appInfo()?.platform ?? "")) return connection.connect(provider);
       return startBrowserSignIn(provider, () => providersPort().connectProvider(provider));
     }
 
@@ -421,11 +423,12 @@ const Providers = createSimpleContext({
       };
       return {
         connect: async (provider, accountId) => {
+          if (!browserSignInOnThisComputer(provider, appInfo()?.platform ?? ""))
+            return connection.connectAccountWithCode(provider, accountId);
           await providersPort().connectProviderAccount({ provider, accountId });
         },
         connectWithCode: async (provider, accountId) => connection.connectAccountWithCode(provider, accountId),
         pasteCodeSignIn: pasteCodeSignInSupported(appInfo()?.platform ?? ""),
-        windowsCodeSignIn: appInfo()?.platform === "win32",
         connectKey: (provider, accountId, key) =>
           apply(providersPort().connectProviderAccountKey({ provider, accountId, key })),
         apiKeyAccounts: true,

@@ -5,6 +5,7 @@ import {
   type AgentApproval,
   type AgentImportPreview,
   type AgentMemory,
+  type AgentMemoryArchiveInput,
   type AgentMemorySelectionState,
   type AgentTask,
   type AgentTaskInput,
@@ -14,6 +15,7 @@ import {
   type AgentTaskWindow,
   type ApplyAgentImportInput,
   type ApplyInstanceTransferInput,
+  type ArchivedAgentMemory,
   type ArchivedAgentTasksPage,
   type AttachmentSummary,
   BROWSER_SECRET_RESPONSE_PATH,
@@ -47,6 +49,7 @@ import {
   isAgentTaskReadState,
   isAgentTasksSnapshot,
   isAgentTaskWindow,
+  isArchivedAgentMemory,
   isArchivedAgentTasksPage,
   isAttachmentSummary,
   isConversationSnapshot,
@@ -76,6 +79,7 @@ import {
   type SetMessagePinnedInput,
   type StartAgentTaskInput,
   type SteerQueuedMessageInput,
+  type StopRoutineRunInput,
   type UpdateQueuedMessageInput,
   type UpdateRoutineInput,
 } from "@openbot/contracts/ipc";
@@ -95,6 +99,12 @@ import {
   AGENT_MEMORY_INCLUSION_ROUTE,
   AGENT_MEMORY_SELECTION_PAGE_ROUTE,
 } from "@openbot/contracts/team-protocol/agent-memories-v1";
+import {
+  AGENT_MEMORY_ARCHIVE_ROUTE,
+  AGENT_MEMORY_ARCHIVED_PAGE_ROUTE,
+  AGENT_MEMORY_ARCHIVED_PAGE_SIZE,
+  AGENT_MEMORY_RESTORE_ROUTE,
+} from "@openbot/contracts/team-protocol/agent-memory-archive-v1";
 import { AGENT_QUEUE_TASK_ROUTES } from "@openbot/contracts/team-protocol/agent-queue-task-v1";
 import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import {
@@ -147,6 +157,7 @@ import {
   PENDING_APPROVAL_ROUTES,
 } from "@openbot/contracts/team-protocol/pending-approval-v1";
 import { PHONE_FEEDBACK_ROUTES } from "@openbot/contracts/team-protocol/phone-feedback-v1";
+import { ROUTINE_CARDS_ROUTES } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import {
   decodeRemovedRoutineCheckScript,
   decodeRoutineCheckScripts,
@@ -527,6 +538,15 @@ export const sendAgentTaskMessage = Effect.fn("TeamClient.sendAgentTaskMessage")
             text,
             ...(clientMessageId === undefined ? {} : { clientMessageId }),
           }),
+  );
+});
+
+export const stopRoutineRun = Effect.fn("TeamClient.stopRoutineRun")(function* (
+  request: TeamApiRequest,
+  { agentId, routineId, runId }: StopRoutineRunInput,
+): Effect.fn.Return<void, TeamRequestError> {
+  return yield* teamCall(() =>
+    request("POST", ROUTINE_CARDS_ROUTES.stop, ignoreResponse, { agentId, routineId, runId }),
   );
 });
 
@@ -1319,6 +1339,68 @@ export const readAgentMemorySelection = Effect.fn("TeamClient.readAgentMemorySel
     after = page.nextCursor;
   } while (after !== null);
   return state;
+});
+
+export const readArchivedAgentMemories = Effect.fn("TeamClient.readArchivedAgentMemories")(function* <E>(
+  request: AgentMemoriesRequest<E>,
+  agentId: string,
+): Effect.fn.Return<ArchivedAgentMemory[], E> {
+  const memories: ArchivedAgentMemory[] = [];
+  let after: string | null = null;
+  do {
+    const page: { memories: ArchivedAgentMemory[]; nextCursor: string | null } = yield* request(
+      "POST",
+      AGENT_MEMORY_ARCHIVED_PAGE_ROUTE,
+      (value) => {
+        if (
+          !isDynamicRecord(value) ||
+          !(value.nextCursor === null || isString(value.nextCursor)) ||
+          !Array.isArray(value.memories) ||
+          !value.memories.every(isArchivedAgentMemory)
+        )
+          throw new Error("The host returned an invalid archived memory page.");
+        const entries = value.memories;
+        if (
+          entries.length > AGENT_MEMORY_ARCHIVED_PAGE_SIZE ||
+          entries.some((entry, index) => {
+            const previous = index === 0 ? after : entries[index - 1]?.id;
+            return entry.agentId !== agentId || (previous !== null && previous !== undefined && entry.id <= previous);
+          }) ||
+          (value.nextCursor !== null && (entries.length === 0 || value.nextCursor !== entries.at(-1)?.id))
+        )
+          throw new Error("The host returned an invalid archived memory cursor.");
+        return { memories: entries, nextCursor: value.nextCursor };
+      },
+      { agentId, after },
+    );
+    memories.push(...page.memories);
+    after = page.nextCursor;
+  } while (after !== null);
+  return memories.sort((left, right) =>
+    left.archivedAt !== right.archivedAt
+      ? left.archivedAt > right.archivedAt
+        ? -1
+        : 1
+      : left.id < right.id
+        ? -1
+        : left.id > right.id
+          ? 1
+          : 0,
+  );
+});
+
+export const archiveAgentMemory = Effect.fn("TeamClient.archiveAgentMemory")(function* <E>(
+  request: AgentMemoriesRequest<E>,
+  { agentId, memoryId }: AgentMemoryArchiveInput,
+): Effect.fn.Return<void, E> {
+  yield* request("POST", AGENT_MEMORY_ARCHIVE_ROUTE, ignoreResponse, { agentId, memoryId });
+});
+
+export const restoreAgentMemory = Effect.fn("TeamClient.restoreAgentMemory")(function* <E>(
+  request: AgentMemoriesRequest<E>,
+  { agentId, memoryId }: AgentMemoryArchiveInput,
+): Effect.fn.Return<void, E> {
+  yield* request("POST", AGENT_MEMORY_RESTORE_ROUTE, ignoreResponse, { agentId, memoryId });
 });
 
 export const setAgentMemoryInclusion = Effect.fn("TeamClient.setAgentMemoryInclusion")(function* <E>(

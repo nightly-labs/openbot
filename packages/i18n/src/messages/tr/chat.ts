@@ -271,6 +271,15 @@ export const messages = {
   "chat.marker.run.cancelled": "Rutin iptal edildi",
   "chat.marker.runGroup.count": { one: "{count} çalıştırma", other: "{count} çalıştırma" },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": { one: "{count} önceki güncelleme", other: "{count} önceki güncelleme" },
+  "chat.marker.activityGroup.show": {
+    one: "{count} önceki güncellemeyi göster",
+    other: "{count} önceki güncellemeyi göster",
+  },
+  "chat.marker.activityGroup.hide": {
+    one: "{count} önceki güncellemeyi gizle",
+    other: "{count} önceki güncellemeyi gizle",
+  },
   "chat.marker.runGroup.show": {
     one: "{name} rutininin {count} çalıştırmasını göster",
     other: "{name} rutininin {count} çalıştırmasını göster",

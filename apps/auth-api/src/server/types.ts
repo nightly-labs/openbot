@@ -1,3 +1,4 @@
+import type { FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import type { AvatarColor } from "@openbot/contracts/ipc";
 import type { AccountSession } from "@openbot/contracts/mobile-connect";
 import { isDynamicRecord, isFunction } from "@openbot/contracts/runtime-values";
@@ -265,6 +266,7 @@ export interface AuthUser {
   avatarUrl: string | null;
   analyticsEnabled: boolean | null;
   chatColor: AvatarColor | null;
+  followUpPreferences?: FollowUpPreferences | null;
 }
 
 export interface AnalyticsSetting {
@@ -349,6 +351,7 @@ export interface AuthRepository {
     currentToken: string,
     now: number,
   ): Effect.Effect<AccountSession[], AuthStoreError>;
+  isPoolServerSession(userId: string, sessionId: string): Effect.Effect<boolean, AuthStoreError>;
   revokeAccountSession(userId: string, sessionId: string, now: number): Effect.Effect<boolean, AuthStoreError>;
   latestEmailChallengeAt(email: string): Effect.Effect<number | null, AuthStoreError>;
   findEmailChallenge(idHash: string): Effect.Effect<EmailChallengeRecord | null, AuthStoreError>;
@@ -390,6 +393,12 @@ export interface AuthRepository {
     now: number,
     reads?: SessionReads,
   ): Effect.Effect<AuthUser | null, AuthStoreError>;
+  sessionForId(
+    sessionId: string,
+    userId: string,
+    now: number,
+    reads?: SessionReads,
+  ): Effect.Effect<{ user: AuthUser; authSessionHash: string } | null, AuthStoreError>;
   sessionForToken(
     sessionToken: string,
     now: number,
@@ -404,13 +413,21 @@ export interface AuthRepository {
     answeredAt: number,
     now: number,
   ): Effect.Effect<AuthUser, AuthStoreError>;
-  readUserAnalytics(userId: string): Effect.Effect<AnalyticsSetting | null, AuthStoreError>;
+  readUserAnalytics(
+    userId: string,
+    reads?: "primary" | "replica",
+  ): Effect.Effect<AnalyticsSetting | null, AuthStoreError>;
   recordUserAnalyticsRegion(userId: string, onByDefault: boolean): Effect.Effect<void, AuthStoreError>;
   updateUserChatColor(
     userId: string,
     chatColor: AvatarColor | null,
     now: number,
   ): Effect.Effect<AuthUser, AuthStoreError>;
+  updateUserFollowUpPreferences(
+    userId: string,
+    preferences: FollowUpPreferences,
+    now: number,
+  ): Effect.Effect<AuthUser | null, AuthStoreError>;
   updateUserAvatar(
     userId: string,
     avatarUrl: string | null,

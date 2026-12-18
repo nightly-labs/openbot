@@ -287,13 +287,20 @@ export class McpGateway {
     return usage.meter(config.url, account, this.#oauth?.signInApp(config.url) === null);
   }
 
-  readonly accountTokens = Effect.fn("McpGateway.accountTokens")(function* (this: McpGateway, url: string) {
+  readonly accountTokens = Effect.fn("McpGateway.accountTokens")(function* (
+    this: McpGateway,
+    url: string,
+    allows: (serverId: string) => boolean,
+  ) {
     const oauth = this.#oauth;
     const server = normalizeResource(url);
     if (!oauth || !server) return [];
     const rows = this.#servers
       .listEnabled()
-      .filter((row) => this.#proxied(row) && normalizeResource(withoutMcpAccountFragment(row.url)) === server);
+      .filter(
+        (row) =>
+          allows(row.id) && this.#proxied(row) && normalizeResource(withoutMcpAccountFragment(row.url)) === server,
+      );
     const tokens: { name: string; token: string }[] = [];
     for (const row of rows) {
       const token = yield* oauth.accessToken(row.url);
@@ -592,6 +599,10 @@ export class McpGateway {
 
   receiveSignInAddress(url: string, address: string): McpSignInAddressOutcome {
     return this.#oauth?.receiveSignInAddress(url, address) ?? "ended";
+  }
+
+  finishSignInAddress(url: string, address: string): Effect.Effect<McpSignInAddressOutcome> {
+    return this.#oauth?.finishSignInAddress(url, address) ?? Effect.succeed("ended");
   }
 
   readonly signOut = Effect.fn("McpGateway.signOut")(function* (this: McpGateway, input: SignOutMcpServerInput) {

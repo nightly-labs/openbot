@@ -291,6 +291,9 @@ export const messages = {
     other: "运行 {count} 次",
   },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": { other: "{count} 条较早的更新" },
+  "chat.marker.activityGroup.show": { other: "显示 {count} 条较早的更新" },
+  "chat.marker.activityGroup.hide": { other: "隐藏 {count} 条较早的更新" },
   "chat.marker.runGroup.show": {
     other: "显示{name}的 {count} 次运行",
   },

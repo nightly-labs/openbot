@@ -773,7 +773,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
       await props.port.test(current.id);
       trackRoutineAction(analytics, "test", current, startedAt, "succeeded");
       await loadRuns(current.id);
-      if (props.onOpenThread && draftBase?.runIn === "thread")
+      if (!props.port.routineCards && props.onOpenThread && draftBase?.runIn === "thread")
         requestExit({ kind: "routine-thread", routineId: current.id });
     } catch (caught) {
       trackRoutineAction(analytics, "test", current, startedAt, "failed");
@@ -1322,7 +1322,9 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
               <Show when={props.port.runIn}>
                 <div class="settings-field agent-routine-run-in">
                   <SwitchField
-                    label={t("routine.settings.runInThread")}
+                    label={t(
+                      props.port.routineCards ? "routine.settings.keepReportsInThread" : "routine.settings.runInThread",
+                    )}
                     checked={current().runIn === "thread"}
                     onChange={(thread) => changeDraft((value) => ({ ...value, runIn: thread ? "thread" : "chat" }))}
                   />

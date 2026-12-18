@@ -72,7 +72,7 @@ export interface AgentProviderDescriptor {
   readonly authKind: AgentAuthState["kind"];
   readonly pickerOrder: number;
   readonly localCodeSignIn: "device" | "paste" | null;
-  readonly windowsCodeSignIn?: "paste" | "link";
+  readonly windowsCodeSignIn?: "link";
   readonly accountSignIn?: "key";
   readonly accountApiKeySignIn?: true;
   readonly accountCodeSignIn?: "device" | "paste";
@@ -201,7 +201,6 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
     authKind: "antigravity",
     pickerOrder: 4,
     localCodeSignIn: "paste",
-    windowsCodeSignIn: "paste",
     accountApiKeySignIn: true,
     signInPageEnd: "callback",
     skillFolders: [".gemini/skills", ".agents/skills"],
@@ -650,6 +649,10 @@ export function pasteCodeSignInSupported(platform: string): boolean {
 
 export function browserAddressPasteSupported(provider: AgentProviderId, platform: string): boolean {
   return provider === "antigravity" && platform !== "win32";
+}
+
+export function browserSignInOnThisComputer(provider: AgentProviderId, platform: string): boolean {
+  return provider !== "antigravity" || platform !== "win32";
 }
 
 export const CUSTOM_AGENT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;

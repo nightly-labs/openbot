@@ -37,6 +37,7 @@ import type {
   VideoGenerationInfo,
 } from "@openbot/contracts/ipc";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
+import type { MeetTranscript } from "@openbot/team-client/meet-transcript";
 
 export type MessageKind =
   | "text"
@@ -117,7 +118,27 @@ export interface AgentMessageMarkerModel {
   expanded?: boolean;
 }
 
+export interface RoutineRunCardControls {
+  progress?: string | undefined;
+  request?: "approval" | "question" | "takeover" | undefined;
+  question?: string | undefined;
+  details?:
+    | (() =>
+        | {
+            instruction: string;
+            endedAt?: string | undefined;
+            steps: { id: string; text: string }[];
+            answer: string | undefined;
+          }
+        | undefined)
+    | undefined;
+  onExpand?: (() => void) | undefined;
+  onOpenThread?: (() => void) | undefined;
+  onStop?: (() => void) | undefined;
+}
+
 export interface RoutineRunMarkerModel {
+  card?: boolean;
   kind: "routine-run";
   sourceAgentId: string | null;
   routineId: string;
@@ -152,12 +173,25 @@ export type ChatActionMarkerModel =
     }
   | RoutineRunMarkerModel
   | {
+      kind: "routine-run-cards";
+      runs: Array<{ id: string; marker: RoutineRunMarkerModel }>;
+      timestamp: string;
+    }
+  | {
       kind: "routine-run-group";
       routineId: string;
       routineName: string;
       runs: Array<{ id: string; marker: RoutineRunMarkerModel }>;
       timestamp: string;
       expanded?: boolean;
+    }
+  | {
+      kind: "activity-group";
+      groupId: string;
+      entries: Array<{ id: string; marker: ChatActionMarkerModel }>;
+      startedAt: string;
+      timestamp: string;
+      expanded: boolean;
     }
   | {
       kind: "hosted-site";
@@ -226,7 +260,11 @@ export interface MessageReactionSummary {
   overflowCount?: number;
 }
 
+export type MeetTranscriptModel = MeetTranscript<AgentMessage>;
+
 export interface AgentMessage {
+  meetTranscript?: MeetTranscriptModel;
+  meetSpeaker?: string;
   id: string;
   turnId?: string | undefined;
   author: "you" | "agent";

@@ -813,7 +813,11 @@ signs in at its next start. After the 10 minutes that follow the first redeem, t
 accepts the claim again, until the owner revokes the session of the server: then its next start makes
 the claim work again, and the server signs in with a new session. The account device list shows the
 session with the server name and `hostedServer: true`, so the owner can see which session to revoke
-when its token leaks. A new `REMOTE_TICKET_PRIVATE_JWK` changes
+when its token leaks. This is true for a boat server only. The Worker never wakes a server on a pool VPS
+(`operator_host` set), so nothing makes its claim work again after a revoke. Thus the device
+list sends the session of a pool VPS server with `revocable: false`, desktop and web show no
+Disconnect for it, and `revokeAccountSession` refuses it with 409 `hosted_server_session_protected`.
+To end that session, the owner deletes the server in Billing. A new `REMOTE_TICKET_PRIVATE_JWK` changes
 each claim, so a VM that has no working session cannot sign in after the change; delete that server.
 
 A start that cannot reach the account server does not use the claim. The start retry signs in
@@ -1234,9 +1238,15 @@ Use the order list to check for work even if Discord did not receive a message.
    disk space. The order leaves the list when the Worker assigns the machine. Check
    `status` for the start. A restore also needs an explicit assignment.
 
+After the first claim, the account service waits for the server to register with an active
+owner membership. It checks the paid plan and emails the owner the server name and a link to
+`https://openbot.run/app`. The app can be closed. Repeated claims, restarts and restores do
+not send another notice. A mail failure does not stop the server. Check the delivery status
+in `custom_server_ready_emails` by server ID.
+
 Run `bun scripts/custom-server-checkout-e2e.ts <local account service URL>` to check the
 pricing page and the order link. Run `bun apps/auth-api/scripts/configured-server-checkout-e2e.ts`
-to check payment, cancellation, a repeated webhook and assignment with local Stripe responses.
+to check payment, cancellation, a repeated webhook, assignment and the notice with a local mail relay.
 The reports are in `.openbot-build/custom-server-checkout/`.
 
 ## Leaseweb VPS
@@ -2177,6 +2187,12 @@ data can be larger than the smaller disk.
 `operator_hosts` whose `product` is smaller than the product of its plan, and no use for 7 minutes
 (`MOVE_AFTER_NO_USE_MS`), or a move that it started before. It moves the server only when the pool has a
 ready VPS of the plan in the locations of its currency.
+
+An archive can take long enough for another run to move a server. Before the first SSH connection
+to the source VPS, `sync` and `moves` check the server in D1 again. They skip the move if the server
+no longer needs it or if its machine, plan, currency or move start time changed. They also skip a
+direct move while another run holds its lease. A change to a saved SSH host key on the current
+source VPS still stops the move.
 
 The archive has `/home/user` and `/srv/openbot-hosted`: the database, the agents and their files, the
 vault and the other encrypted stores, the sign-ins of the providers, the browser profiles, and the GNOME

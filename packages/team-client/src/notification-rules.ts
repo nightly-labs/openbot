@@ -111,12 +111,19 @@ export function effectiveNotificationKinds(
   return rules.defaults.kinds;
 }
 
+export function otherMembersAgentMuted(rules: NotificationRules, agentId: string | null): boolean {
+  return (
+    rules.defaults.onlyMyAgents === true && agentId !== null && (rules.otherMembersAgentIds?.includes(agentId) ?? false)
+  );
+}
+
 export function notificationAllowed(
   rules: NotificationRules,
   target: NotificationTarget,
   device: NotificationDevice,
   now: number,
 ): boolean {
+  if (target.kind !== "channel" && otherMembersAgentMuted(rules, target.agentId)) return false;
   const chain = exceptionChain(rules, target);
   if (chain.some((exception) => !exception.devices[device])) return false;
   if (
@@ -216,6 +223,27 @@ export function newestNotificationDefaults(
     if (candidate && (newest === null || candidate.updatedAt > newest.updatedAt)) newest = candidate;
   }
   return newest;
+}
+
+export interface NotificationDefaultsSource {
+  defaults: NotificationDefaults | null | undefined;
+  keepsOnlyMyAgents: boolean;
+}
+
+export function newestNotificationDefaultsOf(
+  sources: readonly NotificationDefaultsSource[],
+): NotificationDefaults | null {
+  const newest = newestNotificationDefaults(sources.map((source) => source.defaults));
+  if (!newest) return null;
+  const { onlyMyAgents: _newestOnlyMyAgents, ...shared } = newest;
+  const keeping = newestNotificationDefaults(
+    sources.filter((source) => source.keepsOnlyMyAgents).map((source) => source.defaults),
+  );
+  return keeping?.onlyMyAgents ? { ...shared, onlyMyAgents: true } : shared;
+}
+
+export function showsOnlyMyAgents(rules: NotificationRules | null | undefined): boolean {
+  return (rules?.otherMembersAgentIds?.length ?? 0) > 0 || rules?.defaults.onlyMyAgents === true;
 }
 
 export function sameNotificationDefaults(left: NotificationDefaults, right: NotificationDefaults): boolean {

@@ -15,6 +15,7 @@ import { useSitePath } from "../landing/SiteText";
 import { ButtonLink } from "../ui/button";
 import { CONSENT_POLICY_MARKER, CONSENT_TERMS_MARKER, type PricingPageText } from "./pricing-page-text";
 import "@openbot/ui/styles.css";
+import "@openbot/ui/styles/action-menu.css";
 import "./PricingPage.css";
 
 const RARITY = [

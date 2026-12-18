@@ -1,4 +1,5 @@
 import {
+  type AdminDecoder,
   adminRoute,
   boolean,
   count,
@@ -48,6 +49,10 @@ const flow = fields({
 });
 
 export const SIGN_IN_RELAY_MCP_START_CODEC = adminRoute(fields({ config }), started);
+
+export function signInRelayMcpStartCodec(extra: Record<string, AdminDecoder>): OptionalRouteCodec {
+  return adminRoute(fields({ config, ...extra }), started);
+}
 
 export const SIGN_IN_RELAY_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [SIGN_IN_RELAY_ROUTES.mcpStart, SIGN_IN_RELAY_MCP_START_CODEC],

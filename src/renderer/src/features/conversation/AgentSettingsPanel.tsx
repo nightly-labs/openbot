@@ -121,11 +121,13 @@ interface AgentSettingsPanelProps
   eventRoutines?: EventRoutinesApi | undefined;
   routines?: AgentRoutinesApi | undefined;
   routineRunPlace?: boolean | undefined;
+  routineCards?: boolean | undefined;
   routinesOnce?: boolean | undefined;
   routineCheckScripts?: boolean | undefined;
   routineRunCommand?: ((input: TestRoutineInput) => Promise<string>) | undefined;
   routineResultsServerId?: string | RoutineResultsCalls | undefined;
   memoriesApi?: AgentMemoriesApi | undefined;
+  memoryArchive?: boolean | undefined;
   onCreateSkill?: (() => void) | undefined;
   onTrySkill?: ((skill: SkillDetail) => void) | undefined;
   previewWorkspaceFile?: ((path: string) => Promise<FilePreview>) | undefined;
@@ -260,27 +262,33 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     };
   };
   const memoriesPort = createMemo(() =>
-    agentMemoriesPort(props.agent.id, props.agent.name, props.memoryLimit ?? null, props.memoriesApi),
+    agentMemoriesPort(
+      props.agent.id,
+      props.agent.name,
+      props.memoryLimit ?? null,
+      props.memoriesApi,
+      props.memoryArchive === true,
+    ),
   );
   const memoriesShown = () => !props.remoteClient || props.memoriesApi !== undefined;
   const routinesShown = () => !props.remoteClient || props.routines !== undefined;
   const legacyRoutinesPort = createMemo(() =>
-    agentRoutinesPort(
-      props.agent.id,
-      (
+    agentRoutinesPort(props.agent.id, {
+      runCommand: (
         props.localHost === true
           ? agentAutomationAllowed(props.agent, props.agentDefaults ?? DEFAULT_AGENT_DEFAULTS)
           : props.agent.allowAutomation === true
       )
         ? props.routineRunCommand
         : undefined,
-      props.localHost === true,
-      props.routines,
-      props.localHost === true || props.routineRunPlace === true,
-      props.routineResultsServerId,
-      props.localHost === true || props.routinesOnce === true,
-      props.localHost === true || props.routineCheckScripts === true,
-    ),
+      localHost: props.localHost,
+      api: props.routines,
+      runPlace: props.routineRunPlace,
+      resultsServerId: props.routineResultsServerId,
+      onceSchedule: props.routinesOnce,
+      checkScripts: props.routineCheckScripts,
+      routineCards: props.routineCards,
+    }),
   );
   const routinesPort = createMemo(() => {
     const eventApi = props.eventRoutines ?? props.adminCalls?.eventRoutines;

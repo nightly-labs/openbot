@@ -847,19 +847,7 @@ class Pool {
            AND NOT (move_started_at IS NOT NULL AND observed_state = 'stopping')
            AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0)`,
       ),
-      move: this.#rows(
-        `SELECT h.server_id, h.operator_host, h.plan, h.currency, o.product, h.move_requested_at, h.move_started_at,
-           (SELECT u.email FROM users u WHERE u.id = h.owner_user_id) AS email
-         FROM hosted_servers h JOIN operator_hosts o ON o.host_id = h.operator_host
-         WHERE h.desired_state = 'running' AND h.deletion_scheduled_at IS NULL
-           AND o.product < ${PRODUCT_OF_PLAN_SQL}
-           AND (h.move_started_at IS NOT NULL OR (h.observed_state = 'running' AND (h.move_requested_at IS NOT NULL
-             OR COALESCE(h.last_active_at, 0) <= ${literal(Date.now() - MOVE_AFTER_NO_USE_MS)})))
-           AND NOT EXISTS(SELECT 1 FROM hosted_server_archives a WHERE a.server_id = h.server_id
-             AND a.deleted_at IS NULL AND a.restored_at IS NULL AND a.plan_ended_at IS NOT h.move_started_at)
-         ORDER BY COALESCE(h.move_started_at, h.updated_at)`,
-        planMoveRowSchema,
-      ),
+      move: this.#planMoves(),
       reinstall: query("desired_state = 'deleted' AND observed_state = 'deleted'"),
       archive: this.#rows(
         `SELECT h.server_id, h.operator_host, h.plan, h.plan_ended_at,
@@ -877,6 +865,23 @@ class Pool {
         archiveRowSchema,
       ),
     };
+  }
+
+  #planMoves(serverId?: string) {
+    return this.#rows(
+      `SELECT h.server_id, h.operator_host, h.plan, h.currency, o.product, h.move_requested_at, h.move_started_at,
+         (SELECT u.email FROM users u WHERE u.id = h.owner_user_id) AS email
+       FROM hosted_servers h JOIN operator_hosts o ON o.host_id = h.operator_host
+       WHERE h.desired_state = 'running' AND h.deletion_scheduled_at IS NULL
+         ${serverId === undefined ? "" : `AND h.server_id = ${literal(serverId, SERVER_ID_PATTERN)}`}
+         AND o.product < ${PRODUCT_OF_PLAN_SQL}
+         AND (h.move_started_at IS NOT NULL OR (h.observed_state = 'running' AND (h.move_requested_at IS NOT NULL
+           OR COALESCE(h.last_active_at, 0) <= ${literal(Date.now() - MOVE_AFTER_NO_USE_MS)})))
+         AND NOT EXISTS(SELECT 1 FROM hosted_server_archives a WHERE a.server_id = h.server_id
+           AND a.deleted_at IS NULL AND a.restored_at IS NULL AND a.plan_ended_at IS NOT h.move_started_at)
+       ORDER BY COALESCE(h.move_started_at, h.updated_at)`,
+      planMoveRowSchema,
+    );
   }
 
   #dueArchives() {
@@ -1127,7 +1132,7 @@ class Pool {
 
   async moves(serverId?: string) {
     let failed = 0;
-    for (const row of this.#work().move.filter((row) => serverId === undefined || row.server_id === serverId)) {
+    for (const row of this.#planMoves(serverId)) {
       try {
         await this.#moveToPlan(row);
       } catch (error) {
@@ -1330,15 +1335,36 @@ exit "$started"`,
     );
   }
 
-  async #moveToPlan(row: PlanMoveRow) {
-    const target = PRODUCT_OF_PLAN[row.plan];
-    if (!this.#moveCandidates(target, row.currency).some((id) => this.#isReady(id))) {
+  async #moveToPlan(planned: PlanMoveRow) {
+    const server = literal(planned.server_id, SERVER_ID_PATTERN);
+    if (
+      planned.move_started_at !== null &&
+      planned.move_started_at >= Date.now() - DIRECT_MOVE_LEASE_MS &&
+      !this.#moveArchive(server)
+    ) {
+      logger.info(`Another run is moving server ${planned.server_id}. Skip this move.`);
+      return;
+    }
+    const target = PRODUCT_OF_PLAN[planned.plan];
+    if (!this.#moveCandidates(target, planned.currency).some((id) => this.#isReady(id))) {
       logger.warn(
-        `Server ${row.server_id} has the ${row.plan} plan on a ${row.product}. The pool has no ready ${target}, so it moves at a later sync.`,
+        `Server ${planned.server_id} has the ${planned.plan} plan on a ${planned.product}. The pool has no ready ${target}, so it moves at a later sync.`,
       );
       return;
     }
-    const machine = await this.#machine(row.operator_host);
+    const machine = await this.#machine(planned.operator_host);
+    const [row] = this.#planMoves(planned.server_id);
+    if (
+      !row ||
+      row.operator_host !== planned.operator_host ||
+      machine.host !== planned.operator_host ||
+      row.plan !== planned.plan ||
+      row.currency !== planned.currency ||
+      row.move_started_at !== planned.move_started_at
+    ) {
+      logger.info(`Server ${planned.server_id} changed. Skip the move from ${planned.operator_host}.`);
+      return;
+    }
     const notCopied = this.#notCopied(machine);
     if (notCopied.length > 0) {
       logger.warn(
@@ -1353,7 +1379,6 @@ exit "$started"`,
       );
       return;
     }
-    const server = literal(row.server_id, SERVER_ID_PATTERN);
     if (!this.#moveArchive(server)) {
       await this.#moveDirect(row, machine, target, failedBefore);
       return;

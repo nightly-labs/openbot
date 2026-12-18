@@ -67,6 +67,19 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "Chat, file e memoria degli agenti rimangono su {host}.",
   "connector.github.keepConnected": "Mantieni la connessione",
   "connector.github.close": "Chiudi",
+  "connector.github.accountsTitle": "Account",
+  "connector.github.accountsDescription":
+    "Gli agenti usano l’account che può accedere a ogni repository. Il primo account è quello predefinito.",
+  "connector.github.addAccount": "Aggiungi account",
+  "connector.github.addAccountHint":
+    "GitHub si è aperto nel browser. Accedi con l’account da aggiungere, poi digita il codice.",
+  "connector.github.removeAccount": "Rimuovi",
+  "connector.github.removeAccountLabel": "Rimuovi @{login}",
+  "connector.github.removeAccountConfirmTitle": "Rimuovere @{login}?",
+  "connector.github.removeAccountConfirmDescription":
+    "Gli agenti perdono i repository che solo @{login} può raggiungere. Gli altri account GitHub restano collegati.",
+  "connector.github.disconnectAllDescription": "Disconnetti rimuove tutti gli account GitHub da questo computer.",
+  "connector.github.disconnectAllDescriptionHost": "Disconnetti rimuove tutti gli account GitHub da {host}.",
   "connector.dangerZone": "Zona di pericolo",
   "connector.statusUnknown": "Sconosciuto",
   "connector.readFailed": "OpenBot non ha potuto leggere lo stato di questa connessione.",

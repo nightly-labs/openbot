@@ -7,6 +7,13 @@ export const messages = {
   "status.host.identityUpdated": "サーバーの ID を更新しました。",
   "status.host.starting": "WebRTC ホストを起動しています…",
   "status.host.ready": "この OpenBot は WebRTC 接続の準備ができています。",
+  "status.host.readyEmailSubject": "OpenBot サーバーの準備ができました",
+  "status.host.readyEmailTitle": "サーバーの準備ができました",
+  "status.host.readyEmailInstructions":
+    "このメールアドレスで OpenBot にサインインしてください。次に、サーバー一覧から「{name}」を選択してください。",
+  "status.host.readyEmailOpen": "OpenBot を開く",
+  "status.host.readyEmailHelp": "お困りの場合は、このメールにご返信ください。",
+  "status.host.readyEmailFooter": "このメールは、カスタムサーバーをご注文いただいた方にお送りしています。",
   "status.host.signalLost": "現在、ほかのデバイスからこの OpenBot に接続できません。再接続しています。",
   "status.host.stopping": "この OpenBot を非公開にしています…",
   "status.host.private": "この OpenBot は非公開です。",

@@ -47,6 +47,13 @@ export const messages = {
     "OpenBot'ta {marketplace}, ardından {apps}, ardından {name} bölümünü açın ve {connect} seçeneğini seçin.",
   "sitePage.connect.notOpened":
     "OpenBot'u başlatın, sonra tekrar deneyin. OpenBot bu bilgisayarda yoksa indirin ve {name} bağlantısını uygulamadan kurun.",
+  "sitePage.mcpReturn.sending": "Oturum açma OpenBot'a gönderiliyor…",
+  "sitePage.mcpReturn.sent": "OpenBot sekmeniz oturum açmayı tamamlıyor. Bu sekmeyi kapatabilirsiniz.",
+  "sitePage.mcpReturn.pasteTitle": "Oturum açmayı OpenBot'ta tamamlayın",
+  "sitePage.mcpReturn.pasteBody":
+    "Bu tarayıcıdaki hiçbir OpenBot sekmesi bu oturum açmayı almadı. Bu adresi kopyalayıp OpenBot'un oturum açma penceresine yapıştırın.",
+  "sitePage.mcpReturn.copy": "Adresi kopyala",
+  "sitePage.mcpReturn.copied": "Adres kopyalandı",
   "sitePage.openApp.title": "Hiçbir şey açılmadı mı?",
   "sitePage.openApp.dismiss": "Şimdi değil",
   "sitePage.billing.pageTitle": "OpenBot faturalandırma",
@@ -236,7 +243,7 @@ export const messages = {
     "Bir OpenBot ajanının kullanabileceği uygulamalar ve araçlar. Bir uygulamayı OpenBot'ta aç ve neye bağlanacağına orada karar ver.",
   "sitePage.marketplace.agentTitle": "{name} — OpenBot ajanı",
   "sitePage.marketplace.skillTitle": "{name} — OpenBot becerisi",
-  "sitePage.marketplace.agentImageAlt": "{name}, {creator} tarafından yapılan bir OpenBot ajanı",
+  "sitePage.marketplace.agentImageAlt": "{name}, bir OpenBot ajanı",
   "sitePage.marketplace.skillImageAlt": "{name}, {creator} tarafından yapılan bir OpenBot becerisi",
   "sitePage.marketplace.categories": "Kategoriler",
   "sitePage.marketplace.allCategories": "Tümü",

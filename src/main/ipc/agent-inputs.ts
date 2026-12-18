@@ -3,6 +3,7 @@ import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits
 import {
   type AcknowledgeFailedTurnInput,
   type AgentIpcRequest,
+  type AgentMemoryArchiveInput,
   type AgentMemorySelectionChange,
   type AgentTaskInput,
   agentThreadTitle,
@@ -87,6 +88,7 @@ import {
   type SidebarLayoutAction,
   type StartAgentTaskInput,
   type SteerQueuedMessageInput,
+  type StopRoutineRunInput,
   type TestChannelRoutineInput,
   type TestRoutineInput,
   type UpdateAgentInput,
@@ -303,6 +305,14 @@ export function parseDeleteAgentMemory(value: unknown): DeleteAgentMemoryInput {
   };
 }
 
+export function parseAgentMemoryArchive(value: unknown): AgentMemoryArchiveInput {
+  if (!isObject(value)) throw new Error("Invalid memory archive request.");
+  return {
+    agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
+    memoryId: requireString(value.memoryId, "memoryId", INPUT_LIMITS.identifier),
+  };
+}
+
 export function parseCreateRoutine(value: unknown): CreateRoutineInput {
   if (!isObject(value)) throw new Error("Invalid routine creation request.");
   if (!isBoolean(value.active)) throw new Error("active must be a boolean.");
@@ -372,6 +382,11 @@ export function parseDeleteRoutine(value: unknown): DeleteRoutineInput {
     agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
     routineId: requireString(value.routineId, "routineId", INPUT_LIMITS.identifier),
   };
+}
+
+export function parseStopRoutineRun(value: unknown): StopRoutineRunInput {
+  if (!isObject(value)) throw new Error("Invalid routine run request.");
+  return { ...parseDeleteRoutine(value), runId: requireString(value.runId, "runId", INPUT_LIMITS.identifier) };
 }
 
 export function parseTestRoutine(value: unknown): TestRoutineInput {

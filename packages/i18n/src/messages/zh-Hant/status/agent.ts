@@ -3,6 +3,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "修復 {pull} 的檢查",
+  "status.agent.followUpsFailedReason": "最新提交的 GitHub 檢查失敗。",
   "status.agent.mcpToolApproval": "使用 {app} 應用：{tool}",
   "status.agent.claudeWriteOutside": "寫入 {path}，它位於助手的工作區、共享資料夾和臨時資料夾之外。",
   "status.agent.contextCleared": "上下文已清除。新的聊天從這裡開始。",
@@ -203,6 +205,7 @@ export const messages = {
   "status.agent.gmailSend.attachments": "附件",
   "status.agent.gmailSend.noSubject": "(無主題)",
   "status.agent.gmailSend.bodyCut": "郵件更長。請在 Gmail 中開啟草稿閱讀全文。",
+  "status.agent.outlookSend.bodyCut": "郵件更長。請在 Outlook 中開啟草稿閱讀全文。",
   "status.agent.gmailSend.textVersion": "只顯示純文字的郵件應用會顯示這個版本：",
   "status.agent.gmailSend.send": "傳送郵件",
   "status.agent.gmailSend.cancel": "不傳送",

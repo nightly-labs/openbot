@@ -22,6 +22,7 @@ const DISCONNECTED: GitHubConnectorStatus = {
   userCode: null,
   verificationUri: null,
   error: null,
+  accounts: [],
 };
 
 const REPOSITORIES: GitHubConnectorRepositories = {
@@ -46,6 +47,7 @@ const args = (
   onConnect: fn(),
   onCancel: fn(),
   onDisconnect: fn(),
+  onDisconnectAccount: fn(),
   onOpenVerification: fn(),
   onOpenInstall: fn(),
 });
@@ -72,6 +74,28 @@ export const ConnectedWithMoreRepositories: Story = {
 
 export const ConnectedRepositoriesFailed: Story = {
   args: args({ state: "connected", login: "octocat" }, false, null, "OpenBot cannot reach GitHub: fetch failed"),
+};
+
+export const ConnectedTwoAccounts: Story = {
+  args: args({
+    state: "connected",
+    login: "octocat",
+    accounts: [
+      { login: "octocat", avatarUrl: null, state: "connected" },
+      { login: "octo-org-bot", avatarUrl: null, state: "connected" },
+    ],
+  }),
+};
+
+export const ConnectedOneAccountExpired: Story = {
+  args: args({
+    state: "connected",
+    login: "octocat",
+    accounts: [
+      { login: "octocat", avatarUrl: null, state: "connected" },
+      { login: "octo-org-bot", avatarUrl: null, state: "expired" },
+    ],
+  }),
 };
 
 export const Expired: Story = { args: args({ state: "expired", login: "octocat" }) };
