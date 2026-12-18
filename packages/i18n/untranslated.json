@@ -1358,6 +1358,23 @@
     "tr",
     "zh"
   ],
+  "connector.whatsappAgent.stepNoAgents": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
   "connector.whatsappAgent.stepSettings": [
     "ar",
     "de",

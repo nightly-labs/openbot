@@ -451,9 +451,9 @@ export const messages = defineMessages("connector", {
   "connector.whatsapp.keep": "Keep linked",
   "connector.whatsapp.close": "Close",
   "connector.whatsappAgent.description":
-    "Talk to an OpenBot agent in your own WhatsApp chat. It cannot post in groups. WhatsApp gives each agent a key in Settings > Agents.",
+    "Talk to an OpenBot agent in your own WhatsApp chat. It cannot post in groups. The WhatsApp app on your phone gives each agent a key in Settings > Agents.",
   "connector.whatsappAgent.descriptionHost":
-    "Talk to an agent on this server in your own WhatsApp chat. It cannot post in groups. WhatsApp gives each agent a key in Settings > Agents.",
+    "Talk to an agent on this server in your own WhatsApp chat. It cannot post in groups. The WhatsApp app on your phone gives each agent a key in Settings > Agents.",
   "connector.whatsappAgent.summary": {
     one: "{count} agent in WhatsApp",
     other: "{count} agents in WhatsApp",
@@ -475,6 +475,7 @@ export const messages = defineMessages("connector", {
   "connector.whatsappAgent.dialogDescription":
     "Only you can write to this agent in WhatsApp, and it cannot post in groups. The messages go through the servers of WhatsApp and are not end-to-end encrypted.",
   "connector.whatsappAgent.stepSettings": "In WhatsApp on your phone, open Settings, then Agents",
+  "connector.whatsappAgent.stepNoAgents": "No Agents in WhatsApp?",
   "connector.whatsappAgent.stepAdd": "Tap Add an agent, type a name, and copy the API key",
   "connector.whatsappAgent.stepPaste": "Paste the key here and select the agent that answers",
   "connector.whatsappAgent.keyLabel": "API key",
@@ -483,7 +484,7 @@ export const messages = defineMessages("connector", {
   "connector.whatsappAgent.connectButton": "Connect",
   "connector.whatsappAgent.disconnectTitle": "Disconnect {name}?",
   "connector.whatsappAgent.disconnectDescription":
-    "OpenBot deletes the key and stops reading this WhatsApp chat. To remove the agent from WhatsApp too, delete it in Settings > Agents.",
+    "OpenBot deletes the key and stops reading this WhatsApp chat. To remove the agent from WhatsApp too, delete it in Settings > Agents in the WhatsApp app on your phone.",
   "connector.whatsappAgent.disconnectEffect": "You can no longer write to {name} in WhatsApp.",
   "connector.whatsappAgent.disconnectKept": "The agent and its conversations stay in OpenBot.",
   "connector.whatsappAgent.legacyLabel": "Link a number as a device",
