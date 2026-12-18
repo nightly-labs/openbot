@@ -7,6 +7,8 @@ import {
   liftsVisualBlock,
   narrationKey,
   showsNarration,
+  steerAnswerNoteIds,
+  type TurnTimelineEntry,
 } from "@openbot/contracts/conversation-narration";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
@@ -331,6 +333,16 @@ export interface ProgressUpdates {
 }
 
 const NO_ASIDE_NOTES: ReadonlySet<string> = new Set();
+
+function turnTimelineEntry(message: ConversationMessage): TurnTimelineEntry[] {
+  const turnId = message.turnId;
+  if (!turnId || message.delivery?.status === "queued" || message.delivery?.status === "cancelled") return [];
+  if (message.author === "user" || message.exchange?.direction === "incoming")
+    return [{ kind: "input", turnId, createdAt: message.createdAt, steered: message.steered === true }];
+  if (message.author !== "assistant" || message.itemType !== "commentary") return [];
+  const streaming = message.status === "streaming";
+  return [{ kind: "note", turnId, createdAt: message.createdAt, id: message.id, text: message.text, streaming }];
+}
 
 function shownProgressUpdate(
   message: ConversationMessage,
@@ -791,6 +803,7 @@ export function projectChatMessages(
   const asidesWithLaterNote = progressUpdates
     ? claudeAsideNotesWithLaterNote(sorted.map((message) => message.id))
     : NO_ASIDE_NOTES;
+  const steerAnswers = progressUpdates ? NO_ASIDE_NOTES : steerAnswerNoteIds(sorted.flatMap(turnTimelineEntry));
   const replacedIds = replacedConversationPlans(
     sorted.map((message) => ({
       id: message.id,
@@ -940,13 +953,14 @@ export function projectChatMessages(
       }
       const update =
         beforeAnswer(message, answered) &&
-        shownUpdate(
+        (shownUpdate(
           message,
           progressUpdates,
           progressUpdates?.provider(undefined),
           shownNotes(key),
           asidesWithLaterNote,
-        );
+        ) ||
+          (steerAnswers.has(message.id) && showsNarration(message.text, shownNotes(key))));
       thinking.steps.push({
         id: message.id,
         text: cleanedStepText(message),

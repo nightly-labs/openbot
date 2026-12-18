@@ -6,6 +6,8 @@ import {
   isProgressBubbleItemId,
   type NarrationItem,
   showsNarration,
+  steerAnswerNoteIds,
+  type TurnTimelineEntry,
 } from "@openbot/contracts/conversation-narration";
 import type { AgentMessage } from "@openbot/ui/data";
 import { formatMessageTime } from "../../app-message-projection";
@@ -20,7 +22,32 @@ export type NarrationItemFilter = (
 
 const progressNote: NarrationItemFilter = (item, provider) => isProgressBubbleItemId(item.id, provider);
 
-export const visualUpdate: NarrationItemFilter = (item, _provider, lifted) => lifted.has(item.id);
+const visualUpdate: NarrationItemFilter = (item, _provider, lifted) => lifted.has(item.id);
+
+export function visualUpdateOrSteerAnswer(steerAnswers: ReadonlySet<string>): NarrationItemFilter {
+  if (steerAnswers.size === 0) return visualUpdate;
+  return (item, provider, lifted, asidesWithLaterNote) =>
+    steerAnswers.has(item.id) || visualUpdate(item, provider, lifted, asidesWithLaterNote);
+}
+
+function turnTimelineEntries(message: AgentMessage): TurnTimelineEntry[] {
+  const turnId = message.turnId;
+  if (turnId === undefined) return [];
+  if (message.kind === "thinking")
+    return (message.items ?? []).flatMap((text, index): TurnTimelineEntry[] => {
+      const id = message.itemIds?.[index];
+      const createdAt = message.itemCreatedAt?.[index];
+      if (!id || !createdAt) return [];
+      return [{ kind: "note", turnId, createdAt, id, text, streaming: message.itemStreaming?.[index] === true }];
+    });
+  const input = message.author === "you" || message.exchange?.direction === "incoming";
+  if (!input || !message.createdAt) return [];
+  return [{ kind: "input", turnId, createdAt: message.createdAt, steered: message.steered === true }];
+}
+
+export function steerAnswerIds(messages: readonly AgentMessage[]): ReadonlySet<string> {
+  return steerAnswerNoteIds(messages.flatMap(turnTimelineEntries));
+}
 
 export const progressOrVisualUpdate: NarrationItemFilter = (item, provider, lifted, asidesWithLaterNote) =>
   progressNote(item, provider, lifted, asidesWithLaterNote) ||
@@ -189,7 +216,7 @@ export function classicThreadRows(
   messages: readonly AgentMessage[],
   provider: AgentProviderRef | undefined,
 ): AgentMessage[] {
-  return threadRows(messages, provider, visualUpdate);
+  return threadRows(messages, provider, visualUpdateOrSteerAnswer(steerAnswerIds(messages)));
 }
 
 export function placeTurnRowsByTime(rows: readonly AgentMessage[], turns: readonly AgentMessage[][]): AgentMessage[] {
