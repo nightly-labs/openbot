@@ -5272,15 +5272,23 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     append: NonNullable<AcpHistoryPersistence["append"]>,
     fragment: ProviderHistoryFragment,
   ) {
-    const fragments = [...thread.unsavedHistory, fragment];
-    for (const [index, pending] of fragments.entries()) {
+    const unsaved: ProviderHistoryFragment[] = [];
+    let failure: unknown = null;
+    for (const pending of [...thread.unsavedHistory, fragment]) {
       const saved = yield* Effect.exit(append(thread.id, pending));
       if (Exit.isSuccess(saved)) continue;
-      this.emit("diagnostic", this.#redact(`ACP history persistence failed: ${String(saved.cause)}`));
-      thread.unsavedHistory = fragments.slice(index).slice(-ACP_UNSAVED_HISTORY_LIMIT);
-      return;
+      failure ??= saved.cause;
+      unsaved.push(pending);
     }
-    thread.unsavedHistory = [];
+    thread.unsavedHistory = unsaved.slice(-ACP_UNSAVED_HISTORY_LIMIT);
+    if (failure === null) return;
+    this.emit(
+      "diagnostic",
+      this.#redact(`ACP history persistence failed for ${unsaved.length} turn(s): ${String(failure)}`),
+    );
+    const dropped = unsaved.slice(0, -ACP_UNSAVED_HISTORY_LIMIT).map(({ turnId }) => turnId);
+    if (dropped.length > 0)
+      this.emit("diagnostic", this.#redact(`ACP history dropped unsaved turns: ${dropped.join(", ")}`));
   });
 
   readonly #completeTurn = Effect.fn("AcpAgentClient.completeTurn")(function* (
@@ -5400,7 +5408,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turnId: turn.id,
         status,
         startedAt: turn.startedAt,
-        items: turn.messages,
+        items: [...turn.messages],
         complete: true,
       });
     if (commandWake && this.#threads.get(thread.id) === thread) this.#showCommandWait(thread, true);

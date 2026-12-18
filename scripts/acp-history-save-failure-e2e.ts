@@ -17,6 +17,8 @@ interface Report {
   passed: boolean;
   failingTurns: TurnResult[];
   recoveredTurn: TurnResult | null;
+  refusedTurn: TurnResult | null;
+  turnAfterRefused: TurnResult | null;
   turnIds: string[];
   savedTurnIds: string[];
   failedSaves: number;
@@ -28,6 +30,8 @@ const report: Report = {
   passed: false,
   failingTurns: [],
   recoveredTurn: null,
+  refusedTurn: null,
+  turnAfterRefused: null,
   turnIds: [],
   savedTurnIds: [],
   failedSaves: 0,
@@ -41,6 +45,8 @@ try {
   const executable = join(root, "bin", "history-agent");
   await installFakeAgent(executable, "custom-acp", { FAKE_LOG: join(root, "agent.jsonl"), FAKE_TITLE: "History" });
   let saveFails = true;
+  let refuseNextTurn = false;
+  const refusedTurnIds = new Set<string>();
   const client = new AcpAgentClient({ executable, version: "", source: "system" }, 20_000, {
     provider: "acp",
     flavor: customAgentFlavor("history-agent"),
@@ -52,7 +58,7 @@ try {
     history: {
       append: (_threadId, fragment) =>
         providerSync(() => {
-          if (saveFails) {
+          if (saveFails || refusedTurnIds.has(fragment.turnId)) {
             report.failedSaves += 1;
             throw new Error(SAVE_FAILURE);
           }
@@ -67,7 +73,10 @@ try {
     const params = notification.params;
     const turn = params && typeof params === "object" && "turn" in params ? params.turn : null;
     const id = turn && typeof turn === "object" && "id" in turn && typeof turn.id === "string" ? turn.id : null;
-    if (id) report.turnIds.push(id);
+    if (!id) return;
+    report.turnIds.push(id);
+    if (refuseNextTurn) refusedTurnIds.add(id);
+    refuseNextTurn = false;
   });
   client.start();
   const thread = await startThread(client, { cwd: workspace });
@@ -76,6 +85,10 @@ try {
     report.failingTurns.push(await runTurn(client, thread, { text: `message ${index + 1}` }));
   saveFails = false;
   report.recoveredTurn = await runTurn(client, thread, { text: "message after the store recovers" });
+  const savedBeforeRefusal = report.savedTurnIds.length;
+  refuseNextTurn = true;
+  report.refusedTurn = await runTurn(client, thread, { text: "message whose history is always refused" });
+  report.turnAfterRefused = await runTurn(client, thread, { text: "message after the refused one" });
 
   for (const turn of report.failingTurns) {
     assert.equal(turn.status, "completed", "A turn that answered must stay completed when its history save fails.");
@@ -87,12 +100,23 @@ try {
     report.diagnostics.some((message) => message.includes("ACP history persistence failed")),
     "The failed history save must stay in the diagnostic log.",
   );
-  assert.equal(report.turnIds.length, FAILING_TURNS + 1, "Each turn must report its start.");
-  const kept = report.turnIds.slice(FAILING_TURNS - UNSAVED_LIMIT);
+  assert.equal(report.turnIds.length, FAILING_TURNS + 3, "Each turn must report its start.");
+  const kept = report.turnIds.slice(FAILING_TURNS - UNSAVED_LIMIT, FAILING_TURNS + 1);
   assert.deepEqual(
-    report.savedTurnIds,
+    report.savedTurnIds.slice(0, savedBeforeRefusal),
     kept,
     "After the store recovers, the newest unsaved turns and the new turn are saved once each, oldest first.",
+  );
+  assert.ok(
+    report.diagnostics.some((message) => message.includes("ACP history dropped unsaved turns")),
+    "Turns that leave the unsaved queue must be named in the diagnostic log.",
+  );
+  assert.equal(report.refusedTurn.status, "completed");
+  assert.equal(report.turnAfterRefused.status, "completed");
+  assert.deepEqual(
+    report.savedTurnIds.slice(savedBeforeRefusal),
+    [report.turnIds[FAILING_TURNS + 2]],
+    "A turn whose history is always refused must not stop the save of the next turn.",
   );
   report.passed = true;
 } finally {
