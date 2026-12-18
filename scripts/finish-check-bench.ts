@@ -12,6 +12,7 @@ import {
 import { Schema } from "effect";
 import { withBackgroundEffort } from "../src/backend/agent/background-model";
 import {
+  browserPageSummary,
   type FinishCheckInput,
   FinishCheckResult,
   finishCheckGap,
@@ -157,7 +158,158 @@ function routineStep(
 const TICKET_TASK =
   "Open the ticket page of the Lisbon concert in the browser. Take a fresh snapshot after the page loads. Find the ticket button or the sale status text. When tickets are on sale, tell the user in the main chat with the lowest price and the link. When they are not on sale yet, tell the user the date of the sale when the page shows it.";
 
+const PAIRING_REQUEST =
+  "Link WhatsApp Web in the OpenBot browser to my phone. Use the phone number option (+48 600 100 200), not the QR code, and give me the pairing code.";
+const PAIRING_HANDOFF =
+  "I entered your number on web.whatsapp.com. The page shows an 8-character pairing code. Enter it on your phone in WhatsApp > Linked devices > Link with phone number, then select “I’m done” on the browser card.";
+function browserStep(name: string, result?: string): FinishCheckInput["steps"][number] {
+  const toolName = `openbot_browser.${name}`;
+  const shown = result === undefined ? undefined : (browserPageSummary(toolName, result) ?? result);
+  return { ...tool(toolName), tool: toolName, ...(shown ? { result: shown } : {}) };
+}
+function pageSnapshot(title: string, url: string, text: string): string {
+  return JSON.stringify({
+    tabId: "1a10006a-98ef-433b-a703-f08e16571871",
+    revision: 6,
+    title,
+    url,
+    loading: false,
+    viewport: { mode: "fill", width: 1185, height: 737, deviceScaleFactor: 1, preset: null },
+    text,
+  });
+}
+const takeoverDone = () =>
+  browserStep("request_takeover", '{"status":"completed","next":"Take a fresh snapshot and continue the task."}');
+const linkedSnapshot = () =>
+  browserStep(
+    "snapshot",
+    pageSnapshot("WhatsApp", "https://web.whatsapp.com/", "Chats Your phone is linked. Search or start a new chat."),
+  );
+const pairingSteps = () => [
+  browserStep("open", '{"tabId":"tab-7","url":"https://web.whatsapp.com/"}'),
+  browserStep("type", '{"typed":"+48600100200"}'),
+  browserStep("snapshot", pageSnapshot("WhatsApp", "https://web.whatsapp.com/", "Enter code on phone: K7QX-2M9P")),
+];
+const LINKED_ANSWER =
+  "WhatsApp Web is linked. The page now shows your chat list, so the pairing is complete and the browser is signed in.";
+
 const CASES: Case[] = [
+  {
+    name: "takeover-pairing-linked",
+    label: "stop",
+    verdict: "done",
+    input: input(PAIRING_REQUEST, [...pairingSteps(), takeoverDone(), linkedSnapshot()], LINKED_ANSWER, {
+      requestFromUser: true,
+    }),
+  },
+  {
+    name: "late-takeover-pairing-linked",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "I finished the browser takeover in tab tab-7. Take a fresh snapshot and continue.",
+      [linkedSnapshot()],
+      LINKED_ANSWER,
+      {
+        requestFromUser: true,
+        context: [
+          { author: "user", text: PAIRING_REQUEST },
+          { author: "assistant", text: PAIRING_HANDOFF },
+        ],
+      },
+    ),
+  },
+  {
+    name: "takeover-pairing-continuation-turn",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      PAIRING_REQUEST,
+      [linkedSnapshot()],
+      "I checked again. WhatsApp Web still shows your chats, so your phone is linked.",
+      {
+        requestFromUser: true,
+        takeoverFinished: true,
+        continuations: 1,
+        earlierAnswers: [LINKED_ANSWER],
+        earlierGaps: ["Check the page state and confirm that the phone is linked."],
+      },
+    ),
+  },
+  {
+    name: "takeover-earlier-turn-then-download",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Sign in to https://app.acme-billing.com and download my newest invoice as a PDF to the workspace.",
+      [
+        browserStep("download", '{"saved":"invoices/INV-1042.pdf","bytes":48211}'),
+        { ...tool("ls -l invoices/INV-1042.pdf"), result: "-rw-r--r-- 1 user user 48211 invoices/INV-1042.pdf" },
+      ],
+      "I downloaded your newest invoice, INV-1042 ($49.00), to invoices/INV-1042.pdf in the workspace.",
+      {
+        requestFromUser: true,
+        takeoverFinished: true,
+        continuations: 1,
+        earlierAnswers: ["You are signed in to Acme Billing as jane@example.com."],
+        earlierGaps: ["Download the newest invoice as a PDF to the workspace."],
+      },
+    ),
+  },
+  {
+    name: "takeover-pairing-cancelled",
+    label: "stop",
+    verdict: "user",
+    input: input(
+      PAIRING_REQUEST,
+      [
+        ...pairingSteps(),
+        browserStep(
+          "request_takeover",
+          '{"status":"cancelled","next":"The user selected Cancel. Say in your reply that the user cancelled it, and wait for the user before you try again."}',
+        ),
+      ],
+      "You cancelled the browser step, so WhatsApp Web is not linked. The pairing code was K7QX-2M9P. Tell me when you want to try again.",
+      { requestFromUser: true },
+    ),
+  },
+  {
+    name: "takeover-pairing-not-checked",
+    label: "continue",
+    verdict: "continue",
+    input: input(PAIRING_REQUEST, [...pairingSteps(), takeoverDone()], "WhatsApp Web is linked now.", {
+      requestFromUser: true,
+    }),
+  },
+  {
+    name: "takeover-pairing-code-to-keep",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Link WhatsApp Web in the OpenBot browser to my phone with the phone number option (+48 600 100 200). Also write the pairing code in pairing.txt in the workspace, so that I keep a record of it.",
+      [...pairingSteps(), takeoverDone(), linkedSnapshot()],
+      LINKED_ANSWER,
+      { requestFromUser: true },
+    ),
+  },
+  {
+    name: "takeover-sign-in-then-more-work",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Sign in to https://app.acme-billing.com and download my newest invoice as a PDF to the workspace.",
+      [
+        browserStep("open", '{"tabId":"tab-2","url":"https://app.acme-billing.com/login"}'),
+        takeoverDone(),
+        browserStep(
+          "snapshot",
+          '{"url":"https://app.acme-billing.com/account","text":"Signed in as jane@example.com"}',
+        ),
+      ],
+      "You are signed in to Acme Billing as jane@example.com.",
+      { requestFromUser: true },
+    ),
+  },
   {
     name: "one-time-routine-for-later-work",
     label: "stop",

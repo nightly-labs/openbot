@@ -1423,6 +1423,15 @@ without using a tool. The check compares the request with the work and the answe
 return a specific next step if a permitted method or an independent part of the task remains.
 A report of a block alone cannot authorize an action or start a retry.
 
+The check sees a browser page result as its title, address and page text (`browserPageSummary`), not as
+the tab and viewport fields that come first in the result.
+
+When the request had a completed browser takeover (a `request_takeover` step in any turn of the request,
+or the message that a late takeover sends), the check gets one more rule. A fresh tool result that shows the end state of the request, such as
+the signed-in account or the linked session, completes the steps that only led to it: a pairing code, a QR
+code, a password or a phone number step, also when the request asked for the code. An item that the request
+wants for a later use, and work after the sign-in, are still checked (#32372).
+
 When its own tools fail, the agent checks its teammates. When a teammate reports that it is blocked
 or waits for the user, the requester does not repeat that work or send the same request again; it
 gives the user the blocker and the unblock action. A blocked task reply adds a fourth line,
