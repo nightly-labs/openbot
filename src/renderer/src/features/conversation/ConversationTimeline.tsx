@@ -1081,9 +1081,15 @@ export function ConversationTimeline() {
                 };
                 const chatAttachmentNamed = (path: string) => {
                   const name = linkedFileName(path);
+                  const messages = timelineMessages();
+                  const clicked = messages.findIndex((candidate) => candidate.id === message()?.id);
+                  const sender = workspaceAgentId();
                   const matches = new Map(
-                    timelineMessages()
-                      .filter((candidate) => !candidate.id.startsWith(PENDING_SEND_ID_PREFIX))
+                    messages
+                      .slice(0, clicked < 0 ? messages.length : clicked + 1)
+                      .filter(
+                        (candidate) => candidate.author === "agent" && (!channel || candidate.senderAgentId === sender),
+                      )
                       .flatMap((candidate) => candidate.attachments ?? [])
                       .filter((attachment) => attachment.name === name)
                       .map((attachment) => [attachment.id, attachment] as const),
