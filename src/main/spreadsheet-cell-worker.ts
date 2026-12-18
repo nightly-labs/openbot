@@ -141,6 +141,24 @@ function readPreviewMedia(handleId: string, assetId: string): Uint8Array | null 
   }
 }
 
+function readPreviewCell(
+  handleId: string,
+  sheetIndex: number,
+  row: number,
+  column: number,
+): { input: string; formula: boolean } | null {
+  const workbook = touchPreviewHandle(handleId);
+  if (!workbook) return null;
+  try {
+    const count = workbook.sheetCount();
+    if (sheetIndex < 0 || sheetIndex >= count) return null;
+    const cell = workbook.cell(sheetIndex, row, column);
+    return { input: cell.input, formula: cell.isFormula };
+  } catch {
+    return null;
+  }
+}
+
 async function run(request: SpreadsheetWorkerRequest): Promise<SpreadsheetWorkerReply> {
   try {
     if (request.kind === "preview-open") return { id: request.id, value: await openPreview(request.bytes) };
@@ -148,6 +166,11 @@ async function run(request: SpreadsheetWorkerRequest): Promise<SpreadsheetWorker
       return { id: request.id, value: renderPreview(request.handleId, request.sheetIndex, request.viewport) };
     if (request.kind === "preview-media")
       return { id: request.id, value: readPreviewMedia(request.handleId, request.assetId) };
+    if (request.kind === "preview-cell")
+      return {
+        id: request.id,
+        value: readPreviewCell(request.handleId, request.sheetIndex, request.row, request.column),
+      };
     if (request.kind === "preview-close") {
       disposePreviewHandle(request.handleId);
       return { id: request.id, value: null };

@@ -256,6 +256,7 @@ import type {
   SpreadsheetCellInput,
   SpreadsheetCellValue,
   SpreadsheetMediaInput,
+  SpreadsheetPreviewCellInput,
   SpreadsheetPreviewSession,
   SpreadsheetViewportFrame,
   SpreadsheetViewportInput,
@@ -2196,6 +2197,9 @@ export const IPC_ENDPOINTS = {
       "agent:render-spreadsheet-viewport",
     ),
     readSpreadsheetMedia: request<SpreadsheetMediaInput, Uint8Array | null>()("agent:read-spreadsheet-media"),
+    readSpreadsheetPreviewCell: request<SpreadsheetPreviewCellInput, SpreadsheetCellValue | null>()(
+      "agent:read-spreadsheet-preview-cell",
+    ),
     closeSpreadsheetPreview: request<string, void>()("agent:close-spreadsheet-preview"),
   },
   agentFolders: {

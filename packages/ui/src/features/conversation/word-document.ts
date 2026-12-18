@@ -1,4 +1,4 @@
-import { unzipOfficeXml } from "@openbot/contracts/office-zip";
+import { unzipOfficeOptionalEntries, unzipOfficeXml } from "@openbot/contracts/office-zip";
 
 const WORD_DOCUMENT_MAX_BLOCKS = 5000;
 const WORD_DOCUMENT_MAX_IMAGES = 100;
@@ -9,8 +9,9 @@ const DEFAULT_PAGE_WIDTH_PT = 612;
 const DEFAULT_PAGE_HEIGHT_PT = 792;
 const DEFAULT_MARGIN_PT = 72;
 
-const DOCX_ENTRY =
-  /^word\/(?:document|styles|numbering|theme\/theme\d+|header\d*|footer\d*)\.xml$|^word\/_rels\/(?:document|header\d*|footer\d*)\.xml\.rels$|^word\/media\/[^/]+\.(?:png|jpe?g|gif|webp|bmp)$/iu;
+const DOCX_XML_ENTRY =
+  /^word\/(?:document|styles|numbering|theme\/theme\d+|header\d*|footer\d*)\.xml$|^word\/_rels\/(?:document|header\d*|footer\d*)\.xml\.rels$/iu;
+const DOCX_MEDIA_ENTRY = /^word\/media\/[^/]+\.(?:png|jpe?g|gif|webp|bmp)$/iu;
 
 const RUN_CONTAINERS = new Set([
   "hyperlink",
@@ -1238,7 +1239,9 @@ function parseHeaderOrFooter(
 }
 
 export function parseWordDocument(bytes: Uint8Array): WordDocumentData {
-  const files = unzipOfficeXml(bytes, DOCX_ENTRY);
+  const xmlFiles = unzipOfficeXml(bytes, DOCX_XML_ENTRY);
+  const mediaFiles = unzipOfficeOptionalEntries(bytes, DOCX_MEDIA_ENTRY);
+  const files = { ...mediaFiles, ...xmlFiles };
   const document = xmlDocument(files["word/document.xml"]);
   const body = document ? document.getElementsByTagNameNS("*", "body")[0] : undefined;
   if (!body) throw new Error("The document has no readable body.");

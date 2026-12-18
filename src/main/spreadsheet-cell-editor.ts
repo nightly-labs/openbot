@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 import type {
   SpreadsheetCellValue,
+  SpreadsheetPreviewCellInput,
   SpreadsheetPreviewSession,
   SpreadsheetViewportFrame,
   SpreadsheetViewportInput,
@@ -111,7 +112,13 @@ function runInWorker(job: SpreadsheetWorkerJob): Promise<SpreadsheetWorkerValue>
   return new Promise((resolve, reject) => {
     const id = nextJobId++;
     pendingJobs.set(id, { resolve, reject });
-    startWorker().postMessage({ ...job, id } satisfies SpreadsheetWorkerRequest);
+    try {
+      startWorker().postMessage({ ...job, id } satisfies SpreadsheetWorkerRequest);
+    } catch (error) {
+      pendingJobs.delete(id);
+      if (pendingJobs.size === 0) idle();
+      reject(error);
+    }
   });
 }
 
@@ -188,6 +195,16 @@ export async function readSpreadsheetMedia(handleId: string, assetId: string): P
   if (value === null) return null;
   if (!(value instanceof Uint8Array)) throw new SpreadsheetEditRefused("not-editable");
   touchPreviewHandle(handleId);
+  return value;
+}
+
+export async function readSpreadsheetPreviewCell(
+  input: SpreadsheetPreviewCellInput,
+): Promise<SpreadsheetCellValue | null> {
+  const value = await runInWorker({ kind: "preview-cell", ...input });
+  if (value === null) return null;
+  if (!("input" in value)) throw new SpreadsheetEditRefused("not-editable");
+  touchPreviewHandle(input.handleId);
   return value;
 }
 

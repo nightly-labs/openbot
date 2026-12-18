@@ -3718,6 +3718,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         throw new Error("Spreadsheet canvas preview is unavailable in mock mode.");
       },
       readSpreadsheetMedia: async () => null,
+      readSpreadsheetPreviewCell: async () => null,
       closeSpreadsheetPreview: async () => undefined,
       sendMessage: async (input: SendMessageInput) => {
         if (input.taskId)

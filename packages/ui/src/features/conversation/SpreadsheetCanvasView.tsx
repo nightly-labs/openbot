@@ -26,6 +26,7 @@ export interface SpreadsheetCanvasHandle {
     viewport: Viewport,
   ) => Promise<{ sheetInfo: SheetInfo; displayList: DisplayList }>;
   readMedia: (assetId: string) => Promise<Uint8Array | null>;
+  readCell?: ((sheetIndex: number, row: number, column: number) => Promise<SpreadsheetCellValue | null>) | undefined;
   dispose: () => void;
 }
 
@@ -320,6 +321,8 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
   const [stageSize, setStageSize] = createSignal({ width: 0, height: 0 });
   const [currentFrame, setCurrentFrame] = createSignal<DisplayList | null>(null);
   const [formulaPreview, setFormulaPreview] = createSignal<{ key: string; input: string } | null>(null);
+  const [handleRevision, setHandleRevision] = createSignal(0);
+  const [draggingSelection, setDraggingSelection] = createSignal(false);
 
   let scroller: HTMLDivElement | undefined;
   let canvas: HTMLCanvasElement | undefined;
@@ -481,6 +484,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
       }
       disposeHandle();
       activeHandle = opened;
+      setHandleRevision((count) => count + 1);
       const sheetCount = opened.sheetInfo.sheetNames.length;
       const nextSheet = resetView ? 0 : Math.min(activeSheet(), Math.max(0, sheetCount - 1));
       setSheetInfo(opened.sheetInfo);
@@ -525,26 +529,29 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
 
   createEffect(
     () => ({
-      editing: props.editing,
+      revision: handleRevision(),
+      sheetIndex: activeSheet(),
       sheet: sheetInfo()?.sheetNames[activeSheet()] ?? sheetInfo()?.sheetNames[0] ?? "",
       focus: selection().focus,
-      bytes: props.bytes,
+      dragging: draggingSelection(),
     }),
-    ({ editing, sheet, focus }) => {
+    ({ sheetIndex, sheet, focus, dragging: isDragging }) => {
       const generation = ++formulaReadGeneration;
-      if (!editing || !sheet) {
+      if (isDragging) return;
+      const handle = activeHandle;
+      if (!handle?.readCell || !sheet) {
         setFormulaPreview(null);
         return;
       }
       const key = `${sheet}:${focus.row}:${focus.col}`;
-      void editing
-        .read({ sheet, row: focus.row, column: focus.col })
+      void handle
+        .readCell(sheetIndex, focus.row, focus.col)
         .then((cell) => {
-          if (generation !== formulaReadGeneration) return;
-          setFormulaPreview({ key, input: cell.input });
+          if (generation !== formulaReadGeneration || activeHandle !== handle) return;
+          setFormulaPreview(cell ? { key, input: cell.input } : null);
         })
         .catch(() => {
-          if (generation !== formulaReadGeneration) return;
+          if (generation !== formulaReadGeneration || activeHandle !== handle) return;
           setFormulaPreview(null);
         });
     },
@@ -643,20 +650,10 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     }
     const key = `${sheet}:${addr.row}:${addr.col}`;
     const prefetched = formulaPreview();
-    if (prefetched && prefetched.key === key) {
-      setDraft({
-        sheet,
-        row: addr.row,
-        column: addr.col,
-        value: prefetched.input,
-        original: prefetched.input,
-        busy: false,
-        replaced: false,
-        source,
-      });
-      return;
-    }
-    const shown = cellTextFromDisplayList(currentFrame(), addr.row, addr.col);
+    const shown =
+      prefetched && prefetched.key === key
+        ? prefetched.input
+        : cellTextFromDisplayList(currentFrame(), addr.row, addr.col);
     setDraft({
       sheet,
       row: addr.row,
@@ -841,6 +838,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     } else {
       setSelection(selectionAt(addr));
       dragging = true;
+      setDraggingSelection(true);
       canvas?.setPointerCapture(event.pointerId);
     }
   };
@@ -863,6 +861,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
   const onCanvasPointerUp = (event: PointerEvent) => {
     if (!dragging) return;
     dragging = false;
+    setDraggingSelection(false);
     if (canvas?.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
   };
 

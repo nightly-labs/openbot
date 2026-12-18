@@ -238,6 +238,13 @@ export interface SpreadsheetMediaInput {
   assetId: string;
 }
 
+export interface SpreadsheetPreviewCellInput {
+  handleId: string;
+  sheetIndex: number;
+  row: number;
+  column: number;
+}
+
 function isNonNegativeFinite(value: unknown): value is number {
   return isNumber(value) && Number.isFinite(value) && value >= 0;
 }
@@ -296,12 +303,20 @@ function isOptionalSpreadsheetBytes(value: unknown): value is Uint8Array | null 
   return value === null || value instanceof Uint8Array;
 }
 
+function isOptionalSpreadsheetCellValue(value: unknown): value is SpreadsheetCellValue | null {
+  return value === null || isSpreadsheetCellValue(value);
+}
+
 export const decodeSpreadsheetPreviewSession = guardedDecoder(
   isSpreadsheetPreviewSession,
   "spreadsheet preview session",
 );
 export const decodeSpreadsheetViewportFrame = guardedDecoder(isSpreadsheetViewportFrame, "spreadsheet viewport frame");
 export const decodeOptionalSpreadsheetBytes = guardedDecoder(isOptionalSpreadsheetBytes, "spreadsheet media bytes");
+export const decodeOptionalSpreadsheetCellValue = guardedDecoder(
+  isOptionalSpreadsheetCellValue,
+  "spreadsheet preview cell",
+);
 
 export const FILE_PREVIEW_KINDS = [
   "markdown",

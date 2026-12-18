@@ -111,6 +111,7 @@ import {
   closeWebSpreadsheetPreview,
   openWebSpreadsheetPreview,
   readWebSpreadsheetMedia,
+  readWebSpreadsheetPreviewCell,
   renderWebSpreadsheetViewport,
 } from "./web-spreadsheet-preview";
 
@@ -477,6 +478,7 @@ export function createWebConversationRuntime(
       openSpreadsheetPreview: (bytes) => openWebSpreadsheetPreview(bytes),
       renderSpreadsheetViewport: (input) => renderWebSpreadsheetViewport(input),
       readSpreadsheetMedia: (input) => readWebSpreadsheetMedia(input),
+      readSpreadsheetPreviewCell: (input) => readWebSpreadsheetPreviewCell(input),
       closeSpreadsheetPreview: (handleId) => closeWebSpreadsheetPreview(handleId),
       onAttachmentImport(listener) {
         listeners.add(listener);

@@ -1289,34 +1289,74 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
             const state = attachment ? attachmentDownloads.state(attachment.id) : undefined;
             return state?.phase === "downloading" ? state : undefined;
           };
-          const spreadsheetEditing = (): SpreadsheetCellEditing | undefined => {
-            const { readSpreadsheetCell, editSpreadsheetCell } = conversationRuntime(props).agent;
-            if (!readSpreadsheetCell || !editSpreadsheetCell) return undefined;
-            const server = props.server;
-            const local = !props.runtime && server?.kind === "local";
-            if (!local && !serverSupportsCapability(server, SPREADSHEET_CELLS_CAPABILITY)) return undefined;
-            const source = file().source;
-            const target: SpreadsheetFileTarget | null =
-              source.kind === "shared"
-                ? serverCanAdminister(server)
-                  ? { kind: "shared", path: source.path }
-                  : null
-                : source.kind === "workspace"
-                  ? { kind: "workspace", agentId: source.agentId, path: source.path }
-                  : null;
-            if (!target) return undefined;
-            const serverId = server?.id ?? LOCAL_SERVER_ID;
+          const spreadsheetEditConfig = createMemo(
+            () => {
+              const { readSpreadsheetCell, editSpreadsheetCell } = conversationRuntime(props).agent;
+              if (!readSpreadsheetCell || !editSpreadsheetCell) return undefined;
+              const server = props.server;
+              const local = !props.runtime && server?.kind === "local";
+              if (!local && !serverSupportsCapability(server, SPREADSHEET_CELLS_CAPABILITY)) return undefined;
+              const source = file().source;
+              const serverId = server?.id ?? LOCAL_SERVER_ID;
+              if (source.kind === "shared") {
+                if (!serverCanAdminister(server)) return undefined;
+                return {
+                  readSpreadsheetCell,
+                  editSpreadsheetCell,
+                  serverId,
+                  kind: "shared" as const,
+                  agentId: "",
+                  path: source.path,
+                };
+              }
+              if (source.kind === "workspace") {
+                return {
+                  readSpreadsheetCell,
+                  editSpreadsheetCell,
+                  serverId,
+                  kind: "workspace" as const,
+                  agentId: source.agentId,
+                  path: source.path,
+                };
+              }
+              return undefined;
+            },
+            {
+              equals: (prev, next) =>
+                prev === next ||
+                (prev !== undefined &&
+                  next !== undefined &&
+                  prev.readSpreadsheetCell === next.readSpreadsheetCell &&
+                  prev.editSpreadsheetCell === next.editSpreadsheetCell &&
+                  prev.serverId === next.serverId &&
+                  prev.kind === next.kind &&
+                  prev.agentId === next.agentId &&
+                  prev.path === next.path),
+            },
+          );
+          const spreadsheetEditing = createMemo<SpreadsheetCellEditing | undefined>(() => {
+            const config = spreadsheetEditConfig();
+            if (!config) return undefined;
+            const target: SpreadsheetFileTarget =
+              config.kind === "shared"
+                ? { kind: "shared", path: config.path }
+                : { kind: "workspace", agentId: config.agentId, path: config.path };
             return {
-              read: (cell) => readSpreadsheetCell({ file: target, ...cell }, serverId),
+              read: (cell) => config.readSpreadsheetCell({ file: target, ...cell }, config.serverId),
               save: async (cell, input) => {
-                await editSpreadsheetCell({ file: target, ...cell, input }, serverId);
+                await config.editSpreadsheetCell({ file: target, ...cell, input }, config.serverId);
                 refreshSidebarFilePreview({ afterEdit: true });
               },
             };
-          };
+          });
           const openSpreadsheetCanvas = createMemo<OpenSpreadsheetCanvas | undefined>(() => {
-            const { openSpreadsheetPreview, renderSpreadsheetViewport, readSpreadsheetMedia, closeSpreadsheetPreview } =
-              conversationRuntime(props).agent;
+            const {
+              openSpreadsheetPreview,
+              renderSpreadsheetViewport,
+              readSpreadsheetMedia,
+              readSpreadsheetPreviewCell,
+              closeSpreadsheetPreview,
+            } = conversationRuntime(props).agent;
             if (
               !openSpreadsheetPreview ||
               !renderSpreadsheetViewport ||
@@ -1332,6 +1372,10 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
                 renderViewport: (sheetIndex, viewport) =>
                   renderSpreadsheetViewport({ handleId: session.handleId, sheetIndex, viewport }),
                 readMedia: (assetId) => readSpreadsheetMedia({ handleId: session.handleId, assetId }),
+                readCell: readSpreadsheetPreviewCell
+                  ? (sheetIndex, row, column) =>
+                      readSpreadsheetPreviewCell({ handleId: session.handleId, sheetIndex, row, column })
+                  : undefined,
                 dispose: () => {
                   if (closed) return;
                   closed = true;

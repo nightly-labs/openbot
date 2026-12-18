@@ -92,6 +92,7 @@ import {
   type SpreadsheetCellInput,
   type SpreadsheetFileTarget,
   type SpreadsheetMediaInput,
+  type SpreadsheetPreviewCellInput,
   type SpreadsheetViewportInput,
   type StartAgentTaskInput,
   type SteerQueuedMessageInput,
@@ -1124,6 +1125,16 @@ export function parseSpreadsheetMediaInput(value: unknown): SpreadsheetMediaInpu
   return {
     handleId: parseSpreadsheetPreviewHandle(value.handleId),
     assetId: requireString(value.assetId, "assetId", SPREADSHEET_PREVIEW_LIMITS.assetId),
+  };
+}
+
+export function parseSpreadsheetPreviewCellInput(value: unknown): SpreadsheetPreviewCellInput {
+  if (!isObject(value)) throw new Error("Invalid spreadsheet preview cell request.");
+  return {
+    handleId: parseSpreadsheetPreviewHandle(value.handleId),
+    sheetIndex: spreadsheetIndex(value.sheetIndex, SPREADSHEET_PREVIEW_LIMITS.sheets, "sheetIndex"),
+    row: spreadsheetIndex(value.row, SPREADSHEET_CELL_LIMITS.rows, "row"),
+    column: spreadsheetIndex(value.column, SPREADSHEET_CELL_LIMITS.columns, "column"),
   };
 }
 

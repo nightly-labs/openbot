@@ -73,4 +73,34 @@ describe("parseWordDocument trust boundary", () => {
       expect(second.runs[0]?.image?.mimeType).toBe("image/png");
     }
   });
+
+  it("skips oversized media instead of failing the document text preview", () => {
+    const oversizedPng = new Uint8Array(9 * 1024 * 1024);
+    oversizedPng.set(TINY_PNG, 0);
+    const bytes = zipSync(
+      {
+        "word/_rels/document.xml.rels": strToU8(
+          `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+            `<Relationship Id="rIdHuge" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/huge.png"/>` +
+            `</Relationships>`,
+        ),
+        "word/media/huge.png": [oversizedPng, { level: 0 }],
+        "word/document.xml": strToU8(
+          `<?xml version="1.0"?><w:document ${W_NS} ${R_NS} ${A_NS} ${WP_NS} ${PIC_NS}><w:body>` +
+            `<w:p><w:r><w:t>Readable text</w:t></w:r></w:p>` +
+            `<w:p><w:r><w:drawing><wp:inline><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rIdHuge"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>` +
+            `</w:body></w:document>`,
+        ),
+      },
+      { level: 1 },
+    );
+
+    const doc = parseWordDocument(bytes);
+    expect(doc.blocks).toHaveLength(1);
+    const first = doc.blocks[0];
+    expect(first?.kind).toBe("paragraph");
+    if (first?.kind === "paragraph") {
+      expect(first.runs.map((run) => run.text).join("")).toBe("Readable text");
+    }
+  });
 });

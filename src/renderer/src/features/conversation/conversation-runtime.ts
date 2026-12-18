@@ -59,7 +59,11 @@ export interface ConversationRuntime {
     Partial<
       Pick<
         OpenBotDesktopApi["agent"],
-        "openSpreadsheetPreview" | "renderSpreadsheetViewport" | "readSpreadsheetMedia" | "closeSpreadsheetPreview"
+        | "openSpreadsheetPreview"
+        | "renderSpreadsheetViewport"
+        | "readSpreadsheetMedia"
+        | "readSpreadsheetPreviewCell"
+        | "closeSpreadsheetPreview"
       >
     >;
   browser: Pick<

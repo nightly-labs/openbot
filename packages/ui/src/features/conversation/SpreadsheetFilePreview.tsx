@@ -10,7 +10,7 @@ import {
 import { Button, Input } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { createEffect, createMemo, createSignal, For, flush, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, flush, onCleanup, Show, untrack } from "solid-js";
 import {
   type OpenSpreadsheetCanvas,
   type SpreadsheetCanvasHandle,
@@ -47,6 +47,7 @@ interface GridPoint {
 }
 
 interface CellDraft extends GridPoint {
+  target: SpreadsheetCellRef;
   value: string;
   original: string | null;
   busy: boolean;
@@ -74,6 +75,7 @@ function savedKey(sheet: string, point: GridPoint): string {
 function EditableSheet(props: {
   workbook: SpreadsheetData;
   sheet: SpreadsheetSheet;
+  fileKey?: string | undefined;
   editing: SpreadsheetCellEditing | undefined;
 }) {
   const { t, errorMessage } = useText();
@@ -85,6 +87,10 @@ function EditableSheet(props: {
   let table: HTMLTableElement | undefined;
   let cancelled = false;
   let refocusAfterReload = false;
+  let editGeneration = 0;
+  let disposed = false;
+  let lastSheetName = untrack(() => props.sheet.name);
+  let lastFileKey = untrack(() => props.fileKey);
 
   const rowCount = () => props.sheet.rows.length;
   const columnCount = () => props.sheet.rows[0]?.length ?? 0;
@@ -112,18 +118,22 @@ function EditableSheet(props: {
   const startEdit = async (point: GridPoint, value: string) => {
     const editing = props.editing;
     if (!editing || draft()) return;
+    const target = cellRef(point);
+    const generation = ++editGeneration;
     cancelled = false;
     setEditError(null);
     setActive(point);
-    setDraft({ ...point, value, original: null, busy: true });
+    setDraft({ ...point, target, value, original: null, busy: true });
     try {
-      const cell = await editing.read(cellRef(point));
+      const cell = await editing.read(target);
+      if (generation !== editGeneration) return;
       setDraft((current) =>
-        current && samePoint(current, point)
+        current && current.target.sheet === target.sheet && samePoint(current, point)
           ? { ...current, value: cell.input, original: cell.input, busy: false }
           : current,
       );
     } catch (error) {
+      if (generation !== editGeneration) return;
       setDraft(null);
       setEditError(errorMessage(error, t("preview.spreadsheet.readCellFailed")));
     }
@@ -139,20 +149,27 @@ function EditableSheet(props: {
       return;
     }
     if (cancelled || current.value === current.original) {
+      editGeneration++;
       cancelled = false;
       setDraft(null);
       flush();
       if (refocus) focusCell(current);
       return;
     }
+    const generation = editGeneration;
+    const workbook = props.workbook;
+    const fileKey = props.fileKey;
+    const target = current.target;
     setDraft({ ...current, busy: true });
-    const target = cellRef(current);
     try {
       await editing.save(target, current.value);
-      const pending = saved();
-      const values = new Map(pending?.workbook === props.workbook ? pending.values : []);
-      values.set(savedKey(target.sheet, current), current.value);
-      setSaved({ workbook: props.workbook, values });
+      if (!disposed && props.workbook === workbook) {
+        const pending = saved();
+        const values = new Map(pending?.workbook === workbook ? pending.values : []);
+        values.set(savedKey(target.sheet, current), current.value);
+        setSaved({ workbook, values });
+      }
+      if (generation !== editGeneration) return;
       setDraft(null);
       flush();
       if (refocus) {
@@ -160,19 +177,40 @@ function EditableSheet(props: {
         focusCell(current);
       }
     } catch (error) {
-      setDraft({ ...current, busy: false });
-      setEditError(errorMessage(error, t("preview.spreadsheet.saveCellFailed")));
+      if (!disposed && fileKey === lastFileKey) {
+        setEditError(errorMessage(error, t("preview.spreadsheet.saveCellFailed")));
+      }
+      if (generation === editGeneration) {
+        setDraft({ ...current, busy: false });
+      }
     }
   };
 
   createEffect(
-    () => props.sheet,
-    () => {
+    () => ({ sheet: props.sheet, fileKey: props.fileKey }),
+    ({ sheet, fileKey }) => {
+      const switched = sheet.name !== lastSheetName || fileKey !== lastFileKey;
+      lastSheetName = sheet.name;
+      lastFileKey = fileKey;
+      if (switched) {
+        editGeneration++;
+        cancelled = false;
+        refocusAfterReload = false;
+        setDraft(null);
+        setEditError(null);
+        setActive({ position: 0, column: 0 });
+        return;
+      }
       if (!refocusAfterReload) return;
       refocusAfterReload = false;
       queueMicrotask(() => focusCell(active()));
     },
   );
+
+  onCleanup(() => {
+    disposed = true;
+    editGeneration++;
+  });
 
   const onCellKeyDown = (event: KeyboardEvent, point: GridPoint, value: string) => {
     if (draft()) return;
@@ -207,7 +245,10 @@ function EditableSheet(props: {
   };
 
   const editableCell = (point: () => GridPoint, value: string, header: boolean): JSX.Element => {
-    const editingHere = createMemo(() => samePoint(draft(), point()));
+    const editingHere = createMemo(() => {
+      const current = draft();
+      return current !== null && current.target.sheet === props.sheet.name && samePoint(current, point());
+    });
     const content = (
       <Show when={editingHere()} fallback={shownValue(point(), value)}>
         <Input
@@ -358,7 +399,14 @@ export function SpreadsheetFilePreview(props: SpreadsheetFilePreviewProps) {
                     </div>
                   </Show>
                   <Show when={sheet()}>
-                    {(shown) => <EditableSheet workbook={workbook()} sheet={shown()} editing={props.editing} />}
+                    {(shown) => (
+                      <EditableSheet
+                        workbook={workbook()}
+                        sheet={shown()}
+                        fileKey={props.fileKey}
+                        editing={props.editing}
+                      />
+                    )}
                   </Show>
                   <Show when={workbook().truncated}>
                     <p class="file-preview-spreadsheet-note">

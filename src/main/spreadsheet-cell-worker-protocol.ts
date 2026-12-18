@@ -1,5 +1,6 @@
 import type {
   SpreadsheetCellValue,
+  SpreadsheetPreviewCellInput,
   SpreadsheetPreviewSession,
   SpreadsheetViewportFrame,
   SpreadsheetViewportInput,
@@ -21,6 +22,7 @@ export type SpreadsheetWorkerJob =
   | { kind: "preview-open"; bytes: Uint8Array }
   | ({ kind: "preview-render" } & SpreadsheetViewportInput)
   | { kind: "preview-media"; handleId: string; assetId: string }
+  | ({ kind: "preview-cell" } & SpreadsheetPreviewCellInput)
   | { kind: "preview-close"; handleId: string };
 
 export type SpreadsheetWorkerRequest = SpreadsheetWorkerJob & { id: number };

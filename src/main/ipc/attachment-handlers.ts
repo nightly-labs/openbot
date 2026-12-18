@@ -64,6 +64,7 @@ import {
   openSpreadsheetPreview,
   readSpreadsheetCell,
   readSpreadsheetMedia,
+  readSpreadsheetPreviewCell,
   renderSpreadsheetViewport,
 } from "../spreadsheet-cell-editor";
 import {
@@ -84,6 +85,7 @@ import {
   parseSpreadsheetCell,
   parseSpreadsheetMediaInput,
   parseSpreadsheetPreviewBytes,
+  parseSpreadsheetPreviewCellInput,
   parseSpreadsheetPreviewHandle,
   parseSpreadsheetViewportInput,
 } from "./agent-inputs";
@@ -405,6 +407,9 @@ export function attachmentIpcHandlers({
       ),
       readSpreadsheetMedia: payloadHandler(parseSpreadsheetMediaInput, (input) =>
         readSpreadsheetMedia(input.handleId, input.assetId),
+      ),
+      readSpreadsheetPreviewCell: payloadHandler(parseSpreadsheetPreviewCellInput, (input) =>
+        readSpreadsheetPreviewCell(input),
       ),
       closeSpreadsheetPreview: payloadHandler(parseSpreadsheetPreviewHandle, (handleId) =>
         closeSpreadsheetPreview(handleId),

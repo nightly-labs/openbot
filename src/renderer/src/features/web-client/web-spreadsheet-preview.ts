@@ -1,7 +1,9 @@
 import type { WorkbookHandle } from "@betteroffice/xlsx";
 import {
   SPREADSHEET_PREVIEW_LIMITS,
+  type SpreadsheetCellValue,
   type SpreadsheetMediaInput,
+  type SpreadsheetPreviewCellInput,
   type SpreadsheetPreviewSession,
   type SpreadsheetViewportFrame,
   type SpreadsheetViewportInput,
@@ -75,6 +77,21 @@ export async function readWebSpreadsheetMedia(input: SpreadsheetMediaInput): Pro
   if (!workbook) return null;
   try {
     return workbook.mediaBytes(input.assetId);
+  } catch {
+    return null;
+  }
+}
+
+export async function readWebSpreadsheetPreviewCell(
+  input: SpreadsheetPreviewCellInput,
+): Promise<SpreadsheetCellValue | null> {
+  const workbook = handles.get(input.handleId);
+  if (!workbook) return null;
+  try {
+    const count = workbook.sheetCount();
+    if (input.sheetIndex < 0 || input.sheetIndex >= count) return null;
+    const cell = workbook.cell(input.sheetIndex, input.row, input.column);
+    return { input: cell.input, formula: cell.isFormula };
   } catch {
     return null;
   }
