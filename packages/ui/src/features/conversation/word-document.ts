@@ -89,11 +89,11 @@ const MEDIA_MIME_TYPES: Record<string, string> = {
   bmp: "image/bmp",
 };
 
-export type WordTextAlign = "left" | "center" | "right" | "justify";
+type WordTextAlign = "left" | "center" | "right" | "justify";
 export type WordListMarker = "disc" | "decimal" | "lower-alpha" | "upper-alpha" | "lower-roman" | "upper-roman";
-export type WordVerticalAlign = "top" | "middle" | "bottom";
+type WordVerticalAlign = "top" | "middle" | "bottom";
 
-export interface WordImage {
+interface WordImage {
   id: string;
   bytes: Uint8Array;
   mimeType: string;

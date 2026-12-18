@@ -31,13 +31,13 @@ export interface SpreadsheetCanvasHandle {
 
 export type OpenSpreadsheetCanvas = (bytes: Uint8Array) => Promise<SpreadsheetCanvasHandle>;
 
-export interface SpreadsheetCanvasCellRef {
+interface SpreadsheetCanvasCellRef {
   sheet: string;
   row: number;
   column: number;
 }
 
-export interface SpreadsheetCanvasEditing {
+interface SpreadsheetCanvasEditing {
   read: (cell: SpreadsheetCanvasCellRef) => Promise<SpreadsheetCellValue>;
   save: (cell: SpreadsheetCanvasCellRef, input: string) => Promise<void>;
 }
