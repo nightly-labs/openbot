@@ -167,8 +167,14 @@ export function appCategories(apps: readonly MarketplaceApp[]): { category: Skil
   })).filter((group) => group.apps.length > 0);
 }
 
+const isOwnedApp = (app: MarketplaceApp) => app.status === "connected" || app.status === "attention";
+
 export function ownedApps(apps: readonly MarketplaceApp[]): MarketplaceApp[] {
-  return apps.filter((app) => app.status === "connected" || app.status === "attention");
+  return apps.filter(isOwnedApp);
+}
+
+export function availableApps(apps: readonly MarketplaceApp[]): MarketplaceApp[] {
+  return apps.filter((app) => !isOwnedApp(app));
 }
 
 export function createDetail<T>(load: () => Promise<T | undefined>) {

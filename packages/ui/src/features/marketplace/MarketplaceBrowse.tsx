@@ -11,10 +11,12 @@ import { CATEGORY_LABELS } from "./marketplace-listing";
 import type { MarketplaceApp } from "./marketplace-model";
 import {
   appCategories,
+  availableApps,
   MARKETPLACE_TABS,
   type MarketplaceScope,
   type MarketplaceTab,
   matchesApp,
+  ownedApps,
 } from "./marketplace-view";
 
 const APP_GROUP_LIMIT = 6;
@@ -130,6 +132,12 @@ function AppRows(props: { scope: MarketplaceScope; apps: readonly MarketplaceApp
 
 function AppList(props: { scope: MarketplaceScope; lists: BrowseLists }) {
   const { t } = useText();
+  const mine = () => ownedApps(props.lists.apps());
+  const groups = () =>
+    appCategories(props.lists.apps()).flatMap((group) => {
+      const preview = availableApps(group.apps).slice(0, APP_GROUP_LIMIT);
+      return preview.length > 0 ? [{ ...group, preview }] : [];
+    });
   return (
     <Show
       when={props.lists.apps().length > 0}
@@ -143,7 +151,19 @@ function AppList(props: { scope: MarketplaceScope; lists: BrowseLists }) {
         />
       }
     >
-      <For each={appCategories(props.lists.apps())} keyed={(group) => group.category}>
+      <Show when={mine().length > 0}>
+        <section class="marketplace-app-group" aria-labelledby="marketplace-apps-yours">
+          <GroupHead
+            id="marketplace-apps-yours"
+            label={t("marketplace.app.yourApps")}
+            count={mine().length}
+            more={false}
+            onSeeAll={() => undefined}
+          />
+          <AppRows scope={props.scope} apps={mine()} />
+        </section>
+      </Show>
+      <For each={groups()} keyed={(group) => group.category}>
         {(group) => (
           <section
             class="marketplace-app-group"
@@ -154,10 +174,10 @@ function AppList(props: { scope: MarketplaceScope; lists: BrowseLists }) {
               id={`marketplace-apps-${group().category}`}
               label={t(CATEGORY_LABELS[group().category])}
               count={group().apps.length}
-              more={group().apps.length > APP_GROUP_LIMIT}
+              more={group().apps.length > group().preview.length}
               onSeeAll={() => props.scope.nav.go({ kind: "appGroup", category: group().category })}
             />
-            <AppRows scope={props.scope} apps={group().apps.slice(0, APP_GROUP_LIMIT)} />
+            <AppRows scope={props.scope} apps={group().preview} />
           </section>
         )}
       </For>
