@@ -375,7 +375,7 @@ export class ProviderHistoryStore {
       db.prepare(
         `UPDATE provider_history_staging
          SET imported = 1
-         WHERE session_id = ? AND turn_id = ? AND item_index <= ?`,
+         WHERE session_id = ? AND turn_id = ? AND item_index <= ? AND imported = 0`,
       ).run(sessionId, turnId, throughItemIndex);
     });
   }
@@ -385,10 +385,9 @@ export class ProviderHistoryStore {
       db.prepare(
         "UPDATE provider_history_turns SET imported = 1, updated_at = ? WHERE session_id = ? AND turn_id = ?",
       ).run(new Date().toISOString(), sessionId, turnId);
-      db.prepare("UPDATE provider_history_staging SET imported = 1 WHERE session_id = ? AND turn_id = ?").run(
-        sessionId,
-        turnId,
-      );
+      db.prepare(
+        "UPDATE provider_history_staging SET imported = 1 WHERE session_id = ? AND turn_id = ? AND imported = 0",
+      ).run(sessionId, turnId);
     });
   }
 
