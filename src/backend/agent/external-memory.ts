@@ -55,7 +55,7 @@ const EXTERNAL_MEMORY_TOOLS: Readonly<
 
 const EXTERNAL_MEMORY_SUPPORTED_TOOLS: ReadonlySet<string> = new Set(["remember", "search_memories"]);
 
-export type ExternalMemoryServers = Pick<AgentMcpServers, "list" | "signIns" | "redact" | "callTool">;
+type ExternalMemoryServers = Pick<AgentMcpServers, "list" | "signIns" | "redact" | "callTool">;
 
 export interface ExternalMemoryRequest {
   params: DynamicToolCallParams;

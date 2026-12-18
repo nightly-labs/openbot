@@ -339,6 +339,24 @@ export function AgentMemorySourceRows(props: {
     }
     return current?.signedIn ? t("agentSettings.memorySource.signedIn") : t("agentSettings.memorySource.signIn");
   };
+  const secondRowIcon = () =>
+    account()?.selfHosted ? <Server aria-hidden="true" /> : <UserRound aria-hidden="true" />;
+  const secondRowLabel = (current: AgentMemoryApp) =>
+    t(account()?.selfHosted ? "agentSettings.memorySource.server" : "agentSettings.memorySource.account", {
+      name: AGENT_MEMORY_APP_NAMES[current],
+    });
+  const confirmLabel = () =>
+    t(localMode() ? "agentSettings.memorySource.connect" : "agentSettings.memorySource.signIn");
+  const pendingLabel = () =>
+    t(localMode() ? "agentSettings.memorySource.connecting" : "agentSettings.memorySource.signingIn");
+  const initialFocus = () => (localMode() ? ("field" as const) : ("confirm" as const));
+  const signInError = () => (state.signingIn !== null ? (state.error ?? undefined) : undefined);
+  const apiKeyPlaceholder = () =>
+    t(
+      savedKeyMatchesUrl() && !state.removeApiKey
+        ? "agentSettings.memorySource.apiKeySavedPlaceholder"
+        : "agentSettings.memorySource.apiKeyPlaceholder",
+    );
   return (
     <>
       <Select<AgentMemoryChoice>
@@ -367,11 +385,8 @@ export function AgentMemorySourceRows(props: {
       <Show when={app()}>
         {(current) => (
           <SettingsLinkRow
-            icon={account()?.selfHosted ? <Server aria-hidden="true" /> : <UserRound aria-hidden="true" />}
-            label={t(
-              account()?.selfHosted ? "agentSettings.memorySource.server" : "agentSettings.memorySource.account",
-              { name: AGENT_MEMORY_APP_NAMES[current()] },
-            )}
+            icon={secondRowIcon()}
+            label={secondRowLabel(current())}
             value={secondRowValue()}
             onClick={() => openConnectDialog(current())}
           />
@@ -401,11 +416,11 @@ export function AgentMemorySourceRows(props: {
         tone="default"
         title={signInTitle()}
         description={signInDescription()}
-        confirmLabel={t(localMode() ? "agentSettings.memorySource.connect" : "agentSettings.memorySource.signIn")}
-        pendingLabel={t(localMode() ? "agentSettings.memorySource.connecting" : "agentSettings.memorySource.signingIn")}
-        initialFocus={localMode() ? "field" : "confirm"}
+        confirmLabel={confirmLabel()}
+        pendingLabel={pendingLabel()}
+        initialFocus={initialFocus()}
         dismissWhilePending
-        error={state.signingIn !== null ? (state.error ?? undefined) : undefined}
+        error={signInError()}
         onCancel={cancelSignIn}
         onConfirm={signIn}
       >
@@ -453,11 +468,7 @@ export function AgentMemorySourceRows(props: {
               <Input
                 type="password"
                 value={state.apiKey}
-                placeholder={t(
-                  savedKeyMatchesUrl() && !state.removeApiKey
-                    ? "agentSettings.memorySource.apiKeySavedPlaceholder"
-                    : "agentSettings.memorySource.apiKeyPlaceholder",
-                )}
+                placeholder={apiKeyPlaceholder()}
                 autocomplete="off"
                 spellcheck={false}
                 disabled={state.busy}
