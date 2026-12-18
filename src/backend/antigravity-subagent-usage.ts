@@ -15,12 +15,11 @@ export interface AntigravitySubagentUsage {
   conversationId: string;
   model: string;
   tokens: UsageTokens;
-  baseline: boolean;
+  modifiedAt: number | null;
 }
 
 interface ChildSummary {
   id: string;
-  parent: string;
   modifiedAt: string;
   finished: boolean;
 }
@@ -110,36 +109,27 @@ function readOnly<A>(path: string, read: (database: DatabaseSync) => A): A {
   }
 }
 
+const DESCENDANTS = `WITH RECURSIVE tree(id, depth) AS (
+  SELECT conversation_id, 1 FROM conversation_summaries WHERE parent_conversation_id = ?
+  UNION
+  SELECT child.conversation_id, tree.depth + 1 FROM conversation_summaries AS child
+  JOIN tree ON child.parent_conversation_id = tree.id WHERE tree.depth < 8
+)
+SELECT DISTINCT summary.conversation_id, summary.last_modified_time, summary.status, summary.not_fully_idle, summary.killed
+FROM conversation_summaries AS summary JOIN tree ON summary.conversation_id = tree.id
+LIMIT ${MAX_CHILDREN}`;
+
 function descendants(root: string, sessionId: string): ChildSummary[] {
   const summaries = join(root, "conversation_summaries.db");
   if (!existsSync(summaries)) return [];
-  const rows = readOnly(summaries, (database) =>
-    database
-      .prepare(
-        "SELECT conversation_id, parent_conversation_id, last_modified_time, status, not_fully_idle, killed FROM conversation_summaries WHERE parent_conversation_id != ''",
-      )
-      .all(),
-  );
-  const children = rows.flatMap((row): ChildSummary[] => {
+  const rows = readOnly(summaries, (database) => database.prepare(DESCENDANTS).all(sessionId));
+  return rows.flatMap((row): ChildSummary[] => {
     const id = row.conversation_id;
-    const parent = row.parent_conversation_id;
     const modifiedAt = row.last_modified_time;
-    if (typeof id !== "string" || typeof parent !== "string" || typeof modifiedAt !== "string") return [];
+    if (typeof id !== "string" || typeof modifiedAt !== "string" || !CONVERSATION_ID.test(id)) return [];
     const finished = (row.status === IDLE_STATUS && !row.not_fully_idle) || Boolean(row.killed);
-    return CONVERSATION_ID.test(id) ? [{ id, parent, modifiedAt, finished }] : [];
+    return [{ id, modifiedAt, finished }];
   });
-  const found: ChildSummary[] = [];
-  const parents = new Set([sessionId]);
-  for (let added = true; added && found.length < MAX_CHILDREN; ) {
-    added = false;
-    for (const child of children)
-      if (parents.has(child.parent) && !parents.has(child.id) && found.length < MAX_CHILDREN) {
-        parents.add(child.id);
-        found.push(child);
-        added = true;
-      }
-  }
-  return found;
 }
 
 function childUsage(path: string): Map<string, UsageTokens> {
@@ -170,11 +160,7 @@ function childUsage(path: string): Map<string, UsageTokens> {
   return byModel;
 }
 
-export function readAntigravitySubagentUsage(
-  root: string,
-  sessionId: string,
-  startedAt: number,
-): AntigravitySubagentUsage[] {
+export function readAntigravitySubagentUsage(root: string, sessionId: string): AntigravitySubagentUsage[] {
   if (!CONVERSATION_ID.test(sessionId)) return [];
   let children: ChildSummary[];
   try {
@@ -186,12 +172,12 @@ export function readAntigravitySubagentUsage(
   return children.flatMap((child) => {
     const seenKey = `${root}\n${child.id}`;
     if (!child.finished || recordedChildren.get(seenKey) === child.modifiedAt) return [];
+    recordedChildren.set(seenKey, child.modifiedAt);
     try {
       const usage = childUsage(join(root, "conversations", `${child.id}.db`));
-      recordedChildren.set(seenKey, child.modifiedAt);
-      const modifiedAt = Date.parse(child.modifiedAt);
-      const baseline = !Number.isFinite(modifiedAt) || modifiedAt < startedAt;
-      return [...usage].map(([model, tokens]) => ({ conversationId: child.id, model, tokens, baseline }));
+      const parsed = Date.parse(child.modifiedAt);
+      const modifiedAt = Number.isFinite(parsed) ? parsed : null;
+      return [...usage].map(([model, tokens]) => ({ conversationId: child.id, model, tokens, modifiedAt }));
     } catch (error) {
       logger.warn("Antigravity subagent usage could not be read.", { error });
       return [];

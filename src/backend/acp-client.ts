@@ -776,7 +776,6 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   readonly #subagentThreads = new Map<string, string>();
   readonly #openCodeLaunches: OpenCodeLaunches = new Map();
   readonly #selfWakes = new WeakMap<AcpThread, { left: number; until: number; commands: string }>();
-  readonly #startedAt = Date.now();
 
   constructor(
     cli: AgentCliInfo,
@@ -3445,7 +3444,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   #reportPromptUsage(thread: AcpThread, turn: AcpTurn, response: PromptResponse): void {
     const usage = this.#flavor.promptUsage ? this.#flavor.promptUsage(response) : response.usage;
     if (!usage) return;
-    const subagentUsage = this.#flavor.subagentUsage?.(this.options.argv, thread.id, this.#startedAt) ?? [];
+    const subagentUsage = this.#flavor.subagentUsage?.(this.options.argv, thread.id) ?? [];
     this.emit("notification", {
       method: "openbot/usage",
       params: {

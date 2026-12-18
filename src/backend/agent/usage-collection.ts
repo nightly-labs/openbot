@@ -24,6 +24,7 @@ export function collectProviderUsage(
   if (method === "turn/started") {
     const turnId = getString(getRecord(params, "turn"), "id");
     if (turnId) usage.startTurn(agent.id, session.id, turnId, session.provider, agent.model);
+    if (session.provider === "antigravity") usage.antigravitySubagentUsageSince();
     return;
   }
   if (method === "model/rerouted") {
@@ -184,6 +185,8 @@ function recordAntigravitySubagents(
   params: unknown,
 ): void {
   const entries = isDynamicRecord(params) && Array.isArray(params.subagentUsage) ? params.subagentUsage : [];
+  if (entries.length === 0) return;
+  const since = Date.parse(usage.antigravitySubagentUsageSince());
   for (const entry of entries) {
     const conversationId = getString(entry, "conversationId");
     const model = getString(entry, "model");
@@ -196,7 +199,7 @@ function recordAntigravitySubagents(
       provider: "antigravity",
       model,
       counterId: `antigravity:subagent:${conversationId}:${model}`,
-      baseline: isDynamicRecord(entry) && entry.baseline === true,
+      baseline: !(isDynamicRecord(entry) && typeof entry.modifiedAt === "number" && entry.modifiedAt >= since),
       skipEmpty: true,
       tokens: {
         uncachedInput: count(tokens.uncachedInput),

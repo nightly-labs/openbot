@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -21,6 +21,7 @@ const appData = join(geminiHome, "antigravity-acp");
 process.env.HOME = home;
 process.env.GEMINI_HOME = geminiHome;
 process.env.OPENBOT_ANTIGRAVITY_PATH = fakeAgy;
+process.env.FAKE_AGY_PIDS = join(root, "agy-pids.txt");
 mkdirSync(home, { recursive: true });
 
 const sendRequest = globalThis.fetch;
@@ -49,6 +50,7 @@ if (process.argv[2] === "--version") {
 }
 if (process.argv[2] === "-p") process.exit(0);
 const { randomUUID } = require("node:crypto");
+require("node:fs").appendFileSync(process.env.FAKE_AGY_PIDS, process.pid + String.fromCharCode(10));
 const NL = String.fromCharCode(10);
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
 const MODEL = "gemini-3-pro";
@@ -384,6 +386,28 @@ try {
     "the child that ended late counts once, and the children already counted do not count again",
   );
   third.passed = true;
+
+  const startedPids = () => readFileSync(join(root, "agy-pids.txt"), "utf8").split("\n").filter(Boolean).map(Number);
+  const pidsBefore = startedPids();
+  const whileClosed = { id: randomUUID(), parent: session, modifiedAt: agyTime(new Date()), running: false };
+  writeChildren([{ ...whileClosed, generations: [generation(flash, call("call-7", 400, 0, 20, 0), [])] }]);
+  for (const pid of pidsBefore) {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {}
+  }
+  await waitFor("Antigravity to start again", () => startedPids().length > pidsBefore.length);
+  await waitFor("the provider to be ready again", () => agents.getStatus().phase === "ready");
+  const fourth = await turn("turn after a child ended while Antigravity restarted", agent.id, threadId, 3, true);
+  assert.deepEqual(
+    fourth.records.map(({ model, tokens }) => ({ model, tokens })),
+    [
+      { model: "gemini-3-pro", tokens: tokens(MAIN.input, MAIN.cached, MAIN.output) },
+      { model: "gemini-3.8-flash-high", tokens: tokens(400, 0, 20) },
+    ],
+    "a child that ended before Antigravity started again still counts, and the others do not count again",
+  );
+  fourth.passed = true;
 
   report.orchestratorCost = estimateUsageCost(
     "antigravity",

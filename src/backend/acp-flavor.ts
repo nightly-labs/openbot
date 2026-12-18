@@ -132,7 +132,7 @@ export interface AcpFlavor {
   closeKeepsSession?: true;
   probeCloseDelayMs?: number;
   sessionFiles?(argv: readonly string[], sessionId: string): readonly string[];
-  subagentUsage?(argv: readonly string[], sessionId: string, startedAt: number): readonly DynamicRecord[];
+  subagentUsage?(argv: readonly string[], sessionId: string): readonly DynamicRecord[];
   effortCategories?: readonly string[];
   promptMediaBase64Bytes?: number;
   modelHearsAudio?(modelId: string): boolean;

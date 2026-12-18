@@ -441,11 +441,11 @@ function antigravitySessionFiles(argv: readonly string[], sessionId: string): st
   ];
 }
 
-function antigravitySubagentUsage(argv: readonly string[], sessionId: string, startedAt: number): DynamicRecord[] {
+function antigravitySubagentUsage(argv: readonly string[], sessionId: string): DynamicRecord[] {
   const home = flagValue(argv, GEMINI_DIR_FLAG);
   const appData = flagValue(argv, APP_DATA_DIR_FLAG);
   if (!home || !appData) return [];
-  return readAntigravitySubagentUsage(join(home, appData), sessionId, startedAt).map((usage) => ({ ...usage }));
+  return readAntigravitySubagentUsage(join(home, appData), sessionId).map((usage) => ({ ...usage }));
 }
 
 export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
