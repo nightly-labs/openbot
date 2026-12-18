@@ -28,6 +28,7 @@ import { AGENT_IMPORT_CAPABILITY } from "./agent-import-v1";
 import { AGENT_IMPORT_V2_CAPABILITY } from "./agent-import-v2";
 import { AGENT_INSTALL_CAPABILITY } from "./agent-install-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "./agent-instructions-v1";
+import { AGENT_MEET_MODEL_CAPABILITY } from "./agent-meet-model-v1";
 import { AGENT_MEMORIES_CAPABILITY } from "./agent-memories-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "./agent-memory-limit-v1";
 import { AGENT_MEMORY_SOURCE_CAPABILITY } from "./agent-memory-source-v1";
@@ -273,6 +274,7 @@ import { REMOTE_CHAT_CONTENT_CAPABILITY } from "./remote-chat-content-v1";
 import { teamRoutePathname } from "./route-pathname";
 import { ROUTINE_CALENDAR_CAPABILITY } from "./routine-calendar-v1";
 import { ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY } from "./routine-calendar-workflows-v1";
+import { ROUTINE_CARDS_CAPABILITY } from "./routine-cards-v1";
 import { ROUTINE_CHECK_SCRIPTS_CAPABILITY } from "./routine-check-scripts-v1";
 import { ROUTINE_FLOW_STOP_CAPABILITY } from "./routine-flow-stop-v1";
 import { ROUTINE_FLOWS_CAPABILITY } from "./routine-flows-v1";
@@ -417,6 +419,8 @@ export const MCP_ACCOUNTS_CAPABILITY = "mcp-accounts-v1";
 export const MCP_MEMBER_ACCESS_CAPABILITY = "mcp-member-access-v1";
 export const TEAM_MEMBER_LEAVE_CAPABILITY = "member-leave-v1";
 export const TEAM_QUEUE_WINDOW_CAPABILITY = "queue-window-v1";
+export const AGENT_MEET_CAPABILITY = "agent-meet-v1";
+export const AGENT_MEET_RECOVERY_CAPABILITY = "agent-meet-recovery-v1";
 export {
   ACP_REGISTRY_CAPABILITY,
   AGENT_ACCESS_CAPABILITY,
@@ -595,6 +599,7 @@ export {
   QUIET_TURN_CAPABILITY,
   ROUTINE_CALENDAR_CAPABILITY,
   ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY,
+  ROUTINE_CARDS_CAPABILITY,
   ROUTINE_CHECK_SCRIPTS_CAPABILITY,
   ROUTINE_FLOW_STOP_CAPABILITY,
   ROUTINE_FLOWS_CAPABILITY,
@@ -1143,6 +1148,10 @@ const TEAM_CAPABILITY_REGISTRY = [
   [FOLLOW_UPS_CAPABILITY, V10],
   [GITHUB_ACCOUNTS_CAPABILITY, V10],
   [SIGN_IN_RELAY_RETURN_CAPABILITY, V10],
+  [ROUTINE_CARDS_CAPABILITY, V10],
+  [AGENT_MEET_CAPABILITY, V10],
+  [AGENT_MEET_RECOVERY_CAPABILITY, V10],
+  [AGENT_MEET_MODEL_CAPABILITY, V10],
   [SPREADSHEET_CELLS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 

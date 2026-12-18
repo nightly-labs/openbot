@@ -9,6 +9,7 @@ import {
 import { ItemDescription, ItemGroup, SettingsSection } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, Show, untrack } from "solid-js";
+import type { MeetModelCall } from "../settings/MeetModelSetting";
 import {
   type ModelChoice,
   type ModelDownload,
@@ -21,6 +22,7 @@ import { listenModel } from "../settings/voice-model-catalog";
 export type HostVoiceModelCalls = Pick<HostAdminDesktopApi, "getVoiceModel" | "changeVoiceModel">;
 
 export interface ServerVoiceModelOptions {
+  meetModelSettings?: MeetModelCall | undefined;
   calls?: HostVoiceModelCalls;
 }
 

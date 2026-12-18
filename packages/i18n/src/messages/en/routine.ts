@@ -126,6 +126,12 @@ export const messages = defineMessages("routine", {
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Could not load the webhook requests.",
 
+  "routine.card.running": { one: "Running {count} routine", other: "Running {count} routines" },
+  "routine.card.ran": { one: "Ran {count} routine", other: "Ran {count} routines" },
+  "routine.card.settings": "Routine settings",
+  "routine.card.stopped": { one: "{count} stopped", other: "{count} stopped" },
+  "routine.card.progressLabel": "Routines finished",
+  "routine.card.actions": "More actions for {name}",
   "routine.runStatus.queued": "Queued",
   "routine.runStatus.running": "Running",
   "routine.runStatus.needsAttention": "Needs attention",
@@ -372,6 +378,7 @@ export const messages = defineMessages("routine", {
   "routine.settings.missedPolicy.skip": "Skip this run",
   "routine.settings.missedPolicy.runOnce": "Run once when OpenBot opens",
   "routine.settings.runInThread": "Run in a separate thread",
+  "routine.settings.keepReportsInThread": "Keep reports in the routine thread",
   "routine.settings.runInSaveFailed": "The routine is saved, but its separate thread setting is not. Try again.",
   "routine.settings.checkScript.label": "Check script",
   "routine.settings.checkScript.help":

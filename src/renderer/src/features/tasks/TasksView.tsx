@@ -15,7 +15,7 @@ import type {
   ResponseStyle,
 } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
-import { plainTaskTitle, taskApproval } from "@openbot/team-client/agent-tasks";
+import { isAgentTaskListed, plainTaskTitle, taskApproval } from "@openbot/team-client/agent-tasks";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import type { AgentMessage, AgentProfile } from "@openbot/ui/data";
 import type { AgentTaskWait } from "@openbot/ui/features/conversation/AgentTasks";
@@ -45,6 +45,7 @@ import {
   Show,
   untrack,
 } from "solid-js";
+import { useShowAcpNotes } from "../../acp-notes-preference";
 import { actionToast } from "../../action-toast";
 import { useShowAgentSteps } from "../../agent-steps-preference";
 import { toAgentMessages } from "../../app-message-projection";
@@ -286,7 +287,7 @@ export function TasksView(props: TasksViewProps) {
   const agentOf = (id: string) => props.agents.find((agent) => agent.id === id);
 
   const tasks = createMemo<AgentTask[]>(() => {
-    const listed = props.agents.flatMap((agent) => state.snapshots[agent.id]?.tasks ?? []);
+    const listed = props.agents.flatMap((agent) => state.snapshots[agent.id]?.tasks.filter(isAgentTaskListed) ?? []);
     return state.pending ? [state.pending, ...listed] : listed;
   });
   const taskOf = (taskId: string) => tasks().find((task) => task.id === taskId);
@@ -725,9 +726,10 @@ export function TasksView(props: TasksViewProps) {
     });
     const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
     const streamHeld = createTurnStreamHold(() => hosted()?.activeTurnId);
+    const showAcpNotes = useShowAcpNotes();
     const shownMessages = createMemo(() =>
       props.responseStyle === "natural"
-        ? naturalThreadRows(messages, (owner() ?? props.agents[0])?.provider, streamHeld)
+        ? naturalThreadRows(messages, (owner() ?? props.agents[0])?.provider, streamHeld, showAcpNotes())
         : classicThreadRows(messages, (owner() ?? props.agents[0])?.provider),
     );
     const questionCard = createThreadQuestionCard({

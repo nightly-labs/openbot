@@ -16,7 +16,7 @@ import {
   revokedAccountRemoteSessions,
 } from "./auth-event-push";
 import { sha256 } from "./crypto";
-import { d1Wrote, primaryD1, replicaD1 } from "./observed-d1";
+import { clientReplicaD1, d1Wrote, primaryD1, replicaD1 } from "./observed-d1";
 import { RequestSessionOwners } from "./request-session-owners";
 import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
 import {
@@ -892,14 +892,22 @@ export class D1AuthRepository implements AuthRepository {
     function* (
       this: D1AuthRepository,
       userId: string,
+      reads: "primary" | "replica" = "primary",
     ): Effect.fn.Return<AnalyticsSetting | null, AuthStoreError, AuthDatabase> {
       const database = yield* AuthDatabase;
-      const row = yield* storeCall(() =>
-        database
-          .prepare("SELECT analytics_enabled, analytics_region_default FROM users WHERE id = ? AND deleted_at IS NULL")
-          .bind(userId)
-          .first<{ analytics_enabled: number | null; analytics_region_default: number | null }>(),
-      );
+      const select = (target: Pick<D1Database, "prepare">) =>
+        storeCall(() =>
+          target
+            .prepare(
+              "SELECT analytics_enabled, analytics_region_default FROM users WHERE id = ? AND deleted_at IS NULL",
+            )
+            .bind(userId)
+            .first<{ analytics_enabled: number | null; analytics_region_default: number | null }>(),
+        );
+      const row =
+        reads === "replica"
+          ? ((yield* select(clientReplicaD1(database) ?? replicaD1(database))) ?? (yield* select(database)))
+          : yield* select(database);
       if (!row) return null;
       return {
         enabled: row.analytics_enabled === null ? null : row.analytics_enabled === 1,

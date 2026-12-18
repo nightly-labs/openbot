@@ -104,7 +104,16 @@ function inputRequired(state: string): DynamicRecord {
 function toolAnswer(message: DynamicRecord): DynamicRecord {
   const call = params(message);
   const args = isDynamicRecord(call.arguments) ? call.arguments : {};
-  const needsApproval = ["delete_event", "delete_twice", "broken_event", "limited_event"].includes(String(call.name));
+  const needsApproval = [
+    "delete_event",
+    "delete_twice",
+    "broken_event",
+    "limited_event",
+    "refused_event",
+    "rejected_event",
+  ].includes(String(call.name));
+  if (call.name === "bad_values")
+    return { result: { isError: true, content: [{ type: "text", text: "Invalid values[0][0]: list_value" }] } };
   if (!needsApproval) return { result: { content: [{ type: "text", text: `listed ${String(args.eventId)}` }] } };
   if (meta(message)[PROTOCOL_META] !== STATELESS)
     return { result: { isError: true, content: [{ type: "text", text: LEGACY_REFUSAL }] } };
@@ -127,6 +136,10 @@ function toolAnswer(message: DynamicRecord): DynamicRecord {
     return { result: inputRequired(`${binding}#2`) };
   if (call.requestState !== `${binding}#1` && call.requestState !== `${binding}#2`)
     return { error: { code: -32602, message: "Invalid requestState." } };
+  if (call.name === "rejected_event")
+    return {
+      result: { resultType: "complete", isError: true, content: [{ type: "text", text: "Event is read-only" }] },
+    };
   return { result: { resultType: "complete", content: [{ type: "text", text: `deleted ${String(args.eventId)}` }] } };
 }
 
@@ -159,6 +172,12 @@ function startServer(): Promise<Server> {
     if (meta(message)[PROTOCOL_META] === STATELESS && (name === "broken_event" || name === "limited_event")) {
       response.writeHead(name === "broken_event" ? 500 : 429, { "content-type": "application/json" });
       response.end(JSON.stringify({ error: "refused" }));
+      return;
+    }
+    const rejected = name === "rejected_event" && isDynamicRecord(params(message).inputResponses);
+    if (rejected || name === "bad_values" || (name === "refused_event" && meta(message)[PROTOCOL_META] !== STATELESS)) {
+      response.writeHead(400, { "content-type": "application/json" });
+      response.end(JSON.stringify(answer));
       return;
     }
     if (isDynamicRecord(args) && args.stream === true) {
@@ -526,6 +545,38 @@ try {
     answers.push(async () => ({ action: "cancel", content: null }));
     const [answer] = await exchange("agent-codex", legacyCall(231, "delete_event"));
     assert.equal(text(answer), sourceText("error.backend.mcpApprovalClosed"));
+    return text(answer);
+  });
+
+  await step("Google's reason in an HTTP 400 answer reaches the agent", async () => {
+    const evidence: string[] = [];
+    for (const [agentId, call] of [
+      ["agent-antigravity", statelessCall(241, "bad_values")],
+      ["agent-codex", legacyCall(242, "bad_values")],
+    ] as const) {
+      const [answer] = await exchange(agentId, call);
+      assert.equal(answer?.id, call.id);
+      assert.equal(result(answer).isError, true, agentId);
+      assert.equal(text(answer), "Invalid values[0][0]: list_value", agentId);
+      evidence.push(`${agentId}: ${text(answer)}`);
+    }
+    return evidence.join(" | ");
+  });
+
+  await step("an approval refusal in an HTTP 400 answer shows the card and runs the action", async () => {
+    const askedBefore = asked.length;
+    const [answer] = await exchange("agent-antigravity", legacyCall(251, "refused_event"));
+    assert.equal(asked.length - askedBefore, 1);
+    assert.equal(asked.at(-1)?.agentId, "agent-antigravity");
+    assert.equal(text(answer), "deleted e-1");
+    return text(answer);
+  });
+
+  await step("Google's reason in an HTTP 400 answer to the approved call reaches the agent", async () => {
+    const [answer] = await exchange("agent-codex", legacyCall(261, "rejected_event"));
+    assert.equal(result(answer).isError, true);
+    assert.equal(text(answer), "Event is read-only");
+    assert.equal(Object.hasOwn(result(answer), "resultType"), false, "an older session gets no resultType");
     return text(answer);
   });
 } catch (error) {

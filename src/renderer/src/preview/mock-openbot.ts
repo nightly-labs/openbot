@@ -136,6 +136,7 @@ import {
   DEFAULT_REMOTE_SESSION_REUSE_PREFERENCE,
   DEFAULT_SKILL_LEARNING_MODE,
   DEFAULT_TRANSPARENT_WINDOW,
+  DEFAULT_VOICE_MODEL_ID,
   type DirectConversationSnapshot,
   type DirectMessageRealtimeEvent,
   type DirectTypingRealtimeEvent,
@@ -172,6 +173,7 @@ import {
   MESSAGE_PINS_LIMIT,
   MESSAGE_PINS_LIST_LIMIT,
   type MediaApprovalCreditsSetting,
+  type MeetModelId,
   type MemoryReviewPreference,
   type MessagePinner,
   nextBrowserProfileHue,
@@ -210,6 +212,8 @@ import {
   type Routine,
   type RoutineRun,
   type RoutineSchedule,
+  routineCardMessageId,
+  routineRunConversationEventItemType,
   type SendMessageInput,
   type ServerAuditEntry,
   type SetAgentAvatarInput,
@@ -597,6 +601,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let backgroundCompaction: BackgroundCompactionSetting = { ...DEFAULT_BACKGROUND_COMPACTION };
   let promptSuggestions: PromptSuggestionsSetting = { ...DEFAULT_PROMPT_SUGGESTIONS };
   let voiceAudioProviders: string[] = [];
+  let defaultMeetModel: MeetModelId = DEFAULT_VOICE_MODEL_ID;
+  const callModels = new Map<string, MeetModelId>();
   let mediaApprovalCredits: MediaApprovalCreditsSetting = { ...DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING };
   let googleAppsUsage: GoogleAppsUsage = clone(options.googleAppsUsage ?? previewGoogleAppsUsage());
   let contextCompactionSizes: ContextCompactionSizes = {
@@ -1098,10 +1104,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
 
   function taskList(agentId: string): AgentTasksSnapshot {
     const list = tasks.get(agentId) ?? [];
+    const open = list.filter((task) => !task.closedAt);
     const archived = list.filter((task) => task.closedAt).sort(newestTaskFirst);
     return {
       agentId,
-      tasks: clone([...list.filter((task) => !task.closedAt), ...archived].slice(0, INPUT_LIMITS.agentTasks)),
+      tasks: clone([...open, ...archived.slice(0, Math.max(0, INPUT_LIMITS.agentTasks - open.length))]),
       limit: agentTaskLimitOf(agentId),
     };
   }
@@ -1263,6 +1270,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       ...createTask(agentId, routine.name),
       origin: "agent",
       routineId: routine.id,
+      routineThreadOpened: false,
     };
     tasks.set(agentId, [task, ...listed]);
     emitTasks(agentId);
@@ -1641,6 +1649,18 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       onAction: () => () => undefined,
       setFrame: async () => undefined,
       onShown: () => () => undefined,
+    },
+    selectionSpeech: {
+      configure: async () => "unavailable",
+      popupReady: async () => undefined,
+      onPopup: () => () => undefined,
+      popupAction: async () => undefined,
+      onOpenSettings: () => () => undefined,
+      onControls: () => () => undefined,
+      publishLevel: async () => false,
+      speak: async () => null,
+      onReading: () => () => undefined,
+      finish: async () => undefined,
     },
     screenAsk: {
       configure: async () => "unavailable",
@@ -2615,6 +2635,16 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setNotificationDefaults: notificationRules.setNotificationDefaults,
       setNotificationException: notificationRules.setNotificationException,
       removeNotificationException: notificationRules.removeNotificationException,
+      meetModelSettings: async ({ callId, modelId }) => {
+        if (callId === null) defaultMeetModel = modelId ?? defaultMeetModel;
+        else callModels.set(callId, modelId ?? callModels.get(callId) ?? defaultMeetModel);
+        return {
+          modelId: (callId === null ? defaultMeetModel : callModels.get(callId)) ?? defaultMeetModel,
+          defaultModelId: defaultMeetModel,
+          serverModelName: null,
+          available: [DEFAULT_VOICE_MODEL_ID, "whisper-turbo", "groq-whisper-large-v3-turbo"],
+        };
+      },
       readAgentSessionSettings: async (agentId) => clone(previewSessionSettings(agentId)),
       setAgentSessionSetting: async ({ agentId, settingId, value }) => {
         const settings = previewSessionSettings(agentId);
@@ -3409,8 +3439,41 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         };
         routineRuns.set(routine.id, [run, ...(routineRuns.get(routine.id) ?? [])]);
         routineTask(input.agentId, routine);
+        updateSnapshot(input.agentId, (snapshot) => {
+          snapshot.messages.push({
+            id: routineCardMessageId(run.id),
+            author: "system",
+            source: "system",
+            status: "completed",
+            text: run.routineName,
+            itemType: "routine",
+            routine: { routineId: run.routineId, runId: run.id, name: run.routineName, scheduledFor: run.scheduledFor },
+            createdAt: now,
+          });
+        });
         emitAgentEvent({ type: "routines-changed", agentId: input.agentId });
         return clone(run);
+      },
+      stopRoutineRun: async ({ agentId, routineId, runId }) => {
+        const run = routineRuns.get(routineId)?.find((item) => item.id === runId && item.agentId === agentId);
+        if (!run || (run.status !== "queued" && run.status !== "running")) return;
+        run.status = "cancelled";
+        run.updatedAt = new Date().toISOString();
+        const task = tasks.get(agentId)?.find((item) => item.routineId === routineId);
+        const active = routineRuns
+          .get(routineId)
+          ?.some(
+            (other) => other.status === "running" || other.status === "queued" || other.status === "needs-attention",
+          );
+        if (task && !active && task.routineThreadOpened === false) {
+          Object.assign(task, { state: "closed", closedAt: run.updatedAt, updatedAt: run.updatedAt });
+          emitTasks(agentId);
+        }
+        updateSnapshot(agentId, (snapshot) => {
+          const message = snapshot.messages.find((item) => item.id === routineCardMessageId(runId));
+          if (message) message.itemType = routineRunConversationEventItemType("cancelled", routineId, runId);
+        });
+        emitAgentEvent({ type: "routines-changed", agentId });
       },
       listRoutineRuns: async (input) => clone((routineRuns.get(input.routineId) ?? []).slice(0, input.limit)),
       automationRunCommand: async (input) =>
@@ -3780,7 +3843,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       listTasks: async (agentId) => taskList(agentId),
       listArchivedTasks: async (input) => archivedTaskPage(input),
       readTask: async (input) => {
-        const conversation = taskConversation(findTask(input.agentId, input.taskId));
+        const task = findTask(input.agentId, input.taskId);
+        const conversation = taskConversation(task);
+        if (input.openingChat && task.routineId && !task.routineThreadOpened) {
+          task.routineThreadOpened = true;
+          emitTasks(input.agentId);
+        }
         return clone({ ...conversation, messages: conversation.messages.slice(-100) });
       },
       readTaskPage: async (input) => {
@@ -3880,6 +3948,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       closeTask: async (input) => {
         const task = findTask(input.agentId, input.taskId);
+        delete task.liveMeeting;
         const now = new Date().toISOString();
         Object.assign(task, {
           state: "closed",

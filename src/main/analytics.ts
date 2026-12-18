@@ -41,14 +41,20 @@ import type { WorkflowRunEnd } from "../backend/workflows/workflows";
 import { type AnalyticsOperationFailure, analyticsIO, analyticsSync } from "./analytics-effects";
 import { PROVIDER_AUTH_KINDS, type ProviderAuthKind } from "./analytics-provider-auth";
 import type { WebhookDeliveryReport } from "./host-events-service";
-import { isProfileFrame, isProfileStack } from "./main-loop-profile";
+import {
+  isProfileFrame,
+  isProfileStack,
+  isRendererProfileFrame,
+  isRendererProfileStack,
+  type MainLoopProfileSummary,
+} from "./main-loop-profile";
 import {
   isSignalHomeName,
   REMOTE_CONNECT_PHASES,
   type RemoteConnectPhase,
   type RemoteConnectSummary,
 } from "./remote-connect-trace";
-import type { MainLoopStallProfile } from "./resource-monitor";
+import type { MainLoopStallProfile, RendererStallProfile } from "./resource-monitor";
 import { localDay, RESOURCE_ENUMS, RESOURCE_PROPERTY_NAMES, type ResourceProperties } from "./resource-summary";
 import { UNCLEAN_EXIT_ENUMS, type UncleanExitProperties } from "./run-marker";
 import { SERVICE_STEP_PROPERTY_NAMES, SERVICE_STEPS, START_KINDS, type StartupProperties } from "./startup-timing";
@@ -260,6 +266,7 @@ type HostEventName =
   | "system_startup"
   | "system_unclean_exit"
   | "system_main_loop_profile"
+  | "system_renderer_profile"
   | "system_remote_connect"
   | "system_telemetry_disabled"
   | "hosted_site_action";
@@ -335,6 +342,11 @@ const AGENT_PROPERTY_NAMES = ["provider", "model", "reasoning_effort", "agent_so
 type ProfileTopIndex = 1 | 2 | 3 | 4 | 5;
 type ProfileTopPropertyName = `top_${ProfileTopIndex}_${"frame" | "self_pct" | "stack"}`;
 const PROFILE_TOP_INDEXES = [1, 2, 3, 4, 5] as const satisfies readonly ProfileTopIndex[];
+const PROFILE_TOP_PROPERTY_NAMES = PROFILE_TOP_INDEXES.flatMap((index): ProfileTopPropertyName[] => [
+  `top_${index}_frame`,
+  `top_${index}_self_pct`,
+  `top_${index}_stack`,
+]);
 const MAIN_LOOP_PROFILE_PROPERTY_NAMES = [
   "stall_ms",
   "phase",
@@ -342,13 +354,18 @@ const MAIN_LOOP_PROFILE_PROPERTY_NAMES = [
   "host_kind",
   "profiled_ms",
   "busy_pct",
-  ...PROFILE_TOP_INDEXES.flatMap((index): ProfileTopPropertyName[] => [
-    `top_${index}_frame`,
-    `top_${index}_self_pct`,
-    `top_${index}_stack`,
-  ]),
+  ...PROFILE_TOP_PROPERTY_NAMES,
+] as const;
+const RENDERER_PROFILE_PROPERTY_NAMES = [
+  "long_tasks",
+  "main_window",
+  "host_kind",
+  "profiled_ms",
+  "busy_pct",
+  ...PROFILE_TOP_PROPERTY_NAMES,
 ] as const;
 const MAX_PROFILE_MS = 60 * 60_000;
+const MAX_RENDERER_PROFILE_LONG_TASKS = 10_000;
 
 const HOST_ALLOWLIST = {
   system_turn_started: [...AGENT_PROPERTY_NAMES, "origin"],
@@ -484,6 +501,7 @@ const HOST_ALLOWLIST = {
     "host_kind",
   ],
   system_main_loop_profile: MAIN_LOOP_PROFILE_PROPERTY_NAMES,
+  system_renderer_profile: RENDERER_PROFILE_PROPERTY_NAMES,
   system_remote_connect: [
     "outcome",
     "connection",
@@ -762,14 +780,21 @@ export class HostAnalytics {
       profiled_ms: Math.min(profile.profiledMs, MAX_PROFILE_MS),
       busy_pct: profile.busyPct,
     };
-    for (const index of PROFILE_TOP_INDEXES) {
-      const entry = profile.top[index - 1];
-      if (!entry) break;
-      properties[`top_${index}_frame`] = entry.frame;
-      properties[`top_${index}_self_pct`] = entry.selfPct;
-      properties[`top_${index}_stack`] = entry.stack;
-    }
+    addProfileTop(properties, profile.top);
     this.#track("system_main_loop_profile", properties);
+  }
+
+  handleRendererProfile(profile: RendererStallProfile): void {
+    if (this.#closed) return;
+    const properties: HostProperties = {
+      long_tasks: Math.min(profile.longTasks, MAX_RENDERER_PROFILE_LONG_TASKS),
+      main_window: profile.mainWindow,
+      host_kind: profile.hostKind,
+      profiled_ms: Math.min(profile.profiledMs, MAX_PROFILE_MS),
+      busy_pct: profile.busyPct,
+    };
+    addProfileTop(properties, profile.top);
+    this.#track("system_renderer_profile", properties);
   }
 
   handleRemoteConnect(summary: RemoteConnectSummary): void {
@@ -1498,6 +1523,15 @@ function sanitizeHostProperty(name: HostEventName, key: string, value: unknown):
     if (key.endsWith("_stack")) return isProfileStack(value) ? value : undefined;
     return isNumber(value) && value >= 0 && value <= 100 ? value : undefined;
   }
+  if (name === "system_renderer_profile") {
+    if (key === "host_kind") return isOneOf(RESOURCE_ENUMS.host_kind, value) ? value : undefined;
+    if (key === "main_window") return isBoolean(value) ? value : undefined;
+    if (key === "long_tasks") return boundedCount(value, MAX_RENDERER_PROFILE_LONG_TASKS);
+    if (key === "profiled_ms") return boundedCount(value, MAX_PROFILE_MS);
+    if (key.endsWith("_frame")) return isRendererProfileFrame(value) ? value : undefined;
+    if (key.endsWith("_stack")) return isRendererProfileStack(value) ? value : undefined;
+    return isNumber(value) && value >= 0 && value <= 100 ? value : undefined;
+  }
   if (name === "system_unclean_exit") {
     if (key === "phase" || key === "uptime_class" || key === "host_kind") {
       const allowed: readonly string[] = UNCLEAN_EXIT_ENUMS[key];
@@ -1663,6 +1697,16 @@ function isHomeNetwork(domain: string): boolean {
 
 function optionalProperty(property: HostPropertyName, value: HostPropertyValue | null): HostProperties {
   return value === null ? {} : { [property]: value };
+}
+
+function addProfileTop(properties: HostProperties, top: MainLoopProfileSummary["top"]): void {
+  for (const index of PROFILE_TOP_INDEXES) {
+    const entry = top[index - 1];
+    if (!entry) break;
+    properties[`top_${index}_frame`] = entry.frame;
+    properties[`top_${index}_self_pct`] = entry.selfPct;
+    properties[`top_${index}_stack`] = entry.stack;
+  }
 }
 
 function boundedCount(value: unknown, max: number): number | undefined {

@@ -7,8 +7,35 @@ import {
   decodeFollowUpStatusFromMain,
   decodeFollowUpsFromMain,
   decodeHostProviderAccountsFromMain,
+  decodeMeetModelSettingsFromMain,
   decodeQuitShortcutHint,
 } from "./agent-decoding";
+
+describe("Meet speech models at the desktop boundary", () => {
+  const local = "whisper-turbo";
+  const server = `voice-server-${"a".repeat(64)}`;
+  const settings = { modelId: server, defaultModelId: local, available: [local, server], serverModelName: "Speech" };
+  it("passes only model choices to the renderer", () => {
+    expect(decodeMeetModelSettingsFromMain({ ...settings, extra: "private" })).toEqual(settings);
+    const offline = { ...settings, available: [local], serverModelName: null };
+    expect(decodeMeetModelSettingsFromMain(offline)).toEqual(offline);
+  });
+  it("rejects malformed, duplicate or unlabelled models", () => {
+    for (const invalid of [
+      { modelId: "unknown" },
+      { defaultModelId: "voice-server-x" },
+      { available: null },
+      { available: [server, local, local] },
+      { available: [local, "invalid"] },
+      { available: [local] },
+      { serverModelName: null },
+      { serverModelName: " " },
+      { serverModelName: "a\nb" },
+      { serverModelName: "a".repeat(129) },
+    ])
+      expect(() => decodeMeetModelSettingsFromMain({ ...settings, ...invalid })).toThrow();
+  });
+});
 
 describe("follow-ups at the desktop boundary", () => {
   const snapshot = {

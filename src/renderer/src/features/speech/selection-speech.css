@@ -1,0 +1,192 @@
+:root[data-surface="selection-speech"],
+:root[data-surface="selection-speech"] body,
+:root[data-surface="selection-speech"] #root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+.selection-speech-popup {
+  --player-open: 0;
+  --player-width: 0;
+
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  width: max-content;
+  height: var(--player-button-size);
+  align-items: center;
+  padding-inline: calc(var(--player-width) * var(--openbot-space-3));
+  user-select: none;
+}
+
+.selection-speech-popup::before {
+  position: absolute;
+  inset: calc(var(--openbot-space-0-5) + var(--player-open) * var(--openbot-space-1));
+  border-radius: var(--openbot-radius-pill);
+  background: var(--openbot-bg-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--openbot-dialog-ring);
+  content: "";
+}
+
+.selection-speech-popup .ui-button {
+  position: relative;
+  display: grid;
+  width: var(--player-button-size);
+  height: var(--player-button-size);
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--openbot-radius-pill);
+  color: var(--openbot-text-secondary);
+  cursor: pointer;
+  transition:
+    color var(--openbot-duration-fast) var(--openbot-ease-out),
+    scale var(--openbot-duration-fast) var(--openbot-ease-out);
+}
+
+.selection-speech-popup .ui-button::before {
+  position: absolute;
+  inset: calc(var(--openbot-space-1-5) - var(--player-open) * var(--openbot-space-0-5));
+  border-radius: inherit;
+  background-color: var(--openbot-dialog-ring);
+  content: "";
+  opacity: 0;
+  transition:
+    opacity var(--openbot-duration-fast) var(--openbot-ease-out),
+    background-color var(--openbot-duration-fast) var(--openbot-ease-out);
+}
+
+.selection-speech-popup .ui-button:hover,
+.selection-speech-popup .ui-button:focus-visible {
+  background: transparent;
+  color: var(--openbot-text-primary);
+  box-shadow: none;
+  outline: none;
+}
+
+.selection-speech-popup .ui-button:is(:hover, :focus-visible, :active)::before {
+  opacity: 1;
+}
+
+.selection-speech-popup .ui-button:focus-visible::before {
+  box-shadow: var(--openbot-focus-ring);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .selection-speech-popup .ui-button:active {
+    scale: 0.96;
+  }
+}
+
+.selection-speech-popup .ui-button:first-child {
+  color: var(--openbot-accent-text);
+}
+
+.selection-speech-popup .ui-button:first-child::before {
+  inset: calc(var(--openbot-space-1-5) - var(--player-open) * var(--openbot-space-1));
+  background-color: var(--openbot-accent-soft);
+  opacity: 1;
+}
+
+.selection-speech-popup .ui-button:first-child:is(:hover, :focus-visible)::before {
+  background-color: var(--openbot-accent-strong);
+}
+
+.selection-speech-popup[data-reading="true"] .ui-button:first-child::before {
+  background-color: var(--openbot-accent);
+}
+
+.selection-speech-popup[data-reading="true"] .ui-button:first-child:is(:hover, :focus-visible)::before {
+  background-color: var(--openbot-accent-hover);
+}
+
+.selection-speech-popup .ui-button > svg {
+  position: relative;
+  width: calc(var(--openbot-icon-md) + var(--player-open) * 2px);
+  height: calc(var(--openbot-icon-md) + var(--player-open) * 2px);
+}
+
+.selection-speech-start,
+.selection-speech-stop {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  pointer-events: none;
+}
+
+.selection-speech-popup .selection-speech-start > svg {
+  width: var(--openbot-icon-lg);
+  height: var(--openbot-icon-lg);
+}
+
+.selection-speech-start {
+  opacity: clamp(0, 1 - var(--player-open) * 2.5, 1);
+  scale: calc(1 - var(--player-open) * 0.5);
+  filter: blur(calc(var(--player-open) * 4px));
+}
+
+.selection-speech-stop {
+  color: var(--openbot-text-on-accent);
+  opacity: clamp(0, var(--player-open) * 2 - 0.5, 1);
+  scale: calc(0.5 + var(--player-open) * 0.5);
+}
+
+.selection-speech-popup .selection-speech-stop > svg {
+  width: 22px;
+  height: 22px;
+}
+
+.selection-speech-wave {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  width: 0;
+  flex: 1 1 0;
+  margin-inline: calc(var(--player-width) * var(--openbot-space-2));
+  -webkit-app-region: drag;
+  color: var(--openbot-accent-text);
+  cursor: grab;
+  direction: ltr;
+  mask-image: linear-gradient(to right, transparent, currentColor 12%, currentColor 88%, transparent);
+  opacity: clamp(0, (var(--player-open) - 0.45) * 2, 1);
+}
+
+.selection-speech-popup[data-reading="false"] .selection-speech-wave {
+  display: none;
+}
+
+.selection-speech-wave .voice-waveform {
+  height: 36px;
+  mask-image: none;
+}
+
+.selection-speech-wave .voice-waveform-dot {
+  height: calc(3px + var(--voice-level, 0) * 31px);
+}
+
+@keyframes selection-speech-prepare {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .selection-speech-wave[data-preparing] .voice-waveform {
+    animation: selection-speech-prepare 720ms ease-in-out alternate infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selection-speech-popup .ui-button,
+  .selection-speech-popup .ui-button::before {
+    transition: none;
+  }
+}

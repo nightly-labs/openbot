@@ -1,5 +1,43 @@
 [
   {
+    "version": "0.92.0",
+    "date": "2026-12-17",
+    "notices": [
+      "Update your joined server to 0.92.0 to use the new server features.",
+      "To let agents manage Discord forum posts in a Discord server that you connected before, give the OpenBot role the Manage Threads permission."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot can check in before a deadline that you mention in a main chat. Choose the servers and topics in Settings > Proactivity.",
+          "Connect more than one GitHub account in Connectors > GitHub. Agents use the account that can reach each repository.",
+          "Email has All Inboxes. It shows the new mail of every mailbox in one list.",
+          "An approval card for an app tool has \"Allow for this request\". The agent then does not ask again until its reply ends.",
+          "Settings > Appearance has new text settings: Text weight, Letter spacing, Chat text size and Chat line spacing.",
+          "On macOS, turn off \"Show OpenBot in the Dock\" in Settings > App behavior to keep OpenBot only in the menu bar."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "Email shows each recipient as a chip, and the Cc and Bcc rows always show.",
+          "Long chats, large channels and workflows with a long run history open and update faster.",
+          "Disconnect in Settings > Providers signs out only your own account. The other accounts of that provider keep running."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Sign in to an MCP server of a joined server from openbot.run/app without copying an address.",
+          "Stop ends an agent turn that stays \"working\" after its provider stopped.",
+          "Gemini sign-in works again on macOS, Linux and Windows.",
+          "An email conversation shows only its real replies."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [

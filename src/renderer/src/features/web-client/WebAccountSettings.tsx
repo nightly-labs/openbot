@@ -40,8 +40,10 @@ import { SidebarChatOrderSelect } from "@openbot/ui/features/settings/SidebarCha
 import { SoundChoiceSelect } from "@openbot/ui/features/settings/SoundChoiceSelect";
 import { createSettingsProfileStore } from "@openbot/ui/features/settings/stores/profile-store";
 import { TalkKeyRecorder } from "@openbot/ui/features/settings/TalkKeyRecorder";
+import { TextStyleRows } from "@openbot/ui/features/settings/TextStyleRows";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
+import { setShowAcpNotes, useShowAcpNotes } from "../../acp-notes-preference";
 import { readActionSoundChoice, setActionSoundChoice } from "../../action-sounds";
 import { setShowAgentSteps, useShowAgentSteps } from "../../agent-steps-preference";
 import { setChatBubbleStyle, useChatBubbleStyle } from "../../chat-bubble-style-preference";
@@ -50,6 +52,7 @@ import { playSoundChoice, readTaskSound, setTaskSound } from "../../completion-s
 import { webReportsEnabled } from "../../error-reports";
 import { useLayout } from "../../layout";
 import { currentDevicePlatform, setSendShortcutMode, useSendShortcutMode } from "../../send-shortcut-preference";
+import { setTextStyle, useTextStyle } from "../../text-style-preference";
 import { setVoiceTalkKey, useVoiceTalkKey } from "../conversation/voice-talk-key";
 import { ChatBackdropSetting } from "../settings/ChatBackdropSetting";
 import { type LiveVoiceAccountChoice, LiveVoiceAccountRow } from "../settings/LiveVoiceAccountRow";
@@ -140,9 +143,11 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
   const sendShortcutMode = useSendShortcutMode();
   const layout = useLayout();
   const showAgentSteps = useShowAgentSteps();
+  const showAcpNotes = useShowAcpNotes();
   const compactMessageActions = useCompactMessageActions();
   const bubbleStyle = useChatBubbleStyle();
   const chatBackground = useWebChatBackground();
+  const textStyle = useTextStyle();
   const webLiveVoice = useWebLiveVoice();
   const webGeminiLive = useWebGeminiLive();
   const talkKey = useVoiceTalkKey();
@@ -337,6 +342,12 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
                 description={t("settings.showAgentSteps.description")}
               />
               <SwitchField
+                checked={showAcpNotes()}
+                onChange={setShowAcpNotes}
+                label={t("settings.showAcpNotes.title")}
+                description={t("settings.showAcpNotes.description")}
+              />
+              <SwitchField
                 checked={compactMessageActions()}
                 onChange={(checked) => setCompactMessageActions(checked)}
                 label={t("settings.compactMessageActions.title")}
@@ -406,6 +417,11 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
                   />
                 </ItemActions>
               </Item>
+              <TextStyleRows
+                value={textStyle()}
+                onChange={setTextStyle}
+                {...(modalElement ? { mount: modalElement } : {})}
+              />
               <Item class="settings-modal-row">
                 <ItemContent>
                   <ItemTitle>{t("settings.chatBackdrop.title")}</ItemTitle>

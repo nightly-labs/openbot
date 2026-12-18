@@ -96,6 +96,7 @@
 @import "@openbot/ui/features/settings/profile.css";
 @import "./features/computer-use/computer-use.css";
 @import "./features/screen-ask/screen-ask.css";
+@import "./features/speech/selection-speech.css";
 @import "./features/servers/empty-workspace.css";
 @import "./features/servers/server-settings-modal.css";
 @import "./features/servers/server-mcp.css";
@@ -192,5 +193,4 @@
   --acc-ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-family: var(--openbot-font-sans);
   font-synthesis: none;
-  text-rendering: geometricPrecision;
 }

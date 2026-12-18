@@ -10,6 +10,7 @@ import { isDockMessage } from "@openbot/ui/features/agent-dock/AgentDockChat";
 import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import { toAgentMessages } from "../../app-message-projection";
+import { screenShortcut } from "../../global-shortcut-preference";
 import { useNavigation } from "../../navigation";
 import { usePlatform } from "../../platform";
 import { useTurns } from "../../turns";
@@ -21,7 +22,6 @@ import { useConversation } from "../conversation/conversation-context";
 import { conversationPort } from "../conversation/conversation-port";
 import { useServers } from "../servers/servers-context";
 import { screenAskPort } from "./screen-ask-port";
-import { configuredScreenShortcut, pendingScreenShortcut, screenAskShortcut } from "./screen-ask-preference";
 
 function fromQuestion(messages: readonly AgentMessage[], id: string, createdAt?: string) {
   const start = messages.findIndex((message) => message.id === id);
@@ -70,7 +70,7 @@ export function ScreenAskHost() {
         serverName: server.name.slice(0, AGENT_DOCK_LIMITS.displayLabel),
         agentId: selected.id,
         agents,
-        shortcut: screenAskShortcut(),
+        shortcut: screenShortcut.shortcut(),
       };
     },
     { equals: sameData },
@@ -80,7 +80,7 @@ export function ScreenAskHost() {
   createEffect(
     () =>
       platform.appInfo() && platform.appInfoLoadedFromHost()
-        ? { workspace: workspace(), change: pendingScreenShortcut() }
+        ? { workspace: workspace(), change: screenShortcut.pending() }
         : undefined,
     (next) => {
       if (next === undefined) return;
@@ -88,10 +88,10 @@ export function ScreenAskHost() {
       void screenAskPort()
         .screenAsk.configure(next.workspace)
         .then((status) => {
-          if (generation === request) configuredScreenShortcut(next.workspace ? status : "unavailable", next.change);
+          if (generation === request) screenShortcut.configured(next.workspace ? status : "unavailable", next.change);
         })
         .catch(() => {
-          if (generation === request) configuredScreenShortcut("unavailable", next.change);
+          if (generation === request) screenShortcut.configured("unavailable", next.change);
         });
     },
   );

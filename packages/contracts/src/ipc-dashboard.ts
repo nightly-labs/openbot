@@ -1,4 +1,4 @@
-import { type ChatChartType, parseChatChart } from "./chat-chart";
+import { type ChatChartType, canonicalChatChartSource, parseChatChart } from "./chat-chart";
 import { isIdentifier } from "./ipc-bounded-values";
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "./runtime-values";
 
@@ -329,7 +329,7 @@ function cleanNumbers(body: DashboardNumbersBody): DashboardNumbersBody {
 function cleanBody(body: DashboardCardBody): DashboardCardBody {
   switch (body.kind) {
     case "chart": {
-      const source = body.source.trim();
+      const source = canonicalChatChartSource(body.source.trim());
       if (source.length === 0 || source.length > DASHBOARD_LIMITS.chartSource) refuse("chart");
       if (!parseChatChart(source)) refuse("chart");
       return { kind: "chart", source };

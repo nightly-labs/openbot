@@ -19,7 +19,7 @@ const OUT = join(ROOT, ".openbot-build", "account-access-token");
 const SERVER = join(ROOT, "apps", "auth-api", "scripts", "account-access-token-server.ts");
 const MOBILE_ACCOUNT_FETCH = join(ROOT, "apps", "mobile", "src", "features", "auth", "api", "account-fetch.ts");
 const ACCESS_LIFETIME_MS = 10 * 60_000;
-const LONG_ACCESS_LIFETIME_MS = 30 * 60_000;
+const LONG_ACCESS_LIFETIME_MS = 60 * 60_000;
 const START_LIMIT_MS = 30_000;
 const USER = { id: "user-1", email: "user@example.test", name: "User", avatarUrl: null };
 
@@ -198,10 +198,10 @@ const d1: {
     sessionLookupsAfter: number;
     d1QueriesOfIssueCalls: number;
   };
-  oneHourAtOneRequestPer30sWith30MinTokens?: {
+  oneHourAtOneRequestPer30sWith60MinTokens?: {
     requests: number;
     accessTokenRequests10Min: number;
-    accessTokenRequests30Min: number;
+    accessTokenRequests60Min: number;
   };
 } = {};
 let passed = false;
@@ -519,7 +519,7 @@ try {
   const longAfterRefresh = await longBearer();
   const longIssued = (await longService.log()).issued;
   check(
-    "a 30 min access token stays in use until 24 min, then the client gets a new one",
+    "a 60 min access token stays in use until 48 min, then the client gets a new one",
     longFirst.startsWith("oba1.") &&
       longBeforeRefresh === longFirst &&
       longAfterRefresh !== longFirst &&
@@ -534,15 +534,15 @@ try {
     await advance(30_000);
   }
   const longHourLog = await longHourService.log();
-  d1.oneHourAtOneRequestPer30sWith30MinTokens = {
+  d1.oneHourAtOneRequestPer30sWith60MinTokens = {
     requests: 120,
     accessTokenRequests10Min: hourLog.issued.length,
-    accessTokenRequests30Min: longHourLog.issued.length,
+    accessTokenRequests60Min: longHourLog.issued.length,
   };
   check(
-    "one hour at one request each 30 s needs 3 access tokens with a 30 min lifetime",
-    longHourLog.issued.length === 3,
-    d1.oneHourAtOneRequestPer30sWith30MinTokens,
+    "one hour at one request each 30 s needs 2 access tokens with a 60 min lifetime",
+    longHourLog.issued.length === 2,
+    d1.oneHourAtOneRequestPer30sWith60MinTokens,
   );
 
   const missingTokens = new AccountAccessTokens({ now: () => clock });

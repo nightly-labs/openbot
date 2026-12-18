@@ -473,6 +473,7 @@ import type {
 } from "./ipc-external-links";
 import type { GitHubConnectorRepositories, GitHubConnectorStatus } from "./ipc-github-connector";
 import type { GithubSkillSource } from "./ipc-github-skills";
+import type { GlobalShortcutKey, GlobalShortcutStatus } from "./ipc-global-shortcut";
 import type { ApplyHermesImportInput, HermesImportPreview } from "./ipc-hermes-import";
 import type { HiddenAgentsSnapshot, SetAgentHiddenInput } from "./ipc-hidden-agents";
 import type { HostAgentLimit, HostAgentLimitInput } from "./ipc-host-agent-limit";
@@ -665,6 +666,7 @@ import type {
   RoutineCalendarWorkflow,
   RoutineFeed,
   RoutineRun,
+  StopRoutineRunInput,
   TestRoutineInput,
   UpdateRoutineInput,
 } from "./ipc-routines";
@@ -672,12 +674,20 @@ import type {
   ScreenAskChat,
   ScreenAskDraft,
   ScreenAskReplies,
-  ScreenAskShortcut,
   ScreenAskSnapshot,
-  ScreenAskStatus,
   ScreenAskTarget,
   ScreenAskWorkspace,
 } from "./ipc-screen-ask";
+import type {
+  SelectionPopupAction,
+  SelectionPopupState,
+  SelectionSpeechChange,
+  SelectionSpeechConfiguration,
+  SelectionSpeechLevel,
+  SelectionSpeechPart,
+  SelectionSpeechRequest,
+  SelectionSpeechResult,
+} from "./ipc-selection-speech";
 import type { ServerAuditLog } from "./ipc-server-audit";
 import type { ServerRecap, ServerRecapRequest } from "./ipc-server-recap";
 import type { DeleteSharedTableInput, SharedTable } from "./ipc-shared-tables";
@@ -773,6 +783,8 @@ import type {
   GeminiLiveStop,
   HostVoiceModel,
   HostVoiceModelChange,
+  MeetModelRequest,
+  MeetModelSettings,
   SetVoiceAudioInput,
   SpeechApiKeyInput,
   SpeechAudio,
@@ -1132,9 +1144,21 @@ export const IPC_ENDPOINTS = {
     setFrame: request<BrowserDockFrame, void>()("browser-dock:set-frame"),
     shown: event<boolean>()("browser-dock:shown"),
   },
+  selectionSpeech: {
+    configure: request<SelectionSpeechConfiguration | null, GlobalShortcutStatus>()("selection-speech:configure"),
+    popupReady: request<number, void>()("selection-speech:popup-ready"),
+    popup: event<SelectionPopupState>()("selection-speech:popup"),
+    popupAction: request<SelectionPopupAction, void>()("selection-speech:popup-action"),
+    openSettings: event<undefined>()("selection-speech:open-settings"),
+    controls: event<SelectionSpeechChange>()("selection-speech:controls"),
+    publishLevel: request<SelectionSpeechLevel, boolean>()("selection-speech:publish-level"),
+    speak: request<SelectionSpeechPart, SpeechAudio | null>()("selection-speech:speak"),
+    reading: event<SelectionSpeechRequest | null>()("selection-speech:reading"),
+    finish: request<SelectionSpeechResult, void>()("selection-speech:finish"),
+  },
   screenAsk: {
-    configure: request<ScreenAskWorkspace | null, ScreenAskStatus>()("screen-ask:configure"),
-    previewShortcut: request<ScreenAskShortcut | null, ScreenAskStatus>()("screen-ask:preview-shortcut"),
+    configure: request<ScreenAskWorkspace | null, GlobalShortcutStatus>()("screen-ask:configure"),
+    previewShortcut: request<GlobalShortcutKey | null, GlobalShortcutStatus>()("screen-ask:preview-shortcut"),
     open: request<ChatWindowTarget, void>()("screen-ask:open"),
     takeSnapshot: request<undefined, ScreenAskSnapshot>()("screen-ask:take-snapshot"),
     ready: request<undefined, void>()("screen-ask:ready"),
@@ -1716,6 +1740,7 @@ export const IPC_ENDPOINTS = {
   },
   license: {
     getState: request<undefined, LicenseState>()("license:get-state"),
+    claimReminder: request<string, boolean>()("license:claim-reminder"),
     openCheckout: request<LicenseCheckoutRequest, void>()("license:open-checkout"),
     setUsers: request<LicenseUsersRequest, LicenseState>()("license:set-users"),
     changePlan: request<LicensePlanRequest, LicenseState>()("license:change-plan"),
@@ -1843,6 +1868,7 @@ export const IPC_ENDPOINTS = {
     getUsage: scopedRequest<string | undefined, AccountUsage>()("agent:get-usage"),
     listModels: scopedQuery<ClientAgentModelOption[]>()("agent:list-models"),
     listAgents: scopedQuery<ClientAgentSummary[]>()("agent:list"),
+    meetModelSettings: scopedRequest<MeetModelRequest, MeetModelSettings, "required">()("agent:meet-model-settings"),
     readAgentSessionSettings: scopedRequest<string, AgentSessionSettings>()("agent:session-settings:read"),
     setAgentSessionSetting: scopedRequest<SetAgentSessionSettingInput, AgentSessionSettings>()(
       "agent:session-settings:set",
@@ -1997,6 +2023,7 @@ export const IPC_ENDPOINTS = {
     createRoutine: scopedRequest<CreateRoutineInput, Routine>()("agent:create-routine"),
     updateRoutine: scopedRequest<UpdateRoutineInput, Routine>()("agent:update-routine"),
     deleteRoutine: scopedRequest<DeleteRoutineInput, void>()("agent:delete-routine"),
+    stopRoutineRun: scopedRequest<StopRoutineRunInput, void>()("agent:stop-routine-run"),
     testRoutine: scopedRequest<TestRoutineInput, RoutineRun>()("agent:test-routine"),
     listRoutineRuns: scopedRequest<ListRoutineRunsInput, RoutineRun[]>()("agent:list-routine-runs"),
     automationRunCommand: scopedRequest<TestRoutineInput, string>()("agent:automation-run-command"),
@@ -2508,6 +2535,7 @@ export const IPC_GROUP_PATHS = {
   voice: "voice",
   dynamicIsland: "dynamicIsland",
   browserDock: "browserDock",
+  selectionSpeech: "selectionSpeech",
   screenAsk: "screenAsk",
   agentDock: "agentDock",
   computerUse: "computerUse",

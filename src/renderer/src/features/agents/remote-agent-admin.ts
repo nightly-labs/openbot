@@ -188,7 +188,11 @@ export function createRemoteAgentAdmin(
   let builtinMemoryReadGeneration = 0;
   let fastModeReadGeneration = 0;
 
-  createEffect(selection, (current) => {
+  const selectedApi = () => {
+    const current = selection();
+    return current && { ...current, api: calls() };
+  };
+  createEffect(selectedApi, (current) => {
     const generation = ++readGeneration;
     if (!current) {
       if (cache.size > 0) {
@@ -208,7 +212,7 @@ export function createRemoteAgentAdmin(
     const versionMatches = cached !== undefined && cached.updatedAt !== undefined && cached.updatedAt === updatedAt;
     if (cached) touchCache(requestKey, cached);
 
-    const api = calls();
+    const { api } = current;
     const adminGen = ++adminReadGeneration;
     const hostGen = ++hostReadGeneration;
     const backupGen = ++backupReadGeneration;

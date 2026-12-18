@@ -22,6 +22,61 @@
   --navigation-icon: color-mix(in srgb, var(--openbot-text-secondary) 55%, var(--openbot-text-muted));
 }
 
+:root {
+  --openbot-weight-whole: 400;
+}
+
+:root[data-openbot-text-weight="light"] {
+  --openbot-weight-regular: 380;
+  --openbot-weight-whole: 300;
+}
+
+:root[data-openbot-text-weight="medium"] {
+  --openbot-weight-regular: 480;
+  --openbot-weight-whole: 500;
+}
+
+:root[data-openbot-custom-font] {
+  --openbot-weight-regular: var(--openbot-weight-whole);
+}
+
+:where(:root[data-openbot-custom-code-font])
+  :where(code, pre, kbd, samp, .xterm):not(:where(strong, b, th, h1, h2, h3, h4, h5, h6, .message-markdown-heading) *) {
+  font-weight: var(--openbot-weight-whole);
+}
+
+:root[data-openbot-letter-spacing="tight"] {
+  --openbot-tracking-text: 0;
+}
+
+:root[data-openbot-letter-spacing="wide"] {
+  --openbot-tracking-text: 0.025em;
+}
+
+:root[data-openbot-chat-text-size="small"] {
+  --openbot-chat-text-scale: calc(14 / 15);
+}
+
+:root[data-openbot-chat-text-size="large"] {
+  --openbot-chat-text-scale: calc(16 / 15);
+}
+
+:root[data-openbot-chat-text-size="larger"] {
+  --openbot-chat-text-scale: calc(18 / 15);
+}
+
+:root[data-openbot-chat-line-spacing="compact"] {
+  --openbot-chat-line-spacing: calc(20 / 22);
+}
+
+:root[data-openbot-chat-line-spacing="relaxed"] {
+  --openbot-chat-line-spacing: calc(25 / 22);
+}
+
+:where(code, pre, kbd, samp, .xterm) {
+  letter-spacing: 0;
+}
+
 html,
 body,
 #root {
@@ -35,6 +90,8 @@ body,
 body {
   background: var(--openbot-bg-canvas);
   color: var(--openbot-text-primary);
+  font-weight: var(--openbot-weight-regular);
+  letter-spacing: var(--openbot-tracking-text);
   -webkit-font-smoothing: antialiased;
 }
 

@@ -63,6 +63,7 @@ import {
   listAgentSkills,
   listMcpServers,
   listSharedTables,
+  meetModelSettings,
   previewAgentTemplate,
   publishAgentTemplate,
   readAgentSessionSettings,
@@ -180,6 +181,8 @@ function webHostAdmin(
     get memorySource() {
       return memorySourceEnabled?.() === true ? memorySource : undefined;
     },
+    meetModelSettings: (input) =>
+      runTeamEffect(meetModelSettings(request(), input).pipe(Effect.mapError((error) => error.cause))),
     get sessionSettings() {
       if (sessionSettingsEnabled?.() !== true) return undefined;
       return {
