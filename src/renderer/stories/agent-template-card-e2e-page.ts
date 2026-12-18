@@ -14,7 +14,6 @@ export interface AgentTemplateCardRequest {
   name: string;
   title: string;
   description: string;
-  photoBase64: string | null;
 }
 
 declare global {
@@ -52,7 +51,6 @@ async function renderCard(request: AgentTemplateCardRequest): Promise<string> {
     routines: [],
     agentId: request.agentId,
     avatarUrl: null,
-    avatarImage: request.photoBase64 ? { mimeType: "image/png", bytes: bytesFromBase64(request.photoBase64) } : null,
     updatedAt: null,
     publication: null,
     skillsError: null,

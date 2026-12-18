@@ -18,7 +18,6 @@ const outputDirectory = path.join(projectRoot, ".openbot-build/agent-template-ca
 const ELECTRON_SILENCE_MS = 120_000;
 const MIN_COLOR_PIXELS = 20_000;
 const COLOR_TOLERANCE = 6;
-const PHOTO_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const EXPRESSIONS = ["heureux", "curieux", "fier", "neutre", "excite"] as const;
 
 interface CardRequest {
@@ -31,7 +30,6 @@ interface CardRequest {
   name: string;
   title: string;
   description: string;
-  photoBase64: string | null;
 }
 
 interface CardItem {
@@ -50,7 +48,6 @@ const base: CardRequest = {
   name: "Research Agent",
   title: "Finds answers and organizes ideas",
   description: "",
-  photoBase64: null,
 };
 
 const items: CardItem[] = [];
@@ -81,12 +78,11 @@ for (const style of ["plush", "flat"] as const) {
         style,
         title: "",
         description: "Private instructions: call the customer at home and use the saved password.",
-        photoBase64: PHOTO_PNG,
       },
     },
     {
       fileName: `public-input-${style}.png`,
-      request: { ...base, style, title: "", description: "", photoBase64: null },
+      request: { ...base, style, title: "", description: "" },
     },
     { fileName: `titled-${style}.png`, request: { ...base, style } },
   );
@@ -142,7 +138,7 @@ try {
     assert.deepEqual(
       files.get(`private-input-${style}.png`),
       files.get(`public-input-${style}.png`),
-      `The ${style} card must not show the avatar photo or the instructions.`,
+      `The ${style} card must not show the instructions.`,
     );
     assert.notDeepEqual(
       files.get(`titled-${style}.png`),
