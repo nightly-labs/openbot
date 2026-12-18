@@ -27,7 +27,7 @@ import { MessagingHistoryStore } from "./messaging-history-store";
 import { MessagingMemoryStore } from "./messaging-memory-store";
 import { type MessagingContextMessage, messagingPromptText, REPLY_CHARACTERS } from "./messaging-prompt";
 import type { MessagingOperationFailed } from "./messaging-service";
-import { type MessagingLink, type MessagingPingInput, MessagingStore } from "./messaging-store";
+import { type MessagingLink, type MessagingPing, type MessagingPingInput, MessagingStore } from "./messaging-store";
 import { boundedHistory, parseMessagingOutboundTool, parseMessagingTool } from "./messaging-tools";
 import {
   type ContextEntry,
@@ -571,6 +571,7 @@ export class MessagingThreads {
     yield* Effect.try(() => {
       const { connectionId, platformChannelId, threadKey } = input;
       if (
+        this.store.connection(connectionId)?.platform !== "whatsapp" &&
         this.store.linkByKey(connectionId, platformChannelId, threadKey) &&
         !this.store.pings(connectionId, platformChannelId, threadKey).length
       )
@@ -580,6 +581,24 @@ export class MessagingThreads {
       Effect.catch((failure) =>
         Effect.sync(() =>
           logger.warn("A ping was not recorded.", {
+            error: failure.cause instanceof Error ? failure.cause.name : "unknown",
+          }),
+        ),
+      ),
+    );
+  });
+
+  readonly forgetPing = Effect.fn("MessagingThreads.forgetPing")(function* (
+    this: MessagingThreads,
+    connectionId: string,
+    platformChannelId: string,
+    threadKey: string,
+    ping: MessagingPing,
+  ) {
+    yield* Effect.try(() => this.store.deletePing(connectionId, platformChannelId, threadKey, ping)).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          logger.warn("A used ping was not deleted.", {
             error: failure.cause instanceof Error ? failure.cause.name : "unknown",
           }),
         ),

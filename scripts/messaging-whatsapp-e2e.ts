@@ -80,6 +80,7 @@ const LID_FRIEND = "48600100500";
 const LID_FRIEND_CHAT = "999123@lid";
 const LEAD = "48600100600";
 const OTHER_LEAD = "48600100700";
+const ASKED_LEAD = "48600100750";
 const NO_COUNTRY_CODE = "600100800";
 const LOCAL_NUMBER = "0501002003";
 const LOCAL_NUMBER_FIXED = "972501002003";
@@ -349,6 +350,7 @@ function message(input: {
   mentions?: string[];
   quotedId?: string;
   quotedParticipant?: string;
+  quotedText?: string;
   pushName?: string;
   id?: string;
 }): WAMessage {
@@ -361,7 +363,7 @@ function message(input: {
             ? {
                 stanzaId: input.quotedId,
                 participant: input.quotedParticipant ?? null,
-                quotedMessage: { conversation: "earlier" },
+                quotedMessage: { conversation: input.quotedText ?? "earlier" },
               }
             : {}),
         }
@@ -768,6 +770,63 @@ async function run() {
       return { agent: "WhatsApp Orchestrator", teammate: "Sales" };
     });
 
+    await step(
+      "orchestrator: the first message after a teammate's post names it, in the owner's own chat and in a conversation that exists (#29239)",
+      async () => {
+        const sales = agents.listAgents().find((agent) => agent.name === "Sales");
+        assert.ok(sales, "No Sales agent.");
+        const orchestratorId = connection(messaging)?.orchestratorAgentId;
+        const promptFor = async (chat: string, reply: WAMessage) => {
+          phone.current().receive([reply]);
+          await until(() => received(agents, chat, reply.key.id ?? ""), "the message in a mailbox");
+          const link = agents.messaging.store.linkByKey(connectionId(agents), chat, "dm");
+          assert.ok(link, "No conversation for the message.");
+          assert.equal(link.agentId, orchestratorId, "The message did not reach the orchestrator.");
+          const [request] = mailbox.unresolvedMessagingDeliveries(link.linkId);
+          assert.ok(request, "No request waits for the message.");
+          const prepared = await runCauseEffect(
+            agents.messaging.prepare({ delivery: request.delivery, managedAttachments: [] }),
+          );
+          await runCauseEffect(mailbox.markStarting(request.delivery.id));
+          await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
+          return prepared?.text ?? "";
+        };
+        const teammatePost = (text: string) => `OpenBot, a post by your teammate Sales: ${text}`;
+
+        const ownQuestion = "Shall I send the offer to the new lead?";
+        await postAs(agents, sales.id, OWNER_JID, ownQuestion);
+        const ownChat = await promptFor(OWNER_JID, message({ chat: OWNER_JID, fromMe: true, text: "Yes, send it." }));
+        assert.ok(ownChat.includes(teammatePost(ownQuestion)), "The owner's own chat lost the teammate's question.");
+
+        await runCauseEffect(messaging.addWhatsAppSender(OWNER, { id: ASKED_LEAD, kind: "contact", name: "Lead" }));
+        const jid = `${ASKED_LEAD}@s.whatsapp.net`;
+        await promptFor(jid, message({ chat: jid, text: "Hello, I saw your offer." }));
+        const question = "Which day suits you for a call?";
+        await postAs(agents, sales.id, `+${ASKED_LEAD}`, question);
+        const held = agents.messaging.store.linkByKey(connectionId(agents), jid, "dm");
+        assert.ok(held, "No conversation for the lead.");
+        agents.messaging.store.touch(held.linkId);
+        const answer = await promptFor(jid, message({ chat: jid, text: "Tuesday." }));
+        assert.ok(answer.includes(teammatePost(question)), "The conversation lost the teammate's question.");
+        const later = await promptFor(jid, message({ chat: jid, text: "And bring the price list." }));
+        assert.equal(later.includes(question), false, "A later message got the old question again.");
+
+        const second = "Morning or afternoon?";
+        await postAs(agents, sales.id, `+${ASKED_LEAD}`, second);
+        const post = phone.sent.findLast(
+          (sent) => sent.jid === jid && "text" in sent.content && sent.content.text === second,
+        );
+        assert.ok(post, "The second post did not reach the lead.");
+        const quoted = await promptFor(
+          jid,
+          message({ chat: jid, text: "Morning.", quotedId: post.id, quotedParticipant: OWNER_JID, quotedText: second }),
+        );
+        assert.ok(quoted.includes(teammatePost(second)), "A quoted reply lost the teammate's question.");
+        await runCauseEffect(messaging.removeWhatsAppSender(OWNER, ASKED_LEAD));
+        return { ownChat: "named", conversation: "named once", quotedReply: "named" };
+      },
+    );
+
     await step("contact with no account: a post fails and is not sent, as WhatsApp answers (#13597)", async () => {
       const sales = agents.listAgents().find((agent) => agent.name === "Sales");
       assert.ok(sales, "No Sales agent.");
@@ -877,10 +936,11 @@ async function run() {
     );
 
     await step("own chat: the owner's message reaches the orchestrator and gets 👀", async () => {
+      const reactions = phone.reactionsTo(OWNER_JID);
       const first = message({ chat: OWNER_JID, fromMe: true, text: "What is on my calendar?" });
       phone.current().receive([first]);
       await until(() => received(agents, OWNER_JID, first.key.id ?? ""), "the owner's message in the mailbox");
-      await until(() => phone.reactionsTo(OWNER_JID) === 1, "the received reaction");
+      await until(() => phone.reactionsTo(OWNER_JID) === reactions + 1, "the received reaction");
       const link = agents.messaging.store.linkByKey(connectionId(agents), OWNER_JID, "dm");
       assert.ok(link, "No conversation for the owner's chat.");
       return { linkId: link.linkId };
