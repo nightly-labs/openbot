@@ -10,7 +10,7 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, Show } from "solid-js";
 import { appPort } from "../../app-port";
 import { useLayout } from "../../layout";
-import { WorkflowsPage } from "../../lazy-views";
+import { LibraryPanel, WorkflowsPage } from "../../lazy-views";
 import { usePlatform } from "../../platform";
 import { useAuth } from "../account/account-context";
 import { useAgents } from "../agents/agents-context";
@@ -20,7 +20,7 @@ import { serverHasDashboard } from "../dashboard/dashboard-access";
 import { createDashboardCardCount } from "../dashboard/dashboard-card-count";
 import { dashboardPort } from "../dashboard/dashboard-port";
 import { serverHasEmail } from "../email/email-access";
-import { serverHasStorage } from "../files/storage-usage";
+import { LIBRARY_FILES_INPUT, prefetchStorageUsage, serverHasStorage } from "../files/storage-usage";
 import { prefetchSchedule } from "../schedule/schedule-cache";
 import { desktopScheduleSource } from "../schedule/schedule-port";
 import { createCreditAgentsRail } from "../servers/credit-agents-rail";
@@ -222,6 +222,12 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       onTasks={tasksAvailable() ? windowPage.openTasks : undefined}
       onUsage={windowPage.openUsage}
       onLibrary={serverHasStorage(activeServer()) ? windowPage.openLibrary : undefined}
+      onPreloadLibrary={() => {
+        const server = activeServer();
+        if (!serverHasStorage(server)) return;
+        void LibraryPanel.preload();
+        prefetchStorageUsage({ serverId: server.id, input: LIBRARY_FILES_INPUT });
+      }}
       onProviders={openProviders()}
       onCrm={crmRailAction()}
       onCrmConnectors={crmConnectorsAction()}

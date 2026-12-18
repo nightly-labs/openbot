@@ -542,7 +542,7 @@ export function webWorkflowHost(options: WebWorkflowHostOptions): WorkflowHost {
     },
     async pictures() {
       if (!has(WORKFLOWS_MEDIA_CAPABILITY) || !has(STORAGE_CAPABILITY)) return [];
-      const usage = await run((request) => getStorageUsage(request, { scope: "host" }));
+      const usage = await run((request) => getStorageUsage(request, { scope: "host", filesOnly: true }));
       return libraryPictures(usage, clipsSupported()).map((file) => ({ ...file, previewUrl: null }));
     },
     async uploadPicture(file) {
