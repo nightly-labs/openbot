@@ -253,6 +253,10 @@ import type {
   PreviewWorkspaceFileInput,
   SpreadsheetCellInput,
   SpreadsheetCellValue,
+  SpreadsheetMediaInput,
+  SpreadsheetPreviewSession,
+  SpreadsheetViewportFrame,
+  SpreadsheetViewportInput,
   WorkspaceDirectory,
 } from "./ipc-attachments";
 import type { BackgroundCompactionSetting } from "./ipc-background-compaction";
@@ -2182,6 +2186,12 @@ export const IPC_ENDPOINTS = {
     ),
     readSpreadsheetCell: scopedRequest<SpreadsheetCellInput, SpreadsheetCellValue>()("agent:read-spreadsheet-cell"),
     editSpreadsheetCell: scopedRequest<EditSpreadsheetCellInput, void>()("agent:edit-spreadsheet-cell"),
+    openSpreadsheetPreview: request<Uint8Array, SpreadsheetPreviewSession>()("agent:open-spreadsheet-preview"),
+    renderSpreadsheetViewport: request<SpreadsheetViewportInput, SpreadsheetViewportFrame>()(
+      "agent:render-spreadsheet-viewport",
+    ),
+    readSpreadsheetMedia: request<SpreadsheetMediaInput, Uint8Array | null>()("agent:read-spreadsheet-media"),
+    closeSpreadsheetPreview: request<string, void>()("agent:close-spreadsheet-preview"),
   },
   agentFolders: {
     listAgentFolders: scopedRequest<string, AgentFolderList>()("agent:folders:list"),

@@ -3,21 +3,24 @@ import { chmod, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { parentPort } from "node:worker_threads";
 import { initWasm, openWorkbook, type WorkbookHandle } from "@betteroffice/xlsx";
+import { SPREADSHEET_PREVIEW_LIMITS } from "@openbot/contracts/ipc";
 import type {
-  SpreadsheetEditRefusal,
+  SpreadsheetWorkerRefusal,
   SpreadsheetWorkerReply,
   SpreadsheetWorkerRequest,
 } from "./spreadsheet-cell-worker-protocol";
 
-const MAX_WORKBOOK_BYTES = 50 * 1024 * 1024;
+const MAX_WORKBOOK_BYTES = SPREADSHEET_PREVIEW_LIMITS.bytes;
+const MAX_PREVIEW_HANDLES = 4;
 
 class EngineRefused extends Error {
-  constructor(readonly reason: SpreadsheetEditRefusal) {
+  constructor(readonly reason: SpreadsheetWorkerRefusal) {
     super(reason);
   }
 }
 
 let engine: Promise<void> | null = null;
+const previewHandles = new Map<string, WorkbookHandle>();
 
 function startEngine(): Promise<void> {
   engine ??= initWasm(undefined, { png: false }).catch((error: unknown) => {
@@ -33,6 +36,36 @@ function engineStep<T>(run: () => T): T {
   } catch {
     throw new EngineRefused("not-editable");
   }
+}
+
+function touchPreviewHandle(handleId: string): WorkbookHandle | null {
+  const handle = previewHandles.get(handleId);
+  if (!handle) return null;
+  previewHandles.delete(handleId);
+  previewHandles.set(handleId, handle);
+  return handle;
+}
+
+function disposePreviewHandle(handleId: string): void {
+  const handle = previewHandles.get(handleId);
+  if (!handle) return;
+  previewHandles.delete(handleId);
+  try {
+    handle.dispose();
+  } catch {
+    return;
+  }
+}
+
+function storePreviewHandle(workbook: WorkbookHandle): string {
+  while (previewHandles.size >= MAX_PREVIEW_HANDLES) {
+    const oldest = previewHandles.keys().next().value;
+    if (!oldest) break;
+    disposePreviewHandle(oldest);
+  }
+  const handleId = randomUUID();
+  previewHandles.set(handleId, workbook);
+  return handleId;
 }
 
 async function withWorkbook<T>(path: string, sheet: string, use: (workbook: WorkbookHandle, index: number) => T) {
@@ -65,8 +98,60 @@ async function replaceFile(path: string, bytes: Uint8Array, mode: number) {
   }
 }
 
+async function openPreview(bytes: Uint8Array) {
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_WORKBOOK_BYTES) throw new EngineRefused("too-large");
+  await startEngine().catch(() => {
+    throw new EngineRefused("not-editable");
+  });
+  const workbook = engineStep(() => openWorkbook(bytes));
+  try {
+    const sheetInfo = engineStep(() => workbook.sheetInfo());
+    if (sheetInfo.sheetNames.length === 0) throw new EngineRefused("not-editable");
+    const handleId = storePreviewHandle(workbook);
+    return { handleId, sheetInfo };
+  } catch (error) {
+    workbook.dispose();
+    throw error;
+  }
+}
+
+function renderPreview(
+  handleId: string,
+  sheetIndex: number,
+  viewport: { x: number; y: number; width: number; height: number },
+) {
+  const workbook = touchPreviewHandle(handleId);
+  if (!workbook) throw new EngineRefused("preview-closed");
+  const count = engineStep(() => workbook.sheetCount());
+  if (sheetIndex < 0 || sheetIndex >= count) throw new EngineRefused("sheet-missing");
+  const current = engineStep(() => workbook.sheetInfo());
+  if (current.activeSheet !== sheetIndex) engineStep(() => workbook.setActiveSheet(sheetIndex));
+  const sheetInfo = current.activeSheet === sheetIndex ? current : engineStep(() => workbook.sheetInfo());
+  const displayList = engineStep(() => workbook.displayList(viewport));
+  return { sheetInfo, displayList };
+}
+
+function readPreviewMedia(handleId: string, assetId: string): Uint8Array | null {
+  const workbook = touchPreviewHandle(handleId);
+  if (!workbook) return null;
+  try {
+    return workbook.mediaBytes(assetId);
+  } catch {
+    return null;
+  }
+}
+
 async function run(request: SpreadsheetWorkerRequest): Promise<SpreadsheetWorkerReply> {
   try {
+    if (request.kind === "preview-open") return { id: request.id, value: await openPreview(request.bytes) };
+    if (request.kind === "preview-render")
+      return { id: request.id, value: renderPreview(request.handleId, request.sheetIndex, request.viewport) };
+    if (request.kind === "preview-media")
+      return { id: request.id, value: readPreviewMedia(request.handleId, request.assetId) };
+    if (request.kind === "preview-close") {
+      disposePreviewHandle(request.handleId);
+      return { id: request.id, value: null };
+    }
     if (request.kind === "read") {
       const { result } = await withWorkbook(request.path, request.sheet, (workbook, index) =>
         workbook.cell(index, request.row, request.column),

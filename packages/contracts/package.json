@@ -508,6 +508,7 @@
     "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@betteroffice/xlsx": "0.6.1",
     "emoji-regex": "10.6.0",
     "fflate": "catalog:",
     "marked": "catalog:"

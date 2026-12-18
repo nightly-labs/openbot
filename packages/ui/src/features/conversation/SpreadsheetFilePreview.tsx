@@ -11,6 +11,13 @@ import { Button, Input } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, flush, Show } from "solid-js";
+import {
+  type OpenSpreadsheetCanvas,
+  type SpreadsheetCanvasHandle,
+  SpreadsheetCanvasView,
+} from "./SpreadsheetCanvasView";
+
+export type { OpenSpreadsheetCanvas, SpreadsheetCanvasHandle };
 
 export interface SpreadsheetCellRef {
   sheet: string;
@@ -25,10 +32,13 @@ export interface SpreadsheetCellEditing {
 
 export interface SpreadsheetFilePreviewProps {
   bytes: Uint8Array | null;
+  fileKey?: string | undefined;
   loading?: boolean;
   error?: string | null;
   class?: string;
   editing?: SpreadsheetCellEditing | undefined;
+  openCanvas?: OpenSpreadsheetCanvas | undefined;
+  onOpenLink?: ((url: string) => void) | undefined;
 }
 
 interface GridPoint {
@@ -282,8 +292,20 @@ function EditableSheet(props: {
 
 export function SpreadsheetFilePreview(props: SpreadsheetFilePreviewProps) {
   const { t, format } = useText();
+  const [canvasFailed, setCanvasFailed] = createSignal(false);
+  createEffect(
+    () => [props.bytes, props.openCanvas],
+    () => {
+      setCanvasFailed(false);
+    },
+  );
+  const canvasInput = createMemo(() =>
+    !props.loading && !props.error && props.bytes !== null && props.openCanvas !== undefined && !canvasFailed()
+      ? { bytes: props.bytes, openCanvas: props.openCanvas }
+      : null,
+  );
   const read = createMemo(() => {
-    if (props.loading || props.error || !props.bytes) return null;
+    if (canvasInput() || props.loading || props.error || !props.bytes) return null;
     try {
       return { workbook: parseSpreadsheet(props.bytes, format), tooLarge: false };
     } catch (error) {
@@ -298,51 +320,70 @@ export function SpreadsheetFilePreview(props: SpreadsheetFilePreviewProps) {
   };
 
   return (
-    <div class={`spreadsheet-file-preview${props.class ? ` ${props.class}` : ""}`}>
+    <div
+      class={`spreadsheet-file-preview${props.class ? ` ${props.class}` : ""}`}
+      data-canvas={canvasInput() ? "true" : undefined}
+    >
       <Show
-        when={parsed()}
+        when={canvasInput()}
         fallback={
-          <pre class="file-preview-spreadsheet-status">
-            {props.loading ? t("common.loading") : (props.error ?? parseError() ?? t("preview.unavailable"))}
-          </pre>
+          <Show
+            when={parsed()}
+            fallback={
+              <pre class="file-preview-spreadsheet-status">
+                {props.loading ? t("common.loading") : (props.error ?? parseError() ?? t("preview.unavailable"))}
+              </pre>
+            }
+          >
+            {(workbook) => {
+              const [activeSheet, setActiveSheet] = createSignal(0);
+              const sheet = () => workbook().sheets[activeSheet()] ?? workbook().sheets[0];
+              return (
+                <>
+                  <Show when={workbook().sheets.length > 1}>
+                    <div class="file-preview-spreadsheet-tabs">
+                      <For each={workbook().sheets}>
+                        {(current, index) => (
+                          <Button
+                            variant="outline"
+                            type="button"
+                            aria-pressed={activeSheet() === index() ? "true" : "false"}
+                            data-cuelume-tap="select"
+                            onClick={() => setActiveSheet(index())}
+                          >
+                            {current.name}
+                          </Button>
+                        )}
+                      </For>
+                    </div>
+                  </Show>
+                  <Show when={sheet()}>
+                    {(shown) => <EditableSheet workbook={workbook()} sheet={shown()} editing={props.editing} />}
+                  </Show>
+                  <Show when={workbook().truncated}>
+                    <p class="file-preview-spreadsheet-note">
+                      {t("preview.spreadsheet.truncated", {
+                        rows: format.number(SPREADSHEET_MAX_ROWS),
+                        columns: format.number(SPREADSHEET_MAX_COLUMNS),
+                      })}
+                    </p>
+                  </Show>
+                </>
+              );
+            }}
+          </Show>
         }
       >
-        {(workbook) => {
-          const [activeSheet, setActiveSheet] = createSignal(0);
-          const sheet = () => workbook().sheets[activeSheet()] ?? workbook().sheets[0];
-          return (
-            <>
-              <Show when={workbook().sheets.length > 1}>
-                <div class="file-preview-spreadsheet-tabs">
-                  <For each={workbook().sheets}>
-                    {(current, index) => (
-                      <Button
-                        variant="outline"
-                        type="button"
-                        aria-pressed={activeSheet() === index() ? "true" : "false"}
-                        data-cuelume-tap="select"
-                        onClick={() => setActiveSheet(index())}
-                      >
-                        {current.name}
-                      </Button>
-                    )}
-                  </For>
-                </div>
-              </Show>
-              <Show when={sheet()}>
-                {(shown) => <EditableSheet workbook={workbook()} sheet={shown()} editing={props.editing} />}
-              </Show>
-              <Show when={workbook().truncated}>
-                <p class="file-preview-spreadsheet-note">
-                  {t("preview.spreadsheet.truncated", {
-                    rows: format.number(SPREADSHEET_MAX_ROWS),
-                    columns: format.number(SPREADSHEET_MAX_COLUMNS),
-                  })}
-                </p>
-              </Show>
-            </>
-          );
-        }}
+        {(input) => (
+          <SpreadsheetCanvasView
+            bytes={input().bytes}
+            fileKey={props.fileKey}
+            openCanvas={input().openCanvas}
+            editing={props.editing}
+            onOpenLink={props.onOpenLink}
+            onFallback={() => setCanvasFailed(true)}
+          />
+        )}
       </Show>
     </div>
   );

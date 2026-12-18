@@ -1,16 +1,23 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
-import type { SpreadsheetCellValue } from "@openbot/contracts/ipc";
+import type {
+  SpreadsheetCellValue,
+  SpreadsheetPreviewSession,
+  SpreadsheetViewportFrame,
+  SpreadsheetViewportInput,
+} from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import type {
   SpreadsheetEditRefusal,
   SpreadsheetWorkerJob,
   SpreadsheetWorkerReply,
   SpreadsheetWorkerRequest,
+  SpreadsheetWorkerValue,
 } from "./spreadsheet-cell-worker-protocol";
 
 const WORKER_IDLE_MS = 30_000;
+const MAX_TRACKED_PREVIEWS = 4;
 
 export class SpreadsheetEditRefused extends Error {
   constructor(readonly reason: SpreadsheetEditRefusal) {
@@ -25,7 +32,7 @@ export class SpreadsheetEditRefused extends Error {
 }
 
 interface PendingJob {
-  resolve: (value: SpreadsheetCellValue | null) => void;
+  resolve: (value: SpreadsheetWorkerValue) => void;
   reject: (error: Error) => void;
 }
 
@@ -34,6 +41,7 @@ let nextJobId = 0;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
 const pendingJobs = new Map<number, PendingJob>();
 const fileQueues = new Map<string, Promise<unknown>>();
+const openPreviewHandles = new Set<string>();
 
 function workerPath(): string {
   const built = join(__dirname, "spreadsheet-cell-worker.js");
@@ -49,9 +57,17 @@ function settle(reply: SpreadsheetWorkerReply): void {
   const job = pendingJobs.get(reply.id);
   if (!job) return;
   pendingJobs.delete(reply.id);
-  if ("refusal" in reply) job.reject(new SpreadsheetEditRefused(reply.refusal));
-  else if ("failure" in reply) job.reject(new Error(reply.failure));
-  else job.resolve(reply.value);
+  if ("refusal" in reply) {
+    job.reject(
+      reply.refusal === "preview-closed"
+        ? new Error("Spreadsheet preview closed.")
+        : new SpreadsheetEditRefused(reply.refusal),
+    );
+  } else if ("failure" in reply) {
+    job.reject(new Error(reply.failure));
+  } else {
+    job.resolve(reply.value);
+  }
   if (pendingJobs.size === 0) idle();
 }
 
@@ -60,8 +76,9 @@ function idle(): void {
   if (!current) return;
   current.unref();
   clearTimeout(idleTimer);
+  if (openPreviewHandles.size > 0) return;
   idleTimer = setTimeout(() => {
-    if (worker !== current || pendingJobs.size > 0) return;
+    if (worker !== current || pendingJobs.size > 0 || openPreviewHandles.size > 0) return;
     worker = null;
     void current.terminate();
   }, WORKER_IDLE_MS);
@@ -79,6 +96,7 @@ function startWorker(): Worker {
   const stopped = (error: Error) => {
     if (worker !== started) return;
     worker = null;
+    openPreviewHandles.clear();
     failPendingJobs(error);
   };
   started.on("error", stopped);
@@ -87,7 +105,7 @@ function startWorker(): Worker {
   return started;
 }
 
-function runInWorker(job: SpreadsheetWorkerJob): Promise<SpreadsheetCellValue | null> {
+function runInWorker(job: SpreadsheetWorkerJob): Promise<SpreadsheetWorkerValue> {
   return new Promise((resolve, reject) => {
     const id = nextJobId++;
     pendingJobs.set(id, { resolve, reject });
@@ -106,6 +124,17 @@ function serialized<T>(path: string, run: () => Promise<T>): Promise<T> {
   return next;
 }
 
+function trackPreviewHandle(handleId: string): void {
+  clearTimeout(idleTimer);
+  openPreviewHandles.delete(handleId);
+  openPreviewHandles.add(handleId);
+  while (openPreviewHandles.size > MAX_TRACKED_PREVIEWS) {
+    const oldest = openPreviewHandles.values().next().value;
+    if (!oldest) break;
+    openPreviewHandles.delete(oldest);
+  }
+}
+
 export function readSpreadsheetCell(
   path: string,
   sheet: string,
@@ -114,7 +143,7 @@ export function readSpreadsheetCell(
 ): Promise<SpreadsheetCellValue> {
   return serialized(path, async () => {
     const value = await runInWorker({ kind: "read", path, sheet, row, column });
-    if (!value) throw new SpreadsheetEditRefused("not-editable");
+    if (!value || !("input" in value)) throw new SpreadsheetEditRefused("not-editable");
     return value;
   });
 }
@@ -129,4 +158,32 @@ export function editSpreadsheetCell(
   return serialized(path, async () => {
     await runInWorker({ kind: "edit", path, sheet, row, column, input });
   });
+}
+
+export async function openSpreadsheetPreview(bytes: Uint8Array): Promise<SpreadsheetPreviewSession> {
+  const value = await runInWorker({ kind: "preview-open", bytes });
+  if (!value || !("handleId" in value)) throw new SpreadsheetEditRefused("not-editable");
+  trackPreviewHandle(value.handleId);
+  return value;
+}
+
+export async function renderSpreadsheetViewport(input: SpreadsheetViewportInput): Promise<SpreadsheetViewportFrame> {
+  const value = await runInWorker({ kind: "preview-render", ...input });
+  if (!value || !("displayList" in value)) throw new SpreadsheetEditRefused("not-editable");
+  trackPreviewHandle(input.handleId);
+  return value;
+}
+
+export async function readSpreadsheetMedia(handleId: string, assetId: string): Promise<Uint8Array | null> {
+  const value = await runInWorker({ kind: "preview-media", handleId, assetId });
+  if (value === null) return null;
+  if (!(value instanceof Uint8Array)) throw new SpreadsheetEditRefused("not-editable");
+  trackPreviewHandle(handleId);
+  return value;
+}
+
+export async function closeSpreadsheetPreview(handleId: string): Promise<void> {
+  openPreviewHandles.delete(handleId);
+  if (!worker) return;
+  await runInWorker({ kind: "preview-close", handleId });
 }

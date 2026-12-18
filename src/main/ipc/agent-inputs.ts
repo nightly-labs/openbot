@@ -87,8 +87,11 @@ import {
   type SetMessageReactionInput,
   type SidebarLayoutAction,
   SPREADSHEET_CELL_LIMITS,
+  SPREADSHEET_PREVIEW_LIMITS,
   type SpreadsheetCellInput,
   type SpreadsheetFileTarget,
+  type SpreadsheetMediaInput,
+  type SpreadsheetViewportInput,
   type StartAgentTaskInput,
   type SteerQueuedMessageInput,
   type StopRoutineRunInput,
@@ -1075,6 +1078,44 @@ export function parseEditSpreadsheetCell(value: unknown): EditSpreadsheetCellInp
   if (!isObject(value) || !isString(value.input) || value.input.length > SPREADSHEET_CELL_LIMITS.input)
     throw new Error("Invalid spreadsheet cell input.");
   return { ...cell, input: value.input };
+}
+
+export function parseSpreadsheetPreviewBytes(value: unknown): Uint8Array {
+  if (!(value instanceof Uint8Array) || value.byteLength === 0 || value.byteLength > SPREADSHEET_PREVIEW_LIMITS.bytes)
+    throw new Error("Invalid spreadsheet workbook.");
+  return value;
+}
+
+export function parseSpreadsheetPreviewHandle(value: unknown): string {
+  return requireString(value, "handleId", SPREADSHEET_PREVIEW_LIMITS.handleId);
+}
+
+function spreadsheetViewportNumber(value: unknown, min: number, max: number, field: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max)
+    throw new Error(`Invalid spreadsheet viewport ${field}.`);
+  return value;
+}
+
+export function parseSpreadsheetViewportInput(value: unknown): SpreadsheetViewportInput {
+  if (!isObject(value) || !isObject(value.viewport)) throw new Error("Invalid spreadsheet viewport request.");
+  return {
+    handleId: parseSpreadsheetPreviewHandle(value.handleId),
+    sheetIndex: spreadsheetIndex(value.sheetIndex, SPREADSHEET_PREVIEW_LIMITS.sheets, "sheetIndex"),
+    viewport: {
+      x: spreadsheetViewportNumber(value.viewport.x, 0, SPREADSHEET_PREVIEW_LIMITS.viewportOffset, "x"),
+      y: spreadsheetViewportNumber(value.viewport.y, 0, SPREADSHEET_PREVIEW_LIMITS.viewportOffset, "y"),
+      width: spreadsheetViewportNumber(value.viewport.width, 1, SPREADSHEET_PREVIEW_LIMITS.viewportExtent, "width"),
+      height: spreadsheetViewportNumber(value.viewport.height, 1, SPREADSHEET_PREVIEW_LIMITS.viewportExtent, "height"),
+    },
+  };
+}
+
+export function parseSpreadsheetMediaInput(value: unknown): SpreadsheetMediaInput {
+  if (!isObject(value)) throw new Error("Invalid spreadsheet media request.");
+  return {
+    handleId: parseSpreadsheetPreviewHandle(value.handleId),
+    assetId: requireString(value.assetId, "assetId", SPREADSHEET_PREVIEW_LIMITS.assetId),
+  };
 }
 
 function optionalPreviewByteLimit(value: unknown): { maxBytes?: number } {

@@ -31,6 +31,7 @@ import { type CodeToken, fileCodeLanguage, highlightedCodeLines } from "@openbot
 import { MarkdownFilePreview } from "@openbot/ui/features/conversation/MarkdownFilePreview";
 import type { QuoteShortcutModifier } from "@openbot/ui/features/conversation/SelectionActions";
 import {
+  type OpenSpreadsheetCanvas,
   type SpreadsheetCellEditing,
   SpreadsheetFilePreview,
 } from "@openbot/ui/features/conversation/SpreadsheetFilePreview";
@@ -88,6 +89,7 @@ interface FilePreviewPanelProps {
   onReveal?: FileToolbarHandler | undefined;
   transfer?: FileTransferProgress | undefined;
   spreadsheetEditing?: SpreadsheetCellEditing | undefined;
+  openSpreadsheetCanvas?: OpenSpreadsheetCanvas | undefined;
   onClose: () => void;
 }
 
@@ -523,7 +525,10 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
           <SpreadsheetFilePreview
             class="file-preview-spreadsheet"
             bytes={file()?.bytes ?? null}
+            fileKey={props.fileKey ?? file()?.name}
             editing={props.spreadsheetEditing}
+            openCanvas={props.openSpreadsheetCanvas}
+            onOpenLink={props.onOpenLink}
           />
         </Show>
         <Show when={previewKind() === "document"}>

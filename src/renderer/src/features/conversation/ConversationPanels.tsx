@@ -30,7 +30,10 @@ import {
   SidePanelToggle,
 } from "@openbot/ui/features/conversation/SidePanel";
 import { SideQuestionPanel } from "@openbot/ui/features/conversation/SideQuestionPanel";
-import type { SpreadsheetCellEditing } from "@openbot/ui/features/conversation/SpreadsheetFilePreview";
+import type {
+  OpenSpreadsheetCanvas,
+  SpreadsheetCellEditing,
+} from "@openbot/ui/features/conversation/SpreadsheetFilePreview";
 import { SubagentPanel } from "@openbot/ui/features/conversation/Subagents";
 import { ThreadsPane } from "@openbot/ui/features/conversation/threads/ThreadsPane";
 import { VoicePill } from "@openbot/ui/features/conversation/VoicePill";
@@ -1305,6 +1308,32 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               },
             };
           };
+          const openSpreadsheetCanvas = createMemo<OpenSpreadsheetCanvas | undefined>(() => {
+            const { openSpreadsheetPreview, renderSpreadsheetViewport, readSpreadsheetMedia, closeSpreadsheetPreview } =
+              conversationRuntime(props).agent;
+            if (
+              !openSpreadsheetPreview ||
+              !renderSpreadsheetViewport ||
+              !readSpreadsheetMedia ||
+              !closeSpreadsheetPreview
+            )
+              return undefined;
+            return async (bytes) => {
+              const session = await openSpreadsheetPreview(bytes);
+              let closed = false;
+              return {
+                sheetInfo: session.sheetInfo,
+                renderViewport: (sheetIndex, viewport) =>
+                  renderSpreadsheetViewport({ handleId: session.handleId, sheetIndex, viewport }),
+                readMedia: (assetId) => readSpreadsheetMedia({ handleId: session.handleId, assetId }),
+                dispose: () => {
+                  if (closed) return;
+                  closed = true;
+                  void closeSpreadsheetPreview(session.handleId).catch(() => undefined);
+                },
+              };
+            };
+          });
           return (
             <Loading>
               <FilePreviewPanel
@@ -1343,6 +1372,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
                 onReveal={props.runtime ? undefined : revealSidebarFile}
                 transfer={transfer()}
                 spreadsheetEditing={spreadsheetEditing()}
+                openSpreadsheetCanvas={openSpreadsheetCanvas()}
                 onClose={closeShownSidePanelFile}
               />
             </Loading>

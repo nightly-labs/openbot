@@ -3658,6 +3658,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       editSpreadsheetCell: async () => {
         throw new Error("Spreadsheet editing is available in the desktop app.");
       },
+      openSpreadsheetPreview: async () => {
+        throw new Error("Spreadsheet canvas preview is unavailable in mock mode.");
+      },
+      renderSpreadsheetViewport: async () => {
+        throw new Error("Spreadsheet canvas preview is unavailable in mock mode.");
+      },
+      readSpreadsheetMedia: async () => null,
+      closeSpreadsheetPreview: async () => undefined,
       sendMessage: async (input: SendMessageInput) => {
         if (input.taskId)
           return runTaskTurn(findTask(input.agentId, input.taskId), input.text, input.replyToMessageId ?? null);

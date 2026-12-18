@@ -104,6 +104,12 @@ import { webMemorySourceApi } from "./web-memory-source";
 import { openWebMessageLink, webMessageLinks } from "./web-message-link-relay";
 import { webNearWalletApi } from "./web-near-wallet";
 import type { WebWorkspaceRuntime } from "./web-runtime";
+import {
+  closeWebSpreadsheetPreview,
+  openWebSpreadsheetPreview,
+  readWebSpreadsheetMedia,
+  renderWebSpreadsheetViewport,
+} from "./web-spreadsheet-preview";
 
 type HostEvents = (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
 
@@ -459,6 +465,10 @@ export function createWebConversationRuntime(
       listWorkspaceDirectory: ({ agentId, path }) => remote.workspaceDirectory(agentId, path),
       readSpreadsheetCell: (input) => remote.readSpreadsheetCell(input),
       editSpreadsheetCell: (input) => remote.editSpreadsheetCell(input),
+      openSpreadsheetPreview: (bytes) => openWebSpreadsheetPreview(bytes),
+      renderSpreadsheetViewport: (input) => renderWebSpreadsheetViewport(input),
+      readSpreadsheetMedia: (input) => readWebSpreadsheetMedia(input),
+      closeSpreadsheetPreview: (handleId) => closeWebSpreadsheetPreview(handleId),
       onAttachmentImport(listener) {
         listeners.add(listener);
         return () => {

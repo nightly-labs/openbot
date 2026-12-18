@@ -58,7 +58,14 @@ import { AttachmentDownloadStopped } from "../remote-attachment-cache";
 import { decodeVoid } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
 import { remoteCall, remoteDecode } from "../remote-service-effects";
-import { editSpreadsheetCell, readSpreadsheetCell } from "../spreadsheet-cell-editor";
+import {
+  closeSpreadsheetPreview,
+  editSpreadsheetCell,
+  openSpreadsheetPreview,
+  readSpreadsheetCell,
+  readSpreadsheetMedia,
+  renderSpreadsheetViewport,
+} from "../spreadsheet-cell-editor";
 import {
   agentRequest,
   parseAttachmentData,
@@ -75,6 +82,10 @@ import {
   parsePreviewSharedFile,
   parsePreviewWorkspaceFile,
   parseSpreadsheetCell,
+  parseSpreadsheetMediaInput,
+  parseSpreadsheetPreviewBytes,
+  parseSpreadsheetPreviewHandle,
+  parseSpreadsheetViewportInput,
 } from "./agent-inputs";
 import { type IpcGroupHandlers, payloadHandler } from "./define-ipc-group";
 import { routeToServer } from "./route-to-server";
@@ -388,6 +399,16 @@ export function attachmentIpcHandlers({
           );
         },
       }),
+      openSpreadsheetPreview: payloadHandler(parseSpreadsheetPreviewBytes, (bytes) => openSpreadsheetPreview(bytes)),
+      renderSpreadsheetViewport: payloadHandler(parseSpreadsheetViewportInput, (input) =>
+        renderSpreadsheetViewport(input),
+      ),
+      readSpreadsheetMedia: payloadHandler(parseSpreadsheetMediaInput, (input) =>
+        readSpreadsheetMedia(input.handleId, input.assetId),
+      ),
+      closeSpreadsheetPreview: payloadHandler(parseSpreadsheetPreviewHandle, (handleId) =>
+        closeSpreadsheetPreview(handleId),
+      ),
     },
   };
 }
