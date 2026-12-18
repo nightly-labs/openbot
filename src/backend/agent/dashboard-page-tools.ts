@@ -183,7 +183,35 @@ function hiddenPartStart(text: string, shown: string): number {
   }
   const mask = shown.lastIndexOf(MASK_START, shownIndex);
   const maskedBefore = shownIndex - mask;
-  return mask !== -1 && maskedBefore < MASK_START.length ? Math.max(0, textIndex - maskedBefore) : textIndex;
+  if (mask !== -1 && maskedBefore < MASK_START.length) return Math.max(0, textIndex - maskedBefore);
+  return textAfterRewrittenPart(text, shown, textIndex, shownIndex) ?? textIndex;
+}
+
+const MASK_CONTEXT_LENGTH = 40;
+
+function textAfterRewrittenPart(
+  text: string,
+  shown: string,
+  textIndex: number,
+  shownIndex: number,
+): number | undefined {
+  const mask = shown.indexOf(MASK_START, shownIndex);
+  if (mask === -1) return undefined;
+  for (let start = Math.max(shownIndex, mask - MASK_CONTEXT_LENGTH); start < mask; start += 1) {
+    const end = textEndOf(text, shown.slice(start, mask), textIndex);
+    if (end !== undefined) return end;
+  }
+  return undefined;
+}
+
+function textEndOf(text: string, shownContext: string, from: number): number | undefined {
+  const characters = [...shownContext.replace(/\s+/gu, "")];
+  if (characters.length === 0) return undefined;
+  const escaped = characters.map((character) => character.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+  const pattern = new RegExp(`${escaped.join("\\s*")}\\s*`, "gu");
+  pattern.lastIndex = from;
+  const match = pattern.exec(text);
+  return match ? match.index + match[0].length : undefined;
 }
 
 function lineAndColumn(text: string, index: number): { line: number; column: number } {

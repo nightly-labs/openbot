@@ -27036,6 +27036,11 @@ try {
       pageId: "page-1",
       markdown: 'Intro\n```json\n[{ "n": 1, "key": "item-1" }]\n```',
     });
+    const keyAfterRewrittenNumber = await tool("agent-ada", {
+      action: "write",
+      pageId: "page-1",
+      markdown: 'Prices\n```json\n[{"price": 1.50, "key": "item-1"}]\n```',
+    });
     const afterRefused = dashboardPagesStore.getSnapshot();
     const keptPage = await readPage(bobToken, "page-1");
     const cidPage = await tool("agent-ada", { action: "write", pageId: "page-1", html: keyedItems("cid") });
@@ -27058,6 +27063,8 @@ try {
         !String(savedValueInColour.result.error).includes("a1b2") &&
         !keyInSpacedJson.success &&
         keyInSpacedJson.result.error === maskedRefusal("markdown", 3, 20) &&
+        !keyAfterRewrittenNumber.success &&
+        keyAfterRewrittenNumber.result.error === maskedRefusal("markdown", 3, 26) &&
         afterRefused.pages.length === pageCountBeforeKeyed &&
         afterRefused.revision === revisionBeforeKeyed &&
         field(keptPage.body, "page", "markdown") === markdown &&
@@ -27071,6 +27078,7 @@ try {
         labeledSecret,
         savedValueInColour,
         keyInSpacedJson,
+        keyAfterRewrittenNumber,
         summary(keptPage),
         cidPage,
         summary(cidRead),
