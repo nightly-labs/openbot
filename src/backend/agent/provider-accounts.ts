@@ -45,7 +45,13 @@ import { shortenDiagnostic } from "./../stderr-diagnostics";
 import { stopProcessTree } from "../windows-process-tree";
 import { type ModelAccountUsage, readFailedUsageLimit, UsageReadFailed, usageWindowResetSince } from "./account-usage";
 import { captureBrowser, signInPageByOpenBot } from "./browser-capture";
-import { type CliCodeLogin, type CliCodePrompt, pasteCodeLoginSupported, startCliCodeLogin } from "./cli-code-login";
+import {
+  type CliCodeLogin,
+  type CliCodePrompt,
+  PROMPT_TIMEOUT_MS,
+  pasteCodeLoginSupported,
+  startCliCodeLogin,
+} from "./cli-code-login";
 import { signInCodexAccountWithAppServer } from "./codex-account-login";
 import type { ProviderAccountStore, StoredProviderAccount, StoredProviderAccountPool } from "./provider-account-store";
 import { ProviderProcessFailed, waitForSignInProcess, waitForSuccessfulProcess } from "./provider-status";
@@ -63,6 +69,38 @@ export class ProviderAccountFailed extends Schema.TaggedError<ProviderAccountFai
 
 function accountFailure(text: string): ProviderAccountFailed {
   return new ProviderAccountFailed({ cause: new Error(text) });
+}
+
+interface CapturedPage {
+  readonly url: string;
+  readonly opened: boolean;
+}
+
+interface SignInPageWait {
+  readonly provider: AgentProviderId;
+  readonly page: Deferred.Deferred<CapturedPage>;
+  readonly expiresAt: number;
+}
+
+function keepCapturedPage(
+  openExternal: (url: string) => Promise<void>,
+  page: Deferred.Deferred<CapturedPage>,
+): (url: string) => Promise<void> {
+  return (url) =>
+    openExternal(url).then(
+      () => void Deferred.doneUnsafe(page, Effect.succeed({ url, opened: true })),
+      () => void Deferred.doneUnsafe(page, Effect.succeed({ url, opened: false })),
+    );
+}
+
+function failWithoutPage(page: Deferred.Deferred<CapturedPage>): Effect.Effect<never, ProviderAccountFailed> {
+  return Deferred.await(page).pipe(
+    Effect.timeoutOrElse({
+      duration: PROMPT_TIMEOUT_MS,
+      orElse: () => Effect.fail(accountFailure(sourceText("error.provider.codeLoginNoLink"))),
+    }),
+    Effect.andThen(Effect.never),
+  );
 }
 
 export function ownApiKeyNotice(account: AccountReadResult["account"] | undefined): string | null {
@@ -146,6 +184,7 @@ export class ProviderAccounts {
   readonly #codeResults = new Map<string, { error: string | null }>();
   readonly #codeSignIns = new Set<string>();
   readonly #pasteLogins = new Map<string, CliCodeLogin>();
+  readonly #signInPages = new Map<string, SignInPageWait>();
   readonly #checks = new Map<string, Fiber.Fiber<void>>();
   readonly #checkPermits = Semaphore.makeUnsafe(ACCOUNT_CLI_CONCURRENCY);
   readonly #usage = new Map<string, { limit: AccountUsageLimit; resetCredits: number | null | undefined }>();
@@ -317,10 +356,13 @@ export class ProviderAccounts {
       this.#forgetUsage(account.id);
       this.#usageGate(account.id).reset();
     }
-    if (code) {
-      this.#codeResults.delete(account.id);
-      this.#codeSignIns.add(account.id);
-    }
+    const pageWait: SignInPageWait | undefined =
+      !onHost && !code && !("kind" in command) && signInPageByOpenBot(false, command)
+        ? { provider, page: Deferred.makeUnsafe<CapturedPage>(), expiresAt: Date.now() + command.timeoutMs }
+        : undefined;
+    if (code || pageWait) this.#codeResults.delete(account.id);
+    if (code) this.#codeSignIns.add(account.id);
+    if (pageWait) this.#signInPages.set(account.id, pageWait);
     this.#setState(account.id, { state: "connecting", message: null });
     const signIn = Effect.scoped(
       Effect.gen({ self: this }, function* () {
@@ -393,7 +435,9 @@ export class ProviderAccounts {
             openExternal,
             command.timeoutMs,
           ).pipe(Effect.mapError((error) => signInCause(error) ?? new ProviderAccountFailed({ cause: error.cause })));
-        const browser = signInPageByOpenBot(onHost, command) ? yield* captureBrowser(openExternal) : {};
+        const browser = signInPageByOpenBot(onHost, command)
+          ? yield* captureBrowser(pageWait ? keepCapturedPage(openExternal, pageWait.page) : openExternal)
+          : {};
         const target = cliSpawnTarget(cli.executable, command.argv);
         const child = yield* Effect.acquireRelease(
           Effect.sync(() =>
@@ -414,9 +458,10 @@ export class ProviderAccounts {
           ),
           (child) => stopProcessTree(child).pipe(Effect.ignore),
         );
-        yield* waitForSignInProcess(child, command).pipe(
+        const finished = waitForSignInProcess(child, command).pipe(
           Effect.mapError((error) => (error.cause instanceof ProviderSignInError ? error.cause : error)),
         );
+        yield* pageWait ? Effect.raceFirst(finished, failWithoutPage(pageWait.page)) : finished;
       }),
     ).pipe(
       Effect.andThen(this.#check(account, true, addedFromBrowserAccount)),
@@ -441,14 +486,15 @@ export class ProviderAccounts {
       Effect.catch((error) => Effect.succeed(this.#message(provider, error))),
       Effect.tap((error) =>
         Effect.sync(() => {
-          if (code) this.#codeResults.set(account.id, { error });
+          if (code || pageWait) this.#codeResults.set(account.id, { error });
         }),
       ),
       Effect.ensuring(
         Effect.sync(() => {
           this.#signIns.delete(account.id);
           this.#added.delete(account.id);
-          if (code) this.#codeSignIns.delete(account.id);
+          if (code || pageWait) this.#codeSignIns.delete(account.id);
+          if (this.#signInPages.get(account.id) === pageWait) this.#signInPages.delete(account.id);
         }),
       ),
     );
@@ -496,6 +542,29 @@ export class ProviderAccounts {
         expiresAt,
       },
     };
+  }).bind(this);
+
+  readonly signInPage = Effect.fn("ProviderAccounts.signInPage")(function* (
+    this: ProviderAccounts,
+    provider: AgentProviderId,
+    accountId: string | null,
+    evenIfOpened: boolean,
+  ): Effect.fn.Return<ProviderAccountCodeLoginStart | null, ProviderAccountFailed> {
+    const waiting = [...this.#signInPages].findLast(
+      ([id, wait]) => wait.provider === provider && (accountId === null ? this.#added.has(id) : id === accountId),
+    );
+    const signIn = waiting && this.#signIns.get(waiting[0]);
+    if (!waiting || !signIn) return null;
+    const [id, wait] = waiting;
+    const outcome = yield* Effect.raceFirst(
+      Deferred.await(wait.page).pipe(Effect.map((page) => ({ page, error: null }))),
+      Fiber.await(signIn).pipe(Effect.map((exit) => ({ page: null, error: Exit.isSuccess(exit) ? exit.value : null }))),
+    );
+    if (outcome.error) return yield* accountFailure(outcome.error);
+    const page = outcome.page;
+    if (!page || (page.opened && !evenIfOpened) || !this.#signIns.has(id)) return null;
+    this.#codeSignIns.add(id);
+    return { accountId: id, start: { kind: "link", verificationUrl: page.url, expiresAt: wait.expiresAt } };
   }).bind(this);
 
   submitCode(provider: AgentProviderId, accountId: string, code: string): void {

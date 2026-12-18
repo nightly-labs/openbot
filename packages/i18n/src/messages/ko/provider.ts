@@ -267,6 +267,7 @@ export const messages = {
   "provider.account.renameLabel": "{name}의 이름",
   "provider.account.signInAgain": "다시 로그인",
   "provider.account.cancelSignIn": "로그인 취소",
+  "provider.account.showSignInLink": "로그인 링크 보기",
   "provider.account.finishSignIn": "브라우저에서 로그인을 마치세요.",
   "provider.account.remove": "계정 제거",
   "provider.account.disconnect": "연결 해제",

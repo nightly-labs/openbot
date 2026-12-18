@@ -118,6 +118,7 @@ export interface ProviderConnectionOptions {
 export interface ProviderConnectionController extends ProviderConnectionApi {
   connectAccount: (provider: AgentProviderId, accountId: string | null) => void;
   connectAccountWithCode: (provider: AgentProviderId, accountId: string | null) => void;
+  showAccountSignInPage: (provider: AgentProviderId, page: ProviderAccountCodeLoginStart) => void;
 }
 
 export function createProviderConnection(options: ProviderConnectionOptions): ProviderConnectionController {
@@ -211,6 +212,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
     method: Exclude<ProviderCodeLoginMethod, "address">,
     opener: ProviderCodeLoginOpener | null,
     accountId?: string | null,
+    accountPage?: ProviderAccountCodeLoginStart,
   ): Promise<void> {
     const generation = ++codeLoginGeneration;
     clearCodeLoginExpiry();
@@ -258,7 +260,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
       if (accountId !== undefined) {
         const accountCode = target.accountCode;
         if (!accountCode) throw failed();
-        const account = await accountCode.start(provider, accountId);
+        const account = accountPage ?? (await accountCode.start(provider, accountId));
         if (generation !== codeLoginGeneration) {
           if (codeLoginProvider() !== provider || codeLoginAccount !== account.accountId)
             void accountCode.cancel(provider, account.accountId).catch(() => undefined);
@@ -650,6 +652,8 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
       void startProviderCodeLogin(provider, relay ? "relay" : "host-page", null, accountId);
     },
     connectAccountWithCode: (provider, accountId) => void startProviderCodeLogin(provider, "code", null, accountId),
+    showAccountSignInPage: (provider, page) =>
+      void startProviderCodeLogin(provider, "code", null, page.accountId, page),
     alternative: (provider, opener) => run(provider, alternativeMethod(provider), opener ?? null),
     regionChoice,
     chooseRegion: (region) => settleRegionChoice?.(region),

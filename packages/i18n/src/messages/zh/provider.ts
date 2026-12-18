@@ -266,6 +266,7 @@ export const messages = {
   "provider.account.renameLabel": "{name} 的名字",
   "provider.account.signInAgain": "再次登录",
   "provider.account.cancelSignIn": "放弃登录",
+  "provider.account.showSignInLink": "显示登录链接",
   "provider.account.finishSignIn": "请回到浏览器里完成登录。",
   "provider.account.remove": "移除账户",
   "provider.account.disconnect": "断开连接",

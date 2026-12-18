@@ -277,6 +277,7 @@ export const messages = {
   "provider.account.renameLabel": "{name} adı",
   "provider.account.signInAgain": "Tekrar oturum aç",
   "provider.account.cancelSignIn": "Oturum açmayı iptal et",
+  "provider.account.showSignInLink": "Oturum açma bağlantısını göster",
   "provider.account.finishSignIn": "Oturum açma işlemini tarayıcıda tamamlayın.",
   "provider.account.remove": "Hesabı kaldır",
   "provider.account.disconnect": "Bağlantıyı kes",

@@ -45,6 +45,7 @@ import {
   Copy,
   DropdownMenu,
   Ellipsis,
+  ExternalLink,
   Gauge,
   IconButton,
   Input,
@@ -87,6 +88,7 @@ import type { ProviderPickerOption } from "../../components/ProviderPicker";
 import {
   accountApiKeySignInOffered,
   accountCodeSignInOffered,
+  accountSignInLinkOffered,
   earlierAccountWithSameEmail,
   hasKeyAccounts,
   isApiKeyAccount,
@@ -1374,6 +1376,16 @@ function AccountRow(
               </Show>
               <Show when={own()}>
                 <AlternativeItem row={props.row} provider={props.option.id} />
+              </Show>
+              <Show when={connecting() && accountSignInLinkOffered(props.option.id, props.accountActions)}>
+                <DropdownMenu.Item
+                  onSelect={() =>
+                    props.run(name(), () => props.accountActions?.showSignInPage?.(props.option.id, props.account.id))
+                  }
+                >
+                  <ExternalLink aria-hidden="true" />
+                  {t("provider.account.showSignInLink")}
+                </DropdownMenu.Item>
               </Show>
               <Show when={signInAgain() && accountCodeSignInOffered(props.option.id, props.accountActions)}>
                 <DropdownMenu.Item

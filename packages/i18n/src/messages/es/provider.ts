@@ -271,6 +271,7 @@ export const messages = {
   "provider.account.renameLabel": "Nombre de {name}",
   "provider.account.signInAgain": "Volver a iniciar sesión",
   "provider.account.cancelSignIn": "Cancelar inicio de sesión",
+  "provider.account.showSignInLink": "Ver enlace de inicio de sesión",
   "provider.account.finishSignIn": "Termina de iniciar sesión en el navegador.",
   "provider.account.remove": "Eliminar cuenta",
   "provider.account.disconnect": "Desconectar",

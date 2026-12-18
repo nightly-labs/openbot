@@ -139,6 +139,7 @@ import type {
   PasteProviderRelaySignInInput,
   ProviderAccountCodeLoginStart,
   ProviderAccountCodeLoginStatus,
+  ProviderAccountSignInPageInput,
   ProviderApiKeyState,
   ProviderCodeLoginStart,
   ProviderHostSignInStatus,
@@ -1045,6 +1046,9 @@ export const IPC_ENDPOINTS = {
     startProviderCodeLogin: request<AgentProviderId, ProviderCodeLoginStart>()("app:start-provider-code-login"),
     cancelProviderCodeLogin: request<AgentProviderId, AgentStatus>()("app:cancel-provider-code-login"),
     connectProviderAccount: request<ConnectProviderAccountInput, AgentStatus>()("app:connect-provider-account"),
+    providerAccountSignInPage: request<ProviderAccountSignInPageInput, ProviderAccountCodeLoginStart | null>()(
+      "app:provider-account-sign-in-page",
+    ),
     connectProviderAccountKey: request<ConnectProviderAccountKeyInput, AgentStatus>()(
       "app:connect-provider-account-key",
     ),
