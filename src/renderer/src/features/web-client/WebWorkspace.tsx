@@ -464,6 +464,7 @@ import { createCommunityCardVisibility } from "../sidebar/community-card";
 import { createSidebarAlertCards, SidebarAlertCards } from "../sidebar/SidebarAlertCards";
 import { ServerUpgradeOffer } from "../sidebar/server-upgrade-offer";
 import { isReaderAuthor } from "../team/reader-identity";
+import { prefetchUsageReport, USAGE_WARM_UP_DELAY_MS } from "../usage/usage-report-cache";
 import type { ServerVaultOptions } from "../vault/ServerVaultPanel";
 import { createNearWalletStore } from "../vault/stores/near-wallet-store";
 import { createVaultStore } from "../vault/stores/vault-store";
@@ -998,6 +999,21 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     });
   }
   const usageCalls = createWebUsagePort(workspace, hostRequest, servers);
+  function readyUsageServerId(): string | undefined {
+    return workspace.state.status === "online" ? server()?.id : undefined;
+  }
+  function preloadUsage(serverId: string | undefined) {
+    void AgentUsagePanel.preload();
+    if (serverId) prefetchUsageReport(usageCalls, serverId);
+  }
+  createEffect(
+    () => readyUsageServerId(),
+    (serverId) => {
+      if (!serverId) return;
+      const timer = setTimeout(() => preloadUsage(serverId), USAGE_WARM_UP_DELAY_MS);
+      return () => clearTimeout(timer);
+    },
+  );
   async function openNotified(hostId: string, agentId: string, taskId?: string | null) {
     setMobilePane("conversation");
     if (hostId !== workspace.state.host?.hostId) {
@@ -3732,6 +3748,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                 const id = server()?.id;
                 if (id) void openHostPage(id, "usage", button);
               }}
+              onPreloadUsage={() => preloadUsage(readyUsageServerId())}
               mediaCredits={mediaCredits()}
               onMediaCredits={(provider) => {
                 setSuggestedApp({ appId: provider, connect: false });
