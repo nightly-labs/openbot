@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentSummary, ConversationMessage } from "@openbot/contracts/ipc";
+import { runMessageSearch } from "../src/backend/database/conversation-message-search";
 import { drainCommitDurations } from "../src/backend/database/sqlite-transaction";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -15,6 +16,7 @@ const THREAD_ID = `openbot-thread-${AGENT_ID}`;
 const TURN_ID = "streaming-search-turn";
 const DELTAS = 200;
 const STREAMED_WORD = "quartzlantern";
+const SHORT_STREAMED_WORD = STREAMED_WORD.slice(0, 2);
 const FINAL_WORD = "emberharbor";
 const SENTENCE = "The agent wrote the next part of a long answer about the release plan. ";
 const print = (line: string) => process.stdout.write(`${line}\n`);
@@ -108,10 +110,18 @@ try {
   const streamMs = Math.round((performance.now() - streamStarted) * 10) / 10;
   const indexBytesAfterStream = searchIndexBytes(opened);
   const streamedHitsWhileStreaming = hits(opened, STREAMED_WORD);
+  const searchPlan = opened.prepareMessageSearch(STREAMED_WORD, AGENT_ID);
+  assert.ok(searchPlan?.useIndex, "Expected a ready FTS index for the long query.");
+  const withoutIndex = { ...searchPlan, useIndex: false };
+  const fallbackHitsWhileStreaming = [
+    hits(opened, SHORT_STREAMED_WORD),
+    runMessageSearch(opened.connection, withoutIndex).total,
+  ];
   const streamCommits = drainCommitDurations();
 
   assert.equal(indexBytesAfterStream, indexBytesBeforeStream, "Streaming text went into the search index.");
   assert.equal(streamedHitsWhileStreaming, 0, "Search found text of a message that is still streaming.");
+  assert.deepEqual(fallbackHitsWhileStreaming, [0, 0], "Fallback search found a message that is still streaming.");
   assert.ok(streamCommits.length >= DELTAS, `Expected at least ${DELTAS} commit times, got ${streamCommits.length}.`);
 
   const finalText = `${text}${FINAL_WORD}`;
@@ -127,6 +137,11 @@ try {
   const completeMs = Math.round((performance.now() - completeStarted) * 10) / 10;
   const indexBytesBeforeIndexing = searchIndexBytes(opened);
   const finalHitsBeforeIndexing = hits(opened, FINAL_WORD);
+  const fallbackHitsAfterComplete = [
+    hits(opened, SHORT_STREAMED_WORD),
+    runMessageSearch(opened.connection, withoutIndex).total,
+  ];
+  assert.deepEqual(fallbackHitsAfterComplete, [1, 1], "Fallback search did not find the completed message.");
   const indexStarted = performance.now();
   await opened.messageSearchIndexed();
   const indexWaitMs = Math.round(performance.now() - indexStarted);
@@ -166,6 +181,8 @@ try {
     pendingAfterIndexing,
     indexBytesAfterComplete,
     streamedHitsWhileStreaming,
+    fallbackHitsWhileStreaming,
+    fallbackHitsAfterComplete,
     finalHits,
     streamedHitsAfterComplete,
     streamCommits: {
