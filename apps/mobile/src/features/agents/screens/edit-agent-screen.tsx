@@ -120,6 +120,8 @@ type AgentPage =
   | "advanced"
   | "voice"
   | "memory"
+  | "archived-memories"
+  | "archived-memory"
   | "routine";
 
 export function EditAgentScreen({ page = "info" }: { page?: AgentPage }) {
@@ -531,6 +533,8 @@ function AgentForm({
       page === "files" ||
       page === "routines" ||
       page === "memory" ||
+      page === "archived-memories" ||
+      page === "archived-memory" ||
       page === "routine" ? (
         <AgentInformation agent={agent} available={available} section={page} />
       ) : null}

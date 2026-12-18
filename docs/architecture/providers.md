@@ -384,12 +384,30 @@ the latest context reset, with the side-question transcript budget. The prompt h
 essential memory and as many searchable memories as fit 12,000 characters: first those that share
 the most words with the reviewed conversation, then the newest. It states how many are not shown,
 so a review stays the same size at any memory limit. Chat and memory text pass through
-the secret redaction before the prompt is made. The model answers `add`, `update` and `forget`
-operations as JSON. `AgentMemories.applyReview` commits them as one turn through the checks of the
-memory tools: the memory limit, the essential budget, duplicates and the user's selections. A
-review does not change a memory that the user wrote or whose inclusion the user chose, a memory
-whose text changed after the review read it, or a memory whose text the redaction changed. A memory
-clear during the review drops all of its changes.
+the secret redaction before the prompt is made. The model answers `add`, `update`, `forget` and
+`archive` operations as JSON. `AgentMemories.applyReview` archives first, then commits the others as
+one turn through the checks of the memory tools: the memory limit, the essential budget, duplicates
+and the user's selections. A review does not change a memory that the user wrote or whose inclusion
+the user chose, a memory whose text changed after the review read it, or a memory whose text the
+redaction changed. A memory clear during the review drops all of its changes.
+
+### Memory archive
+
+An agent memory is active or archived (`projection_agent_memories.archived_at`, migration 85). The
+memory limit counts only active memories, and the agent, the review prompt and the Memories list see
+only them. When a new memory would pass the limit, `AgentMemoryStore` first moves the least recently
+used memory to the archive: the oldest of `updated_at` and `last_used_at`, only from the memories
+that the agent saved itself, that are not essential and whose inclusion the user did not choose. When
+no memory can move, the save is refused as before. `search_memories` and site memories set
+`last_used_at` at most once a day. When `search_memories` finds fewer active matches than it can
+return, it also searches the archive, and restores each archived match. A save with the text of an
+archived memory restores that memory. Archive and restore are `agent-memory.archived` and
+`agent-memory.restored` events. Archiving keeps the memory's inclusion; a restore makes an essential
+memory searchable only when the essential budget is full. The archive has no size limit. Clearing the
+memories also deletes the archive, a duplicated agent gets a copy of it, and an instance transfer and
+a data export include it. The user archives, restores and deletes archived
+memories in Memories; a joined server serves this with `agent-memory-archive-v1`. Chat memory-change
+lines do not show archive changes, because released clients refuse an unknown action.
 
 Only one review runs at a time, and only when a profile-client slot stays free for the user. A
 review that cannot start waits, and starts when the running review ends or at the next turn. A

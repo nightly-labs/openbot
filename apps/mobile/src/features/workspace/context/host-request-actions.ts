@@ -102,6 +102,7 @@ import {
 } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEET_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/agent-meet-model-v1";
 import { AGENT_MEMORIES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memories-v1";
+import { AGENT_MEMORY_ARCHIVE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-archive-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import {
   AGENT_MEMORY_SOURCE_CAPABILITY,
@@ -485,6 +486,7 @@ import {
   agentTaskControl,
   applyAgentImport,
   applyInstanceTransfer,
+  archiveAgentMemory,
   branchAgentThread,
   clearAgentContext,
   deleteAgentThread,
@@ -506,7 +508,9 @@ import {
   readAgentMemorySelection,
   readAgentTask,
   readAgentThreadPage,
+  readArchivedAgentMemories,
   renameAgentThread,
+  restoreAgentMemory,
   runQueuedMessageAsAgentTask,
   sendAgentTaskMessage,
   setAgentMemoryInclusion,
@@ -582,6 +586,9 @@ type HostRequestActions = Pick<
   | "testAgentRoutine"
   | "loadAgentModels"
   | "loadAgentMemories"
+  | "loadArchivedAgentMemories"
+  | "archiveAgentMemory"
+  | "restoreAgentMemory"
   | "loadAgentMemorySelection"
   | "setAgentMemoryInclusion"
   | "loadAgentRoutines"
@@ -923,6 +930,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canAskSideQuestion: (serverId) => has(serverId, SIDE_QUESTION_CAPABILITY),
     canBranchThreads: (serverId) => has(serverId, AGENT_THREAD_BRANCHES_CAPABILITY),
     canPageThreads: (serverId) => has(serverId, AGENT_THREAD_PAGES_CAPABILITY),
+    canArchiveAgentMemories: (serverId) => has(serverId, AGENT_MEMORY_ARCHIVE_CAPABILITY),
     canUseWorkflows: (serverId) => has(serverId, WORKFLOWS_CAPABILITY),
     canUseWorkflowGitHub: (serverId) =>
       has(serverId, WORKFLOWS_CAPABILITY) && has(serverId, WORKFLOWS_GITHUB_CAPABILITY),
@@ -1189,6 +1197,19 @@ export function createHostRequestActions({
         try: () => request(method, path, decode, body, serverId),
         catch: (cause) => new TeamRequestError({ cause }),
       });
+  }
+  function memoryArchiveRequest(serverId: string): AgentMemoriesRequest<TeamRequestError> {
+    requireCapability(
+      capabilities,
+      serverId,
+      AGENT_MEMORY_ARCHIVE_CAPABILITY,
+      "error.team.agentMemoryArchiveUnsupported",
+    );
+    return memoryRequest(serverId);
+  }
+  function refreshAgentMemories(serverId: string, agentId: string) {
+    for (const part of ["memories", "archived-memories", "memory-selection"] as const)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.agentRecord(queryScope, serverId, agentId, part) });
   }
   const checks = createHostRequestChecks(capabilities);
   const actions: HostRequestActions = {
@@ -1577,7 +1598,11 @@ export function createHostRequestActions({
       );
     },
     deleteAgentMemory: async (agentId, memoryId, serverId) => {
-      await request("DELETE", TEAM_API_ROUTES.agent.memory(agentId, memoryId), ignoreResponse, undefined, serverId);
+      try {
+        await request("DELETE", TEAM_API_ROUTES.agent.memory(agentId, memoryId), ignoreResponse, undefined, serverId);
+      } finally {
+        refreshAgentMemories(serverId, agentId);
+      }
     },
     createAgentRoutine: async (input, serverId) => {
       const fields = {
@@ -1708,6 +1733,22 @@ export function createHostRequestActions({
     },
     loadAgentMemories: (agentId, serverId) =>
       runTeamRequest(readAgentMemories(memoryRequest(serverId), agentId, has(serverId, AGENT_MEMORIES_CAPABILITY))),
+    loadArchivedAgentMemories: async (agentId, serverId) =>
+      runTeamRequest(readArchivedAgentMemories(memoryArchiveRequest(serverId), agentId)),
+    archiveAgentMemory: async (input, serverId) => {
+      try {
+        await runTeamRequest(archiveAgentMemory(memoryArchiveRequest(serverId), input));
+      } finally {
+        refreshAgentMemories(serverId, input.agentId);
+      }
+    },
+    restoreAgentMemory: async (input, serverId) => {
+      try {
+        await runTeamRequest(restoreAgentMemory(memoryArchiveRequest(serverId), input));
+      } finally {
+        refreshAgentMemories(serverId, input.agentId);
+      }
+    },
     loadAgentRoutines: (agentId, serverId) =>
       synced.routines.read(
         serverId,

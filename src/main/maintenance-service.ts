@@ -31,7 +31,10 @@ interface MaintenanceContext {
   translate: AppTranslate;
 }
 interface ExportDataContext {
-  service: Pick<AgentService, "listAgents" | "readConversation" | "listQueue" | "listMemories">;
+  service: Pick<
+    AgentService,
+    "listAgents" | "readConversation" | "listQueue" | "listMemories" | "listArchivedMemories"
+  >;
   mailbox: Pick<MailboxStore, "listExportAttachments">;
   parentWindow: BrowserWindow | null;
   translate: AppTranslate;
@@ -88,7 +91,10 @@ export const exportOpenBotData = Effect.fn("Archive.exportOpenBotData")(function
             ],
           },
           agents: agents.map(toBackupAgent),
-          memories: agents.flatMap((agent) => context.service.listMemories(agent.id)),
+          memories: agents.flatMap((agent) => [
+            ...context.service.listMemories(agent.id),
+            ...context.service.listArchivedMemories(agent.id),
+          ]),
           conversations,
           queues,
         };

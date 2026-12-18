@@ -173,6 +173,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "يمكن أن يكون للوكيل {limit} ذكريات كحد أقصى.",
   "error.backend.agentMemoryLimitReached":
     "لديك {saved} من {limit} ذكريات. لإفساح المجال، حدّث ذكرى واحدة بواسطة memoryId بالنص المدمج لذكريين مرتبطتين، ثم انسَ الأخرى، أو انسَ ذكرى لم تعد صحيحة. ثم حاول مرة أخرى.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "لديك {saved} من {limit} ذكريات. عند حفظ هذه الذكرى، تنتقل الذكرى الأقل استخدامًا مؤخرًا إلى الأرشيف. تعثر search_memories أيضًا على الذكريات المؤرشفة وتستعيدها.",
+  "error.backend.agentMemoryArchiveFull":
+    "لدى هذا الوكيل {limit} ذكريات، ولا يمكن نقل أي منها إلى الأرشيف. احذف ذكرى أو أرشفها أولًا.",
   "error.backend.agentMemoryLimitExceeded":
     "لديك {saved} ذكريات، والحد هو {limit}. عيّن المستخدم الحد أقل من عدد الذكريات المحفوظة. لا تنسَ ذكريات لإفساح المجال. أخبر المستخدم أن هذه الذكرى لم تُحفظ.",
   "error.backend.channelHistoryArriving": "لا تزال رسالة مشتركة قيد الوصول. استأنف عند اكتمالها.",
