@@ -45,8 +45,13 @@ export interface ClientComputer {
   ): Effect.Effect<ClientComputerResult, ClientComputerFailed>;
 }
 
-const NOT_SHARED =
-  "The person who sent this message does not share a computer with this server now. Tell the person to open OpenBot on their computer and turn on Server Settings > General > Share this computer with agents. Do not try another way to reach their computer.";
+const SHARING_STEPS =
+  "in the OpenBot desktop app on the computer to share, open the server that runs you, then Server settings > General > Your computer, and turn on Share this computer with agents. The desktop app and this server must be version 0.90.0 or later. The web app and the phone app do not have this switch.";
+
+const NOT_SHARED = `The person who sent this message does not share a computer with this server now. Tell the person: ${SHARING_STEPS} Do not try another way to reach their computer.`;
+
+const TYPED_HERE =
+  "The person typed this message in OpenBot on the computer that runs you, so you already run on their computer. Use your own shell, files and browser for it. They do not need to share this computer.";
 
 const FAILURES: Record<ClientComputerFailureCode, string> = {
   denied: "The person denied this action on their computer. Do not try it again in another way; tell the person.",
@@ -226,9 +231,11 @@ export const runUserComputerTool = Effect.fn("runUserComputerTool")(function* (
   requesters: readonly string[],
   agent: { id: string; name: string },
   args: unknown,
+  typedHere = false,
 ) {
   const memberId = computerRequester(requesters);
   const computers = computer && memberId ? computer.computers(memberId) : [];
+  if (typedHere && computers.length === 0) return failure(TYPED_HERE);
   if (!computer || !memberId || computers.length === 0) return failure(NOT_SHARED);
   if (isRecord(args) && args.action === "list_machines")
     return { success: true, contentItems: [{ type: "inputText", text: machinesText(computers) }] };
