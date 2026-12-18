@@ -100,6 +100,7 @@ export interface AgentClient {
     turnId: string,
     target: CommandWaitTarget,
   ): Effect.Effect<"message" | "check_output" | readonly CommandWaitResult[]>;
+  stopTurnCommands?(externalThreadId: string, turnId: string): Effect.Effect<void, ProviderClientOperationError>;
   wakesAfterBackgroundWork?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
   wakeAfterLostWork?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
   archiveThread?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
