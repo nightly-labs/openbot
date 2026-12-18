@@ -303,6 +303,11 @@ const agents = new AgentService({
 const activeTurn = async (agentId: string) => (await runCauseEffect(agents.readConversation(agentId))).activeTurnId;
 const threadOf = (agentId: string) => store.activeProviderSession(agentId)?.externalSessionId;
 
+async function serverTurnEnded(agentId: string, reply: string): Promise<boolean> {
+  const conversation = await runCauseEffect(agents.readConversation(agentId));
+  return conversation.activeTurnId === null && conversation.messages.some((message) => message.text === reply);
+}
+
 async function startAgent(name: string, firstMessage: string, welcome = false) {
   const agent = await runCauseEffect(
     agents.createAgent(
@@ -354,7 +359,7 @@ try {
   await runCauseEffect(agents.initialize());
 
   const editor = await startAgent("Editor", "Start the preview server.");
-  await waitFor("editor: the server turn ends", async () => threadOf(editor) && (await activeTurn(editor)) === null);
+  await waitFor("editor: the server turn ends", () => serverTurnEnded(editor, "The preview server runs."));
   const editorTurn = await startWork(editor, "Render the video.");
   const editorThread = threadOf(editor);
   assert.ok(editorThread, "editor: no Codex thread");
@@ -363,7 +368,7 @@ try {
   await checkCase("stop", stopFrom, [editorThread], ["render-child", "render-job"], ["preview-server"]);
 
   const mixer = await startAgent("Mixer", "Start the preview server.");
-  await waitFor("mixer: the server turn ends", async () => threadOf(mixer) && (await activeTurn(mixer)) === null);
+  await waitFor("mixer: the server turn ends", () => serverTurnEnded(mixer, "The preview server runs."));
   await startWork(mixer, "Mix the audio.");
   await waitFor("editor: idle", async () => (await activeTurn(editor)) === null);
   await startWork(editor, "Render the video.");
@@ -380,7 +385,7 @@ try {
   );
 
   const lead = await startAgent("Lead", "Start a helper server.");
-  await waitFor("lead: the helper turn ends", async () => threadOf(lead) && (await activeTurn(lead)) === null);
+  await waitFor("lead: the helper turn ends", () => serverTurnEnded(lead, "The helper server runs."));
   const leadTurn = await startWork(lead, "Delegate the render.");
   const leadThread = threadOf(lead);
   assert.ok(leadThread, "lead: no Codex thread");
@@ -406,7 +411,7 @@ try {
   );
 
   const builder = await startAgent("Builder", "Start the preview server.");
-  await waitFor("builder: the server turn ends", async () => threadOf(builder) && (await activeTurn(builder)) === null);
+  await waitFor("builder: the server turn ends", () => serverTurnEnded(builder, "The preview server runs."));
   const builderThread = threadOf(builder);
   assert.ok(builderThread, "builder: no Codex thread");
   const spawnFrom = protocol().length;
@@ -436,19 +441,13 @@ try {
   );
 
   const encoder = await startAgent("Encoder", "Start the preview server.");
-  await waitFor("encoder: the server turn ends", async () => threadOf(encoder) && (await activeTurn(encoder)) === null);
+  await waitFor("encoder: the server turn ends", () => serverTurnEnded(encoder, "The preview server runs."));
   const encoderThread = threadOf(encoder);
   assert.ok(encoderThread, "encoder: no Codex thread");
   const director = await startAgent("Director", "Start the preview server.");
-  await waitFor(
-    "director: the server turn ends",
-    async () => threadOf(director) && (await activeTurn(director)) === null,
-  );
+  await waitFor("director: the server turn ends", () => serverTurnEnded(director, "The preview server runs."));
   const outsider = await startAgent("Outsider", "Start the preview server.");
-  await waitFor(
-    "outsider: the server turn ends",
-    async () => threadOf(outsider) && (await activeTurn(outsider)) === null,
-  );
+  await waitFor("outsider: the server turn ends", () => serverTurnEnded(outsider, "The preview server runs."));
   const askFrom = protocol().length;
   await runCauseEffect(agents.sendMessage({ agentId: director, text: `CALL:send_message:${encoder}` }));
   assert.ok(await waitFor("director: the send_message result", () => toolResult(askFrom, "send_message")));

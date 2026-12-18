@@ -2844,13 +2844,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         runsTurn: (agentId) => this.#runsTurn(agentId),
         interrupt: (agentId, turnId, mayStop) => {
           this.#turn.markAgentStop(turnId);
-          const commandOwner = this.#turnThreadCommandOwner(agentId, turnId, undefined);
-          return this.#interruptTurn(agentId, turnId, undefined, mayStop, true).pipe(
-            Effect.tap((stopped) =>
-              stopped
-                ? this.#stopTurnCommands(agentId, commandOwner, turnId)
-                : Effect.sync(() => this.#turn.forgetOpenBotStop(turnId)),
-            ),
+          return this.#interruptTurn(agentId, turnId, undefined, mayStop, true, true).pipe(
+            Effect.tap((stopped) => (stopped ? Effect.void : Effect.sync(() => this.#turn.forgetOpenBotStop(turnId)))),
             Effect.tapError(() => Effect.sync(() => this.#turn.forgetOpenBotStop(turnId))),
             toToolOperationFailed,
           );
@@ -9408,47 +9403,18 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const taskId = executionThreadId ? this.#tasks.taskForThread(executionThreadId) : null;
       const endContinuation =
         executionThreadId && taskId === null ? Effect.void : this.#drain.endPlanContinuation(agentId, taskId);
-      const stop = this.#interruptTurn(agentId, turnId, executionThreadId, undefined, options.dropsQueued === true);
-      const commandOwners = this.#turnCommandOwners(agentId, turnId, executionThreadId);
+      const stop = this.#interruptTurn(
+        agentId,
+        turnId,
+        executionThreadId,
+        undefined,
+        options.dropsQueued === true,
+        true,
+      );
       return endContinuation.pipe(
         Effect.andThen(executionThreadId ? stop : this.#steerAfterFailedStop(agentId, null, turnId, stop)),
-        Effect.tap((stopped) =>
-          stopped
-            ? Effect.forEach(commandOwners, (owner) => this.#stopTurnCommands(agentId, owner, owner.turnId), {
-                discard: true,
-              })
-            : Effect.void,
-        ),
       );
     }).pipe(Effect.asVoid);
-  }
-
-  #turnCommandOwners(
-    agentId: string,
-    turnId: string,
-    executionThreadId: string | undefined,
-  ): { client: AgentClient; externalThreadId: string; turnId: string }[] {
-    const subagents =
-      executionThreadId || this.#turn.turnStartedAt(turnId) !== null
-        ? []
-        : this.#turn
-            .workingCodexChildren(agentId, turnId)
-            .map((child) => ({ client: child.client, externalThreadId: child.threadId, turnId: child.turnId }));
-    if (subagents.length > 0) return subagents;
-    const owner = this.#turnThreadCommandOwner(agentId, turnId, executionThreadId);
-    return owner ? [owner] : [];
-  }
-
-  #turnThreadCommandOwner(
-    agentId: string,
-    turnId: string,
-    executionThreadId: string | undefined,
-  ): { client: AgentClient; externalThreadId: string; turnId: string } | null {
-    const agent = this.#store.get(agentId);
-    const threadId = executionThreadId ?? this.#conversation.snapshotWithTurn(agentId, turnId)?.threadId;
-    const externalThreadId = agent ? this.#runningSession(agent, threadId) : undefined;
-    const client = externalThreadId ? this.#conversation.openClientFor(externalThreadId) : undefined;
-    return externalThreadId && client ? { client, externalThreadId, turnId } : null;
   }
 
   #stopTurnCommands(
@@ -9485,6 +9451,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     executionThreadId?: string,
     mayStop?: () => boolean,
     dropsQueued = false,
+    stopsCommands = false,
   ) {
     const agent = yield* this.#store
       .existing(agentId)
@@ -9514,6 +9481,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           cause: Cause.squash(failure.cause),
         });
       }
+      if (stopsCommands)
+        yield* Effect.forEach(
+          children.filter((_, index) => {
+            const exit = exits[index];
+            return exit !== undefined && Exit.isSuccess(exit);
+          }),
+          (child) =>
+            this.#stopTurnCommands(agentId, { client: child.client, externalThreadId: child.threadId }, child.turnId),
+          { discard: true },
+        );
       return true;
     }
     if (!mayStop && this.#turn.turnStartedAt(turnId) === null && !this.#turn.isCompleting(turnId)) {
@@ -9564,6 +9541,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ),
       Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "interrupt turn", cause: failure.cause })),
     );
+    if (stopsCommands) yield* this.#stopTurnCommands(agentId, { client, externalThreadId: session }, turnId);
     if (!mayStop && response.turnActive === false) {
       const handled = yield* this.#queuedNotificationsHandled(client, session);
       if (this.#turnRunsOnlyInSnapshot(agentId, turnId)) {
