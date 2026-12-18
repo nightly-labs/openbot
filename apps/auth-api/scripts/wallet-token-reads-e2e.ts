@@ -266,8 +266,12 @@ async function walletOnCachesAndPurges(probe: Probe) {
   const purged = await probe(wallet("on"), { op: "purge-locked-currency", userId });
   const afterPurge = await probe(wallet("on"), { op: "credits-currency", userId, reads: "replica" });
   const cachedUsd = await probe(wallet("on"), { op: "credits-currency", userId, reads: "replica" });
+  const licenseCached = await probe(wallet("on"), { op: "license-currency", userId, reads: "replica" });
+  await probe(wallet("on"), { op: "set-license-quietly", userId, currency: "pln", status: "active" });
+  const licenseRequest = await probe(wallet("on"), { op: "license-currency", userId, reads: "request" });
+  const licenseAfterRequest = await probe(wallet("on"), { op: "license-currency", userId, reads: "replica" });
   check(
-    "G8 on: locked currency caches unlocked and locked answers and refreshes immediately on purge",
+    "G8 on: locked currency caches unlocked and locked answers across credits and license reads and refreshes on purge or request read",
     staleCurrency.ok &&
       staleCurrency.value === "eur" &&
       currencyReads(staleCurrency).length === 0 &&
@@ -277,12 +281,24 @@ async function walletOnCachesAndPurges(probe: Probe) {
       sessionsOf(currencyReads(afterPurge)).join() === "replica" &&
       cachedUsd.ok &&
       cachedUsd.value === "usd" &&
-      currencyReads(cachedUsd).length === 0,
+      currencyReads(cachedUsd).length === 0 &&
+      licenseCached.ok &&
+      licenseCached.value === "usd" &&
+      currencyReads(licenseCached).length === 0 &&
+      licenseRequest.ok &&
+      licenseRequest.value === "pln" &&
+      sessionsOf(currencyReads(licenseRequest)).join() === "primary" &&
+      licenseAfterRequest.ok &&
+      licenseAfterRequest.value === "pln" &&
+      currencyReads(licenseAfterRequest).length === 0,
     {
       stale: staleCurrency.value,
       afterPurge: afterPurge.value,
       afterPurgeD1: currencyReads(afterPurge),
       cachedUsdD1: currencyReads(cachedUsd),
+      licenseCached: { value: licenseCached.value, d1: currencyReads(licenseCached) },
+      licenseRequest: { value: licenseRequest.value, d1: currencyReads(licenseRequest) },
+      licenseAfterRequest: { value: licenseAfterRequest.value, d1: currencyReads(licenseAfterRequest) },
     },
   );
 }
