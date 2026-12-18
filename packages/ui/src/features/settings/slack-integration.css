@@ -205,6 +205,10 @@
   font-size: var(--openbot-text-sm);
 }
 
+.whatsapp-link-steps .ui-button-variant-link {
+  font-size: inherit;
+}
+
 .whatsapp-agent-picker-menu {
   z-index: calc(var(--openbot-layer-dialog-host) + 3);
 }
