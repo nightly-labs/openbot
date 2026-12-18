@@ -21,7 +21,16 @@ export interface MailArrival {
   automatic: string | null;
 }
 
-export type MailCheck = { kind: "pending"; text: string } | { kind: "answered" | "missing" };
+export type MailCheck =
+  | {
+      kind: "pending";
+      text: string;
+      sender?: string;
+      recipients?: readonly string[];
+      receivedAt?: string;
+      truncated?: boolean;
+    }
+  | { kind: "answered" | "missing" };
 export type PullCheck = { kind: "closed" | "clear" | "pending" } | { kind: "failed"; sha: string };
 
 export interface FollowUpSources {
@@ -31,8 +40,10 @@ export interface FollowUpSources {
   canChat(memberId: string, agentId: string): boolean;
   soleViewer?(memberId: string, agentId: string): boolean;
   canUseConnectors(memberId: string): boolean;
+  owner?(memberId: string): boolean;
+  canManage?(memberId: string, agentId: string): boolean;
   mailboxes(): FollowUpMailbox[] | null;
-  readMail(ref: FollowUpMail): Effect.Effect<MailCheck, unknown>;
+  readMail(ref: FollowUpMail, verifySender?: boolean): Effect.Effect<MailCheck, unknown>;
   githubAvailable(): boolean;
   readPull(repo: string, number: number): Effect.Effect<PullCheck, unknown>;
 }

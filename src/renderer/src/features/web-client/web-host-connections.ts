@@ -15,8 +15,10 @@ import {
 import { guardedListDecoder } from "@openbot/contracts/ipc-decoding";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
+import { supportsTeamCapability } from "@openbot/contracts/team-protocol/current";
 import { FOLLOW_UPS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
+import { ASSISTANCE_CAPABILITY } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { SERVER_SAFE_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/server-safe-mode-v1";
 import { SYNC_CAPABILITY } from "@openbot/contracts/team-protocol/sync-v1";
 import { runTeamEffect } from "@openbot/team-client";
@@ -139,7 +141,7 @@ export interface WebHostConnections {
   hostPresence(hostId: string, online: boolean): void;
   hostPresenceCleared(hostId: string): void;
   agentNotificationLevels(hostId: string): Promise<AgentNotificationLevelsSnapshot>;
-  followUpRequest(hostId: string): TeamApiRequest | undefined;
+  followUpRequest(hostId: string, assistance?: boolean): TeamApiRequest | undefined;
   notificationSettings(hostId: string): Promise<WebHostNotificationSettings>;
   agentPicture(hostId: string, agentId: string, source: string): Promise<string>;
   setAgentNotificationLevel(
@@ -627,9 +629,10 @@ export function createWebHostConnections(options: {
       if (!entry.capabilities?.includes(AGENT_NOTIFICATION_LEVELS_CAPABILITY)) return { server: null, agents: [] };
       return runTeamEffect(listAgentNotificationLevels(request).pipe(Effect.mapError((error) => error.cause)));
     },
-    followUpRequest(hostId) {
+    followUpRequest(hostId, assistance) {
       const entry = entries.get(hostId);
-      return entry?.peer && entry.capabilities?.includes(FOLLOW_UPS_CAPABILITY)
+      return entry?.peer &&
+        supportsTeamCapability(entry.capabilities ?? [], assistance ? ASSISTANCE_CAPABILITY : FOLLOW_UPS_CAPABILITY)
         ? hostRequest(hostId).request
         : undefined;
     },

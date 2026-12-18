@@ -228,6 +228,11 @@ import {
   pendingPromptsWithinLimits,
 } from "@openbot/contracts/team-protocol/pending-prompts-v1";
 import {
+  ASSISTANCE_CAPABILITY,
+  ASSISTANCE_ROUTES,
+  isAssistanceChange,
+} from "@openbot/contracts/team-protocol/proactive-assistance-v1";
+import {
   PROVIDER_ACCOUNTS_CAPABILITY,
   PROVIDER_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-accounts-v1";
@@ -283,6 +288,7 @@ import {
   decodeAgentSessionSettingsFromHost,
   decodeAgentSummaries,
   decodeAgentSummary,
+  decodeAssistanceFromHost,
   decodeFollowUpServerStatusFromHost,
   decodeFollowUpStatusFromHost,
   decodeFollowUpsFromHost,
@@ -833,6 +839,38 @@ export function agentIpcHandlers({
               remoteServers.request(serverId, FOLLOW_UP_ROUTES.server, decodeFollowUpServerStatusFromHost, {
                 method: "POST",
                 body: { change },
+              }),
+            );
+          },
+        },
+      ),
+      proactiveAssistance: scopedQueryHandler({
+        local: () => runCauseEffect(service.followUps.assistance(host.channelActor().id)),
+        remote: (serverId) => {
+          if (!remoteServers.supportsCapability(serverId, ASSISTANCE_CAPABILITY))
+            throw new Error(sourceText("error.agent.followUpsRead"));
+          return runCauseEffect(
+            remoteServers.request(serverId, ASSISTANCE_ROUTES.list, decodeAssistanceFromHost, {
+              method: "POST",
+              body: {},
+            }),
+          );
+        },
+      }),
+      changeProactiveAssistance: scopedHandler(
+        (value) => {
+          if (!isAssistanceChange(value)) throw new Error(sourceText("error.agent.followUpsChange"));
+          return value;
+        },
+        {
+          local: (change) => runCauseEffect(service.followUps.assistance(host.channelActor().id, change)),
+          remote: (change, serverId) => {
+            if (!remoteServers.supportsCapability(serverId, ASSISTANCE_CAPABILITY))
+              throw new Error(sourceText("error.agent.followUpsChange"));
+            return runCauseEffect(
+              remoteServers.request(serverId, ASSISTANCE_ROUTES.change, decodeAssistanceFromHost, {
+                method: "POST",
+                body: change,
               }),
             );
           },

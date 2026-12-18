@@ -49,6 +49,8 @@ interface RecordedNotification {
 const shown: RecordedNotification[] = [];
 const opened: unknown[] = [];
 const remindersOpened: unknown[] = [];
+const foregroundNotices: unknown[] = [];
+let focused = false;
 let onShown: (() => void) | undefined;
 
 plugin({
@@ -89,7 +91,7 @@ plugin({
       loader: "object",
       exports: {
         app: { getPath: () => tmpdir(), getVersion: () => APP_VERSION, isPackaged: false, on: () => undefined },
-        BrowserWindow: class UnfocusedWindow {
+        BrowserWindow: class TestWindow {
           static getAllWindows() {
             return [];
           }
@@ -101,13 +103,14 @@ plugin({
             send: (channel: string, payload: unknown) => {
               if (channel === IPC_ENDPOINTS.notifications.opened.channel) opened.push(payload);
               if (channel === IPC_ENDPOINTS.notifications.followUpsOpened.channel) remindersOpened.push(payload);
+              if (channel === IPC_ENDPOINTS.notifications.followUpsNotice.channel) foregroundNotices.push(payload);
             },
           };
           isDestroyed() {
             return false;
           }
           isFocused() {
-            return false;
+            return focused;
           }
         },
         MessageChannelMain: class extends Inert {},
@@ -386,6 +389,32 @@ try {
     shown[from + 1]?.click();
     assert.deepEqual(remindersOpened, [{ serverId: LOCAL_SERVER_ID }]);
     return { chat: opened.slice(opens), reminders: remindersOpened };
+  });
+
+  await step("A private follow-up in the active app shows one notice with only the server ID", async () => {
+    const from = shown.length;
+    focused = true;
+    try {
+      const offer = { type: "follow-ups-changed", ready: false, alert: true } as const;
+      await setLevel("all", true);
+      desktop(offer);
+      await Promise.resolve();
+      await setLevel("nothing");
+      desktop(offer);
+      await Promise.resolve();
+      await setLevel("all");
+      desktop({ ...offer, alert: false });
+      await Promise.resolve();
+      assert.deepEqual(foregroundNotices, []);
+      desktop(offer);
+      await Promise.resolve();
+      assert.deepEqual(foregroundNotices, [{ serverId: LOCAL_SERVER_ID }]);
+      assert.deepEqual(shownSince(from), []);
+      assert.equal(remindersOpened.length, 1);
+      return { notices: foregroundNotices, system: shownSince(from).length };
+    } finally {
+      focused = false;
+    }
   });
 
   await step("A run in a routine thread notifies at the level All only, and a click opens its thread", async () => {

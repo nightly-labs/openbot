@@ -890,6 +890,7 @@ import type {
   FollowUpSnapshot,
   FollowUpStatus,
 } from "./team-protocol/follow-ups-v1";
+import type { AssistanceChange, AssistanceSnapshot } from "./team-protocol/proactive-assistance-v1";
 import type { ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
 import type { T3CodeRuntime } from "./team-protocol/t3-code-v1";
 import type { WorkflowSpotInput } from "./team-protocol/workflow-presence-v1";
@@ -1863,6 +1864,7 @@ export const IPC_ENDPOINTS = {
     openSettings: request<undefined, void>()("notifications:open-settings"),
     opened: event<NotificationOpenedEvent>()("notifications:opened-event"),
     followUpsOpened: event<{ serverId: string }>()("notifications:follow-ups-opened-event"),
+    followUpsNotice: event<{ serverId: string }>()("notifications:follow-ups-notice-event"),
     workflowOpened: event<WorkflowNotificationOpenedEvent>()("notifications:workflow-opened-event"),
   },
   agent: {
@@ -1906,6 +1908,10 @@ export const IPC_ENDPOINTS = {
     followUpStatus: scopedRequest<FollowUpPreferences | null, FollowUpStatus, "required">()("agent:follow-ups:status"),
     followUpServer: scopedRequest<FollowUpInclusion | null, FollowUpServerStatus, "required">()(
       "agent:follow-ups:server",
+    ),
+    proactiveAssistance: scopedQuery<AssistanceSnapshot, "required">()("agent:proactive-assistance:list"),
+    changeProactiveAssistance: scopedRequest<AssistanceChange, AssistanceSnapshot, "required">()(
+      "agent:proactive-assistance:change",
     ),
     followUps: scopedQuery<FollowUpSnapshot, "required">()("agent:follow-ups:list"),
     changeFollowUps: scopedRequest<FollowUpChange, FollowUpSnapshot, "required">()("agent:follow-ups:change"),

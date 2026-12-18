@@ -579,12 +579,14 @@ export class PushNotificationService {
     this: PushNotificationService,
     memberId: string,
     event: Extract<AgentEvent, { type: "follow-ups-changed" }>,
+    alertCapability?: string,
   ) {
     const now = this.#now();
     for (const registration of this.#registrations.values()) {
       const { stored } = registration;
       const { value } = stored;
       if (memberId !== stored.memberId || !registration.capabilities.has(FOLLOW_UPS_CAPABILITY)) continue;
+      if (alertCapability && !registration.capabilities.has(alertCapability)) continue;
       if (stored.platform !== "android" && value.token === null) continue;
       if (
         !this.#reaches(registration, event, null, {
@@ -878,11 +880,13 @@ export class PushNotificationService {
     this.#options.agents.on("event", this.#listener);
     this.#options.signInWaits?.on("signInWait", this.#signInListener);
     this.#options.signInWaits?.on("mcpSignInWait", this.#mcpSignInListener);
-    this.#stopFollowUps = this.#options.followUps?.subscribe((memberId, event, posts) => {
+    this.#stopFollowUps = this.#options.followUps?.subscribe((memberId, event, posts, alertCapability) => {
       for (const post of posts) this.#deliverPost(memberId, post);
       if (!event.alert) return;
       Effect.runFork(
-        this.#deliverFollowUp(memberId, event).pipe(Effect.forkIn(this.#scope, { startImmediately: true })),
+        this.#deliverFollowUp(memberId, event, alertCapability).pipe(
+          Effect.forkIn(this.#scope, { startImmediately: true }),
+        ),
       );
     });
     this.#options.workflowNotices?.on("notice", this.#workflowListener);

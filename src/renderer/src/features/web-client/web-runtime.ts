@@ -224,7 +224,11 @@ import {
   CREDITS_HOLD_OWN_CAPABILITY,
   CREDITS_HOLD_OWN_ROUTES,
 } from "@openbot/contracts/team-protocol/credits-hold-own-v1";
-import { TEAM_BROWSER_NAVIGATION_CAPABILITY, TEAM_WEB_CLIENT_PROTOCOL } from "@openbot/contracts/team-protocol/current";
+import {
+  supportsTeamCapability,
+  TEAM_BROWSER_NAVIGATION_CAPABILITY,
+  TEAM_WEB_CLIENT_PROTOCOL,
+} from "@openbot/contracts/team-protocol/current";
 import { FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { FOLLOW_UPS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import {
@@ -259,6 +263,7 @@ import {
   PENDING_PROMPTS_CAPABILITY,
   PENDING_PROMPTS_ROUTES,
 } from "@openbot/contracts/team-protocol/pending-prompts-v1";
+import { ASSISTANCE_CAPABILITY } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
 import {
   PROVIDER_MODEL_SOURCE_CAPABILITY,
@@ -549,7 +554,7 @@ export interface WebWorkspaceRuntime {
   };
   listAgentNotificationLevels?: (hostId: string) => Promise<AgentNotificationLevelsSnapshot>;
   setAgentNotificationLevel?: (input: SetAgentNotificationLevelInput) => Promise<AgentNotificationLevelsSnapshot>;
-  followUpRequest?: (hostId: string) => TeamApiRequest | undefined;
+  followUpRequest?: (hostId: string, assistance?: boolean) => TeamApiRequest | undefined;
   notificationSettings?: (hostId: string) => Promise<WebHostNotificationSettings>;
   setHostAgentNotificationLevel?: (
     hostId: string,
@@ -2121,9 +2126,11 @@ export function createWebWorkspaceRuntime(
         throw new Error(currentText().t("error.team.agentNotificationLevelsUnsupported"));
       return runTeamEffect(setAgentNotificationLevel(teamApi, input).pipe(Effect.mapError((error) => error.cause)));
     },
-    followUpRequest(hostId) {
-      if (hostId !== lockedHostId) return hosts?.followUpRequest(hostId);
-      return capabilities.includes(FOLLOW_UPS_CAPABILITY) ? teamApi : undefined;
+    followUpRequest(hostId, assistance) {
+      if (hostId !== lockedHostId) return hosts?.followUpRequest(hostId, assistance);
+      return supportsTeamCapability(capabilities, assistance ? ASSISTANCE_CAPABILITY : FOLLOW_UPS_CAPABILITY)
+        ? teamApi
+        : undefined;
     },
     async notificationSettings(hostId) {
       if (hostId !== lockedHostId) {

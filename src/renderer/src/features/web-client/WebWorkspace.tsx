@@ -155,7 +155,12 @@ import { WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows
 import { runTeamEffect } from "@openbot/team-client";
 import { channelForThread } from "@openbot/team-client/channel-notifications";
 import { createVisibleMessageSearch } from "@openbot/team-client/conversation-visibility";
-import { requestFollowUpServer, requestFollowUpStatus, requestFollowUps } from "@openbot/team-client/follow-ups";
+import {
+  requestAssistance,
+  requestFollowUpServer,
+  requestFollowUpStatus,
+  requestFollowUps,
+} from "@openbot/team-client/follow-ups";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import {
   cancelHostUpdate,
@@ -1056,6 +1061,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     format: text.format,
     onOpen: (hostId, agentId, taskId) => void openNotified(hostId, agentId, taskId),
     onOpenFollowUps: (hostId) => followUps.openAlert(hostId),
+    onFollowUpNotice: (hostId) => followUps.notice(hostId),
     onOpenChannel: (hostId, channelId) => void openNotifiedChannel(hostId, channelId),
     channelForThread: (hostId, threadId) =>
       hostId === workspace.state.host?.hostId
@@ -3575,14 +3581,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     open: openSidebarAgent,
     enabled: sidebarShown,
   });
-  const followUpRequest = (id: string) => {
-    const request = workspace.runtime.followUpRequest?.(id);
+  const followUpRequest = (id: string, assistance = false) => {
+    const request = workspace.runtime.followUpRequest?.(id, assistance);
     if (!request) throw new Error(t("webClient.error.connectionUnavailable"));
     return request;
   };
   const followUps = createFollowUps({
     servers,
     supported: (server) => !!workspace.runtime.followUpRequest?.(server.id),
+    hasAssistance: (server) => !!workspace.runtime.followUpRequest?.(server.id, true),
+    assistance: (id, change) => requestAssistance(followUpRequest(id, true), change),
     account: () => ({ id: props.accountId, followUpPreferences: props.followUpPreferences }),
     save: accountCalls.setFollowUpPreferences,
     syncPreferences: async (id, preferences) => {

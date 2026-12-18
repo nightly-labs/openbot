@@ -9,9 +9,10 @@ import {
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { Schema } from "effect";
 import { databaseRow, databaseRows, optionalStringColumn, requiredStringColumn } from "../database/database-rows";
+import { withTransaction } from "../database/sqlite-transaction";
 import type { OpenBotDatabase } from "../openbot-database";
 
-const Mail = Schema.Struct({
+export const Mail = Schema.Struct({
   mailboxId: Schema.String,
   folderPath: Schema.String,
   uid: Schema.Int,
@@ -27,6 +28,7 @@ const Signal = Schema.Struct({
   retryAt: Schema.optional(Schema.String),
   attempts: Schema.optional(Schema.Int),
   mail: Schema.NullOr(Mail),
+  mailReview: Schema.optional(Schema.Struct({ key: Schema.String, answer: Schema.String })),
 });
 export type FollowUpSignal = typeof Signal.Type;
 
@@ -147,14 +149,20 @@ export class FollowUpStore {
   }
 
   adoptLocal(localId: string, memberId: string): FollowUpState | null {
-    const row = databaseRow(
-      this.database.connection
-        .prepare(
-          "UPDATE proactive_follow_ups SET member_id = ? WHERE member_id = ? AND NOT EXISTS (SELECT 1 FROM proactive_follow_ups WHERE member_id = ?) RETURNING state_json",
-        )
-        .get(memberId, localId, memberId),
-    );
-    return row && decode(JSON.parse(requiredStringColumn(row, "state_json")));
+    return withTransaction(this.database.connection, () => {
+      const row = databaseRow(
+        this.database.connection
+          .prepare(
+            "UPDATE proactive_follow_ups SET member_id = ? WHERE member_id = ? AND NOT EXISTS (SELECT 1 FROM proactive_follow_ups WHERE member_id = ?) RETURNING state_json",
+          )
+          .get(memberId, localId, memberId),
+      );
+      if (row)
+        this.database.connection
+          .prepare("UPDATE proactive_assistance SET member_id = ? WHERE member_id = ?")
+          .run(memberId, localId);
+      return row && decode(JSON.parse(requiredStringColumn(row, "state_json")));
+    });
   }
 
   write(memberId: string, state: FollowUpState, due: string | null): void {
@@ -167,7 +175,10 @@ export class FollowUpStore {
   }
 
   forget(memberId: string): void {
-    this.database.connection.prepare("DELETE FROM proactive_follow_ups WHERE member_id = ?").run(memberId);
+    withTransaction(this.database.connection, () => {
+      this.database.connection.prepare("DELETE FROM proactive_assistance WHERE member_id = ?").run(memberId);
+      this.database.connection.prepare("DELETE FROM proactive_follow_ups WHERE member_id = ?").run(memberId);
+    });
   }
 
   members(): string[] {

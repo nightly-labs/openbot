@@ -5,7 +5,7 @@ function digits(quote: string) {
   return quote.normalize("NFKC").replace(/[٠-٩]/gu, (digit) => String(digit.charCodeAt(0) - 0x660));
 }
 
-function clockTime(quote: string): string | null {
+export function clockTime(quote: string): string | null {
   const time = digits(quote);
   if (/\b(?:UTC|GMT|[PMCE][DS]T|CEST|CET|BST|IST|JST|PT|ET)\b|\dZ\b|[A-Za-z]+\/[A-Za-z_]+/.test(time)) return null;
   let found: string | null = null;
@@ -30,10 +30,14 @@ export function clockMatches(quote: string, clock: string): boolean {
 
 export function statedTimeWithinSevenDays(quote: string, sourceDay: string): string | null {
   const time = clockTime(quote);
-  if (!time) return null;
+  const day = time && statedDayWithinSevenDays(quote, sourceDay);
+  return day ? `${day}T${time}` : null;
+}
+
+export function statedDayWithinSevenDays(quote: string, sourceDay: string): string | null {
   for (let offset = 0; offset < 7; offset++) {
     const day = new Date(Date.parse(sourceDay) + offset * DAY).toISOString().slice(0, 10);
-    if (dateMatches(quote, sourceDay, day)) return `${day}T${time}`;
+    if (dateMatches(quote, sourceDay, day)) return day;
   }
   return null;
 }
