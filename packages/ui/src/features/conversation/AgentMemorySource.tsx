@@ -62,11 +62,9 @@ export interface AgentMemorySourceApi {
     agentId: string,
     onRelay?: (relay: AgentMemorySourceRelay | null) => void,
   ): Promise<string>;
-  connectSelfHosted?(
-    app: AgentMemoryApp,
-    agentId: string,
-    connection: SelfHostedMemorySourceConnection,
-  ): Promise<string>;
+  connectSelfHosted?:
+    | ((app: AgentMemoryApp, agentId: string, connection: SelfHostedMemorySourceConnection) => Promise<string>)
+    | undefined;
   cancelSignIn?(app: AgentMemoryApp, agentId: string): void;
   subscribe?(agentId: string, listener: () => void): () => void;
 }
