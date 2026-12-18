@@ -1,3 +1,4 @@
+import { type AppLanguage, isAppLanguage } from "./app-language";
 import type { AgentModelId, AgentReasoningEffort } from "./ipc-agent-identity";
 import type { AgentProviderId } from "./ipc-agent-status";
 import { isBoundedString, isIdentifier, isNullableBoundedString } from "./ipc-bounded-values";
@@ -331,6 +332,7 @@ export interface WhatsAppAccount {
   ownNumber: boolean;
   workingMessage?: boolean;
   statusReactions?: boolean;
+  failureNotices?: WhatsAppFailureNotices;
   allowedSenders: WhatsAppSender[];
   pendingRequests: WhatsAppPairingRequest[];
 }
@@ -399,6 +401,25 @@ export interface SetWhatsAppStatusReactionsInput {
 
 export interface WhatsAppStatusReactionsList {
   numbers: { workspaceId: string; statusReactions: boolean }[];
+}
+
+export type WhatsAppFailureNotices = {
+  privateGroups: boolean;
+  language: AppLanguage;
+};
+
+export const DEFAULT_WHATSAPP_FAILURE_NOTICES: WhatsAppFailureNotices = {
+  privateGroups: false,
+  language: "system",
+};
+
+export interface SetWhatsAppFailureNoticesInput {
+  workspaceId: string;
+  failureNotices: Partial<WhatsAppFailureNotices>;
+}
+
+export interface WhatsAppFailureNoticesList {
+  numbers: { workspaceId: string; failureNotices: WhatsAppFailureNotices }[];
 }
 
 export interface SetWhatsAppSenderReadOnlyInput {
@@ -501,6 +522,7 @@ function isWhatsAppAccount(value: unknown): value is WhatsAppAccount {
     isBoolean(value.ownNumber) &&
     (value.workingMessage === undefined || isBoolean(value.workingMessage)) &&
     (value.statusReactions === undefined || isBoolean(value.statusReactions)) &&
+    (value.failureNotices === undefined || isWhatsAppFailureNotices(value.failureNotices)) &&
     Array.isArray(value.allowedSenders) &&
     value.allowedSenders.length <= MESSAGING_LIMITS.allowedSenders &&
     value.allowedSenders.every(isWhatsAppSender) &&
@@ -587,6 +609,57 @@ export function withWhatsAppStatusReactions(
     accounts: overview.accounts.map((account) => {
       const statusReactions = values.get(account.workspaceId);
       return statusReactions === undefined ? account : { ...account, statusReactions };
+    }),
+  };
+}
+
+export function isWhatsAppFailureNoticeUpdate(value: unknown): value is Partial<WhatsAppFailureNotices> {
+  return (
+    isDynamicRecord(value) &&
+    (value.privateGroups !== undefined || value.language !== undefined) &&
+    (value.privateGroups === undefined || isBoolean(value.privateGroups)) &&
+    (value.language === undefined || isAppLanguage(value.language))
+  );
+}
+
+function isWhatsAppFailureNotices(value: unknown): value is WhatsAppFailureNotices {
+  return isWhatsAppFailureNoticeUpdate(value) && value.privateGroups !== undefined && value.language !== undefined;
+}
+
+export function decodeHostWhatsAppFailureNotices(value: unknown): WhatsAppFailureNoticesList {
+  if (!isDynamicRecord(value) || !Array.isArray(value.numbers) || value.numbers.length > MESSAGING_LIMITS.connections)
+    throw new Error("Invalid WhatsApp failure notices response.");
+  return {
+    numbers: value.numbers.map((entry: unknown) => {
+      if (
+        !isDynamicRecord(entry) ||
+        !isIdentifier(entry.workspaceId) ||
+        !isWhatsAppFailureNotices(entry.failureNotices)
+      )
+        throw new Error("Invalid WhatsApp failure notices response.");
+      return { workspaceId: entry.workspaceId, failureNotices: entry.failureNotices };
+    }),
+  };
+}
+
+export function withWhatsAppSettings(
+  overview: WhatsAppOverview,
+  workingMessages: WhatsAppWorkingMessageList | null,
+  statusReactions: WhatsAppStatusReactionsList | null,
+  readOnly: WhatsAppReadOnlyList | null,
+  everyMessage: WhatsAppEveryMessageList | null,
+  notices: WhatsAppFailureNoticesList | null,
+): WhatsAppOverview {
+  const working = withWhatsAppWorkingMessages(overview, workingMessages);
+  const reactions = withWhatsAppStatusReactions(working, statusReactions);
+  const settings = withWhatsAppEveryMessage(withWhatsAppReadOnly(reactions, readOnly), everyMessage);
+  if (!notices) return settings;
+  const values = new Map(notices.numbers.map((entry) => [entry.workspaceId, entry.failureNotices]));
+  return {
+    ...settings,
+    accounts: settings.accounts.map((account) => {
+      const failureNotices = values.get(account.workspaceId);
+      return failureNotices ? { ...account, failureNotices } : account;
     }),
   };
 }

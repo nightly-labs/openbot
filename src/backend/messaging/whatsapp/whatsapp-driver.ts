@@ -30,6 +30,7 @@ import {
   type RecentMessages,
   type StatusReaction,
   WhatsAppAnswerPartlySent,
+  WhatsAppFailureSend,
   WhatsAppPostUnconfirmed,
   WhatsAppRefusedError,
 } from "../messaging-types";
@@ -174,10 +175,13 @@ class WhatsAppAdapter implements MessagingAdapter {
 
   readonly post = Effect.fnUntraced(function* (this: WhatsAppAdapter, target: MessageTarget, body: MessageBody) {
     yield* this.#checkPlace(target.platformChannelId);
-    const sent = yield* this.#send(target, {
-      text: this.#statusText(body),
-      ...this.#mentions(body.text),
-    });
+    const failureNotice = yield* WhatsAppFailureSend;
+    const sent = yield* this.#send(
+      target,
+      failureNotice
+        ? { text: body.text, linkPreview: null }
+        : { text: this.#statusText(body), ...this.#mentions(body.text) },
+    );
     if (body.buttons?.length)
       this.#handle.chats.rememberMenu(sent, {
         chatJid: target.platformChannelId,
@@ -196,8 +200,9 @@ class WhatsAppAdapter implements MessagingAdapter {
     if (!body.buttons?.length) this.#handle.chats.forgetMenu(messageId);
     const sentAt = this.#sentAt.get(messageId);
     if (sentAt === undefined || Date.now() - sentAt > EDIT_WINDOW_MS) return yield* this.post(target, body);
+    const failureNotice = yield* WhatsAppFailureSend;
     yield* this.#session().send(target.platformChannelId, {
-      text: this.#statusText(body),
+      ...(failureNotice ? { text: body.text, linkPreview: null } : { text: this.#statusText(body) }),
       edit: this.#ownKey(target, messageId),
     });
     return messageId;
@@ -221,11 +226,13 @@ class WhatsAppAdapter implements MessagingAdapter {
     on: boolean,
   ) {
     const facts = this.#handle.chats.keyOf(messageId);
+    const saved = !facts && isJidGroup(target.platformChannelId) ? this.#handle.store.getPost(messageId) : null;
+    const participant = facts?.participant ?? (saved?.chatJid === target.platformChannelId ? saved.participant : null);
     const key: WAMessageKey = {
       remoteJid: target.platformChannelId,
       id: messageId,
       fromMe: facts?.fromMe ?? false,
-      ...(facts?.participant ? { participant: facts.participant } : {}),
+      ...(participant ? { participant } : {}),
     };
     yield* this.#session().send(target.platformChannelId, { react: { text: on ? REACTIONS[reaction] : "", key } });
   });

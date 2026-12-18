@@ -26,7 +26,7 @@ export {
   type Translate,
 } from "./message";
 export type { AppMessages } from "./messages/en/index";
-export { MESSAGING_STATUS_LABELS } from "./messaging-status";
+export { MESSAGING_STATUS_LABELS, messagingNoticeDefaults } from "./messaging-status";
 export {
   localizeSourceText,
   matchingSourceKeys,

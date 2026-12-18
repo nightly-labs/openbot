@@ -37,6 +37,7 @@ export type WhatsAppPort = Pick<
   | "setWhatsAppOwnNumber"
   | "setWhatsAppWorkingMessage"
   | "setWhatsAppStatusReactions"
+  | "setWhatsAppFailureNotices"
   | "setWhatsAppSenderReadOnly"
   | "setWhatsAppGroupEveryMessage"
 >;
@@ -61,6 +62,7 @@ export type HostWhatsAppApi = Pick<
   | "hostSetWhatsAppOwnNumber"
   | "hostSetWhatsAppWorkingMessage"
   | "hostSetWhatsAppStatusReactions"
+  | "hostSetWhatsAppFailureNotices"
   | "hostSetWhatsAppSenderReadOnly"
   | "hostSetWhatsAppGroupEveryMessage"
 >;
@@ -91,6 +93,7 @@ export function hostWhatsAppPort(
     setWhatsAppOwnNumber: (input) => call((api, id) => api.hostSetWhatsAppOwnNumber(input, id)),
     setWhatsAppWorkingMessage: (input) => call((api, id) => api.hostSetWhatsAppWorkingMessage(input, id)),
     setWhatsAppStatusReactions: (input) => call((api, id) => api.hostSetWhatsAppStatusReactions(input, id)),
+    setWhatsAppFailureNotices: (input) => call((api, id) => api.hostSetWhatsAppFailureNotices(input, id)),
     setWhatsAppSenderReadOnly: (input) => call((api, id) => api.hostSetWhatsAppSenderReadOnly(input, id)),
     setWhatsAppGroupEveryMessage: (input) => call((api, id) => api.hostSetWhatsAppGroupEveryMessage(input, id)),
   };
@@ -123,6 +126,13 @@ export function hostWhatsAppAgentPort(
 const POLL_MS = 3_000;
 const LINK_POLL_MS = 1_000;
 
+function failedRead<T>(overview: T | null, error: unknown) {
+  const { t, errorDetails } = currentText();
+  const { message, reference } = errorDetails(error, t("connector.readFailed"));
+  const denied = reference === "http/401" || reference === "http/403";
+  return { overview: denied ? null : overview, error: message };
+}
+
 export function createWhatsAppConnector(
   port: () => WhatsAppPort,
   options: MessagingConnectorOptions,
@@ -151,11 +161,7 @@ export function createWhatsAppConnector(
       })
       .catch((error: unknown) => {
         if (actions.disposed() || read !== agentReads) return;
-        const { t, errorMessage } = currentText();
-        setAgentLoaded((current) => ({
-          overview: current?.overview ?? null,
-          error: errorMessage(error, t("connector.readFailed")),
-        }));
+        setAgentLoaded((current) => failedRead(current?.overview ?? null, error));
       });
   };
   const reload = () => {
@@ -169,8 +175,7 @@ export function createWhatsAppConnector(
       })
       .catch((error: unknown) => {
         if (actions.disposed() || read !== reads) return;
-        const { t, errorMessage } = currentText();
-        setLoaded({ overview: untrack(overview), error: errorMessage(error, t("connector.readFailed")) });
+        setLoaded((current) => failedRead(current?.overview ?? null, error));
       });
   };
   const run = (action: () => Promise<unknown>, track?: ConnectorAnalyticsAction) =>
@@ -327,6 +332,8 @@ export function createWhatsAppConnector(
           run(() => port().setWhatsAppWorkingMessage({ workspaceId, workingMessage })),
         onSetStatusReactions: (workspaceId, statusReactions) =>
           run(() => port().setWhatsAppStatusReactions({ workspaceId, statusReactions })),
+        onSetFailureNotices: (workspaceId, failureNotices) =>
+          run(() => port().setWhatsAppFailureNotices({ workspaceId, failureNotices })),
         onAddOrchestrator: (choice) =>
           run(async () => {
             const { sectionId } = await port().addWhatsAppOrchestrator({ ...(choice ?? {}) });

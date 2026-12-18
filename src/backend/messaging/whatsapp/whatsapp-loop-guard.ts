@@ -5,6 +5,8 @@ import { whatsAppText } from "./whatsapp-render";
 
 const OLD_SPACER = /\n⠀{8,}\s*$/u;
 const OLD_QUEUED = "Waiting: OpenBot is working on another request. The answer comes here.";
+export const GROUP_FAILURE_PREFIX = "OpenBot · ";
+export const FAILURE_NOTICE_SUFFIX = Buffer.from("OB-Notice").toString("hex").toUpperCase();
 const NAMED_POSTS = ["status.messaging.delegatedTo", "status.messaging.delegatedToBusy"] as const;
 const SELF_CHAT_SPAN_MS = 10_000;
 const SELF_CHAT_LIMITS = [
@@ -22,6 +24,10 @@ export function isWhatsAppGroupFailure(text: string): boolean {
     TRANSLATED_LOCALES.map((locale) => sourceTranslateFor(locale)("status.messaging.whatsappGroupFailed")),
   );
   return groupFailures.has(text.trim());
+}
+
+export function isFailureNoticeId(id: string): boolean {
+  return id.length === 40 && id.startsWith("3EB0") && id.endsWith(FAILURE_NOTICE_SUFFIX);
 }
 
 function openBotPosts() {
@@ -69,6 +75,7 @@ export function isOtherOpenBotPost(text: string): boolean {
   const trimmed = text.trim();
   return (
     OLD_SPACER.test(text) ||
+    (trimmed.startsWith(GROUP_FAILURE_PREFIX) && trimmed.includes("\n")) ||
     posts.has(trimmed) ||
     named.some(
       ({ start, end }) =>

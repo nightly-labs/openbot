@@ -772,8 +772,8 @@ works. The setting is on by default and is kept with the number's connection val
 migration. With the setting off, `MessagingService` posts no “Waiting” and no “Working on it…” line
 and edits no progress into one: the reaction shows that OpenBot read the message, and the answer is
 the only post. A request that is given to a teammate or stopped, or that ends without an answer,
-posts no line and leaves only its reaction. An error still posts its line (“Too many requests are
-waiting”, “OpenBot could not finish this request”), so the person knows that it did not succeed.
+posts no line and leaves only its reaction. A failed turn still uses the number's failure notice
+settings.
 A reply of `stop` still stops the request; in a group, the person replies to their own request,
 because there is no status post to reply to. The released `whatsapp-connector-v1` overview cannot
 carry the value, so a client reads this list and merges it (`withWhatsAppWorkingMessages`). A client
@@ -792,6 +792,28 @@ quiet chat of a personal number, a failed or stopped request then shows nothing 
 off, only the answer shows that OpenBot read the message. A client reads this list and merges it into
 the released overview (`withWhatsAppStatusReactions`), and hides the switch while the host does not
 have the capability. Only protocol 9 peers get it.
+
+The optional protocol 10 capability `whatsapp-failure-notices-v1`
+([`whatsapp-failure-notices-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-failure-notices-v1.ts),
+host route [`route-whatsapp-failure-notices.ts`](../../src/main/team-api/route-whatsapp-failure-notices.ts))
+lets an owner or admin read and change the failure notice settings of each linked number.
+Clients merge the settings into the overview with `withWhatsAppSettings` and hide the controls on
+older hosts. Each change updates only the fields that the client sends. The host keeps them with
+the number's credentials when it links again.
+
+By default, the host uses its current language for failure notices. Groups get a short notice.
+The agent's main chat keeps the safe reason. The notice language applies to failures and full
+queues on that number. The `failed` and `busy` fields of `messaging-status-v1` replace the
+respective notices in all chats that get them. Clear a field to restore its default.
+With private group notices on, OpenBot clears its 👀 reaction and sends no ❌ or
+failure text to the group. It sends the notice, group name and time to the linked number's own
+chat without a quote. Direct chats keep their usual behavior. The local status file keeps the
+failure time, safe reason and private delivery choice for retries. A private notice stays private
+after a restart, even if the setting changes. A retry also uses private delivery if the setting
+went on while the notice waited. The session checks the destination again before it sends a
+failure reaction or notice. The encrypted reply chain keeps the group sender ID so the host can
+remove the receipt reaction after a restart. A failure notice uses a message ID with a fixed suffix.
+Other hosts ignore that ID before they check the text for a request or an approval.
 
 Each allowed contact and group has a mode: “Can give work” (`reply`, the default) or “Read only”
 (`read`), in the `mode` column of `projection_messaging_allowed_senders` (migration 69). A message

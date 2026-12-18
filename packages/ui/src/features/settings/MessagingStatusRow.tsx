@@ -7,7 +7,13 @@ import {
   type MessagingStatusTexts,
   messagingStatusChanges,
 } from "@openbot/contracts/ipc";
-import { MESSAGING_STATUS_LABELS } from "@openbot/i18n";
+import {
+  type AppLanguage,
+  loadLocale,
+  localeLoaded,
+  MESSAGING_STATUS_LABELS,
+  messagingNoticeDefaults,
+} from "@openbot/i18n";
 import { Button, Field, Input, Item, ItemActions, ItemContent, ItemDescription, ItemTitle, Text } from "@openbot/ui";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { useText } from "../../text";
@@ -17,12 +23,40 @@ export interface MessagingStatusProps {
   statusServer?: string | undefined;
 }
 
-export function MessagingStatusRow(props: MessagingStatusProps & { connection: MessagingConnection; busy: boolean }) {
+export function MessagingStatusRow(
+  props: MessagingStatusProps & {
+    connection: MessagingConnection;
+    busy: boolean;
+    noticeLanguage?: AppLanguage | undefined;
+    labelFor?: (action: string) => string;
+  },
+) {
   const { t } = useText();
   const [settings, setSettings] = createSignal<MessagingStatusSettings | null>(null);
   const [draft, setDraft] = createSignal<MessagingStatusTexts | null>(null);
   const [saving, setSaving] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
+  const [noticeDefaults, setNoticeDefaults] = createSignal<Partial<MessagingStatusTexts>>({});
+  createEffect(
+    () => props.noticeLanguage,
+    (language) => {
+      if (!language || language === "system" || localeLoaded(language)) {
+        setNoticeDefaults(messagingNoticeDefaults(language));
+        return;
+      }
+      setNoticeDefaults({});
+      let active = true;
+      void loadLocale(language).then(
+        () => {
+          if (active) setNoticeDefaults(messagingNoticeDefaults(language));
+        },
+        () => undefined,
+      );
+      return () => {
+        active = false;
+      };
+    },
+  );
   const platform = createMemo(() => props.connection.platform);
   const workspaceId = createMemo(() => props.connection.workspaceId);
   const target = () => ({
@@ -68,6 +102,7 @@ export function MessagingStatusRow(props: MessagingStatusProps & { connection: M
   const keys = () => (platform() === "whatsapp-agent" ? (["busy", "failed"] as const) : MESSAGING_STATUS_KEYS);
   const disabled = () => props.busy || saving();
   const edit = () => setDraft(settings()?.texts ?? null);
+  const editLabel = () => (failed() ? t("common.retry") : t("common.edit"));
   return (
     <Show when={settings() || failed()}>
       <Item class="settings-modal-row">
@@ -83,10 +118,11 @@ export function MessagingStatusRow(props: MessagingStatusProps & { connection: M
               type="button"
               variant="outline"
               size="sm"
+              aria-label={props.labelFor?.(editLabel())}
               disabled={disabled()}
               onClick={() => (failed() ? void load(target()) : edit())}
             >
-              {failed() ? t("common.retry") : t("common.edit")}
+              {editLabel()}
             </Button>
           </ItemActions>
         </Show>
@@ -98,8 +134,9 @@ export function MessagingStatusRow(props: MessagingStatusProps & { connection: M
               {(key) => (
                 <Field label={t(MESSAGING_STATUS_LABELS[key])}>
                   <Input
+                    aria-label={props.labelFor?.(t(MESSAGING_STATUS_LABELS[key]))}
                     value={values()[key]}
-                    placeholder={settings()?.defaults[key]}
+                    placeholder={noticeDefaults()[key] ?? settings()?.defaults[key]}
                     maxlength={MESSAGING_STATUS_LIMIT}
                     disabled={disabled()}
                     onValueChange={(text) => setDraft((previous) => previous && { ...previous, [key]: text })}
@@ -117,6 +154,7 @@ export function MessagingStatusRow(props: MessagingStatusProps & { connection: M
                 type="button"
                 variant="ghost"
                 size="sm"
+                aria-label={props.labelFor?.(t("common.cancel"))}
                 disabled={saving()}
                 onClick={() => {
                   setFailed(false);
@@ -125,7 +163,13 @@ export function MessagingStatusRow(props: MessagingStatusProps & { connection: M
               >
                 {t("common.cancel")}
               </Button>
-              <Button type="button" size="sm" disabled={disabled()} onClick={() => save(values())}>
+              <Button
+                type="button"
+                size="sm"
+                aria-label={props.labelFor?.(t("common.save"))}
+                disabled={disabled()}
+                onClick={() => save(values())}
+              >
                 {t("common.save")}
               </Button>
             </div>

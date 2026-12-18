@@ -388,6 +388,10 @@ export const messages = {
   "connector.whatsapp.statusReactions": "תגובות סטטוס",
   "connector.whatsapp.statusReactionsDescription":
     "OpenBot מגיב עם 👀 כשהודעה מגיעה ועם ✅ כשהתשובה מוכנה. יש לכבות כדי לא לשלוח תגובות.",
+  "connector.whatsapp.privateGroupFailures": "שליחת הודעות כשל מקבוצות באופן פרטי",
+  "connector.whatsapp.privateGroupFailuresDescription":
+    "OpenBot שולח את ההודעה, שם הקבוצה והשעה אל ״הודעה לעצמך״. הקבוצה לא מקבלת את ההודעה או את התגובה ❌.",
+  "connector.whatsapp.failureLanguage": "שפת ההודעה",
   "connector.whatsapp.orchestratorTitle": "מתזמר WhatsApp",
   "connector.whatsapp.orchestratorDescription":
     "הסוכן הזה מקבל את ההודעות ל-OpenBot מכל המספרים המקושרים שלך. הוא עונה בעצמו על הודעות קצרות, מעביר עבודה אחרת לסוכן המתאים ועונה ב-WhatsApp.",

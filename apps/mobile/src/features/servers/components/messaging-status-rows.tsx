@@ -6,7 +6,7 @@ import {
   type MessagingStatusTexts,
   messagingStatusChanges,
 } from "@openbot/contracts/ipc";
-import { MESSAGING_STATUS_LABELS } from "@openbot/i18n/mobile";
+import { type AppLanguage, MESSAGING_STATUS_LABELS, messagingNoticeDefaults } from "@openbot/i18n/mobile";
 import { Input, Typography } from "heroui-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { View } from "react-native";
@@ -17,10 +17,12 @@ import { useText } from "@/shared/lib/text";
 export function MessagingStatusRows({
   serverId,
   connection,
+  noticeLanguage,
   disabled,
 }: {
   serverId: string;
   connection: MessagingConnection;
+  noticeLanguage?: AppLanguage | undefined;
   disabled: boolean;
 }) {
   const { t } = useText();
@@ -60,6 +62,7 @@ export function MessagingStatusRows({
     };
   }, [load]);
   if (!settings && !failed) return null;
+  const noticeDefaults = messagingNoticeDefaults(noticeLanguage);
   return (
     <>
       <SettingsGroupRow>
@@ -91,7 +94,7 @@ export function MessagingStatusRows({
                     accessibilityLabel={t(MESSAGING_STATUS_LABELS[key])}
                     maxLength={MESSAGING_STATUS_LIMIT}
                     value={draft[key]}
-                    placeholder={settings.defaults[key]}
+                    placeholder={noticeDefaults[key] ?? settings.defaults[key]}
                     editable={!disabled && !saving}
                     onChangeText={(value) => setDraft((previous) => previous && { ...previous, [key]: value })}
                   />

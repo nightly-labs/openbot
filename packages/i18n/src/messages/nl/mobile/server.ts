@@ -1112,6 +1112,10 @@ export const messages = {
   "mobile.server.connectors.whatsapp.statusReactions": "Statusreacties",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "OpenBot reageert met 👀 als er een bericht binnenkomt en met ✅ als het antwoord klaar is. Zet dit uit om geen reacties te sturen.",
+  "mobile.server.connectors.whatsapp.privateGroupFailures": "Foutmeldingen uit groepen privé versturen",
+  "mobile.server.connectors.whatsapp.privateGroupFailuresDescription":
+    "OpenBot stuurt de melding met de groepsnaam en het tijdstip naar “Bericht aan jezelf”. De groep krijgt geen melding of ❌-reactie.",
+  "mobile.server.connectors.whatsapp.failureLanguage": "Taal van de melding",
   "mobile.server.connectors.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "mobile.server.connectors.whatsapp.orchestratorDescription":
     "Deze agent ontvangt de berichten voor OpenBot van al je gekoppelde nummers. Korte berichten beantwoordt hij zelf, ander werk geeft hij aan de juiste agent, en hij antwoordt in WhatsApp.",

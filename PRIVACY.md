@@ -2619,8 +2619,12 @@ restrict or block a number that it sees as automated.
 - **Stored on the host.** The device's keys, its Signal sessions, the messages that OpenBot sent in the
   last day (WhatsApp asks for them again when a phone could not decrypt one), the last 30 minutes of
   received messages that the agents took (so a crash does not lose them), and the reply chains of the
-  last 7 days are in `<userData>/whatsapp/`. Every value is encrypted with a random key that the
-  operating system's secret storage keeps, and the file is readable only by the user. The database
+  last 7 days are in `<userData>/whatsapp/`. The reply chains include the sender ID of each group
+  request so OpenBot can remove a reaction after a restart. Every value is encrypted with a random key that the
+  operating system's secret storage keeps, and the file is readable only by the user. The host keeps
+  the private delivery setting and notice language with the encrypted credentials of each number.
+  The local status file keeps custom status messages for each connection. The server owner and
+  administrators can read and change these settings. The database
   holds the number, a masked name, which agent is the WhatsApp Orchestrator, the contacts and groups
   that the owner allowed, and one row per conversation that an agent answers. The messages of that
   conversation are kept as a conversation of that agent, and files people send are kept with the
@@ -2655,7 +2659,11 @@ restrict or block a number that it sees as automated.
   used only by OpenBot, a person whom the owner did not allow gets one message with a pairing code.
   On the owner's personal number, OpenBot never writes to anyone else first. Any agent can post
   redacted text and files from its workspace or the OpenBot shared directory to the allowed chats.
-  An answer or a post can ping a person that it mentions.
+  An answer or a post can ping a person that it mentions. With private group failure notices on,
+  OpenBot sends the notice, the group name and the failure time to the linked number's “Message
+  yourself” chat. The notice does not quote the group message. A custom notice also applies to
+  direct chats that get failure notices. OpenBot marks the message ID of a failure notice so that
+  another OpenBot host can ignore the notice.
 
 Anyone whom the owner allowed can give the agents work. The agents run on the host with the access
 the user gave them. A hosted server that sleeps does not start for a WhatsApp message; WhatsApp keeps

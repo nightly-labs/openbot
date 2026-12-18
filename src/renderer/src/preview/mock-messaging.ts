@@ -1,4 +1,5 @@
 import {
+  DEFAULT_WHATSAPP_FAILURE_NOTICES,
   MESSAGING_LIMITS,
   type MessagingConnection,
   type MessagingDesktopApi,
@@ -148,6 +149,7 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
       ownNumber: input.ownNumber,
       workingMessage: before?.workingMessage ?? true,
       statusReactions: before?.statusReactions ?? true,
+      failureNotices: before?.failureNotices ?? DEFAULT_WHATSAPP_FAILURE_NOTICES,
       allowedSenders: before?.allowedSenders ?? [],
       pendingRequests: [],
     });
@@ -356,6 +358,13 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     setWhatsAppStatusReactions: async ({ workspaceId, statusReactions }) => {
       accounts.set(workspaceId, { ...account(workspaceId), statusReactions });
     },
+    setWhatsAppFailureNotices: async ({ workspaceId, failureNotices }) => {
+      const current = account(workspaceId);
+      accounts.set(workspaceId, {
+        ...current,
+        failureNotices: { ...(current.failureNotices ?? DEFAULT_WHATSAPP_FAILURE_NOTICES), ...failureNotices },
+      });
+    },
     setWhatsAppSenderReadOnly: async ({ workspaceId, senderId, readOnly }) => {
       const current = account(workspaceId);
       if (!current.allowedSenders.some((sender) => sender.id === senderId))
@@ -459,6 +468,7 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     hostStatusMessages: (input) => api.statusMessages(input),
     hostSetWhatsAppWorkingMessage: (input) => api.setWhatsAppWorkingMessage(input),
     hostSetWhatsAppStatusReactions: (input) => api.setWhatsAppStatusReactions(input),
+    hostSetWhatsAppFailureNotices: (input) => api.setWhatsAppFailureNotices(input),
     hostSetWhatsAppSenderReadOnly: (input) => api.setWhatsAppSenderReadOnly(input),
     hostSetWhatsAppGroupEveryMessage: (input) => api.setWhatsAppGroupEveryMessage(input),
     hostGetWhatsAppAgentOverview: () => api.getWhatsAppAgentOverview(),

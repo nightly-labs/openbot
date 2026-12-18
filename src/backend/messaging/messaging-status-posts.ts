@@ -15,6 +15,13 @@ const PendingFinal = Schema.Struct({
   status: Schema.optional(Schema.Literals(["failed", "noAnswer", "stopped", "delegated"])),
   replacesAnswer: Schema.optional(Schema.Boolean),
   clearsReceived: Schema.optional(Schema.Boolean),
+  whatsappFailure: Schema.optional(
+    Schema.Struct({
+      at: Schema.Finite,
+      destination: Schema.Literals(["self", "chat", "quiet"]),
+      reason: Schema.String,
+    }),
+  ),
 });
 export type PendingFinal = typeof PendingFinal.Type;
 

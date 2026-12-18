@@ -228,6 +228,7 @@ import { WEBHOOK_TESTS_CODECS } from "./webhook-tests-v1";
 import { WHATSAPP_AGENT_CONNECTOR_CODECS } from "./whatsapp-agent-connector-v1";
 import { WHATSAPP_CONNECTOR_CODECS } from "./whatsapp-connector-v1";
 import { WHATSAPP_EVERY_MESSAGE_CODECS } from "./whatsapp-every-message-v1";
+import { WHATSAPP_FAILURE_NOTICES_CODECS } from "./whatsapp-failure-notices-v1";
 import { WHATSAPP_READ_ONLY_CODECS } from "./whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_CODECS } from "./whatsapp-status-reactions-v1";
 import { WHATSAPP_WORKING_MESSAGE_CODECS } from "./whatsapp-working-message-v1";
@@ -421,6 +422,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...WHATSAPP_STATUS_REACTIONS_CODECS,
   ...WHATSAPP_READ_ONLY_CODECS,
   ...WHATSAPP_EVERY_MESSAGE_CODECS,
+  ...WHATSAPP_FAILURE_NOTICES_CODECS,
   ...WHATSAPP_AGENT_CONNECTOR_CODECS,
   ...MESSAGE_DELETE_CODECS,
   ...CHAT_HISTORY_CODECS,

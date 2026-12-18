@@ -7,7 +7,7 @@ export { APP_LANGUAGES, type AppLanguage, DEFAULT_APP_LANGUAGE, isAppLanguage } 
 export { type AppFormat, createFormat } from "./format";
 export { formatLocale, localeDirection, resolveLocale, TRANSLATED_LOCALES, type TranslatedLocale } from "./locale";
 export { mcpLabel } from "./mcp-label";
-export { MESSAGING_STATUS_LABELS } from "./messaging-status";
+export { MESSAGING_STATUS_LABELS, messagingNoticeDefaults } from "./messaging-status";
 export { localizeSourceText, sourceText } from "./source-text";
 export type { AppMobileMessages };
 

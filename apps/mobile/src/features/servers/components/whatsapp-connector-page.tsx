@@ -2,10 +2,13 @@ import {
   MESSAGING_LIMITS,
   type MessagingConnection,
   type WhatsAppAccount,
+  type WhatsAppFailureNotices,
   type WhatsAppOverview,
   type WhatsAppPairingRequest,
   type WhatsAppSender,
 } from "@openbot/contracts/ipc";
+import { APP_LANGUAGE_OPTIONS } from "@openbot/i18n/languages";
+import { errorReference } from "@openbot/user-errors";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
@@ -32,7 +35,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "@/features/settings/components/settings-content";
-import { SettingsSwitch } from "@/features/settings/components/settings-controls";
+import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
@@ -72,6 +75,55 @@ function numberNote({ t, format }: MobileText, connection: MessagingConnection, 
   }
 }
 
+function FailureNoticeSettings({
+  notices,
+  busy,
+  onChange,
+}: {
+  notices: WhatsAppFailureNotices;
+  busy: boolean;
+  onChange: (notices: Partial<WhatsAppFailureNotices>) => void;
+}) {
+  const { t } = useText();
+  const { theme } = useUniwind();
+  const title = t("mobile.server.connectors.whatsapp.failureLanguage");
+  const languages = APP_LANGUAGE_OPTIONS.map(({ id, label }) => ({
+    value: id,
+    label: id === "system" ? t("mobile.settings.language.system") : label,
+  }));
+  return (
+    <>
+      <SettingsGroupRow>
+        <SettingsRow supportingText={t("mobile.server.connectors.whatsapp.privateGroupFailuresDescription")}>
+          <SettingsSwitch
+            value={notices.privateGroups}
+            label={t("mobile.server.connectors.whatsapp.privateGroupFailures")}
+            dark={theme === "dark"}
+            disabled={busy}
+            onValueChange={(privateGroups) => onChange({ privateGroups })}
+          />
+        </SettingsRow>
+      </SettingsGroupRow>
+      <SettingsGroupRow>
+        <SettingsRow
+          trailing={
+            <SettingsPicker
+              value={notices.language}
+              options={languages}
+              enabled={!busy}
+              dark={theme === "dark"}
+              label={title}
+              onChange={(language) => onChange({ language })}
+            />
+          }
+        >
+          <Typography.Paragraph>{title}</Typography.Paragraph>
+        </SettingsRow>
+      </SettingsGroupRow>
+    </>
+  );
+}
+
 export function WhatsAppConnectorPage({
   server,
   query,
@@ -92,6 +144,7 @@ export function WhatsAppConnectorPage({
     setWhatsAppOwnNumber,
     setWhatsAppWorkingMessage,
     setWhatsAppStatusReactions,
+    setWhatsAppFailureNotices,
     setWhatsAppSenderReadOnly,
     setWhatsAppGroupEveryMessage,
     addWhatsAppOrchestrator,
@@ -100,7 +153,8 @@ export function WhatsAppConnectorPage({
   } = useMobileWorkspaceActions();
   const action = useConnectorAction(query.refetch);
   const [denied, setDenied] = useState<DeniedRequest | null>(null);
-  const overview = query.data;
+  const reference = query.isError ? errorReference(query.error) : null;
+  const overview = reference === "http/401" || reference === "http/403" ? undefined : query.data;
   if (!overview) return <ConnectorLoading query={query} />;
   const { connections, accounts } = overview;
   const serverId = server.id;
@@ -333,7 +387,23 @@ export function WhatsAppConnectorPage({
                 </SettingsRow>
               </SettingsGroupRow>
             ) : null}
-            <MessagingStatusRows serverId={serverId} connection={connection} disabled={action.busy} />
+            {settings?.failureNotices ? (
+              <FailureNoticeSettings
+                notices={settings.failureNotices}
+                busy={action.busy}
+                onChange={(failureNotices) =>
+                  run(() =>
+                    setWhatsAppFailureNotices({ workspaceId: connection.workspaceId, failureNotices }, serverId),
+                  )
+                }
+              />
+            ) : null}
+            <MessagingStatusRows
+              serverId={serverId}
+              connection={connection}
+              noticeLanguage={settings?.failureNotices?.language}
+              disabled={action.busy}
+            />
             {connection.state === "invalid_token" || connection.state === "secret_storage_unavailable" ? (
               <SettingsGroupRow>
                 <SettingsRow

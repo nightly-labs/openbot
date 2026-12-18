@@ -41,8 +41,13 @@ export async function routeWhatsAppConnector(
   const body = await readJson(request);
   const { messaging } = connectors;
   switch (url.pathname) {
-    case WHATSAPP_CONNECTOR_ROUTES.overview:
-      return json(200, messaging.whatsappOverview());
+    case WHATSAPP_CONNECTOR_ROUTES.overview: {
+      const overview = messaging.whatsappOverview();
+      return json(200, {
+        ...overview,
+        accounts: overview.accounts.map(({ failureNotices: _, ...account }) => account),
+      });
+    }
     case WHATSAPP_CONNECTOR_ROUTES.linkStart:
       return json(200, await runCauseEffect(messaging.startWhatsAppLink(parse(parseStartWhatsAppLinkInput, body))));
     case WHATSAPP_CONNECTOR_ROUTES.linkState:

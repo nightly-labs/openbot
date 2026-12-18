@@ -2,6 +2,7 @@ import type {
   MessagingConnection,
   StartWhatsAppLinkInput,
   WhatsAppAccount,
+  WhatsAppFailureNotices,
   WhatsAppGroup,
   WhatsAppLinkState,
   WhatsAppPairingRequest,
@@ -69,6 +70,7 @@ import {
   WizardDialog,
   type WizardLink,
 } from "./IntegrationLayout";
+import { LanguageSelect } from "./LanguageSelect";
 import { type MessagingStatusProps, MessagingStatusRow } from "./MessagingStatusRow";
 import { messagingStateUnknown } from "./SlackIntegrationPanel";
 import { telegramOrchestrator } from "./TelegramIntegrationPanel";
@@ -102,6 +104,7 @@ export interface WhatsAppIntegrationPanelProps extends IntegrationPageSlots, Mes
   onSetOwnNumber: (workspaceId: string, ownNumber: boolean) => void;
   onSetWorkingMessage: (workspaceId: string, workingMessage: boolean) => void;
   onSetStatusReactions: (workspaceId: string, statusReactions: boolean) => void;
+  onSetFailureNotices: (workspaceId: string, failureNotices: Partial<WhatsAppFailureNotices>) => void;
   onAddOrchestrator: (choice: WhatsAppOrchestratorChoice | null) => void;
   loadGroups: (workspaceId: string) => Promise<readonly WhatsAppGroup[]>;
   onAddSender: (workspaceId: string, sender: WhatsAppSender) => void;
@@ -354,11 +357,23 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
                               description={t("connector.whatsapp.statusReactionsDescription")}
                             />
                           </Show>
+                          <Show when={settings().failureNotices}>
+                            {(notices) => (
+                              <FailureNoticeSettings
+                                number={numberName(connection())}
+                                notices={notices()}
+                                busy={props.busy}
+                                onChange={(next) => props.onSetFailureNotices(connection().workspaceId, next)}
+                              />
+                            )}
+                          </Show>
                         </>
                       )}
                     </Show>
                     <MessagingStatusRow
                       connection={connection()}
+                      noticeLanguage={account(connection().workspaceId)?.failureNotices?.language}
+                      labelFor={(action) => rowLabel(action, numberName(connection()))}
                       statusMessages={props.statusMessages}
                       statusServer={props.statusServer}
                       busy={props.busy}
@@ -463,6 +478,48 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
 
 function orchestratorList(agent: WhatsAppIntegrationAgent | null): WhatsAppIntegrationAgent[] {
   return agent ? [agent] : [];
+}
+
+function FailureNoticeSettings(props: {
+  number: string;
+  notices: WhatsAppFailureNotices;
+  busy: boolean;
+  onChange: (notices: Partial<WhatsAppFailureNotices>) => void;
+}) {
+  const { t } = useText();
+  const forNumber = (action: string) => t("connector.whatsapp.rowAction", { action, name: props.number });
+  return (
+    <>
+      <SwitchField
+        class="settings-modal-row"
+        checked={props.notices.privateGroups}
+        disabled={props.busy}
+        onChange={(privateGroups) => props.onChange({ privateGroups })}
+        label={
+          <>
+            {t("connector.whatsapp.privateGroupFailures")}
+            <span class="sr-only">{props.number}</span>
+          </>
+        }
+        description={t("connector.whatsapp.privateGroupFailuresDescription")}
+      />
+      <Item class="settings-modal-row">
+        <ItemContent>
+          <ItemTitle>{t("connector.whatsapp.failureLanguage")}</ItemTitle>
+        </ItemContent>
+        <ItemActions>
+          <LanguageSelect
+            label={forNumber(t("connector.whatsapp.failureLanguage"))}
+            value={props.notices.language}
+            disabled={props.busy}
+            onChange={(language) => {
+              if (language !== props.notices.language) props.onChange({ language });
+            }}
+          />
+        </ItemActions>
+      </Item>
+    </>
+  );
 }
 
 function SendersSection(props: {

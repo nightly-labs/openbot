@@ -1173,6 +1173,10 @@ export const messages = {
   "mobile.server.connectors.whatsapp.statusReactions": "รีแอ็กชันสถานะ",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "OpenBot จะรีแอ็กด้วย 👀 เมื่อมีข้อความเข้ามา และด้วย ✅ เมื่อคำตอบพร้อม ปิดเพื่อไม่ส่งรีแอ็กชัน",
+  "mobile.server.connectors.whatsapp.privateGroupFailures": "ส่งการแจ้งเตือนข้อผิดพลาดในกลุ่มแบบส่วนตัว",
+  "mobile.server.connectors.whatsapp.privateGroupFailuresDescription":
+    "OpenBot จะส่งการแจ้งเตือน ชื่อกลุ่ม และเวลาไปที่ “ส่งข้อความหาตัวเอง” กลุ่มจะไม่ได้รับการแจ้งเตือนหรือรีแอ็กชัน ❌",
+  "mobile.server.connectors.whatsapp.failureLanguage": "ภาษาของการแจ้งเตือน",
   "mobile.server.connectors.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "mobile.server.connectors.whatsapp.orchestratorDescription":
     "เอเจนต์นี้รับข้อความถึง OpenBot จากทุกหมายเลขที่ลิงก์ไว้ ตอบข้อความสั้นๆ เอง มอบงานอื่นให้เอเจนต์ที่เหมาะสม และตอบใน WhatsApp",

@@ -12,6 +12,7 @@ const options: AppLanguageOption[] = [...APP_LANGUAGE_OPTIONS];
 
 export interface LanguageSelectProps {
   value: AppLanguage;
+  label?: string;
   onChange: (value: AppLanguage) => void;
   disabled?: boolean | undefined;
   mount?: HTMLElement | undefined;
@@ -37,7 +38,7 @@ export function LanguageSelect(props: LanguageSelectProps): JSX.Element {
         </SelectItem>
       )}
     >
-      <SelectTrigger size="sm" aria-label={t("settings.language.title")}>
+      <SelectTrigger size="sm" aria-label={props.label ?? t("settings.language.title")}>
         <SelectValue<AppLanguageOption>>{(state) => label(state.selectedOption())}</SelectValue>
       </SelectTrigger>
       <SelectContent mount={props.mount} />

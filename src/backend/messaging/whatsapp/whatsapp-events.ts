@@ -20,7 +20,7 @@ import {
 } from "../messaging-types";
 import { WHATSAPP_HISTORY_KEEP_MS } from "./whatsapp-archive";
 import type { WhatsAppChatState } from "./whatsapp-chats";
-import { isOtherOpenBotPost, isWhatsAppGroupFailure } from "./whatsapp-loop-guard";
+import { isFailureNoticeId, isOtherOpenBotPost, isWhatsAppGroupFailure } from "./whatsapp-loop-guard";
 import { whatsAppText } from "./whatsapp-render";
 import { answersEveryMessage, type SenderDecision, senderDecision, type WhatsAppSenderRules } from "./whatsapp-senders";
 
@@ -89,7 +89,7 @@ export async function whatsAppInbound(
   if (!rawChat || !id || !message.message) return null;
   if (message.messageStubType === proto.WebMessageInfo.StubType.CIPHERTEXT) return null;
   if (isJidStatusBroadcast(rawChat) || isJidNewsletter(rawChat) || isJidBroadcast(rawChat)) return null;
-  if (key.fromMe && context.isOwnPost(id)) return null;
+  if ((key.fromMe && context.isOwnPost(id)) || isFailureNoticeId(id)) return null;
   const age = context.now - sentAt(message);
   if (age > WHATSAPP_HISTORY_KEEP_MS) return null;
   const content = normalizeMessageContent(message.message);

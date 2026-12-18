@@ -30,6 +30,7 @@ import type {
   SidebarSection,
   StartWhatsAppLinkInput,
   WhatsAppAgentOverview,
+  WhatsAppFailureNotices,
   WhatsAppLinkState,
   WhatsAppOverview,
   WhatsAppSender,
@@ -48,7 +49,6 @@ import { TELEGRAM_ORCHESTRATOR_AVATAR } from "@openbot/contracts/telegram-app";
 import { WHATSAPP_ORCHESTRATOR_AVATAR } from "@openbot/contracts/whatsapp-app";
 import { localizeSourceText, sourceText, sourceTranslateFor, type TranslatedLocale } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactPostText, redactText } from "@openbot/logging";
-import { isJidGroup } from "@openbot/whatsapp/baileys";
 import { Deferred, Effect, Exit, Result, Schedule, Schema, Scope, Semaphore } from "effect";
 import type { AgentLifecycleFailed } from "../agent-service";
 import { causeHelpers } from "../effect-boundary";
@@ -101,6 +101,7 @@ import {
   type StatusReaction,
   TelegramCallError,
   WhatsAppAnswerPartlySent,
+  WhatsAppFailureSend,
   WhatsAppPostNeedsConfirmation,
   WhatsAppPostUnconfirmed,
   WhatsAppRefusedError,
@@ -114,6 +115,11 @@ import { telegramOrchestratorMemories, telegramOrchestratorProfile } from "./tel
 import { parseTelegramUpdate, telegramLink, telegramMigration, telegramRemoval } from "./telegram/telegram-updates";
 import { WHATSAPP_HISTORY_KEEP_MS } from "./whatsapp/whatsapp-archive";
 import { WhatsAppConnect } from "./whatsapp/whatsapp-connect";
+import {
+  pendingWhatsAppFailure,
+  whatsAppFailureNotice,
+  whatsAppFailurePost,
+} from "./whatsapp/whatsapp-failure-notices";
 import { whatsAppOrchestratorMemories, whatsAppOrchestratorProfile } from "./whatsapp/whatsapp-orchestrator";
 import type { WhatsAppRuntime } from "./whatsapp/whatsapp-runtime";
 import {
@@ -529,6 +535,15 @@ export class MessagingService {
     yield* whatsapp.setStatusReactions(workspaceId, statusReactions).pipe(toMessagingOperationFailed);
   }).bind(this);
 
+  readonly setWhatsAppFailureNotices = Effect.fn("MessagingService.setWhatsAppFailureNotices")(function* (
+    this: MessagingService,
+    workspaceId: string,
+    failureNotices: Partial<WhatsAppFailureNotices>,
+  ) {
+    const whatsapp = yield* messagingStep(() => this.#requireWhatsApp());
+    yield* whatsapp.setFailureNotices(workspaceId, failureNotices).pipe(toMessagingOperationFailed);
+  }).bind(this);
+
   readonly setWhatsAppWorkingMessage = Effect.fn("MessagingService.setWhatsAppWorkingMessage")(function* (
     this: MessagingService,
     workspaceId: string,
@@ -542,7 +557,8 @@ export class MessagingService {
     this: MessagingService,
     workspaceId: string,
   ) {
-    const runtime = yield* messagingStep(() => this.#requireWhatsApp() && this.#whatsappRuntime);
+    const whatsapp = yield* messagingStep(() => this.#requireWhatsApp());
+    const runtime = this.#whatsappRuntime;
     const record = yield* messagingStep(() => this.#requireConnection("whatsapp", workspaceId));
     const orphan = yield* this.#orphanedOrchestrator(record);
     const storeId = this.#credentials.get(record.connectionId)?.storeId;
@@ -554,11 +570,11 @@ export class MessagingService {
       this.#threads.history.forget(record.connectionId);
       runtime?.deleteFiles(record.connectionId);
     });
-    yield* this.#credentials.clear(record.connectionId);
+    yield* whatsapp.clearCredentials(record.connectionId);
     yield* messagingStep(() =>
       this.#threads.store.updateConnection(record.connectionId, { enabled: false, lastErrorCode: null }),
     );
-    this.#whatsapp?.forget(workspaceId);
+    whatsapp.forget(workspaceId);
     for (const [key, connectionId] of this.#status.receivedReactions)
       if (connectionId === record.connectionId) this.#status.receivedReactions.delete(key);
     yield* this.#status.save();
@@ -1746,11 +1762,30 @@ export class MessagingService {
           if (result.status === "duplicate") return;
           const key = `${result.link.linkId}:${message.platformMessageId}`;
           if (result.status === "busy") {
-            if (
-              !this.#quietEnd(live.record.connectionId, message.target) &&
-              (live.record.platform === "whatsapp-agent" ||
-                !this.#withoutNotice(live.record.connectionId, message.target))
-            )
+            const { connectionId, platform } = live.record;
+            const destination =
+              platform === "whatsapp"
+                ? this.#whatsapp?.failureDestination(connectionId, message.platformChannelId)
+                : undefined;
+            const notify = platform === "whatsapp-agent" || !this.#withoutNotice(connectionId, message.target);
+            if (destination) {
+              const busy: StatusPost = {
+                connectionId,
+                target: message.target,
+                messageId: null,
+                stopToken: null,
+                final: whatsAppFailurePost(
+                  sourceText("status.messaging.busy"),
+                  true,
+                  destination === "chat" && !notify ? "quiet" : destination,
+                ),
+              };
+              this.#posts.set(key, busy);
+              yield* this.#status.save();
+              yield* this.#deliverFinal(live, key, busy);
+              return;
+            }
+            if (notify)
               yield* adapter
                 .post(message.target, { text: this.#statusText(live.record.connectionId, "busy") })
                 .pipe(toMessagingOperationFailed);
@@ -2299,7 +2334,7 @@ export class MessagingService {
       this.#quietEnd(activity.link.connectionId, target),
       this.#withoutNotice(activity.link.connectionId, target),
       live !== undefined,
-      whatsapp,
+      whatsapp ? this.#whatsapp : null,
     );
     if (final.answer && live?.record.platform === "slack") {
       const botUserId = live.identity?.botUserId;
@@ -2345,10 +2380,26 @@ export class MessagingService {
     this: MessagingService,
     live: LiveConnection,
     key: string,
-    post: StatusPost,
-  ) {
-    const final = post.final;
-    if (!final || this.#posts.get(key) !== post) return;
+    stored: StatusPost,
+  ): Effect.fn.Return<void, MessagingOperationFailed> {
+    if (!stored.final || this.#posts.get(key) !== stored) return;
+    const whatsapp = live.record.platform === "whatsapp" ? this.#whatsapp : null;
+    const final = whatsapp
+      ? pendingWhatsAppFailure(whatsapp, stored.connectionId, stored.target, stored.final)
+      : stored.final;
+    const post = final === stored.final ? stored : { ...stored, final };
+    if (post !== stored) {
+      this.#posts.set(key, post);
+      yield* this.#status.save();
+    }
+    let next = final;
+    const canSendFailure =
+      whatsapp && final.whatsappFailure
+        ? () => {
+            if (next === final) next = pendingWhatsAppFailure(whatsapp, post.connectionId, post.target, final);
+            return next === final;
+          }
+        : null;
     const { adapter } = live;
     const placeholder = (this.#finalFailures.get(key) ?? 0) + 1 >= FINAL_POST_ATTEMPTS ? null : post.messageId;
     yield* Effect.gen({ self: this }, function* () {
@@ -2363,21 +2414,31 @@ export class MessagingService {
             yield* adapter
               .react(post.target, platformMessageId, "received", false)
               .pipe(Effect.catch(() => Effect.void));
-          if (reaction) yield* this.#react(live, post.target, platformMessageId, reaction);
+          if (reaction && (!canSendFailure || canSendFailure()))
+            yield* this.#react(live, post.target, platformMessageId, reaction);
         }
       }
-      if (final.answer) {
+      if (whatsapp && final.whatsappFailure) {
+        if (canSendFailure && !canSendFailure()) return;
+        const notice = whatsAppFailureNotice(
+          whatsapp,
+          live.record,
+          post.target,
+          final.whatsappFailure,
+          this.#status.texts(post.connectionId),
+        );
+        const inChat = final.whatsappFailure.destination === "chat";
+        if (notice) yield* this.#say(adapter, notice.target, inChat ? placeholder : null, notice.text);
+        if (!inChat && placeholder && adapter.remove)
+          yield* adapter.remove(post.target, placeholder).pipe(Effect.catch(() => Effect.void));
+      } else if (final.answer) {
         const messageId = yield* adapter
           .postAnswer(post.target, final.text, placeholder)
           .pipe(toMessagingOperationFailed);
         if (messageId) adapter.rememberPost?.(post.target, messageId, final.text);
       } else if (final.text) {
         const status = final.status ?? legacyFinalStatus(final);
-        const groupFailure =
-          status === "failed" && live.record.platform === "whatsapp" && isJidGroup(post.target.platformChannelId);
-        const fallback = groupFailure
-          ? this.#translate("status.messaging.whatsappGroupFailed")
-          : localizeSourceText(final.text, this.#locale());
+        const fallback = localizeSourceText(final.text, this.#locale());
         const text = this.#statusText(post.connectionId, status, fallback);
         yield* this.#say(adapter, post.target, placeholder, text);
       } else if (placeholder && adapter.remove)
@@ -2385,6 +2446,11 @@ export class MessagingService {
       else if (placeholder)
         yield* this.#say(adapter, post.target, placeholder, this.#statusText(post.connectionId, "noAnswer"));
     }).pipe(
+      Effect.provideService(WhatsAppFailureSend, canSendFailure),
+      Effect.catchIf(
+        () => next !== final,
+        () => Effect.void,
+      ),
       Effect.tapError((failure) =>
         Effect.gen({ self: this }, function* () {
           const cause = failure instanceof MessagingOperationFailed ? failure.cause : null;
@@ -2410,10 +2476,18 @@ export class MessagingService {
             current = {
               ...post,
               final: {
-                answer: false,
-                text: quiet ? "" : sourceText("status.messaging.failed"),
-                reaction: null,
-                status: "failed",
+                ...(whatsapp
+                  ? whatsAppFailurePost(
+                      null,
+                      false,
+                      whatsapp.failureDestination(post.connectionId, post.target.platformChannelId),
+                    )
+                  : {
+                      answer: false,
+                      text: quiet ? "" : sourceText("status.messaging.failed"),
+                      reaction: null,
+                      status: "failed",
+                    }),
                 replacesAnswer: true,
               },
             };
@@ -2425,6 +2499,12 @@ export class MessagingService {
         }),
       ),
     );
+    if (next !== final && this.#posts.get(key) === post) {
+      const moved = { ...post, final: next };
+      this.#posts.set(key, moved);
+      yield* this.#status.save();
+      return yield* this.#deliverFinal(live, key, moved);
+    }
     yield* this.#forgetPost(key, post);
   });
 
@@ -3022,7 +3102,7 @@ function finalPost(
   quiet: boolean,
   answerOnly: boolean,
   sendsFiles: boolean,
-  quietClearsReaction: boolean,
+  whatsapp: WhatsAppConnect | null,
 ): PendingFinal {
   const reacts = activity.type === "cancelled" || !activity.followUp;
   if (activity.type === "cancelled" || activity.status === "interrupted")
@@ -3032,6 +3112,12 @@ function finalPost(
       text: quiet || answerOnly ? "" : sourceText("status.messaging.stopped"),
       reaction: reacts ? "stopped" : null,
     };
+  if (activity.status === "failed" && whatsapp)
+    return whatsAppFailurePost(
+      activity.reason,
+      reacts,
+      whatsapp.failureDestination(activity.link.connectionId, activity.link.platformChannelId),
+    );
   if (activity.status === "failed")
     return {
       answer: false,
@@ -3041,7 +3127,7 @@ function finalPost(
     };
   const reaction = reacts ? "done" : null;
   const quietHandoff =
-    quietClearsReaction &&
+    whatsapp &&
     !quiet &&
     !answerOnly &&
     !activity.followUp &&
@@ -3051,7 +3137,7 @@ function finalPost(
       ? delegated(true)
       : null;
   if (quietHandoff) return { answer: false, text: quietHandoff, status: "delegated", reaction };
-  if (activity.answer && isQuietAnswer(activity.answer) && quietClearsReaction)
+  if (activity.answer && isQuietAnswer(activity.answer) && whatsapp)
     return { answer: false, text: "", reaction: null, ...(reacts ? { clearsReceived: true } : {}) };
   if (
     activity.answer &&
