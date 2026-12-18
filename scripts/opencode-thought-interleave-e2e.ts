@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { sourceText } from "@openbot/i18n/source";
 import type { AgentClient } from "../src/backend/agent-client";
 import type { AgentCliInfo } from "../src/backend/cli";
 import { getString, isRecord } from "../src/backend/protocol";
@@ -19,10 +20,11 @@ interface CompletedItem {
 interface Report {
   passed: boolean;
   turns: Record<string, CompletedItem[]>;
+  shortReplies: Record<string, { status: string | null; error: string | null; reply: string }>;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-opencode-thought-interleave-e2e-"));
-const report: Report = { passed: false, turns: {} };
+const report: Report = { passed: false, turns: {}, shortReplies: {} };
 const clients: AgentClient[] = [];
 
 async function turnItems(client: AgentClient, thread: string, text: string): Promise<CompletedItem[]> {
@@ -147,6 +149,30 @@ try {
     broken.thoughts.every((text) => !text?.includes("<think>")),
     "A thinking block that a stream error cut off shows no tags.",
   );
+  for (const [mode, text, failed] of [
+    ["reasoned", ".", true],
+    ["reasoned", ".....", true],
+    ["usage", "…", true],
+    ["reasoned", "......", false],
+    ["reasoned", "...Done", false],
+    ["reasoned", "OK", false],
+    ["reasoned", "42", false],
+    ["reasoned", "[]", false],
+    ["reasoned", "{}", false],
+    ["reasoned", "是", false],
+    ["reasoned", "✅", false],
+    ["plain", ".", false],
+    ["tool", ".", false],
+    ["plan", ".", false],
+    ["optional", ".", false],
+  ] as const) {
+    const prompt = `short-reply ${mode} ${text}`;
+    const turn = await runTurn(client, thread, { text: prompt, answerOptional: mode === "optional" });
+    report.shortReplies[prompt] = turn;
+    assert.equal(turn.status, failed ? "failed" : "completed", prompt);
+    assert.equal(turn.error, failed ? sourceText("error.provider.opencodeReasoningWithoutAnswer") : null, prompt);
+    assert.equal(turn.reply, (mode === "plain" || mode === "usage" ? "" : "Thinking.") + (failed ? "" : text), prompt);
+  }
   report.passed = true;
 } finally {
   await stopClients(clients);

@@ -37,7 +37,30 @@ serveFakeAcpAgent({
       peer.update(sessionId, { sessionUpdate: "agent_message_chunk", messageId, content: { type: "text", text } });
     const thought = (messageId: string, text: string) =>
       peer.update(sessionId, { sessionUpdate: "agent_thought_chunk", messageId, content: { type: "text", text } });
-    if (prompt.includes("parts")) {
+    const short = /short-reply (\S+) (\S+)/u.exec(prompt);
+    if (short) {
+      if (short[1] === "plan")
+        peer.update(sessionId, {
+          sessionUpdate: "plan",
+          entries: [{ content: "Check", status: "completed", priority: "low" }],
+        });
+      if (short[1] === "tool")
+        peer.update(sessionId, {
+          sessionUpdate: "tool_call",
+          toolCallId: "t-short",
+          title: "read",
+          status: "completed",
+        });
+      if (short[1] !== "plain" && short[1] !== "usage") thought("m-short:reasoning:0", "Thinking.");
+      for (const token of short[2] ?? "") message("m-short", token);
+      if (short[1] === "usage") {
+        peer.reply(request, {
+          stopReason: "end_turn",
+          usage: { inputTokens: 10, outputTokens: 6, thoughtTokens: 5, totalTokens: 16 },
+        });
+        return;
+      }
+    } else if (prompt.includes("parts")) {
       for (const text of ["**Step", " one**"]) thought("m-parts:reasoning:0", text);
       thought("m-parts:reasoning:1", "**Step two**");
       thought("m-parts:reasoning:2", "\n\n**Step three**");
