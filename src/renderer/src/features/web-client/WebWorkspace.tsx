@@ -999,12 +999,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     });
   }
   const usageCalls = createWebUsagePort(workspace, hostRequest, servers);
+  function readyUsageServerId(): string | undefined {
+    return workspace.state.status === "online" ? server()?.id : undefined;
+  }
   function preloadUsage(serverId: string | undefined) {
     void AgentUsagePanel.preload();
     if (serverId) prefetchUsageReport(usageCalls, serverId);
   }
   createEffect(
-    () => server()?.id,
+    () => readyUsageServerId(),
     (serverId) => {
       if (!serverId) return;
       const timer = setTimeout(() => preloadUsage(serverId), USAGE_WARM_UP_DELAY_MS);
@@ -3745,7 +3748,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                 const id = server()?.id;
                 if (id) void openHostPage(id, "usage", button);
               }}
-              onPreloadUsage={() => preloadUsage(server()?.id)}
+              onPreloadUsage={() => preloadUsage(readyUsageServerId())}
               mediaCredits={mediaCredits()}
               onMediaCredits={(provider) => {
                 setSuggestedApp({ appId: provider, connect: false });

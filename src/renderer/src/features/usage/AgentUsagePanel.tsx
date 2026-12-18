@@ -119,7 +119,7 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
         if (draft.serverId !== serverId) draft.result = null;
       });
     try {
-      const report = await fetchUsageReport(port(), serverId, range, background);
+      const report = await fetchUsageReport(port(), serverId, range, mode !== "open");
       if (current()) show(report);
     } catch (error) {
       if ((background || cached) && state.result && state.phase !== "loading") return;

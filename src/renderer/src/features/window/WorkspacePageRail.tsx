@@ -68,12 +68,16 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
     return info && info.platform !== "darwin" ? { variant: info.variant } : undefined;
   };
   const usageRows = usePlanLimitRows();
+  function readyUsageServerId(): string | undefined {
+    const server = activeServer();
+    return server && (server.kind === "local" || server.state === "online") ? server.id : undefined;
+  }
   function preloadUsage(serverId: string | undefined) {
     void AgentUsagePanel.preload();
     if (serverId) prefetchUsageReport(usagePort(), serverId);
   }
   createEffect(
-    () => (props.hidden ? undefined : activeServer()?.id),
+    () => (props.hidden ? undefined : readyUsageServerId()),
     (serverId) => {
       if (!serverId) return;
       const timer = setTimeout(() => preloadUsage(serverId), USAGE_WARM_UP_DELAY_MS);
@@ -235,7 +239,7 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       onSchedule={windowPage.openSchedule}
       onTasks={tasksAvailable() ? windowPage.openTasks : undefined}
       onUsage={windowPage.openUsage}
-      onPreloadUsage={() => preloadUsage(activeServer()?.id)}
+      onPreloadUsage={() => preloadUsage(readyUsageServerId())}
       onLibrary={serverHasStorage(activeServer()) ? windowPage.openLibrary : undefined}
       onPreloadLibrary={() => {
         const server = activeServer();
