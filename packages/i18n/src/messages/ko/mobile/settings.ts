@@ -180,6 +180,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "에이전트 생각 표시",
   "mobile.settings.appearance.showSubagents": "하위 에이전트 표시",
   "mobile.settings.appearance.showMemoryChanges": "저장된 기억 표시",
+  "mobile.settings.appearance.showAcpNotes": "ACP 에이전트 메모 표시",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Gemini, Grok 및 기타 ACP 에이전트가 단계 사이에 쓰는 메모를 채팅 메시지로 표시합니다. 일부 메모에는 에이전트의 생각이 들어 있습니다.",
   "mobile.settings.appearance.fullVisuals": "시각 자료 미리보기 전체 표시",
   "mobile.settings.appearance.fullVisualsFooter":
     "에이전트의 시각 자료를 채팅에 전체 높이로 표시합니다. 끄면 긴 시각 자료가 잘리며, 탭하면 전체를 볼 수 있습니다.",

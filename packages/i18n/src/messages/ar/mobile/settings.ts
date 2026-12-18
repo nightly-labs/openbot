@@ -209,6 +209,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "إظهار تفكير الوكيل",
   "mobile.settings.appearance.showSubagents": "إظهار الوكلاء الفرعيين",
   "mobile.settings.appearance.showMemoryChanges": "إظهار الذكريات المحفوظة",
+  "mobile.settings.appearance.showAcpNotes": "إظهار ملاحظات وكلاء ACP",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "يعرض الملاحظات التي يكتبها Gemini وGrok ووكلاء ACP الآخرون بين الخطوات كرسائل في الدردشة. قد تحتوي بعض الملاحظات على تفكير الوكيل.",
   "mobile.settings.appearance.fullVisuals": "إظهار المعاينات المرئية كاملة",
   "mobile.settings.appearance.fullVisualsFooter":
     "يظهر العرض المرئي من الوكيل في الدردشة بارتفاعه الكامل. عند إيقاف هذا الخيار، يُقص العرض الطويل، ويمكنك النقر عليه لرؤيته كاملًا.",

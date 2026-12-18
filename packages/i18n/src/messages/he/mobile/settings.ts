@@ -187,6 +187,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "הצגת החשיבה של הסוכן",
   "mobile.settings.appearance.showSubagents": "הצגת תת־סוכנים",
   "mobile.settings.appearance.showMemoryChanges": "הצגת זיכרונות שנשמרו",
+  "mobile.settings.appearance.showAcpNotes": "הצגת הערות של סוכני ACP",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "מציג כהודעות בצ׳אט את ההערות ש-Gemini, Grok וסוכני ACP אחרים כותבים בין הצעדים. חלק מההערות כוללות את החשיבה של הסוכן.",
   "mobile.settings.appearance.fullVisuals": "הצגת תצוגות חזותיות מלאות",
   "mobile.settings.appearance.fullVisualsFooter":
     "תצוגה חזותית של סוכן מוצגת בצ׳אט בגובה המלא שלה. כשהאפשרות כבויה, תצוגה גבוהה נחתכת, ואפשר להקיש עליה כדי לראות את כולה.",

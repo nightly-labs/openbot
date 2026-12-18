@@ -188,6 +188,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "Denken van agent tonen",
   "mobile.settings.appearance.showSubagents": "Subagents tonen",
   "mobile.settings.appearance.showMemoryChanges": "Opgeslagen herinneringen tonen",
+  "mobile.settings.appearance.showAcpNotes": "Notities van ACP-agents tonen",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Toont de notities die Gemini, Grok en andere ACP-agents tussen stappen schrijven als chatberichten. Sommige notities bevatten het denken van de agent.",
   "mobile.settings.appearance.fullVisuals": "Volledige visuele voorbeelden tonen",
   "mobile.settings.appearance.fullVisualsFooter":
     "Een visual van een agent staat op volle hoogte in de chat. Als dit uit staat, wordt een hoge visual afgekapt. Tik erop om alles te zien.",

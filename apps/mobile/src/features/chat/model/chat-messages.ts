@@ -2,6 +2,7 @@ import type { AgentProviderId, AgentProviderRef } from "@openbot/contracts/agent
 import { chatVisualReply } from "@openbot/contracts/chat-visual";
 import {
   claudeAsideNotesWithLaterNote,
+  isAcpNoteItemId,
   isChatProgressItemId,
   isNarrationItemId,
   liftsVisualBlock,
@@ -328,19 +329,22 @@ const projectedUpdates = new WeakMap<ConversationMessage, ChatMessage>();
 
 export interface ProgressUpdates {
   provider: (agentId: string | undefined) => AgentProviderRef | undefined;
+  acpNotes?: boolean;
 }
 
 const NO_ASIDE_NOTES: ReadonlySet<string> = new Set();
 
 function shownProgressUpdate(
   message: ConversationMessage,
+  progressUpdates: ProgressUpdates,
   provider: AgentProviderRef | undefined,
   shown: Set<string>,
   asidesWithLaterNote: ReadonlySet<string>,
 ): boolean {
   return (
     message.status !== "streaming" &&
-    isChatProgressItemId(message.id, provider, asidesWithLaterNote) &&
+    (isChatProgressItemId(message.id, provider, asidesWithLaterNote) ||
+      (progressUpdates.acpNotes === true && isAcpNoteItemId(message.id, provider))) &&
     showsNarration(message.text, shown)
   );
 }
@@ -358,7 +362,8 @@ function shownUpdate(
   asidesWithLaterNote: ReadonlySet<string> = NO_ASIDE_NOTES,
 ): boolean {
   return (
-    (progressUpdates !== undefined && shownProgressUpdate(message, provider, shown, asidesWithLaterNote)) ||
+    (progressUpdates !== undefined &&
+      shownProgressUpdate(message, progressUpdates, provider, shown, asidesWithLaterNote)) ||
     shownVisualUpdate(message, shown)
   );
 }

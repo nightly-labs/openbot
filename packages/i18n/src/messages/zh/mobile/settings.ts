@@ -175,6 +175,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "显示智能体的思考",
   "mobile.settings.appearance.showSubagents": "显示子智能体",
   "mobile.settings.appearance.showMemoryChanges": "显示已保存的记忆",
+  "mobile.settings.appearance.showAcpNotes": "显示 ACP 智能体的笔记",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "将 Gemini、Grok 和其他 ACP 智能体在步骤之间写的笔记显示为聊天消息。部分笔记包含智能体的思考。",
   "mobile.settings.appearance.fullVisuals": "完整显示可视化预览",
   "mobile.settings.appearance.fullVisualsFooter":
     "智能体的可视化内容在聊天中按完整高度显示。关闭时，较高的内容会被截断，轻点即可查看全部。",
