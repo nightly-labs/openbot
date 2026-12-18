@@ -267,7 +267,7 @@ import { createSettingsHostedServersStore } from "@openbot/ui/features/settings/
 import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
 import { SidebarCommunityCard } from "@openbot/ui/features/sidebar/SidebarCommunityCard";
 import { SidebarPromoDeck } from "@openbot/ui/features/sidebar/SidebarPromoDeck";
-import { sidebarAgentOrder } from "@openbot/ui/features/sidebar/sidebar-agent-order";
+import { sidebarAgentJumpOrder, sidebarAgentOrder } from "@openbot/ui/features/sidebar/sidebar-agent-order";
 import {
   computeSidebarAgentStates,
   sidebarAgentWaits,
@@ -909,6 +909,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       : null;
   });
   const planScreenShown = () => serverPlanScreenShown(blockedServer(), hostedServers.planDeletesAt);
+  const sidebarShown = () => !planScreenShown() && !paywall.server();
   refreshMissingPlanDates(servers, hostedServers.loaded, hostedServers.planDeletesAt, hostedServers.refresh);
   const connectionShown = () => !noHost() && workspace.state.status !== "online" && !blockedServer();
   const frameFirstLoad = () =>
@@ -951,12 +952,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const closeSidebar = () => layout.setSidebarClosed(true);
   const collapseSidebar = () => (phone() ? undefined : closeSidebar);
   const topRowControls = () => {
-    const sidebarShown = !planScreenShown() && !paywall.server();
     const id = server()?.id;
     return {
       history: false,
-      toggle: sidebarShown && (compact() || collapseSidebar() !== undefined),
-      update: sidebarShown && !phone() && id !== undefined && serverUpdateBadge(id) !== null,
+      toggle: sidebarShown() && (compact() || collapseSidebar() !== undefined),
+      update: sidebarShown() && !phone() && id !== undefined && serverUpdateBadge(id) !== null,
     };
   };
   const [marketplaceOpen, setMarketplaceOpen] = createSignal(false);
@@ -3531,9 +3531,18 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     },
   });
   createNeighborAgentShortcuts({
-    order: () => searchAgents().flatMap((agent) => (hiddenAgentIds().has(agent.id) ? [] : [agent.id])),
+    order: () =>
+      sidebarAgentJumpOrder(
+        searchAgents().filter((agent) => !hiddenAgentIds().has(agent.id)),
+        {
+          layout: workspace.state.sidebarLayout,
+          pinnedItems: workspace.preferences.pinnedSidebarItems(),
+          collapsedSectionIds: workspace.preferences.collapsedSidebarSectionIds(),
+        },
+      ),
     activeId: sidebarActiveAgentId,
     open: openSidebarAgent,
+    enabled: sidebarShown,
   });
   const followUpRequest = (id: string) => {
     const request = workspace.runtime.followUpRequest?.(id);
@@ -4146,7 +4155,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     />
                   </Show>
                   {sidebarPublishAgent.dialog()}
-                  <Show when={!planScreenShown() && !paywall.server()}>
+                  <Show when={sidebarShown()}>
                     <Sidebar
                       agentsConnecting={!noHost() && !workspace.state.agentsLoaded}
                       channels={sidebarChannels().filter((channel) => !channel.archived)}
@@ -4862,7 +4871,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         browserTabs={workspace.state.browserTabs}
                         activeBrowserTabId={workspace.state.activeBrowserTabId}
                         browserVisibilitySuspended={workspace.state.status !== "online" || conversationHidden()}
-                        workspaceCovered={pageCovered() || hostOffline()}
+                        workspaceCovered={conversationHidden() || hostOffline()}
                         browserControlState={workspace.state.browserControlState}
                         server={server()}
                         presence={
@@ -5044,7 +5053,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onNoticeBrowserTabs={workspace.noticeBrowserTabs}
                   activeBrowserTabId={workspace.state.activeBrowserTabId}
                   browserVisibilitySuspended={workspace.state.status !== "online" || conversationHidden()}
-                  workspaceCovered={pageCovered() || hostOffline()}
+                  workspaceCovered={conversationHidden() || hostOffline()}
                   browserControlState={workspace.state.browserControlState}
                   server={server()}
                   responseStyle={responseStyle()}

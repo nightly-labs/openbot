@@ -1,13 +1,12 @@
 import { agentProviderDescriptor, isKnownAgentProvider } from "@openbot/contracts/agent-providers";
 import { DEFAULT_AGENT_ACCESS } from "@openbot/contracts/ipc";
 import { ConfirmDialog } from "@openbot/ui";
-import { sidePanelCoversChat } from "@openbot/ui/components/SettingsPanel";
 import { AgentFolderDropOverlay, createAgentFolders } from "@openbot/ui/features/conversation/AgentFolders";
 import { MessageSelectionActions } from "@openbot/ui/features/conversation/SelectionActions";
 import { CoveredVoiceRecording } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
 import { useText } from "@openbot/ui/text";
 import { Portal } from "@solidjs/web";
-import { createEffect, createSignal, onSettled, Show } from "solid-js";
+import { createEffect, Show } from "solid-js";
 import { deviceQuoteShortcut } from "../../send-shortcut-preference";
 import { agentFolderCalls } from "./agent-folders-port";
 import { ConversationComposer } from "./ConversationComposer";
@@ -37,7 +36,7 @@ export function ConversationView(props: ConversationProps) {
     sideSplits,
     sendMessageSelection,
     quoteSelection,
-    conversationPanelElement,
+    narrowSidePanel,
     setConversationPanelElement,
     setDropActive,
     sidePanelWidth,
@@ -65,15 +64,6 @@ export function ConversationView(props: ConversationProps) {
     if (mode === "file-preview") return filePreviewOpen();
     return sidePanelOpen();
   };
-  const [conversationWidth, setConversationWidth] = createSignal(0);
-  onSettled(() => {
-    const element = conversationPanelElement();
-    if (!element) return;
-    const observer = new ResizeObserver(() => setConversationWidth(element.clientWidth));
-    observer.observe(element);
-    return () => observer.disconnect();
-  });
-  const narrowSidePanel = () => sidePanelOpen() && sidePanelCoversChat(conversationWidth());
   const sidePanelOverlays = () => narrowSidePanel() && !sidePanelMaximized();
   const closeOverlaidSidePanel = () => {
     toggleSidePanel();

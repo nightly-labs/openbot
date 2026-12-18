@@ -28,7 +28,7 @@ interface NeighborAgents {
   order: () => readonly string[];
   activeId: () => string;
   open: (agentId: string) => void;
-  enabled?: () => boolean;
+  enabled: () => boolean;
 }
 
 export function createNeighborAgentShortcuts(agents: NeighborAgents): void {
@@ -39,7 +39,7 @@ export function createNeighborAgentShortcuts(agents: NeighborAgents): void {
     const agentId = order[next];
     if (agentId !== undefined && next !== index) agents.open(agentId);
   };
-  const options = agents.enabled ? { enabled: agents.enabled } : {};
+  const options = { enabled: agents.enabled };
   createShortcut("previousAgent", () => openNeighbor(-1), options);
   createShortcut("nextAgent", () => openNeighbor(1), options);
 }

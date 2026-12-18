@@ -127,6 +127,73 @@ async function checkWebHistory(page: Page) {
   passed("web uses custom shortcuts to go back and forward between chats");
 }
 
+async function checkAgentFolders(page: Page, modifier: string) {
+  const sidebar = page.getByRole("navigation", { name: "Chat list", exact: true });
+  const research = sidebar.getByRole("button", { name: /^Research,/ });
+  const folderName = `Shortcuts ${crypto.randomUUID().slice(0, 8)}`;
+  const folder = sidebar.getByRole("button", { name: folderName });
+  const previous = async (name: string) => {
+    await page.keyboard.press(`${modifier}+Alt+ArrowUp`);
+    await page.getByRole("textbox", { name: `Message ${name}`, exact: true }).waitFor();
+    await page.keyboard.press(`${modifier}+Alt+ArrowDown`);
+    await page.getByRole("textbox", { name: "Message Chief", exact: true }).waitFor();
+  };
+  await sidebar
+    .getByRole("region", { name: "Unassigned" })
+    .getByRole("button", { name: /^Research,/ })
+    .click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to", exact: true }).hover();
+  await page.getByRole("menuitem", { name: "New folder", exact: true }).click();
+  const input = page.getByRole("textbox", { name: "New folder name" });
+  await input.fill(folderName);
+  await input.press("Enter");
+  await folder.waitFor();
+  try {
+    await folder.click();
+    await research.waitFor({ state: "hidden" });
+    await previous("Launch");
+    await folder.click();
+    await research.waitFor();
+    await previous("Research");
+  } finally {
+    await folder.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
+    const dialog = page.getByRole("alertdialog", { name: `Delete ${folderName}?` });
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await dialog.waitFor({ state: "detached" });
+    await folder.waitFor({ state: "hidden" });
+  }
+}
+
+async function checkArchivedDictation(page: Page, mac: boolean) {
+  const shortcut = { key: "D", code: "KeyD", metaKey: mac, ctrlKey: !mac, shiftKey: true };
+  const microphone = await page.evaluateHandle(() => {
+    const calls = { count: 0 };
+    navigator.mediaDevices.getUserMedia = async () => {
+      calls.count++;
+      throw new Error("Unexpected microphone request");
+    };
+    return calls;
+  });
+  assert.equal(await pressKey(page, { ...shortcut, repeat: true }, true), false, "Dictation was unavailable in chat.");
+  const freeArea = page.getByLabel("Sidebar free area", { exact: true });
+  await freeArea.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Deleted channels", exact: true }).click();
+  try {
+    await page.getByRole("button", { name: /^Beta feedback,/ }).click();
+    await page.getByText("Deleted channel. Preview only.", { exact: true }).waitFor();
+    assert.ok(await pressKey(page, shortcut, true), "A read-only channel took the dictation shortcut.");
+  } finally {
+    await page
+      .getByRole("navigation", { name: "Chat list" })
+      .getByRole("button", { name: /^Chief,/ })
+      .click();
+    await freeArea.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Hide deleted channels", exact: true }).click();
+  }
+  assert.equal(await microphone.evaluate((calls) => calls.count), 0);
+}
+
 async function checkThreads(page: Page, modifier: string) {
   const draft = page.getByRole("textbox", { name: "New thread with Chief" });
   const main = page.getByRole("textbox", { name: "Message Chief", exact: true });
@@ -220,7 +287,12 @@ async function checkShortcuts(page: Page, client: "web" | "desktop") {
   await openAndCloseSearch("Control+Alt+e");
   passed(`${client} opens settings with Shift+7 for slash, refuses a conflict, and applies a new shortcut`);
 
-  await page.reload({ waitUntil: "commit" });
+  try {
+    await checkArchivedDictation(page, mac);
+    passed(`${client} ignores the dictation shortcut in a read-only channel`);
+  } finally {
+    await page.reload({ waitUntil: "commit" });
+  }
   await composer.focus();
   if (!mac) {
     assert.ok(await pressKey(page, { ...custom, key: "ę", modifierAltGraph: true }), "Search took AltGr+E.");
@@ -319,6 +391,8 @@ async function checkShortcuts(page: Page, client: "web" | "desktop") {
   await composer.waitFor();
   passed(`${client} opens and cancels agent setup without interrupting composition`);
 
+  await checkAgentFolders(page, modifier);
+  passed(`${client} skips collapsed folders in both directions and includes expanded folders`);
   await checkThreads(page, modifier);
   if (client === "desktop") await checkDesktopNavigation(page, mac);
 }
