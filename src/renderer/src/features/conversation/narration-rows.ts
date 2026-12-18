@@ -27,7 +27,7 @@ export const progressOrVisualUpdate: NarrationItemFilter = (item, provider, lift
   progressNote(item, provider, lifted, asidesWithLaterNote) ||
   visualUpdate(item, provider, lifted, asidesWithLaterNote);
 
-export const chatProgressOrVisualUpdate: NarrationItemFilter = (item, provider, lifted, asidesWithLaterNote) =>
+const chatProgressOrVisualUpdate: NarrationItemFilter = (item, provider, lifted, asidesWithLaterNote) =>
   isChatProgressItemId(item.id, provider, asidesWithLaterNote) ||
   visualUpdate(item, provider, lifted, asidesWithLaterNote);
 
