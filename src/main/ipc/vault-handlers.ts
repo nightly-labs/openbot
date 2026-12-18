@@ -53,6 +53,8 @@ export interface VaultIpcDependencies {
   };
 }
 
+const VAULT_IMPORT_PART_TIMEOUT_MS = 120_000;
+
 export function vaultIpcHandlers({
   vault,
   getMainWindow,
@@ -130,6 +132,7 @@ export function vaultIpcHandlers({
           remoteServers.request(serverId, VAULT_IMPORT_ROUTES.import, decodeHostVaultImport, {
             method: "POST",
             body: { csv: part },
+            timeoutMs: VAULT_IMPORT_PART_TIMEOUT_MS,
           }),
         ),
       (count, cause) =>
