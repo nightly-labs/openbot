@@ -35,6 +35,8 @@ const PAGE_ASSET_TYPES: Readonly<Record<string, string>> = {
   ".webp": "image/webp",
 };
 
+export const PAGE_ASSET_EXTENSIONS: ReadonlySet<string> = new Set(Object.keys(PAGE_ASSET_TYPES));
+
 interface FilePreviewPage {
   bytes: Uint8Array;
   pdf: boolean;

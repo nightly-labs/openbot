@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { chmod, copyFile, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import {
   ARCHIVE_ATTACHMENT_EXTENSIONS,
@@ -47,9 +47,16 @@ import { causeHelpers, runCauseEffect } from "../../backend/effect-boundary";
 import type { MailboxStore } from "../../backend/mailbox-store";
 import { openWithXdg } from "../external-link-opener";
 import { filePreviewFromBytes, localFilePreview, mimeTypeForName } from "../file-preview";
-import { filePreviewPages } from "../file-preview-pages";
+import { filePreviewPages, PAGE_ASSET_EXTENSIONS } from "../file-preview-pages";
 import { AttachmentDownloadStopped } from "../remote-attachment-cache";
 import { decodeVoid } from "../remote-host-decoding";
+import {
+  isHtmlPageName,
+  isRemotePageCurrent,
+  type PageFileDownload,
+  remoteSiblingPath,
+  writeRemotePage,
+} from "../remote-page-files";
 import type { RemoteServerManager } from "../remote-server-manager";
 import { remoteCall, remoteDecode } from "../remote-service-effects";
 import {
@@ -129,15 +136,42 @@ export function attachmentIpcHandlers({
     cacheKey: string,
     downloaded: { name: string; bytes: Uint8Array },
     action: FileAction | undefined,
+    pageFiles: PageFileDownload,
   ) {
     if (action === "download") {
       const filePath = await chooseSavePath(getMainWindow(), translate, basename(downloaded.name) || "file");
       if (filePath) await writeFile(filePath, downloaded.bytes, { mode: 0o600 });
       return;
     }
-    const cached = await cacheRemoteFile(directory, cacheKey, downloaded);
+    const cached = isHtmlPageName(downloaded.name)
+      ? await cacheRemotePage(directory, cacheKey, downloaded, pageFiles)
+      : await cacheRemoteFile(directory, cacheKey, downloaded);
     if (action === "reveal") shell.showItemInFolder(cached);
     else await openOrRevealPath(cached);
+  }
+
+  function sharedPageFiles(pagePath: string, serverId: string): PageFileDownload {
+    return async (siblingPath, maxBytes) =>
+      (
+        await runCauseEffect(
+          remoteServers.downloadSharedFile(remoteSiblingPath(pagePath, siblingPath), serverId, maxBytes),
+        )
+      ).bytes;
+  }
+
+  function workspacePageFiles(agentId: string, pagePath: string, serverId: string): PageFileDownload {
+    return async (siblingPath, maxBytes) =>
+      (
+        await runCauseEffect(
+          remoteServers.downloadWorkspaceFile(
+            agentId,
+            remoteSiblingPath(pagePath, siblingPath),
+            serverId,
+            maxBytes,
+            true,
+          ),
+        )
+      ).bytes;
   }
 
   return {
@@ -254,7 +288,13 @@ export function attachmentIpcHandlers({
         },
         remote: async (parsed, serverId) => {
           const downloaded = await runCauseEffect(remoteServers.downloadSharedFile(parsed.path, serverId));
-          await deliverRemoteFile("remote-shared-files", `${serverId}:${parsed.path}`, downloaded, parsed.action);
+          await deliverRemoteFile(
+            "remote-shared-files",
+            `${serverId}:${parsed.path}`,
+            downloaded,
+            parsed.action,
+            sharedPageFiles(parsed.path, serverId),
+          );
         },
       }),
       openWorkspaceFile: scopedHandler(parseOpenWorkspaceFile, {
@@ -270,7 +310,13 @@ export function attachmentIpcHandlers({
             remoteServers.downloadWorkspaceFile(parsed.agentId, parsed.path, serverId),
           );
           const key = `${serverId}:${parsed.agentId}:${parsed.path}`;
-          await deliverRemoteFile("remote-workspace-files", key, downloaded, parsed.action);
+          await deliverRemoteFile(
+            "remote-workspace-files",
+            key,
+            downloaded,
+            parsed.action,
+            workspacePageFiles(parsed.agentId, parsed.path, serverId),
+          );
         },
       }),
       listWorkspaceDirectory: scopedHandler(parseOpenWorkspaceFile, {
@@ -299,7 +345,13 @@ export function attachmentIpcHandlers({
           const downloaded = await runCauseEffect(
             remoteServers.downloadSharedFile(parsed.path, serverId, parsed.maxBytes),
           );
-          return filePreviewFromBytes(downloaded.name, downloaded.bytes, generation);
+          const folder = await remotePreviewFolder(
+            "remote-shared-files",
+            `${serverId}:${parsed.path}`,
+            downloaded,
+            sharedPageFiles(parsed.path, serverId),
+          );
+          return filePreviewFromBytes(downloaded.name, downloaded.bytes, generation, folder);
         },
       }),
       previewWorkspaceFile: scopedHandler(parsePreviewWorkspaceFile, {
@@ -323,7 +375,13 @@ export function attachmentIpcHandlers({
               parsed.exactPath === true,
             ),
           );
-          return filePreviewFromBytes(downloaded.name, downloaded.bytes, generation);
+          const folder = await remotePreviewFolder(
+            "remote-workspace-files",
+            `${serverId}:${parsed.agentId}:${parsed.path}`,
+            downloaded,
+            workspacePageFiles(parsed.agentId, parsed.path, serverId),
+          );
+          return filePreviewFromBytes(downloaded.name, downloaded.bytes, generation, folder);
         },
       }),
     },
@@ -403,6 +461,41 @@ async function cacheRemoteFile(
   await writeFile(target, downloaded.bytes, { mode: 0o600 });
   await chmod(target, 0o600);
   return target;
+}
+
+function remotePageFolder(directory: string, cacheKeyInput: string): string {
+  const cacheKey = createHash("sha256").update(cacheKeyInput).digest("hex");
+  return join(app.getPath("userData"), directory, `${cacheKey}-page`);
+}
+
+function cacheRemotePage(
+  directory: string,
+  cacheKeyInput: string,
+  downloaded: { name: string; bytes: Uint8Array },
+  pageFiles: PageFileDownload,
+  extensions?: ReadonlySet<string>,
+): Promise<string> {
+  return writeRemotePage(
+    remotePageFolder(directory, cacheKeyInput),
+    { name: safeFileName(downloaded.name) || "page.html", bytes: downloaded.bytes },
+    pageFiles,
+    extensions,
+  );
+}
+
+async function remotePreviewFolder(
+  directory: string,
+  cacheKeyInput: string,
+  downloaded: { name: string; bytes: Uint8Array },
+  pageFiles: PageFileDownload,
+): Promise<string | undefined> {
+  if (!isHtmlPageName(downloaded.name)) return undefined;
+  const folder = remotePageFolder(directory, cacheKeyInput);
+  const pagePath = join(folder, safeFileName(downloaded.name) || "page.html");
+  if (await isRemotePageCurrent(pagePath, downloaded.bytes)) return realpath(folder).catch(() => undefined);
+  return cacheRemotePage(directory, cacheKeyInput, downloaded, pageFiles, PAGE_ASSET_EXTENSIONS)
+    .then(() => realpath(folder))
+    .catch(() => undefined);
 }
 
 async function openPath(path: string): Promise<void> {
