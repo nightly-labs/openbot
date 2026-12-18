@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import {
   d1RequestClientBookmark,
   d1RequestClientReplicaTarget,
@@ -28,6 +29,20 @@ const observedDatabases = new WeakMap<D1Database, D1Database>();
 const replicaDatabases = new WeakMap<D1Database, D1Database>();
 const primaryDatabases = new WeakMap<D1Database, D1Database>();
 const replicaRoutes = new WeakMap<D1Database, D1Database>();
+const failureObserver = new AsyncLocalStorage<(error: unknown) => void>();
+
+export function withD1FailureObserver<T>(observer: (error: unknown) => void, work: () => Promise<T>): Promise<T> {
+  const parent = failureObserver.getStore();
+  return failureObserver.run(
+    parent
+      ? (error) => {
+          observer(error);
+          parent(error);
+        }
+      : observer,
+    work,
+  );
+}
 
 let unrecoveredOverloadAt = Number.NEGATIVE_INFINITY;
 
@@ -68,6 +83,7 @@ async function observedCall<T>(operation: D1Operation, readOnly: boolean, call: 
   try {
     return await call();
   } catch (error) {
+    failureObserver.getStore()?.(error);
     const failure = d1FailureClass(error);
     if (failure !== "overloaded" || !readOnly) {
       logD1Failure(operation, failure, "none");
@@ -192,7 +208,7 @@ class ObservedDatabase implements D1Database {
   }
 
   withSession(constraintOrBookmark?: D1SessionBookmark | D1SessionConstraint): D1DatabaseSession {
-    return this.source.withSession(constraintOrBookmark);
+    return new ObservedSession(this.source.withSession(constraintOrBookmark), this.sampler);
   }
 
   dump(): Promise<ArrayBuffer> {
@@ -227,6 +243,10 @@ function samplerOf(database: D1Database): D1ReadSampler | undefined {
 
 function sourceOf(database: D1Database): D1Database {
   return database instanceof ObservedDatabase ? database.source : database;
+}
+
+export function d1Source(database: D1Database): D1Database {
+  return sourceOf(database);
 }
 
 function observedWith(database: D1Database, reads: DatabaseReads, known: WeakMap<D1Database, D1Database>): D1Database {
