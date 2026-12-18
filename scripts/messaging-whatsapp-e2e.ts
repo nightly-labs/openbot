@@ -2584,6 +2584,14 @@ async function run() {
         ),
       );
       assert.equal(refused._tag, "Failure", "A post to a chat that is not allowed went out.");
+      const delivered = await runCauseEffect(
+        agents.messaging.deliver(connectionId(agents), "48611111111@s.whatsapp.net", "hi"),
+      );
+      assert.deepEqual(
+        delivered,
+        { failure: "refused" },
+        "A workflow post to a chat that is not allowed is not reported as refused.",
+      );
       const pending = await Effect.runPromise(
         Effect.result(
           adapter.postAnswer({ platformChannelId: "48600999901@s.whatsapp.net", replyThreadId: null }, "hi", null),

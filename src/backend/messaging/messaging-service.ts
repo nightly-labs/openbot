@@ -92,6 +92,7 @@ import {
   TelegramCallError,
   WhatsAppAnswerPartlySent,
   WhatsAppPostNeedsConfirmation,
+  WhatsAppPostNotSent,
   WhatsAppPostUnconfirmed,
   WhatsAppRefusedError,
 } from "./messaging-types";
@@ -1945,7 +1946,7 @@ export class MessagingService {
       if (Result.isFailure(result))
         return {
           error: `${refusal(result.failure)} A file can be in the place already. Do not post it again only because of this error.`,
-          failure: "unknown" as const,
+          failure: postFailure(result.failure),
         };
       const uploaded = result.success;
       const sentFiles = files.map((file) => file.name).filter((name) => !uploaded.skipped.includes(name));
@@ -1969,7 +1970,7 @@ export class MessagingService {
       if (Result.isFailure(captioned)) {
         const unconfirmed = captioned.failure.cause;
         if (!(unconfirmed instanceof WhatsAppPostUnconfirmed))
-          return { error: refusal(captioned.failure), failure: "unknown" as const };
+          return { error: refusal(captioned.failure), failure: postFailure(captioned.failure) };
         live.adapter.rememberPost?.(target, unconfirmed.messageId, `${text}\nFiles: ${single.name}`);
         return {
           error: refusal(captioned.failure),
@@ -2014,8 +2015,9 @@ export class MessagingService {
       })),
       Effect.catch((failure) => {
         const error = `${refusal(failure)} A long text goes in more than one post, so a part of it can be posted already. Do not post it again only because of this error.`;
+        this.#warn(failure.cause, "A messaging post was not sent.");
         if (!(failure.cause instanceof WhatsAppPostUnconfirmed))
-          return Effect.succeed({ error, failure: "unknown" as const });
+          return Effect.succeed({ error, failure: postFailure(failure) });
         return uploadFiles.pipe(
           Effect.map((upload) => ({
             error: `${error}${unconfirmedPostFilesNote(files, upload.skipped)}`,
@@ -2702,7 +2704,12 @@ export class MessagingService {
   }
 
   #warn(error: unknown, message = "A messaging action failed."): void {
-    const code = isDynamicRecord(error) && isString(error.code) ? error.code : undefined;
+    const code =
+      isDynamicRecord(error) && isString(error.code)
+        ? error.code
+        : error instanceof Error && WHATSAPP_LOCAL_REFUSALS.has(error.message)
+          ? error.message
+          : undefined;
     logger.warn(message, {
       error: error instanceof Error ? error.name : "unknown",
       ...(code ? { code } : {}),
@@ -2870,6 +2877,12 @@ function telegramNotReady(state: IngressState, failure: IngressFailure | null): 
           ? sourceText("error.messaging.telegramRelayCertificate")
           : sourceText("error.messaging.telegramRelayUnreachable");
   return new MessagingOperationFailed({ cause: new Error(text) });
+}
+
+function postFailure(failure: MessagingAdapterError): "not-running" | "refused" | "unknown" {
+  const cause = failure.cause;
+  if (!(cause instanceof WhatsAppPostNotSent)) return "unknown";
+  return cause.code === "not_linked" ? "not-running" : "refused";
 }
 
 function refusal(failure: MessagingAdapterError): string {
