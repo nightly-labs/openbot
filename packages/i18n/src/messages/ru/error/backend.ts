@@ -450,7 +450,7 @@ export const messages = {
   "error.backend.dashboardPageContent":
     "Заголовок или текст страницы пустые или слишком длинные, или её источники или рутина недопустимы.",
   "error.backend.dashboardPageMasked":
-    "OpenBot скрывает секреты, когда показывает страницу, и скрыл бы часть этого текста, например значение поля с именем key. Переименуйте поле или удалите секрет, затем запишите страницу снова.",
+    "OpenBot скрывает секреты, когда показывает страницу, и скрыл бы часть текста {field} в строке {line}, символ {column}. Там сохранённый пароль, PIN-код или ключ может быть частью слова или цвета, или у поля может быть секретное имя, например key. Измените эту часть, затем запишите страницу снова.",
   "error.backend.workflowFolderLimit": "На сервере может быть не более {limit} папок рабочих процессов.",
   "error.backend.workflowFolderPlacementLimit": "В папках слишком много рабочих процессов.",
   "error.backend.sectionNameDuplicate": "Каждое название раздела должно быть уникальным.",
@@ -613,6 +613,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook не отправил черновик: {reason}",
   "error.backend.memorySourceSignedOut":
     "Для этого агента не выполнен вход в {name}. Попросите пользователя снова войти в ваших настройках.",
+  "error.backend.memorySourceUnavailable":
+    "{name} недоступен для этого агента. Попросите пользователя подключить его снова в ваших настройках.",
   "error.backend.webhookDomainInvalid": "Введите имя домена, например hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot не удалось подключиться к https://{domain}. Проверьте DNS-запись и сертификат TLS, затем повторите попытку.",

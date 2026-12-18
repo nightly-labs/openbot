@@ -14,6 +14,7 @@ import {
   GOOGLE_RESET_FIELDS,
   GOOGLE_TIMED_QUOTA,
 } from "./agent/provider-diagnostics";
+import { readAntigravitySubagentUsage } from "./antigravity-subagent-usage";
 import { getRecord, getString, isRecord } from "./protocol";
 
 const GEMINI_QUOTA_CHUNK = /^\s*(?:\u26A0 )?Usage Limit Reached\n\n([\s\S]*)$/u;
@@ -440,9 +441,17 @@ function antigravitySessionFiles(argv: readonly string[], sessionId: string): st
   ];
 }
 
+function antigravitySubagentUsage(argv: readonly string[], sessionId: string): DynamicRecord[] {
+  const home = flagValue(argv, GEMINI_DIR_FLAG);
+  const appData = flagValue(argv, APP_DATA_DIR_FLAG);
+  if (!home || !appData) return [];
+  return readAntigravitySubagentUsage(join(home, appData), sessionId).map((usage) => ({ ...usage }));
+}
+
 export const ANTIGRAVITY_ACP_FLAVOR: AcpFlavor = {
   ownMcpServerNames: antigravityOwnMcpServerNames,
   sessionFiles: antigravitySessionFiles,
+  subagentUsage: antigravitySubagentUsage,
   relayStdioMcpServers: "unconfined",
   mcpToolCallLimitMs: 180_000,
   mcpListLimit: { ms: 5_000, since: "1.5.11" },

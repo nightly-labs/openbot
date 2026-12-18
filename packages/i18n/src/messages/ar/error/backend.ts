@@ -421,7 +421,7 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "سجّل الدخول إلى OpenBot لنشر صفحة.",
   "error.backend.dashboardPageContent": "عنوان الصفحة أو نصها فارغ أو طويل جدًا، أو مصادرها أو روتينها غير صالحة.",
   "error.backend.dashboardPageMasked":
-    "يخفي OpenBot الأسرار عندما يعرض صفحة، وكان سيخفي جزءًا من هذا النص، مثل قيمة حقل اسمه key. غيّر اسم الحقل أو أزل السر، ثم اكتب الصفحة مرة أخرى.",
+    "يخفي OpenBot الأسرار عندما يعرض صفحة، وكان سيخفي جزءًا من نص {field} عند السطر {line}، الحرف {column}. قد تكون هناك كلمة مرور أو رمز PIN أو مفتاح محفوظ جزءًا من كلمة أو لون، أو قد يحمل حقل هناك اسمًا سريًا مثل key. غيّر هذا الجزء، ثم اكتب الصفحة مرة أخرى.",
   "error.backend.workflowFolderLimit": "يمكن أن يحتوي الخادم على {limit} من مجلدات مسارات العمل كحد أقصى.",
   "error.backend.workflowFolderPlacementLimit": "توجد مسارات عمل كثيرة جدًا في المجلدات.",
   "error.backend.sectionNameDuplicate": "يجب أن تكون أسماء الأقسام فريدة.",
@@ -579,6 +579,7 @@ export const messages = {
   "error.backend.outlookSendFailed": "لم يرسل Outlook المسودة: {reason}",
   "error.backend.memorySourceSignedOut":
     "لم يتم تسجيل الدخول إلى {name} لهذا الوكيل. اطلب من المستخدم تسجيل الدخول مرة أخرى في إعداداتك.",
+  "error.backend.memorySourceUnavailable": "{name} غير متاح لهذا الوكيل. اطلب من المستخدم إعادة توصيله في إعداداتك.",
   "error.backend.webhookDomainInvalid": "أدخل اسم نطاق، مثل hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "تعذّر على OpenBot الوصول إلى https://{domain}. تحقق من سجل DNS وشهادة TLS، ثم حاول مرة أخرى.",

@@ -470,7 +470,7 @@ export const messages = {
   "error.backend.dashboardPageContent":
     "Le titre ou le texte de la page est vide ou trop long, ou ses sources ou sa routine ne sont pas valides.",
   "error.backend.dashboardPageMasked":
-    "OpenBot masque les secrets quand il affiche une page et masquerait une partie de ce texte, par exemple la valeur d’un champ nommé key. Renommez le champ ou retirez le secret, puis écrivez de nouveau la page.",
+    "OpenBot masque les secrets quand il affiche une page et masquerait une partie du texte de {field} à la ligne {line}, caractère {column}. À cet endroit, un mot de passe, un code PIN ou une clé enregistrés peuvent faire partie d’un mot ou d’une couleur, ou un champ peut avoir un nom secret comme key. Modifiez cette partie, puis écrivez de nouveau la page.",
   "error.backend.workflowFolderLimit": "Un serveur peut avoir jusqu’à {limit} dossiers de workflows.",
   "error.backend.workflowFolderPlacementLimit": "Il y a trop de workflows dans les dossiers.",
   "error.backend.sectionNameDuplicate": "Les noms de section doivent être uniques.",
@@ -640,6 +640,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook n'a pas envoyé le brouillon : {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} n’est pas connecté pour cet agent. Demandez à l’utilisateur de se reconnecter dans vos réglages.",
+  "error.backend.memorySourceUnavailable":
+    "{name} n’est pas disponible pour cet agent. Demandez à l’utilisateur de le reconnecter dans vos réglages.",
   "error.backend.webhookDomainInvalid": "Saisissez un nom de domaine, par exemple hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot n’a pas pu joindre https://{domain}. Vérifiez l’enregistrement DNS et le certificat TLS, puis réessayez.",

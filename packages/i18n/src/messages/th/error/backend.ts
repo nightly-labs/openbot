@@ -408,7 +408,7 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "ลงชื่อเข้าใช้ OpenBot เพื่อเผยแพร่หน้า",
   "error.backend.dashboardPageContent": "ชื่อหรือข้อความของหน้าว่างเปล่าหรือยาวเกินไป หรือแหล่งที่มาหรือรูทีนไม่ถูกต้อง",
   "error.backend.dashboardPageMasked":
-    "OpenBot ซ่อนรหัสลับเมื่อแสดงหน้า และจะซ่อนข้อความบางส่วนนี้ เช่น ค่าของฟิลด์ชื่อ key เปลี่ยนชื่อฟิลด์หรือลบรหัสลับ แล้วเขียนหน้าอีกครั้ง",
+    "OpenBot ซ่อนรหัสลับเมื่อแสดงหน้า และจะซ่อนข้อความบางส่วนใน {field} ที่บรรทัด {line} อักขระ {column} ตรงนั้นอาจมีรหัสผ่าน PIN หรือคีย์ที่บันทึกไว้เป็นส่วนหนึ่งของคำหรือสี หรือมีฟิลด์ที่มีชื่อลับ เช่น key เปลี่ยนส่วนนั้น แล้วเขียนหน้าอีกครั้ง",
   "error.backend.workflowFolderLimit": "เซิร์ฟเวอร์หนึ่งมีโฟลเดอร์เวิร์กโฟลว์ได้ไม่เกิน {limit} โฟลเดอร์",
   "error.backend.workflowFolderPlacementLimit": "มีเวิร์กโฟลว์ในโฟลเดอร์มากเกินไป",
   "error.backend.sectionNameDuplicate": "ชื่อส่วนต้องไม่ซ้ำกัน",
@@ -556,6 +556,7 @@ export const messages = {
   "error.backend.gmailSendFailed": "Gmail ไม่ได้ส่งฉบับร่าง: {reason}",
   "error.backend.outlookSendFailed": "Outlook ไม่ได้ส่งฉบับร่าง: {reason}",
   "error.backend.memorySourceSignedOut": "{name} ยังไม่ได้ลงชื่อเข้าใช้สำหรับเอเจนต์นี้ ขอให้ผู้ใช้ลงชื่อเข้าใช้อีกครั้งในการตั้งค่าของคุณ",
+  "error.backend.memorySourceUnavailable": "{name} ไม่พร้อมใช้งานสำหรับเอเจนต์นี้ ขอให้ผู้ใช้เชื่อมต่ออีกครั้งในการตั้งค่าของคุณ",
   "error.backend.webhookDomainInvalid": "ป้อนชื่อโดเมน เช่น hooks.example.com",
   "error.backend.webhookDomainUnreachable":
     "OpenBot เข้าถึง https://{domain} ไม่ได้ ตรวจสอบระเบียน DNS และใบรับรอง TLS แล้วลองอีกครั้ง",

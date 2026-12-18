@@ -18,8 +18,10 @@ import {
   agentAutomationAllowed,
   agentComputerUseEnabled,
   agentFastModeSettings,
+  agentMemoryAppHasAuthHeader,
   agentMemoryAppOwnsUrl,
   agentMemoryAppServerId,
+  agentMemoryAppUsesSelfHosted,
   agentMemoryChoice,
   agentNewChatAllowed,
   agentOpenBotMemoryActive,
@@ -37,6 +39,7 @@ import {
   type UpdateAgentSpeedInput,
   type UpdateAgentTaskLimitInput,
 } from "@openbot/contracts/ipc";
+import { withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
 import type { AgentService } from "../backend/agent-service";
@@ -225,6 +228,7 @@ export function createAgentHostSettings({
     const source = agent.memorySource;
     if (!source || !isAgentMemoryApp(memory)) return { memory, account: null };
     const config = agents.listMcpServers().find((candidate) => candidate.id === source.mcpServerId);
+    const selfHosted = config !== undefined && agentMemoryAppUsesSelfHosted(source.app, config);
     const signedIn = agents
       .listMcpSignIns()
       .some((state) => state.mcpServerId === source.mcpServerId && state.signedIn);
@@ -233,19 +237,25 @@ export function createAgentHostSettings({
       account: {
         mcpServerId: source.mcpServerId,
         name: (config?.name ?? AGENT_MEMORY_APP_NAMES[source.app]).slice(0, 200),
-        signedIn: config?.enabled === true && signedIn,
+        signedIn: config?.enabled === true && (selfHosted || signedIn),
+        ...(selfHosted
+          ? {
+              selfHosted: true,
+              url: withoutMcpAccountFragment(config.url),
+              ...(agentMemoryAppHasAuthHeader(config) ? { hasApiKey: true } : {}),
+            }
+          : {}),
+        ...(source.bankId ? { bankId: source.bankId } : {}),
       },
     };
   };
   function requireMemoryApp(agentId: string, app: AgentMemoryApp, mcpServerId: string | undefined): string {
     const config = agents.listMcpServers().find((candidate) => candidate.id === mcpServerId);
+    if (config?.transport !== "http" || config.id !== agentMemoryAppServerId(app, agentId))
+      throw new MemorySourceAccountError(sourceText("error.agent.memorySourceAccount"));
+    if (agentMemoryAppUsesSelfHosted(app, config)) return config.id;
     const signedIn = agents.listMcpSignIns().some((state) => state.mcpServerId === mcpServerId && state.signedIn);
-    if (
-      config?.transport !== "http" ||
-      config.id !== agentMemoryAppServerId(app, agentId) ||
-      !agentMemoryAppOwnsUrl(app, config.url) ||
-      !signedIn
-    )
+    if (!agentMemoryAppOwnsUrl(app, config.url) || !signedIn)
       throw new MemorySourceAccountError(sourceText("error.agent.memorySourceAccount"));
     return config.id;
   }
@@ -270,6 +280,7 @@ export function createAgentHostSettings({
     agentId,
     memory,
     mcpServerId,
+    bankId,
   }: UpdateAgentMemorySourceInput) {
     yield* Effect.try({
       try: () => requireAgent(agentId),
@@ -289,7 +300,11 @@ export function createAgentHostSettings({
     });
     yield* keepAppFromAgents(id);
     const agent = yield* agents
-      .updateAgent({ agentId, memory: true, memorySource: { app: memory, mcpServerId: id } })
+      .updateAgent({
+        agentId,
+        memory: true,
+        memorySource: { app: memory, mcpServerId: id, ...(memory === "hindsight" && bankId ? { bankId } : {}) },
+      })
       .pipe(toAgentHostSettingsFailure);
     yield* removeOldMemoryApp(agentId, before, id);
     return memorySource(agent);

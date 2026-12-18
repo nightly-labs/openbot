@@ -1434,10 +1434,11 @@ the server, or turns these reviews off; off, no review sends anything. An owner 
 server can change it.
 
 When the user sets the memory of an agent to Hindsight or Mem0, that agent saves and finds its
-memories in the user's account of that app, through an MCP sign-in that only this agent uses. The
-text that the agent saves, and its search text, go to that app, with the application's secret
-redaction. OpenBot then sends no memories of that agent to the memory review. Memories that OpenBot
-saved before stay in the local database.
+memories in the user's account of that app, through an MCP sign-in that only this agent uses, or
+for Hindsight, on a local or self-hosted Hindsight server that the user configures with an optional
+API key and bank name. The text that the agent saves, and its search text, go to that app or server,
+with the application's secret redaction. OpenBot then sends no memories of that agent to the memory
+review. Memories that OpenBot saved before stay in the local database.
 
 Server settings > General > Learn from my browsing is off by default. When it is on, and you or a
 team member control a page of an agent's browser, OpenBot records the address of each page (the host

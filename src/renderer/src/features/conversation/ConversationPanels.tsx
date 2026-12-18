@@ -374,6 +374,9 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     if (!serverCanAdminister(props.server, "agent-memory-source-v1")) return false;
     return props.runtime ? props.runtime.admin?.memorySource !== undefined : true;
   });
+  const memorySourceSelfHosted = createMemo(() =>
+    serverCanAdminister(props.server, "agent-memory-source-self-hosted-v1"),
+  );
   const folderCalls = createMemo(() => {
     if (!props.runtime && props.server?.kind === "local") return localFolderCalls;
     const serverId = folderServerId();
@@ -1059,6 +1062,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               sessionSettingsEditable={serverCanAdminister(props.server, "agent-session-settings-v1")}
               emailSendEditable={serverCanAdminister(props.server, "agent-email-send-v1")}
               memorySourceEditable={memorySourceEditable()}
+              memorySourceSelfHosted={memorySourceSelfHosted()}
               serverName={props.server?.name}
               adminCalls={props.runtime?.admin}
               skillCatalog={props.runtime?.skillCatalog}

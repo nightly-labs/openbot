@@ -311,6 +311,7 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} จบรอบโดยไม่มีคำตอบ ในช่อง ให้คลิก “ทำต่อ” เพื่อรันงานอีกครั้ง หรือ “มอบหมายใหม่” เพื่อส่งให้สมาชิกคนอื่น",
   "error.provider.acpProcessStopped": "{provider} หยุดก่อนที่จะตอบ ส่งข้อความอีกครั้ง",
+  "error.provider.acpProcessStoppedWithOutput": "{provider} หยุดก่อนที่จะตอบ ส่งข้อความอีกครั้ง เขียนว่า: {detail}",
   "error.provider.lowMemoryStopped":
     "{provider} หยุดทำงานขณะที่เซิร์ฟเวอร์นี้มีหน่วยความจำเหลือน้อย ให้เอเจนต์ทำงานพร้อมกันน้อยลง แล้วส่งข้อความอีกครั้ง",
   "error.provider.lowMemoryStoppedHosted":

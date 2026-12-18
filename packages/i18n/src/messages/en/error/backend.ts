@@ -458,7 +458,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.dashboardPageContent":
     "The page title or text is empty or too long, or its sources or routine are not valid.",
   "error.backend.dashboardPageMasked":
-    "OpenBot hides secrets when it shows a page, and it would hide part of this text, such as the value of a field named key. Rename the field or remove the secret, then write the page again.",
+    "OpenBot hides secrets when it shows a page, and it would hide part of the {field} text at line {line}, character {column}. A saved password, PIN or key can be part of a word or a colour there, or a field there can have a secret name such as key. Change that part, then write the page again.",
   "error.backend.workflowFolderLimit": "A server can have up to {limit} workflow folders.",
   "error.backend.workflowFolderPlacementLimit": "Too many workflows are in folders.",
   "error.backend.sectionNameDuplicate": "Section names must be unique.",
@@ -625,6 +625,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.outlookSendFailed": "Outlook did not send the draft: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} is not signed in for this agent. Ask the user to sign in again in your settings.",
+  "error.backend.memorySourceUnavailable":
+    "{name} is not available for this agent. Ask the user to reconnect it in your settings.",
   "error.backend.webhookDomainInvalid": "Enter a domain name, for example hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot could not reach https://{domain}. Check the DNS record and the TLS certificate, then try again.",

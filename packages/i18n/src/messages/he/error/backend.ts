@@ -416,7 +416,7 @@ export const messages = {
   "error.backend.dashboardPageContent":
     "הכותרת או הטקסט של הדף ריקים או ארוכים מדי, או שהמקורות או השגרה שלו אינם תקינים.",
   "error.backend.dashboardPageMasked":
-    "OpenBot מסתיר סודות כשהוא מציג דף, והוא היה מסתיר חלק מהטקסט הזה, למשל את הערך של שדה בשם key. יש לשנות את שם השדה או להסיר את הסוד, ואז לכתוב את הדף שוב.",
+    "OpenBot מסתיר סודות כשהוא מציג דף, והוא היה מסתיר חלק מהטקסט של {field} בשורה {line}, תו {column}. ייתכן שסיסמה, קוד PIN או מפתח שמורים הם שם חלק ממילה או מצבע, או ששדה שם הוא בעל שם סודי כמו key. יש לשנות את החלק הזה, ואז לכתוב את הדף שוב.",
   "error.backend.workflowFolderLimit": "בשרת יכולות להיות לכל היותר {limit} תיקיות של תהליכי עבודה.",
   "error.backend.workflowFolderPlacementLimit": "יש יותר מדי תהליכי עבודה בתיקיות.",
   "error.backend.sectionNameDuplicate": "שמות החלקים חייבים להיות ייחודיים.",
@@ -570,6 +570,8 @@ export const messages = {
   "error.backend.gmailSendFailed": "Gmail לא שלח את הטיוטה: {reason}",
   "error.backend.outlookSendFailed": "Outlook לא שלח את הטיוטה: {reason}",
   "error.backend.memorySourceSignedOut": "{name} לא מחובר עבור הסוכן הזה. יש לבקש מהמשתמש להתחבר שוב בהגדרות שלך.",
+  "error.backend.memorySourceUnavailable":
+    "{name} אינו זמין עבור הסוכן הזה. יש לבקש מהמשתמש לחבר אותו שוב בהגדרות שלך.",
   "error.backend.webhookDomainInvalid": "הזן שם דומיין, לדוגמה hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot לא הצליח להגיע אל https://{domain}. בדוק את רשומת ה-DNS ואת אישור ה-TLS, ונסה שוב.",

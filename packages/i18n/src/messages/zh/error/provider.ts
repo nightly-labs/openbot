@@ -305,6 +305,7 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} 结束本轮对话时没有给出回答。请在频道中点击“继续”再次运行任务，或点击“重新分配”将它交给其他成员。",
   "error.provider.acpProcessStopped": "{provider} 在回答前停止了。请重新发送消息。",
+  "error.provider.acpProcessStoppedWithOutput": "{provider} 在回答前停止了。请重新发送消息。它输出了：{detail}",
   "error.provider.lowMemoryStopped":
     "{provider} 在该服务器内存不足时停止了。请减少同时工作的智能体数量，然后重新发送消息。",
   "error.provider.lowMemoryStoppedHosted":

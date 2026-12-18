@@ -466,7 +466,7 @@ export const messages = {
   "error.backend.dashboardPageContent":
     "ページのタイトルまたは本文が空か長すぎます。または、ソースかルーティンが無効です。",
   "error.backend.dashboardPageMasked":
-    "OpenBot はページを表示するときにシークレットを隠すため、このテキストの一部（たとえば key という名前のフィールドの値）が隠されます。フィールド名を変えるかシークレットを削除してから、ページをもう一度書き込んでください。",
+    "OpenBot はページを表示するときにシークレットを隠すため、{field} のテキストの {line} 行目 {column} 文字目からの部分が隠されます。そこでは、保存したパスワード、PIN、またはキーが単語や色の一部になっているか、フィールドに key などのシークレット名が付いている可能性があります。その部分を変更してから、ページをもう一度書き込んでください。",
   "error.backend.workflowFolderLimit": "1 つのサーバーに置けるワークフローのフォルダーは {limit} 個までです。",
   "error.backend.workflowFolderPlacementLimit": "フォルダー内のワークフローが多すぎます。",
   "error.backend.sectionNameDuplicate": "セクション名は重複しないようにしてください。",
@@ -628,6 +628,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook は下書きを送信しませんでした: {reason}",
   "error.backend.memorySourceSignedOut":
     "このエージェントは {name} にサインインしていません。あなたの設定でもう一度サインインするようユーザーに依頼してください。",
+  "error.backend.memorySourceUnavailable":
+    "このエージェントでは {name} を利用できません。あなたの設定で再接続するようユーザーに依頼してください。",
   "error.backend.webhookDomainInvalid": "ドメイン名を入力してください。例: hooks.example.com。",
   "error.backend.webhookDomainUnreachable":
     "OpenBot は https://{domain} に接続できませんでした。DNS レコードと TLS 証明書を確認して、もう一度お試しください。",

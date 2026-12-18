@@ -464,7 +464,7 @@ export const messages = {
   "error.backend.dashboardPageContent":
     "El título o el texto de la página está vacío o es demasiado largo, o sus fuentes o su rutina no son válidas.",
   "error.backend.dashboardPageMasked":
-    "OpenBot oculta los secretos cuando muestra una página y ocultaría parte de este texto, por ejemplo el valor de un campo llamado key. Cambia el nombre del campo o quita el secreto y vuelve a escribir la página.",
+    "OpenBot oculta los secretos cuando muestra una página y ocultaría parte del texto de {field} en la línea {line}, carácter {column}. Allí, una contraseña, un PIN o una clave guardados pueden formar parte de una palabra o de un color, o un campo puede tener un nombre secreto como key. Cambia esa parte y vuelve a escribir la página.",
   "error.backend.workflowFolderLimit": "Un servidor puede tener hasta {limit} carpetas de flujos de trabajo.",
   "error.backend.workflowFolderPlacementLimit": "Hay demasiados flujos de trabajo en las carpetas.",
   "error.backend.sectionNameDuplicate": "Los nombres de las secciones deben ser únicos.",
@@ -628,6 +628,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook no envió el borrador: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} no tiene la sesión iniciada para este agente. Pide al usuario que vuelva a iniciar sesión en tu configuración.",
+  "error.backend.memorySourceUnavailable":
+    "{name} no está disponible para este agente. Pide al usuario que vuelva a conectarlo en tus ajustes.",
   "error.backend.webhookDomainInvalid": "Introduce un nombre de dominio, por ejemplo hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot no pudo conectar con https://{domain}. Comprueba el registro DNS y el certificado TLS, y vuelve a intentarlo.",

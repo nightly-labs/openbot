@@ -25,6 +25,8 @@ import {
   usageCollectionStartedAt,
 } from "./usage-report";
 
+const ANTIGRAVITY_SUBAGENT_USAGE_OWNER = "antigravity-subagent-usage";
+
 export interface UsageSample {
   agentId: string;
   sessionId: string;
@@ -41,6 +43,7 @@ export interface UsageSample {
   previousTokens?: UsageTokens | null;
   costCounterId?: string;
   zeroCostUnpriced?: boolean;
+  skipEmpty?: boolean;
 }
 
 export interface SkillLoadSample {
@@ -188,6 +191,7 @@ export class AgentUsage {
             "INSERT INTO agent_usage_checkpoints VALUES (?, ?, ?) ON CONFLICT(agent_id, counter_id) DO UPDATE SET tokens_json = excluded.tokens_json",
           ).run(sample.agentId, sample.costCounterId, JSON.stringify({ reportedCost }));
         if ((!before && sample.baseline) || sample.turnId === "baseline") return null;
+        if (sample.skipEmpty && TOKEN_KEYS.every((key) => !delta[key])) return null;
         const reportedDelta =
           sample.reportedCost === undefined ||
           sample.reportedCost === null ||
@@ -232,6 +236,20 @@ export class AgentUsage {
         return null;
       },
     );
+  }
+
+  antigravitySubagentUsageSince(): string {
+    const connection = this.#core.connection;
+    connection
+      .prepare("INSERT OR IGNORE INTO agent_usage_checkpoints VALUES (?, ?, ?)")
+      .run(ANTIGRAVITY_SUBAGENT_USAGE_OWNER, "since", JSON.stringify(new Date().toISOString()));
+    const row = databaseRow(
+      connection
+        .prepare("SELECT tokens_json FROM agent_usage_checkpoints WHERE agent_id = ? AND counter_id = ?")
+        .get(ANTIGRAVITY_SUBAGENT_USAGE_OWNER, "since"),
+    );
+    const since = row ? JSON.parse(requiredStringColumn(row, "tokens_json")) : null;
+    return typeof since === "string" ? since : new Date().toISOString();
   }
 
   recordSkillLoad(sample: SkillLoadSample): void {

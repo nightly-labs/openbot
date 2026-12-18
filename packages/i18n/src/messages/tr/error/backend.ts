@@ -442,7 +442,7 @@ export const messages = {
   "error.backend.dashboardPageContent":
     "Sayfanın başlığı veya metni boş ya da çok uzun ya da kaynakları veya rutini geçersiz.",
   "error.backend.dashboardPageMasked":
-    "OpenBot bir sayfayı gösterirken gizli bilgileri gizler ve bu metnin bir kısmını gizlerdi, örneğin key adlı bir alanın değerini. Alanı yeniden adlandırın veya gizli bilgiyi kaldırın, sonra sayfayı yeniden yazın.",
+    "OpenBot bir sayfayı gösterirken gizli bilgileri gizler ve {field} metninin {line}. satır, {column}. karakterindeki bir kısmını gizlerdi. Orada kayıtlı bir parola, PIN veya anahtar bir kelimenin ya da rengin parçası olabilir veya bir alanın key gibi gizli bir adı olabilir. O kısmı değiştirin, sonra sayfayı yeniden yazın.",
   "error.backend.workflowFolderLimit": "Bir sunucuda en fazla {limit} iş akışı klasörü olabilir.",
   "error.backend.workflowFolderPlacementLimit": "Klasörlerde çok fazla iş akışı var.",
   "error.backend.sectionNameDuplicate": "Bölüm adları benzersiz olmalı.",
@@ -602,6 +602,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook taslağı göndermedi: {reason}",
   "error.backend.memorySourceSignedOut":
     "Bu ajan için {name} oturumu açık değil. Kullanıcıdan ayarlarınızda yeniden oturum açmasını isteyin.",
+  "error.backend.memorySourceUnavailable":
+    "Bu ajan için {name} kullanılamıyor. Kullanıcıdan ayarlarınızda yeniden bağlamasını isteyin.",
   "error.backend.webhookDomainInvalid": "Bir alan adı girin, örneğin hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot https://{domain} adresine ulaşamadı. DNS kaydını ve TLS sertifikasını denetleyip yeniden deneyin.",

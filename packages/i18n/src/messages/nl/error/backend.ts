@@ -467,7 +467,7 @@ export const messages = {
   "error.backend.dashboardPageContent":
     "De titel of tekst van de pagina is leeg of te lang, of de bronnen of routine zijn ongeldig.",
   "error.backend.dashboardPageMasked":
-    "OpenBot verbergt geheimen wanneer het een pagina toont en zou een deel van deze tekst verbergen, zoals de waarde van een veld met de naam key. Hernoem het veld of verwijder het geheim en schrijf de pagina daarna opnieuw.",
+    "OpenBot verbergt geheimen wanneer het een pagina toont en zou een deel van de tekst in {field} verbergen op regel {line}, teken {column}. Daar kan een opgeslagen wachtwoord, pincode of sleutel deel zijn van een woord of een kleur, of kan een veld een geheime naam hebben zoals key. Wijzig dat deel en schrijf de pagina daarna opnieuw.",
   "error.backend.workflowFolderLimit": "Een server kan maximaal {limit} workflowmappen hebben.",
   "error.backend.workflowFolderPlacementLimit": "Er staan te veel workflows in mappen.",
   "error.backend.sectionNameDuplicate": "Namen van secties moeten uniek zijn.",
@@ -636,6 +636,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook heeft het concept niet verzonden: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} is niet ingelogd voor deze agent. Vraag de gebruiker om opnieuw in te loggen in je instellingen.",
+  "error.backend.memorySourceUnavailable":
+    "{name} is niet beschikbaar voor deze agent. Vraag de gebruiker om opnieuw verbinding te maken in je instellingen.",
   "error.backend.webhookDomainInvalid": "Voer een domeinnaam in, bijvoorbeeld hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot kon https://{domain} niet bereiken. Controleer het DNS-record en het TLS-certificaat en probeer het opnieuw.",

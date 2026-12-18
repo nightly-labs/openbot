@@ -31,6 +31,7 @@ const SHOWN_FILES = 20;
 export const FinishCheckResult = Schema.Struct({
   verdict: Schema.Literals(["done", "continue", "user", "blocked", "waiting"]),
   missing: Schema.optional(Schema.NullOr(Schema.String)),
+  otherSubject: Schema.optional(Schema.NullOr(Schema.Boolean)),
 });
 export type FinishCheckResult = typeof FinishCheckResult.Type;
 
@@ -321,7 +322,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     ...(input.context.length > 0
       ? [
           "",
-          "The chat before the request, only to understand it:",
+          'The chat before the request, oldest first. It only explains words in the request such as "this", "it", or "the same", which point to the newest messages here. It is not a part of the request: an earlier topic or task in it is not missing work, unless the request asks for it:',
           "<context>",
           ...input.context
             .slice(-FINISH_CHECK_CONTEXT_MESSAGES)
@@ -420,16 +421,17 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
       : []),
     ...(files.length > 0
       ? [
-          "The user already has each file in <shown-files>, also when the answer text does not mention it. Do not tell the agent to attach, send, or show it again, also not in different words. Judge the other parts of the request as usual.",
+          "The user already has each file in <shown-files>, also when the answer text does not mention it. Do not tell the agent to attach, send, or show it again, also not in different words. A file that the answer gives for the request is the result of that request. Judge the other parts of the request as usual.",
         ]
       : []),
     "",
-    `JSON shape: {"verdict":"done"|"continue"|"user"|"blocked"${input.awaitsTeammate ? '|"waiting"' : ""},"missing":"for continue only: what is not done, as at most 3 short instructions to the agent"}`,
+    `JSON shape: {"verdict":"done"|"continue"|"user"|"blocked"${input.awaitsTeammate ? '|"waiting"' : ""},"missing":"for continue only: what is not done, as at most 3 short instructions to the agent","otherSubject":true|false}`,
+    'For "continue", set "otherSubject" to true when the missing work is on an earlier topic of the chat than the newest chat messages, the request does not name that earlier topic, and the agent did the request on the topic of the newest chat messages. Else set it to false.',
   ].join("\n");
 }
 
 export function finishCheckGap(result: FinishCheckResult): string | null {
-  if (result.verdict !== "continue") return null;
+  if (result.verdict !== "continue" || result.otherSubject === true) return null;
   const missing = result.missing?.trim();
   return missing ? clip(missing, MISSING_CHARACTERS) : null;
 }

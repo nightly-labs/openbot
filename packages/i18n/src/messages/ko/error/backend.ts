@@ -433,7 +433,7 @@ export const messages = {
   "error.backend.dashboardPageContent":
     "페이지 제목이나 본문이 비어 있거나 너무 길어요. 또는 출처나 루틴이 올바르지 않아요.",
   "error.backend.dashboardPageMasked":
-    "OpenBot은 페이지를 보여 줄 때 비밀 값을 숨기므로 이 텍스트의 일부(예: key라는 필드의 값)가 숨겨져요. 필드 이름을 바꾸거나 비밀 값을 지운 다음 페이지를 다시 작성하세요.",
+    "OpenBot은 페이지를 보여 줄 때 비밀 값을 숨기므로 {field} 텍스트의 {line}번째 줄, {column}번째 문자부터 일부가 숨겨져요. 그곳에서 저장된 비밀번호, PIN 또는 키가 단어나 색상의 일부이거나, 필드 이름이 key 같은 비밀 이름일 수 있어요. 그 부분을 바꾼 다음 페이지를 다시 작성하세요.",
   "error.backend.workflowFolderLimit": "서버 하나에는 워크플로 폴더를 최대 {limit}개까지 둘 수 있어요.",
   "error.backend.workflowFolderPlacementLimit": "폴더에 있는 워크플로가 너무 많아요.",
   "error.backend.sectionNameDuplicate": "섹션 이름은 고유해야 해요.",
@@ -588,6 +588,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook이 초안을 보내지 않았습니다: {reason}",
   "error.backend.memorySourceSignedOut":
     "이 에이전트는 {name}에 로그인되어 있지 않습니다. 사용자에게 설정에서 다시 로그인해 달라고 요청하세요.",
+  "error.backend.memorySourceUnavailable":
+    "이 에이전트에서 {name}을(를) 사용할 수 없습니다. 사용자에게 설정에서 다시 연결해 달라고 요청하세요.",
   "error.backend.webhookDomainInvalid": "도메인 이름을 입력하세요. 예: hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot이 https://{domain}에 연결하지 못했습니다. DNS 레코드와 TLS 인증서를 확인한 후 다시 시도하세요.",

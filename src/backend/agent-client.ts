@@ -6,6 +6,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
+import { hasZeroRealtimeLimit } from "./agent/realtime-limit";
 import type { McpToolArguments } from "./mcp-probe";
 import type { RelayedMcpToolOutcome } from "./mcp-stdio-relay";
 import type { AppServerNotification, AppServerRequest, RequestId, ResponseDecoder, RpcError } from "./protocol";
@@ -232,14 +233,56 @@ export class AgentProcessExitError extends Error {
     this.#detail = detail;
   }
 
+  shownDetail(redact: (text: string) => string): string | null {
+    return this.#detail ? redact(this.#detail).slice(0, EXIT_DETAIL_LIMIT) || null : null;
+  }
+
   withDetail(redact: (text: string) => string): AgentProcessExitError {
-    if (!this.#detail) return this;
-    return new AgentProcessExitError(`${this.message} ${redact(this.#detail).slice(0, EXIT_DETAIL_LIMIT)}`, null, {
-      cause: this.cause,
-    });
+    const detail = this.shownDetail(redact);
+    if (!detail) return this;
+    return new AgentProcessExitError(`${this.message} ${detail}`, null, { cause: this.cause });
   }
 
   withMessage(message: string): AgentProcessExitError {
     return new AgentProcessExitError(message, this.#detail, { cause: this.cause });
   }
+}
+
+const OPENCODE_NEWER_DATABASE = /\bDatabase is not empty and has no session table\b/u;
+const CODEX_STATE_BUSY = /\btimed out waiting for state db backfill\b/u;
+const KILLED_BY_SYSTEM = /\(signal SIGKILL\)/u;
+const ILLEGAL_INSTRUCTION = /\(signal SIGILL\)/u;
+const GROK_DEFAULT_MODEL_NOT_ALLOWED =
+  /\(your default\) isn't allowed by allowed_models\b|\bNone of your models are allowed by allowed_models\b/u;
+
+export function knownProcessExitText(error: AgentProcessExitError, redact: (text: string) => string): string | null {
+  const detailed = error.withDetail(redact).message;
+  if (OPENCODE_NEWER_DATABASE.test(detailed)) return sourceText("error.provider.opencodeDatabaseNewer");
+  if (CODEX_STATE_BUSY.test(detailed)) return sourceText("error.provider.codexStateBusy");
+  if (GROK_DEFAULT_MODEL_NOT_ALLOWED.test(detailed)) return sourceText("error.provider.grokDefaultModelNotAllowed");
+  if (KILLED_BY_SYSTEM.test(error.message) && hasZeroRealtimeLimit())
+    return sourceText("error.provider.realtimeLimitZero");
+  if (reportsMissingProcessorFeature(detailed, ILLEGAL_INSTRUCTION.test(error.message)))
+    return sourceText("error.provider.cpuUnsupported");
+  const kernel = unsupportedKernelReason(detailed);
+  return kernel ? sourceText(kernel) : null;
+}
+
+const OUT_OF_MEMORY = /\bfatal error: runtime: out of memory\b/u;
+
+export function processStoppedTurnText(
+  error: AgentProcessExitError,
+  provider: string,
+  redact: (text: string) => string,
+  hostedPlan: boolean,
+): string {
+  const known = knownProcessExitText(error, redact);
+  if (known !== null) return known;
+  const detail = error.shownDetail(redact);
+  if (detail === null) return sourceText("error.provider.acpProcessStopped", { provider });
+  if (OUT_OF_MEMORY.test(detail))
+    return sourceText(hostedPlan ? "error.provider.lowMemoryStoppedHosted" : "error.provider.lowMemoryStopped", {
+      provider,
+    });
+  return sourceText("error.provider.acpProcessStoppedWithOutput", { provider, detail });
 }
