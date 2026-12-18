@@ -271,6 +271,15 @@
   background: var(--openbot-bg-canvas);
 }
 
+.spreadsheet-canvas-viewport {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  overflow: clip;
+}
+
 .spreadsheet-canvas-scroller {
   position: relative;
   min-width: 0;
@@ -289,7 +298,7 @@
   position: sticky;
   top: 0;
   left: 0;
-  overflow: hidden;
+  overflow: clip;
   user-select: none;
 }
 
@@ -307,16 +316,23 @@
 .spreadsheet-canvas-editor {
   position: absolute;
   z-index: 2;
+  width: auto;
+  min-width: 0;
   box-sizing: border-box;
-  border: 2px solid var(--openbot-success-text);
+  border: 2px solid var(--openbot-spreadsheet-accent);
   border-radius: 0;
-  background: var(--openbot-bg-surface);
-  padding: 0 5px;
-  color: var(--openbot-text-primary);
+  background: var(--openbot-email-canvas);
+  padding: 0 4px;
+  color: var(--openbot-paper-text);
   font-size: var(--openbot-text-sm);
   line-height: 1.2;
   outline: none;
-  box-shadow: var(--openbot-shadow-menu);
+  box-shadow: none;
+  transition: none;
+}
+
+.spreadsheet-canvas-editor:focus-visible {
+  border-color: var(--openbot-spreadsheet-accent);
 }
 
 .spreadsheet-canvas-loading {

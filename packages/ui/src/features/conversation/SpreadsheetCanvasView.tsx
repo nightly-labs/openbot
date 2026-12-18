@@ -339,11 +339,14 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     previous?.dispose();
   };
 
-  const paintCurrent = () => {
-    const frame = currentFrame();
+  const paintCurrent = (
+    sel: Selection = untrack(selection),
+    frame: DisplayList | null = untrack(currentFrame),
+    size: { width: number; height: number } = untrack(stageSize),
+  ) => {
     const element = canvas;
     if (!frame || !element) return;
-    const { width, height } = stageSize();
+    const { width, height } = size;
     if (width <= 0 || height <= 0) return;
     const dpr = Math.max(1, window.devicePixelRatio || 1);
     const backingW = Math.max(1, Math.round(width * dpr));
@@ -404,14 +407,14 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     );
     ctx.restore();
 
-    paintHeadersAndSelection(ctx, frame, selection(), headerW, headerH, width, height, dpr);
+    paintHeadersAndSelection(ctx, frame, sel, headerW, headerH, width, height, dpr);
   };
 
-  const requestFrame = async (targetSheet = activeSheet()) => {
+  const requestFrame = async (targetSheet = untrack(activeSheet)) => {
     const handle = activeHandle;
-    const { width, height } = stageSize();
+    const { width, height } = untrack(stageSize);
     if (!handle || width <= 0 || height <= 0) return;
-    const headerW = rowHeaderWidthFor(currentFrame()?.grid);
+    const headerW = rowHeaderWidthFor(untrack(currentFrame)?.grid);
     const cellW = Math.max(1, Math.ceil(width - headerW));
     const cellH = Math.max(1, Math.ceil(height - COL_HEADER_HEIGHT));
     const scrollX = Math.max(0, Math.round(scroller?.scrollLeft ?? 0));
@@ -428,12 +431,14 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
       recoveredAfterClose = false;
       setSheetInfo(result.sheetInfo);
       setCurrentFrame(result.displayList);
-      paintCurrent();
     } catch {
       if (generation !== renderGeneration || activeHandle !== handle) return;
       if (!recoveredAfterClose) {
         recoveredAfterClose = true;
-        void openWorkbookBytes(props.bytes, false);
+        void openWorkbookBytes(
+          untrack(() => props.bytes),
+          false,
+        );
       }
     }
   };
@@ -490,9 +495,9 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
   );
 
   createEffect(
-    () => [selection(), currentFrame(), stageSize()],
-    () => {
-      paintCurrent();
+    () => [selection(), currentFrame(), stageSize()] as const,
+    ([sel, frame, size]) => {
+      paintCurrent(sel, frame, size);
     },
   );
 
@@ -630,7 +635,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
         setSelection(selectionAt(nextAddr));
         ensureCellVisible(nextAddr);
       }
-      if (refocus) scroller?.focus();
+      if (refocus) scroller?.focus({ preventScroll: true });
       return;
     }
     setDraft({ ...current, busy: true });
@@ -642,7 +647,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
         setSelection(selectionAt(nextAddr));
         ensureCellVisible(nextAddr);
       }
-      if (refocus) scroller?.focus();
+      if (refocus) scroller?.focus({ preventScroll: true });
     } catch (error) {
       setDraft({ ...current, busy: false });
       setEditError(errorMessage(error, t("preview.spreadsheet.saveCellFailed")));
@@ -704,7 +709,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     if (event.button !== 0) return;
     if (draft()) void finishEdit(false);
     const hit = pointerToCell(event);
-    scroller?.focus();
+    scroller?.focus({ preventScroll: true });
     if (hit.area === "corner") {
       setSelection({
         anchor: { row: 0, col: 0 },
@@ -863,20 +868,22 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     const current = draft();
     const grid = currentFrame()?.grid;
     if (!current || !grid) return undefined;
+    const { width: stageW, height: stageH } = stageSize();
     const headerW = rowHeaderWidthFor(grid);
     const rect = cellRect(grid, current.row, current.column);
-    const left = clamp(headerW + (rect?.x ?? 0), headerW, Math.max(headerW, stageSize().width - 120));
-    const top = clamp(
-      COL_HEADER_HEIGHT + (rect?.y ?? 0),
-      COL_HEADER_HEIGHT,
-      Math.max(COL_HEADER_HEIGHT, stageSize().height - 28),
-    );
-    const width = Math.min(Math.max(rect?.w ?? 96, 96), Math.max(96, stageSize().width - left));
+    const cellLeft = headerW + (rect?.x ?? 0);
+    const cellTop = COL_HEADER_HEIGHT + (rect?.y ?? 0);
+    const cellW = Math.max(rect?.w ?? 80, 48);
+    const desiredW = Math.max(cellW, Math.min(240, current.value.length * 8 + 20));
+    const maxW = Math.max(48, stageW - headerW);
+    const width = Math.min(desiredW, maxW);
+    const left = clamp(cellLeft, headerW, Math.max(headerW, stageW - width));
     const height = Math.max(rect?.h ?? 22, 22);
+    const top = clamp(cellTop, COL_HEADER_HEIGHT, Math.max(COL_HEADER_HEIGHT, stageH - height));
     return {
       left: `${left}px`,
       top: `${top}px`,
-      "min-width": `${width}px`,
+      width: `${width}px`,
       height: `${height}px`,
     };
   };
@@ -888,61 +895,63 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
 
   return (
     <div class="spreadsheet-canvas-shell">
-      <div
-        class="spreadsheet-canvas-scroller"
-        tabindex={0}
-        role="application"
-        aria-label={currentSheetName()}
-        ref={attachScroller}
-        onScroll={scheduleRender}
-        onKeyDown={onScrollerKeyDown}
-      >
-        <div class="spreadsheet-canvas-spacer" style={{ width: `${spacerWidth()}px`, height: `${spacerHeight()}px` }}>
-          <div
-            class="spreadsheet-canvas-stage"
-            style={{
-              width: `${stageSize().width}px`,
-              height: `${stageSize().height}px`,
-            }}
-          >
-            <canvas
-              ref={canvas}
-              class="spreadsheet-canvas"
-              data-hover-link={hoverLink() ? "true" : undefined}
-              onPointerDown={onCanvasPointerDown}
-              onPointerMove={onCanvasPointerMove}
-              onPointerUp={onCanvasPointerUp}
-              onPointerCancel={onCanvasPointerUp}
-              onDblClick={onCanvasDblClick}
-            />
-            <Show when={draft()}>
-              {(current) => (
-                <Input
-                  size="sm"
-                  class="spreadsheet-canvas-editor"
-                  style={editorStyle()}
-                  aria-label={t("preview.spreadsheet.editCell", { cell: draftCellName() })}
-                  aria-busy={current().busy ? "true" : undefined}
-                  readonly={current().busy}
-                  value={current().value}
-                  onValueChange={(next) => setDraft((state) => (state ? { ...state, value: next } : state))}
-                  onKeyDown={onDraftKeyDown}
-                  onBlur={() => void finishEdit(false)}
-                  ref={(element: HTMLInputElement) =>
-                    queueMicrotask(() => {
-                      element.focus();
-                      const end = element.value.length;
-                      element.setSelectionRange(end, end);
-                    })
-                  }
-                />
-              )}
-            </Show>
-            <Show when={loading()}>
-              <div class="spreadsheet-canvas-loading">{t("common.loading")}</div>
-            </Show>
+      <div class="spreadsheet-canvas-viewport">
+        <div
+          class="spreadsheet-canvas-scroller"
+          tabindex={0}
+          role="application"
+          aria-label={currentSheetName()}
+          ref={attachScroller}
+          onScroll={scheduleRender}
+          onKeyDown={onScrollerKeyDown}
+        >
+          <div class="spreadsheet-canvas-spacer" style={{ width: `${spacerWidth()}px`, height: `${spacerHeight()}px` }}>
+            <div
+              class="spreadsheet-canvas-stage"
+              style={{
+                width: `${stageSize().width}px`,
+                height: `${stageSize().height}px`,
+              }}
+            >
+              <canvas
+                ref={canvas}
+                class="spreadsheet-canvas"
+                data-hover-link={hoverLink() ? "true" : undefined}
+                onPointerDown={onCanvasPointerDown}
+                onPointerMove={onCanvasPointerMove}
+                onPointerUp={onCanvasPointerUp}
+                onPointerCancel={onCanvasPointerUp}
+                onDblClick={onCanvasDblClick}
+              />
+            </div>
           </div>
         </div>
+        <Show when={draft()}>
+          {(current) => (
+            <Input
+              size="sm"
+              class="spreadsheet-canvas-editor"
+              style={editorStyle()}
+              aria-label={t("preview.spreadsheet.editCell", { cell: draftCellName() })}
+              aria-busy={current().busy ? "true" : undefined}
+              readonly={current().busy}
+              value={current().value}
+              onValueChange={(next) => setDraft((state) => (state ? { ...state, value: next } : state))}
+              onKeyDown={onDraftKeyDown}
+              onBlur={() => void finishEdit(false)}
+              ref={(element: HTMLInputElement) =>
+                queueMicrotask(() => {
+                  element.focus({ preventScroll: true });
+                  const end = element.value.length;
+                  element.setSelectionRange(end, end);
+                })
+              }
+            />
+          )}
+        </Show>
+        <Show when={loading()}>
+          <div class="spreadsheet-canvas-loading">{t("common.loading")}</div>
+        </Show>
       </div>
       <Show when={editError()}>
         {(message) => (
