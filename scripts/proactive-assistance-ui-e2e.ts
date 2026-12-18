@@ -227,8 +227,33 @@ try {
   assert.equal(await limit.inputValue(), "240");
   await snapshot("settings-narrow");
   pass("An invalid limit blocks Save. The selected frequency and spending limit survive reopening");
-  const section = main.locator("section").first();
   await details.click();
+  await pace.selectOption("quiet");
+  await save.waitFor();
+  await page.evaluate(async () => {
+    const api = window.openbot.agent;
+    const { revision, account } = await api.proactiveAssistance("local");
+    if (!account) throw new Error("Missing test account");
+    await api.changeProactiveAssistance(
+      { kind: "account", revision, accountRevision: account.revision, dailyLimitCents: 180 },
+      "local",
+    );
+  });
+  const retry = server.getByRole("button", { name: t("common.retry"), exact: true });
+  await retry.waitFor();
+  const contact = server.getByLabel(t("followUps.contact"), { exact: true });
+  for (const control of [primaryAgent, contact, pace, save]) assert.ok(await control.isDisabled());
+  assert.ok(await details.isEnabled());
+  await details.click();
+  assert.equal(await accountLimit.inputValue(), "180");
+  for (const control of [accountLimit, limit, reserve]) assert.ok(await control.isDisabled());
+  await details.click();
+  await retry.click();
+  await save.waitFor({ state: "hidden" });
+  assert.equal(await pace.inputValue(), "active");
+  for (const control of [primaryAgent, contact, pace]) assert.ok(await control.isEnabled());
+  pass("Details shows a new account limit during an edit conflict. Retry restores the saved settings");
+  const section = main.locator("section").first();
   await more.click();
   await action(t("followUps.stop")).click();
   await main.locator("article").waitFor({ state: "hidden" });

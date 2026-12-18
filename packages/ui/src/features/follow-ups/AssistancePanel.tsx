@@ -209,9 +209,10 @@ function PrimaryForm(props: ServerControls) {
   }
   return (
     <>
-      <fieldset class="follow-up-primary-controls" disabled={locked()}>
+      <div class="follow-up-primary-controls">
         <NativeSelect
           class="follow-up-agent-choice"
+          disabled={locked()}
           aria-label={t("followUps.primary")}
           aria-describedby={`${prefix}-help`}
           value={selection()}
@@ -236,6 +237,7 @@ function PrimaryForm(props: ServerControls) {
           <Show when={settings().contact}>
             <NativeSelect
               class="follow-up-pace"
+              disabled={locked()}
               aria-label={t("followUps.frequency")}
               aria-describedby={`${prefix}-pace`}
               value={settings().frequency}
@@ -260,7 +262,7 @@ function PrimaryForm(props: ServerControls) {
           <SlidersHorizontal aria-hidden="true" />
           {t("followUps.details")}
         </Button>
-      </fieldset>
+      </div>
       <span id={`${prefix}-help`} class={props.snapshot.choices.length ? "sr-only" : "follow-up-note"}>
         {t(props.snapshot.choices.length ? "followUps.selectModel" : "followUps.noAgents")}
       </span>
