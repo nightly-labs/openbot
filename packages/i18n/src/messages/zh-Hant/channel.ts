@@ -5,7 +5,6 @@ import type { messages as source } from "../en/channel";
 export const messages = {
   "channel.retry.backupModel": "備用模型",
   "channel.parallel.label": "同時工作的智慧體",
-  "channel.parallel.hint": "可以同時工作的成員數量。",
   "channel.parallel.default": "{count}（預設）",
   "channel.retry.when": "智慧體未回覆時",
   "channel.retry.wait": "等我處理",

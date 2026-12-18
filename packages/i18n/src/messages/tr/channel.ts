@@ -4,7 +4,6 @@ import type { messages as source } from "../en/channel";
 export const messages = {
   "channel.retry.backupModel": "Yedek model",
   "channel.parallel.label": "Aynı anda çalışan aracılar",
-  "channel.parallel.hint": "Aynı anda kaç üyenin çalışabileceği.",
   "channel.parallel.default": "{count} (varsayılan)",
   "channel.retry.when": "Aracı yanıt vermedi",
   "channel.retry.wait": "Beni bekle",

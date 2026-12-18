@@ -443,7 +443,6 @@ export function ChannelEditor(props: ChannelEditorProps) {
               </SelectTrigger>
               <SelectContent />
             </Select>
-            <span class="ui-field-limit">{t("channel.parallel.hint")}</span>
           </SettingsField>
         )}
       </Show>

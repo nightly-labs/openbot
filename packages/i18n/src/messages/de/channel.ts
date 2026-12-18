@@ -4,7 +4,6 @@ import type { messages as source } from "../en/channel";
 export const messages = {
   "channel.retry.backupModel": "Ersatzmodell",
   "channel.parallel.label": "Agenten gleichzeitig",
-  "channel.parallel.hint": "Wie viele Mitglieder gleichzeitig arbeiten können.",
   "channel.parallel.default": "{count} (Standard)",
   "channel.retry.when": "Keine Antwort vom Agenten",
   "channel.retry.wait": "Auf mich warten",

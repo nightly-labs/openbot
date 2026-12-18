@@ -3,7 +3,6 @@ import { defineMessages } from "../../message";
 export const messages = defineMessages("channel", {
   "channel.retry.backupModel": "Backup model",
   "channel.parallel.label": "Agents at once",
-  "channel.parallel.hint": "How many members can work at the same time.",
   "channel.parallel.default": "{count} (default)",
   "channel.retry.when": "No reply from an agent",
   "channel.retry.wait": "Wait for me",
