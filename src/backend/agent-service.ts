@@ -5453,7 +5453,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     };
   }
 
-  #poolMoveWaits(agentId: string): Effect.Effect<boolean> {
+  #moveWaitsForBackgroundWork(agentId: string): Effect.Effect<boolean> {
     const agent = this.#store.get(agentId);
     if (!agent || !this.#usageLimits.mayDrain(agentId) || !this.#usageLimitReady(agentModelChoice(agent)))
       return Effect.succeed(false);
@@ -5800,8 +5800,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         Effect.gen({ self: this }, function* () {
           const move = this.#removal.deleting().has(agentId) ? null : this.#usageLimitMove(agentId);
           if (!move) return false;
-          if (move.move === "pool" && (yield* this.#poolMoveWaits(agentId))) {
-            logger.info("A pool move waits: the agent's Claude session still runs background work.", { agentId });
+          if (
+            move.move !== null &&
+            MOVES_THAT_WAIT_FOR_BACKGROUND_WORK.has(move.move) &&
+            (yield* this.#moveWaitsForBackgroundWork(agentId))
+          ) {
+            logger.info("An account move waits: the agent's Claude session still runs background work.", {
+              agentId,
+              move: move.move,
+            });
             return false;
           }
           yield* this.#applyAgentUpdate(move.input, undefined, move.move);
@@ -10018,6 +10025,8 @@ const POOL_READ_INTERVAL_MS = 4 * 60_000;
 const PROVIDER_ACCOUNT_REMOVAL_POLL_MS = 1_000;
 
 type ModelMove = "return" | "trial-return" | "provider-error" | "next-turn" | "pool";
+
+const MOVES_THAT_WAIT_FOR_BACKGROUND_WORK: ReadonlySet<ModelMove> = new Set(["pool", "return", "trial-return"]);
 
 type ModelSwitchNote = ModelSwitchReason | "model-listed-again" | "usage-limit-trial";
 
