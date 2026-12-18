@@ -12,6 +12,7 @@ import {
   type AgentModelChoice,
   AUTOMATIC_VOICE_LANGUAGE,
   customProviderOfModel,
+  DEFAULT_VOICE_MODEL_ID,
   isCustomProviderHarness,
   type McpSignInRelayPage,
   type RetryTurnInput,
@@ -105,7 +106,11 @@ import { createThreadQueue } from "./stores/thread-queue-edit";
 import { createVoiceConversation } from "./stores/voice-conversation-store";
 import { createVoiceStore } from "./stores/voice-store";
 import { sameList } from "./turn-steps";
-import { markVoiceLanguageNoticeShown, voiceLanguageNoticeShown } from "./voice-language-notice";
+import {
+  forgetVoiceLanguageNotice,
+  markVoiceLanguageNoticeShown,
+  voiceLanguageNoticeShown,
+} from "./voice-language-notice";
 import { voiceStopNoticeText } from "./voice-status";
 
 const READER_INPUT_WINDOW_MS = 250;
@@ -1386,10 +1391,15 @@ export function createConversationViewScope(props: ConversationProps) {
     if (!target) return;
     const voice = conversationRuntime(props).voice;
     const { t, errorMessage } = currentText();
-    const saveLargerModel = async () => {
+    const saveLargerModel = async (onlyOverDefault: boolean) => {
       try {
-        const { preferredLanguages } = await voice.getSettings();
-        await voice.setSettings({ modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE, preferredLanguages });
+        const settings = await voice.getSettings();
+        if (onlyOverDefault && (settings.saved || settings.modelId !== DEFAULT_VOICE_MODEL_ID)) return true;
+        await voice.setSettings({
+          modelId: "whisper-turbo",
+          language: AUTOMATIC_VOICE_LANGUAGE,
+          preferredLanguages: settings.preferredLanguages,
+        });
         return true;
       } catch (error) {
         setConversationError(target, errorMessage(error, t("settings.voice.saveFailed")));
@@ -1397,15 +1407,19 @@ export function createConversationViewScope(props: ConversationProps) {
       }
     };
     const inVoiceConversation = controller.voiceSessions.active(target.agentId);
-    if (!inVoiceConversation && !(await saveLargerModel())) return;
+    if (!inVoiceConversation && !(await saveLargerModel(false))) return;
+    let ready = false;
     try {
       const status = await voice.downloadModel({ modelId: "whisper-turbo" });
+      ready = status.phase === "ready";
       if (status.phase === "error")
         setConversationError(target, errorMessage(status.message, t("settings.voice.downloadFailed")));
-      if (status.phase === "ready" && inVoiceConversation) await saveLargerModel();
     } catch (error) {
       setConversationError(target, errorMessage(error, t("settings.voice.downloadFailed")));
     }
+    if (!inVoiceConversation) return;
+    if (ready) await saveLargerModel(true);
+    else forgetVoiceLanguageNotice();
   };
   createEffect(
     () => shownVoiceStopNotice() !== null && !currentDraft().text.trim(),

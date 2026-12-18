@@ -13,3 +13,9 @@ export function markVoiceLanguageNoticeShown(): void {
     window.localStorage.setItem(STORAGE_KEY, "shown");
   } catch {}
 }
+
+export function forgetVoiceLanguageNotice(): void {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {}
+}
