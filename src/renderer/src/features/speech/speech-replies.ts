@@ -1,3 +1,4 @@
+import { isNarrationItemId } from "@openbot/contracts/conversation-narration";
 import {
   type AgentEvent,
   type AgentTurnCompletedEvent,
@@ -40,6 +41,7 @@ import { voiceServer, voiceServerLoaded } from "./voice-server";
 
 const DICTATION_LIFETIME_MS = 10 * 60_000;
 const ANSWER_LOOKUP_LIMIT = 50;
+const CLAUDE_ASIDE_SUFFIX = ":aside";
 
 export interface ChannelReplyView {
   messages: readonly ChannelMessage[];
@@ -68,6 +70,12 @@ interface DictatedMessage {
   channel: boolean;
 }
 
+interface SentDictation {
+  deliveryId: string;
+  dictatedAt: number;
+  language: SpeechLanguage;
+}
+
 type SpeechTrigger = "voice_conversation" | "progress_update" | "dictation" | "read_aloud";
 
 export type { SpeechAgent };
@@ -78,6 +86,7 @@ function agentKey(agent: SpeechAgent): string {
 
 const dictated = new Map<string, DictatedMessage>();
 const followed = new Map<string, DictatedMessage>();
+const sentDictations = new Map<string, SentDictation[]>();
 let spoken: SpeechAgent | undefined;
 const loading = new Set<SpeechAgent>();
 const replyStartListeners = new Set<(agent: SpeechAgent) => void>();
@@ -190,7 +199,14 @@ export function claimDictatedSend(agent: SpeechAgent): ((messageId: string) => v
   return (messageId) => {
     message.messageId = messageId;
     takeDeliveryTurn(message);
+    if (!message.always && !message.channel) noteSentDictation(agent, messageId, message);
   };
+}
+
+function noteSentDictation(agent: SpeechAgent, deliveryId: string, message: DictatedMessage): void {
+  const key = agentKey(agent);
+  const sent = { deliveryId, dictatedAt: message.dictatedAt, language: message.language };
+  sentDictations.set(key, [...(sentDictations.get(key) ?? []), sent]);
 }
 
 function endChannelReplyAfterLifetime(channel: SpeechAgent, message: DictatedMessage): void {
@@ -246,6 +262,7 @@ export function dropDictatedReply(agent: SpeechAgent): void {
   releaseSpeech(agent, false);
   dictated.delete(key);
   followed.delete(key);
+  sentDictations.delete(key);
   for (const item of loading) if (agentKey(item) === key) loading.delete(item);
   if (isSpoken(agent)) stopSpokenReply();
 }
@@ -307,8 +324,10 @@ export function readDictatedReplies(
         delivery.turnId !== message.continuedTurnId &&
         delivery.status === "running" &&
         delivery.sender.kind === "user"
-      )
+      ) {
+        message.deliveryTurns.set(delivery.id, delivery.turnId);
         message.deliveryTurns.set(delivery.messageId, delivery.turnId);
+      }
     takeDeliveryTurn(message);
     return;
   }
@@ -373,6 +392,7 @@ function readFollowedTurn(agent: SpeechAgent, event: AgentTurnCompletedEvent): b
 }
 
 function prepareReplyAndReadUpdates(messages: readonly ConversationMessage[], agent: SpeechAgent): void {
+  readSteeredAnswers(messages, agent);
   const key = agentKey(agent);
   const message = dictated.get(key);
   const progressUpdate = message?.progressUpdate;
@@ -390,24 +410,82 @@ function prepareReplyAndReadUpdates(messages: readonly ConversationMessage[], ag
     }
   }
   if (!progressUpdate) return;
-  let read = readUpdates.get(key);
-  if (read?.turnId !== turnId) {
-    read = { turnId, ids: new Set() };
-    readUpdates.set(key, read);
-  }
+  const read = readIds(key, turnId);
   for (const update of messages) {
     if (
       update.turnId !== turnId ||
       update.author !== "assistant" ||
       update.itemType !== "commentary" ||
       update.status !== "completed" ||
-      read.ids.has(update.id) ||
+      read.has(update.id) ||
       !progressUpdate(update)
     )
       continue;
-    read.ids.add(update.id);
+    read.add(update.id);
     const source = { ...agent, messageId: update.id };
     void readAfterReadings(update.text, source, message.language, "progress_update");
+  }
+}
+
+function readIds(key: string, turnId: string): Set<string> {
+  let read = readUpdates.get(key);
+  if (read?.turnId !== turnId) {
+    read = { turnId, ids: new Set() };
+    readUpdates.set(key, read);
+  }
+  return read.ids;
+}
+
+function readSteeredAnswers(messages: readonly ConversationMessage[], agent: SpeechAgent): void {
+  const key = agentKey(agent);
+  const waiting = sentDictations.get(key);
+  if (!waiting) return;
+  const left = waiting.filter((sent) => {
+    if (Date.now() - sent.dictatedAt > DICTATION_LIFETIME_MS) return false;
+    const message = messages.find((entry) => entry.id === sent.deliveryId);
+    if (!message?.turnId) return true;
+    if (!message.steered) return false;
+    const answer = firstTextAfter(messages, message);
+    if (answer?.status === "streaming") return true;
+    if (!answer) return true;
+    if (answer.status !== "completed") return false;
+    const read = readIds(key, message.turnId);
+    if (read.has(answer.id)) return false;
+    read.add(answer.id);
+    void readSteeredAnswer(agent, answer, sent.language);
+    return false;
+  });
+  if (left.length > 0) sentDictations.set(key, left);
+  else sentDictations.delete(key);
+}
+
+function firstTextAfter(
+  messages: readonly ConversationMessage[],
+  sent: ConversationMessage,
+): ConversationMessage | undefined {
+  const sentAt = Date.parse(sent.createdAt);
+  let first: ConversationMessage | undefined;
+  for (const entry of messages) {
+    if (entry.turnId !== sent.turnId || !writtenText(entry) || !(Date.parse(entry.createdAt) > sentAt)) continue;
+    if (!first || Date.parse(entry.createdAt) < Date.parse(first.createdAt)) first = entry;
+  }
+  return first;
+}
+
+function writtenText(message: ConversationMessage): boolean {
+  if (message.author !== "assistant") return false;
+  if (message.itemType !== "commentary") return message.status === "streaming" || isAgentAnswer(message);
+  const id = message.id.endsWith(CLAUDE_ASIDE_SUFFIX) ? message.id.slice(0, -CLAUDE_ASIDE_SUFFIX.length) : message.id;
+  return isNarrationItemId(id, "codex") && (message.status === "streaming" || Boolean(message.text.trim()));
+}
+
+async function readSteeredAnswer(agent: SpeechAgent, answer: ConversationMessage, language: SpeechLanguage) {
+  try {
+    if (!(await speechPort().voice.getSpeechSettings()).readReplies) return;
+    await readAfterReadings(answer.text, { ...agent, messageId: answer.id }, language, "dictation");
+  } catch (error) {
+    desktopAnalytics.track("speech_reply", { trigger: "dictation", result: "failed", failure_code: "load_failed" });
+    reportReadFailure(error);
   }
 }
 
