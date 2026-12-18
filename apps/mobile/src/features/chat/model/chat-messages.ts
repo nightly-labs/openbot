@@ -1657,7 +1657,7 @@ function projectChannelMessage(
     speaker: entry.author,
     superseded: entry.superseded,
     body: coordinatorText(entry.author, entry.message.text, localize),
-    streaming: entry.message.status === "streaming",
+    streaming: entry.message.status === "streaming" && !entry.superseded,
     status: entry.message.status,
     replyToMessageId: entry.message.replyToMessageId,
     attachments: entry.message.attachments,
