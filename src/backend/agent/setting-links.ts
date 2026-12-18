@@ -540,11 +540,12 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     place: `On a computer: ${SERVER_SETTINGS} > MCP access. On the phone app: Server settings > MCP access. For an external app, select New connection. For another OpenBot server, look for Server links (Linked servers on the phone).`,
     about:
       "Only the owner or an admin can let an external app send tasks to OpenBot agents and read their replies. Choose only the agents and permissions the app needs. For an app on another computer, first set up a public HTTPS address on the server, then select Use the public HTTPS address for this key. Create the connection and copy the URL and API key into the app. The key is shown only once. To let OpenBot use an external app instead, go to Marketplace > Apps.",
-    words: "incoming inbound endpoint external api key keys scopes https origin links",
+    words: "incoming inbound connection endpoint external app apps api key keys scopes https origin link",
     matchesQuery: (query) =>
       (query.includes("mcp") && !query.includes("marketplace")) ||
       (query.includes("api") && query.includes("access")) ||
-      (query.includes("server") && query.includes("links")) ||
+      ((query.includes("server") || query.includes("servers")) &&
+        query.some((term) => ["link", "links", "linked", "linking"].includes(term))) ||
       (query.some((term) => hits(term, ["incoming", "inbound", "external"])) &&
         query.some((term) => hits(term, ["connection", "endpoint", "app", "apps"]))),
   },
