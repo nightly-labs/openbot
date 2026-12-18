@@ -3274,7 +3274,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         !turn.showedPlanOrCompaction &&
         turn.heldReplies.length === 0 &&
         turn.toolNames.size === 0 &&
-        !thread.mcp.calledSince(sentAt)
+        !thread.mcp.calledSince(sentAt) &&
+        !this.#openBotToolsDropped(thread)
       ) {
         turn.reasoned = true;
         turn.receivedOutput = false;
