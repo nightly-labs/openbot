@@ -33,7 +33,17 @@ import { type CustomServerReadyEmailBindings, deliverCustomServerReadyEmails } f
 import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1RequestSession } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
-import { type HostD1ModeBindings, hostD1Main, hostD1Rows, hostD1WriteTruth, tickHostD1 } from "./host-d1";
+import {
+  HOST_D1_MOVED_TRIES,
+  type HostD1ModeBindings,
+  type HostD1TruthBindings,
+  hostD1Main,
+  hostD1Mode,
+  hostD1Rows,
+  hostD1WriteTruth,
+  tickHostD1,
+  withHostD1Truth,
+} from "./host-d1";
 import { retryPendingHostTruthSyncs, sweepPendingHostTruth } from "./host-truth";
 import { createHostedBilling } from "./hosted-billing";
 import { createHostedPoolAlert } from "./hosted-pool-alert";
@@ -104,6 +114,30 @@ type WorkerFetchBindings = Pick<WorkerBindings, "MARKETPLACE_INGRESS_RATE_LIMITE
 
 const OVERLOAD_RETRY_AFTER_MIN_SECONDS = 10;
 const OVERLOAD_RETRY_AFTER_SPREAD_SECONDS = 20;
+const MAX_RETRYABLE_REQUEST_BYTES = 256 * 1024;
+
+function canCloneRequestBody(request: Request): boolean {
+  if (request.body === null || request.bodyUsed) return false;
+  if (request.headers.get("Upgrade") !== null) return false;
+  const length = request.headers.get("Content-Length");
+  if (length !== null) {
+    const parsed = Number(length);
+    return Number.isFinite(parsed) && parsed >= 0 && parsed <= MAX_RETRYABLE_REQUEST_BYTES;
+  }
+  const contentType = request.headers.get("Content-Type")?.toLowerCase() ?? "";
+  return (
+    contentType.startsWith("application/json") ||
+    contentType.startsWith("application/x-www-form-urlencoded") ||
+    contentType.startsWith("text/plain")
+  );
+}
+
+function hostTruthEffect<A, E>(bindings: HostD1TruthBindings, work: () => Effect.Effect<A, E>): Effect.Effect<A, E> {
+  return Effect.flatMap(
+    Effect.promise(() => withHostD1Truth(bindings, () => runApiEffect(Effect.exit(work())))),
+    (exit) => exit,
+  );
+}
 
 const expiredAccessTokenResponse = Effect.fn("Worker.expiredAccessTokenResponse")(function* (
   request: Request,
@@ -212,17 +246,52 @@ export function createWorkerHandler(
 
   return {
     async fetch(request: Request, workerBindings: WorkerFetchBindings, context?: WorkerExecutionContext) {
-      return withStrictTransportSecurity(
-        await withRequestContinent(request, () =>
+      const runAttempt = (attemptRequest: Request) =>
+        withRequestContinent(request, () =>
           withRequestAuthEventLeases(() =>
             withD1RequestSession(
-              request,
+              attemptRequest,
               workerBindings.DB,
-              () => handleFetch(request, workerBindings, context),
+              () => handleFetch(attemptRequest, workerBindings, context),
               workerBindings.HOST_DB,
             ),
           ),
-        ),
+        );
+      const mode = hostD1Mode(workerBindings);
+      if (!workerBindings.HOST_DB || (mode !== "read" && mode !== "write")) {
+        return withStrictTransportSecurity(await runAttempt(request));
+      }
+      let currentRequest = request;
+      let nextClone: Request | null = null;
+      return withStrictTransportSecurity(
+        await withHostD1Truth(
+          workerBindings,
+          (attempt) => {
+            const hasBody = currentRequest.body !== null;
+            nextClone =
+              hasBody && attempt < HOST_D1_MOVED_TRIES && canCloneRequestBody(currentRequest)
+                ? new Request(currentRequest.url, {
+                    method: currentRequest.method,
+                    headers: currentRequest.headers,
+                    body: currentRequest.clone().body,
+                  })
+                : null;
+            return runAttempt(currentRequest);
+          },
+          {
+            canRetry: () => currentRequest.body === null || nextClone !== null,
+            onRetry: (response) => {
+              void response?.body?.cancel().catch(() => undefined);
+              if (nextClone) {
+                currentRequest = nextClone;
+                nextClone = null;
+              }
+            },
+          },
+        ).finally(() => {
+          void nextClone?.body?.cancel().catch(() => undefined);
+          nextClone = null;
+        }),
       );
     },
     async scheduled(
@@ -256,46 +325,48 @@ export function createWorkerHandler(
         const [, , delivery] = await Promise.all([
           runSignalEntryCheck(bindings),
           runApiEffect(Effect.exit(retryPendingHostStateInvalidations(bindings, controller.scheduledTime))),
-          runApiEffect(
-            Effect.exit(
-              deliverRemoteAuthEvents(bindings, controller.scheduledTime, undefined, hostD1WriteTruth(bindings)),
+          withHostD1Truth(bindings, () =>
+            runApiEffect(
+              Effect.exit(
+                deliverRemoteAuthEvents(bindings, controller.scheduledTime, undefined, hostD1WriteTruth(bindings)),
+              ),
             ),
           ),
           runApiEffect(Effect.exit(tickBillingD1(bindings, controller.scheduledTime))),
           runApiEffect(flushSigninD1Counts(bindings, controller.scheduledTime)),
-          runApiEffect(
-            Effect.exit(
-              applyAppsHostChanges(bindings, hostD1WriteTruth(bindings)).pipe(
-                Effect.andThen(tickAppsD1(bindings, controller.scheduledTime)),
-              ),
-            ),
-          ),
+          withHostD1Truth(bindings, () =>
+            runApiEffect(Effect.exit(applyAppsHostChanges(bindings, hostD1WriteTruth(bindings)))),
+          ).then(() => runApiEffect(Effect.exit(tickAppsD1(bindings, controller.scheduledTime)))),
           runApiEffect(Effect.exit(tickHostD1(bindings, controller.scheduledTime))),
           runApiEffect(
             tickSessionTruthMinute(bindings, controller.scheduledTime).pipe(
               Effect.andThen(tickSessionTruthSweep(bindings, controller.scheduledTime)),
             ),
           ),
-          runApiEffect(
-            Effect.exit(
-              retryPendingHostTruthSyncs(bindings, controller.scheduledTime).pipe(
-                Effect.andThen(sweepPendingHostTruth(bindings, controller.scheduledTime)),
-                Effect.andThen(flushTicketTruthCounts(bindings, controller.scheduledTime)),
-                Effect.andThen(flushMembershipTruthCounts(bindings, controller.scheduledTime)),
-                Effect.andThen(flushBillingCopyCounts(bindings, controller.scheduledTime)),
+          withHostD1Truth(bindings, () =>
+            runApiEffect(
+              Effect.exit(
+                retryPendingHostTruthSyncs(bindings, controller.scheduledTime).pipe(
+                  Effect.andThen(sweepPendingHostTruth(bindings, controller.scheduledTime)),
+                  Effect.andThen(flushTicketTruthCounts(bindings, controller.scheduledTime)),
+                  Effect.andThen(flushMembershipTruthCounts(bindings, controller.scheduledTime)),
+                  Effect.andThen(flushBillingCopyCounts(bindings, controller.scheduledTime)),
+                ),
               ),
             ),
           ),
         ]);
-        const { analytics, flush } = tickAnalytics(bindings);
         await Promise.all([
           runApiEffect(delivery),
-          runApiEffect(
-            deliverCustomServerReadyEmails(bindings, analytics, controller.scheduledTime).pipe(
-              Effect.catch(() => Effect.sync(() => console.warn("Custom server email check failed."))),
-              Effect.ensuring(flush),
-            ),
-          ),
+          withHostD1Truth(bindings, () => {
+            const { analytics, flush } = tickAnalytics(bindings);
+            return runApiEffect(
+              deliverCustomServerReadyEmails(bindings, analytics, controller.scheduledTime).pipe(
+                Effect.catch(() => Effect.sync(() => console.warn("Custom server email check failed."))),
+                Effect.ensuring(flush),
+              ),
+            );
+          }),
         ]);
         return;
       }
@@ -337,33 +408,36 @@ export function createWorkerHandler(
         );
         return null;
       });
+      const sitesBucket = bindings.SITES;
       const [retention, sites] = await runApiEffect(
         Effect.all(
           [
-            Effect.exit(hostingThenRetention),
+            Effect.exit(hostTruthEffect(bindings, () => hostingThenRetention)),
             Effect.exit(
-              bindings.SITES
-                ? new HostedSiteService(
-                    appsD1(bindings),
-                    bindings.SITES,
-                    Date.now,
-                    undefined,
-                    undefined,
-                    false,
-                    appsD1Main(bindings),
-                    hostD1Rows(bindings),
-                  ).cleanup(now)
+              sitesBucket
+                ? hostTruthEffect(bindings, () =>
+                    new HostedSiteService(
+                      appsD1(bindings),
+                      sitesBucket,
+                      Date.now,
+                      undefined,
+                      undefined,
+                      false,
+                      appsD1Main(bindings),
+                      hostD1Rows(bindings),
+                    ).cleanup(now),
+                  )
                 : Effect.succeed(null),
             ),
             Effect.exit(tickSalesAnalytics(bindings, now)),
-            Effect.exit(tickHostedPool(bindings, now)),
-            Effect.exit(tickContaboPool(bindings, now)),
+            Effect.exit(hostTruthEffect(bindings, () => tickHostedPool(bindings, now))),
+            Effect.exit(hostTruthEffect(bindings, () => tickContaboPool(bindings, now))),
             Effect.exit(tickReferralCredit(bindings)),
-            Effect.exit(tickCreditHolds(bindings, now)),
-            Effect.exit(tickCreditGrants(bindings, now)),
+            Effect.exit(hostTruthEffect(bindings, () => tickCreditHolds(bindings, now))),
+            Effect.exit(hostTruthEffect(bindings, () => tickCreditGrants(bindings, now))),
             Effect.exit(tickCreditBalanceSnapshots(bindings, now)),
             Effect.exit(tickAccountActivity(bindings, now)),
-            Effect.exit(Effect.suspend(() => tickAccountDeletion(bindings, now))),
+            Effect.exit(hostTruthEffect(bindings, () => tickAccountDeletion(bindings, now))),
             Effect.exit(tickMailReputation(bindings, now)),
           ],
           { concurrency: "unbounded" },
