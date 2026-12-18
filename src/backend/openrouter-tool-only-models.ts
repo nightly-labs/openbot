@@ -57,5 +57,15 @@ export function openRouterToolOnlyModels(url = OPENROUTER_MODELS_URL): () => Eff
       return Effect.succeed(last);
     }),
   );
-  return () => oneRead.withPermits(1)(read());
+  let readOnce = false;
+  return () =>
+    Effect.gen(function* () {
+      if (Date.now() < freshUntil) return last;
+      if (!readOnce) {
+        readOnce = true;
+        return yield* oneRead.withPermits(1)(read());
+      }
+      yield* Effect.forkDetach(oneRead.withPermitsIfAvailable(1)(read()));
+      return last;
+    });
 }

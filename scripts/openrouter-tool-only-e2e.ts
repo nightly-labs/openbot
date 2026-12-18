@@ -89,9 +89,16 @@ check("the picker keeps a tool-only model that an agent uses", picked.includes(T
 check("the picker keeps a text model", picked.includes(TEXT_MODEL));
 const settings = await Effect.runPromise(liveVisibility.settings("openrouter"));
 check(
-  "the Models settings list leaves out tool-only models",
-  !settings.models.some((model) => model.id === TOOL_ONLY_FAST || model.id === TOOL_ONLY),
+  "the Models settings list leaves out an unused tool-only model",
+  !settings.models.some((model) => model.id === TOOL_ONLY_FAST),
 );
+check(
+  "the Models settings list keeps a tool-only model that an agent uses",
+  settings.models.some((model) => model.id === TOOL_ONLY),
+);
+await Effect.runPromise(liveVisibility.set({ provider: "openrouter", shown: [TEXT_MODEL, TOOL_ONLY] }));
+const savedHidden = liveVisibility.hiddenModels().flatMap((entry) => entry.hidden);
+check("a settings save does not mark an unused tool-only model as hidden", !savedHidden.includes(TOOL_ONLY_FAST));
 
 const unreachable = openRouterToolOnlyModels("http://127.0.0.1:9/api/v1/models");
 const offline = (await Effect.runPromise(visibility(unreachable, []).picker(models))).map((model) => model.id);

@@ -355,6 +355,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         : sourceText("error.provider.modelServiceRefused");
     }
     if (message && isContextTooSmallFailure(message)) return this.#contextTooSmall(message);
+    if (message && PI_SUMMARY_REFUSED.test(message)) return sourceText("error.provider.piSummaryRefused");
     return this.#redact(message ?? "Pi model request failed.");
   }
 
