@@ -149,8 +149,34 @@ function routineError(
     : "routineId is not one of your routines. Use the id that the routine tool gives.";
 }
 
-function hiddenWhenShown(args: DashboardPageToolArguments): boolean {
-  return [args.title, args.markdown, args.html].some((text) => text !== undefined && redactSecrets(text) !== text);
+const SHOWN_TEXT_FIELDS = ["title", "markdown", "html"] as const;
+
+interface HiddenPart {
+  field: (typeof SHOWN_TEXT_FIELDS)[number];
+  line: number;
+  column: number;
+}
+
+function hiddenPartWhenShown(args: DashboardPageToolArguments): HiddenPart | undefined {
+  for (const field of SHOWN_TEXT_FIELDS) {
+    const text = args[field];
+    if (text === undefined) continue;
+    const shown = redactSecrets(text);
+    if (shown !== text) return { field, ...lineAndColumn(text, firstDifference(text, shown)) };
+  }
+  return undefined;
+}
+
+function firstDifference(text: string, shown: string): number {
+  let index = 0;
+  while (index < text.length && text[index] === shown[index]) index += 1;
+  return index;
+}
+
+function lineAndColumn(text: string, index: number): { line: number; column: number } {
+  const before = text.slice(0, index);
+  const lineStart = before.lastIndexOf("\n") + 1;
+  return { line: before.split("\n").length, column: index - lineStart + 1 };
 }
 
 function writtenContent(
@@ -189,7 +215,8 @@ function writeChange(
   if (args.pageId !== undefined && !existing) return { error: NO_PAGE };
   if (existing && existing.agentId !== agentId) return { error: NOT_YOURS };
   if (args.markdown !== undefined && args.html !== undefined) return { error: "Give markdown or html, not both." };
-  if (hiddenWhenShown(args)) return { error: sourceText("error.backend.dashboardPageMasked") };
+  const hiddenPart = hiddenPartWhenShown(args);
+  if (hiddenPart) return { error: sourceText("error.backend.dashboardPageMasked", { ...hiddenPart }) };
   const title = args.title ?? existing?.title;
   const content = writtenContent(args, existing);
   if (title === undefined || content === undefined) return { error: "A new page needs title and markdown or html." };
