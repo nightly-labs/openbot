@@ -173,7 +173,7 @@ const LAYOUT_CONTENT: Record<FixedLayout, readonly ContentField[]> = {
 };
 
 const NEXT_AFTER_CREATE =
-  'Tell the user to add the OpenBot "Custom widget" from the Home Screen widget gallery and choose this widget (on iPhone: touch and hold the widget, then Edit Widget), or to find it in the app at Settings > Widgets.';
+  'Tell the user to add the OpenBot "Custom widget" from the Home Screen widget gallery and choose this widget (on iPhone: touch and hold the widget, then Edit Widget), or to find it in the app at Settings > Widgets. If the gallery has no Custom widget or the app has no Settings > Widgets, the installed app is too old to show it: say that the widget is saved, and that the user must update the OpenBot app when a newer version is in the store.';
 
 const NEXT_WITHOUT_REFRESH =
   "If its data changes, offer to keep it current with refresh: a command, or Apple Health on iPhone. Offer a routine only when an update needs your judgment.";
