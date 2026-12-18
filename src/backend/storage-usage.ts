@@ -21,8 +21,9 @@ import { Effect, Exit, Fiber, Result, Scope, Semaphore } from "effect";
 import {
   type StoragePlacement,
   type StorageThread,
+  type StorageThreadSize,
   storagePlacementPage,
-  storageThreadSize,
+  storageThreadSizePage,
   storageThreads,
 } from "./database/storage-usage-queries";
 import type { MailboxStore, MailboxStoredFile } from "./mailbox-store";
@@ -83,6 +84,25 @@ const CACHE_TTL_MS = 60_000;
 const yieldToEventLoop = Effect.callback<void>((resume) => {
   const pending = setImmediate(() => resume(Effect.void));
   return Effect.sync(() => clearImmediate(pending));
+});
+
+const measureThread = Effect.fn("StorageUsage.measureThread")(function* (
+  db: DatabaseSync,
+  threadId: string,
+): Effect.fn.Return<StorageThreadSize, StoredStateFailure> {
+  const size: StorageThreadSize = { messageCount: 0, bytes: 0 };
+  let afterId: string | null = null;
+  do {
+    const cursor: string | null = afterId;
+    const page: ReturnType<typeof storageThreadSizePage> = yield* storedSync(() =>
+      storageThreadSizePage(db, threadId, cursor),
+    );
+    size.messageCount += page.messageCount;
+    size.bytes += page.bytes;
+    afterId = page.nextId;
+    yield* yieldToEventLoop;
+  } while (afterId !== null);
+  return size;
 });
 
 interface TreeSize {
@@ -258,10 +278,7 @@ export class StorageUsageScanner {
     const placements = yield* this.#placements(db, threadById);
     const files = yield* this.#measureFiles(input, placements, threadById, channelFiles);
     const threadSizes = new Map<string, { messageCount: number; bytes: number }>();
-    for (const thread of threads) {
-      threadSizes.set(thread.threadId, yield* storedSync(() => storageThreadSize(db, thread.threadId)));
-      yield* yieldToEventLoop;
-    }
+    for (const thread of threads) threadSizes.set(thread.threadId, yield* measureThread(db, thread.threadId));
 
     const filesByThread = new Map<string, MeasuredFile[]>();
     for (const file of files)

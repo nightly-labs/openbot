@@ -20,6 +20,7 @@ export interface StoragePlacement {
 }
 
 const STORAGE_PLACEMENT_PAGE = 500;
+const STORAGE_THREAD_SIZE_PAGE = 500;
 
 export function storageThreads(db: DatabaseSync, agentId?: string, threadId?: string): StorageThread[] {
   const agentFilter = agentId === undefined ? "" : "AND agent_id = ?";
@@ -36,17 +37,29 @@ export function storageThreads(db: DatabaseSync, agentId?: string, threadId?: st
   }));
 }
 
-export function storageThreadSize(db: DatabaseSync, threadId: string): StorageThreadSize {
+export function storageThreadSizePage(
+  db: DatabaseSync,
+  threadId: string,
+  afterId: string | null,
+  limit = STORAGE_THREAD_SIZE_PAGE,
+): StorageThreadSize & { nextId: string | null } {
+  const after = afterId === null ? "" : "AND message_id > ?";
   const row = databaseRow(
     db
       .prepare(
-        `SELECT COUNT(*) AS message_count, COALESCE(SUM(length(CAST(message_json AS BLOB))), 0) AS bytes
-         FROM projection_thread_messages WHERE thread_id = ?`,
+        `SELECT COUNT(*) AS message_count, COALESCE(SUM(bytes), 0) AS bytes, MAX(message_id) AS last_id
+         FROM (
+           SELECT message_id, octet_length(message_json) AS bytes FROM projection_thread_messages
+           WHERE thread_id = ? ${after}
+           ORDER BY message_id LIMIT ?
+         )`,
       )
-      .get(threadId),
+      .get(...[threadId, afterId, limit].filter((value) => value !== null)),
   );
-  if (!row) return { messageCount: 0, bytes: 0 };
-  return { messageCount: requiredNumberColumn(row, "message_count"), bytes: requiredNumberColumn(row, "bytes") };
+  const messageCount = row ? requiredNumberColumn(row, "message_count") : 0;
+  const bytes = row ? requiredNumberColumn(row, "bytes") : 0;
+  const nextId = row && messageCount >= limit ? requiredStringColumn(row, "last_id") : null;
+  return { messageCount, bytes, nextId };
 }
 
 export function storagePlacementPage(
