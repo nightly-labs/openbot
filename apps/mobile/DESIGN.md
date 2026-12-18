@@ -235,10 +235,14 @@ layout as an iPad.
   stack reports. The bars start at `useBarTop()` (at least 20 pt from the top edge), and the
   large-title screens pad their content themselves (`scroll.ownsInset`, as on Android), so the
   caption stays below the scroll edge effect. Without the vertical bar nothing changes.
-- Phones stay in portrait. A display with a smallest width of 600 dp or more rotates: the iPad by its
-  Info.plist, an Android tablet or an open foldable by `plugins/with-android-large-screen-rotation.js`.
-  The plugin removes the portrait lock of `MainActivity` and locks portrait again while the display
-  (not the window) is narrower than 600 dp, also after a fold or unfold.
+- Phones use portrait except in the agent browser, its tabs, and its help. Those routes follow the
+  system orientation. A landscape phone keeps the browser at full width without the chat pane.
+  Tabs and Help use native form sheets in both orientations. In landscape they open from the
+  bottom at 70% height. Help has a close button because the iPhone can hide the grabber in
+  compact height. Tabs keeps the address field on the same screen when the phone rotates.
+- The iPad and Android displays with a smallest width of 600 dp or more can rotate across the app.
+  The Android activity maps portrait requests to the display policy in
+  `plugins/with-android-large-screen-rotation.js` and applies it again after a fold or unfold.
 - Check folded, open, partially open, Split View and rotation on iPhone Duo, iPad, an Android
   foldable and an Android tablet in both orientations, and a standard iPhone and Android phone,
   which must not change.

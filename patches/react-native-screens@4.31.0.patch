@@ -247,6 +247,22 @@ index bc002d95cc94ea3c31a7eda9ed8dccce1444746b..fab555c9d6e59e5b25e381703526fa32
              .window.decorView
  
      private var viewToRestoreFocus: View? = null
+diff --git a/ios/RNSScreen.mm b/ios/RNSScreen.mm
+index 088fb6882a217ea903f75dfa8347c0e929cbe53d..387a65f852780d799f9b66bcddab6bc72411f0ce 100644
+--- a/ios/RNSScreen.mm
++++ b/ios/RNSScreen.mm
+@@ -1059,6 +1059,11 @@
+     return;
+   }
+   sheet.delegate = self;
++  if (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone && self.hasOrientationSet &&
++      (self.screenOrientation & UIInterfaceOrientationMaskLandscape) != 0) {
++    sheet.prefersEdgeAttachedInCompactHeight = YES;
++    sheet.widthFollowsPreferredContentSizeWhenEdgeAttached = NO;
++  }
+ #if RNS_IPHONE_OS_VERSION_AVAILABLE(16_0)
+   if (@available(iOS 16.0, *)) {
+     if (_sheetAllowedDetents.count > 0) {
 diff --git a/ios/RNSScreenStack.mm b/ios/RNSScreenStack.mm
 index 1f5bdf53d6fec384cac47f6dca7c683e4b083ee9..b8e2a15a531ad189c5b4d3e7b63596686d1bfc83 100644
 --- a/ios/RNSScreenStack.mm
@@ -364,3 +380,19 @@ index ea332b05cd4714d6b2838e8148b09b204d300e7e..5623478e0370d3984be54a7e78f805ef
        _barButtonItem.visibilityPriority =
            [RNSConvert UIBarButtonItemVisibilityPriorityFromCppEquivalent:_visibilityPriority];
      }
+diff --git a/ios/RNSScreenWindowTraits.mm b/ios/RNSScreenWindowTraits.mm
+index 6e96bd338c64e69afaa1a1f8fe00ef8c395cb1f7..7ac6932516fc3f26744fcc10588e6d71835124c8 100644
+--- a/ios/RNSScreenWindowTraits.mm
++++ b/ios/RNSScreenWindowTraits.mm
+@@ -129,4 +129,11 @@
+       }
+     }
++#if RNS_IPHONE_OS_VERSION_AVAILABLE(16_0)
++    if (@available(iOS 16.0, *)) {
++      if (newOrientation == UIInterfaceOrientationUnknown && window.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
++        [window.rootViewController setNeedsUpdateOfSupportedInterfaceOrientations];
++      }
++    }
++#endif
+     if (newOrientation != UIInterfaceOrientationUnknown) {
+ #if RNS_IPHONE_OS_VERSION_AVAILABLE(16_0)

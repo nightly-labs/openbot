@@ -7,6 +7,8 @@ export const messages = {
   "mobile.browser.help": "So verwendest du den Browser",
   "mobile.browser.switchAgent": "{name}. Zum Browser eines anderen Agenten wechseln",
   "mobile.browser.options": "Browser-Optionen",
+  "mobile.browser.controls.show": "Browser-Steuerung einblenden",
+  "mobile.browser.controls.hide": "Browser-Steuerung ausblenden",
   "mobile.browser.trackpadMode": "Trackpad-Modus",
   "mobile.browser.recenterPointer": "Zeiger zentrieren",
   "mobile.browser.reload": "Seite neu laden",
@@ -69,10 +71,11 @@ export const messages = {
     "Zum Zoomen die Finger spreizen. Vergrößert verschieben zwei Finger die Ansicht, statt zu scrollen.",
   "mobile.browser.help.pages": "Seiten und Tabs",
   "mobile.browser.help.navigate.title": "Zurück und vor",
-  "mobile.browser.help.navigate.body": "Tippe auf die Pfeile in der unteren Leiste. „Seite neu laden“ ist im Menü ···.",
+  "mobile.browser.help.navigate.body":
+    "Tippe auf dem Smartphone im Querformat auf den Pfeil nach oben, um Navigation und Zwischenablage einzublenden. Tippe auf die Pfeile in der unteren Leiste. „Seite neu laden“ ist im Menü ···.",
   "mobile.browser.help.tabs.title": "Tabs",
   "mobile.browser.help.tabs.body":
-    "Tippe auf die Tabs-Schaltfläche in der unteren Leiste, um den Tab zu wechseln, einen neuen Tab zu öffnen oder diesen zu schließen.",
+    "Tippe in der unteren Leiste auf die Anzahl der Tabs. Dort kannst du die Adresse bearbeiten und Tabs wechseln, öffnen oder schließen.",
   "mobile.browser.help.typing": "Tippen und Zwischenablage",
   "mobile.browser.help.type.title": "Tippen",
   "mobile.browser.help.type.body": "Tippe auf die Tastatur-Schaltfläche in der unteren Leiste.",

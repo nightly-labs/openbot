@@ -7,6 +7,8 @@ export const messages = {
   "mobile.browser.help": "Comment utiliser le navigateur",
   "mobile.browser.switchAgent": "{name}. Passer au navigateur d’un autre agent",
   "mobile.browser.options": "Options du navigateur",
+  "mobile.browser.controls.show": "Afficher les commandes du navigateur",
+  "mobile.browser.controls.hide": "Masquer les commandes du navigateur",
   "mobile.browser.trackpadMode": "Mode trackpad",
   "mobile.browser.recenterPointer": "Recentrer le pointeur",
   "mobile.browser.reload": "Recharger la page",
@@ -70,10 +72,10 @@ export const messages = {
   "mobile.browser.help.pages": "Pages et onglets",
   "mobile.browser.help.navigate.title": "Précédent et suivant",
   "mobile.browser.help.navigate.body":
-    "Touchez les flèches de la barre du bas. « Recharger la page » se trouve dans le menu ···.",
+    "Sur un téléphone en mode paysage, touchez la flèche vers le haut pour afficher la navigation et le presse-papiers. Touchez les flèches de la barre du bas. « Recharger la page » se trouve dans le menu ···.",
   "mobile.browser.help.tabs.title": "Onglets",
   "mobile.browser.help.tabs.body":
-    "Touchez le bouton des onglets dans la barre du bas pour changer d’onglet, ouvrir un nouvel onglet ou fermer celui-ci.",
+    "Touchez le nombre d’onglets dans la barre du bas pour modifier l’adresse, changer d’onglet, ouvrir un onglet ou le fermer.",
   "mobile.browser.help.typing": "Saisie et presse-papiers",
   "mobile.browser.help.type.title": "Saisir",
   "mobile.browser.help.type.body": "Touchez le bouton du clavier dans la barre du bas.",

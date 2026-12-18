@@ -83,6 +83,7 @@ export function BrowserHttpSignInCard({
         {...selectionColorProps(foreground)}
         className={field}
         style={{ fontSize: 16 }}
+        disableFullscreenUI
         autoCorrect={false}
         autoCapitalize="none"
         autoComplete="off"
@@ -106,6 +107,7 @@ export function BrowserHttpSignInCard({
         className={field}
         style={{ fontSize: 16 }}
         secureTextEntry
+        disableFullscreenUI
         autoCorrect={false}
         autoCapitalize="none"
         autoComplete="off"

@@ -7,6 +7,8 @@ export const messages = {
   "mobile.browser.help": "Tarayıcı nasıl kullanılır",
   "mobile.browser.switchAgent": "{name}. Başka bir ajanın tarayıcısına geç",
   "mobile.browser.options": "Tarayıcı seçenekleri",
+  "mobile.browser.controls.show": "Tarayıcı denetimlerini göster",
+  "mobile.browser.controls.hide": "Tarayıcı denetimlerini gizle",
   "mobile.browser.trackpadMode": "İzleme dörtgeni modu",
   "mobile.browser.recenterPointer": "İşaretçiyi ortala",
   "mobile.browser.reload": "Sayfayı yenile",
@@ -69,10 +71,11 @@ export const messages = {
     "Yakınlaştırmak için iki parmağınızı açın. Yakınlaştırıldığında iki parmak sayfayı kaydırmak yerine görüntüyü taşır.",
   "mobile.browser.help.pages": "Sayfalar ve sekmeler",
   "mobile.browser.help.navigate.title": "Geri ve ileri",
-  "mobile.browser.help.navigate.body": "Alt çubuktaki oklara dokunun. “Sayfayı yenile” ··· menüsündedir.",
+  "mobile.browser.help.navigate.body":
+    "Telefon yatayken gezinme düğmelerini ve panoyu görmek için yukarı oka dokunun. Alt çubuktaki oklara dokunun. “Sayfayı yenile” ··· menüsündedir.",
   "mobile.browser.help.tabs.title": "Sekmeler",
   "mobile.browser.help.tabs.body":
-    "Sekme değiştirmek, yeni sekme açmak veya bu sekmeyi kapatmak için alt çubuktaki sekmeler düğmesine dokunun.",
+    "Adresi düzenlemek, sekme değiştirmek, açmak veya kapatmak için alt çubuktaki sekme sayısına dokunun.",
   "mobile.browser.help.typing": "Yazma ve pano",
   "mobile.browser.help.type.title": "Yaz",
   "mobile.browser.help.type.body": "Alt çubuktaki klavye düğmesine dokunun.",
