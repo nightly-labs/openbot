@@ -119,8 +119,12 @@ export class GtkWorkAreas implements OverlayWorkAreas {
   refresh(): void {
     if (!this.#timer) return;
     const workAreas = readOrLog(() => this.#read(), null, "Could not read the work areas of the GNOME monitors:");
-    if (workAreas) this.#keep(workAreas);
-    else this.#stopReading();
+    if (workAreas) {
+      this.#keep(workAreas);
+      return;
+    }
+    this.#stopReading();
+    this.#keep([]);
   }
 
   #read(): Rectangle[] {

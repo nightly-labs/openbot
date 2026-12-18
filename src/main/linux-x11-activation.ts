@@ -132,7 +132,14 @@ export function openX11RootProperties(): X11RootProperties | null {
   const display = x.openDisplay(null);
   if (!display) return null;
   const root = x.defaultRootWindow(display);
-  const atom = (name: string) => Number(x.internAtom(display, name, 1));
+  const atoms = new Map<string, number>();
+  const atom = (name: string) => {
+    const known = atoms.get(name);
+    if (known !== undefined) return known;
+    const found = Number(x.internAtom(display, name, 1));
+    if (found !== 0) atoms.set(name, found);
+    return found;
+  };
   return {
     atom,
     cardinals: (name) => {
