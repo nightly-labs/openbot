@@ -71,6 +71,44 @@ export function collapseBlankLines(text: string): string {
     .trim();
 }
 
+const LEADING_MIME_HEADERS = /^(?:(?:content-[a-z-]+|mime-version)[ \t]*:[^\n]*\n(?:[ \t]+[^\n]*\n)*)+[ \t]*\n/iu;
+const TEXT_PART_TYPE = /^content-type[ \t]*:[ \t]*text\/(?:plain|html)\b/imu;
+const WEB_ADDRESS = /\b(?:https?:\/\/|www\.)\S+/giu;
+const ADDRESS_END_PUNCTUATION = /[.,;:!?)\]]+$/u;
+const STUB_TEXT_CHARS = 500;
+const RICHER_HTML_FACTOR = 3;
+
+function comparableText(text: string): string {
+  return text.replace(WEB_ADDRESS, " ").replace(/\s+/gu, " ").trim().toLowerCase();
+}
+
+function htmlSaysMore(plain: string, htmlText: string): boolean {
+  const shortPlain = comparableText(plain);
+  const longHtml = comparableText(htmlText);
+  if (longHtml.length < Math.max(1, shortPlain.length) * RICHER_HTML_FACTOR) return false;
+  return shortPlain.length <= STUB_TEXT_CHARS || longHtml.includes(shortPlain);
+}
+
+function withoutLeadingMimeHeaders(text: string): string {
+  const block = LEADING_MIME_HEADERS.exec(text)?.[0];
+  return block && TEXT_PART_TYPE.test(block) ? text.slice(block.length) : text;
+}
+
+function withPlainLinks(htmlText: string, plain: string): string {
+  const addresses = (plain.match(WEB_ADDRESS) ?? []).map((address) => address.replace(ADDRESS_END_PUNCTUATION, ""));
+  const missing = [...new Set(addresses)].filter((address) => !htmlText.includes(address));
+  return missing.length === 0 ? htmlText : `${htmlText}\n\n${missing.join("\n")}`;
+}
+
+export function readableBody(plain: string, html: string | null | undefined): string {
+  const text = collapseBlankLines(withoutLeadingMimeHeaders(collapseBlankLines(plain)));
+  if (!html) return text;
+  if (!text) return htmlToText(html);
+  if (html.length > EMAIL_LIMITS.html || html.length < text.length * RICHER_HTML_FACTOR) return text;
+  const htmlText = htmlToText(html);
+  return htmlSaysMore(text, htmlText) ? withPlainLinks(htmlText, text) : text;
+}
+
 export function clip(text: string, max: number): { text: string; truncated: boolean } {
   if (text.length <= max) return { text, truncated: false };
   return { text: text.slice(0, max), truncated: true };
