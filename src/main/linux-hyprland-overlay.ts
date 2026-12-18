@@ -56,6 +56,20 @@ export interface OverlayWorkAreas {
   dispose: () => void;
 }
 
+export function overlayScreenWithWorkAreas(
+  screen: OverlayScreen,
+  withWorkAreas: (displays: Display[]) => Display[],
+): OverlayScreen {
+  const displays = () => withWorkAreas(screen.getAllDisplays());
+  const current = (display: Display) => displays().find((candidate) => candidate.id === display.id) ?? display;
+  return {
+    getAllDisplays: displays,
+    getPrimaryDisplay: () => current(screen.getPrimaryDisplay()),
+    getDisplayMatching: (rectangle) => current(screen.getDisplayMatching(rectangle)),
+    getCursorScreenPoint: () => screen.getCursorScreenPoint(),
+  };
+}
+
 function hyprlandDirectory(environment: NodeJS.ProcessEnv): string | null {
   const signature = environment.HYPRLAND_INSTANCE_SIGNATURE?.trim();
   const runtimeDirectory = environment.XDG_RUNTIME_DIR?.trim();
@@ -225,14 +239,7 @@ export class HyprlandWorkAreas implements OverlayWorkAreas {
   }
 
   screen(screen: OverlayScreen): OverlayScreen {
-    const displays = () => this.#withReservedAreas(screen.getAllDisplays());
-    const current = (display: Display) => displays().find((candidate) => candidate.id === display.id) ?? display;
-    return {
-      getAllDisplays: displays,
-      getPrimaryDisplay: () => current(screen.getPrimaryDisplay()),
-      getDisplayMatching: (rectangle) => current(screen.getDisplayMatching(rectangle)),
-      getCursorScreenPoint: () => screen.getCursorScreenPoint(),
-    };
+    return overlayScreenWithWorkAreas(screen, (displays) => this.#withReservedAreas(displays));
   }
 
   dispose(): void {

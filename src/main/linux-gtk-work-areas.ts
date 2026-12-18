@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Schema } from "effect";
 import type { Display, Rectangle } from "electron";
-import type { OverlayScreen, OverlayWorkAreas } from "./linux-hyprland-overlay";
+import { type OverlayScreen, type OverlayWorkAreas, overlayScreenWithWorkAreas } from "./linux-hyprland-overlay";
 import { openX11RootProperties, type X11RootProperties } from "./linux-x11-activation";
 
 const logger = createOpenBotLogger("linux-gtk-work-areas");
@@ -100,14 +100,7 @@ export class GtkWorkAreas implements OverlayWorkAreas {
   }
 
   screen(screen: OverlayScreen): OverlayScreen {
-    const displays = () => this.#withWorkAreas(screen.getAllDisplays());
-    const current = (display: Display) => displays().find((candidate) => candidate.id === display.id) ?? display;
-    return {
-      getAllDisplays: displays,
-      getPrimaryDisplay: () => current(screen.getPrimaryDisplay()),
-      getDisplayMatching: (rectangle) => current(screen.getDisplayMatching(rectangle)),
-      getCursorScreenPoint: () => screen.getCursorScreenPoint(),
-    };
+    return overlayScreenWithWorkAreas(screen, (displays) => this.#withWorkAreas(displays));
   }
 
   dispose(): void {
