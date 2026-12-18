@@ -197,6 +197,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "Cada agente pode ter até {limit} memórias.",
   "error.backend.agentMemoryLimitReached":
     "Você tem {saved} de {limit} memórias. Para abrir espaço, atualize uma memória pelo memoryId com o texto combinado de duas memórias relacionadas e esqueça a outra, ou esqueça uma memória que não é mais verdadeira. Depois tente de novo.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "Você tem {saved} de {limit} memórias. Quando esta memória for salva, a memória que está há mais tempo sem uso vai para o arquivo. search_memories também encontra memórias arquivadas e as restaura.",
+  "error.backend.agentMemoryArchiveFull":
+    "Este agente tem {limit} memórias, e nenhuma delas pode ir para o arquivo. Exclua ou arquive uma memória primeiro.",
   "error.backend.agentMemoryLimitExceeded":
     "Você tem {saved} memórias, e o limite é {limit}. O usuário definiu o limite abaixo do número de memórias salvas. Não esqueça memórias para abrir espaço. Diga ao usuário que esta memória não foi salva.",
   "error.backend.channelHistoryArriving":
@@ -468,7 +472,7 @@ export const messages = {
   "error.backend.dashboardPageContent":
     "O título ou o texto da página está vazio ou é longo demais, ou suas fontes ou sua rotina não são válidas.",
   "error.backend.dashboardPageMasked":
-    "O OpenBot oculta segredos quando mostra uma página e ocultaria parte deste texto, como o valor de um campo chamado key. Renomeie o campo ou remova o segredo e depois escreva a página de novo.",
+    "O OpenBot oculta segredos quando mostra uma página e ocultaria parte do texto de {field} na linha {line}, caractere {column}. Ali, uma senha, um PIN ou uma chave salvos podem fazer parte de uma palavra ou de uma cor, ou um campo pode ter um nome secreto, como key. Altere essa parte e depois escreva a página de novo.",
   "error.backend.workflowFolderLimit": "Um servidor pode ter até {limit} pastas de fluxos de trabalho.",
   "error.backend.workflowFolderPlacementLimit": "Há fluxos de trabalho demais nas pastas.",
   "error.backend.sectionNameDuplicate": "Os nomes das seções devem ser únicos.",
@@ -480,6 +484,9 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "O caminho compartilhado é uma pasta, não um arquivo.",
   "error.backend.pathIsFolder":
     "Este link aponta para uma pasta, não para um arquivo. Peça ao agente um link para um arquivo da pasta.",
+  "error.backend.spreadsheetTooLarge": "Esta pasta de trabalho é grande demais para editar aqui. Abra-a em outro app.",
+  "error.backend.spreadsheetSheetMissing": "Esta planilha não está mais na pasta de trabalho. Abra o arquivo de novo.",
+  "error.backend.spreadsheetEditFailed": "O OpenBot não conseguiu alterar esta pasta de trabalho.",
   "error.backend.sharedPathNotFile": "O caminho compartilhado não aponta para um arquivo.",
   "error.backend.workspaceFileOutside":
     "O arquivo do espaço de trabalho precisa estar no espaço de trabalho do agente.",
@@ -626,8 +633,11 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "O rascunho mudou depois que o OpenBot o mostrou, então não foi enviado. Peça ao agente para mostrá-lo de novo.",
   "error.backend.gmailSendFailed": "O Gmail não enviou o rascunho: {reason}",
+  "error.backend.outlookSendFailed": "O Outlook não enviou o rascunho: {reason}",
   "error.backend.memorySourceSignedOut":
     "O {name} não está conectado para este agente. Peça ao usuário para entrar de novo nas suas configurações.",
+  "error.backend.memorySourceUnavailable":
+    "O {name} não está disponível para este agente. Peça ao usuário para reconectá-lo nas suas configurações.",
   "error.backend.webhookDomainInvalid": "Digite um nome de domínio, por exemplo hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "O OpenBot não conseguiu acessar https://{domain}. Verifique o registro DNS e o certificado TLS e tente novamente.",

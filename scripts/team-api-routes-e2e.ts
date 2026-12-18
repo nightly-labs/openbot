@@ -38,7 +38,9 @@ import {
   type AgentTaskHold,
   type AttachmentDataInput,
   agentMemoryAppAccountId,
+  agentMemoryAppConfig,
   agentMemoryAppServerId,
+  isValidMemoryAppUrl,
   type BitwardenConnectorStatus,
   type CentralAuthUser,
   CHANNEL_CHATS_CAPABILITY,
@@ -182,7 +184,14 @@ import {
 import {
   AGENT_MEMORY_SOURCE_CAPABILITY,
   AGENT_MEMORY_SOURCE_ROUTES,
+  AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY,
 } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
+import {
+  AGENT_MEMORY_ARCHIVE_CAPABILITY,
+  AGENT_MEMORY_ARCHIVE_ROUTE,
+  AGENT_MEMORY_ARCHIVED_PAGE_ROUTE,
+  AGENT_MEMORY_RESTORE_ROUTE,
+} from "@openbot/contracts/team-protocol/agent-memory-archive-v1";
 import {
   AGENT_MODEL_INPUTS_CAPABILITY,
   AGENT_MODEL_INPUTS_ROUTES,
@@ -387,6 +396,7 @@ import {
 import {
   AGENT_HIDDEN_WORK_CAPABILITY,
   CHANNEL_PAGE_TASKS_CAPABILITY,
+  CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_RETRY_CAPABILITY,
   decodeTeamProtocolSupportExpanded,
   TEAM_CURRENT_CAPABILITIES,
@@ -434,6 +444,10 @@ import {
   DASHBOARD_ROUTES,
 } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { CUSTOM_WIDGETS_CAPABILITY, CUSTOM_WIDGETS_ROUTES } from "@openbot/contracts/team-protocol/custom-widgets-v1";
+import {
+  SPREADSHEET_CELLS_CAPABILITY,
+  SPREADSHEET_CELLS_ROUTES,
+} from "@openbot/contracts/team-protocol/spreadsheet-cells-v1";
 import { EMAIL_DRAFTS_CAPABILITY, EMAIL_DRAFTS_ROUTES } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_CAPABILITY,
@@ -846,12 +860,12 @@ import { parseTwoStepKey, twoStepCode } from "@openbot/contracts/two-step-code";
 import { UI_CONFIRM_PREVIEW_ANSWER_ID } from "@openbot/contracts/ui-blocks";
 import { translateFor } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
-import { createOpenBotLogger } from "@openbot/logging";
+import { createOpenBotLogger, replaceSecretValueGroup } from "@openbot/logging";
 import { planLimitRows } from "@openbot/team-client/plan-limits";
 import { buildRoutineCalendar } from "@openbot/team-client/routine-calendar";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
 import { Deferred, Effect } from "effect";
-import { strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { runClientBrowserTool, withClientTabs } from "../src/backend/agent/client-browser-tools";
 import { runUserComputerTool } from "../src/backend/agent/client-computer-tools";
 import { compactsOnRequest } from "../src/backend/agent/context-compaction";
@@ -866,6 +880,7 @@ import { ForbiddenAttentionAnswer, InactiveAttentionRequest } from "../src/backe
 import type { LiveVoiceRelayed, LiveVoiceReply } from "../src/backend/agent/live-voice";
 import { SteerUnsupportedError } from "../src/backend/agent/queue-controls";
 import { fixedContextCompaction } from "../src/backend/agent-client";
+import { AgentMemorySelectionError } from "../src/backend/agent-memory-store";
 import { AgentLifecycleFailed } from "../src/backend/agent-service";
 import { AgentThreadLimitError } from "../src/backend/agent-tasks/agent-tasks";
 import { AgentWaitError } from "../src/backend/agent-waits/agent-wait-store";
@@ -901,6 +916,7 @@ import { type AgentAccessState, otherMembersAgentIds } from "../src/main/agent-a
 import { createAgentDefaultsPreferenceStore } from "../src/main/agent-defaults-preference-store";
 import { createAgentDefaultsSettings } from "../src/main/agent-defaults-settings";
 import { createAgentFolders } from "../src/main/agent-folders";
+import { handleExternalMemoryTool } from "../src/backend/agent/external-memory";
 import { createAgentHostSettings } from "../src/main/agent-host-settings";
 import { AgentImportService } from "../src/main/agent-import-service";
 import { createAgentInstructionsFiles } from "../src/main/agent-instructions-files";
@@ -1192,6 +1208,17 @@ function check(name: string, passed: boolean, detail: unknown = null): void {
 const MISTRAL_SIGN_IN_PAGE = "https://console.mistral.ai/vibe/sign-in/e2e";
 const GOOGLE_SIGN_IN_PAGE = "https://accounts.google.com/o/oauth2/auth?client_id=e2e";
 
+const ARCHIVED_ADA_MEMORY = {
+  id: "memory-archived",
+  agentId: "agent-ada",
+  text: "The 3.12 release plan is done.",
+  origin: "automatic" as const,
+  sourceTurnId: "turn-archived",
+  createdAt: "2026-12-01T10:00:00.000Z",
+  updatedAt: "2026-12-02T10:00:00.000Z",
+  archivedAt: "2026-12-16T10:00:00.000Z",
+};
+
 function record(method: string, ...args: unknown[]): void {
   calls.push({ method, args });
 }
@@ -1334,6 +1361,34 @@ const workspacePath = join(files, "notes.md");
 const folderLinkName = "reports";
 mkdirSync(join(files, folderLinkName), { recursive: true });
 writeFileSync(workspacePath, "# workspace notes\n");
+const SPREADSHEET_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const SPREADSHEET_RELATIONSHIPS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const budgetWorkbook = (): Uint8Array =>
+  zipSync({
+    "[Content_Types].xml": strToU8(
+      '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+    ),
+    "_rels/.rels": strToU8(
+      `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${SPREADSHEET_RELATIONSHIPS}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    ),
+    "xl/workbook.xml": strToU8(
+      `<?xml version="1.0"?><workbook xmlns="${SPREADSHEET_MAIN}" xmlns:r="${SPREADSHEET_RELATIONSHIPS}"><sheets><sheet name="Budget" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    ),
+    "xl/_rels/workbook.xml.rels": strToU8(
+      `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${SPREADSHEET_RELATIONSHIPS}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+    ),
+    "xl/worksheets/sheet1.xml": strToU8(
+      `<worksheet xmlns="${SPREADSHEET_MAIN}"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Rent</t></is></c><c r="B1"><v>1000</v></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>Food</t></is></c><c r="B2"><v>250</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>Total</t></is></c><c r="B3"><f>SUM(B1:B2)</f><v>1250</v></c></row></sheetData></worksheet>`,
+    ),
+  });
+const workspaceWorkbookPath = join(files, "workspace-budget.xlsx");
+writeFileSync(workspaceWorkbookPath, budgetWorkbook());
+const sharedWorkbookName = "shared-budget.xlsx";
+writeFileSync(join(files, sharedWorkbookName), budgetWorkbook());
+const workbookCell = (path: string, reference: string): string =>
+  strFromU8(unzipSync(readFileSync(path))["xl/worksheets/sheet1.xml"] ?? new Uint8Array()).match(
+    new RegExp(`<c r="${reference}"[^>]*?(?:/>|>.*?</c>)`, "u"),
+  )?.[0] ?? "";
 const pictureAttachmentPath = join(files, "picture.png");
 writeFileSync(pictureAttachmentPath, "the whole picture\n");
 const picturePreviewPath = join(files, "picture-preview.jpg");
@@ -2064,6 +2119,13 @@ const fakeAgents: TeamApiAgents = {
         )
       : Effect.sync(() => {
           record("resolveWorkspaceFile", agentId, path);
+          if (path.endsWith(".xlsx"))
+            return {
+              path: workspaceWorkbookPath,
+              name: "workspace-budget.xlsx",
+              size: readFileSync(workspaceWorkbookPath).length,
+              insideWorkspace: true,
+            };
           return path === "big.bin"
             ? { path: workspacePath, name: "big.bin", size: ATTACHMENT_LIMITS.fileBytes + 1, insideWorkspace: true }
             : {
@@ -2076,6 +2138,13 @@ const fakeAgents: TeamApiAgents = {
   resolveLocalWorkspaceFile: (agentId, path, options) =>
     Effect.sync(() => {
       record("resolveLocalWorkspaceFile", agentId, path, options?.exactPath === true);
+      if (path.endsWith(".xlsx"))
+        return {
+          path: workspaceWorkbookPath,
+          name: "workspace-budget.xlsx",
+          size: readFileSync(workspaceWorkbookPath).length,
+          insideWorkspace: true,
+        };
       return {
         path: workspacePath,
         name: "notes.md",
@@ -2201,6 +2270,20 @@ const fakeAgents: TeamApiAgents = {
   updateMemory: unused("updateMemory"),
   deleteMemory: unused("deleteMemory"),
   clearMemories: unused("clearMemories"),
+  listArchivedMemories: (agentId) => (agentId === "agent-ada" ? [ARCHIVED_ADA_MEMORY] : []),
+  archiveMemory: (input) => {
+    if (input.memoryId === "memory-missing")
+      throw new AgentMemorySelectionError({ code: "missing", message: sourceText("error.backend.memoryGone") });
+    record("archiveMemory", input);
+  },
+  restoreMemory: (input) => {
+    if (input.memoryId === "memory-full")
+      throw new AgentMemorySelectionError({
+        code: "full",
+        message: sourceText("error.backend.agentMemoryArchiveFull", { limit: 64 }),
+      });
+    record("restoreMemory", input);
+  },
   mainChatRoutineIds: () => mainChatRoutines,
   listRoutines: (agentId) =>
     routineRecords
@@ -9428,11 +9511,14 @@ try {
 
   {
     const sourceCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, AGENT_MEMORY_SOURCE_CAPABILITY];
+    const selfHostedCapabilities = [...sourceCapabilities, AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY];
     const v10 = { capabilities: sourceCapabilities, protocol: TEAM_PROTOCOL_V10 };
+    const v10SelfHosted = { capabilities: selfHostedCapabilities, protocol: TEAM_PROTOCOL_V10 };
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     check(
-      "the host advertises agent-memory-source-v1 to a protocol 10 peer",
-      list(field(compatibility.body, "capabilities")).includes(AGENT_MEMORY_SOURCE_CAPABILITY),
+      "the host advertises agent-memory-source-v1 and agent-memory-source-self-hosted-v1 to a protocol 10 peer",
+      list(field(compatibility.body, "capabilities")).includes(AGENT_MEMORY_SOURCE_CAPABILITY) &&
+        list(field(compatibility.body, "capabilities")).includes(AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY),
       summary(compatibility),
     );
     const writes = callsOf("updateAgent").length;
@@ -9550,6 +9636,134 @@ try {
           { agentId: "agent-ada", memory: true, memorySource: { app: "hindsight", mcpServerId: hindsightId } },
         ]),
       [summary(adminHindsight), summary(readHindsight), callsOf("mcpAccessSet").at(-1)],
+    );
+    const bankWithoutCapability = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memory: "hindsight", mcpServerId: hindsightId, bankId: "shared-bank" },
+      ...v10,
+    });
+    check(
+      "bankId without agent-memory-source-self-hosted-v1 gets 400 agentSettingsUnsupported",
+      errorIs(bankWithoutCapability, 400, sourceText("error.team.agentSettingsUnsupported")),
+      summary(bankWithoutCapability),
+    );
+    const localHindsightUrl = "http://localhost:8888/mcp";
+    const localRowIndex = memorySourceMcpServers.findIndex((config) => config.id === hindsightId);
+    memorySourceMcpServers[localRowIndex] = {
+      ...DEFAULT_MEMORY_APP_ROW,
+      id: hindsightId,
+      url: mcpAccountUrl(localHindsightUrl, agentMemoryAppAccountId("agent-ada")),
+      headers: [{ key: "Authorization", value: "Bearer local-hindsight-token" }],
+    };
+    memorySourceSignedOut.add(hindsightId);
+    const adminLocalHindsight = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memory: "hindsight", mcpServerId: hindsightId, bankId: "shared-bank" },
+      ...v10SelfHosted,
+    });
+    const readLocalHindsight = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      ...v10SelfHosted,
+    });
+    memorySourceSignedOut.delete(hindsightId);
+    const localHindsightSettings = {
+      memory: "hindsight",
+      account: {
+        mcpServerId: hindsightId,
+        name: "Hindsight",
+        signedIn: true,
+        selfHosted: true,
+        url: localHindsightUrl,
+        hasApiKey: true,
+        bankId: "shared-bank",
+      },
+    };
+    check(
+      "an admin sets local Hindsight with no OAuth sign-in, optional API key, and custom bankId without returning the key",
+      adminLocalHindsight.status === 200 &&
+        isDeepStrictEqual(adminLocalHindsight.body, localHindsightSettings) &&
+        isDeepStrictEqual(readLocalHindsight.body, localHindsightSettings) &&
+        !JSON.stringify(readLocalHindsight.body).includes("local-hindsight-token") &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [
+          {
+            agentId: "agent-ada",
+            memory: true,
+            memorySource: { app: "hindsight", mcpServerId: hindsightId, bankId: "shared-bank" },
+          },
+        ]),
+      [summary(adminLocalHindsight), summary(readLocalHindsight)],
+    );
+    const externalToolCalls: Array<{ tool: string; args: unknown }> = [];
+    const multiBankConfig = agentMemoryAppConfig("hindsight", "agent-ada", {
+      url: localHindsightUrl,
+      apiKey: "local-hindsight-token",
+    });
+    const singleBankConfig = agentMemoryAppConfig("hindsight", "agent-ada", {
+      url: "http://localhost:8888/mcp/my-bank/",
+    });
+    const runExternalTool = (
+      configs: Array<typeof multiBankConfig>,
+      source: { app: "hindsight"; mcpServerId: string; bankId?: string },
+      tool: string,
+      args: { text?: string; query?: string },
+    ) =>
+      Effect.runPromise(
+        handleExternalMemoryTool({
+          params: {
+            threadId: "thread-1",
+            turnId: "turn-1",
+            callId: "call-1",
+            namespace: "openbot",
+            tool,
+            arguments: args,
+          },
+          agentId: "agent-ada",
+          source,
+          servers: {
+            list: () => configs,
+            signIns: () => [],
+            redact: (value) => value,
+            callTool: (_config, calledTool, calledArgs) => {
+              externalToolCalls.push({ tool: calledTool, args: calledArgs });
+              return Effect.succeed({ result: { content: [{ type: "text", text: "ok" }] } });
+            },
+          },
+          redact: (value) => value,
+        }),
+      );
+    const localRemember = await runExternalTool(
+      [multiBankConfig],
+      { app: "hindsight", mcpServerId: multiBankConfig.id, bankId: "shared-bank" },
+      "remember",
+      { text: "Remember this fact" },
+    );
+    const singleRemember = await runExternalTool(
+      [singleBankConfig],
+      { app: "hindsight", mcpServerId: singleBankConfig.id, bankId: "ignored-bank" },
+      "remember",
+      { text: "Single bank fact" },
+    );
+    const disabledRecall = await runExternalTool(
+      [{ ...multiBankConfig, enabled: false }],
+      { app: "hindsight", mcpServerId: multiBankConfig.id },
+      "search_memories",
+      { query: "fact" },
+    );
+    check(
+      "external memory tools route local Hindsight without OAuth, honor custom bankId, omit bank_id on single-bank URLs, reject invalid URLs, and fail when disabled",
+      localRemember.success &&
+        singleRemember.success &&
+        !disabledRecall.success &&
+        isDeepStrictEqual(externalToolCalls, [
+          { tool: "retain", args: { bank_id: "shared-bank", content: "Remember this fact" } },
+          { tool: "retain", args: { content: "Single bank fact" } },
+        ]) &&
+        !isValidMemoryAppUrl("http://user:pass@localhost:8888/mcp") &&
+        !isValidMemoryAppUrl("http://localhost:8888/mc\np") &&
+        !isValidMemoryAppUrl("http://localhost:8888/mcp#frag") &&
+        isValidMemoryAppUrl("http://localhost:8888/mcp"),
+      [localRemember, singleRemember, disabledRecall, externalToolCalls],
     );
     const adminOff = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
       token: adaToken,
@@ -10363,6 +10577,100 @@ try {
       "the channel routes on a host without channels get 400 channelsUnsupported",
       channel.every((answer) => errorIs(answer, 400, sourceText("error.team.channelsUnsupported"))),
       channel.map(summary),
+    );
+  }
+
+  {
+    const archiveCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, AGENT_MEMORY_ARCHIVE_CAPABILITY];
+    const v10 = { capabilities: archiveCapabilities, protocol: TEAM_PROTOCOL_V10 };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    check(
+      "the host advertises agent-memory-archive-v1 to a protocol 10 peer",
+      list(field(compatibility.body, "capabilities")).includes(AGENT_MEMORY_ARCHIVE_CAPABILITY),
+      summary(compatibility),
+    );
+    const page = await call("POST", AGENT_MEMORY_ARCHIVED_PAGE_ROUTE, {
+      token: adaToken,
+      json: { agentId: "agent-ada", after: null },
+      ...v10,
+    });
+    check(
+      "an admin reads the archived memories of an agent in one page",
+      page.status === 200 &&
+        isDeepStrictEqual(page.body, { memories: [ARCHIVED_ADA_MEMORY], nextCursor: null }),
+      summary(page),
+    );
+    const archive = await call("POST", AGENT_MEMORY_ARCHIVE_ROUTE, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memoryId: "memory-active" },
+      ...v10,
+    });
+    const restore = await call("POST", AGENT_MEMORY_RESTORE_ROUTE, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memoryId: ARCHIVED_ADA_MEMORY.id },
+      ...v10,
+    });
+    check(
+      "an admin archives and restores a memory through the host",
+      archive.status === 200 &&
+        restore.status === 200 &&
+        isDeepStrictEqual(callsOf("archiveMemory"), [[{ agentId: "agent-ada", memoryId: "memory-active" }]]) &&
+        isDeepStrictEqual(callsOf("restoreMemory"), [[{ agentId: "agent-ada", memoryId: ARCHIVED_ADA_MEMORY.id }]]),
+      [summary(archive), summary(restore)],
+    );
+    const unsupported = await call("POST", AGENT_MEMORY_ARCHIVE_ROUTE, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memoryId: "memory-active" },
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const missingAgent = await call("POST", AGENT_MEMORY_ARCHIVED_PAGE_ROUTE, {
+      token: adaToken,
+      json: { agentId: "agent-none", after: null },
+      ...v10,
+    });
+    check(
+      "a peer without the capability is not served, and an unknown agent gets 404",
+      unsupported.status !== 200 &&
+        errorIs(missingAgent, 404, sourceText("error.team.agentNotFound")) &&
+        callsOf("archiveMemory").length === 1,
+      [summary(unsupported), summary(missingAgent)],
+    );
+    const before = accessLevels;
+    accessLevels = { revision: 3, everyone: { "agent-ada": "chat" }, roles: [] };
+    const chatArchive = await call("POST", AGENT_MEMORY_ARCHIVE_ROUTE, {
+      token: bobToken,
+      json: { agentId: "agent-ada", memoryId: "memory-active" },
+      ...v10,
+    });
+    const chatRestore = await call("POST", AGENT_MEMORY_RESTORE_ROUTE, {
+      token: bobToken,
+      json: { agentId: "agent-ada", memoryId: ARCHIVED_ADA_MEMORY.id },
+      ...v10,
+    });
+    accessLevels = { ...before, revision: 4 };
+    check(
+      "with chat on the agent, a member cannot archive or restore a memory",
+      errorIs(chatArchive, 403, sourceText("error.team.agentManageDenied")) &&
+        errorIs(chatRestore, 403, sourceText("error.team.agentManageDenied")) &&
+        callsOf("archiveMemory").length === 1 &&
+        callsOf("restoreMemory").length === 1,
+      [summary(chatArchive), summary(chatRestore)],
+    );
+    const missingArchive = await call("POST", AGENT_MEMORY_ARCHIVE_ROUTE, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memoryId: "memory-missing" },
+      ...v10,
+    });
+    const fullRestore = await call("POST", AGENT_MEMORY_RESTORE_ROUTE, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memoryId: "memory-full" },
+      ...v10,
+    });
+    check(
+      "archive maps missing memories to 404 and restore maps full limits to 409 with the limit message",
+      errorIs(missingArchive, 404, sourceText("error.backend.memoryGone")) &&
+        errorIs(fullRestore, 409, sourceText("error.backend.agentMemoryArchiveFull", { limit: 64 })),
+      [summary(missingArchive), summary(fullRestore)],
     );
   }
 
@@ -17100,6 +17408,39 @@ try {
         field(disabled.body, "retryRule") === "wait",
       [summary(unsupported), summary(enabled), summary(disabled)],
     );
+    const withParallelLimit = { ...withRetries, capabilities: [...pictured, CHANNEL_PARALLEL_LIMIT_CAPABILITY] };
+    const parallelLimit = (limit: number) => ({
+      type: "set-parallel-limit",
+      channelId,
+      limit,
+      operationId: randomUUID(),
+    });
+    const limitUnsupported = await call("POST", CHANNEL_ROUTES.command, { ...use, json: parallelLimit(4) });
+    accessLevels = { revision: 22, everyone: { "agent-ada": "view" }, roles: [] };
+    const limitViewer = await call("POST", CHANNEL_ROUTES.command, {
+      ...withParallelLimit,
+      token: bobToken,
+      json: parallelLimit(4),
+    });
+    accessLevels = { revision: 23, everyone: {}, roles: [] };
+    const limitInvalid = await call("POST", CHANNEL_ROUTES.command, { ...withParallelLimit, json: parallelLimit(9) });
+    const limitSet = await call("POST", CHANNEL_ROUTES.command, { ...withParallelLimit, json: parallelLimit(4) });
+    const limitList = await call("GET", CHANNEL_ROUTES.list, withParallelLimit);
+    const limitLegacyList = await call("GET", CHANNEL_ROUTES.list, use);
+    const limitPage = await call("POST", CHANNEL_ROUTES.read, { ...withParallelLimit, json: { channelId } });
+    check(
+      "Only a peer with channel-parallel-limit-v1 and chat access can set and read the channel's agents at once",
+      limitUnsupported.status === 400 &&
+        limitViewer.status === 403 &&
+        limitInvalid.status === 400 &&
+        limitSet.status === 200 &&
+        field(limitSet.body, "parallelLimit") === 4 &&
+        field(retryChannel(limitList), "parallelLimit") === 4 &&
+        field(limitPage.body, "channel", "parallelLimit") === 4 &&
+        !objectKeys(retryChannel(limitLegacyList)).includes("parallelLimit") &&
+        pictures.store.get(channelId).parallelLimit === 4,
+      [summary(limitUnsupported), summary(limitViewer), summary(limitInvalid), summary(limitSet)],
+    );
     pictures.store.commit("page-tasks", {
       channel: pictures.store.get(channelId),
       messages: [],
@@ -22286,6 +22627,126 @@ try {
   }
 
   {
+    const use = { protocol: TEAM_PROTOCOL_V10, capabilities: [SPREADSHEET_CELLS_CAPABILITY] };
+    const workspaceCell = (row: number, column: number) => ({
+      file: { kind: "workspace", agentId: "agent-ada", path: "workspace-budget.xlsx" },
+      sheet: "Budget",
+      row,
+      column,
+    });
+    const sharedCell = (row: number, column: number) => ({
+      file: { kind: "shared", path: sharedWorkbookName },
+      sheet: "Budget",
+      row,
+      column,
+    });
+    const unsupported = await call("POST", SPREADSHEET_CELLS_ROUTES.read, {
+      token: adaToken,
+      json: workspaceCell(2, 1),
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [],
+    });
+    const localReads = callsOf("resolveLocalWorkspaceFile").length;
+    const ownerRead = await call("POST", SPREADSHEET_CELLS_ROUTES.read, {
+      ...use,
+      token: adaToken,
+      json: workspaceCell(2, 1),
+    });
+    check(
+      "spreadsheet cells: a client with no capability gets 400, and the owner finds the file as the preview does, then checks it with the agent's own folder access",
+      errorIs(unsupported, 400, sourceText("error.team.spreadsheetCellsUnsupported")) &&
+        ownerRead.status === 200 &&
+        field(ownerRead.body, "input") === "=SUM(B1:B2)" &&
+        field(ownerRead.body, "formula") === true &&
+        callsOf("resolveLocalWorkspaceFile").length === localReads + 2 &&
+        isDeepStrictEqual(callsOf("resolveLocalWorkspaceFile").at(-2), ["agent-ada", "workspace-budget.xlsx", false]) &&
+        isDeepStrictEqual(callsOf("resolveLocalWorkspaceFile").at(-1), ["agent-ada", workspaceWorkbookPath, true]),
+      [summary(unsupported), summary(ownerRead), callsOf("resolveLocalWorkspaceFile").slice(-2)],
+    );
+    const memberEdit = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+      ...use,
+      token: bobToken,
+      json: { ...workspaceCell(1, 1), input: "400" },
+    });
+    check(
+      "spreadsheet cells: a member who can chat edits a workspace cell with the workspace limit, and the formula result follows",
+      memberEdit.status === 204 &&
+        isDeepStrictEqual(callsOf("resolveWorkspaceFile").at(-1), ["agent-ada", "workspace-budget.xlsx"]) &&
+        /<v>400<\/v>/u.test(workbookCell(workspaceWorkbookPath, "B2")) &&
+        /<f>SUM\(B1:B2\)<\/f><v>1400<\/v>/u.test(workbookCell(workspaceWorkbookPath, "B3")),
+      [summary(memberEdit), workbookCell(workspaceWorkbookPath, "B2"), workbookCell(workspaceWorkbookPath, "B3")],
+    );
+    accessLevels = { revision: 30, everyone: { "agent-ada": "view" }, roles: [] };
+    const viewRead = await call("POST", SPREADSHEET_CELLS_ROUTES.read, {
+      ...use,
+      token: bobToken,
+      json: workspaceCell(1, 1),
+    });
+    const viewEdit = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+      ...use,
+      token: bobToken,
+      json: { ...workspaceCell(1, 1), input: "999" },
+    });
+    accessLevels = { revision: 31, everyone: {}, roles: [] };
+    check(
+      "spreadsheet cells: a member who can only view the agent reads a cell but gets 403 for an edit, and the file stays the same",
+      viewRead.status === 200 &&
+        field(viewRead.body, "input") === "400" &&
+        errorIs(viewEdit, 403, sourceText("error.team.agentViewOnly")) &&
+        /<v>400<\/v>/u.test(workbookCell(workspaceWorkbookPath, "B2")),
+      [summary(viewRead), summary(viewEdit)],
+    );
+    const sharedPathOnDisk = join(files, sharedWorkbookName);
+    const memberShared = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+      ...use,
+      token: bobToken,
+      json: { ...sharedCell(0, 1), input: "1" },
+    });
+    const ownerShared = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+      ...use,
+      token: adaToken,
+      json: { ...sharedCell(0, 1), input: "2000" },
+    });
+    check(
+      "spreadsheet cells: only an admin edits a Library workbook",
+      errorIs(memberShared, 403, sourceText("error.team.adminRequired")) &&
+        ownerShared.status === 204 &&
+        /<v>2000<\/v>/u.test(workbookCell(sharedPathOnDisk, "B1")) &&
+        /<v>2250<\/v>/u.test(workbookCell(sharedPathOnDisk, "B3")),
+      [summary(memberShared), summary(ownerShared), workbookCell(sharedPathOnDisk, "B1")],
+    );
+    const missingSheet = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+      ...use,
+      token: adaToken,
+      json: { ...workspaceCell(1, 1), sheet: "Gone", input: "1" },
+    });
+    const outsideShared = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+      ...use,
+      token: adaToken,
+      json: { file: { kind: "shared", path: "../outside.xlsx" }, sheet: "Budget", row: 0, column: 0, input: "1" },
+    });
+    const malformed = await call("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+      ...use,
+      token: adaToken,
+      json: { ...workspaceCell(-1, 1), input: "1" },
+    });
+    const hidden = await call("POST", SPREADSHEET_CELLS_ROUTES.read, {
+      ...use,
+      token: adaToken,
+      json: { ...workspaceCell(0, 0), file: { kind: "workspace", agentId: "agent-none", path: "x.xlsx" } },
+    });
+    check(
+      "spreadsheet cells: a missing sheet gets 409, a Library path outside the folder, a bad row and an unknown agent are refused, and the file stays the same",
+      errorIs(missingSheet, 409, sourceText("error.backend.spreadsheetSheetMissing")) &&
+        outsideShared.status >= 400 &&
+        malformed.status === 400 &&
+        errorIs(hidden, 404, sourceText("error.team.agentNotFound")) &&
+        /<v>400<\/v>/u.test(workbookCell(workspaceWorkbookPath, "B2")),
+      [summary(missingSheet), summary(outsideShared), summary(malformed), summary(hidden)],
+    );
+  }
+
+  {
     const importCapabilities = [AGENT_HIDDEN_CAPABILITY, AGENT_IMPORT_CAPABILITY, AGENT_IMPORT_V2_CAPABILITY];
     const asMember = { token: bobToken, capabilities: importCapabilities, protocol: TEAM_PROTOCOL_V9 };
     const exported = zipSync(
@@ -26128,6 +26589,17 @@ try {
         ]),
       [summary(memberUsage), summary(adminUsage)],
     );
+    const filesOnlyUsage = await call("POST", STORAGE_ROUTES.usage, {
+      ...storageUse,
+      token: adaToken,
+      json: { scope: "host", filesOnly: true },
+    });
+    check(
+      "the host gets the files-only flag of a storage usage request",
+      filesOnlyUsage.status === 200 &&
+        isDeepStrictEqual(callsOf("storageUsage").at(-1), [{ scope: "host", filesOnly: true }]),
+      [summary(filesOnlyUsage), JSON.stringify(callsOf("storageUsage").at(-1))],
+    );
     libraryHostFiles.delete("file-gone-1");
     libraryHostFiles.delete("file-loose-1");
 
@@ -27118,22 +27590,47 @@ try {
       pageId: "page-1",
       markdown: "Admin password: sample-value-31804",
     });
+    replaceSecretValueGroup("dashboard-page-e2e", [{ values: ["a1b2"], allowShort: true }]);
+    const savedValueInColour = await tool("agent-ada", {
+      action: "write",
+      pageId: "page-1",
+      html: "<style>\n.badge { color: #fa1b2c; }\n</style>",
+    });
+    replaceSecretValueGroup("dashboard-page-e2e", []);
+    const keyInSpacedJson = await tool("agent-ada", {
+      action: "write",
+      pageId: "page-1",
+      markdown: 'Intro\n```json\n[{ "n": 1, "key": "item-1" }]\n```',
+    });
+    const keyAfterRewrittenNumber = await tool("agent-ada", {
+      action: "write",
+      pageId: "page-1",
+      markdown: 'Prices\n```json\n[{"price": 1.50, "key": "item-1"}]\n```',
+    });
     const afterRefused = dashboardPagesStore.getSnapshot();
     const keptPage = await readPage(bobToken, "page-1");
     const cidPage = await tool("agent-ada", { action: "write", pageId: "page-1", html: keyedItems("cid") });
     const cidRead = await readPage(bobToken, "page-1");
     const restored = await tool("agent-ada", { action: "write", pageId: "page-1", markdown });
     const restoredRead = await readPage(bobToken, "page-1");
-    const maskedRefusal = sourceText("error.backend.dashboardPageMasked");
+    const maskedRefusal = (field: string, line: number, column: number) =>
+      sourceText("error.backend.dashboardPageMasked", { field, line, column });
     check(
-      "a write that the read masking would change is refused with a clear reason and keeps the page, and the same items under another field name keep distinct ids",
+      "a write that the read masking would change is refused with the place of the hidden part and keeps the page, and the same items under another field name keep distinct ids",
       !keyedNew.success &&
-        keyedNew.result.error === maskedRefusal &&
+        keyedNew.result.error === maskedRefusal("html", 1, 38) &&
         !keyedUpdate.success &&
-        keyedUpdate.result.error === maskedRefusal &&
+        keyedUpdate.result.error === maskedRefusal("html", 1, 39) &&
         !labeledSecret.success &&
-        labeledSecret.result.error === maskedRefusal &&
+        labeledSecret.result.error === maskedRefusal("markdown", 1, 17) &&
         !String(labeledSecret.result.error).includes("sample-value-31804") &&
+        !savedValueInColour.success &&
+        savedValueInColour.result.error === maskedRefusal("html", 2, 18) &&
+        !String(savedValueInColour.result.error).includes("a1b2") &&
+        !keyInSpacedJson.success &&
+        keyInSpacedJson.result.error === maskedRefusal("markdown", 3, 20) &&
+        !keyAfterRewrittenNumber.success &&
+        keyAfterRewrittenNumber.result.error === maskedRefusal("markdown", 3, 26) &&
         afterRefused.pages.length === pageCountBeforeKeyed &&
         afterRefused.revision === revisionBeforeKeyed &&
         field(keptPage.body, "page", "markdown") === markdown &&
@@ -27145,6 +27642,9 @@ try {
         keyedNew,
         keyedUpdate,
         labeledSecret,
+        savedValueInColour,
+        keyInSpacedJson,
+        keyAfterRewrittenNumber,
         summary(keptPage),
         cidPage,
         summary(cidRead),

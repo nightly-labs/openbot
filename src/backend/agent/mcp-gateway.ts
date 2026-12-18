@@ -93,6 +93,7 @@ export interface McpGatewayHooks {
   googleAppsStopped?(agentId: string, stop: GoogleAppsStopEvent): void;
   mcpApproval?(agentId: string, prompt: McpApprovalPrompt, signal: AbortSignal): Effect.Effect<McpFormAnswer | null>;
   refreshAllAgentRuntimes(timing: RuntimeRefreshTiming): Effect.Effect<void, McpGatewayFailed>;
+  reloadMcpServers?(): Effect.Effect<void>;
 }
 
 export interface GitHubConnectorSource {
@@ -287,13 +288,20 @@ export class McpGateway {
     return usage.meter(config.url, account, this.#oauth?.signInApp(config.url) === null);
   }
 
-  readonly accountTokens = Effect.fn("McpGateway.accountTokens")(function* (this: McpGateway, url: string) {
+  readonly accountTokens = Effect.fn("McpGateway.accountTokens")(function* (
+    this: McpGateway,
+    url: string,
+    allows: (serverId: string) => boolean,
+  ) {
     const oauth = this.#oauth;
     const server = normalizeResource(url);
     if (!oauth || !server) return [];
     const rows = this.#servers
       .listEnabled()
-      .filter((row) => this.#proxied(row) && normalizeResource(withoutMcpAccountFragment(row.url)) === server);
+      .filter(
+        (row) =>
+          allows(row.id) && this.#proxied(row) && normalizeResource(withoutMcpAccountFragment(row.url)) === server,
+      );
     const tokens: { name: string; token: string }[] = [];
     for (const row of rows) {
       const token = yield* oauth.accessToken(row.url);
@@ -471,6 +479,7 @@ export class McpGateway {
     const tools = [String(outcome.toolCount), ...[...outcome.tools].sort()].join("\u0000");
     const route = saved !== undefined && this.#proxied(saved) ? mcpOAuthProxyRoute(saved.id, saved.url) : null;
     const failedStart = (route !== null && this.#proxy.failedStart(route)) || this.#providerFailedStarts.has(config.id);
+    if (this.#hooks.reloadMcpServers) yield* this.#hooks.reloadMcpServers();
     if (this.#testedTools.get(key) === tools && !failedStart) return;
     this.#reconnect(config.id);
     yield* this.#hooks.refreshAllAgentRuntimes("after-background-work");

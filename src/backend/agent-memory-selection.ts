@@ -8,7 +8,7 @@ export function initializeAgentMemorySelection(db: DatabaseSync, agentId: string
     db
       .prepare(
         `SELECT m.memory_id, m.text, m.origin, s.inclusion, s.user_controlled FROM projection_agent_memories m
-     LEFT JOIN agent_memory_selections s USING(memory_id) WHERE m.agent_id = ?
+     LEFT JOIN agent_memory_selections s USING(memory_id) WHERE m.agent_id = ? AND m.archived_at IS NULL
      ORDER BY CASE m.origin WHEN 'manual' THEN 0 ELSE 1 END, m.updated_at DESC, m.memory_id`,
       )
       .all(agentId),

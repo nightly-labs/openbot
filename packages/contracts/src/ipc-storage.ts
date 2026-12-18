@@ -112,6 +112,7 @@ export interface GetStorageUsageInput {
   conversationId?: string;
   channelId?: string;
   force?: boolean;
+  filesOnly?: boolean;
 }
 
 export interface DeleteStoredFileInput {
@@ -174,6 +175,7 @@ export function parseGetStorageUsageInput(value: unknown): GetStorageUsageInput 
   const input = record(value, "storage request");
   if (!isOneOf(STORAGE_SCOPES, input.scope)) invalid("storage scope");
   if (input.force !== undefined && !isBoolean(input.force)) invalid("storage refresh flag");
+  if (input.filesOnly !== undefined && !isBoolean(input.filesOnly)) invalid("storage files flag");
   const agentId = optionalIdentifier(input.agentId, "storage agent");
   const conversationId = optionalIdentifier(input.conversationId, "storage conversation");
   const channelId = optionalIdentifier(input.channelId, "storage channel");
@@ -186,6 +188,7 @@ export function parseGetStorageUsageInput(value: unknown): GetStorageUsageInput 
     ...(conversationId === undefined ? {} : { conversationId }),
     ...(channelId === undefined ? {} : { channelId }),
     ...(input.force === undefined ? {} : { force: input.force }),
+    ...(input.filesOnly === true ? { filesOnly: true } : {}),
   };
 }
 

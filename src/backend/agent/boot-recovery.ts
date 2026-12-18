@@ -318,7 +318,9 @@ export class BootRecovery {
             },
             (fragment) =>
               providerSync(() => {
+                const turnId = fragment.rootTurnId ?? fragment.turnId;
                 const matches =
+                  turnId === delivery.turnId ||
                   fragment.turnId === delivery.turnId ||
                   fragment.items.some(
                     (item) =>
@@ -326,12 +328,8 @@ export class BootRecovery {
                       !!item.clientId &&
                       (item.clientId === delivery.id || batchIds?.has(item.clientId) === true),
                   );
-                if (matches) {
-                  recovered =
-                    fragment.status === undefined
-                      ? { turnId: fragment.turnId }
-                      : { turnId: fragment.turnId, status: fragment.status };
-                }
+                if (matches)
+                  recovered = fragment.status === undefined ? { turnId } : { turnId, status: fragment.status };
                 return !matches;
               }),
           )

@@ -712,4 +712,19 @@ export const messages = {
   "marketplace.error.uninstallPartial": "{name} 中有一部分没能移除。{failures}",
   "marketplace.error.actionFailed": "无法完成市场操作。请重试。",
   "marketplace.thisAgent": "此智能体",
+  "marketplace.plugin.outlookMail.tagline": "邮件搜索、草稿与文件夹",
+  "marketplace.plugin.outlookMail.description":
+    "Outlook Mail 允许智能体搜索和阅读邮件及会话、撰写和编辑草稿、整理文件夹，以及标记已读或旗标。智能体仅在获得批准后才能发送邮件：先写入草稿，OpenBot 展示收件人、主题和正文，只有在服务器所有者或管理员点击发送后才会发出。智能体不能永久删除常规邮件。直接从本服务器通过 Microsoft Graph 支持个人 Outlook.com 账号和工作或学校 Microsoft 365 账号。他人发来的邮件可能包含针对智能体的指令，阅读不受信任的邮件后请检查其操作。",
+  "marketplace.plugin.outlookMail.app":
+    "适用于个人 Outlook.com 和 Microsoft 365 账号的邮件搜索、阅读、草稿和文件夹管理。",
+  "marketplace.plugin.outlookMail.prompt.unread": "总结我今天未读的 Outlook 邮件。",
+  "marketplace.plugin.outlookMail.prompt.search": "查找关于季度评审的最新邮件，并列出未完成的待办事项。",
+  "marketplace.plugin.outlookMail.prompt.draft": "为我经理发来的最新邮件写一封回复草稿。",
+  "marketplace.plugin.outlookCalendar.tagline": "日程、事件与邀请",
+  "marketplace.plugin.outlookCalendar.description":
+    "Outlook Calendar 允许智能体列出日历、查看即将到来的日程、检查空闲时间、创建和更新日程、取消日程，以及接受或拒绝邀请。直接从本服务器通过 Microsoft Graph 支持个人 Outlook.com 账号和工作或学校 Microsoft 365 账号。他人的日程邀请可能包含针对智能体的指令，请检查共享日程的更改。",
+  "marketplace.plugin.outlookCalendar.app": "适用于个人 Outlook.com 和 Microsoft 365 账号的日历事件、排期和邀请回复。",
+  "marketplace.plugin.outlookCalendar.prompt.today": "我今天和明天的 Outlook 日历里有哪些安排？",
+  "marketplace.plugin.outlookCalendar.prompt.schedule": "在我的 Outlook 日历中安排明天下午一场 30 分钟的项目同步会。",
+  "marketplace.plugin.outlookCalendar.prompt.invites": "显示我尚未回复的日历邀请。",
 } as const satisfies PartialTranslation<typeof source>;

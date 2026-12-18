@@ -33,7 +33,7 @@ import {
   saveLibraryCollapsedRows,
   saveLibraryFavorites,
 } from "./library-rows-storage";
-import { canManageStorage, createServerAgents, createStorageUsage } from "./storage-usage";
+import { canManageStorage, createServerAgents, createStorageUsage, LIBRARY_FILES_INPUT } from "./storage-usage";
 import { escapeClosesViewer } from "./viewer-escape";
 
 const FilePreviewPanel = lazy(() => import("../conversation/FilePreviewPanel"));
@@ -65,7 +65,7 @@ export interface ServerLibraryProps {
 export function ServerLibrary(props: ServerLibraryProps) {
   const { t, errorMessage } = useText();
   const platform = usePlatform();
-  const storage = createStorageUsage(() => ({ serverId: props.serverId, input: { scope: "host" } }), props.calls);
+  const storage = createStorageUsage(() => ({ serverId: props.serverId, input: LIBRARY_FILES_INPUT }), props.calls);
   const agents = createServerAgents(() => props.serverId, props.calls);
   const remoteChatContent = useRemoteChatContent();
   const [viewing, setViewing] = createSignal<Viewing | null>(null);

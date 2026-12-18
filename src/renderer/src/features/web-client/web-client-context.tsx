@@ -126,6 +126,7 @@ import { noteLicenseReminderSend } from "../settings/license-reminder";
 import { createSidebarPreferences } from "../sidebar/sidebar-preferences";
 import { defaultSidebarLayout } from "../sidebar/sidebar-sections";
 import { createHostRestartToasts, type HostRestartView } from "../updates/host-restart-toast";
+import { forgetUsageReports, keepUsageReports } from "../usage/usage-report-cache";
 import { deleteCachedWorkflows, keepCachedWorkflows } from "../workflows/workflow-cache";
 import type { WebAccountLive, WebAccountLiveFactory } from "./web-account-live";
 import {
@@ -1206,6 +1207,10 @@ export function createWebWorkspace(
           props.accountId,
           hosts.map((host) => host.hostId),
         );
+        keepUsageReports(
+          props.accountId,
+          hosts.map((host) => host.hostId),
+        );
         const earlyHostId = cachedHost?.hostId ?? null;
         const activeGeneration =
           refreshHostId === hostId && (refreshGeneration === generation || refreshHostId === earlyHostId);
@@ -1376,6 +1381,7 @@ export function createWebWorkspace(
       void deleteSavedServerPictures(props.accountId, hostId);
       deleteCachedWorkflows(hostId);
       forgetLoadedSchedules(hostId);
+      forgetUsageReports(hostId);
     }
     generation += 1;
     restartCapable = false;

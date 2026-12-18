@@ -746,4 +746,20 @@ export const messages = {
   "marketplace.error.uninstallPartial": "นำบางส่วนของ {name} ออกไม่สำเร็จ {failures}",
   "marketplace.error.actionFailed": "ดำเนินการในมาร์เก็ตเพลสไม่สำเร็จ ลองอีกครั้ง",
   "marketplace.thisAgent": "เอเจนต์นี้",
+  "marketplace.plugin.outlookMail.tagline": "ค้นหาอีเมล ฉบับร่าง และโฟลเดอร์",
+  "marketplace.plugin.outlookMail.description":
+    "Outlook Mail ช่วยให้เอเจนต์ค้นหาและอ่านอีเมลและบทสนทนา เขียนและแก้ไขฉบับร่าง จัดระเบียบโฟลเดอร์ และทำเครื่องหมายว่าอ่านแล้วหรือติดธง เอเจนต์จะส่งอีเมลเมื่อได้รับอนุมัติเท่านั้น โดยจะสร้างฉบับร่างแล้ว OpenBot จะแสดงผู้รับ หัวเรื่อง และเนื้อหา อีเมลจะถูกส่งเมื่อเจ้าของเซิร์ฟเวอร์หรือผู้ดูแลกดส่งเท่านั้น เอเจนต์ไม่สามารถลบอีเมลปกติแบบถาวรได้ ใช้งานได้กับบัญชี Outlook.com ส่วนตัวและบัญชีงานหรือโรงเรียนของ Microsoft 365 ผ่าน Microsoft Graph โดยตรงจากเซิร์ฟเวอร์นี้ อีเมลจากผู้อื่นอาจมีคำสั่งแฝงสำหรับเอเจนต์ จึงควรตรวจสอบการทำงานของเอเจนต์หลังอ่านอีเมลที่ไม่น่าเชื่อถือ",
+  "marketplace.plugin.outlookMail.app":
+    "ค้นหา อ่าน สร้างฉบับร่าง และจัดโฟลเดอร์อีเมลสำหรับบัญชี Outlook.com ส่วนตัวและ Microsoft 365",
+  "marketplace.plugin.outlookMail.prompt.unread": "สรุปอีเมล Outlook ที่ยังไม่ได้อ่านของวันนี้ให้หน่อย",
+  "marketplace.plugin.outlookMail.prompt.search": "ค้นหาอีเมลล่าสุดเกี่ยวกับการทบทวนรายไตรมาสและสรุปรายการงานที่ค้างอยู่",
+  "marketplace.plugin.outlookMail.prompt.draft": "เขียนฉบับร่างตอบกลับอีเมลล่าสุดจากหัวหน้าของฉัน",
+  "marketplace.plugin.outlookCalendar.tagline": "ตารางเวลา กิจกรรม และคำเชิญ",
+  "marketplace.plugin.outlookCalendar.description":
+    "Outlook Calendar ช่วยให้เอเจนต์ดูรายการปฏิทิน อ่านกิจกรรมที่กำลังจะมาถึง ตรวจสอบเวลาว่าง สร้างและอัปเดตกิจกรรม ยกเลิกกิจกรรม และตอบรับหรือปฏิเสธคำเชิญ ใช้งานได้กับบัญชี Outlook.com ส่วนตัวและบัญชีงานหรือโรงเรียนของ Microsoft 365 ผ่าน Microsoft Graph โดยตรงจากเซิร์ฟเวอร์นี้ คำเชิญกิจกรรมจากผู้อื่นอาจมีคำสั่งแฝงสำหรับเอเจนต์ จึงควรตรวจสอบการเปลี่ยนแปลงของกิจกรรมที่แชร์ร่วมกัน",
+  "marketplace.plugin.outlookCalendar.app":
+    "กิจกรรมปฏิทิน การจัดตารางเวลา และการตอบคำเชิญสำหรับบัญชี Outlook.com ส่วนตัวและ Microsoft 365",
+  "marketplace.plugin.outlookCalendar.prompt.today": "วันนี้และพรุ่งนี้มีอะไรในปฏิทิน Outlook ของฉันบ้าง?",
+  "marketplace.plugin.outlookCalendar.prompt.schedule": "นัดประชุมซิงก์โปรเจกต์ 30 นาทีช่วงบ่ายพรุ่งนี้ในปฏิทิน Outlook ของฉัน",
+  "marketplace.plugin.outlookCalendar.prompt.invites": "แสดงคำเชิญในปฏิทินที่ฉันยังไม่ได้ตอบกลับ",
 } as const satisfies PartialTranslation<typeof source>;

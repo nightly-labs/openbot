@@ -12,6 +12,7 @@ type MemorySourceCalls = Pick<
   | "getAgentMemorySource"
   | "updateAgentMemorySource"
   | "signInMcpServer"
+  | "testMcpServer"
   | "saveMcpServer"
   | "onScopedEvent"
   | "mcpSignInRelay"
@@ -60,13 +61,17 @@ export function memorySourceChanges(agentId: string, listener: () => void) {
   return (agents: readonly ClientAgentSummary[]) => {
     const agent = agents.find((row) => row.id === agentId);
     if (!agent) return;
-    const choice = `${agentMemoryChoice(agent)}:${agent.memorySource?.mcpServerId ?? ""}`;
+    const choice = `${agentMemoryChoice(agent)}:${agent.memorySource?.mcpServerId ?? ""}:${agent.memorySource?.bankId ?? ""}`;
     if (seen !== undefined && seen !== choice) listener();
     seen = choice;
   };
 }
 
-export function desktopMemorySourceApi(calls: MemorySourceCalls, serverId: string | undefined): AgentMemorySourceApi {
+export function desktopMemorySourceApi(
+  calls: MemorySourceCalls,
+  serverId: string | undefined,
+  selfHosted = false,
+): AgentMemorySourceApi {
   const mcpServerId = serverId ?? LOCAL_SERVER_ID;
   return {
     read: (agentId) => calls.getAgentMemorySource(agentId, serverId),
@@ -85,6 +90,22 @@ export function desktopMemorySourceApi(calls: MemorySourceCalls, serverId: strin
       await calls.saveMcpServer({ config }, mcpServerId);
       return config.id;
     },
+    ...(selfHosted
+      ? {
+          connectSelfHosted: async (app, agentId, connection) => {
+            const config = agentMemoryAppConfig(app, agentId, {
+              url: connection.url,
+              apiKey: connection.apiKey,
+            });
+            if (connection.keepApiKey) return config.id;
+            const result = await calls.testMcpServer({ config }, mcpServerId);
+            if (connection.isCancelled?.()) return config.id;
+            if (result.error) throw new Error(result.error);
+            await calls.saveMcpServer({ config }, mcpServerId);
+            return config.id;
+          },
+        }
+      : {}),
     cancelSignIn: (app, agentId) => {
       const { url } = agentMemoryAppConfig(app, agentId);
       void calls.cancelMcpSignIn({ url }, mcpServerId).catch(() => undefined);

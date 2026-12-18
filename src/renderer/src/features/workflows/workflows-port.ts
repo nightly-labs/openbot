@@ -417,7 +417,10 @@ export function desktopWorkflowHost(serverId: string, server: () => ServerSummar
     },
     async pictures() {
       if (!mediaSupported() || !(local() || serverSupportsCapability(server(), STORAGE_CAPABILITY))) return [];
-      return libraryPictures(await window.openbot.storage.getUsage({ scope: "host" }, serverId), clipsSupported());
+      return libraryPictures(
+        await window.openbot.storage.getUsage({ scope: "host", filesOnly: true }, serverId),
+        clipsSupported(),
+      );
     },
     async uploadPicture(file) {
       const mimeType = checkPicture(file, ATTACHMENT_LIMITS.fileBytes, clipsSupported());

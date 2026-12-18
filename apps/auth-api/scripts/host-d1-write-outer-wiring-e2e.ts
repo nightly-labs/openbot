@@ -27,10 +27,8 @@ const MACHINE_TOKEN = "outer-wiring-machine-token";
 const SESSION_TOKEN = "outer-wiring-session-token";
 const WEBHOOK_URL = "https://signal.test/internal/auth-events";
 const HOST_TABLE_PATTERN =
-  /\b(remote_hosts|remote_memberships|remote_sessions|company_sign_in_connections|company_sign_in_domains|company_sign_in_users|hosted_servers|custom_server_offers|host_auth_events|host_account_revoke_sweep)\b/u;
+  /\b(remote_hosts|remote_memberships|remote_invites|remote_sessions|mobile_connect_links|company_sign_in_connections|company_sign_in_domains|company_sign_in_users|hosted_servers|custom_server_offers|host_auth_events|host_account_revoke_sweep)\b/u;
 const DUE_PROBE = /^host session first-unconstrained: SELECT 1 FROM host_auth_events WHERE next_attempt_at <= \? /u;
-const MAIN_COPY_PRUNE =
-  /^main primary: DELETE FROM remote_sessions WHERE rowid IN \(SELECT rowid FROM remote_sessions WHERE /u;
 
 const Part = Schema.Struct({
   checks: Schema.Array(
@@ -227,6 +225,9 @@ function recordedD1(database: DatabaseSync, label: string): D1Database {
 }
 
 const DB = recordedD1(main, "main");
+if (GATE_ON) {
+  host.prepare("UPDATE host_d1_state SET truth = 'host', reverse = 1, synced_at = ? WHERE id = 1").run(NOW);
+}
 const HOST_DB = recordedD1(host, "host");
 const scheduled: Promise<unknown>[] = [];
 const webhooks: string[] = [];
@@ -671,16 +672,14 @@ if (!GATE_ON) {
   for (const [name, table] of hostOnly) {
     const entries = flowLogs[name] ?? [];
     const onHost = hostTableStatements(entries, "host").filter((entry) => table.test(entry));
-    const mainEntries = hostTableStatements(entries, "main");
-    const mainCopyPrune = mainEntries.filter((entry) => MAIN_COPY_PRUNE.test(entry));
-    const onMain = mainEntries.filter((entry) => !MAIN_COPY_PRUNE.test(entry));
+    const onMain = hostTableStatements(entries, "main");
     const offPrimary = hostTableStatements(entries, "host").filter(
       (entry) => !entry.startsWith("host primary") && !DUE_PROBE.test(entry),
     );
     check(
       `${name}: the host rows come from the HOST_DB primary, and the main D1 gets no host table statement`,
       onHost.length > 0 && onMain.length === 0 && offPrimary.length === 0,
-      { onHost, onMain, offPrimary, mainCopyPrune },
+      { onHost, onMain, offPrimary },
     );
   }
   const signalCron = flowLogs["signal cron"] ?? [];

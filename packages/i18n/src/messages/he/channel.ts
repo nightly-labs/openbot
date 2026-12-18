@@ -3,6 +3,8 @@ import type { messages as source } from "../en/channel";
 
 export const messages = {
   "channel.retry.backupModel": "מודל גיבוי",
+  "channel.parallel.label": "סוכנים בו-זמנית",
+  "channel.parallel.default": "{count} (ברירת מחדל)",
   "channel.retry.when": "אין תשובה מהסוכן",
   "channel.retry.wait": "להמתין לי",
   "channel.retry.backup": "לנסות שוב ואז להשתמש במודל גיבוי",

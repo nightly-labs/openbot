@@ -96,6 +96,13 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     about: "The background picture or pattern of chats.",
     words: "wallpaper pattern image",
   },
+  "appearance.chat-backdrop": {
+    title: "Backdrop",
+    place: `On a computer: ${APP} > Appearance > Backdrop. On the phone app: Settings > Appearance > the Backdrop tab.`,
+    about:
+      "A scene, picture, GIF, video or agent page behind the whole window, only on the device where it is set. None removes it. The Undo button of an agent's new backdrop shows only for a few seconds; after that, the user selects None or another backdrop here.",
+    words: "scene scenes behind window animated video gif",
+  },
   "appearance.logo-color": {
     title: "Logo color",
     place: `${APP} > Appearance`,
@@ -457,6 +464,7 @@ const PHONE_SERVERS = "On the phone app: in Servers, touch and hold the server";
 export type ServerPlace = Omit<SettingLinkEntry, "words">;
 
 interface ServerPlaceEntry extends SettingLinkEntry {
+  matchesQuery?: (query: readonly string[]) => boolean;
   foundWithoutServerWord?: readonly string[];
   answersProviderAccountQuestion?: true;
 }
@@ -526,6 +534,20 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
       "Only the owner or an admin. The saved logins, cards, contact info and API keys that agents use, also the keys that an agent saved with save_api_key. A Marketplace app does not read the Vault: to use a saved key in an app, copy it here, then open Marketplace, open the app, and paste it where the app asks for its key (Change key when the app is connected). A member asks the owner.",
     words: "vault api key keys token tokens secret secrets password passwords credential credentials",
     foundWithoutServerWord: ["vault", "api", "key", "keys", "token", "secret", "credential", "password"],
+  },
+  {
+    title: "MCP access",
+    place: `On a computer: ${SERVER_SETTINGS} > MCP access. On the phone app: Server settings > MCP access. For an external app, select New connection. For another OpenBot server, look for Server links (Linked servers on the phone).`,
+    about:
+      "Only the owner or an admin can let an external app send tasks to OpenBot agents and read their replies. Choose only the agents and permissions the app needs. For an app on another computer, first set up a public HTTPS address on the server, then select Use the public HTTPS address for this key. Create the connection and copy the URL and API key into the app. The key is shown only once. To let OpenBot use an external app instead, go to Marketplace > Apps.",
+    words: "incoming inbound connection endpoint external app apps api key keys scopes https origin link",
+    matchesQuery: (query) =>
+      (query.includes("mcp") && !query.includes("marketplace")) ||
+      (query.includes("api") && query.includes("access")) ||
+      ((query.includes("server") || query.includes("servers")) &&
+        query.some((term) => ["link", "links", "linked", "linking"].includes(term))) ||
+      (query.some((term) => hits(term, ["incoming", "inbound", "external"])) &&
+        query.some((term) => hits(term, ["connection", "endpoint", "app", "apps"]))),
   },
   {
     title: "Use my Claude Code setup",
@@ -624,13 +646,15 @@ export function searchServerPlaces(query: string, limit = 2): ServerPlace[] {
   const queryTerms = terms(query);
   const asksAboutProviderAccount =
     queryTerms.some((term) => hits(term, ACCOUNT_WORDS)) && queryTerms.some((term) => PROVIDER_WORDS.includes(term));
-  const places = queryTerms.some((term) => hits(term, SERVER_TERMS))
-    ? SERVER_PLACES
-    : SERVER_PLACES.filter(
-        ({ foundWithoutServerWord, answersProviderAccountQuestion }) =>
-          (foundWithoutServerWord && queryTerms.some((term) => hits(term, foundWithoutServerWord))) ||
-          (answersProviderAccountQuestion && asksAboutProviderAccount),
-      );
+  const mentionsServer = queryTerms.some((term) => hits(term, SERVER_TERMS));
+  const places = SERVER_PLACES.filter(({ matchesQuery, foundWithoutServerWord, answersProviderAccountQuestion }) => {
+    if (matchesQuery) return matchesQuery(queryTerms);
+    return (
+      mentionsServer ||
+      (foundWithoutServerWord && queryTerms.some((term) => hits(term, foundWithoutServerWord))) ||
+      (answersProviderAccountQuestion && asksAboutProviderAccount)
+    );
+  });
   if (places.length === 0) return [];
   const scored = queryTerms.filter((term) => !hits(term, SERVER_TERMS));
   return rank(places, (entry) => entry, scored, limit, false).map(({ title, place, about }) => ({

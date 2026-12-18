@@ -992,7 +992,11 @@ export function vaultPromptResult(
 ): DynamicToolResult {
   const value = saved
     ? { status: "saved", blockId, id: saved.id, kind: saved.kind, name: saved.name }
-    : { status: "skipped", blockId };
+    : {
+        status: "skipped",
+        blockId,
+        next: "The user closed the form. Tell them in one sentence that nothing was saved. Do not call request_vault_item for this item again unless the user asks.",
+      };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
 

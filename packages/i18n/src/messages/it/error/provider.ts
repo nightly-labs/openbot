@@ -361,6 +361,8 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} ha terminato il turno senza risposta. Nel canale, fai clic su Continua per eseguire di nuovo l'attività, o su Riassegna per darla a un altro membro.",
   "error.provider.acpProcessStopped": "{provider} si è fermato prima di rispondere. Invia di nuovo il messaggio.",
+  "error.provider.acpProcessStoppedWithOutput":
+    "{provider} si è fermato prima di rispondere. Invia di nuovo il messaggio. Ha scritto: {detail}",
   "error.provider.lowMemoryStopped":
     "{provider} si è fermato mentre questo server aveva poca memoria. Fai lavorare meno agenti contemporaneamente, poi invia di nuovo il messaggio.",
   "error.provider.lowMemoryStoppedHosted":

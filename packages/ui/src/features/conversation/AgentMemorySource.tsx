@@ -4,23 +4,34 @@ import {
   type AgentMemoryApp,
   type AgentMemoryChoice,
   type AgentMemorySourceSettings,
+  agentMemoryAppSupportsSelfHosted,
+  agentMemoryServerHostLabel,
+  HINDSIGHT_LOCAL_DEFAULT_URL,
+  hindsightSingleBankUrl,
   isAgentMemoryApp,
+  isAgentMemoryBankId,
+  isValidMemoryAppUrl,
   type UpdateAgentMemorySourceInput,
 } from "@openbot/contracts/ipc";
 import {
   Brain,
   Button,
+  Checkbox,
   ConfirmDialog,
+  Field,
+  Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Server,
+  SlidingTabs,
   Text,
   UserRound,
 } from "@openbot/ui";
 import { SettingsLinkRow } from "@openbot/ui/components/SettingsPanel";
-import { createEffect, createSignal, createStore, Show } from "solid-js";
+import { createEffect, createSignal, createStore, createUniqueId, Show } from "solid-js";
 import { useText } from "../../text";
 import {
   McpSignInPageNote,
@@ -36,6 +47,13 @@ export interface AgentMemorySourceRelay {
   cancel(): void;
 }
 
+export interface SelfHostedMemorySourceConnection {
+  url: string;
+  apiKey?: string;
+  keepApiKey?: boolean;
+  isCancelled?: () => boolean;
+}
+
 export interface AgentMemorySourceApi {
   read(agentId: string): Promise<AgentMemorySourceSettings>;
   update(input: UpdateAgentMemorySourceInput): Promise<AgentMemorySourceSettings>;
@@ -44,9 +62,14 @@ export interface AgentMemorySourceApi {
     agentId: string,
     onRelay?: (relay: AgentMemorySourceRelay | null) => void,
   ): Promise<string>;
+  connectSelfHosted?:
+    | ((app: AgentMemoryApp, agentId: string, connection: SelfHostedMemorySourceConnection) => Promise<string>)
+    | undefined;
   cancelSignIn?(app: AgentMemoryApp, agentId: string): void;
   subscribe?(agentId: string, listener: () => void): () => void;
 }
+
+type MemoryConnectionMode = "cloud" | "local";
 
 class SignInAbandoned extends Error {}
 
@@ -55,6 +78,11 @@ interface MemorySourceState {
   busy: boolean;
   error: string | null;
   signingIn: AgentMemoryApp | null;
+  mode: MemoryConnectionMode;
+  serverUrl: string;
+  apiKey: string;
+  removeApiKey: boolean;
+  bankId: string;
 }
 
 export function AgentMemorySourceRows(props: {
@@ -64,7 +92,18 @@ export function AgentMemorySourceRows(props: {
   api: AgentMemorySourceApi;
 }) {
   const { t, errorMessage } = useText();
-  const [state, setState] = createStore<MemorySourceState>({ data: null, busy: false, error: null, signingIn: null });
+  const removeKeyId = createUniqueId();
+  const [state, setState] = createStore<MemorySourceState>({
+    data: null,
+    busy: false,
+    error: null,
+    signingIn: null,
+    mode: "cloud",
+    serverUrl: HINDSIGHT_LOCAL_DEFAULT_URL,
+    apiKey: "",
+    removeApiKey: false,
+    bankId: "",
+  });
   const [relay, setRelay] = createSignal<AgentMemorySourceRelay | null>(null);
   let generation = 0;
   let request = 0;
@@ -86,7 +125,17 @@ export function AgentMemorySourceRows(props: {
     ([agentId, api]) => {
       const current = ++generation;
       stopRelay();
-      setState(() => ({ data: null, busy: false, error: null, signingIn: null }));
+      setState(() => ({
+        data: null,
+        busy: false,
+        error: null,
+        signingIn: null,
+        mode: "cloud",
+        serverUrl: HINDSIGHT_LOCAL_DEFAULT_URL,
+        apiKey: "",
+        removeApiKey: false,
+        bankId: "",
+      }));
       const read = async () => {
         const latest = ++request;
         try {
@@ -117,6 +166,21 @@ export function AgentMemorySourceRows(props: {
       : choice === "off"
         ? t("agentSettings.memorySource.off")
         : t("agentSettings.memorySource.openbot");
+  const supportsLocal = (target: AgentMemoryApp | null) =>
+    target !== null && agentMemoryAppSupportsSelfHosted(target) && props.api.connectSelfHosted !== undefined;
+  function openConnectDialog(target: AgentMemoryApp) {
+    const current = state.data?.memory === target ? state.data.account : null;
+    const local = supportsLocal(target) && current?.selfHosted === true;
+    setState((s) => {
+      s.signingIn = target;
+      s.mode = local ? "local" : "cloud";
+      s.serverUrl = local && current?.url ? current.url : HINDSIGHT_LOCAL_DEFAULT_URL;
+      s.apiKey = "";
+      s.removeApiKey = false;
+      s.bankId = local ? (current?.bankId ?? "") : "";
+      s.error = null;
+    });
+  }
   async function save(
     run: (api: AgentMemorySourceApi, agentId: string) => Promise<AgentMemorySourceSettings>,
     abandoned?: () => boolean,
@@ -150,17 +214,66 @@ export function AgentMemorySourceRows(props: {
   function choose(next: AgentMemoryChoice) {
     if (state.busy || next === state.data?.memory) return;
     if (isAgentMemoryApp(next)) {
-      setState((s) => {
-        s.signingIn = next;
-        s.error = null;
-      });
+      openConnectDialog(next);
       return;
     }
     void save((api, agentId) => api.update({ agentId, memory: next }));
   }
+  async function confirmLocal(app: AgentMemoryApp) {
+    const connect = props.api.connectSelfHosted;
+    if (!connect) return;
+    const url = state.serverUrl.trim();
+    if (!isValidMemoryAppUrl(url)) {
+      setState((s) => {
+        s.error = t("agentSettings.memorySource.urlInvalid");
+      });
+      return;
+    }
+    const singleBank = hindsightSingleBankUrl(url);
+    const bankId = singleBank ? "" : state.bankId.trim();
+    if (bankId && !isAgentMemoryBankId(bankId)) {
+      setState((s) => {
+        s.error = t("agentSettings.memorySource.bankInvalid");
+      });
+      return;
+    }
+    const apiKey = state.apiKey.trim();
+    const existing = state.data?.memory === app ? state.data.account : null;
+    const keepApiKey = Boolean(
+      existing?.selfHosted && existing.signedIn && existing.url === url && !apiKey && !state.removeApiKey,
+    );
+    const attempt = ++signInAttempt;
+    const current = () => attempt === signInAttempt;
+    const saved = await save(
+      async (api, agentId) => {
+        const mcpServerId = await connect(app, agentId, {
+          url,
+          ...(apiKey ? { apiKey } : {}),
+          ...(keepApiKey ? { keepApiKey: true } : {}),
+          isCancelled: () => !current(),
+        });
+        if (!current()) throw new SignInAbandoned();
+        return api.update({
+          agentId,
+          memory: app,
+          mcpServerId,
+          ...(bankId ? { bankId } : {}),
+        });
+      },
+      () => !current(),
+    );
+    if (saved && current())
+      setState((s) => {
+        s.signingIn = null;
+      });
+  }
   async function signIn() {
     const app = state.signingIn;
     if (!app) return;
+    if (state.mode === "local" && supportsLocal(app)) {
+      await confirmLocal(app);
+      return;
+    }
     const attempt = ++signInAttempt;
     const current = () => attempt === signInAttempt;
     const onRelay = (next: AgentMemorySourceRelay | null) => {
@@ -184,14 +297,22 @@ export function AgentMemorySourceRows(props: {
     const relayed = waiting !== null;
     stopRelay();
     signInAttempt++;
-    if (app && state.busy && !relayed) props.api.cancelSignIn?.(app, props.agentId);
+    if (app && state.mode === "cloud" && state.busy && !relayed) props.api.cancelSignIn?.(app, props.agentId);
     setState((s) => {
       s.signingIn = null;
       s.error = null;
     });
   }
   const signInName = () => AGENT_MEMORY_APP_NAMES[state.signingIn ?? "hindsight"];
+  const localMode = () => state.mode === "local" && supportsLocal(state.signingIn);
+  const signInTitle = () =>
+    t(localMode() ? "agentSettings.memorySource.localTitle" : "agentSettings.memorySource.signInTitle", {
+      name: signInName(),
+      agent: props.agentName,
+    });
   const signInDescription = () => {
+    if (localMode())
+      return t("agentSettings.memorySource.localDescription", { name: signInName(), agent: props.agentName });
     const waitingPage = relay()?.page;
     return waitingPage
       ? t(relayDescriptionKey(waitingPage), { page: waitingPage.authorizeHost, host: props.hostName ?? "" })
@@ -202,6 +323,38 @@ export function AgentMemorySourceRows(props: {
     const memory = state.data?.memory;
     return memory && isAgentMemoryApp(memory) ? memory : null;
   };
+  const savedKeyMatchesUrl = () => {
+    const current = state.data?.memory === state.signingIn ? state.data?.account : null;
+    return Boolean(
+      current?.selfHosted && current.signedIn && current.hasApiKey && current.url === state.serverUrl.trim(),
+    );
+  };
+  const secondRowValue = () => {
+    const current = account();
+    if (current?.selfHosted) {
+      if (!current.signedIn) return t("agentSettings.memorySource.connect");
+      return agentMemoryServerHostLabel(current.url) ?? t("agentSettings.memorySource.connected");
+    }
+    return current?.signedIn ? t("agentSettings.memorySource.signedIn") : t("agentSettings.memorySource.signIn");
+  };
+  const secondRowIcon = () =>
+    account()?.selfHosted ? <Server aria-hidden="true" /> : <UserRound aria-hidden="true" />;
+  const secondRowLabel = (current: AgentMemoryApp) =>
+    t(account()?.selfHosted ? "agentSettings.memorySource.server" : "agentSettings.memorySource.account", {
+      name: AGENT_MEMORY_APP_NAMES[current],
+    });
+  const confirmLabel = () =>
+    t(localMode() ? "agentSettings.memorySource.connect" : "agentSettings.memorySource.signIn");
+  const pendingLabel = () =>
+    t(localMode() ? "agentSettings.memorySource.connecting" : "agentSettings.memorySource.signingIn");
+  const initialFocus = () => (localMode() ? ("field" as const) : ("confirm" as const));
+  const signInError = () => (state.signingIn !== null ? (state.error ?? undefined) : undefined);
+  const apiKeyPlaceholder = () =>
+    t(
+      savedKeyMatchesUrl() && !state.removeApiKey
+        ? "agentSettings.memorySource.apiKeySavedPlaceholder"
+        : "agentSettings.memorySource.apiKeyPlaceholder",
+    );
   return (
     <>
       <Select<AgentMemoryChoice>
@@ -230,17 +383,10 @@ export function AgentMemorySourceRows(props: {
       <Show when={app()}>
         {(current) => (
           <SettingsLinkRow
-            icon={<UserRound aria-hidden="true" />}
-            label={t("agentSettings.memorySource.account", { name: AGENT_MEMORY_APP_NAMES[current()] })}
-            value={
-              account()?.signedIn ? t("agentSettings.memorySource.signedIn") : t("agentSettings.memorySource.signIn")
-            }
-            onClick={() =>
-              setState((s) => {
-                s.signingIn = current();
-                s.error = null;
-              })
-            }
+            icon={secondRowIcon()}
+            label={secondRowLabel(current())}
+            value={secondRowValue()}
+            onClick={() => openConnectDialog(current())}
           />
         )}
       </Show>
@@ -266,16 +412,108 @@ export function AgentMemorySourceRows(props: {
       <ConfirmDialog
         open={state.signingIn !== null}
         tone="default"
-        title={t("agentSettings.memorySource.signInTitle", { name: signInName(), agent: props.agentName })}
+        title={signInTitle()}
         description={signInDescription()}
-        confirmLabel={t("agentSettings.memorySource.signIn")}
-        pendingLabel={t("agentSettings.memorySource.signingIn")}
+        confirmLabel={confirmLabel()}
+        pendingLabel={pendingLabel()}
+        initialFocus={initialFocus()}
         dismissWhilePending
-        error={state.signingIn !== null ? (state.error ?? undefined) : undefined}
+        error={signInError()}
         onCancel={cancelSignIn}
         onConfirm={signIn}
       >
-        <Show when={relay()} keyed>
+        <Show when={supportsLocal(state.signingIn) && relay() === null}>
+          <SlidingTabs.Root
+            value={state.mode}
+            onChange={(next) => {
+              if (state.busy || (next !== "cloud" && next !== "local")) return;
+              setState((s) => {
+                s.mode = next;
+                s.error = null;
+              });
+            }}
+          >
+            <SlidingTabs.List class="agent-memory-source-mode-tabs">
+              <SlidingTabs.Trigger value="cloud" disabled={state.busy}>
+                {t("agentSettings.memorySource.cloud")}
+              </SlidingTabs.Trigger>
+              <SlidingTabs.Trigger value="local" disabled={state.busy}>
+                {t("agentSettings.memorySource.localServer")}
+              </SlidingTabs.Trigger>
+            </SlidingTabs.List>
+          </SlidingTabs.Root>
+        </Show>
+        <Show when={localMode()}>
+          <div class="agent-memory-source-dialog-fields">
+            <Field label={t("agentSettings.memorySource.serverAddress")} required>
+              <Input
+                type="url"
+                value={state.serverUrl}
+                placeholder={HINDSIGHT_LOCAL_DEFAULT_URL}
+                autocomplete="off"
+                spellcheck={false}
+                disabled={state.busy}
+                onValueChange={(value) =>
+                  setState((s) => {
+                    s.serverUrl = value;
+                    s.removeApiKey = false;
+                    s.error = null;
+                  })
+                }
+              />
+            </Field>
+            <Field label={t("agentSettings.memorySource.apiKey")}>
+              <Input
+                type="password"
+                value={state.apiKey}
+                placeholder={apiKeyPlaceholder()}
+                autocomplete="off"
+                spellcheck={false}
+                disabled={state.busy}
+                onValueChange={(value) =>
+                  setState((s) => {
+                    s.apiKey = value;
+                    if (value.trim()) s.removeApiKey = false;
+                    s.error = null;
+                  })
+                }
+              />
+            </Field>
+            <Show when={savedKeyMatchesUrl() && !state.apiKey.trim()}>
+              <label for={removeKeyId} class="agent-memory-source-remove-key">
+                <Checkbox
+                  id={removeKeyId}
+                  checked={state.removeApiKey}
+                  disabled={state.busy}
+                  onChange={(event) =>
+                    setState((s) => {
+                      s.removeApiKey = event.currentTarget.checked;
+                    })
+                  }
+                />
+                <span>{t("agentSettings.memorySource.removeApiKey")}</span>
+              </label>
+            </Show>
+            <Show when={!hindsightSingleBankUrl(state.serverUrl)}>
+              <Field label={t("agentSettings.memorySource.bank")}>
+                <Input
+                  value={state.bankId}
+                  placeholder={t("agentSettings.memorySource.bankPlaceholder")}
+                  autocomplete="off"
+                  spellcheck={false}
+                  disabled={state.busy}
+                  onValueChange={(value) =>
+                    setState((s) => {
+                      s.bankId = value;
+                      s.error = null;
+                    })
+                  }
+                />
+              </Field>
+            </Show>
+          </div>
+        </Show>
+        <Show when={!localMode() && relay()} keyed>
           {(waitingRelay) => (
             <>
               <McpSignInRelayControls

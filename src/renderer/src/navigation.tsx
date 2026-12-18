@@ -1,3 +1,4 @@
+import { createVisibleMessageSearch } from "@openbot/team-client/conversation-visibility";
 import type { GlobalSearchPage } from "@openbot/ui/components/GlobalSearch";
 import type { AgentMessage } from "@openbot/ui/data";
 import { DRAFT_THREAD_ID, MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
@@ -113,6 +114,7 @@ const Navigation = createSimpleContext({
       await openDirectConversation(memberId);
     }
 
+    const searchVisibleGlobalMessages = createVisibleMessageSearch();
     const searchHitThreads = new Map<string, string>();
     const searchHitKey = (agentId: string, messageId: string) => `${agentId}\n${messageId}`;
 
@@ -122,12 +124,16 @@ const Navigation = createSimpleContext({
     ): Promise<GlobalSearchPage<{ agentId: string; message: AgentMessage }>> {
       const analytics = desktopAnalytics.scope();
       try {
-        const page = await appPort().agent.searchConversationMessages({
-          query,
-          ...(cursor === undefined ? {} : { cursor }),
-          limit: 100,
-          includeSideThreads: true,
-        });
+        const page = await searchVisibleGlobalMessages(
+          (next) =>
+            appPort().agent.searchConversationMessages({
+              query,
+              ...(next === undefined ? {} : { cursor: next }),
+              limit: 100,
+              includeSideThreads: true,
+            }),
+          cursor,
+        );
         if (cursor === undefined) searchHitThreads.clear();
         for (const result of page.results) {
           if (result.taskId) searchHitThreads.set(searchHitKey(result.agentId, result.message.id), result.taskId);

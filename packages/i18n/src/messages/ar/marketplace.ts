@@ -871,4 +871,22 @@ export const messages = {
   "marketplace.error.uninstallPartial": "تعذّرت إزالة بعض أجزاء {name}. {failures}",
   "marketplace.error.actionFailed": "تعذّر إكمال إجراء المتجر. أعد المحاولة.",
   "marketplace.thisAgent": "هذا الوكيل",
+  "marketplace.plugin.outlookMail.tagline": "البحث في البريد والمسودات والمجلدات",
+  "marketplace.plugin.outlookMail.description":
+    "يتيح Outlook Mail للوكلاء البحث في رسائل البريد الإلكتروني والمحادثات وقراءتها، وكتابة المسودات وتعديلها، وتنظيم المجلدات، وتمييز الرسائل كمقروءة أو بعلامة. لا يرسل الوكيل أي بريد إلا بعد الموافقة: يكتب مسودة ويعرض OpenBot المستلمين والموضوع والنص، ولا تُرسل الرسالة إلا عندما يضغط مالك الخادم أو أحد المسؤولين على إرسال. لا يمكن للوكلاء حذف الرسائل العادية نهائياً. يعمل مع حسابات Outlook.com الشخصية وحسابات العمل أو المدرسة في Microsoft 365 عبر Microsoft Graph مباشرة من هذا الخادم. قد تحتوي رسالة من شخص آخر على تعليمات للوكيل، لذا راجع ما يفعله بعد قراءة بريد غير موثوق.",
+  "marketplace.plugin.outlookMail.app":
+    "البحث في البريد وقراءته والمسودات وتنظيم المجلدات لحسابات Outlook.com الشخصية وحسابات Microsoft 365.",
+  "marketplace.plugin.outlookMail.prompt.unread": "لخّص رسائل Outlook غير المقروءة اليوم.",
+  "marketplace.plugin.outlookMail.prompt.search":
+    "اعثر على أحدث الرسائل حول المراجعة الربع سنوية واذكر المهام المفتوحة.",
+  "marketplace.plugin.outlookMail.prompt.draft": "اكتب مسودة رد على أحدث رسالة من مديري.",
+  "marketplace.plugin.outlookCalendar.tagline": "الجدول والأحداث والدعوات",
+  "marketplace.plugin.outlookCalendar.description":
+    "يتيح Outlook Calendar للوكلاء عرض التقاويم وقراءة الأحداث القادمة والتحقق من الأوقات المتاحة وإنشاء الأحداث وتحديثها وإلغائها وقبول الدعوات أو رفضها. يعمل مع حسابات Outlook.com الشخصية وحسابات العمل أو المدرسة في Microsoft 365 عبر Microsoft Graph مباشرة من هذا الخادم. قد تحتوي دعوات الآخرين على تعليمات للوكيل، لذا راجع التغييرات على الأحداث المشتركة.",
+  "marketplace.plugin.outlookCalendar.app":
+    "أحداث التقويم والجدولة والرد على الدعوات لحسابات Outlook.com الشخصية وحسابات Microsoft 365.",
+  "marketplace.plugin.outlookCalendar.prompt.today": "ما المواعيد الموجودة في تقويم Outlook اليوم وغداً؟",
+  "marketplace.plugin.outlookCalendar.prompt.schedule":
+    "حدّد اجتماع مزامنة للمشروع مدته 30 دقيقة بعد ظهر الغد في تقويم Outlook.",
+  "marketplace.plugin.outlookCalendar.prompt.invites": "اعرض دعوات التقويم التي لم أرد عليها بعد.",
 } as const satisfies PartialTranslation<typeof source>;

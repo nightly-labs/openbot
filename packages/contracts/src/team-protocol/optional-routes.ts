@@ -19,6 +19,7 @@ import { AGENT_INSTALL_CODECS } from "./agent-install-v1";
 import { AGENT_INSTRUCTIONS_CODECS } from "./agent-instructions-v1";
 import { AGENT_MEET_MODEL_CODECS } from "./agent-meet-model-v1";
 import { AGENT_MEMORIES_CODECS } from "./agent-memories-v1";
+import { AGENT_MEMORY_ARCHIVE_CODECS } from "./agent-memory-archive-v1";
 import { AGENT_MEMORY_LIMIT_CODECS } from "./agent-memory-limit-v1";
 import { AGENT_MEMORY_SOURCE_CODECS } from "./agent-memory-source-v1";
 import { AGENT_MODEL_INPUTS_CODECS } from "./agent-model-inputs-v1";
@@ -203,6 +204,7 @@ import { SKILL_LEARNING_CODECS } from "./skill-learning-v1";
 import { SKILL_LIBRARY_CODECS } from "./skill-library-v1";
 import { SKILLS_ADMIN_CODECS } from "./skills-admin-v1";
 import { SPOKEN_MESSAGE_CODECS } from "./spoken-message-v1";
+import { SPREADSHEET_CELLS_CODECS } from "./spreadsheet-cells-v1";
 import { STORAGE_CHANNEL_CODECS } from "./storage-channel-v1";
 import { STORAGE_DISK_CODECS } from "./storage-disk-v1";
 import { STORAGE_USER_FILES_CODECS } from "./storage-user-files-v1";
@@ -251,6 +253,7 @@ export type { OptionalRouteCodec } from "./admin-wire";
 const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...AGENT_ADMIN_CODECS,
   ...AGENT_MEMORIES_CODECS,
+  ...AGENT_MEMORY_ARCHIVE_CODECS,
   ...SKILLS_ADMIN_CODECS,
   ...SKILL_LIBRARY_CODECS,
   ...SHARED_TABLES_CODECS,
@@ -321,6 +324,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...PUSH_NOTIFICATION_VOICE_CALL_CODECS,
   ...HOSTED_SITES_CODECS,
   ...WORKSPACE_DIRECTORY_CODECS,
+  ...SPREADSHEET_CELLS_CODECS,
   ...AGENT_HOST_SETTINGS_CODECS,
   ...AGENT_BACKUP_MODELS_CODECS,
   ...AGENT_TASK_LIMIT_CODECS,

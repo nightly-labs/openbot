@@ -47,6 +47,7 @@ import type {
   CrmCustomer,
   DuplicateAgentResult,
   EditQueuedMessageInput,
+  EditSpreadsheetCellInput,
   HiddenAgentsSnapshot,
   InvitePreview,
   LocalBrowserSecretResponse,
@@ -77,6 +78,8 @@ import type {
   SidebarLayoutSnapshot,
   SidebarPin,
   SidebarPinsSnapshot,
+  SpreadsheetCellInput,
+  SpreadsheetCellValue,
   SteerQueuedMessageInput,
   TeamInviteSummary,
   TeamMemberSummary,
@@ -95,6 +98,7 @@ import {
   decodeAgentSteeringModels,
   decodeCreditsAskMuted,
   decodeProviderModelSources,
+  decodeSpreadsheetCellValue,
   decodeUsageCredits,
   decodeWorkspaceDirectory,
   isAccountUsage,
@@ -278,6 +282,10 @@ import {
 } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
 import { SIDEBAR_FOLDER_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
 import { SPOKEN_MESSAGE_CAPABILITY, SPOKEN_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/spoken-message-v1";
+import {
+  SPREADSHEET_CELLS_CAPABILITY,
+  SPREADSHEET_CELLS_ROUTES,
+} from "@openbot/contracts/team-protocol/spreadsheet-cells-v1";
 import {
   decodeThreadMessageSearchResponse,
   THREAD_MESSAGE_SEARCH_CAPABILITY,
@@ -531,6 +539,8 @@ export interface WebWorkspaceRuntime {
   sharedFile(path: string): Promise<WebFile>;
   workspaceFile(agentId: string, path: string, options?: { exactPath?: boolean }): Promise<WebFile>;
   workspaceDirectory(agentId: string, path: string): Promise<WorkspaceDirectory>;
+  readSpreadsheetCell(input: SpreadsheetCellInput): Promise<SpreadsheetCellValue>;
+  editSpreadsheetCell(input: EditSpreadsheetCellInput): Promise<void>;
   listHiddenAgents?: () => Promise<HiddenAgentsSnapshot>;
   setAgentHidden?: (input: SetAgentHiddenInput) => Promise<HiddenAgentsSnapshot>;
   listAgentColors?: () => Promise<AgentColors>;
@@ -2047,6 +2057,29 @@ export function createWebWorkspaceRuntime(
       if (!capabilities.includes(WORKSPACE_DIRECTORY_CAPABILITY))
         throw new Error(currentText().t("error.team.workspaceDirectoryUnsupported"));
       return decodeWorkspaceDirectory(await request("POST", WORKSPACE_DIRECTORY_ROUTES.list, { agentId, path }));
+    },
+    async readSpreadsheetCell(input) {
+      if (!capabilities.includes(SPREADSHEET_CELLS_CAPABILITY))
+        throw new Error(currentText().t("error.team.spreadsheetCellsUnsupported"));
+      return decodeSpreadsheetCellValue(
+        await request("POST", SPREADSHEET_CELLS_ROUTES.read, {
+          file: input.file,
+          sheet: input.sheet,
+          row: input.row,
+          column: input.column,
+        }),
+      );
+    },
+    async editSpreadsheetCell(input) {
+      if (!capabilities.includes(SPREADSHEET_CELLS_CAPABILITY))
+        throw new Error(currentText().t("error.team.spreadsheetCellsUnsupported"));
+      await request("POST", SPREADSHEET_CELLS_ROUTES.edit, {
+        file: input.file,
+        sheet: input.sheet,
+        row: input.row,
+        column: input.column,
+        input: input.input,
+      });
     },
     listHiddenAgents: async () =>
       syncedRead((state) => state.hiddenAgents()) ??

@@ -30,6 +30,9 @@ export const messages = {
   "preview.spreadsheet.tooLarge":
     "Diese Tabelle ist zu groß für die Vorschau. Öffne die Datei oder lade sie herunter, um alles zu sehen.",
   "preview.spreadsheet.truncated": "Vorschau auf die ersten {rows} Zeilen und {columns} Spalten begrenzt.",
+  "preview.spreadsheet.editCell": "Zelle {cell} bearbeiten",
+  "preview.spreadsheet.readCellFailed": "Diese Zelle konnte nicht gelesen werden.",
+  "preview.spreadsheet.saveCellFailed": "Diese Zelle konnte nicht gespeichert werden.",
   "preview.document.readFailed": "Dieses Dokument konnte nicht gelesen werden.",
   "preview.document.empty": "Dieses Dokument enthält keinen Text zum Anzeigen.",
   "preview.document.truncated": "Vorschau auf den ersten Teil des Dokuments begrenzt.",

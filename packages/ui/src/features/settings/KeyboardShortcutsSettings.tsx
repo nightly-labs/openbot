@@ -18,6 +18,7 @@ import { isModifierCode, type TalkKey } from "../conversation/talk-key";
 import {
   ALL_SHORTCUT_COMMANDS,
   defaultShortcut,
+  defaultShortcutConflict,
   FIXED_SHORTCUT_TITLES,
   type FixedShortcut,
   fixedShortcutChords,
@@ -103,8 +104,11 @@ function createShortcutRecorder(props: RecorderProps, command: ShortcutCommand) 
   const problem = () => {
     const refused = refusal();
     if (refused) return refusalText(refused);
+    if (recording()) return;
+    const conflict = defaultShortcutConflict(command, props.overrides, props.environment, enabled());
+    if (conflict) return refusalText(conflict);
     const key = shortcutControl(command, props)?.unavailable;
-    if (key && !recording()) {
+    if (key) {
       return t("agent.screenAsk.taken", { shortcut: shortcutText(key, props.environment.platform, t) });
     }
   };

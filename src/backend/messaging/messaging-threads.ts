@@ -1134,9 +1134,9 @@ export class MessagingThreads {
     return stopped;
   });
 
-  teammateRequests(linkId: string, platformMessageId: string | null): TeammateRequest[] {
+  teammateRequests(linkId: string, platformMessageId: string | null, onlyThisMessage: boolean): TeammateRequest[] {
     return this.#mailbox
-      .pendingMessagingReturns(linkId, platformMessageId)
+      .pendingMessagingReturns(linkId, platformMessageId, onlyThisMessage)
       .map(({ agentId, lane, started, behindOtherWork }) => ({
         agentId,
         behindOtherWork: !started && (behindOtherWork || this.#hooks.laneBusy(agentId, lane)),

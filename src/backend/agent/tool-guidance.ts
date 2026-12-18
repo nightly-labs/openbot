@@ -145,10 +145,10 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "run_workflow":
     case "read_workflow_runs":
       return [
-        "Read a workflow, change it in one openbot.edit_workflow call: give each new node a ref; add with from also connects. To insert: disconnect, add with from, connect on. Send no at; move if asked; tidy cleans up. The result maps refs to ids; do not reread.",
-        "Fields by kind: trigger trigger (manual|schedule|webhook|github|discord|telegram|slack), schedule {kind:daily|weekdays|weekly|hourly|custom,time:HH:mm,weekday:0-6,minute,expression:cron}; agent agentId (openbot.list_agents), task; llm prompt, system; condition rule (yes/no) or check (priority = high and count > 2), edges branch yes|no; both: provider, model, effort only if asked; approval question; output target notify|chat-channel channelId|channel connectionId, placeId (openbot.messaging_list_places)|github|discord|telegram|slack, message (sent in place of the input); prompt text; image prompt, media image|video, model only if asked. text, note, shape have no edges. answer on agent, llm, webhook trigger: lines name: text|number|yes/no|list|a|b, name? optional. {{name}} gives an earlier field in task, prompt, system, question and output message, title, labels, person.",
+        "Read first. Use one openbot.edit_workflow call. New nodes need a ref. add with from connects. Insert: disconnect, add with from, reconnect. Omit at. move if asked. tidy for layout. Result maps refs to ids. Do not reread.",
+        "Fields by kind: trigger trigger (manual|schedule|webhook|github|discord|telegram|slack), schedule {kind:daily|weekdays|weekly|hourly|custom,time:HH:mm,weekday:0-6,minute,expression:cron}; agent agentId (openbot.list_agents), task (agent's saved model settings, no overrides); llm prompt, system; condition rule (yes/no) or check (priority = high and count > 2), edges branch yes|no. llm or condition rule only: provider, model, effort if asked; approval question; output target notify|chat-channel channelId|channel connectionId, placeId (openbot.messaging_list_places)|github|discord|telegram|slack, message (replaces input); prompt text; image prompt, media image|video, model only if asked. text, note, shape have no edges. answer on agent, llm, webhook trigger: lines name: text|number|yes/no|list|a|b, name? optional. {{name}} gives an earlier field in task, prompt, system, question and output message, title, labels, person.",
         TRIGGER_FIELD_RULE,
-        "Only a person-started turn can change, delete or run a workflow; OpenBot confirms deletes. Run one only if asked or to test a build, with a case as input. No tool waits for a run: read it once; report what ran and runs.",
+        "Only person-started turns may edit, delete or run workflows. OpenBot confirms deletes. Run only if asked or to test a build, with a case as input. Tools do not wait. Read once. Report what ran and runs.",
       ].join("\n");
     case "email_mailboxes":
     case "email_find":
@@ -220,7 +220,10 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "remove_api_key":
       return "When a command or service needs an API key, token, or password, such as for IMAP, call openbot.list_api_keys; when the key is missing, call openbot.request_api_key with the variable name that the program reads, such as OPENAI_API_KEY. Never tell the user to connect to the server, edit a file, or set a variable for it. Save a pasted key with openbot.save_api_key, named as the program reads it. Read the saved key from its file in the command, and quote the path, which can hold spaces: OPENAI_API_KEY=\"$(cat '<path>')\" npm run deploy. Never print or log the key, and never copy it into the workspace, a commit, a message, another tool argument, or your memory. Ask the user before you write it into a .env file. Remove a key with openbot.remove_api_key only when the user asks.";
     case "send_gmail_draft":
-      return "Gmail search_threads costs 10 calls: use one precise search and reuse its results. Send email with openbot.send_gmail_draft after create_draft; it always shows a Send card, so do not ask to confirm in text.";
+    case "save_gmail_attachments":
+      return "Gmail search_threads costs 10 calls: use one precise search and reuse its results. Send email with openbot.send_gmail_draft after create_draft; it always shows a Send card, so do not ask to confirm in text. Read attachments after openbot.save_gmail_attachments.";
+    case "send_outlook_draft":
+      return "Send Outlook email with openbot.send_outlook_draft after Outlook Mail create_draft; it shows a Send card, so do not ask to confirm in text.";
     case "interrupt_agent":
       return "openbot.list_agents reports each agent's status, queuedMessages, turnStartedAt, and lastActivityAt. openbot.interrupt_agent takes the agent id and a short reason. It stops only a turn that works on your message, cancels your requests still queued for that agent, and sends the agent a notice. Do not interrupt work only because it is slow.";
     case "list_agents":

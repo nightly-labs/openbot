@@ -278,6 +278,18 @@ export const messages = {
     other: "{count} ejecuciones",
   },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": {
+    one: "{count} actualización anterior",
+    other: "{count} actualizaciones anteriores",
+  },
+  "chat.marker.activityGroup.show": {
+    one: "Mostrar {count} actualización anterior",
+    other: "Mostrar {count} actualizaciones anteriores",
+  },
+  "chat.marker.activityGroup.hide": {
+    one: "Ocultar {count} actualización anterior",
+    other: "Ocultar {count} actualizaciones anteriores",
+  },
   "chat.marker.runGroup.show": {
     one: "Mostrar {count} ejecución de {name}",
     other: "Mostrar {count} ejecuciones de {name}",

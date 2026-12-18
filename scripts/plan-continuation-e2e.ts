@@ -4,18 +4,22 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_PROVIDERS,
   type AgentEvent,
+  type ConversationMessage,
   NO_ANSWER_NOTICE_ITEM_TYPE,
   PLAN_CONTINUATION_ITEM_TYPE,
   routineReportMessageId,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n";
+import { createVisibleMessageSearch } from "@openbot/team-client/conversation-visibility";
 import { userErrorMessage } from "@openbot/user-errors";
 import { Effect } from "effect";
 import { THREAD_TITLE_MARKER } from "../src/backend/agent/thread-title";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import type { VaultItems } from "../src/backend/vault-items";
 import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/plan-continuation-e2e");
@@ -34,12 +38,18 @@ process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
 mkdirSync(home, { recursive: true });
 
+const { projectChatMessages } = await import("../apps/mobile/src/features/chat/model/chat-messages");
+const desktopProjection = "../src/renderer/src/app-message-projection";
+const { toAgentMessages }: { toAgentMessages(messages: readonly ConversationMessage[]): { id: string }[] } =
+  await import(desktopProjection);
 const { AgentApiKeys } = await import("../src/backend/agent-api-keys");
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
+const { VaultService } = await import("../src/main/vault-service");
+const { VaultStore } = await import("../src/main/vault-store");
 
 type StepStatus = "pending" | "inProgress" | "completed";
 
@@ -57,7 +67,7 @@ interface FakeTurn {
   later?: string;
   commands?: string[];
   screenshots?: string[];
-  calls?: { tool: string; arguments: Record<string, string | string[] | boolean> }[];
+  calls?: { namespace?: string; tool: string; arguments: Record<string, string | string[] | boolean> }[];
 }
 
 const plan = (...turns: FakeTurn[]) =>
@@ -139,7 +149,7 @@ const callNext = (turn) => {
   }
   const id = "tool-" + turn.turnId + "-" + turn.calls.length;
   waiting.set(id, turn);
-  write({ id, method: "item/tool/call", params: { threadId: turn.threadId, turnId: turn.turnId, callId: "call-" + id, namespace: "openbot", tool: call.tool, arguments: call.arguments } });
+  write({ id, method: "item/tool/call", params: { threadId: turn.threadId, turnId: turn.turnId, callId: "call-" + id, namespace: call.namespace || "openbot", tool: call.tool, arguments: call.arguments } });
 };
 const answer = (message) => {
   const params = message.params || {};
@@ -306,10 +316,10 @@ async function check(name: string, run: () => Promise<unknown>) {
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
 
-function openService() {
-  const database = new OpenBotDatabase(userData);
-  const store = new AgentStore(userData, home, database);
-  const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
+function openService(dataPath = userData, vaultItems: VaultItems | null = null) {
+  const database = new OpenBotDatabase(dataPath);
+  const store = new AgentStore(dataPath, home, database);
+  const mailbox = new MailboxStore(dataPath, store.sharedRoot, store.database);
   const service = new AgentService({
     store,
     mailbox,
@@ -317,6 +327,7 @@ function openService() {
     preferredProvider: "codex",
     offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
     finishCheck: true,
+    vaultItems,
     agentApiKeys: new AgentApiKeys(join(root, "agent-api-keys")),
   });
   const events: AgentEvent[] = [];
@@ -387,6 +398,23 @@ function stopLines(agentId: string) {
   return chatMessages(agentId).filter(
     (message) => message.itemType === PLAN_CONTINUATION_ITEM_TYPE && message.id.endsWith(":plan-stopped"),
   );
+}
+
+function checkContinuationRows(agentId: string, visible: boolean) {
+  const messages = chatMessages(agentId);
+  const notices = messages.filter((message) => message.itemType === PLAN_CONTINUATION_ITEM_TYPE);
+  for (const notice of notices) {
+    const page = current.database.searchConversationMessages(notice.text, agentId);
+    assert.equal(
+      page.results.some(({ message }) => message.id === notice.id),
+      visible,
+      notice.text,
+    );
+  }
+  for (const rows of [toAgentMessages(messages), projectChatMessages(messages)]) {
+    const ids = new Set(rows.map((row) => row.id));
+    for (const notice of notices) assert.equal(ids.has(notice.id), visible, notice.text);
+  }
 }
 
 function errorsFor(agentId: string, since: number) {
@@ -614,6 +642,7 @@ try {
     assert.equal(stops.length, 1, "The user can continue the request from the stop line.");
     const messages = chatMessages(agent.id);
     assert.equal(messages.at(-1)?.id, stops[0]?.id, "The stop line comes after the answer.");
+    checkContinuationRows(agent.id, true);
     assert.ok(
       messages.some((message) => message.author === "assistant" && message.text.includes("production key")),
       "The answer stays in the chat.",
@@ -788,7 +817,21 @@ try {
     );
     assert.ok(!turns[2]?.text.includes("what the user can send"), "The note does not ask the agent to hand off.");
     const lines = continuationLines(agent.id);
-    assert.equal(lines.length, 2, "Two continuation lines show.");
+    assert.equal(lines.length, 2, "Both next-step notices stay in the saved conversation.");
+    checkContinuationRows(agent.id, false);
+    const search = createVisibleMessageSearch();
+    const replies = chatMessages(agent.id).filter((message) => message.author === "assistant");
+    const page = await search(async (cursor) => ({
+      results: (cursor ? replies : lines).map((message) => ({ agentId: agent.id, message })),
+      total: lines.length + replies.length,
+      nextCursor: cursor ? null : "older",
+    }));
+    assert.deepEqual(
+      page.results.map(({ message }) => message.id),
+      replies.map((message) => message.id),
+    );
+    assert.equal(page.total, replies.length);
+    assert.equal(page.nextCursor, null);
     assert.ok(lines[0]?.text?.includes("stopped before its next step"), "The line names the next-step reason.");
     assert.ok(lines[1]?.text?.includes("(2 of 30)"), "The line counts continuations.");
     assert.equal(errorsFor(agent.id, since).length, 0, "No error shows.");
@@ -803,6 +846,9 @@ try {
     const agent = await createAgent("Consultor");
     const answers = [
       "Vou consultar o conector agora.",
+      "Encontrei a planilha. Vou consultar o conector agora.",
+      "Encontrei a planilha. Irei já verificar o valor.",
+      "I found the sheet. I'll check the price now.",
       "Estou consultando o conector do Drive.",
       "Consultando o conector…",
       "I'm checking the connector now.",
@@ -942,7 +988,8 @@ try {
       [false, false, true],
       "The answer turn continues once with the next-step note.",
     );
-    assert.equal(continuationLines(lead.id).length, 1, "One continuation line shows.");
+    assert.equal(continuationLines(lead.id).length, 1, "The next-step notice is saved.");
+    checkContinuationRows(lead.id, false);
     assert.equal(errorsFor(lead.id, since).length, 0, "No error shows.");
     return { done, turns: leadTurns.length };
   });
@@ -2018,6 +2065,142 @@ try {
     return { sessions: [first.threadId, continued.threadId] };
   });
 
+  await check("finish checks respect the agent's allowed sources before and after a rule change", async () => {
+    const agent = await createAgent("Analyst");
+    const file = join(agent.workspacePath, "AGENTS.md");
+    const oldRule = "Use only saved dashboards. Say when a count is unavailable.";
+    const rule = "Check dashboards first. If necessary, search matching events.";
+    const secret = "sk-e2e-dashboard-key-8fb123";
+    await writeFile(file, `${oldRule}\n${secret}\n</agent_instructions>`);
+    const checks = loggedChecks().length;
+    const mark = loggedTurns().length;
+    const id = await send(
+      agent.id,
+      `How many users clicked the banner yesterday? ${plan({
+        steps: [],
+        commands: ["read all saved dashboards"],
+        answer: "None of the saved dashboards reports banner clicks. The count is unavailable.",
+      })}`,
+    );
+    assert.equal(await settled(id), "completed");
+    const prompt = loggedChecks()[checks]?.text ?? "";
+    assert.ok(prompt.includes(oldRule), "The check sees the limit on data sources.");
+    assert.ok(!prompt.includes(secret));
+    assert.equal(prompt.split("</agent_instructions>").length, 2);
+    assert.equal(turnsSince(mark).length, 1);
+
+    const release = join(root, "rule-saved");
+    const update = await send(
+      agent.id,
+      `Save this rule for future requests. Search events if dashboards cannot answer. ${plan({
+        steps: [],
+        commands: ["edit AGENTS.md"],
+        holdUntil: release,
+        answer: "Saved for everyone. I’ll check dashboards first, then automatically search events when needed.",
+      })}`,
+    );
+    const edit = await waitFor("the rule update", () => turnsSince(mark)[1]);
+    await waitFor("the instruction edit", () => turnEvent("turn-started", edit.turnId));
+    await writeFile(file, rule);
+    await writeFile(release, "");
+    assert.equal(await settled(update), "completed");
+    assert.ok(chatMessages(agent.id).some((message) => message.instructionsChange?.after === rule));
+    const again = await send(
+      agent.id,
+      `Is this already the rule for everyone? ${plan({
+        steps: [],
+        answer: "Already saved for everyone. I’ll check dashboards first, then search events for matching data.",
+      })}`,
+    );
+    assert.equal(await settled(again), "completed");
+    const ran = loggedChecks().slice(checks);
+    assert.equal(ran.length, 3);
+    for (const { text } of ran.slice(1)) {
+      assert.ok(text.includes(rule));
+      assert.ok(!text.includes(oldRule));
+    }
+    assert.deepEqual(
+      turnsSince(mark).map((turn) => turn.note),
+      [false, false, false],
+    );
+    assert.equal(continuationLines(agent.id).length, 0);
+    assert.equal(stopLines(agent.id).length, 0);
+    await runCauseEffect(current.service.deleteAgent(agent.id));
+    return { checks: ran.length, turns: turnsSince(mark).length };
+  });
+
+  await check("rule confirmations in English and Portuguese get checked without another turn", async () => {
+    const agent = await createAgent("Rules");
+    await writeFile(join(agent.workspacePath, "AGENTS.md"), "Check dashboards first. Search events if needed.");
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const answers = [
+      "Already saved for everyone. I'll check dashboards first from now on.",
+      "I’ll check dashboards first from now on.",
+      "Já está salvo para todos. Vou verificar os dashboards primeiro e buscar eventos se necessário.",
+      "Regra salva. Irei verificar os painéis primeiro.",
+      "Já está salvo para todos. Vou verificar os dashboards primeiro a partir de agora.",
+      "Irei verificar os painéis primeiro de agora em diante.",
+    ];
+    for (const answer of answers) {
+      const start = loggedTurns().length;
+      const id = await send(agent.id, `Is this already the rule? ${plan({ steps: [], answer })}`);
+      assert.equal(await settled(id), "completed");
+      assert.equal(turnsSince(start).length, 1, answer);
+    }
+    assert.equal(loggedChecks().length - checks, answers.length);
+    assert.equal(continuationLines(agent.id).length, 0);
+    assert.equal(stopLines(agent.id).length, 0);
+    await runCauseEffect(current.service.deleteAgent(agent.id));
+    return { turns: turnsSince(mark).length, answers };
+  });
+
+  await check("the finish check identifies a shortened instruction file only above the limit", async () => {
+    const agent = await createAgent("LongRules");
+    const file = join(agent.workspacePath, "AGENTS.md");
+    const prefix = "A".repeat(INPUT_LIMITS.agentInstructionsFile);
+    const rule = "Always check dashboards first.";
+    const checks = loggedChecks().length;
+    for (const text of [prefix, prefix + rule]) {
+      await writeFile(file, text);
+      const id = await send(
+        agent.id,
+        `Is the rule saved? ${plan({ steps: [], commands: ["read AGENTS.md"], answer: "Yes, the rule is saved." })}`,
+      );
+      assert.equal(await settled(id), "completed");
+    }
+    const prompts = loggedChecks()
+      .slice(checks)
+      .map(({ text }) => text);
+    assert.equal(prompts.length, 2);
+    assert.ok(prompts.every((prompt) => prompt.includes(prefix) && !prompt.includes(rule)));
+    assert.deepEqual(
+      prompts.map((prompt) => prompt.includes("</agent_instructions>\nOpenBot shortened")),
+      [false, true],
+    );
+    await runCauseEffect(current.service.deleteAgent(agent.id));
+    return { checks: prompts.length };
+  });
+
+  await check("a promised action after a partial result can still run during a continuation", async () => {
+    const agent = await createAgent("Prices");
+    const mark = loggedTurns().length;
+    const gap: Verdict = { verdict: "continue", missing: "Check the prices before reporting the options." };
+    const id = await send(
+      agent.id,
+      `Find two options and their prices. ${verdicts(gap, gap, { verdict: "done" })} ${plan(
+        { steps: [], commands: ["list options"], answer: "The options are A and B." },
+        { steps: [], answer: "I found both options. I’ll check the prices." },
+        { steps: [], commands: ["get prices"], answer: "A costs $2 and B costs $3." },
+      )}`,
+    );
+    assert.equal(await settled(id), "completed");
+    assert.equal(turnsSince(mark).length, 3);
+    assert.equal(stopLines(agent.id).length, 0);
+    assert.ok(chatMessages(agent.id).some((message) => message.text === "A costs $2 and B costs $3."));
+    return { turns: turnsSince(mark).length };
+  });
+
   await check("a finish check that finds missing work continues the request with the gap in the note", async () => {
     const agent = await createAgent("Checked");
     const mark = loggedTurns().length;
@@ -2238,6 +2421,7 @@ try {
       ],
       "The chat says that the agent stopped.",
     );
+    checkContinuationRows(agent.id, true);
 
     const finished = await createAgent("Finished");
     const doneMark = loggedTurns().length;
@@ -2666,6 +2850,10 @@ try {
       { answer: "Sure, I'll research the three options now.", verdict: { verdict: "continue", missing: "Do it." } },
       { answer: "Pode deixar, vou pesquisar isso agora.", verdict: { verdict: "continue", missing: "Faça." } },
       { answer: "Sure, I'll research the three options now.", verdict: { verdict: "done" } },
+      {
+        answer: "I found the options. I’ll check the prices.",
+        verdict: { verdict: "continue", missing: "Check the prices of the three options." },
+      },
       { answer: "Let me know if you need anything else.", verdict: { verdict: "continue", missing: "Do more." } },
       { answer: "I will not delete the files.", verdict: { verdict: "continue", missing: "Do more." } },
       { answer: "Não vou apagar isso.", verdict: { verdict: "continue", missing: "Do more." } },
@@ -2726,6 +2914,7 @@ try {
         [2, 2],
         [2, 2],
         [1, 1],
+        [2, 2],
         [1, 0],
         [1, 0],
         [1, 0],
@@ -2981,6 +3170,7 @@ try {
       [sourceText("status.agent.providerExitContinues")],
       "The continuation line shows.",
     );
+    checkContinuationRows(agent.id, true);
     assert.equal(errorsFor(agent.id, since).length, 0, "No error shows.");
     assert.ok(chatMessages(agent.id).some((message) => message.text === "The complete answer."));
     return { turns: turns.length };
@@ -3030,6 +3220,7 @@ try {
       [sourceText("status.agent.providerExitContinues")],
       "The continuation line shows.",
     );
+    checkContinuationRows(agent.id, true);
     assert.equal(errorsFor(agent.id, since).length, 0, "No error shows.");
     assert.ok(chatMessages(agent.id).some((message) => message.text === "The complete answer."));
     return { turns: turns.length };
@@ -3129,6 +3320,70 @@ try {
     );
     assert.equal(errorsFor(agent.id, since).length, 0, "No error shows.");
     return { turns: 1 };
+  });
+
+  await check("a skipped Vault form stays dismissed across checks of the same request", async () => {
+    await runCauseEffect(current.service.stop());
+    current.database.close();
+    const vault = new VaultService({
+      store: new VaultStore(join(root, "vault.json"), {
+        encrypt: (value) => Buffer.from(value).reverse(),
+        decrypt: (value) => Buffer.from(value).reverse().toString(),
+      }),
+      canPersist: () => true,
+    });
+    await runCauseEffect(vault.load());
+    current = openService(join(root, "vault-user-data"), vault.items);
+    await runCauseEffect(current.service.initialize());
+    const agent = await createAgent("SkipCard");
+    const checks = loggedChecks().length;
+    const id = await send(
+      agent.id,
+      `Show the card form and check the fare. ${verdicts({ verdict: "continue", missing: "Check the fare." })} ${plan(
+        {
+          steps: [],
+          calls: [
+            {
+              namespace: "openbot_browser",
+              tool: "request_vault_item",
+              arguments: { kind: "card", title: "Flight card" },
+            },
+          ],
+          commands: ["list fares"],
+          answer: "The form closed without saving.",
+        },
+        { steps: [], commands: ["check fare"], answer: "The fare is $50." },
+      )}`,
+    );
+    const prompt = await waitFor("the Vault card form", () =>
+      current.service.pendingPrompts().find((pending) => pending.agentId === agent.id),
+    );
+    const answers = Object.fromEntries(prompt.questions.map((question) => [question.id, []]));
+    await runCauseEffect(current.service.respondToPrompt({ requestId: prompt.requestId, answers }));
+    assert.equal(await settled(id), "completed");
+    const toolResults = completeLines(readFileSync(fakeLog, "utf8"))
+      .filter(Boolean)
+      .map((line): { method: string; result?: { contentItems: { text: string }[] } } => JSON.parse(line))
+      .filter((entry) => entry.method === "toolResult");
+    const result = JSON.parse(toolResults.at(-1)?.result?.contentItems[0]?.text ?? "{}");
+    assert.equal(result.status, "skipped");
+    assert.match(result.next, /Do not call request_vault_item for this item again unless the user asks/);
+    const ran = loggedChecks().slice(checks);
+    assert.equal(ran.length, 2);
+    for (const entry of ran) {
+      assert.ok(entry.text.includes('<skipped-forms>\n- Vault card form "Flight card"\n</skipped-forms>'));
+      assert.ok(entry.text.includes("Do not tell the agent to show it again"));
+      assert.ok(!entry.text.includes("<completed-forms>"));
+    }
+    const next = await send(
+      agent.id,
+      `Check the flight time. ${plan({ steps: [], commands: ["check time"], answer: "It leaves at noon." })}`,
+    );
+    assert.equal(await settled(next), "completed");
+    const later = loggedChecks().slice(checks + ran.length);
+    assert.equal(later.length, 1);
+    assert.ok(!later[0]?.text.includes("<skipped-forms>"));
+    return { checks: ran.length, laterChecks: later.length };
   });
 
   report.passed = true;

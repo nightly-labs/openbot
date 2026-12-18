@@ -3,6 +3,8 @@ import type { messages as source } from "../en/channel";
 
 export const messages = {
   "channel.retry.backupModel": "예비 모델",
+  "channel.parallel.label": "동시 작업 에이전트",
+  "channel.parallel.default": "{count}(기본값)",
   "channel.retry.when": "에이전트가 응답하지 않을 때",
   "channel.retry.wait": "직접 재개할 때까지 대기",
   "channel.retry.backup": "재시도 후 예비 모델 사용",

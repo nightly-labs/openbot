@@ -29,6 +29,9 @@ export const messages = {
   "preview.spreadsheet.tooLarge":
     "このスプレッドシートは大きすぎてプレビューできません。すべて見るには、ファイルを開くかダウンロードしてください。",
   "preview.spreadsheet.truncated": "プレビューは最初の {rows} 行と {columns} 列までです。",
+  "preview.spreadsheet.editCell": "セル {cell} を編集",
+  "preview.spreadsheet.readCellFailed": "このセルを読み取れませんでした。",
+  "preview.spreadsheet.saveCellFailed": "このセルを保存できませんでした。",
   "preview.document.readFailed": "このドキュメントを読み込めませんでした。",
   "preview.document.empty": "このドキュメントには表示できるテキストがありません。",
   "preview.document.truncated": "プレビューはドキュメントの最初の部分までです。",

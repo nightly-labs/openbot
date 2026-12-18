@@ -196,6 +196,7 @@ export function ConversationTimeline() {
     timelineMessages,
     openMeetTranscript,
     toggleRoutineRun,
+    toggleActivityGroup,
     toggleAgentMessage,
     updateAnswers,
     timelineIndexById,
@@ -768,12 +769,17 @@ export function ConversationTimeline() {
   const showAgentSteps = useShowAgentSteps();
   const compactActions = useCompactMessageActions();
   const rowDayMarker = (current: AgentMessage, previous: AgentMessage | undefined) => {
-    if (current.createdAt)
-      return dayMarkerLabel(previous?.createdAt, current.createdAt, {
+    if (current.createdAt) {
+      const previousAt =
+        previous?.actionMarker?.kind === "activity-group" && !previous.actionMarker.expanded
+          ? previous.actionMarker.timestamp
+          : previous?.createdAt;
+      return dayMarkerLabel(previousAt, current.createdAt, {
         t,
         format,
         ...(channel || !compactActions() ? {} : { gapMs: CHAT_TIME_GAP_MS }),
       });
+    }
     return previous === undefined ? (current.time ?? t("chat.day.now")) : null;
   };
   const rowContinuesRun = (current: AgentMessage, previous: AgentMessage | undefined, startsDay: boolean) => {
@@ -1220,6 +1226,7 @@ export function ConversationTimeline() {
                                                                     onWithdrawFeedback={withdrawFeedback()}
                                                                     onRequestFeedbackChange={requestFeedbackChange()}
                                                                     onToggleRoutineRun={toggleRoutineRun}
+                                                                    onToggleActivityGroup={toggleActivityGroup}
                                                                     onToggleAgentMessage={toggleAgentMessage}
                                                                     agentMessageText={agentMessageText}
                                                                     instructions={changeMarkerActions.instructions}

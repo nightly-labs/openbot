@@ -33,6 +33,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known/apple-app-site-association'
 import { Route as DotwellKnownJwksDotjsonRouteImport } from './routes/[.]well-known/jwks[.]json'
+import { Route as DotwellKnownMicrosoftIdentityAssociationDotjsonRouteImport } from './routes/[.]well-known/microsoft-identity-association[.]json'
 import { Route as ContactContactRouteImport } from './routes/_contact/contact'
 import { Route as HomeIndexRouteImport } from './routes/_home/index'
 import { Route as HomeArRouteImport } from './routes/_home/ar'
@@ -231,6 +232,7 @@ import { Route as V1MeCreditsTransferRouteImport } from './routes/v1/me/credits/
 import { Route as V1MeLicenseIndexRouteImport } from './routes/v1/me/license/index'
 import { Route as V1MeLicenseCheckoutRouteImport } from './routes/v1/me/license/checkout'
 import { Route as V1MeLicensePlanRouteImport } from './routes/v1/me/license/plan'
+import { Route as V1MeLicenseReminderRouteImport } from './routes/v1/me/license/reminder'
 import { Route as V1MeLicenseRenewalRouteImport } from './routes/v1/me/license/renewal'
 import { Route as V1MeLicenseUsersRouteImport } from './routes/v1/me/license/users'
 import { Route as V1MediaJobsIndexRouteImport } from './routes/v1/media/jobs/index'
@@ -457,6 +459,12 @@ const DotwellKnownJwksDotjsonRoute = DotwellKnownJwksDotjsonRouteImport.update({
   path: '/.well-known/jwks.json',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownMicrosoftIdentityAssociationDotjsonRoute =
+  DotwellKnownMicrosoftIdentityAssociationDotjsonRouteImport.update({
+    id: '/.well-known/microsoft-identity-association.json',
+    path: '/.well-known/microsoft-identity-association.json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ContactContactRoute = ContactContactRouteImport.update({
   id: '/contact',
   path: '/contact',
@@ -1458,6 +1466,11 @@ const V1MeLicensePlanRoute = V1MeLicensePlanRouteImport.update({
   path: '/license/plan',
   getParentRoute: () => V1MeRoute,
 } as any)
+const V1MeLicenseReminderRoute = V1MeLicenseReminderRouteImport.update({
+  id: '/license/reminder',
+  path: '/license/reminder',
+  getParentRoute: () => V1MeRoute,
+} as any)
 const V1MeLicenseRenewalRoute = V1MeLicenseRenewalRouteImport.update({
   id: '/license/renewal',
   path: '/license/renewal',
@@ -2102,6 +2115,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/jwks.json': typeof DotwellKnownJwksDotjsonRoute
+  '/.well-known/microsoft-identity-association.json': typeof DotwellKnownMicrosoftIdentityAssociationDotjsonRoute
   '/contact': typeof ContactContactRoute
   '/ar': typeof HomeArRoute
   '/de': typeof HomeDeRoute
@@ -2293,6 +2307,7 @@ export interface FileRoutesByFullPath {
   '/v1/me/credits/transfer': typeof V1MeCreditsTransferRoute
   '/v1/me/license/checkout': typeof V1MeLicenseCheckoutRoute
   '/v1/me/license/plan': typeof V1MeLicensePlanRoute
+  '/v1/me/license/reminder': typeof V1MeLicenseReminderRoute
   '/v1/me/license/renewal': typeof V1MeLicenseRenewalRoute
   '/v1/me/license/users': typeof V1MeLicenseUsersRoute
   '/v1/mobile-auth/company/exchange': typeof V1MobileAuthCompanyExchangeRoute
@@ -2430,6 +2445,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/jwks.json': typeof DotwellKnownJwksDotjsonRoute
+  '/.well-known/microsoft-identity-association.json': typeof DotwellKnownMicrosoftIdentityAssociationDotjsonRoute
   '/contact': typeof ContactContactRoute
   '/ar': typeof HomeArRoute
   '/de': typeof HomeDeRoute
@@ -2621,6 +2637,7 @@ export interface FileRoutesByTo {
   '/v1/me/credits/transfer': typeof V1MeCreditsTransferRoute
   '/v1/me/license/checkout': typeof V1MeLicenseCheckoutRoute
   '/v1/me/license/plan': typeof V1MeLicensePlanRoute
+  '/v1/me/license/reminder': typeof V1MeLicenseReminderRoute
   '/v1/me/license/renewal': typeof V1MeLicenseRenewalRoute
   '/v1/me/license/users': typeof V1MeLicenseUsersRoute
   '/v1/mobile-auth/company/exchange': typeof V1MobileAuthCompanyExchangeRoute
@@ -2762,6 +2779,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/.well-known/jwks.json': typeof DotwellKnownJwksDotjsonRoute
+  '/.well-known/microsoft-identity-association.json': typeof DotwellKnownMicrosoftIdentityAssociationDotjsonRoute
   '/_contact/contact': typeof ContactContactRoute
   '/_home/ar': typeof HomeArRoute
   '/_home/de': typeof HomeDeRoute
@@ -2954,6 +2972,7 @@ export interface FileRoutesById {
   '/v1/me/credits/transfer': typeof V1MeCreditsTransferRoute
   '/v1/me/license/checkout': typeof V1MeLicenseCheckoutRoute
   '/v1/me/license/plan': typeof V1MeLicensePlanRoute
+  '/v1/me/license/reminder': typeof V1MeLicenseReminderRoute
   '/v1/me/license/renewal': typeof V1MeLicenseRenewalRoute
   '/v1/me/license/users': typeof V1MeLicenseUsersRoute
   '/v1/mobile-auth/company/exchange': typeof V1MobileAuthCompanyExchangeRoute
@@ -3093,6 +3112,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/jwks.json'
+    | '/.well-known/microsoft-identity-association.json'
     | '/contact'
     | '/ar'
     | '/de'
@@ -3284,6 +3304,7 @@ export interface FileRouteTypes {
     | '/v1/me/credits/transfer'
     | '/v1/me/license/checkout'
     | '/v1/me/license/plan'
+    | '/v1/me/license/reminder'
     | '/v1/me/license/renewal'
     | '/v1/me/license/users'
     | '/v1/mobile-auth/company/exchange'
@@ -3421,6 +3442,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/jwks.json'
+    | '/.well-known/microsoft-identity-association.json'
     | '/contact'
     | '/ar'
     | '/de'
@@ -3612,6 +3634,7 @@ export interface FileRouteTypes {
     | '/v1/me/credits/transfer'
     | '/v1/me/license/checkout'
     | '/v1/me/license/plan'
+    | '/v1/me/license/reminder'
     | '/v1/me/license/renewal'
     | '/v1/me/license/users'
     | '/v1/mobile-auth/company/exchange'
@@ -3752,6 +3775,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/.well-known/apple-app-site-association'
     | '/.well-known/jwks.json'
+    | '/.well-known/microsoft-identity-association.json'
     | '/_contact/contact'
     | '/_home/ar'
     | '/_home/de'
@@ -3944,6 +3968,7 @@ export interface FileRouteTypes {
     | '/v1/me/credits/transfer'
     | '/v1/me/license/checkout'
     | '/v1/me/license/plan'
+    | '/v1/me/license/reminder'
     | '/v1/me/license/renewal'
     | '/v1/me/license/users'
     | '/v1/mobile-auth/company/exchange'
@@ -4085,6 +4110,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   DotwellKnownJwksDotjsonRoute: typeof DotwellKnownJwksDotjsonRoute
+  DotwellKnownMicrosoftIdentityAssociationDotjsonRoute: typeof DotwellKnownMicrosoftIdentityAssociationDotjsonRoute
   AgentsTemplateIdRoute: typeof AgentsTemplateIdRoute
   ArtifactsLabelRoute: typeof ArtifactsLabelRoute
   BillingReturnRoute: typeof BillingReturnRoute
@@ -4453,6 +4479,13 @@ declare module '@tanstack/solid-router' {
       path: '/.well-known/jwks.json'
       fullPath: '/.well-known/jwks.json'
       preLoaderRoute: typeof DotwellKnownJwksDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/microsoft-identity-association.json': {
+      id: '/.well-known/microsoft-identity-association.json'
+      path: '/.well-known/microsoft-identity-association.json'
+      fullPath: '/.well-known/microsoft-identity-association.json'
+      preLoaderRoute: typeof DotwellKnownMicrosoftIdentityAssociationDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_contact/contact': {
@@ -5841,6 +5874,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V1MeLicensePlanRouteImport
       parentRoute: typeof V1MeRoute
     }
+    '/v1/me/license/reminder': {
+      id: '/v1/me/license/reminder'
+      path: '/license/reminder'
+      fullPath: '/v1/me/license/reminder'
+      preLoaderRoute: typeof V1MeLicenseReminderRouteImport
+      parentRoute: typeof V1MeRoute
+    }
     '/v1/me/license/renewal': {
       id: '/v1/me/license/renewal'
       path: '/license/renewal'
@@ -6797,6 +6837,7 @@ interface V1MeRouteChildren {
   V1MeCreditsTransferRoute: typeof V1MeCreditsTransferRoute
   V1MeLicenseCheckoutRoute: typeof V1MeLicenseCheckoutRoute
   V1MeLicensePlanRoute: typeof V1MeLicensePlanRoute
+  V1MeLicenseReminderRoute: typeof V1MeLicenseReminderRoute
   V1MeLicenseRenewalRoute: typeof V1MeLicenseRenewalRoute
   V1MeLicenseUsersRoute: typeof V1MeLicenseUsersRoute
   V1MeBillingIndexRoute: typeof V1MeBillingIndexRoute
@@ -6826,6 +6867,7 @@ const V1MeRouteChildren: V1MeRouteChildren = {
   V1MeCreditsTransferRoute: V1MeCreditsTransferRoute,
   V1MeLicenseCheckoutRoute: V1MeLicenseCheckoutRoute,
   V1MeLicensePlanRoute: V1MeLicensePlanRoute,
+  V1MeLicenseReminderRoute: V1MeLicenseReminderRoute,
   V1MeLicenseRenewalRoute: V1MeLicenseRenewalRoute,
   V1MeLicenseUsersRoute: V1MeLicenseUsersRoute,
   V1MeBillingIndexRoute: V1MeBillingIndexRoute,
@@ -6981,6 +7023,8 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownAppleAppSiteAssociationRoute:
     DotwellKnownAppleAppSiteAssociationRoute,
   DotwellKnownJwksDotjsonRoute: DotwellKnownJwksDotjsonRoute,
+  DotwellKnownMicrosoftIdentityAssociationDotjsonRoute:
+    DotwellKnownMicrosoftIdentityAssociationDotjsonRoute,
   AgentsTemplateIdRoute: AgentsTemplateIdRoute,
   ArtifactsLabelRoute: ArtifactsLabelRoute,
   BillingReturnRoute: BillingReturnRoute,
@@ -7204,12 +7248,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/solid-start'
-declare module '@tanstack/solid-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

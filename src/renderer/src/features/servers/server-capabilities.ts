@@ -180,6 +180,7 @@ export function serverSupportsCapability(
       capability === "agent-thread-replies-v1" ||
       capability === "channel-task-cancel-v1" ||
       capability === "channel-task-retry-v1" ||
+      capability === "channel-parallel-limit-v1" ||
       capability === "side-question-v1" ||
       capability === "side-question-threads-v1" ||
       capability === "workflows-github-v1" ||
@@ -209,6 +210,7 @@ export function serverSupportsCapability(
       capability === "workflow-presence-v1" ||
       capability === "vault-import-v1" ||
       capability === "plugin-catalog-v1" ||
+      capability === "outlook-mcp-v1" ||
       capability === "agent-waits-v1" ||
       capability === "agent-queue-task-v1" ||
       capability === "background-processes-v1" ||
@@ -228,7 +230,9 @@ export function serverSupportsCapability(
       capability === "dashboard-v1" ||
       capability === "dashboard-pages-v1" ||
       capability === "provider-accounts-events-v1" ||
-      capability === "notification-only-my-agents-v1") &&
+      capability === "notification-only-my-agents-v1" ||
+      capability === "agent-memory-archive-v1" ||
+      capability === "spreadsheet-cells-v1") &&
     server?.kind === "remote"
   ) {
     return server.compatibility?.capabilities.includes(capability) === true;

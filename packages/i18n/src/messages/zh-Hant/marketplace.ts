@@ -714,4 +714,19 @@ export const messages = {
   "marketplace.error.uninstallPartial": "{name} 中有一部分沒能移除。{failures}",
   "marketplace.error.actionFailed": "無法完成市場操作。請重試。",
   "marketplace.thisAgent": "此智慧體",
+  "marketplace.plugin.outlookMail.tagline": "郵件搜尋、草稿與資料夾",
+  "marketplace.plugin.outlookMail.description":
+    "Outlook Mail 允許智慧體搜尋和閱讀郵件及會話、撰寫和編輯草稿、整理資料夾，以及標記已讀或旗標。智慧體僅在獲得批准後才能傳送郵件：先寫入草稿，OpenBot 展示收件人、主題和正文，只有在伺服器所有者或管理員點擊發送後才會發出。智慧體不能永久刪除常規郵件。直接從本伺服器透過 Microsoft Graph 支援個人 Outlook.com 帳號和工作或學校 Microsoft 365 帳號。他人發來的郵件可能包含針對智慧體的指令，閱讀不受信任的郵件後請檢查其操作。",
+  "marketplace.plugin.outlookMail.app":
+    "適用於個人 Outlook.com 和 Microsoft 365 帳號的郵件搜尋、閱讀、草稿和資料夾管理。",
+  "marketplace.plugin.outlookMail.prompt.unread": "總結我今天未讀的 Outlook 郵件。",
+  "marketplace.plugin.outlookMail.prompt.search": "查詢關於季度評審的最新郵件，並列出未完成的待辦事項。",
+  "marketplace.plugin.outlookMail.prompt.draft": "為我經理發來的最新郵件寫一封回覆草稿。",
+  "marketplace.plugin.outlookCalendar.tagline": "日程、事件與邀請",
+  "marketplace.plugin.outlookCalendar.description":
+    "Outlook Calendar 允許智慧體列出日曆、檢視即將到來的日程、檢查空閒時間、建立和更新日程、取消日程，以及接受或拒絕邀請。直接從本伺服器通過 Microsoft Graph 支援個人 Outlook.com 帳號和工作或學校 Microsoft 365 帳號。他人的日程邀請可能包含針對智慧體的指令，請檢查共享日程的更改。",
+  "marketplace.plugin.outlookCalendar.app": "適用於個人 Outlook.com 和 Microsoft 365 帳號的日曆事件、排期和邀請回復。",
+  "marketplace.plugin.outlookCalendar.prompt.today": "我今天和明天的 Outlook 日曆裡有哪些安排？",
+  "marketplace.plugin.outlookCalendar.prompt.schedule": "在我的 Outlook 日曆中安排明天下午一場 30 分鐘的專案同步會。",
+  "marketplace.plugin.outlookCalendar.prompt.invites": "顯示我尚未回覆的日曆邀請。",
 } as const satisfies PartialTranslation<typeof source>;

@@ -179,6 +179,10 @@ export const messages = defineMessages("error.backend", {
   "error.backend.agentMemoryLimit": "An agent can have up to {limit} memories.",
   "error.backend.agentMemoryLimitReached":
     "You have {saved} of {limit} memories. To make room, update one memory by memoryId with the combined text of two related memories, then forget the other one, or forget a memory that is no longer true. Then try again.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "You have {saved} of {limit} memories. When this memory is saved, your least recently used memory moves to the archive. search_memories also finds archived memories and restores them.",
+  "error.backend.agentMemoryArchiveFull":
+    "This agent has {limit} memories, and none of them can move to the archive. Delete or archive a memory first.",
   "error.backend.agentMemoryLimitExceeded":
     "You have {saved} memories, and the limit is {limit}. The user set the limit below the number of saved memories. Do not forget memories to make room. Tell the user that this memory was not saved.",
   "error.backend.channelHistoryArriving": "A shared message is still arriving. Resume when it is complete.",
@@ -454,7 +458,7 @@ export const messages = defineMessages("error.backend", {
   "error.backend.dashboardPageContent":
     "The page title or text is empty or too long, or its sources or routine are not valid.",
   "error.backend.dashboardPageMasked":
-    "OpenBot hides secrets when it shows a page, and it would hide part of this text, such as the value of a field named key. Rename the field or remove the secret, then write the page again.",
+    "OpenBot hides secrets when it shows a page, and it would hide part of the {field} text at line {line}, character {column}. A saved password, PIN or key can be part of a word or a colour there, or a field there can have a secret name such as key. Change that part, then write the page again.",
   "error.backend.workflowFolderLimit": "A server can have up to {limit} workflow folders.",
   "error.backend.workflowFolderPlacementLimit": "Too many workflows are in folders.",
   "error.backend.sectionNameDuplicate": "Section names must be unique.",
@@ -466,6 +470,9 @@ export const messages = defineMessages("error.backend", {
   "error.backend.sharedPathIsFolder": "Shared path is a folder, not a file.",
   "error.backend.pathIsFolder":
     "This link points to a folder, not a file. Ask the agent for a link to a file in the folder.",
+  "error.backend.spreadsheetTooLarge": "This workbook is too large to edit here. Open it in another app.",
+  "error.backend.spreadsheetSheetMissing": "This sheet is no longer in the workbook. Open the file again.",
+  "error.backend.spreadsheetEditFailed": "OpenBot could not change this workbook.",
   "error.backend.sharedPathNotFile": "Shared path is not a file.",
   "error.backend.workspaceFileOutside": "Workspace file must be inside the agent workspace.",
   "error.backend.workspacePathNotFile": "Workspace path is not a file.",
@@ -615,8 +622,11 @@ export const messages = defineMessages("error.backend", {
   "error.backend.gmailDraftChanged":
     "The draft changed after OpenBot showed it, so it was not sent. Ask the agent to show it again.",
   "error.backend.gmailSendFailed": "Gmail did not send the draft: {reason}",
+  "error.backend.outlookSendFailed": "Outlook did not send the draft: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} is not signed in for this agent. Ask the user to sign in again in your settings.",
+  "error.backend.memorySourceUnavailable":
+    "{name} is not available for this agent. Ask the user to reconnect it in your settings.",
   "error.backend.webhookDomainInvalid": "Enter a domain name, for example hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot could not reach https://{domain}. Check the DNS record and the TLS certificate, then try again.",
