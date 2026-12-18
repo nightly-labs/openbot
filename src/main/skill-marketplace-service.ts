@@ -43,7 +43,7 @@ import type { CentralAuthManager } from "./central-auth-manager";
 import type { GithubSkillSourceReader } from "./github-skill-source";
 import { isLocalSkillId, type LocalSkillLibrary, quotedSkillMarkdown } from "./local-skill-library";
 import { listManagedSkillsForChat, MANAGED_SKILL_SLUGS } from "./managed-skill-service";
-import { listFolderSkills, listHomeFolderSkills } from "./skill-folder-discovery";
+import { listFolderSkills, listHomeFolderSkills, providerHomeSkillNames } from "./skill-folder-discovery";
 import {
   archiveDirectory,
   FINDER_METADATA_FILE,
@@ -100,6 +100,7 @@ export class SkillMarketplaceService {
       Effect.void,
     readonly localLibrary?: LocalSkillLibrary,
     private readonly github?: GithubSkillSourceReader,
+    private readonly providerSkillHome: (agent: AgentSummary) => string | null = () => null,
   ) {}
 
   readGithub(link: string): Effect.Effect<GithubSkillSource, SkillMarketplaceFailure> {
@@ -231,7 +232,10 @@ export class SkillMarketplaceService {
           ),
         );
       }
-      installed.push(...(yield* listFolderSkills(agent, lockedSlugs(lock)).pipe(toSkillMarketplaceFailure)));
+      const providerHomeSkills = yield* providerHomeSkillNames(this.providerSkillHome(agent));
+      installed.push(
+        ...(yield* listFolderSkills(agent, lockedSlugs(lock), providerHomeSkills).pipe(toSkillMarketplaceFailure)),
+      );
       return installed.sort((a, b) => a.name.localeCompare(b.name));
     });
   }
@@ -265,7 +269,8 @@ export class SkillMarketplaceService {
       const lock = yield* readLock(agent.workspacePath);
       const installed: InstalledSkill[] = yield* listManagedSkillsForChat(agent).pipe(toSkillMarketplaceFailure);
       const parents = new Set(Object.values(lock.skills).map((entry) => entry.slug));
-      for (const skill of yield* listFolderSkills(agent, parents).pipe(toSkillMarketplaceFailure))
+      const providerHomeSkills = yield* providerHomeSkillNames(this.providerSkillHome(agent));
+      for (const skill of yield* listFolderSkills(agent, parents, providerHomeSkills).pipe(toSkillMarketplaceFailure))
         if (!skill.problem || options.problems) installed.push(skill);
       for (const entry of Object.values(lock.skills)) {
         if (entry.enabled === false) continue;
