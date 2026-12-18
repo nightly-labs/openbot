@@ -134,8 +134,11 @@ export const POOL_RESTORE_VERSION = 1;
 export const POOL_RESTORE_MAX_FAILURES = 2;
 const LOW_POOL_FREE = 1;
 const POOL_CANDIDATES = 3;
-const POOL_FIRST_START_SQL = `(operator_host IS NOT NULL AND observed_state = 'starting' AND last_wake_reason = 'create'
-  AND provider_template IS NULL AND retired_sandbox_id IS NULL AND claim_redeemed_at IS NULL)`;
+const POOL_CREATE_SQL = `operator_host IS NOT NULL AND last_wake_reason = 'create'
+  AND provider_template IS NULL AND retired_sandbox_id IS NULL`;
+const POOL_FIRST_START_SQL = `(${POOL_CREATE_SQL} AND observed_state = 'starting' AND claim_redeemed_at IS NULL)`;
+const POOL_ACTIVATION_RETRY_SQL = `(${POOL_CREATE_SQL} AND observed_state = 'running' AND claim_redeemed_at IS NOT NULL
+  AND start_requested_at IS NOT NULL AND configuration IS NOT NULL)`;
 const SANDBOX_NAME_MAX_LENGTH = 120;
 const IDLE_STOP_AFTER_MS = 15 * 60_000;
 const RESIZE_AFTER_NO_USE_MS = 7 * 60_000;
@@ -1594,11 +1597,15 @@ export class HostedServerService {
       const sessionId = crypto.randomUUID();
       const sessionToken = randomToken();
       const sessionTokenHash = yield* sha256(sessionToken).pipe(Effect.mapError(hostedFailure));
+      const hostTruth = dependencies.hostTruth;
       const poolStart = row.operator_host
         ? yield* hostedCall(() =>
             dependencies.hosts
-              .prepare(`SELECT ${ROW_COLUMNS} FROM hosted_servers WHERE server_id = ? AND ${POOL_FIRST_START_SQL}`)
-              .bind(row.server_id)
+              .prepare(
+                `SELECT ${ROW_COLUMNS} FROM hosted_servers WHERE server_id = ?
+                 AND (${POOL_FIRST_START_SQL} OR (? AND ${POOL_ACTIVATION_RETRY_SQL}))`,
+              )
+              .bind(row.server_id, hostTruth ? 1 : 0)
               .first<HostedServerRow>(),
           )
         : null;
@@ -1615,7 +1622,6 @@ export class HostedServerService {
                 .bind(row.server_id, now, sessionId),
             ]
           : [];
-      const hostTruth = dependencies.hostTruth;
       const redeemed = hostTruth
         ? yield* this.#redeemOrderedClaim(hostTruth, row, { claimHash, sessionId, sessionTokenHash, now }, readyEmail)
         : (yield* hostedCall(() =>

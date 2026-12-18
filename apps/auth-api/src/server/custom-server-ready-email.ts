@@ -2,13 +2,13 @@ import { Effect, Result, Schema } from "effect";
 import type { AccountAnalytics } from "./account-analytics";
 import { createServerReadyEmailDelivery, type EmailDeliveryBindings } from "./email-delivery";
 import { type HostD1ModeBindings, hostD1Rows } from "./host-d1";
-import { mailGuardFor } from "./mail-guard";
+import { activeMailSuppression, mailAddressHasherFor } from "./mail-guard";
 import { AMBIGUOUS_DELIVERY_ERRORS } from "./smtp-email-delivery";
 import type { WorkerBindings } from "./types";
 
 export type CustomServerReadyEmailBindings = EmailDeliveryBindings &
   HostD1ModeBindings &
-  Pick<WorkerBindings, "DB" | "SITE_REPORT_HASH_SECRET" | "TURNSTILE_SITE_KEY" | "TURNSTILE_SECRET_KEY">;
+  Pick<WorkerBindings, "DB" | "SITE_REPORT_HASH_SECRET">;
 
 interface PendingEmail {
   server_id: string;
@@ -73,7 +73,10 @@ const deliver = Effect.fn("CustomServerReadyEmail.deliver")(function* (
     const wait = now - item.queued_at < 10 * MINUTE ? MINUTE : 15 * MINUTE;
     return yield* rescheduleOrSkip(now + wait);
   }
-  if (yield* mailGuardFor(bindings).isSuppressed(email, now)) return yield* rescheduleOrSkip(null);
+  const hashAddress = mailAddressHasherFor(bindings);
+  if (!hashAddress) return yield* new ReadyEmailError({});
+  const addressHash = yield* hashAddress(email);
+  if (yield* activeMailSuppression(database, addressHash, now)) return yield* rescheduleOrSkip(null);
   const claimed = yield* query(() =>
     database
       .prepare(

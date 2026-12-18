@@ -10,7 +10,7 @@ import type { AccountAnalyticsEvent } from "../src/server/account-analytics";
 import { randomToken, sha256 } from "../src/server/crypto";
 import { deliverCustomServerReadyEmails } from "../src/server/custom-server-ready-email";
 import { createHostedBilling } from "../src/server/hosted-billing";
-import { mailAddressHasher } from "../src/server/mail-guard";
+import { mailAddressHasher, SUPPRESSION_SQL } from "../src/server/mail-guard";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
 import { SIGNAL_ENTRY_CRON } from "../src/server/signal-entry-failover";
 import { createWorkerHandler } from "../src/server/worker-handler";
@@ -318,6 +318,15 @@ const reset = db.prepare(
 );
 const suppression = await Effect.runPromise(mailAddressHasher(mailBindings.SITE_REPORT_HASH_SECRET)(owner.email));
 db.prepare("INSERT INTO mail_suppressions VALUES (?, 'complaint', ?, ?)").run(suppression, ready, ready);
+await tickMail(
+  tick,
+  sqliteD1(db, async (sql) => {
+    if (sql === SUPPRESSION_SQL) throw new Error("Suppression check unavailable");
+  }),
+);
+assert.equal(messages.length, 0);
+assert.equal(notice()?.attempts, 0);
+assert.equal(notice()?.status, "pending");
 await tickMail(tick);
 assert.equal(notice()?.status, "skipped");
 assert.equal(messages.length, 0);

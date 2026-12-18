@@ -281,6 +281,7 @@ The first successful claim for a paid custom server queues a notice in
 registered server before it sends the notice. The table stores the server ID, owner ID, times,
 number of attempts and status. An `accepted` status means the mail service accepted the message.
 An `unknown` status means the service might have accepted it. Do not retry an uncertain send.
+If the Worker cannot check the suppression list, it leaves the notice pending until the next check.
 
 License emails (the first payment, a failed renewal payment, and the end of a license) go from
 `EMAIL_LICENSE_FROM`. The SMTP account must be allowed to send as that address: on Private Email,
