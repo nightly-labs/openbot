@@ -182,6 +182,7 @@ import {
 import {
   AGENT_MEMORY_SOURCE_CAPABILITY,
   AGENT_MEMORY_SOURCE_ROUTES,
+  AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY,
 } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import {
   AGENT_MEMORY_ARCHIVE_CAPABILITY,
@@ -9450,11 +9451,14 @@ try {
 
   {
     const sourceCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, AGENT_MEMORY_SOURCE_CAPABILITY];
+    const selfHostedCapabilities = [...sourceCapabilities, AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY];
     const v10 = { capabilities: sourceCapabilities, protocol: TEAM_PROTOCOL_V10 };
+    const v10SelfHosted = { capabilities: selfHostedCapabilities, protocol: TEAM_PROTOCOL_V10 };
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
     check(
-      "the host advertises agent-memory-source-v1 to a protocol 10 peer",
-      list(field(compatibility.body, "capabilities")).includes(AGENT_MEMORY_SOURCE_CAPABILITY),
+      "the host advertises agent-memory-source-v1 and agent-memory-source-self-hosted-v1 to a protocol 10 peer",
+      list(field(compatibility.body, "capabilities")).includes(AGENT_MEMORY_SOURCE_CAPABILITY) &&
+        list(field(compatibility.body, "capabilities")).includes(AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY),
       summary(compatibility),
     );
     const writes = callsOf("updateAgent").length;
@@ -9572,6 +9576,63 @@ try {
           { agentId: "agent-ada", memory: true, memorySource: { app: "hindsight", mcpServerId: hindsightId } },
         ]),
       [summary(adminHindsight), summary(readHindsight), callsOf("mcpAccessSet").at(-1)],
+    );
+    const bankWithoutCapability = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memory: "hindsight", mcpServerId: hindsightId, bankId: "shared-bank" },
+      ...v10,
+    });
+    check(
+      "bankId without agent-memory-source-self-hosted-v1 gets 400 agentSettingsUnsupported",
+      errorIs(bankWithoutCapability, 400, sourceText("error.team.agentSettingsUnsupported")),
+      summary(bankWithoutCapability),
+    );
+    const localHindsightUrl = "http://localhost:8888/mcp";
+    const localRowIndex = memorySourceMcpServers.findIndex((config) => config.id === hindsightId);
+    memorySourceMcpServers[localRowIndex] = {
+      ...DEFAULT_MEMORY_APP_ROW,
+      id: hindsightId,
+      url: mcpAccountUrl(localHindsightUrl, agentMemoryAppAccountId("agent-ada")),
+      headers: [{ key: "Authorization", value: "Bearer local-hindsight-token" }],
+    };
+    memorySourceSignedOut.add(hindsightId);
+    const adminLocalHindsight = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memory: "hindsight", mcpServerId: hindsightId, bankId: "shared-bank" },
+      ...v10SelfHosted,
+    });
+    const readLocalHindsight = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      ...v10SelfHosted,
+    });
+    memorySourceSignedOut.delete(hindsightId);
+    const localHindsightSettings = {
+      memory: "hindsight",
+      account: {
+        mcpServerId: hindsightId,
+        name: "Hindsight",
+        signedIn: true,
+        selfHosted: true,
+        url: localHindsightUrl,
+        hasApiKey: true,
+        bankId: "shared-bank",
+      },
+    };
+    check(
+      "an admin sets local Hindsight with no OAuth sign-in, optional API key, and custom bankId without returning the key",
+      adminLocalHindsight.status === 200 &&
+        isDeepStrictEqual(adminLocalHindsight.body, localHindsightSettings) &&
+        isDeepStrictEqual(readLocalHindsight.body, localHindsightSettings) &&
+        !JSON.stringify(readLocalHindsight.body).includes("local-hindsight-token") &&
+        isDeepStrictEqual(callsOf("updateAgent").at(-1), [
+          {
+            agentId: "agent-ada",
+            memory: true,
+            memorySource: { app: "hindsight", mcpServerId: hindsightId, bankId: "shared-bank" },
+          },
+        ]),
+      [summary(adminLocalHindsight), summary(readLocalHindsight)],
     );
     const adminOff = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
       token: adaToken,

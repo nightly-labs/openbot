@@ -73,6 +73,8 @@ import {
   agentExclusionCoverage,
   agentExternalMemory,
   agentFolderCoverage,
+  agentMemoryAppHasAuthHeader,
+  agentMemoryAppUsesSelfHosted,
   agentMemoryChoice,
   agentMemoryEnabled,
   agentNewChatAllowed,
@@ -239,6 +241,7 @@ import {
   type WorkspaceDirectory,
   withAgentVoiceChange,
 } from "@openbot/contracts/ipc";
+import { withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { ACTIVE_QUEUE_STATUSES } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
 import {
   defaultFollowUpSettings,
@@ -2810,10 +2813,24 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         const agent = agents.find((candidate) => candidate.id === agentId);
         if (!agent) throw new Error("Agent not found");
         const source = agentExternalMemory(agent);
+        const config = source ? mcpServers.find((candidate) => candidate.id === source.mcpServerId) : undefined;
+        const selfHosted = source !== null && config !== undefined && agentMemoryAppUsesSelfHosted(source.app, config);
         return {
           memory: agentMemoryChoice(agent),
           account: source
-            ? { mcpServerId: source.mcpServerId, name: AGENT_MEMORY_APP_NAMES[source.app], signedIn: true }
+            ? {
+                mcpServerId: source.mcpServerId,
+                name: (config?.name ?? AGENT_MEMORY_APP_NAMES[source.app]).slice(0, 200),
+                signedIn: config ? config.enabled : true,
+                ...(selfHosted
+                  ? {
+                      selfHosted: true,
+                      url: withoutMcpAccountFragment(config.url),
+                      ...(agentMemoryAppHasAuthHeader(config) ? { hasApiKey: true } : {}),
+                    }
+                  : {}),
+                ...(source.bankId ? { bankId: source.bankId } : {}),
+              }
             : null,
         };
       },
@@ -2823,7 +2840,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           memory: input.memory !== "off",
           memorySource:
             isAgentMemoryApp(input.memory) && input.mcpServerId
-              ? { app: input.memory, mcpServerId: input.mcpServerId }
+              ? {
+                  app: input.memory,
+                  mcpServerId: input.mcpServerId,
+                  ...(input.memory === "hindsight" && input.bankId ? { bankId: input.bankId } : {}),
+                }
               : null,
         });
         return api.agent.getAgentMemorySource(input.agentId);

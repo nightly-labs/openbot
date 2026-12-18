@@ -714,7 +714,7 @@ function memoryInstructions(
   if (choice === "hindsight" || choice === "mem0") {
     const name = AGENT_MEMORY_APP_NAMES[choice];
     return [
-      `Your memory is in ${name}, in your own ${name} account: OpenBot keeps no saved memories for you. Call openbot.search_memories when a past preference, decision, or fact could help, and before you ask the user to repeat one; it searches ${name}. Save durable preferences and facts with openbot.remember; it saves them in ${name}. openbot.list_memories, openbot.set_memory_inclusion and openbot.forget_memory do not work with ${name}: when the user asks to change or delete one memory, say that they can do it in ${name}. Do not announce routine memory calls.`,
+      `Your memory is in ${name}: OpenBot keeps no saved memories for you. Call openbot.search_memories when a past preference, decision, or fact could help, and before you ask the user to repeat one; it searches ${name}. Save durable preferences and facts with openbot.remember; it saves them in ${name}. openbot.list_memories, openbot.set_memory_inclusion and openbot.forget_memory do not work with ${name}: when the user asks to change or delete one memory, say that they can do it in ${name}. Do not announce routine memory calls.`,
       skills,
     ];
   }

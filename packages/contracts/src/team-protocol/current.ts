@@ -33,7 +33,7 @@ import { AGENT_MEET_MODEL_CAPABILITY } from "./agent-meet-model-v1";
 import { AGENT_MEMORIES_CAPABILITY } from "./agent-memories-v1";
 import { AGENT_MEMORY_ARCHIVE_CAPABILITY } from "./agent-memory-archive-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "./agent-memory-limit-v1";
-import { AGENT_MEMORY_SOURCE_CAPABILITY } from "./agent-memory-source-v1";
+import { AGENT_MEMORY_SOURCE_CAPABILITY, AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY } from "./agent-memory-source-v1";
 import { AGENT_MODEL_INPUTS_CAPABILITY } from "./agent-model-inputs-v1";
 import { AGENT_NEW_CHAT_CAPABILITY } from "./agent-new-chat-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "./agent-notification-levels-v1";
@@ -447,6 +447,7 @@ export {
   AGENT_MEMORIES_CAPABILITY,
   AGENT_MEMORY_LIMIT_CAPABILITY,
   AGENT_MEMORY_SOURCE_CAPABILITY,
+  AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY,
   AGENT_MODEL_INPUTS_CAPABILITY,
   AGENT_NEW_CHAT_CAPABILITY,
   AGENT_NOTIFICATION_LEVELS_CAPABILITY,
@@ -1156,6 +1157,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_MEET_MODEL_CAPABILITY, V10],
   [CHANNEL_PARALLEL_LIMIT_CAPABILITY, V10],
   [AGENT_MEMORY_ARCHIVE_CAPABILITY, V10],
+  [AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

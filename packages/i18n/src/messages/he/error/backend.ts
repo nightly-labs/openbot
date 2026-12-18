@@ -566,6 +566,8 @@ export const messages = {
     "הטיוטה השתנתה אחרי ש-OpenBot הציג אותה, ולכן היא לא נשלחה. יש לבקש מהסוכן להציג אותה שוב.",
   "error.backend.gmailSendFailed": "Gmail לא שלח את הטיוטה: {reason}",
   "error.backend.memorySourceSignedOut": "{name} לא מחובר עבור הסוכן הזה. יש לבקש מהמשתמש להתחבר שוב בהגדרות שלך.",
+  "error.backend.memorySourceUnavailable":
+    "{name} אינו זמין עבור הסוכן הזה. יש לבקש מהמשתמש לחבר אותו שוב בהגדרות שלך.",
   "error.backend.webhookDomainInvalid": "הזן שם דומיין, לדוגמה hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot לא הצליח להגיע אל https://{domain}. בדוק את רשומת ה-DNS ואת אישור ה-TLS, ונסה שוב.",

@@ -21,7 +21,10 @@ import {
 import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
-import { AGENT_MEMORY_SOURCE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
+import {
+  AGENT_MEMORY_SOURCE_CAPABILITY,
+  AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY,
+} from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
 import { emailEvent } from "@openbot/contracts/team-protocol/email-v1";
 import {
@@ -152,6 +155,7 @@ function webHostAdmin(
   webhookDomainEnabled?: () => boolean,
   emailSendEnabled?: () => boolean,
   signInReturnEnabled?: () => boolean,
+  memorySourceSelfHostedEnabled?: () => boolean,
 ): NonNullable<ConversationRuntime["admin"]> {
   const eventRoutines = webEventRoutinesApi(
     (...args) => request()(...args),
@@ -164,7 +168,12 @@ function webHostAdmin(
     () => webhookAgentSecretEnabled?.() === true,
     () => webhookDomainEnabled?.() === true,
   );
-  const memorySource = webMemorySourceApi(request, onHostEvent, () => signInReturnEnabled?.() === true);
+  const memorySource = webMemorySourceApi(
+    request,
+    onHostEvent,
+    () => signInReturnEnabled?.() === true,
+    () => memorySourceSelfHostedEnabled?.() === true,
+  );
   const emailSend: AgentEmailSendCalls = {
     read: (agentId) => request()("POST", AGENT_EMAIL_SEND_ROUTES.settings, decodeAgentEmailSendSettings, { agentId }),
     update: ({ agentId, sendWithoutAsking }) =>
@@ -676,6 +685,7 @@ export function createWebConversationRuntime(
           () => eventsEnabled?.() === true && hasCapability?.(WEBHOOK_DOMAIN_CAPABILITY) === true,
           () => canAdminister?.(AGENT_EMAIL_SEND_CAPABILITY) === true,
           () => hasCapability?.(SIGN_IN_RELAY_RETURN_CAPABILITY) === true,
+          () => canAdminister?.(AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY) === true,
         )
       : undefined,
   };
