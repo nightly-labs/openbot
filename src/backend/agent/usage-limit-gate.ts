@@ -163,6 +163,7 @@ export class UsageLimitGate {
       return false;
     return (
       !this.#recovery.holds(key) &&
+      this.#limits.get(key)?.resetFromUsage !== true &&
       this.#refusedAccount(limit) === undefined &&
       Date.now() - (this.#lastAttempts.get(key) ?? 0) >= HELD_BACKUP_TRIAL_MS
     );
