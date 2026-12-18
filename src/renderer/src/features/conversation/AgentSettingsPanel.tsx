@@ -95,6 +95,7 @@ interface AgentSettingsPanelProps
   sessionSettingsEditable?: boolean;
   emailSendEditable?: boolean;
   memorySourceEditable?: boolean;
+  memorySourceSelfHosted?: boolean;
   serverName?: string | undefined;
   memoryLimit?: number | undefined;
   adminCalls?: ConversationRuntime["admin"] | undefined;
@@ -201,7 +202,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
   const memorySource = createMemo((): AgentMemorySourceApi | undefined => {
     if (!props.memorySourceEditable) return undefined;
     if (props.remoteClient) return props.adminCalls?.memorySource;
-    return desktopMemorySourceApi(memorySourcePort(), props.skillsServerId);
+    return desktopMemorySourceApi(memorySourcePort(), props.skillsServerId, props.memorySourceSelfHosted === true);
   });
   const [panelWidth, setPanelWidth] = createSidePanelWidth();
   const [draft, setDraft] = createStore({

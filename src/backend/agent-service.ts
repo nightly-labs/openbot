@@ -2404,7 +2404,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         servesModel: (model, provider, configRevision) => this.#endpoints.servesClient(model, provider, configRevision),
         requeueChannelDelivery: (deliveryId, continueWork) => this.#requeueChannelDelivery(deliveryId, continueWork),
         mayFailOver: (agentId) => this.#mayFailOver(agentId),
-        turnEnded: (turnId) => this.#turn.hasEnded(turnId),
+        turnEndState: (turnId) =>
+          this.#turn.isCompleting(turnId) ? "completing" : this.#turn.hasEnded(turnId) ? "ended" : null,
         turnRunning: (turnId) => this.#turn.turnStartedAt(turnId) !== null,
         staleTurnSettlement: (agentId, threadId, turnId, channelLaneId) =>
           this.#turnRunsNowhere(agentId, turnId, channelLaneId)

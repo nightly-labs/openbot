@@ -478,6 +478,10 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "共有パスはファイルではなくフォルダーです。",
   "error.backend.pathIsFolder":
     "このリンクはファイルではなくフォルダーを指しています。フォルダー内のファイルへのリンクをエージェントに頼んでください。",
+  "error.backend.spreadsheetTooLarge":
+    "このブックは大きすぎるため、ここでは編集できません。別のアプリで開いてください。",
+  "error.backend.spreadsheetSheetMissing": "このシートはブックにありません。ファイルを開き直してください。",
+  "error.backend.spreadsheetEditFailed": "OpenBot はこのブックを変更できませんでした。",
   "error.backend.sharedPathNotFile": "共有パスがファイルではありません。",
   "error.backend.workspaceFileOutside":
     "ワークスペースのファイルはエージェントのワークスペース内にある必要があります。",
@@ -624,6 +628,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook は下書きを送信しませんでした: {reason}",
   "error.backend.memorySourceSignedOut":
     "このエージェントは {name} にサインインしていません。あなたの設定でもう一度サインインするようユーザーに依頼してください。",
+  "error.backend.memorySourceUnavailable":
+    "このエージェントでは {name} を利用できません。あなたの設定で再接続するようユーザーに依頼してください。",
   "error.backend.webhookDomainInvalid": "ドメイン名を入力してください。例: hooks.example.com。",
   "error.backend.webhookDomainUnreachable":
     "OpenBot は https://{domain} に接続できませんでした。DNS レコードと TLS 証明書を確認して、もう一度お試しください。",

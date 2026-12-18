@@ -432,6 +432,9 @@ export const messages = {
   "error.backend.sharedFileOutside": "يجب أن يكون الملف المشترك داخل الدليل المشترك.",
   "error.backend.sharedPathIsFolder": "المسار المشترك مجلد، وليس ملفًا.",
   "error.backend.pathIsFolder": "يشير هذا الرابط إلى مجلد، وليس إلى ملف. اطلب من الوكيل رابطًا إلى ملف داخل المجلد.",
+  "error.backend.spreadsheetTooLarge": "هذا المصنف كبير جدًا لتعديله هنا. افتحه في تطبيق آخر.",
+  "error.backend.spreadsheetSheetMissing": "لم تعد هذه الورقة موجودة في المصنف. افتح الملف مرة أخرى.",
+  "error.backend.spreadsheetEditFailed": "تعذر على OpenBot تغيير هذا المصنف.",
   "error.backend.sharedPathNotFile": "المسار المشترك ليس ملفًا.",
   "error.backend.workspaceFileOutside": "يجب أن يكون ملف مساحة العمل داخل مساحة عمل الوكيل.",
   "error.backend.workspacePathNotFile": "مسار مساحة العمل ليس ملفًا.",
@@ -576,6 +579,7 @@ export const messages = {
   "error.backend.outlookSendFailed": "لم يرسل Outlook المسودة: {reason}",
   "error.backend.memorySourceSignedOut":
     "لم يتم تسجيل الدخول إلى {name} لهذا الوكيل. اطلب من المستخدم تسجيل الدخول مرة أخرى في إعداداتك.",
+  "error.backend.memorySourceUnavailable": "{name} غير متاح لهذا الوكيل. اطلب من المستخدم إعادة توصيله في إعداداتك.",
   "error.backend.webhookDomainInvalid": "أدخل اسم نطاق، مثل hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "تعذّر على OpenBot الوصول إلى https://{domain}. تحقق من سجل DNS وشهادة TLS، ثم حاول مرة أخرى.",

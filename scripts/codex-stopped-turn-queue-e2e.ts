@@ -33,7 +33,7 @@ const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const FAKE_CODEX = `#!/usr/bin/env node
 const fs = require("node:fs");
 if (process.argv.includes("--version")) {
-  process.stdout.write("codex-cli 0.173.0\\n");
+  process.stdout.write("codex-cli 0.178.0\\n");
   process.exit(0);
 }
 const log = (entry) => fs.appendFileSync(process.env.OPENBOT_FAKE_CODEX_LOG, JSON.stringify(entry) + "\\n");
@@ -78,7 +78,13 @@ const answer = (message) => {
       const threadId = message.method === "thread/start" ? "thread-" + process.pid + "-" + (++threads) : params.threadId;
       return write({ id: message.id, result: { thread: { id: threadId, turns: [] } } });
     }
-    case "thread/backgroundTerminals/list": return write({ id: message.id, result: { data: [] } });
+    case "thread/backgroundTerminals/list": {
+      const data = [...held.values()].some((turn) => turn.threadId === params.threadId && turn.command)
+        ? [{ itemId: "command-1", processId: "2026" }] : [];
+      return write({ id: message.id, result: { data } });
+    }
+    case "thread/backgroundTerminals/terminate": return write({ id: message.id, result: {} });
+    case "turn/steer": return write({ id: message.id, result: { turnId: params.expectedTurnId } });
     case "thread/name/set": return write({ id: message.id, result: {} });
     case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
     case "thread/turns/list":
@@ -98,7 +104,12 @@ const answer = (message) => {
         setTimeout(() => finishTurn(threadId, turnId, "Answered: " + text.split("\\n").pop(), "completed"), 30);
         return;
       }
-      held.set(turnId, { threadId, mode, stopped: false });
+      const command = text.includes("Wait for a command.");
+      held.set(turnId, { threadId, mode, stopped: false, command });
+      if (command) {
+        const item = { type: "commandExecution", id: "command-1", source: "unifiedExecStartup", processId: "2026", command: "sleep 60", status: "inProgress" };
+        write({ method: "item/started", params: { threadId, turnId, item } });
+      }
       return;
     }
     case "turn/interrupt": {
@@ -155,7 +166,13 @@ interface RoutineReport {
   passed: boolean;
 }
 
-const report: { cases: CaseReport[]; routineRun?: RoutineReport; passed: boolean; error?: string } = {
+const report: {
+  stopDuringSteerMs?: number;
+  cases: CaseReport[];
+  routineRun?: RoutineReport;
+  passed: boolean;
+  error?: string;
+} = {
   cases: [],
   passed: false,
 };
@@ -196,22 +213,22 @@ async function waitFor<T>(
   }
 }
 
-function codexStarts(): number {
+function loggedRequests(method: string) {
   return completeLines(readFileSync(logPath, "utf8"))
     .filter(Boolean)
     .map((line): unknown => JSON.parse(line))
-    .filter((entry) => isRecord(entry) && getString(entry, "method") === "initialize").length;
+    .filter((entry) => isRecord(entry) && getString(entry, "method") === method);
+}
+
+function codexStarts(): number {
+  return loggedRequests("initialize").length;
 }
 
 function startedThreads(): string[] {
-  return completeLines(readFileSync(logPath, "utf8"))
-    .filter(Boolean)
-    .map((line): unknown => JSON.parse(line))
-    .flatMap((entry) => {
-      if (!isRecord(entry) || getString(entry, "method") !== "turn/start") return [];
-      const threadId = getString(getRecord(entry, "params"), "threadId");
-      return threadId ? [threadId] : [];
-    });
+  return loggedRequests("turn/start").flatMap((entry) => {
+    const threadId = getString(getRecord(entry, "params"), "threadId");
+    return threadId ? [threadId] : [];
+  });
 }
 
 let late = 0;
@@ -364,6 +381,35 @@ try {
   assert.ok(routineRun.renderStillWorking, "routine: the render job stopped");
   await runCauseEffect(agents.interrupt(renderer.id, renderTurn));
   routineRun.passed = true;
+  const waiting = await runCauseEffect(
+    agents.createAgent({
+      name: "Command",
+      description: "Runs a command.",
+      avatarSeed: "command",
+      avatarHue: null,
+      initialMessage: "Make the audio. Wait for a command.",
+    }),
+  );
+  const turn = await waitFor("the command turn", () => activeTurn(waiting.id));
+  const pending = await runCauseEffect(agents.sendMessage({ agentId: waiting.id, text: "Check the command." }));
+  const deliveryId = pending.deliveries[0]?.id;
+  assert.ok(deliveryId);
+  await runCauseEffect(agents.steerQueuedMessage({ agentId: waiting.id, deliveryId, expectedTurnId: turn }));
+  const interrupted = () =>
+    loggedRequests("turn/interrupt").filter((entry) => getString(getRecord(entry, "params"), "turnId") === turn).length;
+  await waitFor("the command interrupt", () => interrupted() > 0);
+  const started = Date.now();
+  await runCauseEffect(agents.interrupt(waiting.id, turn));
+  await waitFor("Stop during a message", async () => (await activeTurn(waiting.id)) === null);
+  report.stopDuringSteerMs = Date.now() - started;
+  assert.ok(report.stopDuringSteerMs < 10_000 + STOPPED_TURN_SLACK_MS, "Stop waited for two interrupt deadlines.");
+  assert.equal(interrupted(), 1);
+  assert.equal(
+    loggedRequests("thread/backgroundTerminals/terminate").filter(
+      (entry) => getString(getRecord(entry, "params"), "processId") === "2026",
+    ).length,
+    1,
+  );
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

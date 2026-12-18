@@ -129,6 +129,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "Das Komprimieren des Kontexts wird von dieser Verbindung nicht unterstützt.",
   "error.team.messageDeleteUnsupported": "Diese Verbindung unterstützt das Löschen von Nachrichten nicht.",
   "error.team.workspaceDirectoryUnsupported": "Diese Verbindung unterstützt das Anzeigen von Ordnern nicht.",
+  "error.team.spreadsheetCellsUnsupported": "Diese Verbindung unterstützt das Bearbeiten von Tabellen nicht.",
   "error.team.conversationFileSearchUnsupported": "Diese Verbindung unterstützt das Suchen von Dateien nicht.",
   "error.team.threadMessageSearchUnsupported": "Diese Verbindung unterstützt das Suchen in Nebenthreads nicht.",
   "error.team.sideQuestionUnsupported": "Diese Verbindung unterstützt keine Nebenfragen.",

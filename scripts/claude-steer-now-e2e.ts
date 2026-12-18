@@ -16,8 +16,9 @@ import type { ReadProviderHistory } from "../src/backend/provider-history";
 import { completeLines } from "./complete-lines";
 
 const HELD = process.argv.find((arg) => arg.startsWith("--held="))?.slice("--held=".length) ?? null;
-if (HELD !== null && !["takeover", "api-key", "thinking", "reply"].includes(HELD))
+if (HELD !== null && !["takeover", "api-key", "thinking", "reply", "bash", "bash-early", "bash-refused"].includes(HELD))
   throw new Error(`Unknown --held=${HELD}.`);
+const HELD_BASH = HELD === "bash" || HELD === "bash-early" || HELD === "bash-refused";
 const HELD_TAKEOVER = HELD === "takeover";
 const HELD_STREAM = HELD === "thinking" || HELD === "reply";
 const HELD_API_KEY = HELD === "api-key";
@@ -40,14 +41,18 @@ const WORKING_TEXT = "Starting the long command.";
 const STEERED_ANSWER = "Answer of the steered message.";
 const STEERED_MESSAGE = "Steered message.";
 const HELD_TOOL_ID = "toolu_held_command";
-const HELD_TOOL_USE = WAITS_FOR_PERSON
-  ? { type: "tool_use", id: HELD_TOOL_ID, name: "Bash", input: { command: "sleep 600" } }
-  : {
-      type: "tool_use",
-      id: HELD_TOOL_ID,
-      name: "Agent",
-      input: { description: "Long research", prompt: "Research the topic.", subagent_type: "general-purpose" },
-    };
+const HELD_TOOL_USE =
+  WAITS_FOR_PERSON || HELD_BASH
+    ? { type: "tool_use", id: HELD_TOOL_ID, name: "Bash", input: { command: "sleep 600" } }
+    : {
+        type: "tool_use",
+        id: HELD_TOOL_ID,
+        name: "Agent",
+        input: { description: "Long research", prompt: "Research the topic.", subagent_type: "general-purpose" },
+      };
+const BACKGROUND_RESULT = HELD_BASH
+  ? { backgroundTaskId: "bash-held", backgroundedByUser: true, stdout: "", stderr: "", interrupted: false }
+  : { isAsync: true, status: "async_launched", agentId: "agent-held", description: "Long research" };
 const heldToolEvents: Array<{ method: string; turnId: string | null; status: string | null }> = [];
 const KEY_CARD_TITLE = "Key for the steer check";
 const HELD_HOST_TOOL = HELD_TAKEOVER ? "tool_call" : HELD_API_KEY ? "request_api_key" : "list_agents";
@@ -165,8 +170,17 @@ const finishHeld = () => {
   result(next, { subtype: "success", is_error: false, result: ${JSON.stringify(STEERED_ANSWER)},
     terminal_reason: "completed", user_message_uuids: [done.uuid, next.uuid] });
 };
+let registered = false;
+const registerBash = () => {
+  registered = true;
+  write(frame({ type: "system", subtype: "task_started", task_id: "bash-held",
+    task_type: "local_bash", tool_use_id: ${JSON.stringify(HELD_TOOL_ID)}, is_backgrounded: false, uuid: randomUUID() }));
+};
 const turn = (message) => {
-  fs.appendFileSync(${JSON.stringify(priorityLog)}, JSON.stringify({ uuid: message.uuid, priority: message.priority ?? null, stage }) + "\\n");
+  const content = message.message.content;
+  const bashNote = Array.isArray(content) && content[0]?.text?.startsWith("<openbot_steer>") &&
+    content[1]?.text?.includes(${JSON.stringify(STEERED_MESSAGE)});
+  fs.appendFileSync(${JSON.stringify(priorityLog)}, JSON.stringify({ uuid: message.uuid, priority: message.priority ?? null, stage, bashNote }) + "\\n");
   if (held && stage && message.priority === "now") {
     const stopped = held;
     held = null;
@@ -187,12 +201,19 @@ const turn = (message) => {
   }
   if (held) {
     waiting = message;
+    if (${JSON.stringify(HELD === "bash-early")}) registerBash();
+    if (${JSON.stringify(HELD === "bash-refused")}) {
+      write(frame({ type: "user", uuid: randomUUID(), message: { role: "user",
+        content: [{ type: "tool_result", tool_use_id: ${JSON.stringify(HELD_TOOL_ID)}, content: "Done." }] } }));
+      finishHeld();
+    }
     return;
   }
   if (${JSON.stringify(HELD_STREAM)} && JSON.stringify(message.message).includes("steer-now")) return holdStream(message);
   if (JSON.stringify(message.message).includes("steer-now")) {
     begin(message, ${JSON.stringify(WORKING_TEXT)});
     assistant(message, [{ type: "text", text: ${JSON.stringify(WORKING_TEXT)} }, ${JSON.stringify(HELD_TOOL_USE)}], "tool_use");
+    if (${JSON.stringify(HELD_TOOL_USE.name === "Bash" && HELD !== "bash-early")}) registerBash();
     if (${JSON.stringify(WAITS_FOR_PERSON)})
       write({ type: "control_request", request_id: "req_held_host_tool", request: { subtype: "mcp_message", server_name: "openbot",
         message: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: ${JSON.stringify(HELD_HOST_TOOL)}, arguments: ${JSON.stringify(HELD_HOST_ARGUMENTS)} } } } });
@@ -216,16 +237,20 @@ process.stdin.on("data", (chunk) => {
     const message = JSON.parse(line);
     if (message.type === "control_request" && message.request?.subtype === "background_tasks") {
       fs.appendFileSync(${JSON.stringify(backgroundLog)}, JSON.stringify(message.request.tool_use_id ?? null) + "\\n");
-      const moves = Boolean(held) && message.request.tool_use_id === ${JSON.stringify(HELD_TOOL_ID)};
+      const moves = (${JSON.stringify(!HELD_BASH)} || registered) && ${JSON.stringify(HELD !== "bash-refused")} &&
+        Boolean(held) && message.request.tool_use_id === ${JSON.stringify(HELD_TOOL_ID)};
       write({ type: "control_response", response: { subtype: "success", request_id: message.request_id, response: { backgrounded: moves } } });
       if (moves) {
         const uuid = randomUUID();
         const content = [{ type: "tool_result", tool_use_id: ${JSON.stringify(HELD_TOOL_ID)}, content: "Running in the background." }];
         save({ type: "user", uuid, message: { role: "user", content } });
         write(frame({ type: "user", uuid, message: { role: "user", content },
-          tool_use_result: { isAsync: true, status: "async_launched", agentId: "agent-held", description: "Long research" } }));
-        backgrounded = held;
-        held = null;
+          tool_use_result: ${JSON.stringify(BACKGROUND_RESULT)} }));
+        if (waiting) finishHeld();
+        else {
+          backgrounded = held;
+          held = null;
+        }
       }
     }
     else if (message.type === "control_request")
@@ -338,7 +363,7 @@ interface TurnRow {
 
 const report: {
   steerDeliveryId?: string;
-  priorities?: Array<{ uuid: string; priority: string | null; stage?: string | null }>;
+  priorities?: Array<{ uuid: string; priority: string | null; stage?: string | null; bashNote: boolean }>;
   backgroundMoves?: Array<string | null>;
   turns?: TurnRow[];
   deliveries?: Array<{ id: string; status: string }>;
@@ -486,6 +511,7 @@ try {
     : [];
   assert.equal(report.priorities.length, 2, "Claude gets the first message and the steer.");
   assert.equal(report.priorities[0]?.priority, null, "The first message has no priority.");
+  assert.equal(report.priorities[1]?.bashNote, HELD_BASH, "Only a Bash steer gets a separate command reminder.");
   if (HELD_STREAM) {
     assert.equal(report.priorities[1]?.priority, "now", "The steer stops the model step.");
     assert.equal(
@@ -499,9 +525,7 @@ try {
   assert.deepEqual(
     report.backgroundMoves,
     WAITS_FOR_PERSON || HELD_STREAM ? [] : [HELD_TOOL_ID],
-    WAITS_FOR_PERSON
-      ? "The steer waits for the card and moves nothing."
-      : "The steer moves the running subagent to the background.",
+    WAITS_FOR_PERSON ? "The steer waits for the card and moves nothing." : "The steer targets the running task.",
   );
   assert.ok(
     report.turns.every((turn) => turn.status === "completed"),

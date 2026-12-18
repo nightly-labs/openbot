@@ -69,6 +69,7 @@ import {
 } from "./agent/acp-subagent-updates";
 import {
   BACKGROUND_WAKE_NOTE,
+  geminiCommandSteerNote,
   isTurnContextBlock,
   SELF_WAKE_NOTE,
   SESSION_RELOAD_NOTE,
@@ -404,6 +405,7 @@ interface AcpTurn {
   userAnswered: Deferred.Deferred<void> | null;
   openbotToolCalls: number;
   awaitingCommands: boolean;
+  commandReplyPending: boolean;
   ownReply: "none" | "reported" | "open" | "ended";
   abandoned: boolean;
   stallCancel: "waiting" | "answered" | null;
@@ -1611,7 +1613,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
         turn.quietNoUpdate = false;
         if (steer) yield* this.#steerSession(steer, thread, turn, getString(params, "clientUserMessageId"), blocks);
-        else yield* turn.steerLock.withPermit(this.#steerByPrompt(thread, turn, blocks));
+        else
+          yield* turn.steerLock.withPermit(
+            this.#steerByPrompt(thread, turn, blocks, isRecord(params) && params.steerDuringCommand === true),
+          );
         turn.lastActivityAt = Date.now();
         turn.modelRetries = 0;
         return yield* providerSync(() => decoder({ turnId: turn.id }));
@@ -3088,6 +3093,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       userAnswered: null,
       openbotToolCalls: 0,
       awaitingCommands: false,
+      commandReplyPending: false,
       ownReply: "none",
       abandoned: false,
       stallCancel: null,
@@ -3467,21 +3473,23 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #backgroundCommands(turn: AcpTurn): string {
+    return this.#backgroundCommandIds(turn).join("\n");
+  }
+
+  #backgroundCommandIds(turn: AcpTurn): string[] {
     const failed =
       turn.providerError !== null ||
       turn.sdkFailureAt !== null ||
       this.#flavor.sdkHarness?.answerIsFailure.test(turn.text) === true;
     if (!this.#flavor.wakesAfterPromptEnds || !this.#steersByPrompt || turn.stopped || turn.quietNoUpdate || failed)
-      return "";
-    return [...turn.toolItems.values()]
-      .filter(
-        (item) =>
-          item.toolKind === "execute" &&
-          item.status === "in_progress" &&
-          !(isRecord(item.arguments) && item.arguments.IsDaemon === true),
-      )
-      .map((item) => item.id)
-      .join("\n");
+      return [];
+    const ids: string[] = [];
+    for (const [id, item] of turn.toolItems) {
+      if (item.toolKind !== "execute" || item.status !== "in_progress") continue;
+      if (isRecord(item.arguments) && item.arguments.IsDaemon === true) continue;
+      ids.push(id);
+    }
+    return ids;
   }
 
   readonly #awaitSessionChange = Effect.fn("AcpAgentClient.awaitSessionChange")(function* (
@@ -3541,14 +3549,19 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     thread: AcpThread,
     turn: AcpTurn,
     prompt: ContentBlock[],
+    userSteer: boolean,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     if (thread.activeTurn !== turn || turn.stopped || turn.completing || turn.waitingOnUser > 0)
       return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
     const open = turn.lastPrompt;
+    const running = userSteer ? this.#backgroundCommandIds(turn) : [];
+    if (running.length) prompt.unshift({ type: "text", text: geminiCommandSteerNote(running.length) });
     const reply = Deferred.makeUnsafe<Result.Result<PromptResponse, ProviderClientOperationError>>();
     turn.steerReplies.push(reply);
     yield* Effect.forkIn(
-      this.#turnPrompt(thread, turn, prompt).pipe(Effect.flatMap((result) => Deferred.succeed(reply, result))),
+      this.#turnPrompt(thread, turn, prompt, running.length > 0).pipe(
+        Effect.flatMap((result) => Deferred.succeed(reply, result)),
+      ),
       this.#scope,
       { startImmediately: true },
     );
@@ -3565,6 +3578,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const index = turn.steerReplies.indexOf(reply);
     if (index >= 0) turn.steerReplies.splice(index, 1);
     turn.lastPrompt = open;
+    turn.commandReplyPending = false;
     logger.warn("An ACP agent refused a steer prompt. The message waits in the queue.", {
       provider: this.provider,
       cause: this.#redact(failureText(first.failure.cause)),
@@ -3576,9 +3590,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     thread: AcpThread,
     turn: AcpTurn,
     prompt: ContentBlock[],
+    commandReplyPending = false,
   ): Effect.Effect<Result.Result<PromptResponse, ProviderClientOperationError>> {
     return Effect.suspend(() => {
       const answered = Deferred.makeUnsafe<void>();
+      turn.commandReplyPending = commandReplyPending;
       turn.lastPrompt = answered;
       return providerCall(() =>
         this.#trackedPrompt(thread, this.#sessionConnection(thread).prompt({ sessionId: thread.id, prompt })),
@@ -3941,6 +3957,16 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
     if (update.sessionUpdate === "usage_update") {
       if (active?.awaitingCommands && active.ownReply === "open") active.ownReply = "ended";
+      if (
+        active?.commandReplyPending &&
+        !active.completing &&
+        active.text.trim() &&
+        active.textToolCallAt === null &&
+        this.#backgroundCommandIds(active).length > 0
+      ) {
+        active.commandReplyPending = false;
+        this.#completeMessage(thread, active, "final_answer");
+      }
       if (thread.contextUsed !== null && update.used < thread.contextUsed * ACP_COMPACTION_CONTEXT_RATIO)
         this.#compacted(thread);
       thread.contextUsed = update.used;
@@ -5328,9 +5354,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       status === "completed" &&
       !turn.stopped &&
       [...turn.toolItems.values()].some((item) => item.status === "in_progress");
-    const heldCommands = workRuns ? this.#backgroundCommands(turn).split("\n").filter(Boolean) : [];
+    const heldCommands = workRuns ? this.#backgroundCommandIds(turn) : [];
     if (turn.stopped) thread.workHold?.commands.clear();
-    const commands = thread.wakesAfterCommands && status === "completed" ? this.#backgroundCommands(turn) : "";
+    const commands = thread.wakesAfterCommands ? heldCommands.join("\n") : "";
     const commandWake = commands !== "" && !(turn.wake && commands === this.#selfWakes.get(thread)?.commands);
     const earlierCommands = (this.#selfWakes.get(thread)?.commands ?? "").split("\n").filter(Boolean);
     const endedTools = new Set(turn.messages.flatMap((item) => (item.type === "toolCall" ? [item.id] : [])));

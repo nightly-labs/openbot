@@ -1434,10 +1434,11 @@ the server, or turns these reviews off; off, no review sends anything. An owner 
 server can change it.
 
 When the user sets the memory of an agent to Hindsight or Mem0, that agent saves and finds its
-memories in the user's account of that app, through an MCP sign-in that only this agent uses. The
-text that the agent saves, and its search text, go to that app, with the application's secret
-redaction. OpenBot then sends no memories of that agent to the memory review. Memories that OpenBot
-saved before stay in the local database.
+memories in the user's account of that app, through an MCP sign-in that only this agent uses, or
+for Hindsight, on a local or self-hosted Hindsight server that the user configures with an optional
+API key and bank name. The text that the agent saves, and its search text, go to that app or server,
+with the application's secret redaction. OpenBot then sends no memories of that agent to the memory
+review. Memories that OpenBot saved before stay in the local database.
 
 Server settings > General > Learn from my browsing is off by default. When it is on, and you or a
 team member control a page of an agent's browser, OpenBot records the address of each page (the host
@@ -1464,7 +1465,10 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
 - The local team configuration contains team member profiles, password hashes and salts when local
   password sign-in is used, invite and session token hashes, and the team identity key pair.
 - `~/.codex` is owned by Codex CLI and contains its login and thread data. OpenBot does not copy or
-  manage Codex credentials.
+  manage Codex credentials. OpenBot can read the last 512 KiB of the current Codex session file to
+  identify the terminals that Codex is waiting on. This can occur when a message stays unread
+  during a command, when you select Stop, or when a turn reaches its inactivity limit. This check
+  stays on the computer that runs OpenBot.
 - `~/.claude` is owned by Claude CLI and contains its login and session data. OpenBot does not copy
   or manage Claude credentials.
 - The MCP sign-ins are kept in `~/Library/Application Support/OpenBot`, encrypted by the operating

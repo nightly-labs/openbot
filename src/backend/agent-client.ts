@@ -35,6 +35,13 @@ export interface AppliedCompaction {
   readonly contextTokens: number;
 }
 
+export interface CommandWaitResult {
+  readonly sessionId: string;
+  readonly result?: { readonly itemId: string; readonly output: string; readonly exitCode: number | null };
+}
+
+export type CommandWaitTarget = { readonly newCommands: number } | { readonly sessionIds: readonly string[] };
+
 export interface AgentClient {
   readonly provider: AgentProvider;
   readonly cliVersion?: string;
@@ -88,6 +95,11 @@ export interface AgentClient {
   ): Effect.Effect<RelayedMcpToolOutcome | null>;
   relaysMcpServer?(externalThreadId: string, config: McpServerConfig): boolean;
   holdsBackgroundWork?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
+  waitForCommands?(
+    threadId: string,
+    turnId: string,
+    target: CommandWaitTarget,
+  ): Effect.Effect<"message" | "check_output" | readonly CommandWaitResult[]>;
   wakesAfterBackgroundWork?(externalThreadId: string): Effect.Effect<boolean, ProviderClientOperationError>;
   wakeAfterLostWork?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;
   archiveThread?(externalThreadId: string): Effect.Effect<void, ProviderClientOperationError>;

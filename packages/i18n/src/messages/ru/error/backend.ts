@@ -462,6 +462,10 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Общий путь — это папка, а не файл.",
   "error.backend.pathIsFolder":
     "Эта ссылка ведёт на папку, а не на файл. Попросите агента дать ссылку на файл в этой папке.",
+  "error.backend.spreadsheetTooLarge":
+    "Эта книга слишком большая для изменения здесь. Откройте её в другом приложении.",
+  "error.backend.spreadsheetSheetMissing": "Этого листа больше нет в книге. Откройте файл снова.",
+  "error.backend.spreadsheetEditFailed": "OpenBot не смог изменить эту книгу.",
   "error.backend.sharedPathNotFile": "Общий путь не указывает на файл.",
   "error.backend.workspaceFileOutside": "Файл рабочего пространства должен находиться в рабочем пространстве агента.",
   "error.backend.workspacePathNotFile": "Путь в рабочем пространстве не указывает на файл.",
@@ -609,6 +613,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook не отправил черновик: {reason}",
   "error.backend.memorySourceSignedOut":
     "Для этого агента не выполнен вход в {name}. Попросите пользователя снова войти в ваших настройках.",
+  "error.backend.memorySourceUnavailable":
+    "{name} недоступен для этого агента. Попросите пользователя подключить его снова в ваших настройках.",
   "error.backend.webhookDomainInvalid": "Введите имя домена, например hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot не удалось подключиться к https://{domain}. Проверьте DNS-запись и сертификат TLS, затем повторите попытку.",

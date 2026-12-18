@@ -495,6 +495,10 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Der geteilte Pfad ist ein Ordner, keine Datei.",
   "error.backend.pathIsFolder":
     "Dieser Link führt zu einem Ordner, nicht zu einer Datei. Bitte den Agenten um einen Link zu einer Datei im Ordner.",
+  "error.backend.spreadsheetTooLarge":
+    "Diese Arbeitsmappe ist zu groß, um sie hier zu bearbeiten. Öffne sie in einer anderen App.",
+  "error.backend.spreadsheetSheetMissing": "Dieses Blatt ist nicht mehr in der Arbeitsmappe. Öffne die Datei erneut.",
+  "error.backend.spreadsheetEditFailed": "OpenBot konnte diese Arbeitsmappe nicht ändern.",
   "error.backend.sharedPathNotFile": "Der geteilte Pfad ist keine Datei.",
   "error.backend.workspaceFileOutside": "Die Arbeitsbereichsdatei muss im Arbeitsbereich des Agenten liegen.",
   "error.backend.workspacePathNotFile": "Der Arbeitsbereichspfad ist keine Datei.",
@@ -651,6 +655,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook hat den Entwurf nicht gesendet: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} ist für diesen Agenten nicht angemeldet. Bitte den Nutzer, sich in deinen Einstellungen erneut anzumelden.",
+  "error.backend.memorySourceUnavailable":
+    "{name} ist für diesen Agenten nicht verfügbar. Bitte den Nutzer, es in deinen Einstellungen erneut zu verbinden.",
   "error.backend.webhookDomainInvalid": "Gib einen Domainnamen ein, zum Beispiel hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot konnte https://{domain} nicht erreichen. Prüfe den DNS-Eintrag und das TLS-Zertifikat und versuche es erneut.",

@@ -461,6 +461,10 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Ścieżka współdzielona jest folderem, nie plikiem.",
   "error.backend.pathIsFolder":
     "Ten link prowadzi do folderu, a nie do pliku. Poproś agenta o link do pliku w tym folderze.",
+  "error.backend.spreadsheetTooLarge":
+    "Ten skoroszyt jest za duży, aby edytować go tutaj. Otwórz go w innej aplikacji.",
+  "error.backend.spreadsheetSheetMissing": "Tego arkusza nie ma już w skoroszycie. Otwórz plik ponownie.",
+  "error.backend.spreadsheetEditFailed": "OpenBot nie mógł zmienić tego skoroszytu.",
   "error.backend.sharedPathNotFile": "Ścieżka współdzielona nie jest plikiem.",
   "error.backend.workspaceFileOutside": "Plik obszaru roboczego musi znajdować się w obszarze roboczym agenta.",
   "error.backend.workspacePathNotFile": "Ścieżka obszaru roboczego nie jest plikiem.",
@@ -605,6 +609,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook nie wysłał wersji roboczej: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} nie jest zalogowany dla tego agenta. Poproś użytkownika, aby zalogował się ponownie w twoich ustawieniach.",
+  "error.backend.memorySourceUnavailable":
+    "{name} nie jest dostępny dla tego agenta. Poproś użytkownika, aby połączył go ponownie w twoich ustawieniach.",
   "error.backend.webhookDomainInvalid": "Wpisz nazwę domeny, na przykład hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot nie mógł połączyć się z https://{domain}. Sprawdź rekord DNS i certyfikat TLS, a potem spróbuj ponownie.",

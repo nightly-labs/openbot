@@ -116,6 +116,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "この接続はコンテキストの圧縮に対応していません。",
   "error.team.messageDeleteUnsupported": "この接続はメッセージの削除に対応していません。",
   "error.team.workspaceDirectoryUnsupported": "この接続ではフォルダーを表示できません。",
+  "error.team.spreadsheetCellsUnsupported": "この接続ではスプレッドシートの編集はサポートされていません。",
   "error.team.conversationFileSearchUnsupported": "この接続ではファイルを検索できません。",
   "error.team.threadMessageSearchUnsupported": "この接続ではサイドスレッドを検索できません。",
   "error.team.sideQuestionUnsupported": "この接続ではサイド質問を使えません。",

@@ -117,6 +117,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "To połączenie nie obsługuje kompaktowania kontekstu.",
   "error.team.messageDeleteUnsupported": "To połączenie nie obsługuje usuwania wiadomości.",
   "error.team.workspaceDirectoryUnsupported": "To połączenie nie obsługuje pokazywania folderów.",
+  "error.team.spreadsheetCellsUnsupported": "To połączenie nie obsługuje edycji arkuszy kalkulacyjnych.",
   "error.team.conversationFileSearchUnsupported": "To połączenie nie obsługuje wyszukiwania plików.",
   "error.team.threadMessageSearchUnsupported": "To połączenie nie obsługuje wyszukiwania w wątkach pobocznych.",
   "error.team.sideQuestionUnsupported": "To połączenie nie obsługuje pytań pobocznych.",

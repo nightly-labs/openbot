@@ -308,7 +308,8 @@ export class QueueControls {
     const liveSnapshot = () => this.#conversation.ensureSnapshot(agent.id, publicThreadId);
     yield* this.#mailbox.markSteering(input.deliveryId, turnId).pipe(toQueueOperationFailed);
     this.#mailboxSync.emitQueue(agent.id);
-    const note = steerNoteFor(providerForAgent(agent), context.delivery.sender, context.delivery.text);
+    const provider = providerForAgent(agent);
+    const note = steerNoteFor(provider, context.delivery.sender, context.delivery.text);
     const turnDeliveries = this.#mailbox
       .findDeliveriesByTurn(agent.id, turnId)
       .filter(({ delivery }) => delivery.id !== input.deliveryId);
@@ -322,6 +323,9 @@ export class QueueControls {
         ),
       );
     const pastedTexts = yield* readPastedTexts([context]);
+    const userSteer =
+      context.delivery.sender.kind === "user" &&
+      !(publicThreadId !== null && this.#hooks.asksUserInTurn(agent.id, publicThreadId, turnId));
     yield* client
       .request(
         "turn/steer",
@@ -329,12 +333,10 @@ export class QueueControls {
           threadId: session,
           expectedTurnId: turnId,
           clientUserMessageId: input.deliveryId,
-          ...(providerForAgent(agent) === "claude" &&
-          busyModeSteer &&
-          (context.delivery.sender.kind !== "user" ||
-            (publicThreadId !== null && this.#hooks.asksUserInTurn(agent.id, publicThreadId, turnId)))
-            ? { waitsForRunningTools: true }
+          ...((provider === "codex" || provider === "antigravity") && userSteer && note
+            ? { steerDuringCommand: true }
             : {}),
+          ...(provider === "claude" && busyModeSteer && !userSteer ? { waitsForRunningTools: true } : {}),
           input: [
             ...(note ? [{ type: "text" as const, text: note }] : []),
             ...deliveryPromptInput(context, {
@@ -370,7 +372,7 @@ export class QueueControls {
               sender: this.#mailbox.senderMember(context.delivery.messageId),
               closedQuestions: this.#hooks.closedQuestions(input.deliveryId),
               chatGuidance: !routineTurn && publicThreadId === agent.threadId ? this.#hooks.chatGuidance : undefined,
-              steerFramedAsUser: providerForAgent(agent) === "claude",
+              steerFramedAsUser: provider === "claude",
               steersQuietTurn,
               pastedTexts,
             }),

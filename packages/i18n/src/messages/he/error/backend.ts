@@ -427,6 +427,9 @@ export const messages = {
   "error.backend.sharedFileOutside": "קובץ משותף חייב להיות בתוך התיקייה המשותפת.",
   "error.backend.sharedPathIsFolder": "הנתיב המשותף הוא תיקייה, לא קובץ.",
   "error.backend.pathIsFolder": "הקישור הזה מוביל לתיקייה, לא לקובץ. בקשו מהסוכן קישור לקובץ בתוך התיקייה.",
+  "error.backend.spreadsheetTooLarge": "חוברת העבודה הזו גדולה מדי לעריכה כאן. פתחו אותה באפליקציה אחרת.",
+  "error.backend.spreadsheetSheetMissing": "הגיליון הזה כבר לא נמצא בחוברת העבודה. פתחו את הקובץ שוב.",
+  "error.backend.spreadsheetEditFailed": "OpenBot לא הצליח לשנות את חוברת העבודה הזו.",
   "error.backend.sharedPathNotFile": "הנתיב המשותף אינו קובץ.",
   "error.backend.workspaceFileOutside": "קובץ בסביבת עבודה חייב להיות בתוך סביבת העבודה של הסוכן.",
   "error.backend.workspacePathNotFile": "נתיב סביבת העבודה אינו קובץ.",
@@ -567,6 +570,8 @@ export const messages = {
   "error.backend.gmailSendFailed": "Gmail לא שלח את הטיוטה: {reason}",
   "error.backend.outlookSendFailed": "Outlook לא שלח את הטיוטה: {reason}",
   "error.backend.memorySourceSignedOut": "{name} לא מחובר עבור הסוכן הזה. יש לבקש מהמשתמש להתחבר שוב בהגדרות שלך.",
+  "error.backend.memorySourceUnavailable":
+    "{name} אינו זמין עבור הסוכן הזה. יש לבקש מהמשתמש לחבר אותו שוב בהגדרות שלך.",
   "error.backend.webhookDomainInvalid": "הזן שם דומיין, לדוגמה hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot לא הצליח להגיע אל https://{domain}. בדוק את רשומת ה-DNS ואת אישור ה-TLS, ונסה שוב.",

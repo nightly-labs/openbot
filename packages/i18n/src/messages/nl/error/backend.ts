@@ -479,6 +479,9 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Het gedeelde pad is een map, geen bestand.",
   "error.backend.pathIsFolder":
     "Deze link verwijst naar een map, niet naar een bestand. Vraag de agent om een link naar een bestand in de map.",
+  "error.backend.spreadsheetTooLarge": "Deze werkmap is te groot om hier te bewerken. Open hem in een andere app.",
+  "error.backend.spreadsheetSheetMissing": "Dit blad staat niet meer in de werkmap. Open het bestand opnieuw.",
+  "error.backend.spreadsheetEditFailed": "OpenBot kon deze werkmap niet wijzigen.",
   "error.backend.sharedPathNotFile": "Het gedeelde pad is geen bestand.",
   "error.backend.workspaceFileOutside": "Een werkruimtebestand moet in de werkruimte van de agent staan.",
   "error.backend.workspacePathNotFile": "Het werkruimtepad is geen bestand.",
@@ -633,6 +636,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook heeft het concept niet verzonden: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} is niet ingelogd voor deze agent. Vraag de gebruiker om opnieuw in te loggen in je instellingen.",
+  "error.backend.memorySourceUnavailable":
+    "{name} is niet beschikbaar voor deze agent. Vraag de gebruiker om opnieuw verbinding te maken in je instellingen.",
   "error.backend.webhookDomainInvalid": "Voer een domeinnaam in, bijvoorbeeld hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot kon https://{domain} niet bereiken. Controleer het DNS-record en het TLS-certificaat en probeer het opnieuw.",

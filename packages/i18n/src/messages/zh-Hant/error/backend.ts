@@ -401,6 +401,9 @@ export const messages = {
   "error.backend.sharedFileOutside": "共享檔案必須放在共享目錄裡。",
   "error.backend.sharedPathIsFolder": "這個共享路徑指向資料夾，而不是檔案。",
   "error.backend.pathIsFolder": "此連結指向資料夾，而不是檔案。請讓助手提供資料夾中某個檔案的連結。",
+  "error.backend.spreadsheetTooLarge": "此工作簿太大，無法在此處編輯。請在其他應用中開啟。",
+  "error.backend.spreadsheetSheetMissing": "此工作表已不在工作簿中。請重新開啟檔案。",
+  "error.backend.spreadsheetEditFailed": "OpenBot 無法更改此工作簿。",
   "error.backend.sharedPathNotFile": "這個共享路徑指向的不是檔案。",
   "error.backend.workspaceFileOutside": "工作區檔案必須位於助手的工作區內。",
   "error.backend.workspacePathNotFile": "這個工作區路徑指向的不是檔案。",
@@ -529,6 +532,7 @@ export const messages = {
   "error.backend.gmailSendFailed": "Gmail 未傳送草稿：{reason}",
   "error.backend.outlookSendFailed": "Outlook 未傳送草稿：{reason}",
   "error.backend.memorySourceSignedOut": "此助手尚未登入 {name}。請讓使用者在你的設定中重新登入。",
+  "error.backend.memorySourceUnavailable": "此助手無法使用 {name}。請讓使用者在你的設定中重新連線。",
   "error.backend.webhookDomainInvalid": "請輸入域名，例如 hooks.example.com。",
   "error.backend.webhookDomainUnreachable": "OpenBot 無法訪問 https://{domain}。請檢查 DNS 記錄和 TLS 證書，然後重試。",
   "error.backend.webhookDomainNotForwarded":

@@ -238,6 +238,25 @@ function importResumeKey(
   return waiting ? undefined : `${input.sessionId}:${current.createdAt}`;
 }
 
+function continuationBaseTime(
+  input: ProviderHistoryImportInput,
+  turnId: string,
+  page: readonly { itemIndex: number; item: ThreadItem }[],
+): number | undefined {
+  const storedTime = input.database.connection.prepare(
+    "SELECT created_at FROM projection_thread_messages WHERE thread_id = ? AND message_id = ? AND turn_id = ?",
+  );
+  for (const { itemIndex, item } of page.toReversed()) {
+    if (item.type !== "agentMessage" && item.type !== "userMessage" && !generatedMediaKind(item)) continue;
+    const id = item.type === "userMessage" ? item.clientId : item.id;
+    if (typeof id !== "string") continue;
+    const row = databaseRow(storedTime.get(input.publicThreadId, id, turnId));
+    if (!row) continue;
+    const time = Date.parse(requiredStringColumn(row, "created_at"));
+    if (Number.isFinite(time)) return time - itemIndex;
+  }
+}
+
 function importCompletedTurn(
   input: ProviderHistoryImportInput,
   fragment: ProviderHistoryFragment,
@@ -288,6 +307,10 @@ function importCompletedTurn(
         page.map(({ item }) => item),
         input.findDelivery,
       );
+      if (fragment.rootTurnId && page.length) {
+        const stored = yield* providerSync(() => continuationBaseTime(input, liveTurnId, page));
+        if (stored !== undefined) baseTime = Math.max(baseTime, stored);
+      }
       const partial: ProviderHistoryPartial = {
         turnId: fragment.turnId,
         ...(fragment.status === undefined ? {} : { status: fragment.status }),

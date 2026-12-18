@@ -475,6 +475,10 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Il percorso condiviso è una cartella, non un file.",
   "error.backend.pathIsFolder":
     "Questo link porta a una cartella, non a un file. Chiedi all’agente un link a un file nella cartella.",
+  "error.backend.spreadsheetTooLarge":
+    "Questa cartella di lavoro è troppo grande per modificarla qui. Aprila in un’altra app.",
+  "error.backend.spreadsheetSheetMissing": "Questo foglio non è più nella cartella di lavoro. Riapri il file.",
+  "error.backend.spreadsheetEditFailed": "OpenBot non è riuscito a modificare questa cartella di lavoro.",
   "error.backend.sharedPathNotFile": "Il percorso condiviso non indica un file.",
   "error.backend.workspaceFileOutside": "Il file del workspace deve trovarsi nel workspace dell’agente.",
   "error.backend.workspacePathNotFile": "Il percorso del workspace non indica un file.",
@@ -627,6 +631,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook non ha inviato la bozza: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} non ha l'accesso per questo agente. Chiedi all'utente di accedere di nuovo nelle tue impostazioni.",
+  "error.backend.memorySourceUnavailable":
+    "{name} non è disponibile per questo agente. Chiedi all'utente di riconnetterlo nelle tue impostazioni.",
   "error.backend.webhookDomainInvalid": "Inserisci un nome di dominio, ad esempio hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot non è riuscito a raggiungere https://{domain}. Controlla il record DNS e il certificato TLS, poi riprova.",

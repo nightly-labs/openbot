@@ -445,6 +445,9 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "공유 경로가 파일이 아니라 폴더예요.",
   "error.backend.pathIsFolder":
     "이 링크는 파일이 아니라 폴더를 가리킵니다. 폴더 안의 파일 링크를 에이전트에게 요청하세요.",
+  "error.backend.spreadsheetTooLarge": "이 통합 문서는 너무 커서 여기에서 편집할 수 없습니다. 다른 앱에서 여세요.",
+  "error.backend.spreadsheetSheetMissing": "이 시트가 더 이상 통합 문서에 없습니다. 파일을 다시 여세요.",
+  "error.backend.spreadsheetEditFailed": "OpenBot이 이 통합 문서를 변경할 수 없습니다.",
   "error.backend.sharedPathNotFile": "공유 경로가 파일이 아니에요.",
   "error.backend.workspaceFileOutside": "워크스페이스 파일은 에이전트 워크스페이스 안에 있어야 해요.",
   "error.backend.workspacePathNotFile": "워크스페이스 경로가 파일이 아니에요.",
@@ -585,6 +588,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook이 초안을 보내지 않았습니다: {reason}",
   "error.backend.memorySourceSignedOut":
     "이 에이전트는 {name}에 로그인되어 있지 않습니다. 사용자에게 설정에서 다시 로그인해 달라고 요청하세요.",
+  "error.backend.memorySourceUnavailable":
+    "이 에이전트에서 {name}을(를) 사용할 수 없습니다. 사용자에게 설정에서 다시 연결해 달라고 요청하세요.",
   "error.backend.webhookDomainInvalid": "도메인 이름을 입력하세요. 예: hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot이 https://{domain}에 연결하지 못했습니다. DNS 레코드와 TLS 인증서를 확인한 후 다시 시도하세요.",
