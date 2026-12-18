@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { FEEDBACK_CHECK_CAPABILITY, feedbackChatPath } from "@openbot/contracts/feedback";
+import { isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import {
   type AgentTaskInput,
   agentVoiceUpdateOf,
@@ -36,6 +37,7 @@ import {
   parseGenerateAgentProfile,
   parseHostAnalyticsInput,
   parseLocalBrowserSecretResponse,
+  parseMeetModelRequest,
   parseReadMediaApprovalInput,
   parseRemoveNotificationExceptionInput,
   parseResetAgentSessionSetting,
@@ -83,6 +85,7 @@ import {
   AGENT_FAST_MODE_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
 import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_ROUTES } from "@openbot/contracts/team-protocol/agent-hidden-v1";
+import { AGENT_MEET_MODEL_CAPABILITY, MEET_MODEL_ROUTE } from "@openbot/contracts/team-protocol/agent-meet-model-v1";
 import {
   AGENT_MODEL_INPUTS_CAPABILITY,
   AGENT_MODEL_INPUTS_ROUTES,
@@ -181,6 +184,12 @@ import {
   FEEDBACK_WITHDRAW_ROUTES,
 } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
 import {
+  FOLLOW_UP_ROUTES,
+  FOLLOW_UPS_CAPABILITY,
+  isFollowUpChange,
+  isFollowUpInclusion,
+} from "@openbot/contracts/team-protocol/follow-ups-v1";
+import {
   decodeCreditsHoldResponse,
   decodeMediaApprovalReadResponse,
   MEDIA_APPROVAL_CHOICE_CAPABILITY,
@@ -221,6 +230,7 @@ import {
   PROVIDER_ACCOUNTS_CAPABILITY,
   PROVIDER_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-accounts-v1";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import { SERVER_RECAP_CAPABILITY, SERVER_RECAP_ROUTES } from "@openbot/contracts/team-protocol/server-recap-v1";
 import {
   decodeSideQuestionResponse,
@@ -247,6 +257,7 @@ import {
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
+import { meetActionSupported, meetCommand } from "@openbot/team-client/meet-transcript";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import { Effect } from "effect";
 import { duplicateAgentIntoLayout } from "../../backend/agent/duplication-gate";
@@ -271,9 +282,13 @@ import {
   decodeAgentSessionSettingsFromHost,
   decodeAgentSummaries,
   decodeAgentSummary,
+  decodeFollowUpServerStatusFromHost,
+  decodeFollowUpStatusFromHost,
+  decodeFollowUpsFromHost,
   decodeHiddenAgentsFromHost,
   decodeHostAnalyticsFromHost,
   decodeInstalledSkillsFromHost,
+  decodeMeetModelSettingsFromHost,
   decodeQueuedMessageReceipt,
   decodeQueueSnapshot,
   decodeRemoteAgentTask,
@@ -699,6 +714,19 @@ export function agentIpcHandlers({
           );
         },
       }),
+      meetModelSettings: scopedHandler(parseMeetModelRequest, {
+        local: (input) => runCauseEffect(service.meetModelSettings(input)),
+        remote: (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, AGENT_MEET_MODEL_CAPABILITY))
+            throw new Error(sourceText("status.agent.meetDisabled"));
+          return runCauseEffect(
+            remoteServers.request(serverId, MEET_MODEL_ROUTE, decodeMeetModelSettingsFromHost, {
+              method: "POST",
+              body: input,
+            }),
+          );
+        },
+      }),
       readAgentSessionSettings: scopedHandler(parseAgentId, {
         local: (agentId) => runCauseEffect(service.readAgentSessionSettings(agentId)),
         remote: (agentId, serverId) => {
@@ -770,6 +798,77 @@ export function agentIpcHandlers({
           );
         },
       }),
+      followUpStatus: scopedHandler(
+        (value) => {
+          if (value !== null && !isFollowUpPreferences(value))
+            throw new Error(sourceText("error.agent.followUpsChange"));
+          return value;
+        },
+        {
+          local: (preferences) => service.followUps.status(host.channelActor().id, preferences),
+          remote: (preferences, serverId) => {
+            if (!remoteServers.supportsCapability(serverId, FOLLOW_UPS_CAPABILITY))
+              throw new Error(sourceText("error.agent.followUpsRead"));
+            return runCauseEffect(
+              remoteServers.request(serverId, FOLLOW_UP_ROUTES.status, decodeFollowUpStatusFromHost, {
+                method: "POST",
+                body: { preferences },
+              }),
+            );
+          },
+        },
+      ),
+      followUpServer: scopedHandler(
+        (value) => {
+          if (value !== null && !isFollowUpInclusion(value)) throw new Error(sourceText("error.agent.followUpsChange"));
+          return value;
+        },
+        {
+          local: (change) => service.followUps.serverStatus(host.channelActor().id, change),
+          remote: (change, serverId) => {
+            if (!remoteServers.supportsCapability(serverId, FOLLOW_UPS_CAPABILITY))
+              throw new Error(sourceText("error.agent.followUpsRead"));
+            return runCauseEffect(
+              remoteServers.request(serverId, FOLLOW_UP_ROUTES.server, decodeFollowUpServerStatusFromHost, {
+                method: "POST",
+                body: { change },
+              }),
+            );
+          },
+        },
+      ),
+      followUps: scopedQueryHandler({
+        local: () => service.followUps.list(host.channelActor().id),
+        remote: (serverId) => {
+          if (!remoteServers.supportsCapability(serverId, FOLLOW_UPS_CAPABILITY))
+            throw new Error(sourceText("error.agent.followUpsRead"));
+          return runCauseEffect(
+            remoteServers.request(serverId, FOLLOW_UP_ROUTES.list, decodeFollowUpsFromHost, {
+              method: "POST",
+              body: {},
+            }),
+          );
+        },
+      }),
+      changeFollowUps: scopedHandler(
+        (value) => {
+          if (!isFollowUpChange(value)) throw new Error(sourceText("error.agent.followUpsChange"));
+          return value;
+        },
+        {
+          local: (change) => service.followUps.change(host.channelActor().id, change),
+          remote: (change, serverId) => {
+            if (!remoteServers.supportsCapability(serverId, FOLLOW_UPS_CAPABILITY))
+              throw new Error(sourceText("error.agent.followUpsChange"));
+            return runCauseEffect(
+              remoteServers.request(serverId, FOLLOW_UP_ROUTES.change, decodeFollowUpsFromHost, {
+                method: "POST",
+                body: change,
+              }),
+            );
+          },
+        },
+      ),
       listAgentNotificationLevels: scopedQueryHandler({
         local: () => remoteServers.cachedNotificationLevels(LOCAL_SERVER_ID),
         remote: (serverId) => runCauseEffect(remoteServers.notificationLevels(serverId)),
@@ -1434,6 +1533,13 @@ export function agentIpcHandlers({
       sendMessage: scopedHandler(parseSendMessage, {
         local: (input) => runCauseEffect(service.sendMessage(input, host.conversationSender())),
         remote: (input, serverId) => {
+          if (remoteServers.supportsCapability(serverId, "agent-meet-v1") && meetCommand(input)) {
+            if (input.taskId) throw new Error(sourceText("status.agent.meetUnavailable"));
+            if (
+              !meetActionSupported(input.text, (capability) => remoteServers.supportsCapability(serverId, capability))
+            )
+              throw new Error(sourceText("status.agent.meetDisabled"));
+          }
           if (input.taskId) {
             const replyToMessageId = input.replyToMessageId;
             if (replyToMessageId)
@@ -1598,7 +1704,7 @@ export function agentIpcHandlers({
         },
       }),
       listTasks: scopedHandler(parseAgentId, {
-        local: (agentId) => service.listTasks(agentId),
+        local: (agentId) => host.tasksForCurrentReader(service.listTasks(agentId)),
         remote: (agentId, serverId) => {
           if (!remoteServers.supportsCapability(serverId, AGENT_TASKS_CAPABILITY))
             return { agentId, tasks: [], limit: 1 };
@@ -1623,6 +1729,7 @@ export function agentIpcHandlers({
                 );
                 snapshot = withAgentThreadBranches(snapshot, links.branches);
               }
+              if (snapshot.readOnly) return snapshot;
               if (requested) {
                 const requests = yield* remoteServers.request(
                   serverId,
@@ -1645,20 +1752,22 @@ export function agentIpcHandlers({
         },
       }),
       readTask: scopedHandler(parseReadAgentTask, {
-        local: (parsed) => service.readTask(parsed.agentId, parsed.taskId, parsed.openingChat ? "chat" : "background"),
+        local: (parsed) => host.readAgentTask(parsed.agentId, parsed.taskId, parsed.openingChat),
         remote: (parsed, serverId) =>
           remoteTaskRequest(
             serverId,
             feedbackChatPath(
               AGENT_TASKS_ROUTES.read,
-              parsed.openingChat === true && remoteServers.supportsCapability(serverId, FEEDBACK_CHECK_CAPABILITY),
+              parsed.openingChat === true &&
+                (remoteServers.supportsCapability(serverId, FEEDBACK_CHECK_CAPABILITY) ||
+                  remoteServers.supportsCapability(serverId, ROUTINE_CARDS_CAPABILITY)),
             ),
             decodeRemoteTaskConversation,
             agentTaskBody(parsed),
           ),
       }),
       listArchivedTasks: scopedHandler(parseListArchivedAgentTasks, {
-        local: (input) => service.listArchivedTasks(input),
+        local: (input) => host.tasksForCurrentReader(service.listArchivedTasks(input)),
         remote: (input, serverId) => {
           if (!remoteServers.supportsCapability(serverId, AGENT_ARCHIVED_THREADS_CAPABILITY)) taskRemoteUnsupported();
           return runCauseEffect(

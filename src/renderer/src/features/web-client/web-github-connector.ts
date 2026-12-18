@@ -2,6 +2,7 @@ import { githubPage, type HostGitHubConnectorStatus, withoutGitHubPages } from "
 import type { CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import {
+  githubConnectorDisconnectAccount,
   githubConnectorRepositories,
   githubConnectorRequest,
   type TeamAdminRequestError,
@@ -16,19 +17,25 @@ export function webGitHubConnectorPort(request: () => TeamApiRequest): GitHubCon
   let last: HostGitHubConnectorStatus | null = null;
   const run = <T>(effect: (request: TeamApiRequest) => Effect.Effect<T, TeamAdminRequestError>) =>
     runTeamEffect(Effect.suspend(() => effect(request())).pipe(Effect.mapError((error) => error.cause)));
-  const send = async (route: StatusRoute) => {
-    last = await run((target) => githubConnectorRequest(target, route));
-    return last;
-  };
+  const remember =
+    (effect: (request: TeamApiRequest) => Effect.Effect<HostGitHubConnectorStatus, TeamAdminRequestError>) =>
+    async () => {
+      last = await run(effect);
+      return last;
+    };
+  const send = (route: StatusRoute) => remember((target) => githubConnectorRequest(target, route))();
   const open = (address: string | null) => {
     const page = githubPage(address);
     if (page) window.open(page, "_blank", "noopener,noreferrer");
   };
-  const withTab = async (route: StatusRoute, page: (status: HostGitHubConnectorStatus) => string | null) => {
+  const withTab = async (
+    action: () => Promise<HostGitHubConnectorStatus>,
+    page: (status: HostGitHubConnectorStatus) => string | null,
+  ) => {
     const tab = window.open("about:blank", "_blank");
     if (tab) tab.opener = null;
     try {
-      const status = await send(route);
+      const status = await action();
       const address = githubPage(page(status));
       if (tab && address) tab.location.href = address;
       else tab?.close();
@@ -40,13 +47,26 @@ export function webGitHubConnectorPort(request: () => TeamApiRequest): GitHubCon
   };
   return polledGitHubConnectorPort({
     status: async () => withoutGitHubPages(await send("githubStatus")),
-    connect: () => withTab("githubConnect", (status) => (status.state === "pending" ? status.verificationUri : null)),
+    connect: () =>
+      withTab(
+        () => send("githubConnect"),
+        (status) => (status.state === "pending" ? status.verificationUri : null),
+      ),
     cancel: async () => withoutGitHubPages(await send("githubCancel")),
     disconnect: async () => {
       const signedIn = last?.state === "connected" || last?.state === "expired";
-      if (signedIn) return withTab("githubDisconnect", (status) => status.revokeUrl);
+      if (signedIn)
+        return withTab(
+          () => send("githubDisconnect"),
+          (status) => status.revokeUrl,
+        );
       return withoutGitHubPages(await send("githubDisconnect"));
     },
+    disconnectAccount: (login) =>
+      withTab(
+        remember((target) => githubConnectorDisconnectAccount(target, login)),
+        (status) => status.revokeUrl,
+      ),
     repositories: () => run(githubConnectorRepositories),
     openVerification: async () => open(last?.verificationUri ?? null),
     openInstall: async () => open(last?.installUrl ?? null),

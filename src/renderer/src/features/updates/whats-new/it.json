@@ -1,5 +1,43 @@
 [
   {
+    "version": "0.92.0",
+    "date": "2026-12-17",
+    "notices": [
+      "Aggiorna alla versione 0.92.0 il server a cui ti sei unito per usare le nuove funzioni del server.",
+      "Per far gestire agli agenti i post del forum Discord in un server Discord che hai già collegato, dai al ruolo OpenBot l’autorizzazione Gestisci thread."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot può fare un controllo prima di una scadenza che citi in una chat principale. Scegli i server e gli argomenti in Impostazioni › Proattività.",
+          "Collega più di un account GitHub in Connettori › GitHub. Gli agenti usano l’account che può raggiungere ogni repository.",
+          "L’email ha Tutte le caselle. Mostra la posta nuova di ogni casella in un unico elenco.",
+          "Una scheda di approvazione per uno strumento dell’app ha “Consenti per questa richiesta”. L’agente poi non chiede di nuovo fino alla fine della sua risposta.",
+          "Impostazioni › Aspetto ha nuove impostazioni del testo: Spessore del testo, Spaziatura delle lettere, Dimensione del testo della chat e Interlinea della chat.",
+          "Su macOS, disattiva “Mostra OpenBot nel Dock” in Impostazioni › Comportamento dell’app per tenere OpenBot solo nella barra dei menu."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "L’email mostra ogni destinatario come chip, e le righe Cc e Ccn sono sempre visibili.",
+          "Le chat lunghe, i canali grandi e i flussi di lavoro con una cronologia di esecuzioni lunga si aprono e si aggiornano più velocemente.",
+          "Disconnetti in Impostazioni › Provider esce solo dal tuo account. Gli altri account di quel provider continuano a funzionare."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Accedi da openbot.run/app a un server MCP di un server a cui ti sei unito, senza copiare un indirizzo.",
+          "Interrompi termina un turno dell’agente che resta “Al lavoro” dopo che il suo provider si è fermato.",
+          "L’accesso a Gemini funziona di nuovo su macOS, Linux e Windows.",
+          "Una conversazione email mostra solo le sue risposte reali."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [

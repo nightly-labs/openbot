@@ -14,6 +14,7 @@ import {
   type TestMcpServerInput,
 } from "@openbot/contracts/ipc";
 import { mcpAccountFragment } from "@openbot/contracts/mcp-accounts";
+import { MCP_SIGN_IN_RETURN_CLIENTS, MCP_SIGN_IN_RETURN_URLS } from "@openbot/contracts/mcp-sign-in-return";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { TEAM_APP_VERSION_HEADER, TEAM_PROTOCOL_VERSION_HEADER } from "@openbot/contracts/team-protocol";
 import {
@@ -33,6 +34,7 @@ import {
   SIGN_IN_RELAY_DEEP_LINK_CAPABILITY,
   SIGN_IN_RELAY_DEEP_LINK_ROUTES,
 } from "@openbot/contracts/team-protocol/sign-in-relay-deep-link-v1";
+import { SIGN_IN_RELAY_RETURN_ROUTES } from "@openbot/contracts/team-protocol/sign-in-relay-return-v1";
 import { SIGN_IN_RELAY_ROUTES } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
 import { TEAM_PROTOCOL_V9 } from "@openbot/contracts/team-protocol/v9";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
@@ -209,6 +211,11 @@ const relay: TeamApiSignInRelay = {
       calls.push(
         deepLinkRedirectUrl ? `relay ${input.config.url} ${deepLinkRedirectUrl}` : `relay ${input.config.url}`,
       );
+      return { flowId: `flow-${memberId}`, expiresAt: Date.now() + 60_000 };
+    }),
+  startMcpReturn: (memberId, input, client) =>
+    Effect.sync(() => {
+      calls.push(`relay ${input.config.url} ${MCP_SIGN_IN_RETURN_URLS[client]}`);
       return { flowId: `flow-${memberId}`, expiresAt: Date.now() + 60_000 };
     }),
   startProvider: (memberId, provider) =>
@@ -451,6 +458,36 @@ try {
       capabilities: CURRENT.filter((capability) => capability !== SIGN_IN_RELAY_DEEP_LINK_CAPABILITY),
     });
     assert.equal(older.status, 400, `A client without the deep link capability got ${older.status}.`);
+    const v10 = { protocol: TEAM_PROTOCOL_V10, capabilities: teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10) };
+    const returned = await Promise.all(
+      MCP_SIGN_IN_RETURN_CLIENTS.map((client) =>
+        call("POST", SIGN_IN_RELAY_RETURN_ROUTES.mcpStart, {
+          ...v10,
+          token: memberToken,
+          body: { config: { ...renamed, enabled: true }, client },
+        }),
+      ),
+    );
+    for (const reply of returned)
+      assert.equal(reply.status, 200, `Hosted return relay returned ${reply.status}: ${JSON.stringify(reply.body)}`);
+    const refusedReturns = await Promise.all([
+      call("POST", SIGN_IN_RELAY_RETURN_ROUTES.mcpStart, {
+        token: memberToken,
+        body: { config: { ...renamed, enabled: true }, client: "web" },
+      }),
+      call("POST", SIGN_IN_RELAY_RETURN_ROUTES.mcpStart, {
+        ...v10,
+        token: memberToken,
+        body: { config: { ...renamed, enabled: true }, client: "desktop" },
+      }),
+      call("POST", SIGN_IN_RELAY_RETURN_ROUTES.mcpStart, {
+        ...v10,
+        token: memberToken,
+        body: { config: { ...renamed, enabled: true } },
+      }),
+    ]);
+    for (const reply of refusedReturns)
+      assert.equal(reply.status, 400, `A hosted return relay that is not valid got ${reply.status}.`);
     const app = await call("POST", MCP_SIGN_IN_APP_ROUTES.save, {
       token: memberToken,
       body: { mcpServerId: memberRow.id, clientId: "member-app", clientSecret: null, scope: "" },
@@ -465,6 +502,8 @@ try {
       `start ${MEMBER_URL}`,
       `relay ${MEMBER_URL}`,
       `relay ${MEMBER_URL} openbot://mcp-auth`,
+      `relay ${MEMBER_URL} ${MCP_SIGN_IN_RETURN_URLS.web}`,
+      `relay ${MEMBER_URL} ${MCP_SIGN_IN_RETURN_URLS.app}`,
       `save-app ${memberRow.id}`,
       `sign-out ${memberRow.id}`,
     ]);
@@ -490,6 +529,12 @@ try {
       deepLinkRelay: await call("POST", SIGN_IN_RELAY_DEEP_LINK_ROUTES.mcpStart, {
         token: memberToken,
         body: { config: ownerRow },
+      }),
+      returnRelay: await call("POST", SIGN_IN_RELAY_RETURN_ROUTES.mcpStart, {
+        protocol: TEAM_PROTOCOL_V10,
+        capabilities: teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10),
+        token: memberToken,
+        body: { config: ownerRow, client: "app" },
       }),
       app: await call("POST", MCP_SIGN_IN_APP_ROUTES.remove, {
         token: memberToken,

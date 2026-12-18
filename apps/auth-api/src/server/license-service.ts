@@ -28,7 +28,7 @@ import {
   licensePlanFromPrice,
   ORDER_METADATA,
 } from "@openbot/contracts/license";
-import { isOneOf } from "@openbot/contracts/runtime-values";
+import { type DynamicRecord, isOneOf } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Context, Effect, Layer } from "effect";
 import {
@@ -52,7 +52,9 @@ import { type BillingPurchase, purchaseEvent, reportPurchase, subscriptionEnd } 
 import type { BillingSales } from "./billing-sales";
 import type { CheckoutTax } from "./billing-tax";
 import type { LicenseEmailInput } from "./email-templates";
+import { d1Wrote } from "./observed-d1";
 import type { RemoteFailure } from "./remote-control-plane";
+import { purgeLockedCurrency, type ServerWalletCache } from "./server-wallet-cache";
 import type { SmtpLicenseMessage } from "./smtp-email-delivery";
 import {
   isBillingCurrency,
@@ -144,6 +146,7 @@ interface LicenseUserRow {
 export interface LicenseServiceOptions {
   database: D1Database;
   hosts?: D1Database;
+  serverWallets?: ServerWalletCache | null;
   stripe: StripeClient;
   secretKey: string;
   trialEnd?: number | null;
@@ -178,6 +181,7 @@ export class LicenseService {
   readonly #onLicenseChanged: LicenseServiceOptions["onLicenseChanged"] | null;
   readonly #onLicenseEmail: LicenseServiceOptions["onLicenseEmail"] | null;
   readonly #onPurchase: ((purchase: BillingPurchase) => void) | null;
+  readonly #serverWallets: ServerWalletCache | null;
 
   constructor(options: LicenseServiceOptions) {
     this.#secretKey = options.secretKey;
@@ -192,6 +196,7 @@ export class LicenseService {
     this.#onLicenseChanged = options.onLicenseChanged ?? null;
     this.#onLicenseEmail = options.onLicenseEmail ?? null;
     this.#onPurchase = options.onPurchase ?? null;
+    this.#serverWallets = options.serverWallets ?? null;
     this.#layer = Layer.succeed(LicenseDependencies, {
       database: options.database,
       hosts: options.hosts ?? options.database,
@@ -234,6 +239,29 @@ export class LicenseService {
         bundle,
         ...(trialEnd === null ? {} : { trialEnd }),
       };
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly claimReminder = Effect.fn("LicenseService.claimReminder")(
+    function* (
+      this: LicenseService,
+      userId: string,
+      body: DynamicRecord,
+    ): Effect.fn.Return<{ claimed: boolean }, BillingError | BillingOperationError, LicenseDependencies> {
+      if (body.accountId !== userId || Object.keys(body).length !== 1)
+        return yield* new BillingError(400, "invalid_billing_request", sourceText("error.billing.invalidRequest"));
+      const { database } = yield* LicenseDependencies;
+      const row = yield* billingCall(() =>
+        database
+          .prepare(
+            `UPDATE users SET license_reminder_claimed = 1
+             WHERE id = ? AND deleted_at IS NULL AND license_reminder_claimed = 0 RETURNING id`,
+          )
+          .bind(userId)
+          .first<{ id: string }>(),
+      );
+      return { claimed: row !== null };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -750,6 +778,7 @@ export class LicenseService {
         ]),
       );
       const previous = before?.results[0] ?? null;
+      if (d1Wrote(written)) yield* purgeLockedCurrency(this.#serverWallets, [ownerId], dependencies.now());
       const change =
         written?.meta.changes === 1
           ? licenseChange(previous, { users, status, cancelAtPeriodEnd, plan, currency })

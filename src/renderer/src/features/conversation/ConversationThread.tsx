@@ -9,6 +9,7 @@ import { AgentThreadView } from "@openbot/ui/features/conversation/threads/Agent
 import type { AgentThreadBranchSource } from "@openbot/ui/features/conversation/threads/BranchDivider";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createProjection, createSignal, Show, untrack } from "solid-js";
+import { useShowAcpNotes } from "../../acp-notes-preference";
 import { actionToast } from "../../action-toast";
 import { useShowAgentSteps } from "../../agent-steps-preference";
 import { toAgentMessages } from "../../app-message-projection";
@@ -113,10 +114,11 @@ export function ConversationThread() {
   });
   const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
   const streamHeld = createTurnStreamHold(() => props.threads?.open?.activeTurnId);
+  const showAcpNotes = useShowAcpNotes();
   const shownMessages = createMemo(() =>
     withQuestionContext(
       props.responseStyle === "natural"
-        ? naturalThreadRows(messages, props.agent?.provider, streamHeld)
+        ? naturalThreadRows(messages, props.agent?.provider, streamHeld, showAcpNotes())
         : classicThreadRows(messages, props.agent?.provider),
       messages,
       props.prompt?.turnId,
@@ -295,6 +297,9 @@ export function ConversationThread() {
             />
           </Show>
           <AgentThreadView
+            readOnly={current().threads.readOnly}
+            routineTasks={current().threads.tasks}
+            loadThreadMessage={current().threads.loadThreadMessage}
             scrollRef={setThreadScrollElement}
             readingPlaces={readingPlaces()}
             leaveLatestRequest={threadSearchReveal()}

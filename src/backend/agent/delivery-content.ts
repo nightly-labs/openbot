@@ -23,6 +23,7 @@ import { redactSecrets, redactText } from "@openbot/logging";
 import { Effect, Result } from "effect";
 import { wokenWaitsPromptText } from "../agent-waits/agent-waits";
 import { attachmentCall } from "../attachment-effects";
+import type { FollowUps } from "../follow-ups/service";
 import { homeSkillRoot, homeSkillTagSlug } from "../home-skills";
 import type { DeliveryContext } from "../mailbox-store";
 import { QUIET_ANSWER } from "../messaging/messaging-prompt";
@@ -143,11 +144,13 @@ export interface DeliveryPromptSources {
   sharedComputers?: readonly ClientComputerInfo[];
   sender?: ConversationMessageSender | undefined;
   closedQuestions?: readonly string[];
+  chatGuidance?: ChatGuidance | undefined;
   steerFramedAsUser?: boolean;
   steersQuietTurn?: boolean;
   followsUpOwnAnswer?: boolean;
   repeatsHandledResult?: boolean;
   externalChat?: boolean;
+  meetingContext?: string | undefined;
   taskReport?: TaskReportState | null;
   taskReportWaiting?: readonly string[];
   openThreads?: readonly OpenThreadNote[];
@@ -224,6 +227,8 @@ export interface AnsweredRoutine {
 }
 
 type TaggedThreadState = "working" | "queued" | "done" | "failed" | "stopped" | "idle";
+
+export type ChatGuidance = FollowUps["chatGuidance"];
 
 export interface TagReferenceSource {
   tab(tabId: string): { title: string; url: string } | null;
@@ -714,6 +719,12 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       `Scheduled for: ${delivery.sender.scheduledFor}`,
       ...routineLocalTime(delivery.sender.scheduledFor, sources.routineTimezone),
       "The routine already exists, and its schedule is already configured.",
+      ...(run
+        ? [
+            "Use earlier runs as context. Check the current state and follow the task below for this run.",
+            'For browser work, check openbot_browser.list_tabs. Use a suitable tab from "this chat" or open a new one. Read the current page before you act. Leave busy tabs alone. Close temporary tabs you opened when the task no longer needs them.',
+          ]
+        : []),
       ...(canPause
         ? [
             "Do not create, delete, or test routines, and do not change other routines, during this run.",
@@ -798,6 +809,18 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     text = `${continuation}${CURRENT_MESSAGE_SEPARATOR}${text}`;
   }
   if (delivery.sender.kind === "user" && !sources.externalChat && !context.channelId) {
+    const guidance =
+      sources.executionText === undefined
+        ? sources.chatGuidance?.(
+            delivery.recipientAgentId,
+            snapshot.threadId,
+            sources.sender?.id,
+            delivery.text,
+            delivery.replyToMessageId,
+          )
+        : null;
+    if (guidance) text = `${guidance}${CURRENT_MESSAGE_SEPARATOR}${text}`;
+    if (sources.meetingContext) text = `${sources.meetingContext}${CURRENT_MESSAGE_SEPARATOR}${text}`;
     const recent = snapshot.messages.slice(-100);
     const lastReply = recent.findLastIndex(
       (message) => message.author === "assistant" && message.status === "completed",
@@ -827,8 +850,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   if (delivery.sender.kind === "user" && sources.fromChrome) text = `${FROM_CHROME_NOTE}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.sharedComputers?.length)
     text = `${userComputerTurnNote(sources.sharedComputers)}\n\n${text}`;
-  if (delivery.sender.kind === "user" && sources.closedQuestions?.length)
-    text = `${closedQuestionsNote(sources.closedQuestions)}\n\n${text}`;
+  if (sources.closedQuestions?.length) text = `${closedQuestionsNote(sources.closedQuestions)}\n\n${text}`;
   if (delivery.sender.kind === "user" && sources.openThreads?.length)
     text = `${openThreadsNote(sources.openThreads)}\n\n${text}`;
   if (sources.shownReports?.length) text = `${shownReportsNote(sources.shownReports)}\n\n${text}`;

@@ -323,6 +323,13 @@
   padding-inline: var(--openbot-space-2);
 }
 
+.keyboard-selection-settings .voice-segment-control {
+  width: 100%;
+  justify-content: center;
+  padding-inline: var(--openbot-space-1);
+  font-variant-numeric: tabular-nums;
+}
+
 .voice-segment-control:hover {
   color: var(--openbot-text-primary);
 }
@@ -356,6 +363,41 @@
 
 .voice-pause-row .ui-item-content {
   flex-basis: 36ch;
+}
+
+.keyboard-selection-settings {
+  container: reader-settings / inline-size;
+}
+
+.keyboard-selection-settings .settings-speech-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+}
+
+.keyboard-selection-settings .settings-speech-row > .ui-item-content {
+  min-width: 0;
+}
+
+.keyboard-selection-settings .settings-speech-row :is(.ui-item-actions, .settings-modal-select, .voice-segments) {
+  width: 100%;
+}
+
+.keyboard-selection-settings .voice-segment {
+  flex: 1;
+}
+
+.keyboard-selection-settings .voice-segment-control:hover:not([data-checked], [data-disabled]) {
+  background-color: var(--openbot-dialog-ring);
+}
+
+@container reader-settings (max-width: 448px) {
+  .keyboard-selection-settings .keyboard-shortcut-button {
+    padding-inline: var(--openbot-space-2);
+  }
+
+  .keyboard-selection-settings .settings-speech-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .voice-pause-actions {

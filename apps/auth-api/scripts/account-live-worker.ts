@@ -87,6 +87,12 @@ export class HostsOffAccountLive extends AccountLive {
   }
 }
 
+export class ThrowingAccountLive extends AccountLive {
+  override async fetch(): Promise<Response> {
+    throw new Error("DO transport reset");
+  }
+}
+
 interface ProbeBindings extends WorkerBindings {
   readonly ACCOUNT_LIVE_WRITES: DurableObjectNamespace<MeasuredAccountLive>;
   readonly ACCOUNT_LIVE_TICKETS_OFF: DurableObjectNamespace<AccountLive>;
@@ -94,6 +100,7 @@ interface ProbeBindings extends WorkerBindings {
   readonly ACCOUNT_LIVE_SIGN_IN: DurableObjectNamespace<SignInStateAccountLive>;
   readonly ACCOUNT_LIVE_TRUTH: DurableObjectNamespace<TruthAccountLive>;
   readonly ACCOUNT_LIVE_TRUTH_DOWN: DurableObjectNamespace<DownTruthAccountLive>;
+  readonly ACCOUNT_LIVE_THROWS: DurableObjectNamespace<ThrowingAccountLive>;
   readonly HOST_STATE_TRUTH: DurableObjectNamespace<SourceHostState>;
   readonly HOST_STATE_DOWN: DurableObjectNamespace<DownHostState>;
 }
@@ -285,6 +292,7 @@ export default {
     if (mode === "truth") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_TRUTH });
     if (mode === "truth-down")
       return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_TRUTH_DOWN });
+    if (mode === "fetch-throws") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_THROWS });
     return accountLiveResponse(request, env);
   },
 };

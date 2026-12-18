@@ -59,6 +59,7 @@ export interface SidePanelFile {
 }
 
 export interface SidePanelState {
+  transcript?: { id: string; createdAt?: string | undefined };
   panes: readonly SidePanelPane[];
   selected: SidePanelPane | null;
   files: readonly SidePanelFile[];
@@ -394,6 +395,12 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     setRoutineSettingsRequest((current) => (current?.agentId === agentId ? null : current));
   }
 
+  function openMeetTranscript(id: string, createdAt: string | undefined): void {
+    const owner = conversationOwnerId(deps.props);
+    if (!owner) return;
+    updateSidePanel(owner, (state) => ({ ...state, transcript: { id, createdAt } }));
+    setActiveRightPanel("transcript", owner);
+  }
   function openSubagentPanel(subagentId: string): void {
     const agentId = conversationOwnerId(deps.props);
     if (!agentId) return;
@@ -973,6 +980,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     removeSplitPane,
     moveSidePanelPane,
     panelSubagentId,
+    openMeetTranscript,
     openSubagentPanel,
     panelThreadId,
     openPanelThread,

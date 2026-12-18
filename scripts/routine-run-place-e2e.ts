@@ -8,6 +8,7 @@ import {
   type UpdateRoutineInput,
 } from "@openbot/contracts/ipc";
 import type { SaveEventRoutineInput } from "@openbot/contracts/ipc-events";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import { ROUTINE_RUN_PLACE_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-place-v1";
 import { createOpenBotLogger } from "@openbot/logging";
 import { assertMutationAllowed, connectToDevApp } from "./dev-automation/cdp-client";
@@ -95,7 +96,17 @@ try {
       { agentId, routineId },
       serverId,
     ] as const);
-  check("a new routine made with runIn thread runs in its own thread", created.runIn === "thread", created.runIn);
+  check("a new routine can keep its report in the routine thread", created.runIn === "thread", created.runIn);
+  if (server.compatibility?.capabilities.includes(ROUTINE_CARDS_CAPABILITY)) {
+    await page.evaluate(([value, s]) => window.openbot.agent.stopRoutineRun(value, s), [
+      { agentId, routineId, runId: "old-run" },
+      serverId,
+    ] as const);
+    check(
+      "Stop on a stale card keeps the joined client connected and the saved routine unchanged",
+      (await placeOf(routineId)) === "thread",
+    );
+  } else skipped.push("This host has no routine cards.");
   check("the routine list reads the thread place", (await placeOf(routineId)) === "thread", null);
 
   const rename = {
@@ -115,7 +126,7 @@ try {
     serverId,
   ] as const);
   check(
-    "an update with runIn chat moves the routine back to the chat",
+    "an update with runIn chat returns future reports to chat",
     updated.runIn === "chat" && (await placeOf(routineId)) === "chat",
     updated.runIn,
   );
@@ -145,7 +156,7 @@ try {
       serverId,
     ] as const);
     check(
-      "an event save with runIn thread moves the routine to its thread, and the event list reads it",
+      "an event save with runIn thread keeps future reports in the routine thread, and the event list reads it",
       saved.runIn === "thread" && listed.find((routine) => routine.id === routineId)?.runIn === "thread",
       { saved: saved.runIn, listed: listed.find((routine) => routine.id === routineId)?.runIn },
     );

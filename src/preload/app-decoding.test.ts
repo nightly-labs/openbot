@@ -33,9 +33,11 @@ import {
   decodeCustomServerCheckoutResult,
   decodeDetectedModelServers,
   decodeDiscoverModelsResult,
+  decodeFollowUpsOpenedEvent,
   decodeHostedServer,
   decodeHostedServerLatency,
   decodeInstalledFonts,
+  decodeLicenseReminderClaim,
   decodeMobileConnectedDevices,
   decodeMobileConnectTicket,
   decodeNotificationOpenedEvent,
@@ -171,6 +173,11 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     { name: "OpenBot", version: "1.0.0", platform: "darwin", variant: "dev" } satisfies AppInfo,
   ],
   [
+    "app info with Meet enabled",
+    decodeAppInfo,
+    { name: "OpenBot", version: "1.0.0", platform: "darwin", variant: "dev", meetEnabled: true } satisfies AppInfo,
+  ],
+  [
     "app info with an install ID",
     decodeAppInfo,
     {
@@ -238,6 +245,8 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
   ],
   ["sent message stats", decodeSentMessageStats, { firstSentAt: "2026-11-01T09:30:00.000Z", sentCount: 12 }],
   ["sent message stats before the first message", decodeSentMessageStats, { firstSentAt: null, sentCount: 0 }],
+  ["the first license reminder claim", decodeLicenseReminderClaim, true],
+  ["a repeated license reminder claim", decodeLicenseReminderClaim, false],
   [
     "setup state",
     decodeAppSetupState,
@@ -333,6 +342,28 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     {
       status: "signed_in",
       user: { id: "user-1", email: "user@example.com", name: null, avatarUrl: null },
+    } satisfies CentralAuthState,
+  ],
+  [
+    "signed in with personal follow-up settings",
+    decodeCentralAuthState,
+    {
+      status: "signed_in",
+      user: {
+        id: "user-1",
+        email: "user@example.com",
+        name: null,
+        avatarUrl: null,
+        followUpPreferences: {
+          revision: 1,
+          enabled: false,
+          alerts: false,
+          topics: ["waiting"],
+          timezone: "UTC",
+          startHour: 8,
+          endHour: 18,
+        },
+      },
     } satisfies CentralAuthState,
   ],
   [
@@ -462,6 +493,7 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     decodeWorkflowNotificationOpenedEvent,
     { serverId: "local", workflowId: "workflow-1" } satisfies WorkflowNotificationOpenedEvent,
   ],
+  ["opened follow-ups", decodeFollowUpsOpenedEvent, { serverId: "local" }],
   ["chat windows", decodeChatWindowTargets, [{ serverId: "local", agentId: "agent-1" }]],
   ["detected model servers", decodeDetectedModelServers, [detectedServer]],
   ["custom agents", decodeCustomAgents, [customAgent, { ...customAgent, id: "qwen", resolvedCommand: null }]],
@@ -543,10 +575,16 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     },
   ],
   ["sent message stats with a negative count", decodeSentMessageStats, { firstSentAt: null, sentCount: -1 }],
+  ["a license reminder claim with a text answer", decodeLicenseReminderClaim, "false"],
   [
     "app info with an install ID that is not text",
     decodeAppInfo,
     { name: "OpenBot", version: "1.0.0", platform: "darwin", variant: "production", analyticsInstallId: 1 },
+  ],
+  [
+    "app info with invalid Meet availability",
+    decodeAppInfo,
+    { name: "OpenBot", version: "1.0.0", platform: "darwin", variant: "dev", meetEnabled: "false" },
   ],
   [
     "app info with a software rendering flag that is not a boolean",
@@ -741,6 +779,7 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     decodeNotificationOpenedEvent,
     { serverId: "local", agentId: "agent-1", threadId: null, channelId: 7 },
   ],
+  ["opened follow-ups without a server", decodeFollowUpsOpenedEvent, {}],
   ["opened workflow notification without a workflow", decodeWorkflowNotificationOpenedEvent, { serverId: "local" }],
   ["a chat window without an agent", decodeChatWindowTargets, [{ serverId: "local" }]],
   ["chat windows that are not a list", decodeChatWindowTargets, { serverId: "local", agentId: "agent-1" }],
@@ -762,6 +801,29 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     "an account deletion with a text date",
     decodeAccountDeletionStatus,
     { scheduledAt: "2027-01-07", blockers: { paidPlans: 0, sharedServers: 0 } },
+  ],
+  [
+    "personal follow-up settings with server data",
+    decodeCentralAuthState,
+    {
+      status: "signed_in",
+      user: {
+        id: "user-1",
+        email: "user@example.com",
+        name: null,
+        avatarUrl: null,
+        followUpPreferences: {
+          revision: 1,
+          enabled: true,
+          alerts: false,
+          topics: ["waiting"],
+          timezone: "UTC",
+          startHour: 8,
+          endHour: 18,
+          focus: "server only",
+        },
+      },
+    },
   ],
   [
     "an account analytics answer that is not a yes or a no",

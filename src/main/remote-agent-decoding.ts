@@ -31,6 +31,7 @@ import {
   decodeHostProviderAccounts,
   decodeInstalledSkills,
   decodeLibrarySkillList,
+  decodeMeetModelSettings,
   decodeProviderUsageResetOutcome,
   decodeProviderUsageResets,
   decodeUsageCredits,
@@ -79,11 +80,19 @@ import { isAgentThreadBranchLinks } from "@openbot/contracts/team-protocol/agent
 import { isAgentThreadQueues } from "@openbot/contracts/team-protocol/agent-thread-queue-v1";
 import { isAgentThreadRequests } from "@openbot/contracts/team-protocol/agent-thread-requests-v1";
 import { isAgentUsageLimits } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
+import {
+  isFollowUpServerStatus,
+  isFollowUpSnapshot,
+  isFollowUpStatus,
+} from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { decodeProviderUseResponse } from "@openbot/contracts/team-protocol/provider-use-v1";
 
 export const decodeAgentHostSettingsFromHost = guardedDecoder(isAgentHostSettings, "agent host settings response");
 export const decodeRemoteAgentColors = guardedDecoder(isAgentColors, "agent colors response");
 export const decodeRemoteChatColors = guardedDecoder(isChatColors, "chat colors response");
+export const decodeFollowUpServerStatusFromHost = guardedDecoder(isFollowUpServerStatus, "follow-up server status");
+export const decodeFollowUpStatusFromHost = guardedDecoder(isFollowUpStatus, "follow-up status");
+export const decodeFollowUpsFromHost = guardedDecoder(isFollowUpSnapshot, "follow-ups response");
 export const decodeHiddenAgentsFromHost = guardedDecoder(isHiddenAgentsSnapshot, "hidden agents response");
 export const decodeSidebarPinsFromHost = guardedDecoder(isSidebarPinsSnapshot, "pinned chats response");
 export const decodeAgentNotificationLevelsFromHost = guardedDecoder(
@@ -316,6 +325,10 @@ export function decodeAgentAnalyticsFromHost(value: unknown) {
 
 export function decodeHostAnalyticsFromHost(value: unknown) {
   return decodeHostAnalytics(isDynamicRecord(value) ? { ...value, skills: undefined } : value);
+}
+
+export function decodeMeetModelSettingsFromHost(value: unknown) {
+  return decodeMeetModelSettings(value);
 }
 
 export function decodeAgentSessionSettingsFromHost(value: unknown): AgentSessionSettings {

@@ -67,10 +67,13 @@ export function channelTaskActivities(
     if ((task.state === "running" || startingTaskIds.includes(task.id)) && task.ownerAgentId)
       workers.add(task.ownerAgentId);
   }
+  const tasksById = new Map(tasks.map((task) => [task.id, task]));
+  const liveTask = (taskId: string | null) =>
+    taskId === null || channelTaskActive(tasksById.get(taskId)) || startingTaskIds.includes(taskId);
   const latestByAgent = new Map<string, ChannelMessage>();
   for (const entry of messages) {
     if (entry.superseded || entry.author.kind === "member") continue;
-    if (entry.message.status === "streaming") workers.add(entry.author.id);
+    if (entry.message.status === "streaming" && liveTask(entry.taskId)) workers.add(entry.author.id);
     if (entry.message.turnId) latestByAgent.set(entry.author.id, entry);
   }
   if (

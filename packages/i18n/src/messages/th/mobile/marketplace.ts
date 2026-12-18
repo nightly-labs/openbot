@@ -109,6 +109,7 @@ export const messages = {
   "mobile.marketplace.app.connecting": "กำลังเชื่อมต่อ",
   "mobile.marketplace.app.connected": "เชื่อมต่อแล้ว",
   "mobile.marketplace.app.connectedHint": "เอเจนต์ของคุณใช้แอปนี้ได้ จัดการแอปได้ในการตั้งค่า MCP ของเซิร์ฟเวอร์",
+  "mobile.marketplace.app.connectAgainHint": "เซิร์ฟเวอร์เก็บการลงชื่อเข้าใช้ไว้ หากต้องการเพิ่มแอป ให้ทำขั้นตอนเดิมอีกครั้ง",
   "mobile.marketplace.app.connectFailed": "เชื่อมต่อแอปไม่สำเร็จ",
   "mobile.marketplace.app.linkInvalid": "ใช้ลิงก์ https บน {hostname}",
   "mobile.marketplace.app.docs": "รับคีย์",

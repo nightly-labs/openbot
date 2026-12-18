@@ -1,5 +1,43 @@
 [
   {
+    "version": "0.92.0",
+    "date": "2026-12-17",
+    "notices": [
+      "Atualize o servidor em que você entrou para a versão 0.92.0 para usar os novos recursos do servidor.",
+      "Para os agentes gerenciarem postagens de fórum do Discord em um servidor do Discord que você conectou antes, dê ao cargo OpenBot a permissão Gerenciar tópicos."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "O OpenBot pode verificar antes de um prazo que você menciona em um chat principal. Escolha os servidores e os tópicos em Configurações › Proatividade.",
+          "Conecte mais de uma conta do GitHub em Conectores › GitHub. Os agentes usam a conta que tem acesso a cada repositório.",
+          "O e-mail tem Todas as caixas de entrada. Ele mostra os e-mails novos de todas as caixas em uma única lista.",
+          "Um cartão de aprovação de uma ferramenta de app tem “Permitir neste pedido”. Então o agente não pergunta de novo até a resposta terminar.",
+          "Configurações › Aparência tem novas configurações de texto: Espessura do texto, Espaçamento entre letras, Tamanho do texto do chat e Espaçamento entre linhas do chat.",
+          "No macOS, desative “Mostrar o OpenBot no Dock” em Configurações › Como o app se comporta para manter o OpenBot só na barra de menus."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "O e-mail mostra cada destinatário como um chip, e as linhas Cc e Cco sempre aparecem.",
+          "Chats longos, canais grandes e fluxos de trabalho com um histórico longo de execuções abrem e atualizam mais rápido.",
+          "Desconectar em Configurações › Provedores encerra só a sua conta. As outras contas desse provedor continuam funcionando."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Entre em um servidor MCP de um servidor em que você entrou, a partir de openbot.run/app, sem copiar um endereço.",
+          "Parar encerra um turno de agente que fica “Em atividade” depois que o provedor parou.",
+          "O login do Gemini volta a funcionar no macOS, Linux e Windows.",
+          "Uma conversa de e-mail mostra apenas as respostas reais."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [

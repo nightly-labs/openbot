@@ -30,6 +30,7 @@ const CALL_MARK = "PIN-CALL";
 const PERSON = { id: "local", name: "Alex" };
 const DECISION = "We decided: ship on Friday.";
 const QUOTE = "ship on Friday";
+const NEWER_COPIES = 25;
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { appendFileSync } = require("node:fs");
@@ -257,14 +258,15 @@ try {
   );
   assert.ok(decision);
 
-  await say(agent.id, `Reminder: ${QUOTE} stays the plan.`);
+  for (let reminder = 1; reminder <= NEWER_COPIES; reminder += 1)
+    await say(agent.id, `Reminder ${reminder}: ${QUOTE} stays the plan.`);
   const unpinned = await call(
     "unpin by quote",
     agent.id,
     `Unpin "${QUOTE}". ${callText({ quote: QUOTE, pinned: false })}`,
   );
   pass(
-    "An unpin by quote removes the pin under a newer unpinned copy",
+    `An unpin by quote removes the pin under ${NEWER_COPIES} newer unpinned copies`,
     unpinned.success && pins(agent.id).length === 0,
     `${unpinned.text} ${JSON.stringify(pins(agent.id))}`,
   );

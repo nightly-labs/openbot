@@ -18,7 +18,7 @@ import {
   BROWSER_FILL_FIELDS_MAX_TEXT_BYTES,
   BROWSER_FILL_FIELDS_MAX_TIMEOUT_MS,
 } from "./browser-fill-fields";
-import { repairBrowserStep, repairBrowserToolInput } from "./browser-tool-input";
+import { BROWSER_ELEMENT_REF, repairBrowserStep, repairBrowserToolInput } from "./browser-tool-input";
 import { PASSWORD_MANAGER_BRAND_NAMES } from "./password-vault";
 
 export const OPENBOT_BROWSER_NAMESPACE = "openbot_browser";
@@ -32,6 +32,9 @@ const requiredString = (max: number) =>
     .refine((value) => value.trim().length > 0);
 const tabId = requiredString(INPUT_LIMITS.identifier);
 const revision = z.number().int().nonnegative();
+const elementRef = identifier
+  .regex(BROWSER_ELEMENT_REF, 'Copy the full ref from the element line, for example "2:main:17" with revision 2.')
+  .describe("Full ref like 2:main:7");
 const timeout = z.number().int().min(0).max(30_000).optional();
 const image = z.enum(["auto", "always", "never"]).optional();
 const nonBlankString = (max: number) => z.string().max(max).trim().min(1);
@@ -51,7 +54,7 @@ const nth = z
   .exactOptional();
 
 const browserTargetSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("ref"), ref: identifier, revision: revision.describe("Required for kind=ref.") }),
+  z.object({ kind: z.literal("ref"), ref: elementRef, revision }),
   z.object({
     kind: z.literal("role"),
     role: nonBlankString(64),

@@ -67,6 +67,20 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "チャット、ファイル、エージェントのメモリーは {host} に残ります。",
   "connector.github.keepConnected": "接続を維持",
   "connector.github.close": "閉じる",
+  "connector.github.accountsTitle": "アカウント",
+  "connector.github.accountsDescription":
+    "エージェントは各リポジトリにアクセスできるアカウントを使います。最初のアカウントが既定です。",
+  "connector.github.addAccount": "アカウントを追加",
+  "connector.github.addAccountHint":
+    "ブラウザで GitHub が開きました。追加するアカウントでサインインしてから、コードを入力してください。",
+  "connector.github.removeAccount": "削除",
+  "connector.github.removeAccountLabel": "@{login} を削除",
+  "connector.github.removeAccountConfirmTitle": "@{login} を削除しますか？",
+  "connector.github.removeAccountConfirmDescription":
+    "エージェントは @{login} だけがアクセスできるリポジトリを使えなくなります。ほかの GitHub アカウントは接続したままです。",
+  "connector.github.disconnectAllDescription":
+    "切断すると、このコンピューターからすべての GitHub アカウントが削除されます。",
+  "connector.github.disconnectAllDescriptionHost": "切断すると、{host} からすべての GitHub アカウントが削除されます。",
   "connector.dangerZone": "危険な操作",
   "connector.statusUnknown": "不明",
   "connector.readFailed": "OpenBot はこの接続の状態を読み取れませんでした。",

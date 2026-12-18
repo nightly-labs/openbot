@@ -2912,6 +2912,10 @@ export class ProviderRuntime implements ProviderPort {
     return this.#confined.has(agentId) || this.#confinedStarts.has(agentId);
   }
 
+  ownProcessGone(agent: AgentSummary): boolean {
+    return this.#ownProcessFor(agent) !== null && !this.#confined.has(agent.id);
+  }
+
   readonly stopAgentProcess = Effect.fn("ProviderRuntime.stopAgentProcess")(function* (
     this: ProviderRuntime,
     agentId: string,
@@ -5094,7 +5098,7 @@ export class ProviderRuntime implements ProviderPort {
       this.#keepUsage(client.provider, usage);
       this.#usageGate(client.provider).succeeded();
     }
-    if (emit) this.#emit({ type: "usage-changed", usage: structuredClone(usage) });
+    if (emit) this.#emit({ type: "usage-changed", usage: { limits: structuredClone(usage.limits) } });
     return structuredClone(usage);
   });
 

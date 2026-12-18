@@ -1,10 +1,121 @@
 import type { AgentModelOption } from "@openbot/contracts/ipc";
+import { defaultFollowUpSettings } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { describe, expect, it } from "vitest";
 import {
   decodeAgentStatusFromMain,
+  decodeFollowUpServerStatusFromMain,
+  decodeFollowUpStatusFromMain,
+  decodeFollowUpsFromMain,
   decodeHostProviderAccountsFromMain,
+  decodeMeetModelSettingsFromMain,
   decodeQuitShortcutHint,
 } from "./agent-decoding";
+
+describe("Meet speech models at the desktop boundary", () => {
+  const local = "whisper-turbo";
+  const server = `voice-server-${"a".repeat(64)}`;
+  const settings = { modelId: server, defaultModelId: local, available: [local, server], serverModelName: "Speech" };
+  it("passes only model choices to the renderer", () => {
+    expect(decodeMeetModelSettingsFromMain({ ...settings, extra: "private" })).toEqual(settings);
+    const offline = { ...settings, available: [local], serverModelName: null };
+    expect(decodeMeetModelSettingsFromMain(offline)).toEqual(offline);
+  });
+  it("rejects malformed, duplicate or unlabelled models", () => {
+    for (const invalid of [
+      { modelId: "unknown" },
+      { defaultModelId: "voice-server-x" },
+      { available: null },
+      { available: [server, local, local] },
+      { available: [local, "invalid"] },
+      { available: [local] },
+      { serverModelName: null },
+      { serverModelName: " " },
+      { serverModelName: "a\nb" },
+      { serverModelName: "a".repeat(129) },
+    ])
+      expect(() => decodeMeetModelSettingsFromMain({ ...settings, ...invalid })).toThrow();
+  });
+});
+
+describe("follow-ups at the desktop boundary", () => {
+  const snapshot = {
+    preferences: null,
+    included: true,
+    agents: [{ id: "agent", name: "Ada" }],
+    settings: defaultFollowUpSettings("UTC"),
+    revision: 0,
+    items: [],
+    today: [],
+    reviewing: false,
+    pending: 0,
+    watches: [],
+    unwatched: [],
+    lastCheckedAt: null,
+    nextCheckAt: null,
+    reviewsToday: 0,
+    issue: null,
+    githubAvailable: false,
+    mailboxes: [],
+  };
+  it("accepts the server choice without message content and rejects invalid settings", () => {
+    const server = { revision: 1, included: false, preferences: null };
+    expect(decodeFollowUpServerStatusFromMain(server)).toEqual(server);
+    for (const invalid of [{ items: [] }, { revision: -1 }, { included: 1 }, { preferences: {} }])
+      expect(() => decodeFollowUpServerStatusFromMain({ ...server, ...invalid })).toThrow();
+  });
+  it("accepts an empty private list", () => {
+    expect(decodeFollowUpsFromMain(snapshot)).toEqual(snapshot);
+    expect(decodeFollowUpStatusFromMain({ ready: false })).toEqual({ ready: false });
+    expect(() => decodeFollowUpStatusFromMain({ ready: true, items: [] })).toThrow();
+  });
+  it("accepts a source quote but refuses private revision data on an earlier message", () => {
+    const sourceAt = "2028-01-03T08:00:00.000Z";
+    const previous = {
+      messageId: "earlier",
+      sourceAt: "2028-01-03T07:00:00.000Z",
+      evidence: "I will send it on Thursday.",
+    };
+    const item = {
+      id: "quote",
+      agentId: "agent",
+      topic: "commitment",
+      source: "chat",
+      messageId: "current",
+      title: "Send quote",
+      reason: "Change of date",
+      evidence: "Friday instead.",
+      dueAt: "2028-01-07",
+      draft: null,
+      snoozedUntil: null,
+      state: "open",
+      pinned: false,
+      sourceAt,
+      updatedAt: sourceAt,
+      previous,
+    };
+    expect(decodeFollowUpsFromMain({ ...snapshot, items: [item] }).items[0]?.previous).toEqual(previous);
+    for (const bad of [
+      { ...previous, messageId: null },
+      { ...previous, messageId: item.messageId },
+      { ...previous, sourceAt },
+      { ...previous, draft: "private" },
+      { ...previous, sourceAt: "invalid" },
+    ]) {
+      expect(() => decodeFollowUpsFromMain({ ...snapshot, items: [{ ...item, previous: bad }] })).toThrow();
+    }
+  });
+  it("refuses a malformed item, an unsafe action count and invalid alert hours", () => {
+    expect(() => decodeFollowUpsFromMain({ ...snapshot, items: [{ title: "missing source" }] })).toThrow();
+    expect(() => decodeFollowUpsFromMain({ ...snapshot, pending: 90 })).toThrow();
+    expect(() => decodeFollowUpsFromMain({ ...snapshot, preferences: { alerts: true } })).toThrow();
+    expect(() => decodeFollowUpsFromMain({ ...snapshot, agents: [{ id: "invalid" }] })).toThrow();
+    expect(() => decodeFollowUpsFromMain({ ...snapshot, settings: { ...snapshot.settings, startHour: 26 } })).toThrow();
+    expect(() => decodeFollowUpsFromMain({ ...snapshot, unwatched: [{ repo: "owner/name", number: 0 }] })).toThrow();
+    expect(() =>
+      decodeFollowUpsFromMain({ ...snapshot, settings: { ...snapshot.settings, timezone: "Invalid/Zone" } }),
+    ).toThrow();
+  });
+});
 
 const proModel = {
   provider: "antigravity",

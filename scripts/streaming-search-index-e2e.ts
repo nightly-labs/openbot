@@ -46,6 +46,11 @@ function searchIndexBytes(database: OpenBotDatabase): number {
   return Number(row?.bytes);
 }
 
+function pendingRows(database: OpenBotDatabase): number {
+  const row = database.connection.prepare("SELECT COUNT(*) AS n FROM thread_message_search_pending").get();
+  return Number(row?.n);
+}
+
 function hits(database: OpenBotDatabase, query: string): number {
   return database.searchConversationMessages(query, AGENT_ID).total;
 }
@@ -110,6 +115,7 @@ try {
   assert.ok(streamCommits.length >= DELTAS, `Expected at least ${DELTAS} commit times, got ${streamCommits.length}.`);
 
   const finalText = `${text}${FINAL_WORD}`;
+  const completeStarted = performance.now();
   opened.persistConversationChanges({
     agentId: AGENT_ID,
     threadId: THREAD_ID,
@@ -118,11 +124,25 @@ try {
     eventType: "item.completed",
     detail: { turnId: TURN_ID, status: "completed" },
   });
+  const completeMs = Math.round((performance.now() - completeStarted) * 10) / 10;
+  const indexBytesBeforeIndexing = searchIndexBytes(opened);
+  const finalHitsBeforeIndexing = hits(opened, FINAL_WORD);
+  const indexStarted = performance.now();
+  await opened.messageSearchIndexed();
+  const indexWaitMs = Math.round(performance.now() - indexStarted);
+  const pendingAfterIndexing = pendingRows(opened);
   const indexBytesAfterComplete = searchIndexBytes(opened);
   const finalHits = hits(opened, FINAL_WORD);
   const streamedHitsAfterComplete = hits(opened, `${STREAMED_WORD}${DELTAS - 1}`);
   const completeCommits = drainCommitDurations();
 
+  assert.equal(
+    indexBytesBeforeIndexing,
+    indexBytesAfterStream,
+    "The completion updated the search index on the main thread.",
+  );
+  assert.equal(finalHitsBeforeIndexing, 1, "Search did not find the completed message before the index update.");
+  assert.equal(pendingAfterIndexing, 0, "The search queue was not empty after the index update.");
   assert.ok(indexBytesAfterComplete > indexBytesAfterStream, "The completed message did not go into the search index.");
   assert.equal(finalHits, 1, "Search did not find the completed message.");
   assert.equal(streamedHitsAfterComplete, 1, "Search did not find the last streamed text after completion.");
@@ -139,6 +159,11 @@ try {
     streamMs,
     indexBytesBeforeStream,
     indexBytesAfterStream,
+    completeMs,
+    indexBytesBeforeIndexing,
+    finalHitsBeforeIndexing,
+    indexWaitMs,
+    pendingAfterIndexing,
     indexBytesAfterComplete,
     streamedHitsWhileStreaming,
     finalHits,

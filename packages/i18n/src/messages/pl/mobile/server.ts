@@ -997,6 +997,19 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "Odłączyć GitHub?",
   "mobile.server.connectors.github.disconnectBody":
     "To usunie logowanie @{login} z serwera {host}, a każdy agent straci narzędzia GitHub, gh i git. Potem otworzy się GitHub, gdzie możesz cofnąć dostęp dla OpenBot.",
+  "mobile.server.connectors.github.accountsTitle": "Konta",
+  "mobile.server.connectors.github.accountsFooter":
+    "Agenci używają konta, które ma dostęp do danego repozytorium. Pierwsze konto jest domyślne.",
+  "mobile.server.connectors.github.addAccount": "Dodaj konto",
+  "mobile.server.connectors.github.addAccountFooter":
+    "Zaloguj się w GitHub na konto, które chcesz dodać, a potem wpisz kod.",
+  "mobile.server.connectors.github.removeAccount": "Usuń",
+  "mobile.server.connectors.github.removeAccountTitle": "Usunąć @{login}?",
+  "mobile.server.connectors.github.expiredAccountTitle": "Logowanie @{login} wygasło",
+  "mobile.server.connectors.github.removeAccountBody":
+    "Agenci na {host} tracą repozytoria, do których dostęp ma tylko @{login}. Pozostałe konta GitHub zostają połączone. Potem otworzy się GitHub, gdzie możesz cofnąć dostęp OpenBot.",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "To usuwa wszystkie konta GitHub z {host}, a każdy agent traci narzędzia GitHub, gh i git. Potem otworzy się GitHub, gdzie możesz cofnąć dostęp OpenBot.",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "Udostępnij OpenBot na serwerze {host} osobny sejf 1Password przez konto usługi, aby agenci na serwerze {host} mogli logować się na strony w jego przeglądarce.",

@@ -95,6 +95,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "음성 대화와 받아쓰기에서 말하는 언어예요. 자동이면 음성 서비스가 언어를 알아내요.",
   "mobile.settings.dictation.automatic": "자동",
+  "mobile.settings.dictation.otherEngineInUse":
+    "음성 인식에 {model}을(를) 쓰고 있어요. 이 모델은 받아쓰기 언어를 쓰지 않아요. 이 언어로 받아쓰려면 휴대폰 음성 인식을 쓰세요.",
+  "mobile.settings.dictation.usePhoneRecognizer": "휴대폰 음성 인식 사용",
   "mobile.settings.appearance.title": "화면 모드",
   "mobile.settings.appearance.footer": "시스템은 기기의 화면 모드를 따라요.",
   "mobile.settings.appearance.saveFailed": "화면 모드를 저장할 수 없었어요. 다시 시도해 주세요.",
@@ -180,6 +183,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "에이전트 생각 표시",
   "mobile.settings.appearance.showSubagents": "하위 에이전트 표시",
   "mobile.settings.appearance.showMemoryChanges": "저장된 기억 표시",
+  "mobile.settings.appearance.showAcpNotes": "ACP 에이전트 메모 표시",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Gemini, Grok 및 기타 ACP 에이전트가 단계 사이에 쓰는 메모를 채팅 메시지로 표시합니다. 일부 메모에는 에이전트의 생각이 들어 있습니다.",
   "mobile.settings.appearance.fullVisuals": "시각 자료 미리보기 전체 표시",
   "mobile.settings.appearance.fullVisualsFooter":
     "에이전트의 시각 자료를 채팅에 전체 높이로 표시합니다. 끄면 긴 시각 자료가 잘리며, 탭하면 전체를 볼 수 있습니다.",

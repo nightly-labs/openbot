@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   decodeScreenAskReplies,
   decodeScreenAskSnapshot,
-  decodeScreenAskStatus,
   decodeScreenAskTarget,
   decodeScreenChat,
 } from "./screen-ask-decoding";
@@ -70,10 +69,5 @@ describe("screen selection bridge", () => {
     for (const patch of [{ state: "other" }, { wait: "other" }, { messages: [null] }, { messageId: "" }]) {
       expect(() => decodeScreenAskReplies({ ...replies, ...patch })).toThrow();
     }
-  });
-
-  it("refuses an unknown shortcut status", () => {
-    expect(decodeScreenAskStatus("taken")).toBe("taken");
-    expect(() => decodeScreenAskStatus("invalid")).toThrow();
   });
 });

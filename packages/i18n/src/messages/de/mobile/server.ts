@@ -924,6 +924,19 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "GitHub trennen?",
   "mobile.server.connectors.github.disconnectBody":
     "Dadurch wird die Anmeldung von @{login} von {host} entfernt, und alle Agenten verlieren die GitHub-Werkzeuge, gh und git. Danach öffnet sich GitHub. Dort kannst du den Zugriff von OpenBot widerrufen.",
+  "mobile.server.connectors.github.accountsTitle": "Konten",
+  "mobile.server.connectors.github.accountsFooter":
+    "Agenten nutzen das Konto, das auf das jeweilige Repository zugreifen kann. Das erste Konto ist der Standard.",
+  "mobile.server.connectors.github.addAccount": "Konto hinzufügen",
+  "mobile.server.connectors.github.addAccountFooter":
+    "Melde dich bei GitHub mit dem neuen Konto an und gib dann den Code ein.",
+  "mobile.server.connectors.github.removeAccount": "Entfernen",
+  "mobile.server.connectors.github.removeAccountTitle": "@{login} entfernen?",
+  "mobile.server.connectors.github.expiredAccountTitle": "Die Anmeldung von @{login} ist abgelaufen",
+  "mobile.server.connectors.github.removeAccountBody":
+    "Agenten auf {host} verlieren die Repositorys, die nur @{login} erreichen kann. Die anderen GitHub-Konten bleiben verbunden. Danach öffnet sich GitHub. Dort kannst du den Zugriff von OpenBot widerrufen.",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "Dadurch werden alle GitHub-Konten von {host} entfernt, und alle Agenten verlieren die GitHub-Werkzeuge, gh und git. Danach öffnet sich GitHub. Dort kannst du den Zugriff von OpenBot widerrufen.",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "Teile einen eigenen 1Password-Tresor über ein Dienstkonto mit OpenBot auf {host}, damit Agenten auf {host} sich in seinem Browser bei Websites anmelden können.",
