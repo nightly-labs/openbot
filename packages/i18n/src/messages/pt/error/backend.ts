@@ -472,7 +472,7 @@ export const messages = {
   "error.backend.dashboardPageContent":
     "O título ou o texto da página está vazio ou é longo demais, ou suas fontes ou sua rotina não são válidas.",
   "error.backend.dashboardPageMasked":
-    "O OpenBot oculta segredos quando mostra uma página e ocultaria parte deste texto, como o valor de um campo chamado key. Renomeie o campo ou remova o segredo e depois escreva a página de novo.",
+    "O OpenBot oculta segredos quando mostra uma página e ocultaria parte do texto de {field} na linha {line}, caractere {column}. Ali, uma senha, um PIN ou uma chave salvos podem fazer parte de uma palavra ou de uma cor, ou um campo pode ter um nome secreto, como key. Altere essa parte e depois escreva a página de novo.",
   "error.backend.workflowFolderLimit": "Um servidor pode ter até {limit} pastas de fluxos de trabalho.",
   "error.backend.workflowFolderPlacementLimit": "Há fluxos de trabalho demais nas pastas.",
   "error.backend.sectionNameDuplicate": "Os nomes das seções devem ser únicos.",

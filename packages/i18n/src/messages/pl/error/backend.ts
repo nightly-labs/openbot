@@ -449,7 +449,7 @@ export const messages = {
   "error.backend.dashboardPageContent":
     "Tytuł lub tekst strony jest pusty albo za długi, albo jej źródła lub rutyna są nieprawidłowe.",
   "error.backend.dashboardPageMasked":
-    "OpenBot ukrywa sekrety, gdy pokazuje stronę, i ukryłby część tego tekstu, na przykład wartość pola o nazwie key. Zmień nazwę pola lub usuń sekret, a potem zapisz stronę ponownie.",
+    "OpenBot ukrywa sekrety, gdy pokazuje stronę, i ukryłby część tekstu {field} w wierszu {line}, znak {column}. W tym miejscu zapisane hasło, PIN lub klucz może być częścią słowa lub koloru albo pole może mieć tajną nazwę, na przykład key. Zmień ten fragment, a potem zapisz stronę ponownie.",
   "error.backend.workflowFolderLimit": "Serwer może mieć maksymalnie {limit} folderów przepływów pracy.",
   "error.backend.workflowFolderPlacementLimit": "W folderach jest za dużo przepływów pracy.",
   "error.backend.sectionNameDuplicate": "Nazwy sekcji muszą być unikalne.",

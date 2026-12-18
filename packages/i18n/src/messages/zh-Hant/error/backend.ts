@@ -390,7 +390,7 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "請登入 OpenBot 以發布頁面。",
   "error.backend.dashboardPageContent": "頁面標題或正文為空或過長，或者其來源或例行任務無效。",
   "error.backend.dashboardPageMasked":
-    "OpenBot 顯示頁面時會隱藏金鑰，該文字的一部分（例如名為 key 的欄位的值）會被隱藏。請重新命名該欄位或刪除金鑰，然後重新寫入頁面。",
+    "OpenBot 顯示頁面時會隱藏金鑰，{field} 文字中第 {line} 行第 {column} 個字元處的一部分會被隱藏。那裡可能有已儲存的密碼、PIN 或金鑰是某個單詞或顏色的一部分，或者某個欄位的名稱是 key 這樣的機密名稱。請修改該部分，然後重新寫入頁面。",
   "error.backend.workflowFolderLimit": "一台伺服器最多可有 {limit} 個工作流資料夾。",
   "error.backend.workflowFolderPlacementLimit": "資料夾中的工作流過多。",
   "error.backend.sectionNameDuplicate": "分區名稱不能重複。",
