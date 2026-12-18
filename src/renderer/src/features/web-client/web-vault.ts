@@ -48,7 +48,7 @@ export function webVaultCalls(
         new Error(
           text.t("error.vault.csvPartlyImported", {
             count,
-            reason: text.errorMessage(cause, text.t("server.settings.actionFailed")),
+            reason: text.errorMessage(cause, text.t("error.team.requestFailed")),
           }),
         ),
     );

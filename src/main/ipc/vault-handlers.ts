@@ -24,6 +24,7 @@ import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { registerSecretValue, registerSecretValues } from "@openbot/logging";
 import { importVaultCsvParts, vaultCsvParts } from "@openbot/team-client/vault-csv-parts";
+import { userErrorMessage } from "@openbot/user-errors";
 import type { Effect } from "effect";
 import { type BrowserWindow, clipboard, dialog, type OpenDialogOptions } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -135,7 +136,7 @@ export function vaultIpcHandlers({
         new Error(
           sourceText("error.vault.csvPartlyImported", {
             count,
-            reason: cause instanceof Error ? cause.message : String(cause),
+            reason: userErrorMessage(cause, sourceText("error.team.requestFailed")),
           }),
         ),
     );
