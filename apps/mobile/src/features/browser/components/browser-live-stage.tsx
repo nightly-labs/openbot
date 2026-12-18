@@ -300,6 +300,7 @@ export function BrowserLiveStage({
           pointerEvents="none"
           className="absolute overflow-hidden rounded-xl"
           style={{
+            direction: "ltr",
             width: overview.width,
             height: overview.height,
             left: typingInsets.left + overview.x,
@@ -323,7 +324,7 @@ export function BrowserLiveStage({
       <GestureDetector gesture={touches}>
         <View
           collapsable={false}
-          style={{ position: "absolute", top: 0, bottom: 0, left, right, overflow: "hidden" }}
+          style={{ position: "absolute", top: 0, bottom: 0, left, right, direction: "ltr", overflow: "hidden" }}
           accessible
           accessibilityRole="image"
           accessibilityLabel={accessibilityLabel}

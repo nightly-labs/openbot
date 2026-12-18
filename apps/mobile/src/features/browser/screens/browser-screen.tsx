@@ -257,9 +257,10 @@ function BrowserView({
     if (reconnected && (live.status.kind === "ended" || live.status.kind === "offline")) onReconnect();
   }, [online, live.status.kind, onReconnect]);
 
+  const ready = allowed && online && support.view && live.status.kind === "live";
   useEffect(() => {
-    if (!tab) keyboardField.current?.blur();
-  }, [tab]);
+    if (!tab || !ready) keyboardField.current?.blur();
+  }, [tab, ready]);
 
   useEffect(() => {
     if (!notice) return;
@@ -267,7 +268,6 @@ function BrowserView({
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const ready = live.status.kind === "live";
   const sendKeys = (inputs: readonly BrowserViewInput[]) => {
     for (const input of inputs) live.send(input);
   };
