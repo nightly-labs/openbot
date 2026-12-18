@@ -1712,6 +1712,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       const sent = await workspace.send(agentId, text, [], undefined, crypto.randomUUID());
       if ("error" in sent) throw new Error(sent.error);
     },
+    sharedFiles: { calls: runtime.agent, opensFiles: false },
   });
   const dashboardPagesAllowed = () => workspace.state.capabilities.includes(DASHBOARD_PAGES_CAPABILITY);
   const dashboardPageOpener = () => {

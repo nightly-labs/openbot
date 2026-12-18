@@ -49,15 +49,15 @@
   outline: none;
 }
 
-.library-viewer .browser-panel {
+.file-viewer .browser-panel {
   width: 100%;
   border-inline-start: 0;
 }
 
-.library-viewer :is(.browser-panel, .file-preview-header)::before {
+.file-viewer :is(.browser-panel, .file-preview-header)::before {
   content: none;
 }
 
-.library-viewer .right-panel-resizer {
+.file-viewer .right-panel-resizer {
   display: none;
 }

@@ -21,6 +21,7 @@ import { dashboardModelPicker } from "./dashboard-model-picker";
 import { createDashboardPagesStore } from "./dashboard-pages-store";
 import { type DashboardPort, dashboardPort } from "./dashboard-port";
 import { dashboardUpdatePrompt } from "./dashboard-prompt";
+import { createDashboardSharedFile, DashboardSharedFileViewer } from "./dashboard-shared-file";
 import { createDashboardStore } from "./dashboard-store";
 import { createDashboardTabs } from "./dashboard-tabs-store";
 
@@ -74,42 +75,71 @@ export function DashboardScreen(props: {
   createEffect(activePage, (pageId) => {
     pages.load(pageId);
   });
+  const sharedFiles = untrack(() => (props.port ?? dashboardPort)().sharedFiles);
+  const sharedFile = createDashboardSharedFile(
+    () => props.serverId,
+    () => sharedFiles,
+  );
+  createEffect(
+    () => props.serverId,
+    () => sharedFile.close(),
+  );
+  const viewedFile = () => {
+    const file = sharedFile.shown();
+    return sharedFiles && file ? { files: sharedFiles, file } : null;
+  };
   return (
     <div class="dashboard-window-page">
-      <DashboardView
-        cards={store.cards()}
-        loaded={store.ready()}
-        pagesEnabled={props.pagesEnabled}
-        canChange={(agentId) => agentAccessRank(access(agentId)) >= agentAccessRank("chat")}
-        pagesLoaded={pagesLoaded()}
-        onRetryPages={pages.failed() ? pages.retry : undefined}
-        agentName={props.agentName}
-        onMove={(cardId, beforeCardId) => store.change({ type: "move", cardId, beforeCardId })}
-        onResize={(cardId, cols, rows) => store.change({ type: "resize", cardId, cols, rows })}
-        onRemove={(cardId) => store.change({ type: "remove", cardId })}
-        onAskUpdate={props.onAskUpdate}
-        onOpenLink={props.onOpenLink}
-        onOpenWindow={props.onOpenWindow}
-        pages={pages.pages()}
-        selectedPageId={pages.selected()}
-        mainPageId={pages.mainPageId()}
-        page={pages.page()}
-        pageSource={pageSource()}
-        onSelectPage={pages.select}
-        onSendPageRequest={(page, text) => pages.send(page.agentId, text)}
-        onRemovePage={pages.remove}
-        onMakeMainPage={pages.setMain}
-        onSetPageIcon={pages.setIcon}
-        canPublishPages={pages.canPublish()}
-        publishingPageId={pages.publishing()}
-        onPublishPage={pages.publish}
-        onUnpublishPage={pages.unpublish}
-        onCopyPageLink={pages.copyLink}
-        remoteContent={remoteChatContent.enabled(props.serverId)}
-        onOpenAgentChat={props.onOpenAgentChat}
-        modelPicker={(agentId) => (access(agentId) === "manage" ? props.modelPicker?.(agentId) : undefined)}
-        tabs={tabs}
-      />
+      <div class="dashboard-window-content" inert={sharedFile.shown() !== null}>
+        <DashboardView
+          cards={store.cards()}
+          loaded={store.ready()}
+          pagesEnabled={props.pagesEnabled}
+          canChange={(agentId) => agentAccessRank(access(agentId)) >= agentAccessRank("chat")}
+          pagesLoaded={pagesLoaded()}
+          onRetryPages={pages.failed() ? pages.retry : undefined}
+          agentName={props.agentName}
+          onMove={(cardId, beforeCardId) => store.change({ type: "move", cardId, beforeCardId })}
+          onResize={(cardId, cols, rows) => store.change({ type: "resize", cardId, cols, rows })}
+          onRemove={(cardId) => store.change({ type: "remove", cardId })}
+          onAskUpdate={props.onAskUpdate}
+          onOpenLink={props.onOpenLink}
+          onOpenSharedFile={sharedFile.opener()}
+          onOpenWindow={props.onOpenWindow}
+          pages={pages.pages()}
+          selectedPageId={pages.selected()}
+          mainPageId={pages.mainPageId()}
+          page={pages.page()}
+          pageSource={pageSource()}
+          onSelectPage={pages.select}
+          onSendPageRequest={(page, text) => pages.send(page.agentId, text)}
+          onRemovePage={pages.remove}
+          onMakeMainPage={pages.setMain}
+          onSetPageIcon={pages.setIcon}
+          canPublishPages={pages.canPublish()}
+          publishingPageId={pages.publishing()}
+          onPublishPage={pages.publish}
+          onUnpublishPage={pages.unpublish}
+          onCopyPageLink={pages.copyLink}
+          remoteContent={remoteChatContent.enabled(props.serverId)}
+          onOpenAgentChat={props.onOpenAgentChat}
+          modelPicker={(agentId) => (access(agentId) === "manage" ? props.modelPicker?.(agentId) : undefined)}
+          tabs={tabs}
+        />
+      </div>
+      <Show when={viewedFile()} keyed>
+        {(viewed) => (
+          <DashboardSharedFileViewer
+            file={viewed.file}
+            serverId={props.serverId}
+            files={viewed.files}
+            remoteContent={remoteChatContent.enabled(props.serverId)}
+            onOpenLink={props.onOpenLink}
+            onOpenSharedFile={sharedFile.open}
+            onClose={sharedFile.close}
+          />
+        )}
+      </Show>
     </div>
   );
 }

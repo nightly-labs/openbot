@@ -14,7 +14,7 @@ import type { FileTransferProgress } from "@openbot/ui/features/conversation/Fil
 import type { StoredFileAction, StoredFileRow } from "@openbot/ui/features/files/files-view";
 import { LibraryPage } from "@openbot/ui/features/files/LibraryPage";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createMemo, createSignal, flush, Loading, lazy, onCleanup, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, onCleanup, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
 import { usePlatform } from "../../platform";
 import {
@@ -25,6 +25,7 @@ import {
 import { type AgentLevelsSource, createAgentLevels } from "../conversation/message-delete-access";
 import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
+import { FileViewer } from "./FileViewer";
 import type { FilesPort } from "./files-port";
 import { createLibraryFolders } from "./library-folders";
 import {
@@ -34,11 +35,6 @@ import {
   saveLibraryFavorites,
 } from "./library-rows-storage";
 import { canManageStorage, createServerAgents, createStorageUsage } from "./storage-usage";
-import { escapeClosesViewer } from "./viewer-escape";
-
-const FilePreviewPanel = lazy(() => import("../conversation/FilePreviewPanel"));
-
-const VIEWER_WIDTH = 4000;
 
 function thumbnailUrl(file: StoredFileRow): string | null {
   if (file.previewUrl === null || file.previewKind !== "image") return file.previewUrl;
@@ -238,12 +234,6 @@ function LibraryViewer(props: {
   onOpenUrl: (url: string) => void;
   onClose: () => void;
 }) {
-  const platform = usePlatform();
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (escapeClosesViewer(event)) props.onClose();
-  };
-  document.addEventListener("keydown", onKeyDown);
-  onCleanup(() => document.removeEventListener("keydown", onKeyDown));
   const file = () => props.viewing.file;
   const act = (action: StoredFileAction) => {
     const request = props.onAction(file(), action);
@@ -252,31 +242,21 @@ function LibraryViewer(props: {
   const reveal = () => act("reveal");
   const onReveal = () => (props.opensFiles ? reveal : undefined);
   return (
-    <section
+    <FileViewer
       class="library-viewer"
-      aria-label={file().name}
-      tabindex="-1"
-      ref={(element) => requestAnimationFrame(() => element.focus({ preventScroll: true }))}
-    >
-      <Loading>
-        <FilePreviewPanel
-          macWindowControls={platform.appInfo()?.platform === "darwin"}
-          remoteContent={props.remoteContent}
-          preview={props.viewing.preview}
-          agents={props.agents}
-          sourceUrl={openedAttachmentUrl(file().previewUrl)}
-          maxWidth={() => VIEWER_WIDTH}
-          onWidthChange={() => undefined}
-          onOpenLink={props.onOpenUrl}
-          onOpenSharedFile={() => undefined}
-          allowExternalOpen={props.opensFiles}
-          onOpenExternally={() => act("open")}
-          onDownload={() => act("download")}
-          onReveal={onReveal()}
-          transfer={props.transfer}
-          onClose={props.onClose}
-        />
-      </Loading>
-    </section>
+      name={file().name}
+      remoteContent={props.remoteContent}
+      preview={props.viewing.preview}
+      agents={props.agents}
+      sourceUrl={openedAttachmentUrl(file().previewUrl)}
+      onOpenLink={props.onOpenUrl}
+      onOpenSharedFile={() => undefined}
+      allowExternalOpen={props.opensFiles}
+      onOpenExternally={() => act("open")}
+      onDownload={() => act("download")}
+      onReveal={onReveal()}
+      transfer={props.transfer}
+      onClose={props.onClose}
+    />
   );
 }

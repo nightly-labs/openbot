@@ -81,6 +81,7 @@ export type DashboardViewProps = Readonly<{
   onRemove: (cardId: string) => void;
   onAskUpdate?: ((card: DashboardCard) => void) | undefined;
   onOpenLink: (url: string) => void;
+  onOpenSharedFile?: ((path: string) => void) | undefined;
   onOpenWindow?: (() => void) | undefined;
   pages?: readonly DashboardPageSummary[] | undefined;
   selectedPageId?: string | null | undefined;
@@ -685,7 +686,12 @@ function NumbersBody(props: { numbers: DashboardNumbersBody }) {
   );
 }
 
-function CardBody(props: { card: DashboardCard; height: number; onOpenLink: (url: string) => void }) {
+function CardBody(props: {
+  card: DashboardCard;
+  height: number;
+  onOpenLink: (url: string) => void;
+  onOpenSharedFile: ((path: string) => void) | undefined;
+}) {
   const body = () => props.card.body;
   const chartSource = () => {
     const value = body();
@@ -721,6 +727,7 @@ function CardBody(props: { card: DashboardCard; height: number; onOpenLink: (url
               agents={[]}
               onSelectAgent={() => undefined}
               onOpenLink={props.onOpenLink}
+              onOpenSharedFile={props.onOpenSharedFile}
             />
           </div>
         )}
@@ -758,6 +765,7 @@ function DashboardGridCard(props: {
   agentName: (agentId: string) => string | undefined;
   onAskUpdate: ((card: DashboardCard) => void) | undefined;
   onOpenLink: (url: string) => void;
+  onOpenSharedFile: ((path: string) => void) | undefined;
 }) {
   const { t, format } = useText();
   const agent = () => props.agentName(props.card.agentId);
@@ -827,7 +835,12 @@ function DashboardGridCard(props: {
             />
           </Show>
         </header>
-        <CardBody card={props.card} height={height()} onOpenLink={props.onOpenLink} />
+        <CardBody
+          card={props.card}
+          height={height()}
+          onOpenLink={props.onOpenLink}
+          onOpenSharedFile={props.onOpenSharedFile}
+        />
         <Show when={props.canChange}>
           <Button
             variant="ghost"
@@ -934,6 +947,7 @@ function DashboardCards(props: DashboardViewProps & { grid: DashboardGrid; now: 
               agentName={props.agentName}
               onAskUpdate={props.onAskUpdate}
               onOpenLink={props.onOpenLink}
+              onOpenSharedFile={props.onOpenSharedFile}
             />
           )}
         </For>
@@ -1006,6 +1020,7 @@ function DashboardPageArea(
           onSetIcon={setIcon()}
           onOpenChat={openChat()}
           onOpenLink={props.onOpenLink}
+          onOpenSharedFile={props.onOpenSharedFile}
           publishing={publishing()}
           remoteContent={props.remoteContent}
           htmlSource={props.pageSource}
