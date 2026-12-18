@@ -28,6 +28,10 @@ export type HostD1CopyBindings = Pick<WorkerBindings, "DB"> &
 const DEFAULT_BACKFILL_ROWS = 2000;
 const TRUTH_TTL_MS = 2_000;
 const SETTLED_TRUTH_TTL_MS = 60_000;
+const POP_CACHE_NAME = "host-d1-truth";
+const POP_CACHE_ORIGIN = "https://openbot.run";
+const POP_CACHE_PATH = "/__openbot/host-d1-truth/v1/";
+const POP_CLOCK_SKEW_MS = 5_000;
 export const HOST_D1_MOVED_TRIES = 8;
 const MOVED_BASE_DELAY_MS = 100;
 const MOVED_MAX_DELAY_MS = 2_000;
@@ -64,6 +68,72 @@ const truthScope = new AsyncLocalStorage<HostD1TruthScope>();
 function sharedTruthKey(bindings: HostD1ModeBindings, mode: "read" | "write"): string | null {
   const version = bindings.CF_VERSION_METADATA?.id?.trim();
   return version ? `${version}:${mode}` : null;
+}
+
+function popTruthRequest(sharedKey: string): Request {
+  return new Request(`${POP_CACHE_ORIGIN}${POP_CACHE_PATH}${encodeURIComponent(sharedKey)}`);
+}
+
+function parseCachedTruth(value: unknown): CachedTruth | null {
+  if (!value || typeof value !== "object") return null;
+  if (!("truth" in value) || !("at" in value) || !("ttl" in value)) return null;
+  const { truth, at, ttl } = value;
+  if (truth !== "main" && truth !== "host") return null;
+  if (typeof at !== "number" || !Number.isFinite(at)) return null;
+  if (typeof ttl !== "number" || !Number.isFinite(ttl) || ttl <= 0 || ttl > SETTLED_TRUTH_TTL_MS) return null;
+  return { truth, at, ttl };
+}
+
+async function openPopCache(): Promise<Cache | null> {
+  if (typeof caches === "undefined") return null;
+  try {
+    return await caches.open(POP_CACHE_NAME);
+  } catch {
+    return null;
+  }
+}
+
+async function readPopTruth(sharedKey: string): Promise<CachedTruth | null> {
+  const cache = await openPopCache();
+  if (!cache) return null;
+  try {
+    const response = await cache.match(popTruthRequest(sharedKey));
+    if (!response) return null;
+    const parsed = parseCachedTruth(await response.json());
+    if (!parsed) return null;
+    const age = Date.now() - parsed.at;
+    return age < parsed.ttl && age >= -POP_CLOCK_SKEW_MS ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writePopTruth(sharedKey: string, entry: CachedTruth): Promise<void> {
+  const cache = await openPopCache();
+  if (!cache) return;
+  const remainingMs = entry.ttl - Math.max(0, Date.now() - entry.at);
+  if (remainingMs <= 0) return;
+  const maxAge = Math.max(1, Math.ceil(remainingMs / 1000));
+  try {
+    await cache.put(
+      popTruthRequest(sharedKey),
+      new Response(JSON.stringify(entry), {
+        headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${maxAge}` },
+      }),
+    );
+  } catch {
+    return;
+  }
+}
+
+async function deletePopTruth(sharedKey: string): Promise<void> {
+  const cache = await openPopCache();
+  if (!cache) return;
+  try {
+    await cache.delete(popTruthRequest(sharedKey));
+  } catch {
+    return;
+  }
 }
 
 export function forgetHostD1Truth(split: D1Database | undefined): void {
@@ -119,14 +189,15 @@ async function mainOpen(main: D1Database | undefined): Promise<boolean> {
   }
 }
 
-export async function resolveHostD1Truth(bindings: HostD1TruthBindings): Promise<HostD1Truth> {
+export async function resolveHostD1Truth(
+  bindings: HostD1TruthBindings,
+  options?: { readonly fresh?: boolean },
+): Promise<HostD1Truth> {
   const mode = hostD1Mode(bindings);
   const split = bindings.HOST_DB;
   if (!split || (mode !== "read" && mode !== "write")) return "main";
   const key = d1Source(split);
   const sharedKey = sharedTruthKey(bindings, mode);
-  const cached = sharedKey ? sharedTruthCache.get(sharedKey) : truthCache.get(key);
-  if (cached && Date.now() - cached.at < cached.ttl) return cached.truth;
   const generation = sharedKey ? sharedTruthGeneration : (truthGeneration.get(key) ?? 0);
   const store = (entry: CachedTruth) => {
     if (sharedKey) {
@@ -135,6 +206,17 @@ export async function resolveHostD1Truth(bindings: HostD1TruthBindings): Promise
     }
     if ((truthGeneration.get(key) ?? 0) === generation) truthCache.set(key, entry);
   };
+  if (!options?.fresh) {
+    const cached = sharedKey ? sharedTruthCache.get(sharedKey) : truthCache.get(key);
+    if (cached && Date.now() - cached.at < cached.ttl) return cached.truth;
+    if (sharedKey) {
+      const pop = await readPopTruth(sharedKey);
+      if (pop) {
+        store(pop);
+        return pop.truth;
+      }
+    }
+  }
   try {
     const row = await key
       .prepare(
@@ -143,11 +225,17 @@ export async function resolveHostD1Truth(bindings: HostD1TruthBindings): Promise
       .first<StateRow>();
     const truth: HostD1Truth = row?.truth === HOST_D1.prefix ? "host" : "main";
     const ttl = isSettledTruth(mode, row) ? SETTLED_TRUTH_TTL_MS : TRUTH_TTL_MS;
-    store({ truth, at: Date.now(), ttl });
+    const entry: CachedTruth = { truth, at: Date.now(), ttl };
+    store(entry);
+    if (sharedKey && sharedTruthGeneration === generation) await writePopTruth(sharedKey, entry);
     return truth;
   } catch (error) {
-    if (sharedKey) sharedTruthCache.delete(sharedKey);
-    else truthCache.delete(key);
+    if (sharedKey) {
+      sharedTruthCache.delete(sharedKey);
+      await deletePopTruth(sharedKey);
+    } else {
+      truthCache.delete(key);
+    }
     if (mode !== "read" || !(await mainOpen(bindings.DB))) throw error;
     store({ truth: "main", at: Date.now(), ttl: TRUTH_TTL_MS });
     return "main";
@@ -168,8 +256,9 @@ export async function withHostD1Truth<T>(
   const split = bindings.HOST_DB;
   if (!split || (mode !== "read" && mode !== "write")) return work(1);
   const key = d1Source(split);
+  const sharedKey = sharedTruthKey(bindings, mode);
   for (let attempt = 1; ; attempt += 1) {
-    const truth = await resolveHostD1Truth(bindings);
+    const truth = await resolveHostD1Truth(bindings, attempt > 1 ? { fresh: true } : undefined);
     const scope: HostD1TruthScope = { split: key, truth, moved: false };
     const observe = (error: unknown) => {
       if (!isHostD1Moved(error)) return;
@@ -178,6 +267,7 @@ export async function withHostD1Truth<T>(
     };
     try {
       const result = await truthScope.run(scope, () => withD1FailureObserver(observe, () => work(attempt)));
+      if (scope.moved && sharedKey) await deletePopTruth(sharedKey);
       if (!scope.moved || attempt >= HOST_D1_MOVED_TRIES || (options?.canRetry && !options.canRetry())) {
         return result;
       }
@@ -185,6 +275,7 @@ export async function withHostD1Truth<T>(
       await wait(movedDelay(attempt));
     } catch (error) {
       observe(error);
+      if (scope.moved && sharedKey) await deletePopTruth(sharedKey);
       if (!scope.moved || attempt >= HOST_D1_MOVED_TRIES || (options?.canRetry && !options.canRetry())) {
         throw error;
       }
@@ -255,25 +346,23 @@ export function hostD1Main(bindings: Pick<WorkerBindings, "DB"> & HostD1ModeBind
 }
 
 export const tickHostD1 = Effect.fn("HostD1.tick")(function* (bindings: HostD1CopyBindings, now: number) {
+  const mode = hostD1Mode(bindings);
+  const clearShared = () => {
+    forgetHostD1Truth(bindings.HOST_DB);
+    const sharedKey = mode === "read" || mode === "write" ? sharedTruthKey(bindings, mode) : null;
+    return sharedKey ? Effect.promise(() => deletePopTruth(sharedKey)) : Effect.void;
+  };
   return yield* tickD1Split(
     HOST_D1,
     {
       main: bindings.DB,
       split: bindings.HOST_DB,
-      mode: hostD1Mode(bindings),
+      mode,
       backfillRows: positiveSetting(bindings.HOST_D1_BACKFILL_ROWS, DEFAULT_BACKFILL_ROWS),
     },
     now,
   ).pipe(
-    Effect.tap((result) =>
-      Effect.sync(() => {
-        if (result?.step === "cutover" || result?.step === "rollback") forgetHostD1Truth(bindings.HOST_DB);
-      }),
-    ),
-    Effect.tapError(() =>
-      Effect.sync(() => {
-        forgetHostD1Truth(bindings.HOST_DB);
-      }),
-    ),
+    Effect.tap((result) => (result?.step === "cutover" || result?.step === "rollback" ? clearShared() : Effect.void)),
+    Effect.tapError(() => clearShared()),
   );
 });

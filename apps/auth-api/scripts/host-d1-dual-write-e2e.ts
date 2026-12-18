@@ -761,6 +761,103 @@ check(
   },
 );
 
+const popEntries = new Map<string, string>();
+const popDeletes: string[] = [];
+const cacheKeyOf = (request: RequestInfo | URL): string =>
+  typeof request === "string" ? request : request instanceof URL ? request.href : request.url;
+const mockCache = {
+  async match(request: RequestInfo | URL) {
+    const raw = popEntries.get(cacheKeyOf(request));
+    return raw === undefined ? undefined : new Response(raw, { headers: { "Content-Type": "application/json" } });
+  },
+  async put(request: RequestInfo | URL, response: Response) {
+    popEntries.set(cacheKeyOf(request), await response.clone().text());
+  },
+  async delete(request: RequestInfo | URL) {
+    const url = cacheKeyOf(request);
+    popDeletes.push(url);
+    return popEntries.delete(url);
+  },
+};
+const originalCaches = Object.getOwnPropertyDescriptor(globalThis, "caches");
+Object.defineProperty(globalThis, "caches", {
+  configurable: true,
+  writable: true,
+  value: { open: async () => mockCache },
+});
+try {
+  const popVer = { id: "worker-version-pop-test", tag: "", timestamp: "" };
+  const iso1Log = { stateReads: 0, hostWrites: 0 };
+  const iso2Log = { stateReads: 0, hostWrites: 0 };
+  const iso3Log = { stateReads: 0, hostWrites: 0 };
+  const iso1Host = countingD1(hostD1, iso1Log);
+  const iso2Host = countingD1(hostD1, iso2Log);
+  const iso3Host = countingD1(hostD1, iso3Log);
+  const pop1 = await resolveHostD1Truth({
+    DB: mainD1,
+    HOST_DB: iso1Host,
+    HOST_D1_MODE: "read",
+    CF_VERSION_METADATA: popVer,
+  });
+  forgetHostD1Truth(iso1Host);
+  const pop2 = await resolveHostD1Truth({
+    DB: mainD1,
+    HOST_DB: iso2Host,
+    HOST_D1_MODE: "read",
+    CF_VERSION_METADATA: popVer,
+  });
+  const iso2ReadsAfterPopHit = iso2Log.stateReads;
+  host.prepare("UPDATE host_d1_state SET truth = 'host', closed = 0, reverse = 1 WHERE id = 1").run();
+  let popRetryAttempts = 0;
+  const popMovedResult = await withHostD1Truth(
+    { DB: mainD1, HOST_DB: iso2Host, HOST_D1_MODE: "read", CF_VERSION_METADATA: popVer },
+    async (attempt) => {
+      popRetryAttempts = attempt;
+      if (attempt === 1) throw new Error("D1_ERROR: host_d1_moved");
+      return hostD1WriteTruth({ HOST_DB: iso2Host, HOST_D1_MODE: "read", CF_VERSION_METADATA: popVer })
+        ? "host"
+        : "main";
+    },
+  );
+  forgetHostD1Truth(iso2Host);
+  const pop3 = await resolveHostD1Truth({
+    DB: mainD1,
+    HOST_DB: iso3Host,
+    HOST_D1_MODE: "read",
+    CF_VERSION_METADATA: popVer,
+  });
+  host.prepare("UPDATE host_d1_state SET truth = 'main', closed = 0, reverse = 0 WHERE id = 1").run();
+  forgetHostD1Truth(iso3Host);
+  check(
+    "PoP Cache API shares host_d1_state across cold isolates and invalidates + refreshes on host_d1_moved",
+    pop1 === "main" &&
+      pop2 === "main" &&
+      iso1Log.stateReads === 1 &&
+      iso2ReadsAfterPopHit === 0 &&
+      iso2Log.stateReads === 1 &&
+      popRetryAttempts === 2 &&
+      popMovedResult === "host" &&
+      pop3 === "host" &&
+      iso3Log.stateReads === 0 &&
+      popDeletes.length >= 1,
+    {
+      pop1,
+      pop2,
+      pop3,
+      iso1Reads: iso1Log.stateReads,
+      iso2ReadsAfterPopHit,
+      iso2ReadsAfterRetry: iso2Log.stateReads,
+      iso3Reads: iso3Log.stateReads,
+      popRetryAttempts,
+      popMovedResult,
+      popDeletes: popDeletes.length,
+    },
+  );
+} finally {
+  if (originalCaches) Object.defineProperty(globalThis, "caches", originalCaches);
+  else Object.defineProperty(globalThis, "caches", { configurable: true, writable: true, value: undefined });
+}
+
 await mkdir(OUT, { recursive: true });
 await writeFile(join(OUT, "report.json"), `${JSON.stringify({ checks }, null, 2)}\n`);
 console.log(`Report: ${join(OUT, "report.json")}`);
