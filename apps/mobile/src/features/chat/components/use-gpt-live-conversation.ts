@@ -14,7 +14,7 @@ import { showFailureAlert, showWarningAlert } from "@/features/analytics/failure
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { liveVoiceWebRtc } from "@/features/voice/model/live-voice-webrtc";
 import { speechNative } from "@/features/voice/model/speech-native";
-import { stoppedBeforeSend } from "@/features/workspace/model/connection-waits";
+import { retryNotSent } from "@/features/workspace/model/connection-waits";
 import { subscribeLiveVoiceEvents } from "@/features/workspace/model/live-voice-events";
 import { haptics } from "@/shared/lib/haptics";
 import { showPermissionSheet } from "@/shared/lib/state-feedback";
@@ -286,19 +286,6 @@ function createController({
     }
   }
 
-  async function startWhenSendable(request: LiveVoiceStartRequest, own: number): Promise<LiveVoiceSessionResponse> {
-    for (const delay of NOT_SENT_START_RETRY_DELAYS_MS) {
-      try {
-        return await input().startSession(request);
-      } catch (error) {
-        if (!stoppedBeforeSend(error) || !input().foreground) throw error;
-        await new Promise((resolve) => setTimeout(resolve, delay));
-        if (own !== generation || !input().foreground) throw error;
-      }
-    }
-    return input().startSession(request);
-  }
-
   async function connect(): Promise<void> {
     const webRtc = liveVoiceWebRtc;
     if (!webRtc) return;
@@ -368,9 +355,11 @@ function createController({
       const { agentId, voice } = input();
       starting = true;
       endedEarly.clear();
-      const session = await startWhenSendable(
-        { agentId, sdp, ...(isLiveVoiceName(voice) ? { voice } : {}) },
-        own,
+      const request = { agentId, sdp, ...(isLiveVoiceName(voice) ? { voice } : {}) };
+      const session = await retryNotSent(
+        () => input().startSession(request),
+        NOT_SENT_START_RETRY_DELAYS_MS,
+        () => own === generation && input().foreground,
       ).finally(() => {
         starting = false;
       });
