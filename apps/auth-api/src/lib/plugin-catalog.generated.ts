@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "e6459225ed5ea48a24638af70c2a337b6945363c5b92b22249bcc3a68f1d2837",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1387,6 +1387,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "e11cb3cf7a71d3383e48d87386f30c1ded12541235ac0baf3e3ed41306147ec0",
+    },
+    {
+      slug: "sosfinder",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "fa513b41f248c30cc2f2d212926d83df4ea5d24e1c2e5e02da254389bb85205f",
     },
     {
       slug: "spacefast",
@@ -9927,6 +9933,45 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.sonarsource.com/products/sonarqube/cloud/",
     privacyPolicyUrl: "https://www.sonarsource.com/company/privacy/",
     termsUrl: "https://www.sonarsource.com/legal/sonarcloud/terms-of-service/",
+    skills: [],
+  },
+  sosfinder: {
+    slug: "sosfinder",
+    name: "SOSfinder",
+    tagline: "US business registry and UCC lien search",
+    description:
+      "SOSfinder lets agents look up US companies in the Secretary of State business registries of all 50 states: entity status, registered agent, officers, formation date and filing history in one format. It also searches UCC liens in 14 states and watches companies for registry changes. The user signs in to SOSfinder in the browser, and each entity or UCC search uses one lookup credit from the account (50 free each month).",
+    category: "research",
+    creatorName: "SOSfinder",
+    iconUrl: "https://www.sosfinder.com/logo512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-entity-status", text: "Is Apple Inc. active in California, and who is its registered agent?" },
+      {
+        id: "prompt-officers",
+        text: "Look up Acme LLC in the Florida business registry and list its officers and formation date.",
+      },
+      { id: "prompt-ucc-liens", text: "Search Colorado UCC filings for liens where the debtor is Acme Holdings LLC." },
+      { id: "prompt-monitor", text: "Watch my vendor's Texas registration and tell me if its status changes." },
+    ],
+    apps: [
+      {
+        id: "app-sosfinder-mcp",
+        name: "SOSfinder",
+        description:
+          "Secretary of State business entity and UCC lien search across US states, over SOSfinder's MCP server with browser sign-in.",
+        iconUrl: "https://www.sosfinder.com/logo512.png",
+        server: {
+          name: "sosfinder",
+          transport: "http",
+          url: "https://api.sosfinder.com/mcp",
+          auth: [{ id: "sosfinder-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.sosfinder.com",
+    privacyPolicyUrl: "https://www.sosfinder.com/privacy",
+    termsUrl: "https://www.sosfinder.com/terms",
     skills: [],
   },
   spacefast: {

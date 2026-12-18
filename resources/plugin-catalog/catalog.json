@@ -1371,6 +1371,12 @@
       "detailSha256": "e11cb3cf7a71d3383e48d87386f30c1ded12541235ac0baf3e3ed41306147ec0"
     },
     {
+      "slug": "sosfinder",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "fa513b41f248c30cc2f2d212926d83df4ea5d24e1c2e5e02da254389bb85205f"
+    },
+    {
       "slug": "spacefast",
       "version": "1.0.0",
       "featured": false,

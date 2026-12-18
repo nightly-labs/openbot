@@ -1,0 +1,40 @@
+{
+  "slug": "sosfinder",
+  "name": "SOSfinder",
+  "tagline": "US business registry and UCC lien search",
+  "description": "SOSfinder lets agents look up US companies in the Secretary of State business registries of all 50 states: entity status, registered agent, officers, formation date and filing history in one format. It also searches UCC liens in 14 states and watches companies for registry changes. The user signs in to SOSfinder in the browser, and each entity or UCC search uses one lookup credit from the account (50 free each month).",
+  "category": "research",
+  "creatorName": "SOSfinder",
+  "iconUrl": "https://www.sosfinder.com/logo512.png",
+  "version": "1.0.0",
+  "prompts": [
+    { "id": "prompt-entity-status", "text": "Is Apple Inc. active in California, and who is its registered agent?" },
+    {
+      "id": "prompt-officers",
+      "text": "Look up Acme LLC in the Florida business registry and list its officers and formation date."
+    },
+    {
+      "id": "prompt-ucc-liens",
+      "text": "Search Colorado UCC filings for liens where the debtor is Acme Holdings LLC."
+    },
+    { "id": "prompt-monitor", "text": "Watch my vendor's Texas registration and tell me if its status changes." }
+  ],
+  "apps": [
+    {
+      "id": "app-sosfinder-mcp",
+      "name": "SOSfinder",
+      "description": "Secretary of State business entity and UCC lien search across US states, over SOSfinder's MCP server with browser sign-in.",
+      "iconUrl": "https://www.sosfinder.com/logo512.png",
+      "server": {
+        "name": "sosfinder",
+        "transport": "http",
+        "url": "https://api.sosfinder.com/mcp",
+        "auth": [{ "id": "sosfinder-oauth", "kind": "link", "label": "Sign in" }]
+      }
+    }
+  ],
+  "websiteUrl": "https://www.sosfinder.com",
+  "privacyPolicyUrl": "https://www.sosfinder.com/privacy",
+  "termsUrl": "https://www.sosfinder.com/terms",
+  "skills": []
+}
