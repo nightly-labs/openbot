@@ -4646,6 +4646,34 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "gigamail",
+    name: "GigaMail",
+    tagline: "Mail that asks before it sends",
+    description:
+      "GigaMail lets agents search and read mail, write drafts and replies, and work with the calendar, in the accounts that are set up in the GigaMail desktop app on this computer. It works with Gmail, Outlook and Microsoft 365, Proton Mail (through Proton Bridge) and any other IMAP account. Install GigaMail 0.6.11 or later, open its settings, and under OpenBot select Connect, once. OpenBot then starts the server of the installed app. GigaMail needs no key. A send, a delete and each other action that changes something waits until you approve it in GigaMail. The agent cannot approve it.",
+    category: "productivity",
+    creatorName: "GigaMail",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-unread", text: "Summarize my unread mail from today, the most urgent first." },
+      { id: "prompt-draft-reply", text: "Draft a reply to the latest mail from my accountant, but do not send it." },
+      { id: "prompt-free-slots", text: "Find three free slots next week for a 30-minute call." },
+    ],
+    websiteUrl: "https://gigamail.ai",
+    privacyPolicyUrl: "https://gigamail.ai/privacy.html",
+    termsUrl: "https://gigamail.ai/terms.html",
+    featured: false,
+    apps: [
+      {
+        id: "app-gigamail-mcp",
+        name: "GigaMail",
+        description:
+          "Mail and calendar of the GigaMail desktop app (Gmail, Outlook, Proton Mail and any IMAP account), over the local MCP server that the app installs. Needs GigaMail 0.6.11 or later, connected once from its settings.",
+        server: { name: "gigamail", transport: "stdio", command: "~/.gigamail/bin/gigamail-server", args: [] },
+      },
+    ],
+  },
+  {
     slug: "gitbook",
     name: "GitBook",
     tagline: "Documentation spaces",

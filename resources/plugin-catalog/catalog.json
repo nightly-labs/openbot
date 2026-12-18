@@ -801,6 +801,12 @@
       "detailSha256": "3d94148e6682753384d5ac2b9dc147b7a0090f8ce77cdd3af20528023c22f1b2"
     },
     {
+      "slug": "gigamail",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "b3c9dffeecdc5a35a6063630a1e3f0d459df2c514584fefd18ea34d0b992df49"
+    },
+    {
       "slug": "gitbook",
       "version": "1.0.0",
       "featured": false,
