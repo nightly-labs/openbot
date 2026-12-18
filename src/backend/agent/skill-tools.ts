@@ -116,7 +116,8 @@ function skillToolSummary(skill: MarketplaceSkillDetail) {
 }
 
 function staleOwnFolderNotice(revision: number, folders: readonly string[]): string {
-  return `Revision ${revision} is saved but not applied: ${folders.join(" and ")} still has an older copy, and you keep using it. To apply it, replace the files of that folder with revision ${revision} from read_local_skill (archivePath), then call install_local_skill with revision ${revision}.`;
+  const older = folders.length > 1 ? "have older copies" : "has an older copy";
+  return `Revision ${revision} is saved but not applied: ${folders.join(" and ")} still ${older}, and you keep using it. To apply it, replace the files there with revision ${revision} from read_local_skill (archivePath), then call install_local_skill with revision ${revision}.`;
 }
 
 function skillToolDetail(skill: MarketplaceSkillDetail) {
