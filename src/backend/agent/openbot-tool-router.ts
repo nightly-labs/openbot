@@ -365,6 +365,7 @@ import {
   OPENCODE_DEFERRED_MCP_NOTE,
   resolveDeferredTool,
   UnknownToolNamesError,
+  withBuiltinToolSchemaTypes,
 } from "./tool-catalog";
 import { ToolOperationFailed, toolStep, toToolOperationFailed } from "./tool-operation";
 import type { AgentBrowserHost } from "./turn-lifecycle";
@@ -1233,7 +1234,10 @@ export class OpenBotToolRouter {
           }
           if (toolRequest.params.namespace === "openbot") {
             if (toolRequest.params.tool === "ask_user") {
-              this.#attention.surfaceDynamicPrompt(client, toolRequest);
+              this.#attention.surfaceDynamicPrompt(client, {
+                ...toolRequest,
+                params: withBuiltinToolSchemaTypes(toolRequest.params),
+              });
               return;
             }
             if (toolRequest.params.tool === "ask_ui") {

@@ -507,6 +507,13 @@ export function resolveDeferredTool(
   return { ...params, namespace: entry.namespace, tool: entry.tool, arguments: args };
 }
 
+export function withBuiltinToolSchemaTypes(params: DynamicToolCallParams): DynamicToolCallParams {
+  const entry = BUILTIN_TOOL_CATALOG.find((tool) => tool.namespace === params.namespace && tool.tool === params.tool);
+  return entry && isRecord(params.arguments)
+    ? { ...params, arguments: withSchemaTypes(params.arguments, entry.inputSchema) }
+    : params;
+}
+
 export function deferredNullValueError(resolved: DynamicToolCallParams, provider: AgentProviderId): string | null {
   const name = `${resolved.namespace}.${resolved.tool}`;
   const entry = catalogEntry(catalogFor(provider), name);
