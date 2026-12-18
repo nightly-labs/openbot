@@ -1420,8 +1420,11 @@ class McpOAuthClientProvider implements OAuthClientProvider {
   }
 
   #syncResourceValidation(issuer: string | undefined): void {
-    this.validateResourceURL =
-      isOutlookMcpUrl(this.#options.resource) || isMicrosoftEntraIssuer(issuer) ? async () => undefined : undefined;
+    if (isOutlookMcpUrl(this.#options.resource) || isMicrosoftEntraIssuer(issuer)) {
+      this.validateResourceURL = async () => undefined;
+    } else {
+      delete this.validateResourceURL;
+    }
   }
 
   saveCodeVerifier(codeVerifier: string): void {

@@ -223,7 +223,7 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "save_gmail_attachments":
       return "Gmail search_threads costs 10 calls: use one precise search and reuse its results. Send email with openbot.send_gmail_draft after create_draft; it always shows a Send card, so do not ask to confirm in text. Read attachments after openbot.save_gmail_attachments.";
     case "send_outlook_draft":
-      return "Send Outlook email with openbot.send_outlook_draft after Outlook Mail create_draft; it always shows a Send card, so do not ask to confirm in text.";
+      return "Send Outlook email with openbot.send_outlook_draft after Outlook Mail create_draft; it shows a Send card, so do not ask to confirm in text.";
     case "interrupt_agent":
       return "openbot.list_agents reports each agent's status, queuedMessages, turnStartedAt, and lastActivityAt. openbot.interrupt_agent takes the agent id and a short reason. It stops only a turn that works on your message, cancels your requests still queued for that agent, and sends the agent a notice. Do not interrupt work only because it is slow.";
     case "list_agents":

@@ -873,9 +873,9 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "send_outlook_draft",
     description: [
-      "Send an Outlook draft that Outlook Mail create_draft wrote. OpenBot shows the user its sender, recipients, subject and body, and sends it only when the server owner or an admin presses Send.",
-      'Result: {"status":"sent","messageId","conversationId"}, {"actionId":"cancel"} when not sent, or {"status":"expired"}.',
-      "A draft changed after the card is not sent. Needs Outlook Mail signed in; not in external chats.",
+      "Send an Outlook draft from create_draft after showing sender, recipients, subject and body for owner or admin Send approval.",
+      'Result: {"status":"sent","messageId","conversationId"}, {"actionId":"cancel"}, or {"status":"expired"}.',
+      "Refuses changed drafts. Needs Outlook Mail signed in; not in external chats.",
     ].join(" "),
     shape: sendOutlookDraftToolSchema.shape,
   },
