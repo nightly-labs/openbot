@@ -81,6 +81,7 @@ interface VoiceModelCapabilities {
   supportsLanguage: boolean;
   languages?: readonly WhisperLanguage[];
   livePreview: boolean;
+  onePassSeconds?: number;
 }
 
 export interface LocalVoiceModelInfo extends VoiceModelCapabilities {
@@ -123,6 +124,7 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
     bytes: 670_478_772,
     supportsLanguage: false,
     livePreview: true,
+    onePassSeconds: 60,
   },
   {
     kind: "local",
@@ -131,6 +133,7 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
     bytes: 663_043_117,
     supportsLanguage: false,
     livePreview: true,
+    onePassSeconds: 60,
   },
   {
     kind: "local",
@@ -139,6 +142,7 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
     bytes: 684_624_267,
     supportsLanguage: false,
     livePreview: true,
+    onePassSeconds: 60,
     retired: true,
   },
   {
@@ -165,6 +169,7 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
     bytes: 670_576_838,
     supportsLanguage: false,
     livePreview: true,
+    onePassSeconds: 60,
   },
   {
     kind: "local",
@@ -181,6 +186,7 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
     bytes: 239_549_735,
     supportsLanguage: false,
     livePreview: true,
+    onePassSeconds: 28,
   },
   {
     kind: "local",
@@ -189,6 +195,7 @@ export const VOICE_MODELS: readonly VoiceModelInfo[] = [
     bytes: 160_908_963,
     supportsLanguage: false,
     livePreview: true,
+    onePassSeconds: 28,
   },
   {
     kind: "local",

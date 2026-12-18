@@ -2,6 +2,7 @@ import { execFileSync, fork } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { VOICE_MODELS } from "@openbot/contracts/ipc";
 import { createOpenBotLogger } from "@openbot/logging";
 import { joinTranscriptText, liveSegmentEnd } from "@openbot/ui/voice-segments";
 import {
@@ -22,11 +23,12 @@ const TRANSCRIPTION_HOST = resolve("src/main/voice-transcription-host.ts");
 const ELECTRON = resolve("node_modules/electron/dist/Electron.app/Contents/MacOS/Electron");
 const PCM_FROM_JSON = `data:text/javascript,process.prependListener("message",(m)=>{if(m&&typeof m==="object"&&Array.isArray(m.pcm))m.pcm=Uint8Array.from(m.pcm)});`;
 const SAMPLE_RATE = 16_000;
+const ONE_PASS_SAMPLES = (VOICE_MODELS.find((model) => model.id === MODEL_ID)?.onePassSeconds ?? 0) * SAMPLE_RATE;
 const CHUNK_MS = 1_000;
 const SPEECH =
   "Can you check why the build failed on the main branch this morning? I think the new test for the login page is flaky, so please run it again and tell me what you find. If it fails a second time, open an issue with the log, assign it to me, and add the release label so that we look at it before the next version ships. After that, read the latest reply from the team and summarize it for me, then send the report to everyone on the project. Also look at the open pull requests that wait for my review, sort them by age, and tell me which of them touch the voice settings or the speech model, because I want to test those first on the Windows laptop before the release goes out on Friday afternoon. When you finish, write a short note in the release channel that says which tests you ran, which of them failed, and what you changed to fix them. Then check the open bugs about slow dictation on Windows, read the logs that the users sent, and tell me if the same pass of the speech model runs two times after the user stops the recording.";
 
-type Strategy = "full-preview" | "segmented-preview";
+type Strategy = "full-preview" | "segmented-preview" | "one-pass-stop";
 
 const logger = createOpenBotLogger("voice-dictation-preview-bench");
 
@@ -165,10 +167,10 @@ async function dictate(host: Host, audio: Float32Array, strategy: Strategy) {
   const stoppedAt = performance.now();
   await inFlight;
   const previewWaitMs = performance.now() - stoppedAt;
-  const text =
-    strategy === "full-preview"
-      ? await host.transcribe(audio)
-      : joinTranscriptText(committed.text, await host.transcribe(audio.subarray(committed.samples)));
+  const onePass = strategy === "full-preview" || (strategy === "one-pass-stop" && audio.length <= ONE_PASS_SAMPLES);
+  const text = onePass
+    ? await host.transcribe(audio)
+    : joinTranscriptText(committed.text, await host.transcribe(audio.subarray(committed.samples)));
   return {
     strategy,
     audioSeconds: Math.round(seconds * 10) / 10,
@@ -208,7 +210,7 @@ function wordDistance(reference: string, hypothesis: string): number {
 
 const threadCounts = option("threads", String(transcriptionHostThreads())).split(",").map(Number);
 const lengths = option("seconds", "15,30,60").split(",").map(Number);
-const strategies: Strategy[] = ["full-preview", "segmented-preview"];
+const strategies: Strategy[] = ["full-preview", "segmented-preview", "one-pass-stop"];
 const speech = await spokenSamples(SPEECH);
 logger.info(`speech clip: ${(speech.length / SAMPLE_RATE).toFixed(1)} s`);
 const rows: BenchRow[] = [];
