@@ -20,6 +20,7 @@ import {
   CreditMediaTools,
   DEFAULT_MEDIA_APPROVAL_CREDITS,
 } from "../src/backend/agent/credit-media-tools";
+import { claudeToolAnswerBeforeMs } from "../src/backend/claude-client";
 import { OPENBOT_TOOL_DEFINITIONS } from "../src/backend/openbot-tools";
 import type { DynamicToolResult } from "../src/backend/protocol";
 import {
@@ -309,6 +310,7 @@ async function call(
   const result = await Effect.runPromise(
     tools.handle({
       agentId: "agent-1",
+      threadId: "thread-1",
       turnId: "turn-1",
       tool,
       arguments: args,
@@ -850,6 +852,7 @@ async function stoppedCall() {
   const running = Effect.runFork(
     tools.handle({
       agentId: "agent-1",
+      threadId: "thread-1",
       turnId: "turn-2",
       tool: "generate_video",
       arguments: { prompt: "Slow waves", duration: 4 },
@@ -882,12 +885,18 @@ async function stoppedCall() {
   );
 }
 
-function answerBeforeCall(turnId: string, answerBefore: CreditMediaAnswerBefore, shown: CreditMediaShown[]) {
+function answerBeforeCall(
+  turnId: string,
+  answerBefore: CreditMediaAnswerBefore,
+  shown: CreditMediaShown[],
+  { threadId = "thread-1", prompt = "Slow waves" }: { threadId?: string; prompt?: string } = {},
+) {
   return tools.handle({
     agentId: "agent-1",
+    threadId,
     turnId,
     tool: "generate_video",
-    arguments: { prompt: "Slow waves", duration: 4 },
+    arguments: { prompt, duration: 4 },
     readInputs: (paths) => Effect.succeed(paths.map(() => PNG)),
     approve: () => Effect.succeed({ accepted: true, choice: null, via: "local" as const }),
     hold: () => Effect.succeed({ action: "skip" as const }),
@@ -947,6 +956,73 @@ async function answeredBeforeProviderLimit() {
         `${sourceText("status.agent.creditVideoLateShown")} ${sourceText("status.agent.creditMediaLateFile", { file })}` &&
       submits.length === before + 1,
     { lateText, shown: shown.map((item) => item.name), submits: submits.length - before },
+  );
+}
+
+async function retryJoinsRunningJob() {
+  const submitted = Deferred.makeUnsafe<string>();
+  const firstLate = Deferred.makeUnsafe<string>();
+  const lateResults: string[] = [];
+  const late = (text: string) => {
+    lateResults.push(text);
+    Deferred.doneUnsafe(firstLate, Effect.succeed(text));
+  };
+  const shown: CreditMediaShown[] = [];
+  const otherShown: CreditMediaShown[] = [];
+  const prompt = "Slow tide";
+  const before = submits.length;
+  heldJob = submitted;
+  const first = await Effect.runPromise(answerBeforeCall("turn-5", { at: Date.now(), late }, shown, { prompt }));
+  const jobId = await Effect.runPromise(Deferred.await(submitted));
+  const otherSubmitted = Deferred.makeUnsafe<string>();
+  heldJob = otherSubmitted;
+  const otherCall = Effect.runPromise(
+    answerBeforeCall("turn-6", { at: Date.now() + 60_000, late }, otherShown, { prompt, threadId: "thread-2" }),
+  );
+  runningJobs.set(await Effect.runPromise(Deferred.await(otherSubmitted)), true);
+  const other = await otherCall;
+  const retry = await Effect.runPromise(answerBeforeCall("turn-7", { at: Date.now(), late }, shown, { prompt }));
+  const statusOf = (result: DynamicToolResult) =>
+    toolData(result.contentItems[0]?.type === "inputText" ? result.contentItems[0].text : "")?.status;
+  check(
+    "a retry of a running paid job in the same chat joins it, also after the same request ran in another chat, and starts no second job",
+    statusOf(first) === "making" && statusOf(retry) === "making" && submits.length === before + 2,
+    { first: statusOf(first), retry: statusOf(retry), submits: submits.length - before },
+  );
+  check(
+    "the same request from another chat does not join the running job",
+    statusOf(other) === "shown" && otherShown.length === 1,
+    { other: statusOf(other), shown: otherShown.length },
+  );
+  runningJobs.set(jobId, true);
+  await Effect.runPromise(Deferred.await(firstLate));
+  await Effect.runPromise(Effect.yieldNow);
+  check(
+    "a joined job shows in the chat once and sends one late result",
+    shown.length === 1 && lateResults.length === 1,
+    { shown: shown.length, late: lateResults },
+  );
+}
+
+async function claudeMediaDeadline() {
+  const params = (tool: string, args: unknown) => ({
+    threadId: "thread-1",
+    turnId: "turn-1",
+    callId: "call-1",
+    namespace: "openbot",
+    tool,
+    arguments: args,
+  });
+  const direct = claudeToolAnswerBeforeMs(params("generate_video", { prompt: "Waves" }));
+  const deferred = claudeToolAnswerBeforeMs(
+    params("tool_call", { name: "openbot.generate_image", arguments: { prompt: "Kite" } }),
+  );
+  const question = claudeToolAnswerBeforeMs(params("ask_ui", {}));
+  const takeover = claudeToolAnswerBeforeMs({ ...params("request_takeover", {}), namespace: "openbot_browser" });
+  check(
+    "Claude Code media calls, direct or deferred, answer before the MCP call limit, and other tools keep waiting",
+    direct !== undefined && direct < 60_000 && deferred === direct && question === undefined && takeover === undefined,
+    { direct, deferred, question, takeover },
   );
 }
 
@@ -1064,6 +1140,8 @@ try {
   await flow();
   await stoppedCall();
   await answeredBeforeProviderLimit();
+  await retryJoinsRunningJob();
+  await claudeMediaDeadline();
   await freeFlow();
   passed = checks.every((item) => item.passed);
 } finally {

@@ -276,6 +276,7 @@ async function toolChecks() {
       state,
       tools.handle({
         agentId: "agent-1",
+        threadId: "thread-1",
         turnId: "turn-1",
         tool: "generate_video",
         arguments: args,
