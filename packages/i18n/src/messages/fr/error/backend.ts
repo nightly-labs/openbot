@@ -183,6 +183,8 @@ export const messages = {
   "error.backend.routineCheckScriptInvalid":
     "Le script de vérification doit être le nom d’un fichier du dossier de scripts de l’agent.",
   "error.backend.routineRunGone": "Cette exécution de la routine n’existe plus.",
+  "error.backend.routineProviderFailures":
+    "Les demandes au fournisseur ont échoué lors des trois dernières exécutions planifiées de « {name} ». La planification reste active. Vérifiez l’historique des exécutions et le modèle de l’agent.",
   "error.backend.routineRunFailedNoReason":
     "L’exécution s’est arrêtée sur une erreur, sans raison indiquée. Ouvrez l’exécution pour voir ce que l’agent a fait.",
   "error.backend.turnNotStarted": "Le fournisseur n’a pas démarré ce tour.",
@@ -388,6 +390,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "Le serveur n’a pas démarré : {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot n’a pas pu démarrer le serveur MCP {name}, car son programme n’est pas installé sur l’ordinateur qui exécute OpenBot. Installez l’application qui fournit {name} sur cet ordinateur, ou désactivez {name} dans Marketplace, Apps.",
+  "error.backend.mcpServerToolNameUnsupported":
+    "{provider} ne peut pas utiliser le serveur MCP {name}, car il refuse le nom d’outil {tool}. Les autres fournisseurs peuvent toujours utiliser {name}.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} ne peut pas utiliser le serveur MCP {name}, car son outil {tool} a un format d’entrée que {provider} ne prend pas en charge. Les agents {provider} fonctionnent sans {name}. Les agents avec d’autres fournisseurs peuvent toujours l’utiliser.",
   "error.backend.mcpServerToolCheckPending":

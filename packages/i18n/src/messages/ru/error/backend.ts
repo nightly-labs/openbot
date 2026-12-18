@@ -175,6 +175,8 @@ export const messages = {
   "error.backend.routineGone": "Такой регулярной задачи больше нет.",
   "error.backend.routineCheckScriptInvalid": "Скрипт проверки должен быть именем файла в папке скриптов агента.",
   "error.backend.routineRunGone": "Этого запуска регулярной задачи больше нет.",
+  "error.backend.routineProviderFailures":
+    "В трёх последних запусках «{name}» по расписанию произошли ошибки при запросах к провайдеру. Расписание по-прежнему активно. Проверьте историю запусков и модель агента.",
   "error.backend.routineRunFailedNoReason":
     "Запуск остановился с ошибкой, но причина не пришла. Откройте запуск, чтобы увидеть, что сделал агент.",
   "error.backend.turnNotStarted": "Провайдер не начал этот ход.",
@@ -370,6 +372,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "Сервер не запустился: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot не может запустить MCP-сервер {name}, потому что его программа не установлена на компьютере, где работает OpenBot. Установите на этот компьютер приложение, которое даёт {name}, или выключите {name} в разделе Каталог, Приложения.",
+  "error.backend.mcpServerToolNameUnsupported":
+    "{provider} не может использовать сервер MCP {name}, так как не принимает имя инструмента {tool}. Другие провайдеры по-прежнему могут использовать {name}.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} не может использовать MCP-сервер {name}, потому что у его инструмента {tool} формат входных данных, который {provider} не поддерживает. Агенты {provider} работают без {name}. Агенты с другими провайдерами могут по-прежнему его использовать.",
   "error.backend.mcpServerToolCheckPending":

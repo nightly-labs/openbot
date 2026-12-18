@@ -36,7 +36,7 @@
 - Each agent keeps its own session, conversation and local workspace. OpenBot supports the local
   [Codex App Server](https://learn.chatgpt.com/docs/app-server) and [Claude Code](https://code.claude.com/docs/en/overview),
   plus [Grok CLI](https://docs.x.ai/build/overview), OpenCode, Gemini, [Cursor CLI](https://cursor.com/cli),
-  [Cline CLI](https://cline.bot/cli), [Kimi Code CLI](https://github.com/MoonshotAI/kimi-cli),
+  [Cline CLI](https://cline.bot/cli), [Kimi Code CLI](https://github.com/MoonshotAI/kimi-code),
   [Devin CLI](https://cli.devin.ai), [GitHub Copilot CLI](https://github.com/github/copilot-cli),
   [Mistral Vibe](https://github.com/mistralai/mistral-vibe), and [Hermes Agent](https://hermes-agent.nousresearch.com) through ACP.
 - Custom OpenAI-compatible endpoints and custom ACP agents, with detection of local model servers (Ollama, LM Studio) and installed agents.
@@ -276,13 +276,14 @@ launch OpenBot. If you installed `cline` 3.0.68 or newer yourself, OpenBot uses 
 exists. Set `OPENBOT_CLINE_PATH` to select an executable yourself. Cline agents stay on this
 computer: team members do not see them.
 
-Kimi uses a Kimi Code account. OpenBot downloads and pins the Kimi Code CLI (`kimi`) when you select
-Download on the Kimi row in More providers, and starts it with `kimi acp`. Sign in runs `kimi login`,
-which opens Kimi's sign-in page in your browser. If you installed `kimi` 1.52.0 or newer yourself,
-OpenBot uses it until a download exists. Set `OPENBOT_KIMI_PATH` to select an executable yourself.
-When a Full access Kimi agent changes its model, the CLI saves that model as its default in
-`~/.kimi/config.toml`, so a Kimi session that you start in a terminal also uses it. Kimi agents run
-on this computer. Team members see them when their app supports Kimi.
+Kimi uses a Kimi Code account. Select Download on the Kimi row in More providers to install Kimi
+Code 2.x. OpenBot runs `kimi acp`. Sign in runs `kimi login` for the region you select.
+OpenBot can also use an existing `kimi` 1.52.0 or newer. Set `OPENBOT_KIMI_PATH` to select an
+executable yourself. To switch from a working OpenBot installation of Kimi CLI 1.x, select Update.
+When you next use an old chat, OpenBot asks Kimi Code to import the sessions. The original files
+stay in the Kimi CLI folder. You may need to sign in again. With Kimi CLI 1.x, a Full access
+agent's model change also sets the default for new terminal sessions in `~/.kimi/config.toml`.
+Kimi agents run on this computer. Team members see them when their app supports Kimi.
 
 Devin uses a Devin account. OpenBot downloads and pins the Devin CLI (`devin`) when you select
 Download on the Devin row in More providers, and starts it with `devin acp`. Sign in opens Devin's
@@ -739,7 +740,8 @@ list of documents, text, data, and source files.
 - `~/.cursor` — login and session history managed exclusively by the Cursor CLI. A confined Cursor
   process keeps its settings in `~/.cursor/openbot-confined`, so it never changes yours.
 - `~/.cline` (or `$CLINE_DIR`) — login and session history managed exclusively by the Cline CLI.
-- `~/.kimi` (or `$KIMI_SHARE_DIR`) — login and session history managed exclusively by the Kimi Code CLI.
+- `~/.kimi-code` (or `$KIMI_CODE_HOME`) — Kimi Code 2.x settings, sign-in and sessions.
+  Kimi CLI 1.x uses `~/.kimi` (or `$KIMI_SHARE_DIR`). See [Kimi data](PRIVACY.md#kimi).
 - `~/.local/share/devin`, `~/.config/devin` and `~/.devin` (or the XDG folders) — login, settings and
   session history managed exclusively by the Devin CLI.
 - `~/.copilot` (or `$COPILOT_HOME`) — settings and session history managed exclusively by the GitHub

@@ -182,6 +182,8 @@ export const messages = {
   "error.backend.routineCheckScriptInvalid":
     "El script de comprobación debe ser el nombre de un archivo de la carpeta de scripts del agente.",
   "error.backend.routineRunGone": "Esta ejecución de la rutina ya no existe.",
+  "error.backend.routineProviderFailures":
+    "Las solicitudes al proveedor fallaron en las últimas tres ejecuciones programadas de «{name}». La programación sigue activa. Revisa el historial de ejecuciones y el modelo del agente.",
   "error.backend.routineRunFailedNoReason":
     "La ejecución se detuvo con un error, pero no llegó ningún motivo. Abre la ejecución para ver qué hizo el agente.",
   "error.backend.turnNotStarted": "El proveedor no inició este turno.",
@@ -383,6 +385,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "El servidor no se inició: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot no pudo iniciar el servidor MCP {name}, porque su programa no está instalado en el equipo que ejecuta OpenBot. Instala la aplicación que ofrece {name} en ese equipo, o desactiva {name} en Marketplace, Apps.",
+  "error.backend.mcpServerToolNameUnsupported":
+    "{provider} no puede usar el servidor MCP {name} porque no acepta el nombre de herramienta {tool}. Otros proveedores pueden seguir usando {name}.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} no puede usar el servidor MCP {name}, porque su herramienta {tool} tiene un formato de entrada que {provider} no admite. Los agentes de {provider} funcionan sin {name}. Los agentes con otros proveedores aún pueden usarlo.",
   "error.backend.mcpServerToolCheckPending":

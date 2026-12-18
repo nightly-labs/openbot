@@ -2202,7 +2202,7 @@ Network traffic can also occur when:
 - an installed build checks GitHub Releases for updates;
 - OpenBot checks for new provider CLI releases when it starts, once an hour, and when you select
   `Check for updates`. It asks `api.github.com` for Codex, Kimi, GitHub Copilot, Mistral and Gemini, `registry.npmjs.org` for Claude,
-  OpenCode and Cline, `x.ai/cli` for Grok, `raw.githubusercontent.com/agentclientprotocol/registry` and
+  OpenCode, Kimi and Cline, `x.ai/cli` for Grok, `raw.githubusercontent.com/agentclientprotocol/registry` and
   `downloads.cursor.com` (for the download size) for Cursor, `static.devin.ai` (the manifest, and the
   download size) for Devin, and it reads a list of blocked
   versions and `native-runtime.lock.json` from `raw.githubusercontent.com/openbot-hub/openbot`. These requests contain no account, agent,
@@ -2900,14 +2900,30 @@ from `github.com`, when you select Download on the Kimi row. OpenBot starts the 
 process. Prompts, attachments, and tool results go to that process, and the CLI sends them to
 Moonshot AI: `api.kimi.ai` for a global account, or `api.kimi.com` for a mainland China account.
 Sign in runs `kimi login`, which opens Kimi's sign-in page in your browser: `auth.kimi.ai` for
-Connect, or `auth.kimi.com` when you select the kimi.com (China) item in the row's ⋯ menu. The CLI
-keeps its login, device ID, session files, and settings in `~/.kimi`, or in `$KIMI_SHARE_DIR`.
-OpenBot reads the API address in `config.toml` on this computer, to start the CLI with the
-region of its login. OpenBot does not copy or upload these files. Unless you
-set `telemetry = false` in `~/.kimi/config.toml`, or set `KIMI_DISABLE_TELEMETRY=1` in the
-environment that starts OpenBot, the CLI sends anonymous usage events to
-`telemetry-logs.kimi.com`. OpenBot does not change this setting. Moonshot AI's terms for Kimi Code
-apply. Team members see the host's Kimi agents when their app supports Kimi.
+Connect, or `auth.kimi.com` when you select the kimi.com (China) item in the row's ⋯ menu.
+Kimi Code 2.x keeps its sign-in, device ID, session files and settings in `~/.kimi-code` or
+`$KIMI_CODE_HOME`. Kimi CLI 1.x uses `~/.kimi` or `$KIMI_SHARE_DIR`. OpenBot reads the API address
+in the old `config.toml` to use the region of the saved sign-in with 1.x.
+
+On the first start of Kimi Code 2.x, OpenBot can copy the saved Kimi sign-in from the 1.x folder
+on this computer. It does not replace an existing sign-in. It records that it did this check to
+prevent a second copy after sign-out. To open an old chat, OpenBot can run `kimi migrate --run`.
+Kimi Code imports the old settings, app connections and session history on this computer.
+The old files stay in place. You may need to authorize an app again.
+
+Before it gives a connected app to Kimi, OpenBot can start the configured local server or contact
+its configured address to list the tools. This check calls no tool and sends no chat text.
+If Kimi CLI 1.x returns no answer, OpenBot checks the end of its local `logs/kimi.log`. If Kimi
+Code 2.x returns no answer or a request error, OpenBot checks the end of the session's local
+`agents/main/wire.jsonl`.
+It reads at most 128 KiB. It uses only an HTTP error code that matches the session and request
+time. It does not copy the log text into chats, diagnostics or analytics.
+
+The CLI can send anonymous usage events to Moonshot AI. Kimi CLI 1.x uses
+`telemetry-logs.kimi.com`. To disable these events, set `telemetry = false`
+in the CLI's `config.toml` or set `KIMI_DISABLE_TELEMETRY=1` in the environment that starts OpenBot.
+OpenBot does not change this setting. Moonshot AI's terms for Kimi Code apply. Team members see
+the host's Kimi agents when their app supports Kimi.
 
 To show the Kimi Code plan usage in Usage, OpenBot reads the CLI's API address and the name of its
 token in `config.toml`, and the CLI's access token in `credentials`: in `~/.kimi` or

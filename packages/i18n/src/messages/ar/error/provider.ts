@@ -416,6 +416,10 @@ export const messages = {
   "error.provider.kimiNotStarted": "تعذّر تشغيل Kimi. شغّل `kimi --version` في نافذة طرفية.",
   "error.provider.kimiVersionUnreadable": "تتعذّر قراءة إصدار Kimi CLI.",
   "error.provider.kimiSignIn": "سجّل الدخول باستخدام Kimi Code لاستخدام Kimi.",
+  "error.provider.kimiAccessDenied":
+    "رفض Kimi الوصول (HTTP 403). تحقّق مما إذا كانت خطتك تشمل Kimi Code والنموذج المحدد.",
+  "error.provider.kimiRejectedRequest":
+    "رفض Kimi الطلب (HTTP {status}). تحقّق من النموذج والملفات والتطبيقات المتصلة قبل المحاولة مجددًا.",
   "error.provider.devinSignIn": "سجّل الدخول باستخدام Devin لاستخدام Devin.",
   "error.provider.copilotSignIn": "سجّل الدخول باستخدام GitHub أو عيّن COPILOT_GITHUB_TOKEN لاستخدام GitHub Copilot.",
   "error.provider.mistralSignIn": "سجّل الدخول باستخدام Mistral أو عيّن MISTRAL_API_KEY لاستخدام Mistral.",
@@ -424,6 +428,9 @@ export const messages = {
   "error.provider.hermesVersionUnreadable": "تتعذّر قراءة إصدار Hermes Agent.",
   "error.provider.hermesSignIn":
     "سجّل الدخول باستخدام Nous Portal، أو شغّل `hermes setup` في نافذة طرفية، لاستخدام Hermes.",
+  "error.provider.hermesImageRejected":
+    "تعذّر على النموذج استخدام صورة في هذه المحادثة. أرسل صورة أصغر أو استخدم ملفًا آخر.",
+  "error.provider.hermesRequestInvalid": "رفض النموذج تنسيق طلب Hermes. ابدأ محادثة جديدة أو اختر نموذجًا آخر.",
   "error.provider.hermesTurnFailed":
     "لم يتمكن Hermes من إنهاء هذا الدور. إذا ذكر ردّه سببًا، فاتبع ما يقوله. وإلا فقد يكون أحد خوادم MCP لهذا الوكيل غير متاح: تحقق منه في المتجر، التطبيقات، ثم أرسل رسالتك مرة أخرى.",
   "error.provider.hermesProviderFailed":

@@ -4,8 +4,16 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { AgentEvent, Routine, UpdateRoutineInput } from "@openbot/contracts/ipc";
+import {
+  type AgentEvent,
+  type ConversationMessage,
+  isTurnFailureNotice,
+  type Routine,
+  type UpdateRoutineInput,
+} from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import { projectChatMessages } from "../apps/mobile/src/features/chat/model/chat-messages";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
 import { RoutineScheduler } from "../src/backend/agent/routine-scheduler";
 import { AgentRoutineStore } from "../src/backend/agent-routine-store";
@@ -24,6 +32,12 @@ const OUT = join(ROOT, ".openbot-build", "routine-pause-resume-e2e");
 const STEP_DEADLINE_MS = 15_000;
 const DAY = "2031-03-03";
 const at = (time: string) => new Date(`${DAY}T${time}:00.000Z`);
+const DESKTOP_PROJECTION_MODULE = "../src/renderer/src/app-message-projection";
+const {
+  toAgentMessages,
+}: {
+  toAgentMessages(messages: readonly ConversationMessage[]): { actionMarker?: { kind: string; text?: string } }[];
+} = await import(DESKTOP_PROJECTION_MODULE);
 
 interface Fixture {
   database: OpenBotDatabase;
@@ -31,6 +45,7 @@ interface Fixture {
   scheduler: RoutineScheduler;
   runs: AgentRoutineStore;
   agentId: string;
+  notices(): ConversationMessage[];
   events: AgentEvent[];
   errors: string[];
   close(): void;
@@ -88,6 +103,7 @@ async function openFixture(root: string): Promise<Fixture> {
       hooks: {
         emit: (event) => events.push(event),
         emitError: (code) => errors.push(code),
+        redactMcp: (text) => text.replace("test-private-value", "[redacted]"),
         emitQueue: () => {},
         scheduleDrain: () => {},
         interrupt: () => Effect.void,
@@ -113,6 +129,8 @@ async function openFixture(root: string): Promise<Fixture> {
       scheduler,
       runs: new AgentRoutineStore(database),
       agentId: agent.id,
+      notices: () =>
+        database.readConversation(agent.id, store.get(agent.id)?.threadId ?? null).messages.filter(isTurnFailureNotice),
       events,
       errors,
       close() {
@@ -197,6 +215,29 @@ async function cancelQueued(): Promise<void> {
 
 async function pass(now: Date): Promise<void> {
   await runCauseEffect(current().scheduler.processDue(now));
+}
+
+async function settleScheduled(id: string, outcome: "failed" | "completed" | "reported" | "interrupted" | "test") {
+  const { agentId, mailbox, runs, scheduler } = current();
+  const next = new Date(routine(id).trigger.nextRunAt);
+  setSystemTime(outcome === "test" ? new Date(next.getTime() - 60_000) : next);
+  if (outcome === "test") await runCauseEffect(scheduler.test({ agentId, routineId: id }));
+  else await pass(next);
+  const run = runs.listRuns(agentId, id, 1)[0];
+  assert.ok(run?.deliveryId && run.status === "queued");
+  await runCauseEffect(mailbox.markStarting(run.deliveryId));
+  await runCauseEffect(mailbox.markRunning(run.deliveryId, `turn-${run.id}`));
+  const status = outcome === "test" ? "failed" : outcome === "reported" ? "completed" : outcome;
+  const error = status === "failed" ? "Provider error." : outcome === "reported" ? "Task failed." : null;
+  await runCauseEffect(mailbox.markTerminal(run.deliveryId, status, error));
+  const delivery = mailbox.getDelivery(run.deliveryId)?.delivery;
+  assert.ok(delivery);
+  assert.equal(scheduler.reconcileDeliveries(agentId, [delivery]), true);
+  assert.equal(scheduler.reconcileDeliveries(agentId, [delivery]), false);
+  assert.equal(runs.run(run.id)?.error, error);
+  assert.equal(routine(id).active, true);
+  const after = new Date(routine(id).trigger.nextRunAt);
+  assert.equal(after.getTime() - next.getTime(), outcome === "test" ? 0 : 15 * 60_000);
 }
 
 try {
@@ -330,6 +371,106 @@ try {
     assert.equal(routine(once.id).active, false, "A one-time routine ends after its run.");
     assert.deepEqual(current().errors, []);
     return { refusal, deliveries: deliveries(once.id), activeAfterRun: routine(once.id).active };
+  });
+
+  await step("Three failed provider turns give one warning in chat and leave the schedule active", async () => {
+    current().close();
+    fixture = undefined;
+    const warningRoot = join(root, "failures");
+    setSystemTime(at("13:01"));
+    fixture = await openFixture(warningRoot);
+    const { id } = current().scheduler.create(
+      parseCreateRoutine({
+        agentId: current().agentId,
+        name: "Report test-private-value",
+        instruction: "Prepare the scheduled report.",
+        active: true,
+        timezone: "UTC",
+        schedule: { kind: "custom", expression: "*/15 * * * *" },
+      }),
+      { recordConversationEvent: false },
+    );
+    await settleScheduled(id, "failed");
+    await settleScheduled(id, "failed");
+    assert.equal(current().notices().length, 0);
+    current().close();
+    fixture = undefined;
+    fixture = await openFixture(warningRoot);
+    await settleScheduled(id, "failed");
+    const warnings = current().notices();
+    assert.equal(warnings.length, 1);
+    const expected = sourceText("error.backend.routineProviderFailures", { name: "Report [redacted]" });
+    assert.equal(warnings[0]?.text, expected);
+    const desktop = toAgentMessages(warnings);
+    assert.equal(desktop[0]?.actionMarker?.kind, "no-answer");
+    assert.equal(desktop[0]?.actionMarker?.text, expected);
+    const mobile = projectChatMessages(warnings);
+    assert.ok(mobile[0]?.kind === "no-answer" && mobile[0].text === expected);
+    current().close();
+    fixture = undefined;
+    fixture = await openFixture(warningRoot);
+    await settleScheduled(id, "failed");
+    assert.equal(current().notices().length, 1);
+    for (const reset of ["completed", "reported", "interrupted", "test"] as const) {
+      await settleScheduled(id, reset);
+      await settleScheduled(id, "failed");
+      await settleScheduled(id, "failed");
+      assert.equal(current().notices().length, 1, reset);
+    }
+    update({ routineId: id, active: false });
+    setSystemTime(new Date(Date.now() + 60_000));
+    update({ routineId: id, active: true });
+    await settleScheduled(id, "failed");
+    await settleScheduled(id, "failed");
+    assert.equal(current().notices().length, 1);
+    setSystemTime(new Date(Date.now() + 60_000));
+    update({ routineId: id, name: "Edited report" });
+    await settleScheduled(id, "failed");
+    await settleScheduled(id, "failed");
+    assert.equal(current().notices().length, 1);
+    await settleScheduled(id, "failed");
+    assert.equal(current().notices().length, 2);
+    assert.equal(
+      current().notices().at(-1)?.text,
+      sourceText("error.backend.routineProviderFailures", { name: "Edited report" }),
+    );
+    assert.deepEqual(current().errors, []);
+    return { warnings: current().notices().length, runs: runs(id).length, active: routine(id).active };
+  });
+
+  await step("A routine that runs in the main chat keeps its schedule and warns once", async () => {
+    current().close();
+    fixture = undefined;
+    const folder = join(root, "main-chat");
+    fixture = await openFixture(folder);
+    const { id } = current().scheduler.create(
+      parseCreateRoutine({
+        agentId: current().agentId,
+        name: "Main chat",
+        instruction: "Prepare the scheduled report.",
+        active: true,
+        runIn: "chat",
+        timezone: "UTC",
+        schedule: { kind: "custom", expression: "*/15 * * * *" },
+      }),
+      { recordConversationEvent: false, legacyChat: true },
+    );
+    assert.ok(current().runs.mainChatRoutineIds(current().agentId, id).has(id));
+    for (let run = 1; run <= 4; run++) {
+      await settleScheduled(id, "failed");
+      assert.equal(current().notices().length, run < 3 ? 0 : 1);
+    }
+    current().close();
+    fixture = undefined;
+    fixture = await openFixture(folder);
+    assert.equal(current().notices().length, 1);
+    await settleScheduled(id, "completed");
+    for (let run = 1; run <= 3; run++) {
+      await settleScheduled(id, "failed");
+      assert.equal(current().notices().length, run < 3 ? 1 : 2);
+    }
+    assert.deepEqual(current().errors, []);
+    return { warnings: current().notices().length, runs: runs(id).length, active: routine(id).active };
   });
 
   report.passed = true;
