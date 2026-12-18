@@ -920,6 +920,7 @@ export class GitHubConnectorService {
             const invalidation = runtime.botTokens.invalidate();
             const joinsEarlierRenewal = runtime.renewing !== null;
             yield* this.#renewBotTokens(record.userId).pipe(Effect.catch(() => Effect.void));
+            if (this.#disposed || this.#runtimes.get(record.userId) !== runtime) return;
             if (joinsEarlierRenewal && !runtime.botTokens.renewedSince(invalidation))
               yield* this.#renewBotTokens(record.userId).pipe(Effect.catch(() => Effect.void));
             if (runtime.botTokens.renewedSince(invalidation) || !repository) return;
@@ -945,12 +946,12 @@ export class GitHubConnectorService {
     const done = Deferred.makeUnsafe<void, GitHubOperationError>();
     runtime.renewing = done;
     return yield* this.#runBotTokenRenewal(userId, runtime).pipe(
-      Effect.onExit((exit) => Deferred.done(done, exit)),
       Effect.ensuring(
         Effect.sync(() => {
           if (runtime.renewing === done) runtime.renewing = null;
         }),
       ),
+      Effect.onExit((exit) => Deferred.done(done, exit)),
     );
   });
 
