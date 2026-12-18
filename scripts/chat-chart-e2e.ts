@@ -271,6 +271,7 @@ function checkSamples(check: (name: string, passed: boolean, detail: unknown) =>
     savedCard: canonicalChatChartSource(`title: Gold demand\ntype: DONUT\n${donutRows}`),
     savedPie: canonicalChatChartSource(`type: Pie\n${donutRows}`),
     savedRows: canonicalChatChartSource("type: bar\nkind,Runs\ntype: donut,3"),
+    savedCrlf: canonicalChatChartSource("type: donut\r\nshare,Percent\r\nJewellery,44"),
   };
   check(
     "donut and doughnut draw as a pie, a dashboard card saves them as pie, and an unknown type still does not parse",
@@ -284,7 +285,8 @@ function checkSamples(check: (name: string, passed: boolean, detail: unknown) =>
       !donuts.unknownFence &&
       donuts.savedCard === `title: Gold demand\ntype: pie\n${donutRows}` &&
       donuts.savedPie === `type: Pie\n${donutRows}` &&
-      donuts.savedRows === "type: bar\nkind,Runs\ntype: donut,3",
+      donuts.savedRows === "type: bar\nkind,Runs\ntype: donut,3" &&
+      donuts.savedCrlf === "type: pie\r\nshare,Percent\r\nJewellery,44",
     donuts,
   );
 }

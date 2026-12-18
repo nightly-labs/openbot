@@ -67,6 +67,7 @@ const DAY_MS = 86_400_000;
 
 const OPTION_LINE = /^(type|title|unit|stacked|horizontal)\s*:\s*(.*)$/iu;
 const UNKNOWN_OPTION_LINE = /^[a-z][\w -]*:[^,]*$/iu;
+const TYPE_OPTION_VALUE = /^(\s*type\s*:\s*)\S+/iu;
 const TRUE_VALUE = /^(true|yes|1)$/iu;
 const DATE_TEXT = /^\d{4}-\d{2}(-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?)?$/u;
 const DATE_TIME_SPACE = /^(\d{4}-\d{2}-\d{2}) (?=\d)/u;
@@ -119,7 +120,7 @@ export function canonicalChatChartSource(source: string): string {
     }
     if (match[1]?.toLowerCase() !== "type") continue;
     const alias = CHAT_CHART_TYPE_ALIASES.get(match[2]?.trim().toLowerCase() ?? "");
-    if (alias) lines[index] = `type: ${alias}`;
+    if (alias) lines[index] = line.replace(TYPE_OPTION_VALUE, `$1${alias}`);
   }
   return lines.join("\n");
 }
