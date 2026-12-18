@@ -182,6 +182,7 @@ export function ServerTasksScreen() {
             <Separator className="mx-5 bg-grouped-border" />
           ) : null}
           <ThreadListRow
+            serverId={serverId}
             task={item.task}
             unread={item.unread}
             wait={item.wait}
