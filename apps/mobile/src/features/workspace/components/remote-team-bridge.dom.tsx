@@ -4,6 +4,7 @@ import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_WEB_CLIENT_PROTOCOL } from "@openbot/contracts/team-protocol/current";
 import { decodeSyncClientMessage, type SyncClientMessage } from "@openbot/contracts/team-protocol/sync-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { bytesToBase64 } from "@openbot/team-client/base64";
 import {
   createRemoteTeamPeer,
   decodeRemoteTeamCommand,
@@ -41,7 +42,7 @@ interface RemoteTeamBridgeProps extends Omit<RemoteTeamPeerActions, "onTeamEvent
   onTeamEvents: (hostId: string, events: RemoteTeamEvent[]) => Promise<void>;
   onCommandResult: (result: RemoteTeamCommandResult) => Promise<void>;
   onReady?: () => Promise<void>;
-  onBrowserViewEvent?: (event: BrowserViewBridgeEvent) => Promise<void>;
+  onBrowserViewEvent?: (event: BrowserViewBridgeEvent<string>) => Promise<void>;
   onRemoteDesktopEvent?: (event: RemoteDesktopRelayEvent) => Promise<void>;
   dom?: import("expo/dom").DOMProps;
 }
@@ -168,7 +169,8 @@ export default function RemoteTeamBridge({
         if (result.status !== undefined && result.status >= 400) throw new Error(requestError(result.body));
         return result.body;
       },
-      (event) => void browserViewEvent.current?.(event),
+      (event) =>
+        void browserViewEvent.current?.(event.type === "frame" ? { ...event, jpeg: bytesToBase64(event.jpeg) } : event),
     );
   const views = browserView.current;
   if (!remoteDesktop.current)

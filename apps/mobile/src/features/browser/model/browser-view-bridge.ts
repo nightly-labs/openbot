@@ -6,7 +6,6 @@ import {
   decodeBrowserViewInputValue,
 } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { runTeamEffect } from "@openbot/team-client";
-import { bytesToBase64 } from "@openbot/team-client/base64";
 import { createRemoteBrowserView, type RemoteBrowserView } from "@openbot/team-client/browser-view";
 import { failureText } from "@/shared/lib/failure-text";
 
@@ -18,8 +17,8 @@ export interface RemoteBrowserViewSession {
   close(): void;
 }
 
-export type BrowserViewBridgeEvent =
-  | { type: "frame"; viewId: string; sequence: number; width: number; height: number; jpeg: string }
+export type BrowserViewBridgeEvent<Jpeg = Uint8Array | string> =
+  | { type: "frame"; viewId: string; sequence: number; width: number; height: number; jpeg: Jpeg }
   | { type: "message"; viewId: string; message: BrowserViewHostMessage }
   | { type: "ended"; viewId: string; reason: string | null };
 
@@ -57,7 +56,7 @@ function pageSize(value: unknown): { width: number; height: number } | null {
 export function createBrowserViewBridge(
   send: (data: string) => Promise<void>,
   request: (method: string, path: string, body?: { tabId: string }) => Promise<unknown>,
-  emit: (event: BrowserViewBridgeEvent) => void,
+  emit: (event: BrowserViewBridgeEvent<Uint8Array>) => void,
 ) {
   let view: OpenView | null = null;
   const remote = createRemoteBrowserView(
@@ -82,7 +81,7 @@ export function createBrowserViewBridge(
       sequence: frame.sequence,
       width: frame.width,
       height: frame.height,
-      jpeg: bytesToBase64(frame.image),
+      jpeg: frame.image,
     });
   };
 
