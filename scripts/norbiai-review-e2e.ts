@@ -275,7 +275,14 @@ function setupRepo(rootDir: string) {
   git(repoDir, ["commit", "-m", "commit 2"]);
   const commit2Sha = git(repoDir, ["rev-parse", "HEAD"]);
 
-  return { repoDir, baseSha, commit1Sha, commit2Sha };
+  git(repoDir, ["checkout", "main"]);
+  writeFileSync(join(repoDir, "unrelated.txt"), "main advanced\n", "utf8");
+  git(repoDir, ["add", "."]);
+  git(repoDir, ["commit", "-m", "advance main"]);
+  const advancedBaseSha = git(repoDir, ["rev-parse", "HEAD"]);
+  git(repoDir, ["checkout", "pr-branch"]);
+
+  return { repoDir, baseSha, advancedBaseSha, commit1Sha, commit2Sha };
 }
 
 function runRunner(repoDir: string, binDir: string, bunfigPath: string, envOverrides: { [key: string]: string }) {
@@ -315,7 +322,7 @@ function main(): void {
     writeFileSync(bunfigPath, "", "utf8");
     writeStubBinaries(binDir, stateFile);
 
-    const { repoDir, baseSha, commit1Sha, commit2Sha } = setupRepo(sandbox);
+    const { repoDir, baseSha, advancedBaseSha, commit1Sha, commit2Sha } = setupRepo(sandbox);
     let largeSha = "";
 
     {
@@ -464,7 +471,7 @@ function main(): void {
         ],
       })}\n\`\`\`\``;
       const state: StubState = {
-        pr: { baseSha, headSha: commit2Sha, title: "Update feature value", body: "" },
+        pr: { baseSha: advancedBaseSha, headSha: commit2Sha, title: "Update feature value", body: "" },
         comments: [
           {
             id: 201,

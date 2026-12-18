@@ -502,15 +502,26 @@ function loadHistory(config: Config) {
   return { previous, maintainerComments, oldReviewIds, oldFailureIds };
 }
 
-function determineScope(baseSha: string, headSha: string, previousCommit: string, fullReview: boolean) {
-  const canReuse =
-    !fullReview &&
-    HEX_SHA_40.test(previousCommit) &&
-    gitSucceeds(["cat-file", "-e", `${previousCommit}^{commit}`]) &&
-    gitSucceeds(["merge-base", "--is-ancestor", previousCommit, headSha]) &&
-    gitSucceeds(["merge-base", "--is-ancestor", baseSha, previousCommit]);
+function tryGit(args: string[]): string {
+  const result = spawnSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return result.status === 0 ? (result.stdout ?? "").trim() : "";
+}
 
-  return canReuse
+function determineScope(baseSha: string, headSha: string, previousCommit: string, fullReview: boolean) {
+  if (
+    fullReview ||
+    !HEX_SHA_40.test(previousCommit) ||
+    !gitSucceeds(["cat-file", "-e", `${previousCommit}^{commit}`]) ||
+    !gitSucceeds(["merge-base", "--is-ancestor", previousCommit, headSha])
+  ) {
+    return { scope: "full" as const, reviewedSha: "" };
+  }
+
+  const prevMergeBase = tryGit(["merge-base", baseSha, previousCommit]);
+  const headMergeBase = tryGit(["merge-base", baseSha, headSha]);
+  const sameMergeBase = HEX_SHA_40.test(prevMergeBase) && prevMergeBase === headMergeBase;
+
+  return sameMergeBase
     ? { scope: "since" as const, reviewedSha: previousCommit }
     : { scope: "full" as const, reviewedSha: "" };
 }
@@ -989,7 +1000,7 @@ function main(): number {
       run.output.withdrawn.map((item) => ({ ...item, reason: redactSecrets(item.reason) })),
     );
 
-    if (scope === "since" && reviewedSha === pr.headSha && history.previous) {
+    if (history.previous && history.previous.commit === pr.headSha) {
       const accounted = new Set([...findings.map((item) => item.id), ...withdrawn.map((item) => item.id)]);
       const dropped = history.previous.findings.filter((item) => !accounted.has(item.id));
       if (dropped.length > 0) {
