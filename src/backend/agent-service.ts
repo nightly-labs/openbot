@@ -3888,7 +3888,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   readonly #checkFinish = Effect.fn("AgentService.checkFinish")(
     function* (this: AgentService, agentId: string, input: FinishCheckInput) {
-      const answer = yield* this.#backgroundJson(agentId, "finish-check", finishCheckPrompt(input), () => true);
+      const agent = this.#store.get(agentId);
+      if (!agent) return null;
+      const file = yield* promptInstructionsFile(agent.workspacePath, []);
+      const prompt = finishCheckPrompt({
+        ...input,
+        ...(file?.text
+          ? { agentInstructions: this.#mcp.redactModelText(file.text), agentInstructionsTruncated: file.truncated }
+          : {}),
+      });
+      const answer = yield* this.#backgroundJson(agentId, "finish-check", prompt, () => true);
       if (!answer) return null;
       const result = yield* Schema.decodeUnknownEffect(FinishCheckResult)(answer.json);
       logger.info("A finish check answered.", { agentId, verdict: result.verdict, model: answer.modelId });

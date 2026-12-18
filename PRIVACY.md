@@ -232,6 +232,10 @@ A reconnect after a call ends or OpenBot restarts starts a new reply history.
 
 ## AI conversation context
 
+To check whether an agent finished a request, OpenBot can send the agent's model provider
+the request, recent chat context, work steps, replies and up to 32,000 characters from the
+agent's current instruction file. OpenBot masks known secrets before it sends the file text.
+
 When a provider session is replaced, OpenBot sends a bounded excerpt of the current conversation
 to the selected provider. The agent can request older messages from that same conversation through
 local history tools. Requested text and selected saved work steps are then sent to that provider.

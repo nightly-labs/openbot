@@ -154,6 +154,7 @@ import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import { channelForThread } from "@openbot/team-client/channel-notifications";
+import { createVisibleMessageSearch } from "@openbot/team-client/conversation-visibility";
 import { requestFollowUpServer, requestFollowUpStatus, requestFollowUps } from "@openbot/team-client/follow-ups";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import {
@@ -1126,11 +1127,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     nonce: number;
   } | null>(null);
   createShortcut("globalSearch", () => searchVisibility.setOpen(true));
+  const searchVisibleGlobalMessages = createVisibleMessageSearch();
   const searchHitThreads = new Map<string, string>();
   const searchHitKey = (agentId: string, messageId: string) => `${agentId}\n${messageId}`;
+  const searchVisibleAgentMessages = createVisibleMessageSearch();
   async function searchAllMessages(query: string, cursor?: string) {
     if (workspace.state.status !== "online") return { results: [], nextCursor: null };
-    const page = await workspace.runtime.search(undefined, query, cursor, true);
+    const page = await searchVisibleGlobalMessages(
+      (next) => workspace.runtime.search(undefined, query, next, true),
+      cursor,
+    );
     if (cursor === undefined) searchHitThreads.clear();
     for (const result of page.results) {
       if (result.taskId) searchHitThreads.set(searchHitKey(result.agentId, result.message.id), result.taskId);
@@ -5154,7 +5160,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onSearchMessages={async (query) => {
                     const id = workspace.state.selectedId;
                     if (!id) return { messageIds: [], total: 0 };
-                    const result = await workspace.runtime.search(id, query);
+                    const result = await searchVisibleAgentMessages((cursor) =>
+                      workspace.runtime.search(id, query, cursor),
+                    );
                     return { messageIds: result.results.map((item) => item.message.id), total: result.total };
                   }}
                   onSearchThreads={threadSearch()}

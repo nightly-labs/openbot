@@ -68,6 +68,7 @@ import {
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
+import { isNextStepContinuationNotice } from "@openbot/team-client/conversation-visibility";
 import {
   appendMeetMessage,
   type MeetTranscript,
@@ -670,6 +671,7 @@ function noticeKind(message: ConversationMessage): NoticeKind | null {
 function projectNotice(message: ConversationMessage): ChatMessage | "hidden" | null {
   const kind = noticeKind(message);
   if (!kind) return null;
+  if (isNextStepContinuationNotice(message)) return "hidden";
   if (!message.text.trim()) return "hidden";
   return projectedMarker(projectedEvents, message, () => ({
     id: message.id,

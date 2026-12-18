@@ -3900,6 +3900,7 @@ export class TurnLifecycle {
         checkedAnswer === undefined ||
         this.#hooks.checkFinish === undefined ||
         (toolSteps.length === 0 &&
+          instructionsChange === null &&
           !leavesWorkUndone(checkedAnswer) &&
           !awaitsEarlierRequest &&
           origin === null &&
@@ -3918,7 +3919,7 @@ export class TurnLifecycle {
               answer: latestAssistant?.text,
               finishCheck,
               briefedThread: this.#briefedThread(agentId, laneTaskId, deliveries),
-              nextStep: !awaitsEarlierRequest,
+              nextStep: !awaitsEarlierRequest && (instructionsChange === null || finishCheck === "no"),
               origin: origin?.delivery.id,
               worked: toolSteps.length > 0,
               evidence: toolSteps.map((step) =>
