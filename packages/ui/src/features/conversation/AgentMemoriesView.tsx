@@ -210,7 +210,7 @@ export function AgentMemoriesView(props: AgentMemoriesViewProps) {
                       </Show>
                     }
                   >
-                    <Show when={props.memories.length > 0 || archivedMemories().length > 0}>
+                    <Show when={props.memories.length > 0}>
                       <div class="agent-memories-search">
                         <Search class="agent-memories-search-icon" aria-hidden="true" />
                         <Input

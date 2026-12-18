@@ -337,7 +337,13 @@ export class AgentMemories {
       for (const change of parsed.data.changes) {
         const selection = this.#memories.getSelection(senderAgentId, change.memoryId);
         const memory = this.#memories.get(senderAgentId, change.memoryId);
-        if (!selection || !memory || selection.revision !== change.expectedRevision || ids.has(change.memoryId))
+        if (
+          !selection ||
+          !memory ||
+          this.#memories.isArchived(senderAgentId, change.memoryId) ||
+          selection.revision !== change.expectedRevision ||
+          ids.has(change.memoryId)
+        )
           return openBotToolFailure(sourceText("error.backend.memorySelectionConflict"));
         if (selection.userControlled)
           return openBotToolFailure(sourceText("error.backend.memorySelectionUserControlled"));
@@ -378,14 +384,24 @@ export class AgentMemories {
       ) {
         return openBotToolFailure("memoryId is invalid.");
       }
-      const current = memoryId ? this.#memories.get(senderAgentId, memoryId) : null;
+      const current =
+        memoryId && !this.#memories.isArchived(senderAgentId, memoryId)
+          ? this.#memories.get(senderAgentId, memoryId)
+          : null;
       if (memoryId && !current)
         return openBotToolFailure(
           `${sourceText("error.backend.memoryGone")} Call list_memories to read your current memories. To keep the fact, save it without memoryId.`,
         );
       const planned = this.#plannedContext(senderAgentId, params.turnId, params.callId);
+      const normalizedText = normalizeMemoryText(text);
       const duplicateEntry = [...planned.all].find(([key, memory]) => key !== memoryId && memory.text === text);
-      const duplicate = duplicateEntry?.[1];
+      const activeDuplicate = duplicateEntry?.[1];
+      const archivedDuplicate = !activeDuplicate
+        ? this.#memories
+            .listArchived(senderAgentId)
+            .find((memory) => memory.id !== memoryId && normalizeMemoryText(memory.text) === normalizedText)
+        : undefined;
+      const duplicate = activeDuplicate ?? archivedDuplicate;
       const sourceSelection = current ? this.#memories.getSelection(senderAgentId, current.id) : null;
       const duplicateSelection = duplicate ? this.#memories.getSelection(senderAgentId, duplicate.id) : null;
       const selectedId = duplicate?.id ?? current?.id;
@@ -395,8 +411,8 @@ export class AgentMemories {
         return openBotToolFailure(sourceText("error.backend.memorySelectionUserControlled"));
       if (selection?.userControlled && args.inclusion !== undefined && args.inclusion !== selection.inclusion)
         return openBotToolFailure(sourceText("error.backend.memorySelectionUserControlled"));
-      if (!current && duplicate && selection?.userControlled)
-        return openBotToolResult({ status: "unchanged", memoryId: duplicate.id, inclusion: selection.inclusion });
+      if (!current && activeDuplicate && selection?.userControlled)
+        return openBotToolResult({ status: "unchanged", memoryId: activeDuplicate.id, inclusion: selection.inclusion });
       const plannedEssentials = planned.essential;
       const intendedInclusion =
         args.inclusion ??
@@ -692,9 +708,14 @@ export class AgentMemories {
 
   #commitRemember(mutation: Extract<PendingMemoryMutation, { type: "remember" }>, createdMemories: Set<string>): void {
     this.#memories.withMemoryTransaction(() => {
-      const duplicate = this.#memories
-        .list(mutation.agentId)
-        .find((memory) => memory.id !== mutation.memoryId && memory.text === mutation.text);
+      const normalized = normalizeMemoryText(mutation.text);
+      const duplicate =
+        this.#memories
+          .list(mutation.agentId)
+          .find((memory) => memory.id !== mutation.memoryId && memory.text === mutation.text) ??
+        this.#memories
+          .listArchived(mutation.agentId)
+          .find((memory) => memory.id !== mutation.memoryId && normalizeMemoryText(memory.text) === normalized);
       const duplicateSelection = duplicate ? this.#memories.getSelection(mutation.agentId, duplicate.id) : null;
       if (mutation.duplicate) {
         if (
@@ -710,6 +731,7 @@ export class AgentMemories {
         if (
           !current ||
           !selection ||
+          this.#memories.isArchived(mutation.agentId, mutation.memoryId) ||
           selection.revision !== mutation.expectedSelectionRevision ||
           (duplicate && selection.userControlled)
         )
