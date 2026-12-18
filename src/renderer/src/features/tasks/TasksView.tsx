@@ -113,6 +113,7 @@ interface TasksViewProps {
   approvalCard?: ((approval: AgentApproval) => JSX.Element | undefined) | undefined;
   taskReadHandler?: AgentTasks["taskReadHandler"] | undefined;
   waitsForAnswer?: ((task: AgentTask) => boolean) | undefined;
+  compactingThread?: ((threadId: string) => boolean) | undefined;
   onOpenInChat?: ((task: AgentTask) => void) | undefined;
   sendShortcut?: SendShortcut | undefined;
   responseStyle?: ResponseStyle | undefined;
@@ -769,6 +770,10 @@ export function TasksView(props: TasksViewProps) {
       props.onOpenInChat?.(current);
     };
     const chatAction = () => (props.onOpenInChat ? () => void openInChat() : undefined);
+    const compacting = () => {
+      const threadId = hosted()?.threadId;
+      return threadId !== undefined && props.compactingThread?.(threadId) === true;
+    };
     const answerCard = (agentName: string) => {
       if (wait() !== "answer") return undefined;
       return <TaskAnswerCard agentName={agentName} onAnswer={chatAction()} />;
@@ -854,6 +859,7 @@ export function TasksView(props: TasksViewProps) {
                 return current ? props.onRespondApproval(current, decision) : false;
               }}
               waitsForAnswer={wait() === "answer"}
+              compacting={compacting()}
               attention={answerCard(agent().name)}
               stepsAbove={turnSteps.stepsAbove}
               factsAbove={turnSteps.factsAbove}

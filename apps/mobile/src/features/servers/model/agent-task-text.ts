@@ -23,8 +23,14 @@ export function agentTaskStatus(task: AgentTask, t: MobileTranslate): string {
   return t(OUTCOME_TEXT[task.outcome]);
 }
 
-export function agentTaskHoldText(task: AgentTask, limit: number, t: MobileTranslate): string | null {
+export function agentTaskHoldText(
+  task: AgentTask,
+  limit: number,
+  t: MobileTranslate,
+  compacting: boolean,
+): string | null {
   if (task.state !== "queued" || task.hold === null) return null;
   if (task.hold === "task-limit") return t("mobile.server.threads.hold.threadLimit", { count: limit });
+  if (task.hold === "agent-busy" && compacting) return t("mobile.chat.compaction.running");
   return t(HOLD_TEXT[task.hold]);
 }

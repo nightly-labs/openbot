@@ -69,7 +69,10 @@ function threadStatusText(
   if (state === "problem")
     return task.error?.trim() ? errorMessage(task.error, agentTaskStatus(task, t)) : agentTaskStatus(task, t);
   if (state === "waiting")
-    return (task.hold && task.hold !== "task-limit" ? agentTaskHoldText(task, 0, t) : null) ?? agentTaskStatus(task, t);
+    return (
+      (task.hold && task.hold !== "task-limit" ? agentTaskHoldText(task, 0, t, false) : null) ??
+      agentTaskStatus(task, t)
+    );
   return task.outcome === "completed" ? t("mobile.server.threads.state.done") : agentTaskStatus(task, t);
 }
 
