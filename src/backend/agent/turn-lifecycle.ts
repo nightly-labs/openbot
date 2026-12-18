@@ -1330,6 +1330,13 @@ export class TurnLifecycle {
     ).pipe(
       Effect.map((result) => {
         if (result === null || !mayContinue()) return null;
+        if (result.verdict === "continue" && result.otherSubject === true) {
+          logger.info("A finish check asked for work on an earlier topic of the chat, so the request ends.", {
+            agentId,
+            turnId,
+          });
+          return null;
+        }
         const gap = finishCheckGap(result);
         if (gap === null || !userTurn || !namesRoutineOnlyTool(gap)) return gap;
         logger.info("A finish check asked for a routine-only tool in a user's request, so the request ends.", {
