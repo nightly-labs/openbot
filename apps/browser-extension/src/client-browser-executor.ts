@@ -872,7 +872,7 @@ function ownerBox(this: Element) {
     height: this.clientHeight,
     scaled:
       this instanceof HTMLElement &&
-      (Math.abs(box.width - this.offsetWidth) > 0.5 || Math.abs(box.height - this.offsetHeight) > 0.5),
+      (Math.abs(box.width - this.offsetWidth) > 1.5 || Math.abs(box.height - this.offsetHeight) > 1.5),
   };
 }
 
@@ -1114,6 +1114,15 @@ interface Located {
   receiver: string;
 }
 
+const PAGE_CHANGED = "The page changed before the typing started. Take a new snapshot.";
+
+const samePlace = (before: Targeted, after: Targeted) =>
+  before.frame?.id === after.frame?.id &&
+  "x" in before.target &&
+  "x" in after.target &&
+  Math.abs(before.target.x - after.target.x) <= 1 &&
+  Math.abs(before.target.y - after.target.y) <= 1;
+
 const FRAME_POINT_UNREACHABLE =
   "The point is inside an embedded frame that OpenBot cannot reach. Take a new snapshot and type with the ref of the field in that frame.";
 
@@ -1125,7 +1134,8 @@ async function locate(
   words: string,
 ): Promise<Located> {
   const gone = `No element matches ${words}. Take a new snapshot.`;
-  const input = { target, focus, typing, interactive: INTERACTIVE };
+  const strict = typing && frame !== undefined && "x" in target;
+  const input = { target, focus, typing, strict, interactive: INTERACTIVE };
   const value: DynamicRecord = await inPage(id, pageLocate, input, frame).catch((error: unknown) => {
     if (!frame || endsCommand(error)) throw error;
     return { found: false, reason: gone };
@@ -1172,7 +1182,10 @@ async function click(
   const targeted = await targetIn(id, target);
   await allowFrame(url, targeted.frame, words, context);
   await attachForInput(id);
-  const found = await locate(id, targeted, false, false, words);
+  const found = await locate(id, targeted, false, false, words).catch((error: unknown) => {
+    if (!targeted.frame || !("x" in target) || endsCommand(error)) throw error;
+    return locate(id, { frame: undefined, target, reached: true }, false, false, words);
+  });
   const { x, y } = "x" in target ? target : found;
   if (looksLikeGrant(url) || looksLikeGrant(found.href)) await context.allow("sign-in", url, found.label);
   if (found.download) await context.allow("download", url, found.href || found.label);
@@ -1207,9 +1220,11 @@ async function typeText(
   if (looksLikeGrant(url)) await context.allow("sign-in", url, found.label);
   await overlay(id, "point", found.x, found.y);
   agentControls(id);
+  if ("x" in command.target && !samePlace(targeted, await targetIn(id, command.target)))
+    throw new BrowserCommandError("failed", PAGE_CHANGED);
   const typing = await locate(id, targeted, true, true, words);
   if (typing.label !== found.label || typing.password !== found.password || typing.payment !== found.payment)
-    throw new BrowserCommandError("failed", "The page changed before the typing started. Take a new snapshot.");
+    throw new BrowserCommandError("failed", PAGE_CHANGED);
   if (typing.receiver === "none")
     throw new BrowserCommandError(
       "failed",
@@ -1323,13 +1338,18 @@ async function describeNode(
   expression: string,
 ): Promise<DynamicRecord | null> {
   const waitMs = waitFor(frame?.session);
-  const focused = await send(
-    tabId,
-    "Runtime.evaluate",
-    { expression, contextId: await world(tabId, false, frame) },
-    waitMs,
-    frame?.session,
-  );
+  const evaluate = async (fresh: boolean) =>
+    send(
+      tabId,
+      "Runtime.evaluate",
+      { expression, contextId: await world(tabId, fresh, frame) },
+      waitMs,
+      frame?.session,
+    );
+  const focused = await evaluate(false).catch((error: unknown) => {
+    if (endsCommand(error) || error instanceof FrameNotAnswering) throw error;
+    return evaluate(true);
+  });
   const objectId = isDynamicRecord(focused.result) ? focused.result.objectId : null;
   if (!isString(objectId)) return null;
   const params = { objectId, depth: 1, pierce: true };
@@ -1783,7 +1803,13 @@ function pageTyped(input: { text: string }) {
   return { reached: control ? false : null };
 }
 
-function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; typing: boolean; interactive: string }) {
+function pageLocate(input: {
+  target: ClientBrowserTarget;
+  focus: boolean;
+  typing: boolean;
+  strict: boolean;
+  interactive: string;
+}) {
   const { target } = input;
   const visible = (element: Element) => {
     const box = element.getBoundingClientRect();
@@ -1865,7 +1891,7 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; typing
       found: false,
       reason: `${label} is an embedded frame. Take a new snapshot and type with the ref of the field inside it.`,
     };
-  if (input.typing && !frameElement && !field.matches(":read-write, select") && !opaque(field))
+  if (input.strict && !frameElement && !field.matches(":read-write, select") && !opaque(field))
     return {
       found: false,
       reason: `${label} does not take text. Take a new snapshot and type into the text field itself.`,
@@ -1908,7 +1934,7 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; typing
       (active === field || field.contains(active) || (active.matches(":read-write") && active.contains(field)));
     receiver = holds ? "field" : !writable ? "none" : frameElement ? "frame" : "other";
     globalThis.openbotTyping = undefined;
-    if (active && receiver !== "none") {
+    if (active && receiver !== "none" && !sensitive) {
       let host = active;
       while (host.parentElement?.matches(":read-write")) host = host.parentElement;
       const before =
