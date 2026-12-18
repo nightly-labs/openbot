@@ -624,6 +624,8 @@ export const messages = {
   "error.backend.outlookSendFailed": "Outlook は下書きを送信しませんでした: {reason}",
   "error.backend.memorySourceSignedOut":
     "このエージェントは {name} にサインインしていません。あなたの設定でもう一度サインインするようユーザーに依頼してください。",
+  "error.backend.memorySourceUnavailable":
+    "このエージェントでは {name} を利用できません。あなたの設定で再接続するようユーザーに依頼してください。",
   "error.backend.webhookDomainInvalid": "ドメイン名を入力してください。例: hooks.example.com。",
   "error.backend.webhookDomainUnreachable":
     "OpenBot は https://{domain} に接続できませんでした。DNS レコードと TLS 証明書を確認して、もう一度お試しください。",

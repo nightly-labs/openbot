@@ -787,7 +787,11 @@ export class AgentStore {
       if (input.memorySource === null) delete next.memorySource;
       else if (input.memorySource !== undefined) {
         if (!isAgentMemorySource(input.memorySource)) throw new Error("Invalid memory source.");
-        next.memorySource = { app: input.memorySource.app, mcpServerId: input.memorySource.mcpServerId };
+        next.memorySource = {
+          app: input.memorySource.app,
+          mcpServerId: input.memorySource.mcpServerId,
+          ...(input.memorySource.bankId === undefined ? {} : { bankId: input.memorySource.bankId }),
+        };
       }
       if (input.quickAcknowledgement === null) delete next.quickAcknowledgement;
       else if (input.quickAcknowledgement !== undefined) {

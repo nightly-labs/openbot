@@ -107,6 +107,7 @@ import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/
 import {
   AGENT_MEMORY_SOURCE_CAPABILITY,
   AGENT_MEMORY_SOURCE_ROUTES,
+  AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY,
 } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_NEW_CHAT_CAPABILITY, AGENT_NEW_CHAT_ROUTES } from "@openbot/contracts/team-protocol/agent-new-chat-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
@@ -2095,6 +2096,13 @@ export function createHostRequestActions({
         : null,
     updateAgentMemorySource: async (input, serverId) => {
       requireCapability(capabilities, serverId, AGENT_MEMORY_SOURCE_CAPABILITY, "mobile.agent.host.unsupported");
+      if (input.bankId !== undefined)
+        requireCapability(
+          capabilities,
+          serverId,
+          AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY,
+          "mobile.agent.host.unsupported",
+        );
       return request(
         "POST",
         AGENT_MEMORY_SOURCE_ROUTES.update,

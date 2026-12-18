@@ -526,6 +526,7 @@ export const messages = {
   "error.backend.gmailSendFailed": "Gmail 未发送草稿：{reason}",
   "error.backend.outlookSendFailed": "Outlook 未发送草稿：{reason}",
   "error.backend.memorySourceSignedOut": "此助手尚未登录 {name}。请让用户在你的设置中重新登录。",
+  "error.backend.memorySourceUnavailable": "此助手无法使用 {name}。请让用户在你的设置中重新连接。",
   "error.backend.webhookDomainInvalid": "请输入域名，例如 hooks.example.com。",
   "error.backend.webhookDomainUnreachable": "OpenBot 无法访问 https://{domain}。请检查 DNS 记录和 TLS 证书，然后重试。",
   "error.backend.webhookDomainNotForwarded":
