@@ -557,7 +557,11 @@ export class McpGateway {
       signInPlace: "here",
       ...(open ? { open } : {}),
       ...(open && deepLinkRedirectUrl !== undefined ? { deepLinkRedirectUrl } : {}),
-    });
+    }).pipe(
+      Effect.onExit((exit) =>
+        Exit.isSuccess(exit) && exit.value.error === null ? Effect.void : this.#dropUnfinishedSignIn(input.config.url),
+      ),
+    );
     const resource = mcpOAuthAccountKey(input.config.url);
     const signedIn =
       resource === null
@@ -576,6 +580,25 @@ export class McpGateway {
     }
     return result;
   });
+
+  #dropUnfinishedSignIn(url: string): Effect.Effect<void> {
+    const oauth = this.#oauth;
+    const resource = mcpOAuthAccountKey(url);
+    if (!oauth || resource === null) return Effect.void;
+    const saved = this.#servers
+      .list()
+      .some((config) => config.transport === "http" && mcpOAuthAccountKey(config.url) === resource);
+    if (saved) return Effect.void;
+    return oauth.dropUnfinishedSignIn(url).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() =>
+          this.#logger.warn("OpenBot could not remove an unfinished MCP sign-in.", {
+            cause: toLogValue(failure.cause),
+          }),
+        ),
+      ),
+    );
+  }
 
   signInFailure(url: string): string | null {
     const resource = mcpOAuthAccountKey(url);
