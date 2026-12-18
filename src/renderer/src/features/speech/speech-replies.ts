@@ -42,6 +42,7 @@ import { voiceServer, voiceServerLoaded } from "./voice-server";
 const DICTATION_LIFETIME_MS = 10 * 60_000;
 const ANSWER_LOOKUP_LIMIT = 50;
 const CLAUDE_ASIDE_SUFFIX = ":aside";
+const SPOKEN_ANSWER_LIMIT = 100;
 
 export interface ChannelReplyView {
   messages: readonly ChannelMessage[];
@@ -87,6 +88,7 @@ function agentKey(agent: SpeechAgent): string {
 const dictated = new Map<string, DictatedMessage>();
 const followed = new Map<string, DictatedMessage>();
 const sentDictations = new Map<string, SentDictation[]>();
+const spokenAnswers = new Set<string>();
 let spoken: SpeechAgent | undefined;
 const loading = new Set<SpeechAgent>();
 const replyStartListeners = new Set<(agent: SpeechAgent) => void>();
@@ -410,30 +412,33 @@ function prepareReplyAndReadUpdates(messages: readonly ConversationMessage[], ag
     }
   }
   if (!progressUpdate) return;
-  const read = readIds(key, turnId);
+  let read = readUpdates.get(key);
+  if (read?.turnId !== turnId) {
+    read = { turnId, ids: new Set() };
+    readUpdates.set(key, read);
+  }
   for (const update of messages) {
     if (
       update.turnId !== turnId ||
       update.author !== "assistant" ||
       update.itemType !== "commentary" ||
       update.status !== "completed" ||
-      read.has(update.id) ||
+      read.ids.has(update.id) ||
       !progressUpdate(update)
     )
       continue;
-    read.add(update.id);
+    read.ids.add(update.id);
     const source = { ...agent, messageId: update.id };
     void readAfterReadings(update.text, source, message.language, "progress_update");
   }
 }
 
-function readIds(key: string, turnId: string): Set<string> {
-  let read = readUpdates.get(key);
-  if (read?.turnId !== turnId) {
-    read = { turnId, ids: new Set() };
-    readUpdates.set(key, read);
-  }
-  return read.ids;
+function noteSpokenAnswer(messageId: string): boolean {
+  if (spokenAnswers.has(messageId)) return false;
+  spokenAnswers.add(messageId);
+  const oldest = spokenAnswers.size > SPOKEN_ANSWER_LIMIT ? spokenAnswers.values().next().value : undefined;
+  if (oldest !== undefined) spokenAnswers.delete(oldest);
+  return true;
 }
 
 function readSteeredAnswers(messages: readonly ConversationMessage[], agent: SpeechAgent): void {
@@ -448,11 +453,8 @@ function readSteeredAnswers(messages: readonly ConversationMessage[], agent: Spe
     const answer = firstTextAfter(messages, message);
     if (answer?.status === "streaming") return true;
     if (!answer) return true;
-    if (answer.status !== "completed") return false;
-    const read = readIds(key, message.turnId);
-    if (read.has(answer.id)) return false;
-    read.add(answer.id);
-    void readSteeredAnswer(agent, answer, sent.language);
+    if (answer.status === "completed" && noteSpokenAnswer(answer.id))
+      void readSteeredAnswer(agent, answer, sent.language);
     return false;
   });
   if (left.length > 0) sentDictations.set(key, left);
@@ -480,8 +482,12 @@ function writtenText(message: ConversationMessage): boolean {
 }
 
 async function readSteeredAnswer(agent: SpeechAgent, answer: ConversationMessage, language: SpeechLanguage) {
+  const key = agentKey(agent);
+  const generation = readingsGeneration;
+  const dropped = drops.get(key);
   try {
     if (!(await speechPort().voice.getSpeechSettings()).readReplies) return;
+    if (generation !== readingsGeneration || drops.get(key) !== dropped) return;
     await readAfterReadings(answer.text, { ...agent, messageId: answer.id }, language, "dictation");
   } catch (error) {
     desktopAnalytics.track("speech_reply", { trigger: "dictation", result: "failed", failure_code: "load_failed" });
@@ -504,7 +510,8 @@ async function readReply(agent: SpeechAgent, turnId: string, message: DictatedMe
     loading.delete(own);
     const answer = latestTurnAnswer(page.messages, turnId);
     const read = readUpdates.get(agentKey(agent));
-    const heard = answer !== undefined && read?.turnId === turnId && read.ids.has(answer.id);
+    const heardUpdate = answer !== undefined && read?.turnId === turnId && read.ids.has(answer.id);
+    const heard = answer !== undefined && (heardUpdate || !noteSpokenAnswer(answer.id));
     await readAfterReadings(
       heard ? "" : (answer?.text ?? ""),
       { ...agent, messageId: answer?.id ?? null },
