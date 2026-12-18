@@ -44,6 +44,7 @@ export const messages = {
   "error.skill.tooManySkills": "一個助手最多可以有 {limit} 項技能。",
   "error.skill.ownSkillExists":
     "此智慧體已有名為 {slug} 的自有技能。請讓智慧體重新命名或刪除該技能，然後再次新增此技能。",
+  "error.skill.ownCopyOlder": "此智慧體自有的 {slug} 技能是此技能的舊版本。請用此版本替換其檔案，然後再次新增此技能。",
   "error.skill.managedSlug": "OpenBot 會為每個智慧體提供自帶的 {slug} 技能。請為此技能換一個名稱。",
   "error.skill.templateMarkdownTooLarge": "{name}：SKILL.md 超過 64 KB。發布之前請縮短它。",
   "error.skill.localNoRevisions": "本機技能沒有已發布的修訂。",

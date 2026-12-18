@@ -42,6 +42,7 @@ export const messages = {
   "error.skill.publishUntracked": "{name} ติดตั้งก่อนมีการติดตามเวอร์ชันที่แน่นอน อัปเดตหรือซ่อมแซมก่อนเผยแพร่",
   "error.skill.tooManySkills": "เอเจนต์มีสกิลได้สูงสุด {limit} รายการ",
   "error.skill.ownSkillExists": "เอเจนต์นี้มีสกิลของตัวเองชื่อ {slug} อยู่แล้ว ขอให้เอเจนต์เปลี่ยนชื่อหรือลบสกิลนั้น แล้วเพิ่มสกิลนี้อีกครั้ง",
+  "error.skill.ownCopyOlder": "สกิล {slug} ของเอเจนต์นี้เป็นรุ่นที่เก่ากว่าของสกิลนี้ แทนที่ไฟล์ของสกิลนั้นด้วยรุ่นนี้ แล้วเพิ่มสกิลอีกครั้ง",
   "error.skill.managedSlug": "OpenBot ให้สกิล {slug} ของตัวเองแก่ทุกเอเจนต์ ตั้งชื่ออื่นให้สกิลนี้",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md มีขนาดใหญ่กว่า 64 KB ทำให้สั้นลงก่อนเผยแพร่",
   "error.skill.localNoRevisions": "สกิลในเครื่องไม่มีฉบับแก้ไขที่เผยแพร่",

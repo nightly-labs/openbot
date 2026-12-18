@@ -45,6 +45,8 @@ export const messages = defineMessages("error.skill", {
   "error.skill.tooManySkills": "An agent can have up to {limit} skills.",
   "error.skill.ownSkillExists":
     "This agent already has its own skill named {slug}. Ask the agent to rename or delete that skill, then add this skill again.",
+  "error.skill.ownCopyOlder":
+    "This agent's own {slug} skill has an older revision of this skill. Replace its files with this revision, then add the skill again.",
   "error.skill.managedSlug": "OpenBot gives every agent its own {slug} skill. Give this skill a different name.",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md is larger than 64 KB. Shorten it before publishing.",
   "error.skill.localNoRevisions": "Local skill has no published revisions.",

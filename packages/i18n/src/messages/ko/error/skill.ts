@@ -46,6 +46,8 @@ export const messages = {
   "error.skill.tooManySkills": "에이전트에는 스킬을 최대 {limit}개까지 둘 수 있어요.",
   "error.skill.ownSkillExists":
     "이 에이전트에는 이미 {slug}(이)라는 자체 스킬이 있어요. 에이전트에게 그 스킬의 이름을 바꾸거나 삭제해 달라고 요청한 다음 이 스킬을 다시 추가해 주세요.",
+  "error.skill.ownCopyOlder":
+    "이 에이전트의 자체 {slug} 스킬은 이 스킬의 이전 리비전이에요. 그 파일을 이 리비전으로 바꾼 다음 스킬을 다시 추가해 주세요.",
   "error.skill.managedSlug":
     "OpenBot은 모든 에이전트에 자체 {slug} 스킬을 제공해요. 이 스킬에는 다른 이름을 지정해 주세요.",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md가 64KB보다 커요. 게시하기 전에 줄여 주세요.",

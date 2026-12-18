@@ -44,6 +44,10 @@ export function localSkillTools(skills: SkillMarketplaceService): LocalSkillTool
         );
         return skill;
       }),
+    staleOwnFolders: (input) =>
+      skills
+        .staleOwnFolders(input.agentId, input.skillId, input.revision)
+        .pipe(Effect.orElseSucceed((): string[] => [])),
     install: (input) =>
       skills.installLocal(input).pipe(
         Effect.tap((skill) => keepSkillIdsReadable([skill])),
