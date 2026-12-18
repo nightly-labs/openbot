@@ -36,7 +36,6 @@ export function foldActivityRows(
     rows.push(
       {
         ...first.message,
-        id: groupId,
         actionMarker: {
           kind: "activity-group",
           groupId,
@@ -46,7 +45,13 @@ export function foldActivityRows(
           expanded,
         },
       },
-      ...(expanded ? folded.map((row) => row.message) : []),
+      ...(expanded
+        ? folded.map((row, index) => ({
+            ...row.message,
+            ...(index === 0 ? { id: activityGroupEntryId(row.message.id) } : {}),
+            animate: false,
+          }))
+        : []),
       latest.message,
     );
     run = [];
@@ -71,7 +76,7 @@ function activityMarker(message: AgentMessage): ChatActionMarkerModel | null {
   const marker = message.actionMarker;
   if (!marker) return null;
   if (marker.kind === "routine-run")
-    return !marker.card && marker.expanded === undefined && FINISHED_RUN_STATUSES.has(marker.status) ? marker : null;
+    return !marker.card && !marker.expanded && FINISHED_RUN_STATUSES.has(marker.status) ? marker : null;
   if (marker.kind === "routine-run-group" || marker.kind === "agent-message-group") return marker;
   if (marker.kind === "agent-message")
     return message.exchange?.direction === "incoming" && (message.attachments?.length ?? 0) > 0 ? null : marker;
@@ -82,4 +87,8 @@ function activityStart(marker: ChatActionMarkerModel): string {
   if (marker.kind === "routine-run-group") return marker.runs[0]?.marker.timestamp ?? marker.timestamp;
   if (marker.kind === "agent-message-group") return marker.messages[0]?.marker.timestamp ?? marker.timestamp;
   return marker.timestamp;
+}
+
+function activityGroupEntryId(messageId: string): string {
+  return `${messageId}:activity-group-entry`;
 }
