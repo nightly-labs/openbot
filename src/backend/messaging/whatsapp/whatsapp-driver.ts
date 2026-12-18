@@ -30,6 +30,7 @@ import {
   type RecentMessages,
   type StatusReaction,
   WhatsAppAnswerPartlySent,
+  WhatsAppPostNotSent,
   WhatsAppPostUnconfirmed,
   WhatsAppRefusedError,
 } from "../messaging-types";
@@ -523,6 +524,11 @@ class WhatsAppAdapter implements MessagingAdapter {
         const contact = user !== null && user !== identity?.number && chatJid.endsWith("@s.whatsapp.net");
         return contact ? this.#checkAccount(user) : Effect.void;
       }),
+      Effect.mapError((failure) =>
+        failure.cause instanceof Error
+          ? new MessagingAdapterError({ cause: new WhatsAppPostNotSent(failure.cause.message) })
+          : failure,
+      ),
     );
   }
 

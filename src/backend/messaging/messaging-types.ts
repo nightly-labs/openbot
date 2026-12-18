@@ -316,6 +316,15 @@ export class WhatsAppRefusedError extends Error {
   }
 }
 
+export class WhatsAppPostNotSent extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(code);
+    this.name = "WhatsAppPostNotSent";
+    this.code = code;
+  }
+}
+
 export class WhatsAppAnswerPartlySent extends Error {
   constructor(cause: unknown) {
     super("A part of the WhatsApp answer was sent.", { cause });
