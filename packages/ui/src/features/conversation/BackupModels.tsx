@@ -301,6 +301,7 @@ export function BackupModelsPage(props: BackupModelsPageProps) {
                     <Show when={props.picker} fallback={<span class="backup-models-name">{label(entry())}</span>}>
                       {(picker) => (
                         <ProviderModelPicker
+                          portalClass="backup-model-popover"
                           variant="field"
                           ariaLabel={t("agentSettings.backupModels.position", { position: index + 1 })}
                           provider={entry().choice.provider}

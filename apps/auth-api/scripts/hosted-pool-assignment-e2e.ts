@@ -443,6 +443,10 @@ async function purchaseStartsOnThePoolOrOnBoat() {
   const session = first.state === "assigned" ? await Effect.runPromise(service.redeemClaim(first.claim)) : null;
   const signedIn = row("usd-1");
   check(
+    "a standard server does not queue a custom server email",
+    !database.prepare("SELECT 1 FROM custom_server_ready_emails WHERE server_id = ?").get("usd-1"),
+  );
+  check(
     "the sign-in of OpenBot sets the server to running on its machine",
     session?.hostId === "usd-1" &&
       session.user.id === OWNER.id &&

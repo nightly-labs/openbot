@@ -41,6 +41,7 @@ import {
 import {
   AGENT_MEMORY_SOURCE_CAPABILITY,
   AGENT_MEMORY_SOURCE_ROUTES,
+  AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY,
 } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_NEW_CHAT_CAPABILITY, AGENT_NEW_CHAT_ROUTES } from "@openbot/contracts/team-protocol/agent-new-chat-v1";
 import {
@@ -343,6 +344,8 @@ export async function routeAgentMemorySource(
     } catch (error) {
       throw new HttpError(400, error instanceof Error ? error.message : "Invalid memory source.");
     }
+    if (input.bankId !== undefined && !capabilities.has(AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY))
+      throw new HttpError(400, sourceText("error.team.agentSettingsUnsupported"));
     return json(200, await runCauseEffect(settings.updateMemorySource(input)));
   } catch (error) {
     if (error instanceof AgentNotFoundError) throw new HttpError(404, error.message);

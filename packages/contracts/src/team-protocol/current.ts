@@ -2,6 +2,7 @@ import { FEEDBACK_CHECK_CAPABILITY } from "../feedback";
 import { BROWSER_SECRET_CAPABILITY } from "../ipc-browser-secret";
 import {
   CHANNEL_DELETE_CAPABILITY,
+  CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
   CHANNEL_TASK_RETRY_CAPABILITY,
 } from "../ipc-chat-channels";
@@ -31,8 +32,9 @@ import { AGENT_INSTALL_CAPABILITY } from "./agent-install-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "./agent-instructions-v1";
 import { AGENT_MEET_MODEL_CAPABILITY } from "./agent-meet-model-v1";
 import { AGENT_MEMORIES_CAPABILITY } from "./agent-memories-v1";
+import { AGENT_MEMORY_ARCHIVE_CAPABILITY } from "./agent-memory-archive-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "./agent-memory-limit-v1";
-import { AGENT_MEMORY_SOURCE_CAPABILITY } from "./agent-memory-source-v1";
+import { AGENT_MEMORY_SOURCE_CAPABILITY, AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY } from "./agent-memory-source-v1";
 import { AGENT_MODEL_INPUTS_CAPABILITY } from "./agent-model-inputs-v1";
 import { AGENT_NEW_CHAT_CAPABILITY } from "./agent-new-chat-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "./agent-notification-levels-v1";
@@ -223,6 +225,7 @@ import { NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY, NOTIFICATION_RULES_CAPABILITY }
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "./onepassword-connector-v1";
 import { OPENBOT_CREDITS_EVENTS_CAPABILITY } from "./openbot-credits-events-v1";
 import { OPENBOT_MCP_CAPABILITY } from "./openbot-mcp-v1";
+import { OUTLOOK_MCP_CAPABILITY } from "./outlook-mcp-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "./owner-transfer-v1";
 import { PASSWORD_MANAGERS_CAPABILITY } from "./password-managers-v1";
 import { PENDING_APPROVAL_CAPABILITY } from "./pending-approval-v1";
@@ -305,6 +308,7 @@ import { SKILL_PROBLEMS_CAPABILITY } from "./skill-problems-v1";
 import { SKILLS_ADMIN_CAPABILITY } from "./skills-admin-v1";
 import { SKILLS_EVENTS_CAPABILITY } from "./skills-events-v1";
 import { SPOKEN_MESSAGE_CAPABILITY } from "./spoken-message-v1";
+import { SPREADSHEET_CELLS_CAPABILITY } from "./spreadsheet-cells-v1";
 import { STOPPED_NOTICE_TURN_CAPABILITY } from "./stopped-notice-turn-v1";
 import { STORAGE_CHANNEL_CAPABILITY } from "./storage-channel-v1";
 import { STORAGE_DISK_CAPABILITY } from "./storage-disk-v1";
@@ -446,6 +450,7 @@ export {
   AGENT_MEMORIES_CAPABILITY,
   AGENT_MEMORY_LIMIT_CAPABILITY,
   AGENT_MEMORY_SOURCE_CAPABILITY,
+  AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY,
   AGENT_MODEL_INPUTS_CAPABILITY,
   AGENT_NEW_CHAT_CAPABILITY,
   AGENT_NOTIFICATION_LEVELS_CAPABILITY,
@@ -500,6 +505,7 @@ export {
   CHANNEL_FOLDERS_CAPABILITY,
   CHANNEL_ISOLATION_CAPABILITY,
   CHANNEL_PAGE_TASKS_CAPABILITY,
+  CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_PICTURE_CAPABILITY,
   CHANNEL_SEEN_SUBTASKS_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
@@ -570,6 +576,7 @@ export {
   ONEPASSWORD_CONNECTOR_CAPABILITY,
   OPENBOT_CREDITS_EVENTS_CAPABILITY,
   OPENBOT_MCP_CAPABILITY,
+  OUTLOOK_MCP_CAPABILITY,
   PASSWORD_MANAGERS_CAPABILITY,
   PENDING_APPROVAL_CAPABILITY,
   PHONE_FEEDBACK_CAPABILITY,
@@ -1153,6 +1160,11 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_MEET_CAPABILITY, V10],
   [AGENT_MEET_RECOVERY_CAPABILITY, V10],
   [AGENT_MEET_MODEL_CAPABILITY, V10],
+  [CHANNEL_PARALLEL_LIMIT_CAPABILITY, V10],
+  [AGENT_MEMORY_ARCHIVE_CAPABILITY, V10],
+  [OUTLOOK_MCP_CAPABILITY, V10],
+  [AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY, V10],
+  [SPREADSHEET_CELLS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

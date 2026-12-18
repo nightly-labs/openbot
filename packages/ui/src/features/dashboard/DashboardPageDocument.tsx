@@ -1,4 +1,4 @@
-import { isChatChartLanguage, parseChatChart } from "@openbot/contracts/chat-chart";
+import { chatChartSource, isChatChartLanguage, parseChatChart } from "@openbot/contracts/chat-chart";
 import {
   type DashboardPageIcon,
   type DashboardPageView,
@@ -112,8 +112,18 @@ type PagePanel = { id: string; title: string; rows: PageRow[]; items: number; wi
 type PartRef = { id: string; label: string; context: string };
 type Point = { x: number; y: number };
 type QuoteMark = { text: string; height: number };
-type PageComment = PartRef &
-  Point & { quote: string; height: number; text: string; sent: symbol | false; pageId: string; updatedAt: string };
+type PageComment = Point & {
+  id: string;
+  partId: string;
+  label: string;
+  context: string;
+  quote: string;
+  height: number;
+  text: string;
+  sent: symbol | false;
+  pageId: string;
+  updatedAt: string;
+};
 type PageChoice = {
   group: string;
   partId: string;
@@ -131,10 +141,11 @@ type SelectedQuote = { part: PartRef; point: Point; mark: QuoteMark; range: Rang
 type Comments = {
   active: () => boolean;
   frame: (element: HTMLElement, part: () => PartRef) => () => void;
-  find: (id: string) => PageComment | undefined;
+  forPart: (partId: string) => PageComment[];
   number: (id: string) => number;
   editing: (id: string) => boolean;
-  highlighted: (id: string) => boolean;
+  editingPart: (partId: string) => boolean;
+  highlighted: (partId: string) => boolean;
   place: (part: PartRef, point: Point, mark?: QuoteMark) => void;
   save: (id: string, text: string) => void;
   remove: (id: string) => void;
@@ -152,8 +163,16 @@ const TRAILING_ACTIONS = /(?:\s*\[[^\]\n]+\]\(action:[^)\s]+(?:\s+"[^"\n]*")?\))
 const SUBHEADING = /^#{3,}/u;
 const LIST_ITEM = /^(?:[-*+]|\d+[.)])\s+/u;
 const KEYBOARD_POINT: Point = { x: 0.97, y: 0.5 };
+const KEYBOARD_POINT_STEP = 0.05;
 const FLIP_AT = 0.55;
 const QUOTE_HIGHLIGHT = "dashboard-comment-quote";
+
+let commentSeq = 0;
+
+function nextCommentId(): string {
+  commentSeq += 1;
+  return `comment-${commentSeq}`;
+}
 
 function shortLabel(text: string): string {
   const flat = text.replace(/\s+/gu, " ").trim();
@@ -242,8 +261,9 @@ function pageSections(markdown: string): { sections: PageSection[]; definitions:
       return;
     }
     if (block.type === "code" && isChatChartLanguage(block.lang)) {
-      const title = parseChatChart(block.text)?.title ?? "";
-      parts.push({ kind: "chart", id, source: block.text, title, context: inSection(heading, block.raw) });
+      const source = chatChartSource(block.text, block.lang);
+      const title = parseChatChart(source)?.title ?? "";
+      parts.push({ kind: "chart", id, source, title, context: inSection(heading, block.raw) });
       return;
     }
     if (block.type === "paragraph") {
@@ -368,8 +388,8 @@ function PartFrame(props: {
   children: JSX.Element;
 }) {
   const { t } = useText();
-  const comment = () => props.comments.find(props.part.id);
-  const editing = () => props.comments.editing(props.part.id);
+  const partComments = () => props.comments.forPart(props.part.id);
+  const editing = () => props.comments.editingPart(props.part.id);
   const placeAt = (point: Point) => props.comments.place(props.part, point);
   let unregister: (() => void) | undefined;
   onCleanup(() => unregister?.());
@@ -402,23 +422,23 @@ function PartFrame(props: {
           data-comment-ui=""
           label={t("dashboard.doc.part.select", { part: props.part.label })}
           onClick={() => {
-            const current = comment();
-            placeAt(current ? { x: current.x, y: current.y } : KEYBOARD_POINT);
+            const offset = partComments().length * KEYBOARD_POINT_STEP;
+            placeAt({ x: unit(KEYBOARD_POINT.x - offset), y: KEYBOARD_POINT.y });
           }}
         >
           <MessageCirclePlus aria-hidden="true" />
         </IconButton>
       </Show>
-      <Show when={comment()}>
+      <For each={partComments()} keyed={(value) => value.id}>
         {(value) => (
           <CommentPin
             comment={value()}
             number={props.comments.number(value().id)}
-            editing={editing()}
+            editing={props.comments.editing(value().id)}
             comments={props.comments}
           />
         )}
-      </Show>
+      </For>
     </div>
   );
 }
@@ -1132,41 +1152,47 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
     setComments((list) => list.filter((comment) => comment.id !== id || comment.text !== ""));
   };
   const removeComment = (id: string) => {
+    const target = comments().find((comment) => comment.id === id);
     if (editingId() === id) stopEditing();
-    if (highlightId() === id) setHighlightId(null);
+    if (target && highlightId() === target.partId) setHighlightId(null);
     setComments((list) => list.filter((comment) => comment.id !== id));
   };
   const numbered = () => liveComments().filter((comment) => comment.text !== "");
+  const editingPartId = () => {
+    const id = editingId();
+    return id === null ? null : (liveComments().find((comment) => comment.id === id)?.partId ?? null);
+  };
   const commentController: Comments = {
     active: () => !props.readOnly && commenting(),
     frame: (element, part) => {
       frames.set(element, part);
       return () => frames.delete(element);
     },
-    find: (id) => liveComments().find((comment) => comment.id === id),
+    forPart: (partId) => liveComments().filter((comment) => comment.partId === partId),
     number: (id) => numbered().findIndex((comment) => comment.id === id) + 1,
     editing: (id) => editingId() === id,
-    highlighted: (id) => highlightId() === id,
+    editingPart: (partId) => editingPartId() === partId,
+    highlighted: (partId) => highlightId() === partId,
     place: (part, point, mark) => {
       const open = editingId();
-      if (open !== null && open !== part.id) closeComment(open);
-      const existing = liveComments().find((comment) => comment.id === part.id);
-      if (existing?.sent) return;
+      if (open !== null) closeComment(open);
       const page = props.page;
+      const id = nextCommentId();
       const next: PageComment = {
-        ...part,
+        id,
+        partId: part.id,
+        label: part.label,
+        context: part.context,
         ...point,
         quote: mark?.text ?? "",
         height: mark?.height ?? 0,
-        text: existing?.text ?? "",
+        text: "",
         sent: false,
         pageId: page.id,
         updatedAt: page.updatedAt,
       };
-      setComments((list) =>
-        existing ? list.map((comment) => (comment.id === part.id ? next : comment)) : [...list.filter(isLive), next],
-      );
-      setEditingId(part.id);
+      setComments((list) => [...list.filter(isLive), next]);
+      setEditingId(id);
     },
     save: (id, text) => {
       if (editingId() !== id) return;
@@ -1608,7 +1634,7 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
                 <Show when={pending().length > 0}>
                   <NoteList
                     kind="comment"
-                    rows={pending().map((comment) => ({ id: comment.id, partId: comment.id, text: comment.text }))}
+                    rows={pending().map((comment) => ({ id: comment.id, partId: comment.partId, text: comment.text }))}
                     onSelect={(id) => commentController.edit(id)}
                     onRemove={removeComment}
                     onClear={clearComments}

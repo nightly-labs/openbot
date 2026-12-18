@@ -157,6 +157,9 @@ export const messages = {
   "settings.sendShortcut.modEnterWin": "Ctrl+Enter 鍵傳送",
   "settings.showAgentSteps.title": "顯示智慧體的步驟",
   "settings.showAgentSteps.description": "在此裝置和瀏覽器上，預設展開每個回合的思考、工具步驟和記憶更改。",
+  "settings.showAcpNotes.title": "顯示 ACP 智慧體的筆記",
+  "settings.showAcpNotes.description":
+    "在此裝置和瀏覽器上，將 Gemini、Grok 和其他 ACP 智慧體在步驟之間寫的筆記顯示為聊天訊息。部分筆記包含智慧體的思考。",
   "settings.compactMessageActions.title": "緊湊的訊息操作",
   "settings.compactMessageActions.description":
     "在訊息旁顯示「回應」「回覆」和「更多」，並在訊息之間顯示時間。關閉後，所有操作和時間都顯示在每條訊息下方。",
@@ -886,10 +889,13 @@ export const messages = {
   "settings.shortcuts.command.newThread": "新討論串",
   "settings.shortcuts.command.previousThread": "上一個討論串",
   "settings.shortcuts.command.nextThread": "下一個討論串",
+  "settings.shortcuts.command.previousAgent": "上一個智慧體",
+  "settings.shortcuts.command.nextAgent": "下一個智慧體",
   "settings.shortcuts.command.newAgent": "新助手",
   "settings.shortcuts.command.globalSearch": "搜尋全部",
   "settings.shortcuts.command.searchChat": "在聊天中搜尋",
   "settings.shortcuts.command.focusComposer": "聚焦訊息框",
+  "settings.shortcuts.command.toggleDictation": "開始或停止聽寫",
   "settings.shortcuts.command.back": "後退",
   "settings.shortcuts.command.forward": "前進",
   "settings.shortcuts.command.toggleSidebar": "顯示或隱藏側邊欄",

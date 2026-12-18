@@ -26,6 +26,7 @@ const TARGETS: Record<Exclude<AppSettingLinkId, "island.show">, AppSettingLinkTa
   "appearance.chat-color": { tab: "appearance", row: "settings.chatColor.title" },
   "appearance.bubble-style": { tab: "appearance", row: "settings.bubbleStyle.title" },
   "appearance.chat-background": { tab: "appearance", row: "settings.chatBackground.title" },
+  "appearance.chat-backdrop": { tab: "appearance", row: "settings.chatBackdrop.title" },
   "appearance.logo-color": { tab: "appearance", row: "settings.logoColor.title" },
   "notifications.desktop": { tab: "notifications", row: "settings.desktopNotifications.title" },
   "notifications.preview": { tab: "notifications", row: "settings.notificationPreview.title" },

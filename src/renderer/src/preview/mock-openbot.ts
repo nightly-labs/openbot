@@ -60,6 +60,7 @@ import {
   type AppLogoColorPreference,
   type ApprovalAutomationPreference,
   type AppSetupState,
+  type ArchivedAgentMemory,
   type ArchivedAgentTasksPage,
   type AttachmentImportEvent,
   type AvatarHue,
@@ -72,6 +73,8 @@ import {
   agentExclusionCoverage,
   agentExternalMemory,
   agentFolderCoverage,
+  agentMemoryAppHasAuthHeader,
+  agentMemoryAppUsesSelfHosted,
   agentMemoryChoice,
   agentMemoryEnabled,
   agentNewChatAllowed,
@@ -238,6 +241,7 @@ import {
   type WorkspaceDirectory,
   withAgentVoiceChange,
 } from "@openbot/contracts/ipc";
+import { withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { ACTIVE_QUEUE_STATUSES } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
 import {
   defaultFollowUpSettings,
@@ -938,6 +942,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     agents.map((agent) => [agent.id, { agentId: agent.id, deliveries: queueSeeds[agent.id] ?? [] }]),
   );
   const memories = new Map<string, AgentMemory[]>(Object.entries(clone(options.memories ?? {})));
+  const archivedMemories = new Map<string, ArchivedAgentMemory[]>();
   const memorySelections = new Map<string, AgentMemorySelection>();
   for (const entries of memories.values()) {
     const selected: AgentMemory[] = [];
@@ -2808,10 +2813,24 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         const agent = agents.find((candidate) => candidate.id === agentId);
         if (!agent) throw new Error("Agent not found");
         const source = agentExternalMemory(agent);
+        const config = source ? mcpServers.find((candidate) => candidate.id === source.mcpServerId) : undefined;
+        const selfHosted = source !== null && config !== undefined && agentMemoryAppUsesSelfHosted(source.app, config);
         return {
           memory: agentMemoryChoice(agent),
           account: source
-            ? { mcpServerId: source.mcpServerId, name: AGENT_MEMORY_APP_NAMES[source.app], signedIn: true }
+            ? {
+                mcpServerId: source.mcpServerId,
+                name: (config?.name ?? AGENT_MEMORY_APP_NAMES[source.app]).slice(0, 200),
+                signedIn: config ? config.enabled : true,
+                ...(selfHosted
+                  ? {
+                      selfHosted: true,
+                      url: withoutMcpAccountFragment(config.url),
+                      ...(agentMemoryAppHasAuthHeader(config) ? { hasApiKey: true } : {}),
+                    }
+                  : {}),
+                ...(source.bankId ? { bankId: source.bankId } : {}),
+              }
             : null,
         };
       },
@@ -2821,7 +2840,11 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           memory: input.memory !== "off",
           memorySource:
             isAgentMemoryApp(input.memory) && input.mcpServerId
-              ? { app: input.memory, mcpServerId: input.mcpServerId }
+              ? {
+                  app: input.memory,
+                  mcpServerId: input.mcpServerId,
+                  ...(input.memory === "hindsight" && input.bankId ? { bankId: input.bankId } : {}),
+                }
               : null,
         });
         return api.agent.getAgentMemorySource(input.agentId);
@@ -3354,11 +3377,41 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           input.agentId,
           (memories.get(input.agentId) ?? []).filter((memory) => memory.id !== input.memoryId),
         );
+        archivedMemories.set(
+          input.agentId,
+          (archivedMemories.get(input.agentId) ?? []).filter((memory) => memory.id !== input.memoryId),
+        );
         emitAgentEvent({ type: "memories-changed", agentId: input.agentId });
       },
       clearMemories: async (agentId) => {
         for (const entry of memories.get(agentId) ?? []) memorySelections.delete(entry.id);
         memories.delete(agentId);
+        archivedMemories.delete(agentId);
+        emitAgentEvent({ type: "memories-changed", agentId });
+      },
+      listArchivedMemories: async (agentId) => clone(archivedMemories.get(agentId) ?? []),
+      archiveMemory: async ({ agentId, memoryId }) => {
+        const current = memories.get(agentId)?.find((memory) => memory.id === memoryId);
+        if (!current) throw new Error(sourceText("error.backend.memoryGone"));
+        memories.set(
+          agentId,
+          (memories.get(agentId) ?? []).filter((memory) => memory.id !== memoryId),
+        );
+        archivedMemories.set(agentId, [
+          { ...current, archivedAt: new Date().toISOString() },
+          ...(archivedMemories.get(agentId) ?? []),
+        ]);
+        emitAgentEvent({ type: "memories-changed", agentId });
+      },
+      restoreMemory: async ({ agentId, memoryId }) => {
+        const current = archivedMemories.get(agentId)?.find((memory) => memory.id === memoryId);
+        if (!current) throw new Error(sourceText("error.backend.memoryGone"));
+        const { archivedAt: _archivedAt, ...memory } = current;
+        archivedMemories.set(
+          agentId,
+          (archivedMemories.get(agentId) ?? []).filter((entry) => entry.id !== memoryId),
+        );
+        memories.set(agentId, [...(memories.get(agentId) ?? []), memory]);
         emitAgentEvent({ type: "memories-changed", agentId });
       },
       listTables: async () => clone(tables),
@@ -3652,6 +3705,21 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         return mockFilePreview(input.path, "workspace-file");
       },
       listWorkspaceDirectory: async (input: OpenWorkspaceFileInput) => mockWorkspaceDirectory(input.path),
+      readSpreadsheetCell: async () => {
+        throw new Error("Spreadsheet editing is available in the desktop app.");
+      },
+      editSpreadsheetCell: async () => {
+        throw new Error("Spreadsheet editing is available in the desktop app.");
+      },
+      openSpreadsheetPreview: async () => {
+        throw new Error("Spreadsheet canvas preview is unavailable in mock mode.");
+      },
+      renderSpreadsheetViewport: async () => {
+        throw new Error("Spreadsheet canvas preview is unavailable in mock mode.");
+      },
+      readSpreadsheetMedia: async () => null,
+      readSpreadsheetPreviewCell: async () => null,
+      closeSpreadsheetPreview: async () => undefined,
       sendMessage: async (input: SendMessageInput) => {
         if (input.taskId)
           return runTaskTurn(findTask(input.agentId, input.taskId), input.text, input.replyToMessageId ?? null);

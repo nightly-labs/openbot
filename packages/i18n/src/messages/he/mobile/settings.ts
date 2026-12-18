@@ -102,6 +102,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "השפה שבה מדברים, בשיחה קולית ובהכתבה. באוטומטי, שירות הדיבור מזהה את השפה בעצמו.",
   "mobile.settings.dictation.automatic": "אוטומטי",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} משמש לזיהוי דיבור. הוא לא משתמש בשפת ההכתבה. כדי להכתיב בשפה הזו, צריך להשתמש במזהה הדיבור של הטלפון.",
+  "mobile.settings.dictation.usePhoneRecognizer": "שימוש במזהה הדיבור של הטלפון",
   "mobile.settings.appearance.title": "מראה",
   "mobile.settings.appearance.footer": "מערכת עוקבת אחרי מראה המכשיר שלך.",
   "mobile.settings.appearance.saveFailed": "לא ניתן לשמור את המראה. אפשר לנסות שוב.",
@@ -187,6 +190,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "הצגת החשיבה של הסוכן",
   "mobile.settings.appearance.showSubagents": "הצגת תת־סוכנים",
   "mobile.settings.appearance.showMemoryChanges": "הצגת זיכרונות שנשמרו",
+  "mobile.settings.appearance.showAcpNotes": "הצגת הערות של סוכני ACP",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "מציג כהודעות בצ׳אט את ההערות ש-Gemini, Grok וסוכני ACP אחרים כותבים בין הצעדים. חלק מההערות כוללות את החשיבה של הסוכן.",
   "mobile.settings.appearance.fullVisuals": "הצגת תצוגות חזותיות מלאות",
   "mobile.settings.appearance.fullVisualsFooter":
     "תצוגה חזותית של סוכן מוצגת בצ׳אט בגובה המלא שלה. כשהאפשרות כבויה, תצוגה גבוהה נחתכת, ואפשר להקיש עליה כדי לראות את כולה.",

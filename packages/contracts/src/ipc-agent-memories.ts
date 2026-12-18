@@ -50,6 +50,19 @@ export function isAgentMemory(value: unknown): value is AgentMemory {
   );
 }
 
+export interface ArchivedAgentMemory extends AgentMemory {
+  archivedAt: string;
+}
+
+export function isArchivedAgentMemory(value: unknown): value is ArchivedAgentMemory {
+  return isAgentMemory(value) && isDynamicRecord(value) && isString(value.archivedAt) && value.archivedAt.length > 0;
+}
+
+export interface AgentMemoryArchiveInput {
+  agentId: string;
+  memoryId: string;
+}
+
 export interface CreateAgentMemoryInput {
   agentId: string;
   text: string;

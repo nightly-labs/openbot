@@ -104,8 +104,10 @@ import type {
 import type { AgentInstructionsFile, SaveAgentInstructionsInput } from "./ipc-agent-instructions";
 import type {
   AgentMemory,
+  AgentMemoryArchiveInput,
   AgentMemoryLimitPreference,
   AgentMemorySelectionState,
+  ArchivedAgentMemory,
   CreateAgentMemoryInput,
   DeleteAgentMemoryInput,
   HostAgentMemoryLimit,
@@ -244,6 +246,7 @@ import type {
   ChooseAttachmentsInput,
   DownloadAttachmentsInput,
   DraftAttachment,
+  EditSpreadsheetCellInput,
   FilePreview,
   ImportAttachmentsInput,
   OpenAttachmentInput,
@@ -251,6 +254,13 @@ import type {
   OpenWorkspaceFileInput,
   PreviewSharedFileInput,
   PreviewWorkspaceFileInput,
+  SpreadsheetCellInput,
+  SpreadsheetCellValue,
+  SpreadsheetMediaInput,
+  SpreadsheetPreviewCellInput,
+  SpreadsheetPreviewSession,
+  SpreadsheetViewportFrame,
+  SpreadsheetViewportInput,
   WorkspaceDirectory,
 } from "./ipc-attachments";
 import type { BackgroundCompactionSetting } from "./ipc-background-compaction";
@@ -1738,6 +1748,7 @@ export const IPC_ENDPOINTS = {
   },
   license: {
     getState: request<undefined, LicenseState>()("license:get-state"),
+    claimReminder: request<string, boolean>()("license:claim-reminder"),
     openCheckout: request<LicenseCheckoutRequest, void>()("license:open-checkout"),
     setUsers: request<LicenseUsersRequest, LicenseState>()("license:set-users"),
     changePlan: request<LicensePlanRequest, LicenseState>()("license:change-plan"),
@@ -2012,6 +2023,9 @@ export const IPC_ENDPOINTS = {
     updateMemory: scopedRequest<UpdateAgentMemoryInput, AgentMemory>()("agent:update-memory"),
     deleteMemory: scopedRequest<DeleteAgentMemoryInput, void>()("agent:delete-memory"),
     clearMemories: scopedRequest<string, void>()("agent:clear-memories"),
+    listArchivedMemories: scopedRequest<string, ArchivedAgentMemory[]>()("agent:list-archived-memories"),
+    archiveMemory: scopedRequest<AgentMemoryArchiveInput, void>()("agent:archive-memory"),
+    restoreMemory: scopedRequest<AgentMemoryArchiveInput, void>()("agent:restore-memory"),
   },
   sharedTables: {
     listTables: scopedQuery<SharedTable[]>()("shared:list-tables"),
@@ -2179,6 +2193,17 @@ export const IPC_ENDPOINTS = {
     listWorkspaceDirectory: scopedRequest<OpenWorkspaceFileInput, WorkspaceDirectory>()(
       "agent:list-workspace-directory",
     ),
+    readSpreadsheetCell: scopedRequest<SpreadsheetCellInput, SpreadsheetCellValue>()("agent:read-spreadsheet-cell"),
+    editSpreadsheetCell: scopedRequest<EditSpreadsheetCellInput, void>()("agent:edit-spreadsheet-cell"),
+    openSpreadsheetPreview: request<Uint8Array, SpreadsheetPreviewSession>()("agent:open-spreadsheet-preview"),
+    renderSpreadsheetViewport: request<SpreadsheetViewportInput, SpreadsheetViewportFrame>()(
+      "agent:render-spreadsheet-viewport",
+    ),
+    readSpreadsheetMedia: request<SpreadsheetMediaInput, Uint8Array | null>()("agent:read-spreadsheet-media"),
+    readSpreadsheetPreviewCell: request<SpreadsheetPreviewCellInput, SpreadsheetCellValue | null>()(
+      "agent:read-spreadsheet-preview-cell",
+    ),
+    closeSpreadsheetPreview: request<string, void>()("agent:close-spreadsheet-preview"),
   },
   agentFolders: {
     listAgentFolders: scopedRequest<string, AgentFolderList>()("agent:folders:list"),

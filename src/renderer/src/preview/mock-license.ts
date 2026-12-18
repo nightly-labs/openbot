@@ -22,6 +22,7 @@ export function previewLicenseUsers(): LicenseUser[] {
 
 export function createMockLicense(initial: Partial<LicenseState> = {}): LicenseDesktopApi {
   const users = previewLicenseUsers();
+  const reminderAccounts = new Set<string>();
   const state: LicenseState = {
     available: true,
     currency: "eur",
@@ -33,6 +34,11 @@ export function createMockLicense(initial: Partial<LicenseState> = {}): LicenseD
   };
   return {
     getState: async () => structuredClone(state),
+    claimReminder: async (accountId) => {
+      if (reminderAccounts.has(accountId)) return false;
+      reminderAccounts.add(accountId);
+      return true;
+    },
     openCheckout: async (request) => {
       if (request.users < state.used) throw new Error(sourceText("error.billing.licenseUsersInUse"));
       const plan: LicensePlan = {

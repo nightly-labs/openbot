@@ -235,7 +235,7 @@ export const messages = {
     "تطبيقات وأدوات يمكن لوكيل OpenBot استخدامها. افتح تطبيقًا في OpenBot، وحدّد هناك بماذا يتصل.",
   "sitePage.marketplace.agentTitle": "{name} — وكيل OpenBot",
   "sitePage.marketplace.skillTitle": "{name} — مهارة OpenBot",
-  "sitePage.marketplace.agentImageAlt": "{name}، وكيل OpenBot من إنشاء {creator}",
+  "sitePage.marketplace.agentImageAlt": "{name}، وكيل OpenBot",
   "sitePage.marketplace.skillImageAlt": "{name}، مهارة OpenBot من إنشاء {creator}",
   "sitePage.marketplace.categories": "الفئات",
   "sitePage.marketplace.allCategories": "الكل",

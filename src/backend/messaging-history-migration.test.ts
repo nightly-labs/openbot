@@ -52,6 +52,17 @@ function seed(db: DatabaseSync, version: number): void {
 
 type Contents = Record<string, Record<string, SQLOutputValue>[]>;
 
+function withMemoryArchive(before: Contents): Contents {
+  return {
+    ...before,
+    projection_agent_memories: (before.projection_agent_memories ?? []).map((row) => ({
+      ...row,
+      archived_at: null,
+      last_used_at: null,
+    })),
+  };
+}
+
 function contents(db: DatabaseSync): Contents {
   const tables = db
     .prepare(
@@ -70,7 +81,7 @@ function historyObjects(db: DatabaseSync) {
 }
 
 function expectHealthy(db: DatabaseSync): void {
-  expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 84 });
+  expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 85 });
   expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
   expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   expect(db.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
@@ -94,7 +105,7 @@ describe("messaging history migration", () => {
       if (version < 61) migrateUpTo(db, 61);
       const before = contents(db);
       migrateOpenBotDatabase(db);
-      expect(contents(db)).toEqual({ ...before, ...HISTORY_TABLES });
+      expect(contents(db)).toEqual({ ...withMemoryArchive(before), ...HISTORY_TABLES });
       expectHealthy(db);
     },
   );
@@ -112,7 +123,7 @@ describe("messaging history migration", () => {
     expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
     db.exec("DROP TRIGGER fail_marker");
     migrateOpenBotDatabase(db);
-    expect(contents(db)).toEqual({ ...before, ...HISTORY_TABLES });
+    expect(contents(db)).toEqual({ ...withMemoryArchive(before), ...HISTORY_TABLES });
     expect(historyObjects(db)).toEqual([
       { type: "index", name: "idx_projection_messaging_history_place" },
       { type: "index", name: "idx_projection_messaging_history_saved" },
@@ -128,9 +139,9 @@ describe("messaging history migration", () => {
     const db = databaseAt(61);
     seed(db, 61);
     const before = contents(db);
-    db.exec("INSERT INTO schema_migrations VALUES(85,'now')");
+    db.exec("INSERT INTO schema_migrations VALUES(86,'now')");
     expect(() => migrateOpenBotDatabase(db)).toThrow("newer than this application supports");
-    db.exec("DELETE FROM schema_migrations WHERE version= 85; DELETE FROM schema_migrations WHERE version=20");
+    db.exec("DELETE FROM schema_migrations WHERE version= 86; DELETE FROM schema_migrations WHERE version=20");
     expect(() => migrateOpenBotDatabase(db)).toThrow("missing version 20");
     expect(contents(db)).toEqual(before);
     expect(historyObjects(db)).toEqual([]);

@@ -172,6 +172,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Afficher les étapes de l’agent",
   "settings.showAgentSteps.description":
     "Ouvre par défaut la réflexion, les étapes d’outils et les changements de souvenirs de chaque tour sur cet appareil et ce navigateur.",
+  "settings.showAcpNotes.title": "Afficher les notes des agents ACP",
+  "settings.showAcpNotes.description":
+    "Affiche comme messages du chat les notes que Gemini, Grok et d’autres agents ACP écrivent entre les étapes sur cet appareil et ce navigateur. Certaines notes contiennent la réflexion de l’agent.",
   "settings.compactMessageActions.title": "Actions de message compactes",
   "settings.compactMessageActions.description":
     "Affiche Réagir, Répondre et Plus à côté d’un message, et l’heure entre les messages. Désactivé, toutes les actions et l’heure s’affichent sous chaque message.",
@@ -959,10 +962,13 @@ export const messages = {
   "settings.shortcuts.command.newThread": "Nouveau fil",
   "settings.shortcuts.command.previousThread": "Fil précédent",
   "settings.shortcuts.command.nextThread": "Fil suivant",
+  "settings.shortcuts.command.previousAgent": "Agent précédent",
+  "settings.shortcuts.command.nextAgent": "Agent suivant",
   "settings.shortcuts.command.newAgent": "Nouvel agent",
   "settings.shortcuts.command.globalSearch": "Tout rechercher",
   "settings.shortcuts.command.searchChat": "Rechercher dans le chat",
   "settings.shortcuts.command.focusComposer": "Aller à la zone de message",
+  "settings.shortcuts.command.toggleDictation": "Démarrer ou arrêter la dictée",
   "settings.shortcuts.command.back": "Précédent",
   "settings.shortcuts.command.forward": "Suivant",
   "settings.shortcuts.command.toggleSidebar": "Afficher ou masquer la barre latérale",

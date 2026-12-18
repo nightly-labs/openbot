@@ -157,6 +157,9 @@ export const messages = {
   "settings.showAgentSteps.title": "แสดงขั้นตอนของเอเจนต์",
   "settings.showAgentSteps.description":
     "เปิดการคิด ขั้นตอนเครื่องมือ และการเปลี่ยนแปลงความจำของแต่ละรอบไว้ตั้งแต่แรกบนอุปกรณ์และเบราว์เซอร์นี้",
+  "settings.showAcpNotes.title": "แสดงบันทึกจากเอเจนต์ ACP",
+  "settings.showAcpNotes.description":
+    "แสดงบันทึกที่ Gemini, Grok และเอเจนต์ ACP อื่นๆ เขียนระหว่างขั้นตอนเป็นข้อความแชท บนอุปกรณ์และเบราว์เซอร์นี้ บันทึกบางรายการมีการคิดของเอเจนต์",
   "settings.compactMessageActions.title": "การดำเนินการข้อความแบบกะทัดรัด",
   "settings.compactMessageActions.description":
     "แสดง “แสดงความรู้สึก” “ตอบกลับ” และ “เพิ่มเติม” ข้างข้อความ และแสดงเวลาระหว่างข้อความ เมื่อปิดไว้ การดำเนินการทั้งหมดและเวลาจะแสดงใต้แต่ละข้อความ",
@@ -907,10 +910,13 @@ export const messages = {
   "settings.shortcuts.command.newThread": "เธรดใหม่",
   "settings.shortcuts.command.previousThread": "เธรดก่อนหน้า",
   "settings.shortcuts.command.nextThread": "เธรดถัดไป",
+  "settings.shortcuts.command.previousAgent": "เอเจนต์ก่อนหน้า",
+  "settings.shortcuts.command.nextAgent": "เอเจนต์ถัดไป",
   "settings.shortcuts.command.newAgent": "เอเจนต์ใหม่",
   "settings.shortcuts.command.globalSearch": "ค้นหาทั้งหมด",
   "settings.shortcuts.command.searchChat": "ค้นหาในแชท",
   "settings.shortcuts.command.focusComposer": "โฟกัสช่องข้อความ",
+  "settings.shortcuts.command.toggleDictation": "เริ่มหรือหยุดการพิมพ์ด้วยเสียง",
   "settings.shortcuts.command.back": "ย้อนกลับ",
   "settings.shortcuts.command.forward": "ไปข้างหน้า",
   "settings.shortcuts.command.toggleSidebar": "แสดงหรือซ่อนแถบด้านข้าง",

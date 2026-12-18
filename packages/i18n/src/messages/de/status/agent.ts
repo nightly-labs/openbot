@@ -192,6 +192,7 @@ export const messages = {
   "status.agent.gmailSend.attachments": "Anhänge",
   "status.agent.gmailSend.noSubject": "(kein Betreff)",
   "status.agent.gmailSend.bodyCut": "Die E-Mail ist länger. Öffne den Entwurf in Gmail, um alles zu lesen.",
+  "status.agent.outlookSend.bodyCut": "Die E-Mail ist länger. Öffne den Entwurf in Outlook, um alles zu lesen.",
   "status.agent.gmailSend.textVersion": "Mail-Apps, die nur reinen Text zeigen, zeigen diese Version:",
   "status.agent.gmailSend.send": "E-Mail senden",
   "status.agent.gmailSend.cancel": "Nicht senden",

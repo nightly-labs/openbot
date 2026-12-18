@@ -273,6 +273,12 @@ export const messages = {
   "chat.marker.run.cancelled": "Routine geannuleerd",
   "chat.marker.runGroup.count": { one: "{count} run", other: "{count} runs" },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": { one: "{count} eerdere update", other: "{count} eerdere updates" },
+  "chat.marker.activityGroup.show": { one: "{count} eerdere update tonen", other: "{count} eerdere updates tonen" },
+  "chat.marker.activityGroup.hide": {
+    one: "{count} eerdere update verbergen",
+    other: "{count} eerdere updates verbergen",
+  },
   "chat.marker.runGroup.show": { one: "{count} run van {name} tonen", other: "{count} runs van {name} tonen" },
   "chat.marker.runGroup.hide": {
     one: "{count} run van {name} verbergen",

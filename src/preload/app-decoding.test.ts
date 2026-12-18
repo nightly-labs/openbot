@@ -37,6 +37,7 @@ import {
   decodeHostedServer,
   decodeHostedServerLatency,
   decodeInstalledFonts,
+  decodeLicenseReminderClaim,
   decodeMobileConnectedDevices,
   decodeMobileConnectTicket,
   decodeNotificationOpenedEvent,
@@ -244,6 +245,8 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
   ],
   ["sent message stats", decodeSentMessageStats, { firstSentAt: "2026-11-01T09:30:00.000Z", sentCount: 12 }],
   ["sent message stats before the first message", decodeSentMessageStats, { firstSentAt: null, sentCount: 0 }],
+  ["the first license reminder claim", decodeLicenseReminderClaim, true],
+  ["a repeated license reminder claim", decodeLicenseReminderClaim, false],
   [
     "setup state",
     decodeAppSetupState,
@@ -572,6 +575,7 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     },
   ],
   ["sent message stats with a negative count", decodeSentMessageStats, { firstSentAt: null, sentCount: -1 }],
+  ["a license reminder claim with a text answer", decodeLicenseReminderClaim, "false"],
   [
     "app info with an install ID that is not text",
     decodeAppInfo,

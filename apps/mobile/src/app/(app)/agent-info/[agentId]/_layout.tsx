@@ -22,6 +22,8 @@ export default function AgentInfoLayout() {
       <Stack.Screen name="tables" options={{ title: t("mobile.agent.tables.title") }} />
       <Stack.Screen name="publish" options={{ title: t("mobile.agent.publish.title") }} />
       <Stack.Screen name="memory" options={{ title: t("mobile.agent.record.memory") }} />
+      <Stack.Screen name="archived-memories" options={{ title: t("mobile.agent.info.archivedMemories.title") }} />
+      <Stack.Screen name="archived-memory" options={{ title: t("mobile.agent.record.memory") }} />
       <Stack.Screen name="routine" options={{ title: t("mobile.agent.record.routine") }} />
       <Stack.Screen name="runtime" options={{ title: t("mobile.agent.runtime.model") }} />
       <Stack.Screen name="model-picker" options={{ title: t("mobile.agent.runtime.model") }} />

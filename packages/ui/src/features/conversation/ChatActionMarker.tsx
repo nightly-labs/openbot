@@ -8,9 +8,11 @@ import {
   ChevronDown,
   CircleCheck,
   CirclePause,
+  CircleX,
   Clock3,
   DropdownMenu,
   Globe2,
+  Layers,
   LoaderCircle,
   LogIn,
   Marker,
@@ -65,6 +67,7 @@ interface ChatActionMarkerProps {
   onWithdrawFeedback?: ((messageId: string) => Promise<WithdrawFeedbackStatus>) | undefined;
   onRequestFeedbackChange?: ((request: { number: number; change: "fix" | "remove" }) => void) | undefined;
   onToggleRoutineRun?: ((marker: RoutineRunToggleMarkerModel) => void) | undefined;
+  onToggleActivityGroup?: ((marker: ActivityGroupMarkerModel) => void) | undefined;
   onToggleAgentMessage?: ((messageId: string) => void) | undefined;
   agentMessageText?: ((messageId: string) => JSX.Element) | undefined;
   instructions?: AgentInstructionsFileCalls | undefined;
@@ -94,12 +97,16 @@ const STATUS_LABELS = {
 
 type SingleChatActionMarkerModel = Exclude<
   ChatActionMarkerModel,
-  { kind: "agent-message-group" } | { kind: "routine-run-group" | "routine-run-cards" } | { kind: "feedback-sent" }
+  | { kind: "agent-message-group" }
+  | { kind: "routine-run-group" | "routine-run-cards" }
+  | { kind: "activity-group" }
+  | { kind: "feedback-sent" }
 >;
 type FeedbackSentMarkerModel = Extract<ChatActionMarkerModel, { kind: "feedback-sent" }>;
 type AgentMessageGroupMarkerModel = Extract<ChatActionMarkerModel, { kind: "agent-message-group" }>;
 type RoutineRunGroupMarkerModel = Extract<ChatActionMarkerModel, { kind: "routine-run-group" }>;
 export type RoutineRunToggleMarkerModel = Extract<ChatActionMarkerModel, { kind: "routine-run" | "routine-run-group" }>;
+export type ActivityGroupMarkerModel = Extract<ChatActionMarkerModel, { kind: "activity-group" }>;
 
 function agentMessageGroup(marker: ChatActionMarkerModel): AgentMessageGroupMarkerModel | undefined {
   return marker.kind === "agent-message-group" ? marker : undefined;
@@ -107,6 +114,10 @@ function agentMessageGroup(marker: ChatActionMarkerModel): AgentMessageGroupMark
 
 function routineRunGroup(marker: ChatActionMarkerModel): RoutineRunGroupMarkerModel | undefined {
   return marker.kind === "routine-run-group" ? marker : undefined;
+}
+
+function activityGroup(marker: ChatActionMarkerModel): ActivityGroupMarkerModel | undefined {
+  return marker.kind === "activity-group" ? marker : undefined;
 }
 
 function feedbackSent(marker: ChatActionMarkerModel): FeedbackSentMarkerModel | undefined {
@@ -117,6 +128,7 @@ function singleMarker(marker: ChatActionMarkerModel): SingleChatActionMarkerMode
   return marker.kind === "agent-message-group" ||
     marker.kind === "routine-run-group" ||
     marker.kind === "routine-run-cards" ||
+    marker.kind === "activity-group" ||
     marker.kind === "feedback-sent"
     ? undefined
     : marker;
@@ -154,7 +166,20 @@ function OtherChatActionMarker(props: ChatActionMarkerProps) {
             <Show
               when={feedbackSent(props.marker)}
               fallback={
-                <Show when={singleMarker(props.marker)}>
+                <Show
+                  when={singleMarker(props.marker)}
+                  fallback={
+                    <Show when={activityGroup(props.marker)}>
+                      {(group) => (
+                        <ActivityGroupMarker
+                          group={group()}
+                          agents={props.agents}
+                          onToggle={() => props.onToggleActivityGroup?.(group())}
+                        />
+                      )}
+                    </Show>
+                  }
+                >
                   {(marker) => (
                     <SingleChatActionMarker
                       marker={marker()}
@@ -404,6 +429,93 @@ function AgentMessageGroupMarker(
         </>
       )}
     />
+  );
+}
+
+function activityEntryCount(marker: ChatActionMarkerModel): number {
+  if (marker.kind === "routine-run-group") return marker.runs.length;
+  if (marker.kind === "agent-message-group") return marker.messages.length;
+  return 1;
+}
+
+function activityEntryAgentIds(marker: ChatActionMarkerModel): string[] {
+  if (marker.kind === "agent-message-group")
+    return marker.messages.flatMap((entry) => messageCounterparts(entry.marker));
+  if (marker.kind === "agent-message") return messageCounterparts(marker);
+  return [];
+}
+
+function messageCounterparts(marker: AgentMessageMarkerModel): string[] {
+  return marker.direction === "incoming"
+    ? [marker.sourceAgentId]
+    : marker.targetDeliveries.map((delivery) => delivery.agentId);
+}
+
+const FAILED_RUN_STATUSES: ReadonlySet<RoutineRunMarkerModel["status"]> = new Set([
+  "failed",
+  "interrupted",
+  "cancelled",
+]);
+
+function ActivityGroupMarker(props: { group: ActivityGroupMarkerModel; agents: AgentProfile[]; onToggle: () => void }) {
+  const { t, format } = useText();
+  const count = () => props.group.entries.reduce((total, entry) => total + activityEntryCount(entry.marker), 0);
+  const agentIds = () => [...new Set(props.group.entries.flatMap((entry) => activityEntryAgentIds(entry.marker)))];
+  const failed = () =>
+    props.group.entries.some(
+      (entry) => entry.marker.kind === "routine-run" && FAILED_RUN_STATUSES.has(entry.marker.status),
+    );
+  const icon = () => (failed() ? CircleX : Layers);
+  const toggleClass = () =>
+    `chat-action-target chat-action-activity-toggle${failed() ? " chat-action-target-status-failed" : ""}`;
+  const timeRange = () =>
+    t("chat.marker.runGroup.timeRange", {
+      start: formatMarkerTime(props.group.startedAt, t, format),
+      end: formatRangeEnd(props.group.startedAt, props.group.timestamp, t, format),
+    });
+  return (
+    <Marker
+      class="chat-action-marker chat-action-marker-activity-group"
+      role="group"
+      aria-label={t("chat.marker.activityGroup.earlier", { count: count() })}
+    >
+      <div class="chat-action-marker-summary">
+        <MarkerContent class="chat-action-marker-content">
+          <Button
+            variant="ghost"
+            type="button"
+            class={toggleClass()}
+            aria-expanded={props.group.expanded ? "true" : "false"}
+            aria-label={t(props.group.expanded ? "chat.marker.activityGroup.hide" : "chat.marker.activityGroup.show", {
+              count: count(),
+            })}
+            data-cuelume-tap={props.group.expanded ? "close" : "open"}
+            onClick={() => props.onToggle()}
+          >
+            <MarkerIcon>
+              <Dynamic component={icon()} aria-hidden="true" />
+            </MarkerIcon>
+            <span>{t("chat.marker.activityGroup.earlier", { count: count() })}</span>
+            <Show when={agentIds().length > 0}>
+              <span class="chat-action-avatar-stack" aria-hidden="true">
+                <For each={agentIds().slice(0, 3)}>
+                  {(agentId) => (
+                    <AgentAvatar
+                      agent={props.agents.find((agent) => agent.id === agentId)}
+                      class="chat-action-agent-avatar"
+                    />
+                  )}
+                </For>
+              </span>
+            </Show>
+            <ChevronDown class="chat-action-activity-chevron" aria-hidden="true" />
+          </Button>
+          <time class="chat-action-marker-time" datetime={props.group.timestamp}>
+            {timeRange()}
+          </time>
+        </MarkerContent>
+      </div>
+    </Marker>
   );
 }
 

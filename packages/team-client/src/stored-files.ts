@@ -71,11 +71,12 @@ export function queryFiles(files: readonly StoredFileRow[], query: FileQuery): S
         file.name.toLocaleLowerCase().includes(search) ||
         Boolean(file.conversation?.title.toLocaleLowerCase().includes(search))),
   );
-  return matches.sort((left, right) => {
-    if (query.sort === "largest") return right.size - left.size;
-    if (query.sort === "name") return left.name.localeCompare(right.name);
-    return Date.parse(right.createdAt) - Date.parse(left.createdAt);
-  });
+  if (query.sort === "largest") return matches.sort((left, right) => right.size - left.size);
+  if (query.sort === "name") return matches.sort((left, right) => left.name.localeCompare(right.name));
+  return matches
+    .map((file) => ({ file, time: Date.parse(file.createdAt) }))
+    .sort((left, right) => right.time - left.time)
+    .map((entry) => entry.file);
 }
 
 export function fileTypeCounts(files: readonly StoredFileRow[]): Record<FileTypeFilter, number> {

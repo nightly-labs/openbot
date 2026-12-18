@@ -188,7 +188,7 @@ Merge only when all of these are true on the same head SHA:
   to Gate 4, step 5.
 - `Check` and `NorbiAI review` are success. `OSV-Scanner` is success, or it
   did not run because the PR does not change dependencies.
-- No `P0` or `P1` finding remains, and no conversation is open.
+- No `blocker` finding remains, and no conversation is open.
 
 Then merge:
 

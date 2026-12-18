@@ -17,6 +17,8 @@ export const messages = {
   "memory.inclusion.automatic": "Que decida el agente",
   "memory.limitAgent":
     "Este agente ha alcanzado el límite de {limit} recuerdos. Edita, combina o elimina un recuerdo antes de añadir otro.",
+  "memory.limitAgentArchive":
+    "Este agente ha alcanzado el límite de {limit} recuerdos. Un recuerdo nuevo mueve al archivo el recuerdo menos usado.",
   "memory.limitChannel":
     "Este canal ha alcanzado el límite de {limit} recuerdos. Edita, combina o elimina un recuerdo antes de añadir otro.",
   "memory.loading": "Cargando recuerdos…",
@@ -35,6 +37,14 @@ export const messages = {
   "memory.edit": "Editar recuerdo",
   "memory.editAction": "Editar",
   "memory.deleteAction": "Eliminar",
+  "memory.archiveAction": "Archivar",
+  "memory.restoreAction": "Restaurar",
+  "memory.archive.row": "Archivados",
+  "memory.archive.title": "Recuerdos archivados",
+  "memory.archive.back": "Volver a recuerdos archivados",
+  "memory.archive.search": "Buscar recuerdos archivados",
+  "memory.archive.empty": "No hay recuerdos archivados.",
+  "memory.archive.date": "Archivado el {date}",
   "memory.learned": "Aprendido automáticamente",
   "memory.manual": "Añadido manualmente",
   "memory.unknownDate": "Fecha desconocida",
@@ -46,6 +56,8 @@ export const messages = {
   "memory.saveFailed": "No se pudo guardar el recuerdo.",
   "memory.updateFailed": "No se pudo actualizar el recuerdo.",
   "memory.deleteFailed": "No se pudo eliminar el recuerdo.",
+  "memory.archiveFailed": "No se pudo archivar el recuerdo.",
+  "memory.restoreFailed": "No se pudo restaurar el recuerdo.",
   "memory.deleteUndo.title": "Recuerdo eliminado",
   "memory.deleteUndo.action": "Deshacer",
   "memory.clearFailed": "No se pudieron borrar los recuerdos.",

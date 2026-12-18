@@ -522,6 +522,20 @@ export class AuthService {
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   ).bind(this);
 
+  readonly authenticateAccessTokenSession = Effect.fn("AuthService.authenticateAccessTokenSession")(
+    function* (
+      this: AuthService,
+      accessToken: string,
+      reads: SessionReads = "primary",
+    ): Effect.fn.Return<{ user: AuthUser; authSessionHash: string } | null, AuthWorkflowFailure, AuthDependencies> {
+      const dependencies = yield* AuthDependencies;
+      const check = yield* this.checkAccessToken(accessToken);
+      if (check.status !== "valid") return null;
+      return yield* dependencies.repository.sessionForId(check.sessionId, check.userId, dependencies.now(), reads);
+    },
+    (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
+  ).bind(this);
+
   readonly issueAccessToken = Effect.fn("AuthService.issueAccessToken")(
     function* (
       this: AuthService,

@@ -219,6 +219,7 @@ export const messages = {
   "status.agent.gmailSend.attachments": "ไฟล์แนบ",
   "status.agent.gmailSend.noSubject": "(ไม่มีหัวเรื่อง)",
   "status.agent.gmailSend.bodyCut": "อีเมลยาวกว่านี้ เปิดฉบับร่างใน Gmail เพื่ออ่านทั้งหมด",
+  "status.agent.outlookSend.bodyCut": "อีเมลยาวกว่านี้ เปิดฉบับร่างใน Outlook เพื่ออ่านทั้งหมด",
   "status.agent.gmailSend.textVersion": "แอปอีเมลที่แสดงเฉพาะข้อความธรรมดาจะแสดงเวอร์ชันนี้:",
   "status.agent.gmailSend.send": "ส่งอีเมล",
   "status.agent.gmailSend.cancel": "ไม่ส่ง",

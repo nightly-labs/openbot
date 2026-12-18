@@ -787,4 +787,21 @@ export const messages = {
   "marketplace.error.uninstallPartial": "לא ניתן היה להסיר חלק מ-{name}. {failures}",
   "marketplace.error.actionFailed": "לא ניתן להשלים את פעולת החנות. יש לנסות שוב.",
   "marketplace.thisAgent": "הסוכן הזה",
+  "marketplace.plugin.outlookMail.tagline": "חיפוש דוא״ל, טיוטות ותיקיות",
+  "marketplace.plugin.outlookMail.description":
+    "Outlook Mail מאפשר לסוכנים לחפש ולקרוא הודעות ושיחות דוא״ל, לכתוב ולערוך טיוטות, לארגן תיקיות ולסמן הודעות כנקראו או בדגל. סוכן שולח דוא״ל רק באישור: הוא כותב טיוטה, OpenBot מציג את הנמענים, הנושא והתוכן, וההודעה נשלחת רק כשבעל השרת או מנהל לוחץ על שלח. סוכנים אינם יכולים למחוק דוא״ל רגיל לצמיתות. עובד עם חשבונות Outlook.com אישיים וחשבונות עבודה או לימודים של Microsoft 365 דרך Microsoft Graph ישירות מהשרת הזה. הודעה מאדם אחר עלולה להכיל הנחיות לסוכן, לכן בדוק מה הסוכן עושה לאחר קריאת דוא״ל לא מהימן.",
+  "marketplace.plugin.outlookMail.app":
+    "חיפוש דוא״ל, קריאה, טיוטות וארגון תיקיות לחשבונות Outlook.com אישיים ו-Microsoft 365.",
+  "marketplace.plugin.outlookMail.prompt.unread": "סכם את הודעות ה-Outlook שלא נקראו מהיום.",
+  "marketplace.plugin.outlookMail.prompt.search": "מצא את ההודעות האחרונות על הסקירה הרבעונית ורכז משימות פתוחות.",
+  "marketplace.plugin.outlookMail.prompt.draft": "כתוב טיוטת תשובה להודעה האחרונה מהמנהל שלי.",
+  "marketplace.plugin.outlookCalendar.tagline": "לו״ז, אירועים והזמנות",
+  "marketplace.plugin.outlookCalendar.description":
+    "Outlook Calendar מאפשר לסוכנים להציג יומנים, לקרוא אירועים קרובים, לבדוק זמינות, ליצור ולעדכן אירועים, לבטל אירועים ולאשר או לדחות הזמנות. עובד עם חשבונות Outlook.com אישיים וחשבונות עבודה או לימודים של Microsoft 365 דרך Microsoft Graph ישירות מהשרת הזה. הזמנות מאנשים אחרים עלולות להכיל הנחיות לסוכן, לכן בדוק שינויים באירועים משותפים.",
+  "marketplace.plugin.outlookCalendar.app":
+    "אירועי יומן, תזמון ומענה להזמנות לחשבונות Outlook.com אישיים ו-Microsoft 365.",
+  "marketplace.plugin.outlookCalendar.prompt.today": "מה יש ביומן ה-Outlook שלי היום ומחר?",
+  "marketplace.plugin.outlookCalendar.prompt.schedule":
+    "קבע מחר אחר הצהריים פגישת סנכרון פרויקט של 30 דקות ביומן ה-Outlook שלי.",
+  "marketplace.plugin.outlookCalendar.prompt.invites": "הצג את הזמנות היומן שעוד לא עניתי עליהן.",
 } as const satisfies PartialTranslation<typeof source>;

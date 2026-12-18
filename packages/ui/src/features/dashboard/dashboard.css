@@ -1021,6 +1021,10 @@
   cursor: pointer;
 }
 
+.dashboard-part .dashboard-comment-pin:is(:hover, :focus-visible) {
+  z-index: 2;
+}
+
 .dashboard-part .dashboard-comment-pin[data-sent] {
   animation: dashboard-comment-sent 1.2s var(--openbot-ease-out) infinite alternate;
 }
@@ -1089,7 +1093,7 @@
   position: absolute;
   inset-block-start: calc((var(--comment-y) + var(--comment-h, 0)) * 100% + var(--openbot-space-2));
   inset-inline-start: calc(var(--comment-x) * 100% - var(--openbot-space-3));
-  z-index: 1;
+  z-index: 3;
   display: flex;
   align-items: center;
   gap: var(--openbot-space-1);

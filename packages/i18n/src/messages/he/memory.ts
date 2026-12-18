@@ -17,6 +17,8 @@ export const messages = {
   "memory.inclusion.automatic": "לתת לסוכן להחליט",
   "memory.limitAgent":
     "הסוכן הזה הגיע למגבלה של {limit} זיכרונות. יש לערוך, למזג או למחוק זיכרון לפני הוספת זיכרון נוסף.",
+  "memory.limitAgentArchive":
+    "הסוכן הזה הגיע למגבלה של {limit} זיכרונות. זיכרון חדש מעביר לארכיון את הזיכרון שבו משתמשים הכי פחות.",
   "memory.limitChannel":
     "הערוץ הזה הגיע למגבלה של {limit} זיכרונות. יש לערוך, למזג או למחוק זיכרון לפני הוספת זיכרון נוסף.",
   "memory.loading": "טוען זיכרונות…",
@@ -35,6 +37,14 @@ export const messages = {
   "memory.edit": "עריכת זיכרון",
   "memory.editAction": "עריכה",
   "memory.deleteAction": "מחיקה",
+  "memory.archiveAction": "העברה לארכיון",
+  "memory.restoreAction": "שחזור",
+  "memory.archive.row": "בארכיון",
+  "memory.archive.title": "זיכרונות בארכיון",
+  "memory.archive.back": "חזרה לזיכרונות בארכיון",
+  "memory.archive.search": "חיפוש זיכרונות בארכיון",
+  "memory.archive.empty": "אין זיכרונות בארכיון.",
+  "memory.archive.date": "הועבר לארכיון ב-{date}",
   "memory.learned": "נלמד אוטומטית",
   "memory.manual": "נוסף ידנית",
   "memory.unknownDate": "תאריך לא ידוע",
@@ -46,6 +56,8 @@ export const messages = {
   "memory.saveFailed": "לא ניתן היה לשמור את הזיכרון.",
   "memory.updateFailed": "לא ניתן היה לעדכן את הזיכרון.",
   "memory.deleteFailed": "לא ניתן היה למחוק את הזיכרון.",
+  "memory.archiveFailed": "לא ניתן היה להעביר את הזיכרון לארכיון.",
+  "memory.restoreFailed": "לא ניתן היה לשחזר את הזיכרון.",
   "memory.deleteUndo.title": "הזיכרון נמחק",
   "memory.deleteUndo.action": "ביטול",
   "memory.clearFailed": "לא ניתן היה לנקות את הזיכרונות.",

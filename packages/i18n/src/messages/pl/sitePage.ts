@@ -243,7 +243,7 @@ export const messages = {
     "Aplikacje i narzędzia, których może używać agent OpenBot. Otwórz aplikację w OpenBot i tam zdecyduj, z czym się łączy.",
   "sitePage.marketplace.agentTitle": "{name} — agent OpenBot",
   "sitePage.marketplace.skillTitle": "{name} — umiejętność OpenBot",
-  "sitePage.marketplace.agentImageAlt": "{name}, agent OpenBot od {creator}",
+  "sitePage.marketplace.agentImageAlt": "{name}, agent OpenBot",
   "sitePage.marketplace.skillImageAlt": "{name}, umiejętność OpenBot od {creator}",
   "sitePage.marketplace.categories": "Kategorie",
   "sitePage.marketplace.allCategories": "Wszystkie",

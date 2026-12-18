@@ -559,6 +559,17 @@ When the balance or the usage store shows that the stop no longer applies, the c
 and Try again sends a message to the agent. The mobile app hides the system message; the agent's
 reply carries the refusal there.
 
+Two OpenBot tools use the Gmail REST API (`gmail.googleapis.com`) with the token of the Gmail MCP
+sign-in, on the host, so they also work on a joined server: `send_gmail_draft`
+([`gmail-drafts.ts`](../../src/backend/gmail-drafts.ts)) and `save_gmail_attachments`
+([`gmail-attachments.ts`](../../src/backend/gmail-attachments.ts)). Before it reads a token for an
+attachment, the host checks that the agent has access to that Gmail account. The tool reads a
+thread or, if no thread has the ID, a message. It saves up to 10 files and 50 MB in `email-files/`
+in the agent's workspace. Each call also limits separate attachment downloads to 10 requests and
+50 MB. Repeated files count toward the download limits. Files with the same name and content are
+saved once per call. The MCP meter excludes these REST calls. Both tools refuse requests
+from external chats. `bun run test:gmail-attachments` checks the download.
+
 A server that does not register OpenBot by itself needs a **sign-in app**: an OAuth app that the
 admin registers with the provider. The user enters its client ID in the "Sign-in app" section of the
 MCP server ([`McpSignInAppSection.tsx`](../../src/renderer/src/features/servers/McpSignInAppSection.tsx)).
@@ -612,6 +623,39 @@ Connect opens a wizard (`packages/ui/src/features/marketplace/T3CodeConnect.tsx`
 
 A host without `t3-code-v1` still connects T3 Code through the address field. When the row's
 address changes, Connect asks to replace the old row, as for other apps.
+
+### Outlook Mail and Outlook Calendar: built-in Microsoft Graph MCP
+
+Outlook Mail (`outlook-mail`, `https://openbot.run/builtin-mcp/outlook-mail/v1`) and Outlook
+Calendar (`outlook-calendar`, `https://openbot.run/builtin-mcp/outlook-calendar/v1`) are built-in
+apps (`packages/contracts/src/outlook-mcp.ts`) gated on the optional `outlook-mcp-v1` host
+capability (`packages/contracts/src/team-protocol/outlook-mcp-v1.ts`). Desktop, the web client and
+mobile show them when the target host is local or advertises `outlook-mcp-v1`, so older hosts keep
+working without broken listings.
+
+The host handles both MCP endpoints in process (`src/backend/microsoft-graph-mcp.ts`), routed from
+`McpOAuthProxy` and `mcp-probe.ts`, and calls Microsoft Graph (`https://graph.microsoft.com/v1.0`)
+directly with the signed-in user's token. No third-party bridge process is started and no mail or
+calendar traffic goes through OpenBot servers.
+
+Sign-in uses Microsoft Entra ID (`https://login.microsoftonline.com/common/v2.0`) through `McpOAuth`
+(`src/backend/microsoft-mcp-sign-in.ts`), so one flow supports both personal Outlook.com accounts
+and work or school Microsoft 365 accounts without requiring a Copilot license:
+
+- `McpOAuth` serves synthetic protected-resource metadata for the two built-in URLs, matches Entra
+  `{tenantid}`, `common`, `organizations`, and `consumers` issuers, and omits the RFC 8707
+  `resource` parameter on Entra v2 requests (Entra v2 rejects `resource` alongside v2 scopes).
+- OpenBot ships its own public Entra Client ID (`178534fd-cf75-4eec-9579-fdfe51ae459a`, redirect
+  `http://127.0.0.1:28417/mcp-auth`, with `OPENBOT_MICROSOFT_CLIENT_ID` as an env override) for
+  one-click sign-in. In a locked-down tenant, an owner or admin can still save their own Entra
+  Client ID in the server's "Sign-in app" section, and OpenBot supplies the required Microsoft
+  Graph scopes automatically.
+- Joined servers use the existing `mcp-sign-in-v1`, `mcp-sign-in-app-v1`, `mcp-access-v1`,
+  `sign-in-relay-v1` and hosted return routes without new Team API endpoints.
+- Outlook Mail exposes no direct send tool: agents write or edit drafts and call
+  `openbot.send_outlook_draft` (`src/backend/outlook-drafts.ts`), which displays the Send
+  confirmation card and sends the draft through Microsoft Graph only after owner or admin approval
+  and only when the draft's `changeKey` has not changed.
 
 ## Add a connector
 
