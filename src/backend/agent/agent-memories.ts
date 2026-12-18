@@ -237,6 +237,7 @@ export class AgentMemories {
         entry !== undefined &&
         !entry.userControlled &&
         entry.memory.origin !== "manual" &&
+        !this.#memories.isArchived(agentId, memoryId) &&
         !this.#memories.getSelection(agentId, memoryId)?.userControlled &&
         this.#memories.get(agentId, memoryId)?.updatedAt === entry.memory.updatedAt
       );

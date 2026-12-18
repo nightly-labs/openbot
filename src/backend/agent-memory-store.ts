@@ -259,6 +259,9 @@ export class AgentMemoryStore extends MemoryStore {
           `UPDATE projection_agent_memories SET archived_at = ?, last_event_sequence = ?
              WHERE agent_id = ? AND memory_id = ?`,
         ).run(archivedAt, sequences[0] ?? 0, agentId, memoryId);
+        cachedStatement(db, "UPDATE agent_memory_selections SET revision = revision + 1 WHERE memory_id = ?").run(
+          memoryId,
+        );
         return null;
       },
     );
@@ -292,6 +295,11 @@ export class AgentMemoryStore extends MemoryStore {
            WHERE memory_id = ?`,
         )
         .run(memoryId);
+    else
+      cachedStatement(
+        this.database.connection,
+        "UPDATE agent_memory_selections SET revision = revision + 1 WHERE memory_id = ?",
+      ).run(memoryId);
   }
 
   override updateManual(agentId: string, memoryId: string, text: string): AgentMemory {
@@ -390,7 +398,12 @@ export class AgentMemoryStore extends MemoryStore {
       const updates: AgentMemorySelection[] = [];
       for (const change of changes) {
         const current = this.getSelection(agentId, change.memoryId);
-        if (!current || current.revision !== change.expectedRevision || ids.has(change.memoryId)) {
+        if (
+          !current ||
+          this.isArchived(agentId, change.memoryId) ||
+          current.revision !== change.expectedRevision ||
+          ids.has(change.memoryId)
+        ) {
           throw new AgentMemorySelectionError({
             code: "conflict",
             message: sourceText("error.backend.memorySelectionConflict"),

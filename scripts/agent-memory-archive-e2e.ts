@@ -373,13 +373,25 @@ try {
       agentId,
       changes: [{ memoryId, inclusion: "essential", expectedRevision: selection.revision }],
     });
+    const pinned = service.getMemorySelection(agentId).selections.find((entry) => entry.memoryId === memoryId);
+    assert.ok(pinned);
     service.archiveMemory({ agentId, memoryId });
     assert.ok(
       !service.getMemorySelection(agentId).selections.some((entry) => entry.memoryId === memoryId),
       "An archived memory is not in the selection.",
     );
+    assert.throws(
+      () =>
+        service.setMemoryInclusion({
+          agentId,
+          changes: [{ memoryId, inclusion: "searchable", expectedRevision: pinned.revision }],
+        }),
+      { message: sourceText("error.backend.memorySelectionConflict") },
+      "An archived memory cannot have its inclusion changed.",
+    );
     service.restoreMemory({ agentId, memoryId });
     const restored = service.getMemorySelection(agentId).selections.find((entry) => entry.memoryId === memoryId);
+    assert.ok((restored?.revision ?? 0) > pinned.revision, "Archive and restore advance the selection revision.");
     assert.equal(restored?.inclusion, "essential", "The memory is essential again.");
     assert.equal(restored?.userControlled, true, "The user's choice stays.");
     service.setMemoryInclusion({
