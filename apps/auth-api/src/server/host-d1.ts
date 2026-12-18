@@ -31,7 +31,6 @@ const SETTLED_TRUTH_TTL_MS = 60_000;
 const POP_CACHE_NAME = "host-d1-truth";
 const POP_CACHE_ORIGIN = "https://openbot.run";
 const POP_CACHE_PATH = "/__openbot/host-d1-truth/v1/";
-const POP_CLOCK_SKEW_MS = 5_000;
 export const HOST_D1_MOVED_TRIES = 8;
 const MOVED_BASE_DELAY_MS = 100;
 const MOVED_MAX_DELAY_MS = 2_000;
@@ -102,7 +101,7 @@ async function readPopTruth(sharedKey: string): Promise<CachedTruth | null> {
     const parsed = parseCachedTruth(await response.json());
     if (!parsed) return null;
     const age = Date.now() - parsed.at;
-    return age < parsed.ttl && age >= -POP_CLOCK_SKEW_MS ? parsed : null;
+    return age >= 0 && age < parsed.ttl ? parsed : null;
   } catch {
     return null;
   }
@@ -230,12 +229,8 @@ export async function resolveHostD1Truth(
     if (sharedKey && sharedTruthGeneration === generation) await writePopTruth(sharedKey, entry);
     return truth;
   } catch (error) {
-    if (sharedKey) {
-      sharedTruthCache.delete(sharedKey);
-      await deletePopTruth(sharedKey);
-    } else {
-      truthCache.delete(key);
-    }
+    if (sharedKey) sharedTruthCache.delete(sharedKey);
+    else truthCache.delete(key);
     if (mode !== "read" || !(await mainOpen(bindings.DB))) throw error;
     store({ truth: "main", at: Date.now(), ttl: TRUTH_TTL_MS });
     return "main";
@@ -267,7 +262,10 @@ export async function withHostD1Truth<T>(
     };
     try {
       const result = await truthScope.run(scope, () => withD1FailureObserver(observe, () => work(attempt)));
-      if (scope.moved && sharedKey) await deletePopTruth(sharedKey);
+      if (scope.moved && sharedKey) {
+        await deletePopTruth(sharedKey);
+        forgetHostD1Truth(key);
+      }
       if (!scope.moved || attempt >= HOST_D1_MOVED_TRIES || (options?.canRetry && !options.canRetry())) {
         return result;
       }
@@ -275,7 +273,10 @@ export async function withHostD1Truth<T>(
       await wait(movedDelay(attempt));
     } catch (error) {
       observe(error);
-      if (scope.moved && sharedKey) await deletePopTruth(sharedKey);
+      if (scope.moved && sharedKey) {
+        await deletePopTruth(sharedKey);
+        forgetHostD1Truth(key);
+      }
       if (!scope.moved || attempt >= HOST_D1_MOVED_TRIES || (options?.canRetry && !options.canRetry())) {
         throw error;
       }
@@ -348,9 +349,15 @@ export function hostD1Main(bindings: Pick<WorkerBindings, "DB"> & HostD1ModeBind
 export const tickHostD1 = Effect.fn("HostD1.tick")(function* (bindings: HostD1CopyBindings, now: number) {
   const mode = hostD1Mode(bindings);
   const clearShared = () => {
-    forgetHostD1Truth(bindings.HOST_DB);
     const sharedKey = mode === "read" || mode === "write" ? sharedTruthKey(bindings, mode) : null;
-    return sharedKey ? Effect.promise(() => deletePopTruth(sharedKey)) : Effect.void;
+    const clearMemory = Effect.sync(() => {
+      forgetHostD1Truth(bindings.HOST_DB);
+    });
+    if (!sharedKey) return clearMemory;
+    return clearMemory.pipe(
+      Effect.andThen(Effect.promise(() => deletePopTruth(sharedKey))),
+      Effect.andThen(clearMemory),
+    );
   };
   return yield* tickD1Split(
     HOST_D1,
