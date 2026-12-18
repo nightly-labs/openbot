@@ -94,6 +94,7 @@ serveFakeAcpAgent({
         rawInput: { CommandLine: "ffprobe -" },
       });
       peer.say(sessionId, "The report is ready.");
+      peer.update(sessionId, { sessionUpdate: "usage_update", used: 100, size: 1000 });
     } else if (text.includes("<openbot_background_wake>") && finishedCommand(sessionId)) {
       peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: COMMAND, status: "completed" });
       if (!silentWake) peer.say(sessionId, "The command finished.");

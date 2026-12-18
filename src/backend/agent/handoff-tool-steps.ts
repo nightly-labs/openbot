@@ -75,23 +75,36 @@ export const readCapturedSteps = Effect.fn("ProviderHistory.readCapturedSteps")(
 ) {
   if (!client.readHistory) return yield* providerFailure(new Error("Provider history reader is unavailable."));
   const captured = new Map<string, string>();
+  const continuations = new Map<string, { steps: string[]; omitted: number }[]>();
   let kept: string[] = [];
   let size = 0;
   let omitted = 0;
+  const append = (step: string) => {
+    kept.push(step);
+    size += step.length + 1;
+    while (size > TURN_LIMIT - 100 && kept.length) {
+      size -= (kept.shift()?.length ?? 0) + 1;
+      omitted += 1;
+    }
+  };
   yield* client.readHistory({ threadId, items: "full" }, (fragment) =>
     providerSync(() => {
       for (const item of fragment.items) {
         const step = renderStep(item);
-        if (!step) continue;
-        kept.push(step);
-        size += step.length + 1;
-        while (size > TURN_LIMIT - 100 && kept.length) {
-          size -= (kept.shift()?.length ?? 0) + 1;
-          omitted += 1;
-        }
+        if (step) append(step);
       }
       if (fragment.complete) {
+        for (const later of continuations.get(fragment.turnId)?.reverse() ?? []) {
+          omitted += later.omitted;
+          for (const step of later.steps) append(step);
+        }
+        continuations.delete(fragment.turnId);
         if (kept.length) {
+          if (fragment.rootTurnId) {
+            const later = continuations.get(fragment.rootTurnId) ?? [];
+            later.push({ steps: kept, omitted });
+            continuations.set(fragment.rootTurnId, later);
+          }
           captured.set(
             fragment.turnId,
             [

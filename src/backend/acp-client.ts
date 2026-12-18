@@ -404,6 +404,7 @@ interface AcpTurn {
   userAnswered: Deferred.Deferred<void> | null;
   openbotToolCalls: number;
   awaitingCommands: boolean;
+  commandReplyPending: boolean;
   ownReply: "none" | "reported" | "open" | "ended";
   abandoned: boolean;
   stallCancel: "waiting" | "answered" | null;
@@ -1609,12 +1610,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         if (turnChanged() || (!steer && !turn.answered))
           return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
         turn.quietNoUpdate = false;
-        if (isRecord(params) && params.steerDuringCommand === true) {
-          const running = this.#backgroundCommandIds(turn);
-          if (running.length) blocks.unshift({ type: "text", text: geminiCommandSteerNote(running.length) });
-        }
         if (steer) yield* this.#steerSession(steer, thread, turn, getString(params, "clientUserMessageId"), blocks);
-        else yield* turn.steerLock.withPermit(this.#steerByPrompt(thread, turn, blocks));
+        else
+          yield* turn.steerLock.withPermit(
+            this.#steerByPrompt(thread, turn, blocks, isRecord(params) && params.steerDuringCommand === true),
+          );
         turn.lastActivityAt = Date.now();
         turn.modelRetries = 0;
         return yield* providerSync(() => decoder({ turnId: turn.id }));
@@ -3091,6 +3091,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       userAnswered: null,
       openbotToolCalls: 0,
       awaitingCommands: false,
+      commandReplyPending: false,
       ownReply: "none",
       abandoned: false,
       stallCancel: null,
@@ -3544,14 +3545,19 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     thread: AcpThread,
     turn: AcpTurn,
     prompt: ContentBlock[],
+    userSteer: boolean,
   ): Effect.fn.Return<void, ProviderClientOperationError> {
     if (thread.activeTurn !== turn || turn.stopped || turn.completing || turn.waitingOnUser > 0)
       return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
     const open = turn.lastPrompt;
+    const running = userSteer ? this.#backgroundCommandIds(turn) : [];
+    if (running.length) prompt.unshift({ type: "text", text: geminiCommandSteerNote(running.length) });
     const reply = Deferred.makeUnsafe<Result.Result<PromptResponse, ProviderClientOperationError>>();
     turn.steerReplies.push(reply);
     yield* Effect.forkIn(
-      this.#turnPrompt(thread, turn, prompt).pipe(Effect.flatMap((result) => Deferred.succeed(reply, result))),
+      this.#turnPrompt(thread, turn, prompt, running.length > 0).pipe(
+        Effect.flatMap((result) => Deferred.succeed(reply, result)),
+      ),
       this.#scope,
       { startImmediately: true },
     );
@@ -3568,6 +3574,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const index = turn.steerReplies.indexOf(reply);
     if (index >= 0) turn.steerReplies.splice(index, 1);
     turn.lastPrompt = open;
+    turn.commandReplyPending = false;
     logger.warn("An ACP agent refused a steer prompt. The message waits in the queue.", {
       provider: this.provider,
       cause: this.#redact(failureText(first.failure.cause)),
@@ -3579,9 +3586,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     thread: AcpThread,
     turn: AcpTurn,
     prompt: ContentBlock[],
+    commandReplyPending = false,
   ): Effect.Effect<Result.Result<PromptResponse, ProviderClientOperationError>> {
     return Effect.suspend(() => {
       const answered = Deferred.makeUnsafe<void>();
+      turn.commandReplyPending = commandReplyPending;
       turn.lastPrompt = answered;
       return providerCall(() =>
         this.#trackedPrompt(thread, this.#sessionConnection(thread).prompt({ sessionId: thread.id, prompt })),
@@ -3945,13 +3954,15 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (update.sessionUpdate === "usage_update") {
       if (active?.awaitingCommands && active.ownReply === "open") active.ownReply = "ended";
       if (
-        active &&
+        active?.commandReplyPending &&
         !active.completing &&
         active.text.trim() &&
         active.textToolCallAt === null &&
         this.#backgroundCommandIds(active).length > 0
-      )
+      ) {
+        active.commandReplyPending = false;
         this.#completeMessage(thread, active, "final_answer");
+      }
       if (thread.contextUsed !== null && update.used < thread.contextUsed * ACP_COMPACTION_CONTEXT_RATIO)
         this.#compacted(thread);
       thread.contextUsed = update.used;

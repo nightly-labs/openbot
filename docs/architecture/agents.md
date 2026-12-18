@@ -1577,8 +1577,9 @@ command runs. The command, approval policy, daemon flag and user settings stay t
 CLI or a host without the hook uses the normal CLI wait.
 
 When a person sends a message, OpenBot tells Gemini how many commands still run.
-Gemini can answer before the commands end. A `usage_update` ends the current reply if a command
-still runs. This shows a short reply as a separate message without exposing partial text.
+Gemini can answer before the commands end. If a command still runs, a `usage_update` can end
+the reply to that message. Other progress notes stay in the work steps. This shows a short reply
+as a separate message without exposing partial text.
 The turn stays open for the remaining results. A daemon does not keep the turn open.
 
 Antigravity can end its prompt while a command that it moved to the background still runs
@@ -1688,6 +1689,8 @@ Codex code mode can read the message and return a running cell to the model. Ope
 do this first. If a person's message stays unread for one second during a native `exec_command`
 or `write_stdin` wait, OpenBot checks the terminals with `thread/backgroundTerminals/list`. On Codex
 CLI 0.178.0 or later, the item ID and process ID must match for each active command in the wait.
+If all commands have returned control to Codex, OpenBot also checks for a pending
+`write_stdin` call. An independent terminal alone does not cause an interruption.
 Other tools, an open request, a running subagent, a reply in progress or a missing match keep
 the normal delivery path.
 
@@ -1696,16 +1699,19 @@ with the unread messages and the original terminal IDs. The processes keep runni
 output from before the interruption. If several terminals already returned control to Codex, only
 Codex knows which ones it selected with `write_stdin`. OpenBot asks it to wait for those IDs only.
 The client maps provider events to the same OpenBot turn and sends later messages and Stop to the
-new provider turn. Stop targets the foreground commands and the sessions selected for a wait.
+new provider turn. It sets `rootTurnId` to the first turn ID so a provider change keeps the work
+steps in order. Stop targets the foreground commands and the sessions selected for a wait.
 It leaves independent background terminals alone.
 
 In code mode, one cell can return control while it still waits for a shell command. A later cell
 can then start another command. The terminal list alone does not identify a cell that still waits.
-On Stop or at the inactivity limit, OpenBot can check the last 512 KiB of the local Codex session
-file. It uses the path from `thread/read` only for the same thread under the Codex sessions folder.
+For an unread message, Stop or the inactivity check, OpenBot can read the last 512 KiB of the local
+Codex session file. It uses the path from `thread/read` only for the same thread under the Codex
+sessions folder. It checks the turn ID in the start event or, for a long turn, the last usage record.
 The item and process IDs must match `thread/backgroundTerminals/list`. For a direct `write_stdin`
 wait, OpenBot checks the session ID of a pending call in the current turn. It does not send the
-input again. For a running cell, it matches a unique literal command. At the inactivity limit,
+input again. For a running cell, it reads the JavaScript syntax without running the code.
+It matches a unique literal command or a literal session ID in `tools.write_stdin`. At the inactivity limit,
 the cell must also have a pending `wait` call. Stop skips a terminal if it cannot confirm
 the match within one second.
 

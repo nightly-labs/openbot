@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
+import { readCapturedSteps } from "../src/backend/agent/handoff-tool-steps";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { CodexAppServerClient } from "../src/backend/app-server-client";
 import { resolveCodexCli } from "../src/backend/cli";
@@ -34,6 +35,7 @@ const { AgentStore } = await import("../src/backend/agent-store");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
+const turns = new Map<string, { client: CodexAppServerClient; threadId: string }>();
 const turnEnds: string[] = [];
 const nativeWaitMs: number[] = [];
 const PAIR_CASES = [
@@ -48,6 +50,7 @@ const PAIR_CASES = [
   "poll",
   "poll-early",
   "poll-stop",
+  "poll-move-stop",
   "mixed",
   "long",
   "stop",
@@ -74,6 +77,8 @@ const report = {
   keptOtherCommand: false,
   nativeWaitMs,
   keptMessageOrder: false,
+  keptWorkHistory: false,
+  keptIdleCommand: false,
   steeredQueuedMessage: false,
   recoveredCommandOutput: false,
   stoppedAfterSteer: false,
@@ -119,6 +124,7 @@ let failure: unknown;
 let sessionId = 0;
 let processId: string | null = null;
 let sentAt = 0;
+let idleStart: number | undefined;
 
 function modelOutput(input: { type?: string; output?: unknown }[]) {
   const call = (name: string, args: unknown) => ({
@@ -136,8 +142,8 @@ function modelOutput(input: { type?: string; output?: unknown }[]) {
     content: [{ type: "output_text", text }],
   });
   const commandArgs = (name: string, yieldTime: number) => ({
-    cmd: `node worker.cjs ${name}`,
     workdir: root,
+    cmd: `node worker.cjs ${name}`,
     yield_time_ms: yieldTime,
   });
   const command = (name: string, yieldTime = 1000) => call("exec_command", commandArgs(name, yieldTime));
@@ -186,6 +192,7 @@ function modelOutput(input: { type?: string; output?: unknown }[]) {
     report.nativeWaitMs.push(Date.now() - sentAt);
   }
   requests++;
+  if (idleStart !== undefined) return requests === idleStart + 1 ? [command("idle", 250)] : [];
   if (pair) {
     const name = pair.name;
     const polling = name.startsWith("poll") || name === "mixed";
@@ -203,7 +210,9 @@ function modelOutput(input: { type?: string; output?: unknown }[]) {
     });
     if (step === 1) {
       if (name.startsWith("same-response")) return [item(left), item(right), waitForStarts(2)];
-      return name === "mixed" ? [item(left)] : [item(left), item(right)];
+      const first = item(left);
+      if (name === "poll-stop") first.arguments += " ".repeat(600 * 1024);
+      return name === "mixed" ? [first] : [first, item(right)];
     }
     if (name === "mixed" && step === 2) {
       assert.ok(session);
@@ -219,7 +228,7 @@ function modelOutput(input: { type?: string; output?: unknown }[]) {
       for (const worker of [left, right]) assert.ok(JSON.stringify(input).includes(`END ${worker}`));
       return [reply(pairResult(name))];
     }
-    const selected = name === "poll" || name === "poll-stop" ? [ids[1]] : ids;
+    const selected = name === "poll" || name === "poll-stop" || name === "poll-move-stop" ? [ids[1]] : ids;
     if (polling && step === 2)
       return selected.map((id) => ({
         ...call("write_stdin", {
@@ -349,8 +358,25 @@ function modelOutput(input: { type?: string; output?: unknown }[]) {
       return [reply(CELL_REPLY, "commentary"), call("wait", { cell_id: cell[1], yield_time_ms: 2e9 })];
     }
     case 20:
-      return [cellCommand("cell-independent", 30000, 250)];
+      if (!longWait) return [cellCommand("cell-independent", 30000, 250)];
+      return [
+        execCell(
+          "cell-independent",
+          ["cell-independent", "cell-first"]
+            .map((worker) => `text(await tools.exec_command(${JSON.stringify(commandArgs(worker, 250))}))`)
+            .join(";"),
+        ),
+      ];
     case 21:
+      if (longWait) {
+        assert.ok(processId);
+        return [
+          execCell(
+            "cell-first",
+            `// @exec: {"yield_time_ms": 1}\ntext(await tools.write_stdin({session_id:${processId},yield_time_ms:2e9}))`,
+          ),
+        ];
+      }
       return [cellCommand("cell-first", 1, 30000)];
     case 22:
       return [cellCommand("cell-second", 1, 30000)];
@@ -404,6 +430,7 @@ const server = createServer((request, response) => {
     try {
       const body = JSON.parse(raw);
       const output = modelOutput(body.input);
+      if (!output.length || (pair?.name === "poll-move-stop" && pair.requests === 3)) return;
       if (requests === 22) await waitFor("the first command to appear in code mode", () => report.commands === 11);
       const id = `response_${requests}`;
       const send = (event: { type: string; response?: object; output_index?: number; item?: object }) => {
@@ -477,34 +504,22 @@ async function waitFor(label: string, ready: () => boolean | Promise<boolean>, t
   }
 }
 
-async function checkQuietHour(start: () => Promise<void>) {
-  const schedule = globalThis.setInterval;
-  const realNow = Date.now;
-  const checks: (() => void)[] = [];
-  try {
-    globalThis.setInterval = new Proxy(schedule, {
-      apply(target, _receiver, args: Parameters<typeof setInterval>) {
-        const [check, delay] = args;
-        if (typeof check === "function" && delay === 60000) checks.push(() => check());
-        return target(...args);
-      },
-    });
-    await start();
-    globalThis.setInterval = schedule;
-    assert.equal(checks.length, 1);
-    const check = checks[0];
-    assert.ok(check);
-    await new Promise((done) => setTimeout(done, 500));
-    const from = realNow();
-    for (let minute = 1; minute <= 61; minute++) {
-      Date.now = () => from + minute * 60000;
-      check();
-    }
-    await new Promise((done) => setTimeout(done, 1250));
-  } finally {
-    globalThis.setInterval = schedule;
-    Date.now = realNow;
-  }
+async function checkQuietHour(turnId: string, worker: string) {
+  const turn = turns.get(turnId);
+  const pollId = sessionIds.get(`call_${worker}`);
+  assert.ok(turn && pollId);
+  const sessions = join(codexHome, "sessions");
+  await waitFor("the pending terminal poll in the session", () => {
+    const file = readdirSync(sessions, { recursive: true, encoding: "utf8" }).find((name) =>
+      name.endsWith(`-${turn.threadId}.jsonl`),
+    );
+    return !!file && readFileSync(join(sessions, file), "utf8").includes(`"call_id":"call_poll_${pollId}"`);
+  });
+  const from = Date.now();
+  let probes = 0;
+  for (let minute = 1; minute <= 61; minute++)
+    probes += await runCauseEffect(turn.client.checkStalls(from + minute * 60000));
+  assert.equal(probes, 1, "The host checked the quiet command.");
 }
 
 function alive(name: string) {
@@ -565,6 +580,12 @@ const service = new AgentService({
       info.version,
     );
     client.on("notification", ({ method, params }) => {
+      if (method === "turn/started") {
+        const id = getString(getRecord(params, "turn"), "id");
+        const threadId = getString(params, "threadId");
+        assert.ok(id && threadId);
+        turns.set(id, { client, threadId });
+      }
       const item = getRecord(params, "item");
       if (getString(item, "type") === "commandExecution" && method === "item/completed")
         completed.add(getString(item, "id") ?? "");
@@ -667,6 +688,15 @@ try {
   );
   assert.equal(report.commands, 4);
   assert.deepEqual(report.turnEnds, ["completed", "interrupted", "completed"]);
+  const source = turns.get(nativeTurn);
+  assert.ok(source);
+  const captured = await runCauseEffect(readCapturedSteps(source.client, source.threadId, nativeTurn));
+  const history = captured.get(nativeTurn);
+  assert.ok(history, "The original turn has work steps.");
+  assert.ok(history.includes("worker.cjs native") && history.includes(BEFORE) && history.includes(AFTER));
+  assert.ok(history.indexOf(BEFORE) < history.indexOf(AFTER));
+  assert.ok(history.length <= 4000);
+  report.keptWorkHistory = true;
   const continued = (await snapshot()).messages;
   for (const text of [FIRST, ALSO, BEFORE, SECOND, AFTER, NATIVE_FINAL])
     assert.equal(continued.filter((message) => message.text === text).length, 1);
@@ -831,11 +861,13 @@ try {
       if (longWait && (name === "poll-stop" || name === "poll"))
         await waitFor("terminal input", () => existsSync(join(root, `${right}.input`)));
     };
-    if (name === "poll-stop") await checkQuietHour(start);
-    else await start();
+    await start();
     const turn = (await snapshot()).activeTurnId;
     assert.ok(turn && alive(left) && alive(right));
     if (name === "poll-stop") {
+      await checkQuietHour(turn, right);
+      assert.ok(alive(left) && alive(right));
+      assert.equal((await snapshot()).activeTurnId, turn);
       assert.equal(pair.requests, 2);
       report.keptQuietPollMinutes = 61;
     }
@@ -847,22 +879,27 @@ try {
     if (steer) {
       sentAt = Date.now();
       await send(pairStatus(name));
-      if (early) await finish(right);
-      await waitFor(
-        `${name} reply`,
-        async () =>
-          report.waits === initial.waits + (name.startsWith("same-response") ? 2 : 1) &&
-          (await received(pairReply(name))),
-      );
+      if (name === "poll-move-stop") {
+        await waitFor("the model request after the interrupt", () => pair?.requests === 3);
+      } else {
+        if (early) await finish(right);
+        await waitFor(
+          `${name} reply`,
+          async () =>
+            report.waits === initial.waits + (name.startsWith("same-response") ? 2 : 1) &&
+            (await received(pairReply(name))),
+        );
+      }
       assert.equal((await snapshot()).activeTurnId, turn);
       assert.ok(alive(left));
       if (!early) assert.ok(alive(right));
     }
-    if (name === "poll" || name === "poll-stop" || name === "stop" || name === "same-response-stop") {
+    const stopPoll = name === "poll" || name === "poll-stop" || name === "poll-move-stop";
+    if (stopPoll || name === "stop" || name === "same-response-stop") {
       await runCauseEffect(service.interrupt(agent.id, turn));
       await waitFor(`${name} Stop`, async () => !alive(right) && !(await snapshot()).activeTurnId);
-      if (name === "poll" || name === "poll-stop") {
-        if (longWait) checkInput(right);
+      if (stopPoll) {
+        if (longWait && name !== "poll-move-stop") checkInput(right);
         assert.ok(alive(left));
         await finish(left);
         if (name === "poll-stop") report.stoppedOnlyPolledCommand = true;
@@ -892,10 +929,31 @@ try {
     assert.equal(pair.starts, 2);
     assert.equal(turnEnds.length, initial.turns + 1);
     if (steer) {
-      for (const text of [pairStatus(name), pairReply(name)])
+      const expected = name === "poll-move-stop" ? [pairStatus(name)] : [pairStatus(name), pairReply(name)];
+      for (const text of expected)
         assert.equal((await snapshot()).messages.filter((message) => message.text === text).length, 1);
     }
   }
+  pair = undefined;
+  const beforeIdle = requests;
+  idleStart = beforeIdle;
+  await send("Start an independent command.");
+  await waitFor(
+    "a model request with no terminal wait",
+    () => requests === beforeIdle + 2 && existsSync(join(root, "idle.pid")),
+  );
+  const idleTurn = (await snapshot()).activeTurnId;
+  assert.ok(idleTurn);
+  await send("Do not wait for this command.");
+  const grace = performance.now();
+  await waitFor("the end of the command grace period", () => performance.now() - grace >= 2000);
+  assert.equal(requests, beforeIdle + 2);
+  await runCauseEffect(service.interrupt(agent.id, idleTurn));
+  await waitFor("Stop with only an independent command", async () => !(await snapshot()).activeTurnId);
+  assert.ok(alive("idle"));
+  await writeFile(join(root, "idle.release"), "");
+  await waitFor("the independent result", () => existsSync(join(root, "idle.finished")));
+  report.keptIdleCommand = true;
   report.passed = true;
 } finally {
   await runCauseEffect(service.stop());
