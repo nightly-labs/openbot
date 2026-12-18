@@ -8,6 +8,7 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_PROVIDERS,
   type AgentEvent,
+  type ConversationMessage,
   NO_ANSWER_NOTICE_ITEM_TYPE,
   PLAN_CONTINUATION_ITEM_TYPE,
   routineReportMessageId,
@@ -35,6 +36,10 @@ process.env.CODEX_HOME = join(home, ".codex");
 process.env.OPENBOT_CODEX_PATH = fakeCodex;
 mkdirSync(home, { recursive: true });
 
+const { projectChatMessages } = await import("../apps/mobile/src/features/chat/model/chat-messages");
+const desktopProjection = "../src/renderer/src/app-message-projection";
+const { toAgentMessages }: { toAgentMessages(messages: readonly ConversationMessage[]): { id: string }[] } =
+  await import(desktopProjection);
 const { AgentApiKeys } = await import("../src/backend/agent-api-keys");
 const { AgentService } = await import("../src/backend/agent-service");
 const { AgentStore } = await import("../src/backend/agent-store");
@@ -390,6 +395,15 @@ function stopLines(agentId: string) {
   );
 }
 
+function checkContinuationRows(agentId: string, visible: boolean) {
+  const messages = chatMessages(agentId);
+  const notices = messages.filter((message) => message.itemType === PLAN_CONTINUATION_ITEM_TYPE);
+  for (const rows of [toAgentMessages(messages), projectChatMessages(messages)]) {
+    const ids = new Set(rows.map((row) => row.id));
+    for (const notice of notices) assert.equal(ids.has(notice.id), visible, notice.text);
+  }
+}
+
 function errorsFor(agentId: string, since: number) {
   return current.events.slice(since).filter((event) => event.type === "error" && event.agentId === agentId);
 }
@@ -615,6 +629,7 @@ try {
     assert.equal(stops.length, 1, "The user can continue the request from the stop line.");
     const messages = chatMessages(agent.id);
     assert.equal(messages.at(-1)?.id, stops[0]?.id, "The stop line comes after the answer.");
+    checkContinuationRows(agent.id, true);
     assert.ok(
       messages.some((message) => message.author === "assistant" && message.text.includes("production key")),
       "The answer stays in the chat.",
@@ -789,7 +804,8 @@ try {
     );
     assert.ok(!turns[2]?.text.includes("what the user can send"), "The note does not ask the agent to hand off.");
     const lines = continuationLines(agent.id);
-    assert.equal(lines.length, 2, "Two continuation lines show.");
+    assert.equal(lines.length, 2, "Both next-step notices stay in the saved conversation.");
+    checkContinuationRows(agent.id, false);
     assert.ok(lines[0]?.text?.includes("stopped before its next step"), "The line names the next-step reason.");
     assert.ok(lines[1]?.text?.includes("(2 of 30)"), "The line counts continuations.");
     assert.equal(errorsFor(agent.id, since).length, 0, "No error shows.");
@@ -946,7 +962,8 @@ try {
       [false, false, true],
       "The answer turn continues once with the next-step note.",
     );
-    assert.equal(continuationLines(lead.id).length, 1, "One continuation line shows.");
+    assert.equal(continuationLines(lead.id).length, 1, "The next-step notice is saved.");
+    checkContinuationRows(lead.id, false);
     assert.equal(errorsFor(lead.id, since).length, 0, "No error shows.");
     return { done, turns: leadTurns.length };
   });
@@ -2378,6 +2395,7 @@ try {
       ],
       "The chat says that the agent stopped.",
     );
+    checkContinuationRows(agent.id, true);
 
     const finished = await createAgent("Finished");
     const doneMark = loggedTurns().length;
@@ -3126,6 +3144,7 @@ try {
       [sourceText("status.agent.providerExitContinues")],
       "The continuation line shows.",
     );
+    checkContinuationRows(agent.id, true);
     assert.equal(errorsFor(agent.id, since).length, 0, "No error shows.");
     assert.ok(chatMessages(agent.id).some((message) => message.text === "The complete answer."));
     return { turns: turns.length };
@@ -3175,6 +3194,7 @@ try {
       [sourceText("status.agent.providerExitContinues")],
       "The continuation line shows.",
     );
+    checkContinuationRows(agent.id, true);
     assert.equal(errorsFor(agent.id, since).length, 0, "No error shows.");
     assert.ok(chatMessages(agent.id).some((message) => message.text === "The complete answer."));
     return { turns: turns.length };

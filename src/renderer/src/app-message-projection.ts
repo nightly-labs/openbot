@@ -31,7 +31,7 @@ import {
   skillConversationEvent,
   skillSuggestionEvent,
 } from "@openbot/contracts/ipc";
-import { sourceText as englishSourceText } from "@openbot/i18n/source";
+import { sourceText as englishSourceText, sourceTextValues } from "@openbot/i18n/source";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
 import { meetWorkNote } from "@openbot/team-client/meet-transcript";
 
@@ -211,6 +211,7 @@ export function toAgentMessages(
       continue;
     }
     if (message.itemType === AGENT_WELCOME_ITEM_TYPE || message.itemType === CHANNEL_RESUME_ITEM_TYPE) continue;
+    if (isPlanContinuationMarker(message) && sourceTextValues(message.text, "status.agent.nextStepContinues")) continue;
     if (message.author !== "assistant" || message.itemType !== "commentary") {
       result.push(convert(message, index));
       continue;

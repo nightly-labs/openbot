@@ -1,3 +1,7 @@
+### Changed
+
+- Chat hides the notice when an agent continues automatically to its next step. It still shows when you need to send a message to continue.
+
 ### Fixed
 
 - The automatic check now uses the agent's saved instructions. It could ask an agent to use a source its rules excluded and then show a stop message.
