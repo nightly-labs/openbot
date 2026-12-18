@@ -310,13 +310,19 @@ Linux arm64 builds only for local development and has no release artifact.
 
 ## Pin the Gemini CLI
 
-`native-runtime.lock.json` pins Google's Antigravity CLI for the Gemini provider by hand. Read the
-tag of `https://api.github.com/repos/google-antigravity/antigravity-cli/releases/latest` and set
-`version` to it (the tags have no `v`). For each target, download `agy_cli_<target>.tar.gz`
-(`agy_cli_windows_x64.zip` on Windows) from that release, and check its SHA-256 against the asset
-`digest`. Set `url`, `assetSha256`, `downloadBytes`, `installedBytes` (the size of the extracted
-`antigravity` or `antigravity.exe`) and the SHA-256 of `bin/antigravity` (`bin/antigravity.exe` on
-Windows). Do not commit an archive: Google's license does not allow redistribution.
+`native-runtime.lock.json` pins Google's Antigravity CLI for the Gemini provider. Unlike other
+providers, Gemini does not update automatically from upstream GitHub releases. Instead, installed
+OpenBot apps read `native-runtime.lock.json` from `main` at each update check and automatically
+update managed Gemini installs when the pinned `antigravity` version advances.
+
+Run `bun run pin:antigravity-runtime` to pin the latest upstream release (or pass a version, such
+as `bun run pin:antigravity-runtime 1.5.5`; add `--dry-run` to print the entry without writing).
+The script reads `https://api.github.com/repos/google-antigravity/antigravity-cli/releases`,
+downloads `agy_cli_<target>.tar.gz` (`agy_cli_windows_x64.zip` on Windows) for all five targets,
+checks each SHA-256 against the asset `digest`, records `url`, `assetSha256`, `downloadBytes`,
+`installedBytes` and the SHA-256 of `bin/antigravity` (`bin/antigravity.exe` on Windows), and
+updates `native-runtime.lock.json`. Merge the change to `main` to roll out the update to OpenBot
+users. Do not commit an archive: Google's license does not allow redistribution.
 
 ## Pin the Cursor CLI
 

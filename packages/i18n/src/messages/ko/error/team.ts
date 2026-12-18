@@ -151,6 +151,7 @@ export const messages = {
   "error.team.localServersUnsupported": "이 연결은 이 컴퓨터의 서버를 지원하지 않습니다.",
   "error.team.routineResultsUnsupported": "이 연결에서는 루틴 결과 전송 위치를 지원하지 않아요.",
   "error.team.agentMemoryLimitUnsupported": "이 연결에서는 에이전트 메모리 한도를 지원하지 않아요.",
+  "error.team.agentMemoryArchiveUnsupported": "이 서버는 메모리를 보관할 수 없어요. 서버를 업데이트하세요.",
   "error.team.agentFoldersUnsupported": "이 연결에서는 에이전트 폴더를 지원하지 않아요.",
   "error.team.channelFoldersUnsupported": "이 연결에서는 채널 폴더를 지원하지 않아요.",
   "error.team.folderUnavailable": "이 폴더는 호스트 컴퓨터에서 사용할 수 없어요.",

@@ -1,5 +1,6 @@
 import type { BillingCurrency, BillingPlanId } from "@openbot/contracts/billing";
 import { LICENSE_DEVICES_PER_USER, type LicensePlan, type LicenseTier } from "@openbot/contracts/license";
+import { sourceText } from "@openbot/i18n/source-english";
 import { OPENBOT_DOWNLOAD_PAGE_LINKS, OPENBOT_LINKS } from "../lib/landing-links";
 
 export interface RenderedEmail {
@@ -236,6 +237,61 @@ export function renderContactMessageEmail(input: ContactMessageEmailInput): Rend
       ].join(""),
       footer,
     }),
+  };
+}
+
+const SERVER_READY_STYLES = `
+  .ob-faint, .ob-faint a { color: #68636d !important; }
+  @media (max-width: 520px) {
+    .ob-banner { padding: 26px 18px 26px 22px !important; }
+    .ob-title { font-size: 25px !important; line-height: 29px !important; margin-top: 18px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .ob-banner { background: #352a32 !important; background-image: linear-gradient(115deg,#30273f,#412e25) !important; }
+    .ob-faint, .ob-faint a { color: #aaa5ae !important; }
+  }
+  [data-ogsb] .ob-banner { background: #352a32 !important; }
+  [data-ogsc] .ob-faint, [data-ogsc] .ob-faint a { color: #aaa5ae !important; }
+`;
+
+export function renderServerReadyEmail(serverName: string): RenderedEmail {
+  const subject = sourceText("status.host.readyEmailSubject");
+  const title = sourceText("status.host.readyEmailTitle");
+  const name = serverName.trim();
+  const instructions = sourceText("status.host.readyEmailInstructions", { name });
+  const htmlInstructions = sourceText("status.host.readyEmailInstructions", {
+    name: `<strong dir="auto" style="display:inline-block;max-width:100%;color:${COLOR.text};">${escapeHtml(name)}</strong>`,
+  });
+  const open = sourceText("status.host.readyEmailOpen");
+  const help = sourceText("status.host.readyEmailHelp");
+  const footer = sourceText("status.host.readyEmailFooter");
+  const body = `<tr>
+          <td class="ob-banner" style="background:#fff1df;background-image:linear-gradient(115deg,#f5edff,#fff0e3 60%,#ffebc5);border-radius:20px 20px 0 0;padding:32px 26px 32px 36px;font-family:${FONT_STACK};">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;">
+              <tr>
+                <td valign="middle">
+                  <p class="ob-text" style="font-size:19px;line-height:26px;letter-spacing:-0.6px;font-weight:600;margin:0;color:${COLOR.text};"><img src="${LOGO_URL}" width="26" height="26" alt="" style="border:0;vertical-align:middle;border-radius:7px;">&nbsp;OpenBot</p>
+                  <h1 class="ob-title ob-text" style="font-size:32px;line-height:36px;font-weight:700;letter-spacing:-1px;margin:24px 0 0;color:#231e29;text-wrap:balance;">${escapeHtml(title)}</h1>
+                </td>
+                <td width="46%" align="right" valign="middle">
+                  <img src="${SITE_URL}/email/art-servers.png" width="192" height="142" alt="" style="display:block;width:100%;max-width:192px;height:auto;border:0;">
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+        <tr>
+          <td class="ob-card" style="background:${COLOR.card};border-radius:0 0 20px 20px;padding:30px 36px 32px;font-family:${FONT_STACK};word-break:break-word;overflow-wrap:anywhere;">
+            <p class="ob-text" style="margin:0 0 24px;color:#504c56;font-size:16px;line-height:25px;">${htmlInstructions}</p>
+            ${button(`${open} \u00a0→`, WEB_APP_URL)}
+            ${paragraph(escapeHtml(help), { muted: true, last: true })}
+          </td>
+        </tr>`;
+  return {
+    subject,
+    preheader: instructions,
+    text: textBody([subject, "", instructions, "", WEB_APP_URL, "", help], footer),
+    html: renderEmailPage({ title: subject, preheader: instructions, body, footer }, SERVER_READY_STYLES),
   };
 }
 
@@ -507,6 +563,24 @@ interface LayoutInput {
 }
 
 function renderLayout(input: LayoutInput): string {
+  return renderEmailPage({
+    ...input,
+    body: `<tr>
+          <td style="padding:0 4px 20px;">
+            <a href="${SITE_URL}" style="text-decoration:none;">
+              <img src="${LOGO_URL}" width="32" height="32" alt="OpenBot" style="display:block;border:0;outline:none;border-radius:8px;font-family:${FONT_STACK};font-size:15px;font-weight:600;line-height:32px;color:${COLOR.text};">
+            </a>
+          </td>
+        </tr>
+        <tr>
+          <td class="ob-card" style="background:${COLOR.card};border:1px solid ${COLOR.border};border-radius:16px;padding:36px 36px 32px;font-family:${FONT_STACK};word-break:break-word;overflow-wrap:anywhere;">
+            ${input.body}
+          </td>
+        </tr>`,
+  });
+}
+
+function renderEmailPage(input: LayoutInput, styles = ""): string {
   return `<!doctype html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word">
 <head>
@@ -545,7 +619,7 @@ function renderLayout(input: LayoutInput): string {
   [data-ogsb] .ob-page { background: #141414 !important; }
   [data-ogsb] .ob-card { background: #1f1f1f !important; }
   [data-ogsb] .ob-code { background: #2a2433 !important; }
-</style>
+${styles}</style>
 </head>
 <body style="margin:0;padding:0;width:100%;background:${COLOR.page};-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
 <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;">${escapeHtml(input.preheader)}${PREHEADER_FILLER}</div>
@@ -555,18 +629,7 @@ function renderLayout(input: LayoutInput): string {
     <td class="ob-outer" align="center" style="padding:48px 16px;">
       <!--[if mso]><table role="presentation" width="480" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;margin:0 auto;">
-        <tr>
-          <td style="padding:0 4px 20px;">
-            <a href="${SITE_URL}" style="text-decoration:none;">
-              <img src="${LOGO_URL}" width="32" height="32" alt="OpenBot" style="display:block;border:0;outline:none;border-radius:8px;font-family:${FONT_STACK};font-size:15px;font-weight:600;line-height:32px;color:${COLOR.text};">
-            </a>
-          </td>
-        </tr>
-        <tr>
-          <td class="ob-card" style="background:${COLOR.card};border:1px solid ${COLOR.border};border-radius:16px;padding:36px 36px 32px;font-family:${FONT_STACK};word-break:break-word;overflow-wrap:anywhere;">
-            ${input.body}
-          </td>
-        </tr>
+        ${input.body}
         <tr>
           <td class="ob-faint" style="padding:20px 4px 0;font-family:${FONT_STACK};font-size:12px;line-height:18px;color:${COLOR.faint};">
             <p style="margin:0 0 12px;">${escapeHtml(input.footer)}</p>

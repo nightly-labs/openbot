@@ -142,6 +142,7 @@ export const messages = {
   "error.team.localServersUnsupported": "当前连接不支持此电脑上的服务器。",
   "error.team.routineResultsUnsupported": "此连接不支持自动化任务的结果去向。",
   "error.team.agentMemoryLimitUnsupported": "此连接不支持助手的记忆上限。",
+  "error.team.agentMemoryArchiveUnsupported": "此服务器无法归档记忆。请更新服务器。",
   "error.team.agentFoldersUnsupported": "当前连接不支持助手的文件夹。",
   "error.team.channelFoldersUnsupported": "当前连接不支持频道的文件夹。",
   "error.team.folderUnavailable": "此文件夹在主机电脑上不可用。",

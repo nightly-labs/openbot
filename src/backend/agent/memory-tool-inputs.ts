@@ -37,7 +37,7 @@ export const MEMORY_RECALL_TOOL_DEFINITIONS = [
   {
     name: "search_memories",
     description:
-      "Search your saved memories. Returns committed entries and their selection revisions. Search terms are words, not query operators.",
+      "Search your saved memories; archived matches are restored. Returns committed entries and their selection revisions. Search terms are words, not query operators.",
     shape: searchMemoriesInput.shape,
   },
   {

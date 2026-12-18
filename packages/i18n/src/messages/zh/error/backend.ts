@@ -155,6 +155,9 @@ export const messages = {
   "error.backend.agentMemoryLimit": "一个助手最多可以有 {limit} 条记忆。",
   "error.backend.agentMemoryLimitReached":
     "你已有 {saved} 条记忆，上限为 {limit} 条。要腾出空间，请按 memoryId 把两条相关记忆的合并文本更新到其中一条，再忘掉另一条，或忘掉一条已不再正确的记忆。然后重试。",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "你已有 {saved} 条记忆，上限为 {limit} 条。保存这条记忆后，最久未使用的记忆会移入归档。search_memories 也能找到已归档的记忆并恢复它们。",
+  "error.backend.agentMemoryArchiveFull": "此助手有 {limit} 条记忆，都无法移入归档。请先删除或归档一条记忆。",
   "error.backend.agentMemoryLimitExceeded":
     "你已有 {saved} 条记忆，上限为 {limit} 条。用户把上限设得低于已保存的记忆数量。不要为了腾出空间而忘掉记忆。请告诉用户这条记忆没有保存。",
   "error.backend.channelHistoryArriving": "有一条共享消息仍在传入。请在它完成后再继续。",
@@ -521,6 +524,7 @@ export const messages = {
   "error.backend.uiBlockActionRunning": "OpenBot 仍在执行此操作。请等待完成。",
   "error.backend.gmailDraftChanged": "OpenBot 显示草稿后草稿已更改，因此未发送。请让智能体再次显示。",
   "error.backend.gmailSendFailed": "Gmail 未发送草稿：{reason}",
+  "error.backend.outlookSendFailed": "Outlook 未发送草稿：{reason}",
   "error.backend.memorySourceSignedOut": "此助手尚未登录 {name}。请让用户在你的设置中重新登录。",
   "error.backend.webhookDomainInvalid": "请输入域名，例如 hooks.example.com。",
   "error.backend.webhookDomainUnreachable": "OpenBot 无法访问 https://{domain}。请检查 DNS 记录和 TLS 证书，然后重试。",

@@ -161,6 +161,8 @@ try {
     listChannelRoutineRuns: () => [],
     importChannelRoutineRuns: () => [],
     listMemories: () => [],
+    listArchivedMemories: () => [],
+    importArchivedMemories: () => {},
     getMemorySelection: () => ({ selections: [] }),
     setMemoryInclusion: () => undefined,
     resolveAvatar: () => null,
