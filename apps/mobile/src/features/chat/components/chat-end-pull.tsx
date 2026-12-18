@@ -29,6 +29,8 @@ import type { ChatMotion } from "./use-chat-motion";
 
 const PULL_DEAD_ZONE = isIOS ? 37 : 56;
 const PULL_DISTANCE = 48;
+const IOS_MIN_PULL_MS = 280;
+const IOS_PULL_START_MS = 100;
 const ANDROID_BAND = 320;
 const ANDROID_BAND_FACTOR = 0.95;
 const ANDROID_START = 6;
@@ -79,33 +81,48 @@ export function useChatEndPull({
   const pullStart = useSharedValue(0);
   const pulling = useSharedValue(false);
   const endOffset = useSharedValue<number | null>(null);
+  const dragStartAt = useSharedValue(0);
 
   const update = useCallback(
     (moved: number) => {
       "worklet";
-      const next = Math.min(1, Math.max(0, (moved - PULL_DEAD_ZONE) / PULL_DISTANCE));
+      const raw = Math.min(1, Math.max(0, (moved - PULL_DEAD_ZONE) / PULL_DISTANCE));
+      const dragStart = dragStartAt.get();
+      const elapsed = isIOS ? (dragStart > 0 ? Date.now() - dragStart : 0) : IOS_MIN_PULL_MS;
+      const ready = !isIOS || elapsed >= IOS_MIN_PULL_MS;
+      const next =
+        !isIOS || ready
+          ? raw
+          : elapsed < IOS_PULL_START_MS
+            ? 0
+            : Math.min(
+                raw,
+                ((elapsed - IOS_PULL_START_MS) / (IOS_MIN_PULL_MS - IOS_PULL_START_MS)) *
+                  ((PULL_STEPS - 1) / PULL_STEPS),
+              );
       const previousStep = Math.floor(progress.get() * PULL_STEPS);
       const step = Math.floor(next * PULL_STEPS);
       const wasArmed = armed.get();
-      const nowArmed = next >= 1 || (wasArmed && next >= DISARM_AT);
+      const nowArmed = ready && (next >= 1 || (wasArmed && next >= DISARM_AT));
       progress.set(next);
       armed.set(nowArmed);
       if (nowArmed && !wasArmed) scheduleOnRN(pullHaptic, PULL_STEPS);
       else if (wasArmed && !nowArmed) scheduleOnRN(pullHaptic, 0);
       else if (step > previousStep && step < PULL_STEPS) scheduleOnRN(pullHaptic, step);
     },
-    [progress, armed],
+    [progress, armed, dragStartAt],
   );
   const release = useCallback(() => {
     "worklet";
     const opening = armed.get() && on.get();
     armed.set(false);
+    dragStartAt.set(0);
     endOffset.set(null);
     if (opening) {
       scheduleOnRN(open);
       progress.set(0);
     } else if (progress.get() > 0) progress.set(withTiming(0, RESET));
-  }, [armed, on, open, progress, endOffset]);
+  }, [armed, dragStartAt, on, open, progress, endOffset]);
 
   useAnimatedReaction(
     () => (isIOS && dragging.get() ? { offset: scrollOffset.get(), end: atEnd.get() } : null),
@@ -117,16 +134,19 @@ export function useChatEndPull({
       if (!previous) {
         armed.set(false);
         endOffset.set(null);
+        dragStartAt.set(0);
       }
       if (!on.get()) return;
       if (!current.end) {
         endOffset.set(null);
+        dragStartAt.set(0);
         if (progress.get() > 0) update(0);
         return;
       }
       const start = endOffset.get();
       if (start === null) {
         endOffset.set(current.offset);
+        dragStartAt.set(Date.now());
         return;
       }
       update(current.offset - start);
