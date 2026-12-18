@@ -109,29 +109,31 @@ function view(status: UpdateStatus) {
   return { phase: status.phase, errorCode: status.errorCode, message: status.message, progress: status.progress };
 }
 
-async function startDownload(updater: SlowFinishUpdater): Promise<UpdateService> {
+async function startDownload(
+  updater: SlowFinishUpdater,
+): Promise<{ service: UpdateService; settled: Promise<UpdateStatus> }> {
   const service = newService(updater);
   await Effect.runPromise(service.checkForUpdates());
-  void Effect.runPromise(service.downloadUpdate());
-  return service;
+  return { service, settled: Effect.runPromise(service.downloadUpdate()) };
 }
 
 const steps: { name: string; result: unknown }[] = [];
 
 {
   const updater = new SlowFinishUpdater(100);
-  const service = await startDownload(updater);
+  const { service, settled } = await startDownload(updater);
   await new Promise((done) => setTimeout(done, STALL_MS * 2));
   const busy = view(service.getStatus());
   assert.equal(busy.phase, "downloading", "the step after the last byte keeps the download busy past the stall limit");
   updater.finish({ kind: "downloaded" });
   const ready = view(await waitForStatus(service, (status) => status.phase === "ready"));
+  await settled;
   steps.push({ name: "slow finish within the finish limit", result: { busy, ready } });
 }
 
 {
   const updater = new SlowFinishUpdater(100);
-  const service = await startDownload(updater);
+  const { service, settled } = await startDownload(updater);
   const timedOut = view(await waitForStatus(service, (status) => status.phase === "error"));
   assert.equal(timedOut.errorCode, "download_failed");
   assert.equal(timedOut.message, sourceText("error.update.downloadNotChecked"));
@@ -140,23 +142,25 @@ const steps: { name: string; result: unknown }[] = [];
   assert.equal(updater.downloadCalls, 1, "Retry starts no second download");
   updater.finish({ kind: "downloaded" });
   const ready = view(await waitForStatus(service, (status) => status.phase === "ready"));
+  await settled;
   steps.push({ name: "finish limit, Retry joins, late success", result: { timedOut, retried, ready } });
 }
 
 {
   const updater = new SlowFinishUpdater(100);
-  const service = await startDownload(updater);
+  const { service, settled } = await startDownload(updater);
   await waitForStatus(service, (status) => status.phase === "error");
   updater.finish({ kind: "refused" });
   const refused = view(
     await waitForStatus(service, (status) => status.message === sourceText("error.update.signatureNotConfirmed")),
   );
+  await settled;
   steps.push({ name: "late signature refusal shows its own text", result: refused });
 }
 
 {
   const updater = new SlowFinishUpdater(99.6);
-  const service = await startDownload(updater);
+  const { service, settled } = await startDownload(updater);
   const stalled = view(await waitForStatus(service, (status) => status.phase === "error"));
   assert.equal(
     stalled.message,
@@ -165,18 +169,18 @@ const steps: { name: string; result: unknown }[] = [];
   );
   assert.equal(stalled.progress, null);
   updater.finish({ kind: "downloaded" });
-  await new Promise((done) => setTimeout(done, 50));
+  await settled;
   assert.equal(service.getStatus().phase, "error", "a cancelled transfer stays failed");
   steps.push({ name: "stall before the last byte", result: stalled });
 }
 
 {
   const updater = new SlowFinishUpdater(100);
-  const service = await startDownload(updater);
+  const { service, settled } = await startDownload(updater);
   await waitForStatus(service, (status) => status.phase === "error");
   service.setManagedByHost(true);
   updater.finish({ kind: "downloaded" });
-  await new Promise((done) => setTimeout(done, 50));
+  await settled;
   const managed = view(service.getStatus());
   assert.notEqual(managed.phase, "ready", "a host takeover drops the late download");
   steps.push({ name: "host takeover drops the late download", result: managed });
