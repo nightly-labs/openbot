@@ -486,8 +486,9 @@ export class OutboxStore {
       });
     } catch (error) {
       const upload = this.uploads.get(clientMessageId);
-      if (upload && upload.completed > completedBefore) this.failedUploads.delete(clientMessageId);
-      const lostPart = upload !== undefined && upload.current > 0;
+      const kept = this.keptUploads.get(clientMessageId)?.length ?? 0;
+      if (kept > completedBefore) this.failedUploads.delete(clientMessageId);
+      const lostPart = upload !== undefined && (upload.current > 0 || upload.completed > kept);
       this.finishUpload(clientMessageId);
       this.fail(clientMessageId, error, lostPart);
       return;
