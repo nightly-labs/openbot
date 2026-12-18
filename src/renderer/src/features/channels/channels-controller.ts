@@ -1,10 +1,11 @@
-import type { ChannelRetryRule } from "@openbot/contracts/ipc";
 import {
   type AvatarImageInput,
   type Channel,
   type ChannelCommand,
   type ChannelPage,
+  type ChannelRetryRule,
   type ChannelSummary,
+  channelParallelLimit,
   closedChannelTaskSequences,
   earlierChannelMessages,
   mergeChannelTasks,
@@ -54,6 +55,7 @@ export interface ChannelsEnvironment {
   deletesAnyMessage: () => boolean;
   taskCancelSupported: () => boolean;
   taskRetrySupported: () => boolean;
+  parallelLimitSupported: () => boolean;
   isolationSupported: () => boolean;
   browserSupported: () => boolean;
   pictureSupported: () => boolean;
@@ -715,6 +717,14 @@ export function createChannelsController(env: ChannelsEnvironment) {
             hasLead: Boolean(channel.leadAgentId),
             onRule: (rule: ChannelRetryRule) =>
               command({ type: "set-retry", channelId: channel.id, operationId: crypto.randomUUID(), rule }),
+          }
+        : undefined,
+    parallelLimitSettings: (channel: Channel) =>
+      supported() && env.parallelLimitSupported() && !channel.archived
+        ? {
+            limit: channelParallelLimit(channel),
+            onLimit: (limit: number) =>
+              command({ type: "set-parallel-limit", channelId: channel.id, operationId: crypto.randomUUID(), limit }),
           }
         : undefined,
     isolationSupported: () => supported() && env.isolationSupported(),

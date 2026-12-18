@@ -1,5 +1,6 @@
 import {
   CHANNEL_CHATS_CAPABILITY,
+  CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
   CHANNEL_TASK_RETRY_CAPABILITY,
 } from "@openbot/contracts/ipc";
@@ -88,6 +89,7 @@ export function ChannelsProvider(props: ParentProps) {
     deletionSupported: () => activeServer()?.kind !== "remote" || serverRoleCanAdminister(activeServer()),
     taskCancelSupported: () => activeServerSupportsCapability(CHANNEL_TASK_CANCEL_CAPABILITY),
     taskRetrySupported: () => activeServerSupportsCapability(CHANNEL_TASK_RETRY_CAPABILITY),
+    parallelLimitSupported: () => activeServerSupportsCapability(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
     isolationSupported: () => activeServerSupportsCapability(CHANNEL_ISOLATION_CAPABILITY),
     browserSupported: () => activeServerSupportsCapability(CHANNEL_BROWSER_CAPABILITY),
     messageDeletionSupported: () => activeServerSupportsCapability(MESSAGE_DELETE_CAPABILITY),

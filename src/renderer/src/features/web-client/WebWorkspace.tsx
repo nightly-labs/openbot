@@ -16,6 +16,7 @@ import {
   type AvatarColor,
   agentFastModeSettings,
   CHANNEL_CHATS_CAPABILITY,
+  CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
   CHANNEL_TASK_RETRY_CAPABILITY,
   type ChannelSummary,
@@ -397,6 +398,7 @@ import { dashboardUpdatePrompt } from "../dashboard/dashboard-prompt";
 import { createEmailEnabled } from "../email/email-enabled";
 import { requestEmailThread, setEmailLinkOpener } from "../email/email-link-requests";
 import type { FilesPort } from "../files/files-port";
+import { LIBRARY_FILES_INPUT, prefetchStorageUsage } from "../files/storage-usage";
 import { hostSetupProviderProps } from "../onboarding/host-setup-provider-props";
 import { createRoutineTimezonePrompt } from "../schedule/routine-timezone-prompt";
 import type { ScheduleRoutine } from "../schedule/SchedulePanel";
@@ -1604,6 +1606,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (unsupported) setHostPage(null);
     },
   );
+  function preloadLibrary(): void {
+    const id = server()?.id;
+    if (!id || !librarySupported()) return;
+    void ServerLibrary.preload();
+    prefetchStorageUsage({ serverId: id, input: LIBRARY_FILES_INPUT }, () => storageCalls);
+  }
   function libraryRailAction(): ((button: HTMLElement) => void) | undefined {
     if (!librarySupported()) return undefined;
     return (button) => {
@@ -2578,6 +2586,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     deletionSupported: () => canAdministerServer(workspace.state.host?.role),
     taskCancelSupported: () => workspace.state.capabilities.includes(CHANNEL_TASK_CANCEL_CAPABILITY),
     taskRetrySupported: () => workspace.state.capabilities.includes(CHANNEL_TASK_RETRY_CAPABILITY),
+    parallelLimitSupported: () => workspace.state.capabilities.includes(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
     isolationSupported: () => workspace.state.capabilities.includes(CHANNEL_ISOLATION_CAPABILITY),
     browserSupported: () => workspace.state.capabilities.includes(CHANNEL_BROWSER_CAPABILITY),
     messageDeletionSupported: () => workspace.state.capabilities.includes(MESSAGE_DELETE_CAPABILITY),
@@ -3726,6 +3735,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               onWorkflows={workflowsRailAction()}
               onPreloadWorkflows={() => void WorkflowsCanvas.preload()}
               onLibrary={libraryRailAction()}
+              onPreloadLibrary={preloadLibrary}
               onProviders={providersRailAction()}
               onCrm={crmRailAction()}
               onCrmConnectors={crmConnectorsAction()}

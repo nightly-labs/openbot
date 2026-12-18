@@ -3,6 +3,8 @@ import type { messages as source } from "../en/channel";
 
 export const messages = {
   "channel.retry.backupModel": "Model zapasowy",
+  "channel.parallel.label": "Agenci jednocześnie",
+  "channel.parallel.default": "{count} (domyślnie)",
   "channel.retry.when": "Brak odpowiedzi agenta",
   "channel.retry.wait": "Czekaj na mnie",
   "channel.retry.backup": "Ponów, potem użyj modelu zapasowego",
