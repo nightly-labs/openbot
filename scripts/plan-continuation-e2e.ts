@@ -14,6 +14,7 @@ import {
   routineReportMessageId,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n";
+import { createVisibleMessageSearch } from "@openbot/team-client/conversation-visibility";
 import { userErrorMessage } from "@openbot/user-errors";
 import { Effect } from "effect";
 import { THREAD_TITLE_MARKER } from "../src/backend/agent/thread-title";
@@ -398,6 +399,14 @@ function stopLines(agentId: string) {
 function checkContinuationRows(agentId: string, visible: boolean) {
   const messages = chatMessages(agentId);
   const notices = messages.filter((message) => message.itemType === PLAN_CONTINUATION_ITEM_TYPE);
+  for (const notice of notices) {
+    const page = current.database.searchConversationMessages(notice.text, agentId);
+    assert.equal(
+      page.results.some(({ message }) => message.id === notice.id),
+      visible,
+      notice.text,
+    );
+  }
   for (const rows of [toAgentMessages(messages), projectChatMessages(messages)]) {
     const ids = new Set(rows.map((row) => row.id));
     for (const notice of notices) assert.equal(ids.has(notice.id), visible, notice.text);
@@ -806,6 +815,19 @@ try {
     const lines = continuationLines(agent.id);
     assert.equal(lines.length, 2, "Both next-step notices stay in the saved conversation.");
     checkContinuationRows(agent.id, false);
+    const search = createVisibleMessageSearch();
+    const replies = chatMessages(agent.id).filter((message) => message.author === "assistant");
+    const page = await search(async (cursor) => ({
+      results: (cursor ? replies : lines).map((message) => ({ agentId: agent.id, message })),
+      total: lines.length + replies.length,
+      nextCursor: cursor ? null : "older",
+    }));
+    assert.deepEqual(
+      page.results.map(({ message }) => message.id),
+      replies.map((message) => message.id),
+    );
+    assert.equal(page.total, replies.length);
+    assert.equal(page.nextCursor, null);
     assert.ok(lines[0]?.text?.includes("stopped before its next step"), "The line names the next-step reason.");
     assert.ok(lines[1]?.text?.includes("(2 of 30)"), "The line counts continuations.");
     assert.equal(errorsFor(agent.id, since).length, 0, "No error shows.");

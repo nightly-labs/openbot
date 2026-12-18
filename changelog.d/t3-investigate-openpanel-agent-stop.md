@@ -1,6 +1,6 @@
 ### Changed
 
-- Chat hides the notice when an agent continues automatically to its next step. It still shows when you need to send a message to continue.
+- Chat and message search hide the notice when an agent continues automatically to its next step. They still show when you need to send a message to continue.
 
 ### Fixed
 
