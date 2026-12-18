@@ -954,7 +954,7 @@ export class OpenBotToolRouter {
                   )
                 : null;
             if (!request.signal?.aborted && client.running)
-              client.respond(request.id, delegated ?? openBotToolFailure(sourceText("error.agent.toolRequestInvalid")));
+              client.respond(request.id, delegated ?? openBotToolFailure(sourceText("error.agent.mcpTaskToolsOff")));
             return;
           }
           if (params.namespace === "openbot") {

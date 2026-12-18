@@ -11,6 +11,8 @@ export const messages = {
     "기록 인수가 올바르지 않습니다: {detail} 인수를 수정한 후 다시 시도하세요. openbot.tool_describe가 스키마를 제공합니다.",
   "error.agent.toolRequestInvalid":
     "도구 검색 인수가 올바르지 않아요. 선언된 스키마와 원래의 정규화된 도구 이름을 사용하세요.",
+  "error.agent.mcpTaskToolsOff":
+    "도구가 실행되지 않았어요. 다른 서버나 앱이 보낸 작업에서는 OpenBot 도구가 꺼져 있어요. 보낸 쪽의 액세스가 허용할 때 위임만 실행돼요. 이 작업에서는 다른 OpenBot 도구를 시도하지 마세요. 답변은 텍스트로 주세요. 작업을 보낸 서버의 도구가 파일을 받으면 그 도구로 파일을 보낼 수 있어요.",
   "error.agent.toolCallArgumentsNotObject":
     "도구가 실행되지 않았어요. tool_call의 arguments는 텍스트가 아니라 JSON 객체여야 해요. arguments를 객체로 바꿔 다시 호출하세요.",
   "error.agent.toolCallDiscoveryTool":

@@ -10,6 +10,8 @@ export const messages = {
   "error.agent.historyArgumentsInvalid":
     "ארגומנטים שגויים להיסטוריה: {detail} תקן את הארגומנטים ונסה שוב. openbot.tool_describe מחזיר את הסכמה.",
   "error.agent.toolRequestInvalid": "ארגומנטים לא תקינים לגילוי כלים. יש להשתמש בסכימה המוצהרת ובשם כלי מקורי מלא.",
+  "error.agent.mcpTaskToolsOff":
+    "הכלי לא רץ. הכלים של OpenBot כבויים במשימה ששלח שרת אחר או אפליקציה. רק האצלה פועלת, כשהגישה של השולח מתירה אותה. אין לנסות כלים אחרים של OpenBot במשימה הזו. יש לתת את התשובה כטקסט. אם כלי של השרת ששלח את המשימה מקבל קבצים, אפשר לשלוח בו קבצים.",
   "error.agent.toolCallArgumentsNotObject":
     "הכלי לא רץ. ב-tool_call, arguments חייב להיות אובייקט JSON ולא טקסט. יש לשלוח את הקריאה שוב עם arguments כאובייקט.",
   "error.agent.toolCallDiscoveryTool":

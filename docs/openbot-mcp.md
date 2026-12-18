@@ -78,7 +78,8 @@ Give the outgoing connection its own limits on the specialist's host.
 For an incoming task the OpenBot tool router normally refuses calls to other tools. This
 option lets the agent list the selected specialist and send one text assignment per task
 message. A retry uses the same ID. The router waits up to 20 seconds for the reply. A
-delegated task cannot use this route to delegate again.
+delegated task cannot use this route to delegate again. A refused call tells the agent that
+OpenBot tools are off in the task and that it must give its answer as text.
 
 ## Link your own servers
 
