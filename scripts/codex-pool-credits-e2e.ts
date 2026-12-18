@@ -8,14 +8,14 @@ import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { completeLines } from "./complete-lines";
 
-const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-pool-workspace-credits-e2e");
+const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-pool-credits-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-codex-pool-credits-"));
-const userData = join(root, "user-data");
 const home = join(root, "home");
 const accountsRoot = join(root, "provider-accounts");
 const fakeCodex = join(root, "codex");
 const turnLog = join(root, "codex-turns.jsonl");
 const emptyAccountFile = join(root, "empty-account");
+const creditsTextFile = join(root, "credits-text");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -30,7 +30,16 @@ const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
 const MARK = "CREDITS-OUT";
-const CREDITS_TEXT = "Your workspace is out of credits. Add credits to continue.";
+const CREDITS_TEXTS = [
+  { name: "workspace", text: "Your workspace is out of credits. Add credits to continue." },
+  { name: "personal", text: "You're out of credits." },
+  {
+    name: "purchase",
+    text: "You've hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase more credits or try again later.",
+  },
+];
+const PLAN_LIMIT_TEXT =
+  "You've hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase more credits or try again at 3:00 PM.";
 const CATALOG = [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }];
 
 const FAKE_CODEX = `#!/usr/bin/env node
@@ -49,13 +58,14 @@ process.stdout.on("error", (error) => {
   throw error;
 });
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
-const emptyAccount = () => {
+const readText = (file) => {
   try {
-    return readFileSync(${JSON.stringify(emptyAccountFile)}, "utf8").trim();
+    return readFileSync(file, "utf8").trim();
   } catch {
     return "";
   }
 };
+const emptyAccount = () => readText(${JSON.stringify(emptyAccountFile)});
 const answer = (message) => {
   const params = message.params || {};
   switch (message.method) {
@@ -82,7 +92,7 @@ const answer = (message) => {
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       return setTimeout(() => {
         if (empty) {
-          const error = { message: ${JSON.stringify(CREDITS_TEXT)}, codexErrorInfo: "usageLimitExceeded" };
+          const error = { message: readText(${JSON.stringify(creditsTextFile)}), codexErrorInfo: "usageLimitExceeded" };
           write({ method: "error", params: { threadId: params.threadId, turnId, error, willRetry: false } });
           return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "failed", error } } });
         }
@@ -124,6 +134,7 @@ interface TurnLog {
 
 interface CaseResult {
   name: string;
+  text: string;
   startAccount: string;
   endAccount: string;
   status: string;
@@ -186,124 +197,181 @@ function pass(name: string, condition: boolean, detail?: unknown) {
 }
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
-const accounts = new ProviderAccountStore(join(userData, "openbot-provider-accounts-v1.json"), accountsRoot);
-await runCauseEffect(accounts.load());
-const second = await runCauseEffect(accounts.create("codex"));
-assert.ok(second, "The second Codex account was not created.");
-const database = new OpenBotDatabase(userData);
-const store = new AgentStore(userData, home, database);
-const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
-const agents = new AgentService({
-  store,
-  mailbox,
-  browser,
-  providerAccounts: accounts,
-  preferredProvider: "codex",
-  offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
-});
-const events: AgentEvent[] = [];
-agents.on("event", (event: AgentEvent) => events.push(event));
 
-const accountOf = (agentId: string) => store.get(agentId)?.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
-const fakeAccount = (accountId: string) => (accountId === second.id ? "second" : "default");
-const idle = (agentId: string) =>
-  agents
-    .listQueue(agentId)
-    .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status));
+async function withService(name: string, check: (scene: Awaited<ReturnType<typeof openService>>) => Promise<void>) {
+  const scene = await openService(name);
+  try {
+    await check(scene);
+  } finally {
+    await runCauseEffect(scene.agents.stop()).catch(() => {});
+    scene.database.close();
+  }
+}
 
-async function create(name: string) {
-  const agent = await runCauseEffect(
-    agents.createAgent({
-      name,
-      description: name,
-      avatarSeed: name.toLowerCase(),
-      avatarHue: null,
-      initialMessage: "Hello.",
-    }),
+async function openService(name: string) {
+  const userData = join(root, name, "user-data");
+  const accounts = new ProviderAccountStore(
+    join(userData, "openbot-provider-accounts-v1.json"),
+    join(accountsRoot, name),
   );
-  await waitFor(`${name}'s first turn to end`, () => idle(agent.id));
-  return agent.id;
-}
-
-async function runEmptyWorkspaceTurn(name: string, agentId: string): Promise<CaseResult> {
-  const startAccount = accountOf(agentId);
-  writeFileSync(emptyAccountFile, fakeAccount(startAccount));
-  const since = events.length;
-  const before = turnLogs().length;
-  const receipt = await runCauseEffect(agents.sendMessage({ agentId, text: `${MARK} Please check the build.` }));
-  const deliveryId = receipt.deliveries[0]?.id;
-  assert.ok(deliveryId, `${name}: no delivery`);
-  const status = await waitFor(`${name} to end`, () => {
-    const value = mailbox.getDelivery(deliveryId)?.delivery.status;
-    return value === "completed" || value === "failed" ? value : null;
+  await runCauseEffect(accounts.load());
+  const second = await runCauseEffect(accounts.create("codex"));
+  assert.ok(second, "The second Codex account was not created.");
+  const database = new OpenBotDatabase(userData);
+  const store = new AgentStore(userData, join(home, name), database);
+  const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
+  const agents = new AgentService({
+    store,
+    mailbox,
+    browser,
+    providerAccounts: accounts,
+    preferredProvider: "codex",
+    offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
   });
-  await waitFor(`${name} queue to settle`, () => idle(agentId));
-  const result: CaseResult = {
-    name,
-    startAccount,
-    endAccount: accountOf(agentId),
-    status,
-    deliveryError: mailbox.getDelivery(deliveryId)?.delivery.error ?? null,
-    shownErrors: events
-      .slice(since)
-      .flatMap((event) => (event.type === "error" && event.agentId === agentId ? [event.message] : [])),
-    markedTurns: turnLogs()
-      .slice(before)
-      .filter((turn) => turn.marked),
-  };
-  report.cases.push(result);
-  return result;
-}
-
-const showsCreditsText = (result: CaseResult) =>
-  result.shownErrors.some((text) => text.includes(CREDITS_TEXT)) || (result.deliveryError ?? "").includes(CREDITS_TEXT);
-
-try {
+  const events: AgentEvent[] = [];
+  agents.on("event", (event: AgentEvent) => events.push(event));
   await runCauseEffect(agents.initialize());
 
-  const alone = await create("Alone");
-  const aloneResult = await runEmptyWorkspaceTurn("Pool off", alone);
-  pass(
-    "With Pool accounts off, the agent stays on its account and the chat shows the credits text",
-    aloneResult.status === "failed" &&
-      aloneResult.endAccount === aloneResult.startAccount &&
-      showsCreditsText(aloneResult) &&
-      aloneResult.markedTurns.length === 1,
-    aloneResult,
-  );
+  const accountOf = (agentId: string) => store.get(agentId)?.providerAccountId ?? DEFAULT_PROVIDER_ACCOUNT_ID;
+  const fakeAccount = (accountId: string) => (accountId === second.id ? "second" : "default");
+  const idle = (agentId: string) =>
+    agents
+      .listQueue(agentId)
+      .deliveries.every((delivery) => !["queued", "starting", "running"].includes(delivery.status));
 
-  await runCauseEffect(accounts.setPool("codex", { leftOut: [] }));
+  async function create(agentName: string) {
+    const agent = await runCauseEffect(
+      agents.createAgent({
+        name: agentName,
+        description: agentName,
+        avatarSeed: agentName.toLowerCase().replaceAll(" ", "-"),
+        avatarHue: null,
+        initialMessage: "Hello.",
+      }),
+    );
+    await waitFor(`${agentName}'s first turn to end`, () => idle(agent.id));
+    return agent.id;
+  }
 
-  const pinned = await create("Pinned");
-  await runCauseEffect(store.updateAgent({ agentId: pinned, pinnedAccountId: accountOf(pinned) }));
-  const pinnedResult = await runEmptyWorkspaceTurn("Pool on, pinned account", pinned);
-  pass(
-    "With Pool accounts on, an agent that keeps a pinned account stays on it and the chat shows the credits text",
-    pinnedResult.status === "failed" &&
-      pinnedResult.endAccount === pinnedResult.startAccount &&
-      showsCreditsText(pinnedResult) &&
-      pinnedResult.markedTurns.length === 1,
-    pinnedResult,
-  );
+  async function sendToEmptyAccount(agentId: string, text: string) {
+    const startAccount = accountOf(agentId);
+    writeFileSync(emptyAccountFile, fakeAccount(startAccount));
+    writeFileSync(creditsTextFile, text);
+    const since = events.length;
+    const before = turnLogs().length;
+    const receipt = await runCauseEffect(agents.sendMessage({ agentId, text: `${MARK} Please check the build.` }));
+    const deliveryId = receipt.deliveries[0]?.id;
+    assert.ok(deliveryId, `${name}: no delivery`);
+    return { startAccount, since, before, deliveryId };
+  }
 
-  const pooled = await create("Pooled");
-  const pooledResult = await runEmptyWorkspaceTurn("Pool on", pooled);
-  const otherAccount = pooledResult.startAccount === second.id ? "default" : "second";
-  pass(
-    "With Pool accounts on, an empty workspace moves the agent to the other account and the message is answered",
-    pooledResult.status === "completed" &&
-      pooledResult.endAccount !== pooledResult.startAccount &&
-      pooledResult.markedTurns.some((turn) => turn.account === otherAccount && !turn.empty),
-    pooledResult,
-  );
-  pass("The chat does not show the credits text after the move", !showsCreditsText(pooledResult), pooledResult);
+  async function runEmptyAccountTurn(caseName: string, agentId: string, text: string): Promise<CaseResult> {
+    const { startAccount, since, before, deliveryId } = await sendToEmptyAccount(agentId, text);
+    const status = await waitFor(`${caseName} to end`, () => {
+      const value = mailbox.getDelivery(deliveryId)?.delivery.status;
+      return value === "completed" || value === "failed" ? value : null;
+    });
+    await waitFor(`${caseName} queue to settle`, () => idle(agentId));
+    const result: CaseResult = {
+      name: caseName,
+      text,
+      startAccount,
+      endAccount: accountOf(agentId),
+      status,
+      deliveryError: mailbox.getDelivery(deliveryId)?.delivery.error ?? null,
+      shownErrors: shownErrors(since, agentId),
+      markedTurns: turnLogs()
+        .slice(before)
+        .filter((turn) => turn.marked),
+    };
+    report.cases.push(result);
+    return result;
+  }
+
+  const shownErrors = (since: number, agentId: string) =>
+    events
+      .slice(since)
+      .flatMap((event) => (event.type === "error" && event.agentId === agentId ? [event.message] : []));
+
+  return {
+    agents,
+    store,
+    accounts,
+    database,
+    events,
+    accountOf,
+    create,
+    sendToEmptyAccount,
+    runEmptyAccountTurn,
+    shownErrors,
+  };
+}
+
+const showsText = (result: CaseResult) =>
+  result.shownErrors.some((text) => text.includes(result.text)) || (result.deliveryError ?? "").includes(result.text);
+
+try {
+  for (const { name, text } of CREDITS_TEXTS) {
+    await withService(name, async (scene) => {
+      const alone = await scene.create(`Alone ${name}`);
+      const aloneResult = await scene.runEmptyAccountTurn(`${name}: pool off`, alone, text);
+      pass(
+        `${name}: with Pool accounts off, the agent stays on its account and the chat shows the credits text`,
+        aloneResult.status === "failed" &&
+          aloneResult.endAccount === aloneResult.startAccount &&
+          showsText(aloneResult) &&
+          aloneResult.markedTurns.length === 1,
+        aloneResult,
+      );
+
+      await runCauseEffect(scene.accounts.setPool("codex", { leftOut: [] }));
+
+      const pinned = await scene.create(`Pinned ${name}`);
+      await runCauseEffect(scene.store.updateAgent({ agentId: pinned, pinnedAccountId: scene.accountOf(pinned) }));
+      const pinnedResult = await scene.runEmptyAccountTurn(`${name}: pool on, pinned account`, pinned, text);
+      pass(
+        `${name}: with Pool accounts on, an agent that keeps a pinned account stays on it and the chat shows the credits text`,
+        pinnedResult.status === "failed" &&
+          pinnedResult.endAccount === pinnedResult.startAccount &&
+          showsText(pinnedResult) &&
+          pinnedResult.markedTurns.length === 1,
+        pinnedResult,
+      );
+
+      const pooled = await scene.create(`Pooled ${name}`);
+      const pooledResult = await scene.runEmptyAccountTurn(`${name}: pool on`, pooled, text);
+      const otherAccount = pooledResult.startAccount === DEFAULT_PROVIDER_ACCOUNT_ID ? "second" : "default";
+      pass(
+        `${name}: with Pool accounts on, an account with no credits moves the agent to the other account and the message is answered`,
+        pooledResult.status === "completed" &&
+          pooledResult.endAccount !== pooledResult.startAccount &&
+          pooledResult.markedTurns.some((turn) => turn.account === otherAccount && !turn.empty),
+        pooledResult,
+      );
+      pass(`${name}: the chat does not show the credits text after the move`, !showsText(pooledResult), pooledResult);
+    });
+  }
+
+  await withService("plan-limit", async (scene) => {
+    const alone = await scene.create("Alone plan limit");
+    const { since } = await scene.sendToEmptyAccount(alone, PLAN_LIMIT_TEXT);
+    const limit = await waitFor("the usage limit notice", () =>
+      scene.events
+        .slice(since)
+        .find((event) => event.type === "usage-limit-reached" && event.agentId === alone && event.provider === "codex"),
+    );
+    const shown = scene.shownErrors(since, alone);
+    pass(
+      "A credits text with a reset time stays a plan limit: the message waits for the reset and the chat shows no provider error",
+      limit !== undefined && !shown.some((text) => text.includes(PLAN_LIMIT_TEXT)),
+      { limit, shown },
+    );
+  });
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
   process.exitCode = 1;
 } finally {
-  await runCauseEffect(agents.stop()).catch(() => {});
-  database.close();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { recursive: true, force: true });
