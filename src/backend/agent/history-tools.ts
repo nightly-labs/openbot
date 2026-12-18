@@ -462,6 +462,7 @@ export class HistoryTools {
       acrossResets: true,
       activeUserMessages: true,
       limit: read?.messageId ? 1 : scanLimit + 1,
+      ...(after === null ? {} : { after }),
       ...(cursor ? { before: cursor.anchorMessageId } : beforeMessageId ? { before: beforeMessageId } : {}),
       ...(read?.messageId ? { messageId: read.messageId } : {}),
     };
@@ -505,10 +506,6 @@ export class HistoryTools {
         break;
       }
       const message = row.message;
-      if (after !== null && message.createdAt < after) {
-        more = false;
-        break;
-      }
       const visual = chatVisualReply(message);
       const pageText = visual && read?.messageId ? yield* this.#options.pageText(visual.attachment.id) : null;
       const text = redact(pageText ? `${message.text}\n\n${pageText}` : message.text);
