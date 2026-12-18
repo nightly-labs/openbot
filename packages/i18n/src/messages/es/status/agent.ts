@@ -67,6 +67,8 @@ export const messages = {
     "Mover {agents} al perfil del navegador {profile}. Reciben sus inicios de sesión y cookies. Sus pestañas abiertas se cierran.",
   "status.agent.commitCoAuthorOff": "Dejar de añadir a OpenBot como coautor en los commits de todos los agentes.",
   "status.agent.commitCoAuthorOn": "Volver a añadir a OpenBot como coautor en los commits de todos los agentes.",
+  "status.agent.whatsappReadOnly":
+    "Poner {place} en solo lectura en el número de WhatsApp {number}. OpenBot lo sigue leyendo, pero ya no publica ni responde ahí.",
   "status.agent.browserProfileNew":
     "Crear el nuevo perfil del navegador {profile} y mover {agents} a él. No tiene inicios de sesión. Sus pestañas abiertas se cierran.",
   "status.agent.browserProfileShared":

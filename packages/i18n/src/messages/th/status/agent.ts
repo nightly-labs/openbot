@@ -77,6 +77,8 @@ export const messages = {
     "ย้าย {agents} ไปยังโปรไฟล์เบราว์เซอร์ {profile} เอเจนต์จะได้รับการลงชื่อเข้าใช้และคุกกี้ของโปรไฟล์นั้น แท็บที่เปิดอยู่จะปิด",
   "status.agent.commitCoAuthorOff": "หยุดเพิ่ม OpenBot เป็นผู้เขียนร่วมในคอมมิตของเอเจนต์ทั้งหมด",
   "status.agent.commitCoAuthorOn": "เพิ่ม OpenBot เป็นผู้เขียนร่วมในคอมมิตของเอเจนต์ทั้งหมดอีกครั้ง",
+  "status.agent.whatsappReadOnly":
+    "ตั้ง {place} เป็นอ่านอย่างเดียวบนหมายเลข WhatsApp {number} OpenBot ยังอ่านต่อ แต่จะไม่โพสต์หรือตอบที่นั่นอีก",
   "status.agent.browserProfileNew":
     "สร้างโปรไฟล์เบราว์เซอร์ใหม่ {profile} และย้าย {agents} ไปยังโปรไฟล์นั้น โปรไฟล์ใหม่ไม่มีการลงชื่อเข้าใช้ แท็บที่เปิดอยู่จะปิด",
   "status.agent.browserProfileShared":

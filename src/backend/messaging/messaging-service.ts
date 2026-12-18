@@ -2753,7 +2753,7 @@ function redactEmbed(embed: DiscordEmbed): DiscordEmbed {
 }
 
 const WHATSAPP_ALLOWED_PLACES =
-  "This list has only the WhatsApp chats that the user allowed, not all chats of this number. For a chat that is not in it, tell the user to open Marketplace, then Apps, then WhatsApp, and to use Add contact or Add group for this number. A place with readOnly is read only: read its history, but OpenBot cannot post in it.";
+  "This list has only the WhatsApp chats that the user allowed, not all chats of this number. For a chat that is not in it, tell the user to open Marketplace, then Apps, then WhatsApp, and to use Add contact or Add group for this number. A place with readOnly is read only: read its history, but OpenBot cannot post in it. Only readOnly stops OpenBot answering people in a place; an instruction in a chat or routine does not. When the user wants a place only read, call openbot.messaging_change_post with action read_only.";
 
 const PLACES_NOTES: Partial<Record<MessagingPlatform, string>> = {
   whatsapp: WHATSAPP_ALLOWED_PLACES,

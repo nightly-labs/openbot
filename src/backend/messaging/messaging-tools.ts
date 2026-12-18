@@ -110,7 +110,7 @@ const postTags = z.array(z.string().trim().min(1).max(DISCORD_THREAD_NAME_LIMIT)
 const changePostShape = {
   connection: postShape.connection,
   place: postShape.place,
-  action: z.enum(["rename", "tags", ...otherChanges.options]),
+  action: z.enum(["rename", "tags", ...otherChanges.options, "read_only"]),
   name: postName.optional(),
   tags: postTags.optional(),
 };
@@ -173,7 +173,7 @@ export const MESSAGING_TOOL_DEFINITIONS: readonly { name: string; description: s
   },
   {
     name: "messaging_change_post",
-    description: `Discord only: change a forum post or thread. place: its id. action: rename (with name, max ${DISCORD_THREAD_NAME_LIMIT} characters), lock, unlock, close, reopen, pin, unpin, tags (with tags: all tag names, max ${DISCORD_POST_TAGS_LIMIT}; forum posts) or delete (for good). Only the OpenBot user or a member with Manage Threads there can ask; the tool checks it.`,
+    description: `Discord: change a forum post or thread. place: its id. action: rename (with name, max ${DISCORD_THREAD_NAME_LIMIT} characters), lock, unlock, close, reopen, pin, unpin, tags (with tags: all tag names, max ${DISCORD_POST_TAGS_LIMIT}; forum posts) or delete (for good). Only the OpenBot user or a member with Manage Threads there can ask. WhatsApp: read_only stops OpenBot posts in an allowed contact or group; instructions cannot. The owner approves a card.`,
     shape: changePostShape,
   },
 ];
