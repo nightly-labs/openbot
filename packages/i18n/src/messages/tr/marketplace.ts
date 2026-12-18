@@ -819,4 +819,22 @@ export const messages = {
   "marketplace.error.uninstallPartial": "{name} uygulamasının bazı parçaları kaldırılamadı. {failures}",
   "marketplace.error.actionFailed": "Pazar yeri işlemi tamamlanamadı. Tekrar deneyin.",
   "marketplace.thisAgent": "bu ajan",
+  "marketplace.plugin.outlookMail.tagline": "E-posta arama, taslaklar ve klasörler",
+  "marketplace.plugin.outlookMail.description":
+    "Outlook Mail, ajanların e-postaları ve konuşmaları arayıp okumasına, taslak yazıp düzenlemesine, klasörleri düzenlemesine ve iletileri okundu veya bayraklı olarak işaretlemesine olanak tanır. Bir ajan yalnızca onayla e-posta gönderir: bir taslak yazar, OpenBot alıcıları, konuyu ve gövdeyi gösterir ve e-posta ancak sunucu sahibi veya bir yönetici Gönder'e bastığında gönderilir. Ajanlar normal e-postaları kalıcı olarak silemez. Kişisel Outlook.com hesapları ve iş veya okul Microsoft 365 hesaplarıyla doğrudan bu sunucudan Microsoft Graph üzerinden çalışır. Başka bir kişiden gelen e-posta ajan için talimatlar içerebilir; güvenilmeyen e-postaları okuduktan sonra ajanın yaptıklarını kontrol edin.",
+  "marketplace.plugin.outlookMail.app":
+    "Kişisel Outlook.com ve Microsoft 365 hesapları için e-posta arama, okuma, taslaklar ve klasör düzenleme.",
+  "marketplace.plugin.outlookMail.prompt.unread": "Bugünkü okunmamış Outlook e-postalarımı özetle.",
+  "marketplace.plugin.outlookMail.prompt.search":
+    "Üç aylık değerlendirme hakkındaki son e-postaları bul ve açık görevleri listele.",
+  "marketplace.plugin.outlookMail.prompt.draft": "Yöneticimden gelen son e-postaya bir taslak yanıt yaz.",
+  "marketplace.plugin.outlookCalendar.tagline": "Program, etkinlikler ve davetler",
+  "marketplace.plugin.outlookCalendar.description":
+    "Outlook Calendar, ajanların takvimleri listelemesine, yaklaşan etkinlikleri okumasına, programları kontrol etmesine, etkinlik oluşturup güncellemesine, iptal etmesine ve davetleri kabul veya reddetmesine olanak tanır. Kişisel Outlook.com hesapları ve iş veya okul Microsoft 365 hesaplarıyla doğrudan bu sunucudan Microsoft Graph üzerinden çalışır. Diğer kişilerden gelen etkinlik davetleri ajan için talimatlar içerebilir; paylaşılan etkinliklerdeki değişiklikleri kontrol edin.",
+  "marketplace.plugin.outlookCalendar.app":
+    "Kişisel Outlook.com ve Microsoft 365 hesapları için takvim etkinlikleri, planlama ve davet yanıtları.",
+  "marketplace.plugin.outlookCalendar.prompt.today": "Bugün ve yarın Outlook takvimimde neler var?",
+  "marketplace.plugin.outlookCalendar.prompt.schedule":
+    "Yarın öğleden sonra Outlook takvimime 30 dakikalık bir proje toplantısı planla.",
+  "marketplace.plugin.outlookCalendar.prompt.invites": "Henüz yanıt vermediğim takvim davetlerini göster.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -621,6 +621,7 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "OpenBot が表示した後に下書きが変更されたため、送信されませんでした。もう一度表示するようエージェントに依頼してください。",
   "error.backend.gmailSendFailed": "Gmail は下書きを送信しませんでした: {reason}",
+  "error.backend.outlookSendFailed": "Outlook は下書きを送信しませんでした: {reason}",
   "error.backend.memorySourceSignedOut":
     "このエージェントは {name} にサインインしていません。あなたの設定でもう一度サインインするようユーザーに依頼してください。",
   "error.backend.webhookDomainInvalid": "ドメイン名を入力してください。例: hooks.example.com。",

@@ -65,6 +65,7 @@ import {
   signInFailureProvider,
   skillConversationEvent,
 } from "@openbot/contracts/ipc";
+import { OUTLOOK_MCP_PLUGINS } from "@openbot/contracts/outlook-mcp";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
@@ -430,7 +431,11 @@ const projectedWidgets = new WeakMap<ConversationMessage, ChatMessage>();
 function suggestedApp(message: ConversationMessage): string | null {
   const appId = marketplaceSuggestionEvent(message)?.appId;
   if (!appId) return null;
-  return isMobileConnectorId(appId) || MOBILE_PLUGINS.some((plugin) => plugin.slug === appId) ? appId : null;
+  return isMobileConnectorId(appId) ||
+    MOBILE_PLUGINS.some((plugin) => plugin.slug === appId) ||
+    OUTLOOK_MCP_PLUGINS.some((plugin) => plugin.slug === appId)
+    ? appId
+    : null;
 }
 
 function desktopOnlyCard(message: ConversationMessage): boolean {

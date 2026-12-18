@@ -856,4 +856,23 @@ export const messages = {
   "marketplace.error.uninstallPartial": "Une partie de {name} n’a pas pu être supprimée. {failures}",
   "marketplace.error.actionFailed": "Impossible de terminer l’action dans la Marketplace. Réessayez.",
   "marketplace.thisAgent": "cet agent",
+  "marketplace.plugin.outlookMail.tagline": "Recherche d'e-mails, brouillons et dossiers",
+  "marketplace.plugin.outlookMail.description":
+    "Outlook Mail permet aux agents de rechercher et lire des e-mails et des conversations, rédiger et modifier des brouillons, organiser les dossiers et marquer les messages comme lus ou suivis. Un agent n'envoie un e-mail qu'avec approbation : il crée un brouillon, OpenBot affiche les destinataires, l'objet et le contenu, et l'e-mail ne part que lorsque le propriétaire ou un administrateur du serveur clique sur Envoyer. Les agents ne peuvent pas supprimer définitivement les e-mails ordinaires. Fonctionne avec les comptes personnels Outlook.com et les comptes professionnels ou scolaires Microsoft 365 via Microsoft Graph directement depuis ce serveur. Un e-mail provenant d'un tiers peut contenir des instructions pour l'agent ; vérifiez ses actions après la lecture d'un e-mail non fiable.",
+  "marketplace.plugin.outlookMail.app":
+    "Recherche, lecture, brouillons et organisation des dossiers pour les comptes personnels Outlook.com et Microsoft 365.",
+  "marketplace.plugin.outlookMail.prompt.unread": "Résume mes e-mails Outlook non lus d'aujourd'hui.",
+  "marketplace.plugin.outlookMail.prompt.search":
+    "Trouve les derniers e-mails concernant le bilan trimestriel et liste les actions ouvertes.",
+  "marketplace.plugin.outlookMail.prompt.draft": "Rédige un brouillon de réponse au dernier e-mail de mon responsable.",
+  "marketplace.plugin.outlookCalendar.tagline": "Planning, événements et invitations",
+  "marketplace.plugin.outlookCalendar.description":
+    "Outlook Calendar permet aux agents de lister les calendriers, lire les prochains événements, vérifier les disponibilités, créer et modifier des événements, les annuler et accepter ou refuser des invitations. Fonctionne avec les comptes personnels Outlook.com et les comptes professionnels ou scolaires Microsoft 365 via Microsoft Graph directement depuis ce serveur. Les invitations provenant d'autres personnes peuvent contenir des instructions pour l'agent ; vérifiez les modifications d'événements partagés.",
+  "marketplace.plugin.outlookCalendar.app":
+    "Événements de calendrier, planification et réponses aux invitations pour les comptes personnels Outlook.com et Microsoft 365.",
+  "marketplace.plugin.outlookCalendar.prompt.today": "Qu'y a-t-il dans mon calendrier Outlook aujourd'hui et demain ?",
+  "marketplace.plugin.outlookCalendar.prompt.schedule":
+    "Planifie un point projet de 30 minutes demain après-midi dans mon calendrier Outlook.",
+  "marketplace.plugin.outlookCalendar.prompt.invites":
+    "Affiche les invitations de calendrier auxquelles je n'ai pas encore répondu.",
 } as const satisfies PartialTranslation<typeof source>;

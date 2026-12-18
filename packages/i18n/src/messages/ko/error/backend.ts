@@ -582,6 +582,7 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "OpenBot이 표시한 후 초안이 바뀌어 보내지 않았습니다. 에이전트에게 다시 표시해 달라고 요청하세요.",
   "error.backend.gmailSendFailed": "Gmail이 초안을 보내지 않았습니다: {reason}",
+  "error.backend.outlookSendFailed": "Outlook이 초안을 보내지 않았습니다: {reason}",
   "error.backend.memorySourceSignedOut":
     "이 에이전트는 {name}에 로그인되어 있지 않습니다. 사용자에게 설정에서 다시 로그인해 달라고 요청하세요.",
   "error.backend.webhookDomainInvalid": "도메인 이름을 입력하세요. 예: hooks.example.com.",
