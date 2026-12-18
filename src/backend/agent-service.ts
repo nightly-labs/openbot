@@ -5641,15 +5641,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #readyPoolMembers(provider: AgentProvider, model: string | null) {
-    return this.#providers.poolMembers(provider, model ?? "").filter(
-      (member) =>
-        model === null ||
-        this.#usageLimitReady({
-          provider,
-          model,
-          ...(member.accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: member.accountId }),
-        }),
-    );
+    const members = this.#providers.poolMembers(provider, model ?? "");
+    if (model === null) return members;
+    const choice = (accountId: string): AgentModelChoice => ({
+      provider,
+      model,
+      ...(accountId === DEFAULT_PROVIDER_ACCOUNT_ID ? {} : { providerAccountId: accountId }),
+    });
+    const ready = members.filter((member) => this.#usageLimitReady(choice(member.accountId)));
+    return ready.length > 0 ? ready : members.filter((member) => this.#heldBackupTrial(choice(member.accountId)));
   }
 
   #poolHasOtherAccount(agentId: string): boolean {
@@ -5718,17 +5718,21 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #usageLimitBackup(agentId: string, startedWork = false): AgentBackupModelChoice | undefined {
     const agent = this.#store.get(agentId);
     if (!agent?.backupModels || (!agent.backupModels.automatic && !startedWork)) return undefined;
-    return this.#readyBackup(agent);
+    return this.#readyBackup(agent, true);
   }
 
-  #readyBackup(agent: AgentSummary): AgentBackupModelChoice | undefined {
+  #readyBackup(agent: AgentSummary, heldTrial = false): AgentBackupModelChoice | undefined {
     const current = agentModelChoice(agent);
     return agent.backupModels?.order.find(
       (choice) =>
         !sameAgentModelChoice(choice, current) &&
-        this.#usageLimitReady(choice) &&
+        (this.#usageLimitReady(choice) || (heldTrial && this.#heldBackupTrial(choice))) &&
         !(workspaceAccessEnforced(agent) && workspaceOnlyUnavailable(choice.provider)),
     );
+  }
+
+  #heldBackupTrial(choice: AgentModelChoice): boolean {
+    return this.#modelChoiceReady(choice) && this.#usageLimits.mayTrial(usageLimitOf(choice));
   }
 
   #mayContinueStoppedWork(agentId: string): boolean {
@@ -5869,7 +5873,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             logger.info("A pool move waits: the agent's Claude session still runs background work.", { agentId });
             return false;
           }
-          yield* this.#applyAgentUpdate(move.input, undefined, move.move);
+          const moved = yield* this.#applyAgentUpdate(move.input, undefined, move.move);
+          this.#usageLimits.trialStarted(agentId, usageLimitOf(agentModelChoice(moved)));
           if (move.move === "pool" && move.input.provider) this.#refreshPoolInUse(move.input.provider);
           return true;
         }),

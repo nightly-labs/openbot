@@ -2166,6 +2166,17 @@ the try, also while the usage is read again; a missing reading alone does not. T
 again and counts the restart as the start of a first 10 minute hold. The holds of the gate also stay
 in memory: after a restart, held work runs once on the limited model before the limit holds it again.
 
+A backup that a usage limit holds (a plan limit, or a provider error with `usageLimit`) is not
+skipped for the full reset time that the provider stated, because that time can be too late (#31623).
+When an agent leaves its model and such a backup comes first in the order,
+`UsageLimitGate.mayTrial` lets the agent move to it for one try. A try comes at least 5 minutes after
+the last request on that provider account and model, for all agents together, and only a real move
+(`AgentService.#followUsageLimit`) takes it (`trialStarted`). In an account pool, a held member gets
+the try only when no other member is ready. A try that works ends the hold through
+`UsageLimitGate.completed`. A try that fails adds no `ModelRecovery` strike and keeps the hold end;
+the agent goes on down the backup order. A spent balance, a refused sign-in, a model that the
+provider does not offer, a missing license and a usage reading of a full window get no try.
+
 A turn that wrote text or ran a tool fails with its error, as with no backup. Tasks, channel tasks,
 a refused `turn/start`, and a provider that fails to start do not fail over. A message runs again at
 most once for each model that failed it, so a move that cannot happen shows the error on the next
