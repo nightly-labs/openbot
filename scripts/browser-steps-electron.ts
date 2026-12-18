@@ -544,7 +544,13 @@ async function main(): Promise<void> {
     assert(captcha.ms < 5_000, `An interactive check waited: ${captcha.ms} ms.`);
     const ordinary = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/article` });
     assert.equal(ordinary.page.challenge, undefined, "A long page that mentions a captcha read as a check.");
-    recordCases("snapshot-reports-interactive-check", "snapshot-ignores-long-page");
+    const accessDenied = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/access-denied` });
+    assert.equal(
+      accessDenied.page.challenge,
+      undefined,
+      "A permission page with an Access denied title read as a block.",
+    );
+    recordCases("snapshot-reports-interactive-check", "snapshot-ignores-long-page", "snapshot-ignores-permission-page");
     const stuckCheck = await readPage("navigate", { tabId: settleTab.id, url: `${origin}/stuck-challenge` });
     assert.equal(stuckCheck.page.challenge?.status, "checking", "A check with wait time left asked for a person.");
     const stuckCheckRest = await readPage("snapshot", { tabId: settleTab.id, image: "never", full: true });
@@ -913,6 +919,9 @@ const PAGES: Record<string, string> = {
   "/captcha": `<!doctype html><meta charset="utf-8"><title>Security check</title>
     <p>Please complete the security check to continue.</p>
     <iframe src="/hcaptcha.com/checkbox" style="width:300px;height:80px"></iframe>`,
+  "/access-denied": `<!doctype html><meta charset="utf-8"><title>Access denied</title>
+    <h1>You need access</h1><p>Request access, or switch to an account with access.</p>
+    <button type="button">Request access</button>`,
   "/hcaptcha.com/checkbox": `<!doctype html><meta charset="utf-8"><label><input type="checkbox">I am human</label>`,
   "/checkbox-captcha": checkboxCaptchaPage(true),
   "/stuck-checkbox-captcha": checkboxCaptchaPage(false),

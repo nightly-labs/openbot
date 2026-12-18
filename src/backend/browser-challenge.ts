@@ -108,7 +108,7 @@ const CHALLENGE_SCRIPT = String.raw`(() => {
   if (!hcaptchaPassed && frame(/hcaptcha\.com/)) return found("hcaptcha", "interactive", "hcaptcha-frame");
   if (!recaptchaPassed && frame(/\/recaptcha\/(api2|enterprise)\/|recaptcha\.net/))
     return found("recaptcha", "interactive", "recaptcha-frame");
-  if (/you have been blocked|your request (has been|was) blocked|request blocked/i.test(text) || /^(access denied|403 forbidden)/i.test(title))
+  if (/you have been blocked|your request (has been|was) blocked|request blocked/i.test(text))
     return found("generic", "block", "block-text");
   if (/checking (if the site connection is secure|your browser)|verifying you are human|please wait while we (verify|check)/i.test(text))
     return found("generic", "non-interactive", "wait-text");
