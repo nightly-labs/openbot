@@ -40,6 +40,7 @@ import {
   isChannelBrowser,
   isChannelDraft,
   isChannelIcon,
+  isChannelParallelLimit,
   isCodexLiveVoice,
   isCustomProviderContextWindow,
   isCustomProviderHarness,
@@ -569,6 +570,7 @@ export class InstanceTransferService {
         ...(channel.isolated === undefined ? {} : { isolated: channel.isolated }),
         ...(channel.browser ? { browser: transferBrowser(channel.browser, (agentId) => keys.get(agentId)) } : {}),
         ...(channel.icon ? { icon: channel.icon } : {}),
+        ...(channel.parallelLimit === undefined ? {} : { parallelLimit: channel.parallelLimit }),
         image,
         archived: channel.archived,
         memories: this.options.agents.listChannelMemories(channel.id).map((memory) => memory.text),
@@ -1642,6 +1644,18 @@ export class InstanceTransferService {
       (channel) =>
         Effect.gen({ self: this }, function* () {
           if (image) yield* port.channels.setImage(channel.id, image).pipe(Effect.mapError(failure));
+          if (isChannelParallelLimit(source.parallelLimit))
+            yield* port.channels
+              .command(
+                {
+                  type: "set-parallel-limit",
+                  operationId: randomUUID(),
+                  channelId: channel.id,
+                  limit: source.parallelLimit,
+                },
+                actor,
+              )
+              .pipe(Effect.mapError(failure));
           for (const text of source.memories)
             yield* archiveSync(() => port.createChannelMemory({ channelId: channel.id, text })).pipe(Effect.ignore);
           for (const routine of source.routines) {

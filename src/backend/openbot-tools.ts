@@ -283,6 +283,13 @@ export const sendGmailDraftToolSchema = z.strictObject({
     .describe("The draft id from create_draft, such as r123456789."),
 });
 
+export const saveGmailAttachmentsToolSchema = z.strictObject({
+  id: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,128}$/u)
+    .describe("A Gmail thread or message id."),
+});
+
 export const requestLocationToolSchema = z.strictObject({
   reason: uiTextSchema(UI_BLOCK_LIMITS.title).describe("Why you need it, in the user's language."),
 });
@@ -858,6 +865,12 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       "A draft changed after the card is not sent. Needs Gmail signed in; not in external chats.",
     ].join(" "),
     shape: sendGmailDraftToolSchema.shape,
+  },
+  {
+    name: "save_gmail_attachments",
+    description:
+      'Save the attachments of a Gmail thread or message in your workspace, up to 10 files and 50 MB. Result: {"saved":[paths],"notSaved":[names]}. Not in external chats.',
+    shape: saveGmailAttachmentsToolSchema.shape,
   },
   {
     name: "request_location",

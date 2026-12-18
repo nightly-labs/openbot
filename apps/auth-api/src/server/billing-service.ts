@@ -111,7 +111,7 @@ import {
 import { d1Wrote } from "./observed-d1";
 import { Referrals } from "./referrals";
 import type { RemoteFailure } from "./remote-control-plane";
-import type { ServerWalletCache } from "./server-wallet-cache";
+import { purgeLockedCurrency, type ServerWalletCache } from "./server-wallet-cache";
 import type { StripeTransportError } from "./stripe-client";
 import {
   EARLY_START_METADATA,
@@ -449,10 +449,12 @@ export class BillingService {
   readonly license: LicenseService;
   readonly credits: CreditService;
   readonly #billing: D1Database;
+  readonly #serverWallets: ServerWalletCache | null;
 
   constructor(options: BillingServiceOptions) {
     const database = options.database;
     this.#billing = options.billing;
+    this.#serverWallets = options.serverWallets ?? null;
     const stripe = new StripeClient(options.secretKey, options.fetch);
     this.#secretKey = options.secretKey;
     this.#webhookSecret = options.webhookSecret;
@@ -502,6 +504,7 @@ export class BillingService {
     this.license = new LicenseService({
       database,
       hosts: options.hosts ?? database,
+      serverWallets: this.#serverWallets,
       stripe,
       secretKey: options.secretKey,
       trialEnd: options.licenseTrialEnd ?? null,
@@ -1060,6 +1063,7 @@ export class BillingService {
           .bind(dependencies.now(), subscriptionId)
           .run(),
       );
+      if (stored) yield* purgeLockedCurrency(this.#serverWallets, [stored.user_id], dependencies.now());
       if (stored && isOneOf(BILLING_SUBSCRIPTION_STATUSES, stored.status) && isOpenBillingStatus(stored.status)) {
         dependencies.analytics.track(stored.user_id, {
           name: "billing_action",
@@ -1698,6 +1702,7 @@ export class BillingService {
         )
         .run(),
     );
+    if (d1Wrote(stored)) yield* purgeLockedCurrency(this.#serverWallets, [ownerId], dependencies.now());
     yield* billingCall(() =>
       dependencies.database
         .prepare(

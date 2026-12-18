@@ -2,12 +2,12 @@ import { readEmailDesignMarker } from "@openbot/brand/email-designs";
 import type { EmailAttachment, EmailMessage, EmailMessageRef, EmailOwner, EmailPerson } from "@openbot/contracts/ipc";
 import { canSendFromEmailAddress, EMAIL_LIMITS, ownsEmailAddress } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
-import type { FetchMessageObject, MessageStructureObject, SearchObject } from "imapflow";
+import type { FetchMessageObject, FetchQueryObject, MessageStructureObject, SearchObject } from "imapflow";
 import PostalMime, { type Address, type Attachment, type Email } from "postal-mime";
 import { type BoundedCache, type MessageCacheScope, mailboxKey, messageKey } from "./email-cache";
 import { emailError } from "./email-errors";
 import type { ImapSession } from "./email-imap";
-import { messageTime, person } from "./email-list";
+import { messageParents, messageTime, person } from "./email-list";
 import type { EmailError } from "./email-operations";
 import {
   attachmentsOf,
@@ -26,6 +26,11 @@ const INLINE_SOURCE_BYTES = 256 * 1024;
 const SOURCE_BATCH_BYTES = 8 * 1024 * 1024;
 const SENT_REPLY_LIMIT = 50;
 const SENT_SEARCH_IDS = 10;
+const REPLY_HEADER_FIELDS = {
+  uid: true,
+  envelope: true,
+  headers: ["references", "in-reply-to"],
+} satisfies FetchQueryObject;
 const ENCODED_HTML_LIMIT = Math.ceil(EMAIL_LIMITS.html * 1.4);
 
 export interface ReadMessage {
@@ -359,15 +364,25 @@ const findReplies = Effect.fn("EmailRead.replies")(function* (
   folderPath: string,
   ids: readonly string[],
 ) {
-  const terms: SearchObject[] = searchedIds(ids).flatMap((id): SearchObject[] => [
+  const searched = searchedIds(ids);
+  const terms: SearchObject[] = searched.flatMap((id): SearchObject[] => [
     { header: { "in-reply-to": id } },
     { header: { references: id } },
   ]);
   if (terms.length === 0) return [];
-  const found = yield* session.withMailbox(folderPath, () =>
-    session.call((client) => client.search({ or: terms }, { uid: true })),
+  const wanted = new Set(searched.map((id) => id.toLowerCase()));
+  return yield* session.withMailbox(folderPath, () =>
+    Effect.gen(function* () {
+      const found = yield* session.call((client) => client.search({ or: terms }, { uid: true }));
+      const newest = [...(found || [])].sort((left, right) => right - left).slice(0, SENT_REPLY_LIMIT);
+      if (newest.length === 0) return [];
+      const fetched = yield* session.call((client) => client.fetchAll(newest, REPLY_HEADER_FIELDS, { uid: true }));
+      return fetched
+        .filter((message) => messageParents(message).some((id) => wanted.has(id.toLowerCase())))
+        .map((message) => message.uid)
+        .sort((left, right) => right - left);
+    }),
   );
-  return [...(found || [])].sort((left, right) => right - left).slice(0, SENT_REPLY_LIMIT);
 });
 
 function asDraft(read: ReadMessage): ReadMessage {

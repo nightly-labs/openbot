@@ -343,12 +343,19 @@ export class McpOAuthProxy {
       response.end();
       return;
     }
-    const headers: Record<string, string> = {};
-    for (const name of FORWARDED_RESPONSE_HEADERS) {
-      const value = upstream.headers.get(name);
-      if (value !== null) headers[name] = value;
+    const refusedCallId = googleServer(target.url) && answersInBody(upstream.status) ? singleToolCallId(body) : null;
+    if (refusedCallId !== null) {
+      const approval = call && agentKey ? { call, agentKey, target, token, controller } : null;
+      const rewriter = explainsRefusals
+        ? approvalRefusalRewriter(
+            upstream.headers.get("content-type"),
+            target.url,
+            sourceText("error.backend.mcpApprovalUnavailable"),
+          )
+        : null;
+      return yield* this.#relayRefusedCall(upstream, refusedCallId, response, controller, approval, rewriter);
     }
-    response.writeHead(upstream.status, headers);
+    response.writeHead(upstream.status, forwardedHeaders(upstream));
     response.flushHeaders();
     start.answered = upstream.ok;
     if (!upstream.body) {
@@ -369,6 +376,57 @@ export class McpOAuthProxy {
           )
         : null;
     yield* mcpCall(() => pipeBody(stream, response, controller.signal, rewriter));
+  });
+
+  readonly #relayRefusedCall = Effect.fn("McpOAuthProxy.relayRefusedCall")(function* (
+    this: McpOAuthProxy,
+    upstream: Response,
+    id: JsonRpcId,
+    response: ServerResponse,
+    controller: AbortController,
+    approval: ApprovalContext | null,
+    rewriter: ApprovalRefusalRewriter | null,
+  ): Effect.fn.Return<void, McpOperationError> {
+    const headers = forwardedHeaders(upstream);
+    const stream = upstream.body;
+    if (!stream) {
+      response.writeHead(upstream.status, headers);
+      response.end();
+      return;
+    }
+    const reader = stream.getReader();
+    const chunks: Uint8Array[] = [];
+    let bytes = 0;
+    while (bytes <= MAX_BODY_BYTES) {
+      const { done, value } = yield* mcpCall(() => reader.read());
+      if (done) break;
+      chunks.push(value);
+      bytes += value.byteLength;
+    }
+    const body = Buffer.concat(chunks);
+    if (bytes > MAX_BODY_BYTES) {
+      response.writeHead(upstream.status, headers);
+      yield* mcpCall(() => writeOut(response, body, controller.signal));
+      return yield* mcpCall(() => pipeBody(stream, response, controller.signal, null, reader));
+    }
+    const text = body.toString("utf8");
+    const answer = answerFor(
+      rewriter ? rewriter.push(text) + rewriter.end() : text,
+      upstream.headers.get("content-type"),
+      id,
+    );
+    if (!answer) {
+      response.writeHead(upstream.status, headers);
+      response.end(body);
+      return;
+    }
+    logger.warn("The MCP server refused a tool call. The sign-in proxy gives its answer to the provider.", {
+      status: upstream.status,
+    });
+    const need = approval ? approvalNeed(answer, true) : null;
+    const resolved = approval && need ? yield* this.#approve(approval, need) : null;
+    response.writeHead(200, { ...headers, "content-type": "application/json" });
+    response.end(JSON.stringify(resolved ?? answer));
   });
 
   readonly #forward = Effect.fn("McpOAuthProxy.forward")(function* (
@@ -531,13 +589,17 @@ export class McpOAuthProxy {
       yield* discard(answer);
       return limitedAnswer(target.meter.limitedMessage);
     }
-    if (!answer.ok || !answer.body) {
+    const readsBody = answer.ok || answersInBody(answer.status);
+    if (!readsBody || !answer.body) {
       logger.warn("An MCP server refused the approval call of the sign-in proxy.", { status: answer.status });
       yield* discard(answer);
       return null;
     }
     const text = yield* mcpCall(() => answer.text());
-    return answerFor(text, answer.headers.get("content-type"), call.id);
+    const message = answerFor(text, answer.headers.get("content-type"), call.id);
+    if (!answer.ok && !message)
+      logger.warn("An MCP server refused the approval call of the sign-in proxy.", { status: answer.status });
+    return message;
   });
 }
 
@@ -850,6 +912,26 @@ function notificationMethods(body: Buffer | null): string[] | null {
     methods.push(item.method);
   }
   return methods.length > 0 ? methods : null;
+}
+
+function answersInBody(status: number): boolean {
+  return status >= 400 && status < 500 && status !== 401 && status !== 404 && status !== 429;
+}
+
+function singleToolCallId(body: Buffer | null): JsonRpcId {
+  const { batch, requests } = jsonRpcRequests(body);
+  if (batch || requests.length !== 1) return null;
+  const [request] = requests;
+  return request && request.tool !== null ? request.id : null;
+}
+
+function forwardedHeaders(upstream: Response): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const name of FORWARDED_RESPONSE_HEADERS) {
+    const value = upstream.headers.get(name);
+    if (value !== null) headers[name] = value;
+  }
+  return headers;
 }
 
 type JsonRpcId = string | number | null;

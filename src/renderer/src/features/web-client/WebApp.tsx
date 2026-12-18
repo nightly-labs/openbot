@@ -2,6 +2,7 @@ import { agentTemplateIdFromWebAppSearch, WEB_APP_AGENT_TEMPLATE_PARAM } from "@
 import { companySignInErrorKey, WEB_APP_COMPANY_SIGN_IN_ERROR_PARAM } from "@openbot/contracts/company-sign-in";
 import { type EmailLink, emailLinkFromWebAppSearch, withoutEmailLinkParams } from "@openbot/contracts/email-links";
 import { type FirstTouch, readFirstTouch } from "@openbot/contracts/first-touch";
+import { decodeFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { inviteUrlFromWebAppSearch, WEB_APP_INVITE_FIELDS } from "@openbot/contracts/invite-links";
 import { type AppVariant, type CentralAuthState, type CentralAuthUser, isAvatarColor } from "@openbot/contracts/ipc";
 import {
@@ -38,13 +39,16 @@ import {
 } from "../../error-reports";
 import { StaticI18nProvider } from "../../i18n-context";
 import { startupLoadingScene } from "../../startup-animation-preference";
+import { syncTextStyle } from "../../text-style-preference";
 import { ChatChartProvider } from "../conversation/chat-chart";
 import { clearStoredQueueEdit, clearStoredThreadQueueEdit } from "../conversation/composer-draft";
 import { clearStoredComposerDrafts } from "../conversation/composer-draft-storage";
 import { clearStorageUsageCache } from "../files/storage-usage";
 import { AnalyticsConsentRow, ConsentNotice } from "../onboarding/AnalyticsConsent";
 import { createOnboardingTeam, onboardingSessionSeed } from "../onboarding/onboarding-avatars";
+import { keepLoadedSchedules } from "../schedule/schedule-cache";
 import { deleteRemoteWorkspaceFrames } from "../servers/remote-workspace-frame";
+import { keepUsageReports } from "../usage/usage-report-cache";
 import { WindowBackdropBubbles } from "../window/backdrop-bubbles";
 import { keepCachedWorkflows } from "../workflows/workflow-cache";
 import { WebExtensionConnect } from "./WebExtensionConnect";
@@ -299,6 +303,8 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       deleteRemoteWorkspaceFrames(null);
       void deleteSavedAgentPictures(null);
       keepCachedWorkflows(null);
+      keepLoadedSchedules(null);
+      keepUsageReports(null);
       deleteCachedWebHosts(null);
       clearStorageUsageCache();
     }
@@ -420,6 +426,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       name: isString(value.user.name) ? value.user.name : null,
       avatarUrl: isString(value.user.avatarUrl) ? value.user.avatarUrl : null,
       analyticsEnabled: isBoolean(value.user.analyticsEnabled) ? value.user.analyticsEnabled : null,
+      ...decodeFollowUpPreferences(value.user.followUpPreferences),
       chatColor: isAvatarColor(value.user.chatColor) ? value.user.chatColor : null,
     };
   }
@@ -642,6 +649,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
   const languagePreference = createWebLanguagePreference();
   const appearancePreference = createWebAppearancePreference();
   onSettled(() => syncWebChatBackground());
+  onSettled(() => syncTextStyle());
   const [languageWheelOpen, setLanguageWheelOpen] = createSignal(false);
   const [phoneAppShown, setPhoneAppShown] = createSignal(!addressHadLink && phoneAppScreenWanted());
   return (
@@ -729,6 +737,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                         accountName={state.account?.name ?? null}
                         accountAvatarUrl={state.account?.avatarUrl ?? null}
                         accountChatColor={state.account?.chatColor ?? null}
+                        followUpPreferences={state.account?.followUpPreferences ?? null}
                         accountFetch={accountFetch}
                         onSessionCheck={checkSession}
                         accountSessionEnded={() => sessionEnded}

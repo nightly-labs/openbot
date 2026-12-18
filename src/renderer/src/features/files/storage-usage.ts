@@ -75,19 +75,52 @@ interface StorageUsageState {
 
 const USAGE_CACHE_LIMIT = 16;
 const usageCache = new Map<string, StorageUsage>();
+const prefetching = new Set<string>();
+
+export const LIBRARY_FILES_INPUT: GetStorageUsageInput = { scope: "host", filesOnly: true };
+
+function rememberUsage(key: string, usage: StorageUsage | null): void {
+  usageCache.delete(key);
+  if (!usage) return;
+  usageCache.set(key, usage);
+  while (usageCache.size > USAGE_CACHE_LIMIT) {
+    const oldest = usageCache.keys().next().value;
+    if (oldest === undefined) break;
+    usageCache.delete(oldest);
+  }
+}
 
 export function clearStorageUsageCache(): void {
   usageCache.clear();
+  prefetching.clear();
 }
 
 export interface StorageFileHandlers {
   onShowInChat: (file: StoredFileRow) => void;
 }
 
+function sameFiles(shown: StorageUsage | null, next: StorageUsage | null): boolean {
+  if (!shown || !next || shown.scannedAt !== next.scannedAt || shown.files.length !== next.files.length) return false;
+  return shown.files.every((file, index) => file.id === next.files[index]?.id);
+}
+
 function targetKey(target: StorageTarget | null): string | null {
   if (!target) return null;
-  const { scope, agentId, conversationId } = target.input;
-  return JSON.stringify([target.serverId, scope, agentId ?? null, conversationId ?? null]);
+  const { scope, agentId, conversationId, filesOnly } = target.input;
+  return JSON.stringify([target.serverId, scope, agentId ?? null, conversationId ?? null, filesOnly === true]);
+}
+
+export function prefetchStorageUsage(target: StorageTarget, calls: () => FilesPort = filesPort): void {
+  const key = targetKey(target);
+  if (key === null || usageCache.has(key) || prefetching.has(key)) return;
+  prefetching.add(key);
+  calls()
+    .storage.getUsage(target.input, target.serverId)
+    .then((usage) => {
+      if (prefetching.has(key) && !usageCache.has(key)) rememberUsage(key, usage);
+    })
+    .catch(() => undefined)
+    .finally(() => prefetching.delete(key));
 }
 
 export function createStorageUsage(target: () => StorageTarget | null, calls: () => FilesPort = filesPort) {
@@ -120,21 +153,10 @@ export function createStorageUsage(target: () => StorageTarget | null, calls: ()
       const usage = await calls().storage.getUsage(input, current.serverId);
       if (id !== request) return;
       const key = targetKey(current);
-      if (key) {
-        if (usage) {
-          usageCache.delete(key);
-          usageCache.set(key, usage);
-          while (usageCache.size > USAGE_CACHE_LIMIT) {
-            const oldest = usageCache.keys().next().value;
-            if (oldest === undefined) break;
-            usageCache.delete(oldest);
-          }
-        } else {
-          usageCache.delete(key);
-        }
-      }
+      if (key) rememberUsage(key, usage);
+      const unchanged = sameFiles(state.usage, usage);
       setState((draft) => {
-        draft.usage = usage;
+        if (!unchanged) draft.usage = usage;
         draft.loaded = true;
         draft.loading = false;
       });

@@ -29,6 +29,7 @@ import {
   folderTree,
   freeTagHue,
   isDraftsFolder,
+  listedMailboxId,
   movedTo,
   placeSources,
   roleFolder,
@@ -36,7 +37,6 @@ import {
   sameName,
   samePlace,
   senderName,
-  shownMailboxId,
   sortedTags,
 } from "./email-model";
 
@@ -153,12 +153,21 @@ export function createEmailView(
   const tagById = (tagId: string): EmailTag | undefined => overview()?.tags.find((tag) => tag.id === tagId);
   const tagsOf = (item: { tagIds: readonly string[] }) => tags().filter((tag) => item.tagIds.includes(tag.id));
   const account = (accountId: string) => accountById(overview(), accountId);
-  const scope = () => shownMailboxId(overview(), data.accountScope);
+  const scope = () => listedMailboxId(overview(), data);
+  const allInboxes = () => scope() === null && accounts().length > 1;
   const scopeAccount = () => {
     const accountId = scope();
     return accountId === null ? undefined : accountById(overview(), accountId);
   };
-  const inScope = (accountId: string) => scope() === accountId;
+  const scopeAccounts = (): EmailAccount[] => {
+    if (allInboxes()) return accounts();
+    const shown = scopeAccount();
+    return shown ? [shown] : [];
+  };
+  const inScope = (accountId: string) => {
+    const current = scope();
+    return current === null || current === accountId;
+  };
   const folder = (accountId: string, path: string): EmailFolder | undefined =>
     overview()?.folders.find((entry) => entry.accountId === accountId && entry.path === path);
   const folderIndexes = createMemo(() => {
@@ -304,6 +313,12 @@ export function createEmailView(
     });
     if (open && open.accountId !== accountId) model.preview(null);
     model.setAccountScope(accountId);
+  };
+  const showAllInboxes = () => {
+    setState((draft) => {
+      draft.sender = null;
+    });
+    model.showAllInboxes();
   };
   const setFilter = (filter: EmailFilter) =>
     setState((draft) => {
@@ -613,6 +628,8 @@ export function createEmailView(
     account,
     scope,
     scopeAccount,
+    scopeAccounts,
+    allInboxes,
     folder,
     tree,
     childrenOf,
@@ -642,6 +659,7 @@ export function createEmailView(
     toggleTag,
     setPlace,
     setScope,
+    showAllInboxes,
     setFilter,
     setSender,
     setSearching,

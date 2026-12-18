@@ -2,6 +2,7 @@ import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
 import {
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_DELETE_CAPABILITY,
+  CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
   CHANNEL_TASK_RETRY_CAPABILITY,
   type Channel,
@@ -72,6 +73,7 @@ export interface ChannelState {
   canDelete: boolean;
   canCancelTasks: boolean;
   canRetryTasks: boolean;
+  canSetParallelLimit: boolean;
   canSetPicture: boolean;
   canUseContextActions: boolean;
   canUseOnceRoutines: boolean;
@@ -86,6 +88,7 @@ const FLAG_KEYS: readonly (keyof ChannelFlags)[] = [
   "canDelete",
   "canCancelTasks",
   "canRetryTasks",
+  "canSetParallelLimit",
   "canSetPicture",
   "canUseContextActions",
   "canUseOnceRoutines",
@@ -110,6 +113,7 @@ const EMPTY: ChannelState = {
   canDelete: false,
   canCancelTasks: false,
   canRetryTasks: false,
+  canSetParallelLimit: false,
   canSetPicture: false,
   canUseContextActions: false,
   canUseOnceRoutines: false,
@@ -267,6 +271,7 @@ export class MobileChannelStore {
       canDelete: capabilities.includes(CHANNEL_DELETE_CAPABILITY),
       canCancelTasks: capabilities.includes(CHANNEL_TASK_CANCEL_CAPABILITY),
       canRetryTasks: capabilities.includes(CHANNEL_TASK_RETRY_CAPABILITY),
+      canSetParallelLimit: capabilities.includes(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
       canSetPicture: capabilities.includes(CHANNEL_PICTURE_CAPABILITY),
       canUseContextActions: capabilities.includes(CHAT_HISTORY_CAPABILITY),
       canUseOnceRoutines: capabilities.includes(ROUTINES_ONCE_CAPABILITY),
@@ -283,6 +288,7 @@ export class MobileChannelStore {
       canDelete: capabilities.includes(CHANNEL_DELETE_CAPABILITY),
       canCancelTasks: capabilities.includes(CHANNEL_TASK_CANCEL_CAPABILITY),
       canRetryTasks: capabilities.includes(CHANNEL_TASK_RETRY_CAPABILITY),
+      canSetParallelLimit: capabilities.includes(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
       canSetPicture: capabilities.includes(CHANNEL_PICTURE_CAPABILITY),
       canUseContextActions: capabilities.includes(CHAT_HISTORY_CAPABILITY),
       canUseOnceRoutines: capabilities.includes(ROUTINES_ONCE_CAPABILITY),

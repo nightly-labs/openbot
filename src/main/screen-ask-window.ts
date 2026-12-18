@@ -1,27 +1,23 @@
-import { createHash } from "node:crypto";
-import { closeSync, constants, openSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import {
   type ChatWindowTarget,
+  type GlobalShortcutKey,
+  type GlobalShortcutStatus,
   IPC_ENDPOINTS,
   type ScreenAskChat,
   type ScreenAskDraft,
   type ScreenAskImage,
   type ScreenAskReplies,
-  type ScreenAskShortcut,
   type ScreenAskSnapshot,
-  type ScreenAskStatus,
   type ScreenAskTarget,
   type ScreenAskWorkspace,
-  screenAskKey,
   screenAskPanel,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect } from "effect";
-import type { BrowserWindow, Display, GlobalShortcut, Rectangle, Screen } from "electron";
+import type { BrowserWindow, Display, Rectangle, Screen } from "electron";
 import type { ScreenCaptureFailed } from "../backend/agent/screen-capture";
+import { DesktopShortcut, type DesktopShortcutOptions } from "./desktop-shortcut";
 import { forceActivateX11Window } from "./linux-x11-activation";
 import { sendToRenderer } from "./renderer-ipc";
 
@@ -29,13 +25,11 @@ const logger = createOpenBotLogger("screen-ask");
 const STARTUP_LIMIT_MS = 15_000;
 const STANDBY_DELAY_MS = 1_500;
 const DRAFT_LIFETIME_MS = 60_000;
-const DARWIN_O_EXLOCK = 0x20;
 
-interface ScreenAskOptions {
+interface ScreenAskOptions extends DesktopShortcutOptions {
   available: boolean;
+  onShortcutRecording: (recording: boolean) => void;
   screen: Pick<Screen, "getDisplayNearestPoint" | "getCursorScreenPoint">;
-  shortcuts: Pick<GlobalShortcut, "register" | "unregister">;
-  heldByAnotherApp: (shortcut: ScreenAskShortcut) => boolean;
   captureDisplay: (displayId: string) => Effect.Effect<ScreenAskImage, ScreenCaptureFailed>;
   getMainWindow: () => BrowserWindow | null;
   presentMainWindow: (window: BrowserWindow) => void;
@@ -75,30 +69,6 @@ function relativeWorkArea({ bounds, workArea }: Display): Rectangle {
   return { ...workArea, x: Math.max(0, workArea.x - bounds.x), y: Math.max(0, workArea.y - bounds.y) };
 }
 
-function acceleratorFor(shortcut: ScreenAskShortcut): string {
-  const keys = [];
-  if (shortcut.ctrl) keys.push("Control");
-  if (shortcut.alt) keys.push("Alt");
-  if (shortcut.shift) keys.push("Shift");
-  if (shortcut.meta) keys.push(process.platform === "darwin" ? "Command" : "Super");
-  keys.push(screenAskKey(shortcut.code));
-  return keys.join("+");
-}
-
-interface RegisteredShortcut {
-  accelerator: string;
-  lock: number | null;
-}
-
-function reserveMacShortcut(accelerator: string): number {
-  const identifier = createHash("sha256").update(accelerator).digest("hex");
-  return openSync(
-    join(tmpdir(), `openbot-screen-${identifier}.lock`),
-    constants.O_RDONLY | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK | DARWIN_O_EXLOCK,
-    0o600,
-  );
-}
-
 function failureReason(reason: string): "permission" | "denied" | "capture" {
   if (reason === sourceText("error.agent.screenCapturePermissionMissing")) return "permission";
   return reason === sourceText("error.agent.screenCaptureDenied") ? "denied" : "capture";
@@ -110,16 +80,20 @@ export class ScreenAskWindowController {
   #selection: SelectionWindow | null = null;
   #draft: ScreenAskDraft | null = null;
   #expiry: ReturnType<typeof setTimeout> | undefined;
-  #registered: RegisteredShortcut | null = null;
+  readonly #shortcut: DesktopShortcut;
   #standby: ReturnType<typeof setTimeout> | undefined;
   #used = false;
   #standbyFailed = false;
-  readonly #shortcutListeners = new Set<() => void>();
   #destroyed = false;
   readonly #followed = new WeakSet<BrowserWindow>();
 
   constructor(options: ScreenAskOptions) {
     this.#options = options;
+    this.#shortcut = new DesktopShortcut(options, () => {
+      if (this.#selection?.sending) return;
+      if (this.#selection?.opened && !this.#selection.target) this.close();
+      else this.open();
+    });
   }
 
   get rendererId(): number | undefined {
@@ -132,19 +106,18 @@ export class ScreenAskWindowController {
   }
 
   get accelerator(): string | null {
-    return this.#registered?.accelerator ?? null;
+    return this.#shortcut.accelerator;
   }
 
   onShortcutChange(listener: () => void): () => void {
-    this.#shortcutListeners.add(listener);
-    return () => this.#shortcutListeners.delete(listener);
+    return this.#shortcut.onChange(listener);
   }
 
   get available(): boolean {
     return this.#options.available && !this.#destroyed;
   }
 
-  configure(workspace: ScreenAskWorkspace | null): ScreenAskStatus {
+  configure(workspace: ScreenAskWorkspace | null): GlobalShortcutStatus {
     if (!this.available) return "unavailable";
     if (
       this.#draft &&
@@ -176,48 +149,20 @@ export class ScreenAskWindowController {
     if (this.#selection?.shortcutPreview === "recording") {
       if (workspace?.shortcut) return "off";
       this.#selection.shortcutPreview = null;
+      this.#options.onShortcutRecording(false);
     }
-    const status = this.#registerShortcut(workspace?.shortcut ?? null);
+    const status = this.#shortcut.configure(workspace?.shortcut ?? null);
     this.#scheduleStandby();
     return status;
   }
 
-  previewShortcut(shortcut: ScreenAskShortcut | null): ScreenAskStatus {
+  previewShortcut(shortcut: GlobalShortcutKey | null): GlobalShortcutStatus {
     const entry = this.#selection;
     if (!this.available || !entry || entry.snapshot || entry.target || entry.sending || !this.#workspace?.shortcut)
       return "unavailable";
+    this.#options.onShortcutRecording(shortcut === null);
     entry.shortcutPreview = shortcut ? "active" : "recording";
-    return this.#registerShortcut(shortcut);
-  }
-
-  #registerShortcut(shortcut: ScreenAskShortcut | null): ScreenAskStatus {
-    if (!shortcut) {
-      this.#replaceShortcut(null);
-      return "off";
-    }
-    const accelerator = acceleratorFor(shortcut);
-    if (accelerator === this.accelerator) return "on";
-    let lock: number | null = null;
-    let registered = false;
-    try {
-      if (process.platform === "darwin") lock = reserveMacShortcut(accelerator);
-      if (this.#options.heldByAnotherApp(shortcut)) return "taken";
-      registered = this.#options.shortcuts.register(accelerator, () => {
-        if (this.#selection?.sending) return;
-        if (this.#selection?.opened && !this.#selection.target) this.close();
-        else this.open();
-      });
-      if (!registered) return "taken";
-    } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "EAGAIN")) {
-        logger.warn("Could not register the screen selection shortcut.");
-      }
-      return "taken";
-    } finally {
-      if (!registered && lock !== null) closeSync(lock);
-    }
-    this.#replaceShortcut({ accelerator, lock });
-    return "on";
+    return this.#shortcut.configure(shortcut);
   }
 
   open(target?: ChatWindowTarget): void {
@@ -325,7 +270,7 @@ export class ScreenAskWindowController {
       !this.#standbyFailed &&
       !this.#selection &&
       this.#workspace !== null &&
-      (this.#used || this.#registered !== null)
+      (this.#used || this.#shortcut.accelerator !== null)
     );
   }
 
@@ -499,9 +444,10 @@ export class ScreenAskWindowController {
     this.#selection = null;
     clearTimeout(entry?.deadline);
     entry?.abort.abort();
+    if (entry?.shortcutPreview === "recording") this.#options.onShortcutRecording(false);
     if (entry?.shortcutPreview && this.available) {
-      const restored = this.#registerShortcut(this.#workspace?.shortcut ?? null);
-      if (restored === "taken") this.#replaceShortcut(null);
+      const restored = this.#shortcut.configure(this.#workspace?.shortcut ?? null);
+      if (restored === "taken") this.#shortcut.configure(null);
     }
     if (entry?.snapshot) {
       Deferred.doneUnsafe(entry.snapshot, Effect.fail(new Error(sourceText("error.backend.windowUnavailable"))));
@@ -517,23 +463,11 @@ export class ScreenAskWindowController {
     if (window && !window.isDestroyed()) window.destroy();
   }
 
-  #replaceShortcut(next: RegisteredShortcut | null): void {
-    const previous = this.#registered;
-    if (next === previous) return;
-    if (previous) {
-      this.#options.shortcuts.unregister(previous.accelerator);
-      if (previous.lock !== null) closeSync(previous.lock);
-    }
-    this.#registered = next;
-    for (const listener of this.#shortcutListeners) listener();
-  }
-
   destroy(): void {
     this.#destroyed = true;
     this.#cancelStandby();
     this.#workspace = null;
-    this.#replaceShortcut(null);
-    this.#shortcutListeners.clear();
+    this.#shortcut.destroy();
     this.close();
   }
 }

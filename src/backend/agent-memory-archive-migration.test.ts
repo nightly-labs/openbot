@@ -8,7 +8,7 @@ afterEach(() => {
   for (const db of databases.splice(0)) db.close();
 });
 
-const SOURCES = Array.from({ length: 74 }, (_, index) => index + 8);
+const SOURCES = Array.from({ length: 77 }, (_, index) => index + 8);
 
 function databaseAt(version: number): DatabaseSync {
   const db = new DatabaseSync(":memory:");
@@ -73,7 +73,7 @@ function columns(db: DatabaseSync): string[] {
 }
 
 function expectHealthy(db: DatabaseSync): void {
-  expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 82 });
+  expect(db.prepare("SELECT MAX(version) AS version FROM schema_migrations").get()).toEqual({ version: 85 });
   expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
   expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   expect(db.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
@@ -84,7 +84,7 @@ describe("agent memory archive migration", () => {
     it(`keeps every row from released schema ${source}, and each memory stays active`, () => {
       const db = databaseAt(source);
       seed(db);
-      if (source < 81) migrateUpTo(db, 81);
+      if (source < 84) migrateUpTo(db, 84);
       const before = contents(db);
       migrateOpenBotDatabase(db);
       expect(contents(db)).toEqual(withActiveMemories(before));
@@ -102,16 +102,16 @@ describe("agent memory archive migration", () => {
   }
 
   it("rolls back both columns and the marker after a late failure, then retries", () => {
-    const db = databaseAt(81);
+    const db = databaseAt(84);
     seed(db);
     const before = contents(db);
     const columnsBefore = columns(db);
-    db.exec(`CREATE TEMP TRIGGER fail_marker BEFORE INSERT ON schema_migrations WHEN new.version=82
+    db.exec(`CREATE TEMP TRIGGER fail_marker BEFORE INSERT ON schema_migrations WHEN new.version=85
       BEGIN SELECT RAISE(ABORT, 'late failure'); END;`);
-    expect(() => migrateOpenBotDatabase(db)).toThrow("migration to version 82 failed");
+    expect(() => migrateOpenBotDatabase(db)).toThrow("migration to version 85 failed");
     expect(contents(db)).toEqual(before);
     expect(columns(db)).toEqual(columnsBefore);
-    expect(db.prepare("SELECT version FROM schema_migrations WHERE version=82").all()).toEqual([]);
+    expect(db.prepare("SELECT version FROM schema_migrations WHERE version=85").all()).toEqual([]);
     expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
     db.exec("DROP TRIGGER fail_marker");
     migrateOpenBotDatabase(db);
@@ -120,7 +120,7 @@ describe("agent memory archive migration", () => {
   });
 
   it("keeps a column and its value that a development build added before the marker", () => {
-    const db = databaseAt(81);
+    const db = databaseAt(84);
     seed(db);
     db.exec("ALTER TABLE projection_agent_memories ADD COLUMN archived_at TEXT");
     db.exec("UPDATE projection_agent_memories SET archived_at='2026-12-01T00:00:00.000Z' WHERE memory_id='memory-2'");
@@ -139,30 +139,30 @@ describe("agent memory archive migration", () => {
   });
 
   it("rejects newer and incomplete migration histories before it adds the columns", () => {
-    const db = databaseAt(81);
+    const db = databaseAt(84);
     seed(db);
     const before = contents(db);
     const columnsBefore = columns(db);
-    db.exec("INSERT INTO schema_migrations VALUES(83,'now')");
+    db.exec("INSERT INTO schema_migrations VALUES(86,'now')");
     expect(() => migrateOpenBotDatabase(db)).toThrow("newer than this application supports");
-    db.exec("DELETE FROM schema_migrations WHERE version=83; DELETE FROM schema_migrations WHERE version=60");
+    db.exec("DELETE FROM schema_migrations WHERE version=86; DELETE FROM schema_migrations WHERE version=60");
     expect(() => migrateOpenBotDatabase(db)).toThrow("missing version 60");
     expect(contents(db)).toEqual(before);
     expect(columns(db)).toEqual(columnsBefore);
   });
 
-  it("refuses to open a version 82 database in an older application", () => {
-    const db = databaseAt(81);
+  it("refuses to open a version 85 database in an older application", () => {
+    const db = databaseAt(84);
     seed(db);
     migrateOpenBotDatabase(db);
     const after = contents(db);
-    db.exec("INSERT INTO schema_migrations VALUES(83,'now')");
+    db.exec("INSERT INTO schema_migrations VALUES(86,'now')");
     expect(() => migrateOpenBotDatabase(db)).toThrow("newer than this application supports");
     expect(contents(db)).toEqual(after);
   });
 
   it("gives a new database the same columns as an upgraded one", () => {
-    const upgraded = databaseAt(81);
+    const upgraded = databaseAt(84);
     migrateOpenBotDatabase(upgraded);
     const created = new DatabaseSync(":memory:");
     databases.push(created);

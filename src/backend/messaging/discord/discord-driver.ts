@@ -143,6 +143,17 @@ class DiscordAdapter implements MessagingAdapter {
     return messageId;
   });
 
+  readonly remove = Effect.fnUntraced(function* (
+    this: DiscordAdapter,
+    target: MessageTarget,
+    messageId: string,
+  ): Effect.fn.Return<void, MessagingAdapterError> {
+    yield* this.#call(
+      { op: "deleteMessage", guildId: this.#guildId, channelId: target.platformChannelId, messageId },
+      ignoreAnswer,
+    );
+  });
+
   readonly postPrivate = Effect.fnUntraced(function* (
     this: DiscordAdapter,
     _target: MessageTarget,
@@ -201,15 +212,7 @@ class DiscordAdapter implements MessagingAdapter {
       firstId = replaceMessageId;
       const updated = yield* Effect.result(this.edit(target, replaceMessageId, { text: first }));
       if (Result.isFailure(updated)) {
-        yield* this.#call(
-          {
-            op: "deleteMessage",
-            guildId: this.#guildId,
-            channelId: target.platformChannelId,
-            messageId: replaceMessageId,
-          },
-          ignoreAnswer,
-        ).pipe(Effect.catch(() => Effect.void));
+        yield* this.remove(target, replaceMessageId).pipe(Effect.catch(() => Effect.void));
         firstId = yield* this.post(target, { text: first });
       }
     } else firstId = yield* this.post(target, { text: first });

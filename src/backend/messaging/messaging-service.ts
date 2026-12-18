@@ -2775,6 +2775,10 @@ function unconfirmedPostFilesNote(files: MessagingAnswerFile[], skipped: string[
 
 const WHATSAPP_LOCAL_REFUSALS = new Map([
   [
+    "place_unknown",
+    "OpenBot sent nothing: this place is not a WhatsApp chat id or phone number. Get the place ids with openbot.messaging_list_places. To answer the conversation that you answer now, give the answer in your normal reply. Do not tell the user to allow a chat because of this error.",
+  ],
+  [
     "place_not_allowed",
     "OpenBot sent nothing: the user did not allow this WhatsApp chat. Tell the user to open Marketplace, then Apps, then WhatsApp, and to use Add contact or Add group for this chat. Then the post can go to it.",
   ],

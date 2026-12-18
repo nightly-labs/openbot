@@ -103,8 +103,9 @@ Agent and channel rows on Home use `ChatRowHeading` (`features/agents/components
 - A pinned avatar is 70 pt (`PINNED_AVATAR_SIZE`) with the name below it and no title.
 - A section title has 30 pt above it and none below it, so it stays with its own rows. The first
   section title has no space above it.
-- The unread badge does not grow above the size of a 54 pt avatar. Its edge is 1 pt inside the
-  avatar edge, and the gap ring around it is 3 pt.
+- The unread badge stops growing when the avatar reaches 54 pt. On Home, the purple area is
+  21 pt high and aligns with the avatar edge. A 2 pt ring separates it from the avatar.
+  Smaller avatars keep at least 1 pt of space between the badge and the avatar.
 - On a pinned avatar, the ring around a badge or the unread dot is a hole cut out of the avatar
   (`AvatarCutout`), so the backdrop shows through it. A row paints the ring with the row color,
   because a row is opaque.

@@ -15,6 +15,7 @@ import {
 import { guardedListDecoder } from "@openbot/contracts/ipc-decoding";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
+import { FOLLOW_UPS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { SERVER_SAFE_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/server-safe-mode-v1";
 import { SYNC_CAPABILITY } from "@openbot/contracts/team-protocol/sync-v1";
@@ -104,6 +105,8 @@ export type WebHostNotice = Extract<
       | "agent-input-resolved"
       | "browser-takeover-resolved"
       | "runtime-snapshot"
+      | "follow-ups-changed"
+      | "agent-access-changed"
       | "usage-limit-reached";
   }
 >;
@@ -114,6 +117,8 @@ function isWebHostNotice(event: AgentEvent | TeamRealtimeEvent): event is WebHos
     event.type === "agent-input-resolved" ||
     event.type === "browser-takeover-resolved" ||
     event.type === "runtime-snapshot" ||
+    event.type === "follow-ups-changed" ||
+    event.type === "agent-access-changed" ||
     event.type === "usage-limit-reached"
   );
 }
@@ -134,6 +139,7 @@ export interface WebHostConnections {
   hostPresence(hostId: string, online: boolean): void;
   hostPresenceCleared(hostId: string): void;
   agentNotificationLevels(hostId: string): Promise<AgentNotificationLevelsSnapshot>;
+  followUpRequest(hostId: string): TeamApiRequest | undefined;
   notificationSettings(hostId: string): Promise<WebHostNotificationSettings>;
   agentPicture(hostId: string, agentId: string, source: string): Promise<string>;
   setAgentNotificationLevel(
@@ -620,6 +626,12 @@ export function createWebHostConnections(options: {
       const { entry, request } = hostRequest(hostId);
       if (!entry.capabilities?.includes(AGENT_NOTIFICATION_LEVELS_CAPABILITY)) return { server: null, agents: [] };
       return runTeamEffect(listAgentNotificationLevels(request).pipe(Effect.mapError((error) => error.cause)));
+    },
+    followUpRequest(hostId) {
+      const entry = entries.get(hostId);
+      return entry?.peer && entry.capabilities?.includes(FOLLOW_UPS_CAPABILITY)
+        ? hostRequest(hostId).request
+        : undefined;
     },
     async notificationSettings(hostId) {
       const { entry, request } = hostRequest(hostId);

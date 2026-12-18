@@ -1,4 +1,5 @@
 import type { AgentTask } from "@openbot/contracts/ipc";
+import { isAgentTaskListed } from "@openbot/team-client/agent-tasks";
 import { TOAST_DURATION, toast } from "@openbot/ui";
 import { DRAFT_THREAD_ID, MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { currentText } from "@openbot/ui/text";
@@ -38,21 +39,29 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
   const [hidden, setHidden] = createSignal<ReadonlySet<string>>(new Set());
   const [reopening, setReopening] = createSignal<ReadonlyMap<string, string>>(new Map());
   const seen = new Set<string>();
+  const viewedArchives = new Map<string, string>();
   const [messageFocus, setMessageFocus] = createSignal<ThreadMessageFocus | null>(null);
   const sessionStart = new Date().toISOString();
 
   const storedTabs = (agentId: string): AgentThreadTabs => tabsByServer()[serverId()]?.[agentId] ?? NO_TABS;
   const task = (agentId: string, id: string): AgentTask | undefined =>
     tasks.snapshot(agentId)?.tasks.find((entry) => entry.id === id);
+  const canShowTab = (entry: AgentTask) => isAgentTaskListed(entry) || seen.has(entry.id);
+  const archived = (entry: AgentTask | undefined) =>
+    entry?.state === "closed" && viewedArchives.get(entry.id) !== entry.closedAt;
+  const resting = (agentId: string, id: string): boolean => archived(task(agentId, id)) && !hidden().has(id);
   const shown = (agentId: string, id: string): boolean => {
     const entry = task(agentId, id);
-    return entry !== undefined && entry.state !== "closed" && !hidden().has(id);
+    return entry !== undefined && !archived(entry) && !hidden().has(id) && canShowTab(entry);
   };
-  const resting = (agentId: string, id: string): boolean => task(agentId, id)?.state === "closed" && !hidden().has(id);
   const openIds = (agentId: string): string[] => storedTabs(agentId).open.filter((id) => shown(agentId, id));
   const sideIds = (agentId: string): string[] => storedTabs(agentId).side.filter((id) => shown(agentId, id));
   const kept = (agentId: string, ids: readonly string[]): string[] =>
-    ids.filter((id) => !hidden().has(id) && (!tasks.snapshot(agentId) || task(agentId, id) !== undefined));
+    ids.filter((id) => {
+      if (hidden().has(id)) return false;
+      const entry = task(agentId, id);
+      return entry ? canShowTab(entry) : !tasks.snapshot(agentId);
+    });
   const keptIds = (agentId: string): string[] => kept(agentId, storedTabs(agentId).open);
   const keptSideIds = (agentId: string): string[] => kept(agentId, storedTabs(agentId).side);
   const hasDraft = (agentId: string) => drafts().has(agentId);
@@ -129,17 +138,21 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
       writeTabs(agentId, { open: keptIds(agentId), active: id === MAIN_THREAD_ID ? null : id });
       return;
     }
+    seen.add(id);
     const ids = keptIds(agentId);
     writeTabs(agentId, { open: ids.includes(id) ? ids : [...ids, id], active: id });
   }
 
-  async function openConversation(agentId: string, threadId: string): Promise<void> {
-    const find = () => tasks.snapshot(agentId)?.tasks.find((entry) => entry.threadId === threadId);
-    if (!find() && tasks.available()) await tasks.loadTasks(agentId);
-    if (!scopeIsCurrent()) return;
-    const entry = find();
-    if (!entry) open(agentId, MAIN_THREAD_ID);
-    else if (entry.state !== "closed") open(agentId, entry.id);
+  async function openArchived(agentId: string, id: string, selected: () => boolean): Promise<boolean> {
+    const entry = await tasks.findThread(agentId, (task) => task.id === id);
+    if (!scopeIsCurrent() || !selected()) return false;
+    if (!entry || hidden().has(id)) {
+      toast.error(currentText().t("conversation.threads.error.read"));
+      return false;
+    }
+    if (entry.closedAt) viewedArchives.set(entry.id, entry.closedAt);
+    open(agentId, id);
+    return true;
   }
 
   function startNew(agentId: string): void {
@@ -193,6 +206,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
 
   function toSide(agentId: string, id: string): void {
     if (id === MAIN_THREAD_ID || id === DRAFT_THREAD_ID) return;
+    seen.add(id);
     const active = activeId(agentId);
     writeTabs(agentId, {
       open: keptIds(agentId).filter((entry) => entry !== id),
@@ -251,6 +265,65 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
   async function restore(agentId: string, id: string): Promise<void> {
     if (task(agentId, id)?.state === "closed" && !(await reopenThread(agentId, id))) return;
     if (scopeIsCurrent()) open(agentId, id);
+  }
+
+  const [routineTarget, setRoutineTarget] = createSignal<{
+    taskId: string;
+    agentId: string;
+    runId: string;
+    timestamp: string;
+  } | null>(null);
+  let oldestRequested: string | undefined;
+  createEffect(
+    () => {
+      const target = routineTarget();
+      if (!target) return;
+      const { taskId, agentId, runId, timestamp } = target;
+      if (activeAgentId() !== agentId || activeId(agentId) !== taskId) return null;
+      const messages = tasks.conversation(taskId)?.messages;
+      if (!messages) return;
+      const request = messages.find((message) => message.routine?.runId === runId);
+      if (request) return { taskId, messageId: request.id };
+      const first = messages[0];
+      if (!first || first.createdAt < timestamp) return null;
+      const older = tasks.olderMessages(taskId);
+      if (older && !older.loading) return { agentId, taskId, before: first.id };
+      return;
+    },
+    (next) => {
+      if (next === undefined) return;
+      if (next?.before && oldestRequested !== next.before) {
+        oldestRequested = next.before;
+        void tasks.loadOlderMessages(next.agentId, next.taskId);
+        return;
+      }
+      if (next?.messageId)
+        setMessageFocus((last) => ({ taskId: next.taskId, messageId: next.messageId, nonce: (last?.nonce ?? 0) + 1 }));
+      setRoutineTarget(null);
+    },
+  );
+
+  async function openRoutine(
+    entry: AgentTask,
+    canChat: boolean,
+    messageId?: string,
+    run?: { runId: string; timestamp: string },
+  ): Promise<void> {
+    setRoutineTarget(null);
+    if (entry.closedAt && !canChat) {
+      viewedArchives.set(entry.id, entry.closedAt);
+      if (messageId) setMessageFocus({ taskId: entry.id, messageId, nonce: (messageFocus()?.nonce ?? 0) + 1 });
+      open(entry.agentId, entry.id);
+    } else if (messageId) await openAt(entry.agentId, entry.id, messageId);
+    else await restore(entry.agentId, entry.id);
+    if (!messageId && scopeIsCurrent() && tasks.newerMessages(entry.id)) {
+      const first = tasks.conversation(entry.id)?.messages[0];
+      if (!run || !first || first.createdAt < run.timestamp) await tasks.loadLatest(entry.agentId, entry.id);
+    }
+    if (!messageId && run && scopeIsCurrent()) {
+      oldestRequested = undefined;
+      setRoutineTarget({ agentId: entry.agentId, taskId: entry.id, runId: run.runId, timestamp: run.timestamp });
+    }
   }
 
   async function rename(agentId: string, id: string, title: string): Promise<void> {
@@ -461,9 +534,11 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     () => {
       const agentId = activeAgentId();
       if (!agentId) return null;
-      const ids = [activeId(agentId), ...sideIds(agentId)].filter(
-        (id) => id !== MAIN_THREAD_ID && id !== DRAFT_THREAD_ID && !tasks.conversation(id),
-      );
+      const ids = [activeId(agentId), ...sideIds(agentId)].filter((id) => {
+        if (id === MAIN_THREAD_ID || id === DRAFT_THREAD_ID) return false;
+        const entry = task(agentId, id);
+        return !tasks.conversation(id) || (entry && !isAgentTaskListed(entry));
+      });
       return ids.length === 0 ? null : [agentId, ...ids].join("\n");
     },
     (key) => {
@@ -486,7 +561,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
       for (const entry of snapshot.tasks) {
         if (entry.createdAt > newest) newest = entry.createdAt;
         const unseen = entry.createdAt >= sessionStart || (stored !== undefined && entry.createdAt > stored);
-        if (unseen && entry.state !== "closed" && !seen.has(entry.id)) added.push(entry.id);
+        if (unseen && !entry.routineId && entry.state !== "closed" && !seen.has(entry.id)) added.push(entry.id);
       }
       return added.length === 0 && newest === stored ? null : { server, agentId, newest, added };
     },
@@ -544,7 +619,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     mainThreadSelected,
     hidden,
     open,
-    openConversation,
+    openArchived,
     startNew,
     close,
     closeOthers,
@@ -557,6 +632,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     moveSide,
     archive,
     restore,
+    openRoutine,
     rename,
     remove,
     send,

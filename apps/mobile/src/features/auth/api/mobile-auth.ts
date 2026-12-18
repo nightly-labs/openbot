@@ -1,5 +1,6 @@
 import { type AvatarMimeType, isValidAvatarImage } from "@openbot/contracts/avatar-images";
 import { companySignInErrorKey, MOBILE_COMPANY_SIGN_IN_RETURN } from "@openbot/contracts/company-sign-in";
+import { decodeFollowUpPreferences, type FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { AVATAR_IMAGE_LIMITS } from "@openbot/contracts/input-limits";
 import { OPENBOT_CONTROL_PLANE_ORIGIN } from "@openbot/contracts/invite-links";
 import { type AvatarColor, type CentralAuthUser, isAvatarColor } from "@openbot/contracts/ipc";
@@ -482,6 +483,7 @@ type MobileProfileFieldChange = { name: string } | { avatar: { bytes: Uint8Array
 export type MobileProfileChange =
   | MobileProfileFieldChange
   | { analyticsEnabled: boolean; ageMs: number }
+  | { followUpPreferences: FollowUpPreferences }
   | { chatColor: AvatarColor | null };
 
 export function updateMobileProfile(
@@ -493,9 +495,11 @@ export function updateMobileProfile(
     const updated =
       "analyticsEnabled" in change
         ? await writeMobileAnalytics(session, change.analyticsEnabled, change.ageMs)
-        : "chatColor" in change
-          ? await writeMobileChatColor(session, change.chatColor)
-          : await writeMobileProfile(session, change);
+        : "followUpPreferences" in change
+          ? await writeMobileFollowUpPreferences(session, change.followUpPreferences)
+          : "chatColor" in change
+            ? await writeMobileChatColor(session, change.chatColor)
+            : await writeMobileProfile(session, change);
     onUpdated?.(updated);
     return updated;
   });
@@ -516,6 +520,27 @@ async function writeMobileAnalytics(session: MobileSession, enabled: boolean, ag
     if (response.status === 429) throw new Error(currentText().t("mobile.auth.error.tooManyChanges"));
     throw new Error(currentText().t("mobile.auth.error.profileSaveFailed"));
   }
+  return saveUpdatedUser(session, body);
+}
+
+async function writeMobileFollowUpPreferences(
+  session: MobileSession,
+  preferences: FollowUpPreferences,
+): Promise<MobileSession> {
+  const { response, body } = await withMobileAuthRequestTimeout(async (signal) => {
+    const request = await fetchMobileAccount(session, "/v1/me/follow-ups", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ preferences }),
+      signal,
+    });
+    return { response: request, body: await readResponseBody(request, signal) };
+  });
+  await checkMobileAuthorization(response, session);
+  if (!response.ok)
+    throw new Error(
+      currentText().t(response.status === 409 ? "error.agent.followUpsStale" : "error.agent.followUpsChange"),
+    );
   return saveUpdatedUser(session, body);
 }
 
@@ -880,6 +905,7 @@ function decodeUser(value: unknown): CentralAuthUser {
     name: value.name,
     avatarUrl: value.avatarUrl,
     analyticsEnabled,
+    ...decodeFollowUpPreferences(value.followUpPreferences),
     chatColor,
   };
 }
@@ -891,7 +917,8 @@ function sameUser(left: CentralAuthUser, right: CentralAuthUser): boolean {
     left.name === right.name &&
     left.avatarUrl === right.avatarUrl &&
     (left.analyticsEnabled ?? null) === (right.analyticsEnabled ?? null) &&
-    (left.chatColor ?? null) === (right.chatColor ?? null)
+    (left.chatColor ?? null) === (right.chatColor ?? null) &&
+    left.followUpPreferences?.revision === right.followUpPreferences?.revision
   );
 }
 

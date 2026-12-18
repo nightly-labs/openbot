@@ -154,6 +154,7 @@ const Channel = Schema.Struct({
   lead: Schema.NullOr(Key),
   isolated: Schema.optionalKey(Schema.Boolean),
   browser: Schema.optionalKey(Schema.Unknown),
+  parallelLimit: Schema.optionalKey(Schema.Unknown),
   icon: Schema.optionalKey(Schema.Unknown),
   image: Schema.NullOr(text(512)),
   archived: Schema.Boolean,

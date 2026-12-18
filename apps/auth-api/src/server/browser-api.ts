@@ -78,6 +78,7 @@ export interface BrowserApiServices {
     | "readAnalytics"
     | "recordAnalyticsRegion"
     | "updateChatColor"
+    | "updateFollowUpPreferences"
     | "updateName"
     | "updateAvatar"
     | "listAccountSessions"
@@ -521,6 +522,8 @@ const handleAccount = Effect.fn("BrowserApi.handleAccount")(function* (
       return yield* new AuthServiceError(400, "invalid_analytics_preference", "The analytics setting is not valid.");
     return json(yield* services.auth.updateAnalytics(token, answer));
   }
+  if (path === "v1/me/follow-ups" && request.method === "PUT")
+    return json(yield* services.auth.updateFollowUpPreferences(user, yield* readJsonObject(request)));
   if (path === "v1/me/chat-color" && request.method === "PUT") {
     const chatColor = readChatColor(yield* readJsonObject(request));
     if (chatColor === undefined)
@@ -618,6 +621,7 @@ const handleBilling = Effect.fn("BrowserApi.handleBilling")(function* (
   if (!path.startsWith("v1/me/license/") || request.method !== "POST") return null;
   if (!billing) return failure(503, "billing_unavailable", "Billing is not available.");
   const body = yield* readJsonObject(request);
+  if (path === "v1/me/license/reminder") return json(yield* billing.license.claimReminder(user.id, body));
   if (path === "v1/me/license/checkout") {
     const input = parseLicenseCheckoutRequest(body);
     if (!input) return failure(400, "invalid_billing_request", "The billing request is invalid.");

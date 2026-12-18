@@ -94,6 +94,9 @@ export const messages = {
     "在語音對話和聽寫中，你對手機語音識別說的語言。「自動」會使用你打字所用鍵盤的語言，其次是手機設定中第一個受支援的語言。",
   "mobile.settings.dictation.serviceFooter": "在語音對話和聽寫中你說的語言。選擇「自動」時，語音服務會自己識別語言。",
   "mobile.settings.dictation.automatic": "自動識別",
+  "mobile.settings.dictation.otherEngineInUse":
+    "目前使用 {model} 進行語音識別。它不使用語音輸入語言。要用這種語言進行語音輸入，請使用手機語音識別。",
+  "mobile.settings.dictation.usePhoneRecognizer": "使用手機語音識別",
   "mobile.settings.appearance.title": "顯示外觀",
   "mobile.settings.appearance.footer": "「跟隨系統」使用你裝置的外觀設定。",
   "mobile.settings.appearance.saveFailed": "無法儲存外觀設定。請重試。",
@@ -176,6 +179,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "顯示智慧體的思考",
   "mobile.settings.appearance.showSubagents": "顯示子智慧體",
   "mobile.settings.appearance.showMemoryChanges": "顯示已儲存的記憶",
+  "mobile.settings.appearance.showAcpNotes": "顯示 ACP 智慧體的筆記",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "將 Gemini、Grok 和其他 ACP 智慧體在步驟之間寫的筆記顯示為聊天訊息。部分筆記包含智慧體的思考。",
   "mobile.settings.appearance.fullVisuals": "完整顯示視覺化預覽",
   "mobile.settings.appearance.fullVisualsFooter":
     "智慧體的視覺化內容在聊天中按完整高度顯示。關閉時，較高的內容會被截斷，輕點即可檢視全部。",

@@ -444,6 +444,32 @@ export function createRendererForwarders({
   }
 
   async function notifyAgentEvent(serverId: string, received: AgentEvent): Promise<void> {
+    if (received.type === "follow-ups-changed") {
+      if (!received.alert || !Notification.isSupported() || !replyLevel(serverId)) return;
+      const rules = await savedNotificationRules(serverId);
+      const level = replyLevel(serverId);
+      const current = getMainWindow();
+      if (!level || !current || current.isDestroyed() || appFocused(current)) return;
+      if (
+        rules
+          ? !notificationRulesAllow(rules, { kind: "workflow", agentId: null, channelId: null }, "computer", Date.now())
+          : level !== "all"
+      )
+        return;
+      const translate = getTranslate();
+      const notification = new Notification({
+        title: translate("followUps.title"),
+        body: translate("followUps.alert"),
+      });
+      notification.on("click", () => {
+        const main = getMainWindow();
+        if (!main || main.isDestroyed()) return;
+        showMainWindow(main);
+        sendToRenderer(main, IPC_ENDPOINTS.notifications.followUpsOpened, { serverId });
+      });
+      showRetainedNotification(notification);
+      return;
+    }
     withdrawResolvedNotification(serverId, received);
     if (teammateTurnCompleted(received)) return;
     const sideThread = received.type === "thread-turn-completed" && !received.routine;
@@ -559,7 +585,7 @@ export function createRendererForwarders({
     });
     const ownThreadId = agents.find((agent) => agent.id === content.agentId)?.threadId ?? null;
     if (content.channelId) trackChatNotification(serverId, { channelId: content.channelId }, notification);
-    else if (!routineTaskId && (ownThreadId === null || ownThreadId === content.threadId))
+    else if (ownThreadId === content.threadId || (!routineTaskId && ownThreadId === null))
       trackChatNotification(serverId, { agentId: content.agentId }, notification);
     showRetainedNotification(notification);
   }
@@ -829,10 +855,15 @@ export function createRendererForwarders({
     sendToRenderer(window, IPC_ENDPOINTS.auth.extensionSignInRequestsChanged);
   }
 
+  function notifyAgentMessage(serverId: string, event: AgentEvent): void {
+    void notifyAgentEvent(serverId, event).catch(() => undefined);
+  }
+
   return {
     closeChatNotifications,
     clearShownNotifications,
     forwardAgentEvent,
+    notifyAgentMessage,
     withdrawSettledNotifications,
     forwardWorkflowNotice,
     forwardMachineAlert,
