@@ -32,10 +32,17 @@ for (const service of ["app", "test-client"]) {
     const button = (name: string) => page.getByRole("button", { name, exact: true });
     const panel = page.getByRole("complementary", { name: "File preview", exact: true });
     const checkPreview = async (source: string) => {
-      await panel.getByRole("button", { name: "Download file", exact: true }).first().waitFor();
-      for (const name of ["Open file externally", "Show file in Finder", "Open externally"]) {
+      const downloads = panel.getByRole("button", { name: "Download file", exact: true });
+      await downloads.first().waitFor();
+      const unavailable = await panel.getByText(/^(Preview unavailable|File too large to preview)$/u).isVisible();
+      assert.equal(await downloads.count(), !local && unavailable ? 2 : 1);
+      assert.equal(
+        await panel.getByRole("button", { name: "Open externally", exact: true }).isVisible(),
+        local && unavailable,
+      );
+      for (const name of ["Open file externally", "Show file in Finder"]) {
         const action = panel.getByRole("button", { name, exact: true });
-        assert.equal(await action.isVisible(), local && name !== "Open externally", `${service} ${source} ${name}`);
+        assert.equal(await action.isVisible(), local, `${service} ${source} ${name}`);
       }
       results.push(`${service} ${source}`);
     };
