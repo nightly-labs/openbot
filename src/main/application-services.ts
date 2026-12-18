@@ -384,7 +384,8 @@ import { LinkAccountService } from "./link-account-service";
 import { LinkAccountStore } from "./link-account-store";
 import { relaunchApp } from "./linux-appimage-relaunch";
 import { LINUX_DESKTOP_APP_ID } from "./linux-desktop-entry";
-import { type HyprlandWorkAreas, watchHyprlandWorkAreas } from "./linux-hyprland-overlay";
+import { watchGtkWorkAreas } from "./linux-gtk-work-areas";
+import { type OverlayWorkAreas, watchHyprlandWorkAreas } from "./linux-hyprland-overlay";
 import { takePortalScreenshot } from "./linux-screenshot-portal";
 import {
   aboveAppsWindowKind,
@@ -998,7 +999,7 @@ export interface ApplicationServices {
   agentDock: AgentDockWindowController;
   screenAsk: ScreenAskWindowController;
   selectionSpeech: SelectionSpeech;
-  hyprlandWorkAreas: HyprlandWorkAreas | null;
+  overlayWorkAreas: OverlayWorkAreas | null;
   agentTerminals: AgentTerminals;
   cuaDriver: CuaDriverRuntime;
   remoteComputerUse: RemoteComputerUse;
@@ -1324,10 +1325,10 @@ export async function createApplicationServices({
   const pointerForwarding =
     windowKind === "tool" ? new PointerForwardingGate(() => screen.getCursorScreenPoint()) : null;
   const topmost = windowKind === "tool" ? new WindowsTopmostKeeper() : null;
-  const hyprlandWorkAreas = windowKind === "x11" ? watchHyprlandWorkAreas(process.env) : null;
-  if (hyprlandWorkAreas)
-    teardown.push(TEARDOWN_ORDER.dynamicIsland, "the Hyprland work areas", () => hyprlandWorkAreas.dispose());
-  const overlayScreen = hyprlandWorkAreas?.screen(screen) ?? screen;
+  const overlayWorkAreas = windowKind === "x11" ? (watchHyprlandWorkAreas(process.env) ?? watchGtkWorkAreas()) : null;
+  if (overlayWorkAreas)
+    teardown.push(TEARDOWN_ORDER.dynamicIsland, "the overlay work areas", () => overlayWorkAreas.dispose());
+  const overlayScreen = overlayWorkAreas?.screen(screen) ?? screen;
   const dynamicIsland = new DynamicIslandWindowController({
     windowKind,
     preferencePath: join(app.getPath("userData"), DYNAMIC_ISLAND_PREFERENCE_FILE),
@@ -6064,7 +6065,7 @@ export async function createApplicationServices({
     agentDock,
     screenAsk,
     selectionSpeech,
-    hyprlandWorkAreas,
+    overlayWorkAreas,
     agentTerminals,
     cuaDriver,
     remoteComputerUse,
