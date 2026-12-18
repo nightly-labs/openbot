@@ -673,6 +673,12 @@ try {
       { id: "local", name: "You" },
     ),
   );
+  await runCauseEffect(
+    source.agents.channels.command(
+      { type: "set-parallel-limit", operationId: randomUUID(), channelId: channel.id, limit: 5 },
+      { id: "local", name: "You" },
+    ),
+  );
   source.agents.channels.store.update({ ...longDesk, instructions: "x".repeat(2_500) });
   source.agents.createChannelMemory({ channelId: channel.id, text: "Headlines stay under ten words." });
   source.agents.createChannelRoutine({
@@ -1248,7 +1254,10 @@ try {
       newChannel.members.every((member) => [newWriter.id, newEditor.id].includes(member.agentId)) &&
       newChannel.leadAgentId === newEditor.id,
   );
-  pass("channel settings move", newChannel.isolated === true && newChannel.icon?.name === "book");
+  pass(
+    "channel settings move",
+    newChannel.isolated === true && newChannel.icon?.name === "book" && newChannel.parallelLimit === 5,
+  );
   pass(
     "channel memory moves",
     target.agents

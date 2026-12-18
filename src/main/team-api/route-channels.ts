@@ -5,6 +5,7 @@ import {
   agentAccessRank,
   CHANNEL_CHATS_CAPABILITY,
   CHANNEL_DELETE_CAPABILITY,
+  CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
   CHANNEL_TASK_RETRY_CAPABILITY,
   type ChannelCommand,
@@ -139,6 +140,8 @@ export async function routeChannels(
     (input.type === "set-retry" || input.type === "retry-now" || input.type === "pause-retry") &&
     !capabilities.has(CHANNEL_TASK_RETRY_CAPABILITY)
   )
+    throw new HttpError(400, sourceText("error.team.channelsUnsupported"));
+  if (input.type === "set-parallel-limit" && !capabilities.has(CHANNEL_PARALLEL_LIMIT_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.channelsUnsupported"));
   if (input.type === "cancel" && !capabilities.has(CHANNEL_TASK_CANCEL_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.channelTaskCancelUnsupported"));
@@ -470,7 +473,7 @@ function requireChatForTaskAgents(
     agentIds.push(input.recipientAgentId);
   if (input.type === "send" || input.type === "request")
     agentIds.push(...channels.namedAgents(input.channelId, input.text));
-  if (input.type === "set-retry")
+  if (input.type === "set-retry" || input.type === "set-parallel-limit")
     agentIds.push(...channels.store.get(input.channelId).members.map((member) => member.agentId));
   if (input.type === "retry-now" || input.type === "pause-retry")
     agentIds.push(channels.store.task(input.channelId, input.taskId)?.ownerAgentId ?? null);

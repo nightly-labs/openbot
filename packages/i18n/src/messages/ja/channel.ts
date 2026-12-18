@@ -3,6 +3,8 @@ import type { messages as source } from "../en/channel";
 
 export const messages = {
   "channel.retry.backupModel": "予備のモデル",
+  "channel.parallel.label": "同時に動くエージェント",
+  "channel.parallel.default": "{count}（既定）",
   "channel.retry.when": "エージェントから応答がない場合",
   "channel.retry.wait": "手動で再開する",
   "channel.retry.backup": "再試行後に予備のモデルを使用",
