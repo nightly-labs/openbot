@@ -90,6 +90,7 @@ interface RemoteScreenGatewayOptions {
   getDisplayScreenOrigin?: ((displayId: string) => { x: number; y: number } | undefined) | undefined;
   sessionDisconnected?: (() => boolean) | undefined;
   screenLocked?: (() => boolean) | undefined;
+  wakeScreen?: (() => void) | undefined;
   holdDisplayAwake?: ((ended: () => void) => () => void) | undefined;
   getIceServers: () => Effect.Effect<RemoteDesktopIceServer[], RemoteWorkflowError>;
   createRuntime?: RemoteScreenGatewayCreateRuntime;
@@ -530,9 +531,9 @@ export class RemoteScreenGateway {
   readonly #macScreenStaysLocked = Effect.fn("RemoteScreenGateway.macScreenStaysLocked")(function* (
     this: RemoteScreenGateway,
   ) {
-    const { screenLocked, holdDisplayAwake } = this.#options;
+    const { screenLocked, wakeScreen } = this.#options;
     if (!screenLocked?.()) return false;
-    if (!holdDisplayAwake) return true;
+    if (!wakeScreen) return true;
     for (let waitedMs = 0; waitedMs < MAC_SCREEN_WAKE_TIMEOUT_MS; waitedMs += MAC_SCREEN_WAKE_POLL_MS) {
       yield* Effect.sleep(MAC_SCREEN_WAKE_POLL_MS);
       if (!screenLocked()) return false;
@@ -583,7 +584,10 @@ export class RemoteScreenGateway {
         cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.remote.windowsSessionDisconnected")),
       });
     }
-    if (this.#options.platform === "darwin") this.#holdDisplayAwake();
+    if (this.#options.platform === "darwin") {
+      this.#holdDisplayAwake();
+      this.#options.wakeScreen?.();
+    }
     if (this.#options.platform === "darwin" && (yield* this.#macScreenStaysLocked())) {
       return yield* new RemoteWorkflowError({
         cause: new RemoteScreenError(503, "host_unavailable", sourceText("error.remote.macScreenLocked")),
@@ -1101,7 +1105,7 @@ export class RemoteScreenGateway {
   }
 
   readonly #stopRuntime = Effect.fn("RemoteScreenGateway.stopRuntime")(function* (this: RemoteScreenGateway) {
-    this.#endDisplayHold();
+    if (this.#sessions.size === 0 && this.#startingSessions === 0) this.#endDisplayHold();
     if (this.#runtimeStopping) return yield* Fiber.join(this.#runtimeStopping);
     const runtime = this.#runtime;
     this.#runtime = null;

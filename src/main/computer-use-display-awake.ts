@@ -10,10 +10,9 @@ export interface ComputerUseDisplayAwakeOptions {
   hold: (ended: () => void) => ReleaseDisplayHold;
 }
 
-export function caffeinateDisplayHold(onError: (error: Error) => void, { wakeDisplay = false } = {}) {
-  const assertions = wakeDisplay ? ["-d", "-u"] : ["-d"];
+export function caffeinateDisplayHold(onError: (error: Error) => void) {
   return (ended: () => void): ReleaseDisplayHold => {
-    const child = spawn(CAFFEINATE_PATH, [...assertions, "-w", String(process.pid)], { stdio: "ignore" });
+    const child = spawn(CAFFEINATE_PATH, ["-d", "-w", String(process.pid)], { stdio: "ignore" });
     child.once("error", (error) => {
       onError(error);
       ended();

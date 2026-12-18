@@ -244,6 +244,7 @@ interface HostServiceOptions {
   getRemoteDesktopDisplays?: () => RemoteDesktopDisplay[];
   getRemoteDesktopDisplayScreenOrigin?: (displayId: string) => { x: number; y: number } | undefined;
   remoteDesktopScreenLocked?: () => boolean;
+  wakeRemoteDesktopScreen?: () => void;
   holdRemoteDesktopDisplayAwake?: (ended: () => void) => () => void;
   getRemoteDesktopIceServers?: () => Effect.Effect<RemoteDesktopIceServer[], RemoteWorkflowError>;
   writeRemoteDesktopClipboard?: (text: string) => void;
@@ -397,6 +398,7 @@ export class HostService extends EventEmitter<HostEvents> {
       getDisplayScreenOrigin: options.getRemoteDesktopDisplayScreenOrigin,
       sessionDisconnected: windowsSessionDisconnected,
       screenLocked: options.remoteDesktopScreenLocked,
+      wakeScreen: options.wakeRemoteDesktopScreen,
       holdDisplayAwake: options.holdRemoteDesktopDisplayAwake,
       getIceServers:
         options.getRemoteDesktopIceServers ??

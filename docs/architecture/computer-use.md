@@ -530,10 +530,12 @@ Sunshine process ID before recording a click or keyboard result. The gateway rej
 and display switches during a test and closes the panel when its owning stream disconnects. It does not
 interrupt another member's session to start a test.
 
-On a macOS host, each remote desktop session request first runs `/usr/bin/caffeinate -d -u -w
-<OpenBot pid>` (`caffeinateDisplayHold` with `wakeDisplay`). `-u` turns on a display that sleeps, and
-`-d` keeps it on until the gateway stops the runtime: after the last session closes, after a refused
-or failed start, and at shutdown. Before, the host woke the display only when macOS reported the
+On a macOS host, each remote desktop session request first starts one shared display hold,
+`/usr/bin/caffeinate -d -w <OpenBot pid>` (`caffeinateDisplayHold`, the same hold as Computer Use),
+and runs `/usr/bin/caffeinate -u -t 5` to turn on a display that sleeps. `-d` keeps the display on
+until no session is open or starting: the gateway ends it when it stops the runtime after the last
+session closes, after a refused or failed start, and at shutdown. A runtime exit while another
+request still starts keeps the hold. Before, the host woke the display only when macOS reported the
 session as locked, and only for 5 seconds. A display that idle-sleeps with no screen lock is not
 locked, and Sunshine then stalls in the VideoToolbox encoder probe and does not start (#33327). Upstream
 Sunshine holds the same assertions while it captures (LizardByte/Sunshine#5338), but the pinned build

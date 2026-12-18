@@ -20,11 +20,20 @@ const UNUSED_PATHS: RemoteDesktopRuntimePaths = {
 };
 const DISPLAY = { id: "1", label: "Primary display", width: 1920, height: 1080, primary: true };
 
-type HostEvent = "hold" | "release" | "hold-ended" | "runtime-start" | "runtime-stop";
+type HostEvent = "hold" | "wake" | "release" | "hold-ended" | "runtime-start" | "runtime-stop" | "confirm-wait";
 
-async function startMacHost(name: string, screenLocked: () => boolean) {
+async function startMacHost(name: string, screenLocked: (events: readonly HostEvent[]) => boolean) {
   const events: HostEvent[] = [];
   const holdEndCallbacks: Array<() => void> = [];
+  const runtimeExits: Array<() => void> = [];
+  let releaseSecondConfirm: () => void = () => undefined;
+  const secondConfirmAllowed = new Promise<void>((resolveAllowed) => {
+    releaseSecondConfirm = resolveAllowed;
+  });
+  let reportSecondConfirmWait: () => void = () => undefined;
+  const secondConfirmWaits = new Promise<void>((resolveWaits) => {
+    reportSecondConfirmWait = resolveWaits;
+  });
   const stateDirectory = await mkdtemp(join(tmpdir(), `openbot-mac-display-hold-e2e-${name}-`));
   const gateway = new RemoteScreenGateway({
     platform: "darwin",
@@ -34,7 +43,16 @@ async function startMacHost(name: string, screenLocked: () => boolean) {
     getRuntimeCredentials: () => Effect.succeed({ username: "openbot-e2e", password: "openbot-local-e2e-only" }),
     getDisplays: () => [DISPLAY],
     getIceServers: () => Effect.succeed([]),
-    screenLocked,
+    screenLocked: () => screenLocked(events),
+    wakeScreen: () => void events.push("wake"),
+    confirmSession: (memberId) =>
+      memberId.endsWith("-confirm-2")
+        ? Effect.promise(() => {
+            events.push("confirm-wait");
+            reportSecondConfirmWait();
+            return secondConfirmAllowed;
+          })
+        : Effect.void,
     holdDisplayAwake: (ended) => {
       events.push("hold");
       holdEndCallbacks.push(() => {
@@ -43,10 +61,11 @@ async function startMacHost(name: string, screenLocked: () => boolean) {
       });
       return () => events.push("release");
     },
-    createRuntime: () => ({
+    createRuntime: ({ onExit }) => ({
       start: () =>
         Effect.sync(() => {
           events.push("runtime-start");
+          if (onExit) runtimeExits.push(() => onExit("sunshine"));
           return {
             authHeader: "x-openbot-e2e",
             baseUrl: "http://127.0.0.1:9",
@@ -62,12 +81,12 @@ async function startMacHost(name: string, screenLocked: () => boolean) {
     }),
   });
   let sessionCount = 0;
-  const createSession = () => {
+  const createSession = (memberSuffix = "") => {
     sessionCount += 1;
     return runCauseEffect(
       gateway.createSession({
         serverId: `mac-display-hold-e2e-${name}`,
-        memberId: `mac-display-hold-e2e-member-${sessionCount}`,
+        memberId: `mac-display-hold-e2e-member-${sessionCount}${memberSuffix}`,
         teamSessionId: `mac-display-hold-e2e-team-session-${sessionCount}`,
         teamSessionExpiresAt: new Date(Date.now() + 86_400_000).toISOString(),
         publicHttpBaseUrl: "http://127.0.0.1:9",
@@ -80,11 +99,25 @@ async function startMacHost(name: string, screenLocked: () => boolean) {
     await runCauseEffect(gateway.stop());
     await rm(stateDirectory, { force: true, recursive: true });
   };
-  return { events, createSession, closeSession, endHoldEarly, close };
+  const exitRuntime = () => runtimeExits.at(-1)?.();
+  return {
+    events,
+    createSession,
+    closeSession,
+    endHoldEarly,
+    exitRuntime,
+    secondConfirmWaits,
+    allowSecondConfirm: releaseSecondConfirm,
+    close,
+  };
+}
+
+async function until(condition: () => boolean): Promise<void> {
+  while (!condition()) await new Promise<void>((resolveTurn) => setImmediate(resolveTurn));
 }
 
 const hosts: Array<Awaited<ReturnType<typeof startMacHost>>> = [];
-const host = async (name: string, screenLocked: () => boolean) => {
+const host = async (name: string, screenLocked: (events: readonly HostEvent[]) => boolean) => {
   const started = await startMacHost(name, screenLocked);
   hosts.push(started);
   return started;
@@ -96,16 +129,17 @@ try {
   const sleepingUnlocked = await host("sleeping-unlocked", () => false);
   const first = await sleepingUnlocked.createSession();
   const whileOpen = [...sleepingUnlocked.events];
-  assert.deepEqual(whileOpen, ["hold", "runtime-start"]);
+  assert.deepEqual(whileOpen, ["hold", "wake", "runtime-start"]);
   await sleepingUnlocked.closeSession(first.id);
   const afterClose = [...sleepingUnlocked.events];
-  assert.deepEqual(afterClose, ["hold", "runtime-start", "release", "runtime-stop"]);
+  assert.deepEqual(afterClose, ["hold", "wake", "runtime-start", "release", "runtime-stop"]);
 
   const overlapping = await host("overlapping", () => false);
   const [one, two] = await Promise.all([overlapping.createSession(), overlapping.createSession()]);
   await overlapping.closeSession(one.id);
   const afterFirstClose = [...overlapping.events];
   assert.equal(afterFirstClose.filter((event) => event === "hold").length, 1);
+  assert.equal(afterFirstClose.filter((event) => event === "wake").length, 2);
   assert.ok(!afterFirstClose.includes("release"));
   await overlapping.closeSession(two.id);
   const afterLastClose = [...overlapping.events];
@@ -128,17 +162,28 @@ try {
   );
   assert.ok(lockedResult?.includes(LOCKED_TEXT), `Expected the locked refusal, got: ${lockedResult}`);
   const afterLockedRefusal = [...locked.events];
-  assert.deepEqual(afterLockedRefusal, ["hold", "release"]);
+  assert.deepEqual(afterLockedRefusal, ["hold", "wake", "release"]);
 
-  const unlocksAfterWake = { locked: true };
-  const wakes = await host("unlocks-after-wake", () => unlocksAfterWake.locked);
-  setTimeout(() => {
-    unlocksAfterWake.locked = false;
-  }, 300);
+  const wakes = await host("unlocks-after-wake", (events) => !events.includes("wake"));
   const woken = await wakes.createSession();
   const afterWake = [...wakes.events];
-  assert.deepEqual(afterWake, ["hold", "runtime-start"]);
+  assert.deepEqual(afterWake, ["hold", "wake", "runtime-start"]);
   await wakes.closeSession(woken.id);
+
+  const exitWhileStarting = await host("runtime-exit-while-starting", () => false);
+  await exitWhileStarting.createSession();
+  const waiting = exitWhileStarting.createSession("-confirm-2");
+  await exitWhileStarting.secondConfirmWaits;
+  exitWhileStarting.exitRuntime();
+  await until(() => exitWhileStarting.events.includes("runtime-stop"));
+  exitWhileStarting.allowSecondConfirm();
+  const started = await waiting;
+  const afterRuntimeExit = [...exitWhileStarting.events];
+  assert.equal(afterRuntimeExit.filter((event) => event === "release").length, 0);
+  assert.equal(afterRuntimeExit.filter((event) => event === "hold").length, 1);
+  await exitWhileStarting.closeSession(started.id);
+  const afterStartedClose = [...exitWhileStarting.events];
+  assert.equal(afterStartedClose.filter((event) => event === "release").length, 1);
 
   const report = {
     sleepingUnlocked: { whileOpen, afterClose },
@@ -146,6 +191,7 @@ try {
     endedEarly: { afterEarlyEnd },
     locked: { refusal: lockedResult, events: afterLockedRefusal },
     unlocksAfterWake: { events: afterWake },
+    runtimeExitWhileStarting: { afterRuntimeExit, afterStartedClose },
   };
   await writeFile(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   logger.info("Remote desktop macOS display hold E2E passed.", { report: join(OUT, "report.json") });
