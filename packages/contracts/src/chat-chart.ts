@@ -76,8 +76,18 @@ const PERCENT_SUFFIX = /%$/u;
 const GROUPED_NUMBER = /^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/u;
 const MISSING_VALUE = /^(-|—|n\/?a|null|none)$/iu;
 
+const CHAT_CHART_TYPE_ALIASES: ReadonlyMap<string, ChatChartType> = new Map([
+  ["donut", "pie"],
+  ["doughnut", "pie"],
+]);
+
 function isChatChartType(value: string): value is ChatChartType {
   return CHAT_CHART_TYPES.some((type) => type === value);
+}
+
+function chatChartTypeNamed(name: string): ChatChartType | undefined {
+  const word = name.toLowerCase();
+  return isChatChartType(word) ? word : CHAT_CHART_TYPE_ALIASES.get(word);
 }
 
 function fenceWord(language: string | undefined): string {
@@ -85,12 +95,33 @@ function fenceWord(language: string | undefined): string {
 }
 
 export function chatChartFenceType(language: string | undefined): ChatChartType | undefined {
-  const word = fenceWord(language);
-  return isChatChartType(word) ? word : undefined;
+  return chatChartTypeNamed(fenceWord(language));
 }
 
 export function isChatChartLanguage(language: string | undefined): boolean {
   return fenceWord(language) === CHAT_CHART_LANGUAGE || chatChartFenceType(language) !== undefined;
+}
+
+export function chatChartSource(text: string, language: string | undefined): string {
+  const fenceType = chatChartFenceType(language);
+  return fenceType ? `type: ${fenceType}\n${text}` : text;
+}
+
+export function canonicalChatChartSource(source: string): string {
+  const lines = source.split("\n");
+  for (const [index, line] of lines.entries()) {
+    const trimmed = line.trim();
+    if (trimmed === "") continue;
+    const match = OPTION_LINE.exec(trimmed);
+    if (!match) {
+      if (UNKNOWN_OPTION_LINE.test(trimmed)) continue;
+      break;
+    }
+    if (match[1]?.toLowerCase() !== "type") continue;
+    const alias = CHAT_CHART_TYPE_ALIASES.get(match[2]?.trim().toLowerCase() ?? "");
+    if (alias) lines[index] = `type: ${alias}`;
+  }
+  return lines.join("\n");
 }
 
 function isChatChartDate(value: string): boolean {
@@ -236,8 +267,8 @@ export function parseChatChart(source: string, language?: string): ChatChartSpec
     const key = match[1]?.toLowerCase();
     const value = match[2]?.trim() ?? "";
     if (key === "type") {
-      const type = value.toLowerCase();
-      if (!isChatChartType(type)) return null;
+      const type = chatChartTypeNamed(value);
+      if (!type) return null;
       options.type = type;
     } else if (key === "title") options.title = value;
     else if (key === "unit") options.unit = value;

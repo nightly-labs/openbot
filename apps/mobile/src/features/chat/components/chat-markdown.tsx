@@ -4,7 +4,7 @@ import {
   fileReferenceName,
   fileReferenceTone,
 } from "@openbot/brand/file-reference";
-import type { ChatChartSpec } from "@openbot/contracts/chat-chart";
+import { type ChatChartSpec, chatChartSource } from "@openbot/contracts/chat-chart";
 import { chatMathStart } from "@openbot/contracts/chat-math";
 import { chatPreviewKind } from "@openbot/contracts/chat-preview";
 import { chatTagReferences } from "@openbot/contracts/chat-tag-references";
@@ -62,7 +62,7 @@ import {
 } from "@/shared/lib/text-direction";
 import { Blocks, Check, Copy, FileText, Globe, Maximize2, Sparkles } from "@/shared/ui/icons";
 import type { BubbleTone } from "../model/bubble-tone";
-import { chatChartSource, chatChartTable, chatChartTableTokens, closedChatChart } from "../model/chat-chart-table";
+import { chatChartTable, chatChartTableTokens, closedChatChart } from "../model/chat-chart-table";
 import {
   parseFinishedChatMarkdown,
   parseInlineChatMarkdown,
