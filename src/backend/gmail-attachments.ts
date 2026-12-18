@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Effect } from "effect";
 import { z } from "zod";
 import { type GmailAccountToken, type GmailApi, gmailRequest } from "./gmail-drafts";
@@ -51,8 +52,6 @@ const messageSchema = z.object({ id: z.string(), payload: partSchema.optional() 
 const threadSchema = z.object({ messages: z.array(messageSchema) });
 const attachmentSchema = z.object({ data: z.string() });
 
-type GmailMessage = z.infer<typeof messageSchema>;
-
 export const saveGmailAttachments = Effect.fn("Gmail.saveAttachments")(function* (
   accounts: readonly GmailAccountToken[],
   id: string,
@@ -63,10 +62,14 @@ export const saveGmailAttachments = Effect.fn("Gmail.saveAttachments")(function*
     const messages = yield* readMessages(api, account.token, id);
     if (messages === "not-found") continue;
     if (messages === "failed") return { kind: "failed" } satisfies GmailAttachmentsResult;
-    const files = attachmentFiles(messages);
+    const files: FoundFile[] = [];
+    for (const message of [...messages].reverse()) {
+      if (message.payload) collectFiles(message.payload, message.id, files);
+    }
     if (files.length === 0) return { kind: "none" } satisfies GmailAttachmentsResult;
     const saved: string[] = [];
     const notSaved: string[] = [];
+    const seen = new Set<string>();
     let bytesLeft = SAVED_BYTES;
     for (const file of files) {
       if (saved.length >= SAVED_FILES || file.size > bytesLeft) {
@@ -74,14 +77,18 @@ export const saveGmailAttachments = Effect.fn("Gmail.saveAttachments")(function*
         continue;
       }
       const bytes = yield* fileBytes(api, account.token, file, bytesLeft);
-      const path =
-        bytes === null || bytes.byteLength > bytesLeft
-          ? null
-          : yield* save({ name: file.name, type: file.type, bytes });
-      if (bytes === null || path === null) {
+      if (bytes === null || bytes.byteLength > bytesLeft) {
         notSaved.push(file.name);
         continue;
       }
+      const key = `${file.name}\u0000${createHash("sha256").update(bytes).digest("hex")}`;
+      if (seen.has(key)) continue;
+      const path = yield* save({ name: file.name, type: file.type, bytes });
+      if (path === null) {
+        notSaved.push(file.name);
+        continue;
+      }
+      seen.add(key);
       bytesLeft -= bytes.byteLength;
       saved.push(path);
     }
@@ -106,22 +113,6 @@ function readMessages(api: GmailApi, token: string, id: string) {
     }
     return NOT_FOUND_STATUSES.has(message.status) ? "not-found" : "failed";
   }).pipe(Effect.catch(() => Effect.succeed("failed" as const)));
-}
-
-function attachmentFiles(messages: readonly GmailMessage[]): FoundFile[] {
-  const files: FoundFile[] = [];
-  const seen = new Set<string>();
-  for (const message of [...messages].reverse()) {
-    const found: FoundFile[] = [];
-    if (message.payload) collectFiles(message.payload, message.id, found);
-    for (const file of found) {
-      const key = `${file.name}\u0000${file.size}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      files.push(file);
-    }
-  }
-  return files;
 }
 
 function collectFiles(part: GmailPart, messageId: string, found: FoundFile[]) {

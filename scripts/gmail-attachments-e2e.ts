@@ -150,6 +150,27 @@ try {
     return result.saved.map((path) => basename(path));
   });
 
+  await step("a thread keeps distinct revisions with the same name and size", async () => {
+    const revisions = ["Ann,12", "Ann,13"];
+    threads.set(
+      "t-revisions",
+      revisions.map((text, index) => ({
+        id: `m-revision-${index}`,
+        payload: { filename: "report.csv", body: { data: b64(text), size: text.length } },
+      })),
+    );
+    const result = await save("t-revisions");
+    assert.equal(result.kind, "done");
+    if (result.kind !== "done") return;
+    assert.deepEqual(result.notSaved, []);
+    assert.deepEqual(
+      result.saved.map((path) => basename(path)),
+      ["report.csv", "report-2.csv"],
+    );
+    assert.equal(await readFile(result.saved[0] ?? "", "utf8"), "Ann,13");
+    assert.equal(await readFile(result.saved[1] ?? "", "utf8"), "Ann,12");
+  });
+
   await step("an email without attachments says so", async () => {
     assert.deepEqual(await save(PLAIN_THREAD), { kind: "none" });
   });
