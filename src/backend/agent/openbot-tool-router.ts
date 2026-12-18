@@ -950,7 +950,7 @@ export class OpenBotToolRouter {
             const delegated =
               call && this.#mcpServers && !fromSubagent
                 ? yield* delegateMcpTask(this.#store, this.#mailbox, this.#mcpServers, caller, mcpSender, call).pipe(
-                    Effect.orElseSucceed(() => null),
+                    Effect.orElseSucceed(() => openBotToolFailure(sourceText("error.agent.toolRequestInvalid"))),
                   )
                 : null;
             if (!request.signal?.aborted && client.running)
