@@ -358,6 +358,8 @@ export const messages = defineMessages("error.provider", {
     "The Gemini server in OPENBOT_ANTIGRAVITY_PATH is missing or is not executable. Correct the path or remove the variable, then restart OpenBot.",
   "error.provider.antigravityVersionUnreadable": "Unable to read the Gemini server version.",
   "error.provider.antigravitySignIn": "Sign in with Google to use Gemini.",
+  "error.provider.codexSignIn": "Connect ChatGPT to continue.",
+  "error.provider.claudeSignIn": "Connect Claude to continue.",
   "error.provider.antigravityModelAtCapacity":
     "Google has no free capacity for this Gemini model now. Your plan's quota is not the cause. Try again in a few minutes, or choose another model.\n{detail}",
   "error.provider.antigravityRateLimited":

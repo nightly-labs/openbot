@@ -325,6 +325,8 @@ export const messages = {
     "OPENBOT_ANTIGRAVITY_PATH 中的 Gemini 伺服器不存在或不可執行。請更正路徑或刪除該變數，然後重新啟動 OpenBot。",
   "error.provider.antigravityVersionUnreadable": "無法讀取 Gemini 伺服器的版本。",
   "error.provider.antigravitySignIn": "請用 Google 登入以使用 Gemini。",
+  "error.provider.codexSignIn": "請先連線 ChatGPT 再繼續。",
+  "error.provider.claudeSignIn": "請先連線 Claude 再繼續。",
   "error.provider.antigravityModelAtCapacity":
     "Google 目前沒有此 Gemini 模型的空閒容量。原因不是你的方案配額。請幾分鐘後重試，或改用其他模型。\n{detail}",
   "error.provider.antigravityRateLimited":

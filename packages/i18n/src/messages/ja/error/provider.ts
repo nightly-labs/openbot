@@ -380,6 +380,8 @@ export const messages = {
     "OPENBOT_ANTIGRAVITY_PATH の Gemini サーバーが見つからないか、実行できません。パスを修正するか変数を削除してから、OpenBot を再起動してください。",
   "error.provider.antigravityVersionUnreadable": "Gemini サーバーのバージョンを読み取れません。",
   "error.provider.antigravitySignIn": "Gemini を使うには Google でサインインしてください。",
+  "error.provider.codexSignIn": "続行するには ChatGPT を接続してください。",
+  "error.provider.claudeSignIn": "続行するには Claude を接続してください。",
   "error.provider.antigravityModelAtCapacity":
     "現在、Google にはこの Gemini モデルの空き容量がありません。プランの割り当てが原因ではありません。数分後にもう一度お試しいただくか、別のモデルを選んでください。\n{detail}",
   "error.provider.antigravityRateLimited":

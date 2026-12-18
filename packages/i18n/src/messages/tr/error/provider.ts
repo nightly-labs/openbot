@@ -368,6 +368,8 @@ export const messages = {
     "OPENBOT_ANTIGRAVITY_PATH içindeki Gemini sunucusu yok veya çalıştırılabilir değil. Yolu düzeltin ya da değişkeni kaldırın, ardından OpenBot'u yeniden başlatın.",
   "error.provider.antigravityVersionUnreadable": "Gemini sunucusu sürümü okunamıyor.",
   "error.provider.antigravitySignIn": "Gemini'yi kullanmak için Google ile giriş yapın.",
+  "error.provider.codexSignIn": "Devam etmek için ChatGPT sağlayıcısını bağlayın.",
+  "error.provider.claudeSignIn": "Devam etmek için Claude sağlayıcısını bağlayın.",
   "error.provider.antigravityModelAtCapacity":
     "Google'ın şu anda bu Gemini modeli için boş kapasitesi yok. Sebep planınızın kotası değil. Birkaç dakika sonra yeniden deneyin ya da başka bir model seçin.\n{detail}",
   "error.provider.antigravityRateLimited":

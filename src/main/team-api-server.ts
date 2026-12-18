@@ -523,6 +523,7 @@ import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Cause, Deferred, Effect, Exit, Scope } from "effect";
 import type * as Ws from "ws";
 import { devinSignInPageRelayed } from "../backend/acp-sign-in";
+import { AgentProviderUnavailable } from "../backend/agent/agent-provider-unavailable";
 import { AgentSettingsRefused } from "../backend/agent/agent-settings-refused";
 import { AgentDuplicationFailed, duplicateAgentIntoLayout } from "../backend/agent/duplication-gate";
 import { AgentMemorySelectionError } from "../backend/agent-memory-store";
@@ -2164,22 +2165,26 @@ export class TeamApiServer {
         error instanceof AgentMemorySelectionError ||
         error instanceof AgentThreadLimitError ||
         error instanceof AgentHostLimitError ||
-        error instanceof AgentSettingsRefused;
+        error instanceof AgentSettingsRefused ||
+        error instanceof AgentProviderUnavailable;
       const status =
         error instanceof HttpError || error instanceof RemoteScreenError
           ? error.status
           : (error instanceof FollowUpChangeError && error.code === "stale") ||
               error instanceof AgentThreadLimitError ||
               error instanceof AgentHostLimitError ||
-              error instanceof AgentSettingsRefused
+              error instanceof AgentSettingsRefused ||
+              error instanceof AgentProviderUnavailable
             ? 409
             : expected
               ? 400
               : 500;
       const message =
-        expected || (error instanceof Error && isFixedSourceText(error.message))
-          ? error.message
-          : sourceText("error.team.requestFailed");
+        error instanceof AgentProviderUnavailable
+          ? error.publicMessage
+          : expected || (error instanceof Error && isFixedSourceText(error.message))
+            ? error.message
+            : sourceText("error.team.requestFailed");
       const code = error instanceof RemoteScreenError ? error.code : undefined;
       if (!expected) (this.#options.logger ?? logger).error("Team API request failed:", toLogValue(error));
       if (response.headersSent) {

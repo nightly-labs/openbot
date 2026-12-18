@@ -330,6 +330,8 @@ export const messages = {
     "เซิร์ฟเวอร์ Gemini ใน OPENBOT_ANTIGRAVITY_PATH หายไปหรือเรียกใช้ไม่ได้ แก้ไขพาธหรือนำตัวแปรออก แล้วรีสตาร์ต OpenBot",
   "error.provider.antigravityVersionUnreadable": "อ่านเวอร์ชันของเซิร์ฟเวอร์ Gemini ไม่ได้",
   "error.provider.antigravitySignIn": "ลงชื่อเข้าใช้ด้วย Google เพื่อใช้ Gemini",
+  "error.provider.codexSignIn": "เชื่อมต่อ ChatGPT เพื่อดำเนินการต่อ",
+  "error.provider.claudeSignIn": "เชื่อมต่อ Claude เพื่อดำเนินการต่อ",
   "error.provider.antigravityModelAtCapacity":
     "ตอนนี้ Google ไม่มีความจุว่างสำหรับโมเดล Gemini นี้ โควตาของแพ็กเกจคุณไม่ใช่สาเหตุ ลองอีกครั้งในอีกสักครู่ หรือเลือกโมเดลอื่น\n{detail}",
   "error.provider.antigravityRateLimited":
