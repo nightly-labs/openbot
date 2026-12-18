@@ -38,9 +38,11 @@ if (args === "auth status --json") {
 }
 if (args === "auth logout") process.exit(0);
 if (args === "auth login --claudeai") {
-  if (fs.readFileSync(path.join(root, "mode"), "utf8") === "browser") spawnSync(process.env.BROWSER, [${JSON.stringify(PAGE)}]);
+  const mode = fs.readFileSync(path.join(root, "mode"), "utf8");
+  if (mode !== "silent") spawnSync(process.env.BROWSER, [${JSON.stringify(PAGE)}]);
   setInterval(() => {
     if (!fs.existsSync(path.join(root, "approve"))) return;
+    if (mode === "browser-fail") process.exit(1);
     fs.mkdirSync(process.env.CLAUDE_CONFIG_DIR, { recursive: true });
     fs.writeFileSync(marker, "yes");
     process.exit(0);
@@ -107,7 +109,7 @@ async function outcome<T>(effect: Effect.Effect<T, { readonly cause: unknown }>)
   return { value: null, error: cause instanceof Error ? cause.message : String(cause) };
 }
 
-async function startAccount(accounts: ProviderAccounts, mode: "browser" | "silent") {
+async function startAccount(accounts: ProviderAccounts, mode: "browser" | "browser-fail" | "silent") {
   await writeFile(join(root, "mode"), mode);
   await rm(join(root, "approve"), { force: true });
   const signIn = await runCauseEffect(accounts.connect("claude", null, openPage, false));
@@ -134,7 +136,8 @@ interface Report {
     afterCancel: unknown;
     accountKept: boolean;
   };
-  noPage?: { error: string | null; seconds: number; end: string | null; accountKept: boolean };
+  shownThenFailed?: { link: string | null; end: string | null; statusAfter: unknown; accountKept: boolean };
+  noPage?: { page: unknown; seconds: number; end: string | null; accountKept: boolean };
   openedPages?: number;
 }
 
@@ -181,16 +184,41 @@ try {
   };
   assert.deepEqual(report.opened, { plainAdd: null, showLink: PAGE, afterCancel: null, accountKept: false });
 
+  openFails = true;
+  const broken = await startAccount(accounts, "browser-fail");
+  const brokenPage = await outcome(accounts.signInPage("claude", null, false));
+  await writeFile(join(root, "approve"), "yes");
+  const brokenEnd = await runCauseEffect(broken.ended);
+  const brokenStatus = accounts.codeSignInStatus("claude", broken.accountId);
+  report.shownThenFailed = {
+    link: link(brokenPage.value),
+    end: brokenEnd,
+    statusAfter: brokenStatus,
+    accountKept: store.list("claude").some((account) => account.id === broken.accountId),
+  };
+  assert.equal(report.shownThenFailed.link, PAGE);
+  assert.equal(
+    report.shownThenFailed.end,
+    null,
+    "the link screen reports the failure, so the sign-in event stays empty",
+  );
+  assert.ok(
+    brokenStatus.result !== null && typeof brokenStatus.result.error === "string",
+    "the link screen gets the failure",
+  );
+  assert.equal(report.shownThenFailed.accountKept, false);
+
   const silentStart = Date.now();
   const silent = await startAccount(accounts, "silent");
   const silentPage = await outcome(accounts.signInPage("claude", null, false));
   report.noPage = {
-    error: silentPage.error,
+    page: silentPage.value ?? silentPage.error,
     seconds: Math.round((Date.now() - silentStart) / 1000),
     end: await runCauseEffect(silent.ended),
     accountKept: store.list("claude").some((account) => account.id === silent.accountId),
   };
-  assert.equal(report.noPage.error, sourceText("error.provider.codeLoginNoLink"));
+  assert.equal(report.noPage.page, null);
+  assert.equal(report.noPage.end, sourceText("error.provider.codeLoginNoLink"));
   assert.ok(report.noPage.seconds < 60, "the sign-in stopped within a minute");
   assert.equal(report.noPage.accountKept, false);
   report.openedPages = opened.length;

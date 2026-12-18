@@ -136,6 +136,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
   let codeLoginMethod: ProviderCodeLoginMethod = "code";
   let codeLoginAccount: string | null | undefined;
   let codeLoginAccountId: string | undefined;
+  let codeLoginFromPage = false;
 
   function run(
     provider: AgentProviderId,
@@ -222,6 +223,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
     codeLoginMethod = method;
     codeLoginAccount = accountId;
     codeLoginAccountId = undefined;
+    codeLoginFromPage = accountPage !== undefined;
     setCodeLoginOpener(opener);
     setCodeLoginProvider(provider);
     setCodeLoginState({ phase: "starting" });
@@ -544,6 +546,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
     const opener = codeLoginOpener();
     const method = codeLoginMethod;
     const accountId = codeLoginAccount;
+    const fromPage = codeLoginFromPage;
     const download = codeLoginTarget?.download;
     const name = agentProviderDescriptor(provider).displayName;
     const { t, sourceText } = currentText();
@@ -557,7 +560,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
       return;
     }
     const retry = (label: string) =>
-      method === "address"
+      method === "address" || fromPage
         ? {}
         : { action: { label, onClick: () => void startProviderCodeLogin(provider, method, opener, accountId) } };
     if (outcome.kind === "expired") {

@@ -489,6 +489,7 @@ export class ProviderAccounts {
           if (code || pageWait) this.#codeResults.set(account.id, { error });
         }),
       ),
+      Effect.map((error) => (pageWait && this.#codeSignIns.has(account.id) ? null : error)),
       Effect.ensuring(
         Effect.sync(() => {
           this.#signIns.delete(account.id);
@@ -556,12 +557,7 @@ export class ProviderAccounts {
     const signIn = waiting && this.#signIns.get(waiting[0]);
     if (!waiting || !signIn) return null;
     const [id, wait] = waiting;
-    const outcome = yield* Effect.raceFirst(
-      Deferred.await(wait.page).pipe(Effect.map((page) => ({ page, error: null }))),
-      Fiber.await(signIn).pipe(Effect.map((exit) => ({ page: null, error: Exit.isSuccess(exit) ? exit.value : null }))),
-    );
-    if (outcome.error) return yield* accountFailure(outcome.error);
-    const page = outcome.page;
+    const page = yield* Effect.raceFirst(Deferred.await(wait.page), Fiber.await(signIn).pipe(Effect.as(null)));
     if (!page || (page.opened && !evenIfOpened) || !this.#signIns.has(id)) return null;
     this.#codeSignIns.add(id);
     return { accountId: id, start: { kind: "link", verificationUrl: page.url, expiresAt: wait.expiresAt } };
