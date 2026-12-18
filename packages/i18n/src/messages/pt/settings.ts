@@ -23,6 +23,27 @@ export const messages = {
   "settings.codeFont.title": "Fonte do código",
   "settings.codeFont.description": "A fonte do código, dos terminais e dos caminhos de arquivo.",
   "settings.codeFont.default": "Padrão",
+  "settings.textWeight.title": "Espessura do texto",
+  "settings.textWeight.description": "A espessura das letras do texto.",
+  "settings.textWeight.light": "Leve",
+  "settings.textWeight.regular": "Normal",
+  "settings.textWeight.medium": "Média",
+  "settings.letterSpacing.title": "Espaçamento entre letras",
+  "settings.letterSpacing.description": "O espaço entre as letras do texto.",
+  "settings.letterSpacing.tight": "Apertado",
+  "settings.letterSpacing.regular": "Normal",
+  "settings.letterSpacing.wide": "Amplo",
+  "settings.chatTextSize.title": "Tamanho do texto do chat",
+  "settings.chatTextSize.description": "O tamanho do texto das mensagens nos chats.",
+  "settings.chatTextSize.small": "Pequeno",
+  "settings.chatTextSize.regular": "Normal",
+  "settings.chatTextSize.large": "Grande",
+  "settings.chatTextSize.larger": "Maior",
+  "settings.chatLineSpacing.title": "Espaçamento entre linhas do chat",
+  "settings.chatLineSpacing.description": "O espaço entre as linhas das mensagens do chat.",
+  "settings.chatLineSpacing.compact": "Compacto",
+  "settings.chatLineSpacing.regular": "Normal",
+  "settings.chatLineSpacing.relaxed": "Amplo",
   "settings.motion.title": "Movimento",
   "settings.backgroundBlur.title": "Desfoque do fundo",
   "settings.backgroundBlur.description":
@@ -102,6 +123,9 @@ export const messages = {
   "settings.keepRunning.description": "Mantenha as tarefas ativas em execução depois de fechar a janela.",
   "settings.menuBar.title": "Mostrar o OpenBot na barra de menus",
   "settings.menuBar.description": "Faça uma pergunta sobre a tela ou abra o OpenBot pela barra de menus.",
+  "settings.showInDock.title": "Mostrar o OpenBot no Dock",
+  "settings.showInDock.description":
+    "Quando desativado, o ícone no Dock só aparece enquanto uma janela do OpenBot estiver aberta.",
   "settings.keepAwake.title": "Manter o computador ativo",
   "settings.keepAwake.description":
     "As rotinas rodam no horário enquanto o computador está ligado na tomada. A tela ainda pode desligar.",
@@ -231,6 +255,10 @@ export const messages = {
     "Ative cada tipo de notificação que você quiser. Este é o padrão para todos os servidores, agentes e canais.",
   "settings.notificationRules.groupNeedsMe": "Quando um agente precisa de mim",
   "settings.notificationRules.groupUpdates": "Atualizações",
+  "settings.notificationRules.groupAgents": "Agentes",
+  "settings.notificationRules.onlyMyAgents": "Só meus agentes",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Silencia os agentes que uma função dá só a outros membros. Também silencia as perguntas e aprovações deles.",
   "settings.notificationRules.kindInput": "Perguntas",
   "settings.notificationRules.kindInputDetail": "Um agente pergunta algo e espera.",
   "settings.notificationRules.kindApproval": "Aprovações",
@@ -408,6 +436,13 @@ export const messages = {
     "Ativado: metadados de uso e confiabilidade vão para a análise auto-hospedada do OpenBot com o ID e o e-mail da sua conta, os sites que você e seus agentes visitam, o uso de ferramentas e um resumo diário da sua configuração. Desativado: só o uso básico, como turnos e contagem de tokens, vai com um ID de instalação aleatório. Chats, arquivos e prompts nunca são enviados.",
   "settings.analytics.webDescription":
     "Ativado: os metadados de uso e confiabilidade vão para o serviço de análise hospedado pelo próprio OpenBot com o ID e o e-mail da sua conta. Desativado: os mesmos metadados vão só com um ID de instalação aleatório. Chats, arquivos e prompts nunca são enviados. Esta configuração se aplica a este navegador.",
+  "settings.telemetryOff.title": "Desativar toda a telemetria",
+  "settings.telemetryOff.description":
+    "Este app e o servidor deste computador não enviam dados de uso nem relatórios de erro. O OpenBot apaga o ID de instalação aleatório.",
+  "settings.telemetryOff.confirmTitle": "Desativar toda a telemetria?",
+  "settings.telemetryOff.confirmDescription":
+    "O OpenBot para de enviar dados de uso e relatórios de erro deste app e do servidor deste computador. Quando algo falhar, não veremos, então a correção pode demorar mais.",
+  "settings.telemetryOff.confirm": "Desativar",
   "settings.tab.general.title": "Geral",
   "settings.tab.general.description": "Escolha como os chats funcionam e o que o OpenBot compartilha.",
   "settings.tab.agents.title": "Agentes",
@@ -670,6 +705,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Servidor hospedado",
   "settings.profile.sessions.hostedServerNote":
     "Desconectar encerra a sessão do servidor. Reinicie o servidor para conectá-lo de novo.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Este servidor continua conectado. Para excluí-lo, abra Faturamento.",
   "settings.profile.sessions.details": "{kind} · Entrou {signedIn} · Última atividade {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Desconectar a sessão {name} de {signedIn}",
   "settings.profile.sessions.loadFailed": "Não foi possível carregar as sessões da conta. Tente de novo.",
@@ -902,6 +939,16 @@ export const messages = {
   "settings.tab.keyboard.description": "Altere os atalhos de teclado neste dispositivo.",
   "settings.shortcuts.section": "Atalhos",
   "settings.shortcuts.fixed.section": "Atalhos fixos",
+  "settings.shortcuts.command.readSelection": "Ler o texto selecionado em voz alta",
+  "settings.shortcuts.readSelection.description":
+    "Selecione um texto em um aplicativo e clique no ícone do alto-falante. Você também pode usar o atalho para iniciar ou parar a leitura. O OpenBot baixa o Supertonic 3 (145 MB) se necessário.",
+  "settings.shortcuts.readSelection.permission":
+    "Permita o acesso do OpenBot em Ajustes do Sistema > Privacidade e Segurança > Acessibilidade.",
+  "settings.shortcuts.readSelection.empty":
+    "Selecione um texto em um app que permita acesso à seleção e tente de novo.",
+  "settings.shortcuts.readSelection.tooLong": "Selecione até 100.000 caracteres por vez.",
+  "settings.shortcuts.readSelection.unsupported": "O Supertonic não pode ler neste idioma.",
+  "settings.shortcuts.readSelection.failed": "Não foi possível ler o texto selecionado em voz alta.",
   "settings.shortcuts.command.newThread": "Novo tópico",
   "settings.shortcuts.command.previousThread": "Tópico anterior",
   "settings.shortcuts.command.nextThread": "Próximo tópico",
@@ -969,10 +1016,13 @@ export const messages = {
     "Mais lento. 30 idiomas, também chinês misturado com inglês. Detecta sozinho o idioma falado.",
   "settings.voice.model.senseVoice.description": "Rápido. Chinês, cantonês, japonês, coreano e inglês.",
   "settings.voice.model.zipformerThai.description": "Rápido. Só tailandês. Download pequeno.",
+  "settings.voice.model.lomasubOpen.description": "Menos erros que o Zipformer Thai. Só tailandês. Mais lento.",
   "settings.voice.language.findsItself":
     "Este modelo detecta sozinho o idioma falado. Para definir um idioma, use o Whisper, o Cohere ou o ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "O Zipformer Thai reconhece só tailandês. Para definir um idioma, use o Whisper, o Cohere ou o ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "O Lomasub-open reconhece só tailandês. Para definir um idioma, use o Whisper, o Cohere ou o ElevenLabs.",
   "settings.voice.languages.title": "Idiomas preferidos",
   "settings.voice.languages.description":
     "Os modelos que conhecem bem esses idiomas aparecem primeiro, como sugeridos.",

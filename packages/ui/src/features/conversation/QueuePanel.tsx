@@ -1,7 +1,7 @@
 import { providerDisplayName } from "@openbot/contracts/agent-providers";
 import { expandAttachmentReferences } from "@openbot/contracts/attachment-references";
 import { expandChatTagReferences } from "@openbot/contracts/chat-tag-references";
-import type { QueueDelivery, QueueHold } from "@openbot/contracts/ipc";
+import { type QueueDelivery, type QueueHold, queuedMessageRunsInNewThread } from "@openbot/contracts/ipc";
 import { Button, ConfirmDialog, LabelTooltip, LabelTooltipTrigger, Plus } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
@@ -23,6 +23,7 @@ interface QueuePanelProps {
   onSteer?: ((deliveryId: string) => void) | undefined;
   sendsNow?: boolean | undefined;
   routineRuns?: boolean | undefined;
+  routineThread?: boolean | undefined;
   agentRequestRuns?: boolean | undefined;
   onRunAsTask?: ((deliveryId: string) => void) | undefined;
   onCancel: (deliveryId: string) => void;
@@ -456,7 +457,7 @@ export function QueuePanel(props: QueuePanelProps) {
                           <span class="sr-only"> {steerFailedReason()}</span>
                         </span>
                       </Show>
-                      <Show when={props.onSteer}>
+                      <Show when={!(props.routineThread && delivery.sender.kind === "routine") && props.onSteer}>
                         {(steer) => {
                           const steerWaitsForRoutine = () =>
                             !props.sendsNow && Boolean(props.routineRuns) && !props.canSteer;
@@ -524,7 +525,7 @@ export function QueuePanel(props: QueuePanelProps) {
                           );
                         }}
                       </Show>
-                      <Show when={props.onRunAsTask}>
+                      <Show when={queuedMessageRunsInNewThread(delivery) && props.onRunAsTask}>
                         {(runAsTask) => (
                           <LabelTooltip content={t("queue.item.runAsTask")}>
                             <LabelTooltipTrigger

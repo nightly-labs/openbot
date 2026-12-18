@@ -25,6 +25,7 @@ import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { RoutineTimer } from "../src/backend/routine-timer";
 import { WorkflowStore } from "../src/backend/workflows/workflow-store";
 import { WorkflowTriggers, workflowScheduleDueAt } from "../src/backend/workflows/workflow-triggers";
+import { routineTestThreads } from "./routine-test-threads";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "routine-due-revalidation-e2e");
@@ -150,7 +151,7 @@ async function openFixture(root: string): Promise<Fixture> {
         excludedAgents: () => new Set(),
         isRunning: () => false,
         usageLimited: (agentId) => limited.has(agentId),
-        routineThread: () => null,
+        routineThread: routineTestThreads(store, mailbox, conversation),
         waitThread: () => null,
         queueHold: () => null,
         routineDeleted: () => Effect.void,
@@ -216,8 +217,8 @@ function seed(fixture: Fixture, kind: ScheduleKind, mutation: Mutation): Seed {
 
 function deliveryCount(fixture: Fixture, routine: Routine): number {
   return fixture.mailbox
-    .conversationMessages(fixture.agentId)
-    .filter((message) => message.routine?.routineId === routine.id).length;
+    .taskRoutineDeliveries(fixture.agentId)
+    .filter((message) => message.sender.kind === "routine" && message.sender.routineId === routine.id).length;
 }
 
 function runCount(fixture: Fixture, routine: Routine): number {
@@ -318,8 +319,9 @@ async function raceCase(fixture: Fixture, kind: ScheduleKind, mutation: Mutation
     assert.equal(run?.routineName, "Current name");
     assert.equal(
       fixture.mailbox
-        .conversationMessages(fixture.agentId)
-        .filter((message) => message.routine?.routineId === saved.changed.id)[0]?.text,
+        .taskRoutineDeliveries(fixture.agentId)
+        .filter((message) => message.sender.kind === "routine" && message.sender.routineId === saved.changed.id)[0]
+        ?.text,
       "Current instruction",
     );
   }
@@ -563,6 +565,7 @@ async function blockedDelivery(recovery: boolean): Promise<void> {
   const channelId = randomUUID();
   const channelStates: string[] = [];
   const channelRuns = new ChannelRoutineStore(database);
+  const webhookIssues: Effect.Effect<void>[] = [];
   const channelScheduler = new ChannelRoutineScheduler({
     channels,
     hooks: {
@@ -575,6 +578,9 @@ async function blockedDelivery(recovery: boolean): Promise<void> {
       emitError: (code) => errors.push(code),
       excludedChannels: () => new Set(),
       usageLimited: () => false,
+      forkRun: (run) => {
+        webhookIssues.push(run);
+      },
     },
   });
   const workflows = new WorkflowStore({ database, nextDueAt: workflowScheduleDueAt(() => "UTC") });
@@ -694,6 +700,30 @@ async function blockedDelivery(recovery: boolean): Promise<void> {
     assert.equal(deliveryCount(fixture, first), 1);
     assert.deepEqual(errors, []);
     if (!recovery) {
+      const hook = channelScheduler.saveRecord(channelId, undefined, {
+        name: "Webhook check",
+        instruction: "Read the event.",
+        active: true,
+        timezone: "UTC",
+        trigger: { kind: "webhook", eventType: null, filters: [], secretCiphertext: "sealed" },
+      });
+      const tasksBefore = channels.store.tasks(channelId).length;
+      const received = await runCauseEffect(
+        channelScheduler.receiveWebhook(channelId, hook.id, {
+          deliveryId: "channel-webhook-1",
+          eventType: "check",
+          data: null,
+          occurredAt: at(5).toISOString(),
+          receivedAt: at(5).toISOString(),
+        }),
+      );
+      assert.equal(received.kind, "started", "The channel webhook run was not stored.");
+      assert.equal(channels.store.tasks(channelId).length, tasksBefore, "The request went out before the answer.");
+      const [webhookIssue] = webhookIssues.splice(0);
+      assert.ok(webhookIssue, "The channel request was not queued after the answer.");
+      await Effect.runPromise(webhookIssue);
+      assert.ok(channelRuns.listRuns(channelId, hook.id)[0]?.requestMessageId);
+      assert.equal(channels.store.tasks(channelId).length, tasksBefore + 1, "The channel request did not go out.");
       const rejected = channelRuns.create({ ...input, channelId, schedule: schedule("once", at(1)) }, at(5));
       const requests: Effect.Effect<void>[] = [];
       await runCauseEffect(

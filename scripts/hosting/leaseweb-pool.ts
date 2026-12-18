@@ -78,6 +78,9 @@ const keyLines = (text: string) =>
     .filter((line) => line !== "" && !line.startsWith("#"));
 const keyBlob = (line: string) => line.split(/\s+/u)[1] ?? "";
 const REINSTALL_WAIT_MS = 15 * 60_000;
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const STOPPED_START_AFTER_MS = 2 * 60_000;
+const LEASEWEB_STOPPED = "STOPPED";
 const VPS_ID_PATTERN = /^\d{1,20}$/u;
 const HOST_ID_PATTERN = /^(?:leaseweb|contabo):\d{1,20}$/u;
 type Provider = "leaseweb" | "contabo";
@@ -582,6 +585,8 @@ const moveProblems = (report: MoveReport) => {
   if (before !== "" && before !== after) problems.push("the crontab is not the crontab of the old machine");
   const [, notStarted = "0"] = report.get("reboot_jobs") ?? [];
   if (notStarted !== "0") problems.push(`${notStarted} @reboot jobs did not start`);
+  const [, unitsNotStarted = "0"] = report.get("user_units") ?? [];
+  if (unitsNotStarted !== "0") problems.push(`${unitsNotStarted} systemd user units did not start`);
   return problems;
 };
 
@@ -590,11 +595,13 @@ const moveFacts = (report: MoveReport) => {
   const [restored = "0"] = report.get("tmp") ?? [];
   const [before = ""] = report.get("crontab") ?? [];
   const [started = "0"] = report.get("reboot_jobs") ?? [];
+  const [unitsStarted] = report.get("user_units") ?? [];
   return [
     extracted === undefined ? "files not counted" : `${extracted} files`,
     `${restored} /tmp entries`,
     before === "" || before === "none" ? "no crontab" : "crontab kept",
     `${started} @reboot jobs started`,
+    ...(unitsStarted === undefined ? [] : [`${unitsStarted} systemd user units started`]),
   ];
 };
 const gigabytes = (bytes: number) => `${(bytes / 1e9).toFixed(1)} GB`;
@@ -1306,7 +1313,7 @@ exit "$started"`,
       await this.#erase(machine, eraseKeys);
     } catch (error) {
       throw new Error(
-        `Server ${row.server_id} is in B2, but ${machine.host} still has its data. Run prepare --reinstall for it.`,
+        `Server ${row.server_id} is in B2, but ${machine.host} still has its data: ${errorText(error)} Run prepare --reinstall for it.`,
         { cause: error },
       );
     }
@@ -1419,7 +1426,7 @@ exit "$started"`,
       await this.#erase(machine, eraseKeys);
     } catch (error) {
       throw new Error(
-        `Server ${row.server_id} is in B2 and restores on a ${target}, but ${machine.host} still has its data. Run prepare --reinstall for it.`,
+        `Server ${row.server_id} is in B2 and restores on a ${target}, but ${machine.host} still has its data: ${errorText(error)} Run prepare --reinstall for it.`,
         { cause: error },
       );
     }
@@ -1559,7 +1566,12 @@ bash ${MACHINE_HOSTING}/move-from-boat.sh import ${MACHINE_ARCHIVE}`,
          WHERE server_id = ${server} AND operator_host = ${targetHost} AND move_started_at = ${claim}`,
       );
       try {
-        this.#remote(target, "systemctl disable --now openbot.service");
+        this.#remote(
+          target,
+          `systemctl disable --now openbot.service
+loginctl disable-linger user 2>/dev/null || true
+systemctl stop "user@$(id -u user).service" 2>/dev/null || true`,
+        );
       } catch (stopError) {
         logger.error(`OpenBot did not stop on ${target.host}. Stop it by hand.`, toLogValue(stopError));
       }
@@ -1588,7 +1600,8 @@ bash ${MACHINE_HOSTING}/move-from-boat.sh import ${MACHINE_ARCHIVE}`,
         this.#remote(
           machine,
           `systemctl disable --now openbot.service
-for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; done`,
+for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; done
+loginctl disable-linger user 2>/dev/null || true`,
         );
       } catch (error) {
         disabled = false;
@@ -1596,7 +1609,7 @@ for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; do
       }
       logger.warn(
         `Server ${row.server_id} runs on ${target.host}, but its move is not complete: ${problems.join("; ")}. ` +
-          `${machine.host} keeps the old copy with OpenBot, cron and atd disabled. Examine both, then run prepare --reinstall for ${machine.host}.`,
+          `${machine.host} keeps the old copy with OpenBot, cron, atd and the systemd user units disabled. Examine both, then run prepare --reinstall for ${machine.host}.`,
       );
       await this.#alert(
         [
@@ -1604,7 +1617,7 @@ for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; do
           `${row.server_id.slice(0, 8)} on ${target.host}`,
           ...problems,
           disabled
-            ? `${machine.host} keeps the old copy with OpenBot, cron and atd disabled`
+            ? `${machine.host} keeps the old copy with OpenBot, cron, atd and the systemd user units disabled`
             : `${machine.host} keeps the old copy · OpenBot was not disabled there`,
           offline,
         ].join(" · "),
@@ -1616,7 +1629,7 @@ for unit in cron atd; do systemctl disable --now "$unit" 2>/dev/null || true; do
       await this.#erase(machine, eraseKeys);
     } catch (error) {
       throw new Error(
-        `Server ${row.server_id} runs on ${target.host}, but ${machine.host} still has its data. Run prepare --reinstall for it.`,
+        `Server ${row.server_id} runs on ${target.host}, but ${machine.host} still has its data: ${errorText(error)} Run prepare --reinstall for it.`,
         { cause: error },
       );
     }
@@ -2009,7 +2022,62 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     return machine.provider === "contabo" ? await this.#contaboKeys() : [];
   }
 
+  #stoppedAtLeaseweb(machine: Vps) {
+    return machine.provider === "leaseweb" && machine.state === LEASEWEB_STOPPED;
+  }
+
+  async #requestStart(machine: Vps) {
+    const response = await this.#leaseweb(machine.key, `/${machine.id}/start`, { method: "POST" });
+    if (response.ok) logger.info(`${machine.host} is stopped at Leaseweb. It is started one time.`);
+    return response;
+  }
+
+  async #startLeaseweb(machine: Vps) {
+    const response = await this.#requestStart(machine);
+    if (!response.ok) throw new Error(`Leaseweb refused the start of ${machine.host}: ${response.status}.`);
+    return Date.now();
+  }
+
+  async #startAfterReinstall(machine: Vps) {
+    const response = await this.#requestStart(machine);
+    if (response.ok) return Date.now();
+    logger.warn(
+      `Leaseweb refused the start of ${machine.host}: ${response.status}. Its reinstall can still run, so the start is tried again.`,
+    );
+    return undefined;
+  }
+
+  async #isStopped(machine: Vps) {
+    if (machine.provider !== "leaseweb") return false;
+    try {
+      return this.#stoppedAtLeaseweb(await this.#vps(machine.id));
+    } catch (error) {
+      logger.warn(`Leaseweb did not give the state of ${machine.host}: ${errorText(error)}`);
+      return false;
+    }
+  }
+
+  async #failWhenStoppedAgain(machine: Vps, startedAt: number) {
+    if (Date.now() - startedAt < STOPPED_START_AFTER_MS || !(await this.#isStopped(machine))) return;
+    throw new Error(
+      `${machine.host} stopped again at Leaseweb after its start. Open a Leaseweb ticket for VPS ${machine.id}.`,
+    );
+  }
+
+  async #startStopped(machine: Vps, stopped: boolean) {
+    if (!stopped) return;
+    const startedAt = await this.#startLeaseweb(machine);
+    const deadline = startedAt + REINSTALL_WAIT_MS;
+    while (Date.now() < deadline) {
+      await delay(10_000);
+      if (this.#hostKeys(machine) !== "") return;
+      await this.#failWhenStoppedAgain(machine, startedAt);
+    }
+    throw new Error(`${machine.host} did not answer on SSH in ${REINSTALL_WAIT_MS / 60_000} minutes after its start.`);
+  }
+
   async #erase(machine: Vps, contaboKeys: number[]) {
+    await this.#startStopped(machine, await this.#isStopped(machine));
     const oldKeys = this.#hostKeys(machine);
     if (oldKeys === "") throw new Error(`${machine.host} does not answer on SSH, so it is not reinstalled.`);
     if (machine.provider === "contabo") {
@@ -2027,11 +2095,18 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
   }
 
   async #waitForReinstall(machine: Vps, oldKeys: string) {
-    const deadline = Date.now() + REINSTALL_WAIT_MS;
+    const reinstalledAt = Date.now();
+    const deadline = reinstalledAt + REINSTALL_WAIT_MS;
+    let startedAt: number | undefined;
     while (Date.now() < deadline) {
       await delay(10_000);
       const keys = this.#hostKeys(machine);
       if (keys !== "" && keys !== oldKeys) return;
+      if (keys !== "") continue;
+      if (startedAt !== undefined) await this.#failWhenStoppedAgain(machine, startedAt);
+      else if (Date.now() - reinstalledAt >= STOPPED_START_AFTER_MS && (await this.#isStopped(machine))) {
+        startedAt = await this.#startAfterReinstall(machine);
+      }
     }
     throw new Error(`${machine.host} did not finish its reinstall in ${REINSTALL_WAIT_MS / 60_000} minutes.`);
   }
@@ -2328,6 +2403,12 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     const release = await this.#release();
     for (const id of ids) {
       const machine = await this.#freeMachine(id);
+      const stopped = this.#stoppedAtLeaseweb(machine);
+      if (!this.#apply && stopped) {
+        logger.info(`${id} is stopped at Leaseweb. --apply starts it, then reads its state.`);
+        continue;
+      }
+      if (this.#apply) await this.#startStopped(machine, stopped);
       const keyState = this.#machineState(machine);
       const newKeyState =
         keyState === null && !reinstall && this.#apply ? await this.#stateWithNewHostKey(machine) : null;

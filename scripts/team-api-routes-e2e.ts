@@ -20,6 +20,7 @@ import { isDeepStrictEqual } from "node:util";
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import type { CreditMediaModel } from "@openbot/contracts/credit-media";
 import { FEEDBACK_CHECK_CAPABILITY, feedbackChatPath } from "@openbot/contracts/feedback";
+import { defaultFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import { ATTACHMENT_LIMITS, INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AccountUsageLimit,
@@ -134,6 +135,8 @@ import {
   withWhatsAppReadOnly,
   withWhatsAppStatusReactions,
   withWhatsAppWorkingMessages,
+  DISCONNECTED_GITHUB_CONNECTOR,
+  type GitHubConnectorStatus,
 } from "@openbot/contracts/ipc";
 import { mcpAccountUrl } from "@openbot/contracts/mcp-accounts";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
@@ -255,6 +258,7 @@ import {
 } from "@openbot/contracts/team-protocol/agent-waits-v1";
 import { ANTIGRAVITY_ACCOUNT_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-account-code-sign-in-v1";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
+import { APPROVAL_REQUEST_SCOPE_CAPABILITY } from "@openbot/contracts/team-protocol/approval-request-scope-v1";
 import { ATTACHMENT_PREVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import {
   ATTACHMENT_RANGE_MAX_BYTES,
@@ -437,6 +441,8 @@ import {
   EMAIL_FILES_CAPABILITY,
   EMAIL_MULTI_ACCOUNT_CAPABILITY,
   EMAIL_ORDER_CAPABILITY,
+  EMAIL_LINK_ROUTES,
+  EMAIL_LINKS_CAPABILITY,
   EMAIL_ROUTES,
   EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
@@ -450,6 +456,12 @@ import {
   FEEDBACK_WITHDRAW_CAPABILITY,
   FEEDBACK_WITHDRAW_ROUTES,
 } from "@openbot/contracts/team-protocol/feedback-withdraw-v1";
+import {
+  decodeFollowUpsResponse,
+  defaultFollowUpSettings,
+  FOLLOW_UP_ROUTES,
+  FOLLOW_UPS_CAPABILITY,
+} from "@openbot/contracts/team-protocol/follow-ups-v1";
 import {
   GEMINI_LIVE_VOICE_CAPABILITY,
   GEMINI_LIVE_VOICE_EVENT,
@@ -574,11 +586,13 @@ import {
 } from "@openbot/contracts/team-protocol/model-visibility-v1";
 import { NEAR_WALLET_CAPABILITY, NEAR_WALLET_ROUTES } from "@openbot/contracts/team-protocol/near-wallet-v1";
 import {
+  NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY,
   NOTIFICATION_RULES_CAPABILITY,
   NOTIFICATION_RULES_ROUTES,
 } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { OPENBOT_CREDITS_EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/openbot-credits-events-v1";
 import { OPENBOT_MCP_CAPABILITY, OPENBOT_MCP_ROUTE } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
+import { optionalTeamEvent, optionalTeamEventToCurrent } from "@openbot/contracts/team-protocol/optional-events";
 import { optionalRouteCodec } from "@openbot/contracts/team-protocol/optional-routes";
 import {
   PASSWORD_MANAGERS_CAPABILITY,
@@ -657,6 +671,11 @@ import {
   PROVIDER_USAGE_RESET_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-usage-reset-v1";
 import {
+  PROVIDER_SIGN_OUT_CAPABILITY,
+  PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY,
+  PROVIDER_SIGN_OUT_ROUTES,
+} from "@openbot/contracts/team-protocol/provider-sign-out-v1";
+import {
   PROVIDER_USE_CAPABILITY,
   PROVIDER_USE_CODECS,
   PROVIDER_USE_ROUTES,
@@ -681,6 +700,7 @@ import {
   ROUTINE_CALENDAR_CAPABILITY,
   ROUTINE_CALENDAR_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-calendar-v1";
+import { ROUTINE_CARDS_CAPABILITY, ROUTINE_CARDS_ROUTES } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import {
   ROUTINE_CHECK_SCRIPTS_CAPABILITY,
   ROUTINE_CHECK_SCRIPTS_ROUTES,
@@ -704,6 +724,7 @@ import {
   ROUTINE_RUN_PLACE_CAPABILITY,
   ROUTINE_RUN_PLACE_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-run-place-v1";
+import { ROUTINE_THREAD_TURN_CAPABILITY } from "@openbot/contracts/team-protocol/routine-thread-turn-v1";
 import { ROUTINES_ONCE_CAPABILITY, ROUTINES_ONCE_ROUTES } from "@openbot/contracts/team-protocol/routines-once-v1";
 import { SERVER_RECAP_CAPABILITY, SERVER_RECAP_ROUTES } from "@openbot/contracts/team-protocol/server-recap-v1";
 import { SETTING_LINK_MARKERS_CAPABILITY } from "@openbot/contracts/team-protocol/setting-link-markers-v1";
@@ -754,6 +775,11 @@ import {
 import { TEAM_LONG_CAPABILITY_LISTS_CAPABILITY, TEAM_PROTOCOL_V9 } from "@openbot/contracts/team-protocol/v9";
 import { encodeTeamProtocolV9WebRtcHttpRequest } from "@openbot/contracts/team-protocol/v9-webrtc-adapter";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
+import {
+  CONNECTORS_CAPABILITY,
+  GITHUB_ACCOUNTS_CAPABILITY,
+  GITHUB_ACCOUNTS_ROUTES,
+} from "@openbot/contracts/team-protocol/connectors-v1";
 import { decodeTeamProtocolV10WebRtcHttpResponse } from "@openbot/contracts/team-protocol/v10-webrtc-adapter";
 import { VAULT_IMPORT_CAPABILITY, VAULT_IMPORT_ROUTES } from "@openbot/contracts/team-protocol/vault-import-v1";
 import { VAULT_MEMBER_SAVE_CAPABILITY } from "@openbot/contracts/team-protocol/vault-member-save-v1";
@@ -763,13 +789,13 @@ import { VAULT_V2_CAPABILITY, VAULT_V2_ROUTES } from "@openbot/contracts/team-pr
 import { VAULT_V3_CAPABILITY, VAULT_V3_ROUTES } from "@openbot/contracts/team-protocol/vault-v3";
 import { VAULT_V4_CAPABILITY, VAULT_V4_ROUTES } from "@openbot/contracts/team-protocol/vault-v4";
 import {
-  VOICE_MESSAGE_AUDIO_CAPABILITY,
-  VOICE_MESSAGE_AUDIO_ROUTES,
-} from "@openbot/contracts/team-protocol/voice-message-audio-v1";
-import {
   VOICE_AGENT_PREPARE_CAPABILITY,
   VOICE_AGENT_PREPARE_ROUTE,
 } from "@openbot/contracts/team-protocol/voice-agent-prepare-v1";
+import {
+  VOICE_MESSAGE_AUDIO_CAPABILITY,
+  VOICE_MESSAGE_AUDIO_ROUTES,
+} from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import {
   VOICE_TRANSCRIPTION_CAPABILITY,
   VOICE_TRANSCRIPTION_ROUTES,
@@ -850,6 +876,7 @@ import { DASHBOARD_PAGES_FILE, DashboardPagesStore } from "../src/backend/dashbo
 import { DashboardRefresher, dashboardCommandEnvironment } from "../src/backend/dashboard-refresher";
 import { DASHBOARD_FILE, DashboardStore } from "../src/backend/dashboard-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import { FollowUps } from "../src/backend/follow-ups/service";
 import { LIBRARY_FOLDERS_FILE, LibraryFoldersStore } from "../src/backend/library-folders-store";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { MessageDeleteRefused } from "../src/backend/message-delete";
@@ -865,7 +892,7 @@ import {
   resolveWorkspaceFile as resolveWorkspaceFileOnDisk,
 } from "../src/backend/workspace-paths";
 import { HostAccountActivity } from "../src/main/account-activity-reporter";
-import type { AgentAccessState } from "../src/main/agent-access-store";
+import { type AgentAccessState, otherMembersAgentIds } from "../src/main/agent-access-store";
 import { createAgentDefaultsPreferenceStore } from "../src/main/agent-defaults-preference-store";
 import { createAgentDefaultsSettings } from "../src/main/agent-defaults-settings";
 import { createAgentFolders } from "../src/main/agent-folders";
@@ -943,7 +970,6 @@ import {
   createPromptSuggestionsPreferenceStore,
   promptSuggestionsControl,
 } from "../src/main/prompt-suggestions-preference-store";
-import { createVoiceAudioPreferenceStore, voiceAudioControl } from "../src/main/voice-audio-preference-store";
 import { ProviderAccountsHost } from "../src/main/provider-accounts-host";
 import { ProviderCredentialStore } from "../src/main/provider-credential-store";
 import {
@@ -981,6 +1007,7 @@ import { TeamApiServer } from "../src/main/team-api-server";
 import { TeamStore } from "../src/main/team-store";
 import { VaultService } from "../src/main/vault-service";
 import { VaultStore } from "../src/main/vault-store";
+import { createVoiceAudioPreferenceStore, voiceAudioControl } from "../src/main/voice-audio-preference-store";
 import { VoiceOperationError } from "../src/main/voice-model-service";
 import { visibleWatchChannels } from "../src/main/watch-relay-commands";
 import { CODEX_FILE_CHANGE_PATH, codexFileChangeApproval } from "./file-change-approval-target-e2e";
@@ -1650,6 +1677,7 @@ const dashboardPageRoutines = (agentId: string) => (agentId === "agent-ada" ? [d
 dashboardPages.bindRoutines(dashboardPageRoutines);
 
 const routineRecordTimes = { createdAt: "2026-11-01T08:00:00.000Z", updatedAt: "2026-11-01T08:00:00.000Z" };
+const mainChatRoutines = new Set(["routine-ada", "routine-hook", "routine-once"]);
 let routineRecords: OwnedRoutineRecord[] = [
   {
     id: "routine-ada",
@@ -1766,6 +1794,10 @@ const fakeRoutineRunPlaces: TeamApiRoutineRunPlaces = {
     routineRecords.find((routine) => routine.ownerId === owner.id && routine.id === routineId) ?? null,
   save: (owner, routineId, input) => {
     record("saveRoutineRecord", owner, routineId, input);
+    if (routineId && input.runIn) {
+      if (input.legacyChat) mainChatRoutines.add(routineId);
+      else mainChatRoutines.delete(routineId);
+    }
     const current = routineRecords.find((routine) => routine.id === routineId);
     if (!current) throw new Error("No routine record to save.");
     const saved = { ...current, ...(input.runIn ? { runIn: input.runIn } : {}) };
@@ -1943,6 +1975,12 @@ const fakeAgents: TeamApiAgents = {
     record("listQueue", agentId);
     return queueSnapshot(agentId);
   },
+  queuedDeliveryPositions: (agentId) =>
+    new Map(
+      queueSnapshot(agentId).deliveries.flatMap((delivery) =>
+        delivery.status === "queued" && delivery.position !== null ? [[delivery.id, delivery.position] as const] : [],
+      ),
+    ),
   listActiveQueues: (agentIds) => {
     record("listActiveQueues", agentIds);
     return agentIds.map(activeQueue);
@@ -2158,14 +2196,16 @@ const fakeAgents: TeamApiAgents = {
   updateMemory: unused("updateMemory"),
   deleteMemory: unused("deleteMemory"),
   clearMemories: unused("clearMemories"),
+  mainChatRoutineIds: () => mainChatRoutines,
   listRoutines: (agentId) =>
     routineRecords
       .filter((routine) => routine.ownerId === agentId && routine.trigger.kind === "schedule")
       .map(agentRoutineOf),
-  createRoutine: (input) => {
+  createRoutine: (input, options) => {
     record("createRoutine", input);
     const { agentId, schedule, limitPolicy, missedPolicy, runIn, ...fields } = input;
     const id = `routine-new-${routineRecords.length + 1}`;
+    if (options?.legacyChat && runIn !== "thread") mainChatRoutines.add(id);
     const created: OwnedRoutineRecord = {
       id,
       ownerId: agentId,
@@ -2188,6 +2228,10 @@ const fakeAgents: TeamApiAgents = {
   },
   updateRoutine: (input, options) => {
     record("updateRoutine", input, options);
+    if (input.runIn) {
+      if (options?.legacyChat) mainChatRoutines.add(input.routineId);
+      else mainChatRoutines.delete(input.routineId);
+    }
     const current = routineRecords.find(
       (routine) => routine.ownerId === input.agentId && routine.id === input.routineId,
     );
@@ -2565,10 +2609,36 @@ const fakeAgents: TeamApiAgents = {
 };
 
 let longThreadQueue = false;
+let fullThreadList = false;
 let queuedTaskHold: AgentTaskHold | null = null;
 let namingTaskId: string | null = null;
+const openedRoutineThreads = new Set<string>();
 const fakeAgentTasks: TeamApiAgentTasks = {
   listAgents: () => agents,
+  tasksForReader: (snapshot, readerId) => ({
+    ...snapshot,
+    tasks: snapshot.tasks.map((task) =>
+      task.routineId
+        ? {
+            ...task,
+            routineThreadOpened: openedRoutineThreads.has(`${readerId}:${task.id}`),
+            ...(task.state === "closed"
+              ? {}
+              : {
+                  activeRoutineCards: [
+                    {
+                      runId: "run-ada",
+                      name: task.title,
+                      createdAt: task.createdAt,
+                      sourceThreadId: null,
+                      status: "running" as const,
+                    },
+                  ],
+                }),
+          }
+        : task,
+    ),
+  }),
   listTasks: (agentId) => {
     record("listTasks", agentId);
     const task = (id: string, queue: QueueDelivery[]): AgentTask => ({
@@ -2594,6 +2664,18 @@ const fakeAgentTasks: TeamApiAgentTasks = {
       closedAt: null,
       ...(id === namingTaskId ? { naming: true } : {}),
     });
+    if (fullThreadList)
+      return {
+        agentId,
+        limit: 4,
+        tasks: [
+          ...Array.from({ length: INPUT_LIMITS.agentRoutines }, (_, index) => ({
+            ...task(`worker-${index}`, []),
+            routineId: `routine-${index}`,
+          })),
+          ...Array.from({ length: INPUT_LIMITS.agentTasks }, (_, index) => task(`chat-${index}`, [])),
+        ],
+      };
     const waiting: QueueDelivery = {
       id: "delivery-thread",
       messageId: "message-thread",
@@ -2628,12 +2710,14 @@ const fakeAgentTasks: TeamApiAgentTasks = {
       : [waiting];
     const asking: AgentTask = {
       ...task("task-idle", []),
+      routineId: "routine-ada",
       awaitedReplies: [{ messageId: "message-asked", recipientAgentId: "agent-grace", status: "running" }],
     };
     return { agentId, tasks: [task("task-queued", queue), asking], limit: 10 };
   },
-  readTask: (agentId, taskId, purpose) => {
+  readTask: (agentId, taskId, purpose, readerId) => {
     record("readTask", [agentId, taskId], purpose);
+    if (purpose === "chat" && readerId) openedRoutineThreads.add(`${readerId}:${taskId}`);
     return {
       agentId,
       threadId: "thread-multi-select",
@@ -2671,6 +2755,7 @@ const fakeAgentTasks: TeamApiAgentTasks = {
       tasks: [
         {
           id: "task-archived",
+          routineId: "routine-archived",
           agentId: input.agentId,
           threadId: "thread-task-archived",
           origin: "agent",
@@ -2783,6 +2868,10 @@ const fakeAgentTasks: TeamApiAgentTasks = {
         deliveries: [{ id: "delivery-reply", recipientAgentId: input.agentId, status: "queued", position: 1 }],
       };
     }),
+  stopRoutineRun: (input) => {
+    record("stopRoutineRun", input);
+    return Effect.void;
+  },
   stopTask: unused("stopTask"),
   closeTask: unused("closeTask"),
   reopenTask: (input) => {
@@ -3235,13 +3324,28 @@ const whatsappMessaging: TeamApiConnectors["messaging"] = {
       whatsappAgentConnections.delete(workspaceId);
     }),
 };
+const githubAccountRemovals: { login: string; opensPage: boolean }[] = [];
+let githubAccountLogins = ["octocat", "octo-org-bot"];
+const githubAccountsStatus = (): GitHubConnectorStatus => ({
+  ...DISCONNECTED_GITHUB_CONNECTOR,
+  available: true,
+  state: "connected",
+  login: githubAccountLogins[0] ?? null,
+  accounts: githubAccountLogins.map((login) => ({ login, avatarUrl: null, state: "connected" })),
+});
 const connectors: TeamApiConnectors = {
   github: {
     status: unused("github.status"),
-    pages: unused("github.pages"),
+    pages: () => ({ installUrl: null, revokeUrl: "https://github.com/settings/connections/applications/e2e" }),
     connect: unused("github.connect"),
     cancel: unused("github.cancel"),
     disconnect: unused("github.disconnect"),
+    disconnectAccount: (login, opensPage) =>
+      Effect.sync(() => {
+        githubAccountRemovals.push({ login, opensPage });
+        githubAccountLogins = githubAccountLogins.filter((known) => known.toLowerCase() !== login.toLowerCase());
+        return githubAccountsStatus();
+      }),
     repositories: unused("github.repositories"),
   },
   messaging: whatsappMessaging,
@@ -3637,7 +3741,9 @@ const remoteChatContent = new RemoteChatContentPreferenceStore(remoteChatContent
 const agentLevelsFile = join(root, "agent-notification-levels.json");
 const agentLevels = new AgentNotificationLevelStore(agentLevelsFile);
 const notificationRulesFile = join(root, "notification-rules.json");
-const notificationRules = new NotificationRulesStore(notificationRulesFile, agentLevels);
+const notificationRules = new NotificationRulesStore(notificationRulesFile, agentLevels, (memberId) =>
+  otherMembersAgentIds(accessLevels, memberId),
+);
 const sidebarPinsFile = join(root, "sidebar-pins.json");
 const sidebarPinStore = new SidebarPinStore(sidebarPinsFile);
 let customEndpoints: CustomProviderSummary[] = [
@@ -3954,6 +4060,46 @@ try {
     now: () => googleAppsNow,
     credits: googleAppsCreditsFake,
   });
+  let followUpTime = Date.parse("2028-01-03T08:00:00Z");
+  const followUpAgents = agents.map((item) => ({ ...item, threadId: `main-${item.id}` }));
+  database.replaceAgents("roster", followUpAgents, "agents.created");
+  const followUps = new FollowUps({
+    database,
+    agents: () => followUpAgents,
+    agent: (id) => followUpAgents.find((record) => record.id === id),
+    now: () => followUpTime,
+    arm: () => {},
+    failed: () => assert.fail("Unexpected follow-up error"),
+    spare: () => true,
+    redact: (text) => text,
+    review: ({ sources, open }) =>
+      Effect.succeed({
+        items: [
+          {
+            source: 0,
+            evidence: sources[0]?.text ?? "",
+            replaces: open[0]?.id ?? null,
+            title: "Send the quote",
+            reason: "The customer asked for it.",
+            topic: "commitment" as const,
+            due: open.length ? "2028-01-07" : "2028-01-06",
+            dateQuote: open.length ? "Friday" : "Thursday",
+            draft: open.length ? null : "Draft on the original server",
+          },
+        ],
+        resolved: [],
+      }),
+    sources: {
+      active: (id) => !!store.getMember(id),
+      canChat: () => true,
+      canUseConnectors: () => false,
+      mailboxes: () => [],
+      githubAvailable: () => false,
+      readMail: () => Effect.fail("unavailable"),
+      readPull: () => Effect.fail("unavailable"),
+    },
+  });
+  fakeAgents.followUps = followUps;
   server = new TeamApiServer({
     appVersion: APP_VERSION,
     email: hostEmailService,
@@ -4585,6 +4731,13 @@ try {
         Effect.sync(() => {
           record("resetProviderUsage", { provider, accountId });
           return "reset" as const;
+        }),
+    },
+    providerSignOut: {
+      signOutProvider: (provider) =>
+        Effect.sync(() => {
+          record("signOutProvider", provider);
+          return providerStatus();
         }),
     },
     sidebarPins: {
@@ -6631,6 +6784,58 @@ try {
         invalidAttachment.map(summary),
         summary(sendUnknownFile),
         summary(sendDuplicateFiles),
+      ],
+    );
+    const links = { capabilities: [EMAIL_CAPABILITY, EMAIL_LINKS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const linkRequest = { accountId: "account-none", ref: { folderPath: "INBOX", uid: 7 } };
+    const locateRequest = { accountId: "account-none", messageId: "<order-42@acme.test>" };
+    const [memberLink, memberLocate, linkWithoutCapability, locateWithoutCapability] = await Promise.all([
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { token: bobToken, json: linkRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { token: bobToken, json: locateRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { token: bobToken, json: linkRequest, ...email }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { token: bobToken, json: locateRequest, ...email }),
+    ]);
+    const invalidLinks = await Promise.all([
+      call("POST", EMAIL_LINK_ROUTES.messageLink, {
+        token: bobToken,
+        json: { ...linkRequest, ref: { folderPath: "INBOX", uid: 0 } },
+        ...links,
+      }),
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { token: bobToken, json: { ...linkRequest, extra: true }, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, {
+        token: bobToken,
+        json: { ...locateRequest, messageId: "order-42@acme.test" },
+        ...links,
+      }),
+      call("POST", EMAIL_LINK_ROUTES.locate, {
+        token: bobToken,
+        json: { ...locateRequest, messageId: "<order 42@acme.test>" },
+        ...links,
+      }),
+    ]);
+    const signedOutLinks = await Promise.all([
+      call("POST", EMAIL_LINK_ROUTES.messageLink, { json: linkRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { json: locateRequest, ...links }),
+      call("POST", EMAIL_LINK_ROUTES.locate, { token: "not-a-session-token", json: locateRequest, ...links }),
+    ]);
+    check(
+      "the email link routes refuse a request with no session or a session that is not valid",
+      signedOutLinks.every((reply) => reply.status === 401),
+      signedOutLinks.map(summary),
+    );
+    check(
+      "a member with email-links-v1 asks the host for an email link and for the thread of a link; an older client and a request that is not valid are refused",
+      memberLink.status === 404 &&
+        memberLocate.status === 404 &&
+        errorIs(linkWithoutCapability, 400, sourceText("error.email.serverTooOld")) &&
+        errorIs(locateWithoutCapability, 400, sourceText("error.email.serverTooOld")) &&
+        invalidLinks.every((reply) => reply.status === 400),
+      [
+        summary(memberLink),
+        summary(memberLocate),
+        summary(linkWithoutCapability),
+        summary(locateWithoutCapability),
+        invalidLinks.map(summary),
       ],
     );
     const drafts = { capabilities: [EMAIL_CAPABILITY, EMAIL_DRAFTS_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
@@ -10316,7 +10521,11 @@ try {
       [summary(compatibility), summary(older), summary(unsupported)],
     );
     agents.splice(0, 1, agent("agent-ada", "Ada", "acp", "hearing-agent/default"));
-    const hearingOff = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.models, { token: bobToken, json: {}, ...voiceV10 });
+    const hearingOff = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.models, {
+      token: bobToken,
+      json: {},
+      ...voiceV10,
+    });
     const sendsWhileOff = callsOf("sendMessage").length;
     const offSend = await call("POST", VOICE_MESSAGE_AUDIO_ROUTES.send, {
       token: bobToken,
@@ -11111,6 +11320,63 @@ try {
         restoredEvent?.questions[0]?.options?.length === 2 &&
         !JSON.stringify(otherAgentEvent).includes("echo hello"),
       { plainEvent, restored: restoredEvent?.questions[0] ?? null },
+    );
+  }
+
+  {
+    const v10 = { protocol: TEAM_PROTOCOL_V10, capabilities: [CONNECTORS_CAPABILITY, GITHUB_ACCOUNTS_CAPABILITY] };
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises github-accounts-v1 on protocol 10 only",
+      list(field(compatibility.body, "capabilities")).includes(GITHUB_ACCOUNTS_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(GITHUB_ACCOUNTS_CAPABILITY),
+    );
+
+    const noCapability = await call("POST", GITHUB_ACCOUNTS_ROUTES.githubDisconnectAccount, {
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [CONNECTORS_CAPABILITY],
+      token: adaToken,
+      json: { login: "octo-org-bot" },
+    });
+    const member = await call("POST", GITHUB_ACCOUNTS_ROUTES.githubDisconnectAccount, {
+      ...v10,
+      token: bobToken,
+      json: { login: "octo-org-bot" },
+    });
+    check(
+      "without github-accounts-v1 the removal gets 400, a member gets 403, and the host keeps both accounts",
+      errorIs(noCapability, 400, sourceText("error.team.connectorsUnsupported")) &&
+        errorIs(member, 403, sourceText("error.team.adminRequired")) &&
+        githubAccountRemovals.length === 0,
+      { noCapability: summary(noCapability), member: summary(member) },
+    );
+
+    const removed = await call("POST", GITHUB_ACCOUNTS_ROUTES.githubDisconnectAccount, {
+      ...v10,
+      token: adaToken,
+      json: { login: "Octo-Org-Bot" },
+    });
+    const accounts = list(field(removed.body, "accounts")).map((account) => field(account, "login"));
+    check(
+      "an admin removes one GitHub account: the host keeps the other account and does not open a page",
+      removed.status === 200 &&
+        field(removed.body, "state") === "connected" &&
+        field(removed.body, "login") === "octocat" &&
+        isDeepStrictEqual(accounts, ["octocat"]) &&
+        isDeepStrictEqual(githubAccountRemovals, [{ login: "Octo-Org-Bot", opensPage: false }]),
+      summary(removed),
+    );
+
+    const blank = await call("POST", GITHUB_ACCOUNTS_ROUTES.githubDisconnectAccount, {
+      ...v10,
+      token: adaToken,
+      json: { login: "" },
+    });
+    check(
+      "a removal without a login gets 400",
+      blank.status === 400 && githubAccountRemovals.length === 1,
+      summary(blank),
     );
   }
 
@@ -13242,7 +13508,7 @@ try {
       reloadedRules.rules(bobId),
     );
 
-    const openRulesSocket = async (token: string) => {
+    const openRulesSocket = async (token: string, followUps = false) => {
       const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
         TEAM_PROTOCOL_V1_WEBSOCKET,
         `openbot-token.${token}`,
@@ -13254,7 +13520,7 @@ try {
         const value = parseJson(String(message.data));
         const type = field(value, "type");
         if (type === "agent-notification-levels-changed") levelEvents.push(value);
-        if (type === "notification-rules-changed") {
+        if (type === (followUps ? "follow-ups-changed" : "notification-rules-changed")) {
           events.push(value);
           for (const wake of waiters) wake();
         }
@@ -13263,7 +13529,13 @@ try {
         socket.addEventListener("open", () => resolveOpen(), { once: true });
         socket.addEventListener("error", () => reject(new Error("The event socket did not open.")), { once: true });
       });
-      socket.send(JSON.stringify({ type: "agent-event-scope", includeConversations: false, capabilities }));
+      socket.send(
+        JSON.stringify({
+          type: "agent-event-scope",
+          includeConversations: false,
+          capabilities: followUps ? [FOLLOW_UPS_CAPABILITY] : capabilities,
+        }),
+      );
       const arrived = (deadlineMs: number) =>
         new Promise<boolean>((resolveArrived) => {
           if (events.length > 0) return resolveArrived(true);
@@ -13321,6 +13593,325 @@ try {
         adaDevice.events.every((event) => field(event, "rules", "defaults", "updatedAt") === 0),
       [bobEvent, adaEvent],
     );
+
+    const onlyMineCall = (json: unknown) =>
+      call("POST", NOTIFICATION_RULES_ROUTES.defaults, {
+        token: bobToken,
+        json,
+        capabilities: [...capabilities, NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY],
+      });
+    const onlyMine = await onlyMineCall({ defaults: { ...defaults, onlyMyAgents: true, updatedAt: 400 } });
+    const accessBefore = accessLevels;
+    accessLevels = {
+      revision: 90,
+      everyone: {},
+      roles: [
+        { id: "role-ada", name: "Ada", agents: { "agent-oc": "chat", "agent-pi": "manage" }, memberIds: [adaId] },
+        { id: "role-shared", name: "Shared", agents: { "agent-ada": "chat" }, memberIds: [adaId, bobId] },
+        { id: "role-viewers", name: "Viewers", agents: { "agent-ada": "view" }, memberIds: [adaId] },
+      ],
+    };
+    const bobOthers = await rulesCall(NOTIFICATION_RULES_ROUTES.read, bobToken, {});
+    const bobOthersOld = await rulesCall(NOTIFICATION_RULES_ROUTES.read, bobToken, {}, 6);
+    const adaOthers = await rulesCall(NOTIFICATION_RULES_ROUTES.read, adaToken, {});
+    accessLevels = accessBefore;
+    const olderClient = await rulesCall(NOTIFICATION_RULES_ROUTES.defaults, bobToken, {
+      defaults: { ...defaults, awayAfterSeconds: 60, updatedAt: 401 },
+    });
+    const onlyMineOff = await onlyMineCall({ defaults: { ...defaults, onlyMyAgents: false, updatedAt: 402 } });
+    check(
+      "Only my agents is saved, a client without the capability keeps it, and the rules list the agents that a role gives with chat only to other members (#32685)",
+      list(field(compatibility.body, "capabilities")).includes(NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY) &&
+        field(onlyMine.body, "defaults", "onlyMyAgents") === true &&
+        field(bobOthers.body, "defaults", "onlyMyAgents") === true &&
+        isDeepStrictEqual(field(bobOthers.body, "otherMembersAgentIds"), ["agent-oc", "agent-pi"]) &&
+        isDeepStrictEqual(field(bobOthersOld.body, "otherMembersAgentIds"), ["agent-oc"]) &&
+        field(adaOthers.body, "otherMembersAgentIds") === undefined &&
+        field(olderClient.body, "defaults", "awayAfterSeconds") === 60 &&
+        field(olderClient.body, "defaults", "onlyMyAgents") === true &&
+        onlyMineOff.status === 200 &&
+        field(onlyMineOff.body, "defaults", "onlyMyAgents") === undefined &&
+        field(onlyMineOff.body, "otherMembersAgentIds") === undefined,
+      [
+        summary(onlyMine),
+        summary(bobOthers),
+        summary(bobOthersOld),
+        summary(adaOthers),
+        summary(olderClient),
+        summary(onlyMineOff),
+      ],
+    );
+    const options = { protocol: TEAM_PROTOCOL_V10, capabilities: [FOLLOW_UPS_CAPABILITY] };
+    const compat = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const old = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const unsupportedFollowUps = await call("POST", FOLLOW_UP_ROUTES.list, { token: bobToken, json: {} });
+    check(
+      "Follow-ups require a new capability and leave the protocol 9 list unchanged",
+      list(field(compat.body, "capabilities")).includes(FOLLOW_UPS_CAPABILITY) &&
+        !list(field(old.body, "capabilities")).includes(FOLLOW_UPS_CAPABILITY) &&
+        unsupportedFollowUps.status === 400,
+      summary(unsupportedFollowUps),
+    );
+    const readFollowUps = async (token: string) =>
+      decodeFollowUpsResponse((await call("POST", FOLLOW_UP_ROUTES.list, { ...options, token, json: {} })).body);
+    const changeFollowUps = (token: string, json: unknown) =>
+      call("POST", FOLLOW_UP_ROUTES.change, { token, ...options, json });
+    const setup = {
+      kind: "settings",
+      revision: 0,
+      settings: {
+        ...defaultFollowUpSettings("UTC"),
+        enabled: true,
+        agentIds: ["agent-ada"],
+        focus: "Private priority",
+      },
+      recent: false,
+    };
+    const beforeAccess = accessLevels;
+    accessLevels = { revision: 99, everyone: { "agent-ada": "view" }, roles: [] };
+    const denied = await changeFollowUps(bobToken, setup);
+    accessLevels = beforeAccess;
+    const malformed = await changeFollowUps(bobToken, { ...setup, settings: { ...setup.settings, startHour: 27 } });
+    const unavailableSource = await changeFollowUps(bobToken, {
+      ...setup,
+      settings: { ...setup.settings, github: true },
+    });
+    check(
+      "A view-only member cannot enable follow-ups. Invalid hours and unavailable sources are refused",
+      denied.status === 403 &&
+        malformed.status === 400 &&
+        errorIs(unavailableSource, 400, sourceText("error.agent.followUpsChange")),
+      [denied.status, malformed.status, unavailableSource.status],
+    );
+    const loggedBefore = logged.length;
+    database.connection.exec(`CREATE TEMP TRIGGER refuse_follow_up BEFORE INSERT ON proactive_follow_ups
+      BEGIN SELECT RAISE(ABORT, 'Test storage failure'); END`);
+    try {
+      const fault = await changeFollowUps(bobToken, setup);
+      check(
+        "A storage failure reaches the Team API log and returns a generic server error",
+        errorIs(fault, 500, sourceText("error.team.requestFailed")) &&
+          logged.slice(loggedBefore).some((line) => line.includes("Team API request failed")),
+        summary(fault),
+      );
+    } finally {
+      database.connection.exec("DROP TRIGGER temp.refuse_follow_up");
+    }
+    const bobFollow = await openRulesSocket(bobToken, true);
+    const adaFollow = await openRulesSocket(adaToken, true);
+    try {
+      const updated = await changeFollowUps(bobToken, { ...setup, memberId: adaId });
+      const own = await readFollowUps(bobToken);
+      const peer = await readFollowUps(adaToken);
+      const indicator = await call("POST", FOLLOW_UP_ROUTES.status, {
+        ...options,
+        token: bobToken,
+        json: { preferences: null },
+      });
+      check(
+        "The sidebar receives only the private indicator",
+        indicator.status === 200 && isDeepStrictEqual(indicator.body, { ready: false }),
+        summary(indicator),
+      );
+      const received = await bobFollow.arrived(5000);
+      check(
+        "The host selects the signed-in member and sends a content-free event only to that member",
+        updated.status === 200 &&
+          own.settings.focus === setup.settings.focus &&
+          peer.settings.enabled &&
+          peer.settings.agentIds === null &&
+          !peer.settings.focus &&
+          received &&
+          bobFollow.events.length === 1 &&
+          isDeepStrictEqual(bobFollow.events[0], { type: "follow-ups-changed", ready: false, alert: false }) &&
+          !adaFollow.events.length,
+        { status: updated.status, received, events: bobFollow.events.length, other: adaFollow.events.length },
+      );
+      const say = async (id: string, text: string) => {
+        const message: ConversationMessage = {
+          id,
+          author: "user",
+          source: "user",
+          status: "completed",
+          text,
+          senderMember: { id: bobId, name: "Bob" },
+          createdAt: new Date(followUpTime).toISOString(),
+        };
+        database.appendConversationMessage({
+          agentId: "agent-ada",
+          threadId: "main-agent-ada",
+          activeTurnId: null,
+          message,
+          eventType: "message.created",
+        });
+        followUps.completed("agent-ada", [message]);
+        followUpTime += 60_000;
+        await runCauseEffect(followUps.processDue(new Date(followUpTime), () => true));
+      };
+      await say("original-quote", "I will send the quote Thursday.");
+      await say("revised-quote", "Friday instead.");
+      const changed = (await readFollowUps(bobToken)).items[0];
+      assert.ok(changed);
+      const undo = { kind: "undo", id: changed.id, updatedAt: changed.updatedAt };
+      const wrongUser = await changeFollowUps(adaToken, { ...undo, memberId: bobId });
+      const invalid = await changeFollowUps(bobToken, { ...undo, updatedAt: "invalid" });
+      const undone = await changeFollowUps(bobToken, undo);
+      const replay = await changeFollowUps(bobToken, undo);
+      const restored = (await readFollowUps(bobToken)).items[0];
+      check(
+        "Only the original member can undo a conversation change, once, at the version they saw",
+        changed.previous?.messageId === "original-quote" &&
+          changed.dueAt === "2028-01-07" &&
+          !JSON.stringify(changed).includes("Draft on the original server") &&
+          wrongUser.status === 409 &&
+          invalid.status === 400 &&
+          undone.status === 200 &&
+          replay.status === 409 &&
+          restored?.id === changed.id &&
+          restored.previous === undefined &&
+          restored.dueAt === "2028-01-06" &&
+          restored.draft === "Draft on the original server" &&
+          !(await readFollowUps(adaToken)).items.length,
+        [wrongUser.status, invalid.status, undone.status, replay.status],
+      );
+      const updatePersonal = (preferences: unknown) =>
+        call("POST", FOLLOW_UP_ROUTES.status, { token: bobToken, ...options, json: { preferences } });
+      const defaults = defaultFollowUpPreferences("UTC");
+      const pausedTopic = await updatePersonal({ ...defaults, revision: 1, topics: ["goal"] });
+      const filtered = await readFollowUps(bobToken);
+      const otherMember = await readFollowUps(adaToken);
+      const restoredTopic = await updatePersonal({ ...defaults, revision: 2 });
+      const resumed = await readFollowUps(bobToken);
+      check(
+        "A member can pause a topic and recover the same private draft without changing another member's settings",
+        pausedTopic.status === 200 &&
+          filtered.settings.enabled &&
+          isDeepStrictEqual(filtered.settings.topics, ["goal"]) &&
+          !filtered.items.length &&
+          !filtered.today.length &&
+          isDeepStrictEqual(otherMember.settings, peer.settings) &&
+          restoredTopic.status === 200 &&
+          isDeepStrictEqual(resumed.items, [restored]),
+        [pausedTopic.status, restoredTopic.status],
+      );
+      const serverChoice = (token: string, change: unknown) =>
+        call("POST", FOLLOW_UP_ROUTES.server, { token, ...options, json: { change } });
+      const selection = await serverChoice(bobToken, null);
+      const exclude = { revision: resumed.revision, included: false };
+      const invalidSelection = await serverChoice(bobToken, { ...exclude, memberId: adaId });
+      const disabled = await serverChoice(bobToken, exclude);
+      const inactive = await readFollowUps(bobToken);
+      const staleSelection = await serverChoice(bobToken, { ...exclude, included: true });
+      const peerSelection = await serverChoice(adaToken, null);
+      const enabled = await serverChoice(bobToken, { revision: inactive.revision, included: true });
+      const active = await readFollowUps(bobToken);
+      check(
+        "Server selection contains no private content. It applies only to the caller and preserves data across pause and resume",
+        selection.status === 200 &&
+          isDeepStrictEqual(selection.body, { revision: resumed.revision, included: true, preferences: null }) &&
+          invalidSelection.status === 400 &&
+          disabled.status === 200 &&
+          isDeepStrictEqual(disabled.body, { revision: inactive.revision, included: false, preferences: null }) &&
+          !inactive.settings.enabled &&
+          !inactive.included &&
+          isDeepStrictEqual(inactive.items, resumed.items) &&
+          staleSelection.status === 409 &&
+          isDeepStrictEqual(peerSelection.body, {
+            revision: otherMember.revision,
+            included: true,
+            preferences: null,
+          }) &&
+          enabled.status === 200 &&
+          active.included &&
+          isDeepStrictEqual(active.settings, resumed.settings) &&
+          isDeepStrictEqual(active.items, resumed.items),
+        [
+          selection.status,
+          invalidSelection.status,
+          disabled.status,
+          staleSelection.status,
+          peerSelection.status,
+          enabled.status,
+        ],
+      );
+      const stale = await changeFollowUps(bobToken, setup);
+      const reset = await changeFollowUps(bobToken, { kind: "forget", revision: active.revision });
+      const clean = await readFollowUps(bobToken);
+      check(
+        "A stale device cannot overwrite settings. Delete clears the member's list",
+        stale.status === 409 &&
+          reset.status === 200 &&
+          !clean.settings.enabled &&
+          !clean.settings.focus &&
+          clean.items.length === 0,
+        [stale.status, reset.status],
+      );
+      const revision = { ...defaultFollowUpPreferences("America/Los_Angeles"), revision: 3, alerts: false };
+      const leaked = await updatePersonal({ ...revision, focus: "Private priority" });
+      const invalidZone = await updatePersonal({ ...revision, timezone: "Invalid/Zone" });
+      const saved = await updatePersonal(revision);
+      const older = await updatePersonal({ ...revision, revision: 1, alerts: true });
+      const current = await readFollowUps(bobToken);
+      const unrelated = await readFollowUps(adaToken);
+      check(
+        "The host only accepts private preferences for this member and preserves exclusions and newer revisions",
+        leaked.status === 400 &&
+          invalidZone.status === 400 &&
+          saved.status === 200 &&
+          older.status === 200 &&
+          isDeepStrictEqual(current.preferences, revision) &&
+          !current.included &&
+          !current.settings.enabled &&
+          current.settings.timezone === revision.timezone &&
+          unrelated.preferences === null &&
+          unrelated.settings.enabled,
+        [leaked.status, invalidZone.status, saved.status, older.status],
+      );
+      const both = await changeFollowUps(bobToken, {
+        kind: "settings",
+        revision: current.revision,
+        recent: false,
+        settings: { ...current.settings, agentIds: ["agent-ada", "agent-oc"] },
+      });
+      const beforeHidden = accessLevels;
+      accessLevels = { revision: 100, everyone: { "agent-oc": "view" }, roles: [] };
+      const narrowed = await readFollowUps(bobToken);
+      const kept = await changeFollowUps(bobToken, {
+        kind: "settings",
+        revision: narrowed.revision,
+        recent: false,
+        settings: { ...narrowed.settings, focus: "Visible change" },
+      });
+      const afterKept = await readFollowUps(bobToken);
+      const added = await changeFollowUps(bobToken, {
+        kind: "settings",
+        revision: afterKept.revision,
+        recent: false,
+        settings: { ...afterKept.settings, agentIds: ["agent-ada", "agent-oc"] },
+      });
+      accessLevels = beforeHidden;
+      const back = await readFollowUps(bobToken);
+      check(
+        "A member keeps a hidden agent in the selection, sees only visible agents, and cannot add a hidden one",
+        both.status === 200 &&
+          isDeepStrictEqual(narrowed.settings.agentIds, ["agent-ada"]) &&
+          kept.status === 200 &&
+          added.status === 403 &&
+          isDeepStrictEqual([...(back.settings.agentIds ?? [])].sort(), ["agent-ada", "agent-oc"]) &&
+          back.settings.focus === "Visible change",
+        [both.status, narrowed.settings.agentIds, kept.status, added.status, back.settings.agentIds],
+      );
+      const unknownWatch = await changeFollowUps(bobToken, { kind: "watch", repo: "example/project", number: 14 });
+      const badWatch = await changeFollowUps(bobToken, { kind: "watch", repo: "example/project", number: 0 });
+      check(
+        "Watch again for a check that the member did not stop is stale. A malformed watch is refused",
+        unknownWatch.status === 409 && badWatch.status === 400,
+        [unknownWatch.status, badWatch.status],
+      );
+    } finally {
+      bobFollow.socket.close();
+      adaFollow.socket.close();
+    }
   }
 
   {
@@ -17298,6 +17889,31 @@ try {
   }
 
   {
+    const signOutCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const signOutOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const signOutCapabilities = [PROVIDER_SIGN_OUT_CAPABILITY, PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY];
+    const memberSignOut = await call("POST", PROVIDER_SIGN_OUT_ROUTES.signOut, {
+      token: bobToken,
+      json: { provider: "codex" },
+      capabilities: signOutCapabilities,
+    });
+    const adminSignOut = await call("POST", PROVIDER_SIGN_OUT_ROUTES.signOut, {
+      token: adaToken,
+      json: { provider: "codex" },
+      capabilities: signOutCapabilities,
+    });
+    check(
+      "the host advertises provider-sign-out-keeps-accounts-v1 to a protocol 10 peer only, and only an admin signs a provider out",
+      list(field(signOutCompatibility.body, "capabilities")).includes(PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY) &&
+        !list(field(signOutOlder.body, "capabilities")).includes(PROVIDER_SIGN_OUT_KEEPS_ACCOUNTS_CAPABILITY) &&
+        errorIs(memberSignOut, 403, sourceText("error.team.adminRequired")) &&
+        adminSignOut.status === 200 &&
+        isDeepStrictEqual(callsOf("signOutProvider"), [["codex"]]),
+      [summary(memberSignOut), summary(adminSignOut)],
+    );
+  }
+
+  {
     const unsupported = await call("POST", USAGE_CREDITS_ROUTES.list, { token: bobToken, json: {} });
     check(
       "the usage credits route without the capability gets 400 providersUnsupported",
@@ -19509,6 +20125,153 @@ try {
   }
 
   {
+    const protocol = TEAM_PROTOCOL_V10;
+    const token = bobToken;
+    const capabilities = [AGENT_TASKS_CAPABILITY, ROUTINE_CARDS_CAPABILITY];
+    const json = { agentId: "agent-ada", routineId: "routine-ada", runId: "run-ada" };
+    const stop = (input: unknown) =>
+      call("POST", ROUTINE_CARDS_ROUTES.stop, { token, protocol, capabilities, json: input });
+    const unsupported = await call("POST", ROUTINE_CARDS_ROUTES.stop, { token, protocol, json });
+    const missing = await stop({ ...json, runId: "" });
+    const unknown = await stop({ ...json, agentId: "agent-none" });
+    const previousAccess = accessLevels;
+    accessLevels = { revision: 8, everyone: { "agent-ada": "view" }, roles: [] };
+    const denied = await stop(json);
+    const path = AGENT_TASKS_ROUTES.list;
+    const threadList = async (cards: boolean, sessionToken = token) => {
+      const reply = await call("POST", path, {
+        token: sessionToken,
+        protocol,
+        capabilities: cards ? capabilities : [AGENT_TASKS_CAPABILITY],
+        json: { agentId: json.agentId },
+      });
+      return teamSideRouteCodec(path)?.response(path, reply.status, reply.body, { routineCards: cards });
+    };
+    const threads = async (cards: boolean, sessionToken = token) =>
+      list(field(await threadList(cards, sessionToken), "tasks"));
+    const viewList = await threadList(true);
+    const oldList = await threadList(false);
+    const current = list(field(viewList, "tasks"));
+    const previous = list(field(oldList, "tasks"));
+    check(
+      "Only a viewer with routine cards skips the thread requests and queues that require chat access",
+      field(viewList, "readOnly") === true &&
+        field(oldList, "readOnly") === undefined &&
+        field(await threadList(true, owner.sessionToken), "readOnly") === undefined,
+      { viewList, oldList },
+    );
+    check(
+      "the thread list identifies a routine only for peers with routine cards",
+      field(current[1], "routineId") === json.routineId &&
+        previous.length === current.length &&
+        previous.every((task) => field(task, "routineId") === undefined),
+      { current, previous },
+    );
+    fullThreadList = true;
+    const combined = await threadList(true);
+    assert.ok(isDynamicRecord(combined));
+    const allThreads = list(field(combined, "tasks"));
+    const compatible = await threads(false);
+    fullThreadList = false;
+    const update = optionalTeamEvent({ type: "agent-tasks-changed", snapshot: combined }, { routineCards: true });
+    check(
+      "A full thread list leaves room for routine cards in a response and a change event",
+      allThreads.length === INPUT_LIMITS.agentTasks + INPUT_LIMITS.agentRoutines &&
+        field(combined, "readOnly") === true &&
+        update?.type === "agent-tasks-changed" &&
+        update.snapshot.readOnly === true &&
+        update.snapshot.tasks.length === allThreads.length &&
+        update.snapshot.tasks.filter((task) => task.activeRoutineCards?.length).length === INPUT_LIMITS.agentRoutines &&
+        compatible.length === INPUT_LIMITS.agentTasks &&
+        compatible.every((task, index) => field(task, "id") === `chat-${index}`),
+      { current: allThreads.length, earlier: compatible.length },
+    );
+    const invalidLists = [
+      Array.from({ length: INPUT_LIMITS.agentTasks + 1 }, () => allThreads.at(-1)),
+      Array.from({ length: INPUT_LIMITS.agentRoutines + 1 }, () => allThreads[0]),
+      [...allThreads, allThreads[0]],
+      [...allThreads.slice(0, INPUT_LIMITS.agentTasks), { id: "incomplete" }],
+    ];
+    for (const tasks of invalidLists) {
+      const snapshot = { agentId: json.agentId, limit: 4, tasks };
+      assert.throws(() => teamSideRouteCodec(path)?.response(path, 200, snapshot, { routineCards: true }));
+      assert.throws(() => optionalTeamEvent({ type: "agent-tasks-changed", snapshot }, { routineCards: true }));
+    }
+    assert.throws(() => teamSideRouteCodec(path)?.response(path, 200, combined, { routineCards: false }));
+    assert.throws(() => optionalTeamEvent({ type: "agent-tasks-changed", snapshot: combined }));
+    assert.throws(() =>
+      optionalTeamEvent(
+        { type: "agent-tasks-changed", snapshot: { ...combined, readOnly: "yes" } },
+        { routineCards: true },
+      ),
+    );
+    const read = (opening: boolean) =>
+      call("POST", feedbackChatPath(AGENT_TASKS_ROUTES.read, opening), {
+        token,
+        protocol,
+        capabilities,
+        json: { agentId: json.agentId, taskId: "task-idle" },
+      });
+    const preview = await read(false);
+    const afterPreview = await threads(true);
+    const visit = await read(true);
+    const afterVisit = await threads(true);
+    const otherMember = await threads(true, owner.sessionToken);
+    const legacy = await threads(false);
+    check(
+      "A member with view access can open a routine thread without adding it to another member's list",
+      preview.status === 200 &&
+        visit.status === 200 &&
+        field(afterPreview[1], "routineId") === json.routineId &&
+        field(afterPreview[1], "routineThreadOpened") === false &&
+        Array.isArray(field(afterPreview[1], "activeRoutineCards")) &&
+        legacy.every((task) => field(task, "activeRoutineCards") === undefined) &&
+        field(afterVisit[1], "routineThreadOpened") === true &&
+        field(afterVisit[0], "routineThreadOpened") === undefined &&
+        field(otherMember[1], "routineId") === json.routineId &&
+        field(otherMember[1], "routineThreadOpened") === false &&
+        legacy.length === current.length &&
+        legacy.every((task) => field(task, "routineThreadOpened") === undefined),
+      { preview: summary(preview), visit: summary(visit), afterPreview, afterVisit, otherMember, legacy },
+    );
+    const archived = async (cards: boolean) => {
+      const path = AGENT_ARCHIVED_THREADS_ROUTES.list;
+      const reply = await call("POST", path, {
+        token,
+        protocol,
+        capabilities: [AGENT_ARCHIVED_THREADS_CAPABILITY, ...(cards ? capabilities : [])],
+        json: { agentId: json.agentId, before: null },
+      });
+      const decoded = teamSideRouteCodec(path)?.response(path, reply.status, reply.body, { routineCards: true });
+      return list(field(decoded, "tasks"))[0];
+    };
+    const archivedCurrent = await archived(true);
+    const archivedLegacy = await archived(false);
+    check(
+      "The archive keeps a different routine hidden and sends its visibility only to supported clients",
+      field(archivedCurrent, "routineId") === "routine-archived" &&
+        field(archivedCurrent, "routineThreadOpened") === false &&
+        field(archivedLegacy, "id") === "task-archived" &&
+        field(archivedLegacy, "routineId") === undefined &&
+        field(archivedLegacy, "routineThreadOpened") === undefined,
+      { archivedCurrent, archivedLegacy },
+    );
+    openedRoutineThreads.clear();
+    accessLevels = { ...previousAccess, revision: 9 };
+    const stopped = await stop(json);
+    check(
+      "only a member with chat access and the routine card capability can stop the specified run",
+      unsupported.status === 400 &&
+        missing.status === 400 &&
+        unknown.status === 404 &&
+        denied.status === 403 &&
+        stopped.status === 200 &&
+        isDeepStrictEqual(callsOf("stopRoutineRun"), [[json]]),
+      [unsupported, missing, unknown, denied, stopped].map((reply) => summary(reply)),
+    );
+  }
+
+  {
     const capabilities = [AGENT_HIDDEN_CAPABILITY, ROUTINE_RUN_PLACE_CAPABILITY];
     const saves = () => [...callsOf("updateRoutine"), ...callsOf("saveRoutineRecord")];
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
@@ -19671,6 +20434,36 @@ try {
         saves().length === 2,
       [summary(gone), summary(badPlace), summary(missing), summary(hiddenAgent)],
     );
+    const changePlace = (cards: boolean, runIn: "chat" | "thread") =>
+      call("POST", ROUTINE_RUN_PLACE_ROUTES.set, {
+        token: adaToken,
+        json: { agentId: "agent-ada", routineId: "routine-ada", runIn },
+        capabilities: cards ? [...capabilities, ROUTINE_CARDS_CAPABILITY] : capabilities,
+      });
+    const foreground = await changePlace(false, "chat");
+    check(
+      "The released chat option runs in the main chat",
+      foreground.status === 200 && mainChatRoutines.has("routine-ada"),
+      summary(foreground),
+    );
+    const report = await changePlace(true, "chat");
+    const listPlaces = (cards: boolean) =>
+      call("POST", ROUTINE_RUN_PLACE_ROUTES.list, {
+        token: adaToken,
+        json: { agentId: "agent-ada" },
+        capabilities: cards ? [...capabilities, ROUTINE_CARDS_CAPABILITY] : capabilities,
+      });
+    const original = await listPlaces(false);
+    const current = await listPlaces(true);
+    check(
+      "An older client sees the execution thread and a current client sees the report destination",
+      report.status === 200 &&
+        !mainChatRoutines.has("routine-ada") &&
+        field(list(field(original.body, "routines"))[0], "runIn") === "thread" &&
+        field(list(field(current.body, "routines"))[0], "runIn") === "chat",
+      [summary(original), summary(current)],
+    );
+    await changePlace(false, "thread");
   }
 
   {
@@ -21949,6 +22742,51 @@ try {
       ]),
       { status: adminAnswer.status, call: callsOf("respondToApproval").at(-1) },
     );
+    const scopeCompatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const scopeOlder = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    const scoped = { capabilities: [APPROVAL_REQUEST_SCOPE_CAPABILITY], protocol: TEAM_PROTOCOL_V10 };
+    const forRequest = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "accept", scope: "request" },
+    });
+    const forRequestCall = callsOf("respondToApproval").at(-1);
+    const withoutCapability = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...v9,
+      json: { requestId: 7, decision: "accept", scope: "request" },
+    });
+    const withoutCapabilityCall = callsOf("respondToApproval").at(-1);
+    const declinedForRequest = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "decline", scope: "request" },
+    });
+    const declinedForRequestCall = callsOf("respondToApproval").at(-1);
+    const answersBefore = callsOf("respondToApproval").length;
+    const badScope = await call("POST", TEAM_API_ROUTES.respond.approval, {
+      token: adaToken,
+      ...scoped,
+      json: { requestId: 7, decision: "accept", scope: "forever" },
+    });
+    check(
+      "the host advertises approval-request-scope-v1 to a protocol 10 peer only, passes an accept for this request to the agent service, drops the scope without the capability or on a decline, and refuses an unknown scope (400)",
+      list(field(scopeCompatibility.body, "capabilities")).includes(APPROVAL_REQUEST_SCOPE_CAPABILITY) &&
+        !list(field(scopeOlder.body, "capabilities")).includes(APPROVAL_REQUEST_SCOPE_CAPABILITY) &&
+        forRequest.status === 403 &&
+        isDeepStrictEqual(forRequestCall?.[0], { requestId: 7, decision: "accept", scope: "request" }) &&
+        withoutCapability.status === 403 &&
+        isDeepStrictEqual(withoutCapabilityCall?.[0], { requestId: 7, decision: "accept" }) &&
+        declinedForRequest.status === 403 &&
+        isDeepStrictEqual(declinedForRequestCall?.[0], { requestId: 7, decision: "decline" }) &&
+        badScope.status === 400 &&
+        callsOf("respondToApproval").length === answersBefore,
+      {
+        advertised: [scopeCompatibility.status, scopeOlder.status].join(),
+        calls: [forRequestCall?.[0], withoutCapabilityCall?.[0], declinedForRequestCall?.[0]],
+        replies: [summary(forRequest), summary(withoutCapability), summary(declinedForRequest), summary(badScope)],
+      },
+    );
     const editedAnswers = { action: ["Send"], [UI_CONFIRM_PREVIEW_ANSWER_ID]: ["Hi Ann, see you on Tuesday."] };
     const edited = await call("POST", TEAM_API_ROUTES.respond.prompt, {
       token: owner.sessionToken,
@@ -22572,7 +23410,10 @@ try {
         if (isDynamicRecord(value) && value.type === "agent-thread-reads-changed") scopeSeen = true;
         if (
           isDynamicRecord(value) &&
-          (value.type === "agent-thread-requests-changed" || value.type === "conversation-invalidated")
+          (value.type === "agent-thread-requests-changed" ||
+            value.type === "conversation-invalidated" ||
+            value.type === "agent-tasks-changed" ||
+            value.type === "routine-thread-turn-completed")
         ) {
           seen.push(value);
           for (const wake of waiters) wake();
@@ -22625,16 +23466,68 @@ try {
         },
       ],
     };
-    const withEvents = await openRequestsSocket([AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY]);
-    const withoutEvents = await openRequestsSocket([]);
+    const workerEvents = [AGENT_TASKS_CAPABILITY, ROUTINE_THREAD_TURN_CAPABILITY];
+    const withEvents = await openRequestsSocket([
+      ...workerEvents,
+      AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY,
+      ROUTINE_CARDS_CAPABILITY,
+    ]);
+    const withoutEvents = await openRequestsSocket(workerEvents);
     emitAgentEvent({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_000 });
     const scoped = (await withEvents.barrier(91_000)) && (await withoutEvents.barrier(91_000));
     emitAgentEvent({ type: "agent-thread-requests-changed", requests: pushedRequests });
     emitAgentEvent({ type: "agent-thread-requests-changed", requests: { agentId: "agent-ada", threads: [] } });
+    emitAgentEvent({ type: "agent-tasks-changed", snapshot: fakeAgentTasks.listTasks("agent-ada") });
+    const routineReport = { threadId: "thread-ada", taskId: null };
+    emitAgentEvent({
+      type: "thread-turn-completed",
+      taskId: "task-idle",
+      routine: true,
+      turn: {
+        type: "turn-completed",
+        agentId: "agent-ada",
+        threadId: "thread-task-idle",
+        turnId: "turn-run-ada",
+        status: "completed",
+        origin: "routine",
+        routineReport,
+      },
+    });
     emitAgentEvent({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_001 });
     const settled = (await withEvents.barrier(91_001)) && (await withoutEvents.barrier(91_001));
     withEvents.socket.close();
     withoutEvents.socket.close();
+    const cardEvents = (seen: unknown[]) => {
+      const byType = (type: string) => seen.find((value) => isDynamicRecord(value) && value.type === type);
+      const tasks = optionalTeamEvent(byType("agent-tasks-changed"), { routineCards: true });
+      const turn = optionalTeamEvent(byType("routine-thread-turn-completed"), { routineCards: true });
+      const current = turn && optionalTeamEventToCurrent(turn);
+      return {
+        readOnly: tasks?.type === "agent-tasks-changed" ? tasks.snapshot.readOnly : null,
+        routineId: tasks?.type === "agent-tasks-changed" ? tasks.snapshot.tasks[1]?.routineId : null,
+        opened: tasks?.type === "agent-tasks-changed" ? tasks.snapshot.tasks[1]?.routineThreadOpened : null,
+        run: tasks?.type === "agent-tasks-changed" ? tasks.snapshot.tasks[1]?.activeRoutineCards?.[0]?.runId : null,
+        destination: current?.type === "thread-turn-completed" ? current.turn.routineReport : null,
+      };
+    };
+    const currentCards = cardEvents(withEvents.seen);
+    const previousCards = cardEvents(withoutEvents.seen);
+    check(
+      "the event stream sends the routine and report destination only to clients with routine cards",
+      scoped &&
+        settled &&
+        currentCards.routineId === "routine-ada" &&
+        currentCards.readOnly === undefined &&
+        previousCards.readOnly === undefined &&
+        currentCards.opened === false &&
+        currentCards.run === "run-ada" &&
+        previousCards.run === undefined &&
+        previousCards.opened === undefined &&
+        isDeepStrictEqual(currentCards.destination, routineReport) &&
+        previousCards.routineId === undefined &&
+        previousCards.destination === undefined,
+      { currentCards, previousCards },
+    );
     const requestEvents = (seen: unknown[]) =>
       seen.filter((value) => isDynamicRecord(value) && value.type === "agent-thread-requests-changed");
     const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
@@ -22653,14 +23546,25 @@ try {
       [withEvents.seen, withoutEvents.seen, summary(compatibility)],
     );
     accessLevels = { revision: 99, everyone: { "agent-ada": "view" }, roles: [] };
-    const viewOnly = await openRequestsSocket([AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY]);
+    const viewOnly = await openRequestsSocket([
+      AGENT_THREAD_REQUESTS_EVENTS_CAPABILITY,
+      AGENT_TASKS_CAPABILITY,
+      ROUTINE_CARDS_CAPABILITY,
+    ]);
     emitAgentEvent({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_002 });
     const viewOnlyScoped = await viewOnly.barrier(91_002);
     emitAgentEvent({ type: "agent-thread-requests-changed", requests: pushedRequests });
+    emitAgentEvent({ type: "agent-tasks-changed", snapshot: fakeAgentTasks.listTasks("agent-ada") });
     emitAgentEvent({ type: "conversation-invalidated", agentId: "agent-ada", revision: 91_003 });
     const viewOnlySettled = viewOnlyScoped && (await viewOnly.barrier(91_003));
     viewOnly.socket.close();
     accessLevels = { revision: 100, everyone: {}, roles: [] };
+    const viewCards = cardEvents(viewOnly.seen);
+    check(
+      "A routine card update keeps the thread list read-only for a viewer",
+      viewOnlySettled && viewCards.routineId === "routine-ada" && viewCards.readOnly === true,
+      viewCards,
+    );
     check(
       "a member who can only view the agent gets no request list event, as the thread requests route refuses that member",
       viewOnlySettled && requestEvents(viewOnly.seen).length === 0,
@@ -23555,7 +24459,53 @@ try {
       ...onCalendar,
       json: range(start, start + 44 * day),
     });
+    channelRoutineRecords = [
+      ...releasedChannelRoutines,
+      {
+        ...template,
+        id: "channel-routine-paused-often",
+        name: "Paused often",
+        active: false,
+        trigger: {
+          ...template.trigger,
+          id: "trigger-channel-routine-paused-often",
+          routineId: "channel-routine-paused-often",
+          schedule: { kind: "interval", amount: 3, unit: "minutes", anchorAt: new Date(start).toISOString() },
+        },
+      },
+    ];
+    const pausedAll = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: owner.sessionToken,
+      ...onCalendar,
+      json: future,
+    });
+    const pausedDaily = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: owner.sessionToken,
+      ...onCalendar,
+      json: { ...future, pausedDayTimeZone: "UTC" },
+    });
+    const badTimeZone = await call("POST", ROUTINE_CALENDAR_ROUTES.calendar, {
+      token: owner.sessionToken,
+      ...onCalendar,
+      json: { ...future, pausedDayTimeZone: "Nowhere/Never" },
+    });
     channelRoutineRecords = releasedChannelRoutines;
+    const pausedRuns = (body: Json | undefined) =>
+      calendarOf(body).runs.filter((run) => run.routineId === "channel-routine-paused-often");
+    const activeRuns = (body: Json | undefined) =>
+      byId(calendarOf(body).runs.filter((run) => run.routineId !== "channel-routine-paused-often"));
+    const pausedDays = pausedRuns(pausedDaily.body).map((run) => run.at.slice(0, 10));
+    check(
+      "a paused day time zone keeps one scheduled run of each paused routine for each day and all runs of the active routines, and an unknown time zone gets 400 routineCalendarInvalid",
+      pausedAll.status === 200 &&
+        pausedDaily.status === 200 &&
+        pausedRuns(pausedAll.body).length > 3 * 24 * 10 &&
+        pausedDays.length === 3 &&
+        new Set(pausedDays).size === pausedDays.length &&
+        isDeepStrictEqual(activeRuns(pausedDaily.body), activeRuns(pausedAll.body)) &&
+        errorIs(badTimeZone, 400, sourceText("error.team.routineCalendarInvalid")),
+      [summary(pausedAll), summary(pausedDaily), pausedDays, summary(badTimeZone)],
+    );
     check(
       "a calendar over the WebRTC body budget answers tooLarge with no routines, so the client reads the routines one by one",
       large.status === 200 &&

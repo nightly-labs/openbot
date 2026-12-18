@@ -77,6 +77,7 @@
         "@speed-highlight/core": "catalog:",
         "@storybook/addon-a11y": "10.6.3",
         "@tailwindcss/vite": "catalog:",
+        "@tanstack/solid-hotkeys": "catalog:",
         "@tanstack/virtual-core": "catalog:",
         "@testing-library/jest-dom": "catalog:",
         "@types/node": "catalog:",
@@ -451,6 +452,8 @@
         "@openbot/telemetry": "workspace:*",
         "@openbot/user-errors": "workspace:*",
         "@speed-highlight/core": "catalog:",
+        "@tanstack/hotkeys": "catalog:",
+        "@tanstack/solid-hotkeys": "catalog:",
         "@tanstack/virtual-core": "catalog:",
         "class-variance-authority": "catalog:",
         "katex": "catalog:",
@@ -534,7 +537,6 @@
     "react-native-gesture-handler@3.3.0": "patches/react-native-gesture-handler@3.3.0.patch",
     "react-native-reserved-regions@0.2.0": "patches/react-native-reserved-regions@0.2.0.patch",
     "expo-image-loader@58.0.3": "patches/expo-image-loader@58.0.3.patch",
-    "@norbert_bodziony/bloub@0.7.0": "patches/@norbert_bodziony%2Fbloub@0.7.0.patch",
     "expo-splash-screen@58.0.15": "patches/expo-splash-screen@58.0.15.patch",
     "@bacons/apple-targets@5.0.0": "patches/@bacons%2Fapple-targets@5.0.0.patch",
     "expo-sharing@58.0.24": "patches/expo-sharing@58.0.24.patch",
@@ -601,7 +603,7 @@
     "@kobalte/core": "2.0.0-alpha.0",
     "@noble/curves": "2.4.0",
     "@noble/hashes": "2.5.0",
-    "@norbert_bodziony/bloub": "0.7.0",
+    "@norbert_bodziony/bloub": "0.7.1",
     "@openpanel/web": "1.4.2",
     "@paper-design/shaders": "0.0.80",
     "@solidjs/signals": "2.0.3",
@@ -610,6 +612,8 @@
     "@solidjs/web": "2.0.3",
     "@speed-highlight/core": "2.2.3",
     "@tailwindcss/vite": "4.3.5",
+    "@tanstack/hotkeys": "1.0.0",
+    "@tanstack/solid-hotkeys": "1.0.0",
     "@tanstack/virtual-core": "3.19.7",
     "@testing-library/jest-dom": "7.0.1",
     "@types/d3-array": "3.2.2",
@@ -1337,7 +1341,7 @@
 
     "@node-datachannel/win32-x64-msvc": ["@node-datachannel/win32-x64-msvc@0.33.6", "", { "os": "win32", "cpu": "x64" }, "sha512-N5GW6XH11Iuu+kyHLTiCMcCHdwWwpKqvtYril0LzQm6xBgmGQN3JXxFmgi4g4usw1nLy6WhBWADjbhSXJiiEMA=="],
 
-    "@norbert_bodziony/bloub": ["@norbert_bodziony/bloub@0.7.0", "", { "peerDependencies": { "@solidjs/web": "^2.0.0-rc.0", "solid-js": "^2.0.0-rc.0" } }, "sha512-/41poHd8KMzclDDH2bUJi1XpwScZ2GoLxLR8XO7k9tAMjs+XLeR6VBWm95TncdDQqfYp83B6GVDc5r3bX9w80Q=="],
+    "@norbert_bodziony/bloub": ["@norbert_bodziony/bloub@0.7.1", "", { "peerDependencies": { "@solidjs/web": "^2.0.0-rc.0", "solid-js": "^2.0.0-rc.0" } }, "sha512-BXBJL7/RVmNW8tSjkmXGM66M7cxLtYmS4MPlezWaXGRC/r/uFXCI+zIPD1+iUBak3LLkT8PjgI21zYWJdwvWWQ=="],
 
     "@nornagon/put": ["@nornagon/put@0.0.8", "", {}, "sha512-ugvXJjwF5ldtUpa7D95kruNJ41yFQDEKyF5CW4TgKJnh+W/zmlBzXXeKTyqIgwMFrkePN2JqOBqcF0M0oOunow=="],
 
@@ -1811,6 +1815,8 @@
 
     "@tanstack/history": ["@tanstack/history@1.162.5", "", {}, "sha512-w1+YvwmTkwt5n8yUqEH3IWZ9DsmorCZW/EQ3KYHnqEgIkOZpH54NvW6/Epq3Dzb8H0ifIeYX8PExvrNLIH5FIA=="],
 
+    "@tanstack/hotkeys": ["@tanstack/hotkeys@1.0.0", "", {}, "sha512-EiIszTYLfrJOTLAE0TbN/W3a+1nnB/va8HaobUQbNYZy9oxh/cJ7lzC8JT98QPJFzoskWLpNOIjTb3pJvYGCrw=="],
+
     "@tanstack/query-core": ["@tanstack/query-core@5.108.7", "", {}, "sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA=="],
 
     "@tanstack/react-query": ["@tanstack/react-query@5.108.7", "", { "dependencies": { "@tanstack/query-core": "5.108.7" }, "peerDependencies": { "@types/react": "^18 || ^19", "react": "^18 || ^19" }, "optionalPeers": ["@types/react"] }, "sha512-vM3UWn7Q+0GYWrYl3ijwJMr6M77tbZfxNZjnsgT2yYAbr3D5jL7JqfLS/yWCICeAc3TWLCIvshTxH0i3+vqL5A=="],
@@ -1822,6 +1828,8 @@
     "@tanstack/router-plugin": ["@tanstack/router-plugin@1.169.0", "", { "dependencies": { "@babel/core": "^7.29.7", "@babel/template": "^7.29.7", "@babel/types": "^7.29.8", "@tanstack/router-core": "1.171.39", "@tanstack/router-generator": "1.168.0", "@tanstack/router-utils": "1.163.0", "chokidar": "^5.0.0", "unplugin": "^3.5.0", "zod": "^4.5.4" }, "peerDependencies": { "@rsbuild/core": ">=1.0.2 || ^2.0.0", "@tanstack/react-router": "^1.170.46", "vite": ">=6.0.0", "vite-plugin-solid": "^2.11.10 || ^3.0.0-0", "webpack": ">=5.92.0" }, "optionalPeers": ["@rsbuild/core", "@tanstack/react-router", "vite", "vite-plugin-solid", "webpack"] }, "sha512-aulFJmvW/rN5zQg/IM1Z5iUueX9dnYjBKxNpFWstpHxbatdlRlEwtSrc57VlBmfzRuckVxpZLi6wH3O40DMLgw=="],
 
     "@tanstack/router-utils": ["@tanstack/router-utils@1.163.0", "", { "dependencies": { "@babel/generator": "^7.29.8", "@babel/parser": "^7.29.8", "@babel/types": "^7.29.8", "ansis": "^4.3.1", "babel-dead-code-elimination": "^1.0.12", "diff": "^9.0.0", "pathe": "^2.0.3", "tinyglobby": "^0.2.17" } }, "sha512-OMeFv8aRwk9Xtf3JhRmQrjtMxCj7qqfnsueASuL8xUgItoblIL9eCIyt4Zv0hk3LBp/s7NqviZgQhiAfDhJb/A=="],
+
+    "@tanstack/solid-hotkeys": ["@tanstack/solid-hotkeys@1.0.0", "", { "dependencies": { "@tanstack/hotkeys": "1.0.0" }, "peerDependencies": { "solid-js": "^2.0.0" } }, "sha512-nzonn4g142kl4qgKXXe8+W8TP1z+hkKxMgEqknpnVIP6DUx94TphIili1o65x4TZPmKmCO2FlZVT3OLv7+ytIQ=="],
 
     "@tanstack/solid-router": ["@tanstack/solid-router@2.0.0-rc.12", "", { "dependencies": { "@solid-devtools/logger": "^0.9.4", "@solid-primitives/refs": "^1.0.8", "@solidjs/meta": "^0.29.4", "@solidjs/web": "^2.0.1", "@tanstack/history": "1.162.5", "@tanstack/router-core": "1.171.39", "isbot": "^5.1.22" }, "peerDependencies": { "solid-js": ">=2.0.1 <3.0.0" } }, "sha512-AShRCk1Nv61j6+Pxx9DtyJbqq5dL9NzNwOQ6Jf3Q/cbMdqh636sroAO2rHgMqWKEad7fc3Cw8KEODlRlgdHfRA=="],
 

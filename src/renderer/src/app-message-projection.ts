@@ -23,6 +23,7 @@ import {
   modelSwitchReason,
   parseConversationPlanText,
   replacedConversationPlans,
+  routineCardMessageId,
   routineConversationEvent,
   routineRunConversationEvent,
   settingLinkEvent,
@@ -32,6 +33,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { sourceText as englishSourceText } from "@openbot/i18n/source";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
+import { meetWorkNote } from "@openbot/team-client/meet-transcript";
 
 export { toAgentProfile } from "@openbot/ui/features/agents/agent-profile";
 
@@ -94,6 +96,8 @@ export function toAgentMessage(message: ConversationMessage, ownerAgentId?: stri
   const subagents = message.itemType === CONVERSATION_SUBAGENTS_ITEM_TYPE ? message.subagents : undefined;
   const memoryChanges = message.author === "system" && message.itemType === CONVERSATION_MEMORY_CHANGES_ITEM_TYPE;
   const senderMember = message.author === "user" ? message.senderMember : undefined;
+  const body = conversationMessageBody(message);
+  const meetingRequest = meetWorkNote(message);
   const status =
     message.exchange || message.routine
       ? undefined
@@ -110,7 +114,8 @@ export function toAgentMessage(message: ConversationMessage, ownerAgentId?: stri
     id: message.id,
     ...(message.turnId === undefined ? {} : { turnId: message.turnId }),
     author: message.author === "user" ? "you" : "agent",
-    body: conversationMessageBody(message),
+    body: meetingRequest?.speaker ? meetingRequest.text : body,
+    ...(meetingRequest?.speaker ? { meetSpeaker: currentText().sourceText(meetingRequest.speaker) } : {}),
     time: formatMessageTime(message.createdAt),
     createdAt: message.createdAt,
     streaming: message.status === "streaming",
@@ -197,6 +202,7 @@ export function toAgentMessages(
   ownerAgentId?: string,
   convert: (message: ConversationMessage, index: number) => AgentMessage = (message) =>
     toAgentMessage(message, ownerAgentId),
+  commentaryRow?: (message: ConversationMessage, index: number) => AgentMessage,
 ): AgentMessage[] {
   const result: AgentMessage[] = [];
   const thinkingByTurn = new Map<string, AgentMessage>();
@@ -212,8 +218,9 @@ export function toAgentMessages(
 
     const key = message.turnId ?? message.id;
     const existing = thinkingByTurn.get(key);
+    const commentary = commentaryRow?.(message, index);
+    const text = commentary?.body ?? cleanAgentMessageText(message.text);
     if (existing) {
-      const text = cleanAgentMessageText(message.text);
       existing.items = [...(existing.items ?? []), text];
       existing.itemIds = [...(existing.itemIds ?? []), message.id];
       existing.itemCreatedAt = [...(existing.itemCreatedAt ?? []), message.createdAt];
@@ -223,13 +230,12 @@ export function toAgentMessages(
       continue;
     }
 
-    const text = cleanAgentMessageText(message.text);
     const thinking: AgentMessage = {
       id: `thinking:${key}`,
       ...(message.turnId === undefined ? {} : { turnId: message.turnId }),
       author: "agent",
       body: "",
-      time: formatMessageTime(message.createdAt),
+      time: commentary?.time ?? formatMessageTime(message.createdAt),
       createdAt: message.createdAt,
       streaming: message.status === "streaming",
       itemType: "commentary",
@@ -500,6 +506,7 @@ function chatActionMarker(
     return {
       kind: "routine-run",
       sourceAgentId: ownerAgentId ?? null,
+      card: message.id === routineCardMessageId(routineRunEvent.runId),
       routineId: routineRunEvent.routineId,
       runId: routineRunEvent.runId,
       routineName: routineRunEvent.routineName,
@@ -511,6 +518,7 @@ function chatActionMarker(
     return {
       kind: "routine-run",
       sourceAgentId: ownerAgentId ?? null,
+      card: message.id === routineCardMessageId(message.routine.runId),
       routineId: message.routine.routineId,
       runId: message.routine.runId,
       routineName: message.routine.name,

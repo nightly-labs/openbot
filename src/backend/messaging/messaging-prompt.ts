@@ -15,6 +15,8 @@ export interface MessagingPromptInput {
   fromOwner: boolean;
   postsAsOwner: boolean;
   place: string;
+  connectionId: string;
+  placeId: string;
   authorName: string;
   authorId: string;
   mentioned: boolean;
@@ -126,6 +128,10 @@ function guidanceLines(input: MessagingPromptInput, words: (typeof PLATFORM_WORD
   if (!input.isDirect)
     lines.push(
       `When a person gives a lasting fact or default of this ${words.workspace}, such as the repository or account to use or a person's role, save it with openbot.messaging_remember in the same turn. A new conversation, and a restart, keep only the saved facts.`,
+    );
+  if (input.platform === "discord" && !input.isDirect)
+    lines.push(
+      `When a person asks, openbot.messaging_change_post renames, locks, unlocks, closes, reopens, pins, unpins, tags or deletes a forum post or thread of this Discord server. This place is connection ${input.connectionId}, place ${input.placeId}. The tool checks that the person has Manage Threads there.`,
     );
   if (input.platform === "slack" && !input.isDirect)
     lines.push(

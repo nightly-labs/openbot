@@ -77,6 +77,7 @@ export const STORY_CONNECTOR_DETAILS: readonly ConnectorDetail[] = [
         userCode: null,
         verificationUri: null,
         error: null,
+        accounts: [{ login: "octocat", avatarUrl: null, state: "connected" }],
       },
       busy: false,
       repositories: {
@@ -90,6 +91,7 @@ export const STORY_CONNECTOR_DETAILS: readonly ConnectorDetail[] = [
       onConnect: fn(),
       onCancel: fn(),
       onDisconnect: fn(),
+      onDisconnectAccount: fn(),
       onOpenVerification: fn(),
       onOpenInstall: fn(),
     },

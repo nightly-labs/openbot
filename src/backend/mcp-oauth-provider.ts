@@ -32,6 +32,7 @@ import { checkResourceAllowed, resourceUrlFromServerUrl } from "@modelcontextpro
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { MCP_SIGN_IN_TIMEOUT_MS, relayCallbackQuery } from "@openbot/contracts/ipc";
 import { mcpAccountFragment } from "@openbot/contracts/mcp-accounts";
+import { isMcpSignInReturnUrl } from "@openbot/contracts/mcp-sign-in-return";
 import { sourceText } from "@openbot/i18n/source";
 import type { Logger } from "@openbot/logging";
 import { Deferred, Effect, Exit, Fiber, Result, Scope } from "effect";
@@ -198,6 +199,7 @@ export interface McpOAuthAuthority {
   cancelSignIn: (url: string) => boolean;
   signInLink: (url: string) => string | null;
   receiveSignInAddress: (url: string, address: string) => McpSignInAddressOutcome;
+  finishSignInAddress: (url: string, address: string) => Effect.Effect<McpSignInAddressOutcome>;
   signedIn: (url: string) => boolean;
   needsSignIn: (url: string) => boolean;
   hasSignIn: (url: string) => boolean;
@@ -579,6 +581,19 @@ export class McpOAuth implements McpOAuthAuthority {
     return received ? "received" : "ended";
   }
 
+  readonly finishSignInAddress = Effect.fn("McpOAuth.finishSignInAddress")(function* (
+    this: McpOAuth,
+    url: string,
+    address: string,
+  ): Effect.fn.Return<McpSignInAddressOutcome> {
+    const page = this.signInLink(url);
+    const state = page ? URL.parse(page)?.searchParams.get("state") : null;
+    const exchange = state ? this.grantExchange(state) : null;
+    const outcome = this.receiveSignInAddress(url, address);
+    if (outcome === "received" && exchange) yield* exchange;
+    return outcome;
+  }).bind(this);
+
   signedIn(url: string): boolean {
     const key = mcpOAuthAccountKey(url);
     const record = key === null ? undefined : this.#options.storage.read(key);
@@ -839,8 +854,11 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     this.#localhostRedirectUrl = localhostRedirectUrl(options.redirectUrl);
     const { unansweredRedirectUrl: unanswered } = options;
     const localhostNames = [this.#localhostRedirectUrl, localhostRedirectUrl(options.firstRedirectUrl)];
+    const offered = options.deepLinkRedirectUrl?.() ?? null;
     this.#deepLinkRedirectUrl =
-      unanswered && localhostNames.includes(unanswered) ? (options.deepLinkRedirectUrl?.() ?? null) : null;
+      (offered && isMcpSignInReturnUrl(offered)) || (unanswered && localhostNames.includes(unanswered))
+        ? offered
+        : null;
     this.#retryRedirectUrl = this.#deepLinkRedirectUrl ?? this.#otherRedirectName(unanswered);
   }
 
@@ -1080,7 +1098,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
 
   #refusesDeepLink(response: Response, sent: RequestInit): boolean {
     const deepLink = this.#deepLinkRedirectUrl;
-    if (response.status !== 400 || !deepLink || typeof sent.body !== "string") return false;
+    if (![400, 401, 403].includes(response.status) || !deepLink || typeof sent.body !== "string") return false;
     return registrationBodySchema.parse(JSON.parse(sent.body)).redirect_uris?.includes(deepLink) ?? false;
   }
 

@@ -110,6 +110,7 @@ export const messages = {
   "mobile.marketplace.app.connected": "מחובר",
   "mobile.marketplace.app.connectedHint":
     "הסוכנים שלך יכולים להשתמש באפליקציה הזו. אפשר לנהל אותה בהגדרות ה-MCP של השרת.",
+  "mobile.marketplace.app.connectAgainHint": "השרת שומר את ההתחברות. כדי להוסיף את האפליקציה, חזור על אותו שלב.",
   "mobile.marketplace.app.connectFailed": "האפליקציה לא התחברה.",
   "mobile.marketplace.app.linkInvalid": "יש להשתמש בקישור https ב-{hostname}.",
   "mobile.marketplace.app.docs": "קבלת מפתח",

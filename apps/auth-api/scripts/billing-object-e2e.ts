@@ -969,12 +969,21 @@ async function phaseRead(worker: Worker, owner: Owner, truth: number): Promise<n
 
 async function phaseReadRestart(worker: Worker, owner: Owner, truth: number): Promise<void> {
   const before = await counters(worker);
+  await inject(worker, owner.userId, "UPDATE billing_copy SET read_at = read_at - 200000 WHERE slot = 1");
+  const aged = await measure(worker, "read restart: read with a copy 200 s old", [owner.userId], async () =>
+    credits(worker, owner.token),
+  );
+  check(
+    "read restart: a copy 200 s old answers from the object with 0 D1 wallet reads",
+    balanceOf(aged.value) === truth && aged.action.walletReads === 0,
+    { balance: balanceOf(aged.value), action: { ...aged.action } },
+  );
   await inject(
     worker,
     owner.userId,
-    "UPDATE billing_copy SET read_at = read_at - 200000, balance_tenths = 9 WHERE slot = 1",
+    "UPDATE billing_copy SET read_at = read_at - 700000, balance_tenths = 9 WHERE slot = 1",
   );
-  const old = await measure(worker, "read restart: read with a copy older than 120 s", [owner.userId], async () =>
+  const old = await measure(worker, "read restart: read with a copy older than 10 min", [owner.userId], async () =>
     credits(worker, owner.token),
   );
   const refilled = await waitForCopy(
@@ -983,7 +992,7 @@ async function phaseReadRestart(worker: Worker, owner: Owner, truth: number): Pr
     (state) => state.copy !== null && state.copy.balance_tenths === truth,
   );
   check(
-    "read restart: a copy older than 120 s falls back to 1 D1 wallet read and the sync refills it",
+    "read restart: a copy older than 10 min falls back to 1 D1 wallet read and the sync refills it",
     balanceOf(old.value) === truth && old.action.walletReads === 1 && refilled.copy !== null,
     { balance: balanceOf(old.value), action: { ...old.action }, copy: copyJson(refilled) },
   );

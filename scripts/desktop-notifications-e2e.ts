@@ -48,6 +48,8 @@ interface RecordedNotification {
 
 const shown: RecordedNotification[] = [];
 const opened: unknown[] = [];
+const remindersOpened: unknown[] = [];
+let onShown: (() => void) | undefined;
 
 plugin({
   name: "desktop-notifications-electron-boundary",
@@ -76,6 +78,7 @@ plugin({
       }
       show() {
         shown.push(this.#record);
+        onShown?.();
       }
       close() {
         this.#record.closed = true;
@@ -97,6 +100,7 @@ plugin({
             mainFrame: { isDestroyed: () => false, detached: false },
             send: (channel: string, payload: unknown) => {
               if (channel === IPC_ENDPOINTS.notifications.opened.channel) opened.push(payload);
+              if (channel === IPC_ENDPOINTS.notifications.followUpsOpened.channel) remindersOpened.push(payload);
             },
           };
           isDestroyed() {
@@ -129,6 +133,7 @@ const { RemoteServerManager } = await import("../src/main/remote-server-manager"
 const { createRendererForwarders } = await import("../src/main/renderer-forwarders");
 const { desktopRulesAgentEventLevel, desktopShowsAgentEvent } = await import("../src/main/desktop-notifications");
 const { PushNotificationService } = await import("../src/main/push-notifications");
+const { notificationRulesQuietAgents } = await import("../src/main/notification-rule-filters");
 const { BrowserWindow } = await import("electron");
 const mainWindow = new BrowserWindow();
 
@@ -361,6 +366,26 @@ try {
     desktop({ type: "browser-takeover-resolved", requestId: 1, agentId });
     assert.equal(notification?.closed, true, "The finished browser step left its notification.");
     return { body: notification?.body };
+  });
+
+  await step("A check-in opens the main chat. Its private fallback opens Proactivity once", async () => {
+    await setLevel("all");
+    const from = shown.length;
+    const opens = opened.length;
+    desktop({ ...finished, origin: "user" });
+    shown[from]?.click();
+    assert.deepEqual(opened.slice(opens), [{ serverId: LOCAL_SERVER_ID, agentId, threadId: ids.threadId }]);
+    desktop({ ...finished, status: "failed", quiet: true });
+    const alert = new Promise<void>((resolve) => {
+      onShown = resolve;
+    });
+    desktop({ type: "follow-ups-changed", ready: true, alert: true });
+    await alert;
+    onShown = undefined;
+    assert.deepEqual(shownSince(from), [english("notification.finished"), english("followUps.alert")]);
+    shown[from + 1]?.click();
+    assert.deepEqual(remindersOpened, [{ serverId: LOCAL_SERVER_ID }]);
+    return { chat: opened.slice(opens), reminders: remindersOpened };
   });
 
   await step("A run in a routine thread notifies at the level All only, and a click opens its thread", async () => {
@@ -704,6 +729,45 @@ try {
     ownRules = null;
     return { afterShort, afterLong };
   });
+
+  await step(
+    "Only my agents mutes all notifications of an agent that a role gives to other members (#32685)",
+    async () => {
+      await setLevel("all");
+      const otherMembersAgent = (onlyMyAgents: boolean): NotificationRules => ({
+        ...savedRules(NOTIFICATION_KINDS, { onlyMyAgents, phoneOnlyWhenAway: false }),
+        otherMembersAgentIds: [agentId],
+      });
+      const from = shown.length;
+      ownRules = otherMembersAgent(true);
+      desktop(prompt(60));
+      desktop(finished);
+      ownRules = otherMembersAgent(false);
+      desktop(prompt(61));
+      ownRules = null;
+      assert.deepEqual(
+        shownSince(from),
+        [english("notification.needsInput")],
+        "The desktop showed a question of another member's agent with Only my agents on, or hid it with the switch off.",
+      );
+      await setLevel("all", true);
+      const quiet = await rulesPhoneCount(otherMembersAgent(true), [prompt(62), finished]);
+      const shownOff = await rulesPhoneCount(otherMembersAgent(false), [prompt(63)]);
+      ownRules = null;
+      await setLevel("all");
+      assert.equal(quiet, 0, "The phone got a notification of another member's agent with Only my agents on.");
+      assert.equal(shownOff, 1, "The phone stayed quiet for another member's agent with Only my agents off.");
+      const liveActivityQuiet = [true, false].map((on) =>
+        notificationRulesQuietAgents(otherMembersAgent(on), [agentId], "phone", Date.now()).has(agentId),
+      );
+      assert.deepEqual(
+        liveActivityQuiet,
+        [true, false],
+        "The Live Activity showed another member's agent with Only my agents on, or hid it with the switch off.",
+      );
+      return { shown: shownSince(from), quiet, shownOff, liveActivityQuiet };
+    },
+  );
 
   await step(
     "Focus clears the notifications left in the notification center, and only when there are some",

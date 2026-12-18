@@ -17,6 +17,7 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { RoutineTimer } from "../src/backend/routine-timer";
+import { routineTestThreads } from "./routine-test-threads";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "routine-skipped-runs-report-e2e");
@@ -108,7 +109,7 @@ async function openFixture(): Promise<Fixture> {
       excludedAgents: () => new Set(),
       isRunning: () => false,
       usageLimited: () => false,
-      routineThread: () => null,
+      routineThread: routineTestThreads(store, mailbox, conversation),
       waitThread: () => null,
       queueHold: () => null,
       routineDeleted: () => Effect.void,

@@ -188,8 +188,8 @@ destination gets the answer of a failed run whose delivery completed; a provider
 answer and sends nothing. Outside a routine run the tool returns the same error as
 `routine_no_update`.
 
-A routine run whose last answer is only the marker, also a Test run that shows it in the chat, does
-not put the marker in the preview either. The provider history import
+When the only answer is the marker, a routine run, including a Test run, keeps the marker out of
+the conversation and its preview. The provider history import
 (`src/backend/provider-history-import.ts`) decides from the staged items alone: in a turn that a
 routine delivery started, it skips each answer that is only the marker, and when every answer is
 the marker it skips the turn's thinking too, so a later import does not bring a quiet turn back.
@@ -204,8 +204,9 @@ not have it) is a file name with no folder part (`isRoutineCheckScriptName`). It
 line. `runRoutineCheckScript` (`src/backend/agent/routine-check-script.ts`) resolves it in the agent's
 `scripts` folder, follows symbolic links, and refuses a file outside that folder. It runs the file with
 `execFile` and no shell, in the workspace, with a 60 second limit, 64 KB of output, and a small
-environment: `PATH`, `HOME`, `LANG` and a few others, with `OPENBOT_AGENT_ID`, `OPENBOT_ROUTINE_ID` and
-`OPENBOT_ROUTINE_SCHEDULED_FOR`. A workspace-only agent's script runs in the same macOS sandbox as its
+environment: `PATH`, `HOME`, `LANG` and a few others, the standard Windows system, user and folder
+variables (`SystemRoot`, `SystemDrive`, `ProgramData`, `HOMEPATH` and others, which Windows tools such
+as `ssh.exe` need), with `OPENBOT_AGENT_ID`, `OPENBOT_ROUTINE_ID` and `OPENBOT_ROUTINE_SCHEDULED_FOR`. A workspace-only agent's script runs in the same macOS sandbox as its
 provider (`confineSpawnTarget`), so the script has the agent's access, not the host's. When the last
 non-empty output line is the JSON object `{"wakeAgent": false}`, `RoutineScheduler` marks the run
 `succeeded` with no delivery, no model turn and no chat message. Any other output, an exit code other
@@ -227,21 +228,307 @@ released routine routes and the once routes do not carry the field, so the remot
 scripts from the capability's list route and send a removal to its remove route. Instance transfer
 keeps the script name.
 
+## Personal follow-ups
+
+A follow-up belongs to a person. The list includes all connected servers that support
+`follow-ups-v1`. Each host keeps its own records under the local member ID. The client joins
+the lists in memory, using the server ID and item ID together. It ranks up to three items for
+Today. A pinned item comes first. An imminent deadline takes priority over a missed deadline.
+For new tasks without a date, replies, blockers, and promises come before suggestions for a goal.
+For undated work of equal priority, the first item from each server comes before a second item
+from the same server.
+
+If Today is empty, the client can show the next deadline on an active server. It skips snoozed
+items and servers that are offline, excluded, or failed to load. This preview does not add a badge
+or send an alert. The client shows All open if it has more items or pull requests to show.
+History shows completed and dismissed items. The client sends each change to the original
+host. Opening the source selects that host and locates the message.
+
+One switch controls Proactivity for this user on all supported servers.
+Open Settings > Proactivity on desktop, web or mobile. The tab shows examples and personal
+topic switches. The information button hides or shows the topics. Deadlines, Replies and
+Next steps are on by default. Ideas is off by default. An idea appears only in the list.
+The main switch pauses or resumes the selected topics. Turning off the last topic pauses
+Proactivity and keeps that topic for the next resume. Selecting a topic while paused starts
+only that topic. The agent identifies open plans and follows changes in chat. If you send
+the requested work while Replies is off, the agent can close the old deadline without
+starting a follow-up for the reply. The host chooses delivery times within the saved alert
+window. New users get 09:00 to 19:00 in their device time zone. Switching on preserves
+prior exclusions, source permissions and limits.
+The agent sends check-ins in chat. The list stays closed until you select Follow-ups
+or open a private alert.
+The list shows one priority per topic. The client uses the order
+in Today first, then the order in All open.
+It skips snoozed reminders and excluded servers. All open keeps these reminders available.
+Select a reminder to see its source and available actions. Select More to edit, pin or
+stop following the reminder. A draft opens only on request.
+An alert opens Today for the server that sent it. If that server is unavailable,
+the user can select All your servers to see other servers.
+
+Open Servers on the same tab to select which servers can check in. Each supported
+server starts selected. You can change the selection while Proactivity is paused. You can
+search by name if you have more than six servers. An offline server must reconnect before
+you can change its selection. Turning a server off stops checks and alerts for your account
+on that server. You stay connected and keep your sources and saved follow-ups.
+
+Open Proactivity data for saved follow-ups, source permissions and data deletion.
+
+A new account needs no setup. A current client sends the device time zone at the first
+connection. It keeps the saved time zone after the first settings change. Until then, a device
+in a different time zone can change the saved zone only once in 12 hours, so two devices do not
+switch it at each connection. A joined server
+starts automatic checks for a member after the first status request from a supported client.
+A direct, completed chat queues that person's new messages for review after one minute.
+A welcome message, a routine, a channel message and an agent reply do not start a review.
+The host skips short acknowledgements. If a chat review fails, later messages in the same
+chat wait for the retry. Other chats can still proceed. A review uses short IDs that refer
+only to the open items in that request. The host ignores an ID that it did not send.
+The host checks the sender, chat access and source text again. It removes references to missing
+or inaccessible messages. A change of model provider or provider account cancels pending reviews
+for that agent. Open items from the old provider stay out of new prompts. When a local server
+becomes a shared server, a matching account ID lets the member keep their local work.
+
+A review considers the messages in time order. It can add a reminder, change its deadline,
+record a new step or close it. A cancellation dismisses the item. A report of completion marks
+it done. A handoff keeps the same ID and removes the draft and the old deadline. A new deadline
+needs evidence in the new message. For example, “Maya needs to approve it” has no deadline.
+When several tasks are open, a short phrase in the message must identify one of them.
+If the model starts a correction just after a name and a colon, the host can include
+that label in the source quote. The quote must occur once, stay within the length
+limit and identify only one plan.
+If the same message gives a handoff and reports completion, the handoff takes priority.
+Completion takes priority over an ordinary update. For a new plan and a quick correction,
+the host can restore the first time only from an earlier message. When the model omits the
+earlier plan, the messages must repeat the same action and each must give one clear time.
+
+The host checks the original item and its version before it saves the change. It protects
+manual edits, pins and snoozes. If another message arrives during a review, the host can
+review the messages together before it shows the result.
+
+The host keeps one previous version with its alert state. Why shows the two source quotes.
+Undo change checks the current version and restores the previous one. Reopen in History
+restores the task that was open before the user reported completion or cancellation.
+The host records the message time that it processed, so an old message cannot repeat the change.
+
+If the same person has a pending review or an open request for a reply in this chat, the
+agent can get a short instruction in a main chat turn. It asks the agent to check the chat
+for a condition that affects the requested action. The agent should ask once if the answer
+is still necessary.
+
+When the user replies to the source message or refers to one open plan, the agent can
+help with the next step in its normal reply. The host checks the original chat, sender,
+agent, provider and access. It matches a name or shared words against the automatic title
+and source text on that server. It can also check the previous version after a correction.
+The host skips ideas, manual edits, snoozed items, items that already sent an alert and
+items with a later message that still needs review. The instruction contains no reminder
+text or data from other chats. It adds no model call and gives no permission to act.
+
+The agent can start a check-in in its main chat when only the recipient can see that chat.
+Only the signed-in user on the host or the owner of a password-protected server can qualify.
+The host user can see all main chats. Joined members and people who share a chat therefore
+get a private alert with no reminder text. The host also uses a private alert if the agent's
+provider or account has changed since it reviewed the plan.
+
+The host groups reminders by agent. If all the reminders in a group came from that agent's
+main chat, the host starts a turn there. The mailbox message has `reminder: true` and the
+`agent_welcome` item type. The chat, queue lists, search, history and Team API hide it.
+It does not count as a message from a person. The queue holds a reference to the member,
+chat, alert day and reminder versions. It holds no plan text or drafts. The host builds
+the note when it sends the request to the model. The note includes the redacted titles,
+reasons, due times, minutes left and drafts as JSON data.
+
+The instructions ask the agent to lead with one useful detail and skip the recap.
+The agent introduces a draft with a short line to the user and names the recipient if
+known. Only the draft goes in the blockquote. If the chat already has the draft, the agent
+can give a short time cue instead. The agent can use a read-only tool to check a fact.
+It should ask a question only if the answer changes the next step. It can use the question
+tool to offer a choice.
+The instructions require permission before the agent sends, posts, schedules, buys, deletes
+or contacts anyone. The turn uses the agent's usual tool permissions.
+
+The host checks the plan, access, provider, account, chat and time before it queues the
+turn and again before each provider request to start the turn. This also applies after a
+restart. A queued reminder without a reference cannot start. A completed, snoozed or
+expired plan gets no message or alert. If the chat becomes shared, the host can send
+a private alert for a plan that is still due.
+
+A successful check-in uses the usual reply notification. The agent's thread history keeps
+the context. If the provider cannot start a turn or the turn fails before it gives an
+answer, the host can send one private alert that opens Proactivity. The host records the
+day of the alert to prevent duplicate alerts. It suppresses the extra failure notification.
+A user stop does not trigger a private alert.
+A check-in by itself cannot start a plan continuation or a request for reply suggestions.
+
+A group with an email or GitHub item asks the background model with no tools for one short
+message in the person's language.
+The prompt has the redacted title, reason, due time and whether a draft is ready, not the source
+text or the draft. The host masks the answer, refuses an empty answer, a long answer or a link,
+and adds it to the main chat as an assistant message with a `proactive-` turn ID. It does not
+start a turn, so routines, channels and chat apps do not see it. The host computer and the person's
+phones show it as a normal reply that opens the chat. If the agent has a running or queued turn,
+the host waits one minute and tries again until the deadline window ends. If the model is not
+available or the answer is refused, the host sends the private alert instead. The host
+keeps the last 20 posts per person.
+For up to two days, the next message in that private chat can give the agent the latest
+post and its open, unchanged reminders with redacted drafts. An explicit reply can refer
+to a specific post. The host checks the provider, account and sole viewer again first.
+It omits a combined post if any item changed, closed, disappeared, or belongs to a paused topic.
+The data gives no permission to act.
+
+From the first eligible main chat message, the agent gets a short instruction about
+Proactivity. When the user shares or changes a plan, the agent should reply in one short line.
+It can mention a check-in for a new plan if the message fits in the source quote and
+gives one clear time in the next seven calendar days, including today. The agent must be
+able to start reminder turns. Alerts and the commitment topic must be on. The person must
+be the only viewer and have reviews left today. The deadline must be at least one hour
+away and fall between one hour after the start hour and the end hour. If the host already
+sent today's alert, the deadline must be on a later day.
+The host can still review a message with several times. A promise to check in before
+a future event does not start another turn immediately.
+
+The host waits for a free model slot and gives foreground work priority. An explicit review
+can include up to 12 of the person's last messages from the last week. The daily limit is
+12 model reviews per member on each server. A pause keeps existing items. Deletion also stops
+the server from starting more reviews for that person. Neither action resets the daily limits.
+
+The personal switch, topic codes, alert hours and time zone use the account profile.
+`PUT /v1/me/follow-ups` accepts only the current revision. A stale write returns 409. The
+existing profile event tells devices to read the profile. A missing event does not remove a
+preference. The next profile read restores the saved version from D1. A client presents that
+version to each host on connection and when the profile changes. A disconnected host applies the
+latest version after it reconnects to a current client. An earlier version cannot reverse a later
+one. A disconnected server can continue to use its last settings until a client reconnects.
+A host cannot set another host's preferences. A user who signs out has a separate local identity.
+A server exclusion stays in effect after a personal pause and resume. The account service keeps
+only the control values described in [Session truth](session-truth.md#data-the-object-owns).
+The Servers list uses `POST /v1/follow-ups/server` on each connected host with the
+`follow-ups-v1` capability. A read sends a null change. A write sends the selection and
+the revision from the last read. A stale revision returns 409. The host identifies the member
+from the session. The response has no message content, agent list or source settings.
+A signed-out desktop also reads its local preferences through this operation.
+
+The host keeps priorities, agent selection, mailbox and GitHub choices in `proactive_follow_ups`
+(migration 82). The routine timer waits for the earliest check or expiry. It reads only the due
+members. The review uses the background model with no tools. The host checks a proposed item
+against an exact source quote and checks that the settings and source are still current.
+A date needs matching date words or numbers in that quote. A time needs a matching clock time.
+An edit sends the item's `updatedAt` value. The host refuses the edit when the item changed
+after that value, and each change moves `updatedAt` forward. An undated chat item can return to
+Today once after a week. A snoozed item returns for 24 hours when its snooze ends. The original
+deadline stays in place. Changing the deadline ends this 24-hour return for an item that the
+user opened again or stopped snoozing. A pin keeps the item in Today. The host refreshes the
+date labels at local midnight without adding an alert.
+
+Turning a topic off hides its saved items and keeps them out of alerts and review prompts.
+The usual expiry dates still apply. The host checks topic selection again before delivery.
+Pausing Replies also stops mailbox reviews and GitHub checks. It discards pending mail reviews
+and keeps the source selection. Turning Replies on again resumes only sources that the user
+previously enabled and can still access. Removing a source deletes its items.
+
+When a person hides an agent or loses chat access to it, the host moves that agent's items,
+watches, pending reviews and selection into a parked part of the same record. The person does not
+see them and the host does not review them. They come back when the agent is visible and
+accessible again. A parked item still expires on its own date. Deletion of the agent removes its
+parked data. When the last selected agent becomes inaccessible, checks stop and resume with the
+earlier switch values when access returns, unless the person changed the settings in the meantime.
+The Team API shows a member only the agents that the member can chat with. A settings change from
+a client keeps the agents that the client does not show, and refuses to add one.
+
+Only a person with server administration access can add mail or GitHub. Each connector is off
+by default. Mail cannot close a chat item. A matching reply in Sent closes a mail item.
+A closed pull request or a successful set of checks clears a failure. The host checks up to
+five linked pull requests each hour for seven days. It does not send the check results to a
+model. Each failure needs a current check of that same pull request before an alert.
+A timed mail alert waits for a successful check of the mailbox. When a person stops a pull
+request check, the host keeps it with its items for seven days, up to five.
+Watch again restores them and checks the pull request at once, if the person can still chat with
+the agent and has fewer than five checks. While GitHub or the "waiting" topic is off, the host
+shows no stopped checks and refuses Watch again. A change of mailbox removes its references and pending
+reviews.
+
+Status requests carry personal preferences or null. A status response has a single ready flag.
+The host sends a change event only to the same member's supported connections. The event has a
+ready flag and an alert flag. An alert needs a deadline with a time or a current failed check.
+Each server allows one batch of check-ins per person per local day. The default hours are
+09:00 to 19:00. The usual alert time is four hours before the deadline. For a plan in chat,
+the host also waits until two hours after the message or one hour before the deadline,
+whichever comes first. For a short plan, the minimum wait is ten minutes or half the time
+left when the person sent the message, whichever is shorter. The host waits for active
+and queued chats with the same agent and for review of later messages. It stops at the deadline.
+An early deadline can use the last alert hour of the previous day. The usual workflow
+notification rules apply. See [Privacy](../../PRIVACY.md#data-stored-on-the-openbot-computer)
+for data sent to providers and retention periods.
+
 ## Routine sessions
 
-An agent routine runs in the agent's own chat, unless its `runIn` is `thread` (migration 57; existing
-routines got `chat`, the place of runs before 0.61). Then it runs in its own side thread, the routine
-thread. The routine settings show a switch for it on this computer's host, and on a joined host with
-the optional `routine-run-place-v1` capability (`packages/contracts/src/team-protocol/routine-run-place-v1.ts`,
-host route `routeRoutineRunPlace` in `src/main/team-api/route-routine-run-place.ts`). The released
-routine routes and the `events-v1` and `routine-recovery-v1` routes do not carry `runIn`, so the remote
-adapters (main IPC for desktop, `@openbot/team-client` for `/app`) read the places on their own list
-route and send a change to the set route after the save. Any member reads the places of an agent that
-they can see; a change needs manage access. The host saves the stored record again with only the new
-place, for schedule and webhook routines. A save without `runIn`, or to a host without the capability,
-keeps the saved place. The `create_routine`,
-`update_routine`, `create_webhook_routine` and `update_webhook_routine` tools take `runIn` too. A routine set back to `chat` keeps its thread, but new runs,
-the run marker's "Open thread" link, a test run and the routine's reply digest do not use it.
+An agent routine has one background thread. Each run has one message in the conversation that
+started it. That conversation can be the main chat or an ordinary side thread. The user
+can continue the conversation while a run works or waits for input. A test that the user requests
+in chat returns to that conversation. Later scheduled runs keep their original destination.
+A test from settings stays in the current view. An agent routine that continues a specific wait in a side thread still uses
+that thread. Channel routines have a separate delivery path.
+
+The host marks a new routine thread as hidden in its creation receipt. Older threads keep
+their visibility. The host records the first chat visit for each member and thread. A preview,
+a read receipt or a new run does not count as a visit. Closing the tab keeps the thread in
+that member's list. Other members have their own lists. When a local user joins the server,
+the host copies their visits with their read positions.
+
+The host archives the routine thread when the last run ends if no member has opened it.
+This also applies when the run fails, stops or returns no update. The host waits for active
+turns, background work, queued messages and open requests to end. This includes requests to other agents.
+A delayed answer follows the report setting and destination of its original run. This also applies
+when the agent makes a second request after it receives a reply.
+On restart, the host checks for unfinished work before it archives an unopened thread. If the
+provider confirms that a run finished, the host imports the answer and returns a missing report
+without running the task again.
+User messages and user titles also keep
+the thread open. The rule applies only to the routine thread. It does not close the source
+conversation or a thread where the routine continues a wait.
+
+Each routine uses the browser profile and tools of its agent. Browser tabs keep the ID
+of the thread that opened them. A run can use its own tab again. The browser marks a tab
+as busy for other chats while a turn that used it is active, even between tool calls.
+The two-minute indication of recent use also applies. Stopping a run releases its turn
+without clearing other turns on the same tab.
+
+A card can show the history of an archived thread. A preview leaves the thread archived.
+Opening the thread restores it if the member has chat access. A member with view access
+can read it without restoring it. A visit by any member keeps the thread open after later
+runs. If the thread is older than the first page of results, the client loads older pages
+when the member selects the card. Opening an older card selects the request for that run
+in the shared routine thread.
+
+The saved `runIn` value controls report delivery. The default `chat` returns the report to the
+source conversation. With `thread`, the report stays in the routine thread. Select the run to
+open that thread. Both settings use the same background thread. Changing the setting affects
+later runs. Migration 57 and the released wire values stay unchanged. Older hosts still use the
+setting to select the execution thread. A client without `routine-cards-v1` gets the execution
+location. If it selects `chat`, the host records that choice in the routine event and runs the
+routine in the main chat. A later change to the report setting from a current client restores
+background execution.
+
+The desktop and web client show a single run in one row. Adjacent runs use the same list as
+subagents. A new day, an unread divider or a different message starts a new list. Each run
+keeps its message ID for quotes and navigation.
+
+When an active run or list scrolls out of view, one bar below the header covers all active
+lists in that conversation. A list stays active while a run is queued, running or waiting for
+input. Finished rows in that list count toward its progress. The main chat and each open
+thread have separate bars and scroll positions. Subagents keep their own bar.
+With `routine-cards-v1`, the thread list also carries the active run IDs, names, times,
+states and source thread IDs. This lets the client restore the bar when the chat opens
+on a page after the original card. The bar uses the card when its page is in memory.
+
+Select the bar to return to a single run or open a list of runs. The list shows requests
+first. Select a row to open its routine thread. The row menu can show the run in chat, open
+its settings or stop that run. Stop uses the run ID, so it cannot stop another run.
+
+The routine settings use `routine-run-place-v1` on a joined host. The released routine routes,
+`events-v1` and `routine-recovery-v1` omit `runIn`. The desktop and web adapters read it from
+the run place list and send changes to the set route. A member can read the setting for a
+visible agent. Changes require manage access. A save without the field keeps the saved value.
+The create and update tools for schedule and webhook routines also accept `runIn`.
 
 A scheduled run may pause its own routine when its task says to stop (#8963). The tool router then
 records a `routine.paused-by-run` event with the run's `scheduledFor` and makes it the routine's
@@ -253,30 +540,44 @@ A joined host serves the reasons on the optional `routine-pause-reasons-v1` capa
 (`packages/contracts/src/team-protocol/routine-pause-reasons-v1.ts`, host route `routeRoutinePauseReasons`
 in `src/main/team-api/route-routine-pause-reasons.ts`), which the remote adapters merge into their lists
 as they merge the run places. A client of an older host shows only "Paused".
-`AgentTasks.routineThread` makes the thread on the first run in a thread, with the routine's name as its title and `routine_id` set
-(migration 54; a unique index keeps one thread for each routine of an agent, also when it is
-archived). A later run uses the same thread, and a run reopens an archived one. A run also gives the
-thread the routine's current name, unless a person renamed the thread. `RoutineScheduler`
-enqueues the run with the thread's task id, so the run is a task lane in `DrainScheduler`: it counts
-against the agent's task limit (the host default, 4 unless an admin changes it) and does not wait for the
-agent's own chat or for other routines. When the agent has `INPUT_LIMITS.agentTasks` open threads, a
-new routine gets no thread and its run goes to the agent's own chat, as before. Routine threads do not
-count against the limits of tasks that the agent starts, and that cleanup does not archive them.
-Deleting the routine archives its thread. `listQueue` hides side-thread deliveries, so
-`MailboxStore.taskRoutineDeliveries` gives the routine deliveries of side threads to the code that
-follows run status (`MailboxSync.emitQueue`) and to the skip policy of a spent plan. Routine flows,
-routine result destinations and local scripts read the answer of a run with
-`readTurnAssistantMessages(agentId, turnId)`: the `projection_turns` row names the thread that ran the
-turn, so the answer of a run in a routine thread is found. A turn in a routine thread sends no
-`turn-completed` event outside `AgentTasks`, as for other side threads, so the chat keeps its turn
-state. When the turn of a side thread is not quiet, `AgentTasks` sends the local-only
-`thread-turn-completed` event (`taskId`, `routine` and the inner `turn`). For a routine thread
-(`routine: true`), the desktop notification, the phone push and the completion sound use it as a
-`turn-completed`, read the answer from the routine thread (`readTask`), and a click opens the routine
-thread. For another side thread, only the phone push uses it (see
-[side thread notifications](channels-and-messaging.md#side-thread-notifications)). The Team API
-adapters drop this event, so a remote client gets no notification for a turn in a side thread. The released `agent-tasks-v1` routes do not send
-`routineId`; only this computer's IPC list has it.
+
+`AgentTasks.routineThread` creates a thread on the first run. The unique index from migration
+54 keeps one thread per routine and agent, including archived threads. A later run opens the
+same thread and updates its title unless a user renamed it. Deleting a routine archives its
+thread. Each agent can have 50 ordinary threads and one separate thread for each of its
+64 routines. A full list of ordinary threads does not block a run. The host can archive
+other idle routine threads only if no member has opened them and they have no user
+messages, user titles or open requests. If all routine slots are in use, the run fails.
+It never uses the main chat as a spare slot. Clients with `routine-cards-v1` can read both
+sets in one list. Earlier clients get up to 50 entries, with room for all ordinary threads.
+Routine turns count against the task limit of the agent.
+Provider limits on concurrent turns still apply.
+
+`RoutineScheduler` adds the delivery to the mailbox with the task ID of the routine thread.
+`listQueue` omits side threads. `MailboxStore.taskRoutineDeliveries` supplies these deliveries
+to `MailboxSync.emitQueue` and to the skip policy for a spent plan. Routine flows, result
+destinations and scripts use `readTurnAssistantMessages(agentId, turnId)` to read the original
+answer in the thread that ran the turn.
+
+`RoutineCards` stores a side thread source in the SQLite command receipt for `routine.source`.
+When it attaches a delivery, it records the destination, worker task ID and report setting in
+the receipt for `routine.card`. A status change updates the same message by run ID. A quiet
+success removes the card and keeps the run in History. When a user deletes a source thread,
+the host keeps the result in the routine thread. It does not send the result to the main chat.
+
+The host reads the creation, visit and card receipts for a page of threads in one query.
+The optional Team API capability `routine-cards-v1` adds the routine ID and the member's
+`routineThreadOpened` flag to task lists and task events. With view access, the task list
+has `readOnly` in the list response and in each live update. The client skips the
+queue and request calls that need chat access.
+A client hides a thread only when
+the flag is false. This keeps threads from older hosts accessible. The capability also adds
+the report destination to routine completion events and the route
+`/v1/routine-cards/stop`. The host checks chat access and the agent, routine and run IDs.
+A stop on a completed card cannot stop a later run. If the provider session is gone, the
+host closes the unfinished delivery. If the provider rejects the interrupt, the host cancels
+the run and suppresses a late report. A request on a card opens the existing
+review screen of the worker thread. Older peers keep their original task and event shapes.
 
 Each side thread has the same Computer Use as the agent's chat when the agent has it on: a
 `start_task` task, a branch, a routine thread and a channel thread (see
@@ -286,29 +587,40 @@ the chat that side threads do not have: `OpenBotToolRouter` does not count a rou
 execution thread, so a run can call `await_event` and `start_task`. A side thread that the user
 opened can call `await_event` too, but not `start_task`. A thread that the agent started cannot. A wait keeps no thread column: `AgentWaits`
 finds the side thread from the mailbox message of the wait's request. `RoutineScheduler` sends a run
-that names the wait to that side thread, and gives each other side thread with woken waits its own
-routine message (`#wakeInSideThread`). That message continues the wait and does not run the routine task
+that names the wait to that side thread. It gives each other conversation with woken waits a
+separate continuation message (`#wakeInRequestChat`). That message continues the wait and does not run the routine task
 again. A failure there keeps the wait in the run's place and does not fail the run. `AgentTasks.waitThread` opens an archived side thread again.
 
-A routine run (in its thread, or in the agent's own chat) does not resume a provider session.
-`DrainScheduler.startDelivery` starts a new session for each run with
-`ThreadLifecycle.startRoutineThread`: the thread parameters of the agent's chat, with
-`ephemeral: true` and `persistSession: false`. `ConversationRuntime` binds the session to the public
-thread of the run, the routine thread or the chat, so the run's items show there, and
-`registerRoutineSession` marks it. The first message reads a handoff (`renderRoutineHandoff`, 8,000
-characters): the newest messages of earlier runs from the routine thread, at most half, and then the
-newest chat messages. Interrupt and steer go to the routine session while it runs. Usage records of
-the run use the session id `routine:<external id>`; their origin stays `routine`.
+`ThreadLifecycle.ensureThread` saves one provider session for each routine thread. Runs and
+user replies in that thread share the session. Archiving the thread keeps the session binding.
+After a restart, the host resumes the session. The source chat and other routines keep their
+own sessions. Usage records use the ID of the saved session. Only a routine delivery without
+a worker on the main queue uses `startTransientRoutine`. This keeps old queued deliveries
+separate from the main chat.
 
-When the turn ends, `TurnLifecycle` closes the session (`closeRoutineThread`). A quiet run in a
-routine thread drops its answer as a quiet run in the chat does. A non-quiet run adds a short digest
-of its answer to the pending handoff of the chat session, and of the routine thread's session
-(`appendRoutineDigest`: 1,500 characters for each run, 6,000 in total), so the next turn of each reads
-it. The chat can start a turn while the digest arrives: one permit orders the digest writes and the
-cleanup after a turn start, and the cleanup removes only the part that the turn sent
-(`unsentHandoff`), so a later digest stays for the next turn. The answer stays in the routine thread; the chat shows the run marker, with an "Open thread" link
-when the thread is in the task list. A Test run from the routine settings opens the routine thread in
-the chat. A restart during a run marks the run interrupted: the session is not saved.
+The first run gets recent messages from its source conversation. The host includes the
+current user request, even if the agent is still working on it. It skips copies of routine
+reports. After the provider accepts the turn, the host keeps the source thread and last
+message ID in memory for that session. Later runs get new messages only. The host reads
+recent messages again after a restart, a source change, a failed or interrupted run, or
+context compaction. If the user deleted the source thread, the host skips that context.
+
+When a provider session is missing or must change, the new session gets recent messages
+and results from the routine thread. This also covers threads from before session reuse.
+The host limits these excerpts to 4,000 characters. The combined limit for routine history
+and source messages is 8,000 characters. The current routine instruction follows the excerpts.
+
+For a report, the host adds a digest to the next turn in the source conversation.
+The routine session already has the answer. Each digest uses up to 1,500 characters, with
+a total limit of 6,000. A permit orders writes and cleanup. If a digest arrives during a
+turn, `unsentHandoff` keeps it for the next turn.
+
+For a chat report, the host copies files to the destination and stores the report under a
+stable message ID. If messages arrived after the run started, the report links to its card.
+Only the destination counts the answer as unread. The worker emits `thread-turn-completed`
+without ending the current chat turn. The desktop and phone read the answer from the worker.
+A notification opens the conversation that received the report. Eligible scheduled runs can
+retry after a restart under the existing missed run policy.
 
 ## Routine calendar feed
 
@@ -659,7 +971,7 @@ does not move the switch.
 
 Agents read, search, sort and send the mail of the Email page with `email_mailboxes`,
 `email_find`, `email_read`, `email_update`, `email_organize`, `email_templates` and `email_send`
-(`agent/email-tool.ts`). The `sendMode` argument of `email_mailboxes` sets the send mode. A send waits for a press on a confirm card, which every
+(`agent/email-tool.ts`). `email_read` gives the web link of each conversation that it reads. The `sendMode` argument of `email_mailboxes` sets the send mode. A send waits for a press on a confirm card, which every
 member may press. When the user lets the agent send without asking, the card sends by itself after
 a countdown. See [Agents](email.md#agents).
 

@@ -16,6 +16,7 @@
   display: grid;
   justify-items: center;
   gap: var(--openbot-space-2);
+  overflow-wrap: anywhere;
   text-align: center;
 }
 

@@ -108,7 +108,8 @@ SQL query "SELECT properties['model'] AS model, count() AS n FROM events
   identifiers into issues, pull requests or commits.
 - `system_main_loop_profile`: the share of busy time of a frame is `sum(top_<n>_self_pct) / sum(busy_pct)`
   over the profiles. Use `arrayJoin` over the five frames, then group. Only five frames are sent, so a
-  share is a lower limit. Platform and version are `properties['platform']` and `properties['app_version']`.
+  share is a lower limit. `system_renderer_profile` has the same `top_<n>_*` and `busy_pct` for a slow
+  app window; its frames are `name app:<file>:<line>:<column>` of the minified window bundle. Platform and version are `properties['platform']` and `properties['app_version']`.
 - With a tunnel that is already open, set `OPENPANEL_CLICKHOUSE_URL=http://127.0.0.1:<port>/`.
   The script reads the container IP for each run, because Docker can change it.
 

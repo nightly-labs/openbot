@@ -1,5 +1,6 @@
 import type { EmailFolder } from "@openbot/contracts/ipc";
 import {
+  AppWindow,
   Archive,
   AtSign,
   Button,
@@ -17,6 +18,7 @@ import {
   IconButton,
   Inbox,
   Input,
+  Link,
   Mail,
   Pencil,
   Plus,
@@ -465,6 +467,16 @@ function ThreadRowMenu(props: { view: EmailViewState; item: EmailListItem }) {
           </span>
         </ContextMenu.Item>
         <ContextMenu.Separator />
+        <Show when={props.view.model.canLink}>
+          <ContextMenu.Item onSelect={() => props.view.model.copyLink(props.item, "web")}>
+            <Link aria-hidden="true" />
+            {t("email.action.copyLink")}
+          </ContextMenu.Item>
+          <ContextMenu.Item onSelect={() => props.view.model.copyLink(props.item, "app")}>
+            <AppWindow aria-hidden="true" />
+            {t("email.action.copyAppLink")}
+          </ContextMenu.Item>
+        </Show>
         <ContextMenu.Item onSelect={() => props.view.archive(props.item.key)}>
           <Archive aria-hidden="true" />
           {t("email.action.archive")}
@@ -537,6 +549,9 @@ function ThreadRow(props: { view: EmailViewState; item: EmailListItem }) {
             <span class="email-row-line">
               <span class="email-row-subject">{props.item.subject}</span>
               <RowTags tags={view.tagsOf(props.item)} />
+              <Show when={view.allInboxes() ? view.account(props.item.accountId) : undefined}>
+                {(account) => <span class="email-row-account">{senderName(account())}</span>}
+              </Show>
             </span>
             <span class="email-row-preview">{props.item.preview}</span>
           </span>

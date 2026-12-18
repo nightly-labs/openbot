@@ -7,6 +7,7 @@ import {
   type ConversationTurnTrace,
   isConversationTurnTrace,
   NO_ANSWER_NOTICE_ITEM_TYPE,
+  routineReportMessageId,
   TURN_FAILURE_NOTICE_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import { ORDER_KEY_COLUMNS, ORDER_KEY_DESC } from "./conversation-queries";
@@ -29,6 +30,7 @@ export interface AgentHistorySelection {
   notices?: boolean;
   acrossResets?: boolean;
   activeUserMessages?: boolean;
+  excludeRoutineReports?: boolean;
   limit: number;
 }
 
@@ -121,6 +123,7 @@ export class AgentHistoryQueries {
           OR (? AND author = 'user' AND json_extract(message_json, '$.source') = 'user'
             AND json_extract(message_json, '$.delivery.status') IN ('starting', 'running')))
         AND (? IS NULL OR author = ?)
+        ${selection.excludeRoutineReports ? `AND message_id NOT GLOB '${routineReportMessageId("*")}'` : ""}
         ${messageId ? "AND message_id = ?" : ""}
         ${before ? `AND (${ORDER_KEY_COLUMNS}) < (SELECT ${ORDER_KEY_COLUMNS} FROM allowed WHERE message_id = ?)` : ""}
       ORDER BY ${ORDER_KEY_DESC} LIMIT ?`)

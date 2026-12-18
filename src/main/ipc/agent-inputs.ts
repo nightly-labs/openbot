@@ -87,6 +87,7 @@ import {
   type SidebarLayoutAction,
   type StartAgentTaskInput,
   type SteerQueuedMessageInput,
+  type StopRoutineRunInput,
   type TestChannelRoutineInput,
   type TestRoutineInput,
   type UpdateAgentInput,
@@ -99,6 +100,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { isBoolean, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { AGENT_ACTIVE_QUEUES_LIMIT } from "@openbot/contracts/team-protocol/agent-active-queues-v1";
+import { approvalAnswerScope } from "@openbot/contracts/team-protocol/approval-request-scope-v1";
 import { decodeQueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import type { PayloadDecoder } from "../trusted-ipc";
@@ -371,6 +373,11 @@ export function parseDeleteRoutine(value: unknown): DeleteRoutineInput {
     agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
     routineId: requireString(value.routineId, "routineId", INPUT_LIMITS.identifier),
   };
+}
+
+export function parseStopRoutineRun(value: unknown): StopRoutineRunInput {
+  if (!isObject(value)) throw new Error("Invalid routine run request.");
+  return { ...parseDeleteRoutine(value), runId: requireString(value.runId, "runId", INPUT_LIMITS.identifier) };
 }
 
 export function parseTestRoutine(value: unknown): TestRoutineInput {
@@ -1194,7 +1201,8 @@ export function parseApprovalResponse(value: unknown): RespondToApprovalInput {
   if (value.decision !== "accept" && value.decision !== "decline") {
     throw new Error("Invalid approval decision.");
   }
-  return { requestId: value.requestId, decision: value.decision };
+  const scope = value.decision === "accept" ? approvalAnswerScope(value.scope) : undefined;
+  return { requestId: value.requestId, decision: value.decision, ...(scope ? { scope } : {}) };
 }
 
 export function parseBrowserTakeoverResponse(value: unknown): RespondToBrowserTakeoverInput {

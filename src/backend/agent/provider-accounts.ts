@@ -43,7 +43,7 @@ import {
 import type { ProviderTempOptions } from "./../provider-temp";
 import { shortenDiagnostic } from "./../stderr-diagnostics";
 import { stopProcessTree } from "../windows-process-tree";
-import { readFailedUsageLimit, UsageReadFailed, usageWindowResetSince } from "./account-usage";
+import { type ModelAccountUsage, readFailedUsageLimit, UsageReadFailed, usageWindowResetSince } from "./account-usage";
 import { captureBrowser, signInPageByOpenBot } from "./browser-capture";
 import { type CliCodeLogin, type CliCodePrompt, pasteCodeLoginSupported, startCliCodeLogin } from "./cli-code-login";
 import { signInCodexAccountWithAppServer } from "./codex-account-login";
@@ -100,6 +100,7 @@ export interface ProviderAccountsHost {
     key: string | null,
   ): Effect.Effect<void, ProviderAccountFailed>;
   defaultUsesApiKey(provider: AgentProviderId): boolean;
+  defaultSignedOut(provider: AgentProviderId): boolean;
   signInTemp(provider: AgentProviderId): ProviderTempOptions | undefined;
   signInVariables(provider: AgentProviderId): Readonly<Record<string, string>>;
   providerVariables?(provider: AgentProviderId): Readonly<Record<string, string>>;
@@ -119,7 +120,7 @@ export interface ProviderAccountsHost {
   agentClient(provider: AgentProviderId, accountId: string): AgentClient | null;
   isAccountBusy(provider: AgentProviderId, accountId: string): boolean;
   stopAgentClients(provider: AgentProviderId, accountId: string): Effect.Effect<void>;
-  readUsage(client: AgentClient, model?: string): Effect.Effect<AccountUsage, ProviderAccountFailed>;
+  readUsage(client: AgentClient, model?: string): Effect.Effect<ModelAccountUsage, ProviderAccountFailed>;
   readIdleUsage?(
     provider: AgentProviderId,
     accountEnvironment: Readonly<Record<string, string>>,
@@ -199,10 +200,14 @@ export class ProviderAccounts {
 
   connected(provider: AgentProviderId, accountId: string): boolean | undefined {
     if (!this.#support(provider)) return undefined;
-    if (accountId === DEFAULT_PROVIDER_ACCOUNT_ID) return true;
+    if (accountId === DEFAULT_PROVIDER_ACCOUNT_ID) return !this.#host.defaultSignedOut(provider);
     const account = this.#store.get(provider, accountId);
     if (!account || (isKeyAccount(account) && this.#host.defaultUsesApiKey(provider))) return false;
     return this.#states.get(account.id)?.state === "connected";
+  }
+
+  hasAddedAccounts(provider: AgentProviderId): boolean {
+    return ProviderAccounts.support(provider) !== undefined && this.#store.list(provider).length > 0;
   }
 
   rows(
@@ -216,7 +221,7 @@ export class ProviderAccounts {
         id: DEFAULT_PROVIDER_ACCOUNT_ID,
         label: this.#store.defaultLabel(provider),
         email: defaultEmail,
-        state: "connected",
+        state: this.#host.defaultSignedOut(provider) ? "signed-out" : "connected",
         message: defaultMessage,
         ...(this.#host.defaultUsesApiKey(provider) ? { usesApiKey: true } : {}),
       },
@@ -897,9 +902,10 @@ export class ProviderAccounts {
       });
     const kept = this.#usage.get(accountId)?.limit;
     const quota = kept && usageQuotaForModel(kept, model);
-    return {
-      limits: kept && quota ? [{ ...kept, primary: quota.primary, secondary: quota.secondary }] : [],
-    } satisfies AccountUsage;
+    const limits = kept && quota ? [{ ...kept, primary: quota.primary, secondary: quota.secondary }] : [];
+    return homeSupport(provider)?.modelHasOwnUsageWindow?.(model)
+      ? ({ limits, modelWindowUnknown: true } satisfies ModelAccountUsage)
+      : ({ limits } satisfies ModelAccountUsage);
   }).bind(this);
 
   readonly usageResets = Effect.fn("ProviderAccounts.usageResets")(function* (

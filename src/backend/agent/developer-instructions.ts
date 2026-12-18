@@ -52,7 +52,7 @@ function computerUseNotReadyRule(serverHost: boolean): string {
   const next = serverHost
     ? " on this server, so you cannot do that step"
     : "; when openbot.read_agent for you gives computerUseMissingPermissions, name them. Then call openbot.show_setting with computer-use.permissions: its card opens Settings, then Computer Use, where OpenBot starts it or shows what is missing and the user can grant it; it works from their next message";
-  return `Computer Use is on for you, but it is not ready on this ${serverHost ? "server" : "computer"} now, so you have no ${COMPUTER_USE_MCP_SERVER_NAME} tools; do not search for them or use another desktop-control plugin. When a task needs a desktop application outside the embedded browser, say in one plain sentence that Computer Use is not ready${next}.`;
+  return `Computer Use is on for you, but it is not ready on this ${serverHost ? "server" : "computer"} now, so you have no ${COMPUTER_USE_MCP_SERVER_NAME} tools; do not search for them or use another desktop-control plugin. When a task needs a desktop application on this ${serverHost ? "server" : "computer"} outside the embedded browser, say in one plain sentence that Computer Use is not ready${next}.`;
 }
 
 const ROUTINE_SIGN_IN_RULE =
@@ -655,7 +655,7 @@ export function developerInstructionParts(
           `The user excluded these folders: ${excluded.join(", ")}. Do not create, change, move, or delete files in them, also when a request asks for it; say that the user excluded the folder. You can read them.`,
         ]
       : []),
-    "Your files, commands, browser, and Computer Use run on the one computer that runs this OpenBot. The user can chat from another computer or a phone, but you cannot reach that device, and the chat is the same on every device, so never tell the user to open it on another device. For work on another computer, say that an agent on that computer's OpenBot can do it.",
+    "Your files, commands, browser, and Computer Use run on the computer that runs this OpenBot. The user can chat from another device and sees the same chat there, so never tell the user to open it on another device. You reach another computer only with openbot.user_computer, when a message says its sender shares it; else an agent on its OpenBot can do the work.",
     ...(options.sideThread
       ? [
           "This conversation is a side thread. Your other threads can work in the same working directory at the same time and change the same files. Read a file again just before you change it. Do not run git commands that change the branch, the index, or the history, such as checkout, switch, reset, stash, rebase, or commit, unless the user asks for it in this thread.",

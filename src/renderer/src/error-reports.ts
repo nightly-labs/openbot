@@ -19,6 +19,7 @@ export const ANALYTICS_SCHEMA_VERSION = ANALYTICS_GENERATIONS.desktop;
 
 let queue: ReportQueue | undefined;
 let enabled = false;
+let telemetryOff = false;
 let configured = false;
 const startup: { properties: FailureProperties; timestamp: number }[] = [];
 let profileId: string | null = null;
@@ -49,8 +50,14 @@ export function configureDesktopReports(
       event_schema_version: ANALYTICS_SCHEMA_VERSION,
     },
   );
-  installId = info.analyticsInstallId ?? null;
   configureErrorReports(tracking, user?.id ?? null);
+}
+
+export function setReportsTelemetry(off: boolean, nextInstallId: string | null): void {
+  telemetryOff = off;
+  installId = off ? null : nextInstallId;
+  if (off) startup.splice(0);
+  configureErrorReports(enabled, profileId);
 }
 
 export function configureErrorReports(tracking: boolean, accountId: string | null = profileId): void {
@@ -59,9 +66,9 @@ export function configureErrorReports(tracking: boolean, accountId: string | nul
   if (queue) {
     const initial = !configured;
     configured = true;
-    const account = tracking ? accountId : null;
-    const subject = tracking ? accountId : installId;
-    const sending = tracking || subject !== null;
+    const account = tracking && !telemetryOff ? accountId : null;
+    const subject = telemetryOff ? null : tracking ? accountId : installId;
+    const sending = !telemetryOff && (tracking || subject !== null);
     Effect.runFork(
       queue.configure(sending, subject).pipe(
         Effect.andThen(() => {
@@ -187,6 +194,7 @@ export function setWebAccountPending(value: boolean | null): void {
 }
 
 export function reportNotification(properties: FailureProperties): void {
+  if (telemetryOff) return;
   if (queue) Effect.runFork(queue.record("notification_shown", properties));
   else if (!configured) {
     const safe = safeProperties(properties);

@@ -891,6 +891,19 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "GitHub を切断しますか？",
   "mobile.server.connectors.github.disconnectBody":
     "{host} から @{login} のサインインが削除され、すべてのエージェントが GitHub のツール、gh、git を使えなくなります。その後 GitHub が開き、OpenBot のアクセスを取り消せます。",
+  "mobile.server.connectors.github.accountsTitle": "アカウント",
+  "mobile.server.connectors.github.accountsFooter":
+    "エージェントは各リポジトリにアクセスできるアカウントを使います。最初のアカウントが既定です。",
+  "mobile.server.connectors.github.addAccount": "アカウントを追加",
+  "mobile.server.connectors.github.addAccountFooter":
+    "追加するアカウントで GitHub にサインインしてから、コードを入力してください。",
+  "mobile.server.connectors.github.removeAccount": "削除",
+  "mobile.server.connectors.github.removeAccountTitle": "@{login} を削除しますか？",
+  "mobile.server.connectors.github.expiredAccountTitle": "@{login} のサインインの有効期限が切れました",
+  "mobile.server.connectors.github.removeAccountBody":
+    "{host} のエージェントは @{login} だけがアクセスできるリポジトリを使えなくなります。ほかの GitHub アカウントは接続したままです。その後 GitHub が開き、OpenBot のアクセスを取り消せます。",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "{host} からすべての GitHub アカウントが削除され、すべてのエージェントが GitHub のツール、gh、git を使えなくなります。その後 GitHub が開き、OpenBot のアクセスを取り消せます。",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "サービスアカウントを通じて専用の 1Password 保管庫を {host} 上の OpenBot と共有すると、{host} のエージェントがそのブラウザーでサイトにサインインできます。",

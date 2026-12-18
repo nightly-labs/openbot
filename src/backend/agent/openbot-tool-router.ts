@@ -9,7 +9,6 @@ import {
   withChatBackdropBubbles,
   withChatBackdropRequesters,
 } from "@openbot/contracts/chat-visual";
-import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { CREDIT_MEDIA_INPUT_LIMIT_BYTES, creditMediaInputType } from "@openbot/contracts/credit-media";
 import { type CustomWidget, customWidgetEvent, customWidgetEventItemType } from "@openbot/contracts/custom-widgets";
 import {
@@ -74,13 +73,11 @@ import type {
   ConversationMessage,
   ConversationSnapshot,
   CreateAgentInput,
-  ImageGenerationInfo,
   McpServerConfig,
   PasswordManagerId,
   QueuedMessageReceipt,
   SidebarLayoutSnapshot,
   UpdateAgentInput,
-  VideoGenerationInfo,
 } from "@openbot/contracts/ipc";
 import {
   type AgentMemorySource,
@@ -254,6 +251,7 @@ import {
 import type { DrainScheduler } from "./drain-scheduler";
 import {
   type AgentEmail,
+  type AgentEmailLinks,
   AgentEmailTools,
   EMAIL_AUTO_SEND_AFTER_MS,
   EMAIL_SEND_ACTION_ID,
@@ -532,6 +530,21 @@ function feedbackForm(url: string, next: string): OpenBotToolResponse {
   return openBotToolResult({ status: "ready", url, next });
 }
 
+const TRAILING_VARIATION_SELECTORS = /[\uFE0E\uFE0F]+$/u;
+const VARIATION_SELECTORS = /[\uFE0E\uFE0F]+/gu;
+const EMOJI_PRESENTATION_SELECTOR = "\uFE0F";
+
+function agentReactionEmoji(value: unknown): string | undefined {
+  if (!isString(value)) return undefined;
+  const trimmed = value.trim();
+  return [
+    trimmed,
+    trimmed.replace(VARIATION_SELECTORS, EMOJI_PRESENTATION_SELECTOR),
+    trimmed.replace(TRAILING_VARIATION_SELECTORS, ""),
+    trimmed.replace(VARIATION_SELECTORS, ""),
+  ].find(isMessageReaction);
+}
+
 function isIssueNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 1;
 }
@@ -581,6 +594,7 @@ export interface OpenBotToolRouterHooks {
   runsTurn(agentId: string): boolean;
   interrupt(agentId: string, turnId: string, mayStop: () => boolean): Effect.Effect<boolean, ToolOperationFailed>;
   turnActivity(agentId: string, turnId: string | null): { startedAt: number | null; lastEventAt: number | null };
+  storedActivity(): ReadonlyMap<string, number>;
   turnUnfinished(turnId: string): boolean;
   startedTask(turnId: string): void;
   requestNoUpdate(
@@ -650,6 +664,7 @@ export interface OpenBotToolRouterOptions {
   crm?: (() => CrmHandle | null) | undefined;
   crmAgentVisibleToMembers?: ((agentId: string) => boolean) | undefined;
   email?: (() => AgentEmail | null) | undefined;
+  emailLinks?: (() => AgentEmailLinks | null) | undefined;
   personCanAdminister?: ((personId: string) => boolean) | undefined;
   mcpServerOwners?: McpServerOwnerHooks | undefined;
   apiKeys?: AgentApiKeys | null | undefined;
@@ -860,7 +875,7 @@ export class OpenBotToolRouter {
     this.#agentFolders = options.agentFolders ?? (() => null);
     this.#crm = options.crm ?? (() => null);
     this.#crmAgentVisibleToMembers = options.crmAgentVisibleToMembers ?? (() => true);
-    this.#email = new AgentEmailTools(options.email ?? (() => null));
+    this.#email = new AgentEmailTools(options.email ?? (() => null), options.emailLinks);
     this.#personCanAdminister = options.personCanAdminister ?? (() => true);
     this.#mcpServerOwners = options.mcpServerOwners ?? null;
     this.#apiKeys = options.apiKeys ?? null;
@@ -1407,18 +1422,23 @@ export class OpenBotToolRouter {
     const computerUse = found.config.id === COMPUTER_USE_MCP_SERVER_ID;
     if (computerUse && client.relaysMcpServer?.(params.threadId, found.config) !== true) return null;
     const decision = yield* this.#attention
-      .awaitToolApproval(client, request, {
-        requestId: request.id,
-        agentId,
-        threadId: this.#conversation.publicThreadId(agentId, params.threadId),
-        turnId: params.turnId,
-        kind: "permissions",
-        command: null,
-        cwd: null,
-        reason: sourceText("status.agent.mcpToolCall", { tool: found.tool, name: found.config.name }),
-        grantRoot: null,
-        permissions: null,
-      })
+      .awaitToolApproval(
+        client,
+        request,
+        {
+          requestId: request.id,
+          agentId,
+          threadId: this.#conversation.publicThreadId(agentId, params.threadId),
+          turnId: params.turnId,
+          kind: "permissions",
+          command: null,
+          cwd: null,
+          reason: sourceText("status.agent.mcpToolCall", { tool: found.tool, name: found.config.name }),
+          grantRoot: null,
+          permissions: null,
+        },
+        { appTool: [found.config.id, found.tool].join("\u0000") },
+      )
       .pipe(Effect.catch(() => Effect.succeed("cancel" as const)));
     if (decision !== "accept") return openBotToolFailure(sourceText("error.agent.mcpToolDeclined"));
     const relayed =
@@ -2874,6 +2894,7 @@ export class OpenBotToolRouter {
       const unresolved = this.#mailbox.unresolvedAgentIds();
       const openWaits = this.#waits.countByAgent();
       const requesterIds = this.#memberRequesters(senderAgentId, params.turnId);
+      const storedActivity = this.#hooks.storedActivity();
       const agents = this.#reachableAgents(senderAgentId, requesterIds).map((agent) => {
         const deliveries = this.#mailbox.listQueue(agent.id).deliveries;
         const queuedMessages = deliveries.filter((delivery) => delivery.status === "queued").length;
@@ -2887,7 +2908,7 @@ export class OpenBotToolRouter {
         const waitingFor = working ? this.#attention.waitsFor(agent.id) : [];
         const lastActivity = deliveries.reduce(
           (latest, delivery) => Math.max(latest, Date.parse(delivery.createdAt) || 0),
-          Math.max(lastEventAt ?? 0, startedAt ?? 0),
+          Math.max(lastEventAt ?? 0, startedAt ?? 0, storedActivity.get(agent.id) ?? 0),
         );
         return {
           id: agent.id,
@@ -3506,7 +3527,7 @@ export class OpenBotToolRouter {
     ) {
       return openBotToolResult(shown);
     }
-    yield* this.#addGeneratedMessage({
+    yield* this.#attachments.addGeneratedMessage({
       agentId: senderAgentId,
       threadId: executionThreadId,
       turnId: params.turnId,
@@ -3548,7 +3569,7 @@ export class OpenBotToolRouter {
     ) {
       return openBotToolResult({ status: "set", messageId });
     }
-    yield* this.#addGeneratedMessage({
+    yield* this.#attachments.addGeneratedMessage({
       agentId: senderAgentId,
       threadId: executionThreadId,
       turnId: params.turnId,
@@ -3572,59 +3593,6 @@ export class OpenBotToolRouter {
       detail: (attachmentId) => ({ turnId: params.turnId, messageId, attachmentId }),
     });
     return openBotToolResult({ status: "set", messageId });
-  });
-
-  readonly #addGeneratedMessage = Effect.fn("OpenBotToolRouter.addGeneratedMessage")(function* (
-    this: OpenBotToolRouter,
-    message: {
-      agentId: string;
-      threadId: string;
-      turnId: string;
-      messageId: string;
-      file: { bytes: Uint8Array; name: string; mimeType: string };
-      text: string;
-      itemType: string;
-      eventType: string;
-      detail: (attachmentId: string) => Record<string, string | number>;
-      imageGeneration?: ImageGenerationInfo | undefined;
-      videoGeneration?: VideoGenerationInfo | undefined;
-    },
-  ) {
-    const attachment = yield* this.#mailbox
-      .stageGeneratedBytes({ ...message.file, ownerAgentId: message.agentId, ownerThreadId: message.threadId })
-      .pipe(toToolOperationFailed);
-    const savedPath = this.#mailbox.attachmentPath(attachment.id);
-    const snapshot = this.#conversation.ensureSnapshot(message.agentId, message.threadId);
-    snapshot.messages.push({
-      id: message.messageId,
-      turnId: message.turnId,
-      author: "assistant",
-      source: "assistant",
-      text: message.text,
-      createdAt: new Date().toISOString(),
-      status: "completed",
-      itemType: message.itemType,
-      attachments: [attachment],
-      ...(message.imageGeneration ? { imageGeneration: message.imageGeneration } : {}),
-      ...(message.videoGeneration ? { videoGeneration: message.videoGeneration } : {}),
-    });
-    sortConversationMessages(snapshot.messages);
-    try {
-      const persisted = this.#mailbox.persistGeneratedAttachmentsWithConversation(
-        snapshot,
-        message.eventType,
-        message.detail(attachment.id),
-        [attachment.id],
-      );
-      snapshot.revision = persisted.revision;
-    } catch (error) {
-      const messageIndex = snapshot.messages.findIndex((candidate) => candidate.id === message.messageId);
-      if (messageIndex >= 0) snapshot.messages.splice(messageIndex, 1);
-      yield* this.#mailbox.discardStagedGeneratedAttachments([attachment.id]).pipe(toToolOperationFailed);
-      throw error;
-    }
-    this.#conversation.publishConversation(snapshot);
-    return savedPath;
   });
 
   readonly #previewVisual = Effect.fn("OpenBotToolRouter.previewVisual")(function* (
@@ -3880,7 +3848,7 @@ export class OpenBotToolRouter {
       ...(answerBefore ? { answerBefore } : {}),
       show: (media: CreditMediaShown) =>
         Effect.uninterruptible(
-          this.#addGeneratedMessage({
+          this.#attachments.addGeneratedMessage({
             agentId,
             threadId,
             turnId: params.turnId,
@@ -4477,7 +4445,7 @@ export class OpenBotToolRouter {
     messageId: string,
     image: ScreenCaptureImage,
   ) {
-    yield* this.#addGeneratedMessage({
+    yield* this.#attachments.addGeneratedMessage({
       agentId,
       threadId,
       turnId: params.turnId,
@@ -4792,9 +4760,11 @@ export class OpenBotToolRouter {
       senderAgentId: string,
     ): Effect.fn.Return<OpenBotToolResponse, ToolOperationFailed> {
       const args = params.arguments;
-      if (!isRecord(args) || !isMessageReaction(args.emoji)) {
-        throw new Error("emoji must be exactly one complete Unicode emoji.");
-      }
+      const emoji = isRecord(args) ? agentReactionEmoji(args.emoji) : undefined;
+      if (!emoji)
+        return openBotToolFailure(
+          "emoji must be exactly one complete Unicode emoji, such as 👍, with no text or spaces. Retry with one bare emoji, or answer in text.",
+        );
       if (this.#conversation.isExecutionThread(this.#conversation.publicThreadId(senderAgentId, params.threadId)))
         return openBotToolFailure(
           "Reactions show only in your own chat, not in this thread. Do not react here; answer in text if needed.",
@@ -4806,14 +4776,13 @@ export class OpenBotToolRouter {
         return openBotToolFailure(
           "This turn has no user message, so there is nothing to react to. Do not react in this turn; answer in text if needed.",
         );
-      const emoji = args.emoji;
       yield* this.#mailbox
         .setReaction(senderAgentId, delivery.delivery.id, { kind: "agent", agentId: senderAgentId }, emoji)
         .pipe(toToolOperationFailed);
       const snapshot = this.#conversation.ensureSnapshot(senderAgentId, params.threadId);
       this.#mailboxSync.syncMailboxMessages(snapshot);
       this.#conversation.emitConversation(snapshot);
-      return openBotToolResult({ status: "reacted", messageId: delivery.delivery.id, emoji: args.emoji });
+      return openBotToolResult({ status: "reacted", messageId: delivery.delivery.id, emoji });
     },
     Effect.catchDefect((cause) => Effect.fail(new ToolOperationFailed({ cause }))),
     Effect.uninterruptible,

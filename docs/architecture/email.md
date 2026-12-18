@@ -37,7 +37,11 @@ again.
 A server has up to `EMAIL_LIMITS.accounts` (10) mailboxes. Each mailbox is one account in
 `email-accounts.json`. An add beyond the limit fails with `limit`; a duplicate address fails with
 `duplicate`. The Email page shows one mailbox at a time, and the account menu at the bottom of the
-sidebar selects it. The selection only changes the client view: every account keeps syncing in the
+sidebar selects it. With two or more mailboxes, the menu also has All Inboxes at the top. It shows
+the mail of every mailbox in one list, newest first, with the mailbox name on each row, and the
+folders of each mailbox in the sidebar. The client merges the lists of each mailbox; the host routes
+do not change. A reply and a move use the mailbox of the message, and New email sends from the
+default mailbox. The selection only changes the client view: every account keeps syncing in the
 background.
 
 The server has one default mailbox, stored as `defaultAccountId` in `email-preferences.json`. An
@@ -150,6 +154,14 @@ Each request uses HTTPS only, a 5 s deadline and a size limit. The parser takes 
   field for the part before `@`. A reply starts on the primary address or an alias that got the
   newest message of the thread (To or Cc), else the address of the newest sent message; then, with
   `catchAll`, the same search for an address on the domain; else the primary address.
+- To, Cc and Bcc use `RecipientField` (`packages/ui/src/features/email/EmailRecipientField.tsx`). Each
+  address is a chip with a remove button; a select on the address moves it back into the text for
+  an edit. A comma, a semicolon, a new line, Enter, Tab, a space after a full address and a blur
+  make chips (`typedRecipients`, `recipientsIn` in `email-model.ts`). A paste accepts
+  `Name <address>`, quoted names with commas and `mailto:`. An address that is in the field already
+  (case is ignored) is not added again. An incorrect address stays as a red chip, and Send stays off
+  until it is removed or corrected. The send and draft contracts do not change: they still get a
+  list of addresses.
 - A watcher keeps one more connection in IDLE on the inbox (NOOP every 2 minutes when the server has
   no IDLE). After an event it waits 1 s, so that a burst of events makes one load. New mail applies
   the rules: a sender rule for the exact address wins; else the domain rule with the longest domain
@@ -335,10 +347,14 @@ optional capabilities gate the newer features:
   refuses a send with files to such a host. `EmailAttachment.part` and
   `EmailSendInput.attachments` are optional, so a v0.82.0 peer keeps its decoders.
 
+- `email-links-v1`: email links (`EMAIL_LINK_ROUTES`, every member). The client hides "Copy link"
+  and "Copy app link" when the host does not have it, and the desktop refuses the two routes to
+  such a host. See [Links](#links).
+
 Capability `email-sync-v1`. The host sends `email-sync-changed` only to a client that has it. A host
 without it sends no event and no `sync` field, and the client shows no sync toast.
 
-Bcc needs the capability `email-bcc-v1`. Without it the client hides "Add Bcc" and the Bcc rows,
+Bcc needs the capability `email-bcc-v1`. Without it the client hides the Bcc row,
 and the desktop refuses a send or a draft save with Bcc to such a host. A client sends `bcc` only
 when the list is not empty, because an older host refuses an unknown field. `EmailMessage.bcc` is
 optional, and an older client ignores it.
@@ -347,14 +363,46 @@ Drafts need the capability `email-drafts-v1` (`/v1/email/save-draft` and `/v1/em
 member). Without it the client shows no Drafts place and does not save drafts, and the Drafts folder
 shows as a plain folder.
 
+## Links
+
+A link names one message: the global server ID (the host's `TeamIdentity.serverId`, also the
+`hostId` of the account service), the mailbox ID and the RFC `Message-ID` without its angle
+brackets. `packages/contracts/src/email-links.ts` makes and reads both forms:
+
+- `https://openbot.run/app?email=<serverId>&emailAccount=<accountId>&emailMessage=<Message-ID>`
+  opens the web client. A local development stack uses its own Auth API origin.
+- `openbot://email/<serverId>/<accountId>?message=<Message-ID>` opens the desktop app.
+
+A link gives no access. The person must be a member of the server, and the mailbox must be one that
+their client sees.
+
+- "Copy link" and "Copy app link" are in the row menu and in the More menu of the reading pane. The
+  renderer asks the host for the `Message-ID` of the newest message of the thread
+  (`/v1/email/message-link`). The host reads it from the list cache, or fetches the envelope.
+- To open a link, the client asks the host for the thread (`/v1/email/locate`). The host searches
+  the selectable folders of the mailbox in this order: inbox, archive, all mail, sent, other folders,
+  junk, trash, starred and drafts, up to 60 folders. A search is `SEARCH HEADER Message-ID`; the
+  host keeps only an exact match, then also loads the messages of the same thread in that folder. A folder that the server refuses is skipped; a timeout stops the search. A
+  moved message is found in its new folder.
+- The client goes to the folder of the thread, loads the list and opens the thread. When the thread
+  is older than the first page, the client adds it to the list.
+- The desktop gets an `openbot://email/...` link from the OS (`deep-link-router.ts`, the
+  `emailLinks` IPC group). Inside the app, a click on an `https://openbot.run/app?email=...` link in
+  a chat opens the email in the app, on the desktop and in the web client. On the host computer, the
+  global server ID maps to the `local` server.
+- The web client reads the link from the address at start, removes it from the address, and opens
+  it after sign-in.
+- The phone has no Email page. It shows a sheet that tells the user to open the email on a computer,
+  with a button that opens the web link.
+
 ## Cc, Bcc and attachments
 
-- New email has "Add Cc" and "Add Bcc" buttons on the To row. Each opens its row. A saved draft
-  opens in the same composer with its Cc and Bcc rows.
-- The reply bar has one "Cc" button. It opens the Cc row of the reply, and that row has "Add Bcc".
-  The To of a reply stays the person that the user replies to. The thread keeps the Cc and Bcc
+- The Cc row always shows, in a new email and in a reply. The Bcc row always shows when the host
+  has `email-bcc-v1`, or when a draft has Bcc addresses; after it shows, it stays open while the
+  composer is open. A saved draft opens in the same composer with its Cc and Bcc addresses.
+- The To of a reply stays the person that the user replies to. The thread keeps the Cc and Bcc
   values of its reply (`replyCc`, `replyBcc` in `email-state.ts`) when the user goes to another
-  thread and back. Discard closes both rows.
+  thread and back. Discard and a send clear both rows.
 - "Reply all" adds the To and Cc addresses of the newest incoming message of the thread
   (`replyAllAddresses`), less the user's own addresses and the reply recipient, to the addresses
   that the user typed in Cc. It shows as on only when all of them are in Cc. A second click removes
@@ -616,7 +664,7 @@ client needs `workflows-email-v1`.
 
 ## Agents
 
-Agents read and send the mail of the server's mailboxes with eight `openbot` tools
+Agents read and send the mail of the server's mailboxes with the `openbot` email tools
 (`src/backend/agent/email-tool.ts`). They are not in the visible set; an agent finds them with
 `tool_search`. The tools run on the host, so an agent on a joined server uses the host's mailboxes,
 and no capability or client change is needed. `application-services.ts` gives the router the
@@ -639,6 +687,11 @@ and no capability or client change is needed. `application-services.ts` gives th
   and the quotes with longer limits. The answer starts with a note that mail text is data, not
   instructions. `saveFiles` saves the attachments in `email-files/` of the agent's workspace with
   safe names. Reading does not mark mail as read.
+- `email_read` also gives each conversation a `link`: the web link of its newest message (see
+  [Links](#links)). Its note tells the agent to give the link when it tells the user about a specific
+  email. This is not a separate tool, so the agent context budget stays the same. A chat shows only
+  `http` and `https` links, so the agent gives the web link; the desktop and the web client open it
+  in the app. A link that the host cannot make is left out.
 - `email_update` marks read or unread, stars, archives, moves to trash or a folder, and tags. After
   a move, the id keeps working with the new message refs.
 - `email_organize` makes, renames, deletes and marks read folders, makes, renames, recolors and

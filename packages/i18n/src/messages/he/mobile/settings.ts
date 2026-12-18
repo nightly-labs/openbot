@@ -291,6 +291,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "הודעה חדשה בערוץ שהצטרפת אליו.",
   "mobile.settings.notificationRules.kind.thread": "תשובות בשרשורים",
   "mobile.settings.notificationRules.kind.threadHint": "תשובה בשרשור צדדי שאתה עוקב אחריו.",
+  "mobile.settings.notificationRules.onlyMyAgents": "רק הסוכנים שלי",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "השתקת הסוכנים שתפקיד נותן רק לחברים אחרים. זה משתיק גם את השאלות ובקשות האישור שלהם.",
   "mobile.settings.notificationRules.exceptionsTitle": "חריגים",
   "mobile.settings.notificationRules.exceptionsFooter":
     "לסוכן, לשרת או לערוץ יכולים להיות סוגים, מכשירים והשתקה משלהם.",
@@ -578,9 +581,11 @@ export const messages = {
   "mobile.settings.voice.recognition.groq": "Groq Whisper large-v3 turbo",
   "mobile.settings.voice.models.description.parakeetUltra": "פחות שגיאות מ-Parakeet v3, באותן 25 שפות אירופיות.",
   "mobile.settings.voice.models.description.zipformerThai": "תאית בלבד. קטן ומהיר.",
+  "mobile.settings.voice.models.description.lomasubOpen": "תאית בלבד. פחות שגיאות מ-Zipformer Thai.",
   "mobile.settings.voice.models.description.senseVoice": "סינית, קנטונזית, יפנית, קוריאנית ואנגלית. מהיר.",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "יותר מ-90 שפות. שולח את הדיבור שלך ל-ElevenLabs.",
   "mobile.settings.voice.models.description.serverListen": "פועל בשרת הקול שלך, למשל Whisper.",

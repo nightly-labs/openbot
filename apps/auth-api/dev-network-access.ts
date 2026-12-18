@@ -1,4 +1,5 @@
 const MOBILE_LAN_PATHS = new Set([
+  "/mcp-sign-in/app",
   "/v1/mobile-auth/redeem",
   "/v1/mobile-auth/session",
   "/v1/mobile-auth/devices",
@@ -6,6 +7,7 @@ const MOBILE_LAN_PATHS = new Set([
   "/v1/me/profile",
   "/v1/me/analytics",
   "/v1/me/chat-color",
+  "/v1/me/follow-ups",
   "/v1/me/avatar",
   "/v1/me/billing/",
   "/v1/me/credits/",

@@ -48,6 +48,13 @@ export const messages = {
   "sitePage.connect.restartHint": "Open in OpenBot {marketplace}, dan {apps}, dan {name}, en kies {connect}.",
   "sitePage.connect.notOpened":
     "Start OpenBot en probeer het opnieuw. Staat OpenBot niet op deze computer? Download het dan en verbind {name} vanuit de app.",
+  "sitePage.mcpReturn.sending": "Aanmelding wordt naar OpenBot gestuurd…",
+  "sitePage.mcpReturn.sent": "Je OpenBot-tabblad rondt de aanmelding af. Je kunt dit tabblad sluiten.",
+  "sitePage.mcpReturn.pasteTitle": "Rond de aanmelding af in OpenBot",
+  "sitePage.mcpReturn.pasteBody":
+    "Geen OpenBot-tabblad in deze browser heeft deze aanmelding ontvangen. Kopieer dit adres en plak het in het aanmeldvenster van OpenBot.",
+  "sitePage.mcpReturn.copy": "Adres kopiëren",
+  "sitePage.mcpReturn.copied": "Adres gekopieerd",
   "sitePage.openApp.title": "Is er niets geopend?",
   "sitePage.openApp.dismiss": "Niet nu",
   "sitePage.billing.pageTitle": "OpenBot-facturering",

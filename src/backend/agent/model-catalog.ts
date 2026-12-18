@@ -38,6 +38,14 @@ function withPublicIds(models: AgentModelOption[]): AgentModelOption[] {
   return models;
 }
 
+function copyModel(model: AgentModelOption): AgentModelOption {
+  return {
+    ...model,
+    supportedReasoningEfforts: [...model.supportedReasoningEfforts],
+    ...(model.inputs ? { inputs: [...model.inputs] } : {}),
+  };
+}
+
 export interface ModelCatalogOptions {
   client(provider: AgentProvider): AgentClient | undefined;
   isSignedOut(provider: AgentProvider): boolean;
@@ -57,7 +65,7 @@ export class ModelCatalog {
   }
 
   list(): AgentModelOption[] {
-    return structuredClone(this.#models);
+    return this.#models.map(copyModel);
   }
 
   lists(provider: AgentProvider, id: string): boolean {

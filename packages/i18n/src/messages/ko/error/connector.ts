@@ -12,6 +12,8 @@ export const messages = {
   "error.connector.githubOffline":
     "OpenBot이 GitHub에 연결할 수 없어요. OpenBot을 실행하는 컴퓨터나 서버의 인터넷 연결과 DNS 설정을 확인한 후 다시 시도해 주세요.",
   "error.connector.githubExpired": "GitHub 연결이 만료됐어요. GitHub를 다시 연결해 주세요.",
+  "error.connector.githubTooManyAccounts":
+    "OpenBot은 GitHub 계정을 최대 {limit}개까지 연결할 수 있습니다. 먼저 계정을 하나 제거하세요.",
   "error.connector.githubFileUnreadable": "GitHub 연결 파일을 읽을 수 없어요.",
   "error.connector.githubFileTooLarge": "GitHub 연결 파일이 너무 커요.",
   "error.connector.nearSignIn": "암호화폐 지갑을 사용하려면 OpenBot에 로그인하세요.",

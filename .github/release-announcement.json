@@ -1,10 +1,10 @@
 {
-  "version": "0.91.0",
+  "version": "0.92.0",
   "highlights": [
-    "Update your joined server to 0.91.0 to use the new server features.",
-    "Connect trusted apps and other OpenBot servers to your agents in Server Settings > MCP access.",
-    "Workflow runs of one trigger can run at the same time or wait in a queue, and the new Runs drawer shows them.",
-    "Agents can design Home Screen widgets for the OpenBot phone app.",
-    "You can let an agent send email without asking each time, with a short countdown to stop it."
+    "Update your joined server to 0.92.0 to use the new server features.",
+    "OpenBot can check in before a deadline that you mention in a main chat, and you choose the topics in Settings > Proactivity.",
+    "Connect more than one GitHub account, and read the mail of every mailbox in All Inboxes.",
+    "Allow an app tool for a whole request, and set the text weight, spacing and chat text size in Settings > Appearance.",
+    "Long chats and large channels open faster, and Stop ends a turn that stays stuck."
   ]
 }

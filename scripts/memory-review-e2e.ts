@@ -7,9 +7,12 @@ import {
   AGENT_PROVIDERS,
   type AgentEvent,
   CONVERSATION_MEMORY_CHANGES_ITEM_TYPE,
+  SIGNED_OUT_CHANNEL_MEMBER_ID,
   type SkillConversationEvent,
   type SkillLearningMode,
 } from "@openbot/contracts/ipc";
+import { translateFor } from "@openbot/i18n";
+import { notificationForAgentEvent } from "@openbot/team-client/agent-notifications";
 import { Effect } from "effect";
 import type { LearnedSkillDraft, SkillLearner } from "../src/backend/agent/skill-learning";
 import type { LocalSkillTools } from "../src/backend/agent/skill-tools";
@@ -27,6 +30,7 @@ const WRITER_MARKER = "You keep the skills of the agent";
 const writerPath = join(root, "writer.json");
 const SECRET = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
 const IDLE_MS = 1_500;
+let followedAgent: string | null = null;
 const LOCAL_SKILL_ID = "local-skill-00000000-0000-4000-8000-000000000001";
 const REVIEW_SKILLS = [
   { skillId: LOCAL_SKILL_ID, name: "Release notes", description: "How the user wants release notes." },
@@ -78,7 +82,7 @@ const finish = (turn, text) => {
 };
 const callNext = (turn) => {
   const call = turn.calls.shift();
-  if (!call) return setTimeout(() => finish(turn, "Done."), 5);
+  if (!call) return setTimeout(() => finish(turn, turn.reply || "Done."), 5);
   const id = "tool-" + turn.turnId + "-" + turn.calls.length;
   waiting.set(id, turn);
   write({ id, method: "item/tool/call", params: { threadId: turn.threadId, turnId: turn.turnId, callId: "call-" + id, namespace: "openbot", tool: call.tool, arguments: call.arguments } });
@@ -103,12 +107,50 @@ const answer = (message) => {
     case "thread/turns/list":
     case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
+    case "thread/sample":
+      log({method:"suggestion",text:params.expectedTurnId});
+      return write({id:message.id,result:{text:"Continue"}});
     case "turn/start": {
       const turnId = "turn-" + process.pid + "-" + (++turns);
       const text = (params.input || []).map((item) => item.text || "").join("\\n");
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const turn = { threadId: params.threadId, turnId, calls: [] };
+      if (text.includes("OpenBot note, not a message from the user.")) {
+        log({method:"check-in",text,result:turnId});
+        if (text.includes("Visit the venue by taxi")) {
+          return write({method:"turn/completed", params:{threadId:turn.threadId,turn:{id:turnId,status:"failed",error:{message:"Provider rejected the check-in."}}}});
+        }
+        turn.calls.push({tool:"search_memories",arguments:{query:"venue entrance"}});
+        turn.visit = true;
+        return callNext(turn);
+      }
+      if (text.startsWith("You prepare private follow-ups.")) {
+        const data = JSON.parse(text.split("\\n").at(-1));
+        const source = data.sources.findIndex(item => item.text.includes("I will send the release notes."));
+        log({method:"follow-up",text,model:params.model});
+        const visit = data.sources.findIndex(item => item.text.startsWith("I will visit the venue by "));
+        if (visit >= 0) {
+          const evidence = data.sources[visit].text;
+          const dateQuote = evidence.slice(-16);
+          return finish(turn,JSON.stringify({items:[{
+            source:visit,topic:"commitment",title:evidence.includes("by taxi") ? "Visit the venue by taxi" : "Visit the venue",reason:"The visit is planned.",
+            evidence,draft:null,due:dateQuote.replace(" ","T"),dateQuote,replaces:null,
+          }],resolved:[]}));
+        }
+        const approval = data.sources.findIndex(item => item.text.includes("Maya must approve"));
+        if (approval >= 0 && data.open[0]) return finish(turn, JSON.stringify({
+          items:[{source:approval, topic:"waiting",title:"Waiting for Maya’s approval",reason:"Approval comes first.",
+            evidence:data.sources[approval].text,draft:null,due:null,change:"handoff",replaces:data.open[0].id}],resolved:[]}));
+        const approved = data.sources.findIndex(item => item.text.includes("Maya approved"));
+        if (approved >= 0 && data.open[0]) return finish(turn,JSON.stringify({
+          items:[],resolved:[{source:approved,id:data.open[0].id,evidence:"Maya approved it.",outcome:"done"}]}));
+        if (source < 0) return finish(turn, JSON.stringify({items:[], resolved:[]}));
+        return finish(turn,JSON.stringify({items:[{
+          source,topic:"commitment",title:"Send the release notes",reason:"You offered to send them.",
+          evidence:"I will send the release notes.",draft:"Here are the release notes.",due:null,replaces:null,
+        }],resolved:[]}));
+      }
       if (text.includes(${JSON.stringify(WRITER_MARKER)})) {
         log({ method: "writer", text, model: params.model });
         return setTimeout(() => finish(turn, JSON.parse(fs.readFileSync(${JSON.stringify(writerPath)}, "utf8")).answer), 5);
@@ -145,6 +187,9 @@ process.stdin.on("data", (chunk) => {
         const turn = waiting.get(message.id);
         waiting.delete(message.id);
         log({ method: "toolResult", result: message.result });
+        if (turn.visit && JSON.stringify(message.result).includes("The venue entrance is on the west side.")) {
+          turn.reply = "You could text Sam:\\n\\n> Use the west entrance. I’ll call the front desk now.";
+        }
         callNext(turn);
       }
     }
@@ -303,6 +348,23 @@ function open() {
     mailbox,
     browser,
     preferredProvider: "codex",
+    followUpSources: {
+      active: (member) => [SIGNED_OUT_CHANNEL_MEMBER_ID, "private", "sharing"].includes(member),
+      canChat: (_member, id) => id === followedAgent,
+      soleViewer: (member, id) =>
+        id === followedAgent &&
+        !(
+          member === "sharing" &&
+          mailbox.startingDeliveriesForAgent(id).some(({ delivery }) => mailbox.isReminderDelivery(delivery.id))
+        ),
+      canUseConnectors: () => false,
+      mailboxes: () => [],
+      githubAvailable: () => false,
+      readMail: () => Effect.fail("unavailable"),
+      readPull: () => Effect.fail("unavailable"),
+    },
+    followUpIdleMs: IDLE_MS,
+    promptSuggestions: () => !!followedAgent,
     memoryReviewIdleMs: IDLE_MS,
     memoryReviewInterval: () => reviewInterval,
     reviewSkills: () => Effect.succeed(REVIEW_SKILLS),
@@ -556,7 +618,7 @@ try {
     return { taskId: task.id };
   });
 
-  await check("an answer that is not JSON changes nothing, and the next review works", async () => {
+  await check("an answer that is not JSON changes nothing, and the next review reads JSON after {}", async () => {
     const since = events.length;
     const before = service.listMemories(third.id).length;
     control("I think the user likes cats.");
@@ -567,7 +629,11 @@ try {
     assert.equal(service.listMemories(third.id).length, before, "Nothing changed.");
     assert.equal(memoryLines(third.id, failed.threadId).length, 0, "No line shows.");
     assert.equal(errorsFor(third.id, since).length, 0, "No error shows.");
-    control({ operations: [{ type: "add", text: "The user has two dogs.", inclusion: "searchable" }] });
+    control(
+      `No earlier memory applies, so I start from {}.\n${JSON.stringify({
+        operations: [{ type: "add", text: "The user has two dogs.", inclusion: "searchable" }],
+      })}\nDone.`,
+    );
     const next = await startTask(third.id, "I have two dogs.");
     await runCauseEffect(service.closeTask({ agentId: third.id, taskId: next.id }));
     await reviewed(7);
@@ -1395,6 +1461,191 @@ try {
     control({ operations: [] });
     return { steps: pendingBefore.length };
   });
+
+  await check(
+    "A completed main chat starts a private follow-up without setup, a manual review or a settings read",
+    async () => {
+      const agent = await createAgent("Follow-ups", "gpt-6.3-astra");
+      const member = SIGNED_OUT_CHANNEL_MEMBER_ID;
+      followedAgent = agent.id;
+      await send(agent.id, `I will send the release notes. ${SECRET}`);
+      await waitFor("the completed chat delivery", () => service.followUps.list(member).pending === 1);
+      const item = await waitFor("the private follow-up", () => service.followUps.list(member).items[0]);
+      assert.equal(item.title, "Send the release notes");
+      assert.ok(item.messageId);
+      assert.ok(!logged("follow-up").some((entry) => entry.text.includes(SECRET)));
+      assert.equal(logged("follow-up").length, 1);
+      assert.equal(service.followUps.list(member).reviewsToday, 1);
+      assert.ok(!service.listMemories(agent.id).some((entry) => entry.text.includes("Send the release notes")));
+      return { linked: true };
+    },
+  );
+
+  await check(
+    "The agent can help with an open plan in a related reply without exposing the private draft",
+    async () => {
+      const id = followedAgent;
+      assert.ok(id);
+      const cue = "one next step easier";
+      await startTask(id, "Can we shorten the release notes?");
+      assert.ok(!logged("turn").at(-1)?.text.includes(cue));
+      await send(id, "Can we shorten the release notes?");
+      const prompt = logged("turn").at(-1)?.text;
+      assert.ok(prompt);
+      assert.ok(prompt.includes(cue));
+      assert.ok(!prompt.includes("Here are the release notes.") && !prompt.includes(SECRET));
+      await send(id, "How do I make coffee?");
+      assert.ok(!logged("turn").at(-1)?.text.includes(cue));
+      return { related: true, separateTask: false, unrelated: false };
+    },
+  );
+
+  await check("Only the main chat gets the prerequisite check while a reply is outstanding", async () => {
+    const id = followedAgent;
+    assert.ok(id);
+    const member = SIGNED_OUT_CHANNEL_MEMBER_ID;
+    const read = () => service.followUps.list(member).items[0];
+    const original = read();
+    assert.ok(original);
+    const request = "I sent them. Maya must approve the release notes before we publish.";
+    await send(id, request);
+    const waiting = await waitFor("the handoff", () => {
+      const current = read();
+      return current?.topic === "waiting" && current;
+    });
+    assert.equal(waiting.id, original.id);
+    assert.equal(waiting.previous?.messageId, original.messageId);
+    assert.equal(waiting.draft, null);
+    const hint = "check the current sender's earlier messages";
+    await startTask(id, "Read the release notes in a separate task.");
+    assert.ok(!logged("turn").at(-1)?.text.includes(hint));
+    await send(id, "Publish the release notes.");
+    const foreground = logged("turn").at(-1)?.text;
+    assert.ok(foreground);
+    assert.ok(foreground.includes(hint));
+    assert.ok(!foreground.includes(waiting.title) && !foreground.includes(request) && !foreground.includes(SECRET));
+    await send(id, "Maya approved it.");
+    await waitFor("the request to close", () => read()?.state === "done");
+    assert.equal(read()?.id, original.id);
+    await send(id, "What can we do next?");
+    assert.ok(!logged("turn").at(-1)?.text.includes(hint));
+    return { sameReminder: true, taskIsolated: true, noPrivateItemInForeground: true };
+  });
+
+  function venuePlan(id: string, member: string) {
+    const snapshot = service.followUps.list(member);
+    service.followUps.change(member, {
+      kind: "settings",
+      revision: snapshot.revision,
+      recent: false,
+      settings: {
+        ...snapshot.settings,
+        enabled: true,
+        alerts: true,
+        timezone: "UTC",
+        startHour: 0,
+        endHour: 24,
+        agentIds: [id],
+      },
+    });
+    const threadId = store.get(id)?.threadId;
+    assert.ok(threadId);
+    const now = Date.now();
+    const due = new Date(now + 30 * 60_000).toISOString().slice(0, 16).replace("T", " ");
+    const message = {
+      id: `venue-${member}`,
+      ...(member === SIGNED_OUT_CHANNEL_MEMBER_ID ? {} : { senderMember: { id: member, name: member } }),
+      author: "user",
+      source: "user",
+      status: "completed",
+      createdAt: new Date(now - 2 * 3_600_000).toISOString(),
+      text: `I will visit the venue by ${member === SIGNED_OUT_CHANNEL_MEMBER_ID ? "" : "taxi at "}${due}`,
+    } as const;
+    database.appendConversationMessage({
+      agentId: id,
+      threadId,
+      message,
+      activeTurnId: null,
+      eventType: "message.created",
+    });
+    return { message, threadId };
+  }
+
+  await check(
+    "A check-in starts its own turn, reads a saved detail and produces a normal chat notification",
+    async () => {
+      const member = SIGNED_OUT_CHANNEL_MEMBER_ID;
+      const agent = await createAgent("Visit", "gpt-6.3-astra");
+      const id = agent.id;
+      const fact = "The venue entrance is on the west side.";
+      await send(id, calls({ tool: "remember", arguments: { text: fact } }));
+      followedAgent = id;
+      const { message, threadId } = venuePlan(id, member);
+      const before = events.length;
+      const callsBefore = logged("toolResult").length;
+      service.followUps.completed(id, [message]);
+      const turnId = await waitFor("the automatic check-in", () => logged("check-in")[0]?.result);
+      const event = await waitFor("the proactive turn to finish", () =>
+        events
+          .slice(before)
+          .find((entry) => entry.type === "turn-completed" && entry.agentId === id && entry.turnId === turnId),
+      );
+      assert.ok(event.type === "turn-completed" && event.status === "completed");
+      assert.ok(!event.continues, "An action in quoted text must not start another turn");
+      assert.ok(logged("suggestion").length > 0);
+      assert.ok(!logged("suggestion").some((request) => request.text === turnId));
+      assert.equal(logged("check-in").length, 1);
+      assert.equal(logged("toolResult").length, callsBefore + 1);
+      assert.ok(JSON.stringify(logged("toolResult").at(-1)?.result).includes(fact));
+      const reply = database
+        .readConversation(id, threadId)
+        .messages.find(
+          (entry) =>
+            entry.author === "assistant" && entry.turnId === event.turnId && entry.text.includes("west entrance"),
+        );
+      assert.ok(reply);
+      const notice = notificationForAgentEvent(event, service.listAgents(), translateFor("en"), "all");
+      assert.equal(notice?.threadId, threadId);
+      assert.equal(notice?.agentId, id);
+      assert.equal(notificationForAgentEvent(event, service.listAgents(), translateFor("en"), "nothing"), null);
+      assert.equal(service.followUps.list(member).pending, 0);
+      return { readOnlyTool: "search_memories", notificationOpensMainChat: true };
+    },
+  );
+
+  for (const member of ["private", "sharing"]) {
+    const shared = member === "sharing";
+    await check(
+      shared
+        ? "Sharing the chat after queueing blocks the provider request"
+        : "A failed automatic turn gives one private alert without a second failure notification",
+      async () => {
+        const id = followedAgent;
+        assert.ok(id);
+        const { message } = venuePlan(id, member);
+        let alerts = 0;
+        const unsubscribe = service.followUps.subscribe((recipient, event) => {
+          if (recipient === member && event.alert) alerts++;
+        });
+        const callsBefore = logged("check-in").length;
+        const before = events.length;
+        service.followUps.completed(id, [message]);
+        await waitFor(`private alert after ${member}`, () => alerts > 0);
+        if (!shared) {
+          const failed = await waitFor("failed turn", () =>
+            events
+              .slice(before)
+              .find((event) => event.type === "turn-completed" && event.agentId === id && event.status === "failed"),
+          );
+          assert.equal(notificationForAgentEvent(failed, service.listAgents(), translateFor("en"), "all"), null);
+        }
+        unsubscribe();
+        assert.equal(alerts, 1);
+        assert.equal(logged("check-in").length - callsBefore, shared ? 0 : 1);
+        return { privateAlerts: alerts, providerTurns: logged("check-in").length - callsBefore };
+      },
+    );
+  }
 
   report.passed = true;
 } catch (error) {

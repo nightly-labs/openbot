@@ -813,7 +813,11 @@ signs in at its next start. After the 10 minutes that follow the first redeem, t
 accepts the claim again, until the owner revokes the session of the server: then its next start makes
 the claim work again, and the server signs in with a new session. The account device list shows the
 session with the server name and `hostedServer: true`, so the owner can see which session to revoke
-when its token leaks. A new `REMOTE_TICKET_PRIVATE_JWK` changes
+when its token leaks. This is true for a boat server only. The Worker never wakes a server on a pool VPS
+(`operator_host` set), so nothing makes its claim work again after a revoke. Thus the device
+list sends the session of a pool VPS server with `revocable: false`, desktop and web show no
+Disconnect for it, and `revokeAccountSession` refuses it with 409 `hosted_server_session_protected`.
+To end that session, the owner deletes the server in Billing. A new `REMOTE_TICKET_PRIVATE_JWK` changes
 each claim, so a VM that has no working session cannot sign in after the change; delete that server.
 
 A start that cannot reach the account server does not use the claim. The start retry signs in
@@ -2209,7 +2213,11 @@ one. With no usable VPS, the server stays where it is until a later run. Then:
 1. It sets `observed_state = 'stopping'`, and stops OpenBot with
    the pre-stop file set. Clients show "Moving <server> to <plan>" with the step "Saving your data".
    `move-from-boat.sh export` then stops `cron` and `atd`, so that they start no program during the
-   archive, sends SIGTERM to the other programs of `user` (such as the programs that cron started), waits
+   archive. It also stops the systemd manager of `user` (`user@1000.service`). With linger on, it first
+   writes the active service, timer, socket and path units whose unit file is in the home to the manifest
+   (`linger=1`, `user_unit=`). Else a unit with `Restart=always` starts again after each kill, and the
+   export stopped with "Programs of user still run" (2026-12-17, a customer with Telegram bridges as user
+   services). It then sends SIGTERM to the other programs of `user` (such as the programs that cron started), waits
    30 seconds, kills the programs that still run, and unmounts the FUSE and network mounts in the home and
    in the `/tmp` entries of `user`. On boat (`/var/lib/ascii-lazy` or `/opt/ascii`) it stops nothing. A
    mount with local data that the check before the downtime did not see (for an ended plan or a move
@@ -2272,8 +2280,9 @@ disables OpenBot on the new VPS, and keeps it out of the pool with its copy: its
 says to run `prepare --reinstall` for it. In each of these cases, and when a step before 3 of a move
 through B2 fails, `sync` clears `move_started_at`, starts OpenBot again on the old VPS when
 its row is `running`, runs `move-from-boat.sh resume` also when OpenBot does not start or the customer
-stopped the server, and deletes an archive that it stored. `resume` starts `cron` and `atd` again and
-runs the `@reboot` jobs of the crontab of `user` again when the export stopped its programs. When the
+stopped the server, and deletes an archive that it stored. `resume` starts `cron` and `atd` again, starts
+the systemd manager of `user` and the units that the export wrote again, and runs the `@reboot` jobs of
+the crontab of `user` again when the export stopped its programs. When the
 export or the upload fails, `sync` writes `/var/lib/openbot-move-failed` on the old VPS and posts a
 `⚠️ Move failed` alert. It sets `move_requested_at` back only when the customer had asked for the move
 and that file was not there before, so a requested move gets one more try, with a new downtime, and
@@ -2298,10 +2307,12 @@ during the restore. A client from before this change shows "Starting" and "Resto
 
 After the restore, `move-from-boat.sh start` starts OpenBot, then starts each `@reboot` job of the crontab
 of `user` as a transient systemd service (`KillMode=process`, so the programs that the job starts stay
-when the job ends), because the restore is the first boot of the server on the new VPS. It writes
+when the job ends), because the restore is the first boot of the server on the new VPS. When the old VPS
+had linger on for `user`, it turns linger on, starts the systemd manager of `user`, and starts each unit
+that the manifest names, also a unit that the customer started by hand and did not enable. It writes
 `/var/lib/openbot-move-report`: the files in the manifest and the files that the import extracted, the
-restored and listed `/tmp` entries, the crontab hash before and after, and the started and failed
-`@reboot` jobs. A direct move reads that report at once (step 4). When an archive of a move is restored for at least 5 minutes, `moves` and `sync` read that
+restored and listed `/tmp` entries, the crontab hash before and after, the started and failed
+`@reboot` jobs, and the started and failed systemd user units (`user_units=`). A direct move reads that report at once (step 4). When an archive of a move is restored for at least 5 minutes, `moves` and `sync` read that
 report on the new VPS and post a `✅ Move checked` or a `⚠️ Move check` alert with what differs. They
 delete the archive only when nothing differs; else it stays until 14 days after the move, and `sync`
 deletes it then. They rename the report to `/var/lib/openbot-move-report.checked`, so the alert comes
@@ -2335,12 +2346,14 @@ Worker, with Stripe test mode. Run each phase with `.env.dev` and the Cloudflare
 
 `start` also makes the state of a customer with programs of their own (`pool-move-user-state.sh`): it
 downloads rclone into `~/.local/bin`, mounts a folder with `rclone mount` from an `@reboot` job, starts a
-program that writes a line when it gets SIGTERM, and writes a file and a folder in `/tmp`, a file in
+program that writes a line when it gets SIGTERM, turns linger on and starts a user service by hand
+(`Restart=always`) and an enabled user timer, and writes a file and a folder in `/tmp`, a file in
 `~/.cache/rclone-e2e` and one in another cache. It also mounts a `tmpfs` in the home for a moment and
 checks that `move-from-boat.sh packages` names it. `verify` checks that the `@reboot` job ran once on the
 new VPS and mounted the folder again, that the program got SIGTERM before the archive and runs again,
-that `/tmp` and the rclone cache moved and the other cache did not, and that the move report has the
-same file counts and crontab.
+that `/tmp` and the rclone cache moved and the other cache did not, that linger moved and a user service
+started by hand (`Restart=always`) and an enabled user timer run again, and that the move report has the
+same file counts and crontab and each user unit started.
 
 The report is `.openbot-build/pool-move-e2e/report.json`. In test mode, `leaseweb-pool.ts` does not change
 the reference of a `pool-test-<NN>` machine and sends no alert. The first run passed on 2026-12-02: the
@@ -2449,8 +2462,30 @@ system and goes back to the pool for the next new server or the next move. The W
    server at once (step 7 of the plan flow).
 3. `sync` reinstalls the machine with `UBUNTU_26_04_64BIT`, which erases the disk, sets its reference
    to `pool`, and sets `operator_host = NULL` on the deleted row. The machine is free.
-   Leaseweb shows the state `RUNNING` for the whole reinstall, so `sync` waits until SSH shows new
-   host keys.
+   `sync` waits until SSH shows new host keys. The Leaseweb state does not show the end of a
+   reinstall. When the machine has no SSH and Leaseweb shows `STOPPED` 2 minutes or more after the
+   reinstall request, `sync` starts it one time. Leaseweb stops the machine during a reinstall and
+   refuses a start (`400`) until the reinstall ends, so `sync` sends a refused start again at its
+   next check.
+   When it is `STOPPED` again 2 minutes or more after that start, `sync` stops the work on the
+   machine at once and asks for a Leaseweb ticket, so it does not wait the full 15 minutes.
+   `prepare` and each reinstall also start a free machine that is `STOPPED`, with the same rule;
+   `prepare` without `--apply` only reports it.
+
+   On 2026-12-17, no Leaseweb reinstall of `sync` in `AMS-01` and `WDC-02` showed new host keys, and
+   all these machines were `STOPPED` after it. A test reinstall of `pool-test-01` went from `RUNNING`
+   to `STOPPING` in 37 seconds and to `STOPPED` in about 150 seconds, with no SSH. A start then showed
+   `STARTING` for about 5 minutes and `STOPPED` again, with no answer to ping. A reinstall request
+   with `UBUNTU_24_04_64BIT` got `202`, but the VPS kept the image `UBUNTU_26_04_64BIT` and did the
+   same. This is a Leaseweb fault, not a step of the reinstall: on
+   2026-11-12 and 2026-12-16, the machine was `RUNNING` with new host keys in 51 to 73 seconds. Two
+   machines of 2026-12-16 went `STOPPED` some hours after such a reinstall; the cause is not known. A
+   machine in this state needs a Leaseweb ticket. The archive of its server is in B2.
+
+   Leaseweb fixed this fault on 2026-12-17. After the fix, a reinstall in `WDC-02` made the machine
+   `STOPPED` 31 seconds after the request, and Leaseweb refused a start then (`400`). The machine
+   stayed `STOPPED` with the reinstall done; one start 8 minutes later made it `RUNNING` in about
+   50 seconds.
 4. `prepare` installs OpenBot on the free machine again and offers it for a new server
    ([A new server on a pool machine](#a-new-server-on-a-pool-machine)).
 

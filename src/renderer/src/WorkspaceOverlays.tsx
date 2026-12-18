@@ -24,6 +24,7 @@ import { isAgentAccount } from "@openbot/ui/components/provider-accounts";
 import { serverCreditPayment } from "@openbot/ui/features/credits/credits-store";
 import type { AcpRegistrySettingsApi } from "@openbot/ui/features/custom-providers/AcpRegistrySettings";
 import type { CustomAgentSettingsApi } from "@openbot/ui/features/custom-providers/CustomAgentSettings";
+import type { FollowUpSettingsAction } from "@openbot/ui/features/follow-ups/FollowUpsPanel";
 import { providerDiagnosticsText } from "@openbot/ui/features/provider-diagnostics/provider-diagnostics";
 import { LeaveServerDialog } from "@openbot/ui/features/servers/LeaveServerDialog";
 import { RestartServerDialog } from "@openbot/ui/features/servers/RestartServerDialog";
@@ -36,7 +37,7 @@ import { desktopAnalytics } from "./analytics";
 import { appPort } from "./app-port";
 import { ProviderSignInDialogs } from "./components/ProviderSignInDialogs";
 import { useAuth } from "./features/account/account-context";
-import { ExtensionSignInPrompt } from "./features/account/ExtensionSignInPrompt";
+import { ExtensionSignInPrompt, type ExtensionSignInPromptCalls } from "./features/account/ExtensionSignInPrompt";
 import { useAgents } from "./features/agents/agents-context";
 import { desktopBrowserProfileCalls } from "./features/browser/browser-profiles-port";
 import { createBrowserProfilesStore } from "./features/browser/stores/browser-profiles-store";
@@ -109,7 +110,6 @@ import {
   SharedAgentInstallOverlay,
 } from "./WorkspaceOverlayViews";
 
-const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 60_000;
 const EXTENSION_SIGN_IN_SNOOZE_CALLS = {
   snoozedUntil: () =>
     appPort()
@@ -117,8 +117,15 @@ const EXTENSION_SIGN_IN_SNOOZE_CALLS = {
       .then((listed) => listed.snoozedUntil),
   unsnooze: () => appPort().auth.unsnoozeExtensionSignIn(),
 };
+const EXTENSION_SIGN_IN_PROMPT_CALLS: ExtensionSignInPromptCalls = {
+  list: () => appPort().auth.listExtensionSignInRequests(),
+  answer: (id, number) => appPort().auth.answerExtensionSignInRequest({ id, number }),
+  deny: (id, snooze) => appPort().auth.denyExtensionSignInRequest({ id, snooze }),
+  unsnooze: () => appPort().auth.unsnoozeExtensionSignIn(),
+};
 
 interface AccountProps {
+  followUpSettings?: FollowUpSettingsAction | undefined;
   account: () => CentralAuthUser;
 }
 
@@ -142,8 +149,8 @@ export function WorkspaceOverlays(props: AccountProps) {
       <RestartServer />
       <ServerSettings />
       <TransferSignInDialogs />
-      <AppSettings account={props.account} />
-      <GlobalMessageSearch />
+      <AppSettings account={props.account} followUpSettings={props.followUpSettings} />
+      <GlobalMessageSearch proactivity={props.followUpSettings !== undefined} />
       <RemoteDesktop />
       <ChannelCreateOverlay />
       <OwnerTransfers />
@@ -197,7 +204,7 @@ function ExtensionSignIns(props: AccountProps) {
   };
   const unsubscribe = appPort().auth.onExtensionSignInRequestsChanged(reload);
   const focus = () => {
-    if (Date.now() - reloadedAt >= EXTENSION_SIGN_IN_FOCUS_RELOAD_MS) reload();
+    if (Date.now() - reloadedAt >= REMOTE_ACCOUNT_CHECK_INTERVAL_MS) reload();
   };
   window.addEventListener("focus", focus);
   onCleanup(() => {
@@ -207,12 +214,7 @@ function ExtensionSignIns(props: AccountProps) {
   return (
     <Show when={!platform.secondaryWindow}>
       <ExtensionSignInPrompt
-        calls={{
-          list: () => appPort().auth.listExtensionSignInRequests(),
-          answer: (id, number) => appPort().auth.answerExtensionSignInRequest({ id, number }),
-          deny: (id, snooze) => appPort().auth.denyExtensionSignInRequest({ id, snooze }),
-          unsnooze: () => appPort().auth.unsnoozeExtensionSignIn(),
-        }}
+        calls={EXTENSION_SIGN_IN_PROMPT_CALLS}
         email={props.account().email}
         reloadKey={reloadRequest()}
       />
@@ -1194,6 +1196,7 @@ function AppSettings(props: AccountProps) {
     notificationFocusRequest,
     setAppSettingsOpen,
     appSettingsTab,
+    appSettingsOpenRequest,
     hostedServerDeleteRequest,
     mobileInstallRequest,
     clearMobileInstallRequest,
@@ -1205,6 +1208,8 @@ function AppSettings(props: AccountProps) {
     openNotificationSettings,
     preferencesLoadFailed,
     reloadPreferences,
+    telemetryOff,
+    setTelemetryOff,
   } = useSettings();
   const appSettingsVisible = () => appSettingsOpen() && windowPage.settingsPlacement("personal") !== undefined;
   return (
@@ -1216,11 +1221,13 @@ function AppSettings(props: AccountProps) {
         onValueChange={updateGeneralSettings}
         preferencesLoadFailed={preferencesLoadFailed()}
         onRetryPreferencesLoad={reloadPreferences}
+        telemetry={platform.landingPreview ? undefined : { off: telemetryOff(), setOff: setTelemetryOff }}
         appInfo={platform.appInfo()}
         chatWindow={platform.secondaryWindow}
         builtInDisplayGeometry={builtInDisplayGeometry()}
         servers={servers()}
         activeServer={activeServer()}
+        followUpSettings={props.followUpSettings}
         agentDock={agentDockSettings()}
         updateStatus={updates.status()}
         onUpdateAction={updates.runAction}
@@ -1281,6 +1288,7 @@ function AppSettings(props: AccountProps) {
         notificationFocusRequest={notificationFocusRequest()}
         restoreFocusTarget={appSettingsRestoreTarget()}
         openTab={appSettingsTab()}
+        openRequest={appSettingsOpenRequest()}
         hostedServerDeleteRequest={hostedServerDeleteRequest()}
         mobileInstallRequest={mobileInstallRequest()}
         onMobileInstallRequestHandled={clearMobileInstallRequest}
@@ -1289,7 +1297,7 @@ function AppSettings(props: AccountProps) {
   );
 }
 
-function GlobalMessageSearch() {
+function GlobalMessageSearch(props: { proactivity: boolean }) {
   const { agentList, userHiddenAgentIds } = useAgents();
   const { sidebarLayout, pinnedSidebarItems, folderPinnedSidebarItems } = useSidebar();
   const agents = createMemo(() =>
@@ -1308,7 +1316,7 @@ function GlobalMessageSearch() {
     selectAgent,
     selectGlobalSearchMessage,
   } = useNavigation();
-  const sources = useGlobalSearchSources(globalSearchOpen);
+  const sources = useGlobalSearchSources(globalSearchOpen, () => props.proactivity);
 
   return (
     <GlobalSearchOverlay

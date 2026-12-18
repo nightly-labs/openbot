@@ -12,6 +12,8 @@ import {
   EMAIL_CAPABILITY,
   EMAIL_DOMAIN_RULES_CAPABILITY,
   EMAIL_FILES_CAPABILITY,
+  EMAIL_LINK_ROUTES,
+  EMAIL_LINKS_CAPABILITY,
   EMAIL_ROUTES,
   EMAIL_SIGNATURE_CARD_ROUTES,
   EMAIL_SIGNATURE_CARDS_CAPABILITY,
@@ -28,6 +30,8 @@ import {
   decodeRemoteEmailDraftResult,
   decodeRemoteEmailEnhanceResult,
   decodeRemoteEmailListPage,
+  decodeRemoteEmailLocateResult,
+  decodeRemoteEmailMessageLinkResult,
   decodeRemoteEmailOverview,
   decodeRemoteEmailPictureData,
   decodeRemoteEmailPictureResult,
@@ -63,6 +67,8 @@ import {
   parseEmailDraftRef,
   parseEmailEnhance,
   parseEmailList,
+  parseEmailLocate,
+  parseEmailMessageLink,
   parseEmailPictureRef,
   parseEmailPictureUpload,
   parseEmailSend,
@@ -88,7 +94,8 @@ interface EmailRemoteServers {
       | typeof EMAIL_TEMPLATES_CAPABILITY
       | typeof EMAIL_SIGNATURE_CARDS_CAPABILITY
       | typeof EMAIL_DOMAIN_RULES_CAPABILITY
-      | typeof EMAIL_BCC_CAPABILITY,
+      | typeof EMAIL_BCC_CAPABILITY
+      | typeof EMAIL_LINKS_CAPABILITY,
   ): boolean;
   request<T>(
     serverId: string,
@@ -300,6 +307,20 @@ export function emailIpcHandlers({
         remote: (input, serverId) => {
           requireEmail(serverId, EMAIL_SUGGEST_CAPABILITY);
           return remote(serverId, EMAIL_ROUTES.suggest, decodeRemoteEmailSuggestResult, input);
+        },
+      }),
+      messageLink: scopedHandler(parseEmailMessageLink, {
+        local: (input) => Effect.runPromise(email.messageLink(input)),
+        remote: (input, serverId) => {
+          requireEmail(serverId, EMAIL_LINKS_CAPABILITY);
+          return remote(serverId, EMAIL_LINK_ROUTES.messageLink, decodeRemoteEmailMessageLinkResult, input);
+        },
+      }),
+      locate: scopedHandler(parseEmailLocate, {
+        local: (input) => Effect.runPromise(email.locate(input)),
+        remote: (input, serverId) => {
+          requireEmail(serverId, EMAIL_LINKS_CAPABILITY);
+          return remote(serverId, EMAIL_LINK_ROUTES.locate, decodeRemoteEmailLocateResult, input);
         },
       }),
       saveAttachment: scopedHandler(parseEmailAttachment, {

@@ -26,6 +26,11 @@ export const messages = {
   "startup.newerDataLoopBody":
     "新しいバージョンの OpenBot がデータを保存したため、このバージョン ({version}) では開けません。OpenBot {loopVersion} は開く前に何度も続けて停止したため、再インストールしません。\n\n{loopVersion} より新しいバージョンが公開されたら、それをインストールしてください。サポートが必要な場合は、ガイドを開いてください。\n\nローカルデータはリセットも上書きもされていません。",
   "startup.newerDataReleases": "リリースを表示",
+  "startup.windowBlockedTitle": "OpenBot のウィンドウを開けませんでした",
+  "startup.windowBlockedBody":
+    "このコンピューターのセキュリティソフトが OpenBot のウィンドウを停止した可能性があります。最新バージョンの OpenBot をインストールしてから、もう一度起動してください。それでも開かない場合は、セキュリティソフトで OpenBot.exe を信頼するアプリケーションに追加してください。Windows セキュリティのスマート アプリ コントロールには、この設定はありません。\n\nローカルデータはリセットも上書きもされていません。",
+  "startup.windowBlockedUpdatingBody":
+    "このコンピューターのセキュリティソフトが OpenBot のウィンドウを停止した可能性があります。OpenBot は最新バージョンをインストールしてから、もう一度開きます。\n\nローカルデータはリセットも上書きもされていません。",
   "startup.recoveryWindowTitle": "OpenBot の復旧",
   "startup.recoveryTitle": "OpenBot を開けませんでした",
   "startup.recoveryBody": {

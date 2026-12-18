@@ -1,9 +1,10 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { AccountUsage, AgentEvent, AgentRuntimeSnapshot } from "@openbot/contracts/ipc";
+import type { AgentEvent, AgentRuntimeSnapshot } from "@openbot/contracts/ipc";
 import { Effect, Exit, Schema, Scope } from "effect";
 import type { AgentProvider } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import { causeHelpers } from "../effect-boundary";
+import type { ModelAccountUsage } from "./account-usage";
 import { ModelRecovery, type ReturnCheck, spentWindowReset } from "./model-recovery";
 import { agentProviderAccount as accountOf, providerForAgent } from "./thread-items";
 
@@ -29,7 +30,7 @@ export interface UsageLimitHooks {
     provider: AgentProvider,
     model: string,
     accountId: string | null,
-  ): Effect.Effect<AccountUsage | null, UsageReadFailed>;
+  ): Effect.Effect<ModelAccountUsage | null, UsageReadFailed>;
   held(agentIds: readonly string[]): Effect.Effect<void>;
   waits(agentId: string): boolean;
   released(limit: UsageLimitKey): Effect.Effect<void>;
@@ -558,7 +559,7 @@ export class UsageLimitGate {
     if (limit.resetsAt !== null && !limit.resetFromUsage && limit.resetsAt !== named) return limit.resetsAt;
     if (!usage?.limits.some((reading) => reading.primary || reading.secondary)) return undefined;
     const resetsAt = spentWindowReset(usage);
-    if (resetsAt === null) return null;
+    if (resetsAt === null) return usage.modelWindowUnknown ? undefined : null;
     if (named !== null) {
       this.#arm(key, limit);
       return named;

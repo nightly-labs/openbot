@@ -27,12 +27,18 @@ import { branchPointIds } from "@openbot/ui/features/conversation/branch-points"
 import { ChatActionMarker } from "@openbot/ui/features/conversation/ChatActionMarker";
 import { type ChatMessageAuthor, ChatMessageRow } from "@openbot/ui/features/conversation/ChatMessageRow";
 import { ChatRowBoundary } from "@openbot/ui/features/conversation/ChatRowBoundary";
+import { ChatRunDock, createChatRunDock } from "@openbot/ui/features/conversation/ChatRunDock";
 import { ChatScrollRail, createChatScrollRail } from "@openbot/ui/features/conversation/ChatScrollRail";
 import { ChatSearch } from "@openbot/ui/features/conversation/ChatSearch";
 import { ContextCompactionMarker, type ContextCompactionView } from "@openbot/ui/features/conversation/ContextUsage";
 import { dayMarkerLabel } from "@openbot/ui/features/conversation/chat-day-markers";
-import { CHAT_TIME_GAP_MS, continuesSenderRun } from "@openbot/ui/features/conversation/chat-grouping";
+import {
+  CHAT_TIME_GAP_MS,
+  continuesSenderRun,
+  groupedMessageIds,
+} from "@openbot/ui/features/conversation/chat-grouping";
 import { type MessageImageFile, markdownPlainText } from "@openbot/ui/features/conversation/MarkdownMessageText";
+import { MeetTranscript } from "@openbot/ui/features/conversation/MeetTranscript";
 import { ReplyReturnButton, ScrollToLatestButton } from "@openbot/ui/features/conversation/MessageNavigation";
 import {
   DeleteMessageDialog,
@@ -44,7 +50,7 @@ import {
 import { countableTimelineMessage } from "@openbot/ui/features/conversation/new-message-tally";
 import { ownMessageAuthor } from "@openbot/ui/features/conversation/own-bubble";
 import { PendingSendStatus } from "@openbot/ui/features/conversation/PendingSendStatus";
-import { SubagentDock, SubagentGroup } from "@openbot/ui/features/conversation/Subagents";
+import { SubagentGroup } from "@openbot/ui/features/conversation/Subagents";
 import { TaskList } from "@openbot/ui/features/conversation/TaskList";
 import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { UnreadMessagesBanner, UnreadMessagesDivider } from "@openbot/ui/features/conversation/UnreadMessages";
@@ -75,7 +81,6 @@ import {
   toggleSpokenReply,
 } from "../speech/speech-replies";
 import { cycleSpeechSpeed, speechSpeed } from "../speech/speech-speed";
-import { groupedMessageIds } from "./agent-message-timeline";
 import { ChatVisualReply, shownVisualReply } from "./ChatVisualReply";
 import { ConversationBrowserLocation } from "./ConversationBrowserLocation";
 import { ConversationBrowserTakeover } from "./ConversationBrowserTakeover";
@@ -108,7 +113,6 @@ import { ServerInstallChatCard } from "./ServerInstallChatCard";
 import { SettingLinkChatCard } from "./SettingLinkChatCard";
 import { SkillSuggestionChatCard, skillSuggestionOutcome } from "./SkillSuggestionChatCard";
 import { PENDING_SEND_ID_PREFIX, pendingSendRetrySafe } from "./stores/pending-send-store";
-import { createSubagentDock } from "./subagent-dock";
 import { createTurnSteps, SUBAGENT_SPAN_PREFIX } from "./turn-steps";
 import { useTurnTrace } from "./turn-trace";
 
@@ -190,6 +194,7 @@ export function ConversationTimeline() {
     messageVirtualizer,
     newMessageCount,
     timelineMessages,
+    openMeetTranscript,
     toggleRoutineRun,
     toggleAgentMessage,
     updateAnswers,
@@ -459,6 +464,7 @@ export function ConversationTimeline() {
       onApprove={() => approve(approval)}
       onReject={() => props.onRespondToApproval("decline")}
       onAlwaysAllow={props.onAlwaysAllowApproval}
+      onAllowForRequest={props.onAllowForRequestApproval}
       media={props.mediaApproval}
       onHold={holdAnswered(approval)}
     />
@@ -647,7 +653,9 @@ export function ConversationTimeline() {
     const routine =
       props.routines?.find((candidate) => candidate.id === routineId) ??
       webhookRoutines.state.routines.find((candidate) => candidate.id === routineId);
-    return routine?.runIn === "chat" ? undefined : props.threads?.routineThread(routineId);
+    return routine?.runIn === "chat" && !props.threads?.routineCard
+      ? undefined
+      : props.threads?.routineThread(routineId);
   };
   const routineRunFailureSource = createMemo(
     (): RoutineRunFailureSource | undefined => {
@@ -733,20 +741,13 @@ export function ConversationTimeline() {
     return rows.every((row) => shown.has(row.key)) ? rows : rows.filter((row) => shown.has(row.key));
   });
   let timelineScrollElement: HTMLDivElement | undefined;
-  const subagentDock = createSubagentDock({
+  const runDock = createChatRunDock({
     rows: timelineMessages,
+    routineTasks: () => (channel ? undefined : props.threads?.tasks),
     drawnRows: virtualMessageRows,
     scrollElement: () => timelineScrollElement,
     hidden: sideThreadOpen,
   });
-  const revealSubagents = async () => {
-    const cardId = subagentDock.cardId();
-    if (!cardId) return;
-    const row = await replyJump.reveal(cardId, undefined, props.agent?.id);
-    const header = row?.querySelector<HTMLElement>(".subagents-group-header");
-    header?.scrollIntoView({ block: "nearest" });
-    header?.focus({ preventScroll: true });
-  };
   const rail = createChatScrollRail({
     rows: timelineMessages,
     question: (message) =>
@@ -888,7 +889,7 @@ export function ConversationTimeline() {
         />
       </Show>
 
-      <Show when={props.unreadCount > 0 && !unreadDividerVisible() && !sideThreadOpen()}>
+      <Show when={props.unreadCount > 0 && unreadDividerVisible() === false && !sideThreadOpen()}>
         <UnreadMessagesBanner
           count={props.unreadCount}
           busy={markingRead()}
@@ -897,10 +898,12 @@ export function ConversationTimeline() {
         />
       </Show>
 
-      <SubagentDock
-        subagents={subagentDock.subagents()}
-        cardHeader={subagentDock.cardHeader}
-        onReveal={() => void revealSubagents()}
+      <ChatRunDock
+        dock={runDock}
+        routineCard={changeMarkerActions.routineCard}
+        hasRoutine={(run) => routineMarkerAvailable(run, availableRoutineIds())}
+        onOpenRoutine={openRoutineSettings}
+        onReveal={(cardId) => replyJump.reveal(cardId, undefined, props.agent?.id)}
       />
 
       <div
@@ -917,7 +920,7 @@ export function ConversationTimeline() {
           updateScrollFade(element);
           updateUnreadDividerVisibility();
           replyJump.updateReturnVisibility();
-          subagentDock.update();
+          runDock.update();
         }}
       >
         <ChatScrollRail {...rail.props} />
@@ -1030,10 +1033,14 @@ export function ConversationTimeline() {
                   const replyToMessageId = message()?.replyToMessageId;
                   if (!replyToMessageId) return undefined;
                   const referencedIndex = timelineIndexById().get(replyToMessageId);
-                  return (
-                    (referencedIndex === undefined ? undefined : timelineMessages()[referencedIndex]) ??
-                    props.messageReferences?.[replyToMessageId]
-                  );
+                  const row = referencedIndex === undefined ? undefined : timelineMessages()[referencedIndex];
+                  if (row?.actionMarker?.kind === "routine-run-cards") {
+                    return (
+                      props.messages.find((candidate) => candidate.id === replyToMessageId) ??
+                      props.messageReferences?.[replyToMessageId]
+                    );
+                  }
+                  return row ?? props.messageReferences?.[replyToMessageId];
                 });
                 const openReference = () => {
                   const current = message();
@@ -1041,6 +1048,8 @@ export function ConversationTimeline() {
                 };
                 const referencedAuthorName = () => {
                   const referenced = referencedMessage();
+                  if (referenced?.actionMarker?.kind === "routine-run" && referenced.actionMarker.card)
+                    return t("routine.settings.routine");
                   const sender = otherSender(referenced);
                   if (sender) return memberAuthor(sender).name;
                   return channel && referenced?.author === "agent" ? channel.author(referenced).name : undefined;
@@ -1197,6 +1206,10 @@ export function ConversationTimeline() {
                                                                     onSelectAgent={props.onSelectAgent}
                                                                     threadTitle={threadTitle}
                                                                     onOpenRoutine={openRoutineSettings}
+                                                                    routineCard={changeMarkerActions.routineCard}
+                                                                    hasRoutine={(run) =>
+                                                                      routineMarkerAvailable(run, availableRoutineIds())
+                                                                    }
                                                                     openRoutineThread={openRoutineThread}
                                                                     routineRunFailure={routineRunFailure}
                                                                     onOpenHostedSite={(url) =>
@@ -1419,7 +1432,8 @@ export function ConversationTimeline() {
                     </div>
                   );
                 }
-                if (untrack(() => initialMessage.kind === "subagents")) {
+                if (untrack(() => initialMessage.kind === "subagents" || initialMessage.meetTranscript)) {
+                  const transcript = () => message()?.meetTranscript ?? initialMessage.meetTranscript;
                   const subagents = () => message()?.subagents ?? initialMessage.subagents;
                   return (
                     <div
@@ -1454,8 +1468,20 @@ export function ConversationTimeline() {
                       <ChatRowBoundary>
                         <article
                           data-chat-search-message={message()?.id}
+                          data-chat-search-group={groupedMessageIds(message())}
                           class={{ "message-entry-animated": animateEntrance }}
                         >
+                          <Show when={transcript()}>
+                            {(call) => (
+                              <MeetTranscript
+                                call={call()}
+                                time={initialMessage.time}
+                                onOpen={() =>
+                                  openMeetTranscript(transcript()?.id ?? initialMessage.id, initialMessage.createdAt)
+                                }
+                              />
+                            )}
+                          </Show>
                           <Show when={subagents()}>
                             {(current) => (
                               <SubagentGroup

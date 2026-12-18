@@ -437,8 +437,9 @@ conversation settings and GPT live voice.
   SHA-256: Parakeet v3, Parakeet Ultra (the sherpa-onnx int8 conversion
   `tpmaerk/parakeet-ultra-sherpa-onnx-int8` of `moondream/parakeet-ultra`, loaded like Parakeet v3),
   Parakeet Unified, Qwen3-ASR, Whisper large-v3 turbo, Zipformer Thai (the int8 icefall GigaSpeech2
-  files, `loadZipformerRecognizer`) and SenseVoice Small (`loadSenseVoiceRecognizer`, automatic
-  language, digits for numbers).
+  files, `loadZipformerRecognizer`), Lomasub-open (the int8 files of `lomasub/lomasub-open-onnx`,
+  saved under the Whisper turbo file names and loaded with `loadWhisperRecognizer`) and SenseVoice
+  Small (`loadSenseVoiceRecognizer`, automatic language, digits for numbers).
 - Settings > Voice shows no settings of one model. Supertonic 3 (voice and Listen) and the phone
   recognizer (its language) have a Set up link on the model page when they are ready, which opens
   `settings/voice-model-setup?model=supertonic|phone-recognizer`.
@@ -709,6 +710,26 @@ the probes above. Build the app with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
 For a host with many routines, seed it with `bun run dev:seed --scale=agents:40,channels:10,routines:3`.
 The seeded routines are inactive, so they do not start agent turns. Use `--baseline=<earlier report>`
 to compare. It writes `.openbot-build/mobile-routines-perf/<label>.json`.
+
+### Many routines
+
+`scripts/mobile-routines-lag-perf-e2e.ts` measures how the number of routines on a server changes the
+app. It uses the same switch and control channel as the probes above, and
+`src/features/screen-metrics/drawer-perf-probe.tsx` for the side menu. Start `bun run dev`, build the
+app with `EXPO_PUBLIC_OPENBOT_SCREEN_METRICS=1` and
+`EXPO_PUBLIC_OPENBOT_WORKLOAD_CONTROL=http://127.0.0.1:<port>`, pair it, then run
+`bun scripts/mobile-routines-lag-perf-e2e.ts --control=<port> --routines=40 --active=on --schedule=interval --relaunch=<command>`.
+
+- Before it measures, it deletes all agent routines of the dev app over its debug port and makes
+  `--routines` new ones. `--active=on` turns them on. `--schedule=interval` runs them every 3 to 15
+  minutes, from 90 minutes after the start, so they start no agent turn during the run. Without it
+  they run daily. `--skip-setup` keeps the routines.
+- It starts the app again and records the blocked frames of the start, of 5 idle seconds, of 5 side
+  menu opens with an empty routine cache, of 3 Schedule page opens, of 5 chat opens and of an event
+  storm. For the side menu, it records the JavaScript and the UI thread frames and the team requests.
+
+It writes `.openbot-build/mobile-routines-lag/<label>.json`. The Android emulator draws about 30
+frames each second, so compare the side menu with the idle time of the same run.
 
 ## EAS
 

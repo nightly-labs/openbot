@@ -22,6 +22,7 @@ import type { AgentProvider } from "../agent-client";
 import { causeHelpers } from "../effect-boundary";
 import { GoogleMcpUsage, type McpToolMeter } from "../google-mcp-usage";
 import { OPENCODE_SENDS_MCP_FORMS_SINCE, openCodeHidesMcpForms } from "../mcp-approval-filter";
+import type { McpFormAnswer } from "../mcp-approval-relay";
 import type { McpOperationError } from "../mcp-effects";
 import { McpHandoffLog } from "../mcp-handoff-log";
 import {
@@ -32,7 +33,13 @@ import {
   mcpOAuthAccountKey,
   normalizeResource,
 } from "../mcp-oauth-provider";
-import { McpOAuthProxy, type McpOAuthProxyTarget, mcpOAuthProxyAgentKey, mcpOAuthProxyRoute } from "../mcp-oauth-proxy";
+import {
+  type McpApprovalPrompt,
+  McpOAuthProxy,
+  type McpOAuthProxyTarget,
+  mcpOAuthProxyAgentKey,
+  mcpOAuthProxyRoute,
+} from "../mcp-oauth-proxy";
 import {
   callMcpServerTool,
   hasCredentialHeader,
@@ -84,6 +91,7 @@ export interface McpServiceSignIn {
 export interface McpGatewayHooks {
   emitError(code: string, error: unknown): void;
   googleAppsStopped?(agentId: string, stop: GoogleAppsStopEvent): void;
+  mcpApproval?(agentId: string, prompt: McpApprovalPrompt, signal: AbortSignal): Effect.Effect<McpFormAnswer | null>;
   refreshAllAgentRuntimes(timing: RuntimeRefreshTiming): Effect.Effect<void, McpGatewayFailed>;
 }
 
@@ -150,6 +158,15 @@ export class McpGateway {
         const agentId = agentOf(agentKey)?.id;
         if (agentId) this.#hooks.googleAppsStopped?.(agentId, stop);
       },
+      ...(options.hooks.mcpApproval
+        ? {
+            approve: (agentKey: string, prompt: McpApprovalPrompt, signal: AbortSignal) => {
+              const agentId = agentOf(agentKey)?.id;
+              const approval = this.#hooks.mcpApproval;
+              return agentId && approval ? approval(agentId, prompt, signal) : Effect.succeed(null);
+            },
+          }
+        : {}),
       hidesElicitation: (agentKey) =>
         agentOf(agentKey)?.provider === "opencode" &&
         openCodeHidesMcpForms(options.providerVersion?.("opencode") ?? null, sendsFormsSince),
@@ -256,7 +273,9 @@ export class McpGateway {
       .accessToken(config.url)
       .pipe(
         Effect.map((token) =>
-          token ? { url: config.url, headers: config.headers, token, ...(meter ? { meter } : {}) } : null,
+          token
+            ? { url: config.url, name: config.name, headers: config.headers, token, ...(meter ? { meter } : {}) }
+            : null,
         ),
       );
   }
@@ -573,6 +592,10 @@ export class McpGateway {
 
   receiveSignInAddress(url: string, address: string): McpSignInAddressOutcome {
     return this.#oauth?.receiveSignInAddress(url, address) ?? "ended";
+  }
+
+  finishSignInAddress(url: string, address: string): Effect.Effect<McpSignInAddressOutcome> {
+    return this.#oauth?.finishSignInAddress(url, address) ?? Effect.succeed("ended");
   }
 
   readonly signOut = Effect.fn("McpGateway.signOut")(function* (this: McpGateway, input: SignOutMcpServerInput) {
