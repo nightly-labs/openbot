@@ -918,8 +918,9 @@ export class GitHubConnectorService {
           Effect.gen({ self: this }, function* () {
             const runtime = this.#runtime(record.userId);
             const invalidation = runtime.botTokens.invalidate();
+            const joinsEarlierRenewal = runtime.renewing !== null;
             yield* this.#renewBotTokens(record.userId).pipe(Effect.catch(() => Effect.void));
-            if (!runtime.botTokens.renewedSince(invalidation))
+            if (joinsEarlierRenewal && !runtime.botTokens.renewedSince(invalidation))
               yield* this.#renewBotTokens(record.userId).pipe(Effect.catch(() => Effect.void));
             if (runtime.botTokens.renewedSince(invalidation) || !repository) return;
             runtime.botTokens.forget(repository.owner, repository.name);
