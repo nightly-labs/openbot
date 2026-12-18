@@ -162,21 +162,34 @@ function hiddenPartWhenShown(args: DashboardPageToolArguments): HiddenPart | und
     const text = args[field];
     if (text === undefined) continue;
     const shown = redactSecrets(text);
-    if (shown !== text) return { field, ...lineAndColumn(text, firstDifference(text, shown)) };
+    if (shown !== text) return { field, ...lineAndColumn(text, hiddenPartStart(text, shown)) };
   }
   return undefined;
 }
 
-function firstDifference(text: string, shown: string): number {
-  let index = 0;
-  while (index < text.length && text[index] === shown[index]) index += 1;
-  return index;
+const MASK_START = "[redacted";
+const SPACE = /\s/u;
+
+function hiddenPartStart(text: string, shown: string): number {
+  let textIndex = 0;
+  let shownIndex = 0;
+  while (textIndex < text.length) {
+    if (text[textIndex] === shown[shownIndex]) shownIndex += 1;
+    else if (SPACE.test(shown.charAt(shownIndex))) {
+      shownIndex += 1;
+      continue;
+    } else if (!SPACE.test(text.charAt(textIndex))) break;
+    textIndex += 1;
+  }
+  const mask = shown.lastIndexOf(MASK_START, shownIndex);
+  const maskedBefore = shownIndex - mask;
+  return mask !== -1 && maskedBefore < MASK_START.length ? Math.max(0, textIndex - maskedBefore) : textIndex;
 }
 
 function lineAndColumn(text: string, index: number): { line: number; column: number } {
   const before = text.slice(0, index);
   const lineStart = before.lastIndexOf("\n") + 1;
-  return { line: before.split("\n").length, column: index - lineStart + 1 };
+  return { line: before.split("\n").length, column: [...before.slice(lineStart)].length + 1 };
 }
 
 function writtenContent(

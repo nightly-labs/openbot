@@ -27031,6 +27031,11 @@ try {
       html: "<style>\n.badge { color: #fa1b2c; }\n</style>",
     });
     replaceSecretValueGroup("dashboard-page-e2e", []);
+    const keyInSpacedJson = await tool("agent-ada", {
+      action: "write",
+      pageId: "page-1",
+      markdown: 'Intro\n```json\n[{ "n": 1, "key": "item-1" }]\n```',
+    });
     const afterRefused = dashboardPagesStore.getSnapshot();
     const keptPage = await readPage(bobToken, "page-1");
     const cidPage = await tool("agent-ada", { action: "write", pageId: "page-1", html: keyedItems("cid") });
@@ -27051,6 +27056,8 @@ try {
         !savedValueInColour.success &&
         savedValueInColour.result.error === maskedRefusal("html", 2, 18) &&
         !String(savedValueInColour.result.error).includes("a1b2") &&
+        !keyInSpacedJson.success &&
+        keyInSpacedJson.result.error === maskedRefusal("markdown", 3, 20) &&
         afterRefused.pages.length === pageCountBeforeKeyed &&
         afterRefused.revision === revisionBeforeKeyed &&
         field(keptPage.body, "page", "markdown") === markdown &&
@@ -27063,6 +27070,7 @@ try {
         keyedUpdate,
         labeledSecret,
         savedValueInColour,
+        keyInSpacedJson,
         summary(keptPage),
         cidPage,
         summary(cidRead),
