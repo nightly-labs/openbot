@@ -51,7 +51,9 @@ export async function pinAntigravityRuntime(input: PinAntigravityOptions = {}): 
   if (input.version !== undefined && !VERSION_PATTERN.test(input.version)) {
     throw new Error(`Not an Antigravity CLI release version: ${input.version}`);
   }
-  const token = input.token ?? process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;
+  const token = [input.token, process.env.GITHUB_TOKEN, process.env.GH_TOKEN]
+    .find((value) => Boolean(value?.trim()))
+    ?.trim();
   const releaseUrl = input.version
     ? `https://api.github.com/repos/${REPOSITORY}/releases/tags/${encodeURIComponent(input.version)}`
     : `https://api.github.com/repos/${REPOSITORY}/releases/latest`;
