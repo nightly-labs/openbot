@@ -95,6 +95,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "음성 대화와 받아쓰기에서 말하는 언어예요. 자동이면 음성 서비스가 언어를 알아내요.",
   "mobile.settings.dictation.automatic": "자동",
+  "mobile.settings.dictation.otherEngineInUse":
+    "음성 인식에 {model}을(를) 쓰고 있어요. 이 모델은 받아쓰기 언어를 쓰지 않아요. 이 언어로 받아쓰려면 휴대폰 음성 인식을 쓰세요.",
+  "mobile.settings.dictation.usePhoneRecognizer": "휴대폰 음성 인식 사용",
   "mobile.settings.appearance.title": "화면 모드",
   "mobile.settings.appearance.footer": "시스템은 기기의 화면 모드를 따라요.",
   "mobile.settings.appearance.saveFailed": "화면 모드를 저장할 수 없었어요. 다시 시도해 주세요.",

@@ -181,6 +181,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "ภาษาที่คุณพูด ทั้งในการสนทนาด้วยเสียงและเมื่อพิมพ์ด้วยเสียง อัตโนมัติจะให้บริการรู้จำเสียงตรวจหาภาษาเอง",
   "mobile.settings.dictation.automatic": "อัตโนมัติ",
+  "mobile.settings.dictation.otherEngineInUse":
+    "ขณะนี้ใช้ {model} สำหรับรู้จำเสียง ซึ่งไม่ใช้ภาษาสำหรับพิมพ์ด้วยเสียง หากต้องการพิมพ์ด้วยเสียงในภาษานี้ ให้ใช้ระบบรู้จำของโทรศัพท์",
+  "mobile.settings.dictation.usePhoneRecognizer": "ใช้ระบบรู้จำของโทรศัพท์",
   "mobile.settings.appearance.title": "ลักษณะที่ปรากฏ",
   "mobile.settings.appearance.footer": "ระบบจะใช้ลักษณะที่ปรากฏตามอุปกรณ์ของคุณ",
   "mobile.settings.appearance.saveFailed": "บันทึกลักษณะที่ปรากฏไม่สำเร็จ ลองอีกครั้ง",

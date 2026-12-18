@@ -98,6 +98,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "Die Sprache, die du sprichst, in einem Sprachgespräch und beim Diktieren. Bei Automatisch erkennt der Sprachdienst die Sprache selbst.",
   "mobile.settings.dictation.automatic": "Automatisch",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} wird für die Spracherkennung verwendet. Es verwendet die Diktiersprache nicht. Um in dieser Sprache zu diktieren, verwende die Erkennung des Telefons.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Erkennung des Telefons verwenden",
   "mobile.settings.appearance.title": "Darstellung",
   "mobile.settings.appearance.footer": "System folgt der Darstellung deines Geräts.",
   "mobile.settings.appearance.saveFailed": "Die Darstellung konnte nicht gespeichert werden. Versuche es erneut.",

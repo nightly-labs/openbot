@@ -98,6 +98,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "Sesli konuşmada ve dikte ederken konuştuğun dil. Otomatik'te dili konuşma hizmeti kendisi bulur.",
   "mobile.settings.dictation.automatic": "Kendiliğinden",
+  "mobile.settings.dictation.otherEngineInUse":
+    "Konuşma tanıma için {model} kullanılıyor. Bu model dikte için dili kullanmaz. Bu dilde dikte etmek için telefonun tanıyıcısını kullan.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Telefonun tanıyıcısını kullan",
   "mobile.settings.appearance.title": "Görünüm ayarı",
   "mobile.settings.appearance.footer": "Sistem, cihazınızın görünümünü izler.",
   "mobile.settings.appearance.saveFailed": "Görünüm ayarı kaydedilemedi. Yeniden deneyin.",

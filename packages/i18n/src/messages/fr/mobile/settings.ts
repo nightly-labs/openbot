@@ -98,6 +98,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "La langue que vous parlez, dans une conversation vocale et en dictée. Avec « Automatique », le service vocal détecte la langue.",
   "mobile.settings.dictation.automatic": "Automatique",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} est utilisé pour la reconnaissance vocale. Il n’utilise pas la langue de dictée. Pour dicter dans cette langue, utilisez la reconnaissance du téléphone.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Utiliser la reconnaissance du téléphone",
   "mobile.settings.appearance.title": "Apparence",
   "mobile.settings.appearance.footer": "« Système » suit l’apparence de votre appareil.",
   "mobile.settings.appearance.saveFailed": "Impossible d’enregistrer l’apparence. Réessayez.",
