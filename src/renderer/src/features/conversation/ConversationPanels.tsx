@@ -1,4 +1,4 @@
-import { LOCAL_SERVER_ID, type ServerSummary } from "@openbot/contracts/ipc";
+import { isRoutineRun, LOCAL_SERVER_ID, type RoutineRunFields, type ServerSummary } from "@openbot/contracts/ipc";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
@@ -30,6 +30,7 @@ import {
 } from "@openbot/ui/features/conversation/SidePanel";
 import { SideQuestionPanel } from "@openbot/ui/features/conversation/SideQuestionPanel";
 import { SubagentPanel } from "@openbot/ui/features/conversation/Subagents";
+import { agentThreadHoldText } from "@openbot/ui/features/conversation/threads/AgentThreadView";
 import { ThreadsPane } from "@openbot/ui/features/conversation/threads/ThreadsPane";
 import { VoicePill } from "@openbot/ui/features/conversation/VoicePill";
 import { McpSignInRelayDialog } from "@openbot/ui/features/settings/McpSignInPage";
@@ -638,6 +639,15 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     if (opened) setActiveRightPanel("none");
     return opened;
   };
+  const queuedRoutineRunNote = (run: RoutineRunFields): string | null => {
+    const threads = props.threads;
+    const deliveryId = isRoutineRun(run) ? run.deliveryId : null;
+    if (!threads || !deliveryId) return null;
+    const task = threads.tasks.find((candidate) =>
+      candidate.queuedMessages.some((message) => message.deliveryId === deliveryId),
+    );
+    return task ? agentThreadHoldText(task, threads.limit, t) : null;
+  };
   const sidePanelResizer = (controls: string) => (
     <PanelResizer
       class="right-panel-resizer"
@@ -1174,6 +1184,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
               onRoutineSelectionRequestHandled={handleRoutineSettingsRequest}
               onOpenRoutineRun={props.onOpenSearchMessage ? openRoutineRunMessage : undefined}
               onOpenRoutineThread={props.threads ? openRoutineThread : undefined}
+              queuedRoutineRunNote={props.threads ? queuedRoutineRunNote : undefined}
               files={agentFiles(props.server, agent().id)}
               eventRoutines={desktopChatEventRoutinesApi(props.server, props.runtime)}
               routines={props.runtime?.routines}
