@@ -129,6 +129,7 @@ import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
 import type { ChannelService } from "../channel-service";
 import type { CrmHandle } from "../crm/crm";
 import type { ProviderSession } from "../database/provider-sessions";
+import { saveGmailAttachments } from "../gmail-attachments";
 import {
   findGmailDraft,
   GMAIL_SEND_ACTION_ID,
@@ -157,6 +158,7 @@ import {
   requestLocationToolSchema,
   routineReportFailureToolSchema,
   saveApiKeyToolSchema,
+  saveGmailAttachmentsToolSchema,
   sendGmailDraftToolSchema,
   sendToChannelToolSchema,
   serverInstallCommandToolSchema,
@@ -259,6 +261,7 @@ import {
   EMAIL_TOOL_NAMES,
   type EmailToolContext,
   emailSendCardSpec,
+  writeWorkspaceFile,
 } from "./email-tool";
 import { handleExternalMemoryTool } from "./external-memory";
 import { deliveryObservations } from "./feedback-observations";
@@ -668,7 +671,7 @@ export interface OpenBotToolRouterOptions {
   personCanAdminister?: ((personId: string) => boolean) | undefined;
   mcpServerOwners?: McpServerOwnerHooks | undefined;
   apiKeys?: AgentApiKeys | null | undefined;
-  gmailAccounts?: (() => Effect.Effect<GmailAccountToken[], McpOperationError>) | null | undefined;
+  gmailAccounts?: ((agentId?: string) => Effect.Effect<GmailAccountToken[], McpOperationError>) | null | undefined;
   gmailApi?: GmailApi | undefined;
   vaultItems?: VaultItems | null | undefined;
   codexSubagentParent?: ((childThreadId: string) => CodexSubagentParent | undefined) | undefined;
@@ -799,7 +802,7 @@ export class OpenBotToolRouter {
   readonly #personCanAdminister: (personId: string) => boolean;
   readonly #mcpServerOwners: McpServerOwnerHooks | null;
   readonly #apiKeys: AgentApiKeys | null;
-  readonly #gmailAccounts: (() => Effect.Effect<GmailAccountToken[], McpOperationError>) | null;
+  readonly #gmailAccounts: ((agentId?: string) => Effect.Effect<GmailAccountToken[], McpOperationError>) | null;
   readonly #gmailApi: GmailApi;
   readonly #vaultItems: VaultItems | null;
   readonly #hooks: OpenBotToolRouterHooks;
@@ -1683,6 +1686,44 @@ export class OpenBotToolRouter {
       },
     });
     return null;
+  });
+
+  readonly #saveGmailAttachments = Effect.fn("OpenBotToolRouter.saveGmailAttachments")(function* (
+    this: OpenBotToolRouter,
+    agentId: string,
+    args: unknown,
+  ) {
+    const parsed = saveGmailAttachmentsToolSchema.safeParse(args);
+    if (!parsed.success)
+      return openBotToolFailure(`${z.prettifyError(parsed.error)}\nCorrect the arguments and retry.`);
+    const readAccounts = this.#gmailAccounts;
+    const accounts = readAccounts
+      ? yield* readAccounts(agentId).pipe(Effect.catch(() => Effect.succeed<GmailAccountToken[]>([])))
+      : [];
+    if (accounts.length === 0)
+      return openBotToolFailure(
+        "No signed-in Gmail account is available to this agent. Check Gmail sign-in and agent access in Apps.",
+      );
+    const workspacePath = () => this.#conversation.requireKnownAgent(agentId).workspacePath;
+    const result = yield* saveGmailAttachments(
+      accounts,
+      parsed.data.id,
+      (file) => writeWorkspaceFile(workspacePath, file),
+      this.#gmailApi,
+    );
+    switch (result.kind) {
+      case "not-found":
+        return openBotToolFailure("No signed-in Gmail account has a thread or message with this id.");
+      case "failed":
+        return openBotToolFailure("Gmail did not answer. Try again later.");
+      case "none":
+        return openBotToolFailure("This email has no attachments.");
+      case "done":
+        return openBotToolResult({
+          saved: result.saved,
+          ...(result.notSaved.length > 0 ? { notSaved: result.notSaved } : {}),
+        });
+    }
   });
 
   readonly #saveApiKey = Effect.fn("OpenBotToolRouter.saveApiKey")(function* (
@@ -3136,12 +3177,14 @@ export class OpenBotToolRouter {
       if (crmResult) return crmResult;
     }
 
-    if (EMAIL_TOOL_NAMES.has(params.tool)) {
+    if (EMAIL_TOOL_NAMES.has(params.tool) || params.tool === "save_gmail_attachments") {
       if (
         this.#messaging.store.linkForThread(executionThreadId) ||
         this.#mailbox.turnServesExternalChat(senderAgentId, params.turnId)
       )
         return openBotToolFailure(EMAIL_EXTERNAL_CHAT);
+      if (params.tool === "save_gmail_attachments")
+        return yield* this.#saveGmailAttachments(senderAgentId, params.arguments);
       return yield* this.#email.handle(
         params.tool,
         params.arguments,

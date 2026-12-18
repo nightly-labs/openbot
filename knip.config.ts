@@ -43,6 +43,7 @@ const config: KnipConfig = {
     "dbus-run-session",
     "dbus-daemon",
     "xcode-select",
+    "xcrun",
     "sips",
     "iconutil",
     "swiftc",

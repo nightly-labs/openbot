@@ -1,7 +1,16 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 type JsonObject = { [key: string]: JsonValue };
@@ -223,12 +232,56 @@ function sanitizeLine(text: string): string {
     .slice(0, 240);
 }
 
-function buildReviewerEnv(): NodeJS.ProcessEnv {
+function resolveGitEnvironment(): { gitCmd: string; developerDir: string; realGitDir: string } {
+  let developerDir = "";
+  let realGitDir = "";
+  let gitCmd = "git";
+
+  try {
+    developerDir = execFileSync("xcode-select", ["-p"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    developerDir = "";
+  }
+
+  let resolvedGit = "";
+  for (const dir of (process.env.PATH ?? "").split(":")) {
+    if (!dir) continue;
+    const candidate = join(dir, "git");
+    try {
+      accessSync(candidate, constants.X_OK);
+      resolvedGit = candidate;
+      break;
+    } catch {}
+  }
+
+  if (resolvedGit === "/usr/bin/git") {
+    try {
+      const realGit = execFileSync("xcrun", ["--find", "git"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+      if (realGit) {
+        accessSync(realGit, constants.X_OK);
+        realGitDir = dirname(realGit);
+        gitCmd = `"${realGit}"`;
+      }
+    } catch {}
+  }
+
+  return { gitCmd, developerDir, realGitDir };
+}
+
+function buildReviewerEnv(gitEnv: { developerDir: string; realGitDir: string }): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value === undefined || STRIPPED_REVIEWER_ENV_KEYS.has(key)) continue;
     env[key] = value;
   }
+  if (gitEnv.developerDir) env.DEVELOPER_DIR = gitEnv.developerDir;
+  if (gitEnv.realGitDir) env.PATH = env.PATH ? `${gitEnv.realGitDir}:${env.PATH}` : gitEnv.realGitDir;
   return env;
 }
 
@@ -476,6 +529,7 @@ function isIgnoredPath(filePath: string): boolean {
 
 function buildDiffPayload(
   repoDir: string,
+  gitCmd: string,
   baseSha: string,
   headSha: string,
   scope: "full" | "since",
@@ -484,7 +538,7 @@ function buildDiffPayload(
 ) {
   const rangeArgs = scope === "since" ? [reviewedSha, headSha] : [`${baseSha}...${headSha}`];
   const rangeDisplay = scope === "since" ? `${reviewedSha} ${headSha}` : `${baseSha}...${headSha}`;
-  const gitPrefix = `git -C "${repoDir}" diff --find-renames`;
+  const gitPrefix = `${gitCmd} -C "${repoDir}" diff --find-renames`;
 
   if (reviewableFiles.length === 0) {
     return {
@@ -592,6 +646,7 @@ function loadInstructions(baseSha: string, changedFiles: string[], allowCheckout
 function composePrompt(
   config: Config,
   repoDir: string,
+  gitCmd: string,
   pr: ReturnType<typeof resolvePullRequest>,
   scope: "full" | "since",
   reviewedSha: string,
@@ -600,7 +655,7 @@ function composePrompt(
   diff: ReturnType<typeof buildDiffPayload>,
   history: ReturnType<typeof loadHistory>,
 ): string {
-  const checkoutNote = `The repository checkout is at \`${repoDir}\` (read-only). Pass paths under it to file reads and searches, and run git with \`git -C "${repoDir}"\`.`;
+  const checkoutNote = `The repository checkout is at \`${repoDir}\` (read-only). Pass paths under it to file reads and searches, and run git with \`${gitCmd} -C "${repoDir}"\`.`;
   const scopeSection =
     scope === "since"
       ? [
@@ -612,7 +667,7 @@ function composePrompt(
                 "No new commit landed since that review. Only recheck `previous_findings` against `maintainer_comments`; report no new findings.",
               ]
             : []),
-          `Full PR diff command (only when needed): \`git -C "${repoDir}" diff --find-renames ${pr.baseSha}...${pr.headSha} -- <path>\`.`,
+          `Full PR diff command (only when needed): \`${gitCmd} -C "${repoDir}" diff --find-renames ${pr.baseSha}...${pr.headSha} -- <path>\`.`,
         ].join("\n")
       : `\n\n## Review scope\n\n${checkoutNote}\n\nReview the full PR diff.`;
 
@@ -656,7 +711,12 @@ function composePrompt(
   return `${loadInstructions(pr.baseSha, reviewableFiles, allowCheckoutFallback)}${scopeSection}${data.join("\n")}`;
 }
 
-function runAgyReviewer(prompt: string, repoDir: string, config: Config) {
+function runAgyReviewer(
+  prompt: string,
+  repoDir: string,
+  config: Config,
+  gitEnv: { developerDir: string; realGitDir: string },
+) {
   const workDir = mkdtempSync(join(tmpdir(), "norbiai-agy-"));
   const workspaceDir = join(workDir, "workspace");
   const settingsPath = join(workDir, "settings.json");
@@ -707,7 +767,7 @@ function runAgyReviewer(prompt: string, repoDir: string, config: Config) {
         cwd: workspaceDir,
         input: inputLine,
         encoding: "utf8",
-        env: buildReviewerEnv(),
+        env: buildReviewerEnv(gitEnv),
         timeout: config.timeoutMs,
         maxBuffer: 64 * 1024 * 1024,
       },
@@ -872,15 +932,27 @@ function main(): number {
       .filter((line) => line.trim() !== "");
     const reviewableFiles = changedFiles.filter((file) => !isIgnoredPath(file));
     const skippedFiles = changedFiles.filter(isIgnoredPath);
-    const diff = buildDiffPayload(repoDir, pr.baseSha, pr.headSha, scope, reviewedSha, reviewableFiles);
-    const prompt = composePrompt(config, repoDir, pr, scope, reviewedSha, reviewableFiles, skippedFiles, diff, history);
+    const gitEnv = resolveGitEnvironment();
+    const diff = buildDiffPayload(repoDir, gitEnv.gitCmd, pr.baseSha, pr.headSha, scope, reviewedSha, reviewableFiles);
+    const prompt = composePrompt(
+      config,
+      repoDir,
+      gitEnv.gitCmd,
+      pr,
+      scope,
+      reviewedSha,
+      reviewableFiles,
+      skippedFiles,
+      diff,
+      history,
+    );
 
     const startedAt = Date.now();
-    let run = runAgyReviewer(prompt, repoDir, config);
+    let run = runAgyReviewer(prompt, repoDir, config, gitEnv);
     let blind = run.exitCode === 0 && !run.timedOut && !run.error && !diff.diffWhole && run.toolCalls === 0;
     if (blind && Date.now() - startedAt < config.retryBudgetMs) {
       writeLine("::notice title=NorbiAI retried a blind review::Reviewer made no tool calls on a partial diff.");
-      run = runAgyReviewer(prompt, repoDir, config);
+      run = runAgyReviewer(prompt, repoDir, config, gitEnv);
       blind = run.exitCode === 0 && !run.timedOut && !run.error && !diff.diffWhole && run.toolCalls === 0;
     }
 

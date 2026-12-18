@@ -14,7 +14,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { estimateUsageCost } from "../agent/usage-pricing";
 import { type DatabaseCore, supersedeAggregateEvents } from "./database-core";
-import { databaseRow, databaseRows, requiredStringColumn } from "./database-rows";
+import { databaseRow, databaseRows, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 import { readServerRecaps, type ServerRecapQuery } from "./server-recap";
 import { cachedStatement } from "./statement-cache";
 import {
@@ -70,6 +70,20 @@ export interface TurnUsageTotals {
   codexRequests: number | null;
   costUsd: number | null;
   costSource: "reported" | "provider-rate" | "estimate" | "mixed" | null;
+}
+
+const CHANGE_VERSION_SQL =
+  "SELECT total_changes() AS changes, (SELECT data_version FROM pragma_data_version) AS version";
+const connectionIds = new WeakMap<DatabaseSync, number>();
+let lastConnectionId = 0;
+
+function connectionId(db: DatabaseSync): number {
+  let id = connectionIds.get(db);
+  if (id === undefined) {
+    id = ++lastConnectionId;
+    connectionIds.set(db, id);
+  }
+  return id;
 }
 
 export class AgentUsage {
@@ -340,6 +354,14 @@ export class AgentUsage {
       ...report
     } = this.readHost(parseAgentAnalyticsInput(raw));
     return { ...report, agentId: raw.agentId };
+  }
+
+  changeVersion(): string | null {
+    const db = this.#core.connection;
+    if (db.isTransaction) return null;
+    const row = databaseRow(cachedStatement(db, CHANGE_VERSION_SQL).get());
+    if (!row) return null;
+    return `${connectionId(db)}:${requiredNumberColumn(row, "changes")}:${requiredNumberColumn(row, "version")}`;
   }
 
   readHost(raw: HostAnalyticsInput): HostAnalytics {
