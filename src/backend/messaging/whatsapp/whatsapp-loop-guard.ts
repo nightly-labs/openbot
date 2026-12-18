@@ -1,4 +1,5 @@
-import { sourceText, sourceTextValues } from "@openbot/i18n/source";
+import { TRANSLATED_LOCALES } from "@openbot/i18n/locale";
+import { sourceText, sourceTextValues, sourceTranslateFor } from "@openbot/i18n/source";
 import { CANCEL_TEXT, chatFailureReason } from "../messaging-types";
 
 const OLD_SPACER = /\n⠀{8,}\s*$/u;
@@ -22,6 +23,7 @@ function openBotPosts(): { posts: ReadonlySet<string>; menus: readonly string[] 
       sourceText("status.messaging.queued"),
       sourceText("status.messaging.busy"),
       sourceText("status.messaging.failed"),
+      ...TRANSLATED_LOCALES.map((locale) => sourceTranslateFor(locale)("status.messaging.whatsappGroupFailed")),
       sourceText("status.messaging.stalled"),
       sourceText("status.messaging.noAnswer"),
       sourceText("status.messaging.delegated"),

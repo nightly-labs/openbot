@@ -56,6 +56,7 @@ export const messages = {
     "OpenBot 无法连接该群组。可能的原因：链接已过期、OpenBot 服务器的聊天数已达上限，或另一个 OpenBot 账户已连接到该群组。请在 OpenBot 中前往 市场 → 应用 → Telegram，然后再次选择“加入群组”。",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "在 Telegram 中回答并询问团队",
+  "status.messaging.whatsappGroupFailed": "我未能完成你的请求。",
   "status.messaging.whatsappNoAgent": "这里还没有助手能回答。请在 OpenBot 中添加 WhatsApp 调度助手。",
   "status.messaging.whatsappApprovalMenu": "回复 1 批准，回复 2 拒绝。",
   "status.messaging.whatsappStopMenu": "回复“stop”即可停止。",
