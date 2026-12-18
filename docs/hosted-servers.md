@@ -1238,9 +1238,15 @@ Use the order list to check for work even if Discord did not receive a message.
    disk space. The order leaves the list when the Worker assigns the machine. Check
    `status` for the start. A restore also needs an explicit assignment.
 
+After the first claim, the account service waits for the server to register with an active
+owner membership. It checks the paid plan and emails the owner the server name and a link to
+`https://openbot.run/app`. The app can be closed. Repeated claims, restarts and restores do
+not send another notice. A mail failure does not stop the server. Check the delivery status
+in `custom_server_ready_emails` by server ID.
+
 Run `bun scripts/custom-server-checkout-e2e.ts <local account service URL>` to check the
 pricing page and the order link. Run `bun apps/auth-api/scripts/configured-server-checkout-e2e.ts`
-to check payment, cancellation, a repeated webhook and assignment with local Stripe responses.
+to check payment, cancellation, a repeated webhook, assignment and the notice with a local mail relay.
 The reports are in `.openbot-build/custom-server-checkout/`.
 
 ## Leaseweb VPS

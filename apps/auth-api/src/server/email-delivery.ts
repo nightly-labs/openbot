@@ -9,6 +9,7 @@ import {
   prepareEmailCode,
   prepareLicenseEmail,
   prepareOwnerTransferEmail,
+  prepareServerReadyEmail,
   prepareTeamInvite,
   prepareWelcomeEmail,
   RATE_LIMITED_DELIVERY_ERROR,
@@ -127,6 +128,13 @@ export function createContactMessageDelivery(
         send: (message) => deliver(analytics, "contact", senders, prepareContactMessage(senders.inbox, message)),
       }
     : null;
+}
+
+export function createServerReadyEmailDelivery(bindings: EmailDeliveryBindings, analytics: AccountAnalytics) {
+  const senders = readEmailSenders(bindings);
+  if (!senders) return null;
+  return (email: string, serverName: string) =>
+    deliver(analytics, "server_ready", senders, prepareServerReadyEmail(email, serverName));
 }
 
 export function createWelcomeEmailDelivery(

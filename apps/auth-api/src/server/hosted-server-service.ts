@@ -1602,9 +1602,22 @@ export class HostedServerService {
               .first<HostedServerRow>(),
           )
         : null;
+      const readyEmail =
+        poolStart?.configuration && !poolStart.archived && poolStart.desired_state === "running"
+          ? [
+              dependencies.database
+                .prepare(
+                  `INSERT INTO custom_server_ready_emails(server_id, owner_user_id, queued_at, next_attempt_at)
+                   SELECT ?1, user_id, ?2, ?2 FROM auth_sessions
+                   WHERE id = ?3 AND expires_at > ?2 AND revoked_at IS NULL
+                   ON CONFLICT(server_id) DO NOTHING`,
+                )
+                .bind(row.server_id, now, sessionId),
+            ]
+          : [];
       const hostTruth = dependencies.hostTruth;
       const redeemed = hostTruth
-        ? yield* this.#redeemOrderedClaim(hostTruth, row, { claimHash, sessionId, sessionTokenHash, now })
+        ? yield* this.#redeemOrderedClaim(hostTruth, row, { claimHash, sessionId, sessionTokenHash, now }, readyEmail)
         : (yield* hostedCall(() =>
             dependencies.database.batch([
               dependencies.database
@@ -1648,6 +1661,7 @@ export class HostedServerService {
                   ]
                 : []),
               sessionDirectoryEntry(dependencies.database, "auth", sessionTokenHash),
+              ...readyEmail,
             ]),
           ))[0];
       if (!d1Wrote(redeemed)) return yield* invalidClaim();
@@ -1676,6 +1690,7 @@ export class HostedServerService {
     hostTruth: D1Database,
     row: { server_id: string; owner_user_id: string; auth_session_id: string | null; operator_host: string | null },
     redeem: { claimHash: string; sessionId: string; sessionTokenHash: string; now: number },
+    readyEmail: D1PreparedStatement[],
   ): Effect.fn.Return<D1Result | undefined, HostedFailure, HostedServerDependencies> {
     const dependencies = yield* HostedServerDependencies;
     const { claimHash, sessionId, sessionTokenHash, now } = redeem;
@@ -1740,6 +1755,7 @@ export class HostedServerService {
           .prepare("UPDATE auth_sessions SET expires_at = ? WHERE id = ? AND revoked_at IS NULL AND expires_at = ?")
           .bind(PERSISTENT_SESSION_EXPIRES_AT, sessionId, now),
         sessionDirectoryEntry(dependencies.database, "auth", sessionTokenHash),
+        ...readyEmail,
       ]),
     ).pipe(Effect.tapError(() => revocationNotice));
     if (!d1Wrote(activated)) yield* revocationNotice;

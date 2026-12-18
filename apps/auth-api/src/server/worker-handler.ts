@@ -29,6 +29,7 @@ import { CreditAudit } from "./credit-audit";
 import { CreditBalanceSnapshots } from "./credit-balance-snapshots";
 import { CreditGrants } from "./credit-grants";
 import { CreditMediaService } from "./credit-media-service";
+import { type CustomServerReadyEmailBindings, deliverCustomServerReadyEmails } from "./custom-server-ready-email";
 import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1RequestSession } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
@@ -227,6 +228,7 @@ export function createWorkerHandler(
     async scheduled(
       controller: Pick<ScheduledController, "scheduledTime"> & Partial<Pick<ScheduledController, "cron">>,
       workerBindings: RemoteAuthEventBindings &
+        CustomServerReadyEmailBindings &
         Partial<
           Pick<
             WorkerBindings,
@@ -285,7 +287,16 @@ export function createWorkerHandler(
             ),
           ),
         ]);
-        await runApiEffect(delivery);
+        const { analytics, flush } = tickAnalytics(bindings);
+        await Promise.all([
+          runApiEffect(delivery),
+          runApiEffect(
+            deliverCustomServerReadyEmails(bindings, analytics, controller.scheduledTime).pipe(
+              Effect.catch(() => Effect.sync(() => console.warn("Custom server email check failed."))),
+              Effect.ensuring(flush),
+            ),
+          ),
+        ]);
         return;
       }
       const now = controller.scheduledTime;
