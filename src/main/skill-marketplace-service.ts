@@ -266,20 +266,20 @@ export class SkillMarketplaceService {
         toSkillMarketplaceFailure,
         Effect.flatMap((bundle) => skillSync(() => normalizedFiles(bundle))),
       );
-      const older = yield* this.olderRevisionFolders(detail);
-      const stale: string[] = [];
+      const differing: { root: string; folder: string; target: string }[] = [];
       for (const [folder, folderFiles] of skillFolders(detail.slug, files, packChildren(detail.slug, files))) {
         if (owned.has(folder)) continue;
         for (const root of MANAGED_SKILL_FOLDERS) {
           const target = join(agent.workspacePath, root, folder);
-          if (
-            (yield* pathExists(target)) &&
-            !(yield* copyHas(target, fileHashes(folderFiles))) &&
-            (yield* copyHasAny(target, older, folder))
-          )
-            stale.push(`${root}/${folder}`);
+          if ((yield* pathExists(target)) && !(yield* copyHas(target, fileHashes(folderFiles))))
+            differing.push({ root, folder, target });
         }
       }
+      if (differing.length === 0) return [];
+      const older = yield* this.olderRevisionFolders(detail);
+      const stale: string[] = [];
+      for (const { root, folder, target } of differing)
+        if (yield* copyHasAny(target, older, folder)) stale.push(`${root}/${folder}`);
       return stale;
     });
   }
