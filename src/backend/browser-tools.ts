@@ -332,7 +332,7 @@ export const BROWSER_TOOL_DEFINITIONS = [
   browserTool({
     name: "request_vault_item",
     description:
-      'Ask for a login, card or contact missing from list_vault_items and wait. A chat card opens the Vault form with your fields. You never see the password, card number or security code. Result JSON: {"status":"saved","id","kind","name"}, {"status":"skipped","next"} when the user closed the form (do not reopen unless asked), or {"status":"expired"}. Only the owner or an admin can save. Not in a Slack, Discord or Telegram chat.',
+      'Ask for a login, card or contact missing from list_vault_items and wait. A chat card opens the Vault form with your fields. You never see the password, card number or security code. Result JSON: {"status":"saved","id","kind","name"}, {"status":"skipped","next"}, or {"status":"expired"}. Follow next. After Skip, do not reopen unless asked. Only the owner or an admin can save. Not in a Slack, Discord or Telegram chat.',
     shape: {
       kind: z.enum(UI_VAULT_REQUEST_KINDS),
       title: requiredString(UI_BLOCK_LIMITS.title).describe(
