@@ -559,6 +559,14 @@ When the balance or the usage store shows that the stop no longer applies, the c
 and Try again sends a message to the agent. The mobile app hides the system message; the agent's
 reply carries the refusal there.
 
+Two OpenBot tools use the Gmail REST API (`gmail.googleapis.com`) with the token of the Gmail MCP
+sign-in, on the host, so they also work on a joined server: `send_gmail_draft`
+([`gmail-drafts.ts`](../../src/backend/gmail-drafts.ts)) and `save_gmail_attachments`
+([`gmail-attachments.ts`](../../src/backend/gmail-attachments.ts)). `save_gmail_attachments` reads a
+thread (or, when no thread has the ID, a message) and saves its attachments in `email-files/` of the
+agent's workspace, up to 10 files and 50 MB, so the agent can read them as files. These calls are not MCP calls, so the meter does not count them. They do not work in an
+external chat. `bun run test:gmail-attachments` checks the download.
+
 A server that does not register OpenBot by itself needs a **sign-in app**: an OAuth app that the
 admin registers with the provider. The user enters its client ID in the "Sign-in app" section of the
 MCP server ([`McpSignInAppSection.tsx`](../../src/renderer/src/features/servers/McpSignInAppSection.tsx)).

@@ -1182,7 +1182,7 @@ function saveFiles(
   });
 }
 
-function writeWorkspaceFile(workspacePath: () => string, file: AgentEmailFile) {
+export function writeWorkspaceFile(workspacePath: () => string, file: AgentEmailFile) {
   return Effect.tryPromise(async () => {
     const folder = join(workspacePath(), EMAIL_FILES_FOLDER);
     await mkdir(folder, { recursive: true, mode: 0o700 });
