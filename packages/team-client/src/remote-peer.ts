@@ -766,6 +766,7 @@ export function createRemoteTeamPeer(
       if (!value && active) inactiveSince = now;
       if (value) inactiveSince = null;
       active = value;
+      files.setActive(value);
       const state = peer;
       if (!state) return;
       if (!active) {

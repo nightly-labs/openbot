@@ -110,7 +110,10 @@ function ThreadMenuTrigger(
           }}
         >
           <span class="agent-threads-switcher-icon" aria-hidden="true">
-            <ThreadTabIcon status={thread().status} />
+            <ThreadTabIcon
+              status={thread().status}
+              idle={() => (thread().kind === "archived" ? <Archive aria-hidden="true" /> : undefined)}
+            />
           </span>
           <ThreadTitle class="agent-threads-tab-title" title={thread().title} naming={thread().naming} />
           <ThreadStatusText status={thread().status} />

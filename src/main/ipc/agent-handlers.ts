@@ -38,6 +38,7 @@ import {
   parseGenerateAgentProfile,
   parseHostAnalyticsInput,
   parseLocalBrowserSecretResponse,
+  parseMeetModelRequest,
   parseReadMediaApprovalInput,
   parseRemoveNotificationExceptionInput,
   parseResetAgentSessionSetting,
@@ -85,6 +86,7 @@ import {
   AGENT_FAST_MODE_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
 import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_ROUTES } from "@openbot/contracts/team-protocol/agent-hidden-v1";
+import { AGENT_MEET_MODEL_CAPABILITY, MEET_MODEL_ROUTE } from "@openbot/contracts/team-protocol/agent-meet-model-v1";
 import {
   AGENT_MODEL_INPUTS_CAPABILITY,
   AGENT_MODEL_INPUTS_ROUTES,
@@ -256,6 +258,7 @@ import {
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-only-process-limit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
+import { meetActionSupported, meetCommand } from "@openbot/team-client/meet-transcript";
 import { retryOperationIds } from "@openbot/team-client/retry-operation-id";
 import { Effect } from "effect";
 import { duplicateAgentIntoLayout } from "../../backend/agent/duplication-gate";
@@ -286,6 +289,7 @@ import {
   decodeHiddenAgentsFromHost,
   decodeHostAnalyticsFromHost,
   decodeInstalledSkillsFromHost,
+  decodeMeetModelSettingsFromHost,
   decodeQueuedMessageReceipt,
   decodeQueueSnapshot,
   decodeRemoteAgentTask,
@@ -707,6 +711,19 @@ export function agentIpcHandlers({
                 ),
                 remoteServers.supportsCapability(serverId, WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY),
               );
+            }),
+          );
+        },
+      }),
+      meetModelSettings: scopedHandler(parseMeetModelRequest, {
+        local: (input) => runCauseEffect(service.meetModelSettings(input)),
+        remote: (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, AGENT_MEET_MODEL_CAPABILITY))
+            throw new Error(sourceText("status.agent.meetDisabled"));
+          return runCauseEffect(
+            remoteServers.request(serverId, MEET_MODEL_ROUTE, decodeMeetModelSettingsFromHost, {
+              method: "POST",
+              body: input,
             }),
           );
         },
@@ -1522,6 +1539,13 @@ export function agentIpcHandlers({
       sendMessage: scopedHandler(parseSendMessage, {
         local: (input) => runCauseEffect(service.sendMessage(input, host.conversationSender())),
         remote: (input, serverId) => {
+          if (remoteServers.supportsCapability(serverId, "agent-meet-v1") && meetCommand(input)) {
+            if (input.taskId) throw new Error(sourceText("status.agent.meetUnavailable"));
+            if (
+              !meetActionSupported(input.text, (capability) => remoteServers.supportsCapability(serverId, capability))
+            )
+              throw new Error(sourceText("status.agent.meetDisabled"));
+          }
           if (input.taskId) {
             const replyToMessageId = input.replyToMessageId;
             if (replyToMessageId)

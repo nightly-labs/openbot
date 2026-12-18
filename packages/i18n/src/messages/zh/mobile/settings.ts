@@ -93,6 +93,9 @@ export const messages = {
     "在语音对话和听写中，你对手机语音识别说的语言。“自动”会使用你打字所用键盘的语言，其次是手机设置中第一个受支持的语言。",
   "mobile.settings.dictation.serviceFooter": "在语音对话和听写中你说的语言。选择“自动”时，语音服务会自己识别语言。",
   "mobile.settings.dictation.automatic": "自动识别",
+  "mobile.settings.dictation.otherEngineInUse":
+    "当前使用 {model} 进行语音识别。它不使用语音输入语言。要用这种语言进行语音输入，请使用手机语音识别。",
+  "mobile.settings.dictation.usePhoneRecognizer": "使用手机语音识别",
   "mobile.settings.appearance.title": "显示外观",
   "mobile.settings.appearance.footer": "“跟随系统”使用你设备的外观设置。",
   "mobile.settings.appearance.saveFailed": "无法保存外观设置。请重试。",
@@ -175,6 +178,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "显示智能体的思考",
   "mobile.settings.appearance.showSubagents": "显示子智能体",
   "mobile.settings.appearance.showMemoryChanges": "显示已保存的记忆",
+  "mobile.settings.appearance.showAcpNotes": "显示 ACP 智能体的笔记",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "将 Gemini、Grok 和其他 ACP 智能体在步骤之间写的笔记显示为聊天消息。部分笔记包含智能体的思考。",
   "mobile.settings.appearance.fullVisuals": "完整显示可视化预览",
   "mobile.settings.appearance.fullVisualsFooter":
     "智能体的可视化内容在聊天中按完整高度显示。关闭时，较高的内容会被截断，轻点即可查看全部。",

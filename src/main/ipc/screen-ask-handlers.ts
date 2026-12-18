@@ -1,8 +1,8 @@
 import {
+  isGlobalShortcutKey,
   isScreenAskChat,
   isScreenAskDraft,
   isScreenAskReplies,
-  isScreenAskShortcut,
   isScreenAskWorkspace,
 } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
@@ -64,7 +64,7 @@ export function screenAskIpcHandlers({
       previewShortcut: authorizedHandler(
         fromSelection,
         (value) => {
-          if (value === null || isScreenAskShortcut(value)) return value;
+          if (value === null || isGlobalShortcutKey(value)) return value;
           throw new Error("Invalid screen selection shortcut.");
         },
         (_event, shortcut) => screenAsk.previewShortcut(shortcut),

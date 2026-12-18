@@ -23,6 +23,11 @@ export function isProgressBubbleItemId(id: string | undefined, provider: AgentPr
   return provider === "claude" || !TURN_ANSWER_ITEM_ID.test(id);
 }
 
+export function isAcpNoteItemId(id: string | undefined, provider: AgentProviderRef | undefined): boolean {
+  if (id === undefined || provider === undefined || provider === "claude") return false;
+  return ACP_TEXT_BEFORE_STEP_ITEM_ID.test(id) || TURN_ANSWER_ITEM_ID.test(id);
+}
+
 const CLAUDE_ASIDE_NOTE_PARTS = /^(.*):narration:(\d+):aside$/u;
 
 const CLAUDE_NOTE_PARTS = /^(.*):narration:(\d+)$/u;

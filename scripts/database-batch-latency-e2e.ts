@@ -1,5 +1,6 @@
 import { mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type { ConversationMessage } from "@openbot/contracts/ipc";
 import { isNumber } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
@@ -19,10 +20,13 @@ const OLD = Date.UTC(2026, 8, 1);
 const PRUNE_PAUSE_MS = 5;
 const PRUNE_REST_PER_WORK = 9;
 
-function flag(name: string, fallback: number): number {
+const RECENT_PAYLOAD = JSON.stringify({ text: "recent activity ".repeat(120) });
+
+function flag(name: string, fallback: number, minimum = 1): number {
   const raw = process.argv.find((argument) => argument.startsWith(`--${name}=`))?.slice(name.length + 3);
   const value = raw === undefined ? fallback : Number(raw);
-  if (!Number.isInteger(value) || value <= 0) throw new Error(`--${name} must be a positive whole number.`);
+  if (!Number.isInteger(value) || value < minimum)
+    throw new Error(`--${name} must be a whole number of at least ${minimum}.`);
   return value;
 }
 
@@ -52,12 +56,28 @@ function message(id: string, minute: number, text: string): ConversationMessage 
   };
 }
 
+function quickCheck(path: string): string {
+  const connection = new DatabaseSync(path);
+  try {
+    return String(connection.prepare("PRAGMA quick_check").get()?.quick_check);
+  } finally {
+    connection.close();
+  }
+}
+
 function count(database: OpenBotDatabase, sql: string): number {
   const value = database.connection.prepare(sql).get()?.n;
   return isNumber(value) ? value : 0;
 }
 
-async function seed(root: string, threads: number, updates: number, activities: number): Promise<void> {
+interface SeedShape {
+  threads: number;
+  updates: number;
+  activities: number;
+  recentActivities: number;
+}
+
+async function seed(root: string, { threads, updates, activities, recentActivities }: SeedShape): Promise<void> {
   const database = new OpenBotDatabase(root);
   const store = new AgentStore(root, join(OUT, "home"), database);
   await runCauseEffect(store.initialize());
@@ -67,6 +87,12 @@ async function seed(root: string, threads: number, updates: number, activities: 
        (activity_id, thread_id, turn_id, activity_type, payload_json, created_at, last_event_sequence)
      VALUES (?, ?, NULL, 'seed', '{}', ?, ?)`,
   );
+  const addRecentActivity = db.prepare(
+    `INSERT INTO projection_thread_activities
+       (activity_id, thread_id, turn_id, activity_type, payload_json, created_at, last_event_sequence)
+     VALUES (?, ?, NULL, 'recent', ?, ?, ?)`,
+  );
+  const recentIso = new Date().toISOString();
   const addThread = db.prepare(
     `INSERT INTO projection_threads (thread_id, agent_id, title, active_turn_id, created_at, updated_at, last_event_sequence)
      VALUES (?, ?, 'Seed', NULL, ?, ?, 0)`,
@@ -98,6 +124,14 @@ async function seed(root: string, threads: number, updates: number, activities: 
     db.exec("BEGIN");
     for (let activity = 0; activity < activities; activity += 1)
       addActivity.run(`${threadId}-activity-${activity}`, threadId, oldIso, SEED_ACTIVITY_SEQUENCE + activity);
+    for (let activity = 0; activity < recentActivities; activity += 1)
+      addRecentActivity.run(
+        `${threadId}-recent-${activity}`,
+        threadId,
+        RECENT_PAYLOAD,
+        recentIso,
+        SEED_ACTIVITY_SEQUENCE + activities + activity,
+      );
     db.exec("COMMIT");
   }
   database.close();
@@ -133,12 +167,13 @@ async function compact(database: OpenBotDatabase) {
 const threads = flag("threads", 200);
 const updates = flag("updates", 400);
 const activities = flag("activities", 2000);
+const recentActivities = flag("recent-activities", 0, 0);
 const root = join(OUT, "state");
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
 const seedStarted = performance.now();
-await seed(root, threads, updates, activities);
+await seed(root, { threads, updates, activities, recentActivities });
 const seedSeconds = (performance.now() - seedStarted) / 1000;
 const databaseBytes = statSync(join(root, "openbot.db")).size;
 
@@ -149,12 +184,18 @@ drainCommitDurations();
 
 const pruneBatchMs = await prune(database);
 const pruneCommitMs = drainCommitDurations();
+const steadyPruneBatchMs = await prune(database);
+const steadyPruneCommitMs = drainCommitDurations();
 const compaction = await compact(database);
 const compactionCommitMs = drainCommitDurations();
 
 const activitiesAfter = count(
   database,
   "SELECT COUNT(*) AS n FROM projection_thread_activities WHERE activity_type = 'seed'",
+);
+const recentActivitiesAfter = count(
+  database,
+  "SELECT COUNT(*) AS n FROM projection_thread_activities WHERE activity_type = 'recent'",
 );
 const largestThreadActivities = count(
   database,
@@ -163,25 +204,36 @@ const largestThreadActivities = count(
    )`,
 );
 const eventsAfter = count(database, "SELECT COUNT(*) AS n FROM orchestration_events");
-const integrity = database.connection.prepare("PRAGMA quick_check").get()?.quick_check;
+await database.messageSearchIndexed();
 database.close();
+const integrity = quickCheck(join(root, "openbot.db"));
 
 const failures: string[] = [];
-const expectedActivities = threads * Math.min(activities, KEPT_ACTIVITIES_PER_THREAD);
+const expectedActivities = threads * Math.min(activities, Math.max(0, KEPT_ACTIVITIES_PER_THREAD - recentActivities));
 if (activitiesAfter !== expectedActivities)
   failures.push(`Expected ${expectedActivities} activities after the prune, found ${activitiesAfter}.`);
 if (largestThreadActivities > KEPT_ACTIVITIES_PER_THREAD)
   failures.push(`A thread kept ${largestThreadActivities} activities.`);
+if (recentActivitiesAfter !== threads * recentActivities)
+  failures.push(`Expected ${threads * recentActivities} recent activities, found ${recentActivitiesAfter}.`);
 if (compaction.result.deleted === 0) failures.push("The compaction deleted no superseded updates.");
 if (eventsBefore - eventsAfter !== compaction.result.deleted)
   failures.push(`The event count fell by ${eventsBefore - eventsAfter}, not by ${compaction.result.deleted}.`);
 if (Object.keys(compaction.result.failedThreads).length > 0) failures.push("The compaction failed a thread.");
-if (integrity !== "ok") failures.push(`The integrity check returned ${String(integrity)}.`);
+if (integrity !== "ok") failures.push(`The integrity check returned ${integrity}.`);
 
 const report = {
   runtime: process.versions.bun ? `bun ${process.versions.bun}` : `node ${process.versions.node}`,
-  seed: { threads, updates, activities, seconds: Math.round(seedSeconds), databaseMb: Math.round(databaseBytes / 1e6) },
+  seed: {
+    threads,
+    updates,
+    activities,
+    recentActivities,
+    seconds: Math.round(seedSeconds),
+    databaseMb: Math.round(databaseBytes / 1e6),
+  },
   prune: { batchMs: stats(pruneBatchMs), commitMs: stats(pruneCommitMs) },
+  steadyPrune: { batchMs: stats(steadyPruneBatchMs), commitMs: stats(steadyPruneCommitMs) },
   compaction: {
     batchMs: stats(compaction.batchMs),
     commitMs: stats(compactionCommitMs),
@@ -191,6 +243,7 @@ const report = {
   eventsBefore,
   eventsAfter,
   activitiesAfter,
+  recentActivitiesAfter,
   failures,
 };
 writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);

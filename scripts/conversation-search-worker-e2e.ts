@@ -246,6 +246,7 @@ try {
     agentIds.push(agent.id);
   }
   while (!database.isMessageSearchReady()) database.backfillMessageSearchBatch();
+  await database.messageSearchIndexed();
 
   const main = mainThreadConversationSearch(database);
   const worker = await runCreate(database, workerPath);

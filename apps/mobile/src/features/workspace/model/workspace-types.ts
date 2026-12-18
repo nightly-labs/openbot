@@ -127,6 +127,8 @@ import type {
   McpTestResult,
   MediaApprovalCreditsSetting,
   MediaApprovalCreditsUpdate,
+  MeetModelRequest,
+  MeetModelSettings,
   MessagingOverview,
   MessagingWorkspaceInput,
   NotificationRules,
@@ -511,6 +513,7 @@ export interface MobileWorkspaceContextValue {
   servesServerSignalHome: (serverId: string) => boolean;
   loadServerSignalHome: (serverId: string) => Promise<HostSignalHomeSettings>;
   setServerSignalHome: (home: string | null, serverId: string) => Promise<HostSignalHomeSettings>;
+  meetModelSettings: (input: MeetModelRequest, serverId: string) => Promise<MeetModelSettings>;
   loadServerVoiceModel: (serverId: string) => Promise<HostVoiceModel>;
   changeServerVoiceModel: (change: HostVoiceModelChange, serverId: string) => Promise<HostVoiceModel>;
   canManageAgentMemoryLimit: (serverId: string) => boolean;
@@ -526,6 +529,9 @@ export interface MobileWorkspaceContextValue {
   loadGoogleAppsUsage: (serverId: string) => Promise<GoogleAppsUsage>;
   setGoogleAppsLimit: (update: GoogleAppsLimitUpdate, serverId: string) => Promise<GoogleAppsUsage>;
   canChooseCreditAsks: (serverId: string) => boolean;
+  canControlMeet: (serverId: string) => boolean;
+  canRetryMeet: (serverId: string) => boolean;
+  canManageMeetModel: (serverId: string) => boolean;
   canRetryTurn: (serverId: string) => boolean;
   canRetryTurnOnModel: (serverId: string) => boolean;
   loadCreditAsksMuted: (serverId: string) => Promise<CreditAsksMuted>;
@@ -1095,6 +1101,9 @@ type ServerCheckKey =
   | "canManageMediaApprovalCredits"
   | "canManageGoogleAppsUsage"
   | "canChooseCreditAsks"
+  | "canControlMeet"
+  | "canRetryMeet"
+  | "canManageMeetModel"
   | "canRetryTurn"
   | "canRetryTurnOnModel"
   | "canManageMemoryReview"

@@ -30,6 +30,7 @@ import {
   isClientAgentModelOption,
   isClientAgentSummary,
   isHiddenAgentsSnapshot,
+  isMeetModelId,
   isNotificationRules,
   isProviderAccountId,
   isProviderAccountPool,
@@ -43,7 +44,9 @@ import {
   isSharedTable,
   isSidebarLayoutSnapshot,
   isSidebarPinsSnapshot,
+  isVoiceModelId,
   MAX_PROVIDER_ACCOUNTS,
+  type MeetModelSettings,
   type NotificationRules,
   type ProviderApiKeyState,
   type ProviderCodeLoginStart,
@@ -52,6 +55,7 @@ import {
   type SharedTable,
   type SidebarLayoutSnapshot,
   type SidebarPinsSnapshot,
+  VOICE_MODEL_IDS,
 } from "@openbot/contracts/ipc";
 import { decodeRecord, guardedDecoder, guardedListDecoder } from "@openbot/contracts/ipc-decoding";
 import { isDynamicRecord, isHttpsUrl, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
@@ -246,6 +250,27 @@ export function decodeMemorySelection(value: unknown): AgentMemorySelectionState
 export function decodeOptionalMemorySelection(value: unknown): AgentMemorySelectionState | null {
   return value === null ? null : decodeMemorySelection(value);
 }
+
+export function decodeMeetModelSettingsFromMain(value: unknown): MeetModelSettings {
+  const { modelId, defaultModelId, available, serverModelName } = decodeRecord(value, "meeting speech models");
+  if (
+    !isMeetModelId(modelId) ||
+    !isMeetModelId(defaultModelId) ||
+    !Array.isArray(available) ||
+    available.length > VOICE_MODEL_IDS.length + 1 ||
+    !available.every(isMeetModelId) ||
+    new Set(available).size !== available.length ||
+    (serverModelName !== null &&
+      (typeof serverModelName !== "string" ||
+        serverModelName.length > 128 ||
+        !serverModelName.trim() ||
+        /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(serverModelName))) ||
+    available.filter((id) => !isVoiceModelId(id)).length !== (serverModelName === null ? 0 : 1)
+  )
+    throw new Error("Invalid meeting speech model response.");
+  return { modelId, defaultModelId, available, serverModelName };
+}
+
 export function decodeAgentSessionSettingsFromMain(value: unknown): AgentSessionSettings {
   if (!isAgentSessionSettings(value)) throw new Error("Invalid session settings response.");
   return value;

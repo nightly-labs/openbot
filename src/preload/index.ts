@@ -167,6 +167,7 @@ import {
   decodeHostAnalyticsFromMain,
   decodeHostDefaultProviderFromMain,
   decodeHostProviderAccountsFromMain,
+  decodeMeetModelSettingsFromMain,
   decodeMemories,
   decodeMemory,
   decodeMemorySelection,
@@ -423,10 +424,16 @@ import {
 import {
   decodeScreenAskReplies,
   decodeScreenAskSnapshot,
-  decodeScreenAskStatus,
   decodeScreenAskTarget,
   decodeScreenChat,
 } from "./screen-ask-decoding";
+import {
+  decodeGlobalShortcutStatus,
+  decodeSelectionChange,
+  decodeSelectionMeterActive,
+  decodeSelectionPopup,
+  decodeSelectionSpeech,
+} from "./shortcut-decoding";
 import {
   decodeAgentInstallation,
   decodeAgentPublicationPreview,
@@ -741,6 +748,7 @@ const agentGroup = bridgeGroup(IPC_ENDPOINTS.agent, {
   getUsage: decodeAccountUsageFromMain,
   listModels: decodeAgentModels,
   listAgents: decodeAgents,
+  meetModelSettings: decodeMeetModelSettingsFromMain,
   readAgentSessionSettings: decodeAgentSessionSettingsFromMain,
   setAgentSessionSetting: decodeAgentSessionSettingsFromMain,
   resetAgentSessionSetting: decodeAgentSessionSettingsFromMain,
@@ -989,9 +997,21 @@ const openbotApi: OpenBotDesktopApi = {
     setFrame: decodeVoid,
     shown: decodeBrowserDockShown,
   }),
+  selectionSpeech: bridgeGroup(IPC_ENDPOINTS.selectionSpeech, {
+    configure: decodeGlobalShortcutStatus,
+    popupReady: decodeVoid,
+    popup: decodeSelectionPopup,
+    popupAction: decodeVoid,
+    openSettings: decodeVoid,
+    controls: decodeSelectionChange,
+    publishLevel: decodeSelectionMeterActive,
+    speak: (value) => (value === null ? null : decodeSpeechAudio(value)),
+    reading: decodeSelectionSpeech,
+    finish: decodeVoid,
+  }),
   screenAsk: bridgeGroup(IPC_ENDPOINTS.screenAsk, {
-    configure: decodeScreenAskStatus,
-    previewShortcut: decodeScreenAskStatus,
+    configure: decodeGlobalShortcutStatus,
+    previewShortcut: decodeGlobalShortcutStatus,
     open: decodeVoid,
     takeSnapshot: decodeScreenAskSnapshot,
     ready: decodeVoid,

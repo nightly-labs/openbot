@@ -10,66 +10,15 @@ import {
 } from "./ipc-agent-dock";
 import type { ChatWindowTarget } from "./ipc-app-auth";
 import { integerInRange, isBoundedString, isIdentifier } from "./ipc-bounded-values";
+import { type GlobalShortcutKey, isGlobalShortcutKey } from "./ipc-global-shortcut";
 import { isBoolean, isDynamicRecord, isOneOf, isValueArray } from "./runtime-values";
 
 export const SCREEN_ASK_FILE = "screen-selection.png";
 export const SCREEN_ASK_MAX_PIXELS = 4096 * 2160;
-export const SCREEN_ASK_STATUS = ["on", "off", "taken", "unavailable"] as const;
-export type ScreenAskStatus = (typeof SCREEN_ASK_STATUS)[number];
-
-export interface ScreenAskShortcut {
-  readonly code: string;
-  readonly ctrl: boolean;
-  readonly alt: boolean;
-  readonly shift: boolean;
-  readonly meta: boolean;
-}
-
-const SCREEN_KEYS = new Map([
-  ["Space", "Space"],
-  ["Escape", "Escape"],
-  ["Tab", "Tab"],
-  ["ArrowUp", "Up"],
-  ["ArrowDown", "Down"],
-  ["ArrowLeft", "Left"],
-  ["ArrowRight", "Right"],
-  ["BracketLeft", "["],
-  ["BracketRight", "]"],
-  ["Backslash", "\\"],
-  ["Backquote", "`"],
-  ["Comma", ","],
-  ["Period", "."],
-  ["Semicolon", ";"],
-  ["Quote", "'"],
-  ["Slash", "/"],
-  ["Minus", "-"],
-  ["Equal", "="],
-]);
-
-export function screenAskKey(code: string): string | undefined {
-  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
-  if (/^Digit[0-9]$/.test(code)) return code.slice(5);
-  if (/^F(?:[1-9]|1\d|2[0-4])$/.test(code)) return code;
-  return SCREEN_KEYS.get(code);
-}
-
-export function isScreenAskShortcut(value: unknown): value is ScreenAskShortcut {
-  return (
-    isDynamicRecord(value) &&
-    isBoolean(value.ctrl) &&
-    isBoolean(value.alt) &&
-    isBoolean(value.shift) &&
-    isBoolean(value.meta) &&
-    typeof value.code === "string" &&
-    screenAskKey(value.code) !== undefined &&
-    (value.ctrl || value.alt || value.meta || value.code.startsWith("F"))
-  );
-}
-
 export interface ScreenAskWorkspace extends ChatWindowTarget {
   serverName: string;
   agents: (AgentDockAgent & { mainChat?: boolean })[];
-  shortcut: ScreenAskShortcut | null;
+  shortcut: GlobalShortcutKey | null;
 }
 
 export interface ScreenAskRect {
@@ -128,7 +77,7 @@ export function isScreenAskWorkspace(value: unknown): value is ScreenAskWorkspac
     isIdentifier(value.serverId) &&
     isBoundedString(value.serverName, AGENT_DOCK_LIMITS.displayLabel) &&
     isIdentifier(value.agentId) &&
-    (value.shortcut === null || isScreenAskShortcut(value.shortcut)) &&
+    (value.shortcut === null || isGlobalShortcutKey(value.shortcut)) &&
     isValueArray(value.agents) &&
     value.agents.length <= INPUT_LIMITS.hostAgents &&
     value.agents.every(

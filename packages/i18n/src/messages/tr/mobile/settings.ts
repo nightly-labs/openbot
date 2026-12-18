@@ -98,6 +98,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "Sesli konuşmada ve dikte ederken konuştuğun dil. Otomatik'te dili konuşma hizmeti kendisi bulur.",
   "mobile.settings.dictation.automatic": "Kendiliğinden",
+  "mobile.settings.dictation.otherEngineInUse":
+    "Konuşma tanıma için {model} kullanılıyor. Bu model dikte için dili kullanmaz. Bu dilde dikte etmek için telefonun tanıyıcısını kullan.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Telefonun tanıyıcısını kullan",
   "mobile.settings.appearance.title": "Görünüm ayarı",
   "mobile.settings.appearance.footer": "Sistem, cihazınızın görünümünü izler.",
   "mobile.settings.appearance.saveFailed": "Görünüm ayarı kaydedilemedi. Yeniden deneyin.",
@@ -185,6 +188,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "Ajanın düşünmesini göster",
   "mobile.settings.appearance.showSubagents": "Alt ajanları göster",
   "mobile.settings.appearance.showMemoryChanges": "Kaydedilen anıları göster",
+  "mobile.settings.appearance.showAcpNotes": "ACP ajanlarının notlarını göster",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Gemini, Grok ve diğer ACP ajanlarının adımlar arasında yazdığı notları sohbet mesajı olarak gösterir. Bazı notlar ajanın düşünmesini içerir.",
   "mobile.settings.appearance.fullVisuals": "Görsel önizlemeleri tam göster",
   "mobile.settings.appearance.fullVisualsFooter":
     "Bir ajanın görseli sohbette tam yüksekliğiyle görünür. Bu kapalıyken uzun bir görsel kesilir; tamamını görmek için ona dokunun.",

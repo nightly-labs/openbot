@@ -21,6 +21,8 @@ import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/antigravity-usage-e2e");
 const TOKEN_FILE = "antigravity-oauth-token";
+const UNIFIED_TOKEN_FILE = "antigravity-oauth-token-unified";
+const UNIFIED_SESSION_FILE = "antigravity-oauth-token-unified-session";
 const FIRST = "first@example.com";
 const SECOND = "second@example.com";
 const SIGNED_OUT = "signed-out@example.com";
@@ -180,7 +182,10 @@ const env = {
 if (process.argv[2] === "-p" || process.argv[2] === "usage") {
   const command = process.argv[2] === "usage";
   const home = process.env.HOME;
-  const link = path.join(home, ".gemini", "antigravity-cli", "${TOKEN_FILE}");
+  const cliDir = path.join(home, ".gemini", "antigravity-cli");
+  const unifiedAllowed = ["", "1", "true", "on"].includes((process.env.AGY_UNIFIED_LOGIN ?? "").trim().toLowerCase());
+  const unified = unifiedAllowed && fs.existsSync(path.join(cliDir, "${UNIFIED_SESSION_FILE}"));
+  const link = path.join(cliDir, unified ? "${UNIFIED_TOKEN_FILE}" : "${TOKEN_FILE}");
   let symlinked = false;
   let target = null;
   let email = null;
@@ -190,7 +195,7 @@ if (process.argv[2] === "-p" || process.argv[2] === "usage") {
     email = JSON.parse(fs.readFileSync(link, "utf8")).id_token_email;
   } catch {}
   const proxy = process.env.HTTPS_PROXY ?? null;
-  log({ event: "usage", argv: process.argv.slice(2), home, cwd: process.cwd(), symlinked, target, email, env, proxy });
+  log({ event: "usage", argv: process.argv.slice(2), home, cwd: process.cwd(), symlinked, target, email, env, proxy, unified });
   const answers = JSON.parse(fs.readFileSync(process.env.FAKE_AGY_ANSWERS, "utf8"));
   const answer = answers[email ?? ""];
   const logFile = process.argv[process.argv.indexOf("--log-file") + 1] ?? "";
@@ -268,6 +273,7 @@ interface LogEntry {
   email?: string | null;
   env?: FakeEnvironment;
   proxy?: string | null;
+  unified?: boolean;
 }
 
 interface UsageCase {
@@ -296,6 +302,9 @@ interface Report {
   unverified?: UsageCase & { logged: boolean };
   unverifiedOldCli?: UsageCase;
   signedOutCommand?: UsageCase;
+  unifiedOnly?: UsageCase;
+  unifiedOverLegacy?: UsageCase;
+  unifiedLoginOff?: UsageCase;
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-antigravity-usage-e2e-"));
@@ -355,6 +364,29 @@ async function signedInHome(name: string, email: string): Promise<{ home: string
   });
   await writeFile(token, text, { mode: 0o600 });
   return { home, token, text };
+}
+
+async function unifiedSignInHome(
+  name: string,
+  email: string,
+  legacyEmail: string | null,
+): Promise<{ home: string; token: string; legacy: string }> {
+  const home = legacyEmail ? (await signedInHome(name, legacyEmail)).home : join(root, name);
+  const appData = join(home, "antigravity-acp");
+  const token = join(appData, UNIFIED_TOKEN_FILE);
+  await mkdir(appData, { recursive: true });
+  await writeFile(
+    token,
+    JSON.stringify({
+      token: { access_token: "fake", token_type: "Bearer", refresh_token: "fake", expiry: "2099-01-01T00:00:00Z" },
+      auth_method: "consumer",
+      id_token_email: email,
+      unified: true,
+    }),
+    { mode: 0o600 },
+  );
+  await writeFile(join(appData, UNIFIED_SESSION_FILE), "", { mode: 0o600 });
+  return { home, token, legacy: join(appData, TOKEN_FILE) };
 }
 
 async function readUsage(
@@ -655,6 +687,34 @@ try {
   report.signedOutCommand = await readUsage(commandCli, "signed out, CLI 1.5.22", [null]);
   assertNoReading(report.signedOutCommand, 1);
   assert.equal(report.signedOutCommand.readings[0]?.failedReason, null, "a signed-out account is not a failed reading");
+
+  const unifiedOnly = await unifiedSignInHome("unified-only-gemini", FIRST, null);
+  process.env.GEMINI_HOME = unifiedOnly.home;
+  report.unifiedOnly = await readUsage(usageCli, "unified sign-in of CLI 1.5.30 and later", [null]);
+  const [unifiedRun] = report.unifiedOnly.usageRuns;
+  assert.equal(report.unifiedOnly.usageRuns.length, 1, "a unified sign-in runs the usage command");
+  assert.equal(unifiedRun?.unified, true, "the CLI reads its unified sign-in slot");
+  assert.equal(unifiedRun?.email, FIRST, "the command reads the account's unified token");
+  assert.equal(unifiedRun?.target, await realpath(unifiedOnly.token), "through a link to the unified token file");
+  assert.deepEqual(report.unifiedOnly.readings[0]?.rateLimits, gemini, "a unified sign-in shows the Gemini usage");
+
+  const unifiedOverLegacy = await unifiedSignInHome("unified-over-legacy-gemini", FIRST, SIGNED_OUT);
+  process.env.GEMINI_HOME = unifiedOverLegacy.home;
+  report.unifiedOverLegacy = await readUsage(usageCli, "unified sign-in next to an old sign-in", [null]);
+  assert.equal(report.unifiedOverLegacy.usageRuns[0]?.email, FIRST, "the session file selects the unified token");
+  assert.deepEqual(report.unifiedOverLegacy.readings[0]?.rateLimits, gemini, "the old sign-in is not read");
+
+  const unifiedOff = await unifiedSignInHome("unified-login-off-gemini", SECOND, FIRST);
+  process.env.GEMINI_HOME = unifiedOff.home;
+  report.unifiedLoginOff = await readUsage(usageCli, "unified sign-in turned off", [null], {
+    ...NO_PROVIDER_CREDENTIALS,
+    providerEnvironment: (provider): Readonly<Record<string, string>> =>
+      provider === "antigravity" ? { AGY_UNIFIED_LOGIN: "0" } : {},
+  });
+  const [offRun] = report.unifiedLoginOff.usageRuns;
+  assert.equal(offRun?.unified, false, "with AGY_UNIFIED_LOGIN=0 the CLI reads the old slot");
+  assert.equal(offRun?.email, FIRST, "the command reads the old token, as the agent does");
+  assert.equal(offRun?.target, await realpath(unifiedOff.legacy), "through a link to the old token file");
 
   report.passed = true;
 } finally {

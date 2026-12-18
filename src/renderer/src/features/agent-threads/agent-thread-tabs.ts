@@ -143,6 +143,18 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     writeTabs(agentId, { open: ids.includes(id) ? ids : [...ids, id], active: id });
   }
 
+  async function openArchived(agentId: string, id: string, selected: () => boolean): Promise<boolean> {
+    const entry = await tasks.findThread(agentId, (task) => task.id === id);
+    if (!scopeIsCurrent() || !selected()) return false;
+    if (!entry || hidden().has(id)) {
+      toast.error(currentText().t("conversation.threads.error.read"));
+      return false;
+    }
+    if (entry.closedAt) viewedArchives.set(entry.id, entry.closedAt);
+    open(agentId, id);
+    return true;
+  }
+
   function startNew(agentId: string): void {
     setDraft(agentId, true);
     writeTabs(agentId, { open: keptIds(agentId), active: DRAFT_THREAD_ID });
@@ -607,6 +619,7 @@ export function createAgentThreadTabs(options: AgentThreadTabsOptions) {
     mainThreadSelected,
     hidden,
     open,
+    openArchived,
     startNew,
     close,
     closeOthers,
