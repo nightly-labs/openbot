@@ -134,6 +134,7 @@ export const messages = {
     "{host} accede con il proprio browser, quindi questo URL si trova su {host}. Aggiungi questo URL esatto agli URL di reindirizzamento consentiti dell'app.",
   "mcp.panel.callbackUrlUnavailable": "Nessun URL di callback è disponibile.",
   "mcp.panel.copyCallbackUrl": "Copia l’URL di callback",
+  "mcp.panel.callbackLocalhost": "Usa localhost invece di 127.0.0.1",
   "mcp.panel.clientId": "Client ID",
   "mcp.panel.clientSecret": "Client secret",
   "mcp.panel.clientSecretDescription": "Facoltativo. Solo per un’app che ha un secret.",

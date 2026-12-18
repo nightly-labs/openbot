@@ -139,6 +139,7 @@ export const messages = {
     "يسجّل {host} الدخول بمتصفحه الخاص، لذا يوجد هذا URL على {host}. أضف هذا URL بالضبط إلى عناوين URL المسموح بإعادة التوجيه إليها في التطبيق.",
   "mcp.panel.callbackUrlUnavailable": "لا يتوفر URL لرد الاتصال.",
   "mcp.panel.copyCallbackUrl": "نسخ URL رد الاتصال",
+  "mcp.panel.callbackLocalhost": "استخدام localhost بدلاً من 127.0.0.1",
   "mcp.panel.clientId": "Client ID",
   "mcp.panel.clientSecret": "Client secret",
   "mcp.panel.clientSecretDescription": "اختياري. فقط للتطبيق الذي له سر.",

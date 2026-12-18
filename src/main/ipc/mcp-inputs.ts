@@ -1,17 +1,19 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type {
-  CancelMcpSignInInput,
-  CompleteMcpSignInRelayInput,
-  McpKeyValue,
-  McpServerConfig,
-  McpSignInAppInput,
-  RemoveMcpServerInput,
-  SaveMcpServerInput,
-  SaveMcpSignInAppInput,
-  SetMcpServerEnabledInput,
-  TestMcpServerInput,
+import {
+  type CancelMcpSignInInput,
+  type CompleteMcpSignInRelayInput,
+  MCP_REDIRECT_HOSTS,
+  type McpKeyValue,
+  type McpRedirectHost,
+  type McpServerConfig,
+  type McpSignInAppInput,
+  type RemoveMcpServerInput,
+  type SaveMcpServerInput,
+  type SaveMcpSignInAppInput,
+  type SetMcpServerEnabledInput,
+  type TestMcpServerInput,
 } from "@openbot/contracts/ipc";
-import { isBoolean, isString } from "@openbot/contracts/runtime-values";
+import { isBoolean, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { isObject, requireString } from "./validation";
 
 export function parseSaveMcpServer(value: unknown): SaveMcpServerInput {
@@ -57,7 +59,13 @@ export function parseSaveMcpSignInApp(value: unknown): SaveMcpSignInAppInput {
         ? null
         : boundedText(value.clientSecret, "Client secret", INPUT_LIMITS.mcpClientSecret),
     scope: boundedText(value.scope, "Scope", INPUT_LIMITS.mcpScope),
+    ...(value.redirectHost === undefined ? {} : { redirectHost: parseRedirectHost(value.redirectHost) }),
   };
+}
+
+function parseRedirectHost(value: unknown): McpRedirectHost {
+  if (!isOneOf(MCP_REDIRECT_HOSTS, value)) throw new Error("The callback address host is not valid.");
+  return value;
 }
 
 export function parseSetMcpServerEnabled(value: unknown): SetMcpServerEnabledInput {

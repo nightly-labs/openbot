@@ -129,6 +129,7 @@ export const messages = {
     "{host} logt in met een eigen browser, dus deze URL staat op {host}. Voeg precies deze URL toe aan de toegestane redirect-URL’s van de app.",
   "mcp.panel.callbackUrlUnavailable": "Er is geen callback-URL beschikbaar.",
   "mcp.panel.copyCallbackUrl": "Callback-URL kopiëren",
+  "mcp.panel.callbackLocalhost": "localhost gebruiken in plaats van 127.0.0.1",
   "mcp.panel.clientId": "Client-ID",
   "mcp.panel.clientSecret": "Clientgeheim",
   "mcp.panel.clientSecretDescription": "Optioneel. Alleen voor een app met een geheim.",

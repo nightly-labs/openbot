@@ -613,8 +613,10 @@ export class McpGateway {
   signInApp(input: McpSignInAppInput): McpSignInAppState {
     const config = this.#httpRow(input.mcpServerId);
     const oauth = this.#oauth;
+    const redirectHost = oauth && config ? oauth.signInAppRedirectHost(config.url) : null;
     return {
       redirectUrl: oauth && config ? oauth.signInAppRedirectUrl(config.url) : (oauth?.redirectUrl ?? null),
+      ...(redirectHost ? { redirectHost } : {}),
       app: config && oauth ? oauth.signInApp(config.url) : null,
     };
   }
@@ -630,7 +632,12 @@ export class McpGateway {
       });
     const proxied = this.#proxied(config);
     const dropped = yield* oauth
-      .saveSignInApp(config.url, { clientId: input.clientId, clientSecret: input.clientSecret, scope: input.scope })
+      .saveSignInApp(config.url, {
+        clientId: input.clientId,
+        clientSecret: input.clientSecret,
+        scope: input.scope,
+        redirectHost: input.redirectHost,
+      })
       .pipe(toMcpGatewayFailed);
     if (dropped || this.#proxied(config) !== proxied) yield* this.#hooks.refreshAllAgentRuntimes("now");
     return this.signInApp(input);

@@ -139,6 +139,7 @@ export const messages = {
     "{host} loguje się we własnej przeglądarce, więc ten adres URL jest na {host}. Dodaj dokładnie ten adres URL do dozwolonych adresów przekierowania aplikacji.",
   "mcp.panel.callbackUrlUnavailable": "Brak dostępnego adresu URL wywołania zwrotnego.",
   "mcp.panel.copyCallbackUrl": "Kopiuj adres URL wywołania zwrotnego",
+  "mcp.panel.callbackLocalhost": "Użyj localhost zamiast 127.0.0.1",
   "mcp.panel.clientId": "Identyfikator klienta",
   "mcp.panel.clientSecret": "Sekret klienta",
   "mcp.panel.clientSecretDescription": "Opcjonalnie. Tylko dla aplikacji, która ma sekret.",

@@ -133,6 +133,7 @@ export const messages = {
     "{host} inicia sesión con su propio navegador, así que esta URL está en {host}. Añade exactamente esta URL a las URL de redirección permitidas de la app.",
   "mcp.panel.callbackUrlUnavailable": "No hay ninguna URL de retorno disponible.",
   "mcp.panel.copyCallbackUrl": "Copiar URL de retorno",
+  "mcp.panel.callbackLocalhost": "Usar localhost en lugar de 127.0.0.1",
   "mcp.panel.clientId": "ID de cliente",
   "mcp.panel.clientSecret": "Secreto de cliente",
   "mcp.panel.clientSecretDescription": "Opcional. Solo para una app que tiene un secreto.",

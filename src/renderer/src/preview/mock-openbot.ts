@@ -18,6 +18,7 @@ import type {
   CreateAgentInput,
   HiddenAgentsSnapshot,
   ListArchivedAgentTasksInput,
+  McpRedirectHost,
   McpSignInApp,
   McpSignInAppState,
   ServerNotificationLevel,
@@ -840,10 +841,15 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         needsSignIn: mcpLost.has(server.id),
       }));
   let mcpSignInApps: Record<string, McpSignInApp> = {};
-  const mcpSignInAppState = (mcpServerId: string): McpSignInAppState => ({
-    redirectUrl: "http://127.0.0.1:28417/mcp-auth",
-    app: mcpSignInApps[mcpServerId] ?? null,
-  });
+  let mcpRedirectHosts: Record<string, McpRedirectHost> = {};
+  const mcpSignInAppState = (mcpServerId: string): McpSignInAppState => {
+    const redirectHost = mcpRedirectHosts[mcpServerId] ?? "127.0.0.1";
+    return {
+      redirectUrl: `http://${redirectHost}:28417/mcp-auth`,
+      redirectHost,
+      app: mcpSignInApps[mcpServerId] ?? null,
+    };
+  };
   let sidebarPins: SidebarPinsSnapshot = { items: [], folderItems: [], updatedAt: null };
   let sidebarLayout: SidebarLayoutSnapshot = clone(
     options.sidebarLayout ?? {
@@ -3065,16 +3071,19 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       listMcpSignIns: async () => mcpSignInStates(),
       mcpSignInApp: async ({ mcpServerId }) => mcpSignInAppState(mcpServerId),
-      saveMcpSignInApp: async ({ mcpServerId, clientId, clientSecret, scope }) => {
+      saveMcpSignInApp: async ({ mcpServerId, clientId, clientSecret, scope, redirectHost }) => {
         const secretSaved =
           clientSecret === null ? (mcpSignInApps[mcpServerId]?.secretSaved ?? false) : clientSecret !== "";
         mcpSignInApps = { ...mcpSignInApps, [mcpServerId]: { clientId, secretSaved, scope } };
+        if (redirectHost) mcpRedirectHosts = { ...mcpRedirectHosts, [mcpServerId]: redirectHost };
         forgetMcpSignIn(mcpServerId);
         return mcpSignInAppState(mcpServerId);
       },
       removeMcpSignInApp: async ({ mcpServerId }) => {
         const { [mcpServerId]: _removed, ...rest } = mcpSignInApps;
+        const { [mcpServerId]: _host, ...hosts } = mcpRedirectHosts;
         mcpSignInApps = rest;
+        mcpRedirectHosts = hosts;
         forgetMcpSignIn(mcpServerId);
         return mcpSignInAppState(mcpServerId);
       },

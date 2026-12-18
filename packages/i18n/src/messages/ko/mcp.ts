@@ -125,6 +125,7 @@ export const messages = {
     "{host}는 자체 브라우저로 로그인하므로 이 URL은 {host}에 있어요. 이 URL을 그대로 앱의 허용된 리디렉션 URL에 추가하세요.",
   "mcp.panel.callbackUrlUnavailable": "사용할 수 있는 콜백 URL이 없어요.",
   "mcp.panel.copyCallbackUrl": "콜백 URL 복사",
+  "mcp.panel.callbackLocalhost": "127.0.0.1 대신 localhost 사용",
   "mcp.panel.clientId": "클라이언트 ID",
   "mcp.panel.clientSecret": "클라이언트 시크릿",
   "mcp.panel.clientSecretDescription": "선택 사항이에요. 시크릿이 있는 앱에만 필요해요.",

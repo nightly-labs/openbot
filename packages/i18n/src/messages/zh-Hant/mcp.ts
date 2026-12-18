@@ -121,6 +121,7 @@ export const messages = {
     "{host} 使用自己的瀏覽器登入，所以此 URL 位於{host}上。請將此 URL 原樣新增到應用允許的重定向 URL 中。",
   "mcp.panel.callbackUrlUnavailable": "沒有可用的回呼網址。",
   "mcp.panel.copyCallbackUrl": "複製回呼網址",
+  "mcp.panel.callbackLocalhost": "使用 localhost 代替 127.0.0.1",
   "mcp.panel.clientId": "用戶端編號",
   "mcp.panel.clientSecret": "用戶端金鑰",
   "mcp.panel.clientSecretDescription": "可選。僅適用於帶有金鑰的應用。",

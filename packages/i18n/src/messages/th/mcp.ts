@@ -114,6 +114,7 @@ export const messages = {
     "{host} ลงชื่อเข้าใช้ด้วยเบราว์เซอร์ของตัวเอง URL นี้จึงอยู่บน {host} เพิ่ม URL นี้ตามที่แสดงทุกตัวอักษรลงใน URL เปลี่ยนเส้นทางที่อนุญาตของแอป",
   "mcp.panel.callbackUrlUnavailable": "ไม่มี URL สำหรับเรียกกลับ",
   "mcp.panel.copyCallbackUrl": "คัดลอก URL สำหรับเรียกกลับ",
+  "mcp.panel.callbackLocalhost": "ใช้ localhost แทน 127.0.0.1",
   "mcp.panel.clientId": "รหัสไคลเอนต์",
   "mcp.panel.clientSecret": "ข้อมูลลับของไคลเอนต์",
   "mcp.panel.clientSecretDescription": "ไม่บังคับ ใช้เฉพาะแอปที่มีข้อมูลลับ",
