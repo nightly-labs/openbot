@@ -59,6 +59,8 @@ serveFakeAcpAgent(
     "session/new": (request, peer) => {
       sessions += 1;
       const sessionId = `agy-${process.pid}-${sessions}`;
+      if (process.env.FAKE_REPORT_HOOKS)
+        logEntry({ event: "hook", sessionId, text: process.argv.find((arg) => arg.startsWith("--add-dir=")) ?? "" });
       sessionCwds.set(sessionId, request.params.cwd ?? "");
       peer.reply(request, { sessionId, models: MODELS });
     },
@@ -87,6 +89,24 @@ serveFakeAcpAgent(
         open.delete(sessionId);
         answer(peer, previous);
         peer.update(sessionId, { sessionUpdate: "user_message_chunk", content: { type: "text", text } });
+        if (text.endsWith("report both")) {
+          open.set(sessionId, request);
+          peer.say(sessionId, "Both commands are running.");
+          peer.update(sessionId, { sessionUpdate: "usage_update", used: 100, size: 1000 });
+          peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "tool-2", status: "completed" });
+          return;
+        }
+        if (text.endsWith("report command")) {
+          peer.say(sessionId, "Still ");
+          peer.say(sessionId, "running.");
+          peer.update(sessionId, { sessionUpdate: "usage_update", used: 110, size: 1000 });
+          void afterRelease(process.env.FAKE_COMMAND_RELEASE).then(() => {
+            peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "tool-1", status: "completed" });
+            peer.say(sessionId, "Done.");
+            answer(peer, request);
+          });
+          return;
+        }
         if (explaining.delete(sessionId)) {
           void afterRelease(process.env.FAKE_AFTER_STEER_RELEASE).then(() => {
             peer.update(sessionId, {
@@ -230,7 +250,7 @@ serveFakeAcpAgent(
         });
         return;
       }
-      if (text !== "work") {
+      if (text !== "work" && text !== "parallel work") {
         peer.say(sessionId, "ok");
         answer(peer, request);
         return;
@@ -243,6 +263,14 @@ serveFakeAcpAgent(
         kind: "execute",
         status: "in_progress",
       });
+      if (text === "parallel work")
+        peer.update(sessionId, {
+          sessionUpdate: "tool_call",
+          toolCallId: "tool-2",
+          title: "sleep 12",
+          kind: "execute",
+          status: "in_progress",
+        });
     },
   },
   {

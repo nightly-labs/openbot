@@ -412,6 +412,38 @@ export function steerNote(sender: "user" | "teammate"): string {
   ].join("\n");
 }
 
+export const BASH_STEER_NOTE = [
+  STEER_NOTE_START,
+  "Answer the next message now and apply it to the work in progress. If Bash moved to the background, the same command is still running. Do not start it again or poll its output file. If only that command remains, end your turn after you reply. Its completion notice will wake you. Then read its output and finish the work.",
+  "</openbot_steer>",
+].join("\n");
+
+export function codexCommandSteerNote(foreground: string[], candidates: string[]): string {
+  const targets: string[] = [];
+  if (foreground.length === 1) targets.push(`Terminal session ${foreground[0]} is the original command.`);
+  if (foreground.length > 1) targets.push(`The original commands have session_ids:[${foreground.join(",")}].`);
+  if (candidates.length)
+    targets.push(
+      `From [${candidates.join(",")}], include only the IDs from the interrupted write_stdin calls. Leave unrelated jobs alone.`,
+    );
+  if (candidates.length || foreground.length > 1) targets.push("Wait for the selected session_ids together.");
+  else targets.push(`Use session_id:${foreground[0]}.`);
+  return [
+    STEER_NOTE_START,
+    `OpenBot interrupted only the wait. Do not repeat commands or terminal input. ${targets.join(" ")} Answer now, then resume with openbot.wait_for_command via openbot.tool_call.`,
+    "</openbot_steer>",
+  ].join("\n");
+}
+
+export function geminiCommandSteerNote(count: number): string {
+  const subject = count === 1 ? "A command was" : `${count} commands were`;
+  return [
+    STEER_NOTE_START,
+    `${subject} still running when this message arrived. Answer now. Results arrive automatically. Do not poll, restart or use manage_task to check progress.`,
+    "</openbot_steer>",
+  ].join("\n");
+}
+
 const BACKGROUND_WAKE_START = "<openbot_background_wake>";
 
 export const BACKGROUND_WAKE_NOTE = [
@@ -601,7 +633,12 @@ export function developerInstructionParts(
           ]
         : []),
     ]),
-    `Check a build, deploy, or other job of up to ~15 minutes in this turn at growing intervals; ${longJobStart(platform)}. For longer waits, open one with openbot.await_event, say what you wait for, and end your turn. For a repeated or timed request, such as every morning or remind me, create a routine with openbot.create_routine, or openbot.create_webhook_routine for events from another system; when you are not sure, or a handoff repeats, offer one in one sentence. Schedule only in OpenBot, never with provider scheduling such as Claude routines, /schedule, /loop, cron tools, or cloud agents: the user cannot see or stop that work. When an OpenBot routine tool fails, report it; do not schedule another way. When the user corrects a fact that one of your routines uses, such as a path, update that routine with openbot.update_routine and say so: its runs miss older chat. Give times in the user's timezone.`,
+    agent.provider === "codex"
+      ? `In exec, if a long job returns a session_id, await tools.write_stdin({session_id,yield_time_ms:2e9}) in the same cell. Without exec pair N commands with openbot.wait_for_command({new_commands:N}) via openbot.tool_call. Never repeat input or commands. Across turns, ${longJobStart(platform)}.`
+      : agent.provider === "antigravity"
+        ? `For jobs up to ~15 minutes use run_command with WaitMsBeforeAsync 1000 and IsDaemon false. A background command reports its result automatically. Do not poll it. To outlive a turn, ${longJobStart(platform)}.`
+        : `Check jobs up to ~15 minutes in this turn at growing intervals. ${longJobStart(platform)}.`,
+    "For longer waits, use openbot.await_event, say what you await and end your turn. Schedule reminders and repeats with openbot.create_routine or external events with openbot.create_webhook_routine. If unsure or a handoff repeats, offer one in one sentence. Schedule only in OpenBot. Users cannot see or stop provider schedules, /schedule, /loop, cron or cloud agents. Report scheduling failures without switching methods. If a correction affects a routine, use openbot.update_routine and say so. Runs lack older chat. Use the user's timezone.",
     ...(agent.provider === "claude"
       ? [
           `When a background-job wake has nothing new for the user, such as one check that ended and the next that started, call openbot.${ROUTINE_NO_UPDATE_TOOL}, not a text answer; a result they wait for is a report.`,

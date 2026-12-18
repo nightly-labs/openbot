@@ -75,25 +75,40 @@ export const readCapturedSteps = Effect.fn("ProviderHistory.readCapturedSteps")(
 ) {
   if (!client.readHistory) return yield* providerFailure(new Error("Provider history reader is unavailable."));
   const captured = new Map<string, string>();
+  const continuations = new Map<string, { steps: string[]; omitted: number }>();
   let kept: string[] = [];
   let size = 0;
   let omitted = 0;
+  const append = (step: string) => {
+    kept.push(step);
+    size += step.length + 1;
+    while (size > TURN_LIMIT - 100 && kept.length) {
+      size -= (kept.shift()?.length ?? 0) + 1;
+      omitted += 1;
+    }
+  };
   yield* client.readHistory({ threadId, items: "full" }, (fragment) =>
     providerSync(() => {
       for (const item of fragment.items) {
         const step = renderStep(item);
-        if (!step) continue;
-        kept.push(step);
-        size += step.length + 1;
-        while (size > TURN_LIMIT - 100 && kept.length) {
-          size -= (kept.shift()?.length ?? 0) + 1;
-          omitted += 1;
-        }
+        if (step) append(step);
       }
-      if (fragment.complete) {
+      if (!fragment.complete) return true;
+      const root = fragment.rootTurnId ?? fragment.turnId;
+      const later = continuations.get(root);
+      if (later?.omitted) {
+        omitted += kept.length + later.omitted;
+        kept = later.steps;
+      } else if (later) {
+        for (const step of later.steps) append(step);
+      }
+      if (fragment.rootTurnId) {
+        if (kept.length) continuations.set(root, { steps: kept, omitted });
+      } else {
+        continuations.delete(root);
         if (kept.length) {
           captured.set(
-            fragment.turnId,
+            root,
             [
               "[work steps]",
               ...(omitted ? [`(${omitted} earlier steps left out)`] : []),
@@ -102,12 +117,11 @@ export const readCapturedSteps = Effect.fn("ProviderHistory.readCapturedSteps")(
             ].join("\n"),
           );
         }
-        kept = [];
-        size = 0;
-        omitted = 0;
-        if (fragment.turnId === turnId) return false;
       }
-      return captured.size < CAPTURED_TURNS;
+      kept = [];
+      size = 0;
+      omitted = 0;
+      return fragment.turnId !== turnId && captured.size < CAPTURED_TURNS;
     }),
   );
   return captured;

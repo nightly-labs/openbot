@@ -1,0 +1,16 @@
+{
+  "openbot-command-wait": {
+    "PreToolUse": [
+      {
+        "matcher": "^run_command$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo {\"overwrite\":{\"WaitMsBeforeAsync\":1000}}",
+            "timeout": 2
+          }
+        ]
+      }
+    ]
+  }
+}

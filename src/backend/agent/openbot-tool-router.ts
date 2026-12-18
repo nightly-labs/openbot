@@ -118,7 +118,7 @@ import { createOpenBotLogger, maskIdentifiers, redactText, registerSecretValue, 
 import { Duration, Effect, Fiber, Option, Result } from "effect";
 import { z } from "zod";
 import { type AgentApiKeys, apiKeyFailureLog, type SavedApiKey } from "../agent-api-keys";
-import type { AgentClient, AgentProvider } from "../agent-client";
+import type { AgentClient, AgentProvider, CommandWaitResult } from "../agent-client";
 import type { AgentTables } from "../agent-data/agent-tables";
 import type { AgentStore } from "../agent-store";
 import type { AgentTasks } from "../agent-tasks/agent-tasks";
@@ -367,6 +367,7 @@ import {
   ANTIGRAVITY_DEFERRED_MCP_NOTE,
   browserToolsPrimer,
   CODEX_DEFERRED_MCP_NOTE,
+  commandWaitInput,
   DEFERRED_MCP_NOTE,
   deferredCall,
   deferredCallArgumentsError,
@@ -446,6 +447,22 @@ const PIN_REFUSALS: Record<AgentPinRefusal, string> = {
   "not-pinnable-chat": "This chat keeps no pins. Pins are only in your own chat and its side threads.",
 };
 const FEEDBACK_URL_LIMIT = 8000;
+const COMMAND_OUTPUT_LIMIT = 32_000;
+
+function commandResults(results: readonly CommandWaitResult[], multiple: boolean, redact: (text: string) => string) {
+  const limit = Math.floor(COMMAND_OUTPUT_LIMIT / results.length);
+  const entries = results.map(({ sessionId, result }) => {
+    const id = multiple ? { session_id: Number(sessionId) } : {};
+    if (!result) return { ...id, status: "check_output" };
+    const call = multiple ? { call_id: redactText(redact(result.itemId)) } : {};
+    const text = redactText(redact(result.output));
+    const truncated = text.length > limit;
+    const side = Math.floor((limit - 3) / 2);
+    const output = truncated ? `${text.slice(0, side)}\n…\n${text.slice(-side)}` : text;
+    return { ...id, ...call, status: "completed", exitCode: result.exitCode, output, truncated };
+  });
+  return openBotToolResult(multiple ? { status: "completed", results: entries } : entries[0]);
+}
 
 export type FeedbackSendResult =
   | { readonly status: "closed" }
@@ -1041,6 +1058,33 @@ export class OpenBotToolRouter {
                 return;
               }
               params = resolved;
+            }
+            if (params.tool === "wait_for_command" && params.namespace === "openbot" && client.waitForCommands) {
+              const input = commandWaitInput.safeParse(params.arguments);
+              if (!input.success) {
+                client.respond(request.id, openBotToolFailure(invalid()));
+                return;
+              }
+              const target =
+                "new_commands" in input.data
+                  ? { newCommands: input.data.new_commands }
+                  : {
+                      sessionIds:
+                        "session_ids" in input.data
+                          ? [...new Set(input.data.session_ids)].map(String)
+                          : [String(input.data.session_id)],
+                    };
+              const result = yield* client
+                .waitForCommands(request.params.threadId, request.params.turnId, target)
+                .pipe(Effect.raceFirst(requestAborted(request.signal)));
+              if (!client.running || request.signal?.aborted) return;
+              if (typeof result === "string") client.respond(request.id, openBotToolResult({ status: result }));
+              else
+                client.respond(
+                  request.id,
+                  commandResults(result, !("session_id" in input.data), (text) => this.#hooks.redactMcp(text)),
+                );
+              return;
             }
           }
           if (params.namespace === "openbot" && (params.tool === "history_search" || params.tool === "history_read")) {
