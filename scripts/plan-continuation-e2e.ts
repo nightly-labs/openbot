@@ -19,6 +19,7 @@ import { userErrorMessage } from "@openbot/user-errors";
 import { Effect } from "effect";
 import { THREAD_TITLE_MARKER } from "../src/backend/agent/thread-title";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
+import type { VaultItems } from "../src/backend/vault-items";
 import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/plan-continuation-e2e");
@@ -47,6 +48,8 @@ const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
+const { VaultService } = await import("../src/main/vault-service");
+const { VaultStore } = await import("../src/main/vault-store");
 
 type StepStatus = "pending" | "inProgress" | "completed";
 
@@ -64,7 +67,7 @@ interface FakeTurn {
   later?: string;
   commands?: string[];
   screenshots?: string[];
-  calls?: { tool: string; arguments: Record<string, string | string[] | boolean> }[];
+  calls?: { namespace?: string; tool: string; arguments: Record<string, string | string[] | boolean> }[];
 }
 
 const plan = (...turns: FakeTurn[]) =>
@@ -146,7 +149,7 @@ const callNext = (turn) => {
   }
   const id = "tool-" + turn.turnId + "-" + turn.calls.length;
   waiting.set(id, turn);
-  write({ id, method: "item/tool/call", params: { threadId: turn.threadId, turnId: turn.turnId, callId: "call-" + id, namespace: "openbot", tool: call.tool, arguments: call.arguments } });
+  write({ id, method: "item/tool/call", params: { threadId: turn.threadId, turnId: turn.turnId, callId: "call-" + id, namespace: call.namespace || "openbot", tool: call.tool, arguments: call.arguments } });
 };
 const answer = (message) => {
   const params = message.params || {};
@@ -313,10 +316,10 @@ async function check(name: string, run: () => Promise<unknown>) {
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
 
-function openService() {
-  const database = new OpenBotDatabase(userData);
-  const store = new AgentStore(userData, home, database);
-  const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
+function openService(dataPath = userData, vaultItems: VaultItems | null = null) {
+  const database = new OpenBotDatabase(dataPath);
+  const store = new AgentStore(dataPath, home, database);
+  const mailbox = new MailboxStore(dataPath, store.sharedRoot, store.database);
   const service = new AgentService({
     store,
     mailbox,
@@ -324,6 +327,7 @@ function openService() {
     preferredProvider: "codex",
     offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
     finishCheck: true,
+    vaultItems,
     agentApiKeys: new AgentApiKeys(join(root, "agent-api-keys")),
   });
   const events: AgentEvent[] = [];
@@ -3316,6 +3320,70 @@ try {
     );
     assert.equal(errorsFor(agent.id, since).length, 0, "No error shows.");
     return { turns: 1 };
+  });
+
+  await check("a skipped Vault form stays dismissed across checks of the same request", async () => {
+    await runCauseEffect(current.service.stop());
+    current.database.close();
+    const vault = new VaultService({
+      store: new VaultStore(join(root, "vault.json"), {
+        encrypt: (value) => Buffer.from(value).reverse(),
+        decrypt: (value) => Buffer.from(value).reverse().toString(),
+      }),
+      canPersist: () => true,
+    });
+    await runCauseEffect(vault.load());
+    current = openService(join(root, "vault-user-data"), vault.items);
+    await runCauseEffect(current.service.initialize());
+    const agent = await createAgent("SkipCard");
+    const checks = loggedChecks().length;
+    const id = await send(
+      agent.id,
+      `Show the card form and check the fare. ${verdicts({ verdict: "continue", missing: "Check the fare." })} ${plan(
+        {
+          steps: [],
+          calls: [
+            {
+              namespace: "openbot_browser",
+              tool: "request_vault_item",
+              arguments: { kind: "card", title: "Flight card" },
+            },
+          ],
+          commands: ["list fares"],
+          answer: "The form closed without saving.",
+        },
+        { steps: [], commands: ["check fare"], answer: "The fare is $50." },
+      )}`,
+    );
+    const prompt = await waitFor("the Vault card form", () =>
+      current.service.pendingPrompts().find((pending) => pending.agentId === agent.id),
+    );
+    const answers = Object.fromEntries(prompt.questions.map((question) => [question.id, []]));
+    await runCauseEffect(current.service.respondToPrompt({ requestId: prompt.requestId, answers }));
+    assert.equal(await settled(id), "completed");
+    const toolResults = completeLines(readFileSync(fakeLog, "utf8"))
+      .filter(Boolean)
+      .map((line): { method: string; result?: { contentItems: { text: string }[] } } => JSON.parse(line))
+      .filter((entry) => entry.method === "toolResult");
+    const result = JSON.parse(toolResults.at(-1)?.result?.contentItems[0]?.text ?? "{}");
+    assert.equal(result.status, "skipped");
+    assert.match(result.next, /Do not call request_vault_item for this item again unless the user asks/);
+    const ran = loggedChecks().slice(checks);
+    assert.equal(ran.length, 2);
+    for (const entry of ran) {
+      assert.ok(entry.text.includes('<skipped-forms>\n- Vault card form "Flight card"\n</skipped-forms>'));
+      assert.ok(entry.text.includes("Do not tell the agent to show it again"));
+      assert.ok(!entry.text.includes("<completed-forms>"));
+    }
+    const next = await send(
+      agent.id,
+      `Check the flight time. ${plan({ steps: [], commands: ["check time"], answer: "It leaves at noon." })}`,
+    );
+    assert.equal(await settled(next), "completed");
+    const later = loggedChecks().slice(checks + ran.length);
+    assert.equal(later.length, 1);
+    assert.ok(!later[0]?.text.includes("<skipped-forms>"));
+    return { checks: ran.length, laterChecks: later.length };
   });
 
   report.passed = true;
