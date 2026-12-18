@@ -47,7 +47,7 @@ export const messages = {
   "onboarding.provider.rowAction": "{action} — {name}",
   "onboarding.provider.freeModels": "Modelos gratuitos, sin necesidad de cuenta",
   "onboarding.provider.googlePlan": "Plan Google AI Pro o Ultra",
-  "onboarding.provider.cursorPlan": "Plan de Cursor o clave de API",
+  "onboarding.provider.cursorPlan": "Plan de Grok Build o clave de API",
   "onboarding.provider.clineAccount": "Modelos gratuitos con una cuenta de Cline",
   "onboarding.provider.kimiAccount": "Modelos de Kimi con una cuenta de Kimi Code",
   "onboarding.provider.devinAccount": "Muchos modelos con una cuenta de Devin",

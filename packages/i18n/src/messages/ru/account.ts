@@ -39,7 +39,7 @@ export const messages = {
     other: "{count}-часовой",
   },
   "account.usage.window.minutes": "{minutes} мин.",
-  "account.usage.window.cursorModels": "Модели Cursor",
+  "account.usage.window.cursorModels": "Модели Grok Build",
   "account.usage.window.otherModels": "Другие модели",
   "account.usage.window.total": "Всего",
   "account.usage.window.group": "{group} · {window}",

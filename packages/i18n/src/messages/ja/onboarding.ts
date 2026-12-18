@@ -48,7 +48,7 @@ export const messages = {
   "onboarding.provider.rowAction": "{name}、{action}",
   "onboarding.provider.freeModels": "無料のモデル、アカウント不要",
   "onboarding.provider.googlePlan": "Google AI Pro または Ultra プラン",
-  "onboarding.provider.cursorPlan": "Cursor プランまたは API キー",
+  "onboarding.provider.cursorPlan": "Grok Build プランまたは API キー",
   "onboarding.provider.clineAccount": "Cline アカウントで無料モデル",
   "onboarding.provider.kimiAccount": "Kimi Code アカウントで Kimi モデル",
   "onboarding.provider.devinAccount": "Devin アカウントで使える多数のモデル",

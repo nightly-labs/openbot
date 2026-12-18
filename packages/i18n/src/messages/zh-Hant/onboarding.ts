@@ -45,7 +45,7 @@ export const messages = {
   "onboarding.provider.rowAction": "{name}，{action}",
   "onboarding.provider.freeModels": "免費模型，無需帳戶",
   "onboarding.provider.googlePlan": "Google AI Pro 或 Ultra 訂閱",
-  "onboarding.provider.cursorPlan": "Cursor 訂閱或 API 金鑰",
+  "onboarding.provider.cursorPlan": "Grok Build 訂閱或 API 金鑰",
   "onboarding.provider.clineAccount": "使用 Cline 帳戶的免費模型",
   "onboarding.provider.kimiAccount": "使用 Kimi Code 帳號的 Kimi 模型",
   "onboarding.provider.devinAccount": "使用 Devin 帳號的多種模型",

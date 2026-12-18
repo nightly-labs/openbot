@@ -37,7 +37,7 @@ export const messages = {
     other: "{count} 小時視窗",
   },
   "account.usage.window.minutes": "{minutes} 分",
-  "account.usage.window.cursorModels": "Cursor 的模型",
+  "account.usage.window.cursorModels": "Grok Build 的模型",
   "account.usage.window.otherModels": "別的模型",
   "account.usage.window.total": "總計",
   "account.usage.window.group": "{group} · {window}",

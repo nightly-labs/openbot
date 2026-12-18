@@ -45,7 +45,7 @@ export const messages = {
   "onboarding.provider.rowAction": "{name} — {action}",
   "onboarding.provider.freeModels": "מודלים חינמיים, בלי צורך בחשבון",
   "onboarding.provider.googlePlan": "תוכנית Google AI Pro או Ultra",
-  "onboarding.provider.cursorPlan": "תוכנית Cursor או מפתח API",
+  "onboarding.provider.cursorPlan": "תוכנית Grok Build או מפתח API",
   "onboarding.provider.clineAccount": "מודלים חינמיים עם חשבון Cline",
   "onboarding.provider.kimiAccount": "מודלים של Kimi עם חשבון Kimi Code",
   "onboarding.provider.devinAccount": "מודלים רבים עם חשבון Devin",

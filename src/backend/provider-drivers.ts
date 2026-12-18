@@ -1265,7 +1265,12 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         }),
         signInMessage: sourceText("error.provider.cursorSignIn"),
         ...(context.accountEnvironment
-          ? { savedKeyRefusedMessage: () => sourceText("error.provider.accountKeyRefused", { provider: "Cursor" }) }
+          ? {
+              savedKeyRefusedMessage: () =>
+                sourceText("error.provider.accountKeyRefused", {
+                  provider: agentProviderDescriptor("cursor").displayName,
+                }),
+            }
           : {
               readRateLimits: () =>
                 readCursorUsage().pipe(Effect.mapError((failure) => providerFailure(failure.cause))),

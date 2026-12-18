@@ -1619,7 +1619,7 @@ export const messages = {
   "mobile.server.planLimits.window.minutes": "{minutes} min",
   "mobile.server.planLimits.window.group": "{group} · {window}",
   "mobile.server.planLimits.window.total": "Totale",
-  "mobile.server.planLimits.window.cursorModels": "Modelli Cursor",
+  "mobile.server.planLimits.window.cursorModels": "Modelli Grok Build",
   "mobile.server.planLimits.window.otherModels": "Altri modelli",
   "mobile.server.settings.updates": "Aggiornamenti",
   "mobile.server.settings.updateAvailable": "Aggiornamento disponibile",

@@ -1622,7 +1622,7 @@ export const messages = {
   "mobile.server.planLimits.window.minutes": "{minutes} min",
   "mobile.server.planLimits.window.group": "{group} · {window}",
   "mobile.server.planLimits.window.total": "Total",
-  "mobile.server.planLimits.window.cursorModels": "Modelos do Cursor",
+  "mobile.server.planLimits.window.cursorModels": "Modelos do Grok Build",
   "mobile.server.planLimits.window.otherModels": "Outros modelos",
   "mobile.server.settings.updates": "Atualizações",
   "mobile.server.settings.updateAvailable": "Atualização disponível",

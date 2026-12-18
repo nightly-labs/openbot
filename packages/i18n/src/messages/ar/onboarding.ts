@@ -45,7 +45,7 @@ export const messages = {
   "onboarding.provider.rowAction": "{name}، {action}",
   "onboarding.provider.freeModels": "نماذج مجانية، دون الحاجة إلى حساب",
   "onboarding.provider.googlePlan": "خطة Google AI Pro أو Ultra",
-  "onboarding.provider.cursorPlan": "خطة Cursor أو مفتاح API",
+  "onboarding.provider.cursorPlan": "خطة Grok Build أو مفتاح API",
   "onboarding.provider.clineAccount": "نماذج مجانية مع حساب Cline",
   "onboarding.provider.kimiAccount": "نماذج Kimi مع حساب Kimi Code",
   "onboarding.provider.devinAccount": "نماذج كثيرة مع حساب Devin",

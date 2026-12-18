@@ -41,7 +41,7 @@ export const messages = {
     other: "{count} ساعة",
   },
   "account.usage.window.minutes": "{minutes} دقيقة",
-  "account.usage.window.cursorModels": "نماذج Cursor",
+  "account.usage.window.cursorModels": "نماذج Grok Build",
   "account.usage.window.otherModels": "نماذج أخرى",
   "account.usage.window.total": "الإجمالي",
   "account.usage.window.group": "{group} · {window}",

@@ -48,7 +48,7 @@ export const messages = {
   "onboarding.provider.rowAction": "{name} — {action}",
   "onboarding.provider.freeModels": "Ücretsiz modeller, hesap açmanıza gerek yok",
   "onboarding.provider.googlePlan": "Google AI Pro ya da Ultra aboneliği",
-  "onboarding.provider.cursorPlan": "Cursor planı veya API anahtarı",
+  "onboarding.provider.cursorPlan": "Grok Build planı veya API anahtarı",
   "onboarding.provider.clineAccount": "Cline hesabıyla ücretsiz modeller",
   "onboarding.provider.kimiAccount": "Kimi Code hesabıyla Kimi modelleri",
   "onboarding.provider.devinAccount": "Devin hesabıyla birçok model",
