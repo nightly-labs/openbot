@@ -31,6 +31,7 @@ import {
   decodeHostProviderAccounts,
   decodeInstalledSkills,
   decodeLibrarySkillList,
+  decodeMeetModelSettings,
   decodeProviderUsageResetOutcome,
   decodeProviderUsageResets,
   decodeUsageCredits,
@@ -324,6 +325,10 @@ export function decodeAgentAnalyticsFromHost(value: unknown) {
 
 export function decodeHostAnalyticsFromHost(value: unknown) {
   return decodeHostAnalytics(isDynamicRecord(value) ? { ...value, skills: undefined } : value);
+}
+
+export function decodeMeetModelSettingsFromHost(value: unknown) {
+  return decodeMeetModelSettings(value);
 }
 
 export function decodeAgentSessionSettingsFromHost(value: unknown): AgentSessionSettings {

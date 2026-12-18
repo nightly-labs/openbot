@@ -17,6 +17,7 @@ import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { RoutineTimer } from "../src/backend/routine-timer";
 import { parseCreateRoutine, parseUpdateRoutine } from "../src/main/ipc/agent-inputs";
+import { routineTestThreads } from "./routine-test-threads";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "routine-pause-resume-e2e");
@@ -96,7 +97,7 @@ async function openFixture(root: string): Promise<Fixture> {
         excludedAgents: () => new Set(),
         isRunning: () => false,
         usageLimited: () => false,
-        routineThread: () => null,
+        routineThread: routineTestThreads(store, mailbox, conversation),
         waitThread: () => null,
         queueHold: () => null,
         routineDeleted: () => Effect.void,
@@ -174,8 +175,8 @@ function routine(id: string): Routine {
 
 function deliveries(id: string): number {
   return current()
-    .mailbox.conversationMessages(current().agentId)
-    .filter((message) => message.routine?.routineId === id).length;
+    .mailbox.taskRoutineDeliveries(current().agentId)
+    .filter((message) => message.sender.kind === "routine" && message.sender.routineId === id).length;
 }
 
 function runs(id: string): Array<{ scheduledFor: string }> {

@@ -38,8 +38,8 @@ export const messages = {
   "mobile.car.voice.sending": "Invio",
   "mobile.car.voice.unavailable": "Le conversazioni vocali non sono configurate in OpenBot.",
   "mobile.car.voice.needsVoiceMatch":
-    "Per parlare in auto, attiva {setting} sul telefono in Impostazioni > {section} > {page}.",
-  "mobile.car.voice.needsVoiceMatchShort": "Attiva {setting} sul telefono",
+    "Per parlare in auto, apri OpenBot sul telefono e attiva {setting} in Impostazioni > {section} > {page}.",
+  "mobile.car.voice.needsVoiceMatchShort": "Attiva {setting} in OpenBot sul telefono",
   "mobile.car.voice.ok": "OK",
   "mobile.car.action.mute": "Muto",
   "mobile.car.action.unmute": "Riattiva",

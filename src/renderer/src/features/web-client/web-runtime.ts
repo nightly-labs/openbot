@@ -303,6 +303,7 @@ import {
   createClientSync,
 } from "@openbot/team-client/client-sync";
 import { verifyEd25519Base64Url } from "@openbot/team-client/ed25519";
+import { meetActionSupported, meetCommand } from "@openbot/team-client/meet-transcript";
 import {
   RemoteDirectoryError,
   RemoteTeamDirectoryClient,
@@ -1901,6 +1902,12 @@ export function createWebWorkspaceRuntime(
     },
     async send(id, text, attachmentDraftIds, replyToMessageId = null, clientMessageId, voiceRecordingDraftId, spoken) {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (
+        capabilities.includes("agent-meet-v1") &&
+        meetCommand({ text, attachmentDraftIds, replyToMessageId, voiceRecordingDraftId }) &&
+        !meetActionSupported(text, (capability) => capabilities.includes(capability))
+      )
+        throw new Error(currentText().t("status.agent.meetDisabled"));
       if (voiceRecordingDraftId && !capabilities.includes(VOICE_MESSAGE_AUDIO_CAPABILITY))
         throw new Error(currentText().t("error.team.voiceAudioUnsupported"));
       const spokenRoute = spoken === true && capabilities.includes(SPOKEN_MESSAGE_CAPABILITY);

@@ -22,6 +22,7 @@ import { currentText, useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createStore, onSettled, Show, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
+import { MeetModelSetting } from "../settings/MeetModelSetting";
 import { ServerAgentLimitSetting } from "./ServerAgentLimitSetting";
 import { ServerGeminiLiveKeySetting } from "./ServerGeminiLiveKeySetting";
 import { ServerMediaApprovalSetting } from "./ServerMediaApprovalSetting";
@@ -113,6 +114,10 @@ export function createServerAgentsSection(
     !local() && serverCanAdminister(props.server, "host-voice-model-v1") && actionsAvailable()
       ? props.hostVoiceModel
       : undefined;
+  const meetModel = () =>
+    !local() && serverCanAdminister(props.server, "agent-meet-model-v1") && actionsAvailable()
+      ? props.hostVoiceModel
+      : undefined;
   const geminiLiveKey = () =>
     !local() && serverCanAdminister(props.server, "gemini-live-voice-v1") && actionsAvailable()
       ? props.geminiLiveKey
@@ -124,7 +129,7 @@ export function createServerAgentsSection(
   const voicesAvailable = () => defaultsAvailable() && serverCanAdminister(props.server, "agent-voices-v1");
   const available = () =>
     defaultsAvailable() ||
-    Boolean(timezone() || turnLimits() || voiceModel() || geminiLiveKey() || mediaApprovalCredits());
+    Boolean(timezone() || turnLimits() || voiceModel() || meetModel() || geminiLiveKey() || mediaApprovalCredits());
 
   function load(serverId: string): void {
     const options = props.agentDefaults;
@@ -334,6 +339,17 @@ export function createServerAgentsSection(
               disabled={Boolean(busy())}
               menuMount={host.menuMount()}
               run={run}
+            />
+          )}
+        </Show>
+        <Show when={!state.setting && meetModel()}>
+          {(options) => (
+            <MeetModelSetting
+              serverId={props.server.id}
+              callId={null}
+              request={options().meetModelSettings}
+              mount={host.menuMount()}
+              disabled={Boolean(busy())}
             />
           )}
         </Show>

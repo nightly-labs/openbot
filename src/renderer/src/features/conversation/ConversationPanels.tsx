@@ -2,8 +2,10 @@ import { LOCAL_SERVER_ID, type ServerSummary } from "@openbot/contracts/ipc";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { BROWSER_PROFILES_CAPABILITY } from "@openbot/contracts/team-protocol/browser-profiles-v1";
+import { AGENT_MEET_CAPABILITY, AGENT_MEET_RECOVERY_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { ROUTINE_RUN_COMMAND_CAPABILITY } from "@openbot/contracts/team-protocol/routine-run-command-v1";
 import { WORKSPACE_DIRECTORY_CAPABILITY } from "@openbot/contracts/team-protocol/workspace-directory-v1";
+import type { MeetAction } from "@openbot/team-client/meet-transcript";
 import { classifyFailure } from "@openbot/telemetry";
 import { PanelResizer } from "@openbot/ui/components/PanelResizer";
 import { settingsPanelMaxWidth } from "@openbot/ui/components/SettingsPanel";
@@ -14,6 +16,7 @@ import {
 } from "@openbot/ui/features/browser/browser-page-cover";
 import { BROWSER_NEW_TAB_URL, browserDisplayUrl } from "@openbot/ui/features/browser/browser-suggestions";
 import { AgentSettingsUnavailable } from "@openbot/ui/features/conversation/AgentSettingsUnavailable";
+import { MeetTranscriptPanel } from "@openbot/ui/features/conversation/MeetTranscript";
 import {
   type PaneTabArea,
   type SidePanelBrowsers,
@@ -52,6 +55,7 @@ import type { ChatFilesSource } from "../files/ChatFilesPanel";
 import { canManageStorage, serverHasChannelStorage, serverHasStorage } from "../files/storage-usage";
 import { useRemoteChatContent } from "../servers/remote-chat-content";
 import { serverCanAdminister, serverCanManageMcp, serverSupportsCapability } from "../servers/server-capabilities";
+import { MeetModelSetting } from "../settings/MeetModelSetting";
 import { codexLiveAccess } from "../speech/codex-live-access";
 import { speechPort } from "../speech/speech-port";
 import { cycleSpeechSpeed, speechSpeed } from "../speech/speech-speed";
@@ -281,6 +285,9 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     pasteMessageLinkRelay,
     cancelMessageLinkRelay,
     activeRightPanel,
+    selectedMeet,
+    openMeetTranscript,
+    paneShown,
     sideSplits,
     paneSplit,
     moveSidePanelPane,
@@ -821,6 +828,141 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
       />
     </Show>
   );
+  const [loadingMeetLatest, setLoadingMeetLatest] = createSignal(false);
+  const needsMeetHistory = () => {
+    if (!paneShown("transcript") || !props.hasOlder || loadingMeetLatest()) return false;
+    const call = selectedMeet();
+    if (call) return call.partial && call.phase !== "partial";
+    const selected = sidePanel().transcript?.createdAt;
+    const first = props.messages[0]?.createdAt;
+    return !!selected && !!first && selected < first;
+  };
+  createEffect(
+    () => needsMeetHistory() && !props.loadingOlder && !props.olderError,
+    (load) => {
+      if (load) props.onLoadOlder?.();
+    },
+  );
+  const canControlMeet = () => {
+    const server = props.server;
+    if (channel || !props.agent || props.discontinuous || !serverCanAdminister(server, AGENT_MEET_CAPABILITY))
+      return false;
+    return server.kind === "local" ? props.meetEnabled === true : server.state === "online";
+  };
+  const [meetPending, setMeetPending] = createSignal<{ id: string; action: MeetAction } | null>(null);
+  const [meetError, setMeetError] = createSignal<{ id: string; text: string } | null>(null);
+  async function controlMeet(action: MeetAction) {
+    const id = selectedMeet()?.id;
+    const agentId = props.agent?.id;
+    const serverId = props.server?.id;
+    if (!id || !agentId || !serverId || meetPending() || !canControlMeet()) return;
+    const selected = () =>
+      props.server?.id === serverId &&
+      props.agent?.id === agentId &&
+      selectedMeet()?.id === id &&
+      paneShown("transcript");
+    setMeetPending({ id, action });
+    setMeetError(null);
+    try {
+      const result = await props.onSendMessage(`/meet ${action}`, [], id, { agentId, serverId }, crypto.randomUUID());
+      if (!selected()) return;
+      if ("messageId" in result) {
+        if (action === "reconnect") openMeetTranscript(result.messageId, undefined);
+      } else setMeetError({ id, text: "error" in result ? result.error : t("chat.meet.controlFailed") });
+    } catch (error) {
+      if (selected()) setMeetError({ id, text: errorMessage(error, t("chat.meet.controlFailed")) });
+    } finally {
+      setMeetPending(null);
+    }
+  }
+  async function loadMeetLatest() {
+    const id = selectedMeet()?.id;
+    const load = props.onLoadLatest;
+    if (!load || !id || loadingMeetLatest()) return;
+    setLoadingMeetLatest(true);
+    setMeetError(null);
+    try {
+      await load();
+    } catch (error) {
+      if (id === selectedMeet()?.id) setMeetError({ id, text: errorMessage(error, t("chat.history.olderFailed")) });
+    } finally {
+      setLoadingMeetLatest(false);
+    }
+  }
+  const meetControl = () => (canControlMeet() ? controlMeet : undefined);
+  const pendingMeetAction = () => (meetPending()?.id === selectedMeet()?.id ? meetPending()?.action : undefined);
+  const meetControlError = () => (meetError()?.id === selectedMeet()?.id ? meetError()?.text : undefined);
+  const [openingThread, setOpeningThread] = createSignal<string>();
+  const openMeetThread = async (id: string) => {
+    const agentId = props.agent?.id;
+    const serverId = props.server?.id;
+    const selected = () =>
+      props.server?.id === serverId &&
+      props.agent?.id === agentId &&
+      selectedMeet()?.taskId === id &&
+      paneShown("transcript");
+    if (!selected() || openingThread()) return;
+    if (listedThreads().some((thread) => thread.id === id)) {
+      openListedThread(id);
+      setActiveRightPanel("none");
+      return;
+    }
+    setOpeningThread(id);
+    try {
+      if ((await props.threads?.onOpenArchived?.(id, selected)) && selected()) setActiveRightPanel("none");
+    } finally {
+      setOpeningThread(undefined);
+    }
+  };
+  const meetThreadAvailable = () => {
+    const id = selectedMeet()?.taskId;
+    const threads = props.threads;
+    if (!id || !threads) return false;
+    if (listedThreads().some((thread) => thread.id === id)) return true;
+    return (
+      !!threads.onOpenArchived &&
+      (threads.header.archived.some((thread) => thread.id === id) ||
+        (!!threads.header.olderArchived && !threads.tasks.some((thread) => thread.id === id)))
+    );
+  };
+  const transcriptPane = (split: boolean) => (
+    <MeetTranscriptPanel
+      call={selectedMeet()}
+      modelControl={
+        <Show
+          when={
+            canControlMeet() &&
+            serverCanAdminister(props.server, "agent-meet-model-v1") &&
+            (!props.runtime || props.runtime.admin?.meetModelSettings) &&
+            selectedMeet()?.phase === "live" &&
+            selectedMeet()?.id
+          }
+        >
+          {(id) => (
+            <MeetModelSetting
+              serverId={props.server?.id ?? LOCAL_SERVER_ID}
+              callId={id()}
+              modelId={selectedMeet()?.modelId}
+              request={props.runtime?.admin?.meetModelSettings}
+              disabled={!!pendingMeetAction()}
+            />
+          )}
+        </Show>
+      }
+      onLoadLatest={props.onLoadLatest && selectedMeet()?.id ? loadMeetLatest : undefined}
+      loadingLatest={loadingMeetLatest()}
+      onControl={meetControl()}
+      canRetry={canControlMeet() && serverCanAdminister(props.server, AGENT_MEET_RECOVERY_CAPABILITY)}
+      onOpenThread={meetThreadAvailable() ? openMeetThread : undefined}
+      openingThread={!!openingThread()}
+      pending={pendingMeetAction()}
+      error={meetControlError()}
+      loading={needsMeetHistory() && !props.olderError}
+      failed={needsMeetHistory() && !!props.olderError}
+      retry={() => props.onLoadOlder?.()}
+      resizer={paneResizer(split, "meet-transcript-panel")}
+    />
+  );
   const subagentPane = (split: boolean) => (
     <SubagentPanel
       subagent={panelSubagent()}
@@ -893,6 +1035,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
             <AgentSettingsPanel
               remoteClient={Boolean(props.runtime)}
               localHost={props.server?.kind === "local"}
+              routineCards={serverSupportsCapability(props.server, "routine-cards-v1")}
               routineRunPlace={
                 props.server?.kind === "remote" && serverSupportsCapability(props.server, "routine-run-place-v1")
               }
@@ -1045,6 +1188,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
     if (pane === "files") return filesPane(true);
     if (pane === "question") return questionPane(true);
     if (pane === "threads") return threadsPane(true);
+    if (pane === "transcript") return transcriptPane(true);
     if (pane === "subagent") return subagentPane(true);
     if (pane === "terminal") return terminalPane(true);
     if (pane === "settings") return settingsPane(true);
@@ -1200,6 +1344,7 @@ export function ConversationPanels(panelProps: { onOpenUsage?: ((trigger: HTMLBu
 
       <Show when={activeRightPanel() === "threads"}>{threadsPane(false)}</Show>
 
+      <Show when={activeRightPanel() === "transcript"}>{transcriptPane(false)}</Show>
       <Show when={activeRightPanel() === "subagent"}>{subagentPane(false)}</Show>
 
       <Show when={activeRightPanel() === "terminal"}>{terminalPane(false)}</Show>

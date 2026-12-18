@@ -76,6 +76,7 @@ import {
   type SetMessagePinnedInput,
   type StartAgentTaskInput,
   type SteerQueuedMessageInput,
+  type StopRoutineRunInput,
   type UpdateQueuedMessageInput,
   type UpdateRoutineInput,
 } from "@openbot/contracts/ipc";
@@ -147,6 +148,7 @@ import {
   PENDING_APPROVAL_ROUTES,
 } from "@openbot/contracts/team-protocol/pending-approval-v1";
 import { PHONE_FEEDBACK_ROUTES } from "@openbot/contracts/team-protocol/phone-feedback-v1";
+import { ROUTINE_CARDS_ROUTES } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import {
   decodeRemovedRoutineCheckScript,
   decodeRoutineCheckScripts,
@@ -527,6 +529,15 @@ export const sendAgentTaskMessage = Effect.fn("TeamClient.sendAgentTaskMessage")
             text,
             ...(clientMessageId === undefined ? {} : { clientMessageId }),
           }),
+  );
+});
+
+export const stopRoutineRun = Effect.fn("TeamClient.stopRoutineRun")(function* (
+  request: TeamApiRequest,
+  { agentId, routineId, runId }: StopRoutineRunInput,
+): Effect.fn.Return<void, TeamRequestError> {
+  return yield* teamCall(() =>
+    request("POST", ROUTINE_CARDS_ROUTES.stop, ignoreResponse, { agentId, routineId, runId }),
   );
 });
 

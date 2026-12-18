@@ -245,10 +245,57 @@ async function main(): Promise<void> {
       const sideTabs = tabList(success(await routed(inThread("fixture-side", "list_tabs", {}), never)));
       assert.equal(sideTabs.find((tab) => tab.id === mainTab.id)?.chat, "main chat");
       assert(!sideTabs.some((tab) => tab.id === channelTab.id), "A side thread listed a channel tab.");
+      await runCauseEffect(host.takeUserControl(mainTab.id, { kind: "local" }));
+      const readHeldTab = routed(inThread("fixture-side", "snapshot", { tabId: mainTab.id, image: "never" }), never);
+      const heldState = settled(readHeldTab);
+      try {
+        for (const tool of ["list_tabs", "status"]) {
+          const call = inThread("fixture-side", tool, {});
+          assert.equal(host.userControlTabFor(call), null, `A held main chat tab blocked ${tool} in another thread.`);
+          assert(!tabList(success(await routed(call, never))).some((tab) => tab.id === mainTab.id));
+        }
+        const url = `${origin}/page-${++sequence}`;
+        const openPage = inThread("fixture-side", "open", { url });
+        assert.equal(host.userControlTabFor(openPage), null);
+        assert(success(await routed(openPage, never)).success);
+        const opened = host.listTabs().find((tab) => tab.url === url);
+        assert(opened && opened.ownerThreadId === "fixture-side");
+        assert.equal(listed(mainTab.id)?.userControl, true);
+        assert.equal(heldState.done, false);
+        await runCauseEffect(host.close(opened.id));
+      } finally {
+        host.releaseUserControl(mainTab.id);
+      }
+      userControlEnded(success(await readHeldTab));
+      recordCases("other-chat-omits-held-tab", "other-chat-opens-own-tab", "other-chat-still-waits-on-held-tab");
+      const login = inThread("fixture-side", "list_logins", { tabId: mainTab.id });
+      assert.equal(host.toolCanUseTab(login, channelTab.id, "use"), false);
+      assert.equal(host.toolCanUseTab(login, mainTab.id, "use"), true);
+      await runCauseEffect(host.takeUserControl(mainTab.id, { kind: "local" }));
+      try {
+        for (const tool of ["status", "list_tabs", "open"])
+          assert.equal(host.userControlTabFor(inThread("fixture-side", tool, {})), mainTab.id);
+        host.endControl(login.threadId, login.turnId);
+        assert.equal(host.userControlTabFor(inThread("fixture-side", "status", {})), null);
+      } finally {
+        host.releaseUserControl(mainTab.id);
+      }
+      recordCases("hold-pauses-the-turn-that-checked-logins", "hold-expires-for-a-finished-turn");
       const sideRead = success(
         await routed(inThread("fixture-side", "snapshot", { tabId: mainTab.id, image: "never" }), never),
       );
       assert.equal(sideRead.success, true, "A side thread could not read a tab of the main chat.");
+      await runCauseEffect(host.takeUserControl(mainTab.id, { kind: "local" }));
+      const currentStatus = inThread("fixture-side", "status", {});
+      const laterStatus = { ...currentStatus, turnId: "later" };
+      assert.equal(host.userControlTabFor(currentStatus), mainTab.id);
+      assert.equal(host.userControlTabFor(laterStatus), null);
+      host.shareTab(mainTab.id, { agentId: "fixture-agent", threadId: "fixture-side" });
+      assert.equal(host.userControlTabFor(laterStatus), mainTab.id);
+      host.unshareThread("fixture-side");
+      assert.equal(host.userControlTabFor(laterStatus), null);
+      host.releaseUserControl(mainTab.id);
+      recordCases("hold-still-pauses-turn-using-tab", "hold-follows-explicit-tab-sharing");
       const sideChannelRead = await routed(
         inThread("fixture-side", "snapshot", { tabId: channelTab.id, image: "never" }),
         never,
@@ -261,6 +308,23 @@ async function main(): Promise<void> {
       const mainView = mainTabs.find((tab) => tab.id === mainTab.id);
       assert.equal(mainView?.chat, "this chat");
       assert.equal(mainView?.otherChatWorking, true, "The main chat did not see the side thread work in its tab.");
+      const realNow = Date.now;
+      try {
+        Date.now = () => realNow() + 180_000;
+        const busy = async () =>
+          tabList(success(await routed(params("list_tabs", {}), never))).find((tab) => tab.id === mainTab.id)
+            ?.otherChatWorking;
+        host.endControl("fixture-side", "previous-turn");
+        assert.equal(await busy(), true, "A long turn lost its tab while it was still running.");
+        const sharedRead = success(await routed(params("snapshot", { tabId: mainTab.id, image: "never" }), never));
+        assert.equal(sharedRead.success, true);
+        assert.equal(await busy(), true, "Reading the tab hid a turn that still uses it.");
+        host.endControl("fixture-side", "fixture-side-turn");
+        assert.equal(await busy(), undefined, "A tab stayed busy after the long turn ended.");
+        recordCases("long-turn-keeps-tab-busy", "shared-read-keeps-other-turn-busy", "end-only-the-matching-turn");
+      } finally {
+        Date.now = realNow;
+      }
       const channelTabs = tabList(success(await routed(inThread("fixture-channel", "list_tabs", {}), never)));
       assert(!channelTabs.some((tab) => tab.id === mainTab.id), "A channel listed a tab of the main chat.");
       assert.equal(channelTabs.find((tab) => tab.id === channelTab.id)?.chat, "this chat");
@@ -463,7 +527,11 @@ async function main(): Promise<void> {
           };
         });
       const press = async (y: number, x = 50) => {
-        const before = Number(await contents.executeJavaScript("window.presses"));
+        const before = Number(
+          await contents.executeJavaScript(
+            "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.presses))))",
+          ),
+        );
         contents.sendInputEvent({ type: "mouseMove", x, y });
         contents.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1 });
         contents.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: 1 });

@@ -190,6 +190,7 @@ import {
   listHostBackgroundProcesses,
   listHostedSites,
   manageOpenBotMcp,
+  meetModelSettings,
   requestHostRestart,
   setHostAgentAccess,
   setHostAgentMemoryLimit,
@@ -331,7 +332,7 @@ import {
   SharedAgentInstallOverlay,
 } from "../../WorkspaceOverlayViews";
 import { WindowAmbientMotion } from "../../window-ambient-motion";
-import { ExtensionSignInPrompt } from "../account/ExtensionSignInPrompt";
+import { ExtensionSignInPrompt, type ExtensionSignInPromptCalls } from "../account/ExtensionSignInPrompt";
 import { createUsageRefreshPoll } from "../account/usage-refresh-poll";
 import { serverAgentTemplatePublishCalls } from "../agent-templates/agent-templates-port";
 import { createPublishAgent } from "../agent-templates/PublishAgent";
@@ -380,7 +381,7 @@ import { trackedMediaApproval } from "../conversation/credits-card-analytics";
 import { creditsHoldControls } from "../conversation/credits-hold-controls";
 import {
   type AgentLevelsSource,
-  createAgentMessageDeleteAccess,
+  createAgentConversationAccess,
   readerCanDeleteMessage,
 } from "../conversation/message-delete-access";
 import { createPromptSuggestionTracker } from "../conversation/prompt-suggestions";
@@ -544,7 +545,6 @@ const WEB_APP_INFO: AppInfo = { name: "OpenBot", version: "web", platform: "darw
 const QUEUE_EDIT_ACCOUNT_KEY = "openbot.web.queue-edit-account";
 const SEARCH_ROUTINE_REQUESTS = 4;
 const SIDEBAR_WAIT_MS = 5000;
-const EXTENSION_SIGN_IN_FOCUS_RELOAD_MS = 60_000;
 
 function newAgentAvatar(): Pick<FirstAgentDraft, "avatarSeed" | "avatarHue" | "avatarColor"> {
   const { avatarSeed, avatarHue } = createFirstAgentDraft();
@@ -737,7 +737,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const [extensionSignInFocusReloads, setExtensionSignInFocusReloads] = createSignal(0);
   let extensionSignInsLoadedAt = Date.now();
   const reloadExtensionSignInsOnFocus = () => {
-    if (Date.now() - extensionSignInsLoadedAt >= EXTENSION_SIGN_IN_FOCUS_RELOAD_MS)
+    if (Date.now() - extensionSignInsLoadedAt >= REMOTE_ACCOUNT_CHECK_INTERVAL_MS)
       setExtensionSignInFocusReloads((count) => count + 1);
   };
   const extensionSignInEmail = () => props.accountEmail ?? "";
@@ -771,6 +771,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     chatColor: props.accountChatColor ?? null,
   }));
   const accountCalls = createWebAccountCalls(props.accountFetch, props.onSessionCheck);
+  const extensionSignInCalls: ExtensionSignInPromptCalls = {
+    list: () => {
+      extensionSignInsLoadedAt = Date.now();
+      return accountCalls.listExtensionSignIns();
+    },
+    answer: (id, number) => accountCalls.answerExtensionSignIn(id, number),
+    deny: (id, snooze) => accountCalls.denyExtensionSignIn(id, snooze),
+    unsnooze: () => accountCalls.unsnoozeExtensionSignIn(),
+  };
   const [accountSettingsOpen, setAccountSettingsOpen] = createSignal(false);
   const [accountSettingsLoaded, setAccountSettingsLoaded] = createSignal(false);
   const [serverSettingsLoaded, setServerSettingsLoaded] = createSignal(false);
@@ -987,7 +996,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     });
   }
   const usageCalls = createWebUsagePort(workspace, hostRequest, servers);
-  async function openNotified(hostId: string, agentId: string) {
+  async function openNotified(hostId: string, agentId: string, taskId?: string | null) {
     setMobilePane("conversation");
     if (hostId !== workspace.state.host?.hostId) {
       const host = workspace.state.hosts.find((item) => item.hostId === hostId);
@@ -995,8 +1004,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       chatHistory.userOpens({ hostId, kind: "agent", id: agentId });
       await workspace.connect(host);
     }
-    if (workspace.state.host?.hostId === hostId && workspace.state.agents.some((agent) => agent.id === agentId))
+    if (workspace.state.host?.hostId === hostId && workspace.state.agents.some((agent) => agent.id === agentId)) {
+      if (taskId !== undefined) agentThreads()?.tabs.open(agentId, taskId ?? MAIN_THREAD_ID);
       await select(agentId);
+    }
   }
   async function openNotifiedChannel(hostId: string, channelId: string) {
     setMobilePane("conversation");
@@ -1024,7 +1035,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     notifications,
     t,
     format: text.format,
-    onOpen: (hostId, agentId) => void openNotified(hostId, agentId),
+    onOpen: (hostId, agentId, taskId) => void openNotified(hostId, agentId, taskId),
     onOpenFollowUps: (hostId) => followUps.openAlert(hostId),
     onOpenChannel: (hostId, channelId) => void openNotifiedChannel(hostId, channelId),
     channelForThread: (hostId, threadId) =>
@@ -1373,12 +1384,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
           agentId,
           memory,
         }),
-      getAgentFastMode: async (agentId, serverId) =>
-        workspace.state.capabilities.includes(AGENT_SPEED_CAPABILITY)
-          ? agentFastModeSettings(
+      getAgentFastMode: workspace.state.capabilities.includes(AGENT_SPEED_CAPABILITY)
+        ? async (agentId, serverId) =>
+            agentFastModeSettings(
               await hostRequest(serverId)("POST", AGENT_SPEED_ROUTES.settings, decodeAgentSpeedSettings, { agentId }),
             )
-          : hostRequest(serverId)("POST", AGENT_FAST_MODE_ROUTES.settings, decodeAgentFastModeSettings, { agentId }),
+        : (agentId, serverId) =>
+            hostRequest(serverId)("POST", AGENT_FAST_MODE_ROUTES.settings, decodeAgentFastModeSettings, { agentId }),
       updateAgentFastMode: async ({ agentId, fastMode, ultrafast }, serverId) => {
         if (workspace.state.capabilities.includes(AGENT_SPEED_CAPABILITY))
           return agentFastModeSettings(
@@ -2356,13 +2368,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       }),
   };
   const messageDeleteSupported = () => workspace.state.capabilities.includes(MESSAGE_DELETE_CAPABILITY);
-  const deletesAnyAgentMessage = createAgentMessageDeleteAccess({
+  const { deletesAnyAgentMessage, canChat: canChatWithAgent } = createAgentConversationAccess({
     deletesAny: () => canAdministerServer(workspace.state.host?.role),
     levelsServerId: () => {
       const hostId = server()?.id;
       if (!hostId || workspace.state.status !== "online" || canAdministerServer(workspace.state.host?.role))
         return null;
-      return messageDeleteSupported() && workspace.state.capabilities.includes(AGENT_ACCESS_CAPABILITY) ? hostId : null;
+      return (messageDeleteSupported() || workspace.state.capabilities.includes("routine-cards-v1")) &&
+        workspace.state.capabilities.includes(AGENT_ACCESS_CAPABILITY)
+        ? hostId
+        : null;
     },
     ...hostAgentLevels,
   });
@@ -3250,6 +3265,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     const current = agentThreads();
     if (!agent || !current?.tasks.available()) return undefined;
     return conversationThreads({
+      canChat: canChatWithAgent(agent.id),
       agent: { id: agent.id, updatedAt: agent.updatedAt ?? agent.time },
       tasks: current.tasks,
       tabs: current.tabs,
@@ -4416,15 +4432,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     )}
                   </Show>
                   <ExtensionSignInPrompt
-                    calls={{
-                      list: () => {
-                        extensionSignInsLoadedAt = Date.now();
-                        return accountCalls.listExtensionSignIns();
-                      },
-                      answer: (id, number) => accountCalls.answerExtensionSignIn(id, number),
-                      deny: (id, snooze) => accountCalls.denyExtensionSignIn(id, snooze),
-                      unsnooze: () => accountCalls.unsnoozeExtensionSignIn(),
-                    }}
+                    calls={extensionSignInCalls}
                     email={extensionSignInEmail()}
                     reloadKey={extensionSignInReloadKey()}
                   />
@@ -4540,7 +4548,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         providers={providerSettings()}
                         hostUpdate={{ calls: hostUpdateCalls, earlyAccess: hostUpdateEarlyAccess() }}
                         hostTimezone={{ calls: hostTimezoneCalls }}
-                        hostVoiceModel={{ calls: hostVoiceModelCalls }}
+                        hostVoiceModel={{
+                          calls: hostVoiceModelCalls,
+                          meetModelSettings: (input, serverId) =>
+                            runTeamEffect(
+                              meetModelSettings(hostRequest(serverId), input).pipe(
+                                Effect.mapError((error) => error.cause),
+                              ),
+                            ),
+                        }}
                         geminiLiveKey={{ calls: geminiLiveKeyCalls }}
                         hostSignalHome={{ calls: hostSignalHomeCalls }}
                         hostTurnLimits={{

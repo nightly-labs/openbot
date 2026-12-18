@@ -166,6 +166,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Показывать шаги агента",
   "settings.showAgentSteps.description":
     "По умолчанию раскрывать размышления, шаги инструментов и изменения памяти в каждом ходе на этом устройстве и в этом браузере.",
+  "settings.showAcpNotes.title": "Показывать заметки ACP-агентов",
+  "settings.showAcpNotes.description":
+    "Показывает как сообщения в чате заметки, которые Gemini, Grok и другие ACP-агенты пишут между шагами на этом устройстве и в этом браузере. Некоторые заметки содержат размышления агента.",
   "settings.compactMessageActions.title": "Компактные действия с сообщениями",
   "settings.compactMessageActions.description":
     "Показывает «Реакция», «Ответить» и «Ещё» рядом с сообщением, а время — между сообщениями. Если выключено, все действия и время показываются под каждым сообщением.",
@@ -965,6 +968,16 @@ export const messages = {
   "settings.tab.keyboard.description": "Измените сочетания клавиш на этом устройстве.",
   "settings.shortcuts.section": "Сочетания клавиш",
   "settings.shortcuts.fixed.section": "Постоянные сочетания",
+  "settings.shortcuts.command.readSelection": "Прочитать выделенный текст вслух",
+  "settings.shortcuts.readSelection.description":
+    "Выделите текст в приложении и нажмите значок динамика. Начать или остановить чтение можно и сочетанием клавиш. При необходимости OpenBot скачает Supertonic 3 (145 МБ).",
+  "settings.shortcuts.readSelection.permission":
+    "Разрешите доступ для OpenBot в разделе «Системные настройки» > «Конфиденциальность и безопасность» > «Универсальный доступ».",
+  "settings.shortcuts.readSelection.empty":
+    "Выделите текст в приложении, которое разрешает доступ к выделенному тексту, и повторите попытку.",
+  "settings.shortcuts.readSelection.tooLong": "За один раз можно выделить до 100 000 символов.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic не поддерживает чтение на этом языке.",
+  "settings.shortcuts.readSelection.failed": "Не удалось прочитать выделенный текст вслух.",
   "settings.shortcuts.command.newThread": "Новая ветка",
   "settings.shortcuts.command.previousThread": "Предыдущая ветка",
   "settings.shortcuts.command.nextThread": "Следующая ветка",

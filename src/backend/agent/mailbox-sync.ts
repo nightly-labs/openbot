@@ -286,12 +286,11 @@ export class MailboxSync {
     for (const affectedAgentId of affectedAgents) {
       const snapshot = this.#conversation.snapshotToUpdate(affectedAgentId);
       if (!snapshot) continue;
-      const previousSignature = conversationContentSignature(snapshot);
+      const before = syncedFields(snapshot);
       this.syncMailboxMessages(snapshot);
-      const signature = conversationContentSignature(snapshot);
-      if (signature !== previousSignature) this.#conversation.emitConversation(snapshot);
+      if (syncChanged(before, snapshot)) this.#conversation.emitConversation(snapshot);
       else if (!this.#conversation.hasPublishedConversation(affectedAgentId))
-        this.#conversation.publishConversation(snapshot, signature);
+        this.#conversation.publishConversation(snapshot, conversationContentSignature(snapshot));
     }
   }
 
@@ -325,6 +324,39 @@ export class MailboxSync {
       );
     });
   }
+}
+
+interface SyncedMessageFields {
+  readonly message: ConversationMessage;
+  readonly exchange: ConversationMessage["exchange"];
+  readonly reactions: ConversationMessage["reactions"];
+  readonly reaction: ConversationMessage["reaction"];
+}
+
+function syncedFields(snapshot: ConversationSnapshot): SyncedMessageFields[] {
+  return snapshot.messages.map((message) => ({
+    message,
+    exchange: message.exchange,
+    reactions: message.reactions,
+    reaction: message.reaction,
+  }));
+}
+
+function syncChanged(before: readonly SyncedMessageFields[], snapshot: ConversationSnapshot): boolean {
+  if (before.length !== snapshot.messages.length) return true;
+  return snapshot.messages.some((message, index) => {
+    const previous = before[index];
+    if (!previous) return true;
+    if (
+      previous.message === message &&
+      previous.exchange === message.exchange &&
+      previous.reaction === message.reaction &&
+      JSON.stringify(previous.reactions) === JSON.stringify(message.reactions)
+    )
+      return false;
+    const { message: previousMessage, ...previousFields } = previous;
+    return JSON.stringify({ ...previousMessage, ...previousFields }) !== JSON.stringify(message);
+  });
 }
 
 function sameReconciledThreadKey(left: ReconciledThreadKey, right: ReconciledThreadKey): boolean {

@@ -5,6 +5,7 @@ import {
   type LicenseState,
   type LicenseUsersRequest,
   parseLicenseCheckoutUrl,
+  parseLicenseReminderClaim,
   parseLicenseState,
 } from "@openbot/contracts/license";
 import { sourceText } from "@openbot/i18n/source";
@@ -24,6 +25,10 @@ export class LicenseDesktopService {
 
   getState(): Effect.Effect<LicenseState, AccountServiceFailure> {
     return readLicenseState().pipe(Effect.provide(this.#platform));
+  }
+
+  claimReminder(accountId: string): Effect.Effect<boolean, AccountServiceFailure> {
+    return claimLicenseReminder(accountId).pipe(Effect.provide(this.#platform));
   }
 
   openCheckout(request: LicenseCheckoutRequest): Effect.Effect<void, AccountServiceFailure> {
@@ -48,6 +53,15 @@ const readLicenseState = Effect.fn("LicenseDesktop.getState")(function* () {
   return yield* platform.request("/v1/me/license/", { method: "GET" }, decodeLicenseState);
 });
 
+const claimLicenseReminder = Effect.fn("LicenseDesktop.claimReminder")(function* (accountId: string) {
+  const platform = yield* AccountServicePlatform;
+  return yield* platform.request("/v1/me/license/reminder", jsonPost({ accountId }), (value) => {
+    const claimed = parseLicenseReminderClaim(value);
+    if (claimed === null) throw new Error(sourceText("error.billing.invalidResponse"));
+    return claimed;
+  });
+});
+
 const openLicenseCheckout = Effect.fn("LicenseDesktop.openCheckout")(function* (request: LicenseCheckoutRequest) {
   const platform = yield* AccountServicePlatform;
   const url = yield* platform.request("/v1/me/license/checkout", jsonPost(request), decodeCheckoutUrl);
@@ -63,7 +77,12 @@ const postLicense = Effect.fn("LicenseDesktop.post")(function* (
 });
 
 function jsonPost(
-  body: LicenseCheckoutRequest | LicenseUsersRequest | LicensePlanRequest | LicenseRenewalRequest,
+  body:
+    | LicenseCheckoutRequest
+    | LicenseUsersRequest
+    | LicensePlanRequest
+    | LicenseRenewalRequest
+    | { accountId: string },
 ): RequestInit {
   return { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }

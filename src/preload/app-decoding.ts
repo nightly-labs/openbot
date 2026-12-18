@@ -204,6 +204,7 @@ export function decodeAppInfo(value: unknown): AppInfo {
     analyticsInstallId,
     telemetryOff,
     softwareRendering,
+    meetEnabled,
     hourCycle,
     aboveAppsSupport,
     dynamicIslandUnavailable,
@@ -215,6 +216,7 @@ export function decodeAppInfo(value: unknown): AppInfo {
   if (analyticsInstallId !== undefined && !isString(analyticsInstallId))
     throw new Error("Invalid analytics install ID.");
   if (telemetryOff !== undefined && telemetryOff !== true) throw new Error("Invalid telemetry switch.");
+  if (meetEnabled !== undefined && !isBoolean(meetEnabled)) throw new Error("Invalid Meet availability.");
   if (softwareRendering !== undefined && !isBoolean(softwareRendering))
     throw new Error("Invalid software rendering flag.");
   if (hourCycle !== undefined && !isOneOf(["h12", "h23"] as const, hourCycle)) throw new Error("Invalid hour cycle.");
@@ -233,6 +235,7 @@ export function decodeAppInfo(value: unknown): AppInfo {
     ...(analyticsCaptureUrl === undefined ? {} : { analyticsCaptureUrl }),
     ...(analyticsInstallId === undefined ? {} : { analyticsInstallId }),
     ...(telemetryOff === undefined ? {} : { telemetryOff }),
+    ...(meetEnabled === undefined ? {} : { meetEnabled }),
     ...(softwareRendering === undefined ? {} : { softwareRendering }),
     ...(hourCycle === undefined ? {} : { hourCycle }),
     ...(aboveAppsSupport === undefined ? {} : { aboveAppsSupport }),
@@ -934,6 +937,8 @@ export function decodeCreditMediaCatalog(value: unknown): CreditMediaCatalog {
   if (!catalog) throw new Error("Invalid credit media catalog response.");
   return catalog;
 }
+
+export const decodeLicenseReminderClaim = guardedDecoder(isBoolean, "license reminder claim");
 
 export function decodeLicenseState(value: unknown): LicenseState {
   const state = parseLicenseState(value);

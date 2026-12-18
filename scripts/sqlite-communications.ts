@@ -471,7 +471,7 @@ async function syncLogs(agents: AgentStore, mailbox: MailboxStore, agentId: stri
     channels: () => ({ store, startingTaskIds: () => [], taskWaits: () => [] }),
     agents: () => ({
       listAgents: () => agents.list(),
-      listQueue: (id) => mailbox.listQueue(id),
+      queuedDeliveryPositions: (id) => mailbox.queuedDeliveryPositions(id),
       readConversationPageFor: (id, _member, anchor, limit, options) =>
         Effect.sync(() => database.readConversationPage(id, threadId, anchor, limit, options)),
       readConversationMetadataFor: (id, member, options) =>

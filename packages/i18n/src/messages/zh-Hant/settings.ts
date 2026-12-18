@@ -157,6 +157,9 @@ export const messages = {
   "settings.sendShortcut.modEnterWin": "Ctrl+Enter 鍵傳送",
   "settings.showAgentSteps.title": "顯示智慧體的步驟",
   "settings.showAgentSteps.description": "在此裝置和瀏覽器上，預設展開每個回合的思考、工具步驟和記憶更改。",
+  "settings.showAcpNotes.title": "顯示 ACP 智慧體的筆記",
+  "settings.showAcpNotes.description":
+    "在此裝置和瀏覽器上，將 Gemini、Grok 和其他 ACP 智慧體在步驟之間寫的筆記顯示為聊天訊息。部分筆記包含智慧體的思考。",
   "settings.compactMessageActions.title": "緊湊的訊息操作",
   "settings.compactMessageActions.description":
     "在訊息旁顯示「回應」「回覆」和「更多」，並在訊息之間顯示時間。關閉後，所有操作和時間都顯示在每條訊息下方。",
@@ -875,6 +878,14 @@ export const messages = {
   "settings.tab.keyboard.description": "更改此裝置上的鍵盤快速鍵。",
   "settings.shortcuts.section": "快速鍵",
   "settings.shortcuts.fixed.section": "固定快速鍵",
+  "settings.shortcuts.command.readSelection": "朗讀所選文字",
+  "settings.shortcuts.readSelection.description":
+    "在應用中選擇文字，然後點選揚聲器圖示。你也可以按快速鍵開始或停止朗讀。OpenBot 會在需要時下載 Supertonic 3（145 MB）。",
+  "settings.shortcuts.readSelection.permission": "請在「系統設定」>「隱私與安全性」>「輔助功能」中允許 OpenBot 訪問。",
+  "settings.shortcuts.readSelection.empty": "請在允許訪問所選內容的應用中選擇文字，然後重試。",
+  "settings.shortcuts.readSelection.tooLong": "每次最多可選擇 100,000 個字元。",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic 不支援朗讀此語言。",
+  "settings.shortcuts.readSelection.failed": "無法朗讀所選文字。",
   "settings.shortcuts.command.newThread": "新討論串",
   "settings.shortcuts.command.previousThread": "上一個討論串",
   "settings.shortcuts.command.nextThread": "下一個討論串",

@@ -170,6 +170,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Mostrar etapas do agente",
   "settings.showAgentSteps.description":
     "Abre por padrão o raciocínio, as etapas de ferramentas e as mudanças de memória de cada turno neste dispositivo e navegador.",
+  "settings.showAcpNotes.title": "Mostrar notas de agentes ACP",
+  "settings.showAcpNotes.description":
+    "Mostra como mensagens do chat as notas que Gemini, Grok e outros agentes ACP escrevem entre as etapas neste dispositivo e navegador. Algumas notas contêm o raciocínio do agente.",
   "settings.compactMessageActions.title": "Ações de mensagem compactas",
   "settings.compactMessageActions.description":
     "Mostra Reagir, Responder e Mais ao lado de uma mensagem, e a hora entre as mensagens. Desativado, todas as ações e a hora aparecem abaixo de cada mensagem.",
@@ -939,6 +942,16 @@ export const messages = {
   "settings.tab.keyboard.description": "Altere os atalhos de teclado neste dispositivo.",
   "settings.shortcuts.section": "Atalhos",
   "settings.shortcuts.fixed.section": "Atalhos fixos",
+  "settings.shortcuts.command.readSelection": "Ler o texto selecionado em voz alta",
+  "settings.shortcuts.readSelection.description":
+    "Selecione um texto em um aplicativo e clique no ícone do alto-falante. Você também pode usar o atalho para iniciar ou parar a leitura. O OpenBot baixa o Supertonic 3 (145 MB) se necessário.",
+  "settings.shortcuts.readSelection.permission":
+    "Permita o acesso do OpenBot em Ajustes do Sistema > Privacidade e Segurança > Acessibilidade.",
+  "settings.shortcuts.readSelection.empty":
+    "Selecione um texto em um app que permita acesso à seleção e tente de novo.",
+  "settings.shortcuts.readSelection.tooLong": "Selecione até 100.000 caracteres por vez.",
+  "settings.shortcuts.readSelection.unsupported": "O Supertonic não pode ler neste idioma.",
+  "settings.shortcuts.readSelection.failed": "Não foi possível ler o texto selecionado em voz alta.",
   "settings.shortcuts.command.newThread": "Novo tópico",
   "settings.shortcuts.command.previousThread": "Tópico anterior",
   "settings.shortcuts.command.nextThread": "Próximo tópico",

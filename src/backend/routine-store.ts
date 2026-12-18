@@ -144,6 +144,7 @@ export interface OwnedRoutineRecord extends Omit<OwnedRoutine, "trigger"> {
 }
 
 export interface RoutineRecordInput {
+  legacyChat?: boolean;
   name: string;
   instruction: string;
   active: boolean;
@@ -434,6 +435,7 @@ export class RoutineStore {
             limitPolicy,
             missedPolicy,
             ...(runIn ? { runIn } : {}),
+            ...(input.runIn ? { legacyChat: input.legacyChat === true } : {}),
             trigger: eventTrigger,
           },
         },
@@ -662,7 +664,7 @@ export class RoutineStore {
         .prepare(
           `SELECT ${this.runColumns}
            FROM ${this.tables.runTable}
-           WHERE routine_id = ? AND ${this.tables.ownerColumn} = ?
+           WHERE +routine_id = ? AND ${this.tables.ownerColumn} = ?
              AND status IN ('queued', 'running', 'needs-attention')
            ORDER BY created_at, run_id`,
         )
@@ -672,14 +674,13 @@ export class RoutineStore {
 
   protected openRunRows(ownerId: string): OwnedRoutineRun[] {
     return databaseRows(
-      this.database.connection
-        .prepare(
-          `SELECT ${this.runColumns}
+      cachedStatement(
+        this.database.connection,
+        `SELECT ${this.runColumns}
            FROM ${this.tables.runTable}
            WHERE ${this.tables.ownerColumn} = ? AND status IN ('queued', 'running', 'needs-attention')
            ORDER BY created_at, run_id`,
-        )
-        .all(ownerId),
+      ).all(ownerId),
     ).map((row) => this.#run(row));
   }
 

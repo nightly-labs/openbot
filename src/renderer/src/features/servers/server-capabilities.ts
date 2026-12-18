@@ -28,6 +28,9 @@ export function serverSupportsCapability(
 ): boolean {
   if (
     (capability === "follow-ups-v1" ||
+      capability === "agent-meet-v1" ||
+      capability === "agent-meet-recovery-v1" ||
+      capability === "agent-meet-model-v1" ||
       capability === "remote-desktop-setup" ||
       capability === "channel-chats-v1" ||
       capability === "channel-delete-v1" ||
@@ -151,6 +154,7 @@ export function serverSupportsCapability(
       capability === "context-reset-v1" ||
       capability === "routine-recovery-v1" ||
       capability === "routine-run-place-v1" ||
+      capability === "routine-cards-v1" ||
       capability === "routine-check-scripts-v1" ||
       capability === "webhook-tests-v1" ||
       capability === "webhook-sender-secret-v1" ||

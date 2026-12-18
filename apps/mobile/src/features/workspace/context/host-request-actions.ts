@@ -2,6 +2,8 @@ import { isAvatarMimeType } from "@openbot/contracts/avatar-images";
 import { decodeCustomWidgetPicture, decodeCustomWidgetSnapshot } from "@openbot/contracts/custom-widgets";
 import { FEEDBACK_CHECK_CAPABILITY } from "@openbot/contracts/feedback";
 import {
+  type ArchivedAgentTasksCursor,
+  type ArchivedAgentTasksPage,
   type AvatarColor,
   agentSpeed,
   assertStorageUsageScope,
@@ -61,6 +63,7 @@ import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
 import { AGENT_ADMIN_CAPABILITY, AGENT_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/agent-admin-v1";
+import { AGENT_ARCHIVED_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-archived-threads-v1";
 import {
   AGENT_BACKUP_MODELS_CAPABILITY,
   AGENT_BACKUP_MODELS_ROUTES,
@@ -97,6 +100,7 @@ import {
   AGENT_INSTRUCTIONS_CAPABILITY,
   AGENT_INSTRUCTIONS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-instructions-v1";
+import { AGENT_MEET_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/agent-meet-model-v1";
 import { AGENT_MEMORIES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memories-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import {
@@ -242,6 +246,7 @@ import {
   ROUTINE_CALENDAR_ROUTES,
   routineCalendarOfCompact,
 } from "@openbot/contracts/team-protocol/routine-calendar-v1";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import {
   decodeRemovedRoutineCheckScript,
   decodeRoutineCheckScripts,
@@ -385,6 +390,7 @@ import {
   listRoutineResultOptions,
   listSharedTables,
   manageOpenBotMcp,
+  meetModelSettings,
   messagingConnectorAddOrchestrator,
   messagingConnectorComplete,
   messagingConnectorConnect,
@@ -490,6 +496,7 @@ import {
   listAgentThreadBranches,
   listAgentThreadReads,
   listAgentThreadUnread,
+  listArchivedAgentTasks,
   listAttentionQueue,
   listMessagePins,
   loadInstanceTransferSummary,
@@ -511,6 +518,7 @@ import {
   startAgentTask,
   startLiveVoice,
   stopLiveVoice,
+  stopRoutineRun,
   type TeamApiRequest,
   TeamRequestError,
 } from "@openbot/team-client/team-api-requests";
@@ -599,12 +607,14 @@ type HostRequestActions = Pick<
   | "followUpServer"
   | "followUpStatus"
   | "followUps"
+  | "loadArchivedRoutineTask"
   | "loadAttentionQueue"
   | "loadAgentTaskConversation"
   | "loadOlderAgentTaskMessages"
   | "startAgentTask"
   | "runQueuedMessageAsTask"
   | "sendAgentTaskMessage"
+  | "stopRoutineRun"
   | "controlAgentTask"
   | "renameAgentThread"
   | "deleteAgentThread"
@@ -689,6 +699,7 @@ type HostRequestActions = Pick<
   | "loadServerAgentLimit"
   | "setServerAgentLimit"
   | "loadServerVoiceModel"
+  | "meetModelSettings"
   | "changeServerVoiceModel"
   | "loadServerSignalHome"
   | "setServerSignalHome"
@@ -896,6 +907,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
   const has = (serverId: string, capability: string) => hasCapability(capabilities, serverId, capability);
   return {
     canSearchFiles: (serverId) => has(serverId, CONVERSATION_FILE_SEARCH_CAPABILITY),
+    canUseRoutineCards: (serverId) => has(serverId, ROUTINE_CARDS_CAPABILITY),
     canUseTasks: (serverId) => has(serverId, AGENT_TASKS_CAPABILITY),
     canUseFollowUps: (serverId) => has(serverId, FOLLOW_UPS_CAPABILITY),
     canUseAttentionQueue: (serverId) => has(serverId, ATTENTION_QUEUE_CAPABILITY),
@@ -1187,6 +1199,13 @@ export function createHostRequestActions({
     setServerTurnLimits: async (input, serverId) => runTeamRequest(setHostTurnLimits(turnLimitsAdmin(serverId), input)),
     loadServerAgentLimit: async (serverId) => runTeamRequest(getHostAgentLimit(agentLimitAdmin(serverId))),
     setServerAgentLimit: async (input, serverId) => runTeamRequest(setHostAgentLimit(agentLimitAdmin(serverId), input)),
+    meetModelSettings: async (input, serverId) =>
+      runTeamRequest(
+        meetModelSettings(
+          capabilityApi(serverId, AGENT_MEET_MODEL_CAPABILITY, "mobile.server.settings.voiceModelUnsupported"),
+          input,
+        ),
+      ),
     loadServerVoiceModel: async (serverId) => runTeamRequest(getHostVoiceModel(voiceModelAdmin(serverId))),
     loadServerSignalHome: async (serverId) => runTeamRequest(getHostSignalHome(signalHomeAdmin(serverId))),
     setServerSignalHome: async (home, serverId) => runTeamRequest(setHostSignalHome(signalHomeAdmin(serverId), home)),
@@ -1762,12 +1781,39 @@ export function createHostRequestActions({
       requestFollowUpServer(capabilityApi(serverId, FOLLOW_UPS_CAPABILITY, "error.agent.followUpsRead"), change),
     followUps: (serverId, change) =>
       requestFollowUps(capabilityApi(serverId, FOLLOW_UPS_CAPABILITY, "error.agent.followUpsRead"), change),
+    loadArchivedRoutineTask: async (agentId, target, serverId) => {
+      if (
+        !has(serverId, AGENT_ARCHIVED_THREADS_CAPABILITY) ||
+        (!has(serverId, ROUTINE_CARDS_CAPABILITY) && !("taskId" in target))
+      )
+        return null;
+      const request = capabilityApi(serverId, AGENT_ARCHIVED_THREADS_CAPABILITY, "mobile.chat.threads.unsupported");
+      const seen = new Set<string>();
+      let before: ArchivedAgentTasksCursor | null = null;
+      for (;;) {
+        const page: ArchivedAgentTasksPage = await runTeamRequest(listArchivedAgentTasks(request, { agentId, before }));
+        const task = page.tasks.find((item) =>
+          "taskId" in target ? item.id === target.taskId : item.routineId === target.routineId,
+        );
+        if (task) return task;
+        const last = page.tasks.at(-1);
+        if (!page.hasMore || !last || seen.has(last.threadId)) return null;
+        seen.add(last.threadId);
+        before = { updatedAt: last.updatedAt, threadId: last.threadId };
+      }
+    },
     loadAttentionQueue: async (serverId) =>
       runTeamRequest(
         listAttentionQueue(capabilityApi(serverId, ATTENTION_QUEUE_CAPABILITY, "mobile.agent.attention.unsupported")),
       ),
     loadAgentTaskConversation: async (input, serverId, openingChat = false) =>
-      runTeamRequest(readAgentTask(tasksApi(serverId), input, openingChat && has(serverId, FEEDBACK_CHECK_CAPABILITY))),
+      runTeamRequest(
+        readAgentTask(
+          tasksApi(serverId),
+          input,
+          openingChat && (has(serverId, FEEDBACK_CHECK_CAPABILITY) || has(serverId, ROUTINE_CARDS_CAPABILITY)),
+        ),
+      ),
     loadOlderAgentTaskMessages: async (input, serverId) =>
       runTeamRequest(
         readAgentThreadPage(
@@ -1780,6 +1826,10 @@ export function createHostRequestActions({
       runTeamRequest(runQueuedMessageAsAgentTask(queueTaskApi(serverId), input)),
     sendAgentTaskMessage: async (input, serverId) =>
       runTeamRequest(sendAgentTaskMessage(threadMessageApi(serverId, input), input)),
+    stopRoutineRun: async (input, serverId) =>
+      runTeamRequest(
+        stopRoutineRun(capabilityApi(serverId, ROUTINE_CARDS_CAPABILITY, "mobile.chat.threads.unsupported"), input),
+      ),
     controlAgentTask: async (action, input, serverId) =>
       runTeamRequest(agentTaskControl(tasksApi(serverId), action, input)),
     renameAgentThread: async (input, serverId) => runTeamRequest(renameAgentThread(threadsApi(serverId), input)),

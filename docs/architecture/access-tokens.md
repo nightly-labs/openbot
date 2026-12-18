@@ -12,10 +12,10 @@ The Worker variable `ACCESS_TOKEN_LIFETIME_MINUTES` can override the default.
 
 | Value | Lifetime |
 | --- | --- |
-| unset with `SESSION_TRUTH_MODE=read` and an `ACCOUNT_LIVE` binding | 30 min |
+| unset with `SESSION_TRUTH_MODE=read` and an `ACCOUNT_LIVE` binding | 60 min |
 | unset in all other cases | 10 min |
-| an integer from 10 to 30 | that number of minutes |
-| any other value (empty, `9`, `31`, `20.5`, text) | 10 min |
+| an integer from 10 to 60 | that number of minutes |
+| any other value (empty, `9`, `61`, `20.5`, text) | 10 min |
 
 The expiry is never later than the expiry of the auth session.
 
@@ -27,7 +27,7 @@ client change:
 | Lifetime | New token after | Token requests in 1 h at 1 request each 30 s |
 | --- | --- | --- |
 | 10 min | 8 min | 8 |
-| 30 min | 24 min | 3 |
+| 60 min | 48 min | 2 |
 
 `bun run test:account-access-token` checks both rows with the real client.
 
@@ -54,7 +54,7 @@ never accepts a token: each path also reads the auth session.
 | Open live socket | revoke push, see [Account live socket](account-live.md#revoke-push) | at once for a revoke by the Worker; at the next `*/1` cron run for a direct D1 write |
 | Expired token (any route) | signature and expiry only, returns 401 `access_token_expired` | not a revocation check |
 
-`bun run test:access-token-revoke` runs these paths on a local Worker with a 30 min lifetime. It
+`bun run test:access-token-revoke` runs these paths on a local Worker with a 60 min lifetime. It
 revokes one sign-in by logout and one by a direct D1 write, and records how long each path took to
 refuse the old token. The report is in `.openbot-build/access-token-revoke/report.json`. A local run
 on 2026-12-05 measured: after a sign-out, all paths refused in less than 60 ms, and the sockets
@@ -69,7 +69,7 @@ of them, with the same bound. See [Shared session change feed](session-feed-shar
 
 ## Deployment and rollback
 
-The production configuration meets both conditions for 30 min. Test and preview use
+The production configuration meets both conditions for 60 min. Test and preview use
 `SESSION_TRUTH_MODE=off` and keep 10 min. Do not increase the lifetime when revocation push
 is off. A revoked live socket can then stay open until another event closes it.
 

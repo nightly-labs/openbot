@@ -157,6 +157,9 @@ export const messages = {
   "settings.showAgentSteps.title": "แสดงขั้นตอนของเอเจนต์",
   "settings.showAgentSteps.description":
     "เปิดการคิด ขั้นตอนเครื่องมือ และการเปลี่ยนแปลงความจำของแต่ละรอบไว้ตั้งแต่แรกบนอุปกรณ์และเบราว์เซอร์นี้",
+  "settings.showAcpNotes.title": "แสดงบันทึกจากเอเจนต์ ACP",
+  "settings.showAcpNotes.description":
+    "แสดงบันทึกที่ Gemini, Grok และเอเจนต์ ACP อื่นๆ เขียนระหว่างขั้นตอนเป็นข้อความแชท บนอุปกรณ์และเบราว์เซอร์นี้ บันทึกบางรายการมีการคิดของเอเจนต์",
   "settings.compactMessageActions.title": "การดำเนินการข้อความแบบกะทัดรัด",
   "settings.compactMessageActions.description":
     "แสดง “แสดงความรู้สึก” “ตอบกลับ” และ “เพิ่มเติม” ข้างข้อความ และแสดงเวลาระหว่างข้อความ เมื่อปิดไว้ การดำเนินการทั้งหมดและเวลาจะแสดงใต้แต่ละข้อความ",
@@ -895,6 +898,15 @@ export const messages = {
   "settings.tab.keyboard.description": "เปลี่ยนปุ่มลัดแป้นพิมพ์บนอุปกรณ์นี้",
   "settings.shortcuts.section": "ปุ่มลัด",
   "settings.shortcuts.fixed.section": "ปุ่มลัดแบบตายตัว",
+  "settings.shortcuts.command.readSelection": "อ่านออกเสียงข้อความที่เลือก",
+  "settings.shortcuts.readSelection.description":
+    "เลือกข้อความในแอปแล้วคลิกไอคอนลำโพง คุณยังใช้แป้นลัดเพื่อเริ่มหรือหยุดอ่านได้อีกด้วย OpenBot จะดาวน์โหลด Supertonic 3 (145 MB) หากจำเป็น",
+  "settings.shortcuts.readSelection.permission":
+    "อนุญาตให้ OpenBot เข้าถึงได้ในการตั้งค่าระบบ > ความเป็นส่วนตัวและความปลอดภัย > การช่วยการเข้าถึง",
+  "settings.shortcuts.readSelection.empty": "เลือกข้อความในแอปที่อนุญาตให้เข้าถึงข้อความที่เลือก แล้วลองอีกครั้ง",
+  "settings.shortcuts.readSelection.tooLong": "เลือกข้อความได้สูงสุดครั้งละ 100,000 อักขระ",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic ไม่รองรับการอ่านภาษานี้",
+  "settings.shortcuts.readSelection.failed": "อ่านออกเสียงข้อความที่เลือกไม่ได้",
   "settings.shortcuts.command.newThread": "เธรดใหม่",
   "settings.shortcuts.command.previousThread": "เธรดก่อนหน้า",
   "settings.shortcuts.command.nextThread": "เธรดถัดไป",

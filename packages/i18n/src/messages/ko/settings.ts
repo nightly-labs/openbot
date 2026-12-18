@@ -165,6 +165,9 @@ export const messages = {
   "settings.showAgentSteps.title": "에이전트 단계 표시",
   "settings.showAgentSteps.description":
     "이 기기와 브라우저에서 각 턴의 생각, 도구 단계, 메모리 변경을 기본으로 펼쳐서 보여줘요.",
+  "settings.showAcpNotes.title": "ACP 에이전트 메모 표시",
+  "settings.showAcpNotes.description":
+    "이 기기와 브라우저에서 Gemini, Grok 및 기타 ACP 에이전트가 단계 사이에 쓰는 메모를 채팅 메시지로 표시합니다. 일부 메모에는 에이전트의 생각이 들어 있습니다.",
   "settings.compactMessageActions.title": "간단한 메시지 작업",
   "settings.compactMessageActions.description":
     "메시지 옆에 반응, 답장, 더 보기를 표시하고 메시지 사이에 시간을 표시합니다. 끄면 모든 작업과 시간이 각 메시지 아래에 표시됩니다.",
@@ -907,6 +910,15 @@ export const messages = {
   "settings.tab.keyboard.description": "이 기기의 키보드 단축키를 변경합니다.",
   "settings.shortcuts.section": "단축키",
   "settings.shortcuts.fixed.section": "고정 단축키",
+  "settings.shortcuts.command.readSelection": "선택한 텍스트 읽어 주기",
+  "settings.shortcuts.readSelection.description":
+    "앱에서 텍스트를 선택하고 스피커 아이콘을 클릭하세요. 단축키로 읽기를 시작하거나 중지할 수도 있습니다. 필요한 경우 OpenBot이 Supertonic 3(145MB)를 다운로드합니다.",
+  "settings.shortcuts.readSelection.permission":
+    "시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 OpenBot을 허용하세요.",
+  "settings.shortcuts.readSelection.empty": "선택한 텍스트에 접근할 수 있는 앱에서 텍스트를 선택한 후 다시 시도하세요.",
+  "settings.shortcuts.readSelection.tooLong": "한 번에 최대 100,000자까지 선택하세요.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic은 이 언어를 읽을 수 없습니다.",
+  "settings.shortcuts.readSelection.failed": "선택한 텍스트를 읽을 수 없어요.",
   "settings.shortcuts.command.newThread": "새 스레드",
   "settings.shortcuts.command.previousThread": "이전 스레드",
   "settings.shortcuts.command.nextThread": "다음 스레드",
