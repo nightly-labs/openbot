@@ -224,7 +224,8 @@ export function serverSupportsCapability(
       capability === "dashboard-pages-v1" ||
       capability === "provider-accounts-events-v1" ||
       capability === "notification-only-my-agents-v1" ||
-      capability === "agent-memory-archive-v1") &&
+      capability === "agent-memory-archive-v1" ||
+      capability === "spreadsheet-cells-v1") &&
     server?.kind === "remote"
   ) {
     return server.compatibility?.capabilities.includes(capability) === true;

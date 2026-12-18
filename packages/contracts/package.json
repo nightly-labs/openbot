@@ -261,6 +261,7 @@
     "./team-protocol/agent-instructions-v1": "./src/team-protocol/agent-instructions-v1.ts",
     "./team-protocol/context-reset-v1": "./src/team-protocol/context-reset-v1.ts",
     "./team-protocol/events-v1": "./src/team-protocol/events-v1.ts",
+    "./team-protocol/spreadsheet-cells-v1": "./src/team-protocol/spreadsheet-cells-v1.ts",
     "./team-protocol/workspace-directory-v1": "./src/team-protocol/workspace-directory-v1.ts",
     "./team-protocol/conversation-file-search-v1": "./src/team-protocol/conversation-file-search-v1.ts",
     "./team-protocol/routine-flow-stop-v1": "./src/team-protocol/routine-flow-stop-v1.ts",
@@ -510,6 +511,7 @@
     "typecheck": "bun ../../scripts/type-checker.ts --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@betteroffice/xlsx": "0.6.1",
     "emoji-regex": "10.6.0",
     "fflate": "catalog:",
     "marked": "catalog:"

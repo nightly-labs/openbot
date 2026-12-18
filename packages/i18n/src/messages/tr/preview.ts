@@ -29,6 +29,9 @@ export const messages = {
   "preview.spreadsheet.tooLarge":
     "Bu elektronik tablo önizleme için çok büyük. Tamamını görmek için dosyayı açın veya indirin.",
   "preview.spreadsheet.truncated": "Önizleme ilk {rows} satır ve {columns} sütunla sınırlı.",
+  "preview.spreadsheet.editCell": "{cell} hücresini düzenle",
+  "preview.spreadsheet.readCellFailed": "Bu hücre okunamadı.",
+  "preview.spreadsheet.saveCellFailed": "Bu hücre kaydedilemedi.",
   "preview.document.readFailed": "Bu belge okunamadı.",
   "preview.document.empty": "Bu belgede gösterilecek metin yok.",
   "preview.document.truncated": "Önizleme belgenin ilk bölümüyle sınırlandırıldı.",

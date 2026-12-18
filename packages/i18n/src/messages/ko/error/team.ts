@@ -117,6 +117,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "이 연결에서는 컨텍스트 압축을 지원하지 않아요.",
   "error.team.messageDeleteUnsupported": "이 연결은 메시지 삭제를 지원하지 않아요.",
   "error.team.workspaceDirectoryUnsupported": "이 연결에서는 폴더 표시를 지원하지 않아요.",
+  "error.team.spreadsheetCellsUnsupported": "이 연결에서는 스프레드시트 편집을 지원하지 않습니다.",
   "error.team.conversationFileSearchUnsupported": "이 연결에서는 파일 검색을 지원하지 않아요.",
   "error.team.threadMessageSearchUnsupported": "이 연결에서는 사이드 스레드 검색을 지원하지 않아요.",
   "error.team.sideQuestionUnsupported": "이 연결에서는 사이드 질문을 지원하지 않아요.",
