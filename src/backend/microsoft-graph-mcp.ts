@@ -1,9 +1,11 @@
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { isOutlookMcpUrl, type OutlookMcpKind, outlookMcpKind } from "@openbot/contracts/outlook-mcp";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { z } from "zod";
+import { runCauseEffect } from "./effect-boundary";
 import { readLimitedBody } from "./limited-body";
+import { type McpOperationError, mcpFailure } from "./mcp-effects";
 import { microsoftProtectedResourceMetadataUrl, withMicrosoftProtectedResourceMetadata } from "./microsoft-mcp-sign-in";
 
 export const MICROSOFT_GRAPH_API_URL = "https://graph.microsoft.com/v1.0";
@@ -417,10 +419,12 @@ export function withMicrosoftGraphMcpFetch(
     if (!isOutlookMcpUrl(target)) return wrapped(input, init);
     const headers = new Headers(init?.headers);
     const body = await normalizeRequestBody(init?.body);
-    return handleMicrosoftGraphMcpRequest(
-      target,
-      { method: init?.method ?? "GET", headers, body, signal: init?.signal ?? undefined },
-      options,
+    return runCauseEffect(
+      handleMicrosoftGraphMcpRequest(
+        target,
+        { method: init?.method ?? "GET", headers, body, signal: init?.signal ?? undefined },
+        options,
+      ),
     );
   };
 }
@@ -434,11 +438,11 @@ async function normalizeRequestBody(body: RequestInit["body"]): Promise<Uint8Arr
   return new Response(body).text();
 }
 
-export async function handleMicrosoftGraphMcpRequest(
+export const handleMicrosoftGraphMcpRequest = Effect.fn("MicrosoftGraphMcp.handleRequest")(function* (
   resourceUrl: string,
   request: GraphRequestInput,
   options: MicrosoftGraphMcpOptions = {},
-): Promise<Response> {
+): Effect.fn.Return<Response, McpOperationError> {
   const kind = outlookMcpKind(resourceUrl);
   if (!kind) return new Response(null, { status: 404 });
   const method = request.method.toUpperCase();
@@ -472,7 +476,7 @@ export async function handleMicrosoftGraphMcpRequest(
   if (Array.isArray(parsed)) {
     const replies: unknown[] = [];
     for (const item of parsed) {
-      const outcome = await handleJsonRpcMessage(kind, item, token, request.signal, options);
+      const outcome = yield* handleJsonRpcMessage(kind, item, token, request.signal, options);
       if (outcome.unauthorized) return unauthorizedTokenResponse();
       if (outcome.reply !== null) replies.push(outcome.reply);
     }
@@ -480,11 +484,11 @@ export async function handleMicrosoftGraphMcpRequest(
     return jsonRpcResponse(replies, 200);
   }
 
-  const outcome = await handleJsonRpcMessage(kind, parsed, token, request.signal, options);
+  const outcome = yield* handleJsonRpcMessage(kind, parsed, token, request.signal, options);
   if (outcome.unauthorized) return unauthorizedTokenResponse();
   if (outcome.reply === null) return new Response(null, { status: 202 });
   return jsonRpcResponse(outcome.reply, 200);
-}
+});
 
 function unauthorizedTokenResponse(): Response {
   return new Response(JSON.stringify({ error: "invalid_token" }), {
@@ -516,13 +520,13 @@ const jsonRpcRequestSchema = z.object({
   params: z.unknown().optional(),
 });
 
-async function handleJsonRpcMessage(
+const handleJsonRpcMessage = Effect.fn("MicrosoftGraphMcp.handleJsonRpcMessage")(function* (
   kind: OutlookMcpKind,
   message: unknown,
   token: string,
   signal: AbortSignal | undefined,
   options: MicrosoftGraphMcpOptions,
-): Promise<{ unauthorized?: true; reply: unknown | null }> {
+): Effect.fn.Return<{ unauthorized?: true; reply: unknown | null }, McpOperationError> {
   const parsed = jsonRpcRequestSchema.safeParse(message);
   if (!parsed.success) {
     return { reply: { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid JSON-RPC request." } } };
@@ -537,7 +541,9 @@ async function handleJsonRpcMessage(
     return { reply: isNotification ? null : { jsonrpc: "2.0", id, result: {} } };
   }
   if (method === "initialize") {
-    const check = await graphFetch(token, "/me?$select=id", { method: "GET", signal }, options);
+    const check = yield* graphFetch(token, "/me?$select=id", { method: "GET", signal }, options).pipe(
+      Effect.mapError(mcpFailure),
+    );
     if (check.status === 401) return { unauthorized: true, reply: null };
     if (check.status === 403) {
       return {
@@ -587,7 +593,7 @@ async function handleJsonRpcMessage(
           : { jsonrpc: "2.0", id, error: { code: -32602, message: "Invalid tool call arguments." } },
       };
     }
-    const executed = await executeTool(kind, call.data.name, call.data.arguments ?? {}, token, signal, options);
+    const executed = yield* executeTool(kind, call.data.name, call.data.arguments ?? {}, token, signal, options);
     if (executed.unauthorized) return { unauthorized: true, reply: null };
     return {
       reply: isNotification
@@ -607,31 +613,35 @@ async function handleJsonRpcMessage(
       ? null
       : { jsonrpc: "2.0", id, error: { code: -32601, message: `Unsupported MCP method: ${method}` } },
   };
-}
+});
 
 type ToolOutcome = { unauthorized: true } | { unauthorized?: false; text: string; isError?: true };
 
-async function executeTool(
+const executeTool = Effect.fn("MicrosoftGraphMcp.executeTool")(function* (
   kind: OutlookMcpKind,
   name: string,
   args: DynamicRecord,
   token: string,
   signal: AbortSignal | undefined,
   options: MicrosoftGraphMcpOptions,
-): Promise<ToolOutcome> {
-  try {
-    if (kind === "mail") return await executeMailTool(name, args, token, signal, options);
-    return await executeCalendarTool(name, args, token, signal, options);
-  } catch (error) {
-    if (error instanceof GraphUnauthorizedError) return { unauthorized: true };
-    if (error instanceof GraphToolError) return { text: error.message, isError: true };
-    const message = error instanceof Error ? error.message : String(error);
-    return { text: `Microsoft Graph request failed: ${message}`, isError: true };
-  }
-}
+): Effect.fn.Return<ToolOutcome> {
+  const run =
+    kind === "mail"
+      ? executeMailTool(name, args, token, signal, options)
+      : executeCalendarTool(name, args, token, signal, options);
+  return yield* run.pipe(
+    Effect.catchTags({
+      GraphUnauthorizedError: () => Effect.succeed<ToolOutcome>({ unauthorized: true }),
+      GraphToolError: (error) => Effect.succeed<ToolOutcome>({ text: error.message, isError: true }),
+    }),
+  );
+});
 
-class GraphUnauthorizedError extends Error {}
-class GraphToolError extends Error {}
+class GraphUnauthorizedError extends Schema.TaggedError<GraphUnauthorizedError>()("GraphUnauthorizedError", {}) {}
+
+class GraphToolError extends Schema.TaggedError<GraphToolError>()("GraphToolError", {
+  message: Schema.String,
+}) {}
 
 const listFoldersSchema = z.object({ top: z.number().int().min(1).max(100).optional() });
 const listMessagesSchema = z.object({
@@ -748,26 +758,28 @@ const findFreeBusySchema = z.object({
   availabilityViewInterval: z.number().int().min(5).max(1440).optional(),
 });
 
-function parseArgs<T>(schema: z.ZodType<T>, raw: DynamicRecord): T {
+function parseArgs<T>(schema: z.ZodType<T>, raw: DynamicRecord): Effect.Effect<T, GraphToolError> {
   const parsed = schema.safeParse(raw);
-  if (!parsed.success) throw new GraphToolError(`Invalid arguments: ${z.prettifyError(parsed.error)}`);
-  return parsed.data;
+  if (!parsed.success) {
+    return Effect.fail(new GraphToolError({ message: `Invalid arguments: ${z.prettifyError(parsed.error)}` }));
+  }
+  return Effect.succeed(parsed.data);
 }
 
 const MESSAGE_SUMMARY_SELECT =
   "id,conversationId,subject,from,toRecipients,ccRecipients,receivedDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,bodyPreview,importance,flag,categories";
 
-async function executeMailTool(
+const executeMailTool = Effect.fn("MicrosoftGraphMcp.executeMailTool")(function* (
   name: string,
   rawArgs: DynamicRecord,
   token: string,
   signal: AbortSignal | undefined,
   options: MicrosoftGraphMcpOptions,
-): Promise<ToolOutcome> {
+): Effect.fn.Return<ToolOutcome, GraphUnauthorizedError | GraphToolError> {
   if (name === "list_folders") {
-    const args = parseArgs(listFoldersSchema, rawArgs);
+    const args = yield* parseArgs(listFoldersSchema, rawArgs);
     const top = args.top ?? 50;
-    const data = await graphJson(
+    const data = yield* graphJson(
       token,
       `/me/mailFolders?$top=${top}&$select=id,displayName,totalItemCount,unreadItemCount,parentFolderId`,
       { method: "GET", signal },
@@ -783,21 +795,21 @@ async function executeMailTool(
   }
 
   if (name === "list_messages") {
-    const args = parseArgs(listMessagesSchema, rawArgs);
+    const args = yield* parseArgs(listMessagesSchema, rawArgs);
     const folder = encodeURIComponent(args.folder ?? "inbox");
     const params = new URLSearchParams({
       $top: String(args.top ?? 20),
       $select: MESSAGE_SUMMARY_SELECT,
-      $orderby: "receivedDateTime desc",
     });
+    if (!args.unreadOnly && !args.from) params.set("$orderby", "receivedDateTime desc");
     if (args.skip !== undefined) params.set("$skip", String(args.skip));
     const filters: string[] = [];
     if (args.unreadOnly) filters.push("isRead eq false");
     if (args.from) filters.push(`from/emailAddress/address eq '${escapeODataString(args.from)}'`);
-    if (args.after) filters.push(`receivedDateTime ge ${validateIsoDateTime(args.after, "after")}`);
-    if (args.before) filters.push(`receivedDateTime le ${validateIsoDateTime(args.before, "before")}`);
+    if (args.after) filters.push(`receivedDateTime ge ${yield* validateIsoDateTime(args.after, "after", "start")}`);
+    if (args.before) filters.push(`receivedDateTime le ${yield* validateIsoDateTime(args.before, "before", "end")}`);
     if (filters.length > 0) params.set("$filter", filters.join(" and "));
-    const data = await graphJson(
+    const data = yield* graphJson(
       token,
       `/me/mailFolders/${folder}/messages?${params.toString()}`,
       { method: "GET", signal },
@@ -807,13 +819,13 @@ async function executeMailTool(
   }
 
   if (name === "search_messages") {
-    const args = parseArgs(searchMessagesSchema, rawArgs);
+    const args = yield* parseArgs(searchMessagesSchema, rawArgs);
     const params = new URLSearchParams({
       $search: `"${args.query.replace(/["\\]/gu, " ").trim()}"`,
       $top: String(args.top ?? 20),
       $select: MESSAGE_SUMMARY_SELECT,
     });
-    const data = await graphJson(
+    const data = yield* graphJson(
       token,
       `/me/messages?${params.toString()}`,
       { method: "GET", headers: { ConsistencyLevel: "eventual" }, signal },
@@ -823,9 +835,9 @@ async function executeMailTool(
   }
 
   if (name === "get_message") {
-    const args = parseArgs(getMessageSchema, rawArgs);
+    const args = yield* parseArgs(getMessageSchema, rawArgs);
     const id = encodeURIComponent(args.messageId);
-    const data = await graphJson(
+    const data = yield* graphJson(
       token,
       `/me/messages/${id}?$select=id,conversationId,subject,from,sender,toRecipients,ccRecipients,bccRecipients,replyTo,receivedDateTime,sentDateTime,lastModifiedDateTime,isRead,isDraft,hasAttachments,importance,flag,categories,webLink,body&$expand=attachments($select=id,name,contentType,size,isInline)`,
       { method: "GET", signal },
@@ -835,14 +847,14 @@ async function executeMailTool(
   }
 
   if (name === "get_conversation") {
-    const args = parseArgs(getConversationSchema, rawArgs);
+    const args = yield* parseArgs(getConversationSchema, rawArgs);
     const params = new URLSearchParams({
       $filter: `conversationId eq '${escapeODataString(args.conversationId)}'`,
       $top: String(args.top ?? 20),
       $select:
         "id,conversationId,subject,from,toRecipients,ccRecipients,receivedDateTime,isRead,isDraft,hasAttachments,body,bodyPreview",
     });
-    const data = await graphJson(token, `/me/messages?${params.toString()}`, { method: "GET", signal }, options);
+    const data = yield* graphJson(token, `/me/messages?${params.toString()}`, { method: "GET", signal }, options);
     const messages = arrayField(data, "value")
       .map(formatMessageDetail)
       .sort((a, b) => (a.receivedDateTime ?? "").localeCompare(b.receivedDateTime ?? ""));
@@ -850,13 +862,13 @@ async function executeMailTool(
   }
 
   if (name === "list_drafts") {
-    const args = parseArgs(listDraftsSchema, rawArgs);
+    const args = yield* parseArgs(listDraftsSchema, rawArgs);
     const params = new URLSearchParams({
       $top: String(args.top ?? 20),
       $select: MESSAGE_SUMMARY_SELECT,
       $orderby: "lastModifiedDateTime desc",
     });
-    const data = await graphJson(
+    const data = yield* graphJson(
       token,
       `/me/mailFolders/drafts/messages?${params.toString()}`,
       { method: "GET", signal },
@@ -866,11 +878,11 @@ async function executeMailTool(
   }
 
   if (name === "create_draft") {
-    const args = parseArgs(createDraftSchema, rawArgs);
+    const args = yield* parseArgs(createDraftSchema, rawArgs);
     let created: unknown;
     if (args.replyToMessageId) {
       const action = args.replyAll ? "createReplyAll" : "createReply";
-      created = await graphJson(
+      created = yield* graphJson(
         token,
         `/me/messages/${encodeURIComponent(args.replyToMessageId)}/${action}`,
         { method: "POST", body: {}, signal },
@@ -879,7 +891,7 @@ async function executeMailTool(
       const draftId = stringField(created, "id");
       const patch = draftPatchPayload(args);
       if (draftId && Object.keys(patch).length > 0) {
-        created = await graphJson(
+        created = yield* graphJson(
           token,
           `/me/messages/${encodeURIComponent(draftId)}`,
           { method: "PATCH", body: patch, signal },
@@ -887,7 +899,7 @@ async function executeMailTool(
         );
       }
     } else {
-      created = await graphJson(
+      created = yield* graphJson(
         token,
         "/me/messages",
         { method: "POST", body: draftPatchPayload(args), signal },
@@ -912,13 +924,13 @@ async function executeMailTool(
   }
 
   if (name === "update_draft") {
-    const args = parseArgs(updateDraftSchema, rawArgs);
-    await ensureIsDraft(token, args.draftId, signal, options);
+    const args = yield* parseArgs(updateDraftSchema, rawArgs);
+    yield* ensureIsDraft(token, args.draftId, signal, options);
     const patch = draftPatchPayload(args);
     if (Object.keys(patch).length === 0) {
-      throw new GraphToolError("Provide at least one field to update on the draft.");
+      return yield* new GraphToolError({ message: "Provide at least one field to update on the draft." });
     }
-    const updated = await graphJson(
+    const updated = yield* graphJson(
       token,
       `/me/messages/${encodeURIComponent(args.draftId)}`,
       { method: "PATCH", body: patch, signal },
@@ -940,15 +952,15 @@ async function executeMailTool(
   }
 
   if (name === "delete_draft") {
-    const args = parseArgs(deleteDraftSchema, rawArgs);
-    await ensureIsDraft(token, args.draftId, signal, options);
-    await graphVoid(token, `/me/messages/${encodeURIComponent(args.draftId)}`, { method: "DELETE", signal }, options);
+    const args = yield* parseArgs(deleteDraftSchema, rawArgs);
+    yield* ensureIsDraft(token, args.draftId, signal, options);
+    yield* graphVoid(token, `/me/messages/${encodeURIComponent(args.draftId)}`, { method: "DELETE", signal }, options);
     return { text: JSON.stringify({ deleted: true, draftId: args.draftId }) };
   }
 
   if (name === "move_message") {
-    const args = parseArgs(moveMessageSchema, rawArgs);
-    const moved = await graphJson(
+    const args = yield* parseArgs(moveMessageSchema, rawArgs);
+    const moved = yield* graphJson(
       token,
       `/me/messages/${encodeURIComponent(args.messageId)}/move`,
       { method: "POST", body: { destinationId: args.destinationFolder }, signal },
@@ -967,15 +979,17 @@ async function executeMailTool(
   }
 
   if (name === "update_message") {
-    const args = parseArgs(updateMessageSchema, rawArgs);
+    const args = yield* parseArgs(updateMessageSchema, rawArgs);
     const patch: GraphMessagePatch = {};
     if (args.isRead !== undefined) patch.isRead = args.isRead;
     if (args.flagStatus !== undefined) patch.flag = { flagStatus: args.flagStatus };
     if (args.categories !== undefined) patch.categories = args.categories;
     if (Object.keys(patch).length === 0) {
-      throw new GraphToolError("Provide at least one field (isRead, flagStatus, or categories) to update.");
+      return yield* new GraphToolError({
+        message: "Provide at least one field (isRead, flagStatus, or categories) to update.",
+      });
     }
-    const updated = await graphJson(
+    const updated = yield* graphJson(
       token,
       `/me/messages/${encodeURIComponent(args.messageId)}`,
       { method: "PATCH", body: patch, signal },
@@ -996,22 +1010,22 @@ async function executeMailTool(
     };
   }
 
-  throw new GraphToolError(`Unknown Outlook Mail tool: ${name}`);
-}
+  return yield* new GraphToolError({ message: `Unknown Outlook Mail tool: ${name}` });
+});
 
 const EVENT_SUMMARY_SELECT =
   "id,subject,start,end,isAllDay,isCancelled,location,organizer,attendees,isOnlineMeeting,onlineMeetingUrl,onlineMeeting,responseStatus,showAs,sensitivity,bodyPreview,webLink";
 
-async function executeCalendarTool(
+const executeCalendarTool = Effect.fn("MicrosoftGraphMcp.executeCalendarTool")(function* (
   name: string,
   rawArgs: DynamicRecord,
   token: string,
   signal: AbortSignal | undefined,
   options: MicrosoftGraphMcpOptions,
-): Promise<ToolOutcome> {
+): Effect.fn.Return<ToolOutcome, GraphUnauthorizedError | GraphToolError> {
   if (name === "list_calendars") {
-    const args = parseArgs(listCalendarsSchema, rawArgs);
-    const data = await graphJson(
+    const args = yield* parseArgs(listCalendarsSchema, rawArgs);
+    const data = yield* graphJson(
       token,
       `/me/calendars?$top=${args.top ?? 50}&$select=id,name,isDefaultCalendar,canEdit,owner,color`,
       { method: "GET", signal },
@@ -1028,7 +1042,7 @@ async function executeCalendarTool(
   }
 
   if (name === "list_events") {
-    const args = parseArgs(listEventsSchema, rawArgs);
+    const args = yield* parseArgs(listEventsSchema, rawArgs);
     const params = new URLSearchParams({
       startDateTime: args.startDateTime,
       endDateTime: args.endDateTime,
@@ -1039,7 +1053,7 @@ async function executeCalendarTool(
     const basePath = args.calendarId
       ? `/me/calendars/${encodeURIComponent(args.calendarId)}/calendarView`
       : "/me/calendarView";
-    const data = await graphJson(
+    const data = yield* graphJson(
       token,
       `${basePath}?${params.toString()}`,
       { method: "GET", headers: timeZoneHeader(args.timeZone), signal },
@@ -1049,11 +1063,11 @@ async function executeCalendarTool(
   }
 
   if (name === "get_event") {
-    const args = parseArgs(getEventSchema, rawArgs);
+    const args = yield* parseArgs(getEventSchema, rawArgs);
     const path = args.calendarId
       ? `/me/calendars/${encodeURIComponent(args.calendarId)}/events/${encodeURIComponent(args.eventId)}`
       : `/me/events/${encodeURIComponent(args.eventId)}`;
-    const data = await graphJson(
+    const data = yield* graphJson(
       token,
       path,
       { method: "GET", headers: timeZoneHeader(args.timeZone), signal },
@@ -1063,7 +1077,7 @@ async function executeCalendarTool(
   }
 
   if (name === "create_event") {
-    const args = parseArgs(createEventSchema, rawArgs);
+    const args = yield* parseArgs(createEventSchema, rawArgs);
     const tz = args.timeZone ?? "UTC";
     const payload: GraphEventPayload = {
       subject: args.subject,
@@ -1078,12 +1092,12 @@ async function executeCalendarTool(
     if (args.isAllDay !== undefined) payload.isAllDay = args.isAllDay;
     if (args.isOnlineMeeting !== undefined) payload.isOnlineMeeting = args.isOnlineMeeting;
     const path = args.calendarId ? `/me/calendars/${encodeURIComponent(args.calendarId)}/events` : "/me/events";
-    const created = await graphJson(token, path, { method: "POST", body: payload, signal }, options);
+    const created = yield* graphJson(token, path, { method: "POST", body: payload, signal }, options);
     return { text: JSON.stringify(formatEvent(created, true), null, 2) };
   }
 
   if (name === "update_event") {
-    const args = parseArgs(updateEventSchema, rawArgs);
+    const args = yield* parseArgs(updateEventSchema, rawArgs);
     const tz = args.timeZone ?? "UTC";
     const payload: GraphEventPayload = {};
     if (args.subject !== undefined) payload.subject = args.subject;
@@ -1097,29 +1111,29 @@ async function executeCalendarTool(
     if (args.isAllDay !== undefined) payload.isAllDay = args.isAllDay;
     if (args.isOnlineMeeting !== undefined) payload.isOnlineMeeting = args.isOnlineMeeting;
     if (Object.keys(payload).length === 0) {
-      throw new GraphToolError("Provide at least one field to update on the event.");
+      return yield* new GraphToolError({ message: "Provide at least one field to update on the event." });
     }
     const path = args.calendarId
       ? `/me/calendars/${encodeURIComponent(args.calendarId)}/events/${encodeURIComponent(args.eventId)}`
       : `/me/events/${encodeURIComponent(args.eventId)}`;
-    const updated = await graphJson(token, path, { method: "PATCH", body: payload, signal }, options);
+    const updated = yield* graphJson(token, path, { method: "PATCH", body: payload, signal }, options);
     return { text: JSON.stringify(formatEvent(updated, true), null, 2) };
   }
 
   if (name === "delete_event") {
-    const args = parseArgs(deleteEventSchema, rawArgs);
+    const args = yield* parseArgs(deleteEventSchema, rawArgs);
     const path = args.calendarId
       ? `/me/calendars/${encodeURIComponent(args.calendarId)}/events/${encodeURIComponent(args.eventId)}`
       : `/me/events/${encodeURIComponent(args.eventId)}`;
-    await graphVoid(token, path, { method: "DELETE", signal }, options);
+    yield* graphVoid(token, path, { method: "DELETE", signal }, options);
     return { text: JSON.stringify({ deleted: true, eventId: args.eventId }) };
   }
 
   if (name === "respond_to_event") {
-    const args = parseArgs(respondToEventSchema, rawArgs);
+    const args = yield* parseArgs(respondToEventSchema, rawArgs);
     const payload: GraphRespondPayload = { sendResponse: args.sendResponse ?? true };
     if (args.comment !== undefined) payload.comment = args.comment;
-    await graphVoid(
+    yield* graphVoid(
       token,
       `/me/events/${encodeURIComponent(args.eventId)}/${args.action}`,
       { method: "POST", body: payload, signal },
@@ -1129,9 +1143,9 @@ async function executeCalendarTool(
   }
 
   if (name === "find_free_busy") {
-    const args = parseArgs(findFreeBusySchema, rawArgs);
+    const args = yield* parseArgs(findFreeBusySchema, rawArgs);
     const tz = args.timeZone ?? "UTC";
-    const result = await graphFetch(
+    const result = yield* graphFetch(
       token,
       "/me/calendar/getSchedule",
       {
@@ -1147,35 +1161,37 @@ async function executeCalendarTool(
       },
       options,
     );
-    if (result.status === 401) throw new GraphUnauthorizedError();
+    if (result.status === 401) return yield* new GraphUnauthorizedError();
     if (result.status === 400 || result.status === 403 || result.status === 501) {
-      throw new GraphToolError(
-        `Microsoft Graph getSchedule is not available for this account (${graphErrorMessage(result.body) ?? `HTTP ${result.status}`}). Use list_events to check your own calendar instead.`,
-      );
+      return yield* new GraphToolError({
+        message: `Microsoft Graph getSchedule is not available for this account (${graphErrorMessage(result.body) ?? `HTTP ${result.status}`}). Use list_events to check your own calendar instead.`,
+      });
     }
-    if (!result.ok) throw graphHttpError(result.status, result.body);
+    if (!result.ok) return yield* graphHttpError(result.status, result.body);
     return { text: JSON.stringify({ schedules: arrayField(result.body, "value") }, null, 2) };
   }
 
-  throw new GraphToolError(`Unknown Outlook Calendar tool: ${name}`);
-}
+  return yield* new GraphToolError({ message: `Unknown Outlook Calendar tool: ${name}` });
+});
 
-async function ensureIsDraft(
+const ensureIsDraft = Effect.fn("MicrosoftGraphMcp.ensureIsDraft")(function* (
   token: string,
   draftId: string,
   signal: AbortSignal | undefined,
   options: MicrosoftGraphMcpOptions,
-): Promise<void> {
-  const existing = await graphJson(
+): Effect.fn.Return<void, GraphUnauthorizedError | GraphToolError> {
+  const existing = yield* graphJson(
     token,
     `/me/messages/${encodeURIComponent(draftId)}?$select=id,isDraft`,
     { method: "GET", signal },
     options,
   );
   if (booleanField(existing, "isDraft") !== true) {
-    throw new GraphToolError("This message is not a draft. OpenBot only edits or deletes draft messages.");
+    return yield* new GraphToolError({
+      message: "This message is not a draft. OpenBot only edits or deletes draft messages.",
+    });
   }
-}
+});
 
 function draftPatchPayload(args: {
   to?: string[] | undefined;
@@ -1217,11 +1233,28 @@ function escapeODataString(value: string): string {
   return value.replace(/'/gu, "''");
 }
 
-function validateIsoDateTime(value: string, field: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/u.test(value)) {
-    throw new GraphToolError(`${field} must be an ISO 8601 date or date-time.`);
+const ISO_DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/u;
+const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2}(?:\.\d+)?))?(Z|[+-]\d{2}:\d{2})?$/u;
+
+function validateIsoDateTime(
+  value: string,
+  field: string,
+  edge: "start" | "end",
+): Effect.Effect<string, GraphToolError> {
+  let normalized: string | null = null;
+  if (ISO_DATE_ONLY.test(value)) {
+    normalized = edge === "start" ? `${value}T00:00:00Z` : `${value}T23:59:59Z`;
+  } else {
+    const match = ISO_DATE_TIME.exec(value);
+    if (match) {
+      const [, date, hm, sec, tz] = match;
+      normalized = `${date}T${hm}:${sec ?? "00"}${tz ?? "Z"}`;
+    }
   }
-  return value;
+  if (!normalized || Number.isNaN(Date.parse(normalized))) {
+    return Effect.fail(new GraphToolError({ message: `${field} must be an ISO 8601 date or date-time.` }));
+  }
+  return Effect.succeed(normalized);
 }
 
 function formatMessageSummary(raw: unknown) {
@@ -1386,35 +1419,35 @@ interface GraphFetchResult {
   body: unknown;
 }
 
-async function graphJson(
+const graphJson = Effect.fn("MicrosoftGraphMcp.graphJson")(function* (
   token: string,
   path: string,
   request: GraphFetchOptions,
   options: MicrosoftGraphMcpOptions,
-): Promise<DynamicRecord> {
-  const result = await graphFetch(token, path, request, options);
-  if (result.status === 401) throw new GraphUnauthorizedError();
-  if (!result.ok) throw graphHttpError(result.status, result.body);
+): Effect.fn.Return<DynamicRecord, GraphUnauthorizedError | GraphToolError> {
+  const result = yield* graphFetch(token, path, request, options);
+  if (result.status === 401) return yield* new GraphUnauthorizedError();
+  if (!result.ok) return yield* graphHttpError(result.status, result.body);
   return isDynamicRecord(result.body) ? result.body : {};
-}
+});
 
-async function graphVoid(
+const graphVoid = Effect.fn("MicrosoftGraphMcp.graphVoid")(function* (
   token: string,
   path: string,
   request: GraphFetchOptions,
   options: MicrosoftGraphMcpOptions,
-): Promise<void> {
-  const result = await graphFetch(token, path, request, options);
-  if (result.status === 401) throw new GraphUnauthorizedError();
-  if (!result.ok) throw graphHttpError(result.status, result.body);
-}
+): Effect.fn.Return<void, GraphUnauthorizedError | GraphToolError> {
+  const result = yield* graphFetch(token, path, request, options);
+  if (result.status === 401) return yield* new GraphUnauthorizedError();
+  if (!result.ok) return yield* graphHttpError(result.status, result.body);
+});
 
-async function graphFetch(
+const graphFetch = Effect.fn("MicrosoftGraphMcp.graphFetch")(function* (
   token: string,
   path: string,
   request: GraphFetchOptions,
   options: MicrosoftGraphMcpOptions,
-): Promise<GraphFetchResult> {
+): Effect.fn.Return<GraphFetchResult, GraphToolError> {
   const run = options.fetch ?? fetch;
   const baseUrl = (options.apiUrl ?? MICROSOFT_GRAPH_API_URL).replace(/\/+$/u, "");
   const headers = new Headers({
@@ -1425,24 +1458,30 @@ async function graphFetch(
   });
   const timeout = AbortSignal.timeout(GRAPH_TIMEOUT_MS);
   const signal = request.signal ? AbortSignal.any([request.signal, timeout]) : timeout;
-  const response = await run(`${baseUrl}${path}`, {
-    method: request.method,
-    headers,
-    ...(request.body !== undefined ? { body: JSON.stringify(request.body) } : {}),
-    redirect: "error",
-    signal,
+  const response = yield* Effect.tryPromise({
+    try: () =>
+      run(`${baseUrl}${path}`, {
+        method: request.method,
+        headers,
+        ...(request.body !== undefined ? { body: JSON.stringify(request.body) } : {}),
+        redirect: "error",
+        signal,
+      }),
+    catch: (error) =>
+      new GraphToolError({
+        message: `Microsoft Graph request failed: ${error instanceof Error ? error.message : String(error)}`,
+      }),
   });
-  const bytes = await Effect.runPromise(
-    readLimitedBody(
-      response,
-      GRAPH_BODY_LIMIT,
-      (reason) =>
-        new GraphToolError(
+  const bytes = yield* readLimitedBody(
+    response,
+    GRAPH_BODY_LIMIT,
+    (reason) =>
+      new GraphToolError({
+        message:
           reason === "too-large"
             ? "Microsoft Graph returned a response larger than 4 MB."
             : "Could not read the Microsoft Graph response.",
-        ),
-    ),
+      }),
   );
   let body: unknown = null;
   if (bytes.byteLength > 0) {
@@ -1453,7 +1492,7 @@ async function graphFetch(
     }
   }
   return { ok: response.ok, status: response.status, body };
-}
+});
 
 function graphErrorMessage(body: unknown): string | null {
   if (!isDynamicRecord(body) || !isDynamicRecord(body.error)) return null;
@@ -1464,12 +1503,12 @@ function graphErrorMessage(body: unknown): string | null {
 function graphHttpError(status: number, body: unknown): GraphToolError {
   const detail = graphErrorMessage(body);
   if (status === 403) {
-    return new GraphToolError(
-      `Microsoft Graph denied this action${detail ? `: ${detail}` : ""}. Check that Outlook permissions are approved for this account.`,
-    );
+    return new GraphToolError({
+      message: `Microsoft Graph denied this action${detail ? `: ${detail}` : ""}. Check that Outlook permissions are approved for this account.`,
+    });
   }
   if (status === 429) {
-    return new GraphToolError("Microsoft Graph rate limit reached. Try again in a moment.");
+    return new GraphToolError({ message: "Microsoft Graph rate limit reached. Try again in a moment." });
   }
-  return new GraphToolError(`Microsoft Graph returned HTTP ${status}${detail ? `: ${detail}` : ""}.`);
+  return new GraphToolError({ message: `Microsoft Graph returned HTTP ${status}${detail ? `: ${detail}` : ""}.` });
 }

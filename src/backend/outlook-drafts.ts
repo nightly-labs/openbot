@@ -30,7 +30,7 @@ export interface OutlookDraft {
   attachments: string[];
 }
 
-export interface OutlookSent {
+interface OutlookSent {
   messageId: string;
   conversationId: string;
 }

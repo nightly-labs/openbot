@@ -734,14 +734,12 @@ const send = Effect.fn("McpOAuthProxy.send")(function* (
 ): Effect.fn.Return<Response, McpOperationError> {
   const headers = yield* mcpSync(() => upstreamHeaders(target, token, requestHeaders));
   if (isOutlookMcpUrl(target.url)) {
-    return yield* mcpCall(() =>
-      handleMicrosoftGraphMcpRequest(target.url, {
-        method,
-        headers,
-        body: body ? new Uint8Array(body) : null,
-        signal: controller.signal,
-      }),
-    );
+    return yield* handleMicrosoftGraphMcpRequest(target.url, {
+      method,
+      headers,
+      body: body ? new Uint8Array(body) : null,
+      signal: controller.signal,
+    });
   }
   const origin = new URL(target.url).origin;
   let url = new URL(target.url);
