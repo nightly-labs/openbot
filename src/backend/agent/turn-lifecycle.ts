@@ -93,6 +93,7 @@ import {
   ROUTINE_RUN_AUTHOR,
   routineResultSummary,
   shownFileNames,
+  skippedFormLine,
 } from "./finish-check";
 import { readCapturedSteps } from "./handoff-tool-steps";
 import type { ImageGenRuntime } from "./image-gen-runtime";
@@ -1277,11 +1278,15 @@ export class TurnLifecycle {
       .sort((first, second) => snapshot.messages.indexOf(first) - snapshot.messages.indexOf(second))
       .map((message) => redact(message.text));
     const requestTurnIds = new Set([...earlierTurnIds, turnId]);
-    const completedForms = snapshot.messages.flatMap((message) => {
-      const line =
-        message.turnId !== undefined && requestTurnIds.has(message.turnId) ? completedFormLine(message) : null;
-      return line === null ? [] : [redact(line)];
-    });
+    const completedForms: string[] = [];
+    const skippedForms: string[] = [];
+    for (const message of snapshot.messages) {
+      if (message.turnId === undefined || !requestTurnIds.has(message.turnId)) continue;
+      const completed = completedFormLine(message);
+      if (completed !== null) completedForms.push(redact(completed));
+      const skipped = skippedFormLine(message);
+      if (skipped !== null) skippedForms.push(redact(skipped));
+    }
     const shownFiles = snapshot.messages.flatMap((message) =>
       message.turnId !== undefined && requestTurnIds.has(message.turnId) ? shownFileNames(message).map(redact) : [],
     );
@@ -1307,6 +1312,7 @@ export class TurnLifecycle {
       ...(earlierAnswers.length > 0 ? { earlierAnswers } : {}),
       ...(earlierGaps.length > 0 ? { earlierGaps } : {}),
       ...(completedForms.length > 0 ? { completedForms } : {}),
+      ...(skippedForms.length > 0 ? { skippedForms } : {}),
       ...(shownFiles.length > 0 ? { shownFiles } : {}),
       continuations,
       ...(awaitsTeammate ? { awaitsTeammate } : {}),

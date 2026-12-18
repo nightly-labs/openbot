@@ -25,7 +25,7 @@ const RESULT_CHARACTERS = 240;
 const MISSING_CHARACTERS = 600;
 const EARLIER_ANSWERS = 3;
 const EARLIER_ANSWER_CHARACTERS = 2_000;
-const COMPLETED_FORMS = 10;
+const FORM_LINES = 10;
 const SHOWN_FILES = 20;
 
 export const FinishCheckResult = Schema.Struct({
@@ -60,6 +60,7 @@ export interface FinishCheckInput {
   earlierAnswers?: readonly string[];
   earlierGaps?: readonly string[];
   completedForms?: readonly string[];
+  skippedForms?: readonly string[];
   shownFiles?: readonly string[];
   continuations: number;
   awaitsTeammate?: boolean;
@@ -213,13 +214,27 @@ export function completedFormLine(message: Pick<ConversationMessage, "questionPr
   return `${status}: ${kind}${title} (${fields})`;
 }
 
+export function skippedFormLine(message: Pick<ConversationMessage, "questionPrompt" | "uiBlock">): string | null {
+  const block = message.uiBlock;
+  if (
+    message.questionPrompt?.resolution?.status !== "cancelled" ||
+    block?.spec.type !== "form" ||
+    block.state.status !== "closed" ||
+    block.state.outcome ||
+    block.state.autoAnswer?.done
+  )
+    return null;
+  const kind = block.vault ? `Vault ${block.vault.kind} form` : "form";
+  return `${kind} "${oneLine(block.spec.title)}"`;
+}
+
 function completedFormLines(forms: readonly string[]): string[] {
   if (forms.length === 0) return [];
   return [
     "",
     "Forms of this request that the user already completed in the chat. OpenBot keeps the values private and gave the result to the agent:",
     "<completed-forms>",
-    ...forms.slice(-COMPLETED_FORMS).map((form) => `- ${clip(oneLine(form), STEP_CHARACTERS)}`),
+    ...forms.slice(-FORM_LINES).map((form) => `- ${clip(oneLine(form), STEP_CHARACTERS)}`),
     "</completed-forms>",
   ];
 }
@@ -263,6 +278,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const plan = input.plan?.steps.map((step) => `- [${step.status}] ${oneLine(step.text)}`) ?? [];
   const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? []);
   const forms = completedFormLines(input.completedForms ?? []);
+  const skipped = input.skippedForms ?? [];
   const files = shownFileLines(input.shownFiles ?? []);
   const answer = answerPart(input.answer.trim(), ANSWER_CHARACTERS);
   const partShown = answer.includes(MIDDLE_LEFT_OUT) || earlier.some((line) => line.includes(MIDDLE_LEFT_OUT));
@@ -336,6 +352,15 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
       : []),
     ...earlier,
     ...forms,
+    ...(skipped.length > 0
+      ? [
+          "",
+          "Forms the user closed without submitting during this request:",
+          "<skipped-forms>",
+          ...skipped.slice(-FORM_LINES).map((form) => `- ${clip(tagSafe(oneLine(form)), STEP_CHARACTERS)}`),
+          "</skipped-forms>",
+        ]
+      : []),
     ...files,
     "",
     ...(tools.length === 0
@@ -411,6 +436,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     ...(earlier.length > 0
       ? [
           "Judge the earlier answers and the last answer together. When the agent did or checked what an earlier check said, or showed that it was not needed, do not ask for it again, also not in different words. Do not ask again for a step that the agent already did, unless a later change of the agent makes it necessary again.",
+        ]
+      : []),
+    ...(skipped.length > 0
+      ? [
+          "A form in <skipped-forms> was shown and dismissed. Do not tell the agent to show it again or ask for the same item in other words unless the user later asks for it. Check independent work as usual.",
         ]
       : []),
     ...(forms.length > 0
