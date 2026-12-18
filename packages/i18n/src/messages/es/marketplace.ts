@@ -698,6 +698,16 @@ export const messages = {
   "marketplace.plugin.robinhood.prompt.watchlist":
     "¿Cómo se movió esta semana cada acción de mi lista de seguimiento de Robinhood?",
   "marketplace.plugin.robinhood.prompt.agenticCash": "¿Cuánto efectivo hay en mi cuenta Agentic de Robinhood?",
+  "marketplace.plugin.quantplay.tagline": "Cuentas de bróker de India y trading",
+  "marketplace.plugin.quantplay.description":
+    "Quantplay conecta a los agentes con tus cuentas en más de 10 brókers de India, como Zerodha, Upstox, Angel One y Kotak, con un solo inicio de sesión. Los agentes pueden leer posiciones, tenencias, órdenes, márgenes, pérdidas y ganancias, cadenas de opciones y datos de mercado en tiempo real, y crear, modificar o cancelar órdenes y cerrar posiciones. Los límites de stop loss y objetivo de cada cuenta se ejecutan en los servidores de Quantplay y cierran las posiciones automáticamente cuando se alcanza un límite. Añade una vez en Quantplay los datos de API de tu bróker, luego inicia sesión en el navegador y elige en la página de aprobación si los agentes pueden operar. Los agentes pueden crear órdenes, así que revisa cada orden antes de aprobarla.",
+  "marketplace.plugin.quantplay.app":
+    "Posiciones, tenencias, órdenes, datos de mercado y operaciones en más de 10 brókers de India, a través del servidor MCP de Quantplay con inicio de sesión en el navegador.",
+  "marketplace.plugin.quantplay.prompt.positions":
+    "¿Cuáles son mis posiciones abiertas y mis pérdidas y ganancias de hoy?",
+  "marketplace.plugin.quantplay.prompt.holdings": "Muestra mis tenencias en todas las cuentas de bróker conectadas.",
+  "marketplace.plugin.quantplay.prompt.optionChain":
+    "Muestra la cadena de opciones de NIFTY para el vencimiento más próximo.",
   "marketplace.plugin.huggingface.tagline": "Modelos, datasets y artículos en el Hub",
   "marketplace.plugin.huggingface.description":
     "Hugging Face permite a los agentes buscar modelos, datasets, Spaces, colecciones y artículos en el Hugging Face Hub, leer model cards y archivos de repositorios, ver una vista previa de datasets y buscar en la documentación de Hugging Face. Usa datos públicos del Hub y no necesita cuenta ni clave. Las herramientas solo leen: los agentes no pueden crear repositorios ni ejecutar jobs.",

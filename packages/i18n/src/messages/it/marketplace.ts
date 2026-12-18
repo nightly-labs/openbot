@@ -713,6 +713,16 @@ export const messages = {
   "marketplace.plugin.robinhood.prompt.watchlist":
     "Come si è mossa questa settimana ogni azione della mia watchlist Robinhood?",
   "marketplace.plugin.robinhood.prompt.agenticCash": "Quanta liquidità c'è nel mio conto Agentic di Robinhood?",
+  "marketplace.plugin.quantplay.tagline": "Conti di broker indiani e trading",
+  "marketplace.plugin.quantplay.description":
+    "Quantplay collega gli agenti ai tuoi conti presso oltre 10 broker indiani, come Zerodha, Upstox, Angel One e Kotak, con un solo accesso. Gli agenti possono leggere posizioni, titoli in portafoglio, ordini, margini, profitti e perdite, catene di opzioni e dati di mercato in tempo reale, e inserire, modificare o annullare ordini e chiudere posizioni. I limiti di stop loss e target di ogni conto girano sui server di Quantplay e chiudono automaticamente le posizioni quando si raggiunge un limite. Aggiungi una volta in Quantplay i dati API del tuo broker, poi accedi dal browser e scegli nella pagina di approvazione se gli agenti possono fare trading. Gli agenti possono inserire ordini, quindi controlla ogni ordine prima di approvarlo.",
+  "marketplace.plugin.quantplay.app":
+    "Posizioni, titoli in portafoglio, ordini, dati di mercato e operazioni presso oltre 10 broker indiani, tramite il server MCP di Quantplay con accesso dal browser.",
+  "marketplace.plugin.quantplay.prompt.positions":
+    "Quali sono le mie posizioni aperte e i profitti e le perdite di oggi?",
+  "marketplace.plugin.quantplay.prompt.holdings":
+    "Mostra i miei titoli in portafoglio su tutti i conti broker collegati.",
+  "marketplace.plugin.quantplay.prompt.optionChain": "Mostra la catena di opzioni NIFTY per la scadenza più vicina.",
   "marketplace.plugin.huggingface.tagline": "Modelli, dataset e paper sull'Hub",
   "marketplace.plugin.huggingface.description":
     "Hugging Face permette agli agenti di cercare modelli, dataset, Spaces, collezioni e paper sull'Hugging Face Hub, leggere model card e file dei repository, vedere un'anteprima dei dataset e cercare nella documentazione di Hugging Face. Usa dati pubblici dell'Hub e non richiede account né chiave. Gli strumenti leggono soltanto: gli agenti non possono creare repository né eseguire job.",

@@ -629,6 +629,14 @@ export const messages = {
   "marketplace.plugin.robinhood.prompt.positions": "내 Robinhood 포지션과 오늘의 움직임을 요약해 주세요.",
   "marketplace.plugin.robinhood.prompt.watchlist": "내 Robinhood 관심 종목은 이번 주에 각각 어떻게 움직였나요?",
   "marketplace.plugin.robinhood.prompt.agenticCash": "내 Robinhood Agentic 계좌에 현금이 얼마 있나요?",
+  "marketplace.plugin.quantplay.tagline": "인도 증권 계좌와 거래",
+  "marketplace.plugin.quantplay.description":
+    "Quantplay는 한 번의 로그인으로 Zerodha, Upstox, Angel One, Kotak 등 10곳 이상의 인도 증권사 계좌에 에이전트를 연결합니다. 에이전트는 포지션, 보유 종목, 주문, 증거금, 손익, 옵션 체인, 실시간 시장 데이터를 읽고, 주문을 넣거나 수정하거나 취소하고 포지션을 청산할 수 있습니다. 계좌별 손절과 목표 한도는 Quantplay 서버에서 실행되며, 한도에 도달하면 포지션을 자동으로 청산합니다. 증권사 API 정보를 Quantplay에 한 번 추가한 뒤 브라우저로 로그인하고, 승인 페이지에서 에이전트의 거래 허용 여부를 선택하세요. 에이전트가 주문을 넣을 수 있으므로 승인하기 전에 각 주문을 확인하세요.",
+  "marketplace.plugin.quantplay.app":
+    "10곳 이상의 인도 증권사의 포지션, 보유 종목, 주문, 시장 데이터와 거래를 브라우저 로그인으로 Quantplay MCP 서버를 통해 다룹니다.",
+  "marketplace.plugin.quantplay.prompt.positions": "지금 열린 포지션과 오늘 손익은?",
+  "marketplace.plugin.quantplay.prompt.holdings": "연결된 모든 증권 계좌의 보유 종목을 보여 줘.",
+  "marketplace.plugin.quantplay.prompt.optionChain": "가장 가까운 만기의 NIFTY 옵션 체인을 보여 줘.",
   "marketplace.plugin.huggingface.tagline": "Hub의 모델, 데이터셋, 논문",
   "marketplace.plugin.huggingface.description":
     "Hugging Face를 사용하면 에이전트가 Hugging Face Hub에서 모델, 데이터셋, Spaces, 컬렉션, 논문을 검색하고, 모델 카드와 저장소 파일을 읽고, 데이터셋을 미리 보고, Hugging Face 문서를 검색할 수 있어요. 공개 Hub 데이터를 사용하므로 계정도 키도 필요 없어요. 도구는 읽기만 해요. 에이전트는 저장소를 만들거나 작업(Jobs)을 실행할 수 없어요.",

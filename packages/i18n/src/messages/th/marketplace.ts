@@ -623,6 +623,14 @@ export const messages = {
   "marketplace.plugin.robinhood.prompt.positions": "สรุปสถานะการลงทุนใน Robinhood ของฉันและความเคลื่อนไหวของวันนี้",
   "marketplace.plugin.robinhood.prompt.watchlist": "หุ้นแต่ละตัวในรายการเฝ้าดู Robinhood ของฉันเคลื่อนไหวอย่างไรในสัปดาห์นี้",
   "marketplace.plugin.robinhood.prompt.agenticCash": "บัญชี Robinhood Agentic ของฉันมีเงินสดเท่าไร",
+  "marketplace.plugin.quantplay.tagline": "บัญชีโบรกเกอร์อินเดียและการซื้อขาย",
+  "marketplace.plugin.quantplay.description":
+    "Quantplay เชื่อมเอเจนต์เข้ากับบัญชีของคุณที่โบรกเกอร์อินเดียกว่า 10 ราย เช่น Zerodha, Upstox, Angel One และ Kotak ด้วยการลงชื่อเข้าใช้ครั้งเดียว เอเจนต์อ่านสถานะการถือครอง หลักทรัพย์ที่ถือ คำสั่งซื้อขาย มาร์จิน กำไรขาดทุน ออปชันเชน และข้อมูลตลาดแบบเรียลไทม์ได้ และส่ง แก้ไข หรือยกเลิกคำสั่ง รวมถึงปิดสถานะได้ ขีดจำกัดตัดขาดทุนและเป้าหมายของแต่ละบัญชีทำงานบนเซิร์ฟเวอร์ของ Quantplay และปิดสถานะให้อัตโนมัติเมื่อถึงขีดจำกัด เพิ่มข้อมูล API ของโบรกเกอร์ใน Quantplay หนึ่งครั้ง แล้วลงชื่อเข้าใช้ผ่านเบราว์เซอร์ และเลือกในหน้าการอนุมัติว่าเอเจนต์ซื้อขายได้หรือไม่ เอเจนต์ส่งคำสั่งซื้อขายได้ จึงควรตรวจสอบแต่ละคำสั่งก่อนอนุมัติ",
+  "marketplace.plugin.quantplay.app":
+    "สถานะการถือครอง หลักทรัพย์ที่ถือ คำสั่งซื้อขาย ข้อมูลตลาด และการซื้อขายที่โบรกเกอร์อินเดียกว่า 10 ราย ผ่านเซิร์ฟเวอร์ MCP ของ Quantplay พร้อมการลงชื่อเข้าใช้ในเบราว์เซอร์",
+  "marketplace.plugin.quantplay.prompt.positions": "ตอนนี้ฉันมีสถานะเปิดอะไรบ้าง และกำไรขาดทุนวันนี้เท่าไร",
+  "marketplace.plugin.quantplay.prompt.holdings": "แสดงหลักทรัพย์ที่ฉันถือในทุกบัญชีโบรกเกอร์ที่เชื่อมต่อ",
+  "marketplace.plugin.quantplay.prompt.optionChain": "แสดงออปชันเชนของ NIFTY สำหรับวันหมดอายุที่ใกล้ที่สุด",
   "marketplace.plugin.huggingface.tagline": "โมเดล ชุดข้อมูล และงานวิจัยบน Hub",
   "marketplace.plugin.huggingface.description":
     "Hugging Face ช่วยให้เอเจนต์ค้นหาโมเดล ชุดข้อมูล Spaces คอลเลกชัน และงานวิจัยบน Hugging Face Hub อ่าน model card และไฟล์ในรีโพสิทอรี ดูตัวอย่างชุดข้อมูล และค้นหาในเอกสารของ Hugging Face ใช้ข้อมูลสาธารณะของ Hub และไม่ต้องใช้บัญชีหรือคีย์ เครื่องมือเหล่านี้อ่านได้อย่างเดียว: เอเจนต์สร้างรีโพสิทอรีหรือเรียกใช้ job ไม่ได้",

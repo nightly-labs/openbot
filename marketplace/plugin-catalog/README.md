@@ -263,6 +263,27 @@ Troubleshooting:
 - A self-hosted TryPost: add an MCP server with the address of the instance followed by
   `/mcp/trypost`, in the MCP servers settings, and select Sign in.
 
+## Quantplay
+
+The listing connects to Quantplay's own MCP server at `https://mcp.quantplay.tech/mcp`
+(<https://www.quantplay.tech/ai-agents>). It answers 401 with a `Bearer` challenge. The
+protected-resource metadata names `https://mcp.quantplay.tech/`, which has dynamic client
+registration with S256 and the `code` response type, so the user signs in through the browser and
+types no key. The user first adds the API details of each broker account in Quantplay; the agent
+never sees them.
+
+On the consent screen, reading accounts is always on. Placing, modifying and cancelling orders, and
+changing stoploss, target and trail, are separate permissions that stay off until the user ticks
+them. Stoploss and target limits run on Quantplay's servers and auto-exit positions after a limit is
+hit. Reading is free; orders and risk limits need Quantplay PRO.
+
+Troubleshooting:
+
+- The agent cannot place an order: the trade permission was not ticked at sign-in, or the broker
+  account has no PRO plan. In the MCP servers settings, select Sign out on the Quantplay server,
+  then Sign in, and tick the order permission.
+- A broker account is missing: add or reconnect it in Quantplay, then ask the agent again.
+
 ## Adobe Analytics
 
 The listing connects to Adobe's own MCP server at `https://aa-mcp.adobe.io/mcp`

@@ -681,6 +681,14 @@ export const messages = {
     "Robinhood pozisyonlarımı ve bugün nasıl hareket ettiklerini özetle.",
   "marketplace.plugin.robinhood.prompt.watchlist": "Robinhood izleme listemdeki her hisse bu hafta nasıl hareket etti?",
   "marketplace.plugin.robinhood.prompt.agenticCash": "Robinhood Agentic hesabımda ne kadar nakit var?",
+  "marketplace.plugin.quantplay.tagline": "Hindistan aracı kurum hesapları ve alım satım",
+  "marketplace.plugin.quantplay.description":
+    "Quantplay, ajanları tek oturum açmayla Zerodha, Upstox, Angel One ve Kotak gibi 10'dan fazla Hint aracı kurumundaki hesaplarınıza bağlar. Ajanlar pozisyonları, varlıkları, emirleri, teminatları, kâr ve zararı, opsiyon zincirlerini ve canlı piyasa verilerini okuyabilir; emir verebilir, değiştirebilir veya iptal edebilir ve pozisyonları kapatabilir. Her hesabın zarar durdur ve hedef limitleri Quantplay'in sunucularında çalışır ve bir limite ulaşıldığında pozisyonları otomatik olarak kapatır. Aracı kurumunuzun API bilgilerini Quantplay'e bir kez ekleyin, ardından tarayıcıda oturum açın ve onay sayfasında ajanların alım satım yapıp yapamayacağını seçin. Ajanlar emir verebildiği için her emri onaylamadan önce gözden geçirin.",
+  "marketplace.plugin.quantplay.app":
+    "10'dan fazla Hint aracı kurumunda pozisyonlar, varlıklar, emirler, piyasa verileri ve işlemler; tarayıcıda oturum açarak Quantplay'in MCP sunucusu üzerinden.",
+  "marketplace.plugin.quantplay.prompt.positions": "Açık pozisyonlarım neler ve bugünkü kâr ve zararım ne?",
+  "marketplace.plugin.quantplay.prompt.holdings": "Bağlı tüm aracı kurum hesaplarımdaki varlıklarımı göster.",
+  "marketplace.plugin.quantplay.prompt.optionChain": "En yakın vade için NIFTY opsiyon zincirini göster.",
   "marketplace.plugin.huggingface.tagline": "Hub'daki modeller, veri kümeleri ve makaleler",
   "marketplace.plugin.huggingface.description":
     "Hugging Face, ajanların Hugging Face Hub'da modelleri, veri kümelerini, Spaces'i, koleksiyonları ve makaleleri aramasına, model kartlarını ve depo dosyalarını okumasına, veri kümelerini önizlemesine ve Hugging Face belgelerinde arama yapmasına olanak tanır. Herkese açık Hub verilerini kullanır ve hesap ya da anahtar gerektirmez. Araçlar yalnızca okur: ajanlar depo oluşturamaz ve iş (job) çalıştıramaz.",

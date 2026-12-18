@@ -339,6 +339,12 @@
       "detailSha256": "de85730802e38802ee01f6695c0c4d3adba9381cf4b1665a52a228df00f01939"
     },
     {
+      "slug": "quantplay",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "352d76a5d645e2b33b8ed60a4426e7231fbdc12f365f7eeb0ccb4c805fc24b76"
+    },
+    {
       "slug": "1inch",
       "version": "1.0.0",
       "featured": false,

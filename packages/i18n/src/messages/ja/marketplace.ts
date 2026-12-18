@@ -688,6 +688,14 @@ export const messages = {
   "marketplace.plugin.robinhood.prompt.positions": "Robinhood のポジションと今日の値動きをまとめてください。",
   "marketplace.plugin.robinhood.prompt.watchlist": "Robinhood のウォッチリストの各銘柄は今週どう動きましたか？",
   "marketplace.plugin.robinhood.prompt.agenticCash": "Robinhood の Agentic 口座には現金がいくらありますか？",
+  "marketplace.plugin.quantplay.tagline": "インドの証券口座と取引",
+  "marketplace.plugin.quantplay.description":
+    "Quantplay を使うと、エージェントは 1 回のサインインで、Zerodha、Upstox、Angel One、Kotak など 10 社以上のインドの証券会社の口座につながります。エージェントはポジション、保有銘柄、注文、証拠金、損益、オプションチェーン、リアルタイムの市場データを読み取り、注文の発注、変更、取消とポジションの手仕舞いができます。口座ごとのストップロスと利益目標の上限は Quantplay のサーバーで動き、上限に達するとポジションを自動で決済します。証券会社の API 情報を一度 Quantplay に追加してから、ブラウザでサインインし、承認ページでエージェントに取引を許可するかを選んでください。エージェントは注文を出せるので、承認する前に注文を 1 件ずつ確認してください。",
+  "marketplace.plugin.quantplay.app":
+    "10 社以上のインドの証券会社のポジション、保有銘柄、注文、市場データと取引。ブラウザでサインインし、Quantplay の MCP サーバーを使います。",
+  "marketplace.plugin.quantplay.prompt.positions": "今のオープンポジションと今日の損益は？",
+  "marketplace.plugin.quantplay.prompt.holdings": "接続したすべての証券口座の保有銘柄を表示して。",
+  "marketplace.plugin.quantplay.prompt.optionChain": "直近の満期の NIFTY オプションチェーンを表示して。",
   "marketplace.plugin.huggingface.tagline": "Hub のモデル、データセット、論文",
   "marketplace.plugin.huggingface.description":
     "Hugging Face を使うと、エージェントは Hugging Face Hub のモデル、データセット、Spaces、コレクション、論文を検索し、モデルカードやリポジトリのファイルを読み、データセットをプレビューし、Hugging Face のドキュメントを検索できます。公開されている Hub のデータを使うので、アカウントもキーも不要です。ツールは読み取り専用で、エージェントはリポジトリの作成やジョブの実行はできません。",

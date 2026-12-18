@@ -697,6 +697,14 @@ export const messages = {
   "marketplace.plugin.robinhood.prompt.watchlist":
     "Jak w tym tygodniu zmieniła się każda akcja z mojej listy obserwowanych w Robinhood?",
   "marketplace.plugin.robinhood.prompt.agenticCash": "Ile gotówki jest na moim rachunku Agentic w Robinhood?",
+  "marketplace.plugin.quantplay.tagline": "Indyjskie rachunki maklerskie i handel",
+  "marketplace.plugin.quantplay.description":
+    "Quantplay łączy agentów z Twoimi rachunkami u ponad 10 indyjskich brokerów, takich jak Zerodha, Upstox, Angel One i Kotak, za pomocą jednego logowania. Agenci mogą odczytywać pozycje, aktywa, zlecenia, depozyty, zyski i straty, łańcuchy opcji oraz dane rynkowe na żywo, a także składać, zmieniać i anulować zlecenia oraz zamykać pozycje. Limity stop loss i celu dla każdego rachunku działają na serwerach Quantplay i automatycznie zamykają pozycje po osiągnięciu limitu. Dodaj raz w Quantplay dane API swojego brokera, a potem zaloguj się w przeglądarce i wybierz na stronie zatwierdzania, czy agenci mogą handlować. Agenci mogą składać zlecenia, więc sprawdź każde zlecenie, zanim je zatwierdzisz.",
+  "marketplace.plugin.quantplay.app":
+    "Pozycje, aktywa, zlecenia, dane rynkowe i transakcje u ponad 10 indyjskich brokerów, przez serwer MCP Quantplay z logowaniem w przeglądarce.",
+  "marketplace.plugin.quantplay.prompt.positions": "Jakie mam otwarte pozycje i jaki jest dziś mój wynik?",
+  "marketplace.plugin.quantplay.prompt.holdings": "Pokaż moje aktywa na wszystkich połączonych rachunkach maklerskich.",
+  "marketplace.plugin.quantplay.prompt.optionChain": "Pokaż łańcuch opcji NIFTY dla najbliższego terminu wygaśnięcia.",
   "marketplace.plugin.huggingface.tagline": "Modele, zbiory danych i publikacje w Hub",
   "marketplace.plugin.huggingface.description":
     "Hugging Face pozwala agentom wyszukiwać modele, zbiory danych, Spaces, kolekcje i publikacje w Hugging Face Hub, czytać karty modeli i pliki repozytoriów, podglądać zbiory danych oraz przeszukiwać dokumentację Hugging Face. Korzysta z publicznych danych Hub i nie wymaga konta ani klucza. Narzędzia tylko czytają: agenci nie mogą tworzyć repozytoriów ani uruchamiać zadań.",

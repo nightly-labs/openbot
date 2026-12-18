@@ -669,6 +669,14 @@ export const messages = defineMessages("marketplace", {
   "marketplace.plugin.robinhood.prompt.positions": "Summarize my Robinhood positions and how they moved today.",
   "marketplace.plugin.robinhood.prompt.watchlist": "How did each stock on my Robinhood watchlist move this week?",
   "marketplace.plugin.robinhood.prompt.agenticCash": "How much cash is in my Robinhood Agentic account?",
+  "marketplace.plugin.quantplay.tagline": "Indian broker accounts and trading",
+  "marketplace.plugin.quantplay.description":
+    "Quantplay connects agents to your Indian broker accounts at 10+ brokers, such as Zerodha, Upstox, Angel One and Kotak, with one sign-in. Agents can read positions, holdings, orders, margins, P&L, option chains and live market data, and place, modify or cancel orders and square off positions. Stoploss and target limits for each account run on Quantplay's servers and auto-exit positions when a limit is hit. Add your broker's API details in Quantplay once, then sign in through the browser and choose on the approval page whether agents can trade. Agents can place orders, so review each order before you approve it.",
+  "marketplace.plugin.quantplay.app":
+    "Positions, holdings, orders, market data and trades at 10+ Indian brokers, over Quantplay's MCP server with browser sign-in.",
+  "marketplace.plugin.quantplay.prompt.positions": "What are my open positions and today's P&L?",
+  "marketplace.plugin.quantplay.prompt.holdings": "Show my holdings across all connected broker accounts.",
+  "marketplace.plugin.quantplay.prompt.optionChain": "Show the NIFTY option chain for the nearest expiry.",
   "marketplace.plugin.huggingface.tagline": "Models, datasets and papers on the Hub",
   "marketplace.plugin.huggingface.description":
     "Hugging Face lets agents search models, datasets, Spaces, collections and papers on the Hugging Face Hub, read model cards and repository files, preview datasets, and search the Hugging Face documentation. It uses public Hub data and needs no account and no key. The tools only read: agents cannot create repositories or run jobs.",

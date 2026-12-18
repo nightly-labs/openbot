@@ -681,6 +681,14 @@ export const messages = {
   "marketplace.plugin.robinhood.prompt.watchlist": "Hoe bewoog elk aandeel op mijn Robinhood-volglijst deze week?",
   "marketplace.plugin.robinhood.prompt.agenticCash":
     "Hoeveel contant geld staat er op mijn Robinhood Agentic-rekening?",
+  "marketplace.plugin.quantplay.tagline": "Indiase brokerrekeningen en handelen",
+  "marketplace.plugin.quantplay.description":
+    "Quantplay verbindt agents met één aanmelding met je rekeningen bij meer dan 10 Indiase brokers, zoals Zerodha, Upstox, Angel One en Kotak. Agents kunnen posities, bezittingen, orders, marges, winst en verlies, optieketens en live marktgegevens lezen, en orders plaatsen, wijzigen of annuleren en posities sluiten. Stoploss- en doellimieten voor elke rekening draaien op de servers van Quantplay en sluiten posities automatisch als een limiet is bereikt. Voeg de API-gegevens van je broker één keer toe in Quantplay, meld je dan aan in de browser en kies op de goedkeuringspagina of agents mogen handelen. Agents kunnen orders plaatsen, dus controleer elke order voordat je hem goedkeurt.",
+  "marketplace.plugin.quantplay.app":
+    "Posities, bezittingen, orders, marktgegevens en transacties bij meer dan 10 Indiase brokers, via de MCP-server van Quantplay met aanmelding in de browser.",
+  "marketplace.plugin.quantplay.prompt.positions": "Wat zijn mijn open posities en mijn winst en verlies van vandaag?",
+  "marketplace.plugin.quantplay.prompt.holdings": "Toon mijn bezittingen over alle gekoppelde brokerrekeningen.",
+  "marketplace.plugin.quantplay.prompt.optionChain": "Toon de NIFTY-optieketen voor de eerstvolgende expiratie.",
   "marketplace.plugin.huggingface.tagline": "Modellen, datasets en papers op de Hub",
   "marketplace.plugin.huggingface.description":
     "Met Hugging Face kunnen agents modellen, datasets, Spaces, collecties en papers op de Hugging Face Hub zoeken, modelkaarten en repositorybestanden lezen, datasets bekijken en de Hugging Face-documentatie doorzoeken. Het gebruikt openbare Hub-data en heeft geen account en geen sleutel nodig. De tools lezen alleen: agents kunnen geen repository’s maken of jobs uitvoeren.",
