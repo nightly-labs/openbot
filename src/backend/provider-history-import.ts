@@ -13,7 +13,12 @@ import {
   quietTeammateTurnDelivery,
   teammateRequest,
 } from "./agent/routine-quiet-runs";
-import { mergeProviderHistoryMessages, messagesFromThreadItems, threadTurnBaseTime } from "./conversation-snapshots";
+import {
+  isOpenBotNote,
+  mergeProviderHistoryMessages,
+  messagesFromThreadItems,
+  threadTurnBaseTime,
+} from "./conversation-snapshots";
 import { databaseRow, decodeConversationMessageJson, requiredStringColumn } from "./database/database-rows";
 import type { DeliveryContext } from "./mailbox-store";
 import { runIdOrigins } from "./message-run-ids";
@@ -372,7 +377,12 @@ function routineTurnAnswers(
         input.database.stagedProviderHistoryItems({ sessionId: input.sessionId, turnId, afterIndex, limit: 50 }),
       );
       for (const { item } of page) {
-        if (routine !== false && item.type === "userMessage" && typeof item.clientId === "string") {
+        if (
+          routine !== false &&
+          item.type === "userMessage" &&
+          typeof item.clientId === "string" &&
+          !isOpenBotNote(item)
+        ) {
           const delivery = input.findDelivery(item.clientId)?.delivery;
           const continuesQuietRun =
             delivery !== undefined &&
