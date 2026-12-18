@@ -1,4 +1,5 @@
-import { sourceText, sourceTextValues } from "@openbot/i18n/source";
+import { TRANSLATED_LOCALES } from "@openbot/i18n/locale";
+import { sourceText, sourceTextValues, sourceTranslateFor } from "@openbot/i18n/source";
 import { CANCEL_TEXT, chatFailureReason } from "../messaging-types";
 
 const OLD_SPACER = /\n⠀{8,}\s*$/u;
@@ -12,6 +13,15 @@ const SELF_CHAT_LIMITS = [
 ] as const;
 const SELF_CHAT_KEPT_MS = 6 * 60 * 60_000;
 const SELF_CHAT_PAUSE_MS = 10 * 60_000;
+
+let groupFailures: ReadonlySet<string> | undefined;
+
+export function isWhatsAppGroupFailure(text: string): boolean {
+  groupFailures ??= new Set(
+    TRANSLATED_LOCALES.map((locale) => sourceTranslateFor(locale)("status.messaging.whatsappGroupFailed")),
+  );
+  return groupFailures.has(text.trim());
+}
 
 let known: { posts: ReadonlySet<string>; menus: readonly string[] } | null = null;
 
