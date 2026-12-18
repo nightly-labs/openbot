@@ -2118,9 +2118,15 @@ same agent published again gets the same link. An account can have up to 5 publi
 Worker checks this in the statement that writes the row, so a client or two requests at once cannot
 pass it, and unpublished rows do not count.
 There is no review and no marketplace listing. Before a publish, the renderer draws a 1200×630 share
-card (`agent-template-card.tsx`) with the agent's avatar and text. It draws it there because the
-avatar and its fonts are there, and it uses a `data:` URL because the Content Security Policy
-refuses `blob:` images. The Worker accepts only a PNG of that size, stores it in R2, and serves it
+card (`agent-template-card.tsx`) with the agent's Bloub, name and title. It draws it there because
+the avatar and its fonts are there, and it uses a `data:` URL because the Content Security Policy
+refuses `blob:` images. The card has the shape, the colour (also a preset such as `sky` or `navy`,
+from `AgentTemplatePreview.avatarColor`) and the face of the agent. A plush seed gets a felt card
+(`felt-card-art.ts`) and a flat seed (`avatarStyleForSeed`) gets a flat card (`flat-card-art.ts`). The
+card is public, so it never shows the uploaded photo, the instructions (a missing title leaves the
+role line empty) or the creator name, and the page head of `/agents/<id>` does the same
+(`apps/auth-api/src/lib/agent-template-head.ts`). `bun scripts/agent-template-card-e2e.ts` draws all
+shapes in both styles and checks this. The Worker accepts only a PNG of that size, stores it in R2, and serves it
 as the page's `og:image`, so a post on X shows the agent. `openbot.run/agents/<id>` is a public
 card page, tinted with the avatar colour. The Bloub library uses browser-only APIs when its module
 loads, so the page loads the avatar and its colour in the browser after hydration. Its button opens

@@ -243,7 +243,7 @@ export const messages = {
     "OpenBot のエージェントが使えるアプリとツールです。OpenBot でアプリを開き、接続先をそこで決めます。",
   "sitePage.marketplace.agentTitle": "{name} — OpenBot エージェント",
   "sitePage.marketplace.skillTitle": "{name} — OpenBot スキル",
-  "sitePage.marketplace.agentImageAlt": "{name}（{creator} が作った OpenBot エージェント）",
+  "sitePage.marketplace.agentImageAlt": "{name}（OpenBot エージェント）",
   "sitePage.marketplace.skillImageAlt": "{name}（{creator} が作った OpenBot スキル）",
   "sitePage.marketplace.categories": "カテゴリー",
   "sitePage.marketplace.allCategories": "すべて",

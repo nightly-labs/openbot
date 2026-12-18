@@ -246,7 +246,7 @@ export const messages = {
     "Приложения и инструменты, которые может использовать агент OpenBot. Откройте приложение в OpenBot и там решите, к чему оно подключается.",
   "sitePage.marketplace.agentTitle": "{name} — агент OpenBot",
   "sitePage.marketplace.skillTitle": "{name} — навык OpenBot",
-  "sitePage.marketplace.agentImageAlt": "{name}, агент OpenBot от {creator}",
+  "sitePage.marketplace.agentImageAlt": "{name}, агент OpenBot",
   "sitePage.marketplace.skillImageAlt": "{name}, навык OpenBot от {creator}",
   "sitePage.marketplace.categories": "Категории",
   "sitePage.marketplace.allCategories": "Все",

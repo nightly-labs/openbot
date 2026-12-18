@@ -247,7 +247,7 @@ export const messages = {
     "Apps e ferramentas que um agente do OpenBot pode usar. Abra um app no OpenBot e decida lá ao que ele se conecta.",
   "sitePage.marketplace.agentTitle": "{name} — agente do OpenBot",
   "sitePage.marketplace.skillTitle": "{name} — habilidade do OpenBot",
-  "sitePage.marketplace.agentImageAlt": "{name}, um agente do OpenBot criado por {creator}",
+  "sitePage.marketplace.agentImageAlt": "{name}, um agente do OpenBot",
   "sitePage.marketplace.skillImageAlt": "{name}, uma habilidade do OpenBot criada por {creator}",
   "sitePage.marketplace.categories": "Categorias",
   "sitePage.marketplace.allCategories": "Todas",
