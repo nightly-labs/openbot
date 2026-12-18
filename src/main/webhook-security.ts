@@ -67,13 +67,21 @@ export function verifyWebhookSignature(secret: string, input: WebhookSignatureIn
   if (!timingSafeEqual(expected, supplied)) fail("invalid_signature");
 }
 
+function withoutBase64Padding(value: string): string {
+  return value.replace(/=+$/u, "");
+}
+
 function standardWebhookKeys(secret: string): Buffer[] {
   const keys = [Buffer.from(secret, "utf8")];
   if (secret.startsWith(STANDARD_WEBHOOK_SECRET_PREFIX)) {
     const encoded = secret.slice(STANDARD_WEBHOOK_SECRET_PREFIX.length);
+    const unpadded = withoutBase64Padding(encoded);
     for (const encoding of ["base64", "base64url"] as const) {
       const decoded = Buffer.from(encoded, encoding);
-      if (decoded.byteLength >= STANDARD_WEBHOOK_MINIMUM_KEY_BYTES && decoded.toString(encoding) === encoded)
+      if (
+        decoded.byteLength >= STANDARD_WEBHOOK_MINIMUM_KEY_BYTES &&
+        withoutBase64Padding(decoded.toString(encoding)) === unpadded
+      )
         keys.push(decoded);
     }
   }
