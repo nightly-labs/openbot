@@ -144,6 +144,25 @@ const cases: ScheduleCase[] = [
     schedule: stepped,
   },
   {
+    name: "leap-day-custom",
+    timezone: "UTC",
+    after: "2026-12-18T16:00:00.000Z",
+    expected: "2028-02-29T09:00:00.000Z",
+    schedule: { kind: "custom", expression: "0 9 29 2 *" },
+  },
+  {
+    name: "leap-day-across-non-leap-century",
+    timezone: "UTC",
+    after: "2096-02-29T09:00:00.000Z",
+    expected: "2104-02-29T09:00:00.000Z",
+    schedule: {
+      kind: "advanced",
+      months: [2],
+      days: { kind: "days-of-month", days: [29] },
+      time: { kind: "at-time", time: "09:00" },
+    },
+  },
+  {
     name: "interval-across-fold",
     timezone: "America/New_York",
     after: "2026-11-01T05:40:00.000Z",
