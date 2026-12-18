@@ -169,7 +169,10 @@ function nextStepTiming(answer: string | undefined): "now" | "unclear" | null {
     .replace(NOTHING_FROM_USER, "");
   const announcement = ANNOUNCES_WORK.exec(plain) ?? PT_ANNOUNCES_WORK.exec(plain);
   if (announcement) {
-    const action = announcement[0].replace(/\bfrom\s+now\s+on\b/gi, "");
+    const action = announcement[0].replace(
+      /\b(?:from\s+now\s+on|a\s+partir\s+de\s+agora|de\s+agora\s+em\s+diante)\b/gi,
+      "",
+    );
     const futureAfterResult =
       (announcement.index > 0 || action !== announcement[0]) &&
       /\b(?:i(?:['’]ll|\s+will)|vou|irei)\b/i.test(action) &&

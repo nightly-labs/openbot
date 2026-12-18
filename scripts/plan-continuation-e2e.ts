@@ -2096,6 +2096,8 @@ try {
       "I’ll check dashboards first from now on.",
       "Já está salvo para todos. Vou verificar os dashboards primeiro e buscar eventos se necessário.",
       "Regra salva. Irei verificar os painéis primeiro.",
+      "Já está salvo para todos. Vou verificar os dashboards primeiro a partir de agora.",
+      "Irei verificar os painéis primeiro de agora em diante.",
     ];
     for (const answer of answers) {
       const start = loggedTurns().length;
