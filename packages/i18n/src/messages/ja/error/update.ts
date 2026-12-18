@@ -8,6 +8,8 @@ export const messages = {
   "error.update.downloadStalled": "アップデートのダウンロードが応答しなくなりました。もう一度お試しください。",
   "error.update.downloadStopped":
     "アップデートのダウンロードが止まりました。インターネット接続を確認してから、もう一度お試しください。",
+  "error.update.downloadNotChecked":
+    "OpenBot はアップデートをダウンロードしましたが、確認を完了できませんでした。もう一度お試しください。",
   "error.update.installFailed":
     "アップデートをインストールできませんでした。OpenBot を終了してから開き直し、もう一度お試しください。",
   "error.update.notInstalled":

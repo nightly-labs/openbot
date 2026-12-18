@@ -8,6 +8,8 @@ export const messages = {
   "error.update.downloadStalled": "O download da atualização parou de responder. Tente de novo.",
   "error.update.downloadStopped":
     "O download da atualização parou. Verifique a conexão com a internet e tente novamente.",
+  "error.update.downloadNotChecked":
+    "O OpenBot baixou a atualização, mas não conseguiu terminar de verificá-la. Tente novamente.",
   "error.update.installFailed":
     "Não foi possível instalar a atualização. Feche o OpenBot, abra-o de novo e tente outra vez.",
   "error.update.notInstalled": "A última reinicialização não instalou a atualização. Reinicie para tentar outra vez.",
