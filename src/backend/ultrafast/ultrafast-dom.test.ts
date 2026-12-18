@@ -2,13 +2,17 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import {
   buildTargetHeads,
+  checkExpectedSelectorsHidden,
+  checkExpectedSelectorsVisible,
   checkSnapshotFreshness,
   executeUltrafastClick,
   executeUltrafastScroll,
   executeUltrafastSelect,
   executeUltrafastTypeText,
+  extractUltrafastDom,
   readUltrafastSnapshot,
   scrollOffscreenGoalControlIntoView,
+  scrollTextIntoView,
   verifyTargetBeforeExecute,
   waitAfterUltrafastAction,
   waitForOverlayAnimationsToSettle,
@@ -556,6 +560,7 @@ describe("verifyTargetBeforeExecute", () => {
       ok: false,
       stale: true,
       reason: "Target is occluded by div.MuiStack-root.modal-mask",
+      occluder: "div.MuiStack-root.modal-mask",
     });
   });
 
@@ -1056,5 +1061,128 @@ describe("ultrafast action primitives", () => {
     const elapsed = await pending;
     expect(typeof elapsed).toBe("number");
     expect(elapsed).toBeGreaterThanOrEqual(0);
+  });
+
+  it("captures link hrefs, page signals (activeTabs/alerts), and sibling occlusion details", async () => {
+    const page = createPage({
+      html: `
+        <nav data-rect="0,0,400,40">
+          <a href="/mac" aria-current="page" data-rect="10,5,80,30">Mac</a>
+          <button data-rect="10,5,80,30">Mac menu</button>
+        </nav>
+        <div role="tab" aria-selected="true" data-rect="10,50,100,30">19/12</div>
+        <div role="alert" data-rect="10,90,200,30">Saved successfully</div>
+      `,
+      url: "https://shop.example.test/mac",
+    });
+    const navLink = page.document.querySelector("a");
+    page.setElementFromPoint(() => navLink);
+
+    const snapshot = await readUltrafastSnapshot(page.cdp);
+    expect(snapshot.controls.find((c) => c.label === "Mac")?.href).toBe("/mac");
+    expect(snapshot.signals?.activeTabs).toEqual(expect.arrayContaining(["Mac", "19/12"]));
+    expect(snapshot.signals?.alerts).toEqual(["Saved successfully"]);
+
+    const menuButton = snapshot.controls.find((c) => c.label === "Mac menu");
+    expect(menuButton).toBeDefined();
+    if (menuButton !== undefined) {
+      const verification = await verifyTargetBeforeExecute(page.cdp, snapshot, "CLICK", menuButton.index);
+      expect(verification).toMatchObject({
+        ok: false,
+        stale: true,
+        occluder: "a",
+        occluderText: "Mac",
+        sameContainerSibling: true,
+      });
+    }
+  });
+
+  it("extracts sanitized DOM, text, links, and tables and checks expected selectors", async () => {
+    const page = createPage({
+      html: `
+        <h1 data-rect="10,0,200,20">Plan Comparison</h1>
+        <section id="results" data-rect="10,10,400,200">
+          <script>window.evil = 1;</script>
+          <style>.hidden-inline { color: red; }</style>
+          <svg data-rect="10,10,20,20"><circle r="5"></circle></svg>
+          <input type="password" value="topsecret" data-rect="10,10,100,20">
+          <table class="showtimes" data-rect="10,40,380,100">
+            <tr data-rect="10,40,380,25"><th>Movie</th><th>Time</th></tr>
+            <tr data-rect="10,65,380,25"><td><style>.mw-parser-output .plainlist{list-style:none}</style>Interstellar</td><td>10:30</td></tr>
+          </table>
+          <a href="/book/1" data-rect="10,150,120,25">Book 10:30</a>
+          <a href="/book/2" data-rect="10,175,120,25">Book 12:45</a>
+          <a href="/book/3" data-rect="10,200,120,25">Book 15:00</a>
+          <a href="/book/4" data-rect="10,225,120,25">Book 17:15</a>
+          <a href="/book/5" data-rect="10,250,120,25">Book 19:30</a>
+          <a href="/book/6" data-rect="10,275,120,25">Book 21:45</a>
+        </section>
+      `,
+      url: "https://cinema.example.test/showtimes",
+    });
+
+    const cleanHtml = await extractUltrafastDom(page.cdp, { selectors: ["#results"], mode: "clean_html" });
+    expect(cleanHtml).toHaveLength(1);
+    expect(cleanHtml[0]?.html).toContain("Interstellar");
+    expect(cleanHtml[0]?.html).not.toContain("script");
+    expect(cleanHtml[0]?.html).not.toContain("style");
+    expect(cleanHtml[0]?.html).not.toContain("<svg");
+    expect(cleanHtml[0]?.html).not.toContain("topsecret");
+
+    const plainText = await extractUltrafastDom(page.cdp, { selectors: ["#results"], mode: "text" });
+    expect(plainText[0]?.text).toContain("Interstellar");
+    expect(plainText[0]?.text).not.toContain("window.evil");
+    expect(plainText[0]?.text).not.toContain("hidden-inline");
+
+    const headingMatch = await extractUltrafastDom(page.cdp, { containsText: ["Plan Comparison"], mode: "text" });
+    expect(headingMatch).toHaveLength(1);
+    expect(headingMatch[0]?.tag).toBe("h1");
+
+    const tables = await extractUltrafastDom(page.cdp, { containsText: ["10:30"], mode: "tables" });
+    expect(tables[0]?.rows).toEqual([
+      ["Movie", "Time"],
+      ["Interstellar", "10:30"],
+    ]);
+
+    const truncatedLinks = await extractUltrafastDom(page.cdp, {
+      selectors: ["#results"],
+      mode: "links",
+      maxChars: 200,
+    });
+    expect(truncatedLinks[0]?.truncated).toBe(true);
+    expect((truncatedLinks[0]?.links?.length ?? 0) < 6).toBe(true);
+    expect(JSON.stringify(truncatedLinks[0]?.links).length).toBeLessThanOrEqual(200);
+
+    expect(await checkExpectedSelectorsVisible(page.cdp, ["table.showtimes"])).toBe(true);
+    expect(await checkExpectedSelectorsVisible(page.cdp, ["table.missing"])).toBe(false);
+    expect(await checkExpectedSelectorsHidden(page.cdp, ["table.missing"])).toBe(true);
+    expect(await checkExpectedSelectorsHidden(page.cdp, ["table.showtimes"])).toBe(false);
+  });
+
+  it("scrolls off-screen text into view and deduplicates identical same-parent controls", async () => {
+    const page = createPage({
+      html: `
+        <div role="tablist" data-rect="10,10,300,40">
+          <button role="tab" data-rect="10,10,100,30">20/12 Sun</button>
+          <button role="tab" data-rect="120,10,100,30">20/12 Sun</button>
+        </div>
+        <h2 id="cinema" data-rect="10,5000,300,40">Golden Scene Cinema</h2>
+      `,
+      url: "https://cinema.example.test/dates",
+    });
+    let scrolled = false;
+    const heading = page.document.getElementById("cinema");
+    if (heading !== null) {
+      heading.scrollIntoView = () => {
+        scrolled = true;
+      };
+    }
+
+    const snapshot = await readUltrafastSnapshot(page.cdp);
+    expect(snapshot.controls.filter((c) => c.label === "20/12 Sun")).toHaveLength(1);
+
+    const didScroll = await scrollTextIntoView(page.cdp, "Golden Scene Cinema");
+    expect(didScroll).toBe(true);
+    expect(scrolled).toBe(true);
   });
 });

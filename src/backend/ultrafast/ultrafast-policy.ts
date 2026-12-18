@@ -50,6 +50,7 @@ Do not toggle a checkbox, switch, tab, or radio already in the requested state o
 When a search button/icon was already clicked in recent_actions and a textbox or combobox is now visible (even with the same label, e.g. "Search" / "搜尋"), use TYPE_TEXT on the textbox — NEVER CLICK the search button again.
 Submit populated search fields before opening a result; a populated field alone is not an applied search.
 WAIT only when the needed control is absent/disabled, or submitted results are still loading.
+There is no keyboard or Escape operation; if a target is covered by a modal or overlay, still CLICK the target and the runner will automatically send Escape.
 If Search/Submit is visible and the required fields are ready, CLICK it immediately.
 Clicking a date-picker Done/OK button (even if its label mentions Search/搜尋) only closes the date picker and does NOT submit the form; if the main Search/Submit button (e.g. "搜尋" or "Search") is still visible and results have not loaded yet, ALWAYS CLICK it immediately instead of WAIT.
 Recent WAIT actions are not evidence of loading. Prefer a useful visible control over WAIT.
@@ -286,8 +287,16 @@ function buildDecisionState(
   snapshot: UltrafastDomSnapshot,
   recentActions: readonly UltrafastRecentAction[],
 ): JsonObject {
+  const maxY = Math.max(0, Math.round(snapshot.scroll.height - snapshot.viewport.height));
+  const y = Math.max(0, Math.round(snapshot.scroll.y));
+  const percent = maxY > 0 ? Math.min(100, Math.round((y / maxY) * 100)) : 100;
   return {
-    page: { url: snapshot.url, title: snapshot.title, text: snapshot.visibleText },
+    page: {
+      url: snapshot.url,
+      title: snapshot.title,
+      text: snapshot.visibleText,
+      scroll: { y, maxY, percent },
+    },
     elements: snapshot.controls.map((control) => describeElement(control)),
     recent_actions: recentActions.slice(-DECISION_RECENT_ACTION_LIMIT).map((action) => describeRecentAction(action)),
   };
@@ -578,15 +587,29 @@ function enrichCandidates(
   if (candidates === undefined || candidates.length === 0) return undefined;
   return candidates.map((candidate) => {
     let label: string | undefined;
-    if (operation === "CLICK") label = snapshot.heads.click_target[candidate.index]?.label;
-    else if (operation === "TYPE_TEXT") label = snapshot.heads.type_text_target[candidate.index]?.label;
-    else if (operation === "SELECT") {
+    let role: string | undefined;
+    let context: string | undefined;
+    if (operation === "CLICK") {
+      const control = snapshot.heads.click_target[candidate.index];
+      label = control?.label;
+      role = control?.role;
+      context = control?.context;
+    } else if (operation === "TYPE_TEXT") {
+      const control = snapshot.heads.type_text_target[candidate.index];
+      label = control?.label;
+      role = control?.role;
+      context = control?.context;
+    } else if (operation === "SELECT") {
       const target = snapshot.heads.select_target[candidate.index];
       label = target ? `${target.control.label} → ${target.option.label}` : undefined;
+      role = target?.control.role;
+      context = target?.control.context;
     }
     return {
       index: candidate.index,
       ...(label !== undefined ? { label } : {}),
+      ...(role !== undefined ? { role } : {}),
+      ...(context !== undefined ? { context } : {}),
       probability: candidate.probability,
     };
   });
@@ -857,6 +880,14 @@ function buildStructuredDecisionSystemPrompt(validOperations: readonly Ultrafast
   ].join("\n");
 }
 
+const NON_RETRYABLE_400_RE =
+  /\b(?:unknown model|model[^.\n]*not found|invalid[^.\n]*api[ _-]?key|unauthorized|insufficient[^.\n]*quota|context_length_exceeded|token limit|content_policy|billing)\b/iu;
+
+function shouldFallbackFromStrictSchema400(errorDetail: string | null | undefined): boolean {
+  if (errorDetail === undefined || errorDetail === null || errorDetail.trim().length === 0) return true;
+  return !NON_RETRYABLE_400_RE.test(errorDetail);
+}
+
 export class OpenAiCompatibleDecisionProvider implements UltrafastDecisionProvider {
   readonly name = "openai-compatible";
   readonly #baseUrl: string;
@@ -865,6 +896,7 @@ export class OpenAiCompatibleDecisionProvider implements UltrafastDecisionProvid
   readonly #fetchImpl: typeof fetch;
   readonly #timeoutMs: number;
   readonly #disableReasoning: boolean;
+  #preferJsonObjectFallback = false;
 
   constructor(options: OpenAiCompatibleDecisionProviderOptions) {
     const baseUrl = nonEmptyText(options.baseUrl);
@@ -910,11 +942,7 @@ export class OpenAiCompatibleDecisionProvider implements UltrafastDecisionProvid
       signal,
       label: "Decision model",
     };
-    const strictResult = await postJson({
-      ...requestBase,
-      body: this.#requestBody(messages, buildDecisionJsonSchema(validOperations)),
-    });
-    if (!strictResult.ok && strictResult.status === 400) {
+    if (this.#preferJsonObjectFallback) {
       const fallbackResult = await postJson({
         ...requestBase,
         body: this.#requestBody(messages, { type: "json_object" }, false, false),
@@ -922,6 +950,26 @@ export class OpenAiCompatibleDecisionProvider implements UltrafastDecisionProvid
       if (!fallbackResult.ok) {
         throw new Error(formatHttpFailure("Decision model", fallbackResult, "no action executed."));
       }
+      return this.#parseCompletion(fallbackResult.body, validOperations, targetHeadIds, started);
+    }
+    const strictResult = await postJson({
+      ...requestBase,
+      body: this.#requestBody(messages, buildDecisionJsonSchema(validOperations)),
+    });
+    if (
+      !strictResult.ok &&
+      strictResult.status === 400 &&
+      shouldFallbackFromStrictSchema400(strictResult.errorDetail)
+    ) {
+      const fallbackResult = await postJson({
+        ...requestBase,
+        body: this.#requestBody(messages, { type: "json_object" }, false, false),
+      });
+      if (!fallbackResult.ok) {
+        throw new Error(formatHttpFailure("Decision model", fallbackResult, "no action executed."));
+      }
+      // 該端點不支援 strict json_schema，後續步驟直接走 json_object 以省去重複 400 往返
+      this.#preferJsonObjectFallback = true;
       return this.#parseCompletion(fallbackResult.body, validOperations, targetHeadIds, started);
     }
     if (!strictResult.ok) {
@@ -1054,7 +1102,7 @@ const NON_TYPING_PREFIX_RE =
   /(?:\b(?:click|press|tap|select|choose|pick|open|check|uncheck|toggle|verify|confirm|expect|see)\s+(?:the\s+|on\s+|button\s+|option\s+|link\s+|tab\s+)?$|(?:點擊|點選|按下|選擇|揀選|勾選|打開|開啟|確認|看到)\s*$)/iu;
 
 const TYPING_CUE_RE =
-  /(?:\b(?:type|enter|input|fill|search|query|set|write|put)\b|輸入|填入|填寫|搜尋|搜索|打入|打字|設為|設定為|寫入)/iu;
+  /(?:\b(?:type|enter|input|fill|search|query|set|write|put)\b|輸入|填(?:入|寫)?|搜尋|搜索|打入|打字|設為|設定為|寫(?:入)?)/iu;
 
 interface QuotedLiteralMatch {
   readonly value: string;

@@ -72,6 +72,7 @@ export interface UltrafastVisibleControl {
   readonly checked?: string;
   readonly selected?: string;
   readonly expanded?: string;
+  readonly href?: string;
   readonly rect: UltrafastRect;
   readonly operations: readonly UltrafastControlOperation[];
   readonly options?: readonly UltrafastSelectOption[];
@@ -94,6 +95,11 @@ export interface UltrafastSecurityFlags {
   readonly hasOpaqueSurface: boolean; // dominant canvas / closed shadow-dom hint
 }
 
+export interface FastActPageSignals {
+  readonly activeTabs?: readonly string[];
+  readonly alerts?: readonly string[];
+}
+
 export interface UltrafastDomSnapshot {
   readonly url: string;
   readonly title: string;
@@ -109,6 +115,7 @@ export interface UltrafastDomSnapshot {
   readonly fingerprint: string;
   readonly omittedControls: number;
   readonly securityFlags: UltrafastSecurityFlags;
+  readonly signals?: FastActPageSignals;
 }
 
 export type UltrafastTargetVerification =
@@ -124,6 +131,9 @@ export type UltrafastTargetVerification =
       readonly ok: false;
       readonly stale: boolean;
       readonly reason: string;
+      readonly occluder?: string;
+      readonly occluderText?: string;
+      readonly sameContainerSibling?: boolean;
     };
 
 // ---------------------------------------------------------------------------
@@ -148,6 +158,8 @@ export interface UltrafastDecisionInput {
 export interface UltrafastTargetCandidate {
   readonly index: string;
   readonly label?: string;
+  readonly role?: string;
+  readonly context?: string;
   readonly probability: number;
 }
 
@@ -286,6 +298,17 @@ export interface FastActSnapshotControlSummary {
   readonly role: string;
   readonly label: string;
   readonly context?: string;
+  readonly value?: string;
+  readonly checked?: string;
+  readonly selected?: string;
+  readonly expanded?: string;
+  readonly href?: string;
+}
+
+export interface FastActScrollProgress {
+  readonly y: number;
+  readonly maxY: number;
+  readonly percent: number;
 }
 
 export interface FastActFinalSnapshot {
@@ -294,6 +317,44 @@ export interface FastActFinalSnapshot {
   readonly visibleText: string;
   readonly controlCount: number;
   readonly controls?: readonly FastActSnapshotControlSummary[];
+  readonly signals?: FastActPageSignals;
+  readonly scroll?: FastActScrollProgress;
+}
+
+export type FastActExtractMode = "clean_html" | "text" | "links" | "tables";
+
+export interface FastActExtractSpec {
+  readonly selectors?: readonly string[];
+  readonly containsText?: readonly string[];
+  readonly mode?: FastActExtractMode;
+  readonly maxChars?: number;
+}
+
+export interface FastActExtractedLink {
+  readonly text: string;
+  readonly href: string;
+}
+
+export interface FastActExtractedItem {
+  readonly source: string;
+  readonly tag: string;
+  readonly text?: string;
+  readonly html?: string;
+  readonly links?: readonly FastActExtractedLink[];
+  readonly rows?: readonly (readonly string[])[];
+  readonly truncated?: boolean;
+}
+
+export interface FastActExpectVisible {
+  readonly text?: readonly string[];
+  readonly selectors?: readonly string[];
+}
+
+export interface FastActOcclusionDiagnostic {
+  readonly occluder: string;
+  readonly occluderText?: string;
+  readonly sameContainerSibling?: boolean;
+  readonly targetLabel?: string;
 }
 
 export interface FastActExecutedAction {
@@ -303,7 +364,28 @@ export interface FastActExecutedAction {
   readonly targetLabel?: string;
   readonly urlBefore: string;
   readonly urlAfter: string;
+  readonly scrollYBefore?: number;
+  readonly scrollYAfter?: number;
   readonly pageChanged: boolean;
+}
+
+export interface FastActStageSpec {
+  readonly goal: string;
+  readonly scrollToText?: string;
+  readonly expectVisible?: FastActExpectVisible;
+  readonly expectHidden?: FastActExpectVisible;
+  readonly extract?: FastActExtractSpec;
+}
+
+export interface FastActStageResult {
+  readonly stage: number;
+  readonly goal: string;
+  readonly tabId: string;
+  readonly status: "done" | "blocked";
+  readonly stepsExecuted: number;
+  readonly blockReason?: FastActBlockReason;
+  readonly message: string;
+  readonly extracted?: readonly FastActExtractedItem[];
 }
 
 export interface FastActOpenedTab {
@@ -325,6 +407,10 @@ export interface FastActResult {
   readonly openedTabs?: readonly FastActOpenedTab[];
   readonly executedActions?: readonly FastActExecutedAction[];
   readonly topCandidates?: readonly UltrafastTargetCandidate[];
+  readonly occlusionDiagnostic?: FastActOcclusionDiagnostic;
+  readonly extracted?: readonly FastActExtractedItem[];
+  readonly lastDecisionReason?: string;
+  readonly stageResults?: readonly FastActStageResult[];
   readonly blockReason?: FastActBlockReason;
   readonly handoff?: FastActHandoff;
   readonly message: string;
@@ -338,6 +424,11 @@ export interface FastActOptions {
   readonly timeoutMs?: number; // default 45_000, max 120_000
   readonly confidenceThreshold?: number; // default 0.25, min 0.2
   readonly detailLevel?: FastActDetailLevel; // default "full" in runner, "summary" in run_goal tool
+  readonly scrollToText?: string;
+  readonly extract?: FastActExtractSpec;
+  readonly extractOnBlocked?: boolean;
+  readonly expectVisible?: FastActExpectVisible;
+  readonly expectHidden?: FastActExpectVisible;
 }
 
 export const DEFAULT_FAST_ACT_MAX_STEPS = 30;

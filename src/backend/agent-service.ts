@@ -3810,10 +3810,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       let provider: AgentProvider;
       let model: AgentModelOption;
       let accountId: string | undefined;
+      let usageAgentId = "browser-ultrafast";
       if (target.kind === "agent") {
         const agentId = target.agentId ?? this.#agentIdForThread(target.threadId);
         const agent = agentId === null ? undefined : this.listAgents().find((candidate) => candidate.id === agentId);
         if (!agent) return yield* failed(sourceText("error.agent.gone"));
+        usageAgentId = agent.id;
         provider = agent.provider;
         accountId = agent.providerAccountId;
         yield* this.#providers.ensureProvider(provider);
@@ -3841,7 +3843,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       if (this.#stopping) return yield* failed(sourceText("error.backend.shuttingDown"));
       const client = yield* Effect.try(() => this.#providers.createProfileClient(provider, accountId));
       return yield* this.#profileClients.run(client, (cancelled) =>
-        generateTextWithoutTools(client, model, input.prompt, () => cancelled() || (input.cancelled?.() ?? false)),
+        generateTextWithoutTools(
+          client,
+          model,
+          input.prompt,
+          () => cancelled() || (input.cancelled?.() ?? false),
+          sideSessionUsageObserver("ultrafast-text", this.#store.database.usage, usageAgentId, provider, model.id),
+        ),
       );
     },
     Effect.mapError(

@@ -1,4 +1,6 @@
 import {
+  checkExpectedSelectorsHidden,
+  checkExpectedSelectorsVisible,
   checkPageNavigationFreshness,
   checkSnapshotFreshness,
   dismissOverlayWithEscape,
@@ -6,8 +8,10 @@ import {
   executeUltrafastScroll,
   executeUltrafastSelect,
   executeUltrafastTypeText,
+  extractUltrafastDom,
   readUltrafastSnapshot,
   scrollOffscreenGoalControlIntoView,
+  scrollTextIntoView,
   verifyTargetBeforeExecute,
   waitAfterUltrafastAction,
   waitForOverlayAnimationsToSettle,
@@ -17,8 +21,10 @@ import type {
   FastActBlockReason,
   FastActDetailLevel,
   FastActExecutedAction,
+  FastActExtractedItem,
   FastActFinalSnapshot,
   FastActHandoff,
+  FastActOcclusionDiagnostic,
   FastActOptions,
   FastActResult,
   FastActStepKind,
@@ -75,6 +81,7 @@ export interface UltrafastRunnerDependencies {
   readonly textHelper?: UltrafastTextHelper & { clearPendingText?: () => void };
   readonly scrubText?: (value: string) => string;
   readonly checkTabInterrupted?: () => string | null;
+  readonly checkOpenedNewTab?: () => boolean;
   readonly manageFocusEmulation?: boolean;
 }
 
@@ -259,6 +266,16 @@ function toFinalSnapshot(
       ? `${scrubbedText.slice(0, SUMMARY_VISIBLE_TEXT_LIMIT)}…`
       : scrubbedText;
   const controlLimit = detailLevel === "summary" ? SUMMARY_CONTROLS_LIMIT : FULL_CONTROLS_LIMIT;
+  const signals =
+    snapshot.signals !== undefined
+      ? {
+          ...(snapshot.signals.activeTabs !== undefined ? { activeTabs: snapshot.signals.activeTabs.map(scrub) } : {}),
+          ...(snapshot.signals.alerts !== undefined ? { alerts: snapshot.signals.alerts.map(scrub) } : {}),
+        }
+      : undefined;
+  const maxY = Math.max(0, Math.round(snapshot.scroll.height - snapshot.viewport.height));
+  const y = Math.max(0, Math.round(snapshot.scroll.y));
+  const percent = maxY > 0 ? Math.min(100, Math.round((y / maxY) * 100)) : 100;
   return {
     url: scrub(snapshot.url),
     title: scrub(snapshot.title),
@@ -269,8 +286,32 @@ function toFinalSnapshot(
       role: control.role,
       label: scrub(control.label),
       ...(control.context !== undefined ? { context: scrub(control.context) } : {}),
+      ...(control.value !== undefined && control.value !== "" ? { value: scrub(control.value) } : {}),
+      ...(control.checked !== undefined ? { checked: control.checked } : {}),
+      ...(control.selected !== undefined ? { selected: control.selected } : {}),
+      ...(control.expanded !== undefined ? { expanded: control.expanded } : {}),
+      ...(control.href !== undefined ? { href: scrub(control.href) } : {}),
     })),
+    ...(signals !== undefined ? { signals } : {}),
+    scroll: { y, maxY, percent },
   };
+}
+
+function scrubExtractedItems(
+  items: readonly FastActExtractedItem[],
+  scrub: (value: string) => string,
+): readonly FastActExtractedItem[] {
+  return items.map((item) => ({
+    source: scrub(item.source),
+    tag: item.tag,
+    ...(item.text !== undefined ? { text: scrub(item.text) } : {}),
+    ...(item.html !== undefined ? { html: scrub(item.html) } : {}),
+    ...(item.links !== undefined
+      ? { links: item.links.map((link) => ({ text: scrub(link.text), href: scrub(link.href) })) }
+      : {}),
+    ...(item.rows !== undefined ? { rows: item.rows.map((row) => row.map(scrub)) } : {}),
+    ...(item.truncated === true ? { truncated: true } : {}),
+  }));
 }
 
 function toRecentAction(action: MutableRecentAction): UltrafastRecentAction {
@@ -371,6 +412,8 @@ export async function runUltrafastLoop(
     readonly targetLabel?: string;
     readonly urlBefore: string;
     urlAfter: string;
+    readonly scrollYBefore: number;
+    scrollYAfter: number;
     pageChanged: boolean;
   }> = [];
   let pendingActionIndex: number | null = null;
@@ -379,9 +422,13 @@ export async function runUltrafastLoop(
   let initialUrl: string | null = null;
   let initialTitle: string | null = null;
   let hadSideEffects = false;
+  let scrolledToText = false;
   let autoScrolledForGoal = false;
   let totalAutoScrolls = 0;
+  let consecutiveScrollDowns = 0;
   let latestTopCandidates: readonly UltrafastTargetCandidate[] | undefined;
+  let latestOcclusionDiagnostic: FastActOcclusionDiagnostic | undefined;
+  let lastDecisionReason: string | undefined;
   let latestSnapshot: UltrafastDomSnapshot | null = null;
   let accumulator: StepAccumulator | null = null;
   let stepsExecuted = 0;
@@ -458,6 +505,7 @@ export async function runUltrafastLoop(
       decision.operation === "SCROLL_DOWN"
     ) {
       const currentUrl = latestSnapshot?.url ?? "";
+      const currentScrollY = Math.round(latestSnapshot?.scroll.y ?? 0);
       executedActions.push({
         step: stepNumber,
         operation: decision.operation,
@@ -465,6 +513,8 @@ export async function runUltrafastLoop(
         ...(label !== undefined ? { targetLabel: label } : {}),
         urlBefore: currentUrl,
         urlAfter: currentUrl,
+        scrollYBefore: currentScrollY,
+        scrollYAfter: currentScrollY,
         pageChanged: false,
       });
       pendingExecutedIndex = executedActions.length - 1;
@@ -474,16 +524,17 @@ export async function runUltrafastLoop(
   const applySnapshotToPendingAction = (nextSnapshot: UltrafastDomSnapshot): void => {
     if (pendingActionIndex !== null) {
       const pending = actions[pendingActionIndex];
-      const changed = observedFingerprint !== null && nextSnapshot.fingerprint !== observedFingerprint;
+      const nextScrollY = Math.round(nextSnapshot.scroll.y);
+      const executed = pendingExecutedIndex !== null ? executedActions[pendingExecutedIndex] : undefined;
+      const scrollMoved = executed !== undefined && Math.abs(nextScrollY - executed.scrollYBefore) >= 10;
+      const changed = (observedFingerprint !== null && nextSnapshot.fingerprint !== observedFingerprint) || scrollMoved;
       if (pending !== undefined) {
         pending.pageChanged = changed;
       }
-      if (pendingExecutedIndex !== null) {
-        const executed = executedActions[pendingExecutedIndex];
-        if (executed !== undefined) {
-          executed.urlAfter = nextSnapshot.url;
-          executed.pageChanged = changed || nextSnapshot.url !== executed.urlBefore;
-        }
+      if (executed !== undefined) {
+        executed.urlAfter = nextSnapshot.url;
+        executed.scrollYAfter = nextScrollY;
+        executed.pageChanged = changed || nextSnapshot.url !== executed.urlBefore || scrollMoved;
         pendingExecutedIndex = null;
       }
       pendingActionIndex = null;
@@ -510,6 +561,7 @@ export async function runUltrafastLoop(
     status: "done" | "blocked",
     message: string,
     block?: { readonly blockReason: FastActBlockReason; readonly handoff: FastActHandoff },
+    extracted?: readonly FastActExtractedItem[],
   ): FastActResult => {
     const urlChanged = initialUrl !== null && latestSnapshot !== null && latestSnapshot.url !== initialUrl;
     const titleChanged = initialTitle !== null && latestSnapshot !== null && latestSnapshot.title !== initialTitle;
@@ -527,7 +579,11 @@ export async function runUltrafastLoop(
         ? `; visited ${visitedUrls.length} URL(s) (${visitedUrls.join(" -> ")}) and returned to start`
         : "";
     const sideEffectSummary = hadSideEffects
-      ? `${executedActions.length} browser action(s) already executed${urlDetail}.`
+      ? executedActions.length > 0
+        ? `${executedActions.length} browser action(s) already executed${urlDetail}.`
+        : scrolledToText
+          ? "Scrolled page to target text; no further browser actions were executed."
+          : `Browser state changed${urlDetail}.`
       : "No browser actions were executed; safe to retry.";
     const scrubbedExecuted: FastActExecutedAction[] = executedActions.map((entry) => ({
       step: entry.step,
@@ -536,6 +592,9 @@ export async function runUltrafastLoop(
       ...(entry.targetLabel !== undefined ? { targetLabel: scrub(entry.targetLabel) } : {}),
       urlBefore: scrub(entry.urlBefore),
       urlAfter: scrub(entry.urlAfter),
+      ...(entry.scrollYBefore !== entry.scrollYAfter
+        ? { scrollYBefore: entry.scrollYBefore, scrollYAfter: entry.scrollYAfter }
+        : {}),
       pageChanged: entry.pageChanged,
     }));
     return {
@@ -552,6 +611,24 @@ export async function runUltrafastLoop(
       ...(latestTopCandidates !== undefined && (detailLevel === "full" || status === "blocked")
         ? { topCandidates: limitTopCandidates(latestTopCandidates) }
         : {}),
+      ...(status === "blocked" && latestOcclusionDiagnostic !== undefined
+        ? {
+            occlusionDiagnostic: {
+              occluder: scrub(latestOcclusionDiagnostic.occluder),
+              ...(latestOcclusionDiagnostic.occluderText !== undefined
+                ? { occluderText: scrub(latestOcclusionDiagnostic.occluderText) }
+                : {}),
+              ...(latestOcclusionDiagnostic.sameContainerSibling !== undefined
+                ? { sameContainerSibling: latestOcclusionDiagnostic.sameContainerSibling }
+                : {}),
+              ...(latestOcclusionDiagnostic.targetLabel !== undefined
+                ? { targetLabel: scrub(latestOcclusionDiagnostic.targetLabel) }
+                : {}),
+            },
+          }
+        : {}),
+      ...(extracted !== undefined && extracted.length > 0 ? { extracted } : {}),
+      ...(status === "blocked" ? { lastDecisionReason: scrub(lastDecisionReason ?? message) } : {}),
       ...(block !== undefined ? { blockReason: block.blockReason, handoff: block.handoff } : {}),
       message: scrub(message),
       ...(latestSnapshot !== null ? { finalSnapshot: toFinalSnapshot(latestSnapshot, scrub, detailLevel) } : {}),
@@ -560,15 +637,54 @@ export async function runUltrafastLoop(
     };
   };
 
-  const timeoutResult = (message: string): FastActResult =>
-    finish("blocked", message, { blockReason: "timeout", handoff: "main_agent" });
+  const maybeExtractOnBlocked = async (
+    blockReason: FastActBlockReason,
+  ): Promise<readonly FastActExtractedItem[] | undefined> => {
+    if (options.extractOnBlocked !== true || options.extract === undefined) {
+      return undefined;
+    }
+    if (
+      blockReason === "password_or_login_detected" ||
+      blockReason === "private_or_secret_tab" ||
+      blockReason === "disabled" ||
+      blockReason === "user_control_or_dialog"
+    ) {
+      return undefined;
+    }
+    // 即使在 timeout 出口也嘗試一次快速唯讀擷取（最多等 500ms），確保已見資料能一併帶回
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const raw = await Promise.race([
+        extractUltrafastDom(deps.cdp, options.extract),
+        new Promise<readonly FastActExtractedItem[]>((resolve) => {
+          timer = setTimeout(() => resolve([]), 500);
+        }),
+      ]);
+      return raw.length > 0 ? scrubExtractedItems(raw, scrub) : undefined;
+    } catch {
+      return undefined;
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
+  };
 
-  const staleRetryResult = (
+  const finishBlocked = async (
+    message: string,
+    block: { readonly blockReason: FastActBlockReason; readonly handoff: FastActHandoff },
+  ): Promise<FastActResult> => {
+    const extracted = await maybeExtractOnBlocked(block.blockReason);
+    return finish("blocked", message, block, extracted);
+  };
+
+  const timeoutResult = (message: string): Promise<FastActResult> =>
+    finishBlocked(message, { blockReason: "timeout", handoff: "main_agent" });
+
+  const staleRetryResult = async (
     acc: StepAccumulator,
     decision: UltrafastDecision,
     iterationStartedAt: number,
     skippedReason?: string,
-  ): FastActResult | null => {
+  ): Promise<FastActResult | null> => {
     acc.totalStepMs += elapsedSince(iterationStartedAt);
     consecutiveStaleRetries += 1;
     const isOccluded = skippedReason?.startsWith("Target is occluded") === true;
@@ -585,10 +701,22 @@ export async function runUltrafastLoop(
       skippedReason !== undefined
         ? `Could not execute action: ${skippedReason}.`
         : "The page kept changing before the action could be confirmed.";
-    return finish("blocked", abortMessage, {
+    return finishBlocked(abortMessage, {
       blockReason: "no_progress",
       handoff: "main_agent",
     });
+  };
+
+  const isExpectHiddenSatisfied = async (snapshotToCheck: UltrafastDomSnapshot): Promise<boolean> => {
+    if (options.expectHidden === undefined) return true;
+    const forbiddenTexts = (options.expectHidden.text ?? []).map((t) => t.trim()).filter((t) => t.length > 0);
+    const forbiddenSelectors = (options.expectHidden.selectors ?? []).map((s) => s.trim()).filter((s) => s.length > 0);
+    const lowerVisible = snapshotToCheck.visibleText.toLowerCase();
+    if (forbiddenTexts.some((item) => lowerVisible.includes(item.toLowerCase()))) return false;
+    if (forbiddenSelectors.length > 0) {
+      return checkExpectedSelectorsHidden(deps.cdp, forbiddenSelectors);
+    }
+    return true;
   };
 
   try {
@@ -598,9 +726,24 @@ export async function runUltrafastLoop(
       } catch {}
     }
 
+    if (
+      options.scrollToText !== undefined &&
+      options.scrollToText.trim().length > 0 &&
+      !abortController.signal.aborted
+    ) {
+      const scrolled = await scrollTextIntoView(deps.cdp, options.scrollToText);
+      if (scrolled) {
+        hadSideEffects = true;
+        scrolledToText = true;
+        try {
+          await waitAfterUltrafastAction(deps.cdp, { isComboboxType: false });
+        } catch {}
+      }
+    }
+
     while (true) {
       if (abortController.signal.aborted || elapsedSince(startedAt) >= timeoutMs) {
-        return timeoutResult("Ultrafast action timed out.");
+        return await finishBlocked("Ultrafast action timed out.", { blockReason: "timeout", handoff: "main_agent" });
       }
       const interrupted = deps.checkTabInterrupted?.() ?? null;
       if (interrupted !== null) {
@@ -610,7 +753,7 @@ export async function runUltrafastLoop(
         });
       }
       if (stepsExecuted >= maxSteps) {
-        return finish("blocked", `Reached the maximum of ${maxSteps} steps.`, {
+        return await finishBlocked(`Reached the maximum of ${maxSteps} steps.`, {
           blockReason: "max_steps_reached",
           handoff: "main_agent",
         });
@@ -698,7 +841,7 @@ export async function runUltrafastLoop(
 
       if (hasNoProgress(actions)) {
         acc.totalStepMs += elapsedSince(iterationStartedAt);
-        return finish("blocked", "The page did not change after three actions.", {
+        return await finishBlocked("The page did not change after three actions.", {
           blockReason: "no_progress",
           handoff: "main_agent",
         });
@@ -750,6 +893,9 @@ export async function runUltrafastLoop(
         acc.decisionMs += decisionMs;
         totals.decisionMs += decisionMs;
         lastDecision = attemptDecision;
+        if (attemptDecision.reason !== undefined && attemptDecision.reason.trim().length > 0) {
+          lastDecisionReason = attemptDecision.reason;
+        }
         latestTopCandidates = attemptDecision.topCandidates;
         const isBlankLoadingWait =
           attemptDecision.operation === "WAIT" &&
@@ -842,8 +988,7 @@ export async function runUltrafastLoop(
         acc.totalStepMs += elapsedSince(iterationStartedAt);
         if (lastDecision !== undefined) pushTiming(acc, lastDecision);
         accumulator = null;
-        return finish(
-          "blocked",
+        return await finishBlocked(
           lowConfidenceMessage ?? `Decision confidence is below the threshold (${confidenceThreshold}).`,
           {
             blockReason: "low_confidence",
@@ -859,7 +1004,7 @@ export async function runUltrafastLoop(
         acc.cdpExecuteMs += freshMs;
         totals.cdpExecuteMs += freshMs;
         if (!fresh) {
-          const staleFailure = staleRetryResult(acc, decision, iterationStartedAt);
+          const staleFailure = await staleRetryResult(acc, decision, iterationStartedAt);
           if (staleFailure !== null) {
             accumulator = null;
             return staleFailure;
@@ -891,10 +1036,95 @@ export async function runUltrafastLoop(
               }
             }
           }
+          // 若指定了 expectVisible 或 expectHidden，DONE 前做確定性檢查；尚未滿足時自動轉退避等待
+          if (
+            (options.expectVisible !== undefined || options.expectHidden !== undefined) &&
+            latestSnapshot !== null &&
+            !abortController.signal.aborted
+          ) {
+            const expectedTexts = (options.expectVisible?.text ?? []).map((t) => t.trim()).filter((t) => t.length > 0);
+            const expectedSelectors = (options.expectVisible?.selectors ?? [])
+              .map((s) => s.trim())
+              .filter((s) => s.length > 0);
+            const lowerVisible = latestSnapshot.visibleText.toLowerCase();
+            const textOk = expectedTexts.every((item) => lowerVisible.includes(item.toLowerCase()));
+            const selectorsOk =
+              textOk && expectedSelectors.length > 0
+                ? await checkExpectedSelectorsVisible(deps.cdp, expectedSelectors)
+                : textOk;
+            const hiddenOk = selectorsOk ? await isExpectHiddenSatisfied(latestSnapshot) : false;
+            if (!selectorsOk || !hiddenOk) {
+              const gateReason = !selectorsOk
+                ? "Expected visible condition not yet satisfied"
+                : "Expected hidden condition not yet satisfied";
+              const waitStarted = performance.now();
+              const scheduleIndex = Math.min(consecutiveWaitDecisions, WAIT_BACKOFF_CHUNKS_MS.length - 1);
+              const chunks = WAIT_BACKOFF_CHUNKS_MS[scheduleIndex] ?? [100, 200];
+              let abortedDuringExpectWait = false;
+              for (const chunkMs of chunks) {
+                const slept = await sleepWithAbort(chunkMs, abortController.signal);
+                if (!slept || abortController.signal.aborted) {
+                  abortedDuringExpectWait = true;
+                  break;
+                }
+                try {
+                  const probe = await readUltrafastSnapshot(deps.cdp);
+                  if (
+                    probe.fingerprint !== latestSnapshot.fingerprint ||
+                    probe.url !== latestSnapshot.url ||
+                    probe.visibleText !== latestSnapshot.visibleText
+                  ) {
+                    latestSnapshot = probe;
+                    break;
+                  }
+                } catch {
+                  break;
+                }
+              }
+              const waitMs = elapsedSince(waitStarted);
+              acc.waitMs += waitMs;
+              totals.waitMs += waitMs;
+              acc.totalStepMs += elapsedSince(iterationStartedAt);
+              if (abortedDuringExpectWait || abortController.signal.aborted) {
+                pushTiming(acc, { ...decision, operation: "WAIT" }, gateReason);
+                accumulator = null;
+                return await finishBlocked("Ultrafast action timed out while waiting for expected condition.", {
+                  blockReason: "timeout",
+                  handoff: "main_agent",
+                });
+              }
+              pushTiming(acc, { ...decision, operation: "WAIT" }, gateReason);
+              accumulator = null;
+              totalWaitDecisions += 1;
+              consecutiveWaitDecisions += 1;
+              if (
+                consecutiveWaitDecisions >= MAX_CONSECUTIVE_WAIT_DECISIONS ||
+                totalWaitDecisions >= MAX_TOTAL_WAIT_DECISIONS
+              ) {
+                return await finishBlocked(
+                  !selectorsOk
+                    ? "The expected visible condition was not satisfied before completion."
+                    : "The expected hidden element or text remained visible before completion.",
+                  {
+                    blockReason: "no_progress",
+                    handoff: "main_agent",
+                  },
+                );
+              }
+              continue;
+            }
+          }
+          let extracted: readonly FastActExtractedItem[] | undefined;
+          if (options.extract !== undefined && !abortController.signal.aborted) {
+            const rawExtracted = await extractUltrafastDom(deps.cdp, options.extract);
+            if (rawExtracted.length > 0) {
+              extracted = scrubExtractedItems(rawExtracted, scrub);
+            }
+          }
           acc.totalStepMs += elapsedSince(iterationStartedAt);
           pushTiming(acc, decision);
           accumulator = null;
-          return finish("done", "The goal is complete.");
+          return finish("done", "The goal is complete.", undefined, extracted);
         }
         if (
           !autoScrolledForGoal &&
@@ -914,7 +1144,7 @@ export async function runUltrafastLoop(
         acc.totalStepMs += elapsedSince(iterationStartedAt);
         pushTiming(acc, decision);
         accumulator = null;
-        return finish("blocked", decision.reason ?? "The model reported that the goal is blocked.", {
+        return await finishBlocked(decision.reason ?? "The model reported that the goal is blocked.", {
           blockReason: "model_blocked",
           handoff: "main_agent",
         });
@@ -970,7 +1200,7 @@ export async function runUltrafastLoop(
           consecutiveWaitDecisions >= MAX_CONSECUTIVE_WAIT_DECISIONS ||
           totalWaitDecisions >= MAX_TOTAL_WAIT_DECISIONS
         ) {
-          return finish("blocked", "The page did not change after waiting.", {
+          return await finishBlocked("The page did not change after waiting.", {
             blockReason: "no_progress",
             handoff: "main_agent",
           });
@@ -985,12 +1215,20 @@ export async function runUltrafastLoop(
         acc.cdpExecuteMs += freshMs;
         totals.cdpExecuteMs += freshMs;
         if (!fresh) {
-          const staleFailure = staleRetryResult(acc, decision, iterationStartedAt);
+          const staleFailure = await staleRetryResult(acc, decision, iterationStartedAt);
           if (staleFailure !== null) {
             accumulator = null;
             return staleFailure;
           }
           continue;
+        }
+        const interruptedBeforeScroll = deps.checkTabInterrupted?.() ?? null;
+        if (interruptedBeforeScroll !== null) {
+          acc.totalStepMs += elapsedSince(iterationStartedAt);
+          return finish("blocked", interruptedBeforeScroll, {
+            blockReason: "user_control_or_dialog",
+            handoff: "human_takeover",
+          });
         }
         const executeStarted = performance.now();
         let executeError: string | null = null;
@@ -1027,12 +1265,30 @@ export async function runUltrafastLoop(
         accumulator = null;
         recordAction(stepNumber, decision, undefined, undefined);
         stepsExecuted += 1;
+        consecutiveScrollDowns = decision.operation === "SCROLL_DOWN" ? consecutiveScrollDowns + 1 : 0;
         consecutiveWaitDecisions = 0;
         consecutiveStaleRetries = 0;
         consecutiveOccludedRetries = 0;
+        // 在超長頁連續向下捲 2 次後，主動嘗試將符合 goal 的離屏文字／控件一次捲進視窗
+        if (
+          consecutiveScrollDowns >= 2 &&
+          !autoScrolledForGoal &&
+          totalAutoScrolls < 3 &&
+          snapshot.scroll.height > snapshot.viewport.height * 2 &&
+          stepsExecuted < maxSteps
+        ) {
+          autoScrolledForGoal = true;
+          totalAutoScrolls += 1;
+          const jumped = await scrollOffscreenGoalControlIntoView(deps.cdp, params.goal);
+          if (jumped) {
+            try {
+              await waitAfterUltrafastAction(deps.cdp, { isComboboxType: false });
+            } catch {}
+          }
+        }
         if (stepsExecuted >= maxSteps) {
           await refreshBeforeMaxStepsFinish(null);
-          return finish("blocked", `Reached the maximum of ${maxSteps} steps.`, {
+          return await finishBlocked(`Reached the maximum of ${maxSteps} steps.`, {
             blockReason: "max_steps_reached",
             handoff: "main_agent",
           });
@@ -1061,6 +1317,56 @@ export async function runUltrafastLoop(
         });
       }
 
+      // 若有 expectHidden（例如 loading spinner 或遮罩），在送出互動前先等待其消失
+      if (options.expectHidden !== undefined && !(await isExpectHiddenSatisfied(snapshot))) {
+        const waitStarted = performance.now();
+        const scheduleIndex = Math.min(consecutiveWaitDecisions, WAIT_BACKOFF_CHUNKS_MS.length - 1);
+        const chunks = WAIT_BACKOFF_CHUNKS_MS[scheduleIndex] ?? [100, 200];
+        let abortedWait = false;
+        for (const chunkMs of chunks) {
+          const slept = await sleepWithAbort(chunkMs, abortController.signal);
+          if (!slept || abortController.signal.aborted) {
+            abortedWait = true;
+            break;
+          }
+          try {
+            const probe = await readUltrafastSnapshot(deps.cdp);
+            if (await isExpectHiddenSatisfied(probe)) {
+              latestSnapshot = probe;
+              break;
+            }
+          } catch {
+            break;
+          }
+        }
+        const waitMs = elapsedSince(waitStarted);
+        acc.waitMs += waitMs;
+        totals.waitMs += waitMs;
+        acc.totalStepMs += elapsedSince(iterationStartedAt);
+        if (abortedWait || abortController.signal.aborted) {
+          pushTiming(acc, { ...decision, operation: "WAIT" }, "Waiting for expectHidden before action");
+          accumulator = null;
+          return await finishBlocked("Ultrafast action timed out while waiting for element to hide.", {
+            blockReason: "timeout",
+            handoff: "main_agent",
+          });
+        }
+        pushTiming(acc, { ...decision, operation: "WAIT" }, "Waiting for expectHidden before action");
+        accumulator = null;
+        totalWaitDecisions += 1;
+        consecutiveWaitDecisions += 1;
+        if (
+          consecutiveWaitDecisions >= MAX_CONSECUTIVE_WAIT_DECISIONS ||
+          totalWaitDecisions >= MAX_TOTAL_WAIT_DECISIONS
+        ) {
+          return await finishBlocked("The expected hidden element or text remained visible before executing action.", {
+            blockReason: "no_progress",
+            handoff: "main_agent",
+          });
+        }
+        continue;
+      }
+
       let typedText: string | null = null;
       if (operation === "TYPE_TEXT") {
         const control = snapshot.heads.type_text_target[targetIndex];
@@ -1079,7 +1385,7 @@ export async function runUltrafastLoop(
         acc.cdpExecuteMs += freshMs;
         totals.cdpExecuteMs += freshMs;
         if (!fresh) {
-          const staleFailure = staleRetryResult(acc, decision, iterationStartedAt);
+          const staleFailure = await staleRetryResult(acc, decision, iterationStartedAt);
           if (staleFailure !== null) {
             accumulator = null;
             return staleFailure;
@@ -1160,8 +1466,20 @@ export async function runUltrafastLoop(
       acc.cdpExecuteMs += verifyMs;
       totals.cdpExecuteMs += verifyMs;
       if (!verification.ok) {
+        if (isOccludedVerification(verification)) {
+          latestOcclusionDiagnostic = {
+            occluder: verification.occluder ?? verification.reason.replace(/^Target is occluded by\s+/u, ""),
+            ...(verification.occluderText !== undefined ? { occluderText: verification.occluderText } : {}),
+            ...(verification.sameContainerSibling !== undefined
+              ? { sameContainerSibling: verification.sameContainerSibling }
+              : {}),
+            ...(resolveDecisionTargetLabel(snapshot, decision) !== undefined
+              ? { targetLabel: resolveDecisionTargetLabel(snapshot, decision) }
+              : {}),
+          };
+        }
         if (verification.stale) {
-          const staleFailure = staleRetryResult(acc, decision, iterationStartedAt, verification.reason);
+          const staleFailure = await staleRetryResult(acc, decision, iterationStartedAt, verification.reason);
           if (staleFailure !== null) {
             accumulator = null;
             return staleFailure;
@@ -1178,10 +1496,18 @@ export async function runUltrafastLoop(
       }
 
       // Overlay dismissal and target verification can consume most of the
-      // remaining run budget. Never dispatch an input event after cancellation
-      // or the overall timeout has fired while those waits were in progress.
+      // remaining run budget. Never dispatch an input event after cancellation,
+      // user takeover, or the overall timeout has fired while waits were in progress.
       if (abortController.signal.aborted || elapsedSince(startedAt) >= timeoutMs) {
         return timeoutResult("Ultrafast action timed out before executing the browser action.");
+      }
+      const interruptedBeforeExecute = deps.checkTabInterrupted?.() ?? null;
+      if (interruptedBeforeExecute !== null) {
+        acc.totalStepMs += elapsedSince(iterationStartedAt);
+        return finish("blocked", interruptedBeforeExecute, {
+          blockReason: "user_control_or_dialog",
+          handoff: "human_takeover",
+        });
       }
 
       const executeStarted = performance.now();
@@ -1247,13 +1573,19 @@ export async function runUltrafastLoop(
             : snapshot.heads.select_target[targetIndex]?.control.label;
       recordAction(stepNumber, decision, targetLabel, operation === "TYPE_TEXT" ? typedText?.length : undefined);
       stepsExecuted += 1;
+      latestOcclusionDiagnostic = undefined;
+      consecutiveScrollDowns = 0;
       consecutiveWaitDecisions = 0;
       consecutiveStaleRetries = 0;
       consecutiveOccludedRetries = 0;
       autoScrolledForGoal = false;
+      if (deps.checkOpenedNewTab?.() === true) {
+        await refreshBeforeMaxStepsFinish(postActionSnapshot);
+        return finish("done", "Opened a new tab; handing off to followNewTab.");
+      }
       if (stepsExecuted >= maxSteps) {
         await refreshBeforeMaxStepsFinish(postActionSnapshot);
-        return finish("blocked", `Reached the maximum of ${maxSteps} steps.`, {
+        return await finishBlocked(`Reached the maximum of ${maxSteps} steps.`, {
           blockReason: "max_steps_reached",
           handoff: "main_agent",
         });

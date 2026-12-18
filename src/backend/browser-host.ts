@@ -226,11 +226,18 @@ import {
 import { runUltrafastLoop } from "./ultrafast/ultrafast-runner";
 import { getUltrafastRuntimeConfig, type UltrafastRuntimeConfig } from "./ultrafast/ultrafast-runtime-config";
 import {
+  DEFAULT_FAST_ACT_MAX_STEPS,
+  DEFAULT_FAST_ACT_TIMEOUT_MS,
   type FastActBlockReason,
+  type FastActExecutedAction,
+  type FastActExtractedItem,
   type FastActHandoff,
   type FastActOpenedTab,
   type FastActOptions,
   type FastActResult,
+  type FastActStageResult,
+  type FastActStageSpec,
+  type FastActStepTiming,
   type FastActTotals,
   isUltrafastEnabled,
   type OpenBotTextGenerator,
@@ -3861,9 +3868,17 @@ export class BrowserHost {
     args: {
       readonly tabId: string;
       readonly goal: string;
+      readonly startUrl?: string;
+      readonly scrollToText?: string;
       readonly maxSteps?: number;
       readonly timeoutMs?: number;
       readonly detailLevel?: "summary" | "full";
+      readonly followNewTab?: boolean;
+      readonly extract?: FastActOptions["extract"];
+      readonly extractOnBlocked?: boolean;
+      readonly expectVisible?: FastActOptions["expectVisible"];
+      readonly expectHidden?: FastActOptions["expectHidden"];
+      readonly stages?: readonly FastActStageSpec[];
     },
   ): Effect.Effect<DynamicToolResult, BrowserOperationError> {
     return Effect.gen({ self: this }, function* () {
@@ -3872,85 +3887,313 @@ export class BrowserHost {
       }
       yield* browserSync(() => this.#requireToolTab(params, args.tabId));
       yield* this.#stopElementPicking(args.tabId);
-      return yield* this.#enqueue(args.tabId, (tab) =>
-        Effect.gen({ self: this }, function* () {
-          if (
-            tab.secret !== undefined ||
-            tab.secretDocument === true ||
-            tab.keptSecrets !== undefined ||
-            tab.filledCard === true ||
-            tab.privateSession !== undefined
-          ) {
+      let navigatedStartUrl = false;
+      if (args.startUrl !== undefined) {
+        const navOutcome = yield* this.#navigate(args.tabId, { url: args.startUrl }, skipActionResult);
+        navigatedStartUrl = true;
+        if (navOutcome !== null) {
+          if ("closed" in navOutcome) {
             return textResult(
-              blockedFastActResult(
-                args,
-                "private_or_secret_tab",
-                "human_takeover",
-                "The tab holds private or secret content. Use user takeover.",
-              ),
+              blockedFastActResult(args, "provider_error", "main_agent", "The browser tab closed during navigation."),
             );
           }
-          let policy: DefaultUltrafastPolicy;
-          const runtimeConfig = getUltrafastRuntimeConfig();
-          try {
-            policy = createDefaultUltrafastPolicy(undefined, undefined, runtimeConfig);
-          } catch (error) {
-            const reason = error instanceof Error ? error.message : String(error);
-            const message = redactText(tab.engine.scrubText(reason));
-            return textResult(blockedFastActResult(args, "provider_error", "main_agent", message));
-          }
-          const textHelper = this.#ultrafastTextHelper(runtimeConfig, params, policy.textHelper);
-          const options: FastActOptions = {
-            ...(args.maxSteps !== undefined ? { maxSteps: args.maxSteps } : {}),
-            ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
-            detailLevel: args.detailLevel ?? "summary",
-          };
-          const existingTabIds = new Set(this.#tabs.keys());
-          const result = yield* tab.engine.withUltrafastCdpLease((cdp) =>
-            runUltrafastLoop(
-              { tabId: tab.id, goal: args.goal, options },
-              {
-                cdp,
-                decisionProvider: policy.decisionProvider,
-                textHelper,
-                scrubText: (value) => redactText(tab.engine.scrubText(value)),
-                checkTabInterrupted: () => {
-                  if (tab.closing === true) return "The browser tab is closing.";
-                  if (tab.secret !== undefined || tab.secretDocument === true)
-                    return "The tab is protected by an authentication session.";
-                  if (this.#takeoverTabIds.has(tab.id)) return "The user took over the browser tab.";
-                  if (this.#heldByUser(tab.id)) return "The user controls the browser tab.";
-                  if (tab.engine.dialog !== undefined) return "A page dialog is open.";
-                  return null;
-                },
-              },
+          return textResult(
+            blockedFastActResult(
+              args,
+              "user_control_or_dialog",
+              "human_takeover",
+              "A page dialog opened during startUrl navigation.",
             ),
           );
-          const openedTabs: FastActOpenedTab[] = [];
-          for (const [id, candidate] of this.#tabs) {
-            if (existingTabIds.has(id) || candidate.closing === true || candidate.privateSession !== undefined)
-              continue;
-            if (candidate.openerTabId !== tab.id && candidate.ownerThreadId !== params.threadId) continue;
-            const pub = toPublicTab(candidate);
-            openedTabs.push({
-              tabId: pub.id,
-              title: redactText(pub.title),
-              url: redactText(pub.url),
-            });
+        }
+      }
+
+      const stageSpecs: readonly FastActStageSpec[] =
+        args.stages !== undefined && args.stages.length > 0
+          ? args.stages
+          : [
+              {
+                goal: args.goal,
+                ...(args.scrollToText !== undefined ? { scrollToText: args.scrollToText } : {}),
+                ...(args.expectVisible !== undefined ? { expectVisible: args.expectVisible } : {}),
+                ...(args.expectHidden !== undefined ? { expectHidden: args.expectHidden } : {}),
+                ...(args.extract !== undefined ? { extract: args.extract } : {}),
+              },
+            ];
+
+      const totalBudgetSteps = args.maxSteps ?? DEFAULT_FAST_ACT_MAX_STEPS;
+      const totalBudgetMs = args.timeoutMs ?? DEFAULT_FAST_ACT_TIMEOUT_MS;
+      const overallStartedAt = performance.now();
+      let activeTabId = args.tabId;
+      let remainingSteps = totalBudgetSteps;
+      let hadSideEffects = navigatedStartUrl;
+      const allExecutedActions: FastActExecutedAction[] = [];
+      const allTimings: FastActStepTiming[] = [];
+      const allOpenedTabs: FastActOpenedTab[] = [];
+      const allExtracted: FastActExtractedItem[] = [];
+      const stageResults: FastActStageResult[] = [];
+      const combinedTotals: {
+        domReadMs: number;
+        decisionMs: number;
+        textHelperMs: number;
+        cdpExecuteMs: number;
+        waitMs: number;
+        decisionCalls: number;
+        textHelperCalls: number;
+      } = {
+        domReadMs: 0,
+        decisionMs: 0,
+        textHelperMs: 0,
+        cdpExecuteMs: 0,
+        waitMs: 0,
+        decisionCalls: 0,
+        textHelperCalls: 0,
+      };
+      let totalStepsExecuted = 0;
+      let lastResult: FastActResult | null = null;
+
+      const runOneSegment = (
+        segmentTabId: string,
+        segmentSpec: FastActStageSpec,
+        segmentMaxSteps: number,
+        segmentTimeoutMs: number,
+        allowFollowNewTab: boolean,
+      ) =>
+        this.#enqueue(segmentTabId, (tab) =>
+          Effect.gen({ self: this }, function* () {
+            const emptyOpenedTabs: FastActOpenedTab[] = [];
+            if (
+              tab.secret !== undefined ||
+              tab.secretDocument === true ||
+              tab.keptSecrets !== undefined ||
+              tab.filledCard === true ||
+              tab.privateSession !== undefined
+            ) {
+              return {
+                result: blockedFastActResult(
+                  { tabId: segmentTabId, goal: segmentSpec.goal },
+                  "private_or_secret_tab",
+                  "human_takeover",
+                  "The tab holds private or secret content. Use user takeover.",
+                ),
+                openedTabs: emptyOpenedTabs,
+              };
+            }
+            let policy: DefaultUltrafastPolicy;
+            const runtimeConfig = getUltrafastRuntimeConfig();
+            try {
+              policy = createDefaultUltrafastPolicy(undefined, undefined, runtimeConfig);
+            } catch (error) {
+              const reason = error instanceof Error ? error.message : String(error);
+              const message = redactText(tab.engine.scrubText(reason));
+              return {
+                result: blockedFastActResult(
+                  { tabId: segmentTabId, goal: segmentSpec.goal },
+                  "provider_error",
+                  "main_agent",
+                  message,
+                ),
+                openedTabs: emptyOpenedTabs,
+              };
+            }
+            const textHelper = this.#ultrafastTextHelper(runtimeConfig, params, policy.textHelper);
+            const options: FastActOptions = {
+              maxSteps: Math.max(1, segmentMaxSteps),
+              timeoutMs: Math.max(1_000, segmentTimeoutMs),
+              detailLevel: args.detailLevel ?? "summary",
+              ...(segmentSpec.scrollToText !== undefined ? { scrollToText: segmentSpec.scrollToText } : {}),
+              ...(segmentSpec.extract !== undefined ? { extract: segmentSpec.extract } : {}),
+              ...(args.extractOnBlocked !== undefined ? { extractOnBlocked: args.extractOnBlocked } : {}),
+              ...(segmentSpec.expectVisible !== undefined ? { expectVisible: segmentSpec.expectVisible } : {}),
+              ...(segmentSpec.expectHidden !== undefined ? { expectHidden: segmentSpec.expectHidden } : {}),
+            };
+            const existingTabIds = new Set(this.#tabs.keys());
+            const findNewTabs = (): FastActOpenedTab[] => {
+              const found: FastActOpenedTab[] = [];
+              for (const [id, candidate] of this.#tabs) {
+                if (existingTabIds.has(id) || candidate.closing === true || candidate.privateSession !== undefined)
+                  continue;
+                const matchesOpener = candidate.openerTabId === tab.id;
+                const matchesCaller = candidate.ownerThreadId === params.threadId;
+                const matchesTabOwner =
+                  tab.ownerThreadId !== undefined && candidate.ownerThreadId === tab.ownerThreadId;
+                if (!matchesOpener && !matchesCaller && !matchesTabOwner) continue;
+                const pub = toPublicTab(candidate);
+                found.push({
+                  tabId: pub.id,
+                  title: redactText(pub.title),
+                  url: redactText(pub.url),
+                });
+              }
+              return found;
+            };
+            const result = yield* tab.engine.withUltrafastCdpLease((cdp) =>
+              runUltrafastLoop(
+                { tabId: tab.id, goal: segmentSpec.goal, options },
+                {
+                  cdp,
+                  decisionProvider: policy.decisionProvider,
+                  textHelper,
+                  scrubText: (value) => redactText(tab.engine.scrubText(value)),
+                  ...(allowFollowNewTab ? { checkOpenedNewTab: () => findNewTabs().length > 0 } : {}),
+                  checkTabInterrupted: () => {
+                    if (tab.closing === true) return "The browser tab is closing.";
+                    if (tab.secret !== undefined || tab.secretDocument === true)
+                      return "The tab is protected by an authentication session.";
+                    if (this.#takeoverTabIds.has(tab.id)) return "The user took over the browser tab.";
+                    if (this.#heldByUser(tab.id)) return "The user controls the browser tab.";
+                    if (tab.engine.dialog !== undefined) return "A page dialog is open.";
+                    return null;
+                  },
+                },
+              ),
+            );
+            return { result, openedTabs: findNewTabs() };
+          }),
+        );
+
+      for (let stageIdx = 0; stageIdx < stageSpecs.length; stageIdx += 1) {
+        const stageSpec = stageSpecs[stageIdx];
+        if (stageSpec === undefined) break;
+        let stageSteps = 0;
+        let stageResult: FastActResult | null = null;
+        let stageTabSwitches = 0;
+        let currentStageSpec = stageSpec;
+
+        while (true) {
+          const remainingMs = Math.max(1_000, Math.floor(totalBudgetMs - (performance.now() - overallStartedAt)));
+          const seg = yield* runOneSegment(
+            activeTabId,
+            currentStageSpec,
+            Math.max(1, remainingSteps),
+            remainingMs,
+            args.followNewTab === true && stageTabSwitches < 2,
+          );
+          stageResult = seg.result;
+          lastResult = seg.result;
+          const stepOffset = totalStepsExecuted;
+          totalStepsExecuted += seg.result.stepsExecuted;
+          stageSteps += seg.result.stepsExecuted;
+          remainingSteps = Math.max(0, remainingSteps - seg.result.stepsExecuted);
+          if (seg.result.hadSideEffects) hadSideEffects = true;
+          if (seg.result.executedActions) {
+            for (const action of seg.result.executedActions) {
+              allExecutedActions.push({ ...action, step: action.step + stepOffset });
+            }
           }
-          const enrichedResult: FastActResult =
-            openedTabs.length > 0
-              ? {
-                  ...result,
-                  hadSideEffects: true,
-                  openedTabs,
-                  sideEffectSummary:
-                    `${result.sideEffectSummary ?? ""} Opened ${openedTabs.length} new tab(s): ${openedTabs.map((entry) => `[${entry.tabId}] ${entry.title} (${entry.url})`).join(", ")}.`.trim(),
-                }
-              : result;
-          return textResult(enrichedResult);
-        }),
-      );
+          for (const timing of seg.result.timings) {
+            allTimings.push({ ...timing, step: timing.step + stepOffset });
+          }
+          combinedTotals.domReadMs += seg.result.totals.domReadMs;
+          combinedTotals.decisionMs += seg.result.totals.decisionMs;
+          combinedTotals.textHelperMs += seg.result.totals.textHelperMs;
+          combinedTotals.cdpExecuteMs += seg.result.totals.cdpExecuteMs;
+          combinedTotals.waitMs += seg.result.totals.waitMs;
+          combinedTotals.decisionCalls += seg.result.totals.decisionCalls;
+          combinedTotals.textHelperCalls += seg.result.totals.textHelperCalls;
+          if (seg.openedTabs.length > 0) {
+            hadSideEffects = true;
+            for (const opened of seg.openedTabs) {
+              if (!allOpenedTabs.some((existing) => existing.tabId === opened.tabId)) {
+                allOpenedTabs.push(opened);
+              }
+            }
+          }
+
+          const newestOpened = seg.openedTabs.at(-1);
+          const switchedForFollowTab =
+            args.followNewTab === true &&
+            newestOpened !== undefined &&
+            stageTabSwitches < 2 &&
+            remainingSteps > 0 &&
+            totalBudgetMs - (performance.now() - overallStartedAt) >= 1_000 &&
+            seg.result.message === "Opened a new tab; handing off to followNewTab.";
+
+          if (switchedForFollowTab) {
+            activeTabId = newestOpened.tabId;
+            stageTabSwitches += 1;
+            currentStageSpec = {
+              goal: currentStageSpec.goal,
+              ...(currentStageSpec.expectVisible !== undefined
+                ? { expectVisible: currentStageSpec.expectVisible }
+                : {}),
+              ...(currentStageSpec.expectHidden !== undefined ? { expectHidden: currentStageSpec.expectHidden } : {}),
+              ...(currentStageSpec.extract !== undefined ? { extract: currentStageSpec.extract } : {}),
+            };
+            continue;
+          }
+          break;
+        }
+
+        if (stageResult !== null) {
+          if (stageResult.extracted && stageResult.extracted.length > 0) {
+            allExtracted.push(...stageResult.extracted);
+          }
+          stageResults.push({
+            stage: stageIdx + 1,
+            goal: stageSpec.goal,
+            tabId: activeTabId,
+            status: stageResult.status,
+            stepsExecuted: stageSteps,
+            ...(stageResult.blockReason !== undefined ? { blockReason: stageResult.blockReason } : {}),
+            message: stageResult.message,
+            ...(stageResult.extracted !== undefined && stageResult.extracted.length > 0
+              ? { extracted: stageResult.extracted }
+              : {}),
+          });
+          if (stageResult.status === "blocked") break;
+        }
+      }
+
+      if (lastResult === null) {
+        return textResult(blockedFastActResult(args, "provider_error", "main_agent", "No stage was executed."));
+      }
+
+      const visitedUrlSet = new Set<string>();
+      for (const action of allExecutedActions) {
+        if (action.urlBefore !== "") visitedUrlSet.add(action.urlBefore);
+        if (action.urlAfter !== "") visitedUrlSet.add(action.urlAfter);
+      }
+      if (lastResult.finalSnapshot?.url) visitedUrlSet.add(lastResult.finalSnapshot.url);
+      const visitedUrls = [...visitedUrlSet];
+      const firstUrl = visitedUrls[0];
+      const finalUrl = lastResult.finalSnapshot?.url ?? allExecutedActions.at(-1)?.urlAfter;
+      const overallUrlChanged = firstUrl !== undefined && finalUrl !== undefined && finalUrl !== firstUrl;
+      const urlSummaryDetail = overallUrlChanged
+        ? `; URL changed (${visitedUrls.length} URL(s) visited: ${visitedUrls.join(" -> ")})`
+        : visitedUrls.length > 1
+          ? `; visited ${visitedUrls.length} URL(s) (${visitedUrls.join(" -> ")}) and returned to start`
+          : "";
+      const baseSummary =
+        allExecutedActions.length > 0
+          ? `${allExecutedActions.length} browser action(s) already executed${urlSummaryDetail}.`
+          : navigatedStartUrl && allOpenedTabs.length === 0
+            ? "Navigated to startUrl; no further browser actions were executed."
+            : hadSideEffects
+              ? (lastResult.sideEffectSummary ?? "Browser state changed.")
+              : "No browser actions were executed; safe to retry.";
+      const openedSummary =
+        allOpenedTabs.length > 0
+          ? `${baseSummary} Opened ${allOpenedTabs.length} new tab(s): ${allOpenedTabs.map((entry) => `[${entry.tabId}] ${entry.title} (${entry.url})`).join(", ")}.`.trim()
+          : baseSummary;
+
+      const finalResult: FastActResult = {
+        ...lastResult,
+        tabId: activeTabId,
+        goal: args.goal,
+        stepsExecuted: totalStepsExecuted,
+        totalMs: Math.max(0, performance.now() - overallStartedAt),
+        hadSideEffects,
+        urlChanged: overallUrlChanged,
+        sideEffectSummary: openedSummary,
+        executedActions: allExecutedActions,
+        timings: allTimings,
+        totals: combinedTotals,
+        ...(allOpenedTabs.length > 0 ? { openedTabs: allOpenedTabs } : {}),
+        ...(allExtracted.length > 0 ? { extracted: allExtracted } : {}),
+        ...(args.stages !== undefined && args.stages.length > 0 ? { stageResults } : {}),
+      };
+      return textResult(finalResult);
     });
   }
 

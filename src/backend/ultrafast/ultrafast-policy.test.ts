@@ -308,6 +308,7 @@ describe("TypeSafeJevDecisionProvider", () => {
       url: "https://example.test/form",
       title: "Example",
       text: "Example text",
+      scroll: { y: 0, maxY: 0, percent: 100 },
     });
     expect(payload.state.elements).toHaveLength(3);
     expect(payload.state.recent_actions).toEqual([]);
@@ -659,16 +660,21 @@ describe("OpenAiCompatibleDecisionProvider", () => {
     await expect(
       provider.decide({ goal: "Complete the checkout", snapshot: fullSnapshot(), recentActions: [] }),
     ).rejects.toThrow("Decision model returned HTTP 400 (Unknown model configured-model); no action executed.");
+    expect(mock.calls).toHaveLength(1);
   });
 
-  it("falls back to json_object when strict json_schema returns HTTP 400", async () => {
+  it("falls back to json_object when strict json_schema returns HTTP 400 and caches fallback for later steps", async () => {
     const content = JSON.stringify({
       operation: "WAIT",
       targetIndex: "",
       confidence: 0.7,
       reason: "Loading results",
     });
-    const mock = createMockFetch([() => statusResponse(400), () => chatCompletion(content)]);
+    const mock = createMockFetch([
+      () => statusResponse(400),
+      () => chatCompletion(content),
+      () => chatCompletion(content),
+    ]);
     const provider = new OpenAiCompatibleDecisionProvider({
       baseUrl: "https://llm.example.test/v1",
       model: "configured-model",
@@ -694,6 +700,15 @@ describe("OpenAiCompatibleDecisionProvider", () => {
     expect(parseCallBody(mock, 1).response_format).toEqual({ type: "json_object" });
     expect(parseCallBody(mock, 1).reasoning).toBeUndefined();
     expect(parseCallBody(mock, 1).messages).toHaveLength(2);
+
+    const secondDecision = await provider.decide({
+      goal: "Wait for results",
+      snapshot: fullSnapshot(),
+      recentActions: [],
+    });
+    expect(secondDecision.operation).toBe("WAIT");
+    expect(mock.calls).toHaveLength(3);
+    expect(parseCallBody(mock, 2).response_format).toEqual({ type: "json_object" });
   });
 
   it("reports the fallback failure status when both response formats fail", async () => {
@@ -1291,6 +1306,13 @@ describe("extractDeterministicLiteralText", () => {
         field: { label: "城市", role: "combobox", value: "" },
       }),
     ).toBe("東京");
+    expect(
+      extractDeterministicLiteralText({
+        ...buildTextInput(),
+        goal: "旅客姓名填「Chan Tai Man」，點擊「繼續」",
+        field: { label: "旅客姓名", role: "textbox", value: "" },
+      }),
+    ).toBe("Chan Tai Man");
   });
 
   it("matches the field-specific literal in a multi-field goal", () => {

@@ -1,5 +1,10 @@
 import { createHash } from "node:crypto";
 import type {
+  FastActExtractedItem,
+  FastActExtractedLink,
+  FastActExtractMode,
+  FastActExtractSpec,
+  FastActPageSignals,
   UltrafastCdpClient,
   UltrafastCdpParams,
   UltrafastControlOperation,
@@ -31,6 +36,7 @@ const CANVAS_DOMINANCE_RATIO = 0.4;
 
 const PAGE_HELPERS = `
   const cache = window.__openbotUltrafast || (window.__openbotUltrafast = { ids: new WeakMap(), nodes: new Map(), next: 1 });
+  const cleanText = (value) => String(value || "").replace(/\\s+/g, " ").trim();
   const ROLES = ["button","link","checkbox","radio","switch","tab","menuitem","menuitemradio","option","gridcell","combobox","textbox","searchbox","spinbutton"];
   const NATIVE_INTERACTIVE = "a,button,input,textarea,select,summary,[contenteditable='true']," + ROLES.map(roleName => "[role='" + roleName + "']").join(",");
   const SELECTOR = NATIVE_INTERACTIVE + ",[onclick],[aria-haspopup],[aria-expanded],[aria-controls],[data-toggle='dropdown'],[data-bs-toggle='dropdown'],[tabindex]:not([tabindex='-1'])";
@@ -456,13 +462,34 @@ const PAGE_HELPERS = `
     const visibleRawControls = groupedDropdownOptions.length >= 2
       ? rawControls.filter(item => groupedDropdownOptions.includes(item) || item.state.expanded === "true")
       : rawControls;
-    const omittedControls = Math.max(0, visibleRawControls.length - ${MAX_CONTROLS});
-    const retained = visibleRawControls.slice(0, ${MAX_CONTROLS});
+    // 去重同容器/重疊/同連結的完全重複控件（避免模型對重複頁籤或重疊按鈕連點兩次）
+    const dedupedRawControls = [];
+    for (const item of visibleRawControls) {
+      const itemHref = item.element && item.element.tagName === "A" ? (item.element.getAttribute("href") || "").trim() : "";
+      const isDuplicate = dedupedRawControls.some(prev => {
+        if (prev.role !== item.role || prev.label !== item.label || (prev.context || "") !== (item.context || "")) return false;
+        if (prev.operations.join(",") !== item.operations.join(",")) return false;
+        const overlapping = Math.abs(prev.rect.x - item.rect.x) <= 4 && Math.abs(prev.rect.y - item.rect.y) <= 4;
+        if (overlapping) return true;
+        const prevHref = prev.element && prev.element.tagName === "A" ? (prev.element.getAttribute("href") || "").trim() : "";
+        if (itemHref && prevHref && itemHref === prevHref) return true;
+        const sameParent = prev.element && item.element && prev.element.parentElement && prev.element.parentElement === item.element.parentElement;
+        if (sameParent && prev.state.selected === item.state.selected && prev.state.checked === item.state.checked && prev.state.expanded === item.state.expanded) {
+          return true;
+        }
+        return false;
+      });
+      if (!isDuplicate) dedupedRawControls.push(item);
+    }
+    const omittedControls = Math.max(0, dedupedRawControls.length - ${MAX_CONTROLS});
+    const retained = dedupedRawControls.slice(0, ${MAX_CONTROLS});
     const controls = [];
     const guards = {};
     for (let i = 0; i < retained.length; i++) {
       const raw = retained[i];
       const index = String(i + 1);
+      const rawHref = raw.element && raw.element.tagName === "A" ? (raw.element.getAttribute("href") || "").trim() : "";
+      const safeHref = rawHref && !/^javascript:/i.test(rawHref) ? rawHref.slice(0, 300) : undefined;
       const control = {
         index,
         nodeId: raw.nodeId,
@@ -474,6 +501,7 @@ const PAGE_HELPERS = `
         ...(raw.state.selected !== undefined ? { selected: raw.state.selected } : {}),
         ...(raw.state.expanded !== undefined ? { expanded: raw.state.expanded } : {}),
         ...(raw.state.currentValue !== undefined ? { currentValue: raw.state.currentValue } : {}),
+        ...(safeHref !== undefined ? { href: safeHref } : {}),
         rect: raw.rect,
         operations: raw.operations,
         ...(raw.selectOptions !== null ? { options: raw.selectOptions.map(option => ({ index: index + ":" + option.position, value: option.value, label: option.label })) } : {}),
@@ -482,6 +510,31 @@ const PAGE_HELPERS = `
       const guard = computeGuard(raw.element);
       if (guard !== null) guards[String(raw.nodeId)] = guard;
     }
+    const activeTabs = [];
+    const seenTabs = new Set();
+    for (const el of document.querySelectorAll('[aria-selected="true"],[aria-current="page"],[aria-current="true"],[aria-current="step"]')) {
+      if (activeTabs.length >= 8) break;
+      if (!isVisible(el) || isSensitive(el)) continue;
+      const text = cleanText(accessibleName(el) || el.textContent || "").slice(0, 80);
+      if (text && !seenTabs.has(text)) {
+        seenTabs.add(text);
+        activeTabs.push(text);
+      }
+    }
+    const alerts = [];
+    const seenAlerts = new Set();
+    for (const el of document.querySelectorAll('[role="alert"],[role="status"],[aria-live="assertive"],[aria-live="polite"]')) {
+      if (alerts.length >= 5) break;
+      if (!isVisible(el) || isSensitive(el)) continue;
+      const text = cleanText(el.textContent || "").slice(0, 200);
+      if (text.length >= 2 && !seenAlerts.has(text)) {
+        seenAlerts.add(text);
+        alerts.push(text);
+      }
+    }
+    const signals = (activeTabs.length > 0 || alerts.length > 0)
+      ? { ...(activeTabs.length > 0 ? { activeTabs } : {}), ...(alerts.length > 0 ? { alerts } : {}) }
+      : undefined;
     const visibleText = collectVisibleText();
     const pageKey = computePageKey();
     const marker = JSON.stringify([
@@ -512,6 +565,7 @@ const PAGE_HELPERS = `
         hasLoginForm: sensitive.hasLoginForm,
         hasOpaqueSurface: detectOpaqueSurface(controls.length),
       },
+      ...(signals !== undefined ? { signals } : {}),
     };
   };
 `;
@@ -552,6 +606,7 @@ interface RawPageState {
   readonly marker: string;
   readonly omittedControls: number;
   readonly securityFlags: UltrafastSecurityFlags;
+  readonly signals?: FastActPageSignals;
 }
 
 interface VerifyArgs {
@@ -678,6 +733,7 @@ function parseControl(value: unknown): UltrafastVisibleControl | null {
   const checked = readString(value, "checked");
   const selected = readString(value, "selected");
   const expanded = readString(value, "expanded");
+  const href = readString(value, "href");
   const optionsRaw = readArray(value, "options");
   let options: UltrafastSelectOption[] | undefined;
   if (optionsRaw !== null) {
@@ -698,6 +754,7 @@ function parseControl(value: unknown): UltrafastVisibleControl | null {
     ...(checked !== null ? { checked } : {}),
     ...(selected !== null ? { selected } : {}),
     ...(expanded !== null ? { expanded } : {}),
+    ...(href !== null && href !== "" ? { href } : {}),
     rect,
     operations,
     ...(options !== undefined ? { options } : {}),
@@ -720,6 +777,23 @@ function parseSecurityFlags(record: UltrafastCdpParams): UltrafastSecurityFlags 
   const hasOpaqueSurface = readBoolean(record, "hasOpaqueSurface");
   if (hasPasswordField === null || hasLoginForm === null || hasOpaqueSurface === null) return null;
   return { hasPasswordField, hasLoginForm, hasOpaqueSurface };
+}
+
+function parsePageSignals(record: UltrafastCdpParams | null): FastActPageSignals | undefined {
+  if (record === null) return undefined;
+  const parseStrings = (key: string): string[] | undefined => {
+    const raw = readArray(record, key);
+    if (raw === null) return undefined;
+    const values = raw.filter((item): item is string => typeof item === "string" && item.length > 0);
+    return values.length > 0 ? values : undefined;
+  };
+  const activeTabs = parseStrings("activeTabs");
+  const alerts = parseStrings("alerts");
+  if (activeTabs === undefined && alerts === undefined) return undefined;
+  return {
+    ...(activeTabs !== undefined ? { activeTabs } : {}),
+    ...(alerts !== undefined ? { alerts } : {}),
+  };
 }
 
 function parsePageState(record: UltrafastCdpParams): RawPageState | null {
@@ -771,6 +845,7 @@ function parsePageState(record: UltrafastCdpParams): RawPageState | null {
     if (control === null) return null;
     controls.push(control);
   }
+  const signals = parsePageSignals(readRecord(record, "signals"));
   return {
     url,
     title,
@@ -783,6 +858,7 @@ function parsePageState(record: UltrafastCdpParams): RawPageState | null {
     marker,
     omittedControls,
     securityFlags,
+    ...(signals !== undefined ? { signals } : {}),
   };
 }
 
@@ -801,7 +877,17 @@ function parseVerification(record: UltrafastCdpParams): UltrafastTargetVerificat
   }
   const stale = readBoolean(record, "stale");
   const reason = readString(record, "reason");
-  return { ok: false, stale: stale ?? true, reason: reason ?? "Target verification failed" };
+  const occluder = readString(record, "occluder");
+  const occluderText = readString(record, "occluderText");
+  const sameContainerSibling = readBoolean(record, "sameContainerSibling");
+  return {
+    ok: false,
+    stale: stale ?? true,
+    reason: reason ?? "Target verification failed",
+    ...(occluder !== null ? { occluder } : {}),
+    ...(occluderText !== null && occluderText !== "" ? { occluderText } : {}),
+    ...(sameContainerSibling !== null ? { sameContainerSibling } : {}),
+  };
 }
 
 function resolveTarget(
@@ -927,6 +1013,8 @@ function buildVerifyExpression(args: VerifyArgs): string {
     if (!inViewport(rect, x, y)) return { ok: false, stale: true, reason: "Target is outside the viewport" };
     if (!hitOk) {
       let occluder = "another element";
+      let occluderText = "";
+      let sameContainerSibling = false;
       if (lastHit && lastHit.tagName) {
         const tag = lastHit.tagName.toLowerCase();
         const idPart = lastHit.id ? "#" + lastHit.id : "";
@@ -934,8 +1022,23 @@ function buildVerifyExpression(args: VerifyArgs): string {
           ? lastHit.className.trim().split(/\\s+/).filter(Boolean).slice(0, 2).join(".")
           : "";
         occluder = tag + idPart + (cls ? "." + cls : "");
+        occluderText = cleanText(accessibleName(lastHit) || lastHit.textContent || "").slice(0, 80);
+        const containerSel = 'li,nav,header,[role="menuitem"],[role="tab"]';
+        const elemContainer = element.closest ? element.closest(containerSel) : null;
+        const hitContainer = lastHit.closest ? lastHit.closest(containerSel) : null;
+        sameContainerSibling = Boolean(
+          (element.parentElement && element.parentElement === lastHit.parentElement) ||
+          (elemContainer && elemContainer === hitContainer)
+        );
       }
-      return { ok: false, stale: true, reason: "Target is occluded by " + occluder };
+      return {
+        ok: false,
+        stale: true,
+        reason: "Target is occluded by " + occluder,
+        occluder,
+        ...(occluderText ? { occluderText } : {}),
+        ...(sameContainerSibling ? { sameContainerSibling: true } : {}),
+      };
     }
     const isCombobox = (args.operation === "TYPE_TEXT" && roleOf(element) === "combobox") ||
       (args.operation === "CLICK" && (element.hasAttribute("aria-haspopup") || element.hasAttribute("aria-expanded") || element.hasAttribute("aria-controls") || roleOf(element) === "combobox" || hasDropdownIcon(element)));
@@ -1207,6 +1310,7 @@ export async function readUltrafastSnapshot(cdp: UltrafastCdpClient): Promise<Ul
     }),
     omittedControls: state.omittedControls,
     securityFlags: state.securityFlags,
+    ...(state.signals !== undefined ? { signals: state.signals } : {}),
   };
 }
 
@@ -1380,6 +1484,31 @@ function buildScrollToGoalExpression(goal: string): string {
         best = element;
       }
     }
+    if (!best) {
+      const textSel = "h1,h2,h3,h4,h5,a,button,li,th,td,dt,label,section,article,div";
+      let bestTextLen = Infinity;
+      for (const element of document.querySelectorAll(textSel)) {
+        if (isSensitive(element) || element.closest(AD_OR_EMBED_SELECTOR)) continue;
+        const style = getStyle(element);
+        if (!style || style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) continue;
+        const rect = element.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) continue;
+        const cy = rect.y + rect.height / 2;
+        if (cy >= 0 && cy < innerHeight) continue;
+        const txt = cleanText(element.textContent || "");
+        if (!txt || txt.length > 600) continue;
+        const lower = txt.toLowerCase();
+        let score = 0;
+        for (const token of tokens) {
+          if (lower.includes(token.toLowerCase())) score += token.length >= 4 ? 3 : 2;
+        }
+        if (score > bestScore || (score > 0 && score === bestScore && txt.length < bestTextLen)) {
+          bestScore = score;
+          bestTextLen = txt.length;
+          best = element;
+        }
+      }
+    }
     if (!best || typeof best.scrollIntoView !== "function") return { scrolled: false };
     best.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
     return { scrolled: true };
@@ -1394,6 +1523,41 @@ export async function scrollOffscreenGoalControlIntoView(cdp: UltrafastCdpClient
     return false;
   }
   return record !== null && readBoolean(record, "scrolled") === true;
+}
+
+export async function scrollTextIntoView(cdp: UltrafastCdpClient, text: string): Promise<boolean> {
+  const needle = text.trim();
+  if (needle.length === 0) return false;
+  const expression = `(needle => {
+    if (!document.body) return { scrolled: false };
+    ${PAGE_HELPERS}
+    const lowerNeedle = needle.toLowerCase();
+    const sel = "h1,h2,h3,h4,h5,h6,a,button,li,th,td,dt,dd,label,p,span,section,article,div";
+    let best = null;
+    let bestLen = Infinity;
+    for (const element of document.querySelectorAll(sel)) {
+      if (isSensitive(element) || element.closest(AD_OR_EMBED_SELECTOR)) continue;
+      const style = getStyle(element);
+      if (!style || style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) continue;
+      const rect = element.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      const txt = cleanText(element.textContent || "");
+      if (!txt || txt.length > 4000 || !txt.toLowerCase().includes(lowerNeedle)) continue;
+      if (txt.length < bestLen) {
+        best = element;
+        bestLen = txt.length;
+      }
+    }
+    if (!best || typeof best.scrollIntoView !== "function") return { scrolled: false };
+    best.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    return { scrolled: true };
+  })(${JSON.stringify(needle)})`;
+  try {
+    const record = await evaluatePageRecord(cdp, expression);
+    return record !== null && readBoolean(record, "scrolled") === true;
+  } catch {
+    return false;
+  }
 }
 
 export async function waitAfterUltrafastAction(
@@ -1470,5 +1634,297 @@ export async function waitForOverlayAnimationsToSettle(
     return elapsed ?? Math.max(0, Date.now() - startedAt);
   } catch {
     return Math.max(0, Date.now() - startedAt);
+  }
+}
+
+const DEFAULT_EXTRACT_MAX_CHARS = 4_000;
+const MAX_EXTRACT_MAX_CHARS = 12_000;
+const MAX_EXTRACT_QUERIES = 5;
+const MAX_EXTRACT_ELEMENTS_PER_SELECTOR = 5;
+
+function buildExtractDomExpression(args: {
+  readonly selectors: readonly string[];
+  readonly containsText: readonly string[];
+  readonly mode: FastActExtractMode;
+  readonly maxChars: number;
+}): string {
+  return `(args => {
+    if (!document.body) return { items: [] };
+    ${PAGE_HELPERS}
+    const KEEP_ATTRS = new Set(["id","class","href","role","type","name","aria-label","aria-selected","aria-current","aria-expanded","aria-checked","title","placeholder"]);
+    const STRIP_TAGS = new Set(["SCRIPT","STYLE","NOSCRIPT","TEMPLATE","SVG","IFRAME"]);
+    const sanitizeClone = (source) => {
+      const clone = source.cloneNode(true);
+      const walk = (node) => {
+        if (!node || node.nodeType !== 1) return;
+        if (STRIP_TAGS.has((node.tagName || "").toUpperCase()) || isSensitive(node)) {
+          node.remove();
+          return;
+        }
+        for (const attr of [...node.attributes]) {
+          const name = attr.name.toLowerCase();
+          if (KEEP_ATTRS.has(name) || (name.startsWith("data-") && attr.value.length <= 80)) {
+            if (name === "href" && /^javascript:/i.test(attr.value.trim())) node.removeAttribute(attr.name);
+          } else {
+            node.removeAttribute(attr.name);
+          }
+        }
+        for (const child of [...node.children]) walk(child);
+      };
+      walk(clone);
+      return clone;
+    };
+    const extractLinks = (el) => {
+      const out = [];
+      const seen = new Set();
+      for (const a of el.querySelectorAll("a[href]")) {
+        if (out.length >= 50) break;
+        if (!isVisible(a) || isSensitive(a)) continue;
+        const href = (a.getAttribute("href") || "").trim();
+        if (!href || /^javascript:/i.test(href)) continue;
+        const text = cleanText(accessibleName(a) || a.textContent || "").slice(0, 120);
+        const key = text + "|" + href;
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push({ text, href: href.slice(0, 300) });
+        }
+      }
+      return out;
+    };
+    const extractRows = (el) => {
+      const rows = [];
+      const rowEls = el.querySelectorAll('tr,[role="row"]');
+      for (const row of rowEls) {
+        if (rows.length >= 60) break;
+        if (!isVisible(row)) continue;
+        const cells = [...row.querySelectorAll('th,td,[role="cell"],[role="columnheader"]')]
+          .map(cell => cleanText(sanitizeClone(cell).textContent || "").slice(0, 200))
+          .filter(Boolean);
+        if (cells.length > 0) rows.push(cells);
+      }
+      return rows;
+    };
+    const candidates = [];
+    const seenNodes = new Set();
+    for (const sel of args.selectors) {
+      let matched = [];
+      try {
+        matched = [...document.querySelectorAll(sel)];
+      } catch {
+        continue;
+      }
+      let count = 0;
+      for (const el of matched) {
+        if (count >= ${MAX_EXTRACT_ELEMENTS_PER_SELECTOR}) break;
+        if (!el || el.nodeType !== 1 || !isVisible(el) || isSensitive(el) || seenNodes.has(el)) continue;
+        seenNodes.add(el);
+        candidates.push({ source: "selector:" + sel, el });
+        count += 1;
+      }
+    }
+    const containerSel = 'section,article,table,ul,ol,dl,main,form,[role="tabpanel"],[role="dialog"],[role="list"],[role="table"],div,h1,h2,h3,h4,p';
+    for (const kw of args.containsText) {
+      const lowerKw = kw.toLowerCase();
+      let best = null;
+      let bestLen = Infinity;
+      for (const el of document.querySelectorAll(containerSel)) {
+        if (!isVisible(el) || isSensitive(el)) continue;
+        const txt = cleanText(el.textContent || "");
+        if (!txt || txt.length > 8000 || !txt.toLowerCase().includes(lowerKw)) continue;
+        if (txt.length < bestLen) {
+          best = el;
+          bestLen = txt.length;
+        }
+      }
+      if (best && !seenNodes.has(best)) {
+        seenNodes.add(best);
+        candidates.push({ source: "containsText:" + kw, el: best });
+      }
+    }
+    let remaining = args.maxChars;
+    const items = [];
+    for (const { source, el } of candidates) {
+      if (remaining <= 0) break;
+      const tag = (el.tagName || "div").toLowerCase();
+      if (args.mode === "links") {
+        const allLinks = extractLinks(el);
+        const links = [];
+        let used = 2;
+        let truncated = false;
+        for (const entry of allLinks) {
+          const entryCost = JSON.stringify(entry).length + (links.length > 0 ? 1 : 0);
+          if (used + entryCost > remaining) {
+            truncated = true;
+            break;
+          }
+          links.push(entry);
+          used += entryCost;
+        }
+        remaining = Math.max(0, remaining - used);
+        items.push({ source, tag, links, ...(truncated ? { truncated: true } : {}) });
+      } else if (args.mode === "tables") {
+        const allRows = extractRows(el);
+        const rows = [];
+        let used = 2;
+        let truncated = false;
+        for (const row of allRows) {
+          const rowCost = JSON.stringify(row).length + (rows.length > 0 ? 1 : 0);
+          if (used + rowCost > remaining) {
+            truncated = true;
+            break;
+          }
+          rows.push(row);
+          used += rowCost;
+        }
+        remaining = Math.max(0, remaining - used);
+        items.push({ source, tag, rows, ...(truncated ? { truncated: true } : {}) });
+      } else if (args.mode === "text") {
+        const cleaned = sanitizeClone(el);
+        const rawText = cleanText(cleaned.textContent || "");
+        const truncated = rawText.length > remaining;
+        const text = truncated ? rawText.slice(0, remaining) + "…" : rawText;
+        remaining -= text.length;
+        items.push({ source, tag, text, ...(truncated ? { truncated: true } : {}) });
+      } else {
+        const cleaned = sanitizeClone(el);
+        const rawHtml = (cleaned.outerHTML || "").replace(/\\s+/g, " ").trim();
+        const truncated = rawHtml.length > remaining;
+        const html = truncated ? rawHtml.slice(0, remaining) + "…" : rawHtml;
+        remaining -= html.length;
+        items.push({ source, tag, html, ...(truncated ? { truncated: true } : {}) });
+      }
+    }
+    return { items };
+  })(${JSON.stringify(args)})`;
+}
+
+export async function extractUltrafastDom(
+  cdp: UltrafastCdpClient,
+  spec: FastActExtractSpec,
+): Promise<readonly FastActExtractedItem[]> {
+  const selectors = (spec.selectors ?? [])
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+    .slice(0, MAX_EXTRACT_QUERIES);
+  const containsText = (spec.containsText ?? [])
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+    .slice(0, MAX_EXTRACT_QUERIES);
+  if (selectors.length === 0 && containsText.length === 0) return [];
+  const mode: FastActExtractMode = spec.mode ?? "clean_html";
+  const maxChars =
+    spec.maxChars !== undefined && Number.isFinite(spec.maxChars)
+      ? Math.min(MAX_EXTRACT_MAX_CHARS, Math.max(200, Math.floor(spec.maxChars)))
+      : DEFAULT_EXTRACT_MAX_CHARS;
+  let record: UltrafastCdpParams | null;
+  try {
+    record = await evaluatePageRecord(cdp, buildExtractDomExpression({ selectors, containsText, mode, maxChars }));
+  } catch {
+    return [];
+  }
+  if (record === null) return [];
+  const rawItems = readArray(record, "items");
+  if (rawItems === null) return [];
+  const parsed: FastActExtractedItem[] = [];
+  for (const raw of rawItems) {
+    if (!isRecord(raw)) continue;
+    const source = readString(raw, "source");
+    const tag = readString(raw, "tag");
+    if (source === null || tag === null) continue;
+    const text = readString(raw, "text");
+    const html = readString(raw, "html");
+    const truncated = readBoolean(raw, "truncated");
+    const rawLinks = readArray(raw, "links");
+    let links: FastActExtractedLink[] | undefined;
+    if (rawLinks !== null) {
+      links = [];
+      for (const link of rawLinks) {
+        if (!isRecord(link)) continue;
+        const lt = readString(link, "text");
+        const lh = readString(link, "href");
+        if (lt !== null && lh !== null) links.push({ text: lt, href: lh });
+      }
+    }
+    const rawRows = readArray(raw, "rows");
+    let rows: string[][] | undefined;
+    if (rawRows !== null) {
+      rows = [];
+      for (const row of rawRows) {
+        if (!Array.isArray(row)) continue;
+        rows.push(row.filter((cell): cell is string => typeof cell === "string"));
+      }
+    }
+    parsed.push({
+      source,
+      tag,
+      ...(text !== null ? { text } : {}),
+      ...(html !== null ? { html } : {}),
+      ...(links !== undefined ? { links } : {}),
+      ...(rows !== undefined ? { rows } : {}),
+      ...(truncated === true ? { truncated: true } : {}),
+    });
+  }
+  return parsed;
+}
+
+export async function checkExpectedSelectorsVisible(
+  cdp: UltrafastCdpClient,
+  selectors: readonly string[],
+): Promise<boolean> {
+  const cleaned = selectors
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+    .slice(0, MAX_EXTRACT_QUERIES);
+  if (cleaned.length === 0) return true;
+  const expression = `(selectors => {
+    if (!document.body) return { ok: false };
+    ${PAGE_HELPERS}
+    for (const sel of selectors) {
+      let matched = [];
+      try {
+        matched = [...document.querySelectorAll(sel)];
+      } catch {
+        return { ok: false };
+      }
+      if (!matched.some(el => isVisible(el))) return { ok: false };
+    }
+    return { ok: true };
+  })(${JSON.stringify(cleaned)})`;
+  try {
+    const record = await evaluatePageRecord(cdp, expression);
+    return record !== null && readBoolean(record, "ok") === true;
+  } catch {
+    return false;
+  }
+}
+
+export async function checkExpectedSelectorsHidden(
+  cdp: UltrafastCdpClient,
+  selectors: readonly string[],
+): Promise<boolean> {
+  const cleaned = selectors
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+    .slice(0, MAX_EXTRACT_QUERIES);
+  if (cleaned.length === 0) return true;
+  const expression = `(selectors => {
+    if (!document.body) return { ok: true };
+    ${PAGE_HELPERS}
+    for (const sel of selectors) {
+      let matched = [];
+      try {
+        matched = [...document.querySelectorAll(sel)];
+      } catch {
+        continue;
+      }
+      if (matched.some(el => isVisible(el))) return { ok: false };
+    }
+    return { ok: true };
+  })(${JSON.stringify(cleaned)})`;
+  try {
+    const record = await evaluatePageRecord(cdp, expression);
+    return record !== null && readBoolean(record, "ok") === true;
+  } catch {
+    return false;
   }
 }

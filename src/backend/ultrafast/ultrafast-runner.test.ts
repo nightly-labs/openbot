@@ -12,6 +12,7 @@ import { OpenAiCompatibleTextHelper } from "./ultrafast-policy";
 import { runUltrafastLoop } from "./ultrafast-runner";
 import { setUltrafastRuntimeConfig } from "./ultrafast-runtime-config";
 import type {
+  FastActOptions,
   FastActResult,
   UltrafastCdpClient,
   UltrafastCdpParams,
@@ -278,6 +279,12 @@ interface RunOptions {
   readonly timeoutMs?: number;
   readonly confidenceThreshold?: number;
   readonly detailLevel?: "summary" | "full";
+  readonly scrollToText?: string;
+  readonly extract?: FastActOptions["extract"];
+  readonly extractOnBlocked?: boolean;
+  readonly expectVisible?: FastActOptions["expectVisible"];
+  readonly expectHidden?: FastActOptions["expectHidden"];
+  readonly checkTabInterrupted?: () => string | null;
   readonly manageFocusEmulation?: boolean;
 }
 
@@ -287,6 +294,11 @@ async function runLoop(page: RunnerPage, options: RunOptions): Promise<FastActRe
     ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
     ...(options.confidenceThreshold === undefined ? {} : { confidenceThreshold: options.confidenceThreshold }),
     ...(options.detailLevel === undefined ? {} : { detailLevel: options.detailLevel }),
+    ...(options.scrollToText === undefined ? {} : { scrollToText: options.scrollToText }),
+    ...(options.extract === undefined ? {} : { extract: options.extract }),
+    ...(options.extractOnBlocked === undefined ? {} : { extractOnBlocked: options.extractOnBlocked }),
+    ...(options.expectVisible === undefined ? {} : { expectVisible: options.expectVisible }),
+    ...(options.expectHidden === undefined ? {} : { expectHidden: options.expectHidden }),
   };
   return runUltrafastLoop(
     {
@@ -299,6 +311,7 @@ async function runLoop(page: RunnerPage, options: RunOptions): Promise<FastActRe
       decisionProvider: options.provider,
       ...(options.textHelper === undefined ? {} : { textHelper: options.textHelper }),
       ...(options.scrubText === undefined ? {} : { scrubText: options.scrubText }),
+      ...(options.checkTabInterrupted === undefined ? {} : { checkTabInterrupted: options.checkTabInterrupted }),
       ...(options.manageFocusEmulation === undefined ? {} : { manageFocusEmulation: options.manageFocusEmulation }),
     },
   );
@@ -1266,6 +1279,165 @@ describe("runUltrafastLoop", () => {
     expect(result.sideEffectSummary).toContain("https://shop.example.test/iphone");
     expect(result.sideEffectSummary).toContain("returned to start");
   });
+
+  it("blocks without dispatching a click when user takeover happens during decision", async () => {
+    const page = createPage({ html: '<button data-rect="10,10,120,30">Submit</button>' });
+    let takenOver = false;
+    const provider: UltrafastDecisionProvider = {
+      name: "takeover-race-provider",
+      async decide() {
+        takenOver = true;
+        return makeDecision("CLICK", { targetIndex: "1", confidence: 0.95 });
+      },
+    };
+
+    const result = await runLoop(page, {
+      provider,
+      checkTabInterrupted: () => (takenOver ? "The user took over the browser tab." : null),
+    });
+
+    expect(result.status).toBe("blocked");
+    expect(result.blockReason).toBe("user_control_or_dialog");
+    expect(result.handoff).toBe("human_takeover");
+    expect(result.hadSideEffects).toBe(false);
+    expect(page.calls.filter((call) => call.method === "Input.dispatchMouseEvent")).toHaveLength(0);
+  });
+
+  it("gates DONE on expectVisible and returns scrubbed extracted DOM items upon completion", async () => {
+    const page = createPage({
+      html: `
+        <div role="tab" aria-selected="true" data-rect="10,10,100,30">19/12</div>
+        <div id="list" data-rect="10,50,300,100">Loading...</div>
+      `,
+    });
+    const list = page.document.getElementById("list");
+    let calls = 0;
+    const provider: UltrafastDecisionProvider = {
+      name: "expect-and-extract-provider",
+      async decide() {
+        calls += 1;
+        if (calls === 1) {
+          setTimeout(() => {
+            if (list !== null) {
+              list.innerHTML = '<a href="/seat/SECRET" data-rect="10,60,120,25">10:30 IMAX</a>';
+            }
+          }, 40);
+        }
+        return makeDecision("DONE", { confidence: 0.95 });
+      },
+    };
+
+    const result = await runLoop(page, {
+      provider,
+      scrubText: (value) => value.replaceAll("SECRET", "[redacted]"),
+      expectVisible: { text: ["10:30 IMAX"] },
+      extract: { selectors: ["#list"], mode: "links" },
+    });
+
+    expect(result.status).toBe("done");
+    expect(calls).toBeGreaterThanOrEqual(2);
+    expect(result.finalSnapshot?.signals?.activeTabs).toEqual(["19/12"]);
+    expect(result.extracted).toEqual([
+      {
+        source: "selector:#list",
+        tag: "div",
+        links: [{ text: "10:30 IMAX", href: "/seat/[redacted]" }],
+      },
+    ]);
+  });
+
+  it("attaches occlusionDiagnostic when blocked by a persistent sibling occluder", async () => {
+    const page = createPage({
+      html: `
+        <nav data-rect="0,0,300,40">
+          <a class="nav-link" href="/mac" data-rect="10,5,100,30">Mac</a>
+          <button data-rect="10,5,100,30">Mac menu</button>
+        </nav>
+      `,
+    });
+    const navLink = page.document.querySelector("a");
+    page.setElementFromPoint(() => navLink);
+    const provider = sequenceProvider([makeDecision("CLICK", { targetIndex: "2", confidence: 0.95 })]);
+
+    const result = await runLoop(page, { provider: provider.provider });
+
+    expect(result.status).toBe("blocked");
+    expect(result.blockReason).toBe("no_progress");
+    expect(result.occlusionDiagnostic).toMatchObject({
+      occluder: "a.nav-link",
+      occluderText: "Mac",
+      sameContainerSibling: true,
+      targetLabel: "Mac menu",
+    });
+  });
+
+  it("waits for expectHidden spinner to disappear before clicking and supports extractOnBlocked + lastDecisionReason", async () => {
+    const page = createPage({
+      html: `
+        <div class="spinner" data-rect="10,10,100,30">Loading...</div>
+        <button data-rect="10,50,120,30">Next</button>
+        <section id="info" data-rect="10,100,200,40">Visible data</section>
+      `,
+    });
+    const spinner = page.document.querySelector(".spinner");
+    let calls = 0;
+    const provider: UltrafastDecisionProvider = {
+      name: "expect-hidden-and-blocked-provider",
+      async decide() {
+        calls += 1;
+        if (calls === 1) {
+          setTimeout(() => spinner?.remove(), 40);
+          return makeDecision("CLICK", { targetIndex: "1", confidence: 0.95, reason: "Click Next" });
+        }
+        return makeDecision("CLICK", { targetIndex: "1", confidence: 0.1, reason: "Uncertain next target" });
+      },
+    };
+
+    const result = await runLoop(page, {
+      provider,
+      expectHidden: { selectors: [".spinner"] },
+      extract: { selectors: ["#info"], mode: "text" },
+      extractOnBlocked: true,
+    });
+
+    expect(result.status).toBe("blocked");
+    expect(result.blockReason).toBe("low_confidence");
+    expect(result.lastDecisionReason).toBe("Uncertain next target");
+    expect(result.extracted).toEqual([{ source: "selector:#info", tag: "section", text: "Visible data" }]);
+    expect(result.finalSnapshot?.scroll).toBeDefined();
+  });
+
+  it("runs extractOnBlocked and populates fallback lastDecisionReason across model_blocked and occlusion no_progress", async () => {
+    const page = createPage({
+      html: `
+        <h1 data-rect="10,10,200,30">Partial Results</h1>
+        <button data-rect="10,50,120,30">Blocked Action</button>
+      `,
+    });
+
+    const modelBlocked = await runLoop(page, {
+      provider: sequenceProvider([makeDecision("BLOCKED", { confidence: 0.9 })]).provider,
+      extract: { selectors: ["h1"], mode: "text" },
+      extractOnBlocked: true,
+    });
+    expect(modelBlocked.status).toBe("blocked");
+    expect(modelBlocked.blockReason).toBe("model_blocked");
+    expect(modelBlocked.lastDecisionReason).toBe("The model reported that the goal is blocked.");
+    expect(modelBlocked.extracted).toEqual([{ source: "selector:h1", tag: "h1", text: "Partial Results" }]);
+
+    const occluder = page.document.createElement("div");
+    occluder.className = "mask";
+    page.setElementFromPoint(() => occluder);
+    const occluded = await runLoop(page, {
+      provider: sequenceProvider([makeDecision("CLICK", { targetIndex: "1", confidence: 0.95 })]).provider,
+      extract: { selectors: ["h1"], mode: "text" },
+      extractOnBlocked: true,
+    });
+    expect(occluded.status).toBe("blocked");
+    expect(occluded.blockReason).toBe("no_progress");
+    expect(occluded.lastDecisionReason).toContain("Target is occluded");
+    expect(occluded.extracted).toEqual([{ source: "selector:h1", tag: "h1", text: "Partial Results" }]);
+  });
 });
 
 describe("ultrafast feature flag gating", () => {
@@ -1295,7 +1467,16 @@ describe("ultrafast feature flag gating", () => {
     expect(isBrowserToolExposed("run_goal", { OPENBOT_BROWSER_ULTRAFAST: "1" })).toBe(true);
     expect(isBrowserToolExposed("click", {})).toBe(true);
     const runGoalTool = on[0]?.tools.find((tool) => tool.name === "run_goal");
-    expect(JSON.stringify(runGoalTool?.inputSchema)).not.toContain("confidenceThreshold");
+    const runGoalSchemaText = JSON.stringify(runGoalTool?.inputSchema);
+    expect(runGoalSchemaText).not.toContain("confidenceThreshold");
+    expect(runGoalSchemaText).toContain("startUrl");
+    expect(runGoalSchemaText).toContain("scrollToText");
+    expect(runGoalSchemaText).toContain("expectVisible");
+    expect(runGoalSchemaText).toContain("expectHidden");
+    expect(runGoalSchemaText).toContain("extract");
+    expect(runGoalSchemaText).toContain("extractOnBlocked");
+    expect(runGoalSchemaText).toContain("followNewTab");
+    expect(runGoalSchemaText).toContain("stages");
   });
 
   it("toggles run_goal and direct browser tools at runtime through setUltrafastRuntimeConfig", () => {
