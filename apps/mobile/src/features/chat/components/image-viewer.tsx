@@ -849,6 +849,13 @@ function ViewerPicture({
   const copy = useAttachmentFile(serverId, attachment, true, false, true);
   const uri = file.uri ?? copy.uri;
   const [loaded, setLoaded] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  useAnimatedReaction(
+    () => current && motion.scale.get() > 1.01,
+    (next, previous) => {
+      if (next !== previous) scheduleOnRN(setZoomed, next);
+    },
+  );
   const knownWidth = file.dimensions?.width;
   const knownHeight = file.dimensions?.height;
   useEffect(() => {
@@ -909,6 +916,7 @@ function ViewerPicture({
             placeholder={copy.uri ? { uri: copy.uri } : thumbhashPlaceholder(attachment)}
             placeholderContentFit="cover"
             contentFit="cover"
+            allowDownscaling={!zoomed}
             transition={0}
             accessible={false}
             style={StyleSheet.absoluteFill}

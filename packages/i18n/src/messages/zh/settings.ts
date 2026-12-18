@@ -156,6 +156,9 @@ export const messages = {
   "settings.sendShortcut.modEnterWin": "Ctrl+Enter 键发送",
   "settings.showAgentSteps.title": "显示智能体的步骤",
   "settings.showAgentSteps.description": "在此设备和浏览器上，默认展开每个回合的思考、工具步骤和记忆更改。",
+  "settings.showAcpNotes.title": "显示 ACP 智能体的笔记",
+  "settings.showAcpNotes.description":
+    "在此设备和浏览器上，将 Gemini、Grok 和其他 ACP 智能体在步骤之间写的笔记显示为聊天消息。部分笔记包含智能体的思考。",
   "settings.compactMessageActions.title": "紧凑的消息操作",
   "settings.compactMessageActions.description":
     "在消息旁显示“回应”“回复”和“更多”，并在消息之间显示时间。关闭后，所有操作和时间都显示在每条消息下方。",

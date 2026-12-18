@@ -22,6 +22,7 @@ import {
 import { currentText } from "@openbot/ui/text";
 import type { VirtualItem } from "@tanstack/virtual-core";
 import { createEffect, createMemo, createSignal, mapArray, onCleanup, untrack } from "solid-js";
+import { useShowAcpNotes } from "../../../acp-notes-preference";
 import {
   groupAgentMessageMarkers,
   groupMeetTranscripts,
@@ -32,7 +33,7 @@ import {
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 import { summarizeHostedSiteMessages } from "../hosted-site-timeline";
 import {
-  chatProgressOrVisualUpdate,
+  agentChatUpdate,
   type NarrationItemFilter,
   narrationRows,
   placeTurnRowsByTime,
@@ -159,9 +160,10 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   const foldedAnswerIds = createMemo(
     () => new Set([...updateAnswers().values()].flatMap((answers) => answers.map((answer) => answer.id))),
   );
+  const showAcpNotes = useShowAcpNotes();
   const shownUpdate = (progressUpdates: boolean): NarrationItemFilter => {
     if (!progressUpdates) return visualUpdate;
-    return deps.props.channel ? progressOrVisualUpdate : chatProgressOrVisualUpdate;
+    return deps.props.channel ? progressOrVisualUpdate : agentChatUpdate(showAcpNotes());
   };
   const shownProgressRows = (message: AgentMessage) =>
     progressRows(message, shownUpdate(deps.props.responseStyle === "natural"));

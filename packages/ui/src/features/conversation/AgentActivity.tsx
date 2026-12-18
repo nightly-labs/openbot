@@ -1,4 +1,6 @@
+import { isProgressBubbleItemId } from "@openbot/contracts/conversation-narration";
 import type { AgentStepActivity, TurnRetryWait } from "@openbot/contracts/ipc";
+import { markdownPreviewSource, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type { AppTextKey } from "@openbot/i18n";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createUniqueId, Show } from "solid-js";
@@ -54,6 +56,7 @@ export function nextAgentActivityLabel(
 
 const ELAPSED_VISIBLE_AFTER_MS = 5_000;
 const PLAIN_ELAPSED_VISIBLE_AFTER_MS = 60_000;
+const THINKING_PREVIEW_LIMIT = 400;
 
 export function AgentActivityIndicator(props: {
   agent: AgentProfile | undefined;
@@ -65,7 +68,6 @@ export function AgentActivityIndicator(props: {
   stepsOpenByDefault?: boolean | undefined;
   waitingFor?: string | null | undefined;
   plain?: boolean | undefined;
-  outputShown?: boolean | undefined;
   activity?: AgentStepActivity | null | undefined;
   thinkingAfterStep?: boolean | undefined;
   retry?: TurnRetryWait | undefined;
@@ -98,16 +100,21 @@ export function AgentActivityIndicator(props: {
     if (props.activity === "reviewing") reviewDetail = props.detail;
     return previous && props.detail && props.detail === reviewDetail ? previous : props.detail;
   });
+  const thinking = createMemo(() => {
+    if (!props.plain || props.retry || props.waitingFor || (props.detail && props.activity !== "reviewing"))
+      return null;
+    const step = props.steps?.at(-1);
+    if (step?.kind !== "thinking" || isProgressBubbleItemId(step.id, props.agent?.provider)) return null;
+    return markdownPreviewText(markdownPreviewSource(step.text, THINKING_PREVIEW_LIMIT)) || null;
+  });
   const label = () => {
     const retry = retryLabel();
     if (retry) return retry;
     const provider = props.waitingFor;
     if (provider) return t("chat.activity.waitingFor", { provider });
-    return detail() ?? t(agentActivityLabelKey(props.label));
+    return thinking() || detail() || t(agentActivityLabelKey(props.label));
   };
-  const plainGeneralLabel = () => props.plain && !props.retry && !props.waitingFor && !detail();
-  const hiddenPlainGeneralLabel = () => plainGeneralLabel() && !props.thinkingAfterStep;
-  const shownLabel = () => (hiddenPlainGeneralLabel() && props.outputShown ? null : label());
+  const transitionLabel = () => (props.plain && !thinking() ? label() : null);
   const statusLabel = () => {
     const name = props.agent?.name ?? t("chat.activity.agentFallback");
     const provider = props.waitingFor ?? (props.retry ? props.providerName : undefined);
@@ -128,7 +135,7 @@ export function AgentActivityIndicator(props: {
     const ms = elapsedMs();
     const plainDelay = props.plain && !props.thinkingAfterStep;
     if (ms < (plainDelay ? PLAIN_ELAPSED_VISIBLE_AFTER_MS : ELAPSED_VISIBLE_AFTER_MS)) return null;
-    if (props.plain && (hiddenPlainGeneralLabel() || (!props.waitingFor && detail() !== props.detail))) return null;
+    if (props.plain && !props.waitingFor && !thinking() && detail() !== props.detail) return null;
     const total = Math.floor(ms / 1_000);
     const seconds = format.number(total % 60, { style: "unit", unit: "second", unitDisplay: "narrow" });
     if (total < 60) return seconds;
@@ -150,26 +157,21 @@ export function AgentActivityIndicator(props: {
       >
         <AgentAvatar agent={props.agent} mood={mood()} activity={avatarActivity()} class="agent-activity-avatar" />
         <Show
-          when={plain()}
+          when={transitionLabel()}
+          keyed
           fallback={
-            <Show when={shownLabel()}>
-              {(text) => (
-                <span class="agent-activity-label">
-                  {text()}
-                  <ActivityShine text={text()} />
-                </span>
-              )}
-            </Show>
+            <span class="agent-activity-label">
+              {label()}
+              <ActivityShine text={label()} />
+            </span>
           }
         >
-          <Show when={shownLabel()} keyed>
-            {(text) => (
-              <span class="agent-activity-label">
-                {text}
-                <ActivityShine text={text} />
-              </span>
-            )}
-          </Show>
+          {(text) => (
+            <span class="agent-activity-label">
+              {text}
+              <ActivityShine text={text} />
+            </span>
+          )}
         </Show>
         <Show when={elapsed()}>{(time) => <span class="agent-activity-elapsed">{time()}</span>}</Show>
       </AgentActivityBody>
