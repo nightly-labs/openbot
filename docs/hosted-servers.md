@@ -2182,6 +2182,12 @@ data can be larger than the smaller disk.
 (`MOVE_AFTER_NO_USE_MS`), or a move that it started before. It moves the server only when the pool has a
 ready VPS of the plan in the locations of its currency.
 
+An archive can take long enough for another run to move a server. Before the first SSH connection
+to the source VPS, `sync` and `moves` check the server in D1 again. They skip the move if the server
+no longer needs it or if its machine, plan, currency or move start time changed. They also skip a
+direct move while another run holds its lease. A change to a saved SSH host key on the current
+source VPS still stops the move.
+
 The archive has `/home/user` and `/srv/openbot-hosted`: the database, the agents and their files, the
 vault and the other encrypted stores, the sign-ins of the providers, the browser profiles, and the GNOME
 keyring with its password, which hold the key of the encrypted stores. It also has the files and folders
