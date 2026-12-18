@@ -61,6 +61,7 @@ import {
   parseProviderModelVisibilityChange,
   parseProviderModelVisibilityProvider,
   parseSignalHomeChoice,
+  parseUpdateBrowserUltrafastSettingsInput,
   type ServerAuditLog,
   type ServerAuditName,
   type ServerSummary,
@@ -194,11 +195,15 @@ import {
   VOICE_MESSAGE_AUDIO_ROUTES,
 } from "@openbot/contracts/team-protocol/voice-message-audio-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { redactText } from "@openbot/logging";
 import { Effect, Result } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
+import { testUltrafastPolicyConfig } from "../../backend/ultrafast/ultrafast-policy";
+import type { OpenBotTextGenerator } from "../../backend/ultrafast/ultrafast-types";
 import { type AgentAccessStore, agentAccessSnapshot } from "../agent-access-store";
 import type { AgentMemoryLimitSetting } from "../agent-memory-limit-preference-store";
 import type { BackgroundCompactionControl } from "../background-compaction-preference-store";
+import type { BrowserUltrafastSettingsStore } from "../browser-ultrafast-settings-store";
 import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preference-store";
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
 import type { ClaudeUserSetupControl } from "../claude-user-setup-preference-store";
@@ -267,6 +272,8 @@ interface HostAdminIpcDependencies {
   memoryReview: MemoryReviewPreferenceStore;
   skillLearning: SkillLearningPreferenceStore;
   browsingMemory: BrowsingMemoryPreferenceStore;
+  browserUltrafast: BrowserUltrafastSettingsStore;
+  testBrowserUltrafastText?: OpenBotTextGenerator | null;
   remoteChatContent: RemoteChatContentPreferenceStore;
   machineAlerts: Pick<MachineAlertMonitor, "alerts" | "setAlerts" | "canBeResponsible">;
   promptCacheTtl: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
@@ -305,6 +312,8 @@ export function hostAdminIpcHandlers({
   memoryReview,
   skillLearning,
   browsingMemory,
+  browserUltrafast,
+  testBrowserUltrafastText,
   remoteChatContent,
   machineAlerts,
   promptCacheTtl,
@@ -756,6 +765,28 @@ export function hostAdminIpcHandlers({
       setBrowsingMemory: scopedHandler(parseBrowsingMemoryEnabled, {
         local: async (enabled) => hostBrowsingMemory(await runCauseEffect(browsingMemory.set({ enabled }))),
         remote: (enabled, serverId) => remoteBrowsingMemory(serverId, BROWSING_MEMORY_ROUTES.update, { enabled }),
+      }),
+      getBrowserUltrafastSettings: scopedQueryHandler({
+        local: () => browserUltrafast.getPublic(),
+        remote: () => {
+          throw new Error(sourceText("error.agent.settingsLocalOnly"));
+        },
+      }),
+      updateBrowserUltrafastSettings: scopedHandler(parseUpdateBrowserUltrafastSettingsInput, {
+        local: (input) => runCauseEffect(browserUltrafast.update(input)),
+        remote: () => {
+          throw new Error(sourceText("error.agent.settingsLocalOnly"));
+        },
+      }),
+      testBrowserUltrafastSettings: scopedHandler(parseUpdateBrowserUltrafastSettingsInput, {
+        local: (input) =>
+          testUltrafastPolicyConfig(browserUltrafast.previewRuntimeConfig(input), {
+            openBotTextGenerator: testBrowserUltrafastText ?? null,
+            scrubText: redactText,
+          }),
+        remote: () => {
+          throw new Error(sourceText("error.agent.settingsLocalOnly"));
+        },
       }),
       getRemoteChatContent: scopedQueryHandler({
         local: () => hostRemoteChatContent(remoteChatContent.get()),

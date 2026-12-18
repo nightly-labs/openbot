@@ -228,6 +228,7 @@ import {
   browserProxyConnection,
   createBrowserProfileService,
 } from "./browser-profile-service";
+import { BROWSER_ULTRAFAST_SETTINGS_FILE, BrowserUltrafastSettingsStore } from "./browser-ultrafast-settings-store";
 import { BrowserViewClient } from "./browser-view-client";
 import { BrowsingMemoryPreferenceStore } from "./browsing-memory-preference-store";
 import { BusyMessageModePreferenceStore } from "./busy-message-mode-preference-store";
@@ -915,6 +916,7 @@ export interface ApplicationServices {
   memoryReview: MemoryReviewPreferenceStore;
   skillLearning: SkillLearningPreferenceStore;
   browsingMemory: BrowsingMemoryPreferenceStore;
+  readonly browserUltrafast: BrowserUltrafastSettingsStore;
   remoteChatContent: RemoteChatContentPreferenceStore;
   agentNotificationLevels: AgentNotificationLevelStore;
   notificationRules: NotificationRulesStore;
@@ -1857,6 +1859,11 @@ export async function createApplicationServices({
     join(app.getPath("userData"), BROWSING_MEMORY_PREFERENCE_FILE),
   );
   await runCauseEffect(browsingMemory.load());
+  const browserUltrafast = new BrowserUltrafastSettingsStore(
+    join(app.getPath("userData"), BROWSER_ULTRAFAST_SETTINGS_FILE),
+    safeStorageCipher("error.app.secretStorageUnavailable"),
+  );
+  await runCauseEffect(browserUltrafast.load());
   const remoteChatContent = new RemoteChatContentPreferenceStore(
     join(app.getPath("userData"), REMOTE_CHAT_CONTENT_PREFERENCE_FILE),
   );
@@ -3006,6 +3013,21 @@ export async function createApplicationServices({
       }),
     tables,
   });
+  browser.setUltrafastTextGenerator((target, prompt, signal) =>
+    Effect.runPromise(
+      service
+        .generateUltrafastText({
+          target,
+          prompt,
+          ...(signal === undefined ? {} : { cancelled: () => signal.aborted }),
+        })
+        .pipe(
+          Effect.mapError((failure) =>
+            failure.cause instanceof Error ? failure.cause : new Error(String(failure.cause)),
+          ),
+        ),
+    ),
+  );
   teardown.push(TEARDOWN_ORDER.service, "the agent service", () => runCauseEffect(service.stop()));
   const agentEventHandlers: Array<(event: AgentEvent) => void> = [];
   const dispatchAgentEvent = (event: AgentEvent) => {
@@ -5866,6 +5888,7 @@ export async function createApplicationServices({
     memoryReview,
     skillLearning,
     browsingMemory,
+    browserUltrafast,
     remoteChatContent,
     agentNotificationLevels,
     notificationRules,
