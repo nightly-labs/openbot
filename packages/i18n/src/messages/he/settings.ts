@@ -163,6 +163,9 @@ export const messages = {
   "settings.showAgentSteps.title": "הצגת צעדי הסוכן",
   "settings.showAgentSteps.description":
     "פתיחת החשיבה, צעדי הכלים ושינויי הזיכרון של כל תור כברירת מחדל במכשיר ובדפדפן הזה.",
+  "settings.showAcpNotes.title": "הצגת הערות של סוכני ACP",
+  "settings.showAcpNotes.description":
+    "מציג כהודעות בצ׳אט את ההערות ש-Gemini, Grok וסוכני ACP אחרים כותבים בין הצעדים במכשיר ובדפדפן האלה. חלק מההערות כוללות את החשיבה של הסוכן.",
   "settings.compactMessageActions.title": "פעולות הודעה קומפקטיות",
   "settings.compactMessageActions.description":
     "הצגת תגובה, מענה ועוד לצד הודעה, ואת השעה בין הודעות. כשההגדרה כבויה, כל הפעולות והשעה מוצגות מתחת לכל הודעה.",

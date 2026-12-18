@@ -45,6 +45,7 @@ import {
   Show,
   untrack,
 } from "solid-js";
+import { useShowAcpNotes } from "../../acp-notes-preference";
 import { actionToast } from "../../action-toast";
 import { useShowAgentSteps } from "../../agent-steps-preference";
 import { toAgentMessages } from "../../app-message-projection";
@@ -725,9 +726,10 @@ export function TasksView(props: TasksViewProps) {
     });
     const messages = createProjection<AgentMessage[]>(() => convertedMessages(), [], { key: "id" });
     const streamHeld = createTurnStreamHold(() => hosted()?.activeTurnId);
+    const showAcpNotes = useShowAcpNotes();
     const shownMessages = createMemo(() =>
       props.responseStyle === "natural"
-        ? naturalThreadRows(messages, (owner() ?? props.agents[0])?.provider, streamHeld)
+        ? naturalThreadRows(messages, (owner() ?? props.agents[0])?.provider, streamHeld, showAcpNotes())
         : classicThreadRows(messages, (owner() ?? props.agents[0])?.provider),
     );
     const questionCard = createThreadQuestionCard({

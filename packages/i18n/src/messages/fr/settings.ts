@@ -172,6 +172,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Afficher les étapes de l’agent",
   "settings.showAgentSteps.description":
     "Ouvre par défaut la réflexion, les étapes d’outils et les changements de souvenirs de chaque tour sur cet appareil et ce navigateur.",
+  "settings.showAcpNotes.title": "Afficher les notes des agents ACP",
+  "settings.showAcpNotes.description":
+    "Affiche comme messages du chat les notes que Gemini, Grok et d’autres agents ACP écrivent entre les étapes sur cet appareil et ce navigateur. Certaines notes contiennent la réflexion de l’agent.",
   "settings.compactMessageActions.title": "Actions de message compactes",
   "settings.compactMessageActions.description":
     "Affiche Réagir, Répondre et Plus à côté d’un message, et l’heure entre les messages. Désactivé, toutes les actions et l’heure s’affichent sous chaque message.",

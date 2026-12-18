@@ -170,6 +170,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Mostrar etapas do agente",
   "settings.showAgentSteps.description":
     "Abre por padrão o raciocínio, as etapas de ferramentas e as mudanças de memória de cada turno neste dispositivo e navegador.",
+  "settings.showAcpNotes.title": "Mostrar notas de agentes ACP",
+  "settings.showAcpNotes.description":
+    "Mostra como mensagens do chat as notas que Gemini, Grok e outros agentes ACP escrevem entre as etapas neste dispositivo e navegador. Algumas notas contêm o raciocínio do agente.",
   "settings.compactMessageActions.title": "Ações de mensagem compactas",
   "settings.compactMessageActions.description":
     "Mostra Reagir, Responder e Mais ao lado de uma mensagem, e a hora entre as mensagens. Desativado, todas as ações e a hora aparecem abaixo de cada mensagem.",

@@ -938,6 +938,8 @@ export function decodeCreditMediaCatalog(value: unknown): CreditMediaCatalog {
   return catalog;
 }
 
+export const decodeLicenseReminderClaim = guardedDecoder(isBoolean, "license reminder claim");
+
 export function decodeLicenseState(value: unknown): LicenseState {
   const state = parseLicenseState(value);
   if (!state) throw new Error("Invalid license state response.");

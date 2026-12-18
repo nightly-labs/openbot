@@ -42,6 +42,7 @@ interface PushNotificationsInput {
   post(serverId: string, path: string, body: TeamProtocolV2Json): Promise<unknown>;
   supportsPush(serverId: string): boolean;
   supportsThreads(serverId: string): boolean;
+  supportsRules(serverId: string): boolean;
   onPushPreviews?(previews: readonly PushNotificationPreview[]): void;
 }
 
@@ -95,6 +96,7 @@ export function usePushNotifications({
   post,
   supportsPush,
   supportsThreads,
+  supportsRules,
   onPushPreviews,
 }: PushNotificationsInput): void {
   const preference = usePushNotificationPreference();
@@ -214,14 +216,16 @@ export function usePushNotifications({
       if (!supportsPush(server.id)) continue;
       const setting = effectiveServerNotificationSetting(preference, synced[server.id], server.id);
       const muted = mutedUntil(setting, now);
+      const hostAppliesRules = supportsRules(server.id) && synced[server.id]?.server != null;
+      const level = setting.level === "nothing" ? (hostAppliesRules ? "needs-me" : null) : setting.level;
       let registration: PushNotificationRegistration | AndroidPushNotificationRegistration | null = null;
-      if ((deliverable || activitySound) && setting.level !== "nothing" && muted !== Number.POSITIVE_INFINITY) {
+      if ((deliverable || activitySound) && level !== null && muted !== Number.POSITIVE_INFINITY) {
         const common = {
           serverId: server.id,
           secret: encodeLiveActivityBytes(liveActivityHostKeys(secret, server.id).secret),
           locale: currentLocale(),
           away: !foreground,
-          level: setting.level,
+          level,
           mutedUntil: muted === null ? null : Math.ceil(muted / 1_000),
           preview: preference.preview,
           sound: registeredSound(preference),
@@ -289,6 +293,7 @@ export function usePushNotifications({
     activityHost,
     supportsPush,
     supportsThreads,
+    supportsRules,
     enqueue,
     attempt,
   ]);

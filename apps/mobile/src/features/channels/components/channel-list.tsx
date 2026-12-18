@@ -38,6 +38,7 @@ import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { haptics } from "@/shared/lib/haptics";
 import { isAndroid, longPressDelay } from "@/shared/lib/platform";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
+import { fitTallScript } from "@/shared/lib/tall-script";
 import { currentText, useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
 import { ChannelAvatar } from "./channel-avatar";
@@ -384,7 +385,7 @@ export const ChannelListRow = memo(function ChannelListRow({
             align="center"
             className="w-full text-text-secondary"
             numberOfLines={1}
-            style={typeScale.pinnedName}
+            style={fitTallScript(typeScale.pinnedName, channel.name)}
           >
             {channel.name}
           </Typography.Paragraph>
@@ -408,7 +409,11 @@ export const ChannelListRow = memo(function ChannelListRow({
                 folderPinned={folderPinned}
                 trailing={<ChatRowTime label={formatUpdatedAt(channel.lastMessage?.at ?? channel.createdAt, format)} />}
               />
-              <Typography.Paragraph className="text-text-secondary" numberOfLines={1} style={typeScale.chatDetail}>
+              <Typography.Paragraph
+                className="text-text-secondary"
+                numberOfLines={1}
+                style={fitTallScript(typeScale.chatDetail, previewLine)}
+              >
                 {previewLine}
               </Typography.Paragraph>
             </View>

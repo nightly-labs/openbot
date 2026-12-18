@@ -34,6 +34,18 @@ const SCRIPTS: Record<string, Step[]> = {
     text("half."),
     150,
   ],
+  "NOTES-BETWEEN-TOOLS": [
+    text("Password written, clicking Next."),
+    20,
+    { sessionUpdate: "tool_call", toolCallId: "click-next", title: "click", kind: "other", status: "completed" },
+    20,
+    text("Password accepted, now at the 2FA page."),
+    20,
+    { sessionUpdate: "tool_call", toolCallId: "read-page", title: "read", kind: "read", status: "completed" },
+    20,
+    text("Signed in."),
+    150,
+  ],
   "THOUGHT-THEN-PLAN": [
     thought("Plan the "),
     10,
