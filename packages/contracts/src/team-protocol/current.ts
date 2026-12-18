@@ -89,6 +89,7 @@ import { BROWSER_SECRET_VAULT_CAPABILITY } from "./browser-secret-vault-v1";
 import { BROWSER_SIGN_IN_STORAGE_CAPABILITY } from "./browser-sign-in-storage-v1";
 import { BROWSER_SIGN_IN_CAPABILITY } from "./browser-sign-in-v1";
 import { BROWSER_TEACH_CAPABILITY } from "./browser-teach-v1";
+import { BROWSER_ULTRAFAST_CAPABILITY } from "./browser-ultrafast-v1";
 import { BROWSER_USER_CONTROL_CAPABILITY } from "./browser-user-control-v1";
 import { BROWSER_VAULT_SKIP_CAPABILITY } from "./browser-vault-skip-v1";
 import {
@@ -1165,6 +1166,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY, V10],
   [SPREADSHEET_CELLS_CAPABILITY, V10],
   [ASSISTANCE_CAPABILITY, V10],
+  [BROWSER_ULTRAFAST_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

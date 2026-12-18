@@ -82,6 +82,12 @@ import {
   decodeBackgroundCompactionResponse,
 } from "@openbot/contracts/team-protocol/background-compaction-v1";
 import {
+  BROWSER_ULTRAFAST_CAPABILITY,
+  BROWSER_ULTRAFAST_ROUTES,
+  decodeBrowserUltrafastSettingsResponse,
+  decodeBrowserUltrafastTestResultResponse,
+} from "@openbot/contracts/team-protocol/browser-ultrafast-v1";
+import {
   BROWSING_MEMORY_CAPABILITY,
   BROWSING_MEMORY_ROUTES,
 } from "@openbot/contracts/team-protocol/browsing-memory-v1";
@@ -768,14 +774,28 @@ export function hostAdminIpcHandlers({
       }),
       getBrowserUltrafastSettings: scopedQueryHandler({
         local: () => browserUltrafast.getPublic(),
-        remote: () => {
-          throw new Error(sourceText("error.agent.settingsLocalOnly"));
+        remote: (serverId) => {
+          if (!remoteServers.supportsCapability(serverId, BROWSER_ULTRAFAST_CAPABILITY))
+            throw new Error(sourceText("error.team.browserUltrafastUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(serverId, BROWSER_ULTRAFAST_ROUTES.settings, decodeBrowserUltrafastSettingsResponse, {
+              method: "POST",
+              body: {},
+            }),
+          );
         },
       }),
       updateBrowserUltrafastSettings: scopedHandler(parseUpdateBrowserUltrafastSettingsInput, {
         local: (input) => runCauseEffect(browserUltrafast.update(input)),
-        remote: () => {
-          throw new Error(sourceText("error.agent.settingsLocalOnly"));
+        remote: (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, BROWSER_ULTRAFAST_CAPABILITY))
+            throw new Error(sourceText("error.team.browserUltrafastUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(serverId, BROWSER_ULTRAFAST_ROUTES.update, decodeBrowserUltrafastSettingsResponse, {
+              method: "POST",
+              body: input,
+            }),
+          );
         },
       }),
       testBrowserUltrafastSettings: scopedHandler(parseUpdateBrowserUltrafastSettingsInput, {
@@ -784,8 +804,15 @@ export function hostAdminIpcHandlers({
             openBotTextGenerator: testBrowserUltrafastText ?? null,
             scrubText: redactText,
           }),
-        remote: () => {
-          throw new Error(sourceText("error.agent.settingsLocalOnly"));
+        remote: (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, BROWSER_ULTRAFAST_CAPABILITY))
+            throw new Error(sourceText("error.team.browserUltrafastUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(serverId, BROWSER_ULTRAFAST_ROUTES.test, decodeBrowserUltrafastTestResultResponse, {
+              method: "POST",
+              body: input,
+            }),
+          );
         },
       }),
       getRemoteChatContent: scopedQueryHandler({

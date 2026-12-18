@@ -4616,6 +4616,15 @@ export async function createApplicationServices({
       memoryReview,
       skillLearning,
       browsingMemory,
+      browserUltrafast,
+      testBrowserUltrafastText: (target, prompt, signal) =>
+        runCauseEffect(
+          service.generateUltrafastText({
+            target,
+            prompt,
+            cancelled: () => signal?.aborted === true,
+          }),
+        ),
       remoteChatContent,
       promptCacheTtl,
       claudeUserSetup: claudeUserSetupSetting,

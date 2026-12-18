@@ -151,6 +151,7 @@ export const messages = {
   "error.team.memoryReviewUnsupported": "目前連線不支援記憶整理。",
   "error.team.skillLearningUnsupported": "此連線不支援技能學習。",
   "error.team.browsingMemoryUnsupported": "此連線不支援從瀏覽中學習。",
+  "error.team.browserUltrafastUnsupported": "此連線不支援 Browser Ultrafast Loop。",
   "error.team.promptCacheTtlUnsupported": "此連線不支援提示快取時間。",
   "error.team.claudeUserSetupUnsupported": "目前連線不支援 Claude Code 配置開關。",
   "error.team.claudeCompactWindowUnsupported": "此連線不支援 Claude 壓縮大小。",

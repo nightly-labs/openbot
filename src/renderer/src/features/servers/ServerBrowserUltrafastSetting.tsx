@@ -250,7 +250,10 @@ export function ServerBrowserUltrafastSetting(props: ServerBrowserUltrafastOptio
           (error: unknown) => {
             if (current !== generation) return;
             const message = errorMessage(error, t("browser.ultrafast.loadFailed"));
-            if (message === t("error.agent.settingsLocalOnly")) {
+            if (
+              message === t("error.agent.settingsLocalOnly") ||
+              message === t("error.team.browserUltrafastUnsupported")
+            ) {
               setState((current) => {
                 current.settings = null;
                 current.localOnly = true;
