@@ -97,6 +97,7 @@ export const messages = defineMessages("extension", {
     "Your X agent will not get this reply, because the extension cannot use your server now. Click the OpenBot icon to see why.",
   "extension.x.message.empty": "Read this post from X.",
   "extension.x.message.answering": "The post that I answer on X:",
+  "extension.x.message.unread": "OpenBot could not read the post that I answer on X.",
   "extension.x.message.before": "Earlier in the conversation:",
   "extension.x.message.after": "The author continues:",
   "extension.x.message.article": "Article:",
