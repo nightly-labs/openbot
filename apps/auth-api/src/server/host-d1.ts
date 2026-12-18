@@ -13,7 +13,10 @@ export type HostD1Mode = "off" | "shadow" | "compare" | "read" | "write";
 export type HostD1Truth = "main" | "host";
 
 export type HostD1ModeBindings = Partial<
-  Pick<WorkerBindings, "HOST_DB" | "HOST_D1_MODE" | "HOST_D1_COMPARE_SAMPLE" | "TRUTH_ADD_BACK_CUTS">
+  Pick<
+    WorkerBindings,
+    "HOST_DB" | "HOST_D1_MODE" | "HOST_D1_COMPARE_SAMPLE" | "TRUTH_ADD_BACK_CUTS" | "CF_VERSION_METADATA"
+  >
 >;
 
 export type HostD1TruthBindings = Partial<Pick<WorkerBindings, "DB">> & HostD1ModeBindings;
@@ -54,13 +57,22 @@ interface HostD1TruthScope {
 
 const truthCache = new WeakMap<D1Database, CachedTruth>();
 const truthGeneration = new WeakMap<D1Database, number>();
+const sharedTruthCache = new Map<string, CachedTruth>();
+let sharedTruthGeneration = 0;
 const truthScope = new AsyncLocalStorage<HostD1TruthScope>();
+
+function sharedTruthKey(bindings: HostD1ModeBindings, mode: "read" | "write"): string | null {
+  const version = bindings.CF_VERSION_METADATA?.id?.trim();
+  return version ? `${version}:${mode}` : null;
+}
 
 export function forgetHostD1Truth(split: D1Database | undefined): void {
   if (!split) return;
   const key = d1Source(split);
   truthGeneration.set(key, (truthGeneration.get(key) ?? 0) + 1);
   truthCache.delete(key);
+  sharedTruthGeneration += 1;
+  sharedTruthCache.clear();
 }
 
 function isHostD1Moved(error: unknown): boolean {
@@ -112,9 +124,17 @@ export async function resolveHostD1Truth(bindings: HostD1TruthBindings): Promise
   const split = bindings.HOST_DB;
   if (!split || (mode !== "read" && mode !== "write")) return "main";
   const key = d1Source(split);
-  const cached = truthCache.get(key);
+  const sharedKey = sharedTruthKey(bindings, mode);
+  const cached = sharedKey ? sharedTruthCache.get(sharedKey) : truthCache.get(key);
   if (cached && Date.now() - cached.at < cached.ttl) return cached.truth;
-  const generation = truthGeneration.get(key) ?? 0;
+  const generation = sharedKey ? sharedTruthGeneration : (truthGeneration.get(key) ?? 0);
+  const store = (entry: CachedTruth) => {
+    if (sharedKey) {
+      if (sharedTruthGeneration === generation) sharedTruthCache.set(sharedKey, entry);
+      return;
+    }
+    if ((truthGeneration.get(key) ?? 0) === generation) truthCache.set(key, entry);
+  };
   try {
     const row = await key
       .prepare(
@@ -122,17 +142,14 @@ export async function resolveHostD1Truth(bindings: HostD1TruthBindings): Promise
       )
       .first<StateRow>();
     const truth: HostD1Truth = row?.truth === HOST_D1.prefix ? "host" : "main";
-    if ((truthGeneration.get(key) ?? 0) === generation) {
-      const ttl = isSettledTruth(mode, row) ? SETTLED_TRUTH_TTL_MS : TRUTH_TTL_MS;
-      truthCache.set(key, { truth, at: Date.now(), ttl });
-    }
+    const ttl = isSettledTruth(mode, row) ? SETTLED_TRUTH_TTL_MS : TRUTH_TTL_MS;
+    store({ truth, at: Date.now(), ttl });
     return truth;
   } catch (error) {
-    truthCache.delete(key);
+    if (sharedKey) sharedTruthCache.delete(sharedKey);
+    else truthCache.delete(key);
     if (mode !== "read" || !(await mainOpen(bindings.DB))) throw error;
-    if ((truthGeneration.get(key) ?? 0) === generation) {
-      truthCache.set(key, { truth: "main", at: Date.now(), ttl: TRUTH_TTL_MS });
-    }
+    store({ truth: "main", at: Date.now(), ttl: TRUTH_TTL_MS });
     return "main";
   }
 }
@@ -207,7 +224,8 @@ export function hostD1WriteTruth(bindings: HostD1ModeBindings): D1Database | nul
   const key = d1Source(split);
   const scoped = truthScope.getStore();
   if (scoped && scoped.split === key) return scoped.truth === "host" ? primaryD1(split) : null;
-  const cached = truthCache.get(key);
+  const sharedKey = sharedTruthKey(bindings, mode);
+  const cached = sharedKey ? sharedTruthCache.get(sharedKey) : truthCache.get(key);
   if (cached && Date.now() - cached.at < cached.ttl) return cached.truth === "host" ? primaryD1(split) : null;
   return mode === "write" ? primaryD1(split) : null;
 }

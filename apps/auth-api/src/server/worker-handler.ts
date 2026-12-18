@@ -314,6 +314,7 @@ export function createWorkerHandler(
             | "HOST_D1_MODE"
             | "HOST_D1_BACKFILL_ROWS"
             | "TRUTH_ADD_BACK_CUTS"
+            | "CF_VERSION_METADATA"
             | "AVATARS"
           > &
             SignalEntryBindings

@@ -707,6 +707,60 @@ check(
   { orphanedCalls, secondCallerResult },
 );
 
+const doOneLog = { stateReads: 0, hostWrites: 0 };
+const doTwoLog = { stateReads: 0, hostWrites: 0 };
+const doOneHost = countingD1(hostD1, doOneLog);
+const doTwoHost = countingD1(hostD1, doTwoLog);
+const versionMeta = { id: "worker-version-shared-test", tag: "", timestamp: "" };
+const doOneTruth = await resolveHostD1Truth({
+  DB: mainD1,
+  HOST_DB: doOneHost,
+  HOST_D1_MODE: "read",
+  CF_VERSION_METADATA: versionMeta,
+});
+const doTwoTruth = await resolveHostD1Truth({
+  DB: mainD1,
+  HOST_DB: doTwoHost,
+  HOST_D1_MODE: "read",
+  CF_VERSION_METADATA: versionMeta,
+});
+const doTwoReadsBeforeForget = doTwoLog.stateReads;
+host.prepare("UPDATE host_d1_state SET truth = 'host', closed = 0, reverse = 1 WHERE id = 1").run();
+forgetHostD1Truth(doOneHost);
+const doTwoTruthAfterForget = await resolveHostD1Truth({
+  DB: mainD1,
+  HOST_DB: doTwoHost,
+  HOST_D1_MODE: "read",
+  CF_VERSION_METADATA: versionMeta,
+});
+const doTwoWriteHandle = hostD1WriteTruth({
+  HOST_DB: doTwoHost,
+  HOST_D1_MODE: "read",
+  CF_VERSION_METADATA: versionMeta,
+});
+host.prepare("UPDATE host_d1_state SET truth = 'main', closed = 0, reverse = 0 WHERE id = 1").run();
+forgetHostD1Truth(doOneHost);
+check(
+  "CF_VERSION_METADATA shares cached host_d1_state truth across distinct DO HOST_DB handles, keeps each caller's own handle, and invalidates together on forget",
+  doOneTruth === "main" &&
+    doTwoTruth === "main" &&
+    doOneLog.stateReads === 1 &&
+    doTwoReadsBeforeForget === 0 &&
+    doTwoTruthAfterForget === "host" &&
+    doTwoLog.stateReads === 1 &&
+    doTwoWriteHandle !== null &&
+    d1Source(doTwoWriteHandle) === doTwoHost,
+  {
+    doOneTruth,
+    doTwoTruth,
+    doOneReads: doOneLog.stateReads,
+    doTwoReadsBeforeForget,
+    doTwoTruthAfterForget,
+    doTwoReadsAfterForget: doTwoLog.stateReads,
+    sameDoTwoHandle: doTwoWriteHandle !== null && d1Source(doTwoWriteHandle) === doTwoHost,
+  },
+);
+
 await mkdir(OUT, { recursive: true });
 await writeFile(join(OUT, "report.json"), `${JSON.stringify({ checks }, null, 2)}\n`);
 console.log(`Report: ${join(OUT, "report.json")}`);
