@@ -747,13 +747,21 @@ function ItemBlock({
         <View className="w-full gap-1" style={{ opacity: pending ? 0.5 : pressed ? PRESSED_OPACITY : 1 }}>
           <View className="flex-row items-center gap-2">
             {pending ? <Spinner size="sm" /> : kind === "reply" ? <ThreadMark /> : <KindChip kind={kind} />}
-            <Typography.Paragraph numberOfLines={1} className="min-w-0 flex-1 font-medium" style={typeScale.chatDetail}>
+            <Typography.Paragraph
+              numberOfLines={1}
+              className="min-w-0 flex-1 font-medium"
+              style={fitTallScript(typeScale.chatDetail, title)}
+            >
               {title}
             </Typography.Paragraph>
             {item.updatedAt ? <ChatRowTime label={formatUpdatedAt(item.updatedAt)} /> : null}
           </View>
           {item.summary ? (
-            <Typography.Paragraph numberOfLines={2} className="text-text-secondary" style={typeScale.chatDetail}>
+            <Typography.Paragraph
+              numberOfLines={2}
+              className="text-text-secondary"
+              style={fitTallScript(typeScale.chatDetail, item.summary)}
+            >
               {item.summary}
             </Typography.Paragraph>
           ) : null}
