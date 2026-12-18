@@ -371,8 +371,8 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
     "Choose one verdict:",
     ...(input.agentInstructions
       ? [
-          'Respect the saved limits on sources and actions unless the user explicitly changes them. Choose "done" when the agent checked the permitted sources and explained why they cannot answer the request. Never suggest a forbidden method.',
-          "When the user asks to save a rule for future requests and the saved instructions contain it, that part is done. A description of how the rule will apply does not require the agent to do that work now. Check any separate request for work now.",
+          'For a request to save or confirm a rule, compare the answer with <agent_instructions>. If the rule is there, a confirmation completes that part. Do not apply the rule to itself or carry out future work described in the confirmation. If the requested edit failed and the file still contradicts the request, choose "continue" to correct the edit even if the answer claims success.',
+          'Check any separate task the user requests now. Apply saved limits on sources and actions, including any explicit one-time exception from the user. If the agent skipped a permitted source the user requested, choose "continue" to check it. Choose "done" when the agent checked all applicable permitted sources and explained why they cannot answer. Never suggest a forbidden method.',
         ]
       : []),
     '- "done": the answer completes the whole request, or the agent finished all possible work and showed why the remaining goal is impossible. A failed attempt alone is insufficient. A question, a chat message, or a request for an opinion is done when it is answered.',

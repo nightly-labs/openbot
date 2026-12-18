@@ -2082,6 +2082,25 @@ try {
     return { checks: ran.length, turns: turnsSince(mark).length };
   });
 
+  await check("a promised action after a partial result can still run during a continuation", async () => {
+    const agent = await createAgent("Prices");
+    const mark = loggedTurns().length;
+    const gap: Verdict = { verdict: "continue", missing: "Check the prices before reporting the options." };
+    const id = await send(
+      agent.id,
+      `Find two options and their prices. ${verdicts(gap, gap, { verdict: "done" })} ${plan(
+        { steps: [], commands: ["list options"], answer: "The options are A and B." },
+        { steps: [], answer: "I found both options. I’ll check the prices." },
+        { steps: [], commands: ["get prices"], answer: "A costs $2 and B costs $3." },
+      )}`,
+    );
+    assert.equal(await settled(id), "completed");
+    assert.equal(turnsSince(mark).length, 3);
+    assert.equal(stopLines(agent.id).length, 0);
+    assert.ok(chatMessages(agent.id).some((message) => message.text === "A costs $2 and B costs $3."));
+    return { turns: turnsSince(mark).length };
+  });
+
   await check("a finish check that finds missing work continues the request with the gap in the note", async () => {
     const agent = await createAgent("Checked");
     const mark = loggedTurns().length;
