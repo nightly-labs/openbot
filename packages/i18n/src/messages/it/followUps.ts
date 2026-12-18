@@ -11,6 +11,7 @@ export const messages = {
   "followUps.history": "Cronologia",
   "followUps.data": "Dati sulla proattività",
   "followUps.how": "Come funziona la proattività",
+  "followUps.topicSettings": "Argomenti",
   "followUps.topics": "Scegli cosa seguono i tuoi agenti su tutti i tuoi server.",
   "followUps.silent": "I tuoi agenti salvano le attività da seguire senza inviare avvisi.",
   "followUps.howReviews":

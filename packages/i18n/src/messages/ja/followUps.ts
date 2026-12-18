@@ -11,6 +11,7 @@ export const messages = {
   "followUps.history": "履歴",
   "followUps.data": "プロアクティブのデータ",
   "followUps.how": "プロアクティブの仕組み",
+  "followUps.topicSettings": "トピック",
   "followUps.topics": "すべてのサーバーでエージェントがフォローする項目を選びます。",
   "followUps.silent": "エージェントは通知せずにフォロー項目を保存します。",
   "followUps.howReviews":

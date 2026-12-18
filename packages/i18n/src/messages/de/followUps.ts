@@ -11,6 +11,7 @@ export const messages = {
   "followUps.history": "Verlauf",
   "followUps.data": "Proaktivitätsdaten",
   "followUps.how": "So funktioniert Proaktivität",
+  "followUps.topicSettings": "Themen",
   "followUps.topics": "Wähle für alle deine Server, woran deine Agenten dich erinnern dürfen.",
   "followUps.silent": "Deine Agenten speichern offene Punkte, ohne dich zu benachrichtigen.",
   "followUps.howReviews":

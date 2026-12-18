@@ -36,7 +36,6 @@ import {
   ChevronUp,
   CircleCheck,
   IconButton,
-  Info,
   Input,
   NativeSelect,
   RotateCcw,
@@ -74,22 +73,23 @@ export interface FollowUpSettingsAction extends PersonalFollowUpControls {
 }
 
 export function FollowUpSettingsPanel(props: { settings: FollowUpSettingsAction }) {
-  const { t } = useText();
+  const { t, format } = useText();
   const settings = () => props.settings;
   onSettled(() => settings().attach());
   const [draft, setDraft] = createSignal<FollowUpPreferences | null>(null);
-  const [showInfo, setShowInfo] = createSignal(true);
+  const [showTopics, setShowTopics] = createSignal(false);
   createEffect(
     () => settings().target,
     (target) => {
-      if (target.topics) setShowInfo(true);
-      if (target.serverId) setShowInfo(false);
+      if (target.topics) setShowTopics(true);
+      if (target.serverId) setShowTopics(false);
     },
   );
-  const infoId = createUniqueId();
   const preferences = () => draft() ?? settings().preferences;
   const enabled = () => preferences().enabled;
-  const description = () => t(showInfo() && enabled() ? "followUps.topics" : followUpDescription(preferences()));
+  const description = () => t(showTopics() && enabled() ? "followUps.topics" : followUpDescription(preferences()));
+  const selectedTopics = () =>
+    enabled() ? format.list(preferences().topics.map((topic) => t(topicLabel[topic]))) : t("followUps.off");
   async function save(value: FollowUpPreferences) {
     if (draft() || settings().pending) return;
     setDraft(value);
@@ -116,53 +116,55 @@ export function FollowUpSettingsPanel(props: { settings: FollowUpSettingsAction 
           <span class="follow-up-plush" aria-hidden="true" />
           <SwitchField
             label={t("followUps.title")}
-            labelAction={
-              <IconButton
-                variant="ghost"
-                size="icon-xs"
-                label={t("followUps.how")}
-                aria-expanded={aria(showInfo())}
-                aria-controls={infoId}
-                onClick={() => setShowInfo((shown) => !shown)}
-              >
-                <Info />
-              </IconButton>
-            }
             description={description()}
             checked={enabled()}
             disabled={settings().pending}
             onChange={(value) => void save({ ...preferences(), enabled: value })}
           />
         </div>
-        <div class="follow-up-info" id={infoId} hidden={!showInfo()}>
-          <fieldset>
-            <legend class="sr-only">{t("followUps.topics")}</legend>
-            <For each={FOLLOW_UP_TOPICS}>
-              {(topic) => {
-                const checked = () => enabled() && preferences().topics.includes(topic);
-                return (
-                  <div class="follow-up-topic">
-                    <TopicIcon topic={topic} />
-                    <SwitchField
-                      label={t(topicLabel[topic])}
-                      description={t(topicDescription[topic])}
-                      checked={checked()}
-                      disabled={settings().pending}
-                      onChange={(value) => void save(withFollowUpTopic(preferences(), topic, value))}
-                    />
-                  </div>
-                );
-              }}
-            </For>
-          </fieldset>
-          <p>{t("followUps.howReviews")}</p>
-        </div>
+        <details
+          class="follow-up-data follow-up-topics"
+          open={showTopics()}
+          aria-label={t("followUps.topicSettings")}
+          onToggle={(event) => setShowTopics(event.currentTarget.open)}
+        >
+          <summary>
+            {t("followUps.topicSettings")}
+            <span class="follow-up-coverage">{selectedTopics()}</span>
+            <ChevronRight aria-hidden="true" />
+          </summary>
+          <div class="follow-up-info">
+            <fieldset>
+              <legend class="sr-only">{t("followUps.topics")}</legend>
+              <For each={FOLLOW_UP_TOPICS}>
+                {(topic) => {
+                  const checked = () => enabled() && preferences().topics.includes(topic);
+                  return (
+                    <div class="follow-up-topic">
+                      <TopicIcon topic={topic} />
+                      <SwitchField
+                        label={t(topicLabel[topic])}
+                        description={t(topicDescription[topic])}
+                        checked={checked()}
+                        disabled={settings().pending}
+                        onChange={(value) => void save(withFollowUpTopic(preferences(), topic, value))}
+                      />
+                    </div>
+                  );
+                }}
+              </For>
+            </fieldset>
+          </div>
+        </details>
+        <Show when={showTopics() || !enabled()}>
+          <p class="follow-up-usage">{t("followUps.howReviews")}</p>
+        </Show>
       </div>
       <Show keyed when={settings().target}>
         {(target) => (
           <div class="follow-up-options-card">
             <ServerPicker {...props.settings} />
-            <AssistancePanel {...props.settings} />
+            <AssistancePanel {...props.settings} reveal={reveal} />
             <FollowUpData {...props.settings} initialServerId={target.serverId} />
           </div>
         )}
@@ -567,7 +569,7 @@ function Reminders(
             </For>
             <Show when={hasOffers()}>
               <For each={groups()} keyed={(server) => server.id}>
-                {(server) => <AssistanceOffers {...props} group={server()} />}
+                {(server) => <AssistanceOffers {...props} group={server()} showServer={groups().length > 1} />}
               </For>
             </Show>
             <Show when={(current() ? overview().hasContent : true) && reviewing()}>

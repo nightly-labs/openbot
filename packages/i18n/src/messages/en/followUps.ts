@@ -10,6 +10,7 @@ export const messages = defineMessages("followUps", {
   "followUps.history": "History",
   "followUps.data": "Proactivity data",
   "followUps.how": "How Proactivity works",
+  "followUps.topicSettings": "Topics",
   "followUps.topics": "Choose what your agents follow up on across your servers.",
   "followUps.silent": "Your agents save follow-ups without sending alerts.",
   "followUps.howReviews":

@@ -11,6 +11,7 @@ export const messages = {
   "followUps.history": "ประวัติ",
   "followUps.data": "ข้อมูลโหมดเชิงรุก",
   "followUps.how": "วิธีทำงานของโหมดเชิงรุก",
+  "followUps.topicSettings": "หัวข้อ",
   "followUps.topics": "เลือกหัวข้อที่ต้องการให้เอเจนต์ติดตามในทุกเซิร์ฟเวอร์ของคุณ",
   "followUps.silent": "เอเจนต์บันทึกเรื่องที่ต้องติดตามโดยไม่ส่งการแจ้งเตือน",
   "followUps.howReviews":

@@ -587,6 +587,7 @@ export function assistanceStatus(
   t: FollowUpTranslate,
   format: AppFormat,
   settings = snapshot.settings,
+  showTimes = true,
 ) {
   const { issue, lastCheckedAt, nextCheckAt, pending } = snapshot;
   const date = (time: string) => format.date(new Date(time), followUpDateFormat(time, timezone));
@@ -597,8 +598,8 @@ export function assistanceStatus(
     result.push(t(choice.remainingPercent === null ? "followUps.reserveUnknown" : "followUps.reservePause"));
   }
   if (pending) result.push(t("followUps.pending", { total: format.number(pending) }));
-  if (lastCheckedAt) result.push(t("followUps.checked", { time: date(lastCheckedAt) }));
-  if (nextCheckAt) result.push(t("followUps.next", { time: date(nextCheckAt) }));
+  if (showTimes && lastCheckedAt) result.push(t("followUps.checked", { time: date(lastCheckedAt) }));
+  if (showTimes && nextCheckAt) result.push(t("followUps.next", { time: date(nextCheckAt) }));
   return result;
 }
 

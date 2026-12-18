@@ -11,6 +11,7 @@ export const messages = {
   "followUps.history": "السجل",
   "followUps.data": "بيانات الاستباقية",
   "followUps.how": "كيف تعمل الاستباقية",
+  "followUps.topicSettings": "المواضيع",
   "followUps.topics": "اختر ما يتابعه وكلاؤك على جميع خوادمك.",
   "followUps.silent": "يحفظ وكلاؤك المتابعات دون إرسال تنبيهات.",
   "followUps.howReviews":

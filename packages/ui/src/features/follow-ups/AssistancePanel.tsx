@@ -24,17 +24,27 @@ import {
   primarySelection,
 } from "@openbot/team-client/follow-ups";
 import {
+  ArrowUpRight,
   Button,
+  buttonVariants,
+  CalendarClock,
   Checkbox,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CopyButton,
+  DropdownMenu,
+  Ellipsis,
   Input,
+  Mail,
   NativeSelect,
+  SlidersHorizontal,
+  Sparkles,
   SwitchField,
   Textarea,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
+import { Dynamic } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createUniqueId, For, Show, untrack } from "solid-js";
 import type { FollowUpSettingsAction } from "./FollowUpsPanel";
 
@@ -92,28 +102,37 @@ export function AlertHours(props: {
 
 type Commands = Pick<FollowUpSettingsAction, "assistance" | "pending" | "preferences" | "openMessage">;
 type ServerControls = Commands & { group: FollowUpGroup; snapshot: AssistanceSnapshot };
+type PanelProps = FollowUpSettingsAction & { reveal: (element: HTMLElement) => void };
 
-export function AssistancePanel(props: FollowUpSettingsAction) {
+const aria = (value: boolean) => (value ? "true" : "false");
+
+export function AssistancePanel(props: PanelProps) {
   const supported = createMemo(() => props.groups.filter((group) => group.hasAssistance));
   return (
     <Show when={supported().length}>
-      <PrimaryAgents {...props} groups={supported()} />
+      <PrimaryAgents {...props} groups={supported()} multipleServers={props.groups.length > 1} />
     </Show>
   );
 }
 
-function PrimaryAgents(props: FollowUpSettingsAction) {
+function PrimaryAgents(props: PanelProps & { multipleServers: boolean }) {
   const { t } = useText();
   const [open, setOpen] = createSignal(false);
   createEffect(
     () => (open() ? props.viewDetails : null),
-    (view) => view?.(),
+    (view) => {
+      return view?.();
+    },
   );
   return (
     <details
       class="follow-up-data"
       aria-label={t("followUps.primary")}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      onToggle={(event) => {
+        const panel = event.currentTarget;
+        setOpen(panel.open);
+        if (panel.open) props.reveal(panel);
+      }}
     >
       <summary data-settings-row="followUps.primary">
         <span>{t("followUps.primary")}</span>
@@ -121,11 +140,12 @@ function PrimaryAgents(props: FollowUpSettingsAction) {
       </summary>
       <Show when={open()}>
         <div class="follow-up-fields follow-up-assistance">
-          <p>{t("followUps.smart")}</p>
           <For each={props.groups} keyed={(entry) => entry.id}>
             {(server) => (
               <section class="follow-up-sources" aria-label={server().name}>
-                <h3 dir="auto">{server().name}</h3>
+                <Show when={props.multipleServers}>
+                  <h3 dir="auto">{server().name}</h3>
+                </Show>
                 <Show
                   when={server().online && !server().failed && server().assistance}
                   fallback={
@@ -161,6 +181,7 @@ function PrimaryAgents(props: FollowUpSettingsAction) {
 function PrimaryForm(props: ServerControls) {
   const { t, format } = useText();
   const prefix = createUniqueId();
+  const [details, setDetails] = createSignal(false);
   const [draft, setEdit] = createSignal<AssistanceDraft | null>(null);
   const setDraft = (value: AssistanceDraft | null) => setEdit(value && editedAssistance(props.snapshot, value));
   const current = () => draft() ?? assistanceDraft(props.snapshot);
@@ -172,7 +193,13 @@ function PrimaryForm(props: ServerControls) {
   const update = (patch: Partial<AssistanceSettings>) =>
     setDraft({ ...current(), settings: { ...settings(), ...patch } });
   const command = () => assistanceUpdate(props.snapshot, current());
-  const status = createMemo(() => assistanceStatus(props.snapshot, props.preferences.timezone, t, format, settings()));
+  const locked = () => props.pending || stale();
+  const busy = () => props.pending || !!draft();
+  const saveDisabled = () => props.pending || !command();
+  const selection = () => settings().selection ?? "";
+  const status = createMemo(() =>
+    assistanceStatus(props.snapshot, props.preferences.timezone, t, format, settings(), details()),
+  );
   const report = createMemo(() => assistanceReport(props.snapshot, props.preferences.timezone, t, format));
   const date = (time: string) => format.date(new Date(time), followUpDateFormat(time, props.preferences.timezone));
   const change = (value: AssistanceChange) => props.assistance(props.group.id, value);
@@ -182,101 +209,94 @@ function PrimaryForm(props: ServerControls) {
   }
   return (
     <>
+      <fieldset class="follow-up-primary-controls" disabled={locked()}>
+        <NativeSelect
+          class="follow-up-agent-choice"
+          aria-label={t("followUps.primary")}
+          aria-describedby={`${prefix}-help`}
+          value={selection()}
+          onChange={(event) => update(primarySelection(props.snapshot, event.currentTarget.value))}
+        >
+          <option value="">{t("followUps.off")}</option>
+          <For each={props.snapshot.choices} keyed={(entry) => entry.selection}>
+            {(entry) => (
+              <option value={entry().selection}>
+                {name(entry().agentId)} · {entry().provider} / {entry().model}
+              </option>
+            )}
+          </For>
+        </NativeSelect>
+        <Show when={choice()}>
+          <SwitchField
+            label={t("followUps.contact")}
+            checked={settings().contact}
+            disabled={locked()}
+            onChange={(contact) => update({ contact })}
+          />
+          <Show when={settings().contact}>
+            <NativeSelect
+              class="follow-up-pace"
+              aria-label={t("followUps.frequency")}
+              aria-describedby={`${prefix}-pace`}
+              value={settings().frequency}
+              onChange={(event) => {
+                const frequency = CONTACT_FREQUENCIES.find((value) => value === event.currentTarget.value);
+                if (frequency) update({ frequency });
+              }}
+            >
+              <For each={CONTACT_FREQUENCIES}>
+                {(frequency) => <option value={frequency}>{t(frequencyLabel[frequency])}</option>}
+              </For>
+            </NativeSelect>
+          </Show>
+        </Show>
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-expanded={aria(details())}
+          aria-controls={`${prefix}-details`}
+          onClick={() => setDetails((open) => !open)}
+        >
+          <SlidersHorizontal aria-hidden="true" />
+          {t("followUps.details")}
+        </Button>
+      </fieldset>
+      <span id={`${prefix}-help`} class={props.snapshot.choices.length ? "sr-only" : "follow-up-note"}>
+        {t(props.snapshot.choices.length ? "followUps.selectModel" : "followUps.noAgents")}
+      </span>
+      <Show when={settings().agentId && settings().selection !== props.snapshot.settings.selection}>
+        <p class="follow-up-note">{t("followUps.smart")}</p>
+      </Show>
+      <Show when={choice() && !choice()?.priced}>
+        <label class="follow-up-choice" for={prefix}>
+          <Checkbox
+            id={prefix}
+            disabled={locked()}
+            checked={settings().allowUnpriced}
+            onChange={(event) => update({ allowUnpriced: event.currentTarget.checked })}
+          />
+          {t("followUps.unpriced")}
+        </label>
+        <Show when={assistanceLimit(current().limit) !== null}>
+          <p role="alert">{t("followUps.priceNeeded")}</p>
+        </Show>
+      </Show>
+      <Show when={choice() && settings().contact}>
+        <p
+          id={`${prefix}-pace`}
+          class={details() || !props.preferences.alerts || draft() ? "follow-up-note" : "sr-only"}
+        >
+          {t(props.preferences.alerts ? "followUps.adaptive" : "followUps.silent")}
+        </p>
+      </Show>
       <Show when={status().length}>
         <div class="follow-up-field" aria-live="polite">
           <For each={status()}>{(line) => <span class="follow-up-note">{line}</span>}</For>
         </div>
       </Show>
-      <fieldset class="follow-up-fields" disabled={props.pending || stale()}>
-        <label class="follow-up-field">
-          <strong id={`${prefix}-label`}>{t("followUps.primary")}</strong>
-          <NativeSelect
-            aria-labelledby={`${prefix}-label`}
-            aria-describedby={`${prefix}-help`}
-            value={settings().selection ?? ""}
-            onChange={(event) => update(primarySelection(props.snapshot, event.currentTarget.value))}
-          >
-            <option value="">{t("followUps.off")}</option>
-            <For each={props.snapshot.choices} keyed={(entry) => entry.selection}>
-              {(entry) => (
-                <option value={entry().selection}>
-                  {name(entry().agentId)} · {entry().provider} / {entry().model}
-                </option>
-              )}
-            </For>
-          </NativeSelect>
-          <span id={`${prefix}-help`} class="follow-up-note">
-            {t(props.snapshot.choices.length ? "followUps.selectModel" : "followUps.noAgents")}
-          </span>
-        </label>
-        <Show when={choice()}>
-          {(selected) => (
-            <>
-              <Show when={quota() != null}>
-                <p>{t("followUps.remaining", { value: format.percent((quota() ?? 0) / 100) })}</p>
-              </Show>
-              <Show when={!selected().priced}>
-                <label class="follow-up-choice" for={prefix}>
-                  <Checkbox
-                    id={prefix}
-                    checked={settings().allowUnpriced}
-                    onChange={(event) => update({ allowUnpriced: event.currentTarget.checked })}
-                  />
-                  {t("followUps.unpriced")}
-                </label>
-                <Show when={assistanceLimit(current().limit) !== null}>
-                  <p role="alert">{t("followUps.priceNeeded")}</p>
-                </Show>
-              </Show>
-              <SwitchField
-                label={t("followUps.contact")}
-                checked={settings().contact}
-                disabled={props.pending || stale()}
-                onChange={(contact) => update({ contact })}
-              />
-              <Show when={settings().contact}>
-                <NativeSelect
-                  aria-label={t("followUps.frequency")}
-                  aria-describedby={`${prefix}-pace`}
-                  value={settings().frequency}
-                  onChange={(event) => {
-                    const frequency = CONTACT_FREQUENCIES.find((value) => value === event.currentTarget.value);
-                    if (frequency) update({ frequency });
-                  }}
-                >
-                  <For each={CONTACT_FREQUENCIES}>
-                    {(frequency) => <option value={frequency}>{t(frequencyLabel[frequency])}</option>}
-                  </For>
-                </NativeSelect>
-                <p id={`${prefix}-pace`} class="follow-up-note">
-                  {t(props.preferences.alerts ? "followUps.adaptive" : "followUps.silent")}
-                </p>
-              </Show>
-              <p class="follow-up-note">{t("followUps.independent")}</p>
-              <Show when={settings().selection === props.snapshot.settings.selection}>
-                <For each={props.snapshot.routines} keyed={(routine) => routine.id}>
-                  {(routine) => (
-                    <div class="follow-up-inset">
-                      <strong dir="auto">{routine().name}</strong>
-                      <bdi>{routine().id}</bdi>
-                      <span class="follow-up-note">{t("followUps.next", { time: date(routine().nextRunAt) })}</span>
-                      <Show when={routine().expression}>
-                        {(expression) => (
-                          <bdi>
-                            {expression()} · {routine().timezone}
-                          </bdi>
-                        )}
-                      </Show>
-                    </div>
-                  )}
-                </For>
-              </Show>
-            </>
-          )}
-        </Show>
-        <details class="follow-up-advanced" aria-label={t("followUps.details")}>
-          <summary>{t("followUps.details")}</summary>
-          <div class="follow-up-field">
+      <div id={`${prefix}-details`} hidden={!details()}>
+        <fieldset class="follow-up-fields" disabled={locked()}>
+          <div class="follow-up-grid">
             <LimitInput value={current().limit} onChange={(limit) => setDraft({ ...current(), limit })} />
             <label class="follow-up-field">
               {t("followUps.reserve")}
@@ -289,11 +309,46 @@ function PrimaryForm(props: ServerControls) {
                 </For>
               </NativeSelect>
             </label>
+          </div>
+          <div class="follow-up-field">
             <p class="follow-up-note">{t("followUps.estimate")}</p>
+            <Show when={quota() != null}>
+              <span class="follow-up-note">
+                {t("followUps.remaining", { value: format.percent((quota() ?? 0) / 100) })}
+              </span>
+            </Show>
             <For each={report()}>{(line) => <span class="follow-up-note">{line}</span>}</For>
           </div>
-        </details>
-      </fieldset>
+        </fieldset>
+        <Show when={settings().selection === props.snapshot.settings.selection && props.snapshot.account}>
+          {(account) => (
+            <AccountLimit account={account()} snapshot={props.snapshot} disabled={busy()} change={change} />
+          )}
+        </Show>
+        <Show
+          when={
+            choice() && settings().selection === props.snapshot.settings.selection && props.snapshot.routines.length
+          }
+        >
+          <p class="follow-up-note">{t("followUps.independent")}</p>
+          <For each={props.snapshot.routines} keyed={(routine) => routine.id}>
+            {(routine) => (
+              <div class="follow-up-inset">
+                <strong dir="auto">{routine().name}</strong>
+                <bdi>{routine().id}</bdi>
+                <span class="follow-up-note">{t("followUps.next", { time: date(routine().nextRunAt) })}</span>
+                <Show when={routine().expression}>
+                  {(expression) => (
+                    <bdi>
+                      {expression()} · {routine().timezone}
+                    </bdi>
+                  )}
+                </Show>
+              </div>
+            )}
+          </For>
+        </Show>
+      </div>
       <Show when={draft() || props.snapshot.issue === "access" || props.snapshot.issue === "model"}>
         <div class="follow-up-actions">
           <Show when={stale()}>
@@ -302,22 +357,12 @@ function PrimaryForm(props: ServerControls) {
           <Button size="sm" variant="outline" disabled={props.pending} onClick={() => setDraft(null)}>
             {t(stale() ? "common.retry" : "common.cancel")}
           </Button>
-          <Button class="follow-up-save" disabled={props.pending || !command()} onClick={() => void save()}>
+          <Button class="follow-up-save" disabled={saveDisabled()} onClick={() => void save()}>
             {t("common.save")}
           </Button>
         </div>
       </Show>
-      <Show when={settings().selection === props.snapshot.settings.selection && props.snapshot.account}>
-        {(account) => (
-          <AccountLimit
-            account={account()}
-            snapshot={props.snapshot}
-            disabled={props.pending || !!draft()}
-            change={change}
-          />
-        )}
-      </Show>
-      <AssistanceOffers {...props} pending={props.pending || !!draft()} />
+      <AssistanceOffers {...props} pending={busy()} />
       <Show when={props.snapshot.stopped.length + props.snapshot.quiet.length + props.snapshot.ratings.length}>
         <div class="follow-up-field">
           <For each={props.snapshot.ratings.filter((entry) => entry.accepted)}>
@@ -344,7 +389,7 @@ function PrimaryForm(props: ServerControls) {
           <Button
             size="sm"
             variant="outline"
-            disabled={props.pending || !!draft()}
+            disabled={busy()}
             onClick={() => void change({ kind: "reset", revision: props.snapshot.revision })}
           >
             {t("followUps.restore")}
@@ -399,6 +444,7 @@ function AccountLimit(props: {
   const stale = () =>
     current().revision !== props.snapshot.revision || current().accountRevision !== props.account.revision;
   const report = createMemo(() => assistanceCosts(props.account, t, format));
+  const saveDisabled = () => stale() || assistanceLimit(current().value) === undefined;
   async function save() {
     const { revision, accountRevision, value } = current();
     const dailyLimitCents = assistanceLimit(value);
@@ -410,37 +456,35 @@ function AccountLimit(props: {
       setDraft(null);
   }
   return (
-    <details class="follow-up-advanced" aria-label={t("followUps.accountLimit")}>
-      <summary>{t("followUps.accountLimit")}</summary>
-      <fieldset class="follow-up-fields" disabled={props.disabled}>
-        <LimitInput
-          account
-          value={current().value}
-          onChange={(value) =>
-            setDraft(value === String(props.account.dailyLimitCents ?? "") ? null : { ...current(), value })
-          }
-        />
-        <p class="follow-up-note">{t("followUps.estimate")}</p>
-        <For each={report()}>{(line) => <span class="follow-up-note">{line}</span>}</For>
-        <Show when={draft()}>
-          <div class="follow-up-actions">
-            <Show when={stale()}>
-              <p role="alert">{t("error.agent.followUpsStale")}</p>
-            </Show>
-            <Button size="sm" variant="outline" onClick={() => setDraft(null)}>
-              {t("common.cancel")}
-            </Button>
-            <Button disabled={stale() || assistanceLimit(current().value) === undefined} onClick={() => void save()}>
-              {t("common.save")}
-            </Button>
-          </div>
-        </Show>
-      </fieldset>
-    </details>
+    <fieldset class="follow-up-fields follow-up-account-limit" disabled={props.disabled}>
+      <LimitInput
+        account
+        value={current().value}
+        onChange={(value) =>
+          setDraft(value === String(props.account.dailyLimitCents ?? "") ? null : { ...current(), value })
+        }
+      />
+      <For each={report()}>{(line) => <span class="follow-up-note">{line}</span>}</For>
+      <Show when={draft()}>
+        <div class="follow-up-actions">
+          <Show when={stale()}>
+            <p role="alert">{t("error.agent.followUpsStale")}</p>
+          </Show>
+          <Button size="sm" variant="outline" onClick={() => setDraft(null)}>
+            {t("common.cancel")}
+          </Button>
+          <Button disabled={saveDisabled()} onClick={() => void save()}>
+            {t("common.save")}
+          </Button>
+        </div>
+      </Show>
+    </fieldset>
   );
 }
 
-export function AssistanceOffers(props: Commands & { group: FollowUpGroup }) {
+const offerIcons = { conflict: CalendarClock, nextStep: Sparkles, unblocked: Mail };
+
+export function AssistanceOffers(props: Commands & { group: FollowUpGroup; showServer?: boolean }) {
   return (
     <Show when={props.group.online && !props.group.failed && props.group.assistance}>
       {(snapshot) => (
@@ -452,7 +496,7 @@ export function AssistanceOffers(props: Commands & { group: FollowUpGroup }) {
   );
 }
 
-function Offer(props: ServerControls & { offer: AssistanceOffer }) {
+function Offer(props: ServerControls & { offer: AssistanceOffer; showServer?: boolean }) {
   const { t, format } = useText();
   const [text, setText] = createSignal(untrack(() => props.offer.draft));
   const date = (time: string) => format.date(new Date(time), followUpDateFormat(time, props.preferences.timezone));
@@ -470,65 +514,114 @@ function Offer(props: ServerControls & { offer: AssistanceOffer }) {
     const agent = props.snapshot.settings.agentId;
     if (agent && id) props.openMessage(props.group.id, agent, id);
   }
+  const [sources, setSources] = createSignal(false);
+  const sourcesId = createUniqueId();
+  const moreLabel = () => `${t("followUps.more")} · ${t(offerLabel[props.offer.kind])}`;
   return (
-    <article class="follow-up-row">
-      <div class="follow-up-meta">
-        <bdi>{props.group.name}</bdi>
-        <span>{t(offerLabel[props.offer.kind])}</span>
-      </div>
-      <Show when={later()}>{(time) => <p>{t("followUps.snoozed", { time: date(time()) })}</p>}</Show>
-      <strong dir="auto">{props.offer.message}</strong>
-      <details class="follow-up-advanced" aria-label={t("followUps.viewDraft")}>
-        <summary>{t("followUps.viewDraft")}</summary>
-        <div class="follow-up-field">
-          <Textarea
-            dir="auto"
-            aria-label={t("followUps.viewDraft")}
-            rows={4}
-            value={text()}
-            onInput={(event) => setText(event.currentTarget.value)}
-          />
-          <div class="follow-up-actions">
-            <CopyButton size="sm" variant="outline" value={text()} />
-            <Button size="sm" disabled={props.pending} onClick={() => change("accept")}>
-              {t("followUps.useful")}
-            </Button>
-          </div>
+    <article class="follow-up-row follow-up-suggestion" aria-label={t(offerLabel[props.offer.kind])}>
+      <div class="follow-up-suggestion-heading">
+        <Dynamic component={offerIcons[props.offer.kind]} aria-hidden="true" />
+        <div class="follow-up-suggestion-title">
+          <strong>{t(offerLabel[props.offer.kind])}</strong>
+          <Show when={props.showServer}>
+            <bdi class="follow-up-note">{props.group.name}</bdi>
+          </Show>
+          <Show when={later()}>
+            {(time) => (
+              <time class="follow-up-note" datetime={time()}>
+                {t("followUps.snoozed", { time: date(time()) })}
+              </time>
+            )}
+          </Show>
         </div>
-      </details>
-      <details class="follow-up-advanced" aria-label={t("followUps.why")}>
-        <summary>{t("followUps.why")}</summary>
+        <DropdownMenu.Root placement="bottom-end" gutter={4}>
+          <DropdownMenu.Trigger
+            aria-label={moreLabel()}
+            class={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+            disabled={props.pending}
+          >
+            <Ellipsis aria-hidden="true" />
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content class="follow-up-suggestion-menu">
+              <DropdownMenu.Item disabled={props.pending} onSelect={() => change("accept")}>
+                {t("followUps.useful")}
+              </DropdownMenu.Item>
+              <DropdownMenu.Item disabled={props.pending} onSelect={() => change("dismiss")}>
+                {t("followUps.skip")}
+              </DropdownMenu.Item>
+              <DropdownMenu.Separator />
+              <DropdownMenu.Item disabled={props.pending} onSelect={() => change("stop")}>
+                {t("followUps.stop")}
+              </DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      </div>
+      <p dir="auto">{props.offer.message}</p>
+      <Textarea
+        dir="auto"
+        aria-label={t("followUps.viewDraft")}
+        rows={2}
+        value={text()}
+        onInput={(event) => setText(event.currentTarget.value)}
+      />
+      <div class="follow-up-actions follow-up-suggestion-actions">
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-controls={sourcesId}
+          aria-expanded={aria(sources())}
+          onClick={() => setSources((open) => !open)}
+        >
+          {t("followUps.sources")}
+          <ChevronDown aria-hidden="true" />
+        </Button>
+        <div class="follow-up-actions follow-up-primary">
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={props.pending}
+            onClick={() => change(later() ? "resume" : "later")}
+          >
+            {t(later() ? "followUps.unsnooze" : "followUps.later")}
+          </Button>
+          <CopyButton size="sm" variant="default" value={text()} />
+        </div>
+      </div>
+      <div id={sourcesId} hidden={!sources()}>
         <For each={props.offer.sources}>
-          {(source) => (
-            <div class="follow-up-inset">
-              <div class="follow-up-actions">
-                <time datetime={source.at}>{date(source.at)}</time>
-                <Show when={source.messageId} fallback={<span>{t("followUps.mailbox")}</span>}>
-                  <Button size="sm" variant="link" disabled={props.pending} onClick={() => open(source.messageId)}>
-                    {t("followUps.openChat")}
+          {(source) => {
+            const evidenceId = createUniqueId();
+            return (
+              <div class="follow-up-evidence">
+                <blockquote id={evidenceId} dir="auto">
+                  {source.evidence}
+                </blockquote>
+                <Show
+                  when={source.messageId}
+                  fallback={
+                    <span class="follow-up-note">
+                      {t("followUps.mailbox")} · {date(source.at)}
+                    </span>
+                  }
+                >
+                  <Button
+                    size="sm"
+                    variant="link"
+                    aria-label={`${t("followUps.openChat")} · ${date(source.at)}`}
+                    aria-describedby={evidenceId}
+                    disabled={props.pending}
+                    onClick={() => open(source.messageId)}
+                  >
+                    <time datetime={source.at}>{date(source.at)}</time>
+                    <ArrowUpRight aria-hidden="true" />
                   </Button>
                 </Show>
               </div>
-              <blockquote dir="auto">{source.evidence}</blockquote>
-            </div>
-          )}
+            );
+          }}
         </For>
-      </details>
-      <div class="follow-up-actions">
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={props.pending}
-          onClick={() => change(later() ? "resume" : "later")}
-        >
-          {t(later() ? "followUps.unsnooze" : "followUps.later")}
-        </Button>
-        <Button size="sm" variant="ghost" disabled={props.pending} onClick={() => change("dismiss")}>
-          {t("followUps.skip")}
-        </Button>
-        <Button size="sm" variant="ghost" disabled={props.pending} onClick={() => change("stop")}>
-          {t("followUps.stop")}
-        </Button>
       </div>
     </article>
   );

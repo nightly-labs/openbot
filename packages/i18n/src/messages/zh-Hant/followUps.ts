@@ -12,6 +12,7 @@ export const messages = {
   "followUps.history": "歷史記錄",
   "followUps.data": "主動性資料",
   "followUps.how": "主動性如何運作",
+  "followUps.topicSettings": "主題",
   "followUps.topics": "選擇智慧體在所有伺服器上跟進的事項。",
   "followUps.silent": "智慧體會儲存跟進事項，不傳送提醒。",
   "followUps.howReviews":

@@ -16,9 +16,20 @@ const checks: string[] = [];
 const errors: string[] = [];
 const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, locale: "en-US" });
 page.setDefaultTimeout(10000);
+await page.addInitScript(() => {
+  let copied = "";
+  Object.defineProperty(navigator, "clipboard", {
+    value: {
+      writeText: async (value: string) => {
+        copied = value;
+      },
+      readText: async () => copied,
+    },
+  });
+});
 page.on("pageerror", (error) => errors.push(error.message.slice(0, 200)));
 page.on("console", (message) => {
-  if (message.text().includes("REACTIVITY_HALTED")) errors.push("REACTIVITY_HALTED");
+  if (/REACTIVITY_HALTED|PRIMITIVE_IN_EFFECT_CALLBACK/.test(message.text())) errors.push(message.text().slice(0, 200));
 });
 function pass(message: string) {
   checks.push(message);
@@ -31,12 +42,50 @@ const server = main
   .first();
 const offer = server.locator("article").first();
 const primary = page.getByRole("group", { name: t("followUps.primary"), exact: true }).locator(":scope > summary");
+const more = offer.getByRole("button", { name: t("followUps.more") });
+const sources = offer.getByRole("button", { name: t("followUps.sources"), exact: true });
+const details = server.getByRole("button", { name: t("followUps.details"), exact: true });
+const draft = offer.getByRole("textbox", { name: t("followUps.viewDraft"), exact: true });
+const limit = server.getByLabel(t("followUps.limit"), { exact: true });
+const accountLimit = server.getByLabel(t("followUps.accountLimit"), { exact: true });
+const action = (name: string) => page.getByRole("menuitem", { name, exact: true });
+async function checkWidth() {
+  const clipped = await main.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    return [...element.querySelectorAll("button,select,input,textarea,blockquote")]
+      .filter((control) => {
+        const rect = control.getBoundingClientRect();
+        return (
+          rect.width > 1 &&
+          (rect.left < Math.max(bounds.left, 0) - 1 || rect.right > Math.min(bounds.right, window.innerWidth) + 1)
+        );
+      })
+      .map((control) => control.getAttribute("aria-label") ?? control.tagName);
+  });
+  assert.deepEqual(clipped, []);
+}
 async function snapshot(name: string) {
   await page.screenshot({ path: join(output, `${name}.png`), animations: "disabled" });
 }
 try {
   await page.goto(url.href, { waitUntil: "domcontentloaded" });
   await primary.waitFor({ timeout: 90000 });
+  const topics = page.getByRole("group", { name: t("followUps.topicSettings"), exact: true });
+  const topicSummary = topics.locator(":scope > summary");
+  const idea = topics.getByText(t("followUps.idea"), { exact: true });
+  assert.ok(await idea.isHidden());
+  assert.ok((await topicSummary.innerText()).includes(t("followUps.commitment")));
+  await snapshot("overview");
+  await topicSummary.click();
+  await page.getByText(t("followUps.howReviews"), { exact: true }).waitFor();
+  await idea.click();
+  await topicSummary.getByText(t("followUps.idea"), { exact: false }).waitFor();
+  await idea.click();
+  await topicSummary.getByText(t("followUps.idea"), { exact: false }).waitFor({ state: "hidden" });
+  await topicSummary.click();
+  await idea.waitFor({ state: "hidden" });
+  assert.ok((await topicSummary.innerText()).includes(t("followUps.commitment")));
+  pass("Topics shows the active choices. Turning Ideas on and off updates the summary");
   await primary.click();
   await offer.waitFor();
   const primaryAgent = server.getByRole("combobox", { name: t("followUps.primary"), exact: true });
@@ -48,25 +97,78 @@ try {
   assert.equal(local.offers.length, 1);
   assert.equal(joined.offers.length, 0);
   pass("Each server has its own controls. Only one server has the private draft");
-  await offer.getByText(t("followUps.viewDraft"), { exact: true }).click();
-  const draft = offer.getByRole("textbox");
+  await draft.waitFor();
+  const editText = "Edit for the launch review";
   assert.ok((await draft.inputValue()).length > 20);
-  await draft.fill("Edit for the launch review");
-  await offer.getByText(t("followUps.why"), { exact: true }).click();
-  await offer.locator("blockquote").waitFor();
+  assert.equal(await sources.getAttribute("aria-expanded"), "false");
+  assert.equal(await details.getAttribute("aria-expanded"), "false");
+  assert.ok(await offer.locator("blockquote").first().isHidden());
+  assert.ok((await limit.isHidden()) && (await accountLimit.isHidden()));
+  assert.ok(await action(t("followUps.stop")).isHidden());
+  await checkWidth();
   await snapshot("suggestion");
+  pass("The editable draft appears first. Costs, feedback and sources stay closed");
+  const copy = offer.getByRole("button", { name: t("common.copy"), exact: true });
+  await draft.fill("");
+  assert.ok(await copy.isDisabled());
+  await draft.fill(editText);
+  await copy.click();
+  await offer.getByRole("button", { name: t("common.copied"), exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), editText);
+  pass("Copy uses the edited text and is disabled for an empty draft");
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await action(t("followUps.useful")).waitFor();
+  await action(t("followUps.skip")).waitFor();
+  await action(t("followUps.stop")).waitFor();
+  await page.keyboard.press("Escape");
+  await action(t("followUps.stop")).waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.closest(".follow-up-suggestion-heading") != null);
+  pass("The keyboard opens the menu. Escape closes it and restores focus");
+  await sources.click();
+  await offer.locator("blockquote").first().waitFor();
+  const openMessage = offer.getByRole("button", { name: t("followUps.openChat") }).first();
+  assert.equal(
+    await openMessage.getAttribute("aria-describedby"),
+    await offer.locator("blockquote").first().getAttribute("id"),
+  );
+  await snapshot("suggestion-sources");
   const later = offer.getByRole("button", { name: t("followUps.later"), exact: true });
   await later.click();
   await offer.getByRole("button", { name: t("followUps.unsnooze"), exact: true }).click();
   await later.waitFor();
-  assert.equal(await draft.inputValue(), "Edit for the launch review");
+  assert.equal(await draft.inputValue(), editText);
   pass("The draft remains editable through snooze and resume. The evidence is visible");
   await page.setViewportSize({ width: 380, height: 820 });
   await offer.scrollIntoViewIfNeeded();
+  await checkWidth();
   await snapshot("suggestion-narrow");
+  await later.click();
+  const resume = offer.getByRole("button", { name: t("followUps.unsnooze"), exact: true });
+  await resume.waitFor();
+  await checkWidth();
+  await snapshot("suggestion-snoozed-narrow");
+  await resume.click();
+  await sources.click();
+  await offer.locator("blockquote").first().waitFor({ state: "hidden" });
+  assert.equal(await draft.inputValue(), editText);
   pass("Capture the evidence and offer controls in a 380 px window");
-  await server.getByText(t("followUps.details"), { exact: true }).click();
-  const field = server.getByLabel(t("followUps.limit"), { exact: true });
+  await details.click();
+  await accountLimit.waitFor();
+  const shared = server.locator(".follow-up-account-limit");
+  await accountLimit.fill("180");
+  await shared.getByRole("button", { name: t("common.cancel"), exact: true }).click();
+  assert.equal(await accountLimit.inputValue(), "");
+  await accountLimit.fill("180");
+  const saveAccount = shared.getByRole("button", { name: t("common.save"), exact: true });
+  await saveAccount.click();
+  await saveAccount.waitFor({ state: "hidden" });
+  assert.equal(await accountLimit.inputValue(), "180");
+  await accountLimit.fill("");
+  await saveAccount.click();
+  await saveAccount.waitFor({ state: "hidden" });
+  assert.equal(await accountLimit.inputValue(), "");
+  pass("Details shows both limits. A server owner can cancel, save and clear the account limit");
   const save = server.getByRole("button", { name: t("common.save"), exact: true });
   const reserve = server.getByRole("combobox", { name: t("followUps.reserve"), exact: true });
   await reserve.selectOption("82");
@@ -86,17 +188,17 @@ try {
   await unavailable.waitFor({ state: "hidden" });
   assert.ok(await save.isDisabled());
   await server.getByRole("checkbox", { name: t("followUps.unpriced"), exact: true }).check();
-  await field.fill("240");
+  await limit.fill("240");
   await server.getByText(t("followUps.priceNeeded"), { exact: true }).waitFor();
   assert.ok(await save.isDisabled());
-  await field.fill("");
+  await limit.fill("");
   assert.ok(await save.isEnabled());
   await server.getByRole("button", { name: t("common.cancel"), exact: true }).click();
   assert.equal(await primaryAgent.inputValue(), "chief");
   pass("Unknown allowance and missing prices have distinct guidance. A limit requires a known price");
-  await field.fill("0");
+  await limit.fill("0");
   assert.ok(await save.isDisabled());
-  await field.fill("240");
+  await limit.fill("240");
   const send = server.getByText(t("followUps.contact"), { exact: true });
   const pace = server.getByRole("combobox", { name: t("followUps.frequency"), exact: true });
   const guidance = server.getByText(t("followUps.adaptive"), { exact: true });
@@ -118,13 +220,17 @@ try {
   await primary.click();
   await offer.waitFor();
   assert.equal(await pace.inputValue(), "active");
+  assert.ok(await pace.getAttribute("aria-describedby"));
+  await details.click();
   await guidance.waitFor();
-  await server.getByText(t("followUps.details"), { exact: true }).click();
-  assert.equal(await field.inputValue(), "240");
+  await checkWidth();
+  assert.equal(await limit.inputValue(), "240");
   await snapshot("settings-narrow");
   pass("An invalid limit blocks Save. The selected frequency and spending limit survive reopening");
   const section = main.locator("section").first();
-  await offer.getByRole("button", { name: t("followUps.stop"), exact: true }).click();
+  await details.click();
+  await more.click();
+  await action(t("followUps.stop")).click();
   await main.locator("article").waitFor({ state: "hidden" });
   const reset = main.getByRole("button", { name: t("followUps.restore"), exact: true });
   await reset.click();
@@ -141,8 +247,9 @@ try {
   await primary.click();
   await offer.waitFor();
   pass("Open the primary agent directly in a 380 px window");
-  await offer.getByText(t("followUps.viewDraft"), { exact: true }).click();
-  await offer.getByRole("button", { name: t("followUps.useful"), exact: true }).click();
+  await checkWidth();
+  await more.click();
+  await action(t("followUps.useful")).click();
   await reset.waitFor();
   const rated = await page.evaluate(() => window.openbot.agent.proactiveAssistance("local"));
   assert.equal(rated.ratings[0]?.accepted, true);
@@ -151,6 +258,20 @@ try {
   const cleared = await page.evaluate(() => window.openbot.agent.proactiveAssistance("local"));
   assert.deepEqual(cleared.ratings, []);
   pass("A single Useful rating can be reset immediately");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await primary.waitFor({ timeout: 30000 });
+  await primary.click();
+  await offer.waitFor();
+  await more.click();
+  await action(t("followUps.skip")).click();
+  await reset.waitFor();
+  const dismissed = await page.evaluate(() => window.openbot.agent.proactiveAssistance("local"));
+  assert.equal(dismissed.ratings[0]?.accepted, false);
+  assert.deepEqual(dismissed.offers, []);
+  assert.deepEqual(dismissed.stopped, []);
+  await reset.click();
+  await reset.waitFor({ state: "hidden" });
+  pass("Dismiss removes only this draft and leaves the topic on");
   await page.setViewportSize({ width: 1200, height: 900 });
   url.searchParams.set("id", "settings-proactivity--private-notice");
   await page.goto(url.href, { waitUntil: "domcontentloaded" });
@@ -158,13 +279,19 @@ try {
   await notice.getByText(t("followUps.alert"), { exact: true }).waitFor({ timeout: 30000 });
   assert.doesNotMatch(await notice.innerText(), /checklist|launch|rollback/i);
   await notice.getByRole("button", { name: t("common.open"), exact: true }).click();
-  await page
-    .locator(".follow-up-data")
-    .getByRole("group", { name: t("followUps.viewDraft") })
-    .first()
-    .waitFor();
+  const noticeOffer = page.locator(".follow-up-suggestion").first();
+  await noticeOffer.getByRole("textbox", { name: t("followUps.viewDraft") }).waitFor();
   await notice.waitFor({ state: "detached" });
   pass("Open goes directly from a private notice to the draft on its server");
+  await noticeOffer.getByRole("button", { name: t("followUps.sources"), exact: true }).click();
+  const evidence = await noticeOffer.locator("blockquote").first().innerText();
+  await noticeOffer
+    .getByRole("button", { name: t("followUps.openChat") })
+    .first()
+    .click();
+  await noticeOffer.waitFor({ state: "hidden" });
+  await page.locator("[data-chat-search-message]").filter({ hasText: evidence }).first().waitFor();
+  pass("The time next to a quote opens the original message in chat");
   assert.deepEqual(errors, []);
   writeFileSync(join(output, "ui.json"), JSON.stringify({ passed: true, checks, errors }, null, 2));
 } catch (error) {
