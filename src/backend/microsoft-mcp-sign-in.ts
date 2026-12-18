@@ -29,14 +29,16 @@ export function microsoftScopeForResource(resource: string): string | undefined 
 
 export function isMicrosoftSignInApp(
   resource: string,
-  app: { clientId?: string | undefined; clientSecret?: string | undefined },
+  app: { clientId?: string | undefined; clientSecret?: string | undefined; scope?: string | undefined },
   microsoft: MicrosoftSignIn | undefined,
 ): boolean {
+  const defaultScope = microsoftScopeForResource(resource);
   return (
     microsoft !== undefined &&
-    microsoftScopeForResource(resource) !== undefined &&
+    defaultScope !== undefined &&
     app.clientSecret === undefined &&
-    app.clientId === microsoft.clientId
+    app.clientId === microsoft.clientId &&
+    (!app.scope || app.scope === defaultScope)
   );
 }
 

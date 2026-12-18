@@ -395,6 +395,27 @@ async function runCalendarMcpChecks() {
     assert.equal(createResp.status, 200);
     const created = toolCallResponseSchema.parse(await createResp.json());
     assert.ok(created.result.content[0]?.text.includes("evt-2"));
+
+    const unicodeTzResp = await Effect.runPromise(
+      handleMicrosoftGraphMcpRequest(
+        OUTLOOK_CALENDAR_MCP_URL,
+        {
+          method: "POST",
+          headers: makeHeaders("tok-cal"),
+          body: rpc("tools/call", {
+            name: "list_events",
+            arguments: {
+              startDateTime: "2026-12-18T00:00:00Z",
+              endDateTime: "2026-12-21T00:00:00Z",
+              timeZone: "Europe/Warsaw\u0007\u2014",
+            },
+          }),
+        },
+        { fetch: fakeFetch },
+      ),
+    );
+    assert.equal(unicodeTzResp.status, 200);
+    assert.equal(seen[2]?.prefer, 'outlook.timezone="Europe/Warsaw"');
   });
 }
 
@@ -494,6 +515,19 @@ async function runSignInChecks() {
       redirectUrl: "http://127.0.0.1:28417/mcp-auth",
       microsoftSignIn: { clientId: "22222222-3333-4444-5555-666666666666" },
     });
+    assert.equal(rotatedOauth.signInApp(OUTLOOK_CALENDAR_MCP_URL), null);
+
+    await Effect.runPromise(
+      rotatedOauth.saveSignInApp(OUTLOOK_CALENDAR_MCP_URL, {
+        clientId: "22222222-3333-4444-5555-666666666666",
+        clientSecret: null,
+        scope: "offline_access openid User.Read Calendars.Read",
+      }),
+    );
+    const customScopedBuiltin = rotatedOauth.signInApp(OUTLOOK_CALENDAR_MCP_URL);
+    assert.equal(customScopedBuiltin?.clientId, "22222222-3333-4444-5555-666666666666");
+    assert.equal(customScopedBuiltin?.scope, "offline_access openid User.Read Calendars.Read");
+    assert.equal(await Effect.runPromise(rotatedOauth.removeSignInApp(OUTLOOK_CALENDAR_MCP_URL)), true);
     assert.equal(rotatedOauth.signInApp(OUTLOOK_CALENDAR_MCP_URL), null);
 
     await Effect.runPromise(

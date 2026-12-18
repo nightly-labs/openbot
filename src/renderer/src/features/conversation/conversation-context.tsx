@@ -11,6 +11,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { THREAD_MESSAGE_SEARCH_PAGE_LIMIT } from "@openbot/contracts/team-protocol/thread-message-search-v1";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
+import { createVisibleMessageSearch } from "@openbot/team-client/conversation-visibility";
 import type { AgentMessage, ComposerThreadMessageMatch } from "@openbot/ui/data";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createMemo, createStore, onCleanup, untrack } from "solid-js";
@@ -1117,13 +1118,21 @@ const Conversation = createSimpleContext({
       }
     }
 
+    const searchVisibleAgentMessages = createVisibleMessageSearch();
     async function searchAgentMessages(
       agentId: string,
       query: string,
     ): Promise<{ messageIds: string[]; total: number }> {
       const analytics = desktopAnalytics.scope();
       try {
-        const page = await conversationPort().agent.searchConversationMessages({ query, agentId, limit: 100 });
+        const page = await searchVisibleAgentMessages((cursor) =>
+          conversationPort().agent.searchConversationMessages({
+            query,
+            agentId,
+            limit: 100,
+            ...(cursor ? { cursor } : {}),
+          }),
+        );
         analytics.track("search_action", { scope: "agent", result: "succeeded", result_count: page.total });
         return { messageIds: page.results.map((result) => result.message.id), total: page.total };
       } catch (error) {

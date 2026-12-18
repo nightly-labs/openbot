@@ -158,6 +158,7 @@ import {
   decodeAgentSessionSettingsFromMain,
   decodeAgentStatusFromMain,
   decodeAgents,
+  decodeArchivedMemories,
   decodeAutomationRunCommand,
   decodeDuplicateAgentResultFromMain,
   decodeFollowUpServerStatusFromMain,
@@ -1718,6 +1719,9 @@ const openbotApi: OpenBotDesktopApi = {
       updateMemory: decodeMemory,
       deleteMemory: decodeVoid,
       clearMemories: decodeVoid,
+      listArchivedMemories: decodeArchivedMemories,
+      archiveMemory: decodeVoid,
+      restoreMemory: decodeVoid,
     }),
     ...bridgeGroup(IPC_ENDPOINTS.sharedTables, {
       listTables: decodeTables,

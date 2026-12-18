@@ -197,6 +197,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "Cada agente pode ter até {limit} memórias.",
   "error.backend.agentMemoryLimitReached":
     "Você tem {saved} de {limit} memórias. Para abrir espaço, atualize uma memória pelo memoryId com o texto combinado de duas memórias relacionadas e esqueça a outra, ou esqueça uma memória que não é mais verdadeira. Depois tente de novo.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "Você tem {saved} de {limit} memórias. Quando esta memória for salva, a memória que está há mais tempo sem uso vai para o arquivo. search_memories também encontra memórias arquivadas e as restaura.",
+  "error.backend.agentMemoryArchiveFull":
+    "Este agente tem {limit} memórias, e nenhuma delas pode ir para o arquivo. Exclua ou arquive uma memória primeiro.",
   "error.backend.agentMemoryLimitExceeded":
     "Você tem {saved} memórias, e o limite é {limit}. O usuário definiu o limite abaixo do número de memórias salvas. Não esqueça memórias para abrir espaço. Diga ao usuário que esta memória não foi salva.",
   "error.backend.channelHistoryArriving":

@@ -147,6 +147,7 @@ export const messages = {
   "error.team.localServersUnsupported": "שרתים במחשב הזה אינם נתמכים בחיבור הזה.",
   "error.team.routineResultsUnsupported": "יעדי שגרות אינם נתמכים בחיבור הזה.",
   "error.team.agentMemoryLimitUnsupported": "מגבלת הזיכרון של הסוכן אינה נתמכת בחיבור הזה.",
+  "error.team.agentMemoryArchiveUnsupported": "השרת הזה לא יכול להעביר זיכרונות לארכיון. יש לעדכן את השרת.",
   "error.team.agentFoldersUnsupported": "תיקיות סוכנים אינן נתמכות בחיבור הזה.",
   "error.team.channelFoldersUnsupported": "תיקיות ערוצים אינן נתמכות בחיבור הזה.",
   "error.team.folderUnavailable": "התיקייה הזו אינה זמינה במחשב המארח.",

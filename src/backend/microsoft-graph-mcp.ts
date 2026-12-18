@@ -1225,7 +1225,7 @@ function formatAttendeeInput(attendee: z.infer<typeof attendeeSchema>) {
 
 function timeZoneHeader(timeZone: string | undefined): Record<string, string> | undefined {
   if (!timeZone) return undefined;
-  const safe = timeZone.replace(/[\r\n"]/gu, "").trim();
+  const safe = timeZone.replace(/[^\x20-\x7e]|"/gu, "").trim();
   return safe ? { Prefer: `outlook.timezone="${safe}"` } : undefined;
 }
 
@@ -1450,23 +1450,24 @@ const graphFetch = Effect.fn("MicrosoftGraphMcp.graphFetch")(function* (
 ): Effect.fn.Return<GraphFetchResult, GraphToolError> {
   const run = options.fetch ?? fetch;
   const baseUrl = (options.apiUrl ?? MICROSOFT_GRAPH_API_URL).replace(/\/+$/u, "");
-  const headers = new Headers({
-    Authorization: `Bearer ${token}`,
-    Accept: "application/json",
-    ...(request.body !== undefined ? { "Content-Type": "application/json" } : {}),
-    ...(request.headers ?? {}),
-  });
   const timeout = AbortSignal.timeout(GRAPH_TIMEOUT_MS);
   const signal = request.signal ? AbortSignal.any([request.signal, timeout]) : timeout;
   const response = yield* Effect.tryPromise({
-    try: () =>
-      run(`${baseUrl}${path}`, {
+    try: () => {
+      const headers = new Headers({
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+        ...(request.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(request.headers ?? {}),
+      });
+      return run(`${baseUrl}${path}`, {
         method: request.method,
         headers,
         ...(request.body !== undefined ? { body: JSON.stringify(request.body) } : {}),
         redirect: "error",
         signal,
-      }),
+      });
+    },
     catch: (error) =>
       new GraphToolError({
         message: `Microsoft Graph request failed: ${error instanceof Error ? error.message : String(error)}`,

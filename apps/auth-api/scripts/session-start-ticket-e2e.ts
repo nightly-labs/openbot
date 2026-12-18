@@ -500,12 +500,34 @@ async function shapeCases() {
   const accessToken = await Effect.runPromise(
     issueAccessToken(ACCESS_TOKEN_SECRET, { sessionId: "auth-1", userId: "user", expiresAt: NOW + DAY_MS }, NOW),
   );
-  const withAccess = await rawStart("bearer", { hostId: HOST }, accessToken.accessToken);
-  results.set("bearer start with an access token", withAccess);
+  const accessKey = clientPublicKey();
+  const withAccess = await rawStart("bearer", { hostId: HOST, clientPublicKey: accessKey }, accessToken.accessToken);
+  const withSession = await rawStart("bearer", { hostId: HOST }, TOKEN);
+  const decodedAccess = Schema.decodeUnknownOption(SessionTicketField)(withAccess.body);
+  const decodedSession = Schema.decodeUnknownOption(Schema.Struct({ sessionId: Schema.String }))(withSession.body);
+  const missingSessionAccess = await Effect.runPromise(
+    issueAccessToken(ACCESS_TOKEN_SECRET, { sessionId: "auth-missing", userId: "user", expiresAt: NOW + DAY_MS }, NOW),
+  );
+  const withMissingSession = await rawStart("bearer", { hostId: HOST }, missingSessionAccess.accessToken);
+  results.set("bearer start with an access token", { withAccess, withSession, withMissingSession });
   check(
-    "bearer start: the route refuses an access token, so the client must send the session token",
-    withAccess.status === 401,
-    withAccess,
+    "bearer start: a valid access token starts the same account-bound remote session and gets a ticket",
+    withAccess.status === 201 &&
+      sameKeys(withAccess.keys, [...OLD_START_KEYS, "sessionTicket"].sort()) &&
+      decodedAccess._tag === "Some" &&
+      ticketMatches(
+        {
+          sessionId: decodedAccess.value.sessionId,
+          signalUrl: decodedAccess.value.sessionTicket.signalUrl,
+          ticket: decodedAccess.value.sessionTicket.ticket,
+        },
+        accessKey,
+      ) &&
+      withSession.status === 201 &&
+      decodedSession._tag === "Some" &&
+      decodedAccess.value.sessionId === decodedSession.value.sessionId &&
+      withMissingSession.status === 401,
+    { withAccess, withSession, withMissingSession },
   );
 }
 

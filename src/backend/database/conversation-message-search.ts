@@ -8,6 +8,7 @@ import {
   DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX,
   HOSTED_SITE_EVENT_ITEM_TYPE_PREFIX,
   MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX,
+  PLAN_CONTINUATION_ITEM_TYPE,
   ROUTINE_EVENT_ITEM_TYPE_PREFIX,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   ROUTINE_RUN_EVENT_ITEM_TYPE_PREFIX,
@@ -15,6 +16,7 @@ import {
   SKILL_EVENT_ITEM_TYPE_PREFIX,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber } from "@openbot/contracts/runtime-values";
+import { sourceText } from "@openbot/i18n/source-english";
 import {
   databaseRows,
   decodeConversationMessageJson,
@@ -53,6 +55,8 @@ const INDEXED_OR_PENDING_CANDIDATES = `
   JOIN projection_thread_messages queued_message
     ON queued_message.thread_id = pending.thread_id AND queued_message.message_id = pending.message_id
   WHERE queued_message.status IS NOT 'streaming'`;
+
+const NEXT_STEP_NOTICE = sourceText("status.agent.nextStepContinues", { current: "*", limit: "*" });
 
 const CHANNEL_THREAD_EXCLUSION = "AND message.thread_id NOT IN (SELECT thread_id FROM projection_channel_contexts)";
 export const SIDE_THREAD_EXCLUSION = `${CHANNEL_THREAD_EXCLUSION}
@@ -98,7 +102,12 @@ export function runMessageSearch(
   const liveCheck = options.checkLive
     ? `(message.rowid % ${SEARCH_LIVE_CHECK_EVERY_ROWS} != 0 OR ${SEARCH_LIVE_FUNCTION}(message.rowid)) AND `
     : "";
-  const parameters = [...textParameters, ...(plan.agentId ? [plan.agentId] : []), ...exclusion.parameters];
+  const parameters = [
+    ...textParameters,
+    NEXT_STEP_NOTICE,
+    ...(plan.agentId ? [plan.agentId] : []),
+    ...exclusion.parameters,
+  ];
   const rows = databaseRows(
     db
       .prepare(
@@ -108,6 +117,10 @@ export function runMessageSearch(
              JOIN projection_threads thread ON thread.thread_id = message.thread_id
              WHERE ${liveCheck}${textFilter}
                AND COALESCE(json_extract(message.message_json, '$.delivery.status'), '') NOT IN ('queued', 'cancelled')
+               AND NOT (message.item_type IS '${PLAN_CONTINUATION_ITEM_TYPE}'
+                 AND message.author = 'system' AND message.status = 'completed'
+                 AND json_extract(message.message_json, '$.source') IS 'system'
+                 AND ${storedText} GLOB ?)
                AND COALESCE(message.item_type, '') NOT IN ('commentary', '${ROUTINE_QUIET_ANSWER_ITEM_TYPE}', '${AGENT_WELCOME_ITEM_TYPE}', '${CHANNEL_RESUME_ITEM_TYPE}')
                AND COALESCE(message.item_type, '') NOT LIKE '${SKILL_EVENT_ITEM_TYPE_PREFIX}%' AND COALESCE(message.item_type, '') NOT LIKE '${ROUTINE_EVENT_ITEM_TYPE_PREFIX}%'
                AND COALESCE(message.item_type, '') NOT LIKE '${ROUTINE_RUN_EVENT_ITEM_TYPE_PREFIX}%'

@@ -179,6 +179,10 @@ export const messages = defineMessages("error.backend", {
   "error.backend.agentMemoryLimit": "An agent can have up to {limit} memories.",
   "error.backend.agentMemoryLimitReached":
     "You have {saved} of {limit} memories. To make room, update one memory by memoryId with the combined text of two related memories, then forget the other one, or forget a memory that is no longer true. Then try again.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "You have {saved} of {limit} memories. When this memory is saved, your least recently used memory moves to the archive. search_memories also finds archived memories and restores them.",
+  "error.backend.agentMemoryArchiveFull":
+    "This agent has {limit} memories, and none of them can move to the archive. Delete or archive a memory first.",
   "error.backend.agentMemoryLimitExceeded":
     "You have {saved} memories, and the limit is {limit}. The user set the limit below the number of saved memories. Do not forget memories to make room. Tell the user that this memory was not saved.",
   "error.backend.channelHistoryArriving": "A shared message is still arriving. Resume when it is complete.",

@@ -1317,7 +1317,12 @@ class McpOAuthClientProvider implements OAuthClientProvider {
   appSecretMissing(cause: unknown): boolean {
     const { app } = this.#record();
     if (!app || app.clientSecret !== undefined) return false;
-    if (isMicrosoftSignInApp(this.#options.resource, app, this.#options.microsoftSignIn)) return false;
+    if (
+      this.#options.microsoftSignIn !== undefined &&
+      microsoftScopeForResource(this.#options.resource) !== undefined &&
+      app.clientId === this.#options.microsoftSignIn.clientId
+    )
+      return false;
     return cause instanceof InvalidRequestError;
   }
 
@@ -1686,13 +1691,7 @@ function withMicrosoftSignInApp(storage: McpOAuthStorage, microsoft: MicrosoftSi
     },
     write: (key, record) => {
       const server = mcpOAuthServerUrl(key);
-      const scope = microsoftScopeForResource(server);
-      if (
-        scope &&
-        record.app &&
-        isMicrosoftSignInApp(server, record.app, microsoft) &&
-        (!record.app.scope || record.app.scope === scope)
-      ) {
+      if (record.app && isMicrosoftSignInApp(server, record.app, microsoft)) {
         const { app: _app, ...rest } = record;
         const hasRemaining = Object.values(rest).some((value) => value !== undefined);
         return hasRemaining ? storage.write(key, rest) : storage.clear(key);

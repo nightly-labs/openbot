@@ -17,6 +17,8 @@ export const messages = {
   "memory.inclusion.automatic": "Niech agent zdecyduje",
   "memory.limitAgent":
     "Ten agent osiągnął limit wspomnień ({limit}). Edytuj, scal lub usuń wspomnienie, zanim dodasz kolejne.",
+  "memory.limitAgentArchive":
+    "Ten agent osiągnął limit wspomnień ({limit}). Nowe wspomnienie przenosi do archiwum najrzadziej używane wspomnienie.",
   "memory.limitChannel":
     "Ten kanał osiągnął limit wspomnień ({limit}). Edytuj, scal lub usuń wspomnienie, zanim dodasz kolejne.",
   "memory.loading": "Wczytywanie wspomnień…",
@@ -35,6 +37,14 @@ export const messages = {
   "memory.edit": "Edytuj wspomnienie",
   "memory.editAction": "Edytuj",
   "memory.deleteAction": "Usuń",
+  "memory.archiveAction": "Archiwizuj",
+  "memory.restoreAction": "Przywróć",
+  "memory.archive.row": "Zarchiwizowane",
+  "memory.archive.title": "Zarchiwizowane wspomnienia",
+  "memory.archive.back": "Wróć do zarchiwizowanych wspomnień",
+  "memory.archive.search": "Szukaj zarchiwizowanych wspomnień",
+  "memory.archive.empty": "Brak zarchiwizowanych wspomnień.",
+  "memory.archive.date": "Zarchiwizowano {date}",
   "memory.learned": "Zapamiętane automatycznie",
   "memory.manual": "Dodane ręcznie",
   "memory.unknownDate": "Nieznana data",
@@ -46,6 +56,8 @@ export const messages = {
   "memory.saveFailed": "Nie udało się zapisać wspomnienia.",
   "memory.updateFailed": "Nie udało się zaktualizować wspomnienia.",
   "memory.deleteFailed": "Nie udało się usunąć wspomnienia.",
+  "memory.archiveFailed": "Nie udało się zarchiwizować wspomnienia.",
+  "memory.restoreFailed": "Nie udało się przywrócić wspomnienia.",
   "memory.deleteUndo.title": "Usunięto wspomnienie",
   "memory.deleteUndo.action": "Cofnij",
   "memory.clearFailed": "Nie udało się wyczyścić wspomnień.",

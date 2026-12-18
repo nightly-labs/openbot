@@ -157,19 +157,29 @@ export function waitsForUser(answer: string | undefined): boolean {
 const FUTURE_CHECK_IN =
   /\b(?:i['’]ll|i will)\s+check (?:in|back)(?: with you)? (?=before\b|after\b|later\b|tomorrow\b|tonight\b|closer to\b|at \d|in \d)/gi;
 
-function stoppedBeforeNextStep(answer: string | undefined): boolean {
-  if (asksToContinue(answer)) return true;
+function nextStepTiming(answer: string | undefined): "now" | "unclear" | null {
+  if (asksToContinue(answer)) return "now";
   const text = answer?.trim() ?? "";
-  if (text.length === 0 || text.length > NEXT_STEP_ANSWER_MAX) return false;
+  if (text.length === 0 || text.length > NEXT_STEP_ANSWER_MAX) return null;
   const immediate = text.replace(FUTURE_CHECK_IN, "");
-  if (NAMES_NEXT_STEP.test(immediate.slice(-160))) return true;
+  if (NAMES_NEXT_STEP.test(immediate.slice(-160))) return "now";
   const plain = immediate
     .replace(/[*_`>#]/g, "")
     .trimEnd()
     .replace(NOTHING_FROM_USER, "");
-  return (
-    ANNOUNCES_WORK.test(plain) || STATES_WORK.test(plain) || DOES_WORK_NOW.test(plain) || PT_ANNOUNCES_WORK.test(plain)
-  );
+  const announcement = ANNOUNCES_WORK.exec(plain) ?? PT_ANNOUNCES_WORK.exec(plain);
+  if (announcement) {
+    const action = announcement[0].replace(
+      /\b(?:from\s+now\s+on|a\s+partir\s+de\s+agora|de\s+agora\s+em\s+diante)\b/gi,
+      "",
+    );
+    const futureAfterResult =
+      (announcement.index > 0 || action !== announcement[0]) &&
+      /\b(?:i(?:['’]ll|\s+will)|vou|irei)\b/i.test(action) &&
+      !/\b(?:now|agora|já)(?!\p{L})/iu.test(action);
+    return futureAfterResult ? "unclear" : "now";
+  }
+  return STATES_WORK.test(plain) || DOES_WORK_NOW.test(plain) ? "now" : null;
 }
 
 const PROMISES_WORK =
@@ -399,13 +409,14 @@ export class PlanContinuation {
       });
       return { kind: "check", continuations: count, earlierGaps };
     };
+    const timing = nextStepTiming(input.answer);
     if (
       chained &&
       previous.kind === "finishCheck" &&
       !worked &&
       open.length === 0 &&
       answer.length > 0 &&
-      !stoppedBeforeNextStep(input.answer)
+      timing === null
     )
       return checkAtLimit();
     if (count >= this.#limit) return chained && open.length > 0 ? STOPPED : checkAtLimit();
@@ -413,7 +424,12 @@ export class PlanContinuation {
     if (open.length > 0 && mode !== "only") {
       if (chained && previous.kind !== "nextStep" && previous.kind !== "finishCheck" && !progressed) return STOPPED;
       kind = "plan";
-    } else if (mode !== "only" && input.nextStep !== false && mayRepeat && stoppedBeforeNextStep(input.answer))
+    } else if (
+      mode !== "only" &&
+      input.nextStep !== false &&
+      mayRepeat &&
+      (timing === "now" || (timing === "unclear" && mode === "no"))
+    )
       kind = "nextStep";
     else if (mode !== "no" && mayRepeat) {
       this.#keep(key, {

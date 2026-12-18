@@ -241,9 +241,10 @@ setting `SESSION_START_TICKET` turns it on (`on`). It is not set in the producti
   `decodeRemoteSessionStart`. With no `sessionTicket`, or one that does not decode, they send the
   ticket route as before. An old Worker ignores the key. The browser extension now starts its session
   through `createBootstrap` too.
-- The start route does not accept an access token. `requiresAccountSessionToken` now lists
-  `POST /v2/remote/sessions`, so a client sends the session token at once. Before, a client with an
-  access token got a 401 and sent the start again with the session token.
+- The start route accepts both the session token and a valid access token (resolving the backing
+  session token hash so older clients that send an access token do not get a 401, drop their
+  access token and retry). `requiresAccountSessionToken` still lists `POST /v2/remote/sessions`
+  so newer clients send the session token directly.
 - Signal accepts each ticket one time only (replay check on the ticket `jti`), so a client cannot
   use a ticket again in the same session. A reconnect uses the resume token, or a new ticket.
 

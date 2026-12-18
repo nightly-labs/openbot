@@ -17,6 +17,8 @@ export const messages = {
   "memory.inclusion.automatic": "Ajan karar versin",
   "memory.limitAgent":
     "Bu ajan {limit} bellek sınırına ulaştı. Başka bir bellek eklemeden önce bir belleği düzenleyin, birleştirin veya silin.",
+  "memory.limitAgentArchive":
+    "Bu ajan {limit} bellek sınırına ulaştı. Yeni bir bellek, en az kullanılan belleği arşive taşır.",
   "memory.limitChannel":
     "Bu kanal {limit} bellek sınırına ulaştı. Başka bir bellek eklemeden önce bir belleği düzenleyin, birleştirin veya silin.",
   "memory.loading": "Anılar yükleniyor…",
@@ -35,6 +37,14 @@ export const messages = {
   "memory.edit": "Anıyı düzenle",
   "memory.editAction": "Düzenle",
   "memory.deleteAction": "Sil",
+  "memory.archiveAction": "Arşivle",
+  "memory.restoreAction": "Geri yükle",
+  "memory.archive.row": "Arşivlenenler",
+  "memory.archive.title": "Arşivlenen bellekler",
+  "memory.archive.back": "Arşivlenen belleklere dön",
+  "memory.archive.search": "Arşivlenen belleklerde ara",
+  "memory.archive.empty": "Arşivlenen bellek yok.",
+  "memory.archive.date": "{date} tarihinde arşivlendi",
   "memory.learned": "Kendiliğinden öğrenildi",
   "memory.manual": "Elle eklendi",
   "memory.unknownDate": "Tarih bilinmiyor",
@@ -46,6 +56,8 @@ export const messages = {
   "memory.saveFailed": "Anı kaydedilemedi.",
   "memory.updateFailed": "Anı güncellenemedi.",
   "memory.deleteFailed": "Anı silinemedi.",
+  "memory.archiveFailed": "Bellek arşivlenemedi.",
+  "memory.restoreFailed": "Bellek geri yüklenemedi.",
   "memory.deleteUndo.title": "Bellek silindi",
   "memory.deleteUndo.action": "Geri al",
   "memory.clearFailed": "Anılar temizlenemedi.",

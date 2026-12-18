@@ -25,6 +25,7 @@ import type {
   AgentImportPreview,
   AgentInstructionsFile,
   AgentMemory,
+  AgentMemoryArchiveInput,
   AgentMemorySelectionState,
   AgentMemorySourceSettings,
   AgentModelId,
@@ -49,6 +50,7 @@ import type {
   AnswerWhatsAppRequestInput,
   ApplyAgentImportInput,
   ApplyInstanceTransferInput,
+  ArchivedAgentMemory,
   AskSideQuestionInput,
   AvatarColor,
   AvatarHue,
@@ -746,6 +748,9 @@ export interface MobileWorkspaceContextValue {
     serverId: string,
   ) => Promise<AgentMemorySelectionState>;
   loadAgentMemories: (agentId: string, serverId: string) => Promise<AgentMemory[]>;
+  loadArchivedAgentMemories: (agentId: string, serverId: string) => Promise<ArchivedAgentMemory[]>;
+  archiveAgentMemory: (input: AgentMemoryArchiveInput, serverId: string) => Promise<void>;
+  restoreAgentMemory: (input: AgentMemoryArchiveInput, serverId: string) => Promise<void>;
   loadAgentRoutines: (agentId: string, serverId: string) => Promise<Routine[]>;
   loadOnceAgentRoutines: (agentId: string, serverId: string) => Promise<Routine[]>;
   loadRoutineCalendar: (
@@ -892,6 +897,7 @@ export interface MobileWorkspaceContextValue {
   canAskSideQuestion: (serverId: string) => boolean;
   canBranchThreads: (serverId: string) => boolean;
   canPageThreads: (serverId: string) => boolean;
+  canArchiveAgentMemories: (serverId: string) => boolean;
   canUseWorkflows: (serverId: string) => boolean;
   listWorkflows: (serverId: string) => Promise<WorkflowSummary[]>;
   loadWorkflow: (workflowId: string, serverId: string) => Promise<WorkflowDetail>;
@@ -1066,6 +1072,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canAskSideQuestion"
   | "canBranchThreads"
   | "canPageThreads"
+  | "canArchiveAgentMemories"
   | "canUseWorkflows"
   | "canUseWorkflowGitHub"
   | "canUseWorkflowChats"
