@@ -159,7 +159,18 @@ const answer = (message) => {
       held.delete(params.turnId);
       if (!turn.late) return write(endTurn(params.threadId, params.turnId, "interrupted"));
       setTimeout(() => write(startCommand(params.threadId, params.turnId, "late-job", true)), 300);
-      setTimeout(() => write(endTurn(params.threadId, params.turnId, "interrupted")), 600);
+      setTimeout(() => {
+        const child = "late-child-of-" + params.threadId;
+        const childTurn = "turn-" + process.pid + "-" + (++turns);
+        held.set(childTurn, { threadId: child, late: false });
+        const collab = { type: "collabAgentToolCall", id: "collab-" + params.turnId, tool: "spawnAgent", receiverThreadIds: [child], status: "inProgress" };
+        write(
+          { method: "item/started", params: { ...params, item: collab } },
+          endTurn(params.threadId, params.turnId, "interrupted"),
+          { method: "turn/started", params: { threadId: child, turn: { id: childTurn } } },
+          startCommand(child, childTurn, "late-helper", true),
+        );
+      }, 600);
       return;
     }
     default:
@@ -385,8 +396,8 @@ try {
   await checkCase(
     "stop all",
     allFrom,
-    [editorThread, mixerThread],
-    ["late-job", "mix-child", "mix-job", "render-child", "render-job"],
+    [editorThread, mixerThread, `late-child-of-${mixerThread}`],
+    ["late-helper", "late-job", "mix-child", "mix-job", "render-child", "render-job"],
     ["preview-server", "preview-server"],
   );
 

@@ -114,6 +114,11 @@ interface CommandContinuation {
   deliveries?: SteerInFlight[];
 }
 
+interface SubagentStop {
+  readonly key: string;
+  stopsCommands: boolean;
+}
+
 interface TurnClock {
   threadId: string;
   turnId: string;
@@ -192,10 +197,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly #stopWatches = new Map<string, { timer: ReturnType<typeof setTimeout>; requests: RequestId[] }>();
   readonly #abandonedTurns = new Map<string, { threadId: string; at: number }>();
   readonly #subagentParents = new Map<string, string>();
-  readonly #stoppedParents = new Map<string, string>();
+  readonly #stoppedParents = new Map<string, SubagentStop>();
   readonly #turnCommands = new Map<string, Map<string, string | null>>();
   readonly #commandStops = new Set<string>();
-  readonly #stoppedSubagentTurns = new Map<string, { threadId: string; stop: string }>();
+  readonly #stoppedSubagentTurns = new Map<string, { threadId: string; stop: SubagentStop }>();
   readonly #turnClocks = new Map<string, TurnClock>();
   readonly #continuations = new Map<string, CommandContinuation>();
   readonly #persistentThreads = new Set<string>();
@@ -374,12 +379,14 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   ) {
     if (!this.running) return;
     const key = JSON.stringify([threadId, turnId]);
+    const parentStop = this.#stoppedParents.get(threadId);
+    if (parentStop?.key === key) parentStop.stopsCommands = true;
     if (this.#liveTurns.has(key) || this.#abandonedTurns.has(key)) this.#commandStops.add(key);
     const owned = new Map<string, ReadonlyMap<string, string | null>>();
     const ownCommands = this.#turnCommands.get(key);
     if (ownCommands) owned.set(threadId, new Map(ownCommands));
     for (const [childKey, child] of [...this.#stoppedSubagentTurns]) {
-      if (child.stop !== key) continue;
+      if (child.stop.key !== key) continue;
       this.#stoppedSubagentTurns.delete(childKey);
       if (this.#liveTurns.has(childKey) || this.#abandonedTurns.has(childKey)) this.#commandStops.add(childKey);
       const commands = this.#turnCommands.get(childKey);
@@ -425,6 +432,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     threadId: string,
   ) {
     const rows: { itemId: string; processId: string }[] = [];
+    const seen = new Set<string>();
     let cursor: string | null = null;
     do {
       const page: ReturnType<typeof decodeBackgroundTerminalPage> = yield* this.request(
@@ -434,6 +442,13 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       );
       rows.push(...page.data);
       cursor = page.nextCursor ?? null;
+      if (cursor !== null) {
+        if (seen.has(cursor))
+          return yield* new ProviderClientOperationError({
+            cause: new Error("Codex repeated a terminal list cursor."),
+          });
+        seen.add(cursor);
+      }
     } while (cursor !== null);
     return rows;
   });
@@ -469,10 +484,11 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   #endLateCommands(threadId: string, commands: ReadonlyMap<string, string | null>): void {
     Effect.runFork(
       this.#endCommands(threadId, commands).pipe(
+        Effect.timeout("5 seconds"),
         Effect.catch((failure) =>
           Effect.sync(() =>
             logger.warn("Codex started a command after its turn stopped, and it could not be stopped.", {
-              error: failure.cause,
+              error: failure instanceof ProviderClientOperationError ? failure.cause : failure,
             }),
           ),
         ),
@@ -481,11 +497,12 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   }
 
   #forgetThreadCommands(threadId: string): void {
+    this.#stoppedParents.delete(threadId);
     const prefix = threadKeyPrefix(threadId);
     for (const keys of [this.#turnCommands, this.#commandStops, this.#stoppedSubagentTurns])
       for (const key of [...keys.keys()]) if (key.startsWith(prefix)) keys.delete(key);
     for (const [key, child] of [...this.#stoppedSubagentTurns])
-      if (child.stop.startsWith(prefix)) this.#stoppedSubagentTurns.delete(key);
+      if (child.stop.key.startsWith(prefix)) this.#stoppedSubagentTurns.delete(key);
   }
 
   readonly replaceForNextTurn = Effect.fn("CodexAppServer.replaceForNextTurn")(function* (
@@ -800,7 +817,9 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
           this.#interruptedTurns.add(stop);
           this.#cancelToolRequests(params.threadId, params.turnId);
           this.#watchStop(params.threadId, params.turnId, id, child);
-          this.#stopSubagentsOf(params.threadId, this.#stoppedSubagentTurns.get(stop)?.stop ?? stop);
+          const parent = this.#stoppedSubagentTurns.get(stop)?.stop;
+          if (parent?.stopsCommands) this.#stoppedSubagentTurns.delete(stop);
+          this.#stopSubagentsOf(params.threadId, parent ?? { key: stop, stopsCommands: false });
         }
       } catch (cause) {
         resume(Effect.fail(new ProviderClientOperationError({ cause })));
@@ -1645,12 +1664,12 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     return false;
   }
 
-  #stopSubagentsOf(threadId: string, stop: string): void {
+  #stopSubagentsOf(threadId: string, stop: SubagentStop): void {
     this.#stoppedParents.set(threadId, stop);
     for (const [child, parent] of this.#subagentParents) if (parent === threadId) this.#stopSubagent(child, stop);
   }
 
-  #stopSubagent(threadId: string, stop: string): void {
+  #stopSubagent(threadId: string, stop: SubagentStop): void {
     const prefix = threadKeyPrefix(threadId);
     for (const key of this.#liveTurns) {
       const turnId = key.startsWith(prefix) ? JSON.parse(key)[1] : undefined;
@@ -1659,11 +1678,11 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this.#stopSubagentsOf(threadId, stop);
   }
 
-  #stopSubagentTurn(threadId: string, turnId: string, stop: string): void {
+  #stopSubagentTurn(threadId: string, turnId: string, stop: SubagentStop): void {
     const key = JSON.stringify([threadId, turnId]);
     if (this.#interruptedTurns.has(key)) return;
     this.#stoppedSubagentTurns.set(key, { threadId, stop });
-    if (this.#commandStops.has(stop)) {
+    if (stop.stopsCommands) {
       this.#commandStops.add(key);
       const commands = this.#turnCommands.get(key);
       if (commands) this.#endLateCommands(threadId, new Map(commands));

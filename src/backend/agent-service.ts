@@ -9503,7 +9503,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             logger.warn("The provider did not stop the commands of a stopped turn in time.", { agentId });
         }),
       ),
-      Effect.forkIn(this.#scope),
+      Effect.forkIn(this.#scope, { uninterruptible: false }),
       Effect.asVoid,
     );
   }
