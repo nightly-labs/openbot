@@ -97,6 +97,7 @@ function PlanSelect(props: { provider: UsageSavingsProvider } & PlanControls) {
     <Select<string>
       options={usagePlanIds(props.provider)}
       value={value()}
+      placeholder={text.t("usage.savings.planNone")}
       onChange={(next) => {
         if (next && next !== value()) props.onPlan(props.provider, next);
       }}
@@ -287,7 +288,7 @@ function CollapsedBand(props: { savings: UsageSavings; onOpen: () => void }) {
       onClick={() => props.onOpen()}
     >
       <span class="usage-savings-title">
-        {saved() ? t("usage.savings.title", { count: props.savings.days }) : t("usage.savings.yourPlans")}
+        {saved() ? t("usage.savings.title", { count: props.savings.days }) : t("usage.savings.label")}
       </span>
       <Show when={saved()}>
         <strong class="usage-savings-toggle-amount">
@@ -349,10 +350,7 @@ function ExpandedBand(
       aria-label={t("usage.savings.label")}
     >
       {props.children}
-      <Show
-        when={props.savings.savedUsd > 0}
-        fallback={<p class="usage-savings-title">{t("usage.savings.yourPlans")}</p>}
-      >
+      <Show when={props.savings.savedUsd > 0} fallback={<p class="usage-savings-title">{t("usage.savings.label")}</p>}>
         <SavingsHero
           savings={props.savings}
           plan={

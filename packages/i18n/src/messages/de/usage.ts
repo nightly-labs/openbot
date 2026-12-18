@@ -90,10 +90,10 @@ export const messages = {
     "Die Nutzungsdaten konnten nicht geladen werden. Prüfe die Verbindung und den Datumsbereich.",
   "usage.machine.label": "Maschinenauslastung. CPU: {cpu}, Arbeitsspeicher: {memory}",
   "usage.machine.openStorage": "Speicher öffnen. Datenträger: {percent}, {detail}",
-  "usage.savings.label": "Ersparnis mit deinen Tarifen",
+  "usage.savings.label": "Geschätzte Ersparnis",
   "usage.savings.title": {
-    one: "Mit deinen Tarifen gespart · {count} Tag",
-    other: "Mit deinen Tarifen gespart · {count} Tage",
+    one: "Geschätzte Ersparnis · {count} Tag",
+    other: "Geschätzte Ersparnis · {count} Tage",
   },
   "usage.savings.yearly": "≈ {amount} pro Jahr in diesem Tempo",
   "usage.savings.valuePerDollar": "Wert pro 1 $",
@@ -111,7 +111,8 @@ export const messages = {
   "usage.savings.apiAmount": "API {amount}",
   "usage.savings.planAmount": "Tarif {amount}",
   "usage.savings.apiKey": "API-Schlüssel",
-  "usage.savings.planPrice": "{plan} · {price}/Monat",
+  "usage.savings.planNone": "Tarif auswählen",
+  "usage.savings.planPrice": "{plan} · ≈{price}/Monat",
   "usage.savings.planSelect": "{provider}-Tarif",
   "usage.savings.hide": "Ersparnis ausblenden",
 } as const satisfies PartialTranslation<typeof source>;
