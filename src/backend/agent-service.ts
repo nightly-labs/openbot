@@ -7,6 +7,7 @@ import {
   agentProviderDescriptor,
   agentSteersTurns,
   customAgentIdOfModel,
+  isAgentProvider,
   isKnownAgentProvider,
 } from "@openbot/contracts/agent-providers";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
@@ -249,7 +250,7 @@ import {
   type PromptResponder,
 } from "./agent/attention-registry";
 import type { AvatarImageDecoder } from "./agent/avatar-file";
-import { backgroundModel, withBackgroundEffort } from "./agent/background-model";
+import { backgroundModel, withBackgroundEffort, withUltrafastTextEffort } from "./agent/background-model";
 import { BootRecovery } from "./agent/boot-recovery";
 import type { AgentBrowserProfiles } from "./agent/browser-profile-tool";
 import { BrowserUploads } from "./agent/browser-uploads";
@@ -488,6 +489,7 @@ import { type RoutineDueSource, RoutineTimer } from "./routine-timer";
 import type { SidebarLayoutStore } from "./sidebar-layout-store";
 import { shortenDiagnostic } from "./stderr-diagnostics";
 import { extractJsonObject } from "./structured-output";
+import type { OpenBotTextTarget } from "./ultrafast/ultrafast-types";
 import type { UserBrowsingLog } from "./user-browsing-log";
 import type { VaultItems } from "./vault-items";
 import { type CreditMediaGateway, CreditMediaWorkflows } from "./workflows/credit-media";
@@ -3798,6 +3800,63 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const saved = yield* this.#memoryReview.saveSuggestion(agent.id, null, input.messageId);
     return { saved };
   }).bind(this);
+
+  readonly generateUltrafastText = Effect.fn("AgentService.generateUltrafastText")(
+    function* (this: AgentService, input: { target: OpenBotTextTarget; prompt: string; cancelled?: () => boolean }) {
+      const failed = (message: string) => new ProfileGenerationFailed({ cause: new Error(message) });
+      if (this.#stopping) return yield* failed(sourceText("error.backend.shuttingDown"));
+      if (this.#profileClients.busy()) return yield* failed(sourceText("error.workflow.modelBusy"));
+      const target = input.target;
+      let provider: AgentProvider;
+      let model: AgentModelOption;
+      let accountId: string | undefined;
+      if (target.kind === "agent") {
+        const agentId = target.agentId ?? this.#agentIdForThread(target.threadId);
+        const agent = agentId === null ? undefined : this.listAgents().find((candidate) => candidate.id === agentId);
+        if (!agent) return yield* failed(sourceText("error.agent.gone"));
+        provider = agent.provider;
+        accountId = agent.providerAccountId;
+        yield* this.#providers.ensureProvider(provider);
+        const selected = backgroundModel(agent, this.#agentModels(agent));
+        if (!selected) return yield* failed(sourceText("error.provider.noModel"));
+        model = withUltrafastTextEffort(selected);
+      } else {
+        if (!isAgentProvider(target.provider)) {
+          return yield* failed(`Unknown Browser Ultrafast Text Helper provider: ${target.provider}.`);
+        }
+        const requestedProvider = target.provider;
+        const requestedModel = target.model;
+        provider = requestedProvider;
+        accountId = target.accountId ?? undefined;
+        yield* this.#providers.ensureProvider(provider);
+        const selected = this.#agentModels({ provider, providerAccountId: accountId }).find(
+          (candidate) => candidate.provider === provider && candidate.id === requestedModel,
+        );
+        if (!selected)
+          return yield* failed(
+            `The Browser Ultrafast Text Helper model ${requestedModel} is not available for ${provider}.`,
+          );
+        model = withUltrafastTextEffort(selected, target.reasoningEffort);
+      }
+      if (this.#stopping) return yield* failed(sourceText("error.backend.shuttingDown"));
+      const client = yield* Effect.try(() => this.#providers.createProfileClient(provider, accountId));
+      return yield* this.#profileClients.run(client, (cancelled) =>
+        generateTextWithoutTools(client, model, input.prompt, () => cancelled() || (input.cancelled?.() ?? false)),
+      );
+    },
+    Effect.mapError(
+      (failure) => new AgentLifecycleFailed({ operation: "generate ultrafast text", cause: failure.cause }),
+    ),
+  ).bind(this);
+
+  #agentIdForThread(threadId: string): string | null {
+    const main = this.#store.mainThreadAgentId(threadId);
+    if (main !== null) return main;
+    for (const agent of this.listAgents()) {
+      if (this.#tasks.threadIdsForAgent(agent.id).includes(threadId)) return agent.id;
+    }
+    return null;
+  }
 
   readonly #workflowModel = Effect.fn("AgentService.workflowModel")(function* (
     this: AgentService,

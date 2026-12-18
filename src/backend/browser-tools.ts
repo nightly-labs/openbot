@@ -20,6 +20,7 @@ import {
 } from "./browser-fill-fields";
 import { repairBrowserStep, repairBrowserToolInput } from "./browser-tool-input";
 import { PASSWORD_MANAGER_BRAND_NAMES } from "./password-vault";
+import { isUltrafastEnabled } from "./ultrafast/ultrafast-types";
 
 export const OPENBOT_BROWSER_NAMESPACE = "openbot_browser";
 
@@ -597,21 +598,71 @@ export const BROWSER_TOOL_DEFINITIONS = [
     description: "Close a browser tab.",
     shape: { tabId },
   }),
+  browserTool({
+    name: "run_goal",
+    description:
+      'PRIMARY browser interaction tool when Ultrafast is enabled. Use this FIRST for clicking, typing, selecting, scrolling, filtering, form filling, and multi-page flows inside an existing tab — bundle consecutive steps across page transitions into ONE call with a visible final stop condition. Real UI actions: never use run_goal to submit irreversible actions (purchase, payment, posting, deletion) unless the user approved. Do NOT use run_goal for raw URL navigation (use navigate first), passwords/login/payment secrets, CAPTCHA, SVG/canvas charts, or bulk extraction/reports — read results from finalSnapshot. Writing goals in the page/user language (including Chinese/Cantonese) works well; no need to translate to English. Budget reference: ~0.25-0.45s/action, ~0.2s/scroll, 3-7s per unquoted text field (0ms when quoted); stepsExecuted counts executed actions only (excludes WAIT and terminal DONE; WAIT caps at 8 consecutive / 20 total). Return notes: urlChanged/titleChanged compare start vs end only (check executedActions/sideEffectSummary for intermediate URLs); filter timings by kind ("action"|"wait"|"terminal", since wait/terminal reuse the next action step) and check textSource ("literal"|"helper").',
+    shape: {
+      tabId,
+      goal: z
+        .string()
+        .trim()
+        .min(1)
+        .max(2_000)
+        .describe(
+          'Ordered interaction steps (max 2000 chars, may span multiple pages in the same tab) plus a visible final stop condition (for data lookup, e.g. "stop once the showtimes list appears", then read finalSnapshot/snapshot yourself). ALWAYS wrap exact text to type in double quotes (e.g. enter "Chan Tai Man", "Tokyo"); unquoted text invokes the text helper (+3-7s per field). When multiple controls share a name, specify position and control type (e.g. "the top filter dropdown labeled 类别"), and prefer direct links over sibling "menu" buttons. For delayed/loading content ("Loading..."), explicitly instruct to keep waiting with WAIT until the expected content appears, or the model may return model_blocked early. Do not include raw URL navigation or "report/summarize" instructions.',
+        ),
+      maxSteps: z
+        .number()
+        .int()
+        .min(1)
+        .max(60)
+        .optional()
+        .describe(
+          "Maximum executed browser actions (excludes WAIT and DONE). Defaults to 30, max 60. Raise if >20 actions are expected.",
+        ),
+      timeoutMs: z
+        .number()
+        .int()
+        .min(1_000)
+        .max(120_000)
+        .optional()
+        .describe(
+          "Overall run timeout in milliseconds. Defaults to 45000, max 120000. Raise if >20 actions or multiple unquoted text inputs (3-7s each) are expected.",
+        ),
+      detailLevel: z
+        .enum(["summary", "full"])
+        .optional()
+        .describe(
+          'Response verbosity: "summary" (default: finalSnapshot.visibleText truncated to 3000 chars, up to 15 controls, omits per-step topCandidates; top-level topCandidates appears only on blocked, max 3) or "full" (visibleText up to 6000 chars, up to 30 controls, and per-step topCandidates max 3). Use "full" on long pages when you need more text or controls.',
+        ),
+    },
+  }),
 ] as const;
 
-export const BROWSER_DYNAMIC_TOOLS = [
-  {
-    type: "namespace" as const,
-    name: OPENBOT_BROWSER_NAMESPACE,
-    description: "Operate OpenBot's private, persistent native Electron/CDP browser.",
-    tools: BROWSER_TOOL_DEFINITIONS.map((definition) => ({
-      type: "function" as const,
-      name: definition.name,
-      description: definition.description,
-      inputSchema: advertisedJsonSchema(definition.schema),
-    })),
-  },
-];
+export function isBrowserToolExposed(name: string, env?: NodeJS.ProcessEnv): boolean {
+  return name !== "run_goal" || isUltrafastEnabled(env);
+}
+
+export function browserDynamicTools(env?: NodeJS.ProcessEnv) {
+  return [
+    {
+      type: "namespace" as const,
+      name: OPENBOT_BROWSER_NAMESPACE,
+      description: "Operate OpenBot's private, persistent native Electron/CDP browser.",
+      tools: BROWSER_TOOL_DEFINITIONS.filter((definition) => isBrowserToolExposed(definition.name, env)).map(
+        (definition) => ({
+          type: "function" as const,
+          name: definition.name,
+          description: definition.description,
+          inputSchema: advertisedJsonSchema(definition.schema),
+        }),
+      ),
+    },
+  ];
+}
+
+export const BROWSER_DYNAMIC_TOOLS = browserDynamicTools();
 
 export type BrowserToolCall = ReturnType<(typeof BROWSER_TOOL_DEFINITIONS)[number]["parse"]>;
 export type BrowserToolArguments<Name extends BrowserToolCall["tool"]> = Extract<

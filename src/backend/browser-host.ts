@@ -218,6 +218,24 @@ import { isWebProtocol, websiteMatchesOrigin } from "./password-vault";
 import { allowPinchZoom, blockPinchZoom } from "./pinch-zoom";
 import type { DynamicToolCallParams, DynamicToolResult } from "./protocol";
 import { isRecord } from "./protocol";
+import {
+  createDefaultUltrafastPolicy,
+  type DefaultUltrafastPolicy,
+  OpenBotProviderTextHelper,
+} from "./ultrafast/ultrafast-policy";
+import { runUltrafastLoop } from "./ultrafast/ultrafast-runner";
+import { getUltrafastRuntimeConfig, type UltrafastRuntimeConfig } from "./ultrafast/ultrafast-runtime-config";
+import {
+  type FastActBlockReason,
+  type FastActHandoff,
+  type FastActOpenedTab,
+  type FastActOptions,
+  type FastActResult,
+  type FastActTotals,
+  isUltrafastEnabled,
+  type OpenBotTextGenerator,
+  type UltrafastTextHelper,
+} from "./ultrafast/ultrafast-types";
 import { stepPlace, stepText, type UserBrowsingStep } from "./user-browsing-log";
 import type { VaultCardSecret } from "./vault-items";
 
@@ -691,6 +709,7 @@ export class BrowserHost {
   readonly #runningThreadIds: () => ReadonlySet<string>;
   readonly #webPreferences: ReturnType<typeof browserWebPreferences>;
   readonly #serviceWorkerPreload: string | undefined;
+  #ultrafastTextGenerator: OpenBotTextGenerator | null = null;
 
   constructor(
     window: BrowserWindow,
@@ -3298,6 +3317,7 @@ export class BrowserHost {
         yield* this.close(tabId);
         return textResult({ closed: true });
       }),
+    run_goal: ({ args }, params) => this.runFastAct(params, args),
     submit_secret: rejectTakeoverTool,
     request_takeover: rejectTakeoverTool,
     list_logins: rejectTakeoverTool,
@@ -3801,6 +3821,138 @@ export class BrowserHost {
       Effect.provideService(BrowserToolQueueWait, TOOL_QUEUE_WAIT_MS),
     );
   }).bind(this);
+
+  setUltrafastTextGenerator(generator: OpenBotTextGenerator | null): void {
+    this.#ultrafastTextGenerator = generator;
+  }
+
+  #ultrafastTextHelper(
+    runtimeConfig: UltrafastRuntimeConfig | null,
+    params: DynamicToolCallParams,
+    fallback: UltrafastTextHelper | undefined,
+  ): UltrafastTextHelper | undefined {
+    const source = runtimeConfig?.textSource;
+    if (source === undefined || source === "openai-compatible") return fallback;
+    const generate = this.#ultrafastTextGenerator;
+    if (generate === null) return undefined;
+    if (source === "openbot-provider") {
+      const provider = runtimeConfig?.textProvider;
+      const model = runtimeConfig?.textProviderModel?.trim();
+      if (provider === undefined || model === undefined || model === "") return undefined;
+      return new OpenBotProviderTextHelper({
+        target: {
+          kind: "provider",
+          provider,
+          model,
+          accountId: runtimeConfig?.textProviderAccountId ?? null,
+          reasoningEffort: runtimeConfig?.textProviderReasoningEffort ?? null,
+        },
+        generate,
+      });
+    }
+    return new OpenBotProviderTextHelper({
+      target: { kind: "agent", agentId: params.ownerAgentId ?? null, threadId: params.threadId },
+      generate,
+    });
+  }
+
+  runFastAct(
+    params: DynamicToolCallParams,
+    args: {
+      readonly tabId: string;
+      readonly goal: string;
+      readonly maxSteps?: number;
+      readonly timeoutMs?: number;
+      readonly detailLevel?: "summary" | "full";
+    },
+  ): Effect.Effect<DynamicToolResult, BrowserOperationError> {
+    return Effect.gen({ self: this }, function* () {
+      if (!isUltrafastEnabled()) {
+        return textResult(blockedFastActResult(args, "disabled", "main_agent", "Browser ultrafast mode is disabled."));
+      }
+      yield* browserSync(() => this.#requireToolTab(params, args.tabId));
+      yield* this.#stopElementPicking(args.tabId);
+      return yield* this.#enqueue(args.tabId, (tab) =>
+        Effect.gen({ self: this }, function* () {
+          if (
+            tab.secret !== undefined ||
+            tab.secretDocument === true ||
+            tab.keptSecrets !== undefined ||
+            tab.filledCard === true ||
+            tab.privateSession !== undefined
+          ) {
+            return textResult(
+              blockedFastActResult(
+                args,
+                "private_or_secret_tab",
+                "human_takeover",
+                "The tab holds private or secret content. Use user takeover.",
+              ),
+            );
+          }
+          let policy: DefaultUltrafastPolicy;
+          const runtimeConfig = getUltrafastRuntimeConfig();
+          try {
+            policy = createDefaultUltrafastPolicy(undefined, undefined, runtimeConfig);
+          } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error);
+            const message = redactText(tab.engine.scrubText(reason));
+            return textResult(blockedFastActResult(args, "provider_error", "main_agent", message));
+          }
+          const textHelper = this.#ultrafastTextHelper(runtimeConfig, params, policy.textHelper);
+          const options: FastActOptions = {
+            ...(args.maxSteps !== undefined ? { maxSteps: args.maxSteps } : {}),
+            ...(args.timeoutMs !== undefined ? { timeoutMs: args.timeoutMs } : {}),
+            detailLevel: args.detailLevel ?? "summary",
+          };
+          const existingTabIds = new Set(this.#tabs.keys());
+          const result = yield* tab.engine.withUltrafastCdpLease((cdp) =>
+            runUltrafastLoop(
+              { tabId: tab.id, goal: args.goal, options },
+              {
+                cdp,
+                decisionProvider: policy.decisionProvider,
+                textHelper,
+                scrubText: (value) => redactText(tab.engine.scrubText(value)),
+                checkTabInterrupted: () => {
+                  if (tab.closing === true) return "The browser tab is closing.";
+                  if (tab.secret !== undefined || tab.secretDocument === true)
+                    return "The tab is protected by an authentication session.";
+                  if (this.#takeoverTabIds.has(tab.id)) return "The user took over the browser tab.";
+                  if (this.#heldByUser(tab.id)) return "The user controls the browser tab.";
+                  if (tab.engine.dialog !== undefined) return "A page dialog is open.";
+                  return null;
+                },
+              },
+            ),
+          );
+          const openedTabs: FastActOpenedTab[] = [];
+          for (const [id, candidate] of this.#tabs) {
+            if (existingTabIds.has(id) || candidate.closing === true || candidate.privateSession !== undefined)
+              continue;
+            if (candidate.openerTabId !== tab.id && candidate.ownerThreadId !== params.threadId) continue;
+            const pub = toPublicTab(candidate);
+            openedTabs.push({
+              tabId: pub.id,
+              title: redactText(pub.title),
+              url: redactText(pub.url),
+            });
+          }
+          const enrichedResult: FastActResult =
+            openedTabs.length > 0
+              ? {
+                  ...result,
+                  hadSideEffects: true,
+                  openedTabs,
+                  sideEffectSummary:
+                    `${result.sideEffectSummary ?? ""} Opened ${openedTabs.length} new tab(s): ${openedTabs.map((entry) => `[${entry.tabId}] ${entry.title} (${entry.url})`).join(", ")}.`.trim(),
+                }
+              : result;
+          return textResult(enrichedResult);
+        }),
+      );
+    });
+  }
 
   readonly destroy = Effect.fn("BrowserHost.destroy")(function* (this: BrowserHost) {
     if (this.#destroying) return yield* Deferred.await(this.#destroying);
@@ -5713,6 +5865,36 @@ function textResult(value: unknown): DynamicToolResult {
   return {
     success: true,
     contentItems: [{ type: "inputText", text: JSON.stringify(value) }],
+  };
+}
+
+const EMPTY_FAST_ACT_TOTALS: FastActTotals = {
+  domReadMs: 0,
+  decisionMs: 0,
+  textHelperMs: 0,
+  cdpExecuteMs: 0,
+  waitMs: 0,
+  decisionCalls: 0,
+  textHelperCalls: 0,
+};
+
+function blockedFastActResult(
+  args: { readonly tabId: string; readonly goal: string },
+  blockReason: FastActBlockReason,
+  handoff: FastActHandoff,
+  message: string,
+): FastActResult {
+  return {
+    status: "blocked",
+    tabId: args.tabId,
+    goal: args.goal,
+    stepsExecuted: 0,
+    totalMs: 0,
+    blockReason,
+    handoff,
+    message,
+    timings: [],
+    totals: EMPTY_FAST_ACT_TOTALS,
   };
 }
 
