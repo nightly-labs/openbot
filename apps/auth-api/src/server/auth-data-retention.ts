@@ -123,6 +123,10 @@ class AuthRetentionBillingDatabase extends Context.Service<AuthRetentionBillingD
   "@openbot/auth-api/AuthRetentionBillingDatabase",
 ) {}
 
+class AuthRetentionHostDatabase extends Context.Service<AuthRetentionHostDatabase, D1Database>()(
+  "@openbot/auth-api/AuthRetentionHostDatabase",
+) {}
+
 class AuthRetentionError extends Schema.TaggedError<AuthRetentionError>()("AuthRetentionError", {
   message: Schema.String,
 }) {}
@@ -150,22 +154,37 @@ function directoryDeletes(database: D1Database, operation: AuthRetentionOperatio
 
 const pruneSessionChunk = Effect.fn("AuthRetention.pruneSessionChunk")(function* (
   database: D1Database,
+  hosts: D1Database,
   operation: AuthRetentionOperation,
   sessionUsers: Set<string> | null,
 ) {
   const statements = directoryDeletes(database, operation);
+  const cascadeHostLinks = operation.table === "auth_sessions" && hosts !== database;
   const results = yield* Effect.tryPromise({
     try: () =>
-      database.batch<{ user_id: string }>([
+      database.batch<{ id?: string; user_id: string }>([
         ...statements,
         database
-          .prepare(`${authRetentionDelete(operation)} RETURNING user_id`)
+          .prepare(`${authRetentionDelete(operation)} RETURNING ${cascadeHostLinks ? "id, user_id" : "user_id"}`)
           .bind(...operation.parameters, AUTH_RETENTION_CHUNK),
       ]),
     catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
   });
   const removed = results[statements.length];
   if (sessionUsers && removed) for (const row of removed.results) sessionUsers.add(row.user_id);
+  if (cascadeHostLinks && removed && removed.results.length > 0) {
+    const ids = removed.results.flatMap((row) => (row.id ? [row.id] : []));
+    if (ids.length > 0) {
+      yield* Effect.tryPromise({
+        try: () =>
+          hosts
+            .prepare("DELETE FROM mobile_connect_links WHERE desktop_session_id IN (SELECT value FROM json_each(?))")
+            .bind(JSON.stringify(ids))
+            .run(),
+        catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
+      });
+    }
+  }
   return removed?.results.length ?? 0;
 });
 
@@ -181,16 +200,21 @@ const pruneOperation = Effect.fn("AuthRetention.pruneOperation")(function* (
   operation: AuthRetentionOperation,
   sessionUsers: Set<string> | null,
 ) {
-  const database = operation.billing ? yield* AuthRetentionBillingDatabase : yield* AuthRetentionDatabase;
   const sessionRows = SESSION_USER_TABLES.has(operation.table);
   const hostRows = HOST_TABLES.has(operation.table);
+  const hosts = yield* AuthRetentionHostDatabase;
+  const database = operation.billing
+    ? yield* AuthRetentionBillingDatabase
+    : hostRows
+      ? hosts
+      : yield* AuthRetentionDatabase;
   const statement = database.prepare(
     hostRows ? `${authRetentionDelete(operation)} RETURNING 1` : authRetentionDelete(operation),
   );
   let deleted = 0;
   for (let chunk = 0; chunk < AUTH_RETENTION_CHUNKS_PER_OPERATION; chunk += 1) {
     const changes = sessionRows
-      ? yield* pruneSessionChunk(database, operation, sessionUsers)
+      ? yield* pruneSessionChunk(database, hosts, operation, sessionUsers)
       : yield* pruneChunk(statement.bind(...operation.parameters, AUTH_RETENTION_CHUNK), hostRows);
     deleted += changes;
     if (changes < AUTH_RETENTION_CHUNK) break;
@@ -228,12 +252,14 @@ export function pruneExpiredAuthData(
   now: number,
   sessionUsersPruned: SessionUsersPruned | null = null,
   billing: D1Database = database,
+  hosts: D1Database = database,
 ) {
   return prune(now, sessionUsersPruned).pipe(
     Effect.provide(
       Layer.mergeAll(
         Layer.succeed(AuthRetentionDatabase)(database),
         Layer.succeed(AuthRetentionBillingDatabase)(billing),
+        Layer.succeed(AuthRetentionHostDatabase)(hosts),
       ),
     ),
   );
@@ -274,6 +300,7 @@ export function pruneExpiredRemoteSessions(database: D1Database, now: number) {
       Layer.mergeAll(
         Layer.succeed(AuthRetentionDatabase)(database),
         Layer.succeed(AuthRetentionBillingDatabase)(database),
+        Layer.succeed(AuthRetentionHostDatabase)(database),
       ),
     ),
   );
@@ -294,6 +321,7 @@ export function pruneDeliveredHostAuthEvents(hostDatabase: D1Database, now: numb
       Layer.mergeAll(
         Layer.succeed(AuthRetentionDatabase)(hostDatabase),
         Layer.succeed(AuthRetentionBillingDatabase)(hostDatabase),
+        Layer.succeed(AuthRetentionHostDatabase)(hostDatabase),
       ),
     ),
   );

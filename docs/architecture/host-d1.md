@@ -50,8 +50,19 @@ Their shape is the shape on the main D1 after migration `0106`, with every `ALTE
 - The 3 cascade triggers of the next section. They are in `0002` because they read
   `host_d1_state`.
 
-The write fences (`BEFORE INSERT`, `UPDATE` and `DELETE` triggers that `apps_d1_*` has) are not in
-this step. The dual write step adds them.
+`apps/auth-api/migrations/0115_host_d1_fence.sql` and
+`apps/auth-api/migrations-hosts/0007_host_d1_fence.sql` add the write fences (`BEFORE INSERT`,
+`UPDATE` and `DELETE`, aborting with `host_d1_moved` when `closed = 1 AND bypass = 0`) on all 23
+host tables in both databases, plus the `AFTER INSERT`, `UPDATE` and `DELETE` reverse-change
+triggers (`host_d1_reverse_changes` when `reverse = 1 AND bypass = 0`) on `openbot-hosts`.
+`0115_host_d1_fence.sql` also guards `auth_session_revokes_remote_sessions` with
+`(SELECT closed = 0 FROM host_d1_capture WHERE id = 1)` so revoking an `auth_sessions` row after
+cutover does not hit the `remote_sessions` fence, and guards
+`host_d1_mobile_connect_links_fence_delete` with
+`EXISTS (SELECT 1 FROM auth_sessions WHERE id = OLD.desktop_session_id)` so `ON DELETE CASCADE`
+from hourly `auth_sessions` retention still cleans up old main rows while direct deletes stay
+fenced. `bun run test:host-d1-fence` verifies the fences, retention cascade, reverse triggers and a
+full `tickD1Split` cutover and rollback cycle.
 
 ## No foreign keys
 
@@ -1203,13 +1214,12 @@ These sites read the gate:
   functions that this step does not move still write `remote_auth_events`, and old rows from before
   the switch stay there. The host prune adds its count to `remoteAuthEvents` of the retention log.
   A host prune failure writes a warning and does not stop the main retention result.
-- The five-minute cron runs `pruneExpiredRemoteSessions` on it, after the main prune of
-  `remote_sessions`. The retention run at minute 35 does the same after `pruneExpiredAuthData`, and
-  adds the host count to `remoteSessions` of the retention log. The host prune uses the same
-  statements as the main prune: a `DELETE` of the rows that the `expires_at` or `ended_at` index
-  finds, with `LIMIT` and a bounded number of chunks, on the `HOST_DB` primary. The main prune still
-  runs, because old main rows from before the switch stay there. A host prune failure writes a
-  warning and does not stop the main result.
+- The five-minute cron runs `pruneExpiredRemoteSessions` on `hostD1Rows(bindings)`. The retention
+  cron at minute 35 passes `hostD1Rows(bindings)` as the `hosts` database of `pruneExpiredAuthData`,
+  so `remote_sessions`, `remote_invites` and `mobile_connect_links` prune on `HOST_DB` when the
+  write gate is on (and `pruneSessionChunk` cascades pruned `auth_sessions` IDs to
+  `mobile_connect_links` on `HOST_DB` so no orphaned links remain). With the gate off,
+  `hostD1Rows(bindings)` is `bindings.DB`, so every statement stays unchanged.
 - The Signal cron passes it as the host outbox to `deliverDueRemoteAuthEvents`. Each request flush
   (`request-auth.ts`: the auth service, the company sign-in, hosted billing, `SlackAppService` and
   `DiscordAppService`) passes it as the host outbox to `deliverPendingRemoteAuthEvents`.

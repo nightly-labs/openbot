@@ -312,13 +312,14 @@ export function createWorkerHandler(
           Effect.catch(() => Effect.sync(() => console.warn("Sign-in D1 retention failed."))),
         );
         if (isAuthRetentionRun(now)) {
+          const hostTruth = hostD1WriteTruth(bindings);
           const result = yield* prune(
             bindings.DB,
             now,
             sessionTruthPruneUsers(bindings) ? (userIds) => syncSessionTruthUsers(bindings, userIds) : null,
             billingD1(bindings),
+            hostD1Rows(bindings),
           );
-          const hostTruth = hostD1WriteTruth(bindings);
           if (hostTruth) {
             result.remoteAuthEvents += yield* pruneDeliveredHostAuthEvents(hostTruth, now).pipe(
               Effect.catch(() =>
@@ -328,15 +329,12 @@ export function createWorkerHandler(
                 }),
               ),
             );
-            result.remoteSessions += yield* pruneHostRemoteSessions(hostTruth, now);
           }
           return result;
         }
-        yield* pruneExpiredRemoteSessions(bindings.DB, now).pipe(
+        yield* pruneExpiredRemoteSessions(hostD1Rows(bindings), now).pipe(
           Effect.catch(() => Effect.sync(() => console.warn("Remote session retention failed."))),
         );
-        const hostTruth = hostD1WriteTruth(bindings);
-        if (hostTruth) yield* pruneHostRemoteSessions(hostTruth, now);
         return null;
       });
       const [retention, sites] = await runApiEffect(
@@ -486,17 +484,6 @@ function tickAnalytics(bindings: AnalyticsBindings) {
   });
   const analytics = withAccountLiveCredits(tracked, bindings, schedule);
   return { analytics, flush: Effect.suspend(() => Effect.all(sends, { concurrency: "unbounded", discard: true })) };
-}
-
-function pruneHostRemoteSessions(hostTruth: D1Database, now: number) {
-  return pruneExpiredRemoteSessions(hostTruth, now).pipe(
-    Effect.catch(() =>
-      Effect.sync(() => {
-        console.warn("Host remote session retention failed.");
-        return 0;
-      }),
-    ),
-  );
 }
 
 const tickCreditHolds = Effect.fn("CreditHolds.tick")(function* (
