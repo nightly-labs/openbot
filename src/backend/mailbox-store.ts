@@ -746,12 +746,16 @@ export class MailboxStore {
     );
   }
 
-  pendingMessagingReturns(linkId: string, platformMessageId: string | null): MessagingReturnRequest[] {
+  pendingMessagingReturns(
+    linkId: string,
+    platformMessageId: string | null,
+    onlyThisMessage: boolean,
+  ): MessagingReturnRequest[] {
     const messages = this.#messagesById();
     const returnOf = (delivery: StoredDelivery) => messages.get(delivery.messageId)?.messagingReturn;
     const onLink = this.#openDeliveries().filter((delivery) => returnOf(delivery)?.linkId === linkId);
     const forMessage = onLink.filter((delivery) => returnOf(delivery)?.platformMessageId === platformMessageId);
-    const linked = forMessage.length > 0 ? forMessage : onLink;
+    const linked = forMessage.length > 0 || onlyThisMessage ? forMessage : onLink;
     const linkedIds = new Set(linked.map((delivery) => delivery.id));
     const requests = new Map<string, MessagingReturnRequest>();
     for (const delivery of linked) {
