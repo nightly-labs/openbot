@@ -2449,6 +2449,8 @@ the tiers used the same lookup key. The license terms allow 3 devices for each u
   Before opening the reminder, they use `POST /v1/me/license/reminder`. The account ID in the
   request must match the session. One conditional update of `users.license_reminder_claimed`
   lets only the first client show the reminder. If the request fails, the reminder stays closed.
+  If user activity delays the reminder, the client checks license coverage again after the
+  pause. It keeps the original claim.
   A client with the old local `shown` flag makes the same request without opening the reminder.
   The local `claimed` flag then prevents further requests. Account deletion clears the account flag.
 - The other routes are `GET /v1/me/license`, and `POST /v1/me/license/checkout`, `/users`, `/plan` and `/renewal`. The

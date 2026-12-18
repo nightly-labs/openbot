@@ -49,6 +49,7 @@ export function LicenseReminder(props: ReminderProps) {
       const { signal } = controller;
       let timer: number | undefined;
       let readyAt = Date.now() + OPEN_DELAY_MS;
+      let claimed = false;
       const stop = () => {
         controller.abort();
         window.clearTimeout(timer);
@@ -56,35 +57,34 @@ export function LicenseReminder(props: ReminderProps) {
       const activity = () => {
         readyAt = Math.max(readyAt, Date.now() + QUIET_MS);
       };
-      function waitForPause(resume: () => void) {
+      function waitForPause() {
         if (signal.aborted) return true;
         if (!document.hasFocus() || document.hidden || dialogOpen()) activity();
         const delay = readyAt - Date.now();
         if (delay <= 0) return false;
-        timer = window.setTimeout(resume, delay);
+        timer = window.setTimeout(check, delay);
         return true;
       }
       function check() {
-        if (waitForPause(check)) return;
-        if (!licenseReminderDue(id, email)) return stop();
+        if (waitForPause()) return;
+        if (!claimed && !licenseReminderDue(id, email)) return stop();
         void license
           .getState()
           .then(async (state) => {
-            if (waitForPause(check)) return;
+            if (waitForPause()) return;
             if (
               !state.available ||
               state.coveredBy.length ||
-              (state.license && isOpenBillingStatus(state.license.status)) ||
-              !licenseReminderDue(id, email)
+              (state.license && isOpenBillingStatus(state.license.status))
             )
               return stop();
-            if (!(await claimLicenseReminder(id, license))) return stop();
-            function show() {
-              if (waitForPause(show)) return;
-              stop();
-              setOffer(state);
+            if (!claimed) {
+              if (!licenseReminderDue(id, email) || !(await claimLicenseReminder(id, license))) return stop();
+              claimed = true;
+              if (waitForPause()) return;
             }
-            show();
+            stop();
+            setOffer(state);
           })
           .catch(stop);
       }

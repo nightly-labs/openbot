@@ -94,7 +94,8 @@ try {
     const port = stack?.ports.find((item) => item.name === "api")?.port;
     assert.ok(port, "Start a local account service for the dev app.");
     const api = `http://localhost:${port}`;
-    const url = `${api}/api/browser/v1/me/license/reminder`;
+    const licenseUrl = `${api}/api/browser/v1/me/license`;
+    const url = `${licenseUrl}/reminder`;
     const browser = await chromium.launch({ channel: "chrome" });
     try {
       const web = await browser.newPage({ locale: "en-US" });
@@ -144,6 +145,35 @@ try {
       await reminderOn(winner).getByRole("button", { name: "Not now" }).click();
       await reminderOn(winner).waitFor({ state: "hidden" });
       checks.push("Only one of the desktop and web sessions shows the reminder for the same account.");
+
+      let claims = 0;
+      await web.route(url, async (route) => {
+        claims++;
+        await web.keyboard.press("Shift");
+        await route.continue();
+      });
+      for (const covered of [true, false]) {
+        devAccountFlag(accountId, 0);
+        await visitWithHistory(web);
+        await web.clock.fastForward(245000);
+        await waitForClaim(web);
+        assert.equal(await reminderOn(web).isVisible(), false);
+        if (covered) {
+          const coveredBy = [{ ownerName: null, ownerEmail: "owner@example.com" }];
+          const json = { available: true, currency: null, used: 0, users: [], license: null, coveredBy };
+          await web.route(licenseUrl, (route) => route.fulfill({ json }), { times: 1 });
+        }
+        const [refresh] = await Promise.all([web.waitForResponse(licenseUrl), web.clock.fastForward(16000)]);
+        await refresh.finished();
+        if (covered) {
+          await web.clock.fastForward(1000);
+          assert.equal(await reminderOn(web).isVisible(), false);
+        } else {
+          await reminderOn(web).waitFor();
+        }
+      }
+      assert.equal(claims, 2);
+      checks.push("After a pause, the app checks coverage again and uses the original claim.");
     } finally {
       await browser.close();
     }
