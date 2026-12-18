@@ -35,7 +35,7 @@ function ThreadRowItem(props: {
   children: JSX.Element;
 }) {
   const { t } = useText();
-  const busy = () => threadBusy(props.thread.status);
+  const busy = () => threadBusy(props.thread);
   let menuOpen = false;
   const menuChange = (open: boolean) => {
     menuOpen = open;

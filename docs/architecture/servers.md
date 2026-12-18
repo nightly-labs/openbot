@@ -2445,7 +2445,15 @@ the tiers used the same lookup key. The license terms allow 3 devices for each u
   The billing webhook gives a subscription with the license lookup key to `LicenseService.sync` and
   writes nothing to `billing_subscriptions`. A Worker before the license sees an unknown plan and
   skips the event, so an old Worker keeps working.
-- Routes: `GET /v1/me/license`, and `POST /v1/me/license/checkout`, `/users`, `/plan` and `/renewal`. The
+- The desktop and web clients check the message count and the 14-day wait on the device.
+  Before opening the reminder, they use `POST /v1/me/license/reminder`. The account ID in the
+  request must match the session. One conditional update of `users.license_reminder_claimed`
+  lets only the first client show the reminder. If the request fails, the reminder stays closed.
+  If user activity delays the reminder, the client checks license coverage again after the
+  pause. It keeps the original claim.
+  A client with the old local `shown` flag makes the same request without opening the reminder.
+  The local `claimed` flag then prevents further requests. Account deletion clears the account flag.
+- The other routes are `GET /v1/me/license`, and `POST /v1/me/license/checkout`, `/users`, `/plan` and `/renewal`. The
   state is `available: false` only when the Worker has no billing, and the app then shows nothing.
   When Stripe has no active license price (it is archived to pause sales), checkout returns 503
   `license_unavailable`, and the app shows a toast with the sales address. An app on a Worker

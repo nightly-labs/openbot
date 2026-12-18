@@ -171,6 +171,7 @@ export function CompactionRow({ message }: { message: CompactionMarker }) {
 }
 
 const NOTICE_ICONS = {
+  "meet-work": MessageCircle,
   "model-switch": ArrowLeftRight,
   "channel-change": Hash,
   "vault-change": KeyRound,
@@ -217,6 +218,12 @@ function InfoNoticeRow({ message }: { message: NoticeRow }) {
   const { muted: color } = useActivityColors();
   const action = noticeAction(message, useContext(ChatEventActionsContext));
   const text = sourceText(message.text);
+  if (message.notice === "meet-work")
+    return (
+      <Typography.Paragraph type="body-sm" selectable className="px-1 py-1 text-text-secondary">
+        {text}
+      </Typography.Paragraph>
+    );
   const Icon = NOTICE_ICONS[message.notice];
   const content = (
     <>

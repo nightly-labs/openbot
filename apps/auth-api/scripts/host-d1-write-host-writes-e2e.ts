@@ -553,8 +553,11 @@ async function registerWebhookRouteWritesHost() {
     routes,
   });
   check(
-    "registerWebhookRoute: a repeated route is found on the HOST_DB primary, so the host gets its route and no limit error",
-    again.result.ok && again.result.value.routeId === ROUTE_ID && again.mainHostWrites.length === 0,
+    "registerWebhookRoute: a repeated route is found on the HOST_DB primary with no write, so the host gets its route and no limit error",
+    again.result.ok &&
+      again.result.value.routeId === ROUTE_ID &&
+      again.mainHostWrites.length === 0 &&
+      again.hostWrites.length === 0,
     evidence(again),
   );
 }

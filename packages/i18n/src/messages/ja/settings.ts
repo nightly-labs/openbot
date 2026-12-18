@@ -168,6 +168,9 @@ export const messages = {
   "settings.showAgentSteps.title": "エージェントのステップを表示",
   "settings.showAgentSteps.description":
     "このデバイスとこのブラウザーで、各ターンの思考、ツールのステップ、メモリーの変更を既定で開きます。",
+  "settings.showAcpNotes.title": "ACP エージェントのメモを表示",
+  "settings.showAcpNotes.description":
+    "このデバイスとこのブラウザーで、Gemini、Grok などの ACP エージェントがステップの間に書くメモをチャットメッセージとして表示します。メモにはエージェントの思考が含まれることがあります。",
   "settings.compactMessageActions.title": "コンパクトなメッセージ操作",
   "settings.compactMessageActions.description":
     "メッセージの横にリアクション、返信、その他を表示し、メッセージの間に時刻を表示します。オフにすると、すべての操作と時刻が各メッセージの下に表示されます。",
@@ -924,13 +927,26 @@ export const messages = {
   "settings.tab.keyboard.description": "このデバイスのキーボードショートカットを変更します。",
   "settings.shortcuts.section": "ショートカット",
   "settings.shortcuts.fixed.section": "固定ショートカット",
+  "settings.shortcuts.command.readSelection": "選択したテキストを読み上げる",
+  "settings.shortcuts.readSelection.description":
+    "アプリでテキストを選択し、スピーカーのアイコンをクリックします。ショートカットでも読み上げを開始または停止できます。必要に応じて、OpenBot が Supertonic 3（145 MB）をダウンロードします。",
+  "settings.shortcuts.readSelection.permission":
+    "「システム設定」>「プライバシーとセキュリティ」>「アクセシビリティ」で OpenBot を許可してください。",
+  "settings.shortcuts.readSelection.empty":
+    "選択範囲へのアクセスを許可するアプリでテキストを選択し、もう一度お試しください。",
+  "settings.shortcuts.readSelection.tooLong": "一度に選択できるのは 100,000 文字までです。",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic はこの言語の読み上げに対応していません。",
+  "settings.shortcuts.readSelection.failed": "選択したテキストを読み上げられませんでした。",
   "settings.shortcuts.command.newThread": "新しいスレッド",
   "settings.shortcuts.command.previousThread": "前のスレッド",
   "settings.shortcuts.command.nextThread": "次のスレッド",
+  "settings.shortcuts.command.previousAgent": "前のエージェント",
+  "settings.shortcuts.command.nextAgent": "次のエージェント",
   "settings.shortcuts.command.newAgent": "新しいエージェント",
   "settings.shortcuts.command.globalSearch": "すべてを検索",
   "settings.shortcuts.command.searchChat": "チャット内を検索",
   "settings.shortcuts.command.focusComposer": "メッセージ欄にフォーカス",
+  "settings.shortcuts.command.toggleDictation": "音声入力を開始・停止",
   "settings.shortcuts.command.back": "戻る",
   "settings.shortcuts.command.forward": "進む",
   "settings.shortcuts.command.toggleSidebar": "サイドバーの表示/非表示",

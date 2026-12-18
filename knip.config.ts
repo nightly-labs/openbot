@@ -16,6 +16,7 @@ const config: KnipConfig = {
     "apps/auth-api/src/lib/plugin-catalog.generated.ts": ["exports", "types"],
   },
   ignoreBinaries: [
+    "agy",
     "java",
     "xterm",
     "ssh-keygen",
@@ -42,6 +43,7 @@ const config: KnipConfig = {
     "dbus-run-session",
     "dbus-daemon",
     "xcode-select",
+    "xcrun",
     "sips",
     "iconutil",
     "swiftc",
@@ -63,6 +65,7 @@ const config: KnipConfig = {
         "apps/web/vite.config.ts",
         "scripts/**/*.ts",
         "tools/**/*.ts",
+        "src/renderer/stories/agent-template-card-e2e-page.ts",
         "src/renderer/stories/prototype-support.tsx",
       ],
       project: ["apps/web/*.{ts,tsx}", "src/**/*.{ts,tsx,css}", "scripts/**/*.ts", "tools/**/*.ts"],

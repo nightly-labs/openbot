@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "@openbot/ui/chart";
-import { createMemo, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { useText } from "../../text";
 import { UsageProviderMark } from "./UsageProviderMark";
 import {
@@ -35,13 +35,51 @@ function chartDay(value: string): Date | null {
   return Number.isNaN(day.getTime()) ? null : day;
 }
 
-export function UsageChart(props: {
+interface UsageChartProps {
   result: HostAnalytics;
   metric: UsageMetric;
   bucket: UsageBucket;
   label: string;
   seriesColor: (provider: string) => string;
-}) {
+}
+
+export function UsageChart(props: UsageChartProps) {
+  const [shown, setShown] = createSignal<UsageChartProps>();
+  createEffect(
+    (): UsageChartProps => ({
+      result: props.result,
+      metric: props.metric,
+      bucket: props.bucket,
+      label: props.label,
+      seriesColor: props.seriesColor,
+    }),
+    (next) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const frame = requestAnimationFrame(() => {
+        timer = setTimeout(() => setShown(next));
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+        clearTimeout(timer);
+      };
+    },
+  );
+  return (
+    <Show when={shown()} fallback={<div class="ui-chart" aria-hidden="true" />}>
+      {(current) => (
+        <UsageChartView
+          result={current().result}
+          metric={current().metric}
+          bucket={current().bucket}
+          label={current().label}
+          seriesColor={current().seriesColor}
+        />
+      )}
+    </Show>
+  );
+}
+
+function UsageChartView(props: UsageChartProps) {
   const text = useText();
   const { t, format } = text;
   const chart = createMemo(() => {

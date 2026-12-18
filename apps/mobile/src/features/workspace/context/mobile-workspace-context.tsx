@@ -31,6 +31,7 @@ import { AGENT_HOST_SETTINGS_CAPABILITY } from "@openbot/contracts/team-protocol
 import { AGENT_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-import-v1";
 import { AGENT_INSTALL_CAPABILITY } from "@openbot/contracts/team-protocol/agent-install-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
+import { AGENT_MEET_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/agent-meet-model-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import { AGENT_MEMORY_SOURCE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_NEW_CHAT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-new-chat-v1";
@@ -64,6 +65,8 @@ import { CHANNEL_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/cha
 import { CONNECTORS_CAPABILITY } from "@openbot/contracts/team-protocol/connectors-v1";
 import {
   AGENT_HIDDEN_WORK_CAPABILITY,
+  AGENT_MEET_CAPABILITY,
+  AGENT_MEET_RECOVERY_CAPABILITY,
   AGENT_WELCOME_CAPABILITY,
   MCP_MEMBER_ACCESS_CAPABILITY,
   readTeamHostCompatibility,
@@ -100,6 +103,7 @@ import { MCP_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/mcp-acce
 import { MEDIA_APPROVAL_CHOICE_CAPABILITY } from "@openbot/contracts/team-protocol/media-approval-choice-v1";
 import { MEDIA_APPROVAL_CREDITS_CAPABILITY } from "@openbot/contracts/team-protocol/media-approval-credits-v1";
 import { MEMORY_REVIEW_CAPABILITY } from "@openbot/contracts/team-protocol/memory-review-v1";
+import { NOTIFICATION_RULES_CAPABILITY } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
 import { OPENBOT_MCP_CAPABILITY } from "@openbot/contracts/team-protocol/openbot-mcp-v1";
 import { OUTLOOK_MCP_CAPABILITY } from "@openbot/contracts/team-protocol/outlook-mcp-v1";
@@ -175,6 +179,7 @@ import { verifyEd25519Base64Url } from "@openbot/team-client/ed25519";
 import { feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { createFocusUsePing } from "@openbot/team-client/focus-use";
 import { createHostedServerWake, WAKE_RECONNECT_DELAY_MS } from "@openbot/team-client/hosted-server-wake";
+import { meetActionSupported, meetCommand } from "@openbot/team-client/meet-transcript";
 import type {
   RemoteDownloadWatch,
   RemoteFileUpload,
@@ -1085,6 +1090,10 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     (serverId: string) => hasCapability(serverCapabilities.current, serverId, PUSH_NOTIFICATION_THREADS_CAPABILITY),
     [],
   );
+  const supportsNotificationRules = useCallback(
+    (serverId: string) => hasCapability(serverCapabilities.current, serverId, NOTIFICATION_RULES_CAPABILITY),
+    [],
+  );
   const applyPushPreviews = useCallback(
     (previews: readonly PushNotificationPreview[]) => {
       for (const preview of previews) {
@@ -1101,6 +1110,7 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
     post: postLiveActivityAction,
     supportsPush: supportsPushNotifications,
     supportsThreads: supportsThreadNotifications,
+    supportsRules: supportsNotificationRules,
     onPushPreviews: applyPushPreviews,
   });
   const teamApi = useCallback(
@@ -3220,6 +3230,12 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
           attachmentDraftIds.length === 0 &&
           replyToMessageId === null &&
           hasCapability(serverCapabilities.current, serverId, SPOKEN_MESSAGE_CAPABILITY);
+        if (
+          hasCapability(serverCapabilities.current, serverId, AGENT_MEET_CAPABILITY) &&
+          meetCommand({ text, replyToMessageId, attachmentDraftIds }) &&
+          !meetActionSupported(text, (capability) => hasCapability(serverCapabilities.current, serverId, capability))
+        )
+          throw new Error(sourceText("status.agent.meetDisabled"));
         const receipt = await request(
           "POST",
           spokenRoute ? SPOKEN_MESSAGE_ROUTES.send : TEAM_API_ROUTES.agent.messages(agentId),
@@ -3528,6 +3544,9 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
             server && online(server) && hasCapability(capabilities, serverId, MEDIA_APPROVAL_CHOICE_CAPABILITY),
           );
         },
+        canControlMeet: (serverId) => administers(serverId, AGENT_MEET_CAPABILITY),
+        canRetryMeet: (serverId) => administers(serverId, AGENT_MEET_RECOVERY_CAPABILITY),
+        canManageMeetModel: (serverId) => administers(serverId, AGENT_MEET_MODEL_CAPABILITY),
         canRetryTurn: (serverId) => {
           const server = servers.find((candidate) => candidate.id === serverId);
           return Boolean(

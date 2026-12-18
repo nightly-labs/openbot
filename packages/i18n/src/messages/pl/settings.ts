@@ -168,6 +168,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Pokazuj kroki agenta",
   "settings.showAgentSteps.description":
     "Domyślnie otwiera myślenie, kroki narzędzi i zmiany wspomnień z każdej tury na tym urządzeniu i w tej przeglądarce.",
+  "settings.showAcpNotes.title": "Pokazuj notatki agentów ACP",
+  "settings.showAcpNotes.description":
+    "Pokazuje jako wiadomości czatu notatki, które Gemini, Grok i inni agenci ACP piszą między krokami na tym urządzeniu i w tej przeglądarce. Niektóre notatki zawierają myślenie agenta.",
   "settings.compactMessageActions.title": "Kompaktowe akcje wiadomości",
   "settings.compactMessageActions.description":
     "Pokazuje Reaguj, Odpowiedz i Więcej obok wiadomości, a godzinę między wiadomościami. Gdy jest wyłączone, wszystkie akcje i godzina są pod każdą wiadomością.",
@@ -969,13 +972,26 @@ export const messages = {
   "settings.tab.keyboard.description": "Zmień skróty klawiszowe na tym urządzeniu.",
   "settings.shortcuts.section": "Skróty",
   "settings.shortcuts.fixed.section": "Stałe skróty",
+  "settings.shortcuts.command.readSelection": "Czytaj zaznaczony tekst na głos",
+  "settings.shortcuts.readSelection.description":
+    "Zaznacz tekst w aplikacji i kliknij ikonę głośnika. Możesz też użyć skrótu, aby rozpocząć lub zatrzymać czytanie. W razie potrzeby OpenBot pobierze model Supertonic 3 (145 MB).",
+  "settings.shortcuts.readSelection.permission":
+    "Zezwól aplikacji OpenBot na dostęp w Ustawieniach systemowych > Prywatność i ochrona > Dostępność.",
+  "settings.shortcuts.readSelection.empty":
+    "Zaznacz tekst w aplikacji, która udostępnia zaznaczenie, i spróbuj ponownie.",
+  "settings.shortcuts.readSelection.tooLong": "Zaznacz maksymalnie 100 000 znaków naraz.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic nie obsługuje tego języka.",
+  "settings.shortcuts.readSelection.failed": "Nie udało się odczytać zaznaczonego tekstu na głos.",
   "settings.shortcuts.command.newThread": "Nowy wątek",
   "settings.shortcuts.command.previousThread": "Poprzedni wątek",
   "settings.shortcuts.command.nextThread": "Następny wątek",
+  "settings.shortcuts.command.previousAgent": "Poprzedni agent",
+  "settings.shortcuts.command.nextAgent": "Następny agent",
   "settings.shortcuts.command.newAgent": "Nowy agent",
   "settings.shortcuts.command.globalSearch": "Szukaj wszędzie",
   "settings.shortcuts.command.searchChat": "Szukaj w czacie",
   "settings.shortcuts.command.focusComposer": "Przejdź do pola wiadomości",
+  "settings.shortcuts.command.toggleDictation": "Rozpocznij lub zatrzymaj dyktowanie",
   "settings.shortcuts.command.back": "Wstecz",
   "settings.shortcuts.command.forward": "Dalej",
   "settings.shortcuts.command.toggleSidebar": "Pokaż lub ukryj pasek boczny",

@@ -220,7 +220,8 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "remove_api_key":
       return "When a command or service needs an API key, token, or password, such as for IMAP, call openbot.list_api_keys; when the key is missing, call openbot.request_api_key with the variable name that the program reads, such as OPENAI_API_KEY. Never tell the user to connect to the server, edit a file, or set a variable for it. Save a pasted key with openbot.save_api_key, named as the program reads it. Read the saved key from its file in the command, and quote the path, which can hold spaces: OPENAI_API_KEY=\"$(cat '<path>')\" npm run deploy. Never print or log the key, and never copy it into the workspace, a commit, a message, another tool argument, or your memory. Ask the user before you write it into a .env file. Remove a key with openbot.remove_api_key only when the user asks.";
     case "send_gmail_draft":
-      return "Gmail search_threads costs 10 calls: use one precise search and reuse its results. Send email with openbot.send_gmail_draft after create_draft; it always shows a Send card, so do not ask to confirm in text.";
+    case "save_gmail_attachments":
+      return "Gmail search_threads costs 10 calls: use one precise search and reuse its results. Send email with openbot.send_gmail_draft after create_draft; it always shows a Send card, so do not ask to confirm in text. Read attachments after openbot.save_gmail_attachments.";
     case "send_outlook_draft":
       return "Send Outlook email with openbot.send_outlook_draft after Outlook Mail create_draft; it always shows a Send card, so do not ask to confirm in text.";
     case "interrupt_agent":

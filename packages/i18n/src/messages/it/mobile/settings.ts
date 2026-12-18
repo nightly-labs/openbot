@@ -98,6 +98,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "La lingua che parli, in una conversazione vocale e durante la dettatura. Con «Automatica» il servizio vocale riconosce la lingua da solo.",
   "mobile.settings.dictation.automatic": "Rilevata automaticamente",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} è in uso per il riconoscimento vocale. Non usa la lingua del dettato. Per dettare in questa lingua, usa il riconoscimento del telefono.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Usa il riconoscimento del telefono",
   "mobile.settings.appearance.title": "Aspetto",
   "mobile.settings.appearance.footer": "«Sistema» segue l’aspetto del tuo dispositivo.",
   "mobile.settings.appearance.saveFailed": "Impossibile salvare l’aspetto. Riprova.",
@@ -186,6 +189,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "Mostra il ragionamento dell'agente",
   "mobile.settings.appearance.showSubagents": "Mostra i subagenti",
   "mobile.settings.appearance.showMemoryChanges": "Mostra i ricordi salvati",
+  "mobile.settings.appearance.showAcpNotes": "Mostra le note degli agenti ACP",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Mostra come messaggi della chat le note che Gemini, Grok e altri agenti ACP scrivono tra un passaggio e l'altro. Alcune note contengono il ragionamento dell'agente.",
   "mobile.settings.appearance.fullVisuals": "Mostra anteprime visive complete",
   "mobile.settings.appearance.fullVisualsFooter":
     "Un elemento visivo di un agente appare nella chat a piena altezza. Se è disattivato, un elemento alto viene tagliato: toccalo per vederlo tutto.",

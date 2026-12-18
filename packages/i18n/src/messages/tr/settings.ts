@@ -167,6 +167,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Ajan adımlarını göster",
   "settings.showAgentSteps.description":
     "Bu cihazda ve tarayıcıda her turun düşünme sürecini, araç adımlarını ve bellek değişikliklerini varsayılan olarak açar.",
+  "settings.showAcpNotes.title": "ACP ajanlarının notlarını göster",
+  "settings.showAcpNotes.description":
+    "Bu cihazda ve tarayıcıda Gemini, Grok ve diğer ACP ajanlarının adımlar arasında yazdığı notları sohbet mesajı olarak gösterir. Bazı notlar ajanın düşünmesini içerir.",
   "settings.compactMessageActions.title": "Kompakt mesaj işlemleri",
   "settings.compactMessageActions.description":
     "Bir mesajın yanında Tepki ver, Yanıtla ve Daha fazla seçeneklerini, mesajların arasında da saati gösterir. Kapalıyken tüm işlemler ve saat her mesajın altında görünür.",
@@ -929,13 +932,25 @@ export const messages = {
   "settings.tab.keyboard.description": "Bu cihazdaki klavye kısayollarını değiştirin.",
   "settings.shortcuts.section": "Kısayollar",
   "settings.shortcuts.fixed.section": "Sabit kısayollar",
+  "settings.shortcuts.command.readSelection": "Seçili metni sesli oku",
+  "settings.shortcuts.readSelection.description":
+    "Bir uygulamada metni seçip hoparlör simgesine tıklayın. Okumayı başlatmak veya durdurmak için kısayolu da kullanabilirsiniz. OpenBot gerektiğinde Supertonic 3 modelini (145 MB) indirir.",
+  "settings.shortcuts.readSelection.permission":
+    "Sistem Ayarları > Gizlilik ve Güvenlik > Erişilebilirlik bölümünde OpenBot’a izin verin.",
+  "settings.shortcuts.readSelection.empty": "Seçime erişim izni veren bir uygulamada metin seçip tekrar deneyin.",
+  "settings.shortcuts.readSelection.tooLong": "Tek seferde en fazla 100.000 karakter seçin.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic bu dilde okuyamıyor.",
+  "settings.shortcuts.readSelection.failed": "Seçili metin sesli okunamadı.",
   "settings.shortcuts.command.newThread": "Yeni mesaj dizisi",
   "settings.shortcuts.command.previousThread": "Önceki mesaj dizisi",
   "settings.shortcuts.command.nextThread": "Sonraki mesaj dizisi",
+  "settings.shortcuts.command.previousAgent": "Önceki ajan",
+  "settings.shortcuts.command.nextAgent": "Sonraki ajan",
   "settings.shortcuts.command.newAgent": "Yeni ajan",
   "settings.shortcuts.command.globalSearch": "Her yerde ara",
   "settings.shortcuts.command.searchChat": "Sohbette ara",
   "settings.shortcuts.command.focusComposer": "Mesaj kutusuna git",
+  "settings.shortcuts.command.toggleDictation": "Dikteyi başlat veya durdur",
   "settings.shortcuts.command.back": "Geri",
   "settings.shortcuts.command.forward": "İleri",
   "settings.shortcuts.command.toggleSidebar": "Kenar çubuğunu göster veya gizle",

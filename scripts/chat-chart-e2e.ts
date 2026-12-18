@@ -4,6 +4,8 @@ import { join, resolve } from "node:path";
 import {
   CHAT_CHART_TYPES,
   type ChatChartType,
+  canonicalChatChartSource,
+  chatChartSource,
   isChatChartLanguage,
   parseChatChart,
 } from "@openbot/contracts/chat-chart";
@@ -256,11 +258,42 @@ function checkSamples(check: (name: string, passed: boolean, detail: unknown) =>
       agentForms.headerlessPie?.join() === "browser,2026",
     agentForms,
   );
+  const donutRows = "share,Percent\nJewellery,44\nBars and coins,21\nCentral banks,18";
+  const donuts = {
+    typeLine: parseChatChart(`type: donut\nunit: %\n${donutRows}`)?.type ?? null,
+    capitalTypeLine: parseChatChart(`type: Doughnut\n${donutRows}`)?.type ?? null,
+    fence: parseChatChart(donutRows, "donut")?.type ?? null,
+    capitalFence: parseChatChart(donutRows, "Doughnut")?.type ?? null,
+    fenceIsChart: isChatChartLanguage("donut") && isChatChartLanguage("doughnut"),
+    fenceSource: parseChatChart(chatChartSource(donutRows, "donut"))?.type ?? null,
+    unknownType: parseChatChart(`type: ring\n${donutRows}`),
+    unknownFence: isChatChartLanguage("ring"),
+    savedCard: canonicalChatChartSource(`title: Gold demand\ntype: DONUT\n${donutRows}`),
+    savedPie: canonicalChatChartSource(`type: Pie\n${donutRows}`),
+    savedRows: canonicalChatChartSource("type: bar\nkind,Runs\ntype: donut,3"),
+    savedCrlf: canonicalChatChartSource("type: donut\r\nshare,Percent\r\nJewellery,44"),
+  };
+  check(
+    "donut and doughnut draw as a pie, a dashboard card saves them as pie, and an unknown type still does not parse",
+    donuts.typeLine === "pie" &&
+      donuts.capitalTypeLine === "pie" &&
+      donuts.fence === "pie" &&
+      donuts.capitalFence === "pie" &&
+      donuts.fenceIsChart &&
+      donuts.fenceSource === "pie" &&
+      donuts.unknownType === null &&
+      !donuts.unknownFence &&
+      donuts.savedCard === `title: Gold demand\ntype: pie\n${donutRows}` &&
+      donuts.savedPie === `type: Pie\n${donutRows}` &&
+      donuts.savedRows === "type: bar\nkind,Runs\ntype: donut,3" &&
+      donuts.savedCrlf === "type: pie\r\nshare,Percent\r\nJewellery,44",
+    donuts,
+  );
 }
 
 async function checkMobileCharts(check: (name: string, passed: boolean, detail: unknown) => void): Promise<void> {
   const { parseChatMarkdownDocument } = await import("../apps/mobile/src/features/chat/model/chat-markdown-parser");
-  const { chatChartSource, chatChartTable, chatChartTableTokens, closedChatChart } = await import(
+  const { chatChartTable, chatChartTableTokens, closedChatChart } = await import(
     "../apps/mobile/src/features/chat/model/chat-chart-table"
   );
   const formatNumber = (value: number) => new Intl.NumberFormat("en").format(value);
@@ -269,6 +302,7 @@ async function checkMobileCharts(check: (name: string, passed: boolean, detail: 
   const closed = codeOf(fenced(SAMPLES.pie));
   const open = codeOf(["```chart", ...SAMPLES.pie].join("\n"));
   const typedFence = codeOf("```gauge\nvalue,max\n73,100\n```");
+  const donutFence = codeOf("```donut\nshare,Percent\nJewellery,44\nBars and coins,21\n```");
   const closedSpec = closed ? closedChatChart(closed) : null;
   const typedSpec = typedFence ? closedChatChart(typedFence) : null;
   const shownTyped = typedFence ? parseChatChart(chatChartSource(typedFence.text, typedFence.lang)) : null;
@@ -280,6 +314,7 @@ async function checkMobileCharts(check: (name: string, passed: boolean, detail: 
     typedFence: typedSpec?.type ?? null,
     viewClosed: shownClosed?.type ?? null,
     viewTyped: shownTyped?.type ?? null,
+    donutFence: donutFence ? (closedChatChart(donutFence)?.type ?? null) : null,
     firstRow: table?.rows[0]?.map((cell) => cell.text) ?? null,
     inBubble:
       closed && closedSpec
@@ -293,6 +328,7 @@ async function checkMobileCharts(check: (name: string, passed: boolean, detail: 
       detail.typedFence === "gauge" &&
       detail.viewClosed === "pie" &&
       detail.viewTyped === "gauge" &&
+      detail.donutFence === "pie" &&
       detail.firstRow?.join() === "Scout,42,000" &&
       detail.inBubble?.join() === "paragraph,table",
     detail,

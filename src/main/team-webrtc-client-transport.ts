@@ -694,6 +694,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
                     channelPicture: true,
                     channelBrowser: true,
                     channelTaskRetry: true,
+                    channelParallelLimit: true,
                     providerManyAccounts: true,
                     providerManyAccountsV2: true,
                   })
@@ -810,12 +811,14 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
                 ? sideRoute.response(path, status, wire.body, {
                     historyExtent: true,
                     channelAttention: true,
+                    routineCards: true,
                     agentTaskUiBlocks: true,
                     promptMultiSelect: true,
                     channelIsolation: true,
                     channelPicture: true,
                     channelBrowser: true,
                     channelTaskRetry: true,
+                    channelParallelLimit: true,
                     channelSeenSubtasks: true,
                     channelTaskWaits: true,
                     channelTaskWaitsV2: true,
@@ -2017,6 +2020,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
       const optional =
         frame.type === "event"
           ? optionalTeamEvent(frame.payload, {
+              routineCards: true,
               agentTaskUiBlocks: true,
               promptMultiSelect: true,
               deltaItemType: true,

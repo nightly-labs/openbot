@@ -1,4 +1,5 @@
 import { OPENBOT_SITE_URL, type PageSocialImage } from "./site-metadata";
+import { articleSocialCardPath } from "./social-cards";
 
 export type CollectionId = "news" | "guides" | "compare" | "providers";
 export type ProseCollectionId = Exclude<CollectionId, "compare" | "providers">;
@@ -72,7 +73,7 @@ export function collectionFeedUrl(collection: ContentCollection, siteUrl = OPENB
 }
 
 export function articleOgImageUrl(collection: ContentCollection, slug: string, siteUrl = OPENBOT_SITE_URL): string {
-  return new URL(`/${collection.id}/og/${slug}.png`, siteUrl).toString();
+  return new URL(articleSocialCardPath(collection.id, slug) ?? `/${collection.id}/og/${slug}.png`, siteUrl).toString();
 }
 
 export const CONTENT_ART_SHAPES = ["featured", "card", "article"] as const;

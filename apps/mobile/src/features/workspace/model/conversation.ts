@@ -76,6 +76,7 @@ export function decodeConversationSearchPage(value: unknown): ConversationSearch
 }
 
 export function conversationMessageId(receipt: QueuedMessageReceipt, agentId: string): string {
+  if (!receipt.deliveries.length) return receipt.messageId;
   const delivery = receipt.deliveries.find((item) => item.recipientAgentId === agentId);
   if (!delivery) throw new Error("The host returned no delivery for this agent.");
   return delivery.id;

@@ -127,6 +127,8 @@ import type {
   McpTestResult,
   MediaApprovalCreditsSetting,
   MediaApprovalCreditsUpdate,
+  MeetModelRequest,
+  MeetModelSettings,
   MessagingOverview,
   MessagingWorkspaceInput,
   NotificationRules,
@@ -185,6 +187,7 @@ import type {
   SidebarPin,
   SignInRelayStatus,
   StartWhatsAppLinkInput,
+  StopRoutineRunInput,
   StorageDisk,
   StorageUsage,
   UninstallSkillInput,
@@ -510,6 +513,7 @@ export interface MobileWorkspaceContextValue {
   servesServerSignalHome: (serverId: string) => boolean;
   loadServerSignalHome: (serverId: string) => Promise<HostSignalHomeSettings>;
   setServerSignalHome: (home: string | null, serverId: string) => Promise<HostSignalHomeSettings>;
+  meetModelSettings: (input: MeetModelRequest, serverId: string) => Promise<MeetModelSettings>;
   loadServerVoiceModel: (serverId: string) => Promise<HostVoiceModel>;
   changeServerVoiceModel: (change: HostVoiceModelChange, serverId: string) => Promise<HostVoiceModel>;
   canManageAgentMemoryLimit: (serverId: string) => boolean;
@@ -525,6 +529,9 @@ export interface MobileWorkspaceContextValue {
   loadGoogleAppsUsage: (serverId: string) => Promise<GoogleAppsUsage>;
   setGoogleAppsLimit: (update: GoogleAppsLimitUpdate, serverId: string) => Promise<GoogleAppsUsage>;
   canChooseCreditAsks: (serverId: string) => boolean;
+  canControlMeet: (serverId: string) => boolean;
+  canRetryMeet: (serverId: string) => boolean;
+  canManageMeetModel: (serverId: string) => boolean;
   canRetryTurn: (serverId: string) => boolean;
   canRetryTurnOnModel: (serverId: string) => boolean;
   loadCreditAsksMuted: (serverId: string) => Promise<CreditAsksMuted>;
@@ -871,6 +878,7 @@ export interface MobileWorkspaceContextValue {
   searchMessages: (query: string, serverId: string, cursor?: string) => Promise<ConversationSearchPage>;
   canSearchFiles: (serverId: string) => boolean;
   searchFiles: (query: string, serverId: string, cursor?: string) => Promise<ConversationFileSearchPage>;
+  canUseRoutineCards: (serverId: string) => boolean;
   canUseTasks: (serverId: string) => boolean;
   canUseFollowUps: (serverId: string) => boolean;
   canUseAttentionQueue: (serverId: string) => boolean;
@@ -922,6 +930,11 @@ export interface MobileWorkspaceContextValue {
   followUpStatus: (serverId: string, preferences: FollowUpPreferences | null) => Promise<boolean>;
   followUpServer: (serverId: string, change: FollowUpInclusion | null) => Promise<FollowUpServerStatus>;
   followUps: (serverId: string, change?: FollowUpChange) => Promise<FollowUpSnapshot>;
+  loadArchivedRoutineTask: (
+    agentId: string,
+    target: { routineId: string } | { taskId: string },
+    serverId: string,
+  ) => Promise<AgentTask | null>;
   loadAttentionQueue: (serverId: string) => Promise<AttentionQueueSnapshot>;
   loadAgentTaskConversation: (
     input: AgentTaskInput,
@@ -943,6 +956,7 @@ export interface MobileWorkspaceContextValue {
     },
     serverId: string,
   ) => Promise<QueuedMessageReceipt>;
+  stopRoutineRun: (input: StopRoutineRunInput, serverId: string) => Promise<void>;
   controlAgentTask: (action: "stop" | "close" | "reopen", input: AgentTaskInput, serverId: string) => Promise<void>;
   renameAgentThread: (input: AgentTaskInput & { title: string }, serverId: string) => Promise<void>;
   deleteAgentThread: (input: AgentTaskInput, serverId: string) => Promise<void>;
@@ -1038,6 +1052,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canChooseNewAgentModel"
   | "canInstallAgentTemplate"
   | "canSearchFiles"
+  | "canUseRoutineCards"
   | "canUseTasks"
   | "canUseFollowUps"
   | "canUseAttentionQueue"
@@ -1087,6 +1102,9 @@ type ServerCheckKey =
   | "canManageMediaApprovalCredits"
   | "canManageGoogleAppsUsage"
   | "canChooseCreditAsks"
+  | "canControlMeet"
+  | "canRetryMeet"
+  | "canManageMeetModel"
   | "canRetryTurn"
   | "canRetryTurnOnModel"
   | "canManageMemoryReview"

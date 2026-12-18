@@ -40,6 +40,7 @@ import { SidebarChatOrderSelect } from "@openbot/ui/features/settings/SidebarCha
 import { TextStyleRows } from "@openbot/ui/features/settings/TextStyleRows";
 import { useText } from "@openbot/ui/text";
 import { createSignal, createUniqueId, Show } from "solid-js";
+import { setShowAcpNotes, useShowAcpNotes } from "../../acp-notes-preference";
 import { useInstalledFonts } from "../../app-fonts";
 import { useAppearanceChoice } from "../../appearance-choice";
 import { setChatBubbleStyle, useChatBubbleStyle } from "../../chat-bubble-style-preference";
@@ -82,6 +83,7 @@ interface SettingsGeneralTabProps {
 export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
   const i18n = useI18n();
   const layout = useLayout();
+  const showAcpNotes = useShowAcpNotes();
   const backgroundRow = () =>
     props.platform === "darwin"
       ? ({ title: "settings.menuBar.title", description: "settings.menuBar.description" } as const)
@@ -128,6 +130,13 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
               onChange={(checked) => props.onUpdateSetting("showAgentSteps", checked)}
               label={i18n.t("settings.showAgentSteps.title")}
               description={i18n.t("settings.showAgentSteps.description")}
+            />
+            <SwitchField
+              data-settings-row="settings.showAcpNotes.title"
+              checked={showAcpNotes()}
+              onChange={setShowAcpNotes}
+              label={i18n.t("settings.showAcpNotes.title")}
+              description={i18n.t("settings.showAcpNotes.description")}
             />
             <SwitchField
               data-settings-row="settings.compactMessageActions.title"

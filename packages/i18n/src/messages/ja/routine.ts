@@ -121,6 +121,12 @@ export const messages = {
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Webhook のリクエストを読み込めませんでした。",
 
+  "routine.card.running": { other: "ルーティン {count} 件を実行中" },
+  "routine.card.ran": { other: "ルーティン {count} 件を実行" },
+  "routine.card.settings": "ルーティン設定",
+  "routine.card.stopped": { other: "{count} 件停止" },
+  "routine.card.progressLabel": "終了したルーティン",
+  "routine.card.actions": "{name} のその他の操作",
   "routine.runStatus.queued": "待機中",
   "routine.runStatus.running": "実行中",
   "routine.runStatus.needsAttention": "対応が必要",
@@ -340,6 +346,7 @@ export const messages = {
   "routine.settings.missedPolicy.skip": "この実行をスキップ",
   "routine.settings.missedPolicy.runOnce": "OpenBot を開いたときに 1 回実行",
   "routine.settings.runInThread": "別のスレッドで実行",
+  "routine.settings.keepReportsInThread": "レポートをルーティンのスレッドに残す",
   "routine.settings.runInSaveFailed":
     "ルーティンは保存されましたが、別スレッドの設定は保存されていません。もう一度お試しください。",
   "routine.settings.checkScript.label": "チェックスクリプト",

@@ -1,12 +1,6 @@
 import { isNotFound } from "@tanstack/solid-router";
-import {
-  OPENBOT_SOCIAL_IMAGE_ALT,
-  OPENBOT_SOCIAL_IMAGE_META,
-  OPENBOT_SOCIAL_IMAGE_URL,
-  OPENBOT_X_HANDLE,
-  type PageSocialImage,
-  pageSocialImageMeta,
-} from "../../lib/site-metadata";
+import { OPENBOT_X_HANDLE, type PageSocialImage, pageSocialImageMeta } from "../../lib/site-metadata";
+import { MARKETPLACE_AGENT_SOCIAL_IMAGE, MARKETPLACE_SKILL_SOCIAL_IMAGE } from "../../lib/social-cards";
 import { isMarketplaceMissingData } from "./MarketplaceMissingPage";
 import type { MarketplaceHeadText, MarketplaceListingHeadText } from "./marketplace-page-text";
 
@@ -43,7 +37,13 @@ export function marketplaceIndexHead(route: string, siteUrl: string, text: Marke
   };
 }
 
+const LISTING_FALLBACK_IMAGES = {
+  agent: MARKETPLACE_AGENT_SOCIAL_IMAGE,
+  skill: MARKETPLACE_SKILL_SOCIAL_IMAGE,
+} as const satisfies Record<string, PageSocialImage>;
+
 export interface MarketplaceListingHeadInput {
+  kind: keyof typeof LISTING_FALLBACK_IMAGES;
   path: string;
   text: MarketplaceListingHeadText;
   cardUrl: string | null | undefined;
@@ -54,6 +54,7 @@ export async function marketplaceListingHead(input: MarketplaceListingHeadInput,
   const url = new URL(input.path, siteUrl).toString();
   const { AGENT_TEMPLATE_CARD } = await import("@openbot/contracts/ipc");
   const cardUrl = input.cardUrl ? new URL(input.cardUrl, siteUrl).toString() : null;
+  const fallback = pageSocialImageMeta(LISTING_FALLBACK_IMAGES[input.kind], siteUrl);
   const card = cardUrl
     ? [
         { property: "og:image", content: cardUrl },
@@ -64,11 +65,7 @@ export async function marketplaceListingHead(input: MarketplaceListingHeadInput,
         { name: "twitter:image", content: cardUrl },
         { name: "twitter:image:alt", content: input.text.imageAlt },
       ]
-    : [
-        ...OPENBOT_SOCIAL_IMAGE_META,
-        { name: "twitter:image", content: OPENBOT_SOCIAL_IMAGE_URL },
-        { name: "twitter:image:alt", content: OPENBOT_SOCIAL_IMAGE_ALT },
-      ];
+    : [...fallback.openGraph, ...fallback.twitter];
   return {
     meta: [...pageMeta(url, input.text), ...(input.pending ? [NOINDEX] : []), ...card],
     links: [{ rel: "canonical", href: url }],

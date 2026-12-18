@@ -121,6 +121,12 @@ export const messages = {
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "웹훅 요청을 불러올 수 없어요.",
 
+  "routine.card.running": { other: "루틴 {count}개 실행 중" },
+  "routine.card.ran": { other: "루틴 {count}개 실행함" },
+  "routine.card.settings": "루틴 설정",
+  "routine.card.stopped": { other: "{count}개 중지됨" },
+  "routine.card.progressLabel": "종료된 루틴",
+  "routine.card.actions": "{name} 추가 작업",
   "routine.runStatus.queued": "대기 중",
   "routine.runStatus.running": "실행 중",
   "routine.runStatus.needsAttention": "확인 필요",
@@ -360,6 +366,7 @@ export const messages = {
   "routine.settings.missedPolicy.skip": "이번 실행 건너뛰기",
   "routine.settings.missedPolicy.runOnce": "OpenBot을 열 때 한 번 실행",
   "routine.settings.runInThread": "별도 스레드에서 실행",
+  "routine.settings.keepReportsInThread": "루틴 스레드에 보고서 보관",
   "routine.settings.runInSaveFailed": "루틴은 저장됐지만 별도 스레드 설정은 저장되지 않았어요. 다시 시도해 주세요.",
   "routine.settings.checkScript.label": "확인 스크립트",
   "routine.settings.checkScript.help":

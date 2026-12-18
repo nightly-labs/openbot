@@ -228,7 +228,7 @@ export const messages = {
     "OpenBot 助手可以使用的應用和工具。在 OpenBot 中開啟應用，並在那裡決定它連線什麼。",
   "sitePage.marketplace.agentTitle": "{name} — OpenBot 助手",
   "sitePage.marketplace.skillTitle": "{name} — OpenBot 技能",
-  "sitePage.marketplace.agentImageAlt": "{name}，由 {creator} 建立的 OpenBot 助手",
+  "sitePage.marketplace.agentImageAlt": "{name}，OpenBot 助手",
   "sitePage.marketplace.skillImageAlt": "{name}，由 {creator} 建立的 OpenBot 技能",
   "sitePage.marketplace.categories": "類別",
   "sitePage.marketplace.allCategories": "全部",

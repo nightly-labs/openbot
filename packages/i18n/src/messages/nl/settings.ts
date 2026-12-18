@@ -170,6 +170,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Toon stappen van agents",
   "settings.showAgentSteps.description":
     "Open standaard het denkwerk, de toolstappen en de geheugenwijzigingen van elke beurt op dit apparaat en in deze browser.",
+  "settings.showAcpNotes.title": "Notities van ACP-agents tonen",
+  "settings.showAcpNotes.description":
+    "Toont de notities die Gemini, Grok en andere ACP-agents tussen stappen schrijven als chatberichten op dit apparaat en in deze browser. Sommige notities bevatten het denken van de agent.",
   "settings.compactMessageActions.title": "Compacte berichtacties",
   "settings.compactMessageActions.description":
     "Toont Reageren, Beantwoorden en Meer naast een bericht, en de tijd tussen berichten. Als dit uit staat, staan alle acties en de tijd onder elk bericht.",
@@ -931,13 +934,26 @@ export const messages = {
   "settings.tab.keyboard.description": "Wijzig de sneltoetsen op dit apparaat.",
   "settings.shortcuts.section": "Sneltoetsen",
   "settings.shortcuts.fixed.section": "Vaste sneltoetsen",
+  "settings.shortcuts.command.readSelection": "Geselecteerde tekst voorlezen",
+  "settings.shortcuts.readSelection.description":
+    "Selecteer tekst in een app en klik op het luidsprekerpictogram. Je kunt het voorlezen ook starten of stoppen met de sneltoets. OpenBot downloadt zo nodig Supertonic 3 (145 MB).",
+  "settings.shortcuts.readSelection.permission":
+    "Geef OpenBot toegang via Systeeminstellingen > Privacy en beveiliging > Toegankelijkheid.",
+  "settings.shortcuts.readSelection.empty":
+    "Selecteer tekst in een app die toegang tot de selectie toestaat en probeer het opnieuw.",
+  "settings.shortcuts.readSelection.tooLong": "Selecteer maximaal 100.000 tekens tegelijk.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic kan deze taal niet voorlezen.",
+  "settings.shortcuts.readSelection.failed": "Kan de geselecteerde tekst niet voorlezen.",
   "settings.shortcuts.command.newThread": "Nieuwe thread",
   "settings.shortcuts.command.previousThread": "Vorige thread",
   "settings.shortcuts.command.nextThread": "Volgende thread",
+  "settings.shortcuts.command.previousAgent": "Vorige agent",
+  "settings.shortcuts.command.nextAgent": "Volgende agent",
   "settings.shortcuts.command.newAgent": "Nieuwe agent",
   "settings.shortcuts.command.globalSearch": "Alles doorzoeken",
   "settings.shortcuts.command.searchChat": "Zoeken in chat",
   "settings.shortcuts.command.focusComposer": "Naar het berichtvak",
+  "settings.shortcuts.command.toggleDictation": "Dicteren starten of stoppen",
   "settings.shortcuts.command.back": "Terug",
   "settings.shortcuts.command.forward": "Vooruit",
   "settings.shortcuts.command.toggleSidebar": "Zijbalk tonen of verbergen",

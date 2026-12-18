@@ -231,6 +231,7 @@ import { Route as V1MeCreditsTransferRouteImport } from './routes/v1/me/credits/
 import { Route as V1MeLicenseIndexRouteImport } from './routes/v1/me/license/index'
 import { Route as V1MeLicenseCheckoutRouteImport } from './routes/v1/me/license/checkout'
 import { Route as V1MeLicensePlanRouteImport } from './routes/v1/me/license/plan'
+import { Route as V1MeLicenseReminderRouteImport } from './routes/v1/me/license/reminder'
 import { Route as V1MeLicenseRenewalRouteImport } from './routes/v1/me/license/renewal'
 import { Route as V1MeLicenseUsersRouteImport } from './routes/v1/me/license/users'
 import { Route as V1MediaJobsIndexRouteImport } from './routes/v1/media/jobs/index'
@@ -1458,6 +1459,11 @@ const V1MeLicensePlanRoute = V1MeLicensePlanRouteImport.update({
   path: '/license/plan',
   getParentRoute: () => V1MeRoute,
 } as any)
+const V1MeLicenseReminderRoute = V1MeLicenseReminderRouteImport.update({
+  id: '/license/reminder',
+  path: '/license/reminder',
+  getParentRoute: () => V1MeRoute,
+} as any)
 const V1MeLicenseRenewalRoute = V1MeLicenseRenewalRouteImport.update({
   id: '/license/renewal',
   path: '/license/renewal',
@@ -2293,6 +2299,7 @@ export interface FileRoutesByFullPath {
   '/v1/me/credits/transfer': typeof V1MeCreditsTransferRoute
   '/v1/me/license/checkout': typeof V1MeLicenseCheckoutRoute
   '/v1/me/license/plan': typeof V1MeLicensePlanRoute
+  '/v1/me/license/reminder': typeof V1MeLicenseReminderRoute
   '/v1/me/license/renewal': typeof V1MeLicenseRenewalRoute
   '/v1/me/license/users': typeof V1MeLicenseUsersRoute
   '/v1/mobile-auth/company/exchange': typeof V1MobileAuthCompanyExchangeRoute
@@ -2621,6 +2628,7 @@ export interface FileRoutesByTo {
   '/v1/me/credits/transfer': typeof V1MeCreditsTransferRoute
   '/v1/me/license/checkout': typeof V1MeLicenseCheckoutRoute
   '/v1/me/license/plan': typeof V1MeLicensePlanRoute
+  '/v1/me/license/reminder': typeof V1MeLicenseReminderRoute
   '/v1/me/license/renewal': typeof V1MeLicenseRenewalRoute
   '/v1/me/license/users': typeof V1MeLicenseUsersRoute
   '/v1/mobile-auth/company/exchange': typeof V1MobileAuthCompanyExchangeRoute
@@ -2954,6 +2962,7 @@ export interface FileRoutesById {
   '/v1/me/credits/transfer': typeof V1MeCreditsTransferRoute
   '/v1/me/license/checkout': typeof V1MeLicenseCheckoutRoute
   '/v1/me/license/plan': typeof V1MeLicensePlanRoute
+  '/v1/me/license/reminder': typeof V1MeLicenseReminderRoute
   '/v1/me/license/renewal': typeof V1MeLicenseRenewalRoute
   '/v1/me/license/users': typeof V1MeLicenseUsersRoute
   '/v1/mobile-auth/company/exchange': typeof V1MobileAuthCompanyExchangeRoute
@@ -3284,6 +3293,7 @@ export interface FileRouteTypes {
     | '/v1/me/credits/transfer'
     | '/v1/me/license/checkout'
     | '/v1/me/license/plan'
+    | '/v1/me/license/reminder'
     | '/v1/me/license/renewal'
     | '/v1/me/license/users'
     | '/v1/mobile-auth/company/exchange'
@@ -3612,6 +3622,7 @@ export interface FileRouteTypes {
     | '/v1/me/credits/transfer'
     | '/v1/me/license/checkout'
     | '/v1/me/license/plan'
+    | '/v1/me/license/reminder'
     | '/v1/me/license/renewal'
     | '/v1/me/license/users'
     | '/v1/mobile-auth/company/exchange'
@@ -3944,6 +3955,7 @@ export interface FileRouteTypes {
     | '/v1/me/credits/transfer'
     | '/v1/me/license/checkout'
     | '/v1/me/license/plan'
+    | '/v1/me/license/reminder'
     | '/v1/me/license/renewal'
     | '/v1/me/license/users'
     | '/v1/mobile-auth/company/exchange'
@@ -5841,6 +5853,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V1MeLicensePlanRouteImport
       parentRoute: typeof V1MeRoute
     }
+    '/v1/me/license/reminder': {
+      id: '/v1/me/license/reminder'
+      path: '/license/reminder'
+      fullPath: '/v1/me/license/reminder'
+      preLoaderRoute: typeof V1MeLicenseReminderRouteImport
+      parentRoute: typeof V1MeRoute
+    }
     '/v1/me/license/renewal': {
       id: '/v1/me/license/renewal'
       path: '/license/renewal'
@@ -6797,6 +6816,7 @@ interface V1MeRouteChildren {
   V1MeCreditsTransferRoute: typeof V1MeCreditsTransferRoute
   V1MeLicenseCheckoutRoute: typeof V1MeLicenseCheckoutRoute
   V1MeLicensePlanRoute: typeof V1MeLicensePlanRoute
+  V1MeLicenseReminderRoute: typeof V1MeLicenseReminderRoute
   V1MeLicenseRenewalRoute: typeof V1MeLicenseRenewalRoute
   V1MeLicenseUsersRoute: typeof V1MeLicenseUsersRoute
   V1MeBillingIndexRoute: typeof V1MeBillingIndexRoute
@@ -6826,6 +6846,7 @@ const V1MeRouteChildren: V1MeRouteChildren = {
   V1MeCreditsTransferRoute: V1MeCreditsTransferRoute,
   V1MeLicenseCheckoutRoute: V1MeLicenseCheckoutRoute,
   V1MeLicensePlanRoute: V1MeLicensePlanRoute,
+  V1MeLicenseReminderRoute: V1MeLicenseReminderRoute,
   V1MeLicenseRenewalRoute: V1MeLicenseRenewalRoute,
   V1MeLicenseUsersRoute: V1MeLicenseUsersRoute,
   V1MeBillingIndexRoute: V1MeBillingIndexRoute,

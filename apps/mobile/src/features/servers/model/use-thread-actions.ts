@@ -90,7 +90,10 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
           id: control,
           title: t(CONTROL_TEXT[control].label),
           image: CONTROL_TEXT[control].icon,
-          attributes: { disabled: busy, destructive: control === "stop" },
+          attributes: {
+            disabled: busy || (control === "close" && task.liveMeeting === true),
+            destructive: control === "stop",
+          },
         },
         ...(editable
           ? [
@@ -109,7 +112,7 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
                     id: "delete",
                     title: t("mobile.chat.threads.delete.action"),
                     image: "trash",
-                    attributes: { disabled: busy || threadBusy(task), destructive: true },
+                    attributes: { disabled: busy || threadBusy(task) || task.liveMeeting === true, destructive: true },
                   },
                 ],
               } satisfies MenuAction,
@@ -122,7 +125,7 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
 
   const run = useCallback(
     (task: AgentTask, id: string) => {
-      if (!isThreadAction(id)) return;
+      if (!isThreadAction(id) || (task.liveMeeting && (id === "close" || id === "delete"))) return;
       if (id === "rename") {
         router.push({ pathname: "/thread-rename", params: { serverId, agentId: task.agentId, taskId: task.id } });
         return;

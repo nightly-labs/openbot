@@ -135,6 +135,7 @@ async function startProbe(): Promise<Unstable_DevWorker> {
           { name: "ACCOUNT_LIVE_SIGN_IN", class_name: "SignInStateAccountLive" },
           { name: "ACCOUNT_LIVE_TRUTH", class_name: "TruthAccountLive" },
           { name: "ACCOUNT_LIVE_TRUTH_DOWN", class_name: "DownTruthAccountLive" },
+          { name: "ACCOUNT_LIVE_THROWS", class_name: "ThrowingAccountLive" },
           { name: "HOST_STATE_TRUTH", class_name: "SourceHostState" },
           { name: "HOST_STATE_DOWN", class_name: "DownHostState" },
         ],
@@ -149,6 +150,7 @@ async function startProbe(): Promise<Unstable_DevWorker> {
             "SignInStateAccountLive",
             "TruthAccountLive",
             "DownTruthAccountLive",
+            "ThrowingAccountLive",
             "SourceHostState",
             "DownHostState",
           ],
@@ -886,6 +888,9 @@ try {
       downTicket.reply.status === 503,
     downTicket.reply,
   );
+
+  const fetchThrows = await upgradeStatus(liveUrl, { ...bearer("alice"), "x-probe-live": "fetch-throws" });
+  check("a Durable Object fetch failure on /v1/live answers 503, not 500", fetchThrows === 503, fetchThrows);
 
   const clientSteps = await clientProbe({
     origin,

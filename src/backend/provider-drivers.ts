@@ -52,7 +52,7 @@ import { readMuseAccount } from "./agent/muse-login";
 import { claudeModelName, modelsAfterOpenCodeDiscoveryFailure, serviceTierFields } from "./agent/provider-models";
 import type { TurnContext } from "./agent/turn-context";
 import type { AgentClient } from "./agent-client";
-import { ANTIGRAVITY_TOKEN_FILE, importAntigravityToken, readAntigravityEmail } from "./antigravity-token-import";
+import { antigravitySignInFile, importAntigravityToken, readAntigravityEmail } from "./antigravity-token-import";
 import { readAntigravityUsage } from "./antigravity-usage";
 import { CodexAppServerClient } from "./app-server-client";
 import { ClaudeAgentClient, claudeHasOwnWeeklyLimit } from "./claude-client";
@@ -308,7 +308,15 @@ type ProviderCodeSignIn =
   | (Omit<AcpAuthenticateSignIn, "kind"> & { readonly kind: "acp-delegated" });
 
 function antigravityTokenFile(context: ProviderClientContext): string {
-  return join(antigravityAppDataDir({ ...process.env, ...context.accountEnvironment }), ANTIGRAVITY_TOKEN_FILE);
+  const env = { ...process.env, ...context.accountEnvironment };
+  return antigravitySignInFile(antigravityAppDataDir(env), {
+    ...env,
+    ...context.providerEnvironment?.("antigravity"),
+  }).tokenFile;
+}
+
+function ownAntigravityTokenFile(): string {
+  return antigravitySignInFile(antigravityAppDataDir(process.env), process.env).tokenFile;
 }
 
 function antigravityUsesSavedKey(context: ProviderClientContext): boolean {
@@ -1152,7 +1160,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     id: "antigravity",
     signIn: ANTIGRAVITY_SIGN_IN,
     rechecksFirstSignInFailure: true,
-    hasSavedSignIn: () => existsSync(join(antigravityAppDataDir(process.env), ANTIGRAVITY_TOKEN_FILE)),
+    hasSavedSignIn: () => existsSync(ownAntigravityTokenFile()),
     codeSignIn: { kind: "cli", flow: "paste", command: ANTIGRAVITY_CODE_SIGN_IN },
     accounts: {
       homeVariable: "GEMINI_HOME",
@@ -1162,7 +1170,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       supports: (cli) => antigravityTakesStateFolders(cli.version),
       usageLeavesSession: true,
       readIdleUsage: readAntigravityPlanUsage,
-      readOwnEmail: () => readAntigravityEmail(join(antigravityAppDataDir(process.env), ANTIGRAVITY_TOKEN_FILE)),
+      readOwnEmail: () => readAntigravityEmail(ownAntigravityTokenFile()),
     },
     signOut: {
       argv: antigravityArgv(process.env),
