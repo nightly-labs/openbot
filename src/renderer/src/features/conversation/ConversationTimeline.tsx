@@ -196,6 +196,7 @@ export function ConversationTimeline() {
     timelineMessages,
     openMeetTranscript,
     toggleRoutineRun,
+    toggleActivityGroup,
     toggleAgentMessage,
     updateAnswers,
     timelineIndexById,
@@ -1221,6 +1222,7 @@ export function ConversationTimeline() {
                                                                     onWithdrawFeedback={withdrawFeedback()}
                                                                     onRequestFeedbackChange={requestFeedbackChange()}
                                                                     onToggleRoutineRun={toggleRoutineRun}
+                                                                    onToggleActivityGroup={toggleActivityGroup}
                                                                     onToggleAgentMessage={toggleAgentMessage}
                                                                     agentMessageText={agentMessageText}
                                                                     instructions={changeMarkerActions.instructions}

@@ -273,6 +273,18 @@ export const messages = {
   "chat.marker.run.cancelled": "Routine annulée",
   "chat.marker.runGroup.count": { one: "{count} exécution", other: "{count} exécutions" },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": {
+    one: "{count} mise à jour précédente",
+    other: "{count} mises à jour précédentes",
+  },
+  "chat.marker.activityGroup.show": {
+    one: "Afficher {count} mise à jour précédente",
+    other: "Afficher {count} mises à jour précédentes",
+  },
+  "chat.marker.activityGroup.hide": {
+    one: "Masquer {count} mise à jour précédente",
+    other: "Masquer {count} mises à jour précédentes",
+  },
   "chat.marker.runGroup.show": {
     one: "Afficher {count} exécution de {name}",
     other: "Afficher {count} exécutions de {name}",
