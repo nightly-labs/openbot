@@ -607,7 +607,6 @@ export function createConversationViewScope(props: ConversationProps) {
   const activity = createActivityStore({
     props,
     activeDeliveries,
-    shownMessages: () => scroll.shownMessages(),
     agentActivityLabels: resources.agentActivityLabels,
     turnRuntimes: resources.turnRuntimes,
   });
@@ -615,7 +614,6 @@ export function createConversationViewScope(props: ConversationProps) {
     renderedAgentActivity,
     activeStepActivity,
     thinkingAfterStep,
-    activeTurnOutputShown,
     agentActivitySpaceReserved,
     setAgentActivitySpaceReserved,
     agentActivity,
@@ -3338,7 +3336,6 @@ export function createConversationViewScope(props: ConversationProps) {
     renderedAgentActivity,
     activeStepActivity,
     thinkingAfterStep,
-    activeTurnOutputShown,
     providerSilentMinutes,
     providerOffline,
     agentProviderName,

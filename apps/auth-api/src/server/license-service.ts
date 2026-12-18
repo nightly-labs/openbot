@@ -28,7 +28,7 @@ import {
   licensePlanFromPrice,
   ORDER_METADATA,
 } from "@openbot/contracts/license";
-import { isOneOf } from "@openbot/contracts/runtime-values";
+import { type DynamicRecord, isOneOf } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Context, Effect, Layer } from "effect";
 import {
@@ -239,6 +239,29 @@ export class LicenseService {
         bundle,
         ...(trialEnd === null ? {} : { trialEnd }),
       };
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly claimReminder = Effect.fn("LicenseService.claimReminder")(
+    function* (
+      this: LicenseService,
+      userId: string,
+      body: DynamicRecord,
+    ): Effect.fn.Return<{ claimed: boolean }, BillingError | BillingOperationError, LicenseDependencies> {
+      if (body.accountId !== userId || Object.keys(body).length !== 1)
+        return yield* new BillingError(400, "invalid_billing_request", sourceText("error.billing.invalidRequest"));
+      const { database } = yield* LicenseDependencies;
+      const row = yield* billingCall(() =>
+        database
+          .prepare(
+            `UPDATE users SET license_reminder_claimed = 1
+             WHERE id = ? AND deleted_at IS NULL AND license_reminder_claimed = 0 RETURNING id`,
+          )
+          .bind(userId)
+          .first<{ id: string }>(),
+      );
+      return { claimed: row !== null };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
