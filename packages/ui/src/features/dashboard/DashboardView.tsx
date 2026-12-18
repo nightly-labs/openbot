@@ -705,7 +705,12 @@ function CardBody(props: { card: DashboardCard; height: number; onOpenLink: (url
   };
   const plotAttribute = () => (body().kind === "text" ? undefined : "");
   return (
-    <div class="dashboard-card-body" data-plot={plotAttribute()} data-kind={body().kind}>
+    <div
+      class="dashboard-card-body"
+      data-plot={plotAttribute()}
+      data-kind={body().kind}
+      style={{ "--dashboard-chart-height": chartSource() ? `${props.height}px` : undefined }}
+    >
       <Show when={chartSource()}>
         {(source) => <ChartBody card={props.card} source={source()} height={props.height} />}
       </Show>
