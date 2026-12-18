@@ -6,7 +6,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { Button, Checkbox, CopyButton, Field, Input, SettingsSection, Text, Trash2 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createStore, onCleanup, Show, untrack } from "solid-js";
+import { createEffect, createStore, createUniqueId, onCleanup, Show, untrack } from "solid-js";
 
 export interface McpPanelSignInApp {
   load: (mcpServerId: string) => Promise<McpSignInAppState>;
@@ -53,6 +53,7 @@ export function McpSignInAppSection(props: {
     error: "",
   });
   let loadRun = 0;
+  const localhostId = `mcp-callback-localhost-${createUniqueId()}`;
 
   function show(stored: McpSignInAppState): void {
     setState((current) => {
@@ -88,6 +89,10 @@ export function McpSignInAppSection(props: {
 
   const app = () => state.stored?.app ?? null;
   const storedHost = () => state.stored?.redirectHost;
+  const hostChanged = () =>
+    storedHost() !== undefined &&
+    state.redirectHost !== storedHost() &&
+    (app() !== null || state.clientId.trim() !== "");
   const shownRedirectUrl = () => {
     const url = state.stored?.redirectUrl;
     return url && storedHost() ? mcpRedirectUrlForHost(url, state.redirectHost) : url;
@@ -95,7 +100,7 @@ export function McpSignInAppSection(props: {
   const changed = () =>
     state.clientId.trim() !== (app()?.clientId ?? "") ||
     state.scope.trim() !== (app()?.scope ?? "") ||
-    (storedHost() !== undefined && state.redirectHost !== storedHost()) ||
+    hostChanged() ||
     state.clientSecret !== "" ||
     state.clearSecret;
   const locked = () => props.disabled || state.busy !== null || state.stored === null;
@@ -249,9 +254,9 @@ export function McpSignInAppSection(props: {
             </Show>
           </div>
           <Show when={storedHost()}>
-            <label class="server-mcp-callback-host" for="mcp-callback-localhost">
+            <label class="server-mcp-callback-host" for={localhostId}>
               <Checkbox
-                id="mcp-callback-localhost"
+                id={localhostId}
                 checked={state.redirectHost === "localhost"}
                 disabled={locked()}
                 onChange={(event) => {
