@@ -11,6 +11,7 @@ export type VaultCsvParts =
   | { readonly kind: "invalid" };
 
 const BYTE_ORDER_MARK = 0xfeff;
+const BLANK_ROW = /^[\s,"\uFEFF]*$/u;
 
 function csvRowEnds(csv: string): number[] | null {
   const ends: number[] = [];
@@ -41,8 +42,11 @@ export function vaultCsvParts(csv: string, limit: number): VaultCsvParts {
   if (csv.length <= limit) return { kind: "parts", parts: [csv] };
   const ends = csvRowEnds(csv);
   if (!ends) return { kind: "invalid" };
-  const [headerEnd = csv.length, ...rowEnds] = ends;
-  const header = csv.slice(0, headerEnd);
+  const headerIndex = ends.findIndex((end, index) => !BLANK_ROW.test(csv.slice(ends[index - 1] ?? 0, end)));
+  if (headerIndex < 0) return { kind: "invalid" };
+  const headerEnd = ends[headerIndex] ?? csv.length;
+  const header = csv.slice(ends[headerIndex - 1] ?? 0, headerEnd);
+  const rowEnds = ends.slice(headerIndex + 1);
   const room = limit - header.length;
   const parts: string[] = [];
   let partStart = headerEnd;

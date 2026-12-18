@@ -20063,9 +20063,15 @@ try {
       },
       (_count, cause) => cause,
     );
+    const againAnswers: Reply[] = [];
     const again = await importVaultCsvParts(
       parts,
-      async (part) => counts((await importCall(adaToken, { csv: part })).body),
+      async (part) => {
+        const answer = await importCall(adaToken, { csv: part });
+        againAnswers.push(answer);
+        if (answer.status !== 200) throw new Error(answer.text);
+        return counts(answer.body);
+      },
       (_count, cause) => cause,
     );
     check(
@@ -20073,11 +20079,19 @@ try {
       largeCsv.length > VAULT_IMPORT_CSV_LIMIT &&
         parts.length > 1 &&
         parts.every((part) => part.length <= VAULT_IMPORT_CSV_LIMIT && part.startsWith("type,name,url,")) &&
-        answers.every((answer) => answer.status === 200) &&
+        [...answers, ...againAnswers].every((answer) => answer.status === 200) &&
         isDeepStrictEqual(sent, { imported: largeRows, skipped: 0 }) &&
         isDeepStrictEqual(again, { imported: 0, skipped: largeRows }) &&
         vault.state().items.filter((item) => item.kind === "login").length === loginsBefore + largeRows,
       { parts: parts.map((part) => part.length), sent, again },
+    );
+    const blankLead = vaultCsvParts(`\r\n , \r\n${largeCsv}`, VAULT_IMPORT_CSV_LIMIT);
+    check(
+      "a large export that starts with blank lines keeps the column names as the first line of each part",
+      blankLead.kind === "parts" &&
+        blankLead.parts.length > 1 &&
+        blankLead.parts.every((part) => part.startsWith("type,name,url,") && part.length <= VAULT_IMPORT_CSV_LIMIT),
+      blankLead.kind === "parts" ? blankLead.parts.map((part) => part.slice(0, 20)) : blankLead.kind,
     );
     const oneHugeRow = `url,username,password,notes\nhttps://big.example.com,ada,${csvPassword},"${"x".repeat(VAULT_IMPORT_CSV_LIMIT)}"\n`;
     check(
