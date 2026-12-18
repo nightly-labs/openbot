@@ -35,6 +35,7 @@ import { useAgentRecord } from "@/features/workspace/components/use-agent-record
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 import { agentActivityMood } from "@/features/workspace/model/agent-activity";
 import { isAndroid, longPressDelay } from "@/shared/lib/platform";
+import { fitTallScript } from "@/shared/lib/tall-script";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
 
@@ -196,7 +197,7 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent: listed }: { agent
         align="center"
         className="w-full text-text-secondary"
         numberOfLines={1}
-        style={typeScale.pinnedName}
+        style={fitTallScript(typeScale.pinnedName, agent.name)}
       >
         {agent.name}
       </Typography.Paragraph>

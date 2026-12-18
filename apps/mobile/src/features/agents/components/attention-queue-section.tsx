@@ -68,6 +68,7 @@ import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isAndroid, longPressDelay } from "@/shared/lib/platform";
+import { fitTallScript } from "@/shared/lib/tall-script";
 import { currentText, useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
@@ -679,7 +680,7 @@ function GroupHeader({
               <Typography.Paragraph
                 className={unreadCount > 0 ? "font-semibold" : "text-text-secondary"}
                 numberOfLines={1}
-                style={typeScale.chatDetail}
+                style={fitTallScript(typeScale.chatDetail, preview)}
               >
                 {preview}
               </Typography.Paragraph>

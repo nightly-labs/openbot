@@ -49,6 +49,7 @@ import { useFontScale } from "@/shared/lib/font-scale";
 import { graphemes } from "@/shared/lib/graphemes";
 import { haptics } from "@/shared/lib/haptics";
 import { useMotionPreference } from "@/shared/lib/motion";
+import { hasTallScript, withoutLineHeight } from "@/shared/lib/tall-script";
 import { currentText, useText } from "@/shared/lib/text";
 import {
   CODE_LAYOUT_STYLE,
@@ -140,19 +141,9 @@ interface TextPresentation {
   tallScript: boolean;
 }
 
-const TALL_SCRIPT = /[\p{Script=Khmer}\p{Script=Myanmar}]/u;
-
-function hasTallScript(source: string): boolean {
-  return Platform.OS === "ios" && TALL_SCRIPT.test(source);
-}
-
 function withTallScript(presentation: TextPresentation, source: string): TextPresentation {
   const tallScript = hasTallScript(source);
   return tallScript === presentation.tallScript ? presentation : { ...presentation, tallScript };
-}
-
-function withoutLineHeight({ lineHeight: _lineHeight, ...style }: TextStyle): TextStyle {
-  return style;
 }
 
 function blockTextStyle(type: ChatTextType, presentation: TextPresentation): TextStyle {

@@ -3,6 +3,7 @@ import { useThemeColor } from "heroui-native/hooks";
 import type { ReactNode } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { useTextScale } from "@/features/settings/model/text-size-store";
+import { hasTallScript, withoutLineHeight } from "@/shared/lib/tall-script";
 import { typeScale } from "@/shared/lib/type-scale";
 import { Pin } from "@/shared/ui/icons";
 
@@ -23,6 +24,7 @@ export function ChatRowHeading({
   folderPinned?: boolean;
 }) {
   const textScale = useWindowDimensions().fontScale * useTextScale();
+  const tallScript = hasTallScript(name, title);
   return (
     <View className="flex-row items-center gap-2">
       {folderPinned ? <FolderPinMark /> : null}
@@ -30,18 +32,18 @@ export function ChatRowHeading({
         style={{
           flex: 1,
           minWidth: 0,
-          height: Math.ceil(typeScale.chatName.lineHeight * textScale),
+          height: tallScript ? undefined : Math.ceil(typeScale.chatName.lineHeight * textScale),
           flexDirection: "row",
-          flexWrap: "wrap",
+          flexWrap: tallScript ? "nowrap" : "wrap",
           alignItems: "baseline",
           columnGap: NAME_TITLE_GAP,
-          overflow: "hidden",
+          overflow: tallScript ? "visible" : "hidden",
         }}
       >
         <Typography.Paragraph
           className="font-semibold"
           numberOfLines={1}
-          style={[typeScale.chatName, { flexShrink: 1 }]}
+          style={[tallScript ? withoutLineHeight(typeScale.chatName) : typeScale.chatName, { flexShrink: 1 }]}
         >
           {name}
         </Typography.Paragraph>
@@ -49,7 +51,10 @@ export function ChatRowHeading({
           <Typography.Paragraph
             className="text-muted"
             numberOfLines={1}
-            style={[typeScale.chatDetail, { flexGrow: 1, flexBasis: 0, minWidth: TITLE_MIN_WIDTH * textScale }]}
+            style={[
+              tallScript ? withoutLineHeight(typeScale.chatDetail) : typeScale.chatDetail,
+              { flexGrow: 1, flexBasis: 0, minWidth: TITLE_MIN_WIDTH * textScale },
+            ]}
           >
             {title}
           </Typography.Paragraph>
