@@ -25,12 +25,31 @@ export const MESSAGING_STATUS_LIMIT = 240;
 export interface MessagingStatusInput {
   platform: MessagingPlatform;
   workspaceId: string;
-  texts?: MessagingStatusTexts;
+  texts?: Partial<MessagingStatusTexts>;
 }
 
 export interface MessagingStatusSettings {
   texts: MessagingStatusTexts;
   defaults: MessagingStatusTexts;
+}
+
+export function messagingStatusChanges(
+  saved: MessagingStatusTexts,
+  draft: MessagingStatusTexts,
+): Partial<MessagingStatusTexts> {
+  const changes: Partial<MessagingStatusTexts> = {};
+  for (const key of MESSAGING_STATUS_KEYS) if (saved[key] !== draft[key]) changes[key] = draft[key];
+  return changes;
+}
+
+export function isMessagingStatusPatch(value: unknown): value is Partial<MessagingStatusTexts> {
+  return (
+    isDynamicRecord(value) &&
+    Object.entries(value).every(
+      ([key, text]) =>
+        isOneOf(MESSAGING_STATUS_KEYS, key) && typeof text === "string" && text.length <= MESSAGING_STATUS_LIMIT,
+    )
+  );
 }
 
 export function isMessagingStatusTexts(value: unknown, limit = MESSAGING_STATUS_LIMIT): value is MessagingStatusTexts {

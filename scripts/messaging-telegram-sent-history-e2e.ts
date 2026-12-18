@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { messagingStatusChanges } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import type {
   TelegramCallMethod,
@@ -229,7 +230,11 @@ try {
   await boot(async (threads, messaging) => {
     const { defaults, texts } = await runCauseEffect(messaging.statusMessages(input));
     assert.equal(defaults.working, sourceTranslateFor("pt")("status.messaging.working"));
-    await runCauseEffect(messaging.statusMessages({ ...input, texts: { ...texts, working: custom } }));
+    await runCauseEffect(messaging.statusMessages({ ...input, texts: { failed: "Tente de novo." } }));
+    const updated = await runCauseEffect(
+      messaging.statusMessages({ ...input, texts: messagingStatusChanges(texts, { ...texts, working: custom }) }),
+    );
+    assert.equal(updated.texts.failed, "Tente de novo.");
     const other = threads.store.ensureConnection("telegram", "-999", "Another group");
     assert.equal(
       (await runCauseEffect(messaging.statusMessages({ ...input, workspaceId: other.workspaceId }))).texts.working,

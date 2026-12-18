@@ -4,6 +4,7 @@ import {
   type MessagingConnection,
   type MessagingStatusSettings,
   type MessagingStatusTexts,
+  messagingStatusChanges,
 } from "@openbot/contracts/ipc";
 import { Input, Typography } from "heroui-native";
 import { useCallback, useEffect, useState } from "react";
@@ -34,11 +35,14 @@ export function MessagingStatusRows({
   }, [platform, workspaceId, serverId, statusMessages]);
   useEffect(load, [load]);
   async function save() {
-    if (!draft || saving) return;
+    if (!draft || !settings || saving) return;
     setSaving(true);
     setFailed(false);
     try {
-      const next = await statusMessages({ platform, workspaceId, texts: draft }, serverId);
+      const next = await statusMessages(
+        { platform, workspaceId, texts: messagingStatusChanges(settings.texts, draft) },
+        serverId,
+      );
       setSettings(next);
       setDraft(null);
     } catch {

@@ -760,7 +760,7 @@ The host uses its current language for status messages, approval buttons and Wha
 instructions. It keeps agent answers and the commands `stop`, `1` and `2` unchanged. The optional
 capability `messaging-status-v1` lets an admin read and set up to seven messages for one connection at
 `POST /v1/admin/connectors/status-messages`. The request identifies the platform and workspace.
-Omit `texts` to read the settings. Send an empty field to restore its default. The host stores the
+Omit `texts` to read the settings. Send only the fields that changed. An empty field restores its default. The host stores the
 settings by connection ID in `openbot-messaging-status-v1.json`. A custom message does not turn on
 a disabled post. Approval details and controls always come from OpenBot.
 

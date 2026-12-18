@@ -410,9 +410,9 @@ export class MessagingService {
     const record = yield* messagingStep(() => this.#requireConnection(input.platform, input.workspaceId));
     const id = record.connectionId;
     if (input.texts) {
-      const texts = cleanStatusTexts(input.texts);
+      const changes = input.texts;
       yield* this.#status
-        .setTexts(id, texts)
+        .setTexts(id, (saved) => cleanStatusTexts({ ...saved, ...changes }))
         .pipe(Effect.mapError((error) => new MessagingOperationFailed({ cause: error.cause })));
     }
     const t = this.#translate;
@@ -2999,7 +2999,7 @@ function legacyFinalStatus(final: PendingFinal): MessagingStatusKey {
   return "failed";
 }
 
-function cleanStatusTexts(texts?: MessagingStatusTexts): MessagingStatusTexts {
+function cleanStatusTexts(texts?: Partial<MessagingStatusTexts>): MessagingStatusTexts {
   const clean = (key: MessagingStatusKey) =>
     redactPostText(texts?.[key] ?? "")
       .replace(MENTION_MARKERS, "")

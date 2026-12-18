@@ -5,6 +5,7 @@ import {
   type MessagingStatusInput,
   type MessagingStatusSettings,
   type MessagingStatusTexts,
+  messagingStatusChanges,
 } from "@openbot/contracts/ipc";
 import { Button, Field, Input, Item, ItemActions, ItemContent, ItemDescription, ItemTitle, Text } from "@openbot/ui";
 import { createEffect, createSignal, For, Show } from "solid-js";
@@ -33,7 +34,12 @@ export function MessagingStatusRow(props: MessagingStatusProps & { connection: M
     const { platform, workspaceId } = props.connection;
     if (!props.statusMessages) return;
     try {
-      const result = await props.statusMessages({ platform, workspaceId, ...(texts ? { texts } : {}) });
+      const saved = settings();
+      const result = await props.statusMessages({
+        platform,
+        workspaceId,
+        ...(texts && saved ? { texts: messagingStatusChanges(saved.texts, texts) } : {}),
+      });
       if (current !== request) return;
       setSettings(result);
       setDraft(null);

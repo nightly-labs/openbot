@@ -27,7 +27,7 @@ import {
   CONNECTOR_MESSAGING_PLATFORMS,
   isAgentModel,
   isAgentProvider,
-  isMessagingStatusTexts,
+  isMessagingStatusPatch,
   isReasoningEffort,
   isWhatsAppSender,
   MESSAGING_PLATFORMS,
@@ -47,7 +47,7 @@ export function parseMessagingStatusInput(value: unknown): MessagingStatusInput 
     typeof value.workspaceId !== "string" ||
     !value.workspaceId.trim() ||
     value.workspaceId.length > 128 ||
-    (value.texts !== undefined && !isMessagingStatusTexts(value.texts))
+    (value.texts !== undefined && !isMessagingStatusPatch(value.texts))
   )
     throw new Error("Invalid messaging status request.");
   return {

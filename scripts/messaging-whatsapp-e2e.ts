@@ -876,7 +876,7 @@ async function run() {
       },
     );
 
-    await step("own chat: the owner's message reaches the orchestrator and gets 👀", async () => {
+    await reactionStep("own chat: the owner's message reaches the orchestrator and gets 👀", async () => {
       const first = message({ chat: OWNER_JID, fromMe: true, text: "What is on my calendar?" });
       phone.current().receive([first]);
       await until(() => received(agents, OWNER_JID, first.key.id ?? ""), "the owner's message in the mailbox");
@@ -886,19 +886,29 @@ async function run() {
       return { linkId: link.linkId };
     });
 
-    await step("echo guard: OpenBot's own post in the owner's chat is not a new request", async () => {
+    await reactionStep("echo guard: OpenBot's own post in the owner's chat is not a new request", async () => {
       const own = phone.sent.at(-1);
       assert.ok(own);
       phone.current().receive([message({ chat: OWNER_JID, fromMe: true, text: "👀", id: own.id })]);
       phone.current().receive([message({ chat: OWNER_JID, fromMe: true, text: "echo", id: own.id })], "append");
       const otherStatus = message({ chat: OWNER_JID, fromMe: true, text: "Working on it…\n\nReply stop to stop." });
       const otherAnswer = message({ chat: OWNER_JID, fromMe: true, text: `Here you go.\n${"\u2800".repeat(36)}` });
-      phone.current().receive([otherStatus, otherAnswer]);
+      const t = sourceTranslateFor("pt");
+      const otherPosts = [
+        otherStatus,
+        otherAnswer,
+        ...[
+          t("status.messaging.whatsappWelcomeOwn"),
+          t("error.provider.codexThreadInUse"),
+          t("status.messaging.whatsappWelcomeDedicated"),
+        ].map((text) => message({ chat: OWNER_JID, fromMe: true, text })),
+      ];
+      phone.current().receive(otherPosts);
       const later = message({ chat: OWNER_JID, fromMe: true, text: "And tomorrow?" });
       phone.current().receive([later]);
       await until(() => received(agents, OWNER_JID, later.key.id ?? ""), "the later message");
       assert.equal(received(agents, OWNER_JID, own.id), false, "An own post was read as a request.");
-      for (const other of [otherStatus, otherAnswer])
+      for (const other of otherPosts)
         assert.equal(received(agents, OWNER_JID, other.key.id ?? ""), false, "Another OpenBot's post was a request.");
       const told = () => phone.textsTo(OWNER_JID).filter((text) => text.startsWith("Another OpenBot is linked")).length;
       await until(() => told() === 1, "one notice about the other OpenBot");

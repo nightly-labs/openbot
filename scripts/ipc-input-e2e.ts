@@ -27,9 +27,9 @@ interface Check {
 
 const CHECKS: readonly Check[] = [
   {
-    name: "a partial status update cannot clear the other messages",
+    name: "a status update cannot change approval instructions",
     method: ["messaging", "statusMessages"],
-    args: [{ platform: "slack", workspaceId: "ipc-input-e2e", texts: { working: "test" } }],
+    args: [{ platform: "slack", workspaceId: "ipc-input-e2e", texts: { approve: "test" } }],
     refusal: "Invalid messaging status request.",
   },
   {

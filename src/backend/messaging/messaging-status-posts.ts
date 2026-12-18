@@ -99,11 +99,12 @@ export class MessagingStatusPosts {
   readonly setTexts = Effect.fn("MessagingStatusPosts.setTexts")(function* (
     this: MessagingStatusPosts,
     id: string,
-    texts: MessagingStatusTexts,
+    update: (saved: MessagingStatusTexts | undefined) => MessagingStatusTexts,
   ) {
     yield* this.#writes.withPermit(
       Effect.gen({ self: this }, function* () {
         const next = new Map(this.#texts);
+        const texts = update(next.get(id));
         if (Object.values(texts).some(Boolean)) next.set(id, texts);
         else next.delete(id);
         yield* this.#write(next);

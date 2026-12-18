@@ -1,5 +1,5 @@
 import { TRANSLATED_LOCALES } from "@openbot/i18n/locale";
-import { sourceTranslateFor } from "@openbot/i18n/source";
+import { fixedErrorTexts, sourceTranslateFor } from "@openbot/i18n/source";
 import { CANCEL_TEXT, chatFailureReason } from "../messaging-types";
 import { whatsAppText } from "./whatsapp-render";
 
@@ -40,12 +40,13 @@ function openBotPosts() {
       "status.messaging.delegated",
       "status.messaging.delegatedBehindOtherWork",
       "status.messaging.whatsappNoAgent",
-      "status.messaging.whatsappWelcomeOwn",
-      "status.messaging.whatsappWelcomeDedicated",
       "status.messaging.whatsappOtherOpenBot",
       "status.messaging.whatsappPaused",
     ] as const)
       posts.add(whatsAppText(t(key)));
+    posts.add(t("status.messaging.whatsappWelcomeOwn"));
+    posts.add(t("status.messaging.whatsappWelcomeDedicated"));
+    for (const text of fixedErrorTexts(locale)) posts.add(whatsAppText(text));
     for (const template of [
       ...NAMED_POSTS.map((key) => t(key, { agent: "{name}" })),
       t("error.provider.signInExpired", { provider: "{name}" }),

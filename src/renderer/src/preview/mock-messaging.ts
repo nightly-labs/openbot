@@ -326,17 +326,19 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     },
     statusMessages: async ({ platform, workspaceId, texts }) => {
       const id = `${platform}:${workspaceId}`;
-      if (texts) statuses.set(id, { ...texts });
+      const saved = statuses.get(id) ?? {
+        working: "",
+        queued: "",
+        busy: "",
+        delegated: "",
+        stopped: "",
+        failed: "",
+        noAnswer: "",
+      };
+      const next = { ...saved, ...texts };
+      statuses.set(id, next);
       return {
-        texts: statuses.get(id) ?? {
-          working: "",
-          queued: "",
-          busy: "",
-          delegated: "",
-          stopped: "",
-          failed: "",
-          noAnswer: "",
-        },
+        texts: next,
         defaults: {
           working: sourceText("status.messaging.working"),
           queued: sourceText("status.messaging.queued"),

@@ -3375,7 +3375,7 @@ const whatsappMessaging: TeamApiConnectors["messaging"] = {
         failed: "",
         noAnswer: "",
       };
-      return { texts: input.texts ?? { ...defaults, working: "" }, defaults };
+      return { texts: { ...defaults, working: "", ...input.texts }, defaults };
     }),
   setWhatsAppWorkingMessage: (workspaceId, workingMessage) =>
     Effect.sync(() => {
@@ -18832,7 +18832,7 @@ try {
     const member = await call("POST", MESSAGING_STATUS_ROUTE, { token: bobToken, json, ...scope });
     const read = await call("POST", MESSAGING_STATUS_ROUTE, { token: adaToken, json, ...scope });
     const { texts } = decodeMessagingStatusSettings(codec.response(read.status, read.body));
-    const change = { ...json, texts: { ...texts, working: "Já estou vendo isso…" } };
+    const change = { ...json, texts: { working: "Já estou vendo isso…" } };
     const denied = await call("POST", MESSAGING_STATUS_ROUTE, { token: bobToken, json: change, ...scope });
     const bad = await call("POST", MESSAGING_STATUS_ROUTE, {
       token: adaToken,

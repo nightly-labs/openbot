@@ -5,7 +5,7 @@ export const MESSAGING_STATUS_ROUTE = "/v1/admin/connectors/status-messages";
 
 function texts(limit: number) {
   const text = string(limit);
-  return fields({
+  return {
     working: text,
     queued: text,
     busy: text,
@@ -13,7 +13,7 @@ function texts(limit: number) {
     stopped: text,
     failed: text,
     noAnswer: text,
-  });
+  };
 }
 
 export const MESSAGING_STATUS_CODECS = new Map([
@@ -22,9 +22,9 @@ export const MESSAGING_STATUS_CODECS = new Map([
     adminRoute(
       fields(
         { platform: oneOf("whatsapp", "slack", "telegram", "discord", "whatsapp-agent"), workspaceId: identifier },
-        { texts: texts(240) },
+        { texts: fields({}, texts(240)) },
       ),
-      fields({ texts: texts(240), defaults: texts(1024) }),
+      fields({ texts: fields(texts(240)), defaults: fields(texts(1024)) }),
     ),
   ],
 ]);
