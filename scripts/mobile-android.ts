@@ -57,7 +57,8 @@ const buildType = readVariant(args)
   .split(/(?=[A-Z])/)
   .at(-1)
   ?.toLowerCase();
-if (buildType === "release" && args.includes("--device") && !process.env.EXPO_PUBLIC_APP_ENV) {
+const deviceRequested = args.some((arg) => /^(?:-d|--device)(?:=|$)/u.test(arg));
+if (buildType === "release" && deviceRequested && !process.env.EXPO_PUBLIC_APP_ENV) {
   const browserOverride =
     process.env.OPENBOT_ANDROID_TEST_BROWSER ??
     (existsSync(join(repositoryRoot, ".openbot/dev-state.json"))
