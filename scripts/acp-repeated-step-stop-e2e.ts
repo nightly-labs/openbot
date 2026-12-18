@@ -43,7 +43,7 @@ let calls = 0;
 const pause = () => new Promise((done) => setTimeout(done, 15));
 function lastLine(prompt) {
   const text = (prompt ?? []).map((part) => part.text ?? "").join(NL);
-  const marks = ["LOOP-TOOL", "LOOP-TEXT", "LOOP-CYCLE", "LOOP-FAIL", "LOOP-STATUS", "SAME-NOTE", "PROGRESS", "POLL", "PLAIN", "QUIET-LOOP"].map((mark) => [mark, text.lastIndexOf(mark)]);
+  const marks = ["LOOP-TOOL", "LOOP-TEXT", "LOOP-CYCLE", "LOOP-FAIL", "LOOP-ROTATE", "LOOP-STATUS", "SAME-NOTE", "PROGRESS", "POLL", "MIXED-FAIL", "SHELL-FAIL", "PLAIN", "QUIET-LOOP"].map((mark) => [mark, text.lastIndexOf(mark)]);
   return marks.sort((a, b) => b[1] - a[1])[0][1] >= 0 ? marks[0][0] : "PLAIN";
 }
 function step(mode, index) {
@@ -54,6 +54,13 @@ function step(mode, index) {
       ? { title: "read", rawInput: { path: "notes.md" }, rawOutput: { output: "Same notes." } }
       : { title: "search_tools", rawInput: { query: "list skill" }, rawOutput: { output: "No match." } };
   if (mode === "LOOP-FAIL") return { title: "websearch", rawInput: {}, failed: "query: Missing key" };
+  if (mode === "LOOP-ROTATE")
+    return { title: "websearch", rawInput: { ["q" + (index % 3)]: "USD JPY news " + index }, failed: "query: Missing key, got q" + (index % 3) + " = USD JPY news " + index };
+  if (mode === "MIXED-FAIL")
+    return index % 4 === 3
+      ? { title: "read", rawInput: { path: "page-" + index + ".md" }, rawOutput: { output: "Page " + index } }
+      : { title: "websearch", rawInput: { q: "news " + index }, failed: "query: Missing key, got q = news " + index };
+  if (mode === "SHELL-FAIL") return { title: "bash", kind: "execute", rawInput: { command: "make build-" + index }, failed: "make: *** No rule to make target build-" + index };
   if (mode === "LOOP-STATUS")
     return index % 2
       ? { title: "src/status.ts", rawInput: { path: "src/status.ts" }, rawOutput: { output: "export const status = 1;" } }
@@ -86,7 +93,7 @@ async function prompt(message) {
     if (mode === "POLL") update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: POLL_NOTE } });
     const call = step(mode, index);
     const toolCallId = "call-" + ++calls;
-    update({ sessionUpdate: "tool_call", toolCallId, title: call.title, kind: "other", status: "pending", rawInput: call.rawInput });
+    update({ sessionUpdate: "tool_call", toolCallId, title: call.title, kind: call.kind ?? "other", status: "pending", rawInput: call.rawInput });
     await pause();
     if (call.failed)
       update({ sessionUpdate: "tool_call_update", toolCallId, status: "failed", content: [{ type: "content", content: { type: "text", text: call.failed } }] });
@@ -161,6 +168,9 @@ const cases = [
   { mode: "LOOP-CYCLE", stop: REPEAT_STOP },
   { mode: "LOOP-TEXT", stop: REPEAT_STOP },
   { mode: "LOOP-FAIL", stop: FAILURE_STOP },
+  { mode: "LOOP-ROTATE", stop: FAILURE_STOP },
+  { mode: "MIXED-FAIL", stop: null },
+  { mode: "SHELL-FAIL", stop: null },
   { mode: "LOOP-STATUS", stop: REPEAT_STOP },
   { mode: "SAME-NOTE", stop: null },
   { mode: "PROGRESS", stop: null },

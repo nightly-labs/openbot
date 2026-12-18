@@ -247,6 +247,8 @@ const ACP_REPEATED_STEP_CYCLE = 3;
 
 const ACP_REPEATED_TEXT_MIN_LENGTH = 40;
 
+const ACP_CODE_MODE_TOOL = "execute";
+
 const ACP_WAITING_TOOL = /(?:^|[^a-z])(?:sleep|wait|waiting|poll|polling|status)(?:[^a-z]|$)/iu;
 
 const ACP_WAITING_COMMAND = /(?:^|[^a-z])(?:sleep|wait|poll)(?:[^a-z]|$)/iu;
@@ -333,6 +335,11 @@ interface AcpStep {
 
 type AcpTextKind = "thought" | "commentary";
 
+interface AcpToolFailures {
+  readonly name: string;
+  readonly count: number;
+}
+
 interface AcpTurn {
   id: string;
   startedAt: number;
@@ -383,6 +390,7 @@ interface AcpTurn {
   approvedEditsRan: Set<string>;
   recentSteps: AcpStep[];
   repeatedTexts: Map<AcpTextKind, { key: string; count: number }>;
+  toolFailures: AcpToolFailures | null;
   quietNoUpdate: boolean;
   stopped: boolean;
   readonly stop: AbortController;
@@ -3063,6 +3071,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       approvedEditsRan: new Set(),
       recentSteps: [],
       repeatedTexts: new Map(),
+      toolFailures: null,
       quietNoUpdate: false,
       stopped: false,
       stop: new AbortController(),
@@ -4670,6 +4679,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (!failed && waitsOrPolls(step)) {
       turn.recentSteps = [];
       turn.repeatedTexts.clear();
+      turn.toolFailures = null;
       return;
     }
     const output = JSON.stringify(step.error ?? step.result ?? content ?? null);
@@ -4678,7 +4688,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.recentSteps = [...turn.recentSteps, { id, key, output, failed }].slice(
       -ACP_REPEATED_STEPS * ACP_REPEATED_STEP_CYCLE,
     );
-    const repeated = repeatsSteps(turn.recentSteps);
+    turn.toolFailures = nextToolFailures(turn.toolFailures, step, failed);
+    const repeated =
+      repeatsSteps(turn.recentSteps) ??
+      ((turn.toolFailures?.count ?? 0) >= ACP_REPEATED_STEPS ? "error.agent.toolLoopStopped" : null);
     if (repeated) this.#stopRepeatingTurn(thread, turn, repeated);
   }
 
@@ -5124,6 +5137,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       turn.waitingOnUser += 1;
       turn.recentSteps = [];
       turn.repeatedTexts.clear();
+      turn.toolFailures = null;
       return request;
     }).pipe(
       Effect.ensuring(
@@ -6010,6 +6024,12 @@ function waitsOrPolls(step: ThreadItem): boolean {
   const name = isString(step.name) ? step.name : "";
   const command = isRecord(step.arguments) && isString(step.arguments.command) ? step.arguments.command : "";
   return (ACP_TOOL_IDENTIFIER.test(name) && ACP_WAITING_TOOL.test(name)) || ACP_WAITING_COMMAND.test(command);
+}
+
+function nextToolFailures(previous: AcpToolFailures | null, step: ThreadItem, failed: boolean): AcpToolFailures | null {
+  const name = isString(step.name) ? step.name : null;
+  if (!failed || name === null || step.toolKind === "execute" || name === ACP_CODE_MODE_TOOL) return null;
+  return { name, count: previous?.name === name ? previous.count + 1 : 1 };
 }
 
 function repeatsCycle(steps: readonly AcpStep[], period: number): boolean {
