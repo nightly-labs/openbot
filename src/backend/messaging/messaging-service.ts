@@ -2239,7 +2239,7 @@ export class MessagingService {
     const whatsapp = this.#threads.store.connection(activity.link.connectionId)?.platform === "whatsapp";
     const groupFailure =
       whatsapp && !activity.link.isDirect && activity.type === "finished" && activity.status === "failed";
-    if (groupFailure && activity.reason) this.#noteUndelivered(activity.link.linkId, activity.reason);
+    if (groupFailure && activity.reason) this.#noteUndelivered(activity.link.linkId, activity.reason, "main");
     const final = finalPost(
       groupFailure ? { ...activity, reason: null } : activity,
       (onlyThisMessage) =>
@@ -2373,9 +2373,9 @@ export class MessagingService {
     yield* this.#forgetPost(key, post);
   });
 
-  #noteUndelivered(linkId: string, text: string): void {
+  #noteUndelivered(linkId: string, text: string, destination?: "linked" | "main"): void {
     try {
-      this.#threads.noteUndelivered(linkId, text);
+      this.#threads.noteUndelivered(linkId, text, destination);
     } catch (error) {
       this.#warn(error, "Could not record a WhatsApp failure in the agent's chat.");
     }

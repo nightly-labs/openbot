@@ -14,6 +14,15 @@ const SELF_CHAT_LIMITS = [
 const SELF_CHAT_KEPT_MS = 6 * 60 * 60_000;
 const SELF_CHAT_PAUSE_MS = 10 * 60_000;
 
+let groupFailures: ReadonlySet<string> | undefined;
+
+export function isWhatsAppGroupFailure(text: string): boolean {
+  groupFailures ??= new Set(
+    TRANSLATED_LOCALES.map((locale) => sourceTranslateFor(locale)("status.messaging.whatsappGroupFailed")),
+  );
+  return groupFailures.has(text.trim());
+}
+
 let known: { posts: ReadonlySet<string>; menus: readonly string[] } | null = null;
 
 function openBotPosts(): { posts: ReadonlySet<string>; menus: readonly string[] } {
@@ -23,7 +32,6 @@ function openBotPosts(): { posts: ReadonlySet<string>; menus: readonly string[] 
       sourceText("status.messaging.queued"),
       sourceText("status.messaging.busy"),
       sourceText("status.messaging.failed"),
-      ...TRANSLATED_LOCALES.map((locale) => sourceTranslateFor(locale)("status.messaging.whatsappGroupFailed")),
       sourceText("status.messaging.stalled"),
       sourceText("status.messaging.noAnswer"),
       sourceText("status.messaging.delegated"),

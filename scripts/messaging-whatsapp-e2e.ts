@@ -1511,9 +1511,10 @@ async function run() {
         await until(() => notices().length, "the Portuguese group notice");
         const link = agents.messaging.store.linkByKey(connectionId(agents), GROUP, failedId);
         assert.ok(link);
-        const privateNotes = database
-          .readConversation(link.agentId, link.threadId)
-          .messages.filter((entry) => entry.author === "system" && entry.itemType === NO_ANSWER_NOTICE_ITEM_TYPE);
+        const ownerChat = await runCauseEffect(agents.readConversation(link.agentId));
+        const privateNotes = ownerChat.messages.filter(
+          (entry) => entry.author === "system" && entry.itemType === NO_ANSWER_NOTICE_ITEM_TYPE,
+        );
         assert.deepEqual(
           privateNotes.map((entry) => entry.text),
           [signIn],
@@ -2155,11 +2156,19 @@ async function run() {
           participant: "48600100902@s.whatsapp.net",
           text: sourceTranslateFor("pt")("status.messaging.whatsappGroupFailed"),
         });
-        phone.current().receive([notice, first]);
-        phone.current().receive([second]);
+        phone.current().receive([first]);
         await until(() => received(agents, GROUP, first.key.id ?? ""), "the first unmentioned group message");
-        assert.ok(!received(agents, GROUP, notice.key.id ?? ""), "A translated failure notice started a request.");
+        const quotedNotice = message({
+          chat: GROUP,
+          participant: "48600100903@s.whatsapp.net",
+          text: sourceText("status.messaging.whatsappGroupFailed"),
+          quotedId: first.key.id ?? "",
+          quotedParticipant: first.key.participant ?? "",
+        });
+        phone.current().receive([notice, quotedNotice, second]);
         await until(() => received(agents, GROUP, second.key.id ?? ""), "the second unmentioned group message");
+        for (const post of [notice, quotedNotice])
+          assert.ok(!received(agents, GROUP, post.key.id ?? ""), "A failure notice started a request.");
         const link = agents.messaging.store.linkByKey(id, GROUP, "dm");
         assert.ok(link, "The group messages are not in one group conversation.");
         const request = mailbox.unresolvedMessagingDeliveries(link.linkId)[0];
