@@ -107,6 +107,7 @@ import {
   ProviderSessionOpenTimedOutError,
   ProviderStoppedError,
   ProviderTurnActiveError,
+  processStoppedTurnText,
 } from "./agent-client";
 import { type AgentCliInfo, cliPathEnvironment, compareReleases, isVersion, olderVersion } from "./cli";
 import { runCauseEffect } from "./effect-boundary";
@@ -636,6 +637,7 @@ export interface AcpProviderOptions {
   causeLine?: AcpConnectionOptions["causeLine"];
   privateTemp?: AcpConnectionOptions["privateTemp"];
   launchProcess?: AcpConnectionOptions["launchProcess"];
+  hostedPlan?: boolean | undefined;
   signInMessage: string;
   servesModel?: ((modelId: string) => boolean) | undefined;
   mcpServers?: McpServerSource | undefined;
@@ -5391,7 +5393,15 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         params: {
           threadId: thread.id,
           turnId: turn.id,
-          message,
+          message:
+            message === detail && error instanceof AgentProcessExitError
+              ? processStoppedTurnText(
+                  error,
+                  this.#label,
+                  (text) => this.#redact(text),
+                  this.options.hostedPlan === true,
+                )
+              : message,
           causeCode,
           ...(turn.stoppedByOpenBot ? { stoppedBy: "openbot" } : {}),
           ...(turn.accountLink ? { link: turn.accountLink } : {}),
