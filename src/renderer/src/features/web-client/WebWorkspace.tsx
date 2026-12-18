@@ -268,7 +268,7 @@ import { createSettingsHostedServersStore } from "@openbot/ui/features/settings/
 import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
 import { SidebarCommunityCard } from "@openbot/ui/features/sidebar/SidebarCommunityCard";
 import { SidebarPromoDeck } from "@openbot/ui/features/sidebar/SidebarPromoDeck";
-import { sidebarAgentOrder } from "@openbot/ui/features/sidebar/sidebar-agent-order";
+import { sidebarAgentJumpOrder, sidebarAgentOrder } from "@openbot/ui/features/sidebar/sidebar-agent-order";
 import {
   computeSidebarAgentStates,
   sidebarAgentWaits,
@@ -481,7 +481,7 @@ import {
 } from "../window/SettingsPageFrame";
 import { WindowBackdrop } from "../window/WindowBackdrop";
 import type { SettingsKind, WindowPage } from "../window/window-page-context";
-import { useWorkspaceShortcuts } from "../window/workspace-shortcuts";
+import { createNeighborAgentShortcuts, useWorkspaceShortcuts } from "../window/workspace-shortcuts";
 import { workflowAgentProgress } from "../workflows/workflow-agent-progress";
 import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits";
 import { createWrappedController } from "../wrapped/wrapped-controller";
@@ -912,6 +912,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       : null;
   });
   const planScreenShown = () => serverPlanScreenShown(blockedServer(), hostedServers.planDeletesAt);
+  const sidebarShown = () => !planScreenShown() && !paywall.server();
   refreshMissingPlanDates(servers, hostedServers.loaded, hostedServers.planDeletesAt, hostedServers.refresh);
   const connectionShown = () => !noHost() && workspace.state.status !== "online" && !blockedServer();
   const frameFirstLoad = () =>
@@ -954,12 +955,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const closeSidebar = () => layout.setSidebarClosed(true);
   const collapseSidebar = () => (phone() ? undefined : closeSidebar);
   const topRowControls = () => {
-    const sidebarShown = !planScreenShown() && !paywall.server();
     const id = server()?.id;
     return {
       history: false,
-      toggle: sidebarShown && (compact() || collapseSidebar() !== undefined),
-      update: sidebarShown && !phone() && id !== undefined && serverUpdateBadge(id) !== null,
+      toggle: sidebarShown() && (compact() || collapseSidebar() !== undefined),
+      update: sidebarShown() && !phone() && id !== undefined && serverUpdateBadge(id) !== null,
     };
   };
   const [marketplaceOpen, setMarketplaceOpen] = createSignal(false);
@@ -3392,6 +3392,21 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     userOpensChat("agent", id);
     return openAgentChat(id);
   }
+  function openSidebarAgent(id: string): void {
+    const threads = agentThreads();
+    const tabId =
+      id === sidebarActiveAgentId() && !pageCovered()
+        ? MAIN_THREAD_ID
+        : sideThreadToOpen(
+            threads?.tasks,
+            workspace.state.agents.find((agent) => agent.id === id),
+            threadWaits(),
+            sidebarAgentStates()[id],
+          )?.id;
+    if (tabId) threads?.tabs.open(id, tabId);
+    setMobilePane("conversation");
+    void select(id);
+  }
   async function openAgentChat(id: string) {
     setCreating(false);
     setHeldUnreadAgentId(null);
@@ -3539,6 +3554,20 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       setKeyboardFocusRequest(++keyboardFocusNonce);
       openAccountSettings();
     },
+  });
+  createNeighborAgentShortcuts({
+    order: () =>
+      sidebarAgentJumpOrder(
+        searchAgents().filter((agent) => !hiddenAgentIds().has(agent.id)),
+        {
+          layout: workspace.state.sidebarLayout,
+          pinnedItems: workspace.preferences.pinnedSidebarItems(),
+          collapsedSectionIds: workspace.preferences.collapsedSidebarSectionIds(),
+        },
+      ),
+    activeId: sidebarActiveAgentId,
+    open: openSidebarAgent,
+    enabled: sidebarShown,
   });
   const followUpRequest = (id: string) => {
     const request = workspace.runtime.followUpRequest?.(id);
@@ -4153,7 +4182,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     />
                   </Show>
                   {sidebarPublishAgent.dialog()}
-                  <Show when={!planScreenShown() && !paywall.server()}>
+                  <Show when={sidebarShown()}>
                     <Sidebar
                       agentsConnecting={!noHost() && !workspace.state.agentsLoaded}
                       channels={sidebarChannels().filter((channel) => !channel.archived)}
@@ -4254,21 +4283,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       }
                       onReorderPinned={workspace.preferences.reorderPinnedSidebarItems}
                       onReorderPeople={() => {}}
-                      onSelectAgent={(id) => {
-                        const threads = agentThreads();
-                        const tabId =
-                          id === sidebarActiveAgentId() && !pageCovered()
-                            ? MAIN_THREAD_ID
-                            : sideThreadToOpen(
-                                threads?.tasks,
-                                workspace.state.agents.find((agent) => agent.id === id),
-                                threadWaits(),
-                                sidebarAgentStates()[id],
-                              )?.id;
-                        if (tabId) threads?.tabs.open(id, tabId);
-                        setMobilePane("conversation");
-                        void select(id);
-                      }}
+                      onSelectAgent={openSidebarAgent}
                       onSelectPerson={() => {}}
                       onCreateAgent={startCreate}
                       createSupported={createSupported()}
@@ -4883,7 +4898,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         browserTabs={workspace.state.browserTabs}
                         activeBrowserTabId={workspace.state.activeBrowserTabId}
                         browserVisibilitySuspended={workspace.state.status !== "online" || conversationHidden()}
-                        workspaceCovered={pageCovered() || hostOffline()}
+                        workspaceCovered={conversationHidden() || hostOffline()}
                         browserControlState={workspace.state.browserControlState}
                         server={server()}
                         presence={
@@ -5065,7 +5080,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onNoticeBrowserTabs={workspace.noticeBrowserTabs}
                   activeBrowserTabId={workspace.state.activeBrowserTabId}
                   browserVisibilitySuspended={workspace.state.status !== "online" || conversationHidden()}
-                  workspaceCovered={pageCovered() || hostOffline()}
+                  workspaceCovered={conversationHidden() || hostOffline()}
                   browserControlState={workspace.state.browserControlState}
                   server={server()}
                   responseStyle={responseStyle()}
