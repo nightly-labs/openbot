@@ -171,6 +171,35 @@ try {
     assert.equal(await readFile(result.saved[1] ?? "", "utf8"), "Ann,12");
   });
 
+  await step("repeated attachments count toward the request and download limits", async () => {
+    const repeated = Array.from({ length: 12 }, (_, index) => {
+      const id = `m-repeat-${index}`;
+      attachments.set(`${id}/signature`, PNG);
+      return { id, payload: { filename: "signature.png", body: { attachmentId: "signature", size: PNG.length } } };
+    });
+    threads.set("t-repeated", repeated);
+    const result = await save("t-repeated");
+    assert.equal(result.kind, "done");
+    if (result.kind !== "done") return;
+    assert.equal(result.saved.length, 1);
+    assert.deepEqual(result.notSaved, ["signature.png", "signature.png"]);
+    assert.equal(requests.filter((line) => line.endsWith("/attachments/signature")).length, 10);
+
+    threads.set("t-bytes", [
+      {
+        id: "m-large",
+        payload: { filename: "large.zip", body: { attachmentId: "a-large", size: 50 * 1024 * 1024 - PNG.length } },
+      },
+      ...repeated.slice(0, 2),
+    ]);
+    const limited = await save("t-bytes");
+    assert.equal(limited.kind, "done");
+    if (limited.kind !== "done") return;
+    assert.equal(limited.saved.length, 1);
+    assert.deepEqual(limited.notSaved, ["large.zip"]);
+    assert.ok(!requests.some((line) => line.endsWith("/attachments/a-large")));
+  });
+
   await step("an email without attachments says so", async () => {
     assert.deepEqual(await save(PLAIN_THREAD), { kind: "none" });
   });

@@ -5,8 +5,8 @@ import { type GmailAccountToken, type GmailApi, gmailRequest } from "./gmail-dra
 
 const MESSAGES_BODY_LIMIT = 16 * 1024 * 1024;
 const ATTACHMENT_JSON_SLACK = 4096;
-const SAVED_FILES = 10;
-const SAVED_BYTES = 50 * 1024 * 1024;
+const MAX_FILES = 10;
+const MAX_BYTES = 50 * 1024 * 1024;
 const FALLBACK_TYPE = "application/octet-stream";
 const NOT_FOUND_STATUSES: ReadonlySet<number> = new Set([400, 401, 403, 404]);
 
@@ -70,14 +70,21 @@ export const saveGmailAttachments = Effect.fn("Gmail.saveAttachments")(function*
     const saved: string[] = [];
     const notSaved: string[] = [];
     const seen = new Set<string>();
-    let bytesLeft = SAVED_BYTES;
+    let bytesLeft = MAX_BYTES;
+    let requestsLeft = MAX_FILES;
+    let downloadBytesLeft = MAX_BYTES;
     for (const file of files) {
-      if (saved.length >= SAVED_FILES || file.size > bytesLeft) {
+      const download = file.attachmentId !== undefined;
+      const limit = download ? Math.min(bytesLeft, downloadBytesLeft) : bytesLeft;
+      if (saved.length >= MAX_FILES || file.size > limit || (download && (requestsLeft === 0 || limit === 0))) {
         notSaved.push(file.name);
         continue;
       }
-      const bytes = yield* fileBytes(api, account.token, file, bytesLeft);
-      if (bytes === null || bytes.byteLength > bytesLeft) {
+      if (download) requestsLeft -= 1;
+      const requestLimit = download && file.size > 0 ? file.size : limit;
+      const bytes = yield* fileBytes(api, account.token, file, requestLimit);
+      if (download) downloadBytesLeft -= Math.min(limit, bytes?.byteLength ?? requestLimit);
+      if (bytes === null || bytes.byteLength > limit) {
         notSaved.push(file.name);
         continue;
       }
