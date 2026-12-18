@@ -302,6 +302,7 @@ async function openService(name: string) {
     accountOf,
     create,
     sendToEmptyAccount,
+    deliveryStatus: (deliveryId: string) => mailbox.getDelivery(deliveryId)?.delivery.status ?? null,
     runEmptyAccountTurn,
     shownErrors,
   };
@@ -354,17 +355,21 @@ try {
 
   await withService("plan-limit", async (scene) => {
     const alone = await scene.create("Alone plan limit");
-    const { since } = await scene.sendToEmptyAccount(alone, PLAN_LIMIT_TEXT);
+    const { since, deliveryId } = await scene.sendToEmptyAccount(alone, PLAN_LIMIT_TEXT);
     const limit = await waitFor("the usage limit notice", () =>
       scene.events
         .slice(since)
         .find((event) => event.type === "usage-limit-reached" && event.agentId === alone && event.provider === "codex"),
     );
     const shown = scene.shownErrors(since, alone);
+    const status = await waitFor("the held message to leave the running turn", () => {
+      const value = scene.deliveryStatus(deliveryId);
+      return value !== "starting" && value !== "running" && value;
+    });
     pass(
       "A credits text with a reset time stays a plan limit: the message waits for the reset and the chat shows no provider error",
-      limit !== undefined && !shown.some((text) => text.includes(PLAN_LIMIT_TEXT)),
-      { limit, shown },
+      status !== "failed" && status !== "completed" && !shown.some((text) => text.includes(PLAN_LIMIT_TEXT)),
+      { limit, status, shown },
     );
   });
   report.passed = true;
