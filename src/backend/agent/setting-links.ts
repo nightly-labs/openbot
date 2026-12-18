@@ -96,6 +96,13 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     about: "The background picture or pattern of chats.",
     words: "wallpaper pattern image",
   },
+  "appearance.chat-backdrop": {
+    title: "Backdrop",
+    place: `On a computer: ${APP} > Appearance > Backdrop. On the phone app: Settings > Appearance > the Backdrop tab.`,
+    about:
+      "A scene, picture, GIF, video or agent page behind the whole window, only on the device where it is set. None removes it. The Undo button of an agent's new backdrop shows only for a few seconds; after that, the user selects None or another backdrop here.",
+    words: "scene scenes behind window animated video gif",
+  },
   "appearance.logo-color": {
     title: "Logo color",
     place: `${APP} > Appearance`,

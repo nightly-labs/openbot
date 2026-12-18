@@ -16,6 +16,7 @@ export const SETTING_LINK_SCOPES = {
   "appearance.chat-color": "app",
   "appearance.bubble-style": "app",
   "appearance.chat-background": "app",
+  "appearance.chat-backdrop": "app",
   "appearance.logo-color": "app",
   "notifications.desktop": "app",
   "notifications.preview": "app",
