@@ -448,6 +448,7 @@ export class LocalMcpBridge {
           const abandon = () => abandoned.abort();
           const stopWaiting = () => abandoned.abort(PROVIDER_STOPPED_WAITING);
           extra.signal.addEventListener("abort", stopWaiting, { once: true });
+          if (extra.signal.aborted) stopWaiting();
           route.running.set(extra.requestId, abandoned);
           const progressToken = extra._meta?.progressToken;
           let progress = 0;
@@ -644,8 +645,8 @@ function handleBridgeRequest(
   body: JSONRPCMessage | JSONRPCMessage[] | undefined,
   enableJsonResponse: boolean,
 ): Promise<void> {
-  if (!enableJsonResponse) return transport.handleRequest(request, response, body);
   if (response.destroyed || response.closed) return Promise.resolve();
+  if (!enableJsonResponse) return transport.handleRequest(request, response, body);
   return new Promise<void>((resolve, reject) => {
     const onClose = () => {
       if (!response.writableFinished) resolve();

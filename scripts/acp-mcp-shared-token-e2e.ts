@@ -295,6 +295,9 @@ try {
   assert.equal(listResponse.status, 200, "List tools returns HTTP 200.");
   assert.match(listResponse.headers.get("content-type") ?? "", /^application\/json\b/i, "List tools answers as JSON.");
 
+  const listPayload = await listResponse.json();
+  assert.equal(isRecord(listPayload) ? listPayload.id : null, 3, "List tools carries the request id.");
+
   turns.set("thread-json", "turn-json");
   const callResponse = await fetch(jsonUrl, {
     method: "POST",
@@ -307,6 +310,8 @@ try {
     /^application\/json\b/i,
     "A tool call without a progress token answers as JSON.",
   );
+  const callPayload = await callResponse.json();
+  assert.equal(isRecord(callPayload) ? callPayload.id : null, 4, "A plain tool call carries the request id.");
 
   const progressCallResponse = await fetch(jsonUrl, {
     method: "POST",
