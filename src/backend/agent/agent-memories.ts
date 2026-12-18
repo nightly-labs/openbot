@@ -433,7 +433,7 @@ export class AgentMemories {
           ...((site ?? current?.site) ? { site: site ?? current?.site } : {}),
         };
         if (essentialMemoryBytes([...others, candidate]) > AGENT_MEMORY_CONTEXT_BUDGET_BYTES) {
-          if (current && sourceSelection?.inclusion === "essential")
+          if (current && (sourceSelection?.inclusion === "essential" || duplicateSelection?.userControlled))
             return openBotToolFailure(sourceText("error.backend.memoryEssentialBudget"));
           inclusion = "searchable";
         }
@@ -709,13 +709,15 @@ export class AgentMemories {
   #commitRemember(mutation: Extract<PendingMemoryMutation, { type: "remember" }>, createdMemories: Set<string>): void {
     this.#memories.withMemoryTransaction(() => {
       const normalized = normalizeMemoryText(mutation.text);
-      const duplicate =
-        this.#memories
-          .list(mutation.agentId)
-          .find((memory) => memory.id !== mutation.memoryId && memory.text === mutation.text) ??
-        this.#memories
-          .listArchived(mutation.agentId)
-          .find((memory) => memory.id !== mutation.memoryId && normalizeMemoryText(memory.text) === normalized);
+      const activeDuplicate = this.#memories
+        .list(mutation.agentId)
+        .find((memory) => memory.id !== mutation.memoryId && memory.text === mutation.text);
+      const archivedDuplicate = !activeDuplicate
+        ? this.#memories
+            .listArchived(mutation.agentId)
+            .find((memory) => memory.id !== mutation.memoryId && normalizeMemoryText(memory.text) === normalized)
+        : undefined;
+      const duplicate = activeDuplicate ?? archivedDuplicate;
       const duplicateSelection = duplicate ? this.#memories.getSelection(mutation.agentId, duplicate.id) : null;
       if (mutation.duplicate) {
         if (
@@ -724,7 +726,17 @@ export class AgentMemories {
         )
           return;
       } else if (duplicate && !createdMemories.has(duplicate.id)) return;
-      if (duplicateSelection?.userControlled && duplicateSelection.inclusion !== mutation.inclusion) return;
+      const archivedEssentialRestore =
+        archivedDuplicate !== undefined &&
+        !mutation.memoryId &&
+        duplicateSelection?.inclusion === "essential" &&
+        mutation.inclusion === "searchable";
+      if (
+        duplicateSelection?.userControlled &&
+        duplicateSelection.inclusion !== mutation.inclusion &&
+        !archivedEssentialRestore
+      )
+        return;
       if (mutation.memoryId) {
         const current = this.#memories.get(mutation.agentId, mutation.memoryId);
         const selection = this.#memories.getSelection(mutation.agentId, mutation.memoryId);

@@ -80,7 +80,7 @@ export function AgentMemoriesView(props: AgentMemoriesViewProps) {
   let archiveRow: HTMLButtonElement | undefined;
   const [query, setQuery] = createSignal("");
   const [archiveQuery, setArchiveQuery] = createSignal("");
-  const searching = () => query().trim() !== "";
+  const searching = () => props.memories.length > 0 && query().trim() !== "";
   const addBlocked = () => props.reachedLimit !== null && props.archivesAtLimit !== true;
   const limitText = (limit: number) =>
     props.archivesAtLimit === true
