@@ -90,6 +90,7 @@ import {
   SUBAGENTS_UPDATED_METHOD,
   type SubagentChange,
   stopSubagents,
+  subagentFor,
 } from "./agent/subagent-updates";
 import { toolProgressText } from "./agent/thread-items";
 import {
@@ -3475,8 +3476,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   }
 
   #leftOpenAtTurnEnd(item: ThreadItem): boolean {
-    const startsTask = this.#flavor.unsentTaskTurns?.startsTask;
-    return item.toolKind !== "execute" && !(startsTask && item.id !== undefined && startsTask(item.id, item.arguments));
+    const input = item.arguments;
+    if (item.toolKind === "execute" || item.id === undefined) return false;
+    if (isRecord(input) && (input.run_in_background === true || input.background === true)) return false;
+    if (subagentFor(this.#subagents, item.id)?.background === true) return false;
+    return this.#flavor.unsentTaskTurns?.startsTask(item.id, input) !== true;
   }
 
   readonly #awaitSessionChange = Effect.fn("AcpAgentClient.awaitSessionChange")(function* (
