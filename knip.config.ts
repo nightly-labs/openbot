@@ -16,6 +16,7 @@ const config: KnipConfig = {
     "apps/auth-api/src/lib/plugin-catalog.generated.ts": ["exports", "types"],
   },
   ignoreBinaries: [
+    "agy",
     "java",
     "xterm",
     "ssh-keygen",
@@ -42,6 +43,7 @@ const config: KnipConfig = {
     "dbus-run-session",
     "dbus-daemon",
     "xcode-select",
+    "xcrun",
     "sips",
     "iconutil",
     "swiftc",
