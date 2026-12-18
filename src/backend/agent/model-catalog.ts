@@ -82,10 +82,11 @@ export class ModelCatalog {
     provider: AgentProvider,
     client: AgentClient,
     catalog: ProviderModelCatalog,
+    running: AgentClient | undefined,
   ) {
     if (!catalog.source) return false;
     const result = yield* Effect.result(catalog.source(client, providerCheckTimeoutMs(5_000)));
-    if (this.#options.client(provider) !== client) return false;
+    if (this.#options.client(provider) !== running) return false;
     if (Result.isFailure(result)) logger.warn("A provider did not give the source of its models.", { provider });
     const source = Result.isSuccess(result) ? result.success.source : null;
     const startSettings = Result.isSuccess(result) ? result.success.startSettings : null;
@@ -216,7 +217,7 @@ export class ModelCatalog {
           const startedAt = performance.now();
           return yield* Effect.gen({ self: this }, function* () {
             const [{ models: sorted, listed }, sourceChanged] = yield* Effect.all(
-              [this.read(client, catalog), this.#readSource(provider, client, catalog)],
+              [this.read(client, catalog), this.#readSource(provider, client, catalog, client)],
               { concurrency: "unbounded" },
             );
             logger.info("A provider listed its models.", {
@@ -270,14 +271,15 @@ export class ModelCatalog {
   readonly relist = Effect.fn("ModelCatalog.relist")(function* (
     this: ModelCatalog,
     provider: AgentProvider,
-    options: { quiet?: boolean; onQuietFailure?: () => void } = {},
+    options: { quiet?: boolean; onQuietFailure?: () => void; client?: AgentClient } = {},
   ) {
-    const client = this.#options.client(provider);
+    const running = this.#options.client(provider);
+    const client = options.client ?? running;
     const catalog = BUILT_IN_PROVIDER_DRIVERS.find((driver) => driver.id === provider)?.catalog ?? {};
     if (!client) return false;
     const startedAt = performance.now();
     const result = yield* Effect.result(this.read(client, catalog, this.#options.requestTimeoutMs));
-    if (this.#options.client(provider) !== client) return false;
+    if (this.#options.client(provider) !== running) return false;
     const durationMs = Math.round(performance.now() - startedAt);
     if (Result.isFailure(result)) {
       if (!options.quiet) this.#options.recordProviderError(provider, result.failure.cause);
@@ -292,8 +294,8 @@ export class ModelCatalog {
     const { models, listed } = result.success;
     logger.info("A provider listed its models.", { provider, count: models.length, durationMs });
     if ((catalog.fallback || options.quiet) && listed === 0) return false;
-    yield* this.#readSource(provider, client, catalog);
-    if (this.#options.client(provider) !== client) return false;
+    yield* this.#readSource(provider, client, catalog, running);
+    if (this.#options.client(provider) !== running) return false;
     const current = this.#models;
     this.#models = withPublicIds(
       BUILT_IN_PROVIDER_DRIVERS.flatMap(({ id }) =>
