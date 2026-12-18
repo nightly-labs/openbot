@@ -335,7 +335,7 @@ function parsesAsYaml(text: string): boolean {
   }
 }
 
-function withQuotedFrontmatter(bytes: Uint8Array): Uint8Array {
+export function withQuotedFrontmatter(bytes: Uint8Array): Uint8Array {
   const { files, executable } = readSkillArchive(bytes);
   const skillFile = files["SKILL.md"];
   if (!skillFile) return bytes;
