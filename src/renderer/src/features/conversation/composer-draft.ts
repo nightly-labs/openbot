@@ -157,7 +157,7 @@ export function queueEditChanged(
   );
 }
 
-export const THREAD_QUEUE_EDIT_STORAGE_KEY = "openbot:thread-queue-edit";
+const THREAD_QUEUE_EDIT_STORAGE_KEY = "openbot:thread-queue-edit";
 export interface StoredThreadQueueEdit extends StoredQueueEdit {
   taskId: string;
   draftKey: string;
