@@ -17,6 +17,8 @@ export const messages = {
   "memory.inclusion.automatic": "Решает агент",
   "memory.limitAgent":
     "У этого агента достигнут лимит в {limit} записей памяти. Измените, объедините или удалите запись, прежде чем добавлять новую.",
+  "memory.limitAgentArchive":
+    "У этого агента достигнут лимит в {limit} записей памяти. Новая запись переносит в архив запись, которая используется реже всего.",
   "memory.limitChannel":
     "У этого канала достигнут лимит в {limit} записей памяти. Измените, объедините или удалите запись, прежде чем добавлять новую.",
   "memory.loading": "Загрузка записей памяти…",
@@ -35,6 +37,14 @@ export const messages = {
   "memory.edit": "Изменить запись памяти",
   "memory.editAction": "Изменить",
   "memory.deleteAction": "Удалить",
+  "memory.archiveAction": "Архивировать",
+  "memory.restoreAction": "Восстановить",
+  "memory.archive.row": "В архиве",
+  "memory.archive.title": "Записи в архиве",
+  "memory.archive.back": "Назад к архиву",
+  "memory.archive.search": "Поиск по архиву",
+  "memory.archive.empty": "В архиве нет записей.",
+  "memory.archive.date": "В архиве с {date}",
   "memory.learned": "Усвоено автоматически",
   "memory.manual": "Внесено вручную",
   "memory.unknownDate": "Дата не указана",
@@ -46,6 +56,8 @@ export const messages = {
   "memory.saveFailed": "Не удалось сохранить запись памяти.",
   "memory.updateFailed": "Не удалось обновить запись памяти.",
   "memory.deleteFailed": "Не удалось удалить запись памяти.",
+  "memory.archiveFailed": "Не удалось архивировать запись памяти.",
+  "memory.restoreFailed": "Не удалось восстановить запись памяти.",
   "memory.deleteUndo.title": "Запись удалена",
   "memory.deleteUndo.action": "Отменить",
   "memory.clearFailed": "Не удалось очистить записи памяти.",

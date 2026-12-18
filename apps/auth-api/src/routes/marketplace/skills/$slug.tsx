@@ -19,6 +19,7 @@ export const Route = createFileRoute("/marketplace/skills/$slug")({
     const skill = loaderData.skill;
     return marketplaceListingHead(
       {
+        kind: "skill",
         path: marketplaceListingPath({ kind: "skill", id: skill.slug }),
         text: loaderData.text,
         cardUrl: skill.cardUrl,

@@ -1198,10 +1198,26 @@
 
 button.chat-action-target:hover,
 .chat-action-agent-menu-trigger:hover,
-.chat-action-agent-menu-trigger[aria-expanded="true"] {
+.chat-action-agent-menu-trigger[aria-expanded="true"],
+.chat-action-activity-toggle[aria-expanded="true"] {
   background: var(--openbot-bg-control-hover);
   box-shadow: 0 0 0 1px var(--openbot-border-strong);
   color: var(--openbot-text-primary);
+}
+
+.chat-action-activity-chevron {
+  color: var(--openbot-text-muted);
+  transition: transform var(--openbot-duration-fast) var(--openbot-ease-out);
+}
+
+.chat-action-activity-toggle[aria-expanded="true"] .chat-action-activity-chevron {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-action-activity-chevron {
+    transition: none;
+  }
 }
 
 button.chat-action-target:focus-visible,

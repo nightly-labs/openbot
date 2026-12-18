@@ -8,6 +8,7 @@ import {
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { AGENT_INSTRUCTIONS_ROUTES } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEMORIES_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memories-v1";
+import { AGENT_MEMORY_ARCHIVE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-archive-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import {
   addAgentFolder,
@@ -27,8 +28,11 @@ import {
 } from "@openbot/team-client/team-admin-requests";
 import {
   type AgentMemoriesRequest,
+  archiveAgentMemory,
   readAgentMemories,
   readAgentMemorySelection,
+  readArchivedAgentMemories,
+  restoreAgentMemory,
   setAgentMemoryInclusion,
   type TeamApiRequest,
 } from "@openbot/team-client/team-api-requests";
@@ -71,6 +75,12 @@ export function webAgentMemoriesApi(
     clearMemories: async (agentId) => {
       await request()("DELETE", TEAM_API_ROUTES.agent.memories(agentId), () => undefined);
     },
+    listArchivedMemories: (agentId) =>
+      hasCapability(AGENT_MEMORY_ARCHIVE_CAPABILITY)
+        ? runTeamEffect(readArchivedAgentMemories(memoryRequest, agentId))
+        : Promise.resolve([]),
+    archiveMemory: (input) => runTeamEffect(archiveAgentMemory(memoryRequest, input)),
+    restoreMemory: (input) => runTeamEffect(restoreAgentMemory(memoryRequest, input)),
     onEvent: (listener) =>
       onHostEvent?.((event) => {
         if (event.type === "memories-changed") listener(event);

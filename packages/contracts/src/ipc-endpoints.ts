@@ -104,8 +104,10 @@ import type {
 import type { AgentInstructionsFile, SaveAgentInstructionsInput } from "./ipc-agent-instructions";
 import type {
   AgentMemory,
+  AgentMemoryArchiveInput,
   AgentMemoryLimitPreference,
   AgentMemorySelectionState,
+  ArchivedAgentMemory,
   CreateAgentMemoryInput,
   DeleteAgentMemoryInput,
   HostAgentMemoryLimit,
@@ -2017,6 +2019,9 @@ export const IPC_ENDPOINTS = {
     updateMemory: scopedRequest<UpdateAgentMemoryInput, AgentMemory>()("agent:update-memory"),
     deleteMemory: scopedRequest<DeleteAgentMemoryInput, void>()("agent:delete-memory"),
     clearMemories: scopedRequest<string, void>()("agent:clear-memories"),
+    listArchivedMemories: scopedRequest<string, ArchivedAgentMemory[]>()("agent:list-archived-memories"),
+    archiveMemory: scopedRequest<AgentMemoryArchiveInput, void>()("agent:archive-memory"),
+    restoreMemory: scopedRequest<AgentMemoryArchiveInput, void>()("agent:restore-memory"),
   },
   sharedTables: {
     listTables: scopedQuery<SharedTable[]>()("shared:list-tables"),

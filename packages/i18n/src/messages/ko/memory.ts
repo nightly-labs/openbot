@@ -17,6 +17,8 @@ export const messages = {
   "memory.inclusion.automatic": "에이전트가 결정",
   "memory.limitAgent":
     "이 에이전트는 메모리 {limit}개 한도에 도달했어요. 메모리를 더 추가하려면 기존 메모리를 수정하거나 병합하거나 삭제해 주세요.",
+  "memory.limitAgentArchive":
+    "이 에이전트는 메모리 {limit}개 한도에 도달했어요. 새 메모리를 추가하면 가장 적게 쓰인 메모리가 보관함으로 이동해요.",
   "memory.limitChannel":
     "이 채널은 메모리 {limit}개 한도에 도달했어요. 메모리를 더 추가하려면 기존 메모리를 수정하거나 병합하거나 삭제해 주세요.",
   "memory.loading": "메모리를 불러오는 중…",
@@ -35,6 +37,14 @@ export const messages = {
   "memory.edit": "메모리 수정",
   "memory.editAction": "편집",
   "memory.deleteAction": "삭제",
+  "memory.archiveAction": "보관",
+  "memory.restoreAction": "복원",
+  "memory.archive.row": "보관됨",
+  "memory.archive.title": "보관된 메모리",
+  "memory.archive.back": "보관된 메모리로 돌아가기",
+  "memory.archive.search": "보관된 메모리 검색",
+  "memory.archive.empty": "보관된 메모리가 없어요.",
+  "memory.archive.date": "{date}에 보관됨",
   "memory.learned": "자동으로 학습함",
   "memory.manual": "직접 추가함",
   "memory.unknownDate": "날짜 알 수 없음",
@@ -46,6 +56,8 @@ export const messages = {
   "memory.saveFailed": "메모리를 저장할 수 없어요.",
   "memory.updateFailed": "메모리를 업데이트할 수 없어요.",
   "memory.deleteFailed": "메모리를 삭제할 수 없어요.",
+  "memory.archiveFailed": "메모리를 보관할 수 없어요.",
+  "memory.restoreFailed": "메모리를 복원할 수 없어요.",
   "memory.deleteUndo.title": "메모리를 삭제했어요",
   "memory.deleteUndo.action": "실행 취소",
   "memory.clearFailed": "메모리를 지울 수 없어요.",

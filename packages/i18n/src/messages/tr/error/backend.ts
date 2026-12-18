@@ -185,6 +185,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "Bir ajanın en fazla {limit} anısı olabilir.",
   "error.backend.agentMemoryLimitReached":
     "{limit} bellekten {saved} tanesi kayıtlı. Yer açmak için ilgili iki belleğin birleşik metniyle bir belleği memoryId ile güncelleyin ve diğerini silin ya da artık doğru olmayan bir belleği silin. Sonra tekrar deneyin.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "{limit} bellekten {saved} tanesi kayıtlı. Bu bellek kaydedildiğinde, en uzun süredir kullanılmayan bellek arşive taşınır. search_memories arşivlenen bellekleri de bulur ve geri yükler.",
+  "error.backend.agentMemoryArchiveFull":
+    "Bu ajanın {limit} belleği var ve hiçbiri arşive taşınamıyor. Önce bir belleği silin veya arşivleyin.",
   "error.backend.agentMemoryLimitExceeded":
     "{saved} belleğiniz var ve sınır {limit}. Kullanıcı sınırı kayıtlı bellek sayısının altına ayarladı. Yer açmak için bellek silmeyin. Kullanıcıya bu belleğin kaydedilmediğini söyleyin.",
   "error.backend.channelHistoryArriving": "Paylaşılan bir mesajın gelmesi sürüyor. Bittiğinde devam edin.",
@@ -595,6 +599,7 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Taslak, OpenBot gösterdikten sonra değişti, bu yüzden gönderilmedi. Ajandan yeniden göstermesini iste.",
   "error.backend.gmailSendFailed": "Gmail taslağı göndermedi: {reason}",
+  "error.backend.outlookSendFailed": "Outlook taslağı göndermedi: {reason}",
   "error.backend.memorySourceSignedOut":
     "Bu ajan için {name} oturumu açık değil. Kullanıcıdan ayarlarınızda yeniden oturum açmasını isteyin.",
   "error.backend.webhookDomainInvalid": "Bir alan adı girin, örneğin hooks.example.com.",

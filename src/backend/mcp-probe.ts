@@ -22,6 +22,7 @@ import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/tran
 import { type CallToolRequest, ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { GITHUB_CONNECTOR_MCP_SERVER_ID, type McpServerConfig } from "@openbot/contracts/ipc";
+import { isOutlookMcpUrl } from "@openbot/contracts/outlook-mcp";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Schema } from "effect";
@@ -51,6 +52,7 @@ import {
 } from "./mcp-provider-shapes";
 import { redactMcpSecrets, redactMcpValues } from "./mcp-redaction";
 import { hasSchemaLoop } from "./mcp-schema-loops";
+import { withMicrosoftGraphMcpFetch } from "./microsoft-graph-mcp";
 import { UNTRUSTED_CERTIFICATE_CODES } from "./tls-certificate-errors";
 
 const MCP_PROBE_TIMEOUT_MS = 30_000;
@@ -550,12 +552,16 @@ function createTransport(
     const headers = authProvider
       ? Object.fromEntries(config.headers.map(({ key, value }) => [key, value]))
       : mcpHandoffHeaders(server);
-    return new StreamableHTTPClientTransport(new URL(authProvider ? config.url : handoffUrl(server)), {
-      fetch: signIn
-        ? signIn.watchRegistration(
+    const transportFetch = signIn
+      ? signIn.watchRegistration(
+          withMicrosoftGraphMcpFetch(
             botProtectionRefusingFetch(secureOAuthFetch({ resource: config.url, mcpTraffic: true })),
-          )
-        : challengeRecordingFetch(onChallenge),
+            config.url,
+          ),
+        )
+      : challengeRecordingFetch(onChallenge, config.url);
+    return new StreamableHTTPClientTransport(new URL(authProvider ? config.url : handoffUrl(server)), {
+      fetch: transportFetch,
       ...(authProvider ? { authProvider } : {}),
       requestInit: { headers },
     });
@@ -575,9 +581,10 @@ function handoffUrl(server: ResolvedMcpServer): string {
   return server.proxied ? server.url : server.config.url;
 }
 
-function challengeRecordingFetch(onChallenge: (challenge: McpChallenge) => void): FetchLike {
+function challengeRecordingFetch(onChallenge: (challenge: McpChallenge) => void, resource: string): FetchLike {
+  const run = withMicrosoftGraphMcpFetch(fetchAgainWhenNotConnected, resource);
   return async (input, init) => {
-    const response = await refuseBotProtection(await fetchAgainWhenNotConnected(input, init), input);
+    const response = await refuseBotProtection(await run(input, init), input);
     if (response.status === 401 || response.status === 403) {
       const challenge = response.headers.get("www-authenticate") ?? "";
       const bearer = /(?:^|,)\s*bearer\b/iu.test(challenge);
@@ -643,6 +650,7 @@ function signInMetadata(url: string): string[] {
 }
 
 const advertisesOAuth = Effect.fnUntraced(function* (url: string, remainingMs: number, paths: readonly string[]) {
+  if (isOutlookMcpUrl(url)) return true;
   if (remainingMs <= 0) return null;
   const { origin } = new URL(url);
   const lookups = paths.map((path) =>

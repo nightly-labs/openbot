@@ -148,9 +148,13 @@ function httpRow(name: string, url: string): McpServerConfig {
 
 const googleUsage = new GoogleMcpUsage(() => new Date("2027-04-09T12:00:00Z"));
 
+const tokenReads: string[] = [];
 const oauth: McpOAuthAuthority = {
   googleMcpUsage: googleUsage,
-  accessToken: () => Effect.succeed("ya29.e2e-access"),
+  accessToken: (url) => {
+    tokenReads.push(url);
+    return Effect.succeed("ya29.e2e-access");
+  },
   refreshAccessToken: () => Effect.succeed(null),
   endRefusedSignIn: () => Effect.succeed(false),
   recordScopeRefusal: () => Effect.void,
@@ -263,6 +267,18 @@ try {
     assert.ok(found, `the row for ${url} is saved`);
     return found;
   };
+  await step("Gmail reads tokens only for accounts the calling agent can use", async () => {
+    const allowed = row(OWN_ROW);
+    const accounts = await runCauseEffect(opened.accountTokens(GMAIL, (id) => id === allowed.id));
+    assert.deepEqual(tokenReads, [OWN_ROW]);
+    assert.deepEqual(
+      accounts.map((account) => account.name),
+      [allowed.name],
+    );
+    assert.deepEqual(await runCauseEffect(opened.accountTokens(GMAIL, () => false)), []);
+    assert.deepEqual(tokenReads, [OWN_ROW]);
+    return "One permitted account, then no access. Only the permitted token was read.";
+  });
   const connect = async (url: string, agentId: string | null = null) => {
     const endpoint = await runCauseEffect(opened.endpoint(row(url), agentId));
     assert.ok("proxied" in endpoint && endpoint.proxied, "the Google server goes through the sign-in proxy");

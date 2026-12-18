@@ -29,6 +29,7 @@ import { cloudflareAccessAllows } from "./cloudflare-access";
 import { CompanySignInError, CompanySignInService } from "./company-sign-in";
 import type { ContactMessageServices } from "./contact-message";
 import { type CreditMediaPayer, CreditMediaService } from "./credit-media-service";
+import { sha256 } from "./crypto";
 import { CustomServerOffers } from "./custom-server-offers";
 import { D1AuthRepository } from "./d1-auth-repository";
 import { DiscordAppError, DiscordAppService } from "./discord-app";
@@ -663,6 +664,20 @@ export function requestUser(request: Request, reads: SessionReads = "replica") {
     ? service.authenticateAccessToken(credential, checked)
     : service.authenticate(credential, checked);
 }
+
+export const requestAuthenticatedSession = Effect.fn("Auth.requestAuthenticatedSession")(function* (
+  request: Request,
+  reads: SessionReads = "replica",
+) {
+  const credential = bearerCredential(request);
+  if (!credential) return null;
+  const checked = isStrictAccountWrite(request.method, new URL(request.url).pathname) ? "strict" : reads;
+  const service = requestAuthService();
+  if (isAccessToken(credential)) return yield* service.authenticateAccessTokenSession(credential, checked);
+  const user = yield* service.authenticate(credential, checked);
+  if (!user) return null;
+  return { user, authSessionHash: yield* sha256(credential) };
+});
 
 export function skillErrorResponse(error: unknown): Response {
   if (error instanceof MarketplaceQueryError) return apiError(400, error.code, error.message);

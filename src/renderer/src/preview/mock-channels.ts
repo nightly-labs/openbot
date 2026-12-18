@@ -43,6 +43,10 @@ function storedBrowser(channel: Channel | undefined): Pick<Channel, "browser"> {
   return channel?.browser === undefined ? {} : { browser: channel.browser };
 }
 
+function storedParallelLimit(channel: Channel | undefined): Pick<Channel, "parallelLimit"> {
+  return channel?.parallelLimit === undefined ? {} : { parallelLimit: channel.parallelLimit };
+}
+
 export interface MockChannelSeed {
   channel: Channel;
   messages: ChannelMessage[];
@@ -99,6 +103,7 @@ export function createMockChannels(
         input.type === "save"
           ? {
               retryRule: channels.get(input.channelId)?.retryRule ?? "wait",
+              ...storedParallelLimit(channels.get(input.channelId)),
               ...storedPicture(channels.get(input.channelId)),
               ...(channels.get(input.channelId)?.isolated ? { isolated: true } : {}),
               ...storedBrowser(channels.get(input.channelId)),
@@ -119,6 +124,7 @@ export function createMockChannels(
           if (task.state !== "completed" && task.state !== "cancelled") task.state = "paused";
         }
       if (input.type === "set-retry") channel.retryRule = input.rule;
+      if (input.type === "set-parallel-limit") channel.parallelLimit = input.limit;
       for (const task of work) {
         if (task.state !== "waiting" || task.retry?.at == null) continue;
         const retryNow = input.type === "retry-now";

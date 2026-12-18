@@ -272,6 +272,21 @@ export const messages = {
   "chat.marker.run.cancelled": "שגרה בוטלה",
   "chat.marker.runGroup.count": { one: "הרצה אחת", two: "שתי הרצות", other: "{count} הרצות" },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": {
+    one: "עדכון קודם אחד",
+    two: "שני עדכונים קודמים",
+    other: "{count} עדכונים קודמים",
+  },
+  "chat.marker.activityGroup.show": {
+    one: "הצגת עדכון קודם אחד",
+    two: "הצגת שני עדכונים קודמים",
+    other: "הצגת {count} עדכונים קודמים",
+  },
+  "chat.marker.activityGroup.hide": {
+    one: "הסתרת עדכון קודם אחד",
+    two: "הסתרת שני עדכונים קודמים",
+    other: "הסתרת {count} עדכונים קודמים",
+  },
   "chat.marker.runGroup.show": {
     one: "הצגת הרצה אחת של {name}",
     two: "הצגת שתי הרצות של {name}",

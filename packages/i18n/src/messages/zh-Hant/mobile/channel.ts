@@ -3,6 +3,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.parallel.label": "同時工作的智慧體",
+  "mobile.channel.parallel.hint": "可以同時工作的成員數量。",
+  "mobile.channel.parallel.default": "{count}（預設）",
   "mobile.channel.retry.when": "智慧體未回覆時",
   "mobile.channel.retry.wait": "等我處理",
   "mobile.channel.retry.backup": "最多重試 3 次，然後使用備用模型",

@@ -20,6 +20,7 @@ import type {
   AgentApproval,
   AgentEvent,
   AgentMemory,
+  AgentMemoryArchiveInput,
   AgentMemorySelectionState,
   AgentModelId,
   AgentModelOption,
@@ -38,6 +39,7 @@ import type {
   AgentTaskWindow,
   AgentUsageLimitReturn,
   AgentWaitsSnapshot,
+  ArchivedAgentMemory,
   ArchivedAgentTasksPage,
   AskSideQuestionInput,
   AttachmentDataInput,
@@ -79,6 +81,7 @@ import type {
   GeminiLiveSession,
   GenerateAgentProfileInput,
   HiddenAgentsSnapshot,
+  HostAnalytics,
   HostAnalyticsInput,
   ListArchivedAgentTasksInput,
   ListChannelRoutineRunsInput,
@@ -217,6 +220,7 @@ import {
   workflowCatalogSource,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
+import { OUTLOOK_MAIL_MCP_URL } from "@openbot/contracts/outlook-mcp";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { AGENT_THREAD_READS_LIMIT } from "@openbot/contracts/team-protocol/agent-thread-reads-v1";
 import type { AttentionQueueItem } from "@openbot/contracts/team-protocol/attention-queue-v1";
@@ -721,6 +725,7 @@ function agentCreateKey(sender: ConversationMessageSender | undefined, operation
 const MAX_SECTION_TEAMMATES = 32;
 const TASK_STOP_WAIT_MS = 15_000;
 const SERVER_RECAP_CACHE_MS = 15 * 60 * 1000;
+const KEPT_USAGE_REPORTS = 8;
 const SERVER_RECAP_CACHE_SIZE = 64;
 
 function serverRecapPersonKey(person: ServerRecapPerson): string {
@@ -755,6 +760,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     { readAt: number; people: readonly ServerRecapPerson[]; recaps: Map<string, ServerRecap> }
   >();
   #messageTotals?: { readAt: number; totals: Map<string, SentMessageStats> };
+  readonly #usageReports = new Map<string, HostAnalytics>();
   readonly #messageReads = Semaphore.makeUnsafe(1);
   readonly #serverRecapReads = Semaphore.makeUnsafe(1);
   readonly #backfillProviderHistory = coalescedPasses(() =>
@@ -2761,7 +2767,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         },
         (mcpServerId, agentId) => this.#mcpAgentAccess?.(mcpServerId, agentId) ?? true,
       ),
-      gmailAccounts: () => this.#mcp.accountTokens(GMAIL_MCP_URL),
+      gmailAccounts: (agentId) =>
+        this.#mcp.accountTokens(
+          GMAIL_MCP_URL,
+          (id) => agentId === undefined || (this.#mcpAgentAccess?.(id, agentId) ?? true),
+        ),
+      outlookAccounts: (agentId) =>
+        this.#mcp.accountTokens(
+          OUTLOOK_MAIL_MCP_URL,
+          (id) => agentId === undefined || (this.#mcpAgentAccess?.(id, agentId) ?? true),
+        ),
       ...(options.marketplaceAppServer === undefined ? {} : { marketplaceAppServer: options.marketplaceAppServer }),
       ...(options.listedMarketplaceApps === undefined ? {} : { listedMarketplaceApps: options.listedMarketplaceApps }),
       githubConnected: () => Boolean(githubConnector?.mcpServer()),
@@ -2898,17 +2913,39 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       )
         throw new Error(sourceText("error.team.agentNotFound"));
     });
+    const version = yield* lifecycleStep("read usage change version", () => this.#store.database.usage.changeVersion());
+    const key =
+      version === null
+        ? null
+        : JSON.stringify([version, input.startDate, input.endDate, input.timeZone, input.agentId ?? null]);
+    const kept = key === null ? undefined : this.#usageReports.get(key);
+    if (kept) return kept;
     const readOnMain = lifecycleStep("read usage report", () => this.#store.database.usage.readHost(input));
     const workerPath = this.#usageReportWorkerPath;
-    if (!workerPath) return yield* readOnMain;
-    return yield* readUsageReportInWorker({ databasePath: this.#store.database.path, workerPath }, input).pipe(
-      Effect.catch((failure) =>
-        Effect.sync(() =>
-          logger.warn("The usage report worker failed. The report runs on the main thread.", toLogValue(failure.cause)),
-        ).pipe(Effect.andThen(readOnMain)),
-      ),
-    );
+    const report = workerPath
+      ? yield* readUsageReportInWorker({ databasePath: this.#store.database.path, workerPath }, input).pipe(
+          Effect.catch((failure) =>
+            Effect.sync(() =>
+              logger.warn(
+                "The usage report worker failed. The report runs on the main thread.",
+                toLogValue(failure.cause),
+              ),
+            ).pipe(Effect.andThen(readOnMain)),
+          ),
+        )
+      : yield* readOnMain;
+    if (key !== null) this.#keepUsageReport(key, report);
+    return report;
   }).bind(this);
+
+  #keepUsageReport(key: string, report: HostAnalytics): void {
+    this.#usageReports.delete(key);
+    this.#usageReports.set(key, report);
+    for (const oldest of this.#usageReports.keys()) {
+      if (this.#usageReports.size <= KEPT_USAGE_REPORTS) break;
+      this.#usageReports.delete(oldest);
+    }
+  }
 
   readonly getMemberMessageStats = Effect.fn("AgentService.getMemberMessageStats")(function* (
     this: AgentService,
@@ -3291,6 +3328,22 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   clearMemories(agentId: string): void {
     this.#memories.clear(agentId);
+  }
+
+  listArchivedMemories(agentId: string): ArchivedAgentMemory[] {
+    return this.#memories.listArchived(agentId);
+  }
+
+  importArchivedMemories(agentId: string, texts: readonly string[]): void {
+    this.#memories.importArchived(agentId, texts);
+  }
+
+  archiveMemory(input: AgentMemoryArchiveInput): void {
+    this.#memories.archive(input);
+  }
+
+  restoreMemory(input: AgentMemoryArchiveInput): void {
+    this.#memories.restore(input);
   }
 
   listTables(): Effect.Effect<SharedTable[], AgentLifecycleFailed> {
@@ -3859,7 +3912,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   readonly #checkFinish = Effect.fn("AgentService.checkFinish")(
     function* (this: AgentService, agentId: string, input: FinishCheckInput) {
-      const answer = yield* this.#backgroundJson(agentId, "finish-check", finishCheckPrompt(input), () => true);
+      const agent = this.#store.get(agentId);
+      if (!agent) return null;
+      const file = yield* promptInstructionsFile(agent.workspacePath, []);
+      const prompt = finishCheckPrompt({
+        ...input,
+        ...(file?.text
+          ? { agentInstructions: this.#mcp.redactModelText(file.text), agentInstructionsTruncated: file.truncated }
+          : {}),
+      });
+      const answer = yield* this.#backgroundJson(agentId, "finish-check", prompt, () => true);
       if (!answer) return null;
       const result = yield* Schema.decodeUnknownEffect(FinishCheckResult)(answer.json);
       logger.info("A finish check answered.", { agentId, verdict: result.verdict, model: answer.modelId });

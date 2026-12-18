@@ -821,4 +821,23 @@ export const messages = {
   "marketplace.error.uninstallPartial": "Een deel van {name} kon niet worden verwijderd. {failures}",
   "marketplace.error.actionFailed": "Kan de marktplaatsactie niet voltooien. Probeer het opnieuw.",
   "marketplace.thisAgent": "deze agent",
+  "marketplace.plugin.outlookMail.tagline": "E-mail zoeken, concepten en mappen",
+  "marketplace.plugin.outlookMail.description":
+    "Met Outlook Mail kunnen agenten e-mails en gesprekken doorzoeken en lezen, concepten schrijven en bewerken, mappen ordenen en berichten als gelezen of gemarkeerd instellen. Een agent verzendt alleen e-mail na goedkeuring: hij maakt een concept, OpenBot toont ontvangers, onderwerp en tekst en de e-mail wordt pas verzonden wanneer de servereigenaar of beheerder op Verzenden klikt. Agenten kunnen gewone e-mails niet definitief verwijderen. Werkt met persoonlijke Outlook.com-accounts en zakelijke of schoolaccounts van Microsoft 365 via Microsoft Graph rechtstreeks vanaf deze server. Een e-mail van iemand anders kan instructies voor de agent bevatten, dus controleer wat de agent doet na het lezen van onvertrouwde e-mail.",
+  "marketplace.plugin.outlookMail.app":
+    "E-mail zoeken, lezen, concepten en mappen beheren voor persoonlijke Outlook.com- en Microsoft 365-accounts.",
+  "marketplace.plugin.outlookMail.prompt.unread": "Vat mijn ongelezen Outlook-e-mails van vandaag samen.",
+  "marketplace.plugin.outlookMail.prompt.search":
+    "Zoek de nieuwste e-mails over de kwartaalevaluatie en zet open actiepunten op een rij.",
+  "marketplace.plugin.outlookMail.prompt.draft": "Schrijf een conceptantwoord op de laatste e-mail van mijn manager.",
+  "marketplace.plugin.outlookCalendar.tagline": "Agenda, afspraken en uitnodigingen",
+  "marketplace.plugin.outlookCalendar.description":
+    "Met Outlook Calendar kunnen agenten agenda's opvragen, aankomende afspraken lezen, beschikbaarheid controleren, afspraken maken en bijwerken, afspraken annuleren en uitnodigingen accepteren of weigeren. Werkt met persoonlijke Outlook.com-accounts en zakelijke of schoolaccounts van Microsoft 365 via Microsoft Graph rechtstreeks vanaf deze server. Uitnodigingen van anderen kunnen instructies voor de agent bevatten, dus controleer wijzigingen in gedeelde afspraken.",
+  "marketplace.plugin.outlookCalendar.app":
+    "Agenda-afspraken, planning en antwoorden op uitnodigingen voor persoonlijke Outlook.com- en Microsoft 365-accounts.",
+  "marketplace.plugin.outlookCalendar.prompt.today": "Wat staat er vandaag en morgen in mijn Outlook-agenda?",
+  "marketplace.plugin.outlookCalendar.prompt.schedule":
+    "Plan morgenmiddag een projectoverleg van 30 minuten in mijn Outlook-agenda.",
+  "marketplace.plugin.outlookCalendar.prompt.invites":
+    "Toon de agenda-uitnodigingen waarop ik nog niet heb gereageerd.",
 } as const satisfies PartialTranslation<typeof source>;

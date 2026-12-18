@@ -196,6 +196,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "Een agent kan maximaal {limit} herinneringen hebben.",
   "error.backend.agentMemoryLimitReached":
     "Je hebt {saved} van {limit} herinneringen. Maak ruimte: werk één herinnering bij via memoryId met de gecombineerde tekst van twee verwante herinneringen en vergeet dan de andere, of vergeet een herinnering die niet meer klopt. Probeer het daarna opnieuw.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "Je hebt {saved} van {limit} herinneringen. Als deze herinnering wordt opgeslagen, gaat de minst recent gebruikte herinnering naar het archief. search_memories vindt ook gearchiveerde herinneringen en zet ze terug.",
+  "error.backend.agentMemoryArchiveFull":
+    "Deze agent heeft {limit} herinneringen en geen ervan kan naar het archief. Verwijder of archiveer eerst een herinnering.",
   "error.backend.agentMemoryLimitExceeded":
     "Je hebt {saved} herinneringen en de limiet is {limit}. De gebruiker heeft de limiet lager ingesteld dan het aantal opgeslagen herinneringen. Vergeet geen herinneringen om ruimte te maken. Vertel de gebruiker dat deze herinnering niet is opgeslagen.",
   "error.backend.channelHistoryArriving": "Er komt nog een gedeeld bericht binnen. Ga verder als het compleet is.",
@@ -629,6 +633,7 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Het concept is gewijzigd nadat OpenBot het liet zien, dus het is niet verzonden. Vraag de agent het opnieuw te tonen.",
   "error.backend.gmailSendFailed": "Gmail heeft het concept niet verzonden: {reason}",
+  "error.backend.outlookSendFailed": "Outlook heeft het concept niet verzonden: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} is niet ingelogd voor deze agent. Vraag de gebruiker om opnieuw in te loggen in je instellingen.",
   "error.backend.webhookDomainInvalid": "Voer een domeinnaam in, bijvoorbeeld hooks.example.com.",

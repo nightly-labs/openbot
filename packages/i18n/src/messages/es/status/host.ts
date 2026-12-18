@@ -7,6 +7,13 @@ export const messages = {
   "status.host.identityUpdated": "Identidad del servidor actualizada.",
   "status.host.starting": "Iniciando el host WebRTC…",
   "status.host.ready": "Este OpenBot está listo para conexiones WebRTC.",
+  "status.host.readyEmailSubject": "Tu servidor de OpenBot está listo",
+  "status.host.readyEmailTitle": "Tu servidor está listo",
+  "status.host.readyEmailInstructions":
+    "Inicia sesión en OpenBot con esta dirección de correo electrónico. Luego selecciona {name} en tu lista de servidores.",
+  "status.host.readyEmailOpen": "Ir a OpenBot",
+  "status.host.readyEmailHelp": "¿Necesitas ayuda? Responde a este correo.",
+  "status.host.readyEmailFooter": "Recibes este correo porque pediste un servidor personalizado.",
   "status.host.signalLost": "Otros dispositivos no pueden llegar a este OpenBot ahora. Se vuelve a conectar.",
   "status.host.stopping": "Haciendo privado este OpenBot…",
   "status.host.private": "Este OpenBot es privado.",

@@ -76,6 +76,7 @@ import { ProviderRuntimeFailure, runtimeIO, runtimeSync, toProviderRuntimeFailur
 import {
   type BlockedVersions,
   fetchBlockedVersions,
+  fetchRemotePinnedRelease,
   latestRelease,
   readLimitedBody,
 } from "./provider-runtime-releases";
@@ -84,6 +85,12 @@ const execFileAsync = promisify(execFile);
 const logger = createOpenBotLogger("provider-runtimes");
 const PROVIDERS = MANAGED_RUNTIME_PROVIDERS;
 const RUNTIMES = [...MANAGED_RUNTIME_PROVIDERS, ...MANAGED_TOOL_RUNTIMES] as const;
+const LOCK_MANAGED_PROVIDERS = ["antigravity"] as const;
+type LockManagedProviderId = (typeof LOCK_MANAGED_PROVIDERS)[number];
+
+function isLockManagedProvider(runtime: ManagedRuntimeId): runtime is LockManagedProviderId {
+  return runtime === "antigravity";
+}
 const FREE_SPACE_HEADROOM = 100_000_000;
 const DISK_FULL_OUTPUT = /no space left on device|not enough space on the disk/iu;
 const STALE_STAGING_MS = 6 * 60 * 60 * 1000;
@@ -176,6 +183,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   readonly #repairedCopies = new Set<string>();
   #checkingCopies = false;
   readonly #latest = new Map<ManagedProviderId, RuntimeSpec>();
+  readonly #remotePinned = new Map<LockManagedProviderId, RuntimeSpec>();
   readonly #transfers = new Map<ManagedRuntimeId, RuntimeSpec>();
   readonly #stages = new Map<ManagedRuntimeId, RuntimeTaskStage>();
   readonly #removals = new Map<ManagedProviderId, Fiber.Fiber<boolean>>();
@@ -432,9 +440,23 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   }
   #runCheck(target: RuntimeTarget): Effect.Effect<void, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<void, ProviderRuntimeFailure> {
-      const [blocked, releases] = yield* Effect.all(
+      const [blocked, , releases] = yield* Effect.all(
         [
           Effect.result(fetchBlockedVersions(this.#fetch)),
+          Effect.forEach(
+            LOCK_MANAGED_PROVIDERS,
+            (provider) =>
+              Effect.result(
+                fetchRemotePinnedRelease(provider, { target, lock: this.#lock, fetch: this.#fetch }).pipe(
+                  Effect.tap((pinned) =>
+                    Effect.sync(() => {
+                      this.#remotePinned.set(provider, pinned);
+                    }),
+                  ),
+                ),
+              ),
+            { concurrency: "unbounded" },
+          ),
           Effect.forEach(
             PROVIDERS,
             (provider) =>
@@ -469,7 +491,8 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       this.#rejected.clear();
       yield* Effect.forEach(
         this.#stopping ? [] : repairs,
-        (provider) => Effect.ignore(this.#startDownload(provider, target)),
+        (provider) =>
+          Effect.ignore(this.#startDownload(provider, target, false, this.#automaticTargetSpec(provider, target))),
         { discard: true },
       );
       this.#revision += 1;
@@ -490,14 +513,15 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   #startAutomaticUpdates(target: RuntimeTarget): Effect.Effect<void> {
     return Effect.forEach(
       this.#stopping ? [] : PROVIDERS.filter((provider) => this.#updatesAutomatically(provider, target)),
-      (provider) => Effect.ignore(this.#startDownload(provider, target)),
+      (provider) =>
+        Effect.ignore(this.#startDownload(provider, target, false, this.#automaticTargetSpec(provider, target))),
       { discard: true },
     );
   }
 
   #updatesAutomatically(provider: ManagedProviderId, target: RuntimeTarget): boolean {
     const { phase, version } = this.#statuses[provider];
-    const offered = this.#targetSpec(provider, target).version;
+    const offered = this.#automaticTargetSpec(provider, target).version;
     return (
       this.#checkTimer !== null &&
       this.#declined.get(provider) !== offered &&
@@ -529,8 +553,31 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     }).pipe(Effect.catch(() => Effect.void));
   }
 
+  #pinnedSpec(runtime: ManagedRuntimeId, target: RuntimeTarget): RuntimeSpec {
+    const bundled = runtimeSpec(runtime, target, this.#lock);
+    if (!isLockManagedProvider(runtime)) return bundled;
+    const remote = this.#remotePinned.get(runtime);
+    if (!remote || this.#isBlocked(runtime, remote.version)) return bundled;
+    if (
+      olderVersion(bundled.version, remote.version) ||
+      (remote.version !== bundled.version && this.#isBlocked(runtime, bundled.version))
+    ) {
+      return remote;
+    }
+    return bundled;
+  }
+
+  #automaticTargetSpec(provider: ManagedProviderId, target: RuntimeTarget): RuntimeSpec {
+    if (!isLockManagedProvider(provider)) return this.#targetSpec(provider, target);
+    const pinned = this.#pinnedSpec(provider, target);
+    if (!this.#isBlocked(provider, pinned.version)) return pinned;
+    const latest = this.#latest.get(provider);
+    if (latest && !this.#isBlocked(provider, latest.version)) return latest;
+    return pinned;
+  }
+
   #targetSpec(runtime: ManagedRuntimeId, target: RuntimeTarget): RuntimeSpec {
-    const pinned = runtimeSpec(runtime, target, this.#lock);
+    const pinned = this.#pinnedSpec(runtime, target);
     if (isManagedToolRuntime(runtime)) return pinned;
     const latest = this.#latest.get(runtime);
     if (!latest || this.#blocked.get(runtime)?.has(latest.version) || !olderVersion(pinned.version, latest.version)) {
@@ -719,7 +766,10 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       if (!isManagedToolRuntime(runtime) && configuredCliPath(runtime))
         return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.cliOverride")) });
       if (this.#tasks.has(runtime)) return this.getStatus();
-      if (!(isManagedToolRuntime(runtime) || this.#latest.has(runtime))) {
+      const missingRelease =
+        !isManagedToolRuntime(runtime) &&
+        (!this.#latest.has(runtime) || (isLockManagedProvider(runtime) && !this.#remotePinned.has(runtime)));
+      if (missingRelease) {
         if (this.#check) yield* this.#awaitReleaseCheck(this.#check);
         else if (this.#checkTimer && this.#statuses[runtime].version === null)
           yield* this.#findLatestRelease(runtime, this.#target);
@@ -727,7 +777,11 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.closing")) });
         if (this.#tasks.has(runtime)) return this.getStatus();
       }
-      return yield* this.#startDownload(runtime, this.#target);
+      const spec =
+        isLockManagedProvider(runtime) && this.#statuses[runtime].version === null && !this.#systemVersions.has(runtime)
+          ? this.#automaticTargetSpec(runtime, this.#target)
+          : this.#targetSpec(runtime, this.#target);
+      return yield* this.#startDownload(runtime, this.#target, false, spec);
     });
   }
 
@@ -735,12 +789,13 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     runtime: ManagedRuntimeId,
     target: RuntimeTarget,
     repair = false,
+    targetSpec?: RuntimeSpec,
   ): Effect.Effect<ProviderRuntimeSnapshot, ProviderRuntimeFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<ProviderRuntimeSnapshot, ProviderRuntimeFailure> {
       const removal = isManagedToolRuntime(runtime) ? undefined : this.#removals.get(runtime);
       if (removal) yield* Fiber.join(removal);
       if (this.#tasks.has(runtime)) return this.getStatus();
-      const spec = this.#targetSpec(runtime, target);
+      const spec = targetSpec ?? this.#targetSpec(runtime, target);
       const executable = this.executablePath(runtime);
       if (this.#statuses[runtime].phase === "ready" && executable && !(yield* pathExists(executable)))
         this.#setStatus(runtime, yield* this.#inspectEffect(runtime));
@@ -799,18 +854,28 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     );
   }
   #findLatestRelease(provider: ManagedProviderId, target: RuntimeTarget): Effect.Effect<void> {
-    const lookups = [
+    const lookups: Effect.Effect<void, ProviderRuntimeFailure>[] = [
       fetchBlockedVersions(this.#fetch).pipe(
         Effect.tap((blocked) =>
           Effect.sync(() => {
             this.#blocked = blocked;
           }),
         ),
+        Effect.asVoid,
       ),
       latestRelease(provider, { target, lock: this.#lock, fetch: this.#fetch }).pipe(
         Effect.tap((release) => Effect.sync(() => this.#latest.set(provider, release))),
+        Effect.asVoid,
       ),
     ];
+    if (isLockManagedProvider(provider)) {
+      lookups.push(
+        fetchRemotePinnedRelease(provider, { target, lock: this.#lock, fetch: this.#fetch }).pipe(
+          Effect.tap((pinned) => Effect.sync(() => this.#remotePinned.set(provider, pinned))),
+          Effect.asVoid,
+        ),
+      );
+    }
     return Effect.forEach(lookups, (lookup) => Effect.ignore(lookup), { concurrency: "unbounded", discard: true }).pipe(
       Effect.timeoutOrElse({ duration: RELEASE_CHECK_WAIT_MS, orElse: () => Effect.void }),
     );

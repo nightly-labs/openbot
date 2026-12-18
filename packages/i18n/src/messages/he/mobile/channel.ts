@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/mobile/channel";
 
 export const messages = {
+  "mobile.channel.parallel.label": "סוכנים בו-זמנית",
+  "mobile.channel.parallel.hint": "כמה חברים יכולים לעבוד באותו הזמן.",
+  "mobile.channel.parallel.default": "{count} (ברירת מחדל)",
   "mobile.channel.retry.when": "אין תשובה מהסוכן",
   "mobile.channel.retry.wait": "להמתין לי",
   "mobile.channel.retry.backup": "לנסות עד 3 פעמים ואז להשתמש במודל גיבוי",

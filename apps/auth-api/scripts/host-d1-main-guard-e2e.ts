@@ -1166,6 +1166,28 @@ async function redeemClaim() {
     "redeemClaim on a pool machine: the server runs and the machine assign token is cleared",
     pool.servers[0]?.observed_state === "running" && pool.operatorHosts[0]?.assign_token_hash === null,
   );
+  const custom = await ordered((state) => {
+    poolSeed(state);
+    state.host.prepare("UPDATE hosted_servers SET configuration = ? WHERE server_id = 'i2'").run("AMS-01.24.500.usd");
+    subscription(state, "i2", "active");
+  });
+  const queued = () => rows(custom.main, "SELECT status FROM custom_server_ready_emails WHERE server_id = 'i2'");
+  custom.hooks.main = stopAt("UPDATE auth_sessions SET expires_at = ?");
+  const interrupted = await redeem(custom);
+  const beforeRetry = queued();
+  custom.hooks.main = null;
+  const recovered = await redeem(custom);
+  const repeated = await redeem(custom);
+  check(
+    "redeemClaim queues one custom server notice when activation fails after the host write and the claim retries",
+    Exit.isFailure(interrupted) &&
+      beforeRetry.length === 0 &&
+      Exit.isSuccess(recovered) &&
+      Exit.isSuccess(repeated) &&
+      same(queued(), [{ status: "pending" }]),
+    { beforeRetry, afterRetry: queued() },
+  );
+  custom.close();
 }
 
 async function reuseUnpaid() {

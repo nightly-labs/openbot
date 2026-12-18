@@ -62,7 +62,6 @@ export function storyAgentTemplatePreview(
     ...structuredClone(STORY_AGENT_TEMPLATE_SNAPSHOT),
     agentId,
     avatarUrl: null,
-    avatarImage: null,
     updatedAt: "2026-09-25T09:06:00.000Z",
     publication,
     skillsError: null,

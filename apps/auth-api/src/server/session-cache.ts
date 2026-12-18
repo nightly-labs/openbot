@@ -25,6 +25,7 @@ export type SessionCacheKey = `token:${string}` | `session:${string}`;
 
 export interface CachedSession {
   sessionId: string;
+  tokenHash?: string;
   user: AuthUser;
   expiresAt: number;
   mobile: boolean;

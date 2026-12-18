@@ -237,7 +237,7 @@ export const messages = {
     "אפליקציות וכלים שסוכן OpenBot יכול להשתמש בהם. פותחים אפליקציה ב-OpenBot ושם מחליטים למה היא מתחברת.",
   "sitePage.marketplace.agentTitle": "{name} — סוכן OpenBot",
   "sitePage.marketplace.skillTitle": "{name} — מיומנות OpenBot",
-  "sitePage.marketplace.agentImageAlt": "{name}, סוכן OpenBot מאת {creator}",
+  "sitePage.marketplace.agentImageAlt": "{name}, סוכן OpenBot",
   "sitePage.marketplace.skillImageAlt": "{name}, מיומנות OpenBot מאת {creator}",
   "sitePage.marketplace.categories": "קטגוריות",
   "sitePage.marketplace.allCategories": "הכול",

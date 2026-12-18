@@ -65,9 +65,11 @@ import {
   signInFailureProvider,
   skillConversationEvent,
 } from "@openbot/contracts/ipc";
+import { OUTLOOK_MCP_PLUGINS } from "@openbot/contracts/outlook-mcp";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
+import { isNextStepContinuationNotice } from "@openbot/team-client/conversation-visibility";
 import {
   appendMeetMessage,
   type MeetTranscript,
@@ -429,7 +431,11 @@ const projectedWidgets = new WeakMap<ConversationMessage, ChatMessage>();
 function suggestedApp(message: ConversationMessage): string | null {
   const appId = marketplaceSuggestionEvent(message)?.appId;
   if (!appId) return null;
-  return isMobileConnectorId(appId) || MOBILE_PLUGINS.some((plugin) => plugin.slug === appId) ? appId : null;
+  return isMobileConnectorId(appId) ||
+    MOBILE_PLUGINS.some((plugin) => plugin.slug === appId) ||
+    OUTLOOK_MCP_PLUGINS.some((plugin) => plugin.slug === appId)
+    ? appId
+    : null;
 }
 
 function desktopOnlyCard(message: ConversationMessage): boolean {
@@ -670,6 +676,7 @@ function noticeKind(message: ConversationMessage): NoticeKind | null {
 function projectNotice(message: ConversationMessage): ChatMessage | "hidden" | null {
   const kind = noticeKind(message);
   if (!kind) return null;
+  if (isNextStepContinuationNotice(message)) return "hidden";
   if (!message.text.trim()) return "hidden";
   return projectedMarker(projectedEvents, message, () => ({
     id: message.id,

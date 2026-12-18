@@ -1,15 +1,16 @@
 import { AppLogo } from "@openbot/brand";
 import { AGENT_TEMPLATE_CARD, type AgentTemplatePreview } from "@openbot/contracts/ipc";
-import { bloubAvatarProfile } from "@openbot/ui/bloub-avatar";
+import { avatarStyleForSeed, bloubAvatarProfile } from "@openbot/ui/bloub-avatar";
 import { render } from "@solidjs/web";
 import { flush } from "solid-js";
-import { loadImage, loadSvg } from "../../avatar-canvas";
-import { type FeltCardArt, loadFeltCardArt } from "./felt-card-art";
+import { loadSvg } from "../../avatar-canvas";
+import type { CardArt } from "./card-art";
+import { loadFeltCardArt } from "./felt-card-art";
+import { loadFlatCardArt } from "./flat-card-art";
 
 const { width: WIDTH, height: HEIGHT } = AGENT_TEMPLATE_CARD;
-const BODY = { y: 60, size: 510, photoX: 45 };
+const BODY = { y: 60, size: 510 };
 const SHADOW = { width: 250, height: 22, opacity: 0.32, blur: 10 };
-const PHOTO_SIZE = 300;
 const COLUMN = { x: 620, width: 520, centre: 300, bottom: 482 };
 const NAME = { size: 72, lineHeight: 76, letterSpacing: -1.4, maxLines: 2, minSize: 52 };
 const ROLE = { size: 27, lineHeight: 36, width: 500, maxLines: 2, gap: 32 };
@@ -24,9 +25,8 @@ export async function renderAgentTemplateCard(preview: AgentTemplatePreview): Pr
   const context = canvas.getContext("2d");
   if (!context) throw new Error("The share card cannot be drawn.");
 
-  const profile = bloubAvatarProfile(preview.avatarSeed, preview.avatarHue);
   const [art] = await Promise.all([
-    loadFeltCardArt(profile),
+    loadCardArt(preview),
     document.fonts.load(`800 ${NAME.size}px ${FONT}`),
     document.fonts.load(`500 ${ROLE.size}px ${FONT}`),
   ]);
@@ -34,18 +34,22 @@ export async function renderAgentTemplateCard(preview: AgentTemplatePreview): Pr
   context.fillStyle = "#000000";
   context.fillRect(0, 0, WIDTH, HEIGHT);
   drawCover(context, art.world);
-  if (preview.avatarImage) {
-    await drawPhoto(context, preview.avatarImage);
-  } else {
-    drawContactShadow(context, art);
-    context.drawImage(art.body, art.placement.bodyX, BODY.y, BODY.size, BODY.size);
-    context.drawImage(art.eyes, art.placement.bodyX, BODY.y, BODY.size, BODY.size);
-  }
+  drawContactShadow(context, art);
+  for (const layer of art.layers) context.drawImage(layer, art.placement.bodyX, BODY.y, BODY.size, BODY.size);
   drawColumn(context, preview, art.mark);
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("The share card cannot be encoded.");
   return new Uint8Array(await blob.arrayBuffer());
+}
+
+function loadCardArt(preview: AgentTemplatePreview): Promise<CardArt> {
+  const avatarColor = preview.avatarColor ?? null;
+  const profile = bloubAvatarProfile(preview.avatarSeed, preview.avatarHue, avatarColor);
+  if (avatarStyleForSeed(preview.avatarSeed) === "flat") {
+    return loadFlatCardArt(profile, { seed: preview.avatarSeed, hue: preview.avatarHue, color: avatarColor });
+  }
+  return loadFeltCardArt(profile);
 }
 
 function drawCover(context: CanvasRenderingContext2D, image: HTMLImageElement): void {
@@ -55,7 +59,7 @@ function drawCover(context: CanvasRenderingContext2D, image: HTMLImageElement): 
   context.drawImage(image, (WIDTH - width) / 2, (HEIGHT - height) / 2, width, height);
 }
 
-function drawContactShadow(context: CanvasRenderingContext2D, art: FeltCardArt): void {
+function drawContactShadow(context: CanvasRenderingContext2D, art: CardArt): void {
   const { shadowX, shadowY } = art.placement;
   context.save();
   context.globalCompositeOperation = "multiply";
@@ -76,33 +80,6 @@ function drawContactShadow(context: CanvasRenderingContext2D, art: FeltCardArt):
   context.restore();
 }
 
-async function drawPhoto(
-  context: CanvasRenderingContext2D,
-  photo: NonNullable<AgentTemplatePreview["avatarImage"]>,
-): Promise<void> {
-  const image = await loadImage(new Blob([new Uint8Array(photo.bytes)], { type: photo.mimeType }));
-  const cx = BODY.photoX + BODY.size / 2;
-  const cy = BODY.y + BODY.size / 2;
-  const radius = PHOTO_SIZE / 2;
-  const scale = Math.max(PHOTO_SIZE / image.naturalWidth, PHOTO_SIZE / image.naturalHeight);
-  const drawWidth = image.naturalWidth * scale;
-  const drawHeight = image.naturalHeight * scale;
-  context.save();
-  context.shadowColor = "rgba(0, 0, 0, 0.55)";
-  context.shadowBlur = 28;
-  context.shadowOffsetY = 14;
-  context.beginPath();
-  context.arc(cx, cy, radius, 0, Math.PI * 2);
-  context.fillStyle = "#000000";
-  context.fill();
-  context.restore();
-  context.save();
-  context.beginPath();
-  context.arc(cx, cy, radius, 0, Math.PI * 2);
-  context.clip();
-  context.drawImage(image, cx - drawWidth / 2, cy - drawHeight / 2, drawWidth, drawHeight);
-  context.restore();
-}
 function drawColumn(context: CanvasRenderingContext2D, preview: AgentTemplatePreview, mark: HTMLImageElement): void {
   const { x, width } = COLUMN;
   context.textAlign = "left";
@@ -115,7 +92,7 @@ function drawColumn(context: CanvasRenderingContext2D, preview: AgentTemplatePre
 
   context.letterSpacing = "0px";
   context.font = `500 ${ROLE.size}px ${FONT}`;
-  const roleText = (preview.title || preview.description).replace(/\s+/gu, " ").trim();
+  const roleText = preview.title.replace(/\s+/gu, " ").trim();
   const role = roleText ? wrapLines(context, roleText, ROLE.width, ROLE.maxLines) : [];
 
   const nameHeight = name.length * nameLineHeight;

@@ -12,6 +12,7 @@ export function syncedFollowUps(scope: QueryScope, serverId: string): QueryFilte
 
 type AgentRecordPart =
   | "memories"
+  | "archived-memories"
   | "memory-selection"
   | "routines"
   | "storage"

@@ -168,6 +168,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "לסוכן יכולים להיות עד {limit} זיכרונות.",
   "error.backend.agentMemoryLimitReached":
     "יש לך {saved} מתוך {limit} זיכרונות. כדי לפנות מקום, יש לעדכן זיכרון אחד לפי memoryId עם הטקסט המשולב של שני זיכרונות קשורים ואז לשכוח את השני, או לשכוח זיכרון שאינו נכון עוד. אחר כך יש לנסות שוב.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "יש לך {saved} מתוך {limit} זיכרונות. כשהזיכרון הזה יישמר, הזיכרון שלא נעשה בו שימוש הכי הרבה זמן יעבור לארכיון. search_memories מוצא גם זיכרונות בארכיון ומשחזר אותם.",
+  "error.backend.agentMemoryArchiveFull":
+    "לסוכן הזה יש {limit} זיכרונות, ואף אחד מהם לא יכול לעבור לארכיון. יש למחוק זיכרון או להעביר זיכרון לארכיון קודם.",
   "error.backend.agentMemoryLimitExceeded":
     "יש לך {saved} זיכרונות, והמגבלה היא {limit}. המשתמש הגדיר מגבלה הנמוכה ממספר הזיכרונות השמורים. אין לשכוח זיכרונות כדי לפנות מקום. יש לומר למשתמש שהזיכרון הזה לא נשמר.",
   "error.backend.channelHistoryArriving": "הודעה משותפת עדיין מגיעה. יש להמשיך כשהיא תושלם.",
@@ -564,6 +568,7 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "הטיוטה השתנתה אחרי ש-OpenBot הציג אותה, ולכן היא לא נשלחה. יש לבקש מהסוכן להציג אותה שוב.",
   "error.backend.gmailSendFailed": "Gmail לא שלח את הטיוטה: {reason}",
+  "error.backend.outlookSendFailed": "Outlook לא שלח את הטיוטה: {reason}",
   "error.backend.memorySourceSignedOut": "{name} לא מחובר עבור הסוכן הזה. יש לבקש מהמשתמש להתחבר שוב בהגדרות שלך.",
   "error.backend.webhookDomainInvalid": "הזן שם דומיין, לדוגמה hooks.example.com.",
   "error.backend.webhookDomainUnreachable":

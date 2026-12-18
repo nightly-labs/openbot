@@ -7,7 +7,15 @@ import {
   AGENT_MEMORY_INCLUSION_ROUTE,
   AGENT_MEMORY_SELECTION_PAGE_ROUTE,
 } from "@openbot/contracts/team-protocol/agent-memories-v1";
+import {
+  AGENT_MEMORY_ARCHIVE_CAPABILITY,
+  AGENT_MEMORY_ARCHIVE_ROUTE,
+  AGENT_MEMORY_ARCHIVED_PAGE_ROUTE,
+  AGENT_MEMORY_ARCHIVED_PAGE_SIZE,
+  AGENT_MEMORY_RESTORE_ROUTE,
+} from "@openbot/contracts/team-protocol/agent-memory-archive-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { AgentMemorySelectionError } from "../../backend/agent-memory-store";
 import { parseSetAgentMemoryInclusion } from "../ipc/agent-inputs";
 import type { TeamApiAgents } from "./dependencies";
 import { HttpError } from "./http-error";
@@ -129,4 +137,49 @@ export async function routeAgentMemoryPage(
     memories,
     nextCursor: remaining.length > memories.length ? (memories.at(-1)?.id ?? null) : null,
   });
+}
+
+export async function routeAgentMemoryArchive(
+  context: TeamApiRequestContext,
+  agents: Pick<TeamApiAgents, "listAgents" | "listArchivedMemories" | "archiveMemory" | "restoreMemory">,
+  hiddenAgentIds: ReadonlySet<string>,
+): Promise<RouteOutcome> {
+  const { method, url, capabilities, request, json } = context;
+  if (
+    method !== "POST" ||
+    ![AGENT_MEMORY_ARCHIVED_PAGE_ROUTE, AGENT_MEMORY_ARCHIVE_ROUTE, AGENT_MEMORY_RESTORE_ROUTE].includes(
+      url.pathname,
+    ) ||
+    !capabilities.has(AGENT_MEMORY_ARCHIVE_CAPABILITY)
+  )
+    return "unmatched";
+  const body = await readJson(request);
+  const agentId = stringField(body, "agentId");
+  if (hiddenAgentIds.has(agentId) || !agents.listAgents().some((agent) => agent.id === agentId))
+    throw new HttpError(404, sourceText("error.team.agentNotFound"));
+  if (url.pathname === AGENT_MEMORY_ARCHIVED_PAGE_ROUTE) {
+    const after = body.after === null ? null : stringField(body, "after");
+    const remaining = agents
+      .listArchivedMemories(agentId)
+      .filter((memory) => after === null || memory.id > after)
+      .sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+    const memories = remaining.slice(0, AGENT_MEMORY_ARCHIVED_PAGE_SIZE);
+    return json(200, {
+      memories,
+      nextCursor: remaining.length > memories.length ? (memories.at(-1)?.id ?? null) : null,
+    });
+  }
+  requireAgentLevel(context, agentId, "manage");
+  const input = { agentId, memoryId: stringField(body, "memoryId") };
+  try {
+    if (url.pathname === AGENT_MEMORY_ARCHIVE_ROUTE) agents.archiveMemory(input);
+    else agents.restoreMemory(input);
+  } catch (error) {
+    if (error instanceof AgentMemorySelectionError) {
+      if (error.code === "missing") throw new HttpError(404, error.message);
+      if (error.code === "full") throw new HttpError(409, error.message);
+    }
+    throw error;
+  }
+  return json(200, {});
 }
