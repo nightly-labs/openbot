@@ -283,6 +283,28 @@ async function main(): Promise<void> {
       assert.ok(Exit.isSuccess(revised));
       assert.equal(decodeNotice(revised.value).notice, undefined);
     });
+
+    await scenario("an own folder that is no saved revision gets no notice and keeps the old refusal", async () => {
+      const ownFolder = ".agents/skills/own-plan";
+      const own = (body: string) => `---\nname: own-plan\ndescription: Plan the user's week.\n---\n${body}\n`;
+      await writeSkill(callerWorkspace, ownFolder, own("Plan one."));
+      const created = await run("caller", "create_skill", { sourcePath: ownFolder });
+      assert.ok(Exit.isSuccess(created));
+      const planId = report.events.at(-1)?.skillId ?? "";
+      await writeSkill(callerWorkspace, ownFolder, own("My own plan."));
+      await writeSkill(callerWorkspace, "drafts/own-plan", own("Plan two."));
+      const revised = await run("caller", "revise_skill", {
+        skillId: planId,
+        expectedRevision: 1,
+        sourcePath: "drafts/own-plan",
+      });
+      assert.ok(Exit.isSuccess(revised));
+      assert.equal(decodeNotice(revised.value).notice, undefined);
+      const refused = await run("caller", "install_local_skill", { skillId: planId, revision: 2 });
+      assert.ok(Exit.isFailure(refused));
+      assert.ok(String(refused.cause).includes("already has its own skill"));
+      assert.equal(await readFile(join(callerWorkspace, ownFolder, "SKILL.md"), "utf8"), own("My own plan."));
+    });
   } finally {
     await rm(base, { recursive: true, force: true }).catch((error: unknown) => {
       if (!isMissingFileError(error)) throw error;
