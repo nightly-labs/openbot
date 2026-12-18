@@ -868,6 +868,7 @@ import { ForbiddenAttentionAnswer, InactiveAttentionRequest } from "../src/backe
 import type { LiveVoiceRelayed, LiveVoiceReply } from "../src/backend/agent/live-voice";
 import { SteerUnsupportedError } from "../src/backend/agent/queue-controls";
 import { fixedContextCompaction } from "../src/backend/agent-client";
+import { AgentMemorySelectionError } from "../src/backend/agent-memory-store";
 import { AgentLifecycleFailed } from "../src/backend/agent-service";
 import { AgentThreadLimitError } from "../src/backend/agent-tasks/agent-tasks";
 import { AgentWaitError } from "../src/backend/agent-waits/agent-wait-store";
@@ -2215,8 +2216,19 @@ const fakeAgents: TeamApiAgents = {
   deleteMemory: unused("deleteMemory"),
   clearMemories: unused("clearMemories"),
   listArchivedMemories: (agentId) => (agentId === "agent-ada" ? [ARCHIVED_ADA_MEMORY] : []),
-  archiveMemory: (input) => record("archiveMemory", input),
-  restoreMemory: (input) => record("restoreMemory", input),
+  archiveMemory: (input) => {
+    if (input.memoryId === "memory-missing")
+      throw new AgentMemorySelectionError({ code: "missing", message: sourceText("error.backend.memoryGone") });
+    record("archiveMemory", input);
+  },
+  restoreMemory: (input) => {
+    if (input.memoryId === "memory-full")
+      throw new AgentMemorySelectionError({
+        code: "full",
+        message: sourceText("error.backend.agentMemoryArchiveFull", { limit: 64 }),
+      });
+    record("restoreMemory", input);
+  },
   mainChatRoutineIds: () => mainChatRoutines,
   listRoutines: (agentId) =>
     routineRecords
@@ -10451,6 +10463,22 @@ try {
         callsOf("archiveMemory").length === 1 &&
         callsOf("restoreMemory").length === 1,
       [summary(chatArchive), summary(chatRestore)],
+    );
+    const missingArchive = await call("POST", AGENT_MEMORY_ARCHIVE_ROUTE, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memoryId: "memory-missing" },
+      ...v10,
+    });
+    const fullRestore = await call("POST", AGENT_MEMORY_RESTORE_ROUTE, {
+      token: adaToken,
+      json: { agentId: "agent-ada", memoryId: "memory-full" },
+      ...v10,
+    });
+    check(
+      "archive maps missing memories to 404 and restore maps full limits to 409 with the limit message",
+      errorIs(missingArchive, 404, sourceText("error.backend.memoryGone")) &&
+        errorIs(fullRestore, 409, sourceText("error.backend.agentMemoryArchiveFull", { limit: 64 })),
+      [summary(missingArchive), summary(fullRestore)],
     );
   }
 

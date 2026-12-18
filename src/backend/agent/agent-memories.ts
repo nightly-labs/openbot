@@ -178,16 +178,21 @@ export class AgentMemories {
 
   archive(input: AgentMemoryArchiveInput): void {
     this.#conversation.requireKnownAgent(input.agentId);
-    if (!this.#memories.archive(input.agentId, input.memoryId)) throw new Error(sourceText("error.backend.memoryGone"));
+    if (!this.#memories.archive(input.agentId, input.memoryId))
+      throw new AgentMemorySelectionError({ code: "missing", message: sourceText("error.backend.memoryGone") });
     this.stateChanged(input.agentId);
   }
 
   restore(input: AgentMemoryArchiveInput): void {
     this.#conversation.requireKnownAgent(input.agentId);
     const outcome = this.#memories.restore(input.agentId, input.memoryId);
-    if (outcome === "missing") throw new Error(sourceText("error.backend.memoryGone"));
+    if (outcome === "missing")
+      throw new AgentMemorySelectionError({ code: "missing", message: sourceText("error.backend.memoryGone") });
     if (outcome === "full")
-      throw new Error(sourceText("error.backend.agentMemoryArchiveFull", { limit: this.#memories.limit() }));
+      throw new AgentMemorySelectionError({
+        code: "full",
+        message: sourceText("error.backend.agentMemoryArchiveFull", { limit: this.#memories.limit() }),
+      });
     this.stateChanged(input.agentId);
   }
 
@@ -232,6 +237,7 @@ export class AgentMemories {
         entry !== undefined &&
         !entry.userControlled &&
         entry.memory.origin !== "manual" &&
+        !this.#memories.getSelection(agentId, memoryId)?.userControlled &&
         this.#memories.get(agentId, memoryId)?.updatedAt === entry.memory.updatedAt
       );
     };
@@ -806,7 +812,15 @@ export class AgentMemories {
       if (!memory.archived || this.#memories.restore(agentId, memory.id, keep) !== "restored") return memory;
       restored = true;
       const { archived: _archived, ...active } = memory;
-      return active;
+      const selection = this.#memories.getSelection(agentId, memory.id);
+      return selection
+        ? {
+            ...active,
+            inclusion: selection.inclusion,
+            userControlled: selection.userControlled,
+            revision: selection.revision,
+          }
+        : active;
     });
     this.#memories.markUsed(agentId, [...keep]);
     if (restored) this.#emit({ type: "memories-changed", agentId });

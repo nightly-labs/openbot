@@ -38,7 +38,7 @@ function unindexedTermMatcher(term: string): { term: string; pattern: RegExp } {
 export class AgentMemorySelectionError extends Schema.TaggedError<AgentMemorySelectionError>()(
   "AgentMemorySelectionError",
   {
-    code: Schema.Literals(["budget", "conflict", "user-controlled", "query", "missing"]),
+    code: Schema.Literals(["budget", "conflict", "user-controlled", "query", "missing", "full"]),
     message: Schema.String,
   },
 ) {}
@@ -595,7 +595,7 @@ export class AgentMemoryStore extends MemoryStore {
       return;
     }
     if (input.memoryId && this.isArchived(agentId, input.memoryId)) {
-      this.restore(agentId, input.memoryId);
+      if (this.restore(agentId, input.memoryId) === "full") throw new Error(this.tables.limitMessage(this.limit()));
       return;
     }
     if (!input.memoryId && !twin && !input.uncapped) this.#makeRoom(agentId, new Set());

@@ -15,6 +15,7 @@ import {
   AGENT_MEMORY_RESTORE_ROUTE,
 } from "@openbot/contracts/team-protocol/agent-memory-archive-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { AgentMemorySelectionError } from "../../backend/agent-memory-store";
 import { parseSetAgentMemoryInclusion } from "../ipc/agent-inputs";
 import type { TeamApiAgents } from "./dependencies";
 import { HttpError } from "./http-error";
@@ -170,7 +171,15 @@ export async function routeAgentMemoryArchive(
   }
   requireAgentLevel(context, agentId, "manage");
   const input = { agentId, memoryId: stringField(body, "memoryId") };
-  if (url.pathname === AGENT_MEMORY_ARCHIVE_ROUTE) agents.archiveMemory(input);
-  else agents.restoreMemory(input);
+  try {
+    if (url.pathname === AGENT_MEMORY_ARCHIVE_ROUTE) agents.archiveMemory(input);
+    else agents.restoreMemory(input);
+  } catch (error) {
+    if (error instanceof AgentMemorySelectionError) {
+      if (error.code === "missing") throw new HttpError(404, error.message);
+      if (error.code === "full") throw new HttpError(409, error.message);
+    }
+    throw error;
+  }
   return json(200, {});
 }

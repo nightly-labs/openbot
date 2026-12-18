@@ -52,6 +52,17 @@ function seed(db: DatabaseSync, version: number): void {
 
 type Contents = Record<string, Record<string, SQLOutputValue>[]>;
 
+function withMemoryArchive(before: Contents): Contents {
+  return {
+    ...before,
+    projection_agent_memories: (before.projection_agent_memories ?? []).map((row) => ({
+      ...row,
+      archived_at: null,
+      last_used_at: null,
+    })),
+  };
+}
+
 function contents(db: DatabaseSync): Contents {
   const tables = db
     .prepare(
@@ -94,7 +105,7 @@ describe("messaging history migration", () => {
       if (version < 61) migrateUpTo(db, 61);
       const before = contents(db);
       migrateOpenBotDatabase(db);
-      expect(contents(db)).toEqual({ ...before, ...HISTORY_TABLES });
+      expect(contents(db)).toEqual({ ...withMemoryArchive(before), ...HISTORY_TABLES });
       expectHealthy(db);
     },
   );
@@ -112,7 +123,7 @@ describe("messaging history migration", () => {
     expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
     db.exec("DROP TRIGGER fail_marker");
     migrateOpenBotDatabase(db);
-    expect(contents(db)).toEqual({ ...before, ...HISTORY_TABLES });
+    expect(contents(db)).toEqual({ ...withMemoryArchive(before), ...HISTORY_TABLES });
     expect(historyObjects(db)).toEqual([
       { type: "index", name: "idx_projection_messaging_history_place" },
       { type: "index", name: "idx_projection_messaging_history_saved" },

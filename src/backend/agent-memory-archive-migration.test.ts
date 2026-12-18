@@ -169,4 +169,32 @@ describe("agent memory archive migration", () => {
     migrateOpenBotDatabase(created);
     expect(columns(created)).toEqual(columns(upgraded));
   });
+
+  it("keeps selection revisions unchanged when only archive or use metadata updates", () => {
+    const db = databaseAt(84);
+    seed(db);
+    migrateOpenBotDatabase(db);
+    const revisionOf = (memoryId: string) =>
+      Number(db.prepare("SELECT revision FROM agent_memory_selections WHERE memory_id=?").get(memoryId)?.revision);
+    const before = revisionOf("memory-2");
+    db.prepare("UPDATE projection_agent_memories SET last_used_at=? WHERE memory_id='memory-2'").run(
+      "2026-12-18T00:00:00.000Z",
+    );
+    db.prepare("UPDATE projection_agent_memories SET archived_at=? WHERE memory_id='memory-2'").run(
+      "2026-12-18T01:00:00.000Z",
+    );
+    expect(revisionOf("memory-2")).toBe(before);
+    db.prepare("UPDATE projection_agent_memories SET text=? WHERE memory_id='memory-2'").run(
+      "The report is due on Mondays.",
+    );
+    expect(revisionOf("memory-2")).toBe(before + 1);
+    expect(
+      db
+        .prepare(
+          `SELECT m.memory_id FROM agent_memory_search JOIN projection_agent_memories m
+           ON m.rowid = agent_memory_search.rowid WHERE agent_memory_search MATCH '"Mondays"'`,
+        )
+        .all(),
+    ).toEqual([{ memory_id: "memory-2" }]);
+  });
 });

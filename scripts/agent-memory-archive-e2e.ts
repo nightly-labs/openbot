@@ -331,6 +331,10 @@ try {
     const body = JSON.parse(result.body);
     assert.equal(body.memories[0]?.text, ALPHA, "The search returns the archived memory.");
     assert.equal(body.memories[0]?.archived, undefined, "The returned memory is active again.");
+    const liveAlpha = service
+      .getMemorySelection(agentId)
+      .selections.find((entry) => entry.memoryId === body.memories[0]?.id);
+    assert.equal(body.memories[0]?.revision, liveAlpha?.revision, "The search returns the live selection revision.");
     assert.deepEqual(active(agentId), [ALPHA, BRAVO, ECHO].sort());
     assert.deepEqual(archived(agentId), [CHARLIE, DELTA].sort());
     assert.ok(
@@ -417,6 +421,12 @@ try {
       { message: sourceText("error.backend.agentMemoryArchiveFull", { limit: LIMIT }) },
       "The restore says that no memory can move to the archive.",
     );
+    assert.throws(
+      () => service.updateMemory({ agentId, memoryId: idOf(agentId, BRAVO), text: "Bravo revised." }),
+      { message: sourceText("error.backend.agentMemoryLimit", { limit: LIMIT }) },
+      "Updating an archived memory at the limit with no archive candidate is refused.",
+    );
+    assert.ok(archived(agentId).includes(BRAVO), "The archived memory keeps its original text when refused.");
     assert.throws(
       () => service.createMemory({ agentId, text: "One more fact." }),
       { message: sourceText("error.backend.agentMemoryLimit", { limit: LIMIT }) },
