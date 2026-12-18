@@ -277,68 +277,36 @@
   "chat.mcpSignIn.signInNamed": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
   "chat.mcpSignIn.signedIn": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
   "chat.mcpSignIn.unavailable": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
-  "chat.meet.admit": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.controlFailed": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.copy": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.interruptedRequest": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "chat.meet.joining": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.leave": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.leaving": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.lines": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.live": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.loadFull": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.model": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.modelActive": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.modelCall": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.modelCloud": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.modelDefault": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.modelDetails": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.modelDownload": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.modelFailed": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.modelLocal": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.modelMissing": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.modelSection": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.notAdmitted": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.openbot": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.partial": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.quote": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.reconnect": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.tab": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.thread": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.transcript": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "chat.meet.unknownSpeaker": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "chat.meet.admit": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.controlFailed": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.copy": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.interruptedRequest": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.joining": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.leave": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.leaving": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.lines": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.live": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.loadFull": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.model": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.modelActive": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.modelCall": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.modelCloud": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.modelDefault": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.modelDetails": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.modelDownload": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.modelFailed": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.modelLocal": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.modelMissing": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.modelSection": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.notAdmitted": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.openbot": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.partial": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.quote": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.reconnect": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.tab": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.thread": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.transcript": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "chat.meet.unknownSpeaker": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "composer.placeholder.answer": ["ko", "nl"],
   "composer.send.answer": ["ko", "nl"],
   "connector.whatsappAgent.addKey": [
@@ -803,8 +771,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "customProvider.acp.error.usagePromptInvalid": ["ko"],
   "customProvider.acp.usagePrompt": ["ko"],
@@ -882,8 +849,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.backend.mcpApprovalDeclined": [
     "ar",
@@ -899,8 +865,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.backend.mcpApprovalNobodyAnswers": [
     "ar",
@@ -916,8 +881,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "error.backend.mcpApprovalUnavailable": [
     "ar",
@@ -1710,29 +1674,12 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "mobile.chat.meet.earlier": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.ended": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "mobile.chat.meet.failed": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "mobile.chat.meet.hide": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
+  "mobile.chat.meet.earlier": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.ended": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.failed": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.hide": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "mobile.chat.meet.interruptedRequest": [
     "ar",
     "de",
@@ -1747,270 +1694,29 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "mobile.chat.meet.joining": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.leave": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "mobile.chat.meet.leaving": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.lines": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "mobile.chat.meet.live": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "mobile.chat.meet.model": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "mobile.chat.meet.modelActive": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.modelCall": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.modelCloud": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.modelDefault": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.modelDetails": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.modelFailed": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.modelLocal": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.modelMissing": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.modelSection": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.openbot": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.partial": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.reconnect": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.chat.meet.saved": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "mobile.chat.meet.thread": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "mobile.chat.meet.transcript": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "mobile.chat.meet.joining": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.leave": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.leaving": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.lines": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.live": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.model": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.modelActive": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.modelCall": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.modelCloud": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.modelDefault": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.modelDetails": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.modelFailed": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.modelLocal": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.modelMissing": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.modelSection": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.openbot": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.partial": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.reconnect": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.saved": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.thread": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "mobile.chat.meet.transcript": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "mobile.chat.meet.unknownSpeaker": [
     "ar",
     "de",
@@ -2025,8 +1731,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.chat.message.readAloudModelMissing": ["nl"],
   "mobile.chat.vaultRequest.addCard": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
@@ -2311,8 +2016,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.agents": [
     "ar",
@@ -2328,8 +2032,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.channels": [
     "ar",
@@ -2345,8 +2048,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.chats": [
     "ar",
@@ -2362,8 +2064,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.control": [
     "ar",
@@ -2379,8 +2080,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.crm": [
     "ar",
@@ -2396,8 +2096,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.dashboard": [
     "ar",
@@ -2413,8 +2112,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.delegate": [
     "ar",
@@ -2430,8 +2128,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.files": [
     "ar",
@@ -2447,8 +2144,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.library": [
     "ar",
@@ -2464,8 +2160,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.memory": [
     "ar",
@@ -2481,8 +2176,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.publish": [
     "ar",
@@ -2498,8 +2192,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.routines": [
     "ar",
@@ -2515,8 +2208,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.tables": [
     "ar",
@@ -2532,8 +2224,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.tasks": [
     "ar",
@@ -2549,8 +2240,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.action.workflows": [
     "ar",
@@ -2566,8 +2256,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.activityMeta": [
     "ar",
@@ -2583,8 +2272,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.activityRow": [
     "ar",
@@ -2600,8 +2288,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.activityTitle": [
     "ar",
@@ -2617,8 +2304,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.address": [
     "ar",
@@ -2634,8 +2320,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.agentCount": [
     "ar",
@@ -2651,8 +2336,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.agentLimit": [
     "ar",
@@ -2668,8 +2352,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.agents": [
     "ar",
@@ -2685,8 +2368,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.agentsMore": [
     "ar",
@@ -2702,8 +2384,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.allAgents": [
     "ar",
@@ -2719,8 +2400,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.appConfigHint": [
     "ar",
@@ -2736,8 +2416,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.asleep": [
     "ar",
@@ -2753,8 +2432,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.connect": [
     "ar",
@@ -2770,8 +2448,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.connectHint": [
     "ar",
@@ -2787,8 +2464,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.connectServer": [
     "ar",
@@ -2804,8 +2480,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.connectedHint": [
     "ar",
@@ -2821,8 +2496,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.connectedTitle": [
     "ar",
@@ -2838,8 +2512,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.connectionsTitle": [
     "ar",
@@ -2855,8 +2528,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.copyAppConfig": [
     "ar",
@@ -2872,8 +2544,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.copyConfig": [
     "ar",
@@ -2889,8 +2560,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.copyInvitation": [
     "ar",
@@ -2906,8 +2576,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.copyKey": [
     "ar",
@@ -2923,8 +2592,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.copyUrl": [
     "ar",
@@ -2940,8 +2608,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.create": [
     "ar",
@@ -2957,8 +2624,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.createdReady": [
     "ar",
@@ -2974,8 +2640,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.createdTitle": [
     "ar",
@@ -2991,8 +2656,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.deselectAll": [
     "ar",
@@ -3008,8 +2672,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.empty": [
     "ar",
@@ -3041,8 +2704,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.fewerOptions": [
     "ar",
@@ -3058,8 +2720,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.invitation": [
     "ar",
@@ -3075,8 +2736,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.invitationHint": [
     "ar",
@@ -3092,8 +2752,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.invitationPlaceholder": [
     "ar",
@@ -3109,8 +2768,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.inviteServer": [
     "ar",
@@ -3126,8 +2784,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.keyHint": [
     "ar",
@@ -3143,8 +2800,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.linkAction": [
     "ar",
@@ -3160,8 +2816,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.linkAgain": [
     "ar",
@@ -3177,8 +2832,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.linkAsleep": [
     "ar",
@@ -3194,8 +2848,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.linkConfirmTitle": [
     "ar",
@@ -3211,8 +2864,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.linkFailed": [
     "ar",
@@ -3228,8 +2880,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.linkNoKey": [
     "ar",
@@ -3245,8 +2896,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.linkServer": [
     "ar",
@@ -3262,8 +2912,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.linked": [
     "ar",
@@ -3279,8 +2928,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.linking": [
     "ar",
@@ -3296,8 +2944,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.linkingTitle": [
     "ar",
@@ -3313,8 +2960,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.linksFooter": [
     "ar",
@@ -3330,8 +2976,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.linksTitle": [
     "ar",
@@ -3347,8 +2992,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.moreOptions": [
     "ar",
@@ -3364,8 +3008,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.name": [
     "ar",
@@ -3381,8 +3024,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.nameHint": [
     "ar",
@@ -3398,8 +3040,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.namePlaceholder": [
     "ar",
@@ -3415,8 +3056,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.nameTaken": [
     "ar",
@@ -3432,8 +3072,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.needAgent": [
     "ar",
@@ -3449,8 +3088,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.newConnection": [
     "ar",
@@ -3466,8 +3104,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.next": [
     "ar",
@@ -3483,8 +3120,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.noActivity": [
     "ar",
@@ -3500,8 +3136,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.noAgents": [
     "ar",
@@ -3517,8 +3152,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.noAgentsMatch": [
     "ar",
@@ -3534,8 +3168,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.online": [
     "ar",
@@ -3551,8 +3184,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.pair": [
     "ar",
@@ -3568,8 +3200,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.pairUses": [
     "ar",
@@ -3585,8 +3216,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.partial": [
     "ar",
@@ -3602,8 +3232,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.permissions": [
     "ar",
@@ -3619,8 +3248,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.publicKey": [
     "ar",
@@ -3636,8 +3264,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.redirect": [
     "ar",
@@ -3653,8 +3280,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.redirectPlaceholder": [
     "ar",
@@ -3670,8 +3296,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.refresh": [
     "ar",
@@ -3703,8 +3328,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.resourceIdsHint": [
     "ar",
@@ -3720,8 +3344,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.resourceIdsPlaceholder": [
     "ar",
@@ -3737,8 +3360,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.resources": [
     "ar",
@@ -3754,8 +3376,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.retry": [
     "ar",
@@ -3771,8 +3392,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.revocation": [
     "ar",
@@ -3820,8 +3440,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.selectAll": [
     "ar",
@@ -3837,8 +3456,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.serverBadge": [
     "ar",
@@ -3854,8 +3472,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.serverUrl": [
     "ar",
@@ -3871,8 +3488,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.short.admin": [
     "ar",
@@ -3888,8 +3504,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.short.control": [
     "ar",
@@ -3905,8 +3520,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.short.delegate": [
     "ar",
@@ -3922,8 +3536,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.short.publish": [
     "ar",
@@ -3939,8 +3552,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.short.tasks": [
     "ar",
@@ -3956,8 +3568,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.sideFailed": [
     "ar",
@@ -3973,8 +3584,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.sideWaiting": [
     "ar",
@@ -3990,8 +3600,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.title": [
     "ar",
@@ -4023,8 +3632,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.unlinkMessage": [
     "ar",
@@ -4040,8 +3648,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.unlinkTitle": [
     "ar",
@@ -4057,8 +3664,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.incomingMcp.waiting": [
     "ar",
@@ -4074,8 +3680,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "mobile.server.providers.accountFailed": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "mobile.server.providers.accountGone": ["de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
@@ -5610,180 +5215,20 @@
     "tr"
   ],
   "status.agent.mcpSignInRequested": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
-  "status.agent.meetActions": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetAdmitTimeout": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetAssignment": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetBusy": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "status.agent.meetCancelled": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetChatRequest": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetDecisions": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetDeclined": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetDisabled": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetEnded": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "status.agent.meetFailed": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "status.agent.meetFile": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "status.agent.meetFileKept": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetFileLimit": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "status.agent.meetActions": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetAdmitTimeout": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetAssignment": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetBusy": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetCancelled": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetChatRequest": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetDecisions": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetDeclined": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetDisabled": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetEnded": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetFailed": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetFile": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetFileKept": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetFileLimit": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "status.agent.meetFilePublished": [
     "ar",
     "de",
@@ -5798,182 +5243,21 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "status.agent.meetFileSaved": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetFileShared": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetFormTimeout": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetGap": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "status.agent.meetGuestBlocked": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetInterrupted": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetJoined": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "status.agent.meetJoining": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetLeaving": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetListening": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetMakingSheet": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetMissing": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetModel": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
+  "status.agent.meetFileSaved": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetFileShared": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetFormTimeout": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetGap": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetGuestBlocked": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetInterrupted": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetJoined": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetJoining": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetLeaving": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetListening": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetMakingSheet": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetMissing": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetModel": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "status.agent.meetModelFallback": [
     "ar",
     "de",
@@ -5988,8 +5272,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "status.agent.meetModelUnavailable": [
     "ar",
@@ -6005,43 +5288,10 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "status.agent.meetNoDeadline": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetNoSummary": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "status.agent.meetNoDeadline": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetNoSummary": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "status.agent.meetOpenQuestions": [
     "ar",
     "de",
@@ -6056,8 +5306,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "status.agent.meetPartialSummary": [
     "ar",
@@ -6073,10 +5322,9 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "status.agent.meetPosted": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
+  "status.agent.meetPosted": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "status.agent.meetReadingSources": [
     "ar",
     "de",
@@ -6091,43 +5339,10 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "status.agent.meetReplyFailed": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetRequest": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "status.agent.meetReplyFailed": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetRequest": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "status.agent.meetRequestTimeout": [
     "ar",
     "de",
@@ -6142,43 +5357,10 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "status.agent.meetResearching": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetRetryNote": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "status.agent.meetResearching": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetRetryNote": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "status.agent.meetRetryUnavailable": [
     "ar",
     "de",
@@ -6193,26 +5375,9 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "status.agent.meetReviewing": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "status.agent.meetReviewing": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "status.agent.meetSearchClarify": [
     "ar",
     "de",
@@ -6227,179 +5392,18 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "status.agent.meetSearchFailed": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetSending": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetSources": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetSpeaker": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetStepAdmit": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetStepCamera": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetStepName": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetStepOpen": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetStepRequest": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetSummary": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "status.agent.meetSearchFailed": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetSending": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetSources": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetSpeaker": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetStepAdmit": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetStepCamera": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetStepName": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetStepOpen": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetStepRequest": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetSummary": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "status.agent.meetSummaryUnavailable": [
     "ar",
     "de",
@@ -6414,130 +5418,17 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "status.agent.meetSwitching": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetThinking": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetThread": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
-  "status.agent.meetThreadLive": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetThreadTitle": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetUnassigned": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetUnavailable": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetUpdating": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetUsage": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr", "zh"],
+  "status.agent.meetSwitching": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetThinking": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetThread": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetThreadLive": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetThreadTitle": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetUnassigned": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetUnavailable": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetUpdating": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetUsage": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "status.agent.meetWorkInterrupted": [
     "ar",
     "de",
@@ -6552,43 +5443,10 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
-  "status.agent.meetWorkRetried": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "status.agent.meetWorkStopped": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
+  "status.agent.meetWorkRetried": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
+  "status.agent.meetWorkStopped": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "th", "tr"],
   "status.agent.meetWritingDocument": [
     "ar",
     "de",
@@ -6603,8 +5461,7 @@
     "pt",
     "ru",
     "th",
-    "tr",
-    "zh"
+    "tr"
   ],
   "status.agent.planApprovalDetail": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
   "status.agent.planApprovalEmpty": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr"],
