@@ -31,7 +31,7 @@ export function localSkillLearner(skills: SkillMarketplaceService): SkillLearner
               );
         yield* skills
           .installLocal({ agentId, skillId: saved.id, revision: saved.version })
-          .pipe(Effect.tapError(() => library.withdraw(saved.id, saved.version).pipe(Effect.ignore)));
+          .pipe(Effect.tapError(() => withdrawUninstalled(skills, library, agentId, saved.id, saved.version)));
         const event: SkillConversationEvent = {
           action: draft.action === "create" ? "created" : "revised",
           skillId: saved.id,
@@ -41,6 +41,20 @@ export function localSkillLearner(skills: SkillMarketplaceService): SkillLearner
         return event;
       }),
   };
+}
+
+function withdrawUninstalled(
+  skills: SkillMarketplaceService,
+  library: LocalSkillLibrary,
+  agentId: string,
+  skillId: string,
+  revision: number,
+) {
+  return skills.installedRevision(agentId, skillId).pipe(
+    Effect.orElseSucceed(() => null),
+    Effect.flatMap((installed) => (installed === revision ? Effect.void : library.withdraw(skillId, revision))),
+    Effect.ignore,
+  );
 }
 
 function newBundle(draft: Extract<LearnedSkillDraft, { action: "create" }>) {
