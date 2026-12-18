@@ -151,7 +151,7 @@ export const messages = {
   },
   "chat.waits.active": "{state}：{note}",
   "chat.waits.woken": {
-    other: "{count} 個未結束",
+    other: "{count} 個已喚醒，未結束",
   },
   "chat.waits.state.waiting": "等候中",
   "chat.waits.state.resuming": "正在繼續處理請求",
