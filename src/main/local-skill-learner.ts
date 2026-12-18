@@ -4,7 +4,7 @@ import { Effect } from "effect";
 import { type Zippable, zipSync } from "fflate";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import type { LearnedSkillDraft, SkillLearner } from "../backend/agent/skill-learning";
-import { LocalSkillFailure, type LocalSkillLibrary } from "./local-skill-library";
+import { LocalSkillFailure, type LocalSkillLibrary, withQuotedFrontmatter } from "./local-skill-library";
 import type { SkillMarketplaceService } from "./skill-marketplace-service";
 import { readSkillArchive, SKILL_FRONTMATTER, skillZippable } from "./skill-package";
 
@@ -53,7 +53,7 @@ function revisedBundle(library: LocalSkillLibrary, draft: Extract<LearnedSkillDr
   return Effect.gen(function* () {
     const bytes = yield* library.bundle(draft.skillId, draft.expectedRevision);
     return yield* bundleSync(() => {
-      const { files, executable } = readSkillArchive(bytes);
+      const { files, executable } = readSkillArchive(withQuotedFrontmatter(bytes));
       const text = new TextDecoder("utf-8", { fatal: true }).decode(files["SKILL.md"]);
       const metadata = parseYaml(text.match(SKILL_FRONTMATTER)?.[1] ?? "");
       if (!isDynamicRecord(metadata)) throw new Error("The skill has no frontmatter to keep.");
