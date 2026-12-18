@@ -296,6 +296,7 @@ export interface AgentThreadViewProps {
     | undefined;
   queue?: AgentThreadQueue | undefined;
   awaiting?: readonly AwaitingReplyItem[] | undefined;
+  browserActivity?: JSX.Element;
   onOpenWaitingAgent?: ((agentId: string) => void) | undefined;
   selectionActions?: AgentThreadSelectionActions | undefined;
   failureText?: ((error: string) => string) | undefined;
@@ -1156,6 +1157,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               );
             }}
           </For>
+          <Show when={props.browserActivity}>{(activity) => <div class="virtual-chat-row">{activity()}</div>}</Show>
           <Show when={running()}>
             {(task) => (
               <div class="virtual-chat-row virtual-chat-row-activity">

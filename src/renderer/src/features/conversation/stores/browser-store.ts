@@ -1,4 +1,10 @@
-import type { BrowserElementNotesChange, BrowserPreview, BrowserTab, BrowserTeachStep } from "@openbot/contracts/ipc";
+import type {
+  BrowserControlSession,
+  BrowserElementNotesChange,
+  BrowserPreview,
+  BrowserTab,
+  BrowserTeachStep,
+} from "@openbot/contracts/ipc";
 import { BROWSER_TEACH_CAPABILITY } from "@openbot/contracts/team-protocol/browser-teach-v1";
 import { BROWSER_USER_CONTROL_CAPABILITY } from "@openbot/contracts/team-protocol/browser-user-control-v1";
 import { TEAM_BROWSER_NAVIGATION_CAPABILITY } from "@openbot/contracts/team-protocol/current";
@@ -43,6 +49,66 @@ export interface LocalSignIn {
   windowOpen: boolean;
   pending: boolean;
   error?: string | undefined;
+}
+
+export interface ActiveBrowserOperation<TAgent extends Pick<AgentProfile, "id" | "name" | "threadId"> = AgentProfile> {
+  session: BrowserControlSession;
+  tab: BrowserTab | undefined;
+  agent: TAgent | undefined;
+  reviewing: boolean;
+}
+
+export function resolveActiveBrowserOperation<TAgent extends Pick<AgentProfile, "id" | "name" | "threadId">>(input: {
+  browserEnabled: boolean;
+  hasTakeover: boolean;
+  sessions: readonly BrowserControlSession[];
+  agent: TAgent | undefined;
+  channelMemberThreadIds: ReadonlySet<string> | undefined;
+  ownedTabs: readonly BrowserTab[];
+  allTabs: readonly BrowserTab[];
+  activeTab: BrowserTab | undefined;
+  agentsByThreadId: ReadonlyMap<string | null, TAgent>;
+  isSideThread?: boolean | undefined;
+  viewThreadId?: string | null | undefined;
+  viewActiveTurnId?: string | null | undefined;
+  rememberedSessions?: Readonly<Record<string, BrowserControlSession>> | undefined;
+}): ActiveBrowserOperation<TAgent> | undefined {
+  if (!input.browserEnabled || input.hasTakeover) return undefined;
+  const targetThreadId = input.isSideThread ? (input.viewThreadId ?? null) : (input.agent?.threadId ?? null);
+  let matching: BrowserControlSession[];
+  if (input.isSideThread) {
+    if (!targetThreadId) return undefined;
+    matching = input.sessions.filter((session) => session.threadId === targetThreadId);
+  } else if (input.agent) {
+    const ownedTabIds = new Set(input.ownedTabs.map((tab) => tab.id));
+    matching = input.sessions.filter(
+      (session) =>
+        (targetThreadId !== null && session.threadId === targetThreadId) ||
+        (session.tabId !== null && ownedTabIds.has(session.tabId)),
+    );
+  } else if (input.channelMemberThreadIds) {
+    matching = input.sessions.filter((session) => input.channelMemberThreadIds?.has(session.threadId));
+  } else {
+    return undefined;
+  }
+  const session = newestBrowserControlSession(matching);
+  if (session) {
+    const tab =
+      session.tabId !== null
+        ? input.allTabs.find((entry) => entry.id === session.tabId)
+        : session.action === "open"
+          ? undefined
+          : input.activeTab;
+    const agent = input.agentsByThreadId.get(session.threadId) ?? input.agent;
+    return { session, tab, agent, reviewing: false };
+  }
+  if (!targetThreadId || !input.viewActiveTurnId) return undefined;
+  const remembered = input.rememberedSessions?.[targetThreadId];
+  if (!remembered || remembered.turnId !== input.viewActiveTurnId) return undefined;
+  const tab = remembered.tabId !== null ? input.allTabs.find((entry) => entry.id === remembered.tabId) : undefined;
+  if (!tab) return undefined;
+  const agent = input.agentsByThreadId.get(remembered.threadId) ?? input.agent;
+  return { session: { ...remembered, phase: "waiting" }, tab, agent, reviewing: true };
 }
 
 function webHost(url: string | undefined): string | null {
@@ -375,10 +441,66 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
       if (tabId) deps.props.onNoticeBrowserTabs?.([tabId]);
     },
   );
+  const agentsByThreadId = createMemo(() => new Map(deps.props.agents.map((agent) => [agent.threadId, agent])));
+  const [rememberedBrowserSessions, setRememberedBrowserSessions] = createSignal<Record<string, BrowserControlSession>>(
+    {},
+  );
+  createEffect(
+    () => deps.props.browserControlState.sessions,
+    (sessions) => {
+      if (sessions.length === 0) return;
+      setRememberedBrowserSessions((current) => {
+        let changed = false;
+        const next = { ...current };
+        for (const session of sessions) {
+          const previous = next[session.threadId];
+          const tabId = session.tabId ?? (previous && previous.turnId === session.turnId ? previous.tabId : null);
+          const merged = tabId === session.tabId ? session : { ...session, tabId };
+          if (
+            !previous ||
+            previous.turnId !== merged.turnId ||
+            previous.callId !== merged.callId ||
+            previous.tabId !== merged.tabId ||
+            previous.phase !== merged.phase ||
+            previous.action !== merged.action ||
+            previous.detailAction !== merged.detailAction
+          ) {
+            next[session.threadId] = merged;
+            changed = true;
+          }
+        }
+        return changed ? next : current;
+      });
+    },
+  );
+  const activeBrowserOperation = createMemo(() => {
+    const isSideThread = deps.props.threads?.open !== undefined;
+    const viewThreadId = isSideThread
+      ? (deps.props.threads?.open?.threadId ?? null)
+      : (deps.props.agent?.threadId ?? null);
+    const viewActiveTurnId = isSideThread
+      ? (deps.props.threads?.open?.activeTurnId ?? null)
+      : (deps.props.activeTurnId ?? null);
+    return resolveActiveBrowserOperation({
+      browserEnabled: deps.props.browserEnabled !== false,
+      hasTakeover: Boolean(deps.props.browserTakeover),
+      sessions: deps.props.browserControlState.sessions,
+      agent: deps.props.agent,
+      channelMemberThreadIds: channel?.memberThreadIds(),
+      ownedTabs: browserTabs(),
+      allTabs: allBrowserTabs(),
+      activeTab: activeBrowserTab(),
+      agentsByThreadId: agentsByThreadId(),
+      isSideThread,
+      viewThreadId,
+      viewActiveTurnId,
+      rememberedSessions: rememberedBrowserSessions(),
+    });
+  });
   const browserTabNotice = createMemo(() => {
     const tabs = unseenBrowserTabs();
     const newest = tabs.at(-1);
-    if (!newest || browserShown() || deps.props.browserTakeover) return undefined;
+    if (!newest || browserShown() || deps.props.browserTakeover || activeBrowserOperation()) return undefined;
     return { tab: newest, count: tabs.length };
   });
 
@@ -506,8 +628,6 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
       .browser.finishLocalSignIn({ send: false })
       .catch(() => undefined);
   }
-
-  const agentsByThreadId = createMemo(() => new Map(deps.props.agents.map((agent) => [agent.threadId, agent])));
 
   const activeBrowserControl = createMemo(() => {
     if (deps.props.browserEnabled === false) return undefined;
@@ -955,6 +1075,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     openWaitingAgent,
     canOpenBrowserTakeoverTab,
     browserTabNotice,
+    activeBrowserOperation,
     noticeBrowserTabs,
     localSignIn: {
       state: localSignIn,

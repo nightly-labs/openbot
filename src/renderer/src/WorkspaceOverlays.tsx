@@ -584,7 +584,7 @@ function ServerSettings() {
   const { selectAgent, selectGlobalSearchMessage } = useNavigation();
   const { selectServer } = useServerSelection();
   const { setPendingAgentSelection } = useServerSwitch();
-  const { agentList, agentStatus } = useAgents();
+  const { agentList, agentStatus, modelOptions } = useAgents();
   const { sidebarLayout } = useSidebar();
   const { setupState, saveSetup } = useSetup();
   const { setSkillsMarketplaceOpen, setPendingPluginSlug, setPendingPluginConnect } = useSettings();
@@ -1116,6 +1116,7 @@ function ServerSettings() {
               ? { store: browserProfiles(), listAgents: () => appPort().agent.listAgents(server().id) }
               : undefined
           }
+          textHelperModels={{ modelOptions: modelOptions(), agentStatus: agentStatus() }}
           computerAccess={
             server().kind === "remote" && serverSupportsCapability(server(), CLIENT_COMPUTER_CAPABILITY)
               ? {

@@ -41,6 +41,7 @@
 @import "./styles/panel-layout.css";
 @import "./styles/side-panel.css";
 @import "./styles/notices.css";
+@import "./styles/composer-browser-activity.css";
 @import "./styles/context-usage.css";
 @import "./styles/composer-stack.css";
 @import "./styles/interaction-cards.css";

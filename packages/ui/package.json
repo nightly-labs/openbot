@@ -196,6 +196,7 @@
     "./features/conversation/send-shortcut": "./src/features/conversation/send-shortcut.ts",
     "./features/conversation/talk-key": "./src/features/conversation/talk-key.ts",
     "./features/conversation/TalkKeyCaps": "./src/features/conversation/TalkKeyCaps.tsx",
+    "./features/conversation/ComposerBrowserActivity": "./src/features/conversation/ComposerBrowserActivity.tsx",
     "./features/conversation/ComposerNotice": "./src/features/conversation/ComposerNotice.tsx",
     "./features/conversation/ComposerStackCard": "./src/features/conversation/ComposerStackCard.tsx",
     "./features/conversation/ComposerReplyPreview": "./src/features/conversation/ComposerReplyPreview.tsx",

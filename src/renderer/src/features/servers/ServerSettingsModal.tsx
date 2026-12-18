@@ -98,6 +98,7 @@ import {
   type ServerBackgroundCompactionOptions,
   ServerBackgroundCompactionSetting,
 } from "./ServerBackgroundCompactionSetting";
+import { type BrowserUltrafastTextHelperModels, ServerBrowserUltrafastSetting } from "./ServerBrowserUltrafastSetting";
 import type { ServerBrowsingMemoryOptions } from "./ServerBrowsingMemorySetting";
 import { type CompanySignInCalls, createServerCompanySignInSection } from "./ServerCompanySignInSection";
 import type { ServerComputerAccessOptions } from "./ServerComputerAccessSetting";
@@ -206,6 +207,7 @@ export interface ServerSettingsModalProps {
   agentDefaults?: ServerAgentDefaultsOptions | undefined;
   routineFeed?: ServerRoutineFeedOptions | undefined;
   browserProfiles?: ServerBrowserProfilesOptions | undefined;
+  textHelperModels?: BrowserUltrafastTextHelperModels | undefined;
   computerAccess?: ServerComputerAccessOptions | undefined;
   vault?: ServerVaultOptions | undefined;
   crm?: CrmHost | undefined;
@@ -1149,6 +1151,7 @@ export function ServerSettingsModal(props: ServerSettingsModalProps) {
               data-tab="browser-profiles"
             >
               <ServerBrowserProfilesPanel {...browserProfiles()} menuMount={modalElement()} />
+              <ServerBrowserUltrafastSetting serverId={props.server.id} textHelperModels={props.textHelperModels} />
             </Tabs.Content>
           )}
         </Show>

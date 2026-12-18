@@ -81,6 +81,7 @@ import {
   type BackgroundProcess,
   type BrowserProfileSummary,
   type BrowserProxySummary,
+  type BrowserUltrafastSettings,
   type BrowsingMemoryPreference,
   type BusyMessageModePreference,
   browserProxyAddressText,
@@ -115,6 +116,7 @@ import {
   DEFAULT_APP_LOGO_COLOR,
   DEFAULT_APPROVAL_AUTOMATION_PREFERENCE,
   DEFAULT_BACKGROUND_COMPACTION,
+  DEFAULT_BROWSER_ULTRAFAST_SETTINGS,
   DEFAULT_BROWSING_MEMORY_PREFERENCE,
   DEFAULT_BUSY_MESSAGE_MODE,
   DEFAULT_CACHE_EXPIRY_COMPACTION,
@@ -195,6 +197,7 @@ import {
   parseMediaApprovalCreditsUpdate,
   parseProviderModelVisibilityChange,
   parseSetMcpAccessInput,
+  parseUpdateBrowserUltrafastSettingsInput,
   providerEnvironmentProblem,
   type QueueDelivery,
   type QueuedMessageReceipt,
@@ -227,6 +230,7 @@ import {
   type TeamPresenceSnapshot,
   type TerminalOutput,
   type UpdateAgentInput,
+  type UpdateBrowserUltrafastSettingsInput,
   type UpdatePreference,
   type UpdateQueuedMessageInput,
   type UpdateStatus,
@@ -582,6 +586,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let memoryReview: MemoryReviewPreference = { interval: DEFAULT_MEMORY_REVIEW_INTERVAL };
   let skillLearning: SkillLearningPreference = { mode: DEFAULT_SKILL_LEARNING_MODE };
   let browsingMemory: BrowsingMemoryPreference = { ...DEFAULT_BROWSING_MEMORY_PREFERENCE };
+  let browserUltrafastSettings: BrowserUltrafastSettings = { ...DEFAULT_BROWSER_ULTRAFAST_SETTINGS };
   let remoteChatContent: RemoteChatContentPreference = { ...DEFAULT_REMOTE_CHAT_CONTENT_PREFERENCE };
   const remoteChatContentListeners = new Set<(change: RemoteChatContentChange) => void>();
   let machineAlerts: MachineAlertSettings = { ...DEFAULT_MACHINE_ALERT_SETTINGS, diskPercent: 80 };
@@ -4041,6 +4046,70 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setBrowsingMemory: async (enabled) => {
         browsingMemory = { enabled };
         return hostBrowsingMemory(browsingMemory);
+      },
+      getBrowserUltrafastSettings: async () => clone(browserUltrafastSettings),
+      updateBrowserUltrafastSettings: async (input: UpdateBrowserUltrafastSettingsInput) => {
+        const parsed = parseUpdateBrowserUltrafastSettingsInput(input);
+        const trim = (value: string | undefined, current: string) => (value === undefined ? current : value.trim());
+        const hasKey = (value: string | null | undefined, current: boolean) =>
+          value === undefined ? current : value !== null && value.trim() !== "";
+        const current = browserUltrafastSettings;
+        const next: BrowserUltrafastSettings = {
+          ...current,
+          ...(parsed.enabled !== undefined ? { enabled: parsed.enabled } : {}),
+          ...(parsed.provider !== undefined ? { provider: parsed.provider } : {}),
+          typesafeModel: trim(parsed.typesafeModel, current.typesafeModel),
+          typesafeBaseUrl: trim(parsed.typesafeBaseUrl, current.typesafeBaseUrl),
+          hasTypesafeApiKey: hasKey(parsed.typesafeApiKey, current.hasTypesafeApiKey),
+          fallbackBaseUrl: trim(parsed.fallbackBaseUrl, current.fallbackBaseUrl),
+          fallbackModel: trim(parsed.fallbackModel, current.fallbackModel),
+          hasFallbackApiKey: hasKey(parsed.fallbackApiKey, current.hasFallbackApiKey),
+          ...(parsed.textSource !== undefined ? { textSource: parsed.textSource } : {}),
+          textProvider: parsed.textProvider !== undefined ? parsed.textProvider : current.textProvider,
+          textProviderModel: trim(parsed.textProviderModel, current.textProviderModel),
+          textProviderAccountId:
+            parsed.textProviderAccountId !== undefined
+              ? parsed.textProviderAccountId?.trim() || null
+              : current.textProviderAccountId,
+          textProviderReasoningEffort:
+            parsed.textProviderReasoningEffort !== undefined
+              ? parsed.textProviderReasoningEffort
+              : current.textProviderReasoningEffort,
+          textBaseUrl: trim(parsed.textBaseUrl, current.textBaseUrl),
+          textModel: trim(parsed.textModel, current.textModel),
+          hasTextApiKey: hasKey(parsed.textApiKey, current.hasTextApiKey),
+        };
+        const normalized: BrowserUltrafastSettings = {
+          ...next,
+          typesafeModel: next.typesafeModel || DEFAULT_BROWSER_ULTRAFAST_SETTINGS.typesafeModel,
+          typesafeBaseUrl: next.typesafeBaseUrl || DEFAULT_BROWSER_ULTRAFAST_SETTINGS.typesafeBaseUrl,
+        };
+        const decisionConfigured =
+          normalized.provider === "typesafe-jev"
+            ? normalized.hasTypesafeApiKey
+            : normalized.fallbackBaseUrl !== "" && normalized.fallbackModel !== "";
+        if (parsed.enabled === true && !decisionConfigured) {
+          throw new Error(sourceText("error.app.browserUltrafastDecisionApiRequired"));
+        }
+        browserUltrafastSettings = {
+          ...normalized,
+          enabled: decisionConfigured ? normalized.enabled : false,
+          decisionConfigured,
+        };
+        return clone(browserUltrafastSettings);
+      },
+      testBrowserUltrafastSettings: async (input) => {
+        const parsed = parseUpdateBrowserUltrafastSettingsInput(input);
+        const provider = parsed.provider ?? browserUltrafastSettings.provider;
+        const model =
+          provider === "typesafe-jev"
+            ? parsed.typesafeModel?.trim() || browserUltrafastSettings.typesafeModel
+            : parsed.fallbackModel?.trim() || browserUltrafastSettings.fallbackModel;
+        return {
+          ok: true,
+          decision: { ok: true, provider, model, latencyMs: 120, message: "CLICK (92%)" },
+          textHelper: { ok: true, skipped: true, provider: "agent", message: "Skipped in preview." },
+        };
       },
       getRemoteChatContent: async () => hostRemoteChatContent(remoteChatContent),
       setRemoteChatContent: async (enabled, serverId) => {
