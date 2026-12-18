@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import {
   agentMemoryAppConfig,
   decodeMcpAccessSnapshot,
+  decodeMcpSignInAppState,
   MASKED_MCP_SECRET,
   type McpAccessSnapshot,
   type McpServerAccess,
@@ -196,8 +197,12 @@ const signIns: TeamApiMcpSignIns = {
   app: () => ({ redirectUrl: null, app: null }),
   saveApp: (input) =>
     Effect.sync(() => {
-      calls.push(`save-app ${input.mcpServerId}`);
-      return { redirectUrl: null, app: { clientId: input.clientId, secretSaved: false, scope: input.scope } };
+      calls.push(`save-app ${input.mcpServerId}${input.redirectHost ? ` ${input.redirectHost}` : ""}`);
+      return {
+        redirectUrl: null,
+        ...(input.redirectHost ? { redirectHost: input.redirectHost } : {}),
+        app: { clientId: input.clientId, secretSaved: false, scope: input.scope },
+      };
     }),
   removeApp: (input) =>
     Effect.sync(() => {
@@ -493,6 +498,35 @@ try {
       body: { mcpServerId: memberRow.id, clientId: "member-app", clientSecret: null, scope: "" },
     });
     assert.equal(app.status, 200, `Sign-in app returned ${app.status}: ${JSON.stringify(app.body)}`);
+    const localhostApp = await call("POST", MCP_SIGN_IN_APP_ROUTES.save, {
+      ...v10,
+      token: memberToken,
+      body: {
+        mcpServerId: memberRow.id,
+        clientId: "member-app",
+        clientSecret: null,
+        scope: "",
+        redirectHost: "localhost",
+      },
+    });
+    assert.equal(localhostApp.status, 200, `A localhost sign-in app returned ${localhostApp.status}.`);
+    assert.equal(
+      decodeMcpSignInAppState(localhostApp.body).redirectHost,
+      "localhost",
+      "The host did not keep the localhost choice of the sign-in app.",
+    );
+    const badHost = await call("POST", MCP_SIGN_IN_APP_ROUTES.save, {
+      ...v10,
+      token: memberToken,
+      body: {
+        mcpServerId: memberRow.id,
+        clientId: "member-app",
+        clientSecret: null,
+        scope: "",
+        redirectHost: "example.com",
+      },
+    });
+    assert.equal(badHost.status, 400, `A sign-in app with another host returned ${badHost.status}.`);
     const signedOut = await call("POST", MCP_SIGN_IN_ROUTES.signOut, {
       token: memberToken,
       body: { mcpServerId: memberRow.id },
@@ -505,6 +539,7 @@ try {
       `relay ${MEMBER_URL} ${MCP_SIGN_IN_RETURN_URLS.web}`,
       `relay ${MEMBER_URL} ${MCP_SIGN_IN_RETURN_URLS.app}`,
       `save-app ${memberRow.id}`,
+      `save-app ${memberRow.id} localhost`,
       `sign-out ${memberRow.id}`,
     ]);
     return { calls: [...calls] };

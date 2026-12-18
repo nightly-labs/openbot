@@ -126,6 +126,7 @@ export const messages = {
     "{host} は自身のブラウザーでサインインするため、この URL は {host} 上にあります。この URL をそのまま、アプリで許可するリダイレクト URL に追加してください。",
   "mcp.panel.callbackUrlUnavailable": "使用できるコールバック URL がありません。",
   "mcp.panel.copyCallbackUrl": "コールバック URL をコピー",
+  "mcp.panel.callbackLocalhost": "127.0.0.1 の代わりに localhost を使用",
   "mcp.panel.clientId": "クライアント ID",
   "mcp.panel.clientSecret": "クライアントシークレット",
   "mcp.panel.clientSecretDescription": "任意。シークレットがあるアプリの場合のみ入力します。",

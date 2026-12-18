@@ -22,6 +22,7 @@ import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/cur
 import { MCP_ACCESS_CAPABILITY, MCP_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/mcp-access-v1";
 import {
   MCP_SIGN_IN_APP_CAPABILITY,
+  MCP_SIGN_IN_APP_REDIRECT_HOST_CAPABILITY,
   MCP_SIGN_IN_APP_ROUTES,
 } from "@openbot/contracts/team-protocol/mcp-sign-in-app-v1";
 import { MCP_SIGN_IN_CAPABILITY, MCP_SIGN_IN_ROUTES } from "@openbot/contracts/team-protocol/mcp-sign-in-v1";
@@ -176,9 +177,12 @@ export function mcpServerIpcHandlers({
     return signInRelayRemote(post, post(start, decodeSignInRelayFlow, input));
   }
 
-  function remoteSignInApp(serverId: string, path: string, body: unknown) {
+  function remoteSignInApp(serverId: string, path: string, body: unknown, choosesRedirectHost = false) {
     requireRemoteSupport(serverId);
-    if (!remoteServers.supportsCapability(serverId, MCP_SIGN_IN_APP_CAPABILITY))
+    if (
+      !remoteServers.supportsCapability(serverId, MCP_SIGN_IN_APP_CAPABILITY) ||
+      (choosesRedirectHost && !remoteServers.supportsCapability(serverId, MCP_SIGN_IN_APP_REDIRECT_HOST_CAPABILITY))
+    )
       throw new Error(sourceText("error.mcp.signInAppUnsupported"));
     return runCauseEffect(remoteServers.request(serverId, path, decodeMcpSignInAppState, { method: "POST", body }));
   }
@@ -389,7 +393,8 @@ export function mcpServerIpcHandlers({
       }),
       saveMcpSignInApp: scopedHandler(parseSaveMcpSignInApp, {
         local: (parsed) => runCauseEffect(service.saveMcpSignInApp(parsed)),
-        remote: (parsed, serverId) => remoteSignInApp(serverId, MCP_SIGN_IN_APP_ROUTES.save, parsed),
+        remote: (parsed, serverId) =>
+          remoteSignInApp(serverId, MCP_SIGN_IN_APP_ROUTES.save, parsed, parsed.redirectHost !== undefined),
       }),
       removeMcpSignInApp: scopedHandler(parseMcpSignInApp, {
         local: (parsed) => runCauseEffect(service.removeMcpSignInApp(parsed)),

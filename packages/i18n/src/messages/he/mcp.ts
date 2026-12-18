@@ -125,6 +125,7 @@ export const messages = {
     "{host} מתחבר עם הדפדפן שלו, ולכן ה-URL הזה נמצא ב-{host}. יש להוסיף את ה-URL המדויק הזה ל-URL של ההפניה המותרים באפליקציה.",
   "mcp.panel.callbackUrlUnavailable": "אין URL של Callback זמין.",
   "mcp.panel.copyCallbackUrl": "העתקת URL של Callback",
+  "mcp.panel.callbackLocalhost": "שימוש ב-localhost במקום 127.0.0.1",
   "mcp.panel.clientId": "Client ID",
   "mcp.panel.clientSecret": "Client secret",
   "mcp.panel.clientSecretDescription": "אופציונלי. רק לאפליקציה שיש לה סוד.",

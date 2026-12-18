@@ -132,6 +132,7 @@ export const messages = {
     "{host} meldet sich mit seinem eigenen Browser an, daher liegt diese URL auf {host}. Füge genau diese URL zu den erlaubten Weiterleitungs-URLs der App hinzu.",
   "mcp.panel.callbackUrlUnavailable": "Keine Callback-URL verfügbar.",
   "mcp.panel.copyCallbackUrl": "Callback-URL kopieren",
+  "mcp.panel.callbackLocalhost": "localhost statt 127.0.0.1 verwenden",
   "mcp.panel.clientId": "Client-ID",
   "mcp.panel.clientSecret": "Client-Secret",
   "mcp.panel.clientSecretDescription": "Optional. Nur für eine App mit Secret.",

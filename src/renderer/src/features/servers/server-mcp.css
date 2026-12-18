@@ -119,6 +119,13 @@
   font-family: var(--openbot-font-mono);
 }
 
+.server-mcp-callback-host {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-2);
+  margin-block-start: var(--openbot-space-2);
+}
+
 .server-mcp-form-actions {
   display: flex;
   align-items: center;

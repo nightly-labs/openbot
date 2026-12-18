@@ -119,6 +119,7 @@ export const messages = {
     "{host} 使用自己的浏览器登录，所以此 URL 位于{host}上。请将此 URL 原样添加到应用允许的重定向 URL 中。",
   "mcp.panel.callbackUrlUnavailable": "没有可用的回调网址。",
   "mcp.panel.copyCallbackUrl": "复制回调网址",
+  "mcp.panel.callbackLocalhost": "使用 localhost 代替 127.0.0.1",
   "mcp.panel.clientId": "客户端编号",
   "mcp.panel.clientSecret": "客户端密钥",
   "mcp.panel.clientSecretDescription": "可选。仅适用于带有密钥的应用。",

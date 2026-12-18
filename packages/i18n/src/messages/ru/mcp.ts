@@ -137,6 +137,7 @@ export const messages = {
     "{host} входит через свой браузер, поэтому этот URL находится на {host}. Добавьте именно этот URL в разрешённые URL перенаправления приложения.",
   "mcp.panel.callbackUrlUnavailable": "URL обратного вызова недоступен.",
   "mcp.panel.copyCallbackUrl": "Копировать URL обратного вызова",
+  "mcp.panel.callbackLocalhost": "Использовать localhost вместо 127.0.0.1",
   "mcp.panel.clientId": "ID клиента",
   "mcp.panel.clientSecret": "Секрет клиента",
   "mcp.panel.clientSecretDescription": "Необязательно. Только для приложения с секретом.",

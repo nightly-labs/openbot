@@ -201,7 +201,7 @@ import { MAC_APPS_LIMIT_CAPABILITY } from "./mac-apps-limit-v1";
 import { MACHINE_RESOURCES_CAPABILITY } from "./machine-resources-v1";
 import { MCP_ACCESS_CAPABILITY } from "./mcp-access-v1";
 import { MCP_MANY_SERVERS_CAPABILITY } from "./mcp-many-servers-v1";
-import { MCP_SIGN_IN_APP_CAPABILITY } from "./mcp-sign-in-app-v1";
+import { MCP_SIGN_IN_APP_CAPABILITY, MCP_SIGN_IN_APP_REDIRECT_HOST_CAPABILITY } from "./mcp-sign-in-app-v1";
 import { MCP_SIGN_IN_CAPABILITY } from "./mcp-sign-in-v1";
 import { MEDIA_APPROVAL_CHOICE_CAPABILITY } from "./media-approval-choice-v1";
 import { MEDIA_APPROVAL_CREDITS_CAPABILITY } from "./media-approval-credits-v1";
@@ -555,6 +555,7 @@ export {
   MCP_MANY_SERVERS_CAPABILITY,
   MCP_SERVERS_CAPABILITY,
   MCP_SIGN_IN_APP_CAPABILITY,
+  MCP_SIGN_IN_APP_REDIRECT_HOST_CAPABILITY,
   MCP_SIGN_IN_CAPABILITY,
   MEDIA_APPROVAL_CHOICE_CAPABILITY,
   MEDIA_APPROVAL_CREDITS_CAPABILITY,
@@ -1151,6 +1152,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_MEET_CAPABILITY, V10],
   [AGENT_MEET_RECOVERY_CAPABILITY, V10],
   [AGENT_MEET_MODEL_CAPABILITY, V10],
+  [MCP_SIGN_IN_APP_REDIRECT_HOST_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

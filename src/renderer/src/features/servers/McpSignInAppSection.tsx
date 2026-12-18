@@ -1,7 +1,12 @@
-import type { McpSignInAppState, SaveMcpSignInAppInput } from "@openbot/contracts/ipc";
-import { Button, CopyButton, Field, Input, SettingsSection, Text, Trash2 } from "@openbot/ui";
+import {
+  type McpRedirectHost,
+  type McpSignInAppState,
+  mcpRedirectUrlForHost,
+  type SaveMcpSignInAppInput,
+} from "@openbot/contracts/ipc";
+import { Button, Checkbox, CopyButton, Field, Input, SettingsSection, Text, Trash2 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createStore, onCleanup, Show, untrack } from "solid-js";
+import { createEffect, createStore, createUniqueId, onCleanup, Show, untrack } from "solid-js";
 
 export interface McpPanelSignInApp {
   load: (mcpServerId: string) => Promise<McpSignInAppState>;
@@ -18,6 +23,7 @@ interface AppFormState {
   clientSecret: string;
   clearSecret: boolean;
   scope: string;
+  redirectHost: McpRedirectHost;
   busy: "save" | "remove" | null;
   status: string;
   error: string;
@@ -41,11 +47,13 @@ export function McpSignInAppSection(props: {
     clientSecret: "",
     clearSecret: false,
     scope: "",
+    redirectHost: "127.0.0.1",
     busy: null,
     status: "",
     error: "",
   });
   let loadRun = 0;
+  const localhostId = `mcp-callback-localhost-${createUniqueId()}`;
 
   function show(stored: McpSignInAppState): void {
     setState((current) => {
@@ -55,6 +63,7 @@ export function McpSignInAppSection(props: {
       current.clientSecret = "";
       current.clearSecret = false;
       current.scope = stored.app?.scope ?? "";
+      current.redirectHost = stored.redirectHost ?? "127.0.0.1";
     });
     props.onStored?.(stored);
   }
@@ -79,9 +88,19 @@ export function McpSignInAppSection(props: {
   );
 
   const app = () => state.stored?.app ?? null;
+  const storedHost = () => state.stored?.redirectHost;
+  const hostChanged = () =>
+    storedHost() !== undefined &&
+    state.redirectHost !== storedHost() &&
+    (app() !== null || state.clientId.trim() !== "");
+  const shownRedirectUrl = () => {
+    const url = state.stored?.redirectUrl;
+    return url && storedHost() ? mcpRedirectUrlForHost(url, state.redirectHost) : url;
+  };
   const changed = () =>
     state.clientId.trim() !== (app()?.clientId ?? "") ||
     state.scope.trim() !== (app()?.scope ?? "") ||
+    hostChanged() ||
     state.clientSecret !== "" ||
     state.clearSecret;
   const locked = () => props.disabled || state.busy !== null || state.stored === null;
@@ -137,6 +156,7 @@ export function McpSignInAppSection(props: {
           clientId: state.clientId.trim(),
           clientSecret: state.clearSecret ? "" : state.clientSecret || null,
           scope: state.scope.trim(),
+          ...(storedHost() ? { redirectHost: state.redirectHost } : {}),
         }),
       t("mcp.panel.appSaved"),
     );
@@ -218,7 +238,7 @@ export function McpSignInAppSection(props: {
         >
           <div class="server-mcp-callback">
             <Show
-              when={state.stored?.redirectUrl}
+              when={shownRedirectUrl()}
               fallback={
                 <Text variant="caption" tone="muted">
                   {t(state.stored ? "mcp.panel.callbackUrlUnavailable" : "common.loading")}
@@ -233,6 +253,22 @@ export function McpSignInAppSection(props: {
               )}
             </Show>
           </div>
+          <Show when={storedHost()}>
+            <label class="server-mcp-callback-host" for={localhostId}>
+              <Checkbox
+                id={localhostId}
+                checked={state.redirectHost === "localhost"}
+                disabled={locked()}
+                onChange={(event) => {
+                  const localhost = event.currentTarget.checked;
+                  setState((current) => {
+                    current.redirectHost = localhost ? "localhost" : "127.0.0.1";
+                  });
+                }}
+              />
+              {t("mcp.panel.callbackLocalhost")}
+            </label>
+          </Show>
         </Field>
         <Field label={t("mcp.panel.clientId")}>
           <Input

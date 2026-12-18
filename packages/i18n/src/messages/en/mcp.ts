@@ -128,6 +128,7 @@ export const messages = defineMessages("mcp", {
     "{host} signs in with its own browser, so this URL is on {host}. Add this exact URL to the allowed redirect URLs of the app.",
   "mcp.panel.callbackUrlUnavailable": "No callback URL is available.",
   "mcp.panel.copyCallbackUrl": "Copy callback URL",
+  "mcp.panel.callbackLocalhost": "Use localhost instead of 127.0.0.1",
   "mcp.panel.clientId": "Client ID",
   "mcp.panel.clientSecret": "Client secret",
   "mcp.panel.clientSecretDescription": "Optional. Only for an app that has a secret.",

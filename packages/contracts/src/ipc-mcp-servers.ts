@@ -106,8 +106,13 @@ export interface McpSignInApp {
   scope: string;
 }
 
+export const MCP_REDIRECT_HOSTS = ["127.0.0.1", "localhost"] as const;
+
+export type McpRedirectHost = (typeof MCP_REDIRECT_HOSTS)[number];
+
 export interface McpSignInAppState {
   redirectUrl: string | null;
+  redirectHost?: McpRedirectHost;
   app: McpSignInApp | null;
 }
 
@@ -120,6 +125,14 @@ export interface SaveMcpSignInAppInput {
   clientId: string;
   clientSecret: string | null;
   scope: string;
+  redirectHost?: McpRedirectHost;
+}
+
+export function mcpRedirectUrlForHost(redirectUrl: string, host: McpRedirectHost): string {
+  const url = URL.parse(redirectUrl);
+  if (url?.protocol !== "http:" || !isOneOf(MCP_REDIRECT_HOSTS, url.hostname)) return redirectUrl;
+  url.hostname = host;
+  return url.href;
 }
 
 export function createMcpServerId(): string {
@@ -334,10 +347,15 @@ export function decodeMcpSignInAppState(value: unknown): McpSignInAppState {
   if (
     !isDynamicRecord(value) ||
     (value.redirectUrl !== null && !isBounded(value.redirectUrl, INPUT_LIMITS.mcpUrl)) ||
+    (value.redirectHost !== undefined && !isOneOf(MCP_REDIRECT_HOSTS, value.redirectHost)) ||
     (value.app !== null && !isMcpSignInApp(value.app))
   )
     throw new Error("Invalid MCP server response.");
-  return { redirectUrl: value.redirectUrl, app: value.app };
+  return {
+    redirectUrl: value.redirectUrl,
+    ...(value.redirectHost === undefined ? {} : { redirectHost: value.redirectHost }),
+    app: value.app,
+  };
 }
 
 function isMcpSignInApp(value: unknown): value is McpSignInApp {

@@ -132,6 +132,7 @@ export const messages = {
     "{host} kendi tarayıcısıyla oturum açar, bu yüzden bu URL {host} üzerindedir. Bu URL'yi tam olarak uygulamanın izin verilen yönlendirme URL'lerine ekleyin.",
   "mcp.panel.callbackUrlUnavailable": "Kullanılabilir dönüş URL'si yok.",
   "mcp.panel.copyCallbackUrl": "Dönüş URL'sini kopyala",
+  "mcp.panel.callbackLocalhost": "127.0.0.1 yerine localhost kullan",
   "mcp.panel.clientId": "İstemci kimliği",
   "mcp.panel.clientSecret": "İstemci gizli anahtarı",
   "mcp.panel.clientSecretDescription": "İsteğe bağlı. Yalnızca gizli anahtarı olan bir uygulama için.",

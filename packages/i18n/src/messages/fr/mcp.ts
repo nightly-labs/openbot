@@ -130,6 +130,7 @@ export const messages = {
     "{host} se connecte avec son propre navigateur : cette URL est donc sur {host}. Ajoutez exactement cette URL aux URL de redirection autorisées de l’app.",
   "mcp.panel.callbackUrlUnavailable": "Aucune URL de rappel n’est disponible.",
   "mcp.panel.copyCallbackUrl": "Copier l’URL de rappel",
+  "mcp.panel.callbackLocalhost": "Utiliser localhost au lieu de 127.0.0.1",
   "mcp.panel.clientId": "ID client",
   "mcp.panel.clientSecret": "Secret client",
   "mcp.panel.clientSecretDescription": "Facultatif. Uniquement pour une app qui a un secret.",

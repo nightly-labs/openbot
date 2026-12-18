@@ -132,6 +132,7 @@ export const messages = {
     "{host} faz o login no próprio navegador, então esta URL está em {host}. Adicione exatamente esta URL às URLs de redirecionamento permitidas do app.",
   "mcp.panel.callbackUrlUnavailable": "Nenhuma URL de retorno disponível.",
   "mcp.panel.copyCallbackUrl": "Copiar URL de retorno",
+  "mcp.panel.callbackLocalhost": "Usar localhost em vez de 127.0.0.1",
   "mcp.panel.clientId": "ID do cliente",
   "mcp.panel.clientSecret": "Segredo do cliente",
   "mcp.panel.clientSecretDescription": "Opcional. Apenas para um app que tem segredo.",
