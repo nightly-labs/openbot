@@ -172,6 +172,8 @@ export const messages = {
   "error.agent.lowMemoryServer": "该服务器内存不足。你的消息会在队列中等待，内存空闲后开始。",
   "error.agent.workspaceOnlyToolMissing":
     "“仅工作区”需要 {tool}，但 OpenBot 没有找到它。请安装它，或在助手设置中选择“完全访问”。",
+  "error.agent.executorUnavailable": "OpenBot 无法验证此智能体的隔离 Codex 执行环境。",
+  "error.agent.executorCommandFailed": "隔离的 Codex 执行环境中有一条命令执行失败。",
   "error.agent.codexSandboxUnavailable":
     "“仅工作区”需要 Codex 沙盒，但 Codex 无法在这台电脑上启动它，所以助手的命令会失败。请在助手设置中选择先询问或完全访问。",
   "error.agent.codexSandboxLinkRefused":

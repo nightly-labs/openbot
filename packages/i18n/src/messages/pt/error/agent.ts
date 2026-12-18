@@ -203,6 +203,9 @@ export const messages = {
     "Este servidor está com pouca memória. Sua mensagem aguarda na fila e começa quando houver memória livre.",
   "error.agent.workspaceOnlyToolMissing":
     "Somente o espaço de trabalho precisa de {tool}, que o OpenBot não encontrou. Instale-o ou escolha Acesso completo nas configurações do agente.",
+  "error.agent.executorUnavailable":
+    "O OpenBot não conseguiu verificar o ambiente de execução isolado do Codex deste agente.",
+  "error.agent.executorCommandFailed": "Um comando falhou no ambiente de execução isolado do Codex.",
   "error.agent.codexSandboxUnavailable":
     "O acesso Somente o espaço de trabalho precisa do sandbox do Codex, que o Codex não consegue iniciar neste computador, então os comandos do agente falham. Escolha Perguntar antes ou Acesso completo nas configurações do agente.",
   "error.agent.codexSandboxLinkRefused":

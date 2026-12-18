@@ -35,6 +35,7 @@ export interface AppliedCompaction {
 }
 
 export interface AgentClient {
+  readonly isolatedExecutors?: boolean;
   readonly provider: AgentProvider;
   readonly cliVersion?: string;
   readonly contextCompaction?: "events" | "request" | "native" | "handoff" | "unsupported";

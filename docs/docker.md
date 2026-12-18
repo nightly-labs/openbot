@@ -609,3 +609,8 @@ does not use systemd.
   (`bwrap: Failed to make / slave: Operation not permitted`, #9694). The chat then shows a warning
   that tells the user to choose Ask first or Full access. Agents with these two options do not use
   bubblewrap.
+
+## Isolated Codex executors (experimental)
+
+For a dedicated Linux test server, see [Per-agent Codex executors](codex-executors.md).
+This mode needs a controller built with the feature. The default Compose file does not enable it.

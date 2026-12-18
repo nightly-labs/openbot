@@ -171,6 +171,8 @@ export const messages = {
   "error.agent.lowMemoryServer": "เซิร์ฟเวอร์นี้มีหน่วยความจำเหลือน้อย ข้อความของคุณจะรอในคิวและเริ่มเมื่อมีหน่วยความจำว่าง",
   "error.agent.workspaceOnlyToolMissing":
     "“เฉพาะเวิร์กสเปซ” ต้องใช้ {tool} ซึ่ง OpenBot ไม่พบ ติดตั้งเครื่องมือนี้ หรือเลือก “เข้าถึงเต็มรูปแบบ” ในการตั้งค่าเอเจนต์",
+  "error.agent.executorUnavailable": "OpenBot ไม่สามารถตรวจสอบสภาพแวดล้อมการทำงานแบบแยกของ Codex สำหรับเอเจนต์นี้ได้",
+  "error.agent.executorCommandFailed": "คำสั่งในสภาพแวดล้อมการทำงานแบบแยกของ Codex ล้มเหลว",
   "error.agent.codexSandboxUnavailable":
     "“เฉพาะเวิร์กสเปซ” ต้องใช้แซนด์บ็อกซ์ของ Codex ซึ่ง Codex เริ่มบนคอมพิวเตอร์เครื่องนี้ไม่ได้ คำสั่งของเอเจนต์จึงล้มเหลว เลือก “ถามก่อน” หรือ “เข้าถึงเต็มรูปแบบ” ในการตั้งค่าเอเจนต์",
   "error.agent.codexSandboxLinkRefused":

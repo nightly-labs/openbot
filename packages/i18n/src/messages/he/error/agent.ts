@@ -183,6 +183,8 @@ export const messages = {
   "error.agent.lowMemoryServer": "בשרת הזה חסר זיכרון. ההודעה שלך ממתינה בתור ותתחיל כשיתפנה זיכרון.",
   "error.agent.workspaceOnlyToolMissing":
     "מצב סביבת עבודה בלבד דורש את {tool}, ש-OpenBot לא מצא. יש להתקין אותו, או לבחור גישה מלאה בהגדרות הסוכן.",
+  "error.agent.executorUnavailable": "לא היה אפשר לאמת את סביבת ההרצה המבודדת של Codex עבור סוכן זה.",
+  "error.agent.executorCommandFailed": "פקודה נכשלה בסביבת ההרצה המבודדת של Codex.",
   "error.agent.codexSandboxUnavailable":
     "מצב סביבת עבודה בלבד דורש את ארגז החול של Codex, ש-Codex לא מצליח להפעיל במחשב הזה, ולכן הפקודות של הסוכן נכשלות. יש לבחור לשאול קודם או גישה מלאה בהגדרות הסוכן.",
   "error.agent.codexSandboxLinkRefused":
