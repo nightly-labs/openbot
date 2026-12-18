@@ -166,6 +166,7 @@ type TeamApiAgentMethods = Pick<
   | "deleteMemory"
   | "clearMemories"
   | "listRoutines"
+  | "mainChatRoutineIds"
   | "createRoutine"
   | "updateRoutine"
   | "deleteRoutine"
@@ -200,6 +201,7 @@ type TeamApiAgentMethods = Pick<
   | "listWorkspaceDirectory"
   | "sendMessage"
   | "listQueue"
+  | "queuedDeliveryPositions"
   | "listActiveQueues"
   | "acknowledgeFailedTurn"
   | "setMessageReaction"
@@ -242,6 +244,8 @@ export type TeamApiAgents = TeamApiAgentMethods & {
     AgentService["followUps"],
     "status" | "serverStatus" | "list" | "change" | "subscribe" | "reconcile" | "forget"
   >;
+  readonly meetEnabled?: boolean;
+  readonly meetModelSettings?: AgentService["meetModelSettings"];
   on: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
   off: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
 };
@@ -435,6 +439,7 @@ export type TeamApiAgentTasks = Pick<
   AgentService,
   | "listAgents"
   | "listTasks"
+  | "tasksForReader"
   | "listArchivedTasks"
   | "readTask"
   | "readTaskPage"
@@ -442,6 +447,7 @@ export type TeamApiAgentTasks = Pick<
   | "startTask"
   | "sendMessage"
   | "stopTask"
+  | "stopRoutineRun"
   | "closeTask"
   | "reopenTask"
   | "renameTask"

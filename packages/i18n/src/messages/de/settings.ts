@@ -171,6 +171,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Agentenschritte anzeigen",
   "settings.showAgentSteps.description":
     "Öffnet Denken, Werkzeugschritte und Erinnerungsänderungen jedes Durchlaufs standardmäßig auf diesem Gerät und in diesem Browser.",
+  "settings.showAcpNotes.title": "Notizen von ACP-Agenten anzeigen",
+  "settings.showAcpNotes.description":
+    "Zeigt die Notizen, die Gemini, Grok und andere ACP-Agenten zwischen den Schritten schreiben, als Chatnachrichten auf diesem Gerät und in diesem Browser. Manche Notizen enthalten die Überlegungen des Agenten.",
   "settings.compactMessageActions.title": "Kompakte Nachrichtenaktionen",
   "settings.compactMessageActions.description":
     "Zeigt Reagieren, Antworten und Mehr neben einer Nachricht und die Uhrzeit zwischen den Nachrichten. Ist es aus, stehen alle Aktionen und die Uhrzeit unter jeder Nachricht.",
@@ -952,6 +955,16 @@ export const messages = {
   "settings.tab.keyboard.description": "Ändere die Tastenkürzel auf diesem Gerät.",
   "settings.shortcuts.section": "Tastenkürzel",
   "settings.shortcuts.fixed.section": "Feste Tastenkürzel",
+  "settings.shortcuts.command.readSelection": "Ausgewählten Text vorlesen",
+  "settings.shortcuts.readSelection.description":
+    "Markiere Text in einer App und klicke auf das Lautsprechersymbol. Mit dem Kurzbefehl kannst du das Vorlesen auch starten oder stoppen. OpenBot lädt bei Bedarf Supertonic 3 (145 MB) herunter.",
+  "settings.shortcuts.readSelection.permission":
+    "Erlaube OpenBot den Zugriff unter Systemeinstellungen > Datenschutz & Sicherheit > Bedienungshilfen.",
+  "settings.shortcuts.readSelection.empty":
+    "Markiere Text in einer App, die Zugriff auf die Auswahl erlaubt. Versuche es dann erneut.",
+  "settings.shortcuts.readSelection.tooLong": "Markiere höchstens 100.000 Zeichen auf einmal.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic kann diese Sprache nicht vorlesen.",
+  "settings.shortcuts.readSelection.failed": "Der ausgewählte Text konnte nicht vorgelesen werden.",
   "settings.shortcuts.command.newThread": "Neuer Thread",
   "settings.shortcuts.command.previousThread": "Vorheriger Thread",
   "settings.shortcuts.command.nextThread": "Nächster Thread",

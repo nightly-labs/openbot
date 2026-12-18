@@ -130,6 +130,7 @@ export interface ConversationRuntime {
         eventRoutines?: EventRoutinesApi | undefined;
         memorySource?: AgentMemorySourceApi | undefined;
         emailSend?: AgentEmailSendCalls | undefined;
+        meetModelSettings?: OpenBotDesktopApi["agent"]["meetModelSettings"] | undefined;
         sessionSettings?:
           | {
               read(agentId: string): Promise<AgentSessionSettings>;

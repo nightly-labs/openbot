@@ -1,7 +1,7 @@
-import { emailDomainOf, isEmailAddress, type SentMessageStats } from "@openbot/contracts/ipc";
+import { emailDomainOf, isEmailAddress, type LicenseDesktopApi, type SentMessageStats } from "@openbot/contracts/ipc";
 import { Option, Schema } from "effect";
 
-const DAY_MS = 86_400_000;
+const REMINDER_AFTER_MS = 14 * 86_400_000;
 const COMMON_DOMAINS = new Set([
   "126.com",
   "163.com",
@@ -39,8 +39,8 @@ const COMMON_DOMAINS = new Set([
   "zoho.com",
 ]);
 const REGIONAL_PROVIDERS = /^(?:hotmail|live|outlook|yahoo)\.(?:com|[a-z]{2}|(?:com|co)\.[a-z]{2})$/u;
-const COMMON_USAGE = { days: 14, messages: 100 };
-const OTHER_USAGE = { days: 7, messages: 20 };
+const COMMON_DOMAIN_MESSAGES = 100;
+const OTHER_DOMAIN_MESSAGES = 20;
 
 const decodeUsage = Schema.decodeUnknownOption(
   Schema.fromJsonString(
@@ -59,9 +59,12 @@ function storageKey(accountId: string): string {
 }
 
 function usage(accountId: string) {
-  const saved = window.localStorage.getItem(storageKey(accountId));
+  return readUsage(window.localStorage.getItem(storageKey(accountId)));
+}
+
+function readUsage(saved: string | null) {
   if (saved === null) return { firstSentAt: 0, sent: 0, servers: undefined };
-  if (saved === "shown") return null;
+  if (saved === "shown" || saved === "claimed") return null;
   return Option.getOrNull(decodeUsage(saved));
 }
 
@@ -75,7 +78,7 @@ function updateUsage(accountId: string, serverId: string, history?: SentMessageS
   if (!Number.isFinite(first) || first < 0 || first > Date.now()) return;
   const firstSentAt =
     first && current.firstSentAt ? Math.min(first, current.firstSentAt) : first || current.firstSentAt;
-  const sent = Math.min(COMMON_USAGE.messages, current.sent + added);
+  const sent = Math.min(COMMON_DOMAIN_MESSAGES, current.sent + added);
   if (!history && sent === current.sent) return;
   const server = { sent: counted + added, included: !!history || previous?.included === true };
   window.localStorage.setItem(
@@ -88,13 +91,19 @@ function updateUsage(accountId: string, serverId: string, history?: SentMessageS
   );
 }
 
-export async function includeLicenseReminderHistory(
+export async function prepareLicenseReminder(
   accountId: string,
   serverId: string,
   read: (serverId: string) => Promise<SentMessageStats | null>,
+  license: Pick<LicenseDesktopApi, "claimReminder">,
 ): Promise<void> {
   try {
-    const current = usage(accountId);
+    const saved = window.localStorage.getItem(storageKey(accountId));
+    if (saved === "shown") {
+      await claimLicenseReminder(accountId, license);
+      return;
+    }
+    const current = readUsage(saved);
     if (!current || current.servers?.[serverId]?.included) return;
     const history = await read(serverId);
     if (!history) return;
@@ -118,29 +127,28 @@ export function noteLicenseReminderSend(accountId: string | null, serverId: stri
 
 export function licenseReminderDue(accountId: string, email: string): boolean {
   const domain = emailDomainOf(email);
-  const threshold =
+  const requiredMessages =
     !isEmailAddress(email) || COMMON_DOMAINS.has(domain) || REGIONAL_PROVIDERS.test(domain)
-      ? COMMON_USAGE
-      : OTHER_USAGE;
+      ? COMMON_DOMAIN_MESSAGES
+      : OTHER_DOMAIN_MESSAGES;
   try {
     const current = usage(accountId);
     return (
       current !== null &&
-      current.sent >= threshold.messages &&
+      current.sent >= requiredMessages &&
       current.firstSentAt > 0 &&
-      Date.now() - current.firstSentAt >= threshold.days * DAY_MS
+      Date.now() - current.firstSentAt >= REMINDER_AFTER_MS
     );
   } catch {
     return false;
   }
 }
 
-export function claimLicenseReminder(accountId: string, email: string): boolean {
-  if (!licenseReminderDue(accountId, email)) return false;
-  try {
-    window.localStorage.setItem(storageKey(accountId), "shown");
-    return true;
-  } catch {
-    return false;
-  }
+export async function claimLicenseReminder(
+  accountId: string,
+  license: Pick<LicenseDesktopApi, "claimReminder">,
+): Promise<boolean> {
+  const claimed = await license.claimReminder(accountId);
+  window.localStorage.setItem(storageKey(accountId), "claimed");
+  return claimed;
 }

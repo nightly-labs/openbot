@@ -5,7 +5,7 @@ import { AnalyticsOperationFailure } from "./analytics-effects";
 export const PROFILE_STALL_MS = 2_000;
 const PROFILE_TOP_COUNT = 20;
 
-const SAMPLING_INTERVAL_US = 20_000;
+export const SAMPLING_INTERVAL_US = 20_000;
 const STACK_DEPTH = 8;
 const MAX_NAME_LENGTH = 60;
 const EXTERNAL = "(external)";
@@ -20,13 +20,23 @@ const PACKAGE_NAME = /^(?:@[a-z0-9][\w.-]{0,27}\/)?[a-z0-9][\w.-]{0,27}$/;
 
 const FRAME_PATTERN =
   /^(?:\((?:program|garbage collector|external|anonymous)\)|(?:[A-Za-z_$][\w$.]{0,59}|\(anonymous\)) (?:native|node:(?:[a-z_]{1,60}|(?:internal|electron)\/[a-z0-9_/]{1,50})|npm:(?:@[a-z0-9][\w.-]{0,27}\/)?[a-z0-9][\w.-]{0,27}|app:[\w.-]{1,60}:\d{1,8}))$/;
+const RENDERER_FRAME_PATTERN =
+  /^(?:\((?:program|garbage collector|external|anonymous)\)|(?:[A-Za-z_$][\w$.]{0,59}|\(anonymous\)) (?:native|app:[\w.-]{1,60}:\d{1,8}:\d{1,8}))$/;
+const RENDERER_APP_ORIGIN = "openbot-app://app/";
 const STACK_SEPARATOR = " < ";
 const MAX_STACK_LENGTH = 900;
 
 interface CpuProfileNode {
   id: number;
-  callFrame: { functionName: string; url: string; lineNumber: number };
+  callFrame: CpuProfileCallFrame;
   children?: readonly number[];
+}
+
+interface CpuProfileCallFrame {
+  functionName: string;
+  url: string;
+  lineNumber: number;
+  columnNumber?: number;
 }
 
 export interface CpuProfile {
@@ -56,6 +66,15 @@ export function isProfileFrame(value: unknown): value is string {
 export function isProfileStack(value: unknown): value is string {
   if (typeof value !== "string" || value.length > MAX_STACK_LENGTH) return false;
   return value === "" || value.split(STACK_SEPARATOR).every(isProfileFrame);
+}
+
+export function isRendererProfileFrame(value: unknown): value is string {
+  return typeof value === "string" && RENDERER_FRAME_PATTERN.test(value);
+}
+
+export function isRendererProfileStack(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > MAX_STACK_LENGTH) return false;
+  return value === "" || value.split(STACK_SEPARATOR).every(isRendererProfileFrame);
 }
 
 function framePlace(url: string, lineNumber: number, appRoot: string): string | null {
@@ -94,7 +113,7 @@ function filePath(url: string): string | null {
   }
 }
 
-export function profileFrameLabel(callFrame: CpuProfileNode["callFrame"], appRoot: string): string {
+export function profileFrameLabel(callFrame: CpuProfileCallFrame, appRoot: string): string {
   const { functionName, url, lineNumber } = callFrame;
   if (ENGINE_NAMES.has(functionName)) return functionName;
   const place = framePlace(url, lineNumber, appRoot);
@@ -105,7 +124,39 @@ export function profileFrameLabel(callFrame: CpuProfileNode["callFrame"], appRoo
   return FRAME_PATTERN.test(label) ? label : EXTERNAL;
 }
 
+function rendererFramePlace(url: string, lineNumber: number, columnNumber: number): string | null {
+  if (url === "") return "native";
+  if (!url.startsWith(RENDERER_APP_ORIGIN)) return null;
+  const path = url.slice(RENDERER_APP_ORIGIN.length).split(/[?#]/)[0] ?? "";
+  const file = path.slice(path.lastIndexOf("/") + 1);
+  if (!FILE_NAME.test(file) || file.length > 50) return null;
+  const position = (value: number) => Math.max(0, Math.min(99_999_999, Math.trunc(value) + 1));
+  return `app:${file}:${position(lineNumber)}:${position(columnNumber)}`;
+}
+
+function rendererProfileFrameLabel(callFrame: CpuProfileCallFrame): string {
+  const { functionName, url, lineNumber, columnNumber } = callFrame;
+  if (ENGINE_NAMES.has(functionName)) return functionName;
+  const place = rendererFramePlace(url, lineNumber, columnNumber ?? 0);
+  if (place === null) return EXTERNAL;
+  const name = FUNCTION_NAME.test(functionName) && functionName.length <= MAX_NAME_LENGTH ? functionName : ANONYMOUS;
+  if (place === "native" && name === ANONYMOUS) return EXTERNAL;
+  const label = `${name} ${place}`;
+  return RENDERER_FRAME_PATTERN.test(label) ? label : EXTERNAL;
+}
+
 export function summarizeCpuProfile(profile: CpuProfile, appRoot: string): MainLoopProfileSummary {
+  return summarizeProfile(profile, (callFrame) => profileFrameLabel(callFrame, appRoot));
+}
+
+export function summarizeRendererProfile(profile: CpuProfile): MainLoopProfileSummary {
+  return summarizeProfile(profile, rendererProfileFrameLabel);
+}
+
+function summarizeProfile(
+  profile: CpuProfile,
+  frameLabel: (callFrame: CpuProfileCallFrame) => string,
+): MainLoopProfileSummary {
   const selfUs = new Map<number, number>();
   const samples = profile.samples ?? [];
   const deltas = profile.timeDeltas ?? [];
@@ -138,7 +189,7 @@ export function summarizeCpuProfile(profile: CpuProfile, appRoot: string): MainL
     let value = labels.get(id);
     if (value === undefined) {
       const node = byId.get(id);
-      value = node ? profileFrameLabel(node.callFrame, appRoot) : EXTERNAL;
+      value = node ? frameLabel(node.callFrame) : EXTERNAL;
       labels.set(id, value);
     }
     return value;
@@ -206,7 +257,12 @@ const post = (session: Session, method: string, params?: { interval: number }) =
 
 const ProfileNode = Schema.Struct({
   id: Schema.Number,
-  callFrame: Schema.Struct({ functionName: Schema.String, url: Schema.String, lineNumber: Schema.Number }),
+  callFrame: Schema.Struct({
+    functionName: Schema.String,
+    url: Schema.String,
+    lineNumber: Schema.Number,
+    columnNumber: Schema.optionalKey(Schema.Number),
+  }),
   children: Schema.optionalKey(Schema.Array(Schema.Number)),
 });
 const decodeStopResult = Schema.decodeUnknownOption(
@@ -220,6 +276,10 @@ const decodeStopResult = Schema.decodeUnknownOption(
     }),
   }),
 );
+
+export function decodeProfileStop(result: unknown): CpuProfile | null {
+  return Option.getOrNull(decodeStopResult(result))?.profile ?? null;
+}
 
 export class MainLoopProfiler {
   #session: Session | null = null;
@@ -247,7 +307,7 @@ export class MainLoopProfiler {
     const session = this.#session;
     if (!session) return null;
     return yield* post(session, "Profiler.stop").pipe(
-      Effect.map((result): CpuProfile | null => Option.getOrNull(decodeStopResult(result))?.profile ?? null),
+      Effect.map(decodeProfileStop),
       Effect.ensuring(Effect.sync(() => this.discard())),
     );
   });

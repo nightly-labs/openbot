@@ -163,6 +163,9 @@ export const messages = {
   "settings.showAgentSteps.title": "عرض خطوات الوكيل",
   "settings.showAgentSteps.description":
     "فتح التفكير وخطوات الأدوات وتغييرات الذاكرة لكل دور افتراضيًا على هذا الجهاز والمتصفح.",
+  "settings.showAcpNotes.title": "إظهار ملاحظات وكلاء ACP",
+  "settings.showAcpNotes.description":
+    "يعرض الملاحظات التي يكتبها Gemini وGrok ووكلاء ACP الآخرون بين الخطوات كرسائل في الدردشة على هذا الجهاز والمتصفح. قد تحتوي بعض الملاحظات على تفكير الوكيل.",
   "settings.compactMessageActions.title": "إجراءات رسائل مختصرة",
   "settings.compactMessageActions.description":
     "يعرض التفاعل والرد والمزيد بجانب الرسالة، والوقت بين الرسائل. عند إيقافه تظهر كل الإجراءات والوقت تحت كل رسالة.",
@@ -964,6 +967,15 @@ export const messages = {
   "settings.tab.keyboard.description": "غيّر اختصارات لوحة المفاتيح على هذا الجهاز.",
   "settings.shortcuts.section": "الاختصارات",
   "settings.shortcuts.fixed.section": "اختصارات ثابتة",
+  "settings.shortcuts.command.readSelection": "قراءة النص المحدد بصوت عالٍ",
+  "settings.shortcuts.readSelection.description":
+    "حدّد نصًا في تطبيق وانقر على رمز مكبّر الصوت. يمكنك أيضًا استخدام الاختصار لبدء القراءة أو إيقافها. ينزّل OpenBot نموذج Supertonic 3 (145 ميغابايت) عند الحاجة.",
+  "settings.shortcuts.readSelection.permission":
+    "اسمح لـ OpenBot بالوصول من إعدادات النظام > الخصوصية والأمان > تسهيلات الاستخدام.",
+  "settings.shortcuts.readSelection.empty": "حدّد نصًا في تطبيق يتيح الوصول إلى النص المحدد، ثم أعد المحاولة.",
+  "settings.shortcuts.readSelection.tooLong": "حدّد ما يصل إلى 100,000 حرف في المرة الواحدة.",
+  "settings.shortcuts.readSelection.unsupported": "لا يمكن لـ Supertonic القراءة بهذه اللغة.",
+  "settings.shortcuts.readSelection.failed": "تعذّرت قراءة النص المحدد بصوت عالٍ.",
   "settings.shortcuts.command.newThread": "سلسلة جديدة",
   "settings.shortcuts.command.previousThread": "السلسلة السابقة",
   "settings.shortcuts.command.nextThread": "السلسلة التالية",

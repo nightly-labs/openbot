@@ -13,6 +13,7 @@ import {
 } from "../openbot-database-schema";
 import { storedIO, storedSync } from "../stored-state-effects";
 import { databaseRow, databaseRows, errorCode, requiredNumberColumn, requiredStringColumn } from "./database-rows";
+import { MessageSearchIndexer } from "./message-search-indexer";
 import { observeCommits, withTransaction } from "./sqlite-transaction";
 import { cachedStatement, forgetStatements } from "./statement-cache";
 import { registerTextFunctions } from "./text-functions";
@@ -45,6 +46,7 @@ export class DatabaseCore {
   readonly #checkIntegrity: DatabaseCoreOptions["checkIntegrity"];
   #db: DatabaseSync | null = null;
   #checkpointer: WalCheckpointer | null = null;
+  #searchIndexer: MessageSearchIndexer | null = null;
   #sequenceReservedThrough = 0;
   #lastReservedSequence = 0;
 
@@ -103,11 +105,22 @@ export class DatabaseCore {
 
   #checkpointOffMainThread(db: DatabaseSync): void {
     const checkpointer = new WalCheckpointer({ path: this.path, connection: db });
+    const searchIndexer = new MessageSearchIndexer({ path: this.path, connection: db });
     this.#checkpointer = checkpointer;
-    observeCommits(db, () => checkpointer.noteCommit());
+    this.#searchIndexer = searchIndexer;
+    observeCommits(db, () => {
+      checkpointer.noteCommit();
+      searchIndexer.noteCommit();
+    });
+  }
+
+  messageSearchIndexed(): Promise<void> {
+    return this.#searchIndexer?.idle() ?? Promise.resolve();
   }
 
   close(): void {
+    this.#searchIndexer?.close();
+    this.#searchIndexer = null;
     this.#checkpointer?.close();
     this.#checkpointer = null;
     if (this.#db) forgetStatements(this.#db);
@@ -241,6 +254,20 @@ function decodeReceiptRow(value: unknown): ReceiptRow | null {
     last_sequence: requiredNumberColumn(row, "last_sequence"),
     result_json: requiredStringColumn(row, "result_json"),
   };
+}
+
+export function readCommandResults(db: DatabaseSync, commandIds: readonly string[]): ReadonlyMap<string, unknown> {
+  const results = new Map<string, unknown>();
+  if (!commandIds.length) return results;
+  const rows = cachedStatement(
+    db,
+    `SELECT command_id, result_json FROM orchestration_command_receipts
+     WHERE command_id IN (SELECT value FROM json_each(?))`,
+  ).all(JSON.stringify(commandIds));
+  for (const row of databaseRows(rows)) {
+    results.set(requiredStringColumn(row, "command_id"), JSON.parse(requiredStringColumn(row, "result_json")));
+  }
+  return results;
 }
 
 export function deleteReceiptsOf(db: DatabaseSync, commandIds: readonly string[]): void {

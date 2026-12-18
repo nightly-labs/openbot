@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { DatabaseSync, type SQLOutputValue } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { indexPendingMessageSearchBatch } from "./database/message-search-indexer";
 import { HARNESS_APPLIED_AT, healthProblems, releasedDatabaseCases } from "./migration-harness";
 import { migration as stabilitySearchMigration } from "./migrations/0073-stability-indexes-and-search";
 import type * as Registry from "./migrations/registry";
@@ -122,7 +123,7 @@ function verifySearchTriggers(db: DatabaseSync): void {
       status: "completed",
     }),
   );
-  expect(db.prepare("SELECT rowid FROM thread_message_search WHERE text MATCH ?").all('"postgresql"')).toHaveLength(1);
+  expect(latestMatches(db, '"postgresql"')).toHaveLength(1);
 
   db.prepare(
     `UPDATE projection_thread_messages SET message_json = ? WHERE thread_id = 'thread-1' AND message_id = 'msg-new'`,
@@ -135,8 +136,8 @@ function verifySearchTriggers(db: DatabaseSync): void {
       status: "completed",
     }),
   );
-  expect(db.prepare("SELECT rowid FROM thread_message_search WHERE text MATCH ?").all('"postgresql"')).toHaveLength(0);
-  expect(db.prepare("SELECT rowid FROM thread_message_search WHERE text MATCH ?").all('"clickhouse"')).toHaveLength(1);
+  expect(latestMatches(db, '"postgresql"')).toHaveLength(0);
+  expect(latestMatches(db, '"clickhouse"')).toHaveLength(1);
 
   db.prepare(
     `INSERT OR REPLACE INTO projection_thread_messages
@@ -151,14 +152,14 @@ function verifySearchTriggers(db: DatabaseSync): void {
       status: "completed",
     }),
   );
-  expect(db.prepare("SELECT rowid FROM thread_message_search WHERE text MATCH ?").all('"clickhouse"')).toHaveLength(0);
-  expect(db.prepare("SELECT rowid FROM thread_message_search WHERE text MATCH ?").all('"sentinel"')).toHaveLength(1);
+  expect(latestMatches(db, '"clickhouse"')).toHaveLength(0);
+  expect(latestMatches(db, '"sentinel"')).toHaveLength(1);
 
   db.exec("VACUUM");
-  expect(db.prepare("SELECT rowid FROM thread_message_search WHERE text MATCH ?").all('"sentinel"')).toHaveLength(1);
+  expect(latestMatches(db, '"sentinel"')).toHaveLength(1);
 
   db.prepare("DELETE FROM projection_thread_messages WHERE thread_id = 'thread-1' AND message_id = 'msg-new'").run();
-  expect(db.prepare("SELECT rowid FROM thread_message_search WHERE text MATCH ?").all('"sentinel"')).toHaveLength(0);
+  expect(latestMatches(db, '"sentinel"')).toHaveLength(0);
   expect(
     db
       .prepare("SELECT search_rowid FROM thread_message_search_map WHERE thread_id = 'thread-1' AND message_id = ?")
@@ -180,8 +181,13 @@ function updateMessage(db: DatabaseSync, messageId: string, status: string, text
   ).run(status, JSON.stringify({ id: messageId, author: "assistant", text, status }), messageId);
 }
 
+function latestMatches(db: DatabaseSync, phrase: string): readonly unknown[] {
+  while (indexPendingMessageSearchBatch(db).more);
+  return db.prepare("SELECT rowid FROM thread_message_search WHERE text MATCH ?").all(phrase);
+}
+
 function searchHits(db: DatabaseSync, word: string): number {
-  return db.prepare("SELECT rowid FROM thread_message_search WHERE text MATCH ?").all(`"${word}"`).length;
+  return latestMatches(db, `"${word}"`).length;
 }
 
 function expectSearchIndexIntact(db: DatabaseSync): void {

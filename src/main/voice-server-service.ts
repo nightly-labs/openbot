@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import {
   AUTOMATIC_VOICE_LANGUAGE,
   isVoiceServerRoutes,
+  type MeetServerModelId,
   sameCustomProviderOrigin,
   VOICE_SERVER_LIMITS,
   type VoiceLanguage,
@@ -27,7 +29,7 @@ import {
   voiceTranscriptionPrompt,
 } from "@openbot/contracts/voice-server";
 import { sourceText } from "@openbot/i18n/source";
-import { createOpenBotLogger, registerSecretValue } from "@openbot/logging";
+import { createOpenBotLogger, redactSecrets, registerSecretValue } from "@openbot/logging";
 import { Effect, Schema } from "effect";
 import { readLimitedBody } from "../backend/limited-body";
 import { PreferenceStore } from "./preference-file";
@@ -101,6 +103,22 @@ export class VoiceServerService extends EventEmitter<VoiceServerEvents> {
     return { address: server.address, hasApiKey: this.#apiKeys.get() !== null, routes: { ...server.routes } };
   }
 
+  meetModel(): { id: MeetServerModelId; name: string } | null {
+    const { server } = this.#preferences.get();
+    const model = server?.routes.dictation ? server.routes.transcriptionModel : null;
+    if (!server || !model) return null;
+    const target = createHash("sha256")
+      .update(JSON.stringify([server.address, model]))
+      .digest("hex");
+    return {
+      id: `voice-server-${target}`,
+      name: redactSecrets(shortVoiceServerModel(model))
+        .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, "")
+        .trim()
+        .slice(0, 128),
+    };
+  }
+
   dictates(): boolean {
     return this.#preferences.get().server?.routes.dictation === true;
   }
@@ -143,7 +161,9 @@ export class VoiceServerService extends EventEmitter<VoiceServerEvents> {
     this: VoiceServerService,
     wav: Uint8Array,
     language: VoiceLanguage,
+    meetModelId?: MeetServerModelId,
   ) {
+    if (meetModelId && this.meetModel()?.id !== meetModelId) return yield* routeOff();
     const { server } = this.#preferences.get();
     const model = server?.routes.dictation ? server.routes.transcriptionModel : null;
     if (!server || !model) return yield* routeOff();

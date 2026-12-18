@@ -37,6 +37,7 @@ import {
   decodeHostedServer,
   decodeHostedServerLatency,
   decodeInstalledFonts,
+  decodeLicenseReminderClaim,
   decodeMobileConnectedDevices,
   decodeMobileConnectTicket,
   decodeNotificationOpenedEvent,
@@ -172,6 +173,11 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
     { name: "OpenBot", version: "1.0.0", platform: "darwin", variant: "dev" } satisfies AppInfo,
   ],
   [
+    "app info with Meet enabled",
+    decodeAppInfo,
+    { name: "OpenBot", version: "1.0.0", platform: "darwin", variant: "dev", meetEnabled: true } satisfies AppInfo,
+  ],
+  [
     "app info with an install ID",
     decodeAppInfo,
     {
@@ -239,6 +245,8 @@ const valid: [string, (value: unknown) => unknown, unknown][] = [
   ],
   ["sent message stats", decodeSentMessageStats, { firstSentAt: "2026-11-01T09:30:00.000Z", sentCount: 12 }],
   ["sent message stats before the first message", decodeSentMessageStats, { firstSentAt: null, sentCount: 0 }],
+  ["the first license reminder claim", decodeLicenseReminderClaim, true],
+  ["a repeated license reminder claim", decodeLicenseReminderClaim, false],
   [
     "setup state",
     decodeAppSetupState,
@@ -567,10 +575,16 @@ const malformed: [string, (value: unknown) => unknown, unknown][] = [
     },
   ],
   ["sent message stats with a negative count", decodeSentMessageStats, { firstSentAt: null, sentCount: -1 }],
+  ["a license reminder claim with a text answer", decodeLicenseReminderClaim, "false"],
   [
     "app info with an install ID that is not text",
     decodeAppInfo,
     { name: "OpenBot", version: "1.0.0", platform: "darwin", variant: "production", analyticsInstallId: 1 },
+  ],
+  [
+    "app info with invalid Meet availability",
+    decodeAppInfo,
+    { name: "OpenBot", version: "1.0.0", platform: "darwin", variant: "dev", meetEnabled: "false" },
   ],
   [
     "app info with a software rendering flag that is not a boolean",
