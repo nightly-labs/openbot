@@ -30,6 +30,23 @@ for (const type of ["pointerdown", "mousedown", "click"])
   addEventListener(type, (event) => { if (event.isTrusted) window.fixtureEvents.push(type); }, true);
 </script>
 </body></html>`;
+const framesPage = (port: number) => `<!doctype html><html><body>
+<iframe id="frame" src="http://localhost:${port}/inner" style="width:300px;height:120px"></iframe>
+<div style="position:relative;width:300px;height:80px">
+<button id="covered" onclick="this.textContent='Hit'">Covered</button>
+<iframe id="cover" srcdoc="<p>Cover</p>" style="position:absolute;left:0;top:0;width:300px;height:80px;border:0;background:white"></iframe>
+</div>
+</body></html>`;
+const INNER_PAGE = `<!doctype html><html><body style="margin:0">
+<button style="width:100%;height:120px" onclick="window.innerClicks = (window.innerClicks || 0) + 1">Inner</button>
+</body></html>`;
+const SWALLOW_PAGE = `<!doctype html><html><body>
+<script>
+for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"])
+  addEventListener(type, (event) => event.stopImmediatePropagation(), true);
+</script>
+<button id="swallowed" onfocus="this.textContent='Focused'">Swallowed</button>
+</body></html>`;
 
 const cases: string[] = [];
 interface ClickObservation {
@@ -37,10 +54,21 @@ interface ClickObservation {
   text: string;
   events?: string[];
 }
-const observations: Partial<Record<"droppedClick" | "droppedScriptClick" | "disabledClick", ClickObservation>> = {};
+const observations: Partial<
+  Record<
+    "droppedClick" | "droppedScriptClick" | "disabledClick" | "frameClick" | "coveredClick" | "swallowedClick",
+    ClickObservation
+  >
+> = {};
 const server = createServer((request, response) => {
   response.setHeader("content-type", "text/html; charset=utf-8");
-  response.end(request.url === "/next" ? "<!doctype html><p>Next page</p>" : PAGE);
+  const address = server.address();
+  const port = address && typeof address === "object" ? address.port : 0;
+  if (request.url === "/next") response.end("<!doctype html><p>Next page</p>");
+  else if (request.url === "/frames") response.end(framesPage(port));
+  else if (request.url === "/inner") response.end(INNER_PAGE);
+  else if (request.url === "/swallow") response.end(SWALLOW_PAGE);
+  else response.end(PAGE);
 });
 
 let browser: BrowserHost | undefined;
@@ -173,6 +201,44 @@ async function main(): Promise<void> {
       assert.equal(result.success, true, text(result));
       await waitUntil(async () => contents.getURL() === `${origin}/next`);
       recordCases("click-that-navigates-on-press-succeeds");
+    }
+
+    {
+      const opened = await call("navigate", { tabId, url: `${origin}/frames` });
+      assert.equal(opened.success, true, text(opened));
+      const innerFrame = () => contents.mainFrame.frames.find((frame) => frame.url.endsWith("/inner"));
+      await waitUntil(async () =>
+        Boolean(
+          await innerFrame()?.executeJavaScript(
+            "document.readyState === 'complete' && !!document.querySelector('button')",
+          ),
+        ),
+      );
+      const result = await call("click", { tabId, target: { kind: "css", selector: "#frame" } });
+      observations.frameClick = { success: result.success, text: text(result).slice(0, 400) };
+      assert.doesNotMatch(text(result), NOT_RECEIVED);
+      assert.equal(result.success, true, text(result));
+      const inner = innerFrame();
+      assert(inner, "Missing inner frame.");
+      await waitUntil(async () => (await inner.executeJavaScript("window.innerClicks || 0")) === 1);
+      recordCases("click-on-a-frame-element-is-not-reported-as-dropped");
+    }
+
+    {
+      const result = await call("click", { tabId, target: { kind: "css", selector: "#covered" } });
+      observations.coveredClick = { success: result.success, text: text(result).slice(0, 400) };
+      assert.doesNotMatch(text(result), NOT_RECEIVED);
+      recordCases("click-into-a-covering-frame-is-not-reported-as-dropped");
+    }
+
+    {
+      const opened = await call("navigate", { tabId, url: `${origin}/swallow` });
+      assert.equal(opened.success, true, text(opened));
+      const result = await call("click", { tabId, target: { kind: "css", selector: "#swallowed" } });
+      observations.swallowedClick = { success: result.success, text: text(result).slice(0, 400) };
+      assert.equal(await page<string>("document.querySelector('#swallowed').textContent"), "Focused");
+      assert.doesNotMatch(text(result), NOT_RECEIVED);
+      recordCases("click-that-the-page-stops-early-is-not-reported-as-dropped");
     }
 
     const report = {

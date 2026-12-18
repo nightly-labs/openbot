@@ -12,6 +12,8 @@ const INSTALL_PRESS_GUARD = `function() {
     node = root.host;
   }
   const view = target.ownerDocument.defaultView;
+  const focusBefore = target.ownerDocument.activeElement;
+  const framed = ['iframe', 'frame', 'embed', 'object'].includes(target.localName);
   const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'];
   let checked = false;
   let missed = null;
@@ -32,7 +34,7 @@ const INSTALL_PRESS_GUARD = `function() {
   return {
     stop() {
       for (const type of types) view.removeEventListener(type, listener, { capture: true });
-      return { seen: checked, missed };
+      return { seen: checked || framed || target.ownerDocument.activeElement !== focusBefore, missed };
     },
   };
 }`;
