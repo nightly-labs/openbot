@@ -417,6 +417,8 @@ function prepareReplyAndReadUpdates(messages: readonly ConversationMessage[], ag
     read = { turnId, ids: new Set() };
     readUpdates.set(key, read);
   }
+  const sent = messages.find((entry) => entry.id === message.messageId);
+  const sentAt = sent ? Date.parse(sent.createdAt) : Number.NEGATIVE_INFINITY;
   for (const update of messages) {
     if (
       update.turnId !== turnId ||
@@ -424,6 +426,7 @@ function prepareReplyAndReadUpdates(messages: readonly ConversationMessage[], ag
       update.itemType !== "commentary" ||
       update.status !== "completed" ||
       read.ids.has(update.id) ||
+      Date.parse(update.createdAt) < sentAt ||
       !progressUpdate(update)
     )
       continue;
