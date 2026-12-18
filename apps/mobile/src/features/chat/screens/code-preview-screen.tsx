@@ -1,4 +1,4 @@
-import { parseChatChart } from "@openbot/contracts/chat-chart";
+import { chatChartSource, parseChatChart } from "@openbot/contracts/chat-chart";
 import { GlassView } from "expo-glass-effect";
 import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
@@ -25,7 +25,6 @@ import HtmlPreview from "@/features/chat/components/html-preview.dom";
 import { PdfPreview } from "@/features/chat/components/pdf-preview";
 import { RemoteContentHold } from "@/features/chat/components/remote-content-hold";
 import { copyToClipboard } from "@/features/chat/components/use-copy-message";
-import { chatChartSource } from "@/features/chat/model/chat-chart-table";
 import { type CodePreviewEntry, codePreview } from "@/features/chat/model/code-preview-store";
 import { type MarkdownPreviewPart, markdownPreviewSeries } from "@/features/chat/model/markdown-preview-parts";
 import { loadMermaidDiagram, useMermaidDiagram } from "@/features/chat/model/mermaid-diagrams";

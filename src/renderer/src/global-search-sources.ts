@@ -28,7 +28,7 @@ import { usePlatform } from "./platform";
 
 const FILE_SEARCH_LIMIT = 50;
 
-export function useGlobalSearchSources(open: () => boolean) {
+export function useGlobalSearchSources(open: () => boolean, proactivity: () => boolean) {
   const { t, sourceText } = useText();
   const platform = usePlatform();
   const channels = useChannels();
@@ -111,7 +111,11 @@ export function useGlobalSearchSources(open: () => boolean) {
   const actions = createMemo<GlobalSearchAction[]>(
     () => {
       const server = activeServer();
-      const settingsWindow = { platform: platform.appInfo()?.platform, chatWindow: platform.secondaryWindow };
+      const settingsWindow = {
+        platform: platform.appInfo()?.platform,
+        chatWindow: platform.secondaryWindow,
+        proactivity: proactivity(),
+      };
       const list: GlobalSearchAction[] = [
         {
           id: "new-agent",

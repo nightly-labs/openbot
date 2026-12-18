@@ -2,7 +2,11 @@ import { createHash, randomBytes, verify } from "node:crypto";
 import { openAsBlob } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { BROWSER_SECRET_RESPONSE_PATH, CHANNEL_TASK_RETRY_CAPABILITY } from "@openbot/contracts/ipc";
+import {
+  BROWSER_SECRET_RESPONSE_PATH,
+  CHANNEL_PARALLEL_LIMIT_CAPABILITY,
+  CHANNEL_TASK_RETRY_CAPABILITY,
+} from "@openbot/contracts/ipc";
 import { type McpLinkResult, parseMcpLinkRequest } from "@openbot/contracts/openbot-mcp";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
@@ -88,6 +92,7 @@ import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-proto
 import { PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
 import { QUEUE_WELCOME_CAPABILITY } from "@openbot/contracts/team-protocol/queue-welcome-v1";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import { ROUTINE_RESULTS_WHATSAPP_CAPABILITY } from "@openbot/contracts/team-protocol/routine-results-whatsapp-v1";
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
 import {
@@ -1065,6 +1070,7 @@ export class TeamWebRtcHostPeer {
                       channelPicture: peerCapabilities.has(CHANNEL_PICTURE_CAPABILITY),
                       channelBrowser: peerCapabilities.has(CHANNEL_BROWSER_CAPABILITY),
                       channelTaskRetry: peerCapabilities.has(CHANNEL_TASK_RETRY_CAPABILITY),
+                      channelParallelLimit: peerCapabilities.has(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
                       providerManyAccounts: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_CAPABILITY),
                       providerManyAccountsV2: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
                     }),
@@ -1168,6 +1174,7 @@ export class TeamWebRtcHostPeer {
             channelPicture: peerCapabilities.has(CHANNEL_PICTURE_CAPABILITY),
             channelBrowser: peerCapabilities.has(CHANNEL_BROWSER_CAPABILITY),
             channelTaskRetry: peerCapabilities.has(CHANNEL_TASK_RETRY_CAPABILITY),
+            channelParallelLimit: peerCapabilities.has(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
             channelSeenSubtasks: peerCapabilities.has(CHANNEL_SEEN_SUBTASKS_CAPABILITY),
             channelTaskWaits: peerCapabilities.has(CHANNEL_TASK_WAITS_CAPABILITY),
             channelTaskWaitsV2: peerCapabilities.has(CHANNEL_TASK_WAITS_V2_CAPABILITY),
@@ -1177,6 +1184,7 @@ export class TeamWebRtcHostPeer {
             providerManyAccountsV2: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
             routineResultsWhatsApp: peerCapabilities.has(ROUTINE_RESULTS_WHATSAPP_CAPABILITY),
             storageWorkflowFiles: peerCapabilities.has(STORAGE_WORKFLOW_FILES_CAPABILITY),
+            routineCards: peerCapabilities.has(ROUTINE_CARDS_CAPABILITY),
             agentTaskUiBlocks: peerCapabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
             uiBlocks: peerCapabilities.has(TEAM_UI_BLOCKS_CAPABILITY),
             subagents: peerCapabilities.has(TEAM_SUBAGENTS_CAPABILITY),
@@ -1250,6 +1258,7 @@ export class TeamWebRtcHostPeer {
         const channel =
           sync ??
           optionalTeamEvent(event, {
+            routineCards: this.#peerCapabilities.has(ROUTINE_CARDS_CAPABILITY),
             agentTaskUiBlocks: this.#peerCapabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
             promptMultiSelect: this.#peerCapabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
             deltaItemType: this.#peerCapabilities.has(CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY),

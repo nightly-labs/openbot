@@ -136,10 +136,23 @@ export function MobileChatView({
   const projected = useMemo(
     () =>
       withQuestionContext(
-        projectChatMessages(conversation?.messages ?? [], memberId, accountUserId, progressUpdates),
+        projectChatMessages(
+          conversation?.messages ?? [],
+          memberId,
+          accountUserId,
+          progressUpdates,
+          conversation?.detached,
+        ),
         conversation?.activeTurnId,
       ),
-    [conversation?.messages, conversation?.activeTurnId, memberId, accountUserId, progressUpdates],
+    [
+      conversation?.messages,
+      conversation?.activeTurnId,
+      memberId,
+      accountUserId,
+      progressUpdates,
+      conversation?.detached,
+    ],
   );
   const references = useMemo(
     () => projectChatMessages(Object.values(conversation?.references ?? {}), memberId, accountUserId),

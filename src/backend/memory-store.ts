@@ -16,6 +16,7 @@ export interface MemoryTables {
   limit: () => number;
   limitMessage: (limit: number) => string;
   siteColumn?: boolean;
+  archiveColumn?: boolean;
 }
 
 export interface SaveAutomaticMemory {
@@ -39,21 +40,31 @@ export interface SaveMemoryInput {
 
 export class MemoryStore {
   readonly #columns: string;
+  readonly #active: string;
 
   constructor(
     readonly database: OpenBotDatabase,
     protected readonly tables: MemoryTables,
   ) {
     this.#columns = `memory_id, text, origin, source_turn_id, created_at, updated_at${tables.siteColumn ? ", site" : ""}`;
+    this.#active = tables.archiveColumn ? " AND archived_at IS NULL" : "";
   }
 
   list(ownerId: string): MemoryEntry[] {
+    return this.#listWhere(ownerId, this.#active);
+  }
+
+  protected listAll(ownerId: string): MemoryEntry[] {
+    return this.#listWhere(ownerId, "");
+  }
+
+  #listWhere(ownerId: string, filter: string): MemoryEntry[] {
     return databaseRows(
       cachedStatement(
         this.database.connection,
         `SELECT ${this.#columns}
            FROM ${this.tables.table}
-           WHERE ${this.tables.ownerColumn} = ?
+           WHERE ${this.tables.ownerColumn} = ?${filter}
            ORDER BY updated_at DESC, memory_id`,
       ).all(ownerId),
     ).map(memoryFromRow);
@@ -75,7 +86,7 @@ export class MemoryStore {
     const row = databaseRow(
       cachedStatement(
         this.database.connection,
-        `SELECT COUNT(*) AS count FROM ${this.tables.table} WHERE ${this.tables.ownerColumn} = ?`,
+        `SELECT COUNT(*) AS count FROM ${this.tables.table} WHERE ${this.tables.ownerColumn} = ?${this.#active}`,
       ).get(ownerId),
     );
     return Number(row?.count ?? 0);
@@ -145,7 +156,7 @@ export class MemoryStore {
   }
 
   clear(ownerId: string): number {
-    const memories = this.list(ownerId);
+    const memories = this.listAll(ownerId);
     if (memories.length === 0) return 0;
     const { aggregateType, table, ownerColumn, ownerKey } = this.tables;
     return this.database.dispatch(

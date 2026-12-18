@@ -17,6 +17,7 @@ const XLSX_XML_ENTRY =
 export interface SpreadsheetSheet {
   name: string;
   rows: string[][];
+  rowIndexes: number[];
 }
 
 export interface SpreadsheetData {
@@ -207,6 +208,11 @@ function cellValue(
   return formatExcelNumber(value, numberFormats[style] ?? "General", date1904, numbers);
 }
 
+function sheetRowIndex(row: Element, previous: number | undefined): number {
+  const number = Number(row.getAttribute("r"));
+  return Number.isSafeInteger(number) && number > 0 ? number - 1 : (previous ?? -1) + 1;
+}
+
 function parseSheet(
   bytes: Uint8Array,
   sharedStrings: string[],
@@ -217,6 +223,7 @@ function parseSheet(
 ): ParsedSheet {
   const document = xmlDocument(bytes, "a worksheet");
   const rows: string[][] = [];
+  const rowIndexes: number[] = [];
   const allRowElements = Array.from(document.getElementsByTagNameNS("*", "row"));
   const rowElements = allRowElements.slice(0, SPREADSHEET_MAX_ROWS);
   let truncated = allRowElements.length > SPREADSHEET_MAX_ROWS;
@@ -234,9 +241,10 @@ function parseSheet(
     }
     row.length = Math.min(maxColumns, SPREADSHEET_MAX_COLUMNS);
     rows[rowIndex] = row;
+    rowIndexes[rowIndex] = sheetRowIndex(rowElement, rowIndexes[rowIndex - 1]);
   }
   for (const row of rows) row.length = maxColumns;
-  return { sheet: { name, rows }, truncated };
+  return { sheet: { name, rows, rowIndexes }, truncated };
 }
 
 export function parseSpreadsheet(

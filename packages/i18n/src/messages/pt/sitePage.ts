@@ -49,6 +49,13 @@ export const messages = {
     "No OpenBot, abra {marketplace}, depois {apps}, depois {name}, e selecione {connect}.",
   "sitePage.connect.notOpened":
     "Inicie o OpenBot e tente novamente. Se o OpenBot não estiver neste computador, baixe-o e conecte o {name} pelo app.",
+  "sitePage.mcpReturn.sending": "Enviando o login para o OpenBot…",
+  "sitePage.mcpReturn.sent": "Sua aba do OpenBot conclui o login. Você pode fechar esta aba.",
+  "sitePage.mcpReturn.pasteTitle": "Conclua o login no OpenBot",
+  "sitePage.mcpReturn.pasteBody":
+    "Nenhuma aba do OpenBot neste navegador recebeu este login. Copie este endereço e cole-o na janela de login do OpenBot.",
+  "sitePage.mcpReturn.copy": "Copiar endereço",
+  "sitePage.mcpReturn.copied": "Endereço copiado",
   "sitePage.openApp.title": "Nada abriu?",
   "sitePage.openApp.dismiss": "Agora não",
   "sitePage.billing.pageTitle": "Cobrança do OpenBot",
@@ -240,7 +247,7 @@ export const messages = {
     "Apps e ferramentas que um agente do OpenBot pode usar. Abra um app no OpenBot e decida lá ao que ele se conecta.",
   "sitePage.marketplace.agentTitle": "{name} — agente do OpenBot",
   "sitePage.marketplace.skillTitle": "{name} — habilidade do OpenBot",
-  "sitePage.marketplace.agentImageAlt": "{name}, um agente do OpenBot criado por {creator}",
+  "sitePage.marketplace.agentImageAlt": "{name}, um agente do OpenBot",
   "sitePage.marketplace.skillImageAlt": "{name}, uma habilidade do OpenBot criada por {creator}",
   "sitePage.marketplace.categories": "Categorias",
   "sitePage.marketplace.allCategories": "Todas",

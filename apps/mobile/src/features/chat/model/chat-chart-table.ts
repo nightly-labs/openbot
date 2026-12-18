@@ -1,7 +1,7 @@
 import {
   type ChatChartCell,
   type ChatChartSpec,
-  chatChartFenceType,
+  chatChartSource,
   isChatChartLanguage,
   parseChatChart,
 } from "@openbot/contracts/chat-chart";
@@ -26,11 +26,6 @@ export function closedChatChart(token: Token): ChatChartSpec | null {
   const spec = parseChatChart(chatChartSource(token.text, token.lang));
   parsedCharts.set(token, spec);
   return spec;
-}
-
-export function chatChartSource(text: string, language: string | undefined): string {
-  const fenceType = chatChartFenceType(language);
-  return fenceType ? `type: ${fenceType}\n${text}` : text;
 }
 
 function cellText(cell: ChatChartCell, formatNumber: FormatNumber): string {

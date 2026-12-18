@@ -716,7 +716,7 @@ export interface RoutineAttention {
 export interface AttentionBrowserHost {
   prepareSecret?(params: DynamicToolCallParams): Effect.Effect<PreparedBrowserSecret, BrowserOperationError>;
   listTabs(): BrowserTab[];
-  toolCanUseTab(params: DynamicToolCallParams, tabId: string): boolean;
+  toolCanUseTab(params: DynamicToolCallParams, tabId: string, access?: "use"): boolean;
   beginTakeover(tabId: string): Effect.Effect<boolean, BrowserOperationError>;
   endTakeover(tabId: string, completed?: boolean): void;
   takeoverSignInArrived?(tabId: string): boolean;
@@ -2050,7 +2050,7 @@ export class AttentionRegistry {
     const tab = this.#browser.listTabs().find((candidate) => candidate.id === tabId);
     if (!tab || (tab.ownerAgentId !== agentId && tab.ownerThreadId !== publicThreadId))
       return browserTakeoverError(sourceText("error.backend.browserTabNotFound"));
-    if (!this.#browser.toolCanUseTab({ ...params, threadId: publicThreadId, ownerAgentId: agentId }, tabId))
+    if (!this.#browser.toolCanUseTab({ ...params, threadId: publicThreadId, ownerAgentId: agentId }, tabId, "use"))
       return browserTakeoverError(TAKEOVER_TAB_OF_OTHER_CHAT);
     const heldKey = heldTakeoverKey(tabId, threadId);
     const held = this.#heldTakeoverResults.get(heldKey);
@@ -2690,7 +2690,7 @@ export class AttentionRegistry {
       return yield* new AttentionOperationFailed({ cause: new Error("Invalid login list request.") });
     const { tabId } = call.args;
     const tab = this.#browser.listTabs().find((candidate) => candidate.id === tabId);
-    if (!tab || tab.ownerAgentId !== params.ownerAgentId || !this.#browser.toolCanUseTab(params, tabId))
+    if (!tab || tab.ownerAgentId !== params.ownerAgentId || !this.#browser.toolCanUseTab(params, tabId, "use"))
       return browserTakeoverError(sourceText("error.backend.browserTabNotFound"));
     const url = websiteUrl(tab.url);
     const check = { threadId: params.threadId, turnId: params.turnId, origin: url?.origin ?? "", pending: true };

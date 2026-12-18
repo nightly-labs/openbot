@@ -155,6 +155,9 @@ export const messages = {
   "error.backend.agentMemoryLimit": "一个助手最多可以有 {limit} 条记忆。",
   "error.backend.agentMemoryLimitReached":
     "你已有 {saved} 条记忆，上限为 {limit} 条。要腾出空间，请按 memoryId 把两条相关记忆的合并文本更新到其中一条，再忘掉另一条，或忘掉一条已不再正确的记忆。然后重试。",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "你已有 {saved} 条记忆，上限为 {limit} 条。保存这条记忆后，最久未使用的记忆会移入归档。search_memories 也能找到已归档的记忆并恢复它们。",
+  "error.backend.agentMemoryArchiveFull": "此助手有 {limit} 条记忆，都无法移入归档。请先删除或归档一条记忆。",
   "error.backend.agentMemoryLimitExceeded":
     "你已有 {saved} 条记忆，上限为 {limit} 条。用户把上限设得低于已保存的记忆数量。不要为了腾出空间而忘掉记忆。请告诉用户这条记忆没有保存。",
   "error.backend.channelHistoryArriving": "有一条共享消息仍在传入。请在它完成后再继续。",
@@ -384,7 +387,7 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "请登录 OpenBot 以发布页面。",
   "error.backend.dashboardPageContent": "页面标题或正文为空或过长，或者其来源或例行任务无效。",
   "error.backend.dashboardPageMasked":
-    "OpenBot 显示页面时会隐藏密钥，该文本的一部分（例如名为 key 的字段的值）会被隐藏。请重命名该字段或删除密钥，然后重新写入页面。",
+    "OpenBot 显示页面时会隐藏密钥，{field} 文本中第 {line} 行第 {column} 个字符处的一部分会被隐藏。那里可能有已保存的密码、PIN 或密钥是某个单词或颜色的一部分，或者某个字段的名称是 key 这样的机密名称。请修改该部分，然后重新写入页面。",
   "error.backend.workflowFolderLimit": "一台服务器最多可有 {limit} 个工作流文件夹。",
   "error.backend.workflowFolderPlacementLimit": "文件夹中的工作流过多。",
   "error.backend.sectionNameDuplicate": "分区名称不能重复。",
@@ -395,6 +398,9 @@ export const messages = {
   "error.backend.sharedFileOutside": "共享文件必须放在共享目录里。",
   "error.backend.sharedPathIsFolder": "这个共享路径指向文件夹，而不是文件。",
   "error.backend.pathIsFolder": "此链接指向文件夹，而不是文件。请让助手提供文件夹中某个文件的链接。",
+  "error.backend.spreadsheetTooLarge": "此工作簿太大，无法在此处编辑。请在其他应用中打开。",
+  "error.backend.spreadsheetSheetMissing": "此工作表已不在工作簿中。请重新打开文件。",
+  "error.backend.spreadsheetEditFailed": "OpenBot 无法更改此工作簿。",
   "error.backend.sharedPathNotFile": "这个共享路径指向的不是文件。",
   "error.backend.workspaceFileOutside": "工作区文件必须位于助手的工作区内。",
   "error.backend.workspacePathNotFile": "这个工作区路径指向的不是文件。",
@@ -521,7 +527,9 @@ export const messages = {
   "error.backend.uiBlockActionRunning": "OpenBot 仍在执行此操作。请等待完成。",
   "error.backend.gmailDraftChanged": "OpenBot 显示草稿后草稿已更改，因此未发送。请让智能体再次显示。",
   "error.backend.gmailSendFailed": "Gmail 未发送草稿：{reason}",
+  "error.backend.outlookSendFailed": "Outlook 未发送草稿：{reason}",
   "error.backend.memorySourceSignedOut": "此助手尚未登录 {name}。请让用户在你的设置中重新登录。",
+  "error.backend.memorySourceUnavailable": "此助手无法使用 {name}。请让用户在你的设置中重新连接。",
   "error.backend.webhookDomainInvalid": "请输入域名，例如 hooks.example.com。",
   "error.backend.webhookDomainUnreachable": "OpenBot 无法访问 https://{domain}。请检查 DNS 记录和 TLS 证书，然后重试。",
   "error.backend.webhookDomainNotForwarded":

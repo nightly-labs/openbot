@@ -1,4 +1,5 @@
 import type { ShapeId } from "@norbert_bodziony/bloub";
+import { BODY_EDGE_ALPHA } from "@norbert_bodziony/bloub/plush/appearance";
 import {
   AlphaType,
   ColorType,
@@ -43,12 +44,14 @@ const MAX_ART = 32;
 const TINT = `
 uniform shader image;
 uniform shader ramp;
+uniform float edgeAlpha;
 half4 main(float2 position) {
   half4 color = image.eval(position);
   if (color.a <= 0.0) return half4(0.0);
   half grey = clamp(color.r / color.a, 0.0, 1.0);
   half3 tinted = ramp.eval(float2(floor(grey * 255.0 + 0.5) + 0.5, 0.5)).rgb;
-  return half4(tinted * color.a, color.a);
+  half alpha = clamp(2.0 * color.a - edgeAlpha, 0.0, color.a);
+  return half4(tinted * alpha, alpha);
 }`;
 
 let tintEffect: SkRuntimeEffect | null | undefined;
@@ -83,16 +86,13 @@ function resized(image: SkImage, width: number, height: number): SkImage {
   return surface.makeImageSnapshot();
 }
 
-function tinted(image: SkImage, hex: string, pixels: number): SkImage {
-  return tintedGrey(resized(image, pixels, pixels), hex);
-}
-
-function tintedGrey(grey: SkImage, hex: string): SkImage {
+function tintedGrey(grey: SkImage, hex: string, avatarBody = false): SkImage {
   const width = grey.width();
   const height = grey.height();
+  const ramp = tintRamp(hex, avatarBody);
   const rampImage = Skia.Image.MakeImage(
     { width: 256, height: 1, colorType: ColorType.RGBA_8888, alphaType: AlphaType.Opaque },
-    Skia.Data.fromBytes(tintRamp(hex)),
+    Skia.Data.fromBytes(ramp),
     256 * 4,
   );
   const surface = Skia.Surface.Make(width, height);
@@ -100,7 +100,7 @@ function tintedGrey(grey: SkImage, hex: string): SkImage {
   const paint = Skia.Paint();
   paint.setShader(
     tint().makeShaderWithChildren(
-      [],
+      [avatarBody ? BODY_EDGE_ALPHA / 255 : 0],
       [
         grey.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Nearest, MipmapMode.None),
         rampImage.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Nearest, MipmapMode.None),
@@ -170,13 +170,14 @@ export function loadPlushArt(shape: ShapeId, color: string, pixels: number): Pro
   const cached = art.get(key);
   if (cached) return remember(art, key, cached, MAX_ART);
   const loading = Promise.all([body(shape, pixels), felt()]).then(([grey, felt]) => {
-    const ball = Math.max(16, Math.ceil(pixels * BALL_PART));
+    const ballSize = Math.max(16, Math.ceil(pixels * BALL_PART));
+    const ball = resized(felt.ball, ballSize, ballSize);
     const loaded: PlushArt = {
-      body: tinted(grey, color, pixels),
+      body: tintedGrey(resized(grey, pixels, pixels), color, true),
       padX: felt.x,
       padY: felt.y,
-      dot: tinted(felt.ball, color, ball),
-      notif: tinted(felt.ball, NOTIFY_COLOR, ball),
+      dot: tintedGrey(ball, color),
+      notif: tintedGrey(ball, NOTIFY_COLOR),
       ink: color,
     };
     remember(ready, key, loaded, MAX_ART);

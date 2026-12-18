@@ -133,6 +133,7 @@ import {
   decodeMcpSignInStates,
   decodeMcpSignInStatus,
   decodeMcpTestResult,
+  decodeMeetModelSettings,
   decodePromptCacheTtlSetting,
   decodeProviderAccountCodeLoginStart,
   decodeProviderAccountCodeLoginStatus,
@@ -218,6 +219,7 @@ import {
   type McpTestResult,
   type MediaApprovalCreditsSetting,
   type MediaApprovalCreditsUpdate,
+  type MeetModelRequest,
   type MessagingOverview,
   type MessagingWorkspaceInput,
   type NotificationRules,
@@ -348,6 +350,7 @@ import {
   type WebhookSecret,
   type WebhookTestResult,
 } from "@openbot/contracts/ipc-events";
+import type { McpSignInReturnClient } from "@openbot/contracts/mcp-sign-in-return";
 import {
   decodeMcpManagementState,
   type McpManagementInput,
@@ -360,6 +363,7 @@ import { AGENT_COLORS_ROUTES } from "@openbot/contracts/team-protocol/agent-colo
 import { AGENT_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_HIDDEN_ROUTES } from "@openbot/contracts/team-protocol/agent-hidden-v1";
 import { AGENT_INSTALL_ROUTES } from "@openbot/contracts/team-protocol/agent-install-v1";
+import { MEET_MODEL_ROUTE } from "@openbot/contracts/team-protocol/agent-meet-model-v1";
 import { AGENT_MEMORY_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import { AGENT_MEMORY_SOURCE_ROUTES } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_NOTIFICATION_LEVELS_ROUTES } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
@@ -389,7 +393,7 @@ import {
   CLAUDE_COMPACT_WINDOW_ROUTES,
   decodeClaudeCompactWindowResponse,
 } from "@openbot/contracts/team-protocol/claude-compact-window-v1";
-import { CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
+import { CONNECTORS_ROUTES, GITHUB_ACCOUNTS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
 import { CONTEXT_COMPACTION_SIZES_ROUTES } from "@openbot/contracts/team-protocol/context-compaction-sizes-v1";
 import { CUSTOM_AGENTS_ROUTES } from "@openbot/contracts/team-protocol/custom-agents-v1";
 import { CUSTOM_PROVIDER_EDIT_ROUTES } from "@openbot/contracts/team-protocol/custom-provider-edit-v1";
@@ -498,6 +502,7 @@ import {
 import { SERVER_AUDIT_ROUTES } from "@openbot/contracts/team-protocol/server-audit-v1";
 import { SHARED_TABLES_ROUTES } from "@openbot/contracts/team-protocol/shared-tables-v1";
 import { SIDEBAR_PINS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-pins-v1";
+import { SIGN_IN_RELAY_RETURN_ROUTES } from "@openbot/contracts/team-protocol/sign-in-relay-return-v1";
 import { SIGN_IN_RELAY_ROUTES } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
 import { SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { SKILL_LIBRARY_ROUTES } from "@openbot/contracts/team-protocol/skill-library-v1";
@@ -995,6 +1000,10 @@ export function setHostAgentLimit(
   { limit }: HostAgentLimitInput,
 ): Effect.Effect<HostAgentLimit, TeamAdminRequestError> {
   return adminCall(() => request("POST", HOST_AGENT_LIMIT_ROUTES.update, decodeHostAgentLimit, { limit }));
+}
+
+export function meetModelSettings(request: TeamApiRequest, input: MeetModelRequest) {
+  return adminCall(() => request("POST", MEET_MODEL_ROUTE, decodeMeetModelSettings, { ...input }));
 }
 
 export function getHostVoiceModel(request: TeamApiRequest): Effect.Effect<HostVoiceModel, TeamAdminRequestError> {
@@ -1544,6 +1553,19 @@ export function startMcpSignInRelay(
 ): Effect.Effect<{ flowId: string }, TeamAdminRequestError> {
   return adminCall(() =>
     request("POST", SIGN_IN_RELAY_ROUTES.mcpStart, decodeSignInRelayFlow, { config: mcpConfig(input.config) }),
+  );
+}
+
+export function startMcpSignInRelayWithReturn(
+  request: TeamApiRequest,
+  input: TestMcpServerInput,
+  client: McpSignInReturnClient,
+): Effect.Effect<{ flowId: string }, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", SIGN_IN_RELAY_RETURN_ROUTES.mcpStart, decodeSignInRelayFlow, {
+      config: mcpConfig(input.config),
+      client,
+    }),
   );
 }
 
@@ -2632,6 +2654,15 @@ export function githubConnectorRequest(
   route: GitHubConnectorStatusRoute,
 ): Effect.Effect<HostGitHubConnectorStatus, TeamAdminRequestError> {
   return adminCall(() => request("POST", CONNECTORS_ROUTES[route], decodeHostGitHubConnectorStatus, {}));
+}
+
+export function githubConnectorDisconnectAccount(
+  request: TeamApiRequest,
+  login: string,
+): Effect.Effect<HostGitHubConnectorStatus, TeamAdminRequestError> {
+  return adminCall(() =>
+    request("POST", GITHUB_ACCOUNTS_ROUTES.githubDisconnectAccount, decodeHostGitHubConnectorStatus, { login }),
+  );
 }
 
 export function githubConnectorRepositories(

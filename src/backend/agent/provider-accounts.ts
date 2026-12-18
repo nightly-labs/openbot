@@ -43,7 +43,7 @@ import {
 import type { ProviderTempOptions } from "./../provider-temp";
 import { shortenDiagnostic } from "./../stderr-diagnostics";
 import { stopProcessTree } from "../windows-process-tree";
-import { readFailedUsageLimit, UsageReadFailed, usageWindowResetSince } from "./account-usage";
+import { type ModelAccountUsage, readFailedUsageLimit, UsageReadFailed, usageWindowResetSince } from "./account-usage";
 import { captureBrowser, signInPageByOpenBot } from "./browser-capture";
 import { type CliCodeLogin, type CliCodePrompt, pasteCodeLoginSupported, startCliCodeLogin } from "./cli-code-login";
 import { signInCodexAccountWithAppServer } from "./codex-account-login";
@@ -120,7 +120,7 @@ export interface ProviderAccountsHost {
   agentClient(provider: AgentProviderId, accountId: string): AgentClient | null;
   isAccountBusy(provider: AgentProviderId, accountId: string): boolean;
   stopAgentClients(provider: AgentProviderId, accountId: string): Effect.Effect<void>;
-  readUsage(client: AgentClient, model?: string): Effect.Effect<AccountUsage, ProviderAccountFailed>;
+  readUsage(client: AgentClient, model?: string): Effect.Effect<ModelAccountUsage, ProviderAccountFailed>;
   readIdleUsage?(
     provider: AgentProviderId,
     accountEnvironment: Readonly<Record<string, string>>,
@@ -706,6 +706,11 @@ export class ProviderAccounts {
       .map((account) => account.id);
   }
 
+  recentUsage(accountId: string): AccountUsageLimit | null {
+    if (this.#usageFailures.has(accountId) || !this.#usageGate(accountId).hasRecentReading()) return null;
+    return this.keptUsage(accountId);
+  }
+
   keptUsage(accountId: string): AccountUsageLimit | null {
     return this.#usage.get(accountId)?.limit ?? null;
   }
@@ -902,9 +907,10 @@ export class ProviderAccounts {
       });
     const kept = this.#usage.get(accountId)?.limit;
     const quota = kept && usageQuotaForModel(kept, model);
-    return {
-      limits: kept && quota ? [{ ...kept, primary: quota.primary, secondary: quota.secondary }] : [],
-    } satisfies AccountUsage;
+    const limits = kept && quota ? [{ ...kept, primary: quota.primary, secondary: quota.secondary }] : [];
+    return homeSupport(provider)?.modelHasOwnUsageWindow?.(model)
+      ? ({ limits, modelWindowUnknown: true } satisfies ModelAccountUsage)
+      : ({ limits } satisfies ModelAccountUsage);
   }).bind(this);
 
   readonly usageResets = Effect.fn("ProviderAccounts.usageResets")(function* (
@@ -1108,6 +1114,7 @@ export class ProviderAccounts {
       const limit = { ...first, id: account.provider, accountId: account.id };
       this.#usage.set(account.id, { limit, resetCredits });
       this.#usageFailures.delete(account.id);
+      this.#usageGate(account.id).recordReading();
       this.#usageGate(account.id).succeeded();
       return limit;
     });

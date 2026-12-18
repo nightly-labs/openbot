@@ -57,7 +57,11 @@ const openLiveSocket = Effect.fn("AccountLive.open")(function* (
   const signedIn = yield* liveAccount(credential, browser);
   if (!signedIn) return apiError(401, "sign_in_required", "Sign in is required.");
   const stub = namespace.get(namespace.idFromName(signedIn.userId));
-  return yield* Effect.promise(() => stub.fetch(objectRequest(request, signedIn.account)));
+  return yield* Effect.tryPromise(() => stub.fetch(objectRequest(request, signedIn.account))).pipe(
+    Effect.catch(() =>
+      Effect.succeed(apiError(503, "service_unavailable", "The live connection is temporarily unavailable.")),
+    ),
+  );
 });
 
 export function accountLiveResponse(request: Request, bindings: AccountLiveBindings): Promise<Response> {

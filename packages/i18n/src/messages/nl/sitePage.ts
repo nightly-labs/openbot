@@ -48,6 +48,13 @@ export const messages = {
   "sitePage.connect.restartHint": "Open in OpenBot {marketplace}, dan {apps}, dan {name}, en kies {connect}.",
   "sitePage.connect.notOpened":
     "Start OpenBot en probeer het opnieuw. Staat OpenBot niet op deze computer? Download het dan en verbind {name} vanuit de app.",
+  "sitePage.mcpReturn.sending": "Aanmelding wordt naar OpenBot gestuurd…",
+  "sitePage.mcpReturn.sent": "Je OpenBot-tabblad rondt de aanmelding af. Je kunt dit tabblad sluiten.",
+  "sitePage.mcpReturn.pasteTitle": "Rond de aanmelding af in OpenBot",
+  "sitePage.mcpReturn.pasteBody":
+    "Geen OpenBot-tabblad in deze browser heeft deze aanmelding ontvangen. Kopieer dit adres en plak het in het aanmeldvenster van OpenBot.",
+  "sitePage.mcpReturn.copy": "Adres kopiëren",
+  "sitePage.mcpReturn.copied": "Adres gekopieerd",
   "sitePage.openApp.title": "Is er niets geopend?",
   "sitePage.openApp.dismiss": "Niet nu",
   "sitePage.billing.pageTitle": "OpenBot-facturering",
@@ -240,7 +247,7 @@ export const messages = {
     "Apps en tools die een OpenBot-agent kan gebruiken. Open een app in OpenBot en kies daar waarmee hij verbindt.",
   "sitePage.marketplace.agentTitle": "{name} — OpenBot-agent",
   "sitePage.marketplace.skillTitle": "{name} — OpenBot-vaardigheid",
-  "sitePage.marketplace.agentImageAlt": "{name}, een OpenBot-agent van {creator}",
+  "sitePage.marketplace.agentImageAlt": "{name}, een OpenBot-agent",
   "sitePage.marketplace.skillImageAlt": "{name}, een OpenBot-vaardigheid van {creator}",
   "sitePage.marketplace.categories": "Categorieën",
   "sitePage.marketplace.allCategories": "Alle",

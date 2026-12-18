@@ -7,6 +7,7 @@ import {
   DEFAULT_SPEECH_SETTINGS,
   type SpeechAudio,
   type SpeechLanguage,
+  type SpeechModelStatus,
   type SpeechVoice,
   VOICE_TURN_PAUSES,
 } from "@openbot/contracts/ipc";
@@ -122,12 +123,16 @@ function levels({ pcm, sampleRate }: SpeechAudio) {
   const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
   let loudest = 0;
   let onsetMs: number | undefined;
+  let tailMs: number | undefined;
   for (let offset = 0; offset + 1 < pcm.byteLength; offset += 2) {
     const level = Math.abs(view.getInt16(offset, true)) / 32_768;
     loudest = Math.max(loudest, level);
-    if (level >= 0.005) onsetMs ??= Math.round((offset * 500) / sampleRate);
+    if (level >= 0.005) {
+      onsetMs ??= Math.round((offset * 500) / sampleRate);
+      tailMs = Math.round(((pcm.byteLength - offset - 2) * 500) / sampleRate);
+    }
   }
-  return { loudest, onsetMs };
+  return { loudest, onsetMs, tailMs };
 }
 
 async function main(): Promise<void> {
@@ -135,9 +140,10 @@ async function main(): Promise<void> {
   const preferencesDirectory = await mkdtemp(join(tmpdir(), "openbot-speech-smoke-"));
   const preferencesPath = join(preferencesDirectory, "speech-preference.json");
   const preferences = new SpeechPreferenceStore(preferencesPath);
+  const freshModel = process.argv.includes("--fresh-model");
   const speech = new VoiceSpeechService({
     resourcesRoot: RESOURCES_ROOT,
-    modelDirectory: join(RESOURCES_ROOT, SUPERTONIC_MODEL_DIRECTORY),
+    modelDirectory: join(freshModel ? preferencesDirectory : RESOURCES_ROOT, SUPERTONIC_MODEL_DIRECTORY),
     preferences,
     spawnHost,
     apiKeys: {
@@ -161,10 +167,49 @@ async function main(): Promise<void> {
       if (saved !== turnPauseMs) throw new Error(`The saved pause changed from ${turnPauseMs} to ${saved} ms.`);
       savedPauses.push(saved);
     }
+    const replySettings = { ...DEFAULT_SPEECH_SETTINGS, modelId: "elevenlabs-flash-v2.5" } as const;
+    if (!freshModel) await Effect.runPromise(speech.setSettings(replySettings));
     const downloadStartedAt = Date.now();
+    let downloads = 0;
+    const prepare = () => Effect.runPromise(speech.prepareLocalModel(() => downloads++));
+    const downloading = Promise.withResolvers<boolean>();
+    const onStatus = (status: SpeechModelStatus) => {
+      if (status.phase === "downloading") downloading.resolve(true);
+    };
+    if (freshModel) speech.on("modelStatus", onStatus);
+    const first = prepare();
+    if (freshModel) {
+      assert.equal(await Promise.race([downloading.promise, first]), true);
+      speech.off("modelStatus", onStatus);
+      await Effect.runPromise(speech.setSettings(replySettings));
+    }
+    assert.equal(await first, "ready");
+    const downloadMs = Date.now() - downloadStartedAt;
+    if (freshModel) assert.equal(downloads, 1);
+    const firstDownloads = downloads;
+    assert.equal(await prepare(), "ready");
+    assert.equal(downloads, firstDownloads);
+    const selected = await Effect.runPromise(
+      speech.speakLocal({ text: "Read this selection.", language: "en", selectionSpeed: 2 }),
+    );
+    const { loudest: peak, onsetMs, tailMs } = levels(selected);
+    assert.ok(peak >= 0.05);
+    assert.ok(onsetMs !== undefined && onsetMs >= 40 && onsetMs <= 150);
+    assert.ok(tailMs !== undefined && tailMs >= 80 && tailMs <= 250);
+    assert.deepEqual(speech.getSettings(), replySettings);
+    assert.equal((await Effect.runPromise(speech.getModelStatus())).modelId, replySettings.modelId);
+    const selection = {
+      downloads,
+      switchedReplyModelWhileDownloading: freshModel,
+      replyModel: replySettings.modelId,
+      peak,
+      onsetMs,
+      tailMs,
+      sampleRate: selected.sampleRate,
+    };
+    await Effect.runPromise(speech.setSettings(DEFAULT_SPEECH_SETTINGS));
     const status = await Effect.runPromise(speech.downloadModel());
     if (status.phase !== "ready") throw new Error(`The model is not ready: ${status.phase} ${status.message ?? ""}`);
-    const downloadMs = Date.now() - downloadStartedAt;
     await Effect.runPromise(speech.warm());
     for (const sample of SAMPLES) {
       await Effect.runPromise(
@@ -199,7 +244,7 @@ async function main(): Promise<void> {
     }
     await writeFile(
       join(OUTPUT, "report.json"),
-      `${JSON.stringify({ ok: true, at: new Date().toISOString(), defaultPauseMs, savedPauses, downloadMs, results }, null, 2)}\n`,
+      `${JSON.stringify({ ok: true, at: new Date().toISOString(), defaultPauseMs, savedPauses, downloadMs, selection, results }, null, 2)}\n`,
     );
     logger.info(`Report: ${join(OUTPUT, "report.json")}`);
   } finally {

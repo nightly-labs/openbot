@@ -7,6 +7,13 @@ export const messages = {
   "status.host.identityUpdated": "서버 ID를 업데이트했어요.",
   "status.host.starting": "WebRTC 호스트를 시작하는 중…",
   "status.host.ready": "이 OpenBot은 WebRTC 연결을 받을 준비가 됐어요.",
+  "status.host.readyEmailSubject": "OpenBot 서버가 준비되었습니다",
+  "status.host.readyEmailTitle": "서버가 준비되었습니다",
+  "status.host.readyEmailInstructions":
+    "이 이메일 주소로 OpenBot에 로그인하세요. 그런 다음 서버 목록에서 {name}을 선택하세요.",
+  "status.host.readyEmailOpen": "OpenBot으로 이동",
+  "status.host.readyEmailHelp": "도움이 필요하시면 이 이메일에 답장해 주세요.",
+  "status.host.readyEmailFooter": "사용자 지정 서버를 주문하셔서 이 이메일을 보내드립니다.",
   "status.host.signalLost": "지금은 다른 기기에서 이 OpenBot에 연결할 수 없어요. 다시 연결하는 중이에요.",
   "status.host.stopping": "이 OpenBot을 비공개로 전환하는 중…",
   "status.host.private": "이 OpenBot은 비공개예요.",

@@ -71,9 +71,15 @@ const fullMemoryList: AgentMemory[] = Array.from({ length: 64 }, (_, index) =>
   ),
 );
 
-function AgentMemoriesStory(props: { memories: AgentMemory[]; width: number; limit?: number }) {
+function AgentMemoriesStory(props: {
+  memories: AgentMemory[];
+  width: number;
+  limit?: number;
+  archivedIds?: readonly string[];
+}) {
   const mock = createMockOpenBot({ memories: { chief: props.memories } });
-  const port = agentMemoriesPort("chief", "Chief", props.limit ?? 200, mock.api.agent);
+  for (const memoryId of props.archivedIds ?? []) void mock.api.agent.archiveMemory({ agentId: "chief", memoryId });
+  const port = agentMemoriesPort("chief", "Chief", props.limit ?? 200, mock.api.agent, props.archivedIds !== undefined);
   onCleanup(() => mock.dispose());
 
   return (
@@ -108,6 +114,17 @@ export const FullList: Story = {
 
 export const AtLimit: Story = {
   render: () => <AgentMemoriesStory memories={chiefMemories} width={380} limit={chiefMemories.length} />,
+};
+
+export const ArchiveAtLimit: Story = {
+  render: () => (
+    <AgentMemoriesStory
+      memories={chiefMemories}
+      width={380}
+      limit={chiefMemories.length - 2}
+      archivedIds={chiefMemories.slice(0, 2).map((memory) => memory.id)}
+    />
+  ),
 };
 
 export const EmptyState: Story = {

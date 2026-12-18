@@ -38,7 +38,7 @@ import { type DynamicRecord, isNumber, isOneOf, isString } from "@openbot/contra
 import { QueueEditRejectedError } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
-import { Effect, Result } from "effect";
+import { Effect, Result, Schema } from "effect";
 import {
   AttachmentFiles,
   type ExportedAttachmentFile,
@@ -106,6 +106,15 @@ export interface TeammateRequestSender {
   senderTaskId?: string;
 }
 
+const ReminderReference = Schema.Struct({
+  memberId: Schema.NonEmptyString,
+  threadId: Schema.NonEmptyString,
+  day: Schema.NonEmptyString,
+  items: Schema.Array(Schema.Struct({ id: Schema.NonEmptyString, updatedAt: Schema.NonEmptyString })),
+});
+export type ReminderReference = typeof ReminderReference.Type;
+const isReminderReference = Schema.is(ReminderReference);
+
 interface StoredMessage {
   channelId?: string | undefined;
   messaging?: MessagingOrigin;
@@ -128,6 +137,8 @@ interface StoredMessage {
   expectsReply?: false;
   welcome?: true;
   agentSetup?: true;
+  reminder?: true;
+  reminderRef?: ReminderReference;
   createdAt: string;
 }
 
@@ -299,6 +310,7 @@ interface EnqueueInput {
   expectsReply?: boolean | undefined;
   welcome?: boolean;
   agentSetup?: boolean;
+  reminder?: { ref: ReminderReference; current(): boolean };
   draftIds?: string[];
   voiceRecordingDraftId?: string;
   sourcePaths?: string[];
@@ -734,12 +746,16 @@ export class MailboxStore {
     );
   }
 
-  pendingMessagingReturns(linkId: string, platformMessageId: string | null): MessagingReturnRequest[] {
+  pendingMessagingReturns(
+    linkId: string,
+    platformMessageId: string | null,
+    onlyThisMessage: boolean,
+  ): MessagingReturnRequest[] {
     const messages = this.#messagesById();
     const returnOf = (delivery: StoredDelivery) => messages.get(delivery.messageId)?.messagingReturn;
     const onLink = this.#openDeliveries().filter((delivery) => returnOf(delivery)?.linkId === linkId);
     const forMessage = onLink.filter((delivery) => returnOf(delivery)?.platformMessageId === platformMessageId);
-    const linked = forMessage.length > 0 ? forMessage : onLink;
+    const linked = forMessage.length > 0 || onlyThisMessage ? forMessage : onLink;
     const linkedIds = new Set(linked.map((delivery) => delivery.id));
     const requests = new Map<string, MessagingReturnRequest>();
     for (const delivery of linked) {
@@ -851,6 +867,7 @@ export class MailboxStore {
         : undefined;
       try {
         validateRecipients();
+        if (input.reminder && !input.reminder.current()) throw new Error(sourceText("error.agent.followUpsStale"));
       } catch (error) {
         yield* removeTransfers;
         throw error;
@@ -883,6 +900,7 @@ export class MailboxStore {
         ...(input.expectsReply === false ? { expectsReply: false as const } : {}),
         ...(input.welcome ? { welcome: true as const } : {}),
         ...(input.agentSetup ? { agentSetup: true as const } : {}),
+        ...(input.reminder ? { reminder: true as const, reminderRef: input.reminder.ref } : {}),
         createdAt,
       };
       const deliveries = recipients.map<StoredDelivery>((recipientAgentId) => ({
@@ -1041,6 +1059,20 @@ export class MailboxStore {
     };
   }
 
+  queuedDeliveryPositions(agentId: string): Map<string, number> {
+    const positions = this.#queuedPositions(agentId);
+    if (positions.size === 0) return positions;
+    const executionMessageIds = this.#executionMessageIds();
+    const messages = this.#messagesById();
+    for (const delivery of this.#openDeliveriesOf(agentId))
+      if (
+        positions.has(delivery.id) &&
+        (executionMessageIds.has(delivery.messageId) || !this.#listedMessage(delivery, messages))
+      )
+        positions.delete(delivery.id);
+    return positions;
+  }
+
   listActiveQueues(agentIds: readonly string[], failedTurns: ReadonlyMap<string, string>): QueueSnapshot[] {
     const targets = new Set(agentIds);
     const executionMessageIds = this.#executionMessageIds();
@@ -1103,7 +1135,8 @@ export class MailboxStore {
       this.#state.messages,
       () => new Set(),
       (ids, message) => {
-        if (message.channelId || message.messaging || message.taskId || message.welcome) ids.add(message.id);
+        if (message.channelId || message.messaging || message.taskId || message.welcome || message.reminder)
+          ids.add(message.id);
       },
     );
     return this.#keptExecutionMessageIds.index;
@@ -1254,6 +1287,14 @@ export class MailboxStore {
 
   isWelcomeDelivery(deliveryId: string): boolean {
     return this.#messageOfDelivery(deliveryId)?.welcome === true;
+  }
+
+  isReminderDelivery(deliveryId: string): boolean {
+    return this.#messageOfDelivery(deliveryId)?.reminder === true;
+  }
+
+  reminderReference(deliveryId: string): ReminderReference | undefined {
+    return this.#messageOfDelivery(deliveryId)?.reminderRef;
   }
 
   isAgentSetupDelivery(deliveryId: string): boolean {
@@ -1999,7 +2040,7 @@ export class MailboxStore {
     const failedAgentIds = new Set<string>();
     for (const { delivery, isCurrentFailure } of candidates) {
       const message = this.#listedMessage(delivery, messages);
-      if (!message || message.welcome) continue;
+      if (!message || message.welcome || message.reminder) continue;
       const seenAgentIds = isCurrentFailure ? failedAgentIds : workingAgentIds;
       if (seenAgentIds.has(delivery.recipientAgentId)) continue;
       seenAgentIds.add(delivery.recipientAgentId);
@@ -2156,7 +2197,7 @@ export class MailboxStore {
               ? AGENT_EXCHANGE_ITEM_TYPE
               : message.sender.kind === "routine"
                 ? "routine"
-                : message.welcome
+                : message.welcome || message.reminder
                   ? AGENT_WELCOME_ITEM_TYPE
                   : undefined,
         });
@@ -3237,13 +3278,39 @@ export class MailboxStore {
     const request = this.#messageById(requestMessageId);
     if (request?.sender.kind !== "agent" || request.sender.agentId !== agentId) return null;
     const turnId = this.#sourceTurnIds().get(request.id);
-    if (!turnId) return null;
-    const delivery = this.#deliveriesFor(agentId).find(
-      (candidate) =>
-        (candidate.turnId === turnId || candidate.resumeAfterUsageLimit?.previousTurnIds.includes(turnId) === true) &&
-        this.#messageById(candidate.messageId)?.sender.kind === "routine",
-    );
-    return delivery ? this.#context(delivery) : null;
+    return turnId ? this.routineDeliveryOfTurns(agentId, [turnId], request.senderTaskId) : null;
+  }
+
+  routineDeliveryOfTurns(agentId: string, turnIds: readonly string[], taskId?: string): DeliveryContext | null {
+    const sources = this.#sourceTurnIds();
+    const turns = new Set(turnIds);
+    const deliveries = this.#deliveriesFor(agentId);
+    let root: StoredDelivery | undefined;
+    for (const id of turns) {
+      let found = false;
+      for (const delivery of deliveries) {
+        if (
+          delivery.turnId !== id &&
+          !delivery.planContinuation?.turnIds.includes(id) &&
+          !delivery.resumeAfterUsageLimit?.previousTurnIds.includes(id)
+        )
+          continue;
+        const message = this.#messageById(delivery.messageId);
+        if (!message || (taskId !== undefined && message.taskId !== taskId)) return null;
+        found = true;
+        if (message.sender.kind === "routine") {
+          if (root && root !== delivery) return null;
+          root = delivery;
+        } else {
+          const request = isAnswer(message) && this.#answeredRequestOf(agentId, message);
+          const source = request && sources.get(request.id);
+          if (!source) return null;
+          turns.add(source);
+        }
+      }
+      if (!found) return null;
+    }
+    return root ? this.#context(root) : null;
   }
 
   routineRunTurns(deliveryId: string): { turnIds: string[]; waiting: boolean } | null {
@@ -4116,6 +4183,14 @@ export class MailboxStore {
         (includeMessaging && lane === MESSAGING_LANE) ||
         (includeChannels && laneChannelId(lane) !== null)
       );
+    });
+  }
+
+  mainChatSenders(agentId: string): (string | undefined)[] {
+    const messages = this.#messagesById();
+    return this.#openDeliveriesOf(agentId).flatMap((delivery) => {
+      const message = messages.get(delivery.messageId);
+      return message && !message.taskId && isChatMessageFromPerson(message) ? [message.senderMember?.id] : [];
     });
   }
 
@@ -5261,6 +5336,8 @@ function isStoredMessage(value: unknown): value is StoredMessage {
     (value.expectsReply === undefined || value.expectsReply === false) &&
     (value.welcome === undefined || value.welcome === true) &&
     (value.agentSetup === undefined || value.agentSetup === true) &&
+    (value.reminder === undefined || value.reminder === true) &&
+    (value.reminderRef === undefined || (value.reminder === true && isReminderReference(value.reminderRef))) &&
     isString(value.createdAt)
   );
 }
@@ -5359,6 +5436,7 @@ function isChatMessageFromPerson(message: StoredMessage): boolean {
   return (
     message.sender.kind === "user" &&
     message.welcome !== true &&
+    message.reminder !== true &&
     message.channelId === undefined &&
     message.messaging === undefined &&
     message.messagingReturn === undefined

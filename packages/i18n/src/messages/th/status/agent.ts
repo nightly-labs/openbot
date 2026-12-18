@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "แก้การตรวจสอบของ {pull}",
+  "status.agent.followUpsFailedReason": "การตรวจสอบ GitHub สำหรับคอมมิตล่าสุดล้มเหลว",
   "status.agent.mcpSignInPage": "{name} ขอให้คุณลงชื่อเข้าใช้ที่ `{address}` [ลงชื่อเข้าใช้]({url}) แล้วเลือก “ดำเนินการต่อ”",
   "status.agent.mcpSignInPageDoneDetail": "เอเจนต์จะลองส่งคำขออีกครั้ง",
   "status.agent.mcpSignInPageDecline": "ไม่ลงชื่อเข้าใช้",
@@ -217,6 +219,7 @@ export const messages = {
   "status.agent.gmailSend.attachments": "ไฟล์แนบ",
   "status.agent.gmailSend.noSubject": "(ไม่มีหัวเรื่อง)",
   "status.agent.gmailSend.bodyCut": "อีเมลยาวกว่านี้ เปิดฉบับร่างใน Gmail เพื่ออ่านทั้งหมด",
+  "status.agent.outlookSend.bodyCut": "อีเมลยาวกว่านี้ เปิดฉบับร่างใน Outlook เพื่ออ่านทั้งหมด",
   "status.agent.gmailSend.textVersion": "แอปอีเมลที่แสดงเฉพาะข้อความธรรมดาจะแสดงเวอร์ชันนี้:",
   "status.agent.gmailSend.send": "ส่งอีเมล",
   "status.agent.gmailSend.cancel": "ไม่ส่ง",

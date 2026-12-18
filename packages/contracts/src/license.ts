@@ -359,6 +359,10 @@ function parseLicenseCoverage(value: unknown): LicenseCoverage | null {
   return { ownerName: value.ownerName, ownerEmail: value.ownerEmail };
 }
 
+export function parseLicenseReminderClaim(value: unknown): boolean | null {
+  return isDynamicRecord(value) && isBoolean(value.claimed) ? value.claimed : null;
+}
+
 export function parseLicenseState(value: unknown): LicenseState | null {
   if (
     !isDynamicRecord(value) ||

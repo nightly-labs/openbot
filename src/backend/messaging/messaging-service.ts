@@ -37,8 +37,9 @@ import { TELEGRAM_LINK_CODE_TTL_SECONDS } from "@openbot/contracts/signal-protoc
 import { SLACK_ORCHESTRATOR_AVATAR } from "@openbot/contracts/slack-app";
 import { TELEGRAM_ORCHESTRATOR_AVATAR } from "@openbot/contracts/telegram-app";
 import { WHATSAPP_ORCHESTRATOR_AVATAR } from "@openbot/contracts/whatsapp-app";
-import { sourceText } from "@openbot/i18n/source";
+import { sourceText, sourceTranslateFor, type TranslatedLocale } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactPostText, redactText } from "@openbot/logging";
+import { isJidGroup } from "@openbot/whatsapp/baileys";
 import { Deferred, Effect, Exit, Result, Schedule, Schema, Scope, Semaphore } from "effect";
 import type { AgentLifecycleFailed } from "../agent-service";
 import { causeHelpers } from "../effect-boundary";
@@ -146,6 +147,7 @@ export interface MessagingAgents {
 }
 
 export interface MessagingServiceOptions {
+  locale?: () => TranslatedLocale;
   threads: MessagingThreads;
   agents: MessagingAgents;
   credentials: MessagingCredentials;
@@ -203,6 +205,7 @@ const MENTION_MARKERS = /[\uE000-\uE001]/g;
 const RESULT_REPORT = /^\s*[*_]*Status:?[*_]*:?\s*(?:done|partial|blocked)\b/i;
 
 export class MessagingService {
+  readonly #locale: () => TranslatedLocale;
   readonly #threads: MessagingThreads;
   readonly #agents: MessagingAgents;
   readonly #credentials: MessagingCredentials;
@@ -237,6 +240,7 @@ export class MessagingService {
   #scope = Scope.makeUnsafe();
 
   constructor(options: MessagingServiceOptions) {
+    this.#locale = options.locale ?? (() => "en");
     this.#threads = options.threads;
     this.#agents = options.agents;
     this.#credentials = options.credentials;
@@ -1755,8 +1759,8 @@ export class MessagingService {
     return name ? `OpenBot, a post by your teammate ${name}` : "OpenBot";
   }
 
-  #delegatedStatus(linkId: string, platformMessageId: string | null): string | null {
-    const requests = this.#threads.teammateRequests(linkId, platformMessageId);
+  #delegatedStatus(linkId: string, platformMessageId: string | null, onlyThisMessage: boolean): string | null {
+    const requests = this.#threads.teammateRequests(linkId, platformMessageId, onlyThisMessage);
     const [request] = requests;
     if (!request) return null;
     const agent =
@@ -2232,13 +2236,18 @@ export class MessagingService {
       return;
     }
     this.#targets.delete(key);
+    const whatsapp = this.#threads.store.connection(activity.link.connectionId)?.platform === "whatsapp";
+    const groupFailure =
+      whatsapp && !activity.link.isDirect && activity.type === "finished" && activity.status === "failed";
+    if (groupFailure && activity.reason) this.#noteUndelivered(activity.link.linkId, activity.reason, "main");
     const final = finalPost(
-      activity,
-      () => this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null),
+      groupFailure ? { ...activity, reason: null } : activity,
+      (onlyThisMessage) =>
+        this.#delegatedStatus(activity.link.linkId, activity.origin?.platformMessageId ?? null, onlyThisMessage),
       this.#quietEnd(activity.link.connectionId, target),
       this.#withoutNotice(activity.link.connectionId, target),
       live !== undefined,
-      this.#threads.store.connection(activity.link.connectionId)?.platform === "whatsapp",
+      whatsapp,
     );
     if (final.answer && live?.record.platform === "slack") {
       const botUserId = live.identity?.botUserId;
@@ -2310,8 +2319,14 @@ export class MessagingService {
           .postAnswer(post.target, final.text, placeholder)
           .pipe(toMessagingOperationFailed);
         if (messageId) adapter.rememberPost?.(post.target, messageId, final.text);
-      } else if (final.text) yield* this.#say(adapter, post.target, placeholder, final.text);
-      else if (placeholder && adapter.remove)
+      } else if (final.text) {
+        const failed = final.reaction === "failed" || final.text === sourceText("status.messaging.failed");
+        const text =
+          failed && live.record.platform === "whatsapp" && isJidGroup(post.target.platformChannelId)
+            ? sourceTranslateFor(this.#locale())("status.messaging.whatsappGroupFailed")
+            : final.text;
+        yield* this.#say(adapter, post.target, placeholder, text);
+      } else if (placeholder && adapter.remove)
         yield* adapter.remove(post.target, placeholder).pipe(toMessagingOperationFailed);
       else if (placeholder)
         yield* this.#say(adapter, post.target, placeholder, sourceText("status.messaging.noAnswer"));
@@ -2321,7 +2336,15 @@ export class MessagingService {
           const cause = failure instanceof MessagingOperationFailed ? failure.cause : null;
           const partlySent = cause instanceof WhatsAppAnswerPartlySent;
           if ((partlySent ? cause.cause : cause) instanceof WhatsAppRefusedError) {
-            if (final.answer || final.replacesAnswer) this.#noteUndelivered(key, final.answer && partlySent);
+            if (final.answer || final.replacesAnswer)
+              this.#noteUndelivered(
+                key.slice(0, key.indexOf(":")),
+                sourceText(
+                  final.answer && partlySent
+                    ? "status.messaging.whatsappPartlyDelivered"
+                    : "status.messaging.whatsappNotDelivered",
+                ),
+              );
             return yield* this.#forgetPost(key, post);
           }
           const quiet = final.answer && this.#quietEnd(live.record.connectionId, post.target);
@@ -2350,14 +2373,11 @@ export class MessagingService {
     yield* this.#forgetPost(key, post);
   });
 
-  #noteUndelivered(key: string, partlySent: boolean): void {
+  #noteUndelivered(linkId: string, text: string, destination?: "linked" | "main"): void {
     try {
-      this.#threads.noteUndelivered(
-        key.slice(0, key.indexOf(":")),
-        sourceText(partlySent ? "status.messaging.whatsappPartlyDelivered" : "status.messaging.whatsappNotDelivered"),
-      );
+      this.#threads.noteUndelivered(linkId, text, destination);
     } catch (error) {
-      this.#warn(error, "Could not mark a WhatsApp answer as not delivered.");
+      this.#warn(error, "Could not record a WhatsApp failure in the agent's chat.");
     }
   }
 
@@ -2775,6 +2795,10 @@ function unconfirmedPostFilesNote(files: MessagingAnswerFile[], skipped: string[
 
 const WHATSAPP_LOCAL_REFUSALS = new Map([
   [
+    "place_unknown",
+    "OpenBot sent nothing: this place is not a WhatsApp chat id or phone number. Get the place ids with openbot.messaging_list_places. To answer the conversation that you answer now, give the answer in your normal reply. Do not tell the user to allow a chat because of this error.",
+  ],
+  [
     "place_not_allowed",
     "OpenBot sent nothing: the user did not allow this WhatsApp chat. Tell the user to open Marketplace, then Apps, then WhatsApp, and to use Add contact or Add group for this chat. Then the post can go to it.",
   ],
@@ -2905,7 +2929,7 @@ function token(): string {
 
 function finalPost(
   activity: Exclude<MessagingActivity, { type: "started" | "progress" }>,
-  delegated: () => string | null,
+  delegated: (onlyThisMessage: boolean) => string | null,
   quiet: boolean,
   answerOnly: boolean,
   sendsFiles: boolean,
@@ -2925,6 +2949,17 @@ function finalPost(
       reaction: reacts ? "failed" : null,
     };
   const reaction = reacts ? "done" : null;
+  const quietHandoff =
+    quietClearsReaction &&
+    !quiet &&
+    !answerOnly &&
+    !activity.followUp &&
+    !activity.teammateRequest &&
+    activity.answer &&
+    isQuietAnswer(activity.answer)
+      ? delegated(true)
+      : null;
+  if (quietHandoff) return { answer: false, text: quietHandoff, reaction };
   if (activity.answer && isQuietAnswer(activity.answer) && quietClearsReaction)
     return { answer: false, text: "", reaction: null, ...(reacts ? { clearsReceived: true } : {}) };
   if (
@@ -2934,7 +2969,7 @@ function finalPost(
     return { answer: false, text: "", reaction };
   if (activity.answer) return { answer: true, text: redactPostText(activity.answer), reaction };
   if (answerOnly || activity.teammateRequest) return { answer: false, text: "", reaction };
-  const delegatedText = activity.followUp ? null : delegated();
+  const delegatedText = activity.followUp ? null : delegated(false);
   if (delegatedText) return { answer: false, text: delegatedText, reaction };
   if (sendsFiles && activity.files.length) return { answer: false, text: "", reaction };
   return { answer: false, text: sourceText("status.messaging.noAnswer"), reaction };

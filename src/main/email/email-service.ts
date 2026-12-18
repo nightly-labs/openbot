@@ -103,7 +103,14 @@ import type {
 } from "./email-operations";
 import { AGENTS_SEND_WITHOUT_ASKING, EmailPreferenceStore, type EmailPreferences } from "./email-preferences";
 import { domainOf, presetForDomain, presetForHost } from "./email-presets";
-import { findMessageUid, type InFolder, type ReadMessage, readOneMessage, readThread } from "./email-read";
+import {
+  earlierRecipient,
+  findMessageUid,
+  type InFolder,
+  type ReadMessage,
+  readOneMessage,
+  readThread,
+} from "./email-read";
 import {
   appendSent,
   composeMessage,
@@ -595,6 +602,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     yield* load;
     if (preferences.get().enabled === input.enabled) return input;
     yield* preferences.update((current) => ({ ...current, enabled: input.enabled }));
+    if (!input.enabled) options.onMailboxRemoved?.(null);
     yield* restartWatcher();
     if (!input.enabled) {
       threads.clear();
@@ -716,7 +724,10 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       return patch.password === undefined ? { account } : { account, password: patch.password };
     });
     if (!saved) return { ok: false, error: "missing" } satisfies EmailAccountResult;
-    if (!sameOwner(current, saved.account)) dropThreads(patch.accountId);
+    if (!sameOwner(current, saved.account)) {
+      options.onMailboxRemoved?.(patch.accountId);
+      dropThreads(patch.accountId);
+    }
     if (reconnect) {
       yield* forget(patch.accountId);
       states.set(patch.accountId, null);
@@ -730,6 +741,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     yield* load;
     const removed = yield* accounts.remove(ref.accountId);
     if (!removed) return { ok: false, error: "missing" } satisfies EmailApplyResult;
+    options.onMailboxRemoved?.(ref.accountId);
     yield* forget(ref.accountId);
     yield* preferences.update((current) => ({
       ...current,
@@ -1552,6 +1564,54 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     return { ok: true } satisfies EmailSendResult;
   });
 
+  const checkFollowUp = Effect.fn("EmailService.checkFollowUp")(function* (
+    input: Parameters<EmailService["checkFollowUp"]>[0],
+    verifySender = false,
+  ) {
+    const { mailboxId, folderPath, uid, messageId } = input;
+    const access = yield* requireAccess(mailboxId);
+    const folders = yield* withSession(mailboxId, (session) => knownFolders(session, mailboxId, [folderPath]));
+    const sent = folderWithRole(folders, "sent")?.path;
+    if (!sent || sent === folderPath) return yield* emailError("missing");
+    const inFolder: InFolder = (path, use) => withSession(mailboxId, use, path);
+    const thread = yield* readThread(
+      inFolder,
+      access.account,
+      [{ folderPath, uid }],
+      { sent, drafts: null },
+      messages,
+      {
+        listedIds: null,
+        empty: () => false,
+      },
+    );
+    const incoming = thread.reads.find(
+      (read) =>
+        read.message.ref.folderPath === folderPath &&
+        read.message.ref.uid === uid &&
+        read.messageId === messageId &&
+        !read.message.outgoing,
+    );
+    if (!incoming) return { kind: "missing" } as const;
+    if (
+      thread.reads.some(
+        (read) => read.message.ref.folderPath === sent && read.message.outgoing && read.at >= incoming.at,
+      )
+    )
+      return { kind: "answered" } as const;
+    const header = (text: string) => (verifySender ? text.replace(/[\r\n]+/gu, " ") : text);
+    return {
+      kind: "pending",
+      text: [header(incoming.message.from.name ?? ""), header(incoming.message.subject), incoming.message.text].join(
+        "\n",
+      ),
+      sender: incoming.message.replyTo?.length ? "" : incoming.message.from.address,
+      receivedAt: incoming.message.at,
+      truncated: incoming.message.truncated,
+      recipients: verifySender ? yield* earlierRecipient(inFolder, sent, incoming, access.account) : [],
+    } as const;
+  });
+
   const readArrival = Effect.fn("EmailService.readArrival")(function* (arrival: EmailArrival) {
     const access = yield* requireAccess(arrival.accountId);
     return yield* withSession(arrival.accountId, (session) =>
@@ -1633,6 +1693,17 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
     setArrivalListener: (listener) => {
       arrivalListener = listener;
     },
+    followUpMailboxes: () =>
+      !loaded
+        ? null
+        : preferences.get().enabled
+          ? accounts
+              .list()
+              .flatMap(({ account, password }) =>
+                password === null ? [] : [{ id: account.id, address: account.address }],
+              )
+          : [],
+    checkFollowUp: gated(checkFollowUp),
     readArrival: gated(readArrival),
     sendFromWorkflow: gated(sendFromWorkflow),
     sendsWithoutAsking: gated(sendsWithoutAsking),

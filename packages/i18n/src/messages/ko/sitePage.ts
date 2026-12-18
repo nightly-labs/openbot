@@ -46,6 +46,13 @@ export const messages = {
     "OpenBot에서 {marketplace}, {apps}, {name}을(를) 차례로 열고 {connect}을(를) 선택해 주세요.",
   "sitePage.connect.notOpened":
     "OpenBot을 실행한 다음 다시 시도해 주세요. 이 컴퓨터에 OpenBot이 없다면 다운로드해서 앱에서 {name}을(를) 연결해 주세요.",
+  "sitePage.mcpReturn.sending": "OpenBot으로 로그인을 보내는 중…",
+  "sitePage.mcpReturn.sent": "OpenBot 탭에서 로그인을 마무리해요. 이 탭은 닫아도 돼요.",
+  "sitePage.mcpReturn.pasteTitle": "OpenBot에서 로그인을 마무리하세요",
+  "sitePage.mcpReturn.pasteBody":
+    "이 브라우저의 OpenBot 탭이 이 로그인을 받지 못했어요. 이 주소를 복사해 OpenBot의 로그인 창에 붙여 넣으세요.",
+  "sitePage.mcpReturn.copy": "주소 복사",
+  "sitePage.mcpReturn.copied": "주소를 복사했어요",
   "sitePage.openApp.title": "아무것도 열리지 않았나요?",
   "sitePage.openApp.dismiss": "나중에",
   "sitePage.billing.pageTitle": "OpenBot 결제",
@@ -233,7 +240,7 @@ export const messages = {
     "OpenBot 에이전트가 쓸 수 있는 앱과 도구예요. OpenBot에서 앱을 열고 무엇에 연결할지 정하세요.",
   "sitePage.marketplace.agentTitle": "{name} — OpenBot 에이전트",
   "sitePage.marketplace.skillTitle": "{name} — OpenBot 스킬",
-  "sitePage.marketplace.agentImageAlt": "{creator}님이 만든 OpenBot 에이전트 {name}",
+  "sitePage.marketplace.agentImageAlt": "OpenBot 에이전트 {name}",
   "sitePage.marketplace.skillImageAlt": "{creator}님이 만든 OpenBot 스킬 {name}",
   "sitePage.marketplace.categories": "카테고리",
   "sitePage.marketplace.allCategories": "전체",

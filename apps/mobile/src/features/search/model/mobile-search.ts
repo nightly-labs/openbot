@@ -8,6 +8,7 @@ import type {
   RoutineCalendarRoutine,
 } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import { isNextStepContinuationNotice } from "@openbot/team-client/conversation-visibility";
 import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-context";
 
 export const MOBILE_SEARCH_FILTERS = [
@@ -118,6 +119,7 @@ function matches(query: string, values: readonly (string | undefined)[]): boolea
 
 function searchableMessageText(message: ConversationMessage): string {
   if (message.author === "assistant" && message.itemType === "commentary") return "";
+  if (isNextStepContinuationNotice(message)) return "";
   return markdownPreviewText(message.text);
 }
 

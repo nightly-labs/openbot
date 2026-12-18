@@ -5,6 +5,7 @@ import { SIDEBAR_PINS_CAPABILITY } from "@openbot/contracts/team-protocol/sideba
 import { SYNC_CAPABILITY } from "@openbot/contracts/team-protocol/sync-v1";
 import { createRemoteConnectionRecovery, type RemoteRecoveryStatus } from "@openbot/team-client/remote-recovery";
 import { markRemoteSync } from "@openbot/team-client/sync-profile";
+import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { currentText } from "@openbot/ui/text";
 import type { UserErrorDetails } from "@openbot/user-errors";
 import {
@@ -33,6 +34,7 @@ import { useSetup } from "../onboarding/onboarding-context";
 import { forgetLoadedSchedules, keepLoadedSchedules } from "../schedule/schedule-cache";
 import { useSidebar } from "../sidebar/sidebar-context";
 import { usePresence } from "../team/team-context";
+import { forgetUsageReports, keepUsageReports } from "../usage/usage-report-cache";
 import { deleteCachedWorkflows, keepCachedWorkflows } from "../workflows/workflow-cache";
 import {
   deleteRemoteWorkspaceFrame,
@@ -58,6 +60,8 @@ const ServerScope = createSimpleContext({
       setPendingChannelSelection,
       pendingThreadSelection,
       setPendingThreadSelection,
+      pendingMessageSelection,
+      setPendingMessageSelection,
       serverOpenTiming,
     } = useServerSwitch();
     const agentThreads = useAgentThreads();
@@ -96,7 +100,7 @@ const ServerScope = createSimpleContext({
       reconcileActiveServerPins,
       syncActiveServerPins,
     } = useSidebar();
-    const { setGlobalSearchVisibility, selectAgent } = useNavigation();
+    const { setGlobalSearchVisibility, selectAgent, openAgentMessage } = useNavigation();
     const { conversations, clearRecentReplies, requestConversationRead, applyConversationReads, isAgentChatOpen } =
       useConversation();
 
@@ -418,6 +422,7 @@ const ServerScope = createSimpleContext({
         deleteRemoteWorkspaceFrames(null);
         keepCachedWorkflows(null);
         keepLoadedSchedules(null);
+        keepUsageReports(null);
         clearStorageUsageCache();
       },
     );
@@ -433,6 +438,7 @@ const ServerScope = createSimpleContext({
         deleteRemoteWorkspaceFrames(account, serverIds);
         keepCachedWorkflows(account, serverIds);
         keepLoadedSchedules(account, serverIds);
+        keepUsageReports(account, serverIds);
       },
     );
     createEffect(
@@ -449,6 +455,7 @@ const ServerScope = createSimpleContext({
         deleteRemoteWorkspaceFrame(account, serverId);
         deleteCachedWorkflows(serverId);
         forgetLoadedSchedules(serverId);
+        forgetUsageReports(serverId);
       },
     );
 
@@ -487,6 +494,29 @@ const ServerScope = createSimpleContext({
         if (!agentId) return;
         setPendingAgentSelection(null);
         selectAgent(agentId);
+      },
+    );
+    createEffect(
+      () => {
+        const target = pendingMessageSelection();
+        if (!target) return null;
+        const server = selectedServer();
+        const valid =
+          target.accountId === signedInAccount() &&
+          target.serverId === server?.id &&
+          (server.kind === "local" || server.state === "online" || server.state === "connecting") &&
+          !connection.failed;
+        if (valid && !loaded()) return null;
+        return { target, valid };
+      },
+      (selection) => {
+        if (!selection) return;
+        setPendingMessageSelection(null);
+        if (!selection.valid) return;
+        const { agentId, messageId } = selection.target;
+        untrack(() => {
+          if (selectAgent(agentId, MAIN_THREAD_ID)) void openAgentMessage(agentId, messageId);
+        });
       },
     );
     createEffect(

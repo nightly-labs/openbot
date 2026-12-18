@@ -7,6 +7,11 @@ import {
   type SignInRelayStatus,
   type TestMcpServerInput,
 } from "@openbot/contracts/ipc";
+import {
+  MCP_SIGN_IN_RETURN_ORIGIN,
+  type McpSignInReturnClient,
+  mcpSignInReturnUrl,
+} from "@openbot/contracts/mcp-sign-in-return";
 import type { ProviderAccountRelayProvider } from "@openbot/contracts/team-protocol/provider-account-relays";
 import type { ProviderSignInRelayProvider } from "@openbot/contracts/team-protocol/provider-sign-in-relays";
 import { sourceText } from "@openbot/i18n/source";
@@ -63,6 +68,7 @@ export interface SignInRelayHostDependencies {
   cancelMcpSignInPage: (state: string) => boolean;
   printedLink: (agentId: string, url: string) => boolean;
   atHost?: (sessionId: string) => boolean;
+  returnOrigin?: (client: McpSignInReturnClient) => string;
   now?: () => number;
 }
 
@@ -82,6 +88,11 @@ export class SignInRelayHost {
 
   startMcp(memberId: string, input: TestMcpServerInput, deepLinkRedirectUrl?: string) {
     return this.#startMcp(memberId, input, deepLinkRedirectUrl);
+  }
+
+  startMcpReturn(memberId: string, input: TestMcpServerInput, client: McpSignInReturnClient) {
+    const origin = this.#dependencies.returnOrigin?.(client) ?? MCP_SIGN_IN_RETURN_ORIGIN;
+    return this.#startMcp(memberId, input, mcpSignInReturnUrl(origin, client));
   }
 
   readonly #startMcp = Effect.fn("SignInRelayHost.startMcp")(function* (

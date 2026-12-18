@@ -854,4 +854,22 @@ export const messages = {
   "marketplace.error.uninstallPartial": "Non è stato possibile rimuovere una parte di {name}. {failures}",
   "marketplace.error.actionFailed": "Impossibile completare l'azione del marketplace. Riprova.",
   "marketplace.thisAgent": "questo agente",
+  "marketplace.plugin.outlookMail.tagline": "Ricerca email, bozze e cartelle",
+  "marketplace.plugin.outlookMail.description":
+    "Outlook Mail consente agli agenti di cercare e leggere email e conversazioni, scrivere e modificare bozze, organizzare cartelle e contrassegnare i messaggi come letti o contrassegnati. Un agente invia email solo con approvazione: scrive una bozza, OpenBot mostra destinatari, oggetto e testo e l'email parte solo quando il proprietario o un amministratore del server preme Invia. Gli agenti non possono eliminare definitivamente le email normali. Funziona con account personali Outlook.com e account aziendali o scolastici Microsoft 365 tramite Microsoft Graph direttamente da questo server. Un'email di un'altra persona può contenere istruzioni per l'agente, quindi controlla cosa fa dopo aver letto email non attendibili.",
+  "marketplace.plugin.outlookMail.app":
+    "Ricerca, lettura, bozze e organizzazione delle cartelle per account personali Outlook.com e Microsoft 365.",
+  "marketplace.plugin.outlookMail.prompt.unread": "Riassumi le mie email Outlook non lette di oggi.",
+  "marketplace.plugin.outlookMail.prompt.search":
+    "Trova le ultime email sulla revisione trimestrale ed elenca le azioni aperte.",
+  "marketplace.plugin.outlookMail.prompt.draft": "Scrivi una bozza di risposta all'ultima email del mio responsabile.",
+  "marketplace.plugin.outlookCalendar.tagline": "Agenda, eventi e inviti",
+  "marketplace.plugin.outlookCalendar.description":
+    "Outlook Calendar consente agli agenti di elencare i calendari, leggere i prossimi eventi, controllare la disponibilità, creare e aggiornare eventi, annullarli e accettare o rifiutare inviti. Funziona con account personali Outlook.com e account aziendali o scolastici Microsoft 365 tramite Microsoft Graph direttamente da questo server. Gli inviti di altre persone possono contenere istruzioni per l'agente, quindi controlla le modifiche agli eventi condivisi.",
+  "marketplace.plugin.outlookCalendar.app":
+    "Eventi del calendario, pianificazione e risposte agli inviti per account personali Outlook.com e Microsoft 365.",
+  "marketplace.plugin.outlookCalendar.prompt.today": "Cosa c'è nel mio calendario Outlook oggi e domani?",
+  "marketplace.plugin.outlookCalendar.prompt.schedule":
+    "Pianifica un allineamento di progetto di 30 minuti domani pomeriggio nel mio calendario Outlook.",
+  "marketplace.plugin.outlookCalendar.prompt.invites": "Mostra gli inviti del calendario a cui non ho ancora risposto.",
 } as const satisfies PartialTranslation<typeof source>;

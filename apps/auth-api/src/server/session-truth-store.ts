@@ -28,19 +28,22 @@ export interface SessionTruthWatchRow {
   readonly revokedAt: number | null;
 }
 
-export type SessionTruthUser = {
+type SnapshotProfile = {
   readonly id: string;
   readonly email: string;
   readonly name: string | null;
   readonly avatar_url: string | null;
   readonly analytics_enabled: number | null;
   readonly chat_color: string | null;
+  readonly follow_up_preferences?: string | null;
 };
+
+export type SessionTruthUser = Required<SnapshotProfile>;
 
 export interface SessionTruthSnapshot {
   readonly readAt: number;
   readonly userExists: boolean;
-  readonly user?: SessionTruthUser | null;
+  readonly user?: SnapshotProfile | null;
   readonly authComplete: boolean;
   readonly watchComplete: boolean;
   readonly auth: readonly SessionTruthAuthRow[];
@@ -54,6 +57,7 @@ export type SessionTruthRead =
   | {
       readonly state: "valid";
       readonly syncedAt: number;
+      readonly tokenHash?: string;
       readonly user: SessionTruthUser;
       readonly expiresAt: number;
       readonly usedAt: number;
@@ -123,7 +127,7 @@ type TruthRow = {
 
 type TruthState = "valid" | "invalid" | "uncertain";
 
-type ProfileRow = SessionTruthUser & { read_at: number; stale_at: number | null };
+type ProfileRow = SnapshotProfile & { read_at: number; stale_at: number | null };
 
 const SESSIONS_EXIST = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_sessions'";
 const DIFFERENCES_EXIST = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'truth_differences'";
@@ -166,6 +170,7 @@ const PROFILE_SCHEMA = `CREATE TABLE IF NOT EXISTS truth_profile (
   avatar_url TEXT,
   analytics_enabled INTEGER,
   chat_color TEXT,
+  follow_up_preferences TEXT,
   read_at INTEGER NOT NULL,
   stale_at INTEGER
 )`;
@@ -188,14 +193,16 @@ ON CONFLICT(kind, id) DO UPDATE SET
 const DELETE_ROW = "DELETE FROM truth_sessions WHERE kind = ? AND id = ?";
 const AUTH_ROW = `SELECT kind, id, token_hash, parent_hash, public_key, created_at, expires_at, used_at, revoked_at,
   device_id, device_name, platform, link_host_id FROM truth_sessions WHERE kind = 'auth' AND id = ?`;
-const PROFILE_ROW = `SELECT id, email, name, avatar_url, analytics_enabled, chat_color, read_at, stale_at
-FROM truth_profile WHERE slot = 1`;
-const UPSERT_PROFILE = `INSERT INTO truth_profile(slot, id, email, name, avatar_url, analytics_enabled, chat_color, read_at, stale_at)
-VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+const PROFILE_ROW = "SELECT * FROM truth_profile WHERE slot = 1";
+const PROFILE_COLUMNS = "PRAGMA table_info(truth_profile)";
+const ADD_FOLLOW_UP_PREFERENCES = "ALTER TABLE truth_profile ADD COLUMN follow_up_preferences TEXT";
+const UPSERT_PROFILE = `INSERT INTO truth_profile(slot, id, email, name, avatar_url, analytics_enabled, chat_color,
+  follow_up_preferences, read_at, stale_at)
+VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(slot) DO UPDATE SET
   id = excluded.id, email = excluded.email, name = excluded.name, avatar_url = excluded.avatar_url,
-  analytics_enabled = excluded.analytics_enabled, chat_color = excluded.chat_color, read_at = excluded.read_at,
-  stale_at = excluded.stale_at`;
+  analytics_enabled = excluded.analytics_enabled, chat_color = excluded.chat_color,
+  follow_up_preferences = excluded.follow_up_preferences, read_at = excluded.read_at, stale_at = excluded.stale_at`;
 const DELETE_PROFILE = "DELETE FROM truth_profile";
 const MARK_STALE = "UPDATE truth_profile SET stale_at = MAX(COALESCE(stale_at, 0), ?)";
 const DELETE_ALL = "DELETE FROM truth_sessions";
@@ -406,6 +413,16 @@ export class SessionTruthStore {
         this.#storage.sql.exec(DELETE_PROFILE);
         return;
       }
+      if (profile?.follow_up_preferences === undefined) {
+        const columns = this.#storage.sql.exec<{ name: string }>(PROFILE_COLUMNS).toArray();
+        if (!columns.some((column) => column.name === "follow_up_preferences")) {
+          this.#storage.sql.exec(ADD_FOLLOW_UP_PREFERENCES);
+        }
+      }
+      const preferences =
+        user.follow_up_preferences === undefined && profile?.id === user.id
+          ? profile.follow_up_preferences
+          : user.follow_up_preferences;
       const staleAt = profile?.stale_at != null && profile.stale_at >= snapshot.readAt ? profile.stale_at : null;
       this.#storage.sql.exec(
         UPSERT_PROFILE,
@@ -415,6 +432,7 @@ export class SessionTruthStore {
         user.avatar_url,
         user.analytics_enabled,
         user.chat_color,
+        preferences ?? null,
         snapshot.readAt,
         staleAt,
       );
@@ -433,6 +451,7 @@ export class SessionTruthStore {
     return {
       state: "valid",
       syncedAt: profile.read_at,
+      tokenHash: row.token_hash,
       user: {
         id: profile.id,
         email: profile.email,
@@ -440,6 +459,7 @@ export class SessionTruthStore {
         avatar_url: profile.avatar_url,
         analytics_enabled: profile.analytics_enabled,
         chat_color: profile.chat_color,
+        follow_up_preferences: profile.follow_up_preferences ?? null,
       },
       expiresAt: row.expires_at,
       usedAt: row.used_at ?? row.created_at,

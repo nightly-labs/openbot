@@ -42,6 +42,13 @@ export const messages = {
   "sitePage.connect.restartHint": "ใน OpenBot ให้เปิด {marketplace} แล้ว {apps} แล้ว {name} จากนั้นเลือก {connect}",
   "sitePage.connect.notOpened":
     "เปิด OpenBot แล้วลองอีกครั้ง หากไม่มี OpenBot ในคอมพิวเตอร์เครื่องนี้ ให้ดาวน์โหลดแล้วเชื่อมต่อ {name} จากแอป",
+  "sitePage.mcpReturn.sending": "กำลังส่งการลงชื่อเข้าใช้ไปยัง OpenBot…",
+  "sitePage.mcpReturn.sent": "แท็บ OpenBot ของคุณจะทำการลงชื่อเข้าใช้ให้เสร็จ คุณปิดแท็บนี้ได้",
+  "sitePage.mcpReturn.pasteTitle": "ลงชื่อเข้าใช้ให้เสร็จใน OpenBot",
+  "sitePage.mcpReturn.pasteBody":
+    "ไม่มีแท็บ OpenBot ในเบราว์เซอร์นี้ที่รับการลงชื่อเข้าใช้นี้ คัดลอกที่อยู่นี้แล้ววางในหน้าต่างลงชื่อเข้าใช้ของ OpenBot",
+  "sitePage.mcpReturn.copy": "คัดลอกที่อยู่",
+  "sitePage.mcpReturn.copied": "คัดลอกที่อยู่แล้ว",
   "sitePage.openApp.title": "ไม่มีอะไรเปิดขึ้นมาใช่ไหม",
   "sitePage.openApp.dismiss": "ไว้ทีหลัง",
   "sitePage.billing.pageTitle": "การเรียกเก็บเงินของ OpenBot",
@@ -246,7 +253,7 @@ export const messages = {
     "แอปและเครื่องมือที่เอเจนต์ OpenBot ใช้ได้ เปิดแอปใน OpenBot แล้วเลือกที่นั่นว่าจะให้เชื่อมต่อกับอะไร",
   "sitePage.marketplace.agentTitle": "{name} — เอเจนต์ OpenBot",
   "sitePage.marketplace.skillTitle": "{name} — สกิล OpenBot",
-  "sitePage.marketplace.agentImageAlt": "{name} เอเจนต์ OpenBot โดย {creator}",
+  "sitePage.marketplace.agentImageAlt": "{name} เอเจนต์ OpenBot",
   "sitePage.marketplace.skillImageAlt": "{name} สกิล OpenBot โดย {creator}",
   "sitePage.marketplace.categories": "หมวดหมู่",
   "sitePage.marketplace.allCategories": "ทั้งหมด",

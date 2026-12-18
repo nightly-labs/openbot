@@ -89,6 +89,7 @@ interface MainBridgeMessage {
   candidates?: number;
   privateOnly?: boolean;
   privateNetwork?: boolean;
+  wasConnected?: boolean;
   localCandidates?: IceCandidateTally;
   remoteCandidates?: IceCandidateTally;
 }
@@ -159,6 +160,9 @@ export const CLIENT_RECONFIRM_MS = SIGNAL_CLIENT_RECONNECT_GRACE_MS + 60_000;
 
 const peers = new Map<string, PeerState>();
 const remoteCandidateLines = new WeakMap<RTCPeerConnection, string[]>();
+const MAX_CANDIDATES_BEFORE_OFFER = 64;
+const candidatesBeforeOffer = new WeakMap<RTCPeerConnection, RTCIceCandidateInit[]>();
+const connectedPeers = new WeakSet<RTCPeerConnection>();
 const reportedIceFailures = new WeakSet<RTCPeerConnection>();
 let signalRetryAt = 0;
 
@@ -841,7 +845,10 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
       state.clients.set(message.sessionId, client);
       peers.set(client.id, client);
     }
-    if (!client.transport && client.connectionId !== message.connectionId) closeRelay(client);
+    if (client.connectionId !== message.connectionId) {
+      if (!client.transport) closeRelay(client);
+      if (client.peerConnection) candidatesBeforeOffer.delete(client.peerConnection);
+    }
     client.connectionId = message.connectionId;
     if (!client.transport) client.relayPending = message.teamRelay === true;
     post({
@@ -921,6 +928,14 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
       sdp: state.privateNetwork ? privateNetworkSdp(message.sdp) : message.sdp,
     });
     if (state.closed || state.peerConnection !== connection) return;
+    const pending = candidatesBeforeOffer.get(connection);
+    if (pending) {
+      candidatesBeforeOffer.delete(connection);
+      for (const candidate of pending) {
+        await connection.addIceCandidate(candidate);
+        if (state.closed || state.peerConnection !== connection) return;
+      }
+    }
     const answer = await connection.createAnswer();
     if (state.closed || state.peerConnection !== connection) return;
     await connection.setLocalDescription(answer);
@@ -943,11 +958,21 @@ async function handleSignal(state: PeerState, message: SignalServerMessage): Pro
   } else if (message.type === "ice-candidate") {
     countRemoteCandidates(state, [message.candidate]);
     if (state.privateNetwork && !isPrivateHostCandidate(message.candidate)) return;
-    await state.peerConnection?.addIceCandidate({
+    const connection = state.peerConnection;
+    if (!connection) return;
+    const candidate = {
       candidate: message.candidate,
       sdpMid: message.sdpMid,
       sdpMLineIndex: message.sdpMLineIndex,
-    });
+    };
+    if (state.role === "host" && !connection.remoteDescription) {
+      const pending = candidatesBeforeOffer.get(connection) ?? [];
+      if (pending.length >= MAX_CANDIDATES_BEFORE_OFFER) return;
+      pending.push(candidate);
+      candidatesBeforeOffer.set(connection, pending);
+      return;
+    }
+    await connection.addIceCandidate(candidate);
   } else {
     await restartIce(state);
   }
@@ -1181,6 +1206,7 @@ function createPeerConnection(state: PeerState, iceServers: RTCIceServer[]): RTC
   connection.onconnectionstatechange = () => {
     if (state.peerConnection !== connection) return;
     if (connection.connectionState === "connected") {
+      connectedPeers.add(connection);
       clearPathRecovery(state);
       void reportSelectedPath(state, connection).catch(() => undefined);
       if (state.signalHost && state.pathLost) {
@@ -1468,10 +1494,12 @@ function requiredDescriptionSdp(description: RTCSessionDescriptionInit): string 
 async function reportIceFailure(state: PeerState, connection: RTCPeerConnection): Promise<void> {
   if (reportedIceFailures.has(connection)) return;
   reportedIceFailures.add(connection);
+  const wasConnected = connectedPeers.has(connection);
   const stats = [...(await connection.getStats()).values()];
   if (state.closed || state.peerConnection !== connection) return;
   post({
     type: "ice-failed",
+    wasConnected,
     peerId: state.id,
     side: state.role,
     ...(state.role === "host" ? { privateNetwork: state.privateNetwork } : {}),

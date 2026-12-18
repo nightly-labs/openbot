@@ -348,6 +348,8 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} turu yanıt vermeden bitirdi. Kanalda görevi yeniden çalıştırmak için Devam et'e, başka bir üyeye vermek için Yeniden ata'ya tıklayın.",
   "error.provider.acpProcessStopped": "{provider} yanıt vermeden önce durdu. Mesajı yeniden gönderin.",
+  "error.provider.acpProcessStoppedWithOutput":
+    "{provider} yanıt vermeden önce durdu. Mesajı yeniden gönderin. Yazdığı: {detail}",
   "error.provider.lowMemoryStopped":
     "{provider}, bu sunucunun belleği azken durdu. Aynı anda daha az ajanın çalışmasını sağlayın, sonra mesajı yeniden gönderin.",
   "error.provider.lowMemoryStoppedHosted":

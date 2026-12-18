@@ -166,12 +166,11 @@ function McpServerForm({
     Boolean(mcp.signIns.data?.some((state) => state.mcpServerId === saved.id && state.signedIn));
   const signInsKnown = mcp.signIns.isSuccess;
   const testAsksSignIn = test?.status === "done" && isSignInError(test.result.error);
+  const relayShown = signingIn || relay.state.phase !== "idle" || (relay.error !== null && !dirty);
   const showSignIn =
-    canRelay &&
     saved?.transport === "http" &&
-    !dirty &&
     !signedIn &&
-    (signInsKnown || signInRequested || testAsksSignIn || signingIn);
+    (relayShown || (canRelay && !dirty && (signInsKnown || signInRequested || testAsksSignIn)));
   const busy = action.isPending || test?.status === "testing" || signingIn;
   const requestedSignInStarted = useRef(false);
 
@@ -285,7 +284,7 @@ function McpServerForm({
 
   const signInSection = showSignIn ? (
     <View className="gap-3">
-      {relayPage?.paste && saved ? (
+      {relayPage?.paste && !relayPage.returnsToApp && saved ? (
         <SettingsSection>
           <SignInSteps
             steps={[
@@ -333,7 +332,7 @@ function McpServerForm({
               onPress={() => void relay.paste(address)}
             >
               <Typography.Paragraph className="text-accent">
-                {t("mobile.marketplace.app.finishSignIn")}
+                {relay.pasting ? t("mobile.marketplace.app.connecting") : t("mobile.marketplace.app.finishSignIn")}
               </Typography.Paragraph>
             </SettingsRow>
           </SettingsSection>

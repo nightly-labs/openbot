@@ -1,5 +1,43 @@
 [
   {
+    "version": "0.92.0",
+    "date": "2026-12-17",
+    "notices": [
+      "Werk je aangesloten server bij naar 0.92.0 om de nieuwe serverfuncties te gebruiken.",
+      "Geef de rol OpenBot de machtiging Threads beheren, zodat agents Discord-forumberichten kunnen beheren in een Discord-server die je eerder hebt verbonden."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot kan een controle doen vóór een deadline die je in een hoofdchat noemt. Kies de servers en onderwerpen in Instellingen › Proactiviteit.",
+          "Koppel meer dan één GitHub-account in Connectors › GitHub. Agents gebruiken het account dat toegang heeft tot elke repository.",
+          "E-mail heeft Alle inboxen. Dat toont de nieuwe mail van elke mailbox in één lijst.",
+          "Een goedkeuringskaart voor een app-tool heeft “Toestaan voor dit verzoek”. De agent vraagt dan niet opnieuw tot zijn antwoord klaar is.",
+          "Instellingen › Weergave heeft nieuwe tekstinstellingen: Tekstdikte, Letterafstand, Tekstgrootte in chats en Regelafstand in chats.",
+          "Zet op macOS “OpenBot in het Dock tonen” uit in Instellingen › Gedrag van de app om OpenBot alleen in de menubalk te houden."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "E-mail toont elke ontvanger als chip, en de rijen Cc en Bcc staan altijd zichtbaar.",
+          "Lange chats, grote kanalen en workflows met een lange runhistorie openen en werken sneller bij.",
+          "Verbreken in Instellingen › Aanbieders meldt alleen je eigen account af. De andere accounts van die aanbieder blijven actief."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Meld je vanaf openbot.run/app aan bij een MCP-server van een aangesloten server, zonder een adres te kopiëren.",
+          "Stoppen beëindigt een agentbeurt die na het stoppen van zijn aanbieder op “Bezig” blijft staan.",
+          "Gemini-aanmelding werkt weer op macOS, Linux en Windows.",
+          "Een e-mailgesprek toont alleen de echte antwoorden."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [

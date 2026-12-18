@@ -101,7 +101,7 @@
   display: none;
 }
 
-.backup-models-row[data-picker] .provider-model-popover {
+.provider-model-popover.backup-model-popover {
   width: 340px;
 }
 

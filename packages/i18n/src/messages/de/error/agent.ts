@@ -2,6 +2,10 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange":
+    "Die Proaktivität konnte nicht geändert werden. Prüfe deinen Zugriff und versuche es erneut.",
+  "error.agent.followUpsStale": "Die Liste wurde auf einem anderen Gerät geändert. Lade sie erneut.",
+  "error.agent.followUpsRead": "Die Proaktivität konnte nicht geladen werden.",
   "error.agent.historyUnavailable":
     "Der Verlauf ist für diese Anfrage nicht verfügbar. Lies den aktuellen Verlauf erneut oder verwende channel_history für Arbeit in Kanälen.",
   "error.agent.historyArgumentsInvalid":

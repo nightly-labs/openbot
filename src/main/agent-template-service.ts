@@ -148,7 +148,7 @@ export class AgentTemplateService {
   preview(agentId: string): Effect.Effect<AgentTemplatePreview, AgentTemplateFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<AgentTemplatePreview, AgentTemplateFailure> {
       const agent = yield* templateSync(() => this.requireAgent(agentId));
-      const [owned, skills, avatarImage] = yield* Effect.all(
+      const [owned, skills] = yield* Effect.all(
         [
           this.owned(agentId).pipe(Effect.catch(() => Effect.succeed(null))),
           this.skills
@@ -158,7 +158,6 @@ export class AgentTemplateService {
               Effect.map((value) => ({ value, error: null })),
               Effect.catch((error) => Effect.succeed({ value: [], error: message(error.cause) })),
             ),
-          this.readAvatar(agentId).pipe(Effect.catch(() => Effect.succeed(null))),
         ],
         { concurrency: "unbounded" },
       );
@@ -166,8 +165,8 @@ export class AgentTemplateService {
       return {
         ...this.profile(agent, skills.value),
         agentId,
+        avatarColor: agent.avatarColor ?? null,
         avatarUrl: agent.avatarUrl,
-        avatarImage,
         updatedAt: agent.updatedAt,
         publication: owned ? this.publication(owned) : null,
         skillsError,

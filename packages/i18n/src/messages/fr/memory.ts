@@ -17,6 +17,8 @@ export const messages = {
   "memory.inclusion.automatic": "Laisser l’agent décider",
   "memory.limitAgent":
     "Cet agent a atteint la limite de {limit} souvenirs. Modifiez, fusionnez ou supprimez un souvenir avant d’en ajouter un autre.",
+  "memory.limitAgentArchive":
+    "Cet agent a atteint la limite de {limit} souvenirs. Un nouveau souvenir déplace le souvenir le moins utilisé vers les archives.",
   "memory.limitChannel":
     "Ce canal a atteint la limite de {limit} souvenirs. Modifiez, fusionnez ou supprimez un souvenir avant d’en ajouter un autre.",
   "memory.loading": "Chargement des souvenirs…",
@@ -35,6 +37,14 @@ export const messages = {
   "memory.edit": "Modifier le souvenir",
   "memory.editAction": "Modifier",
   "memory.deleteAction": "Supprimer",
+  "memory.archiveAction": "Archiver",
+  "memory.restoreAction": "Restaurer",
+  "memory.archive.row": "Archivés",
+  "memory.archive.title": "Souvenirs archivés",
+  "memory.archive.back": "Retour aux souvenirs archivés",
+  "memory.archive.search": "Rechercher des souvenirs archivés",
+  "memory.archive.empty": "Aucun souvenir archivé.",
+  "memory.archive.date": "Archivé le {date}",
   "memory.learned": "Appris automatiquement",
   "memory.manual": "Ajouté manuellement",
   "memory.unknownDate": "Date inconnue",
@@ -47,6 +57,8 @@ export const messages = {
   "memory.saveFailed": "Impossible d’enregistrer le souvenir.",
   "memory.updateFailed": "Impossible de mettre à jour le souvenir.",
   "memory.deleteFailed": "Impossible de supprimer le souvenir.",
+  "memory.archiveFailed": "Impossible d’archiver le souvenir.",
+  "memory.restoreFailed": "Impossible de restaurer le souvenir.",
   "memory.deleteUndo.title": "Souvenir supprimé",
   "memory.deleteUndo.action": "Annuler",
   "memory.clearFailed": "Impossible d’effacer les souvenirs.",

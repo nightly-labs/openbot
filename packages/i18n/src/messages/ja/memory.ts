@@ -17,6 +17,8 @@ export const messages = {
   "memory.inclusion.automatic": "エージェントに任せる",
   "memory.limitAgent":
     "このエージェントはメモリーの上限（{limit} 件）に達しました。別のメモリーを追加する前に、メモリーを編集、統合、または削除してください。",
+  "memory.limitAgentArchive":
+    "このエージェントはメモリーの上限（{limit} 件）に達しました。新しいメモリーを追加すると、最も使われていないメモリーがアーカイブに移動します。",
   "memory.limitChannel":
     "このチャンネルはメモリーの上限（{limit} 件）に達しました。別のメモリーを追加する前に、メモリーを編集、統合、または削除してください。",
   "memory.loading": "メモリーを読み込んでいます…",
@@ -35,6 +37,14 @@ export const messages = {
   "memory.edit": "メモリーを編集",
   "memory.editAction": "編集",
   "memory.deleteAction": "削除",
+  "memory.archiveAction": "アーカイブ",
+  "memory.restoreAction": "復元",
+  "memory.archive.row": "アーカイブ済み",
+  "memory.archive.title": "アーカイブ済みのメモリー",
+  "memory.archive.back": "アーカイブ済みのメモリーに戻る",
+  "memory.archive.search": "アーカイブ済みのメモリーを検索",
+  "memory.archive.empty": "アーカイブ済みのメモリーはありません。",
+  "memory.archive.date": "{date} にアーカイブ",
   "memory.learned": "自動で学習",
   "memory.manual": "手動で追加",
   "memory.unknownDate": "日付不明",
@@ -47,6 +57,8 @@ export const messages = {
   "memory.saveFailed": "メモリーを保存できませんでした。",
   "memory.updateFailed": "メモリーを更新できませんでした。",
   "memory.deleteFailed": "メモリーを削除できませんでした。",
+  "memory.archiveFailed": "メモリーをアーカイブできませんでした。",
+  "memory.restoreFailed": "メモリーを復元できませんでした。",
   "memory.deleteUndo.title": "メモリーを削除しました",
   "memory.deleteUndo.action": "元に戻す",
   "memory.clearFailed": "メモリーを消去できませんでした。",

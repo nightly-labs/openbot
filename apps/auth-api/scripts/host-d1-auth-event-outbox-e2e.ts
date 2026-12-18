@@ -1162,6 +1162,11 @@ interface CronRun {
 
 async function runCron(settings: CronSettings): Promise<CronRun> {
   const target = await cronSeed();
+  if (settings.host && settings.cuts === "host-d1-write" && settings.mode !== "off") {
+    requireHost(target)
+      .prepare("UPDATE host_d1_state SET truth = 'host', reverse = 1, synced_at = ? WHERE id = 1")
+      .run(CRON_RUN);
+  }
   const log: string[] = [];
   const fetched: string[] = [];
   const bindings = {

@@ -79,6 +79,19 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "Чаты, файлы и память агентов останутся на сервере {host}.",
   "connector.github.keepConnected": "Оставить подключение",
   "connector.github.close": "Закрыть",
+  "connector.github.accountsTitle": "Аккаунты",
+  "connector.github.accountsDescription":
+    "Агенты используют аккаунт, у которого есть доступ к нужному репозиторию. Первый аккаунт используется по умолчанию.",
+  "connector.github.addAccount": "Добавить аккаунт",
+  "connector.github.addAccountHint":
+    "GitHub открылся в браузере. Войдите там в аккаунт, который нужно добавить, и введите код.",
+  "connector.github.removeAccount": "Удалить",
+  "connector.github.removeAccountLabel": "Удалить @{login}",
+  "connector.github.removeAccountConfirmTitle": "Удалить @{login}?",
+  "connector.github.removeAccountConfirmDescription":
+    "Агенты потеряют репозитории, к которым есть доступ только у @{login}. Другие аккаунты GitHub останутся подключены.",
+  "connector.github.disconnectAllDescription": "Отключение удаляет все аккаунты GitHub с этого компьютера.",
+  "connector.github.disconnectAllDescriptionHost": "Отключение удаляет все аккаунты GitHub с {host}.",
   "connector.dangerZone": "Опасные действия",
   "connector.statusUnknown": "Неизвестно",
   "connector.readFailed": "OpenBot не удалось прочитать состояние этого подключения.",

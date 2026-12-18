@@ -1186,6 +1186,18 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "هل تريد قطع اتصال GitHub؟",
   "mobile.server.connectors.github.disconnectBody":
     "يزيل هذا تسجيل دخول @{login} من {host}، ويفقد كل وكيل أدوات GitHub وgh وgit. ثم يُفتح GitHub، حيث يمكنك إلغاء وصول OpenBot.",
+  "mobile.server.connectors.github.accountsTitle": "الحسابات",
+  "mobile.server.connectors.github.accountsFooter":
+    "يستخدم الوكلاء الحساب الذي يصل إلى كل مستودع. الحساب الأول هو الافتراضي.",
+  "mobile.server.connectors.github.addAccount": "إضافة حساب",
+  "mobile.server.connectors.github.addAccountFooter": "سجّل الدخول إلى GitHub بالحساب الذي تريد إضافته، ثم اكتب الرمز.",
+  "mobile.server.connectors.github.removeAccount": "إزالة",
+  "mobile.server.connectors.github.removeAccountTitle": "إزالة @{login}؟",
+  "mobile.server.connectors.github.expiredAccountTitle": "انتهت صلاحية تسجيل دخول @{login}",
+  "mobile.server.connectors.github.removeAccountBody":
+    "يفقد الوكلاء على {host} المستودعات التي يصل إليها @{login} فقط. تبقى حسابات GitHub الأخرى متصلة. ثم يُفتح GitHub، حيث يمكنك إلغاء وصول OpenBot.",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "يزيل هذا كل حسابات GitHub من {host}، ويفقد كل وكيل أدوات GitHub وgh وgit. ثم يُفتح GitHub، حيث يمكنك إلغاء وصول OpenBot.",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "شارك خزنة 1Password مخصصة مع OpenBot على {host} عبر حساب خدمة، ليتمكن الوكلاء على {host} من تسجيل الدخول إلى المواقع في متصفحه.",

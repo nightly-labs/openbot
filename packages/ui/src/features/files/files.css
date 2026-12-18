@@ -1061,7 +1061,6 @@
 .library-grid[data-layout="mosaic"] {
   position: relative;
   flex-shrink: 0;
-  height: var(--library-mosaic-height, auto);
 }
 
 .library-tile {

@@ -55,6 +55,7 @@ export const messages = {
     "OpenBot ไม่สามารถเชื่อมต่อกลุ่มนี้ได้ สาเหตุที่เป็นไปได้: ลิงก์หมดอายุ เซิร์ฟเวอร์ OpenBot มีแชทครบจำนวนสูงสุดแล้ว หรือบัญชี OpenBot อื่นเชื่อมต่อกับกลุ่มนี้อยู่ ใน OpenBot ให้ไปที่ มาร์เก็ตเพลส → แอป → Telegram แล้วเลือก “เพิ่มในกลุ่ม” อีกครั้ง",
   "status.messaging.telegramOrchestratorName": "Telegram Orchestrator",
   "status.messaging.telegramOrchestratorTitle": "ตอบใน Telegram และส่งงานให้ทีม",
+  "status.messaging.whatsappGroupFailed": "ฉันดำเนินการตามคำขอของคุณไม่สำเร็จ",
   "status.messaging.whatsappNoAgent": "ยังไม่มีเอเจนต์ที่ตอบที่นี่ได้ เพิ่ม WhatsApp Orchestrator ใน OpenBot",
   "status.messaging.whatsappApprovalMenu": "ตอบ 1 เพื่ออนุมัติ หรือ 2 เพื่อปฏิเสธ",
   "status.messaging.whatsappStopMenu": "ตอบ stop เพื่อหยุด",

@@ -165,7 +165,11 @@ type TeamApiAgentMethods = Pick<
   | "updateMemory"
   | "deleteMemory"
   | "clearMemories"
+  | "listArchivedMemories"
+  | "archiveMemory"
+  | "restoreMemory"
   | "listRoutines"
+  | "mainChatRoutineIds"
   | "createRoutine"
   | "updateRoutine"
   | "deleteRoutine"
@@ -200,6 +204,7 @@ type TeamApiAgentMethods = Pick<
   | "listWorkspaceDirectory"
   | "sendMessage"
   | "listQueue"
+  | "queuedDeliveryPositions"
   | "listActiveQueues"
   | "acknowledgeFailedTurn"
   | "setMessageReaction"
@@ -238,6 +243,12 @@ type TeamApiAgentMethods = Pick<
 >;
 
 export type TeamApiAgents = TeamApiAgentMethods & {
+  followUps?: Pick<
+    AgentService["followUps"],
+    "status" | "serverStatus" | "list" | "change" | "assistance" | "subscribe" | "reconcile" | "forget"
+  >;
+  readonly meetEnabled?: boolean;
+  readonly meetModelSettings?: AgentService["meetModelSettings"];
   on: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
   off: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
 };
@@ -268,7 +279,10 @@ export type TeamApiMcpSignIns = Pick<
 >;
 
 export interface TeamApiConnectors {
-  github: Pick<GitHubConnectorService, "status" | "pages" | "connect" | "cancel" | "disconnect" | "repositories">;
+  github: Pick<
+    GitHubConnectorService,
+    "status" | "pages" | "connect" | "cancel" | "disconnect" | "disconnectAccount" | "repositories"
+  >;
   messaging: Pick<
     MessagingService,
     | "slackOverview"
@@ -312,7 +326,14 @@ export interface TeamApiConnectors {
 
 export type TeamApiSignInRelay = Pick<
   SignInRelayHost,
-  "startMcp" | "startProvider" | "startProviderAccount" | "startLink" | "status" | "complete" | "cancel"
+  | "startMcp"
+  | "startMcpReturn"
+  | "startProvider"
+  | "startProviderAccount"
+  | "startLink"
+  | "status"
+  | "complete"
+  | "cancel"
 >;
 
 export type TeamApiProviderHostSignIns = Pick<ProviderHostSignIns, "start" | "status" | "cancel">;
@@ -421,6 +442,7 @@ export type TeamApiAgentTasks = Pick<
   AgentService,
   | "listAgents"
   | "listTasks"
+  | "tasksForReader"
   | "listArchivedTasks"
   | "readTask"
   | "readTaskPage"
@@ -428,6 +450,7 @@ export type TeamApiAgentTasks = Pick<
   | "startTask"
   | "sendMessage"
   | "stopTask"
+  | "stopRoutineRun"
   | "closeTask"
   | "reopenTask"
   | "renameTask"

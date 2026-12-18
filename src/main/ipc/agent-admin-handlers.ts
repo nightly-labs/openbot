@@ -74,6 +74,7 @@ import { AGENT_INSTALL_CAPABILITY, AGENT_INSTALL_ROUTES } from "@openbot/contrac
 import {
   AGENT_MEMORY_SOURCE_CAPABILITY,
   AGENT_MEMORY_SOURCE_ROUTES,
+  AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY,
 } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_NEW_CHAT_CAPABILITY, AGENT_NEW_CHAT_ROUTES } from "@openbot/contracts/team-protocol/agent-new-chat-v1";
 import {
@@ -266,7 +267,14 @@ export function agentAdminIpcHandlers({
       }),
       updateAgentMemorySource: scopedHandler(parseUpdateAgentMemorySourceInput, {
         local: (input) => runCauseEffect(hostSettings.updateMemorySource(input)),
-        remote: (input, serverId) => remoteMemorySource(serverId, AGENT_MEMORY_SOURCE_ROUTES.update, input),
+        remote: (input, serverId) => {
+          if (
+            input.bankId !== undefined &&
+            !remoteServers.supportsCapability(serverId, AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY)
+          )
+            throw new Error(sourceText("error.team.agentSettingsUnsupported"));
+          return remoteMemorySource(serverId, AGENT_MEMORY_SOURCE_ROUTES.update, input);
+        },
       }),
       getAgentFastMode: scopedHandler((value) => requireString(value, "agentId"), {
         local: (agentId) => hostSettings.readFastMode(agentId),

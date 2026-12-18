@@ -32,6 +32,7 @@ import {
   AGENT_THREAD_UNREAD_ROUTE,
 } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -49,7 +50,7 @@ import {
   stringField,
   WEBRTC_FRAME_BODY_BUDGET,
 } from "./request-helpers";
-import { agentTaskWire } from "./route-agent-tasks";
+import { agentTasksWireSnapshot, agentTaskWire } from "./route-agent-tasks";
 
 export async function routeAgentThreads(
   context: TeamApiRequestContext,
@@ -94,7 +95,9 @@ export async function routeAgentThreadReads(
   requireAgentLevel(context, agentId, "chat");
   const exclusions = markerExclusionsForCapabilities(capabilities);
   if (url.pathname === AGENT_THREAD_READS_ROUTES.list)
-    return json(200, { reads: tasks.listTaskReads(agentId, member.id, exclusions) });
+    return json(200, {
+      reads: tasks.listTaskReads(agentId, member.id, exclusions, !capabilities.has(ROUTINE_CARDS_CAPABILITY)),
+    });
   const input = {
     agentId,
     taskId: stringField(body, "taskId"),
@@ -121,7 +124,9 @@ export async function routeAgentThreadUnread(
         !hiddenAgentIds.has(agent.id) && agentAccessRank(context.agentLevel(agent.id)) >= agentAccessRank("chat"),
     )
     .flatMap((agent) => {
-      const reads = tasks.listTaskReads(agent.id, member.id, exclusions).filter((read) => read.unreadCount > 0);
+      const reads = tasks
+        .listTaskReads(agent.id, member.id, exclusions, !capabilities.has(ROUTINE_CARDS_CAPABILITY))
+        .filter((read) => read.unreadCount > 0);
       return reads.length > 0 ? [{ agentId: agent.id, reads }] : [];
     })
     .slice(0, AGENT_THREAD_UNREAD_AGENT_LIMIT);
@@ -284,7 +289,8 @@ export async function routeAgentArchivedThreads(
   const before = isDynamicRecord(body.before)
     ? { updatedAt: stringField(body.before, "updatedAt", false, 160), threadId: stringField(body.before, "threadId") }
     : null;
-  return json(200, tasks.listArchivedTasks({ agentId, before }));
+  const page = tasks.listArchivedTasks({ agentId, before });
+  return json(200, agentTasksWireSnapshot(page, capabilities, tasks, context.member.id));
 }
 
 export async function routeAgentThreadPages(

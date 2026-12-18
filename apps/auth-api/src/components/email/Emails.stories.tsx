@@ -4,6 +4,7 @@ import {
   type LicenseEmailInput,
   type RenderedEmail,
   renderLicenseEmail,
+  renderServerReadyEmail,
   renderSignInCodeEmail,
   renderTeamInviteEmail,
   renderWelcomeEmail,
@@ -179,6 +180,18 @@ export const WelcomeMobile: Story = {
   args: { width: 375, email: renderWelcomeEmail({ plan: "starter", serverName: "Design & <Research> Mac mini" }) },
 };
 
+export const ServerReady: Story = {
+  args: { email: renderServerReadyEmail("Cloud server 2") },
+};
+
+export const ServerReadyDark: Story = {
+  args: { scheme: "dark", email: renderServerReadyEmail("Cloud server 2") },
+};
+
+export const ServerReadyNarrow: Story = {
+  args: { width: 320, email: renderServerReadyEmail("Design & Research Studio") },
+};
+
 export const LicenseWelcome: Story = {
   args: { email: renderLicenseEmail(TEAM_LICENSE) },
 };
@@ -220,6 +233,7 @@ export const PlainTextBodies: Story = {
         })}
       />
       <PlainTextPreview email={renderWelcomeEmail({ plan: "standard", serverName: "Studio Mac" })} />
+      <PlainTextPreview email={renderServerReadyEmail("Cloud server 2")} />
       <PlainTextPreview email={renderLicenseEmail(TEAM_LICENSE)} />
       <PlainTextPreview email={renderLicenseEmail(PAYMENT_FAILED)} />
       <PlainTextPreview email={renderLicenseEmail(ENDED_UNPAID)} />

@@ -47,7 +47,7 @@ function handle(message) {
     return;
   }
   if (message.method === "session/new") {
-    write({ id: message.id, result: { sessionId: "session-" + process.env.FAKE_TOKEN } });
+    write({ id: message.id, result: { sessionId: "session-" + process.env.FAKE_TOKEN + "-" + crypto.randomUUID() } });
     return;
   }
   if (message.method === "session/prompt") {

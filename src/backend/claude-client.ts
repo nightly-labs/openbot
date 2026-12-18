@@ -45,7 +45,7 @@ import { classifyFailure } from "@openbot/telemetry";
 import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope, Semaphore } from "effect";
 import { z } from "zod";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
-import { isTurnContextBlock } from "./agent/developer-instructions";
+import { BASH_STEER_NOTE, isTurnContextBlock } from "./agent/developer-instructions";
 import { fileChangeTarget } from "./agent/file-change-targets";
 import { USER_LANGUAGE_LINE } from "./agent/openbot-personality";
 import {
@@ -95,6 +95,7 @@ import {
   CLAUDE_CONTEXT_COMPACTION,
   MissingClaudeSessionError,
   ProviderModelLimitedError,
+  ProviderStoppedError,
   ProviderTurnActiveError,
   RequestTimeoutError,
   reportsMissingClaudeSession,
@@ -426,7 +427,14 @@ interface ActiveTurn {
   thinkingSnapshots: Set<string>;
   assistantMessages: Map<string, string>;
   requestUsage: Map<string, { model: string; usage: unknown }>;
-  toolCalls: Map<string, { name: string; input: Record<string, string> }>;
+  toolCalls: Map<
+    string,
+    {
+      name: string;
+      input: Record<string, string>;
+      bash?: "moveOnStart" | "foreground" | "background";
+    }
+  >;
   usageLimit: { resetsAt: number | null; text: string | null } | null;
   ranTools: boolean;
   authenticationFailed: boolean;
@@ -724,6 +732,7 @@ interface ClaudeStreamMessage {
   rate_limit_info?: unknown;
   tasks?: unknown;
   task_id?: unknown;
+  is_backgrounded?: boolean;
   tool_use_id?: unknown;
   summary?: unknown;
   output_file?: unknown;
@@ -2475,6 +2484,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const text = readInputText(params);
     const images = runtime.config.profileGeneration ? yield* readInputImages(params) : [];
     if (runtime.activeTurn) return yield* providerFailure(this.#turnActiveError(runtime.activeTurn));
+    if (this.#threads.get(threadId) !== runtime)
+      return yield* providerFailure(
+        new ProviderStoppedError("Claude", sourceText("error.provider.stoppedBeforeStart", { provider: "Claude" })),
+      );
     const turn = this.#beginTurn(runtime, turnId, false);
     const context = this.#turnContext.take(threadId, params, text.startsWith("/"));
     takePrompt(runtime, turnId);
@@ -2836,7 +2849,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       thinkingSnapshots: new Set<string>(),
       assistantMessages: new Map<string, string>(),
       requestUsage: new Map(),
-      toolCalls: new Map<string, { name: string; input: Record<string, string> }>(),
+      toolCalls: new Map(),
       usageLimit: null,
       ranTools: false,
       authenticationFailed: false,
@@ -2949,17 +2962,30 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     );
     const waitsForRunningTools = isRecord(params) && params.waitsForRunningTools === true;
     const movingTurn = yield* expectedTurn;
-    if (!waitsForRunningTools && movingTurn.personRequests === 0)
-      yield* this.#backgroundForegroundSubagents(runtime, movingTurn);
+    const tasks =
+      !waitsForRunningTools && movingTurn.personRequests === 0 && runtime.query.backgroundTasks
+        ? this.#tasksToBackground(runtime, movingTurn)
+        : null;
+    if (tasks) yield* this.#backgroundTasks(runtime, tasks.toolUseIds);
     const turn = yield* expectedTurn;
     const clientId = getString(params, "clientUserMessageId");
     const messageId = promptUuid(runtime, clientId);
     takePrompt(runtime, messageId);
     turn.messageIds.add(messageId);
     if (clientId) runtime.unreadSteers.set(messageId, { deliveryId: clientId, turnId: turn.id });
+    const text = readInputText(params);
     const steer: SDKUserMessage = {
       type: "user",
-      message: { role: "user", content: readInputText(params) },
+      message: {
+        role: "user",
+        content:
+          tasks?.bash && !text.startsWith("/")
+            ? [
+                { type: "text", text: BASH_STEER_NOTE },
+                { type: "text", text },
+              ]
+            : text,
+      },
       parent_tool_use_id: null,
       uuid: messageId,
       session_id: threadId,
@@ -2970,28 +2996,40 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     return { turnId: turn.id };
   });
 
-  readonly #backgroundForegroundSubagents = Effect.fn("ClaudeAgentClient.backgroundForegroundSubagents")(function* (
+  #tasksToBackground(runtime: ThreadRuntime, turn: ActiveTurn) {
+    const toolUseIds: string[] = [];
+    let bash = false;
+    for (const [toolUseId, call] of turn.toolCalls) {
+      if (call.name === "Bash") {
+        bash = true;
+        if (call.bash === "foreground") toolUseIds.push(toolUseId);
+        else call.bash ??= "moveOnStart";
+        continue;
+      }
+      const subagent = subagentFor(runtime.subagents, toolUseId);
+      if (subagent?.status === "running" && subagent.background !== true) toolUseIds.push(toolUseId);
+    }
+    return { toolUseIds, bash };
+  }
+
+  readonly #backgroundTasks = Effect.fn("ClaudeAgentClient.backgroundTasks")(function* (
     this: ClaudeAgentClient,
     runtime: ThreadRuntime,
-    turn: ActiveTurn,
+    toolUseIds: string[],
   ) {
     const query = runtime.query;
-    const toolUseIds = [...turn.toolCalls.keys()].filter((toolUseId) => {
-      const subagent = subagentFor(runtime.subagents, toolUseId);
-      return subagent?.status === "running" && subagent.background !== true;
-    });
     if (toolUseIds.length === 0 || !query.backgroundTasks) return;
     const moves = yield* Effect.promise(() =>
       Promise.allSettled(toolUseIds.map((toolUseId) => query.backgroundTasks?.(toolUseId))),
     ).pipe(Effect.timeoutOption(CLAUDE_STEER_BACKGROUND_WAIT_MS));
     if (Option.isNone(moves)) {
-      queryLogger.warn("Claude did not move its subagents to the background in time for a steer.", {
+      queryLogger.warn("Claude did not move its tasks to the background in time for a steer.", {
         threadId: runtime.id,
       });
       return;
     }
     if (moves.value.some((move) => move.status === "rejected" || move.value === false))
-      queryLogger.warn("Claude could not move a subagent to the background for a steer.", { threadId: runtime.id });
+      queryLogger.warn("Claude could not move a task to the background for a steer.", { threadId: runtime.id });
   });
 
   #pushSteer(runtime: ThreadRuntime, steer: SDKUserMessage, now: boolean): void {
@@ -3252,6 +3290,17 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (message.type === "system" && message.subtype?.startsWith("task_") && isString(message.task_id)) {
       const turn = runtime.activeTurn;
       if (message.subtype === "task_started") {
+        if (turn && isString(message.tool_use_id)) {
+          const call = turn.toolCalls.get(message.tool_use_id);
+          if (call?.name === "Bash") {
+            const moveOnStart = call.bash === "moveOnStart";
+            call.bash = message.is_backgrounded ? "background" : "foreground";
+            if (moveOnStart && call.bash === "foreground" && !turn.stopRequested && turn.personRequests === 0)
+              yield* Effect.forkIn(this.#backgroundTasks(runtime, [message.tool_use_id]), this.#scope, {
+                startImmediately: true,
+              });
+          }
+        }
         const origin = startedTaskOrigin(runtime.taskTurns, message, turn);
         if (origin !== undefined) runtime.taskTurns.set(message.task_id, origin);
       } else if (message.subtype === "task_notification") {
@@ -4757,23 +4806,46 @@ function claudeRateLimits(value: unknown, model: string | null): AccountRateLimi
     return { rateLimits: null, rateLimitsByLimitId: null };
   }
   const rateLimits = value.rate_limits;
+  const modelScoped = rateLimits.model_scoped;
+  rememberClaudeModelScopedNames(modelScoped);
   const primary = claudeUsageWindow(rateLimits.five_hour, 300);
   const secondary = claudeBlockingWindow([
     ...claudeWeeklyKeys(model).map((key) => claudeUsageWindow(rateLimits[key], CLAUDE_WEEK_MINS)),
-    ...claudeModelScopedWindows(rateLimits.model_scoped, model),
+    ...claudeModelScopedWindows(modelScoped, model),
   ]);
   if (!primary && !secondary) return { rateLimits: null, rateLimitsByLimitId: null };
   return {
     rateLimits: { limitId: "claude", primary, secondary },
     rateLimitsByLimitId: null,
+    ...(modelScoped === undefined && claudeHasOwnWeeklyLimit(model) ? { modelWindowUnknown: true } : {}),
   };
 }
 
 const CLAUDE_WEEK_MINS = 10_080;
 
+const CLAUDE_BUCKET_FILLER_WORDS = new Set(["only", "model", "models"]);
+
+const claudeModelScopedNames = new Set<string>();
+
 function claudeWeeklyKeys(model: string | null): string[] {
   const name = model?.toLowerCase() ?? "";
   return name.includes("sonnet") ? ["seven_day_sonnet", "seven_day"] : ["seven_day"];
+}
+
+function rememberClaudeModelScopedNames(value: unknown): void {
+  if (!Array.isArray(value)) return;
+  for (const bucket of value)
+    if (isDynamicRecord(bucket) && isString(bucket.display_name)) claudeModelScopedNames.add(bucket.display_name);
+}
+
+export function claudeHasOwnWeeklyLimit(model: string | null): boolean {
+  const modelWords = claudeNameWords(model ?? "");
+  return [...claudeModelScopedNames].some((name) => claudeBucketCoversModel(name, modelWords));
+}
+
+function claudeBucketCoversModel(displayName: string, modelWords: readonly string[]): boolean {
+  const bucketWords = claudeNameWords(displayName).filter((word) => !CLAUDE_BUCKET_FILLER_WORDS.has(word));
+  return bucketWords.some((word) => !/^\d+$/.test(word)) && bucketWords.every((word) => modelWords.includes(word));
 }
 
 function claudeModelScopedWindows(value: unknown, model: string | null): ClaudeUsageWindow[] {
@@ -4781,8 +4853,7 @@ function claudeModelScopedWindows(value: unknown, model: string | null): ClaudeU
   if (!Array.isArray(value) || modelWords.length === 0) return [];
   return value.flatMap((bucket) => {
     if (!isDynamicRecord(bucket) || !isString(bucket.display_name)) return [];
-    const bucketWords = claudeNameWords(bucket.display_name);
-    if (bucketWords.length === 0 || !bucketWords.every((word) => modelWords.includes(word))) return [];
+    if (!claudeBucketCoversModel(bucket.display_name, modelWords)) return [];
     const window = claudeUsageWindow(bucket, CLAUDE_WEEK_MINS);
     return window ? [window] : [];
   });

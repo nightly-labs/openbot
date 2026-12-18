@@ -1,6 +1,9 @@
 import { defineMessages } from "../../../message";
 
 export const messages = defineMessages("mobile.channel", {
+  "mobile.channel.parallel.label": "Agents at once",
+  "mobile.channel.parallel.hint": "How many members can work at the same time.",
+  "mobile.channel.parallel.default": "{count} (default)",
   "mobile.channel.retry.when": "No reply from an agent",
   "mobile.channel.retry.wait": "Wait for me",
   "mobile.channel.retry.backup": "Retry up to 3 times, then use a backup model",

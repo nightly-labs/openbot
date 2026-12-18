@@ -6,9 +6,13 @@ import type { ConversationProps } from "./conversation-types";
 import { agentSkillsMode } from "./installed-skills-source";
 
 export function createChangeMarkerActions(
-  props: Pick<ConversationProps, "server" | "runtime">,
+  props: Pick<ConversationProps, "server" | "runtime" | "threads" | "availableRoutineIds">,
   channel: boolean,
-  open: { skill: (skill: { skillId: string }) => void; instructions: (agentId: string) => void },
+  open: {
+    skill: (skill: { skillId: string }) => void;
+    instructions: (agentId: string) => void;
+    routine: (routine: { routineId: string; name: string }) => void;
+  },
 ): ChangeMarkerActions {
   const localInstructions = agentInstructionsCalls();
   const webInstructionsApi = createMemo(() => props.runtime?.agentInstructions);
@@ -24,6 +28,11 @@ export function createChangeMarkerActions(
     return serverId === undefined ? undefined : agentInstructionsCalls(serverId, webInstructionsApi());
   });
   return {
+    hasRoutine: (marker) => "routineId" in marker && props.availableRoutineIds?.includes(marker.routineId) === true,
+    onOpenRoutine: channel ? undefined : open.routine,
+    get routineCard() {
+      return channel ? undefined : props.threads?.routineCard;
+    },
     get onOpenSkill() {
       return agentSkillsMode(props.server, props.runtime) === "hidden" ? undefined : open.skill;
     },

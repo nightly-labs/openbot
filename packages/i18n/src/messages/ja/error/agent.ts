@@ -2,6 +2,10 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange":
+    "プロアクティブの設定を変更できませんでした。アクセス権を確認してもう一度お試しください。",
+  "error.agent.followUpsStale": "別の端末でプロアクティブが変更されました。再読み込みしてください。",
+  "error.agent.followUpsRead": "プロアクティブを読み込めませんでした。",
   "error.agent.historyUnavailable":
     "このリクエストでは履歴を利用できません。最近の履歴をもう一度読み取るか、チャンネルの作業には channel_history を使用してください。",
   "error.agent.historyArgumentsInvalid":

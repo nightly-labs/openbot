@@ -846,6 +846,17 @@ export const messages = {
   "mobile.server.connectors.github.disconnectTitle": "要断开 GitHub 吗？",
   "mobile.server.connectors.github.disconnectBody":
     "这会从 {host} 移除 @{login} 的登录信息，所有助手都会失去 GitHub 工具、gh 和 git。随后会打开 GitHub，你可以在那里撤销 OpenBot 的授权。",
+  "mobile.server.connectors.github.accountsTitle": "账号",
+  "mobile.server.connectors.github.accountsFooter": "智能体使用能访问对应仓库的账号。第一个账号是默认账号。",
+  "mobile.server.connectors.github.addAccount": "添加账号",
+  "mobile.server.connectors.github.addAccountFooter": "请先用要添加的账号登录 GitHub，然后输入代码。",
+  "mobile.server.connectors.github.removeAccount": "移除",
+  "mobile.server.connectors.github.removeAccountTitle": "移除 @{login}？",
+  "mobile.server.connectors.github.expiredAccountTitle": "@{login} 的登录已过期",
+  "mobile.server.connectors.github.removeAccountBody":
+    "{host} 上的智能体将无法使用只有 @{login} 能访问的仓库。其他 GitHub 账号保持连接。随后会打开 GitHub，你可以在那里撤销 OpenBot 的授权。",
+  "mobile.server.connectors.github.disconnectAllBody":
+    "这会从 {host} 移除所有 GitHub 账号，所有智能体都将失去 GitHub 工具、gh 和 git。随后会打开 GitHub，你可以在那里撤销 OpenBot 的授权。",
   "mobile.server.connectors.onePassword.title": "1Password",
   "mobile.server.connectors.onePassword.description":
     "通过服务账户，把一个专用的 1Password 保险库共享给 {host} 上的 OpenBot，这样 {host} 上的助手就能在其浏览器中登录网站。",

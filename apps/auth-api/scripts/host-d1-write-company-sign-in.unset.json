@@ -63,7 +63,7 @@
     "main primary batch: UPDATE company_sign_in_codes SET redeemed_at = ?, session_id = ? WHERE code_hash = ? AND client_challenge = ? AND redeemed_at IS NULL AND expires_at > ?",
     "main primary batch: INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at) SELECT ?, user_id, ?, ?, ?, ? FROM company_sign_in_codes WHERE code_hash = ? AND session_id = ?",
     "main primary batch: INSERT OR IGNORE INTO session_token_directory(token_hash, user_id, kind, session_id, created_at) SELECT token_hash, user_id, 'auth', id, created_at FROM auth_sessions WHERE token_hash = ?",
-    "main primary: SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color FROM auth_sessions JOIN users ON users.id = auth_sessions.user_id WHERE auth_sessions.id = ?"
+    "main primary: SELECT users.id, users.email, users.name, users.avatar_url, users.analytics_enabled, users.chat_color, users.follow_up_preferences FROM auth_sessions JOIN users ON users.id = auth_sessions.user_id WHERE auth_sessions.id = ?"
   ],
   "SCIM create": [
     "main primary: SELECT domain FROM company_sign_in_domains WHERE host_id = ? ORDER BY domain",

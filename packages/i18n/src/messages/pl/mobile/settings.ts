@@ -115,6 +115,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "Język, w którym mówisz, w rozmowie głosowej i podczas dyktowania. W trybie Automatyczny usługa mowy sama rozpoznaje język.",
   "mobile.settings.dictation.automatic": "Automatyczny",
+  "mobile.settings.dictation.otherEngineInUse":
+    "Do rozpoznawania mowy używany jest model {model}. Nie używa on języka dyktowania. Aby dyktować w tym języku, użyj rozpoznawania telefonu.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Użyj rozpoznawania telefonu",
   "mobile.settings.appearance.title": "Wygląd",
   "mobile.settings.appearance.footer": "Systemowy wygląd jest zgodny z ustawieniem urządzenia.",
   "mobile.settings.appearance.saveFailed": "Nie udało się zapisać wyglądu. Spróbuj ponownie.",
@@ -202,6 +205,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "Pokazuj myślenie agenta",
   "mobile.settings.appearance.showSubagents": "Pokazuj subagentów",
   "mobile.settings.appearance.showMemoryChanges": "Pokazuj zapisane wspomnienia",
+  "mobile.settings.appearance.showAcpNotes": "Pokazuj notatki agentów ACP",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Pokazuje jako wiadomości czatu notatki, które Gemini, Grok i inni agenci ACP piszą między krokami. Niektóre notatki zawierają myślenie agenta.",
   "mobile.settings.appearance.fullVisuals": "Pokazuj pełne podglądy wizualne",
   "mobile.settings.appearance.fullVisualsFooter":
     "Wizualizacja od agenta ma w czacie pełną wysokość. Gdy to jest wyłączone, wysoka wizualizacja jest przycięta. Dotknij jej, aby zobaczyć całość.",

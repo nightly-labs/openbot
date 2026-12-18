@@ -32,43 +32,18 @@ import {
 import { decodeRecordResponse, getRecord, getString } from "../src/backend/protocol";
 import { GitHubMcpProxy } from "../src/main/github-mcp-proxy";
 import { GITHUB_PAGE_TOOL } from "../src/main/github-mcp-results";
+import { CODE_MODE_MODEL, MODEL_CATALOG, SEARCH_MODEL } from "./provider-fakes/codex-code-mode-model";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-code-mode-mcp-e2e");
 const NL = String.fromCharCode(10);
 const DEADLINE_MS = 60_000;
-const MODEL = "code-mode-model";
-const SEARCH_MODEL = "tool-search-model";
+const MODEL = CODE_MODE_MODEL.slug;
 const TOOL = "list_calendars";
 const RESULT = "calendar_fixture_result";
 const STRUCTURED = "calendar_fixture_structured";
 const GITHUB_READ = "list_issues";
 const GITHUB_END = "last_issue_from_github";
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
-
-const CODE_MODE_MODEL = {
-  slug: MODEL,
-  display_name: "Code mode model",
-  description: "Local E2E model",
-  default_reasoning_level: "low",
-  supported_reasoning_levels: [{ effort: "low", description: "Local E2E model" }],
-  shell_type: "unified_exec",
-  visibility: "list",
-  supported_in_api: true,
-  priority: 0,
-  support_verbosity: false,
-  truncation_policy: { mode: "tokens", limit: 10000 },
-  context_window: 272000,
-  experimental_supported_tools: [],
-  input_modalities: ["text", "image"],
-  supports_search_tool: true,
-  use_responses_lite: true,
-  tool_mode: "code_mode_only",
-  model_messages: { instructions_template: "Use the available tools." },
-};
-const { tool_mode: _toolMode, use_responses_lite: _lite, ...searchModel } = CODE_MODE_MODEL;
-const MODEL_CATALOG = {
-  models: [CODE_MODE_MODEL, { ...searchModel, slug: SEARCH_MODEL, display_name: "Tool search model" }],
-};
 
 interface ModelTool {
   type?: string;
@@ -461,7 +436,7 @@ const github = new GitHubMcpProxy({
   upstreamUrl: `${httpOrigin}/github`,
   secret: () => "local-page-test",
   userToken: () => Effect.succeed("local-user"),
-  botToken: () => null,
+  repositoryToken: () => null,
   canRead: () => Effect.succeed(true),
   refused: () => Effect.void,
 });

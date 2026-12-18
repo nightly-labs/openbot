@@ -273,6 +273,18 @@ export const messages = {
   "chat.marker.run.cancelled": "Cancelou a rotina",
   "chat.marker.runGroup.count": { one: "{count} execução", other: "{count} execuções" },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": {
+    one: "{count} atualização anterior",
+    other: "{count} atualizações anteriores",
+  },
+  "chat.marker.activityGroup.show": {
+    one: "Mostrar {count} atualização anterior",
+    other: "Mostrar {count} atualizações anteriores",
+  },
+  "chat.marker.activityGroup.hide": {
+    one: "Ocultar {count} atualização anterior",
+    other: "Ocultar {count} atualizações anteriores",
+  },
   "chat.marker.runGroup.show": {
     one: "Mostrar {count} execução de {name}",
     other: "Mostrar {count} execuções de {name}",

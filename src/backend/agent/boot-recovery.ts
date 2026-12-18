@@ -16,7 +16,9 @@ import { FIRST_RETENTION_PRUNE_CURSOR, type RetentionPruneCursor } from "../data
 import { causeHelpers, reportOriginalFailure } from "../effect-boundary";
 import { LineTooLongError } from "../jsonl";
 import type { DeliveryContext, MailboxStore } from "../mailbox-store";
+import type { ProviderSession } from "../openbot-database";
 import { providerSync } from "../provider-client-effects";
+import type { ReadProviderHistory } from "../provider-history";
 import {
   compactImportedProviderHistory,
   importProviderHistory,
@@ -58,6 +60,7 @@ export interface BootRecoveryHooks {
   executionThreads?(): Array<{ id: string; threadId: string; channelId?: string }>;
   taskThreads?(): Array<{ id: string; threadId: string }>;
   deliveryThreadId?(deliveryId: string): string | null;
+  recoverRoutineReport(deliveryId: string): Effect.Effect<void>;
   deliverySettled?(deliveryId: string, terminal: "completed" | "failed" | "interrupted"): void;
   taskOpen(taskId: string): boolean;
   quietRoutineDelivery(deliveryId: string): boolean;
@@ -294,12 +297,12 @@ export class BootRecovery {
       reason: "OpenBot restarted before this delivery reached a confirmed terminal state.",
     };
     const recovered = yield* Effect.gen({ self: this }, function* () {
-      const { agent, client, session } = yield* recoveryStep(() => {
+      const { agent, client, session, threadId } = yield* recoveryStep(() => {
         const agent = this.#store.list().find((candidate) => candidate.id === delivery.recipientAgentId);
         const client = agent ? this.#providers.clientForAgent(agent) : null;
         const threadId = this.#hooks.deliveryThreadId?.(delivery.id) ?? agent?.threadId;
         const session = agent && threadId ? this.#store.database.activeProviderSession(threadId, agent.provider) : null;
-        return { agent, client, session };
+        return { agent, client, session, threadId };
       });
       if (agent && session && client) {
         const historyKey = `${session.provider}:${session.externalSessionId}`;
@@ -315,7 +318,9 @@ export class BootRecovery {
             },
             (fragment) =>
               providerSync(() => {
+                const turnId = fragment.rootTurnId ?? fragment.turnId;
                 const matches =
+                  turnId === delivery.turnId ||
                   fragment.turnId === delivery.turnId ||
                   fragment.items.some(
                     (item) =>
@@ -323,12 +328,8 @@ export class BootRecovery {
                       !!item.clientId &&
                       (item.clientId === delivery.id || batchIds?.has(item.clientId) === true),
                   );
-                if (matches) {
-                  recovered =
-                    fragment.status === undefined
-                      ? { turnId: fragment.turnId }
-                      : { turnId: fragment.turnId, status: fragment.status };
-                }
+                if (matches)
+                  recovered = fragment.status === undefined ? { turnId } : { turnId, status: fragment.status };
                 return !matches;
               }),
           )
@@ -345,6 +346,13 @@ export class BootRecovery {
           yield* this.#mailbox.markRunning(delivery.id, turn.id).pipe(toBootRecoveryFailed);
         }
         if (turn?.status === "completed") {
+          if (threadId && delivery.sender.kind === "routine" && this.#hooks.isRoutineThread(threadId)) {
+            yield* this.#importSession(agent.id, session, client.readHistory.bind(client), agent.workspacePath).pipe(
+              Effect.catch((failure) =>
+                Effect.sync(() => this.#hooks.emitError("provider_history_backfill_pending", failure.cause, agent.id)),
+              ),
+            );
+          }
           return { terminal: "completed" as const, reason: null };
         } else if (turn?.status === "failed") {
           return { terminal: "failed" as const, reason: "The recovered Codex turn failed." };
@@ -357,7 +365,9 @@ export class BootRecovery {
       const threadId = this.#hooks.deliveryThreadId?.(delivery.id) ?? agent?.threadId;
       if (!agent || !threadId) return null;
       const recoveryTurnId =
-        delivery.turnId ?? this.#store.database.readConversationRuntime(agent.id, threadId).activeTurnId;
+        delivery.turnId ??
+        this.#mailbox.getDelivery(delivery.id)?.delivery.turnId ??
+        this.#store.database.readConversationRuntime(agent.id, threadId).activeTurnId;
       const streaming = this.#store.database
         .readConversationRecoveryMessages(agent.id, threadId, recoveryTurnId)
         .filter((message) => message.turnId === recoveryTurnId && message.status === "streaming");
@@ -525,6 +535,10 @@ export class BootRecovery {
         this.#conversation.setSnapshot(agent.id, snapshot);
         this.#conversation.publishConversation(snapshot);
       }
+    });
+    if (terminal === "completed" && delivery.sender.kind === "routine")
+      yield* this.#hooks.recoverRoutineReport(delivery.id);
+    yield* recoveryStep(() => {
       this.#mailboxSync.emitQueue(delivery.recipientAgentId);
       if (!continuation)
         for (const id of deliveryIds) if (!requeued.has(id)) this.#hooks.deliverySettled?.(id, terminal);
@@ -610,39 +624,19 @@ export class BootRecovery {
               ? yield* this.#threads.threadParams(agent, client, session.externalSessionId).pipe(toBootRecoveryFailed)
               : { threadId: session.externalSessionId };
           if (!client.readHistory) return;
-          yield* importProviderHistory({
-            database: this.#store.database,
-            readHistory: client.readHistory.bind(client),
-            sessionId: session.id,
-            provider: session.provider,
-            externalSessionId: session.externalSessionId,
-            agentId: agent.id,
-            publicThreadId,
-            cwd: typeof params.cwd === "string" ? params.cwd : agent.workspacePath,
-            retired: session.state === "inactive",
-            findDelivery: (deliveryId) => this.#mailbox.deliveryForProviderMessage(agent.id, deliveryId),
-            findMessageDelivery: (messageId) => this.#mailbox.deliveryForMessage(messageId, agent.id),
-            redactModelText: (text) => this.#hooks.redactModelText(text),
-            quietRoutineDelivery: (deliveryId) => this.#hooks.quietRoutineDelivery(deliveryId),
-            quietTeammateThread:
-              !this.#conversation.isExecutionThread(publicThreadId) || this.#hooks.isRoutineThread(publicThreadId),
-            continuesQuietRun: (delivery) => {
-              const requestId = answeredRequestId(delivery);
-              const run = requestId ? this.#mailbox.routineDeliveryOfRequest(agent.id, requestId) : null;
-              return run !== null && this.#hooks.quietRunDelivery(run.delivery.id);
-            },
-            requestAnswered: (deliveryId) =>
-              this.#mailbox.hasOwnReplyFrom(deliveryId) || this.#mailbox.hasSentResultFor(deliveryId),
-            requestReplied: (deliveryId) => this.#mailbox.hasOwnReplyFrom(deliveryId),
-            followsUpOwnAnswer: (delivery) => this.#mailbox.followsUpOwnAnswer(delivery),
-          }).pipe(toBootRecoveryFailed);
-          yield* recoveryStep(() => this.#refreshBackfilledConversation(agent.id, publicThreadId));
+          yield* this.#importSession(
+            agent.id,
+            session,
+            client.readHistory.bind(client),
+            typeof params.cwd === "string" ? params.cwd : agent.workspacePath,
+          );
+          yield* recoveryStep(() => this.refreshBackfilledConversation(agent.id, publicThreadId));
         }).pipe(
           Effect.catch((failure) =>
             Effect.sync(() => {
               if (session.state === "inactive" || unreadableHistory(failure)) this.#unreadableHistory.add(historyKey);
               try {
-                this.#refreshBackfilledConversation(agent.id, publicThreadId);
+                this.refreshBackfilledConversation(agent.id, publicThreadId);
               } catch (refreshFailure) {
                 this.#hooks.emitError("provider_history_backfill_pending", refreshFailure, agent.id);
               }
@@ -793,13 +787,48 @@ export class BootRecovery {
     );
   });
 
-  #refreshBackfilledConversation(agentId: string, threadId: string): void {
+  #importSession(agentId: string, session: ProviderSession, readHistory: ReadProviderHistory, cwd: string) {
+    const publicThreadId = session.threadId;
+    return importProviderHistory({
+      database: this.#store.database,
+      readHistory,
+      sessionId: session.id,
+      provider: session.provider,
+      externalSessionId: session.externalSessionId,
+      agentId: agentId,
+      publicThreadId,
+      cwd,
+      retired: session.state === "inactive",
+      findDelivery: (deliveryId) => this.#mailbox.deliveryForProviderMessage(agentId, deliveryId),
+      findMessageDelivery: (messageId) => this.#mailbox.deliveryForMessage(messageId, agentId),
+      redactModelText: (text) => this.#hooks.redactModelText(text),
+      quietRoutineDelivery: (deliveryId) => this.#hooks.quietRoutineDelivery(deliveryId),
+      quietTeammateThread:
+        !this.#conversation.isExecutionThread(publicThreadId) || this.#hooks.isRoutineThread(publicThreadId),
+      continuesQuietRun: (delivery) => {
+        const requestId = answeredRequestId(delivery);
+        const run = requestId ? this.#mailbox.routineDeliveryOfRequest(agentId, requestId) : null;
+        return run !== null && this.#hooks.quietRunDelivery(run.delivery.id);
+      },
+      requestAnswered: (deliveryId) =>
+        this.#mailbox.hasOwnReplyFrom(deliveryId) || this.#mailbox.hasSentResultFor(deliveryId),
+      requestReplied: (deliveryId) => this.#mailbox.hasOwnReplyFrom(deliveryId),
+      followsUpOwnAnswer: (delivery) => this.#mailbox.followsUpOwnAnswer(delivery),
+    }).pipe(toBootRecoveryFailed);
+  }
+
+  refreshBackfilledConversation(agentId: string, threadId: string): void {
     const persisted = this.#store.database.readLatestConversation(agentId, threadId);
-    const live = this.#conversation.loadedSnapshot(agentId);
-    const next = live?.activeTurnId ? mergeConversationSnapshots(persisted, live) : persisted;
+    const loaded = () =>
+      this.#conversation.isExecutionThread(threadId)
+        ? this.#conversation.loadedExecutionSnapshot(threadId)
+        : this.#conversation.loadedSnapshot(agentId);
+    const live = loaded();
+    const next =
+      live?.activeTurnId && live.threadId === threadId ? mergeConversationSnapshots(persisted, live) : persisted;
     const previousSignature = live ? conversationContentSignature(live) : null;
     this.#conversation.setSnapshot(agentId, next);
-    const published = this.#conversation.loadedSnapshot(agentId) ?? next;
+    const published = loaded() ?? next;
     const signature = conversationContentSignature(published);
     if (!live || signature !== previousSignature) this.#conversation.publishConversation(published, signature);
   }

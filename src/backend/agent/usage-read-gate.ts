@@ -7,12 +7,22 @@ const USAGE_RETRY_MAX_MS = 60 * 60_000;
 export class UsageReadGate {
   #nextReadAt = 0;
   #readAt = 0;
+  #observedAt = 0;
   #failures = 0;
   #generation = 0;
   readonly #lock = Semaphore.makeUnsafe(1);
 
   get readAt(): number {
     return this.#readAt;
+  }
+
+  recordReading(): void {
+    this.#observedAt = Date.now();
+  }
+
+  hasRecentReading(): boolean {
+    const age = Date.now() - this.#observedAt;
+    return this.#observedAt > 0 && age >= 0 && age <= 10 * 60_000;
   }
 
   run<A, E, R>(options: {
@@ -69,6 +79,7 @@ export class UsageReadGate {
     this.#generation += 1;
     this.#failures = 0;
     this.#readAt = 0;
+    this.#observedAt = 0;
     this.#nextReadAt = 0;
   }
 }

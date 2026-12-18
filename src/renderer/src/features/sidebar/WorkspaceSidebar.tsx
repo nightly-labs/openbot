@@ -1,4 +1,4 @@
-import { type ChatWindowTarget, sidebarFolderAncestors, sidebarFolderParents } from "@openbot/contracts/ipc";
+import type { ChatWindowTarget } from "@openbot/contracts/ipc";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
 import { CONVERSATION_UNREAD_FROM_CAPABILITY } from "@openbot/contracts/team-protocol/conversation-unread-from-v1";
 import { AGENT_HIDDEN_CAPABILITY } from "@openbot/contracts/team-protocol/current";
@@ -9,7 +9,7 @@ import { SidebarChromeExtensionCard } from "@openbot/ui/features/sidebar/Sidebar
 import { SidebarCommunityCard } from "@openbot/ui/features/sidebar/SidebarCommunityCard";
 import { SidebarMobileAppCard } from "@openbot/ui/features/sidebar/SidebarMobileAppCard";
 import { type SidebarPromoCard, SidebarPromoDeck } from "@openbot/ui/features/sidebar/SidebarPromoDeck";
-import { sidebarAgentOrder, sidebarSectionResolver } from "@openbot/ui/features/sidebar/sidebar-agent-order";
+import { sidebarAgentJumpOrder, sidebarAgentOrder } from "@openbot/ui/features/sidebar/sidebar-agent-order";
 import { sidebarChannelWaits } from "@openbot/ui/features/sidebar/sidebar-agent-states";
 import { teamMemberName } from "@openbot/ui/features/team/TeamPersonAvatar";
 import { WrappedPromoCard } from "@openbot/ui/features/wrapped/WrappedEntry";
@@ -50,7 +50,7 @@ import { useSettings } from "../settings/settings-context";
 import { usePresence } from "../team/team-context";
 import { SidebarUpdateIsland } from "../updates/SidebarUpdateIsland";
 import { useWindowPage } from "../window/window-page-context";
-import { createNumberedShortcuts } from "../window/workspace-shortcuts";
+import { createNeighborAgentShortcuts, createNumberedShortcuts } from "../window/workspace-shortcuts";
 import { useWrapped } from "../wrapped/wrapped-context";
 import { createCommunityCardVisibility } from "./community-card";
 import { DevWorktreeLabel } from "./DevWorktreeLabel";
@@ -273,25 +273,24 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
             sidebarAgentStates()[agentId],
           )?.id,
     );
-  const agentJumpOrder = () => {
-    const layout = sidebarLayout();
-    const collapsed = new Set(collapsedSidebarSectionIds());
-    const parents = sidebarFolderParents(layout);
-    const sectionOf = sidebarSectionResolver(layout);
-    const pinned = new Set(pinnedSidebarItems().flatMap((item) => (item.kind === "agent" ? [item.id] : [])));
-    const folderClosed = (sectionId: string) =>
-      layout.sections.length > 0 &&
-      [sectionId, ...sidebarFolderAncestors(parents, sectionId)].some((id) => collapsed.has(id));
-    return orderedAgents().flatMap((agent) =>
-      pinned.has(agent.id) || !folderClosed(sectionOf(agent.id)) ? [agent.id] : [],
-    );
-  };
+  const agentJumpOrder = () =>
+    sidebarAgentJumpOrder(orderedAgents(), {
+      layout: sidebarLayout(),
+      pinnedItems: pinnedSidebarItems(),
+      collapsedSectionIds: collapsedSidebarSectionIds(),
+    });
   createNumberedShortcuts("switchAgent", (index) => {
     if (platform.landingPreview || !platform.appInfo()) return false;
     const agentId = agentJumpOrder()[index];
     if (!agentId) return false;
     openAgent(agentId);
     return true;
+  });
+  createNeighborAgentShortcuts({
+    order: agentJumpOrder,
+    activeId: activeAgentId,
+    open: openAgent,
+    enabled: () => !platform.landingPreview && Boolean(platform.appInfo()),
   });
   const sideThreads = createMemo(() =>
     platform.secondaryWindow
