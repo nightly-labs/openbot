@@ -210,7 +210,7 @@
     var(--word-pad-bottom, var(--openbot-space-6)) var(--word-pad-left, var(--openbot-space-6));
   color: var(--openbot-paper-text);
   color-scheme: light;
-  font-family: "Calibri", "Segoe UI", var(--openbot-font-sans);
+  font-family: var(--openbot-font-sans);
   font-size: var(--openbot-text-md);
   line-height: 1.55;
   overflow-wrap: break-word;
@@ -496,7 +496,68 @@
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  background: var(--openbot-bg-canvas);
+  background: var(--openbot-email-canvas);
+  color-scheme: light;
+}
+
+.spreadsheet-formula-bar {
+  display: flex;
+  height: 32px;
+  flex: 0 0 auto;
+  align-items: center;
+  border-bottom: 1px solid var(--openbot-spreadsheet-border);
+  background: var(--openbot-email-canvas);
+  color: var(--openbot-paper-text);
+}
+
+.spreadsheet-name-box {
+  display: inline-flex;
+  min-width: 54px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding-inline: var(--openbot-space-2);
+  color: var(--openbot-paper-text);
+  font-size: var(--openbot-text-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--openbot-weight-medium);
+  white-space: nowrap;
+}
+
+.spreadsheet-formula-divider {
+  width: 1px;
+  height: 18px;
+  flex: 0 0 auto;
+  background: var(--openbot-spreadsheet-border);
+}
+
+.spreadsheet-formula-fx {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  padding-inline: var(--openbot-space-2);
+  color: var(--openbot-paper-text-muted);
+  user-select: none;
+}
+
+.spreadsheet-formula-input {
+  min-width: 0;
+  height: 100%;
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0 var(--openbot-space-2) 0 0;
+  color: var(--openbot-paper-text);
+  font-size: var(--openbot-text-sm);
+  outline: none;
+  box-shadow: none;
+}
+
+.spreadsheet-formula-input:focus-visible {
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .spreadsheet-canvas-viewport {
@@ -515,7 +576,7 @@
   flex: 1;
   overflow: auto;
   outline: none;
-  background: var(--openbot-bg-canvas);
+  background: var(--openbot-email-canvas);
 }
 
 .spreadsheet-canvas-spacer {
@@ -550,12 +611,12 @@
   border: 2px solid var(--openbot-spreadsheet-accent);
   border-radius: 0;
   background: var(--openbot-email-canvas);
-  padding: 0 4px;
+  padding: 0 5px;
   color: var(--openbot-paper-text);
   font-size: var(--openbot-text-sm);
   line-height: 1.2;
   outline: none;
-  box-shadow: none;
+  box-shadow: 0 2px 6px var(--openbot-spreadsheet-accent-soft);
   transition: none;
 }
 
@@ -575,8 +636,8 @@
 
 .spreadsheet-canvas-error {
   margin: 0;
-  border-top: 1px solid var(--openbot-border);
-  background: var(--openbot-bg-surface);
+  border-top: 1px solid var(--openbot-spreadsheet-border);
+  background: var(--openbot-spreadsheet-chrome);
   padding: 6px 12px;
   color: var(--openbot-danger-text);
   font-size: var(--openbot-text-xs);
@@ -588,32 +649,33 @@
   align-items: center;
   gap: 4px;
   overflow-x: auto;
-  border-top: 1px solid var(--openbot-border);
-  background: var(--openbot-bg-canvas);
-  padding: 6px 8px;
+  border-top: 1px solid var(--openbot-spreadsheet-border);
+  background: var(--openbot-spreadsheet-chrome);
+  padding: 5px 10px;
 }
 
 .spreadsheet-canvas-tab {
   border: 0;
   border-radius: var(--openbot-radius-sm);
   background: transparent;
-  padding: 4px 10px;
-  color: var(--openbot-text-muted);
+  padding: 4px 12px;
+  color: var(--openbot-paper-text-muted);
   font-size: var(--openbot-text-xs);
-  font-weight: 500;
+  font-weight: var(--openbot-weight-medium);
   line-height: 1.35;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .spreadsheet-canvas-tab:hover {
-  background: var(--openbot-bg-control);
-  color: var(--openbot-text-primary);
+  background: color-mix(in srgb, var(--openbot-paper-text) 6%, transparent);
+  color: var(--openbot-paper-text);
 }
 
 .spreadsheet-canvas-tab[aria-pressed="true"] {
-  background: var(--openbot-bg-surface);
-  color: var(--openbot-text-primary);
+  background: var(--openbot-spreadsheet-tab-active);
+  color: var(--openbot-spreadsheet-accent-text);
+  font-weight: var(--openbot-weight-semibold);
 }
 
 .file-preview-spreadsheet-status {

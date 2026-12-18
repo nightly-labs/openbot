@@ -59,23 +59,38 @@ interface CanvasDraft {
   original: string | null;
   busy: boolean;
   replaced: boolean;
+  source: "cell" | "bar";
 }
 
-const COL_HEADER_HEIGHT = 24;
-const MIN_ROW_HEADER_WIDTH = 44;
+const COL_HEADER_HEIGHT = 26;
+const MIN_ROW_HEADER_WIDTH = 46;
 const EXTRA_SCROLL_PADDING = 240;
 const MAX_SHEET_ROWS = 1_048_576;
 const MAX_SHEET_COLS = 16_384;
-const HEADER_BG = "#f3f4f6";
-const HEADER_ACTIVE_BG = "#d3f0e0";
-const HEADER_BORDER = "#d1d5db";
-const HEADER_TEXT = "#4b5563";
-const HEADER_ACTIVE_TEXT = "#107c41";
-const ACCENT_GREEN = "#107c41";
-const SELECTION_TINT = "rgba(16, 124, 65, 0.08)";
-const CORNER_TRIANGLE = "#c5cbd3";
-const HEADER_FONT = '500 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif';
-const HEADER_ACTIVE_FONT = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif';
+const HEADER_BG = "#f8f9fa";
+const HEADER_ACTIVE_BG = "#d3e3fd";
+const HEADER_BORDER = "#e1e3e6";
+const HEADER_TEXT = "#5f6368";
+const HEADER_ACTIVE_TEXT = "#0b57d0";
+const ACCENT_BLUE = "#1a73e8";
+const SELECTION_TINT = "rgba(26, 115, 232, 0.1)";
+const DEFAULT_GRIDLINE_RAW = "#d4d4d4";
+const SOFT_GRIDLINE = "#e6e8ec";
+const HANDLE_OUTLINE = "#ffffff";
+const HEADER_FONT = '500 12px -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", sans-serif';
+const HEADER_ACTIVE_FONT = '600 12px -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", sans-serif';
+
+function softenGridlines(frame: DisplayList): DisplayList {
+  let changed = false;
+  const commands = frame.commands.map((command) => {
+    if (command.op === "line" && command.width === 1 && command.color.toLowerCase() === DEFAULT_GRIDLINE_RAW) {
+      changed = true;
+      return { ...command, color: SOFT_GRIDLINE };
+    }
+    return command;
+  });
+  return changed ? { ...frame, commands } : frame;
+}
 
 function columnName(column: number): string {
   let name = "";
@@ -141,6 +156,7 @@ function paintHeadersAndSelection(
   stageW: number,
   stageH: number,
   dpr: number,
+  showFillHandle: boolean,
 ): void {
   const grid = displayList.grid;
   const range = normalizeRange(selection);
@@ -163,26 +179,35 @@ function paintHeadersAndSelection(
         ctx.fillStyle = SELECTION_TINT;
         ctx.fillRect(headerW + selectedRect.x, headerH + selectedRect.y, selectedRect.w, selectedRect.h);
       }
-      ctx.strokeStyle = ACCENT_GREEN;
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = ACCENT_BLUE;
+      ctx.lineWidth = multi ? 1.5 : 2;
+      const inset = multi ? 0.75 : 1;
       ctx.strokeRect(
-        headerW + selectedRect.x + 1,
-        headerH + selectedRect.y + 1,
-        Math.max(1, selectedRect.w - 2),
-        Math.max(1, selectedRect.h - 2),
+        headerW + selectedRect.x + inset,
+        headerH + selectedRect.y + inset,
+        Math.max(1, selectedRect.w - inset * 2),
+        Math.max(1, selectedRect.h - inset * 2),
       );
+      if (showFillHandle) {
+        const hx = headerW + selectedRect.x + selectedRect.w - 3.5;
+        const hy = headerH + selectedRect.y + selectedRect.h - 3.5;
+        ctx.fillStyle = HANDLE_OUTLINE;
+        ctx.fillRect(hx - 1, hy - 1, 9, 9);
+        ctx.fillStyle = ACCENT_BLUE;
+        ctx.fillRect(hx, hy, 7, 7);
+      }
     }
 
     if (multi) {
       const focusRect = cellRect(grid, selection.focus.row, selection.focus.col);
       if (focusRect) {
-        ctx.strokeStyle = ACCENT_GREEN;
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = ACCENT_BLUE;
+        ctx.lineWidth = 2;
         ctx.strokeRect(
-          headerW + focusRect.x + 0.75,
-          headerH + focusRect.y + 0.75,
-          Math.max(1, focusRect.w - 1.5),
-          Math.max(1, focusRect.h - 1.5),
+          headerW + focusRect.x + 1,
+          headerH + focusRect.y + 1,
+          Math.max(1, focusRect.w - 2),
+          Math.max(1, focusRect.h - 2),
         );
       }
     }
@@ -219,10 +244,6 @@ function paintHeadersAndSelection(
       ctx.moveTo(lineX, 0);
       ctx.lineTo(lineX, headerH);
       ctx.stroke();
-      if (active) {
-        ctx.fillStyle = ACCENT_GREEN;
-        ctx.fillRect(left, headerH - 2, width, 2);
-      }
       if (width >= 14) {
         ctx.fillStyle = active ? HEADER_ACTIVE_TEXT : HEADER_TEXT;
         ctx.font = active ? HEADER_ACTIVE_FONT : HEADER_FONT;
@@ -256,10 +277,6 @@ function paintHeadersAndSelection(
       ctx.moveTo(0, lineY);
       ctx.lineTo(headerW, lineY);
       ctx.stroke();
-      if (active) {
-        ctx.fillStyle = ACCENT_GREEN;
-        ctx.fillRect(headerW - 2, top, 2, height);
-      }
       if (height >= 12) {
         ctx.fillStyle = active ? HEADER_ACTIVE_TEXT : HEADER_TEXT;
         ctx.font = active ? HEADER_ACTIVE_FONT : HEADER_FONT;
@@ -288,14 +305,6 @@ function paintHeadersAndSelection(
   ctx.lineTo(headerW - 0.5, headerH);
   ctx.stroke();
 
-  ctx.fillStyle = CORNER_TRIANGLE;
-  ctx.beginPath();
-  ctx.moveTo(headerW - 4, headerH - 4);
-  ctx.lineTo(headerW - 14, headerH - 4);
-  ctx.lineTo(headerW - 4, headerH - 14);
-  ctx.closePath();
-  ctx.fill();
-
   ctx.restore();
 }
 
@@ -310,13 +319,17 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
   const [hoverLink, setHoverLink] = createSignal(false);
   const [stageSize, setStageSize] = createSignal({ width: 0, height: 0 });
   const [currentFrame, setCurrentFrame] = createSignal<DisplayList | null>(null);
+  const [formulaPreview, setFormulaPreview] = createSignal<{ key: string; input: string } | null>(null);
 
   let scroller: HTMLDivElement | undefined;
   let canvas: HTMLCanvasElement | undefined;
+  let formulaInput: HTMLInputElement | undefined;
+  let cellInput: HTMLInputElement | undefined;
   let resizeObserver: ResizeObserver | undefined;
   let activeHandle: SpreadsheetCanvasHandle | null = null;
   let openGeneration = 0;
   let renderGeneration = 0;
+  let formulaReadGeneration = 0;
   let renderRaf = 0;
   let dragging = false;
   let cancelled = false;
@@ -343,6 +356,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     sel: Selection = untrack(selection),
     frame: DisplayList | null = untrack(currentFrame),
     size: { width: number; height: number } = untrack(stageSize),
+    editingCell: boolean = untrack(() => draft()?.source === "cell"),
   ) => {
     const element = canvas;
     if (!frame || !element) return;
@@ -369,7 +383,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     ctx.clip();
     paintDisplayList(
       ctx,
-      frame,
+      softenGridlines(frame),
       dpr,
       { x: Math.round(headerW * dpr), y: Math.round(headerH * dpr) },
       {
@@ -407,7 +421,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     );
     ctx.restore();
 
-    paintHeadersAndSelection(ctx, frame, sel, headerW, headerH, width, height, dpr);
+    paintHeadersAndSelection(ctx, frame, sel, headerW, headerH, width, height, dpr, !editingCell);
   };
 
   const requestFrame = async (targetSheet = untrack(activeSheet)) => {
@@ -496,15 +510,43 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
   );
 
   createEffect(
-    () => [selection(), currentFrame(), stageSize()] as const,
-    ([sel, frame, size]) => {
-      paintCurrent(sel, frame, size);
+    () => [selection(), currentFrame(), stageSize(), draft()?.source === "cell"] as const,
+    ([sel, frame, size, editingCell]) => {
+      paintCurrent(sel, frame, size, editingCell);
+    },
+  );
+
+  createEffect(
+    () => ({
+      editing: props.editing,
+      sheet: sheetInfo()?.sheetNames[activeSheet()] ?? sheetInfo()?.sheetNames[0] ?? "",
+      focus: selection().focus,
+      bytes: props.bytes,
+    }),
+    ({ editing, sheet, focus }) => {
+      const generation = ++formulaReadGeneration;
+      if (!editing || !sheet) {
+        setFormulaPreview(null);
+        return;
+      }
+      const key = `${sheet}:${focus.row}:${focus.col}`;
+      void editing
+        .read({ sheet, row: focus.row, column: focus.col })
+        .then((cell) => {
+          if (generation !== formulaReadGeneration) return;
+          setFormulaPreview({ key, input: cell.input });
+        })
+        .catch(() => {
+          if (generation !== formulaReadGeneration) return;
+          setFormulaPreview(null);
+        });
     },
   );
 
   onCleanup(() => {
     openGeneration++;
     renderGeneration++;
+    formulaReadGeneration++;
     if (renderRaf) cancelAnimationFrame(renderRaf);
     resizeObserver?.disconnect();
     resizeObserver = undefined;
@@ -569,7 +611,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     else if (addr.col > lastCol) element.scrollLeft += (addr.col - lastCol) * colStep;
   };
 
-  const startEdit = async (addr: CellAddr, typed?: string) => {
+  const startEdit = async (addr: CellAddr, typed?: string, source: "cell" | "bar" = "cell") => {
     const editing = props.editing;
     const sheet = currentSheetName();
     if (!editing || !sheet || draft()) return;
@@ -586,6 +628,22 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
         original: null,
         busy: false,
         replaced: true,
+        source,
+      });
+      return;
+    }
+    const key = `${sheet}:${addr.row}:${addr.col}`;
+    const prefetched = formulaPreview();
+    if (prefetched && prefetched.key === key) {
+      setDraft({
+        sheet,
+        row: addr.row,
+        column: addr.col,
+        value: prefetched.input,
+        original: prefetched.input,
+        busy: false,
+        replaced: false,
+        source,
       });
       return;
     }
@@ -598,9 +656,11 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
       original: null,
       busy: true,
       replaced: false,
+      source,
     });
     try {
       const cell = await editing.read({ sheet, row: addr.row, column: addr.col });
+      setFormulaPreview({ key, input: cell.input });
       setDraft((current) =>
         current && current.sheet === sheet && current.row === addr.row && current.column === addr.col
           ? { ...current, value: cell.input, original: cell.input, busy: false }
@@ -894,8 +954,85 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     return current ? `${columnName(current.column)}${current.row + 1}` : "";
   };
 
+  const focusCellName = () => {
+    const focus = selection().focus;
+    return `${columnName(focus.col)}${focus.row + 1}`;
+  };
+
+  const selectionAddress = () => {
+    const range = normalizeRange(selection());
+    const start = `${columnName(range.left)}${range.top + 1}`;
+    if (range.top === range.bottom && range.left === range.right) return start;
+    return `${start}:${columnName(range.right)}${range.bottom + 1}`;
+  };
+
+  const formulaBarValue = () => {
+    const current = draft();
+    if (current) return current.value;
+    const focus = selection().focus;
+    const key = `${currentSheetName()}:${focus.row}:${focus.col}`;
+    const prefetched = formulaPreview();
+    if (prefetched && prefetched.key === key) return prefetched.input;
+    return cellTextFromDisplayList(currentFrame(), focus.row, focus.col);
+  };
+
+  const onFormulaBarFocus = () => {
+    if (!props.editing) return;
+    const current = draft();
+    if (current) {
+      if (current.source !== "bar") setDraft({ ...current, source: "bar" });
+      return;
+    }
+    void startEdit(selection().focus, undefined, "bar");
+  };
+
+  const onFormulaBarBlur = (event: FocusEvent) => {
+    if (event.relatedTarget && event.relatedTarget === cellInput) return;
+    if (draft()?.source === "bar") void finishEdit(false);
+  };
+
+  const onCellEditorBlur = (event: FocusEvent) => {
+    if (event.relatedTarget && event.relatedTarget === formulaInput) {
+      setDraft((current) => (current ? { ...current, source: "bar" } : current));
+      return;
+    }
+    void finishEdit(false);
+  };
+
   return (
     <div class="spreadsheet-canvas-shell">
+      <div class="spreadsheet-formula-bar">
+        <span class="spreadsheet-name-box">{selectionAddress()}</span>
+        <span class="spreadsheet-formula-divider" aria-hidden="true" />
+        <span class="spreadsheet-formula-fx" aria-hidden="true">
+          <svg viewBox="0 0 18 18" width="16" height="16" fill="none" aria-hidden="true">
+            <path
+              d="M7.8 3.2c-1.1 0-1.9.7-2.2 2.1L4.1 13.8c-.2 1-.7 1.4-1.4 1.4-.3 0-.5-.1-.7-.2M3.6 7.8h4.2M9.8 7.8l4.4 6M14.2 7.8l-4.4 6"
+              stroke="currentColor"
+              stroke-width="1.45"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </span>
+        <Input
+          size="sm"
+          class="spreadsheet-formula-input"
+          aria-label={t("preview.spreadsheet.editCell", { cell: focusCellName() })}
+          readonly={!props.editing || draft()?.busy === true}
+          value={formulaBarValue()}
+          onFocus={onFormulaBarFocus}
+          onBlur={onFormulaBarBlur}
+          onValueChange={(next) => {
+            if (!props.editing) return;
+            setDraft((state) => (state ? { ...state, value: next } : state));
+          }}
+          onKeyDown={onDraftKeyDown}
+          ref={(element: HTMLInputElement) => {
+            formulaInput = element;
+          }}
+        />
+      </div>
       <div class="spreadsheet-canvas-viewport">
         <div
           class="spreadsheet-canvas-scroller"
@@ -927,7 +1064,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
             </div>
           </div>
         </div>
-        <Show when={draft()}>
+        <Show when={draft()?.source === "cell" ? draft() : null}>
           {(current) => (
             <Input
               size="sm"
@@ -939,14 +1076,15 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
               value={current().value}
               onValueChange={(next) => setDraft((state) => (state ? { ...state, value: next } : state))}
               onKeyDown={onDraftKeyDown}
-              onBlur={() => void finishEdit(false)}
-              ref={(element: HTMLInputElement) =>
+              onBlur={onCellEditorBlur}
+              ref={(element: HTMLInputElement) => {
+                cellInput = element;
                 queueMicrotask(() => {
                   element.focus({ preventScroll: true });
                   const end = element.value.length;
                   element.setSelectionRange(end, end);
-                })
-              }
+                });
+              }}
             />
           )}
         </Show>
