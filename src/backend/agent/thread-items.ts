@@ -518,8 +518,14 @@ function bridgedTool(item: ThreadItem) {
   return name ? BUILTIN_TOOL_CATALOG.find((entry) => entry.name === name) : acpBridgedTool(item);
 }
 
+function isAcpMcpCall(item: ThreadItem): boolean {
+  return (
+    getString(getRecord(item, "arguments"), "ServerName") !== null || ACP_MCP_TITLE.test(getString(item, "name") ?? "")
+  );
+}
+
 function acpProviderToolKind(item: ThreadItem): ToolUsageKind | null {
-  if (item.type !== "toolCall" || bridgedTool(item)) return null;
+  if (item.type !== "toolCall" || bridgedTool(item) || isAcpMcpCall(item)) return null;
   return ACP_TOOL_KINDS.get(getString(item, "toolKind") ?? "") ?? null;
 }
 
