@@ -896,7 +896,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
       const accountHome = context.accountEnvironment?.CODEX_HOME;
       const sharedRoute =
         accountHome && !codexHomeUsesApiKey(accountHome)
-          ? codexSharedRouteOverrides(codexHomeDirectory({ ...process.env, ...serverEnvironment }))
+          ? codexSharedRouteOverrides(codexHomeDirectory({ ...process.env, ...serverEnvironment }), accountHome)
           : [];
       return new CodexAppServerClient(
         cli.executable,

@@ -32,6 +32,8 @@ interface Report {
   addedAccount?: RouteRead & { warnings: string[]; turnStatus: string | null; proxiedModels: string[] };
   apiKeyAccount?: RouteRead;
   providerVariableWins?: RouteRead;
+  providerRoutes?: Record<string, RouteRead>;
+  accountOwnRoute?: RouteRead;
   error?: string;
 }
 
@@ -116,6 +118,31 @@ async function readRoute(client: AgentClient): Promise<RouteRead> {
   };
 }
 
+async function accountRoute(cli: CodexCliInfo, name: string, ownConfig: string[], accountConfig?: string[]) {
+  const ownHome = join(root, `${name}-own`);
+  const accountHome = join(root, `${name}-account`);
+  await Promise.all([ownHome, accountHome].map((folder) => mkdir(folder, { recursive: true })));
+  await writeFile(join(ownHome, "config.toml"), [...ownConfig, ""].join(NL));
+  if (accountConfig) await writeFile(join(accountHome, "config.toml"), [...accountConfig, ""].join(NL));
+  const client = await startedClient(cli, {
+    ...NO_PROVIDER_CREDENTIALS,
+    serverEnvironment: { CODEX_HOME: ownHome },
+    accountEnvironment: { CODEX_HOME: accountHome },
+  });
+  return readRoute(client);
+}
+
+function localProvider(address: string, settings: string[]): string[] {
+  return [
+    `model_provider = "local"`,
+    "[model_providers.local]",
+    `name = "Local"`,
+    `base_url = "${address}"`,
+    `wire_api = "responses"`,
+    ...settings,
+  ];
+}
+
 try {
   await new Promise<void>((listening) => proxy.listen(0, "127.0.0.1", listening));
   const proxyAddress = `http://127.0.0.1:${portOf(proxy)}/v1`;
@@ -177,6 +204,58 @@ try {
     report.providerVariableWins.modelProvider,
     "openbot_environment",
     "The OPENAI_BASE_URL provider variable still wins over the route of the own sign-in.",
+  );
+  const providerRoutes = {
+    signsInWithOpenai: await accountRoute(
+      cli,
+      "openai-auth",
+      localProvider(proxyAddress, ["requires_openai_auth = true"]),
+    ),
+    noOpenaiSignIn: await accountRoute(cli, "no-openai-auth", localProvider(proxyAddress, [])),
+    unsharedSetting: await accountRoute(
+      cli,
+      "query-params",
+      localProvider(proxyAddress, ["requires_openai_auth = true", `query_params = { api-version = "1" }`]),
+    ),
+    addressQuery: await accountRoute(
+      cli,
+      "address-query",
+      localProvider(`${proxyAddress}?key=e2e`, ["requires_openai_auth = true"]),
+    ),
+  };
+  report.providerRoutes = providerRoutes;
+  assert.equal(
+    providerRoutes.signsInWithOpenai.modelProvider,
+    "local",
+    "An added account uses a provider of the own sign-in that signs in with ChatGPT.",
+  );
+  assert.equal(
+    providerRoutes.noOpenaiSignIn.modelProvider,
+    null,
+    "An added account does not get a provider that does not sign in with ChatGPT.",
+  );
+  assert.equal(
+    providerRoutes.unsharedSetting.modelProvider,
+    null,
+    "An added account gets no provider when OpenBot cannot give all of its settings.",
+  );
+  assert.equal(
+    providerRoutes.addressQuery.modelProvider,
+    null,
+    "An added account gets no provider with a query in its address.",
+  );
+
+  const accountAddress = "http://127.0.0.1:9/v1";
+  report.accountOwnRoute = await accountRoute(
+    cli,
+    "account-own-route",
+    [`openai_base_url = "${proxyAddress}"`],
+    [`openai_base_url = "${accountAddress}"`],
+  );
+  assert.equal(
+    report.accountOwnRoute.openaiBaseUrl,
+    accountAddress,
+    "An added account with its own route in its config.toml keeps it.",
   );
   report.passed = true;
 } catch (error) {

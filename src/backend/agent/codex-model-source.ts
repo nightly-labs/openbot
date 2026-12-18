@@ -11,7 +11,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
-import { parse as parseToml } from "smol-toml";
+import { parse as parseToml, type TomlTable } from "smol-toml";
 import type { AgentClient } from "../agent-client";
 import { decodeRecordResponse, getRecord, getString, isRecord } from "../protocol";
 
@@ -21,7 +21,7 @@ const OPENAI_PROVIDER_ID = "openai";
 
 export const CODEX_VARIABLE_PROVIDER = "openbot_environment";
 
-const SHARED_PROVIDER_SETTINGS = [
+const SHARED_PROVIDER_SETTINGS: ReadonlySet<string> = new Set([
   "name",
   "base_url",
   "wire_api",
@@ -31,29 +31,21 @@ const SHARED_PROVIDER_SETTINGS = [
   "request_max_retries",
   "stream_max_retries",
   "stream_idle_timeout_ms",
-] as const;
+]);
 
-const UNSHARED_PROVIDER_SIGN_IN = [
-  "experimental_bearer_token",
-  "auth",
-  "gateway_oauth",
-  "aws",
-  "credential_file",
-  "http_headers",
-  "env_http_headers",
-] as const;
+const ACCOUNT_ROUTE_SETTINGS = ["model_provider", "openai_base_url", "model_catalog_json"] as const;
 
 const PROVIDER_ID = /^[A-Za-z0-9_-]+$/;
 
 function addressWithoutSignIn(value: unknown): value is string {
   if (typeof value !== "string" || !value.trim()) return false;
   const url = URL.parse(value.trim());
-  return url !== null && !url.username && !url.password;
+  return url !== null && !url.username && !url.password && !url.search && !url.hash;
 }
 
 function tomlValue(value: unknown): string | null {
   if (typeof value === "string") return JSON.stringify(value);
-  if (typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value))) return String(value);
+  if (typeof value === "boolean" || Number.isSafeInteger(value)) return String(value);
   return null;
 }
 
@@ -67,31 +59,36 @@ function catalogFile(value: string, home: string): string | null {
   return resolve(home, value);
 }
 
-function sharedProviderRoute(config: unknown): string[] {
+function sharedProviderRoute(config: TomlTable): string[] {
   const providerId = getString(config, "model_provider")?.trim();
   if (!providerId || providerId === OPENAI_PROVIDER_ID || providerId === CODEX_VARIABLE_PROVIDER) return [];
   if (!PROVIDER_ID.test(providerId)) return [];
   const provider = getRecord(getRecord(config, "model_providers"), providerId);
-  if (provider && UNSHARED_PROVIDER_SIGN_IN.some((setting) => provider[setting] !== undefined)) return [];
-  if (provider?.base_url !== undefined && !addressWithoutSignIn(provider.base_url)) return [];
-  return [
-    `model_provider=${JSON.stringify(providerId)}`,
-    ...SHARED_PROVIDER_SETTINGS.flatMap((setting) => {
-      const value = tomlValue(provider?.[setting]);
-      return value === null ? [] : [`model_providers.${providerId}.${setting}=${value}`];
-    }),
-  ];
+  if (provider?.requires_openai_auth !== true) return [];
+  if (provider.base_url !== undefined && !addressWithoutSignIn(provider.base_url)) return [];
+  const settings = Object.entries(provider).flatMap(([setting, value]) => {
+    const shared = SHARED_PROVIDER_SETTINGS.has(setting) ? tomlValue(value) : null;
+    return shared === null ? [] : [`model_providers.${providerId}.${setting}=${shared}`];
+  });
+  if (settings.length !== Object.keys(provider).length) return [];
+  return [`model_provider=${JSON.stringify(providerId)}`, ...settings];
 }
 
-export function codexSharedRouteOverrides(home: string): string[] {
-  let config: unknown;
+function readCodexConfig(home: string): TomlTable | null {
   try {
-    config = parseToml(readFileSync(join(home, "config.toml"), "utf8"));
+    return parseToml(readFileSync(join(home, "config.toml"), "utf8"));
   } catch (error) {
-    if (!(isRecord(error) && error.code === "ENOENT"))
-      logger.warn("OpenBot could not read the Codex model route for an added account.");
-    return [];
+    if (isRecord(error) && error.code === "ENOENT") return {};
+    logger.warn("OpenBot could not read the Codex model route for an added account.");
+    return null;
   }
+}
+
+export function codexSharedRouteOverrides(home: string, accountHome: string): string[] {
+  const account = readCodexConfig(accountHome);
+  if (!account || ACCOUNT_ROUTE_SETTINGS.some((setting) => account[setting] !== undefined)) return [];
+  const config = readCodexConfig(home);
+  if (!config) return [];
   const catalog = getString(config, "model_catalog_json")?.trim();
   const catalogPath = catalog ? catalogFile(catalog, home) : null;
   const baseUrl = getString(config, "openai_base_url");
