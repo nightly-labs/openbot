@@ -312,6 +312,8 @@ export class QueueControls {
     const liveSnapshot = () => this.#conversation.ensureSnapshot(agent.id, publicThreadId);
     const planAtSteer = snapshot.messages.find((message) => message.id === `${turnId}:plan`)?.plan ?? null;
     yield* this.#mailbox.markSteering(input.deliveryId, turnId).pipe(toQueueOperationFailed);
+    if (context.delivery.sender.kind === "user")
+      this.#planContinuation.noteSteer(turnId, input.deliveryId, planAtSteer);
     this.#mailboxSync.emitQueue(agent.id);
     const note = steerNoteFor(providerForAgent(agent), context.delivery.sender, context.delivery.text);
     const turnDeliveries = this.#mailbox
@@ -400,8 +402,6 @@ export class QueueControls {
       );
     const steering = this.#mailbox.getDelivery(input.deliveryId)?.delivery;
     const joinedTurn = steering?.status === "starting" && steering.turnId === turnId;
-    if (joinedTurn && context.delivery.sender.kind === "user")
-      this.#planContinuation.noteSteer(turnId, input.deliveryId, planAtSteer);
     if (joinedTurn) yield* this.#mailbox.markRunning(input.deliveryId, turnId).pipe(toQueueOperationFailed);
     yield* queueStep(() => {
       const current = liveSnapshot();

@@ -635,5 +635,6 @@ export class PlanContinuation {
   dispose(): void {
     this.#chains.clear();
     this.#originCounts.clear();
+    this.#steeredPlans.clear();
   }
 }
