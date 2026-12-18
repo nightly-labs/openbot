@@ -1859,8 +1859,8 @@ server, on the web client and in the mobile app.
 OpenBot compacts: `POST /v1/admin/host/context-compaction-sizes` with `{}` answers
 `{ sizes: [{ provider, tokens }] }`, and `POST /v1/admin/host/context-compaction-sizes/update` with
 `{ provider, tokens }` sets one and answers the full list. Owners and admins only. The providers are
-`claude`, `codex`, `opencode`, `antigravity`, `pi`, `inception`, `deepseek` and `openrouter`; other
-providers get 400. `tokens` is a whole number from 100,000 to 1,000,000, or `null`. The Claude size
+`claude`, `codex`, `opencode`, `antigravity`, `pi`, `inception`, `deepseek`, `openrouter` and `opper`;
+other providers get 400. `tokens` is a whole number from 100,000 to 1,000,000, or `null`. The Claude size
 is the `claude-compact-window-v1` value: Claude Code compacts by itself. The other sizes are in
 `openbot-context-compaction-sizes-v1.json` (`{ version: 1, sizes: { <provider>: tokens } }`). A
 provider without a saved size uses 200,000; `null` is the model limit. OpenBot compacts a chat when

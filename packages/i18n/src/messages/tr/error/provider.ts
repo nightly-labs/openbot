@@ -726,6 +726,7 @@ export const messages = {
   "error.provider.openrouterCreditLimit":
     "OpenRouter bu isteği reddetti. OpenRouter'da Keys bölümünden API anahtarının sınırını, Credits bölümünden bakiyenizi kontrol edin. Daha ucuz bir model de deneyebilirsiniz.",
   "error.provider.openrouterSignIn": "Devam etmek için bir OpenRouter API anahtarı ekleyin.",
+  "error.provider.opperSignIn": "Devam etmek için bir Opper API anahtarı ekleyin.",
   "error.provider.terminalLoginFailed":
     "Oturum açma terminali açılamadı. Bu ana makinede sağlayıcı CLI'sini açıp orada oturum açın, ardından sağlayıcıları yenileyin.",
   "error.provider.nativeArchiveInvalid": "Sağlayıcı indirmesi geçerli bir kurulum içermiyor.",

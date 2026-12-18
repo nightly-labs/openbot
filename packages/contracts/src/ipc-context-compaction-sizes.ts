@@ -11,6 +11,7 @@ export const CONTEXT_COMPACTION_SIZE_PROVIDERS = [
   "inception",
   "deepseek",
   "openrouter",
+  "opper",
 ] as const satisfies readonly AgentProviderId[];
 
 export type ContextCompactionSizeProvider = (typeof CONTEXT_COMPACTION_SIZE_PROVIDERS)[number];

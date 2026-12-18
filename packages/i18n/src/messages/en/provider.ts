@@ -243,6 +243,12 @@ export const messages = defineMessages("provider", {
   "provider.openrouterKey.descriptionHost":
     "Save an OpenRouter API key on the host to use the models that OpenRouter serves. OpenBot runs them in the Pi CLI that it downloads.",
   "provider.openrouterKey.label": "OpenRouter API key",
+  "provider.opperKey.title": "Opper API key",
+  "provider.opperKey.description":
+    "Save an Opper API key on this computer to use the models that Opper serves. OpenBot runs them in the Pi CLI that it downloads.",
+  "provider.opperKey.descriptionHost":
+    "Save an Opper API key on the host to use the models that Opper serves. OpenBot runs them in the Pi CLI that it downloads.",
+  "provider.opperKey.label": "Opper API key",
 
   "provider.openCodeKey.title": "Sign in to OpenCode Go",
   "provider.openCodeKey.description": "Free models need no account. A key unlocks the paid Go models.",

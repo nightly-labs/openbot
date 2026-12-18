@@ -235,6 +235,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "在主机上保存 OpenRouter API 密钥，即可使用 OpenRouter 提供的模型。OpenBot 会在它下载的 Pi CLI 中运行这些模型。",
   "provider.openrouterKey.label": "OpenRouter API 密钥",
+  "provider.opperKey.title": "Opper API 密钥",
+  "provider.opperKey.description":
+    "在这台电脑上保存 Opper API 密钥，即可使用 Opper 提供的模型。OpenBot 会在它下载的 Pi CLI 中运行这些模型。",
+  "provider.opperKey.descriptionHost":
+    "在主机上保存 Opper API 密钥，即可使用 Opper 提供的模型。OpenBot 会在它下载的 Pi CLI 中运行这些模型。",
+  "provider.opperKey.label": "Opper API 密钥",
   "provider.openCodeKey.title": "登录到 OpenCode Go",
   "provider.openCodeKey.description": "免费模型无需账户。使用密钥可解锁付费的 Go 模型。",
   "provider.openCodeKey.unreadable": "已保存的密钥无法读取。请重新粘贴，或将其移除。",
