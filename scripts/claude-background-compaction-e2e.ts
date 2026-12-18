@@ -590,12 +590,14 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
       if (result.compaction?.status !== "completed") failures.push("The chat shows no completed compaction.");
       if (result.usageAfter !== 150000) failures.push(`The context after the fourth turn is ${result.usageAfter}.`);
     } else {
-      if (calls.prepared.some(Boolean)) failures.push(`Claude prepared ${calls.prepared.length} copies.`);
+      const when = mode === "off" ? "while the switch was off" : "for the oversized session";
+      if (mode === "off" && calls.prepared.length !== 0)
+        failures.push(`Claude prepared ${calls.prepared.length} copies.`);
       if (mode === "oversized" && calls.prepared.join() !== "false")
         failures.push(`The oversized session got the preparations ${JSON.stringify(calls.prepared)}.`);
-      if (result.copySession) failures.push("A copy session started while the switch was off.");
-      if (result.copyCompactions !== 0) failures.push("A copy was compacted while the switch was off.");
-      if (result.activeSession !== first) failures.push("The active session changed while the switch was off.");
+      if (result.copySession) failures.push(`A copy session started ${when}.`);
+      if (result.copyCompactions !== 0) failures.push(`A copy was compacted ${when}.`);
+      if (result.activeSession !== first) failures.push(`The active session changed ${when}.`);
     }
     if (result.liveCompactions !== 0) failures.push("The live session got a compact command.");
     if (prepares && result.sourceUnchanged !== true)
