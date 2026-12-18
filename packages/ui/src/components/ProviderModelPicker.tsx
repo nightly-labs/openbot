@@ -59,7 +59,7 @@ import { formatUsageReset, usageWindowLabel } from "../features/account/account-
 import { Check, ChevronDown } from "../icons";
 import { currentText, type TextValue, useText } from "../text";
 import { createScrollFades } from "./createScrollFades";
-import { findModelOption, isApiKeyAccount, providerAccountName } from "./provider-accounts";
+import { findModelOption, isApiKeyAccount, poolAccountInUse, providerAccountName } from "./provider-accounts";
 import {
   customProviderIds,
   groupPickerModels,
@@ -187,14 +187,19 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     );
     const accountsText = t("provider.account.count", { count: members.length });
     const summary = t("provider.account.poolCount", { accounts: accountsText });
+    const agentAccount =
+      pool.strategy === "spread" && rail === props.provider
+        ? members.find((account) => account.id === props.providerAccountId)?.id
+        : undefined;
+    const shown = agentAccount ?? poolAccountInUse(pool);
     return {
-      inUse: pool.inUse,
+      usageAccount: agentAccount ?? pool.inUse,
       models: pool.accountModels
         ? members.flatMap((account) => (account.state === "connected" ? (account.models ?? []) : []))
         : [],
       summary:
-        pool.inUse && accounts.some((account) => account.id === pool.inUse)
-          ? t("provider.account.poolInUse", { pool: summary, name: providerAccountName(t, accounts, pool.inUse) })
+        shown && accounts.some((account) => account.id === shown)
+          ? t("provider.account.poolInUse", { pool: summary, name: providerAccountName(t, accounts, shown) })
           : summary,
     };
   };
@@ -451,7 +456,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
   const entrySpentWindows = (key: RailKey): (AccountUsageWindow | undefined)[] => {
     const rail = railOf(key);
     if (rail === CUSTOM_RAIL || !props.accountUsage) return [];
-    const accountId = key === rail ? (railPool(rail)?.inUse ?? null) : key.slice(rail.length + 1);
+    const accountId = key === rail ? (railPool(rail)?.usageAccount ?? null) : key.slice(rail.length + 1);
     return entryModelOptions(key).map((model) => spentWindow(rail, accountId, model.id));
   };
   const entrySpentWindow = (key: RailKey): AccountUsageWindow | undefined => {
