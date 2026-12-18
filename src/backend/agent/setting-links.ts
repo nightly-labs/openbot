@@ -254,8 +254,9 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     title: "What are credits?",
     place: "OpenBot > Credits (the credits button in the narrow bar on the left, or Help > What are credits?)",
     about:
-      "A short explainer of OpenBot credits: they pay for pictures, videos and voices that agents make, chats do not use them, each media model has its own price, and packs of credits can be bought.",
-    words: "credits credit tokens token price prices cost costs pay balance buy pack packs media picture video free",
+      "A short explainer of OpenBot credits: they pay for pictures, videos and voices that agents make, chats do not use them, each media model has its own price, and packs of credits can be bought. Google app calls of agents also use the server's credits after the free calls of each month; the explainer does not show this, the Google apps server place does.",
+    words:
+      "credits credit tokens token price prices cost costs pay balance buy pack packs media picture video free gmail calendar",
   },
   "agent.model": {
     title: "Agent model",
@@ -526,6 +527,14 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
       "Only the owner or an admin. The saved logins, cards, contact info and API keys that agents use, also the keys that an agent saved with save_api_key. A Marketplace app does not read the Vault: to use a saved key in an app, copy it here, then open Marketplace, open the app, and paste it where the app asks for its key (Change key when the app is connected). A member asks the owner.",
     words: "vault api key keys token tokens secret secrets password passwords credential credentials",
     foundWithoutServerWord: ["vault", "api", "key", "keys", "token", "secret", "credential", "password"],
+  },
+  {
+    title: "Google apps",
+    place: `On a computer: ${SERVER_SETTINGS} > Google apps. On the phone app: the server's Server settings > Google apps.`,
+    about:
+      "Only the owner or an admin, and only on a server with OpenBot 0.88.0 or newer; a member asks the owner. The calls that agents make to Gmail, Google Calendar and Google Drive this month. Each server gets free calls each month; after them, calls use the server's OpenBot credits. When the server has no credits or reaches its monthly credit limit, these calls stop. Here the owner or admin changes the monthly credit limit, and on a computer also buys credits.",
+    words: "google gmail calendar calls credit credits limit usage buy balance",
+    foundWithoutServerWord: ["google", "gmail", "calendar"],
   },
   {
     title: "Use my Claude Code setup",
