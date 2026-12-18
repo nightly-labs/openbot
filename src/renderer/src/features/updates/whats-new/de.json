@@ -41,7 +41,7 @@
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [
-      "Aktualisiere deinen verbundenen Server auf 0.91.0, um die neuen Serverfunktionen zu nutzen.",
+      "Aktualisiere deinen verbundenen Server auf 0.91.1 oder neuer, um die neuen Serverfunktionen zu nutzen.",
       "Wenn du schon einen privaten SSH-Schlüssel im Vault gespeichert hast, füge ihn erneut ein."
     ],
     "groups": [

@@ -41,7 +41,7 @@
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [
-      "Werk je aangesloten server bij naar 0.91.0 om de nieuwe serverfuncties te gebruiken.",
+      "Werk je aangesloten server bij naar 0.91.1 of nieuwer om de nieuwe serverfuncties te gebruiken.",
       "Heb je eerder een persoonlijke SSH-sleutel in de Kluis opgeslagen? Plak hem dan opnieuw."
     ],
     "groups": [

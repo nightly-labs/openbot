@@ -41,7 +41,7 @@
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [
-      "Zaktualizuj dołączony serwer do wersji 0.91.0, aby korzystać z nowych funkcji serwera.",
+      "Zaktualizuj dołączony serwer do wersji 0.91.1 lub nowszej, aby korzystać z nowych funkcji serwera.",
       "Jeśli wcześniej zapisano prywatny klucz SSH w Sejfie, wklej go ponownie."
     ],
     "groups": [

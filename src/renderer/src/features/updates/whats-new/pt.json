@@ -41,7 +41,7 @@
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [
-      "Atualize o servidor em que você entrou para a versão 0.91.0 para usar os novos recursos do servidor.",
+      "Atualize o servidor em que você entrou para a versão 0.91.1 ou mais recente para usar os novos recursos do servidor.",
       "Se você já salvou uma chave privada SSH no Vault, cole-a de novo."
     ],
     "groups": [
