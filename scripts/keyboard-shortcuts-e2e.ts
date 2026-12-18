@@ -28,6 +28,7 @@ assert.ok(service === "app" || service === "test-client");
 const api = args.values["auth-api"];
 const executablePath = args.values["browser-executable"];
 const name = `keyboard-shortcuts-${service}`;
+const shortcutsKey = "openbot:keyboard-shortcuts";
 const out = resolve(import.meta.dirname, "../.openbot-build", name);
 const checks: string[] = [];
 const errors: string[] = [];
@@ -165,8 +166,7 @@ async function checkAgentFolders(page: Page, modifier: string) {
   }
 }
 
-async function checkArchivedDictation(page: Page, mac: boolean) {
-  const shortcut = { key: "D", code: "KeyD", metaKey: mac, ctrlKey: !mac, shiftKey: true };
+async function blockMicrophone(page: Page) {
   const microphone = await page.evaluateHandle(() => {
     const calls = { count: 0 };
     navigator.mediaDevices.getUserMedia = async () => {
@@ -175,6 +175,11 @@ async function checkArchivedDictation(page: Page, mac: boolean) {
     };
     return calls;
   });
+  return () => microphone.evaluate((calls) => calls.count);
+}
+
+async function checkArchivedDictation(page: Page, mac: boolean) {
+  const shortcut = { key: "D", code: "KeyD", metaKey: mac, ctrlKey: !mac, shiftKey: true };
   assert.equal(await pressKey(page, { ...shortcut, repeat: true }, true), false, "Dictation was unavailable in chat.");
   const freeArea = page.getByLabel("Sidebar free area", { exact: true });
   await freeArea.click({ button: "right" });
@@ -191,7 +196,6 @@ async function checkArchivedDictation(page: Page, mac: boolean) {
     await freeArea.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Hide deleted channels", exact: true }).click();
   }
-  assert.equal(await microphone.evaluate((calls) => calls.count), 0);
 }
 
 async function checkThreads(page: Page, modifier: string) {
@@ -234,6 +238,45 @@ async function checkShortcuts(page: Page, client: "web" | "desktop") {
       .getByRole("button", { name: /^Chief,/ })
       .click({ timeout: 60_000 });
   }
+  await page.evaluate(
+    ({ key, mac }) => {
+      const primary = { ctrl: !mac, meta: mac };
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          globalSearch: { ...primary, code: "KeyD", alt: false, shift: true },
+          toggleSidebar: { ...primary, code: "ArrowUp", alt: true, shift: false },
+          showShortcuts: { ...primary, code: "ArrowDown", alt: true, shift: false },
+        }),
+      );
+    },
+    { key: shortcutsKey, mac },
+  );
+  await page.reload({ waitUntil: "commit" });
+  await composer.focus();
+  const microphoneRequests = await blockMicrophone(page);
+  await openAndCloseSearch(`${modifier}+Shift+d`);
+  const sidebar = page.getByRole("navigation", { name: "Chat list", exact: true });
+  await page.keyboard.press(`${modifier}+Alt+ArrowUp`);
+  await sidebar.waitFor({ state: "hidden" });
+  await page.keyboard.press(`${modifier}+Alt+ArrowUp`);
+  await sidebar.waitFor();
+  await page.keyboard.press(`${modifier}+Alt+ArrowDown`);
+  await page.getByText("Used by Search everything", { exact: true }).waitFor();
+  await page.getByText("Used by Show or hide the sidebar", { exact: true }).waitFor();
+  const taken = page.getByText("Used by Show keyboard shortcuts", { exact: true });
+  await taken.waitFor();
+  await change.click();
+  await page.keyboard.press(`${modifier}+Alt+ArrowDown`);
+  await taken.nth(1).waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(await microphoneRequests(), 0);
+  const reset = page.getByRole("button", { name: "Reset all", exact: true });
+  await reset.click();
+  await reset.waitFor({ state: "hidden" });
+  await agents.click();
+  await composer.waitFor();
+  passed(`${client} keeps saved shortcuts that use the new default keys and shows the conflicts until reset`);
   await composer.focus();
   assert.ok(await pressKey(page, { ...search, isComposing: true }), "Search took a key during text composition.");
   assert.ok(await pressKey(page, { ...search, keyCode: 229 }), "Search took the key that completed composition.");
@@ -272,7 +315,6 @@ async function checkShortcuts(page: Page, client: "web" | "desktop") {
   await pressKey(page, { ...primary, key: "/", code: "Digit7", shiftKey: true });
   await page.getByText("Used by Show keyboard shortcuts", { exact: true }).waitFor();
   await page.keyboard.press("Control+Alt+e");
-  const reset = page.getByRole("button", { name: "Reset all", exact: true });
   await reset.waitFor();
   if (client === "web") {
     await page.getByRole("button", { name: "Change the shortcut for Go back" }).click();
@@ -289,6 +331,7 @@ async function checkShortcuts(page: Page, client: "web" | "desktop") {
 
   try {
     await checkArchivedDictation(page, mac);
+    assert.equal(await microphoneRequests(), 0);
     passed(`${client} ignores the dictation shortcut in a read-only channel`);
   } finally {
     await page.reload({ waitUntil: "commit" });
@@ -374,7 +417,6 @@ async function checkShortcuts(page: Page, client: "web" | "desktop") {
   await composer.waitFor();
   passed(`${client} opens settings from the fixed shortcut and closes them with Escape after composition`);
 
-  const sidebar = page.getByRole("navigation", { name: "Chat list", exact: true });
   await sidebar.waitFor();
   await page.keyboard.press(`${modifier}+b`);
   await sidebar.waitFor({ state: "hidden" });
@@ -391,10 +433,10 @@ async function checkShortcuts(page: Page, client: "web" | "desktop") {
   await composer.waitFor();
   passed(`${client} opens and cancels agent setup without interrupting composition`);
 
+  if (client === "desktop") await checkDesktopNavigation(page, mac);
   await checkAgentFolders(page, modifier);
   passed(`${client} skips collapsed folders in both directions and includes expanded folders`);
   await checkThreads(page, modifier);
-  if (client === "desktop") await checkDesktopNavigation(page, mac);
 }
 
 async function checkWeb(address: string) {
@@ -415,23 +457,20 @@ async function checkWeb(address: string) {
 
 async function checkDesktop(service: "app" | "test-client") {
   const { page, close } = await connectChannelE2e(name, service);
-  const key = "openbot:keyboard-shortcuts";
   try {
     watchPage(page);
     if (service === "test-client")
       await page.getByRole("button", { name: "Open server menu for OpenBot Local Dev Host" }).waitFor();
     assert.equal(
-      await page.evaluate((key) => localStorage.getItem(key) === null, key),
+      await page.evaluate((key) => localStorage.getItem(key) === null, shortcutsKey),
       true,
       "Use the dev profile with default shortcuts.",
     );
     try {
       await checkShortcuts(page, "desktop");
     } finally {
-      if (await page.evaluate((key) => localStorage.getItem(key) !== null, key)) {
-        await page.evaluate((key) => localStorage.removeItem(key), key);
-        await page.reload({ waitUntil: "commit" });
-      }
+      await page.evaluate((key) => localStorage.removeItem(key), shortcutsKey);
+      await page.reload({ waitUntil: "commit" });
     }
   } finally {
     await close();

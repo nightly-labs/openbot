@@ -243,6 +243,17 @@ export type ShortcutRefusal =
   | { readonly kind: "reserved" }
   | { readonly kind: "taken"; readonly command: ShortcutCommand };
 
+export function defaultShortcutConflict(
+  command: ShortcutCommand,
+  overrides: ShortcutOverrides,
+  environment: ShortcutEnvironment,
+  enabled: Partial<Record<GlobalShortcutCommand, boolean>>,
+) {
+  if (overrides[command] || globalShortcutCommand(command)) return null;
+  const refusal = shortcutRefusal(command, defaultShortcut(command, environment), overrides, environment, enabled);
+  return refusal?.kind === "taken" ? refusal : null;
+}
+
 export function shortcutRefusal(
   command: ShortcutCommand,
   key: TalkKey,
@@ -253,13 +264,17 @@ export function shortcutRefusal(
 ): ShortcutRefusal | null {
   if (!validForCommand(command, key)) return { kind: "invalid" };
   if (isReservedShortcut(key, environment)) return { kind: "reserved" };
-  const owner = ALL_SHORTCUT_COMMANDS.find((other) => {
+  const matches = (other: ShortcutCommand) => {
     if (other === command || (globalShortcutCommand(other) && !enabled[other])) return false;
     const binding = resolveShortcut(other, overrides, environment);
     if (sameShortcut(binding, key)) return true;
     if (!recording || globalShortcutCommand(command) || globalShortcutCommand(other)) return false;
     return shortcutKeyMatches(recording, binding);
-  });
+  };
+  const savedOwner = ALL_SHORTCUT_COMMANDS.find((other) => overrides[other] && matches(other));
+  if (savedOwner) return { kind: "taken", command: savedOwner };
+  const saved = overrides[command];
+  const owner = saved && sameShortcut(saved, key) ? undefined : ALL_SHORTCUT_COMMANDS.find(matches);
   if (owner) return { kind: "taken", command: owner };
   if (recording && !environment.browser && numberedIndex(key, "switchServer", environment) !== null)
     return { kind: "reserved" };
