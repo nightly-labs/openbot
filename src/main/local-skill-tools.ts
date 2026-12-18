@@ -59,19 +59,21 @@ export function localSkillTools(skills: SkillMarketplaceService): LocalSkillTool
     uninstall: (input) => skills.uninstall(input).pipe(toToolOperationFailed),
     create: (input) =>
       Effect.gen(function* () {
-        const skill = yield* library.create(input.agentId, input.sourcePath).pipe(toToolOperationFailed);
         const source = posix.normalize(input.sourcePath);
-        if (MANAGED_SKILL_FOLDERS.some((folder) => source === `${folder}/${skill.slug}`)) return skill;
-        yield* skills.installLocal({ agentId: input.agentId, skillId: skill.id, revision: skill.version }).pipe(
-          Effect.mapError(
-            (failure) =>
-              new ToolOperationFailed({
-                cause: new Error(
-                  `Skill ${skill.id} was saved as revision ${skill.version}, but installation failed${failure.cause instanceof Error ? `: ${failure.cause.message}` : "."} Read it and retry install_local_skill; do not create it again.`,
-                ),
-              }),
-          ),
-        );
+        const { skill, installFailure } = yield* skills
+          .createLocal({
+            agentId: input.agentId,
+            checkCapacity: !MANAGED_SKILL_FOLDERS.some((folder) => posix.dirname(source) === folder),
+            create: library.create(input.agentId, input.sourcePath),
+            installs: (created) => !MANAGED_SKILL_FOLDERS.some((folder) => source === `${folder}/${created.slug}`),
+          })
+          .pipe(toToolOperationFailed);
+        if (installFailure)
+          return yield* new ToolOperationFailed({
+            cause: new Error(
+              `Skill ${skill.id} was saved as revision ${skill.version}, but installation failed${installFailure.cause instanceof Error ? `: ${installFailure.cause.message}` : "."} Read it and retry install_local_skill; do not create it again.`,
+            ),
+          });
         return skill;
       }),
   };
