@@ -1261,10 +1261,14 @@ export class BrowserCdpEngine {
           this.#pointer = { point: coordinates, sessionId };
           const press = dispatchMouseClick(send, coordinates, button, totalClicks, modifiers, sessionId, from);
           if (!element) return yield* press;
-          const missed = yield* guardedPress(send, element, contextId, sessionId, press);
-          if (missed === undefined) return;
+          const outcome = yield* guardedPress(send, element, contextId, sessionId, press);
+          if (outcome.kind === "reached") return;
+          if (outcome.kind === "unseen")
+            return yield* browserFailure(new Error(sourceText("error.backend.browserClickNotReceived")));
           if (attempt >= CLICK_PRESS_ATTEMPTS)
-            return yield* browserFailure(new Error(sourceText("error.backend.browserClickMoved", { element: missed })));
+            return yield* browserFailure(
+              new Error(sourceText("error.backend.browserClickMoved", { element: outcome.element })),
+            );
         }
       }),
     );
