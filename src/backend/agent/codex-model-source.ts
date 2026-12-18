@@ -1,18 +1,106 @@
 import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   DEFAULT_MODEL_SERVERS,
   PROVIDER_MODEL_SOURCE_NAME_LIMIT,
   type ProviderModelSource,
 } from "@openbot/contracts/ipc";
+import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
+import { parse as parseToml } from "smol-toml";
 import type { AgentClient } from "../agent-client";
 import { decodeRecordResponse, getRecord, getString, isRecord } from "../protocol";
+
+const logger = createOpenBotLogger("provider-runtime");
 
 const OPENAI_PROVIDER_ID = "openai";
 
 export const CODEX_VARIABLE_PROVIDER = "openbot_environment";
+
+const SHARED_PROVIDER_SETTINGS = [
+  "name",
+  "base_url",
+  "wire_api",
+  "env_key",
+  "env_key_instructions",
+  "requires_openai_auth",
+  "request_max_retries",
+  "stream_max_retries",
+  "stream_idle_timeout_ms",
+] as const;
+
+const UNSHARED_PROVIDER_SIGN_IN = [
+  "experimental_bearer_token",
+  "auth",
+  "gateway_oauth",
+  "aws",
+  "credential_file",
+  "http_headers",
+  "env_http_headers",
+] as const;
+
+const PROVIDER_ID = /^[A-Za-z0-9_-]+$/;
+
+function addressWithoutSignIn(value: unknown): value is string {
+  if (typeof value !== "string" || !value.trim()) return false;
+  const url = URL.parse(value.trim());
+  return url !== null && !url.username && !url.password;
+}
+
+function tomlValue(value: unknown): string | null {
+  if (typeof value === "string") return JSON.stringify(value);
+  if (typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value))) return String(value);
+  return null;
+}
+
+function catalogFile(value: string, home: string): string | null {
+  try {
+    if (value.startsWith("file:")) return fileURLToPath(value);
+  } catch {
+    return null;
+  }
+  if (value === "~" || value.startsWith("~/") || value.startsWith("~\\")) return join(homedir(), value.slice(2));
+  return resolve(home, value);
+}
+
+function sharedProviderRoute(config: unknown): string[] {
+  const providerId = getString(config, "model_provider")?.trim();
+  if (!providerId || providerId === OPENAI_PROVIDER_ID || providerId === CODEX_VARIABLE_PROVIDER) return [];
+  if (!PROVIDER_ID.test(providerId)) return [];
+  const provider = getRecord(getRecord(config, "model_providers"), providerId);
+  if (provider && UNSHARED_PROVIDER_SIGN_IN.some((setting) => provider[setting] !== undefined)) return [];
+  if (provider?.base_url !== undefined && !addressWithoutSignIn(provider.base_url)) return [];
+  return [
+    `model_provider=${JSON.stringify(providerId)}`,
+    ...SHARED_PROVIDER_SETTINGS.flatMap((setting) => {
+      const value = tomlValue(provider?.[setting]);
+      return value === null ? [] : [`model_providers.${providerId}.${setting}=${value}`];
+    }),
+  ];
+}
+
+export function codexSharedRouteOverrides(home: string): string[] {
+  let config: unknown;
+  try {
+    config = parseToml(readFileSync(join(home, "config.toml"), "utf8"));
+  } catch (error) {
+    if (!(isRecord(error) && error.code === "ENOENT"))
+      logger.warn("OpenBot could not read the Codex model route for an added account.");
+    return [];
+  }
+  const catalog = getString(config, "model_catalog_json")?.trim();
+  const catalogPath = catalog ? catalogFile(catalog, home) : null;
+  const baseUrl = getString(config, "openai_base_url");
+  return [
+    ...(catalogPath && existsSync(catalogPath) ? [`model_catalog_json=${JSON.stringify(catalogPath)}`] : []),
+    ...(addressWithoutSignIn(baseUrl) ? [`openai_base_url=${JSON.stringify(baseUrl.trim())}`] : []),
+    ...sharedProviderRoute(config),
+  ];
+}
 
 function codexModelSource(config: unknown): ProviderModelSource | null {
   const providerId = getString(config, "model_provider")?.trim() || OPENAI_PROVIDER_ID;
@@ -35,7 +123,8 @@ function codexStartSettings(config: unknown, timeoutMs: number) {
   const providerId = getString(config, "model_provider")?.trim() || OPENAI_PROVIDER_ID;
   const provider = getRecord(getRecord(config, "model_providers"), providerId);
   const catalog = getString(config, "model_catalog_json")?.trim() || null;
-  const key = (catalogHash: string | null) => JSON.stringify([providerId, provider, catalog, catalogHash]);
+  const baseUrl = getString(config, "openai_base_url")?.trim() || null;
+  const key = (catalogHash: string | null) => JSON.stringify([providerId, provider, catalog, catalogHash, baseUrl]);
   if (!catalog) return Effect.succeed(key(null));
   return Effect.tryPromise({
     try: async (signal) =>

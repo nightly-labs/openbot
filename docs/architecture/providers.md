@@ -2087,6 +2087,21 @@ in place of the pool and version line, so the user sees why the list is not Open
 `openbot_environment` provider above is not a source: the user set it on this page, and Codex keeps
 OpenAI's list with it. A joined server gives the source on `provider-model-source-v1`.
 
+A ChatGPT account after the first has its own empty Codex home, so its Codex does not read the user's
+`config.toml`. When OpenBot starts the Codex of such an account, `codexSharedRouteOverrides` reads that
+file in the own home and gives the model route to the app-server as `-c` overrides (#33006):
+`model_catalog_json` as an absolute path (a relative path is relative to the own home) when the file is
+there, `openai_base_url`, and `model_provider` with the plain settings of that provider (`name`,
+`base_url`, `wire_api`, `env_key`, `env_key_instructions`, `requires_openai_auth` and the retry and
+timeout settings). It gives no address with a user name or password, and no provider that has a sign-in
+setting that it does not give (`experimental_bearer_token`, `auth`, `gateway_oauth`, `aws`,
+`credential_file`, `http_headers` or `env_http_headers`). It gives nothing to an account that signed in
+with an API key, and nothing else from the file: profiles, MCP servers, sign-in and workspace settings
+stay in each home. The `openbot_environment` overrides come last, so `OPENAI_BASE_URL` still wins.
+`codexStartSettings` puts `openai_base_url` in the start key, so a changed route or catalog restarts
+the own process and the process of each account before its next turn. Run
+`bun scripts/codex-account-route-e2e.ts` to check it with the real Codex app-server.
+
 The commands that agents run can read the variables: Claude Code and the Antigravity CLI pass their
 environment on, and Codex leaves out the names with `KEY`, `SECRET` or `TOKEN`. With a proxy, the proxy
 picks the account for each request, so the account of an agent and the account pool no longer choose the

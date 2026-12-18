@@ -46,7 +46,7 @@ import {
   codexHomeUsesApiKey,
   readCodexApiModels,
 } from "./agent/codex-api-models";
-import { CODEX_VARIABLE_PROVIDER, readCodexModelSource } from "./agent/codex-model-source";
+import { CODEX_VARIABLE_PROVIDER, codexSharedRouteOverrides, readCodexModelSource } from "./agent/codex-model-source";
 import type { ImageFitter } from "./agent/image-reader";
 import { readMuseAccount } from "./agent/muse-login";
 import { claudeModelName, modelsAfterOpenCodeDiscoveryFailure, serviceTierFields } from "./agent/provider-models";
@@ -892,7 +892,12 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     createClient: (cli, requestTimeoutMs, context) => {
       const { SSL_CERT_FILE: _openBotRoots, ...serverEnvironment } = context.serverEnvironment ?? {};
       const variables = context.providerEnvironment?.("codex") ?? {};
-      const overrides = codexVariableOverrides(variables);
+      const variableOverrides = codexVariableOverrides(variables);
+      const accountHome = context.accountEnvironment?.CODEX_HOME;
+      const sharedRoute =
+        accountHome && !codexHomeUsesApiKey(accountHome)
+          ? codexSharedRouteOverrides(codexHomeDirectory({ ...process.env, ...serverEnvironment }))
+          : [];
       return new CodexAppServerClient(
         cli.executable,
         requestTimeoutMs,
@@ -903,8 +908,8 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           ...variables,
         },
         context.codexTurnContext,
-        overrides,
-        overrides.length > 0 ? CODEX_ADDRESS_VARIABLE : undefined,
+        [...sharedRoute, ...variableOverrides],
+        variableOverrides.length > 0 ? CODEX_ADDRESS_VARIABLE : undefined,
         context.launchProcess,
         cli.version,
       );
