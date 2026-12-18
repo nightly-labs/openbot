@@ -3,7 +3,7 @@ import { Effect, Option, Schema, Semaphore } from "effect";
 
 const logger = createOpenBotLogger("provider-runtime");
 
-export const OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models";
+const OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models";
 
 const FETCH_TIMEOUT_MS = 5_000;
 const FRESH_FOR_MS = 60 * 60 * 1_000;
