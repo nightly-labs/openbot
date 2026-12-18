@@ -706,6 +706,11 @@ export class ProviderAccounts {
       .map((account) => account.id);
   }
 
+  recentUsage(accountId: string): AccountUsageLimit | null {
+    if (this.#usageFailures.has(accountId) || Date.now() - this.#usageGate(accountId).readAt > 10 * 60_000) return null;
+    return this.keptUsage(accountId);
+  }
+
   keptUsage(accountId: string): AccountUsageLimit | null {
     return this.#usage.get(accountId)?.limit ?? null;
   }

@@ -371,6 +371,7 @@ import { OPENBOT_MCP_CAPABILITY } from "@openbot/contracts/team-protocol/openbot
 import { type OptionalTeamEvent, optionalTeamEvent } from "@openbot/contracts/team-protocol/optional-events";
 import { OWNER_TRANSFER_CAPABILITY } from "@openbot/contracts/team-protocol/owner-transfer-v1";
 import { PLUGIN_CATALOG_CAPABILITY } from "@openbot/contracts/team-protocol/plugin-catalog-v1";
+import { ASSISTANCE_CAPABILITY } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import {
   TEAM_PROMPT_DETAIL_CAPABILITY,
   withPromptQuestionDetails,
@@ -4319,6 +4320,7 @@ export class TeamApiServer {
           return this.#options.agentNotificationLevels !== undefined;
         if (capability === SIDEBAR_PINS_CAPABILITY || capability === SIDEBAR_FOLDER_PINS_CAPABILITY)
           return this.#options.sidebarPins !== undefined;
+        if (capability === ASSISTANCE_CAPABILITY) return this.#options.agents.followUps?.assistance !== undefined;
         if (capability === FOLLOW_UPS_CAPABILITY) return this.#options.agents.followUps !== undefined;
         if (capability === NOTIFICATION_RULES_CAPABILITY || capability === NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY)
           return this.#options.notificationRules !== undefined;

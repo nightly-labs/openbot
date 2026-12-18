@@ -242,7 +242,7 @@ type TeamApiAgentMethods = Pick<
 export type TeamApiAgents = TeamApiAgentMethods & {
   followUps?: Pick<
     AgentService["followUps"],
-    "status" | "serverStatus" | "list" | "change" | "subscribe" | "reconcile" | "forget"
+    "status" | "serverStatus" | "list" | "change" | "assistance" | "subscribe" | "reconcile" | "forget"
   >;
   readonly meetEnabled?: boolean;
   readonly meetModelSettings?: AgentService["meetModelSettings"];

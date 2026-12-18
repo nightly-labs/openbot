@@ -609,6 +609,11 @@ import {
 } from "@openbot/contracts/team-protocol/pending-prompts-v1";
 import { PHONE_FEEDBACK_CAPABILITY, PHONE_FEEDBACK_ROUTES } from "@openbot/contracts/team-protocol/phone-feedback-v1";
 import {
+  ASSISTANCE_CAPABILITY,
+  ASSISTANCE_ROUTES,
+  decodeAssistanceResponse,
+} from "@openbot/contracts/team-protocol/proactive-assistance-v1";
+import {
   PROMPT_CACHE_TTL_CAPABILITY,
   PROMPT_CACHE_TTL_PI_CAPABILITY,
 } from "@openbot/contracts/team-protocol/prompt-cache-ttl-v1";
@@ -4070,6 +4075,12 @@ try {
     now: () => followUpTime,
     arm: () => {},
     failed: () => assert.fail("Unexpected follow-up error"),
+    assistance: {
+      describe: () => ({ model: "gpt-6.1-terra", remainingPercent: null }),
+      available: () => true,
+      generate: () => Effect.die("Settings cannot start a model"),
+      measured: () => null,
+    },
     spare: () => true,
     redact: (text) => text,
     review: ({ sources, open }) =>
@@ -13907,6 +13918,89 @@ try {
         "Watch again for a check that the member did not stop is stale. A malformed watch is refused",
         unknownWatch.status === 409 && badWatch.status === 400,
         [unknownWatch.status, badWatch.status],
+      );
+      const smartOptions = {
+        protocol: TEAM_PROTOCOL_V10,
+        capabilities: [FOLLOW_UPS_CAPABILITY, ASSISTANCE_CAPABILITY],
+      };
+      const smartRead = async (token: string) =>
+        decodeAssistanceResponse(
+          (await call("POST", ASSISTANCE_ROUTES.list, { ...smartOptions, token, json: {} })).body,
+        );
+      const smartChange = (json: unknown) =>
+        call("POST", ASSISTANCE_ROUTES.change, { ...smartOptions, token: bobToken, json });
+      const unsupported = await call("POST", ASSISTANCE_ROUTES.list, { ...options, token: bobToken, json: {} });
+      const smart = await smartRead(bobToken);
+      const primary = smart.choices.find((choice) => choice.agentId === "agent-ada");
+      assert.ok(primary);
+      const enable = {
+        kind: "settings",
+        revision: smart.revision,
+        settings: {
+          ...smart.settings,
+          agentId: primary.agentId,
+          selection: primary.selection,
+          allowUnpriced: !primary.priced,
+        },
+      };
+      const smartChanged = await smartChange(enable);
+      const savedSmart = await smartRead(bobToken);
+      const activePace = await smartChange({
+        kind: "settings",
+        revision: savedSmart.revision,
+        settings: { ...savedSmart.settings, contact: true, frequency: "active" },
+      });
+      const sending = await smartRead(bobToken);
+      const unchanged = await smartRead(adaToken);
+      const privateList = await smartChange({
+        kind: "settings",
+        revision: sending.revision,
+        settings: { ...sending.settings, contact: false },
+      });
+      const silent = await smartRead(bobToken);
+      check(
+        "A member can enable adaptive messages and return to the private list without changing another member's pace",
+        !savedSmart.settings.contact &&
+          activePace.status === 200 &&
+          sending.settings.contact &&
+          sending.settings.frequency === "active" &&
+          !unchanged.settings.contact &&
+          unchanged.settings.frequency === "normal" &&
+          privateList.status === 200 &&
+          !silent.settings.contact &&
+          silent.settings.frequency === "active" &&
+          silent.usage.reviews === savedSmart.usage.reviews,
+        [activePace.status, privateList.status],
+      );
+      const staleSmart = await smartChange(enable);
+      const injection = await smartChange({ ...enable, memberId: adaId });
+      const negative = await smartChange({ ...enable, settings: { ...enable.settings, dailyLimitCents: -1 } });
+      accessLevels = { revision: 101, everyone: { "agent-ada": "view" }, roles: [] };
+      const masked = await smartRead(bobToken);
+      const forbidden = await smartChange({ ...enable, revision: silent.revision });
+      accessLevels = beforeHidden;
+      check(
+        "Proactive assistance is optional, private, versioned and restricted to chat access",
+        list(field(compat.body, "capabilities")).includes(ASSISTANCE_CAPABILITY) &&
+          !list(field(old.body, "capabilities")).includes(ASSISTANCE_CAPABILITY) &&
+          unsupported.status === 400 &&
+          smartChanged.status === 200 &&
+          savedSmart.settings.agentId === primary.agentId &&
+          unchanged.settings.agentId === null &&
+          staleSmart.status === 409 &&
+          injection.status === 400 &&
+          negative.status === 400 &&
+          masked.settings.agentId === null &&
+          !masked.choices.some((choice) => choice.agentId === primary.agentId) &&
+          forbidden.status === 403,
+        [
+          unsupported.status,
+          smartChanged.status,
+          staleSmart.status,
+          injection.status,
+          negative.status,
+          forbidden.status,
+        ],
       );
     } finally {
       bobFollow.socket.close();

@@ -16,6 +16,7 @@ import { notificationForAgentEvent } from "@openbot/team-client/agent-notificati
 import { Effect } from "effect";
 import type { LearnedSkillDraft, SkillLearner } from "../src/backend/agent/skill-learning";
 import type { LocalSkillTools } from "../src/backend/agent/skill-tools";
+import { THREAD_TITLE_MARKER } from "../src/backend/agent/thread-title";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/memory-review-e2e");
@@ -67,6 +68,8 @@ const CONTROL = ${JSON.stringify(controlPath)};
 const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
 let buffer = "";
 let threads = 0;
+let readOnlyProfile = false;
+const efforts = { defaultReasoningEffort: "medium", supportedReasoningEfforts: ["none", "low", "medium"].map((reasoningEffort) => ({ reasoningEffort })) };
 let turns = 0;
 const waiting = new Map();
 process.stdout.on("error", (error) => {
@@ -94,14 +97,16 @@ const answer = (message) => {
     case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
     case "model/list": return write({ id: message.id, result: { data: [
-      { model: "gpt-6-luna", displayName: "GPT-6 Luna" },
-      { model: "gpt-6.3-astra", displayName: "GPT-6.3 Astra" },
+      { model: "gpt-6-luna", displayName: "GPT-6 Luna", ...efforts },
+      { model: "gpt-6.3-astra", displayName: "GPT-6.3 Astra", ...efforts },
       { model: "gpt-6-unpriced", displayName: "GPT-6 Unpriced" },
     ] } });
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
     case "config/read": return write({ id: message.id, result: config });
     case "config/batchWrite": return write({ id: message.id, result: {} });
-    case "thread/start": return write({ id: message.id, result: { thread: { id: "thread-" + process.pid + "-" + (++threads), turns: [] } } });
+    case "thread/start":
+      readOnlyProfile = params.ephemeral === true && params.persistSession === false && params.sandbox === "read-only" && params.dynamicTools?.length === 0;
+      return write({ id: message.id, result: { thread: { id: "thread-" + process.pid + "-" + (++threads), turns: [] } } });
     case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
     case "thread/turns/list":
@@ -116,6 +121,7 @@ const answer = (message) => {
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const turn = { threadId: params.threadId, turnId, calls: [] };
+      if (text.startsWith(${JSON.stringify(THREAD_TITLE_MARKER)})) return finish(turn, '{"title":"Work"}');
       if (text.includes("OpenBot note, not a message from the user.")) {
         log({method:"check-in",text,result:turnId});
         if (text.includes("Visit the venue by taxi")) {
@@ -129,6 +135,18 @@ const answer = (message) => {
         const data = JSON.parse(text.split("\\n").at(-1));
         const source = data.sources.findIndex(item => item.text.includes("I will send the release notes."));
         log({method:"follow-up",text,model:params.model});
+        const request = data.sources.findIndex(item => item.text.startsWith("I need the specification for P-901."));
+        if (request >= 0 && text.includes("unsent draft")) {
+          const evidence = "I need the specification for P-901.";
+          log({method:"primary",text,model:params.model,result:{readOnlyProfile,effort:params.effort}});
+          const usage = {inputTokens:300,cachedInputTokens:20,cacheWriteInputTokens:0,outputTokens:75,reasoningOutputTokens:5};
+          write({method:"thread/tokenUsage/updated",params:{threadId:turn.threadId,turnId,tokenUsage:{last:usage,total:usage}}});
+          return finish(turn,JSON.stringify({
+            items:[{source:request,topic:"goal",title:"Request the specification",reason:"The specification is missing.",evidence,draft:null,due:null,replaces:null}],
+            resolved:[],
+            offer:{source:request,kind:"nextStep",evidence,earlier:null,message:"I drafted a request for P-901.",draft:"Could you share the specification for P-901?"}
+          }));
+        }
         const visit = data.sources.findIndex(item => item.text.startsWith("I will visit the venue by "));
         if (visit >= 0) {
           const evidence = data.sources[visit].text;
@@ -470,6 +488,19 @@ function learnedLines(agentId: string) {
 
 function turnPrompt(text: string) {
   return logged("turn").find((entry) => entry.text.includes(text))?.text ?? "";
+}
+
+async function chatPrompt(agentId: string, text: string, scope: "main" | "task") {
+  const offset = logged("turn").length;
+  if (scope === "task") await startTask(agentId, text);
+  else await send(agentId, text);
+  const sent = logged("turn")
+    .slice(offset)
+    .filter((entry) => entry.text.endsWith(text));
+  assert.equal(sent.length, 1);
+  const prompt = sent[0]?.text;
+  assert.ok(prompt);
+  return prompt;
 }
 
 function errorsFor(agentId: string, since: number) {
@@ -1487,15 +1518,12 @@ try {
       const id = followedAgent;
       assert.ok(id);
       const cue = "one next step easier";
-      await startTask(id, "Can we shorten the release notes?");
-      assert.ok(!logged("turn").at(-1)?.text.includes(cue));
-      await send(id, "Can we shorten the release notes?");
-      const prompt = logged("turn").at(-1)?.text;
-      assert.ok(prompt);
+      const question = "Can we shorten the release notes?";
+      assert.ok(!(await chatPrompt(id, question, "task")).includes(cue));
+      const prompt = await chatPrompt(id, question, "main");
       assert.ok(prompt.includes(cue));
       assert.ok(!prompt.includes("Here are the release notes.") && !prompt.includes(SECRET));
-      await send(id, "How do I make coffee?");
-      assert.ok(!logged("turn").at(-1)?.text.includes(cue));
+      assert.ok(!(await chatPrompt(id, "How do I make coffee?", "main")).includes(cue));
       return { related: true, separateTask: false, unrelated: false };
     },
   );
@@ -1517,18 +1545,14 @@ try {
     assert.equal(waiting.previous?.messageId, original.messageId);
     assert.equal(waiting.draft, null);
     const hint = "check the current sender's earlier messages";
-    await startTask(id, "Read the release notes in a separate task.");
-    assert.ok(!logged("turn").at(-1)?.text.includes(hint));
-    await send(id, "Publish the release notes.");
-    const foreground = logged("turn").at(-1)?.text;
-    assert.ok(foreground);
+    assert.ok(!(await chatPrompt(id, "Read the release notes in a separate task.", "task")).includes(hint));
+    const foreground = await chatPrompt(id, "Publish the release notes.", "main");
     assert.ok(foreground.includes(hint));
     assert.ok(!foreground.includes(waiting.title) && !foreground.includes(request) && !foreground.includes(SECRET));
     await send(id, "Maya approved it.");
     await waitFor("the request to close", () => read()?.state === "done");
     assert.equal(read()?.id, original.id);
-    await send(id, "What can we do next?");
-    assert.ok(!logged("turn").at(-1)?.text.includes(hint));
+    assert.ok(!(await chatPrompt(id, "What can we do next?", "main")).includes(hint));
     return { sameReminder: true, taskIsolated: true, noPrivateItemInForeground: true };
   });
 
@@ -1647,6 +1671,79 @@ try {
     );
   }
 
+  await check("The primary agent uses one tool-free review in a real agent session", async () => {
+    const member = SIGNED_OUT_CHANNEL_MEMBER_ID;
+    const agent = followedAgent && store.get(followedAgent);
+    assert.ok(agent);
+    const initial = await runCauseEffect(service.followUps.assistance(member));
+    const choice = initial.choices.find((entry) => entry.agentId === agent.id);
+    assert.ok(choice);
+    await runCauseEffect(
+      service.followUps.assistance(member, {
+        kind: "settings",
+        revision: initial.revision,
+        settings: {
+          ...initial.settings,
+          agentId: agent.id,
+          selection: choice.selection,
+          allowUnpriced: !choice.priced,
+        },
+      }),
+    );
+    const legacy = service.followUps.list(member).reviewsToday;
+    const calls = logged("follow-up").length;
+    await send(agent.id, `I need the specification for P-901. ${SECRET}`);
+    await waitFor(
+      "the completion of the primary review",
+      () => logged("primary").length && !service.followUps.list(member).pending,
+    );
+    const results = await runCauseEffect(service.followUps.assistance(member));
+    assert.equal(logged("primary").length, 1);
+    const reviewed = logged("primary")[0];
+    assert.ok(reviewed);
+    assert.equal(reviewed.model, choice.model);
+    assert.deepEqual(reviewed.result, { readOnlyProfile: true, effort: "none" });
+    assert.ok(!reviewed.text.includes(SECRET));
+    assert.equal(logged("follow-up").length, calls + 1);
+    assert.equal(results.offers[0]?.draft, "Could you share the specification for P-901?");
+    assert.equal(service.followUps.list(member).reviewsToday, legacy);
+    assert.equal(results.usage.reviews, 1);
+    assert.equal(results.usage.tokens, 375);
+    return { model: choice.model, requests: results.usage.reviews, tokens: results.usage.tokens };
+  });
+  await check(
+    "Declining a suggestion in chat leaves the draft private and slows that type without another review",
+    async () => {
+      const member = SIGNED_OUT_CHANNEL_MEMBER_ID;
+      const agent = followedAgent ? store.get(followedAgent) : null;
+      assert.ok(agent?.threadId);
+      const before = await runCauseEffect(service.followUps.assistance(member));
+      const draft = before.offers[0];
+      assert.ok(draft);
+      await runCauseEffect(
+        service.followUps.assistance(member, {
+          kind: "settings",
+          revision: before.revision,
+          settings: { ...before.settings, contact: true },
+        }),
+      );
+      await waitFor("the private suggestion in the main chat", () =>
+        database
+          .readConversation(agent.id, agent.threadId)
+          .messages.some((entry) => entry.author === "assistant" && entry.text === draft.message),
+      );
+      const answer = await chatPrompt(agent.id, "No thanks.", "main");
+      assert.ok(answer.includes("declined your previous suggestion"));
+      assert.ok(!answer.includes(draft.draft));
+      const after = await runCauseEffect(service.followUps.assistance(member));
+      assert.deepEqual(after.offers, before.offers);
+      assert.deepEqual(after.ratings, [{ kind: "nextStep", accepted: false }]);
+      assert.equal(after.quiet[0]?.kind, "nextStep");
+      assert.equal(after.usage.reviews, before.usage.reviews);
+      assert.equal(service.followUps.list(member).pending, 0);
+      return { privateDraft: true, feedback: true, additionalReviews: 0 };
+    },
+  );
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

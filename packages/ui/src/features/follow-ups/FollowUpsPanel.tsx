@@ -8,6 +8,7 @@ import {
   type FollowUpChange,
   type FollowUpInclusion,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import type { AssistanceChange } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import {
   type FollowUpListRow,
   type FollowUpMove,
@@ -49,6 +50,7 @@ import ideas from "../../assets/plush/proactivity-ideas.webp";
 import nextSteps from "../../assets/plush/proactivity-next-steps.webp";
 import replies from "../../assets/plush/proactivity-replies.webp";
 import { ServerLogo } from "../servers/ServerLogo";
+import { AlertHours, AssistanceOffers, AssistancePanel } from "./AssistancePanel";
 import { FollowUpRow } from "./FollowUpRow";
 import { FollowUpSources, type PersonalFollowUpControls } from "./PersonalFollowUpSettings";
 
@@ -62,6 +64,7 @@ function TopicIcon(props: { topic: FollowUpTopic }) {
 export interface FollowUpSettingsAction extends PersonalFollowUpControls {
   error: string | null;
   target: { serverId: string; topics?: boolean };
+  assistance: (serverId: string, command: AssistanceChange) => Promise<boolean>;
   retry: () => void;
   retryServer: (serverId: string) => void;
   include: (serverId: string, change: FollowUpInclusion) => Promise<boolean>;
@@ -159,6 +162,7 @@ export function FollowUpSettingsPanel(props: { settings: FollowUpSettingsAction 
         {(target) => (
           <div class="follow-up-options-card">
             <ServerPicker {...props.settings} />
+            <AssistancePanel {...props.settings} />
             <FollowUpData {...props.settings} initialServerId={target.serverId} />
           </div>
         )}
@@ -206,6 +210,7 @@ function ServerPicker(props: FollowUpSettingsAction) {
       </Show>
       <details
         class="follow-up-data"
+        aria-label={t("server.rail.label")}
         onToggle={(event) => {
           if (event.currentTarget.open) {
             const list = event.currentTarget.querySelector<HTMLElement>(".follow-up-server-list");
@@ -296,6 +301,7 @@ function FollowUpData(props: FollowUpSettingsAction & { initialServerId: string 
   return (
     <details
       class="follow-up-data"
+      aria-label={t("followUps.data")}
       open={!!props.initialServerId}
       onToggle={(event) => {
         const current = event.currentTarget;
@@ -308,6 +314,12 @@ function FollowUpData(props: FollowUpSettingsAction & { initialServerId: string 
         <ChevronRight aria-hidden="true" />
       </summary>
       <div class="follow-up-tools">
+        <AlertHours
+          optionsId={optionsId}
+          preferences={props.preferences}
+          pending={props.pending}
+          save={(value) => void props.save(value)}
+        />
         <FollowUpSources {...props} optionsId={optionsId} />
         <Reminders {...props} optionsId={optionsId} />
       </div>
@@ -375,7 +387,10 @@ function Reminders(
     requestAnimationFrame(() => (tab ? heading : reminders)?.focus({ preventScroll: true }));
   }
   const reviewing = () => summary().reviewing || summary().loading || summary().pending > 0;
+  const hasOffers = () => current() !== "history" && groups().some((server) => server.assistance?.offers.length);
   const showEmpty = () =>
+    !hasOffers() &&
+    (current() === "history" || !connected().some((server) => server.hasAssistance && !server.assistance)) &&
     current() &&
     !recent() &&
     !overview().hasContent &&
@@ -434,6 +449,7 @@ function Reminders(
   return (
     <details
       class="follow-up-options"
+      aria-label={t("followUps.list")}
       name={props.optionsId}
       open={!!props.initialServerId}
       onToggle={(event) => {
@@ -512,6 +528,15 @@ function Reminders(
                   <Show when={server().online && !server().failed && server().snapshot}>
                     {(snapshot) => (
                       <>
+                        <Show when={current() !== "history" && server().hasAssistance && !server().assistance}>
+                          <div class="follow-up-actions" role="status">
+                            <bdi>{server().name}</bdi>
+                            <span>{t("error.agent.followUpsRead")}</span>
+                            <Button variant="outline" size="sm" onClick={() => props.retryServer(server().id)}>
+                              {t("common.retry")}
+                            </Button>
+                          </div>
+                        </Show>
                         <Show when={!snapshot().included && (groups().length === 1 || !summary().active)}>
                           <div class="follow-up-meta">
                             <bdi>{server().name}</bdi>
@@ -540,6 +565,11 @@ function Reminders(
                 </>
               )}
             </For>
+            <Show when={hasOffers()}>
+              <For each={groups()} keyed={(server) => server.id}>
+                {(server) => <AssistanceOffers {...props} group={server()} />}
+              </For>
+            </Show>
             <Show when={(current() ? overview().hasContent : true) && reviewing()}>
               <div class="follow-up-meta" role="status">
                 <Show
@@ -673,6 +703,7 @@ function Reminders(
             <Show
               when={
                 !topics().count &&
+                !hasOffers() &&
                 !recent() &&
                 !reviewing() &&
                 !summary().incomplete &&

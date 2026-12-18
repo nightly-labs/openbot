@@ -7,9 +7,10 @@ import {
   type ServerSummary,
 } from "@openbot/contracts/ipc";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
-import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
+import { supportsTeamCapability, type TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { FOLLOW_UPS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mistral-code-sign-in-v1";
+import { ASSISTANCE_CAPABILITY } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { PROVIDER_HOST_SIGN_IN_PROVIDERS } from "@openbot/contracts/team-protocol/provider-host-sign-in-v1";
 import { providerSignInRelayProviders } from "@openbot/contracts/team-protocol/provider-sign-in-relays";
 import { PROVIDERS_ADMIN_CODE_SIGN_IN_PROVIDERS } from "@openbot/contracts/team-protocol/providers-v1";
@@ -17,6 +18,12 @@ import { PROVIDERS_SIGN_IN_V3_PROVIDERS } from "@openbot/contracts/team-protocol
 import { PROVIDERS_V4_SIGN_IN_PROVIDERS } from "@openbot/contracts/team-protocol/providers-v4";
 import { PROVIDERS_V8_CAPABILITY } from "@openbot/contracts/team-protocol/providers-v8";
 import { SIGN_IN_RELAY_PROVIDERS } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
+
+export function serverHasAssistance(server: ServerSummary): boolean {
+  return (
+    server.kind === "local" || supportsTeamCapability(server.compatibility?.capabilities ?? [], ASSISTANCE_CAPABILITY)
+  );
+}
 
 export function serverHasFollowUps(server: ServerSummary | undefined): boolean {
   return !!server && serverSupportsCapability(server, FOLLOW_UPS_CAPABILITY);

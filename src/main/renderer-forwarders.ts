@@ -445,17 +445,22 @@ export function createRendererForwarders({
 
   async function notifyAgentEvent(serverId: string, received: AgentEvent): Promise<void> {
     if (received.type === "follow-ups-changed") {
-      if (!received.alert || !Notification.isSupported() || !replyLevel(serverId)) return;
+      if (!received.alert || !replyLevel(serverId)) return;
       const rules = await savedNotificationRules(serverId);
       const level = replyLevel(serverId);
       const current = getMainWindow();
-      if (!level || !current || current.isDestroyed() || appFocused(current)) return;
+      if (!level || !current || current.isDestroyed()) return;
       if (
         rules
           ? !notificationRulesAllow(rules, { kind: "workflow", agentId: null, channelId: null }, "computer", Date.now())
           : level !== "all"
       )
         return;
+      if (current.isFocused()) {
+        sendToRenderer(current, IPC_ENDPOINTS.notifications.followUpsNotice, { serverId });
+        return;
+      }
+      if (!Notification.isSupported() || appFocused(current)) return;
       const translate = getTranslate();
       const notification = new Notification({
         title: translate("followUps.title"),

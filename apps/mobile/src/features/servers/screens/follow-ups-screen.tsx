@@ -33,6 +33,7 @@ import { useThemeColor } from "heroui-native/hooks";
 import { type ComponentType, useState } from "react";
 import { View } from "react-native";
 import { useCSSVariable, useUniwind } from "uniwind";
+import { AlertHours, AssistanceSettingsPage, Suggestions } from "@/features/servers/components/assistance";
 import {
   FollowUpEditor,
   FollowUpSettings,
@@ -97,6 +98,7 @@ export function FollowUpSettingsScreen() {
   const [showReminders, setShowReminders] = useState(false);
   return (
     <PersonalFollowUpSettings state={state}>
+      <AlertHours state={state} />
       <SettingsSection>
         <SettingsRow
           onPress={() => setShowReminders((open) => !open)}
@@ -110,6 +112,10 @@ export function FollowUpSettingsScreen() {
       {showReminders ? <Reminders state={state} /> : null}
     </PersonalFollowUpSettings>
   );
+}
+
+export function PrimaryAgentScreen() {
+  return <FollowUpPage Page={AssistanceSettingsPage} />;
 }
 
 export function FollowUpSourcesScreen() {
@@ -144,6 +150,7 @@ function ProactivitySettings() {
   const { theme } = useUniwind();
   const { preferences, pending, failure, save, include } = useFollowUpActions();
   const servers = useFollowUpSelection();
+  const supported = servers.filter((entry) => entry.hasAssistance && entry.online);
   const syncError = servers.find((server) => server.syncFailed);
   const coverage = followUpCoverage(servers, t, format);
   const [expanded, setExpanded] = useState(false);
@@ -270,6 +277,16 @@ function ProactivitySettings() {
             })
           : null}
         {expanded && matches.length === 0 ? <SettingsNote>{t("common.noMatches")}</SettingsNote> : null}
+        {supported.map((server) => (
+          <SettingsRow
+            key={server.id}
+            value={server.name}
+            disabled={pending}
+            onPress={() => router.push({ pathname: "/settings/proactivity-primary", params: { serverId: server.id } })}
+          >
+            <Typography.Paragraph>{t("followUps.primary")}</Typography.Paragraph>
+          </SettingsRow>
+        ))}
         <SettingsRow onPress={() => router.push("/settings/proactivity-options")}>
           <Typography.Paragraph>{t("followUps.data")}</Typography.Paragraph>
         </SettingsRow>
@@ -337,6 +354,8 @@ function Reminders({ state, serverId }: { state: ReturnType<typeof usePersonalFo
   const alternatives = view ? views.filter((entry) => entry !== view) : topics.views;
   const date = (at: string, zone = preferences.timezone) => format.date(new Date(at), followUpDateFormat(at, zone));
   const showEmpty =
+    (view === "history" ||
+      !showing.some((server) => server.assistance?.offers.length || (server.hasAssistance && !server.assistance))) &&
     !recent &&
     (view ? !hasContent : !topics.count && !topics.views.includes("following") && !summary.incomplete) &&
     !summary.loading &&
@@ -362,6 +381,7 @@ function Reminders({ state, serverId }: { state: ReturnType<typeof usePersonalFo
   }
   return (
     <>
+      {view !== "history" ? <Suggestions groups={showing} state={state} /> : null}
       <View className="gap-2">
         {view || alternatives.length ? (
           <View className="flex-row flex-wrap items-center gap-3 px-4">

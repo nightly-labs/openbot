@@ -2175,6 +2175,26 @@ export class ProviderRuntime implements ProviderPort {
     };
   }
 
+  remainingForBackground(provider: AgentProvider, accountId: string | undefined, model: string): number | null {
+    if (!accountUsageCoversModel(provider, model)) return null;
+    const account = this.#providerAccounts?.account(provider, accountId);
+    const limit = account
+      ? this.#providerAccounts?.recentUsage(account.id)
+      : (accountId && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID) ||
+          this.#usageReadFailed.has(provider) ||
+          this.#usageUnreported.has(provider) ||
+          Date.now() - this.#usageGate(provider).readAt > 10 * 60_000
+        ? null
+        : this.#lastUsage.get(provider);
+    if (!limit || limit.readFailed || usageWindowHasReset(limit)) return null;
+    const quota = usageQuotaForModel(limit, model);
+    if (!quota) return null;
+    const windows = [quota.primary, quota.secondary, limit.tertiary].flatMap((window) =>
+      window ? [window.usedPercent] : [],
+    );
+    return windows.length ? Math.max(0, Math.min(100, Math.floor(100 - Math.max(...windows)))) : null;
+  }
+
   poolStrategy(provider: AgentProvider): ProviderAccountPoolStrategy {
     return this.#providerAccounts?.pool(provider)?.strategy ?? "fillFirst";
   }

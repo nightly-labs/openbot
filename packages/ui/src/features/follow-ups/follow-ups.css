@@ -600,3 +600,29 @@
 .follow-up-data[open] > summary > svg {
   transform: rotate(90deg);
 }
+
+.follow-up-assistance,
+.follow-up-hours {
+  padding: 0 var(--openbot-space-4) var(--openbot-space-4);
+  overflow-wrap: anywhere;
+}
+
+.follow-up-assistance :is(select, input),
+.follow-up-hours select,
+.follow-up-row textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.follow-up-settings .follow-up-advanced > summary {
+  cursor: pointer;
+  font-weight: var(--openbot-weight-semibold);
+  padding-block: var(--openbot-space-2);
+}
+
+.follow-up-row .follow-up-actions .ui-button {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--openbot-control-sm);
+  white-space: normal;
+}
