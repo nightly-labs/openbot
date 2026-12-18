@@ -105,6 +105,7 @@ export function collectProviderUsage(
         output: count(value.outputTokens),
       },
     });
+    recordAntigravitySubagents(usage, agent.id, session.id, turnId, params);
     return;
   }
   if (session.provider === "opencode") {
@@ -173,6 +174,38 @@ export function collectProviderUsage(
     reportedCost,
     zeroCostUnpriced: sessionCost,
   });
+}
+
+function recordAntigravitySubagents(
+  usage: AgentUsage,
+  agentId: string,
+  sessionId: string,
+  turnId: string,
+  params: unknown,
+): void {
+  const entries = isDynamicRecord(params) && Array.isArray(params.subagentUsage) ? params.subagentUsage : [];
+  for (const entry of entries) {
+    const conversationId = getString(entry, "conversationId");
+    const model = getString(entry, "model");
+    const tokens = getRecord(entry, "tokens");
+    if (!conversationId || !isAgentModel(model) || !tokens) continue;
+    usage.record({
+      agentId,
+      sessionId,
+      turnId,
+      provider: "antigravity",
+      model,
+      counterId: `antigravity:subagent:${conversationId}:${model}`,
+      baseline: isDynamicRecord(entry) && entry.baseline === true,
+      skipEmpty: true,
+      tokens: {
+        uncachedInput: count(tokens.uncachedInput),
+        cachedInput: count(tokens.cachedInput),
+        cacheCreation: count(tokens.cacheCreation),
+        output: count(tokens.output),
+      },
+    });
+  }
 }
 
 export function workflowUsageObserver(

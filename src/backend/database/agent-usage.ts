@@ -41,6 +41,7 @@ export interface UsageSample {
   previousTokens?: UsageTokens | null;
   costCounterId?: string;
   zeroCostUnpriced?: boolean;
+  skipEmpty?: boolean;
 }
 
 export interface SkillLoadSample {
@@ -174,6 +175,7 @@ export class AgentUsage {
             "INSERT INTO agent_usage_checkpoints VALUES (?, ?, ?) ON CONFLICT(agent_id, counter_id) DO UPDATE SET tokens_json = excluded.tokens_json",
           ).run(sample.agentId, sample.costCounterId, JSON.stringify({ reportedCost }));
         if ((!before && sample.baseline) || sample.turnId === "baseline") return null;
+        if (sample.skipEmpty && TOKEN_KEYS.every((key) => !delta[key])) return null;
         const reportedDelta =
           sample.reportedCost === undefined ||
           sample.reportedCost === null ||
