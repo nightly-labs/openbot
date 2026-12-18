@@ -14,6 +14,8 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { isAndroid } from "@/shared/lib/platform";
+import { useAppActive } from "@/shared/lib/use-app-active";
+import { useScreenFocusedWhile } from "@/shared/lib/use-screen-focused-while";
 
 export function ThinkingTextGradient({
   text,
@@ -35,10 +37,13 @@ export function ThinkingTextGradient({
   textStyle?: StyleProp<TextStyle>;
 }) {
   const [width, setWidth] = useState(0);
+  const appActive = useAppActive();
+  const wantsShimmer = enabled && appActive;
+  const shimmering = useScreenFocusedWhile(wantsShimmer) && wantsShimmer;
   const progress = useSharedValue(0);
   useEffect(() => {
     progress.set(0);
-    if (enabled)
+    if (shimmering)
       progress.set(
         withRepeat(
           withTiming(1, {
@@ -51,7 +56,7 @@ export function ThinkingTextGradient({
         ),
       );
     return () => cancelAnimation(progress);
-  }, [enabled, progress]);
+  }, [shimmering, progress]);
   const bandStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: -2 * width * (1 - interpolate(progress.get(), [0, 0.18, 0.82, 1], [0, 0, 1, 1])) }],
   }));

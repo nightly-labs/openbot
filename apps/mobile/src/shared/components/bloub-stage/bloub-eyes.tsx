@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { StyleSheet, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Animated as RNAnimated, Easing as RNEasing, StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
   interpolateColor,
@@ -30,7 +30,16 @@ const ARM_MS = 220;
 const ARM_DELAY_MS = 520;
 
 const MOOD = { duration: 500, easing: SPLASH_EASE_IN_OUT };
+const NATIVE_EASE_OUT = RNEasing.bezier(0.23, 1, 0.32, 1);
+const NATIVE_EASE_IN_OUT = RNEasing.bezier(0.77, 0, 0.175, 1);
 const BLINK_CLOSED = 0.08;
+const BLINK_CLOSE_MS = 144;
+const BLINK_OPEN_MS = 192;
+const BLINK_MS = BLINK_CLOSE_MS + BLINK_OPEN_MS;
+const IDLE_BLINK_INITIAL_DELAY_MS = 1200;
+const IDLE_BLINK_HOLD_MS = 4464;
+const THINK_BLINK_HOLD_MS = 2600;
+const SETTLE_MS = 240;
 const FRAME_COLOR = "#ffffff";
 const FRAME_TINT_DELAY_MS = 500;
 
@@ -104,22 +113,20 @@ const THINK_GLANCES: readonly Glance[] = [
   [0, -4, 420, 600],
 ];
 
-function glanceLoop(glances: readonly Glance[], axis: 0 | 1, delayMs: number): number {
-  const steps = glances.flatMap(([x, y, moveMs, holdMs]) => {
-    const to = axis === 0 ? x : y;
-    return [
-      withTiming(to, { duration: moveMs, easing: SPLASH_EASE_IN_OUT }),
-      withDelay(holdMs, withTiming(to, { duration: 0 })),
-    ];
-  });
-  const [first, ...rest] = steps;
-  return withDelay(delayMs, withRepeat(withSequence(first ?? 0, ...rest), -1));
-}
-
-function blinkOnce(): number[] {
+function blinkOnce(blink: RNAnimated.Value): RNAnimated.CompositeAnimation[] {
   return [
-    withTiming(BLINK_CLOSED, { duration: 144, easing: SPLASH_EASE_IN_OUT }),
-    withTiming(1, { duration: 192, easing: SPLASH_EASE_IN_OUT }),
+    RNAnimated.timing(blink, {
+      toValue: BLINK_CLOSED,
+      duration: BLINK_CLOSE_MS,
+      easing: NATIVE_EASE_IN_OUT,
+      useNativeDriver: true,
+    }),
+    RNAnimated.timing(blink, {
+      toValue: 1,
+      duration: BLINK_OPEN_MS,
+      easing: NATIVE_EASE_IN_OUT,
+      useNativeDriver: true,
+    }),
   ];
 }
 
@@ -134,7 +141,7 @@ function Eye({
   side: -1 | 1;
   mood: BloubMood;
   reduced: boolean;
-  blink: SharedValue<number>;
+  blink: RNAnimated.Value;
   tint: SharedValue<number>;
   eyeColor: string;
 }) {
@@ -180,8 +187,9 @@ function Eye({
   const capsuleStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(tint.get(), [0, 1], [eyeColor, FRAME_COLOR]),
     opacity: 1 - closed.get(),
-    transform: [{ scaleY: blink.get() * (1 - 0.8 * closed.get()) }],
+    transform: [{ scaleY: 1 - 0.8 * closed.get() }],
   }));
+  const blinkStyle = useMemo(() => ({ transform: [{ scaleY: blink }] }), [blink]);
   const smileStyle = useAnimatedStyle(() => {
     const grow = 0.8 + 0.2 * smile.get();
     return {
@@ -192,7 +200,9 @@ function Eye({
 
   return (
     <Animated.View style={[styles.eye, side < 0 ? { left: EYE_INSET } : { right: EYE_INSET }, eyeStyle]}>
-      <Animated.View style={[styles.capsule, capsuleStyle]} />
+      <RNAnimated.View style={[StyleSheet.absoluteFill, blinkStyle]}>
+        <Animated.View style={[styles.capsule, capsuleStyle]} />
+      </RNAnimated.View>
       <Animated.View style={[styles.smile, smileStyle]}>
         <Svg width="100%" height="100%" viewBox="0 0 78 44">
           <Path d="M10 36 Q39 -4 68 36" fill="none" stroke={eyeColor} strokeWidth={18} strokeLinecap="round" />
@@ -291,9 +301,11 @@ export function BloubEyes({
   gazeY: SharedValue<number>;
   eyeColor: string;
 }) {
-  const wanderX = useSharedValue(0);
-  const wanderY = useSharedValue(0);
-  const blink = useSharedValue(1);
+  const [wanderX] = useState(() => new RNAnimated.Value(0));
+  const [wanderY] = useState(() => new RNAnimated.Value(0));
+  const [blink] = useState(() => new RNAnimated.Value(1));
+  const moodX = useSharedValue(0);
+  const moodY = useSharedValue(0);
   const frame = useSharedValue(0);
   const tint = useSharedValue(0);
   const sway = useSharedValue(0);
@@ -303,8 +315,47 @@ export function BloubEyes({
   useEffect(() => {
     const loops = active && !reduced;
     const glances = mood === "idle" ? IDLE_GLANCES : mood === "think" ? THINK_GLANCES : null;
-    const settle = { duration: reduced ? 0 : 240, easing: SPLASH_EASE_OUT };
+    const settle = { duration: reduced ? 0 : SETTLE_MS, easing: SPLASH_EASE_OUT };
+    let glanceTimer: ReturnType<typeof setTimeout> | null = null;
+    let blinkTimer: ReturnType<typeof setTimeout> | null = null;
+    let activeGlance: RNAnimated.CompositeAnimation | null = null;
+    let activeBlink: RNAnimated.CompositeAnimation | null = null;
+    const settleWander = () => {
+      if (reduced) {
+        wanderX.setValue(0);
+        wanderY.setValue(0);
+        return;
+      }
+      activeGlance = RNAnimated.parallel([
+        RNAnimated.timing(wanderX, {
+          toValue: 0,
+          duration: SETTLE_MS,
+          easing: NATIVE_EASE_OUT,
+          useNativeDriver: true,
+        }),
+        RNAnimated.timing(wanderY, {
+          toValue: 0,
+          duration: SETTLE_MS,
+          easing: NATIVE_EASE_OUT,
+          useNativeDriver: true,
+        }),
+      ]);
+      activeGlance.start();
+    };
+    const settleBlink = () => {
+      if (reduced) {
+        blink.setValue(1);
+        return;
+      }
+      activeBlink = RNAnimated.timing(blink, {
+        toValue: 1,
+        duration: 120,
+        useNativeDriver: true,
+      });
+      activeBlink.start();
+    };
     if (loops && mood === "joy") {
+      settleWander();
       const squish = (down: number, up: number) =>
         withSequence(
           withTiming(down, { duration: 200, easing: SPLASH_EASE_OUT }),
@@ -313,7 +364,7 @@ export function BloubEyes({
         );
       squashX.set(squish(1.08, 0.97));
       squashY.set(squish(0.9, 1.04));
-      wanderY.set(
+      moodY.set(
         withSequence(
           withTiming(16, { duration: 200, easing: SPLASH_EASE_OUT }),
           withTiming(-6, { duration: 230, easing: SPLASH_EASE_IN_OUT }),
@@ -333,42 +384,78 @@ export function BloubEyes({
           ),
         );
       sway.set(swing(SWING_DEG));
-      wanderX.set(swing(SWING_X));
+      moodX.set(swing(SWING_X));
     } else if (loops && mood === "cry") {
+      settleWander();
       sway.set(withTiming(0, settle));
       squashX.set(withTiming(1, settle));
       squashY.set(withTiming(1, settle));
-      wanderY.set(withTiming(0, settle));
+      moodY.set(withTiming(0, settle));
       const [first = 0, ...rest] = TREMBLE.map((to) => withTiming(to, { duration: TREMBLE_STEP_MS }));
-      wanderX.set(withSequence(first, ...rest));
+      moodX.set(withSequence(first, ...rest));
     } else if (loops && glances) {
       sway.set(withTiming(0, settle));
       squashX.set(withTiming(1, settle));
       squashY.set(withTiming(1, settle));
+      moodX.set(withTiming(0, settle));
+      moodY.set(withTiming(0, settle));
+      settleWander();
       const delay = mood === "idle" ? 1600 : 120;
-      wanderX.set(
-        withSequence(withTiming(0, { duration: 240, easing: SPLASH_EASE_OUT }), glanceLoop(glances, 0, delay)),
-      );
-      wanderY.set(
-        withSequence(withTiming(0, { duration: 240, easing: SPLASH_EASE_OUT }), glanceLoop(glances, 1, delay)),
-      );
+      let stepIndex = 0;
+      const runGlance = () => {
+        const glance = glances[stepIndex];
+        if (!glance) return;
+        const [toX, toY, moveMs, holdMs] = glance;
+        if (moveMs > 0) {
+          activeGlance = RNAnimated.parallel([
+            RNAnimated.timing(wanderX, {
+              toValue: toX,
+              duration: moveMs,
+              easing: NATIVE_EASE_IN_OUT,
+              useNativeDriver: true,
+            }),
+            RNAnimated.timing(wanderY, {
+              toValue: toY,
+              duration: moveMs,
+              easing: NATIVE_EASE_IN_OUT,
+              useNativeDriver: true,
+            }),
+          ]);
+          activeGlance.start();
+        } else {
+          wanderX.setValue(toX);
+          wanderY.setValue(toY);
+        }
+        stepIndex = (stepIndex + 1) % glances.length;
+        glanceTimer = setTimeout(runGlance, moveMs + holdMs);
+      };
+      glanceTimer = setTimeout(runGlance, SETTLE_MS + delay);
     } else {
       sway.set(withTiming(0, settle));
       squashX.set(withTiming(1, settle));
       squashY.set(withTiming(1, settle));
-      wanderX.set(withTiming(0, settle));
-      wanderY.set(withTiming(0, settle));
+      moodX.set(withTiming(0, settle));
+      moodY.set(withTiming(0, settle));
+      settleWander();
     }
     if (loops && (mood === "idle" || mood === "down")) {
-      blink.set(
-        withDelay(1200, withRepeat(withSequence(withDelay(4464, withTiming(1, { duration: 0 })), ...blinkOnce()), -1)),
-      );
+      settleBlink();
+      const runBlink = () => {
+        activeBlink = RNAnimated.sequence(blinkOnce(blink));
+        activeBlink.start();
+        blinkTimer = setTimeout(runBlink, BLINK_MS + IDLE_BLINK_HOLD_MS);
+      };
+      blinkTimer = setTimeout(runBlink, IDLE_BLINK_INITIAL_DELAY_MS + IDLE_BLINK_HOLD_MS);
     } else if (loops && mood === "think") {
-      blink.set(
-        withRepeat(withSequence(withDelay(2600, withTiming(1, { duration: 0 })), ...blinkOnce(), ...blinkOnce()), -1),
-      );
+      settleBlink();
+      const runBlink = () => {
+        activeBlink = RNAnimated.sequence([...blinkOnce(blink), ...blinkOnce(blink)]);
+        activeBlink.start();
+        blinkTimer = setTimeout(runBlink, BLINK_MS * 2 + THINK_BLINK_HOLD_MS);
+      };
+      blinkTimer = setTimeout(runBlink, THINK_BLINK_HOLD_MS);
     } else {
-      blink.set(withTiming(1, { duration: reduced ? 0 : 120 }));
+      settleBlink();
     }
     tint.set(
       isFrame(mood)
@@ -386,19 +473,32 @@ export function BloubEyes({
         : withTiming(0, { duration: reduced ? 0 : ARM_MS, easing: SPLASH_EASE_OUT }),
     );
     return () => {
-      cancelAnimation(wanderX);
-      cancelAnimation(wanderY);
-      cancelAnimation(blink);
+      if (glanceTimer !== null) clearTimeout(glanceTimer);
+      if (blinkTimer !== null) clearTimeout(blinkTimer);
+      activeGlance?.stop();
+      activeBlink?.stop();
+      wanderX.stopAnimation();
+      wanderY.stopAnimation();
+      blink.stopAnimation();
+      cancelAnimation(moodX);
+      cancelAnimation(moodY);
       cancelAnimation(sway);
       cancelAnimation(squashX);
       cancelAnimation(squashY);
     };
-  }, [active, blink, frame, mood, reduced, squashX, squashY, sway, tint, wanderX, wanderY]);
+  }, [active, blink, frame, mood, moodX, moodY, reduced, squashX, squashY, sway, tint, wanderX, wanderY]);
+
+  const wanderStyle = useMemo(
+    () => ({
+      transform: [{ translateX: wanderX }, { translateY: wanderY }],
+    }),
+    [wanderX, wanderY],
+  );
 
   const lookStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: gazeX.get() + wanderX.get() },
-      { translateY: gazeY.get() + wanderY.get() },
+      { translateX: gazeX.get() + moodX.get() },
+      { translateY: gazeY.get() + moodY.get() },
       { rotate: `${sway.get()}deg` },
       { scaleX: squashX.get() },
       { scaleY: squashY.get() },
@@ -406,17 +506,19 @@ export function BloubEyes({
   }));
 
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: SWAY_ORIGIN }, lookStyle]}>
-      <Eye side={-1} mood={mood} reduced={reduced} blink={blink} tint={tint} eyeColor={eyeColor} />
-      <Eye side={1} mood={mood} reduced={reduced} blink={blink} tint={tint} eyeColor={eyeColor} />
-      <Tear side={-1} crying={mood === "cry" && active} reduced={reduced} />
-      <Tear side={1} crying={mood === "cry" && active} reduced={reduced} />
-      <View style={styles.frame}>
-        {ARMS.map((arm, index) => (
-          <Arm key={arm.key} index={index} frame={frame} tint={tint} eyeColor={eyeColor} position={arm.style} />
-        ))}
-      </View>
-    </Animated.View>
+    <RNAnimated.View style={[StyleSheet.absoluteFill, wanderStyle]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: SWAY_ORIGIN }, lookStyle]}>
+        <Eye side={-1} mood={mood} reduced={reduced} blink={blink} tint={tint} eyeColor={eyeColor} />
+        <Eye side={1} mood={mood} reduced={reduced} blink={blink} tint={tint} eyeColor={eyeColor} />
+        <Tear side={-1} crying={mood === "cry" && active} reduced={reduced} />
+        <Tear side={1} crying={mood === "cry" && active} reduced={reduced} />
+        <View style={styles.frame}>
+          {ARMS.map((arm, index) => (
+            <Arm key={arm.key} index={index} frame={frame} tint={tint} eyeColor={eyeColor} position={arm.style} />
+          ))}
+        </View>
+      </Animated.View>
+    </RNAnimated.View>
   );
 }
 

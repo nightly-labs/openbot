@@ -16,6 +16,7 @@ import { type EdgeInsets, useSafeAreaInsets } from "react-native-safe-area-conte
 import { useReducedMotion } from "@/shared/lib/motion";
 import { isAndroid } from "@/shared/lib/platform";
 import { SPLASH_EASE_IN_OUT, SPLASH_EASE_OUT } from "@/shared/lib/splash-motion";
+import { useAppActive } from "@/shared/lib/use-app-active";
 import { BloubEyes, EYES_HEIGHT, EYES_WIDTH } from "./bloub-eyes";
 import { BLOUB_MOVE, BLOUB_MOVE_MS, BLOUB_RADIUS, bloubEyesFrame, bloubGradient, useBloubColors } from "./bloub-look";
 import { useBloubStage } from "./bloub-stage-context";
@@ -138,6 +139,7 @@ export function BloubStage({ nativeSplashHidden, onLayout }: { nativeSplashHidde
   const [size, setSize] = useState({ width: window.width, height: window.height });
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
+  const appActive = useAppActive();
   const colors = useBloubColors();
   const { dark, eye: eyeColor } = colors;
   const height = size.height;
@@ -291,7 +293,7 @@ export function BloubStage({ nativeSplashHidden, onLayout }: { nativeSplashHidde
         <Animated.View pointerEvents="none" style={[styles.eyes, { left: (size.width - EYES_WIDTH) / 2 }, eyesStyle]}>
           <BloubEyes
             mood={mood}
-            active={request !== null}
+            active={request !== null && nativeSplashHidden && appActive}
             reduced={reduced}
             gazeX={gazeX}
             gazeY={gazeY}
