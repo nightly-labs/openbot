@@ -682,6 +682,7 @@ export const messages = {
   "error.provider.openrouterCreditLimit":
     "OpenRouter דחה את הבקשה הזו. ב־OpenRouter יש לבדוק את מגבלת מפתח ה־API תחת Keys ואת היתרה תחת Credits. אפשר גם לנסות מודל זול יותר.",
   "error.provider.openrouterSignIn": "יש להוסיף מפתח API של OpenRouter כדי להמשיך.",
+  "error.provider.opperSignIn": "יש להוסיף מפתח API של Opper כדי להמשיך.",
   "error.provider.terminalLoginFailed":
     "לא ניתן לפתוח את טרמינל ההתחברות. יש לפתוח את ה-CLI של הספק במארח הזה, להתחבר שם, ואז לרענן את הספקים.",
   "error.provider.nativeArchiveInvalid": "ההורדה של הספק אינה מכילה התקנה תקינה.",

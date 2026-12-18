@@ -742,6 +742,7 @@ export const messages = {
   "error.provider.openrouterCreditLimit":
     "OpenRouter ha rifiutato questa richiesta. In OpenRouter, controlla il limite della chiave API in Keys e il saldo in Credits. Puoi anche provare un modello meno costoso.",
   "error.provider.openrouterSignIn": "Aggiungi una chiave API di OpenRouter per continuare.",
+  "error.provider.opperSignIn": "Aggiungi una chiave API di Opper per continuare.",
   "error.provider.terminalLoginFailed":
     "Impossibile aprire il terminale di accesso. Apri la CLI del provider su questo host e accedi lì, poi aggiorna i provider.",
   "error.provider.nativeArchiveInvalid": "Il download del provider non contiene un’installazione valida.",

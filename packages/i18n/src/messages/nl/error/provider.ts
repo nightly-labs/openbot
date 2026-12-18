@@ -729,6 +729,7 @@ export const messages = {
   "error.provider.openrouterCreditLimit":
     "OpenRouter heeft dit verzoek geweigerd. Controleer in OpenRouter de limiet van de API-sleutel onder Keys en het saldo onder Credits. Je kunt ook een goedkoper model proberen.",
   "error.provider.openrouterSignIn": "Voeg een OpenRouter-API-sleutel toe om door te gaan.",
+  "error.provider.opperSignIn": "Voeg een Opper-API-sleutel toe om door te gaan.",
   "error.provider.terminalLoginFailed":
     "De inlogterminal kon niet openen. Open de CLI van de aanbieder op deze host, log daar in en vernieuw daarna de aanbieders.",
   "error.provider.nativeArchiveInvalid": "De download van de aanbieder bevat geen geldige installatie.",

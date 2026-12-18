@@ -219,6 +219,47 @@ export default function (pi) {${readKey("openrouter")}
 }
 `,
   },
+  opper: {
+    source: `${KEY_FILE_READER}
+export default function (pi) {${readKey("opper")}
+  const compat = { supportsStore: false, supportsDeveloperRole: false, supportsLongCacheRetention: false };
+  const accepted = (efforts, effort) => (efforts.includes(effort) ? effort : null);
+  const levels = (efforts) => ({
+    off: accepted(efforts, "none"),
+    minimal: accepted(efforts, "minimal"),
+    low: accepted(efforts, "low"),
+    medium: accepted(efforts, "medium"),
+    high: accepted(efforts, "high"),
+    xhigh: accepted(efforts, "xhigh"),
+    max: accepted(efforts, "max"),
+  });
+  const model = (id, name, contextWindow, maxTokens, cost, efforts) => ({
+    id, name, reasoning: efforts.length > 0, input: ["text", "image"], contextWindow, maxTokens, cost, compat,
+    ...(efforts.length > 0 ? { thinkingLevelMap: levels(efforts) } : {}),
+  });
+  const price = (input, output, cacheRead) => ({ input, output, cacheRead, cacheWrite: 0 });
+  const upToMax = ["low", "medium", "high", "xhigh", "max"];
+  pi.registerProvider("opper", {
+    baseUrl: "https://api.opper.ai/v3/compat",
+    api: "openai-completions",
+    apiKey,
+    headers: { Authorization: "Bearer " + literal },
+    models: [
+      model("claude-sonnet-5-5", "Claude Sonnet 5.5", 1000000, 128000, price(2, 10, 0.1), upToMax),
+      model("claude-opus-5-5", "Claude Opus 5.5", 1000000, 128000, price(4, 20, 0.2), upToMax),
+      model("claude-haiku-5-5", "Claude Haiku 5.5", 1000000, 128000, price(0.1, 0.5, 0.01), upToMax),
+      model("gpt-6.3-astra", "GPT-6.3 Astra", 1050000, 128000, price(8, 40, 0.4), upToMax),
+      model("gpt-6.2-sol", "GPT-6.2 Sol", 1050000, 128000, price(2, 10, 0.1), upToMax),
+      model("gpt-6.1-terra", "GPT-6.1 Terra", 1050000, 128000, price(1, 5, 0.05), ["none", ...upToMax]),
+      model("gemini-4-neon", "Gemini 4 Neon", 1048576, 65536, price(3, 15, 0.15), ["low", "medium", "high", "xhigh"]),
+      model("gemini-3.8-flash", "Gemini 3.8 Flash", 1048576, 65536, price(0.75, 3.75, 0.075), []),
+      model("glm-5.4", "GLM-5.4", 1024000, 128000, price(1.4, 4.4, 0.26), ["low", "high", "max"]),
+      model("qwen4-max", "Qwen4-Max", 1000000, 131072, price(1.4914, 4.4742, 0.07457), []),
+    ],
+  });
+}
+`,
+  },
 } as const satisfies Record<KeyOnlyProviderId, { source: string }>;
 
 const ownFolders = new Set<string>();
