@@ -4,6 +4,7 @@ export interface RoutineWakeOptions {
   pollMs?: number;
   onlineReads?: number;
   maxWaitMs?: number;
+  minAwakeMs?: number;
 }
 
 const LOST_RESUME_MS = 10 * 60_000;
@@ -14,6 +15,7 @@ export class RoutineWake {
   readonly #pollMs: number;
   readonly #onlineReads: number;
   readonly #maxWaitMs: number;
+  readonly #minAwakeMs: number;
   #poll: NodeJS.Timeout | null = null;
   #lostResume: NodeJS.Timeout | null = null;
 
@@ -23,6 +25,7 @@ export class RoutineWake {
     this.#pollMs = options.pollMs ?? 2_000;
     this.#onlineReads = options.onlineReads ?? 2;
     this.#maxWaitMs = options.maxWaitMs ?? 120_000;
+    this.#minAwakeMs = options.minAwakeMs ?? (process.platform === "darwin" ? 60_000 : 0);
   }
 
   suspend(): void {
@@ -42,11 +45,14 @@ export class RoutineWake {
 
   #resumeWhenOnline(maxWaitMs: number): void {
     this.dispose();
-    const deadline = performance.now() + maxWaitMs;
+    const wokeAt = performance.now();
+    const deadline = wokeAt + Math.max(maxWaitMs, this.#minAwakeMs);
+    const awakeLongEnoughAt = wokeAt + this.#minAwakeMs;
     let reads = 0;
     const check = () => {
-      reads = this.#isOnline() ? reads + 1 : 0;
-      if (reads >= this.#onlineReads || performance.now() >= deadline) {
+      const now = performance.now();
+      if (now >= awakeLongEnoughAt) reads = this.#isOnline() ? reads + 1 : 0;
+      if (reads >= this.#onlineReads || now >= deadline) {
         this.#poll = null;
         this.#routines.resumeRoutines();
         return;
