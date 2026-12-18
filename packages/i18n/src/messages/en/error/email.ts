@@ -14,6 +14,14 @@ export const messages = defineMessages("error.email", {
     "The mail server did not give a valid secure connection. Check the server name and the security setting.",
   "error.email.timeout": "The mail server did not answer in time. Try again.",
   "error.email.server": "The mail server refused the request. Try again later.",
+  "error.email.senderRefused":
+    "The mail server does not let this mailbox send from this address. Choose a different From address.",
+  "error.email.recipientRefused": "The mail server refused a recipient. Check the To, Cc and Bcc addresses.",
+  "error.email.messageRefused":
+    "The mail server refused this email and did not send it. Change the email, or ask your mail provider why.",
+  "error.email.busy": "The mail server cannot take this email now, so it was not sent. Try again later.",
+  "error.email.maybeSent":
+    "The mail server did not confirm this email, so it may already be sent. Ask a recipient before you send it again.",
   "error.email.keywords": "This mail server cannot keep tags on messages.",
   "error.email.duplicate": "This already exists.",
   "error.email.limit": "This server has the maximum number of mailboxes. Remove one before you add another.",

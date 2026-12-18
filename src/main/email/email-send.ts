@@ -13,6 +13,7 @@ import type {
   EmailTemplatePicture,
   EmailTemplateStyle,
 } from "@openbot/contracts/ipc";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import { createTransport } from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
@@ -20,7 +21,7 @@ import type Mail from "nodemailer/lib/mailer";
 import type SMTPPool from "nodemailer/lib/smtp-pool";
 import type { SMTPSentMessageInfo, SMTPTransportOptions } from "nodemailer/lib/smtp-transport";
 import type { StoredEmailAccount } from "./email-account-store";
-import { emailError, mailFailure } from "./email-errors";
+import { emailError, mailFailure, sendFailure } from "./email-errors";
 import { type FolderList, folderWithRole } from "./email-folders";
 import {
   CONNECT_TIMEOUT_MS,
@@ -259,9 +260,28 @@ interface PoolOptions extends SMTPPool.Options {
   maxRequeues: number;
 }
 
-function poolOptions(access: MailAccess): PoolOptions {
+function ignoreLogEntry(): void {}
+
+function sentDataRecorder(sentData: Set<string>): NonNullable<SMTPPool.Options["logger"]> {
+  let sending: string | null = null;
+  return {
+    trace: ignoreLogEntry,
+    debug: ignoreLogEntry,
+    warn: ignoreLogEntry,
+    error: ignoreLogEntry,
+    fatal: ignoreLogEntry,
+    info: (entry: unknown) => {
+      if (!isDynamicRecord(entry)) return;
+      if (entry.tnx === "send" && typeof entry.messageId === "string") sending = entry.messageId;
+      else if (entry.tnx === "message" && sending !== null) sentData.add(sending);
+    },
+  };
+}
+
+function poolOptions(access: MailAccess, sentData: Set<string>): PoolOptions {
   return {
     ...smtpOptions(access),
+    logger: sentDataRecorder(sentData),
     pool: true,
     maxConnections: 1,
     idleTimeout: SMTP_IDLE_MS,
@@ -270,7 +290,8 @@ function poolOptions(access: MailAccess): PoolOptions {
 }
 
 function createPool(access: MailAccess) {
-  return createTransport(poolOptions(access));
+  const sentData = new Set<string>();
+  return { transport: createTransport(poolOptions(access, sentData)), sentData };
 }
 
 type PooledTransport = ReturnType<typeof createPool>;
@@ -281,16 +302,26 @@ export class SmtpPool {
   send(access: MailAccess, message: ComposedMessage): Effect.Effect<void, EmailError> {
     const accountId = access.account.id;
     const context = failureContext(access.account);
-    return Effect.flatMap(this.#transport(access), (transport) =>
-      Effect.tryPromise({
-        try: () => transport.sendMail({ raw: message.raw, envelope: message.envelope }),
-        catch: (cause) => mailFailure(cause, context),
+    return Effect.flatMap(this.#transport(access), (pooled) => {
+      const dataSent = () => pooled.sentData.has(message.messageId);
+      return Effect.tryPromise({
+        try: () =>
+          pooled.transport.sendMail({ raw: message.raw, envelope: message.envelope, messageId: message.messageId }),
+        catch: (cause) => sendFailure(cause, context, dataSent()),
       }).pipe(
-        Effect.timeoutOrElse({ duration: SEND_TIMEOUT_MS, orElse: () => Effect.fail(emailError("timeout")) }),
-        Effect.tapError(() => Effect.sync(() => this.#drop(accountId, transport))),
+        Effect.timeoutOrElse({
+          duration: SEND_TIMEOUT_MS,
+          orElse: () =>
+            Effect.suspend(() => {
+              this.#drop(accountId, pooled, { force: true });
+              return Effect.fail(emailError(dataSent() ? "maybe-sent" : "timeout"));
+            }),
+        }),
+        Effect.tapError(() => Effect.sync(() => this.#drop(accountId, pooled))),
+        Effect.ensuring(Effect.sync(() => pooled.sentData.delete(message.messageId))),
         Effect.asVoid,
-      ),
-    );
+      );
+    });
   }
 
   close(accountId: string): Effect.Effect<void> {
@@ -319,9 +350,9 @@ export class SmtpPool {
     });
   }
 
-  #drop(accountId: string, transport: PooledTransport): void {
-    if (this.#transports.get(accountId) === transport) this.#transports.delete(accountId);
-    transport.close();
+  #drop(accountId: string, pooled: PooledTransport, options?: { force: boolean }): void {
+    if (this.#transports.get(accountId) === pooled) this.#transports.delete(accountId);
+    pooled.transport.close(options);
   }
 }
 

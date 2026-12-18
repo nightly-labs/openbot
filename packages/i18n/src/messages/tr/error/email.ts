@@ -16,6 +16,16 @@ export const messages = {
     "Posta sunucusu geçerli bir güvenli bağlantı sağlamadı. Sunucu adını ve güvenlik ayarını kontrol edin.",
   "error.email.timeout": "Posta sunucusu zamanında yanıt vermedi. Tekrar deneyin.",
   "error.email.server": "Posta sunucusu isteği reddetti. Daha sonra tekrar deneyin.",
+  "error.email.senderRefused":
+    "Posta sunucusu bu posta kutusunun bu adresten göndermesine izin vermiyor. Başka bir Gönderen adresi seçin.",
+  "error.email.recipientRefused":
+    "Posta sunucusu bir alıcıyı reddetti. Alıcı, Bilgi ve Gizli adreslerini kontrol edin.",
+  "error.email.messageRefused":
+    "Posta sunucusu bu e-postayı reddetti ve göndermedi. E-postayı değiştirin veya nedenini posta sağlayıcınıza sorun.",
+  "error.email.busy":
+    "Posta sunucusu bu e-postayı şu anda alamıyor, bu yüzden gönderilmedi. Daha sonra tekrar deneyin.",
+  "error.email.maybeSent":
+    "Posta sunucusu bu e-postayı onaylamadı, bu yüzden zaten gönderilmiş olabilir. Tekrar göndermeden önce bir alıcıya sorun.",
   "error.email.keywords": "Bu posta sunucusu iletilerde etiket tutamıyor.",
   "error.email.duplicate": "Bu zaten var.",
   "error.email.limit":

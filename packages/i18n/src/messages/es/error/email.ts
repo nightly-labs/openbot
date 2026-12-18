@@ -15,6 +15,16 @@ export const messages = {
     "El servidor de correo no dio una conexión segura válida. Comprueba el nombre del servidor y el ajuste de seguridad.",
   "error.email.timeout": "El servidor de correo no respondió a tiempo. Vuelve a intentarlo.",
   "error.email.server": "El servidor de correo rechazó la solicitud. Vuelve a intentarlo más tarde.",
+  "error.email.senderRefused":
+    "El servidor de correo no permite que este buzón envíe desde esta dirección. Elige otra dirección en De.",
+  "error.email.recipientRefused":
+    "El servidor de correo rechazó a un destinatario. Revisa las direcciones de Para, Cc y Cco.",
+  "error.email.messageRefused":
+    "El servidor de correo rechazó este correo y no lo envió. Cambia el correo o pregunta el motivo a tu proveedor de correo.",
+  "error.email.busy":
+    "El servidor de correo no puede aceptar este correo ahora, así que no se envió. Vuelve a intentarlo más tarde.",
+  "error.email.maybeSent":
+    "El servidor de correo no confirmó este correo, así que es posible que ya se haya enviado. Pregunta a un destinatario antes de volver a enviarlo.",
   "error.email.keywords": "Este servidor de correo no puede guardar etiquetas en los mensajes.",
   "error.email.duplicate": "Esto ya existe.",
   "error.email.limit": "Este servidor tiene el número máximo de buzones. Elimina uno antes de añadir otro.",

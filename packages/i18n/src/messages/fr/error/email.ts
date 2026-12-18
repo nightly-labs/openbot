@@ -16,6 +16,16 @@ export const messages = {
     "Le serveur de messagerie n’a pas fourni de connexion sécurisée valide. Vérifiez le nom du serveur et le réglage de sécurité.",
   "error.email.timeout": "Le serveur de messagerie n’a pas répondu à temps. Réessayez.",
   "error.email.server": "Le serveur de messagerie a refusé la demande. Réessayez plus tard.",
+  "error.email.senderRefused":
+    "Le serveur de messagerie n’autorise pas cette boîte aux lettres à envoyer depuis cette adresse. Choisissez une autre adresse De.",
+  "error.email.recipientRefused":
+    "Le serveur de messagerie a refusé un destinataire. Vérifiez les adresses À, Cc et Cci.",
+  "error.email.messageRefused":
+    "Le serveur de messagerie a refusé cet e-mail et ne l’a pas envoyé. Modifiez l’e-mail ou demandez la raison à votre fournisseur de messagerie.",
+  "error.email.busy":
+    "Le serveur de messagerie ne peut pas accepter cet e-mail pour le moment, il n’a donc pas été envoyé. Réessayez plus tard.",
+  "error.email.maybeSent":
+    "Le serveur de messagerie n’a pas confirmé cet e-mail, il est donc peut-être déjà envoyé. Demandez à un destinataire avant de le renvoyer.",
   "error.email.keywords": "Ce serveur de messagerie ne peut pas conserver d’étiquettes sur les messages.",
   "error.email.duplicate": "Cet élément existe déjà.",
   "error.email.limit":

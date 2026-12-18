@@ -26,6 +26,11 @@ const ERROR_KEYS = {
   missing: "error.email.missing",
   "too-large": "error.email.tooLarge",
   "files-gone": "error.email.filesGone",
+  "sender-refused": "error.email.senderRefused",
+  "recipient-refused": "error.email.recipientRefused",
+  "message-refused": "error.email.messageRefused",
+  busy: "error.email.busy",
+  "maybe-sent": "error.email.maybeSent",
 } as const satisfies Record<EmailErrorCode, string>;
 
 export function emailError(code: EmailErrorCode): EmailError {
@@ -282,4 +287,38 @@ export function mailFailure(cause: unknown, context: MailFailureContext): EmailE
   const code = classifyMailFailure(cause, context);
   if (code === "server" && !(cause instanceof EmailError)) logUnexplainedFailure(cause);
   return emailError(code);
+}
+
+const REFUSED_SEND_STEPS: ReadonlyMap<string, EmailErrorCode> = new Map([
+  ["MAIL FROM", "sender-refused"],
+  ["RCPT TO", "recipient-refused"],
+  ["DATA", "message-refused"],
+]);
+const UNCONFIRMED_SEND_CODES: ReadonlySet<EmailErrorCode> = new Set(["server", "network", "timeout"]);
+const ENHANCED_STATUS_SUBJECT_PATTERN = /^\d{3}[ -][245]\.(\d{1,3})\.\d{1,3}\b/u;
+const NOT_ADDRESS_STATUS_SUBJECTS: ReadonlySet<string> = new Set(["3", "4", "6"]);
+
+function refusedStep(record: FailureRecord): EmailErrorCode | undefined {
+  const refused = REFUSED_SEND_STEPS.get(record.command);
+  const subject = ENHANCED_STATUS_SUBJECT_PATTERN.exec(record.response)?.[1];
+  return refused && subject && NOT_ADDRESS_STATUS_SUBJECTS.has(subject) ? "message-refused" : refused;
+}
+
+function sendRefusal(cause: unknown): EmailErrorCode | null {
+  for (const record of causeChain(cause)) {
+    const refused = refusedStep(record);
+    const reply = Number(record.responseCode);
+    if (!refused || !Number.isInteger(reply)) continue;
+    if (reply >= 400 && reply < 500) return "busy";
+    if (reply >= 500 && reply < 600) return refused;
+  }
+  return null;
+}
+
+export function sendFailure(cause: unknown, context: MailFailureContext, dataSent: boolean): EmailError {
+  const failure = mailFailure(cause, context);
+  if (!UNCONFIRMED_SEND_CODES.has(failure.code)) return failure;
+  const refusal = sendRefusal(cause);
+  if (refusal) return emailError(refusal);
+  return dataSent ? emailError("maybe-sent") : failure;
 }

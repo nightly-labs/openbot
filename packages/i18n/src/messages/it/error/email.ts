@@ -15,6 +15,16 @@ export const messages = {
     "Il server di posta non ha fornito una connessione sicura valida. Controlla il nome del server e l'impostazione di sicurezza.",
   "error.email.timeout": "Il server di posta non ha risposto in tempo. Riprova.",
   "error.email.server": "Il server di posta ha rifiutato la richiesta. Riprova più tardi.",
+  "error.email.senderRefused":
+    "Il server di posta non consente a questa casella di inviare da questo indirizzo. Scegli un altro indirizzo Da.",
+  "error.email.recipientRefused":
+    "Il server di posta ha rifiutato un destinatario. Controlla gli indirizzi in A, Cc e Ccn.",
+  "error.email.messageRefused":
+    "Il server di posta ha rifiutato questa email e non l’ha inviata. Modifica l’email o chiedi il motivo al tuo provider di posta.",
+  "error.email.busy":
+    "Il server di posta non può accettare questa email ora, quindi non è stata inviata. Riprova più tardi.",
+  "error.email.maybeSent":
+    "Il server di posta non ha confermato questa email, quindi potrebbe essere già stata inviata. Chiedi a un destinatario prima di inviarla di nuovo.",
   "error.email.keywords": "Questo server di posta non può salvare i tag sui messaggi.",
   "error.email.duplicate": "Esiste già.",
   "error.email.limit":

@@ -62,6 +62,7 @@ export const EMAIL_MULTI_ACCOUNT_CAPABILITY = "email-multi-account-v1";
 
 export const EMAIL_BCC_CAPABILITY = "email-bcc-v1";
 export const EMAIL_LINKS_CAPABILITY = "email-links-v1";
+export const EMAIL_SEND_REFUSALS_CAPABILITY = "email-send-refusals-v1";
 
 export const EMAIL_ROUTES = {
   settings: "/v1/email/settings",

@@ -205,6 +205,11 @@ export const EMAIL_ERROR_KEYS = {
   missing: "error.email.missing",
   "too-large": "error.email.tooLarge",
   "files-gone": "error.email.filesGone",
+  "sender-refused": "error.email.senderRefused",
+  "recipient-refused": "error.email.recipientRefused",
+  "message-refused": "error.email.messageRefused",
+  busy: "error.email.busy",
+  "maybe-sent": "error.email.maybeSent",
 } as const satisfies Record<EmailErrorCode, AppTextKey>;
 
 export const FOLDER_ICONS = [
