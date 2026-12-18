@@ -14,6 +14,7 @@ import { showFailureAlert, showWarningAlert } from "@/features/analytics/failure
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { liveVoiceWebRtc } from "@/features/voice/model/live-voice-webrtc";
 import { speechNative } from "@/features/voice/model/speech-native";
+import { stoppedBeforeSend } from "@/features/workspace/model/connection-waits";
 import { subscribeLiveVoiceEvents } from "@/features/workspace/model/live-voice-events";
 import { haptics } from "@/shared/lib/haptics";
 import { showPermissionSheet } from "@/shared/lib/state-feedback";
@@ -24,6 +25,7 @@ import { type LiveConversation, PRESENCE_CLOSE, PRESENCE_OPEN, useLiveCallSessio
 
 const METER_MS = 160;
 const EVENTS_CHANNEL = "oai-events";
+const NOT_SENT_START_RETRY_DELAYS_MS = [500, 1_000, 2_000, 4_000, 8_000];
 
 interface GptLiveConversationInput {
   active: boolean;
@@ -284,6 +286,19 @@ function createController({
     }
   }
 
+  async function startWhenSendable(request: LiveVoiceStartRequest, own: number): Promise<LiveVoiceSessionResponse> {
+    for (const delay of NOT_SENT_START_RETRY_DELAYS_MS) {
+      try {
+        return await input().startSession(request);
+      } catch (error) {
+        if (!stoppedBeforeSend(error) || !input().foreground) throw error;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        if (own !== generation || !input().foreground) throw error;
+      }
+    }
+    return input().startSession(request);
+  }
+
   async function connect(): Promise<void> {
     const webRtc = liveVoiceWebRtc;
     if (!webRtc) return;
@@ -353,11 +368,12 @@ function createController({
       const { agentId, voice } = input();
       starting = true;
       endedEarly.clear();
-      const session = await input()
-        .startSession({ agentId, sdp, ...(isLiveVoiceName(voice) ? { voice } : {}) })
-        .finally(() => {
-          starting = false;
-        });
+      const session = await startWhenSendable(
+        { agentId, sdp, ...(isLiveVoiceName(voice) ? { voice } : {}) },
+        own,
+      ).finally(() => {
+        starting = false;
+      });
       if (own !== generation) {
         void input()
           .stopSession(session.sessionId)
