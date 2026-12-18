@@ -46,14 +46,14 @@ export function pendingWhatsAppFailure(
   target: MessageTarget,
   final: PendingFinal,
 ): PendingFinal {
-  if (final.answer || (!final.whatsappFailure && !legacyFailure(final))) return final;
-  const destination = whatsapp.failureDestination(connectionId, target.platformChannelId);
   const failure = final.whatsappFailure;
+  if (final.answer || failure?.destination === "self" || (!failure && !legacyFailure(final))) return final;
+  const destination = whatsapp.failureDestination(connectionId, target.platformChannelId);
   if (!failure) {
     const route = destination === "chat" && !final.text ? "quiet" : destination;
     return { ...final, ...whatsAppFailurePost(final.text, final.reaction === "failed", route) };
   }
-  if (failure.destination === "self" || destination === "chat" || failure.destination === destination) return final;
+  if (destination === "chat" || failure.destination === destination) return final;
   return {
     ...final,
     reaction: destination === "self" ? null : final.reaction,

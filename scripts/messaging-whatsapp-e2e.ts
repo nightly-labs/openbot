@@ -386,6 +386,43 @@ function message(input: {
   };
 }
 
+async function checkFailureOnOtherHost(notice: Sent): Promise<void> {
+  const { jid, id, content } = notice;
+  assert.ok("text" in content && typeof content.text === "string");
+  assert.equal(content.linkPreview, null);
+  assert.ok(!("mentions" in content));
+  const chats = new WhatsAppChatState();
+  chats.rememberMenu("APPROVAL", {
+    chatJid: jid,
+    threadKey: "dm",
+    buttons: [{ action: "accept", label: "Approve", token: "approval" }],
+  });
+  const context = {
+    me: { number: OWNER, lid: `${OWNER_LID}@lid` },
+    openedAt: Date.now(),
+    now: Date.now(),
+    rules: {
+      ownNumber: true,
+      contacts: new Map<string, string>(),
+      groups: new Set([GROUP]),
+      readOnly: new Set<string>(),
+      everyMessage: new Set([GROUP]),
+    },
+    chats,
+    isOwnPost: () => false,
+    threadOf: () => null,
+    numberForLid: async () => null,
+  };
+  const incoming = {
+    chat: jid,
+    text: content.text,
+    ...(jid === GROUP ? { participant: `${FRIEND}@s.whatsapp.net` } : { fromMe: true }),
+  };
+  assert.equal(await whatsAppInbound(message({ ...incoming, id }), context), null);
+  const typed = await whatsAppInbound(message(incoming), context);
+  assert.equal(typed?.type, jid === GROUP ? "message" : "action");
+}
+
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
   listTabs: () => [],
@@ -1041,10 +1078,18 @@ async function run() {
         !texts().some((text) => text.includes("/Users/ana")),
         "A local path reached WhatsApp in a stall reason.",
       );
-      const custom = "Tive um problema para responder. Vou tentar de novo.";
+      const custom = "yes";
       await runCauseEffect(messaging.setWhatsAppFailureNotices(OWNER, { privateGroups: true, text: custom }));
+      const beforeCustom = phone.sent.length;
       await failNewTurn("turn-owner-custom", signIn);
-      await until(() => texts().includes(custom), "the owner's custom failure notice");
+      const notice = await until(
+        () =>
+          phone.sent
+            .slice(beforeCustom)
+            .find(({ jid, content }) => jid === OWNER_JID && "text" in content && content.text === custom),
+        "the owner's custom failure notice",
+      );
+      await checkFailureOnOtherHost(notice);
       await runCauseEffect(messaging.setWhatsAppFailureNotices(OWNER, DEFAULT_WHATSAPP_FAILURE_NOTICES));
       const otherReasons = [
         signIn,
@@ -1606,9 +1651,15 @@ async function run() {
       const raw = "Provider failed: /home/ana/private.json is locked.";
       const general = sourceText("status.messaging.failed");
       const portuguese = sourceTranslateFor("pt")("status.messaging.failed");
-      const custom = "Tive um problema para responder agora. Escreva para suporte@example.com.";
+      const custom = "Tive um problema para responder agora. Escreva para @12345678 ou suporte@example.com.";
       const notices = { privateGroups: true, language: "pt", text: "" } as const;
-      const fail = async (chat: string, destination: string, expected: string, start = true) => {
+      const fail = async (
+        chat: string,
+        destination: string,
+        expected: string,
+        start = true,
+        changeAfter?: "" | "❌",
+      ) => {
         const from = phone.sent.length;
         const incoming = message({
           chat,
@@ -1632,6 +1683,22 @@ async function run() {
         if (start) agents.messaging.event({ type: "turn-completed", ...turn, status: "failed" }, scope);
         else agents.messaging.deliveryFailed(request.delivery.id, raw);
         const sent = () => phone.sent.slice(from);
+        if (changeAfter !== undefined) {
+          const handle = runtime.get(credentials.get(connectionId(agents))?.storeId ?? "");
+          assert.ok(handle);
+          await until(
+            () =>
+              sent().some(
+                ({ id: sentId, content }) =>
+                  "react" in content &&
+                  content.react.key?.id === id &&
+                  content.react.text === changeAfter &&
+                  handle.store.hasOutbound(sentId),
+              ),
+            "WhatsApp to confirm the previous reaction",
+          );
+          await runCauseEffect(messaging.setWhatsAppFailureNotices(OWNER, { privateGroups: true }));
+        }
         const notice = await until(
           () =>
             sent().find(
@@ -1652,7 +1719,7 @@ async function run() {
           assert.ok(notice.content.text.endsWith(`\n${expected}`));
           assert.equal(notice.quotedId, null);
           assert.ok(!("edit" in notice.content));
-          assert.deepEqual(reactions, ["👀", ""]);
+          assert.deepEqual(reactions, changeAfter === "❌" ? ["👀", "", "❌"] : ["👀", ""]);
           assert.ok(!sent().some(({ jid, content }) => jid === GROUP && !("react" in content)));
         } else {
           assert.equal(notice.content.text, expected);
@@ -1660,11 +1727,14 @@ async function run() {
           assert.ok(!sent().some(({ jid, content }) => jid === OWNER_JID && "text" in content));
         }
         assert.ok(!JSON.stringify(sent()).includes("private.json"));
+        return notice;
       };
       assert.deepEqual(settings(), DEFAULT_WHATSAPP_FAILURE_NOTICES);
       await runCauseEffect(messaging.setWhatsAppOwnNumber(OWNER, false));
       await fail(GROUP, GROUP, general);
-      await runCauseEffect(messaging.setWhatsAppFailureNotices(OWNER, { privateGroups: true }));
+      await fail(GROUP, OWNER_JID, general, true, "");
+      await runCauseEffect(messaging.setWhatsAppFailureNotices(OWNER, { privateGroups: false }));
+      await fail(GROUP, OWNER_JID, general, true, "❌");
       await runCauseEffect(messaging.setWhatsAppFailureNotices(OWNER, { language: "pt" }));
       assert.deepEqual(settings(), notices);
       await fail(GROUP, OWNER_JID, portuguese);
@@ -1679,13 +1749,22 @@ async function run() {
       await runCauseEffect(messaging.setWhatsAppOwnNumber(OWNER, true));
       await fail(GROUP, OWNER_JID, custom, false);
       await runCauseEffect(messaging.setWhatsAppOwnNumber(OWNER, false));
+      await runCauseEffect(messaging.setWhatsAppFailureNotices(OWNER, { privateGroups: false }));
+      await checkFailureOnOtherHost(await fail(GROUP, GROUP, custom));
       await runCauseEffect(
         messaging.setWhatsAppFailureNotices(OWNER, { ...DEFAULT_WHATSAPP_FAILURE_NOTICES, text: "   " }),
       );
       assert.deepEqual(settings(), DEFAULT_WHATSAPP_FAILURE_NOTICES);
       await fail(GROUP, GROUP, general, false);
       await runCauseEffect(messaging.setWhatsAppOwnNumber(OWNER, personal));
-      return { privateGroup: true, direct: true, restored: true, rawError: false };
+      return {
+        privateGroup: true,
+        direct: true,
+        restored: true,
+        changedDuringSend: true,
+        ignoredByOtherHost: true,
+        rawError: false,
+      };
     });
 
     await step(
@@ -3100,9 +3179,15 @@ async function run() {
         assert.ok(!sent.some(({ jid, content }) => jid === direct && "text" in content));
         const group = sent.filter((post) => post.jid === GROUP);
         assert.equal(group.length, 1);
-        assert.ok(
-          group.every(({ content }) => "react" in content && content.react.text === "" && content.react.key?.id === id),
-        );
+        const receipt = phone.sent
+          .slice(0, from)
+          .find(
+            ({ content }) => "react" in content && content.react.key?.id === id && content.react.text === "👀",
+          )?.content;
+        const removal = group[0]?.content;
+        assert.ok(receipt && "react" in receipt && receipt.react.key?.participant === direct);
+        assert.ok(removal && "react" in removal && removal.react.text === "");
+        assert.deepEqual(removal.react.key, receipt.react.key);
         assert.ok(
           sent.some(
             ({ jid, content }) =>
@@ -3474,7 +3559,28 @@ async function run() {
       };
       for (const link of agents.messaging.store.links(orchestrator ?? ""))
         await runCauseEffect(agents.messaging.stop(link.linkId, authors[link.platformChannelId] ?? ""));
-      await runCauseEffect(messaging.disconnectWhatsAppNumber(OWNER));
+      const clear = credentials.clear;
+      const clearing = Promise.withResolvers<void>();
+      const resume = Promise.withResolvers<void>();
+      credentials.clear = (connectionId) =>
+        Effect.promise(() => {
+          clearing.resolve();
+          return resume.promise;
+        }).pipe(Effect.andThen(clear(connectionId)));
+      try {
+        const disconnected = runCauseEffect(messaging.disconnectWhatsAppNumber(OWNER));
+        await Promise.race([clearing.promise, disconnected]);
+        const change = runCauseEffect(
+          messaging.setWhatsAppFailureNotices(OWNER, { text: "Late change" }).pipe(Effect.isSuccess),
+        );
+        await new Promise((resolve) => setImmediate(resolve));
+        resume.resolve();
+        await disconnected;
+        assert.equal(await change, false, "A setting change restored the disconnected number.");
+      } finally {
+        resume.resolve();
+        credentials.clear = clear;
+      }
       assert.equal(phone.logouts, logouts + 1, "The device was not logged out.");
       assert.equal(existsSync(file), false, "The keys stayed on disk.");
       assert.equal(credentials.status(id), "missing");

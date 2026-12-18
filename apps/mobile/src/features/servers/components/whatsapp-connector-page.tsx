@@ -40,8 +40,10 @@ import { SettingsPicker, SettingsSwitch } from "@/features/settings/components/s
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { SheetFormField } from "@/shared/components/sheet-form-field";
+import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { type MobileText, useText } from "@/shared/lib/text";
+import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 import { UserRound, UsersRound } from "@/shared/ui/icons";
 
 const AVATAR_SIZE = 32;
@@ -80,16 +82,19 @@ const NOTICE_LANGUAGES = TRANSLATED_LOCALES.map((value) => ({ value, label: appL
 
 function FailureNoticeSettings({
   notices,
+  draft,
+  onDraftChange,
   busy,
   onChange,
 }: {
   notices: WhatsAppFailureNotices;
+  draft: string;
+  onDraftChange: (text: string) => void;
   busy: boolean;
   onChange: (notices: Partial<WhatsAppFailureNotices>) => void;
 }) {
   const { t } = useText();
   const { theme } = useUniwind();
-  const [draft, setDraft] = useState(notices.text);
   const title = t("mobile.server.connectors.whatsapp.failureLanguage");
   return (
     <>
@@ -127,18 +132,11 @@ function FailureNoticeSettings({
             multiline
             value={draft}
             editable={!busy}
-            onChangeText={setDraft}
+            onChangeText={onDraftChange}
             maxLength={MESSAGING_LIMITS.failureNotice}
           />
         </SettingsRow>
       </SettingsGroupRow>
-      {draft.trim() !== notices.text ? (
-        <SettingsGroupRow>
-          <SettingsRow disclosure={false} disabled={busy} onPress={() => onChange({ text: draft.trim() })}>
-            <Typography.Paragraph className="text-accent">{t("common.save")}</Typography.Paragraph>
-          </SettingsRow>
-        </SettingsGroupRow>
-      ) : null}
     </>
   );
 }
@@ -172,7 +170,24 @@ export function WhatsAppConnectorPage({
   } = useMobileWorkspaceActions();
   const action = useConnectorAction(query.refetch);
   const [denied, setDenied] = useState<DeniedRequest | null>(null);
+  const [drafts, setDrafts] = useState(() => new Map<string, string>());
+  const draftKey = (workspaceId: string) => `${server.id}:${workspaceId}`;
+  const updateDraft = (workspaceId: string, value?: string) =>
+    setDrafts((existing) => {
+      const next = new Map(existing);
+      if (value === undefined) next.delete(draftKey(workspaceId));
+      else next.set(draftKey(workspaceId), value);
+      return next;
+    });
   const overview = query.data;
+  const edits = (overview?.accounts ?? []).flatMap(({ workspaceId, failureNotices }) => {
+    const text = drafts.get(draftKey(workspaceId))?.trim();
+    return failureNotices && text !== undefined && text !== failureNotices.text
+      ? [{ workspaceId, failureNotices: { text } }]
+      : [];
+  });
+  const dirty = edits.length > 0;
+  useDiscardGuard(dirty, { busy: () => action.busy });
   if (!overview) return <ConnectorLoading query={query} />;
   const { connections, accounts } = overview;
   const serverId = server.id;
@@ -188,6 +203,13 @@ export function WhatsAppConnectorPage({
   const run = (operation: () => Promise<unknown>) =>
     void action.perform(async () => {
       await operation();
+    });
+  const saveNotices = () =>
+    run(async () => {
+      for (const edit of edits) {
+        await setWhatsAppFailureNotices(edit, serverId);
+        updateDraft(edit.workspaceId);
+      }
     });
   const openLink = () => router.push({ pathname: "/server-settings/whatsapp-link", params: { serverId } });
 
@@ -304,6 +326,12 @@ export function WhatsAppConnectorPage({
 
   return (
     <SettingsContent>
+      <SheetSaveAction
+        dirty={dirty}
+        canSave={server.state === "online"}
+        pending={dirty && action.busy}
+        onSave={saveNotices}
+      />
       <ConnectorHeader
         id="whatsapp"
         status={
@@ -396,8 +424,11 @@ export function WhatsAppConnectorPage({
             ) : null}
             {settings?.failureNotices ? (
               <FailureNoticeSettings
-                key={settings.failureNotices.text}
                 notices={settings.failureNotices}
+                draft={drafts.get(draftKey(connection.workspaceId)) ?? settings.failureNotices.text}
+                onDraftChange={(value) =>
+                  updateDraft(connection.workspaceId, value === settings.failureNotices?.text ? undefined : value)
+                }
                 busy={action.busy}
                 onChange={(failureNotices) =>
                   run(() =>

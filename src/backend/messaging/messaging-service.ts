@@ -92,6 +92,7 @@ import {
   type StatusReaction,
   TelegramCallError,
   WhatsAppAnswerPartlySent,
+  WhatsAppFailureSend,
   WhatsAppPostNeedsConfirmation,
   WhatsAppPostUnconfirmed,
   WhatsAppRefusedError,
@@ -505,7 +506,8 @@ export class MessagingService {
     this: MessagingService,
     workspaceId: string,
   ) {
-    const runtime = yield* messagingStep(() => this.#requireWhatsApp() && this.#whatsappRuntime);
+    const whatsapp = yield* messagingStep(() => this.#requireWhatsApp());
+    const runtime = this.#whatsappRuntime;
     const record = yield* messagingStep(() => this.#requireConnection("whatsapp", workspaceId));
     const orphan = yield* this.#orphanedOrchestrator(record);
     const storeId = this.#credentials.get(record.connectionId)?.storeId;
@@ -517,11 +519,11 @@ export class MessagingService {
       this.#threads.history.forget(record.connectionId);
       runtime?.deleteFiles(record.connectionId);
     });
-    yield* this.#credentials.clear(record.connectionId);
+    yield* whatsapp.clearCredentials(record.connectionId);
     yield* messagingStep(() =>
       this.#threads.store.updateConnection(record.connectionId, { enabled: false, lastErrorCode: null }),
     );
-    this.#whatsapp?.forget(workspaceId);
+    whatsapp.forget(workspaceId);
     for (const [key, connectionId] of this.#status.receivedReactions)
       if (connectionId === record.connectionId) this.#status.receivedReactions.delete(key);
     yield* this.#status.save();
@@ -1711,20 +1713,24 @@ export class MessagingService {
                 ? this.#whatsapp?.failureDestination(connectionId, message.platformChannelId)
                 : undefined;
             const notify = platform === "whatsapp-agent" || !this.#withoutNotice(connectionId, message.target);
-            if (destination === "self" || (destination === "chat" && notify)) {
+            if (destination) {
               const busy: StatusPost = {
                 connectionId,
                 target: message.target,
                 messageId: null,
                 stopToken: null,
-                final: whatsAppFailurePost(sourceText("status.messaging.busy"), true, destination),
+                final: whatsAppFailurePost(
+                  sourceText("status.messaging.busy"),
+                  true,
+                  destination === "chat" && !notify ? "quiet" : destination,
+                ),
               };
               this.#posts.set(key, busy);
               yield* this.#status.save();
               yield* this.#deliverFinal(live, key, busy);
               return;
             }
-            if (notify && !destination)
+            if (notify)
               yield* adapter
                 .post(message.target, { text: sourceText("status.messaging.busy") })
                 .pipe(toMessagingOperationFailed);
@@ -2316,7 +2322,7 @@ export class MessagingService {
     live: LiveConnection,
     key: string,
     stored: StatusPost,
-  ) {
+  ): Effect.fn.Return<void, MessagingOperationFailed> {
     if (!stored.final || this.#posts.get(key) !== stored) return;
     const whatsapp = live.record.platform === "whatsapp" ? this.#whatsapp : null;
     const final = whatsapp
@@ -2327,6 +2333,14 @@ export class MessagingService {
       this.#posts.set(key, post);
       yield* this.#status.save();
     }
+    let next = final;
+    const canSendFailure =
+      whatsapp && final.whatsappFailure
+        ? () => {
+            if (next === final) next = pendingWhatsAppFailure(whatsapp, post.connectionId, post.target, final);
+            return next === final;
+          }
+        : null;
     const { adapter } = live;
     const placeholder = (this.#finalFailures.get(key) ?? 0) + 1 >= FINAL_POST_ATTEMPTS ? null : post.messageId;
     yield* Effect.gen({ self: this }, function* () {
@@ -2341,10 +2355,12 @@ export class MessagingService {
             yield* adapter
               .react(post.target, platformMessageId, "received", false)
               .pipe(Effect.catch(() => Effect.void));
-          if (reaction) yield* this.#react(live, post.target, platformMessageId, reaction);
+          if (reaction && (!canSendFailure || canSendFailure()))
+            yield* this.#react(live, post.target, platformMessageId, reaction);
         }
       }
       if (whatsapp && final.whatsappFailure) {
+        if (canSendFailure && !canSendFailure()) return;
         const notice = whatsAppFailureNotice(whatsapp, live.record, post.target, final.whatsappFailure);
         const inChat = final.whatsappFailure.destination === "chat";
         if (notice) yield* this.#say(adapter, notice.target, inChat ? placeholder : null, notice.text);
@@ -2361,6 +2377,11 @@ export class MessagingService {
       else if (placeholder)
         yield* this.#say(adapter, post.target, placeholder, sourceText("status.messaging.noAnswer"));
     }).pipe(
+      Effect.provideService(WhatsAppFailureSend, canSendFailure),
+      Effect.catchIf(
+        () => next !== final,
+        () => Effect.void,
+      ),
       Effect.tapError((failure) =>
         Effect.gen({ self: this }, function* () {
           const cause = failure instanceof MessagingOperationFailed ? failure.cause : null;
@@ -2396,6 +2417,12 @@ export class MessagingService {
         }),
       ),
     );
+    if (next !== final && this.#posts.get(key) === post) {
+      const moved = { ...post, final: next };
+      this.#posts.set(key, moved);
+      yield* this.#status.save();
+      return yield* this.#deliverFinal(live, key, moved);
+    }
     yield* this.#forgetPost(key, post);
   });
 

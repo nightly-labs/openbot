@@ -800,7 +800,10 @@ failure text to the group. It sends the notice, group name and time to the linke
 chat without a quote. Direct chats keep their usual behavior. The local status file keeps the
 failure time, safe reason and private delivery choice for retries. A private notice stays private
 after a restart, even if the setting changes. A retry also uses private delivery if the setting
-went on while the notice waited.
+went on while the notice waited. The session checks the destination again before it sends a
+failure reaction or notice. The encrypted reply chain keeps the group sender ID so the host can
+remove the receipt reaction after a restart. A failure notice uses a message ID with a fixed suffix.
+Other hosts ignore that ID before they check the text for a request or an approval.
 
 Each allowed contact and group has a mode: “Can give work” (`reply`, the default) or “Read only”
 (`read`), in the `mode` column of `projection_messaging_allowed_senders` (migration 69). A message

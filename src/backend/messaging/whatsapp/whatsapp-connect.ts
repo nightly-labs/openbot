@@ -295,6 +295,10 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     );
   }
 
+  clearCredentials(connectionId: string) {
+    return this.#settingsWrites.withPermit(this.#credentials.clear(connectionId));
+  }
+
   readonly setOwnNumber = Effect.fn("WhatsAppConnect.setOwnNumber")(function* (
     this: WhatsAppConnect,
     workspaceId: string,

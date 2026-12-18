@@ -10,7 +10,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import { MESSAGING_LIMITS, parseWhatsAppPhoneNumber } from "@openbot/contracts/ipc";
 import { WHATSAPP_ORCHESTRATOR_AVATAR } from "@openbot/contracts/whatsapp-app";
-import type { AppTextKey } from "@openbot/i18n";
+import { type AppTextKey, loadLocale, localeLoaded } from "@openbot/i18n";
 import { sourceTranslateFor } from "@openbot/i18n/source";
 import {
   Alert,
@@ -372,6 +372,7 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
                           <Show when={settings().failureNotices}>
                             {(notices) => (
                               <FailureNoticeSettings
+                                number={numberName(connection())}
                                 notices={notices()}
                                 busy={props.busy}
                                 onChange={(next) => props.onSetFailureNotices(connection().workspaceId, next)}
@@ -484,6 +485,7 @@ function orchestratorList(agent: WhatsAppIntegrationAgent | null): WhatsAppInteg
 }
 
 function FailureNoticeSettings(props: {
+  number: string;
   notices: WhatsAppFailureNotices;
   busy: boolean;
   onChange: (notices: Partial<WhatsAppFailureNotices>) => void;
@@ -491,6 +493,29 @@ function FailureNoticeSettings(props: {
   const { t } = useText();
   const saved = createMemo(() => props.notices.text);
   const [draft, setDraft] = createSignal(saved);
+  const forNumber = (action: string) => t("connector.whatsapp.rowAction", { action, name: props.number });
+  const [placeholder, setPlaceholder] = createSignal("");
+  createEffect(
+    () => props.notices.language,
+    (language) => {
+      const notice = () => sourceTranslateFor(language)("status.messaging.failed");
+      if (localeLoaded(language)) {
+        setPlaceholder(notice());
+        return;
+      }
+      setPlaceholder("");
+      let active = true;
+      void loadLocale(language).then(
+        () => {
+          if (active) setPlaceholder(notice());
+        },
+        () => undefined,
+      );
+      return () => {
+        active = false;
+      };
+    },
+  );
   return (
     <>
       <SwitchField
@@ -498,7 +523,12 @@ function FailureNoticeSettings(props: {
         checked={props.notices.privateGroups}
         disabled={props.busy}
         onChange={(privateGroups) => props.onChange({ privateGroups })}
-        label={t("connector.whatsapp.privateGroupFailures")}
+        label={
+          <>
+            {t("connector.whatsapp.privateGroupFailures")}
+            <span class="sr-only">{props.number}</span>
+          </>
+        }
         description={t("connector.whatsapp.privateGroupFailuresDescription")}
       />
       <Item class="settings-modal-row">
@@ -507,12 +537,12 @@ function FailureNoticeSettings(props: {
         </ItemContent>
         <ItemActions>
           <LanguageSelect
-            label={t("connector.whatsapp.failureLanguage")}
+            label={forNumber(t("connector.whatsapp.failureLanguage"))}
             includeSystem={false}
             value={props.notices.language}
             disabled={props.busy}
             onChange={(language) => {
-              if (language !== "system") props.onChange({ language });
+              if (language !== "system" && language !== props.notices.language) props.onChange({ language });
             }}
           />
         </ItemActions>
@@ -525,9 +555,10 @@ function FailureNoticeSettings(props: {
           >
             <Textarea
               rows={3}
+              aria-label={forNumber(t("connector.whatsapp.failureText"))}
               value={draft()}
               onValueChange={setDraft}
-              placeholder={sourceTranslateFor(props.notices.language)("status.messaging.failed")}
+              placeholder={placeholder()}
               maxlength={MESSAGING_LIMITS.failureNotice}
               disabled={props.busy}
             />
@@ -538,6 +569,7 @@ function FailureNoticeSettings(props: {
             type="button"
             size="sm"
             variant="outline"
+            aria-label={forNumber(t("common.save"))}
             disabled={props.busy || draft().trim() === saved()}
             onClick={() => props.onChange({ text: draft().trim() })}
           >

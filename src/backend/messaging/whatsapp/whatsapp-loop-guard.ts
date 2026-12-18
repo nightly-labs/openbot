@@ -5,6 +5,7 @@ import { CANCEL_TEXT, chatFailureReason } from "../messaging-types";
 const OLD_SPACER = /\n⠀{8,}\s*$/u;
 const OLD_QUEUED = "Waiting: OpenBot is working on another request. The answer comes here.";
 export const GROUP_FAILURE_PREFIX = "OpenBot · ";
+export const FAILURE_NOTICE_SUFFIX = Buffer.from("OB-Notice").toString("hex").toUpperCase();
 const NAMED_POSTS = ["status.messaging.delegatedTo", "status.messaging.delegatedToBusy"] as const;
 const SELF_CHAT_SPAN_MS = 10_000;
 const SELF_CHAT_LIMITS = [
@@ -41,6 +42,10 @@ function openBotPosts(): { posts: ReadonlySet<string>; menus: readonly string[] 
     ],
   };
   return known;
+}
+
+export function isFailureNoticeId(id: string): boolean {
+  return id.length === 40 && id.startsWith("3EB0") && id.endsWith(FAILURE_NOTICE_SUFFIX);
 }
 
 export function isOtherOpenBotPost(text: string): boolean {

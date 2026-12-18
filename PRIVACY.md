@@ -2580,7 +2580,8 @@ restrict or block a number that it sees as automated.
 - **Stored on the host.** The device's keys, its Signal sessions, the messages that OpenBot sent in the
   last day (WhatsApp asks for them again when a phone could not decrypt one), the last 30 minutes of
   received messages that the agents took (so a crash does not lose them), and the reply chains of the
-  last 7 days are in `<userData>/whatsapp/`. Every value is encrypted with a random key that the
+  last 7 days are in `<userData>/whatsapp/`. The reply chains include the sender ID of each group
+  request so OpenBot can remove a reaction after a restart. Every value is encrypted with a random key that the
   operating system's secret storage keeps, and the file is readable only by the user. The host keeps
   the failure notice settings and custom text with the encrypted credentials of each number. The
   server owner and administrators can read and change these settings. The database
@@ -2621,7 +2622,8 @@ restrict or block a number that it sees as automated.
   An answer or a post can ping a person that it mentions. With private group failure notices on,
   OpenBot sends the notice, the group name and the failure time to the linked number's “Message
   yourself” chat. The notice does not quote the group message. A custom notice also applies to
-  direct chats that get failure notices.
+  direct chats that get failure notices. OpenBot marks the message ID of a failure notice so that
+  another OpenBot host can ignore the notice.
 
 Anyone whom the owner allowed can give the agents work. The agents run on the host with the access
 the user gave them. A hosted server that sleeps does not start for a WhatsApp message; WhatsApp keeps

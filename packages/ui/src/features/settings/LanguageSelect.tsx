@@ -23,11 +23,12 @@ export interface LanguageSelectProps {
 export function LanguageSelect(props: LanguageSelectProps): JSX.Element {
   const { t } = useText();
   const label = (option: AppLanguageOption) => (option.id === "system" ? t("settings.language.system") : option.label);
+  const choices = () => (props.includeSystem === false ? languages : options);
 
   return (
     <Select<AppLanguageOption>
       class="settings-modal-select"
-      options={props.includeSystem === false ? languages : options}
+      options={choices()}
       optionValue="id"
       optionTextValue={label}
       value={appLanguageOption(props.value)}
