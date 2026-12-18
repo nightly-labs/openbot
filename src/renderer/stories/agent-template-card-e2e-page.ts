@@ -58,7 +58,7 @@ async function renderCard(request: AgentTemplateCardRequest): Promise<string> {
   return base64FromBytes(await renderAgentTemplateCard(preview));
 }
 
-async function countColor(base64: string, color: string, tolerance: number): Promise<number> {
+async function countColor(base64: string, color: string, tolerance: number) {
   const image = await loadImage(new Blob([new Uint8Array(bytesFromBase64(base64))], { type: "image/png" }));
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth;
