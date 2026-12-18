@@ -94,6 +94,7 @@ async function main(): Promise<void> {
     phase("idle-tab-closes");
     const personTab = await runCauseEffect(host.open(`${origin}/person`, THREAD_ID, AGENT_ID));
     const draftTab = await agentOpen(host, THREAD_ID, `${origin}/draft`);
+    const keptTab = await agentOpen(host, THREAD_ID, `${origin}/kept`, true);
     const typed = await call(host, THREAD_ID, "type", {
       tabId: draftTab,
       target: { kind: "css", selector: "#draft" },
@@ -113,6 +114,8 @@ async function main(): Promise<void> {
     recordCases("person-opened-tab-stays");
     assert(isOpen(host, draftTab), "A tab with typed text closed.");
     recordCases("tab-with-typed-text-stays");
+    assert(isOpen(host, keptTab), "A tab that the agent opened with keep closed.");
+    recordCases("kept-agent-tab-stays");
 
     phase("shown-tab-stays");
     running.add(THREAD_ID);
@@ -167,6 +170,9 @@ async function main(): Promise<void> {
     assert(isOpen(restored, personTab.id), "The tab that the person opened was not restored.");
     await stayOpen(restored, personTab.id, "A restored tab that the person opened closed.");
     recordCases("restored-person-tab-stays");
+    assert(isOpen(restored, keptTab), "The tab that the agent kept was not restored.");
+    await stayOpen(restored, keptTab, "A restored tab that the agent kept closed.");
+    recordCases("restored-kept-tab-stays");
     await runCauseEffect(restored.destroy());
     browser = undefined;
 
@@ -223,7 +229,7 @@ async function main(): Promise<void> {
       cases,
       measurements,
       scope:
-        "Owned hidden native process, temporary profile, and a loopback page. BrowserHost idle tab close with a short delay, the running chat check, tabs that the person opened, typed text, the shown tab, restore, and the tab limit. No provider calls.",
+        "Owned hidden native process, temporary profile, and a loopback page. BrowserHost idle tab close with a short delay, the running chat check, tabs that the person opened, tabs that the agent kept, typed text, the shown tab, restore, and the tab limit. No provider calls.",
     };
     await mkdir(dirname(reportPath), { recursive: true });
     await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
@@ -265,8 +271,8 @@ function call(
   return runCauseEffect(host.handleDynamicTool(params(threadId, tool, args)));
 }
 
-async function agentOpen(host: BrowserHost, threadId: string, url: string): Promise<string> {
-  const result = await call(host, threadId, "open", { url });
+async function agentOpen(host: BrowserHost, threadId: string, url: string, keep = false): Promise<string> {
+  const result = await call(host, threadId, "open", keep ? { url, keep } : { url });
   assert(result.success, `The agent could not open ${url}: ${text(result)}`);
   return openedSchema.parse(parseBrowserToolText(text(result))).tabId;
 }
