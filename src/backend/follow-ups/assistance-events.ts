@@ -19,7 +19,7 @@ export function conflictSource(conflict: ScheduleConflict, messageId: string) {
 const arrival =
   /(?:(?<![\p{L}\p{N}])(?:arriv\w*|land(?:s|ing)?|gets? (?:in|there|to)|reach|przyje\p{L}+|przyby\p{L}+|ląduj\p{L}+|ankunft|kommt|lleg\p{L}*|atterri\p{L}*)(?![\p{L}\p{N}])|到着|到达|到達|도착)/iu;
 const meeting =
-  /(?:(?<![\p{L}\p{N}])(?:meet\w*|appointment|dinner|lunch|interview|pick up|reservation|spotka\p{L}*|widzę|treffen|termin|reuni\p{L}*|rencontre\p{L}*|rendez-vous)(?![\p{L}\p{N}])|会う|会議|见面|見面|회의)/iu;
+  /(?:(?<![\p{L}\p{N}])(?:meet\w*(?!\s+(?:notes|minutes|agenda|summary|report|recording|transcript)\b)|appointment|dinner|lunch|interview|pick up|reservation|spotka\p{L}*|widzę|treffen|termin|reuni\p{L}*|rencontre\p{L}*|rendez-vous)(?![\p{L}\p{N}])|会う|会議|见面|見面|회의)/iu;
 const deniedEvent =
   /\b(?:not|never|cannot|unable to|(?:wo|is|are|ca|do|does)n['’]t)\s+(?:(?:be able to|be|going to|attend|make|have|having|have to attend)\s+)?(?:(?:our|the|my|an?)\s+)?(?:meet(?:ing)?|appointment|dinner|lunch|interview|arriv(?:e|es|ing)|land(?:s|ing)?|get(?:s|ting)? (?:in|there|to)|reach(?:ing)?)\b/iu;
 const tentative =

@@ -485,7 +485,9 @@ agent checks keep separate counts. The new mode has no daily token or request li
    The host can also match a pending chat plan to new mail in the mailbox assigned to
    the primary agent. An approval needs a unique reference and a matching address. A name
    alone is insufficient. The host checks the thread and Sent again before delivery.
-   Mail cannot close a chat reminder.
+   If the confirmation fails, the host keeps the redacted review with the pending mail
+   for up to two days. A retry checks the source, settings and linked plan before it can
+   reuse the result. It does not call the model again. Mail cannot close a chat reminder.
 3. The host selects up to three related plans and sends the model redacted evidence without
    tools. The first review uses no extra reasoning when the model offers that option.
    For a schedule conflict alone, the host sends the two statements, their local times
@@ -495,12 +497,15 @@ agent checks keep separate counts. The new mode has no daily token or request li
    can request one additional excerpt of the linked chat message. A request to send, book
    or pay is outside this review. The host does not retry an invalid response.
    A later correction can invalidate the result.
-4. Before each request the host claims the work and reserves its estimated cost in one
+4. After the provider starts a private thread and before it receives the prompt, the host
+   claims the work and reserves its estimated cost in one
    SQLite transaction. A member can set a limit in US cents and a plan reserve. An owner
    can set a shared daily limit for the provider account. A limit requires a known price
    and complete prior usage. With no limit, unknown pricing needs explicit consent.
    Session IDs link the requests to saved usage deltas. A late report can settle a pending
    charge once. Daily cost periods use UTC. A clock change cannot move a period backward.
+   A plan reserve needs a provider reading from the last ten minutes. A poll that returns
+   a cached result does not change the reading time.
 5. The host saves up to 20 suggestions. A conflict expires at the earlier event. Other
    suggestions expire after two days. The user can see evidence and edit or copy a draft.
    Useful records a rating and leaves the draft unsent. The host gives a type more

@@ -203,10 +203,18 @@ export class AssistanceStore {
       .run(key, JSON.stringify(account));
   }
 
+  budgetIssue(state: AssistanceState, account: typeof Account.Type, estimate: number | null) {
+    return (
+      blocked(state.usage, state.settings.dailyLimitCents, estimate) ??
+      blocked(account.usage, account.dailyLimitCents, estimate) ??
+      (estimate === null && !state.settings.allowUnpriced ? ("pricing" as const) : null)
+    );
+  }
+
   reserve(
     memberId: string,
     now: number,
-    revision: number,
+    selection: string,
     key: string,
     estimate: number | null,
     investigation: boolean,
@@ -216,17 +224,14 @@ export class AssistanceStore {
       if (
         !state?.providerKey ||
         !state.settings.agentId ||
-        state.revision !== revision ||
+        state.settings.selection !== selection ||
         state.processed.some((entry) => entry.hash === key)
       )
         return null;
       const providerKey = state.providerKey;
       const account = this.account(providerKey, now);
-      const reason =
-        blocked(state.usage, state.settings.dailyLimitCents, estimate) ??
-        blocked(account.usage, account.dailyLimitCents, estimate);
+      const reason = this.budgetIssue(state, account, estimate);
       if (reason) return reason;
-      if (estimate === null && !state.settings.allowUnpriced) return "pricing";
       const micros = estimate ?? 0;
       const hold = (totals: Totals) => ({
         ...totals,
@@ -274,7 +279,8 @@ export class AssistanceStore {
           usage: settle(state.usage),
           unsettled: state.unsettled.filter((entry) => entry.id !== id),
         });
-      if (account.usage.day === day) this.saveAccount(providerKey, { ...account, usage: settle(account.usage) });
+      if (account.usage.reservations.includes(id))
+        this.saveAccount(providerKey, { ...account, usage: settle(account.usage) });
     });
   }
 }

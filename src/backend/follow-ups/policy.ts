@@ -69,7 +69,8 @@ export function expires(item: FollowUpItem): number {
   );
 }
 
-const sourceExpiry = ({ at }: { at: string }) => Date.parse(at) + 7 * DAY;
+const sourceExpiry = ({ at, mailReview }: Pick<FollowUpSignal, "at" | "mailReview">) =>
+  Date.parse(at) + (mailReview ? 2 : 7) * DAY;
 
 function prune<T extends Pick<FollowUpParked, "pending" | "items" | "watches">>(rows: T, now: number): T {
   const items = rows.items.filter(({ item }) => expires(item) > now);

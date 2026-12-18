@@ -2,7 +2,7 @@ import { type AgentSummary, DEFAULT_PROVIDER_ACCOUNT_ID } from "@openbot/contrac
 import { type AssistanceChoice, OFFER_KINDS } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { Effect, Schema } from "effect";
 import { backgroundModel, withBackgroundEffort } from "../agent/background-model";
-import { generateTextWithoutTools } from "../agent/profile-generation";
+import { type GenerationObserver, generateTextWithoutTools } from "../agent/profile-generation";
 import { sideSessionUsageObserver } from "../agent/usage-collection";
 import { estimateUsageCost, inputPrice } from "../agent/usage-pricing";
 import type { AgentUsage } from "../database/agent-usage";
@@ -43,7 +43,7 @@ export type Proposal = NonNullable<AssistanceReview["offer"]>;
 export interface AssistanceRequest {
   agent: AgentSummary;
   model: string;
-  sessionId: string;
+  start(): string | null;
   investigation: boolean;
   prompt: string;
   current(): boolean;
@@ -87,7 +87,7 @@ export function assistanceModel(
       return { tokens: reading.tokens, costUsd: reading.costUsd };
     },
     generate: Effect.fn("Assistance.generate")(function* (request: AssistanceRequest) {
-      const { agent, sessionId, investigation } = request;
+      const { agent, investigation } = request;
       const model = backgroundModel(agent, yield* options.models(agent));
       if (
         !model ||
@@ -98,21 +98,30 @@ export function assistanceModel(
       )
         return yield* Effect.fail("unavailable");
       const client = yield* Effect.try(() => options.createProfileClient(agent));
-      const observer = sideSessionUsageObserver(
-        investigation ? "assistance-investigation" : "assistance-review",
-        usage,
-        agent.id,
-        agent.provider,
-        model.id,
-        sessionId,
-      );
+      let observer: GenerationObserver | undefined;
       return yield* options.profileClients.run(client, (cancelled) =>
         generateTextWithoutTools(
           client,
           withBackgroundEffort(model, investigation ? "minimal" : "none"),
           request.prompt,
           () => cancelled() || !request.current(),
-          observer,
+          {
+            beforeStart: () => {
+              if (cancelled() || !policy.available(agent, model.id)) return false;
+              const sessionId = request.start();
+              if (!sessionId) return false;
+              observer = sideSessionUsageObserver(
+                investigation ? "assistance-investigation" : "assistance-review",
+                usage,
+                agent.id,
+                agent.provider,
+                model.id,
+                sessionId,
+              );
+              return true;
+            },
+            observe: (event) => observer?.(event),
+          },
         ),
       );
     }),

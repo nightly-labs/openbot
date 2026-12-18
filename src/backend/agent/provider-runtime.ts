@@ -1504,9 +1504,9 @@ export class ProviderRuntime implements ProviderPort {
       this.#logUsageFailure(provider),
     );
     const limit = usage ? usage.limits[0] : undefined;
-    if (limit && (limit.primary || limit.secondary)) {
+    if (usage && limit && (limit.primary || limit.secondary)) {
       const own = { ...limit, id: provider };
-      this.#lastUsage.set(provider, own);
+      this.#keepUsage(provider, usage);
       this.#emit({ type: "usage-changed", usage: { limits: [structuredClone(own)] } });
     }
     return outcome;
@@ -1591,6 +1591,7 @@ export class ProviderRuntime implements ProviderPort {
     this.#usageUnreported.delete(provider);
     this.#usageReadFailed.delete(provider);
     this.#lastUsage.set(provider, { ...limit, id: provider });
+    this.#usageGate(provider).recordReading();
   }
 
   #noteUsageReadFailure(provider: AgentProvider, error: { readonly cause: unknown }, forgets: number): void {
@@ -2179,7 +2180,7 @@ export class ProviderRuntime implements ProviderPort {
       : (accountId && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID) ||
           this.#usageReadFailed.has(provider) ||
           this.#usageUnreported.has(provider) ||
-          Date.now() - this.#usageGate(provider).readAt > 10 * 60_000
+          !this.#usageGate(provider).hasRecentReading()
         ? null
         : this.#lastUsage.get(provider);
     if (!limit || limit.readFailed || usageWindowHasReset(limit)) return null;

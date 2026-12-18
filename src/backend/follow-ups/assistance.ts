@@ -144,16 +144,22 @@ export class Assistance {
   current(memberId: string, state: FollowUpState) {
     const now = this.host.now();
     const saved = this.store.read(memberId, now);
-    const id = saved?.settings.agentId;
-    if (!saved || !id) return saved;
-    const agent = this.options.agent(id);
+    if (!saved) return null;
+    const id = saved.settings.agentId;
+    const agent = id ? this.options.agent(id) : undefined;
     const choice = agent && this.#choice(agent);
     const allowed =
       !!agent &&
-      this.#allowed(memberId, state, id) &&
+      this.#allowed(memberId, state, agent.id) &&
       assistanceAccountKey(agent) === saved.providerKey &&
       (!choice || choice.selection === saved.settings.selection);
-    const clean = pruneAssistance(saved, state, now, (ids) => this.texts(memberId, id, ids), allowed);
+    const clean = pruneAssistance(
+      saved,
+      state,
+      now,
+      (ids) => (id ? this.texts(memberId, id, ids) : new Map()),
+      allowed,
+    );
     if (clean !== saved) this.store.write(memberId, clean);
     return clean;
   }

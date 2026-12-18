@@ -18,6 +18,7 @@ import {
   planDecisionKey,
   relevantPlans,
   safeOfferText,
+  separateReferences,
   supersededSource,
   supersedes,
   supportedOffer,
@@ -34,7 +35,7 @@ import {
 import { type AssistanceState, fingerprint, remember, resetAt } from "./assistance-store";
 import { HOUR, iso, MINUTE } from "./policy";
 import { mergeReview, prompt, type ReviewInput, resolveReviewIds } from "./review";
-import { type MailCheck, reviewSchedule, signalKey } from "./sources";
+import { deferSignals, type MailCheck, reviewSchedule, signalKey } from "./sources";
 import type { FollowUpState } from "./store";
 
 type Incoming = Extract<MailCheck, { kind: "pending" }>;
@@ -185,23 +186,44 @@ const runReview = Effect.fn("Assistance.review")(function* (
   if (Buffer.byteLength(body) > 32000) return "failed" as const;
   if (!input.current()) return null;
   const estimate = estimateMicros(choice, body, investigation);
-  const reservation = store.reserve(memberId, host.now(), saved.revision, key, estimate, investigation);
-  if (!reservation || typeof reservation === "string") return reservation;
+  if (saved.processed.some((entry) => entry.hash === key)) return null;
+  if (!saved.providerKey) return null;
+  const issue = store.budgetIssue(saved, store.account(saved.providerKey, host.now()), estimate);
+  if (issue) return issue;
+  let reservation: ReturnType<typeof store.reserve> | "reserve" | undefined;
+  const start = () => {
+    if (reservation !== undefined || !input.current()) return null;
+    const latest = model.describe(input.agent);
+    if (!latest || latest.model !== choice.model) return null;
+    reservation = reserveBlocksReview(latest.remainingPercent, saved.settings.reservePercent)
+      ? "reserve"
+      : store.reserve(memberId, host.now(), choice.selection, key, estimate, investigation);
+    return reservation && typeof reservation !== "string" ? reservation.id : null;
+  };
   const response = yield* Effect.result(
     assistance
       .generate(memberId, task.initial.revision, choice.selection, model, {
         agent: input.agent,
         model: choice.model,
-        sessionId: reservation.id,
+        start,
         investigation,
         prompt: body,
         current: input.current,
       })
       .pipe(
         Effect.flatMap((answer) => decodeAssistanceReview(answer, pair?.quotes ?? null)),
-        Effect.ensuring(Effect.sync(() => assistance.settle(reservation, model))),
+        Effect.ensuring(
+          Effect.sync(() => {
+            if (reservation && typeof reservation !== "string") assistance.settle(reservation, model);
+          }),
+        ),
       ),
   );
+  if (reservation === undefined) {
+    if (!input.current()) return null;
+    return options.spare(input.agent.id) ? ("provider" as const) : ("capacity" as const);
+  }
+  if (!reservation || typeof reservation === "string") return reservation;
   return Result.isSuccess(response) ? response.success : ("failed" as const);
 });
 
@@ -218,7 +240,7 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
     const latest = current();
     if (!latest) return;
     const record = assistance.current(memberId, latest);
-    if (!record || record.revision !== saved.revision) return;
+    if (!record || record.settings.selection !== saved.settings.selection) return;
     const retryAt =
       issue === "limit" || issue === "usage"
         ? issue === "usage" && record.unsettled.length
@@ -236,6 +258,25 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
   const known = new Set(initial.pending.map(signalKey));
   const opportunity = local.opportunity;
   const original = opportunity?.plan?.messageId;
+  const updatedChat = (state: FollowUpState) => {
+    if (mail) return false;
+    const ids = state.pending
+      .filter((signal) => signal.agentId === agent.id && !signal.mail && !known.has(signalKey(signal)))
+      .map((signal) => signal.messageId);
+    if (!ids.length) return false;
+    if (opportunity?.kind !== "nextStep") return true;
+    const messages = assistance.texts(memberId, agent.id, ids);
+    return ids.some((id) => {
+      const text = messages.get(id);
+      return (
+        !text ||
+        text.length > 1800 ||
+        supersedes(text) ||
+        local.sources.some((source) => source.truncated || !separateReferences(source.text, text)) ||
+        local.open.some((item) => !separateReferences(item.evidence, text))
+      );
+    });
+  };
   const fresh = () => {
     const state = current();
     const recipient = options.agent(agent.id);
@@ -246,7 +287,7 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
         fingerprint(assistance.texts(memberId, agent.id, [original]).get(original)) !== opportunity?.planHash) ||
       !options.assistance ||
       assistanceChoice(recipient, options.assistance)?.selection !== choice.selection ||
-      state.pending.some((signal) => signal.agentId === agent.id && !signal.mail && !known.has(signalKey(signal))) ||
+      updatedChat(state) ||
       local.open.some(
         (item) =>
           !state.items.some(
@@ -257,7 +298,7 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
     )
       return null;
     const record = assistance.current(memberId, state);
-    return record?.revision === saved.revision ? { state, record } : null;
+    return record?.settings.selection === choice.selection ? { state, record } : null;
   };
   const reviewed: ReviewInput = { ...input, sources: local.sources, open: local.open, current: () => !!fresh() };
   let result: AssistanceReview | null = null;
@@ -271,18 +312,29 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
     conflict ? [conflict.previous.fact.hash, conflict.messageId] : opportunity?.earlier,
   );
   const unrelated = conflict && local.sources.some(({ signal }) => !conflictSource(conflict, signal.messageId));
+  const mailReview = mail && input.sources[0]?.signal.mailReview;
+  const mailKey = mail && fingerprint(work, mailVersion(mail, options.redact), input.settings);
   if (opportunity && (opportunity.kind === "nextStep" || unrelated || !saved.stopped.includes(opportunity.kind))) {
     const request = { ...task, input: reviewed };
-    let answer = yield* runReview(assistance, request, saved, opportunity, choice, work);
+    let answer = mailReview
+      ? mailReview.key === mailKey
+        ? yield* decodeAssistanceReview(mailReview.answer, null).pipe(Effect.orElseSucceed(() => null))
+        : null
+      : yield* runReview(assistance, request, saved, opportunity, choice, work);
     if (answer && typeof answer !== "string" && answer.need) {
-      const excerpt = opportunity.kind !== "nextStep" && fresh() && missingExcerpt(assistance, request, answer.need);
+      const active = fresh()?.record;
+      const excerpt =
+        opportunity.kind !== "nextStep" &&
+        active &&
+        !active.stopped.includes(opportunity.kind) &&
+        missingExcerpt(assistance, request, answer.need);
       const refreshed = options.assistance && assistanceChoice(agent, options.assistance);
       answer =
         excerpt && refreshed?.selection === choice.selection
           ? yield* runReview(
               assistance,
               request,
-              saved,
+              active,
               opportunity,
               refreshed,
               fingerprint("investigation", work),
@@ -299,18 +351,31 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
     else if (typeof answer === "string") return defer(answer);
     else result = answer;
   }
-  if (mail && (result?.offer || result?.items.length) && options.sources && fresh()) {
+  if (mail && mailKey && !mailReview && (result?.offer || result?.items.length) && options.sources && fresh()) {
     const ref = input.sources[0]?.signal.mail;
     if (!ref) return;
     const confirmed = yield* Effect.result(options.sources.readMail(ref, true));
+    if (Result.isFailure(confirmed)) {
+      const latest = fresh();
+      if (!latest) return;
+      const answer = JSON.stringify(result, (_, value: unknown) =>
+        typeof value === "string" ? options.redact(value) : value,
+      );
+      const delayed = deferSignals(latest.state, task.keys, host.now(), "mail");
+      const pending = delayed.pending.map((signal) =>
+        task.keys.has(signalKey(signal)) ? { ...signal, mailReview: { key: mailKey, answer } } : signal,
+      );
+      store.transaction(() => {
+        store.write(memberId, { ...latest.record, issue: "mail" });
+        host.save(memberId, { ...delayed, pending }, false);
+      });
+      return;
+    }
     if (
-      Result.isFailure(confirmed) ||
       confirmed.success.kind !== "pending" ||
       mailVersion(confirmed.success, options.redact) !== mailVersion(mail, options.redact)
-    ) {
+    )
       result = null;
-      if (Result.isFailure(confirmed)) issue = "mail";
-    }
   }
   const done = fresh();
   if (!done) {

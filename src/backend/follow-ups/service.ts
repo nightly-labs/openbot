@@ -19,7 +19,7 @@ import {
   type FollowUpsEvent,
   isFollowUpChange,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
-import type { AssistanceChange } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
+import { ASSISTANCE_CAPABILITY, type AssistanceChange } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { followUpInstant, followUpLocalDate } from "@openbot/team-client/follow-ups";
 import { Effect, Result } from "effect";
 import type { ReminderReference } from "../mailbox-store";
@@ -118,7 +118,12 @@ export interface FollowUpPost {
   createdAt: string;
 }
 
-type Listener = (memberId: string, event: FollowUpsEvent, posts: readonly FollowUpPost[]) => void;
+type Listener = (
+  memberId: string,
+  event: FollowUpsEvent,
+  posts: readonly FollowUpPost[],
+  alertCapability?: string,
+) => void;
 const PROACTIVITY_NOTE =
   "OpenBot Proactivity is on. Acknowledge a shared or changed plan in one short line. Handle explicit reminder requests separately.";
 const NO_PROMISE = `${PROACTIVITY_NOTE} Don't promise a check-in or say you saved a reminder.`;
@@ -173,7 +178,7 @@ export class FollowUps implements RoutineDueSource {
       allowed: (id, agentId) => this.#canChat(id, agentId),
       holding: (id, agentId) => this.#holding(id)(agentId),
       messages: (id, agentId, ids) => this.#messages(id, agentId, ids),
-      emit: (id, state, alert, posts) => this.#emit(id, state, alert, posts),
+      emit: (id, state, alert, posts) => this.#emit(id, state, alert, posts, alert ? ASSISTANCE_CAPABILITY : undefined),
     });
   }
 
@@ -186,11 +191,17 @@ export class FollowUps implements RoutineDueSource {
     return () => this.#listeners.delete(listener);
   }
 
-  #emit(memberId: string, state: FollowUpState, alert = false, posts: readonly FollowUpPost[] = []): void {
+  #emit(
+    memberId: string,
+    state: FollowUpState,
+    alert = false,
+    posts: readonly FollowUpPost[] = [],
+    alertCapability?: string,
+  ): void {
     const ready = state.settings.enabled && today(state, this.#now()).length > 0;
     for (const listener of this.#listeners) {
       try {
-        listener(memberId, { type: "follow-ups-changed", ready, alert }, posts);
+        listener(memberId, { type: "follow-ups-changed", ready, alert }, posts, alertCapability);
       } catch {
         this.options.failed();
       }

@@ -1132,7 +1132,9 @@ export class TeamApiServer {
     this.#stopSidebarPinsListener =
       this.#options.sidebarPins?.subscribe((memberId) => this.#sendSidebarPins(memberId)) ?? null;
     this.#stopFollowUpsListener =
-      this.#options.agents.followUps?.subscribe((memberId, event) => this.#sendFollowUps(memberId, event)) ?? null;
+      this.#options.agents.followUps?.subscribe((memberId, event, _posts, alertCapability) =>
+        this.#sendFollowUps(memberId, event, alertCapability),
+      ) ?? null;
     this.#stopNotificationRulesListener =
       this.#options.notificationRules?.subscribe((memberId) => this.#sendNotificationRules(memberId)) ?? null;
     this.#heartbeat = setInterval(() => {
@@ -1476,11 +1478,12 @@ export class TeamApiServer {
     }
   }
 
-  #sendFollowUps(memberId: string, event: FollowUpsEvent): void {
+  #sendFollowUps(memberId: string, event: FollowUpsEvent, alertCapability?: string): void {
     for (const [client, connection] of this.#eventClients) {
       if (
         connection.memberId !== memberId ||
         !connection.capabilities.has(FOLLOW_UPS_CAPABILITY) ||
+        (alertCapability && !connection.capabilities.has(alertCapability)) ||
         client.readyState !== webSockets.WebSocket.OPEN
       )
         continue;

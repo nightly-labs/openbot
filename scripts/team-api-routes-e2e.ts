@@ -4161,7 +4161,36 @@ try {
     assistance: {
       describe: () => ({ model: "gpt-6.1-terra", remainingPercent: null }),
       available: () => true,
-      generate: () => Effect.die("Settings cannot start a model"),
+      generate: (request) => {
+        const evidence = "I need a specification for project P-901.";
+        if (!request.prompt.includes(evidence)) return Effect.die("Settings cannot start a model");
+        assert.ok(request.start());
+        return Effect.succeed(
+          JSON.stringify({
+            items: [
+              {
+                source: 0,
+                topic: "goal",
+                title: "Request the specification",
+                reason: "The project needs this file.",
+                evidence,
+                due: null,
+                draft: null,
+                replaces: null,
+              },
+            ],
+            resolved: [],
+            offer: {
+              source: 0,
+              kind: "nextStep",
+              evidence,
+              earlier: null,
+              message: "I drafted a request for the specification.",
+              draft: "Can you send the specification for P-901?",
+            },
+          }),
+        );
+      },
       measured: () => null,
     },
     spare: () => true,
@@ -13827,7 +13856,7 @@ try {
       reloadedRules.rules(bobId),
     );
 
-    const openRulesSocket = async (token: string, followUps = false) => {
+    const openRulesSocket = async (token: string, followUps = false, assistance = false) => {
       const socket = new WebSocket(`ws://127.0.0.1:${port}${TEAM_API_ROUTES.events}`, [
         TEAM_PROTOCOL_V1_WEBSOCKET,
         `openbot-token.${token}`,
@@ -13852,17 +13881,22 @@ try {
         JSON.stringify({
           type: "agent-event-scope",
           includeConversations: false,
-          capabilities: followUps ? [FOLLOW_UPS_CAPABILITY] : capabilities,
+          capabilities: assistance
+            ? [FOLLOW_UPS_CAPABILITY, ASSISTANCE_CAPABILITY]
+            : followUps
+              ? [FOLLOW_UPS_CAPABILITY]
+              : capabilities,
         }),
       );
-      const arrived = (deadlineMs: number) =>
+      const arrived = (deadlineMs: number, ready = () => events.length > 0) =>
         new Promise<boolean>((resolveArrived) => {
-          if (events.length > 0) return resolveArrived(true);
+          if (ready()) return resolveArrived(true);
           const timer = setTimeout(() => {
             waiters.delete(wake);
             resolveArrived(false);
           }, deadlineMs);
           const wake = () => {
+            if (!ready()) return;
             clearTimeout(timer);
             waiters.delete(wake);
             resolveArrived(true);
@@ -14310,6 +14344,42 @@ try {
           forbidden.status,
         ],
       );
+      const withAssistance = await openRulesSocket(bobToken, true, true);
+      try {
+        followUpTime = Date.parse("2028-01-03T10:00:00Z");
+        await updatePersonal({ ...defaultFollowUpPreferences("UTC"), revision: 4, alerts: true });
+        await serverChoice(bobToken, { revision: (await readFollowUps(bobToken)).revision, included: true });
+        const currentSmart = await smartRead(bobToken);
+        await smartChange({
+          kind: "settings",
+          revision: currentSmart.revision,
+          settings: { ...currentSmart.settings, contact: true },
+        });
+        assert.ok(await withAssistance.arrived(5000));
+        bobFollow.events.length = 0;
+        withAssistance.events.length = 0;
+        await say("new-project", "I need a specification for project P-901.");
+        const isAlert = (message: Json) => field(message, "alert") === true;
+        const receivedAlert = await withAssistance.arrived(5000, () => withAssistance.events.some(isAlert));
+        const ready = (await readFollowUps(bobToken)).today.length > 0;
+        check(
+          "A suggestion alerts only a client that can open it. An older client still gets the private list status",
+          receivedAlert &&
+            bobFollow.events.length > 0 &&
+            !bobFollow.events.some(isAlert) &&
+            isDeepStrictEqual(withAssistance.events.filter(isAlert), [
+              { type: "follow-ups-changed", ready, alert: true },
+            ]),
+          [
+            receivedAlert,
+            bobFollow.events.length,
+            bobFollow.events.filter(isAlert).length,
+            withAssistance.events.filter(isAlert),
+          ],
+        );
+      } finally {
+        withAssistance.socket.close();
+      }
     } finally {
       bobFollow.socket.close();
       adaFollow.socket.close();

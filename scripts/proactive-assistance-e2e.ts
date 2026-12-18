@@ -61,8 +61,10 @@ let now = Date.parse("2027-01-04T10:00:00.000Z");
 let serial = 0;
 let reading: MailCheck = answer;
 let readCount = 0;
+let failMailAt = 0;
 let model = agent.model;
 let available = true;
+let failBeforeStart = false;
 let loaded = true;
 let remaining: number | null = 80;
 let sharing = false;
@@ -132,6 +134,7 @@ function open() {
       readPull: () => Effect.fail("unavailable"),
       readMail: () => {
         readCount++;
+        if (readCount === failMailAt) return Effect.fail("mailbox unavailable");
         return Effect.succeed(reading);
       },
     },
@@ -161,32 +164,35 @@ function open() {
       describe: () => (loaded ? { model, remainingPercent: remaining } : null),
       available: () => available,
       generate: (request) =>
-        Effect.sync(() => {
-          assert.ok(request.current());
-          assert.ok(!request.prompt.includes("synthetic-secret"));
-          assert.ok(!request.prompt.includes("maya@example.test"));
-          assert.ok(!starts.some((entry) => entry.id === request.sessionId));
-          starts.push({
-            id: request.sessionId,
-            bytes: Buffer.byteLength(request.prompt),
-            investigation: request.investigation,
-          });
-          if (usage) recordUsage(request.sessionId);
-          hook(request);
-          return JSON.stringify(reply(request));
-        }).pipe(
-          Effect.flatMap((result) =>
-            suspend
-              ? Effect.never.pipe(
-                  Effect.onInterrupt(() =>
-                    Effect.sync(() => {
-                      interrupted = true;
-                    }),
-                  ),
-                )
-              : Effect.succeed(result),
-          ),
-        ),
+        failBeforeStart
+          ? Effect.fail("unavailable")
+          : Effect.sync(() => {
+              assert.ok(request.current());
+              assert.ok(!request.prompt.includes("synthetic-secret"));
+              assert.ok(!request.prompt.includes("maya@example.test"));
+              const sessionId = request.start();
+              assert.ok(sessionId && !starts.some((entry) => entry.id === sessionId));
+              starts.push({
+                id: sessionId,
+                bytes: Buffer.byteLength(request.prompt),
+                investigation: request.investigation,
+              });
+              if (usage) recordUsage(sessionId);
+              hook(request);
+              return JSON.stringify(reply(request));
+            }).pipe(
+              Effect.flatMap((result) =>
+                suspend
+                  ? Effect.never.pipe(
+                      Effect.onInterrupt(() =>
+                        Effect.sync(() => {
+                          interrupted = true;
+                        }),
+                      ),
+                    )
+                  : Effect.succeed(result),
+              ),
+            ),
       measured: (id, session) => {
         const totals = database.usage.readSessionTotals(id, session, "2020-01-01T00:00:00.000Z");
         if (!totals || charge === null) return totals;
@@ -1973,6 +1979,236 @@ try {
   pass(
     "With midnight as the closing hour a conflict can arrive before midnight. The next draft waits until 09:00 after the clock change",
   );
+
+  now = Date.parse("2027-11-02T10:00:00.000Z");
+  const writer = "writer";
+  await choose({ contact: false }, writer);
+  const written = "I will send the meeting notes today at 13:00.";
+  const sendNotes = {
+    ...nextStep(written).items[0],
+    title: "Send meeting notes",
+    topic: "commitment",
+    due: "2027-11-02T13:00",
+    dateQuote: "today at 13:00",
+  };
+  reply = () => ({ ...none, items: [sendNotes] });
+  say(written, writer);
+  await fire();
+  const writing = service.list(writer).items[0];
+  assert.equal(writing?.dueAt, "2027-11-02T13:00:00.000Z");
+  const moved = "Actually, tomorrow at 11:00 instead.";
+  reply = () => ({
+    ...none,
+    items: [
+      {
+        ...sendNotes,
+        evidence: moved,
+        due: "2027-11-03T11:00",
+        dateQuote: "tomorrow at 11:00",
+        replaces: "t1",
+        change: "reschedule",
+      },
+    ],
+  });
+  say(moved, writer);
+  await fire();
+  const movedTask = service.list(writer).items[0];
+  assert.equal(movedTask?.id, writing.id);
+  assert.equal(movedTask.dueAt, "2027-11-03T11:00:00.000Z");
+  const cancelledTask = "We cancelled it.";
+  reply = () => ({
+    ...none,
+    resolved: [{ source: 0, id: "t1", outcome: "dismissed", evidence: cancelledTask }],
+  });
+  say(cancelledTask, writer);
+  await fire();
+  assert.equal(service.list(writer).items.find((item) => item.id === writing.id)?.state, "dismissed");
+  pass("A promise to send meeting notes keeps its deadline. A short change and cancellation reach the only open task");
+
+  const explicitMeeting = "Remind me about my meeting tomorrow at 10:00.";
+  const beforeRequest = starts.length;
+  reply = () => none;
+  say(explicitMeeting, writer);
+  await fire();
+  assert.equal(starts.length, beforeRequest + 1);
+  pass("An explicit reminder request about a meeting reaches the reviewer");
+
+  const firstDraft = "I need a specification for project P-901.";
+  const secondDraft = "I need a specification for project P-902.";
+  reply = () => nextStep(firstDraft);
+  say(firstDraft, writer);
+  await fire();
+  const toRate = await snapshot(writer);
+  const firstOffer = toRate.offers[0];
+  assert.ok(firstOffer);
+  const beforeRating = starts.length;
+  hook = () => {
+    Effect.runSync(
+      service.assistance(writer, {
+        kind: "offer",
+        revision: toRate.revision,
+        id: firstOffer.id,
+        version: firstOffer.version,
+        action: "dismiss",
+      }),
+    );
+  };
+  reply = () => nextStep(secondDraft);
+  say(secondDraft, writer);
+  await fire();
+  hook = () => {};
+  await fire();
+  const afterRating = await snapshot(writer);
+  assert.deepEqual(
+    afterRating.offers.map((row) => row.sources[0]?.evidence),
+    [secondDraft],
+  );
+  assert.deepEqual(afterRating.ratings, [{ kind: "nextStep", accepted: false }]);
+  assert.equal(starts.length, beforeRating + 1);
+  pass("A dismissal during an unrelated review preserves both results with one model request");
+
+  const firstProject = "I need a specification for project P-909.";
+  const otherProject = "I need a specification for project P-910.";
+  const duringProject = starts.length;
+  const projectPrompts: string[] = [];
+  reply = (request) => {
+    projectPrompts.push(request.prompt);
+    return nextStep(request.prompt.includes(firstProject) ? firstProject : otherProject);
+  };
+  hook = () => {
+    hook = () => {};
+    say(otherProject, writer);
+  };
+  say(firstProject, writer);
+  await fire();
+  await fire();
+  const both = await snapshot(writer);
+  assert.ok(both.offers.some((row) => row.sources[0]?.evidence === firstProject));
+  assert.ok(both.offers.some((row) => row.sources[0]?.evidence === otherProject));
+  assert.equal(both.pending, 0);
+  assert.equal(starts.length, duringProject + 2);
+  assert.deepEqual(
+    projectPrompts.map((prompt) => [prompt.includes(firstProject), prompt.includes(otherProject)]),
+    [
+      [true, false],
+      [false, true],
+    ],
+  );
+  pass("A different project that arrives during a review keeps its own request and does not repeat the first one");
+
+  await choose({ agentId: null, selection: null, contact: false }, writer);
+  await fire(31 * DAY);
+  assert.deepEqual((await snapshot(writer)).ratings, []);
+  const expired = database.connection
+    .prepare(
+      "SELECT json_array_length(state_json, '$.processed') AS remaining FROM proactive_assistance WHERE member_id = ?",
+    )
+    .get(writer);
+  assert.equal(expired?.remaining, 0);
+  pass("With the primary agent off, ratings and duplicate checks still expire");
+
+  await choose({ contact: false, dailyLimitCents: 500, reservePercent: 0 });
+  const beforeStart = await setAccountLimit(500);
+  const startCount = starts.length;
+  const notStarted = "I need a specification for project P-903.";
+  failBeforeStart = true;
+  reply = () => nextStep(notStarted);
+  say(notStarted);
+  await fire();
+  failBeforeStart = false;
+  const unavailable = await snapshot();
+  assert.equal(starts.length, startCount);
+  assert.equal(unavailable.pending, 1);
+  assert.deepEqual(unavailable.usage, beforeStart.usage);
+  assert.deepEqual(unavailable.account, beforeStart.account);
+  await fire(HOUR);
+  assert.equal(starts.length, startCount + 1);
+  assert.equal((await snapshot()).offers[0]?.sources[0]?.evidence, notStarted);
+  pass("A provider setup failure leaves both budgets untouched. Recovery starts the request once");
+
+  now -= DAY;
+  await choose({ contact: false, reservePercent: 0 }, other);
+  reply = () => none;
+  say("I need a specification for project P-904.", other);
+  await fire();
+  const sharedAfterReset = (await snapshot()).account;
+  assert.equal(starts.length, startCount + 2);
+  assert.equal(sharedAfterReset?.unknown, 0);
+  assert.equal(sharedAfterReset.reservedMicros, 0);
+  assert.equal(sharedAfterReset.costMicros, 2 * (await snapshot()).usage.costMicros);
+  now += DAY;
+  await setAccountLimit(null);
+  pass("A backward clock cannot leave another member's charge pending in the shared account");
+
+  now += 3 * DAY;
+  await choose({ contact: false, dailyLimitCents: null });
+  const mailSettings = service.list(owner);
+  service.change(owner, {
+    kind: "settings",
+    revision: mailSettings.revision,
+    settings: { ...mailSettings.settings, mailAgentId: agent.id, mailboxId: "work" },
+    recent: false,
+  });
+  reply = () => pendingFor("905");
+  say(waitFor("905"));
+  await fire();
+  const duringMail = starts.length;
+  reading = mailFor("905");
+  reply = () => readyFor("905");
+  hook = () => {
+    say("I need a specification for project P-906.");
+  };
+  arrive();
+  await fire();
+  hook = () => {};
+  reply = () => none;
+  await fire();
+  assert.equal((await snapshot()).offers[0]?.kind, "unblocked");
+  assert.equal(starts.length, duringMail + 2);
+  pass("Chat about a different project cannot discard an approval under review or cause a second mail review");
+
+  await act("dismiss");
+  const sendLayout = "Could you send the revised layout for R-907?";
+  reading = { ...answer, text: `Maya\nLayout\n${sendLayout}`, receivedAt: iso(now) };
+  reply = () => ({
+    ...none,
+    items: [{ ...waiting().items[0], evidence: sendLayout, title: "Send the revised layout" }],
+  });
+  const beforeFailure = starts.length;
+  failMailAt = readCount + 2;
+  arrive();
+  await fire();
+  const layout = () => service.list(owner).items.find((item) => item.evidence === sendLayout);
+  assert.equal(layout(), undefined);
+  assert.equal((await snapshot()).pending, 1);
+  assert.equal((await snapshot()).issue, "mail");
+  database.close();
+  database = new OpenBotDatabase(checkpoint);
+  await runCauseEffect(database.initialize());
+  service = open();
+  await fire(HOUR);
+  assert.equal(layout()?.source, "email");
+  assert.equal(starts.length, beforeFailure + 1);
+  pass(
+    "A confirmation timeout keeps the reply private. The host checks it again after restart without another model call",
+  );
+
+  const withdrawnRequest = "Could you send the final layout for R-908?";
+  reading = { ...answer, text: `Maya\nLayout\n${withdrawnRequest}`, receivedAt: iso(now) };
+  reply = () => ({
+    ...none,
+    items: [{ ...waiting().items[0], evidence: withdrawnRequest, title: "Send the final layout" }],
+  });
+  failMailAt = readCount + 2;
+  arrive();
+  await fire();
+  assert.equal((await snapshot()).pending, 1);
+  reading = { ...reading, text: "Maya\nLayout\nPlease do not send the layout for R-908." };
+  await fire(HOUR);
+  assert.equal((await snapshot()).pending, 0);
+  assert.ok(!service.list(owner).items.some((item) => item.evidence === withdrawnRequest));
+  assert.equal(starts.length, beforeFailure + 2);
+  pass("A change to the original mail invalidates a reply that still needs confirmation");
 
   writeFileSync(
     join(output, "report.json"),

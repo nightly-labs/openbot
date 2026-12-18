@@ -1434,11 +1434,15 @@ For the primary agent, it can keep up to 60 dated message references for seven d
 It keeps up to 20 suggestions. A schedule conflict expires at the earlier event. Other suggestions
 expire after two days. The host checks expiry when it reads the list or runs a check.
 The server records the time of the last timed reminder and up to eight recent suggestion times.
-When it checks the selected primary agent, it removes suggestion times older than two days.
+When the server reads your primary agent settings or checks for suggestions, it removes
+suggestion times older than two days. This also applies when the primary agent is off.
 It keeps ratings for 14 days and up to 120 hashes for 30 days to prevent repeats.
 Your choices to stop types of suggestions stay until you reset them or delete your Proactivity data.
 Deletion keeps the amounts and request references needed to apply limits and count late charges.
 It does not delete suggestions already posted in a chat.
+If the mailbox does not respond when OpenBot checks a review result, the server can keep
+the redacted result for up to two days from receipt of the mail. It checks the mail again
+before it shows the result. A change to the mail invalidates the result.
 To let you undo an automatic change or reopen a task, the server can keep one previous version,
 including its draft. The next change replaces or removes that version. It expires with the item.
 Your device can receive the earlier message ID, time and quote. It does not get the earlier draft

@@ -123,17 +123,17 @@ function sharedTerms(left: string, right: string) {
 export function relevantPlans(state: FollowUpState, input: Input) {
   const { signal, text } = input;
   const ids = references(text);
-  return state.items
-    .flatMap(({ item, providerKey }) => {
-      if (
-        item.state !== "open" ||
-        item.source !== "chat" ||
-        item.agentId !== signal.agentId ||
-        providerKey !== signal.providerKey ||
-        !state.settings.topics.includes(item.topic) ||
-        (signal.mail && (item.topic !== "waiting" || item.snoozedUntil || item.sourceAt >= signal.at))
-      )
-        return [];
+  const candidates = state.items.filter(
+    ({ item, providerKey }) =>
+      item.state === "open" &&
+      item.source === "chat" &&
+      item.agentId === signal.agentId &&
+      providerKey === signal.providerKey &&
+      state.settings.topics.includes(item.topic) &&
+      (!signal.mail || (item.topic === "waiting" && !item.snoozedUntil && item.sourceAt < signal.at)),
+  );
+  const matches = candidates
+    .flatMap(({ item }) => {
       const known = references(item.evidence);
       const exact = [...known].filter((id) => ids.has(id));
       if (known.size && ids.size && !exact.length) return [];
@@ -142,6 +142,19 @@ export function relevantPlans(state: FollowUpState, input: Input) {
       return score ? [{ item, score }] : [];
     })
     .sort((a, b) => b.score - a.score || b.item.sourceAt.localeCompare(a.item.sourceAt));
+  const only = candidates.length === 1 && candidates[0]?.item;
+  if (
+    !matches.length &&
+    only &&
+    !signal.mail &&
+    only.sourceAt < signal.at &&
+    !ids.size &&
+    !eventMention(text) &&
+    supersedes(text) &&
+    (/\b(?:it|that|this)\b/iu.test(text) || (correction.test(text) && words(text).some(calendarDayWord)))
+  )
+    return [{ item: only, score: 1 }];
+  return matches;
 }
 
 export function linkedPlan(state: FollowUpState, input: Input, incoming: Incoming) {
@@ -238,9 +251,10 @@ export function chatEvidence(
   const removed = new Set<string>();
   for (const input of inputs) {
     const { text } = input;
-    const schedule = eventMention(text);
+    const request = /\bremind (?:me|us)\b/iu.test(text);
+    const schedule = !request && eventMention(text);
     if (schedule && uncertainSchedule(text)) {
-      if (!repeated.has(input) && (/\bremind (?:me|us)\b/iu.test(text) || (hasWork(text) && references(text).size))) {
+      if (!repeated.has(input) && hasWork(text) && references(text).size) {
         sources.push(input);
         review = true;
       }
