@@ -1554,7 +1554,12 @@ puts those deliveries back in the queue with `restoreUnsteered`, so they run in 
 the sender gets no "blocked" note (#15062). A channel steer sends a channel message id, not a
 delivery id, so this does not cover it. OpenCode can still give its kept copy to a later prompt, as
 it does after a manual resend; over ACP, OpenBot cannot take that copy back. `scripts/opencode-late-steer-e2e.ts` checks both orders
-of the race and that a read steer does not run again. Antigravity and Devin steer with
+of the race and that a read steer does not run again. A background turn that a session replay opens
+has the same open-step limit (`AcpFlavor.openToolStallMs`) as a prompted turn: a replay that only
+repeats an open step is not activity and does not read a steer. At the limit OpenBot sends
+`session/cancel`, ends the turn as stopped responding, and lists its unread steers, so a follow-up
+that waits behind a step that does not end runs again (#33024,
+`scripts/opencode-background-steer-e2e.ts`). Antigravity and Devin steer with
 a second `session/prompt` (`AcpFlavor.steerByPromptSince` for Antigravity 1.5.0 and later,
 `steerByPromptCapability` for a Devin CLI that reports `cognition.ai/midTurnPrompts`, because Devin
 reports the version "0.0.0-dev"). While an approval or a question is open, the message waits in the
