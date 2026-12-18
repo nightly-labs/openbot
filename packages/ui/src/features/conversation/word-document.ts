@@ -10,7 +10,7 @@ const DEFAULT_PAGE_HEIGHT_PT = 792;
 const DEFAULT_MARGIN_PT = 72;
 
 const DOCX_ENTRY =
-  /^word\/(?:document|styles|numbering|theme\/theme\d+|header\d*|footer\d*)\.xml$|^word\/_rels\/document\.xml\.rels$|^word\/media\/[^/]+\.(?:png|jpe?g|gif|webp|bmp)$/iu;
+  /^word\/(?:document|styles|numbering|theme\/theme\d+|header\d*|footer\d*)\.xml$|^word\/_rels\/(?:document|header\d*|footer\d*)\.xml\.rels$|^word\/media\/[^/]+\.(?:png|jpe?g|gif|webp|bmp)$/iu;
 
 const RUN_CONTAINERS = new Set([
   "hyperlink",
@@ -1211,17 +1211,29 @@ function parseHeaderOrFooter(
   }
   const root = part?.documentElement;
   if (!root) return [];
+  const fileName = path.slice("word/".length);
+  let partRelationshipsDocument: Document | null = null;
+  try {
+    partRelationshipsDocument = xmlDocument(context.files[`word/_rels/${fileName}.rels`]);
+  } catch {
+    partRelationshipsDocument = null;
+  }
+  const partContext: DocumentContext = {
+    ...context,
+    relationships: parseRelationships(partRelationshipsDocument),
+  };
   const paragraphs: WordCellParagraph[] = [];
   for (const child of childElements(root, "p")) {
-    const chain = paragraphStyleChain(context, child);
-    const { runs } = paragraphRuns(context, child, chain);
+    const chain = paragraphStyleChain(partContext, child);
+    const { runs } = paragraphRuns(partContext, child, chain);
     if (hasContent(runs)) {
       paragraphs.push({
         runs,
-        style: resolveParagraphStyle(context, childElement(child, "pPr"), chain),
+        style: resolveParagraphStyle(partContext, childElement(child, "pPr"), chain),
       });
     }
   }
+  context.imageCount = partContext.imageCount;
   return paragraphs;
 }
 

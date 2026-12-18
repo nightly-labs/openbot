@@ -330,6 +330,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
   let openGeneration = 0;
   let renderGeneration = 0;
   let formulaReadGeneration = 0;
+  let editGeneration = 0;
   let renderRaf = 0;
   let dragging = false;
   let cancelled = false;
@@ -482,8 +483,11 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
       setSheetInfo(opened.sheetInfo);
       setActiveSheet(nextSheet);
       if (resetView) {
+        editGeneration++;
+        formulaReadGeneration++;
         setSelection(selectionAt({ row: 0, col: 0 }));
         setDraft(null);
+        setFormulaPreview(null);
         setEditError(null);
         if (scroller) {
           scroller.scrollLeft = opened.sheetInfo.initialScrollX;
@@ -547,6 +551,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     openGeneration++;
     renderGeneration++;
     formulaReadGeneration++;
+    editGeneration++;
     if (renderRaf) cancelAnimationFrame(renderRaf);
     resizeObserver?.disconnect();
     resizeObserver = undefined;
@@ -615,6 +620,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     const editing = props.editing;
     const sheet = currentSheetName();
     if (!editing || !sheet || draft()) return;
+    const generation = ++editGeneration;
     cancelled = false;
     setEditError(null);
     setSelection(selectionAt(addr));
@@ -660,6 +666,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     });
     try {
       const cell = await editing.read({ sheet, row: addr.row, column: addr.col });
+      if (generation !== editGeneration) return;
       setFormulaPreview({ key, input: cell.input });
       setDraft((current) =>
         current && current.sheet === sheet && current.row === addr.row && current.column === addr.col
@@ -667,6 +674,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
           : current,
       );
     } catch (error) {
+      if (generation !== editGeneration) return;
       setDraft(null);
       setEditError(errorMessage(error, t("preview.spreadsheet.readCellFailed")));
     }
@@ -689,6 +697,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
       : { row: current.row, col: current.column };
 
     if (cancelled || (!current.replaced && current.value === current.original)) {
+      editGeneration++;
       cancelled = false;
       setDraft(null);
       flush();
@@ -699,9 +708,11 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
       if (refocus) scroller?.focus({ preventScroll: true });
       return;
     }
+    const generation = editGeneration;
     setDraft({ ...current, busy: true });
     try {
       await editing.save({ sheet: current.sheet, row: current.row, column: current.column }, current.value);
+      if (generation !== editGeneration) return;
       setDraft(null);
       flush();
       if (move) {
@@ -710,6 +721,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
       }
       if (refocus) scroller?.focus({ preventScroll: true });
     } catch (error) {
+      if (generation !== editGeneration) return;
       setDraft({ ...current, busy: false });
       setEditError(errorMessage(error, t("preview.spreadsheet.saveCellFailed")));
     }
@@ -903,7 +915,11 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
 
   const selectSheet = (index: number) => {
     if (index === activeSheet()) return;
-    if (draft()) void finishEdit(false);
+    if (draft()) {
+      void finishEdit(false);
+      editGeneration++;
+      setDraft(null);
+    }
     setActiveSheet(index);
     setSelection(selectionAt({ row: 0, col: 0 }));
     setEditError(null);

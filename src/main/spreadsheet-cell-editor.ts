@@ -17,6 +17,7 @@ import type {
 } from "./spreadsheet-cell-worker-protocol";
 
 const WORKER_IDLE_MS = 30_000;
+const PREVIEW_IDLE_MS = 300_000;
 const MAX_TRACKED_PREVIEWS = 4;
 
 export class SpreadsheetEditRefused extends Error {
@@ -76,12 +77,13 @@ function idle(): void {
   if (!current) return;
   current.unref();
   clearTimeout(idleTimer);
-  if (openPreviewHandles.size > 0) return;
+  const timeoutMs = openPreviewHandles.size > 0 ? PREVIEW_IDLE_MS : WORKER_IDLE_MS;
   idleTimer = setTimeout(() => {
-    if (worker !== current || pendingJobs.size > 0 || openPreviewHandles.size > 0) return;
+    if (worker !== current || pendingJobs.size > 0) return;
     worker = null;
+    openPreviewHandles.clear();
     void current.terminate();
-  }, WORKER_IDLE_MS);
+  }, timeoutMs);
   idleTimer.unref();
 }
 
@@ -125,7 +127,6 @@ function serialized<T>(path: string, run: () => Promise<T>): Promise<T> {
 }
 
 function trackPreviewHandle(handleId: string): void {
-  clearTimeout(idleTimer);
   openPreviewHandles.delete(handleId);
   openPreviewHandles.add(handleId);
   while (openPreviewHandles.size > MAX_TRACKED_PREVIEWS) {
@@ -133,6 +134,14 @@ function trackPreviewHandle(handleId: string): void {
     if (!oldest) break;
     openPreviewHandles.delete(oldest);
   }
+  if (pendingJobs.size === 0) idle();
+}
+
+function touchPreviewHandle(handleId: string): void {
+  if (!openPreviewHandles.has(handleId)) return;
+  openPreviewHandles.delete(handleId);
+  openPreviewHandles.add(handleId);
+  if (pendingJobs.size === 0) idle();
 }
 
 export function readSpreadsheetCell(
@@ -170,7 +179,7 @@ export async function openSpreadsheetPreview(bytes: Uint8Array): Promise<Spreads
 export async function renderSpreadsheetViewport(input: SpreadsheetViewportInput): Promise<SpreadsheetViewportFrame> {
   const value = await runInWorker({ kind: "preview-render", ...input });
   if (!value || !("displayList" in value)) throw new SpreadsheetEditRefused("not-editable");
-  trackPreviewHandle(input.handleId);
+  touchPreviewHandle(input.handleId);
   return value;
 }
 
@@ -178,7 +187,7 @@ export async function readSpreadsheetMedia(handleId: string, assetId: string): P
   const value = await runInWorker({ kind: "preview-media", handleId, assetId });
   if (value === null) return null;
   if (!(value instanceof Uint8Array)) throw new SpreadsheetEditRefused("not-editable");
-  trackPreviewHandle(handleId);
+  touchPreviewHandle(handleId);
   return value;
 }
 

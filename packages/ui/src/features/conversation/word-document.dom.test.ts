@@ -25,7 +25,10 @@ describe("parseWordDocument", () => {
         `<?xml version="1.0"?><w:styles ${W_NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:asciiTheme="minorHAnsi"/><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:rPr><w:rFonts w:asciiTheme="majorHAnsi"/><w:b/><w:sz w:val="36"/><w:color w:themeColor="accent1"/></w:rPr></w:style></w:styles>`,
       ),
       "word/header1.xml": strToU8(
-        `<?xml version="1.0"?><w:hdr ${W_NS}><w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:r><w:t>Confidential</w:t></w:r></w:p></w:hdr>`,
+        `<?xml version="1.0"?><w:hdr ${W_NS} ${R_NS}><w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:hyperlink r:id="rIdLink"><w:r><w:t>Confidential</w:t></w:r></w:hyperlink></w:p></w:hdr>`,
+      ),
+      "word/_rels/header1.xml.rels": strToU8(
+        `<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdLink" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://openbot.run/header" TargetMode="External"/></Relationships>`,
       ),
       "word/footer1.xml": strToU8(
         `<?xml version="1.0"?><w:ftr ${W_NS}><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>OpenBot Brief</w:t></w:r></w:p></w:ftr>`,
@@ -46,6 +49,7 @@ describe("parseWordDocument", () => {
     const doc = parseWordDocument(bytes);
     expect(doc.pages).toHaveLength(2);
     expect(doc.header[0]?.runs[0]?.text).toBe("Confidential");
+    expect(doc.header[0]?.runs[0]?.href).toBe("https://openbot.run/header");
     expect(doc.header[0]?.style.align).toBe("right");
     expect(doc.footer[0]?.runs[0]?.text).toBe("OpenBot Brief");
     expect(doc.pageSetup.marginLeftPt).toBe(54);
