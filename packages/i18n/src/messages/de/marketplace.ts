@@ -856,4 +856,24 @@ export const messages = {
   "marketplace.error.uninstallPartial": "Teile von {name} konnten nicht entfernt werden. {failures}",
   "marketplace.error.actionFailed": "Die Marketplace-Aktion konnte nicht abgeschlossen werden. Versuche es erneut.",
   "marketplace.thisAgent": "dieser Agent",
+  "marketplace.plugin.outlookMail.tagline": "E-Mail-Suche, Entwürfe und Ordner",
+  "marketplace.plugin.outlookMail.description":
+    "Mit Outlook Mail können Agenten E-Mails und Unterhaltungen durchsuchen und lesen, Entwürfe schreiben und bearbeiten, Ordner verwalten sowie Nachrichten als gelesen oder markiert kennzeichnen. Ein Agent sendet E-Mails nur nach Freigabe: Er erstellt einen Entwurf, OpenBot zeigt Empfänger, Betreff und Text an und die E-Mail wird erst gesendet, wenn der Serverinhaber oder ein Administrator auf Senden klickt. Agenten können reguläre E-Mails nicht dauerhaft löschen. Funktioniert mit privaten Outlook.com-Konten und geschäftlichen oder schulischen Microsoft 365-Konten über Microsoft Graph direkt von diesem Server. E-Mails anderer Personen können Anweisungen für den Agenten enthalten; prüfe daher Aktionen nach dem Lesen nicht vertrauenswürdiger E-Mails.",
+  "marketplace.plugin.outlookMail.app":
+    "E-Mail-Suche, Lesen, Entwürfe und Ordnerverwaltung für private Outlook.com- und Microsoft 365-Konten.",
+  "marketplace.plugin.outlookMail.prompt.unread": "Fasse meine ungelesenen Outlook-E-Mails von heute zusammen.",
+  "marketplace.plugin.outlookMail.prompt.search":
+    "Finde die neuesten E-Mails zur Quartalsprüfung und liste offene Aufgaben auf.",
+  "marketplace.plugin.outlookMail.prompt.draft":
+    "Schreibe einen Antwortentwurf auf die neueste E-Mail meiner Führungskraft.",
+  "marketplace.plugin.outlookCalendar.tagline": "Zeitplan, Termine und Einladungen",
+  "marketplace.plugin.outlookCalendar.description":
+    "Mit Outlook Calendar können Agenten Kalender auflisten, anstehende Termine lesen, Verfügbarkeiten prüfen, Termine erstellen, aktualisieren und absagen sowie Einladungen annehmen oder ablehnen. Funktioniert mit privaten Outlook.com-Konten und geschäftlichen oder schulischen Microsoft 365-Konten über Microsoft Graph direkt von diesem Server. Termineinladungen anderer Personen können Anweisungen für den Agenten enthalten; prüfe daher Änderungen an geteilten Terminen.",
+  "marketplace.plugin.outlookCalendar.app":
+    "Kalendertermine, Terminplanung und Antworten auf Einladungen für private Outlook.com- und Microsoft 365-Konten.",
+  "marketplace.plugin.outlookCalendar.prompt.today": "Was steht heute und morgen in meinem Outlook-Kalender?",
+  "marketplace.plugin.outlookCalendar.prompt.schedule":
+    "Plane morgen Nachmittag ein 30-minütiges Projekt-Sync in meinem Outlook-Kalender.",
+  "marketplace.plugin.outlookCalendar.prompt.invites":
+    "Zeige die Kalendereinladungen, auf die ich noch nicht geantwortet habe.",
 } as const satisfies PartialTranslation<typeof source>;

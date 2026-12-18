@@ -573,6 +573,7 @@ export const messages = {
   "error.backend.uiBlockActionRunning": "لا يزال OpenBot ينفّذ هذا. انتظر حتى ينتهي.",
   "error.backend.gmailDraftChanged": "تغيّرت المسودة بعد أن عرضها OpenBot، لذلك لم تُرسل. اطلب من الوكيل عرضها مرة أخرى.",
   "error.backend.gmailSendFailed": "لم يرسل Gmail المسودة: {reason}",
+  "error.backend.outlookSendFailed": "لم يرسل Outlook المسودة: {reason}",
   "error.backend.memorySourceSignedOut":
     "لم يتم تسجيل الدخول إلى {name} لهذا الوكيل. اطلب من المستخدم تسجيل الدخول مرة أخرى في إعداداتك.",
   "error.backend.memorySourceUnavailable": "{name} غير متاح لهذا الوكيل. اطلب من المستخدم إعادة توصيله في إعداداتك.",

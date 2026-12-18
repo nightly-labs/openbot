@@ -879,4 +879,24 @@ export const messages = {
   "marketplace.error.uninstallPartial": "Nie udało się usunąć części elementów wtyczki {name}. {failures}",
   "marketplace.error.actionFailed": "Nie udało się wykonać akcji w Marketplace. Spróbuj ponownie.",
   "marketplace.thisAgent": "ten agent",
+  "marketplace.plugin.outlookMail.tagline": "Wyszukiwanie poczty, szkice i foldery",
+  "marketplace.plugin.outlookMail.description":
+    "Outlook Mail pozwala agentom wyszukiwać i czytać wiadomości oraz wątki, pisać i edytować szkice, porządkować foldery i oznaczać wiadomości jako przeczytane lub oflagowane. Agent wysyła wiadomość dopiero po zatwierdzeniu: tworzy szkic, OpenBot pokazuje odbiorców, temat i treść, a wiadomość trafia do wysłania dopiero po naciśnięciu Wyślij przez właściciela lub administratora serwera. Agenci nie mogą trwale usuwać zwykłych wiadomości. Działa z osobistymi kontami Outlook.com oraz służbowymi lub szkolnymi kontami Microsoft 365 przez Microsoft Graph bezpośrednio z tego serwera. Wiadomość od innej osoby może zawierać polecenia dla agenta, więc sprawdzaj, co agent robi po przeczytaniu niezaufanej poczty.",
+  "marketplace.plugin.outlookMail.app":
+    "Wyszukiwanie, odczyt, szkice i porządkowanie folderów dla kont osobistych Outlook.com oraz Microsoft 365.",
+  "marketplace.plugin.outlookMail.prompt.unread": "Podsumuj moje nieprzeczytane wiadomości Outlook z dzisiaj.",
+  "marketplace.plugin.outlookMail.prompt.search":
+    "Znajdź najnowsze wiadomości o przeglądzie kwartalnym i wypisz otwarte zadania.",
+  "marketplace.plugin.outlookMail.prompt.draft":
+    "Napisz szkic odpowiedzi na najnowszą wiadomość od mojego przełożonego.",
+  "marketplace.plugin.outlookCalendar.tagline": "Harmonogram, wydarzenia i zaproszenia",
+  "marketplace.plugin.outlookCalendar.description":
+    "Outlook Calendar pozwala agentom wyświetlać kalendarze, czytać nadchodzące wydarzenia, sprawdzać dostępność, tworzyć i zmieniać wydarzenia, odwoływać je oraz akceptować lub odrzucać zaproszenia. Działa z osobistymi kontami Outlook.com oraz służbowymi lub szkolnymi kontami Microsoft 365 przez Microsoft Graph bezpośrednio z tego serwera. Zaproszenia od innych osób mogą zawierać polecenia dla agenta, więc sprawdzaj zmiany we wspólnych wydarzeniach.",
+  "marketplace.plugin.outlookCalendar.app":
+    "Wydarzenia kalendarza, planowanie i odpowiedzi na zaproszenia dla kont osobistych Outlook.com oraz Microsoft 365.",
+  "marketplace.plugin.outlookCalendar.prompt.today": "Co mam dzisiaj i jutro w kalendarzu Outlook?",
+  "marketplace.plugin.outlookCalendar.prompt.schedule":
+    "Zaplanuj w moim kalendarzu Outlook 30-minutowe spotkanie projektowe na jutro po południu.",
+  "marketplace.plugin.outlookCalendar.prompt.invites":
+    "Pokaż zaproszenia w kalendarzu, na które jeszcze nie odpowiedziałem.",
 } as const satisfies PartialTranslation<typeof source>;

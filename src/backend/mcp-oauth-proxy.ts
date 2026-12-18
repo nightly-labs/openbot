@@ -8,6 +8,7 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { GoogleAppsStopEvent } from "@openbot/contracts/google-apps-stop-events";
+import { isOutlookMcpUrl } from "@openbot/contracts/outlook-mcp";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, registerSecretValue, toLogValue } from "@openbot/logging";
@@ -39,6 +40,7 @@ import {
   statelessToolCall,
 } from "./mcp-approval-relay";
 import { McpOperationError, mcpCall, mcpSync } from "./mcp-effects";
+import { handleMicrosoftGraphMcpRequest } from "./microsoft-graph-mcp";
 
 const logger = createOpenBotLogger("mcp-oauth-proxy");
 
@@ -731,6 +733,14 @@ const send = Effect.fn("McpOAuthProxy.send")(function* (
   controller: AbortController,
 ): Effect.fn.Return<Response, McpOperationError> {
   const headers = yield* mcpSync(() => upstreamHeaders(target, token, requestHeaders));
+  if (isOutlookMcpUrl(target.url)) {
+    return yield* handleMicrosoftGraphMcpRequest(target.url, {
+      method,
+      headers,
+      body: body ? new Uint8Array(body) : null,
+      signal: controller.signal,
+    });
+  }
   const origin = new URL(target.url).origin;
   let url = new URL(target.url);
   url.hash = "";

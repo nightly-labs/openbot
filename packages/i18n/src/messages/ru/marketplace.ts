@@ -867,4 +867,22 @@ export const messages = {
   "marketplace.error.uninstallPartial": "Часть {name} не удалось удалить. {failures}",
   "marketplace.error.actionFailed": "Не удалось выполнить действие в маркетплейсе. Повторите попытку.",
   "marketplace.thisAgent": "данный агент",
+  "marketplace.plugin.outlookMail.tagline": "Поиск писем, черновики и папки",
+  "marketplace.plugin.outlookMail.description":
+    "Outlook Mail позволяет агентам искать и читать письма и переписки, создавать и редактировать черновики, распределять письма по папкам и отмечать их прочитанными или с флажком. Агент отправляет письмо только после подтверждения: он создает черновик, OpenBot показывает получателей, тему и текст, и письмо уходит только после нажатия кнопки Отправить владельцем или администратором сервера. Агенты не могут окончательно удалять обычные письма. Работает с личными аккаунтами Outlook.com и рабочими или учебными аккаунтами Microsoft 365 через Microsoft Graph напрямую с этого сервера. Письмо от другого человека может содержать инструкции для агента, поэтому проверяйте его действия после чтения недоверенной почты.",
+  "marketplace.plugin.outlookMail.app":
+    "Поиск, чтение, черновики и сортировка папок для личных аккаунтов Outlook.com и Microsoft 365.",
+  "marketplace.plugin.outlookMail.prompt.unread": "Сделай краткую сводку моих непрочитанных писем Outlook за сегодня.",
+  "marketplace.plugin.outlookMail.prompt.search":
+    "Найди последние письма о квартальном отчете и выпиши открытые задачи.",
+  "marketplace.plugin.outlookMail.prompt.draft": "Напиши черновик ответа на последнее письмо от моего руководителя.",
+  "marketplace.plugin.outlookCalendar.tagline": "Расписание, события и приглашения",
+  "marketplace.plugin.outlookCalendar.description":
+    "Outlook Calendar позволяет агентам просматривать списки календарей и предстоящие события, проверять занятость, создавать, обновлять и отменять события, а также принимать или отклонять приглашения. Работает с личными аккаунтами Outlook.com и рабочими или учебными аккаунтами Microsoft 365 через Microsoft Graph напрямую с этого сервера. Приглашения от других людей могут содержать инструкции для агента, поэтому проверяйте изменения в общих событиях.",
+  "marketplace.plugin.outlookCalendar.app":
+    "События календаря, планирование и ответы на приглашения для личных аккаунтов Outlook.com и Microsoft 365.",
+  "marketplace.plugin.outlookCalendar.prompt.today": "Что у меня в календаре Outlook сегодня и завтра?",
+  "marketplace.plugin.outlookCalendar.prompt.schedule":
+    "Запланируй 30-минутную встречу по проекту на завтра после обеда в моем календаре Outlook.",
+  "marketplace.plugin.outlookCalendar.prompt.invites": "Покажи приглашения в календаре, на которые я еще не ответил.",
 } as const satisfies PartialTranslation<typeof source>;
