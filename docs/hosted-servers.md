@@ -895,8 +895,17 @@ or unwritable record, and a shutdown before the check.
 One systemd unit holds OpenBot, its browser tabs and every agent process: one `claude` process for
 each thread, one set of MCP servers for each ACP session, and one set for each loaded Codex thread.
 A Starter server has 4 GB. The guards are on a hosted server, a
-[self-hosted server](self-hosted-server.md#memory) and a [container](docker.md#memory); the desktop
-app does not change.
+[self-hosted server](self-hosted-server.md#memory) and a [container](docker.md#memory). The desktop
+app on Linux does not use them. When it runs under a systemd user manager, it moves each provider
+process into its own scope, `app.slice/openbot-agent-<pid>-<id>.scope`, with `OOMPolicy=continue`
+(`src/backend/agent-process-scope.ts`). An OOM kill in that scope then does not stop the scope of the
+app, which has the default `OOMPolicy=stop`. Scopes take `OOMPolicy` from systemd 253; on an older
+systemd, or when `busctl` fails, the provider stays in the app scope. When a provider stops with
+SIGKILL and its scope counted a new OOM kill in the 10 s before (OpenBot watches the scope's
+`memory.events`), the chat says that the computer ran out of memory. A `busctl` timeout skips only that
+process; other failures keep all later providers in the app scope for the session. A child that a
+provider starts before the move (about 10 to 30 ms) stays in the app scope.
+`scripts/agent-process-scope-e2e.ts` checks this on a user manager with systemd 253 or later.
 
 The unit (`openbot.service`):
 

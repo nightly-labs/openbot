@@ -103,6 +103,7 @@ import { AgentApiKeys } from "../backend/agent-api-keys";
 import { AgentDatabaseSupervisor } from "../backend/agent-data/agent-database-supervisor";
 import { AgentTables } from "../backend/agent-data/agent-tables";
 import { AgentMemoryStore } from "../backend/agent-memory-store";
+import { useAgentProcessScopes } from "../backend/agent-process-scope";
 import { AgentRoutineStore } from "../backend/agent-routine-store";
 import { AgentLifecycleFailed, AgentService } from "../backend/agent-service";
 import { AgentStore } from "../backend/agent-store";
@@ -1837,6 +1838,7 @@ export async function createApplicationServices({
             logger.warn("Stopped a leftover agent process to free memory.", { ...stopped }),
         })
       : null;
+  if (!hostMemory) useAgentProcessScopes();
   const cpuLimitModule = app.isPackaged
     ? join(process.resourcesPath, "agent-runtime", "cpu-limit.cjs")
     : resolve(__dirname, "../../resources/agent-runtime/cpu-limit.cjs");

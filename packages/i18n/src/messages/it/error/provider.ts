@@ -365,6 +365,8 @@ export const messages = {
     "{provider} si è fermato mentre questo server aveva poca memoria. Fai lavorare meno agenti contemporaneamente, poi invia di nuovo il messaggio.",
   "error.provider.lowMemoryStoppedHosted":
     "{provider} si è fermato mentre questo server aveva poca memoria. Fai lavorare meno agenti contemporaneamente, poi invia di nuovo il messaggio. Un piano più grande dà più memoria al server.",
+  "error.provider.lowMemoryStoppedComputer":
+    "{provider} si è fermato perché questo computer ha esaurito la memoria. Fai lavorare meno agenti contemporaneamente, poi invia di nuovo il messaggio.",
   "error.provider.chatgptPageFailed": "OpenBot non è riuscito ad aprire la pagina di connessione a ChatGPT.",
   "error.provider.noneReady": "Non c’è nessun provider di agenti pronto.",
   "error.provider.claudeTurnActive": "Aspetta il turno attivo di Claude prima di aggiornare il suo contesto.",

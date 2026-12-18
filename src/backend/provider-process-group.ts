@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { placeInAgentProcessScope } from "./agent-process-scope";
 import { limitProcessOutputDrain, type RunningProcess } from "./process-launch";
 
 export const PROVIDER_PROCESS_GROUP = process.platform !== "win32";
@@ -24,6 +25,7 @@ export function endProcessGroupOnExit(child: ChildProcess): void {
   const leader = child.pid;
   if (!PROVIDER_PROCESS_GROUP || leader === undefined) return;
   processGroupLeaders.add(child);
+  placeInAgentProcessScope(child);
   const forget = endGroupOnQuit(leader);
   child.once("exit", () => {
     if (!signalProcessGroup(leader, "SIGTERM")) {

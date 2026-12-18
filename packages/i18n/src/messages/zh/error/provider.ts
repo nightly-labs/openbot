@@ -309,6 +309,8 @@ export const messages = {
     "{provider} 在该服务器内存不足时停止了。请减少同时工作的智能体数量，然后重新发送消息。",
   "error.provider.lowMemoryStoppedHosted":
     "{provider} 在该服务器内存不足时停止了。请减少同时工作的智能体数量，然后重新发送消息。更大的套餐可为服务器提供更多内存。",
+  "error.provider.lowMemoryStoppedComputer":
+    "{provider} 因这台电脑内存不足而停止。请减少同时工作的智能体数量，然后重新发送消息。",
   "error.provider.chatgptPageFailed": "OpenBot 没能打开 ChatGPT 的连接页面。",
   "error.provider.noneReady": "没有就绪的助手服务商。",
   "error.provider.claudeTurnActive": "请等当前的 Claude 轮次结束后，再刷新它的上下文。",
