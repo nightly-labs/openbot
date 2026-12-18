@@ -724,6 +724,7 @@ function agentCreateKey(sender: ConversationMessageSender | undefined, operation
 }
 const MAX_SECTION_TEAMMATES = 32;
 const TASK_STOP_WAIT_MS = 15_000;
+const TURN_COMMAND_STOP_WAIT_MS = 5_000;
 const SERVER_RECAP_CACHE_MS = 15 * 60 * 1000;
 const KEPT_USAGE_REPORTS = 8;
 const SERVER_RECAP_CACHE_SIZE = 64;
@@ -9472,11 +9473,45 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const taskId = executionThreadId ? this.#tasks.taskForThread(executionThreadId) : null;
       const endContinuation =
         executionThreadId && taskId === null ? Effect.void : this.#drain.endPlanContinuation(agentId, taskId);
-      const stop = this.#interruptTurn(agentId, turnId, executionThreadId, undefined, options.dropsQueued === true);
+      const stop = this.#interruptTurn(
+        agentId,
+        turnId,
+        executionThreadId,
+        undefined,
+        options.dropsQueued === true,
+        true,
+      );
       return endContinuation.pipe(
         Effect.andThen(executionThreadId ? stop : this.#steerAfterFailedStop(agentId, null, turnId, stop)),
       );
     }).pipe(Effect.asVoid);
+  }
+
+  #stopTurnCommands(
+    agentId: string,
+    owner: { client: AgentClient | null | undefined; externalThreadId: string } | null,
+    turnId: string,
+  ): Effect.Effect<void> {
+    if (!owner?.client?.stopTurnCommands || this.#scope.state._tag === "Closed") return Effect.void;
+    return Effect.result(
+      owner.client
+        .stopTurnCommands(owner.externalThreadId, turnId)
+        .pipe(Effect.timeoutOption(TURN_COMMAND_STOP_WAIT_MS)),
+    ).pipe(
+      Effect.tap((stopped) =>
+        Effect.sync(() => {
+          if (Result.isFailure(stopped))
+            logger.warn("The provider did not stop the commands of a stopped turn.", {
+              agentId,
+              error: stopped.failure.cause,
+            });
+          else if (Option.isNone(stopped.success))
+            logger.warn("The provider did not stop the commands of a stopped turn in time.", { agentId });
+        }),
+      ),
+      Effect.forkIn(this.#scope, { uninterruptible: false }),
+      Effect.asVoid,
+    );
   }
 
   readonly #interruptTurn = Effect.fn("AgentService.interruptTurn")(function* (
@@ -9486,6 +9521,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     executionThreadId?: string,
     mayStop?: () => boolean,
     dropsQueued = false,
+    stopsCommands = false,
   ) {
     const agent = yield* this.#store
       .existing(agentId)
@@ -9515,6 +9551,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           cause: Cause.squash(failure.cause),
         });
       }
+      if (stopsCommands)
+        yield* Effect.forEach(
+          children.filter((_, index) => {
+            const exit = exits[index];
+            return exit !== undefined && Exit.isSuccess(exit);
+          }),
+          (child) =>
+            this.#stopTurnCommands(agentId, { client: child.client, externalThreadId: child.threadId }, child.turnId),
+          { discard: true },
+        );
       return true;
     }
     if (!mayStop && this.#turn.turnStartedAt(turnId) === null && !this.#turn.isCompleting(turnId)) {
@@ -9565,6 +9611,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       ),
       Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "interrupt turn", cause: failure.cause })),
     );
+    if (stopsCommands) yield* this.#stopTurnCommands(agentId, { client, externalThreadId: session }, turnId);
     if (!mayStop && response.turnActive === false) {
       const handled = yield* this.#queuedNotificationsHandled(client, session);
       if (this.#turnRunsOnlyInSnapshot(agentId, turnId)) {
@@ -9710,6 +9757,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             decodeRecordResponse,
           )
           .pipe(
+            Effect.tap(() => this.#stopTurnCommands(agentId, { client, externalThreadId: session }, turnId)),
             Effect.mapError(
               (failure) => new AgentLifecycleFailed({ operation: "interrupt active turn", cause: failure.cause }),
             ),
