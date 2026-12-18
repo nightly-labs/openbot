@@ -1,18 +1,18 @@
 import { isOpenBillingStatus } from "@openbot/contracts/billing";
-import type { SentMessageStats } from "@openbot/contracts/ipc";
+import type { LicenseDesktopApi, SentMessageStats } from "@openbot/contracts/ipc";
 import type { LicenseState } from "@openbot/contracts/license";
 import { dialogOpen } from "@openbot/ui";
 import type { BillingDetailsCalls } from "@openbot/ui/features/billing/BillingDetailsFields";
 import { LicenseReminderDialog } from "@openbot/ui/features/billing/LicenseReminderDialog";
 import { BuyLicenseDialog } from "@openbot/ui/features/billing/LicenseSection";
-import { createLicenseStore, type LicenseCalls } from "@openbot/ui/features/billing/license-store";
+import { createLicenseStore } from "@openbot/ui/features/billing/license-store";
 import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { type DesktopAnalyticsProperties, desktopAnalytics } from "../../analytics";
 import { trackLicenseEvent } from "./license-analytics";
-import { claimLicenseReminder, includeLicenseReminderHistory, licenseReminderDue } from "./license-reminder";
+import { claimLicenseReminder, licenseReminderDue, prepareLicenseReminder } from "./license-reminder";
 
 interface LicenseActions {
-  license: LicenseCalls;
+  license: LicenseDesktopApi;
   billing: BillingDetailsCalls;
   onContactUs: () => void;
 }
@@ -56,33 +56,39 @@ export function LicenseReminder(props: ReminderProps) {
       const activity = () => {
         readyAt = Math.max(readyAt, Date.now() + QUIET_MS);
       };
-      function waitForPause() {
+      function waitForPause(resume: () => void) {
         if (signal.aborted) return true;
         if (!document.hasFocus() || document.hidden || dialogOpen()) activity();
         const delay = readyAt - Date.now();
         if (delay <= 0) return false;
-        timer = window.setTimeout(check, delay);
+        timer = window.setTimeout(resume, delay);
         return true;
       }
       function check() {
-        if (waitForPause()) return;
+        if (waitForPause(check)) return;
         if (!licenseReminderDue(id, email)) return stop();
         void license
           .getState()
-          .then((state) => {
-            if (waitForPause()) return;
-            stop();
+          .then(async (state) => {
+            if (waitForPause(check)) return;
             if (
               !state.available ||
               state.coveredBy.length ||
-              (state.license && isOpenBillingStatus(state.license.status))
+              (state.license && isOpenBillingStatus(state.license.status)) ||
+              !licenseReminderDue(id, email)
             )
-              return;
-            if (claimLicenseReminder(id, email)) setOffer(state);
+              return stop();
+            if (!(await claimLicenseReminder(id, license))) return stop();
+            function show() {
+              if (waitForPause(show)) return;
+              stop();
+              setOffer(state);
+            }
+            show();
           })
           .catch(stop);
       }
-      void includeLicenseReminderHistory(id, serverId, readHistory).then(() => {
+      void prepareLicenseReminder(id, serverId, readHistory, license).then(() => {
         if (signal.aborted || !licenseReminderDue(id, email)) return;
         for (const event of ["keydown", "input", "pointerdown", "wheel", "focus"]) {
           window.addEventListener(event, activity, { signal, capture: true, passive: true });

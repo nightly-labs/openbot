@@ -358,9 +358,18 @@ A script can send the data elsewhere under its own configuration.
 For the commercial license reminder, the desktop and web apps ask each server you open for
 the number of messages you sent to agents and the date of the first message. The server
 identifies you from your session. The response contains no message text. The app keeps the
-counts, server IDs and first date in local storage for your account. It uses your email domain
-on the device to select the reminder date and message limit. Once the reminder appears, the app
-replaces these account records with a flag. It sends none of this usage data to the account service.
+counts, server IDs and first date in local storage for your account. The app waits at least
+14 days after your first message. It uses your email domain on the device to set the minimum
+message count. The app does not send the counts, server IDs or first date to the account service.
+
+Before it shows the reminder, the app asks the account service to set a flag for your account.
+Only the first device that sets the flag can show the reminder. The app then replaces the local
+counts, server IDs and first date with a flag. The account service clears its flag when it
+deletes your account.
+
+Earlier versions saved the flag only on the device that showed the reminder. When you open a
+workspace on that device after the update, the app copies the flag to your account. Until
+then, another device can show the reminder.
 
 The Usage view stores numeric token counts, activity counts, provider and model identifiers,
 internal session and turn identifiers, timestamps, and cost estimates in the host's local SQLite
