@@ -283,6 +283,10 @@ export const sendGmailDraftToolSchema = z.strictObject({
     .describe("The draft id from create_draft, such as r123456789."),
 });
 
+export const sendOutlookDraftToolSchema = z.strictObject({
+  draftId: z.string().trim().min(1).max(512).describe("The draft id from Outlook Mail create_draft."),
+});
+
 export const requestLocationToolSchema = z.strictObject({
   reason: uiTextSchema(UI_BLOCK_LIMITS.title).describe("Why you need it, in the user's language."),
 });
@@ -858,6 +862,15 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       "A draft changed after the card is not sent. Needs Gmail signed in; not in external chats.",
     ].join(" "),
     shape: sendGmailDraftToolSchema.shape,
+  },
+  {
+    name: "send_outlook_draft",
+    description: [
+      "Send an Outlook draft that Outlook Mail create_draft wrote. OpenBot shows the user its sender, recipients, subject and body, and sends it only when the server owner or an admin presses Send.",
+      'Result: {"status":"sent","messageId","conversationId"}, {"actionId":"cancel"} when not sent, or {"status":"expired"}.',
+      "A draft changed after the card is not sent. Needs Outlook Mail signed in; not in external chats.",
+    ].join(" "),
+    shape: sendOutlookDraftToolSchema.shape,
   },
   {
     name: "request_location",

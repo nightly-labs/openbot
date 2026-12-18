@@ -602,6 +602,7 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Черновик изменился после того, как OpenBot его показал, поэтому он не отправлен. Попросите агента показать его снова.",
   "error.backend.gmailSendFailed": "Gmail не отправил черновик: {reason}",
+  "error.backend.outlookSendFailed": "Outlook не отправил черновик: {reason}",
   "error.backend.memorySourceSignedOut":
     "Для этого агента не выполнен вход в {name}. Попросите пользователя снова войти в ваших настройках.",
   "error.backend.webhookDomainInvalid": "Введите имя домена, например hooks.example.com.",

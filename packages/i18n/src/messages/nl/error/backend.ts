@@ -626,6 +626,7 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Het concept is gewijzigd nadat OpenBot het liet zien, dus het is niet verzonden. Vraag de agent het opnieuw te tonen.",
   "error.backend.gmailSendFailed": "Gmail heeft het concept niet verzonden: {reason}",
+  "error.backend.outlookSendFailed": "Outlook heeft het concept niet verzonden: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} is niet ingelogd voor deze agent. Vraag de gebruiker om opnieuw in te loggen in je instellingen.",
   "error.backend.webhookDomainInvalid": "Voer een domeinnaam in, bijvoorbeeld hooks.example.com.",

@@ -161,12 +161,22 @@ import {
   routineReportFailureToolSchema,
   saveApiKeyToolSchema,
   sendGmailDraftToolSchema,
+  sendOutlookDraftToolSchema,
   sendToChannelToolSchema,
   serverInstallCommandToolSchema,
   setBackdropToolSchema,
   webSearchToolSchema,
   writeHealthToolSchema,
 } from "../openbot-tools";
+import {
+  findOutlookDraft,
+  OUTLOOK_SEND_ACTION_ID,
+  type OutlookAccountToken,
+  type OutlookApi,
+  OutlookDraftFailed,
+  outlookSendCardSpec,
+  sendOutlookDraft,
+} from "../outlook-drafts";
 import { PASSWORD_MANAGER_BRANDS } from "../password-vault";
 import {
   type AppServerRequest,
@@ -673,6 +683,8 @@ export interface OpenBotToolRouterOptions {
   apiKeys?: AgentApiKeys | null | undefined;
   gmailAccounts?: (() => Effect.Effect<GmailAccountToken[], McpOperationError>) | null | undefined;
   gmailApi?: GmailApi | undefined;
+  outlookAccounts?: (() => Effect.Effect<OutlookAccountToken[], McpOperationError>) | null | undefined;
+  outlookApi?: OutlookApi | undefined;
   vaultItems?: VaultItems | null | undefined;
   codexSubagentParent?: ((childThreadId: string) => CodexSubagentParent | undefined) | undefined;
   clientBrowser?: ClientBrowser | null | undefined;
@@ -804,6 +816,8 @@ export class OpenBotToolRouter {
   readonly #apiKeys: AgentApiKeys | null;
   readonly #gmailAccounts: (() => Effect.Effect<GmailAccountToken[], McpOperationError>) | null;
   readonly #gmailApi: GmailApi;
+  readonly #outlookAccounts: (() => Effect.Effect<OutlookAccountToken[], McpOperationError>) | null;
+  readonly #outlookApi: OutlookApi;
   readonly #vaultItems: VaultItems | null;
   readonly #hooks: OpenBotToolRouterHooks;
   readonly #interruptTool: AgentInterruptTool;
@@ -884,6 +898,8 @@ export class OpenBotToolRouter {
     this.#apiKeys = options.apiKeys ?? null;
     this.#gmailAccounts = options.gmailAccounts ?? null;
     this.#gmailApi = options.gmailApi ?? {};
+    this.#outlookAccounts = options.outlookAccounts ?? null;
+    this.#outlookApi = options.outlookApi ?? {};
     this.#vaultItems = options.vaultItems ?? null;
     this.#hooks = options.hooks;
     this.#interruptTool = new AgentInterruptTool({
@@ -1287,6 +1303,11 @@ export class OpenBotToolRouter {
               if (result && !toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
               return;
             }
+            if (toolRequest.params.tool === "send_outlook_draft") {
+              const result = yield* this.#sendOutlookDraft(client, toolRequest, toolRequest.params);
+              if (result && !toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
+              return;
+            }
             if (toolRequest.params.tool === "read_health" || toolRequest.params.tool === "write_health") {
               const result = this.#healthTool(client, toolRequest, toolRequest.params);
               if (result && !toolRequest.signal?.aborted && client.running) client.respond(toolRequest.id, result);
@@ -1681,6 +1702,57 @@ export class OpenBotToolRouter {
         run: () =>
           sendGmailDraft(draft, readAccounts ? readAccounts() : Effect.succeed([]), api).pipe(
             Effect.map((sent) => ({ status: "sent", messageId: sent.messageId, threadId: sent.threadId })),
+            Effect.mapError((failure) => ({ cause: new Error(failure.message) })),
+          ),
+      },
+    });
+    return null;
+  });
+
+  readonly #sendOutlookDraft = Effect.fn("OpenBotToolRouter.sendOutlookDraft")(function* (
+    this: OpenBotToolRouter,
+    client: AgentClient,
+    request: AppServerRequest,
+    params: DynamicToolCallParams,
+  ) {
+    const agentId = this.#conversation.agentForThread(params.threadId);
+    if (!agentId) throw new Error("The calling OpenBot agent is unknown.");
+    const parsed = sendOutlookDraftToolSchema.safeParse(params.arguments);
+    if (!parsed.success)
+      return openBotToolFailure(`${z.prettifyError(parsed.error)}\nCorrect the arguments and retry.`);
+    if (this.#messaging.store.linkForThread(this.#conversation.publicThreadId(agentId, params.threadId)))
+      return openBotToolFailure("send_outlook_draft does not work in an external chat. Ask the user in OpenBot.");
+    const readAccounts = this.#outlookAccounts;
+    const accounts = readAccounts
+      ? yield* readAccounts().pipe(Effect.catch(() => Effect.succeed<OutlookAccountToken[]>([])))
+      : [];
+    if (accounts.length === 0)
+      return openBotToolFailure(
+        "No Outlook Mail account is signed in on this OpenBot server. Ask the user to install Outlook Mail from Apps and sign in.",
+      );
+    const draft = yield* findOutlookDraft(accounts, parsed.data.draftId, this.#outlookApi).pipe(
+      Effect.catch((failure) => Effect.succeed(failure)),
+    );
+    if (draft instanceof OutlookDraftFailed) return openBotToolFailure(draft.message);
+    if (!draft)
+      return openBotToolFailure(
+        "No signed-in Outlook Mail account has a draft with this id. Use the draft id that create_draft returned.",
+      );
+    const spec = outlookSendCardSpec(draft);
+    if (!spec) return openBotToolFailure("OpenBot could not show this draft.");
+    const api = this.#outlookApi;
+    this.#attention.surfaceUiBlock(client, request, {
+      blockId: randomUUID(),
+      spec,
+      confirmed: {
+        actionId: OUTLOOK_SEND_ACTION_ID,
+        run: () =>
+          sendOutlookDraft(draft, readAccounts ? readAccounts() : Effect.succeed([]), api).pipe(
+            Effect.map((sent) => ({
+              status: "sent",
+              messageId: sent.messageId,
+              conversationId: sent.conversationId,
+            })),
             Effect.mapError((failure) => ({ cause: new Error(failure.message) })),
           ),
       },
