@@ -4610,7 +4610,9 @@ export class TurnLifecycle {
             }
           : undefined;
       const readInTurn =
-        context.resumeAfterUsageLimit?.readInTurn === true || this.#mailbox.steeredIntoOtherWork(delivery.id);
+        finishedWork === undefined &&
+        (context.resumeAfterUsageLimit?.readInTurn === true ||
+          (delivery.turnId === turnId && this.#mailbox.steeredIntoOtherWork(delivery.id)));
       yield* this.#mailbox
         .requeueRefused(
           delivery.id,
