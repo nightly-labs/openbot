@@ -24,7 +24,7 @@ export function isProgressBubbleItemId(id: string | undefined, provider: AgentPr
 }
 
 export function isAcpNoteItemId(id: string | undefined, provider: AgentProviderRef | undefined): boolean {
-  if (id === undefined || provider === "claude") return false;
+  if (id === undefined || provider === undefined || provider === "claude") return false;
   return ACP_TEXT_BEFORE_STEP_ITEM_ID.test(id) || TURN_ANSWER_ITEM_ID.test(id);
 }
 
