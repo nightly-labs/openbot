@@ -82,9 +82,15 @@ async function main(): Promise<void> {
   const base = await mkdtemp(join(tmpdir(), "openbot-skill-revision-"));
   const callerWorkspace = join(base, "caller");
   const otherWorkspace = join(base, "other");
-  await mkdir(callerWorkspace);
-  await mkdir(otherWorkspace);
-  const agents = [agent("caller", callerWorkspace), agent("other", otherWorkspace)];
+  const fullWorkspace = join(base, "full");
+  const raceWorkspace = join(base, "race");
+  for (const workspace of [callerWorkspace, otherWorkspace, fullWorkspace, raceWorkspace]) await mkdir(workspace);
+  const agents = [
+    agent("caller", callerWorkspace),
+    agent("other", otherWorkspace),
+    agent("full", fullWorkspace),
+    agent("race", raceWorkspace),
+  ];
   const library = new LocalSkillLibrary(join(base, "library"), () => agents);
   const network = () => Effect.die(new Error("A local skill must not use the marketplace."));
   const service = new SkillMarketplaceService(
@@ -106,6 +112,13 @@ async function main(): Promise<void> {
       ),
     );
   let skillId = "";
+  const librarySize = async () => (await Effect.runPromise(library.list())).length;
+  const createNamed = async (agentId: string, workspace: string, name: string, folder = `drafts/${name}`) => {
+    await writeSkill(workspace, folder, `---\nname: ${name}\ndescription: Do the ${name} task.\n---\nDo it.\n`);
+    return run(agentId, "create_skill", { sourcePath: folder });
+  };
+  const lockSize = async (workspace: string) =>
+    Object.keys(decodeLock(await readFile(join(workspace, ".openbot/skills-lock.json"), "utf8")).skills).length;
 
   async function scenario(name: string, check: () => Promise<void>): Promise<void> {
     try {
@@ -225,6 +238,58 @@ async function main(): Promise<void> {
       assert.ok(Exit.isSuccess(created));
       const saved = await Effect.runPromise(library.get(report.events.at(-1)?.skillId ?? ""));
       assert.equal(saved.name, name);
+    });
+
+    await scenario("create at the skill limit saves nothing", async () => {
+      for (let index = 0; index < 32; index += 1)
+        assert.ok(Exit.isSuccess(await createNamed("full", fullWorkspace, `limit-skill-${index}`)));
+      assert.equal(await lockSize(fullWorkspace), 32);
+      const before = await librarySize();
+      const refused = await createNamed("full", fullWorkspace, "limit-skill-extra");
+      assert.ok(Exit.isFailure(refused));
+      assert.ok(String(refused.cause).includes("up to 32 skills"));
+      assert.ok(!String(refused.cause).includes("was saved"));
+      assert.equal(await librarySize(), before);
+      assert.equal(await lockSize(fullWorkspace), 32);
+    });
+
+    await scenario("create from the agent's own skill folder at the limit still saves it", async () => {
+      const before = await librarySize();
+      const saved = await createNamed("full", fullWorkspace, "own-folder-skill", ".agents/skills/own-folder-skill");
+      assert.ok(Exit.isSuccess(saved));
+      assert.equal(await librarySize(), before + 1);
+      assert.equal(await lockSize(fullWorkspace), 32);
+    });
+
+    await scenario("create from a skill folder with another name at the limit saves nothing", async () => {
+      const before = await librarySize();
+      await writeSkill(
+        fullWorkspace,
+        ".agents/skills/odd-folder",
+        "---\nname: odd-name\ndescription: Do the odd task.\n---\nDo it.\n",
+      );
+      const refused = await run("full", "create_skill", { sourcePath: ".agents/skills/odd-folder" });
+      assert.ok(Exit.isFailure(refused));
+      assert.ok(String(refused.cause).includes("up to 32 skills"));
+      assert.ok(!String(refused.cause).includes("was saved"));
+      assert.equal(await librarySize(), before);
+      assert.equal(await lockSize(fullWorkspace), 32);
+    });
+
+    await scenario("two creates at one free slot install one and save only that one", async () => {
+      for (let index = 0; index < 31; index += 1)
+        assert.ok(Exit.isSuccess(await createNamed("race", raceWorkspace, `race-skill-${index}`)));
+      const before = await librarySize();
+      const results = await Promise.all([
+        createNamed("race", raceWorkspace, "race-skill-a"),
+        createNamed("race", raceWorkspace, "race-skill-b"),
+      ]);
+      assert.equal(results.filter(Exit.isSuccess).length, 1);
+      const refused = results.find(Exit.isFailure);
+      assert.ok(refused && String(refused.cause).includes("up to 32 skills"));
+      assert.ok(!String(refused.cause).includes("was saved"));
+      assert.equal(await librarySize(), before + 1);
+      assert.equal(await lockSize(raceWorkspace), 32);
     });
   } finally {
     await rm(base, { recursive: true, force: true }).catch((error: unknown) => {
