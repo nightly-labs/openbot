@@ -1113,8 +1113,11 @@ export class ProviderRuntime implements ProviderPort {
   }).bind(this);
 
   readonly reloadMcpServers = Effect.fn("ProviderRuntime.reloadMcpServers")(function* (this: ProviderRuntime) {
-    for (const client of this.#clients.values()) if (client.reloadMcpServers) yield* client.reloadMcpServers();
-    for (const { client } of this.#confined.values()) if (client.reloadMcpServers) yield* client.reloadMcpServers();
+    const clients = [...this.#clients.values(), ...Array.from(this.#confined.values(), (entry) => entry.client)];
+    yield* Effect.forEach(clients, (client) => (client.reloadMcpServers ? client.reloadMcpServers() : Effect.void), {
+      concurrency: "unbounded",
+      discard: true,
+    });
   }).bind(this);
 
   readonly releaseQuietBackgroundThreads = Effect.fn("ProviderRuntime.releaseQuietBackgroundThreads")(function* (

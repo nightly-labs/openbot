@@ -174,7 +174,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly #failedMcpServers = new Map<string, Set<string>>();
   readonly #mcpReloadRetries = new Map<string, { at: number; delay: number }>();
   readonly #primedMcpThreads = new Set<string>();
-  #mcpReloadRunning = false;
+  #mcpReload: Deferred.Deferred<void> | null = null;
   #stallCheck: { timer: ReturnType<typeof setInterval>; at: number } | null = null;
   #threadWork = 0;
   readonly #sandboxWarnings = new Map<string, string>();
@@ -320,7 +320,6 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   });
 
   #threadClosed(threadId: string): void {
-    this.#forgetThreadMcpFailures(threadId);
     const closing = this.#threadClosings.get(threadId);
     if (!closing) return;
     this.#threadClosings.delete(threadId);
@@ -334,8 +333,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   }
 
   readonly reloadMcpServers = Effect.fn("CodexAppServer.reloadMcpServers")(function* (this: CodexAppServerClient) {
-    if (!this.running) return;
+    if (!this.running || this.#failedMcpServers.size === 0) return;
     this.#mcpReloadRetries.clear();
+    if (this.#mcpReload) yield* Deferred.await(this.#mcpReload);
+    if (!this.running || this.#failedMcpServers.size === 0) return;
     yield* this.#runMcpServerReload();
   }).bind(this);
 
@@ -347,7 +348,11 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       this.#primedMcpThreads.add(threadId);
       return;
     }
-    if (!this.running || this.#mcpReloadRunning) return;
+    if (!this.running) return;
+    if (this.#mcpReload) {
+      yield* Deferred.await(this.#mcpReload);
+      return;
+    }
     const failed = this.#failedMcpServers.get(threadId);
     if (!failed || failed.size === 0) return;
     const now = Date.now();
@@ -363,8 +368,13 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   });
 
   readonly #runMcpServerReload = Effect.fn("CodexAppServer.runMcpServerReload")(function* (this: CodexAppServerClient) {
-    if (!this.running || this.#mcpReloadRunning) return;
-    this.#mcpReloadRunning = true;
+    if (!this.running) return;
+    if (this.#mcpReload) {
+      yield* Deferred.await(this.#mcpReload);
+      return;
+    }
+    const reload = Deferred.makeUnsafe<void>();
+    this.#mcpReload = reload;
     yield* this.#send("config/mcpServer/reload", {}, decodeRecordResponse, CODEX_MCP_RELOAD_TIMEOUT_MS).pipe(
       Effect.catch((failure) =>
         Effect.sync(() => {
@@ -375,7 +385,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       ),
       Effect.ensuring(
         Effect.sync(() => {
-          this.#mcpReloadRunning = false;
+          if (this.#mcpReload === reload) this.#mcpReload = null;
+          Deferred.doneUnsafe(reload, Effect.void);
         }),
       ),
     );
@@ -576,11 +587,13 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     }
     const threadId = method === "thread/resume" ? getString(params, "threadId") : null;
     if (!threadId) return yield* this.#send(method, params, decoder, timeoutMs);
+    this.#forgetThreadMcpFailures(threadId);
     const resumed = yield* Effect.result(this.#send(method, params, decoder, timeoutMs));
     if (Result.isFailure(resumed)) {
       if (!isThreadClosing(resumed.failure.cause, threadId)) return yield* resumed.failure;
       const closing = this.#threadClosings.get(threadId);
       if (closing) yield* Deferred.await(closing).pipe(Effect.timeoutOption(CODEX_THREAD_CLOSE_WAIT_MS));
+      this.#forgetThreadMcpFailures(threadId);
     }
     const response = Result.isSuccess(resumed)
       ? resumed.success
@@ -796,7 +809,6 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         this.#checkLinuxSandbox(params.threadId, turn.id, params.cwd);
     } else if (method === "thread/resume") {
       this.#turnContext.set(params.threadId, params, true);
-      this.#forgetThreadMcpFailures(params.threadId);
     } else if (method === "thread/archive" || method === "thread/delete") {
       this.#turnContext.forget(params.threadId);
       this.#forgetThreadMcpFailures(params.threadId);
@@ -953,8 +965,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         }
         this.#observeTurnContext(message.method, message.params);
         this.#observeMcpStartupStatus(message.method, message.params);
-        if (message.method === "thread/closed" && isRecord(message.params) && isString(message.params.threadId))
+        if (message.method === "thread/closed" && isRecord(message.params) && isString(message.params.threadId)) {
+          this.#forgetThreadMcpFailures(message.params.threadId);
           this.#threadClosed(message.params.threadId);
+        }
         this.emit("notification", { method: message.method, params });
         this.#warnSandboxFailure(message.method, message.params);
       }
@@ -1200,7 +1214,11 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this.#failedMcpServers.clear();
     this.#mcpReloadRetries.clear();
     this.#primedMcpThreads.clear();
-    this.#mcpReloadRunning = false;
+    if (this.#mcpReload) {
+      const reload = this.#mcpReload;
+      this.#mcpReload = null;
+      Deferred.doneUnsafe(reload, Effect.void);
+    }
     for (const threadId of [...this.#threadClosings.keys()]) this.#threadClosed(threadId);
     if (this.#stallCheck) clearInterval(this.#stallCheck.timer);
     this.#stallCheck = null;
