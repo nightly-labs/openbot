@@ -1116,8 +1116,6 @@ export const messages = {
   "mobile.server.connectors.whatsapp.privateGroupFailuresDescription":
     "OpenBot は通知、グループ名、時刻を「自分にメッセージ」に送信します。グループには通知も ❌ のリアクションも送りません。",
   "mobile.server.connectors.whatsapp.failureLanguage": "通知の言語",
-  "mobile.server.connectors.whatsapp.failureText": "失敗時の通知文をカスタマイズ",
-  "mobile.server.connectors.whatsapp.failureTextDescription": "空欄にすると、選択した言語の既定の通知文を使います。",
   "mobile.server.connectors.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "mobile.server.connectors.whatsapp.orchestratorDescription":
     "このエージェントは、リンクしたすべての番号から OpenBot 宛てのメッセージを受け取ります。短いものには自分で回答し、その他の作業は適切なエージェントに任せて、WhatsApp で回答します。",

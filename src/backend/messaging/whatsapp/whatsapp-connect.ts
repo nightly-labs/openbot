@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isAppLanguage } from "@openbot/contracts/app-language";
 import type {
+  MessagingStatusTexts,
   StartWhatsAppLinkInput,
   WhatsAppAccount,
   WhatsAppFailureNotices,
@@ -9,8 +10,7 @@ import type {
   WhatsAppSender,
 } from "@openbot/contracts/ipc";
 import { MESSAGING_LIMITS } from "@openbot/contracts/ipc";
-import { sourceText } from "@openbot/i18n/source";
-import { redactSecrets } from "@openbot/logging";
+import { sourceText, sourceTranslateFor, type TranslatedLocale } from "@openbot/i18n/source";
 import { newStoreKey } from "@openbot/whatsapp/auth-store";
 import { isJidGroup } from "@openbot/whatsapp/baileys";
 import { Effect, Schema, Semaphore } from "effect";
@@ -46,6 +46,8 @@ export interface WhatsAppConnectHooks {
 
 export interface WhatsAppConnectOptions {
   runtime: WhatsAppRuntime;
+  locale: () => TranslatedLocale;
+  statusTexts: (id: string) => MessagingStatusTexts | undefined;
   store: MessagingStore;
   history: MessagingHistoryStore;
   credentials: MessagingCredentials;
@@ -61,6 +63,8 @@ interface RunningLink {
 }
 
 export class WhatsAppConnect implements WhatsAppPolicy {
+  readonly locale: () => TranslatedLocale;
+  readonly #statusTexts: WhatsAppConnectOptions["statusTexts"];
   readonly #runtime: WhatsAppRuntime;
   readonly #store: MessagingStore;
   readonly #history: MessagingHistoryStore;
@@ -72,6 +76,8 @@ export class WhatsAppConnect implements WhatsAppPolicy {
   #state: WhatsAppLinkState = IDLE;
 
   constructor(options: WhatsAppConnectOptions) {
+    this.locale = options.locale;
+    this.#statusTexts = options.statusTexts;
     this.#runtime = options.runtime;
     this.#store = options.store;
     this.#history = options.history;
@@ -150,6 +156,7 @@ export class WhatsAppConnect implements WhatsAppPolicy {
       return { ownNumber: true, contacts: new Map(), groups: new Set(), readOnly: new Set(), everyMessage: new Set() };
     const senders = this.#store.allowedSenders(record.connectionId);
     return {
+      statusTexts: this.#statusTexts(record.connectionId),
       ownNumber: this.#ownNumber(record.connectionId),
       contacts: new Map(
         senders.filter((sender) => sender.kind === "contact").map((sender) => [sender.id, savedName(sender.name)]),
@@ -280,7 +287,9 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     const handle = this.#handle(connectionId);
     if (handle)
       yield* handle.session
-        .send(userJid(request.senderId), { text: sourceText("status.messaging.whatsappPairingApproved") })
+        .send(userJid(request.senderId), {
+          text: sourceTranslateFor(this.locale())("status.messaging.whatsappPairingApproved"),
+        })
         .pipe(Effect.catch(() => Effect.void));
   });
 
@@ -394,7 +403,7 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     this.#hooks.dispatch(
       link.handle.session
         .send(userJid(identity.number), {
-          text: sourceText(
+          text: sourceTranslateFor(this.locale())(
             ownNumber ? "status.messaging.whatsappWelcomeOwn" : "status.messaging.whatsappWelcomeDedicated",
           ),
         })
@@ -473,8 +482,12 @@ export class WhatsAppConnect implements WhatsAppPolicy {
     return {
       privateGroups: values?.whatsappPrivateGroupFailures === "1",
       language: isAppLanguage(language) ? language : "system",
-      text: noticeText(values?.whatsappFailureText ?? ""),
     };
+  }
+
+  failureLocale(connectionId: string): TranslatedLocale {
+    const { language } = this.failureNotices(connectionId);
+    return language === "system" ? this.locale() : language;
   }
 
   failureDestination(connectionId: string, platformChannelId: string): "self" | "chat" | "quiet" {
@@ -510,15 +523,10 @@ function failure(key: WhatsAppErrorKey): Effect.Effect<never, WhatsAppConnectFai
   return Effect.fail(failureError(key));
 }
 
-function noticeText(text: string): string {
-  return redactSecrets(text.trim()).slice(0, MESSAGING_LIMITS.failureNotice);
-}
-
 function failureNoticeValues(notices: Partial<WhatsAppFailureNotices>): Record<string, string> {
   const values: Record<string, string> = {};
   if (notices.privateGroups !== undefined) values.whatsappPrivateGroupFailures = notices.privateGroups ? "1" : "0";
   if (notices.language !== undefined) values.whatsappFailureLanguage = notices.language;
-  if (notices.text !== undefined) values.whatsappFailureText = noticeText(notices.text);
   return values;
 }
 

@@ -135,6 +135,7 @@ import {
   decodeMcpSignInStatus,
   decodeMcpTestResult,
   decodeMeetModelSettings,
+  decodeMessagingStatusSettings,
   decodePromptCacheTtlSetting,
   decodeProviderAccountCodeLoginStart,
   decodeProviderAccountCodeLoginStatus,
@@ -222,6 +223,8 @@ import {
   type MediaApprovalCreditsUpdate,
   type MeetModelRequest,
   type MessagingOverview,
+  type MessagingStatusInput,
+  type MessagingStatusSettings,
   type MessagingWorkspaceInput,
   type NotificationRules,
   type OnePasswordConnectorStatus,
@@ -445,6 +448,7 @@ import {
   MEDIA_APPROVAL_CREDITS_ROUTES,
 } from "@openbot/contracts/team-protocol/media-approval-credits-v1";
 import { MEMORY_REVIEW_ROUTES } from "@openbot/contracts/team-protocol/memory-review-v1";
+import { MESSAGING_STATUS_ROUTE } from "@openbot/contracts/team-protocol/messaging-status-v1";
 import { MODEL_VISIBILITY_ROUTES } from "@openbot/contracts/team-protocol/model-visibility-v1";
 import { NOTIFICATION_RULES_ROUTES } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
@@ -3083,6 +3087,13 @@ export function whatsappConnectorSetOwnNumber(
   input: SetWhatsAppOwnNumberInput,
 ): Effect.Effect<void, TeamAdminRequestError> {
   return adminCall(() => request("POST", WHATSAPP_CONNECTOR_ROUTES.ownNumber, ignoreResponse, { ...input }));
+}
+
+export function messagingStatusMessages(
+  request: TeamApiRequest,
+  input: MessagingStatusInput,
+): Effect.Effect<MessagingStatusSettings, TeamAdminRequestError> {
+  return adminCall(() => request("POST", MESSAGING_STATUS_ROUTE, decodeMessagingStatusSettings, { ...input }));
 }
 
 export function whatsappConnectorWorkingMessages(

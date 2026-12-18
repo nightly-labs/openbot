@@ -2,6 +2,15 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/common";
 
 export const messages = {
+  "common.statusMessages.title": "状态消息",
+  "common.statusMessages.working": "处理中",
+  "common.statusMessages.queued": "等待中",
+  "common.statusMessages.busy": "队列已满",
+  "common.statusMessages.delegated": "已交给队友",
+  "common.statusMessages.stopped": "已停止",
+  "common.statusMessages.failed": "失败",
+  "common.statusMessages.noAnswer": "没有文字回复",
+  "common.statusMessages.hint": "将字段留空即可使用默认消息。",
   "common.cancel": "取消",
   "common.save": "保存",
   "common.close": "关闭",

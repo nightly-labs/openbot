@@ -1,5 +1,6 @@
+import type { MessagingStatusTexts } from "@openbot/contracts/ipc";
 import { createFormat } from "@openbot/i18n/format";
-import { localizeSourceText, sourceText, sourceTranslateFor, type TranslatedLocale } from "@openbot/i18n/source";
+import { localizeSourceText, sourceText, sourceTranslateFor } from "@openbot/i18n/source";
 import { redactSecrets } from "@openbot/logging";
 import { isJidGroup } from "@openbot/whatsapp/baileys";
 import type { PendingFinal } from "../messaging-status-posts";
@@ -24,6 +25,7 @@ export function whatsAppFailurePost(
 ): PendingFinal {
   return {
     answer: false,
+    status: "failed",
     text: "",
     reaction: reacts && destination !== "self" ? "failed" : null,
     clearsReceived: reacts,
@@ -32,6 +34,7 @@ export function whatsAppFailurePost(
 }
 
 function legacyFailure(final: PendingFinal): boolean {
+  if (final.status) return final.status === "failed";
   if (final.reaction === "failed" || final.replacesAnswer) return true;
   return (
     final.reaction === null &&
@@ -67,17 +70,16 @@ export function whatsAppFailureNotice(
   record: MessagingConnectionRecord,
   target: MessageTarget,
   failure: WhatsAppFailure,
-  hostLocale: TranslatedLocale,
+  texts: MessagingStatusTexts | undefined,
 ): { target: MessageTarget; text: string } | null {
   const { connectionId, workspaceId } = record;
   const { platformChannelId } = target;
   if (failure.destination === "quiet") return null;
-  const { language, text } = whatsapp.failureNotices(connectionId);
-  const inGroup = isJidGroup(platformChannelId);
-  const locale = language === "system" ? (inGroup ? hostLocale : "en") : language;
+  const locale = whatsapp.failureLocale(connectionId);
+  const busy = failure.reason === sourceText("status.messaging.busy");
   const notice =
-    text ||
-    (inGroup && failure.reason !== sourceText("status.messaging.busy")
+    texts?.[busy ? "busy" : "failed"] ||
+    (isJidGroup(platformChannelId) && !busy
       ? sourceTranslateFor(locale)("status.messaging.whatsappGroupFailed")
       : localizeSourceText(safeReason(failure.reason), locale));
   if (failure.destination === "chat") return { target, text: redactSecrets(notice) };

@@ -1,14 +1,4 @@
-import {
-  adminRoute,
-  boolean,
-  empty,
-  fields,
-  identifier,
-  list,
-  type OptionalRouteCodec,
-  oneOf,
-  string,
-} from "./admin-wire";
+import { adminRoute, boolean, empty, fields, identifier, list, type OptionalRouteCodec, oneOf } from "./admin-wire";
 
 export const WHATSAPP_FAILURE_NOTICES_CAPABILITY = "whatsapp-failure-notices-v1";
 
@@ -39,7 +29,6 @@ const noticeFields = {
     "zh",
     "zh-Hant",
   ),
-  text: string(512),
 };
 const setting = fields({ workspaceId: identifier, failureNotices: fields(noticeFields) });
 const update = fields({ workspaceId: identifier, failureNotices: fields({}, noticeFields) });

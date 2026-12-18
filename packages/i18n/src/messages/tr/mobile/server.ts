@@ -1138,9 +1138,6 @@ export const messages = {
   "mobile.server.connectors.whatsapp.privateGroupFailuresDescription":
     "OpenBot bildirimi, grup adını ve saati “Kendine mesaj gönder” sohbetine gönderir. Gruba bildirim veya ❌ tepkisi gönderilmez.",
   "mobile.server.connectors.whatsapp.failureLanguage": "Bildirim dili",
-  "mobile.server.connectors.whatsapp.failureText": "Özel hata bildirimi",
-  "mobile.server.connectors.whatsapp.failureTextDescription":
-    "Seçilen dildeki varsayılan bildirimi kullanmak için bu alanı boş bırakın.",
   "mobile.server.connectors.whatsapp.orchestratorTitle": "WhatsApp Düzenleyicisi",
   "mobile.server.connectors.whatsapp.orchestratorDescription":
     "Bu ajan bağlı tüm numaralarınızdan OpenBot'a gelen mesajları alır. Kısa olanları kendisi yanıtlar, diğer işleri doğru ajana iletir ve WhatsApp'ta yanıt verir.",

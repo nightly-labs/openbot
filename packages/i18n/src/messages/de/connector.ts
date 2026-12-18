@@ -412,9 +412,6 @@ export const messages = {
   "connector.whatsapp.privateGroupFailuresDescription":
     "OpenBot sendet die Meldung mit Gruppenname und Uhrzeit an „Nachricht an dich selbst“. Die Gruppe erhält weder die Meldung noch eine ❌-Reaktion.",
   "connector.whatsapp.failureLanguage": "Sprache der Meldung",
-  "connector.whatsapp.failureText": "Eigene Fehlermeldung",
-  "connector.whatsapp.failureTextDescription":
-    "Lass dieses Feld leer, um die Standardmeldung in der gewählten Sprache zu verwenden.",
   "connector.whatsapp.orchestratorTitle": "WhatsApp-Orchestrator",
   "connector.whatsapp.orchestratorDescription":
     "Dieser Agent empfängt die Nachrichten für OpenBot von all deinen verknüpften Nummern. Kurze beantwortet er selbst, andere Aufgaben gibt er an den passenden Agenten weiter und antwortet in WhatsApp.",

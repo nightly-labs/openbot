@@ -410,9 +410,6 @@ export const messages = {
   "connector.whatsapp.privateGroupFailuresDescription":
     "OpenBot envía el aviso, el nombre del grupo y la hora a «Envíate un mensaje». El grupo no recibe el aviso ni la reacción ❌.",
   "connector.whatsapp.failureLanguage": "Idioma del aviso",
-  "connector.whatsapp.failureText": "Aviso de error personalizado",
-  "connector.whatsapp.failureTextDescription":
-    "Deja este campo vacío para usar el aviso predeterminado en el idioma seleccionado.",
   "connector.whatsapp.orchestratorTitle": "Orquestador de WhatsApp",
   "connector.whatsapp.orchestratorDescription":
     "Este agente recibe los mensajes para OpenBot de todos tus números vinculados. Responde él mismo a los cortos, asigna el resto del trabajo al agente adecuado y responde en WhatsApp.",

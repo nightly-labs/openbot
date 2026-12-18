@@ -405,9 +405,6 @@ export const messages = {
   "connector.whatsapp.privateGroupFailuresDescription":
     "OpenBot envoie l’avis avec le nom du groupe et l’heure dans « Message à vous-même ». Le groupe ne reçoit ni avis ni réaction ❌.",
   "connector.whatsapp.failureLanguage": "Langue de l’avis",
-  "connector.whatsapp.failureText": "Avis d’échec personnalisé",
-  "connector.whatsapp.failureTextDescription":
-    "Laissez ce champ vide pour utiliser l’avis par défaut dans la langue choisie.",
   "connector.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "connector.whatsapp.orchestratorDescription":
     "Cet agent reçoit les messages destinés à OpenBot depuis tous vos numéros associés. Il répond lui-même aux messages courts, confie les autres tâches au bon agent et répond dans WhatsApp.",

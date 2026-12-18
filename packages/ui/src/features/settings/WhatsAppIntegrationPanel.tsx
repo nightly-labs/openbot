@@ -10,8 +10,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import { MESSAGING_LIMITS, parseWhatsAppPhoneNumber } from "@openbot/contracts/ipc";
 import { WHATSAPP_ORCHESTRATOR_AVATAR } from "@openbot/contracts/whatsapp-app";
-import { type AppTextKey, loadLocale, localeLoaded } from "@openbot/i18n";
-import { sourceTranslateFor } from "@openbot/i18n/source";
+import type { AppTextKey } from "@openbot/i18n";
 import {
   Alert,
   AlertContent,
@@ -41,23 +40,11 @@ import {
   Spinner,
   SwitchField,
   Text,
-  Textarea,
   UserRound,
   UsersRound,
 } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
-import {
-  createEffect,
-  createMemo,
-  createSignal,
-  createStore,
-  For,
-  Match,
-  onCleanup,
-  Show,
-  Switch,
-  untrack,
-} from "solid-js";
+import { createEffect, createSignal, createStore, For, Match, onCleanup, Show, Switch, untrack } from "solid-js";
 import { useText } from "../../text";
 import { WhatsAppTile } from "./brand-marks";
 import {
@@ -84,6 +71,7 @@ import {
   type WizardLink,
 } from "./IntegrationLayout";
 import { LanguageSelect } from "./LanguageSelect";
+import { type MessagingStatusProps, MessagingStatusRow } from "./MessagingStatusRow";
 import { messagingStateUnknown } from "./SlackIntegrationPanel";
 import { telegramOrchestrator } from "./TelegramIntegrationPanel";
 
@@ -99,7 +87,7 @@ export const WHATSAPP_LINK_IDLE: WhatsAppLinkState = {
   error: null,
 };
 
-export interface WhatsAppIntegrationPanelProps extends IntegrationPageSlots {
+export interface WhatsAppIntegrationPanelProps extends IntegrationPageSlots, MessagingStatusProps {
   agents: WhatsAppIntegrationAgent[];
   hostName?: string | undefined;
   connections: MessagingConnection[];
@@ -382,6 +370,14 @@ export function WhatsAppIntegrationPanel(props: WhatsAppIntegrationPanelProps) {
                         </>
                       )}
                     </Show>
+                    <MessagingStatusRow
+                      connection={connection()}
+                      noticeLanguage={account(connection().workspaceId)?.failureNotices?.language}
+                      labelFor={(action) => rowLabel(action, numberName(connection()))}
+                      statusMessages={props.statusMessages}
+                      statusServer={props.statusServer}
+                      busy={props.busy}
+                    />
                   </>
                 )}
               </For>
@@ -491,35 +487,7 @@ function FailureNoticeSettings(props: {
   onChange: (notices: Partial<WhatsAppFailureNotices>) => void;
 }) {
   const { t } = useText();
-  const saved = createMemo(() => props.notices.text);
-  const [draft, setDraft] = createSignal(saved);
   const forNumber = (action: string) => t("connector.whatsapp.rowAction", { action, name: props.number });
-  const [placeholder, setPlaceholder] = createSignal("");
-  createEffect(
-    () => props.notices.language,
-    (language) => {
-      if (language === "system") {
-        setPlaceholder("");
-        return;
-      }
-      const notice = () => sourceTranslateFor(language)("status.messaging.whatsappGroupFailed");
-      if (localeLoaded(language)) {
-        setPlaceholder(notice());
-        return;
-      }
-      setPlaceholder("");
-      let active = true;
-      void loadLocale(language).then(
-        () => {
-          if (active) setPlaceholder(notice());
-        },
-        () => undefined,
-      );
-      return () => {
-        active = false;
-      };
-    },
-  );
   return (
     <>
       <SwitchField
@@ -548,36 +516,6 @@ function FailureNoticeSettings(props: {
               if (language !== props.notices.language) props.onChange({ language });
             }}
           />
-        </ItemActions>
-      </Item>
-      <Item class="settings-modal-row">
-        <ItemContent>
-          <Field
-            label={t("connector.whatsapp.failureText")}
-            description={t("connector.whatsapp.failureTextDescription")}
-          >
-            <Textarea
-              rows={3}
-              aria-label={forNumber(t("connector.whatsapp.failureText"))}
-              value={draft()}
-              onValueChange={setDraft}
-              placeholder={placeholder()}
-              maxlength={MESSAGING_LIMITS.failureNotice}
-              disabled={props.busy}
-            />
-          </Field>
-        </ItemContent>
-        <ItemActions>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            aria-label={forNumber(t("common.save"))}
-            disabled={props.busy || draft().trim() === saved()}
-            onClick={() => props.onChange({ text: draft().trim() })}
-          >
-            {t("common.save")}
-          </Button>
         </ItemActions>
       </Item>
     </>

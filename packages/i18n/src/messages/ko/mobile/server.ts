@@ -1095,8 +1095,6 @@ export const messages = {
   "mobile.server.connectors.whatsapp.privateGroupFailuresDescription":
     "OpenBot이 알림, 그룹 이름, 시간을 “나에게 메시지 보내기”로 보내요. 그룹에는 알림이나 ❌ 반응을 보내지 않아요.",
   "mobile.server.connectors.whatsapp.failureLanguage": "알림 언어",
-  "mobile.server.connectors.whatsapp.failureText": "맞춤 실패 알림",
-  "mobile.server.connectors.whatsapp.failureTextDescription": "이 칸을 비워 두면 선택한 언어로 기본 알림을 보내요.",
   "mobile.server.connectors.whatsapp.orchestratorTitle": "WhatsApp 오케스트레이터",
   "mobile.server.connectors.whatsapp.orchestratorDescription":
     "이 에이전트가 연결된 모든 번호에서 OpenBot에게 오는 메시지를 받아요. 짧은 요청은 직접 답하고, 나머지는 알맞은 에이전트에게 맡긴 뒤 WhatsApp에서 답해요.",

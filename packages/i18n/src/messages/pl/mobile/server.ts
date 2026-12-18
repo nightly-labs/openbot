@@ -1265,9 +1265,6 @@ export const messages = {
   "mobile.server.connectors.whatsapp.privateGroupFailuresDescription":
     "OpenBot wysyła powiadomienie, nazwę grupy i godzinę na czat „Wiadomość do siebie”. Grupa nie dostaje powiadomienia ani reakcji ❌.",
   "mobile.server.connectors.whatsapp.failureLanguage": "Język powiadomienia",
-  "mobile.server.connectors.whatsapp.failureText": "Własna treść powiadomienia o błędzie",
-  "mobile.server.connectors.whatsapp.failureTextDescription":
-    "Pozostaw to pole puste, aby użyć domyślnej treści w wybranym języku.",
   "mobile.server.connectors.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "mobile.server.connectors.whatsapp.orchestratorDescription":
     "Ten agent odbiera wiadomości do OpenBot ze wszystkich twoich połączonych numerów. Na krótkie odpowiada sam, inną pracę przekazuje odpowiedniemu agentowi i odpowiada w WhatsApp.",

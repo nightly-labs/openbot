@@ -362,8 +362,6 @@ export const messages = {
   "connector.whatsapp.privateGroupFailuresDescription":
     "OpenBot 會將通知、群名和時間傳送到「給自己發訊息」。群裡不會收到通知或 ❌ 表情回應。",
   "connector.whatsapp.failureLanguage": "通知語言",
-  "connector.whatsapp.failureText": "自定義失敗通知",
-  "connector.whatsapp.failureTextDescription": "留空即可使用所選語言的預設通知。",
   "connector.whatsapp.orchestratorTitle": "WhatsApp 排程助手",
   "connector.whatsapp.orchestratorDescription":
     "該助手接收你所有已關聯號碼中發給 OpenBot 的訊息。簡單的問題它自己回答，其餘的交給合適的助手處理，並在 WhatsApp 中回答。",

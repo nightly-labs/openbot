@@ -1177,8 +1177,6 @@ export const messages = {
   "mobile.server.connectors.whatsapp.privateGroupFailuresDescription":
     "OpenBot จะส่งการแจ้งเตือน ชื่อกลุ่ม และเวลาไปที่ “ส่งข้อความหาตัวเอง” กลุ่มจะไม่ได้รับการแจ้งเตือนหรือรีแอ็กชัน ❌",
   "mobile.server.connectors.whatsapp.failureLanguage": "ภาษาของการแจ้งเตือน",
-  "mobile.server.connectors.whatsapp.failureText": "ข้อความแจ้งข้อผิดพลาดที่กำหนดเอง",
-  "mobile.server.connectors.whatsapp.failureTextDescription": "เว้นช่องนี้ว่างไว้เพื่อใช้ข้อความเริ่มต้นในภาษาที่เลือก",
   "mobile.server.connectors.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "mobile.server.connectors.whatsapp.orchestratorDescription":
     "เอเจนต์นี้รับข้อความถึง OpenBot จากทุกหมายเลขที่ลิงก์ไว้ ตอบข้อความสั้นๆ เอง มอบงานอื่นให้เอเจนต์ที่เหมาะสม และตอบใน WhatsApp",

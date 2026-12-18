@@ -2622,8 +2622,9 @@ restrict or block a number that it sees as automated.
   last 7 days are in `<userData>/whatsapp/`. The reply chains include the sender ID of each group
   request so OpenBot can remove a reaction after a restart. Every value is encrypted with a random key that the
   operating system's secret storage keeps, and the file is readable only by the user. The host keeps
-  the failure notice settings and custom text with the encrypted credentials of each number. The
-  server owner and administrators can read and change these settings. The database
+  the private delivery setting and notice language with the encrypted credentials of each number.
+  The local status file keeps custom status messages for each connection. The server owner and
+  administrators can read and change these settings. The database
   holds the number, a masked name, which agent is the WhatsApp Orchestrator, the contacts and groups
   that the owner allowed, and one row per conversation that an agent answers. The messages of that
   conversation are kept as a conversation of that agent, and files people send are kept with the

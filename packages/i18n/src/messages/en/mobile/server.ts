@@ -1371,9 +1371,6 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.connectors.whatsapp.privateGroupFailuresDescription":
     "OpenBot sends the notice, group name and time to “Message yourself”. The group gets no notice or ❌ reaction.",
   "mobile.server.connectors.whatsapp.failureLanguage": "Notice language",
-  "mobile.server.connectors.whatsapp.failureText": "Custom failure notice",
-  "mobile.server.connectors.whatsapp.failureTextDescription":
-    "Leave this field empty to use the default notice in the selected language.",
   "mobile.server.connectors.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "mobile.server.connectors.whatsapp.orchestratorDescription":
     "This agent receives the messages for OpenBot from all your linked numbers. It answers short ones itself, gives other work to the right agent, and answers in WhatsApp.",

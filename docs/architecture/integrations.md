@@ -756,6 +756,14 @@ answers, and `disconnect` deletes the key. The key goes from the client to the h
 back. The client gates the default WhatsApp page on this capability (`hostWhatsAppAgentPort`); with a
 host that does not have it, the page shows only the linked-device (legacy) flow.
 
+The host uses its current language for status messages, approval buttons and WhatsApp reply
+instructions. It keeps agent answers and the commands `stop`, `1` and `2` unchanged. The optional
+capability `messaging-status-v1` lets an admin read and set up to seven messages for one connection at
+`POST /v1/admin/connectors/status-messages`. The request identifies the platform and workspace.
+Omit `texts` to read the settings. Send only the fields that changed. An empty field restores its default. The host stores the
+settings by connection ID in `openbot-messaging-status-v1.json`. A custom message does not turn on
+a disabled post. Approval details and controls always come from OpenBot.
+
 The optional capability `whatsapp-working-message-v1`
 ([`whatsapp-working-message-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-working-message-v1.ts),
 host route [`route-whatsapp-working-message.ts`](../../src/main/team-api/route-whatsapp-working-message.ts))
@@ -793,10 +801,11 @@ Clients merge the settings into the overview with `withWhatsAppSettings` and hid
 older hosts. Each change updates only the fields that the client sends. The host keeps them with
 the number's credentials when it links again.
 
-With the system default, groups get a short notice in the current language of the host.
-The agent's main chat keeps the safe reason. Direct and self chats keep their English notices.
-An explicit language applies to all notices of that number. Custom text replaces the notice in all chats
-that get one. With private group notices on, OpenBot clears its 👀 reaction and sends no ❌ or
+By default, the host uses its current language for failure notices. Groups get a short notice.
+The agent's main chat keeps the safe reason. The notice language applies to failures and full
+queues on that number. The `failed` and `busy` fields of `messaging-status-v1` replace the
+respective notices in all chats that get them. Clear a field to restore its default.
+With private group notices on, OpenBot clears its 👀 reaction and sends no ❌ or
 failure text to the group. It sends the notice, group name and time to the linked number's own
 chat without a quote. Direct chats keep their usual behavior. The local status file keeps the
 failure time, safe reason and private delivery choice for retries. A private notice stays private

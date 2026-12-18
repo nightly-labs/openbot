@@ -6,6 +6,7 @@ import {
 } from "@openbot/ui/features/settings/SlackIntegrationPanel";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { createMockMessaging } from "../src/preview/mock-messaging";
 import { STORY_AGENT_SUMMARIES } from "./fixtures";
 import { SettledArgs } from "./settled-args";
 
@@ -69,6 +70,7 @@ const args = (connections: MessagingConnection[], busy = false) => ({
   agents: [ORCHESTRATOR, SECOND_ORCHESTRATOR, ...AGENTS],
   connections,
   busy,
+  statusMessages: createMockMessaging(() => ORCHESTRATOR.id).statusMessages,
   onConnectWorkspace: fn(),
   onDisconnectWorkspace: fn(),
   onDisconnectAll: fn(),

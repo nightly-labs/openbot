@@ -392,8 +392,6 @@ export const messages = {
   "connector.whatsapp.privateGroupFailuresDescription":
     "OpenBot שולח את ההודעה, שם הקבוצה והשעה אל ״הודעה לעצמך״. הקבוצה לא מקבלת את ההודעה או את התגובה ❌.",
   "connector.whatsapp.failureLanguage": "שפת ההודעה",
-  "connector.whatsapp.failureText": "הודעת כשל מותאמת אישית",
-  "connector.whatsapp.failureTextDescription": "יש להשאיר את השדה ריק כדי להשתמש בהודעת ברירת המחדל בשפה שנבחרה.",
   "connector.whatsapp.orchestratorTitle": "מתזמר WhatsApp",
   "connector.whatsapp.orchestratorDescription":
     "הסוכן הזה מקבל את ההודעות ל-OpenBot מכל המספרים המקושרים שלך. הוא עונה בעצמו על הודעות קצרות, מעביר עבודה אחרת לסוכן המתאים ועונה ב-WhatsApp.",

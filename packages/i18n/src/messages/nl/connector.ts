@@ -398,9 +398,6 @@ export const messages = {
   "connector.whatsapp.privateGroupFailuresDescription":
     "OpenBot stuurt de melding met de groepsnaam en het tijdstip naar “Bericht aan jezelf”. De groep krijgt geen melding of ❌-reactie.",
   "connector.whatsapp.failureLanguage": "Taal van de melding",
-  "connector.whatsapp.failureText": "Eigen foutmelding",
-  "connector.whatsapp.failureTextDescription":
-    "Laat dit veld leeg om de standaardmelding in de gekozen taal te gebruiken.",
   "connector.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "connector.whatsapp.orchestratorDescription":
     "Deze agent ontvangt de berichten voor OpenBot van al je gekoppelde nummers. Korte berichten beantwoordt hij zelf, ander werk geeft hij aan de juiste agent, en hij antwoordt in WhatsApp.",

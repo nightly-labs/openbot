@@ -10,6 +10,7 @@ import type {
   HostMessagingPlatformInput,
   HostMessagingWorkspaceInput,
   HostSetMessagingEnabledInput,
+  MessagingStatusInput,
   MessagingWorkspaceInput,
   RemoveWhatsAppSenderInput,
   SetDiscordAccessInput,
@@ -27,9 +28,11 @@ import {
   CONNECTOR_MESSAGING_PLATFORMS,
   isAgentModel,
   isAgentProvider,
+  isMessagingStatusPatch,
   isReasoningEffort,
   isWhatsAppFailureNoticeUpdate,
   isWhatsAppSender,
+  MESSAGING_PLATFORMS,
   parseDiscordAllowedRoles,
   parseWhatsAppAgentToken,
   parseWhatsAppPhoneNumber,
@@ -38,6 +41,23 @@ import {
 import { isBoolean, isOneOf } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { isObject, requireString } from "./validation";
+
+export function parseMessagingStatusInput(value: unknown): MessagingStatusInput {
+  if (
+    !isObject(value) ||
+    !isOneOf(MESSAGING_PLATFORMS, value.platform) ||
+    typeof value.workspaceId !== "string" ||
+    !value.workspaceId.trim() ||
+    value.workspaceId.length > 128 ||
+    (value.texts !== undefined && !isMessagingStatusPatch(value.texts))
+  )
+    throw new Error("Invalid messaging status request.");
+  return {
+    platform: value.platform,
+    workspaceId: value.workspaceId,
+    ...(value.texts !== undefined ? { texts: value.texts } : {}),
+  };
+}
 
 export function parseMessagingWorkspaceInput(value: unknown): MessagingWorkspaceInput {
   if (!isObject(value)) throw new Error("A messaging request is invalid.");
@@ -184,13 +204,12 @@ export function parseSetWhatsAppWorkingMessageInput(value: unknown): SetWhatsApp
 export function parseSetWhatsAppFailureNoticesInput(value: unknown): SetWhatsAppFailureNoticesInput {
   if (!isObject(value) || !isWhatsAppFailureNoticeUpdate(value.failureNotices))
     throw new Error(sourceText("error.team.requestFailed"));
-  const { privateGroups, language, text } = value.failureNotices;
+  const { privateGroups, language } = value.failureNotices;
   return {
     workspaceId: requireString(value.workspaceId, "Workspace id"),
     failureNotices: {
       ...(privateGroups !== undefined ? { privateGroups } : {}),
       ...(language !== undefined ? { language } : {}),
-      ...(text !== undefined ? { text: text.trim() } : {}),
     },
   };
 }
