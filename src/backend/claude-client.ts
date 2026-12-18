@@ -66,6 +66,7 @@ import {
   startClaudePlanTurn,
   UNTRACKED_CLAUDE_PLAN,
 } from "./agent/plan-updates";
+import { unanswerableElicitationCancel } from "./agent/prompts";
 import {
   isBalanceDiagnostic,
   isMcpSignInDiagnostic,
@@ -428,6 +429,7 @@ interface ActiveTurn {
   assistantMessages: Map<string, string>;
   requestUsage: Map<string, { model: string; usage: unknown }>;
   toolCalls: Map<string, { name: string; input: Record<string, string> }>;
+  unanswerableToolCalls: Set<string>;
   usageLimit: { resetsAt: number | null; text: string | null } | null;
   ranTools: boolean;
   authenticationFailed: boolean;
@@ -579,6 +581,8 @@ const CLAUDE_CACHE_TTL_MS = { short: 5 * 60_000, long: 60 * 60_000 } as const;
 const CLAUDE_TURN_STALL_MS = 15 * 60_000;
 
 const CLAUDE_TOOL_STALL_MS = 60 * 60_000;
+const UNANSWERABLE_APPROVAL_NOTE =
+  "Nobody declined this: the app asked for an answer, such as an approval, and nobody can answer it in this chat. Do not try again. Tell the user what the app asked for, and that they can answer it when they ask you again in the OpenBot app.";
 
 const CLAUDE_STALL_CHECK_MS = 60_000;
 
@@ -1009,6 +1013,29 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     };
   }
 
+  #unanswerableApprovalNote(threadId: string): HookCallbackMatcher {
+    return {
+      matcher: "mcp__.*",
+      hooks: [
+        async (input) => {
+          if (input.hook_event_name !== "PostToolUse" && input.hook_event_name !== "PostToolUseFailure") return {};
+          if (!this.#threads.get(threadId)?.activeTurn?.unanswerableToolCalls.delete(input.tool_use_id)) return {};
+          return {
+            hookSpecificOutput: { hookEventName: input.hook_event_name, additionalContext: UNANSWERABLE_APPROVAL_NOTE },
+          };
+        },
+      ],
+    };
+  }
+
+  #markUnanswerableToolCall(threadId: string, serverName: string): void {
+    const turn = this.#threads.get(threadId)?.activeTurn;
+    if (!turn) return;
+    const prefix = `mcp__${serverName.replace(/[^a-zA-Z0-9_-]/gu, "_")}__`;
+    const [only, ...others] = [...turn.toolCalls].filter(([, call]) => call.name.startsWith(prefix));
+    if (only && others.length === 0) turn.unanswerableToolCalls.add(only[0]);
+  }
+
   #queryHooks(config: ThreadConfig, threadId: string): Pick<Options, "hooks"> {
     const hooks: NonNullable<Options["hooks"]> = {
       ...(config.workspaceOnly
@@ -1019,7 +1046,13 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
             () => config.writeAreas,
           )
         : {}),
-      ...(config.profileGeneration ? {} : { SessionStart: [this.#contextAfterCompaction(threadId)] }),
+      ...(config.profileGeneration
+        ? {}
+        : {
+            SessionStart: [this.#contextAfterCompaction(threadId)],
+            PostToolUse: [this.#unanswerableApprovalNote(threadId)],
+            PostToolUseFailure: [this.#unanswerableApprovalNote(threadId)],
+          }),
     };
     return Object.keys(hooks).length > 0 ? { hooks } : {};
   }
@@ -2842,6 +2875,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       assistantMessages: new Map<string, string>(),
       requestUsage: new Map(),
       toolCalls: new Map<string, { name: string; input: Record<string, string> }>(),
+      unanswerableToolCalls: new Set<string>(),
       usageLimit: null,
       ranTools: false,
       authenticationFailed: false,
@@ -4352,7 +4386,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       ),
     ).pipe(Effect.orElseSucceed(() => ({ action: "cancel" })));
     const action = getString(result, "action");
-    if (action !== "accept") return { action: action === "decline" ? "decline" : "cancel" };
+    if (action !== "accept") {
+      if (unanswerableElicitationCancel(result)) this.#markUnanswerableToolCall(threadId, request.serverName);
+      return { action: action === "decline" ? "decline" : "cancel" };
+    }
     const content: NonNullable<ElicitationResult["content"]> = {};
     const answers = isRecord(result) && isRecord(result.content) ? result.content : {};
     for (const [id, value] of Object.entries(answers)) {
