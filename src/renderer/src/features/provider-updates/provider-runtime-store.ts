@@ -13,6 +13,7 @@ import {
 import { matchingSourceKeys } from "@openbot/i18n";
 import {
   type ProviderUpdate,
+  providerAnnouncesUpdate,
   providerUpdateAvailable,
   providerUpdatesToAnnounce,
 } from "@openbot/ui/features/provider-updates/provider-update";
@@ -218,7 +219,7 @@ export function createProviderRuntimeStore(
     }
     setProviderRuntimeSnapshot(snapshot);
     for (const provider of MANAGED_RUNTIME_PROVIDERS) {
-      if (updating.has(provider) || !isLocalServer()) continue;
+      if (updating.has(provider) || !isLocalServer() || !providerAnnouncesUpdate(provider)) continue;
       const next = snapshot.providers[provider];
       if (next.phase !== "download-error" || next.version === null) continue;
       if (current.providers[provider].phase === "download-error") continue;
