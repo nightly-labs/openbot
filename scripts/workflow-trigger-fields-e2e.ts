@@ -12,6 +12,8 @@ import {
   workflowAnswerProblems,
   workflowGraphFormat,
   workflowInputAnswerFields,
+  workflowTriggerFields,
+  workflowTriggerRecord,
 } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -95,6 +97,23 @@ const issueBody = (number: number, author: string) => ({
     state: "open",
     labels: [{ name: "bug" }, { name: "auth" }],
     user: { login: author, type: "User" },
+  },
+});
+
+const pullRequestBody = (action: string, number: number, headBranch: string) => ({
+  action,
+  repository: { full_name: REPOSITORY },
+  sender: { login: "ana", type: "User" },
+  pull_request: {
+    number,
+    title: "Fix login",
+    body: "Fixes the login.",
+    html_url: `https://github.com/${REPOSITORY}/pull/${number}`,
+    state: "open",
+    labels: [],
+    user: { login: "ana", type: "User" },
+    head: { ref: headBranch },
+    base: { ref: "main" },
   },
 });
 
@@ -242,6 +261,65 @@ try {
       stepOf(benRun, "yes")?.status === "skipped" &&
       lastNotice()?.text === "Not for ana: ben",
     { steps: benRun.steps, notice: lastNotice() },
+  );
+
+  const pullRequestBranches = (event: string): WorkflowGraph => ({
+    nodes: [
+      node("trigger", "trigger", 0, { trigger: "github", repository: REPOSITORY, event }),
+      node("check", "condition", 300, { check: 'head_branch contains "misaka/"' }),
+      notify("yes", { message: "#{{number}} from {{head_branch}}" }),
+      notify("no", { message: "Other branch: {{head_branch}}" }),
+    ],
+    edges: [
+      { id: "trigger-check", from: "trigger", to: "check", type: "text" },
+      { id: "check-yes", from: "check", to: "yes", type: "text", branch: "yes" },
+      { id: "check-no", from: "check", to: "no", type: "text", branch: "no" },
+    ],
+    strokes: [],
+  });
+  const openedId = await saved("PR opened branch", pullRequestBranches("pr.opened"));
+  const updatedId = await saved("PR updated branch", pullRequestBranches("pr.updated"));
+
+  await runCauseEffect(
+    workflows.receiveGitHub({
+      event: "pull_request",
+      deliveryId: "delivery-pr-opened",
+      body: pullRequestBody("opened", 21, "misaka/login"),
+    }),
+  );
+  const openedRun = await lastRun(openedId);
+  check(
+    "a check on head_branch takes the yes branch for an opened PR from a matching branch",
+    stepOf(openedRun, "check")?.branch === "yes" &&
+      stepOf(openedRun, "no")?.status === "skipped" &&
+      lastNotice()?.text === "#21 from misaka/login",
+    { steps: openedRun.steps, notice: lastNotice() },
+  );
+
+  await runCauseEffect(
+    workflows.receiveGitHub({
+      event: "pull_request",
+      deliveryId: "delivery-pr-updated",
+      body: pullRequestBody("synchronize", 22, "feature/login"),
+    }),
+  );
+  const updatedRun = await lastRun(updatedId);
+  check(
+    "a check on head_branch takes the no branch for an updated PR from another branch",
+    stepOf(updatedRun, "check")?.branch === "no" &&
+      stepOf(updatedRun, "yes")?.status === "skipped" &&
+      lastNotice()?.text === "Other branch: feature/login",
+    { steps: updatedRun.steps, notice: lastNotice() },
+  );
+
+  const githubFields = workflowTriggerFields({ kind: "trigger", fields: { trigger: "github" } });
+  const savedChecksEvent = workflowTriggerRecord(githubFields, {
+    data: { number: 23, checks: { conclusion: "failure", headBranch: "misaka/old" } },
+  });
+  check(
+    "a failed-check event saved before this change still gives head_branch",
+    savedChecksEvent.head_branch === "misaka/old",
+    savedChecksEvent,
   );
 
   const discordId = await saved(
