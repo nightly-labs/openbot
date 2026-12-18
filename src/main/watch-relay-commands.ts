@@ -286,7 +286,7 @@ export class WatchRelayCommands {
         break;
     }
     if (reply.status >= 200 && reply.status < 300) return done();
-    if (reply.status === 409) return failure("inactive", t("mobile.watch.error.inactive"));
+    if (reply.status === 409 && command.type !== "send") return failure("inactive", t("mobile.watch.error.inactive"));
     const message = reply.error ? localizeSourceText(reply.error, text.locale) : t("mobile.watch.error.failed");
     return failure("failed", message);
   });

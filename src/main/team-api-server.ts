@@ -2187,6 +2187,11 @@ export class TeamApiServer {
             : sourceText("error.team.requestFailed");
       const code = error instanceof RemoteScreenError ? error.code : undefined;
       if (!expected) (this.#options.logger ?? logger).error("Team API request failed:", toLogValue(error));
+      if (error instanceof AgentProviderUnavailable)
+        (this.#options.logger ?? logger).warn(
+          "A message was refused because its provider is not ready.",
+          toLogValue(error),
+        );
       if (response.headersSent) {
         response.destroy();
         return;
