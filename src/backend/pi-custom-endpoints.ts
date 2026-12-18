@@ -9,6 +9,13 @@ import {
   customProviderSecretValues,
   isMistralApi,
 } from "./opencode-config";
+import {
+  isOpenRouterHost,
+  OPENROUTER_ANTHROPIC_MODEL,
+  OPENROUTER_OPENAI_MODEL,
+  OPENROUTER_PROMPT_CACHE_EXTENSION_HELPERS,
+  openRouterBaseModel,
+} from "./openrouter-prompt-cache";
 import type { PiMcpExtension } from "./pi-mcp";
 import { providerCall } from "./provider-client-effects";
 
@@ -29,12 +36,18 @@ interface EndpointPayload {
   readonly headers: Readonly<Record<string, string>>;
   readonly models: readonly PiModelPayload[];
   readonly compat?: PiCompat;
+  readonly openRouter?: true;
 }
 
 interface PiCompat {
   readonly supportsStore: false;
   readonly supportsDeveloperRole: false;
   readonly supportsLongCacheRetention: false;
+}
+
+interface PiModelCompat {
+  readonly cacheControlFormat?: "anthropic";
+  readonly promptCacheKeyMode?: "enabled";
 }
 
 function keepsPiCompat(baseUrl: string): boolean {
@@ -44,8 +57,17 @@ function keepsPiCompat(baseUrl: string): boolean {
     host.endsWith(".openai.azure.com") ||
     host.endsWith(".cognitiveservices.azure.com") ||
     host.endsWith(".services.ai.azure.com") ||
-    host === "openrouter.ai"
+    isOpenRouterHost(baseUrl)
   );
+}
+
+function piModelCompat(baseUrl: string, modelId: string): PiModelCompat | undefined {
+  if (!isOpenRouterHost(baseUrl)) return undefined;
+  const baseModel = openRouterBaseModel(modelId);
+  if (!baseModel) return undefined;
+  if (OPENROUTER_ANTHROPIC_MODEL.test(baseModel)) return { cacheControlFormat: "anthropic" };
+  if (OPENROUTER_OPENAI_MODEL.test(baseModel)) return { promptCacheKeyMode: "enabled" };
+  return undefined;
 }
 
 const GEMINI_API_HOST = "generativelanguage.googleapis.com";
@@ -79,6 +101,7 @@ interface PiModelPayload {
   readonly maxTokens: number;
   readonly thinkingLevelMap?: PiThinkingLevelMap;
   readonly input: readonly ("text" | "image")[];
+  readonly compat?: PiModelCompat;
 }
 
 type PiThinkingLevelMap = Readonly<
@@ -157,6 +180,7 @@ function loadInSubagents(pi, extensionPath) {
   });
 }
 
+${OPENROUTER_PROMPT_CACHE_EXTENSION_HELPERS}
 export default function (pi) {
   const extensionPath = ownPath();
   const slot = Symbol.for("openbot.pi.customEndpoints");
@@ -165,7 +189,9 @@ export default function (pi) {
   if (!payload) return;
   loadInSubagents(pi, extensionPath);
   const literal = (value) => value.replaceAll("$", "$$$$").replace(/^!/, "$$!");
+  const openRouterEndpoints = new Set();
   for (const endpoint of JSON.parse(payload)) {
+    if (endpoint.openRouter) openRouterEndpoints.add(endpoint.id);
     pi.registerProvider(endpoint.id, {
       name: endpoint.name,
       baseUrl: endpoint.baseUrl,
@@ -180,27 +206,39 @@ export default function (pi) {
         reasoning: model.thinkingLevelMap !== undefined,
         ...(model.thinkingLevelMap ? { thinkingLevelMap: model.thinkingLevelMap } : {}),
         input: model.input,
-        ...(endpoint.compat ? { compat: endpoint.compat } : {}),
+        ...(endpoint.compat || model.compat ? { compat: { ...endpoint.compat, ...model.compat } } : {}),
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         contextWindow: model.contextWindow,
         maxTokens: model.maxTokens,
       })),
     });
   }
+  if (openRouterEndpoints.size === 0) return;
+  pi.on("before_provider_request", (event, ctx) => {
+    const provider = ctx?.model?.provider;
+    if (!provider || !openRouterEndpoints.has(provider)) return undefined;
+    const request = event.payload;
+    if (!request || typeof request !== "object") return undefined;
+    const patch = openRouterPromptCachePatch(request, ctx);
+    return patch ? { ...request, ...patch } : undefined;
+  });
 }
 `;
 
 function payload(endpoint: CustomProviderConfig): EndpointPayload {
   const piApi = piEndpoint(endpoint);
+  const openRouter = piApi.api === "openai-completions" && isOpenRouterHost(piApi.baseUrl);
   return {
     id: endpoint.id,
     name: endpoint.name,
     ...piApi,
+    ...(openRouter ? { openRouter: true } : {}),
     apiKey: endpoint.apiKey,
     authHeader: piApi.api === "openai-completions" && Boolean(endpoint.apiKey),
     headers: Object.fromEntries(endpoint.headers.map((header) => [header.name, header.value])),
     models: endpoint.models.map((model) => {
       const contextWindow = model.contextWindow ?? DEFAULT_CONTEXT_WINDOW;
+      const compat = piApi.api === "openai-completions" ? piModelCompat(piApi.baseUrl, model.id) : undefined;
       return {
         id: model.id,
         name: model.name,
@@ -210,6 +248,7 @@ function payload(endpoint: CustomProviderConfig): EndpointPayload {
           ? { thinkingLevelMap: thinkingLevelMap(model.reasoningEfforts, piApi.api) }
           : {}),
         input: model.inputs?.includes("image") ? ["text", "image"] : ["text"],
+        ...(compat ? { compat } : {}),
       };
     }),
   };

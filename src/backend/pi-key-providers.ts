@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { KeyOnlyProviderId } from "@openbot/contracts/agent-providers";
 import { Effect, Semaphore } from "effect";
+import { OPENROUTER_PROMPT_CACHE_EXTENSION_HELPERS } from "./openrouter-prompt-cache";
 import { isOpenRouterServiceTier, OPENROUTER_SERVICE_TIERS } from "./openrouter-service-tiers";
 import type { PiMcpExtension } from "./pi-mcp";
 import { providerCall } from "./provider-client-effects";
@@ -194,6 +195,7 @@ function withAffordableOutput(payload, affordable) {
   };
 }
 
+${OPENROUTER_PROMPT_CACHE_EXTENSION_HELPERS}
 export default function (pi) {${readKey("openrouter")}
   pi.registerProvider("openrouter", { apiKey, headers: { Authorization: "Bearer " + literal, "x-api-key": literal } });
   retryWithAffordableOutput(key);
@@ -207,14 +209,16 @@ export default function (pi) {${readKey("openrouter")}
       return undefined;
     }
   };
-  pi.on("before_provider_request", (event) => {
+  pi.on("before_provider_request", (event, ctx) => {
+    if (ctx?.model?.provider && ctx.model.provider !== "openrouter") return undefined;
     const payload = event.payload;
     if (!payload || typeof payload !== "object") return undefined;
     const tier = serviceTier();
     const field = ["max_tokens", "max_completion_tokens"].find((name) => payload[name] > OUTPUT_CAP);
     const capped = field && (payload.thinking?.budget_tokens ?? 0) < OUTPUT_CAP ? { [field]: OUTPUT_CAP } : undefined;
-    if (!capped && !tier) return undefined;
-    return { ...payload, ...capped, ...(tier ? { service_tier: tier } : {}) };
+    const cached = openRouterPromptCachePatch(payload, ctx);
+    if (!capped && !tier && !cached) return undefined;
+    return { ...payload, ...capped, ...(tier ? { service_tier: tier } : {}), ...cached };
   });
 }
 `,
