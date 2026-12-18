@@ -82,7 +82,7 @@ export const TextSource: Story = {
 };
 
 export const Image: Story = {
-  args: { preview: IMAGE_PREVIEW },
+  args: { preview: IMAGE_PREVIEW, onPageMessage: fn() },
 };
 
 export const Pdf: Story = {
