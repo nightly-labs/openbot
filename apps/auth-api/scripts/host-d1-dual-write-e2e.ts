@@ -674,6 +674,39 @@ check(
   },
 );
 
+let orphanedCalls = 0;
+const hangFirst = (base: D1Database): D1Database => {
+  const wrap = (stmt: D1PreparedStatement): D1PreparedStatement => ({
+    bind: (...values) => wrap(stmt.bind(...values)),
+    first: <T>(column?: string) => {
+      orphanedCalls += 1;
+      if (orphanedCalls === 1) return new Promise<T | null>(() => undefined);
+      return column === undefined ? stmt.first<T>() : stmt.first<T>(column);
+    },
+    run: <T>() => stmt.run<T>(),
+    all: <T>() => stmt.all<T>(),
+    raw: stmt.raw.bind(stmt),
+  });
+  return {
+    prepare: (query) => wrap(base.prepare(query)),
+    batch: <T>(statements: D1PreparedStatement[]) => base.batch<T>(statements),
+    exec: (query) => base.exec(query),
+    dump: () => base.dump(),
+    withSession: (constraint) => base.withSession(constraint),
+  };
+};
+const orphanedFirstHost = hangFirst(hostD1);
+void resolveHostD1Truth({ DB: mainD1, HOST_DB: orphanedFirstHost, HOST_D1_MODE: "read" });
+const secondCallerResult = await Promise.race([
+  resolveHostD1Truth({ DB: mainD1, HOST_DB: orphanedFirstHost, HOST_D1_MODE: "read" }),
+  new Promise<"timed_out">((resolve) => setTimeout(() => resolve("timed_out"), 200)),
+]);
+check(
+  "resolveHostD1Truth does not share an in-flight Promise across requests when an earlier caller never settles",
+  orphanedCalls === 2 && secondCallerResult === "main",
+  { orphanedCalls, secondCallerResult },
+);
+
 await mkdir(OUT, { recursive: true });
 await writeFile(join(OUT, "report.json"), `${JSON.stringify({ checks }, null, 2)}\n`);
 console.log(`Report: ${join(OUT, "report.json")}`);
