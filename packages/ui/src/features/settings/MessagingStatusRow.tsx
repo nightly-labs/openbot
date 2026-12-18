@@ -7,6 +7,7 @@ import {
   type MessagingStatusTexts,
   messagingStatusChanges,
 } from "@openbot/contracts/ipc";
+import { MESSAGING_STATUS_LABELS } from "@openbot/i18n";
 import { Button, Field, Input, Item, ItemActions, ItemContent, ItemDescription, ItemTitle, Text } from "@openbot/ui";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { useText } from "../../text";
@@ -87,7 +88,7 @@ export function MessagingStatusRow(props: MessagingStatusProps & { connection: M
           <div class="messaging-status-fields">
             <For each={keys()}>
               {(key) => (
-                <Field label={t(`common.statusMessages.${key}`)}>
+                <Field label={t(MESSAGING_STATUS_LABELS[key])}>
                   <Input
                     value={values()[key]}
                     placeholder={settings()?.defaults[key]}

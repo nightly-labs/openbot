@@ -6,6 +6,7 @@ import {
   type MessagingStatusTexts,
   messagingStatusChanges,
 } from "@openbot/contracts/ipc";
+import { MESSAGING_STATUS_LABELS } from "@openbot/i18n/mobile";
 import { Input, Typography } from "heroui-native";
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
@@ -75,9 +76,9 @@ export function MessagingStatusRows({
           {MESSAGING_STATUS_KEYS.map((key) => (
             <SettingsRow key={key}>
               <View className="gap-1">
-                <Typography.Paragraph>{t(`common.statusMessages.${key}`)}</Typography.Paragraph>
+                <Typography.Paragraph>{t(MESSAGING_STATUS_LABELS[key])}</Typography.Paragraph>
                 <Input
-                  accessibilityLabel={t(`common.statusMessages.${key}`)}
+                  accessibilityLabel={t(MESSAGING_STATUS_LABELS[key])}
                   maxLength={MESSAGING_STATUS_LIMIT}
                   value={draft[key]}
                   placeholder={settings.defaults[key]}
