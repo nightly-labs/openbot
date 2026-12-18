@@ -158,33 +158,61 @@ const pruneSessionChunk = Effect.fn("AuthRetention.pruneSessionChunk")(function*
   operation: AuthRetentionOperation,
   sessionUsers: Set<string> | null,
 ) {
+  if (operation.table === "auth_sessions" && hosts !== database) {
+    const chunk = yield* Effect.tryPromise({
+      try: () =>
+        database
+          .prepare(`SELECT rowid, id FROM auth_sessions WHERE ${operation.where} LIMIT ?`)
+          .bind(...operation.parameters, AUTH_RETENTION_CHUNK)
+          .all<{ rowid: number; id: string }>(),
+      catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
+    });
+    if (chunk.results.length === 0) return 0;
+    const rowids = JSON.stringify(chunk.results.map((row) => row.rowid));
+    const ids = JSON.stringify(chunk.results.map((row) => row.id));
+    yield* Effect.tryPromise({
+      try: () =>
+        hosts
+          .prepare("DELETE FROM mobile_connect_links WHERE desktop_session_id IN (SELECT value FROM json_each(?))")
+          .bind(ids)
+          .run(),
+      catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
+    });
+    const matching = `rowid IN (SELECT value FROM json_each(?)) AND (${operation.where})`;
+    const params = [rowids, ...operation.parameters];
+    const deleted = `SELECT token_hash FROM auth_sessions WHERE ${matching}`;
+    const results = yield* Effect.tryPromise({
+      try: () =>
+        database.batch<{ user_id: string }>([
+          database.prepare(`DELETE FROM session_token_directory WHERE token_hash IN (${deleted})`).bind(...params),
+          database
+            .prepare(
+              `DELETE FROM session_token_directory WHERE token_hash IN (
+                 SELECT token_hash FROM watch_sessions WHERE auth_session_hash IN (${deleted})
+               )`,
+            )
+            .bind(...params),
+          database.prepare(`DELETE FROM auth_sessions WHERE ${matching} RETURNING user_id`).bind(...params),
+        ]),
+      catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
+    });
+    const removed = results[2];
+    if (sessionUsers && removed) for (const row of removed.results) sessionUsers.add(row.user_id);
+    return removed?.results.length ?? 0;
+  }
   const statements = directoryDeletes(database, operation);
-  const cascadeHostLinks = operation.table === "auth_sessions" && hosts !== database;
   const results = yield* Effect.tryPromise({
     try: () =>
-      database.batch<{ id?: string; user_id: string }>([
+      database.batch<{ user_id: string }>([
         ...statements,
         database
-          .prepare(`${authRetentionDelete(operation)} RETURNING ${cascadeHostLinks ? "id, user_id" : "user_id"}`)
+          .prepare(`${authRetentionDelete(operation)} RETURNING user_id`)
           .bind(...operation.parameters, AUTH_RETENTION_CHUNK),
       ]),
     catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
   });
   const removed = results[statements.length];
   if (sessionUsers && removed) for (const row of removed.results) sessionUsers.add(row.user_id);
-  if (cascadeHostLinks && removed && removed.results.length > 0) {
-    const ids = removed.results.flatMap((row) => (row.id ? [row.id] : []));
-    if (ids.length > 0) {
-      yield* Effect.tryPromise({
-        try: () =>
-          hosts
-            .prepare("DELETE FROM mobile_connect_links WHERE desktop_session_id IN (SELECT value FROM json_each(?))")
-            .bind(JSON.stringify(ids))
-            .run(),
-        catch: () => new AuthRetentionError({ message: "Account data retention failed." }),
-      });
-    }
-  }
   return removed?.results.length ?? 0;
 });
 
@@ -240,11 +268,20 @@ const prune = Effect.fn("AuthRetention.prune")(function* (now: number, sessionUs
     mailGuard: 0,
   };
   const sessionUsers = sessionUsersPruned ? new Set<string>() : null;
-  for (const operation of authRetentionOperations(now)) {
-    deleted[operation.name] += yield* pruneOperation(operation, sessionUsers);
-  }
-  if (sessionUsersPruned && sessionUsers && sessionUsers.size > 0) yield* sessionUsersPruned([...sessionUsers]);
-  return deleted;
+  return yield* Effect.gen(function* () {
+    for (const operation of authRetentionOperations(now)) {
+      deleted[operation.name] += yield* pruneOperation(operation, sessionUsers);
+    }
+    return deleted;
+  }).pipe(
+    Effect.ensuring(
+      Effect.suspend(() =>
+        sessionUsersPruned && sessionUsers && sessionUsers.size > 0
+          ? sessionUsersPruned([...sessionUsers])
+          : Effect.void,
+      ),
+    ),
+  );
 });
 
 export function pruneExpiredAuthData(

@@ -1,4 +1,3 @@
--- Guard auth_session_revokes_remote_sessions so revoking an auth_sessions row does not hit the remote_sessions fence after cutover.
 DROP TRIGGER auth_session_revokes_remote_sessions;
 CREATE TRIGGER auth_session_revokes_remote_sessions
 AFTER UPDATE OF revoked_at ON auth_sessions
@@ -136,10 +135,12 @@ BEGIN
   SELECT RAISE(ABORT, 'host_d1_moved');
 END;
 
--- Allow ON DELETE CASCADE from auth_sessions retention on main while still fencing direct deletes.
 CREATE TRIGGER host_d1_mobile_connect_links_fence_delete BEFORE DELETE ON mobile_connect_links
 WHEN (SELECT closed = 1 AND bypass = 0 FROM host_d1_capture WHERE id = 1)
-  AND EXISTS (SELECT 1 FROM auth_sessions WHERE id = OLD.desktop_session_id)
+  AND (
+    (SELECT enabled = 1 FROM host_d1_capture WHERE id = 1)
+    OR EXISTS (SELECT 1 FROM auth_sessions WHERE id = OLD.desktop_session_id)
+  )
 BEGIN
   SELECT RAISE(ABORT, 'host_d1_moved');
 END;

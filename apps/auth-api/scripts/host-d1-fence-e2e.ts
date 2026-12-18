@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { Effect, Schema } from "effect";
+import { Effect, Exit, Schema } from "effect";
 import { pruneExpiredAuthData } from "../src/server/auth-data-retention";
 import { tickD1Split } from "../src/server/d1-split-copy";
 import { HOST_D1, HOST_D1_TABLES } from "../src/server/host-d1-tables";
@@ -159,7 +159,6 @@ function seedBaseRows(main: DatabaseSync) {
 const main = migratedDatabase(MAIN_MIGRATIONS, true);
 const host = migratedDatabase(HOST_MIGRATIONS, false);
 
-// 1. Trigger inventory across all 23 tables
 const mainTriggers = triggersOf(main);
 const hostTriggers = triggersOf(host);
 const missingMainFences = HOST_D1_TABLES.flatMap((table) =>
@@ -178,7 +177,6 @@ check(
   { missingMainFences, missingHostTriggers },
 );
 
-// 2. Open mode (closed = 0): normal writes + 0018 logout trigger work as before
 seedBaseRows(main);
 main.prepare("UPDATE auth_sessions SET revoked_at = ? WHERE id = 'sess-open'").run(NOW);
 check(
@@ -191,7 +189,6 @@ check(
   },
 );
 
-// 3. Real tickD1Split cutover (shadow -> write)
 const mainD1 = sqliteD1(main);
 const hostD1 = sqliteD1(host);
 let time = NOW + 1_000;
@@ -229,7 +226,6 @@ check(
   },
 );
 
-// 4. Main fence blocks direct INSERT / UPDATE / DELETE on moved tables
 const fencedErrors = {
   hostUpdate: movedError(() => main.prepare("UPDATE remote_hosts SET name = 'Blocked' WHERE host_id = 'host-1'").run()),
   hostInsert: movedError(() =>
@@ -248,7 +244,6 @@ check(
   fencedErrors,
 );
 
-// 5. Main fence still allows logout (UPDATE auth_sessions) and retention (DELETE auth_sessions cascading to mobile_connect_links)
 const eventsBeforeClosedLogout = Number(scalar(main, "SELECT COUNT(*) FROM remote_auth_events"));
 const closedLogoutError = movedError(() =>
   main.prepare("UPDATE auth_sessions SET revoked_at = ? WHERE id = 'sess-closed'").run(time),
@@ -266,13 +261,55 @@ check(
   },
 );
 
-const retentionResult = await Effect.runPromise(pruneExpiredAuthData(mainD1, time, null, mainD1, hostD1));
+main.prepare("UPDATE host_d1_capture SET enabled = 1 WHERE id = 1").run();
+const cutoverCascadeError = movedError(() => main.prepare("DELETE FROM auth_sessions WHERE id = 'sess-expired'").run());
+main.prepare("UPDATE host_d1_capture SET enabled = 0 WHERE id = 1").run();
+check(
+  "cutover window: auth_sessions delete cascading to mobile_connect_links aborts with host_d1_moved while enabled=1",
+  Boolean(cutoverCascadeError?.includes("host_d1_moved")) &&
+    Number(scalar(main, "SELECT COUNT(*) FROM auth_sessions WHERE id = 'sess-expired'")) === 1 &&
+    Number(scalar(main, "SELECT COUNT(*) FROM mobile_connect_links WHERE link_hash = 'link-expired'")) === 1,
+  {
+    cutoverCascadeError,
+    mainExpiredSession: scalar(main, "SELECT COUNT(*) FROM auth_sessions WHERE id = 'sess-expired'"),
+    mainExpiredLink: scalar(main, "SELECT COUNT(*) FROM mobile_connect_links WHERE link_hash = 'link-expired'"),
+  },
+);
+
+host.prepare("UPDATE host_d1_state SET closed = 1 WHERE id = 1").run();
+const fencedRetentionExit = await Effect.runPromiseExit(pruneExpiredAuthData(mainD1, time, null, mainD1, hostD1));
+host.prepare("UPDATE host_d1_state SET closed = 0 WHERE id = 1").run();
+check(
+  "retention order: when HOST_DB is fenced, pruneExpiredAuthData fails before deleting auth_sessions on main",
+  Exit.isFailure(fencedRetentionExit) &&
+    Number(scalar(main, "SELECT COUNT(*) FROM auth_sessions WHERE id = 'sess-expired'")) === 1 &&
+    Number(scalar(main, "SELECT COUNT(*) FROM mobile_connect_links WHERE link_hash = 'link-expired'")) === 1 &&
+    Number(scalar(host, "SELECT COUNT(*) FROM mobile_connect_links WHERE link_hash = 'link-expired'")) === 1,
+  {
+    failed: Exit.isFailure(fencedRetentionExit),
+    mainExpiredSession: scalar(main, "SELECT COUNT(*) FROM auth_sessions WHERE id = 'sess-expired'"),
+    mainExpiredLink: scalar(main, "SELECT COUNT(*) FROM mobile_connect_links WHERE link_hash = 'link-expired'"),
+    hostExpiredLink: scalar(host, "SELECT COUNT(*) FROM mobile_connect_links WHERE link_hash = 'link-expired'"),
+  },
+);
+
+const prunedSessionUsers: string[] = [];
+const retentionResult = await Effect.runPromise(
+  pruneExpiredAuthData(
+    mainD1,
+    time,
+    (userIds) => Effect.sync(() => prunedSessionUsers.push(...userIds)),
+    mainD1,
+    hostD1,
+  ),
+);
 check(
   "main fence: pruneExpiredAuthData succeeds with main fenced, cascades old main mobile_connect_links on auth_sessions delete, and prunes host tables on HOST_DB",
   retentionResult.sessions === 3 &&
     retentionResult.remoteSessions === 1 &&
     retentionResult.remoteInvites === 1 &&
     retentionResult.mobileConnectLinks === 1 &&
+    prunedSessionUsers.includes("owner") &&
     Number(
       scalar(main, "SELECT COUNT(*) FROM mobile_connect_links WHERE link_hash IN ('link-live', 'link-expired')"),
     ) === 0 &&
@@ -281,13 +318,13 @@ check(
     Number(scalar(host, "SELECT COUNT(*) FROM mobile_connect_links")) === 0,
   {
     retentionResult,
+    prunedSessionUsers,
     mainRemainingLinks: scalar(main, "SELECT COUNT(*) FROM mobile_connect_links"),
     hostRemainingLinks: scalar(host, "SELECT COUNT(*) FROM mobile_connect_links"),
     hostExpiredSessions: scalar(host, "SELECT COUNT(*) FROM remote_sessions WHERE session_id = 'rs-expired'"),
   },
 );
 
-// 6. Post-cutover writes on HOST_DB record reverse changes (including composite PK update and dedup)
 host.prepare("UPDATE remote_hosts SET name = 'After Cutover', updated_at = ? WHERE host_id = 'host-1'").run(time);
 host.prepare("UPDATE remote_hosts SET name = 'After Cutover 2', updated_at = ? WHERE host_id = 'host-1'").run(time + 1);
 host
@@ -318,7 +355,6 @@ check(
   reverseRows,
 );
 
-// 7. HOST_DB fence blocks writes when closed = 1 and bypass = 0, allows bypass = 1
 host.prepare("UPDATE host_d1_state SET closed = 1 WHERE id = 1").run();
 const hostFencedError = movedError(() =>
   host.prepare("UPDATE remote_hosts SET name = 'Blocked on host' WHERE host_id = 'host-1'").run(),
@@ -335,7 +371,6 @@ check(
   { hostFencedError, hostBypassError },
 );
 
-// 8. Full rollback via tickD1Split (write -> read) copies every post-cutover change back to main
 const rollback = await Effect.runPromise(
   tickD1Split(HOST_D1, { main: mainD1, split: hostD1, mode: "read", backfillRows: 100 }, time + 65_000),
 );

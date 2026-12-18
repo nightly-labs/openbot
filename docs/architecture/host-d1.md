@@ -59,8 +59,9 @@ triggers (`host_d1_reverse_changes` when `reverse = 1 AND bypass = 0`) on `openb
 `(SELECT closed = 0 FROM host_d1_capture WHERE id = 1)` so revoking an `auth_sessions` row after
 cutover does not hit the `remote_sessions` fence, and guards
 `host_d1_mobile_connect_links_fence_delete` with
-`EXISTS (SELECT 1 FROM auth_sessions WHERE id = OLD.desktop_session_id)` so `ON DELETE CASCADE`
-from hourly `auth_sessions` retention still cleans up old main rows while direct deletes stay
+`enabled = 1 OR EXISTS (SELECT 1 FROM auth_sessions WHERE id = OLD.desktop_session_id)` so
+cascaded deletes stay fenced during cutover (`enabled = 1`), while post-cutover `ON DELETE CASCADE`
+from hourly `auth_sessions` retention still cleans up old main rows and direct deletes stay
 fenced. `bun run test:host-d1-fence` verifies the fences, retention cascade, reverse triggers and a
 full `tickD1Split` cutover and rollback cycle.
 
