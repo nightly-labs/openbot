@@ -9,7 +9,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { MESSAGING_STATUS_LABELS } from "@openbot/i18n";
 import { Button, Field, Input, Item, ItemActions, ItemContent, ItemDescription, ItemTitle, Text } from "@openbot/ui";
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { useText } from "../../text";
 
 export interface MessagingStatusProps {
@@ -23,8 +23,19 @@ export function MessagingStatusRow(props: MessagingStatusProps & { connection: M
   const [draft, setDraft] = createSignal<MessagingStatusTexts | null>(null);
   const [saving, setSaving] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
+  const platform = createMemo(() => props.connection.platform);
+  const workspaceId = createMemo(() => props.connection.workspaceId);
+  const target = () => ({
+    server: props.statusServer,
+    platform: platform(),
+    workspaceId: workspaceId(),
+    statusMessages: props.statusMessages,
+  });
   let request = 0;
-  async function load(texts?: MessagingStatusTexts) {
+  async function load(
+    { platform, workspaceId, statusMessages }: ReturnType<typeof target>,
+    texts?: Partial<MessagingStatusTexts>,
+  ) {
     const current = ++request;
     setFailed(false);
     setSaving(!!texts);
@@ -32,15 +43,9 @@ export function MessagingStatusRow(props: MessagingStatusProps & { connection: M
       setDraft(null);
       setSettings(null);
     }
-    const { platform, workspaceId } = props.connection;
-    if (!props.statusMessages) return;
+    if (!statusMessages) return;
     try {
-      const saved = settings();
-      const result = await props.statusMessages({
-        platform,
-        workspaceId,
-        ...(texts && saved ? { texts: messagingStatusChanges(saved.texts, texts) } : {}),
-      });
+      const result = await statusMessages({ platform, workspaceId, ...(texts ? { texts } : {}) });
       if (current !== request) return;
       setSettings(result);
       setDraft(null);
@@ -50,14 +55,17 @@ export function MessagingStatusRow(props: MessagingStatusProps & { connection: M
       if (current === request) setSaving(false);
     }
   }
-  createEffect(
-    () => props.statusServer,
-    () => {
-      void load();
-    },
-  );
-  const keys = () =>
-    props.connection.platform === "whatsapp-agent" ? (["busy", "failed"] as const) : MESSAGING_STATUS_KEYS;
+  createEffect(target, (current) => {
+    void load(current);
+    return () => {
+      request++;
+    };
+  });
+  function save(texts: MessagingStatusTexts) {
+    const saved = settings();
+    if (saved) void load(target(), messagingStatusChanges(saved.texts, texts));
+  }
+  const keys = () => (platform() === "whatsapp-agent" ? (["busy", "failed"] as const) : MESSAGING_STATUS_KEYS);
   const disabled = () => props.busy || saving();
   const edit = () => setDraft(settings()?.texts ?? null);
   return (
@@ -76,7 +84,7 @@ export function MessagingStatusRow(props: MessagingStatusProps & { connection: M
               variant="outline"
               size="sm"
               disabled={disabled()}
-              onClick={() => (failed() ? void load() : edit())}
+              onClick={() => (failed() ? void load(target()) : edit())}
             >
               {failed() ? t("common.retry") : t("common.edit")}
             </Button>
@@ -117,7 +125,7 @@ export function MessagingStatusRow(props: MessagingStatusProps & { connection: M
               >
                 {t("common.cancel")}
               </Button>
-              <Button type="button" size="sm" disabled={disabled()} onClick={() => void load(values())}>
+              <Button type="button" size="sm" disabled={disabled()} onClick={() => save(values())}>
                 {t("common.save")}
               </Button>
             </div>
