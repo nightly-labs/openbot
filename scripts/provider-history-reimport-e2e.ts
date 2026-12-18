@@ -497,6 +497,28 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
       .run("codex-session", "codex-turn-3");
     const unfinished = await runImport("codex-session", "codex", [...editedHistory, turn("codex-turn-5", 5)]);
 
+    const progressSession = "import-progress-session";
+    const progressTurn = turn("import-progress-turn", 20);
+    database.ensureProviderHistoryImport({
+      sessionId: progressSession,
+      threadId,
+      provider: "pi",
+      externalSessionId: "import-progress-external",
+    });
+    database.stageProviderHistoryFragment({ sessionId: progressSession, fragment: progressTurn });
+    const page = { sessionId: progressSession, turnId: progressTurn.turnId, agentId, threadId, messages: [] };
+    const importedFlags = () => database.stagedProviderHistoryItems(page).map((item) => item.imported);
+    const totalChanges = () => count(database, "SELECT total_changes() AS count");
+    const partial = { ...page, throughItemIndex: 0, complete: false };
+    database.importProviderHistoryMessages(partial);
+    const flagsAfterPartial = importedFlags();
+    const beforeRetry = totalChanges();
+    database.importProviderHistoryMessages(partial);
+    const retryKeepsImportedFlagsWithoutUpdating = totalChanges() === beforeRetry;
+    const beforeFinalize = totalChanges();
+    database.importProviderHistoryMessages({ ...page, complete: true });
+    const finalizeChanges = totalChanges() - beforeFinalize;
+
     const report: Report = {
       schemaVersion: 1,
       generatedAt: new Date().toISOString(),
@@ -569,6 +591,9 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
           fillerResult.answers[0]?.text === FILLER_ANSWER &&
           fillerResult.answers[0]?.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE,
         unfinishedTurnImportsAgain: unfinished.turns === 1,
+        partialImportMarksOnlyItsPrefix: flagsAfterPartial[0] === true && flagsAfterPartial[1] === false,
+        partialImportRetryUpdatesNoItems: retryKeepsImportedFlagsWithoutUpdating,
+        finalizeUpdatesOnlyPendingItemAndTurn: finalizeChanges === 2 && importedFlags().every(Boolean),
         importedCodexTurnsKeepOnlyHashes: compactedAfterFirst === 6,
         compactedRowIsHashOfItem: hashMatchesItem,
         recordsOnlyTurnKeptFull: recordsOnlyKeptFull,
