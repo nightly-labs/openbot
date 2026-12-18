@@ -1161,7 +1161,7 @@ async function run() {
       assert.equal(messages.at(-1)?.id, notice?.id, "The line is not after the refused answer.");
       assert.equal(connection(messaging)?.state, "connected", "A refused answer changed the connection state.");
       const lateAnswer = "Your invoice is ready.";
-      const failureText = sourceText("status.messaging.failed");
+      const failureText = sourceText("status.messaging.answerNotPosted");
       const failuresBefore = posts(failureText);
       await runCauseEffect(messaging.setWhatsAppWorkingMessage(OWNER, false));
       try {

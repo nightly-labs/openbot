@@ -9,6 +9,9 @@ export const messages = {
   "status.messaging.failed": "OpenBot ไม่สามารถทำคำขอนี้ให้เสร็จได้ ดูรายละเอียดได้ที่โฮสต์ OpenBot",
   "status.messaging.stalled": "เอเจนต์ไม่มีความคืบหน้าเป็นเวลานาน OpenBot จึงยุติคำขอนี้ ส่งข้อความอีกครั้ง",
   "status.messaging.noAnswer": "OpenBot ทำงานเสร็จโดยไม่มีคำตอบที่เป็นข้อความ",
+  "status.messaging.answerNotPosted":
+    "เอเจนต์ทำงานเสร็จแล้ว แต่ OpenBot ยืนยันไม่ได้ว่าคำตอบถูกโพสต์ที่นี่ ถ้าไม่เห็นคำตอบ ให้ส่งข้อความอีกครั้ง",
+  "status.messaging.answerNotConfirmed": "OpenBot ยืนยันไม่ได้ว่าคำตอบนี้ถูกโพสต์แล้ว ผู้รับจึงอาจไม่ได้รับคำตอบ",
   "status.messaging.noAgent": "ยังไม่มีเอเจนต์ที่ตอบที่นี่ได้ เพิ่ม Slack Orchestrator ใน OpenBot",
   "status.messaging.delegated": "เพื่อนร่วมทีมกำลังดำเนินการ คำตอบจะมาที่นี่",
   "status.messaging.delegatedBehindOtherWork": "เพื่อนร่วมทีมจะเริ่มทำหลังจากทำงานปัจจุบันเสร็จ คำตอบจะมาที่นี่",

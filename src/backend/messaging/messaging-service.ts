@@ -2321,7 +2321,13 @@ export class MessagingService {
           const cause = failure instanceof MessagingOperationFailed ? failure.cause : null;
           const partlySent = cause instanceof WhatsAppAnswerPartlySent;
           if ((partlySent ? cause.cause : cause) instanceof WhatsAppRefusedError) {
-            if (final.answer || final.replacesAnswer) this.#noteUndelivered(key, final.answer && partlySent);
+            if (final.answer || final.replacesAnswer)
+              this.#noteUndelivered(
+                key,
+                final.answer && partlySent
+                  ? "status.messaging.whatsappPartlyDelivered"
+                  : "status.messaging.whatsappNotDelivered",
+              );
             return yield* this.#forgetPost(key, post);
           }
           const quiet = final.answer && this.#quietEnd(live.record.connectionId, post.target);
@@ -2330,11 +2336,13 @@ export class MessagingService {
           this.#finalFailures.set(key, failures);
           let current = post;
           if (final.answer) {
+            this.#warnAnswerNotPosted(live.record.platform, partlySent ? cause.cause : cause);
+            if (live.record.platform !== "whatsapp") this.#noteUndelivered(key, "status.messaging.answerNotConfirmed");
             current = {
               ...post,
               final: {
                 answer: false,
-                text: quiet ? "" : sourceText("status.messaging.failed"),
+                text: quiet ? "" : sourceText("status.messaging.answerNotPosted"),
                 reaction: null,
                 replacesAnswer: true,
               },
@@ -2350,14 +2358,17 @@ export class MessagingService {
     yield* this.#forgetPost(key, post);
   });
 
-  #noteUndelivered(key: string, partlySent: boolean): void {
+  #noteUndelivered(
+    key: string,
+    note:
+      | "status.messaging.answerNotConfirmed"
+      | "status.messaging.whatsappPartlyDelivered"
+      | "status.messaging.whatsappNotDelivered",
+  ): void {
     try {
-      this.#threads.noteUndelivered(
-        key.slice(0, key.indexOf(":")),
-        sourceText(partlySent ? "status.messaging.whatsappPartlyDelivered" : "status.messaging.whatsappNotDelivered"),
-      );
+      this.#threads.noteUndelivered(key.slice(0, key.indexOf(":")), sourceText(note));
     } catch (error) {
-      this.#warn(error, "Could not mark a WhatsApp answer as not delivered.");
+      this.#warn(error, "Could not mark an answer as not delivered.");
     }
   }
 
@@ -2699,6 +2710,17 @@ export class MessagingService {
     } catch (cause) {
       this.#warn(cause);
     }
+  }
+
+  #warnAnswerNotPosted(platform: MessagingPlatform, error: unknown): void {
+    const operation = isDynamicRecord(error) ? (error.op ?? error.method) : undefined;
+    const code = isDynamicRecord(error) && isString(error.code) ? error.code : undefined;
+    logger.warn("A completed answer was not posted to the chat app.", {
+      platform,
+      error: error instanceof Error ? error.name : "unknown",
+      ...(isString(operation) ? { operation } : {}),
+      ...(code ? { code } : {}),
+    });
   }
 
   #warn(error: unknown, message = "A messaging action failed."): void {

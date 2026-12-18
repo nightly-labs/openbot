@@ -11,6 +11,10 @@ export const messages = {
   "status.messaging.stalled":
     "에이전트가 오랫동안 진행되지 않아 OpenBot이 이 요청을 끝냈어요. 메시지를 다시 보내 주세요.",
   "status.messaging.noAnswer": "OpenBot이 텍스트 답변 없이 작업을 마쳤어요.",
+  "status.messaging.answerNotPosted":
+    "에이전트가 작업을 마쳤지만 OpenBot이 답변이 여기에 게시되었는지 확인하지 못했어요. 답변이 보이지 않으면 메시지를 다시 보내 주세요.",
+  "status.messaging.answerNotConfirmed":
+    "OpenBot이 이 답변이 게시되었는지 확인하지 못했어요. 상대방이 답변을 받지 못했을 수 있어요.",
   "status.messaging.noAgent":
     "아직 여기서 답변할 수 있는 에이전트가 없어요. OpenBot에서 Slack Orchestrator를 추가하세요.",
   "status.messaging.delegated": "팀원이 작업 중이에요. 답변은 여기에 올라와요.",
