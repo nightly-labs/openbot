@@ -717,8 +717,6 @@ export const messages = {
     "Muse kon dit verzoek niet voltooien. Muse gebruikt je opgeslagen Meta API-sleutel, niet je login. Vervang de sleutel, of verwijder hem in Instellingen om je login te gebruiken.\n{detail}",
   "error.provider.museProfileUnsupported":
     "Muse kan geen profiel maken zonder toegang tot externe tools. Gebruik een andere aanbieder om het profiel te maken en kies daarna Muse voor de agent.",
-  "error.provider.museAuthUnverified":
-    "De verificatie van Muse is niet bevestigd. Verbind op de hostcomputer, of stel een Meta-API-sleutel in.",
   "error.provider.museSignIn": "Log in bij Muse op de hostcomputer om door te gaan.",
   "error.provider.inceptionSignIn": "Voeg een Inception-API-sleutel toe om door te gaan.",
   "error.provider.deepseekSignIn": "Voeg een DeepSeek-API-sleutel toe om door te gaan.",

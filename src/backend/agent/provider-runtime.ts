@@ -747,14 +747,9 @@ export class ProviderRuntime implements ProviderPort {
         const source = resolved?.source ?? this.#cliSources.get(row.id)?.source;
         const passedOver = this.#passedOverClis.get(row.id);
         const lastError = this.#lastErrors.get(row.id);
-        const unverified =
-          row.id === "muse" && row.state === "available" && this.#accounts.get(row.id)?.type === "muse-unverified";
         const modelSource = this.#modelCatalog.source(row.id);
         const withSource = {
           ...row,
-          ...(unverified
-            ? { state: "sign-in-required" as const, message: sourceText("error.provider.museAuthUnverified") }
-            : {}),
           ...(source ? { cliSource: source } : {}),
           ...(source === "system" && resolved?.incomplete ? { cliIncomplete: true } : {}),
           ...(passedOver && source && passedOver.source !== source ? { otherCliVersion: passedOver.version } : {}),
@@ -2333,7 +2328,6 @@ export class ProviderRuntime implements ProviderPort {
     if (this.#off.has(provider)) return false;
     const row = this.#status.providers?.find((status) => status.id === provider);
     if (row?.state !== "available") return false;
-    if (provider === "muse" && this.#accounts.get(provider)?.type === "muse-unverified") return false;
     const connected = provider === "acp" ? undefined : this.#providerAccounts?.connected(provider, accountId);
     return connected ?? accountId === DEFAULT_PROVIDER_ACCOUNT_ID;
   }
@@ -4505,7 +4499,10 @@ export class ProviderRuntime implements ProviderPort {
       if (notification.method === "mcpServer/startupStatus/updated") {
         this.#reportMcpStartupStatus(client, notification.params);
       }
-      if (notification.method === "error") this.#reportTurnSignedOut(client, notification.params);
+      if (notification.method === "error") {
+        this.#reportTurnSignedOut(client, notification.params);
+        this.#recheckUnverifiedAccount(client);
+      }
       if (notification.method === CUSTOM_AGENT_MODELS_LISTED) this.#relistLateModels(client);
     });
     client.once("exit", (error) => this.#handleExit(client, error));
@@ -4517,6 +4514,17 @@ export class ProviderRuntime implements ProviderPort {
     const accountId = [...this.#confined.values()].find((confined) => confined.client === client)?.accountId;
     const account = accountId ? this.#providerAccounts?.account(client.provider, accountId) : null;
     if (account) this.#providerAccounts?.foundSignedOut(account);
+  }
+
+  #recheckUnverifiedAccount(client: AgentClient): void {
+    const { provider } = client;
+    if (this.#clients.get(provider) !== client || this.#accounts.get(provider)?.type !== "muse-unverified") return;
+    Effect.runFork(
+      this.#runProviderConnectionCommand(provider, () => this.#refreshAccount(provider, client)).pipe(
+        Effect.ignore,
+        Effect.forkIn(this.#scope),
+      ),
+    );
   }
 
   #reportConfigWarning(client: AgentClient, params: unknown): void {

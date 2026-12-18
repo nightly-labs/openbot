@@ -730,8 +730,6 @@ export const messages = {
     "Muse non ha potuto completare questa richiesta. Muse usa la chiave API Meta salvata, non il tuo accesso. Sostituisci la chiave, o rimuovila nelle Impostazioni per usare il tuo accesso.\n{detail}",
   "error.provider.museProfileUnsupported":
     "Muse non può generare un profilo senza accesso a strumenti esterni. Usa un altro provider per generare il profilo, poi seleziona Muse per l'agente.",
-  "error.provider.museAuthUnverified":
-    "L’autenticazione di Muse non è verificata. Connettiti sul computer host oppure imposta una chiave API di Meta.",
   "error.provider.museSignIn": "Accedi a Muse sul computer host per continuare.",
   "error.provider.inceptionSignIn": "Per continuare, aggiungi una chiave API di Inception.",
   "error.provider.deepseekSignIn": "Aggiungi una chiave API di DeepSeek per continuare.",
