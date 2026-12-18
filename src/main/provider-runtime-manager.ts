@@ -1669,7 +1669,7 @@ export function runtimeTarget(platform: NodeJS.Platform, architecture: string): 
   if (platform === "darwin" && architecture === "x64") return "darwin-x64";
   if (platform === "linux" && architecture === "x64") return "linux-x64";
   if (platform === "linux" && architecture === "arm64") return "linux-arm64";
-  if (platform === "win32" && architecture === "x64") return "win32-x64";
+  if (platform === "win32" && (architecture === "x64" || architecture === "arm64")) return "win32-x64";
   return null;
 }
 
