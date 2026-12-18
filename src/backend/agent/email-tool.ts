@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, realpath, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { createWebAppEmailUrl, emailLinkFromParts } from "@openbot/contracts/email-links";
 import {
@@ -1169,7 +1169,7 @@ function saveFiles(
           skipped.push(file.name);
           continue;
         }
-        const path = yield* writeWorkspaceFile(workspacePath, loaded.success);
+        const path = yield* writeWorkspaceFile(workspacePath, EMAIL_FILES_FOLDER, loaded.success);
         if (path === null) {
           skipped.push(file.name);
           continue;
@@ -1182,10 +1182,17 @@ function saveFiles(
   });
 }
 
-function writeWorkspaceFile(workspacePath: () => string, file: AgentEmailFile) {
+export function writeWorkspaceFile(
+  workspacePath: () => string,
+  folderName: string,
+  file: Pick<AgentEmailFile, "name" | "bytes">,
+) {
   return Effect.tryPromise(async () => {
-    const folder = join(workspacePath(), EMAIL_FILES_FOLDER);
+    const workspace = workspacePath();
+    const folder = join(workspace, folderName);
     await mkdir(folder, { recursive: true, mode: 0o700 });
+    const [realWorkspace, realFolder] = await Promise.all([realpath(workspace), realpath(folder)]);
+    if (realFolder !== join(realWorkspace, folderName)) return null;
     const name = safeFileName(file.name);
     const extension = extname(name);
     const stem = name.slice(0, name.length - extension.length);
