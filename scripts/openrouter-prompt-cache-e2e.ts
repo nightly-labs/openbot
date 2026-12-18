@@ -39,7 +39,13 @@ for (const entry of cases) {
   const ctx = entry.omitCtx
     ? undefined
     : {
-        model: entry.provider ? { provider: entry.provider } : undefined,
+        model: entry.provider
+          ? {
+              provider: entry.provider,
+              id: entry.modelId ?? entry.payload.model,
+              ...(entry.cost ? { cost: entry.cost } : {}),
+            }
+          : undefined,
         sessionManager: entry.throwSessionId
           ? {
               getSessionId: () => {
@@ -102,9 +108,19 @@ interface RequestPayload {
   readonly messages?: readonly ChatMessage[];
 }
 
+interface ModelCostFixture {
+  readonly input: number;
+  readonly output: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number;
+  readonly tiers?: readonly { readonly inputTokensAbove: number; readonly cacheWrite: number }[];
+}
+
 interface HookCase {
   readonly name: string;
   readonly provider?: string;
+  readonly modelId?: string;
+  readonly cost?: ModelCostFixture;
   readonly sessionId?: string;
   readonly cacheRetention?: "short" | "long" | "none";
   readonly omitCtx?: true;
@@ -181,8 +197,8 @@ const CUSTOM_ENDPOINTS: readonly CustomProviderConfig[] = [
       { id: "anthropic/claude-opus-4.6:batch", name: "Claude Opus 4.6 Batch" },
       { id: "openai/gpt-5.4", name: "GPT-5.4" },
       { id: "~openai/gpt-5-latest", name: "GPT-5 Latest" },
-      { id: "qwen/qwen3-coder-plus", name: "Qwen 3 Coder Plus" },
-      { id: "google/gemini-2.5-pro", name: "Gemini 2.5 Pro" },
+      { id: "qwen/qwen4-max", name: "Qwen4 Max" },
+      { id: "google/gemini-4-neon", name: "Gemini 4 Neon" },
     ],
   },
   {
@@ -241,6 +257,16 @@ const NON_OPENROUTER_COMPAT: RegisteredCompat = {
   supportsLongCacheRetention: false,
 };
 
+const EXPLICIT_WRITE_COST: ModelCostFixture = { input: 1.425, output: 4.275, cacheRead: 0.07125, cacheWrite: 1.78125 };
+const IMPLICIT_ONLY_COST: ModelCostFixture = { input: 0.26, output: 1.56, cacheRead: 0.026, cacheWrite: 0 };
+const TIERED_WRITE_COST: ModelCostFixture = {
+  input: 0.5,
+  output: 1.5,
+  cacheRead: 0.05,
+  cacheWrite: 0,
+  tiers: [{ inputTokensAbove: 256_000, cacheWrite: 0.625 }],
+};
+
 const BASE_MESSAGES: readonly ChatMessage[] = [
   { role: "system", content: "System instructions." },
   { role: "user", content: "First question." },
@@ -254,27 +280,31 @@ const CLAMPED_UNICODE_SESSION = "𐐀".repeat(64);
 
 const CUSTOM_HOOK_CASES: readonly HookCase[] = [
   {
-    name: "customQwenLongRetentionKeeps5m",
+    name: "customExplicitWriteLongRetentionKeeps5m",
     provider: "us-openrouter",
+    cost: EXPLICIT_WRITE_COST,
     sessionId: "sess-1",
     cacheRetention: "long",
-    payload: { model: "qwen/qwen3-coder-plus:nitro", messages: BASE_MESSAGES },
+    payload: { model: "qwen/qwen4-max:nitro", messages: BASE_MESSAGES },
   },
   {
     name: "customOpenAiPromptCacheKey",
     provider: "custom-openrouter",
+    cost: EXPLICIT_WRITE_COST,
     sessionId: LONG_UNICODE_SESSION,
-    payload: { model: "openai/gpt-5.4", messages: BASE_MESSAGES },
+    payload: { model: "openai/gpt-5.6-sol", messages: BASE_MESSAGES },
   },
   {
     name: "customLocalUntouched",
     provider: "local-proxy",
+    cost: EXPLICIT_WRITE_COST,
     sessionId: "sess-local",
-    payload: { model: "qwen/qwen3-coder-plus", messages: BASE_MESSAGES },
+    payload: { model: "qwen/qwen4-max", messages: BASE_MESSAGES },
   },
   {
     name: "customAnthropicExistingMarkerUntouched",
     provider: "custom-openrouter",
+    cost: EXPLICIT_WRITE_COST,
     sessionId: "sess-2",
     payload: {
       model: "anthropic/claude-sonnet-4.6",
@@ -288,24 +318,27 @@ const CUSTOM_HOOK_CASES: readonly HookCase[] = [
 
 const BUILTIN_HOOK_CASES: readonly HookCase[] = [
   {
-    name: "qwenMarksSystemAndLastUser",
+    name: "qwen4MaxMarksSystemAndLastUser",
     provider: "openrouter",
+    cost: EXPLICIT_WRITE_COST,
     sessionId: "sess-qwen",
     cacheRetention: "long",
-    payload: { model: "qwen/qwen3-coder-plus", max_tokens: 200_000, messages: BASE_MESSAGES },
+    payload: { model: "qwen/qwen4-max", max_tokens: 200_000, messages: BASE_MESSAGES },
   },
   {
-    name: "deepseekV32MarksBlocks",
+    name: "futureExplicitModelUsesLiveMetadata",
     provider: "openrouter",
-    sessionId: "sess-ds",
-    payload: { model: "deepseek/deepseek-v3.2:floor", messages: BASE_MESSAGES },
+    cost: TIERED_WRITE_COST,
+    sessionId: "sess-future",
+    payload: { model: "future-vendor/model-x:floor", messages: BASE_MESSAGES },
   },
   {
-    name: "qwenImageOnlyTailFallsBackToPriorUser",
+    name: "explicitWriteImageOnlyTailFallsBackToPriorUser",
     provider: "openrouter",
+    cost: EXPLICIT_WRITE_COST,
     sessionId: "sess-img",
     payload: {
-      model: "qwen/qwen3-max",
+      model: "qwen/qwen3.8-flash",
       messages: [
         { role: "developer", content: "Dev instructions." },
         { role: "user", content: [{ type: "text", text: "Earlier prompt." }] },
@@ -314,44 +347,73 @@ const BUILTIN_HOOK_CASES: readonly HookCase[] = [
     },
   },
   {
-    name: "qwenSnapshotUntouched",
+    name: "implicitCachingModelUntouched",
     provider: "openrouter",
-    sessionId: "sess-snap",
+    cost: IMPLICIT_ONLY_COST,
+    sessionId: "sess-implicit",
     payload: { model: "qwen/qwen3.5-plus-02-15", messages: BASE_MESSAGES },
+  },
+  {
+    name: "googleExplicitWriteSkippedForImplicitCaching",
+    provider: "openrouter",
+    cost: EXPLICIT_WRITE_COST,
+    sessionId: "sess-gemini",
+    payload: { model: "google/gemini-4-neon", messages: BASE_MESSAGES },
+  },
+  {
+    name: "googleAliasSkippedForImplicitCaching",
+    provider: "openrouter",
+    cost: EXPLICIT_WRITE_COST,
+    sessionId: "sess-gemini-alias",
+    payload: { model: "~google/gemini-flash-latest", messages: BASE_MESSAGES },
+  },
+  {
+    name: "mismatchedActiveModelSkipped",
+    provider: "openrouter",
+    modelId: "qwen/qwen4-max",
+    cost: EXPLICIT_WRITE_COST,
+    sessionId: "sess-mismatch",
+    payload: { model: "deepseek/deepseek-v3.2", messages: BASE_MESSAGES },
   },
   {
     name: "batchUntouched",
     provider: "openrouter",
+    cost: EXPLICIT_WRITE_COST,
     sessionId: "sess-batch",
-    payload: { model: "qwen/qwen3-coder-plus:batch", messages: BASE_MESSAGES },
+    payload: { model: "qwen/qwen4-max:batch", messages: BASE_MESSAGES },
   },
   {
-    name: "openAiSetsClampedKey",
+    name: "openAiWithWriteCostSetsKeyOnly",
     provider: "openrouter",
+    cost: EXPLICIT_WRITE_COST,
     sessionId: LONG_UNICODE_SESSION,
-    payload: { model: "openai/gpt-5.4", messages: BASE_MESSAGES },
+    payload: { model: "openai/gpt-5.6-sol", messages: BASE_MESSAGES },
   },
   {
     name: "openAiPreservesExistingKey",
     provider: "openrouter",
+    cost: IMPLICIT_ONLY_COST,
     sessionId: "sess-new",
     payload: { model: "openai/gpt-5.4", prompt_cache_key: "existing-key", messages: BASE_MESSAGES },
   },
   {
     name: "openAiImageGenerationUntouched",
     provider: "openrouter",
+    cost: IMPLICIT_ONLY_COST,
     sessionId: "sess-image",
     payload: { model: "openai/gpt-image-1", prompt: "Draw a lighthouse." },
   },
   {
     name: "anthropicAliasFallback5m",
     provider: "openrouter",
+    cost: EXPLICIT_WRITE_COST,
     sessionId: "sess-ant-5m",
     payload: { model: "~anthropic/claude-sonnet-latest", messages: BASE_MESSAGES },
   },
   {
     name: "anthropicAliasFallback1h",
     provider: "openrouter",
+    cost: EXPLICIT_WRITE_COST,
     sessionId: "sess-ant-1h",
     cacheRetention: "long",
     payload: { model: "~anthropic/claude-sonnet-latest", messages: BASE_MESSAGES },
@@ -359,6 +421,7 @@ const BUILTIN_HOOK_CASES: readonly HookCase[] = [
   {
     name: "anthropicExistingSystemBlockUntouched",
     provider: "openrouter",
+    cost: EXPLICIT_WRITE_COST,
     sessionId: "sess-ant-sys",
     payload: {
       model: "anthropic/claude-sonnet-4.6",
@@ -369,6 +432,7 @@ const BUILTIN_HOOK_CASES: readonly HookCase[] = [
   {
     name: "anthropicExistingToolBlockUntouched",
     provider: "openrouter",
+    cost: EXPLICIT_WRITE_COST,
     sessionId: "sess-ant-tool",
     payload: {
       model: "anthropic/claude-sonnet-4.6",
@@ -379,26 +443,29 @@ const BUILTIN_HOOK_CASES: readonly HookCase[] = [
   {
     name: "cacheRetentionNoneDisablesPatch",
     provider: "openrouter",
+    cost: EXPLICIT_WRITE_COST,
     sessionId: "sess-none",
     cacheRetention: "none",
-    payload: { model: "qwen/qwen3-coder-plus", messages: BASE_MESSAGES },
+    payload: { model: "qwen/qwen4-max", messages: BASE_MESSAGES },
   },
   {
     name: "foreignProviderIgnored",
     provider: "local-proxy",
+    cost: EXPLICIT_WRITE_COST,
     sessionId: "sess-foreign",
-    payload: { model: "qwen/qwen3-coder-plus", max_tokens: 200_000, messages: BASE_MESSAGES },
+    payload: { model: "qwen/qwen4-max", max_tokens: 200_000, messages: BASE_MESSAGES },
   },
   {
     name: "throwingSessionIdDoesNotFailHook",
     provider: "openrouter",
+    cost: IMPLICIT_ONLY_COST,
     throwSessionId: true,
     payload: { model: "openai/gpt-5.4", max_tokens: 200_000, messages: BASE_MESSAGES },
   },
   {
-    name: "omittedCtxStillCapsAndMarks",
+    name: "omittedCtxStillCapsAndMarksAnthropic",
     omitCtx: true,
-    payload: { model: "qwen/qwen3-coder-flash", max_tokens: 200_000, messages: BASE_MESSAGES },
+    payload: { model: "~anthropic/claude-sonnet-latest", max_tokens: 200_000, messages: BASE_MESSAGES },
   },
 ];
 
@@ -425,8 +492,8 @@ try {
       { id: "anthropic/claude-opus-4.6:batch", compat: null },
       { id: "openai/gpt-5.4", compat: { promptCacheKeyMode: "enabled" } },
       { id: "~openai/gpt-5-latest", compat: { promptCacheKeyMode: "enabled" } },
-      { id: "qwen/qwen3-coder-plus", compat: null },
-      { id: "google/gemini-2.5-pro", compat: null },
+      { id: "qwen/qwen4-max", compat: null },
+      { id: "google/gemini-4-neon", compat: null },
     ]);
     assert.deepEqual(byId.get("us-openrouter")?.models, [
       { id: "anthropic/claude-sonnet-4.6", compat: { cacheControlFormat: "anthropic" } },
@@ -445,7 +512,7 @@ try {
       { id: "anthropic/claude-sonnet-4.6", compat: NON_OPENROUTER_COMPAT },
     ]);
 
-    const qwenCustom = custom.hookResults.customQwenLongRetentionKeeps5m;
+    const qwenCustom = custom.hookResults.customExplicitWriteLongRetentionKeeps5m;
     assert.deepEqual(qwenCustom?.messages?.[0], {
       role: "system",
       content: [{ type: "text", text: "System instructions.", cache_control: { type: "ephemeral" } }],
@@ -457,6 +524,8 @@ try {
       content: [{ type: "text", text: "Follow-up question.", cache_control: { type: "ephemeral" } }],
     });
     assert.equal(custom.hookResults.customOpenAiPromptCacheKey?.prompt_cache_key, CLAMPED_UNICODE_SESSION);
+    assert.equal(custom.hookResults.customOpenAiPromptCacheKey?.cache_control, undefined);
+    assert.deepEqual(custom.hookResults.customOpenAiPromptCacheKey?.messages, BASE_MESSAGES);
     assert.equal(custom.hookResults.customLocalUntouched, null);
     assert.equal(custom.hookResults.customAnthropicExistingMarkerUntouched, null);
   } finally {
@@ -484,7 +553,7 @@ try {
     const builtIn = await runChild(runner, keyExtension.path, BUILTIN_HOOK_CASES);
     report.builtIn = builtIn;
 
-    const qwenBuiltIn = builtIn.hookResults.qwenMarksSystemAndLastUser;
+    const qwenBuiltIn = builtIn.hookResults.qwen4MaxMarksSystemAndLastUser;
     assert.equal(qwenBuiltIn?.max_tokens, 128_000);
     assert.equal(qwenBuiltIn?.service_tier, "fast");
     assert.deepEqual(qwenBuiltIn?.messages?.[0], {
@@ -496,18 +565,24 @@ try {
       content: [{ type: "text", text: "Follow-up question.", cache_control: { type: "ephemeral" } }],
     });
 
-    assert.deepEqual(builtIn.hookResults.deepseekV32MarksBlocks?.messages?.[4], {
+    assert.deepEqual(builtIn.hookResults.futureExplicitModelUsesLiveMetadata?.messages?.[4], {
       role: "user",
       content: [{ type: "text", text: "Follow-up question.", cache_control: { type: "ephemeral" } }],
     });
-    assert.deepEqual(builtIn.hookResults.qwenImageOnlyTailFallsBackToPriorUser?.messages?.[1], {
+    assert.deepEqual(builtIn.hookResults.explicitWriteImageOnlyTailFallsBackToPriorUser?.messages?.[1], {
       role: "user",
       content: [{ type: "text", text: "Earlier prompt.", cache_control: { type: "ephemeral" } }],
     });
-    assert.deepEqual(builtIn.hookResults.qwenSnapshotUntouched?.messages, BASE_MESSAGES);
-    assert.equal(builtIn.hookResults.qwenSnapshotUntouched?.cache_control, undefined);
+    assert.deepEqual(builtIn.hookResults.implicitCachingModelUntouched?.messages, BASE_MESSAGES);
+    assert.equal(builtIn.hookResults.implicitCachingModelUntouched?.cache_control, undefined);
+    assert.deepEqual(builtIn.hookResults.googleExplicitWriteSkippedForImplicitCaching?.messages, BASE_MESSAGES);
+    assert.equal(builtIn.hookResults.googleExplicitWriteSkippedForImplicitCaching?.cache_control, undefined);
+    assert.deepEqual(builtIn.hookResults.googleAliasSkippedForImplicitCaching?.messages, BASE_MESSAGES);
+    assert.deepEqual(builtIn.hookResults.mismatchedActiveModelSkipped?.messages, BASE_MESSAGES);
     assert.equal(builtIn.hookResults.batchUntouched?.cache_control, undefined);
-    assert.equal(builtIn.hookResults.openAiSetsClampedKey?.prompt_cache_key, CLAMPED_UNICODE_SESSION);
+    assert.equal(builtIn.hookResults.openAiWithWriteCostSetsKeyOnly?.prompt_cache_key, CLAMPED_UNICODE_SESSION);
+    assert.equal(builtIn.hookResults.openAiWithWriteCostSetsKeyOnly?.cache_control, undefined);
+    assert.deepEqual(builtIn.hookResults.openAiWithWriteCostSetsKeyOnly?.messages, BASE_MESSAGES);
     assert.equal(builtIn.hookResults.openAiPreservesExistingKey?.prompt_cache_key, "existing-key");
     assert.equal(builtIn.hookResults.openAiImageGenerationUntouched?.prompt_cache_key, undefined);
     assert.deepEqual(builtIn.hookResults.anthropicAliasFallback5m?.cache_control, { type: "ephemeral" });
@@ -519,11 +594,8 @@ try {
     assert.equal(builtIn.hookResults.foreignProviderIgnored, null);
     assert.equal(builtIn.hookResults.throwingSessionIdDoesNotFailHook?.max_tokens, 128_000);
     assert.equal(builtIn.hookResults.throwingSessionIdDoesNotFailHook?.prompt_cache_key, undefined);
-    assert.equal(builtIn.hookResults.omittedCtxStillCapsAndMarks?.max_tokens, 128_000);
-    assert.deepEqual(builtIn.hookResults.omittedCtxStillCapsAndMarks?.messages?.[0], {
-      role: "system",
-      content: [{ type: "text", text: "System instructions.", cache_control: { type: "ephemeral" } }],
-    });
+    assert.equal(builtIn.hookResults.omittedCtxStillCapsAndMarksAnthropic?.max_tokens, 128_000);
+    assert.deepEqual(builtIn.hookResults.omittedCtxStillCapsAndMarksAnthropic?.cache_control, { type: "ephemeral" });
   } finally {
     await keyExtension.close().pipe(runCauseEffect);
   }

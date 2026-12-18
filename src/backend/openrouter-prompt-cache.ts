@@ -1,14 +1,6 @@
 export const OPENROUTER_ANTHROPIC_MODEL = /^~?anthropic\//u;
 export const OPENROUTER_OPENAI_MODEL = /^~?openai\//u;
-
-export const OPENROUTER_ALIBABA_EXPLICIT_CACHE_MODELS = [
-  "deepseek/deepseek-v3.2",
-  "qwen/qwen3-max",
-  "qwen/qwen-plus",
-  "qwen/qwen3.6-plus",
-  "qwen/qwen3-coder-plus",
-  "qwen/qwen3-coder-flash",
-] as const;
+export const OPENROUTER_GOOGLE_MODEL = /^~?google\//u;
 
 const OPENROUTER_HOST = "openrouter.ai";
 const OPENROUTER_HOST_SUFFIX = ".openrouter.ai";
@@ -25,9 +17,9 @@ export function openRouterBaseModel(modelId: string): string {
 }
 
 export const OPENROUTER_PROMPT_CACHE_EXTENSION_HELPERS = `
-const OPENROUTER_ALIBABA_EXPLICIT_CACHE_MODELS = new Set(${JSON.stringify(OPENROUTER_ALIBABA_EXPLICIT_CACHE_MODELS)});
 const OPENROUTER_ANTHROPIC_MODEL = /^~?anthropic\\//u;
 const OPENROUTER_OPENAI_MODEL = /^~?openai\\//u;
+const OPENROUTER_GOOGLE_MODEL = /^~?google\\//u;
 const OPENAI_PROMPT_CACHE_KEY_MAX_LENGTH = 64;
 
 function openRouterBaseModel(model) {
@@ -50,6 +42,18 @@ function clampPromptCacheKey(sessionId) {
   return chars.length <= OPENAI_PROMPT_CACHE_KEY_MAX_LENGTH
     ? sessionId
     : chars.slice(0, OPENAI_PROMPT_CACHE_KEY_MAX_LENGTH).join("");
+}
+
+function hasExplicitCacheWriteCost(model, payloadBaseModel) {
+  if (!model || typeof model !== "object" || typeof model.id !== "string") return false;
+  if (openRouterBaseModel(model.id) !== payloadBaseModel) return false;
+  const cost = model.cost;
+  if (!cost || typeof cost !== "object") return false;
+  if (typeof cost.cacheWrite === "number" && Number.isFinite(cost.cacheWrite) && cost.cacheWrite > 0) return true;
+  return (
+    Array.isArray(cost.tiers) &&
+    cost.tiers.some((tier) => typeof tier?.cacheWrite === "number" && Number.isFinite(tier.cacheWrite) && tier.cacheWrite > 0)
+  );
 }
 
 function hasCacheControlInParts(content) {
@@ -133,17 +137,21 @@ function openRouterPromptCachePatch(payload, ctx) {
     }
   }
   if (hasCacheControl(payload)) return changed ? patch : undefined;
-  if (OPENROUTER_ALIBABA_EXPLICIT_CACHE_MODELS.has(baseModel)) {
+  if (OPENROUTER_ANTHROPIC_MODEL.test(baseModel)) {
+    patch.cache_control = process.env.PI_CACHE_RETENTION === "long" ? { type: "ephemeral", ttl: "1h" } : { type: "ephemeral" };
+    changed = true;
+    return patch;
+  }
+  if (
+    !OPENROUTER_OPENAI_MODEL.test(baseModel) &&
+    !OPENROUTER_GOOGLE_MODEL.test(baseModel) &&
+    hasExplicitCacheWriteCost(ctx?.model, baseModel)
+  ) {
     const messages = applyMessageCacheControl(payload.messages, { type: "ephemeral" });
     if (messages) {
       patch.messages = messages;
       changed = true;
     }
-    return changed ? patch : undefined;
-  }
-  if (OPENROUTER_ANTHROPIC_MODEL.test(baseModel)) {
-    patch.cache_control = process.env.PI_CACHE_RETENTION === "long" ? { type: "ephemeral", ttl: "1h" } : { type: "ephemeral" };
-    changed = true;
   }
   return changed ? patch : undefined;
 }
