@@ -18,6 +18,7 @@ import {
   type ExtensionSignInSnooze,
   extensionSignInRequestPath,
 } from "@openbot/contracts/extension-sign-in";
+import type { FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import type { HostKeyHandover } from "@openbot/contracts/host-key-handover";
 import { parseHostedServerClaim } from "@openbot/contracts/hosted-servers";
 import type {
@@ -395,7 +396,8 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
         resolved.email === state.user.email &&
         resolved.avatarUrl === state.user.avatarUrl &&
         resolved.analyticsEnabled === state.user.analyticsEnabled &&
-        resolved.chatColor === state.user.chatColor
+        resolved.chatColor === state.user.chatColor &&
+        resolved.followUpPreferences?.revision === state.user.followUpPreferences?.revision
       )
         return this.getState();
       return this.#setState({ status: "signed_in", user: resolved });
@@ -642,6 +644,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
                   connectedAt: z.number().finite(),
                   lastActiveAt: z.number().finite(),
                   hostedServer: z.boolean().exactOptional(),
+                  revocable: z.boolean().exactOptional(),
                 }),
               ),
             })
@@ -984,16 +987,22 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
     function* (
       this: CentralAuthManager,
       hostId: string,
-      githubToken: string,
+      githubTokens: readonly string[],
       repositories: readonly string[],
     ): Effect.fn.Return<GitHubRouteTicket, CentralAuthOperationError, CentralAuthTransport> {
       const machineToken = yield* this.#hostMachineToken(hostId);
+      const [githubToken, ...otherTokens] = githubTokens;
       return yield* this.#requestEffect(
         `/v2/remote/hosts/${encodeURIComponent(hostId)}/github-route`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ machineToken, githubToken, repositories }),
+          body: JSON.stringify({
+            machineToken,
+            githubToken,
+            repositories,
+            ...(otherTokens.length ? { githubTokens: otherTokens } : {}),
+          }),
         },
         decodeGitHubRouteTicket,
       );
@@ -2736,6 +2745,55 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
       return this.#setState({
         status: "signed_in",
         user: { ...this.#state.user, analyticsEnabled: user.analyticsEnabled ?? null },
+      });
+    },
+    (operation) => this.#owned(operation),
+  ).bind(this);
+
+  readonly updateFollowUpPreferences = Effect.fn("CentralAuth.updateFollowUpPreferences")(
+    function* (
+      this: CentralAuthManager,
+      preferences: FollowUpPreferences,
+    ): Effect.fn.Return<CentralAuthState, CentralAuthOperationError, CentralAuthTransport> {
+      const sessionToken = this.#sessionToken;
+      if (!sessionToken || this.#state.status !== "signed_in")
+        return yield* new CentralAuthOperationError({
+          cause: new AuthApiError(401, "unauthorized", sourceText("error.auth.signInRequired")),
+        });
+      const user = yield* this.#authorizedRequestEffect(
+        "/v1/me/follow-ups",
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ preferences }),
+        },
+        decodeCentralAuthUser,
+      ).pipe(
+        Effect.catch((error) => {
+          if (!(error.cause instanceof AuthApiError) || error.cause.status !== 409) return Effect.fail(error);
+          return this.refreshProfile().pipe(
+            Effect.andThen(
+              Effect.fail(
+                new CentralAuthOperationError({
+                  cause: new AuthApiError(409, "follow_ups_stale", sourceText("error.agent.followUpsStale")),
+                }),
+              ),
+            ),
+          );
+        }),
+      );
+      if (
+        this.#sessionToken !== sessionToken ||
+        this.#state.status !== "signed_in" ||
+        user.id !== this.#state.user.id ||
+        !user.followUpPreferences
+      )
+        return yield* new CentralAuthOperationError({ cause: new Error(sourceText("error.agent.followUpsChange")) });
+      if ((this.#state.user.followUpPreferences?.revision ?? 0) > user.followUpPreferences.revision)
+        return this.getState();
+      return this.#setState({
+        status: "signed_in",
+        user: { ...this.#state.user, followUpPreferences: user.followUpPreferences },
       });
     },
     (operation) => this.#owned(operation),

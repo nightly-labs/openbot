@@ -25,6 +25,7 @@ export const messages = {
   "prompt.approval.agentWorkspace": "Arbeitsbereich des Agenten",
   "prompt.approval.allow": "Erlauben",
   "prompt.approval.alwaysAllow": "Immer erlauben",
+  "prompt.approval.allowForRequest": "Für diese Anfrage",
   "prompt.approval.deny": "Ablehnen",
   "prompt.approval.cut":
     "Diese Karte zeigt nur den Anfang der Anfrage und bietet daher nur Ablehnen an. Wenn Erlauben nicht bald erscheint, aktualisiere OpenBot auf dem Server.",

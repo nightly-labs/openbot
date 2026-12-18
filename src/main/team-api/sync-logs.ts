@@ -45,7 +45,10 @@ import type { SyncEntries, SyncHostCollection, SyncHostLog, SyncLogDiff, SyncLog
 type TeamSyncChannels = Pick<ChannelService, "store" | "taskWaits" | "startingTaskIds">;
 
 export interface TeamSyncLogSources {
-  agents(): Pick<TeamApiAgents, "listAgents" | "listQueue" | "readConversationPageFor" | "readConversationMetadataFor">;
+  agents(): Pick<
+    TeamApiAgents,
+    "listAgents" | "queuedDeliveryPositions" | "readConversationPageFor" | "readConversationMetadataFor"
+  >;
   channels(): TeamSyncChannels | undefined;
   database(): Pick<OpenBotDatabase, "connection"> | undefined;
   response(viewer: TeamSyncViewer, method: string, path: string, value: TeamSyncLogBody): unknown;
@@ -313,10 +316,7 @@ function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncView
 }
 
 function queuedPositions(sources: TeamSyncLogSources, agentId: string): ReadonlyMap<string, number> {
-  const positions = new Map<string, number>();
-  for (const delivery of sources.agents().listQueue(agentId).deliveries)
-    if (delivery.status === "queued" && delivery.position !== null) positions.set(delivery.id, delivery.position);
-  return positions;
+  return sources.agents().queuedDeliveryPositions(agentId);
 }
 
 function queueMark(positions: ReadonlyMap<string, number>): string {

@@ -17,6 +17,7 @@ import { AGENT_IMPORT_CODECS } from "./agent-import-v1";
 import { AGENT_IMPORT_V2_CODECS } from "./agent-import-v2";
 import { AGENT_INSTALL_CODECS } from "./agent-install-v1";
 import { AGENT_INSTRUCTIONS_CODECS } from "./agent-instructions-v1";
+import { AGENT_MEET_MODEL_CODECS } from "./agent-meet-model-v1";
 import { AGENT_MEMORIES_CODECS } from "./agent-memories-v1";
 import { AGENT_MEMORY_LIMIT_CODECS } from "./agent-memory-limit-v1";
 import { AGENT_MEMORY_SOURCE_CODECS } from "./agent-memory-source-v1";
@@ -92,6 +93,7 @@ import { EMAIL_CODECS } from "./email-v1";
 import { EVENTS_CODECS } from "./events-v1";
 import { FEEDBACK_WITHDRAW_CODECS } from "./feedback-withdraw-v1";
 import { FOCUS_USE_CODECS } from "./focus-use-v1";
+import { FOLLOW_UP_CODECS } from "./follow-ups-v1";
 import { GEMINI_LIVE_VOICE_CODECS } from "./gemini-live-voice-v1";
 import { GITHUB_SKILLS_CODECS } from "./github-skills-v1";
 import { GOOGLE_APPS_USAGE_CODECS } from "./google-apps-usage-v1";
@@ -176,6 +178,7 @@ import { REMOTE_CHAT_CONTENT_CODECS } from "./remote-chat-content-v1";
 import { teamRoutePathname } from "./route-pathname";
 import { ROUTINE_CALENDAR_CODECS } from "./routine-calendar-v1";
 import { ROUTINE_CALENDAR_WORKFLOWS_CODECS } from "./routine-calendar-workflows-v1";
+import { ROUTINE_CARDS_CODECS } from "./routine-cards-v1";
 import { ROUTINE_CHECK_SCRIPTS_CODECS } from "./routine-check-scripts-v1";
 import { ROUTINE_FLOW_STOP_CODECS } from "./routine-flow-stop-v1";
 import { ROUTINE_FLOWS_CODECS } from "./routine-flows-v1";
@@ -193,6 +196,7 @@ import { SIDE_QUESTION_CODECS } from "./side-question-v1";
 import { SIDEBAR_FOLDERS_CODECS } from "./sidebar-folders-v1";
 import { SIDEBAR_PINS_CODECS } from "./sidebar-pins-v1";
 import { SIGN_IN_RELAY_DEEP_LINK_CODECS } from "./sign-in-relay-deep-link-v1";
+import { SIGN_IN_RELAY_RETURN_CODECS } from "./sign-in-relay-return-v1";
 import { SIGN_IN_RELAY_CODECS } from "./sign-in-relay-v1";
 import { SKILL_LEARNING_CODECS } from "./skill-learning-v1";
 import { SKILL_LIBRARY_CODECS } from "./skill-library-v1";
@@ -263,6 +267,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...CUSTOM_PROVIDER_MODEL_SETTINGS_CODECS,
   ...FEEDBACK_WITHDRAW_CODECS,
   ...CUSTOM_AGENTS_CODECS,
+  ...AGENT_MEET_MODEL_CODECS,
   ...AGENT_SESSION_SETTINGS_CODECS,
   ...ACP_REGISTRY_CODECS,
   ...HOST_ADMIN_CODECS,
@@ -274,6 +279,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...HOST_TURN_LIMITS_CODECS,
   ...HOST_AGENT_LIMIT_CODECS,
   ...ATTENTION_QUEUE_CODECS,
+  ...FOLLOW_UP_CODECS,
   ...HOST_PERSONALITY_CODECS,
   ...HOST_SHARED_INSTRUCTIONS_CODECS,
   ...HOST_KEY_ROTATION_CODECS,
@@ -329,6 +335,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...MCP_SIGN_IN_APP_CODECS,
   ...SIGN_IN_RELAY_CODECS,
   ...SIGN_IN_RELAY_DEEP_LINK_CODECS,
+  ...SIGN_IN_RELAY_RETURN_CODECS,
   ...FOCUS_USE_CODECS,
   ...COMPUTER_ACTIVITY_CODECS,
   ...CONNECTORS_CODECS,
@@ -372,6 +379,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...ROUTINE_FLOWS_CODECS,
   ...ROUTINE_FLOW_STOP_CODECS,
   ...ROUTINE_RECOVERY_CODECS,
+  ...ROUTINE_CARDS_CODECS,
   ...ROUTINE_RUN_PLACE_CODECS,
   ...ROUTINE_CHECK_SCRIPTS_CODECS,
   ...ROUTINE_PAUSE_REASONS_CODECS,

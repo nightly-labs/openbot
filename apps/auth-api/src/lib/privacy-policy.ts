@@ -1,6 +1,6 @@
 export const PRIVACY_POLICY_ROUTE = "/privacy-policy";
 
-export const PRIVACY_POLICY_UPDATED_AT = "2026-12-14";
+export const PRIVACY_POLICY_UPDATED_AT = "2026-12-15";
 
 export const PRIVACY_POLICY_META = {
   title: "OpenBot Privacy Policy",

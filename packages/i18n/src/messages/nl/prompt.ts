@@ -25,6 +25,7 @@ export const messages = {
   "prompt.approval.agentWorkspace": "Agentwerkruimte",
   "prompt.approval.allow": "Toestaan",
   "prompt.approval.alwaysAllow": "Altijd toestaan",
+  "prompt.approval.allowForRequest": "Toestaan voor dit verzoek",
   "prompt.approval.deny": "Weigeren",
   "prompt.approval.cut":
     "Deze kaart toont alleen het begin van het verzoek en biedt daarom alleen Weigeren. Verschijnt Toestaan niet snel, werk OpenBot dan bij op de server.",

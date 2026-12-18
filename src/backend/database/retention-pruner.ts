@@ -18,6 +18,7 @@ export interface RetentionPruneBatch extends RetentionPruneResult {
 
 const RETENTION_MS = 30 * 24 * 60 * 60_000;
 const MAX_ACTIVITIES_PER_THREAD = 500;
+const ACTIVITY_SCAN_ROWS = 4_096;
 const MAX_SYNC_TOMBSTONES_PER_OWNER = 1_001;
 const OWNERS_PER_BATCH = 25;
 const ROWS_PER_DELETE = 2_000;
@@ -102,12 +103,17 @@ function pruneThreadActivities(core: DatabaseCore, threadId: string, cutoffIso: 
       .statement(
         `DELETE FROM projection_thread_activities
          WHERE rowid IN (
-           SELECT rowid FROM projection_thread_activities
-           WHERE thread_id = ? AND last_event_sequence < ? AND created_at < ?
+           SELECT rowid FROM (
+             SELECT rowid, created_at FROM projection_thread_activities
+             WHERE thread_id = ? AND last_event_sequence < ?
+             ORDER BY last_event_sequence
+             LIMIT ?
+           )
+           WHERE created_at < ?
            LIMIT ?
          )`,
       )
-      .run(threadId, cutoffSequence, cutoffIso, ROWS_PER_DELETE).changes,
+      .run(threadId, cutoffSequence, ACTIVITY_SCAN_ROWS, cutoffIso, ROWS_PER_DELETE).changes,
   );
 }
 

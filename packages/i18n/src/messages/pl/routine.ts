@@ -151,6 +151,27 @@ export const messages = {
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Nie udało się wczytać żądań webhooka.",
 
+  "routine.card.running": {
+    one: "Działa {count} rutyna",
+    few: "Działają {count} rutyny",
+    many: "Działa {count} rutyn",
+    other: "Działa {count} rutyny",
+  },
+  "routine.card.ran": {
+    one: "Uruchomiono {count} rutynę",
+    few: "Uruchomiono {count} rutyny",
+    many: "Uruchomiono {count} rutyn",
+    other: "Uruchomiono {count} rutyny",
+  },
+  "routine.card.settings": "Ustawienia rutyny",
+  "routine.card.stopped": {
+    one: "Zatrzymano {count}",
+    few: "Zatrzymano {count}",
+    many: "Zatrzymano {count}",
+    other: "Zatrzymano {count}",
+  },
+  "routine.card.progressLabel": "Zakończone rutyny",
+  "routine.card.actions": "Więcej działań: {name}",
   "routine.runStatus.queued": "W kolejce",
   "routine.runStatus.running": "Działa",
   "routine.runStatus.needsAttention": "Wymaga uwagi",
@@ -397,6 +418,7 @@ export const messages = {
   "routine.settings.missedPolicy.skip": "Pomiń to uruchomienie",
   "routine.settings.missedPolicy.runOnce": "Uruchom raz po otwarciu OpenBot",
   "routine.settings.runInThread": "Uruchamiaj w osobnym wątku",
+  "routine.settings.keepReportsInThread": "Zachowuj raporty w wątku procedury",
   "routine.settings.runInSaveFailed": "Rutyna jest zapisana, ale jej ustawienie osobnego wątku nie. Spróbuj ponownie.",
   "routine.settings.checkScript.label": "Skrypt sprawdzający",
   "routine.settings.checkScript.help":

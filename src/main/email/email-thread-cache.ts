@@ -7,7 +7,7 @@ import { writeFileAtomically } from "../../backend/atomic-json-file";
 import type { SecretStorageCipher } from "../secret-storage-cipher";
 import type { ReadMessage } from "./email-read";
 
-const FILE_FORMAT = 1;
+const FILE_FORMAT = 3;
 const ENTRY_OVERHEAD_BYTES = 256;
 const FLAG_LOG_LIMIT = 256;
 

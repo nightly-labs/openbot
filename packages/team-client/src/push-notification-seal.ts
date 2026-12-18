@@ -17,13 +17,22 @@ const PUSH_NOTIFICATION_KINDS: readonly PushNotificationKind[] = [
   "browser",
   "sign-in",
   "workflow",
+  "follow-up",
 ];
 
 function isPushNotificationKind(value: unknown): value is PushNotificationKind {
   return isString(value) && PUSH_NOTIFICATION_KINDS.some((kind) => kind === value);
 }
 
-export type PushNotificationKind = "reply" | "failed" | "input" | "approval" | "browser" | "sign-in" | "workflow";
+export type PushNotificationKind =
+  | "reply"
+  | "failed"
+  | "input"
+  | "approval"
+  | "browser"
+  | "sign-in"
+  | "workflow"
+  | "follow-up";
 
 export interface PushNotificationContent {
   serverId: string;

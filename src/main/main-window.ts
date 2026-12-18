@@ -59,6 +59,7 @@ import {
   windowMinimumSize,
 } from "./linux-tiling-desktop";
 import { usesX11Windows } from "./linux-wayland-output";
+import { isMacDockHidden, keepDockWhileWindowShows, showMacDock } from "./mac-dock";
 import {
   hidePanelFromWindowSwitchers,
   keepPanelStationary,
@@ -162,6 +163,8 @@ export interface MainWindowContext {
   quitGuard: () => QuitGuard;
   onHiddenWhileWorking: (hidden: boolean) => void;
 }
+
+export class BlockedWindowError extends Error {}
 
 export interface MainWindowController {
   getMainWindow: () => BrowserWindow | null;
@@ -398,6 +401,7 @@ export function createMainWindowController({
     });
     window.on("show", () => onHiddenWhileWorking(false));
     onMainWindowCreated(window);
+    keepDockWhileWindowShows(window);
     window.on("closed", () => {
       if (holder.current === window) holder.current = null;
       for (const chat of chatWindows.values()) chat.window.close();
@@ -530,6 +534,7 @@ export function createMainWindowController({
     followWindowGlass(window, MAIN_WINDOW_DARK_BACKGROUND);
     window.once("ready-to-show", () => window.show());
     window.on("closed", options.onClosed);
+    keepDockWhileWindowShows(window);
     window.webContents.on("render-process-gone", () => {
       if (!window.isDestroyed()) window.destroy();
     });
@@ -632,7 +637,7 @@ export function createMainWindowController({
               "The main window did not load, because its renderer was blocked at each start.",
               toLogValue(error),
             );
-            throw new Error(sourceText("error.app.windowBlockedBySecuritySoftware"), { cause: error });
+            throw new BlockedWindowError(sourceText("error.app.windowBlockedBySecuritySoftware"), { cause: error });
           }
           logger.warn(
             `The main window did not load (attempt ${attempt} of ${FIRST_LOAD_ATTEMPTS}). Loading it again.`,
@@ -872,7 +877,8 @@ export function createDynamicIslandWindow(bounds: Rectangle, _display: Display):
   return window;
 }
 
-function createAgentPanel(bounds: Rectangle, selection: boolean): BrowserWindow {
+function createAgentPanel(bounds: Rectangle, kind: "dock" | "screen" | "speech"): BrowserWindow {
+  const selection = kind === "screen";
   const x11 = process.platform === "linux";
   const window = new BrowserWindow({
     ...bounds,
@@ -880,11 +886,12 @@ function createAgentPanel(bounds: Rectangle, selection: boolean): BrowserWindow 
     transparent: true,
     frame: false,
     alwaysOnTop: true,
-    focusable: selection || x11,
+    focusable: selection || (x11 && kind === "dock"),
+    acceptFirstMouse: kind === "speech",
     enableLargerThanScreen: selection,
     hiddenInMissionControl: true,
     resizable: false,
-    movable: false,
+    movable: kind === "speech",
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
@@ -908,17 +915,27 @@ function createAgentPanel(bounds: Rectangle, selection: boolean): BrowserWindow 
   window.webContents.setZoomMode("isolated");
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event, targetUrl) => {
-    if (selection || !isTrustedRendererUrl(targetUrl)) event.preventDefault();
+    if (kind !== "dock" || !isTrustedRendererUrl(targetUrl)) event.preventDefault();
   });
   return window;
 }
 
 export function createAgentDockWindow(bounds: Rectangle): BrowserWindow {
-  return createAgentPanel(bounds, false);
+  return createAgentPanel(bounds, "dock");
+}
+
+export function createSelectionSpeechWindow(bounds: Rectangle): BrowserWindow {
+  const window = createAgentPanel(bounds, "speech");
+  window.setAlwaysOnTop(true, process.platform === "darwin" ? "floating" : "normal");
+  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  keepPanelStationary(window);
+  showPanelWithoutAnimation(window);
+  window.webContents.setZoomFactor(1);
+  return window;
 }
 
 export function createScreenAskWindow(bounds: Rectangle): BrowserWindow {
-  const window = createAgentPanel(bounds, true);
+  const window = createAgentPanel(bounds, "screen");
   window.setAlwaysOnTop(true, process.platform === "darwin" ? "screen-saver" : "normal");
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   keepPanelStationary(window);
@@ -1252,7 +1269,22 @@ export function hideWindowsForQuit(): void {
 export function showMainWindow(window: BrowserWindow): void {
   cancelFullScreenHide(window);
   if (windowsKeptHidden) return;
-  presentMainWindow(window, process.platform, () => app.show(), process.platform === "linux" && !usesX11Windows());
+  const waylandWindows = process.platform === "linux" && !usesX11Windows();
+  if (!isMacDockHidden()) {
+    presentMainWindow(window, process.platform, () => app.show(), waylandWindows);
+    return;
+  }
+  void showMacDock().then(() => {
+    if (windowsKeptHidden || window.isDestroyed()) return;
+    presentMainWindow(window, process.platform, () => app.show(), waylandWindows);
+    app.focus({ steal: true });
+  });
+}
+
+export function loadSelectionSpeechRenderer(window: BrowserWindow): Promise<void> {
+  const url = helperRendererUrl(process.env.ELECTRON_RENDERER_URL);
+  url.searchParams.set("surface", "selection-speech");
+  return window.loadURL(url.toString());
 }
 
 export function loadScreenAskRenderer(window: BrowserWindow): Promise<void> {

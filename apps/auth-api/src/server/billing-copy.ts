@@ -39,7 +39,7 @@ export interface BillingWalletCopy {
 type Schedule = (work: Effect.Effect<void>) => void;
 type CopyFailure = "object" | "truth" | "timeout";
 
-const BILLING_COPY_MAX_AGE_MS = 120_000;
+const BILLING_COPY_MAX_AGE_MS = 600_000;
 const BILLING_COPY_ANSWER_MAX_AGE_MS = 60_000;
 const DEFAULT_COMPARE_SAMPLE = 10;
 const READ_CALL_LIMIT = "1 second";

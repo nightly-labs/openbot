@@ -12,6 +12,7 @@ export interface AgentTasksPort
     | "renameTask"
     | "reopenTask"
     | "startTask"
+    | "stopRoutineRun"
     | "stopTask"
   > {
   listTaskReads?: OpenBotDesktopApi["agent"]["listTaskReads"];
@@ -53,6 +54,7 @@ export function agentTasksPort(server: string): AgentTasksPort {
       return agent.runQueuedMessageAsTask(input, server);
     },
     branchTask: (input) => agent.branchTask(input, server),
+    stopRoutineRun: (input) => agent.stopRoutineRun(input, server),
     stopTask: (input) => agent.stopTask(input, server),
     closeTask: (input, serverId) => agent.closeTask(input, serverId ?? server),
     reopenTask: (input, serverId) => agent.reopenTask(input, serverId ?? server),

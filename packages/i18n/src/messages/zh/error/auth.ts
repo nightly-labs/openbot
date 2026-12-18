@@ -21,6 +21,7 @@ export const messages = {
   "error.auth.invalidAccountDeletion": "账号服务返回了无效的账号删除状态。",
   "error.auth.codeNotSent": "OpenBot 没能发出登录验证码。",
   "error.auth.emailUndeliverable": "发往此地址的邮件被退回。请检查地址或使用其他邮箱。",
+  "error.auth.hostedServerSessionProtected": "无法断开此服务器的会话。要删除服务器，请打开账单与付款。",
   "error.auth.deliveryTimeout": "OpenBot 未能及时确认是否送达。验证码可能仍会到达；请先检查是否收到，再重新发送。",
   "error.auth.deliveryInterrupted": "在 OpenBot 确认送达之前，连接已中断。请检查是否收到，以免再发送一个验证码。",
   "error.auth.deliveryUnknown": "OpenBot 无法确认登录验证码是否已发送。请先检查是否收到，再重新发送。",

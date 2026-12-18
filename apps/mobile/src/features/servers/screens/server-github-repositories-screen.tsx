@@ -1,3 +1,4 @@
+import { githubConnectorAccountsState } from "@openbot/contracts/ipc";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useState } from "react";
@@ -20,7 +21,8 @@ export function ServerGitHubRepositoriesScreen() {
   const { t, errorMessage } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
   const { connectors, github } = useServerConnectors(serverId, null);
-  const repositories = useGitHubRepositories(serverId, connectors && github.data?.state === "connected");
+  const reachable = github.data ? githubConnectorAccountsState(github.data) === "connected" : false;
+  const repositories = useGitHubRepositories(serverId, connectors && reachable);
   const [search, setSearch] = useState("");
   const cause = useServerUnavailableCause(serverId, (checks) => checks.canManageConnectors(serverId));
   const list = repositories.data;

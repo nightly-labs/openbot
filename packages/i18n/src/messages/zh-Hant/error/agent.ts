@@ -3,6 +3,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "無法更改主動性設定。請檢查存取權限後重試。",
+  "error.agent.followUpsStale": "另一台裝置上的主動性資料已更改。請重新載入。",
+  "error.agent.followUpsRead": "無法載入主動性資料。",
   "error.agent.historyUnavailable":
     "此請求無法使用歷史記錄。請重新讀取最近的歷史記錄，頻道工作請使用 channel_history。",
   "error.agent.historyArgumentsInvalid":

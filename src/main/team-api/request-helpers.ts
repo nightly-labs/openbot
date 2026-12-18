@@ -455,6 +455,12 @@ export function approvalDecision(value: unknown): RespondToApprovalInput["decisi
   throw new HttpError(400, "approval decision is invalid.");
 }
 
+export function approvalScope(value: unknown, decision: RespondToApprovalInput["decision"]): "request" | undefined {
+  if (value === undefined || decision !== "accept") return undefined;
+  if (value === "request") return value;
+  throw new HttpError(400, "approval scope is invalid.");
+}
+
 export function browserTakeoverDecision(value: unknown): RespondToBrowserTakeoverInput["decision"] {
   if (value === "complete" || value === "cancel") return value;
   throw new HttpError(400, "browser takeover decision is invalid.");

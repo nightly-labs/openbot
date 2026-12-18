@@ -88,6 +88,7 @@ import { PROVIDER_MANY_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-proto
 import { PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-many-accounts-v2";
 import { QUEUE_HOLD_CAPABILITY, QUEUE_HOLD_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/queue-hold-v1";
 import { QUEUE_WELCOME_CAPABILITY } from "@openbot/contracts/team-protocol/queue-welcome-v1";
+import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import { ROUTINE_RESULTS_WHATSAPP_CAPABILITY } from "@openbot/contracts/team-protocol/routine-results-whatsapp-v1";
 import { teamSideRouteCodec } from "@openbot/contracts/team-protocol/side-routes";
 import {
@@ -175,6 +176,7 @@ import {
   TEAM_PROTOCOL_V10,
   TEAM_PROTOCOL_V10_ABSENT_LIMIT,
 } from "@openbot/contracts/team-protocol/v10";
+import { decodeTeamProtocolV10WebRtcHttpRequest } from "@openbot/contracts/team-protocol/v10-webrtc-adapter";
 import {
   addVoiceRecordings,
   VOICE_MESSAGE_AUDIO_CAPABILITY,
@@ -1036,17 +1038,19 @@ export class TeamWebRtcHostPeer {
   ): Effect.fn.Return<TeamProtocolV2Json, RemoteWorkflowError, HostPeerTransport> {
     const sideRoute = teamSideRouteCodec(input.path);
     const decodeRequest =
-      protocol >= 9
-        ? decodeTeamProtocolV9WebRtcHttpRequest
-        : protocol === 8
-          ? decodeTeamProtocolV8WebRtcHttpRequest
-          : protocol === 7
-            ? decodeTeamProtocolV7WebRtcHttpRequest
-            : protocol === 6
-              ? decodeTeamProtocolV6WebRtcHttpRequest
-              : protocol === 5
-                ? decodeTeamProtocolV5WebRtcHttpRequest
-                : decodeTeamProtocolV4WebRtcHttpRequest;
+      protocol >= TEAM_PROTOCOL_V10
+        ? decodeTeamProtocolV10WebRtcHttpRequest
+        : protocol === 9
+          ? decodeTeamProtocolV9WebRtcHttpRequest
+          : protocol === 8
+            ? decodeTeamProtocolV8WebRtcHttpRequest
+            : protocol === 7
+              ? decodeTeamProtocolV7WebRtcHttpRequest
+              : protocol === 6
+                ? decodeTeamProtocolV6WebRtcHttpRequest
+                : protocol === 5
+                  ? decodeTeamProtocolV5WebRtcHttpRequest
+                  : decodeTeamProtocolV4WebRtcHttpRequest;
     const requestBody =
       input.method === "GET"
         ? undefined
@@ -1174,6 +1178,7 @@ export class TeamWebRtcHostPeer {
             providerManyAccountsV2: peerCapabilities.has(PROVIDER_MANY_ACCOUNTS_V2_CAPABILITY),
             routineResultsWhatsApp: peerCapabilities.has(ROUTINE_RESULTS_WHATSAPP_CAPABILITY),
             storageWorkflowFiles: peerCapabilities.has(STORAGE_WORKFLOW_FILES_CAPABILITY),
+            routineCards: peerCapabilities.has(ROUTINE_CARDS_CAPABILITY),
             agentTaskUiBlocks: peerCapabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
             uiBlocks: peerCapabilities.has(TEAM_UI_BLOCKS_CAPABILITY),
             subagents: peerCapabilities.has(TEAM_SUBAGENTS_CAPABILITY),
@@ -1247,6 +1252,7 @@ export class TeamWebRtcHostPeer {
         const channel =
           sync ??
           optionalTeamEvent(event, {
+            routineCards: this.#peerCapabilities.has(ROUTINE_CARDS_CAPABILITY),
             agentTaskUiBlocks: this.#peerCapabilities.has(AGENT_TASK_UI_BLOCKS_CAPABILITY),
             promptMultiSelect: this.#peerCapabilities.has(TEAM_PROMPT_MULTI_SELECT_CAPABILITY),
             deltaItemType: this.#peerCapabilities.has(CONVERSATION_DELTA_ITEM_TYPE_CAPABILITY),

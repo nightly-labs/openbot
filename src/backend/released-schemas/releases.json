@@ -1036,6 +1036,48 @@
       "tag": "v0.90.0",
       "newInstall": { "migrations": [[0, 71], 79], "objects": [[0, 145], [148, 225], "75e6e6452296f703", [146, 148]] },
       "upgraded": { "migrations": [[0, 74], 79], "objects": [[0, 145], [148, 225], "75e6e6452296f703", [146, 148]] }
+    },
+    {
+      "tag": "v0.91.0",
+      "newInstall": {
+        "migrations": [[0, 72], 80],
+        "objects": [[0, 112], "c206728ec4bcd563", [113, 225], "ef2d2f2897bbf60a", "b9d5a4d077d0f283"]
+      },
+      "upgraded": {
+        "migrations": [[0, 75], 80],
+        "objects": [[0, 112], "c206728ec4bcd563", [113, 225], "ef2d2f2897bbf60a", "b9d5a4d077d0f283"]
+      }
+    },
+    {
+      "tag": "v0.92.0",
+      "newInstall": {
+        "migrations": [[0, 73], 81, 82],
+        "objects": [
+          [0, 18],
+          [19, 224],
+          [225, 227],
+          "a773168089fe2d1c",
+          "f960665b9aa0f259",
+          "58275c67ecee7fc3",
+          "4a595479ce88d817",
+          "4bc89f84bb3f23d3",
+          "2845864096a1606a"
+        ]
+      },
+      "upgraded": {
+        "migrations": [[0, 76], 81, 82],
+        "objects": [
+          [0, 58],
+          [59, 224],
+          [225, 227],
+          "a773168089fe2d1c",
+          "f960665b9aa0f259",
+          "58275c67ecee7fc3",
+          "4a595479ce88d817",
+          "4bc89f84bb3f23d3",
+          "2845864096a1606a"
+        ]
+      }
     }
   ],
   "statements": {
@@ -1084,6 +1126,7 @@
     "255b1a9f3fdfc16b": "CREATE INDEX workflow_github_actions_item ON workflow_github_actions(repository, number, created_at)",
     "2653bcdc43cd7a42": "CREATE INDEX projection_turns_running\n    ON projection_turns(status) WHERE status = 'running'",
     "26edb9202e277d28": "CREATE INDEX crm_customer_tags_tag ON crm_customer_tags(tag_id)",
+    "2845864096a1606a": "CREATE INDEX proactive_follow_ups_due ON proactive_follow_ups(next_due_at)\n        WHERE next_due_at IS NOT NULL",
     "29449c91273b087f": "CREATE TABLE browser_proxies (\n    proxy_id TEXT NOT NULL PRIMARY KEY CHECK(length(proxy_id) = 32),\n    kind TEXT NOT NULL DEFAULT 'address' CHECK(kind IN ('address', 'computer')),\n    scheme TEXT CHECK(scheme IN ('socks5', 'http', 'https')),\n    host TEXT CHECK(length(host) BETWEEN 1 AND 255),\n    port INTEGER CHECK(port BETWEEN 1 AND 65535),\n    username TEXT,\n    password BLOB,\n    member_id TEXT CHECK(length(member_id) BETWEEN 1 AND 255),\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    CHECK(password IS NULL OR username IS NOT NULL),\n    CHECK(\n      (kind = 'address' AND scheme IS NOT NULL AND host IS NOT NULL AND port IS NOT NULL AND member_id IS NULL)\n      OR (kind = 'computer' AND member_id IS NOT NULL AND scheme IS NULL AND host IS NULL AND port IS NULL\n        AND username IS NULL AND password IS NULL)\n    )\n  )",
     "294f8ab8da4f8136": "CREATE TABLE projection_channel_reads (\n    channel_id TEXT NOT NULL REFERENCES projection_channels(channel_id),\n    member_id TEXT NOT NULL,\n    through_sequence INTEGER NOT NULL,\n    PRIMARY KEY(channel_id, member_id)\n  )",
     "2acc498758cb0f52": "CREATE TABLE projection_channel_routine_runs (\n    run_id TEXT PRIMARY KEY,\n    routine_id TEXT NOT NULL REFERENCES projection_channel_routines(routine_id) ON DELETE CASCADE,\n    channel_id TEXT NOT NULL,\n    trigger_id TEXT,\n    run_kind TEXT NOT NULL CHECK(run_kind IN ('scheduled', 'manual')),\n    scheduled_for TEXT NOT NULL,\n    routine_name TEXT NOT NULL,\n    instruction TEXT NOT NULL,\n    request_message_id TEXT,\n    status TEXT NOT NULL CHECK(status IN (\n      'queued', 'running', 'needs-attention', 'succeeded', 'failed', 'cancelled'\n    )),\n    error TEXT,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    last_event_sequence INTEGER NOT NULL,\n    UNIQUE(trigger_id, scheduled_for)\n  )",
@@ -1127,9 +1170,11 @@
     "47042e589e1559ca": "CREATE INDEX workflow_github_deliveries_recent\n    ON workflow_github_deliveries(workflow_id, node_id, received_at DESC)",
     "474c018c55b0c261": "CREATE INDEX attachments_owner ON projection_attachments(owner_kind, owner_id)",
     "4a404a9059ffc4da": "CREATE TABLE workflows (\n    workflow_id TEXT PRIMARY KEY,\n    title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 160),\n    graph_revision INTEGER NOT NULL DEFAULT 0 CHECK(graph_revision >= 0),\n    strokes_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(strokes_json)),\n    next_run_number INTEGER NOT NULL DEFAULT 1 CHECK(next_run_number >= 1),\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL\n  )",
+    "4a595479ce88d817": "CREATE INDEX messaging_history_files\n    ON projection_messaging_history(connection_id, seq) WHERE files_json LIKE '%\"path\":%'",
     "4a6f0a8f78175f2d": "CREATE INDEX provider_history_staging_pending\n    ON provider_history_staging(session_id, imported, turn_id, item_index)",
     "4ad69b2cb1e68721": "CREATE TABLE projection_direct_threads (\n    thread_id TEXT PRIMARY KEY,\n    member_a_id TEXT NOT NULL,\n    member_b_id TEXT NOT NULL,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    last_message_id TEXT,\n    last_event_sequence INTEGER NOT NULL,\n    UNIQUE(member_a_id, member_b_id)\n  )",
     "4b85086cafebe1e0": "CREATE INDEX thread_messages_order\n    ON projection_thread_messages(thread_id, created_at, ordinal)",
+    "4bc89f84bb3f23d3": "CREATE TABLE proactive_follow_ups (\n        member_id TEXT PRIMARY KEY NOT NULL,\n        state_json TEXT NOT NULL CHECK(json_valid(state_json)),\n        next_due_at TEXT\n      )",
     "4d2f3d213571289a": "CREATE INDEX routine_flow_links_to ON routine_flow_links(to_agent_id)",
     "4e4d87d26243d7b6": "CREATE INDEX workflow_steps_solo\n    ON workflow_steps(workflow_id, created_at DESC, step_id) WHERE run_id IS NULL",
     "4ece60dce82ccc39": "CREATE INDEX agent_usage_activity_occurred ON agent_usage_activity(occurred_at)",
@@ -1139,6 +1184,7 @@
     "54f00f2bf0f61afc": "CREATE TABLE crm_plans (\n    plan_id TEXT NOT NULL PRIMARY KEY CHECK(length(plan_id) = 32),\n    customer_id TEXT NOT NULL REFERENCES crm_customers(customer_id) ON DELETE CASCADE,\n    name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 80),\n    amount_minor INTEGER NOT NULL CHECK(amount_minor BETWEEN 0 AND 1000000000000),\n    every TEXT NOT NULL CHECK(every IN ('month', 'quarter', 'year', 'once')),\n    starts_on TEXT NOT NULL CHECK(starts_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),\n    ends_on TEXT CHECK(ends_on IS NULL OR (ends_on GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'\n      AND ends_on >= starts_on)),\n    source_id TEXT REFERENCES crm_sources(source_id) ON DELETE SET NULL,\n    source_ref TEXT CHECK(source_ref IS NULL OR length(source_ref) BETWEEN 1 AND 255),\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL\n  )",
     "55743c43d63165f5": "CREATE TABLE thread_file_history (\n    thread_id TEXT PRIMARY KEY,\n    agent_id TEXT NOT NULL,\n    paths_json TEXT NOT NULL,\n    folders_json TEXT NOT NULL,\n    updated_at TEXT NOT NULL\n  )",
     "56473ecb26a8a62f": "CREATE TRIGGER agent_memory_delete AFTER DELETE ON projection_agent_memories BEGIN\n    INSERT INTO agent_memory_search(agent_memory_search, rowid, text) VALUES ('delete', old.rowid, old.text);\n  END",
+    "58275c67ecee7fc3": "CREATE INDEX channel_messages_unread\n    ON projection_channel_messages(\n      channel_id,\n      sequence,\n      json_extract(message_json, '$.author.id'),\n      COALESCE(json_extract(message_json, '$.message.itemType'), '')\n    )\n    WHERE (instr(message_json, '\"deleted\"') = 0 OR json_extract(message_json, '$.deleted') IS NOT 1)",
     "582f40d7935374f3": "CREATE TABLE projection_channel_routine_runs (\n    run_id TEXT PRIMARY KEY,\n    routine_id TEXT NOT NULL REFERENCES projection_channel_routines(routine_id) ON DELETE CASCADE,\n    channel_id TEXT NOT NULL,\n    trigger_id TEXT,\n    run_kind TEXT NOT NULL CHECK(run_kind IN ('scheduled', 'manual')),\n    scheduled_for TEXT NOT NULL,\n    routine_name TEXT NOT NULL,\n    instruction TEXT NOT NULL,\n    request_message_id TEXT,\n    status TEXT NOT NULL CHECK(status IN (\n      'queued', 'running', 'needs-attention', 'succeeded', 'failed', 'cancelled'\n    )),\n    error TEXT,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    last_event_sequence INTEGER NOT NULL, missed_count INTEGER CHECK(missed_count IS NULL OR missed_count >= 1), missed_until TEXT, run_source TEXT CHECK(run_source IS NULL OR run_source IN ('test', 'script', 'webhook')),\n    UNIQUE(trigger_id, scheduled_for)\n  )",
     "58b58439a49610b5": "CREATE TABLE workflow_versions (\n    version_id TEXT PRIMARY KEY,\n    workflow_id TEXT NOT NULL REFERENCES workflows(workflow_id) ON DELETE CASCADE,\n    graph_revision INTEGER NOT NULL CHECK(graph_revision >= 0),\n    kind TEXT NOT NULL CHECK(kind IN ('auto', 'restore', 'run')),\n    graph_json TEXT NOT NULL CHECK(json_valid(graph_json)),\n    created_at TEXT NOT NULL\n  )",
     "5ae73c998c857b07": "CREATE INDEX thread_activities_sequence\n    ON projection_thread_activities(thread_id, last_event_sequence)",
@@ -1222,6 +1268,7 @@
     "a53ccfcbc2ea583f": "CREATE INDEX workflow_triggers_due\n    ON workflow_triggers(next_due_at) WHERE next_due_at IS NOT NULL",
     "a657338628cb754e": "CREATE TABLE projection_agent_threads (\n    thread_id TEXT PRIMARY KEY REFERENCES projection_threads(thread_id) ON DELETE CASCADE,\n    agent_id TEXT NOT NULL,\n    legacy_task_id TEXT UNIQUE,\n    origin TEXT NOT NULL CHECK(origin IN ('user', 'agent')),\n    title TEXT NOT NULL,\n    title_source TEXT NOT NULL CHECK(title_source IN ('auto', 'agent', 'user')),\n    outcome TEXT CHECK(outcome IS NULL OR outcome IN ('completed', 'failed', 'interrupted')),\n    error TEXT,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    archived_at TEXT,\n    last_event_sequence INTEGER NOT NULL\n  , branch_source_thread_id TEXT, branch_source_message_id TEXT, branch_through_message_id TEXT, routine_id TEXT, workflow_id TEXT)",
     "a771c3ca93157387": "CREATE TABLE crm_customer_tags (\n    customer_id TEXT NOT NULL REFERENCES crm_customers(customer_id) ON DELETE CASCADE,\n    tag_id TEXT NOT NULL REFERENCES crm_tags(tag_id) ON DELETE CASCADE,\n    PRIMARY KEY (customer_id, tag_id)\n  ) WITHOUT ROWID",
+    "a773168089fe2d1c": "CREATE INDEX workflow_runs_open_by_workflow\n    ON workflow_runs(workflow_id, status) WHERE status IN ('running', 'approval', 'stopping')",
     "a86dea9968869cef": "CREATE TABLE projection_agent_tasks (\n    task_id TEXT PRIMARY KEY,\n    agent_id TEXT NOT NULL,\n    thread_id TEXT NOT NULL UNIQUE REFERENCES projection_threads(thread_id) ON DELETE CASCADE,\n    origin TEXT NOT NULL CHECK(origin IN ('user', 'agent')),\n    title TEXT NOT NULL,\n    outcome TEXT CHECK(outcome IS NULL OR outcome IN ('completed', 'failed', 'interrupted')),\n    error TEXT,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    closed_at TEXT,\n    last_event_sequence INTEGER NOT NULL\n  )",
     "a9768eb384e4f3ed": "CREATE TRIGGER sync_channel_message_insert AFTER INSERT ON projection_channel_messages BEGIN\n    DELETE FROM sync_message_changes WHERE scope = 'channel' AND owner_id = new.channel_id AND message_id = new.message_id;\n    INSERT INTO sync_message_changes (scope, owner_id, message_id, deleted) VALUES ('channel', new.channel_id, new.message_id, 0);\n  END",
     "a99baffe60a6d144": "CREATE TABLE projection_messaging_memories (\n    memory_id TEXT PRIMARY KEY,\n    connection_id TEXT NOT NULL REFERENCES projection_messaging_connections(connection_id),\n    text TEXT NOT NULL,\n    normalized_text TEXT NOT NULL,\n    origin TEXT NOT NULL CHECK(origin IN ('automatic', 'manual')),\n    source_turn_id TEXT,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    last_event_sequence INTEGER NOT NULL,\n    UNIQUE(connection_id, normalized_text)\n  )",
@@ -1248,6 +1295,7 @@
     "b6b779f972dfc66a": "CREATE TABLE projection_messaging_connections (\n    connection_id TEXT PRIMARY KEY,\n    platform TEXT NOT NULL,\n    workspace_id TEXT NOT NULL,\n    workspace_name TEXT NOT NULL,\n    enabled INTEGER NOT NULL CHECK(enabled IN (0, 1)),\n    bot_user_id TEXT,\n    app_id TEXT,\n    orchestrator_agent_id TEXT,\n    last_error_code TEXT,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    UNIQUE(platform, workspace_id)\n  )",
     "b6e9ef0c3a508271": "CREATE INDEX direct_threads_member_b\n    ON projection_direct_threads(member_b_id, updated_at DESC)",
     "b8b94622fa3d16d5": "CREATE UNIQUE INDEX routine_flow_steps_delivery\n    ON routine_flow_steps(delivery_id) WHERE delivery_id IS NOT NULL",
+    "b9d5a4d077d0f283": "CREATE INDEX workflow_trigger_queue_order\n    ON workflow_trigger_queue(workflow_id, received_at ASC, queue_id ASC)",
     "b9e2764ce02f2236": "CREATE INDEX attachments_owner_attachment\n    ON projection_attachments(owner_kind, attachment_id)",
     "ba62871cdd4e70f6": "CREATE TABLE projection_reactions (\n    agent_id TEXT NOT NULL,\n    message_id TEXT NOT NULL,\n    emoji TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    last_event_sequence INTEGER NOT NULL,\n    PRIMARY KEY(agent_id, message_id)\n  )",
     "ba6e05e07f7ad1f4": "CREATE TRIGGER sync_channel_message_delete AFTER DELETE ON projection_channel_messages BEGIN\n    DELETE FROM sync_message_changes WHERE scope = 'channel' AND owner_id = old.channel_id AND message_id = old.message_id;\n    INSERT INTO sync_message_changes (scope, owner_id, message_id, deleted) VALUES ('channel', old.channel_id, old.message_id, 1);\n  END",
@@ -1259,6 +1307,7 @@
     "be7c51d9cb20ba40": "CREATE INDEX crm_customers_status ON crm_customers(status_id)",
     "bf2ea5b835618622": "CREATE INDEX workflow_github_runs_item\n    ON workflow_github_runs(repository, number, started_at)",
     "c0ad21eede1e95f5": "CREATE TABLE workflow_triggers (\n    workflow_id TEXT NOT NULL,\n    node_id TEXT NOT NULL,\n    kind TEXT NOT NULL CHECK(kind IN ('manual', 'schedule', 'webhook')),\n    timezone TEXT,\n    schedule_json TEXT CHECK(schedule_json IS NULL OR json_valid(schedule_json)),\n    next_due_at TEXT,\n    updated_at TEXT NOT NULL,\n    PRIMARY KEY(workflow_id, node_id),\n    FOREIGN KEY(workflow_id, node_id) REFERENCES workflow_nodes(workflow_id, node_id) ON DELETE CASCADE\n  )",
+    "c206728ec4bcd563": "CREATE TABLE workflows (\n    workflow_id TEXT PRIMARY KEY,\n    title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 160),\n    graph_revision INTEGER NOT NULL DEFAULT 0 CHECK(graph_revision >= 0),\n    strokes_json TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(strokes_json)),\n    next_run_number INTEGER NOT NULL DEFAULT 1 CHECK(next_run_number >= 1),\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL\n  , paused INTEGER NOT NULL DEFAULT 0 CHECK(paused IN (0, 1)), concurrency_mode TEXT NOT NULL DEFAULT 'skip' CHECK(concurrency_mode IN ('skip', 'queue', 'parallel')), concurrency_limit INTEGER NOT NULL DEFAULT 3 CHECK(concurrency_limit >= 2 AND concurrency_limit <= 10))",
     "c24e80d37759babe": "CREATE TABLE crm_customers (\n    customer_id TEXT NOT NULL PRIMARY KEY CHECK(length(customer_id) = 32),\n    number INTEGER NOT NULL UNIQUE CHECK(number >= 1),\n    name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 200),\n    status_id TEXT NOT NULL REFERENCES crm_statuses(status_id),\n    owner_agent_id TEXT CHECK(owner_agent_id IS NULL OR length(owner_agent_id) BETWEEN 1 AND 255),\n    method TEXT CHECK(method IS NULL OR method IN ('stripe', 'transfer', 'crypto', 'paypal', 'cash')),\n    currency TEXT NOT NULL CHECK(length(currency) = 3 AND currency GLOB '[A-Z][A-Z][A-Z]'),\n    contact_name TEXT NOT NULL DEFAULT '' CHECK(length(contact_name) <= 500),\n    contact_email TEXT NOT NULL DEFAULT '' CHECK(length(contact_email) <= 500),\n    phone TEXT NOT NULL DEFAULT '' CHECK(length(phone) <= 500),\n    billing_email TEXT NOT NULL DEFAULT '' CHECK(length(billing_email) <= 500),\n    domain TEXT NOT NULL DEFAULT '' CHECK(length(domain) <= 500),\n    tax_id TEXT NOT NULL DEFAULT '' CHECK(length(tax_id) <= 500),\n    address TEXT NOT NULL DEFAULT '' CHECK(length(address) <= 500),\n    stripe_customer_id TEXT NOT NULL DEFAULT '' CHECK(length(stripe_customer_id) <= 500),\n    notes TEXT NOT NULL DEFAULT '' CHECK(length(notes) <= 4000),\n    search_text TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(search_text)),\n    source_id TEXT REFERENCES crm_sources(source_id) ON DELETE SET NULL,\n    source_ref TEXT CHECK(source_ref IS NULL OR length(source_ref) BETWEEN 1 AND 255),\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    revision INTEGER NOT NULL DEFAULT 1 CHECK(revision >= 1)\n  )",
     "c2dd4dd5fe273544": "CREATE INDEX provider_history_imports_thread\n    ON provider_history_imports(thread_id, provider, state)",
     "c2f4be18155264e3": "CREATE TABLE routine_result_destinations (\n    routine_id TEXT PRIMARY KEY REFERENCES projection_agent_routines(routine_id) ON DELETE CASCADE,\n    connection_id TEXT NOT NULL REFERENCES projection_messaging_connections(connection_id),\n    platform TEXT NOT NULL,\n    connection_name TEXT NOT NULL,\n    place_id TEXT NOT NULL,\n    place_name TEXT NOT NULL,\n    updated_at TEXT NOT NULL\n  )",
@@ -1308,6 +1357,7 @@
     "eb9bdb4ed06ddf7b": "CREATE UNIQUE INDEX crm_customers_source ON crm_customers(source_ref) WHERE source_ref IS NOT NULL",
     "ee35dac8fc1ef2f0": "CREATE INDEX channel_tasks_state\n    ON projection_channel_tasks(json_extract(task_json, '$.state'), channel_id)",
     "ef1a33ee1baf4964": "CREATE INDEX direct_threads_member_a\n    ON projection_direct_threads(member_a_id, updated_at DESC)",
+    "ef2d2f2897bbf60a": "CREATE TABLE workflow_trigger_queue (\n    queue_id TEXT PRIMARY KEY,\n    workflow_id TEXT NOT NULL REFERENCES workflows(workflow_id) ON DELETE CASCADE,\n    node_id TEXT NOT NULL,\n    source TEXT NOT NULL CHECK(source IN ('webhook', 'discord', 'telegram', 'slack', 'email', 'schedule')),\n    dedup_key TEXT NOT NULL,\n    item TEXT NOT NULL,\n    payload TEXT NOT NULL,\n    received_at TEXT NOT NULL,\n    UNIQUE(workflow_id, node_id, dedup_key)\n  )",
     "efb653208a101a01": "CREATE TABLE \"projection_reactions\" (\n      agent_id TEXT NOT NULL,\n      message_id TEXT NOT NULL,\n      emoji TEXT NOT NULL,\n      actor_kind TEXT NOT NULL CHECK(actor_kind IN ('user', 'agent')),\n      actor_agent_id TEXT NOT NULL,\n      updated_at TEXT NOT NULL,\n      last_event_sequence INTEGER NOT NULL,\n      PRIMARY KEY(agent_id, message_id, actor_kind, actor_agent_id)\n    )",
     "efc6d9d666e1f975": "CREATE INDEX browser_profile_proxies_proxy ON browser_profile_proxies(proxy_id)",
     "efe941f3b0cf4bf7": "CREATE INDEX workflow_github_runs_workflow ON workflow_github_runs(workflow_id)",
@@ -1319,6 +1369,7 @@
     "f7073b55f01b89ab": "CREATE TABLE projection_agent_routines (\n    routine_id TEXT PRIMARY KEY,\n    agent_id TEXT NOT NULL,\n    name TEXT NOT NULL,\n    instruction TEXT NOT NULL,\n    active INTEGER NOT NULL CHECK(active IN (0, 1)),\n    timezone TEXT NOT NULL,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    last_event_sequence INTEGER NOT NULL\n  )",
     "f8779e5e9c685544": "CREATE TABLE projection_agent_routines (\n    routine_id TEXT PRIMARY KEY,\n    agent_id TEXT NOT NULL,\n    name TEXT NOT NULL,\n    instruction TEXT NOT NULL,\n    active INTEGER NOT NULL CHECK(active IN (0, 1)),\n    timezone TEXT NOT NULL,\n    created_at TEXT NOT NULL,\n    updated_at TEXT NOT NULL,\n    last_event_sequence INTEGER NOT NULL,\n    limit_policy TEXT NOT NULL DEFAULT 'wait' CHECK(limit_policy IN ('wait', 'skip')),\n    missed_policy TEXT NOT NULL DEFAULT 'skip' CHECK(missed_policy IN ('skip', 'run-once')),\n    run_in TEXT NOT NULL DEFAULT 'chat' CHECK(run_in IN ('chat', 'thread'))\n  )",
     "f8cb6432fda26c76": "CREATE INDEX provider_sessions_thread\n    ON projection_provider_sessions(thread_id, provider, state)",
+    "f960665b9aa0f259": "CREATE INDEX workflow_steps_node_latest\n    ON workflow_steps(workflow_id, node_id, created_at, attempt, step_id)",
     "f99eba9f4ed46b49": "CREATE INDEX workflow_edges_from ON workflow_edges(workflow_id, from_node_id)",
     "fa01dd7eec7a3b3b": "CREATE TABLE file_deletion_outbox (\n    id TEXT PRIMARY KEY,\n    path TEXT NOT NULL UNIQUE,\n    reason TEXT NOT NULL,\n    created_at TEXT NOT NULL,\n    attempts INTEGER NOT NULL DEFAULT 0,\n    last_error TEXT\n  )",
     "fb1fd5a48e28151a": "CREATE INDEX thread_messages_shown_order ON projection_thread_messages(\n    thread_id, group_start, group_first, group_id, turn_rank, created_at, ordinal, message_id, author, item_type\n  )",

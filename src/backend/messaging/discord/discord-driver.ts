@@ -1,4 +1,5 @@
 import { open, rm } from "node:fs/promises";
+import { DISCORD_MANAGE_THREADS } from "@openbot/contracts/discord-app";
 import {
   DISCORD_LIST_MESSAGES_LIMIT,
   DISCORD_MESSAGE_TEXT_LIMIT,
@@ -8,9 +9,11 @@ import {
   type DiscordEmbed,
   type DiscordHistoryMessage,
   decodeDiscordChannels,
+  decodeDiscordForumTags,
   decodeDiscordHistory,
   decodeDiscordMessageId,
   decodeDiscordName,
+  decodeDiscordPermissions,
   decodeDiscordRoles,
 } from "@openbot/contracts/signal-protocol/discord-api";
 import { sourceText } from "@openbot/i18n/source";
@@ -30,10 +33,12 @@ import type {
   MessagingDriverOptions,
   MessagingIngress,
   MessagingPlaces,
+  PostChange,
   RecentMessages,
   StatusReaction,
+  ThreadChange,
 } from "../messaging-types";
-import { DiscordApiError, MessagingAdapterError } from "../messaging-types";
+import { DiscordApiError, MessagingAdapterError, PostTagsRefused } from "../messaging-types";
 import {
   discordContextText,
   discordCustomId,
@@ -138,6 +143,17 @@ class DiscordAdapter implements MessagingAdapter {
     return messageId;
   });
 
+  readonly remove = Effect.fnUntraced(function* (
+    this: DiscordAdapter,
+    target: MessageTarget,
+    messageId: string,
+  ): Effect.fn.Return<void, MessagingAdapterError> {
+    yield* this.#call(
+      { op: "deleteMessage", guildId: this.#guildId, channelId: target.platformChannelId, messageId },
+      ignoreAnswer,
+    );
+  });
+
   readonly postPrivate = Effect.fnUntraced(function* (
     this: DiscordAdapter,
     _target: MessageTarget,
@@ -196,15 +212,7 @@ class DiscordAdapter implements MessagingAdapter {
       firstId = replaceMessageId;
       const updated = yield* Effect.result(this.edit(target, replaceMessageId, { text: first }));
       if (Result.isFailure(updated)) {
-        yield* this.#call(
-          {
-            op: "deleteMessage",
-            guildId: this.#guildId,
-            channelId: target.platformChannelId,
-            messageId: replaceMessageId,
-          },
-          ignoreAnswer,
-        ).pipe(Effect.catch(() => Effect.void));
+        yield* this.remove(target, replaceMessageId).pipe(Effect.catch(() => Effect.void));
         firstId = yield* this.post(target, { text: first });
       }
     } else firstId = yield* this.post(target, { text: first });
@@ -498,6 +506,56 @@ class DiscordAdapter implements MessagingAdapter {
     return /^[0-9]+$/.test(userId) ? `<@${userId}>` : userId;
   }
 
+  readonly changePost = Effect.fnUntraced(function* (
+    this: DiscordAdapter,
+    placeId: string,
+    change: PostChange,
+  ): Effect.fn.Return<void, MessagingAdapterError> {
+    const thread = { guildId: this.#guildId, channelId: placeId };
+    const request: DiscordApiRequest =
+      change.action === "delete"
+        ? { op: "deleteThread", ...thread }
+        : change.action === "tags"
+          ? { op: "updateThread", ...thread, appliedTags: yield* this.#tagIds(placeId, change.tags) }
+          : { op: "updateThread", ...thread, ...threadEdit(change) };
+    yield* this.#call(request, ignoreAnswer);
+    this.#places.delete(placeId);
+  });
+
+  readonly #tagIds = Effect.fnUntraced(function* (
+    this: DiscordAdapter,
+    placeId: string,
+    names: string[],
+  ): Effect.fn.Return<string[], MessagingAdapterError> {
+    const forum = yield* this.#call(
+      { op: "forumTags", guildId: this.#guildId, channelId: placeId },
+      decodeDiscordForumTags,
+    );
+    const byName = new Map(forum.tags.map((tag) => [tag.name.toLowerCase(), tag.id]));
+    const unknown = names.filter((name) => !byName.has(name.toLowerCase()));
+    const listed = forum.tags.map((tag) => tag.name).join(", ") || "none";
+    if (unknown.length)
+      return yield* new MessagingAdapterError({
+        cause: new PostTagsRefused(
+          `This forum has no tag ${unknown.join(", ")}. Its tags are: ${listed}. The post did not change.`,
+        ),
+      });
+    if (!names.length && forum.required)
+      return yield* new MessagingAdapterError({
+        cause: new PostTagsRefused(
+          `This forum needs at least one tag on each post. Its tags are: ${listed}. The post did not change.`,
+        ),
+      });
+    return [...new Set(names.flatMap((name) => byName.get(name.toLowerCase()) ?? []))];
+  });
+
+  canChangePosts(placeId: string, userId: string): Effect.Effect<boolean, MessagingAdapterError> {
+    return this.#call(
+      { op: "memberPermissions", guildId: this.#guildId, channelId: placeId, userId },
+      decodeDiscordPermissions,
+    ).pipe(Effect.map((permissions) => (permissions & DISCORD_MANAGE_THREADS) === DISCORD_MANAGE_THREADS));
+  }
+
   #call<A>(
     request: DiscordApiRequest,
     decode: (value: unknown) => A,
@@ -531,6 +589,24 @@ export function discordDriver(options: { ingress?: MessagingIngress } = {}): Mes
       return new DiscordTransport(options.ingress, identity.workspaceId);
     },
   };
+}
+
+function threadEdit(
+  change: ThreadChange,
+): Pick<Extract<DiscordApiRequest, { op: "updateThread" }>, "name" | "locked" | "archived" | "pinned"> {
+  switch (change.action) {
+    case "rename":
+      return { name: change.name };
+    case "lock":
+    case "unlock":
+      return { locked: change.action === "lock" };
+    case "close":
+    case "reopen":
+      return { archived: change.action === "close" };
+    case "pin":
+    case "unpin":
+      return { pinned: change.action === "pin" };
+  }
 }
 
 function buttons(body: MessageBody): DiscordButton[] {

@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "修复 {pull} 的检查",
+  "status.agent.followUpsFailedReason": "最新提交的 GitHub 检查失败。",
   "status.agent.mcpSignInPage": "{name} 要求你在 `{address}` 上登录。[登录]({url})，然后选择“继续操作”。",
   "status.agent.mcpSignInPageDoneDetail": "助手会再次尝试该请求。",
   "status.agent.mcpSignInPageDecline": "不登录",

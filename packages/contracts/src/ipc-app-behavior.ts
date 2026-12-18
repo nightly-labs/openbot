@@ -5,6 +5,7 @@ export const DEFAULT_QUIT_GUARD: QuitGuard = "working";
 export interface AppBehaviorPreference {
   launchAtLogin: boolean | null;
   keepRunningInBackground: boolean | null;
+  showInDock: boolean | null;
   keepAwake: boolean | null;
   keepAwakeOnBattery: boolean | null;
   quitGuard: QuitGuard | null;
@@ -15,6 +16,7 @@ export interface AppBehaviorPreference {
 export interface AppBehaviorPreferenceChange {
   launchAtLogin?: boolean;
   keepRunningInBackground?: boolean;
+  showInDock?: boolean;
   keepAwake?: boolean;
   keepAwakeOnBattery?: boolean;
   quitGuard?: QuitGuard;

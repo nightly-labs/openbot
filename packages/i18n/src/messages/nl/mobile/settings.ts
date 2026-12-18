@@ -295,6 +295,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "Een nieuw bericht in een kanaal waar je lid van bent.",
   "mobile.settings.notificationRules.kind.thread": "Antwoorden in threads",
   "mobile.settings.notificationRules.kind.threadHint": "Een antwoord in een zijthread die je volgt.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Alleen mijn agents",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Demp de agents die een rol alleen aan andere leden geeft. Dit dempt ook hun vragen en goedkeuringen.",
   "mobile.settings.notificationRules.exceptionsTitle": "Uitzonderingen",
   "mobile.settings.notificationRules.exceptionsFooter":
     "Een agent, server of kanaal kan eigen soorten, apparaten en dempen hebben.",
@@ -531,9 +534,11 @@ export const messages = {
   "mobile.settings.voice.models.description.parakeetUltra":
     "Minder fouten dan Parakeet v3, in dezelfde 25 Europese talen.",
   "mobile.settings.voice.models.description.zipformerThai": "Alleen Thai. Klein en snel.",
+  "mobile.settings.voice.models.description.lomasubOpen": "Alleen Thai. Minder fouten dan Zipformer Thai.",
   "mobile.settings.voice.models.description.senseVoice": "Chinees, Kantonees, Japans, Koreaans en Engels. Snel.",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "Meer dan 90 talen. Stuurt je spraak naar ElevenLabs.",
   "mobile.settings.voice.models.description.serverListen": "Draait op je eigen spraakserver, zoals Whisper.",

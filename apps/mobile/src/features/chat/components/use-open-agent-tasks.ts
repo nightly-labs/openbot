@@ -1,5 +1,5 @@
 import type { AgentTask } from "@openbot/contracts/ipc";
-import { isAgentTaskOpen } from "@openbot/team-client/agent-tasks";
+import { isAgentTaskListed, isAgentTaskOpen } from "@openbot/team-client/agent-tasks";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
@@ -26,5 +26,8 @@ export function useOpenAgentTasks(serverId: string, agentId: string): AgentTask[
     queryFn: () => workspace().loadAgentTasks(agentId, serverId),
   });
   const tasks = list.data?.tasks;
-  return useMemo(() => (tasks?.some(isAgentTaskOpen) ? tasks.filter(isAgentTaskOpen) : NO_TASKS), [tasks]);
+  return useMemo(() => {
+    const listed = tasks?.filter((task) => isAgentTaskOpen(task) && isAgentTaskListed(task));
+    return listed?.length ? listed : NO_TASKS;
+  }, [tasks]);
 }

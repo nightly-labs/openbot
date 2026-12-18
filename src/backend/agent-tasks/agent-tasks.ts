@@ -117,8 +117,13 @@ export interface AgentTasksHooks {
   defaultTaskLimit(): number;
   hold(agentId: string, taskId: string): string | null;
   queued(agentId: string): void;
+  messagedTask(agentId: string, threadId: string, deliveryId: string): void;
   reportShown(report: ShownTaskReport): Effect.Effect<void>;
   turnActive(agentId: string, threadId: string): boolean;
+  sideProgress?: (taskId: string) => string | undefined;
+  sideSessionActive?: (taskId: string) => boolean;
+  backgroundWork(agentId: string, threadId: string): boolean;
+  activeRoutineIds(agentId: string): ReadonlySet<string>;
   archived(agentId: string, tasks: readonly AgentThreadRecord[]): Effect.Effect<void>;
   turnAnswer(agentId: string, threadId: string, turnId: string): string | null;
   closeTask(agentId: string, taskId: string): Effect.Effect<void, unknown>;
@@ -139,8 +144,8 @@ export class AgentTaskBranchFailed extends Schema.TaggedError<AgentTaskBranchFai
 type BranchFailure = AgentTaskBranchFailed["reason"];
 
 export class AgentThreadLimitError extends Error {
-  constructor() {
-    super(sourceText("error.backend.threadOpenLimitReached", { count: INPUT_LIMITS.agentTasks }));
+  constructor(count: number = INPUT_LIMITS.agentTasks) {
+    super(sourceText("error.backend.threadOpenLimitReached", { count }));
   }
 }
 
@@ -167,6 +172,8 @@ export class AgentTasks implements TaskLanes {
   readonly #progressPublish = new Map<string, NodeJS.Timeout>();
   readonly #turnEndWaiters = new Map<string, Set<Deferred.Deferred<void>>>();
   readonly #pendingReports = new Map<string, number>();
+  readonly #archiveWhenIdle = new Map<string, string>();
+  readonly #pendingRoutineArchives = new Map<string, { agentId: string; threadId: string; background: boolean }>();
   readonly #briefTurns = new Map<string, string>();
   readonly #notedReports = new Set<string>();
   readonly #directReports = new Set<string>();
@@ -259,6 +266,12 @@ export class AgentTasks implements TaskLanes {
     return task;
   }
 
+  requireClosable(agentId: string, taskId: string) {
+    const task = this.require(agentId, taskId);
+    if (this.#hooks.sideSessionActive?.(taskId)) throw new Error(sourceText("status.agent.meetThreadLive"));
+    return task;
+  }
+
   create(agentId: string, text: string, origin: AgentThreadOrigin): AgentThreadRecord {
     const title = taskTitle(text);
     if (!title) throw new Error(sourceText("error.backend.threadTitleRequired"));
@@ -268,19 +281,67 @@ export class AgentTasks implements TaskLanes {
     return task;
   }
 
+  createArchivedMeeting(agentId: string, title: string) {
+    const task = this.#store.create({ agentId, title, origin: "agent", titleSource: "agent", archived: true });
+    this.#conversation.registerTaskThread(agentId, task.threadId);
+    this.changed(agentId);
+    return task;
+  }
+
   routineThread(agentId: string, routineId: string, routineName: string): AgentThreadRecord | null {
     const existing = this.#store.threadForRoutine(agentId, routineId);
     const title = taskTitle(routineName);
+    if (!existing && !title) return null;
+    if (
+      existing?.closedAt !== null &&
+      this.#store.openTaskIds(agentId, "routine").length >= INPUT_LIMITS.agentRoutines - 1
+    ) {
+      const open = this.#store.list(agentId).filter((task) => task.closedAt === null && task.routineId !== null);
+      const active = this.#hooks.activeRoutineIds(agentId);
+      const archived = this.#archivedToKeepAFreePlace(
+        open,
+        (task) => task.routineId !== null && !active.has(task.routineId) && this.#unopenedRoutine(task),
+        INPUT_LIMITS.agentRoutines,
+      );
+      if (open.length - archived.length >= INPUT_LIMITS.agentRoutines) return null;
+      for (const task of archived) this.#closeQuietly(task);
+      if (archived.length) this.#hooks.fork(this.#hooks.archived(agentId, archived));
+    }
     if (existing) {
+      this.#pendingRoutineArchives.delete(existing.taskId);
       const opened = this.#openWithRoom(agentId, existing);
       return opened ? this.#followRoutineName(opened, title) : null;
     }
-    if (this.#store.openTaskIds(agentId).length >= INPUT_LIMITS.agentTasks) return null;
-    if (!title) return null;
     const task = this.#store.create({ agentId, origin: "agent", title, titleSource: "agent", routineId });
     this.#conversation.registerTaskThread(agentId, task.threadId);
     this.changed(agentId);
     return task;
+  }
+
+  #unopenedRoutine(task: AgentThreadRecord): boolean {
+    return (
+      task.routineId !== null &&
+      task.titleSource !== "user" &&
+      this.#store.hiddenUntilOpened(task.threadId) &&
+      !this.#store.wasOpened(task.threadId)
+    );
+  }
+
+  archiveFinishedRoutine(agentId: string, taskId: string): void {
+    this.#pendingRoutineArchives.delete(taskId);
+    const task = this.#store.task(taskId);
+    if (!task || task.agentId !== agentId || task.closedAt !== null || !this.#unopenedRoutine(task)) return;
+    if (this.#store.threadIdsWithUserMessages([task.threadId]).has(task.threadId)) return;
+    if (!this.#finished(task) || this.#mailbox.openRequestsHeldByTask(agentId, taskId).length) {
+      this.#pendingRoutineArchives.set(taskId, {
+        agentId,
+        threadId: task.threadId,
+        background: this.#hooks.backgroundWork(agentId, task.threadId),
+      });
+      return;
+    }
+    this.close(task);
+    this.#hooks.fork(this.#hooks.archived(agentId, [task]));
   }
 
   workflowThreadOf(agentId: string, workflowId: string): AgentThreadRecord | null {
@@ -300,7 +361,7 @@ export class AgentTasks implements TaskLanes {
       return this.#followRoutineName(existing, title);
     }
     const archived = this.#idleWorkflowThreadsToFreeAPlace(agentId);
-    if (this.#store.openTaskIds(agentId).length - archived.length >= INPUT_LIMITS.agentTasks)
+    if (this.#store.openTaskIds(agentId, "ordinary").length - archived.length >= INPUT_LIMITS.agentTasks)
       return yield* Effect.fail(new AgentThreadLimitError());
     for (const task of archived) this.#closeQuietly(task);
     if (archived.length > 0) yield* this.#hooks.archived(agentId, archived);
@@ -317,7 +378,7 @@ export class AgentTasks implements TaskLanes {
   });
 
   #idleWorkflowThreadsToFreeAPlace(agentId: string): AgentThreadRecord[] {
-    const open = this.#store.openTaskIds(agentId).flatMap((taskId) => this.#store.task(taskId) ?? []);
+    const open = this.#store.openTaskIds(agentId, "ordinary").flatMap((taskId) => this.#store.task(taskId) ?? []);
     const placesToFree = open.length + 1 - INPUT_LIMITS.agentTasks;
     if (placesToFree <= 0) return [];
     return open
@@ -352,7 +413,7 @@ export class AgentTasks implements TaskLanes {
       this.#conversation.registerTaskThread(agentId, task.threadId);
       return task;
     }
-    if (this.#store.openTaskIds(agentId).length >= INPUT_LIMITS.agentTasks) return null;
+    if (this.#atThreadLimit(agentId, task.routineId)) return null;
     this.reopen(task);
     return this.#store.task(task.taskId);
   }
@@ -493,8 +554,15 @@ export class AgentTasks implements TaskLanes {
     };
   }
 
-  #requireRoom(agentId: string): void {
-    if (this.#store.openTaskIds(agentId).length >= INPUT_LIMITS.agentTasks) throw new AgentThreadLimitError();
+  #atThreadLimit(agentId: string, routineId: string | null): boolean {
+    return routineId === null
+      ? this.#store.openTaskIds(agentId, "ordinary").length >= INPUT_LIMITS.agentTasks
+      : this.#store.openTaskIds(agentId, "routine").length >= INPUT_LIMITS.agentRoutines;
+  }
+
+  #requireRoom(agentId: string, routineId: string | null = null): void {
+    if (this.#atThreadLimit(agentId, routineId))
+      throw new AgentThreadLimitError(routineId === null ? INPUT_LIMITS.agentTasks : INPUT_LIMITS.agentRoutines);
   }
 
   discard(task: AgentThreadRecord): void {
@@ -533,6 +601,8 @@ export class AgentTasks implements TaskLanes {
   }
 
   delete(task: AgentThreadRecord): void {
+    this.#archiveWhenIdle.delete(task.taskId);
+    this.#pendingRoutineArchives.delete(task.taskId);
     this.#naming.delete(task.taskId);
     this.#progress.delete(task.taskId);
     this.#stoppedTurns.delete(task.taskId);
@@ -551,15 +621,41 @@ export class AgentTasks implements TaskLanes {
     this.changed(task.agentId);
   }
 
+  archiveStartedWhenIdle(agentId: string, taskId: string): void {
+    const task = this.#startedBy(agentId, taskId);
+    if (!task || task.closedAt !== null || task.workflowId !== null) return;
+    if (this.#finished(task)) this.#archiveStarted(task);
+    else {
+      this.#store.deferArchive(task.threadId);
+      this.#archiveWhenIdle.set(taskId, agentId);
+    }
+    this.changed(agentId);
+  }
+
+  recoverPendingArchives(): void {
+    for (const task of this.#store.pendingArchives()) {
+      this.#archiveWhenIdle.set(task.taskId, task.agentId);
+    }
+    for (const agentId of new Set(this.#archiveWhenIdle.values())) this.changed(agentId);
+  }
+
+  #archiveStarted(task: AgentThreadRecord) {
+    this.#closeQuietly(task);
+    this.#hooks.fork(this.#hooks.archived(task.agentId, [task]).pipe(Effect.andThen(this.releaseHeldRequests(task))));
+  }
+
   #closeQuietly(task: AgentThreadRecord): void {
-    this.#store.close(task.taskId);
+    this.#pendingRoutineArchives.delete(task.taskId);
+    if (this.#archiveWhenIdle.has(task.taskId)) this.#store.finishDeferredArchive(task);
+    else this.#store.close(task.taskId);
+    this.#archiveWhenIdle.delete(task.taskId);
     this.#progress.delete(task.taskId);
     this.#stoppedTurns.delete(task.taskId);
     this.#userStops.delete(task.taskId);
   }
 
   reopen(task: AgentThreadRecord): void {
-    if (task.closedAt !== null) this.#requireRoom(task.agentId);
+    if (task.closedAt !== null) this.#requireRoom(task.agentId, task.routineId);
     this.#store.reopen(task.taskId);
     this.#conversation.registerTaskThread(task.agentId, task.threadId);
     this.changed(task.agentId);
@@ -648,6 +744,8 @@ export class AgentTasks implements TaskLanes {
   deleteForAgent(agentId: string): void {
     this.#cancelProgressPublish(agentId);
     for (const taskId of this.#store.taskIdsForAgent(agentId)) {
+      this.#archiveWhenIdle.delete(taskId);
+      this.#pendingRoutineArchives.delete(taskId);
       this.#progress.delete(taskId);
       this.#stoppedTurns.delete(taskId);
       this.#userStops.delete(taskId);
@@ -702,7 +800,7 @@ export class AgentTasks implements TaskLanes {
         sourceText("error.backend.taskUnfinishedLimit", { count: AGENT_STARTED_UNFINISHED_TASKS }),
       );
     if (task.closedAt !== null) {
-      if (this.#store.openTaskIds(caller.agentId).length >= INPUT_LIMITS.agentTasks)
+      if (this.#atThreadLimit(caller.agentId, null))
         return openBotToolFailure(
           sourceText("error.backend.threadOpenLimitReached", { count: INPUT_LIMITS.agentTasks }),
         );
@@ -719,17 +817,18 @@ export class AgentTasks implements TaskLanes {
         idempotencyKey,
       })
       .pipe(
-        Effect.as(true),
+        Effect.map((receipt) => receipt.deliveries[0]?.id ?? null),
         Effect.catch((failure) =>
           Effect.sync(() => {
             logger.warn("Could not queue a message for a task.", { agentId: caller.agentId, error: failure.cause });
-            return false;
+            return false as const;
           }),
         ),
       );
-    if (!queued) return openBotToolFailure(sourceText("error.backend.taskMessageFailed"));
+    if (queued === false) return openBotToolFailure(sourceText("error.backend.taskMessageFailed"));
     this.#briefedIn(task.taskId, params.turnId);
     this.changed(caller.agentId);
+    if (queued) this.#hooks.messagedTask(caller.agentId, task.threadId, queued);
     this.#hooks.queued(caller.agentId);
     return messagedTaskResult(task, running);
   });
@@ -769,7 +868,9 @@ export class AgentTasks implements TaskLanes {
     const startedTaskId = started ? this.#mailbox.taskIdForDelivery(started.delivery.id) : null;
     const startedTask = startedTaskId ? this.#store.task(startedTaskId) : null;
     if (startedTask) return this.#startedResult(startedTask);
-    const open = this.#store.openTaskIds(caller.agentId).flatMap((taskId) => this.#store.task(taskId) ?? []);
+    const open = this.#store
+      .openTaskIds(caller.agentId, "ordinary")
+      .flatMap((taskId) => this.#store.task(taskId) ?? []);
     if (this.#unfinishedTasks(caller.agentId) >= AGENT_STARTED_UNFINISHED_TASKS)
       return openBotToolFailure(
         sourceText("error.backend.taskUnfinishedLimit", { count: AGENT_STARTED_UNFINISHED_TASKS }),
@@ -812,13 +913,18 @@ export class AgentTasks implements TaskLanes {
     return this.#startedResult(task);
   });
 
-  #archivedToKeepAFreePlace(open: readonly AgentThreadRecord[]): AgentThreadRecord[] {
-    const openAfterStartWithAFreePlace = INPUT_LIMITS.agentTasks - 1;
+  #archivedToKeepAFreePlace(
+    open: readonly AgentThreadRecord[],
+    eligible: (task: AgentThreadRecord) => boolean = isStartedTask,
+    limit: number = INPUT_LIMITS.agentTasks,
+  ): AgentThreadRecord[] {
+    const openAfterStartWithAFreePlace = limit - 1;
     const placesToFree = open.length + 1 - openAfterStartWithAFreePlace;
     if (placesToFree <= 0) return [];
     const idleStartedTasks = open.filter(
       (task) =>
-        isStartedTask(task) &&
+        eligible(task) &&
+        !this.#hooks.sideSessionActive?.(task.taskId) &&
         this.#finished(task) &&
         this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0,
     );
@@ -901,7 +1007,20 @@ export class AgentTasks implements TaskLanes {
 
   changed(agentId: string): void {
     this.#cancelProgressPublish(agentId);
+    this.#archiveFinished(agentId);
     this.#hooks.emit({ type: "agent-tasks-changed", snapshot: this.snapshot(agentId) });
+  }
+
+  #archiveFinished(agentId: string) {
+    for (const [id, owner] of this.#archiveWhenIdle) {
+      if (owner !== agentId) continue;
+      const task = this.#startedBy(agentId, id);
+      if (!task || task.closedAt !== null || task.workflowId !== null) {
+        this.#archiveWhenIdle.delete(id);
+        continue;
+      }
+      if (this.#finished(task)) this.#archiveStarted(task);
+    }
   }
 
   requestsChanged(agentId: string): void {
@@ -936,6 +1055,7 @@ export class AgentTasks implements TaskLanes {
   dispose(): void {
     for (const timer of this.#progressPublish.values()) clearTimeout(timer);
     this.#progressPublish.clear();
+    this.#pendingRoutineArchives.clear();
   }
 
   event(event: AgentEvent): boolean {
@@ -993,9 +1113,18 @@ export class AgentTasks implements TaskLanes {
           });
           if (reports) this.#hooks.fork(this.#reportOnce(task, event, direct));
         }
+        if (this.#pendingRoutineArchives.has(task.taskId)) this.archiveFinishedRoutine(task.agentId, task.taskId);
         return true;
       }
+      case "runtime-snapshot":
       case "queue-changed":
+        if (this.#pendingRoutineArchives.size > 0) {
+          for (const [taskId, { agentId, threadId, background }] of [...this.#pendingRoutineArchives]) {
+            if (event.type === "runtime-snapshot" ? !background : agentId !== event.snapshot.agentId) continue;
+            if (!this.#hooks.backgroundWork(agentId, threadId)) this.archiveFinishedRoutine(agentId, taskId);
+          }
+        }
+        if (event.type === "runtime-snapshot") return false;
         if (this.#store.openTaskIds(event.snapshot.agentId).length > 0) this.changed(event.snapshot.agentId);
         return false;
       default:
@@ -1220,9 +1349,13 @@ export class AgentTasks implements TaskLanes {
 
   #finished(task: AgentThreadRecord): boolean {
     return (
+      !this.#hooks.sideProgress?.(task.taskId) &&
       !this.#conversation.loadedExecutionSnapshot(task.threadId)?.activeTurnId &&
       !this.#hooks.turnActive(task.agentId, task.threadId) &&
-      !this.#mailbox.taskBusy(task.agentId, task.taskId)
+      !this.#mailbox.taskBusy(task.agentId, task.taskId) &&
+      (task.routineId === null ||
+        (!this.#hooks.backgroundWork(task.agentId, task.threadId) &&
+          !this.#mailbox.taskAwaitsTeammate(task.agentId, task.taskId)))
     );
   }
 
@@ -1244,7 +1377,8 @@ export class AgentTasks implements TaskLanes {
       text: expandAttachmentReferences(message.text).slice(0, AGENT_TASK_QUEUED_PREVIEW),
       createdAt: message.createdAt,
     }));
-    const running = activeTurnId !== null || taskWork?.active === true;
+    const sideProgress = task.closedAt === null ? this.#hooks.sideProgress?.(task.taskId) : undefined;
+    const running = activeTurnId !== null || taskWork?.active === true || !!sideProgress;
     const state =
       task.closedAt !== null ? "closed" : running ? "running" : queuedMessages.length > 0 ? "queued" : "idle";
     const hold = state === "queued" ? publicHold(this.#hooks.hold(task.agentId, task.taskId)) : null;
@@ -1258,7 +1392,7 @@ export class AgentTasks implements TaskLanes {
       outcome: task.outcome,
       hold,
       activeTurnId,
-      progress: activeTurnId ? (this.#progress.get(task.taskId) ?? null) : null,
+      progress: activeTurnId ? (this.#progress.get(task.taskId) ?? null) : (sideProgress ?? null),
       error: task.outcome === "failed" ? task.error : null,
       queuedMessages,
       queue: taskWork?.queue ?? [],
@@ -1271,6 +1405,7 @@ export class AgentTasks implements TaskLanes {
       branch: this.#publicBranch(task),
       routineId: task.routineId,
       ...(this.#naming.has(task.taskId) && task.closedAt === null ? { naming: true } : {}),
+      ...(task.closedAt === null && this.#hooks.sideSessionActive?.(task.taskId) ? { liveMeeting: true } : {}),
     };
   }
 

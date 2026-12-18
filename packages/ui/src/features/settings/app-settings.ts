@@ -23,6 +23,7 @@ export const ACTION_SOUND_CHOICES = ["off", ...SOUND_THEMES] as const satisfies 
 export interface GeneralSettingsValue {
   launchAtLogin: boolean | null;
   keepRunningInBackground: boolean | null;
+  showInDock: boolean | null;
   keepAwake: boolean | null;
   keepAwakeOnBattery: boolean | null;
   restoreLastWorkspace: boolean;
@@ -60,6 +61,7 @@ export interface GeneralSettingsValue {
 export const DEFAULT_GENERAL_SETTINGS: GeneralSettingsValue = {
   launchAtLogin: null,
   keepRunningInBackground: null,
+  showInDock: null,
   keepAwake: null,
   keepAwakeOnBattery: null,
   restoreLastWorkspace: true,

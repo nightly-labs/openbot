@@ -167,6 +167,15 @@ export async function checkOpenBotMcp(
       JSON.parse(await readFile(path, "utf8")).expiresAt === null &&
         issued.grants.find((item) => item.name === sample.name)?.expiresAt === null,
     );
+    const listedSample = await manageGrant({ action: "list" });
+    const listedGrant = listedSample.grants.find((item) => item.name === sample.name);
+    pass(
+      "The owner view lists the URL and stdio configuration of a key again, never the key",
+      listedGrant?.url === issued.connection.url &&
+        listedGrant.config === issued.config &&
+        !listedSample.connection &&
+        !JSON.stringify(listedSample).includes(issued.connection.apiKey),
+    );
     await writeFile(path, JSON.stringify(sample));
     pass("A malformed grant with no lifetime cannot use its scopes", (await post(sampleAuth)).status === 401);
     await writeFile(path, JSON.stringify({ ...sample, expiresAt: null, actions: ["tasks", "review"] }));
@@ -313,6 +322,11 @@ export async function checkOpenBotMcp(
         (await proxied("/mcp", listTools, external)).body.includes("start_task") &&
         refused.success &&
         !options.agents.listAgents().some((entry) => entry.name === "Outside scope"),
+    );
+    const externalListed = (await manageGrant({ action: "list" })).grants.find((item) => item.name === "external");
+    pass(
+      "The owner view lists the HTTPS URL of an HTTPS key without a stdio configuration",
+      externalListed?.url === "https://openbot.invalid/mcp" && !externalListed.config,
     );
     await manageGrant({ action: "revoke", name: "external" });
     pass(
@@ -480,9 +494,12 @@ export async function checkOpenBotMcp(
     await manageGrant({ action: "revoke", name: "outbound" });
     await manageGrant({ action: "revoke", name: "specialist" });
     const input = { agentId, text: "STEP:mcp-delegate", requestId: "review" };
+    const peerAgents = z
+      .object({ agents: z.array(z.object({ id: z.string() })) })
+      .parse((await call("list_agents", {}, peer)).structuredContent).agents;
     pass(
-      "MCP rejects a full-access agent even when named in the grant",
-      (await call("start_task", { ...input, agentId: otherId }, peer)).isError === true,
+      "MCP accepts a full-access agent with Computer Use when named in the grant",
+      peerAgents.some((agent) => agent.id === otherId),
     );
     pass(
       "MCP denies unlisted agents and invalid inputs",
@@ -522,6 +539,15 @@ export async function checkOpenBotMcp(
       redirectUri: "https://client.invalid/callback",
     });
     const oauthDeadline = oauth.grants.find((item) => item.name === "oauth-only")?.expiresAt;
+    const oauthList = await manageGrant({ action: "list" });
+    const oauthCode = z.object({ code: z.string() }).parse(JSON.parse(oauth.config ?? "{}")).code;
+    const oauthListed = oauthList.grants.find((item) => item.name === "oauth-only");
+    pass(
+      "The owner view lists the HTTPS URL of an OAuth key without its code",
+      oauthListed?.url === "https://openbot.invalid/mcp" &&
+        !oauthListed.config &&
+        !JSON.stringify(oauthList).includes(oauthCode),
+    );
     await Effect.runPromise(server.stop());
     server = new OpenBotMcpServer(root, options);
     await Effect.runPromise(server.start());

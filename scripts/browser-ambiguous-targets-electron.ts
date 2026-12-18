@@ -188,6 +188,14 @@ async function main(): Promise<void> {
       );
       const ref = intended && /ref=(\d+):(\S+)/u.exec(intended);
       assert(ref?.[1], `No candidate names the intended lesson: ${message}`);
+      const partial = refusal(
+        await call("click", { tabId, target: { kind: "ref", ref: ref[1], revision: Number(ref[1]) } }),
+      );
+      assert.match(partial, /full ref/u);
+      assert.doesNotMatch(partial, /fresh snapshot/u);
+      assert.equal(await clicks(contents), 0);
+      assert.deepEqual(calendar.registrations, []);
+      recordCases("partial-ref-sends-no-input-and-explains-how-to-retry");
       const clicked = await call("click", {
         tabId,
         target: { kind: "ref", ref: `${ref[1]}:${ref[2]}`, revision: Number(ref[1]) },

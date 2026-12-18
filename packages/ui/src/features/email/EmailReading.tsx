@@ -9,6 +9,7 @@ import {
   emailReplyFrom,
 } from "@openbot/contracts/ipc";
 import {
+  AppWindow,
   Archive,
   ArrowDown,
   ArrowUp,
@@ -29,6 +30,7 @@ import {
   Kbd,
   LabelTooltip,
   LabelTooltipTrigger,
+  Link,
   Mail,
   MessageSquareReply,
   Plus,
@@ -678,6 +680,17 @@ function MoreMenu(props: { view: EmailViewState; item: EmailListItem }) {
             {props.item.unread ? t("email.action.markRead") : t("email.action.markUnread")}
             <Kbd class="ui-menu-trailing">{EMAIL_KEYS.unread}</Kbd>
           </DropdownMenu.Item>
+          <Show when={props.view.model.canLink}>
+            <DropdownMenu.Separator />
+            <DropdownMenu.Item onSelect={() => props.view.model.copyLink(props.item, "web")}>
+              <Link aria-hidden="true" />
+              {t("email.action.copyLink")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={() => props.view.model.copyLink(props.item, "app")}>
+              <AppWindow aria-hidden="true" />
+              {t("email.action.copyAppLink")}
+            </DropdownMenu.Item>
+          </Show>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

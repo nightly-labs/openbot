@@ -92,7 +92,13 @@ function elicitationChoices(property: DynamicRecord): ElicitationChoice[] | null
       : titledElicitationChoices(source.oneOf);
   if (titled) return titled;
   if (!Array.isArray(source.enum)) return null;
-  return source.enum.filter(isString).map((value) => ({ text: value, value, description: "" }));
+  const values = source.enum.filter(isString);
+  const names = Array.isArray(source.enumNames) ? source.enumNames : [];
+  const named = names.length === values.length && names.every((name) => isString(name) && name.trim() !== "");
+  return values.map((value, index) => {
+    const name = names[index];
+    return { text: named && isString(name) ? name.trim() : value, value, description: "" };
+  });
 }
 
 function isElicitationMultiSelect(property: DynamicRecord): boolean {

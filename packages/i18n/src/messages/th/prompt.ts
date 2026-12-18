@@ -25,6 +25,7 @@ export const messages = {
   "prompt.approval.agentWorkspace": "เวิร์กสเปซของเอเจนต์",
   "prompt.approval.allow": "อนุญาต",
   "prompt.approval.alwaysAllow": "อนุญาตเสมอ",
+  "prompt.approval.allowForRequest": "อนุญาตสำหรับคำขอนี้",
   "prompt.approval.deny": "ปฏิเสธ",
   "prompt.approval.cut":
     "การ์ดนี้แสดงเฉพาะส่วนต้นของคำขอ จึงมีให้เลือกเพียง “ปฏิเสธ” หากปุ่ม “อนุญาต” ยังไม่แสดงในไม่ช้า ให้อัปเดต OpenBot บนเซิร์ฟเวอร์",

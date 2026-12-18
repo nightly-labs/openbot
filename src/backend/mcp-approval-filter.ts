@@ -80,7 +80,7 @@ interface Refusal {
   readsText: boolean;
 }
 
-function googleServer(url: string): boolean {
+export function googleServer(url: string): boolean {
   return URL.canParse(url) && new URL(url).hostname.endsWith(".googleapis.com");
 }
 

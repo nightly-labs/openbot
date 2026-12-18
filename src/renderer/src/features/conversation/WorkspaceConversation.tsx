@@ -77,11 +77,7 @@ import { useConversationController } from "./conversation-controller-context";
 import { messagePromptRequestKey, promptRequestKey } from "./conversation-keys";
 import type { ConversationThreads } from "./conversation-types";
 import { useDesktopMediaApproval } from "./desktop-media-approval";
-import {
-  createAgentMessageDeleteAccess,
-  desktopAgentMessageDeleteAccess,
-  readerCanDeleteMessage,
-} from "./message-delete-access";
+import { readerCanDeleteMessage } from "./message-delete-access";
 import { trackUsageLimitShown, usageLimitAskFrom } from "./usage-limit-ask";
 
 export function WorkspaceConversation(props: { account: () => CentralAuthUser }) {
@@ -279,7 +275,8 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     return () => turnsPort().agent.clearContext(agent.id, server.id);
   });
 
-  const deletesAnyAgentMessage = createAgentMessageDeleteAccess(desktopAgentMessageDeleteAccess(activeServer));
+  const agentThreads = useAgentThreads();
+  const { deletesAnyAgentMessage, canChat: canChatWithAgent } = agentThreads;
 
   const deleteActiveAgentHistory = createMemo(() => {
     const agent = activeAgent();
@@ -363,6 +360,13 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     };
   });
 
+  const allowForRequestApproval = createMemo(() => {
+    const agent = conversationAgent();
+    const approval = activeApproval();
+    if (!agent || !approval || !serverSupportsCapability(activeServer(), "approval-request-scope-v1")) return undefined;
+    return () => respondToApprovalRequest(agent.id, approval.requestId, "accept", { scope: "request" });
+  });
+
   const composerSignIn = () => {
     const provider = conversationAgent()?.provider;
     return provider !== undefined && isKnownAgentProvider(provider) && connection.connectKind(provider) !== null;
@@ -436,7 +440,6 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
   }
   const { t } = useText();
   const agentTasks = useAgentTasks();
-  const agentThreads = useAgentThreads();
   const mainQueue = createMemo(() => {
     const agent = activeAgent();
     const queue = activeQueue();
@@ -446,6 +449,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     const agent = activeAgent();
     if (!agent || !agentTasks.available()) return undefined;
     return conversationThreads({
+      canChat: canChatWithAgent(agent.id),
       agent: { id: agent.id, updatedAt: agent.updatedAt ?? agent.time },
       tasks: agentTasks,
       tabs: agentThreads,
@@ -522,6 +526,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     <>
       <Conversation
         contextState={contextStates()[activeAgent()?.id ?? ""]}
+        meetEnabled={platform.appInfo()?.meetEnabled}
         platform={platform.appInfo()?.platform}
         onOpenMarketplace={() => setSkillsMarketplaceOpen(true)}
         connectors={connectors.active}
@@ -694,6 +699,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         onPromptResolutionPresented={presentPromptResolution}
         onRespondToApproval={respondToApproval}
         onAlwaysAllowApproval={alwaysAllowApproval()}
+        onAllowForRequestApproval={allowForRequestApproval()}
         mediaApproval={mediaApproval}
         agentAutoApproves={activeAgentAutoApproves()}
         remoteBackupModelsLoaded={remoteAgentAdmin.backupModels() !== undefined}

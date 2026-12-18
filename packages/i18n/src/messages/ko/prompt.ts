@@ -25,6 +25,7 @@ export const messages = {
   "prompt.approval.agentWorkspace": "에이전트 워크스페이스",
   "prompt.approval.allow": "허용",
   "prompt.approval.alwaysAllow": "항상 허용",
+  "prompt.approval.allowForRequest": "이 요청에서 허용",
   "prompt.approval.deny": "거부",
   "prompt.approval.cut":
     "이 카드에는 요청의 앞부분만 표시되어 거부만 할 수 있어요. 허용 버튼이 곧 나타나지 않으면 서버의 OpenBot을 업데이트해 주세요.",

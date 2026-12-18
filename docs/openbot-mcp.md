@@ -4,8 +4,9 @@ The MCP server is off by default. The host that owns the data runs the tools. Up
 the app and the host to manage incoming access on a joined server.
 
 **Use only trusted clients.** Each connection can use the actions and resources you select.
-Give the client a dedicated agent with **Workspace only** selected, no extra folders and
-**Computer Use** off. Workspace access limits writes. The provider can still read files,
+A connection can use each agent that is not hidden, also an agent with **Full access**,
+**Computer Use** or extra folders. For less risk, give the client a dedicated agent with
+**Workspace only** selected, no extra folders and **Computer Use** off. Workspace access limits writes. The provider can still read files,
 run commands and use the network. Keep private data away from the agent. Use a separate
 OS account or host when you need isolation. An app that can already read your OpenBot
 profile can also read local credentials.
@@ -116,7 +117,7 @@ When one account owns two or more servers, the owner or an admin of those server
    into the client. If the client has separate command and argument fields, use the values
    from the configuration. The command keeps the token out of the configuration.
 4. Ask the client to call `list_agents`. Check the returned names before you start work.
-   If the list is empty, check the IDs, profile, access mode, visibility and Computer Use.
+   If the list is empty, check the IDs, profile and visibility.
 
 The helper uses the `mcp` directory in the OpenBot profile. This is
 `~/Library/Application Support/OpenBot/mcp` on macOS, `%APPDATA%\OpenBot\mcp` on Windows
