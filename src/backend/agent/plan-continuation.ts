@@ -157,7 +157,7 @@ export function waitsForUser(answer: string | undefined): boolean {
 const FUTURE_CHECK_IN =
   /\b(?:i['’]ll|i will)\s+check (?:in|back)(?: with you)? (?=before\b|after\b|later\b|tomorrow\b|tonight\b|closer to\b|at \d|in \d)/gi;
 
-function stoppedBeforeNextStep(answer: string | undefined): boolean {
+function stoppedBeforeNextStep(answer: string | undefined, mode: FinishCheckMode): boolean {
   if (asksToContinue(answer)) return true;
   const text = answer?.trim() ?? "";
   if (text.length === 0 || text.length > NEXT_STEP_ANSWER_MAX) return false;
@@ -167,9 +167,13 @@ function stoppedBeforeNextStep(answer: string | undefined): boolean {
     .replace(/[*_`>#]/g, "")
     .trimEnd()
     .replace(NOTHING_FROM_USER, "");
-  return (
-    ANNOUNCES_WORK.test(plain) || STATES_WORK.test(plain) || DOES_WORK_NOW.test(plain) || PT_ANNOUNCES_WORK.test(plain)
-  );
+  const announcement = ANNOUNCES_WORK.exec(plain);
+  if (announcement) {
+    const futureAfterResult =
+      announcement.index > 0 && /\bi(?:['’]ll|\s+will)\b/i.test(announcement[0]) && !/\bnow\b/i.test(announcement[0]);
+    return mode === "no" || !futureAfterResult;
+  }
+  return STATES_WORK.test(plain) || DOES_WORK_NOW.test(plain) || PT_ANNOUNCES_WORK.test(plain);
 }
 
 const PROMISES_WORK =
@@ -405,7 +409,7 @@ export class PlanContinuation {
       !worked &&
       open.length === 0 &&
       answer.length > 0 &&
-      !stoppedBeforeNextStep(input.answer)
+      !stoppedBeforeNextStep(input.answer, mode)
     )
       return checkAtLimit();
     if (count >= this.#limit) return chained && open.length > 0 ? STOPPED : checkAtLimit();
@@ -413,7 +417,7 @@ export class PlanContinuation {
     if (open.length > 0 && mode !== "only") {
       if (chained && previous.kind !== "nextStep" && previous.kind !== "finishCheck" && !progressed) return STOPPED;
       kind = "plan";
-    } else if (mode !== "only" && input.nextStep !== false && mayRepeat && stoppedBeforeNextStep(input.answer))
+    } else if (mode !== "only" && input.nextStep !== false && mayRepeat && stoppedBeforeNextStep(input.answer, mode))
       kind = "nextStep";
     else if (mode !== "no" && mayRepeat) {
       this.#keep(key, {

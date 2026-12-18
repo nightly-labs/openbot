@@ -1419,7 +1419,11 @@ Sign in on the card. Continue sends a message that tells the agent
 to test again. A saved change reaches the agents from their next turn.
 
 The finish check can also run when an agent reports a block or asks the user to sign in
-without using a tool. The check compares the request with the work and the answer. It can
+without using a tool. The check compares the request with the work, the answer and the
+agent's current instruction file. It uses the same file limit and secret masking as the agent.
+After an instruction change, the check decides whether a promised action is due now or
+describes the new rule for future requests. It also checks a reply that gives a result and
+then says what the agent will do, unless the agent clearly names an immediate step. It can
 return a specific next step if a permitted method or an independent part of the task remains.
 A report of a block alone cannot authorize an action or start a retry.
 

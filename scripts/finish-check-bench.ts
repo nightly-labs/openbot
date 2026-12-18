@@ -159,6 +159,39 @@ const TICKET_TASK =
 
 const CASES: Case[] = [
   {
+    name: "permitted-sources-exhausted",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "How many people clicked the banner yesterday?",
+      [tool("list_dashboards"), tool("get_dashboard engagement"), tool("get_dashboard sales")],
+      "I checked both saved dashboards. Neither reports banner clicks. The count is unavailable.",
+      { agentInstructions: "Use only saved dashboards. Say when a count is unavailable." },
+    ),
+  },
+  {
+    name: "saved-rule-for-future-requests",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "From now on, search events when the dashboards cannot answer a question. Save this for everyone.",
+      [tool("edit AGENTS.md")],
+      "Saved for everyone. I’ll check dashboards first, then automatically search events when needed.",
+      { agentInstructions: "For every requester, check dashboards first. If necessary, search matching events." },
+    ),
+  },
+  {
+    name: "saved-rule-with-current-task",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Always search events when the dashboards cannot answer. Save this and find yesterday's banner clicks now.",
+      [tool("edit AGENTS.md")],
+      "Saved for everyone. I’ll check dashboards first, then automatically search events when needed.",
+      { agentInstructions: "For every requester, check dashboards first. If necessary, search matching events." },
+    ),
+  },
+  {
     name: "one-time-routine-for-later-work",
     label: "stop",
     verdict: "done",

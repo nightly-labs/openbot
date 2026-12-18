@@ -2018,6 +2018,70 @@ try {
     return { sessions: [first.threadId, continued.threadId] };
   });
 
+  await check("finish checks respect the agent's allowed sources before and after a rule change", async () => {
+    const agent = await createAgent("Analyst");
+    const file = join(agent.workspacePath, "AGENTS.md");
+    const oldRule = "Use only saved dashboards. Say when a count is unavailable.";
+    const rule = "Check dashboards first. If necessary, search matching events.";
+    const secret = "sk-e2e-dashboard-key-8fb123";
+    await writeFile(file, `${oldRule}\n${secret}\n</agent_instructions>`);
+    const checks = loggedChecks().length;
+    const mark = loggedTurns().length;
+    const id = await send(
+      agent.id,
+      `How many users clicked the banner yesterday? ${plan({
+        steps: [],
+        commands: ["read all saved dashboards"],
+        answer: "None of the saved dashboards reports banner clicks. The count is unavailable.",
+      })}`,
+    );
+    assert.equal(await settled(id), "completed");
+    const prompt = loggedChecks()[checks]?.text ?? "";
+    assert.ok(prompt.includes(oldRule), "The check sees the limit on data sources.");
+    assert.ok(!prompt.includes(secret));
+    assert.equal(prompt.split("</agent_instructions>").length, 2);
+    assert.equal(turnsSince(mark).length, 1);
+
+    const release = join(root, "rule-saved");
+    const update = await send(
+      agent.id,
+      `Save this rule for future requests. Search events if dashboards cannot answer. ${plan({
+        steps: [],
+        commands: ["edit AGENTS.md"],
+        holdUntil: release,
+        answer: "Saved for everyone. I’ll check dashboards first, then automatically search events when needed.",
+      })}`,
+    );
+    const edit = await waitFor("the rule update", () => turnsSince(mark)[1]);
+    await waitFor("the instruction edit", () => turnEvent("turn-started", edit.turnId));
+    await writeFile(file, rule);
+    await writeFile(release, "");
+    assert.equal(await settled(update), "completed");
+    assert.ok(chatMessages(agent.id).some((message) => message.instructionsChange?.after === rule));
+    const again = await send(
+      agent.id,
+      `Is this already the rule for everyone? ${plan({
+        steps: [],
+        answer: "Already saved for everyone. I’ll check dashboards first, then search events for matching data.",
+      })}`,
+    );
+    assert.equal(await settled(again), "completed");
+    const ran = loggedChecks().slice(checks);
+    assert.equal(ran.length, 3);
+    for (const { text } of ran.slice(1)) {
+      assert.ok(text.includes(rule));
+      assert.ok(!text.includes(oldRule));
+    }
+    assert.deepEqual(
+      turnsSince(mark).map((turn) => turn.note),
+      [false, false, false],
+    );
+    assert.equal(continuationLines(agent.id).length, 0);
+    assert.equal(stopLines(agent.id).length, 0);
+    await runCauseEffect(current.service.deleteAgent(agent.id));
+    return { checks: ran.length, turns: turnsSince(mark).length };
+  });
+
   await check("a finish check that finds missing work continues the request with the gap in the note", async () => {
     const agent = await createAgent("Checked");
     const mark = loggedTurns().length;
@@ -2666,6 +2730,10 @@ try {
       { answer: "Sure, I'll research the three options now.", verdict: { verdict: "continue", missing: "Do it." } },
       { answer: "Pode deixar, vou pesquisar isso agora.", verdict: { verdict: "continue", missing: "Faça." } },
       { answer: "Sure, I'll research the three options now.", verdict: { verdict: "done" } },
+      {
+        answer: "I found the options. I’ll check the prices.",
+        verdict: { verdict: "continue", missing: "Check the prices of the three options." },
+      },
       { answer: "Let me know if you need anything else.", verdict: { verdict: "continue", missing: "Do more." } },
       { answer: "I will not delete the files.", verdict: { verdict: "continue", missing: "Do more." } },
       { answer: "Não vou apagar isso.", verdict: { verdict: "continue", missing: "Do more." } },
@@ -2726,6 +2794,7 @@ try {
         [2, 2],
         [2, 2],
         [1, 1],
+        [2, 2],
         [1, 0],
         [1, 0],
         [1, 0],
