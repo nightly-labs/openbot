@@ -2473,7 +2473,7 @@ short-lived `muse serve` host, which gets the same key, for the experimental `ac
 session host does not opt in to experimental MSP, so its strict event decoders see no experimental
 variants. When the account check fails or is late (4 s), for example while the computer is slow, Muse
 stays available: only a `loggedOut` answer that needs a credential shows "Sign in to Muse". A failed turn
-of an unverified Muse checks the account again.
+of an unverified Muse, also of a Workspace only agent, checks the account again, one check at a time.
 
 Muse profile generation fails before the CLI starts. The pinned native host still starts inherited
 MCP servers with `--disable-shell`, `--disable-write`, empty hooks, and session `mcpServers: {}`.

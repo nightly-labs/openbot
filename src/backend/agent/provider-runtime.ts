@@ -493,6 +493,7 @@ export class ProviderRuntime implements ProviderPort {
   #preferredModel: AgentModelId | null;
   readonly #restartAttempts = new Map<AgentProvider, number>();
   readonly #signInRechecks = new Map<AgentProvider, { attempts: number; timer: NodeJS.Timeout | null }>();
+  readonly #accountRechecks = new Set<AgentProvider>();
   readonly #ownSignedOut = new Set<AgentProvider>();
   readonly #firstSignInFailureRechecked = new Set<AgentProvider>();
   readonly #startFailures = new Map<AgentProvider, number>();
@@ -4518,10 +4519,14 @@ export class ProviderRuntime implements ProviderPort {
 
   #recheckUnverifiedAccount(client: AgentClient): void {
     const { provider } = client;
-    if (this.#clients.get(provider) !== client || this.#accounts.get(provider)?.type !== "muse-unverified") return;
+    const shared = this.#clients.get(provider);
+    if (!shared || this.#accounts.get(provider)?.type !== "muse-unverified" || this.#accountRechecks.has(provider))
+      return;
+    this.#accountRechecks.add(provider);
     Effect.runFork(
-      this.#runProviderConnectionCommand(provider, () => this.#refreshAccount(provider, client)).pipe(
+      this.#runProviderConnectionCommand(provider, () => this.#refreshAccount(provider, shared)).pipe(
         Effect.ignore,
+        Effect.ensuring(Effect.sync(() => this.#accountRechecks.delete(provider))),
         Effect.forkIn(this.#scope),
       ),
     );
