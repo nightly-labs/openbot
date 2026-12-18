@@ -21,7 +21,7 @@ interface CodexCommand {
 export class CodexCommandWaits {
   readonly #commands = new Map<string, CodexCommand>();
   readonly #supportsNativeWait: boolean;
-  #starting?: { count: number; signal: Deferred.Deferred<"ready" | "message" | "check_output"> };
+  #starting: { count: number; signal: Deferred.Deferred<"ready" | "message" | "check_output"> } | undefined;
 
   constructor(version: string | undefined) {
     this.#supportsNativeWait = codexSupportsNativeWait(version);
