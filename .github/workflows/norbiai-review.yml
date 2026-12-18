@@ -552,15 +552,28 @@ jobs:
           fi
 
           repo_dir=$(pwd -P)
+          developer_dir=$(xcode-select -p 2>/dev/null || true)
+          git_cmd=git
+          if [ -n "$developer_dir" ]; then
+            export DEVELOPER_DIR="$developer_dir"
+          fi
+          if [ "$(command -v git 2>/dev/null || true)" = "/usr/bin/git" ]; then
+            real_git=$(xcrun --find git 2>/dev/null || true)
+            if [ -n "$real_git" ] && [ -x "$real_git" ]; then
+              real_git_dir=$(dirname "$real_git")
+              export PATH="$real_git_dir:$PATH"
+              git_cmd="\"${real_git}\""
+            fi
+          fi
           {
             printf '\n## Review scope\n\n'
-            printf 'The repository checkout is at `%s` (read-only). Pass paths under it to file reads and searches, and run git with `git -C "%s"`.\n\n' "$repo_dir" "$repo_dir"
+            printf 'The repository checkout is at `%s` (read-only). Pass paths under it to file reads and searches, and run git with `%s -C "%s"`.\n\n' "$repo_dir" "$git_cmd" "$repo_dir"
             if [ "$scope" = since ]; then
               printf 'The last successful review covered commit %s. Review only what changed since then: report a new finding only in that change, or in older code of this PR that the change breaks. The last review already read the rest, and its findings are under `## Previous active findings`: recheck each of them against the full current code as usual.\n' "$reviewed_sha"
               if [ "$reviewed_sha" = "$HEAD_SHA" ]; then
                 printf '\nNo commit has landed since that review. This run exists to weigh the author responses: recheck the previous findings against them and report nothing new.\n'
               fi
-              printf '\nThe diff of the whole PR is `git -C "%s" diff --find-renames %s...%s`. Read one file of it at a time, and only when a change since the last review depends on it.\n' "$repo_dir" "$BASE_SHA" "$HEAD_SHA"
+              printf '\nThe diff of the whole PR is `%s -C "%s" diff --find-renames %s...%s`. Read one file of it at a time, and only when a change since the last review depends on it.\n' "$git_cmd" "$repo_dir" "$BASE_SHA" "$HEAD_SHA"
             else
               printf 'Review the whole PR.\n'
             fi
@@ -584,10 +597,10 @@ jobs:
             if [ "$scope" = since ]; then
               printf '\nFiles this PR changes:\n\n'
               git diff --stat=200 "$BASE_SHA...$HEAD_SHA"
-              diff_command="git -C \"${repo_dir}\" diff --find-renames --unified=${diff_context:-3} ${reviewed_sha} ${HEAD_SHA}"
+              diff_command="${git_cmd} -C \"${repo_dir}\" diff --find-renames --unified=${diff_context:-3} ${reviewed_sha} ${HEAD_SHA}"
               diff_label="The diff since the last review"
             else
-              diff_command="git -C \"${repo_dir}\" diff --find-renames --unified=${diff_context:-3} ${BASE_SHA}...${HEAD_SHA}"
+              diff_command="${git_cmd} -C \"${repo_dir}\" diff --find-renames --unified=${diff_context:-3} ${BASE_SHA}...${HEAD_SHA}"
               diff_label="The full current diff"
             fi
             if [ -n "$diff_context" ] && [ -s "$diff_file" ]; then
