@@ -9,6 +9,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { APP_LANGUAGE_OPTIONS } from "@openbot/i18n/languages";
 import { sourceTranslateFor } from "@openbot/i18n/source";
+import { errorReference } from "@openbot/user-errors";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Typography } from "heroui-native";
@@ -184,7 +185,8 @@ export function WhatsAppConnectorPage({
       else next.set(draftKey(workspaceId), value);
       return next;
     });
-  const overview = query.data;
+  const reference = query.isError ? errorReference(query.error) : null;
+  const overview = reference === "http/401" || reference === "http/403" ? undefined : query.data;
   const edits = (overview?.accounts ?? []).flatMap(({ workspaceId, failureNotices }) => {
     const text = drafts.get(draftKey(workspaceId))?.trim();
     return failureNotices && text !== undefined && text !== failureNotices.text
