@@ -27,6 +27,18 @@ interface Check {
 
 const CHECKS: readonly Check[] = [
   {
+    name: "a status update cannot change approval instructions",
+    method: ["messaging", "statusMessages"],
+    args: [{ platform: "slack", workspaceId: "ipc-input-e2e", texts: { approve: "test" } }],
+    refusal: "Invalid messaging status request.",
+  },
+  {
+    name: "the host refuses an unknown messaging platform",
+    method: ["messaging", "hostStatusMessages"],
+    args: [{ platform: "unknown", workspaceId: "ipc-input-e2e" }, "ipc-input-test-server"],
+    refusal: "Invalid messaging status request.",
+  },
+  {
     name: "openExternal opens no address that the renderer invents",
     method: ["openExternal"],
     args: ["https://attacker.example/"],

@@ -8,6 +8,7 @@ import {
   decodeHostWhatsAppAgentOverview,
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
+  decodeMessagingStatusSettings,
   isAddMessagingOrchestratorResult,
   isConnectWhatsAppAgentResult,
   isDiscordAccess,
@@ -32,6 +33,10 @@ import { decodeRecord, nullableString } from "@openbot/contracts/ipc-decoding";
 import { CONNECTORS_CAPABILITY, CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { DISCORD_ACCESS_CAPABILITY, DISCORD_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/discord-access-v1";
+import {
+  MESSAGING_STATUS_CAPABILITY,
+  MESSAGING_STATUS_ROUTE,
+} from "@openbot/contracts/team-protocol/messaging-status-v1";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import {
   WHATSAPP_AGENT_CONNECTOR_CAPABILITY,
@@ -77,6 +82,7 @@ import {
   parseHostMessagingPlatformInput,
   parseHostMessagingWorkspaceInput,
   parseHostSetMessagingEnabledInput,
+  parseMessagingStatusInput,
   parseMessagingWorkspaceInput,
   parseRemoveWhatsAppSenderInput,
   parseSetDiscordAccessInput,
@@ -121,6 +127,7 @@ interface MessagingIpcDependencies {
     | "removeWhatsAppSender"
     | "answerWhatsAppRequest"
     | "setWhatsAppOwnNumber"
+    | "statusMessages"
     | "setWhatsAppWorkingMessage"
     | "setWhatsAppStatusReactions"
     | "setWhatsAppSenderReadOnly"
@@ -348,6 +355,21 @@ export function messagingIpcHandlers({
       disconnectWhatsAppAgent: payloadHandler(parseMessagingWorkspaceInput, ({ workspaceId }) =>
         runCauseEffect(messaging.disconnectWhatsAppAgent(workspaceId)),
       ),
+      statusMessages: payloadHandler(parseMessagingStatusInput, (input) =>
+        runCauseEffect(messaging.statusMessages(input)),
+      ),
+      hostStatusMessages: scopedHandler(parseMessagingStatusInput, {
+        local: (input) => runCauseEffect(messaging.statusMessages(input)),
+        remote: async (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, MESSAGING_STATUS_CAPABILITY)) return null;
+          return runCauseEffect(
+            remoteServers.request(serverId, MESSAGING_STATUS_ROUTE, decodeMessagingStatusSettings, {
+              method: "POST",
+              body: { ...input },
+            }),
+          );
+        },
+      }),
       hostOverview: scopedHandler(parseHostMessagingPlatformInput, {
         local: ({ platform }) => overview(platform),
         remote: ({ platform }, serverId) =>

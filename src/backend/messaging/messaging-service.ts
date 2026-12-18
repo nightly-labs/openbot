@@ -20,6 +20,10 @@ import type {
   MessagingCredentialState,
   MessagingOverview,
   MessagingPlatform,
+  MessagingStatusInput,
+  MessagingStatusKey,
+  MessagingStatusSettings,
+  MessagingStatusTexts,
   RespondToApprovalInput,
   SetDiscordAccessInput,
   SidebarLayoutSnapshot,
@@ -30,14 +34,19 @@ import type {
   WhatsAppOverview,
   WhatsAppSender,
 } from "@openbot/contracts/ipc";
-import { MESSAGING_CONNECTION_STATES, MESSAGING_LIMITS, WHATSAPP_AGENT_LIMIT } from "@openbot/contracts/ipc";
+import {
+  MESSAGING_CONNECTION_STATES,
+  MESSAGING_LIMITS,
+  MESSAGING_STATUS_LIMIT,
+  WHATSAPP_AGENT_LIMIT,
+} from "@openbot/contracts/ipc";
 import { isDynamicRecord, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import type { DiscordEmbed } from "@openbot/contracts/signal-protocol/discord-api";
 import { TELEGRAM_LINK_CODE_TTL_SECONDS } from "@openbot/contracts/signal-protocol/telegram-route";
 import { SLACK_ORCHESTRATOR_AVATAR } from "@openbot/contracts/slack-app";
 import { TELEGRAM_ORCHESTRATOR_AVATAR } from "@openbot/contracts/telegram-app";
 import { WHATSAPP_ORCHESTRATOR_AVATAR } from "@openbot/contracts/whatsapp-app";
-import { sourceText, sourceTranslateFor, type TranslatedLocale } from "@openbot/i18n/source";
+import { localizeSourceText, sourceText, sourceTranslateFor, type TranslatedLocale } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactPostText, redactText } from "@openbot/logging";
 import { isJidGroup } from "@openbot/whatsapp/baileys";
 import { Deferred, Effect, Exit, Result, Schedule, Schema, Scope, Semaphore } from "effect";
@@ -255,6 +264,8 @@ export class MessagingService {
     this.#whatsapp = options.whatsapp
       ? new WhatsAppConnect({
           runtime: options.whatsapp,
+          locale: this.#locale,
+          statusTexts: (id) => this.#status.texts(id),
           store: options.threads.store,
           history: options.threads.history,
           credentials: options.credentials,
@@ -266,6 +277,7 @@ export class MessagingService {
         })
       : null;
     this.#whatsappAgent = options.whatsappAgent ?? null;
+    if (this.#whatsappAgent) this.#whatsappAgent.locale = this.#locale;
     this.#whatsappAgent?.setSave((workspaceId, patch) => this.#saveWhatsAppAgent(workspaceId, patch));
     this.#sidebar = options.sidebar ?? null;
     this.#status = new MessagingStatusPosts(options.statusPath ?? null);
@@ -385,6 +397,42 @@ export class MessagingService {
 
   telegramOverview(): MessagingOverview {
     return this.#overview("telegram");
+  }
+
+  get #translate() {
+    return sourceTranslateFor(this.#locale());
+  }
+
+  readonly statusMessages = Effect.fn("MessagingService.statusMessages")(function* (
+    this: MessagingService,
+    input: MessagingStatusInput,
+  ) {
+    const record = yield* messagingStep(() => this.#requireConnection(input.platform, input.workspaceId));
+    const id = record.connectionId;
+    if (input.texts) {
+      const changes = input.texts;
+      yield* this.#status
+        .setTexts(id, (saved) => cleanStatusTexts({ ...saved, ...changes }))
+        .pipe(Effect.mapError((error) => new MessagingOperationFailed({ cause: error.cause })));
+    }
+    const t = this.#translate;
+    return {
+      texts: cleanStatusTexts(this.#status.texts(id)),
+      defaults: {
+        working: t("status.messaging.working"),
+        queued: t("status.messaging.queued"),
+        busy: t("status.messaging.busy"),
+        failed: t("status.messaging.failed"),
+        stopped: t("status.messaging.stopped"),
+        delegated: t("status.messaging.delegated"),
+        noAnswer: t("status.messaging.noAnswer"),
+      },
+    } satisfies MessagingStatusSettings;
+  }).bind(this);
+
+  #statusText(id: string, key: MessagingStatusKey, fallback?: string) {
+    const custom = this.#status.texts(id)?.[key];
+    return custom ? redactPostText(custom) : (fallback ?? this.#translate(`status.messaging.${key}`));
   }
 
   whatsappOverview(): WhatsAppOverview {
@@ -1244,7 +1292,11 @@ export class MessagingService {
       yield* live.adapter
         .post(
           { platformChannelId: chatId, replyThreadId: null },
-          { text: sourceText("status.messaging.telegramLinked", { bot: botUsername ? `@${botUsername}` : "OpenBot" }) },
+          {
+            text: this.#translate("status.messaging.telegramLinked", {
+              bot: botUsername ? `@${botUsername}` : "OpenBot",
+            }),
+          },
         )
         .pipe(Effect.catch((failure) => Effect.sync(() => this.#warn(failure.cause))));
   }, Effect.uninterruptible);
@@ -1627,7 +1679,7 @@ export class MessagingService {
             : live.record.platform === "whatsapp"
               ? "status.messaging.whatsappNoAgent"
               : "status.messaging.noAgent";
-      yield* adapter.post(message.target, { text: sourceText(noAgent) }).pipe(toMessagingOperationFailed);
+      yield* adapter.post(message.target, { text: this.#translate(noAgent) }).pipe(toMessagingOperationFailed);
       return;
     }
     const staging = join(this.#downloadsRoot, randomUUID());
@@ -1700,7 +1752,7 @@ export class MessagingService {
                 !this.#withoutNotice(live.record.connectionId, message.target))
             )
               yield* adapter
-                .post(message.target, { text: sourceText("status.messaging.busy") })
+                .post(message.target, { text: this.#statusText(live.record.connectionId, "busy") })
                 .pipe(toMessagingOperationFailed);
             yield* this.#react(live, message.target, message.platformMessageId, "failed");
             return;
@@ -1729,7 +1781,7 @@ export class MessagingService {
                 )
                   return;
                 const messageId = yield* adapter
-                  .post(message.target, { text: sourceText("status.messaging.queued") })
+                  .post(message.target, { text: this.#statusText(live.record.connectionId, "queued") })
                   .pipe(toMessagingOperationFailed);
                 this.#posts.set(key, {
                   connectionId: live.record.connectionId,
@@ -2174,7 +2226,7 @@ export class MessagingService {
       const text = redactPostText(activity.text).replace(MENTION_MARKERS, "");
       const shown = yield* this.#replaceStatus(live.adapter, target, messageId, {
         text: text.length > PROGRESS_TEXT_LIMIT ? `${text.slice(0, PROGRESS_TEXT_LIMIT - 1)}…` : text,
-        buttons: [{ action: "stop" as const, label: sourceText("status.messaging.stop"), token: post.stopToken }],
+        buttons: [{ action: "stop" as const, label: this.#translate("status.messaging.stop"), token: post.stopToken }],
       }).pipe(
         Effect.catch((failure) =>
           Effect.sync(() => {
@@ -2216,8 +2268,8 @@ export class MessagingService {
       });
       if (post?.stopToken) this.#stops.delete(post.stopToken);
       const body = {
-        text: sourceText("status.messaging.working"),
-        buttons: [{ action: "stop" as const, label: sourceText("status.messaging.stop"), token: stopToken }],
+        text: this.#statusText(live.record.connectionId, "working"),
+        buttons: [{ action: "stop" as const, label: this.#translate("status.messaging.stop"), token: stopToken }],
       };
       const existingMessageId = post?.messageId ?? null;
       this.#posts.set(key, {
@@ -2283,7 +2335,7 @@ export class MessagingService {
       if (skipped.length)
         yield* adapter
           .post(target, {
-            text: sourceText("status.messaging.filesSkipped", { names: skipped.join(", ") }),
+            text: this.#translate("status.messaging.filesSkipped", { names: skipped.join(", ") }),
           })
           .pipe(toMessagingOperationFailed);
     }
@@ -2320,16 +2372,18 @@ export class MessagingService {
           .pipe(toMessagingOperationFailed);
         if (messageId) adapter.rememberPost?.(post.target, messageId, final.text);
       } else if (final.text) {
-        const failed = final.reaction === "failed" || final.text === sourceText("status.messaging.failed");
-        const text =
-          failed && live.record.platform === "whatsapp" && isJidGroup(post.target.platformChannelId)
-            ? sourceTranslateFor(this.#locale())("status.messaging.whatsappGroupFailed")
-            : final.text;
+        const status = final.status ?? legacyFinalStatus(final);
+        const groupFailure =
+          status === "failed" && live.record.platform === "whatsapp" && isJidGroup(post.target.platformChannelId);
+        const fallback = groupFailure
+          ? this.#translate("status.messaging.whatsappGroupFailed")
+          : localizeSourceText(final.text, this.#locale());
+        const text = this.#statusText(post.connectionId, status, fallback);
         yield* this.#say(adapter, post.target, placeholder, text);
       } else if (placeholder && adapter.remove)
         yield* adapter.remove(post.target, placeholder).pipe(toMessagingOperationFailed);
       else if (placeholder)
-        yield* this.#say(adapter, post.target, placeholder, sourceText("status.messaging.noAnswer"));
+        yield* this.#say(adapter, post.target, placeholder, this.#statusText(post.connectionId, "noAnswer"));
     }).pipe(
       Effect.tapError((failure) =>
         Effect.gen({ self: this }, function* () {
@@ -2359,6 +2413,7 @@ export class MessagingService {
                 answer: false,
                 text: quiet ? "" : sourceText("status.messaging.failed"),
                 reaction: null,
+                status: "failed",
                 replacesAnswer: true,
               },
             };
@@ -2407,7 +2462,7 @@ export class MessagingService {
         this.#status.restored.delete(key);
         const quiet = this.#withoutNotice(connectionId, post.target) || this.#quietEnd(connectionId, post.target);
         const text = quiet ? "" : sourceText("status.messaging.stopped");
-        post = { ...post, final: { answer: false, text, reaction: "stopped" } };
+        post = { ...post, final: { answer: false, text, status: "stopped", reaction: "stopped" } };
         this.#posts.set(key, post);
       }
       this.#dispatch(this.#serial(linkId, this.#deliverFinal(live, key, post)));
@@ -2501,17 +2556,17 @@ export class MessagingService {
       : undefined;
     const kind =
       approval.kind === "command"
-        ? sourceText("status.messaging.approvalCommand")
+        ? this.#translate("status.messaging.approvalCommand")
         : approval.kind === "file-change"
-          ? sourceText("status.messaging.approvalFileChange")
-          : sourceText("status.messaging.approvalPermissions");
+          ? this.#translate("status.messaging.approvalFileChange")
+          : this.#translate("status.messaging.approvalPermissions");
     const detail = redactText([approval.command, approval.cwd, approval.reason].filter(Boolean).join("\n"))
       .replace(MENTION_MARKERS, "")
       .slice(0, APPROVAL_TEXT_LIMIT);
     const text = [
       teammate
-        ? sourceText("status.messaging.approvalTitleTeammate", { agent: teammate })
-        : sourceText("status.messaging.approvalTitle"),
+        ? this.#translate("status.messaging.approvalTitleTeammate", { agent: teammate })
+        : this.#translate("status.messaging.approvalTitle"),
       `**${kind}**`,
       detail ? `\`\`\`\n${detail}\n\`\`\`` : "",
     ]
@@ -2547,8 +2602,18 @@ export class MessagingService {
       .post(pending.target, {
         text: pending.text,
         buttons: [
-          { action: "accept", label: sourceText("status.messaging.approve"), token: pending.accept, style: "primary" },
-          { action: "decline", label: sourceText("status.messaging.deny"), token: pending.decline, style: "danger" },
+          {
+            action: "accept",
+            label: this.#translate("status.messaging.approve"),
+            token: pending.accept,
+            style: "primary",
+          },
+          {
+            action: "decline",
+            label: this.#translate("status.messaging.deny"),
+            token: pending.decline,
+            style: "danger",
+          },
         ],
       })
       .pipe(
@@ -2580,7 +2645,7 @@ export class MessagingService {
     if (!messageId || !live) return;
     yield* live.adapter
       .edit(pending.target, messageId, {
-        text: `${pending.text}\n${sourceText("status.messaging.answeredOnHost")}`,
+        text: `${pending.text}\n${this.#translate("status.messaging.answeredOnHost")}`,
       })
       .pipe(toMessagingOperationFailed);
   });
@@ -2599,7 +2664,7 @@ export class MessagingService {
           .postPrivate(
             action.target,
             action.actorId,
-            sourceText("status.messaging.onlyRequester", { user: adapter.mention(stop.authorId) }),
+            this.#translate("status.messaging.onlyRequester", { user: adapter.mention(stop.authorId) }),
             action.replyHandle,
           )
           .pipe(toMessagingOperationFailed);
@@ -2611,7 +2676,7 @@ export class MessagingService {
     const pending = this.#approvals.get(action.token);
     if (!pending || pending.connectionId !== live.record.connectionId) {
       yield* adapter
-        .edit(action.target, action.platformMessageId, { text: sourceText("status.messaging.requestInactive") })
+        .edit(action.target, action.platformMessageId, { text: this.#translate("status.messaging.requestInactive") })
         .pipe(Effect.catch(() => Effect.void));
       return;
     }
@@ -2621,8 +2686,8 @@ export class MessagingService {
           action.target,
           action.actorId,
           pending.allowedUserId
-            ? sourceText("status.messaging.onlyRequester", { user: adapter.mention(pending.allowedUserId) })
-            : sourceText("status.messaging.hostOnly"),
+            ? this.#translate("status.messaging.onlyRequester", { user: adapter.mention(pending.allowedUserId) })
+            : this.#translate("status.messaging.hostOnly"),
           action.replyHandle,
         )
         .pipe(toMessagingOperationFailed);
@@ -2635,8 +2700,8 @@ export class MessagingService {
         .pipe(toMessagingOperationFailed),
     );
     const outcome = Result.isFailure(answered)
-      ? sourceText("status.messaging.requestInactive")
-      : sourceText(action.decision === "accept" ? "status.messaging.approvedBy" : "status.messaging.deniedBy", {
+      ? this.#translate("status.messaging.requestInactive")
+      : this.#translate(action.decision === "accept" ? "status.messaging.approvedBy" : "status.messaging.deniedBy", {
           user: adapter.mention(action.actorId),
         });
     for (const [key, candidate] of this.#approvals) if (candidate === pending) this.#approvals.delete(key);
@@ -2927,6 +2992,30 @@ function token(): string {
   return randomBytes(16).toString("hex");
 }
 
+function legacyFinalStatus(final: PendingFinal): MessagingStatusKey {
+  if (final.reaction === "stopped" || final.text === sourceText("status.messaging.stopped")) return "stopped";
+  if (final.text === sourceText("status.messaging.noAnswer")) return "noAnswer";
+  if (final.reaction === "done") return "delegated";
+  return "failed";
+}
+
+function cleanStatusTexts(texts?: Partial<MessagingStatusTexts>): MessagingStatusTexts {
+  const clean = (key: MessagingStatusKey) =>
+    redactPostText(texts?.[key] ?? "")
+      .replace(MENTION_MARKERS, "")
+      .trim()
+      .slice(0, MESSAGING_STATUS_LIMIT);
+  return {
+    working: clean("working"),
+    queued: clean("queued"),
+    busy: clean("busy"),
+    delegated: clean("delegated"),
+    stopped: clean("stopped"),
+    failed: clean("failed"),
+    noAnswer: clean("noAnswer"),
+  };
+}
+
 function finalPost(
   activity: Exclude<MessagingActivity, { type: "started" | "progress" }>,
   delegated: (onlyThisMessage: boolean) => string | null,
@@ -2939,12 +3028,14 @@ function finalPost(
   if (activity.type === "cancelled" || activity.status === "interrupted")
     return {
       answer: false,
+      status: "stopped",
       text: quiet || answerOnly ? "" : sourceText("status.messaging.stopped"),
       reaction: reacts ? "stopped" : null,
     };
   if (activity.status === "failed")
     return {
       answer: false,
+      status: "failed",
       text: quiet ? "" : (activity.reason ?? sourceText("status.messaging.failed")),
       reaction: reacts ? "failed" : null,
     };
@@ -2959,7 +3050,7 @@ function finalPost(
     isQuietAnswer(activity.answer)
       ? delegated(true)
       : null;
-  if (quietHandoff) return { answer: false, text: quietHandoff, reaction };
+  if (quietHandoff) return { answer: false, text: quietHandoff, status: "delegated", reaction };
   if (activity.answer && isQuietAnswer(activity.answer) && quietClearsReaction)
     return { answer: false, text: "", reaction: null, ...(reacts ? { clearsReceived: true } : {}) };
   if (
@@ -2970,9 +3061,9 @@ function finalPost(
   if (activity.answer) return { answer: true, text: redactPostText(activity.answer), reaction };
   if (answerOnly || activity.teammateRequest) return { answer: false, text: "", reaction };
   const delegatedText = activity.followUp ? null : delegated(false);
-  if (delegatedText) return { answer: false, text: delegatedText, reaction };
+  if (delegatedText) return { answer: false, text: delegatedText, status: "delegated", reaction };
   if (sendsFiles && activity.files.length) return { answer: false, text: "", reaction };
-  return { answer: false, text: sourceText("status.messaging.noAnswer"), reaction };
+  return { answer: false, status: "noAnswer", text: sourceText("status.messaging.noAnswer"), reaction };
 }
 
 function filteredRecent(

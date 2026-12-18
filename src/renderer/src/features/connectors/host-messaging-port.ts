@@ -4,6 +4,7 @@ import type { MessagingApi } from "./messaging-connector";
 
 export type HostMessagingApi = Pick<
   MessagingDesktopApi,
+  | "hostStatusMessages"
   | "hostOverview"
   | "hostConnect"
   | "hostDisconnect"
@@ -25,6 +26,7 @@ export function hostMessagingApi(
     return method(host(), id);
   };
   return {
+    statusMessages: (input) => call((api, id) => api.hostStatusMessages(input, id)),
     overview: (platform) => call((api, id) => api.hostOverview({ platform }, id)),
     connect: (target) =>
       call((api, id) =>

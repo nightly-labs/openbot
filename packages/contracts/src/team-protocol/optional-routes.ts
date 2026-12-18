@@ -136,6 +136,7 @@ import { MEMBER_MESSAGE_STATS_CODECS } from "./member-message-stats-v1";
 import { MEMORY_REVIEW_CODECS } from "./memory-review-v1";
 import { MESSAGE_DELETE_CODECS } from "./message-delete-v1";
 import { MESSAGE_PINS_CODECS } from "./message-pins-v1";
+import { MESSAGING_STATUS_CODECS } from "./messaging-status-v1";
 import { MODEL_STEERING_CODECS } from "./model-steering-v1";
 import { MODEL_VISIBILITY_KEPT_CODECS } from "./model-visibility-kept-v1";
 import { MODEL_VISIBILITY_CODECS } from "./model-visibility-v1";
@@ -417,6 +418,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...AGENT_VOICES_CODECS,
   ...WHATSAPP_CONNECTOR_CODECS,
   ...WHATSAPP_WORKING_MESSAGE_CODECS,
+  ...MESSAGING_STATUS_CODECS,
   ...WHATSAPP_STATUS_REACTIONS_CODECS,
   ...WHATSAPP_READ_ONLY_CODECS,
   ...WHATSAPP_EVERY_MESSAGE_CODECS,

@@ -26,13 +26,19 @@ import {
   whatsappStatus,
 } from "@/features/servers/model/connectors";
 import { useConnectorAction } from "@/features/servers/model/use-server-connectors";
-import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import {
+  SettingsContent,
+  SettingsGroupRow,
+  SettingsRow,
+  SettingsSection,
+} from "@/features/settings/components/settings-content";
 import { SettingsSwitch } from "@/features/settings/components/settings-controls";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { type MobileText, useText } from "@/shared/lib/text";
 import { UserRound, UsersRound } from "@/shared/ui/icons";
+import { MessagingStatusRows } from "./messaging-status-rows";
 
 const AVATAR_SIZE = 32;
 const ICON_SIZE = 20;
@@ -243,112 +249,130 @@ export function WhatsAppConnectorPage({
         const settings = account(connection.workspaceId);
         return (
           <SettingsSection
-            key={connection.workspaceId}
+            rowsDrawSeparators
+            key={JSON.stringify([serverId, connection.platform, connection.workspaceId])}
             title={index === 0 ? t("mobile.server.connectors.whatsapp.numbersTitle") : undefined}
           >
-            <SettingsRow
-              disclosure={false}
-              supportingText={numberNote(text, connection, settings)}
-              trailing={
-                <Typography.Paragraph
-                  type="body-xs"
-                  className={kind === "attention" ? "text-warning-text" : "text-grouped-secondary"}
-                >
-                  {t(CONNECTION_KIND_KEYS[kind])}
-                </Typography.Paragraph>
-              }
-            >
-              <Typography.Paragraph>{name}</Typography.Paragraph>
-            </SettingsRow>
-            {kind === "live" || kind === "paused" ? (
-              <SettingsRow>
-                <SettingsSwitch
-                  value={connection.enabled}
-                  disabled={action.busy}
-                  label={t("mobile.server.connectors.answerMessages")}
-                  dark={theme === "dark"}
-                  onValueChange={(enabled) =>
-                    run(() => setWhatsAppEnabled({ workspaceId: connection.workspaceId, enabled }, serverId))
-                  }
-                />
+            <SettingsGroupRow>
+              <SettingsRow
+                disclosure={false}
+                supportingText={numberNote(text, connection, settings)}
+                trailing={
+                  <Typography.Paragraph
+                    type="body-xs"
+                    className={kind === "attention" ? "text-warning-text" : "text-grouped-secondary"}
+                  >
+                    {t(CONNECTION_KIND_KEYS[kind])}
+                  </Typography.Paragraph>
+                }
+              >
+                <Typography.Paragraph>{name}</Typography.Paragraph>
               </SettingsRow>
+            </SettingsGroupRow>
+            {kind === "live" || kind === "paused" ? (
+              <SettingsGroupRow>
+                <SettingsRow>
+                  <SettingsSwitch
+                    value={connection.enabled}
+                    disabled={action.busy}
+                    label={t("mobile.server.connectors.answerMessages")}
+                    dark={theme === "dark"}
+                    onValueChange={(enabled) =>
+                      run(() => setWhatsAppEnabled({ workspaceId: connection.workspaceId, enabled }, serverId))
+                    }
+                  />
+                </SettingsRow>
+              </SettingsGroupRow>
             ) : null}
             {settings ? (
-              <SettingsRow supportingText={t("mobile.server.connectors.whatsapp.ownNumberDescription")}>
-                <SettingsSwitch
-                  value={settings.ownNumber}
-                  disabled={action.busy}
-                  label={t("mobile.server.connectors.whatsapp.ownNumber")}
-                  dark={theme === "dark"}
-                  onValueChange={(ownNumber) =>
-                    run(() => setWhatsAppOwnNumber({ workspaceId: connection.workspaceId, ownNumber }, serverId))
-                  }
-                />
-              </SettingsRow>
+              <SettingsGroupRow>
+                <SettingsRow supportingText={t("mobile.server.connectors.whatsapp.ownNumberDescription")}>
+                  <SettingsSwitch
+                    value={settings.ownNumber}
+                    disabled={action.busy}
+                    label={t("mobile.server.connectors.whatsapp.ownNumber")}
+                    dark={theme === "dark"}
+                    onValueChange={(ownNumber) =>
+                      run(() => setWhatsAppOwnNumber({ workspaceId: connection.workspaceId, ownNumber }, serverId))
+                    }
+                  />
+                </SettingsRow>
+              </SettingsGroupRow>
             ) : null}
             {settings && settings.workingMessage !== undefined ? (
-              <SettingsRow supportingText={t("mobile.server.connectors.whatsapp.workingMessageDescription")}>
-                <SettingsSwitch
-                  value={settings.workingMessage}
-                  disabled={action.busy}
-                  label={t("mobile.server.connectors.whatsapp.workingMessage")}
-                  dark={theme === "dark"}
-                  onValueChange={(workingMessage) =>
-                    run(() =>
-                      setWhatsAppWorkingMessage({ workspaceId: connection.workspaceId, workingMessage }, serverId),
-                    )
-                  }
-                />
-              </SettingsRow>
+              <SettingsGroupRow>
+                <SettingsRow supportingText={t("mobile.server.connectors.whatsapp.workingMessageDescription")}>
+                  <SettingsSwitch
+                    value={settings.workingMessage}
+                    disabled={action.busy}
+                    label={t("mobile.server.connectors.whatsapp.workingMessage")}
+                    dark={theme === "dark"}
+                    onValueChange={(workingMessage) =>
+                      run(() =>
+                        setWhatsAppWorkingMessage({ workspaceId: connection.workspaceId, workingMessage }, serverId),
+                      )
+                    }
+                  />
+                </SettingsRow>
+              </SettingsGroupRow>
             ) : null}
             {settings && settings.statusReactions !== undefined ? (
-              <SettingsRow supportingText={t("mobile.server.connectors.whatsapp.statusReactionsDescription")}>
-                <SettingsSwitch
-                  value={settings.statusReactions}
-                  disabled={action.busy}
-                  label={t("mobile.server.connectors.whatsapp.statusReactions")}
-                  dark={theme === "dark"}
-                  onValueChange={(statusReactions) =>
-                    run(() =>
-                      setWhatsAppStatusReactions({ workspaceId: connection.workspaceId, statusReactions }, serverId),
-                    )
-                  }
-                />
-              </SettingsRow>
+              <SettingsGroupRow>
+                <SettingsRow supportingText={t("mobile.server.connectors.whatsapp.statusReactionsDescription")}>
+                  <SettingsSwitch
+                    value={settings.statusReactions}
+                    disabled={action.busy}
+                    label={t("mobile.server.connectors.whatsapp.statusReactions")}
+                    dark={theme === "dark"}
+                    onValueChange={(statusReactions) =>
+                      run(() =>
+                        setWhatsAppStatusReactions({ workspaceId: connection.workspaceId, statusReactions }, serverId),
+                      )
+                    }
+                  />
+                </SettingsRow>
+              </SettingsGroupRow>
             ) : null}
+            <MessagingStatusRows serverId={serverId} connection={connection} disabled={action.busy} />
             {connection.state === "invalid_token" || connection.state === "secret_storage_unavailable" ? (
-              <SettingsRow
-                disclosure={false}
-                disabled={action.busy}
-                accessibilityLabel={rowLabel(t("mobile.server.connectors.whatsapp.linkAgain"), name)}
-                onPress={openLink}
-              >
-                <Typography.Paragraph className="text-accent">
-                  {t("mobile.server.connectors.whatsapp.linkAgain")}
-                </Typography.Paragraph>
-              </SettingsRow>
+              <SettingsGroupRow>
+                <SettingsRow
+                  disclosure={false}
+                  disabled={action.busy}
+                  accessibilityLabel={rowLabel(t("mobile.server.connectors.whatsapp.linkAgain"), name)}
+                  onPress={openLink}
+                >
+                  <Typography.Paragraph className="text-accent">
+                    {t("mobile.server.connectors.whatsapp.linkAgain")}
+                  </Typography.Paragraph>
+                </SettingsRow>
+              </SettingsGroupRow>
             ) : kind === "attention" ? (
+              <SettingsGroupRow>
+                <SettingsRow
+                  disclosure={false}
+                  disabled={action.busy}
+                  accessibilityLabel={rowLabel(t("mobile.server.connectors.reconnect"), name)}
+                  onPress={() => run(() => reconnectWhatsAppNumber({ workspaceId: connection.workspaceId }, serverId))}
+                >
+                  <Typography.Paragraph className="text-accent">
+                    {t("mobile.server.connectors.reconnect")}
+                  </Typography.Paragraph>
+                </SettingsRow>
+              </SettingsGroupRow>
+            ) : null}
+            <SettingsGroupRow>
               <SettingsRow
                 disclosure={false}
                 disabled={action.busy}
-                accessibilityLabel={rowLabel(t("mobile.server.connectors.reconnect"), name)}
-                onPress={() => run(() => reconnectWhatsAppNumber({ workspaceId: connection.workspaceId }, serverId))}
+                accessibilityLabel={rowLabel(t("mobile.server.connectors.disconnect"), name)}
+                onPress={() => disconnect(connection)}
               >
-                <Typography.Paragraph className="text-accent">
-                  {t("mobile.server.connectors.reconnect")}
+                <Typography.Paragraph className="text-danger-text">
+                  {t("mobile.server.connectors.disconnect")}
                 </Typography.Paragraph>
               </SettingsRow>
-            ) : null}
-            <SettingsRow
-              disclosure={false}
-              disabled={action.busy}
-              accessibilityLabel={rowLabel(t("mobile.server.connectors.disconnect"), name)}
-              onPress={() => disconnect(connection)}
-            >
-              <Typography.Paragraph className="text-danger-text">
-                {t("mobile.server.connectors.disconnect")}
-              </Typography.Paragraph>
-            </SettingsRow>
+            </SettingsGroupRow>
           </SettingsSection>
         );
       })}
