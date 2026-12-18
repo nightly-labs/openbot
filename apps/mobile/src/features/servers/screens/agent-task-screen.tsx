@@ -9,7 +9,7 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, useColorScheme, View } from "react-native";
 import { KeyboardGestureArea } from "react-native-keyboard-controller";
 import Animated, { useSharedValue } from "react-native-reanimated";
@@ -31,9 +31,10 @@ import { ChatHeader } from "@/features/chat/components/chat-header";
 import { ChatMessageList } from "@/features/chat/components/chat-message-list";
 import { ChatSyncStatus } from "@/features/chat/components/chat-sync-status";
 import { DRAFT_THREAD_ID, useChatThreadMenu } from "@/features/chat/components/chat-thread-menu";
+import { addPastedFiles, ChatDropTarget } from "@/features/chat/components/composer-paste-target";
 import { useMarkThreadRead, useThreadOpeningUnread } from "@/features/chat/components/use-agent-thread-reads";
 import { useBranchThread } from "@/features/chat/components/use-branch-thread";
-import { useChatAttachments } from "@/features/chat/components/use-chat-attachments";
+import { type ChatAttachments, useChatAttachments } from "@/features/chat/components/use-chat-attachments";
 import { useChatMotion } from "@/features/chat/components/use-chat-motion";
 import {
   useComposerDictation,
@@ -187,6 +188,29 @@ function TaskNote({ note }: { note: string }) {
         <ArrowLeft color={String(foreground)} size={20} style={MIRROR_IN_RTL} />
         <Typography.Paragraph weight="semibold">{t("common.back")}</Typography.Paragraph>
       </Pressable>
+    </View>
+  );
+}
+
+function ThreadDropFrame({
+  background,
+  dropEnabled,
+  attachments,
+  panel,
+  children,
+}: {
+  background: string;
+  dropEnabled: boolean;
+  attachments: ChatAttachments;
+  panel: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <View className="flex-1" style={{ backgroundColor: background }}>
+      <ChatDropTarget enabled={dropEnabled} onDropFiles={(dropped) => addPastedFiles(attachments, dropped)}>
+        {children}
+      </ChatDropTarget>
+      {panel}
     </View>
   );
 }
@@ -816,7 +840,29 @@ function AgentTaskChat({
   }
 
   return (
-    <View className="flex-1" style={{ backgroundColor: background }}>
+    <ThreadDropFrame
+      background={background}
+      dropEnabled={isFocused && filesAllowed && canSend && !secretRequest && !secretQuestion && !dictating}
+      attachments={attachments}
+      panel={
+        canChat && filesAllowed && attachments.menuAnchor && isFocused ? (
+          <ChatAttachmentPanel
+            anchor={attachments.menuAnchor}
+            appActive={appActive}
+            attachments={attachments}
+            context={contextMeter}
+            fallbackBackground={fieldBackground}
+            foreground={foreground}
+            keyboardHeight={motion.keyboardHeight}
+            keyboardOffset={keyboardOffset}
+            liquidGlassAvailable={liquidGlassAvailable}
+            onClose={attachments.closeMenu}
+            onUseSkill={mentionSkills.length ? () => setSkillPickerVersion((version) => version + 1) : undefined}
+            progress={menuProgress}
+          />
+        ) : null
+      }
+    >
       <KeyboardGestureArea
         style={{ flex: 1 }}
         textInputNativeID="chat-composer-input"
@@ -1041,22 +1087,6 @@ function AgentTaskChat({
           )}
         </Animated.View>
       </KeyboardGestureArea>
-      {canChat && filesAllowed && attachments.menuAnchor && isFocused ? (
-        <ChatAttachmentPanel
-          anchor={attachments.menuAnchor}
-          appActive={appActive}
-          attachments={attachments}
-          context={contextMeter}
-          fallbackBackground={fieldBackground}
-          foreground={foreground}
-          keyboardHeight={motion.keyboardHeight}
-          keyboardOffset={keyboardOffset}
-          liquidGlassAvailable={liquidGlassAvailable}
-          onClose={attachments.closeMenu}
-          onUseSkill={mentionSkills.length ? () => setSkillPickerVersion((version) => version + 1) : undefined}
-          progress={menuProgress}
-        />
-      ) : null}
-    </View>
+    </ThreadDropFrame>
   );
 }
