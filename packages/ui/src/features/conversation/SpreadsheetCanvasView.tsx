@@ -438,6 +438,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
         void openWorkbookBytes(
           untrack(() => props.bytes),
           false,
+          untrack(() => props.openCanvas),
         );
       }
     }
@@ -451,11 +452,11 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     });
   };
 
-  const openWorkbookBytes = async (bytes: Uint8Array, resetView: boolean) => {
+  const openWorkbookBytes = async (bytes: Uint8Array, resetView: boolean, openCanvas: OpenSpreadsheetCanvas) => {
     const generation = ++openGeneration;
     if (resetView) setLoading(true);
     try {
-      const opened = await props.openCanvas(bytes);
+      const opened = await openCanvas(bytes);
       if (generation !== openGeneration) {
         opened.dispose();
         return;
@@ -480,17 +481,17 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     } catch {
       if (generation !== openGeneration) return;
       setLoading(false);
-      props.onFallback?.();
+      untrack(() => props.onFallback)?.();
     }
   };
 
   createEffect(
-    () => ({ bytes: props.bytes, key: props.fileKey }),
-    ({ bytes, key }) => {
+    () => ({ bytes: props.bytes, key: props.fileKey, openCanvas: props.openCanvas }),
+    ({ bytes, key, openCanvas }) => {
       const switchedFile = key !== lastFileKey;
       lastFileKey = key;
       const resetView = switchedFile || !activeHandle;
-      void openWorkbookBytes(bytes, resetView);
+      void openWorkbookBytes(bytes, resetView, openCanvas);
     },
   );
 

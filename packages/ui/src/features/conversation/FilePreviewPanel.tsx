@@ -532,7 +532,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
           />
         </Show>
         <Show when={previewKind() === "document"}>
-          <WordFilePreview class="file-preview-markdown" bytes={file()?.bytes ?? null} />
+          <WordFilePreview class="file-preview-document" bytes={file()?.bytes ?? null} onOpenLink={props.onOpenLink} />
         </Show>
         <Show when={previewKind() === "none"}>
           <div class="file-preview-unsupported">
