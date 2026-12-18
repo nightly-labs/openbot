@@ -1326,6 +1326,7 @@ export function createMarketplaceController(
         server_kind: mcpServerKind(),
         ...(result.error ? { failure_code: "mcp_server_test_failed" } : {}),
       });
+      await readSignIns(serverId);
       return result;
     },
     setEnabled: async (id, enabled) => {
