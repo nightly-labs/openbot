@@ -14,7 +14,7 @@ import {
   tickHostD1,
   withHostD1Truth,
 } from "../src/server/host-d1";
-import { d1Source } from "../src/server/observed-d1";
+import { d1Source, observedD1 } from "../src/server/observed-d1";
 import { createWorkerHandler } from "../src/server/worker-handler";
 import { sqliteD1 } from "./sqlite-d1";
 
@@ -212,6 +212,9 @@ const worker = createWorkerHandler(async (request, bindings) => {
       target: hostD1WriteTruth(dbBindings) ? "host" : "main",
       displayIsHost: d1Source(display) === d1Source(hostD1),
     });
+  }
+  if (request.method === "GET" && url.pathname === "/health/live") {
+    return Response.json({ service: "openbot-auth-api", status: "ok" });
   }
   return new Response(null, { status: 404 });
 });
@@ -606,10 +609,69 @@ try {
   writeModeFailureThrew = true;
 }
 const directMovedScopeCheck = await withHostD1Truth(workerBindings(), async () => hostD1WriteTruth(workerBindings()));
+const emptyMain = sqliteD1(new DatabaseSync(":memory:"));
+const unmigratedHost = sqliteD1(new DatabaseSync(":memory:"));
+const readFallbackUnmigrated = await resolveHostD1Truth({
+  DB: emptyMain,
+  HOST_DB: unmigratedHost,
+  HOST_D1_MODE: "read",
+});
+const healthLiveResponse = await worker.fetch(new Request("https://api.openbot.run/health/live"), {
+  DB: mainD1,
+  HOST_DB: brokenHost,
+  HOST_D1_MODE: "write",
+  MARKETPLACE_INGRESS_RATE_LIMITER: limiter,
+});
 check(
-  "fallback safety: read falls back to main only when main is open; read with closed main and write mode fail closed",
-  readFallbackOpen === "main" && readFallbackClosedThrew && writeModeFailureThrew && directMovedScopeCheck === null,
-  { readFallbackOpen, readFallbackClosedThrew, writeModeFailureThrew, directMovedScopeCheck },
+  "fallback safety: read falls back to main when open or unmigrated, read with closed main and write mode fail closed, and /health/live bypasses HOST_DB",
+  readFallbackOpen === "main" &&
+    readFallbackUnmigrated === "main" &&
+    readFallbackClosedThrew &&
+    writeModeFailureThrew &&
+    directMovedScopeCheck === null &&
+    healthLiveResponse.status === 200,
+  {
+    readFallbackOpen,
+    readFallbackUnmigrated,
+    readFallbackClosedThrew,
+    writeModeFailureThrew,
+    directMovedScopeCheck,
+    healthLiveStatus: healthLiveResponse.status,
+  },
+);
+
+main.prepare("UPDATE host_d1_capture SET closed = 1 WHERE id = 1").run();
+host.prepare("UPDATE host_d1_state SET truth = 'main', closed = 0 WHERE id = 1").run();
+forgetHostD1Truth(hostD1);
+await resolveHostD1Truth({ DB: mainD1, HOST_DB: hostD1, HOST_D1_MODE: "write" });
+host.prepare("UPDATE host_d1_state SET truth = 'host', closed = 0 WHERE id = 1").run();
+let sessionAttempts = 0;
+const sessionRetryTarget = await withHostD1Truth({ DB: mainD1, HOST_DB: hostD1, HOST_D1_MODE: "write" }, async () => {
+  sessionAttempts += 1;
+  const targetDb = hostD1WriteTruth({ HOST_DB: hostD1, HOST_D1_MODE: "write" }) ?? observedD1(mainD1);
+  try {
+    await targetDb
+      .withSession("first-primary")
+      .prepare("UPDATE remote_hosts SET name = 'Session Retried' WHERE host_id = 'host-1'")
+      .run();
+    return hostD1WriteTruth({ HOST_DB: hostD1, HOST_D1_MODE: "write" }) ? "host" : "main";
+  } catch {
+    return "caught";
+  }
+});
+main.prepare("UPDATE host_d1_capture SET closed = 0 WHERE id = 1").run();
+host.prepare("UPDATE host_d1_state SET truth = 'main', closed = 0 WHERE id = 1").run();
+forgetHostD1Truth(hostD1);
+check(
+  "ObservedDatabase.withSession forwards host_d1_moved to withHostD1Truth retry even when caught",
+  sessionAttempts === 2 &&
+    sessionRetryTarget === "host" &&
+    scalar(host, "SELECT name FROM remote_hosts WHERE host_id = 'host-1'") === "Session Retried",
+  {
+    sessionAttempts,
+    sessionRetryTarget,
+    hostName: scalar(host, "SELECT name FROM remote_hosts WHERE host_id = 'host-1'"),
+  },
 );
 
 await mkdir(OUT, { recursive: true });

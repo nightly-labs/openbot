@@ -127,14 +127,18 @@ export function requestAccountAttribution(): AccountAttribution {
   return new AccountAttribution({ database: bindings.DB, analytics: accountAnalytics(bindings) });
 }
 
-const authServices = new WeakMap<WorkerBindings, AuthService>();
+const authServices = new WeakMap<
+  WorkerBindings,
+  { readonly hostTruth: D1Database | null; readonly service: AuthService }
+>();
 
 export function requestAuthService(): AuthService {
   const bindings = requireWorkerBindings(env);
+  const hostTruth = hostD1WriteTruth(bindings);
   const known = authServices.get(bindings);
-  if (known) return known;
+  if (known && known.hostTruth === hostTruth) return known.service;
   const service = buildAuthService(bindings);
-  authServices.set(bindings, service);
+  authServices.set(bindings, { hostTruth, service });
   return service;
 }
 
@@ -746,14 +750,18 @@ export function requestOwnerTransferEmailDelivery(): OwnerTransferEmailDelivery 
   return createOwnerTransferEmailDelivery(bindings, accountAnalytics(bindings));
 }
 
-const remoteControlPlanes = new WeakMap<WorkerBindings, RemoteControlPlane>();
+const remoteControlPlanes = new WeakMap<
+  WorkerBindings,
+  { readonly hostTruth: D1Database | null; readonly remote: RemoteControlPlane }
+>();
 
 function sharedRemoteControlPlane(bindings: WorkerBindings): RemoteControlPlane {
   if (!inRequestAuthEventLeases()) return new RemoteControlPlane(bindings, { schedule });
+  const hostTruth = hostD1WriteTruth(bindings);
   const known = remoteControlPlanes.get(bindings);
-  if (known) return known;
+  if (known && known.hostTruth === hostTruth) return known.remote;
   const remote = new RemoteControlPlane(bindings, { schedule });
-  remoteControlPlanes.set(bindings, remote);
+  remoteControlPlanes.set(bindings, { hostTruth, remote });
   return remote;
 }
 

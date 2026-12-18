@@ -103,8 +103,9 @@ async function mainOpen(main: D1Database | undefined): Promise<boolean> {
       .prepare(`SELECT closed FROM ${HOST_D1.prefix}_d1_capture WHERE id = 1`)
       .first<{ closed: number }>();
     return row?.closed !== 1;
-  } catch {
-    return false;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return /no such table/i.test(message);
   }
 }
 

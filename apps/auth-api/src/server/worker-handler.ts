@@ -1,5 +1,5 @@
 import { ACCOUNT_LIVE_BROWSER_PATH, ACCOUNT_LIVE_PATH, hostLiveHostId } from "@openbot/contracts/account-live";
-import { Effect, Result } from "effect";
+import { Effect, Exit, Result } from "effect";
 import { routeRequest as routeHostedSiteRequest } from "../../../site-router/src/index";
 import { passkeyWalletHostResponse } from "../lib/near-sign-csp";
 import { OPENBOT_SITE_URL } from "../lib/site-metadata";
@@ -36,7 +36,6 @@ import { runApiEffect } from "./effect-runtime";
 import {
   HOST_D1_MOVED_TRIES,
   type HostD1ModeBindings,
-  type HostD1TruthBindings,
   hostD1Main,
   hostD1Mode,
   hostD1Rows,
@@ -132,11 +131,12 @@ function canCloneRequestBody(request: Request): boolean {
   );
 }
 
-function hostTruthEffect<A, E>(bindings: HostD1TruthBindings, work: () => Effect.Effect<A, E>): Effect.Effect<A, E> {
-  return Effect.flatMap(
-    Effect.promise(() => withHostD1Truth(bindings, () => runApiEffect(Effect.exit(work())))),
-    (exit) => exit,
-  );
+function parseClonedRequest(value: unknown): Request | null {
+  return value instanceof Request ? value : null;
+}
+
+function cloneRetryRequest(request: Request): Request | null {
+  return parseClonedRequest(request.clone());
 }
 
 const expiredAccessTokenResponse = Effect.fn("Worker.expiredAccessTokenResponse")(function* (
@@ -247,7 +247,7 @@ export function createWorkerHandler(
   return {
     async fetch(request: Request, workerBindings: WorkerFetchBindings, context?: WorkerExecutionContext) {
       const runAttempt = (attemptRequest: Request) =>
-        withRequestContinent(request, () =>
+        withRequestContinent(attemptRequest, () =>
           withRequestAuthEventLeases(() =>
             withD1RequestSession(
               attemptRequest,
@@ -258,7 +258,11 @@ export function createWorkerHandler(
           ),
         );
       const mode = hostD1Mode(workerBindings);
-      if (!workerBindings.HOST_DB || (mode !== "read" && mode !== "write")) {
+      if (
+        !workerBindings.HOST_DB ||
+        (mode !== "read" && mode !== "write") ||
+        new URL(request.url).pathname === "/health/live"
+      ) {
         return withStrictTransportSecurity(await runAttempt(request));
       }
       let currentRequest = request;
@@ -270,11 +274,7 @@ export function createWorkerHandler(
             const hasBody = currentRequest.body !== null;
             nextClone =
               hasBody && attempt < HOST_D1_MOVED_TRIES && canCloneRequestBody(currentRequest)
-                ? new Request(currentRequest.url, {
-                    method: currentRequest.method,
-                    headers: currentRequest.headers,
-                    body: currentRequest.clone().body,
-                  })
+                ? cloneRetryRequest(currentRequest)
                 : null;
             return runAttempt(currentRequest);
           },
@@ -409,70 +409,64 @@ export function createWorkerHandler(
         return null;
       });
       const sitesBucket = bindings.SITES;
+      const runTruthTask = <A, E>(work: () => Effect.Effect<A, E>) =>
+        withHostD1Truth(bindings, () => runApiEffect(Effect.exit(work())));
+      const runPlainTask = <A, E>(effect: Effect.Effect<A, E>) => runApiEffect(Effect.exit(effect));
+      const [
+        retentionExit,
+        sitesExit,
+        salesExit,
+        poolExit,
+        contaboExit,
+        referralExit,
+        holdsExit,
+        grantsExit,
+        snapshotsExit,
+        activityExit,
+        deletionExit,
+        mailReputationExit,
+      ] = await Promise.all([
+        runTruthTask(() => hostingThenRetention),
+        sitesBucket
+          ? runTruthTask(() =>
+              new HostedSiteService(
+                appsD1(bindings),
+                sitesBucket,
+                Date.now,
+                undefined,
+                undefined,
+                false,
+                appsD1Main(bindings),
+                hostD1Rows(bindings),
+              ).cleanup(now),
+            )
+          : Promise.resolve(Exit.succeed(null)),
+        runPlainTask(tickSalesAnalytics(bindings, now)),
+        runTruthTask(() => tickHostedPool(bindings, now)),
+        runTruthTask(() => tickContaboPool(bindings, now)),
+        runPlainTask(tickReferralCredit(bindings)),
+        runTruthTask(() => tickCreditHolds(bindings, now)),
+        runTruthTask(() => tickCreditGrants(bindings, now)),
+        runPlainTask(tickCreditBalanceSnapshots(bindings, now)),
+        runPlainTask(tickAccountActivity(bindings, now)),
+        runTruthTask(() => tickAccountDeletion(bindings, now)),
+        runPlainTask(tickMailReputation(bindings, now)),
+      ]);
       const [retention, sites] = await runApiEffect(
-        Effect.all(
-          [
-            Effect.exit(hostTruthEffect(bindings, () => hostingThenRetention)),
-            Effect.exit(
-              sitesBucket
-                ? hostTruthEffect(bindings, () =>
-                    new HostedSiteService(
-                      appsD1(bindings),
-                      sitesBucket,
-                      Date.now,
-                      undefined,
-                      undefined,
-                      false,
-                      appsD1Main(bindings),
-                      hostD1Rows(bindings),
-                    ).cleanup(now),
-                  )
-                : Effect.succeed(null),
-            ),
-            Effect.exit(tickSalesAnalytics(bindings, now)),
-            Effect.exit(hostTruthEffect(bindings, () => tickHostedPool(bindings, now))),
-            Effect.exit(hostTruthEffect(bindings, () => tickContaboPool(bindings, now))),
-            Effect.exit(tickReferralCredit(bindings)),
-            Effect.exit(hostTruthEffect(bindings, () => tickCreditHolds(bindings, now))),
-            Effect.exit(hostTruthEffect(bindings, () => tickCreditGrants(bindings, now))),
-            Effect.exit(tickCreditBalanceSnapshots(bindings, now)),
-            Effect.exit(tickAccountActivity(bindings, now)),
-            Effect.exit(hostTruthEffect(bindings, () => tickAccountDeletion(bindings, now))),
-            Effect.exit(tickMailReputation(bindings, now)),
-          ],
-          { concurrency: "unbounded" },
-        ).pipe(
-          Effect.flatMap(
-            ([
-              retentionExit,
-              sitesExit,
-              salesExit,
-              poolExit,
-              contaboExit,
-              referralExit,
-              holdsExit,
-              grantsExit,
-              snapshotsExit,
-              activityExit,
-              deletionExit,
-              mailReputationExit,
-            ]) =>
-              Effect.all([
-                retentionExit,
-                sitesExit,
-                salesExit,
-                poolExit,
-                contaboExit,
-                referralExit,
-                holdsExit,
-                grantsExit,
-                snapshotsExit,
-                activityExit,
-                deletionExit,
-                mailReputationExit,
-              ]),
-          ),
-        ),
+        Effect.all([
+          retentionExit,
+          sitesExit,
+          salesExit,
+          poolExit,
+          contaboExit,
+          referralExit,
+          holdsExit,
+          grantsExit,
+          snapshotsExit,
+          activityExit,
+          deletionExit,
+          mailReputationExit,
+        ]),
       );
       if (retention) log(retention);
       if (sites) console.info("Hosted site cleanup completed.", sites);
@@ -628,6 +622,7 @@ const tickHostedPool = Effect.fn("HostedPool.tick")(function* (
 });
 
 type ContaboPoolBindings = Pick<WorkerBindings, "DB"> &
+  HostD1ModeBindings &
   Partial<
     Pick<
       WorkerBindings,
@@ -650,7 +645,7 @@ const tickContaboPool = Effect.fn("ContaboPool.tick")(function* (bindings: Conta
   const send = (input: string, init: RequestInit) => fetch(input, init);
   const alert = createHostedPoolAlert(bindings.HOSTED_POOL_ALERT_WEBHOOK_URL, send);
   const result = yield* refillContaboPool({
-    database: bindings.DB,
+    database: hostD1Rows(bindings),
     contabo: new ContaboClient({ clientId, clientSecret, user, password }, send),
     alert,
     authApiUrl,

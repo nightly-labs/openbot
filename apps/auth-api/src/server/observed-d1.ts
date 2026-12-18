@@ -208,7 +208,7 @@ class ObservedDatabase implements D1Database {
   }
 
   withSession(constraintOrBookmark?: D1SessionBookmark | D1SessionConstraint): D1DatabaseSession {
-    return this.source.withSession(constraintOrBookmark);
+    return new ObservedSession(this.source.withSession(constraintOrBookmark), this.sampler);
   }
 
   dump(): Promise<ArrayBuffer> {

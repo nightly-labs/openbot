@@ -14,7 +14,7 @@ import { runApiEffect } from "./effect-runtime";
 import { HOST_AUTH_PUSH_TABLE, HostAuthPush, hostAuthPushOn } from "./host-auth-push";
 import { hostCopySinkName } from "./host-copy-sink-shard";
 import { sameHash } from "./host-credential-cache";
-import { hostD1WriteTruth, withHostD1Truth } from "./host-d1";
+import { hostD1WriteTruth, resolveHostD1Truth, withHostD1Truth } from "./host-d1";
 import {
   announceHostPresence,
   HOST_LIVE_CREDENTIAL_HEADER,
@@ -360,31 +360,23 @@ export class HostState extends DurableObject<WorkerBindings> {
   }
 
   #storedCredential(hostId: string, credential: string): Effect.Effect<HostLiveCredentialCheck> {
-    return Effect.promise(() =>
-      withHostD1Truth(this.env, () =>
-        runApiEffect(
-          Effect.suspend(() => {
-            const read = (database: D1Database) =>
-              Effect.tryPromise(() =>
-                database.prepare(HOST_CREDENTIAL).bind(hostId).first<{ machine_token_hash: string | null }>(),
-              ).pipe(
-                Effect.map((row) => (row?.machine_token_hash ? sameHash(row.machine_token_hash, credential) : false)),
-              );
-            const hostTruth = this.#hostTruth();
-            const checked = hostTruth
-              ? read(primaryD1(hostTruth))
-              : read(replicaD1(this.env.DB)).pipe(
-                  Effect.flatMap((matches) => (matches ? Effect.succeed(true) : read(primaryD1(this.env.DB)))),
-                );
-            return checked.pipe(
-              Effect.map((matches): HostLiveCredentialCheck => (matches ? "valid" : "invalid")),
-              Effect.catch(() =>
-                Effect.sync(() => console.error("Host live credential check failed.")).pipe(
-                  Effect.as<HostLiveCredentialCheck>("unknown"),
-                ),
-              ),
+    const read = (database: D1Database) =>
+      Effect.tryPromise(() =>
+        database.prepare(HOST_CREDENTIAL).bind(hostId).first<{ machine_token_hash: string | null }>(),
+      ).pipe(Effect.map((row) => (row?.machine_token_hash ? sameHash(row.machine_token_hash, credential) : false)));
+    return Effect.tryPromise(() => resolveHostD1Truth(this.env)).pipe(
+      Effect.flatMap((truth) => {
+        const hostTruth = truth === "host" && this.env.HOST_DB ? primaryD1(this.env.HOST_DB) : null;
+        return hostTruth
+          ? read(hostTruth)
+          : read(replicaD1(this.env.DB)).pipe(
+              Effect.flatMap((matches) => (matches ? Effect.succeed(true) : read(primaryD1(this.env.DB)))),
             );
-          }),
+      }),
+      Effect.map((matches): HostLiveCredentialCheck => (matches ? "valid" : "invalid")),
+      Effect.catch(() =>
+        Effect.sync(() => console.error("Host live credential check failed.")).pipe(
+          Effect.as<HostLiveCredentialCheck>("unknown"),
         ),
       ),
     );
