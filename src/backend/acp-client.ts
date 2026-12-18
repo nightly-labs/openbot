@@ -5294,7 +5294,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (status === "completed") return false;
     if (!this.#flavor.keepsFailedPrompts) return status === "failed";
     if (turn.sessionLost || isSessionNotFound(error, thread.id, this.#flavor)) return true;
-    return status === "failed" && !turn.promptConfirmed;
+    return status === "failed" && !turn.unprompted && !turn.promptConfirmed;
   }
 
   readonly #completeTurn = Effect.fn("AcpAgentClient.completeTurn")(function* (
