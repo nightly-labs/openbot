@@ -99,6 +99,7 @@ export function desktopMemorySourceApi(
             });
             if (connection.keepApiKey) return config.id;
             const result = await calls.testMcpServer({ config }, mcpServerId);
+            if (connection.isCancelled?.()) return config.id;
             if (result.error) throw new Error(result.error);
             await calls.saveMcpServer({ config }, mcpServerId);
             return config.id;

@@ -38,7 +38,9 @@ import {
   type AgentTaskHold,
   type AttachmentDataInput,
   agentMemoryAppAccountId,
+  agentMemoryAppConfig,
   agentMemoryAppServerId,
+  isValidMemoryAppUrl,
   type BitwardenConnectorStatus,
   type CentralAuthUser,
   CHANNEL_CHATS_CAPABILITY,
@@ -905,6 +907,7 @@ import { type AgentAccessState, otherMembersAgentIds } from "../src/main/agent-a
 import { createAgentDefaultsPreferenceStore } from "../src/main/agent-defaults-preference-store";
 import { createAgentDefaultsSettings } from "../src/main/agent-defaults-settings";
 import { createAgentFolders } from "../src/main/agent-folders";
+import { handleExternalMemoryTool } from "../src/backend/agent/external-memory";
 import { createAgentHostSettings } from "../src/main/agent-host-settings";
 import { AgentImportService } from "../src/main/agent-import-service";
 import { createAgentInstructionsFiles } from "../src/main/agent-instructions-files";
@@ -9633,6 +9636,77 @@ try {
           },
         ]),
       [summary(adminLocalHindsight), summary(readLocalHindsight)],
+    );
+    const externalToolCalls: Array<{ tool: string; args: unknown }> = [];
+    const multiBankConfig = agentMemoryAppConfig("hindsight", "agent-ada", {
+      url: localHindsightUrl,
+      apiKey: "local-hindsight-token",
+    });
+    const singleBankConfig = agentMemoryAppConfig("hindsight", "agent-ada", {
+      url: "http://localhost:8888/mcp/my-bank/",
+    });
+    const runExternalTool = (
+      configs: Array<typeof multiBankConfig>,
+      source: { app: "hindsight"; mcpServerId: string; bankId?: string },
+      tool: string,
+      args: { text?: string; query?: string },
+    ) =>
+      Effect.runPromise(
+        handleExternalMemoryTool({
+          params: {
+            threadId: "thread-1",
+            turnId: "turn-1",
+            callId: "call-1",
+            namespace: "openbot",
+            tool,
+            arguments: args,
+          },
+          agentId: "agent-ada",
+          source,
+          servers: {
+            list: () => configs,
+            signIns: () => [],
+            redact: (value) => value,
+            callTool: (_config, calledTool, calledArgs) => {
+              externalToolCalls.push({ tool: calledTool, args: calledArgs });
+              return Effect.succeed({ result: { content: [{ type: "text", text: "ok" }] } });
+            },
+          },
+          redact: (value) => value,
+        }),
+      );
+    const localRemember = await runExternalTool(
+      [multiBankConfig],
+      { app: "hindsight", mcpServerId: multiBankConfig.id, bankId: "shared-bank" },
+      "remember",
+      { text: "Remember this fact" },
+    );
+    const singleRemember = await runExternalTool(
+      [singleBankConfig],
+      { app: "hindsight", mcpServerId: singleBankConfig.id, bankId: "ignored-bank" },
+      "remember",
+      { text: "Single bank fact" },
+    );
+    const disabledRecall = await runExternalTool(
+      [{ ...multiBankConfig, enabled: false }],
+      { app: "hindsight", mcpServerId: multiBankConfig.id },
+      "search_memories",
+      { query: "fact" },
+    );
+    check(
+      "external memory tools route local Hindsight without OAuth, honor custom bankId, omit bank_id on single-bank URLs, reject invalid URLs, and fail when disabled",
+      localRemember.success &&
+        singleRemember.success &&
+        !disabledRecall.success &&
+        isDeepStrictEqual(externalToolCalls, [
+          { tool: "retain", args: { bank_id: "shared-bank", content: "Remember this fact" } },
+          { tool: "retain", args: { content: "Single bank fact" } },
+        ]) &&
+        !isValidMemoryAppUrl("http://user:pass@localhost:8888/mcp") &&
+        !isValidMemoryAppUrl("http://localhost:8888/mc\np") &&
+        !isValidMemoryAppUrl("http://localhost:8888/mcp#frag") &&
+        isValidMemoryAppUrl("http://localhost:8888/mcp"),
+      [localRemember, singleRemember, disabledRecall, externalToolCalls],
     );
     const adminOff = await call("POST", AGENT_MEMORY_SOURCE_ROUTES.update, {
       token: adaToken,

@@ -52,6 +52,7 @@ export function webMemorySourceApi(
     });
     if (connection.keepApiKey) return config.id;
     const result = await run(testMcpServer(request(), { config }));
+    if (connection.isCancelled?.()) return config.id;
     if (result.error) throw new Error(result.error);
     await run(saveMcpServer(request(), { config }));
     return config.id;

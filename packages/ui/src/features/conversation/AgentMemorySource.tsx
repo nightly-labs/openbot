@@ -51,6 +51,7 @@ export interface SelfHostedMemorySourceConnection {
   url: string;
   apiKey?: string;
   keepApiKey?: boolean;
+  isCancelled?: () => boolean;
 }
 
 export interface AgentMemorySourceApi {
@@ -239,24 +240,31 @@ export function AgentMemorySourceRows(props: {
       return;
     }
     const apiKey = state.apiKey.trim();
-    const current = state.data?.memory === app ? state.data.account : null;
+    const existing = state.data?.memory === app ? state.data.account : null;
     const keepApiKey = Boolean(
-      current?.selfHosted && current.signedIn && current.url === url && !apiKey && !state.removeApiKey,
+      existing?.selfHosted && existing.signedIn && existing.url === url && !apiKey && !state.removeApiKey,
     );
-    const saved = await save(async (api, agentId) => {
-      const mcpServerId = await connect(app, agentId, {
-        url,
-        ...(apiKey ? { apiKey } : {}),
-        ...(keepApiKey ? { keepApiKey: true } : {}),
-      });
-      return api.update({
-        agentId,
-        memory: app,
-        mcpServerId,
-        ...(bankId ? { bankId } : {}),
-      });
-    });
-    if (saved)
+    const attempt = ++signInAttempt;
+    const current = () => attempt === signInAttempt;
+    const saved = await save(
+      async (api, agentId) => {
+        const mcpServerId = await connect(app, agentId, {
+          url,
+          ...(apiKey ? { apiKey } : {}),
+          ...(keepApiKey ? { keepApiKey: true } : {}),
+          isCancelled: () => !current(),
+        });
+        if (!current()) throw new SignInAbandoned();
+        return api.update({
+          agentId,
+          memory: app,
+          mcpServerId,
+          ...(bankId ? { bankId } : {}),
+        });
+      },
+      () => !current(),
+    );
+    if (saved && current())
       setState((s) => {
         s.signingIn = null;
       });
@@ -319,7 +327,9 @@ export function AgentMemorySourceRows(props: {
   };
   const savedKeyMatchesUrl = () => {
     const current = state.data?.memory === state.signingIn ? state.data?.account : null;
-    return Boolean(current?.selfHosted && current.hasApiKey && current.url === state.serverUrl.trim());
+    return Boolean(
+      current?.selfHosted && current.signedIn && current.hasApiKey && current.url === state.serverUrl.trim(),
+    );
   };
   const secondRowValue = () => {
     const current = account();

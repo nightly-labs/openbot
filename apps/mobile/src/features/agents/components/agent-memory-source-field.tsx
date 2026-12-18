@@ -170,9 +170,7 @@ export function AgentMemorySourceField(props: AgentHostFieldsProps) {
       return;
     }
     if (!relay.mounted.current) return;
-    setConnectingLocal(false);
-    setEditingLocal(null);
-    await save(settings, {
+    const updated = await save(settings, {
       memory: app,
       account: {
         mcpServerId: config.id,
@@ -184,6 +182,9 @@ export function AgentMemorySourceField(props: AgentHostFieldsProps) {
         ...(trimmedBank ? { bankId: trimmedBank } : {}),
       },
     });
+    if (!relay.mounted.current) return;
+    setConnectingLocal(false);
+    if (updated) setEditingLocal(null);
   }
 
   function confirmConnect(app: AgentMemoryApp) {
@@ -231,6 +232,7 @@ export function AgentMemorySourceField(props: AgentHostFieldsProps) {
     editingLocal &&
       settings.memory === editingLocal &&
       settings.account?.selfHosted &&
+      settings.account.signedIn &&
       settings.account.hasApiKey &&
       settings.account.url === serverUrl.trim(),
   );

@@ -53,6 +53,7 @@ export interface UpdateAgentMemorySourceInput {
 }
 
 const ACCOUNT_NAME_LIMIT = 200;
+const MCP_ACCOUNT_FRAGMENT_MAX_LENGTH = 65;
 
 export function isAgentMemoryApp(value: unknown): value is AgentMemoryApp {
   return isOneOf(AGENT_MEMORY_APPS, value);
@@ -118,9 +119,17 @@ export function agentMemoryAppSupportsSelfHosted(app: AgentMemoryApp): boolean {
 
 export function isValidMemoryAppUrl(url: string): boolean {
   const trimmed = url.trim();
-  if (!trimmed || trimmed.length > INPUT_LIMITS.mcpUrl) return false;
+  if (!trimmed || trimmed.length > INPUT_LIMITS.mcpUrl - MCP_ACCOUNT_FRAGMENT_MAX_LENGTH || hasControlChar(trimmed))
+    return false;
   const parsed = URL.parse(trimmed);
-  return parsed !== null && (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname.length > 0;
+  return (
+    parsed !== null &&
+    (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+    parsed.hostname.length > 0 &&
+    parsed.username === "" &&
+    parsed.password === "" &&
+    parsed.hash === ""
+  );
 }
 
 export function agentMemoryAppServerId(app: AgentMemoryApp, agentId: string): string {
