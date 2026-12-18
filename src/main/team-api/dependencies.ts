@@ -578,7 +578,7 @@ export interface TeamApiAdmin {
   >;
   sharedTables?: Pick<AgentService, "listTables" | "deleteTable">;
   marketplaceAgents?: Pick<AgentMarketplaceService, "install">;
-  agentTemplates?: Pick<AgentTemplateService, "install" | "preview" | "publish" | "readAvatar" | "unpublish">;
+  agentTemplates?: Pick<AgentTemplateService, "install" | "preview" | "publish" | "unpublish">;
   providers?: TeamApiProviders;
   identity?: TeamApiHostIdentity;
   update?: Pick<
