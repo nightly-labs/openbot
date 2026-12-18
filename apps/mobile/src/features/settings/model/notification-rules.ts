@@ -9,6 +9,7 @@ export const useNotificationRules = create<{
 let epoch = 0;
 let nextChangeId = 0;
 const saves = new Map<string, number>();
+const loads = new Map<string, symbol>();
 const pending = new Map<string, { id: number; change: (rules: NotificationRules) => NotificationRules }[]>();
 const queues = new Map<string, Promise<void>>();
 const confirmed = new Map<string, NotificationRules>();
@@ -18,18 +19,23 @@ function withPending(serverId: string, rules: NotificationRules): NotificationRu
 }
 
 export async function loadNotificationRules(serverId: string, load: () => Promise<NotificationRules>): Promise<void> {
-  const started = { epoch, saves: saves.get(serverId) ?? 0 };
+  const read = Symbol();
+  const saveGeneration = saves.get(serverId);
+  const current = () => loads.get(serverId) === read && saves.get(serverId) === saveGeneration;
+  loads.set(serverId, read);
   try {
     const rules = await load();
-    if (started.epoch !== epoch || started.saves !== (saves.get(serverId) ?? 0)) return;
+    if (!current()) return;
     confirmed.set(serverId, rules);
     put(serverId, withPending(serverId, rules));
   } catch (cause) {
-    if (started.epoch !== epoch) return;
+    if (!current()) return;
     useNotificationRules.setState((state) => ({
       loadFailed: state.loadFailed.includes(serverId) ? state.loadFailed : [...state.loadFailed, serverId],
     }));
     throw cause;
+  } finally {
+    if (loads.get(serverId) === read) loads.delete(serverId);
   }
 }
 
@@ -83,6 +89,7 @@ export async function writeNotificationRules(
 export function clearNotificationRules(): void {
   epoch += 1;
   saves.clear();
+  loads.clear();
   pending.clear();
   queues.clear();
   confirmed.clear();
