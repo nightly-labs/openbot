@@ -25,6 +25,7 @@ export interface ProbeSession {
 export type ProbeRequest =
   | { op: "credits-state"; userId: string; reads: "request" | "replica" }
   | { op: "credits-currency"; userId: string; reads: "request" | "replica" }
+  | { op: "license-currency"; userId: string; reads: "request" | "replica" }
   | { op: "set-license-quietly"; userId: string; currency: string; status: string }
   | { op: "purge-locked-currency"; userId: string }
   | { op: "revoke-member"; actorUserId: string; hostId: string; membershipId: string }
@@ -172,6 +173,20 @@ async function run(request: ProbeRequest, env: ProbeEnv, database: D1Database, o
       });
       return outcome(
         billing.credits.getState(request.userId, request.reads).pipe(Effect.map((state) => state.currency)),
+      );
+    }
+    case "license-currency": {
+      const billing = new BillingService({
+        database,
+        billing: env.DB,
+        serverWallets: serverWalletCache({ SERVER_WALLET_CACHE: options.serverWallets }),
+        secretKey: "sk_test_probe",
+        webhookSecret: null,
+        fetch: async () => Response.json({ object: "list", data: [], has_more: false }),
+        now,
+      });
+      return outcome(
+        billing.license.getState(request.userId, request.reads).pipe(Effect.map((state) => state.currency)),
       );
     }
     case "set-license-quietly":
