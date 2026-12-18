@@ -2686,7 +2686,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         },
         (mcpServerId, agentId) => this.#mcpAgentAccess?.(mcpServerId, agentId) ?? true,
       ),
-      gmailAccounts: () => this.#mcp.accountTokens(GMAIL_MCP_URL),
+      gmailAccounts: (agentId) =>
+        this.#mcp.accountTokens(
+          GMAIL_MCP_URL,
+          (id) => agentId === undefined || (this.#mcpAgentAccess?.(id, agentId) ?? true),
+        ),
       ...(options.marketplaceAppServer === undefined ? {} : { marketplaceAppServer: options.marketplaceAppServer }),
       ...(options.listedMarketplaceApps === undefined ? {} : { listedMarketplaceApps: options.listedMarketplaceApps }),
       githubConnected: () => Boolean(githubConnector?.mcpServer()),

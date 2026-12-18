@@ -562,10 +562,11 @@ reply carries the refusal there.
 Two OpenBot tools use the Gmail REST API (`gmail.googleapis.com`) with the token of the Gmail MCP
 sign-in, on the host, so they also work on a joined server: `send_gmail_draft`
 ([`gmail-drafts.ts`](../../src/backend/gmail-drafts.ts)) and `save_gmail_attachments`
-([`gmail-attachments.ts`](../../src/backend/gmail-attachments.ts)). `save_gmail_attachments` reads a
-thread (or, when no thread has the ID, a message) and saves its attachments in `email-files/` of the
-agent's workspace, up to 10 files and 50 MB, so the agent can read them as files. These calls are not MCP calls, so the meter does not count them. They do not work in an
-external chat. `bun run test:gmail-attachments` checks the download.
+([`gmail-attachments.ts`](../../src/backend/gmail-attachments.ts)). Before it reads a token for an
+attachment, the host checks that the agent has access to that Gmail account. The tool reads a
+thread or, if no thread has the ID, a message. It saves up to 10 files and 50 MB in `email-files/`
+in the agent's workspace. The MCP meter excludes these REST calls. Both tools refuse requests
+from external chats. `bun run test:gmail-attachments` checks the download.
 
 A server that does not register OpenBot by itself needs a **sign-in app**: an OAuth app that the
 admin registers with the provider. The user enters its client ID in the "Sign-in app" section of the
