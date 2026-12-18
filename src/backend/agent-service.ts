@@ -2862,7 +2862,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         runsTurn: (agentId) => this.#runsTurn(agentId),
         interrupt: (agentId, turnId, mayStop) => {
           this.#turn.markAgentStop(turnId);
-          return this.#interruptTurn(agentId, turnId, undefined, mayStop, true).pipe(
+          return this.#interruptTurn(agentId, turnId, undefined, mayStop, true, true).pipe(
             Effect.tap((stopped) => (stopped ? Effect.void : Effect.sync(() => this.#turn.forgetOpenBotStop(turnId)))),
             Effect.tapError(() => Effect.sync(() => this.#turn.forgetOpenBotStop(turnId))),
             toToolOperationFailed,
