@@ -97,6 +97,7 @@ export interface AgentClient {
   threadProjectId?(externalThreadId: string): Effect.Effect<string | null, ProviderClientOperationError>;
   carriedSessionId?(externalThreadId: string): Effect.Effect<string | null, ProviderClientOperationError>;
   releaseIdleThreads?(): Effect.Effect<void, ProviderClientOperationError>;
+  reloadMcpServers?(): Effect.Effect<void>;
   releaseFolderProcesses?(folder: string): Effect.Effect<boolean | null>;
   releaseQuietBackgroundThreads?(): Effect.Effect<void, ProviderClientOperationError>;
   readSessionSettings?(
