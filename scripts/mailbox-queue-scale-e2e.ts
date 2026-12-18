@@ -164,6 +164,48 @@ async function checkDeliveryReads(mailbox: MailboxStore, seeded: Seeded[]): Prom
   return started;
 }
 
+async function checkReceipts(mailbox: MailboxStore): Promise<void> {
+  const a = "receipt-a";
+  const b = "receipt-b";
+  const before = await runCauseEffect(
+    mailbox.enqueue({ sender: { kind: "user" }, recipientAgentIds: [a], text: "Earlier message." }),
+  );
+  const input = {
+    sender: { kind: "user" as const },
+    recipientAgentIds: [a, b],
+    text: "Two recipients.",
+    idempotencyKey: "receipt:queue-scale",
+  };
+  const receipt = await runCauseEffect(mailbox.enqueue(input));
+  const [earlier] = before.deliveries;
+  const [first, second] = receipt.deliveries;
+  assert.ok(earlier && first && second);
+  assert.deepEqual(receipt.deliveries, [
+    { id: first.id, recipientAgentId: a, status: "queued", position: 2 },
+    { id: second.id, recipientAgentId: b, status: "queued", position: 1 },
+  ]);
+  assert.deepEqual(await runCauseEffect(mailbox.enqueue(input)), receipt);
+
+  await runCauseEffect(mailbox.markStarting(earlier.id));
+  await runCauseEffect(mailbox.markStarting(second.id));
+  await runCauseEffect(mailbox.requeueForPlan(second.id, TURN_ID));
+  const held = { ...second, status: "running", position: null };
+  assert.deepEqual(mailbox.receiptForKey(input.idempotencyKey), {
+    messageId: receipt.messageId,
+    deliveries: [{ ...first, position: 1 }, held],
+  });
+
+  await runCauseEffect(mailbox.markStarting(first.id));
+  await runCauseEffect(mailbox.markTerminal(first.id, "completed"));
+  assert.deepEqual(await runCauseEffect(mailbox.enqueue(input)), {
+    messageId: receipt.messageId,
+    deliveries: [{ ...first, status: "completed", position: null }, held],
+  });
+  report.checks.push(
+    "Receipts preserve queue positions for each recipient and omit positions for deliveries not queued.",
+  );
+}
+
 function pageWindows(mailbox: MailboxStore): (string | undefined)[] {
   const rows = mailbox.conversationMessages(AGENT);
   return [undefined, rows[0]?.createdAt, rows[Math.floor(rows.length / 2)]?.createdAt, rows.at(-1)?.createdAt];
@@ -263,6 +305,7 @@ try {
   const pageTiming = timePageReads(mailbox);
   await checkPageReads(mailbox, path, join(root, "shared"), started);
   report.timing = { ...timeQueueChanges(mailbox), ...timeDeliveryReads(mailbox, seeded), ...pageTiming };
+  await checkReceipts(mailbox);
   report.passed = true;
 } finally {
   database.close();
