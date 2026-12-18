@@ -133,6 +133,7 @@ import {
   decodeMcpSignInStates,
   decodeMcpSignInStatus,
   decodeMcpTestResult,
+  decodeMeetModelSettings,
   decodePromptCacheTtlSetting,
   decodeProviderAccountCodeLoginStart,
   decodeProviderAccountCodeLoginStatus,
@@ -218,6 +219,7 @@ import {
   type McpTestResult,
   type MediaApprovalCreditsSetting,
   type MediaApprovalCreditsUpdate,
+  type MeetModelRequest,
   type MessagingOverview,
   type MessagingWorkspaceInput,
   type NotificationRules,
@@ -361,6 +363,7 @@ import { AGENT_COLORS_ROUTES } from "@openbot/contracts/team-protocol/agent-colo
 import { AGENT_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_HIDDEN_ROUTES } from "@openbot/contracts/team-protocol/agent-hidden-v1";
 import { AGENT_INSTALL_ROUTES } from "@openbot/contracts/team-protocol/agent-install-v1";
+import { MEET_MODEL_ROUTE } from "@openbot/contracts/team-protocol/agent-meet-model-v1";
 import { AGENT_MEMORY_LIMIT_ROUTES } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
 import { AGENT_MEMORY_SOURCE_ROUTES } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_NOTIFICATION_LEVELS_ROUTES } from "@openbot/contracts/team-protocol/agent-notification-levels-v1";
@@ -997,6 +1000,10 @@ export function setHostAgentLimit(
   { limit }: HostAgentLimitInput,
 ): Effect.Effect<HostAgentLimit, TeamAdminRequestError> {
   return adminCall(() => request("POST", HOST_AGENT_LIMIT_ROUTES.update, decodeHostAgentLimit, { limit }));
+}
+
+export function meetModelSettings(request: TeamApiRequest, input: MeetModelRequest) {
+  return adminCall(() => request("POST", MEET_MODEL_ROUTE, decodeMeetModelSettings, { ...input }));
 }
 
 export function getHostVoiceModel(request: TeamApiRequest): Effect.Effect<HostVoiceModel, TeamAdminRequestError> {

@@ -1486,7 +1486,7 @@
   }
 }
 
-.agent-settings-runtime-rows .provider-model-popover {
+.provider-model-popover.agent-settings-model-popover {
   width: var(--kb-popper-anchor-width);
   min-width: 0;
 }

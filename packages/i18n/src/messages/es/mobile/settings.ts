@@ -104,6 +104,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "El idioma que hablas, en una conversación de voz y al dictar. Con «Automático», el servicio de voz detecta el idioma.",
   "mobile.settings.dictation.automatic": "Automático",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} está en uso para el reconocimiento de voz. No usa el idioma del dictado. Para dictar en este idioma, usa el reconocimiento del teléfono.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Usar reconocimiento del teléfono",
   "mobile.settings.appearance.title": "Apariencia",
   "mobile.settings.appearance.footer": "«Sistema» sigue la apariencia de tu dispositivo.",
   "mobile.settings.appearance.saveFailed": "No se pudo guardar la apariencia. Vuelve a intentarlo.",
@@ -192,6 +195,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "Mostrar el razonamiento del agente",
   "mobile.settings.appearance.showSubagents": "Mostrar subagentes",
   "mobile.settings.appearance.showMemoryChanges": "Mostrar recuerdos guardados",
+  "mobile.settings.appearance.showAcpNotes": "Mostrar notas de agentes ACP",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Muestra como mensajes del chat las notas que Gemini, Grok y otros agentes ACP escriben entre pasos. Algunas notas contienen el razonamiento del agente.",
   "mobile.settings.appearance.fullVisuals": "Mostrar vistas visuales completas",
   "mobile.settings.appearance.fullVisualsFooter":
     "Un visual de un agente se muestra en el chat con toda su altura. Si está desactivado, un visual alto se recorta y puedes tocarlo para verlo entero.",

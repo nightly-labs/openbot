@@ -16,6 +16,7 @@ import {
   type AvatarColor,
   agentFastModeSettings,
   CHANNEL_CHATS_CAPABILITY,
+  CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
   CHANNEL_TASK_RETRY_CAPABILITY,
   type ChannelSummary,
@@ -153,6 +154,7 @@ import { WHATSAPP_CONNECTOR_CAPABILITY } from "@openbot/contracts/team-protocol/
 import { WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import { channelForThread } from "@openbot/team-client/channel-notifications";
+import { createVisibleMessageSearch } from "@openbot/team-client/conversation-visibility";
 import { requestFollowUpServer, requestFollowUpStatus, requestFollowUps } from "@openbot/team-client/follow-ups";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import {
@@ -190,6 +192,7 @@ import {
   listHostBackgroundProcesses,
   listHostedSites,
   manageOpenBotMcp,
+  meetModelSettings,
   requestHostRestart,
   setHostAgentAccess,
   setHostAgentMemoryLimit,
@@ -266,7 +269,7 @@ import { createSettingsHostedServersStore } from "@openbot/ui/features/settings/
 import { Sidebar } from "@openbot/ui/features/sidebar/Sidebar";
 import { SidebarCommunityCard } from "@openbot/ui/features/sidebar/SidebarCommunityCard";
 import { SidebarPromoDeck } from "@openbot/ui/features/sidebar/SidebarPromoDeck";
-import { sidebarAgentOrder } from "@openbot/ui/features/sidebar/sidebar-agent-order";
+import { sidebarAgentJumpOrder, sidebarAgentOrder } from "@openbot/ui/features/sidebar/sidebar-agent-order";
 import {
   computeSidebarAgentStates,
   sidebarAgentWaits,
@@ -396,6 +399,7 @@ import { dashboardUpdatePrompt } from "../dashboard/dashboard-prompt";
 import { createEmailEnabled } from "../email/email-enabled";
 import { requestEmailThread, setEmailLinkOpener } from "../email/email-link-requests";
 import type { FilesPort } from "../files/files-port";
+import { LIBRARY_FILES_INPUT, prefetchStorageUsage } from "../files/storage-usage";
 import { hostSetupProviderProps } from "../onboarding/host-setup-provider-props";
 import { createRoutineTimezonePrompt } from "../schedule/routine-timezone-prompt";
 import type { ScheduleRoutine } from "../schedule/SchedulePanel";
@@ -461,6 +465,7 @@ import { createCommunityCardVisibility } from "../sidebar/community-card";
 import { createSidebarAlertCards, SidebarAlertCards } from "../sidebar/SidebarAlertCards";
 import { ServerUpgradeOffer } from "../sidebar/server-upgrade-offer";
 import { isReaderAuthor } from "../team/reader-identity";
+import { prefetchUsageReport, USAGE_WARM_UP_DELAY_MS } from "../usage/usage-report-cache";
 import type { ServerVaultOptions } from "../vault/ServerVaultPanel";
 import { createNearWalletStore } from "../vault/stores/near-wallet-store";
 import { createVaultStore } from "../vault/stores/vault-store";
@@ -477,7 +482,7 @@ import {
 } from "../window/SettingsPageFrame";
 import { WindowBackdrop } from "../window/WindowBackdrop";
 import type { SettingsKind, WindowPage } from "../window/window-page-context";
-import { useWorkspaceShortcuts } from "../window/workspace-shortcuts";
+import { createNeighborAgentShortcuts, useWorkspaceShortcuts } from "../window/workspace-shortcuts";
 import { workflowAgentProgress } from "../workflows/workflow-agent-progress";
 import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits";
 import { createWrappedController } from "../wrapped/wrapped-controller";
@@ -908,6 +913,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       : null;
   });
   const planScreenShown = () => serverPlanScreenShown(blockedServer(), hostedServers.planDeletesAt);
+  const sidebarShown = () => !planScreenShown() && !paywall.server();
   refreshMissingPlanDates(servers, hostedServers.loaded, hostedServers.planDeletesAt, hostedServers.refresh);
   const connectionShown = () => !noHost() && workspace.state.status !== "online" && !blockedServer();
   const frameFirstLoad = () =>
@@ -950,12 +956,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const closeSidebar = () => layout.setSidebarClosed(true);
   const collapseSidebar = () => (phone() ? undefined : closeSidebar);
   const topRowControls = () => {
-    const sidebarShown = !planScreenShown() && !paywall.server();
     const id = server()?.id;
     return {
       history: false,
-      toggle: sidebarShown && (compact() || collapseSidebar() !== undefined),
-      update: sidebarShown && !phone() && id !== undefined && serverUpdateBadge(id) !== null,
+      toggle: sidebarShown() && (compact() || collapseSidebar() !== undefined),
+      update: sidebarShown() && !phone() && id !== undefined && serverUpdateBadge(id) !== null,
     };
   };
   const [marketplaceOpen, setMarketplaceOpen] = createSignal(false);
@@ -995,6 +1000,21 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     });
   }
   const usageCalls = createWebUsagePort(workspace, hostRequest, servers);
+  function readyUsageServerId(): string | undefined {
+    return workspace.state.status === "online" ? server()?.id : undefined;
+  }
+  function preloadUsage(serverId: string | undefined) {
+    void AgentUsagePanel.preload();
+    if (serverId) prefetchUsageReport(usageCalls, serverId);
+  }
+  createEffect(
+    () => readyUsageServerId(),
+    (serverId) => {
+      if (!serverId) return;
+      const timer = setTimeout(() => preloadUsage(serverId), USAGE_WARM_UP_DELAY_MS);
+      return () => clearTimeout(timer);
+    },
+  );
   async function openNotified(hostId: string, agentId: string, taskId?: string | null) {
     setMobilePane("conversation");
     if (hostId !== workspace.state.host?.hostId) {
@@ -1107,11 +1127,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     nonce: number;
   } | null>(null);
   createShortcut("globalSearch", () => searchVisibility.setOpen(true));
+  const searchVisibleGlobalMessages = createVisibleMessageSearch();
   const searchHitThreads = new Map<string, string>();
   const searchHitKey = (agentId: string, messageId: string) => `${agentId}\n${messageId}`;
+  const searchVisibleAgentMessages = createVisibleMessageSearch();
   async function searchAllMessages(query: string, cursor?: string) {
     if (workspace.state.status !== "online") return { results: [], nextCursor: null };
-    const page = await workspace.runtime.search(undefined, query, cursor, true);
+    const page = await searchVisibleGlobalMessages(
+      (next) => workspace.runtime.search(undefined, query, next, true),
+      cursor,
+    );
     if (cursor === undefined) searchHitThreads.clear();
     for (const result of page.results) {
       if (result.taskId) searchHitThreads.set(searchHitKey(result.agentId, result.message.id), result.taskId);
@@ -1590,6 +1615,12 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (unsupported) setHostPage(null);
     },
   );
+  function preloadLibrary(): void {
+    const id = server()?.id;
+    if (!id || !librarySupported()) return;
+    void ServerLibrary.preload();
+    prefetchStorageUsage({ serverId: id, input: LIBRARY_FILES_INPUT }, () => storageCalls);
+  }
   function libraryRailAction(): ((button: HTMLElement) => void) | undefined {
     if (!librarySupported()) return undefined;
     return (button) => {
@@ -2564,6 +2595,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     deletionSupported: () => canAdministerServer(workspace.state.host?.role),
     taskCancelSupported: () => workspace.state.capabilities.includes(CHANNEL_TASK_CANCEL_CAPABILITY),
     taskRetrySupported: () => workspace.state.capabilities.includes(CHANNEL_TASK_RETRY_CAPABILITY),
+    parallelLimitSupported: () => workspace.state.capabilities.includes(CHANNEL_PARALLEL_LIMIT_CAPABILITY),
     isolationSupported: () => workspace.state.capabilities.includes(CHANNEL_ISOLATION_CAPABILITY),
     browserSupported: () => workspace.state.capabilities.includes(CHANNEL_BROWSER_CAPABILITY),
     messageDeletionSupported: () => workspace.state.capabilities.includes(MESSAGE_DELETE_CAPABILITY),
@@ -3366,6 +3398,21 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     userOpensChat("agent", id);
     return openAgentChat(id);
   }
+  function openSidebarAgent(id: string): void {
+    const threads = agentThreads();
+    const tabId =
+      id === sidebarActiveAgentId() && !pageCovered()
+        ? MAIN_THREAD_ID
+        : sideThreadToOpen(
+            threads?.tasks,
+            workspace.state.agents.find((agent) => agent.id === id),
+            threadWaits(),
+            sidebarAgentStates()[id],
+          )?.id;
+    if (tabId) threads?.tabs.open(id, tabId);
+    setMobilePane("conversation");
+    void select(id);
+  }
   async function openAgentChat(id: string) {
     setCreating(false);
     setHeldUnreadAgentId(null);
@@ -3513,6 +3560,20 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       setKeyboardFocusRequest(++keyboardFocusNonce);
       openAccountSettings();
     },
+  });
+  createNeighborAgentShortcuts({
+    order: () =>
+      sidebarAgentJumpOrder(
+        searchAgents().filter((agent) => !hiddenAgentIds().has(agent.id)),
+        {
+          layout: workspace.state.sidebarLayout,
+          pinnedItems: workspace.preferences.pinnedSidebarItems(),
+          collapsedSectionIds: workspace.preferences.collapsedSidebarSectionIds(),
+        },
+      ),
+    activeId: sidebarActiveAgentId,
+    open: openSidebarAgent,
+    enabled: sidebarShown,
   });
   const followUpRequest = (id: string) => {
     const request = workspace.runtime.followUpRequest?.(id);
@@ -3712,6 +3773,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               onWorkflows={workflowsRailAction()}
               onPreloadWorkflows={() => void WorkflowsCanvas.preload()}
               onLibrary={libraryRailAction()}
+              onPreloadLibrary={preloadLibrary}
               onProviders={providersRailAction()}
               onCrm={crmRailAction()}
               onCrmConnectors={crmConnectorsAction()}
@@ -3721,6 +3783,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                 const id = server()?.id;
                 if (id) void openHostPage(id, "usage", button);
               }}
+              onPreloadUsage={() => preloadUsage(readyUsageServerId())}
               mediaCredits={mediaCredits()}
               onMediaCredits={(provider) => {
                 setSuggestedApp({ appId: provider, connect: false });
@@ -4125,7 +4188,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     />
                   </Show>
                   {sidebarPublishAgent.dialog()}
-                  <Show when={!planScreenShown() && !paywall.server()}>
+                  <Show when={sidebarShown()}>
                     <Sidebar
                       agentsConnecting={!noHost() && !workspace.state.agentsLoaded}
                       channels={sidebarChannels().filter((channel) => !channel.archived)}
@@ -4226,21 +4289,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       }
                       onReorderPinned={workspace.preferences.reorderPinnedSidebarItems}
                       onReorderPeople={() => {}}
-                      onSelectAgent={(id) => {
-                        const threads = agentThreads();
-                        const tabId =
-                          id === sidebarActiveAgentId() && !pageCovered()
-                            ? MAIN_THREAD_ID
-                            : sideThreadToOpen(
-                                threads?.tasks,
-                                workspace.state.agents.find((agent) => agent.id === id),
-                                threadWaits(),
-                                sidebarAgentStates()[id],
-                              )?.id;
-                        if (tabId) threads?.tabs.open(id, tabId);
-                        setMobilePane("conversation");
-                        void select(id);
-                      }}
+                      onSelectAgent={openSidebarAgent}
                       onSelectPerson={() => {}}
                       onCreateAgent={startCreate}
                       createSupported={createSupported()}
@@ -4541,7 +4590,15 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         providers={providerSettings()}
                         hostUpdate={{ calls: hostUpdateCalls, earlyAccess: hostUpdateEarlyAccess() }}
                         hostTimezone={{ calls: hostTimezoneCalls }}
-                        hostVoiceModel={{ calls: hostVoiceModelCalls }}
+                        hostVoiceModel={{
+                          calls: hostVoiceModelCalls,
+                          meetModelSettings: (input, serverId) =>
+                            runTeamEffect(
+                              meetModelSettings(hostRequest(serverId), input).pipe(
+                                Effect.mapError((error) => error.cause),
+                              ),
+                            ),
+                        }}
                         geminiLiveKey={{ calls: geminiLiveKeyCalls }}
                         hostSignalHome={{ calls: hostSignalHomeCalls }}
                         hostTurnLimits={{
@@ -4847,7 +4904,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         browserTabs={workspace.state.browserTabs}
                         activeBrowserTabId={workspace.state.activeBrowserTabId}
                         browserVisibilitySuspended={workspace.state.status !== "online" || conversationHidden()}
-                        workspaceCovered={pageCovered() || hostOffline()}
+                        workspaceCovered={conversationHidden() || hostOffline()}
                         browserControlState={workspace.state.browserControlState}
                         server={server()}
                         presence={
@@ -5029,7 +5086,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onNoticeBrowserTabs={workspace.noticeBrowserTabs}
                   activeBrowserTabId={workspace.state.activeBrowserTabId}
                   browserVisibilitySuspended={workspace.state.status !== "online" || conversationHidden()}
-                  workspaceCovered={pageCovered() || hostOffline()}
+                  workspaceCovered={conversationHidden() || hostOffline()}
                   browserControlState={workspace.state.browserControlState}
                   server={server()}
                   responseStyle={responseStyle()}
@@ -5103,7 +5160,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   onSearchMessages={async (query) => {
                     const id = workspace.state.selectedId;
                     if (!id) return { messageIds: [], total: 0 };
-                    const result = await workspace.runtime.search(id, query);
+                    const result = await searchVisibleAgentMessages((cursor) =>
+                      workspace.runtime.search(id, query, cursor),
+                    );
                     return { messageIds: result.results.map((item) => item.message.id), total: result.total };
                   }}
                   onSearchThreads={threadSearch()}

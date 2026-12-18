@@ -4,7 +4,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import type { ConversationMessage, ConversationSearchPage } from "@openbot/contracts/ipc";
+import {
+  type ConversationMessage,
+  type ConversationSearchPage,
+  PLAN_CONTINUATION_ITEM_TYPE,
+} from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Exit } from "effect";
 import { build } from "esbuild";
@@ -246,6 +250,7 @@ try {
     agentIds.push(agent.id);
   }
   while (!database.isMessageSearchReady()) database.backfillMessageSearchBatch();
+  await database.messageSearchIndexed();
 
   const main = mainThreadConversationSearch(database);
   const worker = await runCreate(database, workerPath);
@@ -303,11 +308,29 @@ try {
   check("an invalid cursor fails with the same message");
 
   const threadId = await runCauseEffect(store.ensureThreadId(agentIds[5] ?? ""));
+  const continuation: ConversationMessage = {
+    id: "automatic-next-step",
+    author: "system",
+    source: "system",
+    status: "completed",
+    itemType: PLAN_CONTINUATION_ITEM_TYPE,
+    text: sourceText("status.agent.nextStepContinues", { current: 2, limit: 30 }),
+    createdAt: new Date().toISOString(),
+  };
   database.persistConversationChanges({
     agentId: agentIds[5] ?? "",
     threadId,
     activeTurnId: null,
     changedMessages: [
+      {
+        id: "quotation",
+        author: "user",
+        text: continuation.text,
+        status: "completed",
+        createdAt: continuation.createdAt,
+      },
+      { ...continuation, id: "final:plan-stopped", text: sourceText("status.agent.continuationLimitReached") },
+      continuation,
       {
         id: "fresh-1",
         author: "user",
@@ -321,6 +344,21 @@ try {
   const fresh = await run(worker, { query: "zephyrine", limit: 5 });
   assert.equal(fresh.total, 1, "The worker does not see a committed write.");
   check("the worker sees a write committed after it started");
+
+  await database.messageSearchIndexed();
+  const stopped = await run(worker, { query: "stopped", limit: 1, includeSideThreads: true });
+  assert.equal(stopped.total, 2);
+  assert.equal(stopped.results[0]?.message.id, "final:plan-stopped");
+  assert.ok(stopped.nextCursor);
+  const last = await run(worker, { query: "stopped", limit: 1, includeSideThreads: true, cursor: stopped.nextCursor });
+  assert.equal(last.results[0]?.message.id, "quotation");
+  assert.equal(last.nextCursor, null);
+  const quoted = await run(worker, { query: "next step", agentId: agentIds[5] });
+  assert.deepEqual(
+    quoted.results.map(({ message }) => message.id),
+    ["quotation"],
+  );
+  check("search skips automatic next-step notices before pagination and keeps final stops and quotations");
 
   const holder = new DatabaseSync(database.path);
   holder.exec("PRAGMA busy_timeout = 100");

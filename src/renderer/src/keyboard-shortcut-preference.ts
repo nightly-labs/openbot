@@ -1,5 +1,7 @@
 import type { AppTextKey } from "@openbot/i18n";
 import {
+  defaultShortcutConflict,
+  type GlobalShortcutCommand,
   parseShortcutOverrides,
   punctuationPosition,
   resolveShortcut,
@@ -18,6 +20,30 @@ import { createSignal } from "solid-js";
 import { currentDevicePlatform } from "./send-shortcut-preference";
 
 const KEYBOARD_SHORTCUTS_STORAGE_KEY = "openbot:keyboard-shortcuts";
+
+function globalShortcutSwitch(storageKey: string, initial: boolean) {
+  function readEnabled(): boolean {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      return initial ? saved !== "off" : saved === "on";
+    } catch {
+      return initial;
+    }
+  }
+  const [enabled, setEnabled] = createSignal(readEnabled());
+  function change(value: boolean): void {
+    setEnabled(value);
+    try {
+      window.localStorage.setItem(storageKey, value ? "on" : "off");
+    } catch {}
+  }
+  return { enabled, change };
+}
+
+export const globalShortcutSwitches = {
+  askScreen: globalShortcutSwitch("openbot:screen-ask-shortcut", true),
+  readSelection: globalShortcutSwitch("openbot:read-selection-shortcut", false),
+};
 
 let unsavedOverrides: ShortcutOverrides | undefined;
 
@@ -69,13 +95,19 @@ export function useShortcutOverrides(): () => ShortcutOverrides {
 }
 
 export function setShortcut(command: ShortcutCommand, key: ShortcutChord | null): void {
-  const next = withShortcut(overrides(), command, key);
-  writeOverrides(next);
-  setOverridesSignal(next);
+  setOverridesSignal((previous) => {
+    const next = withShortcut(previous, command, key);
+    writeOverrides(next);
+    return next;
+  });
 }
 
-export function resetShortcuts(keep?: ShortcutCommand): void {
-  const next = keep ? withShortcut({}, keep, overrides()[keep] ?? null) : {};
+export function resetShortcuts(keep: GlobalShortcutCommand[]): void {
+  const next: ShortcutOverrides = {};
+  for (const command of keep) {
+    const key = overrides()[command];
+    if (key) next[command] = key;
+  }
   writeOverrides(next);
   setOverridesSignal(next);
 }
@@ -93,7 +125,7 @@ export function insideOverlay(target: EventTarget | null): boolean {
 }
 
 export function createShortcut(
-  command: Exclude<ShortcutCommand, "askScreen">,
+  command: Exclude<ShortcutCommand, GlobalShortcutCommand>,
   action: () => void,
   options: { target?: () => Window | Document | null; enabled?: () => boolean } = {},
 ): void {
@@ -105,7 +137,14 @@ export function createShortcut(
   };
   createHotkeys(
     () => {
-      const key = currentShortcut(command);
+      const environment = shortcutEnvironment();
+      const enabled = {
+        askScreen: !environment.browser && globalShortcutSwitches.askScreen.enabled(),
+        readSelection: !environment.browser && globalShortcutSwitches.readSelection.enabled(),
+      };
+      const saved = overrides();
+      if (defaultShortcutConflict(command, saved, environment, enabled)) return [];
+      const key = resolveShortcut(command, saved, environment);
       return [
         { hotkey: shortcutHotkey(key), callback, options: { scope: "workspace" } },
         { hotkey: punctuationPosition(key), callback },

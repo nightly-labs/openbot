@@ -536,6 +536,15 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     foundWithoutServerWord: ["claude"],
   },
   {
+    title: "Email",
+    place:
+      "On a computer, in the OpenBot app (also in a browser at openbot.run/app): the Email page. It is in More (the button after the page buttons at the top of the narrow bar on the left) > Email, and in that bar when it is pinned. With no mailbox, an owner or an admin sees Connect an email account on that page; with a mailbox, the mailbox menu at the top of the Mailboxes column has Add account. When Email is not there, an owner or an admin turns on Server settings > General > Email first. The phone app has no Email page.",
+    about:
+      "Only an owner or an admin connects a mailbox; a member asks them. Every member of the server reads and sends from it, and agents use it with their email tools. It needs an email account that signs in with a password over IMAP and SMTP. OpenBot finds the server settings of many providers; some providers, such as Gmail, need an app password (Make an app password). A provider that accepts only its own sign-in, such as Microsoft 365, cannot connect yet.",
+    words: "email emails mail mailbox mailboxes inbox inboxes imap smtp gmail",
+    foundWithoutServerWord: ["email", "mail", "mailbox", "inbox", "imap", "smtp", "gmail"],
+  },
+  {
     title: "Providers",
     place: `On a computer: ${SERVER_SETTINGS} > Providers > the provider. On the phone app: Server settings > Providers.`,
     about: `Only the owner or an admin signs in a provider; a member asks the owner. OpenBot supports these providers: ${PROVIDER_NAMES}. Each agent uses one provider and model: choose them in the agent's settings, Agent model.`,

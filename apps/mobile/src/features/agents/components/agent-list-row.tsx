@@ -31,6 +31,7 @@ import { type MobileAgent, useMobileWorkspaceSelector } from "@/features/workspa
 import { agentActivityMood, type MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import { canToggleChatPin } from "@/features/workspace/model/agent-pins";
 import { isAndroid, longPressDelay } from "@/shared/lib/platform";
+import { fitTallScript } from "@/shared/lib/tall-script";
 import { useText } from "@/shared/lib/text";
 import { lineDirectionStyle } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
@@ -211,7 +212,7 @@ const AgentRowBody = memo(function AgentRowBody({
             <Typography.Paragraph
               className="text-text-secondary"
               numberOfLines={1}
-              style={[typeScale.chatDetail, lineDirectionStyle(previewLine)]}
+              style={[fitTallScript(typeScale.chatDetail, previewLine), lineDirectionStyle(previewLine)]}
             >
               {previewLine}
             </Typography.Paragraph>

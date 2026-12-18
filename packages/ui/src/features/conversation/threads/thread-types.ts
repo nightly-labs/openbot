@@ -1,3 +1,4 @@
+import type { AgentTask } from "@openbot/contracts/ipc";
 import type { SidebarWaitReason } from "@openbot/ui/features/sidebar/sidebar-types";
 import type { JSX } from "@solidjs/web";
 
@@ -11,12 +12,13 @@ export type ThreadStatus =
 
 export interface ThreadItem {
   id: string;
-  kind: "side" | "draft";
+  kind: "side" | "draft" | "archived";
   title: string;
   updatedAt: string;
   status: ThreadStatus;
   unread?: number | undefined;
   naming?: boolean | undefined;
+  liveMeeting?: boolean;
   stem?: ThreadStem | undefined;
 }
 
@@ -37,8 +39,12 @@ export interface ThreadReadingPlaces {
   write: (taskId: string, place: ThreadReadingPlace | undefined) => void;
 }
 
-export function threadBusy(status: ThreadStatus): boolean {
-  return status.kind === "working" || status.kind === "waiting";
+export function threadBusy(thread: ThreadItem): boolean {
+  return thread.liveMeeting === true || thread.status.kind === "working" || thread.status.kind === "waiting";
+}
+
+export function canSendToThread(task: AgentTask | null | undefined, readOnly: boolean | undefined): boolean {
+  return !readOnly && (task?.state !== "closed" || !task.routineId);
 }
 
 export interface ThreadHeaderProps {

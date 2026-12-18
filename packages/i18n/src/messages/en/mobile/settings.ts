@@ -189,6 +189,9 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.dictation.serviceFooter":
     "The language you speak, in a voice conversation and when you dictate. Automatic lets the speech service find the language.",
   "mobile.settings.dictation.automatic": "Automatic",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} is in use for speech recognition. It does not use the Dictation language. To dictate in this language, use the Phone recognizer.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Use Phone recognizer",
   "mobile.settings.appearance.title": "Appearance",
   "mobile.settings.appearance.footer": "System follows your device’s appearance.",
   "mobile.settings.appearance.saveFailed": "Could not save appearance. Try again.",
@@ -276,6 +279,9 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.appearance.showThinking": "Show agent thinking",
   "mobile.settings.appearance.showSubagents": "Show subagents",
   "mobile.settings.appearance.showMemoryChanges": "Show saved memories",
+  "mobile.settings.appearance.showAcpNotes": "Show notes from ACP agents",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Show the notes that Gemini, Grok and other ACP agents write between steps as chat messages. Some notes contain the agent's reasoning.",
   "mobile.settings.appearance.fullVisuals": "Show full visual previews",
   "mobile.settings.appearance.fullVisualsFooter":
     "A visual from an agent shows at its full height in the chat. When this is off, a tall visual is cut, and you tap it to see all of it.",

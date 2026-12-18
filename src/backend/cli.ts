@@ -1187,7 +1187,7 @@ export function sharedWindowsLookup(key: string, read: () => Promise<string>): P
 
 export function forgetWindowsLookups(): void {
   windowsLookups.clear();
-  keptWindowsVersionReads.clear();
+  keptVersionReads.clear();
   registryPathRead = null;
 }
 
@@ -1573,29 +1573,27 @@ const CLI_VERSION_TIMEOUT_MS = 10_000;
 const ANTIGRAVITY_VERSION_TIMEOUT_MS = 90_000;
 const SLOW_CLI_VERSION_TIMEOUT_MS = 120_000;
 const slowVersionReads = new Set<string>();
-const keptWindowsVersionReads = new Map<string, { stdout: string; readAt: number }>();
+const keptVersionReads = new Map<string, { stdout: string; readAt: number }>();
 
 function isCliTimeout(error: unknown): error is CodexCliError {
   return error instanceof CodexCliError && error.code === "timeout";
 }
 
-const windowsVersionReadKey = (candidate: string, provider: AgentProviderId, args: readonly string[]) =>
+const versionReadKey = (candidate: string, provider: AgentProviderId, args: readonly string[]) =>
   Effect.promise(() =>
-    process.platform === "win32"
-      ? stat(candidate).then(
-          (info) =>
-            [provider, candidate, ...args, info.size, info.mtimeMs, info.ctimeMs, info.ino, info.dev].join("\u0000"),
-          () => null,
-        )
-      : Promise.resolve(null),
+    stat(candidate).then(
+      (info) =>
+        [provider, candidate, ...args, info.size, info.mtimeMs, info.ctimeMs, info.ino, info.dev].join("\u0000"),
+      () => null,
+    ),
   );
 
-function keepWindowsVersionRead(key: string, stdout: string): void {
+function keepVersionRead(key: string, stdout: string): void {
   const now = Date.now();
-  for (const [otherKey, other] of keptWindowsVersionReads) {
-    if (now - other.readAt >= WINDOWS_LOOKUP_REUSE_MS) keptWindowsVersionReads.delete(otherKey);
+  for (const [otherKey, other] of keptVersionReads) {
+    if (now - other.readAt >= WINDOWS_LOOKUP_REUSE_MS) keptVersionReads.delete(otherKey);
   }
-  keptWindowsVersionReads.set(key, { stdout, readAt: now });
+  keptVersionReads.set(key, { stdout, readAt: now });
 }
 
 interface VersionTarget {
@@ -1693,8 +1691,8 @@ const readCliVersion = Effect.fn("Cli.readVersion")(function* (
 ) {
   const launchPath = yield* cliLaunchPath(candidate, source);
   const launch = launchPath ? { launchPath } : {};
-  const keptKey = yield* windowsVersionReadKey(candidate, provider, args);
-  const kept = keptKey === null ? undefined : keptWindowsVersionReads.get(keptKey);
+  const keptKey = yield* versionReadKey(candidate, provider, args);
+  const kept = keptKey === null ? undefined : keptVersionReads.get(keptKey);
   if (kept && Date.now() - kept.readAt < WINDOWS_LOOKUP_REUSE_MS) return { stdout: kept.stdout, launch };
   const slow = slowVersionReads.has(candidate);
   const firstTimeout = provider === "antigravity" ? ANTIGRAVITY_VERSION_TIMEOUT_MS : CLI_VERSION_TIMEOUT_MS;
@@ -1719,7 +1717,7 @@ const readCliVersion = Effect.fn("Cli.readVersion")(function* (
       );
     }),
   );
-  if (keptKey !== null) keepWindowsVersionRead(keptKey, output.stdout);
+  if (keptKey !== null) keepVersionRead(keptKey, output.stdout);
   return { stdout: output.stdout, launch };
 });
 

@@ -9,7 +9,7 @@ import type {
   QueueDelivery,
   ResponseStyle,
 } from "@openbot/contracts/ipc";
-import type { AppTextKey } from "@openbot/i18n";
+import { type AppTextKey, sourceTextValues } from "@openbot/i18n";
 import { isAgentTaskActive } from "@openbot/team-client/agent-tasks";
 import { Button, CopyButton, toast } from "@openbot/ui";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
@@ -107,7 +107,7 @@ import {
 import { ChatRunDock, createChatRunDock } from "../ChatRunDock";
 import { createComposerRowsResize } from "../createComposerRowsResize";
 import { type AgentThreadBranchSource, BranchDivider } from "./BranchDivider";
-import { MAIN_THREAD_ID, type ThreadReadingPlace, type ThreadReadingPlaces } from "./thread-types";
+import { canSendToThread, MAIN_THREAD_ID, type ThreadReadingPlace, type ThreadReadingPlaces } from "./thread-types";
 
 const HOLD_TEXT = {
   "agent-restarting": "conversation.threads.hold.agentRestarting",
@@ -324,7 +324,7 @@ export interface AgentThreadSelectionActions {
 
 export function AgentThreadView(props: AgentThreadViewProps) {
   const { t, format, errorMessage } = useText();
-  const canSend = () => !props.readOnly && props.task?.state !== "closed";
+  const canSend = () => canSendToThread(props.task, props.readOnly);
   const attention = children(() => !props.readOnly && props.attention);
   const [sending, setSending] = createSignal(false);
   const [addMenuOpen, setAddMenuOpen] = createSignal(false);
@@ -647,11 +647,12 @@ export function AgentThreadView(props: AgentThreadViewProps) {
   };
   const deleteMessage = (messageId: string) => props.onDeleteMessage?.(messageId) ?? Promise.resolve();
   const title = () => props.task?.title ?? t("conversation.threads.new");
-  const placeholder = () =>
-    props.task
-      ? // The tab already names the thread, and a title can be a whole message.
-        t("conversation.threads.view.placeholder", { name: props.agent.name })
+  const placeholder = () => {
+    if (props.task?.state === "closed") return t("conversation.threads.view.restorePlaceholder");
+    return props.task
+      ? t("conversation.threads.view.placeholder", { name: props.agent.name })
       : t("conversation.threads.view.newPlaceholder", { name: props.agent.name });
+  };
   const voicePhase = () => props.voice?.phase ?? "idle";
   const recording = () => voicePhase() === "recording";
   const voiceBusy = () => voicePhase() !== "idle" && !recording();
@@ -671,6 +672,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     }
   };
   const author = (message: AgentMessage): ChatMessageAuthor => {
+    if (message.meetSpeaker) return { kind: "member", name: message.meetSpeaker, avatarSeed: message.meetSpeaker };
     if (message.author === "you")
       return ownMessageAuthor({
         name: t("chat.message.you"),
@@ -827,11 +829,6 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     scrollElement: () => scroller,
     showSubagents: () => !!props.subagents,
   });
-  const turnOutputShown = (turnId: string | null) =>
-    turnId !== null &&
-    shownRows().some(
-      (message) => message.turnId === turnId && message.author === "agent" && message.kind !== "thinking",
-    );
   const holdsSenderRun = (message: AgentMessage) =>
     message.kind !== "thinking" &&
     message.kind !== "plan" &&
@@ -842,7 +839,11 @@ export function AgentThreadView(props: AgentThreadViewProps) {
     !agentMessageMarker(message) &&
     !changeMarker(message);
   const senderRunRow = (message: AgentMessage) => ({
-    author: message.author === "agent" ? `agent:${message.senderAgentId ?? props.agent.id}` : message.author,
+    author: message.meetSpeaker
+      ? `meet:${message.meetSpeaker}`
+      : message.author === "agent"
+        ? `agent:${message.senderAgentId ?? props.agent.id}`
+        : message.author,
     ...(message.createdAt === undefined ? {} : { createdAt: message.createdAt }),
     ...(message.turnId === undefined ? {} : { turnId: message.turnId }),
   });
@@ -1028,7 +1029,14 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               </div>
             )}
           </Show>
-          <Show when={props.task?.origin === "agent" && !props.olderMessages}>
+          <Show
+            when={
+              props.task?.origin === "agent" &&
+              !props.olderMessages &&
+              !props.task.liveMeeting &&
+              !sourceTextValues(props.task.title, "status.agent.meetThreadTitle")
+            }
+          >
             <p class="agent-thread-origin">
               {t("conversation.threads.view.startedByAgent", { name: props.agent.name })}
             </p>
@@ -1163,6 +1171,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                         <ChatMessageRow
                           message={message()}
                           author={author(message())}
+                          showAuthor={message().meetSpeaker ? true : undefined}
                           showFull={props.showFullMessage?.(message())}
                           agents={props.agents}
                           skills={props.skills}
@@ -1180,6 +1189,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                           macWindowControls={props.macWindowControls}
                           remoteContent={props.remoteContent}
                           referencedMessage={referenced(message())}
+                          referencedAuthorName={referenced(message())?.meetSpeaker}
                           onOpenReference={() => {
                             const id = message().replyToMessageId;
                             if (id) showMessage(id);
@@ -1212,7 +1222,6 @@ export function AgentThreadView(props: AgentThreadViewProps) {
                   steps={props.activeSteps}
                   stepsOpenByDefault={props.stepsOpenByDefault}
                   plain={plainActivity()}
-                  outputShown={turnOutputShown(task().activeTurnId)}
                 />
               </div>
             )}

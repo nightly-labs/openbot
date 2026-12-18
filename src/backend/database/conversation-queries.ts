@@ -15,6 +15,7 @@ import type {
 import {
   AGENT_WELCOME_ITEM_TYPE,
   CHANNEL_RESUME_ITEM_TYPE,
+  CONTEXT_RESET_ITEM_TYPE,
   DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX,
   HOSTED_SITE_EVENT_ITEM_TYPE_PREFIX,
   isAttachmentSummary,
@@ -131,6 +132,10 @@ export class ConversationQueries {
              SELECT 1 FROM thread_message_search_map fts_map
              WHERE fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
            )
+           AND NOT EXISTS (
+             SELECT 1 FROM thread_message_search_pending pending
+             WHERE pending.thread_id = message.thread_id AND pending.message_id = message.message_id
+           )
          LIMIT 1`,
       )
       .get(this.#backfillAfterRowid);
@@ -156,6 +161,10 @@ export class ConversationQueries {
                AND NOT EXISTS (
                  SELECT 1 FROM thread_message_search_map fts_map
                  WHERE fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
+               )
+               AND NOT EXISTS (
+                 SELECT 1 FROM thread_message_search_pending pending
+                 WHERE pending.thread_id = message.thread_id AND pending.message_id = message.message_id
                )
              ORDER BY message.rowid ASC
              LIMIT ?`,
@@ -438,6 +447,40 @@ export class ConversationQueries {
            ORDER BY created_at, ordinal, message_id`,
         )
         .all(threadId, ...messageIds, agentId),
+    ).map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
+  }
+
+  meetingMessages(agentId: string, mainThreadId: string, threadId: string, marker: string): ConversationMessage[] {
+    const owned = this.#core
+      .statement(
+        `SELECT 1 FROM projection_agent_threads AS side
+       JOIN projection_threads AS main ON main.agent_id = side.agent_id
+       WHERE side.thread_id = ? AND side.agent_id = ? AND side.origin = 'agent'
+         AND side.routine_id IS NULL AND side.workflow_id IS NULL AND main.thread_id = ?`,
+      )
+      .get(threadId, agentId, mainThreadId);
+    if (!owned) return [];
+    return databaseRows(
+      this.#core
+        .statement(
+          `WITH calls AS MATERIALIZED (
+           SELECT json_extract(message_json, '$.replyToMessageId') AS call_id FROM projection_thread_messages
+           WHERE thread_id = ? AND author = 'system' AND item_type = 'call-status'
+             AND json_extract(message_json, '$.text') = ?
+         ), boundary AS (
+           SELECT created_at, ordinal, message_id FROM projection_thread_messages
+           WHERE thread_id = ? AND author = 'system' AND item_type = ?
+           ORDER BY created_at DESC, ordinal DESC, message_id DESC LIMIT 1
+         )
+         SELECT message_json FROM projection_thread_messages AS m
+         WHERE EXISTS (SELECT 1 FROM calls) AND m.thread_id = ? AND m.author = 'system'
+           AND m.item_type IN ('call-transcript','call-transcript-speaker','call-status')
+           AND json_extract(m.message_json, '$.replyToMessageId') IN (SELECT call_id FROM calls)
+           AND NOT EXISTS (SELECT 1 FROM boundary AS b
+             WHERE (m.created_at, m.ordinal, m.message_id) <= (b.created_at, b.ordinal, b.message_id))
+         ORDER BY m.created_at, m.ordinal, m.message_id`,
+        )
+        .all(mainThreadId, marker, mainThreadId, CONTEXT_RESET_ITEM_TYPE, mainThreadId),
     ).map((row) => decodeConversationMessageJson(requiredStringColumn(row, "message_json")));
   }
 

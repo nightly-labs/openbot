@@ -79,6 +79,7 @@ import type {
   GeminiLiveSession,
   GenerateAgentProfileInput,
   HiddenAgentsSnapshot,
+  HostAnalytics,
   HostAnalyticsInput,
   ListArchivedAgentTasksInput,
   ListChannelRoutineRunsInput,
@@ -90,6 +91,7 @@ import type {
   McpSignInAppState,
   McpSignInState,
   McpTestResult,
+  MeetModelRequest,
   MessagePinner,
   OpenWorkflowBuilderInput,
   PasswordManagerId,
@@ -232,6 +234,7 @@ import type { ProviderAccountsPart } from "@openbot/contracts/team-protocol/prov
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
+import { meetCommand } from "@openbot/team-client/meet-transcript";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@openbot/team-client/workflow-decoding";
 import { type CauseCode, classifyFailure, isCauseCode } from "@openbot/telemetry";
 import { Cause, Deferred, Effect, Exit, Fiber, Option, Result, Schedule, Schema, Scope, Semaphore } from "effect";
@@ -307,6 +310,8 @@ import { MailboxSync } from "./agent/mailbox-sync";
 import { type GitHubConnectorSource, McpGateway, type TestMcpServerOptions } from "./agent/mcp-gateway";
 import { isMcpTaskSender } from "./agent/mcp-task-access";
 import { agentFallbackMcpServers, type MarketplaceAppServer, mcpServersFromGateway } from "./agent/mcp-tools";
+import { AgentMeet, type AgentMeetOptions, isMeetRetryMessage } from "./agent/meet";
+import { MeetWork } from "./agent/meet-work";
 import { MemoryHold } from "./agent/memory-hold";
 import { MEMORY_REVIEW_MESSAGES, MemoryReview } from "./agent/memory-review";
 import { MemoryReviewCursors } from "./agent/memory-review-cursors";
@@ -564,6 +569,7 @@ interface AgentServiceEvents {
 }
 
 export interface AgentServiceOptions {
+  meet?: AgentMeetOptions;
   store: AgentStore;
   mailbox: MailboxStore;
   browser: AgentBrowserHost;
@@ -716,6 +722,7 @@ function agentCreateKey(sender: ConversationMessageSender | undefined, operation
 const MAX_SECTION_TEAMMATES = 32;
 const TASK_STOP_WAIT_MS = 15_000;
 const SERVER_RECAP_CACHE_MS = 15 * 60 * 1000;
+const KEPT_USAGE_REPORTS = 8;
 const SERVER_RECAP_CACHE_SIZE = 64;
 
 function serverRecapPersonKey(person: ServerRecapPerson): string {
@@ -750,6 +757,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     { readAt: number; people: readonly ServerRecapPerson[]; recaps: Map<string, ServerRecap> }
   >();
   #messageTotals?: { readAt: number; totals: Map<string, SentMessageStats> };
+  readonly #usageReports = new Map<string, HostAnalytics>();
   readonly #messageReads = Semaphore.makeUnsafe(1);
   readonly #serverRecapReads = Semaphore.makeUnsafe(1);
   readonly #backfillProviderHistory = coalescedPasses(() =>
@@ -774,6 +782,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #store: AgentStore;
   readonly #mailbox: MailboxStore;
   readonly #browser: AgentBrowserHost;
+  readonly #meet: AgentMeet | undefined;
   readonly #reader: ConversationReader;
   readonly #memories: AgentMemories;
   readonly #instructionChanges = new InstructionsChanges();
@@ -865,6 +874,55 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   constructor(options: AgentServiceOptions) {
     super();
+    this.#meet = options.meet
+      ? new AgentMeet(options.meet, {
+          snapshot: (agent) => this.#conversation.ensureSnapshot(agent.id, agent.threadId),
+          scope: () => this.#scope,
+          exists: (agentId) => !this.#stopping && options.store.has(agentId),
+          agents: options.store,
+          archive: (agentId, taskId) => this.#tasks.archiveStartedWhenIdle(agentId, taskId),
+          clean: (text) => redactText(this.#mcp.redact(text)),
+          work: (agent) =>
+            new MeetWork({
+              agentId: agent.id,
+              tasks: this.#tasks,
+              attachments: this.#attachments,
+              clients: this.#profileClients,
+              clean: (text) => redactText(this.#mcp.redact(text)),
+              append: (threadId, message) =>
+                this.#appendSideThreadSystemMessage(agent.id, threadId, message, "thread.meeting"),
+              search: (query) => this.#searchWeb(agent.id, query),
+              prepare: () =>
+                Effect.gen({ self: this }, function* () {
+                  yield* this.#providers.ensureProvider(agent.provider);
+                  const model = this.#agentModels(agent).find(
+                    (candidate) => candidate.provider === agent.provider && candidate.id === agent.model,
+                  );
+                  if (!model || this.#stopping)
+                    return yield* new ProfileGenerationFailed({
+                      cause: new Error(sourceText("error.provider.noModel")),
+                    });
+                  const client = yield* Effect.try(() =>
+                    this.#providers.createProfileClient(agent.provider, agent.providerAccountId),
+                  );
+                  return {
+                    client,
+                    model: withBackgroundEffort(model),
+                    observe: sideSessionUsageObserver(
+                      "meet-reply",
+                      options.store.database.usage,
+                      agent.id,
+                      agent.provider,
+                      model.id,
+                    ),
+                  };
+                }),
+            }),
+          publish: (agentId, text, transcript, speaker, replyToMessageId) =>
+            this.#appendCallMessage(agentId, text, transcript, speaker, replyToMessageId),
+          request: (agentId, text, sender) => this.#appendCallRequest(agentId, text, sender),
+        })
+      : undefined;
     this.#clientComputer = options.clientComputer ?? null;
     this.#mcpAgentAccess = options.mcpAgentAccess;
     this.#sharedInstructions = options.sharedInstructions;
@@ -1016,6 +1074,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         turnActive: (agentId, threadId) => this.#store.database.readActiveTurnId(agentId, threadId) !== null,
         backgroundWork: (agentId, threadId) => this.#turn.hasThreadBackgroundWork(agentId, threadId),
         activeRoutineIds: (agentId) => this.#routines.activeRoutineIds(agentId),
+        sideProgress: (taskId) => this.#meet?.taskProgress(taskId),
+        sideSessionActive: (taskId) => this.#meet?.hasWorkThread(taskId) ?? false,
         archived: Effect.fn("AgentService.archivedTasks")(function* (
           this: AgentService,
           agentId: string,
@@ -2325,6 +2385,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         emitError: (code, error, agentId) => this.#emitError(code, error, agentId),
         redactMcp: (text) => this.#mcp.redact(text),
         tagReferences: (agentId, threadId) => this.#tagReferences(agentId, threadId),
+        hasMeetingTranscript: (threadId) => this.#meet?.hasTranscript(threadId) ?? false,
         liveVoiceRelayed: (deliveryId) => this.#liveVoiceRelayed.get(deliveryId) ?? null,
         fromChrome: (deliveryId) => this.#fromChrome.has(deliveryId),
         sendsVoiceAudio: (provider) => this.#sendsVoiceAudio?.(provider) === true,
@@ -2703,7 +2764,11 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         },
         (mcpServerId, agentId) => this.#mcpAgentAccess?.(mcpServerId, agentId) ?? true,
       ),
-      gmailAccounts: () => this.#mcp.accountTokens(GMAIL_MCP_URL),
+      gmailAccounts: (agentId) =>
+        this.#mcp.accountTokens(
+          GMAIL_MCP_URL,
+          (id) => agentId === undefined || (this.#mcpAgentAccess?.(id, agentId) ?? true),
+        ),
       ...(options.marketplaceAppServer === undefined ? {} : { marketplaceAppServer: options.marketplaceAppServer }),
       ...(options.listedMarketplaceApps === undefined ? {} : { listedMarketplaceApps: options.listedMarketplaceApps }),
       githubConnected: () => Boolean(githubConnector?.mcpServer()),
@@ -2840,17 +2905,39 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       )
         throw new Error(sourceText("error.team.agentNotFound"));
     });
+    const version = yield* lifecycleStep("read usage change version", () => this.#store.database.usage.changeVersion());
+    const key =
+      version === null
+        ? null
+        : JSON.stringify([version, input.startDate, input.endDate, input.timeZone, input.agentId ?? null]);
+    const kept = key === null ? undefined : this.#usageReports.get(key);
+    if (kept) return kept;
     const readOnMain = lifecycleStep("read usage report", () => this.#store.database.usage.readHost(input));
     const workerPath = this.#usageReportWorkerPath;
-    if (!workerPath) return yield* readOnMain;
-    return yield* readUsageReportInWorker({ databasePath: this.#store.database.path, workerPath }, input).pipe(
-      Effect.catch((failure) =>
-        Effect.sync(() =>
-          logger.warn("The usage report worker failed. The report runs on the main thread.", toLogValue(failure.cause)),
-        ).pipe(Effect.andThen(readOnMain)),
-      ),
-    );
+    const report = workerPath
+      ? yield* readUsageReportInWorker({ databasePath: this.#store.database.path, workerPath }, input).pipe(
+          Effect.catch((failure) =>
+            Effect.sync(() =>
+              logger.warn(
+                "The usage report worker failed. The report runs on the main thread.",
+                toLogValue(failure.cause),
+              ),
+            ).pipe(Effect.andThen(readOnMain)),
+          ),
+        )
+      : yield* readOnMain;
+    if (key !== null) this.#keepUsageReport(key, report);
+    return report;
   }).bind(this);
+
+  #keepUsageReport(key: string, report: HostAnalytics): void {
+    this.#usageReports.delete(key);
+    this.#usageReports.set(key, report);
+    for (const oldest of this.#usageReports.keys()) {
+      if (this.#usageReports.size <= KEPT_USAGE_REPORTS) break;
+      this.#usageReports.delete(oldest);
+    }
+  }
 
   readonly getMemberMessageStats = Effect.fn("AgentService.getMemberMessageStats")(function* (
     this: AgentService,
@@ -3801,7 +3888,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   readonly #checkFinish = Effect.fn("AgentService.checkFinish")(
     function* (this: AgentService, agentId: string, input: FinishCheckInput) {
-      const answer = yield* this.#backgroundJson(agentId, "finish-check", finishCheckPrompt(input), () => true);
+      const agent = this.#store.get(agentId);
+      if (!agent) return null;
+      const file = yield* promptInstructionsFile(agent.workspacePath, []);
+      const prompt = finishCheckPrompt({
+        ...input,
+        ...(file?.text
+          ? { agentInstructions: this.#mcp.redactModelText(file.text), agentInstructionsTruncated: file.truncated }
+          : {}),
+      });
+      const answer = yield* this.#backgroundJson(agentId, "finish-check", prompt, () => true);
       if (!answer) return null;
       const result = yield* Schema.decodeUnknownEffect(FinishCheckResult)(answer.json);
       logger.info("A finish check answered.", { agentId, verdict: result.verdict, model: answer.modelId });
@@ -5761,6 +5857,57 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   });
 
+  #appendCallMessage(
+    agentId: string,
+    segment: string,
+    transcript: boolean,
+    speaker?: string,
+    replyToMessageId?: string,
+  ) {
+    const id = randomUUID();
+    const text = redactText(this.#mcp.redact(segment)).trim();
+    const name = speaker ? redactText(this.#mcp.redact(speaker)).trim() : "";
+    this.#appendSystemMessage(
+      agentId,
+      {
+        id,
+        author: "system",
+        source: "system",
+        itemType: name ? "call-transcript-speaker" : transcript ? "call-transcript" : "call-status",
+        ...(replyToMessageId ? { replyToMessageId } : {}),
+        text: name ? `${name}\n${text}` : text,
+        createdAt: new Date().toISOString(),
+        status: "completed",
+      },
+      transcript ? "thread.call-transcript" : "thread.call-status",
+    );
+    return id;
+  }
+
+  #appendCallRequest(agentId: string, text: string, sender?: ConversationMessageSender) {
+    const id = randomUUID();
+    this.#appendSystemMessage(
+      agentId,
+      {
+        id,
+        author: "user",
+        source: "user",
+        ...(sender ? { senderMember: structuredClone(sender) } : {}),
+        text: redactText(this.#mcp.redact(text)),
+        createdAt: new Date().toISOString(),
+        status: "completed",
+      },
+      "thread.call-request",
+    );
+    return id;
+  }
+
+  appendCallTranscript(agentId: string, text: string) {
+    return lifecycleStep("append call transcript", () => {
+      this.#appendCallMessage(agentId, text, true);
+    });
+  }
+
   #appendSystemMessage(agentId: string, message: ConversationMessage, eventType: string): void {
     const database = this.#store.database;
     this.#conversation.withConversationTransaction(agentId, ({ threadId, snapshot }) => {
@@ -6582,6 +6729,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
     yield* lifecycleStep("recover agent state", () => {
       this.#boot.recoverPersistedTurns();
+      this.#tasks.recoverPendingArchives();
+      this.#meet?.recoverInterrupted();
       this.#hostedSites.restore();
       const paused = this.#routines.pauseForAgentsHiddenBeforeWork();
       if (paused > 0)
@@ -7432,8 +7581,29 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     );
   }
 
+  readonly meetModelSettings = Effect.fn("AgentService.meetModelSettings")(function* (
+    this: AgentService,
+    input: MeetModelRequest,
+  ) {
+    if (!this.#meet || this.#stopping) return yield* this.#meetCommandError();
+    return yield* this.#meet
+      .modelSettings(input)
+      .pipe(
+        Effect.mapError((error) => new AgentLifecycleFailed({ operation: "set meeting model", cause: error.cause })),
+      );
+  }).bind(this);
+
+  get meetEnabled() {
+    return this.#meet !== undefined;
+  }
+
+  stopMeet() {
+    return this.#meet?.stop() ?? Effect.void;
+  }
+
   readonly stop = Effect.fn("AgentService.stop")(function* (this: AgentService) {
     this.#stopping = true;
+    yield* this.stopMeet();
     yield* this.#memoryReview.dispose();
     const channelStop = yield* Effect.forkChild(
       this.channels
@@ -7935,6 +8105,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#mailboxSync.queueSnapshot(agentId);
   }
 
+  queuedDeliveryPositions(agentId: string): ReadonlyMap<string, number> {
+    return this.#mailbox.queuedDeliveryPositions(agentId);
+  }
+
   listActiveQueues(agentIds: readonly string[]): QueueSnapshot[] {
     return this.#mailbox
       .listActiveQueues(agentIds, this.#turn.failedTurns())
@@ -8342,6 +8516,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     byUser: boolean,
   ): Effect.fn.Return<void, AgentLifecycleFailed> {
     const task = yield* lifecycleStep("find task", () => this.#tasks.require(input.agentId, input.taskId));
+    if (this.#meet) yield* this.#meet.stopTask(task.taskId);
     yield* this.#drain.endPlanContinuation(task.agentId, task.taskId);
     for (const message of this.#mailbox.queuedTaskMessages(task.agentId, task.taskId, { teammateAnswers: false }))
       yield* this.cancelQueuedMessage(task.agentId, message.deliveryId);
@@ -8363,7 +8538,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     input: AgentTaskInput,
   ): Effect.fn.Return<void, AgentLifecycleFailed> {
     const running = yield* lifecycleStep("find task", () => {
-      const found = this.#tasks.require(input.agentId, input.taskId);
+      const found = this.#tasks.requireClosable(input.agentId, input.taskId);
       return this.#conversation.loadedExecutionSnapshot(found.threadId)?.activeTurnId
         ? this.#tasks.turnEnd(found.taskId)
         : null;
@@ -8373,7 +8548,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (running) yield* running.pipe(Effect.timeoutOption(TASK_STOP_WAIT_MS));
     yield* this.#returnTaskAnswers(input);
     const task = yield* lifecycleStep("find task", () => {
-      const found = this.#tasks.require(input.agentId, input.taskId);
+      const found = this.#tasks.requireClosable(input.agentId, input.taskId);
       if (this.#mailbox.taskBusy(found.agentId, found.taskId))
         throw new Error(sourceText("error.backend.threadStillRunning"));
       return found;
@@ -8426,7 +8601,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     input: AgentTaskInput,
   ): Effect.fn.Return<void, AgentLifecycleFailed> {
     const { task, wasOpen } = yield* lifecycleStep("archive task", () => {
-      const found = this.#tasks.require(input.agentId, input.taskId);
+      const found = this.#tasks.requireClosable(input.agentId, input.taskId);
       if (this.#conversation.loadedExecutionSnapshot(found.threadId)?.activeTurnId)
         throw new Error(sourceText("error.backend.threadStillRunning"));
       const wasOpen = found.closedAt === null;
@@ -8603,6 +8778,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   }
 
+  #meetCommandError() {
+    return new AgentLifecycleFailed({
+      operation: "join meeting",
+      cause: new Error(sourceText(this.#meet ? "status.agent.meetUnavailable" : "status.agent.meetDisabled")),
+    });
+  }
+
   readonly sendMessage = Effect.fn("AgentService.sendMessage")(function* (
     this: AgentService,
     input: SendMessageInput,
@@ -8611,6 +8793,18 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     fromChrome = false,
     privileged = true,
   ): Effect.fn.Return<QueuedMessageReceipt, AgentLifecycleFailed> {
+    const allowMeet = privileged && !fromChrome && !this.#stopping;
+    if (this.#meet && (meetCommand(input) || (allowMeet && isMeetRetryMessage(input)))) {
+      if (!allowMeet || input.taskId || !this.#store.has(input.agentId)) return yield* this.#meetCommandError();
+      const handled = yield* this.#meet
+        .command(input, sender)
+        .pipe(
+          Effect.mapError(
+            (error) => new AgentLifecycleFailed({ operation: "handle meeting command", cause: error.cause }),
+          ),
+        );
+      if (handled) return handled;
+    }
     const receipt = yield* this.#sendMessageOnce(input, sender, timezone, false, privileged);
     if (fromChrome) this.#noteFromChrome(receipt.deliveries.map((delivery) => delivery.id));
     return receipt;
@@ -8620,6 +8814,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this: AgentService,
     input: SendMessageInput,
   ): Effect.fn.Return<QueuedMessageReceipt, AgentLifecycleFailed> {
+    if (this.#meet && meetCommand(input)) return yield* this.#meetCommandError();
     return yield* this.#sendMessageOnce(input, undefined, undefined, true);
   }).bind(this);
 

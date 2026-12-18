@@ -201,6 +201,7 @@ type TeamApiAgentMethods = Pick<
   | "listWorkspaceDirectory"
   | "sendMessage"
   | "listQueue"
+  | "queuedDeliveryPositions"
   | "listActiveQueues"
   | "acknowledgeFailedTurn"
   | "setMessageReaction"
@@ -243,6 +244,8 @@ export type TeamApiAgents = TeamApiAgentMethods & {
     AgentService["followUps"],
     "status" | "serverStatus" | "list" | "change" | "subscribe" | "reconcile" | "forget"
   >;
+  readonly meetEnabled?: boolean;
+  readonly meetModelSettings?: AgentService["meetModelSettings"];
   on: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
   off: (event: "event", listener: (event: AgentEvent, memberId?: string) => void) => void;
 };

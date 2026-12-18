@@ -3,6 +3,8 @@ import type { messages as source } from "../en/channel";
 
 export const messages = {
   "channel.retry.backupModel": "نموذج احتياطي",
+  "channel.parallel.label": "الوكلاء في وقت واحد",
+  "channel.parallel.default": "{count} (افتراضي)",
   "channel.retry.when": "عندما لا يرد الوكيل",
   "channel.retry.wait": "انتظرني",
   "channel.retry.backup": "أعد المحاولة ثم استخدم نموذجًا احتياطيًا",

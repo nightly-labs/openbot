@@ -172,6 +172,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Afficher les étapes de l’agent",
   "settings.showAgentSteps.description":
     "Ouvre par défaut la réflexion, les étapes d’outils et les changements de souvenirs de chaque tour sur cet appareil et ce navigateur.",
+  "settings.showAcpNotes.title": "Afficher les notes des agents ACP",
+  "settings.showAcpNotes.description":
+    "Affiche comme messages du chat les notes que Gemini, Grok et d’autres agents ACP écrivent entre les étapes sur cet appareil et ce navigateur. Certaines notes contiennent la réflexion de l’agent.",
   "settings.compactMessageActions.title": "Actions de message compactes",
   "settings.compactMessageActions.description":
     "Affiche Réagir, Répondre et Plus à côté d’un message, et l’heure entre les messages. Désactivé, toutes les actions et l’heure s’affichent sous chaque message.",
@@ -946,13 +949,26 @@ export const messages = {
   "settings.tab.keyboard.description": "Modifiez les raccourcis clavier sur cet appareil.",
   "settings.shortcuts.section": "Raccourcis",
   "settings.shortcuts.fixed.section": "Raccourcis fixes",
+  "settings.shortcuts.command.readSelection": "Lire la sélection à voix haute",
+  "settings.shortcuts.readSelection.description":
+    "Sélectionnez du texte dans une application et cliquez sur l’icône du haut-parleur. Le raccourci permet aussi de lancer ou d’arrêter la lecture. OpenBot télécharge Supertonic 3 (145 Mo) si nécessaire.",
+  "settings.shortcuts.readSelection.permission":
+    "Autorisez OpenBot dans Réglages Système > Confidentialité et sécurité > Accessibilité.",
+  "settings.shortcuts.readSelection.empty":
+    "Sélectionnez du texte dans une application qui autorise l’accès à la sélection, puis réessayez.",
+  "settings.shortcuts.readSelection.tooLong": "Sélectionnez au maximum 100 000 caractères à la fois.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic ne peut pas lire dans cette langue.",
+  "settings.shortcuts.readSelection.failed": "Impossible de lire la sélection à voix haute.",
   "settings.shortcuts.command.newThread": "Nouveau fil",
   "settings.shortcuts.command.previousThread": "Fil précédent",
   "settings.shortcuts.command.nextThread": "Fil suivant",
+  "settings.shortcuts.command.previousAgent": "Agent précédent",
+  "settings.shortcuts.command.nextAgent": "Agent suivant",
   "settings.shortcuts.command.newAgent": "Nouvel agent",
   "settings.shortcuts.command.globalSearch": "Tout rechercher",
   "settings.shortcuts.command.searchChat": "Rechercher dans le chat",
   "settings.shortcuts.command.focusComposer": "Aller à la zone de message",
+  "settings.shortcuts.command.toggleDictation": "Démarrer ou arrêter la dictée",
   "settings.shortcuts.command.back": "Précédent",
   "settings.shortcuts.command.forward": "Suivant",
   "settings.shortcuts.command.toggleSidebar": "Afficher ou masquer la barre latérale",

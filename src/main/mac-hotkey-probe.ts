@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import type { ScreenAskShortcut } from "@openbot/contracts/ipc";
+import type { GlobalShortcutKey } from "@openbot/contracts/ipc";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import type * as Koffi from "koffi";
 
@@ -73,7 +73,7 @@ function carbonHotKeys(): CarbonHotKeys {
   return carbon;
 }
 
-function carbonModifiers(shortcut: ScreenAskShortcut): number {
+function carbonModifiers(shortcut: GlobalShortcutKey): number {
   let modifiers = 0;
   if (shortcut.ctrl) modifiers |= CARBON_MODIFIERS.ctrl;
   if (shortcut.alt) modifiers |= CARBON_MODIFIERS.alt;
@@ -82,7 +82,7 @@ function carbonModifiers(shortcut: ScreenAskShortcut): number {
   return modifiers;
 }
 
-export function macHotkeyHeldByAnotherApp(shortcut: ScreenAskShortcut): boolean {
+export function macHotkeyHeldByAnotherApp(shortcut: GlobalShortcutKey): boolean {
   if (process.platform !== "darwin") return false;
   const keyCode = LAYOUT_INDEPENDENT_KEY_CODES.get(shortcut.code);
   if (keyCode === undefined) return false;

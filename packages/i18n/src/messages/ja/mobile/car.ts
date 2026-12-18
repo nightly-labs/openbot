@@ -38,8 +38,8 @@ export const messages = {
   "mobile.car.voice.sending": "送信中",
   "mobile.car.voice.unavailable": "OpenBot で音声会話が設定されていません。",
   "mobile.car.voice.needsVoiceMatch":
-    "車内で話すには、スマートフォンの設定 > {section} > {page} で {setting} をオンにしてください。",
-  "mobile.car.voice.needsVoiceMatchShort": "スマートフォンで {setting} をオンにしてください",
+    "車内で話すには、スマートフォンで OpenBot を開き、設定 > {section} > {page} で {setting} をオンにしてください。",
+  "mobile.car.voice.needsVoiceMatchShort": "スマートフォンの OpenBot で {setting} をオンにしてください",
   "mobile.car.voice.ok": "OK",
   "mobile.car.action.mute": "ミュート",
   "mobile.car.action.unmute": "ミュート解除",

@@ -52,6 +52,7 @@ import { haptics } from "@/shared/lib/haptics";
 import { useMotionPreference, useReducedMotion } from "@/shared/lib/motion";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { selectionColorProps } from "@/shared/lib/selection-color";
+import { fitTallScript, hasTallScript } from "@/shared/lib/tall-script";
 import { useText } from "@/shared/lib/text";
 import { END_X, fieldDirectionStyle, layoutDirection, MIRROR_IN_RTL, textDirection } from "@/shared/lib/text-direction";
 import {
@@ -395,12 +396,12 @@ export const ChatComposer = memo(function ChatComposer({
   const leadingInset = attachments ? ROW_CONTROL_INSET : FIELD_INSET;
   const trailingInset = ROW_CONTROL_INSET + (dictationMic ? CONTROL_SIZE + CONTROL_GAP : 0);
   const rowTextWidth = barWidth - BAR_INSET * 2 - trailingInset - leadingInset;
-  const [wrap, setWrap] = useState({ lines: 1, width: 0 });
+  const [wrap, setWrap] = useState({ lines: 1, width: 0, height: lineHeight });
   const stacked = dictating || wrap.lines > 1 || wrap.width > rowTextWidth;
-  const fieldHeight = Math.max(
-    TOOLBAR_HEIGHT,
-    Math.min(MAX_INPUT_LINES, wrap.lines) * lineHeight + FIELD_VERTICAL_PADDING,
-  );
+  const tallField = hasTallScript(displayText);
+  const fieldLineHeight = tallField ? undefined : 22;
+  const fieldTextHeight = tallField ? wrap.height : Math.min(MAX_INPUT_LINES, wrap.lines) * lineHeight;
+  const fieldHeight = Math.max(TOOLBAR_HEIGHT, fieldTextHeight + FIELD_VERTICAL_PADDING);
   const attachmentsOpen = files.length > 0;
   const reducedMotion = useReducedMotion();
   const shapeDuration = reducedMotion ? 0 : SHAPE_DURATION;
@@ -965,12 +966,19 @@ export const ChatComposer = memo(function ChatComposer({
                 top: 0,
                 opacity: 0,
                 fontSize: 16,
-                lineHeight: 22,
+                lineHeight: fieldLineHeight,
               }}
               onTextLayout={({ nativeEvent }) => {
                 const lines = Math.max(1, nativeEvent.lines.length);
                 const width = nativeEvent.lines.reduce((widest, line) => Math.max(widest, line.width), 0);
-                setWrap((current) => (current.lines === lines && current.width === width ? current : { lines, width }));
+                const height = nativeEvent.lines
+                  .slice(0, MAX_INPUT_LINES)
+                  .reduce((total, line) => total + line.height, 0);
+                setWrap((current) =>
+                  current.lines === lines && current.width === width && current.height === height
+                    ? current
+                    : { lines, width, height },
+                );
               }}
             >
               {`${displayText}​`}
@@ -1071,7 +1079,7 @@ export const ChatComposer = memo(function ChatComposer({
                         flex: 1,
                         minWidth: 0,
                         fontSize: 16,
-                        lineHeight: 22,
+                        lineHeight: fieldLineHeight,
                         paddingVertical: FIELD_VERTICAL_PADDING / 2,
                         textAlignVertical: "top",
                         ...fieldDirection,
@@ -1191,7 +1199,10 @@ export const ChatComposer = memo(function ChatComposer({
                         <NativeText
                           numberOfLines={1}
                           className="font-sans"
-                          style={{ flexShrink: 1, color: String(muted), fontSize: 16, lineHeight: 22 }}
+                          style={fitTallScript(
+                            { flexShrink: 1, color: String(muted), fontSize: 16, lineHeight: 22 },
+                            placeholderText,
+                          )}
                         >
                           {placeholderText}
                         </NativeText>

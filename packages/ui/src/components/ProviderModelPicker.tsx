@@ -81,6 +81,7 @@ interface ProviderModelPickerProps {
   modelOptions: ClientAgentModelOption[];
   agentStatus: AgentStatus;
   variant?: "pill" | "field";
+  portalClass?: string;
   ariaLabel?: string;
   label?: string;
   icon?: JSX.Element;
@@ -504,7 +505,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
       const target = event.target;
       if (
         !open() ||
-        (target instanceof Node && root?.contains(target)) ||
+        (target instanceof Node && (root?.contains(target) || popover?.contains(target))) ||
         (target instanceof Element && target.closest(".provider-model-effort-content"))
       ) {
         return;
@@ -643,6 +644,30 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
       .filter(Boolean)
       .join(" · ");
 
+  function PickerContent(content: { children: JSX.Element }) {
+    const panel = () => (
+      <Popover.Content
+        ref={(element) => (popover = element)}
+        class={cx("provider-model-popover", props.portalClass)}
+        aria-hidden={open() ? undefined : "true"}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          setOpen(false);
+        }}
+      >
+        <ContentExitMotion panel={() => popover} />
+        <Popover.Title class="sr-only">{t("provider.picker.title")}</Popover.Title>
+        {content.children}
+      </Popover.Content>
+    );
+    return (
+      <Show when={props.portalClass !== undefined} fallback={panel()}>
+        <Popover.Portal>{panel()}</Popover.Portal>
+      </Show>
+    );
+  }
+
   return (
     <div
       ref={(element) => (root = element)}
@@ -722,18 +747,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
           <ChevronDownIcon />
         </Popover.Trigger>
 
-        <Popover.Content
-          ref={(element) => (popover = element)}
-          class="provider-model-popover"
-          aria-hidden={open() ? undefined : "true"}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            event.preventDefault();
-            setOpen(false);
-          }}
-        >
-          <ContentExitMotion panel={() => popover} />
-          <Popover.Title class="sr-only">{t("provider.picker.title")}</Popover.Title>
+        <PickerContent>
           <Tabs.Root
             value={railProvider()}
             onChange={(value) => {
@@ -1398,7 +1412,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
               }}
             </For>
           </Tabs.Root>
-        </Popover.Content>
+        </PickerContent>
       </Popover.Root>
     </div>
   );

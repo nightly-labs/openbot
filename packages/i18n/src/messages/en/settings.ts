@@ -163,6 +163,9 @@ export const messages = defineMessages("settings", {
   "settings.showAgentSteps.title": "Show agent steps",
   "settings.showAgentSteps.description":
     "Open the thinking, tool steps and memory changes of each turn by default on this device and browser.",
+  "settings.showAcpNotes.title": "Show notes from ACP agents",
+  "settings.showAcpNotes.description":
+    "Show the notes that Gemini, Grok and other ACP agents write between steps as chat messages on this device and browser. Some notes contain the agent's reasoning.",
   "settings.compactMessageActions.title": "Compact message actions",
   "settings.compactMessageActions.description":
     "Show React, Reply and More beside a message, and the time between messages. When this is off, every action and the time show under each message.",
@@ -936,13 +939,25 @@ export const messages = defineMessages("settings", {
   "settings.tab.keyboard.description": "Change the keyboard shortcuts on this device.",
   "settings.shortcuts.section": "Shortcuts",
   "settings.shortcuts.fixed.section": "Fixed shortcuts",
+  "settings.shortcuts.command.readSelection": "Read selected text aloud",
+  "settings.shortcuts.readSelection.description":
+    "Select text in an app and click the speaker icon. You can also use the shortcut to start or stop reading. OpenBot downloads Supertonic 3 (145 MB) if necessary.",
+  "settings.shortcuts.readSelection.permission":
+    "Allow OpenBot in System Settings > Privacy & Security > Accessibility.",
+  "settings.shortcuts.readSelection.empty": "Select text in an app that shares its selection, then try again.",
+  "settings.shortcuts.readSelection.tooLong": "Select up to 100,000 characters at a time.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic cannot read this language.",
+  "settings.shortcuts.readSelection.failed": "Could not read the selected text aloud.",
   "settings.shortcuts.command.newThread": "New thread",
   "settings.shortcuts.command.previousThread": "Previous thread",
   "settings.shortcuts.command.nextThread": "Next thread",
+  "settings.shortcuts.command.previousAgent": "Previous agent",
+  "settings.shortcuts.command.nextAgent": "Next agent",
   "settings.shortcuts.command.newAgent": "New agent",
   "settings.shortcuts.command.globalSearch": "Search everything",
   "settings.shortcuts.command.searchChat": "Search in chat",
   "settings.shortcuts.command.focusComposer": "Focus the message box",
+  "settings.shortcuts.command.toggleDictation": "Start or stop dictation",
   "settings.shortcuts.command.back": "Go back",
   "settings.shortcuts.command.forward": "Go forward",
   "settings.shortcuts.command.toggleSidebar": "Show or hide the sidebar",

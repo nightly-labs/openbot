@@ -57,6 +57,7 @@ export type SessionTruthRead =
   | {
       readonly state: "valid";
       readonly syncedAt: number;
+      readonly tokenHash?: string;
       readonly user: SessionTruthUser;
       readonly expiresAt: number;
       readonly usedAt: number;
@@ -450,6 +451,7 @@ export class SessionTruthStore {
     return {
       state: "valid",
       syncedAt: profile.read_at,
+      tokenHash: row.token_hash,
       user: {
         id: profile.id,
         email: profile.email,

@@ -253,7 +253,7 @@ export const messages = {
     "แอปและเครื่องมือที่เอเจนต์ OpenBot ใช้ได้ เปิดแอปใน OpenBot แล้วเลือกที่นั่นว่าจะให้เชื่อมต่อกับอะไร",
   "sitePage.marketplace.agentTitle": "{name} — เอเจนต์ OpenBot",
   "sitePage.marketplace.skillTitle": "{name} — สกิล OpenBot",
-  "sitePage.marketplace.agentImageAlt": "{name} เอเจนต์ OpenBot โดย {creator}",
+  "sitePage.marketplace.agentImageAlt": "{name} เอเจนต์ OpenBot",
   "sitePage.marketplace.skillImageAlt": "{name} สกิล OpenBot โดย {creator}",
   "sitePage.marketplace.categories": "หมวดหมู่",
   "sitePage.marketplace.allCategories": "ทั้งหมด",

@@ -188,6 +188,7 @@ const UNCLAIMED_MCP_FAILURE_MS = 60_000;
 const UNCLAIMED_MCP_FAILURE_LIMIT = 50;
 
 const ACP_HISTORY_REPLAY_QUEUE_LIMIT = 256;
+const ACP_UNSAVED_HISTORY_LIMIT = 8;
 
 const ACP_PROMPT_AUDIO_BASE64_BYTES = 19 * 1024 * 1024;
 
@@ -475,6 +476,7 @@ interface AcpThread {
   leftOutMcpServers: Map<McpServer, string>;
   throwaway: boolean;
   keepsHistory: boolean;
+  unsavedHistory: ProviderHistoryFragment[];
 }
 
 type ReleasedAcpThread = Pick<
@@ -489,6 +491,7 @@ type ReleasedAcpThread = Pick<
   | "contextUsed"
   | "promptsSinceInstructions"
   | "throwaway"
+  | "unsavedHistory"
 >;
 
 export interface AcpHistoryPersistence {
@@ -720,6 +723,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       contextUsed,
       promptsSinceInstructions,
       throwaway,
+      unsavedHistory,
     }) => ({
       cwd,
       developerInstructions,
@@ -731,6 +735,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       contextUsed,
       promptsSinceInstructions,
       throwaway,
+      unsavedHistory,
     }),
     dispose: (thread) => this.#closeSession(thread),
     reopen: (threadId, released) =>
@@ -2419,6 +2424,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               leftOutMcpServers: new Map(),
               throwaway: isRecord(params) && params.ephemeral === true,
               keepsHistory: !isRecord(params) || params.persistSession !== false,
+              unsavedHistory: this.#threads.released(id)?.unsavedHistory ?? [],
             };
             threadRef = thread;
             providerResult(
@@ -5278,6 +5284,31 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return status === "failed" && !turn.promptConfirmed;
   }
 
+  readonly #saveHistory = Effect.fn("AcpAgentClient.saveHistory")(function* (
+    this: AcpAgentClient,
+    thread: AcpThread,
+    append: NonNullable<AcpHistoryPersistence["append"]>,
+    fragment: ProviderHistoryFragment,
+  ) {
+    const unsaved: ProviderHistoryFragment[] = [];
+    let failure: unknown = null;
+    for (const pending of [...thread.unsavedHistory, fragment]) {
+      const saved = yield* Effect.exit(append(thread.id, pending));
+      if (Exit.isSuccess(saved)) continue;
+      failure ??= saved.cause;
+      unsaved.push(pending);
+    }
+    thread.unsavedHistory = unsaved.slice(-ACP_UNSAVED_HISTORY_LIMIT);
+    if (failure === null) return;
+    this.emit(
+      "diagnostic",
+      this.#redact(`ACP history persistence failed for ${unsaved.length} turn(s): ${String(failure)}`),
+    );
+    const dropped = unsaved.slice(0, -ACP_UNSAVED_HISTORY_LIMIT).map(({ turnId }) => turnId);
+    if (dropped.length > 0)
+      this.emit("diagnostic", this.#redact(`ACP history dropped unsaved turns: ${dropped.join(", ")}`));
+  });
+
   readonly #completeTurn = Effect.fn("AcpAgentClient.completeTurn")(function* (
     this: AcpAgentClient,
     thread: AcpThread,
@@ -5390,27 +5421,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       ...(turn.quietStop ? { quietStop: true } : {}),
     };
     const append = thread.keepsHistory ? this.options.history?.append : undefined;
-    if (append) {
-      const persisted = yield* Effect.exit(
-        append(thread.id, {
-          turnId: turn.id,
-          status,
-          startedAt: turn.startedAt,
-          items: turn.messages,
-          complete: true,
-        }),
-      );
-      if (Exit.isFailure(persisted)) {
-        this.emit("diagnostic", this.#redact(`ACP history persistence failed: ${String(persisted.cause)}`));
-        this.emit("notification", {
-          method: "turn/completed",
-          params: { threadId: thread.id, turn: { id: turn.id, status: "failed", ...completedTurnFields } },
-        });
-        thread.activeTurn = null;
-        if (this.#threads.get(thread.id) === thread) yield* this.#threads.markIdle(thread);
-        return;
-      }
-    }
+    if (append)
+      yield* this.#saveHistory(thread, append, {
+        turnId: turn.id,
+        status,
+        startedAt: turn.startedAt,
+        items: [...turn.messages],
+        complete: true,
+      });
     if (commandWake && this.#threads.get(thread.id) === thread) this.#showCommandWait(thread, true);
     this.emit("notification", {
       method: "turn/completed",

@@ -136,6 +136,7 @@ import {
   DEFAULT_REMOTE_SESSION_REUSE_PREFERENCE,
   DEFAULT_SKILL_LEARNING_MODE,
   DEFAULT_TRANSPARENT_WINDOW,
+  DEFAULT_VOICE_MODEL_ID,
   type DirectConversationSnapshot,
   type DirectMessageRealtimeEvent,
   type DirectTypingRealtimeEvent,
@@ -172,6 +173,7 @@ import {
   MESSAGE_PINS_LIMIT,
   MESSAGE_PINS_LIST_LIMIT,
   type MediaApprovalCreditsSetting,
+  type MeetModelId,
   type MemoryReviewPreference,
   type MessagePinner,
   nextBrowserProfileHue,
@@ -599,6 +601,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   let backgroundCompaction: BackgroundCompactionSetting = { ...DEFAULT_BACKGROUND_COMPACTION };
   let promptSuggestions: PromptSuggestionsSetting = { ...DEFAULT_PROMPT_SUGGESTIONS };
   let voiceAudioProviders: string[] = [];
+  let defaultMeetModel: MeetModelId = DEFAULT_VOICE_MODEL_ID;
+  const callModels = new Map<string, MeetModelId>();
   let mediaApprovalCredits: MediaApprovalCreditsSetting = { ...DEFAULT_MEDIA_APPROVAL_CREDITS_SETTING };
   let googleAppsUsage: GoogleAppsUsage = clone(options.googleAppsUsage ?? previewGoogleAppsUsage());
   let contextCompactionSizes: ContextCompactionSizes = {
@@ -1646,6 +1650,18 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setFrame: async () => undefined,
       onShown: () => () => undefined,
     },
+    selectionSpeech: {
+      configure: async () => "unavailable",
+      popupReady: async () => undefined,
+      onPopup: () => () => undefined,
+      popupAction: async () => undefined,
+      onOpenSettings: () => () => undefined,
+      onControls: () => () => undefined,
+      publishLevel: async () => false,
+      speak: async () => null,
+      onReading: () => () => undefined,
+      finish: async () => undefined,
+    },
     screenAsk: {
       configure: async () => "unavailable",
       previewShortcut: async () => "unavailable",
@@ -2619,6 +2635,16 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       setNotificationDefaults: notificationRules.setNotificationDefaults,
       setNotificationException: notificationRules.setNotificationException,
       removeNotificationException: notificationRules.removeNotificationException,
+      meetModelSettings: async ({ callId, modelId }) => {
+        if (callId === null) defaultMeetModel = modelId ?? defaultMeetModel;
+        else callModels.set(callId, modelId ?? callModels.get(callId) ?? defaultMeetModel);
+        return {
+          modelId: (callId === null ? defaultMeetModel : callModels.get(callId)) ?? defaultMeetModel,
+          defaultModelId: defaultMeetModel,
+          serverModelName: null,
+          available: [DEFAULT_VOICE_MODEL_ID, "whisper-turbo", "groq-whisper-large-v3-turbo"],
+        };
+      },
       readAgentSessionSettings: async (agentId) => clone(previewSessionSettings(agentId)),
       setAgentSessionSetting: async ({ agentId, settingId, value }) => {
         const settings = previewSessionSettings(agentId);
@@ -3916,6 +3942,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       },
       closeTask: async (input) => {
         const task = findTask(input.agentId, input.taskId);
+        delete task.liveMeeting;
         const now = new Date().toISOString();
         Object.assign(task, {
           state: "closed",

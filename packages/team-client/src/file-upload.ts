@@ -8,7 +8,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Schema, Semaphore } from "effect";
 import { base64ToBytes } from "./base64";
-import { clientRuntime } from "./client-runtime";
+import { type ClientTimer, clientRuntime } from "./client-runtime";
 
 export class FileTransferError extends Schema.TaggedError<FileTransferError>()("FileTransferError", {
   message: Schema.String,
@@ -47,6 +47,7 @@ const UPLOAD_IDLE_MS = 60_000;
 type PendingUpload = {
   acknowledged: (receivedThrough: number) => void;
   reject: (error: Error) => void;
+  restartStall: () => void;
   error: Error | null;
 };
 
@@ -57,6 +58,7 @@ export function createRemoteFileSender<E, R>(
 ) {
   const pending = new Map<string, PendingUpload>();
   let generation = 0;
+  let appActive = true;
   const uploadTurn = Semaphore.makeUnsafe(1);
   const sendFrame = (data: string | ArrayBuffer) => send(data).pipe(Effect.mapError(fileTransferError));
   const transfer = Effect.fnUntraced(function* (
@@ -78,18 +80,23 @@ export function createRemoteFileSender<E, R>(
       transfer.error = new Error(sourceText("error.remote.uploadTimeout"));
       reject(transfer.error);
     };
-    let timer = clientRuntime.setTimeout(stall, UPLOAD_IDLE_MS);
+    let timer: ClientTimer | undefined;
+    const restartStall = () => {
+      clientRuntime.clearTimeout(timer);
+      timer = appActive ? clientRuntime.setTimeout(stall, UPLOAD_IDLE_MS) : undefined;
+    };
+    restartStall();
     let receivedByHost = -1;
     const transfer: PendingUpload = {
       acknowledged: (receivedThrough) => {
         Deferred.doneUnsafe(opened, Effect.void);
         if (receivedThrough <= receivedByHost || transfer.error) return;
         receivedByHost = receivedThrough;
-        clientRuntime.clearTimeout(timer);
-        timer = clientRuntime.setTimeout(stall, UPLOAD_IDLE_MS);
+        restartStall();
         if (receivedThrough >= source.size) Deferred.doneUnsafe(delivered, Effect.void);
       },
       reject,
+      restartStall,
       error: null,
     };
     pending.set(transferId, transfer);
@@ -193,6 +200,11 @@ export function createRemoteFileSender<E, R>(
   return {
     upload,
     cancelUpload,
+    setActive(active: boolean) {
+      if (appActive === active) return;
+      appActive = active;
+      for (const transfer of pending.values()) transfer.restartStall();
+    },
     receive(data: string) {
       const frame = decodeTeamProtocolV2FileControlFrame(data);
       const transfer = pending.get(frame.transferId);

@@ -20,6 +20,7 @@ import {
   checkAccessToken,
   DEFAULT_ACCESS_TOKEN_LIFETIME_MS,
   type IssuedAccessToken,
+  isAccessToken,
   issueAccessToken,
 } from "./access-tokens";
 import { type AccountAnalytics, type AccountSurface, NO_ACCOUNT_ANALYTICS } from "./account-analytics";
@@ -521,6 +522,20 @@ export class AuthService {
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   ).bind(this);
 
+  readonly authenticateAccessTokenSession = Effect.fn("AuthService.authenticateAccessTokenSession")(
+    function* (
+      this: AuthService,
+      accessToken: string,
+      reads: SessionReads = "primary",
+    ): Effect.fn.Return<{ user: AuthUser; authSessionHash: string } | null, AuthWorkflowFailure, AuthDependencies> {
+      const dependencies = yield* AuthDependencies;
+      const check = yield* this.checkAccessToken(accessToken);
+      if (check.status !== "valid") return null;
+      return yield* dependencies.repository.sessionForId(check.sessionId, check.userId, dependencies.now(), reads);
+    },
+    (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
+  ).bind(this);
+
   readonly issueAccessToken = Effect.fn("AuthService.issueAccessToken")(
     function* (
       this: AuthService,
@@ -565,14 +580,20 @@ export class AuthService {
     (operation) => operation.pipe(Effect.mapError(authFailure), Effect.provide(this.#layer)),
   ).bind(this);
 
+  #authenticateCredential(credential: string, reads: SessionReads = "primary") {
+    return isAccessToken(credential)
+      ? this.authenticateAccessToken(credential, reads)
+      : this.authenticate(credential, reads);
+  }
+
   readonly updateAnalytics = Effect.fn("AuthService.updateAnalytics")(
     function* (
       this: AuthService,
-      sessionToken: string,
+      credential: string,
       answer: AnalyticsAnswer,
     ): Effect.fn.Return<AuthUser, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
-      const user = yield* this.authenticate(sessionToken);
+      const user = yield* this.#authenticateCredential(credential);
       if (!user) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
       const now = dependencies.now();
       yield* this.#enforceRateLimit(`profile:user:${user.id}`, 20, now);
@@ -593,12 +614,12 @@ export class AuthService {
   readonly readAnalytics = Effect.fn("AuthService.readAnalytics")(
     function* (
       this: AuthService,
-      sessionToken: string,
+      credential: string,
     ): Effect.fn.Return<AnalyticsSetting, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
-      const user = yield* this.authenticate(sessionToken);
+      const user = yield* this.#authenticateCredential(credential, "replica");
       if (!user) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
-      const analytics = yield* dependencies.repository.readUserAnalytics(user.id);
+      const analytics = yield* dependencies.repository.readUserAnalytics(user.id, "replica");
       if (!analytics) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
       return analytics;
     },
@@ -608,11 +629,11 @@ export class AuthService {
   readonly recordAnalyticsRegion = Effect.fn("AuthService.recordAnalyticsRegion")(
     function* (
       this: AuthService,
-      sessionToken: string,
+      credential: string,
       onByDefault: boolean | null,
     ): Effect.fn.Return<AnalyticsSetting, AuthWorkflowFailure, AuthDependencies> {
       const dependencies = yield* AuthDependencies;
-      const user = yield* this.authenticate(sessionToken, "replica");
+      const user = yield* this.#authenticateCredential(credential, "replica");
       if (!user) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");
       const analytics = yield* dependencies.repository.readUserAnalytics(user.id, "replica");
       if (!analytics) return yield* new AuthServiceError(401, "unauthorized", "The session is invalid.");

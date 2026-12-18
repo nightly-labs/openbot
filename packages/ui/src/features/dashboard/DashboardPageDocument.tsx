@@ -1,4 +1,4 @@
-import { isChatChartLanguage, parseChatChart } from "@openbot/contracts/chat-chart";
+import { chatChartSource, isChatChartLanguage, parseChatChart } from "@openbot/contracts/chat-chart";
 import {
   type DashboardPageIcon,
   type DashboardPageView,
@@ -242,8 +242,9 @@ function pageSections(markdown: string): { sections: PageSection[]; definitions:
       return;
     }
     if (block.type === "code" && isChatChartLanguage(block.lang)) {
-      const title = parseChatChart(block.text)?.title ?? "";
-      parts.push({ kind: "chart", id, source: block.text, title, context: inSection(heading, block.raw) });
+      const source = chatChartSource(block.text, block.lang);
+      const title = parseChatChart(source)?.title ?? "";
+      parts.push({ kind: "chart", id, source, title, context: inSection(heading, block.raw) });
       return;
     }
     if (block.type === "paragraph") {

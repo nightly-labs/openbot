@@ -243,7 +243,7 @@ export const messages = {
     "Bir OpenBot ajanının kullanabileceği uygulamalar ve araçlar. Bir uygulamayı OpenBot'ta aç ve neye bağlanacağına orada karar ver.",
   "sitePage.marketplace.agentTitle": "{name} — OpenBot ajanı",
   "sitePage.marketplace.skillTitle": "{name} — OpenBot becerisi",
-  "sitePage.marketplace.agentImageAlt": "{name}, {creator} tarafından yapılan bir OpenBot ajanı",
+  "sitePage.marketplace.agentImageAlt": "{name}, bir OpenBot ajanı",
   "sitePage.marketplace.skillImageAlt": "{name}, {creator} tarafından yapılan bir OpenBot becerisi",
   "sitePage.marketplace.categories": "Kategoriler",
   "sitePage.marketplace.allCategories": "Tümü",

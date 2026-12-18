@@ -38,6 +38,7 @@ import {
   groupedMessageIds,
 } from "@openbot/ui/features/conversation/chat-grouping";
 import { type MessageImageFile, markdownPlainText } from "@openbot/ui/features/conversation/MarkdownMessageText";
+import { MeetTranscript } from "@openbot/ui/features/conversation/MeetTranscript";
 import { ReplyReturnButton, ScrollToLatestButton } from "@openbot/ui/features/conversation/MessageNavigation";
 import {
   DeleteMessageDialog,
@@ -193,7 +194,9 @@ export function ConversationTimeline() {
     messageVirtualizer,
     newMessageCount,
     timelineMessages,
+    openMeetTranscript,
     toggleRoutineRun,
+    toggleActivityGroup,
     toggleAgentMessage,
     updateAnswers,
     timelineIndexById,
@@ -224,7 +227,6 @@ export function ConversationTimeline() {
     renderedAgentActivity,
     activeStepActivity,
     thinkingAfterStep,
-    activeTurnOutputShown,
     providerOffline,
     providerSilentMinutes,
     agentProviderName,
@@ -767,12 +769,17 @@ export function ConversationTimeline() {
   const showAgentSteps = useShowAgentSteps();
   const compactActions = useCompactMessageActions();
   const rowDayMarker = (current: AgentMessage, previous: AgentMessage | undefined) => {
-    if (current.createdAt)
-      return dayMarkerLabel(previous?.createdAt, current.createdAt, {
+    if (current.createdAt) {
+      const previousAt =
+        previous?.actionMarker?.kind === "activity-group" && !previous.actionMarker.expanded
+          ? previous.actionMarker.timestamp
+          : previous?.createdAt;
+      return dayMarkerLabel(previousAt, current.createdAt, {
         t,
         format,
         ...(channel || !compactActions() ? {} : { gapMs: CHAT_TIME_GAP_MS }),
       });
+    }
     return previous === undefined ? (current.time ?? t("chat.day.now")) : null;
   };
   const rowContinuesRun = (current: AgentMessage, previous: AgentMessage | undefined, startsDay: boolean) => {
@@ -1219,6 +1226,7 @@ export function ConversationTimeline() {
                                                                     onWithdrawFeedback={withdrawFeedback()}
                                                                     onRequestFeedbackChange={requestFeedbackChange()}
                                                                     onToggleRoutineRun={toggleRoutineRun}
+                                                                    onToggleActivityGroup={toggleActivityGroup}
                                                                     onToggleAgentMessage={toggleAgentMessage}
                                                                     agentMessageText={agentMessageText}
                                                                     instructions={changeMarkerActions.instructions}
@@ -1430,7 +1438,8 @@ export function ConversationTimeline() {
                     </div>
                   );
                 }
-                if (untrack(() => initialMessage.kind === "subagents")) {
+                if (untrack(() => initialMessage.kind === "subagents" || initialMessage.meetTranscript)) {
+                  const transcript = () => message()?.meetTranscript ?? initialMessage.meetTranscript;
                   const subagents = () => message()?.subagents ?? initialMessage.subagents;
                   return (
                     <div
@@ -1465,8 +1474,20 @@ export function ConversationTimeline() {
                       <ChatRowBoundary>
                         <article
                           data-chat-search-message={message()?.id}
+                          data-chat-search-group={groupedMessageIds(message())}
                           class={{ "message-entry-animated": animateEntrance }}
                         >
+                          <Show when={transcript()}>
+                            {(call) => (
+                              <MeetTranscript
+                                call={call()}
+                                time={initialMessage.time}
+                                onOpen={() =>
+                                  openMeetTranscript(transcript()?.id ?? initialMessage.id, initialMessage.createdAt)
+                                }
+                              />
+                            )}
+                          </Show>
                           <Show when={subagents()}>
                             {(current) => (
                               <SubagentGroup
@@ -2022,7 +2043,6 @@ export function ConversationTimeline() {
                       stepsOpenByDefault={showAgentSteps()}
                       waitingFor={waitingProviderName()}
                       plain={plainActivity()}
-                      outputShown={activeTurnOutputShown()}
                       activity={activeStepActivity()}
                       thinkingAfterStep={thinkingAfterStep()}
                       retry={props.activityRetry}

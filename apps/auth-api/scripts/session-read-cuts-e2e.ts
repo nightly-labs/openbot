@@ -302,6 +302,15 @@ try {
     startOther.result.status === 201 && startOther.reads === 1,
     startOther,
   );
+  const carolAccess = await issue("auth-carol-1");
+  const startAccess = await measured("carol", () =>
+    status("/v2/remote/sessions/", carolAccess, { method: "POST", body: startBody }),
+  );
+  check(
+    "change 3: POST /v2/remote/sessions/ with an access token succeeds and keeps its object read",
+    startAccess.result.status === 201 && startAccess.reads === 1,
+    startAccess,
+  );
 
   const daveAccess = await issue("auth-dave-1");
   const daveBefore = [await meStatus(daveAccess), await meStatus(sessionToken("auth-dave-1"))];
@@ -311,10 +320,14 @@ try {
     daveBefore,
   );
   const logout = await status("/v1/auth/logout", sessionToken("auth-dave-1"), { method: "POST" });
-  const daveAfter = { access: await meStatus(daveAccess), token: await meStatus(sessionToken("auth-dave-1")) };
+  const daveAfter = {
+    access: await meStatus(daveAccess),
+    token: await meStatus(sessionToken("auth-dave-1")),
+    accessStart: (await status("/v2/remote/sessions/", daveAccess, { method: "POST", body: startBody })).status,
+  };
   check(
     "revocation: after sign-out the access token and the session token are refused at once",
-    logout.status === 204 && daveAfter.access === 401 && daveAfter.token === 401,
+    logout.status === 204 && daveAfter.access === 401 && daveAfter.token === 401 && daveAfter.accessStart === 401,
     { logout: logout.status, ...daveAfter },
   );
 

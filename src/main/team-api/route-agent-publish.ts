@@ -65,7 +65,7 @@ function publishInput(body: DynamicRecord) {
   }
 }
 
-function previewBody({ avatarUrl: _avatarUrl, avatarImage, publication, ...preview }: AgentTemplatePreview) {
+function previewBody({ avatarUrl: _avatarUrl, publication, ...preview }: AgentTemplatePreview) {
   return {
     ...preview,
     name: redactText(preview.name),
@@ -82,9 +82,7 @@ function previewBody({ avatarUrl: _avatarUrl, avatarImage, publication, ...previ
       instruction: redactText(routine.instruction),
     })),
     skillsError: preview.skillsError === null ? null : redactText(preview.skillsError),
-    avatarImage: avatarImage
-      ? { mimeType: avatarImage.mimeType, data: Buffer.from(avatarImage.bytes).toString("base64") }
-      : null,
+    avatarImage: null,
     publication: publication ? publicationBody(publication) : null,
   };
 }
