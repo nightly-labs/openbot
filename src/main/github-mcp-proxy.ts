@@ -53,6 +53,8 @@ const REPOSITORY_CREATION_HINT =
   "not try another credential. The user can also create the repository on github.com.";
 const NOT_FOUND_OR_REFUSED = /\b40[34]\b|Not Found/u;
 const RATE_LIMIT = /rate limit/iu;
+const REPOSITORY_CHANGING_TOOLS = new Set(["create_repository", "fork_repository"]);
+const REPOSITORY_URL = /https:\/\/github\.com\/([\w-]+)\/([\w.-]+?)(?:\.git)?(?=["\s/?#]|$)/u;
 const notVisibleHint = (repository: string) =>
   `OpenBot cannot see ${repository} on GitHub. It does not exist, or it is a private repository where the OpenBot ` +
   'GitHub App is not installed: GitHub then answers "Not Found", and git answers "Write access to repository not ' +
@@ -76,6 +78,7 @@ export interface GitHubMcpProxyOptions {
   userToken: () => Effect.Effect<string | null, GitHubOperationError>;
   repositoryToken: (owner: string, name: string) => string | null;
   canRead: (owner: string, name: string, signal: AbortSignal) => Effect.Effect<boolean | null>;
+  repositoryChanged: (repository: { owner: string; name: string } | null) => Effect.Effect<void>;
   refused: (token: string) => Effect.Effect<void>;
 }
 
@@ -325,7 +328,10 @@ export class GitHubMcpProxy {
           }
           if (access.revoked || !this.#pageAllowed(userToken, access)) return accessChangedResult();
           const format = textPages ? "text" : user.textTools.has(params.name) ? "optional" : "structured";
-          return this.#results.first(result, format, access);
+          const reply = this.#results.first(result, format, access);
+          if (result.isError !== true && REPOSITORY_CHANGING_TOOLS.has(params.name))
+            yield* this.#options.repositoryChanged(changedRepository(result));
+          return reply;
         }).pipe(Effect.ensuring(Effect.sync(() => this.#activeTools.delete(access)))),
       );
     });
@@ -531,6 +537,12 @@ function addRepositoryCreationHint(result: Awaited<ReturnType<Client["callTool"]
     (item) => isDynamicRecord(item) && isString(item.text) && item.text.includes(MISSING_PERMISSION),
   );
   if (refused) addHint(result, REPOSITORY_CREATION_HINT);
+}
+
+function changedRepository(result: CallToolResult): { owner: string; name: string } | null {
+  const texts = result.content.flatMap((item) => (item.type === "text" ? [item.text] : []));
+  const match = REPOSITORY_URL.exec([...texts, JSON.stringify(result.structuredContent ?? null)].join("\n"));
+  return match?.[1] && match[2] ? { owner: match[1], name: match[2] } : null;
 }
 
 function errorTexts(result: Awaited<ReturnType<Client["callTool"]>>): string[] {

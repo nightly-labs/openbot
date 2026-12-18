@@ -50,6 +50,7 @@ const proxy = new GitHubMcpProxy({
   repositoryToken: () => null,
   canRead: () => Effect.succeed(null),
   refused: () => Effect.void,
+  repositoryChanged: () => Effect.void,
 });
 const port = await Effect.runPromise(proxy.start(null));
 
