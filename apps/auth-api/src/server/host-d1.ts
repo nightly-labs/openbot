@@ -53,7 +53,6 @@ interface HostD1TruthScope {
 }
 
 const truthCache = new WeakMap<D1Database, CachedTruth>();
-const inFlightTruth = new WeakMap<D1Database, Promise<HostD1Truth>>();
 const truthGeneration = new WeakMap<D1Database, number>();
 const truthScope = new AsyncLocalStorage<HostD1TruthScope>();
 
@@ -62,7 +61,6 @@ export function forgetHostD1Truth(split: D1Database | undefined): void {
   const key = d1Source(split);
   truthGeneration.set(key, (truthGeneration.get(key) ?? 0) + 1);
   truthCache.delete(key);
-  inFlightTruth.delete(key);
 }
 
 function isHostD1Moved(error: unknown): boolean {
@@ -116,37 +114,27 @@ export async function resolveHostD1Truth(bindings: HostD1TruthBindings): Promise
   const key = d1Source(split);
   const cached = truthCache.get(key);
   if (cached && Date.now() - cached.at < cached.ttl) return cached.truth;
-  const active = inFlightTruth.get(key);
-  if (active) return active;
   const generation = truthGeneration.get(key) ?? 0;
-  const pending = (async (): Promise<HostD1Truth> => {
-    try {
-      const row = await key
-        .prepare(
-          `SELECT truth, closed, reverse, hold, updated_at, synced_at FROM ${HOST_D1.prefix}_d1_state WHERE id = 1`,
-        )
-        .first<StateRow>();
-      const truth: HostD1Truth = row?.truth === HOST_D1.prefix ? "host" : "main";
-      if ((truthGeneration.get(key) ?? 0) === generation) {
-        const ttl = isSettledTruth(mode, row) ? SETTLED_TRUTH_TTL_MS : TRUTH_TTL_MS;
-        truthCache.set(key, { truth, at: Date.now(), ttl });
-      }
-      return truth;
-    } catch (error) {
-      truthCache.delete(key);
-      if (mode !== "read" || !(await mainOpen(bindings.DB))) throw error;
-      if ((truthGeneration.get(key) ?? 0) === generation) {
-        truthCache.set(key, { truth: "main", at: Date.now(), ttl: TRUTH_TTL_MS });
-      }
-      return "main";
+  try {
+    const row = await key
+      .prepare(
+        `SELECT truth, closed, reverse, hold, updated_at, synced_at FROM ${HOST_D1.prefix}_d1_state WHERE id = 1`,
+      )
+      .first<StateRow>();
+    const truth: HostD1Truth = row?.truth === HOST_D1.prefix ? "host" : "main";
+    if ((truthGeneration.get(key) ?? 0) === generation) {
+      const ttl = isSettledTruth(mode, row) ? SETTLED_TRUTH_TTL_MS : TRUTH_TTL_MS;
+      truthCache.set(key, { truth, at: Date.now(), ttl });
     }
-  })();
-  inFlightTruth.set(key, pending);
-  const clear = () => {
-    if (inFlightTruth.get(key) === pending) inFlightTruth.delete(key);
-  };
-  void pending.then(clear, clear);
-  return pending;
+    return truth;
+  } catch (error) {
+    truthCache.delete(key);
+    if (mode !== "read" || !(await mainOpen(bindings.DB))) throw error;
+    if ((truthGeneration.get(key) ?? 0) === generation) {
+      truthCache.set(key, { truth: "main", at: Date.now(), ttl: TRUTH_TTL_MS });
+    }
+    return "main";
+  }
 }
 
 export interface WithHostD1TruthOptions<T> {
