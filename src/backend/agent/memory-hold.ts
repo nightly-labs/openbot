@@ -75,7 +75,8 @@ export class MemoryHold {
     this.#hooks.emitError("host_memory_low", new Error(message), agentId);
   }
 
-  reserveTurn(): () => void {
+  reserveTurn(agentId: string): () => void {
+    this.#told.delete(agentId);
     return this.#memory?.reserveTurn() ?? (() => {});
   }
 

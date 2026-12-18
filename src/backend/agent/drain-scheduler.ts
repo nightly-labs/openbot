@@ -937,7 +937,7 @@ export class DrainScheduler {
     const claimed = this.#deliveryProviders(delivery.recipientAgentId);
     for (const provider of claimed) this.#startingDeliveries.set(provider, this.#starting(provider) + 1);
     let releaseRuntimeRefresh: () => void = () => {};
-    const releaseReservation = this.#memory.reserveTurn();
+    const releaseReservation = this.#memory.reserveTurn(delivery.recipientAgentId);
     let turnMayRun = false;
     let providerStartFailed = false;
     let requestedModel: string | null = null;
