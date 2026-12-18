@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { withoutElectronRuntimeFlags } from "./electron-spawn-env";
 
-const DROPPED_CLICK_CASES = 9;
+const DROPPED_CLICK_CASES = 10;
 
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const buildRoot = await mkdtemp(join(tmpdir(), "openbot-dropped-click-"));

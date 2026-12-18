@@ -13,7 +13,8 @@ const INSTALL_PRESS_GUARD = `function() {
   }
   const view = target.ownerDocument.defaultView;
   const focusBefore = target.ownerDocument.activeElement;
-  const framed = ['iframe', 'frame', 'embed', 'object'].includes(target.localName);
+  const frames = 'iframe, frame, embed, object';
+  const framed = target.matches(frames) || target.querySelector(frames) !== null;
   const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'];
   let checked = false;
   let missed = null;

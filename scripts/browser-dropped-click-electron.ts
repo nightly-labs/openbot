@@ -31,6 +31,7 @@ for (const type of ["pointerdown", "mousedown", "click"])
 </script>
 </body></html>`;
 const framesPage = (port: number) => `<!doctype html><html><body>
+<div id="wrap" style="width:300px;height:120px"><iframe src="http://localhost:${port}/inner?wrap" style="width:300px;height:120px;border:0"></iframe></div>
 <iframe id="frame" src="http://localhost:${port}/inner" style="width:300px;height:120px"></iframe>
 <div style="position:relative;width:300px;height:80px">
 <button id="covered" onclick="this.textContent='Hit'">Covered</button>
@@ -56,7 +57,13 @@ interface ClickObservation {
 }
 const observations: Partial<
   Record<
-    "droppedClick" | "droppedScriptClick" | "disabledClick" | "frameClick" | "coveredClick" | "swallowedClick",
+    | "droppedClick"
+    | "droppedScriptClick"
+    | "disabledClick"
+    | "wrapperClick"
+    | "frameClick"
+    | "coveredClick"
+    | "swallowedClick",
     ClickObservation
   >
 > = {};
@@ -66,7 +73,7 @@ const server = createServer((request, response) => {
   const port = address && typeof address === "object" ? address.port : 0;
   if (request.url === "/next") response.end("<!doctype html><p>Next page</p>");
   else if (request.url === "/frames") response.end(framesPage(port));
-  else if (request.url === "/inner") response.end(INNER_PAGE);
+  else if (request.url?.startsWith("/inner")) response.end(INNER_PAGE);
   else if (request.url === "/swallow") response.end(SWALLOW_PAGE);
   else response.end(PAGE);
 });
@@ -207,13 +214,27 @@ async function main(): Promise<void> {
       const opened = await call("navigate", { tabId, url: `${origin}/frames` });
       assert.equal(opened.success, true, text(opened));
       const innerFrame = () => contents.mainFrame.frames.find((frame) => frame.url.endsWith("/inner"));
-      await waitUntil(async () =>
-        Boolean(
-          await innerFrame()?.executeJavaScript(
-            "document.readyState === 'complete' && !!document.querySelector('button')",
+      const wrappedFrame = () => contents.mainFrame.frames.find((frame) => frame.url.endsWith("/inner?wrap"));
+      for (const frame of [innerFrame, wrappedFrame])
+        await waitUntil(async () =>
+          Boolean(
+            await frame()?.executeJavaScript(
+              "document.readyState === 'complete' && !!document.querySelector('button')",
+            ),
           ),
-        ),
-      );
+        );
+      const wrapped = await call("click", { tabId, target: { kind: "css", selector: "#wrap" } });
+      observations.wrapperClick = { success: wrapped.success, text: text(wrapped).slice(0, 400) };
+      assert.doesNotMatch(text(wrapped), NOT_RECEIVED);
+      assert.equal(wrapped.success, true, text(wrapped));
+      const wrappedInner = wrappedFrame();
+      assert(wrappedInner, "Missing wrapped frame.");
+      await waitUntil(async () => (await wrappedInner.executeJavaScript("window.innerClicks || 0")) === 1);
+      const again = await call("click", { tabId, target: { kind: "css", selector: "#wrap" } });
+      assert.doesNotMatch(text(again), NOT_RECEIVED);
+      assert.equal(again.success, true, text(again));
+      await waitUntil(async () => (await wrappedInner.executeJavaScript("window.innerClicks || 0")) === 2);
+      recordCases("click-on-a-frame-wrapper-is-not-reported-as-dropped");
       const result = await call("click", { tabId, target: { kind: "css", selector: "#frame" } });
       observations.frameClick = { success: result.success, text: text(result).slice(0, 400) };
       assert.doesNotMatch(text(result), NOT_RECEIVED);
