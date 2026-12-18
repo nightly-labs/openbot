@@ -167,13 +167,16 @@ function nextStepTiming(answer: string | undefined): "now" | "unclear" | null {
     .replace(/[*_`>#]/g, "")
     .trimEnd()
     .replace(NOTHING_FROM_USER, "");
-  const announcement = ANNOUNCES_WORK.exec(plain);
+  const announcement = ANNOUNCES_WORK.exec(plain) ?? PT_ANNOUNCES_WORK.exec(plain);
   if (announcement) {
+    const action = announcement[0].replace(/\bfrom\s+now\s+on\b/gi, "");
     const futureAfterResult =
-      announcement.index > 0 && /\bi(?:['’]ll|\s+will)\b/i.test(announcement[0]) && !/\bnow\b/i.test(announcement[0]);
+      (announcement.index > 0 || action !== announcement[0]) &&
+      /\b(?:i(?:['’]ll|\s+will)|vou|irei)\b/i.test(action) &&
+      !/\b(?:now|agora|já)(?!\p{L})/iu.test(action);
     return futureAfterResult ? "unclear" : "now";
   }
-  return STATES_WORK.test(plain) || DOES_WORK_NOW.test(plain) || PT_ANNOUNCES_WORK.test(plain) ? "now" : null;
+  return STATES_WORK.test(plain) || DOES_WORK_NOW.test(plain) ? "now" : null;
 }
 
 const PROMISES_WORK =

@@ -3864,7 +3864,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       const file = yield* promptInstructionsFile(agent.workspacePath, []);
       const prompt = finishCheckPrompt({
         ...input,
-        ...(file?.text ? { agentInstructions: this.#mcp.redactModelText(file.text) } : {}),
+        ...(file?.text
+          ? { agentInstructions: this.#mcp.redactModelText(file.text), agentInstructionsTruncated: file.truncated }
+          : {}),
       });
       const answer = yield* this.#backgroundJson(agentId, "finish-check", prompt, () => true);
       if (!answer) return null;

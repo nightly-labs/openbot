@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   AGENT_PROVIDERS,
   type AgentEvent,
@@ -803,6 +804,9 @@ try {
     const agent = await createAgent("Consultor");
     const answers = [
       "Vou consultar o conector agora.",
+      "Encontrei a planilha. Vou consultar o conector agora.",
+      "Encontrei a planilha. Irei já verificar o valor.",
+      "I found the sheet. I'll check the price now.",
       "Estou consultando o conector do Drive.",
       "Consultando o conector…",
       "I'm checking the connector now.",
@@ -2080,6 +2084,57 @@ try {
     assert.equal(stopLines(agent.id).length, 0);
     await runCauseEffect(current.service.deleteAgent(agent.id));
     return { checks: ran.length, turns: turnsSince(mark).length };
+  });
+
+  await check("rule confirmations in English and Portuguese get checked without another turn", async () => {
+    const agent = await createAgent("Rules");
+    await writeFile(join(agent.workspacePath, "AGENTS.md"), "Check dashboards first. Search events if needed.");
+    const mark = loggedTurns().length;
+    const checks = loggedChecks().length;
+    const answers = [
+      "Already saved for everyone. I'll check dashboards first from now on.",
+      "I’ll check dashboards first from now on.",
+      "Já está salvo para todos. Vou verificar os dashboards primeiro e buscar eventos se necessário.",
+      "Regra salva. Irei verificar os painéis primeiro.",
+    ];
+    for (const answer of answers) {
+      const start = loggedTurns().length;
+      const id = await send(agent.id, `Is this already the rule? ${plan({ steps: [], answer })}`);
+      assert.equal(await settled(id), "completed");
+      assert.equal(turnsSince(start).length, 1, answer);
+    }
+    assert.equal(loggedChecks().length - checks, answers.length);
+    assert.equal(continuationLines(agent.id).length, 0);
+    assert.equal(stopLines(agent.id).length, 0);
+    await runCauseEffect(current.service.deleteAgent(agent.id));
+    return { turns: turnsSince(mark).length, answers };
+  });
+
+  await check("the finish check identifies a shortened instruction file only above the limit", async () => {
+    const agent = await createAgent("LongRules");
+    const file = join(agent.workspacePath, "AGENTS.md");
+    const prefix = "A".repeat(INPUT_LIMITS.agentInstructionsFile);
+    const rule = "Always check dashboards first.";
+    const checks = loggedChecks().length;
+    for (const text of [prefix, prefix + rule]) {
+      await writeFile(file, text);
+      const id = await send(
+        agent.id,
+        `Is the rule saved? ${plan({ steps: [], commands: ["read AGENTS.md"], answer: "Yes, the rule is saved." })}`,
+      );
+      assert.equal(await settled(id), "completed");
+    }
+    const prompts = loggedChecks()
+      .slice(checks)
+      .map(({ text }) => text);
+    assert.equal(prompts.length, 2);
+    assert.ok(prompts.every((prompt) => prompt.includes(prefix) && !prompt.includes(rule)));
+    assert.deepEqual(
+      prompts.map((prompt) => prompt.includes("</agent_instructions>\nOpenBot shortened")),
+      [false, true],
+    );
+    await runCauseEffect(current.service.deleteAgent(agent.id));
+    return { checks: prompts.length };
   });
 
   await check("a promised action after a partial result can still run during a continuation", async () => {

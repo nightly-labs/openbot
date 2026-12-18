@@ -49,6 +49,7 @@ export interface FinishCheckChatLine {
 export interface FinishCheckInput {
   request: readonly string[];
   agentInstructions?: string;
+  agentInstructionsTruncated?: boolean;
   requestFromUser?: boolean;
   replies?: readonly string[];
   later?: readonly FinishCheckChatLine[];
@@ -287,6 +288,11 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           "<agent_instructions>",
           tagSafe(input.agentInstructions),
           "</agent_instructions>",
+          ...(input.agentInstructionsTruncated
+            ? [
+                "OpenBot shortened the instruction file. A rule can be in the omitted part. Do not retry a save or a check only because the rule is absent from this excerpt.",
+              ]
+            : []),
         ]
       : []),
     ...(input.briefedThread
