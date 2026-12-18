@@ -134,6 +134,18 @@ function isActiveSuppression(row: { reason: string; updated_at: number }, now: n
   return row.reason === "complaint" || row.updated_at > now - BOUNCE_SUPPRESSION_MS;
 }
 
+export const activeMailSuppression = Effect.fn("MailGuard.activeSuppression")(function* (
+  database: D1Database,
+  hash: string,
+  now: number,
+) {
+  const row = yield* Effect.tryPromise({
+    try: () => database.prepare(SUPPRESSION_SQL).bind(hash).first<{ reason: string; updated_at: number }>(),
+    catch: () => new MailGuardStoreError({}),
+  });
+  return row && isActiveSuppression(row, now) ? row.reason : null;
+});
+
 export function mailAddressHasherFor(
   bindings: Pick<WorkerBindings, "SITE_REPORT_HASH_SECRET">,
 ): MailAddressHash | null {
@@ -164,12 +176,8 @@ export function createD1MailGuard(
   const query = <A>(operation: () => Promise<A>) =>
     Effect.tryPromise({ try: operation, catch: () => new MailGuardStoreError({}) });
 
-  const activeSuppression = (hash: string, now: number) =>
-    query(() => database.prepare(SUPPRESSION_SQL).bind(hash).first<{ reason: string; updated_at: number }>()).pipe(
-      Effect.map((row) => (row !== null && isActiveSuppression(row, now) ? row.reason : null)),
-    );
   const suppressed = (hash: string, now: number) =>
-    activeSuppression(hash, now).pipe(Effect.map((reason) => reason !== null));
+    activeMailSuppression(database, hash, now).pipe(Effect.map((reason) => reason !== null));
 
   const failOpen =
     <A>(fallback: A, label: string) =>
@@ -202,7 +210,7 @@ export function createD1MailGuard(
     admitRecipient: (email, now, purpose) =>
       Effect.gen(function* () {
         const hash = yield* addressHash(email);
-        const suppression = yield* activeSuppression(hash, now);
+        const suppression = yield* activeMailSuppression(database, hash, now);
         if (suppression === "complaint") return { kind: "suppressed" } satisfies MailAdmission;
         const day = Math.floor(now / DAY_MS);
         const untilTomorrow = Math.max(1, Math.ceil(((day + 1) * DAY_MS - now) / 1_000));

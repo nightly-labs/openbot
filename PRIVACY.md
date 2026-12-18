@@ -145,7 +145,8 @@ off on your devices, so that the paid account is not anonymous in the sales data
 copied into the events.
 
 For each email that the account service sends from its mailbox (a sign-in code, an invitation, an
-ownership transfer, a contact message, a welcome email for a server plan, or a license email), it sends OpenPanel one event with the kind of email and the result of the send. This
+ownership transfer, a contact message, a welcome email for a server plan, a custom server notice,
+or a license email), it sends OpenPanel one event with the kind of email and the result of the send. This
 event has no account ID, email address, name or message content.
 
 Every 5 minutes, each Signal host sends OpenPanel one event with the number of TURN relay allocations
@@ -1234,7 +1235,10 @@ OpenBot sends sign-in, team invitation, and welcome messages from `no_reply@open
 configured SMTP provider (Amazon SES, in the `us-east-1` region of Amazon Web Services). A reply goes to `hello@openbot.run`. The provider receives the recipient address and the message content. A sign-in message contains the
 one-time code and its expiration time. A team invitation can contain the inviter address, team name,
 role, and invite URL. When the first cloud server plan of an account starts, a welcome message goes
-to the account address. It contains the plan name and the server name. License messages go to the
+to the account address. It contains the plan name and the server name. When your custom server
+is ready, the service emails you its name and a link to the web app. To prevent duplicate notices,
+the account service stores the server ID, owner ID, queue and retry times, attempt count and
+delivery status in D1. It deletes these records when you close your account. License messages go to the
 account address from `no_reply@openbot.run` through the same provider, and a reply goes to
 `licenses@openbot.run`. When a license has its first
 payment, the message contains the license tier, the number of users, the list price when no discount
@@ -1265,8 +1269,8 @@ The SMTP provider (Amazon SES through Amazon SNS, and Resend for messages that i
 sent, when it bounced and when the recipient marked it as spam. The account service keeps the event
 ID, the kind of event and its time for 8 days, to count the bounce and spam rates of the last 24
 hours. When a message bounced for good or was marked as spam, the service keeps a keyed hash (HMAC)
-of the recipient address, the reason and the time. It then does not send a sign-in code or an
-invitation to that address: for 30 days after a bounce, and with no end after a spam report. To
+of the recipient address, the reason and the time. It blocks sign-in codes, invitations and custom
+server notices to that address for 30 days after a bounce and permanently after a spam report. To
 limit sign-in codes (10 for each address in each UTC day; 2 a day and 3 in 7 days for an address
 that has no account), it also keeps a keyed hash of the address, the day, the number of codes and
 the number of passed person checks, and deletes them after 7 days. These records do not contain the

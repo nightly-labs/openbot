@@ -293,12 +293,19 @@ EMAIL_REPLY_TO=hello@openbot.run
 EMAIL_LICENSE_REPLY_TO=licenses@openbot.run
 ```
 
-Sign-in codes, invitations and welcome emails go from `EMAIL_FROM`, the `no_reply@openbot.run`
+Sign-in codes, invitations, welcome emails and custom server notices go from `EMAIL_FROM`, the `no_reply@openbot.run`
 mailbox, with `EMAIL_REPLY_TO` in `Reply-To`, so a reply goes to the team's inbox. An empty
 `EMAIL_REPLY_TO` uses `EMAIL_FROM` and adds no `Reply-To`. `EMAIL_SMTP_PASSWORD` is the password of
 the `EMAIL_SMTP_USERNAME` account (the SES SMTP password). The CI deploy reads it from the `EMAIL_SMTP_PASSWORD` secret of the
 `cloudflare-production` GitHub Environment, not from `.env.production`: when the mailbox changes,
 change both, at the time of the merge.
+
+The first successful claim for a paid custom server queues a notice in
+`custom_server_ready_emails`. Each minute the Worker checks that the owner can access the
+registered server before it sends the notice. The table stores the server ID, owner ID, times,
+number of attempts and status. An `accepted` status means the mail service accepted the message.
+An `unknown` status means the service might have accepted it. Do not retry an uncertain send.
+If the Worker cannot check the suppression list, it leaves the notice pending until the next check.
 
 License emails (the first payment, a failed renewal payment, and the end of a license) go from
 `EMAIL_LICENSE_FROM`. The SMTP account must be allowed to send as that address: on Private Email,
