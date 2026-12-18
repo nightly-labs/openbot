@@ -151,12 +151,13 @@ export function ServerLibrary(props: ServerLibraryProps) {
   onCleanup(cancelOpen);
 
   async function open(file: StoredFileRow, origin: HTMLElement | undefined): Promise<void> {
-    if (!canPreviewAttachment(file) || !file.previewUrl) return act(file, "open");
+    const fallback = () => act(file, filesFromServer() ? "download" : "open");
+    if (!canPreviewAttachment(file) || !file.previewUrl) return fallback();
     const request = ++openRequest;
     try {
       const preview = await attachmentFilePreview(file);
       if (request !== openRequest) return;
-      if (preview.previewKind === "none") return act(file, "open");
+      if (preview.previewKind === "none") return fallback();
       const focused = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
       setViewing({ file, preview, origin: origin ?? focused });
     } catch (error) {
@@ -203,7 +204,7 @@ export function ServerLibrary(props: ServerLibraryProps) {
               onFavoritesChange={saveFavorites}
               mediaSource={props.mediaSource}
               pictureUrl={thumbnailUrl}
-              opensFiles={props.opensFiles}
+              opensFiles={!filesFromServer()}
             />
           )}
         </Show>
@@ -213,7 +214,6 @@ export function ServerLibrary(props: ServerLibraryProps) {
           <LibraryViewer
             viewing={shown}
             agents={agents() ?? []}
-            opensFiles={props.opensFiles !== false}
             fromServer={filesFromServer()}
             transfer={viewedTransfer()}
             remoteContent={remoteChatContent.enabled(props.serverId)}
@@ -230,7 +230,6 @@ export function ServerLibrary(props: ServerLibraryProps) {
 function LibraryViewer(props: {
   viewing: Viewing;
   agents: AgentProfile[];
-  opensFiles: boolean;
   fromServer: boolean;
   transfer: FileTransferProgress | undefined;
   remoteContent: boolean;
@@ -250,7 +249,7 @@ function LibraryViewer(props: {
     return props.fromServer ? request : undefined;
   };
   const reveal = () => act("reveal");
-  const onReveal = () => (props.opensFiles ? reveal : undefined);
+  const onReveal = () => (props.fromServer ? undefined : reveal);
   return (
     <section
       class="library-viewer"
@@ -269,7 +268,7 @@ function LibraryViewer(props: {
           onWidthChange={() => undefined}
           onOpenLink={props.onOpenUrl}
           onOpenSharedFile={() => undefined}
-          allowExternalOpen={props.opensFiles}
+          allowExternalOpen={!props.fromServer}
           onOpenExternally={() => act("open")}
           onDownload={() => act("download")}
           onReveal={onReveal()}
