@@ -1055,6 +1055,20 @@ export class MailboxStore {
     };
   }
 
+  queuedDeliveryPositions(agentId: string): Map<string, number> {
+    const positions = this.#queuedPositions(agentId);
+    if (positions.size === 0) return positions;
+    const executionMessageIds = this.#executionMessageIds();
+    const messages = this.#messagesById();
+    for (const delivery of this.#openDeliveriesOf(agentId))
+      if (
+        positions.has(delivery.id) &&
+        (executionMessageIds.has(delivery.messageId) || !this.#listedMessage(delivery, messages))
+      )
+        positions.delete(delivery.id);
+    return positions;
+  }
+
   listActiveQueues(agentIds: readonly string[], failedTurns: ReadonlyMap<string, string>): QueueSnapshot[] {
     const targets = new Set(agentIds);
     const executionMessageIds = this.#executionMessageIds();
@@ -3260,13 +3274,39 @@ export class MailboxStore {
     const request = this.#messageById(requestMessageId);
     if (request?.sender.kind !== "agent" || request.sender.agentId !== agentId) return null;
     const turnId = this.#sourceTurnIds().get(request.id);
-    if (!turnId) return null;
-    const delivery = this.#deliveriesFor(agentId).find(
-      (candidate) =>
-        (candidate.turnId === turnId || candidate.resumeAfterUsageLimit?.previousTurnIds.includes(turnId) === true) &&
-        this.#messageById(candidate.messageId)?.sender.kind === "routine",
-    );
-    return delivery ? this.#context(delivery) : null;
+    return turnId ? this.routineDeliveryOfTurns(agentId, [turnId], request.senderTaskId) : null;
+  }
+
+  routineDeliveryOfTurns(agentId: string, turnIds: readonly string[], taskId?: string): DeliveryContext | null {
+    const sources = this.#sourceTurnIds();
+    const turns = new Set(turnIds);
+    const deliveries = this.#deliveriesFor(agentId);
+    let root: StoredDelivery | undefined;
+    for (const id of turns) {
+      let found = false;
+      for (const delivery of deliveries) {
+        if (
+          delivery.turnId !== id &&
+          !delivery.planContinuation?.turnIds.includes(id) &&
+          !delivery.resumeAfterUsageLimit?.previousTurnIds.includes(id)
+        )
+          continue;
+        const message = this.#messageById(delivery.messageId);
+        if (!message || (taskId !== undefined && message.taskId !== taskId)) return null;
+        found = true;
+        if (message.sender.kind === "routine") {
+          if (root && root !== delivery) return null;
+          root = delivery;
+        } else {
+          const request = isAnswer(message) && this.#answeredRequestOf(agentId, message);
+          const source = request && sources.get(request.id);
+          if (!source) return null;
+          turns.add(source);
+        }
+      }
+      if (!found) return null;
+    }
+    return root ? this.#context(root) : null;
   }
 
   routineRunTurns(deliveryId: string): { turnIds: string[]; waiting: boolean } | null {

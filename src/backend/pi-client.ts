@@ -62,7 +62,7 @@ import {
 import { piMessageItems, piPrompt, piShellCommand, piText } from "./pi-messages";
 import { PI_REQUEST_TIMEOUT_MS, PiProcessClosedError, PiRpc } from "./pi-rpc";
 import { piWindowsShellArguments } from "./pi-windows-shell";
-import type { SpawnTarget } from "./process-confinement";
+import { piAgentDirectory, type SpawnTarget } from "./process-confinement";
 import {
   type AppServerNotification,
   type AppServerRequest,
@@ -144,6 +144,25 @@ const removeStaleSuggestionFolders = Effect.fn("PiAgentClient.removeStaleSuggest
 const PI_DIALOG_METHODS = ["confirm", "select", "input", "editor"];
 
 const PI_CATALOG_REFRESH_TIMEOUT_MS = 4_000;
+const PI_CATALOG_REFRESH_REUSE_MS = 10 * 60_000;
+const PI_MODEL_LISTING_REUSE_MS = 60_000;
+const PI_LISTING_FILES = ["auth.json", "models.json", "settings.json"];
+
+interface PiListedModel {
+  id: string;
+  model: string;
+  displayName: string;
+  defaultReasoningEffort?: string;
+  supportedReasoningEfforts: { reasoningEffort: string }[];
+  reasoningEffortConfigurable: boolean;
+}
+
+interface KeptPiModelListing {
+  inputs: string;
+  catalogRefreshes: number;
+  listedAt: number;
+  models: PiListedModel[];
+}
 
 const PI_CATALOG_KEY_VARIABLES: Record<KeyOnlyProviderId, string | null> = {
   inception: null,
@@ -282,6 +301,9 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   readonly #mcpValues = new Set<string>();
   readonly #opening = Semaphore.makeUnsafe(1);
   readonly #starting = new Set<PiRpc>();
+  #keptModelListing: KeptPiModelListing | null = null;
+  #catalogRefreshes = 0;
+  #catalogRefresh: { inputs: string; refreshedAt: number } | null = null;
   #scope = Scope.makeUnsafe();
   #running = false;
   constructor(
@@ -610,7 +632,15 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       )
         rpc.send({ type: "extension_ui_response", id: record.id, cancelled: true });
     });
-    const listing = Effect.acquireUseRelease(
+    const inputs = yield* this.#modelListingInputs();
+    const kept = this.#keptModelListing;
+    const reusable =
+      kept !== null &&
+      kept.inputs === inputs &&
+      kept.catalogRefreshes === this.#catalogRefreshes &&
+      Date.now() - kept.listedAt < PI_MODEL_LISTING_REUSE_MS;
+    const catalogRefreshes = this.#catalogRefreshes;
+    const fresh = Effect.acquireUseRelease(
       Effect.gen({ self: this }, function* () {
         const keyExtension = yield* this.#keyExtension();
         yield* providerSync(() =>
@@ -629,7 +659,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
             .request({ type: "get_state" }, startMs)
             .pipe(Effect.mapError(toPiStartTimeout(agentProviderName(this.provider))));
           const listed = yield* connection.request({ type: "get_available_models" }, timeoutMs);
-          const models = [];
+          const models: PiListedModel[] = [];
           for (const model of getArray(listed, "models")) {
             const provider = getString(model, "provider");
             const id = getString(model, "id");
@@ -654,7 +684,14 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         connection
           .stop()
           .pipe(Effect.ensuring(keyExtension ? keyExtension.close().pipe(Effect.orDie) : Effect.void), Effect.orDie),
+    ).pipe(
+      Effect.tap((models) =>
+        Effect.sync(() => {
+          if (models.length > 0) this.#keptModelListing = { inputs, catalogRefreshes, listedAt: Date.now(), models };
+        }),
+      ),
     );
+    const listing = reusable ? Effect.succeed(kept.models) : fresh;
     const [models, serviceTiers] = yield* Effect.all(
       [listing, this.options.serviceTiers?.() ?? Effect.succeed<ModelServiceTiers>(new Map())],
       { concurrency: "unbounded" },
@@ -674,6 +711,9 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       if (!variable || !key) return;
       environment[variable] = key;
     }
+    const inputs = JSON.stringify([environment, this.options.extraEnv?.() ?? {}, this.cli.executable]);
+    const previous = this.#catalogRefresh;
+    if (previous?.inputs === inputs && Date.now() - previous.refreshedAt < PI_CATALOG_REFRESH_REUSE_MS) return;
     const target = cliSpawnTarget(this.cli.executable, ["update", "--models"]);
     const env = { ...process.env, ...cliPathEnvironment(this.cli), ...this.options.extraEnv?.(), ...environment };
     yield* Effect.scoped(
@@ -694,6 +734,12 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         yield* waitForSuccessfulProcess(child, PI_CATALOG_REFRESH_TIMEOUT_MS, "Pi model catalog refresh");
       }),
     ).pipe(
+      Effect.tap(() =>
+        Effect.sync(() => {
+          this.#catalogRefresh = { inputs, refreshedAt: Date.now() };
+          this.#catalogRefreshes += 1;
+        }),
+      ),
       Effect.catchCause((cause) =>
         Effect.sync(() =>
           logger.warn("Pi could not refresh its model catalog.", {
@@ -719,6 +765,29 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     const extension = yield* createPiKeyExtension(keyProvider.id, key, directory);
     for (const secret of extension.secrets) this.#secrets.add(secret);
     return extension;
+  });
+
+  readonly #modelListingInputs = Effect.fn("PiAgentClient.modelListingInputs")(function* (this: PiAgentClient) {
+    const keyProvider = this.options.keyProvider;
+    const extraEnv = this.options.extraEnv?.() ?? {};
+    const directory = piAgentDirectory({ ...process.env, ...extraEnv });
+    const piFiles = yield* Effect.forEach(PI_LISTING_FILES, (name) =>
+      Effect.promise(() =>
+        stat(join(directory, name)).then(
+          (stats) => `${stats.mtimeMs}:${stats.size}`,
+          () => "missing",
+        ),
+      ),
+    );
+    return JSON.stringify([
+      keyProvider?.id ?? null,
+      keyProvider?.apiKey() ?? null,
+      keyProvider ? null : (this.options.customEndpoints?.() ?? []),
+      this.options.discoveryCwd?.() ?? process.cwd(),
+      extraEnv,
+      this.cli.executable,
+      piFiles,
+    ]);
   });
 
   #environment(): Record<string, string> {

@@ -21,6 +21,7 @@ import {
   ROUTINE_CALENDAR_WORKFLOWS_CAPABILITY,
   ROUTINE_CALENDAR_WORKFLOWS_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-calendar-workflows-v1";
+import { ROUTINE_CARDS_CAPABILITY, ROUTINE_CARDS_ROUTES } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import {
   decodeRemovedRoutineCheckScript,
   decodeRoutineCheckScripts,
@@ -77,7 +78,7 @@ import {
   decodeRoutineRuns,
   decodeRoutines,
 } from "../remote-agent-decoding";
-import { decodeVoid } from "../remote-host-decoding";
+import { acceptEmpty, decodeVoid } from "../remote-host-decoding";
 import type { RemoteServerManager } from "../remote-server-manager";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import {
@@ -86,6 +87,7 @@ import {
   parseDeleteRoutine,
   parseListRoutineRuns,
   parseRoutineCalendar,
+  parseStopRoutineRun,
   parseTestRoutine,
   parseUpdateRoutine,
 } from "./agent-inputs";
@@ -147,6 +149,19 @@ export function routineIpcHandlers({
               },
             ),
           ),
+      }),
+      stopRoutineRun: scopedHandler(parseStopRoutineRun, {
+        local: (parsed) => runCauseEffect(service.stopRoutineRun(parsed)),
+        remote: (parsed, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, ROUTINE_CARDS_CAPABILITY))
+            throw new Error(sourceText("error.backend.threadRemoteUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(serverId, ROUTINE_CARDS_ROUTES.stop, acceptEmpty, {
+              method: "POST",
+              body: { ...parsed },
+            }),
+          );
+        },
       }),
       testRoutine: scopedHandler(parseTestRoutine, {
         local: (parsed) => runCauseEffect(service.testRoutine(parsed)),

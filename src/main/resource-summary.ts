@@ -147,6 +147,40 @@ export function parsePsOutput(text: string): OsProcess[] {
   return processes;
 }
 
+const LINUX_CLOCK_TICKS_PER_SECOND = 100;
+
+export function parseLinuxProcStat(text: string, pageKb: number): OsProcess | null {
+  const open = text.indexOf("(");
+  const close = text.lastIndexOf(")");
+  if (open < 1 || close < open) return null;
+  const pid = Number(text.slice(0, open).trim());
+  const command = text.slice(open + 1, close);
+  const fields = text
+    .slice(close + 1)
+    .trim()
+    .split(/\s+/u);
+  const ppid = Number(fields[1]);
+  const userTicks = Number(fields[11]);
+  const systemTicks = Number(fields[12]);
+  const rssPages = Number(fields[21]);
+  if (
+    !Number.isInteger(pid) ||
+    !Number.isInteger(ppid) ||
+    !Number.isFinite(userTicks) ||
+    !Number.isFinite(systemTicks) ||
+    !Number.isFinite(rssPages) ||
+    !command
+  )
+    return null;
+  return {
+    pid,
+    ppid,
+    rssKb: Math.max(0, rssPages) * pageKb,
+    cpuSeconds: Math.floor((userTicks + systemTicks) / LINUX_CLOCK_TICKS_PER_SECOND),
+    command,
+  };
+}
+
 function parseCpuTime(text: string): number | null {
   const [days, clock] = text.includes("-") ? text.split("-", 2) : ["0", text];
   const parts = (clock ?? "").split(":");

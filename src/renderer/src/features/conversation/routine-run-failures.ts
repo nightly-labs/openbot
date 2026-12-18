@@ -22,6 +22,9 @@ export function createRoutineRunFailures(
     () =>
       messages().flatMap((message): FailedRun[] => {
         const marker = message.actionMarker;
+        if (marker?.kind === "routine-run-cards") {
+          return marker.runs.flatMap((run) => (run.marker.status === "failed" ? [run.marker] : []));
+        }
         return marker?.kind === "routine-run" && marker.status === "failed"
           ? [{ routineId: marker.routineId, runId: marker.runId }]
           : [];

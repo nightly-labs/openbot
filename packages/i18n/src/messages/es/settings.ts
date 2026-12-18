@@ -170,6 +170,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Mostrar pasos del agente",
   "settings.showAgentSteps.description":
     "Abre por defecto el razonamiento, los pasos de herramientas y los cambios de recuerdos de cada turno en este dispositivo y navegador.",
+  "settings.showAcpNotes.title": "Mostrar notas de agentes ACP",
+  "settings.showAcpNotes.description":
+    "Muestra como mensajes del chat las notas que Gemini, Grok y otros agentes ACP escriben entre pasos en este dispositivo y navegador. Algunas notas contienen el razonamiento del agente.",
   "settings.compactMessageActions.title": "Acciones de mensaje compactas",
   "settings.compactMessageActions.description":
     "Muestra Reaccionar, Responder y Más junto a un mensaje, y la hora entre los mensajes. Si está desactivado, todas las acciones y la hora se muestran debajo de cada mensaje.",
@@ -945,6 +948,16 @@ export const messages = {
   "settings.tab.keyboard.description": "Cambia los atajos de teclado en este dispositivo.",
   "settings.shortcuts.section": "Atajos",
   "settings.shortcuts.fixed.section": "Atajos fijos",
+  "settings.shortcuts.command.readSelection": "Leer en voz alta el texto seleccionado",
+  "settings.shortcuts.readSelection.description":
+    "Selecciona texto en una aplicación y haz clic en el icono del altavoz. También puedes usar el atajo para iniciar o detener la lectura. OpenBot descarga Supertonic 3 (145 MB) si es necesario.",
+  "settings.shortcuts.readSelection.permission":
+    "Da permiso a OpenBot en Ajustes del Sistema > Privacidad y seguridad > Accesibilidad.",
+  "settings.shortcuts.readSelection.empty":
+    "Selecciona texto en una aplicación que permita acceder a la selección y vuelve a intentarlo.",
+  "settings.shortcuts.readSelection.tooLong": "Selecciona hasta 100.000 caracteres a la vez.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic no puede leer en este idioma.",
+  "settings.shortcuts.readSelection.failed": "No se pudo leer en voz alta el texto seleccionado.",
   "settings.shortcuts.command.newThread": "Nuevo hilo",
   "settings.shortcuts.command.previousThread": "Hilo anterior",
   "settings.shortcuts.command.nextThread": "Hilo siguiente",

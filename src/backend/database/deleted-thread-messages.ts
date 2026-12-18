@@ -67,6 +67,18 @@ export function recordDeletedThreadMessage(
     "INSERT OR IGNORE INTO projection_deleted_thread_messages (thread_id, message_id, deleted_at) VALUES (?, ?, ?)",
   ).run(threadId, messageId, deletedAt);
   unpinThreadMessage(db, threadId, messageId);
+  moveReadCursorsBeforeRemoval(db, threadId, messageId);
+  scrubDeletedMessageEvents(db, threadId, messageId);
+}
+
+export function moveReadCursorsBeforeRemoval(db: DatabaseSync, threadId: string, messageId: string): void {
+  const held = cachedStatement(
+    db,
+    `SELECT 1 FROM projection_thread_reads WHERE thread_id = ? AND through_message_id = ?
+     UNION ALL SELECT 1 FROM projection_thread_read_baselines WHERE thread_id = ? AND through_message_id = ?
+     LIMIT 1`,
+  ).get(threadId, messageId, threadId, messageId);
+  if (!held) return;
   const previous = previousShownMessageId(db, threadId, messageId);
   db.prepare(
     "UPDATE projection_thread_reads SET through_message_id = ? WHERE thread_id = ? AND through_message_id = ?",
@@ -74,7 +86,6 @@ export function recordDeletedThreadMessage(
   db.prepare(
     "UPDATE projection_thread_read_baselines SET through_message_id = ? WHERE thread_id = ? AND through_message_id = ?",
   ).run(previous, threadId, messageId);
-  scrubDeletedMessageEvents(db, threadId, messageId);
 }
 
 function previousShownMessageId(db: DatabaseSync, threadId: string, messageId: string): string | null {

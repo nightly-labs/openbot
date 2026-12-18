@@ -20,6 +20,7 @@ export interface AppInfo {
   analyticsInstallId?: string;
   telemetryOff?: true;
   softwareRendering?: boolean;
+  meetEnabled?: boolean;
   hourCycle?: HourCycle;
   aboveAppsSupport?: AboveAppsSupport;
   dynamicIslandUnavailable?: boolean;

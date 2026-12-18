@@ -2,7 +2,14 @@ import { constants } from "node:fs";
 import { basename, isAbsolute } from "node:path";
 import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { AgentEvent, AttachmentSummary, ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
+import type {
+  AgentEvent,
+  AttachmentSummary,
+  ConversationMessage,
+  ConversationSnapshot,
+  ImageGenerationInfo,
+  VideoGenerationInfo,
+} from "@openbot/contracts/ipc";
 import { Deferred, Effect, Result } from "effect";
 import {
   type AttachmentOperationError,
@@ -17,6 +24,7 @@ import { isWithin, rebaseLegacyWorkspacePath, sharedPathFromInput, workspacePath
 import type { ConversationRuntime } from "./conversation-runtime";
 import { type AgentLibraryFolders, placeInLibraryFolder } from "./library-folder-tools";
 import { type OpenBotToolResponse, openBotToolResult } from "./routine-tools";
+import { ToolOperationFailed, toToolOperationFailed } from "./tool-operation";
 import { effectiveAgentFolders } from "./workspace-sandbox";
 
 const { lstat, open, realpath } = fsPromisesWithoutAsarArchives;
@@ -62,6 +70,64 @@ export class AttachmentGateway {
     this.#libraryFolders = options.libraryFolders ?? null;
     this.#hooks = options.hooks;
   }
+
+  readonly addGeneratedMessage = Effect.fn("AttachmentGateway.addGeneratedMessage")(function* (
+    this: AttachmentGateway,
+    message: {
+      agentId: string;
+      threadId: string;
+      turnId: string;
+      messageId: string;
+      file: { bytes: Uint8Array; name: string; mimeType: string };
+      text: string;
+      stillWanted?: () => boolean;
+      itemType: string;
+      eventType: string;
+      detail: (attachmentId: string) => Record<string, string | number>;
+      imageGeneration?: ImageGenerationInfo | undefined;
+      videoGeneration?: VideoGenerationInfo | undefined;
+    },
+  ) {
+    const attachment = yield* this.#mailbox
+      .stageGeneratedBytes({ ...message.file, ownerAgentId: message.agentId, ownerThreadId: message.threadId })
+      .pipe(toToolOperationFailed);
+    if (message.stillWanted && !message.stillWanted()) {
+      yield* this.#mailbox.discardStagedGeneratedAttachments([attachment.id]).pipe(toToolOperationFailed);
+      return yield* new ToolOperationFailed({ cause: new Error("Attachment target closed") });
+    }
+    const savedPath = this.#mailbox.attachmentPath(attachment.id);
+    const snapshot = this.#conversation.ensureSnapshot(message.agentId, message.threadId);
+    snapshot.messages.push({
+      id: message.messageId,
+      turnId: message.turnId,
+      author: "assistant",
+      source: "assistant",
+      text: message.text,
+      createdAt: new Date().toISOString(),
+      status: "completed",
+      itemType: message.itemType,
+      attachments: [attachment],
+      ...(message.imageGeneration ? { imageGeneration: message.imageGeneration } : {}),
+      ...(message.videoGeneration ? { videoGeneration: message.videoGeneration } : {}),
+    });
+    sortConversationMessages(snapshot.messages);
+    try {
+      const persisted = this.#mailbox.persistGeneratedAttachmentsWithConversation(
+        snapshot,
+        message.eventType,
+        message.detail(attachment.id),
+        [attachment.id],
+      );
+      snapshot.revision = persisted.revision;
+    } catch (error) {
+      const messageIndex = snapshot.messages.findIndex((candidate) => candidate.id === message.messageId);
+      if (messageIndex >= 0) snapshot.messages.splice(messageIndex, 1);
+      yield* this.#mailbox.discardStagedGeneratedAttachments([attachment.id]).pipe(toToolOperationFailed);
+      throw error;
+    }
+    this.#conversation.publishConversation(snapshot);
+    return savedPath;
+  }, Effect.uninterruptible).bind(this);
 
   readonly attachFiles = Effect.fn("AttachmentGateway.attachFiles")(function* (
     this: AttachmentGateway,

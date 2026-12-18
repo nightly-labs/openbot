@@ -108,6 +108,7 @@ export const messages = defineMessages("conversation", {
   "conversation.threads.branch.from": "Branched from {title}",
   "conversation.threads.branch.fromDeleted": "Branched from a deleted thread",
   "conversation.threads.view.newPlaceholder": "New thread with {name}",
+  "conversation.threads.view.restorePlaceholder": "Send a message to restore this thread",
   "conversation.threads.view.placeholder": "Message {name} in this thread",
   "conversation.threads.view.queued": "Messages that wait in this thread",
   "conversation.threads.view.failed": "The thread failed",
