@@ -1403,7 +1403,9 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
 - The local team configuration contains team member profiles, password hashes and salts when local
   password sign-in is used, invite and session token hashes, and the team identity key pair.
 - `~/.codex` is owned by Codex CLI and contains its login and thread data. OpenBot does not copy or
-  manage Codex credentials.
+  manage Codex credentials. When you select Stop or a Codex turn reaches its inactivity limit,
+  OpenBot can read the last 512 KiB of the current Codex session file. It uses this data to identify
+  the terminals that Codex is waiting on. This check stays on the computer that runs OpenBot.
 - `~/.claude` is owned by Claude CLI and contains its login and session data. OpenBot does not copy
   or manage Claude credentials.
 - The MCP sign-ins are kept in `~/Library/Application Support/OpenBot`, encrypted by the operating

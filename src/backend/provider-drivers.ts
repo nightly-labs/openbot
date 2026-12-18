@@ -63,6 +63,8 @@ import {
   antigravityTakesStateFolders,
   COPILOT_ENV,
   cliPathEnvironment,
+  compareReleases,
+  isVersion,
   kimiLoginArgs,
   resolveAntigravityCli,
   resolveClaudeCli,
@@ -403,6 +405,12 @@ const antigravityArgv = (env: Readonly<Record<string, string | undefined>>): rea
   `--app-data-dir=${ANTIGRAVITY_APP_DATA}`,
 ];
 
+function antigravityCommandHooks(version: string, directory: string | undefined): string[] {
+  if (!directory || !isVersion(version) || compareReleases(version, "1.6.0") < 0) return [];
+  const root = join(directory, "antigravity", process.platform === "win32" ? "windows" : "posix");
+  return existsSync(join(root, ".agents", "hooks.json")) ? [`--add-dir=${root}`] : [];
+}
+
 function antigravityAccountStatePaths(context: ProviderClientContext) {
   const state = antigravityStatePaths({ ...process.env, ...context.accountEnvironment });
   if (context.accountEnvironment)
@@ -546,6 +554,7 @@ export interface ProviderClientContext {
   readonly mcpOAuthProxySettings?: McpOAuthProxySettingsStore;
   readonly appVersion?: string;
   servesModel?(modelId: string): boolean;
+  readonly agentRuntimeDirectory?: string;
   readonly providerStateDirectory?: string;
   readonly providerTempDirectory?: string;
   readonly availableDiskBytes?: (path: string) => number;
@@ -1184,7 +1193,10 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         promptSuggestions: context.promptSuggestions,
         provider: "antigravity",
         flavor: ANTIGRAVITY_ACP_FLAVOR,
-        argv: antigravityArgv({ ...process.env, ...context.accountEnvironment }),
+        argv: [
+          ...antigravityArgv({ ...process.env, ...context.accountEnvironment }),
+          ...antigravityCommandHooks(cli.version, context.agentRuntimeDirectory),
+        ],
         env: ANTIGRAVITY_ENV,
         encodesModelIds: "whole",
         discoveryCwd: () => discoveryFolder("antigravity"),

@@ -84,7 +84,26 @@ const OWN_WEB_SEARCH_CATALOG = BUILTIN_TOOL_CATALOG.filter(
   (tool) => tool.name !== `${OPENBOT_DYNAMIC_TOOLS.name}.web_search`,
 );
 
+const terminalId = z.number().int().nonnegative();
+export const commandWaitInput = z.union([
+  z.strictObject({ new_commands: z.number().int().min(1).max(64) }),
+  z.strictObject({ session_id: terminalId }),
+  z.strictObject({ session_ids: z.array(terminalId).min(1).max(64) }),
+]);
+const CODEX_CATALOG = [
+  ...OWN_WEB_SEARCH_CATALOG,
+  {
+    namespace: "openbot",
+    tool: "wait_for_command",
+    name: "openbot.wait_for_command",
+    description:
+      "Wait for all commands or a message. In the same response as exec_command, set new_commands to the number started. Otherwise use session_id or session_ids. Use write_stdin only for check_output.",
+    inputSchema: advertisedJsonSchema(commandWaitInput),
+  },
+];
+
 function catalogFor(provider: AgentProviderId) {
+  if (provider === "codex") return CODEX_CATALOG;
   return OWN_WEB_SEARCH_PROVIDERS.has(provider) ? OWN_WEB_SEARCH_CATALOG : BUILTIN_TOOL_CATALOG;
 }
 
