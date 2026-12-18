@@ -94,6 +94,11 @@ export const INPUT_LIMITS = {
   mcpHeaderValue: 8_192,
   mcpUrl: 2_048,
   mcpToolCount: 10_000,
+  // Base64 characters of one inline MCP result item (image data, embedded
+  // resource blob) tolerated in the conversation. Larger media is staged to a
+  // file in the workspace instead, so the provider does not truncate the
+  // inline value into something unreadable (#33713).
+  mcpInlineResultBytes: 32 * 1024,
   mcpErrorText: 2_000,
   mcpClientId: 1_024,
   mcpClientSecret: 4_096,

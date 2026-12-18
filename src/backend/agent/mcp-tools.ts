@@ -23,7 +23,7 @@ import type { McpSignInAddressOutcome, McpSignInOffer } from "../mcp-oauth-provi
 import type { McpProbeOutcome, McpToolArguments, McpToolCallResult } from "../mcp-probe";
 import { providerMcpServerName } from "../mcp-provider-shapes";
 import { redactMcpSecrets } from "../mcp-redaction";
-import type { DynamicToolResult } from "../protocol";
+import { type DynamicToolResult, isRecord } from "../protocol";
 import type { McpGateway, McpGatewayFailed } from "./mcp-gateway";
 import { profileToolErrorMessage } from "./profile-tools";
 import { type OpenBotToolResponse, openBotToolFailure, openBotToolResult } from "./routine-tools";
@@ -183,20 +183,62 @@ export function findAgentMcpTool(
   return found && { config: found.config, tool: found.tool };
 }
 
-export function mcpToolCallResponse(answer: McpToolCallResult): DynamicToolResult {
+// Stages one oversized inline item (base64 image data or an embedded resource
+// blob) into the workspace and returns a reference the model can read, or null
+// when the write failed and the inline value must be kept.
+export type McpInlineStager = (inline: { data: string; mimeType: string }) => string | null;
+
+// A provider truncates oversized tool output into something unreadable
+// (#33713), so a stager lets a big inline attachment travel as a file instead.
+// Without a stager the mapping stays exactly as before.
+export function mcpToolCallResponse(answer: McpToolCallResult, stageInline?: McpInlineStager): DynamicToolResult {
   const decoded = CallToolResultSchema.safeParse(answer);
   if (!decoded.success) return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(answer) }] };
   const result = decoded.data;
-  const contentItems: DynamicToolResult["contentItems"] = result.content.map((item) =>
-    item.type === "text"
-      ? { type: "inputText", text: item.text }
-      : item.type === "image"
-        ? { type: "inputImage", imageUrl: `data:${item.mimeType};base64,${item.data}` }
-        : { type: "inputText", text: JSON.stringify(item) },
-  );
+  const oversized = (data: string) => stageInline !== undefined && data.length > INPUT_LIMITS.mcpInlineResultBytes;
+  const staged = (inline: {
+    data: string;
+    mimeType: string;
+    kind: string;
+  }): DynamicToolResult["contentItems"][number] | null => {
+    const path = stageInline?.({ data: inline.data, mimeType: inline.mimeType });
+    if (!path) return null;
+    return {
+      type: "inputText",
+      text: `Inline ${inline.kind} (${inline.mimeType}, ${inline.data.length} base64 characters) was saved to ${path} instead of being sent inline; the inline value would have been truncated. Read the file from disk, or pass this path to openbot.attach_files_to_response.`,
+    };
+  };
+  const contentItems: DynamicToolResult["contentItems"] = result.content.map((item) => {
+    if (item.type === "text") return { type: "inputText", text: item.text };
+    if (item.type === "image") {
+      if (oversized(item.data)) {
+        const saved = staged({ data: item.data, mimeType: item.mimeType, kind: "image" });
+        if (saved) return saved;
+      }
+      return { type: "inputImage", imageUrl: `data:${item.mimeType};base64,${item.data}` };
+    }
+    const inline = inlineBlobOf(item);
+    if (inline && oversized(inline.data)) {
+      const saved = staged({ ...inline, kind: "resource" });
+      if (saved) return saved;
+    }
+    return { type: "inputText", text: JSON.stringify(item) };
+  });
   if (contentItems.length === 0)
     contentItems.push({ type: "inputText", text: JSON.stringify(result.structuredContent ?? {}) });
   return { success: result.isError !== true, contentItems };
+}
+
+// An embedded resource carries its payload as a base64 blob; anything else
+// (links, text resources, unknown future shapes) has no inline bytes to stage.
+function inlineBlobOf(item: unknown): { data: string; mimeType: string } | null {
+  if (!isRecord(item)) return null;
+  const resource = item.resource;
+  if (!isRecord(resource)) return null;
+  const blob = resource.blob;
+  if (typeof blob !== "string") return null;
+  const mimeType = resource.mimeType;
+  return { data: blob, mimeType: typeof mimeType === "string" ? mimeType : "application/octet-stream" };
 }
 
 export function mcpServersFromGateway(
