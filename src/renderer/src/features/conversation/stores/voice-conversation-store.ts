@@ -1,6 +1,7 @@
 import {
   type ConversationMessage,
   DEFAULT_SPEECH_SETTINGS,
+  DEFAULT_VOICE_MODEL_ID,
   LOCAL_SERVER_ID,
   SPEECH_MODEL,
   type SpeechModelStatus,
@@ -101,6 +102,7 @@ export interface VoiceConversationDeps {
   progressUpdate: (message: ConversationMessage) => boolean;
   keepsRecording: boolean;
   inChannel: boolean;
+  offerLanguageChoice?: (target: ConversationTarget) => void;
 }
 
 interface Recording {
@@ -159,6 +161,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
   let sentTurns = 0;
   const serverKind = deps.serverId === LOCAL_SERVER_ID ? "local" : "remote";
   let ownServer = false;
+  let usesDefaultParakeet = false;
   const downloadListeners: Array<() => void> = [];
   const downloads: Array<{ modelId: string; bytes: number; share: number }> = [];
   const transcription = () => {
@@ -364,6 +367,7 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
       if (!deps.inChannel) void speech.prepareAgent(deps.agentId, deps.serverId).catch(() => undefined);
       const selected = VOICE_MODELS.find((candidate) => candidate.id === settings.modelId);
       ownServer = server?.routes.dictation === true;
+      usesDefaultParakeet = !ownServer && !settings.saved && settings.modelId === DEFAULT_VOICE_MODEL_ID;
       cloud = !ownServer && selected?.kind === "cloud";
       streamed = selected?.kind === "cloud" && selected.provider === "elevenlabs" && !ownServer;
       ready = true;
@@ -767,11 +771,24 @@ export function createVoiceConversation(deps: VoiceConversationDeps) {
     });
     if (delivered) {
       sentTurns += 1;
+      if (!transcriptionFailed) offerLanguageChoice();
       if (step === "waiting") await listenWhileWaiting(own);
       return;
     }
     discardRecording(recordingId);
     notSent();
+  }
+
+  function offerLanguageChoice(): void {
+    if (!usesDefaultParakeet) return;
+    usesDefaultParakeet = false;
+    void deps.voice
+      .getSettings()
+      .then((settings) => {
+        if (!disposed && !settings.saved && settings.modelId === DEFAULT_VOICE_MODEL_ID)
+          deps.offerLanguageChoice?.(target);
+      })
+      .catch(() => undefined);
   }
 
   async function heardRecording(recording: Blob): Promise<string | undefined> {
