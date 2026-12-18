@@ -514,6 +514,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.week": "¿Qué posts están programados para la próxima semana?",
   "marketplace.plugin.postiz.prompt.draft":
     "Redacta un post de LinkedIn sobre nuestra nueva versión, pero no lo programes.",
+  "marketplace.plugin.postey.tagline": "Posts en redes, DM automáticos y una tienda",
+  "marketplace.plugin.postey.description":
+    "Postey permite a los agentes redactar, programar y publicar posts en Instagram, LinkedIn, X, TikTok, YouTube Shorts, Threads, Bluesky, Facebook y Pinterest, con un texto propio para cada red. Los agentes también pueden reutilizar vídeos, configurar automatizaciones que envían un DM a quien comenta en Instagram y X, responder a comentarios, gestionar una página de tienda que vende productos digitales y reservas, leer las estadísticas de los posts y de la tienda, y trabajar en equipo. Inicia sesión en tu cuenta de Postey en el navegador o pega una clave MCP de Settings › AI & Agents › Advanced en Postey. Para conectar un agente necesitas un plan de pago o la prueba de 7 días. Los posts siguen como borradores hasta que los apruebas, pero los agentes pueden publicar, así que revisa cada post antes de aprobarlo.",
+  "marketplace.plugin.postey.app":
+    "Cuentas, borradores, posts programados, automatizaciones de comentarios, la tienda y estadísticas, mediante el servidor MCP de Postey con inicio de sesión en el navegador o una clave MCP.",
+  "marketplace.plugin.postey.prompt.accounts": "¿Qué cuentas de redes sociales están conectadas a Postey?",
+  "marketplace.plugin.postey.prompt.week": "¿Qué hay programado para la próxima semana?",
+  "marketplace.plugin.postey.prompt.draft":
+    "Redacta un post de LinkedIn y otro de X sobre nuestro lanzamiento, cada uno con su propio texto, pero no los programes.",
   "marketplace.plugin.trypost.tagline": "Programación de publicaciones en redes sociales",
   "marketplace.plugin.trypost.description":
     "TryPost permite a los agentes listar tus canales conectados, y redactar, programar, poner en cola y publicar publicaciones en X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest y más. Los agentes también pueden leer analíticas, gestionar ideas y aprobaciones, y definir horarios de publicación. Inicia sesión en tu cuenta de TryPost desde el navegador y elige un espacio de trabajo. Los agentes pueden publicar al instante, así que revisa cada publicación antes de aprobarla.",

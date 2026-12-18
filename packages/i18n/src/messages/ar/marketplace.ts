@@ -499,6 +499,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.channels": "ما قنوات التواصل الاجتماعي المتصلة بـ Postiz؟",
   "marketplace.plugin.postiz.prompt.week": "ما المنشورات المجدولة للأسبوع القادم؟",
   "marketplace.plugin.postiz.prompt.draft": "اكتب مسودة منشور على LinkedIn عن إصدارنا الجديد، لكن لا تجدوله.",
+  "marketplace.plugin.postey.tagline": "منشورات اجتماعية ورسائل مباشرة تلقائية ومتجر",
+  "marketplace.plugin.postey.description":
+    "يتيح Postey للوكلاء كتابة المسودات وجدولة المنشورات الاجتماعية ونشرها على Instagram وLinkedIn وX وTikTok وYouTube Shorts وThreads وBluesky وFacebook وPinterest، مع تعليق خاص بكل شبكة. ويمكن للوكلاء أيضًا إعادة استخدام مقاطع الفيديو، وإعداد أتمتة ترسل رسالة مباشرة لمن يعلّق على Instagram وX، والرد على التعليقات، وإدارة صفحة متجر تبيع منتجات رقمية وحجوزات، وقراءة إحصاءات المنشورات والمتجر، والعمل ضمن فرق. سجّل الدخول إلى حسابك في Postey عبر المتصفح، أو الصق مفتاح MCP من Settings › AI & Agents › Advanced في Postey. يتطلب ربط وكيل خطة مدفوعة أو الفترة التجريبية لمدة 7 أيام. تبقى المنشورات مسودات حتى توافق عليها، لكن يمكن للوكلاء النشر، لذا راجع كل منشور قبل الموافقة عليه.",
+  "marketplace.plugin.postey.app":
+    "الحسابات والمسودات والمنشورات المجدولة وأتمتة التعليقات والمتجر والإحصاءات، عبر خادم MCP من Postey بتسجيل الدخول في المتصفح أو بمفتاح MCP.",
+  "marketplace.plugin.postey.prompt.accounts": "ما الحسابات الاجتماعية المتصلة بـ Postey؟",
+  "marketplace.plugin.postey.prompt.week": "ما المجدول للأسبوع القادم؟",
+  "marketplace.plugin.postey.prompt.draft":
+    "اكتب مسودة منشور على LinkedIn وآخر على X عن إطلاقنا، لكل منهما تعليقه الخاص، لكن لا تجدولهما.",
   "marketplace.plugin.trypost.tagline": "جدولة منشورات وسائل التواصل الاجتماعي",
   "marketplace.plugin.trypost.description":
     "يتيح TryPost للوكلاء عرض قنواتك المتصلة، وصياغة المنشورات وجدولتها ووضعها في قائمة الانتظار ونشرها على X وLinkedIn وInstagram وFacebook وTikTok وYouTube وThreads وBluesky وMastodon وPinterest وغيرها. ويمكن للوكلاء أيضًا قراءة التحليلات، وإدارة الأفكار والموافقات، وتحديد أوقات النشر. سجّل الدخول إلى حساب TryPost عبر المتصفح واختر مساحة عمل. يمكن للوكلاء نشر منشور فورًا، لذا راجع كل منشور قبل أن توافق عليه.",

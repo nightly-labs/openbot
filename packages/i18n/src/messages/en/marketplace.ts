@@ -501,6 +501,15 @@ export const messages = defineMessages("marketplace", {
   "marketplace.plugin.postiz.prompt.channels": "Which social media channels are connected to Postiz?",
   "marketplace.plugin.postiz.prompt.week": "Which posts are scheduled for next week?",
   "marketplace.plugin.postiz.prompt.draft": "Draft a LinkedIn post about our new release, but do not schedule it.",
+  "marketplace.plugin.postey.tagline": "Social posts, auto DMs and a Store",
+  "marketplace.plugin.postey.description":
+    "Postey lets agents draft, schedule and publish social posts on Instagram, LinkedIn, X, TikTok, YouTube Shorts, Threads, Bluesky, Facebook and Pinterest, with its own caption for each network. Agents can also repurpose videos, set up comment-to-DM automations on Instagram and X, reply to comments, run a Store page that sells digital products and bookings, read post and Store analytics, and work in teams. Sign in to your Postey account through the browser, or paste an MCP key from Settings › AI & Agents › Advanced in Postey. Connecting an agent needs a paid plan or the 7-day trial. Posts stay drafts until you approve them, but agents can publish, so review each post before you approve it.",
+  "marketplace.plugin.postey.app":
+    "Accounts, drafts, scheduled posts, comment automations, the Store and analytics, over Postey's MCP server with browser sign-in or an MCP key.",
+  "marketplace.plugin.postey.prompt.accounts": "Which social accounts are connected to Postey?",
+  "marketplace.plugin.postey.prompt.week": "What is scheduled for next week?",
+  "marketplace.plugin.postey.prompt.draft":
+    "Draft a LinkedIn and an X post about our launch, each with its own caption, but do not schedule them.",
   "marketplace.plugin.trypost.tagline": "Social media scheduling",
   "marketplace.plugin.trypost.description":
     "TryPost lets agents list your connected channels, and draft, schedule, queue and publish posts on X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest and more. Agents can also read analytics, manage ideas and approvals, and set posting times. Sign in to your TryPost account through the browser and choose a workspace. Agents can publish a post immediately, so review each post before you approve it.",

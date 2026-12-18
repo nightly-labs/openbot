@@ -483,6 +483,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.channels": "אילו ערוצי רשתות חברתיות מחוברים ל-Postiz?",
   "marketplace.plugin.postiz.prompt.week": "אילו פוסטים מתוזמנים לשבוע הבא?",
   "marketplace.plugin.postiz.prompt.draft": "כתוב טיוטת פוסט ל-LinkedIn על הגרסה החדשה שלנו, אבל אל תתזמן אותו.",
+  "marketplace.plugin.postey.tagline": "פוסטים ברשתות, הודעות אוטומטיות וחנות",
+  "marketplace.plugin.postey.description":
+    "Postey מאפשר לסוכנים לכתוב טיוטות, לתזמן ולפרסם פוסטים ב-Instagram,‏ LinkedIn,‏ X,‏ TikTok,‏ YouTube Shorts,‏ Threads,‏ Bluesky,‏ Facebook ו-Pinterest, עם כיתוב נפרד לכל רשת. סוכנים יכולים גם לעשות שימוש חוזר בסרטונים, להגדיר אוטומציות ששולחות הודעה פרטית למי שמגיב ב-Instagram וב-X, להשיב לתגובות, לנהל דף חנות שמוכר מוצרים דיגיטליים והזמנות, לקרוא נתונים של פוסטים ושל החנות, ולעבוד בצוותים. התחבר לחשבון Postey שלך בדפדפן, או הדבק מפתח MCP מ-Settings › AI & Agents › Advanced ב-Postey. חיבור סוכן דורש תוכנית בתשלום או את תקופת הניסיון של 7 ימים. פוסטים נשארים טיוטות עד שתאשר אותם, אבל סוכנים יכולים לפרסם, לכן בדוק כל פוסט לפני שתאשר אותו.",
+  "marketplace.plugin.postey.app":
+    "חשבונות, טיוטות, פוסטים מתוזמנים, אוטומציות תגובות, החנות ונתונים, דרך שרת ה-MCP של Postey עם התחברות בדפדפן או מפתח MCP.",
+  "marketplace.plugin.postey.prompt.accounts": "אילו חשבונות רשתות חברתיות מחוברים ל-Postey?",
+  "marketplace.plugin.postey.prompt.week": "מה מתוזמן לשבוע הבא?",
+  "marketplace.plugin.postey.prompt.draft":
+    "כתוב טיוטת פוסט ל-LinkedIn ופוסט ל-X על ההשקה שלנו, כל אחד עם כיתוב משלו, אבל אל תתזמן אותם.",
   "marketplace.plugin.trypost.tagline": "תזמון פוסטים ברשתות חברתיות",
   "marketplace.plugin.trypost.description":
     "TryPost מאפשר לסוכנים להציג את הערוצים המחוברים שלך, לנסח, לתזמן, להוסיף לתור ולפרסם פוסטים ב-X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest ועוד. הסוכנים יכולים גם לקרוא נתוני ניתוח, לנהל רעיונות ואישורים ולקבוע שעות פרסום. התחבר לחשבון TryPost שלך דרך הדפדפן ובחר סביבת עבודה. סוכנים יכולים לפרסם פוסט מיד, לכן בדוק כל פוסט לפני שתאשר אותו.",

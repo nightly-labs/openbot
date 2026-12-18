@@ -509,6 +509,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.week": "来週に予約されている投稿はどれですか?",
   "marketplace.plugin.postiz.prompt.draft":
     "新しいリリースについての LinkedIn 投稿の下書きを作成して。ただし予約はしないで。",
+  "marketplace.plugin.postey.tagline": "SNS投稿、自動DM、ストア",
+  "marketplace.plugin.postey.description":
+    "Postey を使うと、エージェントが Instagram、LinkedIn、X、TikTok、YouTube Shorts、Threads、Bluesky、Facebook、Pinterest で投稿の下書き、予約、公開を行えます。キャプションはネットワークごとに個別に作成します。動画の再利用、Instagram と X でコメントした人に DM を送る自動化の設定、コメントへの返信、デジタル商品と予約を販売するストアページの運営、投稿とストアの分析の確認、チームでの作業もできます。ブラウザで Postey アカウントにサインインするか、Postey の Settings › AI & Agents › Advanced にある MCP キーを貼り付けてください。エージェントの接続には有料プランまたは 7 日間のトライアルが必要です。投稿は承認するまで下書きのままですが、エージェントは公開もできるため、承認する前に各投稿を確認してください。",
+  "marketplace.plugin.postey.app":
+    "ブラウザでのサインインまたは MCP キーを使い、Postey の MCP サーバー経由でアカウント、下書き、予約投稿、コメント自動化、ストア、分析を扱います。",
+  "marketplace.plugin.postey.prompt.accounts": "Postey に接続されている SNS アカウントはどれですか?",
+  "marketplace.plugin.postey.prompt.week": "来週は何が予約されていますか?",
+  "marketplace.plugin.postey.prompt.draft":
+    "ローンチについて LinkedIn と X の投稿の下書きを、それぞれ別のキャプションで作成して。ただし予約はしないで。",
   "marketplace.plugin.trypost.tagline": "ソーシャルメディアの投稿予約",
   "marketplace.plugin.trypost.description":
     "TryPost を使うと、エージェントは接続済みのチャンネルを一覧表示し、X、LinkedIn、Instagram、Facebook、TikTok、YouTube、Threads、Bluesky、Mastodon、Pinterest などへの投稿の下書き作成、予約、キュー登録、公開ができます。分析の閲覧、アイデアや承認の管理、投稿時間の設定もできます。ブラウザーで TryPost アカウントにサインインし、ワークスペースを選びます。エージェントは投稿をすぐに公開できるため、承認する前に各投稿を確認してください。",

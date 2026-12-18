@@ -447,6 +447,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.channels": "哪些社交媒体频道已连接到 Postiz？",
   "marketplace.plugin.postiz.prompt.week": "下周排程了哪些帖子？",
   "marketplace.plugin.postiz.prompt.draft": "起草一篇关于我们新版本的 LinkedIn 帖子，但不要排程。",
+  "marketplace.plugin.postey.tagline": "社交帖子、自动私信和商店",
+  "marketplace.plugin.postey.description":
+    "Postey 让智能体在 Instagram、LinkedIn、X、TikTok、YouTube Shorts、Threads、Bluesky、Facebook 和 Pinterest 上起草、排期和发布帖子，并为每个平台单独撰写文案。智能体还可以重新利用视频、在 Instagram 和 X 上设置向评论者发送私信的自动化、回复评论、运营销售数字产品和预约的商店页面、查看帖子和商店的数据分析，以及进行团队协作。在浏览器中登录你的 Postey 账号，或粘贴 Postey 中 Settings › AI & Agents › Advanced 下的 MCP 密钥。连接智能体需要付费套餐或 7 天试用。帖子在你批准前一直是草稿，但智能体可以发布，所以批准前请检查每条帖子。",
+  "marketplace.plugin.postey.app":
+    "通过浏览器登录或 MCP 密钥，经由 Postey 的 MCP 服务器处理账号、草稿、已排期帖子、评论自动化、商店和数据分析。",
+  "marketplace.plugin.postey.prompt.accounts": "哪些社交账号已连接到 Postey？",
+  "marketplace.plugin.postey.prompt.week": "下周安排了什么？",
+  "marketplace.plugin.postey.prompt.draft":
+    "为我们的发布起草一条 LinkedIn 帖子和一条 X 帖子，各用自己的文案，但不要排期。",
   "marketplace.plugin.trypost.tagline": "社交媒体排期",
   "marketplace.plugin.trypost.description":
     "TryPost 让智能体列出你已连接的渠道，并在 X、LinkedIn、Instagram、Facebook、TikTok、YouTube、Threads、Bluesky、Mastodon、Pinterest 等平台上起草、排期、排队和发布帖子。智能体还可以读取分析数据、管理创意和审批，并设置发布时间。请通过浏览器登录你的 TryPost 账号并选择一个工作区。智能体可以立即发布帖子，所以请在批准前审查每条帖子。",

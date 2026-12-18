@@ -515,6 +515,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.week": "Jakie posty są zaplanowane na przyszły tydzień?",
   "marketplace.plugin.postiz.prompt.draft":
     "Przygotuj szkic posta na LinkedIn o naszym nowym wydaniu, ale go nie planuj.",
+  "marketplace.plugin.postey.tagline": "Posty, automatyczne DM i sklep",
+  "marketplace.plugin.postey.description":
+    "Postey pozwala agentom pisać szkice, planować i publikować posty na Instagramie, LinkedInie, X, TikToku, YouTube Shorts, Threads, Bluesky, Facebooku i Pintereście, z osobnym opisem dla każdej sieci. Agenci mogą też ponownie wykorzystywać filmy, ustawiać automatyzacje wysyłające wiadomość prywatną osobom, które komentują na Instagramie i X, odpowiadać na komentarze, prowadzić stronę sklepu sprzedającą produkty cyfrowe i rezerwacje, czytać statystyki postów i sklepu oraz pracować w zespołach. Zaloguj się do konta Postey w przeglądarce albo wklej klucz MCP z Settings › AI & Agents › Advanced w Postey. Do połączenia agenta potrzebny jest płatny plan lub 7-dniowy okres próbny. Posty pozostają szkicami, dopóki ich nie zatwierdzisz, ale agenci mogą publikować, więc sprawdź każdy post przed zatwierdzeniem.",
+  "marketplace.plugin.postey.app":
+    "Konta, szkice, zaplanowane posty, automatyzacje komentarzy, sklep i statystyki, przez serwer MCP Postey z logowaniem w przeglądarce lub kluczem MCP.",
+  "marketplace.plugin.postey.prompt.accounts": "Które konta społecznościowe są połączone z Postey?",
+  "marketplace.plugin.postey.prompt.week": "Co jest zaplanowane na przyszły tydzień?",
+  "marketplace.plugin.postey.prompt.draft":
+    "Napisz szkic posta na LinkedIn i posta na X o naszej premierze, każdy z osobnym opisem, ale ich nie planuj.",
   "marketplace.plugin.trypost.tagline": "Planowanie postów w mediach społecznościowych",
   "marketplace.plugin.trypost.description":
     "TryPost pozwala agentom wyświetlać połączone kanały oraz tworzyć szkice, planować, kolejkować i publikować posty na platformach X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest i innych. Agenci mogą też czytać analitykę, zarządzać pomysłami i zatwierdzeniami oraz ustawiać godziny publikacji. Zaloguj się przez przeglądarkę na swoje konto TryPost i wybierz obszar roboczy. Agent może opublikować post od razu, dlatego sprawdź każdy post, zanim go zatwierdzisz.",
