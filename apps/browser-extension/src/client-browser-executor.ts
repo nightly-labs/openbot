@@ -730,6 +730,13 @@ function targetWords(target: ClientBrowserTarget): string {
 export async function runCommand(command: ClientBrowserCommand, context: CommandContext): Promise<ClientBrowserResult> {
   overlayLabels = context.labels;
   if (command.kind === "open") return openTab(command.url, context);
+  return runTabCommand(command, context);
+}
+
+async function runTabCommand(
+  command: Exclude<ClientBrowserCommand, { kind: "open" }>,
+  context: CommandContext,
+): Promise<ClientBrowserResult> {
   groupTab = context.addToGroup;
   const { id, tab } = await sharedTab(command.tabId);
   tabLabels.set(id, context.labels);
@@ -789,6 +796,10 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
         agentControls(id);
         await chrome.tabs.remove(id);
         return result("Closed the tab.", null);
+      default: {
+        const unknown: never = command;
+        throw new BrowserCommandError("failed", `Unsupported browser command: ${JSON.stringify(unknown)}`);
+      }
     }
   } catch (error) {
     if (!(error instanceof DialogBlocks)) throw error;
