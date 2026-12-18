@@ -65,7 +65,7 @@ export function forgetHostD1Truth(split: D1Database | undefined): void {
   inFlightTruth.delete(key);
 }
 
-export function isHostD1Moved(error: unknown): boolean {
+function isHostD1Moved(error: unknown): boolean {
   let current = error;
   for (let depth = 0; depth < CAUSE_DEPTH; depth += 1) {
     if (typeof current === "string") return current.includes(MOVED_ERROR);
