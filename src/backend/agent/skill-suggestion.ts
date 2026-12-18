@@ -19,21 +19,42 @@ export function skillSuggestionMessages(messages: readonly ConversationMessage[]
 export function skillSuggestionSaved(messages: readonly ConversationMessage[], index: number): boolean {
   const suggestion = messages[index];
   const target = suggestion ? skillSuggestionTarget(suggestion) : null;
-  if (!target) return false;
-  const name = suggestion?.skillSuggestion?.name;
+  if (!suggestion || !target) return false;
+  const name = suggestion.skillSuggestion?.name;
   let answers = 0;
+  let answerTurnId: string | undefined;
   for (const later of messages.slice(index + 1)) {
-    if (later.author === "user") answers += 1;
+    if (answersSuggestion(later, suggestion.id, messages)) {
+      answers += 1;
+      answerTurnId = answers === 1 ? later.turnId : undefined;
+    }
     const event = skillConversationEvent(later);
     if (!event) continue;
+    const inAnswerTurn = answerTurnId !== undefined && later.turnId === answerTurnId;
     if (
       target.action === "update"
         ? event.skillId === target.skillId
-        : event.action === "created" && (answers === 1 || sameSkillName(event.skillName, name))
+        : event.action === "created" && (inAnswerTurn || sameSkillName(event.skillName, name))
     )
       return true;
   }
   return false;
+}
+
+function writtenByPerson(message: ConversationMessage): boolean {
+  return message.author === "user" && message.source !== "routine" && !message.itemType;
+}
+
+function answersSuggestion(
+  message: ConversationMessage,
+  suggestionId: string,
+  messages: readonly ConversationMessage[],
+): boolean {
+  if (!writtenByPerson(message)) return false;
+  const replied = message.replyToMessageId;
+  if (!replied || replied === suggestionId) return true;
+  const repliedMessage = messages.find((candidate) => candidate.id === replied);
+  return !repliedMessage || !skillSuggestionTarget(repliedMessage);
 }
 
 function sameSkillName(a: string, b: string | undefined): boolean {
@@ -72,23 +93,32 @@ export function workSteps(messages: readonly ConversationMessage[]): WorkStep[] 
 }
 
 export function pendingSkillSuggestionNote(
-  delivery: Pick<QueueDelivery, "id" | "sender">,
+  delivery: Pick<QueueDelivery, "id" | "sender" | "replyToMessageId">,
   messages: readonly ConversationMessage[],
   agentName: string,
 ): string | null {
   if (delivery.sender.kind !== "user") return null;
-  let clearedAt: number | null = null;
+  const index = answeredSuggestionIndex(delivery, messages);
+  const suggestion = index === null ? undefined : messages[index];
+  const target = suggestion ? skillSuggestionTarget(suggestion) : null;
+  if (index === null || !suggestion || !target || skillSuggestionSaved(messages, index)) return null;
+  const clearedAt = messages.findIndex((message, at) => at > index && isContextResetMarker(message));
+  const chat = clearedChat(messages, clearedAt < 0 ? clearBefore(messages, index) : clearedAt);
+  return skillSuggestionNote(target, suggestion.text, chat ? clearedChatBlocks(agentName, chat) : []);
+}
+
+function answeredSuggestionIndex(
+  delivery: Pick<QueueDelivery, "id" | "replyToMessageId">,
+  messages: readonly ConversationMessage[],
+): number | null {
+  const replied = messages.findIndex((message) => message.id === delivery.replyToMessageId);
+  const repliedMessage = messages[replied];
+  if (repliedMessage && skillSuggestionTarget(repliedMessage)) return replied;
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
     if (!message || message.id === delivery.id) continue;
-    if (message.author === "user") return null;
-    if (isContextResetMarker(message)) clearedAt = index;
-    const target = skillSuggestionTarget(message);
-    if (target) {
-      if (skillSuggestionSaved(messages, index)) return null;
-      const chat = clearedChat(messages, clearedAt ?? clearBefore(messages, index));
-      return skillSuggestionNote(target, message.text, chat ? clearedChatBlocks(agentName, chat) : []);
-    }
+    if (writtenByPerson(message)) return null;
+    if (skillSuggestionTarget(message)) return index;
   }
   return null;
 }

@@ -1030,15 +1030,23 @@ export function createComposerActions(deps: ComposerActionsDeps) {
     return true;
   }
 
-  function sendCardMessage(body: string, target = deps.currentTarget()): boolean {
+  function queueCardMessage(
+    body: string,
+    target: ConversationTarget | undefined,
+    replyToMessageId: string | null,
+  ): boolean {
     if (!target || deps.submitting() || !deps.agentReady()) return false;
-    queueSend(target, { text: body, attachments: [], replyToMessageId: null }, body);
+    queueSend(target, { text: body, attachments: [], replyToMessageId }, body);
     return true;
   }
 
-  function sendCardReplyNow(body: string, target = deps.currentTarget()): boolean {
+  function sendCardMessage(body: string, target = deps.currentTarget()): boolean {
+    return queueCardMessage(body, target, null);
+  }
+
+  function sendCardReplyNow(body: string, target: ConversationTarget | undefined, replyToMessageId: string): boolean {
     if (!target || !targetShown(target) || sendWaits(target)) return false;
-    return sendCardMessage(body, target);
+    return queueCardMessage(body, target, replyToMessageId);
   }
 
   async function sendCardFile(body: string, file: File): Promise<boolean> {

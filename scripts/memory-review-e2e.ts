@@ -50,8 +50,8 @@ const { USER_BROWSING_RETENTION_MS, UserBrowsingLog } = await import("../src/bac
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
 interface FakeCall {
-  tool: "remember" | "search_memories" | "revise_skill";
-  arguments: Record<string, string | number>;
+  tool: "remember" | "search_memories" | "revise_skill" | "send_message";
+  arguments: Record<string, string | number | boolean | string[]>;
 }
 
 const calls = (...items: FakeCall[]) => `<<CALLS${JSON.stringify(items)}CALLS>>`;
@@ -407,9 +407,15 @@ async function createAgent(name: string, model?: string) {
   return agent;
 }
 
-async function send(agentId: string, text: string, taskId?: string) {
+async function send(agentId: string, text: string, taskId?: string, replyToMessageId?: string) {
   const receipt = await runCauseEffect(
-    service.sendMessage({ agentId, text, attachmentDraftIds: [], ...(taskId ? { taskId } : {}) }),
+    service.sendMessage({
+      agentId,
+      text,
+      attachmentDraftIds: [],
+      ...(taskId ? { taskId } : {}),
+      ...(replyToMessageId ? { replyToMessageId } : {}),
+    }),
   );
   const deliveryId = receipt.deliveries[0]?.id;
   assert.ok(deliveryId, "The message has a delivery.");
@@ -457,6 +463,42 @@ function suggestionLines(agentId: string) {
   return database
     .readConversation(agentId, threadId)
     .messages.filter((message) => message.itemType?.startsWith("skill-suggestion:"));
+}
+
+function chatMessages(agentId: string) {
+  const threadId = store.list().find((agent) => agent.id === agentId)?.threadId ?? null;
+  return database.readConversation(agentId, threadId).messages;
+}
+
+async function idle(agentId: string) {
+  await waitFor("the agent to be idle", () =>
+    service.listQueue(agentId).deliveries.every((delivery) => ended(delivery.status)),
+  );
+}
+
+async function routineRun(agentId: string) {
+  const routine = service.createRoutine(
+    {
+      agentId,
+      name: "Morning check",
+      instruction: "Check the inbox.",
+      active: false,
+      timezone: "UTC",
+      schedule: { kind: "daily", time: "09:00" },
+      runIn: "chat",
+    },
+    { legacyChat: true },
+  );
+  const run = await runCauseEffect(service.testRoutine({ agentId, routineId: routine.id }));
+  await waitFor("the routine run to end", () => {
+    const status = run.deliveryId ? mailbox.getDelivery(run.deliveryId)?.delivery.status : undefined;
+    return ended(status) ? status : null;
+  });
+  await idle(agentId);
+  assert.ok(
+    chatMessages(agentId).some((message) => message.author === "user" && message.routine?.runId === run.id),
+    "The routine run is in the chat.",
+  );
 }
 
 function learnedLines(agentId: string) {
@@ -1127,6 +1169,99 @@ try {
     assert.ok(turnPrompt("Yes, save it.").includes("--- suggestion ---"), "The yes still brings the question.");
     return { writerCharacters: prompt.length };
   });
+
+  const suggestionNote = (question: string) => `--- suggestion ---\n${question}\n--- end suggestion ---`;
+  async function askedBeforeRoutine(name: string, question: string) {
+    const agent = await createAgent(name);
+    const count = reviews().length;
+    control({
+      operations: [],
+      skill: { action: "create", signal: "technique", name: `${name} steps`, message: question },
+    });
+    await chat(agent.id, 2, `${name} work`);
+    await reviewed(count + 1);
+    const line = await waitFor(`${name}'s question`, () => suggestionLines(agent.id)[0]);
+    control({ operations: [] });
+    await routineRun(agent.id);
+    return { agent, line };
+  }
+
+  await check("after a routine run, the yes of a skill card and a typed yes bring the question", async () => {
+    const card = await askedBeforeRoutine("Clicker", "Should I save the invoice steps as the skill Invoice steps?");
+    await send(card.agent.id, "Yes, add the invoice steps.", undefined, card.line.id);
+    const fromCard = turnPrompt("Yes, add the invoice steps.");
+    assert.ok(fromCard.includes(suggestionNote(card.line.text)), "The yes of the card brings its question.");
+    assert.ok(fromCard.includes("create_skill"), "The note names the tool.");
+    const typed = await askedBeforeRoutine("Typer", "Should I save the release checks as the skill Release checks?");
+    await send(typed.agent.id, "Yes, save the release checks.");
+    const fromComposer = turnPrompt("Yes, save the release checks.");
+    assert.ok(fromComposer.includes(suggestionNote(typed.line.text)), "A typed yes brings the question.");
+    return { cardCharacters: fromCard.length, typedCharacters: fromComposer.length };
+  });
+
+  let replier = "";
+  let olderQuestion: { id: string; text: string } | undefined;
+  let newerQuestion: { id: string; text: string } | undefined;
+  await check(
+    "the yes of a skill card brings its own question after another agent's message and a newer question",
+    async () => {
+      const asked = await askedBeforeRoutine("Replier", "Should I save the backup steps as the skill Backup steps?");
+      replier = asked.agent.id;
+      olderQuestion = asked.line;
+      const helper = await createAgent("Helper");
+      reviewInterval = 1;
+      control({
+        operations: [],
+        skill: {
+          action: "create",
+          signal: "technique",
+          name: "Restore steps",
+          message: "Should I save the restore steps as the skill Restore steps?",
+        },
+      });
+      await send(
+        helper.id,
+        `Tell Replier. ${calls({ tool: "send_message", arguments: { recipientAgentIds: [replier], text: "The build is green." } })}`,
+      );
+      newerQuestion = await waitFor("the newer question", () => suggestionLines(replier)[1]);
+      reviewInterval = 3;
+      control({ operations: [] });
+      await idle(replier);
+      const messages = chatMessages(replier);
+      const between = messages.slice(messages.findIndex(({ id }) => id === asked.line.id) + 1);
+      assert.ok(
+        between.some((message) => message.author === "agent" && message.senderAgentId === helper.id),
+        "Another agent's message came after the question.",
+      );
+      assert.ok(!between.some((message) => message.author === "user" && !message.itemType), "The user wrote nothing.");
+      await send(replier, "Yes, add the backup steps.", undefined, asked.line.id);
+      const agreed = turnPrompt("Yes, add the backup steps.");
+      assert.ok(agreed.includes(suggestionNote(asked.line.text)), "The yes brings the question of its card.");
+      assert.ok(!agreed.includes(newerQuestion.text), "The yes does not bring the newer question.");
+      return { agreedCharacters: agreed.length };
+    },
+  );
+
+  await check(
+    "saving the answered question leaves the newer one open, and a yes to a saved question brings no note",
+    async () => {
+      assert.ok(olderQuestion && newerQuestion, "Both questions are there.");
+      writer(WORKER_SKILL);
+      const save = (messageId: string) => runCauseEffect(service.saveSkillSuggestion({ agentId: replier, messageId }));
+      assert.deepEqual(await save(olderQuestion.id), { saved: true });
+      await waitFor("the older saved skill line", () => learnedLines(replier)[0]);
+      const writes = writers().length;
+      assert.deepEqual(await save(newerQuestion.id), { saved: true });
+      assert.equal(writers().length, writes + 1, "The newer question is not taken as saved: the writer runs for it.");
+      await waitFor("the newer saved skill line", () => learnedLines(replier)[1]);
+      writer("Not JSON.");
+      await send(replier, "Yes, add the restore steps.", undefined, newerQuestion.id);
+      const late = turnPrompt("Yes, add the restore steps.");
+      assert.ok(late.includes("Yes, add the restore steps."), "The late yes ran a turn.");
+      assert.ok(!late.includes("--- suggestion ---"), "A yes to a saved question brings no note.");
+      return { lateCharacters: late.length };
+    },
+  );
 
   await check("automatic: a review saves the skill it learns and shows it, with no question", async () => {
     skillLearningMode = "automatic";
