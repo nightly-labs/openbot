@@ -162,6 +162,7 @@ import {
   type McpServerSource,
   type McpToolRuntimeSource,
   mcpAgentParam,
+  providerMcpServerName,
   usableMcpServers,
 } from "./mcp-provider-shapes";
 import { type StdioMcpRelay, startStdioMcpRelay } from "./mcp-stdio-relay";
@@ -428,6 +429,7 @@ interface ActiveTurn {
   assistantMessages: Map<string, string>;
   requestUsage: Map<string, { model: string; usage: unknown }>;
   toolCalls: Map<string, { name: string; input: Record<string, string> }>;
+  lastEndedToolName: string | null;
   usageLimit: { resetsAt: number | null; text: string | null } | null;
   ranTools: boolean;
   authenticationFailed: boolean;
@@ -2842,6 +2844,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       assistantMessages: new Map<string, string>(),
       requestUsage: new Map(),
       toolCalls: new Map<string, { name: string; input: Record<string, string> }>(),
+      lastEndedToolName: null,
       usageLimit: null,
       ranTools: false,
       authenticationFailed: false,
@@ -3489,6 +3492,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         const call = turn.toolCalls.get(toolCallId);
         if (!call) continue;
         turn.toolCalls.delete(toolCallId);
+        turn.lastEndedToolName = call.name;
         if (turn.toolCalls.size === 0) turn.modelStep = "working";
         this.#emitToolCall(
           runtime,
@@ -4334,13 +4338,15 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     request: Parameters<OnElicitation>[0],
     signal: AbortSignal,
   ): Effect.fn.Return<ElicitationResult> {
+    const turn = this.#threads.get(threadId)?.activeTurn ?? null;
+    if (turn && request.mode !== "url" && formOfEndedToolCall(turn, request.serverName)) return { action: "cancel" };
     const result = yield* this.#awaitPerson(
       threadId,
       this.#serverRequests.call(
         "mcpServer/elicitation/request",
         {
           threadId,
-          turnId: this.#threads.get(threadId)?.activeTurn?.id ?? randomUUID(),
+          turnId: turn?.id ?? randomUUID(),
           serverName: request.serverName,
           mode: request.mode ?? "form",
           message: request.message,
@@ -5336,6 +5342,16 @@ function claudeStepTarget(name: string, input: unknown): Record<string, string> 
     ...(query ? { query } : {}),
     ...(url ? { url } : {}),
   };
+}
+
+function claudeMcpToolPrefix(serverName: string): string {
+  const name = providerMcpServerName(serverName);
+  const shown = serverName.startsWith("claude.ai ") ? name.replace(/_+/gu, "_").replace(/^_|_$/gu, "") : name;
+  return `mcp__${shown}__`;
+}
+
+function formOfEndedToolCall(turn: ActiveTurn, serverName: string): boolean {
+  return turn.toolCalls.size === 0 && turn.lastEndedToolName?.startsWith(claudeMcpToolPrefix(serverName)) === true;
 }
 
 function completedToolInput(input: unknown): Record<string, string> {
