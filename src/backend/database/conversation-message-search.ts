@@ -116,6 +116,7 @@ export function runMessageSearch(
              FROM projection_thread_messages message
              JOIN projection_threads thread ON thread.thread_id = message.thread_id
              WHERE ${liveCheck}${textFilter}
+               AND message.status IS NOT 'streaming'
                AND COALESCE(json_extract(message.message_json, '$.delivery.status'), '') NOT IN ('queued', 'cancelled')
                AND NOT (message.item_type IS '${PLAN_CONTINUATION_ITEM_TYPE}'
                  AND message.author = 'system' AND message.status = 'completed'
