@@ -9,6 +9,63 @@ export type MessagingPlatform = (typeof MESSAGING_PLATFORMS)[number];
 export const CONNECTOR_MESSAGING_PLATFORMS = ["slack", "discord", "telegram"] as const;
 export type ConnectorMessagingPlatform = (typeof CONNECTOR_MESSAGING_PLATFORMS)[number];
 
+export const MESSAGING_STATUS_KEYS = [
+  "working",
+  "queued",
+  "busy",
+  "delegated",
+  "stopped",
+  "failed",
+  "noAnswer",
+] as const;
+export type MessagingStatusKey = (typeof MESSAGING_STATUS_KEYS)[number];
+export type MessagingStatusTexts = Record<MessagingStatusKey, string>;
+export const MESSAGING_STATUS_LIMIT = 240;
+
+export interface MessagingStatusInput {
+  platform: MessagingPlatform;
+  workspaceId: string;
+  texts?: Partial<MessagingStatusTexts>;
+}
+
+export interface MessagingStatusSettings {
+  texts: MessagingStatusTexts;
+  defaults: MessagingStatusTexts;
+}
+
+export function messagingStatusChanges(
+  saved: MessagingStatusTexts,
+  draft: MessagingStatusTexts,
+): Partial<MessagingStatusTexts> {
+  const changes: Partial<MessagingStatusTexts> = {};
+  for (const key of MESSAGING_STATUS_KEYS) if (saved[key] !== draft[key]) changes[key] = draft[key];
+  return changes;
+}
+
+export function isMessagingStatusPatch(value: unknown): value is Partial<MessagingStatusTexts> {
+  return (
+    isDynamicRecord(value) &&
+    Object.entries(value).every(
+      ([key, text]) =>
+        isOneOf(MESSAGING_STATUS_KEYS, key) && typeof text === "string" && text.length <= MESSAGING_STATUS_LIMIT,
+    )
+  );
+}
+
+export function isMessagingStatusTexts(value: unknown, limit = MESSAGING_STATUS_LIMIT): value is MessagingStatusTexts {
+  return (
+    isDynamicRecord(value) &&
+    Object.keys(value).length === MESSAGING_STATUS_KEYS.length &&
+    MESSAGING_STATUS_KEYS.every((key) => typeof value[key] === "string" && value[key].length <= limit)
+  );
+}
+
+export function decodeMessagingStatusSettings(value: unknown): MessagingStatusSettings {
+  if (!isDynamicRecord(value) || !isMessagingStatusTexts(value.texts) || !isMessagingStatusTexts(value.defaults, 1024))
+    throw new Error("Invalid messaging status settings.");
+  return { texts: value.texts, defaults: value.defaults };
+}
+
 export const MESSAGING_CONNECTION_STATES = [
   "connecting",
   "connected",

@@ -21,6 +21,7 @@ import type { MessagingConnectorOptions } from "./messaging-connector";
 
 export type WhatsAppPort = Pick<
   MessagingDesktopApi,
+  | "statusMessages"
   | "getWhatsAppOverview"
   | "startWhatsAppLink"
   | "getWhatsAppLinkState"
@@ -44,6 +45,7 @@ export const whatsappPort = (): WhatsAppPort => window.openbot.messaging;
 
 export type HostWhatsAppApi = Pick<
   MessagingDesktopApi,
+  | "hostStatusMessages"
   | "hostGetWhatsAppOverview"
   | "hostStartWhatsAppLink"
   | "hostGetWhatsAppLinkState"
@@ -73,6 +75,7 @@ export function hostWhatsAppPort(
     return method(host(), id);
   };
   return {
+    statusMessages: (input) => call((api, id) => api.hostStatusMessages(input, id)),
     getWhatsAppOverview: () => call((api, id) => api.hostGetWhatsAppOverview(id)),
     startWhatsAppLink: (input) => call((api, id) => api.hostStartWhatsAppLink(input, id)),
     getWhatsAppLinkState: () => call((api, id) => api.hostGetWhatsAppLinkState(id)),
@@ -304,6 +307,10 @@ export function createWhatsAppConnector(
         onRetry: reload,
         onStartLink: startLink,
         onEndLink: endLink,
+        statusMessages: (input) => port().statusMessages(input),
+        get statusServer() {
+          return options.serverId?.();
+        },
         onDisconnectNumber: (workspaceId) =>
           run(() => port().disconnectWhatsAppNumber({ workspaceId }), "disconnected"),
         onDisconnectAll: () => {

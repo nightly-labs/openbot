@@ -4,6 +4,7 @@ import {
   type MessagingDesktopApi,
   type MessagingPlatform,
   type MessagingRole,
+  type MessagingStatusTexts,
   parseWhatsAppAgentToken,
   parseWhatsAppPhoneNumber,
   type StartWhatsAppLinkInput,
@@ -167,6 +168,7 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
       }, TELEGRAM_LINK_MS);
     return workspaceId;
   };
+  const statuses = new Map<string, MessagingStatusTexts>();
   const api: Omit<MessagingDesktopApi, `host${string}`> = {
     getSlackOverview: slack.overview,
     connectSlackWorkspace: slack.connect,
@@ -322,6 +324,32 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     setWhatsAppOwnNumber: async ({ workspaceId, ownNumber }) => {
       accounts.set(workspaceId, { ...account(workspaceId), ownNumber });
     },
+    statusMessages: async ({ platform, workspaceId, texts }) => {
+      const id = `${platform}:${workspaceId}`;
+      const saved = statuses.get(id) ?? {
+        working: "",
+        queued: "",
+        busy: "",
+        delegated: "",
+        stopped: "",
+        failed: "",
+        noAnswer: "",
+      };
+      const next = { ...saved, ...texts };
+      statuses.set(id, next);
+      return {
+        texts: next,
+        defaults: {
+          working: sourceText("status.messaging.working"),
+          queued: sourceText("status.messaging.queued"),
+          busy: sourceText("status.messaging.busy"),
+          delegated: sourceText("status.messaging.delegated"),
+          stopped: sourceText("status.messaging.stopped"),
+          failed: sourceText("status.messaging.failed"),
+          noAnswer: sourceText("status.messaging.noAnswer"),
+        },
+      };
+    },
     setWhatsAppWorkingMessage: async ({ workspaceId, workingMessage }) => {
       accounts.set(workspaceId, { ...account(workspaceId), workingMessage });
     },
@@ -428,6 +456,7 @@ export function createMockMessaging(orchestrator: () => string): MessagingDeskto
     hostRemoveWhatsAppSender: (input) => api.removeWhatsAppSender(input),
     hostAnswerWhatsAppRequest: (input) => api.answerWhatsAppRequest(input),
     hostSetWhatsAppOwnNumber: (input) => api.setWhatsAppOwnNumber(input),
+    hostStatusMessages: (input) => api.statusMessages(input),
     hostSetWhatsAppWorkingMessage: (input) => api.setWhatsAppWorkingMessage(input),
     hostSetWhatsAppStatusReactions: (input) => api.setWhatsAppStatusReactions(input),
     hostSetWhatsAppSenderReadOnly: (input) => api.setWhatsAppSenderReadOnly(input),

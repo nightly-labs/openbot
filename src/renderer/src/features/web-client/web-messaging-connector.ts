@@ -1,4 +1,6 @@
 import { type ConnectorMessagingPlatform, messagingPage } from "@openbot/contracts/ipc";
+import { DISCORD_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/discord-access-v1";
+import { MESSAGING_STATUS_CAPABILITY } from "@openbot/contracts/team-protocol/messaging-status-v1";
 import {
   decodeWebMessagingInstallGrant,
   decodeWebMessagingInstallMark,
@@ -23,6 +25,7 @@ import {
   messagingConnectorOverview,
   messagingConnectorReconnect,
   messagingConnectorSetEnabled,
+  messagingStatusMessages,
   setDiscordAccess,
   type TeamAdminRequestError,
 } from "@openbot/team-client/team-admin-requests";
@@ -44,7 +47,7 @@ function withStorage(action: (storage: Storage) => void): boolean {
 
 export function webHostMessaging(
   request: (serverId: string) => TeamApiRequest,
-  discordAccessSupported: () => boolean,
+  has: (capability: string) => boolean,
 ): {
   api: HostMessagingApi;
   dispose: () => void;
@@ -56,7 +59,7 @@ export function webHostMessaging(
     runTeamEffect(Effect.suspend(() => call(request(serverId))).pipe(Effect.mapError((error) => error.cause)));
 
   const access = <T>(serverId: string, call: (target: TeamApiRequest) => Effect.Effect<T, TeamAdminRequestError>) =>
-    discordAccessSupported()
+    has(DISCORD_ACCESS_CAPABILITY)
       ? run(serverId, call)
       : Promise.reject(new Error(sourceText("error.team.discordAccessUnsupported")));
 
@@ -136,6 +139,10 @@ export function webHostMessaging(
 
   return {
     api: {
+      hostStatusMessages: (input, serverId) =>
+        has(MESSAGING_STATUS_CAPABILITY)
+          ? run(serverId, (target) => messagingStatusMessages(target, input))
+          : Promise.resolve(null),
       hostOverview: (input, serverId) => run(serverId, (target) => messagingConnectorOverview(target, input)),
       hostConnect: (input, serverId) =>
         withTab(serverId, input.platform, (target) => messagingConnectorConnect(target, input)),

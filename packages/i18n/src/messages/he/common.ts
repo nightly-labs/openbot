@@ -2,6 +2,15 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/common";
 
 export const messages = {
+  "common.statusMessages.title": "הודעות מצב",
+  "common.statusMessages.working": "בעבודה",
+  "common.statusMessages.queued": "בהמתנה",
+  "common.statusMessages.busy": "התור מלא",
+  "common.statusMessages.delegated": "הועבר לחבר צוות",
+  "common.statusMessages.stopped": "נעצר",
+  "common.statusMessages.failed": "נכשל",
+  "common.statusMessages.noAnswer": "אין תשובה כתובה",
+  "common.statusMessages.hint": "כדי להשתמש בהודעת ברירת המחדל, יש להשאיר את השדה ריק.",
   "common.cancel": "ביטול",
   "common.save": "שמירה",
   "common.close": "סגירה",

@@ -29,6 +29,14 @@ export function isFixedSourceText(text: string): boolean {
   return matchingSourceKeys(text).some((key) => templates[key] === text);
 }
 
+export function* fixedErrorTexts(locale: TranslatedLocale) {
+  const messages = sourceTranslation(locale);
+  if (!messages) return;
+  for (const [key, text] of Object.entries(messages)) {
+    if (key.startsWith("error.") && typeof text === "string" && !text.includes("{")) yield text;
+  }
+}
+
 const sourceTranslators = new Map<TranslatedLocale, Translate<SourceMessages>>();
 
 export function sourceTranslateFor(locale: TranslatedLocale): Translate<SourceMessages> {

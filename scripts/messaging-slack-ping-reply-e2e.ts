@@ -4,7 +4,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
-import { Effect } from "effect";
+import { sourceText, sourceTranslateFor } from "@openbot/i18n/source";
+import { Effect, Scope } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
@@ -212,6 +213,7 @@ const record = agents.messaging.store.ensureConnection("slack", WORKSPACE, "Acme
 agents.messaging.store.updateConnection(record.connectionId, { enabled: true });
 await runCauseEffect(credentials.set(record.connectionId, { botToken: "fake-bot-token-for-ping-e2e" }));
 const messaging = new MessagingService({
+  locale: () => "pt",
   threads: agents.messaging,
   agents: {
     listAgents: () => agents.listAgents(),
@@ -264,6 +266,38 @@ try {
   );
   let thread = "";
   let dropped = "";
+
+  await step("Slack translates the status and keeps a matching answer unchanged", async () => {
+    const input = event("app_mention", MENTIONER, undefined, `<@${BOT}> status test`);
+    assert.ok(input);
+    const key = deliver(input);
+    const request = await waitFor("a Slack request", () => delivery(key));
+    const link = agents.messaging.store.linkByKey(record.connectionId, CHANNEL, input.threadKey);
+    assert.ok(link);
+    const turn = { agentId: link.agentId, threadId: link.threadId, turnId: "status-test" };
+    const scope = Effect.runSync(Scope.make());
+    await runCauseEffect(mailbox.markStarting(request.delivery.id));
+    agents.messaging.event({ type: "turn-started", ...turn }, scope);
+    const working = sourceTranslateFor("pt")("status.messaging.working");
+    await waitFor("the Portuguese status", () => calls.find((call) => call.text === working));
+    const answer = sourceText("status.messaging.working");
+    const snapshot = database.readConversation(link.agentId, link.threadId);
+    snapshot.messages.push({
+      id: "status-answer",
+      turnId: turn.turnId,
+      author: "assistant",
+      text: answer,
+      createdAt: new Date().toISOString(),
+      status: "completed",
+    });
+    database.persistStreamingMessage({ snapshot, messageId: "status-answer", eventType: "item.completed" });
+    await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
+    agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
+    await waitFor("the original answer", () =>
+      calls.find((call) => call.method === "postAnswer" && call.text === answer),
+    );
+    return { working, answer };
+  });
 
   await step("a post with a live mention records the person; other posts record nobody", async () => {
     await post(research.id, "Weekly report, no question. Ask `<@UCODE>` or see [<@ULINK>](https://e.x).");
