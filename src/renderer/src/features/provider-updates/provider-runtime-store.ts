@@ -248,9 +248,15 @@ export function createProviderRuntimeStore(
         dismissProviderUpdateToast(provider);
         continue;
       }
-      if (update.runtime.phase === "not-downloaded" || (update.runtime.phase === "ready" && update.availableVersion))
+      const completedInstall = installing.has(provider) && update.runtime.phase === "ready";
+      if (
+        update.runtime.phase === "not-downloaded" ||
+        (update.runtime.phase === "ready" && update.availableVersion && !completedInstall)
+      )
         continue;
-      reportProviderUpdateToast(update, () => retryDownload(provider));
+      reportProviderUpdateToast(completedInstall ? { ...update, availableVersion: null } : update, () =>
+        retryDownload(provider),
+      );
       if (update.runtime.phase === "download-error") failed.add(provider);
       else failed.delete(provider);
       if (update.runtime.phase !== "downloading" && update.runtime.phase !== "finishing") {
@@ -262,7 +268,7 @@ export function createProviderRuntimeStore(
       if (updating.has(provider)) continue;
       const previous = runtimeStatus(provider, current);
       const next = runtimeStatus(provider, snapshot);
-      if (next?.phase !== "ready" || next.availableVersion) continue;
+      if (next?.phase !== "ready" || (next.availableVersion && !installing.has(provider))) continue;
       if (previous?.phase === "ready" && previous.version === next.version) continue;
       failed.delete(provider);
       installing.delete(provider);

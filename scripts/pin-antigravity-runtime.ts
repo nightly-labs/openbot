@@ -34,12 +34,12 @@ const releaseSchema = z.object({
   ),
 });
 
-export type AntigravityRuntimePin = AgentRuntimeLock["antigravity"];
+type AntigravityRuntimePin = AgentRuntimeLock["antigravity"];
 type AntigravityArtifactPin = AntigravityRuntimePin["artifacts"][RuntimeTarget];
 
 export type PinFetch = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
-export interface PinAntigravityOptions {
+interface PinAntigravityOptions {
   version?: string | undefined;
   fetchImpl?: PinFetch;
   runBinary?: boolean;

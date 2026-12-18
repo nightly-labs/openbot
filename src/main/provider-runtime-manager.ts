@@ -491,7 +491,8 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       this.#rejected.clear();
       yield* Effect.forEach(
         this.#stopping ? [] : repairs,
-        (provider) => Effect.ignore(this.#startDownload(provider, target)),
+        (provider) =>
+          Effect.ignore(this.#startDownload(provider, target, false, this.#automaticTargetSpec(provider, target))),
         { discard: true },
       );
       this.#revision += 1;
@@ -777,7 +778,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         if (this.#tasks.has(runtime)) return this.getStatus();
       }
       const spec =
-        isLockManagedProvider(runtime) && this.#statuses[runtime].version === null
+        isLockManagedProvider(runtime) && this.#statuses[runtime].version === null && !this.#systemVersions.has(runtime)
           ? this.#automaticTargetSpec(runtime, this.#target)
           : this.#targetSpec(runtime, this.#target);
       return yield* this.#startDownload(runtime, this.#target, false, spec);
