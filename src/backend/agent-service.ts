@@ -10053,11 +10053,13 @@ const MODEL_SWITCH_TEXT = {
 const MODEL_SWITCH_NOTE_REASON_LIMIT = 400;
 
 function switchNoteReason(failureReason: string): string {
-  const readable =
-    failureReason.length <= MODEL_SWITCH_NOTE_REASON_LIMIT &&
-    !failureReason.includes("\n") &&
-    matchingSourceKeys(failureReason).length > 0;
-  return readable ? failureReason : "";
+  const keys =
+    failureReason.length <= MODEL_SWITCH_NOTE_REASON_LIMIT && !failureReason.includes("\n")
+      ? matchingSourceKeys(failureReason)
+      : [];
+  if (keys.includes("error.provider.opencodeOutputLimitEndpoint"))
+    return sourceText("error.provider.opencodeOutputLimit");
+  return keys.length > 0 ? failureReason : "";
 }
 
 function agentModelChoice(agent: AgentSummary): AgentModelChoice {
