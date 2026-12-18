@@ -601,6 +601,8 @@ export const messages = {
   "error.provider.customAgentRemoveBusy":
     "Bu özel ajanı kaldırmak için önce etkin turun ve kuyruğun bitmesini bekleyin.",
   "error.provider.customAgentNone": "Kayıtlı özel ajan yok.",
+  "error.provider.customAgentsUnavailable":
+    "Bu sunucu özel ajanlarını değiştiremiyor. Sunucudaki OpenBot'u güncelleyin.",
   "error.provider.customAgentMissing": "Bu özel ajan artık kayıtlı değil. Farklı bir model seçin.",
   "error.provider.customAgentSignIn": "Ajanın kendi komutuyla oturum açın, sonra tekrar deneyin.",
   "error.provider.customAgentsReadOnly":

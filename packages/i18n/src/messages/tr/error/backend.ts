@@ -15,6 +15,9 @@ export const messages = {
     "Gönderenin tam imza gizli anahtarını yapıştırın. 16 ile 1024 karakter arasıdır ve boşluk içermez.",
   "error.backend.webhookRouteUnavailable":
     "Herkese açık webhook yolu hazır değil. Ana makine bağlantısını kontrol edin ve tekrar deneyin.",
+  "error.backend.webhookTestUnavailable":
+    "Ana makine şu anda test etkinliğini alamıyor. Oturum açmış olduğundan emin olun, ardından tekrar deneyin.",
+  "error.backend.webhookTestFailed": "Test etkinliği rutine ulaşmadı. Tekrar deneyin.",
   "error.backend.browserViewRemoteOnly": "Canlı tarayıcı görünümü yalnızca uzak ana makine için kullanılabilir.",
   "error.backend.browserViewUnsupported": "Canlı tarayıcı görünümü bu uzak ana makinede desteklenmiyor.",
   "error.backend.browserViewLimit": "Bu ana makinede açık tarayıcı görünümü sayısı sınıra ulaştı.",
@@ -220,6 +223,9 @@ export const messages = {
     "{id} kimliğine sahip bir ajan yok. Kimlikleri openbot.list_agents ile alın ve tekrar deneyin.",
   "error.backend.agentIdNear":
     "{id} kimliğine sahip bir ajan yok. {name} ajanının kimliği {nearId} ve neredeyse aynı. Bu ajanı kastediyorsanız onun kimliğiyle tekrar deneyin.",
+  "error.backend.replyReferenceUnknown":
+    "replyToMessageId {id} hiçbir mesaja karşılık gelmiyor. Yanıtladığınız mesajın Mesaj Kimliğini kullanın veya replyToMessageId alanını eklemeyin.",
+  "error.backend.replyReferenceRequests": "Bu turda bu alıcılardan gelen mesajlar: {ids}.",
   "error.backend.attachBetween": "1 ile {limit} arasında dosya ekleyin.",
   "error.backend.attachmentNotFile": "Bu ek bir dosya değil: {path}",
   "error.backend.generatedImageTooLarge": "Üretilen görsel 100 MB sınırını aşıyor.",
@@ -385,10 +391,32 @@ export const messages = {
     "{provider}, GitHub yanıt vermediği için GitHub araçlarını alamadı. Pazaryeri, Uygulamalar bölümünde GitHub öğesini açın ve isterse yeniden bağlayın. Ardından yeniden denemek için yeni bir sohbet başlatın.",
   "error.backend.computerUseNotStarted":
     "{provider}, Bilgisayar Kullanımı'nı başlatamadı, bu yüzden ajanlar şu anda başka uygulamaları kullanamıyor. Yeniden denemek için yeni bir sohbet başlatın. Yine başarısız olursa OpenBot'u yeniden başlatın ve Ayarlar, Bilgisayar Kullanımı bölümünde kurulumu kontrol edin.",
+  "error.backend.mcpAppReconnect":
+    "ChatGPT'deki {name} yeniden oturum açmanızı istiyor. ChatGPT'de {name} bağlantısını yeniden kurun, ardından ajana tekrar sorun.",
+  "error.backend.mcpAppAutoReview":
+    "Bu ChatGPT uygulaması, ajanın Önce sor veya Tam erişim izni varken çalışmaz. Uygulama, OpenBot'un henüz desteklemediği Codex otomatik onay incelemesini gerektirir. Ajan ayarlarında Erişim için Yalnızca çalışma alanı seçeneğini deneyebilir, ardından ajana tekrar sorabilirsiniz.",
+  "error.backend.mcpServerSignInPage":
+    "{name} MCP sunucusu bir web sayfasında oturum açmanızı istedi. OpenBot bir sunucu için bu sayfayı açmaz, bu nedenle isteği reddetti. Pazaryeri, Uygulamalar bölümünde {name} öğesini açıp oturum açın, ardından ajana tekrar sorun.",
+  "error.backend.mcpServerRequestDeclined":
+    "{name} MCP sunucusu OpenBot'un gösteremediği bir şey istedi, bu nedenle OpenBot isteği reddetti.",
+  "error.backend.mcpRequestDeclined":
+    "Bir MCP sunucusu OpenBot'un gösteremediği bir şey istedi, bu nedenle OpenBot isteği reddetti.",
   "error.backend.mcpOAuthProxyUnavailable":
     "OpenBot bu sunucu için yerel oturum açma bağlantısını başlatamadı. OpenBot'u yeniden başlatın ve tekrar deneyin.",
   "error.backend.mcpOAuthSignInNeeded":
     "Bu MCP sunucusundaki oturum sona erdi. Kullanıcının OpenBot'ta yeniden oturum açması gerekiyor.",
+  "error.backend.mcpOAuthRequestRefused":
+    "MCP sunucusu bu isteği reddetti, ancak sunucu oturumu hâlâ etkin. Hesap bu aracı kullanamıyor olabilir veya oturum açma işlemi gerekli tüm erişimleri vermemiş olabilir. Kullanıcı, ilgili hizmette hesabın planını ve erişimini inceleyebilir ya da OpenBot'ta sunucuda yeniden oturum açıp istediği tüm erişimlere izin verebilir.",
+  "error.backend.mcpOAuthScopeNeeded":
+    "MCP sunucusu bu istek için mevcut oturumun verdiğinden daha fazla erişime ihtiyaç duyuyor. Oturum diğer araçlar için korunur. Kullanıcının OpenBot'ta sunucuda yeniden oturum açması ve istediği erişime izin vermesi gerekir.",
+  "error.backend.mcpApprovalDeclined":
+    "Kullanıcı bu işlemi OpenBot'ta onaylamadı, bu yüzden uygulama işlemi yapmadı. Kullanıcı istemedikçe tekrar denemeyin.",
+  "error.backend.mcpApprovalClosed":
+    "Bu işlem için onay, kullanıcı yanıtlamadan kapandı; bu yüzden uygulama işlemi yapmadı. Tekrar denemeden önce kullanıcıya sorun.",
+  "error.backend.mcpApprovalNobodyAnswers":
+    "Bu uygulama bu işlem için kullanıcının onayını istiyor, ancak bu konuşmada kimse bir onayı yanıtlayamaz; örneğin bir sohbet uygulaması konuşmasında veya OpenBot çağrıyı hangi sohbetin yaptığını belirleyemediğinde. Uygulama işlemi yapmadı. Kullanıcıdan bunu bir OpenBot sohbetinde ya da doğrudan uygulamanın kendisinde yapmasını isteyin.",
+  "error.backend.mcpApprovalUnavailable":
+    "Bu uygulama bu işlem için kullanıcının onayını istiyor, ancak bu ajan henüz onayı gösteremiyor. Hiçbir değişiklik yapılmadı. Kullanıcı bu işlemi uygulamanın kendisinde, örneğin web sayfasında yapabilir.",
   "error.backend.mcpServerUnreachable": "OpenBot sunucuya ulaşamadı. URL'yi ve ağınızı kontrol edin.",
   "error.backend.mcpServerCertificateUntrusted":
     "OpenBot bu sunucunun güvenlik sertifikasına güvenmiyor. OpenBot'u çalıştıran bilgisayarın bu sertifikaya güvendiğinden emin olun. Sertifikaya OpenBot başladıktan sonra güvendiyseniz, o bilgisayarda OpenBot'tan çıkın ve yeniden açın.",
@@ -469,7 +497,10 @@ export const messages = {
   "error.backend.steerQueuedOnly": "Yalnızca sıradaki mesajlar yönlendirilebilir.",
   "error.backend.promptInactive": "Bu istem artık geçerli değil.",
   "error.backend.promptAnswerMismatch": "İstem yanıtlarından biri etkin hiçbir soruyla örtüşmüyor.",
+  "error.backend.uiBlockAnswerInvalid": "Bu yanıt ajanın bloğuna uymuyor.",
+  "error.backend.uiBlockActionNotAllowed": "Bu eylemi yalnızca sunucu sahibi veya bir yönetici seçebilir.",
   "error.backend.approvalInactive": "Bu onay artık geçerli değil.",
+  "error.backend.approvalOwnerOnly": "Bu eylemi yalnızca sunucu sahibi onaylayabilir.",
   "error.backend.feedbackNeedsPhone":
     "Bu raporu yalnızca OpenBot telefon uygulaması gönderebilir, çünkü telefonun sürümünü ve destek günlüğünü ekler. Bu sohbeti telefonda açın. Bu mesajı orada görürseniz telefon uygulamasını güncelleyin.",
   "error.backend.takeoverInactive": "Bu tarayıcı devralma işlemi artık etkin değil.",
@@ -479,6 +510,7 @@ export const messages = {
   "error.backend.apiKeySaving": "API anahtarı zaten kaydediliyor.",
   "error.backend.apiKeyAnswerUnreadable":
     "OpenBot API anahtarını okuyamadı. En fazla 8.000 karakterlik bir anahtar girin ve onu kimin kullanabileceğini seçin.",
+  "error.backend.vaultItemSaving": "Kasa öğesi zaten kaydediliyor.",
   "error.backend.authRequestInactive": "Bu güvenli kimlik doğrulama isteği artık geçerli değil.",
   "error.backend.secureAuthUnavailable": "Güvenli kimlik doğrulama kullanılamıyor.",
   "error.backend.browserUrlRequired": "Bir tarayıcı URL'si gerekli.",
@@ -541,6 +573,14 @@ export const messages = {
   "error.backend.browserViewProtected": "Kimlik doğrulama sürerken tarayıcı görünümü korumada.",
   "error.backend.browserPreviewPageChanged": "Tarayıcı sayfası önizleme sırasında değişti. Tekrar deneyin.",
   "error.backend.browserInputProtected": "Kimlik doğrulama sürerken tarayıcı girdisi korumada.",
+  "error.backend.browserClickMoved":
+    "Hiçbir şeye tıklanmadı. İşaretçi yaklaştığında sayfa hedefi kaydırdı ve tıklama {element} öğesine gitti. Yeni bir anlık görüntü alın.",
+  "error.backend.browserTypingFocusMoved":
+    "Sayfa, yazma başlamadan önce odağı hedeften uzaklaştırdı. Hiçbir şey yazılmadı. Yeni bir anlık görüntü alın.",
+  "error.backend.browserTypingFocusMovedWhileTyping":
+    "Sayfa, metnin tamamı yazılmadan önce odağı başka yere taşıdı. Alanda yalnızca metnin ilk kısmı bulunuyor. Yeni bir anlık görüntü alın ve tekrar yazmadan önce alanı kontrol edin.",
+  "error.backend.browserTypingSubmitSkipped":
+    "Metin alanda, ancak sayfa odağı başka yere taşıdığı için Enter gönderilmedi. Metni tekrar yazmayın. Yeni bir anlık görüntü alın.",
   "error.backend.mcpServerHttpCredentials":
     "Sunucu {status} yanıtı verdi. API anahtarını veya diğer kimlik bilgilerini kontrol edin.",
   "error.backend.mcpServerHttpUrl":

@@ -28,5 +28,13 @@ export const messages = {
     "Bu numaranın WhatsApp hesabı yok. Numarayı ülke koduyla yazın, örneğin +44 7700 900123.",
   "error.messaging.whatsappSenderNotFound": "Bu kişi veya grup artık listede değil.",
   "error.messaging.whatsappRequestEnded": "Bu istek sona erdi. Yeni bir kod için kişiden tekrar yazmasını isteyin.",
+  "error.messaging.whatsappAgentUnsupported": "Bu bilgisayar bir WhatsApp ajanı bağlayamıyor.",
+  "error.messaging.whatsappAgentAgentMissing": "Bu ajan artık mevcut değil. Başka bir ajan seçin.",
+  "error.messaging.whatsappAgentTokenRefused":
+    "WhatsApp bu API anahtarını kabul etmedi. Anahtarı WhatsApp → Ayarlar → Ajanlar bölümünden tekrar kopyalayın veya yeni bir anahtar oluşturun.",
+  "error.messaging.whatsappAgentUnreachable":
+    "OpenBot şu anda WhatsApp'a ulaşamıyor. İnternet bağlantısını kontrol edin ve tekrar deneyin.",
+  "error.messaging.whatsappAgentLimit":
+    "WhatsApp en fazla 5 ajana izin verir. Buradan birinin bağlantısını kesin, ardından yeni anahtarı bağlayın.",
   "error.messaging.memoryLimit": "Bağlı bir çalışma alanı en fazla {limit} belleğe sahip olabilir. Önce birini silin.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/mcp";
 
 export const messages = {
+  "error.mcp.managementFailed":
+    "OpenBot, MCP erişimini güncelleyemedi. Bağlantı adını, izinleri ve sınırları kontrol edip tekrar deneyin.",
+  "error.mcp.linkUnavailable": "Bu sunucu diğer sunucularla bağlanamaz. Önce sunucuyu hesabınızda yayımlayın.",
   "error.mcp.redirectByName": "Bu adrese ada göre ulaşılamıyor.",
   "error.mcp.redirectNotSignIn": "Bu adres bir giriş işleminin parçası değil.",
   "error.mcp.redirectRefused": "Oturum açma reddedildi. OpenBot'a dönüp tekrar deneyin.",
