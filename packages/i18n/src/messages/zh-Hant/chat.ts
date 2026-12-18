@@ -17,7 +17,7 @@ export const messages = {
   "chat.meet.interruptedRequest": "被中斷的請求 — {text}",
   "chat.meet.thread": "會議討論串",
   "chat.meet.tab": "Meet · {time}",
-  "chat.meet.quote": "引用 {name} 在 Meet 中說的話",
+  "chat.meet.quote": "引用 Meet 中 {name} 的內容",
   "chat.meet.transcript": "Google Meet 轉錄",
   "chat.meet.unknownSpeaker": "未知發言人",
   "chat.meet.openbot": "OpenBot",
