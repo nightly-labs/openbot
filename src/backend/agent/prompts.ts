@@ -527,9 +527,10 @@ export function closedQuestionsNote(titles: readonly string[]): string {
 export function detachedPromptResult(
   responseKind: "dynamic-tool" | "mcp-elicitation" | "user-input" | "ui-block",
   note = DETACHED_PROMPT_NOTE,
+  blockNote?: string,
 ): DynamicToolResult | { answers: Record<string, never>; note: string } {
   if (responseKind === "user-input") return { answers: {}, note };
-  const value = { status: "waiting", next: note };
+  const value = { status: "waiting", next: note, ...(blockNote ? { note: blockNote } : {}) };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
 
@@ -599,19 +600,27 @@ export function userMessagePromptResult(
   responseKind: "dynamic-tool" | "user-input" | "ui-block",
   blockId: string | undefined,
   userInputNote = false,
+  blockNote?: string,
 ): DynamicToolResult | { answers: Record<string, never>; note?: string } {
   if (responseKind === "user-input") return userInputNote ? { answers: {}, note: USER_MESSAGE_NOTE } : { answers: {} };
   const value = {
     status: "skipped",
     ...(blockId ? { blockId } : {}),
     next: USER_MESSAGE_NOTE,
+    ...(blockNote ? { note: blockNote } : {}),
   };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
 
 export type UiBlockPromptOutcome =
-  | { status: "answered"; blockId: string; response: UiBlockResponse; preview?: string | undefined }
-  | { status: "skipped" | "expired"; blockId: string };
+  | {
+      status: "answered";
+      blockId: string;
+      response: UiBlockResponse;
+      preview?: string | undefined;
+      note?: string | undefined;
+    }
+  | { status: "skipped" | "expired"; blockId: string; note?: string | undefined };
 
 export function uiBlockPromptResult(outcome: UiBlockPromptOutcome): DynamicToolResult {
   const value =
@@ -636,7 +645,8 @@ export function uiBlockPromptResult(outcome: UiBlockPromptOutcome): DynamicToolR
             next: "The block closed before the user answered. Ask again only if you still need the answer.",
           }
         : { status: outcome.status, blockId: outcome.blockId };
-  return { success: outcome.status !== "expired", contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
+  const noted = outcome.note ? { ...value, note: outcome.note } : value;
+  return { success: outcome.status !== "expired", contentItems: [{ type: "inputText", text: JSON.stringify(noted) }] };
 }
 
 export const API_KEY_FIELD_ID = "key";
