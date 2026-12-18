@@ -1459,7 +1459,7 @@ export class FollowUps implements RoutineDueSource {
         inputs.push({
           signal: first,
           text: this.options.redact(source.text).slice(0, 4000),
-          truncated: primary && source.truncated,
+          truncated: primary && source.truncated === true,
         });
       }
     } else {
