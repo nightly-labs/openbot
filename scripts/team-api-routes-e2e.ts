@@ -22441,7 +22441,7 @@ try {
     });
     check(
       "spreadsheet cells: a member who can chat edits a workspace cell with the workspace limit, and the formula result follows",
-      memberEdit.status === 200 &&
+      memberEdit.status === 204 &&
         isDeepStrictEqual(callsOf("resolveWorkspaceFile").at(-1), ["agent-ada", "workspace-budget.xlsx"]) &&
         /<v>400<\/v>/u.test(workbookCell(workspaceWorkbookPath, "B2")) &&
         /<f>SUM\(B1:B2\)<\/f><v>1400<\/v>/u.test(workbookCell(workspaceWorkbookPath, "B3")),
@@ -22481,7 +22481,7 @@ try {
     check(
       "spreadsheet cells: only an admin edits a Library workbook",
       errorIs(memberShared, 403, sourceText("error.team.adminRequired")) &&
-        ownerShared.status === 200 &&
+        ownerShared.status === 204 &&
         /<v>2000<\/v>/u.test(workbookCell(sharedPathOnDisk, "B1")) &&
         /<v>2250<\/v>/u.test(workbookCell(sharedPathOnDisk, "B3")),
       [summary(memberShared), summary(ownerShared), workbookCell(sharedPathOnDisk, "B1")],

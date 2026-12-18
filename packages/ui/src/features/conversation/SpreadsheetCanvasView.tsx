@@ -44,7 +44,7 @@ interface SpreadsheetCanvasEditing {
 
 export interface SpreadsheetCanvasViewProps {
   bytes: Uint8Array;
-  fileKey?: string;
+  fileKey?: string | undefined;
   openCanvas: OpenSpreadsheetCanvas;
   editing?: SpreadsheetCanvasEditing | undefined;
   onOpenLink?: ((url: string) => void) | undefined;
@@ -331,6 +331,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
   let renderGeneration = 0;
   let formulaReadGeneration = 0;
   let editGeneration = 0;
+  let activeSave: Promise<boolean> | null = null;
   let renderRaf = 0;
   let dragging = false;
   let cancelled = false;
@@ -455,6 +456,8 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
           false,
           untrack(() => props.openCanvas),
         );
+      } else {
+        untrack(() => props.onFallback)?.();
       }
     }
   };
@@ -680,14 +683,15 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     }
   };
 
-  const finishEdit = async (refocus: boolean, move?: { rowDelta: number; colDelta: number }) => {
+  const finishEdit = async (refocus: boolean, move?: { rowDelta: number; colDelta: number }): Promise<boolean> => {
+    if (activeSave) return activeSave;
     const current = draft();
     const editing = props.editing;
-    if (!current || !editing) return;
+    if (!current || !editing) return true;
     const saving = current.busy && (current.original !== null || current.replaced);
     if (saving || (current.busy && !cancelled)) {
       cancelled = false;
-      return;
+      return !saving;
     }
     const nextAddr: CellAddr = move
       ? {
@@ -706,24 +710,39 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
         ensureCellVisible(nextAddr);
       }
       if (refocus) scroller?.focus({ preventScroll: true });
-      return;
+      return true;
     }
     const generation = editGeneration;
+    const workbookGeneration = openGeneration;
     setDraft({ ...current, busy: true });
-    try {
-      await editing.save({ sheet: current.sheet, row: current.row, column: current.column }, current.value);
-      if (generation !== editGeneration) return;
-      setDraft(null);
-      flush();
-      if (move) {
-        setSelection(selectionAt(nextAddr));
-        ensureCellVisible(nextAddr);
+    const savePromise = (async (): Promise<boolean> => {
+      try {
+        await editing.save({ sheet: current.sheet, row: current.row, column: current.column }, current.value);
+        if (workbookGeneration === openGeneration) setFormulaPreview(null);
+        if (generation !== editGeneration) return true;
+        setDraft(null);
+        flush();
+        if (move) {
+          setSelection(selectionAt(nextAddr));
+          ensureCellVisible(nextAddr);
+        }
+        if (refocus) scroller?.focus({ preventScroll: true });
+        return true;
+      } catch (error) {
+        if (workbookGeneration === openGeneration) {
+          setEditError(errorMessage(error, t("preview.spreadsheet.saveCellFailed")));
+        }
+        if (generation === editGeneration) {
+          setDraft({ ...current, busy: false });
+        }
+        return false;
       }
-      if (refocus) scroller?.focus({ preventScroll: true });
-    } catch (error) {
-      if (generation !== editGeneration) return;
-      setDraft({ ...current, busy: false });
-      setEditError(errorMessage(error, t("preview.spreadsheet.saveCellFailed")));
+    })();
+    activeSave = savePromise;
+    try {
+      return await savePromise;
+    } finally {
+      if (activeSave === savePromise) activeSave = null;
     }
   };
 
@@ -891,9 +910,17 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
       const focus = selection().focus;
       const sheet = currentSheetName();
       if (sheet) {
-        void props.editing.save({ sheet, row: focus.row, column: focus.col }, "").catch((error: unknown) => {
-          setEditError(errorMessage(error, t("preview.spreadsheet.saveCellFailed")));
-        });
+        const workbookGeneration = openGeneration;
+        void props.editing
+          .save({ sheet, row: focus.row, column: focus.col }, "")
+          .then(() => {
+            if (workbookGeneration === openGeneration) setFormulaPreview(null);
+          })
+          .catch((error: unknown) => {
+            if (workbookGeneration === openGeneration) {
+              setEditError(errorMessage(error, t("preview.spreadsheet.saveCellFailed")));
+            }
+          });
       }
     }
   };
@@ -913,13 +940,14 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
     }
   };
 
-  const selectSheet = (index: number) => {
+  const selectSheet = async (index: number) => {
     if (index === activeSheet()) return;
-    if (draft()) {
-      void finishEdit(false);
-      editGeneration++;
-      setDraft(null);
+    if (activeSave || draft()) {
+      const saved = await finishEdit(false);
+      if (!saved) return;
     }
+    editGeneration++;
+    setDraft(null);
     setActiveSheet(index);
     setSelection(selectionAt({ row: 0, col: 0 }));
     setEditError(null);
@@ -1126,7 +1154,7 @@ export function SpreadsheetCanvasView(props: SpreadsheetCanvasViewProps) {
                 class="spreadsheet-canvas-tab"
                 aria-pressed={activeSheet() === index() ? "true" : "false"}
                 data-cuelume-tap="select"
-                onClick={() => selectSheet(index())}
+                onClick={() => void selectSheet(index())}
               >
                 {name}
               </Button>

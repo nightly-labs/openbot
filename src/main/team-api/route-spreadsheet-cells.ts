@@ -80,5 +80,5 @@ export async function routeSpreadsheetCells(
   const edit = parsed(parseEditSpreadsheetCell, body);
   const path = await spreadsheetPath(context, dependencies, edit, true);
   await editSpreadsheetCell(path, edit.sheet, edit.row, edit.column, edit.input).catch(rethrowRefusal);
-  return empty(200);
+  return empty(204);
 }
