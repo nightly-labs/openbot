@@ -102,6 +102,7 @@ interface ProviderModelPickerProps {
   onManageProviders?: ((trigger: HTMLElement) => void) | undefined;
   accountChoice?: boolean;
   providerAccountId?: string | null | undefined;
+  poolAccountId?: string | undefined;
   accountUsage?: AccountUsage | null | undefined;
   workspaceOnly?: boolean | undefined;
   foreignProvider?: ForeignProviderId | undefined;
@@ -189,7 +190,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     const summary = t("provider.account.poolCount", { accounts: accountsText });
     const agentAccount =
       pool.strategy === "spread" && rail === props.provider
-        ? members.find((account) => account.id === props.providerAccountId)?.id
+        ? members.find((account) => account.id === props.poolAccountId)?.id
         : undefined;
     const shown = agentAccount ?? poolAccountInUse(pool);
     return {

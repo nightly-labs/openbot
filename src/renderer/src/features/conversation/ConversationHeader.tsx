@@ -151,6 +151,9 @@ export function ConversationHeader() {
         disabledReason: t("conversation.header.modelsUnavailable"),
         accountChoice: true,
         providerAccountId: props.agent ? agentNextProviderAccountId(props.agent) : undefined,
+        poolAccountId: props.agent
+          ? (agentNextProviderAccountId(props.agent) ?? DEFAULT_PROVIDER_ACCOUNT_ID)
+          : undefined,
         workspaceOnly: props.agent ? workspaceAccessEnforced(props.agent) : false,
         accountUsage: props.accountUsage,
         onChange: (model, provider, accountId, effort) =>

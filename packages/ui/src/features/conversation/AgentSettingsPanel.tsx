@@ -36,6 +36,7 @@ import {
   DEFAULT_AGENT_ACCESS,
   DEFAULT_AGENT_DEFAULTS,
   DEFAULT_BUSY_MESSAGE_MODE,
+  DEFAULT_PROVIDER_ACCOUNT_ID,
   type ProviderRuntimeStatus,
   type ServerNotificationLevel,
   type UpdateAgentAdminSettingsInput,
@@ -1409,6 +1410,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                   disabledReason={t("agentSettings.runtime.modelUnavailable")}
                   accountChoice
                   providerAccountId={agentNextProviderAccountId(props.agent)}
+                  poolAccountId={agentNextProviderAccountId(props.agent) ?? DEFAULT_PROVIDER_ACCOUNT_ID}
                   workspaceOnly={workspaceAccessEnforced(props.agent)}
                   onChange={(nextModel, provider, accountId, effort) =>
                     void selectModel(nextModel, provider, accountId, effort)
