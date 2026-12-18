@@ -549,6 +549,20 @@ OpenBot unloads a session that has no turn, keeps its identity, and resumes it a
   default) with no activity. That unload ends the thread's unified exec processes and its MCP servers.
   An agent delete sends `thread/archive` after the unsubscribe: Codex ends the thread before it answers,
   so Windows can remove the workspace (#6266).
+- Codex keeps the commands of a turn after `turn/interrupt`. So the Stop of a chat turn (`AgentService.interrupt`:
+  the Stop button, and a stop from a routine, channel or chat app) and "Stop all agents" also end the commands
+  that the stopped turn started, and those of the subagent turns that this Stop interrupted
+  (`CodexAppServerClient.stopTurnCommands`). When only subagents still work after the turn, the Stop ends the
+  commands of each subagent turn that it interrupts. A subagent turn that an earlier stop interrupted keeps its
+  commands. When a command returns control to Codex, only the command wait logic can stop it.
+  This keeps independent background commands running, even in the same turn.
+  For the other commands, OpenBot matches the thread's background terminals to the turn's
+  `commandExecution` items by item ID or process ID, sends `thread/backgroundTerminals/terminate` for each, and
+  lists them again. A command that the turn starts after the Stop ends too. Commands of earlier turns, such as
+  a server, keep running. The step runs in the background for up to 5 s and only logs a failure. A stop by another
+  agent (`interrupt_agent`) ends the commands of the turn that it stopped, on that turn's own thread, and only after
+  the stop is allowed (#33406). A task Stop and the welcome skip do not use it; closing a task is a separate path
+  (#25650) (#32760).
 - The Codex app server keeps the tool list of each MCP server in memory for 30 minutes. With a valid
   list, a resumed thread does not wait for its MCP servers to start; without one, the first turn waits
   up to `mcp_optional_startup_grace_ms` (10 s) for each slow server. So `ProviderRuntime` stops an
