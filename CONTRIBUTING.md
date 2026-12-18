@@ -134,8 +134,8 @@ responses share a size budget and are dropped from the oldest end.
 
 ### The reviewer
 
-Every review runs on `claude-opus-5-5` at `high` reasoning effort, on Claude Code with the Claude
-login on the runner mac. This is set in
+Every review runs on `gemini-4-neon` at `high` reasoning effort, on Antigravity CLI (`agy`) with the
+Google login on the runner Mac. This is set in
 [`.github/workflows/norbiai-review.yml`](.github/workflows/norbiai-review.yml). A pull request, a
 review request or the changed files cannot choose another model or effort. A slow review on a very
 large diff can reach the job's time limit: split the pull request.
@@ -146,9 +146,9 @@ The first review, a review after a rebase or a merge of the base branch, and a r
 a `/norbiai full review` comment read the whole pull request. Use that comment when a change since
 the last review needs the whole pull request read again.
 
-Claude Code can only read: it gets the Read, Grep and Glob tools and the `git diff`, `git show`,
-`git log` and `git ls-files` commands. It does not load the pull request's own settings, hooks,
-`CLAUDE.md` or MCP servers.
+Antigravity CLI runs from an empty workspace folder in a read-only terminal sandbox. It denies file
+writes, URL access and MCP tools, mounts the checkout read-only, and does not load the pull
+request's own rules, skills, hooks, plugins or MCP servers.
 
 ## Security-sensitive changes
 
