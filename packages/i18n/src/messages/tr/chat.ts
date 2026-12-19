@@ -114,6 +114,7 @@ export const messages = {
   "chat.awaiting.count": "{done}/{total}",
   "chat.awaiting.summary": "{total} yanıtın {done} tanesi geldi",
   "chat.awaiting.ended": "İstekler sona erdi",
+  "chat.awaiting.allIn": "Tüm yanıtlar alındı",
   "chat.awaiting.endedCount": "{done} yanıtlandı · {failed} başarısız",
   "chat.awaiting.endedSummary": "{done} yanıtlandı, {failed} başarısız",
   "chat.awaiting.state.asked": "Soru iletildi",
