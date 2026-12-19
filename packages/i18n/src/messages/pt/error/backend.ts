@@ -588,8 +588,9 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "O servidor respondeu {status}. Verifique a URL. O link pode estar errado, expirado ou excluído.",
   "error.backend.mcpServerTemporaryFailure": "{host} está com um problema agora. Tente novamente em alguns minutos.",
-  "error.backend.mcpServerBlocksNetwork":
-    "{host} bloqueia conexões da rede do computador que executa o OpenBot. Entrar novamente não resolve. Tente novamente mais tarde ou use outra rede.",
+  "error.backend.mcpServerSecurityCheck":
+    "{host} exige uma verificação de segurança que o OpenBot não consegue concluir.",
+  "error.backend.mcpServerRequestRefused": "{host} recusou esta solicitação.",
   "error.backend.mcpServerBearerKey":
     "Este servidor usa uma chave de API, não um login. Em Cabeçalhos, defina a chave como Authorization e o valor como Bearer, um espaço e sua chave de API.",
   "error.backend.mcpSignInAppUrl": "O app de login precisa de uma URL de servidor válida.",
