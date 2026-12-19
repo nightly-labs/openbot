@@ -138,6 +138,8 @@ const ROOT = resolve(HOSTING, "../..");
 const DAY_MS = 24 * 60 * 60_000;
 const ARCHIVE_KEPT_MS = 14 * DAY_MS;
 const POOL_UNPAID_ARCHIVE_AFTER_MS = 3 * DAY_MS;
+const CHANGED_DURING_ARCHIVE = "changed";
+const ENDED_SERVER_DATA_KEPT_MS = 14 * DAY_MS;
 const OPEN_STATUSES_SQL = "('active', 'trialing', 'past_due', 'unpaid', 'paused')";
 const ENDED_SUBSCRIPTION_STATUSES = new Set(["canceled", "incomplete_expired"]);
 const SUBSCRIPTION_PATTERN = /^sub_[A-Za-z0-9]{1,250}$/u;
@@ -1304,7 +1306,7 @@ exit "$started"`,
     return body.cancellation_details?.reason === "payment_failed" ? "payment_failed" : "cancelled";
   }
 
-  async #archive(row: ArchiveRow, compress: boolean) {
+  async #storeArchive(row: ArchiveRow, compress: boolean) {
     if (!row.subscription) {
       logger.warn(`Server ${row.server_id} has no Stripe subscription. It is not archived. Examine it by hand.`);
       return;
@@ -1325,22 +1327,30 @@ exit "$started"`,
     logger.info(`Archive server ${row.server_id} from ${machine.host} in B2, then reinstall the VPS.`);
     if (!this.#apply) return;
     const eraseKeys = await this.#eraseKeys(machine);
-    const host = literal(row.operator_host, HOST_ID_PATTERN);
-    const server = literal(row.server_id, SERVER_ID_PATTERN);
     const started = Date.now();
     const archive = await this.#uploadArchive(
       machine,
       row.server_id,
-      host,
+      literal(row.operator_host, HOST_ID_PATTERN),
       `desired_state = 'stopped' AND plan_ended_at = ${literal(row.plan_ended_at)}`,
       "plan_ended_at",
       compress,
     );
-    if (!archive) {
+    if (!archive) return CHANGED_DURING_ARCHIVE;
+    return { machine, eraseKeys, end, archive, started };
+  }
+
+  async #archive(row: ArchiveRow, compress: boolean) {
+    const stored = await this.#storeArchive(row, compress).catch((error: unknown) => this.#archiveFailed(row, error));
+    if (stored === CHANGED_DURING_ARCHIVE) {
       await this.#startRenewed(row);
       return;
     }
+    if (!stored) return;
+    const { machine, eraseKeys, end, archive, started } = stored;
     const { objectKey, versionId, bytes: archivedBytes } = archive;
+    const host = literal(row.operator_host, HOST_ID_PATTERN);
+    const server = literal(row.server_id, SERVER_ID_PATTERN);
     this.#write(`UPDATE operator_hosts SET prepare_requested_at = NULL WHERE host_id = ${host}`);
     const released = this.#write(
       `UPDATE hosted_servers SET operator_host = NULL, updated_at = ${literal(Date.now())}
@@ -1383,6 +1393,22 @@ exit "$started"`,
          AND desired_state = 'running'`,
     );
     if (renewed) await this.#runService(renewed, "running");
+  }
+
+  async #archiveFailed(row: ArchiveRow, error: unknown): Promise<never> {
+    const deletedAfter = new Date(row.plan_ended_at + ENDED_SERVER_DATA_KEPT_MS).toISOString().slice(0, 16);
+    await this.#alert(
+      [
+        `🛠️ **Archive failed** · ${row.plan} server · ${row.server_id.slice(0, 8)}`,
+        `machine ${row.operator_host}`,
+        `data erased after ${deletedAfter}Z with no archive`,
+        "see the sync log",
+      ].join(" · "),
+    );
+    throw new Error(
+      `${errorText(error)} Without an archive, the Worker deletes server ${row.server_id} after ${deletedAfter}Z and the next sync erases ${row.operator_host}.`,
+      { cause: error },
+    );
   }
 
   async #moveToPlan(planned: PlanMoveRow) {
