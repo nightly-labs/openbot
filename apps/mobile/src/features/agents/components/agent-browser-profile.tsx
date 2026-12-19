@@ -117,7 +117,7 @@ export function AgentBrowserProfileScreen() {
 
   const choices: AgentBrowserProfile[] = [
     { kind: "shared" },
-    ...(current.kind === "agent" ? [current] : []),
+    { kind: "agent" },
     ...profiles.map((profile): AgentBrowserProfile => ({ kind: "profile", profileId: profile.id })),
     ...(current.kind === "profile" && !profiles.some((profile) => profile.id === current.profileId) ? [current] : []),
   ];

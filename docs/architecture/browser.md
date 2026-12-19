@@ -699,8 +699,8 @@ hues. Create gives the color that the fewest profiles use (`nextBrowserProfileHu
 Browser profiles changes it. The browser view shows a profile label with its color on the toolbar, a line in
 that color under the tab, and the name in the tab tooltip of a tab outside the shared profile
 (`agent:admin:list-browser-tab-profiles`). The select marks Shared with a gray dot, a color that no
-named profile has. "Only this agent" has no color, and the select offers it only to an agent that
-already uses it, so the agent keeps its sign-ins. An owner or admin of a joined server uses the same
+named profile has. "Only this agent" has no color. The select offers it to every agent, as
+`set_browser_profile` does, and its partition keeps the agent's sign-ins when the agent comes back to it. An owner or admin of a joined server uses the same
 operations through `browser-profiles-v1` (`route-browser-profiles.ts`); each member reads the labels of
 the tabs that they can see, and a private tab is hidden from a member. A host without the capability
 answers `agentSettingsUnsupported`, and the client shows no select, section or label for it. A host

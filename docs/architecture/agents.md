@@ -1227,12 +1227,12 @@ used, because AltGr sends it and types characters on many keyboard layouts.
 Agent settings > Advanced selects the browser profile of an agent: Shared or a named profile
 that other agents can also use. For a joined server, an owner or admin sees the select when the host
 serves `browser-profiles-v1`; the agent summary does not carry the profile, so the panel reads it
-from the host. "Only this agent" shows only for an agent that already uses it. A change closes the agent's open tabs. "Manage" opens
+from the host. "Only this agent" shows for every agent. A change closes the agent's open tabs. "Manage" opens
 the Browser profiles section of the settings of the agent's server (`ServerBrowserProfilesPanel`), which adds,
 renames, changes the color of, clears and deletes the named profiles. It lists Shared first, with
 its agent count and no actions. A joined server without the capability has no section. The select, the browser toolbar and the tabs show the color of a named profile. A delete moves
-the profile's agents to Shared. The agent has no tool to change its profile, and tool results do not
-name it. The phone shows the choice in Agent info > Advanced > Browser profile, with "New profile",
+the profile's agents to Shared. The agent changes a profile with `set_browser_profile` ("shared", "own" or
+"named") after the owner approves a card, so the select offers the same choices. The phone shows the choice in Agent info > Advanced > Browser profile, with "New profile",
 which adds a profile and gives it to the agent, and "Manage profiles". The desktop, the web client and
 the phone read the profiles again on `browser-profiles-changed` (`browser-profiles-events-v1`). See [Browser sessions](browser.md#browser-sessions) for the storage and the partitions.
 
