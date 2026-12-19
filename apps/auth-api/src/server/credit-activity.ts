@@ -198,8 +198,9 @@ export const creditActivity = Effect.fn("CreditActivity.read")(function* (
   database: D1Database,
   billing: D1Database,
   userId: string,
+  hosts: D1Database = database,
 ): Effect.fn.Return<CreditActivity, BillingError | BillingOperationError> {
-  const wallets = yield* billingCall(() => database.prepare(SERVER_WALLETS_SQL).bind(userId).all<WalletRow>());
+  const wallets = yield* billingCall(() => hosts.prepare(SERVER_WALLETS_SQL).bind(userId).all<WalletRow>());
   const serverIds = wallets.results.map((wallet) => wallet.id);
   const allServerIds = wallets.results.flatMap((wallet) => (wallet.sees_all === 1 ? [wallet.id] : []));
   const firstMonth = googleAppsActivityStart(new Date());

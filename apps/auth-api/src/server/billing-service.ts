@@ -488,7 +488,7 @@ export class BillingService {
     });
     this.credits = new CreditService({
       database,
-      hosts: options.hosts ?? database,
+      hosts: options.hostTruth ?? options.hosts ?? database,
       billing: options.billing,
       billingReads: options.billingReads ?? null,
       walletCopy: options.walletCopy ?? null,

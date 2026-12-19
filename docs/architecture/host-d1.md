@@ -363,6 +363,12 @@ day and table). When the rows are not the same and `host_d1_changes` has a chang
 tables, it tries again in the next run, up to 5 times, then counts `unsettled`. It keeps the last
 100 differences, with the SQL and the parameters, in `host_d1_compare_differences`.
 
+The cron reads the queue in order of `created_at` and `rowid`. Each sample gets at most one
+attempt in a run, even when several batches have the same timestamp. If the first attempt at
+a read fails with a network error, the sample stays in the queue for the next run. A second
+network error, an overload or a SQL error counts as `failed`. This retry applies only to
+read-only comparisons. It cannot repeat a write or change a recorded result.
+
 The Durable Objects and the cron get the D1 binding directly, so their reads are not compared. In
 modes `off` and `shadow`, `hostD1Main` gives `bindings.DB` back with no change.
 
@@ -450,12 +456,21 @@ Worker) writes `.openbot-build/host-d1-check/report.json`. It runs only read-onl
 - On the main D1: the `host_d1_capture` row (by its key), and `max` and `min` of `change_id` in
   `host_d1_changes` (from the primary key). It reads no host table.
 - On `HOST_DB`: `host_d1_state`, the size of `host_d1_compare_pending`, `host_d1_backfill`, the
-  `host_d1_compare_counts` of the last 7 days, and the last 20 rows of `host_d1_compare_differences`
+  `host_d1_compare_counts` of the last 7 complete UTC days and today, and the last 20 rows of `host_d1_compare_differences`
   without the parameters, so the report has no user values.
 
 The report shows `truth`, `capture`, `settled` (all 23 tables backfilled in the current epoch, and
 `synced_at` less than 5 minutes old) and `same` (`null` with no compare, `false` when a compare found
 a difference or failed). With `same: false`, the exit code is 1.
+
+`compare.daily` includes dates with no samples. Each count is for one table in a comparison.
+While `truth` is `main`, the command also exits with code 1 unless `comparisonReady` is true.
+The copy must be settled. The backfill must have finished before the first date. Each date,
+including today, must have a match. A difference, a failure, an unresolved comparison or a
+sample that awaits a retry prevents a pass. The last successful sync must be later than the
+last copy failure. Capture must be on in the same epoch. Both databases
+must be open, with no bypass, hold or reverse copy. This check reads data only. It does not
+change the write mode or give approval for a switch.
 
 The Apps D1 check also compares the row counts and sums of each table on both databases. The host
 check does not, because that reads all rows of the host tables on the main D1 primary.
@@ -1264,6 +1279,13 @@ owner welcome hold) and of `#displayServerOwner` (the owner welcome grant of the
 on the `HOST_DB` primary: `#displayServerOwner` uses the replica read of `TOKEN_OWNER_READS` only
 when `hosts` is the main D1. The owner reads of `#withAccounts` and `#withAccount` give only the
 account of an analytics event.
+
+When the host database controls writes, `CreditService` checks the current owner for transfers
+and active membership for checkouts on the `HOST_DB` primary. Wallet lists and credit activity
+use the same primary for membership and role checks. Both wallet read modes bypass the server
+wallet cache. A failed membership check cannot use a copy from the main database. Currency and
+account names stay on the main database. Balances and ledger entries stay on the billing database.
+When the main database controls writes, the request still reads currency and wallets in one batch.
 
 `SlackAppService` and `DiscordAppService` read the owner check of `authorizeUrl` on the database of
 their route writes. In `write` mode it is the `HOST_DB` primary, the same database as the route

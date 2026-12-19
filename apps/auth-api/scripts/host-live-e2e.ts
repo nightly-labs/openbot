@@ -281,18 +281,22 @@ function liveClient(url: string, headers: Record<string, string>): Promise<LiveC
   });
 }
 
-function upgradeStatus(url: string, headers: Record<string, string>): Promise<number> {
+async function upgradeStatus(url: string, headers: Record<string, string>): Promise<number> {
+  return (await upgradeReply(url, headers)).status;
+}
+
+function upgradeReply(url: string, headers: Record<string, string>): Promise<{ status: number; retryAfter?: string }> {
   return new Promise((resolveStatus) => {
     const socket = new WebSocket(url, { headers });
     socket.on("unexpected-response", (_request, response) => {
-      resolveStatus(response.statusCode ?? 0);
+      resolveStatus({ status: response.statusCode ?? 0, retryAfter: response.headers["retry-after"] });
       socket.terminate();
     });
     socket.on("open", () => {
-      resolveStatus(101);
+      resolveStatus({ status: 101 });
       socket.close();
     });
-    socket.on("error", () => resolveStatus(0));
+    socket.on("error", () => resolveStatus({ status: 0 }));
   });
 }
 
@@ -425,14 +429,23 @@ async function livePushChecks() {
   check("an object with push off sends no hello and does not answer a push", quietReply === "pong", quietReply);
   check("push off does not reach APNs", (fakeApns.requests.get(DEVICES.sent) ?? 0) === 0, [...fakeApns.requests]);
 
-  const hostFetchThrows = await upgradeStatus(pushHostUrl(PUSH_HOST_ID), {
+  const hostFetchThrows = await upgradeReply(pushHostUrl(PUSH_HOST_ID), {
     ...hostHeaders(PUSH_TOKEN),
     "x-probe-live": "fetch-throws",
   });
   check(
-    "a Durable Object fetch failure on /v2/remote/hosts/:id/live answers 503, not 500",
-    hostFetchThrows === 503,
+    "a failed host socket upgrade gives HTTP 503 with a five-second retry delay",
+    hostFetchThrows.status === 503 && hostFetchThrows.retryAfter === "5",
     hostFetchThrows,
+  );
+  const overloaded = await upgradeReply(pushHostUrl(PUSH_HOST_ID), {
+    ...hostHeaders(PUSH_TOKEN),
+    "x-probe-live": "overload",
+  });
+  check(
+    "the host upgrade keeps HTTP 500 and the D1 overload delay",
+    overloaded.status === 500 && Number(overloaded.retryAfter) >= 10 && Number(overloaded.retryAfter) <= 30,
+    overloaded,
   );
 
   const pusher = await open(pushHostUrl(PUSH_HOST_ID), { ...hostHeaders(PUSH_TOKEN), ...pushOn });
@@ -548,6 +561,15 @@ try {
   check("host ping gets pong", hostPong === "pong", hostPong);
   const connected = await hostState();
   check("host connect writes 0 rows, KV writes counted", connected.rowsWritten === 0, connected);
+  const repeated = await probe({ op: "repeat-reads", hostId: HOST_ID });
+  const afterReads = await hostState();
+  check(
+    "repeated host and session reads give the same answer and write no rows",
+    repeated.reads?.length === 8 &&
+      repeated.reads.every((state) => state === "unsynced") &&
+      afterReads.rowsWritten === connected.rowsWritten,
+    { reads: repeated.reads, afterReads },
+  );
 
   host.socket.close(1000);
   await host.closed;

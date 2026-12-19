@@ -10,6 +10,7 @@ import {
   hostLivePath,
 } from "@openbot/contracts/account-live";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
+import { liveRetryAfterMs } from "@openbot/team-client/account-live";
 import { Context, Effect, Fiber, Layer, Option, Schema, Scope, Semaphore } from "effect";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import WebSocket from "ws";
@@ -58,7 +59,7 @@ export interface HostLiveOptions {
 
 type SessionOutcome =
   | { readonly kind: "closed"; readonly livedMs: number }
-  | { readonly kind: "failed" }
+  | { readonly kind: "failed"; readonly retryAfterMs: number }
   | { readonly kind: "disabled" }
   | { readonly kind: "refused" };
 
@@ -102,12 +103,12 @@ function failureDelay(timings: HostLiveTimings, failures: number): number {
 
 const REFUSED: SessionOutcome = { kind: "refused" };
 const DISABLED: SessionOutcome = { kind: "disabled" };
-const FAILED: SessionOutcome = { kind: "failed" };
+const FAILED: SessionOutcome = { kind: "failed", retryAfterMs: 0 };
 
-function outcomeOfResponse(status: number | undefined): SessionOutcome {
+function outcomeOfResponse(status: number | undefined, retryAfter: string | undefined): SessionOutcome {
   if (status === 401 || status === 403) return REFUSED;
   if (status === 404) return DISABLED;
-  return FAILED;
+  return { kind: "failed", retryAfterMs: liveRetryAfterMs(status, retryAfter) };
 }
 
 function openSession(
@@ -157,7 +158,7 @@ function openSession(
 
     socket.on("unexpected-response", (_request, response) => {
       response.resume();
-      finish(outcomeOfResponse(response.statusCode));
+      finish(outcomeOfResponse(response.statusCode, response.headers["retry-after"]));
     });
     socket.on("open", () => {
       openedAt = Date.now();
@@ -282,7 +283,9 @@ export class HostLiveConnection extends Context.Service<
                 : failureDelay(timings, failures);
             if (outcome.kind === "closed" && !stable) failures += 1;
             status = "waiting";
-            yield* Effect.sleep(delay);
+            yield* Effect.sleep(
+              outcome.kind === "failed" ? Math.min(timings.failureMaxMs, outcome.retryAfterMs + delay) : delay,
+            );
           }
         });
 

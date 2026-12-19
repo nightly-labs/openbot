@@ -909,6 +909,12 @@ export function apiError(status: number, code: string, message: string, suggesti
   return json({ error: suggestion === undefined ? { code, message } : { code, message, suggestion } }, status);
 }
 
+export function liveConnectionUnavailable(): Response {
+  const response = apiError(503, "service_unavailable", "The live connection is temporarily unavailable.");
+  response.headers.set("Retry-After", "5");
+  return response;
+}
+
 export function authErrorResponse(error: unknown): Response {
   if (error instanceof JsonBodyError) {
     return apiError(error.status, error.code, error.message);

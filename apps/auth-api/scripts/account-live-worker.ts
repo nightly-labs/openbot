@@ -6,6 +6,7 @@ import { AccountLive } from "../src/server/account-live-object";
 import { accountLiveResponse } from "../src/server/account-live-route";
 import { hostListResponse } from "../src/server/host-list-route";
 import { hostTruthStore } from "../src/server/host-truth";
+import { rememberD1Overload } from "../src/server/observed-d1";
 import {
   authEventStatement,
   deliverPendingRemoteAuthEvents,
@@ -88,7 +89,8 @@ export class HostsOffAccountLive extends AccountLive {
 }
 
 export class ThrowingAccountLive extends AccountLive {
-  override async fetch(): Promise<Response> {
+  override async fetch(request: Request): Promise<Response> {
+    if (request.headers.get("x-probe-live") === "overload") return new Response(null, { status: 500 });
     throw new Error("DO transport reset");
   }
 }
@@ -105,7 +107,7 @@ interface ProbeBindings extends WorkerBindings {
   readonly HOST_STATE_DOWN: DurableObjectNamespace<DownHostState>;
 }
 
-const hostList = createWorkerHandler(hostListResponse);
+const handler = createWorkerHandler(hostListResponse);
 
 export type ProbeObjects = "default" | "sign-in-state";
 
@@ -278,7 +280,7 @@ export default {
       const body: ProbeRequest = await request.json();
       return Response.json(await probe(body, env));
     }
-    if (url.pathname === "/v2/remote/hosts/" && request.method === "GET") return hostList.fetch(request, env);
+    if (url.pathname === "/v2/remote/hosts/" && request.method === "GET") return handler.fetch(request, env);
     const mode = request.headers.get("x-probe-live");
     if (mode === "unbound") {
       const { ACCOUNT_LIVE: _unbound, ...unbound } = env;
@@ -292,7 +294,9 @@ export default {
     if (mode === "truth") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_TRUTH });
     if (mode === "truth-down")
       return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_TRUTH_DOWN });
-    if (mode === "fetch-throws") return accountLiveResponse(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_THROWS });
-    return accountLiveResponse(request, env);
+    if (mode === "overload") rememberD1Overload();
+    if (mode === "fetch-throws" || mode === "overload")
+      return handler.fetch(request, { ...env, ACCOUNT_LIVE: env.ACCOUNT_LIVE_THROWS });
+    return handler.fetch(request, env);
   },
 };

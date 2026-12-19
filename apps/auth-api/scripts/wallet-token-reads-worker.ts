@@ -3,6 +3,7 @@ import { BillingService } from "../src/server/billing-service";
 import { CreditMediaService } from "../src/server/credit-media-service";
 import { HostCredentialCache } from "../src/server/host-credential-cache";
 import type { HostTruthSourceStore, SourceSession } from "../src/server/host-truth-source";
+import { primaryD1 } from "../src/server/observed-d1";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
 import { purgeLockedCurrency, serverWalletCache } from "../src/server/server-wallet-cache";
 import { liveTokenOwners } from "../src/server/token-owner-reads";
@@ -11,6 +12,7 @@ export interface ProbeOptions {
   serverWallets: "on" | "off";
   tokenOwners: "on" | "off";
   laggingReplica?: boolean;
+  hostPrimary?: boolean;
   now?: number;
 }
 
@@ -148,6 +150,7 @@ async function run(request: ProbeRequest, env: ProbeEnv, database: D1Database, o
     case "credits-state": {
       const billing = new BillingService({
         database,
+        hostTruth: options.hostPrimary ? primaryD1(database) : null,
         billing: env.DB,
         serverWallets: serverWalletCache({ SERVER_WALLET_CACHE: options.serverWallets }),
         secretKey: "sk_test_probe",

@@ -204,7 +204,7 @@
     "main primary: SELECT rowid AS r, json_object('slot', slot, 'cursor', cursor, 'passes', passes, 'updated_at', updated_at) AS row FROM host_truth_sweep WHERE rowid > ?1 ORDER BY rowid LIMIT ?2",
     "host primary: UPDATE host_d1_state SET bypass = 1 WHERE id = 1;\nUPDATE host_d1_backfill\n                SET phase = ?2, cursor = ?3, copied = copied + ?4, done_at = ?5, updated_at = ?6\n              WHERE table_name = ?1;\nUPDATE host_d1_state SET bypass = 0 WHERE id = 1",
     "main primary: SELECT change_id, table_name, row_key FROM host_d1_changes ORDER BY change_id LIMIT ?1",
-    "host primary: SELECT query_key, sql, params, tables, attempts FROM host_d1_compare_pending ORDER BY created_at LIMIT ?1",
+    "host primary: SELECT rowid AS queue_id, created_at, query_key, sql, params, tables, attempts\n             FROM host_d1_compare_pending\n            WHERE (created_at, rowid) > (?1, ?2)\n            ORDER BY created_at, rowid LIMIT ?3",
     "host primary: UPDATE host_d1_state SET synced_at = ?1 WHERE id = 1",
     "host primary: UPDATE host_d1_state SET lease_owner = NULL, lease_until = 0 WHERE id = 1 AND lease_owner = ?1",
     "main primary: SELECT COALESCE((SELECT through_at FROM credit_balance_snapshot_state WHERE id = 1), 0) AS through_at,\n                    CASE WHEN COALESCE((SELECT through_at FROM credit_balance_snapshot_state WHERE id = 1), 0) = 0 THEN (SELECT MIN(created_at) FROM credit_ledger) END AS first_at",

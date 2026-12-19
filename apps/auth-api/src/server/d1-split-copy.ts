@@ -18,7 +18,7 @@ import {
   d1SplitUpsertRows,
 } from "./d1-split-tables";
 import { type D1SplitAggregate, d1SplitAggregateDifferences, d1SplitAggregateStatements } from "./d1-split-verify";
-import { d1FailureClass, primaryD1 } from "./observed-d1";
+import { d1FailureClass, isReadOnlySql, primaryD1 } from "./observed-d1";
 
 type D1SplitStage =
   | "gate"
@@ -88,7 +88,12 @@ interface ChangeRow {
   row_key: string;
 }
 
-interface PendingCompareRow {
+interface CompareCursor {
+  created_at: number;
+  queue_id: number;
+}
+
+interface PendingCompareRow extends CompareCursor {
   query_key: string;
   sql: string;
   params: string;
@@ -496,7 +501,7 @@ class D1SplitCopy {
         this.#main.prepare(pending.sql).bind(...params),
         this.#main
           .prepare(
-            `SELECT count(*) AS waiting FROM ${this.#prefix}_d1_changes WHERE table_name IN (SELECT value FROM json_each(?1))`,
+            `SELECT EXISTS(SELECT 1 FROM ${this.#prefix}_d1_changes WHERE table_name IN (SELECT value FROM json_each(?1))) AS waiting`,
           )
           .bind(pending.tables),
       ]),
@@ -520,25 +525,35 @@ class D1SplitCopy {
     pending: PendingCompareRow,
   ): Effect.fn.Return<CompareResult | null> {
     const result = yield* this.#compareRead(pending).pipe(
-      Effect.catch(() => Effect.succeed<CompareResult>({ outcome: "failed", mainRows: 0, splitRows: 0 })),
+      Effect.catch((error) => {
+        const retry = error.failure === "network" && pending.attempts === 0 && isReadOnlySql(pending.sql);
+        console.warn("D1 comparison failed", this.#prefix, error.failure, retry ? "deferred" : "final");
+        return Effect.succeed<CompareResult | null>(retry ? null : { outcome: "failed", mainRows: 0, splitRows: 0 });
+      }),
     );
     if (result) return result;
     if (pending.attempts + 1 >= COMPARE_ATTEMPTS) return { outcome: "unsettled", mainRows: 0, splitRows: 0 };
     return null;
   }).bind(this);
 
-  readonly #compareStep = Effect.fn("D1SplitCopy.compareStep")(function* (this: D1SplitCopy) {
+  readonly #compareStep = Effect.fn("D1SplitCopy.compareStep")(function* (
+    this: D1SplitCopy,
+    after: CompareCursor | null,
+  ) {
     const pending = yield* d1Call("compare", () =>
       this.#split
         .prepare(
-          `SELECT query_key, sql, params, tables, attempts FROM ${this.#prefix}_d1_compare_pending ORDER BY created_at LIMIT ?1`,
+          `SELECT rowid AS queue_id, created_at, query_key, sql, params, tables, attempts
+             FROM ${this.#prefix}_d1_compare_pending
+            WHERE (created_at, rowid) > (?1, ?2)
+            ORDER BY created_at, rowid LIMIT ?3`,
         )
-        .bind(COMPARE_BATCH)
+        .bind(after?.created_at ?? -1, after?.queue_id ?? 0, COMPARE_BATCH)
         .all<PendingCompareRow>(),
     );
     const day = utcDay(this.#now);
     const writes: D1PreparedStatement[] = [];
-    const read = pending.results.length;
+    const next = pending.results.length === COMPARE_BATCH ? (pending.results.at(-1) ?? null) : null;
     let compared = 0;
     for (const row of pending.results) {
       const result = yield* this.#compareOne(row);
@@ -576,7 +591,7 @@ class D1SplitCopy {
         this.#split.prepare(`DELETE FROM ${this.#prefix}_d1_compare_pending WHERE query_key = ?1`).bind(row.query_key),
       );
     }
-    if (writes.length === 0) return { read, compared };
+    if (writes.length === 0) return { next, compared };
     writes.push(
       this.#split
         .prepare(
@@ -586,7 +601,7 @@ class D1SplitCopy {
         .bind(KEPT_DIFFERENCES),
     );
     yield* d1Call("compare", () => this.#split.batch(writes));
-    return { read, compared };
+    return { next, compared };
   }).bind(this);
 
   readonly #copy = Effect.fn("D1SplitCopy.copy")(function* (
@@ -604,11 +619,13 @@ class D1SplitCopy {
       backfill.size === this.#spec.tables.length && [...backfill.values()].every((row) => row.phase === "done");
     let compared = 0;
     if (mode !== "shadow" && mode !== "write" && backfillDone) {
+      let after: CompareCursor | null = null;
       for (let round = 0; round < COMPARE_ROUNDS; round += 1) {
         if (round > 0) drained += yield* this.#drain(backfill);
-        const step = yield* this.#compareStep();
+        const step: { next: CompareCursor | null; compared: number } = yield* this.#compareStep(after);
         compared += step.compared;
-        if (step.read < COMPARE_BATCH) break;
+        if (!step.next) break;
+        after = step.next;
       }
     } else if (!backfillDone || mode === "write") {
       yield* d1Call("compare", () => this.#split.prepare(`DELETE FROM ${this.#prefix}_d1_compare_pending`).run());

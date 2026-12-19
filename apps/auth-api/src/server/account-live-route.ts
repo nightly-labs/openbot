@@ -6,7 +6,13 @@ import type { AccountLive, AccountLiveAccount } from "./account-live-object";
 import { browserSessionToken } from "./browser-api";
 import { sha256 } from "./crypto";
 import { runApiResponse } from "./effect-runtime";
-import { apiError, authErrorResponse, bearerCredential, requestAuthService } from "./request-auth";
+import {
+  apiError,
+  authErrorResponse,
+  bearerCredential,
+  liveConnectionUnavailable,
+  requestAuthService,
+} from "./request-auth";
 
 function browserRequestAllowed(request: Request): boolean {
   return (
@@ -58,9 +64,7 @@ const openLiveSocket = Effect.fn("AccountLive.open")(function* (
   if (!signedIn) return apiError(401, "sign_in_required", "Sign in is required.");
   const stub = namespace.get(namespace.idFromName(signedIn.userId));
   return yield* Effect.tryPromise(() => stub.fetch(objectRequest(request, signedIn.account))).pipe(
-    Effect.catch(() =>
-      Effect.succeed(apiError(503, "service_unavailable", "The live connection is temporarily unavailable.")),
-    ),
+    Effect.orElseSucceed(liveConnectionUnavailable),
   );
 });
 

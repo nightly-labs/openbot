@@ -261,15 +261,22 @@ export class CreditService {
     let locked: BillingCurrency | null;
     let hosts: ServerRow[];
     let personalRow: BillingWallet | null;
-    if (replicaServers) {
+    const separateHosts = this.#hosts !== this.#database;
+    if (replicaServers || separateHosts) {
       [locked, hosts, personalRow] = yield* Effect.all(
         [
-          this.#replicaLockedCurrency(userId, now),
-          this.#replicaServers(userId, now),
+          replicaServers ? this.#replicaLockedCurrency(userId, now) : this.#lockedCurrency(userId),
+          separateHosts
+            ? billingCall(() => serverWalletsStatement(this.#hosts, userId).all<ServerRow>()).pipe(
+                Effect.map((rows) => rows.results),
+              )
+            : this.#replicaServers(userId, now),
           walletCopy ? walletCopy.read(userId, now, displayWallet) : displayWallet,
         ],
         { concurrency: "unbounded" },
       );
+      if (!replicaServers && this.#serverWallets)
+        yield* this.#serverWallets.replace(lockedCurrencyKey(userId), { currency: locked }, now);
     } else {
       const [[lockedRows, batchedRows], personal] = yield* Effect.all(
         [
@@ -381,7 +388,7 @@ export class CreditService {
   }).bind(this);
 
   activity(userId: string): Effect.Effect<CreditActivity, Failure> {
-    return creditActivity(this.#database, this.#billingReads ?? this.#billing, userId);
+    return creditActivity(this.#database, this.#billingReads ?? this.#billing, userId, this.#hosts);
   }
 
   createCheckout(input: CreditCheckoutInput): Effect.Effect<{ url: string }, Failure> {
@@ -480,7 +487,7 @@ export class CreditService {
     request: CreditTransferRequest,
   ): Effect.fn.Return<CreditsState, Failure> {
     const owner = yield* billingCall(() =>
-      this.#database
+      this.#hosts
         .prepare(`SELECT 1 AS owner WHERE ${ownedServerSql("?1", "?2")}`)
         .bind(request.serverId, userId)
         .first<{ owner: number }>(),
@@ -848,7 +855,7 @@ export class CreditService {
     serverId: string,
   ): Effect.fn.Return<boolean, Failure> {
     const row = yield* billingCall(() =>
-      this.#database
+      this.#hosts
         .prepare(
           `SELECT 1 AS member FROM remote_memberships
             WHERE host_id = ?1 AND user_id = ?2 AND status = 'active'`,

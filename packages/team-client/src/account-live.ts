@@ -22,6 +22,8 @@ import { decodeRemoteSessionTicket, type RemoteSessionTicket } from "@openbot/co
 
 export const ACCOUNT_LIVE_PING_INTERVAL_MS = 45_000;
 export const ACCOUNT_LIVE_PONG_LIMIT_MS = 15_000;
+const INITIAL_STATE_LIMIT_MS = 20_000;
+const MAX_RETRY_AFTER_MS = 5 * 60_000;
 export const ACCOUNT_LIVE_RETRY_MIN_MS = 2_000;
 export const ACCOUNT_LIVE_RETRY_MAX_MS = 60 * 60_000;
 export const ACCOUNT_LIVE_RETRY_LIMIT = 12;
@@ -40,7 +42,7 @@ export interface AccountLiveSocket {
   onopen: (() => void) | null;
   onmessage: ((event: { readonly data: unknown }) => void) | null;
   onclose: ((event: { readonly code: number }) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((retryAfterMs?: number) => void) | null;
   send(text: string): void;
   close(code?: number): void;
 }
@@ -67,6 +69,12 @@ export function accountLivePresenceUrl(url: URL): string {
   const next = new URL(url);
   next.searchParams.set(ACCOUNT_LIVE_CAPS_PARAM, ACCOUNT_LIVE_PRESENCE_CAP);
   return next.toString();
+}
+
+export function liveRetryAfterMs(status: number | undefined, seconds: string | undefined): number {
+  if (status !== 429 && status !== 500 && status !== 503) return 0;
+  if (!seconds || !/^\d+$/u.test(seconds)) return 0;
+  return Math.min(Number(seconds) * 1_000, MAX_RETRY_AFTER_MS);
 }
 
 const ALL_TOPICS: ReadonlySet<AccountLiveTopic> = new Set(ACCOUNT_LIVE_TOPICS);
@@ -126,6 +134,8 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
   let exhausted = false;
   let retryTimer: Timer | null = null;
   let retryAt = 0;
+  let retryNotBefore = 0;
+  let initialStateTimer: Timer | null = null;
   let pingTimer: Timer | null = null;
   let pongTimer: Timer | null = null;
   let lastAttemptAt = 0;
@@ -210,9 +220,11 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
     connect();
   };
 
-  function drop(current: AccountLiveSocket, code: number) {
+  function drop(current: AccountLiveSocket, code: number, retryAfterMs = 0) {
     if (socket !== current) return;
     socket = null;
+    clearTimer(initialStateTimer);
+    initialStateTimer = null;
     clearHeartbeat();
     current.onopen = null;
     current.onmessage = null;
@@ -233,7 +245,8 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
       return;
     }
     failures = wasLive ? 1 : failures + 1;
-    retryOrStop(retryDelay(code));
+    retryNotBefore = Date.now() + retryAfterMs;
+    retryOrStop(Math.min(ACCOUNT_LIVE_RETRY_MAX_MS, retryAfterMs + retryDelay(code)));
   }
 
   const received = (current: AccountLiveSocket, data: unknown) => {
@@ -266,6 +279,8 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
     const message = decodeAccountLiveMessage(data);
     if (!message) return;
     if (message.type === "state") {
+      clearTimer(initialStateTimer);
+      initialStateTimer = null;
       const previous = version;
       version = message.version;
       features = new Set(message.features);
@@ -298,10 +313,11 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
     }
     const current = next;
     socket = current;
+    initialStateTimer = setTimeout(() => drop(current, 1006), INITIAL_STATE_LIMIT_MS);
     current.onopen = () => schedulePing(current);
     current.onmessage = (event) => received(current, event.data);
     current.onclose = (event) => drop(current, event.code);
-    current.onerror = () => drop(current, 1006);
+    current.onerror = (retryAfterMs) => drop(current, 1006, retryAfterMs);
   }
 
   connect();
@@ -340,6 +356,7 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
       }
       if (retryTimer === null) return;
       const at = Date.now();
+      if (at < retryNotBefore) return;
       if (retryAt - at < ACCOUNT_LIVE_WAKE_AFTER_MS || at - lastAttemptAt < ACCOUNT_LIVE_WAKE_AFTER_MS) return;
       clearTimer(retryTimer);
       retryTimer = null;

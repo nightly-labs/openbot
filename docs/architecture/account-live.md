@@ -72,7 +72,12 @@ reconnect is different, the client reloads all topics.
   to 32 s, so that all clients do not connect in the same second. A host or a Worker without the socket
   works as before.
 - The client counts as live only after it gets a `state` message. Only then do the checks go to
-  once an hour.
+  once an hour. If the first `state` does not arrive within 20 s of the connection attempt, the
+  client closes that socket and tries again. A `pong` alone does not start a live session.
+- If the object cannot accept the upgrade, the route returns 503 with `Retry-After: 5`.
+  For 429, 500 and 503, the desktop adds the delay in `Retry-After` to its usual retry delay.
+  It accepts whole seconds up to 5 minutes. The total delay stays within the 1 h limit.
+  The web and mobile socket APIs do not give the client the response headers.
 - Close code 4000: a newer socket replaced this one (more than 32 sockets for the user). The client
   waits 10 minutes.
 - Close code 4001: the socket is older than 24 h. The client connects again, which checks the
@@ -338,8 +343,9 @@ object keeps the last list of its user in memory. It reads D1 again only when:
 - the user ID or the email is different (the email selects the incoming owner transfers).
 
 Each `changed` call with the topic `servers` or `profile` deletes the copy. A read that started
-before the delete does not become the copy. Requests that arrive during a read wait for the same
-read.
+before the delete does not become the copy. A request can share a read for the same account
+if the read covers its bookmark. If a newer bookmark starts another read, only that read can
+replace the copy. The first caller still gets its own reply.
 
 Changes that delete the copy:
 
@@ -481,7 +487,8 @@ It needs no window.
   sends a false `offline` to each member. The jitter spreads the `assertHostCredential` reads.
 - A socket that closes in less than 30 s after it opened counts as a failure for the next close.
   A failed open (no `open` event) also counts. Each failure doubles the delay, from 1 s to 2 s at
-  the first failure up to 2.5 min to 5 min.
+  the first failure up to 2.5 min to 5 min. For 429, 500 and 503, the host adds the delay in
+  `Retry-After` to this delay. It accepts whole seconds. The total delay stays within 5 min.
 - It sends `ping` each 30 s. With no `pong` in 10 s, it terminates the socket and connects again.
 - 404 (mode off): it tries again after 22.5 min to 37.5 min, or at the next sign-in change or app
   start. 401 or 403: it stops until the credential, the host ID or the sign-in state changes.

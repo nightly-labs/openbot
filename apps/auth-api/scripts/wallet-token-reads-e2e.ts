@@ -214,6 +214,14 @@ async function walletOnCachesAndPurges(probe: Probe) {
   );
 
   await probe(wallet("on"), { op: "add-member-quietly", hostId: "h-c", userId });
+  for (const reads of ["replica", "request"] as const) {
+    const live = await probe({ ...wallet("on"), hostPrimary: true }, { op: "credits-state", userId, reads });
+    check(
+      `the ${reads} wallet read uses the host primary when a cached membership is stale`,
+      live.ok && sessionsOf(walletReads(live)).join() === "primary" && servers(live).includes("h-c:member"),
+      { servers: live.value, reads: walletReads(live) },
+    );
+  }
   const stale = await probe(wallet("on"), { op: "credits-state", userId, reads: "replica" });
   const expired = await probe(wallet("on", clock + STALE_LIMIT_MS), { op: "credits-state", userId, reads: "replica" });
   clock += STALE_LIMIT_MS;
