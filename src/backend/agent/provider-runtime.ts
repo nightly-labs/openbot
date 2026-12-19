@@ -168,6 +168,8 @@ const stderrLogger = createOpenBotLogger("provider-stderr");
 const ACCOUNT_USAGE_READ_TIMEOUT_MS = 30_000;
 const START_ACCOUNT_READ_TIMEOUT_MS = 5_000;
 const CODEX_START_ACCOUNT_READ_TIMEOUT_MS = 20_000;
+const FAST_START_RETRIES = 3;
+const UNREACHABLE_START_RETRY_MS = 5 * 60_000;
 const CUSTOM_AGENT_USAGE_REUSE_MS = 60_000;
 const CUSTOM_AGENT_USAGE_WAKE_MS = 60 * 60_000;
 const USAGE_RESET_PROVIDERS: ReadonlySet<AgentProvider> = new Set(["codex"]);
@@ -1866,6 +1868,7 @@ export class ProviderRuntime implements ProviderPort {
       refreshRuntimeInBackground?: boolean;
       startTimeoutMs?: number;
       wake?: boolean;
+      background?: boolean;
     },
     phase: "starting" | "restarting" = "starting",
   ) {
@@ -1874,7 +1877,7 @@ export class ProviderRuntime implements ProviderPort {
     if (pending) return yield* Deferred.await(pending);
     const completion = Deferred.makeUnsafe<void, ProviderOperationFailed>();
     this.#providerStarts.set(provider, completion);
-    recordRestartActivity();
+    if (!options.background) recordRestartActivity();
     const exit = yield* Effect.exit(this.#connect(phase, [provider], options));
     yield* Deferred.done(completion, exit);
     if (this.#providerStarts.get(provider) === completion) this.#providerStarts.delete(provider);
@@ -4252,7 +4255,8 @@ export class ProviderRuntime implements ProviderPort {
                 return message;
               }
               const unreachable = provider === "codex" && stage === "account" && isCodexServiceUnreachable(error);
-              const retrying = unreachable && this.#scheduleStartRetry(provider, !disposed());
+              const retryingInBackground = unreachable && this.#fastStartRetriesUsed(provider);
+              const retrying = unreachable && this.#scheduleStartRetry(provider, !disposed(), true);
               const failed =
                 stage === "account" && classifyUserError(error) === "auth"
                   ? new ProviderSignInError({
@@ -4276,7 +4280,8 @@ export class ProviderRuntime implements ProviderPort {
                 }),
               });
               if (!(failed instanceof CodexCliError || failed instanceof ProviderSignInError)) {
-                this.#emitProviderError(provider, "start_failed", failed);
+                if (retryingInBackground) this.#recordProviderError(provider, failed);
+                else this.#emitProviderError(provider, "start_failed", failed);
                 if (
                   !(failed instanceof ProviderTempDiskSpaceError) &&
                   !unreachable &&
@@ -4639,13 +4644,13 @@ export class ProviderRuntime implements ProviderPort {
     this.#scheduleRestart(client.provider, delayMs);
   }
 
-  #scheduleRestart(provider: AgentProvider, delayMs: number, afterTimeout = false): void {
+  #scheduleRestart(provider: AgentProvider, delayMs: number, afterTimeout = false, background = false): void {
     clearTimeout(this.#restartTimers.get(provider));
     this.#restartTimers.set(
       provider,
       setTimeout(() => {
         this.#restartTimers.delete(provider);
-        Effect.runFork(this.#restart(provider, afterTimeout).pipe(Effect.forkIn(this.#scope)));
+        Effect.runFork(this.#restart(provider, afterTimeout, background).pipe(Effect.forkIn(this.#scope)));
       }, delayMs),
     );
   }
@@ -4749,6 +4754,7 @@ export class ProviderRuntime implements ProviderPort {
     this: ProviderRuntime,
     provider: AgentProvider,
     afterTimeout = false,
+    background = false,
   ) {
     const disposals = this.#disposals;
     for (let pending = this.#providerStarts.get(provider); pending; pending = this.#providerStarts.get(provider)) {
@@ -4758,10 +4764,10 @@ export class ProviderRuntime implements ProviderPort {
     if (this.#hooks.isStopping() || disposals !== this.#disposals || this.#clients.has(provider)) return;
     const notifyReady =
       !afterTimeout || this.#exitRecovery.has(provider) || (this.#clients.size === 0 && this.#released.size === 0);
-    yield* this.#startProvider(provider, { notifyReady }, "restarting").pipe(
+    yield* this.#startProvider(provider, { notifyReady, background }, "restarting").pipe(
       Effect.catch((failure) => Effect.sync(() => this.#emitProviderError(provider, "restart_failed", failure.cause))),
     );
-    recordRestartActivity();
+    if (!background) recordRestartActivity();
   }, Effect.uninterruptible);
 
   #showOpenCodeStillStarting(failure: Omit<AgentProviderStatus, "id">, retryMessage: string): string {
@@ -4860,12 +4866,21 @@ export class ProviderRuntime implements ProviderPort {
     this.#signInRechecks.delete(provider);
   }
 
-  #scheduleStartRetry(provider: AgentProvider, schedule: boolean): boolean {
+  #scheduleStartRetry(provider: AgentProvider, schedule: boolean, keepTrying = false): boolean {
     const attempts = this.#restartAttempts.get(provider) ?? 0;
-    if (!schedule || attempts >= 3) return false;
+    const fastRetriesUsed = this.#fastStartRetriesUsed(provider);
+    if (!schedule || (fastRetriesUsed && !keepTrying)) return false;
+    if (fastRetriesUsed) {
+      this.#scheduleRestart(provider, UNREACHABLE_START_RETRY_MS, true, true);
+      return true;
+    }
     this.#restartAttempts.set(provider, attempts + 1);
     this.#scheduleRestart(provider, 5_000 * 2 ** attempts, true);
     return true;
+  }
+
+  #fastStartRetriesUsed(provider: AgentProvider): boolean {
+    return (this.#restartAttempts.get(provider) ?? 0) >= FAST_START_RETRIES;
   }
 
   readonly #refreshModelCatalog = Effect.fn("ProviderRuntime.refreshModelCatalog")(function* (this: ProviderRuntime) {
