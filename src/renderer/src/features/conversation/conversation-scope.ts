@@ -12,6 +12,7 @@ import {
   type AgentModelChoice,
   AUTOMATIC_VOICE_LANGUAGE,
   customProviderOfModel,
+  DEFAULT_VOICE_MODEL_ID,
   isCustomProviderHarness,
   type McpSignInRelayPage,
   type RetryTurnInput,
@@ -106,7 +107,11 @@ import { createThreadQueue } from "./stores/thread-queue-edit";
 import { createVoiceConversation } from "./stores/voice-conversation-store";
 import { createVoiceStore } from "./stores/voice-store";
 import { sameList } from "./turn-steps";
-import { claimVoiceLanguageNotice } from "./voice-language-notice";
+import {
+  forgetVoiceLanguageNotice,
+  markVoiceLanguageNoticeShown,
+  voiceLanguageNoticeShown,
+} from "./voice-language-notice";
 import { voiceStopNoticeText } from "./voice-status";
 
 const READER_INPUT_WINDOW_MS = 250;
@@ -1224,6 +1229,9 @@ export function createConversationViewScope(props: ConversationProps) {
   const [threadFocusRequest, setThreadFocusRequest] = createSignal(0);
   const [besideFocusRequest, setBesideFocusRequest] = createSignal(0);
   const requestThreadFocus = () => setThreadFocusRequest((current) => current + 1);
+  const offerVoiceLanguageChoice = (target: ConversationTarget) => {
+    if (!voiceLanguageNoticeShown()) setVoiceLanguageChoice(target);
+  };
   const voice = createVoiceStore({
     props,
     resources,
@@ -1252,9 +1260,7 @@ export function createConversationViewScope(props: ConversationProps) {
             ? null
             : current,
       ),
-    offerVoiceLanguageChoice: (target) => {
-      if (claimVoiceLanguageNotice()) setVoiceLanguageChoice(target);
-    },
+    offerVoiceLanguageChoice,
     hooks: {
       saveEdit: (...args) => actions.saveQueuedMessageEdit(...args),
       submit: (...args) => actions.submitMessage(...args),
@@ -1393,6 +1399,9 @@ export function createConversationViewScope(props: ConversationProps) {
       offered && offered.agentId === conversationOwnerId(props) && offered.serverId === (props.server?.id ?? "local"),
     );
   };
+  createEffect(voiceLanguageNotice, (shown) => {
+    if (shown) markVoiceLanguageNoticeShown();
+  });
   const dismissVoiceLanguageNotice = () => setVoiceLanguageChoice(null);
   const chooseOtherVoiceLanguage = async () => {
     const target = voiceLanguageChoice();
@@ -1400,20 +1409,34 @@ export function createConversationViewScope(props: ConversationProps) {
     if (!target) return;
     const voice = conversationRuntime(props).voice;
     const { t, errorMessage } = currentText();
-    try {
-      const { preferredLanguages } = await voice.getSettings();
-      await voice.setSettings({ modelId: "whisper-turbo", language: AUTOMATIC_VOICE_LANGUAGE, preferredLanguages });
-    } catch (error) {
-      setConversationError(target, errorMessage(error, t("settings.voice.saveFailed")));
-      return;
-    }
+    const saveLargerModel = async (onlyOverDefault: boolean) => {
+      try {
+        const settings = await voice.getSettings();
+        if (onlyOverDefault && (settings.saved || settings.modelId !== DEFAULT_VOICE_MODEL_ID)) return true;
+        await voice.setSettings({
+          modelId: "whisper-turbo",
+          language: AUTOMATIC_VOICE_LANGUAGE,
+          preferredLanguages: settings.preferredLanguages,
+        });
+        return true;
+      } catch (error) {
+        setConversationError(target, errorMessage(error, t("settings.voice.saveFailed")));
+        return false;
+      }
+    };
+    const inVoiceConversation = controller.voiceSessions.active(target.agentId);
+    if (inVoiceConversation) forgetVoiceLanguageNotice();
+    else if (!(await saveLargerModel(false))) return;
+    let ready = false;
     try {
       const status = await voice.downloadModel({ modelId: "whisper-turbo" });
+      ready = status.phase === "ready";
       if (status.phase === "error")
         setConversationError(target, errorMessage(status.message, t("settings.voice.downloadFailed")));
     } catch (error) {
       setConversationError(target, errorMessage(error, t("settings.voice.downloadFailed")));
     }
+    if (inVoiceConversation && ready && (await saveLargerModel(true))) markVoiceLanguageNoticeShown();
   };
   createEffect(
     () => shownVoiceStopNotice() !== null && !currentDraft().text.trim(),
@@ -3123,6 +3146,7 @@ export function createConversationViewScope(props: ConversationProps) {
       progressUpdate: (message) => !channel && isProgressBubbleItemId(message.id, props.agent?.provider),
       keepsRecording: !channel,
       inChannel: Boolean(channel),
+      offerLanguageChoice: offerVoiceLanguageChoice,
     });
 
   return {
