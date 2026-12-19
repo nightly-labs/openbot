@@ -44,6 +44,7 @@ import {
   usageQuotaForModel,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
+import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { classifyFailure } from "@openbot/telemetry";
@@ -167,6 +168,7 @@ const stderrLogger = createOpenBotLogger("provider-stderr");
 
 const ACCOUNT_USAGE_READ_TIMEOUT_MS = 30_000;
 const START_ACCOUNT_READ_TIMEOUT_MS = 5_000;
+const MODEL_TOOL_CHECK_TIMEOUT_MS = 10_000;
 const CODEX_START_ACCOUNT_READ_TIMEOUT_MS = 20_000;
 const CUSTOM_AGENT_USAGE_REUSE_MS = 60_000;
 const CUSTOM_AGENT_USAGE_WAKE_MS = 60 * 60_000;
@@ -473,6 +475,7 @@ export class ProviderRuntime implements ProviderPort {
   #signInChecking = false;
   #status: AgentStatus = structuredClone(INITIAL_STATUS);
   #providerRefresh: Deferred.Deferred<AgentStatus, ProviderOperationFailed> | null = null;
+  #claudeModelCheck: Fiber.Fiber<"connected" | "api-key" | "signed-out" | "checking"> | undefined;
   readonly #codexLogin: CodexLoginFlow;
   readonly #cliLogin: CliLoginFlow;
   #providerActivation = Semaphore.makeUnsafe(1);
@@ -1132,6 +1135,104 @@ export class ProviderRuntime implements ProviderPort {
   listModels(): AgentModelOption[] {
     return this.#modelCatalog.list().filter((model) => !this.#off.has(model.provider));
   }
+
+  readonly #readReleasedClaudeAccount = Effect.fn("ProviderRuntime.readReleasedClaudeAccount")(function* (
+    this: ProviderRuntime,
+    cli: AgentCliInfo,
+  ) {
+    return yield* Effect.acquireUseRelease(
+      providerStep(() =>
+        this.#clientFactory
+          ? this.#clientFactory("claude", cli)
+          : requireProviderDriver("claude").createClient(cli, this.#requestTimeoutMs, this.#credentials),
+      ),
+      (client) =>
+        providerStep(() => client.start()).pipe(
+          Effect.andThen(() =>
+            client.request("account/read", { refreshToken: false, requireCurrent: true }, decodeAccountReadResult),
+          ),
+        ),
+      (client) => client.stop().pipe(Effect.ignore),
+    ).pipe(
+      Effect.timeout(MODEL_TOOL_CHECK_TIMEOUT_MS),
+      Effect.match({
+        onFailure: () => "checking" as const,
+        onSuccess: ({ account }) => {
+          if (!account) return "signed-out" as const;
+          return account.type === CLAUDE_API_KEY_ACCOUNT_TYPE ? ("api-key" as const) : ("connected" as const);
+        },
+      }),
+      Effect.interruptible,
+    );
+  });
+
+  readonly modelToolStatuses = Effect.fn("ProviderRuntime.modelToolStatuses")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider | undefined,
+    action: "list" | "select",
+  ) {
+    const id = provider ?? "claude";
+    const row = this.#status.providers?.find((item) => item.id === id);
+    const current = () => this.status().providers ?? [];
+    if (!row || this.#off.has(id) || this.#hooks.isStopping()) return current();
+    const start = this.#providerStarts.get(id);
+    if (row.state === "checking" || (start && this.#released.has(id))) {
+      const pending = start ? Deferred.await(start) : this.#providerRefresh && Deferred.await(this.#providerRefresh);
+      if (pending)
+        yield* pending.pipe(Effect.ignore, Effect.timeoutOption(MODEL_TOOL_CHECK_TIMEOUT_MS), Effect.interruptible);
+      const statuses = current();
+      const latest = statuses.find((item) => item.id === id);
+      if (latest?.state === "available" && start && this.#providerStarts.get(id) === start && this.#released.has(id)) {
+        latest.state = "checking";
+        const own = latest.accounts?.find((account) => account.id === DEFAULT_PROVIDER_ACCOUNT_ID);
+        if (own) own.state = "checking";
+      }
+      return statuses;
+    }
+    const cli = this.#cli.get(id);
+    if (
+      id !== "claude" ||
+      !cli ||
+      row.state !== "available" ||
+      !this.#released.has(id) ||
+      this.#clients.has(id) ||
+      this.#ownSignedOut.has(id) ||
+      row.connectionState === "connecting"
+    )
+      return current();
+    if (!this.#claudeModelCheck || this.#claudeModelCheck.pollUnsafe()) {
+      if (action !== "list") return current();
+      this.#claudeModelCheck = yield* this.#readReleasedClaudeAccount(cli).pipe(Effect.forkIn(this.#scope));
+    }
+    const state = yield* Fiber.join(this.#claudeModelCheck);
+    const statuses = current();
+    const claude = statuses.find((item) => item.id === id);
+    if (
+      claude?.state !== "available" ||
+      this.#cli.get(id) !== cli ||
+      !this.#released.has(id) ||
+      this.#clients.has(id) ||
+      claude.connectionState === "connecting"
+    )
+      return statuses;
+    const own = claude.accounts?.find((account) => account.id === DEFAULT_PROVIDER_ACCOUNT_ID);
+    if (own) {
+      own.state = state === "api-key" ? "connected" : state;
+      if (state === "api-key") {
+        own.usesApiKey = true;
+        if (claude.accounts)
+          claude.accounts = claude.accounts.filter((account) => account.id !== CLAUDE_API_KEY_ACCOUNT_ID);
+      } else if (state !== "checking") delete own.usesApiKey;
+    }
+    if (this.#runsWithoutOwnSignIn(id)) return statuses;
+    if (state === "signed-out") {
+      claude.state = "sign-in-required";
+      claude.message = this.#signInRequiredMessage(id);
+    } else if (state === "checking") {
+      claude.state = "checking";
+    }
+    return statuses;
+  }).bind(this);
 
   readonly refreshModels = Effect.fn("ProviderRuntime.refreshModels")(function* (this: ProviderRuntime) {
     const fresh = yield* this.#refreshModelCatalog();

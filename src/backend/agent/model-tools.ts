@@ -44,6 +44,7 @@ export type ProviderAccountRows = (provider: AgentProvider) => ProviderAccountSt
 
 interface ProviderModels {
   provider: AgentProvider;
+  state?: "checking";
   defaultModel: string;
   models: ToolModel[];
   omittedModels?: number;
@@ -90,7 +91,12 @@ export function requireRunnableProvider(
   );
 }
 
-export function providerNotReadyText(model: string, provider: string, row: ProviderStatusRow | undefined): string {
+export function providerNotReadyText(
+  model: string | null,
+  provider: string,
+  row: ProviderStatusRow | undefined,
+): string {
+  if (model === null) return sourceText("error.provider.accountSignedOut", { provider });
   if (row?.off) return sourceText("error.agent.modelProviderNotConnected", { model, provider });
   if (row?.state === "error" && row.message) return providerFailedText(model, provider, row.message);
   switch (row?.state) {
@@ -303,6 +309,7 @@ export function listModelsPayload(
       return [
         {
           provider: id,
+          ...(statuses.some((row) => row.id === id && row.state === "checking") ? { state: "checking" as const } : {}),
           defaultModel: fallback.id,
           models: listed.map(toolModel),
           ...(omitted > 0 ? { omittedModels: omitted } : {}),
@@ -338,7 +345,12 @@ export function listModelsPayload(
       return [];
     const available = !row.off && row.state === "available";
     const ready = available && !row.message && !row.lastError;
-    const message = ready ? emptyCatalogMessage(row.id) : row.message || (available ? row.lastError : null);
+    const message =
+      row.id === "claude" && row.state === "sign-in-required"
+        ? providerNotReadyText(null, providerLabel(row.id), row)
+        : ready
+          ? emptyCatalogMessage(row.id)
+          : row.message || (available ? row.lastError : null);
     return [
       {
         provider: row.id,

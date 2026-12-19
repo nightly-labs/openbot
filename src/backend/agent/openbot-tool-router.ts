@@ -67,6 +67,7 @@ import type {
   AgentApproval,
   AgentModelChoice,
   AgentModelOption,
+  AgentProviderStatus,
   AgentSummary,
   AvatarColor,
   AvatarImageInput,
@@ -605,6 +606,10 @@ export interface OpenBotToolRouterHooks {
   poolModel?(provider: AgentProvider, model: string): AgentModelOption | undefined;
   providerAccounts: ProviderAccountRows;
   providerStatuses(): readonly ProviderStatusRow[];
+  modelToolStatuses(
+    provider: AgentProvider | undefined,
+    action: "list" | "select",
+  ): Effect.Effect<AgentProviderStatus[]>;
   customEndpoints(): readonly ListedCustomEndpoint[];
   preferredProvider(): AgentProvider;
   createAgent(
@@ -3085,11 +3090,12 @@ export class OpenBotToolRouter {
 
     if (params.tool === "list_models") {
       const args = listModelsToolSchema.parse(params.arguments ?? {});
+      const statuses = yield* this.#hooks.modelToolStatuses(args.provider, "list");
       const payload = listModelsPayload(
         this.#hooks.listModels(),
         this.#hooks.preferredProvider(),
-        this.#hooks.providerAccounts,
-        this.#hooks.providerStatuses(),
+        (provider) => statuses.find((row) => row.id === provider)?.accounts,
+        statuses,
         {
           provider: args.provider,
           query: args.query,
@@ -4651,7 +4657,7 @@ export class OpenBotToolRouter {
       const listed = this.#hooks.listModels();
       const statuses = this.#hooks.providerStatuses();
       const named = requestedToolModel(args, listed, statuses);
-      if (named) requireRunnableProvider(named, statuses);
+      if (named) requireRunnableProvider(named, yield* this.#hooks.modelToolStatuses(named.provider, "select"));
       const inherited =
         named === null
           ? (listed.find((model) => model.provider === caller.provider && model.id === caller.model) ?? null)
@@ -4827,7 +4833,8 @@ export class OpenBotToolRouter {
         requestModels(target, { provider, model, providerAccountId }, this.#hooks),
         statuses,
       );
-      requireRunnableChange(target, runtime, statuses);
+      if (runtime.provider)
+        requireRunnableChange(target, runtime, yield* this.#hooks.modelToolStatuses(runtime.provider, "select"));
       const ownProvider = runtime.provider ?? target.provider;
       const queued =
         runtime.provider === undefined &&

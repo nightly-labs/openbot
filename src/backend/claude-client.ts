@@ -1429,7 +1429,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       case "initialize":
         return yield* providerSync(() => decoder({}));
       case "account/read": {
-        const response = yield* this.#readAccountEffect(timeoutMs);
+        const response = yield* this.#readAccountEffect(timeoutMs, isRecord(params) && params.requireCurrent === true);
         return yield* providerSync(() => decoder(response));
       }
       case "account/rateLimits/read": {
@@ -1704,11 +1704,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly #readAccountEffect = Effect.fn("ClaudeAgentClient.readAccount")(function* (
     this: ClaudeAgentClient,
     requestTimeoutMs = 0,
+    requireCurrent = false,
   ): Effect.fn.Return<AccountReadResult, ProviderClientOperationError> {
     const timeoutMs = Math.max(requestTimeoutMs, AUTH_STATUS_TIMEOUT_MS);
-    let status = yield* this.#readAuthStatusEffect(false, timeoutMs);
+    let status = yield* this.#readAuthStatusEffect(false, timeoutMs, requireCurrent);
     const onApiKey = status.loggedIn !== true && Boolean(this.#fallbackApiKey?.());
-    if (onApiKey) status = yield* this.#readAuthStatusEffect(true, timeoutMs);
+    if (onApiKey) status = yield* this.#readAuthStatusEffect(true, timeoutMs, requireCurrent);
     this.#onApiKey = onApiKey && status.loggedIn === true;
     this.#accountRead = true;
     this.#cliApiKey = status.loggedIn === true && !this.#onApiKey && (yield* this.#billsOwnApiKey(status));
@@ -1753,6 +1754,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     this: ClaudeAgentClient,
     withApiKey: boolean,
     timeoutMs: number,
+    requireCurrent: boolean,
   ): Effect.fn.Return<DynamicRecord, ProviderClientOperationError> {
     if (!withApiKey) {
       const stored = yield* readClaudeStoredSignIn({ ...claudeEnvironment(this.#cli), ...this.#environment(false) });
@@ -1767,14 +1769,17 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     try {
       ({ stdout } = providerResult(
         yield* Effect.result(
-          providerCall(() =>
-            execFileAsync(target.command, target.args, {
-              timeout: timeoutMs,
-              maxBuffer: 64 * 1024,
-              windowsVerbatimArguments: target.windowsVerbatimArguments,
-              env: { ...claudeEnvironment(this.#cli), ...this.#environment(withApiKey) },
-            }),
-          ),
+          Effect.tryPromise({
+            try: (signal) =>
+              execFileAsync(target.command, target.args, {
+                signal,
+                timeout: timeoutMs,
+                maxBuffer: 64 * 1024,
+                windowsVerbatimArguments: target.windowsVerbatimArguments,
+                env: { ...claudeEnvironment(this.#cli), ...this.#environment(withApiKey) },
+              }),
+            catch: providerFailure,
+          }),
         ),
       ));
     } catch (error) {
@@ -1789,6 +1794,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (isDynamicRecord(failure) && failure.killed === true)
       return yield* providerFailure(new RequestTimeoutError("Claude", "account/read"));
     if (failure !== null) return yield* providerFailure(failure);
+    if (requireCurrent) return yield* providerFailure(new Error("Claude returned an unreadable sign-in status."));
     queryLogger.warn("Claude exited signed in with an unreadable sign-in status.", {
       outputLength: isString(stdout) ? stdout.length : null,
     });
