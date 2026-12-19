@@ -24,6 +24,7 @@ installExecutor();
 Object.assign(globalThis, {
   run: (command) =>
     runCommand(command, {
+      agentId: "e2e-agent",
       groupId: null,
       allow: async () => undefined,
       addToGroup: async () => undefined,

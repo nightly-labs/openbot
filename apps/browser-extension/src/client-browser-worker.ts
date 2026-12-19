@@ -15,6 +15,7 @@ import {
   runCommand,
   runOutsideHolds,
   TabHeld,
+  tabAddress,
 } from "./client-browser-executor";
 import {
   ASKS_KEY,
@@ -112,7 +113,7 @@ async function sharedGroupId(): Promise<number | null> {
 
 function presenceTab(tab: chrome.tabs.Tab): ClientTab | null {
   if (tab.id === undefined) return null;
-  const url = sanitizePresenceUrl(tab.url ?? "");
+  const url = sanitizePresenceUrl(tabAddress(tab) ?? "");
   if (!url) return null;
   return {
     id: String(tab.id),
@@ -127,7 +128,7 @@ function buildBrowserPresence(tabs: readonly chrome.tabs.Tab[], currentTabId?: n
   return {
     sharing: true,
     tabs: tabs
-      .filter((tab) => isWebUrl(tab.url))
+      .filter((tab) => tabAddress(tab) !== undefined)
       .sort((left, right) => rank(right) - rank(left))
       .flatMap((tab) => presenceTab(tab) ?? [])
       .slice(0, CLIENT_BROWSER_LIMITS.tabs),
@@ -378,6 +379,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
         return fail("not-shared", "Tab sharing is turned off in the OpenBot extension settings.");
       }
       const result = await runCommand(event.command, {
+        agentId: event.agentId,
         groupId: await sharedGroupId(),
         allow: (kind, url, detail) => allow(event, labels, kind, url, detail),
         addToGroup: async (tabId) => {
@@ -436,7 +438,7 @@ export function startClientBrowser(options: Options): ClientBrowserWorker {
   });
 
   chrome.tabs.onUpdated.addListener((_tabId, change) => {
-    if (change.groupId !== undefined || change.url || change.title) changed();
+    if (change.groupId !== undefined || change.url || change.title || change.status === "complete") changed();
   });
   chrome.tabs.onRemoved.addListener(() => changed());
   function holdDownload(item: chrome.downloads.DownloadItem, suggest: () => void): true | undefined {
