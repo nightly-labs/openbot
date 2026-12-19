@@ -2671,8 +2671,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       const serverId = server()?.id;
       if (serverId) trackPromptSuggestion(event, serverId, isMainThread);
       if (event.type === "turn-started") {
-        if (serverId && isMainThread(event.agentId, event.threadId))
-          errorBanners.noteTurnStarted(composerDraftKey({ agentId: event.agentId, serverId }));
+        if (!serverId) return;
+        const key = composerDraftKey({ agentId: event.agentId, serverId });
+        errorBanners.clearAtAnyTurnStart(key, controller.setConversationErrors, controller.setConversationErrorRuns);
+        if (isMainThread(event.agentId, event.threadId)) errorBanners.noteTurnStarted(key);
         return;
       }
       if (event.type === "conversation-delta") {

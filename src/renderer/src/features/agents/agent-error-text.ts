@@ -12,20 +12,49 @@ const RETRY_NOTICE_KEYS: ReadonlySet<string> = new Set([
   "error.backend.turnStartUnconfirmed",
 ]);
 
+const WAITING_NOTICE_KEYS: ReadonlySet<string> = new Set(["error.agent.lowMemory", "error.agent.lowMemoryServer"]);
+
+function matchesSourceKey(message: string, keys: ReadonlySet<string>): boolean {
+  return matchingSourceKeys(message.trim()).some((sourceKey) => keys.has(sourceKey));
+}
+
 export function isRetryNotice(message: string): boolean {
-  return matchingSourceKeys(message.trim()).some((sourceKey) => RETRY_NOTICE_KEYS.has(sourceKey));
+  return matchesSourceKey(message, RETRY_NOTICE_KEYS);
 }
 
 export function createTurnErrorBanners() {
   const retryNotices = new Map<string, string>();
+  const waitingNotices = new Map<string, string>();
   const errors = new Map<string, string>();
   const errorsBeforeTurn = new Map<string, string>();
+  function clearNotice<Run extends { message: string }>(
+    notices: Map<string, string>,
+    key: string,
+    setErrors: BannerUpdate<string>,
+    setRuns: BannerUpdate<Run>,
+  ): void {
+    const notice = notices.get(key);
+    if (notice === undefined) return;
+    notices.delete(key);
+    if (errors.get(key) === notice) errors.delete(key);
+    setErrors((current) => (current[key] === notice ? withoutBanner(current, key) : current));
+    setRuns((current) => (current[key]?.message === notice ? withoutBanner(current, key) : current));
+  }
   return {
     noteError(key: string, message: string, readable: string): void {
       errors.set(key, readable);
       errorsBeforeTurn.delete(key);
       if (isRetryNotice(message)) retryNotices.set(key, readable);
       else retryNotices.delete(key);
+      if (matchesSourceKey(message, WAITING_NOTICE_KEYS)) waitingNotices.set(key, readable);
+      else waitingNotices.delete(key);
+    },
+    clearAtAnyTurnStart<Run extends { message: string }>(
+      key: string,
+      setErrors: BannerUpdate<string>,
+      setRuns: BannerUpdate<Run>,
+    ): void {
+      clearNotice(waitingNotices, key, setErrors, setRuns);
     },
     noteTurnStarted(key: string): void {
       const error = errors.get(key);
@@ -36,12 +65,7 @@ export function createTurnErrorBanners() {
       setErrors: BannerUpdate<string>,
       setRuns: BannerUpdate<Run>,
     ): void {
-      const notice = retryNotices.get(key);
-      if (notice === undefined) return;
-      retryNotices.delete(key);
-      if (errors.get(key) === notice) errors.delete(key);
-      setErrors((current) => (current[key] === notice ? withoutBanner(current, key) : current));
-      setRuns((current) => (current[key]?.message === notice ? withoutBanner(current, key) : current));
+      clearNotice(retryNotices, key, setErrors, setRuns);
     },
     clearAtTurnEnd<Run extends { message: string }>(
       key: string,

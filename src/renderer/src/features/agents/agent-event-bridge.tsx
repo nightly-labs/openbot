@@ -342,10 +342,11 @@ export function AgentEventBridge() {
         if (platform.landingPreview) return;
         setBrowserControlState(event.state);
         return;
-      case "turn-started":
+      case "turn-started": {
         completedTurnByAgent.delete(event.agentId);
-        if (isMainThread(event.agentId, event.threadId))
-          errorBanners.noteTurnStarted(composerDraftKey({ agentId: event.agentId, serverId: activeServerId() }));
+        const bannerKey = composerDraftKey({ agentId: event.agentId, serverId: activeServerId() });
+        errorBanners.clearAtAnyTurnStart(bannerKey, setConversationErrors, setConversationErrorRuns);
+        if (isMainThread(event.agentId, event.threadId)) errorBanners.noteTurnStarted(bannerKey);
         setTurnProgress((current) => {
           delete current[event.agentId];
         });
@@ -356,6 +357,7 @@ export function AgentEventBridge() {
         );
         if (soundLevel(event.agentId) === "all" && !platform.secondaryWindow) prepareCompletionSound();
         return;
+      }
       case "turn-completed": {
         completedTurnByAgent.set(event.agentId, event.turnId);
         if (promptListRead !== "idle") endedDuringPromptListRead.add(`turn:${event.turnId}`);
