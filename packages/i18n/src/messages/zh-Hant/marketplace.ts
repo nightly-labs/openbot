@@ -592,6 +592,14 @@ export const messages = {
   "marketplace.plugin.robinhood.prompt.positions": "總結我在 Robinhood 的持倉以及今天的變動。",
   "marketplace.plugin.robinhood.prompt.watchlist": "我在 Robinhood 自選清單中的每隻股票本週走勢如何？",
   "marketplace.plugin.robinhood.prompt.agenticCash": "我的 Robinhood Agentic 帳戶裡有多少現金？",
+  "marketplace.plugin.quantplay.tagline": "印度券商帳戶與交易",
+  "marketplace.plugin.quantplay.description":
+    "Quantplay 只需一次登入，即可把智慧體連線到你在 Zerodha、Upstox、Angel One、Kotak 等 10 多家印度券商的帳戶。智慧體可以讀取持倉、證券持有、訂單、保證金、盈虧、期權鏈和即時行情，並可下單、改單、撤單和平倉。每個帳戶的止損和止盈限額在 Quantplay 的伺服器上執行，達到限額時會自動平倉。先在 Quantplay 中新增一次券商的 API 資訊，然後透過瀏覽器登入，並在授權頁面上選擇是否允許智慧體交易。智慧體可以下單，因此請在批准之前逐一檢查每筆訂單。",
+  "marketplace.plugin.quantplay.app":
+    "透過 Quantplay 的 MCP 伺服器和瀏覽器登入，使用 10 多家印度券商的持倉、證券持有、訂單、行情和交易。",
+  "marketplace.plugin.quantplay.prompt.positions": "我現在有哪些未平倉持倉，今天的盈虧是多少？",
+  "marketplace.plugin.quantplay.prompt.holdings": "顯示我在所有已連線券商帳戶中的證券持有。",
+  "marketplace.plugin.quantplay.prompt.optionChain": "顯示最近到期日的 NIFTY 期權鏈。",
   "marketplace.plugin.huggingface.tagline": "Hub 上的模型、資料集和論文",
   "marketplace.plugin.huggingface.description":
     "Hugging Face 讓助手在 Hugging Face Hub 上搜尋模型、資料集、Spaces、合集和論文，讀取模型卡片和儲存庫檔案，預覽資料集，並搜尋 Hugging Face 文件。它使用 Hub 的公開資料，無需帳號和金鑰。這些工具只讀取資料：助手不能建立儲存庫，也不能執行任務。",

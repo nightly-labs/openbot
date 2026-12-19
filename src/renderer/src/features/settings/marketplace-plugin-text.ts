@@ -637,6 +637,18 @@ const PLUGIN_TEXT = {
       "prompt-agentic-cash": "marketplace.plugin.robinhood.prompt.agenticCash",
     },
   },
+  quantplay: {
+    tagline: "marketplace.plugin.quantplay.tagline",
+    description: "marketplace.plugin.quantplay.description",
+    apps: {
+      "app-quantplay-mcp": "marketplace.plugin.quantplay.app",
+    },
+    prompts: {
+      "prompt-positions": "marketplace.plugin.quantplay.prompt.positions",
+      "prompt-holdings": "marketplace.plugin.quantplay.prompt.holdings",
+      "prompt-option-chain": "marketplace.plugin.quantplay.prompt.optionChain",
+    },
+  },
   huggingface: {
     tagline: "marketplace.plugin.huggingface.tagline",
     description: "marketplace.plugin.huggingface.description",

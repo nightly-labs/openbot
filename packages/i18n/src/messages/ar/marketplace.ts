@@ -664,6 +664,14 @@ export const messages = {
   "marketplace.plugin.robinhood.prompt.positions": "لخّص مراكزي في Robinhood وكيف تحرّكت اليوم.",
   "marketplace.plugin.robinhood.prompt.watchlist": "كيف تحرّك كل سهم في قائمة متابعتي في Robinhood هذا الأسبوع؟",
   "marketplace.plugin.robinhood.prompt.agenticCash": "كم من النقد في حساب Agentic الخاص بي في Robinhood؟",
+  "marketplace.plugin.quantplay.tagline": "حسابات الوساطة الهندية والتداول",
+  "marketplace.plugin.quantplay.description":
+    "يربط Quantplay الوكلاء بحساباتك لدى أكثر من 10 وسطاء هنود، مثل Zerodha وUpstox وAngel One وKotak، بتسجيل دخول واحد. يمكن للوكلاء قراءة المراكز والحيازات والأوامر والهوامش والأرباح والخسائر وسلاسل الخيارات وبيانات السوق المباشرة، ووضع الأوامر أو تعديلها أو إلغاؤها وإغلاق المراكز. تعمل حدود وقف الخسارة والهدف لكل حساب على خوادم Quantplay، وتخرج من المراكز تلقائيًا عند بلوغ أحد الحدود. أضف بيانات API الخاصة بوسيطك في Quantplay مرة واحدة، ثم سجّل الدخول عبر المتصفح واختر في صفحة الموافقة ما إذا كان يمكن للوكلاء التداول. يمكن للوكلاء وضع الأوامر، لذا راجع كل أمر قبل الموافقة عليه.",
+  "marketplace.plugin.quantplay.app":
+    "المراكز والحيازات والأوامر وبيانات السوق والصفقات لدى أكثر من 10 وسطاء هنود، عبر خادم MCP من Quantplay بتسجيل الدخول في المتصفح.",
+  "marketplace.plugin.quantplay.prompt.positions": "ما مراكزي المفتوحة وما أرباحي وخسائري اليوم؟",
+  "marketplace.plugin.quantplay.prompt.holdings": "اعرض حيازاتي في كل حسابات الوساطة المتصلة.",
+  "marketplace.plugin.quantplay.prompt.optionChain": "اعرض سلسلة خيارات NIFTY لأقرب تاريخ انتهاء.",
   "marketplace.plugin.huggingface.tagline": "النماذج ومجموعات البيانات والأوراق البحثية على Hub",
   "marketplace.plugin.huggingface.description":
     "يتيح Hugging Face للوكلاء البحث في النماذج ومجموعات البيانات وSpaces والمجموعات والأوراق البحثية على Hugging Face Hub، وقراءة بطاقات النماذج وملفات المستودعات، ومعاينة مجموعات البيانات، والبحث في وثائق Hugging Face. يستخدم بيانات Hub العامة ولا يحتاج إلى حساب ولا مفتاح. الأدوات للقراءة فقط: لا يمكن للوكلاء إنشاء مستودعات أو تشغيل مهام.",

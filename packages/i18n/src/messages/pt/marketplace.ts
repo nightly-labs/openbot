@@ -690,6 +690,15 @@ export const messages = {
   "marketplace.plugin.robinhood.prompt.watchlist":
     "Como cada ação da minha lista de observação na Robinhood variou nesta semana?",
   "marketplace.plugin.robinhood.prompt.agenticCash": "Quanto dinheiro há na minha conta Agentic da Robinhood?",
+  "marketplace.plugin.quantplay.tagline": "Contas de corretoras indianas e negociação",
+  "marketplace.plugin.quantplay.description":
+    "O Quantplay conecta os agentes às suas contas em mais de 10 corretoras indianas, como Zerodha, Upstox, Angel One e Kotak, com um único login. Os agentes podem ler posições, ativos em carteira, ordens, margens, lucros e perdas, cadeias de opções e dados de mercado ao vivo, e enviar, alterar ou cancelar ordens e zerar posições. Os limites de stop loss e alvo de cada conta rodam nos servidores do Quantplay e encerram as posições automaticamente quando um limite é atingido. Adicione uma vez no Quantplay os dados de API da sua corretora, depois entre pelo navegador e escolha na página de aprovação se os agentes podem negociar. Os agentes podem enviar ordens, então revise cada ordem antes de aprová-la.",
+  "marketplace.plugin.quantplay.app":
+    "Posições, ativos em carteira, ordens, dados de mercado e negociações em mais de 10 corretoras indianas, pelo servidor MCP do Quantplay com login no navegador.",
+  "marketplace.plugin.quantplay.prompt.positions": "Quais são minhas posições abertas e meu lucro ou prejuízo de hoje?",
+  "marketplace.plugin.quantplay.prompt.holdings": "Mostre meus ativos em todas as contas de corretora conectadas.",
+  "marketplace.plugin.quantplay.prompt.optionChain":
+    "Mostre a cadeia de opções do NIFTY para o vencimento mais próximo.",
   "marketplace.plugin.huggingface.tagline": "Modelos, datasets e artigos no Hub",
   "marketplace.plugin.huggingface.description":
     "O Hugging Face permite que agentes pesquisem modelos, datasets, Spaces, coleções e artigos no Hugging Face Hub, leiam model cards e arquivos de repositórios, vejam uma prévia de datasets e pesquisem na documentação do Hugging Face. Ele usa dados públicos do Hub e não precisa de conta nem de chave. As ferramentas apenas leem: os agentes não podem criar repositórios nem executar jobs.",

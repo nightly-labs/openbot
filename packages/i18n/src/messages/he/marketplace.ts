@@ -636,6 +636,14 @@ export const messages = {
   "marketplace.plugin.robinhood.prompt.positions": "סכם את הפוזיציות שלי ב-Robinhood ואיך הן השתנו היום.",
   "marketplace.plugin.robinhood.prompt.watchlist": "איך כל מניה ברשימת המעקב שלי ב-Robinhood השתנתה השבוע?",
   "marketplace.plugin.robinhood.prompt.agenticCash": "כמה מזומן יש בחשבון Agentic שלי ב-Robinhood?",
+  "marketplace.plugin.quantplay.tagline": "חשבונות ברוקר בהודו ומסחר",
+  "marketplace.plugin.quantplay.description":
+    "Quantplay מחבר סוכנים לחשבונות שלך אצל יותר מ־10 ברוקרים בהודו, כמו Zerodha, Upstox, Angel One ו־Kotak, בכניסה אחת. סוכנים יכולים לקרוא פוזיציות, אחזקות, הוראות, מרווחים, רווח והפסד, שרשראות אופציות ונתוני שוק חיים, ולבצע, לשנות או לבטל הוראות ולסגור פוזיציות. מגבלות סטופ לוס ויעד לכל חשבון פועלות בשרתים של Quantplay, ויוצאות מפוזיציות אוטומטית כשמגיעים למגבלה. הוסף פעם אחת ב־Quantplay את פרטי ה־API של הברוקר שלך, ואז התחבר דרך הדפדפן ובחר בדף האישור אם סוכנים יכולים לסחור. סוכנים יכולים לבצע הוראות, לכן בדוק כל הוראה לפני שאתה מאשר אותה.",
+  "marketplace.plugin.quantplay.app":
+    "פוזיציות, אחזקות, הוראות, נתוני שוק ועסקאות אצל יותר מ־10 ברוקרים בהודו, דרך שרת ה־MCP של Quantplay עם כניסה בדפדפן.",
+  "marketplace.plugin.quantplay.prompt.positions": "מהן הפוזיציות הפתוחות שלי ומה הרווח וההפסד שלי היום?",
+  "marketplace.plugin.quantplay.prompt.holdings": "הצג את האחזקות שלי בכל חשבונות הברוקר המחוברים.",
+  "marketplace.plugin.quantplay.prompt.optionChain": "הצג את שרשרת האופציות של NIFTY לפקיעה הקרובה ביותר.",
   "marketplace.plugin.huggingface.tagline": "מודלים, מערכי נתונים ומאמרים ב-Hub",
   "marketplace.plugin.huggingface.description":
     "Hugging Face מאפשר לסוכנים לחפש מודלים, מערכי נתונים, Spaces, אוספים ומאמרים ב-Hugging Face Hub, לקרוא כרטיסי מודל וקובצי מאגר, להציג תצוגה מקדימה של מערכי נתונים ולחפש בתיעוד של Hugging Face. הוא משתמש בנתוני Hub ציבוריים ולא צריך חשבון ולא מפתח. הכלים רק קוראים: סוכנים לא יכולים ליצור מאגרים או להריץ משימות.",

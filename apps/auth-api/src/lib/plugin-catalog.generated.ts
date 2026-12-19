@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "73f62484163186370d40604345e03fb7699cabe520eae6eed6393243b49f129c",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -355,6 +355,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "de85730802e38802ee01f6695c0c4d3adba9381cf4b1665a52a228df00f01939",
+    },
+    {
+      slug: "quantplay",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "352d76a5d645e2b33b8ed60a4426e7231fbdc12f365f7eeb0ccb4c805fc24b76",
     },
     {
       slug: "1inch",
@@ -3855,6 +3861,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://robinhood.com",
     privacyPolicyUrl: "https://robinhood.com/us/en/support/articles/privacy-policy/",
     termsUrl: "https://robinhood.com/us/en/about/legal/",
+    skills: [],
+  },
+  quantplay: {
+    slug: "quantplay",
+    name: "Quantplay",
+    tagline: "Indian broker accounts and trading",
+    description:
+      "Quantplay connects agents to your Indian broker accounts at 10+ brokers, such as Zerodha, Upstox, Angel One and Kotak, with one sign-in. Agents can read positions, holdings, orders, margins, P&L, option chains and live market data, and place, modify or cancel orders and square off positions. Stoploss and target limits for each account run on Quantplay's servers and auto-exit positions when a limit is hit. Add your broker's API details in Quantplay once, then sign in through the browser and choose on the approval page whether agents can trade. Agents can place orders, so review each order before you approve it.",
+    category: "data-analytics",
+    creatorName: "Quantplay",
+    iconUrl: "https://cdn.quantplay.tech/globals/icon/web/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-positions", text: "What are my open positions and today's P&L?" },
+      { id: "prompt-holdings", text: "Show my holdings across all connected broker accounts." },
+      { id: "prompt-option-chain", text: "Show the NIFTY option chain for the nearest expiry." },
+    ],
+    apps: [
+      {
+        id: "app-quantplay-mcp",
+        name: "Quantplay",
+        description:
+          "Positions, holdings, orders, market data and trades at 10+ Indian brokers, over Quantplay's MCP server with browser sign-in.",
+        iconUrl: "https://cdn.quantplay.tech/globals/icon/web/apple-touch-icon.png",
+        server: {
+          name: "quantplay",
+          transport: "http",
+          url: "https://mcp.quantplay.tech/mcp",
+          auth: [{ id: "quantplay-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://www.quantplay.tech/ai-agents",
+    privacyPolicyUrl: "https://www.quantplay.tech/policies/privacy",
+    termsUrl: "https://www.quantplay.tech/policies/terms",
     skills: [],
   },
   "1inch": {

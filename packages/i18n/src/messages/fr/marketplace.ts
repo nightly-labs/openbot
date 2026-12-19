@@ -711,6 +711,16 @@ export const messages = {
     "Comment chaque action de ma liste de suivi Robinhood a-t-elle évolué cette semaine ?",
   "marketplace.plugin.robinhood.prompt.agenticCash":
     "Combien de liquidités y a-t-il sur mon compte Agentic Robinhood ?",
+  "marketplace.plugin.quantplay.tagline": "Comptes de courtage indiens et trading",
+  "marketplace.plugin.quantplay.description":
+    "Quantplay connecte les agents à vos comptes chez plus de 10 courtiers indiens, comme Zerodha, Upstox, Angel One et Kotak, avec une seule connexion. Les agents peuvent lire les positions, les avoirs, les ordres, les marges, les gains et pertes, les chaînes d'options et les données de marché en direct, et passer, modifier ou annuler des ordres et solder des positions. Les limites de stop loss et d'objectif de chaque compte tournent sur les serveurs de Quantplay et clôturent automatiquement les positions quand une limite est atteinte. Ajoutez une fois dans Quantplay les informations d'API de votre courtier, puis connectez-vous dans le navigateur et choisissez sur la page d'approbation si les agents peuvent trader. Les agents peuvent passer des ordres, alors vérifiez chaque ordre avant de l'approuver.",
+  "marketplace.plugin.quantplay.app":
+    "Positions, avoirs, ordres, données de marché et transactions chez plus de 10 courtiers indiens, via le serveur MCP de Quantplay avec connexion dans le navigateur.",
+  "marketplace.plugin.quantplay.prompt.positions":
+    "Quelles sont mes positions ouvertes et mes gains et pertes du jour ?",
+  "marketplace.plugin.quantplay.prompt.holdings": "Affiche mes avoirs sur tous les comptes de courtage connectés.",
+  "marketplace.plugin.quantplay.prompt.optionChain":
+    "Affiche la chaîne d'options NIFTY pour l'échéance la plus proche.",
   "marketplace.plugin.huggingface.tagline": "Modèles, jeux de données et articles sur le Hub",
   "marketplace.plugin.huggingface.description":
     "Hugging Face permet aux agents de rechercher des modèles, des jeux de données, des Spaces, des collections et des articles sur le Hugging Face Hub, de lire les model cards et les fichiers des dépôts, de prévisualiser des jeux de données et de rechercher dans la documentation de Hugging Face. Il utilise les données publiques du Hub et ne demande ni compte ni clé. Les outils ne font que lire : les agents ne peuvent pas créer de dépôts ni lancer de jobs.",

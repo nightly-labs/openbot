@@ -33,6 +33,7 @@ import type { PluginGuide } from "./plugin-guide";
 import { POSTHOG_PLUGIN_GUIDE } from "./posthog";
 import { POSTIZ_PLUGIN_GUIDE } from "./postiz";
 import { PRISMA_PLUGIN_GUIDE } from "./prisma";
+import { QUANTPLAY_PLUGIN_GUIDE } from "./quantplay";
 import { RAILWAY_PLUGIN_GUIDE } from "./railway";
 import { RENDER_PLUGIN_GUIDE } from "./render";
 import { RESEND_PLUGIN_GUIDE } from "./resend";
@@ -88,6 +89,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   clickup: CLICKUP_PLUGIN_GUIDE,
   coinbase: COINBASE_PLUGIN_GUIDE,
   robinhood: ROBINHOOD_PLUGIN_GUIDE,
+  quantplay: QUANTPLAY_PLUGIN_GUIDE,
   railway: RAILWAY_PLUGIN_GUIDE,
   render: RENDER_PLUGIN_GUIDE,
   prisma: PRISMA_PLUGIN_GUIDE,

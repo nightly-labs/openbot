@@ -718,6 +718,15 @@ export const messages = {
   "marketplace.plugin.robinhood.prompt.watchlist":
     "Wie hat sich jede Aktie auf meiner Robinhood-Watchlist diese Woche entwickelt?",
   "marketplace.plugin.robinhood.prompt.agenticCash": "Wie viel Bargeld liegt auf meinem Robinhood-Agentic-Konto?",
+  "marketplace.plugin.quantplay.tagline": "Indische Brokerkonten und Handel",
+  "marketplace.plugin.quantplay.description":
+    "Quantplay verbindet Agenten mit einer Anmeldung mit deinen Konten bei über 10 indischen Brokern wie Zerodha, Upstox, Angel One und Kotak. Agenten können Positionen, Bestände, Orders, Margins, Gewinn und Verlust, Optionsketten und Live-Marktdaten lesen sowie Orders aufgeben, ändern oder stornieren und Positionen glattstellen. Stoploss- und Zielgrenzen für jedes Konto laufen auf den Servern von Quantplay und schließen Positionen automatisch, wenn eine Grenze erreicht ist. Hinterlege die API-Daten deines Brokers einmal in Quantplay, melde dich dann im Browser an und lege auf der Freigabeseite fest, ob Agenten handeln dürfen. Agenten können Orders aufgeben, also prüfe jede Order, bevor du sie genehmigst.",
+  "marketplace.plugin.quantplay.app":
+    "Positionen, Bestände, Orders, Marktdaten und Trades bei über 10 indischen Brokern, über den MCP-Server von Quantplay mit Anmeldung im Browser.",
+  "marketplace.plugin.quantplay.prompt.positions":
+    "Welche Positionen habe ich offen, und wie ist mein Gewinn oder Verlust heute?",
+  "marketplace.plugin.quantplay.prompt.holdings": "Zeig meine Bestände über alle verbundenen Brokerkonten.",
+  "marketplace.plugin.quantplay.prompt.optionChain": "Zeig die NIFTY-Optionskette für den nächsten Verfallstermin.",
   "marketplace.plugin.huggingface.tagline": "Modelle, Datensätze und Paper auf dem Hub",
   "marketplace.plugin.huggingface.description":
     "Mit Hugging Face durchsuchen Agenten Modelle, Datensätze, Spaces, Collections und Paper auf dem Hugging Face Hub, lesen Model Cards und Repository-Dateien, zeigen eine Vorschau von Datensätzen und durchsuchen die Hugging-Face-Dokumentation. Es verwendet öffentliche Hub-Daten und braucht kein Konto und keinen Schlüssel. Die Tools lesen nur: Agenten können keine Repositorys anlegen und keine Jobs ausführen.",
