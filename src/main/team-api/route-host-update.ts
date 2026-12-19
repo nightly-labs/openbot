@@ -9,6 +9,10 @@ import {
   HOST_UPDATE_EARLY_ACCESS_ROUTES,
 } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
 import {
+  HOST_UPDATE_STATUS_V2_CAPABILITY,
+  HOST_UPDATE_STATUS_V2_ROUTES,
+} from "@openbot/contracts/team-protocol/host-update-status-v2";
+import {
   HOST_UPDATE_CAPABILITY,
   HOST_UPDATE_RESTART_MODES,
   HOST_UPDATE_ROUTES,
@@ -47,12 +51,19 @@ export async function routeHostUpdate(
     );
   }
   if (method === "POST" && EARLY_ACCESS_ROUTES.has(url.pathname)) return routeEarlyAccess(context, admin);
-  const memberRoute = MEMBER_ROUTES.has(url.pathname);
-  if (method !== "POST" || (!memberRoute && !ROUTES.has(url.pathname))) return "unmatched";
+  const detailed =
+    url.pathname === HOST_UPDATE_STATUS_V2_ROUTES.admin || url.pathname === HOST_UPDATE_STATUS_V2_ROUTES.member;
+  const memberRoute = MEMBER_ROUTES.has(url.pathname) || url.pathname === HOST_UPDATE_STATUS_V2_ROUTES.member;
+  if (method !== "POST" || (!detailed && !memberRoute && !ROUTES.has(url.pathname))) return "unmatched";
   const update = admin?.update;
   if (!update || !capabilities.has(memberRoute ? HOST_MEMBER_UPDATE_CAPABILITY : HOST_UPDATE_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.hostUpdateUnsupported"));
   if (!memberRoute) requireAdmin(member);
+  if (detailed) {
+    if (!capabilities.has(HOST_UPDATE_STATUS_V2_CAPABILITY))
+      throw new HttpError(400, sourceText("error.team.hostUpdateUnsupported"));
+    return json(200, wireSnapshot(update.snapshot(), true));
+  }
   try {
     if (memberRoute) {
       if (url.pathname === HOST_MEMBER_UPDATE_ROUTES.status) return json(200, wireSnapshot(update.snapshot()));
@@ -118,17 +129,16 @@ function settingsChange(autoDownload: unknown, autoInstall: unknown): HostUpdate
   };
 }
 
-function wireWaitReason(reason: string): string {
+function wireWaitReason(reason: string, detailed: boolean): string {
+  if (detailed && reason === "temporary-space") return reason;
   if (reason === "background-work") return "agent-turn";
   return WAIT_REASONS.has(reason) ? reason : "other";
 }
 
-function wireSnapshot(status: HostUpdateStatus): HostUpdateStatus {
+function wireSnapshot(status: HostUpdateStatus, detailed = false): HostUpdateStatus {
   if (!status.restart) return status;
-  const waitingFor = [...new Set(status.restart.waitingFor.map(wireWaitReason))].slice(
-    0,
-    HOST_UPDATE_WAIT_REASON_LIMIT,
-  );
+  const reasons = status.restart.waitingFor.map((reason) => wireWaitReason(reason, detailed));
+  const waitingFor = [...new Set(reasons)].slice(0, HOST_UPDATE_WAIT_REASON_LIMIT);
   return {
     ...status,
     restart: { ...status.restart, requestedBy: status.restart.requestedBy?.slice(0, 128) ?? null, waitingFor },

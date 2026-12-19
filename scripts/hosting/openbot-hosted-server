@@ -123,6 +123,30 @@ if [ "${1:-}" = --watchdog ]; then
   done
   exit 0
 fi
+low_temporary_space() {
+  local available size blocks files free
+  read -r available size blocks files free < <(stat -f -c '%a %S %b %c %d' -- "$1" 2>/dev/null) || return 1
+  (( (available * size < 2 * 1024 * 1024 && available * 4 < blocks) || (free < 16 && free * 4 < files) ))
+}
+
+if [ "${1:-}" != --in-session ]; then
+  waiting=""
+  while true; do
+    if low_temporary_space /tmp; then
+      folder=/tmp
+    elif [ "${TMPDIR:-/tmp}" != /tmp ] && low_temporary_space "$TMPDIR"; then
+      folder=TMPDIR
+    else
+      break
+    fi
+    if [ "$waiting" != "$folder" ]; then
+      echo "OpenBot is waiting for space in $folder. It checks again every 30 seconds." >&2
+      waiting=$folder
+    fi
+    sleep 30
+  done
+fi
+
 state="$HOME/.config/openbot-hosted"
 mode=hosted
 if [ -r /opt/OpenBot/hosted/mode ] && [ "$(</opt/OpenBot/hosted/mode)" = self ]; then mode=self; fi

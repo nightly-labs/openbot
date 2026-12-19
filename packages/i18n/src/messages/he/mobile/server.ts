@@ -1997,6 +1997,7 @@ export const messages = {
   "mobile.server.update.reason.fileTransfer": "העברת קבצים",
   "mobile.server.update.reason.browserControl": "שליטה של סוכן בדפדפן",
   "mobile.server.update.reason.updateOperation": "שלב עדכון אחר",
+  "mobile.server.update.reason.temporarySpace": "מקום פנוי לקבצים זמניים בשרת",
   "mobile.server.update.reason.initialization": "הפעלת OpenBot",
   "mobile.server.update.reason.other": "עבודה אחרת",
   "mobile.server.update.actionFailed": "פעולת השרת נכשלה.",

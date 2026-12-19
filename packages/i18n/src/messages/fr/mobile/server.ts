@@ -1712,6 +1712,7 @@ export const messages = {
   "mobile.server.update.reason.fileTransfer": "un transfert de fichier",
   "mobile.server.update.reason.browserControl": "le contrôle du navigateur par un agent",
   "mobile.server.update.reason.updateOperation": "une autre étape de mise à jour",
+  "mobile.server.update.reason.temporarySpace": "de l’espace libre pour les fichiers temporaires du serveur",
   "mobile.server.update.reason.initialization": "le démarrage d’OpenBot",
   "mobile.server.update.reason.other": "d’autres travaux",
   "mobile.server.update.actionFailed": "L’action sur le serveur a échoué.",

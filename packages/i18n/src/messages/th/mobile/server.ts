@@ -1849,6 +1849,7 @@ export const messages = {
   "mobile.server.update.reason.fileTransfer": "การโอนไฟล์",
   "mobile.server.update.reason.browserControl": "การควบคุมเบราว์เซอร์โดยเอเจนต์",
   "mobile.server.update.reason.updateOperation": "ขั้นตอนอัปเดตอื่น",
+  "mobile.server.update.reason.temporarySpace": "พื้นที่ว่างสำหรับไฟล์ชั่วคราวบนเซิร์ฟเวอร์",
   "mobile.server.update.reason.initialization": "การเริ่ม OpenBot",
   "mobile.server.update.reason.other": "งานอื่น",
   "mobile.server.update.actionFailed": "การดำเนินการของเซิร์ฟเวอร์ไม่สำเร็จ",

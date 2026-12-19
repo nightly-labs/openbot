@@ -2082,6 +2082,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.update.reason.fileTransfer": "a file transfer",
   "mobile.server.update.reason.browserControl": "browser control by an agent",
   "mobile.server.update.reason.updateOperation": "another update step",
+  "mobile.server.update.reason.temporarySpace": "free space for temporary files on the server",
   "mobile.server.update.reason.initialization": "the start of OpenBot",
   "mobile.server.update.reason.other": "other work",
   "mobile.server.update.actionFailed": "The server action failed.",

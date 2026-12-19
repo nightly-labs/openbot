@@ -803,6 +803,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "文件传输结束",
   "server.update.reason.browserControl": "助手对浏览器的控制",
   "server.update.reason.updateOperation": "另一个更新步骤完成",
+  "server.update.reason.temporarySpace": "服务器临时文件空间的释放",
   "server.update.reason.initialization": "OpenBot 的启动",
   "server.update.reason.openQuestion": "助手所提问题的回答",
   "server.update.reason.other": "其他工作结束",

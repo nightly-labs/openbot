@@ -337,6 +337,7 @@ import { HOST_PERSONALITY_CAPABILITY } from "@openbot/contracts/team-protocol/ho
 import { HOST_SHARED_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/host-shared-instructions-v1";
 import { HOST_SIGNAL_HOME_CAPABILITY } from "@openbot/contracts/team-protocol/host-signal-home-v1";
 import { HOST_UPDATE_EARLY_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
+import { HOST_UPDATE_STATUS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/host-update-status-v2";
 import {
   HOST_RESTART_EVENT,
   type HostRestartEvent,
@@ -4259,6 +4260,7 @@ export class TeamApiServer {
         if (
           capability === HOST_UPDATE_CAPABILITY ||
           capability === HOST_MEMBER_UPDATE_CAPABILITY ||
+          capability === HOST_UPDATE_STATUS_V2_CAPABILITY ||
           capability === HOST_UPDATE_EARLY_ACCESS_CAPABILITY
         )
           return this.#options.admin?.update !== undefined;

@@ -1663,6 +1663,7 @@ export const messages = {
   "mobile.server.update.reason.fileTransfer": "een bestandsoverdracht",
   "mobile.server.update.reason.browserControl": "browserbesturing door een agent",
   "mobile.server.update.reason.updateOperation": "een andere updatestap",
+  "mobile.server.update.reason.temporarySpace": "vrije ruimte voor tijdelijke bestanden op de server",
   "mobile.server.update.reason.initialization": "het opstarten van OpenBot",
   "mobile.server.update.reason.other": "ander werk",
   "mobile.server.update.actionFailed": "De serveractie is mislukt.",

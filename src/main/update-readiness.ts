@@ -1,3 +1,5 @@
+export const TEMPORARY_SPACE_POLL_MS = 30_000;
+
 export interface RestartReadinessInput {
   agentWork: string[];
   hostBlockers: string[];

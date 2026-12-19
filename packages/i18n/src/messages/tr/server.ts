@@ -810,6 +810,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "süren bir dosya aktarımı",
   "server.update.reason.browserControl": "bir ajanın tarayıcı denetimi",
   "server.update.reason.updateOperation": "güncellemenin başka bir adımı",
+  "server.update.reason.temporarySpace": "sunucudaki geçici dosyalar için boş alan",
   "server.update.reason.initialization": "OpenBot'un başlaması",
   "server.update.reason.openQuestion": "bir ajanın sorusuna yanıt",
   "server.update.reason.other": "diğer işler",

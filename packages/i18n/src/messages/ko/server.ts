@@ -819,6 +819,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "파일 전송",
   "server.update.reason.browserControl": "에이전트의 브라우저 제어",
   "server.update.reason.updateOperation": "다른 업데이트 단계",
+  "server.update.reason.temporarySpace": "서버의 임시 파일을 위한 여유 공간",
   "server.update.reason.initialization": "OpenBot 시작",
   "server.update.reason.openQuestion": "에이전트 질문에 대한 답변",
   "server.update.reason.other": "기타 작업",

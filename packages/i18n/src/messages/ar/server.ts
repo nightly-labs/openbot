@@ -964,6 +964,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "نقل ملف",
   "server.update.reason.browserControl": "تحكم وكيل في المتصفح",
   "server.update.reason.updateOperation": "خطوة تحديث أخرى",
+  "server.update.reason.temporarySpace": "مساحة خالية للملفات المؤقتة على الخادم",
   "server.update.reason.initialization": "بدء OpenBot",
   "server.update.reason.openQuestion": "إجابة عن سؤال من وكيل",
   "server.update.reason.other": "عمل آخر",

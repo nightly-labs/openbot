@@ -804,6 +804,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "檔案傳輸結束",
   "server.update.reason.browserControl": "助手對瀏覽器的控制",
   "server.update.reason.updateOperation": "另一個更新步驟完成",
+  "server.update.reason.temporarySpace": "伺服器臨時檔案空間的釋放",
   "server.update.reason.initialization": "OpenBot 的啟動",
   "server.update.reason.openQuestion": "助手所提問題的回答",
   "server.update.reason.other": "其他工作結束",

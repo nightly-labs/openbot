@@ -1667,6 +1667,7 @@ export const messages = {
   "mobile.server.update.reason.fileTransfer": "ファイル転送",
   "mobile.server.update.reason.browserControl": "エージェントによるブラウザー操作",
   "mobile.server.update.reason.updateOperation": "別のアップデート手順",
+  "mobile.server.update.reason.temporarySpace": "サーバーの一時ファイル用の空き容量",
   "mobile.server.update.reason.initialization": "OpenBot の起動",
   "mobile.server.update.reason.other": "その他の作業",
   "mobile.server.update.actionFailed": "サーバーの操作に失敗しました。",

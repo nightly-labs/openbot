@@ -150,6 +150,10 @@ import {
   HOST_UPDATE_EARLY_ACCESS_CAPABILITY,
   HOST_UPDATE_EARLY_ACCESS_ROUTES,
 } from "@openbot/contracts/team-protocol/host-update-early-access-v1";
+import {
+  HOST_UPDATE_STATUS_V2_CAPABILITY,
+  HOST_UPDATE_STATUS_V2_ROUTES,
+} from "@openbot/contracts/team-protocol/host-update-status-v2";
 import { HOST_UPDATE_CAPABILITY, HOST_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/host-update-v1";
 import {
   HOST_VOICE_MODEL_CAPABILITY,
@@ -326,15 +330,28 @@ export function hostAdminIpcHandlers({
 }: HostAdminIpcDependencies): Pick<IpcGroupHandlers, "hostAdmin"> {
   function remoteUpdate(serverId: string, route: string, body: HostUpdateBody): Promise<HostUpdateStatus> {
     const role = remoteServers.list().find((server) => server.id === serverId)?.role;
+    const detailed =
+      route === HOST_UPDATE_ROUTES.status &&
+      remoteServers.supportsCapability(serverId, HOST_UPDATE_STATUS_V2_CAPABILITY);
     const memberRoute = role === "member" && memberUpdateRoute(route);
     if (memberRoute && remoteServers.supportsCapability(serverId, HOST_MEMBER_UPDATE_CAPABILITY)) {
       return runCauseEffect(
-        remoteServers.request(serverId, memberRoute, decodeHostUpdateStatus, { method: "POST", body: {} }),
+        remoteServers.request(
+          serverId,
+          detailed ? HOST_UPDATE_STATUS_V2_ROUTES.member : memberRoute,
+          decodeHostUpdateStatus,
+          { method: "POST", body: {} },
+        ),
       );
     }
     if (!remoteServers.supportsCapability(serverId, HOST_UPDATE_CAPABILITY))
       throw new Error(sourceText("error.team.hostUpdateUnsupported"));
-    return runCauseEffect(remoteServers.request(serverId, route, decodeHostUpdateStatus, { method: "POST", body }));
+    return runCauseEffect(
+      remoteServers.request(serverId, detailed ? HOST_UPDATE_STATUS_V2_ROUTES.admin : route, decodeHostUpdateStatus, {
+        method: "POST",
+        body,
+      }),
+    );
   }
   function remoteEarlyAccess(serverId: string, route: string, body: { earlyAccess?: boolean }) {
     if (!remoteServers.supportsCapability(serverId, HOST_UPDATE_EARLY_ACCESS_CAPABILITY))

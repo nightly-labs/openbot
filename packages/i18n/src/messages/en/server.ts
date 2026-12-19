@@ -944,6 +944,7 @@ export const messages = defineMessages("server", {
   "server.update.reason.fileTransfer": "a file transfer",
   "server.update.reason.browserControl": "browser control by an agent",
   "server.update.reason.updateOperation": "another update step",
+  "server.update.reason.temporarySpace": "free space for temporary files on the server",
   "server.update.reason.initialization": "the start of OpenBot",
   "server.update.reason.openQuestion": "an answer to an agent's question",
   "server.update.reason.other": "other work",

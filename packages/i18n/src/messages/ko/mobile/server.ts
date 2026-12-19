@@ -1629,6 +1629,7 @@ export const messages = {
   "mobile.server.update.reason.fileTransfer": "파일 전송",
   "mobile.server.update.reason.browserControl": "에이전트의 브라우저 제어",
   "mobile.server.update.reason.updateOperation": "다른 업데이트 단계",
+  "mobile.server.update.reason.temporarySpace": "서버의 임시 파일을 위한 여유 공간",
   "mobile.server.update.reason.initialization": "OpenBot 시작",
   "mobile.server.update.reason.other": "기타 작업",
   "mobile.server.update.actionFailed": "서버 작업에 실패했어요.",

@@ -2,7 +2,7 @@ import type { IdleRestart as IdleRestartStatus, IdleRestartTarget, UpdateStatus 
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result } from "effect";
 import type { RoutineHoldWindow } from "../backend/routine-store";
-import { type RestartReadiness, withoutOpenQuestions } from "./update-readiness";
+import { type RestartReadiness, TEMPORARY_SPACE_POLL_MS, withoutOpenQuestions } from "./update-readiness";
 import type { UpdateService } from "./update-service";
 
 interface IdleRestartUpdater {
@@ -109,6 +109,14 @@ export class IdleRestart {
     if (status.target === "update" && this.#updater.getStatus().phase === "ready") {
       const staged = yield* Effect.result(this.#updater.stageUpdate());
       if (this.#status !== status || this.#restarting) return;
+      if (Result.isFailure(staged) && staged.failure._tag === "UpdateWaitingForSpace") {
+        if (!status.waitingFor.includes("temporary-space")) {
+          this.#log(`The update waits for free space in ${staged.failure.cause}.`);
+          this.#publish({ ...status, waitingFor: ["temporary-space"] });
+        }
+        this.#schedule(TEMPORARY_SPACE_POLL_MS);
+        return;
+      }
       if (Result.isFailure(staged)) {
         this.#failRestart(status, staged.failure.cause);
         return;

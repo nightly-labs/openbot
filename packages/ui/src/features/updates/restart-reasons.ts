@@ -13,6 +13,7 @@ const RESTART_REASON_LABELS: Record<string, AppTextKey> = {
   "file-transfer": "server.update.reason.fileTransfer",
   "browser-control": "server.update.reason.browserControl",
   "update-operation": "server.update.reason.updateOperation",
+  "temporary-space": "server.update.reason.temporarySpace",
   initialization: "server.update.reason.initialization",
   "open-question": "server.update.reason.openQuestion",
 };

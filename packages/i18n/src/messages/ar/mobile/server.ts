@@ -2195,6 +2195,7 @@ export const messages = {
   "mobile.server.update.reason.fileTransfer": "نقل ملف",
   "mobile.server.update.reason.browserControl": "تحكم وكيل في المتصفح",
   "mobile.server.update.reason.updateOperation": "خطوة تحديث أخرى",
+  "mobile.server.update.reason.temporarySpace": "مساحة خالية للملفات المؤقتة على الخادم",
   "mobile.server.update.reason.initialization": "بدء تشغيل OpenBot",
   "mobile.server.update.reason.other": "عمل آخر",
   "mobile.server.update.actionFailed": "فشل إجراء الخادم.",

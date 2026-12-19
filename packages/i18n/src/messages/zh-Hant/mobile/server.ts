@@ -1577,6 +1577,7 @@ export const messages = {
   "mobile.server.update.reason.fileTransfer": "一次檔案傳輸",
   "mobile.server.update.reason.browserControl": "助手對瀏覽器的控制",
   "mobile.server.update.reason.updateOperation": "更新的另一個環節",
+  "mobile.server.update.reason.temporarySpace": "伺服器臨時檔案空間的釋放",
   "mobile.server.update.reason.initialization": "OpenBot 的啟動",
   "mobile.server.update.reason.other": "其他任務",
   "mobile.server.update.actionFailed": "伺服器操作未成功。",
