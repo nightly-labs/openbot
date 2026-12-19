@@ -35,6 +35,7 @@ export { VOICE_LEVEL_COUNT } from "@openbot/ui/voice-recording";
 interface LiveSegments {
   samples: number;
   text: string;
+  onePassSamples: number;
 }
 
 export interface VoiceCloudStream {
@@ -125,7 +126,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
   let preparingModelId: VoiceModelId | null = null;
   let stopNotice: VoiceStopNotice | null = null;
   let usesDefaultParakeet = false;
-  let liveSegments: LiveSegments = { samples: 0, text: "" };
+  let liveSegments: LiveSegments = { samples: 0, text: "", onePassSamples: 0 };
 
   async function startVoiceRecording(threadKey?: string): Promise<void> {
     const agentId = conversationOwnerId(deps.props);
@@ -156,6 +157,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     try {
       const voice = conversationRuntime(deps.props).voice;
       let livePreview = true;
+      let onePassSamples = 0;
       let streamed = false;
       const [, modelStatus] = await Promise.all([
         Promise.all([voice.getSettings(), voice.getServer()]).then(([settings, server]) => {
@@ -163,6 +165,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
           const model = VOICE_MODELS.find((candidate) => candidate.id === settings.modelId);
           const own = server?.routes.dictation === true;
           livePreview = !own && (model?.livePreview ?? true);
+          onePassSamples = livePreview ? (model?.onePassSeconds ?? 0) * VOICE_AUDIO_LIMITS.sampleRate : 0;
           usesDefaultParakeet = !own && !settings.saved && settings.modelId === DEFAULT_VOICE_MODEL_ID;
           streamed = !own && model?.kind === "cloud" && model.provider === "elevenlabs";
         }),
@@ -200,7 +203,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       resources.voiceServerId = serverId;
       resources.voiceThreadSend = false;
       resources.voiceChunks = [];
-      const segments: LiveSegments = { samples: 0, text: "" };
+      const segments: LiveSegments = { samples: 0, text: "", onePassSamples };
       liveSegments = segments;
       deps.setVoiceLiveTranscript(null);
       recorder.addEventListener("dataavailable", (event) => {
@@ -398,7 +401,7 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     usesDefaultParakeet = false;
     const cloud = resources.voiceCloudStream;
     const segments = liveSegments;
-    liveSegments = { samples: 0, text: "" };
+    liveSegments = { samples: 0, text: "", onePassSamples: 0 };
     resources.voiceCloudStream = undefined;
     resources.voiceRecorder = undefined;
     resources.voiceAgentId = undefined;
@@ -438,8 +441,9 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       } else {
         if (chunks.length === 0) throw new Error(currentText().t("composer.voice.noSpeechRecorded"));
         const samples = await recordingToSamples(new Blob(chunks, { type: mimeType }));
-        const rest = await voice.transcribe({ audio: samplesToWav(samples.subarray(segments.samples)) });
-        result = { text: joinTranscriptText(segments.text, rest.text.trim()) };
+        const kept = samples.length > segments.onePassSamples ? segments : { samples: 0, text: "" };
+        const rest = await voice.transcribe({ audio: samplesToWav(samples.subarray(kept.samples)) });
+        result = { text: joinTranscriptText(kept.text, rest.text.trim()) };
       }
       if (!result.text.trim()) throw new Error(currentText().t("composer.voice.noSpeechDetected"));
       analytics.track("voice_transcription", {
