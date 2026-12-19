@@ -41,6 +41,9 @@ export function createCreditAgentsRail(options: {
   const saveFailed = (error: unknown) => {
     actionToast.error(errorMessage(error, t("app.rail.creditsAgentsSaveFailed")));
   };
+  const limitSaveFailed = (error: unknown) => {
+    actionToast.error(errorMessage(error, t("app.rail.creditsLimitSaveFailed")));
+  };
   const askSaveFailed = (error: unknown) => {
     actionToast.error(errorMessage(error, t("app.rail.creditsAskSaveFailed")));
   };
@@ -53,6 +56,17 @@ export function createCreditAgentsRail(options: {
     if (!id || agents() === undefined) return undefined;
     return (next) => {
       saveMediaApprovalCredits(id, { agents: next }, options.calls).catch(saveFailed);
+    };
+  };
+  const limit = (): number | undefined => {
+    const id = serverId();
+    return id ? mediaApprovalCredits(id)?.credits : undefined;
+  };
+  const changeLimit = (): ((credits: number) => void) | undefined => {
+    const id = serverId();
+    if (!id || limit() === undefined) return undefined;
+    return (credits) => {
+      saveMediaApprovalCredits(id, { credits }, options.calls).catch(limitSaveFailed);
     };
   };
   const ask = (): boolean | undefined => {
@@ -75,5 +89,5 @@ export function createCreditAgentsRail(options: {
       saveCreditAsksMuted(memberId, !next, options.asks).catch(askSaveFailed);
     };
   };
-  return { agents, change, ask, changeAsk };
+  return { agents, change, limit, changeLimit, ask, changeAsk };
 }

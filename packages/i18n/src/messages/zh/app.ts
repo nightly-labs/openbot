@@ -60,6 +60,7 @@ export const messages = {
   "app.rail.creditsAgents": "允许智能体使用积分",
   "app.rail.creditsAsk": "需要积分时询问",
   "app.rail.creditsAskSaveFailed": "无法更改积分询问设置。",
+  "app.rail.creditsLimitSaveFailed": "无法更改积分上限。",
   "app.rail.creditsHere": "此处 {amount}",
   "app.rail.creditsBalances": "积分余额",
   "app.rail.creditsSearch": "搜索余额",

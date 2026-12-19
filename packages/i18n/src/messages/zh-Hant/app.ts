@@ -61,6 +61,7 @@ export const messages = {
   "app.rail.creditsAgents": "允許智慧體使用點數",
   "app.rail.creditsAsk": "需要點數時詢問",
   "app.rail.creditsAskSaveFailed": "無法更改點數詢問設定。",
+  "app.rail.creditsLimitSaveFailed": "無法更改點數上限。",
   "app.rail.creditsHere": "此處 {amount}",
   "app.rail.creditsBalances": "點數餘額",
   "app.rail.creditsSearch": "搜尋餘額",

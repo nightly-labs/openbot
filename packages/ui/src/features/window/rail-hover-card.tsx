@@ -8,6 +8,11 @@ const OPEN_DELAY = 120;
 const CLOSE_DELAY = 180;
 const RAIL_GROUP = ".window-rail-group";
 
+function typingIn(content: HTMLElement | undefined): boolean {
+  const active = document.activeElement;
+  return active instanceof HTMLInputElement && active.type === "text" && content?.contains(active) === true;
+}
+
 function movesToRail(event: PointerEvent): boolean {
   return event.relatedTarget instanceof Element && event.relatedTarget.closest(RAIL_GROUP) !== null;
 }
@@ -66,7 +71,7 @@ export function createRailHoverCard() {
     },
     keep: () => clearTimeout(timer),
     leave: (event: PointerEvent) => {
-      if (!pressed()) settle(false, movesToRail(event) ? 0 : CLOSE_DELAY);
+      if (!pressed() && !typingIn(content)) settle(false, movesToRail(event) ? 0 : CLOSE_DELAY);
     },
     press: () => {
       if (open() && pressed()) {

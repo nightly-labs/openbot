@@ -74,6 +74,7 @@ export const messages = {
   "app.rail.creditsAgents": "يمكن للوكلاء استخدام الأرصدة",
   "app.rail.creditsAsk": "اسأل عند الحاجة إلى أرصدة",
   "app.rail.creditsAskSaveFailed": "تعذر تغيير أسئلة الأرصدة.",
+  "app.rail.creditsLimitSaveFailed": "تعذر تغيير حد الأرصدة.",
   "app.rail.creditsHere": "{amount} هنا",
   "app.rail.creditsBalances": "أرصدة الائتمان",
   "app.rail.creditsSearch": "البحث في الأرصدة",

@@ -315,6 +315,8 @@ export interface PageRailProps {
   creditWallet?: CreditsRailMenu | null | undefined;
   creditAgents?: boolean | undefined;
   onCreditAgentsChange?: ((agents: boolean) => void) | undefined;
+  creditLimit?: number | undefined;
+  onCreditLimitChange?: ((credits: number) => void) | undefined;
   creditAsk?: boolean | undefined;
   onCreditAskChange?: ((ask: boolean) => void) | undefined;
   onCreditMove?: CreditsRailChipProps["onMove"];
@@ -717,6 +719,8 @@ export function PageRail(props: PageRailProps) {
                       current={props.current === "credits"}
                       agents={props.creditAgents}
                       onAgentsChange={props.onCreditAgentsChange}
+                      limit={props.creditLimit}
+                      onLimitChange={props.onCreditLimitChange}
                       ask={props.creditAsk}
                       onAskChange={props.onCreditAskChange}
                       onMove={props.onCreditMove}

@@ -61,6 +61,7 @@ export const messages = {
   "app.rail.creditsAgentsSaveFailed": "เปลี่ยนการใช้เครดิตของเอเจนต์ไม่สำเร็จ",
   "app.rail.creditsAsk": "ถามเมื่อต้องใช้เครดิต",
   "app.rail.creditsAskSaveFailed": "เปลี่ยนการถามเรื่องเครดิตไม่สำเร็จ",
+  "app.rail.creditsLimitSaveFailed": "เปลี่ยนขีดจำกัดเครดิตไม่สำเร็จ",
   "app.rail.creditsHere": "ที่นี่ {amount}",
   "app.rail.creditsBalances": "ยอดเครดิต",
   "app.rail.creditsSearch": "ค้นหายอดเครดิต",

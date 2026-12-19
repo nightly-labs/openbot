@@ -63,6 +63,7 @@ export const messages = defineMessages("app", {
   "app.rail.creditsAgentsSaveFailed": "Could not change agent use of credits.",
   "app.rail.creditsAsk": "Ask when credits are needed",
   "app.rail.creditsAskSaveFailed": "Could not change the credit questions.",
+  "app.rail.creditsLimitSaveFailed": "Could not change the credit limit.",
   "app.rail.creditsHere": "{amount} here",
   "app.rail.creditsBalances": "Credit balances",
   "app.rail.creditsSearch": "Search balances",
