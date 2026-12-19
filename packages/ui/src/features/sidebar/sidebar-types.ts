@@ -68,6 +68,8 @@ export interface SidebarProps {
   agentStates: Record<string, SidebarAgentState>;
   channelWaits?: Record<string, SidebarChannelWait> | undefined;
   channelPreviewsPending?: boolean | undefined;
+  newChannelIds?: ReadonlySet<string> | undefined;
+  onChannelsSeen?: ((ids: readonly string[]) => void) | undefined;
   agentMoods: Record<string, AvatarMood>;
   layout: SidebarLayoutSnapshot;
   layoutMutable?: boolean | undefined;

@@ -79,6 +79,18 @@ export const messages = {
     other: "{count} чата",
   },
   "sidebar.section.count": { one: "({count})", few: "({count})", many: "({count})", other: "({count})" },
+  "sidebar.section.newChannels": {
+    one: "{count} новый канал",
+    few: "{count} новых канала",
+    many: "{count} новых каналов",
+    other: "{count} нового канала",
+  },
+  "sidebar.section.newChannelsShort": {
+    one: "{count} новый",
+    few: "{count} новых",
+    many: "{count} новых",
+    other: "{count} нового",
+  },
   "sidebar.section.people": "Участники",
   "sidebar.section.fallback": "Папка",
   "sidebar.folder.newInside": "Новая вложенная папка",

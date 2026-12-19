@@ -64,6 +64,8 @@ export const messages = {
   "sidebar.section.unassigned": "Nicht zugeordnet",
   "sidebar.section.chatCount": { one: "{count} Chat", other: "{count} Chats" },
   "sidebar.section.count": { one: "({count})", other: "({count})" },
+  "sidebar.section.newChannels": { one: "{count} neuer Kanal", other: "{count} neue Kanäle" },
+  "sidebar.section.newChannelsShort": { one: "{count} neu", other: "{count} neu" },
   "sidebar.section.people": "Personen",
   "sidebar.section.fallback": "Ordner",
   "sidebar.folder.newInside": "Neuer Unterordner",

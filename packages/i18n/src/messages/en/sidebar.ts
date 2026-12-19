@@ -63,6 +63,8 @@ export const messages = defineMessages("sidebar", {
   "sidebar.section.unassigned": "Unassigned",
   "sidebar.section.chatCount": { one: "{count} chat", other: "{count} chats" },
   "sidebar.section.count": { one: "({count})", other: "({count})" },
+  "sidebar.section.newChannels": { one: "{count} new channel", other: "{count} new channels" },
+  "sidebar.section.newChannelsShort": { one: "{count} new", other: "{count} new" },
   "sidebar.section.people": "People",
   "sidebar.section.fallback": "Folder",
   "sidebar.folder.newInside": "New folder inside",

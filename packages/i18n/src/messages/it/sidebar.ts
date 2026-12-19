@@ -64,6 +64,8 @@ export const messages = {
   "sidebar.section.unassigned": "Senza sezione",
   "sidebar.section.chatCount": { one: "{count} chat", other: "{count} chat" },
   "sidebar.section.count": { one: "({count})", other: "({count})" },
+  "sidebar.section.newChannels": { one: "{count} nuovo canale", other: "{count} nuovi canali" },
+  "sidebar.section.newChannelsShort": { one: "{count} nuovo", other: "{count} nuovi" },
   "sidebar.section.people": "Persone",
   "sidebar.section.fallback": "Cartella",
   "sidebar.folder.newInside": "Nuova sottocartella",

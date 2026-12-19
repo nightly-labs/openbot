@@ -26,6 +26,7 @@ function takeOlderWindow(target: ChannelPage, source: ChannelPage): void {
 }
 
 import type { ChannelFoldersMode } from "./channel-folders-port";
+import { createChannelNotices } from "./channel-notices";
 import type { ChannelsPort } from "./channels-port";
 
 interface ChannelsState {
@@ -46,6 +47,7 @@ export interface ChannelsEnvironment {
   port: () => ChannelsPort;
   agents: () => AgentProfile[];
   scopeKey: () => string;
+  noticeScope: () => readonly [string, string, number?];
   readSelection: (scope: string) => string | null;
   writeSelection: (channelId: string | null) => void;
   remote: () => boolean;
@@ -123,6 +125,7 @@ export function createChannelsController(env: ChannelsEnvironment) {
     archived: false,
     collapsed: false,
   });
+  const notices = createChannelNotices();
   let disposed = false;
   let pendingCommands = 0;
   let refreshId = 0;
@@ -279,7 +282,10 @@ export function createChannelsController(env: ChannelsEnvironment) {
         selected !== null && (channels ?? state.channels).some((channel) => channel.id === selected);
       const page = selectedExists && pageRead ? await pageRead : null;
       if (disposed || account !== env.scopeKey() || id !== refreshId) return;
-      if (channels) env.onList?.(channels, account);
+      if (channels) {
+        notices.list(env.noticeScope(), channels, state.selectedId);
+        env.onList?.(channels, account);
+      }
       if (selected !== state.selectedId) {
         if (channels)
           setState((state) => {
@@ -353,6 +359,7 @@ export function createChannelsController(env: ChannelsEnvironment) {
     if (!supported()) return;
     env.beforeOpen();
     env.writeSelection(channelId);
+    notices.markSeen([channelId]);
     keepPage(state.page);
     visitRead = null;
     const kept = keptPages.get(channelId) ?? null;
@@ -424,6 +431,7 @@ export function createChannelsController(env: ChannelsEnvironment) {
           }),
         );
       }
+      if (creating || channel.archived || attempt.type === "restore") notices.markSeen([channel.id]);
       const listed = applyChannel(channel);
       if (attempt.type === "read") clearUnread(attempt.channelId);
       const after = commandRead(attempt, creating, listed, attempt.channelId === state.selectedId);
@@ -550,6 +558,7 @@ export function createChannelsController(env: ChannelsEnvironment) {
     () => ({ scope: env.scopeKey(), supported: supported() }),
     (next, previous) => {
       const reset = next.scope !== previous?.scope;
+      if (reset || !next.supported) notices.reset();
       if (reset) {
         const selected = next.supported ? env.readSelection(next.scope) : null;
         refreshId += 1;
@@ -702,6 +711,8 @@ export function createChannelsController(env: ChannelsEnvironment) {
   }
   return {
     state,
+    newChannelIds: notices.newIds,
+    markChannelsSeen: notices.markSeen,
     port: env.port,
     hasUnread: () => state.channels.some((channel) => channel.unreadCount > 0),
     markAllRead,

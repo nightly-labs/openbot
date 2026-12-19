@@ -7,7 +7,7 @@ import {
   sidebarFolderHeight,
   sidebarFolderParents,
 } from "@openbot/contracts/ipc";
-import { createMemo, createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal } from "solid-js";
 import type { AgentProfile } from "../../../data";
 import { currentText } from "../../../text";
 import { teamMemberName } from "../../team/TeamPersonAvatar";
@@ -423,6 +423,31 @@ export function createSidebarDataStore(deps: {
     return sectionChatIdsDeep(sectionId).length;
   }
 
+  function sectionNewChannelCount(sectionId: string): number {
+    const ids = props.newChannelIds;
+    if (!ids?.size) return 0;
+    return sectionChatIdsDeep(sectionId).filter((id) => ids.has(id)).length;
+  }
+
+  createEffect(
+    () => {
+      const ids = props.newChannelIds;
+      if (!ids?.size || props.channelPreviewsPending) return [];
+      return [...ids].filter((id) => {
+        if (!channelById().has(id) || !chatShown(id)) return false;
+        if (!props.layout.sections.length || chatWaits(id) || chatInUnreadGroup(id)) return true;
+        if (pinnedKeys().has(sidebarPinnedItemKey({ kind: "channel", id }))) return true;
+        const section = sectionOfChat()(id);
+        return (
+          !sectionIsCollapsed(section) && !sidebarFolderAncestors(folderParents(), section).some(sectionIsCollapsed)
+        );
+      });
+    },
+    (ids) => {
+      if (ids.length) props.onChannelsSeen?.(ids);
+    },
+  );
+
   function sectionUnreadCount(sectionId: string): number {
     let count = 0;
     for (const chatId of sectionChatIdsDeep(sectionId)) {
@@ -544,6 +569,7 @@ export function createSidebarDataStore(deps: {
     sectionAcceptsChat,
     sectionCanNest,
     sectionChatCount,
+    sectionNewChannelCount,
     sectionChildren,
     sectionIsCollapsed,
     sectionIsInside,

@@ -67,6 +67,8 @@ export const messages = {
   "sidebar.section.unassigned": "Bölümsüz",
   "sidebar.section.chatCount": { one: "{count} sohbet", other: "{count} sohbet" },
   "sidebar.section.count": { one: "({count})", other: "({count})" },
+  "sidebar.section.newChannels": { one: "{count} yeni kanal", other: "{count} yeni kanal" },
+  "sidebar.section.newChannelsShort": { one: "{count} yeni", other: "{count} yeni" },
   "sidebar.section.people": "İnsanlar",
   "sidebar.section.fallback": "Klasör",
   "sidebar.folder.newInside": "Yeni alt klasör",

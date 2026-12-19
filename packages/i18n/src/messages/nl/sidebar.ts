@@ -67,6 +67,8 @@ export const messages = {
   "sidebar.section.unassigned": "Niet toegewezen",
   "sidebar.section.chatCount": { one: "{count} chat", other: "{count} chats" },
   "sidebar.section.count": { one: "({count})", other: "({count})" },
+  "sidebar.section.newChannels": { one: "{count} nieuw kanaal", other: "{count} nieuwe kanalen" },
+  "sidebar.section.newChannelsShort": { one: "{count} nieuw", other: "{count} nieuw" },
   "sidebar.section.people": "Personen",
   "sidebar.section.fallback": "Map",
   "sidebar.folder.newInside": "Nieuwe submap",

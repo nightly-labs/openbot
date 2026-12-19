@@ -34,6 +34,7 @@ export function SidebarSectionHeader(headerProps: { sectionId: string; name: str
     props,
     sectionCanNest,
     sectionChatCount,
+    sectionNewChannelCount,
     sectionChildren,
     sectionIsCollapsed,
     sectionLabel,
@@ -59,6 +60,7 @@ export function SidebarSectionHeader(headerProps: { sectionId: string; name: str
   const depth = () => headerProps.depth ?? 0;
   const parentId = () => sectionParent(headerProps.sectionId);
   const parentName = () => customSectionById().get(parentId() ?? "")?.name;
+  const added = createMemo(() => (collapsed() ? sectionNewChannelCount(headerProps.sectionId) : 0));
   const unread = () => (collapsed() ? sectionUnreadCount(headerProps.sectionId) : 0);
   const hidden = createMemo(() => (collapsed() ? sectionChatCount(headerProps.sectionId) : 0));
   const empty = () =>
@@ -126,6 +128,20 @@ export function SidebarSectionHeader(headerProps: { sectionId: string; name: str
               <span class="sr-only">{t("sidebar.section.chatCount", { count: hidden() })}</span>
             </Show>
             <span class="sidebar-folder-end">
+              <Show when={added() > 0}>
+                <Badge
+                  class="sidebar-channel-notice"
+                  variant="primary-light"
+                  aria-hidden="true"
+                  title={t("sidebar.section.newChannels", { count: added() })}
+                >
+                  <span class="sidebar-new-channels">{t("sidebar.section.newChannels", { count: added() })}</span>
+                  <span class="sidebar-new-channels-short">
+                    {t("sidebar.section.newChannelsShort", { count: added() })}
+                  </span>
+                </Badge>
+                <span class="sr-only">{t("sidebar.section.newChannels", { count: added() })}</span>
+              </Show>
               <Show when={unread() > 0}>
                 <Badge class="sidebar-folder-unread" variant="primary-light" aria-hidden="true">
                   {Math.min(unread(), 99)}

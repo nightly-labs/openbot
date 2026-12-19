@@ -64,6 +64,8 @@ export const messages = {
   "sidebar.section.unassigned": "ไม่ได้จัดกลุ่ม",
   "sidebar.section.chatCount": { other: "{count} แชท" },
   "sidebar.section.count": { other: "({count})" },
+  "sidebar.section.newChannels": { other: "ช่องใหม่ {count} ช่อง" },
+  "sidebar.section.newChannelsShort": { other: "ใหม่ {count}" },
   "sidebar.section.people": "บุคคล",
   "sidebar.section.fallback": "โฟลเดอร์",
   "sidebar.folder.newInside": "โฟลเดอร์ใหม่ภายใน",

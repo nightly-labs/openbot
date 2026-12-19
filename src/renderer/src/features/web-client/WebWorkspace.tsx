@@ -2557,6 +2557,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     workspace.state.capabilities.includes(CHANNEL_CHATS_CAPABILITY) &&
     Boolean(workspace.runtime.channels);
   const channelsListed = () => channelsSupported();
+  const newChannelIds = () =>
+    workspace.state.status === "online" && !workspace.state.panelsLoading && !workspace.state.panelsFailed
+      ? channels.newChannelIds()
+      : undefined;
   const sidebarChannels = () =>
     !channels.state.listed && (workspace.state.status !== "online" || channelsSupported())
       ? workspace.state.frameChannels
@@ -2588,6 +2592,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     port: () => channelsPort,
     agents: workspace.profiles,
     scopeKey: () => `${workspace.state.host?.hostId ?? ""}:${workspace.state.revocationRevision}`,
+    noticeScope: () => [props.accountId, workspace.state.host?.hostId ?? ""],
     readSelection: savedChannelId,
     writeSelection: (channelId) => {
       const hostId = workspace.state.host?.hostId;
@@ -4253,6 +4258,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                       activeDirectMemberId={null}
                       agentStates={sidebarAgentStates()}
                       channelWaits={sidebarChannelWaitStates()}
+                      newChannelIds={newChannelIds()}
+                      onChannelsSeen={channels.markChannelsSeen}
                       channelPreviewsPending={!channels.state.listed}
                       agentMoods={sidebarAgentMoods()}
                       layout={workspace.state.sidebarLayout}
