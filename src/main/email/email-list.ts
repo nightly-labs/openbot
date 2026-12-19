@@ -3,6 +3,7 @@ import { EMAIL_LIMITS } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { FetchMessageObject, FetchQueryObject, MailboxObject, MessageAddressObject, SearchObject } from "imapflow";
 import { type BoundedCache, type MessageCacheScope, mailboxKey, messageKey } from "./email-cache";
+import { emailError } from "./email-errors";
 import type { ImapSession } from "./email-imap";
 import { hasAttachments, partText, type TextPart, textPart } from "./email-structure";
 import { messageIds, parseHeaderBlock, previewText } from "./email-text";
@@ -199,7 +200,8 @@ const searchedUids = Effect.fn("EmailList.searched")(function* (
   before: number | undefined,
 ) {
   const found = yield* session.call((client) => client.search(criteria, { uid: true }));
-  const uids = [...(found || [])]
+  if (found === false) return yield* Effect.fail(emailError("server"));
+  const uids = [...(found ?? [])]
     .filter((uid) => before === undefined || uid < before)
     .sort((left, right) => right - left);
   return { uids: uids.slice(0, LIST_PAGE_SIZE), more: uids.length > LIST_PAGE_SIZE, flags: null } satisfies PageUids;
