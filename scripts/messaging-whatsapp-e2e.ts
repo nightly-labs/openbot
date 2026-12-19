@@ -2919,6 +2919,68 @@ async function run() {
       },
     );
 
+    await step(
+      "quotes: a reply to the owner's own message keeps its quote, a reply to an agent post does not (#31292)",
+      async () => {
+        const context = {
+          me: { number: OWNER, lid: `${OWNER_LID}@lid` },
+          openedAt: Date.now(),
+          now: Date.now(),
+          rules: {
+            ownNumber: true,
+            contacts: new Map<string, string>([[FRIEND, "Friend"]]),
+            groups: new Set<string>(),
+            readOnly: new Set<string>(),
+            everyMessage: new Set<string>(),
+          },
+          chats: new WhatsAppChatState(),
+          isOwnPost: (messageId: string) => messageId === "AGENT-POST",
+          threadOf: () => null,
+          numberForLid: async () => null,
+        };
+        const quoteOf = async (input: Parameters<typeof message>[0]) => {
+          const event = await whatsAppInbound(message(input), context);
+          assert.equal(event?.type, "message", "A reply did not reach the agent.");
+          return event?.type === "message" ? (event.message.replyTo?.text ?? null) : null;
+        };
+        const lidEvent = await whatsAppInbound(
+          message({
+            chat: `${FRIEND}@s.whatsapp.net`,
+            text: "Is this still on?",
+            quotedId: "OWNER-LID",
+            quotedParticipant: `${OWNER_LID}@lid`,
+          }),
+          context,
+        );
+        const lidAuthor = lidEvent?.type === "message" ? (lidEvent.message.replyTo?.authorName ?? null) : null;
+        assert.equal(lidAuthor, OWNER, "A quote of the owner's message under a LID did not name the owner's number.");
+        const selfChatOwn = await quoteOf({
+          chat: OWNER_JID,
+          fromMe: true,
+          text: "This is about the client call",
+          quotedId: "OWNER-FORWARD",
+          quotedParticipant: OWNER_JID,
+        });
+        assert.equal(selfChatOwn, "earlier", "A self-chat reply to the owner's message lost its quote.");
+        const contactOwn = await quoteOf({
+          chat: `${FRIEND}@s.whatsapp.net`,
+          text: "Which call?",
+          quotedId: "OWNER-TYPED",
+          quotedParticipant: OWNER_JID,
+        });
+        assert.equal(contactOwn, "earlier", "A contact's reply to the owner's message lost its quote.");
+        const agentPost = await quoteOf({
+          chat: OWNER_JID,
+          fromMe: true,
+          text: "Thanks",
+          quotedId: "AGENT-POST",
+          quotedParticipant: OWNER_JID,
+        });
+        assert.equal(agentPost, null, "A reply to an agent post repeated the post as a quote.");
+        return { selfChatOwn, contactOwn, agentPost, lidAuthor };
+      },
+    );
+
     await step("adapter: a post outside the allowed chats is refused, and a late edit becomes a new post", async () => {
       const values = credentials.get(connectionId(agents));
       assert.ok(values);
