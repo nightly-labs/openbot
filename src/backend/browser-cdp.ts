@@ -2669,6 +2669,8 @@ export class BrowserCdpEngine {
       this.#viewDialogWatches -= 1;
     };
     let sequence = 0;
+    let latestCapture = 0;
+    let latestMonotonicCapture = 0;
     const pacer = createFramePacer<{ data: string; width: number; height: number }>(({ data, width, height }) => {
       sequence += 1;
       onFrame({ image: Buffer.from(data, "base64"), width, height, sequence });
@@ -2682,6 +2684,13 @@ export class BrowserCdpEngine {
         .sendCommand("Page.screencastFrameAck", { sessionId: frameSessionId }, sessionId || undefined)
         .catch(() => undefined);
       if (!data) return;
+      const timestamp = numberValue(metadata?.timestamp);
+      const monotonic = numberValue(metadata?.monotonicTimestamp);
+      if (monotonic > 0 && latestMonotonicCapture > 0) {
+        if (monotonic < latestMonotonicCapture) return;
+      } else if (timestamp > 0 && timestamp < latestCapture && latestCapture <= Date.now() / 1000) return;
+      if (timestamp > 0) latestCapture = timestamp;
+      if (monotonic > 0) latestMonotonicCapture = monotonic;
       pacer.offer({
         data,
         width: Math.max(1, Math.round(numberValue(metadata?.deviceWidth))),
@@ -2699,6 +2708,8 @@ export class BrowserCdpEngine {
             yield* this.#leaseEffect(
               (send) =>
                 Effect.gen({ self: this }, function* () {
+                  latestCapture = 0;
+                  latestMonotonicCapture = 0;
                   this.#contents.debugger.on("message", listener);
                   this.#contents.debugger.on("detach", onDetach);
                   yield* Effect.gen({ self: this }, function* () {

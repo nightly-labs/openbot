@@ -822,6 +822,7 @@
     "@anthropic-ai/sdk": "0.137.0",
     "@betteroffice/xlsx": "0.6.1",
     "@cacheable/node-cache": "catalog:",
+    "@cornerstonejs/codec-libjpeg-turbo-8bit": "1.2.8",
     "@hapi/boom": "catalog:",
     "@indutny/simple-windows-notifications": "2.0.21",
     "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
