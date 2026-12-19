@@ -54,6 +54,7 @@ import {
 } from "@openbot/contracts/team-protocol/sync-v1";
 import { TEAM_OPEN_PROVIDERS_CAPABILITY } from "@openbot/contracts/team-protocol/v8";
 import { TEAM_ABSENT_CAPABILITIES_HEADER, TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
+import { createOpenBotLogger } from "@openbot/logging";
 import { createSyncClient, type SyncClient, type SyncLog } from "@openbot/team-client/sync-client";
 import { channelPageFromSync, conversationPageFromSync } from "@openbot/team-client/sync-pages";
 import { Effect } from "effect";
@@ -91,6 +92,7 @@ const META_CAPABILITIES = [...SYNC_CAPABILITIES, SYNC_LOG_META_CAPABILITY];
 const BASE_TIME = Date.UTC(2026, 10, 25, 10, 0, 0);
 const CHANNEL_SEED = 102;
 const BULK_CHANGES = 1_001;
+const PAGE_OVERFLOW_CHANGES = 101;
 
 interface Step {
   name: string;
@@ -211,6 +213,7 @@ const mailbox = new MailboxStore(userData, agentStore.sharedRoot, agentStore.dat
 const sidebar = new SidebarLayoutStore(join(userData, "sidebar-layout.json"));
 const team = new TeamStore(join(userData, "openbot-team-server-v2.json"));
 const sockets: WebSocket[] = [];
+const hostWarnings: string[] = [];
 let server: TeamApiServer | null = null;
 let agents: AgentService | null = null;
 const clients: SyncClient[] = [];
@@ -641,6 +644,7 @@ try {
     agentAccess,
     channels: service.channels,
     hiddenAgents: service,
+    logger: createOpenBotLogger("team-api", (line) => hostWarnings.push(line), "warn"),
   });
   port = await Effect.runPromise(server.start());
   const ownerToken = await login(OWNER);
@@ -989,6 +993,59 @@ try {
     await subscribeLog(live, agentLog, 100, agentView.cursor);
     return { rows: results };
   });
+
+  await step(
+    "reset: more than 100 changed messages since the cursor give the latest window, not an error",
+    async () => {
+      const bulkLog = syncName(AGENT_MESSAGES_SYNC_LOG.name, bulkAgent.id);
+      const first = await subscribeLog(live, bulkLog, 10);
+      live.send({ type: "sync-unsubscribe", collection: bulkLog });
+      await live.barrier();
+      writeAgentMessages(
+        bulkAgent.id,
+        Array.from({ length: PAGE_OVERFLOW_CHANGES }, (_, index) =>
+          message(`p${index + 1}`, "user", 5 + index, `Page overflow ${index}.`),
+        ),
+      );
+      const window = await subscribeLog(live, bulkLog, 10, first.cursor);
+      assert.equal(window.reset, true, "A diff of more than 100 messages was not a reset.");
+      await live.barrier();
+      assert.deepEqual(live.take(unavailableOf(bulkLog)), [], "The log became unavailable.");
+      const failures = hostWarnings.filter((line) => line.includes("Team sync could not read a collection"));
+      assert.deepEqual(failures, [], "The host could not read the log.");
+      sameAsHttp(AGENT_MESSAGES_SYNC_LOG, window.rows, (await agentPage(memberToken, bulkAgent.id, 10)).messages);
+      live.send({ type: "sync-unsubscribe", collection: bulkLog });
+      return { changed: PAGE_OVERFLOW_CHANGES, rows: window.rows.length };
+    },
+  );
+
+  await step(
+    "reset: more than 100 changed channel messages since the cursor give the latest window, not an error",
+    async () => {
+      await saveChannel(ownerToken, "channel-bulk", [visibleAgent.id]);
+      const bulkLog = syncName(CHANNEL_MESSAGES_SYNC_LOG.name, "channel-bulk");
+      const first = await subscribeLog(live, bulkLog, 10);
+      live.send({ type: "sync-unsubscribe", collection: bulkLog });
+      await live.barrier();
+      captureChannelMessages(
+        "channel-bulk",
+        Array.from({ length: PAGE_OVERFLOW_CHANGES }, (_, index) => ({
+          id: `cb${index + 1}`,
+          body: `Channel overflow ${index}.`,
+        })),
+      );
+      const window = await subscribeLog(live, bulkLog, 10, first.cursor);
+      assert.equal(window.reset, true, "A channel diff of more than 100 messages was not a reset.");
+      await live.barrier();
+      assert.deepEqual(live.take(unavailableOf(bulkLog)), [], "The channel log became unavailable.");
+      const failures = hostWarnings.filter((line) => line.includes("Team sync could not read a collection"));
+      assert.deepEqual(failures, [], "The host could not read the channel log.");
+      const http = await channelPage(memberToken, "channel-bulk");
+      sameAsHttp(CHANNEL_MESSAGES_SYNC_LOG, window.rows, http.messages.slice(-window.rows.length));
+      live.send({ type: "sync-unsubscribe", collection: bulkLog });
+      return { changed: PAGE_OVERFLOW_CHANGES, rows: window.rows.length };
+    },
+  );
 
   await step("reset: more than 1000 changed rows since the cursor give the latest window", async () => {
     const bulkLog = syncName(AGENT_MESSAGES_SYNC_LOG.name, bulkAgent.id);

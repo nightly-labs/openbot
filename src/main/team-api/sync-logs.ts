@@ -69,6 +69,7 @@ interface ThreadRowOrder {
 
 const MAX_SYNC_LOG_CHANGES = 1_000;
 const CHANNEL_PAGE_LIMIT = 100;
+const CONVERSATION_PAGE_LIMIT = 100;
 const ORDER_NUMBER_BIAS = 2 ** 52;
 const ORDER_NUMBER_WIDTH = 11;
 const ORDER_TIME_WIDTH = 24;
@@ -288,6 +289,7 @@ function agentMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncView
         messages.push(message);
         orders.set(message.id, threadRowOrder(change));
       }
+      if (messages.length > CONVERSATION_PAGE_LIMIT) return "reset";
       const { rows, references } = agentRows(
         sources,
         viewer,
@@ -420,6 +422,7 @@ function channelMessagesLog(sources: TeamSyncLogSources): SyncHostLog<TeamSyncVi
         const item = stored.get(messageId);
         return item && shownChannelMessage(item, viewer.hiddenAgentIds, settingLinks(viewer)) ? [item] : [];
       });
+      if (messages.length > CHANNEL_PAGE_LIMIT) return "reset";
       const rows = channelRows(sources, viewer, {
         channel: peerChannel(channels.store.get(channelId)),
         tasks: [],
