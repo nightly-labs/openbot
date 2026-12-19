@@ -240,12 +240,25 @@ try {
     assert.equal(store.get(agent.id)?.computerUse, before?.computerUse);
     report.accessChange = "refused while working";
   }
-  await runCauseEffect(store.updateAgent({ agentId: agent.id, access: "workspace" }));
   const followUp = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Check progress." }));
   const deliveryId = followUp.deliveries[0]?.id;
   assert.ok(deliveryId);
   await runCauseEffect(agents.steerQueuedMessage({ agentId: agent.id, deliveryId, expectedTurnId: heldTurn }));
   assert.equal(mailbox.getDelivery(deliveryId)?.delivery.turnId, heldTurn);
+  await runCauseEffect(store.updateAgent({ agentId: agent.id, access: "workspace" }));
+  const restrictedMessage = await runCauseEffect(
+    agents.sendMessage({ agentId: agent.id, text: "Check only the workspace." }),
+  );
+  const restrictedId = restrictedMessage.deliveries[0]?.id;
+  assert.ok(restrictedId);
+  await assert.rejects(
+    runCauseEffect(
+      agents.steerQueuedMessage({ agentId: agent.id, deliveryId: restrictedId, expectedTurnId: heldTurn }),
+    ),
+    { message: sourceText("error.provider.noAgentProcess", { provider: "Gemini" }) },
+  );
+  assert.equal(deliveryStatus(restrictedId), "queued");
+  await runCauseEffect(agents.cancelQueuedMessage(agent.id, restrictedId));
   await runCauseEffect(agents.interrupt(agent.id, heldTurn));
   await waitFor("Stop to end the original turn", () => idle(agent.id));
   assert.equal(deliveryStatus(heldId), "interrupted");

@@ -2567,7 +2567,6 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         chatGuidance: (...args) => this.followUps.chatGuidance(...args),
         routineRunsTurn: (agent, threadId, turnId) => this.#routineRunsTurn(agent, threadId, turnId),
         runningSession: (agent, threadId) => this.#runningSession(agent, threadId),
-        turnClient: (agentId, turnId) => this.#turn.turnClient(agentId, turnId),
         asksUserInTurn: (agentId, threadId, turnId) => this.#attention.asksUserInTurn(agentId, threadId, turnId),
       },
     });
@@ -5336,7 +5335,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         : returnTo !== undefined || moved || input.leaveUsageLimit
           ? returnTo
           : this.#returnWithChosenSettings(previous, input);
-    if (input.access === "workspace" && previous && this.#providers.workspaceNeedsNewProcess(previous)) {
+    if (
+      input.access === "workspace" &&
+      previous &&
+      !workspaceAccessEnforced(previous) &&
+      agentProviderDescriptor(providerForAgent(previous)).workspaceEnforcement === "confined-process"
+    ) {
       yield* lifecycleStep("check workspace access change", () => {
         if (this.#runtimeHandoverBusy(input.agentId) || this.#turn.hasProviderWork(input.agentId))
           throw new AgentSettingsRefused(sourceText("error.agent.waitBeforeAccessChange"));
