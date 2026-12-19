@@ -8,26 +8,31 @@ function accuracyOf(accuracy: number): number | null {
   return Number.isFinite(accuracy) && accuracy >= 0 ? Math.min(accuracy, BROWSER_LOCATION_ACCURACY_LIMIT) : null;
 }
 
-function readDeviceLocation(): Promise<BrowserLocation> {
-  return new Promise((resolve, reject) => {
+type LocationReadFailure = "denied" | "unavailable";
+type DeviceLocationRead = { location: BrowserLocation } | { failure: LocationReadFailure };
+
+function readDeviceLocation(): Promise<DeviceLocationRead> {
+  return new Promise((resolve) => {
     if (!("geolocation" in navigator)) {
-      reject(new Error("Location is not available on this device."));
+      resolve({ failure: "unavailable" });
       return;
     }
     navigator.geolocation.getCurrentPosition(
       ({ coords }) =>
         resolve({
-          latitude: coords.latitude,
-          longitude: coords.longitude,
-          accuracyMeters: accuracyOf(coords.accuracy),
+          location: {
+            latitude: coords.latitude,
+            longitude: coords.longitude,
+            accuracyMeters: accuracyOf(coords.accuracy),
+          },
         }),
-      (error) => reject(new Error(error.message)),
+      (error) => resolve({ failure: error.code === error.PERMISSION_DENIED ? "denied" : "unavailable" }),
       { enableHighAccuracy: false, maximumAge: LOCATION_MAX_AGE_MS, timeout: LOCATION_TIMEOUT_MS },
     );
   });
 }
 
-export type LocationAnswerResult = "answered" | "unavailable";
+export type LocationAnswerResult = "answered" | LocationReadFailure;
 
 export async function answerLocationRequest(
   browser: Pick<OpenBotDesktopApi["browser"], "answerPermission">,
@@ -38,8 +43,8 @@ export async function answerLocationRequest(
     await browser.answerPermission(answer);
     return "answered";
   }
-  const location = await readDeviceLocation().catch(() => null);
-  if (!location) return "unavailable";
-  await browser.answerPermission({ ...answer, location });
+  const read = await readDeviceLocation().catch((): DeviceLocationRead => ({ failure: "unavailable" }));
+  if ("failure" in read) return read.failure;
+  await browser.answerPermission({ ...answer, location: read.location });
   return "answered";
 }
