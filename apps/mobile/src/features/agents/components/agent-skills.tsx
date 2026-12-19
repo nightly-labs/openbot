@@ -90,14 +90,20 @@ export function AgentSkills({
     queryClient.setQueryData<InstalledSkill[] | null>(queryKey, (list) => list && change(list));
   }
 
-  function run(skill: InstalledSkill, send: () => Promise<void>, failure: string, onFailure?: () => void) {
+  function run(
+    skill: InstalledSkill,
+    send: () => Promise<void>,
+    failure: string,
+    onFailure?: () => void | Promise<void>,
+  ) {
     setBusy((current) => new Set(current).add(skill.skillId));
     send()
       .then(() => void haptics.notification("success"))
       .catch((cause: unknown) => {
-        onFailure?.();
+        const refresh = onFailure?.();
         const text = currentText();
         showFailureAlert(cause, "agent", failure, text.errorMessage(cause, text.t("mobile.agent.menu.actionFailed")));
+        return refresh;
       })
       .finally(() => setBusy((current) => withoutItem(current, skill.skillId)));
   }
@@ -174,7 +180,10 @@ export function AgentSkills({
         setUpdating((current) => withoutItem(current, skill.skillId));
       },
       currentText().t("mobile.agent.skill.updateFailed", { name: skill.name }),
-      () => setUpdating((current) => withoutItem(current, skill.skillId)),
+      () => {
+        setUpdating((current) => withoutItem(current, skill.skillId));
+        return queryClient.invalidateQueries({ queryKey, exact: true });
+      },
     );
   }
 
