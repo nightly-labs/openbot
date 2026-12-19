@@ -580,6 +580,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
   catalogAsMcpTools: true,
   quietAnswerMarker: true,
+  turnStallMs: HERMES_TURN_STALL_MS,
 };
 
 const CURSOR_STREAM_FAILURE = /\bRetriableError: \[(?:canceled|aborted|unavailable|deadline_exceeded)\] /u;
@@ -827,6 +828,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
     catalogAsMcpTools: true,
     quietAnswerMarker: true,
+    turnStallMs: HERMES_TURN_STALL_MS,
   },
   kimi: {
     ...CUSTOM_ACP_FLAVOR,
