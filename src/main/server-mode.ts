@@ -254,6 +254,8 @@ export class ServerMode {
         return runCauseEffect(this.#rename(body.get("name") ?? ""));
       case "POST /v1/mobile-connect":
         return runCauseEffect(this.#mobileConnect());
+      case "POST /v1/publish":
+        return runCauseEffect(this.#publishByHand());
       case "POST /v1/logout":
         await runCauseEffect(
           this.#options.centralAuth.logout().pipe(Effect.mapError(({ cause }) => new RemoteWorkflowError({ cause }))),
@@ -278,6 +280,7 @@ export class ServerMode {
         server: host.phase,
         server_name: host.serverName ?? this.#pendingName,
         server_message: this.#publishError ?? host.message,
+        server_removed: host.phase === "idle" && host.message === sourceText("status.host.removed") ? 1 : null,
         ...this.#memoryLines(),
       },
     };
@@ -377,6 +380,16 @@ export class ServerMode {
     const ticket = yield* createHostedMobileConnect(this.#options).pipe(toRemoteWorkflowError);
     const qr = yield* remoteCall(() => QRCode.toString(ticket.qrData, { type: "terminal", small: true }));
     return { status: 200, lines: { qr: Buffer.from(qr).toString("base64"), expires_at: ticket.expiresAt } };
+  });
+
+  readonly #publishByHand = Effect.fn("ServerMode.publishByHand")(function* (
+    this: ServerMode,
+  ): Effect.fn.Return<Answer> {
+    const account = this.#options.centralAuth.getState();
+    if (account.status !== "signed_in") return issueFailure(account);
+    yield* this.publish().pipe(Effect.ignore);
+    if (this.#publishError) return failure(502, "publish_failed", this.#publishError);
+    return this.#status();
   });
 
   readonly #rename = Effect.fn("ServerMode.rename")(function* (

@@ -154,6 +154,7 @@ open a database that a newer one migrated. It also refuses a computer that is a 
 | `openbot login [<email>] [--name <name>]` | Sign in with an email code. |
 | `openbot login --claim [--name <name>]` | Sign in with an operator's one-time claim (see [Sign in with a server claim](#sign-in-with-a-server-claim)). |
 | `openbot mobile-connect` | Show a Mobile Connect QR code for the phone app (see [Phone app](#phone-app)). |
+| `openbot publish` | Publish the server again when `openbot status` says that the owner removed it from the account. A restart does not publish it again. |
 | `openbot logout` | Sign out. The server is not available until the next sign-in. |
 | `openbot name <name>` | Change the server name. |
 | `openbot logs [-f]` | Show the journal of `openbot.service`. |
@@ -391,8 +392,8 @@ interrupted copy, starts the service, and exits with an error.
 
 The `openbot` command talks to main over HTTP on a Unix socket, with form bodies and `key=value`
 text answers, so it needs only `curl`. The routes are `GET /v1/status`, `POST /v1/login/start`,
-`POST /v1/login/verify`, `POST /v1/login/claim`, `POST /v1/name`, `POST /v1/mobile-connect` and
-`POST /v1/logout`.
+`POST /v1/login/verify`, `POST /v1/login/claim`, `POST /v1/name`, `POST /v1/mobile-connect`,
+`POST /v1/publish` and `POST /v1/logout`.
 
 Threat model:
 

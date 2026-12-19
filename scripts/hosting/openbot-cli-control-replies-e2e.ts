@@ -540,6 +540,94 @@ const cases: Case[] = [
     exitCode: 1,
     stderr: ["OpenBot sent an invalid Mobile Connect code."],
   },
+  {
+    name: "status of a server that the owner removed",
+    args: ["status"],
+    replies: [
+      {
+        status: 200,
+        lines: statusLines({
+          account: "signed_in",
+          email: "owner@example.com",
+          server: "idle",
+          server_message: "This OpenBot was removed from your account. Publish it again to share it.",
+          server_removed: "1",
+        }),
+      },
+    ],
+    exitCode: 0,
+    stdout: [
+      "Server: Office (idle)",
+      "This server was removed from your account. To publish it again, run: openbot publish",
+    ],
+  },
+  {
+    name: "status of a private server that was not removed",
+    args: ["status"],
+    replies: [
+      {
+        status: 200,
+        lines: statusLines({
+          account: "signed_in",
+          email: "owner@example.com",
+          server: "idle",
+          server_message: "This OpenBot is private.",
+        }),
+      },
+    ],
+    exitCode: 0,
+    stdout: ["Server: Office (idle)"],
+    absent: ["openbot publish"],
+  },
+  {
+    name: "publish of a removed server",
+    args: ["publish"],
+    replies: [{ status: 200, lines: statusLines({ account: "signed_in", email: "owner@example.com" }) }],
+    exitCode: 0,
+    stdout: ["Server: Office (online)"],
+    absent: ["openbot publish"],
+  },
+  {
+    name: "publish that the account service refuses",
+    args: ["publish"],
+    replies: [
+      {
+        status: 200,
+        lines: statusLines({
+          account: "signed_in",
+          email: "owner@example.com",
+          server: "error",
+          server_message: "The owner removed this server from the account.",
+        }),
+      },
+    ],
+    exitCode: 1,
+    stdout: ["Server: Office (error)", "The owner removed this server from the account."],
+  },
+  {
+    name: "publish of a server that is still stopping and then stays private",
+    args: ["publish"],
+    replies: [
+      { status: 200, lines: statusLines({ account: "signed_in", email: "owner@example.com", server: "stopping" }) },
+      { status: 200, lines: statusLines({ account: "signed_in", email: "owner@example.com", server: "idle" }) },
+    ],
+    exitCode: 1,
+    stdout: ["Server: Office (idle)"],
+  },
+  {
+    name: "publish that cannot name the server",
+    args: ["publish"],
+    replies: [{ status: 502, lines: { error: "publish_failed", message: "The account server does not answer." } }],
+    exitCode: 1,
+    stderr: ["The account server does not answer."],
+  },
+  {
+    name: "publish of a server that is signed out",
+    args: ["publish"],
+    replies: [{ status: 409, lines: { error: "account_signed_out" } }],
+    exitCode: 1,
+    stderr: ["Sign in first with: openbot login"],
+  },
 ];
 
 let replies: Reply[] = [];

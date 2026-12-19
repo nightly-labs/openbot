@@ -22,6 +22,8 @@ Usage: openbot <command>
                                  standard input, or a hidden prompt in a terminal.
   mobile-connect                 Show a QR code that connects the OpenBot phone app to this
                                  account. It works for one sign-in and expires after two minutes.
+  publish                        Publish the server again after it was removed from the account.
+                                 The server then shows in the server list of the account again.
   logout                         Sign out. The server stops until the next sign-in.
   name <name>                    Change the server name.
   logs [-f]                      Show the OpenBot log.
@@ -266,6 +268,9 @@ show_status() {
   esac
   if [ -n "$name" ]; then echo "Server: $name ($server)"; else echo "Server: $server"; fi
   case $server in error | unconfigured) if [ -n "$message" ]; then echo "  $message"; fi ;; esac
+  if [ "$(value server_removed)" = 1 ]; then
+    echo "  This server was removed from your account. To publish it again, run: openbot publish"
+  fi
   if [ -n "$(value memory_limit)" ]; then
     limit=$(number_value memory_limit "memory limit")
     available=$(number_value memory_available "free memory value")
@@ -354,6 +359,19 @@ mobile_connect_command() {
   printf '%s\n' "$qr"
   echo "In the OpenBot phone app, select Scan QR code and scan this code."
   echo "It works for one sign-in and expires in $((10#$expires_at / 1000 - $(date +%s))) seconds. Run the command again for a new code."
+}
+
+publish_command() {
+  local second
+  control POST /v1/publish
+  check_answer || exit 1
+  for ((second = 0; second < 90; second += 2)); do
+    case $(value server) in starting | stopping) ;; *) break ;; esac
+    sleep 2
+    control GET /v1/status
+  done
+  show_status
+  [ "$(value server)" = online ] || exit 1
 }
 
 logs_command() {
@@ -453,6 +471,7 @@ case $command in
     show_status
     ;;
   mobile-connect) mobile_connect_command ;;
+  publish) publish_command ;;
   logs) logs_command "$@" ;;
   start | stop | restart)
     require_host "run docker $command <container> on the host"
