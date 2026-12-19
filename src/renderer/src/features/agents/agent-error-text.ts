@@ -1,11 +1,14 @@
-import { agentProviderName, isAgentProvider } from "@openbot/contracts/ipc";
+import { type AgentRuntimeSnapshot, agentProviderName, isAgentProvider } from "@openbot/contracts/ipc";
 import { matchingSourceKeys } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { currentText } from "@openbot/ui/text";
 import { userErrorKeepsDetails } from "@openbot/user-errors";
 
+const COMPACTION_RETRY_NOTICE_KEY = "error.backend.contextCompactionRetrying";
+
 const RETRY_NOTICE_KEYS: ReadonlySet<string> = new Set([
+  COMPACTION_RETRY_NOTICE_KEY,
   "error.backend.providerRetrying",
   "error.backend.providerRetryingLargeContext",
   "error.backend.providerModelAtCapacity",
@@ -16,16 +19,68 @@ export function isRetryNotice(message: string): boolean {
   return matchingSourceKeys(message.trim()).some((sourceKey) => RETRY_NOTICE_KEYS.has(sourceKey));
 }
 
+function isCompactionRetryNotice(message: string): boolean {
+  return matchingSourceKeys(message.trim()).includes(COMPACTION_RETRY_NOTICE_KEY);
+}
+
 export function createTurnErrorBanners() {
   const retryNotices = new Map<string, string>();
   const errors = new Map<string, string>();
   const errorsBeforeTurn = new Map<string, string>();
+  const compactions = new Map<string, { running: boolean; mainCompactionId: string | undefined }>();
+  const compactionNotices = new Map<
+    string,
+    { readable: string; seenRunning: boolean; mainCompactionBefore: string | undefined }
+  >();
   return {
     noteError(key: string, message: string, readable: string): void {
       errors.set(key, readable);
       errorsBeforeTurn.delete(key);
-      if (isRetryNotice(message)) retryNotices.set(key, readable);
+      const compactionNotice = isCompactionRetryNotice(message);
+      if (isRetryNotice(message) && !compactionNotice) retryNotices.set(key, readable);
       else retryNotices.delete(key);
+      if (!compactionNotice) {
+        compactionNotices.delete(key);
+        return;
+      }
+      const compaction = compactions.get(key);
+      compactionNotices.set(key, {
+        readable,
+        seenRunning: compaction?.running ?? false,
+        mainCompactionBefore: compaction?.running ? undefined : compaction?.mainCompactionId,
+      });
+    },
+    clearAfterCompaction<Run extends { message: string }>(
+      snapshot: AgentRuntimeSnapshot,
+      keyOf: (agentId: string) => string,
+      setErrors: BannerUpdate<string>,
+      setRuns: BannerUpdate<Run>,
+    ): void {
+      if (snapshot.contextStates === undefined) return;
+      const running = new Set<string>();
+      for (const state of [...snapshot.contextStates, ...(snapshot.threadContextStates ?? [])])
+        if (state.compaction?.status === "running") running.add(keyOf(state.agentId));
+      const mainCompactionIds = new Map(
+        snapshot.contextStates.map((state) => [keyOf(state.agentId), state.compaction?.id] as const),
+      );
+      for (const agent of snapshot.agents) {
+        const key = keyOf(agent.id);
+        const compaction = { running: running.has(key), mainCompactionId: mainCompactionIds.get(key) };
+        compactions.set(key, compaction);
+        const notice = compactionNotices.get(key);
+        if (!notice) continue;
+        if (compaction.running) {
+          notice.seenRunning = true;
+          continue;
+        }
+        const newerCompactionEnded =
+          compaction.mainCompactionId !== undefined && compaction.mainCompactionId !== notice.mainCompactionBefore;
+        if (!notice.seenRunning && !newerCompactionEnded) continue;
+        compactionNotices.delete(key);
+        if (errors.get(key) === notice.readable) errors.delete(key);
+        setErrors((current) => (current[key] === notice.readable ? withoutBanner(current, key) : current));
+        setRuns((current) => (current[key]?.message === notice.readable ? withoutBanner(current, key) : current));
+      }
     },
     noteTurnStarted(key: string): void {
       const error = errors.get(key);
