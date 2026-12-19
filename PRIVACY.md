@@ -324,7 +324,9 @@ changes to data. API keys and peer credentials stay valid until the owner or an 
 Later requests for the connection list do not return the key.
 
 The host stores messages and attachments as it does for other agent tasks. The agent's provider
-processes the input. Depending on the grant, an app can get replies, files, chat messages,
+processes the input. When an app creates an agent through MCP, the host can select a different
+connected provider if the default cannot run with Workspace only. Check the returned provider
+and model before you share the agent. Depending on the grant, an app can get replies, files, chat messages,
 memories, channel history, records, agent settings and member information. It can keep or forward
 what it gets. A grant with delegation can also send work to another host. OpenBot masks known
 secrets in text responses. Only share files that you have checked. A file can contain private

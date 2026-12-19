@@ -245,7 +245,7 @@ import { PARTIAL_LIST_RECHECK_MS } from "./acp-flavor";
 import type { AgentFolderGrants } from "./agent/agent-folders-tool";
 import { AgentMemories } from "./agent/agent-memories";
 import { AgentRemoval, AgentRemovalFailed } from "./agent/agent-removal";
-import { AgentSettingsRefused } from "./agent/agent-settings-refused";
+import { AgentSettingsRefused, WorkspaceModelUnavailable } from "./agent/agent-settings-refused";
 import { automaticApiReference } from "./agent/api-reference";
 import type { ApprovalAutomationPolicy } from "./agent/approval-automation";
 import { AttachmentGateway } from "./agent/attachment-gateway";
@@ -4574,13 +4574,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #assignNewAgentModel(
     agent: AgentSummary,
-    input: Omit<CreateAgentInput, "initialMessage">,
+    input: Omit<CreateAgentInput, "initialMessage"> & { workspaceOnly?: boolean },
     needsModel: boolean,
     startOnRunnableProvider = false,
   ) {
     return this.#endpoints
       .runExclusive(() =>
         Effect.gen({ self: this }, function* () {
+          if (input.workspaceOnly) {
+            const starting = yield* this.#workspaceStartingChoice();
+            return yield* this.#landOnStartingChoice(agent, starting);
+          }
           const available = this.#endpoints.available();
           const poolAccount =
             input.provider && input.model && !input.providerAccountId
@@ -4672,6 +4676,28 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     });
   }
 
+  #workspaceStartingChoice() {
+    return lifecycleStep("select workspace model", () => {
+      const ready = new Set(
+        this.getStatus()
+          .providers?.filter((row) => row.state === "available" && !row.off && !workspaceOnlyUnavailable(row.id))
+          .map((row) => row.id),
+      );
+      const preference = this.#preference();
+      const choice = startingChoice(
+        this.#startingModels().filter((model) => ready.has(model.provider)),
+        preference,
+        { developmentDefaults: this.#developmentDefaults, providerAvailable: (provider) => ready.has(provider) },
+      );
+      if (choice) return choice;
+      throw new WorkspaceModelUnavailable(
+        workspaceOnlyUnavailable(preference.provider)
+          ? sourceText("error.agent.workspaceOnlyMacOnly")
+          : sourceText("error.agent.noStartingModelInSettings", { provider: providerLabel(preference.provider) }),
+      );
+    });
+  }
+
   #runnableStartingChoice(): ModelChoice | null {
     return runnableStartingChoice(this.#startingModels(), this.#preference(), this.getStatus().providers ?? [], {
       developmentDefaults: this.#developmentDefaults,
@@ -4707,6 +4733,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       workspaceOnly?: boolean;
     },
   ) {
+    if (input.workspaceOnly) yield* this.#workspaceStartingChoice();
     let agent = yield* this.#store
       .createAgent(input)
       .pipe(

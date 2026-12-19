@@ -14,6 +14,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import { z } from "zod";
+import { WorkspaceModelUnavailable } from "../backend/agent/agent-settings-refused";
 import { permitsMcpTasks } from "../backend/agent/mcp-task-access";
 import type { AgentTables } from "../backend/agent-data/agent-tables";
 import type { AgentService } from "../backend/agent-service";
@@ -594,17 +595,23 @@ export function registerMcpActions(host: McpActionHost, { grant, sender, registe
   register(
     "agents",
     "create_agent",
-    "Create a workspace-only agent. The owner must grant access to this new agent separately.",
+    "Create a workspace-only agent. If the default provider cannot run it, OpenBot selects another available provider. Tell the user which provider and model were selected. On workspace_model_unavailable, ask the owner to connect a compatible provider in Server settings > Providers and retry. The owner must grant access to this new agent separately.",
     { name, title: title.default(""), description: description.default("") },
     true,
     (input, key) =>
       Effect.gen(function* () {
-        const created = yield* agents.createAgentProfile({
-          ...input,
-          avatarSeed: key,
-          avatarHue: null,
-          workspaceOnly: true,
-        });
+        const created = yield* agents
+          .createAgentProfile({
+            ...input,
+            avatarSeed: key,
+            avatarHue: null,
+            workspaceOnly: true,
+          })
+          .pipe(
+            Effect.mapError((failure) =>
+              failure.cause instanceof WorkspaceModelUnavailable ? mcpFailure("workspace_model_unavailable") : failure,
+            ),
+          );
         return { agent: profile(created) };
       }),
   );
