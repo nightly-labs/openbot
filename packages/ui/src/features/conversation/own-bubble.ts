@@ -19,7 +19,7 @@ export function isChatBubbleStyle(value: unknown): value is ChatBubbleStyle {
 }
 
 function agentFaceColor(agent: AgentProfile): AvatarColor | undefined {
-  if (agent.avatarUrl !== null) return undefined;
+  if (agent.avatarUrl !== null && agent.avatarHue === null && (agent.avatarColor ?? null) === null) return undefined;
   const color = avatarHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor ?? null).toLowerCase();
   return isAvatarColor(color) ? color : undefined;
 }
