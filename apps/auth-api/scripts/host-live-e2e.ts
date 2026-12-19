@@ -289,7 +289,8 @@ function upgradeReply(url: string, headers: Record<string, string>): Promise<{ s
   return new Promise((resolveStatus) => {
     const socket = new WebSocket(url, { headers });
     socket.on("unexpected-response", (_request, response) => {
-      resolveStatus({ status: response.statusCode ?? 0, retryAfter: response.headers["retry-after"] });
+      const retryAfter = response.headers["retry-after"];
+      resolveStatus({ status: response.statusCode ?? 0, ...(retryAfter === undefined ? {} : { retryAfter }) });
       socket.terminate();
     });
     socket.on("open", () => {
