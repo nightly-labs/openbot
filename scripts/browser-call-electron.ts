@@ -657,7 +657,7 @@ async function startMeet(
   const before = new Set(webContents.getAllWebContents());
   const link = `${meet}${url.pathname}?authuser=0`;
   if (!meetChat) await retryInvite(chat, link, setLimit);
-  const command = meetChat ? link : `${link}\nDołącz do rozmowy`;
+  const command = meetChat ? `${link}\nDołącz do rozmowy` : "try again now";
   const start = chat.statuses.length;
   const messageId = await chat.command(command, "invite-test");
   assert.equal(await chat.command(command, "invite-test"), messageId);

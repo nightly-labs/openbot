@@ -8851,8 +8851,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     timezone?: string,
     fromChrome = false,
     privileged = true,
+    supportsMeet = true,
   ): Effect.fn.Return<QueuedMessageReceipt, AgentLifecycleFailed> {
-    const allowMeet = privileged && !fromChrome && !this.#stopping;
+    const allowMeet = supportsMeet && privileged && !fromChrome && !this.#stopping;
     if (this.#meet && (meetCommand(input) || (allowMeet && isMeetRetryMessage(input)))) {
       if (!allowMeet || input.taskId || !this.#store.has(input.agentId)) return yield* this.#meetCommandError();
       const handled = yield* this.#meet

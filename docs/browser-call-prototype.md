@@ -161,7 +161,7 @@ OpenBot adds each segment to the agent chat as a system message. Ordinary speech
 The test checks the chat update before the organizer speaks again. It then reads the conversation to check the order and contents.
 The default automated test disables all model providers. The test checks that the guest sent no audio and that the agent has no active or queued turn.
 It limits the test browser to one tab to make the first requests fail before they reach Google.
-It restores the tab limit and sends the link followed by `Dołącz do rozmowy` to join the private meeting.
+It restores the tab limit and sends `try again now` to join the private meeting.
 On join and reconnect, it checks that the organizer stays in the call and the guest uses a separate temporary session.
 The test also checks an earlier browser failure, a different sender, an expired link, a change of subject and a call that ended.
 
@@ -237,6 +237,7 @@ Sign in to the Codex CLI. This test uses the model for several replies, a public
 bun scripts/browser-call-e2e.ts --live --meet-chat
 ```
 
+The organizer invites the guest with the link followed by `Dołącz do rozmowy`.
 The organizer states a launch date, posts the retreat city in Meet chat and continues the discussion. After eight more lines, the organizer asks for the date aloud and for the city with a typed mention.
 The test checks both answers in the organizer’s Meet chat. It checks a public search, progress updates and the saved spreadsheet.
 It reconnects while Chief works on a typed request. It checks the **Retry** action and verifies that the same thread still contains the spreadsheet.

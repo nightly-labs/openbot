@@ -31,6 +31,7 @@ import {
   teamCapabilityHeaders,
 } from "@openbot/contracts/team-protocol/current";
 import { teamHttpCodec } from "@openbot/contracts/team-protocol/http-codecs";
+import { SPOKEN_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/spoken-message-v1";
 import { TEAM_APP_VERSION_HEADER, TEAM_PROTOCOL_VERSION_HEADER } from "@openbot/contracts/team-protocol/v1";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import { sourceText, sourceTextValues } from "@openbot/i18n/source";
@@ -1037,14 +1038,14 @@ export async function testTranscript(
             }
           }
           const invite = "https://meet.google.com/abc-defg-hij\nDołącz do tego calla";
-          const post = (role: "admin" | "member", enabled: boolean, text = "/meet reconnect") => {
+          const post = (role: "admin" | "member", enabled: boolean, text = "/meet reconnect", spoken = false) => {
             const session = team.openRemoteSession({
               sessionId: crypto.randomUUID(),
               membershipId: role,
               userId: role,
               role,
             });
-            return fetch(address + TEAM_API_ROUTES.agent.messages(agent.id), {
+            return fetch(address + (spoken ? SPOKEN_MESSAGE_ROUTES.send : TEAM_API_ROUTES.agent.messages(agent.id)), {
               method: "POST",
               headers: {
                 ...headers,
@@ -1063,7 +1064,7 @@ export async function testTranscript(
               },
               body: JSON.stringify({
                 text,
-                replyToMessageId: text.startsWith("/meet ") ? id : null,
+                ...(spoken ? { agentId: agent.id } : { replyToMessageId: text.startsWith("/meet ") ? id : null }),
                 clientMessageId: crypto.randomUUID(),
               }),
             });
@@ -1072,6 +1073,8 @@ export async function testTranscript(
           const attachment = fileId ?? crypto.randomUUID();
           const retry = `/meet retry ${crypto.randomUUID()}`;
           for (const denied of [
+            await post("admin", false, invite, true),
+            await post("member", true, invite, true),
             await post("member", true, invite),
             await post("admin", false, invite),
             await post("member", true, retry),

@@ -1,22 +1,21 @@
 import { agentHearsAudio } from "@openbot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { canAdministerServer } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
 import { SPOKEN_MESSAGE_CAPABILITY, SPOKEN_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/spoken-message-v1";
 import { sourceText } from "@openbot/i18n/source";
-import { runCauseEffect } from "../../backend/effect-boundary";
 import type { TeamApiAdmin, TeamApiAgents } from "./dependencies";
 import { HttpError } from "./http-error";
-import { countSentMessage, type RouteOutcome, type TeamApiRequestContext } from "./request-context";
-import { memberSender, readJson, requireAgentLevel, stringField } from "./request-helpers";
+import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
+import { readJson, requireAgentLevel, stringField } from "./request-helpers";
+import { sendConversationMessage } from "./route-agent-conversation";
 
 export async function routeSpokenMessage(
   context: TeamApiRequestContext,
-  agents: Pick<TeamApiAgents, "listAgents" | "sendMessage">,
+  agents: Pick<TeamApiAgents, "listAgents" | "meetEnabled" | "sendMessage">,
   admin: TeamApiAdmin | undefined,
   hiddenAgentIds: ReadonlySet<string>,
 ): Promise<RouteOutcome> {
-  const { method, url, capabilities, member, request, json } = context;
+  const { method, url, capabilities, request } = context;
   if (method !== "POST" || url.pathname !== SPOKEN_MESSAGE_ROUTES.send) return "unmatched";
   if (!capabilities.has(SPOKEN_MESSAGE_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.spokenMessagesUnsupported"));
@@ -31,28 +30,12 @@ export async function routeSpokenMessage(
     if (!admin?.voiceAudio || !hearingModels || !agentHearsAudio(agent, hearingModels))
       throw new HttpError(400, sourceText("error.team.voiceAudioUnsupported"));
   }
-  return json(
-    202,
-    countSentMessage(
-      context,
-      body,
-      await runCauseEffect(
-        agents.sendMessage(
-          {
-            agentId,
-            text: stringField(body, "text", voiceRecordingDraftId !== undefined, INPUT_LIMITS.messageText),
-            attachmentDraftIds: [],
-            replyToMessageId: null,
-            ...(voiceRecordingDraftId !== undefined ? { voiceRecordingDraftId } : {}),
-            ...(isString(body.clientMessageId) ? { clientMessageId: body.clientMessageId } : {}),
-            spoken: true,
-          },
-          memberSender(member),
-          isString(body.timezone) ? body.timezone : undefined,
-          context.fromChrome,
-          canAdministerServer(member.role),
-        ),
-      ),
-    ),
-  );
+  return sendConversationMessage(context, agents, body, {
+    agentId,
+    text: stringField(body, "text", voiceRecordingDraftId !== undefined, INPUT_LIMITS.messageText),
+    attachmentDraftIds: [],
+    replyToMessageId: null,
+    ...(voiceRecordingDraftId !== undefined ? { voiceRecordingDraftId } : {}),
+    spoken: true,
+  });
 }
