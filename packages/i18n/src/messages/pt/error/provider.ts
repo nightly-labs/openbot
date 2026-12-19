@@ -102,6 +102,10 @@ export const messages = {
     "Não foi possível instalar o ambiente de execução porque outro programa está com os arquivos dele abertos. Feche esse programa e tente de novo.",
   "error.provider.runtimeInstallFailed":
     "O download terminou, mas o OpenBot não conseguiu instalar os arquivos. Um antivírus ou outro programa pode bloqueá-los. Tente novamente.",
+  "error.provider.runtimeFolderFailed":
+    "O download terminou, mas o provedor não conseguiu iniciar porque não conseguiu criar a pasta {folder}. Verifique se as pastas deste caminho existem e se você pode alterá-las. Depois tente novamente.",
+  "error.provider.runtimeCheckFailed":
+    "O download terminou, mas o provedor parou com um erro quando o OpenBot o verificou. Tente novamente. Se o erro continuar, escolha Ajuda > Relatar um problema.",
   "error.provider.runtimeSetupFailed": "O OpenBot não conseguiu concluir a configuração. Tente novamente.",
   "error.provider.metadataHttp": "O download dos metadados do runtime falhou com HTTP {status}.",
   "error.provider.metadataIntegrity": "Os metadados do runtime falharam na verificação de integridade.",

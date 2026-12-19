@@ -98,6 +98,10 @@ export const messages = defineMessages("error.provider", {
     "The runtime could not be installed because another program has its files open. Close it and try again.",
   "error.provider.runtimeInstallFailed":
     "The download is complete, but OpenBot could not install the files. Antivirus software or another program can block them. Try again.",
+  "error.provider.runtimeFolderFailed":
+    "The download is complete, but the provider could not start because it could not make the folder {folder}. Make sure that the folders on this path exist and that you can change them. Then try again.",
+  "error.provider.runtimeCheckFailed":
+    "The download is complete, but the provider stopped with an error when OpenBot checked it. Try again. If the error continues, choose Help > Report a problem.",
   "error.provider.runtimeSetupFailed": "OpenBot could not finish the setup. Try again.",
   "error.provider.metadataHttp": "Runtime metadata download failed with HTTP {status}.",
   "error.provider.metadataIntegrity": "Runtime metadata failed its integrity check.",

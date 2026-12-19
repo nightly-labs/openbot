@@ -103,6 +103,10 @@ export const messages = {
     "Die Laufzeit konnte nicht installiert werden, da ein anderes Programm ihre Dateien geöffnet hat. Schließe es und versuche es erneut.",
   "error.provider.runtimeInstallFailed":
     "Der Download ist abgeschlossen, aber OpenBot konnte die Dateien nicht installieren. Antivirensoftware oder ein anderes Programm kann sie blockieren. Versuche es erneut.",
+  "error.provider.runtimeFolderFailed":
+    "Der Download ist abgeschlossen, aber der Anbieter konnte nicht starten, weil er den Ordner {folder} nicht erstellen konnte. Prüfe, ob die Ordner in diesem Pfad vorhanden sind und du sie ändern kannst. Versuche es dann erneut.",
+  "error.provider.runtimeCheckFailed":
+    "Der Download ist abgeschlossen, aber der Anbieter wurde mit einem Fehler beendet, als OpenBot ihn geprüft hat. Versuche es erneut. Wenn der Fehler bleibt, wähle Hilfe > Problem melden.",
   "error.provider.runtimeSetupFailed": "OpenBot konnte die Einrichtung nicht abschließen. Versuche es erneut.",
   "error.provider.metadataHttp": "Der Download der Laufzeitmetadaten ist mit HTTP {status} fehlgeschlagen.",
   "error.provider.metadataIntegrity": "Die Laufzeitmetadaten haben die Integritätsprüfung nicht bestanden.",

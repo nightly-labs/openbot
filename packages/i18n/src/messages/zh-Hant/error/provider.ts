@@ -90,6 +90,10 @@ export const messages = {
   "error.provider.runtimeFilesInUse": "無法安裝執行環境，因為另一個程式正開啟著它的檔案。請關閉該程式後重試。",
   "error.provider.runtimeInstallFailed":
     "下載已完成，但 OpenBot 無法安裝這些檔案。防毒軟體或其他程式可能阻止了它們。請重試。",
+  "error.provider.runtimeFolderFailed":
+    "下載已完成，但供應商無法建立資料夾 {folder}，因此無法啟動。請確認此路徑中的資料夾存在，並且你可以更改它們。然後重試。",
+  "error.provider.runtimeCheckFailed":
+    "下載已完成，但 OpenBot 檢查供應商時，它因錯誤而停止。請重試。如果錯誤仍然出現，請選擇 幫助 > 回饋問題。",
   "error.provider.runtimeSetupFailed": "OpenBot 無法完成設定。請重試。",
   "error.provider.metadataHttp": "執行環境後設資料下載失敗，HTTP {status}。",
   "error.provider.metadataIntegrity": "執行環境後設資料未通過完整性檢查。",

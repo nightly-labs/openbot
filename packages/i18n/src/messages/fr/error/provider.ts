@@ -106,6 +106,10 @@ export const messages = {
     "Impossible d’installer l’environnement d’exécution, car un autre programme a ses fichiers ouverts. Fermez-le et réessayez.",
   "error.provider.runtimeInstallFailed":
     "Le téléchargement est terminé, mais OpenBot n’a pas pu installer les fichiers. Un antivirus ou un autre programme peut les bloquer. Réessayez.",
+  "error.provider.runtimeFolderFailed":
+    "Le téléchargement est terminé, mais le fournisseur n’a pas pu démarrer, car il n’a pas pu créer le dossier {folder}. Vérifiez que les dossiers de ce chemin existent et que vous pouvez les modifier. Puis réessayez.",
+  "error.provider.runtimeCheckFailed":
+    "Le téléchargement est terminé, mais le fournisseur s’est arrêté avec une erreur quand OpenBot l’a vérifié. Réessayez. Si l’erreur continue, choisissez Aide > Signaler un problème.",
   "error.provider.runtimeSetupFailed": "OpenBot n’a pas pu terminer la configuration. Réessayez.",
   "error.provider.metadataHttp":
     "Le téléchargement des métadonnées de l’environnement d’exécution a échoué avec HTTP {status}.",

@@ -103,6 +103,10 @@ export const messages = {
     "No se pudo instalar el entorno de ejecución porque otro programa tiene sus archivos abiertos. Ciérralo e inténtalo de nuevo.",
   "error.provider.runtimeInstallFailed":
     "La descarga terminó, pero OpenBot no pudo instalar los archivos. Un antivirus u otro programa puede bloquearlos. Vuelve a intentarlo.",
+  "error.provider.runtimeFolderFailed":
+    "La descarga terminó, pero el proveedor no pudo iniciarse porque no pudo crear la carpeta {folder}. Comprueba que las carpetas de esta ruta existen y que puedes modificarlas. Luego vuelve a intentarlo.",
+  "error.provider.runtimeCheckFailed":
+    "La descarga terminó, pero el proveedor se detuvo con un error cuando OpenBot lo comprobó. Vuelve a intentarlo. Si el error continúa, elige Ayuda > Informar de un problema.",
   "error.provider.runtimeSetupFailed": "OpenBot no pudo terminar la configuración. Vuelve a intentarlo.",
   "error.provider.metadataHttp": "La descarga de metadatos del entorno de ejecución falló con HTTP {status}.",
   "error.provider.metadataIntegrity":

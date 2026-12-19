@@ -99,6 +99,10 @@ export const messages = {
     "De runtime kon niet worden geïnstalleerd, omdat een ander programma de bestanden open heeft. Sluit het en probeer het opnieuw.",
   "error.provider.runtimeInstallFailed":
     "De download is voltooid, maar OpenBot kon de bestanden niet installeren. Antivirussoftware of een ander programma kan ze blokkeren. Probeer het opnieuw.",
+  "error.provider.runtimeFolderFailed":
+    "De download is voltooid, maar de aanbieder kon niet starten omdat hij de map {folder} niet kon maken. Controleer of de mappen in dit pad bestaan en of je ze kunt wijzigen. Probeer het daarna opnieuw.",
+  "error.provider.runtimeCheckFailed":
+    "De download is voltooid, maar de aanbieder stopte met een fout toen OpenBot hem controleerde. Probeer het opnieuw. Blijft de fout, kies dan Help > Meld een probleem.",
   "error.provider.runtimeSetupFailed": "OpenBot kon het instellen niet voltooien. Probeer het opnieuw.",
   "error.provider.metadataHttp": "Download van de runtime-metadata is mislukt met HTTP {status}.",
   "error.provider.metadataIntegrity": "De runtime-metadata hebben de integriteitscontrole niet doorstaan.",
