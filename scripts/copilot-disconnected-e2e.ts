@@ -67,7 +67,6 @@ let downloads = 0;
 const manager = new ProviderRuntimeManager({
   root: join(root, "runtimes"),
   isProviderOn: (id) => id === "copilot",
-  copilotState: () => runtime.status().providers?.find((row) => row.id === "copilot")?.state,
   fetchImpl: async (url) => {
     if (String(url).endsWith("github/copilot-cli/releases/latest"))
       return Response.json({
@@ -115,7 +114,10 @@ const runtime: ProviderRuntime = new ProviderRuntime({
     onProviderActivated: () => Effect.void,
     captureConfigRevision: () => 0,
   },
-  emit: () => undefined,
+  emit: (event) => {
+    if (event.type === "status")
+      manager.setCopilotState(event.status.providers?.find((row) => row.id === "copilot")?.state);
+  },
   emitError: () => undefined,
   requestTimeoutMs: 5_000,
   preferredProvider: "copilot",
@@ -222,13 +224,17 @@ try {
   await runCauseEffect(manager.removeOldVersions());
   await waitFor(() => !existsSync(old) && !existsSync(oldCache) && !existsSync(orphan));
   assert.ok(existsSync(cache) && existsSync(recent) && existsSync(recentCache));
+  manager.setCopilotState("checking");
+  manager.startUpdateChecks();
+  await runCauseEffect(manager.checkForUpdates());
+  assert.equal(manager.getStatus().providers.copilot.availableVersion, null);
+  assert.equal(downloads, 0);
   await runCauseEffect(runtime.start());
   assert.ok(runtime.signInRequired("copilot"));
   const initial = await calls();
   assert.ok(initial.some((call) => call.method === "session/new"));
   assert.ok(initial.some((call) => call.method === "version"));
   assert.ok(initial.every((call) => call.cache === cache));
-  manager.startUpdateChecks();
   await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
   const address = server.address();
   assert.ok(address && typeof address !== "string");
@@ -246,7 +252,8 @@ try {
     await runCauseEffect(runtime.refreshProviders({ automatic: true }));
     await check();
   }
-  assert.equal(manager.getStatus().providers.copilot.availableVersion, "999.0.1");
+  assert.equal(manager.getStatus().providers.copilot.availableVersion, null);
+  assert.equal(manager.getStatus().providers.copilot.version, "999.0.0");
   assert.equal(downloads, 0);
   const afterRefresh = await calls();
   assert.deepEqual(afterRefresh, initial);
@@ -258,11 +265,25 @@ try {
   await waitFor(
     () => runtime.status().providers?.some((row) => row.id === "copilot" && row.state === "available") === true,
   );
-  await check();
   await waitFor(() => manager.getStatus().providers.copilot.version === "999.0.1");
   assert.equal(downloads, 1);
-  const launches = await calls();
   const updatedCache = join(directory, ".999.0.1.copilot-pkg");
+  await mkdir(updatedCache, { recursive: true });
+  await writeFile(join(updatedCache, "package"), "cached");
+  await runCauseEffect(manager.stop());
+  const restarted = new ProviderRuntimeManager({
+    root: join(root, "runtimes"),
+    isProviderOn: (id) => id === "copilot",
+  });
+  try {
+    const status = await runCauseEffect(restarted.initialize());
+    assert.equal(status.providers.copilot.phase, "ready");
+    assert.equal(status.providers.copilot.version, "999.0.1");
+    assert.equal(await readFile(join(updatedCache, "package"), "utf8"), "cached");
+  } finally {
+    await runCauseEffect(restarted.stop());
+  }
+  const launches = await calls();
   assert.ok(launches.some((call) => call.cache === updatedCache));
   assert.ok(launches.every((call) => call.cache === cache || call.cache === updatedCache));
   assert.ok(existsSync(shared) && existsSync(history) && existsSync(cache));
@@ -272,6 +293,8 @@ try {
     extraSessionsWhileDisconnected: afterRefresh.slice(initial.length).filter((call) => call.method === "session/new")
       .length,
     downloadsAfterSignIn: downloads,
+    updateOfferWhilePaused: false,
+    restartVersion: "999.0.1",
     privateCache: true,
     oldCacheRemoved: true,
     sharedFilesPreserved: true,

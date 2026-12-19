@@ -136,7 +136,6 @@ interface ProviderRuntimeManagerEvents {
 }
 
 export interface ProviderRuntimeManagerOptions {
-  copilotState?: () => AgentProviderState | undefined;
   isProviderOn?: (provider: AgentProviderId) => boolean;
   root: string;
   downloadRoot?: string;
@@ -164,7 +163,7 @@ export function providerRuntimeRoot(input: { appData: string; userDataOverride: 
 }
 
 export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerEvents> {
-  readonly #copilotState: () => AgentProviderState | undefined;
+  #copilotState: AgentProviderState | undefined;
   readonly #isProviderOn: (provider: AgentProviderId) => boolean;
   readonly #root: string;
   readonly #downloads: string;
@@ -212,7 +211,6 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
 
   constructor(options: ProviderRuntimeManagerOptions) {
     super();
-    this.#copilotState = options.copilotState ?? (() => undefined);
     this.#isProviderOn = options.isProviderOn ?? (() => true);
     this.#root = options.root;
     this.#downloads = options.downloadRoot ?? join(options.root, ".downloads");
@@ -430,7 +428,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   }
 
   readonly #runsHere = (provider: ManagedProviderId): boolean =>
-    (provider !== "copilot" || this.#copilotState() !== "sign-in-required") &&
+    (provider !== "copilot" || this.#copilotState !== "sign-in-required") &&
     (this.#isProviderOn(provider) || (provider === "pi" && this.#keyProviderOn()));
 
   #removalRetentionMs(): number {
@@ -493,7 +491,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       const repairs = PROVIDERS.filter(
         (provider) =>
           this.#rejected.has(provider) &&
-          (provider !== "copilot" || this.#copilotState() !== "sign-in-required") &&
+          (provider !== "copilot" || this.#copilotState !== "sign-in-required") &&
           this.#statuses[provider].phase === "not-downloaded" &&
           this.#cliInUse(provider) &&
           !configuredCliPath(provider),
@@ -520,18 +518,36 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     });
   }
 
-  #startAutomaticUpdates(target: RuntimeTarget): Effect.Effect<void> {
+  setCopilotState(state: AgentProviderState | undefined): void {
+    const waiting = this.#waitsForCopilotSignIn();
+    this.#copilotState = state;
+    const target = this.#target;
+    if (!waiting || state !== "available" || !target || !this.#checkTimer || this.#stopping) return;
+    const pending = this.#check ? this.#awaitReleaseCheck(this.#check) : Effect.void;
+    const resume = pending.pipe(Effect.andThen(() => this.#startAutomaticUpdates(target, ["copilot"])));
+    void runCauseEffect(Effect.forkIn(resume, this.#scope)).catch(() => undefined);
+  }
+
+  #startAutomaticUpdates(
+    target: RuntimeTarget,
+    providers: readonly ManagedProviderId[] = PROVIDERS,
+  ): Effect.Effect<void> {
     return Effect.forEach(
-      this.#stopping ? [] : PROVIDERS.filter((provider) => this.#updatesAutomatically(provider, target)),
+      this.#stopping
+        ? []
+        : providers.filter(
+            (provider) =>
+              (provider !== "copilot" || !this.#waitsForCopilotSignIn()) &&
+              this.#updatesAutomatically(provider, target),
+          ),
       (provider) =>
         Effect.ignore(this.#startDownload(provider, target, false, this.#automaticTargetSpec(provider, target))),
       { discard: true },
     );
   }
 
-  #waitsForCopilotSignIn(provider: ManagedProviderId): boolean {
-    if (provider !== "copilot") return false;
-    const state = this.#copilotState();
+  #waitsForCopilotSignIn(): boolean {
+    const state = this.#copilotState;
     return state === "sign-in-required" || state === "not-started" || state === "checking";
   }
 
@@ -540,7 +556,6 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     const offered = this.#automaticTargetSpec(provider, target).version;
     return (
       this.#checkTimer !== null &&
-      !this.#waitsForCopilotSignIn(provider) &&
       this.#declined.get(provider) !== offered &&
       (phase === "ready" || phase === "not-downloaded") &&
       version !== null &&
@@ -645,7 +660,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       const check = this.#check;
       if (target && check) {
         yield* Effect.forkIn(
-          this.#awaitReleaseCheck(check).pipe(Effect.andThen(this.#startAutomaticUpdates(target))),
+          this.#awaitReleaseCheck(check).pipe(Effect.andThen(() => this.#startAutomaticUpdates(target))),
           this.#scope,
         );
       } else if (target) yield* this.#startAutomaticUpdates(target);

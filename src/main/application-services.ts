@@ -17,7 +17,6 @@ import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { selfHostedApiOrigin } from "@openbot/contracts/invite-links";
 import type {
   AgentEvent,
-  AgentProviderState,
   AgentStatus,
   AgentSummary,
   AppVariant,
@@ -2232,9 +2231,7 @@ export async function createApplicationServices({
     setWindowsProcessTreeLauncher(processLauncher.launch);
     teardown.push(TEARDOWN_ORDER.processLauncher, "the process launcher", () => processLauncher.dispose());
   }
-  let copilotState: AgentProviderState | undefined;
   const providerRuntimes = new ProviderRuntimeManager({
-    copilotState: () => copilotState,
     isProviderOn: (provider) => !providerUse.off().includes(provider),
     root: providerRuntimesRoot,
     downloadRoot: providerDownloads,
@@ -3726,8 +3723,8 @@ export async function createApplicationServices({
     server: runsAsServer,
   });
   const trackSystemCliVersions = (status: AgentStatus): void => {
-    copilotState = status.providers?.find((provider) => provider.id === "copilot")?.state;
     trackSystemCliVersionsOnly(status);
+    providerRuntimes.setCopilotState(status.providers?.find((provider) => provider.id === "copilot")?.state);
     hermesInstaller.setProvider(status.providers?.find((provider) => provider.id === "hermes"));
     Effect.runFork(providerRuntimes.repairDamagedCopies());
   };
