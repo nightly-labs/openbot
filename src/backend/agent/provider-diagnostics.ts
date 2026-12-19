@@ -1,4 +1,5 @@
-import { sourceText } from "@openbot/i18n/source";
+import { sourceText, sourceTextValues } from "@openbot/i18n/source";
+import { redactText } from "@openbot/logging";
 import type { CauseCode } from "@openbot/telemetry";
 import { getString } from "../protocol";
 
@@ -275,6 +276,18 @@ export function providerResetDelayMs(message: string): number | null {
 
 export function isBalanceDiagnostic(message: string): boolean {
   return /\b(?:credits?|balance|quota|billing)\b/iu.test(message);
+}
+
+export function claudeCreditNotice(host: string): string {
+  const name = redactText(host);
+  return sourceText("error.provider.claudeCustomEndpointLowCredit", {
+    host: name.length > 253 ? `${name.slice(0, 252)}…` : name,
+  });
+}
+
+export function claudeFailureMessage(message: string): string {
+  const host = sourceTextValues(message, "error.provider.claudeCustomEndpointBilling")?.host;
+  return host ? claudeCreditNotice(host) : message;
 }
 
 export function isWorkspaceCreditsDiagnostic(message: string): boolean {

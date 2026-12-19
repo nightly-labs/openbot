@@ -8,6 +8,7 @@ import {
   agentProviderDescriptor,
   defaultProviderModel,
   isNoAnswerNotice,
+  isTurnFailureNotice,
 } from "@openbot/contracts/ipc";
 import { isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
@@ -38,10 +39,14 @@ const CLAUDE_MODEL = defaultProviderModel("claude");
 const CLAUDE = agentProviderDescriptor("claude").displayName;
 const NO_ANSWER = sourceText("error.provider.acpNoAnswer", { provider: CLAUDE });
 const NO_ANSWER_AFTER_STEPS = sourceText("error.provider.stepsWithoutAnswer", { provider: CLAUDE });
+const billingHost = "api.example.com";
+const billingDetail =
+  "API Error: 402 Credits insufficient : Your current balance isn’t enough to run this request. Please top up to continue.";
 
 process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
 process.env.CLAUDE_CONFIG_DIR = claudeConfig;
+delete process.env.ANTHROPIC_BASE_URL;
 mkdirSync(projectsDir, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
@@ -110,6 +115,19 @@ const turn = (message) => {
   const text = JSON.stringify(message.message);
   log({ prompt: text });
   save({ type: "user", uuid: message.uuid, message: message.message });
+  if (text.includes("BILLING-")) {
+    const detail = ${JSON.stringify(billingDetail)};
+    if (text.includes("BILLING-STATUS")) {
+      write(frame({ type: "result", subtype: "success", is_error: true, api_error_status: 402, result: "",
+        uuid: randomUUID(), user_message_uuid: message.uuid, user_message_uuids: [message.uuid] }));
+      return;
+    }
+    const error = text.includes("BILLING-UNKNOWN") ? "unknown" : "billing_error";
+    write(frame({ type: "assistant", uuid: randomUUID(), error, user_message_uuid: message.uuid,
+      message: { role: "assistant", content: [{ type: "text", text: detail }] } }));
+    errorResult(message, text.includes("BILLING-EMPTY") || error === "unknown" ? [] : [detail]);
+    return;
+  }
   if (text.includes("ADVISOR-")) {
     if (text.includes("ADVISOR-AFTER-TEXT")) assistant(message, [{ type: "text", text: "Pushed." }]);
     else toolStep(message, "toolu_bash_push", "Bash", { command: "git push" });
@@ -260,6 +278,7 @@ interface CaseResult {
   turns: number;
   errors: string[];
   notices: string[];
+  failures: string[];
   lastAnswer: string | null;
 }
 
@@ -333,22 +352,24 @@ const idle = (agentId: string) =>
 
 try {
   await runCauseEffect(agents.initialize());
-  const agent = await runCauseEffect(
-    agents.createAgent({
-      name: "Empty",
-      description: "Checks a Claude turn that ends with no answer.",
-      avatarSeed: "empty",
-      avatarHue: null,
-      initialMessage: "First message.",
-      provider: "claude",
-      model: CLAUDE_MODEL,
-    }),
-  );
-  await waitFor("the first turn to end", () => prompts().length > 0 && idle(agent.id));
-  const threadId = store.list().find((item) => item.id === agent.id)?.threadId;
-  if (!threadId) throw new Error("The agent has no chat thread.");
+  const createAgent = (name: string) =>
+    runCauseEffect(
+      agents.createAgent({
+        name,
+        description: "Checks a Claude turn that ends with no answer.",
+        avatarSeed: "empty",
+        avatarHue: null,
+        initialMessage: "First message.",
+        provider: "claude",
+        model: CLAUDE_MODEL,
+      }),
+    );
+  const first = await createAgent("Empty");
+  await waitFor("the first turn to end", () => prompts().length > 0 && idle(first.id));
+  const runCase = async (text: string, agent = first): Promise<CaseResult> => {
+    const threadId = store.list().find((item) => item.id === agent.id)?.threadId;
+    if (!threadId) throw new Error("The agent has no chat thread.");
 
-  const runCase = async (text: string): Promise<CaseResult> => {
     const errorsBefore = errors.length;
     const promptsBefore = prompts().length;
     await runCauseEffect(agents.sendMessage({ agentId: agent.id, text }));
@@ -374,6 +395,10 @@ try {
       notices: shown
         .slice(turnStart + 1)
         .filter(isNoAnswerNotice)
+        .map((message) => message.text),
+      failures: shown
+        .slice(turnStart + 1)
+        .filter(isTurnFailureNotice)
         .map((message) => message.text),
       lastAnswer: answer?.text ?? null,
     };
@@ -436,6 +461,19 @@ try {
     report.failures.push(
       `a next step while earlier background work runs: ${laterTurn.turns} turns ran and the message ended as ${laterTurn.status}; the agent must continue.`,
     );
+  expect("direct Claude billing", await runCase("BILLING-DIRECT"), "failed", [billingDetail]);
+  process.env.ANTHROPIC_BASE_URL = `https://${billingHost}/api`;
+  const count = prompts().length;
+  const custom = await createAgent("Custom");
+  await waitFor("the custom service to answer", () => prompts().length > count && idle(custom.id));
+  const billingNotice = sourceText("error.provider.claudeCustomEndpointLowCredit", { host: billingHost });
+  for (const text of ["BILLING-DETAIL", "BILLING-EMPTY", "BILLING-STATUS", "BILLING-UNKNOWN"]) {
+    const failed = await runCase(text, custom);
+    expect(text, failed, "failed", [billingNotice]);
+    if (failed.failures.length !== 1 || failed.failures[0] !== billingNotice)
+      report.failures.push(`${text}: the chat did not keep the billing notice.`);
+  }
+  expect("the next reply", await runCase("AFTER-PAYMENT", custom), "completed", [], "Done.");
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

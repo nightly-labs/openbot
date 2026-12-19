@@ -67,6 +67,7 @@ import {
   UNTRACKED_CLAUDE_PLAN,
 } from "./agent/plan-updates";
 import {
+  claudeCreditNotice,
   isBalanceDiagnostic,
   isMcpSignInDiagnostic,
   isPlanLimitDiagnostic,
@@ -3481,7 +3482,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
         if (CLAUDE_ACCESS_DENIED.test(text)) turn.accessDenied = true;
         queryLogger.warn("Claude refused the sign-in of a turn.", { error: redactText(text) });
       }
-      if (message.error === "billing_error") turn.billingFailed = true;
+      if (
+        message.error === "billing_error" ||
+        (runtime.customApiHost && message.error === "unknown" && CLAUDE_PAYMENT_REQUIRED.test(text))
+      )
+        turn.billingFailed = true;
       if (message.error === "model_not_found") turn.modelNotFound = true;
       if (message.error && message.error !== "max_output_tokens") return;
       this.#closeBlockedReply(runtime);
@@ -3712,11 +3717,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       : (message.subtype === "success" && !apiError) || endedOnAdvisor
         ? "completed"
         : "failed";
-    yield* this.#completeTurn(
-      runtime,
-      status,
-      endedOnAdvisor ? null : errors.length > 0 ? errors.join("\n") : apiError ? fallback : null,
-    );
+    const error = endedOnAdvisor ? null : errors.length > 0 ? errors.join("\n") : apiError ? fallback : null;
+    if (turn && runtime.customApiHost && message.api_error_status === 402 && !error?.trim()) turn.billingFailed = true;
+    yield* this.#completeTurn(runtime, status, error);
     const contextRequest = ++runtime.contextRequest;
     if (runtime.query.getContextUsage)
       yield* Effect.forkIn(
@@ -4074,7 +4077,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       status === "failed" && turn.refusedPrompt && !turn.ranTools
         ? { turnId: turn.id, promptUuid: turn.refusedPrompt }
         : null;
-    if (status === "failed" && error) {
+    if (status === "failed" && (error || (turn.billingFailed && runtime.customApiHost))) {
       const blocked = CLAUDE_CLOUDFLARE_BLOCK.test(String(error));
       if (blocked) queryLogger.warn("Cloudflare blocked a Claude request.", { error: redactText(String(error)) });
       const signInFailed = !blocked && (turn.authenticationFailed || CLAUDE_NOT_LOGGED_IN.test(String(error)));
@@ -4082,10 +4085,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       const apiKey = this.#usesApiKey();
       const message =
         runtime.customApiHost && (billing || CLAUDE_PAYMENT_REQUIRED.test(String(error)))
-          ? sourceText("error.provider.claudeCustomEndpointBilling", {
-              host: runtime.customApiHost,
-              detail: String(error),
-            })
+          ? claudeBillingError(runtime.customApiHost, String(error ?? ""))
           : claudeTurnError(
               error,
               apiKey,
@@ -4663,6 +4663,12 @@ function claudeFastModeWarning(reason: string): string | null {
     default:
       return sourceText("status.provider.claudeFastModeUnavailable");
   }
+}
+
+function claudeBillingError(host: string, detail: string): string {
+  return detail.trim()
+    ? sourceText("error.provider.claudeCustomEndpointBilling", { host, detail })
+    : claudeCreditNotice(host);
 }
 
 function claudeTurnError(

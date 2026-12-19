@@ -115,6 +115,7 @@ import { PLAN_UPDATED_METHOD, planFromNotification } from "./plan-updates";
 import { PromptSuggestions } from "./prompt-suggestions";
 import { codexAppNeedsAutoReview } from "./prompts";
 import {
+  claudeFailureMessage,
   GEMINI_INVALID_CREDENTIALS,
   isBalanceDiagnostic,
   isCodexAccountSettingsFailure,
@@ -5476,7 +5477,7 @@ function turnFailureNotice(turnId: string, failure: string, provider: AgentProvi
     status: "completed",
     createdAt: new Date().toISOString(),
     itemType: TURN_FAILURE_NOTICE_ITEM_TYPE,
-    text: redactText(userErrorMessage(failure, fallback)),
+    text: redactText(userErrorMessage(provider === "claude" ? claudeFailureMessage(failure) : failure, fallback)),
   };
 }
 
