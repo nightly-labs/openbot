@@ -21,6 +21,8 @@ import { MeasuredAccountLive, measuredQueries, measuredRowsWritten, measureRows 
 
 export { ApnsProviderToken, MeasuredAccountLive };
 
+const CACHE_SESSION_LIFETIME_MS = 60 * 60_000;
+
 function probeLimiter(env: ProbeBindings): RateLimit {
   return {
     limit: (options) =>
@@ -120,7 +122,7 @@ async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeRe
     if (!hosts) throw new Error("The host source is off.");
     await Effect.runPromise(hosts.sync([request.id], Date.now(), true));
     if (request.id === "expired-session" || request.id === "idle-session" || request.id === "expired-cache") {
-      const deadline = Date.now() + 1_500;
+      const deadline = Date.now() + (request.id === "expired-cache" ? CACHE_SESSION_LIFETIME_MS : 1_500);
       await env.DB.prepare("UPDATE auth_sessions SET expires_at = ?, last_used_at = ? WHERE user_id = ?")
         .bind(
           request.id === "idle-session" ? deadline + SESSION_IDLE_TIMEOUT_MS : deadline,
@@ -234,17 +236,24 @@ interface StubMethods {
   readonly [method: string]: unknown;
 }
 
-const readMode = new AsyncLocalStorage<"measure" | "direct" | "outage" | "slow-cache">();
+const readMode = new AsyncLocalStorage<"measure" | "direct" | "outage" | "expire-on-store">();
 
-async function slowSessionStore(run: () => Promise<Response>): Promise<Response> {
+async function expireSessionOnStore(run: () => Promise<Response>): Promise<Response> {
+  const realNow = Date.now;
   const open = caches.open.bind(caches);
   const sessions = await open("auth-sessions");
   const put = sessions.put.bind(sessions);
   sessions.put = async (key, response) => {
     await put(key, response);
+    if (
+      readMode.getStore() !== "expire-on-store" ||
+      !(key instanceof Request) ||
+      !new URL(key.url).pathname.startsWith("/__openbot/auth-session/v1/")
+    )
+      return;
     sessions.put = put;
     calls.push("store");
-    await new Promise((resolve) => setTimeout(resolve, 2_400));
+    Date.now = () => realNow() + (readMode.getStore() === "expire-on-store" ? CACHE_SESSION_LIFETIME_MS : 0);
   };
   Object.defineProperty(caches, "open", {
     configurable: true,
@@ -253,6 +262,7 @@ async function slowSessionStore(run: () => Promise<Response>): Promise<Response>
   try {
     return await run();
   } finally {
+    Date.now = realNow;
     Reflect.deleteProperty(caches, "open");
   }
 }
@@ -306,7 +316,7 @@ export default {
       return Response.json(await probe(body, env));
     }
     const mode = request.headers.get("x-probe-live");
-    if (mode === "measure" || mode === "direct" || mode === "outage" || mode === "slow-cache") {
+    if (mode === "measure" || mode === "direct" || mode === "outage" || mode === "expire-on-store") {
       const bindings = {
         ...env,
         ...objectSource,
@@ -317,7 +327,7 @@ export default {
         new Promise<Response>((resolve, reject) => {
           readMode.run(mode, () => withEnv(bindings, () => handler.fetch(request, bindings).then(resolve, reject)));
         });
-      return mode === "slow-cache" ? slowSessionStore(run) : run();
+      return mode === "expire-on-store" ? expireSessionOnStore(run) : run();
     }
     if (url.pathname === ACCOUNT_LIVE_PATH) return accountLiveResponse(request, env);
     const hostId = hostLiveHostId(url.pathname);

@@ -43,7 +43,9 @@ const READ_CASES = [
   { id: "idle-session", kinds: ["account"], expected: 503 },
 ] as const;
 const OUTAGE_HOST = "outage-rotation";
-const USERS = ["alice", "bob", "dave", "erin", OUTAGE_HOST, ...READ_CASES.map(({ id }) => id)] as const;
+const DELETED_HOST = "outage-deletion";
+const PROBE_IDS = [OUTAGE_HOST, DELETED_HOST, ...READ_CASES.map(({ id }) => id)];
+const USERS = ["alice", "bob", "dave", "erin", ...PROBE_IDS] as const;
 const MEMBERS = [
   ["alice", "owner"],
   ["bob", "member"],
@@ -102,11 +104,7 @@ function seedSql(): string {
       `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at, revoked_at) VALUES (${quote(`auth-${userId}`)}, ${quote(userId)}, ${quote(tokenHash(sessionToken(userId)))}, ${FAR_FUTURE}, 1, ${Date.now()}, NULL);`,
     ]),
     `INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, created_at, updated_at) VALUES (${quote(HOST_ID)}, 'alice', ${quote(HOST_ID)}, ${quote(tokenHash(MACHINE_TOKEN))}, 'host-presence-device-key', 1, 1, 1);`,
-    ...[
-      ...PUSH_HOSTS,
-      [OUTAGE_HOST, readToken(OUTAGE_HOST)] as const,
-      ...READ_CASES.map(({ id }) => [id, readToken(id)] as const),
-    ].map(
+    ...[...PUSH_HOSTS, ...PROBE_IDS.map((id) => [id, readToken(id)] as const)].map(
       ([hostId, token]) =>
         `INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, created_at, updated_at) VALUES (${quote(hostId)}, 'alice', ${quote(hostId)}, ${quote(tokenHash(token))}, ${quote(`${hostId}-device-key`)}, 1, 1, 1);`,
     ),
@@ -590,10 +588,15 @@ async function checkCredentialOutage(service: Unstable_DevWorker) {
   await attempt("an outage asks a host with a new token to retry", id, replacement, "outage", 503);
   await attempt("a recalled answer cannot extend the old host token", id, original, "direct", 401);
   await attempt("a fresh answer accepts the new host token", id, replacement, "direct", 101);
-  await probe({ op: "delete", hostId: id }, service);
-  await probe({ op: "sync", id }, service);
-  await attempt("a fresh deletion rejects the host", id, original, "direct", 401);
-  await attempt("an outage cannot confirm an old deletion", id, original, "outage", 503);
+
+  const lastToken = readToken(DELETED_HOST);
+  await probe({ op: "sync", id: DELETED_HOST }, service);
+  await attempt("a different token cannot open the host before deletion", DELETED_HOST, MACHINE_TOKEN, "direct", 401);
+  await attempt("the last token works during an outage before deletion", DELETED_HOST, lastToken, "outage", 101);
+  await probe({ op: "delete", hostId: DELETED_HOST }, service);
+  await probe({ op: "sync", id: DELETED_HOST }, service);
+  await attempt("a fresh deletion rejects the last valid token", DELETED_HOST, lastToken, "direct", 401);
+  await attempt("an outage cannot confirm an old deletion", DELETED_HOST, lastToken, "outage", 503);
 }
 
 async function checkCredentialWait(service: Unstable_DevWorker) {
@@ -613,7 +616,7 @@ async function checkCredentialWait(service: Unstable_DevWorker) {
       const start = Date.now();
       const reply = await upgradeReply(host ? `${base}/v2/remote/hosts/${id}/live` : `${base}/v1/live`, {
         Authorization: `Bearer ${token}`,
-        "x-probe-live": id === "expired-cache" ? "slow-cache" : "measure",
+        "x-probe-live": id === "expired-cache" ? "expire-on-store" : "measure",
       });
       const elapsedMs = Date.now() - start;
       const { calls } = await probe({ op: "live-calls" }, service);
