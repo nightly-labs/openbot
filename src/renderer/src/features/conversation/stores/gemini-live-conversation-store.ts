@@ -21,7 +21,6 @@ const HEARD_LINE_LIMIT = 4_000;
 const REQUEST_LIMIT = 20_000;
 const RECONNECT_LIMIT = 3;
 const REFUSED_CLOSE_CODES: ReadonlySet<number> = new Set([1007, 1008]);
-
 export type GeminiLivePort = Pick<
   OpenBotDesktopApi["voice"],
   "startGeminiLive" | "askGeminiLive" | "stopGeminiLive" | "onGeminiLiveEvent"
@@ -146,6 +145,7 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
   let setup = "";
   let resumeHandle: string | null = null;
   let reconnects = 0;
+  let recovering = false;
   let socket: WebSocket | null = null;
   let ready = false;
   const endedEarly = new Map<string, string | null>();
@@ -350,6 +350,7 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
     if (message.setupComplete !== undefined) {
       ready = true;
       reconnects = 0;
+      recovering = false;
       startCapture();
       sendHeldResponses();
       if (step === "starting") setStep("listening");
@@ -365,6 +366,7 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
     next.binaryType = "arraybuffer";
     socket = next;
     ready = false;
+    const resuming = resumeHandle !== null;
     next.addEventListener("open", () => {
       try {
         next.send(withResumption(setup, resumeHandle));
@@ -377,6 +379,7 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
     });
     next.addEventListener("close", (event) => {
       if (socket !== next) return;
+      const resumeFailed = resuming && !ready;
       socket = null;
       ready = false;
       if (disposed || failed) return;
@@ -385,13 +388,61 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
         connect();
         return;
       }
+      if (resumeFailed && !recovering) {
+        startFreshSession();
+        return;
+      }
       const { t } = currentText();
       failEnded(
-        event.reason
+        event.reason && !recovering
           ? t("error.voice.live.failed", { reason: event.reason })
           : t("error.voice.geminiLive.connectionLost"),
       );
     });
+  }
+
+  function startFreshSession(): void {
+    const previous = sessionId;
+    sessionId = null;
+    if (previous) void port.stopGeminiLive({ sessionId: previous }).catch(() => undefined);
+    recovering = true;
+    resumeHandle = null;
+    reconnects = 0;
+    stopPlayback();
+    silenced = false;
+    turnDone = true;
+    assistantLine = "";
+    asking.clear();
+    heldResponses.length = 0;
+    setStep("starting");
+    openSession().catch((error: unknown) => {
+      if (disposed || failed) return;
+      const { t, errorMessage } = currentText();
+      failEnded(errorMessage(error, t("error.voice.geminiLive.connectionLost")));
+    });
+  }
+
+  async function openSession(): Promise<boolean> {
+    starting = true;
+    endedEarly.clear();
+    const session = await port.startGeminiLive({ agentId: deps.agentId }, deps.serverId).finally(() => {
+      starting = false;
+    });
+    if (disposed) {
+      void port.stopGeminiLive({ sessionId: session.sessionId }).catch(() => undefined);
+      return false;
+    }
+    if (endedEarly.has(session.sessionId)) {
+      failEnded(endedEarly.get(session.sessionId) ?? null);
+      endedEarly.clear();
+      return false;
+    }
+    endedEarly.clear();
+    sessionId = session.sessionId;
+    token = session.token;
+    setup = session.setup;
+    connect();
+    return true;
   }
 
   function startCapture(): void {
@@ -432,6 +483,7 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
     turnDone = true;
     resumeHandle = null;
     reconnects = 0;
+    recovering = false;
     heard = [];
     userLine = "";
     assistantLine = "";
@@ -460,26 +512,7 @@ export function createGeminiLiveConversation(deps: { agentId: string; serverId: 
       replyMeter.fftSize = 512;
       output.connect(replyMeter);
       output.connect(context.destination);
-      starting = true;
-      endedEarly.clear();
-      const session = await port.startGeminiLive({ agentId: deps.agentId }, deps.serverId).finally(() => {
-        starting = false;
-      });
-      if (disposed) {
-        void port.stopGeminiLive({ sessionId: session.sessionId }).catch(() => undefined);
-        return;
-      }
-      if (endedEarly.has(session.sessionId)) {
-        failEnded(endedEarly.get(session.sessionId) ?? null);
-        endedEarly.clear();
-        return;
-      }
-      endedEarly.clear();
-      sessionId = session.sessionId;
-      token = session.token;
-      setup = session.setup;
-      connect();
-      startMeter();
+      if (await openSession()) startMeter();
     } catch (error) {
       if (disposed) return;
       const { t, errorMessage } = currentText();
