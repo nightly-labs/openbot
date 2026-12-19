@@ -27,14 +27,14 @@ const VOICE_NAME_LIMIT = 80;
 const HEARD_LINE_LIMIT = 20;
 const ANSWER_LIMIT = 100_000;
 const ASK_TOOL = "ask_agent";
-const RELAY_VERBATIM_BYTES = 600;
+const RELAY_VERBATIM_CHARACTERS = 600;
 const LONG_ANSWER_MARK = "[long answer]";
 const EMPTY_REQUEST = "The request is empty.";
 const SUMMARY_RULES =
   "its most important facts in 150 words or fewer, in the language of the answer. " +
   "Use only facts from the answer, and never add or change one. " +
-  "Use plain sentences without links, lists, formatting or code. " +
-  "End with one sentence that says that the full answer is in the chat. ";
+  "Use plain sentences without links, lists, formatting or code. ";
+const CHAT_REMINDER = "End with one sentence that says that the full answer is in the chat.";
 const RELAY_INSTRUCTIONS =
   "You relay requests. For every user request, call ask_agent exactly once with the user's complete request " +
   "in the user's own words, as you heard them. Do not shorten or summarize it, and add no question of your own. " +
@@ -42,6 +42,7 @@ const RELAY_INSTRUCTIONS =
   "The result is the agent's answer, and you say it aloud. " +
   `If the first line of the result is ${LONG_ANSWER_MARK}, the answer is too long for the voice: say ` +
   SUMMARY_RULES +
+  "Then do what the second line of the result says. " +
   "If the result has no such first line, say the complete result word for word and nothing else: " +
   "do not shorten it, and do not change its form.";
 
@@ -354,7 +355,7 @@ function heardLines(lines: readonly GeminiLiveLine[]): GeminiLiveLine[] {
 }
 
 function toolText(reply: LiveVoiceReply): string {
-  if (reply.success && Buffer.byteLength(reply.text) > RELAY_VERBATIM_BYTES)
-    return `${LONG_ANSWER_MARK}\n${reply.text}`;
+  if (reply.success && Array.from(reply.text).length > RELAY_VERBATIM_CHARACTERS)
+    return `${LONG_ANSWER_MARK}\n${CHAT_REMINDER}\n${reply.text}`;
   return (reply.success && speechTextFromMarkdown(reply.text)) || reply.text;
 }

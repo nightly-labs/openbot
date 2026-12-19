@@ -342,18 +342,28 @@ try {
   assert.ok(!server.spoken.includes("Already spoken."));
   assert.equal(await server.speechAfter(() => completed("typed-turn")), "Typed redacted.");
 
+  const polishStatus = "Zażółć gęślą jaźń. ".repeat(30).trim();
+  server.userSays("Jaki jest status?");
+  answer = { success: true, text: polishStatus };
+  assert.equal(await server.speechAfter(() => server.handoff("status", "Jaki jest status?")), polishStatus);
+  assert.equal(server.answers.at(-1), polishStatus);
+  assert.equal(summaries.length, 0);
+
   server.userSays("Give me the details.");
   answer = { success: true, text: "Details for private-value. ".repeat(40) };
   const details = await server.speechAfter(() => server.handoff("details", "Give me the details."));
-  assert.equal(details, `Long answer: ${JSON.stringify("Details for redacted. ".repeat(40))}`);
+  assert.equal(
+    details,
+    `Long answer: ${JSON.stringify("Details for redacted. ".repeat(40))} End by saying that the full answer is in the chat.`,
+  );
   assert.equal(summaries.length, 0);
 
-  const atLimit = `${"é".repeat(1992)}.`;
+  const atLimit = `${"é".repeat(1966)}e.`;
   server.userSays("Read the notes.");
   answer = { success: true, text: atLimit };
   const notes = await server.speechAfter(() => server.handoff("notes", "Read the notes."));
   assert.equal(Buffer.byteLength(notes), 4_000);
-  assert.ok(notes.endsWith(`${atLimit}"`));
+  assert.ok(notes.endsWith(`${atLimit}" End by saying that the full answer is in the chat.`));
   assert.equal(summaries.length, 0);
 
   server.userSays("Read the full report.");
