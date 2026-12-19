@@ -486,6 +486,11 @@
   transition: none;
 }
 
+.side-panel-docked > .file-preview-panel.t-panel-slide[data-open="true"] {
+  filter: none;
+  will-change: transform, opacity;
+}
+
 .side-panel-tab-close:has(.agent-threads-state) {
   width: auto;
   min-width: var(--openbot-icon-md);
