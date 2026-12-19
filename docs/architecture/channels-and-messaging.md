@@ -1141,6 +1141,11 @@ its agent and its conversations. A host keeps up to 5 rows (`WHATSAPP_AGENT_LIMI
 no OpenBot service takes part: no Signal route, no account service row, no route ticket. A connection
 is one linked number (`workspace_id` is the number in digits).
 
+- **Queue.** For a linked number, the limit of 2 open requests per sender applies separately to
+  direct messages and group messages. OpenBot accepts a new group request only when fewer than
+  19 non-direct requests are open and the agent has fewer than 20 open requests. Other connectors
+  still use the shared limit of 20. A message at a limit can still join a waiting request from the
+  same sender in the same chat.
 - **Client.** `packages/whatsapp` vendors Baileys v7.0.0-rc14 (MIT) without its copyleft parts
   (`libsignal`, `whatsapp-rust-bridge`); `src/signal/` is OpenBot's clean-room Signal code, and
   `signal-repository.ts` gives it to Baileys as its `SignalRepository`. See

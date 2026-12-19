@@ -247,6 +247,7 @@ export interface MessagingThreadsHooks {
 
 const logger = createOpenBotLogger("messaging-threads");
 const AGENT_QUEUE_LIMIT = 20;
+const WHATSAPP_GROUP_QUEUE_LIMIT = AGENT_QUEUE_LIMIT - 1;
 const AUTHOR_QUEUE_LIMIT = 2;
 const EMPTY_MESSAGE_TEXT = "(The message has no text.)";
 const CONTEXT_TIMEOUT_MS = 5_000;
@@ -723,16 +724,26 @@ export class MessagingThreads {
     link: MessagingLink,
     input: MessagingReceiveInput,
   ): Effect.fn.Return<MessagingReceiveResult, MessagingThreadFailed> {
-    const pending = yield* threadsStep(() =>
-      this.store
-        .links(agentId)
-        .flatMap((candidate) => this.#mailbox.unresolvedMessagingDeliveries(candidate.linkId))
-        .filter((context) => context.delivery.sender.kind === "user"),
-    );
-    const byAuthor = pending.filter(
-      (context) => this.#mailbox.messagingOrigin(context.delivery.id)?.authorId === input.origin.authorId,
-    );
-    if (pending.length >= AGENT_QUEUE_LIMIT || byAuthor.length >= AUTHOR_QUEUE_LIMIT) {
+    const { full, byAuthor } = yield* threadsStep(() => {
+      const linkedWhatsApp = this.store.connection(link.connectionId)?.platform === "whatsapp";
+      const byAuthor: DeliveryContext[] = [];
+      let pending = 0;
+      let nonDirect = 0;
+      for (const candidate of this.store.links(agentId)) {
+        for (const context of this.#mailbox.unresolvedMessagingDeliveries(candidate.linkId)) {
+          if (context.delivery.sender.kind !== "user") continue;
+          pending++;
+          if (!candidate.isDirect) nonDirect++;
+          if (linkedWhatsApp && candidate.isDirect !== link.isDirect) continue;
+          if (this.#mailbox.messagingOrigin(context.delivery.id)?.authorId === input.origin.authorId)
+            byAuthor.push(context);
+        }
+      }
+      const full =
+        pending >= AGENT_QUEUE_LIMIT || (linkedWhatsApp && !link.isDirect && nonDirect >= WHATSAPP_GROUP_QUEUE_LIMIT);
+      return { full, byAuthor };
+    });
+    if (full || byAuthor.length >= AUTHOR_QUEUE_LIMIT) {
       const merged = yield* this.#mergeIntoWaiting(agentId, link, input, byAuthor);
       if (merged) return merged;
       yield* threadsStep(() =>
