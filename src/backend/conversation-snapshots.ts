@@ -454,17 +454,35 @@ export function isClaudeLostBackgroundWork(text: string): boolean {
 export function isClaudeTaskNotification(text: string): boolean {
   if (isClaudeLostBackgroundWork(text)) return true;
   let notice = text.trim();
-  if (notice.startsWith("<system-reminder>") && notice.endsWith("</system-reminder>")) {
-    notice = notice.slice("<system-reminder>".length, -"</system-reminder>".length).trim();
-  }
-  if (notice.startsWith(CLAUDE_TASK_HEADER)) {
-    notice = notice.slice(CLAUDE_TASK_HEADER.length).trimStart().replace(CLAUDE_TASK_FRAME, "").trimStart();
-  }
-  while (notice.startsWith("<task-notification>")) {
-    const end = notice.indexOf(CLAUDE_TASK_END);
+  let inReminder = false;
+  while (notice) {
+    if (!inReminder && notice.startsWith("<system-reminder>")) {
+      inReminder = true;
+      notice = notice.slice("<system-reminder>".length).trimStart();
+    }
+    if (notice.startsWith(CLAUDE_TASK_HEADER)) {
+      notice = notice.slice(CLAUDE_TASK_HEADER.length).trimStart().replace(CLAUDE_TASK_FRAME, "").trimStart();
+    }
+    if (!notice.startsWith("<task-notification>")) return false;
+    let end = notice.indexOf(CLAUDE_TASK_END);
     if (end < 0) return false;
-    notice = notice.slice(end + CLAUDE_TASK_END.length).trimStart();
-    if (!notice || /^Read the output file to retrieve the result: [^\r\n]+$/.test(notice)) return true;
+    const body = notice.slice(0, end);
+    if (body.includes("<result>") && !body.includes("</result>")) {
+      const resultEnd = notice.indexOf("</result>", end);
+      if (resultEnd < 0) return false;
+      end = notice.indexOf(CLAUDE_TASK_END, resultEnd);
+      if (end < 0) return false;
+    }
+    notice = notice
+      .slice(end + CLAUDE_TASK_END.length)
+      .trimStart()
+      .replace(/^Read the output file to retrieve the result: [^\r\n<]+/, "")
+      .trimStart();
+    if (inReminder && notice.startsWith("</system-reminder>")) {
+      inReminder = false;
+      notice = notice.slice("</system-reminder>".length).trimStart();
+    }
+    if (!notice) return !inReminder;
   }
   return false;
 }
