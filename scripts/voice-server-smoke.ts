@@ -109,6 +109,7 @@ const fake = Bun.serve({
       entry.body = {
         model: form.get("model"),
         language: form.get("language"),
+        languages: form.getAll("languages[]"),
         prompt: form.get("prompt"),
         responseFormat: form.get("response_format"),
         fileName: file instanceof File ? file.name : null,
@@ -360,13 +361,18 @@ try {
     const automatic = await transcribeAs(AUTOMATIC_VOICE_LANGUAGE);
     check(
       "automatic language sends no language and no prompt",
-      automatic.form?.language === null && automatic.form.prompt === null,
+      automatic.form?.language === null &&
+        Array.isArray(automatic.form.languages) &&
+        automatic.form.languages.length === 0 &&
+        automatic.form.prompt === null,
       automatic,
     );
     const polish = await transcribeAs("pl");
     check(
       "a dictation language sends a punctuated prompt in that language",
       polish.form?.language === "pl" &&
+        Array.isArray(polish.form.languages) &&
+        polish.form.languages.length === 0 &&
         isString(polish.form.prompt) &&
         /[,.]/u.test(polish.form.prompt) &&
         polish.text === TRANSCRIPT,
@@ -375,6 +381,36 @@ try {
     echoPrompt = true;
     const echoed = await transcribeAs("pl");
     check("a transcript that only repeats the prompt is dropped", echoed.text === "", echoed);
+    echoPrompt = false;
+    assert.ok(saved);
+    const routes = saved.routes;
+    const selectModel = (transcriptionModel: string) =>
+      page.evaluate((server) => window.openbot.voice.setServer({ server }), {
+        address,
+        apiKey: null,
+        routes: { ...routes, transcriptionModel },
+      });
+    for (const id of ["gpt-transcribe", "openai/gpt-transcribe-2026-11-18"]) {
+      await selectModel(id);
+      const { form } = await transcribeAs("es");
+      check(
+        `${id} sends only the Spanish language list and keeps the prompt`,
+        form?.model === id &&
+          form.language === null &&
+          Array.isArray(form.languages) &&
+          form.languages.length === 1 &&
+          form.languages[0] === "es" &&
+          isString(form.prompt),
+        form,
+      );
+    }
+    const { form } = await transcribeAs(AUTOMATIC_VOICE_LANGUAGE);
+    check(
+      "GPT-Transcribe with automatic detection sends no language or prompt",
+      form?.language === null && Array.isArray(form.languages) && form.languages.length === 0 && form.prompt === null,
+      form,
+    );
+    await selectModel(TRANSCRIPTION_MODEL);
   } finally {
     echoPrompt = false;
     await page.evaluate((settings) => window.openbot.voice.setSettings(settings), savedVoice);
