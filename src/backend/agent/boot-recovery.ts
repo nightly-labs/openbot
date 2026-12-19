@@ -814,7 +814,24 @@ export class BootRecovery {
         this.#mailbox.hasOwnReplyFrom(deliveryId) || this.#mailbox.hasSentResultFor(deliveryId),
       requestReplied: (deliveryId) => this.#mailbox.hasOwnReplyFrom(deliveryId),
       followsUpOwnAnswer: (delivery) => this.#mailbox.followsUpOwnAnswer(delivery),
-    }).pipe(toBootRecoveryFailed);
+    }).pipe(
+      toBootRecoveryFailed,
+      Effect.tap((result) =>
+        Effect.sync(() => {
+          if (result.turns > 0) this.#compactHistoryAgain(session.provider);
+        }),
+      ),
+      Effect.tapError((failure) =>
+        Effect.sync(() => {
+          if (!containsCause(failure, (cause) => missingHistory(cause) || isCodexRolloutPending(cause)))
+            this.#compactHistoryAgain(session.provider);
+        }),
+      ),
+    );
+  }
+
+  #compactHistoryAgain(provider: ProviderSession["provider"]): void {
+    if (provider === "codex" || provider === "claude") this.#historyCompacted = false;
   }
 
   refreshBackfilledConversation(agentId: string, threadId: string): void {
