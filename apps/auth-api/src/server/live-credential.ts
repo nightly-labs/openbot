@@ -4,4 +4,4 @@ export const CheckingLiveCredential = Context.Reference<boolean>("openbot/Checki
   defaultValue: () => false,
 });
 
-export const LIVE_CREDENTIAL_READ_LIMIT = "5 seconds";
+export const LIVE_CREDENTIAL_READ_LIMIT = "10 seconds";

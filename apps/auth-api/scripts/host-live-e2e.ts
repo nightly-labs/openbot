@@ -614,10 +614,21 @@ async function checkCredentialWait(service: Unstable_DevWorker) {
         (await probe(host ? { op: "host", hostId: id } : { op: "user", userId: id }, service)).rowsWritten;
       const before = await rows();
       const start = Date.now();
-      const reply = await upgradeReply(host ? `${base}/v2/remote/hosts/${id}/live` : `${base}/v1/live`, {
+      const pending = upgradeReply(host ? `${base}/v2/remote/hosts/${id}/live` : `${base}/v1/live`, {
         Authorization: `Bearer ${token}`,
         "x-probe-live": id === "expired-cache" ? "expire-on-store" : "measure",
       });
+      // A local object leaves memory after 10 s without calls, which resets its row count.
+      const during: (number | undefined)[] = [];
+      let settled = id !== "timeout";
+      void pending.finally(() => {
+        settled = true;
+      });
+      while (!settled) {
+        await new Promise((resolve) => setTimeout(resolve, 3_000));
+        if (!settled) during.push(await rows());
+      }
+      const reply = await pending;
       const elapsedMs = Date.now() - start;
       const { calls } = await probe({ op: "live-calls" }, service);
       const after = await rows();
@@ -630,8 +641,9 @@ async function checkCredentialWait(service: Unstable_DevWorker) {
           calls?.join(",") === (dispatched ? `${read},fetch` : read) &&
           before !== undefined &&
           before === after &&
-          (id !== "timeout" || (elapsedMs >= 4_900 && elapsedMs < 7_500)),
-        { reply, elapsedMs, calls, before, after },
+          during.every((count) => count === before) &&
+          (id !== "timeout" || (elapsedMs >= 9_900 && elapsedMs < 12_500)),
+        { reply, elapsedMs, calls, before, during, after },
       );
     }
   }

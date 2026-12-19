@@ -301,8 +301,10 @@ function measuredNamespace<T extends Rpc.DurableObjectBranded>(
       const delay = id.equals(namespace.idFromName("after-accept"))
         ? 0
         : id.equals(namespace.idFromName("timeout"))
-          ? 8_000
-          : 2_400;
+          ? 13_000
+          : id.equals(namespace.idFromName("slow-read"))
+            ? 6_000
+            : 2_400;
       return measuredStub(namespace.get(id, options), delay);
     },
   };
