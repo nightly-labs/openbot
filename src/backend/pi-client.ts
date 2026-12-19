@@ -107,6 +107,8 @@ const PI_TURN_STALL_MS = 10 * 60_000;
 
 const PI_THREAD_IDLE_RELEASE_MS = 5 * 60_000;
 
+const PI_WORK_HOLD_MAX_MS = 4 * 60 * 60_000;
+
 const PI_LONG_CACHE_TTL_MS = 60 * 60_000;
 
 const PI_START_TIMEOUT_MS = 120_000;
@@ -270,6 +272,7 @@ interface PiThread {
   configured: boolean;
   idleRelease: ReturnType<typeof setTimeout> | null;
   idleSince: number;
+  workSince: number | null;
   heldRecords: DynamicRecord[] | null;
   compactions: number;
   compacting: boolean;
@@ -323,7 +326,11 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     }
   }
   deferredMcpTools = (id: string): boolean => this.#threads.get(id)?.deferredMcp ?? false;
-  canReleaseProcess = (): boolean => [...this.#threads.values()].every((thread) => thread.turn === null);
+  canReleaseProcess = (): boolean =>
+    [...this.#threads.values()].every((thread) => thread.turn === null && thread.workSince === null);
+  runsBackgroundWork = (): boolean => this.backgroundWorkThreads().length > 0;
+  backgroundWorkThreads = (): string[] =>
+    [...this.#threads.values()].filter((thread) => thread.workSince !== null).map((thread) => thread.id);
   notify(): void {}
   respond(id: RequestId, value: unknown): void {
     this.#requests.resolve(id, value);
@@ -443,10 +450,39 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
   });
 
   readonly releaseIdleThreads = Effect.fn("PiAgentClient.releaseIdleThreads")(function* (this: PiAgentClient) {
-    for (const thread of [...this.#threads.values()]) yield* this.#releaseIdle(thread);
+    for (const thread of [...this.#threads.values()]) {
+      if (thread.workSince !== null)
+        logger.warn("Memory is low, so OpenBot stops a Pi process with running background work.", {
+          provider: this.provider,
+          threadId: thread.id,
+        });
+      yield* this.#releaseIdle(thread, true);
+    }
   });
 
-  readonly #releaseIdle = Effect.fn("PiAgentClient.releaseIdle")(function* (this: PiAgentClient, thread: PiThread) {
+  readonly #holdsWork = Effect.fn("PiAgentClient.holdsWork")(function* (this: PiAgentClient, thread: PiThread) {
+    const now = Date.now();
+    if (thread.workSince !== null && now - thread.workSince >= PI_WORK_HOLD_MAX_MS) {
+      logger.warn("Pi background work ran past the hold limit, so OpenBot stops the Pi process.", {
+        provider: this.provider,
+        threadId: thread.id,
+      });
+      return false;
+    }
+    const runs = yield* thread.rpc.runsBackgroundChild();
+    if (!runs) thread.workSince = null;
+    if (!runs || thread.turn || this.#threads.get(thread.id) !== thread) return false;
+    thread.workSince ??= now;
+    this.#armIdle(thread);
+    return true;
+  });
+
+  readonly #releaseIdle = Effect.fn("PiAgentClient.releaseIdle")(function* (
+    this: PiAgentClient,
+    thread: PiThread,
+    force = false,
+  ) {
+    if (!force && (yield* this.#holdsWork(thread))) return;
     const done = yield* Effect.gen({ self: this }, function* () {
       if (thread.turn || this.#threads.get(thread.id) !== thread) return;
       if (thread.configured) this.#released.set(thread.id, thread.params);
@@ -480,10 +516,13 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
 
   readonly #markIdle = Effect.fn("PiAgentClient.markIdle")(function* (this: PiAgentClient, thread: PiThread) {
     if (thread.turn || this.#threads.get(thread.id) !== thread) return;
+    const runs = yield* thread.rpc.runsBackgroundChild();
+    if (thread.turn || this.#threads.get(thread.id) !== thread) return;
     thread.idleSince = Date.now();
+    thread.workSince = runs ? thread.idleSince : null;
     this.#armIdle(thread);
     const idle = [...this.#threads.values()]
-      .filter((candidate) => candidate.turn === null && candidate.idleSince > 0)
+      .filter((candidate) => candidate.turn === null && candidate.idleSince > 0 && candidate.workSince === null)
       .sort((left, right) => left.idleSince - right.idleSince);
     for (const candidate of idle.slice(0, Math.max(0, idle.length - PI_IDLE_THREAD_LIMIT)))
       yield* this.#releaseIdle(candidate);
@@ -937,6 +976,7 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
         configured,
         idleRelease: null,
         idleSince: 0,
+        workSince: null,
         heldRecords: null,
         compactions: 0,
         compacting: false,

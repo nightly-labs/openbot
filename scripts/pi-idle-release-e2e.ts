@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentClient } from "../src/backend/agent-client";
+import { type AppServerNotification, getRecord, getString } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
 import { installFakeAgent, readJsonl, runTurn, startThread, stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-idle-release-e2e");
 
 interface LogEntry {
-  event: "start" | "switch_session" | "prompt" | "exit";
+  event: "start" | "switch_session" | "prompt" | "background_end" | "exit";
   pid: number;
   sessionFile?: string;
   reason?: string;
@@ -19,6 +20,7 @@ interface Report {
   passed: boolean;
   steps: { name: string; alive: Record<string, number | null> }[];
   resumed?: { pid: number; sessionFile: string };
+  wakeStatus?: string | null;
   failure?: string;
 }
 
@@ -37,6 +39,14 @@ async function processOf(session: string): Promise<number | null> {
   return live[0] ?? null;
 }
 
+async function released(session: string): Promise<true | null> {
+  if ((await processOf(session)) !== null) return null;
+  return access(session).then(
+    () => true as const,
+    () => null,
+  );
+}
+
 async function waitFor<T>(what: string, ready: () => Promise<T | null>): Promise<T> {
   const deadline = Date.now() + 10_000;
   for (;;) {
@@ -45,6 +55,22 @@ async function waitFor<T>(what: string, ready: () => Promise<T | null>): Promise
     if (Date.now() > deadline) throw new Error(`Timed out: ${what}.`);
     await new Promise((settle) => setTimeout(settle, 25));
   }
+}
+
+function nextTurnStatus(client: AgentClient, thread: string): Promise<string | null> {
+  return new Promise((settle, fail) => {
+    const timer = setTimeout(() => {
+      client.off("notification", listener);
+      fail(new Error("Timed out: the turn that the background work starts."));
+    }, 20_000);
+    const listener = (notification: AppServerNotification) => {
+      if (notification.method !== "turn/completed" || getString(notification.params, "threadId") !== thread) return;
+      clearTimeout(timer);
+      client.off("notification", listener);
+      settle(getString(getRecord(notification.params, "turn"), "status"));
+    };
+    client.on("notification", listener);
+  });
 }
 
 async function step(name: string, threads: Record<string, string>): Promise<void> {
@@ -74,7 +100,7 @@ try {
   const second = await startThread(client, { cwd: root });
   const secondTurn = await runTurn(client, second, { timeoutMs: 20_000 });
   assert.equal(secondTurn.status, "completed");
-  await waitFor("the first thread's process to exit", async () => ((await processOf(first)) === null ? true : null));
+  await waitFor("the first thread's release", () => released(first));
   assert.ok(await processOf(second), "The second thread keeps its process.");
   await step("second thread idle", { first, second });
 
@@ -94,6 +120,30 @@ try {
   report.resumed = { pid: resumedPid, sessionFile: first };
   await waitFor("the second thread's process to exit", async () => ((await processOf(second)) === null ? true : null));
   await step("first thread resumed", { first, second });
+
+  const work = join(root, "background-work");
+  await writeFile(work, "");
+  const backgroundTurn = await runTurn(client, first, { text: "start background work", timeoutMs: 20_000 });
+  assert.equal(backgroundTurn.status, "completed");
+  const third = await startThread(client, { cwd: root });
+  assert.equal((await runTurn(client, third, { timeoutMs: 20_000 })).status, "completed");
+  await waitFor("the client to hold the first thread for its background work", async () =>
+    client.canReleaseProcess?.() === false ? true : null,
+  );
+  assert.equal(await processOf(first), resumedPid, "The first thread keeps its process while its work runs.");
+  await step("background work holds the process", { first, third });
+
+  const wake = nextTurnStatus(client, first);
+  await rm(work);
+  report.wakeStatus = await wake;
+  assert.equal(report.wakeStatus, "completed", "The end of the background work starts a turn of the agent.");
+  await waitFor("the third thread's release", () => released(third));
+  assert.equal(await processOf(first), resumedPid, "The woken thread keeps its process.");
+  await step("background work woke the agent", { first, third });
+
+  assert.equal((await runTurn(client, third, { timeoutMs: 20_000 })).status, "completed");
+  await waitFor("the first thread's release after its work", () => released(first));
+  await step("first thread released after its work", { first, third });
 
   report.passed = true;
 } catch (error) {
