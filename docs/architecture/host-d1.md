@@ -1731,6 +1731,11 @@ In `write` mode:
   (`database: "host"`). The sweep cursor, the counters, the queue and the retries stay on the main
   D1.
 
+If `HostCopySink` cannot determine which database accepts writes, it returns `copied: false`
+to each caller in the batch. Each `HostState` keeps its rows for the next alarm. If the batch
+write fails, the sink tries each group separately. A database lookup failure for one group
+does not stop the next group.
+
 Each truth copy keeps one bookmark for each database:
 
 - `HostTruth` (`host-truth-object.ts`) keeps the bookmark of the last outbox flush for each
