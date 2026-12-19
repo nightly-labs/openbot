@@ -4,11 +4,13 @@ import { SLACK_BOT_SCOPES } from "@openbot/contracts/slack-app";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Result } from "effect";
 import { causeHelpers } from "../../effect-boundary";
+import { matchesHistoryFilter } from "../messaging-history-store";
 import { mentionNames, withMentionNames } from "../messaging-mentions";
 import type { MessagingAnswerFile } from "../messaging-threads";
 import type {
   ConnectionIdentity,
   ContextEntry,
+  HistoryFilter,
   InboundFile,
   MessageBody,
   MessageTarget,
@@ -52,6 +54,12 @@ const RECENT_SUBTYPES = new Set(["file_share", "bot_message", "thread_broadcast"
 const CHANNEL_PAGE_LIMIT = 200;
 const PLACES_LIMIT = 500;
 
+function slackHistoryTime(ts: string): string {
+  const iso = new Date(Number(ts) * 1000).toISOString();
+  const microseconds = ts.match(/\.\d{3}(\d{3})$/u)?.[1];
+  return microseconds && microseconds !== "000" ? iso.replace("Z", `${microseconds}Z`) : iso;
+}
+
 function attachedFilesText(files: unknown): string {
   if (!Array.isArray(files)) return "";
   const names = files.filter(isDynamicRecord).flatMap(
@@ -79,6 +87,7 @@ const BUTTON_ACTIONS = {
 
 class SlackAdapter implements MessagingAdapter {
   readonly platform = "slack" as const;
+  readonly searchesHistory = true;
   readonly #api: SlackWebApi;
   readonly #names = new Map<string, Deferred.Deferred<string>>();
   readonly #places = new Map<string, Deferred.Deferred<string>>();
@@ -315,19 +324,36 @@ class SlackAdapter implements MessagingAdapter {
     platformChannelId: string,
     threadKey: string | null,
     limit: number,
+    filter: HistoryFilter = {},
   ): Effect.fn.Return<RecentMessages, MessagingAdapterError> {
+    const latest = filter.before
+      ? (Date.parse(filter.before) / 1000).toFixed(3) + (filter.beforeMicroseconds ?? "000")
+      : undefined;
+    const bounds = latest ? { latest, inclusive: false } : {};
     const messages = threadKey
       ? yield* this.#threadReplies(platformChannelId, threadKey)
       : yield* this.#api
-          .call("conversations.history", { channel: platformChannelId, limit }, { rateLimitRetries: 0 })
+          .call("conversations.history", { channel: platformChannelId, limit, ...bounds }, { rateLimitRetries: 0 })
           .pipe(Effect.map(responseMessages));
     const kept = messages.filter(
       (message) =>
         isString(message.ts) &&
+        (!latest || Number(message.ts) < Number(latest)) &&
         (message.subtype === undefined || RECENT_SUBTYPES.has(String(message.subtype))) &&
         (isString(message.user) || message.bot_id !== undefined),
     );
-    return { messages: (yield* this.#entries(kept, threadKey === null)).slice(-limit) };
+    const entries = yield* this.#entries(kept, threadKey === null);
+    const query = filter.query;
+    const matches = query ? entries.filter((entry) => matchesHistoryFilter(entry, { query })) : entries;
+    const result = matches.slice(-limit);
+    if (!latest && !query && (threadKey || result.length === limit)) return { messages: result };
+    if (threadKey) return { messages: result, note: "Searched only the thread messages Slack returned." };
+    const oldest = messages.at(-1)?.ts;
+    const notes = query ? ["The keyword search covered only this page."] : [];
+    if (result.length) notes.push("Use the first sentAt as before to read older messages.");
+    else if (isString(oldest) && Number.isFinite(new Date(Number(oldest) * 1000).getTime()))
+      notes.push(`The oldest message read was at ${slackHistoryTime(oldest)}.`);
+    return { messages: result, note: notes.join(" ") };
   });
 
   readonly #threadReplies = Effect.fnUntraced(function* (
@@ -377,7 +403,7 @@ class SlackAdapter implements MessagingAdapter {
         id: ts,
         authorName: yield* this.#author(message),
         text: replies ? `${text} (thread with ${replies} replies)` : text,
-        sentAt: new Date(Number(ts) * 1000).toISOString(),
+        sentAt: slackHistoryTime(ts),
       });
     }
     return entries.sort((left, right) => Number(left.id) - Number(right.id));

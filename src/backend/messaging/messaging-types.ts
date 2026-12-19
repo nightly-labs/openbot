@@ -148,6 +148,7 @@ export interface ContextEntry {
 export interface HistoryFilter {
   query?: string;
   before?: string;
+  beforeMicroseconds?: string;
 }
 
 export interface RecentMessages {
