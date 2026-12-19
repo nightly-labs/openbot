@@ -153,7 +153,8 @@ function UsageRing(props: { group: ProviderUsage; pace: Pace; now: number }) {
 }
 
 function windowLabel(reading: AccountUsageWindowRow, session: string) {
-  return planLimitWindowKind(reading.durationMins).kind === "fiveHour" && !reading.group ? session : reading.label;
+  if (reading.group) return reading.group.window;
+  return planLimitWindowKind(reading.durationMins).kind === "fiveHour" ? session : reading.label;
 }
 
 function UsageMeters(props: { row: Row; now: number; pace: Pace }) {
@@ -162,8 +163,11 @@ function UsageMeters(props: { row: Row; now: number; pace: Pace }) {
   return (
     <div class="usage-rail-meters">
       <For each={props.row.windows}>
-        {(reading) => (
+        {(reading, index) => (
           <div class="usage-rail-meter" data-usage-tone={reading.tone}>
+            <Show when={reading.group && props.row.windows[index() - 1]?.group?.name !== reading.group?.name}>
+              <div class="usage-rail-group">{reading.group?.name}</div>
+            </Show>
             <div class="usage-rail-figure">
               <strong>{text.format.percent(reading.remainingPercent / 100)}</strong>
               <span>{t("account.usage.windowLeft", { window: windowLabel(reading, t("account.usage.session")) })}</span>
@@ -394,16 +398,7 @@ function ProviderSection(props: UsageActions & { rows: Row[]; first: Row; now: n
         when={multiple()}
         fallback={
           <Show when={props.first.windows.length} fallback={<UsageUnavailable row={props.first} />}>
-            <Show
-              when={props.first.windows.some((w) => w.group)}
-              fallback={<UsageMeters row={props.first} now={props.now} pace={props.pace} />}
-            >
-              <AccountUsageWindowList
-                windows={props.first.windows}
-                now={props.now}
-                paceShown={props.pace?.shown.includes(accountUsageRowKey(props.first))}
-              />
-            </Show>
+            <UsageMeters row={props.first} now={props.now} pace={props.pace} />
           </Show>
         }
       >

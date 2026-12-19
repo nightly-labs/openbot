@@ -78,6 +78,29 @@ const sharedQuotaRows = accountUsageProviderRows({
   ],
 });
 
+const groupedUsageRows = accountUsageProviderRows({
+  limits: [
+    {
+      id: "claude",
+      primary: { usedPercent: 4, windowDurationMins: 300, resetsAt: nowSeconds + 3 * 3_600 },
+      secondary: { usedPercent: 3, windowDurationMins: 10_080, resetsAt: nowSeconds + 5 * 86_400 },
+    },
+    {
+      id: "gemini",
+      primary: null,
+      secondary: null,
+      groups: [
+        {
+          name: "Gemini Models",
+          models: ["gemini-3-pro"],
+          primary: null,
+          secondary: { usedPercent: 0, windowDurationMins: 10_080, resetsAt: nowSeconds + 6 * 86_400 },
+        },
+      ],
+    },
+  ],
+});
+
 const readFailedRows = accountUsageProviderRows({
   limits: [
     {
@@ -341,6 +364,10 @@ export const CustomAgentUsage: Story = {
 
 export const SharedQuota: Story = {
   args: { usageRows: sharedQuotaRows },
+};
+
+export const GroupedUsage: Story = {
+  args: { usageRows: groupedUsageRows },
 };
 
 export const UsageReadFailed: Story = {
