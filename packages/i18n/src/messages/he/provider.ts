@@ -256,6 +256,7 @@ export const messages = {
   "provider.account.add": "הוספת חשבון",
   "provider.account.addLabel": "הוספת חשבון {name} נוסף",
   "provider.account.addWithCode": "הוספת חשבון עם קוד",
+  "provider.account.retryWithCode": "כדי להיכנס בדרך אחרת, יש לבחור באפשרות „{action}”.",
   "provider.account.addWithKey": "הוספת חשבון עם מפתח API",
   "provider.account.count": { one: "חשבון אחד", two: "שני חשבונות", other: "{count} חשבונות" },
   "provider.account.numbered": "חשבון {number}",

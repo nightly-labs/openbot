@@ -248,6 +248,7 @@ export const messages = {
   "provider.account.add": "เพิ่มบัญชี",
   "provider.account.addLabel": "เพิ่มบัญชี {name} อีกบัญชี",
   "provider.account.addWithCode": "เพิ่มบัญชีด้วยรหัส",
+  "provider.account.retryWithCode": "หากต้องการลงชื่อเข้าใช้ด้วยวิธีอื่น ให้เลือก “{action}”",
   "provider.account.addWithKey": "เพิ่มบัญชีด้วยคีย์ API",
   "provider.account.count": { other: "{count} บัญชี" },
   "provider.account.numbered": "บัญชี {number}",

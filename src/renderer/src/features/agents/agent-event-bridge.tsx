@@ -53,6 +53,7 @@ import { useSidebar } from "../sidebar/sidebar-context";
 import { readDictatedReplies, setAgentSpeechVoices } from "../speech/speech-replies";
 import { isReaderAuthor } from "../team/reader-identity";
 import { usePresence } from "../team/team-context";
+import { createAccountSignInFailureToast } from "./account-sign-in-failure-toast";
 import {
   agentErrorDetails,
   claimErrorToast,
@@ -95,7 +96,7 @@ export function AgentEventBridge() {
   const platform = usePlatform();
   const { activeServer, activeServerId } = useServers();
   const { setSkillsMarketplaceOpen } = useSettings();
-  const { applyAccountUsage, accountUsageTargetKey, refreshAccountUsage, centralAuth } = useAuth();
+  const { applyAccountUsage, accountUsageTargetKey, refreshAccountUsage, centralAuth, signedInAccount } = useAuth();
   const { readerMemberId } = usePresence();
   const isReader = (senderId: string) => {
     const state = centralAuth();
@@ -106,7 +107,8 @@ export function AgentEventBridge() {
     });
   };
   const backdropPage = { ...agentBackdropPage, isReader };
-  const { applyAgentStatus, refreshAgentProviders } = useProviders();
+  const { applyAgentStatus, providerAccounts, refreshAgentProviders } = useProviders();
+  const showAccountSignInFailureToast = createAccountSignInFailureToast(() => signedInAccount()?.id, providerAccounts);
   const {
     agentList,
     setModelOptions,
@@ -542,6 +544,7 @@ export function AgentEventBridge() {
           });
           return;
         }
+        if (showAccountSignInFailureToast(event.code, shownError)) return;
         const toastKey = readableAgentError(shownError);
         if (!claimErrorToast(toastKey)) return;
         const report: NotificationMetadata = {

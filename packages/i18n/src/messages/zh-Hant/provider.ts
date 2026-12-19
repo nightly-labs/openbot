@@ -252,6 +252,7 @@ export const messages = {
   "provider.account.addLabel": "新增另一個 {name} 帳戶",
 
   "provider.account.addWithCode": "用驗證碼新增帳號",
+  "provider.account.retryWithCode": "如需改用其他方式登入，請選擇「{action}」。",
   "provider.account.addWithKey": "用 API 金鑰新增帳號",
   "provider.account.count": {
     other: "{count} 個帳戶",

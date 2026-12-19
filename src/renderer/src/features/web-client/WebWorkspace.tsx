@@ -344,6 +344,7 @@ import { serverAgentTemplatePublishCalls } from "../agent-templates/agent-templa
 import { createPublishAgent } from "../agent-templates/PublishAgent";
 import { conversationThreads } from "../agent-threads/conversation-threads";
 import { sidebarAgentThreads } from "../agent-threads/sidebar-agent-threads";
+import { createAccountSignInFailureToast } from "../agents/account-sign-in-failure-toast";
 import {
   agentErrorDetails,
   claimErrorToast,
@@ -1245,6 +1246,10 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     }),
   );
   const providerSettings = providerAdmin.settings;
+  const showAccountSignInFailureToast = createAccountSignInFailureToast(
+    () => server()?.id,
+    () => providerSettings()?.accountActions,
+  );
   const liveVoiceAccount = () => {
     const choose = providerSettings()?.accountActions?.setLiveVoiceAccount;
     const codex = providerAdmin.status().providers?.find((row) => row.id === "codex");
@@ -2736,6 +2741,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         });
         return;
       }
+      if (showAccountSignInFailureToast(event.code, event.message)) return;
       const description = readableAgentError(remoteAgentError(event.message));
       if (!claimErrorToast(description)) return;
       if (event.code === "mcp_server_not_started") {

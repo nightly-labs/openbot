@@ -256,6 +256,7 @@ export const messages = {
   "provider.account.add": "アカウントを追加",
   "provider.account.addLabel": "別の {name} アカウントを追加",
   "provider.account.addWithCode": "コードでアカウントを追加",
+  "provider.account.retryWithCode": "別の方法でサインインするには、「{action}」を選択してください。",
   "provider.account.addWithKey": "API キーでアカウントを追加",
   "provider.account.count": { other: "アカウント {count} 件" },
   "provider.account.numbered": "アカウント {number}",

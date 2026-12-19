@@ -264,6 +264,7 @@ export const messages = {
   "provider.account.add": "Hesap ekle",
   "provider.account.addLabel": "Başka bir {name} hesabı ekle",
   "provider.account.addWithCode": "Kodla hesap ekle",
+  "provider.account.retryWithCode": "Başka bir yöntemle oturum açmak için “{action}” seçeneğini belirleyin.",
   "provider.account.addWithKey": "API anahtarıyla hesap ekle",
   "provider.account.count": { one: "{count} hesap", other: "{count} hesap" },
   "provider.account.numbered": "Hesap {number}",

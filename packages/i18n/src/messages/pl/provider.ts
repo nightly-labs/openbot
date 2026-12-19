@@ -271,6 +271,7 @@ export const messages = {
   "provider.account.add": "Dodaj konto",
   "provider.account.addLabel": "Dodaj kolejne konto {name}",
   "provider.account.addWithCode": "Dodaj konto kodem",
+  "provider.account.retryWithCode": "Aby zalogować się w inny sposób, wybierz „{action}”.",
   "provider.account.addWithKey": "Dodaj konto kluczem API",
   "provider.account.count": {
     one: "{count} konto",
