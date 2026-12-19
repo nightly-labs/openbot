@@ -1757,8 +1757,12 @@ export class FollowUps implements RoutineDueSource {
     if (!latest) return;
     if (hold) {
       const time = this.#now();
-      const reset = resetAt(this.#assistance.store.account(hold.account, time).usage);
-      const retryAt = hold.reason === "usage" ? iso(Math.min(Date.parse(reset), time + 15 * MINUTE)) : reset;
+      const store = this.#assistance.store;
+      const reset = resetAt(store.account(hold.account, time).usage);
+      const retryAt =
+        hold.reason === "usage" && store.unsettledMembers(time, hold.account).length > 0
+          ? iso(Math.min(Date.parse(reset), time + 15 * MINUTE))
+          : reset;
       const pending = latest.pending.map((signal) =>
         keys.has(signalKey(signal)) ? { ...signal, sharedHold: hold, retryAt } : signal,
       );

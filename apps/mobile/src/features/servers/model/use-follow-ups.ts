@@ -236,7 +236,7 @@ export function usePersonalFollowUps() {
     return {
       ...server,
       assistance: suggestions?.isSuccess && query?.isSuccess ? suggestions.data : null,
-      snapshot: query?.isSuccess ? query.data : null,
+      snapshot: query?.isSuccess && !suggestions?.isPending ? query.data : null,
       failed: query?.isError ?? false,
     };
   });

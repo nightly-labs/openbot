@@ -81,6 +81,7 @@ let suspend = false;
 let charge: number | null = null;
 let partial = false;
 let legacy = 0;
+let reviewAttempts = 0;
 const sharedSessions: string[] = [];
 let duringReview: (() => Promise<void>) | undefined;
 let hook: (request: AssistanceRequest) => void = () => {};
@@ -168,6 +169,7 @@ function open() {
       })),
     review: (input, start) =>
       Effect.gen(function* () {
+        reviewAttempts++;
         const session = start(
           model,
           prompt(input, (text) => text),
@@ -2977,6 +2979,31 @@ try {
   pass(
     "An explicit spending limit prevents a promise past the deadline and releases the waiting review in the next cost period",
   );
+
+  now += DAY;
+  await setAccountLimit(500);
+  partial = true;
+  say("I will send the quote for P-241.", guest);
+  await fire();
+  partial = false;
+  assert.equal((await snapshot()).account?.unknown, 1);
+  say("I will send the quote for P-242.", guest);
+  await fire();
+  assert.equal((await snapshot(guest)).issue, "usage");
+  assert.equal(service.list(guest).pending, 1);
+  const incompleteReset = iso(Date.parse(iso(now).slice(0, 10)) + DAY);
+  const heldAttempts = reviewAttempts;
+  service = open();
+  service.resumeLimitedReviews();
+  await fire(15 * MINUTE);
+  assert.equal(reviewAttempts, heldAttempts);
+  assert.equal(service.list(guest).nextCheckAt, incompleteReset);
+  await setAccountLimit(null);
+  await fire(0);
+  assert.equal(reviewAttempts, heldAttempts + 1);
+  assert.equal(service.list(guest).pending, 0);
+  assert.equal((await snapshot(guest)).issue, null);
+  pass("An incomplete cost report stops retries until the next cost period or until the owner removes the limit");
 
   writeFileSync(
     join(output, "report.json"),
