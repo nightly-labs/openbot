@@ -323,7 +323,7 @@ export interface AgentThreadSelectionActions {
 }
 
 export function AgentThreadView(props: AgentThreadViewProps) {
-  const { t, format, errorMessage } = useText();
+  const { t, format, errorMessage, sourceText } = useText();
   const canSend = () => canSendToThread(props.task, props.readOnly);
   const attention = children(() => !props.readOnly && props.attention);
   const [sending, setSending] = createSignal(false);
@@ -1213,18 +1213,24 @@ export function AgentThreadView(props: AgentThreadViewProps) {
             }}
           </For>
           <Show when={running()}>
-            {(task) => (
-              <div class="virtual-chat-row virtual-chat-row-activity">
-                <AgentActivityIndicator
-                  agent={props.agent}
-                  label={activityLabel()}
-                  detail={task().progress}
-                  steps={props.activeSteps}
-                  stepsOpenByDefault={props.stepsOpenByDefault}
-                  plain={plainActivity()}
-                />
-              </div>
-            )}
+            {(task) => {
+              const progressDetail = () => {
+                const progress = task().progress;
+                return progress ? sourceText(progress) : null;
+              };
+              return (
+                <div class="virtual-chat-row virtual-chat-row-activity">
+                  <AgentActivityIndicator
+                    agent={props.agent}
+                    label={activityLabel()}
+                    detail={progressDetail()}
+                    steps={props.activeSteps}
+                    stepsOpenByDefault={props.stepsOpenByDefault}
+                    plain={plainActivity()}
+                  />
+                </div>
+              );
+            }}
           </Show>
           <Show when={backgroundWorkSince()}>
             {(since) => (
