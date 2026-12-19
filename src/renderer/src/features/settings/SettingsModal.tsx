@@ -370,7 +370,7 @@ export function SettingsModal(props: SettingsModalProps) {
         <Show when={props.followUpSettings}>
           {(settings) => (
             <Tabs.Content value="proactivity" class="settings-modal-tab-panel" data-tab="proactivity">
-              <FollowUpSettingsPanel settings={settings()} />
+              <FollowUpSettingsPanel settings={settings()} selectMount={modalElement} />
             </Tabs.Content>
           )}
         </Show>

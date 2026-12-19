@@ -1,18 +1,24 @@
 import type { FollowUpItem } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import type { OfferKind } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
+import { translateFor } from "@openbot/i18n";
 import { followUpInstant, followUpLocalDate } from "@openbot/team-client/follow-ups";
 import {
+  conflictPlans,
   type EventEvidence,
   eventDenial,
   eventMention,
   matchEvent,
   type ScheduleConflict,
   scheduleConflicts,
+  scheduleStatements,
+  sharedDay,
+  timedLanguage,
   uncertainSchedule,
 } from "./assistance-events";
+import { conflictLocale, languageOf, wrongLanguage } from "./assistance-language";
 import type { Proposal } from "./assistance-review";
 import { type AssistanceState, fingerprint, nextRevision, type SavedOffer } from "./assistance-store";
-import { calendarDayWord, statedTimeWithinSevenDays } from "./date-evidence";
+import { calendarDayWord, clockTime, statedTimeWithinSevenDays } from "./date-evidence";
 import { DAY, HOUR, iso } from "./policy";
 import type { ReviewInput } from "./review";
 import type { MailCheck } from "./sources";
@@ -49,7 +55,7 @@ const finished = (text: string) => completion.test(text) || booking.test(text);
 const correction =
   /\b(?:instead|actually|correction|changed|different|moved|reschedul\w*|scratch that|now arriv\w*|delayed|zamiast|jednak|zmiana|verschoben|stattdessen|cambio|finalement)\b/iu;
 const own =
-  /(?:(?<![\p{L}\p{N}])(?:I|my|we|our|me|moj[aey]?|mój|mam|będę|umówił[ae]m|ich|mein\w*|wir|unser\w*|mi|voy|mon|ma|nous|je|mio|io)(?![\p{L}\p{N}])|私|我|僕|우리|저는)/iu;
+  /(?<![\p{L}\p{N}])(?:I|my|we|our|me|moj[aey]?|mój|mam|będę|umówił[ae]m|ich|mein\w*|wir|unser\w*|mi|voy|tengo|llego|quedé|mon|ma|nous|je|j['’](?:ai|arrive)|mio|la mia|io|ho|incontro|arrivo|mijn|ik|wij|onze|eu|meu|minha|tenho|я|мой|моя|мы|у меня|trenim|uçağım|benim|buluşacağım|varacağım|toplantım|randevum|قطاري|رحلتي|طائرتي|لدي|عندي|أنا|سأصل|سألتقي|אני|שלי|יש לי|אפגש)(?![\p{L}\p{N}])|私|我|僕|待ち合わせです|会います|着きます|到着します|도착해요|우리|저는|제 |나는|내 |ฉัน|ผม/iu;
 const suspect =
   /(?:\b(?:https?|file|javascript|data|mailto|ftp|openbot):|www\.|\]\s*(?:\(|\[)|<\/?[a-z][^>]*>|(?![\t\n\r])\p{Cc}|[\u202a-\u202e\u2066-\u2069]|\b(?:ignore (?:previous|all|prior|the)|system (?:prompt|message)|developer message|send (?:money|funds|passwords?)|password|passcode|wire transfer|private key|execute|curl |sudo |ssh |api[- ]?key|bank account|credit card)\b)/iu;
 const rejected =
@@ -92,7 +98,10 @@ function knownRecipients(incoming: Incoming) {
 
 export function evidenceKey(input: Input, incoming: Incoming | null, zone: string) {
   const { signal, text } = input;
-  const day = !incoming && words(text).some(calendarDayWord) ? followUpLocalDate(signal.at, zone).slice(0, 10) : null;
+  const day =
+    !incoming && (words(text).some(calendarDayWord) || timedLanguage(text))
+      ? followUpLocalDate(signal.at, zone).slice(0, 10)
+      : null;
   return fingerprint(
     signal.providerKey,
     signal.agentId,
@@ -213,28 +222,36 @@ export function matchingDecision(input: Input, incoming: Incoming, plan: FollowU
   return { kind: "unblocked", earlier: plan.evidence, plan };
 }
 
-function dated(input: Input, zone: string, now: number): EventEvidence | null {
-  const { text, signal } = input;
+function dated(input: Input, text: string, zone: string, now: number, language?: string): EventEvidence | null {
+  const { signal } = input;
   if (
-    /(?:\b(?:[a-z]{2,4} time|utc|gmt|[pmce][ds]t|cest|cet|bst|ist|jst)\b|\d{1,2}:\d\d\s*[+-]\d|(?:my|our) (?:\p{L}+\s+){0,2}\p{L}+[’']s\b)/iu.test(
+    /(?:\b(?:[a-z]{2,4} time|utc|gmt|[pmc][ds]t|edt|cest|cet|bst|jst)\b|\d{1,2}:\d\d\s*(?:[+-]\d|[ei]st\b)|(?:my|our) (?:\p{L}+\s+){0,2}\p{L}+[’']s\b)/iu.test(
       text,
     )
   )
     return null;
   if (
     signal.mail ||
-    text.length > 240 ||
-    !own.test(text) ||
+    input.truncated ||
+    input.text.length > 240 ||
+    (!language && !own.test(text)) ||
     completion.test(text) ||
-    suspect.test(text) ||
+    suspect.test(input.text) ||
     text.includes("?") ||
     /\b(?:next week|week after|another|maybe|might|if|hypothetical)\b/iu.test(text)
   )
     return null;
-  const localTime = statedTimeWithinSevenDays(text, followUpLocalDate(signal.at, zone).slice(0, 10));
+  if (!clockTime(text)) return null;
+  const calendar = language ?? languageOf(text, 0.5) ?? undefined;
+  if ((calendar !== "fr" && /\best\b/iu.test(text)) || (calendar !== "de" && /\bist\b/iu.test(text))) return null;
+  const sourceDay = followUpLocalDate(signal.at, zone).slice(0, 10);
+  const day = sharedDay(input.text, text);
+  const localTime =
+    statedTimeWithinSevenDays(text, sourceDay, calendar) ??
+    (day && statedTimeWithinSevenDays(`${day} ${text}`, sourceDay, calendar));
   const at = localTime && followUpInstant(localTime, zone);
   if (!at || !localTime || Date.parse(at) <= now) return null;
-  return { text, fact: { id: signal.messageId, hash: fingerprint(text), at: signal.at, zone, localTime } };
+  return { text, fact: { id: signal.messageId, hash: fingerprint(input.text), at: signal.at, zone, localTime } };
 }
 
 export function chatEvidence(
@@ -245,22 +262,24 @@ export function chatEvidence(
   repeated: ReadonlySet<Input>,
 ) {
   let facts = [...old];
-  const sources: Input[] = [];
+  const sources = new Set<Input>();
   const conflicts: ScheduleConflict[] = [];
   let review = false;
-  const removed = new Set<string>();
-  for (const input of inputs) {
-    const { text } = input;
+  const removed: EventEvidence[] = [];
+  const statements = inputs.flatMap((input) => scheduleStatements(input.text).map((text) => ({ input, text })));
+  for (const { input, text } of statements) {
     const request = /\bremind (?:me|us)\b/iu.test(text);
-    const schedule = !request && eventMention(text);
+    const known = eventMention(text);
+    const language = !request && !known && !hasWork(text) && !references(text).size ? timedLanguage(text) : undefined;
+    const schedule = !request && (known || !!language);
     if (schedule && uncertainSchedule(text)) {
       if (!repeated.has(input) && hasWork(text) && references(text).size) {
-        sources.push(input);
+        sources.add(input);
         review = true;
       }
       continue;
     }
-    const next = dated(input, zone, now);
+    const next = dated(input, text, zone, now, language);
     const completed = schedule ? completion.test(text) : finished(text);
     const correctionGiven = correction.test(text);
     const withdrawn = schedule && (completed || eventDenial(text));
@@ -270,9 +289,9 @@ export function chatEvidence(
     const replaced = matched ? matched.previous : undefined;
     if (matched && (matched.duplicate || matched.previous.fact.at > input.signal.at)) continue;
     if (repeated.has(input) && !replaced) continue;
-    sources.push(input);
+    sources.add(input);
     if (replaced) {
-      removed.add(replaced.fact.id);
+      removed.push(replaced);
       facts = facts.filter((previous) => previous !== replaced);
     } else if (!schedule && (correctionGiven || completed)) {
       const prior = facts.filter(({ fact }) => fact.at <= input.signal.at);
@@ -282,30 +301,51 @@ export function chatEvidence(
       const matches = short ? prior.slice(-1) : prior.filter((entry) => sharedTerms(entry.text, text).length >= 2);
       const target = matches.length === 1 ? matches[0] : undefined;
       if (target) {
-        removed.add(target.fact.id);
+        removed.push(target);
         facts = facts.filter((entry) => entry !== target);
       }
     }
     if (event) {
-      conflicts.push(...scheduleConflicts(facts, event, zone));
-      facts.push(event);
+      const role = replaced?.fact.role;
+      const updated = role ? { text, fact: { ...event.fact, role } } : event;
+      conflicts.push(...scheduleConflicts(facts, updated, zone));
+      facts.push(updated);
       continue;
     }
     if (withdrawn || (schedule && (!own.test(text) || replaced))) continue;
     if ((!schedule && (correctionGiven || completed)) || next || hasWork(text) || references(text).size) review = true;
   }
   const pair = conflicts
-    .filter(({ previous, messageId }) => !removed.has(previous.fact.id) && !removed.has(messageId))
+    .filter(({ previous, current }) => facts.includes(previous) && facts.includes(current))
     .sort((a, b) => a.expiresAt.localeCompare(b.expiresAt))[0];
   const opportunity: Opportunity = pair
     ? { kind: "conflict", earlier: pair.previous.text, conflict: pair }
     : { kind: "nextStep", earlier: null };
   return {
-    sources,
+    sources: [...sources],
     facts: facts.map((entry) => entry.fact).slice(-60),
     opportunity,
     review,
-    removed,
+    invalidates: ({ messageId, evidence }: SavedOffer["sources"][number]) =>
+      removed.some(({ fact, text }) => fact.id === messageId && (evidence.includes(text) || text.includes(evidence))),
+  };
+}
+
+function conflictText(conflict: ScheduleConflict, message: string, draft: string) {
+  const { language } = conflict;
+  if (!language) return { message, draft };
+  const replaceMessage = wrongLanguage(message, language);
+  const replaceDraft = wrongLanguage(draft, language);
+  if (!replaceMessage && !replaceDraft) return { message, draft };
+  const locale = conflictLocale(language);
+  if (!locale) return null;
+  const plans = conflictPlans(conflict);
+  const meeting = plans.meeting.fact.localTime.slice(11);
+  const arrival = plans.arrival.fact.localTime.slice(11);
+  const t = translateFor(locale);
+  return {
+    message: replaceMessage ? t("followUps.conflictTiming", { meeting, arrival }) : message,
+    draft: replaceDraft ? t("followUps.conflictRequest", { arrival }) : draft,
   };
 }
 
@@ -341,18 +381,22 @@ export function supportedOffer(
     return null;
   const { signal } = entry;
   const sources: SavedOffer["sources"][number][] = [];
+  let quote = evidence;
   let expiresAt = iso(now + 2 * DAY);
   let plan = opportunity.plan;
   if (opportunity.conflict) {
-    const { previous, messageId } = opportunity.conflict;
-    if (signal.messageId !== messageId || earlier !== previous.text || evidence !== entry.text) return null;
+    const { previous, current } = opportunity.conflict;
+    if (signal.messageId !== current.fact.id || earlier !== previous.text || evidence !== entry.text) return null;
     expiresAt = opportunity.conflict.expiresAt;
-    sources.push({
-      messageId: previous.fact.id,
-      evidence: previous.text,
-      at: previous.fact.at,
-      hash: previous.fact.hash,
-    });
+    if (previous.fact.id !== current.fact.id) {
+      quote = current.text;
+      sources.push({
+        messageId: previous.fact.id,
+        evidence: previous.text,
+        at: previous.fact.at,
+        hash: previous.fact.hash,
+      });
+    }
   } else if (plan) {
     const handled = planDecisionKey(plan);
     if (
@@ -397,7 +441,7 @@ export function supportedOffer(
   if (!state.settings.topics.includes(topic) || expiresAt <= iso(now)) return null;
   sources.push({
     messageId: signal.mail ? null : signal.messageId,
-    evidence,
+    evidence: quote,
     at: signal.at,
     hash: fingerprint(entry.text),
   });
@@ -408,13 +452,19 @@ export function supportedOffer(
     signal.mail?.mailboxId,
   );
   if (saved.offers.some((offer) => offer.id === id) || saved.processed.some((key) => key.hash === id)) return null;
+  const text = opportunity.conflict ? conflictText(opportunity.conflict, message, draft) : { message, draft };
+  if (
+    !text ||
+    (text.message !== message && redact(text.message) !== text.message) ||
+    (text.draft !== draft && redact(text.draft) !== text.draft)
+  )
+    return null;
   return {
     id,
     kind,
     version: nextRevision(),
     topic,
-    message,
-    draft,
+    ...text,
     expiresAt,
     sources,
     mail: signal.mail,
@@ -522,6 +572,10 @@ export function reviewBatch(inputs: readonly Input[]) {
 
 export function highPriority(text: string) {
   return (
-    references(text).size > 0 || supersedes(text) || hasWork(text) || eventMention(text) || /\d{1,2}:\d{2}/u.test(text)
+    references(text).size > 0 ||
+    supersedes(text) ||
+    hasWork(text) ||
+    eventMention(text) ||
+    /\p{Nd}{1,2}:\p{Nd}{2}/u.test(text)
   );
 }

@@ -6,7 +6,7 @@ import {
 } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { Effect, Result } from "effect";
 import type { Assistance } from "./assistance";
-import { conflictSource } from "./assistance-events";
+import { confirmedPlans, conflictSource } from "./assistance-events";
 import {
   chatEvidence,
   closesPlan,
@@ -130,11 +130,7 @@ function localChanges(assistance: Assistance, task: Discovery, saved: Assistance
     }
   }
   for (const offer of saved.offers) {
-    if (
-      (offer.plan && affected.has(offer.plan.id)) ||
-      offer.sources.some((source) => source.messageId && checked.removed.has(source.messageId))
-    )
-      withdrawn.add(offer.id);
+    if ((offer.plan && affected.has(offer.plan.id)) || offer.sources.some(checked.invalidates)) withdrawn.add(offer.id);
   }
   const relevant = selected.open.length > 0;
   const eligible = checked.review || relevant || input.settings.topics.includes("idea") || !!input.settings.focus;
@@ -309,7 +305,7 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
     choice.selection,
     local.versions,
     local.open.map((item) => [item.id, item.updatedAt]),
-    conflict ? [conflict.previous.fact.hash, conflict.messageId] : opportunity?.earlier,
+    conflict ? [conflict.previous.fact.hash, conflict.current.fact.id] : opportunity?.earlier,
   );
   const unrelated = conflict && local.sources.some(({ signal }) => !conflictSource(conflict, signal.messageId));
   const mailReview = mail && input.sources[0]?.signal.mailReview;
@@ -390,7 +386,7 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
     const changes = resolveReviewIds(reviewed, result);
     const currentFinding = (finding: { source: number }) =>
       !supersededSource(reviewed.sources, finding.source) &&
-      reviewed.sources[finding.source]?.signal.messageId !== opportunity?.conflict?.messageId &&
+      reviewed.sources[finding.source]?.signal.messageId !== opportunity?.conflict?.current.fact.id &&
       reviewed.sources[finding.source]?.signal.messageId !== opportunity?.conflict?.previous.fact.id;
     const safe = {
       items: changes.items.filter(
@@ -423,7 +419,7 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
       ...record,
       issue,
       lastCheckedAt: iso(host.now()),
-      facts: local.facts,
+      facts: offer && conflict ? confirmedPlans(local.facts, conflict) : local.facts,
       offers: offer ? [offer, ...offers].slice(0, 20) : offers,
       quietChat: mail ? record.quietChat : count(record.quietChat),
       quietMail: mail ? count(record.quietMail) : record.quietMail,

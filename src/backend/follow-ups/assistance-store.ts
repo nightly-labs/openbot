@@ -40,6 +40,7 @@ const Reference = Schema.Struct({
   at: Schema.String,
   hash: Schema.String,
   localTime: Schema.String,
+  role: Schema.optionalKey(Schema.Literals(["meeting", "arrival"])),
   zone: Schema.String,
 });
 export type Fact = typeof Reference.Type;

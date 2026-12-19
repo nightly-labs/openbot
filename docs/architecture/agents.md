@@ -256,9 +256,10 @@ History shows completed and dismissed items. The client sends each change to the
 host. Opening the source selects that host and locates the message.
 
 One switch controls Proactivity for this user on all supported servers.
-Open Settings > Proactivity on desktop, web or mobile. The tab shows examples and personal
-topic switches. The information button hides or shows the topics. Deadlines, Replies and
-Next steps are on by default. Ideas is off by default. An idea appears only in the list.
+Open Settings > Proactivity on desktop, web or mobile. On desktop and web, the Topics
+tab opens first. It shows the four topic switches with examples. The main switch stays
+above the tabs. Deadlines, Replies and Next steps are on by default. Ideas is off by
+default. An idea appears only in the list.
 The main switch pauses or resumes the selected topics. Turning off the last topic pauses
 Proactivity and keeps that topic for the next resume. Selecting a topic while paused starts
 only that topic. The agent identifies open plans and follows changes in chat. If you send
@@ -276,13 +277,16 @@ stop following the reminder. A draft opens only on request.
 An alert opens Today for the server that sent it. If that server is unavailable,
 the user can select All your servers to see other servers.
 
-Open Servers on the same tab to select which servers can check in. Each supported
+Open Servers below the topic switches on desktop and web to select which servers can check in. Each supported
 server starts selected. You can change the selection while Proactivity is paused. You can
 search by name if you have more than six servers. An offline server must reconnect before
 you can change its selection. Turning a server off stops checks and alerts for your account
 on that server. You stay connected and keep your sources and saved follow-ups.
 
-Open Proactivity data for saved follow-ups, source permissions and data deletion.
+On desktop and web, select Follow-ups to see saved items. In Alerts, set one time window
+for all servers. Turn off Notify me to pause alerts and keep the saved hours and message choices.
+Sources shows what each server can check. Select Edit to change permissions or delete your
+data on that server. Details shows how many standard checks ran and when.
 
 A new account needs no setup. A current client sends the device time zone at the first
 connection. It keeps the saved time zone after the first settings change. Until then, a device
@@ -472,11 +476,22 @@ for data sent to providers and retention periods.
 
 ### Primary agent
 
-In Settings > Proactivity > Primary agent, a person can select one agent per server.
-The host shows the background model for that agent and provider account. A change to the model
-or account stops new reviews until the user confirms the choice. The primary agent starts with
-private suggestions only. The main Proactivity switch, server selections, allowed agents, topics,
-alert hours and source permissions still apply. The selection grants no new access.
+On desktop and web, open Primary agent below the topic switches to select one agent per server.
+The picker shows the background model next to each agent name. A change to the model or provider
+account stops new reviews until the user confirms the choice. The main Proactivity switch, server
+selections, allowed agents, topics, alert hours and source permissions still apply.
+The selection grants no new access.
+
+When you select a new agent, suggestions stay in Follow-ups. Turn on Send me suggestions
+to allow the agent to contact you. A change to this switch takes effect immediately on a
+saved agent. If you are editing the agent or its budget, Save applies the changes together.
+Each server keeps its own choice. Timing is automatic. A change to this switch preserves
+any frequency saved on another client.
+
+Open Budget next to the agent to change a daily budget or keep part of your plan
+for other tasks. Enter an amount in US dollars or clear the field for no limit. Select Details
+to see the exact costs, reserved amounts and reset time.
+
 Check-in routines are independent. People who can manage the agent can see active routines
 that match the check-in instruction or schedule, and can pause them in Routines.
 
@@ -492,6 +507,9 @@ agent checks keep separate counts. The new mode has no daily token or request li
    time and person. An example, a question or a tentative plan does not confirm a meeting.
    A time change can create a conflict or remove one. A new delay after a recovery can
    trigger a review. A restatement keeps the draft, its sources and its snooze time.
+   One message can contain both plans. Each keeps its own time and refers to the same
+   message. A draft links to that message once. If a change affects only one plan, the
+   other stays available. A short time change with a name must identify one meeting.
    If one arrival is too late for several meetings, the host selects the earliest meeting.
    The host can also match a pending chat plan to new mail in the mailbox assigned to
    the primary agent. An approval needs a unique reference and a matching address. A name
@@ -504,15 +522,25 @@ agent checks keep separate counts. The new mode has no daily token or request li
    For a schedule conflict alone, the host sends the two statements, their local times
    and the delay in minutes. The model can return a message and a draft or decline to
    suggest anything. The host attaches the original quotes and checks them again.
+   The host detects the language of the latest plan locally. It asks for both fields in
+   that language and script. It checks each field separately. In all app languages,
+   it can replace a field in the wrong language with a translation that uses the
+   verified times. This needs no extra call. Unclear wording stays unchanged.
+   In other languages, two explicit times on the same day and a shared place can
+   trigger one review. The model must confirm that the earlier plan is the user's
+   meeting and the later plan is their arrival. The host keeps a correct reply and
+   drops a clear mismatch when it has no translation. It records the roles of the
+   confirmed times so a time change can clear a draft without another review.
    A focused investigation uses the usual background setting. For an approval, the model
    can request one additional excerpt of the linked chat message. A request to send, book
    or pay is outside this review. The host does not retry an invalid response.
    A later correction can invalidate the result.
 4. After the provider starts a private thread and before it receives the prompt, the host
    claims the work and reserves its estimated cost in one
-   SQLite transaction. A member can set a limit in US cents and a plan reserve. An owner
-   can set a shared daily limit for the provider account. A limit requires a known price
-   and complete prior usage. With no limit, unknown pricing needs explicit consent.
+   SQLite transaction. A member can set a daily budget and a plan reserve. An owner can set
+   a shared daily budget for the provider account. The host stores both budgets in whole
+   US cents. A limit requires a known price and complete prior usage. With no limit,
+   unknown pricing needs explicit consent.
    Session IDs link the requests to saved usage deltas. A late report can settle a pending
    charge once. Daily cost periods use UTC. A clock change cannot move a period backward.
    A plan reserve needs a provider reading from the last ten minutes. A poll that returns
@@ -529,12 +557,14 @@ When a user enables messages, the host schedules each suggestion separately. The
 daily message count to reach or fixed interval between messages. The host uses only local
 data to set the time. The first suggestion can arrive as soon as the alert hours allow.
 
-- Quiet, Normal and Active start the calculation at 60, 30 and 15 minutes respectively.
-  The host uses the time of the last suggestion or timed reminder as its reference.
+- The host uses the time of the last suggestion or timed reminder as its reference.
+  The base wait for an optional next step is 30 minutes. The host still honors saved
+  Quiet and Active settings with base waits of 60 and 15 minutes, respectively.
   A verified approval or conflict starts with half the wait of an optional next step.
-- Unanswered suggestions increase the wait. Their weight halves every four hours.
-  A reply to a single suggestion removes it from this count. A Useful rating shortens
-  the wait for similar work. A dismissal slows that type. A clear “No thanks” to one
+- A Useful rating shortens the base wait for similar work. Each unanswered suggestion adds
+  a separate wait. Its weight halves every four hours. Earlier Useful ratings do not
+  shorten this extra wait. A reply removes the extra wait for that suggestion without a
+  new model call. A dismissal slows that type. A clear “No thanks” to one
   suggestion has the same effect and keeps the private draft. With more than one
   unanswered suggestion in chat, the user must reply to the specific message.
   A review that finishes later keeps the user's reply. Repeated dismissals increase
@@ -553,6 +583,8 @@ A private alert contains no suggestion text. With the main window or browser tab
 the app shows a short notice. Open takes the user to the private list on the correct server.
 Other tabs stay silent. Background alerts still use the system notification. Both paths use
 the same server mute and notification rules. The desktop notice event carries only the server ID.
+On desktop and web, opening Follow-ups clears the private notice. Opening Primary agent
+or Sources leaves it visible. Select More on a suggestion to snooze it or give feedback.
 The phone shows the private list on the Primary agent screen and in Proactivity data.
 Edits to a draft stay in the open form. They do not change the stored suggestion.
 
