@@ -1450,12 +1450,13 @@
       var(--openbot-space-1) +
       var(--openbot-control-sm) +
       var(--openbot-space-4) +
-      1px
+      1px +
+      var(--window-controls-end, 0px)
     );
   }
 
   .app-frame[data-narrow-pane="conversation"] .side-panel-docked:not(.side-panel-maximized) > .side-panel-header {
-    padding-inline-end: var(--openbot-space-2);
+    padding-inline-end: calc(var(--openbot-space-2) + var(--window-controls-end, 0px));
   }
 
   .app-frame[data-narrow-pane="conversation"] .side-panel-docked:not(.side-panel-maximized) > .side-panel-header {
