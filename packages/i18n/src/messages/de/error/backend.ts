@@ -390,6 +390,8 @@ export const messages = {
   "error.backend.mcpSignInTimedOut": "Die Anmeldung wurde im Browser nicht abgeschlossen.",
   "error.backend.mcpSignInRefused": "Die Anmeldeseite hat den Zugriff abgelehnt. Melde dich erneut an.",
   "error.backend.mcpSignInResponseTimedOut": "Die Antwort auf die Anmeldung kam nicht rechtzeitig an.",
+  "error.backend.mcpAccessUnconfirmed":
+    "OpenBot konnte den Zugriff auf diesen Server nicht bestätigen. Teste die Verbindung und versuche es erneut.",
   "error.backend.mcpSignInMetadataUnreadable":
     "OpenBot konnte die Anmeldeinformationen dieses Servers nicht lesen. Prüfe die Serveradresse und versuche es noch einmal.",
   "error.backend.mcpSignInAnswerUnreadable":

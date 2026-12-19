@@ -145,8 +145,12 @@ export function useMcpSignInRelay(serverId: string) {
         retry.reset();
         if (status.result) {
           activeFlow.current = null;
-          if (status.result.error)
-            throw new McpSignInResultError(sourceText(status.result.error), matchingSourceKeys(status.result.error)[0]);
+          const { error } = status.result;
+          if (error !== null)
+            throw new McpSignInResultError(
+              error.trim() ? sourceText(error) : t("error.backend.mcpAccessUnconfirmed"),
+              matchingSourceKeys(error)[0],
+            );
           return;
         }
         if (!opened && status.authorizeUrl) {

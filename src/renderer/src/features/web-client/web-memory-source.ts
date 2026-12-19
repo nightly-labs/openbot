@@ -53,7 +53,7 @@ export function webMemorySourceApi(
     if (connection.keepApiKey) return config.id;
     const result = await run(testMcpServer(request(), { config }));
     if (connection.isCancelled?.()) return config.id;
-    if (result.error) throw new Error(result.error);
+    if (result.error !== null) throw new Error(result.error.trim() || sourceText("error.backend.mcpAccessUnconfirmed"));
     await run(saveMcpServer(request(), { config }));
     return config.id;
   };
@@ -67,7 +67,8 @@ export function webMemorySourceApi(
       try {
         const result = await relay.signIn(request(), config);
         if (!result) throw new Error(sourceText("error.mcp.signInOnHost"));
-        if (result.error) throw new Error(result.error);
+        if (result.error !== null)
+          throw new Error(result.error.trim() || sourceText("error.backend.mcpAccessUnconfirmed"));
       } finally {
         if (waiting.get(config.url) === show) waiting.delete(config.url);
         show(null);

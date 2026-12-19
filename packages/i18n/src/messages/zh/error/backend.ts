@@ -307,6 +307,7 @@ export const messages = {
   "error.backend.mcpSignInTimedOut": "没有在浏览器中完成登录。",
   "error.backend.mcpSignInRefused": "登录页面拒绝了访问。请重新登录。",
   "error.backend.mcpSignInResponseTimedOut": "登录响应未能及时到达。",
+  "error.backend.mcpAccessUnconfirmed": "OpenBot 无法确认是否有权访问此服务器。请测试连接后重试。",
   "error.backend.mcpSignInMetadataUnreadable": "OpenBot 无法读取此服务器的登录信息。请检查服务器地址后重试。",
   "error.backend.mcpSignInAnswerUnreadable":
     "登录服务器发送了 OpenBot 无法读取的响应。如果该服务为你提供了 API 密钥或令牌，请将其添加到该服务器的设置中，然后重新测试连接。",

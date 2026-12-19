@@ -335,6 +335,8 @@ export const messages = {
   "error.backend.mcpSignInTimedOut": "لم يكتمل تسجيل الدخول في المتصفح.",
   "error.backend.mcpSignInRefused": "رفضت صفحة تسجيل الدخول الوصول. سجّل الدخول مرة أخرى.",
   "error.backend.mcpSignInResponseTimedOut": "لم تصل استجابة تسجيل الدخول في الوقت المحدد.",
+  "error.backend.mcpAccessUnconfirmed":
+    "تعذّر على OpenBot تأكيد إمكانية الوصول إلى هذا الخادم. اختبر الاتصال وحاول مرة أخرى.",
   "error.backend.mcpSignInMetadataUnreadable":
     "تعذّر على OpenBot قراءة معلومات تسجيل الدخول لهذا الخادم. تحقق من عنوان الخادم وحاول مرة أخرى.",
   "error.backend.mcpSignInAnswerUnreadable":

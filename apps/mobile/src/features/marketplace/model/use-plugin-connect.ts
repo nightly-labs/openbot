@@ -36,11 +36,10 @@ export function usePluginConnect(serverId: string, app: MobilePluginApp | null, 
     queryClient.setQueryData(queryKeys.mcpServers(queryScope, serverId), list);
   }
 
-  const hostFailure = (message: string) => new Error(sourceText(message));
-
   async function testAndSave(config: McpServerConfig) {
     const result = await testMcpServer(config, serverId);
-    if (result.error) throw hostFailure(result.error);
+    if (result.error !== null)
+      throw new Error(result.error.trim() ? sourceText(result.error) : t("error.backend.mcpAccessUnconfirmed"));
     await save(config);
   }
 

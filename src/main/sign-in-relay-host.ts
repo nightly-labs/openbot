@@ -102,7 +102,7 @@ export class SignInRelayHost {
     deepLinkRedirectUrl?: string,
   ) {
     const { mcp, receiveMcpGrant, receiveMcpRefusal, cancelMcpSignInPage } = this.#dependencies;
-    const signIn = yield* mcp.startRelay(input, deepLinkRedirectUrl);
+    const signIn = yield* mcp.startRelay(input, deepLinkRedirectUrl, memberId);
     const url = input.config.url;
     return this.#open(memberId, {
       key: `mcp\n${url}`,

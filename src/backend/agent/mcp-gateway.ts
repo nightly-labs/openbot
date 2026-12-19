@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
 import type { GoogleAppsStopEvent } from "@openbot/contracts/google-apps-stop-events";
 import type {
@@ -71,9 +71,12 @@ import { providerLabel } from "./thread-items";
 import type { RuntimeRefreshTiming } from "./thread-lifecycle";
 
 const SIGN_IN_FAILURE_CHECK_MS = 5_000;
+const SIGN_IN_TEST_LIFETIME_MS = 5 * 60_000;
+const MAX_SIGN_IN_TESTS = 100;
 
 export interface TestMcpServerOptions {
   interactive?: boolean;
+  memberId?: string | undefined;
   storedCredentials?: boolean;
   signInPlace?: McpSignInPlace;
   open?: McpSignInOpener;
@@ -123,6 +126,7 @@ export class McpGateway {
   readonly #reportedDrops = new Set<string>();
   readonly #reportedMissingCommands = new Map<string, string>();
   readonly #testedTools = new Map<string, string>();
+  #signInTests: { id: string; memberId: string | undefined; fingerprint: string; expires: number }[] = [];
   readonly #providerFailedStarts = new Set<string>();
   readonly #reconnects = new Map<string, number>();
   #reconnectSequence = 0;
@@ -259,6 +263,10 @@ export class McpGateway {
     );
   }
 
+  #forgetSignInTests(id: string): void {
+    this.#signInTests = this.#signInTests.filter((test) => test.id !== id);
+  }
+
   #awaitsSignIn(config: McpServerConfig): boolean {
     return this.#proxied(config) && this.#oauth?.needsSignIn(config.url) === true;
   }
@@ -333,6 +341,7 @@ export class McpGateway {
       try: () => this.#servers.save(this.accountConfig(input.config)),
       catch: (cause) => new McpGatewayFailed({ cause }),
     });
+    this.#forgetSignInTests(saved.id);
     this.#reconnect(saved.id);
     return yield* this.changed(previous ? "now" : "after-background-work", [input.config.name, previous?.name]);
   }, Effect.uninterruptible);
@@ -355,6 +364,7 @@ export class McpGateway {
       try: () => this.#servers.remove(input.mcpServerId),
       catch: (cause) => new McpGatewayFailed({ cause }),
     });
+    this.#forgetSignInTests(input.mcpServerId);
     this.#providerFailedStarts.delete(input.mcpServerId);
     this.#reconnects.delete(input.mcpServerId);
     const list = yield* this.changed("now", [removed?.name]);
@@ -420,27 +430,45 @@ export class McpGateway {
             signIn: (url) => stored.signIn(url, open, options.deepLinkRedirectUrl),
           }
         : (stored ?? undefined);
+    const { memberId } = options;
+    const matches = (test: { id: string; memberId: string | undefined }) =>
+      test.id === config.id && test.memberId === memberId;
+    const fingerprint = createHash("sha256")
+      .update(JSON.stringify([config.name, config.url, config.headers.map(({ key, value }) => [key, value])]))
+      .digest("hex");
     if (options.interactive) {
+      const required = this.#signInTests.some(
+        (test) => matches(test) && test.fingerprint === fingerprint && test.expires > Date.now(),
+      );
       const outcome = yield* inspectMcpServer(
         config,
         undefined,
         this.#toolRuntimes(),
         opened,
         options.signInPlace ?? null,
+        required,
       ).pipe(toMcpGatewayFailed);
+      if (outcome.error === null) this.#signInTests = this.#signInTests.filter((test) => !matches(test));
       return { toolCount: outcome.toolCount, error: outcome.error };
     }
     const outcome = yield* this.#probeStoredSignIn(config, silent, options.signInPlace ?? null);
     yield* this.#refreshForTestedTools(config, outcome);
     const refused =
       (outcome.error === null || outcome.needs === "sign_in") && (yield* this.signInOffer(config)) === "refused";
+    const awaitsSignIn = outcome.error === null && this.#awaitsSignIn(config);
     const error = refused
       ? sourceText("error.backend.mcpSignInAppNeeded")
-      : outcome.error === null && this.#awaitsSignIn(config)
+      : awaitsSignIn
         ? sourceText(
             options.signInPlace === "host" ? "error.backend.mcpSignInOnHost" : "error.backend.mcpSignInRequired",
           )
         : outcome.error;
+    const now = Date.now();
+    this.#signInTests = this.#signInTests.filter((test) => !matches(test) && test.expires > now);
+    if (!refused && (outcome.needs === "sign_in" || awaitsSignIn)) {
+      this.#signInTests.push({ id: config.id, memberId, fingerprint, expires: now + SIGN_IN_TEST_LIFETIME_MS });
+      if (this.#signInTests.length > MAX_SIGN_IN_TESTS) this.#signInTests.shift();
+    }
     return { toolCount: outcome.toolCount, error };
   });
 
@@ -560,8 +588,10 @@ export class McpGateway {
     input: TestMcpServerInput,
     open?: McpSignInOpener,
     deepLinkRedirectUrl?: string,
+    memberId?: string,
   ) {
     const result = yield* this.test(input, {
+      memberId,
       interactive: true,
       signInPlace: "here",
       ...(open ? { open } : {}),
@@ -610,6 +640,7 @@ export class McpGateway {
   readonly signOut = Effect.fn("McpGateway.signOut")(function* (this: McpGateway, input: SignOutMcpServerInput) {
     const config = this.#httpRow(input.mcpServerId);
     if (config && this.#oauth) {
+      this.#forgetSignInTests(config.id);
       this.#oauth.cancelSignIn(config.url);
       const resource = mcpOAuthAccountKey(config.url);
       if (resource !== null) this.#signInFailures.delete(resource);
@@ -650,8 +681,10 @@ export class McpGateway {
     input: McpSignInAppInput,
   ) {
     const { config, oauth } = yield* this.#signInAppTarget(input.mcpServerId);
-    if (yield* oauth.removeSignInApp(config.url).pipe(toMcpGatewayFailed))
+    if (yield* oauth.removeSignInApp(config.url).pipe(toMcpGatewayFailed)) {
+      this.#forgetSignInTests(config.id);
       yield* this.#hooks.refreshAllAgentRuntimes("now");
+    }
     return this.signInApp(input);
   }, Effect.uninterruptible);
 

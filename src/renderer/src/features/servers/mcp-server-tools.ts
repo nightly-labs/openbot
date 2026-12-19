@@ -59,11 +59,11 @@ export function useMcpRuns(tools: () => McpServerTools) {
   }
 
   function settled(result: McpTestResult): SettledTest {
-    if (result.error) {
+    if (result.error !== null) {
       const address = mcpSignInAddress(result.error);
       return {
         status: "failed",
-        error: failureText(result.error),
+        error: result.error.trim() ? failureText(result.error) : t("error.backend.mcpAccessUnconfirmed"),
         kind: mcpFailureKind(result.error),
         ...(address ? { address } : {}),
         ...(isMcpKeyOnly(result.error) ? { keyOnly: true as const } : {}),
@@ -94,7 +94,7 @@ export function useMcpRuns(tools: () => McpServerTools) {
     if (!signIn) return null;
     try {
       const result = await signIn.start(config);
-      return result.error && isMcpSignInCancelled(result.error) ? null : settled(result);
+      return result.error !== null && isMcpSignInCancelled(result.error) ? null : settled(result);
     } catch (error) {
       return thrown(error);
     }

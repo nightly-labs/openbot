@@ -228,7 +228,7 @@ function McpServerForm({
     testMcpServer(config, serverId)
       .then((result) => {
         if (run !== testRun.current) return;
-        void haptics.notification(result.error ? "error" : "success");
+        void haptics.notification(result.error === null ? "success" : "error");
         setTest({ status: "done", result });
       })
       .catch((cause: unknown) => {
@@ -271,8 +271,9 @@ function McpServerForm({
   function testMessage(state: TestState): string {
     if (state.status === "testing") return t("mobile.server.mcp.testing");
     const { error, toolCount } = state.result;
-    if (!error && toolCount === 0) return t("mobile.server.mcp.noTools");
-    if (!error) return t("mobile.server.mcp.connected", { count: toolCount });
+    if (error === null && toolCount === 0) return t("mobile.server.mcp.noTools");
+    if (error === null) return t("mobile.server.mcp.connected", { count: toolCount });
+    if (!error.trim()) return t("error.backend.mcpAccessUnconfirmed");
     if (!isSignInError(error)) return sourceText(error);
     if (showSignIn) return t("mobile.server.mcp.signInHere");
     return matchingSourceKeys(error)[0] === "error.backend.mcpSignInRefused"

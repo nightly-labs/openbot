@@ -55,10 +55,11 @@ export function createConnectRun(props: Pick<McpConnectBaseProps, "onTest" | "on
       if (started !== run) return;
       const result = await props.onTest(authorized);
       if (started !== run) return;
-      if (result.error) {
+      if (result.error !== null) {
+        const message = result.error.trim() ? sourceText(result.error) : t("error.backend.mcpAccessUnconfirmed");
         setState((current) => {
           current.phase = "failed";
-          current.error = sourceText(result.error ?? "");
+          current.error = message;
         });
         return;
       }

@@ -100,7 +100,9 @@ export async function routeMcpServers(
     if (toolRuntimes) await runCauseEffect(prepareToolRuntimeForTest(config, toolRuntimes));
     return json(
       200,
-      await runCauseEffect(mcpServers.testMcpServer({ config }, { storedCredentials: true, signInPlace: "host" })),
+      await runCauseEffect(
+        mcpServers.testMcpServer({ config }, { storedCredentials: true, signInPlace: "host", memberId: member.id }),
+      ),
     );
   }
   const toggled = parseSetMcpServerEnabled(body);

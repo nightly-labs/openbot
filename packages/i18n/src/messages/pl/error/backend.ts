@@ -359,6 +359,8 @@ export const messages = {
   "error.backend.mcpSignInTimedOut": "Logowanie nie zostało ukończone w przeglądarce.",
   "error.backend.mcpSignInRefused": "Strona logowania odmówiła dostępu. Zaloguj się ponownie.",
   "error.backend.mcpSignInResponseTimedOut": "Odpowiedź logowania nie dotarła na czas.",
+  "error.backend.mcpAccessUnconfirmed":
+    "OpenBot nie mógł potwierdzić dostępu do tego serwera. Przetestuj połączenie i spróbuj ponownie.",
   "error.backend.mcpSignInMetadataUnreadable":
     "OpenBot nie mógł odczytać danych logowania tego serwera. Sprawdź adres serwera i spróbuj ponownie.",
   "error.backend.mcpSignInAnswerUnreadable":

@@ -157,7 +157,7 @@ export function AgentMemorySourceField(props: AgentHostFieldsProps) {
     try {
       if (!keepApiKey) {
         const result = await workspace.testMcpServer(config, agent.serverId);
-        if (result.error) throw new Error(result.error);
+        if (result.error !== null) throw new Error(result.error.trim() || t("error.backend.mcpAccessUnconfirmed"));
         const list = await workspace.saveMcpServer(config, agent.serverId);
         queryClient.setQueryData(queryKeys.mcpServers(queryScope, agent.serverId), list);
       }

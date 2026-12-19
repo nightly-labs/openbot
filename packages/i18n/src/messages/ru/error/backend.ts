@@ -360,6 +360,8 @@ export const messages = {
   "error.backend.mcpSignInTimedOut": "Вход в браузере не был завершён.",
   "error.backend.mcpSignInRefused": "Страница входа отказала в доступе. Войдите снова.",
   "error.backend.mcpSignInResponseTimedOut": "Ответ на вход не пришёл вовремя.",
+  "error.backend.mcpAccessUnconfirmed":
+    "OpenBot не удалось подтвердить доступ к этому серверу. Проверьте подключение и повторите попытку.",
   "error.backend.mcpSignInMetadataUnreadable":
     "OpenBot не смог прочитать сведения о входе на этом сервере. Проверьте адрес сервера и повторите попытку.",
   "error.backend.mcpSignInAnswerUnreadable":

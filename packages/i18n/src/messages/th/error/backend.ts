@@ -311,6 +311,7 @@ export const messages = {
   "error.backend.mcpSignInTimedOut": "การลงชื่อเข้าใช้ในเบราว์เซอร์ยังไม่เสร็จ",
   "error.backend.mcpSignInRefused": "หน้าลงชื่อเข้าใช้ปฏิเสธการเข้าถึง ลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.mcpSignInResponseTimedOut": "การตอบกลับของการลงชื่อเข้าใช้มาไม่ทันเวลา",
+  "error.backend.mcpAccessUnconfirmed": "OpenBot ยืนยันการเข้าถึงเซิร์ฟเวอร์นี้ไม่ได้ โปรดทดสอบการเชื่อมต่อแล้วลองอีกครั้ง",
   "error.backend.mcpSignInMetadataUnreadable":
     "OpenBot ไม่สามารถอ่านข้อมูลการลงชื่อเข้าใช้ของเซิร์ฟเวอร์นี้ได้ ตรวจสอบที่อยู่เซิร์ฟเวอร์แล้วลองอีกครั้ง",
   "error.backend.mcpSignInAnswerUnreadable":
