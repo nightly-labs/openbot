@@ -40,7 +40,7 @@ import {
   sanitizePresenceUrl,
 } from "./client-browser-messages";
 import { readSession, readSharingEnabled, SESSION_KEY } from "./extension-storage";
-import { openPanel } from "./panel-window";
+import { openPanel, windowType } from "./panel-window";
 
 const ASK_WAIT_MS = 100_000;
 const DEADLINE_MARGIN_MS = 10_000;
@@ -143,6 +143,7 @@ async function presence(): Promise<ClientBrowserPresence> {
 async function addToGroup(tabId: number): Promise<number | null> {
   const tab = await chrome.tabs.get(tabId);
   if (tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE) return null;
+  if ((await windowType(tab.windowId)) !== "normal") return null;
   const [inWindow] = await chrome.tabGroups.query({ title: OPENBOT_GROUP_TITLE, windowId: tab.windowId });
   const next = inWindow
     ? await chrome.tabs.group({ tabIds: [tabId], groupId: inWindow.id })
