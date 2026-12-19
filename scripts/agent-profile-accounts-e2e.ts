@@ -617,6 +617,50 @@ try {
     `${bulkModel.text}\n${bulkEffort.text}`,
   );
 
+  const createdBy = async (name: string, runtime: Partial<ProfileToolArgs>) => {
+    const call = await callTool(name, worker.id, "create_agent", {
+      name,
+      description: name,
+      initialMessage: "Hello.",
+      ...runtime,
+    });
+    const agent = store.list().find((candidate) => candidate.name === name);
+    return { call, agent };
+  };
+  const inheritedTeammate = await createdBy("Inherited teammate", {});
+  const namedTeammate = await createdBy("Named teammate", { provider: "codex", model: ACCOUNT_MODEL });
+  const modelTeammate = await createdBy("Model teammate", { model: ACCOUNT_MODEL });
+  pass(
+    "create_agent with no provider and no model gives the caller's model, effort and account",
+    inheritedTeammate.call.success &&
+      inheritedTeammate.agent?.provider === "codex" &&
+      inheritedTeammate.agent.model === ACCOUNT_MODEL &&
+      inheritedTeammate.agent.reasoningEffort === "medium" &&
+      inheritedTeammate.agent.providerAccountId === second.id,
+    `${inheritedTeammate.call.text}\n${JSON.stringify(inheritedTeammate.agent ?? null)}`,
+  );
+  pass(
+    "create_agent with the caller's own provider and model gives the caller's account",
+    namedTeammate.call.success &&
+      namedTeammate.agent?.provider === "codex" &&
+      namedTeammate.agent.model === ACCOUNT_MODEL &&
+      namedTeammate.agent.providerAccountId === second.id,
+    `${namedTeammate.call.text}\n${JSON.stringify(namedTeammate.agent ?? null)}`,
+  );
+  pass(
+    "create_agent with only the caller's own model gives the caller's account",
+    modelTeammate.call.success &&
+      modelTeammate.agent?.provider === "codex" &&
+      modelTeammate.agent.model === ACCOUNT_MODEL &&
+      modelTeammate.agent.providerAccountId === second.id,
+    `${modelTeammate.call.text}\n${JSON.stringify(modelTeammate.agent ?? null)}`,
+  );
+  for (const teammate of [inheritedTeammate.agent, namedTeammate.agent, modelTeammate.agent]) {
+    if (!teammate) continue;
+    await waitFor(`${teammate.name}'s first turn to end`, () => idle(teammate.id));
+    await runCauseEffect(agents.deleteAgent(teammate.id));
+  }
+
   const reassigned = await callTool("set account again", coordinator.id, "update_profile", {
     agentId: worker.id,
     providerAccountId: second.id,

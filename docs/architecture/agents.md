@@ -1978,10 +1978,15 @@ the backup models and `usageLimitReturn`, the model that the agent left for a us
 that names no reset sets no `usageLimitReturn`, so the agent does not go back to it by itself. An unknown
 model or an unsupported effort is an error that names the valid values; OpenBot checks them before
 it creates the agent. Without a provider and a model, the new agent starts on the calling agent's
-provider, model and reasoning effort, so a team that one agent creates runs where that agent runs.
-When the caller's provider no longer lists its model, the new agent starts on the user's default.
-When that provider lists no model now, or the caller is a custom agent, the call fails and asks the
-caller to try again or to name a model: an empty or partial list is no proof that the model is gone (#11033).
+provider, model, reasoning effort and account, so a team that one agent creates runs where that agent
+runs. OpenBot finds the caller's model in the models of the caller's account, so a model that only a
+second account serves is inherited too (#31175). A request that names the caller's own model, with
+no provider or with the caller's provider, also gets the caller's account. For every other named model, the account choice is the
+same as before: the provider's own sign-in, or an account of its pool.
+When the caller's provider no longer lists its model, the new agent starts on the user's default only
+when that default is the caller's provider. When it is another provider, when the caller's provider
+lists no model now, or when the caller is a custom agent, the call fails and asks the caller to try
+again or to name a model: an empty or partial list is no proof that the model is gone (#11033).
 Creation stays this small. The calling agent then configures the new agent, or any other local
 agent, with the same tools that act on itself. `openbot.read_agent` returns one agent's setup:
 profile, runtime, access, Computer Use, notifications, auto-approve, installed skills, routines,
