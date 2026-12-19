@@ -231,6 +231,8 @@ export const FAILOVER_CAUSES: ReadonlySet<CauseCode> = new Set([
 ]);
 
 const CODEX_SAFETY_BLOCKS: ReadonlySet<string> = new Set(["cyberPolicy", "misalignmentPolicyViolation"]);
+const CODEX_CYBER_REROUTE = "highRiskCyberActivity";
+const OPENAI_CYBER_ACCESS_URL = "https://chatgpt.com/cyber";
 const SAFETY_BLOCK_REVERT_TIMEOUT_MS = 10_000;
 
 function failedTurnImages(deliveries: readonly DeliveryContext[]): string[] {
@@ -543,6 +545,7 @@ export class TurnLifecycle {
   readonly #lastTurnItems = new Map<string, string>();
   readonly #capacityNotices = new Set<string>();
   readonly #retryNotices = new Set<string>();
+  readonly #rerouteNotices = new Map<string, { route: string; turnId: string | null }>();
   readonly #gaveUpRetries = new Map<string, number>();
   readonly #runningTurns = new Map<string, RunningTurn>();
   readonly #unreadReports = new Map<string, Map<string, string>>();
@@ -887,6 +890,7 @@ export class TurnLifecycle {
     this.#lastTurnItems.clear();
     this.#capacityNotices.clear();
     this.#retryNotices.clear();
+    this.#rerouteNotices.clear();
     this.#limitedTurns.clear();
     this.#unreadReports.clear();
     this.#selfStartedOrigins.clear();
@@ -2427,6 +2431,7 @@ export class TurnLifecycle {
         if (!turnId || this.#completingTurns.has(turnId) || this.#endedTurns.has(turnId)) return;
         this.#releaseQuietAnswers(turnId);
         const reported = getString(turn, "status") ?? "completed";
+        if (reported === "completed") this.#forgetEndedReroute(agentId, threadId, turnId);
         if (
           reported === "interrupted" &&
           turn?.quietStop === true &&
@@ -2596,6 +2601,16 @@ export class TurnLifecycle {
         const turnId = getString(params, "turnId");
         const resetsAt = isRecord(params) && typeof params.resetsAt === "number" ? params.resetsAt : null;
         if (turnId && this.#runningTurns.has(turnId)) this.#limitedTurns.set(turnId, resetsAt);
+        return;
+      }
+      case "model/rerouted": {
+        if (
+          agentId &&
+          threadId &&
+          source.provider === "codex" &&
+          this.#conversation.loadedClientFor(threadId) === source
+        )
+          this.#noteReroute(agentId, threadId, params);
         return;
       }
       case "error":
@@ -3018,6 +3033,34 @@ export class TurnLifecycle {
         ...(atCapacity ? { causeCode: CAPACITY_CAUSE } : {}),
       },
     );
+  }
+
+  #noteReroute(agentId: string, threadId: string, params: unknown): void {
+    const fromModel = getString(params, "fromModel");
+    const toModel = getString(params, "toModel");
+    if (!fromModel || !toModel || fromModel === toModel) return;
+    const chat = `${agentId}:${threadId}`;
+    const route = `${fromModel}\n${toModel}`;
+    const turnId = getString(params, "turnId");
+    const shown = this.#rerouteNotices.get(chat)?.route === route;
+    this.#rerouteNotices.set(chat, { route, turnId });
+    if (shown) return;
+    const cyber = getString(params, "reason") === CODEX_CYBER_REROUTE;
+    this.#hooks.emitError(
+      "agent_warning",
+      sourceText(cyber ? "error.backend.providerModelReroutedCyber" : "error.backend.providerModelRerouted", {
+        fromModel,
+        toModel,
+      }),
+      agentId,
+      { provider: "codex", model: toModel, turnId, severity: "warning" },
+      cyber ? OPENAI_CYBER_ACCESS_URL : undefined,
+    );
+  }
+
+  #forgetEndedReroute(agentId: string, threadId: string, turnId: string): void {
+    const chat = `${agentId}:${threadId}`;
+    if (this.#rerouteNotices.get(chat)?.turnId !== turnId) this.#rerouteNotices.delete(chat);
   }
 
   #movesToBackupAtCapacity(

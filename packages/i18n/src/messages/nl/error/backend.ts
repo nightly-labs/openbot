@@ -93,6 +93,10 @@ export const messages = {
     "Het comprimeren van deze chat duurde te lang, dus OpenBot heeft het gestopt. De chat is niet gewijzigd. Wachtende berichten gaan nu naar de agent.",
   "error.backend.providerModelAtCapacity":
     "Het model zit aan zijn capaciteit. De provider probeert het over een paar minuten opnieuw. Stop de beurt en kies een ander model om nu door te gaan.",
+  "error.backend.providerModelRerouted":
+    "OpenAI antwoordde met {toModel} in plaats van {fromModel}. De instellingen van je agent zijn niet gewijzigd.",
+  "error.backend.providerModelReroutedCyber":
+    "OpenAI antwoordde met {toModel} in plaats van {fromModel}, omdat het dit account heeft gemarkeerd voor mogelijk risicovolle cyberactiviteit. Verifieer het account bij OpenAI om het gekozen model weer te gebruiken.",
   "error.backend.providerRetrying":
     "De provider kon dit verzoek {attempts} keer niet uitvoeren en probeert het opnieuw. Als de agent niet verdergaat, stop dan de beurt.",
   "error.backend.providerRetryingLargeContext":

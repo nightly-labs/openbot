@@ -57,7 +57,7 @@ import {
   agentErrorDetails,
   claimErrorToast,
   createTurnErrorBanners,
-  isRetryNotice,
+  isWarningNotice,
   providerErrorTitle,
   readableAgentError,
   remoteAgentError,
@@ -521,7 +521,7 @@ export function AgentEventBridge() {
             provider && event.model ? currentText().t("agent.error.run", { provider, model: event.model }) : provider;
           const link = event.link;
           const details = agentErrorDetails(event.message, message);
-          const notice = isRetryNotice(event.message);
+          const notice = isWarningNotice(event.message);
           const retry = event.retry;
           setConversationErrorRuns((current) => {
             if (run || link || details || notice || retry)

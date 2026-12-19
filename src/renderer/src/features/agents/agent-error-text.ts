@@ -12,8 +12,18 @@ const RETRY_NOTICE_KEYS: ReadonlySet<string> = new Set([
   "error.backend.turnStartUnconfirmed",
 ]);
 
-export function isRetryNotice(message: string): boolean {
+const WARNING_NOTICE_KEYS: ReadonlySet<string> = new Set([
+  ...RETRY_NOTICE_KEYS,
+  "error.backend.providerModelRerouted",
+  "error.backend.providerModelReroutedCyber",
+]);
+
+function isRetryNotice(message: string): boolean {
   return matchingSourceKeys(message.trim()).some((sourceKey) => RETRY_NOTICE_KEYS.has(sourceKey));
+}
+
+export function isWarningNotice(message: string): boolean {
+  return matchingSourceKeys(message.trim()).some((sourceKey) => WARNING_NOTICE_KEYS.has(sourceKey));
 }
 
 export function createTurnErrorBanners() {

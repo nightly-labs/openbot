@@ -94,6 +94,10 @@ export const messages = {
     "Die Komprimierung dieses Chats hat zu lange gedauert, daher hat OpenBot sie gestoppt. Der Chat wurde nicht geändert. Wartende Nachrichten gehen jetzt an den Agenten.",
   "error.backend.providerModelAtCapacity":
     "Das Modell ist ausgelastet. Der Anbieter versucht es in einigen Minuten erneut. Um sofort weiterzumachen, stoppe den Durchlauf und wähle ein anderes Modell.",
+  "error.backend.providerModelRerouted":
+    "OpenAI hat mit {toModel} statt {fromModel} geantwortet. Die Einstellungen deines Agenten haben sich nicht geändert.",
+  "error.backend.providerModelReroutedCyber":
+    "OpenAI hat mit {toModel} statt {fromModel} geantwortet, weil es dieses Konto wegen möglicher Cyberaktivität mit hohem Risiko markiert hat. Um das ausgewählte Modell wieder zu nutzen, bestätige das Konto bei OpenAI.",
   "error.backend.providerRetrying":
     "Der Anbieter hat diese Anfrage {attempts}-mal nicht ausgeführt und versucht es erneut. Wenn der Agent nicht weitermacht, stoppe den Durchlauf.",
   "error.backend.providerRetryingLargeContext":

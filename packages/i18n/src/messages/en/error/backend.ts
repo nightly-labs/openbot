@@ -85,6 +85,10 @@ export const messages = defineMessages("error.backend", {
     "Compacting this chat timed out, so OpenBot stopped it. The chat did not change. Messages that wait go to the agent now.",
   "error.backend.providerModelAtCapacity":
     "The model is at capacity. The provider tries again in a few minutes. To continue now, stop the turn and choose a different model.",
+  "error.backend.providerModelRerouted":
+    "OpenAI answered with {toModel}, not {fromModel}. Your agent settings did not change.",
+  "error.backend.providerModelReroutedCyber":
+    "OpenAI answered with {toModel}, not {fromModel}, because it flagged this account for possible high-risk cyber activity. To use the selected model again, verify the account with OpenAI.",
   "error.backend.providerRetrying":
     "The provider failed this request {attempts} times and tries again. If the agent does not continue, stop the turn.",
   "error.backend.providerRetryingLargeContext":

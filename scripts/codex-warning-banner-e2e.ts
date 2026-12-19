@@ -21,6 +21,9 @@ const TECHNICAL =
   "Failed to save the conversation transcript; Codex will continue to retry. Error: The process cannot access the file 'C:\\Users\\user\\.codex\\sessions\\2026\\11\\11\\rollout.jsonl' because it is being used by another process. (os error 32)";
 const READABLE =
   "Model metadata for `gpt-5.5` not found. Defaulting to fallback metadata; this can degrade performance.";
+const CYBER_WARNING =
+  "Your account was flagged for potentially high-risk cyber activity and this request was routed to gpt-5.2 as a fallback. To regain access to gpt-5.5, apply for trusted access: https://chatgpt.com/cyber or learn more: https://developers.openai.com/codex/concepts/cyber-safety";
+const REROUTED_MODEL = "gpt-5.2";
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -34,6 +37,7 @@ const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
+const { sourceText } = await import("@openbot/i18n/source");
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -73,11 +77,12 @@ const answer = (message) => {
     case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
     case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "turn/start": {
-      const { warning } = control();
+      const { warning, reroute } = control();
       const turnId = "turn-" + (++turns);
       const threadId = params.threadId;
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId, turn: { id: turnId } } });
+      if (reroute) write({ method: "model/rerouted", params: { threadId, turnId, fromModel: params.model, toModel: reroute.toModel, reason: reroute.reason } });
       write({ method: "warning", params: { threadId, message: warning } });
       setTimeout(() => {
         const item = { type: "agentMessage", id: "message-" + turnId, text: "Done.", phase: "final_answer" };
@@ -123,7 +128,21 @@ interface CaseReport {
   passed: boolean;
 }
 
-const report: { cases: CaseReport[]; passed: boolean; error?: string } = { cases: [], passed: false };
+interface RerouteReport {
+  name: string;
+  reasons: (string | null)[];
+  selectedModel: string;
+  turnStarts: number;
+  finalStatuses: string[];
+  errorEvents: { code: string; message: string; link: string | null }[];
+  passed: boolean;
+}
+
+const report: { cases: CaseReport[]; reroutes: RerouteReport[]; passed: boolean; error?: string } = {
+  cases: [],
+  reroutes: [],
+  passed: false,
+};
 
 const unused = () => Effect.die(new Error("Not used by this check."));
 const browser: AgentBrowserHost = {
@@ -181,10 +200,15 @@ const agents = new AgentService({
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
 });
-const errorEvents: { agentId: string | null; code: string; message: string }[] = [];
+const errorEvents: { agentId: string | null; code: string; message: string; link: string | null }[] = [];
 agents.on("event", (event) => {
   if (event.type === "error")
-    errorEvents.push({ agentId: event.agentId ?? null, code: event.code, message: event.message });
+    errorEvents.push({
+      agentId: event.agentId ?? null,
+      code: event.code,
+      message: event.message,
+      link: event.link ?? null,
+    });
 });
 const logLines: string[] = [];
 const stopLog = teeLogLines(["turn-lifecycle"], (line) => logLines.push(line));
@@ -245,6 +269,81 @@ try {
       assert.deepEqual(result.errorEvents, [], `${entry.name}: the warning reached a banner or a toast`);
       assert.equal(result.noTextLogLines, 1, `${entry.name}: the warning was not logged one time`);
     }
+    result.passed = true;
+  }
+
+  const cyber = {
+    reason: "highRiskCyberActivity",
+    key: "error.backend.providerModelReroutedCyber",
+    link: "https://chatgpt.com/cyber",
+  } as const;
+  const other = { reason: "otherReason", key: "error.backend.providerModelRerouted", link: null } as const;
+  const reroutes = [
+    { name: "Cyber reroute", turns: [cyber, cyber], notices: [cyber] },
+    { name: "Other reroute", turns: [other, other], notices: [other] },
+    { name: "Reroute ends and comes back", turns: [cyber, null, cyber], notices: [cyber, cyber] },
+  ] as const;
+
+  const controlFor = (turn: typeof cyber | typeof other | null) =>
+    JSON.stringify(
+      turn
+        ? { warning: CYBER_WARNING, reroute: { toModel: REROUTED_MODEL, reason: turn.reason } }
+        : { warning: TECHNICAL },
+    );
+
+  for (const [index, entry] of reroutes.entries()) {
+    const [firstTurn, ...nextTurns] = entry.turns;
+    await writeFile(controlPath, controlFor(firstTurn));
+    const firstErrorEvent = errorEvents.length;
+    const agent = await runCauseEffect(
+      agents.createAgent({
+        name: `Reroute ${index + 1}`,
+        description: "Checks the Codex reroute notice.",
+        avatarSeed: `reroute-${index}`,
+        avatarHue: null,
+        initialMessage: "First message.",
+      }),
+    );
+    const ended = (count: number) =>
+      agents.listQueue(agent.id).deliveries.filter((item) => item.status === "completed" || item.status === "failed")
+        .length >= count;
+    await waitFor("the first message to end", () => ended(1));
+    for (const [turn, next] of nextTurns.entries()) {
+      await writeFile(controlPath, controlFor(next));
+      await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: `Message ${turn + 2}.` }));
+      await waitFor(`message ${turn + 2} to end`, () => ended(turn + 2));
+    }
+    const threadId = store.activeProviderSession(agent.id)?.externalSessionId ?? "missing";
+    const selectedModel = store.get(agent.id)?.model ?? "missing";
+    const result: RerouteReport = {
+      name: entry.name,
+      reasons: entry.turns.map((turn) => turn?.reason ?? null),
+      selectedModel,
+      turnStarts: turnStarts(threadId),
+      finalStatuses: agents.listQueue(agent.id).deliveries.map((item) => item.status),
+      errorEvents: errorEvents
+        .slice(firstErrorEvent)
+        .filter((event) => event.agentId === agent.id)
+        .map(({ code, message, link }) => ({ code, message, link })),
+      passed: false,
+    };
+    report.reroutes.push(result);
+    assert.equal(result.turnStarts, entry.turns.length, `${entry.name}: OpenBot started a wrong number of turns`);
+    assert.deepEqual(
+      result.finalStatuses,
+      entry.turns.map(() => "completed"),
+      `${entry.name}: a message did not complete`,
+    );
+    assert.deepEqual(
+      result.errorEvents,
+      entry.notices.map((notice) => ({
+        code: "agent_warning",
+        message: sourceText(notice.key, { fromModel: selectedModel, toModel: REROUTED_MODEL }),
+        link: notice.link,
+      })),
+      `${entry.name}: the reroute notices are not the expected notices in place of the raw warning`,
+    );
+    assert.equal(store.get(agent.id)?.model, selectedModel, `${entry.name}: the selected model changed`);
     result.passed = true;
   }
   report.passed = true;

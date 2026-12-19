@@ -348,7 +348,7 @@ import {
   agentErrorDetails,
   claimErrorToast,
   createTurnErrorBanners,
-  isRetryNotice,
+  isWarningNotice,
   readableAgentError,
   remoteAgentError,
 } from "../agents/agent-error-text";
@@ -2714,7 +2714,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         controller.setConversationErrors((current) => ({ ...current, [key]: message }));
         const details = agentErrorDetails(event.message, message);
         const link = event.link;
-        const notice = isRetryNotice(event.message);
+        const notice = isWarningNotice(event.message);
         const retry = event.retry;
         const provider = event.provider ? providerDisplayName(event.provider) : null;
         controller.setConversationErrorRuns((current) => {

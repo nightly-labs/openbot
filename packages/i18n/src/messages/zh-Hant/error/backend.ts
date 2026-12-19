@@ -80,6 +80,9 @@ export const messages = {
     "壓縮此對話超時，因此 OpenBot 已停止它。對話沒有變化。等待中的訊息現在會發送給智慧體。",
   "error.backend.providerModelAtCapacity":
     "該模型已滿載。提供方會在幾分鐘後重試。要立即繼續，請停止本輪並選擇其他模型。",
+  "error.backend.providerModelRerouted": "OpenAI 使用 {toModel} 而不是 {fromModel} 進行了回覆。你的助手設定沒有改變。",
+  "error.backend.providerModelReroutedCyber":
+    "OpenAI 將該帳號標記為可能存在高風險網路安全活動，因此使用 {toModel} 而不是 {fromModel} 進行了回覆。要再次使用所選模型，請在 OpenAI 驗證該帳號。",
   "error.backend.providerRetrying":
     "提供方已 {attempts} 次未能完成這個請求，正在重試。如果智慧體沒有繼續，請停止本輪。",
   "error.backend.providerRetryingLargeContext":
