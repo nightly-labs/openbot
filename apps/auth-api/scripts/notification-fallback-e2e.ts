@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { NOTIFICATION_SEALED_LIMIT } from "@openbot/contracts/notification-relay";
+import { NOTIFICATION_SEALED_LIMIT, NOTIFICATION_SOUND_FILES } from "@openbot/contracts/notification-relay";
 import { TRANSLATED_LOCALES } from "@openbot/i18n";
 import { mobileTranslateFor } from "@openbot/i18n/mobile";
 import { Effect } from "effect";
@@ -37,6 +37,10 @@ const relay = new ApnsRelaySender(
 );
 
 const largestSealed = "A".repeat(NOTIFICATION_SEALED_LIMIT);
+const [longestSound, longestSoundFile] = Object.entries(NOTIFICATION_SOUND_FILES).reduce((longest, entry) =>
+  entry[1].length > longest[1].length ? entry : longest,
+);
+
 interface HostExtra {
   fallbackBody?: string | number;
 }
@@ -47,7 +51,7 @@ const hostBody = (extra: HostExtra) => ({
   environment: "production",
   sessionId: "session-1",
   sealed: largestSealed,
-  sound: "default",
+  sound: longestSound,
   timestamp: 1_800_000_000,
   ...extra,
 });
@@ -62,7 +66,7 @@ async function relayed(extra: HostExtra) {
 }
 
 const titleOnly = {
-  aps: { alert: { title: "OpenBot" }, "mutable-content": 1, sound: "default" },
+  aps: { alert: { title: "OpenBot" }, "mutable-content": 1, sound: longestSoundFile },
   sealed: largestSealed,
 };
 
@@ -81,7 +85,7 @@ try {
     sentences[locale] = { body: outcome.payload?.aps?.alert?.body, bytes: outcome.bytes };
   }
   check(
-    "The sentence of each language becomes the alert body, with the largest sealed bytes, within 4,096 bytes",
+    "The sentence of each language becomes the alert body, with the largest sealed bytes and the longest sound name, within 4,096 bytes",
     TRANSLATED_LOCALES.every((locale) => {
       const outcome = sentences[locale];
       return (

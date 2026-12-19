@@ -3281,11 +3281,11 @@ happened, such as "Finished working.". The host seals the notification with keys
 secret, as it seals a Live Activity update, and sends it to the OpenBot account service with the
 account session of the phone. The account service sends nothing when that session has ended, when
 the device signed out, or when the membership was removed. Otherwise it sends the notification to
-Apple with "OpenBot" as its title and a fixed sentence in the language of the phone, such as "You
+Apple with "OpenBot" as its title and a fixed sentence in the language of the app, such as "You
 have a new notification. Open OpenBot to see it.", as its text. The account service receives only
 the push token, the session ID, the sealed bytes, that sentence, the sound name, and the time. Apple
 receives the same values without the session ID. They cannot read the agent name or the text. The
-sentence shows the language of the phone to them. The account service stores nothing from these requests and does not log them. Apple can
+sentence shows the language of the app to them. The account service stores nothing from these requests and does not log them. Apple can
 keep its own delivery logs under its own policy.
 
 On the phone, the notification extension of the app opens the notification with keys that the app
@@ -3300,9 +3300,11 @@ when it stores a new one, so a file stays longer only while no new reply notific
 the app is not opened. Sign-out, session expiry, and server removal delete them as well. A
 notification that the extension cannot open shows the app name and a fixed sentence that the app
 wrote, such as "You have a new notification. Open OpenBot to see it.", so the account service,
-Apple, or a host that does not have the keys of the phone cannot make it show its own text. Only
-when the phone has lost both its keys and that sentence does it show the sentence that came with
-the notification. The
+Apple, or a host that does not have the keys of the phone cannot make it show its own text. When
+the phone has lost both its keys and that sentence, or when iOS stops the extension before it
+changes the notification, the phone shows the sentence that came with the notification. A host can
+send a notification only to a phone that gave it a push token, and the phone gives the token only
+together with its keys, so such a host can already show its own text with the keys. The
 extension keeps a copy of that sentence without file protection, so it can show it before the first
 unlock after a restart. The copy holds only that sentence, and signing out deletes it. When the
 phone cannot open a notification, it keeps the time and the reason (for example "the keys file was
