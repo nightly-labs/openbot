@@ -440,6 +440,9 @@ const MARKETPLACE_APP_PLATFORMS: Readonly<Record<string, readonly string[]>> = {
   whatsapp: ["whatsapp", "whatsapp-agent"],
 };
 
+const WHATSAPP_CONNECT_WAYS =
+  ' WhatsApp connects in two ways, both on the card\'s page (Marketplace > Apps > WhatsApp). One: an API key from Settings > Agents in the WhatsApp app on the phone. That menu is in WhatsApp, not in OpenBot, so no OpenBot role hides it, but not every WhatsApp account has it. Two: a linked number with a QR code, with "Link a number instead" in the connect dialog or the switch "Link a number as a device". When the user has no Agents menu in WhatsApp, tell them to use the second way.';
+
 const PIN_REFUSALS: Record<AgentPinRefusal, string> = {
   "not-found": "That message cannot be pinned: it is still streaming, it is a status line, or it was deleted.",
   limit: "This chat has 50 pins, the most it keeps. Ask the user which pin to remove, or unpin one of yours.",
@@ -3555,7 +3558,7 @@ export class OpenBotToolRouter {
         next:
           args.app === "github"
             ? "The card is in the chat. When you can do the task now another way, such as with gh, git, or public pages, do it, and tell the user in one sentence that connecting GitHub in Marketplace > Apps > GitHub also signs in gh and git. Otherwise end your answer: tell the user to connect GitHub there."
-            : "The card is in the chat. When you can do the task now another way, such as with web search, the shell, or the browser, do it, and mention the card in one sentence. Otherwise end your answer: tell the user to connect the app with the card or in Marketplace, on the Apps tab, so that every agent can use it directly; you have no tools for it until then.",
+            : `The card is in the chat. When you can do the task now another way, such as with web search, the shell, or the browser, do it, and mention the card in one sentence. Otherwise end your answer: tell the user to connect the app with the card or in Marketplace, on the Apps tab, so that every agent can use it directly; you have no tools for it until then.${args.app === "whatsapp" ? WHATSAPP_CONNECT_WAYS : ""}`,
       });
     }
 

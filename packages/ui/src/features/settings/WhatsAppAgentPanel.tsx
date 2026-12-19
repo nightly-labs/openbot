@@ -284,11 +284,6 @@ function ConnectDialog(props: {
       onSubmit={submit}
       footer={
         <>
-          <Show when={props.start?.replaceWorkspaceId === null}>
-            <Button type="button" size="sm" variant="ghost" disabled={props.busy} onClick={props.onLinkNumber}>
-              {t("connector.whatsappAgent.linkNumberInstead")}
-            </Button>
-          </Show>
           <Button type="button" size="sm" variant="ghost" onClick={props.onClose}>
             {t("common.cancel")}
           </Button>
@@ -305,7 +300,17 @@ function ConnectDialog(props: {
               <span class="whatsapp-link-step-index" aria-hidden="true">
                 {index() + 1}
               </span>
-              {t(step)}
+              <Show when={index() === 0 && props.start?.replaceWorkspaceId === null} fallback={t(step)}>
+                <span class="channel-stack">
+                  {t(step)}
+                  <span>
+                    {t("connector.whatsappAgent.stepNoAgents")}{" "}
+                    <Button type="button" variant="link" disabled={props.busy} onClick={props.onLinkNumber}>
+                      {t("connector.whatsappAgent.linkNumberInstead")}
+                    </Button>
+                  </span>
+                </span>
+              </Show>
             </li>
           )}
         </For>
