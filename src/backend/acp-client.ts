@@ -6110,14 +6110,15 @@ function isOpenCodeInterruption(update: AcpToolCallUpdate): boolean {
 function stalledToolUpdate(update: AcpToolCallUpdate): AcpToolCallUpdate {
   const error = sourceText("status.agent.toolStallStopped");
   const original = getString(update.rawOutput, "error");
+  const content = update.content?.map((part) =>
+    part.type === "content" && part.content.type === "text" && part.content.text === original
+      ? { ...part, content: { ...part.content, text: error } }
+      : part,
+  );
   return {
     ...update,
     rawOutput: { ...(isRecord(update.rawOutput) ? update.rawOutput : {}), error },
-    content: update.content?.map((part) =>
-      part.type === "content" && part.content.type === "text" && part.content.text === original
-        ? { ...part, content: { ...part.content, text: error } }
-        : part,
-    ),
+    ...(content ? { content } : {}),
   };
 }
 
