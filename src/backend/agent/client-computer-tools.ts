@@ -127,7 +127,8 @@ const VISIBLE_TEXT = "Text must not hold NUL or invisible format characters, suc
 const PLATFORM_NAMES = { darwin: "macOS", win32: "Windows", linux: "Linux" } as const;
 
 function describedComputer(computer: ClientComputerInfo): string {
-  const access = computer.access === "full" ? "full access" : "asks the person before each action";
+  const access =
+    computer.access === "full" ? "full access" : "asks the person before each action unless they always allowed you";
   const computerUse = computer.computerUse ? ", Computer Use" : "";
   return `"${computer.name}" (${PLATFORM_NAMES[computer.platform]}, home folder ${computer.home}, shell ${computer.shell}, ${access}${computerUse})`;
 }

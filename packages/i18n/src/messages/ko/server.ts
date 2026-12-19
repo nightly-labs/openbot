@@ -911,7 +911,7 @@ export const messages = {
   "server.computer.approve.computerUse": "이 컴퓨터의 마우스, 키보드, 화면 사용: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "거부",
   "server.computer.approve.allow": "허용",
-  "server.computer.approve.always": "이 에이전트 항상 허용",
+  "server.computer.approve.always": "공유를 끌 때까지 이 에이전트 허용",
   "server.settings.computerName": "컴퓨터 이름",
   "server.settings.computerNameDescription":
     "에이전트가 이 컴퓨터를 이 이름으로 불러요. 공유하는 모든 서버에 같은 이름이 보여요. 비워 두면 시스템 이름을 사용해요.",

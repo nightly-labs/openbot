@@ -910,7 +910,7 @@ export const messages = {
     "Utiliser la souris, le clavier et l'écran de cet ordinateur : {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Refuser",
   "server.computer.approve.allow": "Autoriser",
-  "server.computer.approve.always": "Toujours autoriser cet agent",
+  "server.computer.approve.always": "Autoriser cet agent jusqu’à l’arrêt du partage",
   "server.settings.computerName": "Nom de l’ordinateur",
   "server.settings.computerNameDescription":
     "Les agents utilisent ce nom pour cet ordinateur. Tous les serveurs avec lesquels vous le partagez voient le même nom. Laissez le champ vide pour utiliser le nom du système.",

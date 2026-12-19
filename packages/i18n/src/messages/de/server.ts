@@ -920,7 +920,7 @@ export const messages = {
     "Maus, Tastatur und Bildschirm dieses Computers verwenden: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Ablehnen",
   "server.computer.approve.allow": "Erlauben",
-  "server.computer.approve.always": "Diesem Agenten immer erlauben",
+  "server.computer.approve.always": "Diesem Agenten erlauben, bis du das Teilen beendest",
   "server.settings.computerName": "Computername",
   "server.settings.computerNameDescription":
     "Agenten verwenden diesen Namen für diesen Computer. Alle Server, mit denen du ihn teilst, sehen denselben Namen. Lass das Feld leer, um den Systemnamen zu verwenden.",

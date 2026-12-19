@@ -889,7 +889,7 @@ export const messages = {
   "server.computer.approve.computerUse": "このコンピューターのマウス、キーボード、画面を使う: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "拒否",
   "server.computer.approve.allow": "許可",
-  "server.computer.approve.always": "このエージェントを常に許可",
+  "server.computer.approve.always": "共有をオフにするまでこのエージェントを許可",
   "server.settings.computerName": "コンピュータ名",
   "server.settings.computerNameDescription":
     "エージェントはこのコンピュータをこの名前で呼びます。共有しているすべてのサーバーで同じ名前が表示されます。空にするとシステム名を使います。",

@@ -947,7 +947,7 @@ export const messages = {
     "Использовать мышь, клавиатуру и экран этого компьютера: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Запретить",
   "server.computer.approve.allow": "Разрешить",
-  "server.computer.approve.always": "Всегда разрешать этому агенту",
+  "server.computer.approve.always": "Разрешать этому агенту, пока не отключите доступ",
   "server.settings.computerName": "Имя компьютера",
   "server.settings.computerNameDescription":
     "Агенты используют это имя для этого компьютера. Все серверы, которым вы его открываете, видят одно и то же имя. Оставьте поле пустым, чтобы использовать системное имя.",

@@ -914,7 +914,7 @@ export const messages = {
     "Usar el ratón, el teclado y la pantalla de este ordenador: {tool}\n\n{arguments}",
   "server.computer.approve.deny": "Rechazar",
   "server.computer.approve.allow": "Permitir",
-  "server.computer.approve.always": "Permitir siempre a este agente",
+  "server.computer.approve.always": "Permitir a este agente hasta que dejes de compartir",
   "server.settings.computerName": "Nombre del ordenador",
   "server.settings.computerNameDescription":
     "Los agentes usan este nombre para este ordenador. Todos los servidores con los que lo compartes ven el mismo nombre. Déjalo vacío para usar el nombre del sistema.",
