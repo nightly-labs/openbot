@@ -140,7 +140,7 @@ export const messages = {
     "Porównaj ceny obrazów i filmów według modelu i rozdzielczości. Sprawdź, które modele obsługują kredyty powitalne i ile kosztują dodatkowe wywołania aplikacji Google.",
   "sitePage.credits.heading": "Kredyty OpenBot",
   "sitePage.credits.intro":
-    "Nowe konta otrzymują {amount} kredytów powitalnych na wybrane modele. Płacisz za obraz lub za sekundę filmu. Jeśli generowanie się nie powiedzie, nie tracisz kredytów.",
+    "Nowe konta, które spełniają warunki, otrzymują {amount} kredytów powitalnych na wybrane modele. Płacisz za obraz lub za sekundę filmu. Jeśli generowanie się nie powiedzie, nie tracisz kredytów.",
   "sitePage.credits.details": "Jak działają kredyty",
   "sitePage.credits.welcome": "Kredyty powitalne",
   "sitePage.credits.welcomeBody":
@@ -149,7 +149,7 @@ export const messages = {
   "sitePage.credits.licenseBody":
     "Otwórz Kredyty w aplikacji, aby kupić pakiet dla siebie lub serwera. Co miesiąc licencja Starter daje {starter} kredytów. Licencja Team daje {team} kredytów dla {people} osób i {extra} za każdą kolejną osobę. Niewykorzystane kredyty z licencji wygasają co miesiąc.",
   "sitePage.credits.googleAppsBody":
-    "Jeśli logujesz się do Google przez OpenBot, Gmail, Kalendarz Google i Dysk Google mają wspólną pulę {free} bezpłatnych wywołań miesięcznie na serwer. Potem 1 kredyt wystarcza na {perCredit} wywołań. Jedno wyszukiwanie liczy się jako {search} wywołań.",
+    "Jeśli logujesz się do Google przez OpenBot, Gmail, Kalendarz Google i Dysk Google mają wspólną pulę {free} bezpłatnych wywołań miesięcznie na serwer. Potem 1 kredyt wystarcza na {perCredit} wywołań. W Gmailu każde wyszukanie wątków lub pobranie listy wersji roboczych liczy się jako {search} wywołań.",
   "sitePage.credits.unavailable": "Ceny modeli są tymczasowo niedostępne.",
   "sitePage.credits.search": "Szukaj modeli lub dostawców",
   "sitePage.credits.categories": "Typy modeli",

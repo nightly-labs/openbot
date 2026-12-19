@@ -145,7 +145,7 @@ export const messages = {
     "Compare os preços de imagens e vídeos por modelo e resolução. Veja quais modelos aceitam créditos de boas-vindas e quanto custam as chamadas extras aos apps do Google.",
   "sitePage.credits.heading": "Créditos do OpenBot",
   "sitePage.credits.intro":
-    "Contas novas recebem {amount} créditos de boas-vindas para alguns modelos. Você paga por imagem ou por segundo de vídeo. Se a geração falhar, você não gasta créditos.",
+    "Novas contas elegíveis recebem {amount} créditos de boas-vindas para alguns modelos. Você paga por imagem ou por segundo de vídeo. Se a geração falhar, você não gasta créditos.",
   "sitePage.credits.details": "Como funcionam os créditos",
   "sitePage.credits.welcome": "Créditos de boas-vindas",
   "sitePage.credits.welcomeBody":
@@ -154,7 +154,7 @@ export const messages = {
   "sitePage.credits.licenseBody":
     "Abra Créditos no app para comprar um pacote para você ou para um servidor. A cada mês, a licença Starter inclui {starter} créditos. A Team inclui {team} para {people} pessoas, mais {extra} por pessoa adicional. Os créditos da licença que você não usar expiram a cada mês.",
   "sitePage.credits.googleAppsBody":
-    "Com o login do Google pelo OpenBot, o Gmail, o Google Agenda e o Google Drive compartilham {free} chamadas gratuitas por servidor a cada mês. Depois disso, 1 crédito cobre {perCredit} chamadas. Uma pesquisa conta como {search} chamadas.",
+    "Com o login do Google pelo OpenBot, o Gmail, o Google Agenda e o Google Drive compartilham {free} chamadas gratuitas por servidor a cada mês. Depois disso, 1 crédito cobre {perCredit} chamadas. No Gmail, cada pesquisa de conversas ou solicitação da lista de rascunhos conta como {search} chamadas.",
   "sitePage.credits.unavailable": "Os preços dos modelos estão temporariamente indisponíveis.",
   "sitePage.credits.search": "Buscar modelos ou provedores",
   "sitePage.credits.categories": "Tipos de modelo",

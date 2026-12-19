@@ -146,7 +146,7 @@ export const messages = {
     "Comparez les tarifs des images et des vidéos par modèle et par résolution. Découvrez quels modèles acceptent les crédits de bienvenue et combien coûtent les appels supplémentaires aux applications Google.",
   "sitePage.credits.heading": "Crédits OpenBot",
   "sitePage.credits.intro":
-    "Les nouveaux comptes reçoivent {amount} crédits de bienvenue pour certains modèles. Vous payez par image ou par seconde de vidéo. Si la génération échoue, vous ne dépensez aucun crédit.",
+    "Les nouveaux comptes éligibles reçoivent {amount} crédits de bienvenue pour certains modèles. Vous payez par image ou par seconde de vidéo. Si la génération échoue, vous ne dépensez aucun crédit.",
   "sitePage.credits.details": "Fonctionnement des crédits",
   "sitePage.credits.welcome": "Crédits de bienvenue",
   "sitePage.credits.welcomeBody":
@@ -155,7 +155,7 @@ export const messages = {
   "sitePage.credits.licenseBody":
     "Ouvrez Crédits dans l’application pour acheter un pack pour vous ou pour un serveur. Chaque mois, Starter inclut {starter} crédits. Team en inclut {team} pour {people} personnes, puis {extra} par personne supplémentaire. Les crédits de licence inutilisés expirent chaque mois.",
   "sitePage.credits.googleAppsBody":
-    "Avec la connexion Google via OpenBot, Gmail, Google Agenda et Google Drive se partagent {free} appels gratuits par serveur et par mois. Ensuite, 1 crédit couvre {perCredit} appels. Une recherche compte pour {search} appels.",
+    "Avec la connexion Google via OpenBot, Gmail, Google Agenda et Google Drive se partagent {free} appels gratuits par serveur et par mois. Ensuite, 1 crédit couvre {perCredit} appels. Dans Gmail, chaque recherche de conversations ou demande de la liste des brouillons compte pour {search} appels.",
   "sitePage.credits.unavailable": "Les tarifs des modèles sont temporairement indisponibles.",
   "sitePage.credits.search": "Rechercher un modèle ou un fournisseur",
   "sitePage.credits.categories": "Types de modèles",

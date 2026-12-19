@@ -142,7 +142,7 @@ export const messages = {
     "Confronta i prezzi di immagini e video per modello e risoluzione. Scopri quali modelli accettano i crediti di benvenuto e quanto costano le chiamate aggiuntive alle app Google.",
   "sitePage.credits.heading": "Crediti OpenBot",
   "sitePage.credits.intro":
-    "I nuovi account ricevono {amount} crediti di benvenuto per alcuni modelli. Paghi per immagine o per secondo di video. Se la generazione non riesce, non consumi crediti.",
+    "I nuovi account idonei ricevono {amount} crediti di benvenuto per alcuni modelli. Paghi per immagine o per secondo di video. Se la generazione non riesce, non consumi crediti.",
   "sitePage.credits.details": "Come funzionano i crediti",
   "sitePage.credits.welcome": "Crediti di benvenuto",
   "sitePage.credits.welcomeBody":
@@ -151,7 +151,7 @@ export const messages = {
   "sitePage.credits.licenseBody":
     "Apri Crediti nell’app per acquistare un pacchetto per te o per un server. Ogni mese Starter include {starter} crediti. Team ne include {team} per {people} persone, più {extra} per ogni persona in più. I crediti della licenza non utilizzati scadono ogni mese.",
   "sitePage.credits.googleAppsBody":
-    "Con l’accesso a Google tramite OpenBot, Gmail, Google Calendar e Google Drive condividono {free} chiamate gratuite per server al mese. Poi 1 credito copre {perCredit} chiamate. Una ricerca conta come {search} chiamate.",
+    "Con l’accesso a Google tramite OpenBot, Gmail, Google Calendar e Google Drive condividono {free} chiamate gratuite per server al mese. Poi 1 credito copre {perCredit} chiamate. In Gmail, ogni ricerca di conversazioni o richiesta dell’elenco delle bozze conta come {search} chiamate.",
   "sitePage.credits.unavailable": "I prezzi dei modelli non sono al momento disponibili.",
   "sitePage.credits.search": "Cerca modelli o fornitori",
   "sitePage.credits.categories": "Tipi di modello",

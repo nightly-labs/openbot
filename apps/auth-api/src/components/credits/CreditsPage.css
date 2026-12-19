@@ -311,16 +311,12 @@
   }
 
   .credits-table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    display: none;
   }
 
   .credits-table tbody tr {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
     gap: 12px 8px;
     padding: 16px;
   }

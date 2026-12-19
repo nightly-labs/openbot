@@ -136,7 +136,7 @@ export const messages = {
     "אפשר להשוות את מחירי התמונות והסרטונים לפי מודל ורזולוציה, לבדוק אילו מודלים מקבלים קרדיטים להצטרפות ולראות כמה עולות קריאות נוספות לאפליקציות Google.",
   "sitePage.credits.heading": "קרדיטים של OpenBot",
   "sitePage.credits.intro":
-    "חשבונות חדשים מקבלים {amount} קרדיטים להצטרפות לשימוש במודלים נבחרים. התשלום הוא לפי תמונה או לפי שנייה של סרטון. אם היצירה נכשלת, לא יורדים קרדיטים.",
+    "חשבונות חדשים שעומדים בתנאים מקבלים {amount} קרדיטים להצטרפות לשימוש במודלים נבחרים. התשלום הוא לפי תמונה או לפי שנייה של סרטון. אם היצירה נכשלת, לא יורדים קרדיטים.",
   "sitePage.credits.details": "איך הקרדיטים עובדים?",
   "sitePage.credits.welcome": "קרדיטים להצטרפות",
   "sitePage.credits.welcomeBody":
@@ -145,7 +145,7 @@ export const messages = {
   "sitePage.credits.licenseBody":
     "אפשר לפתוח את ״קרדיטים״ באפליקציה ולרכוש חבילה לחשבון האישי או לשרת. בכל חודש רישיון Starter כולל {starter} קרדיטים. רישיון Team כולל {team} קרדיטים ל־{people} אנשים ועוד {extra} לכל אדם נוסף. תוקף הקרדיטים שלא נוצלו במסגרת הרישיון פג בכל חודש.",
   "sitePage.credits.googleAppsBody":
-    "בכניסה ל־Google דרך OpenBot, לרשות Gmail, יומן Google ו־Google Drive עומדות יחד {free} קריאות חינם בכל שרת מדי חודש. לאחר מכן קרדיט אחד מספיק ל־{perCredit} קריאות. כל חיפוש נחשב ל־{search} קריאות.",
+    "בכניסה ל־Google דרך OpenBot, לרשות Gmail, יומן Google ו־Google Drive עומדות יחד {free} קריאות חינם בכל שרת מדי חודש. לאחר מכן קרדיט אחד מספיק ל־{perCredit} קריאות. ב־Gmail, כל חיפוש שרשורים או בקשה לרשימת הטיוטות נחשבים ל־{search} קריאות.",
   "sitePage.credits.unavailable": "מחירי המודלים אינם זמינים כרגע.",
   "sitePage.credits.search": "חיפוש מודלים או ספקים",
   "sitePage.credits.categories": "סוגי מודלים",

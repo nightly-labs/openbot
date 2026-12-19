@@ -141,7 +141,7 @@ export const messages = {
     "Görsel ve video fiyatlarını modele ve çözünürlüğe göre karşılaştırın. Hangi modellerin hoş geldin kredilerini kabul ettiğini ve ek Google uygulama çağrılarının ücretini öğrenin.",
   "sitePage.credits.heading": "OpenBot kredileri",
   "sitePage.credits.intro":
-    "Yeni hesaplara belirli modeller için {amount} hoş geldin kredisi verilir. Görsel başına veya videonun her saniyesi için ödeme yaparsınız. Üretim başarısız olursa kredi harcamazsınız.",
+    "Koşulları karşılayan yeni hesaplara belirli modeller için {amount} hoş geldin kredisi verilir. Görsel başına veya videonun her saniyesi için ödeme yaparsınız. Üretim başarısız olursa kredi harcamazsınız.",
   "sitePage.credits.details": "Krediler nasıl çalışır?",
   "sitePage.credits.welcome": "Hoş geldin kredileri",
   "sitePage.credits.welcomeBody":
@@ -150,7 +150,7 @@ export const messages = {
   "sitePage.credits.licenseBody":
     "Kendiniz veya bir sunucu için paket satın almak üzere uygulamada Krediler bölümünü açın. Starter her ay {starter} kredi içerir. Team ise {people} kişi için {team} kredi ve her ek kişi için {extra} kredi içerir. Kullanılmayan lisans kredilerinin süresi her ay dolar.",
   "sitePage.credits.googleAppsBody":
-    "OpenBot üzerinden Google’da oturum açtığınızda Gmail, Google Takvim ve Google Drive her sunucuda ayda {free} ücretsiz çağrıyı paylaşır. Sonrasında 1 krediyle {perCredit} çağrı yapabilirsiniz. Bir arama {search} çağrı sayılır.",
+    "OpenBot üzerinden Google’da oturum açtığınızda Gmail, Google Takvim ve Google Drive her sunucuda ayda {free} ücretsiz çağrıyı paylaşır. Sonrasında 1 krediyle {perCredit} çağrı yapabilirsiniz. Gmail’de her ileti dizisi araması veya taslakları listeleme isteği {search} çağrı sayılır.",
   "sitePage.credits.unavailable": "Model fiyatları geçici olarak kullanılamıyor.",
   "sitePage.credits.search": "Model veya sağlayıcı ara",
   "sitePage.credits.categories": "Model türleri",

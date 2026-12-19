@@ -139,7 +139,7 @@ export const messages = {
     "모델과 해상도별로 이미지와 동영상 요금을 비교하세요. 웰컴 크레딧을 쓸 수 있는 모델과 Google 앱 추가 호출 요금도 확인할 수 있습니다.",
   "sitePage.credits.heading": "OpenBot 크레딧",
   "sitePage.credits.intro":
-    "새 계정에는 일부 모델에서 쓸 수 있는 웰컴 크레딧 {amount}개가 제공됩니다. 이미지는 장당, 동영상은 초당 요금이 부과됩니다. 생성에 실패하면 크레딧을 쓰지 않습니다.",
+    "조건을 충족하는 새 계정에는 일부 모델에서 쓸 수 있는 웰컴 크레딧 {amount}개가 제공됩니다. 이미지는 장당, 동영상은 초당 요금이 부과됩니다. 생성에 실패하면 크레딧을 쓰지 않습니다.",
   "sitePage.credits.details": "크레딧 사용 방법",
   "sitePage.credits.welcome": "웰컴 크레딧",
   "sitePage.credits.welcomeBody":
@@ -148,7 +148,7 @@ export const messages = {
   "sitePage.credits.licenseBody":
     "앱에서 크레딧을 열어 개인용 또는 서버용 팩을 구매하세요. 매월 Starter에는 크레딧 {starter}개가, Team에는 {people}명 기준 {team}개가 포함됩니다. Team에서 1명을 추가할 때마다 {extra}개가 더 제공됩니다. 사용하지 않은 라이선스 크레딧은 매월 만료됩니다.",
   "sitePage.credits.googleAppsBody":
-    "OpenBot을 통해 Google에 로그인하면 서버당 매월 Gmail, Google Calendar, Google Drive를 합쳐 {free}회까지 무료로 호출할 수 있습니다. 그 이후에는 크레딧 1개로 {perCredit}회 호출할 수 있습니다. 검색 1회는 호출 {search}회로 계산합니다.",
+    "OpenBot을 통해 Google에 로그인하면 서버당 매월 Gmail, Google Calendar, Google Drive를 합쳐 {free}회까지 무료로 호출할 수 있습니다. 그 이후에는 크레딧 1개로 {perCredit}회 호출할 수 있습니다. Gmail에서 대화목록을 검색하거나 임시보관 메일 목록을 요청하면 각각 호출 {search}회로 계산합니다.",
   "sitePage.credits.unavailable": "현재 모델 요금을 표시할 수 없습니다.",
   "sitePage.credits.search": "모델 또는 개발사 검색",
   "sitePage.credits.categories": "모델 유형",

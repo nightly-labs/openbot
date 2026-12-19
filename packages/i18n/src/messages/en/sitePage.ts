@@ -138,7 +138,7 @@ export const messages = defineMessages("sitePage", {
     "Compare image and video prices by model and resolution. See which models accept welcome credits and how much extra Google app calls cost.",
   "sitePage.credits.heading": "OpenBot credits",
   "sitePage.credits.intro":
-    "New accounts get {amount} welcome credits for select models. You pay per image or per second of video. Failed generations use no credits.",
+    "Eligible new accounts get {amount} welcome credits for select models. You pay per image or per second of video. Failed generations use no credits.",
   "sitePage.credits.details": "How credits work",
   "sitePage.credits.welcome": "Welcome credits",
   "sitePage.credits.welcomeBody":
@@ -147,7 +147,7 @@ export const messages = defineMessages("sitePage", {
   "sitePage.credits.licenseBody":
     "Open Credits in the app to buy a pack for yourself or a server. Each month, Starter includes {starter} credits. Team includes {team} for {people} people, plus {extra} per extra person. Unused license credits expire each month.",
   "sitePage.credits.googleAppsBody":
-    "With OpenBot’s Google sign-in, Gmail, Google Calendar and Google Drive share {free} free calls per server each month. After that, 1 credit pays for {perCredit} calls. A search counts as {search} calls.",
+    "With OpenBot’s Google sign-in, Gmail, Google Calendar and Google Drive share {free} free calls per server each month. After that, 1 credit pays for {perCredit} calls. In Gmail, each thread search or request to list drafts counts as {search} calls.",
   "sitePage.credits.unavailable": "Model prices are temporarily unavailable.",
   "sitePage.credits.search": "Search models or makers",
   "sitePage.credits.categories": "Model types",

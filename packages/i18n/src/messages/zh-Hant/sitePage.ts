@@ -133,7 +133,7 @@ export const messages = {
     "按模型和解析度比較生成圖片和影片所需的點數，檢視哪些模型支援迎新點數，以及超出免費額度後呼叫 Google 應用的費用。",
   "sitePage.credits.heading": "OpenBot 點數",
   "sitePage.credits.intro":
-    "新帳戶可獲得 {amount} 迎新點數，適用於部分模型。圖片按張計費，影片按秒計費。生成失敗不扣點數。",
+    "符合條件的新帳戶可獲得 {amount} 迎新點數，適用於部分模型。圖片按張計費，影片按秒計費。生成失敗不扣點數。",
   "sitePage.credits.details": "點數使用說明",
   "sitePage.credits.welcome": "迎新點數",
   "sitePage.credits.welcomeBody":
@@ -142,7 +142,7 @@ export const messages = {
   "sitePage.credits.licenseBody":
     "在應用中開啟「點數」，即可為自己或伺服器購買點數包。Starter 許可證每月含 {starter} 點數。Team 許可證每月為 {people} 人提供 {team} 點數，每增加一人再加 {extra} 點數。未使用的許可證點數每月到期。",
   "sitePage.credits.googleAppsBody":
-    "透過 OpenBot 登入 Google 時，每台伺服器上的 Gmail、Google 日曆和 Google 雲端硬碟每月共享 {free} 次免費呼叫。超出後，每 1 點數可呼叫 {perCredit} 次。每次搜尋計為 {search} 次呼叫。",
+    "透過 OpenBot 登入 Google 時，每台伺服器上的 Gmail、Google 日曆和 Google 雲端硬碟每月共享 {free} 次免費呼叫。超出後，每 1 點數可呼叫 {perCredit} 次。在 Gmail 中，每次搜尋郵件會話或取得草稿清單均計為 {search} 次呼叫。",
   "sitePage.credits.unavailable": "暫時無法顯示模型價格。",
   "sitePage.credits.search": "搜尋模型或開發商",
   "sitePage.credits.categories": "模型型別",

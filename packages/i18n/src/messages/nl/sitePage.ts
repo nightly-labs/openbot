@@ -144,7 +144,7 @@ export const messages = {
     "Vergelijk de prijzen van afbeeldingen en video’s per model en resolutie. Bekijk welke modellen welkomstcredits accepteren en wat extra aanroepen van Google-apps kosten.",
   "sitePage.credits.heading": "OpenBot-credits",
   "sitePage.credits.intro":
-    "Nieuwe accounts ontvangen {amount} welkomstcredits voor bepaalde modellen. Je betaalt per afbeelding of per seconde video. Als het genereren mislukt, kost het je geen credits.",
+    "Nieuwe accounts die aan de voorwaarden voldoen, ontvangen {amount} welkomstcredits voor bepaalde modellen. Je betaalt per afbeelding of per seconde video. Als het genereren mislukt, kost het je geen credits.",
   "sitePage.credits.details": "Hoe credits werken",
   "sitePage.credits.welcome": "Welkomstcredits",
   "sitePage.credits.welcomeBody":
@@ -153,7 +153,7 @@ export const messages = {
   "sitePage.credits.licenseBody":
     "Open Credits in de app om een pakket voor jezelf of voor een server te kopen. Met Starter krijg je elke maand {starter} credits. Met Team krijg je {team} voor {people} personen en {extra} per extra persoon. Ongebruikte licentiecredits vervallen elke maand.",
   "sitePage.credits.googleAppsBody":
-    "Als je via OpenBot bij Google inlogt, delen Gmail, Google Agenda en Google Drive elke maand {free} gratis aanroepen per server. Daarna krijg je voor 1 credit {perCredit} aanroepen. Een zoekopdracht telt als {search} aanroepen.",
+    "Als je via OpenBot bij Google inlogt, delen Gmail, Google Agenda en Google Drive elke maand {free} gratis aanroepen per server. Daarna krijg je voor 1 credit {perCredit} aanroepen. In Gmail telt elke zoekopdracht naar gesprekken of elk verzoek om de lijst met concepten als {search} aanroepen.",
   "sitePage.credits.unavailable": "De modelprijzen zijn tijdelijk niet beschikbaar.",
   "sitePage.credits.search": "Zoek modellen of aanbieders",
   "sitePage.credits.categories": "Modeltypen",

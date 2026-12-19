@@ -126,9 +126,7 @@ function CreditsPriceCell(
       >
         {(available) => (
           <>
-            <span class="credits-cell-resolution" aria-hidden="true">
-              {props.column ?? props.text.oneSize}
-            </span>
+            <span class="credits-cell-resolution">{props.column ?? props.text.oneSize}</span>
             <span class="credits-cell-amount">
               <CreditIcon />
               {props.format(available().credits)}

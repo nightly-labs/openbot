@@ -147,7 +147,7 @@ export const messages = {
     "Vergleiche die Preise für Bilder und Videos nach Modell und Auflösung. Sieh nach, welche Modelle Willkommenscredits akzeptieren und was zusätzliche Aufrufe von Google-Apps kosten.",
   "sitePage.credits.heading": "OpenBot-Credits",
   "sitePage.credits.intro":
-    "Neue Konten erhalten {amount} Willkommenscredits für ausgewählte Modelle. Du zahlst pro Bild oder Videosekunde. Schlägt die Erstellung fehl, verbrauchst du keine Credits.",
+    "Berechtigte neue Konten erhalten {amount} Willkommenscredits für ausgewählte Modelle. Du zahlst pro Bild oder Videosekunde. Schlägt die Erstellung fehl, verbrauchst du keine Credits.",
   "sitePage.credits.details": "So funktionieren Credits",
   "sitePage.credits.welcome": "Willkommenscredits",
   "sitePage.credits.welcomeBody":
@@ -156,7 +156,7 @@ export const messages = {
   "sitePage.credits.licenseBody":
     "Öffne in der App „Credits“, um ein Paket für dich oder einen Server zu kaufen. Starter enthält monatlich {starter} Credits. Team enthält {team} für {people} Personen und {extra} pro weiterer Person. Ungenutzte Lizenzcredits verfallen jeden Monat.",
   "sitePage.credits.googleAppsBody":
-    "Bei der Google-Anmeldung über OpenBot teilen sich Gmail, Google Kalender und Google Drive pro Server monatlich {free} kostenlose Aufrufe. Danach erhältst du für 1 Credit {perCredit} Aufrufe. Eine Suche zählt als {search} Aufrufe.",
+    "Bei der Google-Anmeldung über OpenBot teilen sich Gmail, Google Kalender und Google Drive pro Server monatlich {free} kostenlose Aufrufe. Danach erhältst du für 1 Credit {perCredit} Aufrufe. In Gmail zählen die Suche nach Unterhaltungen und das Abrufen der Entwurfsliste jeweils als {search} Aufrufe.",
   "sitePage.credits.unavailable": "Die Modellpreise sind vorübergehend nicht verfügbar.",
   "sitePage.credits.search": "Modelle oder Anbieter suchen",
   "sitePage.credits.categories": "Modelltypen",
