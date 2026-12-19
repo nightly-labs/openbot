@@ -248,6 +248,7 @@ const localAddressSchema = Schema.Struct({ address: Schema.String, family: Schem
 const moonlightHostSchema = Schema.Struct({ host_id: Schema.Int, paired: Schema.Literals(["Paired", "NotPaired"]) });
 const moonlightHostsSchema = Schema.Struct({ hosts: Schema.Array(moonlightHostSchema) });
 const moonlightCreatedHostSchema = Schema.Struct({ host: moonlightHostSchema });
+const moonlightHostDetailSchema = Schema.Struct({ host: Schema.Struct({ http_port: Schema.Int }) });
 const moonlightAppsSchema = Schema.Struct({
   apps: Schema.Array(Schema.Struct({ app_id: Schema.Int, title: Schema.String })),
 });
@@ -864,7 +865,13 @@ export class SunshineMoonlightRuntime {
         "moonlight",
         `OpenBot: found ${hosts.length} local Moonlight hosts for streamer slot ${slot}.\n`,
       );
-      for (const previous of endpointChanged ? hosts : []) {
+      const [savedHost] = hosts;
+      const savedHostStale =
+        !endpointChanged &&
+        savedHost !== undefined &&
+        (yield* this.#moonlightHostStaleEffect(baseUrl, savedHost.host_id, user));
+      const rebuildHosts = endpointChanged || savedHostStale;
+      for (const previous of rebuildHosts ? hosts : []) {
         const deleted = yield* moonlightHttpResponseEffect(
           baseUrl,
           `/api/host?host_id=${previous.host_id}`,
@@ -874,7 +881,7 @@ export class SunshineMoonlightRuntime {
         );
         deleted.resume();
       }
-      let host = endpointChanged ? undefined : hosts[0];
+      let host = rebuildHosts ? undefined : savedHost;
       if (!host) {
         const created = yield* moonlightJsonEffect(
           baseUrl,
@@ -918,6 +925,34 @@ export class SunshineMoonlightRuntime {
       writeFile(endpointPath, JSON.stringify({ port: this.#requireSunshineHttpPort() }), { mode: 0o600 }),
     );
     return { hostId, hostIds, desktopAppId: desktop.app_id };
+  });
+
+  readonly #moonlightHostStaleEffect = Effect.fn("SunshineMoonlightRuntime.moonlightHostStale")(function* (
+    this: SunshineMoonlightRuntime,
+    baseUrl: string,
+    hostId: number,
+    user: string,
+  ): Effect.fn.Return<boolean, RemoteDesktopOperationError> {
+    const sunshineHttpPort = yield* desktopSync(() => this.#requireSunshineHttpPort());
+    const savedPort = yield* moonlightJsonEffect(
+      baseUrl,
+      `/api/host?host_id=${hostId}`,
+      moonlightHostDetailSchema,
+      this.#moonlightHeader,
+      {},
+      user,
+    ).pipe(
+      Effect.map(({ host }) => host.http_port),
+      Effect.catch(() => Effect.succeed(null)),
+    );
+    if (savedPort === sunshineHttpPort) return false;
+    this.#options.onDiagnostic?.(
+      "moonlight",
+      savedPort === null
+        ? `OpenBot: could not read local host ${hostId}; replacing it.\n`
+        : `OpenBot: local host ${hostId} uses Sunshine port ${savedPort}, not ${sunshineHttpPort}; replacing it.\n`,
+    );
+    return true;
   });
 
   readonly #getSunshineDisplaysEffect = Effect.fn("SunshineMoonlightRuntime.getSunshineDisplays")(function* (
