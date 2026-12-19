@@ -72,6 +72,7 @@ export const messages = {
   "error.team.channelDeleteUnsupported": "La suppression de canaux n’est pas prise en charge par cette connexion.",
   "error.team.routineCheckScriptsUnsupported":
     "Cette connexion ne prend pas en charge les scripts de vérification des routines.",
+  "error.team.routineEndTimesUnsupported": "Cette connexion ne prend pas en charge l’heure de fin des routines.",
   "error.team.historyDeleteUnsupported":
     "La suppression de l’historique n’est pas prise en charge par cette connexion.",
   "error.team.channelTaskCancelUnsupported":

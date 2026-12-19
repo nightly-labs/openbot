@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
+  RoutineEnded,
+  RoutineEndReason,
   RoutineFields,
   RoutineLimitPolicy,
   RoutineMissedPolicy,
@@ -13,8 +15,10 @@ import type {
 } from "@openbot/contracts/ipc";
 import {
   isRoutineCheckScriptName,
+  isRoutineEndTime,
   isRoutinePausedByRun,
   isRoutineSchedule,
+  ROUTINE_END_REASONS,
   ROUTINE_LIMIT_POLICIES,
   ROUTINE_MISSED_COUNT_LIMIT,
   ROUTINE_MISSED_POLICIES,
@@ -69,6 +73,7 @@ export interface RoutineTables {
   limitMessage: string;
   runInColumn: boolean;
   checkScriptColumn: boolean;
+  endTimeColumns: boolean;
 }
 
 export interface OwnedRoutine extends RoutineFields {
@@ -112,6 +117,7 @@ export interface RoutineInputFields {
   missedPolicy?: RoutineMissedPolicy;
   runIn?: RoutineRunPlace;
   checkScript?: string;
+  endsAt?: string;
 }
 
 export interface RoutineUpdateFields {
@@ -124,6 +130,13 @@ export interface RoutineUpdateFields {
   missedPolicy?: RoutineMissedPolicy;
   runIn?: RoutineRunPlace;
   checkScript?: string | null;
+  endsAt?: string | null;
+}
+
+export interface DueRoutineEnd {
+  ownerId: string;
+  routineId: string;
+  active: boolean;
 }
 
 interface RoutineWebhookFields {
@@ -152,6 +165,7 @@ export interface RoutineRecordInput {
   limitPolicy?: RoutineLimitPolicy;
   missedPolicy?: RoutineMissedPolicy;
   runIn?: RoutineRunPlace;
+  endsAt?: string | null;
   trigger:
     | { kind: "schedule"; schedule: RoutineSchedule }
     | { kind: "webhook"; eventType: string | null; filters: EventFilter[]; secretCiphertext: string | null };
@@ -200,7 +214,8 @@ export class RoutineStore {
   protected get routineColumns(): string {
     const { routineTable, eventPrefix, ownerColumn, runInColumn, checkScriptColumn } = this.tables;
     return `routine_id, ${ownerColumn}, name, instruction, active, timezone, limit_policy, missed_policy,
-            ${runInColumn ? "run_in, " : ""}${checkScriptColumn ? "check_script, " : ""}created_at, updated_at,
+            ${runInColumn ? "run_in, " : ""}${checkScriptColumn ? "check_script, " : ""}${this.#endTimeSelect("")}
+            created_at, updated_at,
             (SELECT payload_json FROM orchestration_events
              WHERE sequence = ${routineTable}.last_event_sequence AND event_type = '${eventPrefix}.paused-by-run')
               AS paused_by_run`;
@@ -252,8 +267,12 @@ export class RoutineStore {
   }
 
   get #hasTrigger(): string {
-    return `(${this.#hasSchedule} OR EXISTS (SELECT 1 FROM ${this.tables.webhookTable}
-             WHERE routine_id = ${this.tables.routineTable}.routine_id))`;
+    return this.#hasTriggerOf(this.tables.routineTable);
+  }
+
+  #hasTriggerOf(routine: string): string {
+    return `(EXISTS (SELECT 1 FROM ${this.tables.triggerTable} WHERE routine_id = ${routine}.routine_id)
+             OR EXISTS (SELECT 1 FROM ${this.tables.webhookTable} WHERE routine_id = ${routine}.routine_id))`;
   }
 
   protected getRoutine(ownerId: string, routineId: string): OwnedRoutine | null {
@@ -270,10 +289,12 @@ export class RoutineStore {
   protected createRoutine(ownerId: string, input: RoutineInputFields, now = new Date()): OwnedRoutine {
     this.#validateInput(input.name, input.instruction, input.timezone, input.schedule, null);
     this.#validateCheckScript(input.checkScript);
+    const requestedEndsAt = this.#endTimeInput(input.endsAt, now);
     this.#assertBelowLimit(ownerId);
     const routineId = randomUUID();
     const createdAt = now.toISOString();
     const schedule = normalizeRoutineSchedule(input.schedule, now);
+    const endsAt = endTimeForSchedule(schedule, requestedEndsAt, undefined);
     if (input.active) assertOnceAhead(schedule, input.timezone, now);
     const { commandPrefix, eventPrefix, routineAggregate, routineTable, ownerColumn } = this.tables;
     return this.database.dispatch(
@@ -283,7 +304,7 @@ export class RoutineStore {
           aggregateType: routineAggregate,
           aggregateId: routineId,
           eventType: `${eventPrefix}.created`,
-          payload: { ...input, ownerId },
+          payload: { ...input, ...(endsAt ? { endsAt } : {}), ownerId },
         },
       ],
       (db, sequences) => {
@@ -308,6 +329,7 @@ export class RoutineStore {
         );
         this.#writeRunIn(db, routineId, input.runIn ?? "chat");
         if (input.checkScript) this.#writeCheckScript(db, routineId, input.checkScript);
+        if (endsAt) this.#writeEndTime(db, routineId, endsAt, false);
         this.#insertTrigger(db, routineId, input.timezone, schedule, createdAt, sequence, now);
         return this.#require(routineId, ownerId);
       },
@@ -327,6 +349,8 @@ export class RoutineStore {
     const missedPolicy = input.missedPolicy ?? current.missedPolicy ?? "skip";
     const reactivating = !current.active && active;
     if (active && (input.schedule || reactivating)) assertOnceAhead(schedule, current.timezone, now);
+    const endsAt = endTimeForSchedule(schedule, this.#endTimeInput(input.endsAt, now), current.endsAt);
+    if (reactivating) this.#assertEndAhead(endsAt === undefined ? current.endsAt : endsAt, now);
     const updatedAt = now.toISOString();
     const { commandPrefix, eventPrefix, routineAggregate, routineTable, triggerTable, ownerColumn } = this.tables;
     return this.database.dispatch(
@@ -336,7 +360,7 @@ export class RoutineStore {
           aggregateType: routineAggregate,
           aggregateId: input.routineId,
           eventType: `${eventPrefix}.updated`,
-          payload: { ...input, ownerId },
+          payload: { ...input, ...(endsAt === undefined ? {} : { endsAt }), ownerId },
         },
       ],
       (db, sequences) => {
@@ -359,6 +383,7 @@ export class RoutineStore {
         );
         if (input.runIn) this.#writeRunIn(db, input.routineId, input.runIn);
         if (input.checkScript !== undefined) this.#writeCheckScript(db, input.routineId, input.checkScript);
+        this.#writeEndTime(db, input.routineId, endsAt, reactivating);
         if (input.schedule) {
           db.prepare(`DELETE FROM ${triggerTable} WHERE routine_id = ?`).run(input.routineId);
           this.#insertTrigger(db, input.routineId, current.timezone, schedule, updatedAt, sequence, now);
@@ -406,6 +431,9 @@ export class RoutineStore {
     const missedPolicy =
       input.missedPolicy ?? current?.missedPolicy ?? (schedule ? defaultMissedPolicy(schedule) : "skip");
     const runIn = this.tables.runInColumn ? (input.runIn ?? current?.runIn ?? "chat") : undefined;
+    const endsAt = endTimeForSchedule(schedule, this.#endTimeInput(input.endsAt, now), current?.endsAt);
+    const reopening = input.active && current?.active === false;
+    if (reopening) this.#assertEndAhead(endsAt === undefined ? current?.endsAt : endsAt, now);
     const timestamp = now.toISOString();
     const running =
       current?.active &&
@@ -436,6 +464,7 @@ export class RoutineStore {
             missedPolicy,
             ...(runIn ? { runIn } : {}),
             ...(input.runIn ? { legacyChat: input.legacyChat === true } : {}),
+            ...(endsAt === undefined ? {} : { endsAt }),
             trigger: eventTrigger,
           },
         },
@@ -466,6 +495,7 @@ export class RoutineStore {
           sequence,
         );
         if (runIn) this.#writeRunIn(db, id, runIn);
+        this.#writeEndTime(db, id, endsAt, reopening);
         if (schedule) {
           if (current?.trigger.kind === "webhook") {
             revokeRoutineWebhooks(db, this.tables.ownerKind, [id], { forget: false }, now);
@@ -536,7 +566,7 @@ export class RoutineStore {
       receivedAt: event.receivedAt,
     };
     if (hasWebhookReceipt(db, receipt)) return { kind: "duplicate" };
-    const reason = routine.active
+    const reason = routineOpenAt(routine, event.receivedAt)
       ? webhookMismatch(routine.trigger, {
           type: event.eventType,
           alternateType: event.alternateEventType,
@@ -719,13 +749,15 @@ export class RoutineStore {
           `SELECT trigger.trigger_id, trigger.next_run_at, trigger.schedule_json, routine.routine_id,
                   routine.${ownerColumn}, routine.name, routine.instruction, routine.active, routine.timezone,
                   routine.limit_policy, routine.missed_policy, ${this.tables.runInColumn ? "routine.run_in, " : ""}
-                  ${this.tables.checkScriptColumn ? "routine.check_script, " : ""}routine.created_at, routine.updated_at
+                  ${this.tables.checkScriptColumn ? "routine.check_script, " : ""}${this.#endTimeSelect("routine.")}
+                  routine.created_at, routine.updated_at
            FROM ${triggerTable} trigger
            JOIN ${routineTable} routine ON routine.routine_id = trigger.routine_id
            WHERE routine.active = 1 AND trigger.next_run_at <= ?
+           ${this.tables.endTimeColumns ? "AND (routine.ends_at IS NULL OR routine.ends_at > ?)" : ""}
            ORDER BY trigger.next_run_at, trigger.trigger_id`,
         )
-        .all(now.toISOString()),
+        .all(...(this.tables.endTimeColumns ? [now.toISOString(), now.toISOString()] : [now.toISOString()])),
     )
       .map((row) => ({
         routine: this.#routine(row),
@@ -737,19 +769,90 @@ export class RoutineStore {
   }
 
   nextDueAt(excludedOwnerIds: ReadonlySet<string> = new Set()): string | null {
-    const { triggerTable, routineTable, ownerColumn } = this.tables;
+    const { triggerTable, routineTable, ownerColumn, endTimeColumns } = this.tables;
     const skip = excludedOwnerIds.size > 0;
+    const skipOwners = skip ? `AND routine.${ownerColumn} NOT IN (SELECT value FROM json_each(?))` : "";
     const statement = cachedStatement(
       this.database.connection,
-      `SELECT trigger.next_run_at
-       FROM ${triggerTable} trigger
-       CROSS JOIN ${routineTable} routine ON routine.routine_id = trigger.routine_id
-       WHERE routine.active = 1
-       ${skip ? `AND routine.${ownerColumn} NOT IN (SELECT value FROM json_each(?))` : ""}
-       ORDER BY trigger.next_run_at LIMIT 1`,
+      `SELECT next_run_at FROM (
+         SELECT trigger.next_run_at AS next_run_at
+         FROM ${triggerTable} trigger
+         CROSS JOIN ${routineTable} routine ON routine.routine_id = trigger.routine_id
+         WHERE routine.active = 1 ${skipOwners}
+         ${
+           endTimeColumns
+             ? `UNION ALL
+                SELECT routine.ends_at AS next_run_at FROM ${routineTable} routine
+                WHERE routine.ends_at IS NOT NULL AND routine.ended_at IS NULL
+                AND ${this.#hasTriggerOf("routine")} ${skipOwners}`
+             : ""
+}
+       ) ORDER BY next_run_at LIMIT 1`,
     );
-    const row = skip ? statement.get(JSON.stringify([...excludedOwnerIds])) : statement.get();
+    const excluded = JSON.stringify([...excludedOwnerIds]);
+    const row = skip ? statement.get(...(endTimeColumns ? [excluded, excluded] : [excluded])) : statement.get();
     return row && isString(row.next_run_at) ? row.next_run_at : null;
+  }
+
+  dueEnds(now = new Date(), excludedOwnerIds: ReadonlySet<string> = new Set()): DueRoutineEnd[] {
+    if (!this.tables.endTimeColumns) return [];
+    const { routineTable, ownerColumn } = this.tables;
+    return databaseRows(
+      this.database.connection
+        .prepare(
+          `SELECT routine_id, ${ownerColumn}, active FROM ${routineTable}
+           WHERE ends_at IS NOT NULL AND ended_at IS NULL AND ends_at <= ? AND ${this.#hasTrigger}
+           ORDER BY ends_at, routine_id`,
+        )
+        .all(now.toISOString()),
+    )
+      .map((row) => ({
+        ownerId: requiredStringColumn(row, ownerColumn),
+        routineId: requiredStringColumn(row, "routine_id"),
+        active: row.active === 1,
+      }))
+      .filter((end) => !excludedOwnerIds.has(end.ownerId));
+  }
+
+  endRoutine(
+    ownerId: string,
+    routineId: string,
+    reason: RoutineEndReason,
+    now = new Date(),
+  ): OwnedRoutineRecord | null {
+    if (!this.tables.endTimeColumns) return null;
+    const { commandPrefix, eventPrefix, routineAggregate, routineTable, ownerColumn } = this.tables;
+    const current = databaseRow(
+      this.database.connection
+        .prepare(
+          `SELECT last_event_sequence FROM ${routineTable}
+           WHERE routine_id = ? AND ${ownerColumn} = ? AND ended_at IS NULL`,
+        )
+        .get(routineId, ownerId),
+    );
+    if (!current) return null;
+    const endedAt = now.toISOString();
+    return this.database.dispatch(
+      `${commandPrefix}:end:${routineId}:${requiredNumberColumn(current, "last_event_sequence")}`,
+      [
+        {
+          aggregateType: routineAggregate,
+          aggregateId: routineId,
+          eventType: `${eventPrefix}.ended`,
+          payload: { ownerId, reason, endedAt },
+        },
+      ],
+      (db, sequences) => {
+        const ended = db
+          .prepare(
+            `UPDATE ${routineTable}
+             SET active = 0, ended_at = ?, end_reason = ?, updated_at = ?, last_event_sequence = ?
+             WHERE routine_id = ? AND ${ownerColumn} = ? AND ended_at IS NULL`,
+          )
+          .run(endedAt, reason, endedAt, sequences[0] ?? 0, routineId, ownerId);
+        return Number(ended.changes) > 0 ? this.getRecord(ownerId, routineId) : null;
+      },
+    );
   }
 
   advanceTrigger(routineId: string, triggerId: string, nextRunAt: string): void {
@@ -1267,6 +1370,7 @@ export class RoutineStore {
       missedPolicy,
       ...this.#runIn(row),
       ...this.#checkScript(row),
+      ...this.#endTime(row, active),
       ...(active ? {} : pausedByRunColumn(row)),
       createdAt: requiredStringColumn(row, "created_at"),
       updatedAt: requiredStringColumn(row, "updated_at"),
@@ -1304,6 +1408,54 @@ export class RoutineStore {
       checkScript,
       routineId,
     );
+  }
+
+  #endTimeSelect(prefix: string): string {
+    return this.tables.endTimeColumns ? `${prefix}ends_at, ${prefix}ended_at, ${prefix}end_reason, ` : "";
+  }
+
+  #endTime(row: DynamicRecord, active: boolean): { endsAt?: string; ended?: RoutineEnded } {
+    if (!this.tables.endTimeColumns) return {};
+    const endsAt = optionalStringColumn(row, "ends_at");
+    const endedAt = optionalStringColumn(row, "ended_at");
+    const reason = row.end_reason;
+    return {
+      ...(endsAt ? { endsAt } : {}),
+      ...(!active && endedAt && isOneOf(ROUTINE_END_REASONS, reason) ? { ended: { at: endedAt, reason } } : {}),
+    };
+  }
+
+  #endTimeInput(endsAt: string | null | undefined, now: Date): string | null | undefined {
+    if (endsAt === undefined || endsAt === null) return endsAt;
+    if (!this.tables.endTimeColumns || !isRoutineEndTime(endsAt)) {
+      throw new RoutineInputError(sourceText("error.backend.routineEndTimeInvalid"));
+    }
+    const at = new Date(endsAt);
+    this.#assertEndAhead(at.toISOString(), now);
+    return at.toISOString();
+  }
+
+  #assertEndAhead(endsAt: string | null | undefined, now: Date): void {
+    if (endsAt && Date.parse(endsAt) <= now.getTime()) {
+      throw new RoutineInputError(sourceText("error.backend.routineEndTimePassed"));
+    }
+  }
+
+  #writeEndTime(
+    db: OpenBotDatabase["connection"],
+    routineId: string,
+    endsAt: string | null | undefined,
+    reopen: boolean,
+  ): void {
+    if (!this.tables.endTimeColumns) return;
+    if (endsAt !== undefined) {
+      db.prepare(`UPDATE ${this.tables.routineTable} SET ends_at = ? WHERE routine_id = ?`).run(endsAt, routineId);
+    }
+    if (reopen) {
+      db.prepare(`UPDATE ${this.tables.routineTable} SET ended_at = NULL, end_reason = NULL WHERE routine_id = ?`).run(
+        routineId,
+      );
+    }
   }
 
   #scheduleTrigger(routineId: string): OwnedRoutine["trigger"] {
@@ -1558,4 +1710,17 @@ function pausedByRunColumn(row: DynamicRecord): { pausedByRun?: RoutinePausedByR
   } catch {
     return {};
   }
+}
+
+function endTimeForSchedule(
+  schedule: RoutineSchedule | null,
+  endsAt: string | null | undefined,
+  currentEndsAt: string | undefined,
+): string | null | undefined {
+  if (schedule?.kind !== "once") return endsAt;
+  return currentEndsAt ? null : undefined;
+}
+
+function routineOpenAt(routine: Pick<RoutineFields, "active" | "endsAt">, at: string): boolean {
+  return routine.active && (routine.endsAt === undefined || Date.parse(routine.endsAt) > Date.parse(at));
 }

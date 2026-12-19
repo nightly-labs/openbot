@@ -91,6 +91,9 @@ function withLaterRoutineColumns(before: Contents): Contents {
       ...row,
       run_in: "chat",
       check_script: null,
+      ends_at: null,
+      ended_at: null,
+      end_reason: null,
     })),
   };
 }

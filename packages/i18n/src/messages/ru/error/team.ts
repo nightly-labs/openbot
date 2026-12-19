@@ -70,6 +70,7 @@ export const messages = {
   "error.team.channelPictureUnsupported": "Это подключение не поддерживает изображения каналов.",
   "error.team.channelDeleteUnsupported": "Удаление каналов через это подключение недоступно.",
   "error.team.routineCheckScriptsUnsupported": "Это подключение не поддерживает скрипты проверки регулярных задач.",
+  "error.team.routineEndTimesUnsupported": "Это подключение не поддерживает время окончания регулярных задач.",
   "error.team.historyDeleteUnsupported": "Это подключение не поддерживает удаление истории.",
   "error.team.channelTaskCancelUnsupported": "Это подключение не поддерживает отмену задач каналов.",
   "error.team.membersCannotDeleteChannels": "Удалять каналы участникам нельзя.",

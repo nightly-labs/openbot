@@ -104,7 +104,17 @@ function contents(db: DatabaseSync): Contents {
 function withLaterRoutineColumns(tables: Contents): Contents {
   const routines = tables.projection_agent_routines;
   return routines
-    ? { ...tables, projection_agent_routines: routines.map((row) => ({ ...row, run_in: "chat", check_script: null })) }
+    ? {
+        ...tables,
+        projection_agent_routines: routines.map((row) => ({
+          ...row,
+          run_in: "chat",
+          check_script: null,
+          ends_at: null,
+          ended_at: null,
+          end_reason: null,
+        })),
+      }
     : tables;
 }
 

@@ -184,6 +184,8 @@ export const messages = {
   "error.backend.routineGone": "Diese Routine existiert nicht mehr.",
   "error.backend.routineCheckScriptInvalid":
     "Das Prüfskript muss der Name einer Datei im Skriptordner des Agenten sein.",
+  "error.backend.routineEndTimeInvalid": "Die Endzeit muss ein gültiges Datum mit Uhrzeit sein.",
+  "error.backend.routineEndTimePassed": "Die Endzeit muss in der Zukunft liegen.",
   "error.backend.routineRunGone": "Dieser Routinelauf existiert nicht mehr.",
   "error.backend.routineProviderFailures":
     "Bei den letzten drei geplanten Ausführungen von „{name}“ sind Anfragen an den Anbieter fehlgeschlagen. Der Zeitplan ist weiterhin aktiv. Prüfe den Verlauf und das Modell des Agenten.",

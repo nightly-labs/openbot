@@ -164,6 +164,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.routineGone": "This routine no longer exists.",
   "error.backend.routineCheckScriptInvalid":
     "The check script must be the name of a file in the agent's scripts folder.",
+  "error.backend.routineEndTimeInvalid": "The end time must be a valid date and time.",
+  "error.backend.routineEndTimePassed": "The end time must be in the future.",
   "error.backend.routineRunGone": "This routine run no longer exists.",
   "error.backend.routineProviderFailures":
     "Provider requests failed in the last three scheduled runs of “{name}”. The schedule is still active. Check the run history and the agent’s model.",

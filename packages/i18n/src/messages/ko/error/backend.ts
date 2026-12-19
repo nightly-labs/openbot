@@ -165,6 +165,8 @@ export const messages = {
   "error.backend.memoryGone": "이 메모리는 더 이상 없어요.",
   "error.backend.routineGone": "이 루틴은 더 이상 없어요.",
   "error.backend.routineCheckScriptInvalid": "확인 스크립트는 에이전트의 scripts 폴더에 있는 파일 이름이어야 해요.",
+  "error.backend.routineEndTimeInvalid": "종료 시간은 올바른 날짜와 시간이어야 합니다.",
+  "error.backend.routineEndTimePassed": "종료 시간은 미래여야 합니다.",
   "error.backend.routineRunGone": "이 루틴 실행은 더 이상 없어요.",
   "error.backend.routineProviderFailures":
     "‘{name}’의 최근 세 번의 예약 실행에서 제공업체 요청이 실패했습니다. 일정은 계속 활성 상태입니다. 실행 기록과 에이전트의 모델을 확인하세요.",

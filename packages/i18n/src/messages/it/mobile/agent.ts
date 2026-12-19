@@ -323,6 +323,17 @@ export const messages = {
     "Prima di ogni esecuzione pianificata, OpenBot esegue questo script dalla cartella degli script dell'agente. Se lo script non trova nulla di nuovo, l'esecuzione termina senza il modello.",
   "mobile.agent.record.checkScript.remove": "Rimuovi script",
   "mobile.agent.record.checkScript.removeFailed": "Lo script di controllo non è stato rimosso. Riprova.",
+  "mobile.agent.record.endTime": "Ora di fine",
+  "mobile.agent.record.endTime.help":
+    "A quest'ora OpenBot ferma la routine e pubblica un aggiornamento nella chat. L'agente può terminarla prima quando il compito è finito.",
+  "mobile.agent.record.endTime.set": "Imposta ora di fine",
+  "mobile.agent.record.endTime.remove": "Rimuovi ora di fine",
+  "mobile.agent.record.endTime.passed": "L’ora di fine deve essere nel futuro.",
+  "mobile.agent.record.endTime.resumeHint":
+    "Per riprendere questa routine, imposta un'ora di fine successiva o rimuovila.",
+  "mobile.agent.record.endsAt": "Termina {time}",
+  "mobile.agent.record.endedDone": "Completata · {time}",
+  "mobile.agent.record.endedCutoff": "Fermata all'ora di fine · {time}",
   "mobile.agent.record.resultDestination": "Invia le risposte a",
   "mobile.agent.record.resultDestination.none": "Solo questa chat",
   "mobile.agent.record.resultDestination.unavailable": "{place} (disattivato)",

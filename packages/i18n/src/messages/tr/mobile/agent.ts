@@ -314,6 +314,17 @@ export const messages = {
     "OpenBot, planlanan her çalıştırmadan önce bu betiği ajanın betik klasöründen çalıştırır. Betik yeni bir şey bulmazsa çalıştırma model olmadan biter.",
   "mobile.agent.record.checkScript.remove": "Betiği kaldır",
   "mobile.agent.record.checkScript.removeFailed": "Kontrol betiği kaldırılmadı. Tekrar deneyin.",
+  "mobile.agent.record.endTime": "Bitiş zamanı",
+  "mobile.agent.record.endTime.help":
+    "Bu zamanda OpenBot rutini durdurur ve sohbete bir güncelleme gönderir. Görev bittiğinde ajan rutini daha erken bitirebilir.",
+  "mobile.agent.record.endTime.set": "Bitiş zamanı ayarla",
+  "mobile.agent.record.endTime.remove": "Bitiş zamanını kaldır",
+  "mobile.agent.record.endTime.passed": "Bitiş zamanı gelecekte olmalıdır.",
+  "mobile.agent.record.endTime.resumeHint":
+    "Bu rutini sürdürmek için daha sonraki bir bitiş zamanı ayarlayın veya kaldırın.",
+  "mobile.agent.record.endsAt": "Bitiş: {time}",
+  "mobile.agent.record.endedDone": "Bitti · {time}",
+  "mobile.agent.record.endedCutoff": "Bitiş zamanında durdu · {time}",
   "mobile.agent.record.resultDestination": "Yanıtları şuraya gönder",
   "mobile.agent.record.resultDestination.none": "Yalnızca bu sohbet",
   "mobile.agent.record.resultDestination.unavailable": "{place} (kapalı)",

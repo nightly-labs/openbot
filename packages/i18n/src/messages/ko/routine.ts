@@ -392,5 +392,16 @@ export const messages = {
   "routine.webhook.domainHint":
     "이 도메인의 프록시는 각 요청을 변경하지 않고 hooks.openbot.run으로 보내야 합니다. 이 서버의 모든 웹훅 엔드포인트가 이 도메인을 사용합니다. 기본 도메인을 사용하려면 비워 두세요.",
   "routine.webhook.domainChecking": "도메인을 확인하는 중…",
+  "routine.end.cutoffNotice": '루틴 "{name}"이(가) 종료 시간에 도달해 멈췄어요. 더 이상 확인하지 않아요.',
+  "routine.settings.endTime.label": "종료 시간",
+  "routine.settings.endTime.help":
+    "이 시간에 OpenBot이 루틴을 멈추고 채팅에 업데이트를 한 번 올려요. 작업이 끝나면 에이전트가 더 일찍 끝낼 수 있어요.",
+  "routine.settings.endTime.add": "종료 시간 추가",
+  "routine.settings.endTime.remove": "종료 시간 제거",
+  "routine.settings.endsAt": "종료: {time}",
+  "routine.settings.endedDone": "완료 · {time}",
+  "routine.settings.endedCutoff": "종료 시간에 멈춤 · {time}",
+  "routine.settings.endTime.resumeHint":
+    "이 루틴을 다시 시작하려면 더 늦은 종료 시간을 정하거나 종료 시간을 제거하세요.",
   "routine.webhook.domainFailed": "도메인을 저장하지 못했습니다.",
 } as const satisfies PartialTranslation<typeof source>;

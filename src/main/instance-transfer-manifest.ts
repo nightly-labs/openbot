@@ -8,6 +8,7 @@ import {
   isMcpServerConfig,
   isReasoningEffort,
   isRoutineCheckScriptName,
+  isRoutineEndTime,
   isRoutineSchedule,
   ROUTINE_LIMIT_POLICIES,
   ROUTINE_MISSED_POLICIES,
@@ -49,6 +50,7 @@ const Routine = Schema.Struct({
   missedPolicy: Schema.optionalKey(Schema.Literals(ROUTINE_MISSED_POLICIES)),
   runIn: Schema.optionalKey(Schema.Literals(ROUTINE_RUN_PLACES)),
   checkScript: Schema.optionalKey(guarded(isRoutineCheckScriptName)),
+  endsAt: Schema.optionalKey(guarded(isRoutineEndTime)),
   runs: Schema.optionalKey(Schema.Array(Schema.Unknown).check(Schema.isMaxLength(INPUT_LIMITS.routineRunsPage))),
 });
 

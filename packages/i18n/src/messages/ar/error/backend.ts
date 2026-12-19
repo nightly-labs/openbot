@@ -158,6 +158,8 @@ export const messages = {
   "error.backend.memoryGone": "هذه الذكرى لم تعد موجودة.",
   "error.backend.routineGone": "هذه المهمة الدورية لم تعد موجودة.",
   "error.backend.routineCheckScriptInvalid": "يجب أن يكون نص الفحص اسم ملف في مجلد السكربتات الخاص بالوكيل.",
+  "error.backend.routineEndTimeInvalid": "يجب أن يكون وقت الانتهاء تاريخًا ووقتًا صالحين.",
+  "error.backend.routineEndTimePassed": "يجب أن يكون وقت الانتهاء في المستقبل.",
   "error.backend.routineRunGone": "تشغيل المهمة الدورية هذا لم يعد موجودًا.",
   "error.backend.routineProviderFailures":
     "فشلت طلبات المزوّد في آخر ثلاث عمليات تشغيل مجدولة للروتين «{name}». لا يزال الجدول نشطًا. تحقق من سجل التشغيل ونموذج الوكيل.",

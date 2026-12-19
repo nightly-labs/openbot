@@ -61,6 +61,7 @@ export class AgentRoutineStore extends RoutineStore {
   duplicate(sourceAgentId: string, targetAgentId: string, now = new Date()): Map<string, Routine> {
     const duplicated = new Map<string, Routine>();
     for (const routine of this.list(sourceAgentId)) {
+      const endOpen = routine.endsAt !== undefined && !routine.ended && Date.parse(routine.endsAt) > now.getTime();
       duplicated.set(
         routine.id,
         this.create(
@@ -68,13 +69,14 @@ export class AgentRoutineStore extends RoutineStore {
             agentId: targetAgentId,
             name: routine.name,
             instruction: routine.instruction,
-            active: routine.active,
+            active: routine.active && (routine.endsAt === undefined || endOpen),
             timezone: routine.timezone,
             schedule: routine.trigger.schedule,
             ...(routine.limitPolicy ? { limitPolicy: routine.limitPolicy } : {}),
             ...(routine.missedPolicy ? { missedPolicy: routine.missedPolicy } : {}),
             ...(routine.runIn ? { runIn: routine.runIn } : {}),
             ...(routine.checkScript ? { checkScript: routine.checkScript } : {}),
+            ...(routine.endsAt && endOpen ? { endsAt: routine.endsAt } : {}),
           },
           now,
         ),

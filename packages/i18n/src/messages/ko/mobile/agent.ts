@@ -300,6 +300,17 @@ export const messages = {
     "예약된 실행 전마다 OpenBot이 에이전트의 scripts 폴더에서 이 스크립트를 실행해요. 스크립트가 새로운 것을 찾지 못하면 모델 없이 실행이 끝나요.",
   "mobile.agent.record.checkScript.remove": "스크립트 제거",
   "mobile.agent.record.checkScript.removeFailed": "확인 스크립트를 제거하지 못했어요. 다시 시도해 주세요.",
+  "mobile.agent.record.endTime": "종료 시간",
+  "mobile.agent.record.endTime.help":
+    "이 시간에 OpenBot이 루틴을 멈추고 채팅에 업데이트를 한 번 올려요. 작업이 끝나면 에이전트가 더 일찍 끝낼 수 있어요.",
+  "mobile.agent.record.endTime.set": "종료 시간 설정",
+  "mobile.agent.record.endTime.remove": "종료 시간 제거",
+  "mobile.agent.record.endTime.passed": "종료 시간은 미래여야 합니다.",
+  "mobile.agent.record.endTime.resumeHint":
+    "이 루틴을 다시 시작하려면 더 늦은 종료 시간을 정하거나 종료 시간을 제거하세요.",
+  "mobile.agent.record.endsAt": "종료: {time}",
+  "mobile.agent.record.endedDone": "완료 · {time}",
+  "mobile.agent.record.endedCutoff": "종료 시간에 멈춤 · {time}",
   "mobile.agent.record.resultDestination": "답변 보낼 곳",
   "mobile.agent.record.resultDestination.none": "이 채팅만",
   "mobile.agent.record.resultDestination.unavailable": "{place} (꺼짐)",

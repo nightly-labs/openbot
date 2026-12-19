@@ -65,6 +65,7 @@ export const messages = {
   "error.team.channelPictureUnsupported": "当前连接不支持频道图片。",
   "error.team.channelDeleteUnsupported": "此连接不支持删除频道。",
   "error.team.routineCheckScriptsUnsupported": "此连接不支持自动化任务的检查脚本。",
+  "error.team.routineEndTimesUnsupported": "此连接不支持自动化任务的结束时间。",
   "error.team.historyDeleteUnsupported": "当前连接不支持删除历史记录。",
   "error.team.channelTaskCancelUnsupported": "当前连接不支持取消频道任务。",
   "error.team.membersCannotDeleteChannels": "成员没有删除频道的权限。",

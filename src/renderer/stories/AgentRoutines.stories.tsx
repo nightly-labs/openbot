@@ -328,6 +328,25 @@ export const CheckScript: Story = {
   ),
 };
 
+export const EndTimes: Story = {
+  render: () => (
+    <RoutinesStory
+      localHost
+      routines={[
+        { ...morningBrief, endsAt: "2026-08-29T15:00:00.000Z" },
+        { ...weeklyPlanning, ended: { at: "2026-08-27T09:30:00.000Z", reason: "done" } },
+        {
+          ...weeklyPlanning,
+          id: "routine-release-watch",
+          name: "Release watch",
+          endsAt: "2026-08-26T18:00:00.000Z",
+          ended: { at: "2026-08-26T18:00:00.000Z", reason: "cutoff" },
+        },
+      ]}
+    />
+  ),
+};
+
 export const WebhookRoutine: Story = {
   render: () => <WebhookRoutineStory />,
 };

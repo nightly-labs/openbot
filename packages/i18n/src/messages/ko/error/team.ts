@@ -67,6 +67,7 @@ export const messages = {
   "error.team.channelPictureUnsupported": "이 연결에서는 채널 사진을 지원하지 않아요.",
   "error.team.channelDeleteUnsupported": "이 연결에서는 채널 삭제를 지원하지 않아요.",
   "error.team.routineCheckScriptsUnsupported": "이 연결은 루틴 확인 스크립트를 지원하지 않아요.",
+  "error.team.routineEndTimesUnsupported": "이 연결은 루틴 종료 시간을 지원하지 않아요.",
   "error.team.historyDeleteUnsupported": "이 연결에서는 기록 삭제를 지원하지 않아요.",
   "error.team.channelTaskCancelUnsupported": "이 연결에서는 채널 작업 취소를 지원하지 않아요.",
   "error.team.membersCannotDeleteChannels": "멤버는 채널을 삭제할 수 없어요.",

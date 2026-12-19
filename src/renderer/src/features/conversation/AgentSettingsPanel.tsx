@@ -125,6 +125,7 @@ interface AgentSettingsPanelProps
   routineCards?: boolean | undefined;
   routinesOnce?: boolean | undefined;
   routineCheckScripts?: boolean | undefined;
+  routineEndTimes?: boolean | undefined;
   routineRunCommand?: ((input: TestRoutineInput) => Promise<string>) | undefined;
   routineResultsServerId?: string | RoutineResultsCalls | undefined;
   memoriesApi?: AgentMemoriesApi | undefined;
@@ -288,6 +289,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
       resultsServerId: props.routineResultsServerId,
       onceSchedule: props.routinesOnce,
       checkScripts: props.routineCheckScripts,
+      endTimes: props.routineEndTimes,
       routineCards: props.routineCards,
     }),
   );

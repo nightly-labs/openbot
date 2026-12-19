@@ -1818,19 +1818,21 @@ export class InstanceTransferService {
 
           const routinesOff = hiddenAgentWasStopped(source.preferences);
           for (const routine of transferRoutines(source)) {
+            const endOpen = routine.endsAt !== undefined && Date.parse(routine.endsAt) > this.#now().getTime();
             const created = yield* archiveSync(() =>
               this.options.agents.createRoutine(
                 {
                   agentId: agent.id,
                   name: routine.name,
                   instruction: routine.instruction,
-                  active: routine.active && !routinesOff,
+                  active: routine.active && !routinesOff && (routine.endsAt === undefined || endOpen),
                   timezone: validTimezone(routine.timezone) ? routine.timezone : fallbackTimezone,
                   schedule: routine.schedule,
                   ...(routine.limitPolicy ? { limitPolicy: routine.limitPolicy } : {}),
                   ...(routine.missedPolicy ? { missedPolicy: routine.missedPolicy } : {}),
                   ...(routine.runIn ? { runIn: routine.runIn } : {}),
                   ...(routine.checkScript ? { checkScript: routine.checkScript } : {}),
+                  ...(routine.endsAt && endOpen ? { endsAt: routine.endsAt } : {}),
                 },
                 { recordConversationEvent: false },
               ),
@@ -2135,6 +2137,7 @@ function transferRoutine(routine: Routine | ChannelRoutine): TransferAgent["rout
     ...(routine.missedPolicy ? { missedPolicy: routine.missedPolicy } : {}),
     ...("runIn" in routine && routine.runIn ? { runIn: routine.runIn } : {}),
     ...("checkScript" in routine && routine.checkScript ? { checkScript: routine.checkScript } : {}),
+    ...("endsAt" in routine && routine.endsAt ? { endsAt: routine.endsAt } : {}),
   };
 }
 

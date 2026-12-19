@@ -304,6 +304,17 @@ export const messages = {
     "予定された各実行の前に、OpenBot はエージェントの scripts フォルダーからこのスクリプトを実行します。新しいものが見つからない場合、実行はモデルを使わずに終了します。",
   "mobile.agent.record.checkScript.remove": "スクリプトを削除",
   "mobile.agent.record.checkScript.removeFailed": "チェックスクリプトを削除できませんでした。もう一度お試しください。",
+  "mobile.agent.record.endTime": "終了時刻",
+  "mobile.agent.record.endTime.help":
+    "この時刻に OpenBot はルーティンを停止し、チャットに更新を 1 件投稿します。タスクが終わったら、エージェントはそれより早く終了できます。",
+  "mobile.agent.record.endTime.set": "終了時刻を設定",
+  "mobile.agent.record.endTime.remove": "終了時刻を削除",
+  "mobile.agent.record.endTime.passed": "終了時刻は未来の時刻にしてください。",
+  "mobile.agent.record.endTime.resumeHint":
+    "このルーティンを再開するには、より遅い終了時刻を設定するか、終了時刻を削除してください。",
+  "mobile.agent.record.endsAt": "終了: {time}",
+  "mobile.agent.record.endedDone": "完了 · {time}",
+  "mobile.agent.record.endedCutoff": "終了時刻に停止 · {time}",
   "mobile.agent.record.resultDestination": "回答の送信先",
   "mobile.agent.record.resultDestination.none": "このチャットのみ",
   "mobile.agent.record.resultDestination.unavailable": "{place}（オフ）",

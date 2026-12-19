@@ -305,6 +305,17 @@ export const messages = {
     "Voor elke geplande run voert OpenBot dit script uit de scriptmap van de agent uit. Als het script niets nieuws vindt, eindigt de run zonder het model.",
   "mobile.agent.record.checkScript.remove": "Script verwijderen",
   "mobile.agent.record.checkScript.removeFailed": "Het controlescript is niet verwijderd. Probeer het opnieuw.",
+  "mobile.agent.record.endTime": "Eindtijd",
+  "mobile.agent.record.endTime.help":
+    "Op dit tijdstip stopt OpenBot de routine en plaatst één update in de chat. De agent kan haar eerder beëindigen als de taak klaar is.",
+  "mobile.agent.record.endTime.set": "Eindtijd instellen",
+  "mobile.agent.record.endTime.remove": "Eindtijd verwijderen",
+  "mobile.agent.record.endTime.passed": "De eindtijd moet in de toekomst liggen.",
+  "mobile.agent.record.endTime.resumeHint":
+    "Stel een latere eindtijd in of verwijder die om deze routine te hervatten.",
+  "mobile.agent.record.endsAt": "Eindigt {time}",
+  "mobile.agent.record.endedDone": "Afgerond · {time}",
+  "mobile.agent.record.endedCutoff": "Gestopt op de eindtijd · {time}",
   "mobile.agent.record.resultDestination": "Antwoorden sturen naar",
   "mobile.agent.record.resultDestination.none": "Alleen deze chat",
   "mobile.agent.record.resultDestination.unavailable": "{place} (uit)",

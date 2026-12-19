@@ -2512,8 +2512,11 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         if (kept(serverId)) void refreshConversationReads(serverId).catch(() => undefined);
       },
       routines: (serverId, agentId, routines) => {
-        if (kept(serverId))
-          queryClient.setQueryData(queryKeys.agentRecord(queryScope, serverId, agentId, "routines"), [...routines]);
+        if (!kept(serverId)) return;
+        queryClient.setQueryData(queryKeys.agentRecord(queryScope, serverId, agentId, "routines"), [...routines]);
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.agentRoutineEndTimes(queryScope, serverId, agentId),
+        });
       },
       workflows: (serverId, list) => {
         if (!kept(serverId)) {

@@ -45,6 +45,7 @@ import {
   isMessageReaction,
   isProviderAccountId,
   isReasoningEffort,
+  isRoutineEndTime,
   isRoutineSchedule,
   isSpeechVoice,
   type ListArchivedAgentTasksInput,
@@ -322,6 +323,14 @@ export function parseAgentMemoryArchive(value: unknown): AgentMemoryArchiveInput
 }
 
 export function parseCreateRoutine(value: unknown): CreateRoutineInput {
+  return routineCreation(value, false);
+}
+
+export function parseLocalCreateRoutine(value: unknown): CreateRoutineInput {
+  return routineCreation(value, true);
+}
+
+function routineCreation(value: unknown, endTime: boolean): CreateRoutineInput {
   if (!isObject(value)) throw new Error("Invalid routine creation request.");
   if (!isBoolean(value.active)) throw new Error("active must be a boolean.");
   return {
@@ -334,10 +343,19 @@ export function parseCreateRoutine(value: unknown): CreateRoutineInput {
     ...optionalLimitPolicy(value.limitPolicy),
     ...optionalMissedPolicy(value.missedPolicy),
     ...optionalRunPlace(value.runIn),
+    ...(endTime ? optionalEndTime(value.endsAt) : {}),
   };
 }
 
 export function parseUpdateRoutine(value: unknown): UpdateRoutineInput {
+  return routineUpdate(value, false);
+}
+
+export function parseLocalUpdateRoutine(value: unknown): UpdateRoutineInput {
+  return routineUpdate(value, true);
+}
+
+function routineUpdate(value: unknown, endTime: boolean): UpdateRoutineInput {
   if (!isObject(value)) throw new Error("Invalid routine update request.");
   const parsed: UpdateRoutineInput = {
     agentId: requireString(value.agentId, "agentId", INPUT_LIMITS.identifier),
@@ -362,8 +380,16 @@ export function parseUpdateRoutine(value: unknown): UpdateRoutineInput {
     if (value.checkScript !== null) throw new Error("checkScript can only be removed.");
     parsed.checkScript = null;
   }
+  if (endTime && value.endsAt === null) parsed.endsAt = null;
+  else if (endTime) Object.assign(parsed, optionalEndTime(value.endsAt));
   if (Object.keys(parsed).length === 2) throw new Error("A routine update is required.");
   return parsed;
+}
+
+function optionalEndTime(value: unknown): { endsAt?: string } {
+  if (value === undefined) return {};
+  if (!isRoutineEndTime(value)) throw new Error(sourceText("error.backend.routineEndTimeInvalid"));
+  return { endsAt: value };
 }
 
 function optionalLimitPolicy(value: unknown): { limitPolicy?: RoutineLimitPolicy } {

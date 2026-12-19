@@ -50,6 +50,7 @@ export function scheduleRoutinePorts(
       runPlace: remote && serverSupportsCapability(server, "routine-run-place-v1"),
       onceSchedule: remote && serverSupportsCapability(server, "routines-once-v1"),
       checkScripts: remote && serverSupportsCapability(server, "routine-check-scripts-v1"),
+      endTimes: remote && serverSupportsCapability(server, "routine-end-times-v1"),
       routineCards: remote && serverSupportsCapability(server, "routine-cards-v1"),
     });
     return eventApi ? eventRoutinesPort({ kind: "agent", id: agentId }, eventApi, legacy) : legacy;

@@ -75,6 +75,9 @@ function withNoCheckScript(before: Contents): Contents {
     projection_agent_routines: (before.projection_agent_routines ?? []).map((row) => ({
       ...row,
       check_script: null,
+      ends_at: null,
+      ended_at: null,
+      end_reason: null,
     })),
   };
 }

@@ -63,7 +63,17 @@ function contents(db: DatabaseSync) {
 function withLaterRoutineColumns(rows: ReturnType<typeof contents>): ReturnType<typeof contents> {
   const routines = rows.projection_agent_routines;
   return routines
-    ? { ...rows, projection_agent_routines: routines.map((row) => ({ ...row, run_in: "chat", check_script: null })) }
+    ? {
+        ...rows,
+        projection_agent_routines: routines.map((row) => ({
+          ...row,
+          run_in: "chat",
+          check_script: null,
+          ends_at: null,
+          ended_at: null,
+          end_reason: null,
+        })),
+      }
     : rows;
 }
 

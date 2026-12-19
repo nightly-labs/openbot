@@ -141,6 +141,8 @@ export const messages = {
   "error.backend.memoryGone": "这条记忆已不存在。",
   "error.backend.routineGone": "这个自动化任务已不存在。",
   "error.backend.routineCheckScriptInvalid": "检查脚本必须是智能体 scripts 文件夹中的文件名。",
+  "error.backend.routineEndTimeInvalid": "结束时间必须是有效的日期和时间。",
+  "error.backend.routineEndTimePassed": "结束时间必须在将来。",
   "error.backend.routineRunGone": "该自动化任务的此次运行已不存在。",
   "error.backend.routineProviderFailures":
     "“{name}”最近三次定时运行时，向提供商发送的请求均失败。计划仍处于启用状态。请检查运行历史记录和智能体的模型。",

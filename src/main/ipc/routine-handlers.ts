@@ -1,5 +1,6 @@
 import {
   CHANNEL_CHATS_CAPABILITY,
+  type CreateRoutineInput,
   canAdministerServer,
   decodeChannelRoutineRuns,
   decodeChannelRoutines,
@@ -28,6 +29,13 @@ import {
   ROUTINE_CHECK_SCRIPTS_CAPABILITY,
   ROUTINE_CHECK_SCRIPTS_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
+import {
+  decodeRoutineEndTime,
+  decodeRoutineEndTimes,
+  ROUTINE_END_TIMES_CAPABILITY,
+  ROUTINE_END_TIMES_ROUTES,
+  type RoutineEndTimeEntry,
+} from "@openbot/contracts/team-protocol/routine-end-times-v1";
 import {
   decodeRoutinePauseReasons,
   ROUTINE_PAUSE_REASONS_CAPABILITY,
@@ -63,6 +71,8 @@ import {
 } from "@openbot/team-client/routines-once";
 import {
   withRoutineCheckScripts,
+  withRoutineEndTime,
+  withRoutineEndTimes,
   withRoutinePauseReasons,
   withRoutineRunPlaces,
 } from "@openbot/team-client/team-api-requests";
@@ -83,13 +93,13 @@ import type { RemoteServerManager } from "../remote-server-manager";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import {
   parseAgentId,
-  parseCreateRoutine,
   parseDeleteRoutine,
   parseListRoutineRuns,
+  parseLocalCreateRoutine,
+  parseLocalUpdateRoutine,
   parseRoutineCalendar,
   parseStopRoutineRun,
   parseTestRoutine,
-  parseUpdateRoutine,
 } from "./agent-inputs";
 import type { IpcGroupHandlers } from "./define-ipc-group";
 import { scopedHandler } from "./scoped-handler";
@@ -113,26 +123,32 @@ export function routineIpcHandlers({
         local: (agentId) => service.listRoutines(agentId),
         remote: (agentId, serverId) => remoteRoutines(remoteServers, serverId, agentId),
       }),
-      createRoutine: scopedHandler(parseCreateRoutine, {
+      createRoutine: scopedHandler(parseLocalCreateRoutine, {
         local: (parsed) => service.createRoutine(parsed),
-        remote: (input, serverId) => {
-          if (isOnceSchedule(input.schedule)) {
-            const once = remoteServers.supportsCapability(serverId, ROUTINES_ONCE_CAPABILITY);
-            requireReleasedScheduleOn(input.schedule, once);
-            return createOnceAgentRoutine(remoteOnceSend(remoteServers, serverId), input);
+        remote: async ({ endsAt, ...input }, serverId) => {
+          requireRemoteEndTimes(remoteServers, serverId, endsAt);
+          const created = await createReleasedRemoteRoutine(remoteServers, serverId, input);
+          if (endsAt === undefined) return created;
+          try {
+            return withRoutineEndTime(
+              created,
+              await setRemoteEndTime(remoteServers, serverId, {
+                agentId: created.agentId,
+                routineId: created.id,
+                endsAt,
+              }),
+            );
+          } catch (error) {
+            await runCauseEffect(
+              remoteServers.request(serverId, TEAM_API_ROUTES.agent.routine(created.agentId, created.id), decodeVoid, {
+                method: "DELETE",
+              }),
+            ).catch(() => undefined);
+            throw error;
           }
-          const { runIn, ...parsed } = input;
-          return runCauseEffect(
-            remoteServers
-              .request(serverId, TEAM_API_ROUTES.agent.routines(parsed.agentId), decodeRoutine, {
-                method: "POST",
-                body: parsed,
-              })
-              .pipe(Effect.flatMap((routine) => withRemoteRunPlace(remoteServers, serverId, routine, runIn, true))),
-          );
         },
       }),
-      updateRoutine: scopedHandler(parseUpdateRoutine, {
+      updateRoutine: scopedHandler(parseLocalUpdateRoutine, {
         local: (parsed) => service.updateRoutine(parsed),
         remote: (input, serverId) => updateRemoteRoutine(remoteServers, serverId, input),
       }),
@@ -232,7 +248,7 @@ export function routineIpcHandlers({
 }
 
 async function remoteRoutines(remoteServers: RemoteServerManager, serverId: string, agentId: string) {
-  const [routines, checkScripts] = await Promise.all([
+  const [routines, endTimes, checkScripts] = await Promise.all([
     withOnceRoutines(
       remoteServers,
       serverId,
@@ -269,6 +285,16 @@ async function remoteRoutines(remoteServers: RemoteServerManager, serverId: stri
       }),
       (send) => listOnceAgentRoutines(send, agentId),
     ),
+    remoteServers.supportsCapability(serverId, ROUTINE_END_TIMES_CAPABILITY)
+      ? runCauseEffect(
+          remoteServers
+            .request(serverId, ROUTINE_END_TIMES_ROUTES.list, decodeRoutineEndTimes, {
+              method: "POST",
+              body: { agentId },
+            })
+            .pipe(Effect.catch(() => Effect.succeed([]))),
+        )
+      : Promise.resolve([]),
     remoteServers.supportsCapability(serverId, ROUTINE_CHECK_SCRIPTS_CAPABILITY) &&
     canAdministerServer(remoteServers.list().find((server) => server.id === serverId)?.role)
       ? runCauseEffect(
@@ -281,7 +307,47 @@ async function remoteRoutines(remoteServers: RemoteServerManager, serverId: stri
         )
       : Promise.resolve([]),
   ]);
-  return withRoutineCheckScripts(routines, checkScripts);
+  return withRoutineCheckScripts(withRoutineEndTimes(routines, endTimes), checkScripts);
+}
+
+function createReleasedRemoteRoutine(
+  remoteServers: RemoteServerManager,
+  serverId: string,
+  input: Omit<CreateRoutineInput, "endsAt">,
+): Promise<Routine> {
+  if (isOnceSchedule(input.schedule)) {
+    const once = remoteServers.supportsCapability(serverId, ROUTINES_ONCE_CAPABILITY);
+    requireReleasedScheduleOn(input.schedule, once);
+    return createOnceAgentRoutine(remoteOnceSend(remoteServers, serverId), input);
+  }
+  const { runIn, ...parsed } = input;
+  return runCauseEffect(
+    remoteServers
+      .request(serverId, TEAM_API_ROUTES.agent.routines(parsed.agentId), decodeRoutine, {
+        method: "POST",
+        body: parsed,
+      })
+      .pipe(Effect.flatMap((routine) => withRemoteRunPlace(remoteServers, serverId, routine, runIn, true))),
+  );
+}
+
+function requireRemoteEndTimes(
+  remoteServers: RemoteServerManager,
+  serverId: string,
+  endsAt: string | null | undefined,
+) {
+  if (endsAt !== undefined && !remoteServers.supportsCapability(serverId, ROUTINE_END_TIMES_CAPABILITY))
+    throw new Error(sourceText("error.team.routineEndTimesUnsupported"));
+}
+
+function setRemoteEndTime(
+  remoteServers: RemoteServerManager,
+  serverId: string,
+  body: { agentId: string; routineId: string; endsAt: string | null },
+): Promise<RoutineEndTimeEntry> {
+  return runCauseEffect(
+    remoteServers.request(serverId, ROUTINE_END_TIMES_ROUTES.set, decodeRoutineEndTime, { method: "POST", body }),
+  );
 }
 
 async function removeRemoteCheckScript(
@@ -302,8 +368,17 @@ async function removeRemoteCheckScript(
 async function updateRemoteRoutine(
   remoteServers: RemoteServerManager,
   serverId: string,
-  { checkScript, ...input }: UpdateRoutineInput,
+  { checkScript, endsAt, ...input }: UpdateRoutineInput,
 ): Promise<Routine> {
+  requireRemoteEndTimes(remoteServers, serverId, endsAt);
+  const endTime =
+    endsAt === undefined
+      ? undefined
+      : await setRemoteEndTime(remoteServers, serverId, {
+          agentId: input.agentId,
+          routineId: input.routineId,
+          endsAt,
+        });
   if (checkScript === null) await removeRemoteCheckScript(remoteServers, serverId, input);
   if (Object.keys(input).length === 2) {
     const routine = (await remoteRoutines(remoteServers, serverId, input.agentId)).find(
@@ -312,7 +387,8 @@ async function updateRemoteRoutine(
     if (!routine) throw new Error(sourceText("error.backend.routineGone"));
     return routine;
   }
-  const updated = await updateReleasedRemoteRoutine(remoteServers, serverId, input);
+  const released = await updateReleasedRemoteRoutine(remoteServers, serverId, input);
+  const updated = endTime ? withRoutineEndTime(released, endTime) : released;
   if (checkScript !== null) return updated;
   const { checkScript: _removed, ...rest } = updated;
   return rest;

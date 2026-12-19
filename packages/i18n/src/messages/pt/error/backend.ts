@@ -181,6 +181,8 @@ export const messages = {
   "error.backend.routineGone": "Esta rotina já não existe.",
   "error.backend.routineCheckScriptInvalid":
     "O script de verificação deve ser o nome de um arquivo na pasta de scripts do agente.",
+  "error.backend.routineEndTimeInvalid": "A hora de término deve ser uma data e hora válidas.",
+  "error.backend.routineEndTimePassed": "A hora de término deve estar no futuro.",
   "error.backend.routineRunGone": "Esta execução da rotina não existe mais.",
   "error.backend.routineProviderFailures":
     "As solicitações ao provedor falharam nas últimas três execuções agendadas de “{name}”. O agendamento continua ativo. Confira o histórico de execuções e o modelo do agente.",

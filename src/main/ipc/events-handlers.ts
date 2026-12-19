@@ -14,6 +14,11 @@ import {
 } from "@openbot/contracts/ipc-events";
 import { EVENTS_CAPABILITY, EVENTS_ROUTES } from "@openbot/contracts/team-protocol/events-v1";
 import {
+  decodeRoutineEndTimes,
+  ROUTINE_END_TIMES_CAPABILITY,
+  ROUTINE_END_TIMES_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-end-times-v1";
+import {
   decodeRoutinePauseReasons,
   ROUTINE_PAUSE_REASONS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_ROUTES,
@@ -47,7 +52,11 @@ import {
   requireReleasedScheduleOn,
   saveOnceEventRoutine,
 } from "@openbot/team-client/routines-once";
-import { withRoutinePauseReasons, withRoutineRunPlaces } from "@openbot/team-client/team-api-requests";
+import {
+  withRoutineEndTimes,
+  withRoutinePauseReasons,
+  withRoutineRunPlaces,
+} from "@openbot/team-client/team-api-requests";
 import type { Effect } from "effect";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { HostEventsApi, HostEventsFailure } from "../host-events-api";
@@ -56,7 +65,7 @@ import {
   parseListEventActivity,
   parseListEventRoutineRuns,
   parseListEventRoutines,
-  parseSaveEventRoutine,
+  parseLocalSaveEventRoutine,
   parseSetWebhookSecret,
   parseWebhookDomainSettings,
 } from "../host-events-inputs";
@@ -76,6 +85,7 @@ interface EventsRemoteServers {
       | typeof EVENTS_CAPABILITY
       | typeof ROUTINE_RECOVERY_CAPABILITY
       | typeof ROUTINE_PAUSE_REASONS_CAPABILITY
+      | typeof ROUTINE_END_TIMES_CAPABILITY
       | typeof ROUTINE_RUN_PLACE_CAPABILITY
       | typeof ROUTINES_ONCE_CAPABILITY
       | typeof WEBHOOK_TESTS_CAPABILITY
@@ -117,15 +127,24 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
       input.owner.kind === "agent" && remoteServers.supportsCapability(serverId, ROUTINE_PAUSE_REASONS_CAPABILITY)
         ? input.owner.id
         : null;
-    if (agentId === null && pausedAgentId === null) return routines;
-    const [list, places, reasons] = await Promise.all([
+    const endAgentId =
+      input.owner.kind === "agent" && remoteServers.supportsCapability(serverId, ROUTINE_END_TIMES_CAPABILITY)
+        ? input.owner.id
+        : null;
+    if (agentId === null && pausedAgentId === null && endAgentId === null) return routines;
+    const [list, places, reasons, endTimes] = await Promise.all([
       routines,
       agentId === null ? [] : remote(serverId, ROUTINE_RUN_PLACE_ROUTES.list, decodeRoutineRunPlaces, { agentId }),
       pausedAgentId === null
         ? []
         : remote(serverId, ROUTINE_PAUSE_REASONS_ROUTES.list, decodeRoutinePauseReasons, { agentId: pausedAgentId }),
+      endAgentId === null
+        ? []
+        : remote(serverId, ROUTINE_END_TIMES_ROUTES.list, decodeRoutineEndTimes, { agentId: endAgentId }).catch(
+            () => [],
+          ),
     ]);
-    return withRoutinePauseReasons(withRoutineRunPlaces(list, places), reasons);
+    return withRoutineEndTimes(withRoutinePauseReasons(withRoutineRunPlaces(list, places), reasons), endTimes);
   }
   function runPlaceAgent(serverId: string, owner: EventRoutineOwner): string | null {
     return owner.kind === "agent" && remoteServers.supportsCapability(serverId, ROUTINE_RUN_PLACE_CAPABILITY)
@@ -168,9 +187,9 @@ export function eventsIpcHandlers({ events, remoteServers }: EventsIpcDependenci
           return [...released, ...once];
         },
       }),
-      saveRoutine: scopedHandler(parseSaveEventRoutine, {
+      saveRoutine: scopedHandler(parseLocalSaveEventRoutine, {
         local: (input) => runCauseEffect(events.saveRoutine(input)),
-        remote: async (input, serverId) => {
+        remote: async ({ endsAt: _endsAt, ...input }, serverId) => {
           const send = onceSend(serverId);
           if (send) {
             const once = await saveOnceEventRoutine(send, input);

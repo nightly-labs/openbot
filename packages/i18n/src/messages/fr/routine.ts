@@ -384,5 +384,17 @@ export const messages = {
   "routine.webhook.domainHint":
     "Un proxy sur ce domaine doit envoyer chaque requête sans modification à hooks.openbot.run. Tous les points de terminaison webhook de ce serveur l’utilisent. Laissez vide pour utiliser le domaine par défaut.",
   "routine.webhook.domainChecking": "Vérification du domaine…",
+  "routine.end.cutoffNotice":
+    "La routine « {name} » a atteint son heure de fin et s’est arrêtée. Aucune autre vérification ne sera faite.",
+  "routine.settings.endTime.label": "Heure de fin",
+  "routine.settings.endTime.help":
+    "À cette heure, OpenBot arrête la routine et publie une mise à jour dans le chat. L’agent peut la terminer plus tôt quand la tâche est faite.",
+  "routine.settings.endTime.add": "Ajouter une heure de fin",
+  "routine.settings.endTime.remove": "Retirer l’heure de fin",
+  "routine.settings.endsAt": "Se termine {time}",
+  "routine.settings.endedDone": "Terminée · {time}",
+  "routine.settings.endedCutoff": "Arrêtée à son heure de fin · {time}",
+  "routine.settings.endTime.resumeHint":
+    "Pour reprendre cette routine, choisissez une heure de fin plus tardive ou retirez-la.",
   "routine.webhook.domainFailed": "Impossible d’enregistrer le domaine.",
 } as const satisfies PartialTranslation<typeof source>;

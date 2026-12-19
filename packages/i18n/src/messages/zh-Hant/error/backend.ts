@@ -144,6 +144,8 @@ export const messages = {
   "error.backend.memoryGone": "這條記憶已不存在。",
   "error.backend.routineGone": "這個自動化任務已不存在。",
   "error.backend.routineCheckScriptInvalid": "檢查指令碼必須是智慧體 scripts 資料夾中的檔名。",
+  "error.backend.routineEndTimeInvalid": "結束時間必須是有效的日期和時間。",
+  "error.backend.routineEndTimePassed": "結束時間必須在將來。",
   "error.backend.routineRunGone": "該自動化任務的此次執行已不存在。",
   "error.backend.routineProviderFailures":
     "「{name}」最近三次定時執行時，向供應商傳送的請求均失敗。計劃仍處於啟用狀態。請檢查執行歷史記錄和智慧體的模型。",

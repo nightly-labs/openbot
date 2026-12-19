@@ -40,6 +40,7 @@ import {
 } from "./openbot-personality";
 import { closedQuestionsNote } from "./prompts";
 import { quietRoutineRun, ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./routine-quiet-runs";
+import { COMPLETE_ROUTINE_TOOL } from "./routine-tools";
 import { pendingSkillSuggestionNote } from "./skill-suggestion";
 
 export function responseAttachmentMessageId(threadId: string, turnId: string, callId: string): string {
@@ -133,6 +134,7 @@ export interface DeliveryPromptSources {
   workflowRunSource?: WorkflowRunSource | null;
   workflowStepFeedsWork?: boolean;
   routineTimezone?: string | undefined;
+  routineEndsAt?: string | undefined;
   wokenWaits?: readonly AgentWait[];
   continuesWait?: boolean;
   executionText?: string | undefined;
@@ -492,8 +494,13 @@ function escapeRegExp(value: string): string {
 }
 
 export function routineLocalTime(scheduledFor: string, timeZone: string | undefined): string[] {
-  const date = new Date(scheduledFor);
-  if (!timeZone || Number.isNaN(date.getTime())) return [];
+  const local = zonedTime(scheduledFor, timeZone);
+  return local ? [`Local time of this run: ${local}. Read dates such as today on this clock.`] : [];
+}
+
+function zonedTime(at: string, timeZone: string | undefined): string | null {
+  const date = new Date(at);
+  if (!timeZone || Number.isNaN(date.getTime())) return null;
   let parts: Intl.DateTimeFormatPart[];
   try {
     parts = new Intl.DateTimeFormat("en-US", {
@@ -508,12 +515,17 @@ export function routineLocalTime(scheduledFor: string, timeZone: string | undefi
       timeZoneName: "longOffset",
     }).formatToParts(date);
   } catch {
-    return [];
+    return null;
   }
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((one) => one.type === type)?.value ?? "";
-  const local = `${part("weekday")}, ${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
+  return `${part("weekday")}, ${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")} in ${timeZone} (${part("timeZoneName")})`;
+}
+
+function routineEndTimeLines(routineId: string, endsAt: string, timeZone: string | undefined): string[] {
+  const local = zonedTime(endsAt, timeZone);
   return [
-    `Local time of this run: ${local} in ${timeZone} (${part("timeZoneName")}). Read dates such as today on this clock.`,
+    `This routine ends at ${endsAt}${local ? `, ${local}` : ""}. At that time OpenBot stops it and tells the user. Do not pause it or change its end time.`,
+    `When the reply or event that this routine waits for came, or its task is done for good, give your report and call openbot.${COMPLETE_ROUTINE_TOOL} with routineId "${routineId}". Then no more runs come. A failure or nothing new is not an end: keep this routine on.`,
   ];
 }
 
@@ -714,7 +726,9 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
           run === null && sources.workflowRunSource
           ? WORKFLOW_RUN_KINDS[sources.workflowRunSource]
           : "scheduled run";
-    const canPause = run !== null && !testRun && run.source !== "webhook" && run.agentId === delivery.recipientAgentId;
+    const ownRun = run !== null && !testRun && run.agentId === delivery.recipientAgentId;
+    const endsAt = ownRun ? sources.routineEndsAt : undefined;
+    const canPause = ownRun && run.source !== "webhook" && endsAt === undefined;
     text = [
       "Execute one run of an existing OpenBot routine now.",
       `Routine name: ${delivery.sender.routineName}`,
@@ -736,6 +750,7 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
             `Nothing to report is not a stop condition either: keep this routine on. A run that pauses this routine must say so in a short report, so do not call the ${ROUTINE_NO_UPDATE_TOOL} tool after a pause.`,
           ]
         : ["Do not create, update, delete, or test routines during this run."]),
+      ...(endsAt ? routineEndTimeLines(delivery.sender.routineId, endsAt, sources.routineTimezone) : []),
       "Perform the task below now. Do not answer only that the routine or monitoring is active.",
       ...(sources.skippedRoutineRuns ? [skippedRoutineRunsNote(sources.skippedRoutineRuns)] : []),
       "Nobody answers you during this run. Do all of the task in this turn: do not stop after a step to report progress or to ask whether to continue.",

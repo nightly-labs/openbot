@@ -274,6 +274,7 @@
     "./team-protocol/routine-cards-v1": "./src/team-protocol/routine-cards-v1.ts",
     "./team-protocol/routine-run-place-v1": "./src/team-protocol/routine-run-place-v1.ts",
     "./team-protocol/routine-check-scripts-v1": "./src/team-protocol/routine-check-scripts-v1.ts",
+    "./team-protocol/routine-end-times-v1": "./src/team-protocol/routine-end-times-v1.ts",
     "./team-protocol/routine-quiet-answers-v1": "./src/team-protocol/routine-quiet-answers-v1.ts",
     "./team-protocol/routine-results-v1": "./src/team-protocol/routine-results-v1.ts",
     "./team-protocol/owner-transfer-v1": "./src/team-protocol/owner-transfer-v1.ts",
