@@ -258,8 +258,10 @@ export function SelectionActionsBar(props: {
   const [highlightRects, setHighlightRects] = createSignal<SelectionRect[]>([]);
   const [barWidth, setBarWidth] = createSignal<number | null>(null);
   const [typingWidth, setTypingWidth] = createSignal<number | null>(null);
+  const [presetsWidth, setPresetsWidth] = createSignal<number | null>(null);
   let bar: HTMLDivElement | undefined;
   let content: HTMLDivElement | undefined;
+  let presets: HTMLDivElement | undefined;
   let animationFrame: number | undefined;
   let previousSelectionKey = "";
   let selectionGeneration = 0;
@@ -302,6 +304,7 @@ export function SelectionActionsBar(props: {
   };
 
   const updateWidth = () => {
+    if (presets?.isConnected) setPresetsWidth(naturalPresetsWidth(presets));
     if (!content) return;
     const heldTypingWidth = typingWidth();
     if (mode() === "idle" && hasPrompt() && heldTypingWidth !== null) {
@@ -510,6 +513,7 @@ export function SelectionActionsBar(props: {
               </div>
 
               <div
+                ref={(element) => (presets = element)}
                 class={[
                   "selection-actions-presets",
                   {
@@ -518,9 +522,7 @@ export function SelectionActionsBar(props: {
                   },
                 ]}
                 style={{
-                  "max-width": hasPrompt()
-                    ? "0px"
-                    : `${(expanded() ? 462 : 224) + (props.onQuote ? QUOTE_ACTION_WIDTH : 0)}px`,
+                  "max-width": hasPrompt() ? "0px" : presetsWidth() === null ? undefined : `${presetsWidth()}px`,
                 }}
               >
                 <Show when={!expanded()}>
@@ -636,7 +638,13 @@ export function QuoteSelectionButton(props: { quoteShortcut: QuoteShortcutModifi
   );
 }
 
-const QUOTE_ACTION_WIDTH = 84;
+const SUBPIXEL_ROUNDING_ALLOWANCE = 1;
+
+function naturalPresetsWidth(presets: HTMLElement) {
+  const morePresets = presets.querySelector<HTMLElement>(".selection-actions-more-presets");
+  const morePresetsShrink = morePresets ? morePresets.scrollWidth - morePresets.clientWidth : 0;
+  return presets.scrollWidth + morePresetsShrink + SUBPIXEL_ROUNDING_ALLOWANCE;
+}
 
 export function isQuoteShortcut(
   event: Pick<KeyboardEvent, "metaKey" | "ctrlKey" | "shiftKey" | "altKey" | "code">,

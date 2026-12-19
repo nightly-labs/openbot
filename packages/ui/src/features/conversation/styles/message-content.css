@@ -466,7 +466,6 @@
 }
 
 .selection-actions-presets {
-  max-width: 224px;
   gap: 2px;
   overflow: hidden;
   opacity: 1;
@@ -501,7 +500,7 @@
 }
 
 .selection-actions-presets-expanded .selection-actions-more-presets {
-  max-width: 262px;
+  max-width: none;
   margin-inline-start: 2px;
   opacity: 1;
 }
