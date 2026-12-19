@@ -40,6 +40,7 @@ export interface RelaySignIn {
 
 interface RelayTarget extends RelaySignIn {
   keepsEarlier?: true;
+  acceptsWaitingState?: true;
   deliver: (query: URLSearchParams, pageUrl: string) => Effect.Effect<boolean>;
   refuse?: (query: URLSearchParams, pageUrl: string) => Effect.Effect<unknown>;
 }
@@ -65,7 +66,6 @@ export interface SignInRelayHostDependencies {
   accounts: Pick<ProviderAccountsHost, "startRelay" | "relayStatus" | "cancelSignIn">;
   receiveMcpGrant: (state: string, code: string) => boolean;
   receiveMcpRefusal: (state: string) => boolean;
-  cancelMcpSignInPage: (state: string) => boolean;
   printedLink: (agentId: string, url: string) => boolean;
   atHost?: (sessionId: string) => boolean;
   returnOrigin?: (client: McpSignInReturnClient) => string;
@@ -101,12 +101,13 @@ export class SignInRelayHost {
     input: TestMcpServerInput,
     deepLinkRedirectUrl?: string,
   ) {
-    const { mcp, receiveMcpGrant, receiveMcpRefusal, cancelMcpSignInPage } = this.#dependencies;
+    const { mcp, receiveMcpGrant, receiveMcpRefusal } = this.#dependencies;
     const signIn = yield* mcp.startRelay(input, deepLinkRedirectUrl);
     const url = input.config.url;
     return this.#open(memberId, {
       key: `mcp\n${url}`,
       keepsEarlier: true,
+      acceptsWaitingState: true,
       status: signIn.status,
       deliver: (query) =>
         Effect.sync(() => {
@@ -121,14 +122,7 @@ export class SignInRelayHost {
           const state = query.get("state");
           return state ? receiveMcpRefusal(state) : false;
         }),
-      cancel: () =>
-        Effect.suspend(() => {
-          const page = signIn.status().pageUrl;
-          const state = page ? new URL(page).searchParams.get("state") : null;
-          if (state === null) return signIn.cancel;
-          cancelMcpSignInPage(state);
-          return Effect.void;
-        }),
+      cancel: () => Effect.void,
     });
   });
 
@@ -229,14 +223,17 @@ export class SignInRelayHost {
     const params = new URLSearchParams(query);
     const page = current.authorizeUrl;
     const state = page ? new URL(page).searchParams.get("state") : null;
-    if (!page || !state || params.get("state") !== state) return yield* refuse(400, "error.team.signInRelayMismatch");
-    flow.completed = true;
+    if (!page || !state) return yield* refuse(400, "error.team.signInRelayMismatch");
+    if (params.get("state") !== state && !flow.target.acceptsWaitingState)
+      return yield* refuse(400, "error.team.signInRelayMismatch");
     if (params.has("error")) {
+      flow.completed = true;
       if (flow.target.refuse) yield* flow.target.refuse(params, page);
       yield* flow.target.cancel();
       return view(flow);
     }
     if (!(yield* flow.target.deliver(params, page))) return yield* refuse(400, "error.team.signInRelayMismatch");
+    flow.completed = true;
     return view(flow);
   });
 
