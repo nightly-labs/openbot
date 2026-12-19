@@ -83,7 +83,7 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
   let listRequest = 0;
   let modalContent: HTMLDivElement | undefined;
   let confirmationTrigger: HTMLButtonElement | undefined;
-  const skillsMode = () => props.skillsMode ?? "mutable";
+  const skillsMode = createMemo(() => props.skillsMode ?? "mutable");
   const mutable = () => skillsMode() === "mutable" || skillsMode() === "host";
   const localLibrary = () => skillsMode() === "mutable";
   const calls = () => props.calls ?? agentSkillCalls(skillsMode() === "host" ? props.serverId : undefined);
