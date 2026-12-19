@@ -611,7 +611,7 @@ const CLAUDE_MCP_RECOVERY_WAIT = "2 seconds";
 
 const CLAUDE_MCP_RECOVERY_DEADLINE = "30 seconds";
 
-const CLAUDE_MCP_RETRY_MS = { first: 60_000, max: 30 * 60_000 } as const;
+const CLAUDE_MCP_RETRY_MS = { first: 10_000, max: 60_000 } as const;
 
 const TAKEN_PROMPT_LIMIT = 1_000;
 
