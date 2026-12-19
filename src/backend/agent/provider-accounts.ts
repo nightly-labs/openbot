@@ -27,6 +27,7 @@ import {
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
+import { type CauseCode, classifyFailure } from "@openbot/telemetry";
 import { Cause, Deferred, Effect, Exit, Fiber, Schema, type Scope, Semaphore } from "effect";
 import { googleSignInByOpenBot, startAcpAuthentication } from "./../acp-sign-in";
 import type { AgentClient } from "./../agent-client";
@@ -322,6 +323,7 @@ export class ProviderAccounts {
       this.#codeSignIns.add(account.id);
     }
     this.#setState(account.id, { state: "connecting", message: null });
+    let failureCause: CauseCode | undefined;
     const signIn = Effect.scoped(
       Effect.gen({ self: this }, function* () {
         if (code && codeSignIn) {
@@ -425,8 +427,15 @@ export class ProviderAccounts {
         Cause.hasInterruptsOnly(cause)
           ? Effect.void
           : Effect.gen({ self: this }, function* () {
-              const message = this.#message(provider, Cause.squash(cause));
-              logger.warn("A provider account did not sign in.", { provider, message });
+              const failure = Cause.squash(cause);
+              const message = this.#signInMessage(provider, failure);
+              const reason = signInProcessReason(failure);
+              const processFailure =
+                reason === null
+                  ? null
+                  : { reason: shortenDiagnostic(this.#host.redact(reason)), causeCode: signInProcessCause(reason) };
+              failureCause = processFailure?.causeCode;
+              logger.warn("A provider account did not sign in.", { provider, message, ...processFailure });
               if (added) {
                 yield* this.#signOut(account).pipe(Effect.ignore);
                 yield* this.#store.remove(account).pipe(Effect.ignore);
@@ -438,7 +447,7 @@ export class ProviderAccounts {
             }),
       ),
       Effect.as<string | null>(null),
-      Effect.catch((error) => Effect.succeed(this.#message(provider, error))),
+      Effect.catch((error) => Effect.succeed(this.#signInMessage(provider, error))),
       Effect.tap((error) =>
         Effect.sync(() => {
           if (code) this.#codeResults.set(account.id, { error });
@@ -454,7 +463,7 @@ export class ProviderAccounts {
     );
     const fiber = yield* signIn.pipe(Effect.forkIn(this.#host.scope(), { startImmediately: true }));
     if (fiber.pollUnsafe() === undefined) this.#signIns.set(account.id, fiber);
-    return { accountId: account.id, signIn: fiber, ended: Fiber.join(fiber) };
+    return { accountId: account.id, signIn: fiber, ended: Fiber.join(fiber), failureCause: () => failureCause };
   }).bind(this);
 
   readonly connectWithCode = Effect.fn("ProviderAccounts.connectWithCode")(function* (
@@ -1352,10 +1361,30 @@ export class ProviderAccounts {
   }
 
   #message(provider: AgentProviderId, error: unknown): string {
+    return this.#messageText(error) || providerLabel(provider);
+  }
+
+  #signInMessage(provider: AgentProviderId, error: unknown): string {
+    return (
+      this.#messageText(error) || sourceText("error.provider.hostSignInEnded", { provider: providerLabel(provider) })
+    );
+  }
+
+  #messageText(error: unknown): string {
     const cause = signInCause(error) ?? (error instanceof ProviderAccountFailed ? error.cause : error);
     const text = cause instanceof Error ? cause.message : String(cause);
-    return shortenDiagnostic(this.#host.redact(text)) || providerLabel(provider);
+    return shortenDiagnostic(this.#host.redact(text));
   }
+}
+
+function signInProcessReason(error: unknown): string | null {
+  if (!(error instanceof ProviderProcessFailed) || signInCause(error)) return null;
+  return error.cause instanceof Error ? error.cause.message : String(error.cause);
+}
+
+function signInProcessCause(reason: string): CauseCode {
+  const cause = classifyFailure(reason);
+  return cause === "unknown" ? "provider_exited" : cause;
 }
 
 function isKeyAccount(account: StoredProviderAccount): boolean {
