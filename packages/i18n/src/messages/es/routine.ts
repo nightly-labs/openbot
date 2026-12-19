@@ -385,5 +385,15 @@ export const messages = {
   "routine.webhook.domainHint":
     "Un proxy en este dominio debe enviar cada solicitud sin cambios a hooks.openbot.run. Todos los endpoints de webhook de este servidor lo usan. Déjalo vacío para usar el predeterminado.",
   "routine.webhook.domainChecking": "Comprobando el dominio…",
+  "routine.end.cutoffNotice": "La rutina «{name}» llegó a su hora de fin y se detuvo. No se harán más comprobaciones.",
+  "routine.settings.endTime.label": "Hora de fin",
+  "routine.settings.endTime.help":
+    "A esta hora, OpenBot detiene la rutina y publica una actualización en el chat. El agente puede terminarla antes cuando la tarea esté hecha.",
+  "routine.settings.endTime.add": "Añadir hora de fin",
+  "routine.settings.endTime.remove": "Quitar hora de fin",
+  "routine.settings.endsAt": "Termina {time}",
+  "routine.settings.endedDone": "Finalizada · {time}",
+  "routine.settings.endedCutoff": "Detenida a su hora de fin · {time}",
+  "routine.settings.endTime.resumeHint": "Para reanudar esta rutina, elige una hora de fin posterior o quítala.",
   "routine.webhook.domainFailed": "No se pudo guardar el dominio.",
 } as const satisfies PartialTranslation<typeof source>;

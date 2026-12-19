@@ -1,5 +1,6 @@
 import { analyticsRange, canAdministerServer } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
+import { withRoutineEndTimes } from "@openbot/team-client/team-api-requests";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
@@ -194,8 +195,19 @@ export function AgentInformation({
     queryKey: queryKeys.agentOnceRoutines(queryScope, agent.serverId, agent.id),
     queryFn: () => workspace.loadOnceAgentRoutines(agent.id, agent.serverId),
   });
-  const allRoutines = [...(routines.data ?? []), ...webhookRoutines];
-  const shownRoutines = [...allRoutines, ...(onceRoutinesEnabled ? (onceRoutines.data ?? []) : [])];
+  const endTimesSupported = useMobileWorkspaceSelector((current) => current.canUseRoutineEndTimes(agent.serverId));
+  const endTimes = useQuery({
+    ...options,
+    enabled: showsRoutines && endTimesSupported,
+    queryKey: queryKeys.agentRoutineEndTimes(queryScope, agent.serverId, agent.id),
+    queryFn: () => workspace.loadRoutineEndTimes(agent.id, agent.serverId),
+  });
+  const endTimeEntries = endTimesSupported ? (endTimes.data ?? []) : [];
+  const allRoutines = withRoutineEndTimes([...(routines.data ?? []), ...webhookRoutines], endTimeEntries);
+  const shownRoutines = [
+    ...allRoutines,
+    ...withRoutineEndTimes(onceRoutinesEnabled ? (onceRoutines.data ?? []) : [], endTimeEntries),
+  ];
   const onceNeeded =
     onceRoutinesEnabled &&
     !allRoutines.some((item) => item.id === recordId) &&
@@ -470,7 +482,7 @@ export function AgentInformation({
                 agent={agent}
                 available={available && !routines.isError && !(eventsEnabled && eventRoutines.isError)}
                 routine={
-                  eventRoutines.data?.find((item) => item.id === recordId) ??
+                  withRoutineEndTimes(eventRoutines.data ?? [], endTimeEntries).find((item) => item.id === recordId) ??
                   shownRoutines.find((item) => item.id === recordId)
                 }
               />

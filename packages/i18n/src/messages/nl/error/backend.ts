@@ -179,6 +179,8 @@ export const messages = {
   "error.backend.routineGone": "Deze routine bestaat niet meer.",
   "error.backend.routineCheckScriptInvalid":
     "Het controlescript moet de naam zijn van een bestand in de scriptmap van de agent.",
+  "error.backend.routineEndTimeInvalid": "De eindtijd moet een geldige datum en tijd zijn.",
+  "error.backend.routineEndTimePassed": "De eindtijd moet in de toekomst liggen.",
   "error.backend.routineRunGone": "Deze routine-uitvoering bestaat niet meer.",
   "error.backend.routineProviderFailures":
     "Verzoeken aan de aanbieder zijn mislukt bij de laatste drie geplande uitvoeringen van ‘{name}’. Het schema is nog actief. Controleer de uitvoeringsgeschiedenis en het model van de agent.",

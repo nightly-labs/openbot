@@ -394,5 +394,15 @@ export const messages = {
   "routine.webhook.domainHint":
     "此域名上的代理必須將每個請求原樣傳送到 hooks.openbot.run。此伺服器的所有 Webhook 端點都會使用它。留空則使用預設域名。",
   "routine.webhook.domainChecking": "正在檢查域名…",
+  "routine.end.cutoffNotice": "自動化任務「{name}」已到結束時間，已經停止。不會再進行檢查。",
+  "routine.settings.endTime.label": "結束時間",
+  "routine.settings.endTime.help":
+    "到此時間，OpenBot 會停止該自動化任務，並在聊天中發布一條更新。任務完成後，智慧體可以提前結束它。",
+  "routine.settings.endTime.add": "新增結束時間",
+  "routine.settings.endTime.remove": "移除結束時間",
+  "routine.settings.endsAt": "結束於 {time}",
+  "routine.settings.endedDone": "已完成 · {time}",
+  "routine.settings.endedCutoff": "已在結束時間停止 · {time}",
+  "routine.settings.endTime.resumeHint": "要恢復此自動化任務，請設定更晚的結束時間或將其移除。",
   "routine.webhook.domainFailed": "無法儲存域名。",
 } as const satisfies PartialTranslation<typeof source>;

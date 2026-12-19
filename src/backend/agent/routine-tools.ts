@@ -83,6 +83,32 @@ export function routineToolCheckScript(args: DynamicRecord): { checkScript?: str
   return { checkScript: checkScriptName(checkScript) };
 }
 
+export const COMPLETE_ROUTINE_TOOL = "complete_routine";
+
+const ROUTINE_END_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+function endTimeValue(value: unknown): string {
+  if (!isString(value) || !ROUTINE_END_TIME_PATTERN.test(value) || Number.isNaN(Date.parse(value))) {
+    throw new RoutineInputError(
+      "endsAt must be an ISO 8601 date and time with an offset, for example 2026-12-24T18:00:00+01:00.",
+    );
+  }
+  return value;
+}
+
+export function routineToolCreatedEndTime(args: DynamicRecord): { endsAt?: string } {
+  return args.endsAt === undefined || args.endsAt === null || args.endsAt === ""
+    ? {}
+    : { endsAt: endTimeValue(args.endsAt) };
+}
+
+export function routineToolEndTime(args: DynamicRecord): { endsAt?: string | null } {
+  const { endsAt } = args;
+  if (endsAt === undefined) return {};
+  if (endsAt === null || endsAt === "") return { endsAt: null };
+  return { endsAt: endTimeValue(endsAt) };
+}
+
 export function siteToolString(value: unknown, field: string, limit: number): string {
   if (!isString(value) || !value.trim()) throw new Error(`${field} is required.`);
   if (value.length > limit) throw new Error(`${field} is too long.`);

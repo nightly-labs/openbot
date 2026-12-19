@@ -142,6 +142,8 @@ export const messages = {
   "error.backend.memoryGone": "ความจำนี้ไม่มีอยู่แล้ว",
   "error.backend.routineGone": "งานประจำนี้ไม่มีอยู่แล้ว",
   "error.backend.routineCheckScriptInvalid": "สคริปต์ตรวจสอบต้องเป็นชื่อไฟล์ในโฟลเดอร์สคริปต์ของเอเจนต์",
+  "error.backend.routineEndTimeInvalid": "เวลาสิ้นสุดต้องเป็นวันที่และเวลาที่ถูกต้อง",
+  "error.backend.routineEndTimePassed": "เวลาสิ้นสุดต้องเป็นเวลาในอนาคต",
   "error.backend.routineRunGone": "การรันงานประจำนี้ไม่มีอยู่แล้ว",
   "error.backend.routineProviderFailures":
     "คำขอไปยังผู้ให้บริการล้มเหลวในการเรียกใช้ “{name}” ตามกำหนดเวลา 3 ครั้งล่าสุด กำหนดเวลายังทำงานอยู่ ตรวจสอบประวัติการเรียกใช้และโมเดลของเอเจนต์",

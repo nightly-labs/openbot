@@ -409,5 +409,15 @@ export const messages = {
   "routine.webhook.domainHint":
     "פרוקסי בדומיין הזה חייב לשלוח כל בקשה ללא שינוי אל hooks.openbot.run. כל נקודות הקצה של Webhook בשרת הזה משתמשות בו. השאר ריק כדי להשתמש בברירת המחדל.",
   "routine.webhook.domainChecking": "בודק את הדומיין…",
+  "routine.end.cutoffNotice": "השגרה ״{name}״ הגיעה לשעת הסיום שלה ונעצרה. לא יתבצעו עוד בדיקות.",
+  "routine.settings.endTime.label": "שעת סיום",
+  "routine.settings.endTime.help":
+    "בשעה הזו OpenBot עוצר את השגרה ומפרסם עדכון אחד בצ׳אט. הסוכן יכול לסיים אותה מוקדם יותר כשהמשימה הושלמה.",
+  "routine.settings.endTime.add": "הוספת שעת סיום",
+  "routine.settings.endTime.remove": "הסרת שעת הסיום",
+  "routine.settings.endsAt": "מסתיימת {time}",
+  "routine.settings.endedDone": "הושלמה · {time}",
+  "routine.settings.endedCutoff": "נעצרה בשעת הסיום · {time}",
+  "routine.settings.endTime.resumeHint": "כדי לחדש את השגרה, יש לקבוע שעת סיום מאוחרת יותר או להסיר אותה.",
   "routine.webhook.domainFailed": "לא ניתן לשמור את הדומיין.",
 } as const satisfies PartialTranslation<typeof source>;

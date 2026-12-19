@@ -221,6 +221,24 @@
   margin-inline-start: var(--openbot-space-2);
 }
 
+.agent-routine-end-time {
+  display: grid;
+  gap: var(--openbot-space-1-5);
+}
+
+.agent-routine-end-time > span,
+.agent-routine-end-time > .ui-text {
+  margin-inline-start: var(--openbot-space-2);
+}
+
+.agent-routine-end-time-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openbot-space-2);
+  margin-inline-start: var(--openbot-space-2);
+}
+
 .agent-routine-check-script-row code {
   min-width: 0;
   overflow-wrap: anywhere;

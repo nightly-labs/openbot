@@ -1501,6 +1501,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     missedPolicy?: Routine["missedPolicy"];
     runIn?: Routine["runIn"];
     checkScript?: Routine["checkScript"];
+    endsAt?: Routine["endsAt"];
   }): Routine {
     const now = new Date().toISOString();
     const routineId = crypto.randomUUID();
@@ -1515,6 +1516,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       missedPolicy: input.missedPolicy ?? "skip",
       runIn: input.runIn ?? "chat",
       ...(input.checkScript ? { checkScript: input.checkScript } : {}),
+      ...(input.endsAt ? { endsAt: input.endsAt } : {}),
       trigger: {
         id: crypto.randomUUID(),
         routineId,
@@ -3511,10 +3513,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       updateRoutine: async (input) => {
         const current = routines.get(input.agentId)?.find((routine) => routine.id === input.routineId);
         if (!current) throw new Error("Routine not found");
-        const { checkScript: savedCheckScript, ...kept } = current;
+        const { checkScript: savedCheckScript, endsAt: savedEndsAt, ended, ...kept } = current;
+        const endsAt = input.endsAt === undefined ? savedEndsAt : (input.endsAt ?? undefined);
+        const resumed = input.active === true && !current.active;
         const updated: Routine = {
           ...kept,
           ...(input.checkScript === null || savedCheckScript === undefined ? {} : { checkScript: savedCheckScript }),
+          ...(endsAt ? { endsAt } : {}),
+          ...(ended && !resumed ? { ended } : {}),
           ...(input.name === undefined ? {} : { name: input.name.trim() }),
           ...(input.instruction === undefined ? {} : { instruction: input.instruction.trim() }),
           ...(input.active === undefined ? {} : { active: input.active }),

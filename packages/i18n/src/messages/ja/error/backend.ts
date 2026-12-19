@@ -182,6 +182,8 @@ export const messages = {
   "error.backend.routineGone": "このルーティンはもう存在しません。",
   "error.backend.routineCheckScriptInvalid":
     "チェックスクリプトは、エージェントの scripts フォルダー内のファイル名である必要があります。",
+  "error.backend.routineEndTimeInvalid": "終了時刻には有効な日時を指定してください。",
+  "error.backend.routineEndTimePassed": "終了時刻は未来の日時にしてください。",
   "error.backend.routineRunGone": "このルーティンの実行はもう存在しません。",
   "error.backend.routineProviderFailures":
     "「{name}」の直近 3 回の定期実行でプロバイダーへのリクエストが失敗しました。スケジュールは有効なままです。実行履歴とエージェントのモデルを確認してください。",

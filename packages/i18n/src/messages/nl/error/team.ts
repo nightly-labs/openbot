@@ -70,6 +70,7 @@ export const messages = {
   "error.team.channelPictureUnsupported": "Deze verbinding ondersteunt geen kanaalafbeeldingen.",
   "error.team.channelDeleteUnsupported": "Deze verbinding ondersteunt het verwijderen van kanalen niet.",
   "error.team.routineCheckScriptsUnsupported": "Deze verbinding ondersteunt geen controlescripts voor routines.",
+  "error.team.routineEndTimesUnsupported": "Deze verbinding ondersteunt geen eindtijd voor routines.",
   "error.team.historyDeleteUnsupported": "Deze verbinding ondersteunt het wissen van de geschiedenis niet.",
   "error.team.channelTaskCancelUnsupported": "Deze verbinding ondersteunt het annuleren van kanaaltaken niet.",
   "error.team.membersCannotDeleteChannels": "Leden kunnen geen kanalen verwijderen.",

@@ -45,6 +45,7 @@ import {
   isMessageReaction,
   isProviderAccountId,
   isReasoningEffort,
+  isRoutineEndTime,
   isRoutineSchedule,
   isSpeechVoice,
   type ListArchivedAgentTasksInput,
@@ -334,6 +335,7 @@ export function parseCreateRoutine(value: unknown): CreateRoutineInput {
     ...optionalLimitPolicy(value.limitPolicy),
     ...optionalMissedPolicy(value.missedPolicy),
     ...optionalRunPlace(value.runIn),
+    ...optionalEndTime(value.endsAt),
   };
 }
 
@@ -362,8 +364,16 @@ export function parseUpdateRoutine(value: unknown): UpdateRoutineInput {
     if (value.checkScript !== null) throw new Error("checkScript can only be removed.");
     parsed.checkScript = null;
   }
+  if (value.endsAt === null) parsed.endsAt = null;
+  else Object.assign(parsed, optionalEndTime(value.endsAt));
   if (Object.keys(parsed).length === 2) throw new Error("A routine update is required.");
   return parsed;
+}
+
+function optionalEndTime(value: unknown): { endsAt?: string } {
+  if (value === undefined) return {};
+  if (!isRoutineEndTime(value)) throw new Error(sourceText("error.backend.routineEndTimeInvalid"));
+  return { endsAt: value };
 }
 
 function optionalLimitPolicy(value: unknown): { limitPolicy?: RoutineLimitPolicy } {

@@ -1,9 +1,12 @@
 import {
+  isRoutineEnded,
+  isRoutineEndTime,
   isRoutinePausedByRun,
   isRoutineRunFields,
   isRoutineSchedule,
   ROUTINE_MISSED_POLICIES,
   ROUTINE_RUN_PLACES,
+  type RoutineEnded,
   type RoutineLimitPolicy,
   type RoutineMissedPolicy,
   type RoutinePausedByRun,
@@ -69,6 +72,8 @@ export interface EventRoutine {
   missedPolicy?: RoutineMissedPolicy;
   runIn?: RoutineRunPlace;
   pausedByRun?: RoutinePausedByRun;
+  endsAt?: string;
+  ended?: RoutineEnded;
   createdAt: string;
   updatedAt: string;
 }
@@ -84,6 +89,7 @@ export interface SaveEventRoutineInput {
   limitPolicy?: RoutineLimitPolicy;
   missedPolicy?: RoutineMissedPolicy;
   runIn?: RoutineRunPlace;
+  endsAt?: string | null;
 }
 
 export interface SaveEventRoutineResult {
@@ -263,6 +269,8 @@ function isEventRoutine(value: unknown): value is EventRoutine {
     (value.missedPolicy === undefined || isOneOf(ROUTINE_MISSED_POLICIES, value.missedPolicy)) &&
     (value.runIn === undefined || isOneOf(ROUTINE_RUN_PLACES, value.runIn)) &&
     (value.pausedByRun === undefined || isRoutinePausedByRun(value.pausedByRun)) &&
+    (value.endsAt === undefined || isRoutineEndTime(value.endsAt)) &&
+    (value.ended === undefined || isRoutineEnded(value.ended)) &&
     isTimestamp(value.createdAt) &&
     isTimestamp(value.updatedAt)
   );

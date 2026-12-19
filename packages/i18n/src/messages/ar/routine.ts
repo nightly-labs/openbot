@@ -494,5 +494,15 @@ export const messages = {
   "routine.webhook.domainHint":
     "يجب أن يرسل الوكيل على هذا النطاق كل طلب دون تغيير إلى hooks.openbot.run. تستخدمه جميع نقاط نهاية الويب هوك على هذا الخادم. اتركه فارغًا لاستخدام النطاق الافتراضي.",
   "routine.webhook.domainChecking": "جارٍ التحقق من النطاق…",
+  "routine.end.cutoffNotice": "وصلت المهمة الدورية «{name}» إلى وقت انتهائها وتوقفت. لن تُجرى فحوصات أخرى.",
+  "routine.settings.endTime.label": "وقت الانتهاء",
+  "routine.settings.endTime.help":
+    "في هذا الوقت، يوقف OpenBot المهمة الدورية وينشر تحديثًا واحدًا في الدردشة. يمكن للوكيل إنهاؤها قبل ذلك عند اكتمال المهمة.",
+  "routine.settings.endTime.add": "إضافة وقت الانتهاء",
+  "routine.settings.endTime.remove": "إزالة وقت الانتهاء",
+  "routine.settings.endsAt": "تنتهي {time}",
+  "routine.settings.endedDone": "اكتملت · {time}",
+  "routine.settings.endedCutoff": "توقفت عند وقت انتهائها · {time}",
+  "routine.settings.endTime.resumeHint": "لاستئناف هذه المهمة الدورية، عيّن وقت انتهاء لاحقًا أو أزِله.",
   "routine.webhook.domainFailed": "تعذّر حفظ النطاق.",
 } as const satisfies PartialTranslation<typeof source>;

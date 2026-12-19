@@ -70,6 +70,7 @@ export const messages = {
   "error.team.channelPictureUnsupported": "Esta conexión no admite imágenes de canal.",
   "error.team.channelDeleteUnsupported": "Esta conexión no admite la eliminación de canales.",
   "error.team.routineCheckScriptsUnsupported": "Esta conexión no admite scripts de comprobación de rutinas.",
+  "error.team.routineEndTimesUnsupported": "Esta conexión no admite la hora de fin de las rutinas.",
   "error.team.historyDeleteUnsupported": "Esta conexión no admite la eliminación del historial.",
   "error.team.channelTaskCancelUnsupported": "Esta conexión no admite la cancelación de tareas de canales.",
   "error.team.membersCannotDeleteChannels": "Los miembros no pueden eliminar canales.",

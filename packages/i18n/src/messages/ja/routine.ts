@@ -373,5 +373,17 @@ export const messages = {
   "routine.webhook.domainHint":
     "このドメインのプロキシは、各リクエストを変更せずに hooks.openbot.run へ送る必要があります。このサーバーのすべての Webhook エンドポイントで使われます。空欄にすると既定のドメインを使います。",
   "routine.webhook.domainChecking": "ドメインを確認しています…",
+  "routine.end.cutoffNotice":
+    "ルーティン「{name}」は終了時刻に達したため停止しました。これ以上のチェックは行われません。",
+  "routine.settings.endTime.label": "終了時刻",
+  "routine.settings.endTime.help":
+    "この時刻に OpenBot はルーティンを停止し、チャットに更新を 1 件投稿します。タスクが終わったら、エージェントはそれより早く終了できます。",
+  "routine.settings.endTime.add": "終了時刻を追加",
+  "routine.settings.endTime.remove": "終了時刻を削除",
+  "routine.settings.endsAt": "終了: {time}",
+  "routine.settings.endedDone": "完了 · {time}",
+  "routine.settings.endedCutoff": "終了時刻に停止 · {time}",
+  "routine.settings.endTime.resumeHint":
+    "このルーティンを再開するには、より遅い終了時刻を設定するか、終了時刻を削除してください。",
   "routine.webhook.domainFailed": "ドメインを保存できませんでした。",
 } as const satisfies PartialTranslation<typeof source>;

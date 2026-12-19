@@ -63,6 +63,7 @@ import {
   updateProfileToolSchema,
 } from "./agent/profile-tools";
 import { ROUTINE_NO_UPDATE_TOOL, ROUTINE_REPORT_FAILURE_TOOL } from "./agent/routine-quiet-runs";
+import { COMPLETE_ROUTINE_TOOL } from "./agent/routine-tools";
 import { captureScreenToolShape } from "./agent/screen-capture";
 import {
   assignAgentSectionToolSchema,
@@ -664,6 +665,14 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       missedPolicy: routineMissedPolicyZodSchema.optional(),
       runIn: routineRunPlaceZodSchema.optional(),
       checkScript: routineCheckScriptZodSchema.optional(),
+      endsAt: z
+        .string()
+        .min(1)
+        .max(64)
+        .describe(
+          "Optional end time of a temporary routine, such as a follow-up that waits for a reply or an event. ISO 8601 with an offset, such as 2026-12-24T18:00:00+01:00. At this time OpenBot stops the routine and tells the user once in the main chat, also when no model can run. When the condition is met before, call complete_routine.",
+        )
+        .optional(),
     },
   },
   {
@@ -718,6 +727,14 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       missedPolicy: routineMissedPolicyUpdateZodSchema.optional(),
       runIn: routineRunPlaceZodSchema.optional(),
       checkScript: routineCheckScriptUpdateZodSchema.optional(),
+      endsAt: z
+        .string()
+        .max(64)
+        .nullable()
+        .describe(
+          "End time, ISO 8601 with an offset. null or an empty string removes it. Only a person's message can move it later, remove it, or resume a routine that ended.",
+        )
+        .optional(),
     },
   },
   {
@@ -734,6 +751,14 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       "Queue one manual test run of an existing routine for this agent, or for another local agent when agentId is provided.",
     shape: {
       agentId: z.string().min(1).max(INPUT_LIMITS.identifier).optional(),
+      routineId: z.string().min(1).max(INPUT_LIMITS.identifier),
+    },
+  },
+  {
+    name: COMPLETE_ROUTINE_TOOL,
+    description:
+      "End a routine of this agent that has an end time (endsAt), when its condition is met before that time, such as when the reply or event that it waits for came. OpenBot stops the routine for good and cancels the end time check. Give your answer to the user in the same turn. Only a person's message can resume it.",
+    shape: {
       routineId: z.string().min(1).max(INPUT_LIMITS.identifier),
     },
   },

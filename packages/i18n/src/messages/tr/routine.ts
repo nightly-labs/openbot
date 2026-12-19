@@ -389,5 +389,16 @@ export const messages = {
   "routine.webhook.domainHint":
     "Bu alan adındaki bir proxy her isteği değiştirmeden hooks.openbot.run adresine göndermelidir. Bu sunucudaki tüm webhook uç noktaları onu kullanır. Varsayılanı kullanmak için boş bırakın.",
   "routine.webhook.domainChecking": "Alan adı denetleniyor…",
+  "routine.end.cutoffNotice": '"{name}" rutini bitiş zamanına ulaştı ve durdu. Başka kontrol yapılmayacak.',
+  "routine.settings.endTime.label": "Bitiş zamanı",
+  "routine.settings.endTime.help":
+    "Bu zamanda OpenBot rutini durdurur ve sohbete bir güncelleme gönderir. Görev bittiğinde ajan rutini daha erken bitirebilir.",
+  "routine.settings.endTime.add": "Bitiş zamanı ekle",
+  "routine.settings.endTime.remove": "Bitiş zamanını kaldır",
+  "routine.settings.endsAt": "Bitiş: {time}",
+  "routine.settings.endedDone": "Bitti · {time}",
+  "routine.settings.endedCutoff": "Bitiş zamanında durdu · {time}",
+  "routine.settings.endTime.resumeHint":
+    "Bu rutini sürdürmek için daha sonraki bir bitiş zamanı ayarlayın veya kaldırın.",
   "routine.webhook.domainFailed": "Alan adı kaydedilemedi.",
 } as const satisfies PartialTranslation<typeof source>;

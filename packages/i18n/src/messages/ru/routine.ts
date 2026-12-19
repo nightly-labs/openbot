@@ -434,5 +434,17 @@ export const messages = {
   "routine.webhook.domainHint":
     "Прокси на этом домене должен отправлять каждый запрос без изменений на hooks.openbot.run. Все конечные точки вебхуков этого сервера используют его. Оставьте пустым, чтобы использовать домен по умолчанию.",
   "routine.webhook.domainChecking": "Проверка домена…",
+  "routine.end.cutoffNotice":
+    "Регулярная задача «{name}» достигла времени окончания и остановлена. Новых проверок не будет.",
+  "routine.settings.endTime.label": "Время окончания",
+  "routine.settings.endTime.help":
+    "В это время OpenBot останавливает регулярную задачу и публикует одно сообщение в чате. Агент может завершить ее раньше, когда работа выполнена.",
+  "routine.settings.endTime.add": "Добавить время окончания",
+  "routine.settings.endTime.remove": "Удалить время окончания",
+  "routine.settings.endsAt": "Завершится {time}",
+  "routine.settings.endedDone": "Выполнена · {time}",
+  "routine.settings.endedCutoff": "Остановлена по времени окончания · {time}",
+  "routine.settings.endTime.resumeHint":
+    "Чтобы возобновить регулярную задачу, укажите более позднее время окончания или удалите его.",
   "routine.webhook.domainFailed": "Не удалось сохранить домен.",
 } as const satisfies PartialTranslation<typeof source>;

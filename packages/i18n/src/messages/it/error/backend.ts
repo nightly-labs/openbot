@@ -180,6 +180,8 @@ export const messages = {
   "error.backend.routineGone": "La routine non esiste più.",
   "error.backend.routineCheckScriptInvalid":
     "Lo script di controllo deve essere il nome di un file nella cartella degli script dell'agente.",
+  "error.backend.routineEndTimeInvalid": "L'ora di fine deve essere una data e un'ora valide.",
+  "error.backend.routineEndTimePassed": "L'ora di fine deve essere nel futuro.",
   "error.backend.routineRunGone": "Questa esecuzione della routine non esiste più.",
   "error.backend.routineProviderFailures":
     "Le richieste al fornitore non sono riuscite nelle ultime tre esecuzioni pianificate di «{name}». La pianificazione è ancora attiva. Controlla la cronologia delle esecuzioni e il modello dell’agente.",

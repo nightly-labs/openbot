@@ -239,6 +239,35 @@ released routine routes and the once routes do not carry the field, so the remot
 scripts from the capability's list route and send a removal to its remove route. Instance transfer
 keeps the script name.
 
+## Routine end times
+
+A temporary routine, such as a follow-up that waits for a reply or an event, has an end time (#34476).
+Migration 87 adds `ends_at`, `ended_at` and `end_reason` to `projection_agent_routines`; channel routines
+do not have them. The routine record shows `endsAt` and, while the routine is paused, `ended` with the
+time and the reason: `done` or `cutoff`.
+
+- The routine ends at the first of two events: the agent calls `complete_routine` in a routine run
+  when the reply or event comes, or the scheduler reaches `endsAt`. `RoutineStore.endRoutine` writes
+  the end only where `ended_at IS NULL`, so a duplicate call, a late run or a restart does not end the
+  routine again. An ended routine starts no run, and a webhook event for it is ignored.
+- At `endsAt` the scheduler (`RoutineScheduler.#endDueRoutines`) pauses the routine and, in the same
+  transaction, adds one fixed message to the main chat (`routine.end.cutoffNotice`, event type
+  `routine.end-notice`) with no model turn. The message reaches the user also when the agent is at its
+  usage limit or has no model. A paused routine gets no message at its end time.
+- Only a person can move the end time later, remove it, or resume an ended routine: the routine tools
+  refuse these changes when no person asked for them (`refuseEndTimeExtension`). The routine settings
+  can do all three. Resuming needs an end time in the future or no end time.
+- To skip a run with nothing new, the agent gives the routine a check script (see
+  [Routine check scripts](#routine-check-scripts)). The check runs before the model and costs no turn.
+
+On a joined host the routine settings use the optional `routine-end-times-v1` capability
+(`packages/contracts/src/team-protocol/routine-end-times-v1.ts`, host route `routeRoutineEndTimes` in
+`src/main/team-api/route-routine-end-times.ts`). An older host ignores `endsAt` on the released create
+and update routes, so the clients send it only to the set route of the capability, and merge the list
+route into their routine lists. A member reads the end times of a visible agent; a change needs manage
+access. A client of an older host does not show the field. Instance transfer keeps a future end time and
+imports a routine whose end time has passed as paused, with no end time.
+
 ## Personal follow-ups
 
 A follow-up belongs to a person. The list includes all connected servers that support

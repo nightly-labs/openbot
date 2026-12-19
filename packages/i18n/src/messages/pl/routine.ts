@@ -444,5 +444,16 @@ export const messages = {
   "routine.webhook.domainHint":
     "Proxy w tej domenie musi wysyłać każde żądanie bez zmian do hooks.openbot.run. Wszystkie endpointy webhooków na tym serwerze jej używają. Zostaw puste, aby użyć domyślnej.",
   "routine.webhook.domainChecking": "Sprawdzanie domeny…",
+  "routine.end.cutoffNotice":
+    "Rutyna „{name}” osiągnęła czas zakończenia i została zatrzymana. Kolejne sprawdzenia nie będą wykonywane.",
+  "routine.settings.endTime.label": "Czas zakończenia",
+  "routine.settings.endTime.help":
+    "O tej godzinie OpenBot zatrzymuje rutynę i publikuje jedną aktualizację w czacie. Agent może zakończyć ją wcześniej, gdy zadanie jest gotowe.",
+  "routine.settings.endTime.add": "Dodaj czas zakończenia",
+  "routine.settings.endTime.remove": "Usuń czas zakończenia",
+  "routine.settings.endsAt": "Kończy się {time}",
+  "routine.settings.endedDone": "Ukończona · {time}",
+  "routine.settings.endedCutoff": "Zatrzymana o czasie zakończenia · {time}",
+  "routine.settings.endTime.resumeHint": "Aby wznowić rutynę, ustaw późniejszy czas zakończenia lub go usuń.",
   "routine.webhook.domainFailed": "Nie udało się zapisać domeny.",
 } as const satisfies PartialTranslation<typeof source>;

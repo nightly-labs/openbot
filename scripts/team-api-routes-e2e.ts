@@ -729,6 +729,10 @@ import {
   ROUTINE_CHECK_SCRIPTS_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
 import {
+  ROUTINE_END_TIMES_CAPABILITY,
+  ROUTINE_END_TIMES_ROUTES,
+} from "@openbot/contracts/team-protocol/routine-end-times-v1";
+import {
   ROUTINE_PAUSE_REASONS_CAPABILITY,
   ROUTINE_PAUSE_REASONS_ROUTES,
 } from "@openbot/contracts/team-protocol/routine-pause-reasons-v1";
@@ -2339,8 +2343,11 @@ const fakeAgents: TeamApiAgents = {
     );
     if (current?.trigger.kind !== "schedule") throw new RoutineInputError(sourceText("error.backend.routineGone"));
     const { checkScript: _removedCheckScript, ...withoutCheckScript } = current;
+    const kept = input.checkScript === null ? withoutCheckScript : current;
+    const { endsAt: _removedEndsAt, ...withoutEndsAt } = kept;
     const saved: OwnedRoutineRecord = {
-      ...(input.checkScript === null ? withoutCheckScript : current),
+      ...(input.endsAt === null ? withoutEndsAt : kept),
+      ...(input.endsAt ? { endsAt: input.endsAt } : {}),
       ...routineChanges(input),
       ...(input.runIn ? { runIn: input.runIn } : {}),
       trigger: input.schedule ? { ...current.trigger, schedule: input.schedule } : current.trigger,
@@ -21300,6 +21307,137 @@ try {
       errorIs(gone, 404, sourceText("error.backend.routineGone")) &&
         errorIs(missing, 404, sourceText("error.team.agentNotFound")),
       [summary(gone), summary(missing)],
+    );
+    routineRecords = unchanged;
+  }
+
+  {
+    const capabilities = [AGENT_HIDDEN_CAPABILITY, ROUTINE_END_TIMES_CAPABILITY];
+    const unchanged = routineRecords;
+    const cutoff = { at: "2026-11-20T09:00:00.000Z", reason: "cutoff" } as const;
+    routineRecords = routineRecords.map((routine) =>
+      routine.id === "routine-ada"
+        ? { ...routine, endsAt: "2026-12-31T23:00:00.000Z" }
+        : { ...routine, active: false, ended: cutoff },
+    );
+    const updatesBefore = callsOf("updateRoutine").length;
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const older = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "the host advertises routine-end-times-v1 to a protocol 10 peer and not to a protocol 9 peer",
+      list(field(compatibility.body, "capabilities")).includes(ROUTINE_END_TIMES_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(ROUTINE_END_TIMES_CAPABILITY),
+      [summary(compatibility), summary(older)],
+    );
+    const unsupported = await call("POST", ROUTINE_END_TIMES_ROUTES.list, {
+      token: bobToken,
+      json: { agentId: "agent-ada" },
+    });
+    check(
+      "the end-time routes without the capability get 400 routineEndTimesUnsupported",
+      errorIs(unsupported, 400, sourceText("error.team.routineEndTimesUnsupported")),
+      summary(unsupported),
+    );
+    const member = await call("POST", ROUTINE_END_TIMES_ROUTES.list, {
+      token: bobToken,
+      json: { agentId: "agent-ada" },
+      capabilities,
+    });
+    const admin = await call("POST", ROUTINE_END_TIMES_ROUTES.list, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      capabilities,
+    });
+    check(
+      "a member reads the end time of each released schedule routine, an admin also reads the webhook routines, and nobody reads a `once` routine",
+      member.status === 200 &&
+        isDeepStrictEqual(member.body, { routines: [{ routineId: "routine-ada", endsAt: "2026-12-31T23:00:00.000Z" }] }) &&
+        isDeepStrictEqual(admin.body, {
+          routines: [
+            { routineId: "routine-ada", endsAt: "2026-12-31T23:00:00.000Z" },
+            { routineId: "routine-hook", endedAt: cutoff.at, endReason: "cutoff" },
+          ],
+        }),
+      [summary(member), summary(admin)],
+    );
+    accessLevels = { revision: 301, everyone: { "agent-ada": "view" }, roles: [] };
+    const viewerSet = await call("POST", ROUTINE_END_TIMES_ROUTES.set, {
+      token: bobToken,
+      json: { agentId: "agent-ada", routineId: "routine-ada", endsAt: null },
+      capabilities,
+    });
+    const viewerList = await call("POST", ROUTINE_END_TIMES_ROUTES.list, {
+      token: bobToken,
+      json: { agentId: "agent-ada" },
+      capabilities,
+    });
+    accessLevels = { revision: 302, everyone: {}, roles: [] };
+    check(
+      "a member who can only view the agent reads the end times and gets 403 on set",
+      viewerSet.status === 403 &&
+        isDeepStrictEqual(viewerList.body, member.body) &&
+        callsOf("updateRoutine").length === updatesBefore,
+      [summary(viewerSet), summary(viewerList)],
+    );
+    const moved = await call("POST", ROUTINE_END_TIMES_ROUTES.set, {
+      token: adaToken,
+      json: { agentId: "agent-ada", routineId: "routine-ada", endsAt: "2027-01-15T10:00:00.000Z" },
+      capabilities,
+    });
+    const removed = await call("POST", ROUTINE_END_TIMES_ROUTES.set, {
+      token: adaToken,
+      json: { agentId: "agent-ada", routineId: "routine-ada", endsAt: null },
+      capabilities,
+    });
+    const afterRemove = await call("POST", ROUTINE_END_TIMES_ROUTES.list, {
+      token: bobToken,
+      json: { agentId: "agent-ada" },
+      capabilities,
+    });
+    check(
+      "an admin moves and removes the end time through updateRoutine with no chat event, and the list then omits the routine",
+      moved.status === 200 &&
+        isDeepStrictEqual(moved.body, { routineId: "routine-ada", endsAt: "2027-01-15T10:00:00.000Z" }) &&
+        removed.status === 200 &&
+        isDeepStrictEqual(removed.body, { routineId: "routine-ada" }) &&
+        isDeepStrictEqual(callsOf("updateRoutine").slice(updatesBefore), [
+          [
+            { agentId: "agent-ada", routineId: "routine-ada", endsAt: "2027-01-15T10:00:00.000Z" },
+            { recordConversationEvent: false },
+          ],
+          [{ agentId: "agent-ada", routineId: "routine-ada", endsAt: null }, { recordConversationEvent: false }],
+        ]) &&
+        isDeepStrictEqual(afterRemove.body, { routines: [] }),
+      [summary(moved), summary(removed), summary(afterRemove)],
+    );
+    const invalid = await call("POST", ROUTINE_END_TIMES_ROUTES.set, {
+      token: adaToken,
+      json: { agentId: "agent-ada", routineId: "routine-ada", endsAt: "tomorrow" },
+      capabilities,
+    });
+    const onceRoutine = await call("POST", ROUTINE_END_TIMES_ROUTES.set, {
+      token: adaToken,
+      json: { agentId: "agent-ada", routineId: "routine-once", endsAt: null },
+      capabilities,
+    });
+    const gone = await call("POST", ROUTINE_END_TIMES_ROUTES.set, {
+      token: adaToken,
+      json: { agentId: "agent-ada", routineId: "routine-none", endsAt: null },
+      capabilities,
+    });
+    const missing = await call("POST", ROUTINE_END_TIMES_ROUTES.list, {
+      token: adaToken,
+      json: { agentId: "agent-none" },
+      capabilities,
+    });
+    check(
+      "an end time that is not a UTC time gets 400 from the wire codec, a `once` or unknown routine gets 404 routineGone, an unknown agent gets 404, and none of them saves",
+      invalid.status === 400 &&
+        errorIs(onceRoutine, 404, sourceText("error.backend.routineGone")) &&
+        errorIs(gone, 404, sourceText("error.backend.routineGone")) &&
+        errorIs(missing, 404, sourceText("error.team.agentNotFound")) &&
+        callsOf("updateRoutine").length === updatesBefore + 2,
+      [summary(invalid), summary(onceRoutine), summary(gone), summary(missing)],
     );
     routineRecords = unchanged;
   }

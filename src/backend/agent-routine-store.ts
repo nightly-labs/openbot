@@ -75,6 +75,9 @@ export class AgentRoutineStore extends RoutineStore {
             ...(routine.missedPolicy ? { missedPolicy: routine.missedPolicy } : {}),
             ...(routine.runIn ? { runIn: routine.runIn } : {}),
             ...(routine.checkScript ? { checkScript: routine.checkScript } : {}),
+            ...(routine.endsAt && !routine.ended && Date.parse(routine.endsAt) > now.getTime()
+              ? { endsAt: routine.endsAt }
+              : {}),
           },
           now,
         ),

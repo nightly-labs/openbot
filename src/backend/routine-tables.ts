@@ -19,6 +19,7 @@ export const ROUTINE_TABLES = {
     limitMessage: sourceText("error.backend.agentRoutineLimit", { limit: INPUT_LIMITS.agentRoutines }),
     runInColumn: true,
     checkScriptColumn: true,
+    endTimeColumns: true,
   },
   channel: {
     ownerKind: "channel",
@@ -36,5 +37,6 @@ export const ROUTINE_TABLES = {
     limitMessage: sourceText("error.backend.channelRoutineLimit", { limit: INPUT_LIMITS.agentRoutines }),
     runInColumn: false,
     checkScriptColumn: false,
+    endTimeColumns: false,
   },
 } satisfies { [Kind in RoutineTables["ownerKind"]]: RoutineTables & { ownerKind: Kind } };

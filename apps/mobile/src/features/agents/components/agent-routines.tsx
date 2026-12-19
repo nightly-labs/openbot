@@ -15,6 +15,7 @@ import { type MobileText, useText } from "@/shared/lib/text";
 import { AlarmClock, CircleCheck, Webhook } from "@/shared/ui/icons";
 import { isWebhookRoutine, type RoutineRecord, saveRoutineActive } from "./agent-record-editor";
 import { RoutineActiveSwitch } from "./routine-active-switch";
+import { routineEndText, routineEndTimePassed } from "./routine-end-time";
 import { TRIGGER_TEXT } from "./routine-trigger-picker";
 
 export function AgentRoutines({
@@ -113,8 +114,11 @@ function RoutineCard({
   const text = useText();
   const [success, muted] = useCSSVariable(["--openbot-success-text", "--openbot-text-grouped-secondary"]);
   const completed = routineCompleted(routine);
+  const endPassed = routineEndTimePassed(routine);
   const Icon = completed ? CircleCheck : isWebhookRoutine(routine) ? Webhook : AlarmClock;
-  const summary = routineSummary(routine, completed, text);
+  const summary = [routineSummary(routine, completed, text), routineEndText(routine, text)]
+    .filter((part) => part !== null)
+    .join(" · ");
   return (
     <SettingsSection>
       <View className="flex-row items-center gap-3 pr-4">
@@ -134,12 +138,17 @@ function RoutineCard({
             <Typography.Paragraph type="body-xs" numberOfLines={2} className="text-grouped-secondary">
               {summary}
             </Typography.Paragraph>
+            {endPassed ? (
+              <Typography.Paragraph type="body-xs" numberOfLines={2} className="text-grouped-secondary">
+                {text.t("mobile.agent.record.endTime.resumeHint")}
+              </Typography.Paragraph>
+            ) : null}
           </View>
         </Pressable>
         <RoutineActiveSwitch
           label={routine.name}
           value={active}
-          disabled={busy || completed}
+          disabled={busy || completed || endPassed}
           onValueChange={onActiveChange}
         />
       </View>

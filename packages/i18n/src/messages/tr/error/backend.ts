@@ -170,6 +170,8 @@ export const messages = {
   "error.backend.memoryGone": "Bu anı artık yok.",
   "error.backend.routineGone": "Bu rutin artık yok.",
   "error.backend.routineCheckScriptInvalid": "Kontrol betiği, ajanın betik klasöründeki bir dosyanın adı olmalıdır.",
+  "error.backend.routineEndTimeInvalid": "Bitiş zamanı geçerli bir tarih ve saat olmalıdır.",
+  "error.backend.routineEndTimePassed": "Bitiş zamanı gelecekte olmalıdır.",
   "error.backend.routineRunGone": "Bu rutin çalıştırması artık mevcut değil.",
   "error.backend.routineProviderFailures":
     "“{name}” için planlanan son üç çalıştırmada sağlayıcı istekleri başarısız oldu. Zamanlama hâlâ etkin. Çalıştırma geçmişini ve ajanın modelini kontrol edin.",

@@ -1,4 +1,5 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { isRoutineEndTime } from "@openbot/contracts/ipc";
 import {
   type EventRoutineOwner,
   type EventRoutineRef,
@@ -82,6 +83,14 @@ export function parseSaveEventRoutine(value: unknown): SaveEventRoutineInput {
     ...(input.missedPolicy === undefined ? {} : { missedPolicy: input.missedPolicy }),
     ...(input.runIn === undefined ? {} : { runIn: input.runIn }),
   };
+}
+
+export function parseLocalSaveEventRoutine(value: unknown): SaveEventRoutineInput {
+  const parsed = parseSaveEventRoutine(value);
+  const { endsAt } = record(value);
+  if (endsAt === undefined) return parsed;
+  if (endsAt === null || isRoutineEndTime(endsAt)) return { ...parsed, endsAt };
+  throw new Error(sourceText("error.backend.routineEndTimeInvalid"));
 }
 
 export function parseListEventActivity(value: unknown): ListEventActivityInput {

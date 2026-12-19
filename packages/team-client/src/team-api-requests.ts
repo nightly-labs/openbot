@@ -22,6 +22,7 @@ import {
   type BranchAgentTaskInput,
   type CancelQueuedMessageInput,
   type ConversationSnapshot,
+  type CreateRoutineInput,
   decodeChannel,
   decodeChannelMemories,
   decodeChannelMemory,
@@ -73,6 +74,7 @@ import {
   type RespondToBrowserTakeoverInput,
   type RetryTurnInput,
   type Routine,
+  type RoutineEnded,
   type RoutineRunPlace,
   remoteBrowserSecretResponse,
   type SetAgentMemoryInclusionInput,
@@ -164,6 +166,12 @@ import {
   ROUTINE_CHECK_SCRIPTS_ROUTES,
   type RoutineCheckScriptEntry,
 } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
+import {
+  decodeRoutineEndTime,
+  decodeRoutineEndTimes,
+  ROUTINE_END_TIMES_ROUTES,
+  type RoutineEndTimeEntry,
+} from "@openbot/contracts/team-protocol/routine-end-times-v1";
 import {
   decodeRoutinePauseReasons,
   ROUTINE_PAUSE_REASONS_ROUTES,
@@ -1124,6 +1132,39 @@ export function withRoutineCheckScripts<R extends { id: string; checkScript?: st
   });
 }
 
+export function withRoutineEndTimes<R extends { id: string; endsAt?: string; ended?: RoutineEnded }>(
+  routines: readonly R[],
+  endTimes: readonly RoutineEndTimeEntry[],
+): R[] {
+  if (endTimes.length === 0) return [...routines];
+  const endOf = new Map(endTimes.map((entry) => [entry.routineId, entry]));
+  return routines.map((routine) => {
+    const entry = endOf.get(routine.id);
+    if (!entry) return routine;
+    return {
+      ...routine,
+      ...(entry.endsAt ? { endsAt: entry.endsAt } : {}),
+      ...(entry.ended ? { ended: entry.ended } : {}),
+    };
+  });
+}
+
+export function withRoutineEndTime(routine: Routine, entry: RoutineEndTimeEntry): Routine {
+  const { endsAt: _endsAt, ended: _ended, ...rest } = routine;
+  return {
+    ...rest,
+    ...(entry.endsAt ? { endsAt: entry.endsAt } : {}),
+    ...(entry.ended && !routine.active ? { ended: entry.ended } : {}),
+  };
+}
+
+export function setRoutineEndTime(
+  request: TeamApiRequest,
+  input: { agentId: string; routineId: string; endsAt: string | null },
+): Promise<RoutineEndTimeEntry> {
+  return request("POST", ROUTINE_END_TIMES_ROUTES.set, decodeRoutineEndTime, input);
+}
+
 export function withRoutinePauseReasons<R extends { id: string; active: boolean }>(
   routines: readonly R[],
   reasons: readonly RoutinePauseReasonEntry[],
@@ -1146,6 +1187,7 @@ export function teamAgentRoutinesApi(
   once: () => boolean = () => false,
   pauseReasons: () => boolean = () => false,
   checkScripts: () => boolean = () => false,
+  endTimes: () => boolean = () => false,
 ): TeamAgentRoutinesApi {
   const send: RoutinesOncePost = (path, decode, body) => request("POST", path, decode, body);
   const withRunPlace = async (
@@ -1163,7 +1205,7 @@ export function teamAgentRoutinesApi(
     return { ...routine, runIn: place.runIn };
   };
   const listRoutines = async (agentId: string): Promise<Routine[]> => {
-    const [list, places, reasons, extra, scripts] = await Promise.all([
+    const [list, places, reasons, extra, scripts, ends] = await Promise.all([
       request("GET", TEAM_API_ROUTES.agent.routines(agentId), decodeRoutines),
       runPlaces()
         ? request("POST", ROUTINE_RUN_PLACE_ROUTES.list, decodeRoutineRunPlaces, { agentId })
@@ -1173,10 +1215,35 @@ export function teamAgentRoutinesApi(
       checkScripts()
         ? request("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.list, decodeRoutineCheckScripts, { agentId }).catch(() => [])
         : Promise.resolve([]),
+      endTimes()
+        ? request("POST", ROUTINE_END_TIMES_ROUTES.list, decodeRoutineEndTimes, { agentId }).catch(() => [])
+        : Promise.resolve([]),
     ]);
-    return withRoutineCheckScripts(
-      [...withRoutinePauseReasons(withRoutineRunPlaces(list, places), reasons), ...extra],
-      scripts,
+    return withRoutineEndTimes(
+      withRoutineCheckScripts(
+        [...withRoutinePauseReasons(withRoutineRunPlaces(list, places), reasons), ...extra],
+        scripts,
+      ),
+      ends,
+    );
+  };
+  const requireEndTimes = (endsAt: string | null | undefined) => {
+    if (endsAt !== undefined && !endTimes()) throw new Error(sourceText("error.team.routineEndTimesUnsupported"));
+  };
+  const createReleasedRoutine = async ({ runIn, ...input }: Omit<CreateRoutineInput, "endsAt">): Promise<Routine> => {
+    if (isOnceSchedule(input.schedule)) {
+      requireReleasedScheduleOn(input.schedule, once());
+      return createOnceAgentRoutine(send, { ...input, ...(runIn === undefined ? {} : { runIn }) });
+    }
+    return withRunPlace(
+      await request(
+        "POST",
+        TEAM_API_ROUTES.agent.routines(input.agentId),
+        decodeRoutine,
+        decodeTeamProtocolV2Json(input),
+      ),
+      runIn,
+      true,
     );
   };
   const updateReleasedRoutine = async ({ runIn, ...input }: UpdateRoutineInput): Promise<Routine> => {
@@ -1194,23 +1261,28 @@ export function teamAgentRoutinesApi(
   };
   return {
     listRoutines,
-    createRoutine: async ({ runIn, ...input }) => {
-      if (isOnceSchedule(input.schedule)) {
-        requireReleasedScheduleOn(input.schedule, once());
-        return createOnceAgentRoutine(send, { ...input, ...(runIn === undefined ? {} : { runIn }) });
+    createRoutine: async ({ endsAt, ...input }) => {
+      requireEndTimes(endsAt);
+      const created = await createReleasedRoutine(input);
+      if (endsAt === undefined) return created;
+      try {
+        return withRoutineEndTime(
+          created,
+          await setRoutineEndTime(request, { agentId: created.agentId, routineId: created.id, endsAt }),
+        );
+      } catch (error) {
+        await request("DELETE", TEAM_API_ROUTES.agent.routine(created.agentId, created.id), ignoreResponse).catch(
+          () => undefined,
+        );
+        throw error;
       }
-      return withRunPlace(
-        await request(
-          "POST",
-          TEAM_API_ROUTES.agent.routines(input.agentId),
-          decodeRoutine,
-          decodeTeamProtocolV2Json(input),
-        ),
-        runIn,
-        true,
-      );
     },
-    updateRoutine: async ({ checkScript, ...input }) => {
+    updateRoutine: async ({ checkScript, endsAt, ...input }) => {
+      requireEndTimes(endsAt);
+      const endTime =
+        endsAt === undefined
+          ? undefined
+          : await setRoutineEndTime(request, { agentId: input.agentId, routineId: input.routineId, endsAt });
       if (checkScript === null) {
         if (!checkScripts()) throw new Error(sourceText("error.team.routineCheckScriptsUnsupported"));
         await request("POST", ROUTINE_CHECK_SCRIPTS_ROUTES.remove, decodeRemovedRoutineCheckScript, {
@@ -1223,7 +1295,8 @@ export function teamAgentRoutinesApi(
         if (!routine) throw new Error(sourceText("error.backend.routineGone"));
         return routine;
       }
-      const updated = await updateReleasedRoutine(input);
+      const released = await updateReleasedRoutine(input);
+      const updated = endTime ? withRoutineEndTime(released, endTime) : released;
       if (checkScript !== null) return updated;
       const { checkScript: _removed, ...rest } = updated;
       return rest;

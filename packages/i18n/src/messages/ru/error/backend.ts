@@ -174,6 +174,8 @@ export const messages = {
   "error.backend.memoryGone": "Такой записи памяти больше нет.",
   "error.backend.routineGone": "Такой регулярной задачи больше нет.",
   "error.backend.routineCheckScriptInvalid": "Скрипт проверки должен быть именем файла в папке скриптов агента.",
+  "error.backend.routineEndTimeInvalid": "Время окончания должно быть корректной датой и временем.",
+  "error.backend.routineEndTimePassed": "Время окончания должно быть в будущем.",
   "error.backend.routineRunGone": "Этого запуска регулярной задачи больше нет.",
   "error.backend.routineProviderFailures":
     "В трёх последних запусках «{name}» по расписанию произошли ошибки при запросах к провайдеру. Расписание по-прежнему активно. Проверьте историю запусков и модель агента.",
