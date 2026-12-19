@@ -609,3 +609,8 @@ does not use systemd.
   (`bwrap: Failed to make / slave: Operation not permitted`, #9694). The chat then shows a warning
   that tells the user to choose Ask first or Full access. Agents with these two options do not use
   bubblewrap.
+- A Claude agent with Workspace only access also runs its commands in bubblewrap, and fails in the
+  same way (#32481). For a command whose exit code 1 is a normal result, such as `grep` or `diff`,
+  Claude Code returns this failure as a result that is not an error, so OpenBot looks for the
+  bubblewrap failure in each command result. The chat then shows a warning that tells the user to
+  choose Full access or another provider.
