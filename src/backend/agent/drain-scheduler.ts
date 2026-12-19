@@ -1098,6 +1098,9 @@ export class DrainScheduler {
       const meetingContext =
         taskThreadId && question !== undefined ? this.meetingContext(agent, taskThreadId, question) : undefined;
       let shownReportsSent = false;
+      const routineFor = (item: DeliveryContext) =>
+        item.delivery.sender.kind === "routine" ? this.#routines.runForDelivery(item.delivery.id) : null;
+      const primaryRoutine = routineFor(context);
       const promptInput = (executionText: string | undefined) => {
         const continued = new Set<string>();
         const routineTasksSent = new Set<string>();
@@ -1112,8 +1115,7 @@ export class DrainScheduler {
               continued.add(resumeAfterUsageLimit.turnId);
               sentRecapWorkSteps.set(resumeAfterUsageLimit.turnId, resumeAfterUsageLimit.workSteps);
             }
-            const routineRun =
-              item.delivery.sender.kind === "routine" ? this.#routines.runForDelivery(item.delivery.id) : null;
+            const routineRun = item === context ? primaryRoutine : routineFor(item);
             const followsUpOwnAnswer = this.#mailbox.followsUpOwnAnswer(item.delivery);
             return deliveryPromptInput(repeated ? rest : item, {
               agentNames,
@@ -1321,6 +1323,7 @@ export class DrainScheduler {
             effort: agent.reasoningEffort,
             sessionSettings: sessionSettingsOverrides(this.#store.get(agent.id) ?? agent),
             clientUserMessageId: delivery.id,
+            ...(client.provider === "claude" && primaryRoutine?.kind === "scheduled" ? { scheduledRoutine: true } : {}),
             ...((context.resumeAfterUsageLimit || planNote !== undefined) && client.provider !== "codex"
               ? { clientTurnId: randomUUID() }
               : {}),
