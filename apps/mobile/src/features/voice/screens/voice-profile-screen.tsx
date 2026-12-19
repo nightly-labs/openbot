@@ -42,6 +42,11 @@ function joinChunks(chunks: readonly Uint8Array[]): Uint8Array {
   return joined;
 }
 
+function recordedMs(chunks: readonly Uint8Array[]): number {
+  const bytes = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
+  return (bytes / SAMPLE_BYTES_PER_SECOND) * 1_000;
+}
+
 async function storePhoneProfile(embedding: number[]): Promise<void> {
   await saveVoiceProfile(embedding);
   await saveVoiceSettings({ onlyMyVoice: true });
@@ -70,7 +75,7 @@ export function useVoiceRecording(
 
   const save = async (pcm: Uint8Array) => {
     const { t } = currentText();
-    if ((pcm.byteLength / SAMPLE_BYTES_PER_SECOND) * 1_000 < SHORTEST_RECORDING_MS) {
+    if (recordedMs([pcm]) < SHORTEST_RECORDING_MS) {
       onError({ text: t("mobile.settings.voice.profile.tooShort") });
       setRecording({ phase: "idle" });
       busy.current = false;
@@ -111,7 +116,7 @@ export function useVoiceRecording(
     const audio = native.addListener("onCaptureAudio", ({ pcm }) => chunks.current.push(base64ToBytes(pcm)));
     const ended = native.addListener("onCaptureEnd", ({ error }) => {
       if (stopper.current !== finish) return;
-      if (!error) {
+      if (!error || recordedMs(chunks.current) >= SHORTEST_RECORDING_MS) {
         stop();
         return;
       }
