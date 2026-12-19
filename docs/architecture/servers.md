@@ -462,10 +462,14 @@ a voice name only when the contract lists it.
 host by Gemini 4 Live (`gemini-4-live`), with a Gemini API key of the host. An owner or admin saves the
 key in Server Settings → Agent defaults (`/v1/admin/gemini-live-voice/key`); on the host computer it is in
 Settings → Voice. The key is encrypted in `gemini-live-key.json` and never leaves the host.
-`/v1/gemini-live-voice/status` tells each member if the host has a key. When the host has no key, the
-desktop app uses Codex live voice or the normal voice conversation. The web client has no other voice
-kind while Gemini live voice is on (its switch turns Codex live voice off), so the voice pill shows
-`error.voice.geminiLive.serverKeyRequired`, which names the next step.
+`/v1/gemini-live-voice/status` tells each member if the host has a key. While Gemini live voice is on
+(its switch turns Codex live voice off), the desktop app always starts a Gemini live voice
+conversation and never falls back to the normal voice conversation, which can download a local
+speech model. When the host has no key, the voice pill shows
+`error.voice.geminiLive.serverKeyRequired`; when the host does not have `gemini-live-voice-v1`, it
+shows `error.team.geminiLiveVoiceUnsupported`; for an agent on this computer with no key, it shows
+`error.voice.cloud.keyRequired`. Each names the next step. The web client offers Gemini live voice
+only when the host has the capability, and then shows the same key error.
 
 `POST /v1/gemini-live-voice/start` takes `{ agentId }`. The host asks Google for a one-use ephemeral
 token (`POST /v1beta/auth_tokens`, 1 minute to start, 30 minutes to talk) with the setup locked in it:
