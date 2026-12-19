@@ -750,7 +750,7 @@ async function main(): Promise<void> {
     const forbidden = await runCase("registration-forbidden", ["none"], 1, { registrationForbidden: "forbidden" });
     check(
       forbidden,
-      forbidden.attempts[0]?.error === registrationRefused,
+      forbidden.attempts[0]?.error === sourceText("error.backend.mcpSignInAppNeeded"),
       `the attempt reported: ${forbidden.attempts[0]?.error}`,
     );
     check(forbidden, forbidden.pagesOpened === 0, "a sign-in page opened with no registered client");
