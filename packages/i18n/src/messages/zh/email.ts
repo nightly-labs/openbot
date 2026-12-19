@@ -29,6 +29,7 @@ export const messages = {
   "email.place.drafts": "草稿",
   "email.place.sent": "已发送",
   "email.place.archive": "归档",
+  "email.place.junk": "垃圾邮件",
   "email.place.folder": "文件夹",
   "email.place.tag": "标签",
 

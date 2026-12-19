@@ -29,6 +29,7 @@ export const messages = {
   "email.place.drafts": "임시보관함",
   "email.place.sent": "보낸편지함",
   "email.place.archive": "보관함",
+  "email.place.junk": "스팸함",
   "email.place.folder": "폴더",
   "email.place.tag": "태그",
 

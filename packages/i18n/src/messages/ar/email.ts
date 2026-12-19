@@ -29,6 +29,7 @@ export const messages = {
   "email.place.drafts": "المسودات",
   "email.place.sent": "المرسلة",
   "email.place.archive": "الأرشيف",
+  "email.place.junk": "بريد عشوائي",
   "email.place.folder": "مجلد",
   "email.place.tag": "وسم",
 
