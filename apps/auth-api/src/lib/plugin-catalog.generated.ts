@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "27b2b3d9e761c3dc5dc79e8a4717bcf7151fcf9d50abfb7bb42ca2e90e860f9c",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1333,6 +1333,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "1374e86cc438c219b35ba5e8aa3b73381e149c8d865b28614a3b8ee297b76774",
+    },
+    {
+      slug: "salvy",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "0019e20601cc37b239f75899eee70992e377c20c7aa9993198d5e46ae4a0b8c0",
     },
     {
       slug: "sanity",
@@ -9616,6 +9622,45 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.salesloft.com",
     privacyPolicyUrl: "https://www.salesloft.com/legal/privacy-policies",
     termsUrl: "https://www.salesloft.com/legal/msa",
+    skills: [],
+  },
+  salvy: {
+    slug: "salvy",
+    name: "Salvy",
+    tagline: "Corporate mobile lines in Brazil",
+    description:
+      "Salvy lets agents manage a company's mobile lines in Brazil: order lines, eSIMs, and virtual numbers, read the SMS messages a line receives, change plans, block or cancel lines, request number portability, and read data usage, invoices, employees, and assets. Each user signs in to their own Salvy account through the browser.",
+    category: "productivity",
+    creatorName: "Salvy",
+    iconUrl: "https://app.salvy.com.br/assets/salvy-app-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-data-usage", text: "Which lines used more than 80% of their data this month?" },
+      { id: "prompt-new-line", text: "Order a new eSIM line on the 10 GB plan for Jordan." },
+      {
+        id: "prompt-virtual-number",
+        text: "Create a virtual number in area code 11 and show me the SMS messages it receives.",
+      },
+      { id: "prompt-invoice", text: "Summarize last month's invoice by cost center." },
+    ],
+    apps: [
+      {
+        id: "app-salvy-mcp",
+        name: "Salvy",
+        description:
+          "Lines, virtual numbers, SMS, plans, usage, invoices, employees, and assets, over Salvy's MCP server with browser sign-in.",
+        iconUrl: "https://app.salvy.com.br/assets/salvy-app-icon.png",
+        server: {
+          name: "salvy",
+          transport: "http",
+          url: "https://mcp.salvy.com.br/mcp",
+          auth: [{ id: "salvy-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://salvy.com.br",
+    privacyPolicyUrl: "https://salvy.com.br/politica-de-privacidade",
+    termsUrl: "https://salvy.com.br/termos-e-condicoes-linhas-corporativas",
     skills: [],
   },
   sanity: {
