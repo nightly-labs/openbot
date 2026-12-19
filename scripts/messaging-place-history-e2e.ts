@@ -173,8 +173,12 @@ const slackReads: URLSearchParams[] = [];
 const slackMessages = Array.from({ length: 105 }, (_, index) => ({
   ts: `${1_700_000_000 + index}.123000`,
   user: "U1",
-  text: index === 0 || index === 2 ? "Friday report" : `Message ${index}`,
+  text: index === 0 || index === 2 ? "Friday report" : `Message ${index}`.padEnd(2000, "x"),
 }));
+slackMessages.unshift(
+  { ts: "1699999999.123800", user: "U1", text: "Earlier" },
+  { ts: "1699999999.123900", user: "U1", text: "Later" },
+);
 const slack = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
@@ -198,10 +202,11 @@ const slack = Bun.serve({
         slackReads.push(params);
         const latest = params.get("latest");
         const messages = slackMessages.filter(({ ts }) => !latest || Number(ts) < Number(latest)).reverse();
-        return Response.json({ ok: true, messages: messages.slice(0, Number(params.get("limit"))) });
+        const page = messages.slice(0, Number(params.get("limit")));
+        return Response.json({ ok: true, messages: page });
       }
       case "/api/conversations.replies":
-        return Response.json({ ok: true, messages: slackMessages.slice(0, 4) });
+        return Response.json({ ok: true, messages: slackMessages.slice(2, 6) });
       default:
         return Response.json({ ok: false, error: "unknown_method" });
     }
@@ -346,7 +351,13 @@ try {
       assert.equal(params.get("channel"), slackChannel);
       assert.equal(params.get("limit"), String(args.limit));
       assert.ok(Array.isArray(read.result.messages));
-      return { params, ids: read.result.messages.map((entry) => record(entry).id), note: String(read.result.note) };
+      const messages = read.result.messages.map(record);
+      return {
+        params,
+        ids: messages.map((entry) => entry.id),
+        oldestTime: messages[0]?.sentAt,
+        note: String(read.result.note),
+      };
     }
 
     await step("Slack reads the newest page in time order without a cutoff", async () => {
@@ -402,6 +413,23 @@ try {
       assert.deepEqual(earlier, ["1700000001.123000"]);
       assert.deepEqual(matching, ["1700000000.123000"]);
       return { recent, earlier, matching };
+    });
+
+    await step("Slack keeps messages in the same millisecond on consecutive pages", async () => {
+      const first = await readSlack({ before: "2023-11-14T22:13:20Z", limit: 1 });
+      assert.equal(first.oldestTime, "2023-11-14T22:13:19.123900Z");
+      const second = await readSlack({ before: first.oldestTime, limit: 1 });
+      assert.deepEqual(second.ids, ["1699999999.123800"]);
+      return { first: first.ids, second: second.ids };
+    });
+
+    await step("the next Slack page includes matches left out by the text limit", async () => {
+      const page = await readSlack({ limit: 15, query: "Message" });
+      assert.ok(page.ids.length > 0 && page.ids.length < 15);
+      assert.ok(page.note.includes("sentAt"), page.note);
+      const next = await readSlack({ limit: 1, before: page.oldestTime, query: "Message" });
+      assert.equal(Number(page.ids[0]) - Number(next.ids[0]), 1);
+      return { returned: page.ids.length, next: next.ids };
     });
 
     await step("the place list shows the channel that OpenBot can view, and not the hidden one", async () => {

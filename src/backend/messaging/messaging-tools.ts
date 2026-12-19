@@ -272,9 +272,11 @@ export function parseMessagingTool(tool: string, args: unknown): MessagingToolCa
 }
 
 function historyFilter(data: { query?: string | undefined; before?: string | undefined }): HistoryFilter {
+  const microseconds = data.before?.match(/\.\d{3}(\d{1,3})/u)?.[1];
   return {
     ...(data.query ? { query: data.query } : {}),
     ...(data.before ? { before: new Date(data.before).toISOString() } : {}),
+    ...(microseconds ? { beforeMicroseconds: microseconds.padEnd(3, "0") } : {}),
   };
 }
 
