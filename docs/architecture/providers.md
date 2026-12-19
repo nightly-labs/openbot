@@ -51,6 +51,12 @@ one `name` string, and returns the original schemas for up to ten qualified name
 `agent/tool-guidance.ts`. Identical guidance appears once per response. The initial catalog lists
 names without schemas.
 
+For Codex, `tool_describe` and `tool_search` send complete schemas in batches. Codex can cut the middle
+of a long tool reply. OpenBot measures the JSON reply, including guidance and MCP hints. It removes
+whole schemas from the end until the reply fits in 40,000 bytes or one schema remains. It lists the
+deferred names in `remainingNames` for the next `tool_describe` call. Search keeps a summary for each
+deferred schema.
+
 `tool_call` accepts `{ name: "namespace.tool", arguments: { ... } }`, and `tool` as an alias of `name`, because
 a refused call costs a model step. The router resolves only
 original built-in names. It preserves the request, thread, turn, and call identifiers and the abort

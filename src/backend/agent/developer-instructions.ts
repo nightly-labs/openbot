@@ -557,7 +557,7 @@ export function developerInstructionParts(
     `${
       options.catalogAsMcpTools
         ? "Each OpenBot and browser tool is its own tool named mcp__<server>__<tool>, such as mcp__editor_openbot_<tag>__channel_result for openbot.channel_result. A name such as openbot.<tool> or openbot_browser.<tool> in these instructions or in a tool result means that tool. Call it directly when it is in your tool list. Otherwise find it with your tool_search and run it with your tool_call under the exact name that tool_search lists, never under the dotted name. Reuse known schemas. Use tool_describe for missing schemas and guidance."
-        : "Find built-ins with openbot.tool_search. Reuse schemas. Load missing schemas and guidance in one openbot.tool_describe({names:[...]}). Run them with openbot.tool_call and the exact namespace.tool name."
+        : "Find built-ins with openbot.tool_search. Reuse schemas. For missing ones, use openbot.tool_describe({names:[...]}). Repeat for remainingNames. Use openbot.tool_call with the exact namespace.tool name."
     }${
       agent.provider === "codex"
         ? " In exec, ALL_TOOLS omits openbot, openbot_browser and image_gen tools; call them directly. Open a local image, or one for image_gen to copy, with openbot.read_image: view_image in exec drops a file over 6 MB. image_gen makes GPT Image pictures; use openbot.generate_image only when the user asks for OpenBot credits or names a model of another maker."

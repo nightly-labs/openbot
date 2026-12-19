@@ -44,7 +44,7 @@ const BROWSER_VAULT_TOOLS = new Set([
 
 function browserGuidance(tool: string, options: ToolGuidanceOptions): string[] {
   const core = [
-    "Use one tool_describe for missing schemas.",
+    "Use tool_describe for missing schemas.",
     "openbot_browser is OpenBot's private persistent browser. Prefer revision-bound refs and unique role/name targets, then text, CSS, and coordinates. Input actions return a short status, not a snapshot. Tabs stay open across turns and restarts, at most 25: close a tab with close_tab when the task no longer needs it, unless the user wants to keep or see it. After navigation, a layout change, or a covered-target error, take a fresh snapshot and resolve the target again; do not reuse old coordinates or repeat coordinate clicks.",
     "The user does not see your page images. To show the user a page, call screenshot with save: true, then attach the saved path with openbot.attach_files_to_response.",
     "After a submit, booking, or other change on a site, read a fresh snapshot or wait_for the expected result before you report the outcome. Current confirmation of the requested item, such as a success message or a cancel control, wins over a list that did not update; a waitlist place is not a booking. When it stays unclear, say what you saw; do not submit again.",
