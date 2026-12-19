@@ -563,10 +563,10 @@ function numberAdditions(text: string): string {
   return lines.join("\n");
 }
 
-function buildDiffPayload({ range, files }: ReviewScope, highEffort: boolean) {
+function buildDiffPayload({ range, files }: ReviewScope) {
   if (!files.length) return { text: "", omitted: [] };
   let text = "";
-  for (const context of [highEffort ? 20 : 8, 3]) {
+  for (const context of [6, 3]) {
     text = git(["--literal-pathspecs", "diff", "--find-renames", `--unified=${context}`, ...range, "--", ...files]);
     const size = Buffer.byteLength(text);
     if (size <= INLINE_DIFF_MAX_BYTES && size + 2 * fenceLength(text) <= INLINE_DIFF_MAX_BYTES)
@@ -592,22 +592,25 @@ function buildDiffPayload({ range, files }: ReviewScope, highEffort: boolean) {
   return { text: kept.join(""), omitted };
 }
 
-function loadInstructions(reviewerSha: string, changedFiles: string[]): string {
-  const prompt = git(["show", `${reviewerSha}:.github/norbiai-review-prompt.md`]).trim();
-  if (!prompt) throw new Error("Missing review prompt at reviewer commit");
-
-  const nestedAgents = git(["ls-tree", "-r", "-z", "--name-only", reviewerSha])
+function directoryRules(reviewerSha: string, changedFiles: string[]): string[] {
+  return git(["ls-tree", "-r", "-z", "--name-only", reviewerSha])
     .split("\0")
     .filter((filePath) => filePath.endsWith("/AGENTS.md"))
     .sort()
     .filter((agentPath) => {
       const dir = agentPath.slice(0, -"AGENTS.md".length);
       return changedFiles.some((changed) => changed.startsWith(dir));
-    });
+    })
+    .map((path) => `## ${path}\n\n${git(["show", `${reviewerSha}:${path}`]).trim()}`);
+}
 
-  if (nestedAgents.length === 0) return prompt;
-  const sections = nestedAgents.map((path) => `### ${path}\n\n${git(["show", `${reviewerSha}:${path}`]).trim()}`);
-  return `${prompt}\n\n## Directory rules\n\nRead from the reviewer commit. Do not read AGENTS.md from the checkout.\n\n${sections.join("\n\n")}`;
+function reviewDescription(body: string): string {
+  if (!/^## What changed[ \t]*$/im.test(body)) return body.trim();
+  return body
+    .split(/(?=^## )/m)
+    .filter((section) => !/^## (?:Verification|Screenshots|Council vote)[ \t]*$/im.test(section))
+    .join("")
+    .trim();
 }
 
 function composePrompt(
@@ -618,12 +621,13 @@ function composePrompt(
   { files, reviewedSha, range }: ReviewScope,
   diff: ReturnType<typeof buildDiffPayload>,
   history: ReturnType<typeof loadHistory>,
-): string {
+) {
+  const profile = git(["show", `${pr.reviewerSha}:.github/norbiai-review-prompt.md`]);
+  if (!profile.trim()) throw new Error("Missing review prompt at reviewer commit");
   const active = history.previous?.findings ?? [];
-  const rules = loadInstructions(pr.reviewerSha, [...files, ...active.map((item) => item.file)]);
   const gitPrefix = `${gitCmd} -C "${repoDir}" --literal-pathspecs`;
   const sections = [
-    rules,
+    ...directoryRules(pr.reviewerSha, [...files, ...active.map((item) => item.file)]),
     "## Review scope",
     reviewedSha
       ? `Last reviewed commit: ${reviewedSha}. Review only the changes since then and their direct effects.`
@@ -653,7 +657,8 @@ function composePrompt(
     `PR #${config.prNumber}: ${pr.title}\nBase SHA: ${pr.baseSha}\nHead SHA: ${pr.headSha}`,
     `Changed files (${files.length}):\n${files.map((file) => `- ${file}`).join("\n")}`,
   );
-  if (pr.body.trim()) sections.push(pr.body.trim());
+  const description = reviewDescription(pr.body);
+  if (description) sections.push(description);
   if (diff.text) {
     sections.push(`${fence}diff\n${showNumbers ? numbered : diff.text}\n${fence}`);
   }
@@ -665,7 +670,7 @@ function composePrompt(
       maintainer_comments: history.maintainerComments,
     }),
   );
-  return sections.join("\n\n");
+  return { profile, prompt: sections.join("\n\n") };
 }
 
 function readSignature(step: JsonObject): string | null {
@@ -680,7 +685,7 @@ function readSignature(step: JsonObject): string | null {
 }
 
 async function runAgyReviewer(
-  prompt: string,
+  { profile, prompt }: ReturnType<typeof composePrompt>,
   repoDir: string,
   config: Config,
   effort: "medium" | "high",
@@ -693,7 +698,9 @@ async function runAgyReviewer(
 
   try {
     const hookDir = join(workspaceDir, ".agents");
-    mkdirSync(hookDir, { recursive: true });
+    const agentsDir = join(hookDir, "agents");
+    mkdirSync(agentsDir, { recursive: true });
+    writeFileSync(join(agentsDir, "norbiai.md"), profile);
     const deny = {
       matcher:
         ".*browser.*|.*subagent.*|swarm.*|search_web|search_marketplace|run_workflow|schedule|generate_image|send_message|manage_inbox|delete_knowledge|notebook_.*",
@@ -727,6 +734,8 @@ async function runAgyReviewer(
       "stream-json",
       "--json-schema",
       schemaPath,
+      "--agent",
+      "norbiai",
       "--model",
       config.model,
       "--effort",
@@ -927,7 +936,7 @@ async function reviewChanges(
     config.fullReview ||
     active.some((item) => item.severity === "blocker") ||
     scope.files.some((file) => HIGH_EFFORT_PATHS.some((path) => file.startsWith(path)));
-  const diff = buildDiffPayload(scope, high);
+  const diff = buildDiffPayload(scope);
   const effort = high || diff.omitted.length ? "high" : "medium";
   const prompt = composePrompt(config, repoDir, gitEnv.gitCmd, pr, scope, diff, history);
   const startedAt = Date.now();
