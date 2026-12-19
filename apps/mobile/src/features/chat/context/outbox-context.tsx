@@ -141,6 +141,7 @@ async function deliverOutboxMessage(
   const { target } = message;
   const control = {
     cancelled: delivery.cancelled,
+    signal: delivery.signal,
     progress: delivery.progress,
     fileProgress: delivery.fileProgress,
     uploaded: delivery.uploaded,

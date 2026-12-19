@@ -26,6 +26,7 @@ export interface OutboxStorage {
 export interface OutboxDelivery {
   files: ChatAttachment[];
   cancelled: () => boolean;
+  signal: AbortSignal;
   progress: (completed: number) => void;
   fileProgress: (fraction: number) => void;
   beforeStore: (repeatSafe: boolean) => Promise<void>;
@@ -91,6 +92,7 @@ export class OutboxStore {
   private readonly keptUploads = new Map<string, readonly string[]>();
   private storing: ReadonlySet<string> = new Set();
   private readonly cancelRequests = new Set<string>();
+  private readonly uploadAborts = new Map<string, AbortController>();
   private readonly holds = new Set<string>();
   private readonly notSentAttempts = new Map<string, number>();
   private readonly failedUploads = new Map<string, number>();
@@ -326,6 +328,7 @@ export class OutboxStore {
     this.cancelRequests.add(clientMessageId);
     this.uploads.set(clientMessageId, { ...upload, cancelling: true });
     this.publish();
+    this.uploadAborts.get(clientMessageId)?.abort();
   }
 
   settle(clientMessageIds: readonly string[]): void {
@@ -451,6 +454,8 @@ export class OutboxStore {
     const sending = this.update(clientMessageId, { state: "sending", error: null });
     if (!sending) return;
     this.cancelRequests.delete(clientMessageId);
+    const abort = new AbortController();
+    this.uploadAborts.set(clientMessageId, abort);
     if (sending.files.length)
       this.setUpload(clientMessageId, {
         completed: this.keptUploads.get(clientMessageId)?.length ?? 0,
@@ -470,6 +475,7 @@ export class OutboxStore {
           if (ids.length) this.keptUploads.set(clientMessageId, ids);
         },
         cancelled: () => this.cancelRequests.has(clientMessageId),
+        signal: abort.signal,
         progress: (completed) => this.patchUpload(clientMessageId, { completed, current: 0 }),
         fileProgress: (current) => this.patchUpload(clientMessageId, { current }),
         beforeStore: async (repeatSafe) => {
@@ -581,6 +587,7 @@ export class OutboxStore {
   }
 
   private finishUpload(clientMessageId: string): void {
+    this.uploadAborts.delete(clientMessageId);
     const uploading = this.uploads.delete(clientMessageId);
     const storing = this.storing.has(clientMessageId);
     if (storing) this.storing = new Set([...this.storing].filter((id) => id !== clientMessageId));
