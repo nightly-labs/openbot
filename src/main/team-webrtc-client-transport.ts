@@ -60,7 +60,11 @@ import {
   conditionalWire,
   startConditionalRead,
 } from "@openbot/team-client/conditional-read";
-import { remoteWorkspaceReadTimeout, startRemoteRequestDeadline } from "@openbot/team-client/remote-recovery";
+import {
+  createLegacyDownloadQueue,
+  remoteWorkspaceReadTimeout,
+  startRemoteRequestDeadline,
+} from "@openbot/team-client/remote-recovery";
 import { type RemoteRequestProfile, startRemoteRequest } from "@openbot/team-client/sync-profile";
 import { Context, Deferred, Effect, Exit, Fiber, Layer, Result, Schema } from "effect";
 import type { CentralAuthOperationError } from "./central-auth-effects";
@@ -307,6 +311,7 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   readonly #sessionsDroppedForRefusedTicket = new Set<string>();
   readonly #closes = new Map<string, number>();
   readonly #files: TeamWebRtcFileTransfer;
+  readonly #legacyDownload = createLegacyDownloadQueue();
   readonly #pending = new Map<
     string,
     {
@@ -629,6 +634,8 @@ export class TeamWebRtcClientTransport extends EventEmitter<TeamWebRtcClientTran
   ): Effect.Effect<TeamWebRtcResponse, RemoteWorkflowError> {
     return Effect.suspend(() => {
       const read = this.#requestResponse(hostId, path, init);
+      if (init.fileProgress && !this.#hostSupport.get(hostId)?.fileRequestId)
+        return this.#legacyDownload(hostId, init.fileProgress.size, read);
       if (path !== "/v1/compatibility" || this.#hostSupport.has(hostId) || !this.#knownHostProtocol.has(hostId))
         return read;
       return read.pipe(

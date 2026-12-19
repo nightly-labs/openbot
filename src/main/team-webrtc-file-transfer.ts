@@ -385,6 +385,20 @@ export class TeamWebRtcFileTransfer {
       if (item.stopped && item.peerId === peerId && item.size === size && item.transferId === null)
         this.#watches.delete(item);
     this.#watches.add(watch);
+    const refuseLater = (transferId: string) => {
+      const error = new Error(sourceText("error.remote.downloadStopped"));
+      void Effect.runPromise(
+        this.#owned(
+          Effect.all(
+            [
+              this.#frames.withPermit(this.#cancelEffect(transferKey(peerId, transferId), error)),
+              this.#sendCancel(peerId, transferId, error),
+            ],
+            { concurrency: "unbounded" },
+          ),
+        ),
+      ).catch(() => undefined);
+    };
     return {
       retry: (id) => {
         watch.requestId = id;
@@ -403,30 +417,19 @@ export class TeamWebRtcFileTransfer {
         if (watch.stopped || !this.#watches.delete(watch)) return;
         const shared = [...this.#watches].some((item) => !item.stopped && item.peerId === peerId && item.size === size);
         const others = shared ? [] : watch.taken.filter((transferId) => transferId !== answered);
-        for (const transferId of others)
-          void Effect.runPromise(
-            this.#owned(
-              this.#frames.withPermit(
-                this.#refuse(peerId, transferId, new Error(sourceText("error.remote.downloadStopped"))),
-              ),
-            ),
-          ).catch(() => undefined);
+        for (const transferId of others) refuseLater(transferId);
       },
-      stop: Effect.suspend(() => {
-        if (watch.stopped) return Effect.void;
+      stop: Effect.sync(() => {
+        if (watch.stopped) return;
         watch.stopped = true;
         const { transferId } = watch;
         if (transferId === null) {
           const timer = setTimeout(() => this.#watches.delete(watch), STOPPED_WATCH_MILLISECONDS);
           timer.unref?.();
-          return Effect.void;
+          return;
         }
         this.#watches.delete(watch);
-        return this.#owned(
-          this.#frames.withPermit(
-            this.#refuse(peerId, transferId, new Error(sourceText("error.remote.downloadStopped"))),
-          ),
-        ).pipe(Effect.catch(() => Effect.void));
+        refuseLater(transferId);
       }),
     };
   }
@@ -823,19 +826,23 @@ export class TeamWebRtcFileTransfer {
     this.#admitWaitingOpensLater();
   });
 
-  readonly #refuse = Effect.fn("TeamFileTransfer.refuse")(function* (
-    this: TeamWebRtcFileTransfer,
-    peerId: string,
-    transferId: string,
-    error: Error,
-  ): Effect.fn.Return<void, RemoteWorkflowError> {
-    yield* this.#bridge
+  #sendCancel(peerId: string, transferId: string, error: Error) {
+    return this.#bridge
       .send(
         peerId,
         "files",
         encodeTeamProtocolV2Frame({ version: 2, type: "file-cancel", transferId, reason: error.message }),
       )
       .pipe(Effect.catch(() => Effect.void));
+  }
+
+  readonly #refuse = Effect.fn("TeamFileTransfer.refuse")(function* (
+    this: TeamWebRtcFileTransfer,
+    peerId: string,
+    transferId: string,
+    error: Error,
+  ): Effect.fn.Return<void, RemoteWorkflowError> {
+    yield* this.#sendCancel(peerId, transferId, error);
     yield* this.#cancelEffect(transferKey(peerId, transferId), error);
   });
 
