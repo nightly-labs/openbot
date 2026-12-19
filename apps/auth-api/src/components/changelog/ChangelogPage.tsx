@@ -4,7 +4,7 @@ import { prefersReducedMotion } from "@openbot/ui/utils";
 import { createEffect, createSignal, For, onSettled, Show, untrack } from "solid-js";
 import { landingAnalytics } from "../../lib/analytics";
 import { CHANGELOG_ROUTE, type ChangelogPlatform, type ChangelogRelease as Release } from "../../lib/changelog";
-import { CHANGELOG_RELEASES } from "../../lib/changelog-releases";
+import { shownChangelog } from "../../lib/changelog-releases";
 import { formatArticleDate } from "../../lib/content-collection";
 import { EXTERNAL_LINK_REL } from "../../lib/landing-links";
 import { ArticleGradient } from "../content/ArticleGradient";
@@ -62,10 +62,13 @@ function keepInView(container: HTMLElement, link: HTMLElement): void {
 
 export interface ChangelogPageProps {
   platform: ChangelogPlatform;
+  publishedDesktopVersion: string | null;
 }
 
 export function ChangelogPage(props: ChangelogPageProps) {
-  const [active, setActive] = createSignal(untrack(() => CHANGELOG_RELEASES[props.platform][0]?.anchor ?? ""));
+  const changelog = untrack(() => shownChangelog(props.publishedDesktopVersion));
+  const releases = changelog.releases;
+  const [active, setActive] = createSignal(untrack(() => releases[props.platform][0]?.anchor ?? ""));
   const swap = createPlatformSwap(() => props.platform);
   const indexes = new Map<ChangelogPlatform, HTMLDivElement>();
   let layout: HTMLDivElement | undefined;
@@ -80,7 +83,7 @@ export function ChangelogPage(props: ChangelogPageProps) {
     const update = () => {
       frame = 0;
       const line = window.innerHeight * ACTIVE_LINE;
-      const list = CHANGELOG_RELEASES[swap.platform()];
+      const list = releases[swap.platform()];
       let current = list[0]?.anchor ?? "";
       for (const { anchor } of list) {
         const element = document.getElementById(anchor);
@@ -114,7 +117,7 @@ export function ChangelogPage(props: ChangelogPageProps) {
   createEffect(
     () => props.platform,
     (platform) => {
-      setActive(CHANGELOG_RELEASES[platform][0]?.anchor ?? "");
+      setActive(releases[platform][0]?.anchor ?? "");
       track();
     },
   );
@@ -149,7 +152,7 @@ export function ChangelogPage(props: ChangelogPageProps) {
 
           <div class="changelog-latest" data-enter="post-prose">
             <ChangelogSwap swap={swap} panelClass="changelog-latest-row">
-              {(platform) => <LatestRelease platform={platform} />}
+              {(platform) => <LatestRelease platform={platform} release={changelog.latest[platform]} />}
             </ChangelogSwap>
           </div>
 
@@ -160,10 +163,10 @@ export function ChangelogPage(props: ChangelogPageProps) {
                 {(platform) => (
                   <nav class="changelog-index-nav" aria-label={`${PLATFORM_LABELS[platform]} releases`}>
                     <p class="changelog-index-title">
-                      Releases <span class="changelog-index-count">{CHANGELOG_RELEASES[platform].length}</span>
+                      Releases <span class="changelog-index-count">{releases[platform].length}</span>
                     </p>
                     <div ref={(element) => indexes.set(platform, element)} class="changelog-index-scroll">
-                      <For each={releaseMonths(CHANGELOG_RELEASES[platform])}>
+                      <For each={releaseMonths(releases[platform])}>
                         {(month) => (
                           <div class="changelog-index-month">
                             <Show when={month.label}>
@@ -201,9 +204,13 @@ export function ChangelogPage(props: ChangelogPageProps) {
 
             <ChangelogSwap swap={swap} class="changelog-releases">
               {(platform) => (
-                <For each={CHANGELOG_RELEASES[platform]}>
-                  {(release, position) => (
-                    <ChangelogRelease release={release} product={PRODUCT_NAMES[platform]} latest={position() === 0} />
+                <For each={releases[platform]}>
+                  {(release) => (
+                    <ChangelogRelease
+                      release={release}
+                      product={PRODUCT_NAMES[platform]}
+                      latest={release === changelog.latest[platform]}
+                    />
                   )}
                 </For>
               )}
@@ -219,11 +226,11 @@ export function ChangelogPage(props: ChangelogPageProps) {
   );
 }
 
-function LatestRelease(props: { platform: ChangelogPlatform }) {
+function LatestRelease(props: { platform: ChangelogPlatform; release: Release | undefined }) {
   return (
-    <Show when={CHANGELOG_RELEASES[props.platform][0]}>
-      {(release) => (
-        <>
+    <>
+      <Show when={props.release}>
+        {(release) => (
           <p class="changelog-latest-text">
             <span class="changelog-latest-dot" aria-hidden="true" />
             Latest release
@@ -235,39 +242,39 @@ function LatestRelease(props: { platform: ChangelogPlatform }) {
             </Show>
             <ChangelogStores stores={release().stores} />
           </p>
-          <Show
-            when={props.platform === "mobile"}
-            fallback={
-              <ButtonLink to="/download" variant="secondary" size="sm" icon="download">
-                Download
-              </ButtonLink>
-            }
+        )}
+      </Show>
+      <Show
+        when={props.platform === "mobile"}
+        fallback={
+          <ButtonLink to="/download" variant="secondary" size="sm" icon="download">
+            Download
+          </ButtonLink>
+        }
+      >
+        <div class="changelog-latest-actions">
+          <Button
+            href={IOS_APP_STORE_URL}
+            target="_blank"
+            rel={EXTERNAL_LINK_REL}
+            variant="secondary"
+            size="sm"
+            icon="download"
           >
-            <div class="changelog-latest-actions">
-              <Button
-                href={IOS_APP_STORE_URL}
-                target="_blank"
-                rel={EXTERNAL_LINK_REL}
-                variant="secondary"
-                size="sm"
-                icon="download"
-              >
-                Download for iPhone
-              </Button>
-              <Button
-                href={ANDROID_PLAY_STORE_URL}
-                target="_blank"
-                rel={EXTERNAL_LINK_REL}
-                variant="secondary"
-                size="sm"
-                icon="download"
-              >
-                Download for Android
-              </Button>
-            </div>
-          </Show>
-        </>
-      )}
-    </Show>
+            Download for iPhone
+          </Button>
+          <Button
+            href={ANDROID_PLAY_STORE_URL}
+            target="_blank"
+            rel={EXTERNAL_LINK_REL}
+            variant="secondary"
+            size="sm"
+            icon="download"
+          >
+            Download for Android
+          </Button>
+        </div>
+      </Show>
+    </>
   );
 }

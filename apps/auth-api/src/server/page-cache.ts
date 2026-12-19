@@ -21,6 +21,8 @@ const LOCALIZED_SHARED_PAGES = /^\/[a-z]{2}\/(contact|teams)$/u;
 const PAGE_QUERY_KEYS: Readonly<Record<string, readonly string[]>> = { "/": ["ref"], "/changelog": ["platform"] };
 const KEY_PREFIX = "/__openbot-page-cache";
 const STORED_CACHE_CONTROL = "public, max-age=3600";
+const RELEASE_STATUS_PAGES: ReadonlySet<string> = new Set(["/changelog"]);
+const RELEASE_STATUS_CACHE_CONTROL = "public, max-age=300";
 const ORIGINAL_CACHE_CONTROL = "X-OpenBot-Page-Cache-Control";
 const ORIGINAL_VARY = "X-OpenBot-Page-Cache-Vary";
 const ABSENT = "-";
@@ -33,7 +35,7 @@ export function sharedPageCache(
   if (!context || typeof caches === "undefined") return null;
   const page = sharedPage(request, versionId);
   if (!page) return null;
-  const { key, render } = page;
+  const { key, render, storedCacheControl } = page;
   const cache = caches.open(PAGE_CACHE_NAME);
   return {
     render,
@@ -42,13 +44,16 @@ export function sharedPageCache(
       return stored ? servedPage(stored) : undefined;
     },
     remember: (response: Response) => {
-      const stored = storablePage(response);
+      const stored = storablePage(response, storedCacheControl);
       if (stored) context.waitUntil(cache.then((pages) => pages.put(key, stored)).catch(() => undefined));
     },
   };
 }
 
-function sharedPage(request: Request, versionId: string | undefined): { key: Request; render: Request } | null {
+function sharedPage(
+  request: Request,
+  versionId: string | undefined,
+): { key: Request; render: Request; storedCacheControl: string } | null {
   if (request.method !== "GET" || !versionId || request.headers.has("Authorization")) return null;
   const url = new URL(request.url);
   if (!isSharedPage(url.pathname) || readsQuery(url)) return null;
@@ -57,10 +62,13 @@ function sharedPage(request: Request, versionId: string | undefined): { key: Req
   const key = new Request(
     new URL(`${KEY_PREFIX}/${encodeURIComponent(versionId)}/${site}/${locale}${url.pathname}`, url),
   );
-  if (url.search === "") return { key, render: request };
+  const storedCacheControl = RELEASE_STATUS_PAGES.has(url.pathname)
+    ? RELEASE_STATUS_CACHE_CONTROL
+    : STORED_CACHE_CONTROL;
+  if (url.search === "") return { key, render: request, storedCacheControl };
   const clean = new URL(url);
   clean.search = "";
-  return { key, render: new Request(clean, request) };
+  return { key, render: new Request(clean, request), storedCacheControl };
 }
 
 function isSharedPage(path: string): boolean {
@@ -72,7 +80,7 @@ function readsQuery(url: URL): boolean {
   return keys.some((key) => url.searchParams.has(key));
 }
 
-function storablePage(response: Response): Response | null {
+function storablePage(response: Response, storedCacheControl: string): Response | null {
   if (
     response.status !== 200 ||
     response.headers.has("Set-Cookie") ||
@@ -83,7 +91,7 @@ function storablePage(response: Response): Response | null {
   const stored = new Response(response.clone().body, response);
   stored.headers.set(ORIGINAL_CACHE_CONTROL, response.headers.get("Cache-Control") ?? ABSENT);
   stored.headers.set(ORIGINAL_VARY, response.headers.get("Vary") ?? ABSENT);
-  stored.headers.set("Cache-Control", STORED_CACHE_CONTROL);
+  stored.headers.set("Cache-Control", storedCacheControl);
   stored.headers.delete("Vary");
   return stored;
 }

@@ -1,6 +1,8 @@
-import { Effect, Schema } from "effect";
+import { isValidSemver } from "@openbot/contracts/release-version";
+import { Effect, Option, Schema } from "effect";
 import { androidApkRelease, androidApkVersion } from "../lib/android-apk";
 import { OPENBOT_LINKS } from "../lib/landing-links";
+import { runApiEffect } from "./effect-runtime";
 
 export type AvailableDownloadPlatform = "linux" | "macos" | "windows";
 
@@ -76,30 +78,65 @@ function fallbackToReleases(platform: AvailableDownloadPlatform, reason: string)
 
 class DownloadManifestError extends Schema.TaggedError<DownloadManifestError>()("DownloadManifestError", {}) {}
 
+const readManifest = Effect.fn("LatestDownload.readManifest")(function* (
+  manifest: DownloadManifestConfig["manifest"],
+  fetcher: typeof fetch,
+) {
+  const response = yield* Effect.tryPromise({
+    try: (signal) =>
+      fetcher(`${RELEASES_BASE_URL}/latest/download/${manifest}`, {
+        headers: { accept: "text/yaml, text/plain" },
+        signal: AbortSignal.any([signal, AbortSignal.timeout(5_000)]),
+      }),
+    catch: () => new DownloadManifestError({}),
+  });
+  if (!response.ok) {
+    yield* Effect.tryPromise({
+      try: () => response.body?.cancel() ?? Promise.resolve(),
+      catch: () => new DownloadManifestError({}),
+    }).pipe(Effect.ignore);
+    return { ok: false, status: response.status, text: "" };
+  }
+  const text = yield* Effect.tryPromise({
+    try: () => response.text(),
+    catch: () => new DownloadManifestError({}),
+  });
+  return { ok: true, status: response.status, text };
+});
+
 const latestDownload = Effect.fn("LatestDownload.resolve")(function* (
   platform: AvailableDownloadPlatform,
   fetcher: typeof fetch,
   architecture: DownloadArchitecture,
 ) {
   const config = downloadManifest(platform, architecture);
-  const manifestUrl = `${RELEASES_BASE_URL}/latest/download/${config.manifest}`;
-  const response = yield* Effect.tryPromise({
-    try: (signal) =>
-      fetcher(manifestUrl, {
-        headers: { accept: "text/yaml, text/plain" },
-        signal: AbortSignal.any([signal, AbortSignal.timeout(5_000)]),
-      }),
-    catch: () => new DownloadManifestError({}),
-  });
-  if (!response.ok) return fallbackToReleases(platform, `manifest status ${response.status}`);
-  const manifest = yield* Effect.tryPromise({
-    try: () => response.text(),
-    catch: () => new DownloadManifestError({}),
-  });
-  const installer = findInstaller(manifest, config.extension, platform === "macos" ? architecture : undefined);
+  const manifest = yield* readManifest(config.manifest, fetcher);
+  if (!manifest.ok) return fallbackToReleases(platform, `manifest status ${manifest.status}`);
+  const installer = findInstaller(manifest.text, config.extension, platform === "macos" ? architecture : undefined);
   if (!installer) return fallbackToReleases(platform, `no ${config.extension} asset in the manifest`);
   return redirect(`${RELEASES_BASE_URL}/latest/download/${encodeURIComponent(installer)}`);
 });
+
+const PUBLISHED_VERSION_FRESH_MS = 5 * 60_000;
+
+let lastPublishedVersionCheck: { version: string | null; checkedAt: number } | undefined;
+
+const latestPublishedVersion = Effect.fn("LatestDownload.publishedVersion")(function* (fetcher: typeof fetch) {
+  const manifest = yield* readManifest("latest-linux.yml", fetcher);
+  const version = /^version:\s*["']?([^\s"']+)["']?\s*$/m.exec(manifest.text)?.[1];
+  if (!manifest.ok || version === undefined || !isValidSemver(version)) return yield* new DownloadManifestError({});
+  return version;
+});
+
+export async function publishedDesktopVersion(fetcher: typeof fetch = fetch, now = Date.now()): Promise<string | null> {
+  if (lastPublishedVersionCheck && now - lastPublishedVersionCheck.checkedAt < PUBLISHED_VERSION_FRESH_MS)
+    return lastPublishedVersionCheck.version;
+  const read = await runApiEffect(latestPublishedVersion(fetcher).pipe(Effect.option));
+  if (Option.isNone(read)) console.warn("latest-download: could not read the published desktop version");
+  const version = Option.isSome(read) ? read.value : (lastPublishedVersionCheck?.version ?? null);
+  lastPublishedVersionCheck = { version, checkedAt: now };
+  return version;
+}
 
 export function latestDownloadResponse(
   platform: AvailableDownloadPlatform,
