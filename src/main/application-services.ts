@@ -3717,6 +3717,7 @@ export async function createApplicationServices({
   });
   const trackSystemCliVersions = (status: AgentStatus): void => {
     trackSystemCliVersionsOnly(status);
+    providerRuntimes.setCopilotState(status.providers?.find((provider) => provider.id === "copilot")?.state);
     hermesInstaller.setProvider(status.providers?.find((provider) => provider.id === "hermes"));
     Effect.runFork(providerRuntimes.repairDamagedCopies());
   };

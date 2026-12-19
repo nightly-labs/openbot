@@ -939,9 +939,19 @@ export const COPILOT_ENV: Readonly<Record<string, string>> = { COPILOT_AUTO_UPDA
 
 export const ANTIGRAVITY_UPDATE_ENV: Readonly<Record<string, string>> = { AGY_CLI_DISABLE_AUTO_UPDATE: "true" };
 
-const VERSION_READ_ENV: Partial<Record<AgentProviderId, Readonly<Record<string, string>>>> = {
-  copilot: COPILOT_ENV,
-  antigravity: ANTIGRAVITY_UPDATE_ENV,
+export function copilotPackageCache(installRoot: string): string {
+  return join(dirname(installRoot), `.${basename(installRoot)}.copilot-pkg`);
+}
+
+export function copilotEnvironment(cli: Pick<AgentCliInfo, "executable" | "source">): Record<string, string> {
+  return cli.source === "managed"
+    ? { ...COPILOT_ENV, COPILOT_PKG_CACHE_HOME: copilotPackageCache(dirname(dirname(cli.executable))) }
+    : { ...COPILOT_ENV };
+}
+
+const VERSION_READ_ENV: Partial<Record<AgentProviderId, typeof copilotEnvironment>> = {
+  copilot: copilotEnvironment,
+  antigravity: () => ANTIGRAVITY_UPDATE_ENV,
 };
 
 type NativeCliProvider = "pi" | "muse" | "devin" | "copilot" | "mistral" | "antigravity";
@@ -1697,7 +1707,7 @@ const readCliVersion = Effect.fn("Cli.readVersion")(function* (
   const slow = slowVersionReads.has(candidate);
   const firstTimeout = provider === "antigravity" ? ANTIGRAVITY_VERSION_TIMEOUT_MS : CLI_VERSION_TIMEOUT_MS;
   const timeout = providerCheckTimeoutMs(slow ? SLOW_CLI_VERSION_TIMEOUT_MS : firstTimeout);
-  const providerEnv = VERSION_READ_ENV[provider] ?? {};
+  const providerEnv = VERSION_READ_ENV[provider]?.({ executable: candidate, source }) ?? {};
   const output = yield* versionOutput(
     candidate,
     args,
