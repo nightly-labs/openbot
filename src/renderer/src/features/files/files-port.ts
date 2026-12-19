@@ -17,7 +17,7 @@ export interface FilesPort {
   hostAdmin?: Pick<OpenBotDesktopApi["hostAdmin"], "getMachineAlerts" | "setMachineAlerts">;
   backgroundProcesses?: Pick<OpenBotDesktopApi["backgroundProcesses"], "list" | "stop">;
   onLibraryFoldersChanged?: (serverId: string, listener: () => void) => () => void;
-  onFileTransfer?: (listener: (progress: AttachmentDownloadProgress) => void) => () => void;
+  onFileTransfer?: ((listener: (progress: AttachmentDownloadProgress) => void) => () => void) | undefined;
 }
 
 export function filesPort(): FilesPort {

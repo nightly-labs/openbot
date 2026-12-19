@@ -5,6 +5,7 @@ import type { JSX } from "@solidjs/web";
 import { onSettled, Show } from "solid-js";
 import { createScrollFades } from "../../components/createScrollFades";
 import { AgentPicker, type AgentPickerAgent } from "../agents/AgentPicker";
+import type { FileTransferProgress } from "../conversation/FileTransferTooltip";
 import { FileList } from "./FileList";
 import { fileCountLabel, type StoredFileAction, type StoredFileRow } from "./files-view";
 
@@ -22,6 +23,7 @@ export interface ConversationFilesPanelProps {
   onClose: () => void;
   onPreviewFile: (file: StoredFileRow) => void;
   onFileAction: (file: StoredFileRow, action: StoredFileAction) => void | Promise<void>;
+  fileTransfer?: ((file: StoredFileRow) => FileTransferProgress | undefined) | undefined;
   workspaceAgents?: readonly AgentPickerAgent[];
   onOpenWorkspace?: (agentId: string) => void;
   resizer?: JSX.Element;
@@ -118,6 +120,7 @@ export function ConversationFilesPanel(props: ConversationFilesPanelProps) {
             canDelete={props.canDelete}
             emptyTitle={t("files.conversation.emptyTitle")}
             emptyDescription={t("files.conversation.emptyDescription")}
+            transfer={props.fileTransfer}
             onPreview={props.onPreviewFile}
             onAction={props.onFileAction}
           />
