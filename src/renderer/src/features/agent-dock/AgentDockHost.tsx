@@ -208,6 +208,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
   const { sidebarLayout, pinnedSidebarItems, folderPinnedSidebarItems } = useSidebar();
   const channels = useChannels();
   const {
+    activeTurns,
     approvals,
     pendingPrompts,
     respondToApprovalRequest,
@@ -394,7 +395,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
   const agentMessages = (agentId: string): AgentMessage[] => {
     if (draftShown(agentId)) return [];
     const thread = openThread(agentId);
-    const running = thread ? thread.activeTurnId : workingTurns()[agentId];
+    const running = thread ? thread.activeTurnId : activeTurns()[agentId];
     const asking = promptOf({ kind: "agent", id: agentId })?.turnId;
     return withStepAnswers(
       (thread ? threadMessages(agentId, thread) : (conversations[agentId]?.messages ?? [])).map(asOwn),
@@ -567,7 +568,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
           }
         : null,
       messages: agentMessages(seat.id),
-      working: draft ? false : thread ? isAgentTaskActive(thread) : Boolean(workingTurns()[seat.id]),
+      working: draft ? false : thread ? isAgentTaskActive(thread) : Boolean(activeTurns()[seat.id]),
       wait: state?.kind === "waiting" ? state.reason : null,
       approval: approvalOf(seat),
       prompt: promptOf(seat),
