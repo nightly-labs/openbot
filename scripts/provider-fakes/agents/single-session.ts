@@ -24,6 +24,10 @@ serveFakeAcpAgent(
       peer.reply(request, { sessionId: activeSession });
     },
     "session/resume": (request, peer) => {
+      if (process.env.FAKE_LOST_SESSIONS) {
+        peer.fail(request, { code: -32602, message: "Session not found" });
+        return;
+      }
       activeSession = request.params.sessionId ?? null;
       peer.reply(request, {});
     },
