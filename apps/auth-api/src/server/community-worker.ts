@@ -30,7 +30,7 @@ export function communityMarketplace(bindings: Bindings) {
       : undefined;
   return new CommunityMarketplace({
     database: primaryD1(bindings.DB),
-    github,
+    ...(github ? { github } : {}),
     publish: (change) => applyCommunityPublication(bindings, change),
   });
 }

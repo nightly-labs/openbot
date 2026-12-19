@@ -39,7 +39,7 @@ export class ReviewRepository {
   denyWriter = false;
   loseResponse = false;
   requests = 0;
-  beforeReadPull?: () => Promise<void>;
+  beforeReadPull: (() => Promise<void>) | undefined;
   objectId = 0;
 
   sha() {

@@ -20,9 +20,11 @@ export const Route = createFileRoute("/v1/marketplace/community")({
         runApiResponse(
           Effect.gen(function* () {
             const params = new URL(request.url).searchParams;
+            const cursor = params.get("cursor");
+            const limit = params.get("limit");
             const page = yield* requestCommunityMarketplace().list({
-              cursor: params.get("cursor") ?? undefined,
-              limit: params.has("limit") ? Number(params.get("limit")) : undefined,
+              ...(cursor !== null ? { cursor } : {}),
+              ...(limit !== null ? { limit: Number(limit) } : {}),
             });
             return publicMarketplaceJson(page);
           }),
