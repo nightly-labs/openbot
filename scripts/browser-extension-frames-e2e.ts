@@ -66,7 +66,32 @@ const top = Bun.serve({
   fetch: () =>
     html(`<title>Outer ${run}</title><h1>Outer page</h1>
 <iframe src="${framedOrigin}/report" style="width:600px;height:240px;border:4px solid #888"></iframe>
-<iframe title="Text editor area" srcdoc="${editor}" style="width:600px;height:120px"></iframe>`),
+<iframe title="Text editor area" srcdoc="${editor}" style="width:600px;height:120px"></iframe>
+<shadow-app><span>Slotted note ${run}</span></shadow-app>
+<script>
+customElements.define("shadow-part", class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" }).innerHTML = "<a href='#next'>Nested link ${run}</a>";
+  }
+});
+customElements.define("shadow-button", class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" }).innerHTML = "<button type='button'><slot></slot></button>";
+  }
+});
+customElements.define("shadow-app", class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" }).innerHTML = \`<style>h2 { color: #333 }</style><h2>Shadow access ${run}</h2>
+<slot>Unused fallback ${run}</slot>
+<input type="password" aria-label="Shadow password" value="hunter2-${run}">
+<button type="button" onclick="document.body.dataset.shadow='clicked'">Shadow continue</button>
+<shadow-part></shadow-part><shadow-button>Save draft</shadow-button>\`;
+  }
+});
+</script>`),
 });
 const topUrl = `http://127.0.0.1:${top.port}/`;
 
@@ -94,6 +119,9 @@ interface Report {
   comment?: string;
   commentPress?: string;
   inner?: string;
+  shadowClick?: string;
+  shadowTextClick?: string;
+  shadowWait?: string;
   asks?: Ask[];
   passed: boolean;
 }
@@ -127,6 +155,36 @@ try {
   assert.match(snapshot, new RegExp(`Quarterly report ${run}`), "The snapshot has the cross-origin frame text.");
   assert.match(snapshot, new RegExp(`Frame from ${framedOrigin} at `), "The snapshot names the frame and its place.");
   assert.match(snapshot, /\(payment field\)/, "The card field in the frame is marked.");
+  assert.match(snapshot, new RegExp(`Shadow access ${run}`), "The snapshot has the text of an open shadow root.");
+  assert.match(snapshot, new RegExp(`Slotted note ${run}`), "The snapshot has the slotted text.");
+  assert.equal(snapshot.split(`Slotted note ${run}`).length, 2, "The slotted text shows once.");
+  assert.doesNotMatch(snapshot, /Unused fallback|hunter2|color: #333/, "Hidden, secret and style text stays out.");
+  assert.match(
+    snapshot,
+    /\[e\d+\] input password "Shadow password" \(password field\)/,
+    "The shadow password is marked.",
+  );
+  assert.match(snapshot, new RegExp(`\\[e\\d+\\] link "Nested link ${run}"`), "A nested open shadow root is read.");
+  assert.doesNotMatch(snapshot, /Take over|Frames test/, "The agent overlay of OpenBot stays out of the snapshot.");
+  assert.match(snapshot, /\[e\d+\] button "Save draft"/, "A button gets its name from slotted text.");
+  report.shadowWait = await command({ kind: "wait_for", tabId, text: `Shadow access ${run}` });
+  assert.match(report.shadowWait, /The page shows/, "Waiting for text finds the text of an open shadow root.");
+  const shadowRef = /\[(e\d+)\] button "Shadow continue"/.exec(snapshot)?.[1];
+  assert.ok(shadowRef, "The snapshot gives a ref for a button in an open shadow root.");
+  report.shadowClick = await command({ kind: "click", tabId, target: { ref: shadowRef } });
+  assert.equal(
+    await page.evaluate(() => document.body.dataset.shadow),
+    "clicked",
+    "The click reached the shadow button.",
+  );
+  await page.evaluate(() => delete document.body.dataset.shadow);
+  report.shadowTextClick = await command({ kind: "click", tabId, target: { text: "Shadow continue" } });
+  assert.equal(
+    await page.evaluate(() => document.body.dataset.shadow),
+    "clicked",
+    "A text target finds the shadow button.",
+  );
+
   const exportRef = /\[(e\d+)\] button "Export"/.exec(snapshot)?.[1];
   const cardRef = /\[(e\d+)\] input text "Card number"/.exec(snapshot)?.[1];
   const editorRef = /\[(e\d+)\] body ""/.exec(snapshot)?.[1];
