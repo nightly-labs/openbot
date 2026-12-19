@@ -1082,7 +1082,8 @@ export function createDashboardPageDraft() {
 export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   const { t, format } = useText();
   const now = createClock();
-  const document = createMemo(() => pageSections(props.page.markdown ?? ""));
+  const pageMarkdown = createMemo(() => props.page.markdown ?? "");
+  const document = createMemo(() => pageSections(pageMarkdown()));
   const intro = createMemo(() => pageRows(document().sections[0]?.parts ?? []));
   const panels = createMemo(() => pagePanels(document().sections.slice(1)));
   const state = untrack(() => props.draftState);
