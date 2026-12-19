@@ -88,6 +88,9 @@ interface SkillsLock {
   skills: Record<string, LockEntry>;
 }
 
+type CheckedCopies = Map<string, Record<string, string>>;
+type MoveFolder = (from: string, to: string) => Promise<void>;
+
 export class SkillMarketplaceService {
   readonly #drafts = new Map<string, Draft>();
   readonly #writes = new Map<string, { gate: Semaphore.Semaphore; users: number }>();
@@ -105,6 +108,7 @@ export class SkillMarketplaceService {
       Effect.void,
     readonly localLibrary?: LocalSkillLibrary,
     private readonly github?: GithubSkillSourceReader,
+    private readonly moveToBackup: MoveFolder = rename,
   ) {}
 
   readGithub(link: string): Effect.Effect<GithubSkillSource, SkillMarketplaceFailure> {
@@ -512,13 +516,13 @@ export class SkillMarketplaceService {
           cause: new Error(sourceText("error.skill.tooManySkills", { limit: INPUT_LIMITS.agentSkills })),
         });
       }
-      if (existing) {
-        const state = yield* installedState(agent.workspacePath, existing);
+      const checked: CheckedCopies = new Map();
+      if (existing && !replaceModified) {
+        const state = yield* installedState(agent.workspacePath, existing, checked);
         if (
           state === "modified" &&
-          !replaceModified &&
-          !(yield* onlyNewFiles(agent.workspacePath, existing, [folders])) &&
-          !(yield* onlyNewFiles(agent.workspacePath, existing, [
+          !(yield* onlyNewFiles(agent.workspacePath, existing, checked, [folders])) &&
+          !(yield* onlyNewFiles(agent.workspacePath, existing, checked, [
             folders,
             ...(yield* this.savedRevisionFolders(detail)),
           ]))
@@ -537,12 +541,21 @@ export class SkillMarketplaceService {
         });
         if (yield* pathExists(disabledDirectory(agent.workspacePath, folder))) return yield* ownSkillExists;
         for (const target of targetDirectories(agent.workspacePath, folder)) {
-          if ((yield* pathExists(target)) && !(yield* copyHas(target, fileHashes(folderFiles))))
-            return yield* ownSkillExists;
+          if (!(yield* pathExists(target))) continue;
+          const hashes = fileHashes(folderFiles);
+          if (!(yield* copyHas(target, hashes))) return yield* ownSkillExists;
+          checked.set(target, hashes);
         }
       }
       const receiptId = existing?.receiptId ?? randomUUID();
       const stayDisabled = existing?.enabled === false;
+      const removals: string[] = [];
+      for (const folder of existing ? entryFolders(existing) : []) {
+        if (folders.has(folder)) continue;
+        yield* assertSkillPaths(agent.workspacePath, folder);
+        if (!stayDisabled) removals.push(...targetDirectories(agent.workspacePath, folder));
+        removals.push(disabledDirectory(agent.workspacePath, folder));
+      }
       yield* replaceTargets(
         [...folders].flatMap(([folder, folderFiles]) =>
           (stayDisabled
@@ -554,9 +567,8 @@ export class SkillMarketplaceService {
             executable: new Set(Object.keys(executableFolders.get(folder) ?? {})),
           })),
         ),
+        { moveToBackup: this.moveToBackup, removals, checked: replaceModified ? undefined : checked },
       );
-      for (const folder of existing ? entryFolders(existing) : [])
-        if (!folders.has(folder)) yield* removeFolder(agent.workspacePath, folder, !stayDisabled);
       const entry: LockEntry = {
         skillId: detail.id,
         versionId: detail.versionId,
@@ -915,9 +927,13 @@ const readSkillFiles = Effect.fn("SkillMarketplace.readFiles")(function* (root: 
 
 const HELD_SKILL_FOLDER_WAITS_MS: readonly number[] = [10, 50, 100, 250, 500, 1000, 1000];
 
-const renameSkillFolder = Effect.fn("SkillMarketplace.renameFolder")(function* (from: string, to: string) {
+const renameSkillFolder = Effect.fn("SkillMarketplace.renameFolder")(function* (
+  from: string,
+  to: string,
+  move: MoveFolder = rename,
+) {
   for (let attempt = 0; ; attempt += 1) {
-    const renamed = yield* Effect.result(skillIO(() => rename(from, to)));
+    const renamed = yield* Effect.result(skillIO(() => move(from, to)));
     if (Result.isSuccess(renamed)) return;
     const wait = HELD_SKILL_FOLDER_WAITS_MS[attempt];
     if (wait === undefined || !isHeldTargetError(renamed.failure.cause)) return yield* renamed.failure;
@@ -968,8 +984,16 @@ const overwriteHeldSkillFolder = Effect.fn("SkillMarketplace.overwriteHeldFolder
 
 const replaceTargets = Effect.fn("SkillMarketplace.replaceTargets")(function* (
   writes: ReadonlyArray<SkillFolderWrite>,
+  options?: { moveToBackup: MoveFolder; removals: string[]; checked: CheckedCopies | undefined },
 ) {
-  const completed: Array<{ target: string; backup: string | null; previous?: SkillFolderContent }> = [];
+  const completed: Array<{ target: string; backup: string | null; previous?: SkillFolderContent; removed?: boolean }> =
+    [];
+  const verify = Effect.fn("SkillMarketplace.verifyCopy")(function* (target: string, path: string) {
+    if (!options?.checked) return;
+    const hashes = options.checked.get(target);
+    if (!hashes || !(yield* copyHas(path, hashes)))
+      return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.replaceModified")) });
+  });
   const outcome = yield* Effect.result(
     Effect.gen(function* () {
       for (const write of writes) {
@@ -980,13 +1004,19 @@ const replaceTargets = Effect.fn("SkillMarketplace.replaceTargets")(function* (
         const previous = yield* Effect.gen(function* () {
           yield* writeFiles(stage, files, executable);
           if (backup) {
-            const setAside = yield* Effect.result(renameSkillFolder(target, backup));
+            const setAside = yield* Effect.result(renameSkillFolder(target, backup, options?.moveToBackup));
             if (Result.isFailure(setAside)) {
               if (!isHeldTargetError(setAside.failure.cause)) return yield* setAside.failure;
               const held = yield* readSkillFiles(target).pipe(Effect.mapError(() => setAside.failure));
+              yield* verify(target, target);
               yield* overwriteHeldSkillFolder(target, write, held);
               yield* skillIO(() => rm(stage, { recursive: true, force: true, maxRetries: 5 })).pipe(Effect.ignore);
               return held;
+            }
+            const verified = yield* Effect.result(verify(target, backup));
+            if (Result.isFailure(verified)) {
+              yield* renameSkillFolder(backup, target);
+              return yield* verified.failure;
             }
           }
           const moved = yield* Effect.result(renameSkillFolder(stage, target));
@@ -1008,6 +1038,13 @@ const replaceTargets = Effect.fn("SkillMarketplace.replaceTargets")(function* (
         );
         completed.push(previous ? { target, backup: null, previous } : { target, backup });
       }
+      for (const target of options?.removals ?? []) {
+        if (!(yield* pathExists(target))) continue;
+        const backup = `${target}.openbot-backup-${randomUUID()}`;
+        yield* renameSkillFolder(target, backup, options?.moveToBackup);
+        completed.push({ target, backup, removed: true });
+        yield* verify(target, backup);
+      }
     }),
   );
   if (Result.isFailure(outcome)) {
@@ -1016,7 +1053,7 @@ const replaceTargets = Effect.fn("SkillMarketplace.replaceTargets")(function* (
         yield* overwriteSkillFolder(item.target, item.previous).pipe(Effect.ignore);
         continue;
       }
-      yield* skillIO(() => rm(item.target, { recursive: true, force: true }));
+      if (!item.removed) yield* skillIO(() => rm(item.target, { recursive: true, force: true }));
       const backup = item.backup;
       if (backup) yield* renameSkillFolder(backup, item.target).pipe(Effect.catch(() => Effect.void));
     }
@@ -1069,10 +1106,11 @@ const hasUnexpectedSkillFiles = Effect.fn("SkillMarketplace.checkFiles")(functio
 const installedState = Effect.fn("SkillMarketplace.installedState")(function* (
   workspace: string,
   entry: LockEntry,
+  checked?: CheckedCopies,
 ): Effect.fn.Return<"installed" | "modified" | "needs-repair", SkillMarketplaceFailure> {
   let state: "installed" | "needs-repair" = "installed";
   for (const [folder, files] of skillFolders(entry.slug, entry.files, entry.folders ?? [])) {
-    const folderState = yield* installedFolderState(workspace, folder, files, entry.enabled !== false);
+    const folderState = yield* installedFolderState(workspace, folder, files, entry.enabled !== false, checked);
     if (folderState === "modified") return folderState;
     if (folderState === "needs-repair") state = folderState;
   }
@@ -1082,6 +1120,7 @@ const installedState = Effect.fn("SkillMarketplace.installedState")(function* (
 const onlyNewFiles = Effect.fn("SkillMarketplace.onlyNewFiles")(function* (
   workspace: string,
   entry: LockEntry,
+  checked: CheckedCopies,
   accepted: ReadonlyArray<ReadonlyMap<string, Record<string, Uint8Array>>>,
 ): Effect.fn.Return<boolean, SkillMarketplaceFailure> {
   const enabled = entry.enabled !== false;
@@ -1094,7 +1133,11 @@ const onlyNewFiles = Effect.fn("SkillMarketplace.onlyNewFiles")(function* (
       ? targetDirectories(workspace, folder)
       : [disabledDirectory(workspace, folder)]) {
       if (!(yield* pathExists(target))) continue;
-      for (const hashes of [files, ...acceptedHashes]) if (yield* copyHas(target, hashes)) continue target;
+      for (const hashes of [files, ...acceptedHashes]) {
+        if (!(yield* copyHas(target, hashes))) continue;
+        checked.set(target, hashes);
+        continue target;
+      }
       return false;
     }
   }
@@ -1129,6 +1172,7 @@ const installedFolderState = Effect.fn("SkillMarketplace.installedFolderState")(
   folder: string,
   files: Record<string, string>,
   enabled: boolean,
+  checked?: CheckedCopies,
 ): Effect.fn.Return<"installed" | "modified" | "needs-repair", SkillMarketplaceFailure> {
   const roots = enabled ? targetDirectories(workspace, folder) : [disabledDirectory(workspace, folder)];
   let complete = 0;
@@ -1138,6 +1182,7 @@ const installedFolderState = Effect.fn("SkillMarketplace.installedFolderState")(
     complete += 1;
     const unexpected = yield* Effect.result(hasUnexpectedSkillFiles(target, files));
     if (Result.isFailure(unexpected) || unexpected.success) return "modified";
+    const present = checked ? { ...files } : undefined;
     for (const [name, hash] of Object.entries(files)) {
       if (isRuntimeCacheFile(name)) continue;
       const content = yield* Effect.result(skillIO(() => readFile(join(target, name))));
@@ -1146,9 +1191,11 @@ const installedFolderState = Effect.fn("SkillMarketplace.installedFolderState")(
       } else {
         const error = content.failure.cause;
         if (!isDynamicRecord(error) || error.code !== "ENOENT") return "modified";
+        if (present) delete present[name];
         missing = true;
       }
     }
+    if (present) checked?.set(target, present);
   }
   const expected = enabled ? 2 : 1;
   return complete === expected && !missing ? "installed" : "needs-repair";
