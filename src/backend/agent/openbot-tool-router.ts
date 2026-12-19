@@ -139,7 +139,7 @@ import {
   gmailSendCardSpec,
   sendGmailDraft,
 } from "../gmail-drafts";
-import type { MailboxStore, TeammateRequestSender } from "../mailbox-store";
+import type { DeliveryContext, MailboxStore, TeammateRequestSender } from "../mailbox-store";
 import type { McpOperationError } from "../mcp-effects";
 import { agentMcpServers, codexDeferredMcpServers, openCodeMcpServers } from "../mcp-provider-shapes";
 import { type MessagingThreads, PLATFORM_NAMES } from "../messaging/messaging-threads";
@@ -4354,6 +4354,27 @@ export class OpenBotToolRouter {
       : [];
   }
 
+  #heldRequestFrom(
+    agentId: string,
+    turnDeliveries: readonly DeliveryContext[],
+    recipientAgentIds: readonly string[],
+  ): string[] {
+    if (recipientAgentIds.length !== 1) return [];
+    const held = new Set(
+      turnDeliveries.flatMap(({ delivery, senderTaskId }) =>
+        senderTaskId !== undefined && delivery.sender.kind === "agent" && delivery.sender.agentId === agentId
+          ? this.#mailbox.heldRequestIdsOf(delivery.messageId)
+          : [],
+      ),
+    );
+    const fromRecipient = [...held].filter(
+      (requestId) =>
+        this.#mailbox.requestSenderAgentId(requestId) === recipientAgentIds[0] &&
+        !this.#mailbox.hasTaskAnswerFrom(agentId, requestId),
+    );
+    return fromRecipient.length === 1 ? fromRecipient : [];
+  }
+
   #turnRequestContext(agentId: string, turnId: string, threadId: string) {
     const turnDeliveries = this.#mailbox.findDeliveriesByTurn(agentId, turnId);
     const messagingReturn = turnDeliveries
@@ -5124,14 +5145,16 @@ export class OpenBotToolRouter {
           ].join(" "),
         );
       }
-      const answeredRequestIds = replyTo
-        ? [replyTo]
-        : turnDeliveries
-            .filter(
-              ({ delivery }) => delivery.sender.kind === "agent" && delivery.sender.agentId === recipientValues[0],
-            )
-            .map(({ delivery }) => delivery.messageId);
-      const threadRequestIds = replyTo
+      const turnRequestIds = turnDeliveries
+        .filter(({ delivery }) => delivery.sender.kind === "agent" && delivery.sender.agentId === recipientValues[0])
+        .map(({ delivery }) => delivery.messageId);
+      const [heldRequestId = null] =
+        replyTo || turnRequestIds.length > 0 || expectsReply === true
+          ? []
+          : this.#heldRequestFrom(senderAgentId, turnDeliveries, recipientValues);
+      const linkedReplyTo = replyTo || heldRequestId;
+      const answeredRequestIds = linkedReplyTo ? [linkedReplyTo] : turnRequestIds;
+      const threadRequestIds = linkedReplyTo
         ? answeredRequestIds
         : answeredRequestIds.filter(
             (requestId) =>
@@ -5151,7 +5174,7 @@ export class OpenBotToolRouter {
           recipientAgentIds: recipientValues,
           text,
           sourcePaths: paths,
-          replyToMessageId: replyTo,
+          replyToMessageId: linkedReplyTo,
           ...(expectsReply === undefined ? {} : { expectsReply }),
           ...(messaging ? { messaging } : {}),
           ...(messagingReturn ? { messagingReturn } : {}),

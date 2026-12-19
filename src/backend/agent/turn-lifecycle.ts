@@ -4829,9 +4829,9 @@ export class TurnLifecycle {
       if (
         !requesterId ||
         !this.#store.has(requesterId) ||
-        this.#mailbox.hasReplyFrom(agentId, requestId) ||
+        this.#mailbox.hasTaskAnswerFrom(agentId, requestId) ||
         this.#mailbox.hasAgentMessageFromTurnTo(agentId, turnId, requesterId, turnRequestIds) ||
-        this.#mailbox.heldByTask(agentId, requestId, finishedTaskIds)
+        this.#mailbox.stillHeldByTask(agentId, requestId, finishedTaskIds)
       )
         continue;
       yield* this.#sendResult(agentId, turnId, requestId, requesterId, text);
