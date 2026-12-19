@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { join, posix, relative, resolve, sep, win32 } from "node:path";
 import type { AgentSummary, MarketplaceSkillDetail } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
@@ -28,6 +28,7 @@ export class LocalSkillLibrary {
   constructor(
     readonly root: string,
     private readonly agents: () => AgentSummary[],
+    private readonly platform: NodeJS.Platform = process.platform,
   ) {}
 
   list(): Effect.Effect<MarketplaceSkillDetail[], LocalSkillFailure> {
@@ -159,6 +160,10 @@ export class LocalSkillLibrary {
     );
   }
 
+  sourceRelativePath(sourcePath: string): string | null {
+    return skillSourceRelativePath(sourcePath, this.platform);
+  }
+
   createFromBundle(bytes: Uint8Array): Effect.Effect<MarketplaceSkillDetail, LocalSkillFailure> {
     return this.serialize(Effect.suspend(() => this.publishNew(bytes)));
   }
@@ -266,15 +271,11 @@ export class LocalSkillLibrary {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<Uint8Array, LocalSkillFailure> {
       const agent = this.agents().find((item) => item.id === agentId);
       if (!agent) return yield* new LocalSkillFailure({ cause: new Error(sourceText("error.skill.chooseLocalAgent")) });
-      if (
-        !sourcePath ||
-        isAbsolute(sourcePath) ||
-        sourcePath.includes("\\") ||
-        sourcePath.split("/").some((part) => part === ".." || !part)
-      )
+      const relativePath = this.sourceRelativePath(sourcePath);
+      if (relativePath === null)
         return yield* new LocalSkillFailure({ cause: new Error(sourceText("error.skill.localRelativeFolder")) });
       const root = yield* localIO(() => realpath(agent.workspacePath));
-      const path = resolve(root, sourcePath);
+      const path = resolve(root, relativePath);
       if (!path.startsWith(`${root}${sep}`))
         return yield* new LocalSkillFailure({ cause: new Error(sourceText("error.skill.localSourceOutside")) });
       yield* rejectLinks(root, path);
@@ -321,6 +322,13 @@ export class LocalSkillLibrary {
   private serialize<A>(operation: Effect.Effect<A, LocalSkillFailure>): Effect.Effect<A, LocalSkillFailure> {
     return this.#writes.withPermit(Effect.uninterruptible(operation));
   }
+}
+
+function skillSourceRelativePath(sourcePath: string, platform: NodeJS.Platform): string | null {
+  const windows = platform === "win32";
+  if (windows ? win32.parse(sourcePath).root : posix.isAbsolute(sourcePath) || sourcePath.includes("\\")) return null;
+  const relativePath = (windows ? sourcePath.replaceAll("\\", "/") : sourcePath).replace(/\/$/u, "");
+  return relativePath.split("/").some((part) => part === ".." || !part) ? null : relativePath;
 }
 
 const TOP_LEVEL_VALUE = /^([A-Za-z][\w-]*):[ \t]+(\S.*)$/u;

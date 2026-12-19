@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AgentSummary, SkillConversationEvent } from "@openbot/contracts/ipc";
@@ -43,6 +43,7 @@ const skillFile = (body: string) =>
 const V1 = skillFile("1. Collect the numbers.\n2. Write a long summary.");
 const V2 = skillFile("1. Collect the numbers.\n2. Write three bullets, no summary.");
 const V3 = skillFile("1. Collect the numbers from the CSV column `total_eur`.\n2. Write three bullets, no summary.");
+const namedSkill = (name: string, body: string) => `---\nname: ${name}\ndescription: Write a report.\n---\n${body}\n`;
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
 function agent(id: string, workspacePath: string): AgentSummary {
@@ -71,6 +72,16 @@ async function writeSkill(workspace: string, folder: string, text: string): Prom
   await writeFile(path, text);
 }
 
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await access(path);
+    return true;
+  } catch (error) {
+    if (isMissingFileError(error)) return false;
+    throw error;
+  }
+}
+
 async function installed(workspace: string): Promise<{ version: number; texts: string[] } | null> {
   const lock = decodeLock(await readFile(join(workspace, ".openbot/skills-lock.json"), "utf8"));
   const entry = Object.values(lock.skills)[0];
@@ -88,24 +99,30 @@ async function main(): Promise<void> {
   const agents = [agent("caller", callerWorkspace), agent("other", otherWorkspace)];
   const library = new LocalSkillLibrary(join(base, "library"), () => agents);
   const network = () => Effect.die(new Error("A local skill must not use the marketplace."));
-  const service = new SkillMarketplaceService(
-    { requestAuthorized: network, downloadAuthorized: network, resolveApiUrl: (value) => value },
-    () => agents,
-    () => Effect.void,
-    library,
-  );
-  const tools = localSkillTools(service);
-  const run = (agentId: string, tool: string, args: unknown) =>
-    Effect.runPromiseExit(
-      runLocalSkillTool(
-        tools,
-        agentId,
-        tool,
-        args,
-        (target) => target ?? agentId,
-        (event) => report.events.push(event),
-      ),
+  const runner = (skillLibrary: LocalSkillLibrary) => {
+    const service = new SkillMarketplaceService(
+      { requestAuthorized: network, downloadAuthorized: network, resolveApiUrl: (value) => value },
+      () => agents,
+      () => Effect.void,
+      skillLibrary,
     );
+    const tools = localSkillTools(service);
+    return (agentId: string, tool: string, args: unknown) =>
+      Effect.runPromiseExit(
+        runLocalSkillTool(
+          tools,
+          agentId,
+          tool,
+          args,
+          (target) => target ?? agentId,
+          (event) => report.events.push(event),
+        ),
+      );
+  };
+  const run = runner(library);
+  const refusedFolder = (exit: Exit.Exit<unknown, unknown>) =>
+    Exit.isFailure(exit) &&
+    String(exit.cause).includes("Use a relative skill folder inside the current agent workspace.");
   let skillId = "";
 
   async function scenario(name: string, check: () => Promise<void>): Promise<void> {
@@ -264,6 +281,51 @@ async function main(): Promise<void> {
       assert.ok(Exit.isSuccess(created));
       const saved = await Effect.runPromise(library.get(report.events.at(-1)?.skillId ?? ""));
       assert.equal(saved.name, name);
+    });
+
+    await scenario("a folder path that ends with a slash is accepted", async () => {
+      const runLinux = runner(new LocalSkillLibrary(join(base, "linux-library"), () => agents, "linux"));
+      await writeSkill(otherWorkspace, "drafts/trailing", namedSkill("trailing-report", "Write it."));
+      assert.ok(Exit.isSuccess(await runLinux("other", "create_skill", { sourcePath: "drafts/trailing/" })));
+      assert.ok(refusedFolder(await runLinux("other", "create_skill", { sourcePath: "drafts\\trailing" })));
+      await writeSkill(otherWorkspace, ".agents/skills/managed-linux", namedSkill("managed-linux", "Write it."));
+      assert.ok(
+        Exit.isSuccess(await runLinux("other", "create_skill", { sourcePath: ".agents/skills/managed-linux/" })),
+      );
+      assert.equal(await pathExists(join(otherWorkspace, ".claude/skills/managed-linux")), false);
+    });
+
+    await scenario("Windows folder paths with backslashes are accepted on Windows", async () => {
+      const runWindows = runner(new LocalSkillLibrary(join(base, "windows-library"), () => agents, "win32"));
+      await writeSkill(otherWorkspace, "drafts/windows-v1", namedSkill("windows-report", "Write it."));
+      await writeSkill(otherWorkspace, "drafts/windows-v2", namedSkill("windows-report", "Write it in three bullets."));
+      assert.ok(Exit.isSuccess(await runWindows("other", "create_skill", { sourcePath: ".\\drafts\\windows-v1" })));
+      const windowsSkillId = report.events.at(-1)?.skillId ?? "";
+      const revised = await runWindows("other", "revise_skill", {
+        skillId: windowsSkillId,
+        expectedRevision: 1,
+        sourcePath: "drafts\\windows-v2\\",
+      });
+      assert.ok(Exit.isSuccess(revised));
+      assert.equal(report.events.at(-1)?.revision, 2);
+      await writeSkill(otherWorkspace, ".agents/skills/managed-windows", namedSkill("managed-windows", "Write it."));
+      assert.ok(
+        Exit.isSuccess(
+          await runWindows("other", "create_skill", { sourcePath: ".\\.agents\\skills\\managed-windows\\" }),
+        ),
+      );
+      assert.equal(await pathExists(join(otherWorkspace, ".claude/skills/managed-windows")), false);
+      for (const sourcePath of [
+        "..\\caller\\drafts\\v1",
+        "drafts\\..\\..\\caller\\drafts\\v1",
+        "C:drafts\\windows-v1",
+        "C:\\drafts\\windows-v1",
+        "\\drafts\\windows-v1",
+        "\\\\server\\share\\windows-v1",
+        "drafts\\\\windows-v1",
+      ]) {
+        assert.ok(refusedFolder(await runWindows("other", "create_skill", { sourcePath })), sourcePath);
+      }
     });
   } finally {
     await rm(base, { recursive: true, force: true }).catch((error: unknown) => {
