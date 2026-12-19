@@ -1415,6 +1415,9 @@
   "dialog.chooseHermesFolder": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
   "dialog.chooseVaultCsv": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
   "dialog.filter.csv": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
+  "error.agent.browserArgumentsHintUrlWithoutTab": ["th"],
+  "error.agent.browserArgumentsInvalid": ["th"],
+  "error.agent.browserArgumentsInvalidUser": ["th"],
   "error.agent.instructionsHiddenSecrets": [
     "ar",
     "de",
@@ -5602,6 +5605,23 @@
     "tr",
     "zh"
   ],
+  "mobile.server.incomingMcp.noActivity": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
   "mobile.server.incomingMcp.noAgents": [
     "ar",
     "de",
@@ -5620,23 +5640,6 @@
     "zh"
   ],
   "mobile.server.incomingMcp.noAgentsMatch": [
-    "ar",
-    "de",
-    "es",
-    "fr",
-    "he",
-    "it",
-    "ja",
-    "ko",
-    "nl",
-    "pl",
-    "pt",
-    "ru",
-    "th",
-    "tr",
-    "zh"
-  ],
-  "mobile.server.incomingMcp.noActivity": [
     "ar",
     "de",
     "es",
