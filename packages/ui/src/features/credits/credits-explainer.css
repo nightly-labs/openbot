@@ -34,6 +34,7 @@
 
 .hosted-upsell-modal.credits-explainer {
   width: min(520px, 100%);
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   padding: 0;
 }
@@ -230,6 +231,7 @@
 .credits-explainer-bars {
   display: grid;
   width: 100%;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
   gap: var(--openbot-space-3);
   margin: 0;
   padding: 0;
@@ -238,9 +240,9 @@
 
 .credits-explainer-bars li {
   display: grid;
-  grid-template-columns: 150px minmax(0, 1fr) 132px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--openbot-space-3);
   font-size: var(--openbot-text-sm);
   line-height: var(--openbot-leading-sm);
   animation: credit-rise var(--openbot-duration-island-content) var(--openbot-ease-out) both;
@@ -497,4 +499,38 @@
 .credits-explainer .credits-explainer-prices svg {
   width: 14px;
   height: 14px;
+}
+
+@media (max-width: 480px) {
+  .credits-explainer-scene,
+  .credits-explainer-text,
+  .credits-explainer-foot {
+    padding-inline: var(--openbot-space-4);
+  }
+
+  .credits-explainer-bars {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .credits-explainer-bars li {
+    row-gap: var(--openbot-space-1);
+  }
+
+  .credits-explainer-bar-track {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    height: 4px;
+  }
+
+  .credits-explainer-dot {
+    width: 16px;
+  }
+
+  .credits-explainer-dot[aria-current="step"] {
+    width: 28px;
+  }
+
+  .credits-explainer .credits-explainer-primary {
+    min-width: 80px;
+  }
 }
