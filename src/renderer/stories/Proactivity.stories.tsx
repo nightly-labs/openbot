@@ -131,7 +131,7 @@ function example(scenario: Example): MockOpenBotOptions {
     nextCheckAt: null,
     reviewsToday: items.length,
     issue: null,
-    mailboxes: [],
+    mailboxes: scenario === "busy" ? [{ id: "inbox", address: "launch@example.com" }] : [],
     githubAvailable: false,
   });
   const local = scenario === "empty" ? [] : [launch];
@@ -173,7 +173,7 @@ function example(scenario: Example): MockOpenBotOptions {
         ? {
             local: {
               revision: 1,
-              settings: { ...defaultAssistanceSettings(), agentId: "chief", selection: "chief" },
+              settings: { ...defaultAssistanceSettings(), agentId: "chief", selection: "chief", frequency: "active" },
               choices: STORY_AGENTS.map((agent) => ({
                 agentId: agent.id,
                 provider: agent.provider,

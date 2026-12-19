@@ -29,6 +29,11 @@ export const messages = {
   "followUps.waitingDetail": "«Maya ha approvato il budget?»",
   "followUps.goalDetail": "«Vuoi una lista di cose da fare per il lancio?»",
   "followUps.ideaDetail": "Salva i suggerimenti per dopo, senza avvisi.",
+  "followUps.agentChats": "Chat con gli agenti",
+  "followUps.checkNow": "Controlla ora",
+  "followUps.sourceNotice":
+    "Il fornitore del modello vede parti dei tuoi messaggi e le tue priorità. I controlli possono usare il tuo piano o i tuoi crediti. OpenBot non invia mai le bozze.",
+  "followUps.checksPerServer": "Ogni server può eseguire fino a {limit} controlli standard al giorno.",
   "followUps.sourcesPaused": "Se disattivi Risposte, i controlli su email e GitHub vengono sospesi.",
   "followUps.reviewRecent": "Esamina fino a 12 dei miei messaggi degli ultimi 7 giorni",
   "followUps.review": "Esamina i messaggi recenti",
@@ -107,6 +112,15 @@ export const messages = {
   "followUps.total": "Verifiche di oggi su tutti i server · {used}",
 
   "followUps.primary": "Agente principale",
+  "followUps.agent": "Agente",
+  "followUps.alertFrequency": "Frequenza degli avvisi",
+  "followUps.reachOut": "Frequenza dei messaggi",
+  "followUps.paceHint": "Se non rispondi, il tuo agente aspetta più a lungo.",
+  "followUps.listOnlyHint": "I suggerimenti restano in Attività seguite. Non ricevi messaggi.",
+  "followUps.budgetButton": "Budget",
+  "followUps.usageLimits": "Utilizzo e limiti",
+  "followUps.primaryInfo":
+    "Questo agente controlla le sue chat e le email assegnate. Le bozze restano private. Per impostazione predefinita non c’è un limite di spesa.",
   "followUps.smart":
     "Questo agente controlla le sue chat e le email assegnate per trovare conflitti e suggerire i prossimi passi. Le bozze restano private. I controlli giornalieri sono illimitati. Puoi impostare un limite di spesa in Dettagli.",
   "followUps.selectModel": "Scegli un agente e verifica il modello prima di salvare.",
@@ -121,6 +135,14 @@ export const messages = {
     "I conflitti di orario urgenti hanno la priorità. Riceverai meno suggerimenti se li ignori o non rispondi. Non ci sono limiti giornalieri ai messaggi.",
   "followUps.contactFrom": "Avvisi dalle",
   "followUps.contactTo": "Avvisi fino alle",
+  "followUps.dailyBudget": "Il tuo budget giornaliero (USD)",
+  "followUps.sharedBudget": "Budget giornaliero condiviso (USD)",
+  "followUps.noLimit": "Nessun limite",
+  "followUps.invalidBudget":
+    "Inserisci un importo tra {min} e {max} con al massimo 2 decimali o lascia vuoto il campo.",
+  "followUps.keepAvailable": "Riserva per altre attività",
+  "followUps.budgetEstimate": "OpenBot verifica prima il costo stimato. Il costo effettivo può essere maggiore.",
+  "followUps.spentToday": "Spesa di oggi · {amount}",
   "followUps.limit": "Limite giornaliero in centesimi di USD",
   "followUps.accountLimit": "Limite giornaliero del conto condiviso in centesimi di USD",
   "followUps.reserve": "Riserva del piano (%)",
@@ -138,6 +160,8 @@ export const messages = {
   "followUps.modelPause": "Seleziona di nuovo l’agente e il modello per riprendere i controlli.",
   "followUps.reviewFailed": "Il modello non ha completato il controllo.",
   "followUps.conflict": "Conflitto di orari",
+  "followUps.conflictTiming": "Il tuo incontro inizia alle {meeting}. Arrivi alle {arrival}.",
+  "followUps.conflictRequest": "Arrivo alle {arrival}. Possiamo vederci dopo?",
   "followUps.unblocked": "Puoi procedere",
   "followUps.later": "Più tardi",
   "followUps.useful": "Utile",
@@ -150,5 +174,6 @@ export const messages = {
   "followUps.mailAgent": "Agente per questa casella",
   "followUps.invalidLimit": "Inserisci un intero da 1 a 1.000.000 o lascia il campo vuoto.",
   "followUps.alerts": "Avvisi di follow-up",
+  "followUps.alertsTab": "Avvisi",
   "followUps.frequency": "Frequenza dei suggerimenti",
 } as const satisfies PartialTranslation<typeof source>;

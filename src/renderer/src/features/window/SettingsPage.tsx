@@ -119,7 +119,7 @@ function rankRows(query: string, rows: ReadonlyArray<SearchRow>, text: (key: App
     .map((entry) => entry.row);
 }
 
-export function SettingsPage(props: { kind: SettingsKind; onFollowUps: (() => void) | undefined }) {
+export function SettingsPage(props: { kind: SettingsKind; onFollowUps: ((anchor?: AppTextKey) => void) | undefined }) {
   const i18n = useI18n();
   const windowPage = useWindowPage();
   const settings = useSettings();
@@ -194,7 +194,7 @@ export function SettingsPage(props: { kind: SettingsKind; onFollowUps: (() => vo
     }
     settings.openAppSettings(null, undefined);
     flush();
-    if (row.tab === "proactivity") props.onFollowUps?.();
+    if (row.tab === "proactivity") props.onFollowUps?.(row.anchor);
     else settings.openAppSettings(null, row.tab);
     flush();
     if (!content) return;
@@ -208,6 +208,11 @@ export function SettingsPage(props: { kind: SettingsKind; onFollowUps: (() => vo
     const target = found?.closest(".settings-modal-card > *") ?? found;
     if (!(target instanceof HTMLElement)) return false;
     for (const marked of root.querySelectorAll("[data-search-match]")) marked.removeAttribute("data-search-match");
+    if (target.getAttribute("role") === "tab") {
+      target.scrollIntoView({ block: "nearest" });
+      requestAnimationFrame(() => target.focus({ preventScroll: true }));
+      return true;
+    }
     for (
       let details = target.closest("details");
       details;
@@ -218,7 +223,9 @@ export function SettingsPage(props: { kind: SettingsKind; onFollowUps: (() => vo
     target.setAttribute("data-search-match", "");
     target.scrollIntoView({ block: "center" });
     const control =
-      target.tagName === "SUMMARY" ? target : target.querySelector<HTMLElement>("button, input, select, [tabindex]");
+      target.tagName === "SUMMARY"
+        ? target
+        : target.querySelector<HTMLElement>("summary, button, input, select, [tabindex]");
     control?.focus({ preventScroll: true });
     return true;
   };

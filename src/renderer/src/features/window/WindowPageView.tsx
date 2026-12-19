@@ -1,3 +1,4 @@
+import type { AppTextKey } from "@openbot/i18n";
 import { useText } from "@openbot/ui/text";
 import { Loading, Match, Show, Switch } from "solid-js";
 import { AgentUsagePanel, CrmPage, DashboardPage, EmailPage, LibraryPanel, WorkflowsPage } from "../../lazy-views";
@@ -10,7 +11,7 @@ import { CreditsPage } from "./CreditsPage";
 import { SettingsPage } from "./SettingsPage";
 import { type SettingsKind, useWindowPage } from "./window-page-context";
 
-export function WindowPageView(props: { onFollowUps: (() => void) | undefined }) {
+export function WindowPageView(props: { onFollowUps: ((anchor?: AppTextKey) => void) | undefined }) {
   const { t } = useText();
   const windowPage = useWindowPage();
   const usage = useUsage();

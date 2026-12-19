@@ -8,6 +8,7 @@ import type {
   FollowUpsEvent,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import type { AssistanceChange, AssistanceSnapshot } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
+import type { AppTextKey } from "@openbot/i18n";
 import type { FollowUpGroup, FollowUpServer } from "@openbot/team-client/follow-ups";
 import { toast } from "@openbot/ui";
 import type { FollowUpSettingsAction } from "@openbot/ui/features/follow-ups/FollowUpsPanel";
@@ -46,6 +47,7 @@ export function createFollowUps(source: FollowUpsSource) {
   const [focus, setFocus] = createSignal<FollowUpSettingsAction["target"]>({ serverId: "" });
   let panels = 0;
   let viewers = 0;
+  let openLists = 0;
   const [pending, setPending] = createSignal(false);
   const [problem, setProblem] = createSignal<string | null>(null);
   const [preferences, setPreferences] = createSignal(defaultFollowUpPreferences(zone));
@@ -62,7 +64,7 @@ export function createFollowUps(source: FollowUpsSource) {
   }
   function notice(serverId: string) {
     const entry = entries.get(serverId);
-    if (!entry?.group.online || viewers || !preferences().enabled || !preferences().alerts) return;
+    if (!entry?.group.online || openLists || !preferences().enabled || !preferences().alerts) return;
     const id = `follow-up-${serverId}`;
     notices.add(id);
     toast(t("followUps.title"), {
@@ -89,11 +91,15 @@ export function createFollowUps(source: FollowUpsSource) {
       if (!panels) setProblem(null);
     };
   }
-  function viewDetails() {
-    dismissNotices();
+  function viewDetails(view: "settings" | "list") {
+    if (view === "list") {
+      openLists++;
+      dismissNotices();
+    }
     viewers++;
     if (viewers === 1) for (const entry of entries.values()) void load(entry);
     return () => {
+      if (view === "list") openLists--;
       viewers--;
       if (viewers) return;
       for (const entry of entries.values()) entry.group = { ...entry.group, snapshot: null, assistance: null };
@@ -299,8 +305,8 @@ export function createFollowUps(source: FollowUpsSource) {
     });
   }
   const available = () => groups().length > 0;
-  function open() {
-    setFocus({ serverId: "", topics: true });
+  function open(anchor?: AppTextKey) {
+    setFocus({ serverId: "", anchor });
     source.openSettings();
   }
   function openAlert(serverId: string) {

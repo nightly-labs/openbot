@@ -28,6 +28,11 @@ export const messages = {
   "followUps.waitingDetail": "„Czy Maja zatwierdziła budżet?”",
   "followUps.goalDetail": "„Przygotować listę zadań na premierę?”",
   "followUps.ideaDetail": "Zapisuj pomysły na później bez powiadomień.",
+  "followUps.agentChats": "Czaty z agentami",
+  "followUps.checkNow": "Sprawdź teraz",
+  "followUps.sourceNotice":
+    "Dostawca modelu widzi fragmenty Twoich wiadomości i Twoje priorytety. Sprawdzanie może zużywać Twój plan lub kredyty. OpenBot nigdy nie wysyła wersji roboczych.",
+  "followUps.checksPerServer": "Każdy serwer może wykonać do {limit} standardowych analiz dziennie.",
   "followUps.sourcesPaused": "Gdy wyłączysz Odpowiedzi, OpenBot przestanie sprawdzać pocztę i GitHub.",
   "followUps.reviewRecent": "Sprawdź do 12 moich ostatnich wiadomości z ostatnich 7 dni",
   "followUps.review": "Sprawdź ostatnie wiadomości",
@@ -106,6 +111,15 @@ export const messages = {
   "followUps.total": "Dzisiejsze analizy na wszystkich serwerach · {used}",
 
   "followUps.primary": "Główny agent",
+  "followUps.agent": "Agent",
+  "followUps.alertFrequency": "Częstotliwość powiadomień",
+  "followUps.reachOut": "Jak często agent ma pisać",
+  "followUps.paceHint": "Jeśli nie odpowiesz, agent poczeka dłużej.",
+  "followUps.listOnlyHint": "Sugestie trafiają do sekcji „Sprawy w toku”. Agent nie wysyła wiadomości.",
+  "followUps.budgetButton": "Budżet",
+  "followUps.usageLimits": "Zużycie i limity",
+  "followUps.primaryInfo":
+    "Ten agent sprawdza swoje czaty i przypisaną pocztę. Szkice są prywatne. Domyślnie nie ma limitu wydatków.",
   "followUps.smart":
     "Agent sprawdza swoje czaty i przypisaną pocztę. Wykrywa konflikty i proponuje kolejne kroki. Szkice pozostają prywatne. Nie ma dziennego limitu analiz. W szczegółach możesz ustawić limit wydatków.",
   "followUps.selectModel": "Wybierz agenta i sprawdź model przed zapisaniem.",
@@ -119,6 +133,14 @@ export const messages = {
     "Pilne kolizje terminów mają pierwszeństwo. Jeśli odrzucasz sugestie lub na nie nie odpowiadasz, dostajesz ich mniej. Nie ma dziennego limitu wiadomości.",
   "followUps.contactFrom": "Powiadomienia od",
   "followUps.contactTo": "Powiadomienia do",
+  "followUps.dailyBudget": "Twój dzienny budżet (USD)",
+  "followUps.sharedBudget": "Wspólny dzienny budżet (USD)",
+  "followUps.noLimit": "Bez limitu",
+  "followUps.invalidBudget":
+    "Wpisz kwotę od {min} do {max} z maksymalnie 2 miejscami po przecinku lub zostaw to pole puste.",
+  "followUps.keepAvailable": "Zostaw na inne zadania",
+  "followUps.budgetEstimate": "OpenBot najpierw sprawdza szacowany koszt. Rzeczywisty koszt może być wyższy.",
+  "followUps.spentToday": "Dziś wydano {amount}",
   "followUps.limit": "Dzienny limit w centach USD",
   "followUps.accountLimit": "Dzienny limit wspólnego konta w centach USD",
   "followUps.reserve": "Rezerwa planu (%)",
@@ -136,6 +158,8 @@ export const messages = {
   "followUps.modelPause": "Wybierz ponownie agenta i model, aby wznowić analizy.",
   "followUps.reviewFailed": "Model nie ukończył analizy.",
   "followUps.conflict": "Kolizja terminów",
+  "followUps.conflictTiming": "Spotkanie zaczyna się o {meeting}. Dotrzesz na miejsce o {arrival}.",
+  "followUps.conflictRequest": "Będę na miejscu o {arrival}. Czy możemy się spotkać później?",
   "followUps.unblocked": "Można zacząć",
   "followUps.later": "Później",
   "followUps.useful": "Przydatne",
@@ -148,5 +172,6 @@ export const messages = {
   "followUps.mailAgent": "Agent tej skrzynki",
   "followUps.invalidLimit": "Wpisz liczbę całkowitą od 1 do 1 000 000 lub pozostaw puste pole.",
   "followUps.alerts": "Powiadomienia o sprawach",
+  "followUps.alertsTab": "Powiadomienia",
   "followUps.frequency": "Częstotliwość sugestii",
 } as const satisfies PartialTranslation<typeof source>;

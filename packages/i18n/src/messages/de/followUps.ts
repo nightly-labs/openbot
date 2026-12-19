@@ -28,6 +28,11 @@ export const messages = {
   "followUps.waitingDetail": "„Hat Maya das Budget genehmigt?“",
   "followUps.goalDetail": "„Möchtest du eine Checkliste für den Start?“",
   "followUps.ideaDetail": "Vorschläge für später speichern, ohne Benachrichtigung.",
+  "followUps.agentChats": "Agenten-Chats",
+  "followUps.checkNow": "Jetzt prüfen",
+  "followUps.sourceNotice":
+    "Dein Modellanbieter sieht Ausschnitte deiner Nachrichten und deine Prioritäten. Prüfungen können dein Abo oder Guthaben nutzen. OpenBot sendet keine Entwürfe.",
+  "followUps.checksPerServer": "Jeder Server kann bis zu {limit} Standardprüfungen pro Tag ausführen.",
   "followUps.sourcesPaused": "Wenn Antworten aus ist, pausieren die E-Mail- und GitHub-Prüfungen.",
   "followUps.reviewRecent": "Bis zu 12 meiner letzten Nachrichten aus den letzten 7 Tagen prüfen",
   "followUps.review": "Letzte Nachrichten prüfen",
@@ -106,6 +111,15 @@ export const messages = {
   "followUps.total": "Prüfungen heute auf allen Servern · {used}",
 
   "followUps.primary": "Hauptagent",
+  "followUps.agent": "Agent",
+  "followUps.alertFrequency": "Häufigkeit der Hinweise",
+  "followUps.reachOut": "Wie oft soll sich der Agent melden?",
+  "followUps.paceHint": "Dein Agent wartet länger, wenn du nicht antwortest.",
+  "followUps.listOnlyHint": "Vorschläge bleiben unter „Offene Themen“. Du erhältst keine Nachrichten dazu.",
+  "followUps.budgetButton": "Budget",
+  "followUps.usageLimits": "Nutzung und Limits",
+  "followUps.primaryInfo":
+    "Dieser Agent prüft seine Chats und zugewiesene E-Mails. Entwürfe bleiben privat. Standardmäßig gibt es kein Ausgabenlimit.",
   "followUps.smart":
     "Der Agent erkennt in seinen Chats und zugewiesenen E-Mails Terminkonflikte und nächste Schritte. Entwürfe bleiben privat. Die Zahl der Prüfungen pro Tag ist unbegrenzt. Unter Details kannst du ein Ausgabenlimit festlegen.",
   "followUps.selectModel": "Wähle einen Agenten und prüfe vor dem Speichern das Modell.",
@@ -120,6 +134,15 @@ export const messages = {
     "Dringende Terminkonflikte haben Vorrang. Wenn du Vorschläge ablehnst oder nicht antwortest, erhältst du weniger. Es gibt kein tägliches Nachrichtenlimit.",
   "followUps.contactFrom": "Hinweise ab",
   "followUps.contactTo": "Hinweise bis",
+  "followUps.dailyBudget": "Dein Tagesbudget (USD)",
+  "followUps.sharedBudget": "Gemeinsames Tagesbudget (USD)",
+  "followUps.noLimit": "Kein Limit",
+  "followUps.invalidBudget":
+    "Gib einen Betrag von {min} bis {max} mit bis zu 2 Nachkommastellen ein oder lass das Feld leer.",
+  "followUps.keepAvailable": "Für andere Aufgaben reservieren",
+  "followUps.budgetEstimate":
+    "OpenBot prüft zuerst die geschätzten Kosten. Die tatsächlichen Kosten können höher sein.",
+  "followUps.spentToday": "Heute ausgegeben {amount}",
   "followUps.limit": "Tageslimit in US-Cent",
   "followUps.accountLimit": "Tageslimit des gemeinsamen Kontos in US-Cent",
   "followUps.reserve": "Tarifreserve (%)",
@@ -137,6 +160,8 @@ export const messages = {
   "followUps.modelPause": "Wähle Agent und Modell erneut, um die Prüfungen fortzusetzen.",
   "followUps.reviewFailed": "Das Modell konnte diese Prüfung nicht abschließen.",
   "followUps.conflict": "Terminkonflikt",
+  "followUps.conflictTiming": "Dein Treffen beginnt um {meeting} Uhr. Du kommst um {arrival} Uhr an.",
+  "followUps.conflictRequest": "Ich komme um {arrival} Uhr an. Können wir uns danach treffen?",
   "followUps.unblocked": "Bereit für den nächsten Schritt",
   "followUps.later": "Später",
   "followUps.useful": "Hilfreich",
@@ -150,5 +175,6 @@ export const messages = {
   "followUps.mailAgent": "Agent für dieses Postfach",
   "followUps.invalidLimit": "Gib eine ganze Zahl von 1 bis 1.000.000 ein oder lass das Feld leer.",
   "followUps.alerts": "Hinweise zu offenen Aufgaben",
+  "followUps.alertsTab": "Hinweise",
   "followUps.frequency": "Häufigkeit der Vorschläge",
 } as const satisfies PartialTranslation<typeof source>;

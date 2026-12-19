@@ -29,6 +29,11 @@ export const messages = {
   "followUps.waitingDetail": "« Maya a-t-elle validé le budget ? »",
   "followUps.goalDetail": "« Vous voulez une liste de tâches pour le lancement ? »",
   "followUps.ideaDetail": "Conserver les suggestions pour plus tard, sans alerte.",
+  "followUps.agentChats": "Discussions avec les agents",
+  "followUps.checkNow": "Vérifier",
+  "followUps.sourceNotice":
+    "Le fournisseur du modèle voit des extraits de vos messages et vos priorités. Les vérifications peuvent utiliser votre forfait ou vos crédits. OpenBot n’envoie jamais de brouillons.",
+  "followUps.checksPerServer": "Chaque serveur peut effectuer jusqu’à {limit} vérifications standard par jour.",
   "followUps.sourcesPaused": "Si vous désactivez Réponses, les vérifications des e-mails et de GitHub sont suspendues.",
   "followUps.reviewRecent": "Examiner jusqu’à 12 de mes messages des 7 derniers jours",
   "followUps.review": "Examiner les messages récents",
@@ -107,6 +112,15 @@ export const messages = {
   "followUps.total": "Vérifications du jour sur tous les serveurs · {used}",
 
   "followUps.primary": "Agent principal",
+  "followUps.agent": "Agent",
+  "followUps.alertFrequency": "Fréquence des alertes",
+  "followUps.reachOut": "Fréquence des messages",
+  "followUps.paceHint": "Votre agent attend plus longtemps si vous ne répondez pas.",
+  "followUps.listOnlyHint": "Les suggestions restent dans Suivi, sans envoi de messages.",
+  "followUps.budgetButton": "Budget",
+  "followUps.usageLimits": "Utilisation et limites",
+  "followUps.primaryInfo":
+    "Cet agent vérifie ses discussions et les e-mails qui lui sont attribués. Les brouillons restent privés. Par défaut, les dépenses ne sont pas plafonnées.",
   "followUps.smart":
     "Cet agent recherche les conflits et les prochaines étapes dans ses discussions et les e-mails attribués. Les brouillons restent privés. Le nombre de vérifications par jour est illimité. Vous pouvez limiter les dépenses dans Détails.",
   "followUps.selectModel": "Choisissez un agent et vérifiez le modèle avant d’enregistrer.",
@@ -121,6 +135,14 @@ export const messages = {
     "Les conflits d’horaires urgents sont prioritaires. Si vous ignorez des suggestions ou n’y répondez pas, vous en recevrez moins. Le nombre de messages par jour est illimité.",
   "followUps.contactFrom": "Début des alertes",
   "followUps.contactTo": "Fin des alertes",
+  "followUps.dailyBudget": "Votre budget quotidien (USD)",
+  "followUps.sharedBudget": "Budget quotidien partagé (USD)",
+  "followUps.noLimit": "Sans limite",
+  "followUps.invalidBudget":
+    "Saisissez un montant entre {min} et {max} avec 2 décimales au maximum ou laissez ce champ vide.",
+  "followUps.keepAvailable": "Réserver pour les autres tâches",
+  "followUps.budgetEstimate": "OpenBot vérifie d’abord le coût estimé. Le coût réel peut être plus élevé.",
+  "followUps.spentToday": "Dépenses du jour · {amount}",
   "followUps.limit": "Plafond quotidien en cents américains",
   "followUps.accountLimit": "Plafond quotidien du compte partagé en cents américains",
   "followUps.reserve": "Réserve du forfait (%)",
@@ -138,6 +160,8 @@ export const messages = {
   "followUps.modelPause": "Sélectionnez à nouveau l’agent et le modèle pour reprendre les vérifications.",
   "followUps.reviewFailed": "Le modèle n’a pas pu terminer cette vérification.",
   "followUps.conflict": "Conflit d’horaires",
+  "followUps.conflictTiming": "Ton rendez-vous commence à {meeting}. Tu arrives à {arrival}.",
+  "followUps.conflictRequest": "J’arrive à {arrival}. On peut se voir après ?",
   "followUps.unblocked": "Vous pouvez continuer",
   "followUps.later": "Plus tard",
   "followUps.useful": "Utile",
@@ -151,5 +175,6 @@ export const messages = {
   "followUps.mailAgent": "Agent de cette boîte mail",
   "followUps.invalidLimit": "Saisissez un entier de 1 à 1 000 000 ou laissez le champ vide.",
   "followUps.alerts": "Alertes de suivi",
+  "followUps.alertsTab": "Alertes",
   "followUps.frequency": "Fréquence des suggestions",
 } as const satisfies PartialTranslation<typeof source>;
