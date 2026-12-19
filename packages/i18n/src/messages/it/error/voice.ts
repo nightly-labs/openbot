@@ -26,6 +26,10 @@ export const messages = {
     "Nessun modello di riconoscimento vocale per le registrazioni è configurato in Impostazioni → Voce.",
   "error.voice.videoModelMissingServer":
     "Su questo server non è configurato nessun modello di riconoscimento vocale. Un proprietario o un amministratore può configurare un modello nelle impostazioni del server, in Riconoscimento vocale.",
+  "error.voice.videoModelLiveOnly":
+    "ElevenLabs funziona solo per la dettatura dal vivo, quindi non può trascrivere i video. In Impostazioni → Voce → Riconoscimento vocale, scegli un modello su questo computer o un modello Groq con la tua chiave API di Groq.",
+  "error.voice.videoModelLiveOnlyServer":
+    "Questo server usa ElevenLabs per il riconoscimento vocale. ElevenLabs funziona solo per la dettatura dal vivo, quindi non può trascrivere i video. Un proprietario o un amministratore può scegliere un modello nelle impostazioni del server, in Riconoscimento vocale.",
   "error.voice.cloud.keyRequired": "Aggiungi la tua chiave API di {provider} in Impostazioni → Voce.",
   "error.voice.cloud.keyRejected":
     "La chiave API è stata rifiutata da {provider}. Verifica la chiave in Impostazioni → Voce.",

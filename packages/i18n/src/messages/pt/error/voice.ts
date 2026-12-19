@@ -27,6 +27,10 @@ export const messages = {
     "Nenhum modelo de reconhecimento de fala para gravações está configurado em Configurações → Voz.",
   "error.voice.videoModelMissingServer":
     "Nenhum modelo de reconhecimento de fala está configurado neste servidor. Um proprietário ou um administrador pode configurar um modelo nas configurações do servidor, em Reconhecimento de fala.",
+  "error.voice.videoModelLiveOnly":
+    "A ElevenLabs funciona só para o ditado ao vivo, então não consegue transcrever vídeos. Em Configurações → Voz → Reconhecimento de voz, escolha um modelo neste computador ou um modelo da Groq com sua chave de API da Groq.",
+  "error.voice.videoModelLiveOnlyServer":
+    "Este servidor usa a ElevenLabs para o reconhecimento de fala. A ElevenLabs funciona só para o ditado ao vivo, então não consegue transcrever vídeos. Um proprietário ou um administrador pode escolher um modelo nas configurações do servidor, em Reconhecimento de fala.",
   "error.voice.cloud.keyRequired": "Adicione sua chave de API da {provider} em Configurações → Voz.",
   "error.voice.cloud.keyRejected": "A {provider} não aceitou a chave de API. Confira a chave em Configurações → Voz.",
   "error.voice.cloud.quotaExceeded": "Sua cota da {provider} acabou.",

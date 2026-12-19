@@ -25,6 +25,10 @@ export const messages = {
   "error.voice.videoModelMissing": "Er is geen spraakherkenningsmodel voor opnamen ingesteld in Instellingen → Spraak.",
   "error.voice.videoModelMissingServer":
     "Er is geen spraakherkenningsmodel ingesteld op deze server. Een eigenaar of beheerder kan een model instellen in de serverinstellingen, bij Spraakherkenning.",
+  "error.voice.videoModelLiveOnly":
+    "ElevenLabs werkt alleen voor live dicteren en kan dus geen video’s uitschrijven. Kies in Instellingen → Spraak → Spraakherkenning een model op deze computer, of een Groq-model met je Groq-API-sleutel.",
+  "error.voice.videoModelLiveOnlyServer":
+    "Deze server gebruikt ElevenLabs voor spraakherkenning. ElevenLabs werkt alleen voor live dicteren en kan dus geen video’s uitschrijven. Een eigenaar of beheerder kan een model kiezen in de serverinstellingen, bij Spraakherkenning.",
   "error.voice.cloud.keyRequired": "Voeg je {provider}-API-sleutel toe in Instellingen → Spraak.",
   "error.voice.cloud.keyRejected":
     "{provider} heeft de API-sleutel niet geaccepteerd. Controleer de sleutel in Instellingen → Spraak.",

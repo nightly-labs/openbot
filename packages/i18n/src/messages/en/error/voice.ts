@@ -24,6 +24,10 @@ export const messages = defineMessages("error.voice", {
   "error.voice.videoModelMissing": "No speech recognition model for recordings is set up in Settings → Voice.",
   "error.voice.videoModelMissingServer":
     "No speech recognition model is set up on this server. An owner or an admin can set up a model in the server settings, in Speech recognition.",
+  "error.voice.videoModelLiveOnly":
+    "ElevenLabs works only for live dictation, so it cannot transcribe videos. In Settings → Voice → Speech recognition, choose a model on this computer, or a Groq model with your Groq API key.",
+  "error.voice.videoModelLiveOnlyServer":
+    "This server uses ElevenLabs for speech recognition. ElevenLabs works only for live dictation, so it cannot transcribe videos. An owner or an admin can choose a model in the server settings, in Speech recognition.",
   "error.voice.cloud.keyRequired": "Add your {provider} API key in Settings → Voice.",
   "error.voice.cloud.keyRejected": "{provider} did not accept the API key. Check the key in Settings → Voice.",
   "error.voice.cloud.quotaExceeded": "Your {provider} quota is used up.",

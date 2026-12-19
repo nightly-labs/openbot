@@ -23,6 +23,10 @@ export const messages = {
   "error.voice.videoModelMissing": "לא הוגדר מודל זיהוי דיבור להקלטות בהגדרות ← קול.",
   "error.voice.videoModelMissingServer":
     "לא הוגדר מודל זיהוי דיבור בשרת הזה. בעלים או מנהל יכולים להגדיר מודל בהגדרות השרת, בזיהוי דיבור.",
+  "error.voice.videoModelLiveOnly":
+    "ElevenLabs פועל רק בהכתבה חיה, ולכן הוא לא יכול לתמלל סרטונים. יש לבחור בהגדרות ← קול ← זיהוי דיבור מודל במחשב הזה, או מודל Groq עם מפתח ה-API של Groq.",
+  "error.voice.videoModelLiveOnlyServer":
+    "השרת הזה משתמש ב-ElevenLabs לזיהוי דיבור. ElevenLabs פועל רק בהכתבה חיה, ולכן הוא לא יכול לתמלל סרטונים. בעלים או מנהל יכולים לבחור מודל בהגדרות השרת, בזיהוי דיבור.",
   "error.voice.cloud.keyRequired": "יש להוסיף מפתח API של {provider} בהגדרות ← קול.",
   "error.voice.cloud.keyRejected": "{provider} לא קיבל את מפתח ה-API. יש לבדוק את המפתח בהגדרות ← קול.",
   "error.voice.cloud.quotaExceeded": "המכסה שלך ב-{provider} נוצלה במלואה.",

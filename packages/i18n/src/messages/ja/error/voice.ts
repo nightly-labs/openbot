@@ -26,6 +26,10 @@ export const messages = {
   "error.voice.videoModelMissing": "設定 → 音声 で録音用の音声認識モデルが設定されていません。",
   "error.voice.videoModelMissingServer":
     "このサーバーには音声認識モデルが設定されていません。オーナーまたは管理者が、サーバーの設定の「音声認識」でモデルを設定できます。",
+  "error.voice.videoModelLiveOnly":
+    "ElevenLabs はリアルタイムの音声入力専用のため、動画を文字起こしできません。設定 → 音声 → 音声認識 で、このコンピューター上のモデルか、Groq の API キーを使う Groq のモデルを選んでください。",
+  "error.voice.videoModelLiveOnlyServer":
+    "このサーバーは音声認識に ElevenLabs を使っています。ElevenLabs はリアルタイムの音声入力専用のため、動画を文字起こしできません。オーナーまたは管理者が、サーバーの設定の「音声認識」でモデルを選べます。",
   "error.voice.cloud.keyRequired": "設定 → 音声 で {provider} の API キーを追加してください。",
   "error.voice.cloud.keyRejected":
     "{provider} が API キーを受け付けませんでした。設定 → 音声 でキーを確認してください。",

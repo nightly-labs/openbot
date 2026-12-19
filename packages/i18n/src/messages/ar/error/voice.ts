@@ -23,6 +23,10 @@ export const messages = {
   "error.voice.videoModelMissing": "لم يتم إعداد نموذج للتعرّف على الكلام في التسجيلات في الإعدادات → الصوت.",
   "error.voice.videoModelMissingServer":
     "لم يتم إعداد نموذج للتعرّف على الكلام على هذا الخادم. يمكن للمالك أو المسؤول إعداد نموذج في إعدادات الخادم، في قسم التعرّف على الكلام.",
+  "error.voice.videoModelLiveOnly":
+    "يعمل ElevenLabs مع الإملاء المباشر فقط، لذلك لا يمكنه تفريغ صوت مقاطع الفيديو. في الإعدادات → الصوت → التعرّف على الكلام، اختر نموذجًا على هذا الحاسوب، أو نموذج Groq مع مفتاح Groq API الخاص بك.",
+  "error.voice.videoModelLiveOnlyServer":
+    "يستخدم هذا الخادم ElevenLabs للتعرّف على الكلام. يعمل ElevenLabs مع الإملاء المباشر فقط، لذلك لا يمكنه تفريغ صوت مقاطع الفيديو. يمكن للمالك أو المسؤول اختيار نموذج في إعدادات الخادم، في قسم التعرّف على الكلام.",
   "error.voice.cloud.keyRequired": "أضف مفتاح {provider} API في الإعدادات → الصوت.",
   "error.voice.cloud.keyRejected": "لم يقبل {provider} مفتاح API. تحقّق من المفتاح في الإعدادات → الصوت.",
   "error.voice.cloud.quotaExceeded": "استُنفدت حصتك في {provider}.",

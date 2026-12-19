@@ -27,6 +27,10 @@ export const messages = {
     "Unter Einstellungen → Diktat ist kein Spracherkennungsmodell für Aufnahmen eingerichtet.",
   "error.voice.videoModelMissingServer":
     "Auf diesem Server ist kein Spracherkennungsmodell eingerichtet. Ein Owner oder Admin kann in den Servereinstellungen unter Spracherkennung ein Modell einrichten.",
+  "error.voice.videoModelLiveOnly":
+    "ElevenLabs funktioniert nur beim Live-Diktat und kann deshalb keine Videos transkribieren. Wähle unter Einstellungen → Diktat → Spracherkennung ein Modell auf diesem Computer oder ein Groq-Modell mit deinem Groq-API-Schlüssel.",
+  "error.voice.videoModelLiveOnlyServer":
+    "Dieser Server nutzt ElevenLabs für die Spracherkennung. ElevenLabs funktioniert nur beim Live-Diktat und kann deshalb keine Videos transkribieren. Ein Owner oder Admin kann in den Servereinstellungen unter Spracherkennung ein Modell wählen.",
   "error.voice.cloud.keyRequired": "Füge deinen {provider}-API-Schlüssel unter Einstellungen → Diktat hinzu.",
   "error.voice.cloud.keyRejected":
     "{provider} hat den API-Schlüssel nicht akzeptiert. Prüfe den Schlüssel unter Einstellungen → Diktat.",

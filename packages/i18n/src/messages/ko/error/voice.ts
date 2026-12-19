@@ -24,6 +24,10 @@ export const messages = {
   "error.voice.videoModelMissing": "설정 → 음성에 녹음용 음성 인식 모델이 설정되어 있지 않아요.",
   "error.voice.videoModelMissingServer":
     "이 서버에 음성 인식 모델이 설정되어 있지 않아요. 소유자나 관리자가 서버 설정의 음성 인식에서 모델을 설정할 수 있어요.",
+  "error.voice.videoModelLiveOnly":
+    "ElevenLabs는 실시간 받아쓰기에만 쓸 수 있어서 동영상을 받아 적을 수 없어요. 설정 → 음성 → 음성 인식에서 이 컴퓨터의 모델이나 Groq API 키를 쓰는 Groq 모델을 선택해 주세요.",
+  "error.voice.videoModelLiveOnlyServer":
+    "이 서버는 음성 인식에 ElevenLabs를 써요. ElevenLabs는 실시간 받아쓰기에만 쓸 수 있어서 동영상을 받아 적을 수 없어요. 소유자나 관리자가 서버 설정의 음성 인식에서 모델을 선택할 수 있어요.",
   "error.voice.cloud.keyRequired": "설정 → 음성에서 {provider} API 키를 추가해 주세요.",
   "error.voice.cloud.keyRejected": "{provider}가 API 키를 받아들이지 않았어요. 설정 → 음성에서 키를 확인해 주세요.",
   "error.voice.cloud.quotaExceeded": "{provider} 사용량을 모두 소진했어요.",

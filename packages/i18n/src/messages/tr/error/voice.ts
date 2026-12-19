@@ -24,6 +24,10 @@ export const messages = {
   "error.voice.videoModelMissing": "Ayarlar → Ses bölümünde kayıtlar için bir konuşma tanıma modeli ayarlanmamış.",
   "error.voice.videoModelMissingServer":
     "Bu sunucuda bir konuşma tanıma modeli ayarlanmamış. Bir sahip veya yönetici, sunucu ayarlarındaki Konuşma tanıma bölümünden bir model ayarlayabilir.",
+  "error.voice.videoModelLiveOnly":
+    "ElevenLabs yalnızca canlı dikte için çalışır, bu yüzden videoları yazıya dökemez. Ayarlar → Ses → Konuşma tanıma bölümünde bu bilgisayardaki bir modeli veya Groq API anahtarınızla bir Groq modelini seçin.",
+  "error.voice.videoModelLiveOnlyServer":
+    "Bu sunucu konuşma tanıma için ElevenLabs kullanıyor. ElevenLabs yalnızca canlı dikte için çalışır, bu yüzden videoları yazıya dökemez. Bir sahip veya yönetici, sunucu ayarlarındaki Konuşma tanıma bölümünden bir model seçebilir.",
   "error.voice.cloud.keyRequired": "{provider} API anahtarınızı Ayarlar → Ses bölümünde ekleyin.",
   "error.voice.cloud.keyRejected":
     "{provider} API anahtarını kabul etmedi. Anahtarı Ayarlar → Ses bölümünde kontrol edin.",

@@ -22,6 +22,10 @@ export const messages = {
   "error.voice.videoModelMissing": "尚未在“设置 → 语音”中设置用于录音的语音识别模型。",
   "error.voice.videoModelMissingServer":
     "此服务器上尚未设置语音识别模型。所有者或管理员可以在服务器设置的“语音识别”中设置模型。",
+  "error.voice.videoModelLiveOnly":
+    "ElevenLabs 只能用于实时听写，因此无法转写视频。请在“设置 → 语音 → 语音识别”中选择这台电脑上的模型，或使用你的 Groq API 密钥的 Groq 模型。",
+  "error.voice.videoModelLiveOnlyServer":
+    "此服务器使用 ElevenLabs 进行语音识别。ElevenLabs 只能用于实时听写，因此无法转写视频。所有者或管理员可以在服务器设置的“语音识别”中选择模型。",
   "error.voice.cloud.keyRequired": "请在“设置 → 语音”中添加 {provider} API 密钥。",
   "error.voice.cloud.keyRejected": "{provider} 未接受该 API 密钥，请在“设置 → 语音”中检查。",
   "error.voice.cloud.quotaExceeded": "你的 {provider} 配额已用完。",

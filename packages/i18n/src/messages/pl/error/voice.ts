@@ -26,6 +26,10 @@ export const messages = {
     "W sekcji Ustawienia → Głos nie skonfigurowano modelu rozpoznawania mowy dla nagrań.",
   "error.voice.videoModelMissingServer":
     "Na tym serwerze nie skonfigurowano modelu rozpoznawania mowy. Właściciel lub administrator może skonfigurować model w ustawieniach serwera, w sekcji Rozpoznawanie mowy.",
+  "error.voice.videoModelLiveOnly":
+    "ElevenLabs działa tylko przy dyktowaniu na żywo, więc nie może transkrybować filmów. W sekcji Ustawienia → Głos → Rozpoznawanie mowy wybierz model na tym komputerze lub model Groq z twoim kluczem API Groq.",
+  "error.voice.videoModelLiveOnlyServer":
+    "Ten serwer używa ElevenLabs do rozpoznawania mowy. ElevenLabs działa tylko przy dyktowaniu na żywo, więc nie może transkrybować filmów. Właściciel lub administrator może wybrać model w ustawieniach serwera, w sekcji Rozpoznawanie mowy.",
   "error.voice.cloud.keyRequired": "Dodaj klucz API {provider} w sekcji Ustawienia → Głos.",
   "error.voice.cloud.keyRejected": "{provider} nie zaakceptował klucza API. Sprawdź klucz w sekcji Ustawienia → Głos.",
   "error.voice.cloud.quotaExceeded": "Limit {provider} został wyczerpany.",
