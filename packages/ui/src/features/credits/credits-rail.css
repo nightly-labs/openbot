@@ -140,7 +140,8 @@
 }
 
 .credits-rail-limit {
-  width: calc(var(--openbot-space-6) * 2);
+  flex: none;
+  width: calc(var(--openbot-space-8) * 2 + var(--openbot-space-6));
   text-align: end;
   font-variant-numeric: tabular-nums;
 }

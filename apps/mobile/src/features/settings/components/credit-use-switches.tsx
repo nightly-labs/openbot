@@ -90,7 +90,7 @@ function AdminCreditUseSwitches({ serverId, serverName }: CreditUseSwitchesProps
             count: current.credits,
             amount: format.number(current.credits),
           })}
-          onPress={() => router.push({ pathname: "/server-settings/agent-credit-limit", params: { serverId } })}
+          onPress={() => router.push({ pathname: "/settings/credits-limit", params: { serverId } })}
         >
           <Typography.Paragraph>{t("mobile.server.settings.mediaApprovalCredits")}</Typography.Paragraph>
         </SettingsRow>

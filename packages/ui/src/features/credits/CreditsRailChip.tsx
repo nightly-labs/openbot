@@ -111,6 +111,7 @@ function RailLimit(props: { credits: number; onChange: (credits: number) => void
         onValueChange={setDraft}
         onBlur={commit}
         onKeyDown={(event) => {
+          if (event.key === "Escape") setDraft(null);
           if (event.key === "Enter") event.currentTarget.blur();
         }}
       />
