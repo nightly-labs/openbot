@@ -127,12 +127,12 @@ export function createDashboardStore(serverId: () => string, calls: () => Dashbo
     const id = run;
     try {
       const result = await untrack(calls).storage.refreshDashboardCard({ cardId: card.id }, server);
-      if (id !== run || server !== untrack(serverId)) return false;
+      if (server !== untrack(serverId)) return false;
       if (!result.ok) {
-        actionToast.error(currentText().t("common.refreshFailed"), { description: card.title });
+        if (id === run) actionToast.error(currentText().t("common.refreshFailed"), { description: card.title });
         return false;
       }
-      if (result.card && shown && pending === 0) {
+      if (id === run && result.card && shown && pending === 0) {
         const next = withRefreshedDashboardCard(shown, card, result.card);
         if (next !== shown) {
           host = next;

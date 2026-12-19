@@ -410,6 +410,7 @@ function sizeName(card: DashboardCard): string {
 
 function CardMenu(props: {
   card: DashboardCard;
+  title: string;
   agent: string | undefined;
   onSize: (cols: number, rows: number) => void;
   onAskUpdate: (() => void) | undefined;
@@ -426,12 +427,12 @@ function CardMenu(props: {
     <DropdownMenu.Root placement="bottom-end" gutter={4}>
       <DropdownMenu.Trigger
         class={buttonVariants({ variant: "ghost", size: "icon-xs", class: "dashboard-card-action" })}
-        aria-label={t("dashboard.card.options", { title: props.card.title })}
+        aria-label={t("dashboard.card.options", { title: props.title })}
       >
         <Ellipsis aria-hidden="true" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content aria-label={t("dashboard.card.options", { title: props.card.title })}>
+        <DropdownMenu.Content aria-label={t("dashboard.card.options", { title: props.title })}>
           <DropdownMenu.RadioGroup value={sizeName(props.card)}>
             <For each={sizes()}>
               {(size) => (
@@ -818,7 +819,7 @@ function DashboardGridCard(props: {
                 variant="ghost"
                 size="icon-xs"
                 class="dashboard-grip"
-                aria-label={t("dashboard.card.move", { title: props.card.title })}
+                aria-label={t("dashboard.card.move", { title: title() })}
                 aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
                 onPointerDown={(event) => props.grid.startMove(event, props.card.id)}
                 onKeyDown={(event) => props.grid.moveKey(event, props.card.id)}
@@ -827,6 +828,7 @@ function DashboardGridCard(props: {
               </Button>
               <CardMenu
                 card={props.card}
+                title={title()}
                 agent={agent()}
                 onSize={(cols, rows) => props.grid.resize(props.card, cols, rows)}
                 onAskUpdate={askUpdate()}
@@ -857,7 +859,7 @@ function DashboardGridCard(props: {
           <Button
             variant="ghost"
             class="dashboard-resize"
-            aria-label={t("dashboard.card.resize", { title: props.card.title })}
+            aria-label={t("dashboard.card.resize", { title: title() })}
             aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
             onPointerDown={(event) => props.grid.startResize(event, props.card)}
             onKeyDown={(event) => props.grid.resizeKey(event, props.card)}
