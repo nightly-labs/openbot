@@ -230,6 +230,7 @@ function McpServerForm({
         if (run !== testRun.current) return;
         void haptics.notification(result.error ? "error" : "success");
         setTest({ status: "done", result });
+        void mcp.signIns.refetch();
       })
       .catch((cause: unknown) => {
         if (run !== testRun.current) return;
