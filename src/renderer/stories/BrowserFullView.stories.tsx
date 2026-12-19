@@ -267,7 +267,7 @@ function remoteLiveViewRuntime(
     for (const listener of listeners) listener(event);
   };
   return {
-    async startLiveView(tabId) {
+    async startLiveView({ tabId }) {
       if (question) emit({ type: "dialog", tabId, dialog: question.dialog });
       if (question && !question.showsPage) return;
       const width = 1024;

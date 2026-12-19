@@ -19,7 +19,7 @@ export function createSignInHost() {
   let sequence = 0;
 
   const runtime: BrowserViewRuntime = {
-    async startLiveView(tabId) {
+    async startLiveView({ tabId }) {
       watching = tabId;
       const page = pagesByTab.get(tabId);
       if (!page) return;

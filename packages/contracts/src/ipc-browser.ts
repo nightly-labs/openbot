@@ -420,6 +420,11 @@ export type BrowserNavigateInput =
   | { tabId: string; direction: BrowserNavigationDirection }
   | { tabId: string; url: string };
 
+export interface BrowserLiveViewStart {
+  tabId: string;
+  viewport?: { width: number; height: number } | undefined;
+}
+
 export interface BrowserVisibilityInput {
   visible: boolean;
   bounds?: BrowserBounds | undefined;

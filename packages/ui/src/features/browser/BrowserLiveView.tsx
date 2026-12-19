@@ -32,6 +32,7 @@ interface BrowserLiveViewProps {
   active: boolean;
   clipboard: boolean;
   site?: string | undefined;
+  viewport?: { width: number; height: number } | undefined;
   onFrameSize?: (size: { width: number; height: number }) => void;
 }
 
@@ -143,14 +144,14 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
   let pausedTabId: string | undefined;
 
   createEffect(
-    () => ({ tabId: props.tabId, open: props.active, visible: pageVisible() }),
-    ({ tabId, open, visible }) => {
+    () => ({ tabId: props.tabId, open: props.active, visible: pageVisible(), viewport: props.viewport }),
+    ({ tabId, open, visible, viewport }) => {
       if (!open) pausedTabId = undefined;
       if (!open || !visible) return;
       abandonStream();
       if (pausedTabId !== tabId || !state.live) setState(() => ({ live: false, message: null, reference: null }));
       pausedTabId = undefined;
-      void runtime.startLiveView(tabId).catch((error: unknown) =>
+      void runtime.startLiveView(viewport ? { tabId, viewport } : { tabId }).catch((error: unknown) =>
         setState(() => ({
           live: false,
           message: errorMessage(error, t("browser.liveView.failed")),

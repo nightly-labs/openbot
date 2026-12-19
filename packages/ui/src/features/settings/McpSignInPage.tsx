@@ -1,5 +1,6 @@
+import { BROWSER_VIEW_VIEWPORT_LIMITS } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { Alert, AlertDescription, Button, CopyButton, Field, Input, ShieldCheck, Text } from "@openbot/ui";
-import { createSignal, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
 import { useText } from "../../text";
 import BrowserLiveView, { type BrowserViewRuntime } from "../browser/BrowserLiveView";
 import { WizardDialog } from "./IntegrationLayout";
@@ -11,17 +12,35 @@ export interface McpSignInPageSource {
   clipboard: boolean;
 }
 
+const SIGN_IN_PAGE_MIN_WIDTH = 640;
+const SIGN_IN_PAGE_HEIGHT_PER_WIDTH = 3 / 4;
+
+function signInPageSize(boxWidth: number) {
+  const width = Math.min(BROWSER_VIEW_VIEWPORT_LIMITS.maxWidth, Math.max(SIGN_IN_PAGE_MIN_WIDTH, Math.round(boxWidth)));
+  return { width, height: Math.round(width * SIGN_IN_PAGE_HEIGHT_PER_WIDTH) };
+}
+
 export function McpSignInPage(props: { page: McpSignInPageSource }) {
   const [shape, setShape] = createSignal("4 / 3");
+  const [pageSize, setPageSize] = createSignal<{ width: number; height: number }>();
+  let box: HTMLDivElement | undefined;
+  onSettled(() => {
+    setPageSize(signInPageSize(box?.clientWidth ?? 0));
+  });
   return (
-    <div class="mcp-sign-in-page" style={{ "aspect-ratio": shape() }}>
-      <BrowserLiveView
-        runtime={props.page.runtime}
-        tabId={props.page.tabId}
-        active
-        clipboard={props.page.clipboard}
-        onFrameSize={(size) => setShape(`${size.width} / ${size.height}`)}
-      />
+    <div ref={(element) => (box = element)} class="mcp-sign-in-page" style={{ "aspect-ratio": shape() }}>
+      <Show when={pageSize()}>
+        {(size) => (
+          <BrowserLiveView
+            runtime={props.page.runtime}
+            tabId={props.page.tabId}
+            active
+            clipboard={props.page.clipboard}
+            viewport={size()}
+            onFrameSize={(frame) => setShape(`${frame.width} / ${frame.height}`)}
+          />
+        )}
+      </Show>
     </div>
   );
 }

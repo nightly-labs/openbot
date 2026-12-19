@@ -5,10 +5,12 @@ import {
   BROWSER_VIEW_FRAME_SIZE_QUERY,
   BROWSER_VIEW_PAGE_COPY_AFTER_INPUT_MS,
   BROWSER_VIEW_PAGE_COPY_QUERY,
+  BROWSER_VIEW_VIEWPORT_QUERY,
   type BrowserViewInput,
   type BrowserViewViewport,
   browserViewFrameSizeQuery,
   browserViewInputForHost,
+  browserViewViewportQuery,
   decodeBrowserViewFrame,
   decodeBrowserViewHostMessage,
   encodeBrowserViewInput,
@@ -19,6 +21,7 @@ import {
   TEAM_BROWSER_VIEW_FRAME_POINT_CAPABILITY,
   TEAM_BROWSER_VIEW_FRAME_SIZE_CAPABILITY,
   TEAM_BROWSER_VIEW_PAGE_COPY_CAPABILITY,
+  TEAM_BROWSER_VIEW_VIEWPORT_CAPABILITY,
 } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Fiber } from "effect";
@@ -55,7 +58,7 @@ export class BrowserViewClient {
   }
 
   readonly start = Effect.fn("BrowserViewClient.start")(
-    function* (this: BrowserViewClient, tabId: string, owner: number) {
+    function* (this: BrowserViewClient, tabId: string, owner: number, viewport?: BrowserViewViewport) {
       const serverId = this.#options.servers.activeServerId;
       if (!serverId)
         return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.backend.browserViewRemoteOnly")) });
@@ -73,6 +76,9 @@ export class BrowserViewClient {
       }
       if (this.#options.servers.supportsCapability(serverId, TEAM_BROWSER_VIEW_DIALOG_CAPABILITY)) {
         url.searchParams.set(BROWSER_VIEW_DIALOG_QUERY, "1");
+      }
+      if (viewport && this.#options.servers.supportsCapability(serverId, TEAM_BROWSER_VIEW_VIEWPORT_CAPABILITY)) {
+        url.searchParams.set(BROWSER_VIEW_VIEWPORT_QUERY, browserViewViewportQuery(viewport));
       }
       const frameSize = this.#options.frameSize?.(owner);
       if (frameSize && this.#options.servers.supportsCapability(serverId, TEAM_BROWSER_VIEW_FRAME_SIZE_CAPABILITY)) {

@@ -7,6 +7,7 @@ import {
   type BrowserBounds,
   type BrowserControlSession,
   type BrowserHttpSignInInput,
+  type BrowserLiveViewStart,
   type BrowserLocalSignInFinish,
   type BrowserLocalSignInInput,
   type BrowserNavigateInput,
@@ -26,6 +27,10 @@ import {
   BROWSER_HTTP_SIGN_IN_PASSWORD_LIMIT,
   BROWSER_HTTP_SIGN_IN_USERNAME_LIMIT,
 } from "@openbot/contracts/team-protocol/browser-http-sign-in-v1";
+import {
+  BROWSER_VIEW_VIEWPORT_LIMITS,
+  type BrowserViewViewport,
+} from "@openbot/contracts/team-protocol/browser-view-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { decodeBrowserTabs } from "../remote-device-decoding";
 import { isObject, requireString } from "./validation";
@@ -79,6 +84,27 @@ export function parseVisibility(value: unknown): BrowserVisibilityInput {
     ...(value.bounds === undefined ? {} : { bounds: parseBounds(value.bounds) }),
     ...(value.target === undefined ? {} : { target: parseBrowserViewTarget(value.target) }),
   };
+}
+
+export function parseLiveViewStart(value: unknown): BrowserLiveViewStart {
+  if (!isObject(value)) throw new Error("Invalid live view request.");
+  const tabId = requireString(value.tabId, "tabId");
+  return value.viewport === undefined ? { tabId } : { tabId, viewport: parseLiveViewViewport(value.viewport) };
+}
+
+function parseLiveViewViewport(value: unknown): BrowserViewViewport {
+  const limits = BROWSER_VIEW_VIEWPORT_LIMITS;
+  if (
+    !isObject(value) ||
+    !isWholeNumberWithin(value.width, limits.minWidth, limits.maxWidth) ||
+    !isWholeNumberWithin(value.height, limits.minHeight, limits.maxHeight)
+  )
+    throw new Error("Invalid live view page size.");
+  return { width: value.width, height: value.height };
+}
+
+function isWholeNumberWithin(value: unknown, min: number, max: number): value is number {
+  return isNumber(value) && Number.isInteger(value) && value >= min && value <= max;
 }
 
 export function parseBrowserBounds(value: unknown): BrowserBounds {
