@@ -337,8 +337,6 @@ export const messages = {
   "mobile.agent.record.endTime.set": "تعيين وقت الانتهاء",
   "mobile.agent.record.endTime.remove": "إزالة وقت الانتهاء",
   "mobile.agent.record.endTime.passed": "يجب أن يكون وقت الانتهاء في المستقبل.",
-  "mobile.agent.record.endTime.createFailed":
-    "تم حفظ المهمة الدورية، لكن لم يتم حفظ وقت انتهائها. افتح المهمة الدورية لتعيين وقت الانتهاء مرة أخرى.",
   "mobile.agent.record.endTime.resumeHint": "لاستئناف هذه المهمة الدورية، عيّن وقت انتهاء لاحقًا أو أزِله.",
   "mobile.agent.record.endsAt": "تنتهي {time}",
   "mobile.agent.record.endedDone": "اكتملت · {time}",

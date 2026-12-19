@@ -317,8 +317,6 @@ export const messages = {
   "mobile.agent.record.endTime.set": "Définir une heure de fin",
   "mobile.agent.record.endTime.remove": "Retirer l’heure de fin",
   "mobile.agent.record.endTime.passed": "L’heure de fin doit être dans le futur.",
-  "mobile.agent.record.endTime.createFailed":
-    "La routine est enregistrée, mais pas son heure de fin. Ouvrez la routine pour définir à nouveau l’heure de fin.",
   "mobile.agent.record.endTime.resumeHint":
     "Pour reprendre cette routine, choisissez une heure de fin plus tardive ou retirez-la.",
   "mobile.agent.record.endsAt": "Se termine {time}",

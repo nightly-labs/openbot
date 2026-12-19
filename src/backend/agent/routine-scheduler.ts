@@ -625,6 +625,20 @@ export class RoutineScheduler implements RoutineDueSource {
     });
   }, Effect.uninterruptible);
 
+  #cancelQueuedRunsOfEnded(agentId: string, routineId: string): void {
+    const queued = this.#routines
+      .activeRuns(agentId, routineId)
+      .filter(
+        (run) =>
+          !this.#dispatching.has(run.id) &&
+          run.deliveryId !== null &&
+          this.#mailbox.getDelivery(run.deliveryId)?.delivery.status === "queued",
+      );
+    if (!queued.length) return;
+    for (const run of queued) this.#cancelRun(run);
+    this.#hooks.emitQueue(agentId);
+  }
+
   #cancelRun(run: RoutineRun): void {
     const current = this.#routines.run(run.id);
     if (!current || current.status === "succeeded" || current.status === "failed" || current.status === "cancelled")
@@ -1005,6 +1019,7 @@ export class RoutineScheduler implements RoutineDueSource {
       }
       const ended = this.#routines.endRoutine(senderAgentId, routineId, "done");
       if (ended) {
+        this.#cancelQueuedRunsOfEnded(senderAgentId, routineId);
         this.stateChanged(senderAgentId);
         this.arm();
       }
@@ -1183,16 +1198,25 @@ export class RoutineScheduler implements RoutineDueSource {
     for (const due of dueEnds) {
       if (!active()) break;
       if (this.#hooks.excludedAgents().has(due.ownerId)) continue;
+      const reportError = (failure: RoutineOperationFailed) =>
+        Effect.sync(() => this.#hooks.emitError("routine_scheduler_failed", failure.cause, due.ownerId));
+      const endWithoutNotice = routineStep(() => {
+        if (!this.#routines.endRoutine(due.ownerId, due.routineId, "cutoff", now)) return;
+        changedAgents.add(due.ownerId);
+        this.#cancelQueuedRunsOfEnded(due.ownerId, due.routineId);
+      }).pipe(Effect.catch(reportError));
+      if (!due.active) {
+        yield* endWithoutNotice;
+        continue;
+      }
       const report = yield* routineStep(() => this.#endAtCutoff(due.ownerId, due.routineId, now)).pipe(
-        Effect.catch((failure) =>
-          Effect.sync(() => {
-            this.#hooks.emitError("routine_scheduler_failed", failure.cause, due.ownerId);
-            return null;
-          }),
-        ),
+        Effect.catch((failure) => reportError(failure).pipe(Effect.andThen(endWithoutNotice), Effect.as(null))),
       );
       if (!report) continue;
       changedAgents.add(due.ownerId);
+      yield* routineStep(() => this.#cancelQueuedRunsOfEnded(due.ownerId, due.routineId)).pipe(
+        Effect.catch(reportError),
+      );
       if (this.#hooks.endNoticeShown) yield* this.#hooks.endNoticeShown(report);
     }
   });

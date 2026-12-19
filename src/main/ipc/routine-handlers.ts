@@ -93,13 +93,13 @@ import type { RemoteServerManager } from "../remote-server-manager";
 import type { RemoteWorkflowError } from "../remote-service-effects";
 import {
   parseAgentId,
-  parseCreateRoutine,
   parseDeleteRoutine,
   parseListRoutineRuns,
+  parseLocalCreateRoutine,
+  parseLocalUpdateRoutine,
   parseRoutineCalendar,
   parseStopRoutineRun,
   parseTestRoutine,
-  parseUpdateRoutine,
 } from "./agent-inputs";
 import type { IpcGroupHandlers } from "./define-ipc-group";
 import { scopedHandler } from "./scoped-handler";
@@ -123,7 +123,7 @@ export function routineIpcHandlers({
         local: (agentId) => service.listRoutines(agentId),
         remote: (agentId, serverId) => remoteRoutines(remoteServers, serverId, agentId),
       }),
-      createRoutine: scopedHandler(parseCreateRoutine, {
+      createRoutine: scopedHandler(parseLocalCreateRoutine, {
         local: (parsed) => service.createRoutine(parsed),
         remote: async ({ endsAt, ...input }, serverId) => {
           requireRemoteEndTimes(remoteServers, serverId, endsAt);
@@ -148,7 +148,7 @@ export function routineIpcHandlers({
           }
         },
       }),
-      updateRoutine: scopedHandler(parseUpdateRoutine, {
+      updateRoutine: scopedHandler(parseLocalUpdateRoutine, {
         local: (parsed) => service.updateRoutine(parsed),
         remote: (input, serverId) => updateRemoteRoutine(remoteServers, serverId, input),
       }),

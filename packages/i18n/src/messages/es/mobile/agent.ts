@@ -308,8 +308,6 @@ export const messages = {
   "mobile.agent.record.endTime.set": "Elegir hora de fin",
   "mobile.agent.record.endTime.remove": "Quitar hora de fin",
   "mobile.agent.record.endTime.passed": "La hora de finalización debe estar en el futuro.",
-  "mobile.agent.record.endTime.createFailed":
-    "La rutina está guardada, pero su hora de finalización no. Abre la rutina para establecer la hora de finalización de nuevo.",
   "mobile.agent.record.endTime.resumeHint": "Para reanudar esta rutina, elige una hora de fin posterior o quítala.",
   "mobile.agent.record.endsAt": "Termina {time}",
   "mobile.agent.record.endedDone": "Finalizada · {time}",

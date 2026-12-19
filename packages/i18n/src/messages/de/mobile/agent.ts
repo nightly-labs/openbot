@@ -316,8 +316,6 @@ export const messages = {
   "mobile.agent.record.endTime.set": "Endzeit festlegen",
   "mobile.agent.record.endTime.remove": "Endzeit entfernen",
   "mobile.agent.record.endTime.passed": "Die Endzeit muss in der Zukunft liegen.",
-  "mobile.agent.record.endTime.createFailed":
-    "Die Routine ist gespeichert, ihre Endzeit aber nicht. Öffne die Routine, um die Endzeit erneut festzulegen.",
   "mobile.agent.record.endTime.resumeHint":
     "Um die Routine fortzusetzen, lege eine spätere Endzeit fest oder entferne sie.",
   "mobile.agent.record.endsAt": "Endet {time}",

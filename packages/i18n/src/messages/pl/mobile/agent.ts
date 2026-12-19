@@ -331,8 +331,6 @@ export const messages = {
   "mobile.agent.record.endTime.set": "Ustaw czas zakończenia",
   "mobile.agent.record.endTime.remove": "Usuń czas zakończenia",
   "mobile.agent.record.endTime.passed": "Czas zakończenia musi być w przyszłości.",
-  "mobile.agent.record.endTime.createFailed":
-    "Rutyna została zapisana, ale jej czas zakończenia nie. Otwórz rutynę, aby ponownie ustawić czas zakończenia.",
   "mobile.agent.record.endTime.resumeHint": "Aby wznowić rutynę, ustaw późniejszy czas zakończenia lub go usuń.",
   "mobile.agent.record.endsAt": "Kończy się {time}",
   "mobile.agent.record.endedDone": "Ukończona · {time}",

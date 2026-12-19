@@ -301,7 +301,6 @@ export const messages = {
   "mobile.agent.record.endTime.set": "ตั้งเวลาสิ้นสุด",
   "mobile.agent.record.endTime.remove": "ลบเวลาสิ้นสุด",
   "mobile.agent.record.endTime.passed": "เวลาสิ้นสุดต้องอยู่ในอนาคต",
-  "mobile.agent.record.endTime.createFailed": "บันทึกงานประจำแล้ว แต่ยังไม่ได้บันทึกเวลาสิ้นสุด เปิดงานประจำเพื่อตั้งเวลาสิ้นสุดอีกครั้ง",
   "mobile.agent.record.endTime.resumeHint": "หากต้องการทำงานประจำนี้ต่อ ให้ตั้งเวลาสิ้นสุดที่ช้ากว่าเดิมหรือลบออก",
   "mobile.agent.record.endsAt": "สิ้นสุด {time}",
   "mobile.agent.record.endedDone": "เสร็จแล้ว · {time}",

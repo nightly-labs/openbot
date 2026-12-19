@@ -309,7 +309,6 @@ export const messages = {
   "mobile.agent.record.endTime.set": "设置结束时间",
   "mobile.agent.record.endTime.remove": "移除结束时间",
   "mobile.agent.record.endTime.passed": "结束时间必须是将来的时间。",
-  "mobile.agent.record.endTime.createFailed": "例行任务已保存，但其结束时间未保存。请打开例行任务重新设置结束时间。",
   "mobile.agent.record.endTime.resumeHint": "要恢复此例行任务，请设置更晚的结束时间或将其移除。",
   "mobile.agent.record.endsAt": "结束于 {time}",
   "mobile.agent.record.endedDone": "已完成 · {time}",

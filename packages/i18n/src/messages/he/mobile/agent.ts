@@ -303,8 +303,6 @@ export const messages = {
   "mobile.agent.record.endTime.set": "קביעת שעת סיום",
   "mobile.agent.record.endTime.remove": "הסרת שעת הסיום",
   "mobile.agent.record.endTime.passed": "שעת הסיום חייבת להיות בעתיד.",
-  "mobile.agent.record.endTime.createFailed":
-    "השגרה נשמרה, אבל שעת הסיום שלה לא נשמרה. פתחו את השגרה כדי להגדיר שוב את שעת הסיום.",
   "mobile.agent.record.endTime.resumeHint": "כדי לחדש את השגרה, יש לקבוע שעת סיום מאוחרת יותר או להסיר אותה.",
   "mobile.agent.record.endsAt": "מסתיימת {time}",
   "mobile.agent.record.endedDone": "הושלמה · {time}",

@@ -92,7 +92,6 @@ import {
   routineListSummary,
   routinePausedByRunLabel,
   routineScheduleOf,
-  routineTimeZoneLabel,
 } from "./routine-summary";
 import type { RoutineEditorRecord, RoutinesPort } from "./routines-port";
 import { createWebhookStatusRetry } from "./webhook-status-retry";
@@ -634,8 +633,8 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
           ? { ...result.routine, runIn: current.runIn }
           : result.routine;
       const kept = withKeptCheckScript(placed, current.id ? draftBase : null);
-      const endSaved = !endTime || endTimeInSave || current.id !== null || (await saveNewEndTime(kept.id, endTime.set));
-      const saved = endTime && endSaved ? withEndTime(kept, endTime.endsAt) : kept;
+      if (endTime && !endTimeInSave && current.id === null) await saveNewEndTime(kept.id, endTime.set);
+      const saved = endTime ? withEndTime(kept, endTime.endsAt) : kept;
       setRoutines((items) => {
         const next = items.some((routine) => routine.id === saved.id)
           ? items.map((routine) => (routine.id === saved.id ? saved : routine))
@@ -648,7 +647,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
       const destinationSaved = await saveDestination(saved.id, current.destination);
       const placeSaved = !props.port.runIn || saved.runIn === current.runIn;
       if (!placeSaved) setError(t("routine.settings.runInSaveFailed"));
-      if (draftRevision === savingRevision && destinationSaved && placeSaved && endSaved) setDirty(false);
+      if (draftRevision === savingRevision && destinationSaved && placeSaved) setDirty(false);
       if (!current.id) void loadRuns(saved.id);
       if (result.secret && draft()?.id === saved.id) {
         const secret: WebhookSecret = {
@@ -675,20 +674,19 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
     current: RoutineDraft,
   ): { endsAt: string | null; set: (routineId: string) => Promise<void> } | null {
     const setEndTime = props.port.setEndTime;
-    if (!setEndTime || current.triggerKind !== "schedule") return null;
+    if (!setEndTime || current.triggerKind !== "schedule" || current.scheduleDraft.kind === "once") return null;
     const savedEndsAt = (current.id ? draftBase?.endsAt : undefined) ?? null;
     if (current.endsAt === savedEndsAt) return null;
     const endsAt = current.endsAt;
     return { endsAt, set: (routineId) => setEndTime(routineId, endsAt) };
   }
 
-  async function saveNewEndTime(routineId: string, set: (routineId: string) => Promise<void>): Promise<boolean> {
+  async function saveNewEndTime(routineId: string, set: (routineId: string) => Promise<void>): Promise<void> {
     try {
       await set(routineId);
-      return true;
     } catch (caught) {
-      setError(errorMessage(caught, t("routine.settings.saveFailed")));
-      return false;
+      await props.port.remove(routineId).catch(() => undefined);
+      throw caught;
     }
   }
 
@@ -970,11 +968,6 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
     showWebhookStatus,
   );
 
-  function routineEndText(routine: RoutineEditorRecord): string | undefined {
-    const label = routineEndLabel(routine, text);
-    return label ? [label, routineTimeZoneLabel(routine, text)].filter(Boolean).join(" · ") : undefined;
-  }
-
   const endTimeShown = () => {
     const current = draft();
     return Boolean(
@@ -1114,7 +1107,9 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                                 <Show when={routinePausedByRunLabel(routine(), text)}>
                                   {(reason) => <small>{reason()}</small>}
                                 </Show>
-                                <Show when={routineEndText(routine())}>{(ending) => <small>{ending()}</small>}</Show>
+                                <Show when={routineEndLabel(routine(), text)}>
+                                  {(ending) => <small>{ending()}</small>}
+                                </Show>
                                 <Show when={routineEndTimePassed(routine())}>
                                   <small>{t("routine.settings.endTime.resumeHint")}</small>
                                 </Show>
@@ -1446,7 +1441,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                   <Show when={endedRoutine()}>
                     {(routine) => (
                       <Text variant="caption" tone="muted">
-                        {[routineEndText(routine()), t("routine.settings.endTime.resumeHint")]
+                        {[routineEndLabel(routine(), text), t("routine.settings.endTime.resumeHint")]
                           .filter(Boolean)
                           .join(" ")}
                       </Text>

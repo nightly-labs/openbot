@@ -333,8 +333,6 @@ export const messages = {
   "mobile.agent.record.endTime.set": "Указать время окончания",
   "mobile.agent.record.endTime.remove": "Удалить время окончания",
   "mobile.agent.record.endTime.passed": "Время окончания должно быть в будущем.",
-  "mobile.agent.record.endTime.createFailed":
-    "Регулярная задача сохранена, но время её окончания — нет. Откройте задачу, чтобы снова задать время окончания.",
   "mobile.agent.record.endTime.resumeHint":
     "Чтобы возобновить регулярную задачу, укажите более позднее время окончания или удалите его.",
   "mobile.agent.record.endsAt": "Завершится {time}",

@@ -62,14 +62,14 @@ export function routinePausedByRunLabel(
 }
 
 export function routineEndLabel(
-  routine: Pick<RoutineFields, "active" | "timezone" | "endsAt" | "ended">,
+  routine: Pick<RoutineFields, "active" | "endsAt" | "ended">,
   text: RoutineText,
   now = new Date(),
 ): string | undefined {
   const ended = routine.active ? undefined : routine.ended;
   const at = ended?.at ?? (routine.active ? routine.endsAt : undefined);
   if (!at) return undefined;
-  const time = routineMomentText(at, routine, text, now);
+  const time = routineMomentText(at, { timezone: localTimeZone() }, text, now);
   if (!time) return undefined;
   if (!ended) return text.t("routine.settings.endsAt", { time });
   return ended.reason === "done"

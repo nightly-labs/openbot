@@ -306,8 +306,6 @@ export const messages = {
   "mobile.agent.record.endTime.set": "종료 시간 설정",
   "mobile.agent.record.endTime.remove": "종료 시간 제거",
   "mobile.agent.record.endTime.passed": "종료 시간은 미래여야 합니다.",
-  "mobile.agent.record.endTime.createFailed":
-    "루틴은 저장되었지만 종료 시간은 저장되지 않았습니다. 루틴을 열어 종료 시간을 다시 설정하세요.",
   "mobile.agent.record.endTime.resumeHint":
     "이 루틴을 다시 시작하려면 더 늦은 종료 시간을 정하거나 종료 시간을 제거하세요.",
   "mobile.agent.record.endsAt": "종료: {time}",

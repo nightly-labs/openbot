@@ -310,8 +310,6 @@ export const messages = {
   "mobile.agent.record.endTime.set": "終了時刻を設定",
   "mobile.agent.record.endTime.remove": "終了時刻を削除",
   "mobile.agent.record.endTime.passed": "終了時刻は未来の時刻にしてください。",
-  "mobile.agent.record.endTime.createFailed":
-    "ルーティンは保存されましたが、終了時刻は保存されていません。ルーティンを開いて終了時刻をもう一度設定してください。",
   "mobile.agent.record.endTime.resumeHint":
     "このルーティンを再開するには、より遅い終了時刻を設定するか、終了時刻を削除してください。",
   "mobile.agent.record.endsAt": "終了: {time}",

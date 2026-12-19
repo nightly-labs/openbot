@@ -329,8 +329,6 @@ export const messages = {
   "mobile.agent.record.endTime.set": "Imposta ora di fine",
   "mobile.agent.record.endTime.remove": "Rimuovi ora di fine",
   "mobile.agent.record.endTime.passed": "L’ora di fine deve essere nel futuro.",
-  "mobile.agent.record.endTime.createFailed":
-    "La routine è salvata, ma la sua ora di fine no. Apri la routine per impostare di nuovo l’ora di fine.",
   "mobile.agent.record.endTime.resumeHint":
     "Per riprendere questa routine, imposta un'ora di fine successiva o rimuovila.",
   "mobile.agent.record.endsAt": "Termina {time}",

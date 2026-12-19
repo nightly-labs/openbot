@@ -624,18 +624,14 @@ export function RoutineEditor({
   );
   const validTrigger =
     trigger === "webhook" ? eventFilterDraftsValid(filters) : scheduleProblem === null && isRoutineSchedule(schedule);
-  async function saveNewEndTime(routineId: string) {
+  async function saveNewEndTime(routineId: string, removeRoutine: () => Promise<unknown>) {
     if (!endTimeChanged || endsAt === null) return;
-    await workspace
-      .setRoutineEndTime({ agentId: agent.id, routineId, endsAt }, agent.serverId)
-      .catch((cause: unknown) =>
-        showFailureAlert(
-          cause,
-          "routine",
-          t("mobile.agent.record.endTime"),
-          t("mobile.agent.record.endTime.createFailed"),
-        ),
-      );
+    try {
+      await workspace.setRoutineEndTime({ agentId: agent.id, routineId, endsAt }, agent.serverId);
+    } catch (cause) {
+      await removeRoutine().catch(() => undefined);
+      throw cause;
+    }
   }
   async function save() {
     if (endTimeChanged && endsAt !== null && Date.parse(endsAt) <= Date.now())
@@ -668,7 +664,10 @@ export function RoutineEditor({
             ? { secret: result.secret, ...(result.urlToken === undefined ? {} : { urlToken: result.urlToken }) }
             : null,
         );
-      if (!routine) await saveNewEndTime(result.routine.id);
+      if (!routine)
+        await saveNewEndTime(result.routine.id, () =>
+          workspace.deleteEventRoutine({ id: result.routine.id, owner: eventOwner }, agent.serverId),
+        );
       if (!routine && isWebhookRoutine(result.routine)) {
         keepOpen.current = true;
         setCreated(result.routine);
@@ -713,13 +712,13 @@ export function RoutineEditor({
         },
         agent.serverId,
       );
-    else
-      await saveNewEndTime(
-        await workspace.createAgentRoutine(
-          { agentId: agent.id, name: name.trim(), instruction: instruction.trim(), schedule, timezone, active: true },
-          agent.serverId,
-        ),
+    else {
+      const routineId = await workspace.createAgentRoutine(
+        { agentId: agent.id, name: name.trim(), instruction: instruction.trim(), schedule, timezone, active: true },
+        agent.serverId,
       );
+      await saveNewEndTime(routineId, () => workspace.deleteAgentRoutine(agent.id, routineId, agent.serverId));
+    }
   }
   const shownWebhook = webhookRoutine ?? created ?? undefined;
   const savedWebhook = trigger === "webhook" && shownWebhook ? shownWebhook : undefined;

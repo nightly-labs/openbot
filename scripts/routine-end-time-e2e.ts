@@ -4,7 +4,13 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { AgentEvent, ConversationMessage, Routine, UpdateRoutineInput } from "@openbot/contracts/ipc";
+import type {
+  AgentEvent,
+  ConversationMessage,
+  Routine,
+  RoutineSchedule,
+  UpdateRoutineInput,
+} from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { ConversationRuntime } from "../src/backend/agent/conversation-runtime";
@@ -17,7 +23,7 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { RoutineTimer } from "../src/backend/routine-timer";
-import { parseCreateRoutine, parseUpdateRoutine } from "../src/main/ipc/agent-inputs";
+import { parseLocalCreateRoutine, parseLocalUpdateRoutine } from "../src/main/ipc/agent-inputs";
 import { routineTestThreads } from "./routine-test-threads";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -192,15 +198,23 @@ function deliveries(id: string): number {
     .filter((message) => message.sender.kind === "routine" && message.sender.routineId === id).length;
 }
 
-function create(name: string, endsAt?: string): Routine {
+function queuedOf(id: string): number {
+  const { mailbox, agentId } = current();
+  return mailbox.queuedDeliveryIds(agentId).filter((deliveryId) => {
+    const sender = mailbox.getDelivery(deliveryId)?.delivery.sender;
+    return sender?.kind === "routine" && sender.routineId === id;
+  }).length;
+}
+
+function create(name: string, endsAt?: string, schedule?: RoutineSchedule): Routine {
   return current().scheduler.create(
-    parseCreateRoutine({
+    parseLocalCreateRoutine({
       agentId: current().agentId,
       name,
       instruction: `Watch for the reply to ${name}.`,
       active: true,
       timezone: "UTC",
-      schedule: { kind: "custom", expression: "*/15 * * * *" },
+      schedule: schedule ?? { kind: "custom", expression: "*/15 * * * *" },
       ...(endsAt ? { endsAt } : {}),
     }),
     { recordConversationEvent: false },
@@ -208,7 +222,7 @@ function create(name: string, endsAt?: string): Routine {
 }
 
 function personUpdate(fields: Omit<UpdateRoutineInput, "agentId">): Routine {
-  return current().scheduler.update(parseUpdateRoutine({ agentId: current().agentId, ...fields }), {
+  return current().scheduler.update(parseLocalUpdateRoutine({ agentId: current().agentId, ...fields }), {
     recordConversationEvent: false,
   });
 }
@@ -284,8 +298,9 @@ try {
     usageLimited = true;
     await pass(at("10:45"));
     assert.equal(deliveries(followUpId), 2);
-    await cancelQueued();
+    assert.equal(queuedOf(followUpId), 1);
     await pass(at("10:50"));
+    assert.equal(queuedOf(followUpId), 0, "The end cancels the run that waits in the queue.");
     const ended = routine(followUpId);
     assert.equal(ended.active, false);
     assert.deepEqual(ended.ended, { at: at("10:50").toISOString(), reason: "cutoff" });
@@ -371,7 +386,32 @@ try {
     assert.equal(routine(followUpId).active, true);
     assert.equal(routine(followUpId).ended, undefined);
     assert.deepEqual(current().errors, []);
+    await cancelQueued();
     return { active: routine(followUpId).active, deliveries: deliveries(followUpId) };
+  });
+
+  await step("A paused follow-up ends at its end time with no notice", async () => {
+    const paused = create("Paused watch", at("15:00").toISOString());
+    personUpdate({ routineId: paused.id, active: false });
+    const notices = current().endNotices().length;
+    const shown = current().shownNotices.length;
+    await pass(at("15:00"));
+    assert.deepEqual(routine(paused.id).ended, { at: at("15:00").toISOString(), reason: "cutoff" });
+    assert.equal(current().endNotices().length, notices);
+    assert.equal(current().shownNotices.length, shown);
+    assert.equal(deliveries(paused.id), 0);
+    return { ended: routine(paused.id).ended, notices: current().endNotices().length };
+  });
+
+  await step("A once routine keeps no end time", async () => {
+    const once = create("One reminder", at("17:00").toISOString(), { kind: "once", date: DAY, time: "16:00" });
+    assert.equal(once.endsAt, undefined);
+    const withEnd = create("Later once", at("17:00").toISOString());
+    assert.equal(withEnd.endsAt, at("17:00").toISOString());
+    const changed = personUpdate({ routineId: withEnd.id, schedule: { kind: "once", date: DAY, time: "16:30" } });
+    assert.equal(changed.endsAt, undefined);
+    assert.deepEqual(current().errors, []);
+    return { created: once.endsAt ?? null, changed: changed.endsAt ?? null };
   });
 
   report.passed = true;

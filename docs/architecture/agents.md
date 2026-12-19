@@ -253,7 +253,14 @@ time and the reason: `done` or `cutoff`.
 - At `endsAt` the scheduler (`RoutineScheduler.#endDueRoutines`) pauses the routine and, in the same
   transaction, adds one fixed message to the main chat (`routine.end.cutoffNotice`, event type
   `routine.end-notice`) with no model turn. The message reaches the user also when the agent is at its
-  usage limit or has no model. A paused routine gets no message at its end time.
+  usage limit or has no model. A paused routine also ends at its end time, but gets no message. When
+  the message cannot be added, the routine ends with no message, so the scheduler does not try again.
+- When a routine ends, its runs that wait in the queue are cancelled, so no model turn starts after
+  the end. A run that has started can finish.
+- A `once` routine has no end time: a save with a `once` schedule removes it. A copy of a routine keeps
+  the end time only while it is in the future, and a copy of an ended routine is paused.
+- Only the local routine IPC accepts `endsAt` in a create or an update. The released Team API routine
+  routes and the automation server ignore it; joined servers use `/v1/routine-end-times`.
 - Only a person can move the end time later, remove it, or resume an ended routine: the routine tools
   refuse these changes when no person asked for them (`refuseEndTimeExtension`). The routine settings
   can do all three. Resuming needs an end time in the future or no end time.

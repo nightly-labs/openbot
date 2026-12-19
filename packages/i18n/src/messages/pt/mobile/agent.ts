@@ -321,8 +321,6 @@ export const messages = {
   "mobile.agent.record.endTime.set": "Definir hora de término",
   "mobile.agent.record.endTime.remove": "Remover hora de término",
   "mobile.agent.record.endTime.passed": "O horário de término deve estar no futuro.",
-  "mobile.agent.record.endTime.createFailed":
-    "A rotina foi salva, mas o horário de término não. Abra a rotina para definir o horário de término novamente.",
   "mobile.agent.record.endTime.resumeHint":
     "Para retomar esta rotina, defina uma hora de término posterior ou remova-a.",
   "mobile.agent.record.endsAt": "Termina {time}",

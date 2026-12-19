@@ -320,8 +320,6 @@ export const messages = {
   "mobile.agent.record.endTime.set": "Bitiş zamanı ayarla",
   "mobile.agent.record.endTime.remove": "Bitiş zamanını kaldır",
   "mobile.agent.record.endTime.passed": "Bitiş zamanı gelecekte olmalıdır.",
-  "mobile.agent.record.endTime.createFailed":
-    "Rutin kaydedildi ancak bitiş zamanı kaydedilmedi. Bitiş zamanını yeniden ayarlamak için rutini açın.",
   "mobile.agent.record.endTime.resumeHint":
     "Bu rutini sürdürmek için daha sonraki bir bitiş zamanı ayarlayın veya kaldırın.",
   "mobile.agent.record.endsAt": "Bitiş: {time}",

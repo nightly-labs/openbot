@@ -303,8 +303,6 @@ export const messages = defineMessages("mobile.agent", {
   "mobile.agent.record.endTime.set": "Set end time",
   "mobile.agent.record.endTime.remove": "Remove end time",
   "mobile.agent.record.endTime.passed": "The end time must be in the future.",
-  "mobile.agent.record.endTime.createFailed":
-    "The routine is saved, but its end time is not. Open the routine to set the end time again.",
   "mobile.agent.record.endTime.resumeHint": "To resume this routine, set a later end time or remove it.",
   "mobile.agent.record.endsAt": "Ends {time}",
   "mobile.agent.record.endedDone": "Finished · {time}",

@@ -130,7 +130,7 @@ function sameSchedule(left: RoutineSchedule, right: RoutineSchedule): boolean {
 function pausedLabel(routine: RoutineFields, text: Pick<TextValue, "t" | "format">): string | undefined {
   if (routine.active) return undefined;
   const ended = routineEndLabel(routine, text);
-  if (ended) return [ended, routineTimeZoneLabel(routine, text)].filter(Boolean).join(" · ");
+  if (ended) return ended;
   const pausedByRun = routinePausedByRunLabel(routine, text);
   if (pausedByRun) return pausedByRun;
   if (routineOnceCompleted({ ...routine, schedule: routine.trigger.schedule })) return undefined;
