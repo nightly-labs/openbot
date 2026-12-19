@@ -3459,7 +3459,9 @@ export class TurnLifecycle {
       const transientRoutine = this.#conversation.isRoutineSession(threadId);
       const failedOnProvider = failover !== undefined && !limited && status === "failed" && running !== undefined;
       const sentMessages =
-        failedOnProvider || (limited && running !== undefined) ? this.#mailbox.sentFromTurn(agentId, turnId) : [];
+        failedOnProvider || (limited && running !== undefined) || refused
+          ? this.#mailbox.sentFromTurn(agentId, turnId)
+          : [];
       const mayRunAgain = failedOnProvider && !running.acted;
       const tokenRefused = failover !== undefined && isRefusedGeminiToken(failover.context.provider, failover.message);
       const stoppedAfterWork =
@@ -3526,14 +3528,19 @@ export class TurnLifecycle {
         yield* this.#retryRefusedTurn(agentId, threadId, turnId, snapshot, deliveries);
         return;
       }
-      let continuesAfterImageLimit =
+      const answeredBeforeRefusal = runsAgainAfterRefusal
+        ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
+        : [];
+      let continuesAfterRefusal =
         runsAgainAfterRefusal &&
-        !imageLimitRepeated &&
+        answeredBeforeRefusal.length < deliveries.length &&
         !limited &&
         failover === undefined &&
         compactionFailure === undefined &&
         reportedError !== undefined &&
-        isImageCountDiagnostic(reportedError);
+        (isImageCountDiagnostic(reportedError)
+          ? !imageLimitRepeated
+          : refusedFailure === sourceText("error.provider.antigravitySessionRejected"));
       this.#noteImageLimit(imageLimitChat, status, reportedError);
       const channelTurn = !taskTurn && this.#conversation.isExecutionThread(snapshot.threadId);
       const laneTaskId = taskTurn ? this.#taskForThread(agentId, threadId) : null;
@@ -3570,7 +3577,7 @@ export class TurnLifecycle {
         deliveries.length > 0 &&
         (waitsHere || this.#hooks.mayContinueOnBackup(agentId)) &&
         (yield* this.#channelsKeepDeliveries(deliveries));
-      if (continuesAfterImageLimit) continuesAfterImageLimit = yield* this.#channelsKeepDeliveries(deliveries);
+      if (continuesAfterRefusal) continuesAfterRefusal = yield* this.#channelsKeepDeliveries(deliveries);
       const repeatable = limited && running !== undefined && (!running.acted || continuing) && deliveries.length > 0;
       const answeredAtLimit = repeatable
         ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
@@ -3668,7 +3675,7 @@ export class TurnLifecycle {
       for (const message of snapshot.messages) {
         if (this.#itemTurns.get(message.id) !== turnId || message.status !== "streaming") continue;
         message.status = normalizeCompletionStatus(
-          repeatable || resumed || failedOver || runsAgainHere || compactionContinuation || continuesAfterImageLimit
+          repeatable || resumed || failedOver || runsAgainHere || compactionContinuation || continuesAfterRefusal
             ? "interrupted"
             : status,
         );
@@ -3695,8 +3702,16 @@ export class TurnLifecycle {
         this.#hooks.scheduleDrain(agentId);
         return;
       }
-      if (continuesAfterImageLimit) {
-        yield* this.#retryRefusedTurn(agentId, threadId, turnId, snapshot, deliveries, yield* continuedWork);
+      if (continuesAfterRefusal) {
+        yield* this.#closeAnswered(snapshot, answeredBeforeRefusal);
+        yield* this.#retryRefusedTurn(
+          agentId,
+          threadId,
+          turnId,
+          snapshot,
+          deliveries.filter((context) => !answeredBeforeRefusal.includes(context)),
+          yield* continuedWork,
+        );
         return;
       }
       if (requeue) {

@@ -54,6 +54,7 @@ const COUNTED = "At most 3 images may be provided in one request.";
 const answer = (failure) => (failure.startsWith("Agent execution error: ") ? failure : NL + "\\u26A0 " + failure);
 let sessions = 0;
 let tools = 0;
+const logged = () => (fs.existsSync(process.env.FAKE_AGY_LOG) ? fs.readFileSync(process.env.FAKE_AGY_LOG, "utf8") : "");
 function handle(message) {
   const params = message.params ?? {};
   if (message.id === undefined) return;
@@ -72,14 +73,17 @@ function handle(message) {
     if (prompt.includes("UNLINKED") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, UNLINKED);
     if (prompt.includes("IMAGES") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, COUNTED);
     if (prompt.includes("STUBBORN")) poisoned.set(params.sessionId, COUNTED);
+    if (prompt.includes("GRANITE")) poisoned.set(params.sessionId, INVALID);
     const refused = poisoned.has(params.sessionId);
-    const tool = refused && prompt.includes("TOOL") && !prompt.includes("PELICAN");
+    const fresh = !prompt.includes("PELICAN");
+    const tool = refused && ((prompt.includes("TOOL") && fresh) || (prompt.includes("GRANITE") && !logged().includes("GRANITE")));
     log({ sessionId: params.sessionId, refused, tool, text: prompt });
     if (tool) {
       const toolCallId = "read-" + ++tools;
       update(params.sessionId, { sessionUpdate: "tool_call", toolCallId, title: "Read broken.png", kind: "read", status: "in_progress" });
       update(params.sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "completed" });
     }
+    if (refused && prompt.includes("CHATTY") && fresh) text(params.sessionId, "Working on it." + NL);
     text(params.sessionId, refused ? answer(poisoned.get(params.sessionId)) : "Done.");
     return write({ id: message.id, result: { stopReason: "end_turn" } });
   }
@@ -227,24 +231,49 @@ try {
   assert.ok(second && second !== first, "The message ran again on a new session.");
 
   const after = await send(agent.id, "POISON with a TOOL step.");
-  assert.equal(after.status, "failed", "A refusal after a tool step fails the message.");
-  assert.deepEqual(
-    after.prompts,
-    [{ sessionId: second, refused: true, tool: true }],
-    "The message did not run again, so its tool step ran one time.",
-  );
   assert.equal(
-    after.error,
-    sourceText("error.provider.antigravitySessionRejected"),
-    "The message shows the refused-history text.",
+    after.status,
+    "completed",
+    `A refusal after a tool step continues in a new session: ${after.error ?? ""}`,
   );
+  assert.deepEqual(
+    after.prompts.map(({ refused, tool }) => ({ refused, tool })),
+    [
+      { refused: true, tool: true },
+      { refused: false, tool: false },
+    ],
+    "The tool step ran one time, then the request continued.",
+  );
+  assert.equal(after.prompts[0]?.sessionId, second, "The refusal came on the current session.");
+  const next = after.prompts[1]?.sessionId;
+  assert.ok(next && next !== first && next !== second, "It continued on a new session.");
+  const handoff = prompts().find((prompt) => prompt.sessionId === next)?.text ?? "";
+  assert.ok(handoff.includes("Do not repeat completed actions."), "The new session gets the continuation note.");
+  assert.ok(handoff.includes("PELICAN"), "The new session gets the conversation so far.");
+
+  const chatty = await send(agent.id, "POISON after a CHATTY answer.");
+  assert.equal(
+    chatty.status,
+    "completed",
+    `A refusal after answer text continues in a new session: ${chatty.error ?? ""}`,
+  );
+  assert.deepEqual(
+    chatty.prompts.map(({ refused, tool }) => ({ refused, tool })),
+    [
+      { refused: true, tool: false },
+      { refused: false, tool: false },
+    ],
+    "The refused answer ran one time, then the request continued.",
+  );
+  const chattyNext = chatty.prompts[1]?.sessionId;
+  assert.equal(chatty.prompts[0]?.sessionId, next, "The refusal came on the current session.");
+  assert.ok(chattyNext && ![first, second, next].includes(chattyNext), "It continued on a new session.");
+  const chattyHandoff = prompts().find((prompt) => prompt.sessionId === chattyNext)?.text ?? "";
+  assert.ok(chattyHandoff.includes("Do not repeat completed actions."), "The new session gets the continuation note.");
 
   const recovered = await send(agent.id, "Are you there?");
   assert.equal(recovered.status, "completed", `The next message answers: ${recovered.error ?? ""}`);
-  const next = recovered.prompts[0]?.sessionId;
-  assert.ok(next && next !== first && next !== second, "The next message runs on a new session.");
-  const handoff = prompts().find((prompt) => prompt.sessionId === next)?.text ?? "";
-  assert.ok(handoff.includes("PELICAN"), "The new session gets the conversation so far.");
+  assert.equal(recovered.prompts[0]?.sessionId, chattyNext, "The next message stays on the continued session.");
 
   const oversized = await send(agent.id, "OVERSIZE this session.");
   assert.equal(oversized.status, "completed", `A too large chat runs again and answers: ${oversized.error ?? ""}`);
@@ -253,9 +282,9 @@ try {
     [true, false],
     "The message ran two times: refused on the old session, then answered.",
   );
-  assert.equal(oversized.prompts[0]?.sessionId, next, "The refusal came on the old session.");
+  assert.equal(oversized.prompts[0]?.sessionId, chattyNext, "The refusal came on the old session.");
   const fresh = oversized.prompts[1]?.sessionId;
-  assert.ok(fresh && fresh !== next, "The message ran again on a new session.");
+  assert.ok(fresh && fresh !== chattyNext, "The message ran again on a new session.");
 
   const oversizedTool = await send(agent.id, "OVERSIZE with a TOOL step.");
   assert.equal(oversizedTool.status, "failed", "A too large chat after a tool step fails the message.");
@@ -421,6 +450,23 @@ try {
     stubborn.error,
     sourceText("error.provider.imageCountLimitRepeated"),
     "The request shows the repeated image-count text.",
+  );
+
+  const granite = await send(agent.id, "GRANITE request with a tool step.");
+  assert.equal(granite.status, "failed", "A second Gemini refusal of the same request fails it.");
+  assert.deepEqual(
+    granite.prompts.map(({ refused, tool }) => ({ refused, tool })),
+    [
+      { refused: true, tool: true },
+      { refused: true, tool: false },
+    ],
+    "The request continued one time only, and its tool step ran one time.",
+  );
+  assert.notEqual(granite.prompts[0]?.sessionId, granite.prompts[1]?.sessionId, "It continued on a new session.");
+  assert.equal(
+    granite.error,
+    sourceText("error.provider.antigravitySessionRejected"),
+    "The request shows the refused-request text.",
   );
   report.passed = true;
 } catch (error) {

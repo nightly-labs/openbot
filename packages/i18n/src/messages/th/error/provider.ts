@@ -349,7 +349,7 @@ export const messages = {
     "Gemini ปฏิเสธคำขอนี้ เลือกโมเดลอื่น แล้วส่งข้อความอีกครั้ง หากยังไม่สำเร็จ ให้เริ่มแชทใหม่\n{detail}",
   "error.provider.antigravityNetwork": "Gemini ขาดการเชื่อมต่อกับ Google ส่งข้อความอีกครั้ง ({cause})",
   "error.provider.antigravitySessionRejected":
-    "Gemini ปฏิเสธคำขอนี้โดยไม่บอกสาเหตุ รายการในประวัติแชทอาจเป็นสาเหตุ เช่น รูปภาพที่เอเจนต์เปิด OpenBot เริ่มเซสชัน Gemini ใหม่พร้อมประวัติแชท ลองอีกครั้ง หากข้อผิดพลาดยังเกิดอยู่ ให้เลือกโมเดลอื่น",
+    "Gemini ปฏิเสธคำขอนี้โดยไม่บอกสาเหตุ OpenBot เริ่มเซสชัน Gemini ใหม่พร้อมประวัติแชท ลองอีกครั้ง หากข้อผิดพลาดยังเกิดอยู่ ให้เลือกโมเดลอื่น",
   "error.provider.antigravityHistoryUnreadable":
     "Gemini อ่านประวัติที่บันทึกไว้ของแชทนี้ไม่ได้ OpenBot เริ่มเซสชัน Gemini ใหม่พร้อมประวัติแชท ส่งข้อความอีกครั้ง",
   "error.provider.acpTurnStuck":
