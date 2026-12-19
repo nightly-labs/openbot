@@ -218,11 +218,9 @@ export function createSidebarLayoutActions(deps: {
       sectionId: target.sectionId === SIDEBAR_UNASSIGNED_SECTION_ID ? null : target.sectionId,
       beforeAgentId: target.placement === "before" ? target.chatId : (rest[targetIndex + 1]?.id ?? null),
     };
-    return (props.chatOrder ?? "manual") === "manual"
-      ? sidebarFolderPinMove(props.layout, move, rows, props.folderPinnedItems, () =>
-          [...(props.channels ?? []), ...props.agents].map((chat) => chat.id),
-        )
-      : move;
+    return sidebarFolderPinMove(props.layout, move, rows, props.folderPinnedItems, () =>
+      [...(props.channels ?? []), ...props.agents].map((chat) => chat.id),
+    );
   }
 
   function appendChatAction(chatId: string, sectionId: string): SidebarLayoutAction {
