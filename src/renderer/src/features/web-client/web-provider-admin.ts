@@ -901,9 +901,11 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
     },
     get onShown() {
       const store = detection();
+      const agents = customAgentsStore();
       const readsUse = providerUseServerId() !== undefined;
       return () => {
         refreshEndpoints();
+        if (agents) void agents.refreshCustomAgents().catch(() => undefined);
         if (store) void store.scan();
         if (readsUse) refreshProviderUse();
       };
