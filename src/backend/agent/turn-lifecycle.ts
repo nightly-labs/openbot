@@ -190,6 +190,16 @@ const MODEL_AT_CAPACITY = /\bmodel is at capacity\b/iu;
 function modelAtCapacity(error: DynamicRecord | null, details: string | null): boolean {
   return error?.codexErrorInfo === "serverOverloaded" || (details !== null && MODEL_AT_CAPACITY.test(details));
 }
+
+const RETRY_COUNTS = /\b(\d+)\/(\d+)\s*$/u;
+const WAITING_FOR_NETWORK = /\bwaiting for network\b/iu;
+
+function retryCannotConnect(message: string, error: DynamicRecord | null): boolean {
+  if (WAITING_FOR_NETWORK.test(message)) return true;
+  const info = getRecord(error, "codexErrorInfo");
+  const failed = getRecord(info, "httpConnectionFailed") ?? getRecord(info, "responseStreamConnectionFailed");
+  return failed !== null && typeof failed.httpStatusCode !== "number";
+}
 const ENDED_TURN_LIMIT = 256;
 const LOOP_RESTART_WINDOW_MS = 60 * 60_000;
 const SELF_STARTED_ORIGIN_LIMIT = 4096;
@@ -500,6 +510,7 @@ interface RunningTurn {
   lastEventAt: number;
   ownFailureAt: number | null;
   unprompted: boolean;
+  retryStartedAt?: number;
   reports: Map<string, string>;
   continues: readonly string[];
   taskReports: Map<string, string[]>;
@@ -2024,6 +2035,14 @@ export class TurnLifecycle {
     this.#retryNotices.delete(turnId);
     this.#itemTurns.set(itemId, turnId);
     const publicThreadId = this.#conversation.publicThreadId(agentId, threadId);
+    const retried = this.#runningTurns.get(turnId);
+    if (retried?.retryStartedAt !== undefined)
+      this.#emitTurnProgress(
+        agentId,
+        publicThreadId,
+        turnId,
+        sourceText("status.provider.retryRecovered", { provider: agentProviderName(retried.client.provider) }),
+      );
     const snapshot = this.#conversation.ensureSnapshot(agentId, publicThreadId);
     const held = this.#heldQuietAnswers.get(turnId)?.get(itemId)?.message;
     let message = held ?? snapshot.messages.find((candidate) => candidate.id === itemId);
@@ -2632,6 +2651,8 @@ export class TurnLifecycle {
             getString(params, "turnId"),
             source.provider,
             modelAtCapacity(error, details) ? (details ?? message) : null,
+            message,
+            error,
           );
           return;
         }
@@ -2976,6 +2997,8 @@ export class TurnLifecycle {
     turnId: string | null,
     provider: AgentClient["provider"],
     capacityMessage: string | null,
+    message: string,
+    error: DynamicRecord | null,
   ): void {
     if (!agentId || !threadId || !turnId || !this.#runningTurns.has(turnId)) return;
     if (this.#failoverTurns.get(turnId)?.movesToBackup) return;
@@ -2993,6 +3016,7 @@ export class TurnLifecycle {
       this.#capacityNotices.add(turnId);
       if (this.#movesToBackupAtCapacity(agentId, threadId, turnId, provider, capacityMessage)) return;
     } else {
+      this.#showRetryWait(agentId, threadId, turnId, provider, message, error);
       if (attempts < RETRY_NOTICE_ATTEMPTS || this.#retryNotices.has(turnId)) return;
       this.#retryNotices.add(turnId);
     }
@@ -3018,6 +3042,46 @@ export class TurnLifecycle {
         ...(atCapacity ? { causeCode: CAPACITY_CAUSE } : {}),
       },
     );
+  }
+
+  #showRetryWait(
+    agentId: string,
+    threadId: string,
+    turnId: string,
+    provider: AgentClient["provider"],
+    message: string,
+    error: DynamicRecord | null,
+  ): void {
+    const running = this.#runningTurns.get(turnId);
+    if (!running) return;
+    const now = Date.now();
+    const startedAt = running.retryStartedAt ?? now;
+    const counts = RETRY_COUNTS.exec(message);
+    const wait = counts
+      ? { attempt: Number(counts[1]), maxAttempts: Number(counts[2]), nextAttemptAt: now, startedAt }
+      : null;
+    const retry = wait && isTurnRetryWait(wait) ? wait : null;
+    const unreachable = retryCannotConnect(message, error);
+    const name = agentProviderName(provider);
+    const detail = retry
+      ? sourceText(unreachable ? "status.provider.retryUnreachable" : "status.provider.retryServerError", {
+          provider: name,
+          attempt: retry.attempt,
+          maxAttempts: retry.maxAttempts,
+        })
+      : sourceText(unreachable ? "status.provider.retryUnreachableAgain" : "status.provider.retryServerErrorAgain", {
+          provider: name,
+        });
+    this.#emitTurnProgress(
+      agentId,
+      this.#conversation.publicThreadId(agentId, threadId),
+      turnId,
+      detail,
+      null,
+      null,
+      retry,
+    );
+    running.retryStartedAt = startedAt;
   }
 
   #movesToBackupAtCapacity(
@@ -5287,7 +5351,9 @@ export class TurnLifecycle {
     error: string | null = null,
     retry: TurnRetryWait | null = null,
   ): void {
-    const running = (this.#runningTurns.get(turnId)?.openTools.size ?? 0) > 0;
+    const turn = this.#runningTurns.get(turnId);
+    if (turn && !retry) delete turn.retryStartedAt;
+    const running = (turn?.openTools.size ?? 0) > 0;
     this.#hooks.emit({
       type: "turn-progress",
       agentId,
