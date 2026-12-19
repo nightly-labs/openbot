@@ -24,6 +24,7 @@ import { PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS } from "@openbot/contracts/team-p
 import { PUSH_NOTIFICATION_WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-workflows-v1";
 import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routine-cards-v1";
 import { createFormat, resolveLocale, translateFor } from "@openbot/i18n";
+import { mobileTranslateFor } from "@openbot/i18n/mobile";
 import { redactText, toLogValue } from "@openbot/logging";
 import {
   type AgentNotificationChannel,
@@ -916,8 +917,10 @@ function relayRequest(
   if (stored.platform === "android") {
     return { platform: "android", push: { token: stored.value.token, sessionId, sealed, sound, timestamp } };
   }
-  const { token, environment } = stored.value;
-  return token === null ? null : { platform: "ios", push: { token, environment, sessionId, sealed, sound, timestamp } };
+  const { token, environment, locale } = stored.value;
+  if (token === null) return null;
+  const fallbackBody = mobileTranslateFor(resolveLocale("system", locale))("mobile.app.notification.unreadable");
+  return { platform: "ios", push: { token, environment, sessionId, sealed, sound, timestamp, fallbackBody } };
 }
 
 function heldEventUnseen(

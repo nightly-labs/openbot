@@ -705,7 +705,10 @@ nothing.
 `POST /v2/remote/hosts/:hostId/notification` forwards a sealed iPhone notification in the same way.
 It has its own key in `LIVE_ACTIVITY_RATE_LIMITER`, and it sends nothing for a device session that
 has ended (`RemoteControlPlane.sessionOpen`), because the host does not learn about the end. The
-alert has "OpenBot" as its only text and `mutable-content`; the app opens the sealed bytes.
+alert has "OpenBot" as its title and `mutable-content`; the app opens the sealed bytes. When the host
+sends `fallbackBody` (a string of at most `NOTIFICATION_FALLBACK_BODY_LIMIT` characters) and the
+payload stays within 4,096 bytes, the alert also has it as its body, so a notification that the phone
+cannot open does not show an empty card.
 
 `POST /v2/remote/hosts/:hostId/widget-push` takes `{ machineToken, token, environment }` and sends an
 empty Apple Watch widget push: `{"aps":{"content-changed":true}}`, with `apns-push-type: widgets` and

@@ -8,6 +8,7 @@ export interface NotificationRelayPush {
   sealed: string;
   sound: NotificationSound | null;
   timestamp: number;
+  fallbackBody?: string;
 }
 
 export interface AndroidNotificationRelayPush {
@@ -19,6 +20,7 @@ export interface AndroidNotificationRelayPush {
 }
 
 export const NOTIFICATION_SEALED_LIMIT = 3_600;
+export const NOTIFICATION_FALLBACK_BODY_LIMIT = 200;
 export const NOTIFICATION_TOKEN_PATTERN = /^(?:[0-9a-f]{2}){8,256}$/u;
 export const NOTIFICATION_SOUND_FILES: Readonly<Record<Exclude<NotificationSound, "default">, string>> = {
   openbot: "openbot-task.wav",

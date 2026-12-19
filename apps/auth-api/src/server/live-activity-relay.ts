@@ -4,6 +4,7 @@ import {
   type LiveActivityRelayPush,
 } from "@openbot/contracts/live-activity-relay";
 import {
+  NOTIFICATION_FALLBACK_BODY_LIMIT,
   NOTIFICATION_SEALED_LIMIT,
   NOTIFICATION_SOUND_FILES,
   NOTIFICATION_SOUNDS,
@@ -42,6 +43,7 @@ const ACTIVITY_ALERT = { title: NOTIFICATION_TITLE, body: NOTIFICATION_TITLE };
 const NOTIFICATION_LIFETIME_SECONDS = 24 * 60 * 60;
 const LIVE_ACTIVITY_END_LIFETIME_SECONDS = 60 * 60;
 const REQUEST_TIMEOUT_MS = 5_000;
+const APNS_PAYLOAD_BYTE_LIMIT = 4_096;
 const WIDGET_PUSH_LIFETIME_SECONDS = 60 * 60;
 const WIDGET_PUSH_PAYLOAD = { aps: { "content-changed": true } };
 const APNS_REASON_PATTERN = /^[A-Za-z]{1,64}$/u;
@@ -230,10 +232,18 @@ function soundField(sound: NotificationSound | null) {
 }
 
 function notificationPayload(push: NotificationRelayPush) {
-  return {
-    aps: { alert: { title: NOTIFICATION_TITLE }, "mutable-content": 1, ...soundField(push.sound) },
+  const payload = (alert: { title: string; body?: string }) => ({
+    aps: { alert, "mutable-content": 1, ...soundField(push.sound) },
     sealed: push.sealed,
-  };
+  });
+  const titleOnly = payload({ title: NOTIFICATION_TITLE });
+  if (push.fallbackBody === undefined) return titleOnly;
+  const withBody = payload({ title: NOTIFICATION_TITLE, body: push.fallbackBody });
+  return payloadBytes(withBody) <= APNS_PAYLOAD_BYTE_LIMIT ? withBody : titleOnly;
+}
+
+function payloadBytes(payload: unknown): number {
+  return new TextEncoder().encode(JSON.stringify(payload)).length;
 }
 
 export function readLiveActivityRelayPush(body: DynamicRecord): LiveActivityRelayPush | null {
@@ -273,7 +283,7 @@ export function readWidgetRelayPush(body: DynamicRecord): WidgetRelayPush | null
 }
 
 export function readNotificationRelayPush(body: DynamicRecord): NotificationRelayPush | null {
-  const { token, environment, sessionId, sealed, sound, timestamp } = body;
+  const { token, environment, sessionId, sealed, sound, timestamp, fallbackBody } = body;
   if (!isString(token) || !NOTIFICATION_TOKEN_PATTERN.test(token)) return null;
   if (environment !== "production" && environment !== "development") return null;
   if (!isString(sessionId) || !sessionId || sessionId.length > 128) return null;
@@ -282,7 +292,22 @@ export function readNotificationRelayPush(body: DynamicRecord): NotificationRela
   }
   if (!isSound(sound)) return null;
   if (!isSeconds(timestamp)) return null;
-  return { token, environment, sessionId, sealed, sound, timestamp };
+  const fallback = readFallbackBody(fallbackBody);
+  return {
+    token,
+    environment,
+    sessionId,
+    sealed,
+    sound,
+    timestamp,
+    ...(fallback === null ? {} : { fallbackBody: fallback }),
+  };
+}
+
+function readFallbackBody(value: unknown): string | null {
+  if (!isString(value)) return null;
+  const text = value.trim();
+  return text && text.length <= NOTIFICATION_FALLBACK_BODY_LIMIT ? text : null;
 }
 
 function isSound(value: unknown): value is NotificationSound | null {
