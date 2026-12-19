@@ -10,16 +10,27 @@ export interface LeadingThoughtSplit {
 
 const HELD: LeadingThoughtSplit = { thought: "", answer: "" };
 
+function partialTagLength(text: string, tag: string): number {
+  for (let length = Math.min(tag.length - 1, text.length); length > 0; length -= 1)
+    if (text.endsWith(tag.slice(0, length))) return length;
+  return 0;
+}
+
 export class LeadingThoughtSplitter {
   messageId: string | null = null;
+  thoughtFrom: number | null = null;
   #state: "lead" | "inside" | "after" | "answer" = "lead";
   #held = "";
   #moved = "";
   #close = "";
-  #searchFrom = 0;
+  #thoughtShown = false;
 
   get hidden(): string {
     return this.#moved + this.#held;
+  }
+
+  get thinking(): boolean {
+    return this.#state === "inside";
   }
 
   feed(text: string): LeadingThoughtSplit {
@@ -32,24 +43,20 @@ export class LeadingThoughtSplitter {
       const tag = THOUGHT_TAGS.find(([open]) => lead.startsWith(open));
       if (!tag) {
         if (THOUGHT_TAGS.some(([open]) => open.startsWith(lead))) return HELD;
-        return { thought: "", answer: this.release() };
+        return this.release();
       }
       const opened = start + tag[0].length;
       this.#moved = this.#held.slice(0, opened);
       this.#held = this.#held.slice(opened);
       this.#close = tag[1];
-      this.#searchFrom = 0;
       this.#state = "inside";
     }
     let thought = "";
     if (this.#state === "inside") {
-      const end = this.#held.indexOf(this.#close, this.#searchFrom);
-      if (end < 0) {
-        this.#searchFrom = Math.max(0, this.#held.length - this.#close.length + 1);
-        return HELD;
-      }
-      const closed = end + this.#close.length;
-      thought = this.#held.slice(0, end).trim();
+      const end = this.#held.indexOf(this.#close);
+      if (end < 0) return { thought: this.#takeOpenThought(), answer: "" };
+      thought = this.#takeThought(end);
+      const closed = this.#held.indexOf(this.#close) + this.#close.length;
       this.#moved += this.#held.slice(0, closed);
       this.#held = this.#held.slice(closed);
       this.#state = "after";
@@ -61,18 +68,39 @@ export class LeadingThoughtSplitter {
     return { thought, answer };
   }
 
-  release(): string {
-    const released = this.#state === "inside" ? this.#moved + this.#held : this.#held;
-    if (this.#state === "inside") this.#moved = "";
+  release(): LeadingThoughtSplit {
+    if (this.#state !== "inside") {
+      const answer = this.#held;
+      this.#held = "";
+      this.#state = "answer";
+      return { thought: "", answer };
+    }
+    const thought = this.#takeThought(this.#held.length);
+    this.#moved += this.#held;
     this.#held = "";
     this.#state = "answer";
-    return released;
+    return { thought, answer: "" };
+  }
+
+  #takeOpenThought(): string {
+    return this.#takeThought(this.#held.length - partialTagLength(this.#held, this.#close));
+  }
+
+  #takeThought(end: number): string {
+    const part = this.#held.slice(0, end);
+    const shown = (this.#thoughtShown ? part : part.trimStart()).trimEnd();
+    if (!shown) return "";
+    const taken = part.trimEnd().length;
+    this.#moved += this.#held.slice(0, taken);
+    this.#held = this.#held.slice(taken);
+    this.#thoughtShown = true;
+    return shown;
   }
 }
 
 export function splitLeadingThought(text: string): LeadingThoughtSplit | null {
   const splitter = new LeadingThoughtSplitter();
   const split = splitter.feed(text);
-  const answer = split.answer + splitter.release();
-  return splitter.hidden ? { thought: split.thought, answer } : null;
+  const rest = splitter.release();
+  return splitter.hidden ? { thought: split.thought + rest.thought, answer: split.answer + rest.answer } : null;
 }

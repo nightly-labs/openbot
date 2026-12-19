@@ -4236,7 +4236,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       if (HARNESS_ERROR_CHUNK.test(update.content.text)) {
         const error = update.content.text.trim();
         turn.receivedOutput = true;
-        turn.leadingThought = new LeadingThoughtSplitter();
+        this.#dropCutLeadingThought(thread, turn);
         turn.interruptedAnswer = [turn.text.trim() || turn.interruptedAnswer, error].filter(Boolean).join("\n\n");
         this.#completeThought(thread, turn);
         this.#completeMessage(thread, turn, "commentary");
@@ -4248,8 +4248,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.failureCause = null;
         turn.providerError = null;
       }
-      if (update.content.text) this.#completeThought(thread, turn);
       const messageId = contentMessageId(update);
+      const continuesThought = this.#flavor.leadingTaggedThoughts && turn.leadingThought.thinking;
+      if (update.content.text && !continuesThought) this.#completeThought(thread, turn);
       let text = update.content.text;
       if (this.#flavor.leadingTaggedThoughts) {
         text = this.#takeLeadingThought(thread, turn, messageId, text);
@@ -4485,7 +4486,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #closeRetriedAttempt(thread: AcpThread, turn: AcpTurn): void {
     this.#forgetUnshownTools(turn);
-    turn.leadingThought = new LeadingThoughtSplitter();
+    this.#dropCutLeadingThought(thread, turn);
     if (!turn.attemptText) return;
     turn.attemptText = false;
     this.#completeThought(thread, turn);
@@ -4618,24 +4619,37 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       this.#releaseLeadingThought(thread, turn);
     turn.leadingThought.messageId ??= messageId;
     const { thought, answer } = turn.leadingThought.feed(text);
-    if (thought) {
-      turn.reasoned = true;
-      this.#appendThought(thread, turn, thought);
-      if (answer) this.#completeThought(thread, turn);
-    }
+    if (thought) this.#appendLeadingThought(thread, turn, thought);
+    if (answer) this.#completeThought(thread, turn);
     return answer;
   }
 
+  #appendLeadingThought(thread: AcpThread, turn: AcpTurn, thought: string): void {
+    turn.leadingThought.thoughtFrom ??= turn.thoughtStarted ? turn.thought.length : 0;
+    turn.reasoned = true;
+    this.#appendThought(thread, turn, thought);
+  }
+
   #releaseLeadingThought(thread: AcpThread, turn: AcpTurn): void {
-    const { messageId } = turn.leadingThought;
-    const text = turn.leadingThought.release();
-    if (text)
+    const { messageId, thinking } = turn.leadingThought;
+    const { thought, answer } = turn.leadingThought.release();
+    if (thought) this.#appendLeadingThought(thread, turn, thought);
+    if (thinking) this.#completeThought(thread, turn);
+    if (answer)
       this.#applyTurnUpdate(thread, turn, {
         sessionUpdate: "agent_message_chunk",
         ...(messageId ? { messageId } : {}),
-        content: { type: "text", text },
+        content: { type: "text", text: answer },
       });
     turn.leadingThought = new LeadingThoughtSplitter();
+  }
+
+  #dropCutLeadingThought(thread: AcpThread, turn: AcpTurn): void {
+    const { thinking, thoughtFrom } = turn.leadingThought;
+    turn.leadingThought = new LeadingThoughtSplitter();
+    if (!thinking || thoughtFrom === null || !turn.thoughtStarted) return;
+    turn.thought = turn.thought.slice(0, thoughtFrom);
+    this.#completeThought(thread, turn);
   }
 
   #dropStreamedCopy(turn: AcpTurn): void {
@@ -4686,6 +4700,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     turn.thought = "";
     turn.thoughtStarted = false;
     turn.thoughtPart = null;
+    turn.leadingThought.thoughtFrom = null;
     turn.thoughtItemId = `${turn.id}:thought:${turn.messages.length}`;
   }
 

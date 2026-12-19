@@ -2,9 +2,13 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { sourceText } from "@openbot/i18n/source";
+import { AcpAgentClient } from "../src/backend/acp-client";
+import { OPENCODE_ACP_FLAVOR } from "../src/backend/acp-flavor-opencode";
 import type { AgentClient } from "../src/backend/agent-client";
 import type { AgentCliInfo } from "../src/backend/cli";
-import { getString, isRecord } from "../src/backend/protocol";
+import { runCauseEffect } from "../src/backend/effect-boundary";
+import { getRecord, getString, isRecord } from "../src/backend/protocol";
 import { NO_PROVIDER_CREDENTIALS, requireProviderDriver } from "../src/backend/provider-drivers";
 import { installFakeAgent, runTurn, startThread, stopClients } from "./provider-fakes/host";
 
@@ -25,7 +29,10 @@ const root = await mkdtemp(join(tmpdir(), "openbot-opencode-thought-interleave-e
 const report: Report = { passed: false, turns: {} };
 const clients: AgentClient[] = [];
 
-async function turnItems(client: AgentClient, thread: string, text: string): Promise<CompletedItem[]> {
+const STALL_MS = 1_000;
+const OPEN_THOUGHT = "Planning the escape of each backslash";
+
+function recordItems(client: AgentClient, thread: string): { items: CompletedItem[]; stop: () => void } {
   const items: CompletedItem[] = [];
   const listener = (notification: { method: string; params?: unknown }) => {
     if (notification.method !== "item/completed" || !isRecord(notification.params)) return;
@@ -37,13 +44,61 @@ async function turnItems(client: AgentClient, thread: string, text: string): Pro
     });
   };
   client.on("notification", listener);
+  return { items, stop: () => client.off("notification", listener) };
+}
+
+function textsOf(items: readonly CompletedItem[]) {
+  return {
+    answers: items.filter((item) => item.phase === "final_answer").map((item) => item.text),
+    thoughts: items.filter((item) => item.phase === "commentary").map((item) => item.text),
+  };
+}
+
+function nextEvent(
+  client: AgentClient,
+  thread: string,
+  matches: (notification: { method: string; params?: unknown }) => boolean,
+): Promise<{ method: string; params?: unknown }> {
+  return new Promise((found) => {
+    const listener = (notification: { method: string; params?: unknown }) => {
+      if (!isRecord(notification.params) || getString(notification.params, "threadId") !== thread) return;
+      if (!matches(notification)) return;
+      client.off("notification", listener);
+      found(notification);
+    };
+    client.on("notification", listener);
+  });
+}
+
+async function startTurn(client: AgentClient, thread: string, text: string): Promise<void> {
+  await runCauseEffect(
+    client.request(
+      "turn/start",
+      { threadId: thread, input: [{ type: "text", text, text_elements: [] }] },
+      (value) => value,
+    ),
+  );
+}
+
+const turnEnd = (client: AgentClient, thread: string) =>
+  nextEvent(client, thread, (notification) => notification.method === "turn/completed");
+
+const turnStatus = (notification: { params?: unknown }) => getString(getRecord(notification.params, "turn"), "status");
+
+async function turnItems(
+  client: AgentClient,
+  thread: string,
+  text: string,
+  expectedError: string | null = null,
+): Promise<CompletedItem[]> {
+  const recorded = recordItems(client, thread);
   try {
     const turn = await runTurn(client, thread, { text });
-    assert.equal(turn.error, null, `${text}: the turn failed`);
+    assert.equal(turn.error, expectedError, `${text}: the turn error`);
   } finally {
-    client.off("notification", listener);
+    recorded.stop();
   }
-  return items;
+  return recorded.items;
 }
 
 try {
@@ -76,13 +131,10 @@ try {
     ["Full answer."],
     "The retried answer replaces the partial answer.",
   );
-  const answers = async (prompt: string) => {
-    const items = await turnItems(client, thread, prompt);
+  const answers = async (prompt: string, expectedError: string | null = null) => {
+    const items = await turnItems(client, thread, prompt, expectedError);
     report.turns[prompt] = items;
-    return {
-      answers: items.filter((item) => item.phase === "final_answer").map((item) => item.text),
-      thoughts: items.filter((item) => item.phase === "commentary").map((item) => item.text),
-    };
+    return textsOf(items);
   };
   assert.deepEqual(
     await answers("tagged"),
@@ -100,9 +152,37 @@ try {
     "Each reasoning part starts a new paragraph of the same thought.",
   );
   assert.deepEqual(
-    await answers("unclosed"),
-    { answers: ["<think>Never closed."], thoughts: [] },
-    "An unclosed thinking block stays in the answer.",
+    await answers("unclosed", sourceText("error.provider.opencodeReasoningWithoutAnswer")),
+    { answers: [], thoughts: ["Never closed."] },
+    "An unclosed thinking block stays a thought, and the turn says that the model wrote no answer.",
+  );
+  assert.deepEqual(
+    await answers("cut message"),
+    { answers: ["Answer after the cut."], thoughts: ["Cut plan"] },
+    "A thinking block that a new message cuts off stays a thought.",
+  );
+
+  const stopped = recordItems(client, thread);
+  const liveThought = nextEvent(
+    client,
+    thread,
+    (notification) =>
+      notification.method === "item/agentMessage/delta" &&
+      /:thought(?::\d+)?$/u.test(getString(notification.params, "itemId") ?? "") &&
+      (getString(notification.params, "delta") ?? "").includes("Planning"),
+  );
+  const stoppedEnd = turnEnd(client, thread);
+  await startTurn(client, thread, "stopped");
+  await liveThought;
+  await runCauseEffect(client.request("turn/interrupt", { threadId: thread }, (value) => value));
+  const stoppedStatus = turnStatus(await stoppedEnd);
+  stopped.stop();
+  report.turns.stopped = stopped.items;
+  assert.equal(stoppedStatus, "interrupted", "The stopped turn ends as interrupted.");
+  assert.deepEqual(
+    textsOf(stopped.items),
+    { answers: [], thoughts: [OPEN_THOUGHT] },
+    "An open thinking block streams live as a thought and stays a thought after a stop.",
   );
   assert.deepEqual(
     await answers("mention"),
@@ -146,6 +226,32 @@ try {
   assert.ok(
     broken.thoughts.every((text) => !text?.includes("<think>")),
     "A thinking block that a stream error cut off shows no tags.",
+  );
+
+  const stallExecutable = join(root, "opencode-stall", "bin", "opencode");
+  await installFakeAgent(stallExecutable, "opencode-thought-interleave");
+  const stallClient = new AcpAgentClient({ executable: stallExecutable, version: "2.1.4", source: "managed" }, 10_000, {
+    provider: "opencode",
+    flavor: OPENCODE_ACP_FLAVOR,
+    argv: ["acp"],
+    env: {},
+    signInMessage: "Sign in to the fake agent.",
+    turnStallMs: STALL_MS,
+  });
+  clients.push(stallClient);
+  stallClient.start();
+  const stallThread = await startThread(stallClient, { cwd: workspace });
+  const stalled = recordItems(stallClient, stallThread);
+  const stalledEnd = turnEnd(stallClient, stallThread);
+  await startTurn(stallClient, stallThread, "stalled");
+  const stalledStatus = turnStatus(await stalledEnd);
+  stalled.stop();
+  report.turns.stalled = stalled.items;
+  assert.equal(stalledStatus, "failed", "OpenBot ends the stalled turn.");
+  assert.deepEqual(
+    textsOf(stalled.items),
+    { answers: [], thoughts: [OPEN_THOUGHT] },
+    "An open thinking block stays a thought after a stall.",
   );
   report.passed = true;
 } finally {
