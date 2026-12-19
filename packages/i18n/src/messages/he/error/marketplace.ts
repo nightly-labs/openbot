@@ -66,6 +66,12 @@ export const messages = {
     'מילה בשגרה "{name}" היא סיסמה או סוד אחר ש-OpenBot שומר, או מכילה אחד כזה. יש לשנות את המילה או את הסוד, ואז לפרסם שוב.',
   "error.marketplace.savedSecretInSkill":
     'מילה במיומנות "{name}" היא סיסמה או סוד אחר ש-OpenBot שומר, או מכילה אחד כזה. יש לשנות את המילה או את הסוד, ואז לפרסם שוב.',
+  "error.marketplace.submissionInvalid": "יש לבדוק את שדות ההגשה ולנסות שוב.",
+  "error.marketplace.submissionPrivate": "יש להסיר סודות וכתובות דוא״ל לפני ההגשה.",
+  "error.marketplace.submissionConflict": "יש לרענן את ההגשות לפני ביצוע שינוי נוסף.",
+  "error.marketplace.submissionVersion": "יש להזין גרסה חדשה יותר מהגרסה שפורסמה.",
+  "error.marketplace.submissionLimit": "הגעת למגבלת ההגשות. אפשר לנסות שוב מאוחר יותר.",
+  "error.marketplace.submissionUnavailable": "שירות הבדיקה אינו זמין. אפשר לנסות שוב מאוחר יותר.",
   "error.marketplace.catalogLoadFailed": "לא ניתן לטעון את החנות. יש לנסות שוב.",
   "error.marketplace.templateUnreadable": "לא ניתן לקרוא את הסוכן המשותף. ייתכן שהבעלים הסיר אותו.",
 } as const satisfies PartialTranslation<typeof source>;

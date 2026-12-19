@@ -182,6 +182,11 @@ import {
   agentImportV2ChunkPath,
 } from "@openbot/contracts/team-protocol/agent-import-v2";
 import {
+  AGENT_INSTALL_CAPABILITY,
+  AGENT_INSTALL_ROUTES,
+  MARKETPLACE_INSTALL_PIN_CAPABILITY,
+} from "@openbot/contracts/team-protocol/agent-install-v1";
+import {
   AGENT_INSTRUCTIONS_CAPABILITY,
   AGENT_INSTRUCTIONS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-instructions-v1";
@@ -259,6 +264,7 @@ import {
   AGENT_THREAD_UNREAD_ROUTE,
 } from "@openbot/contracts/team-protocol/agent-thread-unread-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
+import { AGENT_UPDATE_CAPABILITY, AGENT_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/agent-update-v1";
 import {
   AGENT_USAGE_LIMIT_CAPABILITY,
   AGENT_USAGE_LIMIT_ROUTES,
@@ -439,6 +445,7 @@ import {
   CUSTOM_PROVIDER_HARNESS_ROUTES,
 } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
 import {
+  DASHBOARD_PAGE_IMPORT_CAPABILITY,
   DASHBOARD_PAGES_CAPABILITY,
   DASHBOARD_PAGES_ROUTES,
 } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
@@ -4289,6 +4296,19 @@ try {
     skills: chatSkills,
     admin: {
       skills: githubSkillsAdmin,
+      marketplaceAgents: {
+        install: (input) =>
+          Effect.sync(() => {
+            record("installMarketplaceAgent", input);
+            return { agent: agent(input.agentId ?? "new-agent", "Ada", "claude", "claude-sonnet-4-5") };
+          }),
+      },
+      agentTemplates: {
+        install: () => Effect.die("Not used."),
+        preview: () => Effect.die("Not used."),
+        publish: () => Effect.die("Not used."),
+        unpublish: () => Effect.die("Not used."),
+      },
       modelVisibility: new ModelVisibility({
         path: join(root, "model-visibility.json"),
         catalog: new ModelReleaseCatalog({ XDG_CACHE_HOME: join(root, "cache") }, root),
@@ -11762,6 +11782,87 @@ try {
       "a removal without a login gets 400",
       blank.status === 400 && githubAccountRemovals.length === 1,
       summary(blank),
+    );
+  }
+
+  {
+    const compatibility = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V10 });
+    const earlier = await call("GET", TEAM_API_ROUTES.compatibility, { protocol: TEAM_PROTOCOL_V9 });
+    check(
+      "only protocol 10 advertises marketplace install verification",
+      list(field(compatibility.body, "capabilities")).includes(MARKETPLACE_INSTALL_PIN_CAPABILITY) &&
+        !list(field(earlier.body, "capabilities")).includes(MARKETPLACE_INSTALL_PIN_CAPABILITY),
+    );
+    const base = [AGENT_INSTALL_CAPABILITY, AGENT_UPDATE_CAPABILITY, SKILLS_ADMIN_CAPABILITY];
+    const v10 = {
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [...base, MARKETPLACE_INSTALL_PIN_CAPABILITY],
+      token: adaToken,
+    };
+    const agentId = "agent-ada";
+    const listing = { listingId: "catalog-agent", timezone: "UTC", receiptId: "receipt" };
+    const agentPin = { ...listing, expectedVersionId: "agent-version", expectedVerified: true };
+    const skill = { agentId, skillId: "catalog-skill", versionId: "skill-version" };
+    const skillPin = { ...skill, expectedVerified: false };
+    const unauthorized = await call("POST", AGENT_INSTALL_ROUTES.marketplacePinned, {
+      ...v10,
+      token: bobToken,
+      json: agentPin,
+    });
+    const absent = await call("POST", AGENT_INSTALL_ROUTES.marketplacePinned, {
+      ...v10,
+      capabilities: base,
+      json: agentPin,
+    });
+    const unpinned = await call("POST", AGENT_INSTALL_ROUTES.marketplacePinned, { ...v10, json: listing });
+    const incomplete = await call("POST", SKILLS_ADMIN_ROUTES.installPinned, { ...v10, json: skill });
+    check(
+      "the protected routes reject members, missing capabilities and missing verification before installation",
+      unauthorized.status === 403 &&
+        absent.status === 400 &&
+        unpinned.status === 400 &&
+        incomplete.status === 400 &&
+        callsOf("installMarketplaceAgent").length === 0 &&
+        callsOf("installSkill").length === 0,
+      {
+        unauthorized: summary(unauthorized),
+        absent: summary(absent),
+        unpinned: summary(unpinned),
+        incomplete: summary(incomplete),
+      },
+    );
+    const add = await call("POST", AGENT_INSTALL_ROUTES.marketplacePinned, { ...v10, json: { ...agentPin, agentId } });
+    const update = await call("POST", AGENT_UPDATE_ROUTES.marketplacePinned, {
+      ...v10,
+      json: { ...agentPin, agentId, expectedVerified: false },
+    });
+    const install = await call("POST", SKILLS_ADMIN_ROUTES.installPinned, { ...v10, json: skillPin });
+    const updates = callsOf("installMarketplaceAgent");
+    const changed = updates[1]?.[0];
+    check(
+      "agent install, agent update and skill install preserve the selected version and verification",
+      add.status === 200 &&
+        update.status === 200 &&
+        install.status === 200 &&
+        isDeepStrictEqual(updates[0], [agentPin]) &&
+        isDynamicRecord(changed) &&
+        changed.agentId === agentId &&
+        changed.expectedVersionId === agentPin.expectedVersionId &&
+        changed.expectedVerified === false &&
+        changed.receiptId !== agentPin.receiptId &&
+        isDeepStrictEqual(callsOf("installSkill"), [[skillPin]]),
+      { add: summary(add), update: summary(update), install: summary(install) },
+    );
+    const legacy = { protocol: TEAM_PROTOCOL_V9, capabilities: base, token: adaToken };
+    const oldAgent = await call("POST", AGENT_INSTALL_ROUTES.marketplace, { ...legacy, json: listing });
+    const oldSkill = await call("POST", SKILLS_ADMIN_ROUTES.install, { ...legacy, json: skill });
+    check(
+      "earlier clients retain agent installs and skill installs by version",
+      oldAgent.status === 200 &&
+        oldSkill.status === 200 &&
+        isDeepStrictEqual(callsOf("installMarketplaceAgent").at(-1), [listing]) &&
+        isDeepStrictEqual(callsOf("installSkill").at(-1), [skill]),
+      { oldAgent: summary(oldAgent), oldSkill: summary(oldSkill) },
     );
   }
 
@@ -28651,6 +28752,76 @@ try {
         withoutPageCards.status === 200 &&
         withoutPageCardsExcluded === true,
       [summary(withPageCards), withPageCardsExcluded, summary(withoutPageCards), withoutPageCardsExcluded],
+    );
+
+    const template = {
+      agentId: "agent-ada",
+      revision: "a7448039-134e-4144-9f22-15698134bf6e",
+      title: "Community report",
+      markdown: "## This week\n\n- Review signups",
+    };
+    const importPage = (token: string, json: Json = template) =>
+      call("POST", DASHBOARD_PAGES_ROUTES.import, {
+        ...use,
+        capabilities: [...use.capabilities, DASHBOARD_PAGE_IMPORT_CAPABILITY],
+        token,
+        json,
+      });
+    const beforeImport = dashboardPagesStore.getSnapshot().revision;
+    const unsupported = await call("POST", DASHBOARD_PAGES_ROUTES.import, { ...use, token: adaToken, json: template });
+    const forbidden = await importPage(bobToken);
+    const missingAgent = await importPage(adaToken, { ...template, agentId: "missing-agent" });
+    const actionLink = await importPage(adaToken, { ...template, markdown: "[Approve](action:approve)" });
+    const htmlTemplate = await importPage(adaToken, { ...template, html: "<b>Report</b>" });
+    check(
+      "Dashboard import requires the protocol 10 capability, an admin, an existing agent and safe Markdown",
+      list(field(compatibility.body, "capabilities")).includes(DASHBOARD_PAGE_IMPORT_CAPABILITY) &&
+        !list(field(older.body, "capabilities")).includes(DASHBOARD_PAGE_IMPORT_CAPABILITY) &&
+        !list(field(withoutPages.body, "capabilities")).includes(DASHBOARD_PAGE_IMPORT_CAPABILITY) &&
+        errorIs(unsupported, 400, sourceText("error.team.dashboardPagesUnsupported")) &&
+        errorIs(forbidden, 403, sourceText("error.team.adminRequired")) &&
+        errorIs(missingAgent, 404, sourceText("error.team.agentNotFound")) &&
+        actionLink.status === 400 &&
+        htmlTemplate.status === 400 &&
+        dashboardPagesStore.getSnapshot().revision === beforeImport,
+      [unsupported, forbidden, missingAgent, actionLink, htmlTemplate].map(summary),
+    );
+    const imported = await importPage(adaToken);
+    const importedId = field(imported.body, "pageId");
+    assert.ok(typeof importedId === "string", "The dashboard import did not return a page ID.");
+    const importedPage = await readPage(bobToken, importedId);
+    const edited = await tool(template.agentId, { action: "write", pageId: importedId, markdown: "Updated by Ada." });
+    const beforeRepeat = dashboardPagesStore.getSnapshot().revision;
+    const repeated = await importPage(owner.sessionToken);
+    const afterRepeat = dashboardPagesStore.getSnapshot().revision;
+    const restoredPages = new DashboardPagesStore(join(root, DASHBOARD_PAGES_FILE));
+    await Effect.runPromise(restoredPages.initialize());
+    const saved = restoredPages.getSnapshot().pages.filter((page) => page.id === importedId);
+    const removedImport = await actPage(adaToken, { type: "remove", pageId: importedId });
+    const afterRemoval = await readPage(bobToken, importedId);
+    check(
+      "An admin imports a dashboard, its agent can edit it, repeat imports preserve the edit across restart and removal works",
+      imported.status === 200 &&
+        field(importedPage.body, "page", "agentId") === template.agentId &&
+        field(importedPage.body, "page", "markdown") === template.markdown &&
+        edited.success &&
+        repeated.status === 200 &&
+        field(repeated.body, "pageId") === importedId &&
+        beforeRepeat === afterRepeat &&
+        saved.length === 1 &&
+        saved[0]?.markdown === "Updated by Ada." &&
+        removedImport.status === 200 &&
+        !pageIds(removedImport).includes(importedId) &&
+        afterRemoval.status === 200 &&
+        field(afterRemoval.body, "page") === null,
+      [
+        summary(imported),
+        summary(importedPage),
+        edited,
+        summary(repeated),
+        summary(removedImport),
+        summary(afterRemoval),
+      ],
     );
   }
 

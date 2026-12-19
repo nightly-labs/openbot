@@ -1,4 +1,11 @@
 import {
+  type CommunityDraft,
+  type CommunityPage,
+  decodeCommunityPage,
+  decodeCommunitySubmission,
+  decodeCommunitySubmissions,
+} from "@openbot/contracts/community-marketplace";
+import {
   type AgentTemplateDetail,
   decodeAgentTemplateDetail,
   decodeMarketplaceAgentDetail,
@@ -14,6 +21,7 @@ import {
   marketplaceQueryParams,
 } from "@openbot/contracts/ipc";
 import { decodePluginCatalog, PLUGIN_CATALOG_PATH, type PluginCatalog } from "@openbot/contracts/plugin-catalog";
+import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
 
@@ -22,6 +30,7 @@ class MarketplaceCatalogError extends Schema.TaggedError<MarketplaceCatalogError
 }) {}
 
 export interface MarketplaceCatalog {
+  community: { list: (cursor?: string) => Effect.Effect<CommunityPage, MarketplaceCatalogError> };
   skills: {
     list: (query?: MarketplaceSkillQuery) => Effect.Effect<MarketplaceSkillPage, MarketplaceCatalogError>;
     get: (skillId: string) => Effect.Effect<MarketplaceSkillDetail, MarketplaceCatalogError>;
@@ -57,6 +66,9 @@ export function createMarketplaceCatalog(request: typeof fetch): MarketplaceCata
     });
   });
   return {
+    community: {
+      list: (cursor) => read(communityCatalogPath(cursor), decodeCommunityPage),
+    },
     skills: {
       list: (query = {}) => read(`/v1/skills/?${marketplaceQueryParams(query)}`, decodeMarketplaceSkillPage),
       get: (skillId) => read(`/v1/skills/${encodeURIComponent(skillId)}`, decodeMarketplaceSkillDetail),
@@ -78,5 +90,96 @@ export function createMarketplaceCatalog(request: typeof fetch): MarketplaceCata
           sourceText("error.marketplace.templateUnreadable"),
         ),
     },
+  };
+}
+
+const COMMUNITY_PATH = "/v1/marketplace/community";
+
+export function communityCatalogPath(cursor?: string) {
+  return `${COMMUNITY_PATH}?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+}
+
+export function communitySubmissionError(code: string | null): string {
+  switch (code) {
+    case "unauthorized":
+      return sourceText("error.auth.signInFirst");
+    case "invalid_version":
+      return sourceText("error.marketplace.submissionVersion");
+    case "submission_contains_secret":
+      return sourceText("error.marketplace.submissionPrivate");
+    case "invalid_submission":
+    case "invalid_json":
+    case "body_too_large":
+      return sourceText("error.marketplace.submissionInvalid");
+    case "submission_not_found":
+    case "submission_conflict":
+      return sourceText("error.marketplace.submissionConflict");
+    case "submission_limit":
+    case "rate_limited":
+      return sourceText("error.marketplace.submissionLimit");
+    default:
+      return sourceText("error.marketplace.submissionUnavailable");
+  }
+}
+
+export function createCommunityAccount(
+  request: typeof fetch,
+  containsSecret: (text: string) => boolean,
+  browser = false,
+) {
+  const path = browser ? `/api/browser${COMMUNITY_PATH}` : COMMUNITY_PATH;
+  const call = Effect.fn("CommunityAccount.request")(function* <T>(
+    decode: (value: unknown) => T,
+    draft?: CommunityDraft,
+  ) {
+    const failure = () =>
+      new MarketplaceCatalogError({
+        message: draft ? communitySubmissionError(null) : sourceText("error.marketplace.catalogLoadFailed"),
+      });
+    const body = draft ? yield* Effect.try({ try: () => JSON.stringify(draft), catch: failure }) : undefined;
+    if (body && containsSecret(body)) {
+      return yield* new MarketplaceCatalogError({ message: communitySubmissionError("submission_contains_secret") });
+    }
+    const response = yield* Effect.tryPromise({
+      try: (signal) =>
+        request(draft ? path : `${path}/mine`, {
+          method: draft ? "POST" : "GET",
+          cache: "no-store",
+          ...(browser ? { credentials: "same-origin" } : {}),
+          headers: {
+            accept: "application/json",
+            ...(browser ? { "X-OpenBot-Browser": "1" } : {}),
+            ...(draft ? { "content-type": "application/json" } : {}),
+          },
+          ...(body ? { body } : {}),
+          signal,
+        }),
+      catch: failure,
+    });
+    const value = yield* Effect.tryPromise({ try: () => response.json(), catch: failure });
+    if (!response.ok) {
+      if (!draft) return yield* failure();
+      const code =
+        isDynamicRecord(value) && isDynamicRecord(value.error) && isString(value.error.code) ? value.error.code : null;
+      return yield* new MarketplaceCatalogError({ message: communitySubmissionError(code) });
+    }
+    return yield* Effect.try({ try: () => decode(value), catch: failure });
+  });
+  return {
+    mine: () =>
+      call(decodeCommunitySubmissions).pipe(
+        Effect.timeoutOrElse({
+          duration: "15 seconds",
+          orElse: () =>
+            Effect.fail(new MarketplaceCatalogError({ message: sourceText("error.marketplace.catalogLoadFailed") })),
+        }),
+      ),
+    submit: (draft: CommunityDraft) =>
+      call(decodeCommunitySubmission, draft).pipe(
+        Effect.timeoutOrElse({
+          duration: "45 seconds",
+          orElse: () => Effect.fail(new MarketplaceCatalogError({ message: communitySubmissionError(null) })),
+        }),
+      ),
   };
 }

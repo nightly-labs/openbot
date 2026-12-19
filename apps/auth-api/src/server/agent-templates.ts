@@ -333,7 +333,8 @@ export class AgentTemplates {
             bindings.DB.prepare(
               `SELECT versions.version, skills.slug
          FROM marketplace_skill_versions versions JOIN marketplace_skills skills ON skills.id = versions.skill_id
-         WHERE versions.id = ? AND versions.skill_id = ? AND versions.status = 'approved'`,
+         WHERE versions.id = ? AND versions.skill_id = ? AND versions.status = 'approved'
+         AND (skills.community_sequence = 0 OR skills.approved_version_id IS NOT NULL)`,
             )
               .bind(skill.versionId, skill.skillId)
               .first<{ version: number; slug: string }>(),

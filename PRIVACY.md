@@ -806,6 +806,16 @@ The service stores:
 - hosted sites: the hostname, title, description, framework, state, owner account ID, lifecycle
   times, and for each deployment the file list, sizes and content types. The published site files
   are in R2. Anyone can read a published site. Deleting a site removes its files.
+- community Marketplace submissions. When you select **Submit for review**, the account service
+  stores your account ID, display name, submission, review state, feedback and version history.
+  It sends the listing, display name, version notes, time and generated identifiers to the private
+  OpenBot Marketplace repository on GitHub for review. The listing can include a public app
+  address, dashboard text, theme colors or agent or skill instructions. Remove private data and
+  credentials before you submit. Reviewers and the automated review runner can read the submission.
+  After approval, anyone can read the published listing and creator name. Removing a listing does
+  not erase GitHub review history or copies that people installed. Account closure hides the
+  community listings and clears the creator name and review comments in the account database.
+  Private repository history and archived versions remain.
 - marketplace skills: the owner account ID, name, description, category, review state, version
   records, install counts, and the skill bundle and icon in R2.
 - reports about a hosted site: the hostname, the reason, the optional details text, a keyed hash of

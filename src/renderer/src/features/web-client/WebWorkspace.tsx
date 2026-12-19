@@ -1,5 +1,4 @@
 import { isKnownAgentProvider, providerDisplayName } from "@openbot/contracts/agent-providers";
-import type { AppAppearance } from "@openbot/contracts/app-appearance";
 import type { AppLanguage } from "@openbot/contracts/app-language";
 import type { CreditMediaGenerationKind } from "@openbot/contracts/credit-media";
 import { type EmailLink, emailLinkWebOrigin } from "@openbot/contracts/email-links";
@@ -498,6 +497,7 @@ import type { WebAccountLiveFactory } from "./web-account-live";
 import { createWebAccountUsage } from "./web-account-usage";
 import { createWebAgentImportCalls } from "./web-agent-import";
 import { createWebAgentThreads } from "./web-agent-threads";
+import { createWebAppearancePreference } from "./web-appearance-preference";
 import { createWebAttachmentMedia } from "./web-attachment-media";
 import { openWebLink } from "./web-attachments";
 import {
@@ -603,8 +603,7 @@ type WebWorkspaceProps = {
   onHostingReturnConsumed?: () => void;
   language: AppLanguage;
   onChangeLanguage: (language: AppLanguage) => void;
-  appearance: AppAppearance;
-  onChangeAppearance: (appearance: AppAppearance) => void;
+  appearancePreference?: ReturnType<typeof createWebAppearancePreference>;
 };
 
 const WebAccountSettings = lazy(() => import("./WebAccountSettings"));
@@ -625,6 +624,7 @@ export function WebWorkspace(props: WebWorkspaceProps) {
 }
 
 function WebWorkspaceFrame(props: WebWorkspaceProps) {
+  const appearancePreference = untrack(() => props.appearancePreference) ?? createWebAppearancePreference();
   const text = useText();
   const { t, sourceText } = text;
   const layout = useLayout();
@@ -1560,13 +1560,25 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       if (unsupported) setHostPage(null);
     },
   );
-  const marketplaceCalls = createWebMarketplaceCalls(props.accountFetch, hostRequest, {
-    canAdminister: () => serverRoleCanAdminister(server()),
-    hostTab: () =>
-      workspace.state.capabilities.includes(MCP_SIGN_IN_CAPABILITY) &&
-      workspace.state.capabilities.includes(TEAM_BROWSER_VIEW_CAPABILITY),
-    hostedReturn: () => workspace.state.capabilities.includes(SIGN_IN_RELAY_RETURN_CAPABILITY),
-  });
+  const machineCalls = webMachineCalls(hostRequest, (capability) =>
+    untrack(() => workspace.state.capabilities.includes(capability)),
+  );
+  const marketplaceCalls = createWebMarketplaceCalls(
+    props.accountFetch,
+    hostRequest,
+    {
+      theme: appearancePreference.theme,
+      dashboard: machineCalls.storage,
+      onDashboardPagesChanged: (id, listener) => dashboardCalls().onDashboardPagesChanged(id, listener),
+    },
+    {
+      canAdminister: () => serverRoleCanAdminister(server()),
+      hostTab: () =>
+        workspace.state.capabilities.includes(MCP_SIGN_IN_CAPABILITY) &&
+        workspace.state.capabilities.includes(TEAM_BROWSER_VIEW_CAPABILITY),
+      hostedReturn: () => workspace.state.capabilities.includes(SIGN_IN_RELAY_RETURN_CAPABILITY),
+    },
+  );
   const connectorTarget = createMemo(() => remoteAdminServer(server(), CONNECTORS_CAPABILITY));
   const githubPort = webGitHubConnectorPort(() => hostRequest());
   const workflowsSupported = () => workspace.state.capabilities.includes(WORKFLOWS_CAPABILITY);
@@ -2011,7 +2023,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     },
   );
   const saveFile = createWebFileSaver();
-  const machineCalls = webMachineCalls(hostRequest, (capability) => workspace.state.capabilities.includes(capability));
   const serverResources = createRailServerResources({
     target: () =>
       workspace.state.status === "online" &&
@@ -3912,9 +3923,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                           keyed
                           fallback={
                             <MarketplaceOverlay
+                              accountId={props.accountId}
                               open={page() === "marketplace"}
                               onOpenChange={setMarketplaceOpen}
                               calls={marketplaceCalls}
+                              onOpenDashboardPage={(id, pageId) => {
+                                if (server()?.id === id) dashboardPageOpener()?.(pageId, null);
+                              }}
                               browserRuntime={workspace.runtime.browser}
                               connectors={connectors}
                               server={server()}
@@ -4505,8 +4520,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         liveVoiceAccount={liveVoiceAccount()}
                         language={props.language}
                         onChangeLanguage={props.onChangeLanguage}
-                        appearance={props.appearance}
-                        onChangeAppearance={props.onChangeAppearance}
+                        appearance={appearancePreference.appearance()}
+                        palette={appearancePreference.palette()}
+                        onChangeAppearance={appearancePreference.setAppearance}
                         onOpenBilling={() => setBillingOpen(true)}
                         referral={referralCalls}
                         onSignOut={signOut}

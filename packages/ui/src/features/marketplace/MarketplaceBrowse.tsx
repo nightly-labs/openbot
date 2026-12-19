@@ -1,16 +1,20 @@
+import { connectedCommunityApp } from "@openbot/contracts/community-mcp";
 import type { SkillCategory } from "@openbot/contracts/ipc";
-import { Button, Heading, Input, Plus, Search, Text } from "@openbot/ui";
+import { Button, Heading, Plus, Text } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createEffect, For, Match, Show, Switch, untrack } from "solid-js";
+import { createEffect, createMemo, For, Match, Show, Switch, untrack } from "solid-js";
 import { AgentLibrary, agentFromSource } from "./MarketplaceAgents";
 import { AppRow } from "./MarketplaceCards";
+import { CommunityApps, CommunityLibrary } from "./MarketplaceCommunity";
 import { MarketplaceNoMatchPlush } from "./MarketplaceNoMatchPlush";
 import { MissingNotice } from "./MarketplaceParts";
-import { GroupHead, MarketplaceSearch, SkillLibrary } from "./MarketplaceSkills";
+import { GroupHead, MarketplaceSearch, SkillLibrary, SourceSwitch } from "./MarketplaceSkills";
+import { SubmitButton } from "./MarketplaceSubmitDialog";
 import { CATEGORY_LABELS } from "./marketplace-listing";
 import type { MarketplaceApp } from "./marketplace-model";
 import {
   appCategories,
+  COMMUNITY_TAB,
   MARKETPLACE_TABS,
   type MarketplaceScope,
   type MarketplaceTab,
@@ -23,18 +27,24 @@ const NO_MATCH = {
   agents: "marketplace.noMatch.agents",
   apps: "marketplace.noMatch.apps",
   skills: "marketplace.noMatch.skills",
+  dashboards: "marketplace.noMatch.dashboards",
+  themes: "marketplace.noMatch.themes",
 } as const;
 
 const EMPTY = {
   agents: "marketplace.empty.agents",
   apps: "marketplace.empty.apps",
   skills: "marketplace.empty.skills",
+  dashboards: "marketplace.empty.dashboards",
+  themes: "marketplace.empty.themes",
 } as const;
 
 const SHOW_TAB = {
   agents: "marketplace.noMatch.showAgents",
   apps: "marketplace.noMatch.showApps",
   skills: "marketplace.noMatch.showSkills",
+  dashboards: "marketplace.noMatch.showDashboards",
+  themes: "marketplace.noMatch.showThemes",
 } as const;
 
 function NoMatch(props: {
@@ -94,19 +104,39 @@ export function createBrowseLists(scope: MarketplaceScope) {
   const state = () => scope.nav.state;
   const agents = () => scope.agents.items().filter((listing) => agentFromSource(listing, state().agentSource));
   const skills = () => scope.skills.items();
-  const apps = () =>
-    model()
+  const apps = createMemo(() => {
+    if (state().communitySource.apps) return [];
+    const listed = model().community?.listings() ?? [];
+    return model()
       .apps()
-      .filter((app) => matchesApp(app, state().query));
+      .filter((app) => {
+        if (!matchesApp(app, state().query)) return false;
+        return (
+          app.kind !== "custom" ||
+          !listed.some((listing) => listing.kind === "app" && connectedCommunityApp(listing, [app.server]))
+        );
+      });
+  });
+  const community = createMemo(() => {
+    const query = state().query.trim().toLowerCase();
+    return (model().community?.listings() ?? []).filter(
+      (item) => !query || `${item.name} ${item.tagline} ${item.creator}`.toLowerCase().includes(query),
+    );
+  });
+  const communityItems = (tab: "apps" | "dashboards" | "themes") =>
+    community().filter((item) => COMMUNITY_TAB[item.kind] === tab && (!state().communitySource[tab] || item.verified));
   const counts = (): Record<MarketplaceTab, number> => ({
     agents: agents().length,
-    apps: apps().length,
+    apps: apps().length + communityItems("apps").length,
     skills: skills().length,
+    dashboards: communityItems("dashboards").length,
+    themes: communityItems("themes").length,
   });
   return {
     agents,
     skills,
     apps,
+    communityItems,
     counts,
     searching: () => state().query.trim() !== "",
     countLabel: (tab: MarketplaceTab) => {
@@ -132,17 +162,22 @@ function AppList(props: { scope: MarketplaceScope; lists: BrowseLists }) {
   const { t } = useText();
   return (
     <Show
-      when={props.lists.apps().length > 0}
+      when={props.lists.counts().apps > 0 || props.scope.model.community?.hasMore?.()}
       fallback={
         <NoMatch
           scope={props.scope}
           tab="apps"
           counts={props.lists.counts}
-          filtered={false}
-          onClearFilters={() => undefined}
+          filtered={props.scope.nav.state.communitySource.apps !== null}
+          onClearFilters={() =>
+            props.scope.nav.set((draft) => {
+              draft.communitySource.apps = null;
+            })
+          }
         />
       }
     >
+      <CommunityApps scope={props.scope} items={props.lists.communityItems("apps")} limit={APP_GROUP_LIMIT} />
       <For each={appCategories(props.lists.apps())} keyed={(group) => group.category}>
         {(group) => (
           <section
@@ -205,6 +240,10 @@ export function MarketplaceBrowse(props: { scope: MarketplaceScope; lists: Brows
   const model = () => props.scope.model;
   const nav = () => props.scope.nav;
   const state = () => props.scope.nav.state;
+  const communityTab = () => {
+    const tab = state().tab;
+    return tab === "dashboards" || tab === "themes" ? tab : undefined;
+  };
 
   createEffect(
     () => state().tab,
@@ -224,6 +263,28 @@ export function MarketplaceBrowse(props: { scope: MarketplaceScope; lists: Brows
 
   return (
     <Switch>
+      <Match when={communityTab()} keyed>
+        {(tab) => (
+          <CommunityLibrary
+            scope={props.scope}
+            tab={tab}
+            items={props.lists.communityItems(tab)}
+            noMatch={
+              <NoMatch
+                scope={props.scope}
+                tab={tab}
+                counts={props.lists.counts}
+                filtered={state().communitySource[tab] !== null}
+                onClearFilters={() =>
+                  nav().set((draft) => {
+                    draft.communitySource[tab] = null;
+                  })
+                }
+              />
+            }
+          />
+        )}
+      </Match>
       <Match when={state().tab === "skills"}>
         <SkillLibrary
           scope={props.scope}
@@ -255,36 +316,36 @@ export function MarketplaceBrowse(props: { scope: MarketplaceScope; lists: Brows
       <Match when={state().tab === "apps"}>
         <div class="marketplace-view marketplace-browse">
           <header class="marketplace-browse-head">
-            <div class="marketplace-browse-copy">
-              <Heading as="h3" size="lg" class="marketplace-browse-title">
-                {t("marketplace.tab.apps")}
-              </Heading>
-              <Text as="p" variant="body" tone="muted">
-                {t("marketplace.description.apps")}
-              </Text>
+            <div class="marketplace-skill-head-row">
+              <div class="marketplace-browse-copy">
+                <Heading as="h3" size="lg" class="marketplace-browse-title">
+                  {t("marketplace.tab.apps")}
+                </Heading>
+                <Text as="p" variant="body" tone="muted">
+                  {t("marketplace.description.apps")}
+                </Text>
+              </div>
+              <Show when={model().community}>
+                <SourceSwitch
+                  includePublic={false}
+                  value={state().communitySource.apps}
+                  onChange={(source) =>
+                    nav().set((draft) => {
+                      draft.communitySource.apps = source;
+                    })
+                  }
+                />
+              </Show>
             </div>
             <div class="marketplace-toolbar">
-              <label class="search-field marketplace-search">
-                <Search aria-hidden="true" />
-                <Input
-                  type="search"
-                  aria-label={t("marketplace.search.label")}
-                  placeholder={t("marketplace.search.placeholder")}
-                  value={state().query}
-                  onInput={(event) => {
-                    const value = event.currentTarget.value;
-                    nav().set((draft) => {
-                      draft.query = value;
-                    });
-                  }}
-                />
-              </label>
+              <MarketplaceSearch nav={nav()} />
               <Show when={model().servers}>
                 <Button type="button" size="sm" onClick={() => nav().go({ kind: "server", id: null })}>
                   <Plus aria-hidden="true" />
                   {t("marketplace.app.addCustom")}
                 </Button>
               </Show>
+              <SubmitButton scope={props.scope} kind="app" />
             </div>
           </header>
           <div class="marketplace-stack">

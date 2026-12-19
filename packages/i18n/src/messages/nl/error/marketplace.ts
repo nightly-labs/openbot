@@ -66,6 +66,12 @@ export const messages = {
     "Een woord in de routine “{name}” is een wachtwoord of ander geheim dat OpenBot bewaart, of bevat er een. Wijzig dat woord of dat geheim en publiceer opnieuw.",
   "error.marketplace.savedSecretInSkill":
     "Een woord in de vaardigheid “{name}” is een wachtwoord of ander geheim dat OpenBot bewaart, of bevat er een. Wijzig dat woord of dat geheim en publiceer opnieuw.",
+  "error.marketplace.submissionInvalid": "Controleer de velden en probeer het opnieuw.",
+  "error.marketplace.submissionPrivate": "Verwijder geheimen en e-mailadressen voordat je de inzending verstuurt.",
+  "error.marketplace.submissionConflict": "Vernieuw je inzendingen voordat je nog een wijziging aanbrengt.",
+  "error.marketplace.submissionVersion": "Voer een hogere versie in dan de gepubliceerde versie.",
+  "error.marketplace.submissionLimit": "Je hebt de limiet voor inzendingen bereikt. Probeer het later opnieuw.",
+  "error.marketplace.submissionUnavailable": "De beoordelingsdienst is niet beschikbaar. Probeer het later opnieuw.",
   "error.marketplace.catalogLoadFailed": "De marktplaats kon niet worden geladen. Probeer het opnieuw.",
   "error.marketplace.templateUnreadable":
     "Deze gedeelde agent kon niet worden gelezen. De eigenaar heeft hem misschien verwijderd.",

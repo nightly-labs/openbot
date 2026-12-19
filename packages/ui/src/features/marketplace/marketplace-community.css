@@ -1,0 +1,371 @@
+.marketplace-submission-head {
+  display: flex;
+  align-items: center;
+  margin-block: var(--openbot-space-3) var(--openbot-space-1);
+}
+
+.marketplace-submission-head .marketplace-nav-heading {
+  flex: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.marketplace-submission-nav > p {
+  margin: 0;
+  padding-inline: var(--openbot-space-2);
+}
+
+.marketplace-submission-nav .marketplace-submission {
+  height: auto;
+  padding-block: var(--openbot-space-1-5);
+}
+
+.marketplace-submission-copy {
+  display: grid;
+  min-width: 0;
+  text-align: start;
+}
+
+.marketplace-submission-copy > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.marketplace-review {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--openbot-space-3) var(--openbot-space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+}
+
+.marketplace-review > li {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-1-5);
+}
+
+.marketplace-review > li[aria-current] {
+  color: var(--openbot-accent-text);
+  font-weight: var(--openbot-weight-semibold);
+}
+
+.marketplace-review > li[data-done] {
+  color: var(--openbot-success-text);
+}
+
+.marketplace-submission-copy [data-review="changesRequested"],
+.marketplace-review[data-review="changesRequested"] > li[aria-current] {
+  color: var(--openbot-warning-text);
+}
+
+.marketplace-review span {
+  display: grid;
+  place-items: center;
+  width: var(--openbot-icon-md);
+  height: var(--openbot-icon-md);
+  border: 1px solid;
+  border-radius: var(--openbot-radius-pill);
+}
+
+.marketplace-review svg {
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
+}
+
+.marketplace-community-page :is(.integration-detail-header, .integration-detail-title, .integration-detail-actions) {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.marketplace-community-page .integration-detail-copy {
+  flex-basis: min(60%, 220px);
+}
+
+.marketplace-community-page .integration-detail-name,
+.marketplace-community-card .marketplace-agent-feature-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.marketplace-community-page .integration-detail-actions {
+  align-items: center;
+}
+
+.marketplace-community-page > p {
+  margin: 0;
+}
+
+.marketplace-community-content summary {
+  font-size: var(--openbot-text-md);
+  font-weight: var(--openbot-weight-medium);
+  cursor: pointer;
+}
+
+.marketplace-community-content pre {
+  max-height: 36vh;
+  overflow-y: auto;
+  padding: var(--openbot-space-3);
+  border-radius: var(--openbot-radius-lg);
+  background: var(--openbot-bg-grouped);
+  font-size: var(--openbot-text-sm);
+}
+
+.marketplace-community-content pre,
+.marketplace-community-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.marketplace-community-card.marketplace-card {
+  grid-template-rows: auto auto 1fr;
+}
+
+.marketplace-community-card .marketplace-card-head {
+  justify-content: space-between;
+}
+
+.marketplace-preview {
+  width: 100%;
+  max-width: 640px;
+  min-width: 0;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--openbot-border-grouped);
+  border-radius: var(--openbot-radius-lg);
+  container-type: inline-size;
+  pointer-events: none;
+  user-select: none;
+}
+
+.marketplace-theme,
+.marketplace-dashboard {
+  display: grid;
+  height: 100%;
+  overflow: hidden;
+  background: var(--openbot-bg-canvas);
+  color: var(--openbot-text-primary);
+  font-size: var(--openbot-text-preview-body);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.marketplace-theme {
+  grid-template-columns: 8% 30% minmax(0, 1fr);
+  background: var(--preview-frame);
+  color: var(--preview-text);
+  font-size: var(--openbot-text-preview-caption);
+}
+
+.marketplace-theme-rail,
+.marketplace-theme-sidebar,
+.marketplace-theme-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 2cqw;
+  min-width: 0;
+  min-height: 0;
+  padding: 3cqw 2cqw;
+}
+
+.marketplace-theme-rail {
+  align-items: center;
+  gap: 5cqw;
+  color: var(--preview-muted);
+}
+
+.marketplace-theme svg {
+  flex: none;
+  width: 4cqw;
+  height: 4cqw;
+}
+
+.marketplace-theme-rail > svg:first-child {
+  color: var(--preview-accent);
+}
+
+.marketplace-theme-sidebar {
+  background: var(--preview-sidebar);
+}
+
+.marketplace-theme-sidebar > span {
+  display: flex;
+  gap: 1.5cqw;
+  align-items: center;
+  padding: 1cqw;
+  border-radius: var(--openbot-radius-sm);
+}
+
+.marketplace-theme-sidebar > span:first-of-type {
+  background: var(--preview-surface);
+}
+
+.marketplace-theme-sidebar i {
+  flex: none;
+  width: 3cqw;
+  height: 3cqw;
+  border-radius: var(--openbot-radius-pill);
+  background: var(--preview-success);
+}
+
+.marketplace-theme-sidebar > span:nth-of-type(2) i {
+  background: var(--preview-warning);
+}
+
+.marketplace-theme-sidebar > span:nth-of-type(3) i {
+  background: var(--preview-danger);
+}
+
+.marketplace-theme-chat {
+  gap: 2.5cqw;
+  padding-inline: 3cqw;
+  background: var(--preview-canvas);
+}
+
+.marketplace-theme-chat > span {
+  align-self: flex-start;
+  max-width: 84%;
+  padding: 1.5cqw 2cqw;
+  border-radius: var(--openbot-radius-md);
+  background: var(--preview-surface);
+}
+
+.marketplace-theme-chat > .marketplace-theme-reply {
+  align-self: flex-end;
+  background: var(--preview-accent);
+  color: var(--preview-on-accent);
+}
+
+.marketplace-theme-composer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: auto;
+  padding: 2cqw;
+  border: 1px solid var(--preview-border);
+  border-radius: var(--openbot-radius-md);
+  color: var(--preview-muted);
+  background: var(--preview-surface);
+}
+
+.marketplace-theme-composer > svg {
+  color: var(--preview-accent);
+}
+
+.marketplace-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5cqw;
+  padding: 4cqw;
+  font-variant-numeric: tabular-nums;
+}
+
+.marketplace-dashboard > strong {
+  display: flex;
+  align-items: center;
+  gap: 1.5cqw;
+  max-height: 10cqw;
+  overflow: hidden;
+  font-size: var(--openbot-text-preview-title);
+}
+
+.marketplace-dashboard > :where(strong) > svg {
+  flex: none;
+  width: 4.5cqw;
+  height: 4.5cqw;
+  color: var(--openbot-accent-text);
+}
+
+.marketplace-dashboard-stats {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2cqw;
+}
+
+.marketplace-dashboard-stats > div,
+.marketplace-dashboard-chart {
+  display: grid;
+  min-height: 0;
+  gap: 0.5cqw;
+  padding: 2cqw;
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-grouped);
+}
+
+.marketplace-dashboard-stats span,
+.marketplace-dashboard-stats strong,
+.marketplace-dashboard-chart strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.marketplace-dashboard-stats strong {
+  font-size: var(--openbot-text-preview-value);
+}
+
+.marketplace-dashboard-stats span {
+  font-size: var(--openbot-text-preview-caption);
+  color: var(--openbot-text-muted);
+}
+
+.marketplace-dashboard-stats [data-tone="good"] {
+  color: var(--openbot-success-text);
+}
+
+.marketplace-dashboard-stats [data-tone="bad"] {
+  color: var(--openbot-warning-text);
+}
+
+.marketplace-dashboard-chart {
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.marketplace-dashboard-chart svg {
+  width: 100%;
+  height: 100%;
+  color: var(--openbot-accent-text);
+}
+
+.marketplace-dashboard-excerpt {
+  display: grid;
+  gap: 1.5cqw;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-preview-body);
+}
+
+@media (max-width: 720px) {
+  .marketplace-submission-nav {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  .marketplace-submission-head {
+    flex: none;
+    margin: 0;
+  }
+
+  .marketplace-submission-nav .marketplace-nav-list {
+    flex: none;
+  }
+
+  .marketplace-submission-copy {
+    max-width: 180px;
+  }
+
+  .marketplace-submission-nav .marketplace-submission {
+    padding-block: 0;
+  }
+}

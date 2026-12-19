@@ -26,6 +26,8 @@ import {
 import { billingD1 } from "./billing-d1";
 import { BillingError, type BillingService } from "./billing-service";
 import { cloudflareAccessAllows } from "./cloudflare-access";
+import { CommunityMarketplaceError } from "./community-marketplace";
+import { communityMarketplace } from "./community-worker";
 import { CompanySignInError, CompanySignInService } from "./company-sign-in";
 import type { ContactMessageServices } from "./contact-message";
 import { type CreditMediaPayer, CreditMediaService } from "./credit-media-service";
@@ -273,6 +275,10 @@ export function requestSkillMarketplace(): SkillMarketplace {
 export function requestAgentMarketplace(): AgentMarketplace {
   const bindings = requireWorkerBindings(env);
   return new AgentMarketplace({ ...bindings, DB: appsD1(bindings) }, appsD1Reads(bindings));
+}
+
+export function requestCommunityMarketplace() {
+  return communityMarketplace(requireWorkerBindings(env));
 }
 
 export function requestAgentTemplates(): AgentTemplates {
@@ -655,6 +661,7 @@ export function enforceHostedSiteReportRateLimit(sourceIp: string) {
 }
 
 export function marketplaceErrorResponse(error: unknown): Response {
+  if (error instanceof CommunityMarketplaceError) return apiError(error.status, error.code, error.message);
   if (error instanceof AgentMarketplaceError) return apiError(error.status, error.code, error.message);
   return skillErrorResponse(error);
 }
@@ -817,6 +824,8 @@ function requestHostedBilling(developerKey: string | null = null) {
 }
 
 export function hostedServerErrorResponse(error: unknown): Response {
+  if (error instanceof CommunityMarketplaceError || error instanceof MarketplaceRateLimitError)
+    return marketplaceErrorResponse(error);
   if (error instanceof HostedServerServiceError) return apiError(error.status, error.code, error.message);
   if (error instanceof BillingError) return apiError(error.status, error.code, error.message);
   if (error instanceof HostedSiteInputError) return apiError(error.status, error.code, error.message);

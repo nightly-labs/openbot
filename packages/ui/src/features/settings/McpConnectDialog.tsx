@@ -4,7 +4,7 @@ import { Button } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Match, Show, Switch } from "solid-js";
 import { useText } from "../../text";
-import type { McpConnectSubject } from "./McpConnectShell";
+import type { McpConnectSubject, McpErrorHandler } from "./McpConnectShell";
 import { McpKeyDialog } from "./McpKeyDialog";
 import { McpLocalDialog } from "./McpLocalDialog";
 import { McpSignInDialog } from "./McpSignInDialog";
@@ -16,6 +16,7 @@ export interface McpConnectDialogProps {
   onSignIn: (config: McpServerConfig) => Promise<McpTestResult>;
   onConnected: (config: McpServerConfig) => void;
   onCancel: () => void;
+  onError?: McpErrorHandler | undefined;
   onOpenUrl?: ((url: string) => void) | undefined;
   hostName?: string | undefined;
   signInHostName?: string | undefined;
@@ -67,6 +68,7 @@ export function McpConnectDialog(props: McpConnectDialogProps) {
           open={true}
           subject={props.subject}
           onTest={props.onSignIn}
+          onError={props.onError}
           onConnected={props.onConnected}
           onCancel={props.onCancel}
           connectOnOpen
@@ -86,6 +88,7 @@ export function McpConnectDialog(props: McpConnectDialogProps) {
             subject={props.subject}
             flow={key}
             onTest={props.onTest}
+            onError={props.onError}
             onConnected={props.onConnected}
             onCancel={props.onCancel}
             onOpenUrl={props.onOpenUrl}
@@ -101,6 +104,7 @@ export function McpConnectDialog(props: McpConnectDialogProps) {
             subject={props.subject}
             flow={local}
             onTest={props.onTest}
+            onError={props.onError}
             onConnected={props.onConnected}
             onCancel={props.onCancel}
             onOpenUrl={props.onOpenUrl}

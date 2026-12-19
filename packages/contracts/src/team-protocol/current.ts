@@ -27,7 +27,7 @@ import { AGENT_HIDDEN_CAPABILITY } from "./agent-hidden-v1";
 import { AGENT_HOST_SETTINGS_CAPABILITY } from "./agent-host-settings-v1";
 import { AGENT_IMPORT_CAPABILITY } from "./agent-import-v1";
 import { AGENT_IMPORT_V2_CAPABILITY } from "./agent-import-v2";
-import { AGENT_INSTALL_CAPABILITY } from "./agent-install-v1";
+import { AGENT_INSTALL_CAPABILITY, MARKETPLACE_INSTALL_PIN_CAPABILITY } from "./agent-install-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "./agent-instructions-v1";
 import { AGENT_MEET_MODEL_CAPABILITY } from "./agent-meet-model-v1";
 import { AGENT_MEMORIES_CAPABILITY } from "./agent-memories-v1";
@@ -142,7 +142,7 @@ import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "./custom-provider-har
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "./custom-provider-harness-v1";
 import { CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY } from "./custom-provider-model-settings-v1";
 import { CUSTOM_WIDGETS_CAPABILITY } from "./custom-widgets-v1";
-import { DASHBOARD_PAGES_CAPABILITY } from "./dashboard-pages-v1";
+import { DASHBOARD_PAGE_IMPORT_CAPABILITY, DASHBOARD_PAGES_CAPABILITY } from "./dashboard-pages-v1";
 import { DASHBOARD_CAPABILITY, DASHBOARD_NUMBER_FORMS_CAPABILITY } from "./dashboard-v1";
 import { DISCORD_ACCESS_CAPABILITY } from "./discord-access-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "./email-drafts-v1";
@@ -530,6 +530,7 @@ export {
   CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY,
   CUSTOM_WIDGETS_CAPABILITY,
   DASHBOARD_CAPABILITY,
+  DASHBOARD_PAGE_IMPORT_CAPABILITY,
   DASHBOARD_PAGES_CAPABILITY,
   DISCORD_ACCESS_CAPABILITY,
   EVENTS_CAPABILITY,
@@ -560,6 +561,7 @@ export {
   LOCAL_SERVERS_CAPABILITY,
   MAC_APPS_LIMIT_CAPABILITY,
   MACHINE_RESOURCES_CAPABILITY,
+  MARKETPLACE_INSTALL_PIN_CAPABILITY,
   MCP_ACCESS_CAPABILITY,
   MCP_MANY_SERVERS_CAPABILITY,
   MCP_SERVERS_CAPABILITY,
@@ -1169,6 +1171,8 @@ const TEAM_CAPABILITY_REGISTRY = [
   [ASSISTANCE_CAPABILITY, V10],
   [WHATSAPP_FAILURE_NOTICES_CAPABILITY, V10],
   [MESSAGING_STATUS_CAPABILITY, V10],
+  [DASHBOARD_PAGE_IMPORT_CAPABILITY, V10],
+  [MARKETPLACE_INSTALL_PIN_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

@@ -2,10 +2,6 @@ import { X_AGENT_LISTING_ID } from "@openbot/contracts/browser-extension-x";
 import type { MarketplaceAgentDetail } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
 import {
-  Alert,
-  AlertContent,
-  AlertDescription,
-  AlertIcon,
   Button,
   Check,
   ExternalLink,
@@ -17,7 +13,6 @@ import {
   ItemMedia,
   ItemTitle,
   MessageCircle,
-  OctagonX,
   Puzzle,
   SettingsSection,
   Spinner,
@@ -71,13 +66,17 @@ export function MarketplaceXAppPage(props: {
   const [open, setOpen] = createSignal(untrack(() => props.setup && props.app.agent === null));
   const [step, setStep] = createSignal<SetupStep>(0);
   const [listing, setListing] = createSignal<MarketplaceAgentDetail | undefined>();
+  const [loadFailed, setLoadFailed] = createSignal(false);
   const busy = () => model().agentBusy(X_AGENT_LISTING_ID);
-  const loadListing = () =>
-    model()
+  const loadListing = () => {
+    setLoadFailed(false);
+    return model()
       .loadAgent(X_AGENT_LISTING_ID)
       .then((detail) => {
         if (detail) setListing(detail);
+        else setLoadFailed(true);
       });
+  };
   onSettled(() => {
     if (props.app.agent) void loadListing();
   });
@@ -86,7 +85,6 @@ export function MarketplaceXAppPage(props: {
     return detail !== undefined && props.app.agent !== null && model().agentState(detail) === "update";
   };
   const begin = () => {
-    model().clearError();
     setStep(0);
     setOpen(true);
   };
@@ -260,18 +258,6 @@ export function MarketplaceXAppPage(props: {
           </Switch>
         }
       >
-        <Show when={model().error()}>
-          {(message) => (
-            <Alert tone="danger" role="alert">
-              <AlertIcon>
-                <OctagonX />
-              </AlertIcon>
-              <AlertContent>
-                <AlertDescription>{message()}</AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
-        </Show>
         <Switch>
           <Match when={step() === 0}>
             <ol class="channel-checklist">
@@ -289,7 +275,7 @@ export function MarketplaceXAppPage(props: {
             <Show
               when={listing()}
               fallback={
-                <Show when={!model().error()}>
+                <Show when={!loadFailed()}>
                   <div class="channel-waiting">
                     <Spinner size="sm" />
                   </div>

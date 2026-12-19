@@ -58,6 +58,7 @@ export function T3CodeWhereDialog(
     finding: boolean;
     hostName?: string | undefined;
     onContinue: (mcpUrl: string) => void;
+    onError?: ((message: string) => void) | undefined;
     onCancel: () => void;
   },
 ) {
@@ -84,9 +85,11 @@ export function T3CodeWhereDialog(
     }
     const read = t3CodeAddress(state.address);
     if ("url" in read) return props.onContinue(read.url);
+    const message =
+      read.problem === "notSecure" ? t("marketplace.t3Code.where.notSecure") : t("marketplace.t3Code.where.invalid");
+    if (props.onError) return props.onError(message);
     setState((draft) => {
-      draft.problem =
-        read.problem === "notSecure" ? t("marketplace.t3Code.where.notSecure") : t("marketplace.t3Code.where.invalid");
+      draft.problem = message;
     });
   };
   return (

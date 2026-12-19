@@ -161,6 +161,7 @@ import { Route as V1FeedbackWithdrawRouteImport } from './routes/v1/feedback/wit
 import { Route as V1GithubInstallationTokensRouteImport } from './routes/v1/github/installation-tokens'
 import { Route as V1GithubPublicRepositoriesRouteImport } from './routes/v1/github/public-repositories'
 import { Route as V1GoogleAppsCreditsRouteImport } from './routes/v1/google-apps/credits'
+import { Route as V1MarketplaceCommunityRouteImport } from './routes/v1/marketplace/community'
 import { Route as V1MeActivityRouteImport } from './routes/v1/me/activity'
 import { Route as V1MeAnalyticsRouteImport } from './routes/v1/me/analytics'
 import { Route as V1MeAvatarRouteImport } from './routes/v1/me/avatar'
@@ -220,6 +221,7 @@ import { Route as V1ExtensionSignInRequestsIndexRouteImport } from './routes/v1/
 import { Route as V1MarketplaceAgentsIndexRouteImport } from './routes/v1/marketplace/agents/index'
 import { Route as V1MarketplaceAgentsAgentIdRouteImport } from './routes/v1/marketplace/agents/$agentId'
 import { Route as V1MarketplaceAgentsMineRouteImport } from './routes/v1/marketplace/agents/mine'
+import { Route as V1MarketplaceCommunityMineRouteImport } from './routes/v1/marketplace/community/mine'
 import { Route as V1MeBillingIndexRouteImport } from './routes/v1/me/billing/index'
 import { Route as V1MeBillingDetailsRouteImport } from './routes/v1/me/billing/details'
 import { Route as V1MeBillingPortalRouteImport } from './routes/v1/me/billing/portal'
@@ -1106,6 +1108,11 @@ const V1GoogleAppsCreditsRoute = V1GoogleAppsCreditsRouteImport.update({
   path: '/v1/google-apps/credits',
   getParentRoute: () => rootRouteImport,
 } as any)
+const V1MarketplaceCommunityRoute = V1MarketplaceCommunityRouteImport.update({
+  id: '/v1/marketplace/community',
+  path: '/v1/marketplace/community',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const V1MeActivityRoute = V1MeActivityRouteImport.update({
   id: '/activity',
   path: '/activity',
@@ -1406,6 +1413,12 @@ const V1MarketplaceAgentsMineRoute = V1MarketplaceAgentsMineRouteImport.update({
   path: '/v1/marketplace/agents/mine',
   getParentRoute: () => rootRouteImport,
 } as any)
+const V1MarketplaceCommunityMineRoute =
+  V1MarketplaceCommunityMineRouteImport.update({
+    id: '/mine',
+    path: '/mine',
+    getParentRoute: () => V1MarketplaceCommunityRoute,
+  } as any)
 const V1MeBillingIndexRoute = V1MeBillingIndexRouteImport.update({
   id: '/billing/',
   path: '/billing/',
@@ -2240,6 +2253,7 @@ export interface FileRoutesByFullPath {
   '/v1/github/installation-tokens': typeof V1GithubInstallationTokensRoute
   '/v1/github/public-repositories': typeof V1GithubPublicRepositoriesRoute
   '/v1/google-apps/credits': typeof V1GoogleAppsCreditsRoute
+  '/v1/marketplace/community': typeof V1MarketplaceCommunityRouteWithChildren
   '/v1/me/activity': typeof V1MeActivityRoute
   '/v1/me/analytics': typeof V1MeAnalyticsRoute
   '/v1/me/avatar': typeof V1MeAvatarRoute
@@ -2298,6 +2312,7 @@ export interface FileRoutesByFullPath {
   '/v1/email/ses/webhook': typeof V1EmailSesWebhookRoute
   '/v1/marketplace/agents/$agentId': typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   '/v1/marketplace/agents/mine': typeof V1MarketplaceAgentsMineRoute
+  '/v1/marketplace/community/mine': typeof V1MarketplaceCommunityMineRoute
   '/v1/me/billing/details': typeof V1MeBillingDetailsRoute
   '/v1/me/billing/portal': typeof V1MeBillingPortalRoute
   '/v1/me/billing/storage': typeof V1MeBillingStorageRoute
@@ -2570,6 +2585,7 @@ export interface FileRoutesByTo {
   '/v1/github/installation-tokens': typeof V1GithubInstallationTokensRoute
   '/v1/github/public-repositories': typeof V1GithubPublicRepositoriesRoute
   '/v1/google-apps/credits': typeof V1GoogleAppsCreditsRoute
+  '/v1/marketplace/community': typeof V1MarketplaceCommunityRouteWithChildren
   '/v1/me/activity': typeof V1MeActivityRoute
   '/v1/me/analytics': typeof V1MeAnalyticsRoute
   '/v1/me/avatar': typeof V1MeAvatarRoute
@@ -2628,6 +2644,7 @@ export interface FileRoutesByTo {
   '/v1/email/ses/webhook': typeof V1EmailSesWebhookRoute
   '/v1/marketplace/agents/$agentId': typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   '/v1/marketplace/agents/mine': typeof V1MarketplaceAgentsMineRoute
+  '/v1/marketplace/community/mine': typeof V1MarketplaceCommunityMineRoute
   '/v1/me/billing/details': typeof V1MeBillingDetailsRoute
   '/v1/me/billing/portal': typeof V1MeBillingPortalRoute
   '/v1/me/billing/storage': typeof V1MeBillingStorageRoute
@@ -2905,6 +2922,7 @@ export interface FileRoutesById {
   '/v1/github/installation-tokens': typeof V1GithubInstallationTokensRoute
   '/v1/github/public-repositories': typeof V1GithubPublicRepositoriesRoute
   '/v1/google-apps/credits': typeof V1GoogleAppsCreditsRoute
+  '/v1/marketplace/community': typeof V1MarketplaceCommunityRouteWithChildren
   '/v1/me/activity': typeof V1MeActivityRoute
   '/v1/me/analytics': typeof V1MeAnalyticsRoute
   '/v1/me/avatar': typeof V1MeAvatarRoute
@@ -2963,6 +2981,7 @@ export interface FileRoutesById {
   '/v1/email/ses/webhook': typeof V1EmailSesWebhookRoute
   '/v1/marketplace/agents/$agentId': typeof V1MarketplaceAgentsAgentIdRouteWithChildren
   '/v1/marketplace/agents/mine': typeof V1MarketplaceAgentsMineRoute
+  '/v1/marketplace/community/mine': typeof V1MarketplaceCommunityMineRoute
   '/v1/me/billing/details': typeof V1MeBillingDetailsRoute
   '/v1/me/billing/portal': typeof V1MeBillingPortalRoute
   '/v1/me/billing/storage': typeof V1MeBillingStorageRoute
@@ -3237,6 +3256,7 @@ export interface FileRouteTypes {
     | '/v1/github/installation-tokens'
     | '/v1/github/public-repositories'
     | '/v1/google-apps/credits'
+    | '/v1/marketplace/community'
     | '/v1/me/activity'
     | '/v1/me/analytics'
     | '/v1/me/avatar'
@@ -3295,6 +3315,7 @@ export interface FileRouteTypes {
     | '/v1/email/ses/webhook'
     | '/v1/marketplace/agents/$agentId'
     | '/v1/marketplace/agents/mine'
+    | '/v1/marketplace/community/mine'
     | '/v1/me/billing/details'
     | '/v1/me/billing/portal'
     | '/v1/me/billing/storage'
@@ -3567,6 +3588,7 @@ export interface FileRouteTypes {
     | '/v1/github/installation-tokens'
     | '/v1/github/public-repositories'
     | '/v1/google-apps/credits'
+    | '/v1/marketplace/community'
     | '/v1/me/activity'
     | '/v1/me/analytics'
     | '/v1/me/avatar'
@@ -3625,6 +3647,7 @@ export interface FileRouteTypes {
     | '/v1/email/ses/webhook'
     | '/v1/marketplace/agents/$agentId'
     | '/v1/marketplace/agents/mine'
+    | '/v1/marketplace/community/mine'
     | '/v1/me/billing/details'
     | '/v1/me/billing/portal'
     | '/v1/me/billing/storage'
@@ -3901,6 +3924,7 @@ export interface FileRouteTypes {
     | '/v1/github/installation-tokens'
     | '/v1/github/public-repositories'
     | '/v1/google-apps/credits'
+    | '/v1/marketplace/community'
     | '/v1/me/activity'
     | '/v1/me/analytics'
     | '/v1/me/avatar'
@@ -3959,6 +3983,7 @@ export interface FileRouteTypes {
     | '/v1/email/ses/webhook'
     | '/v1/marketplace/agents/$agentId'
     | '/v1/marketplace/agents/mine'
+    | '/v1/marketplace/community/mine'
     | '/v1/me/billing/details'
     | '/v1/me/billing/portal'
     | '/v1/me/billing/storage'
@@ -4169,6 +4194,7 @@ export interface RootRouteChildren {
   V1GithubInstallationTokensRoute: typeof V1GithubInstallationTokensRoute
   V1GithubPublicRepositoriesRoute: typeof V1GithubPublicRepositoriesRoute
   V1GoogleAppsCreditsRoute: typeof V1GoogleAppsCreditsRoute
+  V1MarketplaceCommunityRoute: typeof V1MarketplaceCommunityRouteWithChildren
   V1MediaBalanceRoute: typeof V1MediaBalanceRoute
   V1MediaModelsRoute: typeof V1MediaModelsRoute
   V1MobileAuthDevicesRoute: typeof V1MobileAuthDevicesRouteWithChildren
@@ -5377,6 +5403,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof V1GoogleAppsCreditsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/v1/marketplace/community': {
+      id: '/v1/marketplace/community'
+      path: '/v1/marketplace/community'
+      fullPath: '/v1/marketplace/community'
+      preLoaderRoute: typeof V1MarketplaceCommunityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/v1/me/activity': {
       id: '/v1/me/activity'
       path: '/activity'
@@ -5789,6 +5822,13 @@ declare module '@tanstack/solid-router' {
       fullPath: '/v1/marketplace/agents/mine'
       preLoaderRoute: typeof V1MarketplaceAgentsMineRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/v1/marketplace/community/mine': {
+      id: '/v1/marketplace/community/mine'
+      path: '/mine'
+      fullPath: '/v1/marketplace/community/mine'
+      preLoaderRoute: typeof V1MarketplaceCommunityMineRouteImport
+      parentRoute: typeof V1MarketplaceCommunityRoute
     }
     '/v1/me/billing/': {
       id: '/v1/me/billing/'
@@ -6897,6 +6937,20 @@ const V1AgentTemplatesTemplateIdRouteWithChildren =
     V1AgentTemplatesTemplateIdRouteChildren,
   )
 
+interface V1MarketplaceCommunityRouteChildren {
+  V1MarketplaceCommunityMineRoute: typeof V1MarketplaceCommunityMineRoute
+}
+
+const V1MarketplaceCommunityRouteChildren: V1MarketplaceCommunityRouteChildren =
+  {
+    V1MarketplaceCommunityMineRoute: V1MarketplaceCommunityMineRoute,
+  }
+
+const V1MarketplaceCommunityRouteWithChildren =
+  V1MarketplaceCommunityRoute._addFileChildren(
+    V1MarketplaceCommunityRouteChildren,
+  )
+
 interface V1MobileAuthDevicesRouteChildren {
   V1MobileAuthDevicesSessionIdRoute: typeof V1MobileAuthDevicesSessionIdRoute
 }
@@ -7083,6 +7137,7 @@ const rootRouteChildren: RootRouteChildren = {
   V1GithubInstallationTokensRoute: V1GithubInstallationTokensRoute,
   V1GithubPublicRepositoriesRoute: V1GithubPublicRepositoriesRoute,
   V1GoogleAppsCreditsRoute: V1GoogleAppsCreditsRoute,
+  V1MarketplaceCommunityRoute: V1MarketplaceCommunityRouteWithChildren,
   V1MediaBalanceRoute: V1MediaBalanceRoute,
   V1MediaModelsRoute: V1MediaModelsRoute,
   V1MobileAuthDevicesRoute: V1MobileAuthDevicesRouteWithChildren,
@@ -7248,3 +7303,12 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/solid-start'
+declare module '@tanstack/solid-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}

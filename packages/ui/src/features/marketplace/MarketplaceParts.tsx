@@ -41,15 +41,12 @@ export function DetailState(props: {
         </Text>
       </Match>
       <Match when={props.status === "failed"}>
-        <div class="marketplace-empty" role="alert">
-          <Text as="p" variant="body-sm" tone="muted">
-            {t("marketplace.loadFailed")}
-          </Text>
+        <section class="marketplace-empty" aria-label={t("marketplace.loadFailed")}>
           <ErrorReference reference={props.reference} />
           <Button type="button" variant="outline" size="sm" onClick={props.onRetry}>
             {t("common.retry")}
           </Button>
-        </div>
+        </section>
       </Match>
       <Match when={props.status === "loaded"}>{props.children}</Match>
     </Switch>
@@ -217,14 +214,11 @@ export function ListingPanel(props: {
 }) {
   const { t } = useText();
   const failure = () => (
-    <div class="marketplace-empty" role="alert">
-      <Text as="p" variant="body-sm" tone="muted">
-        {props.listing.error()}
-      </Text>
+    <section class="marketplace-empty" aria-label={props.listing.error() ?? undefined}>
       <Button type="button" variant="outline" size="sm" onClick={props.listing.retry}>
         {t("common.retry")}
       </Button>
-    </div>
+    </section>
   );
   return (
     <Show

@@ -140,4 +140,31 @@ export const messages = {
   "mobile.marketplace.try.skillNotAdded": "Denemek için beceriyi bir ajana ekleyin.",
   "mobile.marketplace.try.skillNotReady": "Denemek için bu beceriyi bir ajanda açın veya güncelleyin.",
   "mobile.marketplace.try.appNotConnected": "Denemek için uygulamayı bağlayın.",
+  "mobile.marketplace.community.mine": "Başvurularım",
+  "mobile.marketplace.community.new": "Yeni başvuru",
+  "mobile.marketplace.community.edit": "Başvuruyu güncelle",
+  "mobile.marketplace.community.submit": "İncelemeye gönder",
+  "mobile.marketplace.community.sending": "İncelemeye gönderiliyor",
+  "mobile.marketplace.community.failed": "İncelemeye gönderilemedi. Tekrar deneyin.",
+  "mobile.marketplace.community.empty": "Henüz başvuru yok. Başvuru oluşturmak için + simgesine dokunun.",
+  "mobile.marketplace.community.public":
+    "Adınız ve başvurunuz herkese açık olacak. Parola, anahtar veya özel veri eklemeyin.",
+  "mobile.marketplace.community.type": "Tür",
+  "mobile.marketplace.community.name": "Ad",
+  "mobile.marketplace.community.tagline": "Kısa açıklama",
+  "mobile.marketplace.community.url": "Herkese açık MCP adresi",
+  "mobile.marketplace.community.instructions": "Talimatlar",
+  "mobile.marketplace.community.notes": "Sürüm notları",
+  "mobile.marketplace.community.versions": "Sürüm geçmişi",
+  "mobile.marketplace.community.invalidVersion":
+    "1.0.0 gibi bir sürüm kullanın. Güncelleme için yayımlanandan daha yüksek bir sürüm gerekir.",
+  "mobile.marketplace.community.invalidUrl":
+    "Kimlik bilgisi veya sorgu parametresi içermeyen, herkese açık bir HTTPS adresi girin.",
+  "mobile.marketplace.community.invalid": "Göndermeden önce adı, açıklamayı ve içeriği kontrol edin.",
+  "mobile.marketplace.community.inReview": "İncelemede",
+  "mobile.marketplace.community.changesRequested": "Değişiklik istendi",
+  "mobile.marketplace.community.listed": "Yayımlandı",
+  "mobile.marketplace.community.verified": "Doğrulanmış",
+  "mobile.marketplace.community.connect":
+    "Ajanlar bu adrese veri gönderebilir. Yalnızca adrese güveniyorsanız bağlanın.\n\n{url}",
 } as const satisfies PartialTranslation<typeof source>;

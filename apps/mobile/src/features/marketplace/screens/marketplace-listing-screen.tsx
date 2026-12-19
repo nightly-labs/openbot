@@ -1,6 +1,7 @@
 import { serializeChatTagReference } from "@openbot/contracts/chat-tag-references";
+import { communityAppConfig, connectedCommunityApp } from "@openbot/contracts/community-mcp";
 import { canAdministerServer, type MarketplaceAgentDetail, type MarketplaceSkillDetail } from "@openbot/contracts/ipc";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
@@ -11,6 +12,7 @@ import { Linking, View } from "react-native";
 import { mobileAnalytics } from "@/features/analytics/mobile-analytics";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { ChatMarkdown } from "@/features/chat/components/chat-markdown";
+import { useServerMcp } from "@/features/servers/model/use-server-mcp";
 import { SettingsNote, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import {
   useMobileWorkspaceActions,
@@ -21,9 +23,15 @@ import { showsOnline } from "@/features/workspace/model/server-status";
 import { SaveError } from "@/shared/components/save-error";
 import { SheetCloseAction } from "@/shared/components/sheet-close-action";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
-import { LoadFailedView, type UnavailableCause, UnavailableView } from "@/shared/components/states/state-views";
+import {
+  LoadFailedView,
+  RetryLine,
+  type UnavailableCause,
+  UnavailableView,
+} from "@/shared/components/states/state-views";
 import { haptics } from "@/shared/lib/haptics";
 import { useSaveFailure } from "@/shared/lib/save-failure";
+import { showConfirmSheet } from "@/shared/lib/state-feedback";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { ArrowRight, CalendarClock } from "@/shared/ui/icons";
@@ -46,18 +54,20 @@ import {
 } from "../model/marketplace-listings";
 import type { MobilePlugin } from "../model/plugin-catalog.generated";
 import { pluginConnectMethod, pluginServerId } from "../model/plugin-connect";
-import { useMarketplaceInstalled } from "../model/use-marketplace";
+import { useCommunityApps, useMarketplaceInstalled } from "../model/use-marketplace";
 import { useMobilePlugins } from "../model/use-mobile-plugins";
 import { usePluginConnect } from "../model/use-plugin-connect";
 import { useTryInChat } from "../model/use-try-in-chat";
 
 export function MarketplaceListingScreen() {
   const { t, errorMessage } = useText();
-  const { serverId, kind, id, name } = useLocalSearchParams<{
+  const { serverId, kind, id, name, version, verified } = useLocalSearchParams<{
     serverId: string;
     kind: string;
     id: string;
     name?: string;
+    version?: string;
+    verified?: string;
   }>();
   const { session } = useMobileSession();
   const apiUrl = session?.apiUrl ?? null;
@@ -74,6 +84,21 @@ export function MarketplaceListingScreen() {
     queryFn: ({ signal }) => loadMarketplaceSkill(apiUrl ?? "", id, signal),
   });
   const plugins = useMobilePlugins(serverId);
+  const queryClient = useQueryClient();
+  const selected = kind === "agent" ? agent.data : kind === "skill" ? skill.data : undefined;
+  const changed =
+    selected !== undefined &&
+    (selected.id !== id ||
+      (version !== undefined && String(selected.version) !== version) ||
+      (verified !== undefined && String(selected.verified === true) !== verified));
+  useEffect(() => {
+    if (changed)
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.marketplace(apiUrl, kind === "agent" ? "agents" : "skills"),
+      });
+  }, [apiUrl, changed, kind, queryClient]);
+  const isCommunityApp = kind === "app" && id?.startsWith("community:");
+  const community = useCommunityApps(apiUrl, isCommunityApp);
   const app = apiUrl && kind === "app" ? appListings(apiUrl, plugins).find((item) => item.id === id) : undefined;
   const [busy, setBusy] = useState(false);
   usePreventRemove(busy, () => undefined);
@@ -81,9 +106,9 @@ export function MarketplaceListingScreen() {
     if (router.canGoBack()) router.back();
   };
 
-  const query = kind === "agent" ? agent : kind === "skill" ? skill : null;
+  const query = kind === "agent" ? agent : kind === "skill" ? skill : isCommunityApp ? community.query : null;
   let body: ReactNode;
-  if (kind === "app")
+  if (kind === "app" && !isCommunityApp)
     body =
       app?.kind === "app" && app.source === "plugin" ? (
         <AppPage serverId={serverId} listing={app} plugin={app.plugin} onBusy={setBusy} />
@@ -103,6 +128,19 @@ export function MarketplaceListingScreen() {
         retrying={query.isFetching}
         onRetry={() => void query.refetch()}
       />
+    );
+  } else if (changed) {
+    body = (
+      <SettingsNote>
+        {t(kind === "agent" ? "error.marketplace.changedSinceOpened" : "error.skill.metadataMismatch")}
+      </SettingsNote>
+    );
+  } else if (isCommunityApp) {
+    const listing = community.apps.find((item) => item.id === id);
+    body = listing ? (
+      <CommunityAppPage serverId={serverId} listing={listing} onBusy={setBusy} />
+    ) : (
+      <SettingsNote>{t("mobile.marketplace.listing.notFound")}</SettingsNote>
     );
   } else if (agent.data)
     body = (
@@ -178,7 +216,7 @@ function AgentPage({
     canUpdate &&
     added?.marketplaceSource !== undefined &&
     added.marketplaceSource.version < detail.version;
-  const block = useInstallBlock(serverId, canAdd);
+  const block = useInstallBlock(serverId, added ? canUpdate : canAdd);
   const facts = useCatalogFacts(listing, detail.version, detail.updatedAt, detail.installs);
   const [muted] = useThemeColor(["muted"]);
   const [pending, setPending] = useState(false);
@@ -186,7 +224,7 @@ function AgentPage({
   const lock = useRef(false);
 
   async function install() {
-    if (lock.current) return;
+    if (lock.current || block !== null || (added && !updatable)) return;
     lock.current = true;
     setPending(true);
     onBusy(true);
@@ -199,6 +237,8 @@ function AgentPage({
           installMarketplaceAgent(
             {
               listingId: detail.id,
+              expectedVersionId: detail.versionId,
+              expectedVerified: detail.verified === true,
               ...(added ? { agentId: added.id } : {}),
               timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
               receiptId: Crypto.randomUUID(),
@@ -320,7 +360,10 @@ function SkillPage({
   const everyAgentHasIt = installed.agents.length > 0 && holders.length === installed.agents.length;
   const facts = useCatalogFacts(listing, detail.version, detail.updatedAt, detail.installs);
   const chooseAgents = () =>
-    router.push({ pathname: "/marketplace-listing/agents", params: { serverId, skillId: detail.id } });
+    router.push({
+      pathname: "/marketplace-listing/agents",
+      params: { serverId, skillId: detail.id, versionId: detail.versionId, verified: String(detail.verified === true) },
+    });
   const tryInChat = useTryInChat(serverId);
   const usable = installed.usableSkillAgentIds(detail.id, detail.version);
   const example = detail.examplePrompt?.trim() || t("mobile.marketplace.skill.examplePrompt");
@@ -374,6 +417,99 @@ function SkillPage({
           />
         </View>
       </ListingBlock>
+    </>
+  );
+}
+
+function CommunityAppPage({
+  serverId,
+  listing,
+  onBusy,
+}: {
+  serverId: string;
+  listing: Extract<MarketplaceListing, { source: "community" }>;
+  onBusy: (busy: boolean) => void;
+}) {
+  const { t, errorMessage } = useText();
+  const { saveMcpServer } = useMobileWorkspaceActions();
+  const mcp = useServerMcp(serverId);
+  const block = useInstallBlock(serverId, mcp.canManage);
+  const app = listing.app;
+  const servers = mcp.list.data;
+  const connected = connectedCommunityApp(app, servers ?? []);
+  const busy = mcp.action.isPending;
+  useEffect(() => onBusy(busy), [onBusy, busy]);
+  function add() {
+    if (!servers || connected || block || busy) return;
+    showConfirmSheet(
+      t("mobile.marketplace.app.connectTitle", { name: app.name }),
+      t("mobile.marketplace.community.connect", { url: app.payload.url }),
+      [
+        { text: t("common.cancel"), style: "cancel" },
+        {
+          text: t("mobile.marketplace.app.connect"),
+          onPress: () =>
+            void mcp.perform(async () => {
+              const next = await saveMcpServer(communityAppConfig(app, servers), serverId);
+              await mcp.setList(next);
+            }),
+        },
+      ],
+    );
+  }
+  return (
+    <>
+      <ListingHeaderAction
+        kind="add"
+        hidden={!!connected || !!block || !servers}
+        pending={busy}
+        label={t(busy ? "mobile.marketplace.app.connecting" : "mobile.marketplace.app.add")}
+        onPress={add}
+      />
+      <ListingHeader listing={listing} />
+      <ListingFacts
+        facts={[
+          { label: t("mobile.marketplace.facts.version"), value: app.version },
+          { label: t("mobile.marketplace.facts.creator"), value: app.creator },
+        ]}
+      />
+      <Typography.Paragraph>{app.tagline}</Typography.Paragraph>
+      <ListingBlock title={t("mobile.marketplace.community.url")}>
+        <Typography.Paragraph selectable>{app.payload.url}</Typography.Paragraph>
+      </ListingBlock>
+      {app.notes ? (
+        <ListingBlock title={t("mobile.marketplace.community.notes")}>
+          <Typography.Paragraph>{app.notes}</Typography.Paragraph>
+        </ListingBlock>
+      ) : null}
+      {block ? (
+        <InstallBlock cause={block} />
+      ) : connected ? (
+        <SettingsSection footer={t("mobile.marketplace.app.connectedHint")}>
+          <SettingsRow
+            onPress={() =>
+              router.push({
+                pathname: "/server-settings/mcp-server",
+                params: { serverId, mcpServerId: connected.id },
+              })
+            }
+          >
+            <Typography.Paragraph>{t("mobile.marketplace.app.connected")}</Typography.Paragraph>
+          </SettingsRow>
+        </SettingsSection>
+      ) : mcp.list.isError ? (
+        <RetryLine
+          message={t("mobile.marketplace.listing.loadFailed")}
+          retrying={mcp.list.isFetching}
+          onRetry={() => void mcp.list.refetch()}
+        />
+      ) : null}
+      {mcp.action.isError ? (
+        <SaveError
+          error={errorMessage(mcp.action.error, t("mobile.marketplace.app.connectFailed"))}
+          cause={mcp.action.error}
+        />
+      ) : null}
     </>
   );
 }

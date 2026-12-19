@@ -46,6 +46,13 @@ export class GitHubInstallationTokensError extends Schema.TaggedError<GitHubInst
 }
 
 const GITHUB_API = "https://api.github.com";
+export const COMMUNITY_REPOSITORY = "openbot-hub/openbot-marketplace";
+const COMMUNITY_REPOSITORY_ID = 1503068030;
+
+function isCommunityRepository(repository: { id: number; full_name: string }): boolean {
+  return repository.id === COMMUNITY_REPOSITORY_ID || repository.full_name.toLowerCase() === COMMUNITY_REPOSITORY;
+}
+
 const REQUEST_TIMEOUT_MS = 10_000;
 const PAGE_SIZE = 100;
 const MAX_INSTALLATIONS = 20;
@@ -94,6 +101,11 @@ const installationRepositoriesSchema = Schema.Struct({
 });
 const accessTokenSchema = Schema.Struct({ token: Schema.NonEmptyString, expires_at: Schema.String });
 const repositoryInstallationSchema = Schema.Struct({ id: Schema.Number });
+const communityRepositorySchema = Schema.Struct({
+  id: Schema.Literal(COMMUNITY_REPOSITORY_ID),
+  full_name: Schema.Literal(COMMUNITY_REPOSITORY),
+  private: Schema.Literal(true),
+});
 const issueSchema = Schema.Struct({ number: Schema.Number, html_url: Schema.String });
 const issueStateSchema = Schema.Struct({
   number: Schema.Number,
@@ -393,6 +405,26 @@ export class GitHubInstallationTokens {
     return listed.flat();
   }).bind(this);
 
+  readonly communityRepository = Effect.fn("GitHubInstallationTokens.communityRepository")(function* (
+    this: GitHubInstallationTokens,
+    access: "read" | "write",
+  ) {
+    const token = yield* this.#repositoryToken(COMMUNITY_REPOSITORY, {
+      contents: access,
+      pull_requests: access,
+      ...(access === "read" ? { actions: "read" } : {}),
+    });
+    const root = `/repos/${COMMUNITY_REPOSITORY}`;
+    const get = <A>(path: string, schema: Schema.Decoder<A>) =>
+      this.#request(root + path, token, { method: "GET", redirect: "error" }, schema);
+    yield* get("", communityRepositorySchema);
+    return {
+      get,
+      post: <A>(path: string, body: unknown, schema: Schema.Decoder<A>) =>
+        this.#request(root + path, token, { ...postInit(body), redirect: "error" }, schema),
+    };
+  }).bind(this);
+
   readonly openIssue = Effect.fn("GitHubInstallationTokens.openIssue")(function* (
     this: GitHubInstallationTokens,
     repository: string,
@@ -654,7 +686,8 @@ export class GitHubInstallationTokens {
           installationRepositoriesSchema,
         ).pipe(Effect.tapError(() => Effect.sync(() => this.#listingTokens.delete(installationId))));
         for (const repository of answer.repositories)
-          if (!repository.private) repositories.push({ id: repository.id, full_name: repository.full_name });
+          if (!repository.private && !isCommunityRepository(repository))
+            repositories.push({ id: repository.id, full_name: repository.full_name });
         if (answer.repositories.length < PAGE_SIZE || page * PAGE_SIZE >= answer.total_count) break;
       }
       return repositories;
@@ -685,7 +718,8 @@ export class GitHubInstallationTokens {
         user,
         repositoriesSchema,
       );
-      for (const repository of answer.repositories) if (!visit(repository)) return;
+      for (const repository of answer.repositories)
+        if (!isCommunityRepository(repository) && !visit(repository)) return;
       if (answer.repositories.length < PAGE_SIZE || page * PAGE_SIZE >= answer.total_count) return;
     }
   });

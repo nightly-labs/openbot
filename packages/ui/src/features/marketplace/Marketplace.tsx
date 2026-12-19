@@ -1,4 +1,3 @@
-import { ErrorReference, IconButton, X } from "@openbot/ui";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import type { SettingsPageBack } from "@openbot/ui/features/settings/SettingsDialogShell";
 import { PageHeader, type PageHeaderParent } from "@openbot/ui/features/window/PageHeader";
@@ -9,9 +8,12 @@ import { MarketplaceAgentPage } from "./MarketplaceAgentPage";
 import { AgentGroupPage } from "./MarketplaceAgents";
 import { MarketplaceAppPage, MarketplaceServerPage } from "./MarketplaceAppPage";
 import { AppGroupPage, createBrowseLists, MarketplaceBrowse } from "./MarketplaceBrowse";
+import { CommunityListingPage } from "./MarketplaceCommunity";
 import { MarketplaceNav } from "./MarketplaceNav";
 import { MarketplaceLocalSkillPage, MarketplaceSkillPage } from "./MarketplaceSkillPage";
 import { SkillGroupPage } from "./MarketplaceSkills";
+import { SubmissionPage } from "./MarketplaceSubmissions";
+import { MarketplaceSubmitDialog } from "./MarketplaceSubmitDialog";
 import { CATEGORY_LABELS, createMarketplaceListing } from "./marketplace-listing";
 import type { MarketplaceModel } from "./marketplace-model";
 import { createMovingNavigation } from "./marketplace-motion";
@@ -20,6 +22,7 @@ import {
   type MarketplaceNavigation,
   type MarketplaceScope,
   type MarketplaceView,
+  publishedRevisions,
   sourceVerified,
 } from "./marketplace-view";
 
@@ -37,6 +40,13 @@ function viewTitle(scope: MarketplaceScope, view: MarketplaceView, fallback: str
   switch (view.kind) {
     case "browse":
       return fallback;
+    case "community":
+      return scope.model.community?.listings().find((item) => item.id === view.id)?.name ?? fallback;
+    case "submission":
+      return (
+        scope.model.community?.submissions().find((item) => item.listing.id === view.id)?.listing.name ??
+        t("marketplace.community.submissions")
+      );
     case "agent":
     case "skill":
       return view.listing.name;
@@ -90,6 +100,7 @@ function MarketplaceWindow(props: MarketplaceProps) {
     nav,
     agents: createMarketplaceListing({
       list: (query) => props.model.listAgents(query),
+      revision: () => publishedRevisions(props.model, "agent"),
       homeCache: props.model.agentHomeCache,
       query: () => nav.state.query,
       category: () => null,
@@ -97,6 +108,7 @@ function MarketplaceWindow(props: MarketplaceProps) {
     }),
     skills: createMarketplaceListing({
       list: (query) => props.model.listSkills(query),
+      revision: () => publishedRevisions(props.model, "skill"),
       homeCache: props.model.skillHomeCache,
       query: () => nav.state.query,
       category: () => null,
@@ -162,6 +174,13 @@ function MarketplaceWindow(props: MarketplaceProps) {
         <MarketplaceHeader scope={scope} />
       </div>
       <MarketplaceNav scope={scope} lists={lists} />
+      <Show when={props.model.community} keyed>
+        {(community) => (
+          <Show when={community.signedIn() && nav.state.submissionDialog} keyed>
+            {(dialog) => <MarketplaceSubmitDialog community={community} nav={nav} dialog={dialog} />}
+          </Show>
+        )}
+      </Show>
       <div
         class={["skills-marketplace-body", fades.classes()]}
         ref={(element) => {
@@ -187,6 +206,12 @@ function MarketplaceWindow(props: MarketplaceProps) {
               <Switch>
                 <Match when={view.kind === "browse"}>
                   <MarketplaceBrowse scope={scope} lists={lists} />
+                </Match>
+                <Match when={view.kind === "community" && view.id} keyed>
+                  {(id) => <CommunityListingPage scope={scope} id={id} />}
+                </Match>
+                <Match when={view.kind === "submission" && view.id} keyed>
+                  {(id) => <SubmissionPage scope={scope} id={id} />}
                 </Match>
                 <Match when={view.kind === "agent" && view} keyed>
                   {(agent) => <MarketplaceAgentPage scope={scope} listing={agent.listing} detail={agent.detail} />}
@@ -216,26 +241,7 @@ function MarketplaceWindow(props: MarketplaceProps) {
             )}
           </Show>
         </div>
-        <Show when={props.model.error()}>
-          {(message) => (
-            <div class="skills-marketplace-error">
-              <span>
-                {message()}
-                <ErrorReference reference={props.model.errorReference?.()} />
-              </span>
-              <IconButton label={t("common.close")} variant="ghost" size="icon-sm" onClick={props.model.clearError}>
-                <X />
-              </IconButton>
-            </div>
-          )}
-        </Show>
       </div>
-      <p class="marketplace-visually-hidden" role="status" data-live-announcer="">
-        {props.model.notice()}
-      </p>
-      <p class="marketplace-visually-hidden" role="alert" data-live-announcer="">
-        {props.model.error()}
-      </p>
     </>
   );
 }

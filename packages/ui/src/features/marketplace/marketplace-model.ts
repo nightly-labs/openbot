@@ -1,3 +1,5 @@
+import type { AppThemePalette } from "@openbot/contracts/app-appearance";
+import type { CommunityDraft, CommunityListing, CommunitySubmission } from "@openbot/contracts/community-marketplace";
 import type {
   ClientAgentSummary,
   GithubSkillSource,
@@ -29,7 +31,8 @@ export type MarketplaceAgent = Pick<
   "id" | "name" | "title" | "avatarSeed" | "avatarHue" | "avatarUrl"
 >;
 
-export type MarketplaceSkillRef = Pick<MarketplaceSkillSummary, "id" | "name">;
+export type MarketplaceSkillRef = Pick<MarketplaceSkillSummary, "id" | "name"> &
+  Partial<Pick<MarketplaceSkillDetail, "version" | "versionId" | "verified">>;
 
 export interface MarketplaceSkillChange {
   add: readonly string[];
@@ -163,7 +166,26 @@ export interface MarketplaceServerSlots {
   controls: (props: { id: string }) => JSX.Element;
 }
 
+export interface MarketplaceCommunity {
+  listings: () => readonly CommunityListing[];
+  submissions: () => readonly CommunitySubmission[];
+  catalogRevision: () => number;
+  loading: () => boolean;
+  failed: () => boolean;
+  submissionLoadFailed?: (() => boolean) | undefined;
+  hasMore?: (() => boolean) | undefined;
+  loadMore?: (() => Promise<void>) | undefined;
+  signedIn: () => boolean;
+  palettes?: (() => readonly AppThemePalette[]) | undefined;
+  refresh: () => Promise<void>;
+  invalid: (reason: "file" | "version" | "draft" | "theme") => void;
+  submit: (input: CommunityDraft) => Promise<CommunitySubmission | undefined>;
+  install: (listing: CommunityListing, agentId?: string) => Promise<void>;
+  state: (listing: CommunityListing, agentId?: string) => "available" | "busy" | "installed" | "update" | null;
+}
+
 export interface MarketplaceModel {
+  community?: MarketplaceCommunity | undefined;
   listAgents: CatalogList<MarketplaceAgentSummary>;
   agentHomeCache?: MarketplaceHomeCache<MarketplaceAgentSummary> | undefined;
   loadAgent: (id: string) => Promise<MarketplaceAgentDetail | undefined>;
@@ -221,9 +243,4 @@ export interface MarketplaceModel {
   copyListingLink: (link: MarketplaceListingLink) => void;
   openUrl: (url: string) => void;
   connector: (id: ConnectorId) => MarketplaceConnector | undefined;
-
-  error: () => string | null;
-  errorReference?: (() => string | null) | undefined;
-  clearError: () => void;
-  notice: () => string;
 }

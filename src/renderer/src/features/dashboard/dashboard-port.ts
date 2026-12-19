@@ -3,7 +3,12 @@ import type { OpenBotDesktopApi } from "@openbot/contracts/ipc";
 export interface DashboardPort {
   storage: Pick<
     OpenBotDesktopApi["storage"],
-    "getDashboard" | "changeDashboard" | "listDashboardPages" | "getDashboardPage" | "changeDashboardPages"
+    | "getDashboard"
+    | "changeDashboard"
+    | "listDashboardPages"
+    | "getDashboardPage"
+    | "changeDashboardPages"
+    | "importDashboardPage"
   >;
   onDashboardChanged: (serverId: string, listener: (cards: number | null) => void) => () => void;
   onDashboardPagesChanged: (serverId: string, listener: () => void) => () => void;

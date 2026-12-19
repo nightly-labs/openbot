@@ -68,6 +68,12 @@ export const messages = {
     "Ein Wort in der Routine „{name}“ ist ein Passwort oder ein anderes Geheimnis, das OpenBot speichert, oder enthält eines. Ändere dieses Wort oder dieses Geheimnis und veröffentliche dann erneut.",
   "error.marketplace.savedSecretInSkill":
     "Ein Wort in der Fähigkeit „{name}“ ist ein Passwort oder ein anderes Geheimnis, das OpenBot speichert, oder enthält eines. Ändere dieses Wort oder dieses Geheimnis und veröffentliche dann erneut.",
+  "error.marketplace.submissionInvalid": "Prüfe deine Angaben und versuche es erneut.",
+  "error.marketplace.submissionPrivate": "Entferne vor dem Einreichen Geheimnisse und E-Mail-Adressen.",
+  "error.marketplace.submissionConflict": "Aktualisiere deine Einreichungen vor der nächsten Änderung.",
+  "error.marketplace.submissionVersion": "Gib eine höhere Version als die veröffentlichte ein.",
+  "error.marketplace.submissionLimit": "Du hast das Limit für Einreichungen erreicht. Versuche es später erneut.",
+  "error.marketplace.submissionUnavailable": "Die Prüfung ist derzeit nicht verfügbar. Versuche es später erneut.",
   "error.marketplace.catalogLoadFailed": "Der Marketplace konnte nicht geladen werden. Versuche es erneut.",
   "error.marketplace.templateUnreadable":
     "Dieser geteilte Agent konnte nicht gelesen werden. Sein Eigentümer hat ihn möglicherweise entfernt.",

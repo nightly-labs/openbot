@@ -85,6 +85,8 @@
     "./mobile-features": "./src/mobile-features.ts",
     "./app-minimum-version": "./src/app-minimum-version.ts",
     "./marketplace-links": "./src/marketplace-links.ts",
+    "./community-marketplace": "./src/community-marketplace.ts",
+    "./community-mcp": "./src/community-mcp.ts",
     "./email-links": "./src/email-links.ts",
     "./plugin-links": "./src/plugin-links.ts",
     "./release-version": "./src/release-version.ts",

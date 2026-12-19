@@ -537,6 +537,54 @@ window, so the form cannot spend the quota that sign-in codes need. A Cloudflare
 counts in each location separately, so it cannot hold a total. Without SMTP the route answers 503
 `email_delivery_not_configured`, and the form tells the visitor to write to `hello@openbot.run`.
 
+## Community marketplace review
+
+The production Worker uses the OpenBot GitHub App on the private repository
+[`openbot-hub/openbot-marketplace`](https://github.com/openbot-hub/openbot-marketplace).
+Give the app read and write access to contents and pull requests, and read access to Actions.
+The account service excludes this repository from user tokens and webhook subscriptions.
+Keep `COMMUNITY_MARKETPLACE_ENABLED` off in development and test deployments.
+With no installation, submission returns `community_unavailable`. Existing listings stay readable.
+Turning off the switch stops GitHub calls. The scheduled job still removes listings for closed accounts.
+Local development uses the sign-in and marketplace tables in the main development database.
+The deployment uses its configured D1 databases.
+
+1. A signed-in author submits a definition to `POST /v1/marketplace/community`. The Worker opens
+   a pull request from `submissions/<revision>` to `main` for `listings/<id>.json`.
+   Keep the generated commit intact. Review it as untrusted data.
+2. To return a submission, request changes and close the pull request without merging.
+   Start the first line of the review with `OpenBot: ` to send that line to the author.
+   The Worker accepts this message only from an organization member or owner.
+3. To approve a submission, check the exact revision and merge it after
+   `.github/workflows/review.yml` succeeds. The Worker checks the pull request, the workflow
+   run and the file on `main` before publication. Direct file additions do not create listings.
+4. To verify a published revision, add an empty file named `verified/<revision>` on `main`.
+   Remove that file to revoke verification. Each update needs a new review and verification.
+   Remove `listings/<id>.json` to take the listing off the marketplace.
+
+The scheduled Worker checks up to 20 pending submissions each minute. It also checks for
+verification changes and removals, and retries pending updates to the agent and skill catalogs.
+An identical new submission from the same account returns a conflict. For a retry, keep the same
+request ID and content. For a correction or update, send the listing ID, the latest submitted
+revision and a new request ID. The version must exceed the most recent published version.
+
+An open pull request or a running validation stays in review. After a merge, the Worker allows
+two minutes for the file and completed check to appear. A failed or mismatched check or file
+then returns the submission for changes. If GitHub shows no run, the Worker waits up to one hour.
+If GitHub is unavailable, the Worker checks again on its next scheduled run. An unrelated file
+on the main branch cannot replace an approved listing or grant it a badge.
+
+Authors can read their own status at `GET /v1/marketplace/community/mine`. Public apps, dashboards
+and themes use `GET /v1/marketplace/community`. Agents and skills use their existing catalogs.
+Templates can use a previous approved skill version while the skill is listed. Only the current
+version can show a verification badge. Removing the listing blocks downloads of all its versions.
+Copies that users installed stay on their servers. A replacement for a removed listing must have
+a higher version number. The form suggests the next patch version.
+
+Run `bun apps/auth-api/scripts/community-marketplace-e2e.ts` from the repository root.
+It uses local D1 and R2 with a simulated GitHub API and writes
+`.openbot-build/community-marketplace/report.json`. It needs no GitHub credentials.
+
 ## Cloudflare deployment
 
 Production uses three deployments. They share the repository and the `openbot.run` origin.

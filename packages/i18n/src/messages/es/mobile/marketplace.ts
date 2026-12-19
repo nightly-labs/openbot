@@ -142,4 +142,31 @@ export const messages = {
   "mobile.marketplace.try.skillNotAdded": "Añade la habilidad a un agente para probarla.",
   "mobile.marketplace.try.skillNotReady": "Activa o actualiza esta habilidad en un agente para probarla.",
   "mobile.marketplace.try.appNotConnected": "Conecta la app para probarla.",
+  "mobile.marketplace.community.mine": "Mis envíos",
+  "mobile.marketplace.community.new": "Nuevo envío",
+  "mobile.marketplace.community.edit": "Actualizar envío",
+  "mobile.marketplace.community.submit": "Enviar a revisión",
+  "mobile.marketplace.community.sending": "Enviando a revisión",
+  "mobile.marketplace.community.failed": "No se pudo enviar a revisión. Inténtalo de nuevo.",
+  "mobile.marketplace.community.empty": "Aún no hay envíos. Toca + para crear uno.",
+  "mobile.marketplace.community.public":
+    "Tu nombre y tu envío serán públicos. No incluyas contraseñas, claves ni datos privados.",
+  "mobile.marketplace.community.type": "Tipo",
+  "mobile.marketplace.community.name": "Nombre",
+  "mobile.marketplace.community.tagline": "Descripción breve",
+  "mobile.marketplace.community.url": "Dirección MCP pública",
+  "mobile.marketplace.community.instructions": "Instrucciones",
+  "mobile.marketplace.community.notes": "Notas de la versión",
+  "mobile.marketplace.community.versions": "Historial de versiones",
+  "mobile.marketplace.community.invalidVersion":
+    "Usa una versión como 1.0.0. Las actualizaciones requieren una versión superior a la publicada.",
+  "mobile.marketplace.community.invalidUrl":
+    "Introduce una dirección HTTPS pública sin credenciales ni parámetros de consulta.",
+  "mobile.marketplace.community.invalid": "Verifica el nombre, la descripción y el contenido antes de enviar.",
+  "mobile.marketplace.community.inReview": "En revisión",
+  "mobile.marketplace.community.changesRequested": "Cambios solicitados",
+  "mobile.marketplace.community.listed": "Publicado",
+  "mobile.marketplace.community.verified": "Verificadas",
+  "mobile.marketplace.community.connect":
+    "Los agentes pueden enviar datos a esta dirección. Conéctate solo si confías en ella.\n\n{url}",
 } as const satisfies PartialTranslation<typeof source>;

@@ -51,6 +51,7 @@ import { useCustomProviders } from "./features/custom-providers/custom-providers
 import { desktopProviderDetectionCalls } from "./features/custom-providers/custom-providers-port";
 import { useProviderDetection } from "./features/custom-providers/provider-detection-context";
 import { createProviderDetectionStore } from "./features/custom-providers/stores/provider-detection-store";
+import { requestDashboardPage } from "./features/dashboard/dashboard-pages-store";
 import { desktopEmailHost } from "./features/email/email-port";
 import type { ServerStorageOptions } from "./features/files/ServerStoragePanel";
 import { useSetup } from "./features/onboarding/onboarding-context";
@@ -79,6 +80,7 @@ import { useServerSettings } from "./features/servers/server-settings";
 import { useServerSwitch } from "./features/servers/server-switch";
 import { useServers } from "./features/servers/servers-context";
 import { serversPort } from "./features/servers/servers-port";
+import { marketplaceToast } from "./features/settings/marketplace-toast";
 import type { HostProviderSettings } from "./features/settings/ProviderSettingsSection";
 import { useSettings } from "./features/settings/settings-context";
 import { settingsPort } from "./features/settings/settings-port";
@@ -256,6 +258,7 @@ function OwnerTransfers() {
 }
 
 export function SkillsMarketplace() {
+  const { signedInAccount } = useAuth();
   const {
     skillsMarketplaceOpen,
     setSkillsMarketplaceOpen,
@@ -292,6 +295,7 @@ export function SkillsMarketplace() {
 
   return (
     <MarketplaceOverlay
+      accountId={signedInAccount()?.id}
       open={skillsMarketplaceOpen()}
       onOpenChange={setSkillsMarketplaceOpen}
       onBack={windowPage.setMarketplaceBack}
@@ -300,6 +304,15 @@ export function SkillsMarketplace() {
       activeAgentId={activeAgent()?.id ?? ""}
       composerAvailable={agentStatus().phase === "ready" && !(agentSetupOpen() && creatingAgent())}
       onOpenAgent={selectAgent}
+      onOpenDashboardPage={(serverId, pageId) => {
+        if (activeServer()?.id !== serverId) return;
+        requestDashboardPage(serverId, pageId);
+        if (platform.secondaryWindow) {
+          void appPort()
+            .openDashboardWindow({ serverId })
+            .catch((cause) => marketplaceToast.error(currentText().t("dashboard.error.load"), cause));
+        } else windowPage.openDashboard(null);
+      }}
       onAgentInstalled={openInstalledMarketplaceAgent}
       pluginSlug={pendingPluginSlug()}
       pluginConnect={pendingPluginConnect()}

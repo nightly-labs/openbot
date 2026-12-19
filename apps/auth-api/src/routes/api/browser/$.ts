@@ -3,12 +3,14 @@ import { handleBrowserApi } from "../../../server/browser-api";
 import { readHostLogo } from "../../../server/host-logo";
 import type { RemoteControlPlane } from "../../../server/remote-control-plane";
 import {
+  enforceMarketplaceMutationRateLimit,
   hostedServerErrorResponse,
   requestAccountAttribution,
   requestAccountDeletion,
   requestAuthService,
   requestAvatarBucket,
   requestBillingService,
+  requestCommunityMarketplace,
   requestCompanySignIn,
   requestCustomServerOffers,
   requestExtensionSignIn,
@@ -48,6 +50,8 @@ function handle({ request }: { request: Request }) {
     accountDeletion: requestAccountDeletion,
     avatarBucket: requestAvatarBucket,
     hostedSites: requestHostedSiteService,
+    community: requestCommunityMarketplace,
+    enforceMarketplaceUpload: (id) => enforceMarketplaceMutationRateLimit("upload", id),
     sourceIp: requestSourceIp,
     errorResponse: hostedServerErrorResponse,
   });

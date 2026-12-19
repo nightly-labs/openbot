@@ -87,6 +87,12 @@ export const messages = {
     "كلمة في المهمة الدورية «{name}» هي كلمة مرور أو سر آخر يحتفظ به OpenBot، أو تحتوي على واحد منها. غيّر هذه الكلمة أو هذا السر، ثم انشر مرة أخرى.",
   "error.marketplace.savedSecretInSkill":
     "كلمة في المهارة «{name}» هي كلمة مرور أو سر آخر يحتفظ به OpenBot، أو تحتوي على واحد منها. غيّر هذه الكلمة أو هذا السر، ثم انشر مرة أخرى.",
+  "error.marketplace.submissionInvalid": "تحقق من حقول الطلب وحاول مرة أخرى.",
+  "error.marketplace.submissionPrivate": "أزل الأسرار وعناوين البريد الإلكتروني قبل الإرسال.",
+  "error.marketplace.submissionConflict": "حدّث قائمة طلباتك قبل إجراء تغيير آخر.",
+  "error.marketplace.submissionVersion": "أدخل إصدارًا أحدث من الإصدار المعروض.",
+  "error.marketplace.submissionLimit": "بلغت الحد الأقصى للطلبات. حاول لاحقًا.",
+  "error.marketplace.submissionUnavailable": "خدمة المراجعة غير متاحة. حاول لاحقًا.",
   "error.marketplace.catalogLoadFailed": "تعذّر تحميل المتجر. حاول مرة أخرى.",
   "error.marketplace.templateUnreadable": "تعذّرت قراءة هذا الوكيل المشترك. ربما أزاله مالكه.",
 } as const satisfies PartialTranslation<typeof source>;

@@ -224,11 +224,46 @@ describe("marketplace verified agents and cards migration", () => {
   });
 });
 
+describe("community marketplace migrations", () => {
+  it("preserves approved versions and lets the old Worker insert listings", () => {
+    const database = presentationDatabase();
+    database.exec(`
+      INSERT INTO marketplace_agents(id, owner_user_id, created_at, updated_at) VALUES ('old-agent', 'user-1', 2, 2);
+      INSERT INTO marketplace_skills(id, slug, owner_user_id, created_at, updated_at) VALUES ('old-skill', 'old-skill', 'user-1', 2, 2);
+    `);
+    for (const kind of ["agent", "skill"]) {
+      expect(
+        database
+          .prepare(`SELECT approved_version_id, community_sequence FROM marketplace_${kind}s ORDER BY created_at`)
+          .all(),
+      ).toEqual([
+        { approved_version_id: `${kind}-version-1`, community_sequence: 0 },
+        { approved_version_id: null, community_sequence: 0 },
+      ]);
+    }
+    expect(database.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(database.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
+  });
+
+  it("keeps the previous schema and rows after a failed migration", () => {
+    const database = new DatabaseSync(":memory:");
+    databases.push(database);
+    database.exec(
+      "CREATE TABLE marketplace_agents(id TEXT PRIMARY KEY); INSERT INTO marketplace_agents VALUES ('agent-1');",
+    );
+    database.exec("BEGIN");
+    expect(() => database.exec(migration("0117_community_publication.sql"))).toThrow();
+    database.exec("ROLLBACK");
+    expect(database.prepare("SELECT * FROM marketplace_agents").all()).toEqual([{ id: "agent-1" }]);
+    expect(database.prepare("PRAGMA integrity_check").get()).toEqual({ integrity_check: "ok" });
+  });
+});
+
 function presentationDatabase(): DatabaseSync {
   const database = new DatabaseSync(":memory:");
   databases.push(database);
   database.exec(
-    "PRAGMA foreign_keys = ON; CREATE TABLE users(id TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT, avatar_url TEXT);",
+    "PRAGMA foreign_keys = ON; CREATE TABLE users(id TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT, avatar_url TEXT, deleted_at INTEGER);",
   );
   database.exec(migration("0009_skills_marketplace.sql"));
   database.exec(migration("0010_agents_marketplace.sql"));
@@ -236,6 +271,8 @@ function presentationDatabase(): DatabaseSync {
   database.exec(migration("0019_marketplace_presentation.sql"));
   database.exec(migration("0042_marketplace_skill_verified.sql"));
   database.exec(migration("0045_marketplace_verified_agents_and_cards.sql"));
+  database.exec(migration("0116_community_marketplace.sql"));
+  database.exec(migration("0117_community_publication.sql"));
   database.exec(appsUserProfilesView());
   database.exec("UPDATE users SET avatar_url = '/v1/avatars/user-1?v=one'");
   return database;

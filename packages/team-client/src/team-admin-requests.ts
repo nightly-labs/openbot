@@ -636,20 +636,25 @@ export function installAgentSkill(
   request: TeamApiRequest,
   input: InstallSkillInput,
 ): Effect.Effect<InstalledSkill, TeamAdminRequestError> {
-  return adminCall(() => request("POST", SKILLS_ADMIN_ROUTES.install, decodeInstalledSkill, { ...input }));
+  const path = input.expectedVerified === undefined ? SKILLS_ADMIN_ROUTES.install : SKILLS_ADMIN_ROUTES.installPinned;
+  return adminCall(() => request("POST", path, decodeInstalledSkill, { ...input }));
 }
 
 export function installMarketplaceAgent(
   request: TeamApiRequest,
   input: InstallMarketplaceAgentInput,
 ): Effect.Effect<AddedAgent, TeamAdminRequestError> {
-  const { listingId, agentId, timezone, receiptId } = input;
-  if (agentId !== undefined)
-    return adminCall(() =>
-      request("POST", AGENT_UPDATE_ROUTES.marketplace, decodeHostAddedAgent, { agentId, listingId, timezone }),
-    );
+  const { listingId, agentId, timezone, receiptId, expectedVersionId, expectedVerified } = input;
+  const routes = agentId === undefined ? AGENT_INSTALL_ROUTES : AGENT_UPDATE_ROUTES;
+  const pinned = expectedVersionId !== undefined || expectedVerified !== undefined;
+  const path = pinned ? routes.marketplacePinned : routes.marketplace;
   return adminCall(() =>
-    request("POST", AGENT_INSTALL_ROUTES.marketplace, decodeHostAddedAgent, { listingId, timezone, receiptId }),
+    request("POST", path, decodeHostAddedAgent, {
+      listingId,
+      timezone,
+      ...(agentId === undefined ? { receiptId } : { agentId }),
+      ...(pinned ? { expectedVersionId, expectedVerified } : {}),
+    }),
   );
 }
 

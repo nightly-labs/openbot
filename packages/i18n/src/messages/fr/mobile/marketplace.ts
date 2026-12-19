@@ -143,4 +143,31 @@ export const messages = {
   "mobile.marketplace.try.skillNotAdded": "Ajoutez la compétence à un agent pour l’essayer.",
   "mobile.marketplace.try.skillNotReady": "Activez ou mettez à jour cette compétence sur un agent pour l’essayer.",
   "mobile.marketplace.try.appNotConnected": "Connectez l’app pour l’essayer.",
+  "mobile.marketplace.community.mine": "Mes envois",
+  "mobile.marketplace.community.new": "Nouvel envoi",
+  "mobile.marketplace.community.edit": "Modifier l’envoi",
+  "mobile.marketplace.community.submit": "Envoyer pour examen",
+  "mobile.marketplace.community.sending": "Envoi pour examen",
+  "mobile.marketplace.community.failed": "Envoi pour examen impossible. Réessayez.",
+  "mobile.marketplace.community.empty": "Aucun envoi pour le moment. Touchez + pour en créer un.",
+  "mobile.marketplace.community.public":
+    "Votre nom et votre envoi seront publics. N’incluez ni mot de passe, ni clé, ni donnée privée.",
+  "mobile.marketplace.community.type": "Type",
+  "mobile.marketplace.community.name": "Nom",
+  "mobile.marketplace.community.tagline": "Description courte",
+  "mobile.marketplace.community.url": "Adresse MCP publique",
+  "mobile.marketplace.community.instructions": "Instructions",
+  "mobile.marketplace.community.notes": "Notes de version",
+  "mobile.marketplace.community.versions": "Historique des versions",
+  "mobile.marketplace.community.invalidVersion":
+    "Utilisez une version telle que 1.0.0. Une mise à jour exige une version supérieure à celle publiée.",
+  "mobile.marketplace.community.invalidUrl":
+    "Saisissez une adresse HTTPS publique sans identifiants ni paramètres de requête.",
+  "mobile.marketplace.community.invalid": "Vérifiez le nom, la description et le contenu avant l’envoi.",
+  "mobile.marketplace.community.inReview": "En cours d’examen",
+  "mobile.marketplace.community.changesRequested": "Modifications demandées",
+  "mobile.marketplace.community.listed": "Publié",
+  "mobile.marketplace.community.verified": "Vérifiées",
+  "mobile.marketplace.community.connect":
+    "Les agents peuvent envoyer des données à cette adresse. Connectez-vous seulement si vous lui faites confiance.\n\n{url}",
 } as const satisfies PartialTranslation<typeof source>;

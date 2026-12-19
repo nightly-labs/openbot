@@ -12,7 +12,8 @@ export const Route = createFileRoute("/v1/skills/$skillId/versions/$versionId/co
           Effect.gen(function* () {
             const object = yield* requestSkillMarketplace().versionContent(params.skillId, params.versionId);
             const headers = new Headers({
-              "Cache-Control": "public, max-age=31536000, immutable",
+              "Cache-Control":
+                object.httpMetadata?.cacheControl === "no-store" ? "no-store" : "public, max-age=31536000, immutable",
               "Content-Type": "application/zip",
               "X-Content-Type-Options": "nosniff",
               "Content-Security-Policy": UPLOADED_CONTENT_SECURITY_POLICY,

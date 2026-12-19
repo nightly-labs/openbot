@@ -1,4 +1,4 @@
-import { type AppAppearance, isAppAppearance } from "@openbot/contracts/app-appearance";
+import { type AppAppearance, type AppThemePalette, isAppAppearance } from "@openbot/contracts/app-appearance";
 import type { AppLanguage } from "@openbot/contracts/app-language";
 import type { AvatarColor, CentralAuthUser, ServerSummary } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
@@ -25,7 +25,7 @@ import { documentColorScheme } from "@openbot/ui/document-color-scheme";
 import { type FollowUpSettingsAction, FollowUpSettingsPanel } from "@openbot/ui/features/follow-ups/FollowUpsPanel";
 import { ReferralPanel } from "@openbot/ui/features/referral/ReferralPanel";
 import { createReferralStore, type ReferralCalls } from "@openbot/ui/features/referral/referral-store";
-import { AppearanceSelect } from "@openbot/ui/features/settings/AppearanceSelect";
+import { AppearanceSelect, appearanceSelectValue } from "@openbot/ui/features/settings/AppearanceSelect";
 import { ACTION_SOUND_CHOICES, TASK_SOUND_CHOICES } from "@openbot/ui/features/settings/app-settings";
 import { ChatBackgroundSetting } from "@openbot/ui/features/settings/ChatBackgroundSetting";
 import { ChatBubbleStyleSelect } from "@openbot/ui/features/settings/ChatBubbleStyleSelect";
@@ -112,6 +112,7 @@ export interface WebAccountSettingsProps {
   language: AppLanguage;
   onChangeLanguage: (language: AppLanguage) => void;
   appearance: AppAppearance;
+  palette: AppThemePalette | null;
   onChangeAppearance: (appearance: AppAppearance) => void;
   onOpenBilling: () => void;
   referral: ReferralCalls;
@@ -373,7 +374,8 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
                 </ItemContent>
                 <ItemActions>
                   <AppearanceSelect
-                    value={props.appearance}
+                    value={appearanceSelectValue({ appearance: props.appearance, palette: props.palette?.id ?? null })}
+                    palettes={props.palette ? [props.palette] : []}
                     onChange={(value) => {
                       if (isAppAppearance(value)) props.onChangeAppearance(value);
                     }}

@@ -3,7 +3,7 @@ import { createSignal, Show } from "solid-js";
 import { useText } from "../../text";
 import BrowserLiveView, { type BrowserViewRuntime } from "../browser/BrowserLiveView";
 import { WizardDialog } from "./IntegrationLayout";
-import { McpConnectMark } from "./McpConnectShell";
+import { McpConnectMark, type McpErrorHandler } from "./McpConnectShell";
 
 export interface McpSignInPageSource {
   runtime: BrowserViewRuntime;
@@ -91,6 +91,7 @@ export interface McpSignInRelaySource {
 export interface McpSignInRelayActions {
   onOpen: () => void | Promise<void>;
   onPaste: (address: string) => Promise<void>;
+  onError?: McpErrorHandler | undefined;
 }
 
 export interface McpSignInRelayDialogProps extends McpSignInRelayActions {
@@ -107,7 +108,7 @@ export function relayDescriptionKey(page: McpSignInRelaySource) {
 }
 
 export function McpSignInRelayControls(
-  props: Pick<McpSignInRelayActions, "onPaste"> &
+  props: Pick<McpSignInRelayActions, "onPaste" | "onError"> &
     Partial<Pick<McpSignInRelayActions, "onOpen">> & { page: McpSignInRelaySource },
 ) {
   const { t, errorMessage } = useText();
@@ -117,7 +118,9 @@ export function McpSignInRelayControls(
     try {
       await props.onOpen?.();
     } catch (cause) {
-      setError(errorMessage(cause, t("error.mcp.relayEnded")));
+      const message = errorMessage(cause, t("error.mcp.relayEnded"));
+      if (props.onError) props.onError(message, cause);
+      else setError(message);
     }
   };
   return (
@@ -148,6 +151,7 @@ export function McpSignInRelayControls(
           description={t(props.page.listening ? "mcp.signIn.relayPasteHint" : "mcp.signIn.relayPasteRequired")}
           error={error()}
           onError={setError}
+          reportError={props.onError}
           onPaste={props.onPaste}
         />
       </Show>
@@ -159,6 +163,7 @@ export function McpSignInAddressForm(props: {
   description: string;
   error: string | null;
   onError: (message: string | null) => void;
+  reportError?: McpErrorHandler | undefined;
   onPaste: (address: string) => Promise<void>;
 }) {
   const { t, errorMessage } = useText();
@@ -172,7 +177,9 @@ export function McpSignInAddressForm(props: {
     try {
       await props.onPaste(address());
     } catch (cause) {
-      props.onError(errorMessage(cause, t("error.mcp.relayAddressInvalid")));
+      const message = errorMessage(cause, t("error.mcp.relayAddressInvalid"));
+      if (props.reportError) props.reportError(message, cause);
+      else props.onError(message);
     } finally {
       setSending(false);
     }
@@ -181,7 +188,18 @@ export function McpSignInAddressForm(props: {
     <form class="mcp-sign-in-relay-form" onSubmit={send}>
       <Field label={t("mcp.signIn.relayAddress")} description={props.description} error={props.error}>
         <div class="mcp-sign-in-relay-row">
-          <Input type="url" autocomplete="off" spellcheck={false} value={address()} onValueChange={setAddress} />
+          <Input
+            type="url"
+            autocomplete="off"
+            spellcheck={false}
+            value={address()}
+            onValueChange={setAddress}
+            onInvalid={(event) => {
+              if (!props.reportError) return;
+              event.preventDefault();
+              props.reportError(t("error.mcp.relayAddressInvalid"));
+            }}
+          />
           <Button type="submit" variant="outline" loading={sending()} disabled={!address().trim()}>
             {t("mcp.signIn.relaySend")}
           </Button>
@@ -210,7 +228,7 @@ export function McpSignInRelayDialog(props: McpSignInRelayDialogProps) {
       description={t(relayDescriptionKey(props.page), { page: props.page.authorizeHost, host: props.hostName })}
       footer={<CancelSignIn cancelling={cancelling()} onCancel={cancel} />}
     >
-      <McpSignInRelayControls page={props.page} onOpen={props.onOpen} onPaste={props.onPaste} />
+      <McpSignInRelayControls page={props.page} onOpen={props.onOpen} onPaste={props.onPaste} onError={props.onError} />
       <McpSignInPageNote hostName={props.hostName} />
     </WizardDialog>
   );

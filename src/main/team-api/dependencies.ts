@@ -376,7 +376,7 @@ export type TeamApiLibraryFolders = Pick<
 export type TeamApiDashboard = Pick<DashboardService, "snapshot" | "cardCount" | "change" | "removeAgent">;
 export type TeamApiDashboardPages = Pick<
   DashboardPagesService,
-  "list" | "read" | "change" | "removeAgent" | "canPublish"
+  "list" | "read" | "importPage" | "change" | "removeAgent" | "canPublish"
 >;
 export type TeamApiCustomWidgets = Pick<CustomWidgetStore, "snapshot" | "find" | "apply" | "readPicture">;
 export type TeamApiWorkflowFolders = Pick<WorkflowFoldersService, "read" | "change">;

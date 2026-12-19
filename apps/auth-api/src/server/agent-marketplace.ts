@@ -196,7 +196,7 @@ export class AgentMarketplace {
 
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "UPDATE marketplace_agents SET show_creator_avatar = ? WHERE id = ? AND owner_user_id = ? RETURNING 1 AS changed",
+            "UPDATE marketplace_agents SET show_creator_avatar = ? WHERE id = ? AND owner_user_id = ? AND community_sequence = 0 RETURNING 1 AS changed",
           )
             .bind(show ? 1 : 0, listingId, userId)
             .all(),
@@ -226,7 +226,7 @@ export class AgentMarketplace {
        FROM marketplace_agent_versions versions
        JOIN marketplace_agents agents ON agents.id = versions.agent_id
        JOIN apps_user_profiles users ON users.user_id = agents.owner_user_id
-       WHERE agents.owner_user_id = ? ORDER BY versions.created_at DESC`,
+       WHERE agents.owner_user_id = ? AND agents.community_sequence = 0 ORDER BY versions.created_at DESC`,
           )
             .bind(userId)
             .all<AgentRow>(),
@@ -273,7 +273,9 @@ export class AgentMarketplace {
         let version = 1;
         if (input.agentId) {
           const owned = yield* marketplaceCall(() =>
-            bindings.DB.prepare("SELECT id FROM marketplace_agents WHERE id = ? AND owner_user_id = ?")
+            bindings.DB.prepare(
+              "SELECT id FROM marketplace_agents WHERE id = ? AND owner_user_id = ? AND community_sequence = 0",
+            )
               .bind(input.agentId, input.user.id)
               .first(),
           );
@@ -528,7 +530,9 @@ export class AgentMarketplace {
         const bindings = yield* MarketplaceStorage;
 
         const row = yield* marketplaceCall(() =>
-          bindings.DB.prepare("SELECT agent_id, status FROM marketplace_agent_versions WHERE id = ?")
+          bindings.DB.prepare(
+            "SELECT agent_id, status FROM marketplace_agent_versions WHERE id = ? AND EXISTS (SELECT 1 FROM marketplace_agents WHERE id = agent_id AND community_sequence = 0)",
+          )
             .bind(versionId)
             .first<{ agent_id: string; status: string }>(),
         );
@@ -558,7 +562,9 @@ export class AgentMarketplace {
           );
         if (status === "approved")
           yield* marketplaceCall(() =>
-            bindings.DB.prepare("UPDATE marketplace_agents SET approved_version_id = ?, updated_at = ? WHERE id = ?")
+            bindings.DB.prepare(
+              "UPDATE marketplace_agents SET approved_version_id = ?, verified = 0, updated_at = ? WHERE id = ? AND community_sequence = 0",
+            )
               .bind(versionId, now, row.agent_id)
               .run(),
           );
@@ -599,7 +605,7 @@ export class AgentMarketplace {
 
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "UPDATE marketplace_agents SET verified = ? WHERE id = ? AND approved_version_id IS NOT NULL RETURNING 1 AS changed",
+            "UPDATE marketplace_agents SET verified = ? WHERE id = ? AND community_sequence = 0 AND approved_version_id IS NOT NULL RETURNING 1 AS changed",
           )
             .bind(verified ? 1 : 0, agentId)
             .all(),
@@ -627,7 +633,8 @@ export class AgentMarketplace {
             bindings.DB.prepare(
               `SELECT versions.id, versions.skill_id, versions.version, skills.slug, versions.name
          FROM marketplace_skill_versions versions JOIN marketplace_skills skills ON skills.id = versions.skill_id
-         WHERE versions.id = ? AND versions.skill_id = ? AND versions.status = 'approved'`,
+         WHERE versions.id = ? AND versions.skill_id = ? AND versions.status = 'approved'
+         AND (skills.community_sequence = 0 OR skills.approved_version_id IS NOT NULL)`,
             )
               .bind(skill.versionId, skill.skillId)
               .first<{ id: string; skill_id: string; version: number; slug: string; name: string }>(),
@@ -678,7 +685,7 @@ export class AgentMarketplace {
        FROM marketplace_agents agents
        JOIN marketplace_agent_versions versions ON versions.agent_id = agents.id AND versions.status = 'pending'
        JOIN apps_user_profiles users ON users.user_id = agents.owner_user_id
-       WHERE agents.id = ? AND agents.approved_version_id IS NULL
+       WHERE agents.id = ? AND agents.approved_version_id IS NULL AND agents.community_sequence = 0
        ORDER BY versions.created_at DESC, versions.id DESC LIMIT 1`,
           )
             .bind(agentId)

@@ -19,7 +19,14 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
   const port = readApiPort(process.env.OPENBOT_API_PORT);
   const localRuntimeVars: Record<string, string> =
     command === "serve"
-      ? { CF_ACCESS_TEAM_DOMAIN: "", CF_ACCESS_ADMIN_AUD: "", ...readLocalRuntimeVars(process.env) }
+      ? {
+          CF_ACCESS_TEAM_DOMAIN: "",
+          CF_ACCESS_ADMIN_AUD: "",
+          APPS_D1_MODE: "off",
+          SIGNIN_D1_MODE: "off",
+          COMMUNITY_MARKETPLACE_ENABLED: "off",
+          ...readLocalRuntimeVars(process.env),
+        }
       : {};
   if (localRuntimeVars.APNS_PRIVATE_KEY) {
     localRuntimeVars.APNS_ORIGIN = `http://127.0.0.1:${port}${DEVELOPMENT_APNS_PATH}`;

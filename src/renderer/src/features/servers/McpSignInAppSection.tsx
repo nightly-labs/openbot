@@ -1,7 +1,8 @@
 import type { McpSignInAppState, SaveMcpSignInAppInput } from "@openbot/contracts/ipc";
 import { Button, CopyButton, Field, Input, SettingsSection, Text, Trash2 } from "@openbot/ui";
+import type { McpErrorHandler } from "@openbot/ui/features/settings/McpConnectShell";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createStore, onCleanup, Show, untrack } from "solid-js";
+import { createEffect, createSignal, createStore, onCleanup, Show, untrack } from "solid-js";
 
 export interface McpPanelSignInApp {
   load: (mcpServerId: string) => Promise<McpSignInAppState>;
@@ -30,6 +31,7 @@ export function McpSignInAppSection(props: {
   hostName?: string | undefined;
   relayed?: boolean | undefined;
   disabled: boolean;
+  onError?: McpErrorHandler | undefined;
   onStored?: ((stored: McpSignInAppState) => void) | undefined;
   bindSaveDraft?: (save: SaveMcpSignInAppDraft | undefined) => void;
 }) {
@@ -46,6 +48,10 @@ export function McpSignInAppSection(props: {
     error: "",
   });
   let loadRun = 0;
+  const [attempt, retry] = createSignal(0);
+  onCleanup(() => {
+    loadRun++;
+  });
 
   function show(stored: McpSignInAppState): void {
     setState((current) => {
@@ -60,7 +66,7 @@ export function McpSignInAppSection(props: {
   }
 
   createEffect(
-    () => ({ mcpServerId: props.mcpServerId, load: props.api.load }),
+    () => ({ mcpServerId: props.mcpServerId, load: props.api.load, attempt: attempt() }),
     ({ mcpServerId, load }) => {
       const run = ++loadRun;
       if (!mcpServerId) return;
@@ -70,8 +76,10 @@ export function McpSignInAppSection(props: {
         },
         (error: unknown) => {
           if (run !== loadRun) return;
+          const message = errorMessage(error, t("mcp.panel.appLoadFailed"));
+          props.onError?.(message, error);
           setState((current) => {
-            current.loadError = errorMessage(error, t("mcp.panel.appLoadFailed"));
+            current.loadError = message;
           });
         },
       );
@@ -117,9 +125,12 @@ export function McpSignInAppSection(props: {
       });
       return true;
     } catch (error) {
-      setState((current) => {
-        current.error = errorMessage(error, t("mcp.panel.saveFailed"));
-      });
+      const message = errorMessage(error, t("mcp.panel.saveFailed"));
+      if (props.onError) props.onError(message, error);
+      else
+        setState((current) => {
+          current.error = message;
+        });
       return false;
     } finally {
       setState((current) => {
@@ -146,9 +157,11 @@ export function McpSignInAppSection(props: {
     await running;
     if (!props.mcpServerId || props.urlChanged || state.stored === null || !changed()) return true;
     if (state.clientId.trim() === "") {
+      const message = t("error.backend.mcpSignInAppClientId");
+      props.onError?.(message);
       setState((current) => {
         current.status = "";
-        current.error = t("error.backend.mcpSignInAppClientId");
+        current.error = props.onError ? "" : message;
       });
       return false;
     }
@@ -202,9 +215,28 @@ export function McpSignInAppSection(props: {
         }
       >
         <Show when={state.loadError}>
-          <Text class="server-mcp-error" variant="caption" tone="danger" role="alert">
-            {state.loadError}
-          </Text>
+          <Show
+            when={props.onError}
+            fallback={
+              <Text class="server-mcp-error" variant="caption" tone="danger" role="alert">
+                {state.loadError}
+              </Text>
+            }
+          >
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setState((current) => {
+                  current.loadError = "";
+                });
+                retry((value) => value + 1);
+              }}
+            >
+              {t("common.retry")}
+            </Button>
+          </Show>
         </Show>
         <Field
           label={t("mcp.panel.callbackUrl")}

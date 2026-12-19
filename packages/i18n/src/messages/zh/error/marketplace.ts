@@ -52,6 +52,12 @@ export const messages = {
     "自动化任务“{name}”中的某个词是 OpenBot 保存的密码或其他密钥，或包含它。请修改该词或该密钥，然后重新发布。",
   "error.marketplace.savedSecretInSkill":
     "技能“{name}”中的某个词是 OpenBot 保存的密码或其他密钥，或包含它。请修改该词或该密钥，然后重新发布。",
+  "error.marketplace.submissionInvalid": "请检查提交内容并重试。",
+  "error.marketplace.submissionPrivate": "提交前请移除机密信息和电子邮件地址。",
+  "error.marketplace.submissionConflict": "再次更改前请刷新你的提交记录。",
+  "error.marketplace.submissionVersion": "请输入比已发布版本更高的版本号。",
+  "error.marketplace.submissionLimit": "已达到提交次数上限，请稍后重试。",
+  "error.marketplace.submissionUnavailable": "审核服务暂时不可用，请稍后重试。",
   "error.marketplace.catalogLoadFailed": "无法加载市场。请重试。",
   "error.marketplace.templateUnreadable": "无法读取这个共享的助手。它的所有者可能已将其移除。",
 } as const satisfies PartialTranslation<typeof source>;

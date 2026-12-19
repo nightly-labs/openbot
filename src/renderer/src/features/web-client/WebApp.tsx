@@ -762,8 +762,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
                         onHostingReturnConsumed={() => setHostingReturn(null)}
                         language={languagePreference.language()}
                         onChangeLanguage={languagePreference.setLanguage}
-                        appearance={appearancePreference.appearance()}
-                        onChangeAppearance={appearancePreference.setAppearance}
+                        appearancePreference={appearancePreference}
                       />
                     }
                   >

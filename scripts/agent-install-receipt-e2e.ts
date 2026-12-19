@@ -21,6 +21,7 @@ type SkillStore = AgentMarketplaceDependencies[2];
 type RoutineInput = Parameters<AgentStore["createRoutine"]>[0];
 
 interface ScenarioOptions {
+  pin?: { expectedVersionId: string; expectedVerified: boolean };
   receiptDefect?: boolean;
   receiptInterrupt?: boolean;
   receiptFailure?: boolean;
@@ -273,7 +274,12 @@ async function scenario(
       decrypt: (value) => value.toString("utf8"),
     });
     const service = new AgentMarketplaceService(auth, agentStore, skillStore);
-    const input: InstallMarketplaceAgentInput = { listingId: detail.id, timezone, receiptId: randomUUID() };
+    const input: InstallMarketplaceAgentInput = {
+      listingId: detail.id,
+      timezone,
+      receiptId: randomUUID(),
+      ...options.pin,
+    };
     if (options.update) {
       const oldRoutineId = randomUUID();
       const old = summary("receipt-old-agent", workspace, {
@@ -355,6 +361,34 @@ function keptAfterReceiptError(state: ScenarioState): void {
 await scenario("successful receipt", {}, async (state, input) => {
   addedAgent(state, input);
 });
+const pin = { expectedVersionId: detail.versionId, expectedVerified: false };
+await scenario("matching agent version and verification", { pin }, async (state, input) => {
+  addedAgent(state, input);
+});
+await scenario(
+  "new agent version requires review",
+  { pin: { ...pin, expectedVersionId: "receipt-listing-version-1" }, receiptAttempts: 0 },
+  async (state) => {
+    assert.ok(Exit.isFailure(state.result) && !Exit.hasDies(state.result) && !Exit.hasInterrupts(state.result));
+    assert.equal(state.agents.size, 0);
+    assert.equal(state.routines.size, 0);
+    assert.deepEqual(state.skillInstalls, []);
+  },
+);
+await scenario(
+  "loss of verification preserves the installed agent",
+  { pin: { ...pin, expectedVerified: true }, update: true, receiptAttempts: 0 },
+  async (state, input) => {
+    assert.ok(Exit.isFailure(state.result) && !Exit.hasDies(state.result) && !Exit.hasInterrupts(state.result));
+    const original = state.agents.get(input.agentId ?? "");
+    assert.equal(original?.marketplaceSource?.version, 1);
+    assert.equal(original?.name, "Old name");
+    assert.equal(state.routines.size, 1);
+    assert.equal([...state.routines.values()][0]?.instruction, "Run the old routine.");
+    assert.deepEqual(state.skillInstalls, []);
+    assert.deepEqual(state.skillUninstalls, []);
+  },
+);
 await scenario("failed receipt after commit", { receiptFailure: true }, async (state, input) => {
   const agent = addedAgent(state, input);
   const again = await Effect.runPromise(

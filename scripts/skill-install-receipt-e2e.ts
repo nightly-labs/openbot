@@ -14,6 +14,8 @@ import { type SkillMarketplaceFailure, SkillMarketplaceService } from "../src/ma
 
 interface ScenarioOptions {
   detail?: Partial<MarketplaceSkillDetail>;
+  expectedVerified?: boolean;
+  downloads?: number;
   bytes?: Uint8Array;
   receiptDefect?: boolean;
   receiptInterrupt?: boolean;
@@ -140,6 +142,12 @@ async function scenario(
   let downloads = 0;
   let refreshes = 0;
   let receiptAttempts = 0;
+  const pin =
+    options.expectedVerified === undefined
+      ? undefined
+      : { versionId: detail.versionId, expectedVerified: options.expectedVerified };
+  const listingPath = `/v1/skills/${detail.id}`;
+  const installPath = pin ? `${listingPath}/versions/${pin.versionId}` : listingPath;
   class ReceiptAuth extends CentralAuthManager {
     override requestAuthorized<T>(
       path: string,
@@ -148,7 +156,7 @@ async function scenario(
     ): Effect.Effect<T, CentralAuthOperationError> {
       return Effect.gen(function* () {
         if (init.method === "GET") {
-          assert.equal(path, `/v1/skills/${detail.id}`);
+          assert.equal(path, downloads === 0 ? installPath : listingPath);
           return decode({ ...detail, ...options.detail });
         }
         assert.equal(init.method, "POST");
@@ -169,7 +177,7 @@ async function scenario(
 
     override readonly downloadAuthorized = (path: string): Effect.Effect<Uint8Array, CentralAuthOperationError> =>
       Effect.gen(function* () {
-        assert.equal(path, `/v1/skills/${detail.id}/content`);
+        assert.equal(path, `${installPath}/content`);
         downloads += 1;
         if (options.downloadFailure)
           return yield* Effect.fail(new CentralAuthOperationError({ cause: "test-download" }));
@@ -217,12 +225,12 @@ async function scenario(
     );
     if (options.diskFailure) await writeFile(join(workspace, ".agents"), "Blocked install directory.\n");
     phase = "install";
-    const result = await Effect.runPromiseExit(service.install(input));
+    const result = await Effect.runPromiseExit(service.install({ ...input, ...pin }));
     const state = { workspace, service, result, receipts, committedReceipts };
     phase = "case checks";
     await check(state);
     phase = "download count check";
-    assert.equal(downloads, options.reinstall ? 2 : 1);
+    assert.equal(downloads, options.downloads ?? (options.reinstall ? 2 : 1));
     phase = "receipt attempt count check";
     assert.equal(receiptAttempts, options.receiptAttempts ?? (options.reinstall ? 2 : 1));
     phase = "runtime refresh count check";
@@ -271,6 +279,23 @@ async function rejectedBeforeInstall({ workspace, service, result, receipts }: S
 }
 
 await scenario("successful receipt", {}, successfulInstall);
+await scenario("matching verified skill", { expectedVerified: true, detail: { verified: true } }, successfulInstall);
+await scenario(
+  "loss of verification stops the skill download",
+  { expectedVerified: true, downloads: 0, receiptAttempts: 0, refreshes: 0 },
+  rejectedBeforeInstall,
+);
+await scenario(
+  "unexpected skill version stops the download",
+  {
+    expectedVerified: false,
+    detail: { versionId: "receipt-version-2" },
+    downloads: 0,
+    receiptAttempts: 0,
+    refreshes: 0,
+  },
+  rejectedBeforeInstall,
+);
 await scenario("failed receipt after commit", { receiptFailure: true, reinstall: true }, async (state) => {
   await successfulInstall(state);
   const first = await installedLock(state.workspace);

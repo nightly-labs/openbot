@@ -71,7 +71,10 @@ export type SetAppAppearancePreferenceInput = Partial<
     | "interfaceFont"
     | "codeFont"
   >
->;
+> & {
+  marketplaceTheme?: AppThemePalette;
+  expectedPalette?: string | null;
+};
 
 export function isAppAppearance(value: unknown): value is AppAppearance {
   return APP_APPEARANCES.some((appearance) => appearance === value);

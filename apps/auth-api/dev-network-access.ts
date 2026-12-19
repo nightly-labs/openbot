@@ -19,6 +19,8 @@ const MOBILE_LAN_PATHS = new Set([
   "/v1/mobile/features",
   "/v1/mobile/changelog",
   "/v1/plugins/catalog",
+  "/v1/marketplace/community",
+  "/v1/marketplace/community/mine",
   "/v2/remote/hosts/",
   "/v2/remote/sessions/",
   "/v2/remote/invites/preview",

@@ -53,6 +53,12 @@ export const messages = {
     '"{name}" 루틴의 단어가 OpenBot이 보관하는 비밀번호나 다른 시크릿과 같거나 이를 포함합니다. 그 단어나 시크릿을 바꾼 뒤 다시 게시해 주세요.',
   "error.marketplace.savedSecretInSkill":
     '"{name}" 스킬의 단어가 OpenBot이 보관하는 비밀번호나 다른 시크릿과 같거나 이를 포함합니다. 그 단어나 시크릿을 바꾼 뒤 다시 게시해 주세요.',
+  "error.marketplace.submissionInvalid": "제출 항목을 확인하고 다시 시도하세요.",
+  "error.marketplace.submissionPrivate": "제출하기 전에 비밀 정보와 이메일 주소를 삭제하세요.",
+  "error.marketplace.submissionConflict": "다시 변경하기 전에 제출 목록을 새로 고치세요.",
+  "error.marketplace.submissionVersion": "게시된 버전보다 높은 버전을 입력하세요.",
+  "error.marketplace.submissionLimit": "제출 한도에 도달했습니다. 나중에 다시 시도하세요.",
+  "error.marketplace.submissionUnavailable": "검토 서비스를 사용할 수 없습니다. 나중에 다시 시도하세요.",
   "error.marketplace.catalogLoadFailed": "마켓플레이스를 불러오지 못했어요. 다시 시도해 주세요.",
   "error.marketplace.templateUnreadable": "공유된 에이전트를 읽지 못했어요. 소유자가 삭제했을 수 있어요.",
 } as const satisfies PartialTranslation<typeof source>;

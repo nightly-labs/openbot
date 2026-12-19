@@ -61,6 +61,7 @@ export const queryKeys = {
   ownerHostedServerIds: (scope: QueryScope) => ["owner-hosted-server-ids", ...scope],
   agentTemplate: (apiUrl: string | null, templateId: string | null) => ["agent-template", apiUrl, templateId],
   marketplace: (apiUrl: string | null, ...parts: (string | null)[]) => ["marketplace", apiUrl, ...parts],
+  marketplaceSubmissions: (...scope: [QueryScope] | []) => ["marketplace-submissions", ...(scope[0] ?? [])],
 
   agentInfo: (
     ...prefix: [] | [scope: QueryScope, serverId: string] | [scope: QueryScope, serverId: string, agentId: string]

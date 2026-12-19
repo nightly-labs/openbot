@@ -27,7 +27,12 @@ import { useMarketplaceInstalled } from "../model/use-marketplace";
 
 export function MarketplaceSkillAgentsScreen() {
   const { t, errorMessage } = useText();
-  const { serverId, skillId } = useLocalSearchParams<{ serverId: string; skillId: string }>();
+  const { serverId, skillId, versionId, verified } = useLocalSearchParams<{
+    serverId: string;
+    skillId: string;
+    versionId: string;
+    verified: string;
+  }>();
   const { session } = useMobileSession();
   const apiUrl = session?.apiUrl ?? null;
   const skill = useQuery({
@@ -40,6 +45,13 @@ export function MarketplaceSkillAgentsScreen() {
   const queryClient = useQueryClient();
   const queryScope = useQueryScope();
   const canManage = useMobileWorkspaceSelector((workspace) => workspace.canManageAgentSkills(serverId));
+  const canPin = useMobileWorkspaceSelector((workspace) => workspace.canPinMarketplaceInstalls(serverId));
+  const changed =
+    skill.data !== undefined &&
+    (skill.data.id !== skillId ||
+      skill.data.versionId !== versionId ||
+      String(skill.data.verified === true) !== verified);
+  const canInstall = canManage && !changed && skill.data !== undefined && !skill.isError;
   const installed = useMarketplaceInstalled(serverId);
   const holders = new Set(installed.skillAgentIds(skillId));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
@@ -64,8 +76,7 @@ export function MarketplaceSkillAgentsScreen() {
   }
 
   async function install() {
-    const detail = skill.data;
-    if (lock.current || chosen.size === 0 || !detail) return;
+    if (lock.current || chosen.size === 0 || !canInstall) return;
     lock.current = true;
     setPending(true);
     clear();
@@ -73,7 +84,10 @@ export function MarketplaceSkillAgentsScreen() {
     try {
       await mobileAnalytics.operation("marketplace_action", { entity: "skill", action: "install" }, async () => {
         for (const agentId of chosen) {
-          await installAgentSkill({ agentId, skillId: detail.id, versionId: detail.versionId }, serverId);
+          await installAgentSkill(
+            { agentId, skillId, versionId, ...(canPin ? { expectedVerified: verified === "true" } : {}) },
+            serverId,
+          );
           added.push(agentId);
         }
       });
@@ -102,7 +116,7 @@ export function MarketplaceSkillAgentsScreen() {
       />
       <SheetSaveAction
         dirty={chosen.size > 0}
-        canSave={canManage && skill.data !== undefined}
+        canSave={canInstall}
         pending={pending}
         label={t("mobile.marketplace.skill.add")}
         pendingLabel={t("mobile.marketplace.skill.adding")}
@@ -119,6 +133,7 @@ export function MarketplaceSkillAgentsScreen() {
         </View>
       ) : null}
       <SaveError failure={failure} className="px-4" />
+      {changed ? <SettingsNote>{t("error.skill.metadataMismatch")}</SettingsNote> : null}
       {installed.agents.length === 0 ? (
         <SettingsNote>{t("mobile.marketplace.skill.noServerAgents")}</SettingsNote>
       ) : (
@@ -133,7 +148,7 @@ export function MarketplaceSkillAgentsScreen() {
               <SettingsRow
                 key={agent.id}
                 leading={<AvatarThumbnail seed={agent.avatarSeed} hue={agent.avatarHue} size={30} />}
-                disabled={has || pending}
+                disabled={has || pending || !canInstall}
                 disclosure={false}
                 accessibilityLabel={has ? t("mobile.marketplace.skill.agentHasIt", { name: agent.name }) : agent.name}
                 trailing={

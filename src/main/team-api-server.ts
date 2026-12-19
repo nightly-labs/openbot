@@ -201,6 +201,7 @@ import {
   LIVE_ACTIVITY_PUSH_CAPABILITY,
   LOCAL_SERVERS_CAPABILITY,
   legacyTeamCapabilities,
+  MARKETPLACE_INSTALL_PIN_CAPABILITY,
   MCP_ACCOUNTS_CAPABILITY,
   MCP_MEMBER_ACCESS_CAPABILITY,
   MCP_SERVERS_CAPABILITY,
@@ -306,7 +307,10 @@ import { CUSTOM_PROVIDER_HARNESS_CHOICE_CAPABILITY } from "@openbot/contracts/te
 import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-harness-v1";
 import { CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
 import { CUSTOM_WIDGETS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-widgets-v1";
-import { DASHBOARD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
+import {
+  DASHBOARD_PAGE_IMPORT_CAPABILITY,
+  DASHBOARD_PAGES_CAPABILITY,
+} from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import { DASHBOARD_CAPABILITY, DASHBOARD_NUMBER_FORMS_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
@@ -4113,7 +4117,8 @@ export class TeamApiServer {
           return this.#options.libraryFolders !== undefined;
         if (capability === DASHBOARD_CAPABILITY || capability === DASHBOARD_NUMBER_FORMS_CAPABILITY)
           return this.#options.dashboard !== undefined;
-        if (capability === DASHBOARD_PAGES_CAPABILITY) return this.#options.dashboardPages !== undefined;
+        if (capability === DASHBOARD_PAGES_CAPABILITY || capability === DASHBOARD_PAGE_IMPORT_CAPABILITY)
+          return this.#options.dashboardPages !== undefined;
         if (capability === CUSTOM_WIDGETS_CAPABILITY) return this.#options.customWidgets !== undefined;
         if (capability === STORAGE_CHANNEL_CAPABILITY)
           return this.#options.storage !== undefined && this.#options.channels !== undefined;
@@ -4180,6 +4185,8 @@ export class TeamApiServer {
           return this.#options.browserProfiles !== undefined;
         if (capability === BROWSER_EGRESS_CAPABILITY) return this.#options.browserProfiles !== undefined;
         if (capability === SKILLS_ADMIN_CAPABILITY) return this.#options.admin?.skills !== undefined;
+        if (capability === MARKETPLACE_INSTALL_PIN_CAPABILITY)
+          return this.#options.admin?.marketplaceAgents !== undefined || this.#options.admin?.skills !== undefined;
         if (capability === GITHUB_SKILLS_CAPABILITY) return this.#options.admin?.skills !== undefined;
         if (capability === SKILL_LIBRARY_CAPABILITY) return this.#options.admin?.skills?.localLibrary !== undefined;
         if (capability === SKILLS_EVENTS_CAPABILITY) return this.#options.skills !== undefined;

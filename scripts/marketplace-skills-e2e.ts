@@ -28,6 +28,18 @@ const session = await connectToDevApp(instance.remoteDebuggingPort, logger, {
 });
 const steps: string[] = [];
 const consoleErrors: string[] = [];
+const added: string[] = [];
+const removeExtras = async () => {
+  if (!added.length) return;
+  await session.page.evaluate(async (names) => {
+    const chief = (await window.openbot.agent.listAgents()).find((agent) => agent.name === "Chief");
+    if (!chief) throw new Error("Cannot find Chief");
+    for (const skill of await window.openbot.skills.listInstalled(chief.id))
+      if (names.includes(skill.name))
+        await window.openbot.skills.uninstall({ agentId: chief.id, skillId: skill.skillId });
+  }, added);
+  added.length = 0;
+};
 try {
   const page = session.page;
   page.on("console", (message) => {
@@ -79,7 +91,7 @@ try {
   const saveDialog = async (check: Record<string, boolean>) => {
     await dialog.waitFor();
     for (const [agent, on] of Object.entries(check)) {
-      const box = dialog.getByRole("checkbox", { name: agent, exact: true });
+      const box = dialog.getByRole("checkbox", { name: new RegExp(`^${agent}(?: |$)`) });
       if ((await box.isChecked()) !== on) await box.click();
       assert.equal(await box.isChecked(), on, `${agent} in the dialog`);
     }
@@ -92,46 +104,65 @@ try {
   assert.deepEqual(await holders(), [], `Remove ${SKILL} from every agent before the run.`);
   await openSkills();
 
-  const regions = await marketplace
-    .getByRole("region")
-    .evaluateAll((all) =>
-      all.map((region) => region.getAttribute("aria-label") ?? region.querySelector("h4")?.textContent ?? ""),
-    );
-  assert.ok(regions[0]?.startsWith("Your skills"), `First group: ${regions[0]}`);
-  assert.ok(regions.includes("Coding"), "The Coding group has no total in its name");
+  await marketplace.getByRole("region", { name: "Coding", exact: true }).waitFor();
+  const firstGroup = marketplace.getByRole("heading", { level: 4 }).first();
+  assert.match(await firstGroup.innerText(), /^Your skills/);
   steps.push("library shows Your skills, then catalog groups without a total");
 
   const source = marketplace.getByRole("tablist", { name: "Source" });
   const catalogCards = marketplace.getByRole("button", { name: /^Add .* to agents$/ });
+  const verified = await page.evaluate(async () =>
+    (await window.openbot.skills.list({ verified: true, limit: 50 })).skills.map((item) => item.name),
+  );
   await source.getByRole("tab", { name: "Verified", exact: true }).click();
   await source.getByRole("tab", { name: "Verified", exact: true, selected: true }).waitFor();
-  await marketplace.getByRole("button", { name: `Add ${SKILL} to agents` }).waitFor();
+  await marketplace.getByRole("button", { name: "Add Project Plan to agents" }).waitFor({ state: "detached" });
+  if (verified.length > 0) await catalogCards.first().waitFor();
+  else await marketplace.getByRole("button", { name: "Clear filters", exact: true }).waitFor();
   const verifiedNames = await catalogCards.evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")));
-  assert.ok(verifiedNames.length >= 1, "Verified lists no skill");
   assert.ok(
-    verifiedNames.every((name) => /Change Review|Interface Critique|Bug Triage|Account Brief/.test(name ?? "")),
+    verifiedNames.every((name) => verified.some((skill) => name === `Add ${skill} to agents`)),
     `Verified lists an unverified skill: ${verifiedNames.join(", ")}`,
   );
   await source.getByRole("tab", { name: "Public", exact: true }).click();
-  await marketplace.getByRole("button", { name: `Add ${SKILL} to agents` }).waitFor({ state: "detached" });
   await marketplace.getByRole("button", { name: "Add Project Plan to agents" }).waitFor();
+  for (const name of verifiedNames) {
+    assert.ok(name);
+    await marketplace.getByRole("button", { name, exact: true }).waitFor({ state: "detached" });
+  }
   await source.getByRole("tab", { name: "All", exact: true }).click();
   await marketplace.getByRole("button", { name: `Add ${SKILL} to agents` }).waitFor();
   steps.push(`source switch: Verified shows ${verifiedNames.length} verified skills, Public hides them`);
 
-  const extra = ["Project Plan", "Meeting Actions", "Launch Notes", "Outreach Draft"];
+  const extra = [
+    "Project Plan",
+    "Meeting Actions",
+    "Launch Notes",
+    "Outreach Draft",
+    "Voice Edit",
+    "Support Reply",
+    "Daily Brief",
+  ];
+  const seeAll = marketplace.getByRole("button", { name: "See all: Your skills", exact: true });
+  const ownSkills = marketplace.getByRole("region", { name: /^Your skills/ });
   for (const name of extra) {
+    if (await seeAll.isVisible()) break;
+    if (!(await marketplace.getByRole("button", { name: `Add ${name} to agents`, exact: true }).count())) continue;
     await marketplace.getByRole("button", { name: `Add ${name} to agents` }).click();
     const extraDialog = page.getByRole("dialog", { name, exact: true });
-    await extraDialog.getByRole("checkbox", { name: "Chief", exact: true }).click();
+    const chief = extraDialog.getByRole("checkbox", { name: /^Chief(?: |$)/ });
+    assert.equal(await chief.isChecked(), false);
+    await chief.click();
+    added.push(name);
     await extraDialog.getByRole("button").last().click();
     await extraDialog.waitFor({ state: "detached" });
-    await marketplace
-      .getByRole("button", { name: `Open ${name}` })
+    await ownSkills
+      .getByRole("button", { name: `Open ${name}`, exact: true })
+      .or(seeAll)
       .first()
       .waitFor();
   }
-  await marketplace.getByRole("button", { name: "See all: Your skills", exact: true }).click();
+  await seeAll.click();
   const sort = marketplace.getByRole("button", { name: /^Sort: / });
   await sort.waitFor();
   assert.equal(await sort.getAttribute("aria-label"), "Sort: Most used");
@@ -156,17 +187,12 @@ try {
   steps.push(`Your skills page: each sort closes the menu; Name gives ${(await shownNames()).length} skills in order`);
   await page.keyboard.press("Escape");
   await marketplace.getByRole("tablist", { name: "Source" }).waitFor();
-  await page.evaluate(async (names) => {
-    for (const agent of await window.openbot.agent.listAgents())
-      for (const skill of await window.openbot.skills.listInstalled(agent.id))
-        if (names.includes(skill.name))
-          await window.openbot.skills.uninstall({ agentId: agent.id, skillId: skill.skillId });
-  }, extra);
-  await marketplace.getByRole("button", { name: "See all: Your skills", exact: true }).waitFor({ state: "detached" });
+  await removeExtras();
+  await seeAll.waitFor({ state: "detached" });
 
   await marketplace.getByRole("button", { name: `Add ${SKILL} to agents` }).click();
   await dialog.waitFor();
-  await dialog.getByRole("checkbox", { name: "Chief", exact: true }).click();
+  await dialog.getByRole("checkbox", { name: /^Chief(?: |$)/ }).click();
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "detached" });
   assert.deepEqual(await holders(), []);
@@ -250,5 +276,9 @@ try {
   writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   throw error;
 } finally {
-  await session.close();
+  try {
+    await removeExtras();
+  } finally {
+    await session.close();
+  }
 }

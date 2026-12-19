@@ -62,6 +62,12 @@ export const messages = defineMessages("error.marketplace", {
     'A word in the routine "{name}" is, or contains, a password or other secret that OpenBot keeps. Change that word or that secret, then publish again.',
   "error.marketplace.savedSecretInSkill":
     'A word in the skill "{name}" is, or contains, a password or other secret that OpenBot keeps. Change that word or that secret, then publish again.',
+  "error.marketplace.submissionInvalid": "Check the submission fields and try again.",
+  "error.marketplace.submissionPrivate": "Remove secrets and email addresses before you submit.",
+  "error.marketplace.submissionConflict": "Refresh your submissions before you make another change.",
+  "error.marketplace.submissionVersion": "Enter a version higher than the listed version.",
+  "error.marketplace.submissionLimit": "You reached the submission limit. Try again later.",
+  "error.marketplace.submissionUnavailable": "The review service is unavailable. Try again later.",
   "error.marketplace.catalogLoadFailed": "The marketplace could not be loaded. Try again.",
   "error.marketplace.templateUnreadable": "This shared agent could not be read. Its owner may have removed it.",
 });

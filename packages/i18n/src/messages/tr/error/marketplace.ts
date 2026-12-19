@@ -61,6 +61,12 @@ export const messages = {
     '"{name}" rutinindeki bir kelime, OpenBot\'un sakladığı bir parola veya başka bir gizli bilgiyle aynı ya da onu içeriyor. Bu kelimeyi veya bu gizli bilgiyi değiştirip yeniden yayımlayın.',
   "error.marketplace.savedSecretInSkill":
     '"{name}" becerisindeki bir kelime, OpenBot\'un sakladığı bir parola veya başka bir gizli bilgiyle aynı ya da onu içeriyor. Bu kelimeyi veya bu gizli bilgiyi değiştirip yeniden yayımlayın.',
+  "error.marketplace.submissionInvalid": "Gönderi alanlarını kontrol edip tekrar deneyin.",
+  "error.marketplace.submissionPrivate": "Göndermeden önce gizli bilgileri ve e-posta adreslerini kaldırın.",
+  "error.marketplace.submissionConflict": "Başka bir değişiklik yapmadan önce gönderilerinizi yenileyin.",
+  "error.marketplace.submissionVersion": "Yayımlanan sürümden daha yüksek bir sürüm girin.",
+  "error.marketplace.submissionLimit": "Gönderi sınırına ulaştınız. Daha sonra tekrar deneyin.",
+  "error.marketplace.submissionUnavailable": "İnceleme hizmeti kullanılamıyor. Daha sonra tekrar deneyin.",
   "error.marketplace.catalogLoadFailed": "Pazar yeri getirilemedi. Yeniden deneyin.",
   "error.marketplace.templateUnreadable": "Bu paylaşılan ajan okunamadı. Sahibi onu kaldırmış olabilir.",
 } as const satisfies PartialTranslation<typeof source>;

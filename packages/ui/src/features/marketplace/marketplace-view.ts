@@ -1,3 +1,4 @@
+import type { CommunityKind } from "@openbot/contracts/community-marketplace";
 import {
   type MarketplaceAgentDetail,
   type MarketplaceAgentSummary,
@@ -15,6 +16,8 @@ import type { MarketplaceApp, MarketplaceModel } from "./marketplace-model";
 
 export type MarketplaceView =
   | { kind: "browse" }
+  | { kind: "community"; id: string }
+  | { kind: "submission"; id: string }
   | { kind: "agent"; listing: MarketplaceAgentSummary; detail?: MarketplaceAgentDetail | undefined }
   | { kind: "agentGroup"; category: SkillCategory }
   | { kind: "skill"; listing: MarketplaceSkillSummary }
@@ -28,14 +31,28 @@ export type SkillGroup = "yours" | SkillCategory;
 
 export type SkillSource = "verified" | "public";
 
-export type MarketplaceTab = "apps" | "agents" | "skills";
+export type SubmissionDialog =
+  | { mode: "new"; kind: CommunityKind }
+  | { mode: "edit" | "version" | "revise"; id: string };
 
-export const MARKETPLACE_TABS: readonly MarketplaceTab[] = ["apps", "agents", "skills"];
+export const COMMUNITY_TAB = {
+  app: "apps",
+  agent: "agents",
+  skill: "skills",
+  dashboard: "dashboards",
+  theme: "themes",
+} as const satisfies Record<CommunityKind, string>;
+
+export type MarketplaceTab = (typeof COMMUNITY_TAB)[CommunityKind];
+
+export const MARKETPLACE_TABS = Object.values(COMMUNITY_TAB);
 
 export const MARKETPLACE_TAB_LABEL = {
   agents: "marketplace.tab.agents",
   apps: "marketplace.tab.apps",
   skills: "marketplace.tab.skills",
+  dashboards: "marketplace.tab.dashboards",
+  themes: "marketplace.tab.themes",
 } as const satisfies Record<MarketplaceTab, string>;
 
 export interface MarketplaceNavigationState {
@@ -45,6 +62,8 @@ export interface MarketplaceNavigationState {
   agentSource: SkillSource | null;
   skillSort: MarketplaceSkillSort;
   skillSource: SkillSource | null;
+  communitySource: Record<"apps" | "dashboards" | "themes", SkillSource | null>;
+  submissionDialog: SubmissionDialog | null;
   missingApp: string | null;
   missingListing: MarketplaceListingKind | null;
   appGroup: SkillCategory | null;
@@ -53,6 +72,14 @@ export interface MarketplaceNavigationState {
 export function sourceVerified(source: SkillSource | null): boolean | undefined {
   if (source === null) return undefined;
   return source === "verified";
+}
+
+export function publishedRevisions(model: MarketplaceModel, kind: "agent" | "skill"): string {
+  const published = (model.community?.submissions() ?? [])
+    .filter((item) => item.listing.kind === kind && (item.status === "listed" || item.status === "verified"))
+    .map((item) => `${item.listing.revision}:${item.status}`)
+    .join(",");
+  return `${model.community?.catalogRevision() ?? 0}/${published}`;
 }
 
 export interface MarketplaceNavigation {
@@ -73,6 +100,8 @@ function initialState(): MarketplaceNavigationState {
     agentSource: null,
     skillSort: "installs",
     skillSource: null,
+    communitySource: { apps: null, dashboards: null, themes: null },
+    submissionDialog: null,
     missingApp: null,
     missingListing: null,
     appGroup: null,
@@ -108,6 +137,7 @@ export function createMarketplaceNavigation(): MarketplaceNavigation {
     show: (tab, view) =>
       set((draft) => {
         draft.tab = tab;
+        draft.submissionDialog = null;
         draft.missingApp = null;
         draft.missingListing = null;
         if (view) draft.stack = [draft.stack[0] ?? { kind: "browse" }, view];
@@ -141,7 +171,7 @@ export function consumeAppSetup(nav: MarketplaceNavigation, id: string): void {
 }
 
 export function isMarketplaceTab(value: string): value is MarketplaceTab {
-  return value === "apps" || value === "agents" || value === "skills";
+  return MARKETPLACE_TABS.some((tab) => tab === value);
 }
 
 export function serverAddress(server: McpServerConfig): string {

@@ -9,8 +9,10 @@ import {
   decodeStorageDisk,
   type MachineAlertSettings,
   type OpenBotDesktopApi,
+  parseDashboardPageRead,
 } from "@openbot/contracts/ipc";
 import {
+  DASHBOARD_PAGE_IMPORT_CAPABILITY,
   DASHBOARD_PAGES_CAPABILITY,
   DASHBOARD_PAGES_ROUTES,
 } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
@@ -52,6 +54,7 @@ export function webMachineCalls(
     | "changeDashboard"
     | "listDashboardPages"
     | "getDashboardPage"
+    | "importDashboardPage"
     | "changeDashboardPages"
   >;
   hostAdmin: NonNullable<FilesPort["hostAdmin"]>;
@@ -115,6 +118,11 @@ export function webMachineCalls(
         hasCapability(DASHBOARD_PAGES_CAPABILITY)
           ? request(serverId)("POST", DASHBOARD_PAGES_ROUTES.read, decodeDashboardPageRead, { pageId: read.pageId })
           : null,
+      importDashboardPage: async (input, serverId) => {
+        if (!hasCapability(DASHBOARD_PAGE_IMPORT_CAPABILITY) || !hasCapability(DASHBOARD_PAGES_CAPABILITY))
+          throw new Error(currentText().t("error.team.dashboardPagesUnsupported"));
+        return request(serverId)("POST", DASHBOARD_PAGES_ROUTES.import, parseDashboardPageRead, { ...input });
+      },
       changeDashboardPages: async (action, serverId) => {
         if (!hasCapability(DASHBOARD_PAGES_CAPABILITY))
           throw new Error(currentText().t("error.team.dashboardPagesUnsupported"));

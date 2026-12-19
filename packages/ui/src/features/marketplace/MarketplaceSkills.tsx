@@ -32,6 +32,7 @@ import { DialogAgents, type DialogSkill } from "./MarketplaceAgentsDialog";
 import { useInstalls } from "./MarketplaceCards";
 import { ListingPanel, MenuCheck, MissingNotice, SkillMark } from "./MarketplaceParts";
 import { UnusedLibrarySkills } from "./MarketplaceSkillLibrary";
+import { SubmitButton } from "./MarketplaceSubmitDialog";
 import { createGithubRead, GithubTrustNote, githubLinkOf, githubListings } from "./marketplace-github";
 import { CATEGORY_LABELS, createMarketplaceListing } from "./marketplace-listing";
 import type { MarketplaceModel } from "./marketplace-model";
@@ -48,6 +49,7 @@ import {
 import {
   type MarketplaceNavigation,
   type MarketplaceScope,
+  publishedRevisions,
   type SkillGroup,
   type SkillSource,
   sourceVerified,
@@ -100,12 +102,15 @@ function createSkillRows(scope: MarketplaceScope, items: () => readonly Marketpl
   const all = createMemo(() => userSkills(model(), scope.skills.items()));
   const asked = new Set<string>();
   createEffect(
-    () => all().filter((skill) => skill.origin !== "local" && !asked.has(skill.skillId) && !listingOf(skill.skillId)),
+    () =>
+      all()
+        .filter((skill) => skill.origin !== "local" && !asked.has(skill.skillId) && !listingOf(skill.skillId))
+        .map((skill) => skill.skillId),
     (missing) => {
-      for (const skill of missing) {
-        asked.add(skill.skillId);
+      for (const id of missing) {
+        asked.add(id);
         void model()
-          .skillListing(skill.skillId)
+          .skillListing(id)
           .then((listing) => {
             if (!listing) return;
             setRead((draft) => {
@@ -219,6 +224,8 @@ function LibraryRow(props: {
 function OwnRows(props: { scope: MarketplaceScope; rows: SkillRows; skills: readonly InstalledSkill[] }) {
   const words = useSkillWords(() => props.scope.model);
   const version = (skillId: string) => props.rows.listingOf(skillId)?.version;
+  const reference = (skill: InstalledSkill) =>
+    props.rows.listingOf(skill.skillId) ?? { id: skill.skillId, name: skill.name };
   return (
     <ul class="marketplace-app-list marketplace-skill-list">
       <For each={props.skills} keyed={(skill) => skill.skillId}>
@@ -231,19 +238,8 @@ function OwnRows(props: { scope: MarketplaceScope; rows: SkillRows; skills: read
             fallback={words.restingLine(skill())}
             onOpen={() => props.rows.open(skill().skillId)}
           >
-            <UpdateButton
-              model={props.scope.model}
-              skill={{ id: skill().skillId, name: skill().name }}
-              version={version(skill().skillId)}
-            />
-            <DialogAgents
-              model={props.scope.model}
-              skill={{
-                id: skill().skillId,
-                name: skill().name,
-                iconUrl: props.rows.listingOf(skill().skillId)?.iconUrl,
-              }}
-            />
+            <UpdateButton model={props.scope.model} skill={reference(skill())} version={version(skill().skillId)} />
+            <DialogAgents model={props.scope.model} skill={reference(skill())} />
           </LibraryRow>
         )}
       </For>
@@ -272,7 +268,11 @@ function CatalogRows(props: { scope: MarketplaceScope; rows: SkillRows; skills: 
   );
 }
 
-export function SourceSwitch(props: { value: SkillSource | null; onChange: (source: SkillSource | null) => void }) {
+export function SourceSwitch(props: {
+  value: SkillSource | null;
+  onChange: (source: SkillSource | null) => void;
+  includePublic?: boolean;
+}) {
   const { t } = useText();
   return (
     <SlidingTabs.Root
@@ -281,7 +281,7 @@ export function SourceSwitch(props: { value: SkillSource | null; onChange: (sour
     >
       <SlidingTabs.List class="marketplace-skill-source" aria-label={t("marketplace.skills.sourceLabel")}>
         <SlidingTabs.Trigger value="all">{t("marketplace.skills.source.all")}</SlidingTabs.Trigger>
-        <For each={SOURCES}>
+        <For each={SOURCES.filter((source) => props.includePublic !== false || source === "verified")}>
           {(source) => (
             <SlidingTabs.Trigger value={source}>
               <Show when={source === "verified"}>
@@ -418,7 +418,7 @@ function GithubSkills(props: { scope: MarketplaceScope; link: string }) {
       <Switch>
         <Match when={failed()}>
           {(message) => (
-            <div class="marketplace-empty" role="alert">
+            <div class="marketplace-empty">
               <Text as="p" variant="body-sm" tone="muted" id="marketplace-skills-github">
                 {message()}
               </Text>
@@ -501,6 +501,7 @@ export function SkillLibrary(props: { scope: MarketplaceScope; noMatch: JSX.Elem
         <div class="marketplace-toolbar">
           <MarketplaceSearch nav={nav()} placeholder={searchHint()} />
           <CreateSkill model={model()} />
+          <SubmitButton scope={props.scope} kind="skill" />
         </div>
       </header>
       <Show when={githubLink()} fallback={<SkillCatalog scope={props.scope} rows={rows} noMatch={props.noMatch} />}>
@@ -674,9 +675,10 @@ function createFeatured(
   onCleanup(() => {
     version++;
   });
+  const revision = createMemo(() => publishedRevisions(scope.model, "skill"));
   createEffect(
-    () => sourceVerified(scope.nav.state.skillSource),
-    (verified) => {
+    () => [sourceVerified(scope.nav.state.skillSource), revision()] as const,
+    ([verified]) => {
       const current = ++version;
       void untrack(() =>
         scope.model.listSkills({
@@ -716,6 +718,7 @@ function CategoryPage(props: { scope: MarketplaceScope; category: SkillCategory 
   const nav = () => props.scope.nav;
   const listing = createMarketplaceListing({
     list: (query) => props.scope.model.listSkills(query),
+    revision: () => publishedRevisions(props.scope.model, "skill"),
     query: () => nav().state.query,
     category: () => category,
     sort: () => nav().state.skillSort,

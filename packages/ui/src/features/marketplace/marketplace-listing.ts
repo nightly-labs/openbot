@@ -32,6 +32,9 @@ export interface CatalogItem {
   creatorName: string;
   creatorAvatarUrl?: string | null;
   category?: SkillCategory;
+  verified?: boolean;
+  version?: number;
+  updatedAt?: string;
 }
 
 type CatalogPage<T> = { items: T[]; nextCursor: string | null };
@@ -59,11 +62,12 @@ async function loadHomePage<T extends CatalogItem>(
 }
 
 export class MarketplaceHomeCache<T extends CatalogItem> {
-  #entry: { loadedAt: number; page: Promise<CatalogPage<T>> } | null = null;
+  #entry: { loadedAt: number; revision: string; page: Promise<CatalogPage<T>> } | null = null;
 
-  load(list: CatalogList<T>): Promise<CatalogPage<T>> {
-    if (this.#entry && Date.now() - this.#entry.loadedAt < HOME_CACHE_MS) return this.#entry.page;
-    const entry = { loadedAt: Date.now(), page: loadHomePage(list) };
+  load(list: CatalogList<T>, revision = ""): Promise<CatalogPage<T>> {
+    if (this.#entry?.revision === revision && Date.now() - this.#entry.loadedAt < HOME_CACHE_MS)
+      return this.#entry.page;
+    const entry = { loadedAt: Date.now(), revision, page: loadHomePage(list) };
     this.#entry = entry;
     entry.page.catch(() => {
       if (this.#entry === entry) this.#entry = null;
@@ -79,6 +83,9 @@ function same(a: CatalogItem, b: CatalogItem) {
     a.description === b.description &&
     a.creatorName === b.creatorName &&
     a.creatorAvatarUrl === b.creatorAvatarUrl &&
+    a.verified === b.verified &&
+    a.version === b.version &&
+    a.updatedAt === b.updatedAt &&
     a.category === b.category
   );
 }
@@ -95,13 +102,14 @@ export interface MarketplaceListing<T> {
 }
 
 interface ListingFilter {
+  revision: string;
   category: SkillCategory | null;
   sort: MarketplaceSkillSort;
   verified: boolean | undefined;
 }
 
 function sameFilter(a: ListingFilter, b: ListingFilter) {
-  return a.category === b.category && a.sort === b.sort && a.verified === b.verified;
+  return a.category === b.category && a.sort === b.sort && a.verified === b.verified && a.revision === b.revision;
 }
 
 export function createMarketplaceListing<T extends CatalogItem>(options: {
@@ -109,10 +117,12 @@ export function createMarketplaceListing<T extends CatalogItem>(options: {
   homeCache?: MarketplaceHomeCache<T> | undefined;
   query: () => string;
   category: () => SkillCategory | null;
+  revision: () => string;
   sort?: (() => MarketplaceSkillSort) | undefined;
   verified?: (() => boolean | undefined) | undefined;
 }): MarketplaceListing<T> {
   const filter = (): ListingFilter => ({
+    revision: options.revision(),
     category: options.category(),
     sort: options.sort?.() ?? "installs",
     verified: options.verified?.(),
@@ -128,7 +138,7 @@ export function createMarketplaceListing<T extends CatalogItem>(options: {
   let requestVersion = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  async function load({ category, sort, verified }: ListingFilter, query: string, cursor?: string) {
+  async function load({ category, sort, verified, revision }: ListingFilter, query: string, cursor?: string) {
     const version = ++requestVersion;
     const trimmed = query.trim();
     const keepVisible = !cursor && Boolean(trimmed) && state.items.length > 0;
@@ -144,7 +154,9 @@ export function createMarketplaceListing<T extends CatalogItem>(options: {
     try {
       const home = !category && !trimmed && !cursor && sort === "installs";
       const cache = verified === undefined ? options.homeCache : undefined;
-      const homePage = home ? await (cache ? cache.load(options.list) : loadHomePage(options.list, verified)) : null;
+      const homePage = home
+        ? await (cache ? cache.load(options.list, revision) : loadHomePage(options.list, verified))
+        : null;
       const page = homePage
         ? null
         : await options.list({

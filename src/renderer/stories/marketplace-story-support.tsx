@@ -17,6 +17,7 @@ import {
 } from "@openbot/contracts/ipc";
 import type { McpConnectFlow } from "@openbot/contracts/mcp-connect-flows";
 import { sourceText } from "@openbot/i18n";
+import { Toaster, toast } from "@openbot/ui";
 import { CONNECTOR_LISTINGS } from "@openbot/ui/features/connectors/connector-catalog";
 import { Marketplace } from "@openbot/ui/features/marketplace/Marketplace";
 import { AgentsDialog } from "@openbot/ui/features/marketplace/MarketplaceAgentsDialog";
@@ -37,7 +38,6 @@ import { McpConnectDialog } from "@openbot/ui/features/settings/McpConnectDialog
 import type { McpConnectSubject } from "@openbot/ui/features/settings/McpConnectShell";
 import type { MarketplacePluginApp } from "@openbot/ui/features/settings/marketplace-plugins";
 import { currentText } from "@openbot/ui/text";
-import type { JSX } from "@solidjs/web";
 import { createSignal, createStore, onSettled, Show, untrack } from "solid-js";
 import { fn } from "storybook/test";
 import { McpServerControls } from "../src/features/servers/McpServerControls";
@@ -45,6 +45,7 @@ import { McpServerForm } from "../src/features/servers/McpServerForm";
 import type { McpPanelSignInApp } from "../src/features/servers/McpSignInAppSection";
 import type { McpServerTools } from "../src/features/servers/mcp-server-tools";
 import { MARKETPLACE_PLUGINS } from "../src/features/settings/marketplace-plugin-catalog";
+import { marketplaceToast } from "../src/features/settings/marketplace-toast";
 import {
   STORY_AGENT_SUMMARIES,
   STORY_MARKETPLACE_AGENT_DETAILS,
@@ -55,6 +56,7 @@ import {
   STORY_MCP_SERVERS,
 } from "../src/preview/fixtures";
 import { CONNECTED_CONNECTOR_DETAILS, STORY_CONNECTOR_DETAILS, storyConnectorSet } from "./connector-fixtures";
+import { storyCommunity } from "./marketplace-community-data";
 import { type ConnectOutcome, connectAs, subjectFor } from "./mcp-connect-stage";
 
 type ConnectFlows = readonly [McpConnectFlow, ...McpConnectFlow[]];
@@ -289,11 +291,11 @@ export interface StoryProps {
   manyAgents?: boolean;
   noSkills?: boolean;
   signInAppNeeded?: boolean;
+  submissionLoadFailed?: boolean;
   dialogSkill?: string;
   agentStates?: Readonly<Record<string, "added" | "update">>;
   xAgent?: boolean;
   startServers?: readonly McpServerConfig[];
-  children?: (context: { model: MarketplaceModel; nav: MarketplaceNavigation }) => JSX.Element;
 }
 
 const X_LISTING: MarketplaceAgentDetail = {
@@ -386,11 +388,11 @@ export function MarketplaceStory(props: StoryProps) {
     manyAgents,
     noSkills,
     signInAppNeeded,
+    submissionLoadFailed,
     dialogSkill,
     agentStates,
     xAgent,
     startServers,
-    children,
   } = untrack(() => ({ ...props }));
   const details = connected ? CONNECTED_CONNECTOR_DETAILS : STORY_CONNECTOR_DETAILS;
   const agents = empty ? [] : STORY_MARKETPLACE_AGENTS;
@@ -416,7 +418,6 @@ export function MarketplaceStory(props: StoryProps) {
     installed: Record<string, InstalledSkill[]>;
     apps: MarketplaceApp[];
     busy: Record<string, true>;
-    notice: string;
     deletedLibrarySkills: string[];
   }>({
     deletedLibrarySkills: [],
@@ -424,7 +425,7 @@ export function MarketplaceStory(props: StoryProps) {
     installed: noSkills ? {} : startSkills(userAgents),
     apps: [
       ...connectorApps,
-      storyXApp(xAgent ? X_AGENT : null),
+      untrack(() => storyXApp(xAgent ? X_AGENT : null)),
       ...[
         ...STORY_MARKETPLACE_PLUGINS,
         ...(macOS ? APPLE_APPS : []),
@@ -457,9 +458,7 @@ export function MarketplaceStory(props: StoryProps) {
       ),
     ],
     busy: {},
-    notice: "",
   });
-  const [error, setError] = createSignal<string | null>(null);
   const [access, setAccess] = createSignal<Record<string, McpServerAccess>>({});
   const [open, setOpen] = createSignal(true);
   const [askOnInstall, setAskOnInstall] = createSignal(true);
@@ -566,22 +565,22 @@ export function MarketplaceStory(props: StoryProps) {
   const [dialogOpen, setDialogOpen] = createSignal(true);
 
   const [signIns, setSignIns] = createSignal<Record<string, McpSignInState>>({});
-  const [savedSignInApp, setSavedSignInApp] = createSignal<McpSignInApp | null>(null);
-  const storySignInAppState = () => ({ redirectUrl: STORY_SIGN_IN_CALLBACK, app: savedSignInApp() });
+  let savedSignInApp: McpSignInApp | null = null;
+  const storySignInAppState = () => ({ redirectUrl: STORY_SIGN_IN_CALLBACK, app: savedSignInApp });
   const storySignInApp: McpPanelSignInApp | undefined = signInAppNeeded
     ? {
         load: async () => storySignInAppState(),
         save: async (input) => {
-          setSavedSignInApp({
+          savedSignInApp = {
             clientId: input.clientId,
             secretSaved:
-              input.clientSecret === null ? (savedSignInApp()?.secretSaved ?? false) : input.clientSecret !== "",
+              input.clientSecret === null ? (savedSignInApp?.secretSaved ?? false) : input.clientSecret !== "",
             scope: input.scope,
-          });
+          };
           return storySignInAppState();
         },
         remove: async () => {
-          setSavedSignInApp(null);
+          savedSignInApp = null;
           return storySignInAppState();
         },
       }
@@ -602,6 +601,7 @@ export function MarketplaceStory(props: StoryProps) {
       else draft.apps[index] = app;
     });
   const serverTools: McpServerTools = {
+    onError: marketplaceToast.error,
     servers: customServers,
     signIns,
     save: async (config) => {
@@ -633,6 +633,7 @@ export function MarketplaceStory(props: StoryProps) {
     endSignInRequest: () => {},
   };
   const model: MarketplaceModel = {
+    community: storyCommunity(Boolean(empty), Boolean(member), submissionLoadFailed),
     listAgents: async (query) => page<MarketplaceAgentSummary>(agents, query),
     loadAgent: async (id) => (id === X_AGENT_LISTING_ID ? X_LISTING : STORY_MARKETPLACE_AGENT_DETAILS[id]),
     agentState: (listing) => (member ? null : (state.added[listing.id] ?? "add")),
@@ -642,8 +643,8 @@ export function MarketplaceStory(props: StoryProps) {
         if (listing.id === X_AGENT_LISTING_ID)
           draft.apps = draft.apps.map((app) => (app.kind === "x" ? storyXApp(X_AGENT) : app));
         draft.added[listing.id] = "added";
-        draft.notice = `${listing.name} added.`;
       });
+      toast.success(`${listing.name} added.`);
       return true;
     },
     openChat: () => setOpen(false),
@@ -813,22 +814,17 @@ export function MarketplaceStory(props: StoryProps) {
           askOnInstall,
           setAskOnInstall,
           request: async () => {
-            setState((draft) => {
-              draft.notice = currentText().t("marketplace.app.automation.allowed");
-            });
+            toast.success(currentText().t("marketplace.app.automation.allowed"));
           },
         }
       : undefined,
-
-    error,
-    clearError: () => setError(null),
-    notice: () => state.notice,
   };
   const nav = createMarketplaceNavigation();
   onSettled(() => start?.(nav));
   return (
     <>
       <Marketplace model={model} nav={nav} open={open()} onOpenChange={setOpen} />
+      <Toaster />
       <Show when={dialogOpen() && dialogListing}>
         {(skill) => <AgentsDialog model={model} skill={skill()} onClose={() => setDialogOpen(false)} />}
       </Show>
@@ -836,6 +832,7 @@ export function MarketplaceStory(props: StoryProps) {
         {(step) => (
           <McpConnectDialog
             subject={step.subject}
+            onError={marketplaceToast.error}
             flows={step.flows}
             onTest={server(step.subject.name)}
             onSignIn={signIn(step.subject.name)}
@@ -845,7 +842,6 @@ export function MarketplaceStory(props: StoryProps) {
           />
         )}
       </Show>
-      {children?.({ model, nav })}
     </>
   );
 }
