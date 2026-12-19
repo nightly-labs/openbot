@@ -72,7 +72,12 @@ import {
 } from "../protocol";
 import type { AgentMemories } from "./agent-memories";
 import { answerFilePaths } from "./answer-file-paths";
-import type { AttentionBrowserHost, AttentionRegistry, CodexSubagentParent } from "./attention-registry";
+import type {
+  AttentionBrowserHost,
+  AttentionRegistry,
+  CodexSubagentLookup,
+  CodexSubagentParent,
+} from "./attention-registry";
 import type { BrowserUploadTarget } from "./browser-uploads";
 import { type ContextCompaction, compactsOnRequest } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -146,6 +151,7 @@ import {
 } from "./routine-quiet-runs";
 import { type SkillLoad, skillLoads, skillLoadTokens } from "./skill-loads";
 import {
+  codexSubagentStatus,
   endCodexChild,
   foldCodexChildItem,
   foldCodexSubagentActivity,
@@ -475,6 +481,12 @@ export interface McpToolTurn {
   turnId: string;
 }
 
+interface CodexChildTurn {
+  turnId: string;
+  client: AgentClient;
+  parentTurnId?: string;
+}
+
 interface RunningTurn {
   client: AgentClient;
   agentId: string;
@@ -588,7 +600,11 @@ export class TurnLifecycle {
   readonly #completingTurns = new Set<string>();
   readonly #lastEventAt = new Map<string, number>();
   readonly #codexChildren = new Map<string, CodexSubagentParent>();
-  readonly #codexChildTurns = new Map<string, { turnId: string; client: AgentClient }>();
+  readonly #codexOwners = new Map<
+    string,
+    { agentId: string; threadId: string; client: AgentClient; sawTurn: boolean }
+  >();
+  readonly #codexChildTurns = new Map<string, CodexChildTurn>();
   readonly #subagentTurns = new Map<string, Set<string>>();
   readonly #subagentThreads = new Map<string, string>();
   readonly #waitingThreads = new Map<string, { agentId: string; client: AgentClient; since: number }>();
@@ -599,6 +615,7 @@ export class TurnLifecycle {
     this.#mailbox = options.mailbox;
     this.#mailboxSync = options.mailboxSync;
     this.#conversation = options.conversation;
+    this.#conversation.onThreadReleased((threadId) => this.#forgetCodexSession(threadId));
     this.#providers = options.providers;
     this.#memories = options.memories;
     this.#instructions = options.instructions;
@@ -669,6 +686,7 @@ export class TurnLifecycle {
     this.#loopRestartChats.delete(agentId);
     for (const [childId, parent] of this.#codexChildren)
       if (parent.agentId === agentId) this.#codexChildren.delete(childId);
+    for (const [childId, owner] of this.#codexOwners) if (owner.agentId === agentId) this.#codexOwners.delete(childId);
     for (const [threadId, stop] of this.#stopNotes) if (stop.agentId === agentId) this.#stopNotes.delete(threadId);
     for (const [deliveryId, stop] of this.#stoppedTaskDeliveries)
       if (stop.agentId === agentId) this.#stoppedTaskDeliveries.delete(deliveryId);
@@ -922,6 +940,7 @@ export class TurnLifecycle {
     this.#loopRestartTurns.clear();
     this.#lastEventAt.clear();
     this.#codexChildren.clear();
+    this.#codexOwners.clear();
     this.#codexChildTurns.clear();
     this.#waitingThreads.clear();
     this.#itemTurns.clear();
@@ -940,6 +959,7 @@ export class TurnLifecycle {
     options: { keepRecoverable?: boolean } = {},
   ) {
     const endedChildren: string[] = [];
+    for (const [childId, owner] of this.#codexOwners) if (owner.client === client) this.#codexOwners.delete(childId);
     for (const [threadId, live] of this.#codexChildTurns)
       if (live.client === client) {
         this.#codexChildTurns.delete(threadId);
@@ -2178,7 +2198,7 @@ export class TurnLifecycle {
       case "turn/started": {
         if (threadId && !agentId && source.provider === "codex") {
           const childTurnId = getString(getRecord(params, "turn"), "id");
-          if (childTurnId) this.#codexChildTurns.set(threadId, { turnId: childTurnId, client: source });
+          if (childTurnId) this.#startCodexChild(threadId, childTurnId, source);
           return;
         }
         if (!threadId || !agentId) return;
@@ -2382,8 +2402,8 @@ export class TurnLifecycle {
               source,
             ).pipe(Effect.forkIn(this.#scope, { startImmediately: true }));
         }
-        if (item.type === "collabAgentToolCall") this.#applyCodexSubagents(agentId, threadId, turnId, item);
-        if (item.type === "subAgentActivity") this.#applyCodexSubagentActivity(agentId, threadId, turnId, item);
+        if (item.type === "collabAgentToolCall") this.#applyCodexSubagents(agentId, threadId, turnId, item, source);
+        if (item.type === "subAgentActivity") this.#applyCodexSubagentActivity(agentId, threadId, turnId, item, source);
         const threadItem = toThreadItem(item);
         if (!threadItem) return;
         yield* this.#applyItem(agentId, threadId, turnId, threadItem, notification.method === "item/completed");
@@ -2415,7 +2435,8 @@ export class TurnLifecycle {
       case "turn/completed": {
         if (threadId && !agentId) {
           const turn = getRecord(params, "turn");
-          if (this.#codexChildTurns.get(threadId)?.turnId === getString(turn, "id")) {
+          const live = this.#codexChildTurns.get(threadId);
+          if (live?.client === source && live.turnId === getString(turn, "id")) {
             this.#codexChildTurns.delete(threadId);
             this.#endCodexChild(threadId, getString(turn, "status"));
           }
@@ -2583,7 +2604,11 @@ export class TurnLifecycle {
         );
         return;
       }
+      case "thread/closed":
+        if (threadId && source.provider === "codex") this.#forgetCodexSession(threadId, source);
+        return;
       case "thread/archived": {
+        if (threadId && source.provider === "codex") this.#forgetCodexSession(threadId, source);
         if (threadId && this.#conversation.loadedClientFor(threadId) === source)
           this.#conversation.unloadThread(threadId);
         return;
@@ -5098,25 +5123,39 @@ export class TurnLifecycle {
     return false;
   }
 
-  #applyCodexSubagents(agentId: string, threadId: string, turnId: string, item: DynamicRecord): void {
+  #applyCodexSubagents(
+    agentId: string,
+    threadId: string,
+    turnId: string,
+    item: DynamicRecord,
+    client: AgentClient,
+  ): void {
+    for (const [child, state] of Object.entries(getRecord(item, "agentsStates") ?? {}))
+      if (codexSubagentStatus(getString(state, "status"))) this.#endCodexFollowUp(child, turnId, client);
     const snapshot = this.#conversation.ensureSnapshot(agentId, threadId);
     const current = snapshot.messages.find((candidate) => candidate.id === `${turnId}:subagents`)?.subagents ?? [];
     const subagents = foldCodexSubagentItem(current, item, new Date().toISOString());
     const clamped = subagents && clampConversationSubagents(subagents);
     if (!clamped) return;
     for (const subagent of clamped)
-      if (subagent.status === "running") this.#codexChildren.set(subagent.id, { agentId, threadId, turnId });
+      if (subagent.status === "running") this.#trackCodexChild(subagent.id, { agentId, threadId, turnId }, client);
       else this.#codexChildren.delete(subagent.id);
     this.#applySubagents(agentId, threadId, turnId, clamped);
   }
 
-  #applyCodexSubagentActivity(agentId: string, threadId: string, turnId: string, item: DynamicRecord): void {
+  #applyCodexSubagentActivity(
+    agentId: string,
+    threadId: string,
+    turnId: string,
+    item: DynamicRecord,
+    client: AgentClient,
+  ): void {
     const childThreadId = getString(item, "agentThreadId");
     if (!childThreadId) return;
     const kind = getString(item, "kind");
     const starts = kind === "started" || kind === "interacted";
     if (starts && (kind === "started" || !this.#codexChildren.has(childThreadId)))
-      this.#codexChildren.set(childThreadId, { agentId, threadId, turnId });
+      this.#trackCodexChild(childThreadId, { agentId, threadId, turnId }, client);
     const parent = this.#codexChildren.get(childThreadId) ?? { agentId, threadId, turnId };
     const snapshot = this.#conversation.ensureSnapshot(parent.agentId, parent.threadId);
     const id = `${parent.turnId}:subagents`;
@@ -5127,7 +5166,10 @@ export class TurnLifecycle {
     const subagents = foldCodexSubagentActivity(current, item, new Date().toISOString());
     const clamped = subagents && clampConversationSubagents(subagents);
     if (clamped) this.#applySubagents(parent.agentId, parent.threadId, parent.turnId, clamped);
-    if (!starts) this.#codexChildren.delete(childThreadId);
+    if (!starts) {
+      this.#codexChildren.delete(childThreadId);
+      this.#endCodexFollowUp(childThreadId, turnId, client);
+    }
   }
 
   workingCodexChildren(
@@ -5149,7 +5191,7 @@ export class TurnLifecycle {
       .filter(([, parent]) => parent.turnId === turnId)
       .flatMap(([threadId]) => {
         const live = this.#codexChildTurns.get(threadId);
-        return live ? [{ threadId, ...live }] : [];
+        return live ? [{ threadId, client: live.client, turnId: live.turnId }] : [];
       });
   }
 
@@ -5171,9 +5213,70 @@ export class TurnLifecycle {
     if (subagents) this.#applySubagents(parent.agentId, parent.threadId, parent.turnId, subagents);
   }
 
-  codexSubagentParent(childThreadId: string): CodexSubagentParent | undefined {
-    return this.#codexChildren.get(childThreadId);
+  #endCodexFollowUp(child: string, turnId: string, client: AgentClient): void {
+    const live = this.#codexChildTurns.get(child);
+    if (live?.client === client && live.parentTurnId === turnId) this.#codexChildTurns.delete(child);
   }
+
+  #forgetCodexSession(threadId: string, client?: AgentClient): void {
+    for (const [child, owner] of this.#codexOwners)
+      if ((!client || owner.client === client) && (child === threadId || owner.threadId === threadId))
+        this.#codexOwners.delete(child);
+  }
+
+  #trackCodexChild(child: string, parent: CodexSubagentParent, client: AgentClient): void {
+    const { agentId, threadId } = parent;
+    if (client.provider !== "codex" || this.#conversation.openClientFor(threadId) !== client) return;
+    if (this.#conversation.agentForThread(child)) return;
+    const owner = this.#codexOwners.get(child);
+    if (owner && (owner.client !== client || owner.threadId !== threadId || owner.agentId !== agentId)) return;
+    if (!owner) {
+      const sawTurn = this.#codexChildTurns.get(child)?.client === client;
+      this.#codexOwners.set(child, { agentId, threadId, client, sawTurn });
+    }
+    this.#codexChildren.set(child, parent);
+  }
+
+  #startCodexChild(child: string, turnId: string, client: AgentClient): void {
+    const owner = this.#codexOwners.get(child);
+    const previous = this.#codexChildTurns.get(child);
+    if (previous?.client === client && previous.turnId === turnId) return;
+    const live: CodexChildTurn = { turnId, client };
+    this.#codexChildTurns.set(child, live);
+    if (!owner || owner.client !== client) return;
+    const resumed = owner.sawTurn || !this.#codexChildren.has(child);
+    owner.sawTurn = true;
+    if (!resumed) return;
+    const matches = [...this.#runningTurns].filter(
+      ([, parent]) =>
+        parent.client === client && parent.threadId === owner.threadId && parent.agentId === owner.agentId,
+    );
+    const [current] = matches;
+    if (current && matches.length === 1) live.parentTurnId = current[0];
+  }
+
+  readonly codexSubagentParent: CodexSubagentLookup = (child, turnId, client) => {
+    const owner = this.#codexOwners.get(child);
+    if (!owner || owner.client !== client) return;
+    const { agentId, threadId } = owner;
+    if (
+      this.#conversation.agentForThread(threadId) !== agentId ||
+      this.#conversation.openClientFor(threadId) !== client
+    ) {
+      this.#codexOwners.delete(child);
+      return;
+    }
+    const live = this.#codexChildTurns.get(child);
+    if (live ? live.client !== client || live.turnId !== turnId : owner.sawTurn) return;
+    const active = this.#codexChildren.get(child);
+    if (live?.parentTurnId) {
+      const parent = this.#runningTurns.get(live.parentTurnId);
+      if (parent?.client === client && parent.agentId === agentId && parent.threadId === threadId)
+        return { agentId, threadId, turnId: live.parentTurnId };
+      if (active?.turnId !== live.parentTurnId) return;
+    }
+    return active?.agentId === agentId && active.threadId === threadId ? active : undefined;
+  };
 
   #applyCodexChildItem(childThreadId: string, item: DynamicRecord | null): void {
     const parent = this.#codexChildren.get(childThreadId);

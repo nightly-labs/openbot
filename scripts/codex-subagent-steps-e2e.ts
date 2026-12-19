@@ -52,13 +52,62 @@ const consent = (threadId, turnId) =>
       _meta: { codex_approval_kind: "mcp_tool_call", persist: ["always"] } } });
   }).then((result) => (result && result.action) || "error");
 let toolCalls = 0;
-const readAgent = (threadId, turnId) =>
+const readAgent = (threadId, turnId, args = {}) =>
   new Promise((done) => {
     const id = "tool-" + ++toolCalls;
     answers.set(id, done);
-    write({ id, method: "item/tool/call", params: { threadId, turnId, callId: id, namespace: "openbot", tool: "read_agent", arguments: {} } });
+    write({ id, method: "item/tool/call", params: { threadId, turnId, callId: id, namespace: "openbot", tool: "read_agent", arguments: args } });
   }).then((result) => (result && result.success ? JSON.parse(result.contentItems[0].text).id : "error"));
+async function followUp(threadId, turnId) {
+  const start = (threadId, id) => write({ method: "turn/started", params: { threadId, turn: { id } } });
+  const finish = (threadId, id) => write({ method: "turn/completed", params: { threadId, turn: { id, status: "completed" } } });
+  const item = (item) => write({ method: "item/completed", params: { threadId, turnId, item } });
+  const owner = await readAgent(threadId, turnId);
+  start("child-2", "follow-up");
+  const first = await readAgent("child-2", "follow-up");
+  const withId = await readAgent("child-2", "follow-up", { agentId: owner });
+  const approval = await consent("child-2", "follow-up");
+  const late = await readAgent("child-2", "child-turn-2");
+  const staleApproval = await consent("child-2", "child-turn-2");
+  const activity = (kind) => item({ type: "subAgentActivity", kind, id: "follow-" + kind, agentThreadId: "child-2", agentPath: "/root/review" });
+  activity("interacted");
+  const confirmed = await readAgent("child-2", "follow-up");
+  finish("child-2", "follow-up");
+  const finished = await readAgent("child-2", "follow-up");
+  activity("completed");
+  start("child-2", "next-follow-up");
+  const next = await readAgent("child-2", "next-follow-up");
+  activity("interacted");
+  activity("completed");
+  const endedRead = await readAgent("child-2", "next-follow-up");
+  const endedApproval = await consent("child-2", "next-follow-up");
+  finish("child-2", "next-follow-up");
+  item({ type: "collabAgentToolCall", id: "send", tool: "sendInput", status: "completed",
+    senderThreadId: threadId, receiverThreadIds: ["child-1"], agentsStates: { "child-1": { status: "running" } } });
+  start("child-1", "after-wait");
+  const afterWait = await readAgent("child-1", "after-wait");
+  item({ type: "collabAgentToolCall", id: "wait-2", tool: "wait", status: "completed",
+    senderThreadId: threadId, receiverThreadIds: ["child-1"], agentsStates: { "child-1": { status: "completed" } } });
+  const waitFinished = await readAgent("child-1", "after-wait");
+  finish("child-1", "after-wait");
+  start("unknown", "unknown-turn");
+  const unknown = await readAgent("unknown", "unknown-turn");
+  finish("unknown", "unknown-turn");
+  write({ method: "thread/closed", params: { threadId: "child-1" } });
+  start("child-1", "after-close");
+  const closed = await readAgent("child-1", "after-close");
+  finish("child-1", "after-close");
+  write({ method: "thread/closed", params: { threadId } });
+  start("child-2", "after-parent-close");
+  const parentClosed = await readAgent("child-2", "after-parent-close");
+  finish("child-2", "after-parent-close");
+  const results = { turnId, first, withId, approval, late, staleApproval, confirmed, finished, next, endedRead, endedApproval,
+    afterWait, waitFinished, unknown, closed, parentClosed };
+  item({ type: "agentMessage", id: "follow-" + turnId, text: "Follow-up: " + JSON.stringify(results), phase: "final_answer" });
+  finish(threadId, turnId);
+}
 async function runTurn(threadId, turnId) {
+  if (turns === 2) return followUp(threadId, turnId);
   const parent = (method, item) => write({ method, params: { threadId, turnId, item } });
   const child = (childThread, method, item) =>
     write({ method, params: { threadId: childThread, turnId: "child-turn", item } });
@@ -72,6 +121,7 @@ async function runTurn(threadId, turnId) {
   const activity = (kind) => ({ type: "subAgentActivity", id: "activity-" + kind, kind, agentThreadId: "child-2", agentPath: "/root/review", model: "gpt-5.5" });
   parent("item/started", activity("started"));
   parent("item/completed", activity("started"));
+  write({ method: "turn/started", params: { threadId: "child-2", turn: { id: "child-turn-2" } } });
   await step(20);
   child("child-2", "item/completed", { type: "commandExecution", id: "cmd-2", command: "bun lint" });
   await step(20);
@@ -89,6 +139,7 @@ async function runTurn(threadId, turnId) {
   await step(20);
   consented.ended = await consent("child-2", "child-turn-2");
   readers.ended = await readAgent("child-2", "child-turn-2");
+  write({ method: "turn/completed", params: { threadId: "child-2", turn: { id: "child-turn-2", status: "completed" } } });
   parent("item/completed", { type: "agentMessage", id: "consents-" + turnId, text: "Consents: " + JSON.stringify(consented) });
   parent("item/completed", { type: "agentMessage", id: "readers-" + turnId, text: "Readers: " + JSON.stringify(readers) });
   const command = { type: "commandExecution", id: "cmd-1", command: "bun test", status: "inProgress" };
@@ -178,6 +229,7 @@ interface Report {
   cards?: Card[];
   consents?: Record<string, string>;
   readers?: Record<string, string>;
+  followUp?: Record<string, string>;
   consentCards?: ConsentCard[];
   declineNotices?: number;
   error?: string;
@@ -289,7 +341,7 @@ try {
   ];
   const consentText = snapshot.messages.find((message) => message.text.startsWith("Consents: "))?.text ?? "";
   report.consents = consentText ? JSON.parse(consentText.slice("Consents: ".length)) : {};
-  report.consentCards = consentCards;
+  report.consentCards = [...consentCards];
   report.declineNotices = declineNotices;
   const expectedConsents = { v1: "accept", v2: "accept", unknown: "decline", ended: "decline" };
   const readersText = snapshot.messages.find((message) => message.text.startsWith("Readers: "))?.text ?? "";
@@ -308,6 +360,39 @@ try {
     declineNotices === 2;
   if (!report.passed)
     report.error ??= `Expected cards ${JSON.stringify(expected)}, consents ${JSON.stringify(expectedConsents)}, readers ${JSON.stringify(expectedReaders)}, two consent cards in the parent chat and turn, and two decline notices.`;
+  if (report.passed) {
+    report.passed = false;
+    await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Continue the same tasks." }));
+    await waitFor("the follow-up to end", idle);
+    const next = await runCauseEffect(agents.readConversation(agent.id));
+    const text = next.messages.find((message) => message.text.startsWith("Follow-up: "))?.text;
+    if (!text) throw new Error("Missing follow-up results.");
+    const results: Record<string, string> = JSON.parse(text.slice("Follow-up: ".length));
+    report.followUp = results;
+    const card = consentCards[2];
+    report.passed =
+      results.first === agent.id &&
+      results.withId === agent.id &&
+      results.afterWait === agent.id &&
+      results.confirmed === agent.id &&
+      results.approval === "accept" &&
+      results.late === "error" &&
+      results.staleApproval === "decline" &&
+      results.finished === "error" &&
+      results.next === agent.id &&
+      results.endedRead === "error" &&
+      results.endedApproval === "decline" &&
+      results.waitFinished === "error" &&
+      results.unknown === "error" &&
+      results.closed === "error" &&
+      results.parentClosed === "error" &&
+      consentCards.length === 3 &&
+      card?.threadId === snapshot.threadId &&
+      card?.turnId === results.turnId &&
+      card?.turnId !== consentCards[0]?.turnId &&
+      card?.header === "probe";
+    if (!report.passed) report.error = "The follow-up did not use only the current parent turn.";
+  }
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
 } finally {

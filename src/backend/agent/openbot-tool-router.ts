@@ -208,7 +208,7 @@ import type { AgentMemories } from "./agent-memories";
 import { AgentSettingsRefused } from "./agent-settings-refused";
 import { type ApprovalAutomationPolicy, NO_APPROVAL_AUTOMATION } from "./approval-automation";
 import type { AttachmentGateway } from "./attachment-gateway";
-import type { AttentionRegistry, CodexSubagentParent } from "./attention-registry";
+import type { AttentionRegistry, CodexSubagentLookup } from "./attention-registry";
 import { type AvatarImageDecoder, loadAvatarFile } from "./avatar-file";
 import {
   type AgentBrowserProfiles,
@@ -703,7 +703,7 @@ export interface OpenBotToolRouterOptions {
   outlookAccounts?: ((agentId?: string) => Effect.Effect<OutlookAccountToken[], McpOperationError>) | null | undefined;
   outlookApi?: OutlookApi | undefined;
   vaultItems?: VaultItems | null | undefined;
-  codexSubagentParent?: ((childThreadId: string) => CodexSubagentParent | undefined) | undefined;
+  codexSubagentParent?: CodexSubagentLookup | undefined;
   clientBrowser?: ClientBrowser | null | undefined;
   clientComputer?: ClientComputer | null | undefined;
   fromChrome?: ((deliveryId: string) => boolean) | undefined;
@@ -770,7 +770,7 @@ export class OpenBotToolRouter {
   readonly #mailboxSync: MailboxSync;
   readonly #conversation: ConversationRuntime;
   readonly #attention: AttentionRegistry;
-  readonly #codexSubagentParent: (childThreadId: string) => CodexSubagentParent | undefined;
+  readonly #codexSubagentParent: CodexSubagentLookup;
   readonly #browser: AgentBrowserHost;
   readonly #browserUploads: BrowserUploads;
   readonly #clientBrowser: ClientBrowser | null;
@@ -933,9 +933,9 @@ export class OpenBotToolRouter {
     });
   }
 
-  #asSubagentParent(params: DynamicToolCallParams): DynamicToolCallParams {
+  #asSubagentParent(client: AgentClient, params: DynamicToolCallParams): DynamicToolCallParams {
     if (this.#conversation.agentForThread(params.threadId)) return params;
-    const parent = this.#codexSubagentParent(params.threadId);
+    const parent = this.#codexSubagentParent(params.threadId, params.turnId, client);
     if (!parent || this.#conversation.agentForThread(parent.threadId) !== parent.agentId) return params;
     return { ...params, threadId: parent.threadId, turnId: parent.turnId };
   }
@@ -977,7 +977,7 @@ export class OpenBotToolRouter {
           return;
         case "item/tool/call": {
           if (!isDynamicToolCall(request.params)) throw new Error("Invalid dynamic tool request.");
-          let params = this.#asSubagentParent(request.params);
+          let params = this.#asSubagentParent(client, request.params);
           const fromSubagent = params.threadId !== request.params.threadId;
           const caller = this.#conversation.agentForThread(params.threadId);
           const mcpSender = caller && this.#turnRequesters(caller, params.turnId).find(isMcpTaskSender);
