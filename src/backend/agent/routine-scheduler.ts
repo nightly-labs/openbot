@@ -1517,7 +1517,9 @@ export class RoutineScheduler implements RoutineDueSource {
     const database = this.#store.database;
     return this.#conversation.withConversationTransaction(run.agentId, ({ threadId, snapshot: nextSnapshot }) => {
       const transition = this.#appendRunTransition(nextSnapshot, run, status, error, failure?.count);
-      if (failure?.notice) nextSnapshot.messages.push(failure.notice);
+      const notice = failure?.notice;
+      const addNotice = notice && !nextSnapshot.messages.some((message) => message.id === notice.id);
+      if (addNotice) nextSnapshot.messages.push(notice);
       sortConversationMessages(nextSnapshot.messages);
       const event = {
         agentId: run.agentId,
@@ -1526,8 +1528,8 @@ export class RoutineScheduler implements RoutineDueSource {
         eventType: `routine.run-${status}`,
         detail: { routineId: run.routineId, runId: run.id, status },
       };
-      nextSnapshot.revision = failure?.notice
-        ? database.persistConversationChanges({ ...event, changedMessages: [transition.message, failure.notice] })
+      nextSnapshot.revision = addNotice
+        ? database.persistConversationChanges({ ...event, changedMessages: [transition.message, notice] })
         : database.appendConversationMessage({ ...event, message: transition.message });
       return { result: transition.run, snapshot: nextSnapshot };
     });

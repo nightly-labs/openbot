@@ -194,8 +194,10 @@ a task failure reported by the agent, an interruption, a test run or a change to
 a new count. The last run event holds `providerFailures` so a restart keeps the count. Older events
 without this field count as zero. The third failure adds one `turn-failure-notice` to the chat with
 the routine card in the same database transaction. A routine that runs in the main chat gets the
-same notice there. The notice includes the routine name after redaction. It does not go to the
-result destination. The trigger, next run time and active state stay the same.
+same notice there. A retry of the same turn does not add another warning. If the user deleted
+the source thread, OpenBot keeps the warning in the existing routine thread without a new card.
+The notice includes the routine name after redaction. It does not go to the result destination.
+The trigger, next run time and active state stay the same.
 
 When the only answer is the marker, a routine run, including a Test run, keeps the marker out of
 the conversation and its preview. The provider history import
