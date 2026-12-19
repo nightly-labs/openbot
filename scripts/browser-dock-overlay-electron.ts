@@ -149,6 +149,21 @@ async function main(): Promise<void> {
     assert.equal(shrunk, 120, "An empty frame shrank the dock layer to no height.");
     cases.push("keeps the last height after an empty frame");
 
+    const tabWidth = 248;
+    const layerAt = (label: string, x: number) =>
+      until(label, () => {
+        const bounds = first.getBounds();
+        seen = JSON.stringify(bounds);
+        return bounds.x === x && bounds.width === tabWidth ? bounds : undefined;
+      });
+    dock.setFrame({ seq: 4, height: 120, glass: [], anchor: { width: tabWidth, side: "left" } });
+    await layerAt("the hidden tab layer at the bottom left corner", PAGE.bounds.x);
+    dock.setFrame({ seq: 5, height: 120, glass: [], anchor: { width: tabWidth, side: "right" } });
+    await layerAt("the hidden tab layer at the bottom right corner", PAGE.bounds.x + PAGE.bounds.width - tabWidth);
+    dock.setFrame({ seq: 6, height: 120, glass: [], anchor: { width: tabWidth } });
+    await layerAt("the dock layer at the bottom centre", PAGE.bounds.x + (PAGE.bounds.width - tabWidth) / 2);
+    cases.push("puts the hidden tab layer at the bottom corner of its side, and the open box at the centre");
+
     let previous = first.webContents.id;
     for (let restart = 1; restart <= 3; restart += 1) {
       const gone = webContents.fromId(previous);

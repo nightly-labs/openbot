@@ -152,6 +152,16 @@ describe("browser dock handlers", () => {
     expect(frames).toEqual([anchored]);
   });
 
+  it("takes the side of the hidden tab, and refuses an unknown side", () => {
+    const { frames, call } = register();
+    const sided = { ...FRAME, anchor: { width: 180, side: "right" } };
+    expect(() => call("setFrame", OVERLAY_ID, { ...FRAME, anchor: { width: 180, side: "centre" } })).toThrow(
+      "frame is invalid",
+    );
+    call("setFrame", OVERLAY_ID, sided);
+    expect(frames).toEqual([sided]);
+  });
+
   it("rejects a renderer outside the app", () => {
     const { published } = register();
     const listener = registrations.get("browserDock:publishPresentation");

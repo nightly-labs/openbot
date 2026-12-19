@@ -5,6 +5,7 @@ import type {
   BrowserDockFrame,
   BrowserDockGlass,
   BrowserDockPresentation,
+  BrowserDockSide,
 } from "@openbot/contracts/ipc";
 import { BROWSER_DOCK_LIMITS, BROWSER_DOCK_OVERLAY_WIDTH, IPC_ENDPOINTS } from "@openbot/contracts/ipc";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
@@ -62,7 +63,7 @@ export function browserDockLayout(
   const width = Math.min(wanted, page.bounds.width);
   const overlayHeight = Math.min(Math.round(height * zoom), page.bounds.height);
   const overlay = {
-    x: page.bounds.x + Math.round((page.bounds.width - width) / 2),
+    x: overlayX(page.bounds, width, width === wanted ? anchor?.side : undefined),
     y: page.bounds.y + page.bounds.height - overlayHeight,
     width,
     height: overlayHeight,
@@ -84,6 +85,12 @@ export function browserDockLayout(
     });
   }
   return { overlay, glass: shapes };
+}
+
+function overlayX(page: Rectangle, width: number, side: BrowserDockSide | undefined): number {
+  if (side === "left") return page.x;
+  if (side === "right") return page.x + page.width - width;
+  return page.x + Math.round((page.width - width) / 2);
 }
 
 export class BrowserDockOverlayFailed extends Schema.TaggedError<BrowserDockOverlayFailed>()(

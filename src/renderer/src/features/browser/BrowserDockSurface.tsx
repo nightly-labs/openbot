@@ -5,6 +5,7 @@ import {
   type BrowserDockFrame,
   type BrowserDockGlass,
   type BrowserDockPresentation,
+  type BrowserDockSide,
   LOCAL_SERVER_ID,
 } from "@openbot/contracts/ipc";
 import { BrowserDock } from "@openbot/ui/features/browser/BrowserDock";
@@ -78,7 +79,7 @@ export function BrowserDockSurface() {
       open.length > 0 ? limit : tab ? clamp(2 * Math.ceil(reach + SHADOW_ROOM), 0, limit) : BROWSER_DOCK_OVERLAY_WIDTH;
     const shift = (width - window.innerWidth) / 2;
     for (const shape of glass) shape.left = clamp(shape.left + shift, -limit, limit);
-    return { height, glass, anchor: { width } };
+    return { height, glass, anchor: tab && open.length === 0 ? { width, side: tabSide() } : { width } };
   }
 
   function report() {
@@ -174,6 +175,10 @@ export function BrowserDockSurface() {
       </Show>
     </div>
   );
+}
+
+function tabSide(): BrowserDockSide {
+  return document.documentElement.dir === "rtl" ? "right" : "left";
 }
 
 function glassOf(element: HTMLElement, viewport: number): BrowserDockGlass | undefined {
