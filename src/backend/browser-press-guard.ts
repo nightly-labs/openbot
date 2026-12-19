@@ -12,6 +12,9 @@ const INSTALL_PRESS_GUARD = `function() {
     node = root.host;
   }
   const view = target.ownerDocument.defaultView;
+  const focusBefore = target.ownerDocument.activeElement;
+  const frames = 'iframe, frame, embed, object';
+  const framed = target.matches(frames) || target.querySelector(frames) !== null;
   const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'auxclick', 'dblclick', 'contextmenu'];
   let checked = false;
   let missed = null;
@@ -32,10 +35,24 @@ const INSTALL_PRESS_GUARD = `function() {
   return {
     stop() {
       for (const type of types) view.removeEventListener(type, listener, { capture: true });
-      return missed;
+      return { seen: checked || framed || target.ownerDocument.activeElement !== focusBefore, missed };
     },
   };
 }`;
+
+export type PressOutcome =
+  | { readonly kind: "reached" }
+  | { readonly kind: "unseen" }
+  | { readonly kind: "missed"; readonly element: string };
+
+const REACHED: PressOutcome = { kind: "reached" };
+
+function pressOutcome(value: unknown): PressOutcome {
+  const record = recordValue(value);
+  if (record?.seen === false) return { kind: "unseen" };
+  const element = stringValue(record?.missed);
+  return element ? { kind: "missed", element } : REACHED;
+}
 
 export const guardedPress = Effect.fn("Browser.guardedPress")(function* (
   send: SendCommand,
@@ -43,7 +60,7 @@ export const guardedPress = Effect.fn("Browser.guardedPress")(function* (
   executionContextId: number | undefined,
   sessionId: string | undefined,
   press: Effect.Effect<void, BrowserOperationError>,
-): Effect.fn.Return<string | undefined, BrowserOperationError> {
+): Effect.fn.Return<PressOutcome, BrowserOperationError> {
   const guard =
     executionContextId === undefined
       ? undefined
@@ -63,7 +80,7 @@ export const guardedPress = Effect.fn("Browser.guardedPress")(function* (
         }).pipe(Effect.catch(() => Effect.succeed(undefined)));
   if (!guard) {
     yield* press;
-    return undefined;
+    return REACHED;
   }
   let stopped = false;
   const stop = Effect.suspend(() => {
@@ -74,8 +91,8 @@ export const guardedPress = Effect.fn("Browser.guardedPress")(function* (
       sessionId,
     );
   }).pipe(
-    Effect.map((result) => stringValue(recordValue(result.result)?.value) || undefined),
-    Effect.catch(() => Effect.succeed(undefined)),
+    Effect.map((result) => pressOutcome(recordValue(result.result)?.value)),
+    Effect.catch(() => Effect.succeed(REACHED)),
   );
   return yield* Effect.gen(function* () {
     yield* press;
