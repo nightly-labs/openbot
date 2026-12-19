@@ -71,6 +71,28 @@ async function writeSkill(workspace: string, folder: string, text: string): Prom
   await writeFile(path, text);
 }
 
+async function fillAgentSkills(workspace: string, count: number): Promise<void> {
+  const skills = Object.fromEntries(
+    Array.from({ length: count }, (_, index) => [
+      `local-skill-0000000${index.toString().padStart(2, "0")}-0000-4000-8000-00000000${index.toString().padStart(4, "0")}`,
+      {
+        skillId: `local-skill-0000000${index.toString().padStart(2, "0")}-0000-4000-8000-00000000${index.toString().padStart(4, "0")}`,
+        slug: `filled-${index}`,
+        name: `Filled ${index}`,
+        version: 1,
+        bundleSha256: hash(`bundle-${index}`),
+        receiptId: `receipt-${index}`,
+        files: {},
+      },
+    ]),
+  );
+  await mkdir(join(workspace, ".openbot"), { recursive: true });
+  await writeFile(
+    join(workspace, ".openbot", "skills-lock.json"),
+    `${JSON.stringify({ version: 1, skills }, null, 2)}\n`,
+  );
+}
+
 async function installed(workspace: string): Promise<{ version: number; texts: string[] } | null> {
   const lock = decodeLock(await readFile(join(workspace, ".openbot/skills-lock.json"), "utf8"));
   const entry = Object.values(lock.skills)[0];
@@ -83,9 +105,11 @@ async function main(): Promise<void> {
   const base = await mkdtemp(join(tmpdir(), "openbot-skill-revision-"));
   const callerWorkspace = join(base, "caller");
   const otherWorkspace = join(base, "other");
+  const fullWorkspace = join(base, "full");
   await mkdir(callerWorkspace);
   await mkdir(otherWorkspace);
-  const agents = [agent("caller", callerWorkspace), agent("other", otherWorkspace)];
+  await mkdir(fullWorkspace);
+  const agents = [agent("caller", callerWorkspace), agent("other", otherWorkspace), agent("full", fullWorkspace)];
   const library = new LocalSkillLibrary(join(base, "library"), () => agents);
   const network = () => Effect.die(new Error("A local skill must not use the marketplace."));
   const service = new SkillMarketplaceService(
@@ -264,6 +288,15 @@ async function main(): Promise<void> {
       assert.ok(Exit.isSuccess(created));
       const saved = await Effect.runPromise(library.get(report.events.at(-1)?.skillId ?? ""));
       assert.equal(saved.name, name);
+    });
+    await scenario("create saves nothing when the agent is full", async () => {
+      await fillAgentSkills(fullWorkspace, 32);
+      await writeSkill(fullWorkspace, "drafts/full", V1);
+      const before = (await Effect.runPromise(library.listWithUnreadable())).skills.length;
+      const created = await run("full", "create_skill", { sourcePath: "drafts/full" });
+      assert.ok(Exit.isFailure(created));
+      assert.match(String(created.cause), /up to 32 skills/u);
+      assert.equal((await Effect.runPromise(library.listWithUnreadable())).skills.length, before);
     });
   } finally {
     await rm(base, { recursive: true, force: true }).catch((error: unknown) => {
