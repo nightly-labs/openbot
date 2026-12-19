@@ -58,6 +58,7 @@ export function saveFailedError(): EmailError {
 export interface MailFailureContext {
   auth: EmailAuthKind;
   microsoft: boolean;
+  accountCheck?: boolean;
   throttled?: (hintMs: number) => void;
 }
 
@@ -280,6 +281,10 @@ function logUnexplainedFailure(cause: unknown): void {
 
 export function mailFailure(cause: unknown, context: MailFailureContext): EmailError {
   const code = classifyMailFailure(cause, context);
-  if (code === "server" && !(cause instanceof EmailError)) logUnexplainedFailure(cause);
+  if (!context.accountCheck && code === "server" && !(cause instanceof EmailError)) logUnexplainedFailure(cause);
   return emailError(code);
+}
+
+export function logAccountCheckFailure(protocol: "imap" | "smtp", code: EmailErrorCode): void {
+  logger.warn("mail account check failed", { protocol, code });
 }

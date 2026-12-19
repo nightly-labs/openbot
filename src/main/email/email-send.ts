@@ -18,7 +18,7 @@ import { createTransport } from "nodemailer";
 import MailComposer from "nodemailer/lib/mail-composer";
 import type Mail from "nodemailer/lib/mailer";
 import type SMTPPool from "nodemailer/lib/smtp-pool";
-import type { SMTPSentMessageInfo, SMTPTransportOptions } from "nodemailer/lib/smtp-transport";
+import type { SMTPTransportOptions } from "nodemailer/lib/smtp-transport";
 import type { StoredEmailAccount } from "./email-account-store";
 import { emailError, mailFailure } from "./email-errors";
 import { type FolderList, folderWithRole } from "./email-folders";
@@ -82,20 +82,13 @@ function smtpOptions(access: MailAccess): SMTPTransportOptions {
   };
 }
 
-function withTransport<A>(
-  access: MailAccess,
-  use: (transport: Mail<SMTPSentMessageInfo, SMTPTransportOptions>) => Promise<A>,
-) {
-  const context = failureContext(access.account);
-  return Effect.acquireUseRelease(
+export const verifySmtp = Effect.fn("EmailSend.verify")(function* (access: MailAccess) {
+  const context = { ...failureContext(access.account), accountCheck: true };
+  yield* Effect.acquireUseRelease(
     Effect.try({ try: () => createTransport(smtpOptions(access)), catch: (cause) => mailFailure(cause, context) }),
-    (transport) => Effect.tryPromise({ try: () => use(transport), catch: (cause) => mailFailure(cause, context) }),
+    (transport) => Effect.tryPromise({ try: () => transport.verify(), catch: (cause) => mailFailure(cause, context) }),
     (transport) => Effect.sync(() => transport.close()),
   ).pipe(Effect.timeoutOrElse({ duration: SEND_TIMEOUT_MS, orElse: () => Effect.fail(emailError("timeout")) }));
-}
-
-export const verifySmtp = Effect.fn("EmailSend.verify")(function* (access: MailAccess) {
-  yield* withTransport(access, (transport) => transport.verify());
 });
 
 const PICTURE_EXTENSIONS = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif" } as const;
