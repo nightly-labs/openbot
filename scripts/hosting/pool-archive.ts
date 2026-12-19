@@ -5,7 +5,8 @@ export const B2_HOST = "s3.eu-central-003.backblazeb2.com";
 const B2_REGION = "eu-central-003";
 export const B2_BUCKET = "openbot-pool-archive-eu";
 export const ARCHIVE_REGION = "eu";
-export const PART_BYTES = 100 * 1024 * 1024;
+const MIB = 1024 * 1024;
+const MAX_PARTS = 10_000;
 export const SERVER_BYTES = `{ du -sb --one-file-system /home/user /srv/openbot-hosted
 find /tmp /var/tmp -mindepth 1 -maxdepth 1 -uid "$(id -u user)" -print0 2>/dev/null | du -sb --one-file-system --files0-from=- 2>/dev/null
 } | awk '{ total += $1 } END { print total }'`;
@@ -26,21 +27,21 @@ export interface UploadedPart {
   etag: string;
 }
 
-export const PARALLEL_PARTS = 4;
+export const PARALLEL_PARTS = 28;
 export const PART_RETRIES = 12;
 export const SLOW_PART_BYTES_PER_SECOND = 500_000;
 export const SLOW_PART_SECONDS = 30;
-export const NEW_CONNECTION_SECONDS = 10;
+export const FAST_ATTEMPT_SECONDS = 4;
 
-export const archiveScript = (machineHosting: string) => `
+export const archiveScript = (machineHosting: string, compress = false) => `
 set -euo pipefail
 recipient=$1 part_bytes=$2
 dir=$(mktemp -d /var/tmp/openbot-archive.XXXXXX)
 trap 'rm -rf "$dir"' EXIT
 cat >"$dir/urls"
-bash ${shellWord(machineHosting)}/move-from-boat.sh export - | age -r "$recipient" |
+bash ${shellWord(machineHosting)}/move-from-boat.sh export - | ${compress ? "zstd -q -T2 -1 -c | " : ""}age -r "$recipient" |
   python3 -I -S ${shellWord(machineHosting)}/pool-archive-upload.py "$dir/urls" ${B2_HOST} "$part_bytes" \\
-    ${PARALLEL_PARTS} ${PART_RETRIES} ${SLOW_PART_BYTES_PER_SECOND} ${SLOW_PART_SECONDS} ${NEW_CONNECTION_SECONDS} >"$dir/manifest"
+    ${PARALLEL_PARTS} ${PART_RETRIES} ${SLOW_PART_BYTES_PER_SECOND} ${SLOW_PART_SECONDS} ${FAST_ATTEMPT_SECONDS} >"$dir/manifest"
 cat "$dir/manifest"
 `;
 
@@ -60,8 +61,10 @@ export function uploadedParts(output: string) {
   return { parts, sha256, bytes: parts.reduce((total, part) => total + part.size, 0) };
 }
 
-export function partCount(serverBytes: number) {
-  return Math.ceil((serverBytes * 1.05 + 256 * 1024 * 1024) / PART_BYTES) + 1;
+export function archiveParts(serverBytes: number) {
+  const capacity = serverBytes * 1.05 + 256 * MIB;
+  const partBytes = Math.max(16, Math.ceil(capacity / (MAX_PARTS - 1) / MIB)) * MIB;
+  return { partBytes, count: Math.ceil(capacity / partBytes) + 1 };
 }
 
 function bech32Polymod(values: number[]) {

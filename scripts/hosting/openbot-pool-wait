@@ -42,6 +42,7 @@ request=$WORK/request
 answer=$WORK/answer
 restore_version=""
 if [ -f "$MOVE" ] && command -v age >/dev/null; then restore_version=',"restoreVersion":1'; fi
+if [ -n "$restore_version" ] && command -v zstd >/dev/null; then restore_version+=',"restoreZstd":true'; fi
 printf '{"hostId":"%s","token":"%s"%s}' "$host" "$token" "$restore_version" >"$request"
 
 install_staged_release() {

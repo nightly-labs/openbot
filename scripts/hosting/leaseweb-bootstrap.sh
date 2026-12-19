@@ -156,7 +156,7 @@ systemctl enable --quiet openbot-egress-firewall.service
 systemctl start openbot-egress-firewall.service
 
 missing_packages=()
-for package in unattended-upgrades age; do
+for package in unattended-upgrades age zstd; do
   dpkg-query -W -f='${Status}' "$package" 2>/dev/null | grep -q '^install ok installed$' || missing_packages+=("$package")
 done
 if [ "${#missing_packages[@]}" -gt 0 ]; then

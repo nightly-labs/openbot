@@ -800,7 +800,7 @@ export_data() {
 
   local created=0
   if [ "$archive" = - ]; then
-    tar --create --file - --numeric-owner --acls --xattrs --one-file-system --anchored --directory / \
+    tar --create --file - --blocking-factor=512 --numeric-owner --acls --xattrs --one-file-system --anchored --directory / \
       "${excluded[@]}" "./${MANIFEST#/}" "./${USER_HOME#/}" "./${KEYRING_HOME#/}" "${members[@]}" >&3 || created=$?
     exec 3>&-
   else
@@ -1046,7 +1046,13 @@ import_data() {
     [ ! -e "$folder" ] && [ ! -L "$folder" ] || fail "$folder is on this machine already. Nothing was restored."
   done
 
-  manifest=$(tar --extract --file "$archive" --to-stdout --occurrence=1 "./${MANIFEST#/}") || fail "The archive has no manifest."
+  local -a extract=(tar --extract)
+  if [ "$(od -An -tx1 -N4 "$archive" | tr -d '[:space:]')" = 28b52ffd ]; then
+    command -v zstd >/dev/null || fail_on_machine "This machine has no zstd. Run leaseweb-bootstrap.sh again."
+    extract+=(--zstd)
+  fi
+  manifest=$("${extract[@]}" --file "$archive" --to-stdout --occurrence=1 "./${MANIFEST#/}") ||
+    fail "The archive has no manifest."
   version=$(sed -n 's/^version=//p' <<<"$manifest")
   sums=$(sed -n 's/^sha256=//p' <<<"$manifest")
   [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ -n "$sums" ] || fail "The manifest has no version or no checksum."
@@ -1095,7 +1101,7 @@ import_data() {
     install -d -o "$SERVICE_USER" -g "$group" -m 0755 "$folder"
     members+=("./${folder#/}")
   done
-  extracted=$(runuser -u "$SERVICE_USER" -- tar --extract --verbose --file - --no-same-owner --same-permissions --acls \
+  extracted=$(runuser -u "$SERVICE_USER" -- "${extract[@]}" --verbose --file - --no-same-owner --same-permissions --acls \
     --xattrs --xattrs-include='user.*' --directory / "${members[@]}" <"$archive" |
     awk '!/^\.\/(var\/)?tmp\// { count++ } END { print count + 0 }') ||
     fail "The archive was not restored. Run \"$0 discard $(hostname)\", then run the import again."
