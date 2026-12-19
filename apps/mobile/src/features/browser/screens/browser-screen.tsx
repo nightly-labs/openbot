@@ -231,7 +231,8 @@ function BrowserView({
     enabled: allowed && online && support.permissions,
     notify: setNotice,
   });
-  const takeover = useBrowserRequests(agent.serverId).find(
+  const requests = useBrowserRequests(agent.serverId);
+  const takeover = requests.find(
     (request) => request.agentId === agent.id && (!request.secret || request.secret.requiresReload),
   );
 
@@ -327,7 +328,10 @@ function BrowserView({
     );
   };
 
-  const takeoverReload = support.takeoverReload && !!tab && takeover?.tabId === tab.id && !takeover.secret;
+  const takeoverReload =
+    support.takeoverReload &&
+    !!tab &&
+    requests.some((request) => request.agentId === agent.id && request.tabId === tab.id && !request.secret);
   const reload = () => {
     if (!tab) return;
     void haptics.impact("soft");
