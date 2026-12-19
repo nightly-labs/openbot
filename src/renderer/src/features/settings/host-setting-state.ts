@@ -13,6 +13,7 @@ export function createHostSetting<Value, Input>(options: {
   read: (serverId: string) => Promise<Value>;
   save: (input: Input, serverId: string) => Promise<Value>;
   loadFailed: () => string;
+  shows?: (input: Input, current: Value) => Value;
 }): { state: HostSettingState<Value>; choose: (input: Input) => Promise<void> } {
   const { t, errorMessage } = useText();
   const [state, setState] = createStore<{ value: Value | null; pending: boolean; error: string | null }>({
@@ -26,18 +27,26 @@ export function createHostSetting<Value, Input>(options: {
 
   let changedDuringSave = false;
 
+  let confirmed: Value | null = null;
+  let waiting = 0;
+  let queue: Promise<void> = Promise.resolve();
+
+  const saving = () => state.pending || waiting > 0;
+
   function load(serverId: string, request: number): void {
     const read = ++reads;
     untrack(() => options.read(serverId)).then(
       (next) => {
-        if (request === generation && read === reads && !state.pending)
+        if (request === generation && read === reads && !saving()) {
+          confirmed = next;
           setState((draft) => {
             draft.value = next;
             draft.error = null;
           });
+        }
       },
       (error: unknown) => {
-        if (request === generation && read === reads && !state.pending)
+        if (request === generation && read === reads && !saving())
           setState((draft) => {
             draft.error = errorMessage(error, options.loadFailed());
           });
@@ -48,6 +57,8 @@ export function createHostSetting<Value, Input>(options: {
   createEffect(options.serverId, (serverId) => {
     const current = ++generation;
     changedDuringSave = false;
+    confirmed = null;
+    waiting = 0;
     setState(() => ({ value: null, pending: false, error: null }));
     if (serverId !== undefined) load(serverId, current);
   });
@@ -60,11 +71,52 @@ export function createHostSetting<Value, Input>(options: {
     }
     const serverId = untrack(options.serverId);
     if (serverId === undefined) return;
-    if (untrack(() => state.pending)) changedDuringSave = true;
+    if (untrack(saving)) changedDuringSave = true;
     else load(serverId, generation);
   });
 
+  function chooseAtOnce(input: Input, shows: (input: Input, current: Value) => Value): Promise<void> {
+    const serverId = options.serverId();
+    const shown = state.value;
+    if (serverId === undefined || shown === null) return Promise.resolve();
+    const request = generation;
+    reads++;
+    waiting++;
+    setState((draft) => {
+      draft.value = shows(input, shown);
+      draft.error = null;
+    });
+    queue = queue.then(async () => {
+      try {
+        if (request !== generation) return;
+        const saved = await options.save(input, serverId);
+        if (request !== generation) return;
+        confirmed = saved;
+        setState((draft) => {
+          draft.error = null;
+        });
+      } catch (error) {
+        if (request === generation)
+          setState((draft) => {
+            draft.error = errorMessage(error, t("error.provider.useChangeFailed"));
+          });
+      } finally {
+        if (request === generation && --waiting === 0) {
+          setState((draft) => {
+            draft.value = confirmed;
+          });
+          if (changedDuringSave) {
+            changedDuringSave = false;
+            load(serverId, request);
+          }
+        }
+      }
+    });
+    return queue;
+  }
+
   async function choose(input: Input): Promise<void> {
+    if (options.shows) return chooseAtOnce(input, options.shows);
     const serverId = options.serverId();
     if (serverId === undefined || state.pending) return;
     const request = generation;
@@ -76,10 +128,12 @@ export function createHostSetting<Value, Input>(options: {
     });
     try {
       const saved = await options.save(input, serverId);
-      if (request === generation)
+      if (request === generation) {
+        confirmed = saved;
         setState((draft) => {
           draft.value = saved;
         });
+      }
     } catch (error) {
       if (request === generation)
         setState((draft) => {

@@ -7,6 +7,7 @@ import { InstructionsLimit, instructionsTooLong } from "@openbot/ui/features/age
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, Show, untrack } from "solid-js";
+import { createSwitchChoice } from "./switch-choice";
 
 export type HostSharedInstructionsCalls = Pick<
   OpenBotDesktopApi["hostAdmin"],
@@ -38,6 +39,7 @@ export function ServerSharedInstructionsSetting(
   const [saved, setSaved] = createSignal<HostSharedInstructions | null>(null);
   const [draft, setDraft] = createSignal<HostSharedInstructions | null>(null);
   const [loadError, setLoadError] = createSignal<string | null>(null);
+  const choice = createSwitchChoice(() => props.serverId);
   let generation = 0;
 
   createEffect(
@@ -63,25 +65,22 @@ export function ServerSharedInstructionsSetting(
     },
   );
 
-  function store(next: HostSharedInstructions): Promise<boolean> {
+  function store(build: (current: HostSharedInstructions) => HostSharedInstructions): Promise<boolean> {
     const serverId = props.serverId;
     const request = generation;
     return props.run("sharedInstructions", async () => {
-      const stored = await calls().setSharedInstructions(next, serverId);
+      const current = saved();
+      if (request !== generation || !current) return;
+      const stored = await calls().setSharedInstructions(build(current), serverId);
       if (request !== generation) return;
       setSaved(stored);
-      setDraft((current) => (current ? { ...current, enabled: stored.enabled } : stored));
+      setDraft((previous) => (previous ? { ...previous, enabled: stored.enabled } : stored));
     });
   }
 
-  async function toggle(enabled: boolean): Promise<void> {
-    const current = saved();
-    if (!current || enabled === current.enabled) return;
-    const request = generation;
-    setDraft((previous) => (previous ? { ...previous, enabled } : previous));
-    const stored = await store({ ...current, enabled });
-    if (!stored && request === generation)
-      setDraft((previous) => (previous ? { ...previous, enabled: current.enabled } : previous));
+  function toggle(enabled: boolean): void {
+    if (!saved()) return;
+    choice.choose(enabled, () => store((current) => ({ ...current, enabled })));
   }
 
   function change(field: SharedInstructionsField, text: string): void {
@@ -94,12 +93,12 @@ export function ServerSharedInstructionsSetting(
     const current = saved();
     if (!next || !current || sameText(next, current)) return;
     if (instructionsTooLong(next.aboutUser, TEXT_LIMIT) || instructionsTooLong(next.rules, TEXT_LIMIT)) return;
-    const stored = await store({ ...next, enabled: current.enabled });
+    const stored = await store((server) => ({ ...next, enabled: server.enabled }));
     const latest = draft();
     if (stored && latest && !sameText(latest, next)) await save();
   }
 
-  const enabled = () => draft()?.enabled ?? false;
+  const enabled = () => choice.shown(draft()?.enabled ?? false);
   const aboutUser = () => draft()?.aboutUser ?? "";
   const rules = () => draft()?.rules ?? "";
   const loading = () => draft() === null;
@@ -121,7 +120,7 @@ export function ServerSharedInstructionsSetting(
           size="default"
           checked={enabled()}
           disabled={switchUnavailable()}
-          onChange={(next) => void toggle(next)}
+          onChange={toggle}
           label={t("server.settings.customBehavior")}
           description={t("server.settings.customBehaviorDescription")}
         />

@@ -17,7 +17,7 @@ interface ServerMemorySection {
 
 export function createServerMemorySection(host: ServerSettingsSectionHost): ServerMemorySection {
   const { t } = useText();
-  const { props, actionsAvailable, busy, run } = host;
+  const { props, actionsAvailable, busy, run, saveSetting } = host;
   const canSet = (capability: TeamCurrentCapability) =>
     serverCanAdminister(props.server, capability) && actionsAvailable();
   const memoryLimit = () => (canSet("agent-memory-limit-v1") ? props.hostMemoryLimit : undefined);
@@ -77,7 +77,7 @@ export function createServerMemorySection(host: ServerSettingsSectionHost): Serv
                     {...options()}
                     serverId={props.server.id}
                     disabled={Boolean(busy())}
-                    run={run}
+                    run={saveSetting}
                   />
                 )}
               </Show>

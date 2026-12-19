@@ -22,6 +22,7 @@ import {
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, onCleanup, Show, untrack } from "solid-js";
+import { createSwitchChoice } from "./switch-choice";
 
 type ServerComputerAccessCalls = Pick<OpenBotDesktopApi["agent"], "getComputerAccess" | "setComputerAccess">;
 
@@ -47,6 +48,7 @@ export function ServerComputerAccessSetting(
   const { t, errorMessage } = useText();
   const [setting, setSetting] = createSignal<ComputerAccessSetting | null>(null);
   const [loadError, setLoadError] = createSignal<string | null>(null);
+  const sharingChoice = createSwitchChoice(() => props.serverId);
   let generation = 0;
 
   createEffect(
@@ -86,14 +88,18 @@ export function ServerComputerAccessSetting(
 
   onCleanup(untrack(() => props.onServersChanged(refresh)));
 
-  function save(next: ComputerAccessSetting): void {
+  function save(change: Partial<ComputerAccessSetting>): Promise<boolean> {
     const serverId = props.serverId;
-    const request = ++generation;
-    void props.run("computerAccess", async () => {
+    const sameServer = () => untrack(() => props.serverId) === serverId;
+    generation += 1;
+    return props.run("computerAccess", async () => {
+      const current = setting();
+      if (!sameServer() || !current) return;
+      const next = { ...current, ...change };
       await props.calls.setComputerAccess(next, serverId);
-      if (request === generation) setSetting(next);
+      if (sameServer()) setSetting(next);
       const saved = await props.calls.getComputerAccess(serverId);
-      if (request === generation) setSetting(saved);
+      if (sameServer()) setSetting(saved);
     });
   }
 
@@ -101,7 +107,7 @@ export function ServerComputerAccessSetting(
     const name = input.value.trim();
     if (name === current.name) return;
     input.value = name || current.name;
-    save({ ...current, name });
+    void save({ name });
   }
 
   const label = (access: ClientComputerAccess | null) => (access === null ? "" : t(ACCESS_LABEL[access]));
@@ -126,9 +132,9 @@ export function ServerComputerAccessSetting(
               {(current) => (
                 <ItemActions>
                   <Switch
-                    checked={current().sharing}
+                    checked={sharingChoice.shown(current().sharing)}
                     disabled={props.disabled}
-                    onChange={(sharing) => save({ ...current(), sharing })}
+                    onChange={(sharing) => sharingChoice.choose(sharing, () => save({ sharing }))}
                     aria-labelledby="server-settings-computer-access-label"
                   />
                 </ItemActions>
@@ -156,7 +162,7 @@ export function ServerComputerAccessSetting(
                     disabled={props.disabled}
                     placement="bottom-end"
                     onChange={(access) => {
-                      if (access !== null && access !== current().access) save({ ...current(), access });
+                      if (access !== null && access !== current().access) void save({ access });
                     }}
                     itemComponent={(item) => <SelectItem item={item.item}>{label(item.item.rawValue)}</SelectItem>}
                   >

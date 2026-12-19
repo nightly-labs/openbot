@@ -2,6 +2,7 @@ import type { HostBrowsingMemory, OpenBotDesktopApi } from "@openbot/contracts/i
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle, Switch } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, Show, untrack } from "solid-js";
+import { createSwitchChoice } from "./switch-choice";
 
 export type HostBrowsingMemoryCalls = Pick<OpenBotDesktopApi["hostAdmin"], "getBrowsingMemory" | "setBrowsingMemory">;
 
@@ -22,6 +23,7 @@ export function ServerBrowsingMemorySetting(
   const calls = (): HostBrowsingMemoryCalls => props.calls ?? window.openbot.hostAdmin;
   const [settings, setSettings] = createSignal<HostBrowsingMemory | null>(null);
   const [loadError, setLoadError] = createSignal<string | null>(null);
+  const choice = createSwitchChoice(() => props.serverId);
   let generation = 0;
 
   createEffect(
@@ -50,15 +52,16 @@ export function ServerBrowsingMemorySetting(
   );
 
   function change(enabled: boolean): void {
-    const current = settings();
-    if (!current || enabled === current.enabled) return;
+    if (!settings()) return;
     const serverId = props.serverId;
-    const request = ++generation;
-    void props.run("browsingMemory", async () => {
-      const next = await calls().setBrowsingMemory(enabled, serverId);
-      lastSettings.set(serverId, next);
-      if (request === generation) setSettings(next);
-    });
+    generation += 1;
+    choice.choose(enabled, () =>
+      props.run("browsingMemory", async () => {
+        const next = await calls().setBrowsingMemory(enabled, serverId);
+        lastSettings.set(serverId, next);
+        if (untrack(() => props.serverId) === serverId) setSettings(next);
+      }),
+    );
   }
 
   return (
@@ -71,7 +74,7 @@ export function ServerBrowsingMemorySetting(
         {(current) => (
           <ItemActions>
             <Switch
-              checked={current().enabled}
+              checked={choice.shown(current().enabled)}
               disabled={props.disabled}
               onChange={change}
               aria-labelledby="server-settings-browsing-memory-label"

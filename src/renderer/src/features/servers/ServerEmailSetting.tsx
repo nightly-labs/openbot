@@ -17,6 +17,7 @@ import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, Show } from "solid-js";
 import { createEmailEnabled } from "../email/email-enabled";
 import type { EmailHost } from "../email/email-port";
+import { createSwitchChoice } from "./switch-choice";
 
 export function ServerEmailSetting(props: {
   host: EmailHost;
@@ -26,6 +27,7 @@ export function ServerEmailSetting(props: {
 }) {
   const { t } = useText();
   const email = createEmailEnabled(() => props.host);
+  const choice = createSwitchChoice(() => props.host);
   const [accounts, setAccounts] = createSignal<readonly EmailAccount[]>([]);
   const [defaultAccountId, setDefaultAccountId] = createSignal<string | null>(null);
   createEffect(
@@ -72,9 +74,9 @@ export function ServerEmailSetting(props: {
         <Show when={email.enabled() !== undefined}>
           <ItemActions>
             <Switch
-              checked={email.enabled() === true}
+              checked={choice.shown(email.enabled() === true)}
               disabled={props.disabled}
-              onChange={(enabled) => void props.run("email", () => email.set(enabled))}
+              onChange={(enabled) => choice.choose(enabled, () => props.run("email", () => email.set(enabled)))}
               aria-labelledby="server-settings-email-label"
             />
           </ItemActions>

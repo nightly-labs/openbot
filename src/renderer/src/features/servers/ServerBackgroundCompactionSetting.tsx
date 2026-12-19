@@ -24,6 +24,7 @@ export function ServerBackgroundCompactionSetting(
     read: async (serverId) => (await calls().getBackgroundCompaction(serverId)).enabled,
     save: async (enabled, serverId) => (await calls().setBackgroundCompaction(enabled, serverId)).enabled,
     loadFailed: () => t("server.settings.backgroundCompactionLoadFailed"),
+    shows: (enabled) => enabled,
   });
   return (
     <Item>

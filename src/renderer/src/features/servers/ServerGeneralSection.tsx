@@ -68,7 +68,7 @@ interface ServerGeneralSection {
 
 export function createServerGeneralSection(host: ServerSettingsSectionHost): ServerGeneralSection {
   const { t, errorMessage, format } = useText();
-  const { props, local, configured, published, actionsAvailable, busy, run, menuMount } = host;
+  const { props, local, configured, published, actionsAvailable, busy, run, saveSetting, menuMount } = host;
   const [panels, setPanels] = createStore<GeneralPanels>({
     confirmLeave: false,
     confirmRotateKey: false,
@@ -467,7 +467,7 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
           )}
         </Show>
         <Show when={canSetRemoteChatContent()}>
-          <ServerRemoteChatContentSetting serverId={props.server.id} disabled={Boolean(busy())} run={run} />
+          <ServerRemoteChatContentSetting serverId={props.server.id} disabled={Boolean(busy())} run={saveSetting} />
         </Show>
         {panel.features}
         <Show when={props.computerAccess}>
@@ -477,7 +477,7 @@ export function createServerGeneralSection(host: ServerSettingsSectionHost): Ser
               serverId={props.server.id}
               disabled={Boolean(busy())}
               menuMount={menuMount()}
-              run={run}
+              run={saveSetting}
             />
           )}
         </Show>

@@ -28,6 +28,7 @@ export function createProviderPromptSuggestions(
     read: async (serverId) => (await calls().getPromptSuggestions(serverId)).enabled,
     save: async (enabled, serverId) => (await calls().setPromptSuggestions(enabled, serverId)).enabled,
     loadFailed: () => t("provider.settings.promptSuggestionsLoadFailed"),
+    shows: (enabled) => enabled,
   });
   const suggestions: ProviderSwitchSetting = {
     get value() {

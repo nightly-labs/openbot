@@ -25,6 +25,13 @@ export function createProviderVoiceAudio(
     read: (serverId) => calls().getVoiceAudio(serverId),
     save: (change, serverId) => calls().setVoiceAudio(change, serverId),
     loadFailed: () => t("provider.settings.voiceAudioLoadFailed"),
+    shows: (change, current) => ({
+      ...current,
+      enabled: [
+        ...current.enabled.filter((provider) => provider !== change.provider),
+        ...(change.enabled ? [change.provider] : []),
+      ],
+    }),
   });
   const forProvider = (provider: AgentProviderId): ProviderSwitchSetting | undefined => {
     const value = setting.state.value;

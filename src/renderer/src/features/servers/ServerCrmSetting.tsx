@@ -3,6 +3,7 @@ import { useText } from "@openbot/ui/text";
 import { Show } from "solid-js";
 import { createCrmEnabled } from "../crm/crm-enabled";
 import type { CrmHost } from "../crm/crm-port";
+import { createSwitchChoice } from "./switch-choice";
 
 export function ServerCrmSetting(props: {
   host: CrmHost;
@@ -11,6 +12,7 @@ export function ServerCrmSetting(props: {
 }) {
   const { t } = useText();
   const crm = createCrmEnabled(() => props.host);
+  const choice = createSwitchChoice(() => props.host);
   return (
     <Item>
       <ItemContent>
@@ -20,9 +22,9 @@ export function ServerCrmSetting(props: {
       <Show when={crm.enabled() !== undefined}>
         <ItemActions>
           <Switch
-            checked={crm.enabled() === true}
+            checked={choice.shown(crm.enabled() === true)}
             disabled={props.disabled}
-            onChange={(enabled) => void props.run("crm", () => crm.set(enabled))}
+            onChange={(enabled) => choice.choose(enabled, () => props.run("crm", () => crm.set(enabled)))}
             aria-labelledby="server-settings-crm-label"
           />
         </ItemActions>

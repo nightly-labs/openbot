@@ -11,6 +11,7 @@ import {
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, Show } from "solid-js";
 import { useRemoteChatContent } from "./remote-chat-content";
+import { createSwitchChoice } from "./switch-choice";
 
 export function ServerRemoteChatContentSetting(props: {
   serverId: string;
@@ -20,6 +21,7 @@ export function ServerRemoteChatContentSetting(props: {
   const { t } = useText();
   const remoteChatContent = useRemoteChatContent();
   const [loadedFor, setLoadedFor] = createSignal<string | null>(null);
+  const choice = createSwitchChoice(() => props.serverId);
 
   createEffect(
     () => props.serverId,
@@ -42,13 +44,15 @@ export function ServerRemoteChatContentSetting(props: {
           <Show when={loadedFor() === props.serverId}>
             <ItemActions>
               <Switch
-                checked={remoteChatContent.enabled(props.serverId)}
+                checked={choice.shown(remoteChatContent.enabled(props.serverId))}
                 disabled={props.disabled}
                 onChange={(enabled) => {
                   const serverId = props.serverId;
-                  void props.run("remoteChatContent", async () => {
-                    await remoteChatContent.set(enabled, serverId);
-                  });
+                  choice.choose(enabled, () =>
+                    props.run("remoteChatContent", async () => {
+                      await remoteChatContent.set(enabled, serverId);
+                    }),
+                  );
                 }}
                 aria-labelledby="server-settings-remote-chat-content-label"
               />
