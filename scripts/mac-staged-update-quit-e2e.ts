@@ -8,6 +8,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Option, Schema } from "effect";
 import type { ProgressInfo, UpdateInfo } from "electron-updater";
+import { stageSquirrelUpdate } from "../src/main/mac-squirrel-stage";
 import {
   type UpdateAdapter,
   type UpdateCheckOutcome,
@@ -31,6 +32,7 @@ class ProbeUpdater implements UpdateAdapter {
   readonly #emitter = new EventEmitter();
   readonly #downloadedFile: string | undefined;
   downloads = 0;
+  version = RELEASE;
 
   constructor(events: string[], downloadedFile?: string) {
     this.events = events;
@@ -45,7 +47,7 @@ class ProbeUpdater implements UpdateAdapter {
   async checkForUpdates(): Promise<UpdateCheckOutcome | null> {
     return {
       isUpdateAvailable: true,
-      updateInfo: { version: RELEASE },
+      updateInfo: { version: this.version },
       cancellationToken: { cancelled: false, cancel: () => undefined },
     };
   }
@@ -53,7 +55,7 @@ class ProbeUpdater implements UpdateAdapter {
   async downloadUpdate(): Promise<unknown> {
     this.downloads += 1;
     if (this.#downloadedFile === undefined) {
-      this.#emitter.emit("update-downloaded", { version: RELEASE });
+      this.#emitter.emit("update-downloaded", { version: this.version });
       return [];
     }
     const reused = await writeFile(this.#downloadedFile, ZIP, { flag: "wx" }).then(
@@ -61,7 +63,7 @@ class ProbeUpdater implements UpdateAdapter {
       () => true,
     );
     this.events.push(reused ? `reuse ${this.downloads}` : `download ${this.downloads}`);
-    this.#emitter.emit("update-downloaded", { version: RELEASE, downloadedFile: this.#downloadedFile });
+    this.#emitter.emit("update-downloaded", { version: this.version, downloadedFile: this.#downloadedFile });
     return [];
   }
 
@@ -236,7 +238,70 @@ async function runMissingDownloadScenario(
   return { name, events, phases, firstAttempt, downloads: updater.downloads };
 }
 
-const results: Array<ScenarioResult | MissingDownloadResult> = [];
+async function runRejectedUpdate(entry: "install" | "stage") {
+  const events: string[] = [];
+  const updater = new ProbeUpdater(events);
+  const native = Object.assign(new EventEmitter(), {
+    getFeedURL: () => assert.fail("Unexpected feed read"),
+    setFeedURL: () => assert.fail("Unexpected feed change"),
+    quitAndInstall: () => assert.fail("Unexpected native install"),
+    checkForUpdates() {
+      events.push("verify");
+      if (updater.version !== RELEASE) native.emit("update-downloaded");
+      else if (events.length === 1) native.emit("update-not-available");
+      else native.emit("error", new Error("Code signature at URL file:///test.app did not pass validation."));
+    },
+  });
+  const service = new UpdateService(updater, {
+    currentVersion: CURRENT,
+    enabled: true,
+    autoDownload: true,
+    platform: "darwin",
+    stageInstall: () =>
+      stageSquirrelUpdate(native).pipe(Effect.mapError((cause) => new UpdateOperationFailure({ cause }))),
+    beforeInstall: async () => {
+      events.push("beforeInstall");
+    },
+  });
+  service.start(false);
+  try {
+    await Effect.runPromise(service.checkForUpdates());
+    const attempt = () =>
+      Effect.runPromise(Effect.flip(entry === "install" ? service.installUpdate() : service.stageUpdate()));
+    assert.equal(String((await attempt()).cause), `Error: ${sourceText("error.update.restartFailed")}`);
+    assert.equal(service.getStatus().phase, "ready");
+    const message = sourceText("error.update.macSignatureRejected");
+    assert.equal(String((await attempt()).cause), `Error: ${message}`);
+    const rejected = service.getStatus();
+    assert.equal(rejected.phase, "error");
+    assert.equal(rejected.errorCode, "install_failed");
+    assert.equal(rejected.message, message);
+    await Effect.runPromise(Effect.flip(service.installUpdate()));
+    await Effect.runPromise(service.checkForUpdates());
+    await Effect.runPromise(Effect.flip(service.stageUpdate()));
+    assert.deepEqual(service.getStatus(), rejected);
+    assert.deepEqual(events, ["verify", "verify"]);
+    assert.equal(updater.downloads, 1);
+    updater.version = "1.2.0";
+    if (entry === "stage") await Effect.runPromise(service.setAutoDownload(false));
+    await Effect.runPromise(service.checkForUpdates());
+    if (entry === "stage") {
+      assert.equal(service.getStatus().phase, "available");
+      await Effect.runPromise(service.downloadUpdate());
+    }
+    assert.equal(service.getStatus().availableVersion, updater.version);
+    assert.equal(service.getStatus().phase, "ready");
+    assert.equal(service.getStatus().message, null);
+    await Effect.runPromise(service.installUpdate());
+    assert.deepEqual(events.slice(-3), ["verify", "beforeInstall", "quitAndInstall"]);
+    return { name: `macOS signature rejection during ${entry}`, rejected, events };
+  } finally {
+    await Effect.runPromise(service.stop());
+  }
+}
+
+const results: Array<ScenarioResult | MissingDownloadResult | Awaited<ReturnType<typeof runRejectedUpdate>>> = [];
+results.push(await runRejectedUpdate("install"), await runRejectedUpdate("stage"));
 
 {
   const result = await runScenario("a macOS update is staged before the shutdown", "darwin", true);

@@ -1,7 +1,9 @@
 import type { UpdateStatus } from "@openbot/contracts/ipc";
+import { needsManualDownload } from "@openbot/ui/features/updates/update-status";
 import { createSignal, flush, onSettled } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { FALLBACK_UPDATE_STATUS } from "../../app-defaults";
+import { appPort } from "../../app-port";
 import { createSimpleContext } from "../../simple-context";
 import { useSettings } from "../settings/settings-context";
 import { createIdleRestartToast } from "./idle-restart-toast";
@@ -29,6 +31,10 @@ const Updates = createSimpleContext({
       const current = status();
       if (current.managedByHost === true) return;
       const phase = current.phase;
+      if (needsManualDownload(current)) {
+        await appPort().openExternal("download");
+        return;
+      }
       if (phase === "ready") {
         try {
           const next = await updatesPort().update.install();

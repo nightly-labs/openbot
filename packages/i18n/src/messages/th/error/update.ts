@@ -15,6 +15,8 @@ export const messages = {
   "error.update.downloadFailed": "ดาวน์โหลดอัปเดตไม่สำเร็จ ลองอีกครั้ง",
   "error.update.signatureNotConfirmed":
     "OpenBot ไม่สามารถยืนยันอัปเดตได้ ลองอีกครั้ง หากยังเกิดข้อผิดพลาดนี้ ให้ดาวน์โหลด OpenBot จาก openbot.run/download",
+  "error.update.macSignatureRejected":
+    "macOS ตรวจสอบลายเซ็นของการอัปเดตไม่ได้ ดาวน์โหลด OpenBot จาก openbot.run/download แล้วติดตั้งด้วยตนเอง",
   "error.update.checkFailed": "ตรวจหาอัปเดตไม่สำเร็จ ลองอีกครั้ง",
   "error.update.checkStalled": "การตรวจหาอัปเดตหยุดตอบสนอง ลองอีกครั้ง",
   "error.update.checkOffline": "ไม่สามารถเชื่อมต่อบริการอัปเดตได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วลองอีกครั้ง",

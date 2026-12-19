@@ -6,7 +6,7 @@ import { TriangleAlert } from "../../icons";
 import { Progress } from "../../progress";
 import { useText } from "../../text";
 import { restartReasonKey } from "./restart-reasons";
-import { presentUpdateStatus } from "./update-status";
+import { needsManualDownload, presentUpdateStatus } from "./update-status";
 
 const PRODUCT_NAME = "OpenBot";
 
@@ -42,7 +42,7 @@ export function UpdateRequiredScreen(props: UpdateRequiredScreenProps) {
     try {
       await props.onUpdate();
     } catch (cause) {
-      setActionError(errorMessage(cause, t("update.required.failed")));
+      if (!needsManualDownload(props.status)) setActionError(errorMessage(cause, t("update.required.failed")));
     }
   }
 
@@ -76,7 +76,7 @@ export function UpdateRequiredScreen(props: UpdateRequiredScreenProps) {
             )}
           </Show>
           <Show
-            when={presentation().supported}
+            when={presentation().supported && !needsManualDownload(props.status)}
             fallback={
               <>
                 <Button

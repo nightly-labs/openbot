@@ -18,6 +18,8 @@ export const messages = {
   "error.update.downloadFailed": "Impossible de télécharger la mise à jour. Réessayez.",
   "error.update.signatureNotConfirmed":
     "OpenBot n'a pas pu vérifier la mise à jour. Réessayez. Si l'erreur persiste, téléchargez OpenBot sur openbot.run/download.",
+  "error.update.macSignatureRejected":
+    "macOS n’a pas pu vérifier la signature de la mise à jour. Téléchargez OpenBot sur openbot.run/download et installez-le manuellement.",
   "error.update.checkFailed": "Impossible de rechercher des mises à jour. Réessayez.",
   "error.update.checkStalled": "La recherche de mise à jour ne répond plus. Réessayez.",
   "error.update.checkOffline":
