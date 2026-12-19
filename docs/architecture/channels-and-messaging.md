@@ -151,9 +151,17 @@ the user removes the activity, so until the app runs again such an event shows n
 The host sends it to `POST /v2/remote/hosts/:hostId/notification` with its machine credential and the
 account session of the phone. The Worker checks the credential and a per-host rate limit, and sends
 nothing for a session that has ended, a revoked membership, or a signed-out device, because the host
-does not learn about these. It makes the APNs alert itself, with "OpenBot" as the only text,
+does not learn about these. It makes the APNs alert itself, with "OpenBot" as the title,
 `mutable-content`, the sound, and the sealed bytes. It stores and logs nothing. A `410` answer, from
 the Worker or Apple, removes the registration.
+
+The host also sends `fallbackBody`: the sentence `mobile.app.notification.unreadable` in the locale
+that the phone registered. The Worker puts it in the alert body only when it is a string of at most
+`NOTIFICATION_FALLBACK_BODY_LIMIT` characters and the APNs payload stays within 4,096 bytes;
+otherwise it sends the title only, as for a host that does not send the field. The extension
+replaces the body when it opens the notification, or when it has its own copy of the sentence. So
+when the phone has lost its keys file and that copy too (#33895), the card shows this sentence and
+not "OpenBot" with an empty body.
 
 The same APNs relay sends the empty watch widget pushes (`POST /v2/remote/hosts/:hostId/widget-push`);
 see [Widget push](watch-relay.md#widget-push). The Firebase sender of the Android notifications sends
