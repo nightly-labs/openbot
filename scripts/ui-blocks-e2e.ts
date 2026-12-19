@@ -9,6 +9,7 @@ import {
   type HealthWriteRequest,
   type UiBlockHealthRequest,
 } from "@openbot/contracts/health";
+import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentEvent,
   type ConversationMessage,
@@ -783,6 +784,44 @@ try {
       lateAnswersOn = false;
     }
   });
+
+  await step(
+    "a long draft card keeps all of its drafts in the chat record and in a later answer (#32623)",
+    async () => {
+      lateAnswersOn = true;
+      try {
+        const drafts = [1, 2, 3, 4].map(
+          (n) => `Draft ${n}: ${`This is line ${n} of the letter. `.repeat(25)}End of draft ${n}.`,
+        );
+        const preview = drafts.join("\n\n");
+        const longSpec: UiBlockSpec = { ...draftSpec, title: "Send these 4 letters?", preview };
+        const { id, spec, message } = ask(longSpec, "turn-long-drafts");
+        const asked = message.questionPrompt?.questions[0]?.question ?? "";
+        assert.ok(preview.length > INPUT_LIMITS.promptQuestion, "the preview is not longer than a question");
+        assert.ok(asked.length <= INPUT_LIMITS.promptQuestion, "the question for providers is longer than its limit");
+        assert.ok(message.text.includes("End of draft 4."), "the waiting card text lost a draft");
+        registry.releaseForUserMessage("agent-1", THREAD, "turn-long-drafts", true, true);
+        const before = lateAnswers.length;
+        await answer(id, asNewClient(spec, { actionId: "send" }), OWNER);
+        assert.equal(message.uiBlock?.state.status, "answered");
+        assert.ok(message.text.includes(preview), "the answered card text lost a draft");
+        assert.ok(message.text.endsWith("Answer: Send"), message.text.slice(-80));
+        assert.equal(message.questionPrompt?.questions[0]?.question, asked, "the stored question changed");
+        const late = lateAnswers[before]?.text ?? "";
+        assert.equal(lateAnswers.length, before + 1, "the later answer did not reach the agent");
+        assert.ok(late.includes("End of draft 4."), "the later answer lost a draft");
+        assert.ok(late.endsWith("Send"), late.slice(-80));
+        return {
+          previewCharacters: preview.length,
+          questionCharacters: asked.length,
+          textCharacters: message.text.length,
+          lateAnswerCharacters: late.length,
+        };
+      } finally {
+        lateAnswersOn = false;
+      }
+    },
+  );
 
   await step("nobody answers a plan card: the host presses Start after its delay", async () => {
     const { id, message } = ask(planSpec, "turn-8", AUTO_START);

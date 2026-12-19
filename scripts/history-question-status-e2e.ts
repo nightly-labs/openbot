@@ -4,8 +4,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentPromptResolution, AgentSummary, ConversationMessage } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { type UiBlockSpec, uiBlockFallbackQuestions } from "@openbot/contracts/ui-blocks";
 import { Effect } from "effect";
 import { HistoryTools } from "../src/backend/agent/history-tools";
+import { fullCardQuestions, promptResolution, questionPromptText } from "../src/backend/agent/prompts";
 import { AgentStore } from "../src/backend/agent-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
@@ -73,7 +75,41 @@ function questionMessage(key: string, index: number, resolution: AgentPromptReso
   };
 }
 
+const LONG_CARD: UiBlockSpec = {
+  type: "confirm",
+  title: "Send these 4 letters?",
+  fields: [
+    { label: "To", value: `ann@example.com ${"and the team list ".repeat(220)}` },
+    { label: "Note", value: `Read before sending. ${"Check each name. ".repeat(220)}` },
+  ],
+  preview: [1, 2, 3, 4]
+    .map((n) => `Draft ${n}: ${`This is line ${n} of the letter. `.repeat(50)}End of draft ${n}.`)
+    .join("\n\n"),
+  actions: [
+    { id: "send", label: "Send", style: "primary" },
+    { id: "cancel", label: "Cancel" },
+  ],
+};
+
+function longCardMessage(): ConversationMessage {
+  const turnId = "turn-long-card";
+  const questions = uiBlockFallbackQuestions(LONG_CARD);
+  const resolution = promptResolution(questions, { action: ["Send"] });
+  return {
+    id: `question-prompt:${turnId}:request-long-card`,
+    turnId,
+    author: "assistant",
+    source: "assistant",
+    text: questionPromptText(fullCardQuestions(questions, LONG_CARD), resolution),
+    createdAt: "2026-12-08T05:00:00.000Z",
+    status: "completed",
+    itemType: "question_prompt",
+    questionPrompt: { requestId: "request-long-card", questions, resolution },
+  };
+}
+
 const report: {
+  longCard?: { pages: number; characters: number; complete: boolean };
   read: Record<string, string | null>;
   search: Record<string, string | null>;
   plainMessage: string | null;
@@ -99,6 +135,7 @@ try {
     createdAt: "2026-12-08T03:59:00.000Z",
     turnId: "turn-plain",
   };
+  const longCard = longCardMessage();
   database.persistConversation(
     {
       agentId: AGENT_ID,
@@ -108,6 +145,7 @@ try {
       messages: [
         plain,
         ...QUESTIONS.map((question, index) => questionMessage(question.key, index, question.resolution)),
+        longCard,
       ],
     },
     "conversation.seeded",
@@ -122,7 +160,7 @@ try {
   });
   const entriesOf = async (
     tool: "history_read" | "history_search",
-    args: { taskId?: string; query?: string; limit: number },
+    args: { taskId?: string; query?: string; messageId?: string; offset?: number; limit: number },
   ) => {
     const result = await runCauseEffect(history.call(AGENT_ID, THREAD_ID, tool, args));
     const text = result.contentItems.flatMap((item) => (item.type === "inputText" ? [item.text] : [])).join("");
@@ -130,6 +168,19 @@ try {
     return isDynamicRecord(page) && Array.isArray(page.messages) ? page.messages.filter(isDynamicRecord) : [];
   };
   const read = await entriesOf("history_read", { taskId: "main", limit: 20 });
+  let longText = "";
+  let pages = 0;
+  for (let offset: number | null = 0; offset !== null; pages += 1) {
+    const [entry] = await entriesOf("history_read", { taskId: "main", messageId: longCard.id, offset, limit: 1 });
+    if (typeof entry?.text !== "string" || pages > 10) throw new Error("history_read did not return the long card.");
+    longText += entry.text;
+    offset = typeof entry.nextOffset === "number" ? entry.nextOffset : null;
+  }
+  const complete =
+    longText === longCard.text && longText.includes("End of draft 4.") && longText.endsWith("Answer: Send");
+  report.longCard = { pages, characters: longText.length, complete };
+  if (!complete) report.failures.push("history_read: the pages of the long card do not give all of its text.");
+  if (pages < 2) report.failures.push("history_read: the long card fits on one page, so paging is not checked.");
   const search = await entriesOf("history_search", { query: "color", limit: 10 });
   for (const question of QUESTIONS) {
     const text = `Question: Which ${question.key} color do you like?`;

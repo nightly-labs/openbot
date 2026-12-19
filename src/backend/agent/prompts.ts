@@ -30,6 +30,7 @@ import {
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { decodeSharedLocationAnswer } from "@openbot/contracts/team-protocol/ui-block-location-v1";
 import {
+  confirmBlockText,
   normalizeUiBlockSpec,
   UI_API_KEY_SCOPE_FIELD_ID,
   UI_CONFIRM_ACTION_QUESTION_ID,
@@ -42,7 +43,6 @@ import {
   type UiBlockSpec,
   type UiFormField,
   type UiVaultRequestField,
-  uiBlockFallbackQuestions,
 } from "@openbot/contracts/ui-blocks";
 import { sourceText } from "@openbot/i18n/source";
 import type { SavedApiKey } from "../agent-api-keys";
@@ -543,16 +543,15 @@ export function lateAnswerText(questions: AgentPromptQuestion[], answers: Record
     .join("\n\n");
 }
 
-export function editedPreviewQuestions(
+export function fullCardQuestions(
   questions: AgentPromptQuestion[],
   spec: UiBlockSpec | undefined,
-  preview: string | undefined,
+  preview?: string,
 ): AgentPromptQuestion[] {
-  if (preview === undefined || spec?.type !== "confirm") return questions;
-  return uiBlockFallbackQuestions({ ...spec, preview: "" }).map((question) =>
-    question.id === UI_CONFIRM_ACTION_QUESTION_ID
-      ? { ...question, question: `${question.question}\n\n${preview}` }
-      : question,
+  if (spec?.type !== "confirm") return questions;
+  const text = confirmBlockText(preview === undefined ? spec : { ...spec, preview });
+  return questions.map((question) =>
+    question.id === UI_CONFIRM_ACTION_QUESTION_ID ? { ...question, question: text } : question,
   );
 }
 
