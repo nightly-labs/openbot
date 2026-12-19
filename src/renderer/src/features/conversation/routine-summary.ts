@@ -77,8 +77,11 @@ export function routineEndLabel(
     : text.t("routine.settings.endedCutoff", { time });
 }
 
-export function routineEndTimePassed(routine: Pick<RoutineFields, "active" | "endsAt">, now = Date.now()): boolean {
-  return !routine.active && routine.endsAt !== undefined && Date.parse(routine.endsAt) <= now;
+export function routineEndTimePassed(
+  routine: { active: boolean; endsAt?: string | null | undefined },
+  now = Date.now(),
+): boolean {
+  return !routine.active && typeof routine.endsAt === "string" && Date.parse(routine.endsAt) <= now;
 }
 
 function routineMomentText(

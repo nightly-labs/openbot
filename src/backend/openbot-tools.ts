@@ -670,7 +670,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
         .min(1)
         .max(64)
         .describe(
-          "Optional end time of a temporary routine, such as a follow-up that waits for a reply or an event. ISO 8601 with an offset, such as 2026-12-24T18:00:00+01:00. At this time OpenBot stops the routine and tells the user once in the main chat, also when no model can run. When the condition is met before, call complete_routine.",
+          "End time of a temporary routine, such as a follow-up. ISO 8601 with offset, e.g. 2026-12-24T18:00:00+01:00. OpenBot then stops it and tells the user, with no model turn. If done earlier, call complete_routine.",
         )
         .optional(),
     },
@@ -732,7 +732,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
         .max(64)
         .nullable()
         .describe(
-          "End time, ISO 8601 with an offset. null or an empty string removes it. Only a person's message can move it later, remove it, or resume a routine that ended.",
+          "End time, ISO 8601 with offset; null removes it. Only a person's message can move it later, remove it, or resume an ended routine.",
         )
         .optional(),
     },
@@ -757,7 +757,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: COMPLETE_ROUTINE_TOOL,
     description:
-      "End a routine of this agent that has an end time (endsAt), when its condition is met before that time, such as when the reply or event that it waits for came. OpenBot stops the routine for good and cancels the end time check. Give your answer to the user in the same turn. Only a person's message can resume it.",
+      "End a routine with an end time when its condition is met early, such as when the awaited reply came. It stops for good; answer the user in the same turn. Only a person can resume it.",
     shape: {
       routineId: z.string().min(1).max(INPUT_LIMITS.identifier),
     },

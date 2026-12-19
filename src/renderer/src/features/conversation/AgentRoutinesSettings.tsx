@@ -1138,7 +1138,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                   class="agent-routine-active-toggle"
                   label={current().active ? t("routine.settings.active") : t("routine.settings.paused")}
                   checked={current().active}
-                  disabled={routineEndTimePassed({ active: current().active, endsAt: current().endsAt ?? undefined })}
+                  disabled={routineEndTimePassed(current())}
                   onChange={(active) => changeDraft((value) => ({ ...value, active }))}
                 />
                 <div class="agent-routine-action-buttons">

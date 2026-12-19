@@ -2,6 +2,7 @@ import { canAdministerServer, isReleasedRoutineSchedule, isRoutineEndTime } from
 import {
   ROUTINE_END_TIMES_CAPABILITY,
   ROUTINE_END_TIMES_ROUTES,
+  type RoutineEndTimeEntry,
   routineEndTimeWire,
 } from "@openbot/contracts/team-protocol/routine-end-times-v1";
 import { sourceText } from "@openbot/i18n/source";
@@ -44,7 +45,7 @@ export async function routeRoutineEndTimes(
         .list(owner)
         .flatMap((routine) =>
           shown(routine) && (routine.endsAt || routine.ended)
-            ? [routineEndTimeWire({ routineId: routine.id, endsAt: routine.endsAt, ended: routine.ended })]
+            ? [routineEndTimeWire(endTimeEntry(routine.id, routine))]
             : [],
         ),
     });
@@ -56,7 +57,7 @@ export async function routeRoutineEndTimes(
   const current = records.get(owner, routineId);
   if (!current || !shown(current)) throw new HttpError(404, sourceText("error.backend.routineGone"));
   const saved = setEndTime(records, current, endsAt);
-  return json(200, routineEndTimeWire({ routineId, endsAt: saved.endsAt, ended: saved.ended }));
+  return json(200, routineEndTimeWire(endTimeEntry(routineId, saved)));
 
   function setEndTime(
     store: TeamApiRoutineRunPlaces,
@@ -88,4 +89,12 @@ export async function routeRoutineEndTimes(
       throw error;
     }
   }
+}
+
+function endTimeEntry(routineId: string, routine: Pick<OwnedRoutineRecord, "endsAt" | "ended">): RoutineEndTimeEntry {
+  return {
+    routineId,
+    ...(routine.endsAt ? { endsAt: routine.endsAt } : {}),
+    ...(routine.ended ? { ended: routine.ended } : {}),
+  };
 }
