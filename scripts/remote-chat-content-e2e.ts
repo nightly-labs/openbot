@@ -50,6 +50,8 @@ function messageBody(phase: Phase): string {
     "",
     `See the [release notes](http://localhost:${LINK_PORTS[phase]}/notes).`,
     "",
+    `Compare the [old notes](http://127.0.0.1:${CONTENT_PORT}/old-notes).`,
+    "",
     `Open \`${fileName(phase, "html")}\` and \`${fileName(phase, "md")}\`.`,
     "",
     "```mermaid",
@@ -147,6 +149,18 @@ function startLoggingServer() {
       if (path.startsWith("/page-fetch")) {
         response.writeHead(200, { "Content-Type": "text/plain", "Access-Control-Allow-Origin": "*" });
         response.end("ok");
+        return;
+      }
+      if (path === "/favicon.ico" && port === CONTENT_PORT) {
+        response.writeHead(404, { "Cache-Control": "no-store" });
+        response.end();
+        return;
+      }
+      if (path === "/favicon.ico") {
+        response.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" });
+        response.end(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="16" fill="none" stroke="#e33" stroke-width="6"/></svg>',
+        );
         return;
       }
       response.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" });
@@ -336,6 +350,32 @@ async function run(): Promise<void> {
       "with the setting on, the picture, the diagram picture and the link icon load with no click",
       turnedOn.enabled === true,
       contentRequests("on"),
+    );
+
+    const iconLink = article("on").getByRole("link", { name: "release notes", exact: true });
+    await iconLink.locator("img").evaluate((image: HTMLImageElement) => image.decode());
+    await iconLink
+      .locator("svg")
+      .waitFor({ state: "detached", timeout: 5_000 })
+      .catch(() => undefined);
+    await shot("on-link-icon", iconLink);
+    const symbolsBeforeHover = await iconLink.locator("svg").count();
+    await iconLink.hover();
+    await shot("on-link-icon-hover", iconLink);
+    const symbolsOnHover = await iconLink.locator("svg").count();
+    check(
+      "a link whose site icon loads shows only that icon, also on hover, and no link symbol under it",
+      (await iconLink.locator("img").isVisible()) && symbolsBeforeHover === 0 && symbolsOnHover === 0,
+      { images: await iconLink.locator("img").count(), symbolsBeforeHover, symbolsOnHover },
+    );
+    const plainLink = article("on").getByRole("link", { name: "old notes", exact: true });
+    await log.until(CONTENT_PORT, "/favicon.ico", "the missing link icon");
+    await plainLink.locator("img").waitFor({ state: "detached" });
+    await shot("on-link-icon-missing", plainLink);
+    check(
+      "a link whose site icon fails shows only the link symbol",
+      (await plainLink.locator("svg").isVisible()) && (await plainLink.locator("img").count()) === 0,
+      { images: await plainLink.locator("img").count(), symbols: await plainLink.locator("svg").count() },
     );
 
     await openFile("on", "html");
