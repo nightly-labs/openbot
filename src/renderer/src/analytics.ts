@@ -390,7 +390,7 @@ interface DesktopAnalyticsEvents {
 }
 
 type OnboardingStep = "existing" | "choose" | "plan" | "computer" | "language";
-type OnboardingPath = "free" | "plan" | "existing";
+type OnboardingPath = "free" | "plan" | "existing" | "join";
 type AttachmentKind = "image" | "document" | "spreadsheet" | "zip" | "other";
 const ATTACHMENT_KINDS: readonly AttachmentKind[] = ["image", "document", "spreadsheet", "zip", "other"];
 
@@ -731,7 +731,7 @@ const PROPERTY_ENUMS: Readonly<Record<string, readonly string[]>> = {
   direction: ["up", "down"],
   outcome: ["completed", "cancelled"],
   step: ["existing", "choose", "plan", "computer", "language"],
-  path: ["free", "plan", "existing"],
+  path: ["free", "plan", "existing", "join"],
   connector: ["slack", "discord", "telegram", "whatsapp", "github", "onepassword", "bitwarden", "protonpass"],
   permission: ["screen-recording", "accessibility"],
   method: ["browser", "code", "api_key"],

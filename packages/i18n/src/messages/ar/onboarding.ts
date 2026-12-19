@@ -90,6 +90,7 @@ export const messages = {
   "onboarding.choice.subscription": "لدي اشتراك",
   "onboarding.choice.subscriptionDetail": "ChatGPT أو Claude أو Grok",
   "onboarding.choice.startFreeInstead": "البدء مجانًا بدلًا من ذلك",
+  "onboarding.choice.join": "لديك دعوة؟ انضم إلى خادم",
   "onboarding.existing.title": "مرحبًا بعودتك.",
   "onboarding.existing.description": "حسابك يستخدم OpenBot بالفعل. افتح خادمًا للمتابعة هنا.",
   "onboarding.existing.open": "فتح {name}",

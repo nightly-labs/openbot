@@ -96,6 +96,7 @@ export const messages = {
   "onboarding.choice.subscription": "自分の AI サブスクリプションを使う",
   "onboarding.choice.subscriptionDetail": "ChatGPT、Claude、Grok",
   "onboarding.choice.startFreeInstead": "代わりに無料のモデルを使う",
+  "onboarding.choice.join": "招待がありますか？サーバーに参加",
   "onboarding.existing.title": "おかえりなさい。",
   "onboarding.existing.description":
     "このアカウントはすでに OpenBot を使っています。サーバーを開いてここで続けましょう。",

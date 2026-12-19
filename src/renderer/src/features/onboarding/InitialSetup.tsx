@@ -31,6 +31,7 @@ interface InitialSetupProps extends SetupProviderProps {
   onJoinRemote: (input: JoinServerInput, provider: AgentProviderId) => Promise<void>;
   onLogout?: () => Promise<void>;
   onClose?: () => void;
+  onBack?: (() => void) | undefined;
 }
 
 type SetupRoute = "local" | "remote";
@@ -44,7 +45,9 @@ const TEXT_MARKER = "\u0000";
 export function InitialSetup(props: InitialSetupProps) {
   const { t, errorMessage } = useText();
   const initialInviteUrl = untrack(() => props.inviteUrl?.trim() ?? "");
-  const [route, setRoute] = createSignal<SetupRoute | null>(untrack(() => (initialInviteUrl ? "remote" : null)));
+  const [route, setRoute] = createSignal<SetupRoute | null>(
+    untrack(() => (initialInviteUrl || props.onBack ? "remote" : null)),
+  );
   const savedState = untrack(() => props.state);
   const savedEndpointModel = createMemo(() =>
     savedCustomModel(savedState.preferredProvider, savedState.preferredModel, props.customProviders),
@@ -179,7 +182,8 @@ export function InitialSetup(props: InitialSetupProps) {
                   aria-label={t("onboarding.setup.back")}
                   onClick={() => {
                     providers.clearErrors();
-                    setRoute(null);
+                    if (props.onBack) props.onBack();
+                    else setRoute(null);
                   }}
                 >
                   <ChevronLeft />

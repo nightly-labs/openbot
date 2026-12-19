@@ -89,6 +89,7 @@ export const messages = {
   "onboarding.choice.subscription": "ใช้การสมัครสมาชิก AI ของฉัน",
   "onboarding.choice.subscriptionDetail": "ChatGPT, Claude หรือ Grok",
   "onboarding.choice.startFreeInstead": "ใช้โมเดลฟรีแทน",
+  "onboarding.choice.join": "มีคำเชิญไหม เข้าร่วมเซิร์ฟเวอร์",
   "onboarding.existing.title": "ยินดีต้อนรับกลับมา",
   "onboarding.existing.description": "บัญชีของคุณมี OpenBot อยู่แล้ว เปิดเซิร์ฟเวอร์เพื่อใช้งานต่อที่นี่",
   "onboarding.existing.open": "เปิด {name}",

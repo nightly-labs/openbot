@@ -93,6 +93,7 @@ export const messages = {
   "onboarding.choice.subscription": "Yapay zekâ aboneliğimi kullan",
   "onboarding.choice.subscriptionDetail": "ChatGPT, Claude veya Grok",
   "onboarding.choice.startFreeInstead": "Bunun yerine ücretsiz modeller",
+  "onboarding.choice.join": "Davetin mi var? Bir sunucuya katıl",
   "onboarding.existing.title": "Tekrar hoş geldiniz.",
   "onboarding.existing.description": "Hesabınız zaten OpenBot kullanıyor. Burada devam etmek için bir sunucu açın.",
   "onboarding.existing.open": "{name} sunucusunu aç",
