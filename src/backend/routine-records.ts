@@ -102,8 +102,8 @@ export class RoutineRecords {
     owner: EventRoutineOwner,
     routineId: string,
     event: ReceivedWebhookEvent,
-  ): Effect.Effect<WebhookReceiveResult<unknown> | { kind: "unavailable" }, RoutineRecordFailed> {
-    if (this.#options.routinesHeld()) return Effect.succeed({ kind: "unavailable" });
+  ): Effect.Effect<WebhookReceiveResult<unknown> | { kind: "unavailable"; held?: true }, RoutineRecordFailed> {
+    if (this.#options.routinesHeld()) return Effect.succeed({ kind: "unavailable", held: true });
     return owner.kind === "agent"
       ? this.#options.agentRoutines.receiveWebhook(owner.id, routineId, event).pipe(Effect.mapError(failed("receive")))
       : this.#options.channelRoutines

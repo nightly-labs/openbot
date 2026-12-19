@@ -16,6 +16,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.webhookTestUnavailable":
     "The host cannot take the test event now. Make sure it is signed in, then try again.",
   "error.backend.webhookTestFailed": "The test event did not reach the routine. Try again.",
+  "error.backend.webhookTestHeld":
+    "New routine runs wait until OpenBot restarts. Restart OpenBot, or cancel the restart, then try again.",
   "error.backend.browserViewRemoteOnly": "A live browser view is only for a remote host.",
   "error.backend.browserViewUnsupported": "This remote host does not support a live browser view.",
   "error.backend.browserViewLimit": "Too many browser views are open on this host.",
