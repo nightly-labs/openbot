@@ -1203,7 +1203,7 @@ const MessageRow = memo(function MessageRow({
           agentId={shared.fileAgentId}
         />
       ) : null}
-      {message.author === "agent" && replyStopped(message.status) ? (
+      {message.author === "agent" && replyStopped(message) ? (
         <ReplyStoppedNotice onKeepWorking={canAnswer ? shared.keepWorking : undefined} />
       ) : null}
       {outbox ? <ChatOutboxStatus status={outbox} /> : null}
@@ -1575,13 +1575,14 @@ function messageCopyText(message: ChatBubbleMessage): string {
   ).trim();
 }
 
-function replyStopped(status: ChatBubbleMessage["status"]): boolean {
-  return status === "failed" || status === "interrupted";
+function replyStopped(message: ChatBubbleMessage): boolean {
+  if (message.status === "interrupted") return true;
+  return message.status === "failed" && !message.imageGeneration && !message.videoGeneration;
 }
 
 function offersKeepWorking(message: ChatMessage): boolean {
   if (message.kind === "plan-stopped") return true;
-  return message.kind === "message" && message.author === "agent" && replyStopped(message.status);
+  return message.kind === "message" && message.author === "agent" && replyStopped(message);
 }
 
 function TurnFailure({
