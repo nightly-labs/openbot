@@ -373,9 +373,13 @@ function jsonUnescaped(text: string): string {
   );
 }
 
+const emailCount = (text: string) => text.match(EMAIL)?.length ?? 0;
+
 function hidesSecret(text: string, emails: boolean): boolean {
   const decoded = jsonUnescaped(text);
-  return JSON_ONLY_SECRET_SHAPE.test(decoded) || (decoded !== text && applyTextRules(decoded, emails) !== decoded);
+  if (JSON_ONLY_SECRET_SHAPE.test(decoded)) return true;
+  if (decoded === text) return false;
+  return applyTextRules(decoded, false) !== decoded || (emails && emailCount(decoded) > emailCount(text));
 }
 
 function keptOrUnscanned(text: string, emails: boolean): string {
