@@ -1939,6 +1939,38 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "traxy",
+    name: "traxy",
+    tagline: "B2B leads and outbound campaigns",
+    description:
+      "traxy lets agents list the workspaces a user authorized, find and review B2B leads that match the ideal customer profile, read lead signals and engagement, and prepare LinkedIn and email outbound campaigns where every message needs user approval. Each user signs in to their own traxy account through the browser.",
+    category: "research",
+    creatorName: "traxy",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-qualified-leads", text: "Show me the qualified leads traxy found this week." },
+      { id: "prompt-lead-signals", text: "Which leads showed strong intent signals recently?" },
+      { id: "prompt-campaign-draft", text: "Prepare a LinkedIn outbound campaign draft for my priority leads." },
+    ],
+    websiteUrl: "https://traxy.ai",
+    privacyPolicyUrl: "https://traxy.ai/privacy-policy",
+    termsUrl: "https://traxy.ai/terms-of-service",
+    featured: false,
+    apps: [
+      {
+        id: "app-traxy-mcp",
+        name: "traxy",
+        description: "Lead, signal, and outbound campaign access, over the traxy MCP server with browser sign-in.",
+        server: {
+          name: "traxy",
+          transport: "http",
+          url: "https://api.traxy.ai/api/v1/mcp",
+          auth: [{ id: "traxy-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "trypost",
     name: "TryPost",
     tagline: "Social media scheduling",

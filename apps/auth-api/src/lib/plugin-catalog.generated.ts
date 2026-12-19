@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "951011a9bafa0bb2625f8d94210999b78d2464fa138e7ef732597afa8b0b7809",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -319,6 +319,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "7a0d7ffb21a2bffd98f2b8e08e7dd9e778ee5054a96cfd69d791d77233aafd12",
+    },
+    {
+      slug: "traxy",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "fdbad92454b9967b2a6802194db9d203713f299db9cd85138e24d0f4cc55de85",
     },
     {
       slug: "trypost",
@@ -3626,6 +3632,40 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://postiz.com",
     privacyPolicyUrl: "https://postiz.com/privacy",
     termsUrl: "https://postiz.com/terms",
+    skills: [],
+  },
+  traxy: {
+    slug: "traxy",
+    name: "traxy",
+    tagline: "B2B leads and outbound campaigns",
+    description:
+      "traxy lets agents list the workspaces a user authorized, find and review B2B leads that match the ideal customer profile, read lead signals and engagement, and prepare LinkedIn and email outbound campaigns where every message needs user approval. Each user signs in to their own traxy account through the browser.",
+    category: "research",
+    creatorName: "traxy",
+    iconUrl: "https://traxy.ai/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-qualified-leads", text: "Show me the qualified leads traxy found this week." },
+      { id: "prompt-lead-signals", text: "Which leads showed strong intent signals recently?" },
+      { id: "prompt-campaign-draft", text: "Prepare a LinkedIn outbound campaign draft for my priority leads." },
+    ],
+    apps: [
+      {
+        id: "app-traxy-mcp",
+        name: "traxy",
+        description: "Lead, signal, and outbound campaign access, over the traxy MCP server with browser sign-in.",
+        iconUrl: "https://traxy.ai/apple-touch-icon.png",
+        server: {
+          name: "traxy",
+          transport: "http",
+          url: "https://api.traxy.ai/api/v1/mcp",
+          auth: [{ id: "traxy-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://traxy.ai",
+    privacyPolicyUrl: "https://traxy.ai/privacy-policy",
+    termsUrl: "https://traxy.ai/terms-of-service",
     skills: [],
   },
   trypost: {
