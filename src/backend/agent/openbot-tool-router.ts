@@ -3606,7 +3606,7 @@ export class OpenBotToolRouter {
         setting: shown,
         next:
           setting === "credits.explainer"
-            ? "The card is in the chat. Its Open button shows a short explainer of OpenBot credits, on the desktop app and the web client. In one or two sentences, answer the user's question about credits. Do not describe the card."
+            ? "The card is in the chat. Its Open button shows a short explainer of OpenBot credits, on the desktop app and the web client. The OpenBot phone app shows no setting card, so in one or two sentences, answer the user's question about credits, and when they want more credits, tell them where to buy a pack (from setting.place, in a few words). Do not describe the card."
             : SETTING_LINK_SCOPES[setting] !== "agent"
               ? `The card is in the chat. On the OpenBot desktop app, its Open button shows the row in OpenBot Settings of the computer that shows the chat; the web client shows only where it is. ${SETTING_CARD_ANSWER_NEXT}`
               : this.#channels.store.channelForThread(executionThreadId)
