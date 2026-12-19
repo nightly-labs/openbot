@@ -1,5 +1,6 @@
 import { TEAM_AGENT_CREATE_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
+import { PROVIDER_DEFAULT_CAPABILITY } from "@openbot/contracts/team-protocol/provider-default-v1";
 import { resolveCreationModel } from "@openbot/ui/features/agents/agent-creation-model";
 import { FIRST_AGENT_SUGGESTIONS, FirstAgentSetup } from "@openbot/ui/features/agents/FirstAgentSetup";
 import { createEffect, createMemo } from "solid-js";
@@ -10,6 +11,7 @@ import { useSetup } from "../onboarding/onboarding-context";
 import { serverCanAdminister } from "../servers/server-capabilities";
 import { useServerSettings } from "../servers/server-settings";
 import { useServers } from "../servers/servers-context";
+import { createHostCreationPreference } from "../settings/provider-host-default";
 import { useAgentActions } from "./agent-actions";
 import { useAgents } from "./agents-context";
 import { withHostAccountUsage } from "./host-provider-accounts";
@@ -57,10 +59,16 @@ export function WorkspaceAgentSetup() {
   const createModelSupported = createMemo(
     () => activeServer()?.kind !== "remote" || activeServerSupportsCapability(TEAM_AGENT_CREATE_MODEL_CAPABILITY),
   );
+  const hostDefault = createHostCreationPreference(() => {
+    const server = activeServer();
+    return server?.kind === "remote" && serverCanAdminister(server, PROVIDER_DEFAULT_CAPABILITY)
+      ? { serverId: server.id }
+      : undefined;
+  });
   createEffect(
     () => ({
       touched: agentSetupModelTouched(),
-      setup: serverSetupChoice() ?? setupState(),
+      setup: serverSetupChoice() ?? hostDefault() ?? setupState(),
       options: modelOptions(),
       status: agentStatus(),
       development: developmentCreation(),
