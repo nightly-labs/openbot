@@ -659,6 +659,7 @@ interface PendingBrowserTakeover {
   submitting?: boolean;
   vaultLoginId?: string;
   vaultSkipped?: string;
+  savedLoginFits?: true;
   personCompleted?: true;
   memberCompleted?: true;
   personCancelled?: true;
@@ -2165,9 +2166,15 @@ export class AttentionRegistry {
           this.#takeovers.get(requestId) === pending
         ) {
           if (this.#messagingRequestTurn(agentId, turnId)) {
-            pending.resolve(browserTakeoverError(MESSAGING_REQUEST_CARD_REFUSED));
+            pending.resolve(
+              browserTakeoverError(
+                pending.vaultSkipped
+                  ? `${pending.vaultSkipped} ${MESSAGING_REQUEST_CARD_REFUSED}`
+                  : MESSAGING_REQUEST_CARD_REFUSED,
+              ),
+            );
             this.#resolveBrowserTakeover(requestId, pending, "cancel");
-          } else if (getString(args, "loginId") && this.#routines.runsTurn(turnId)) {
+          } else if ((getString(args, "loginId") || pending.savedLoginFits) && this.#routines.runsTurn(turnId)) {
             pending.resolve(
               browserTakeoverError(
                 `${pending.vaultSkipped ?? "OpenBot did not fill a saved login: no password manager is connected."} ${ROUTINE_SAVED_LOGIN_NOT_FILLED}`,
@@ -3510,23 +3517,18 @@ export class AttentionRegistry {
     const found = yield* Effect.result(
       Effect.gen(function* () {
         if (Result.isFailure(parsed)) return yield* parsed.failure;
-        const candidates = loginId ? [] : ((yield* vault.loginsFor(request.origin, agentId)) ?? []).filter(fits);
-        const account = (name: string | null | undefined) => name?.trim().toLowerCase() ?? "";
-        const wanted = account(args?.username);
-        const only = candidates.length === 1 ? candidates[0] : undefined;
-        const saved = account(only?.username);
-        if (only && wanted && saved && saved !== wanted)
-          return { chosen: false as const, several: false, otherAccount: true };
-        const chosen = loginId ?? only?.id;
-        if (!chosen) return { chosen: false as const, several: candidates.length > 1, otherAccount: false };
-        const secret = yield* vault.secretFor(chosen, request.origin, kind, agentId);
-        const listed = secret || !loginId ? null : yield* Effect.result(vault.loginsFor(request.origin, agentId));
+        if (!loginId) {
+          const candidates = ((yield* vault.loginsFor(request.origin, agentId)) ?? []).filter(fits);
+          return { chosen: false as const, saved: candidates.length > 0, several: candidates.length > 1 };
+        }
+        const secret = yield* vault.secretFor(loginId, request.origin, kind, agentId);
+        const listed = secret ? null : yield* Effect.result(vault.loginsFor(request.origin, agentId));
         const sitesLogins = listed !== null && Result.isSuccess(listed) ? (listed.success ?? []) : null;
         const unknown = sitesLogins !== null && !sitesLogins.some((candidate) => candidate.id === loginId);
-        const code = withCode && secret ? yield* vault.secretFor(chosen, request.origin, "totp", agentId) : undefined;
+        const code = withCode && secret ? yield* vault.secretFor(loginId, request.origin, "totp", agentId) : undefined;
         return {
           chosen: true as const,
-          loginId: chosen,
+          loginId,
           secret,
           code,
           unknown,
@@ -3543,15 +3545,13 @@ export class AttentionRegistry {
     }
     const login = found.success;
     if (this.#takeovers.get(requestId) !== pending) return false;
-    if (!login.chosen && login.otherAccount)
-      return skip(
-        "other-username",
-        "the only saved login for this site has another username than this sign-in, so the user types the password. When the sign-in is for that saved account, call list_logins and use its loginId.",
-      );
+    if (!login.chosen && login.saved) pending.savedLoginFits = true;
     if (!login.chosen)
       return skip(
-        "no-login",
-        "no saved login matches this site, or several match and the call has no loginId from list_logins.",
+        "no-login-id",
+        login.saved
+          ? "the call has no loginId. To fill a saved login of this site, call list_logins and pass its loginId."
+          : "the call has no loginId, and no saved login fits this site.",
         login.several ? { card: "login-choice" } : {},
       );
     if (login.unknown)

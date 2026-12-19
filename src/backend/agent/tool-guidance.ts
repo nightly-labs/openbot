@@ -61,7 +61,7 @@ function browserGuidance(tool: string, options: ToolGuidanceOptions): string[] {
     "After a submit in the same document, OpenBot keeps the page and password and clears codes; evaluate and recording are off in that tab and its popup or opener until it navigates, but snapshots and ref actions work. A submit does not prove the sign-in: take a fresh snapshot and ask for the next step, such as a code, with submit_secret. If the tool gives a correction, check the page and correct the call. Never repeat a refused or uncertain submission. After takeover, take a fresh snapshot and resume the task.",
     ...(options.passwordVault
       ? [
-          `Before username, password or authenticator entry, call ${OPENBOT_BROWSER_NAMESPACE}.list_logins once per sign-in site and tab. Type the matching username and use its id as loginId in submit_secret for the password, code or both. Credit the saved login for the fill. If several match, use the named account or ask. If none match, omit loginId for user input. After evaluate, navigate direction=reload before typing.`,
+          `Before username, password or authenticator entry, call ${OPENBOT_BROWSER_NAMESPACE}.list_logins once per sign-in site and tab. Type the matching username and use its id as loginId in submit_secret for the password, code or both. Credit the saved login for the fill. If several fit, use the named one or ask. If none fit or the site refused it, omit loginId. After evaluate, navigate direction=reload before typing.`,
         ]
       : []),
   ].join("\n");
