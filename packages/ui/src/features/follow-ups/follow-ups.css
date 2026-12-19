@@ -39,10 +39,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.settings-modal:has(.follow-up-settings) .ui-select-content {
-  box-shadow: 0 0 0 1px var(--ui-menu-edge);
-}
-
 .follow-up-settings .ui-switch-description {
   text-wrap: pretty;
 }

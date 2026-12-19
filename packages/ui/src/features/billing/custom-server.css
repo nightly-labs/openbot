@@ -80,7 +80,6 @@
   background: var(--ui-menu-bg);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  box-shadow: 0 0 0 1px var(--ui-menu-edge);
 }
 .server-options .so-specs {
   display: flex;
