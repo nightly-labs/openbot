@@ -8242,7 +8242,27 @@ function deliverBothOutboxes(
   claimOnlyWhenReplicaShowsDue: boolean,
   sweepRevokedAccounts = false,
 ) {
-  const host = Effect.gen(function* () {
+  return Effect.all(
+    [
+      deliverRemoteAuthEvents({ ...delivery, claimOnlyWhenReplicaShowsDue }),
+      deliverHostOutbox(delivery, hostOutbox, claimOnlyWhenReplicaShowsDue, sweepRevokedAccounts),
+    ],
+    { concurrency: "unbounded", discard: true },
+  );
+}
+
+export function deliverRolledBackHostEvents(bindings: RemoteAuthEventBindings, hostOutbox: D1Database, now: number) {
+  const delivery = authEventDelivery(bindings, now, (input, init) => fetch(input, init));
+  return deliverHostOutbox(delivery, primaryD1(hostOutbox), true, false);
+}
+
+function deliverHostOutbox(
+  delivery: ReturnType<typeof authEventDelivery>,
+  hostOutbox: D1Database,
+  claimOnlyWhenReplicaShowsDue: boolean,
+  sweepRevokedAccounts: boolean,
+) {
+  return Effect.gen(function* () {
     const moved = yield* Effect.exit(moveHostAppsChanges(hostOutbox, delivery.database));
     const swept = yield* Effect.exit(
       sweepRevokedAccounts
@@ -8252,10 +8272,6 @@ function deliverBothOutboxes(
     yield* deliverRemoteAuthEvents({ ...delivery, database: hostOutbox, claimOnlyWhenReplicaShowsDue, outbox: "host" });
     yield* moved;
     yield* swept;
-  });
-  return Effect.all([deliverRemoteAuthEvents({ ...delivery, claimOnlyWhenReplicaShowsDue }), host], {
-    concurrency: "unbounded",
-    discard: true,
   });
 }
 

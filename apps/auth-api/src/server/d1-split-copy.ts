@@ -44,6 +44,7 @@ interface D1SplitCopyResult {
   readonly mode: D1SplitMode;
   readonly step: D1SplitStep;
   readonly truth: D1SplitTruth;
+  readonly afterRollback?: true;
   readonly drained: number;
   readonly backfilled: number;
   readonly compared: number;
@@ -928,6 +929,7 @@ class D1SplitCopy {
       mode,
       step: outcome.step,
       truth: outcome.truth,
+      ...(lease.truth === "main" && lease.closed === 1 && outcome.truth === "main" ? { afterRollback: true } : {}),
       ...outcome.counts,
       busy: false,
     };

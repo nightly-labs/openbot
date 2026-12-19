@@ -1319,8 +1319,12 @@ version writes `host_auth_events` and drains both outboxes.
 - No doubled event from the switch: each event is in one outbox only, and the claim of each outbox
   lets one drain send it. A send that fails after Signal got it is sent again, as before. Signal
   applies each event by its content, so a second copy changes nothing.
-- A switch back from `write` mode must keep a drain of `host_auth_events` and of
-  `host_apps_changes` until both are empty.
+- To roll back, change from `write` to `read`. Keep `HOST_DB` connected and keep the copy job
+  active until all pending `host_auth_events` and `host_apps_changes` are delivered. The job
+  detects a completed rollback when it starts with `truth = 'main'` and `closed = 1` on
+  `HOST_DB` and finishes with main still active. The Signal cron then moves app changes to
+  main and retries host events when they are due. It does not run the session revocation
+  sweep on the closed database. The usual delivery from main continues.
 - Turn on `write` mode only when no old Worker version serves `/v2/remote/auth-events`. An old
   `authEventsAfter` reads only `remote_auth_events`. Signal can then move its cursor past the time
   of an event in `host_auth_events`, and a later page does not give that event. Wait until the old
