@@ -40,10 +40,13 @@ export type AgentPermissionLevel = (typeof AGENT_PERMISSION_LEVELS)[number];
 export function agentPermissionLevels(
   provider: AgentProviderId | undefined,
   current?: AgentPermissionLevel,
+  workspaceAvailable = true,
 ): readonly AgentPermissionLevel[] {
-  return provider === undefined || agentProviderDescriptor(provider).approvalsInFullAccess || current === "ask"
-    ? AGENT_PERMISSION_LEVELS
-    : ["workspace", "full"];
+  const levels: readonly AgentPermissionLevel[] =
+    provider === undefined || agentProviderDescriptor(provider).approvalsInFullAccess || current === "ask"
+      ? AGENT_PERMISSION_LEVELS
+      : ["workspace", "full"];
+  return workspaceAvailable || current === "workspace" ? levels : levels.filter((level) => level !== "workspace");
 }
 
 export function agentPermissionLevel(

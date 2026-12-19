@@ -54,11 +54,21 @@ export function AgentAccessFields({
   const { t, errorMessage } = useText();
   const workspace = useMobileWorkspaceActions();
   const queryClient = useQueryClient();
+  const queryScope = useQueryScope();
   const { theme } = useUniwind();
   const [saving, setSaving] = useState(false);
   const { failure, fail, clear } = useSaveFailure();
   const { queryKey, settings } = useAgentAdminSettings(agent, server, available);
+  const models = useQuery({
+    queryKey: queryKeys.agentModels(queryScope, agent.serverId),
+    queryFn: () => workspace.loadAgentModels(agent.serverId),
+    enabled: available && settings !== null,
+    retry: false,
+  });
   if (!settings) return null;
+  const workspaceAvailable = !models.data?.some(
+    (option) => option.provider === agent.provider && option.workspaceOnlyUnavailable,
+  );
   const current = agentPermissionLevel(settings);
   const locked = settings.autoApproveLocked;
   const enabled = available && !saving;
@@ -109,7 +119,7 @@ export function AgentAccessFields({
           trailing={
             <SettingsPicker<AgentPermissionLevel>
               value={current}
-              options={agentPermissionLevels(agent.provider, current).map((level) => ({
+              options={agentPermissionLevels(agent.provider, current, workspaceAvailable).map((level) => ({
                 value: level,
                 label: t(PERMISSION_LABEL[level]),
               }))}

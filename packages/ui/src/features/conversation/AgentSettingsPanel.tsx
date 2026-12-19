@@ -422,6 +422,8 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
 
   const agentForeignProvider = () => foreignProvider(props.agent.provider);
   const knownProvider = () => (agentForeignProvider() === undefined ? draft.runtime.provider : undefined);
+  const workspaceAvailable = () =>
+    !props.modelOptions.some((option) => option.provider === knownProvider() && option.workspaceOnlyUnavailable);
   const avatarFace = createMemo(() => bloubAvatarProfile(draft.avatar.seed, null));
   const avatarStyle = createMemo(() => avatarStyleForSeed(draft.avatar.seed));
   const avatarResetSeed = createMemo(() => avatarDefaultSeed(props.agent.id, avatarStyle()));
@@ -1499,7 +1501,7 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
                 <SettingsLinkGroup inset class="agent-settings-runtime-rows">
                   <Select<AgentPermissionLevel>
                     class="agent-settings-runtime-select"
-                    options={[...agentPermissionLevels(knownProvider(), currentPermission())]}
+                    options={[...agentPermissionLevels(knownProvider(), currentPermission(), workspaceAvailable())]}
                     value={draft.permission}
                     onChange={(next) => {
                       if (!next || next === draft.permission) return;
