@@ -2006,6 +2006,17 @@ export const messages = {
   "mobile.server.dashboard.autoUpdate": "Otomatik olarak güncellenir",
   "mobile.server.dashboard.autoUpdateFailed": "Son otomatik güncelleme başarısız oldu",
   "mobile.server.dashboard.source": "{agent} · “{request}”",
+  "mobile.server.dashboard.updatedNow": "Az önce güncellendi",
+  "mobile.server.dashboard.updatedMinutes": {
+    one: "{count} dakika önce güncellendi",
+    other: "{count} dakika önce güncellendi",
+  },
+  "mobile.server.dashboard.updatedHours": {
+    one: "{count} saat önce güncellendi",
+    other: "{count} saat önce güncellendi",
+  },
+  "mobile.server.dashboard.updatedDays": { one: "{count} gün önce güncellendi", other: "{count} gün önce güncellendi" },
+  "mobile.server.dashboard.updatedOn": "{date} tarihinde güncellendi",
   "mobile.server.dashboard.askUpdatePrompt": "“{title}” pano kartını (kimlik {id}) güncel verilerle güncelle.",
   "mobile.server.dashboard.changeFailed": "Pano değişikliği kaydedilmedi.",
   "mobile.server.dashboard.tryAgain": "Tekrar deneyin.",

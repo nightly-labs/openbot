@@ -2071,6 +2071,20 @@ export const messages = {
   "mobile.server.dashboard.autoUpdate": "Aktualisiert sich automatisch",
   "mobile.server.dashboard.autoUpdateFailed": "Die letzte automatische Aktualisierung ist fehlgeschlagen",
   "mobile.server.dashboard.source": "{agent} · „{request}“",
+  "mobile.server.dashboard.updatedNow": "Gerade aktualisiert",
+  "mobile.server.dashboard.updatedMinutes": {
+    one: "Vor {count} Minute aktualisiert",
+    other: "Vor {count} Minuten aktualisiert",
+  },
+  "mobile.server.dashboard.updatedHours": {
+    one: "Vor {count} Stunde aktualisiert",
+    other: "Vor {count} Stunden aktualisiert",
+  },
+  "mobile.server.dashboard.updatedDays": {
+    one: "Vor {count} Tag aktualisiert",
+    other: "Vor {count} Tagen aktualisiert",
+  },
+  "mobile.server.dashboard.updatedOn": "Aktualisiert am {date}",
   "mobile.server.dashboard.askUpdatePrompt":
     "Aktualisiere die Dashboard-Karte „{title}“ (ID {id}) mit aktuellen Daten.",
   "mobile.server.dashboard.changeFailed": "Die Änderung am Dashboard wurde nicht gespeichert.",

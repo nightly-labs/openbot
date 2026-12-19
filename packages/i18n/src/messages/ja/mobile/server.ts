@@ -1998,6 +1998,11 @@ export const messages = {
   "mobile.server.dashboard.autoUpdate": "自動で更新されます",
   "mobile.server.dashboard.autoUpdateFailed": "前回の自動更新に失敗しました",
   "mobile.server.dashboard.source": "{agent} · 「{request}」",
+  "mobile.server.dashboard.updatedNow": "たった今更新",
+  "mobile.server.dashboard.updatedMinutes": { other: "{count} 分前に更新" },
+  "mobile.server.dashboard.updatedHours": { other: "{count} 時間前に更新" },
+  "mobile.server.dashboard.updatedDays": { other: "{count} 日前に更新" },
+  "mobile.server.dashboard.updatedOn": "{date}に更新",
   "mobile.server.dashboard.askUpdatePrompt":
     "ダッシュボードのカード「{title}」(ID {id})を最新のデータで更新してください。",
   "mobile.server.dashboard.changeFailed": "ダッシュボードの変更は保存されませんでした。",

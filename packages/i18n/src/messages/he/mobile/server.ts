@@ -2340,6 +2340,23 @@ export const messages = {
   "mobile.server.dashboard.autoUpdate": "מתעדכן אוטומטית",
   "mobile.server.dashboard.autoUpdateFailed": "העדכון האוטומטי האחרון נכשל",
   "mobile.server.dashboard.source": "{agent} · „{request}”",
+  "mobile.server.dashboard.updatedNow": "עודכן עכשיו",
+  "mobile.server.dashboard.updatedMinutes": {
+    one: "עודכן לפני דקה",
+    two: "עודכן לפני שתי דקות",
+    other: "עודכן לפני {count} דקות",
+  },
+  "mobile.server.dashboard.updatedHours": {
+    one: "עודכן לפני שעה",
+    two: "עודכן לפני שעתיים",
+    other: "עודכן לפני {count} שעות",
+  },
+  "mobile.server.dashboard.updatedDays": {
+    one: "עודכן לפני יום",
+    two: "עודכן לפני יומיים",
+    other: "עודכן לפני {count} ימים",
+  },
+  "mobile.server.dashboard.updatedOn": "עודכן ב-{date}",
   "mobile.server.dashboard.askUpdatePrompt": "עדכן את כרטיס לוח המחוונים „{title}” (מזהה {id}) בנתונים עדכניים.",
   "mobile.server.dashboard.changeFailed": "השינוי בלוח המחוונים לא נשמר.",
   "mobile.server.dashboard.tryAgain": "נסו שוב.",
