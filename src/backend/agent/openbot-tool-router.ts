@@ -3074,6 +3074,7 @@ export class OpenBotToolRouter {
           description: listedDescription(agent.description),
           status: working ? "working" : queuedMessages > 0 ? "queued" : "ready",
           queuedMessages,
+          queuedThreadMessages: this.#mailbox.queuedThreadMessageCount(agent.id),
           ...(working && startedAt !== null ? { turnStartedAt: new Date(startedAt).toISOString() } : {}),
           ...(waitingFor.length > 0 ? { waitingFor } : {}),
           ...(lastActivity > 0 ? { lastActivityAt: new Date(lastActivity).toISOString() } : {}),
