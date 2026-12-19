@@ -6,8 +6,9 @@ import { Deferred, Effect, Fiber, Option, Schema } from "effect";
 import { googleSignInPageWithChooser } from "../acp-sign-in";
 import { shellQuote } from "../automation-command";
 import { cliSpawnTarget } from "../cli";
+import { ProviderSignInError } from "../provider-client-effects";
 import { stopProcessTree } from "../windows-process-tree";
-import { orNewSavedSignIn, waitForSuccessfulProcess, watchSavedSignIn } from "./provider-status";
+import { orNewSavedSignIn, waitForSignInProcess, watchSavedSignIn } from "./provider-status";
 
 export type CliCodePrompt =
   | { flow: "device"; userCode: string; verificationUrl: string; verificationUrlComplete: string | null }
@@ -34,6 +35,7 @@ export const startCliCodeLogin = Effect.fnUntraced(function* (options: {
   closeInput?: boolean;
   pipedInput?: boolean;
   savedSignIn?: Effect.Effect<string | null>;
+  failureText?: (output: string) => string | null;
   platform?: NodeJS.Platform;
 }) {
   const platform = options.platform ?? process.platform;
@@ -66,12 +68,16 @@ export const startCliCodeLogin = Effect.fnUntraced(function* (options: {
   let submitted = false;
   const prompt = Deferred.makeUnsafe<CliCodePrompt | null, CliCodeLoginFailed>();
   const done = yield* Effect.forkScoped(
-    orNewSavedSignIn(waitForSuccessfulProcess(child, options.timeoutMs), watch, undefined).pipe(
+    orNewSavedSignIn(
+      waitForSignInProcess(child, { timeoutMs: options.timeoutMs, failureText: options.failureText }),
+      watch,
+      undefined,
+    ).pipe(
       Effect.mapError(
         (failure) =>
           new CliCodeLoginFailed({
             cause:
-              submitted && child.exitCode !== null
+              submitted && child.exitCode !== null && !(failure.cause instanceof ProviderSignInError)
                 ? new Error(sourceText("error.provider.codeLoginRefused"))
                 : failure.cause,
           }),
@@ -81,14 +87,17 @@ export const startCliCodeLogin = Effect.fnUntraced(function* (options: {
     ),
     { startImmediately: true },
   );
-  const afterFailedExit = watch
-    ? Fiber.join(done).pipe(
-        Effect.as(null),
-        Effect.mapError(
-          () => new CliCodeLoginFailed({ cause: new Error(sourceText("error.provider.codeLoginNoLink")) }),
-        ),
-      )
-    : undefined;
+  const afterFailedExit =
+    watch || options.failureText
+      ? Fiber.join(done).pipe(
+          Effect.as(null),
+          Effect.mapError((failure) =>
+            failure.cause instanceof ProviderSignInError
+              ? failure
+              : new CliCodeLoginFailed({ cause: new Error(sourceText("error.provider.codeLoginNoLink")) }),
+          ),
+        )
+      : undefined;
   yield* Effect.forkScoped(Deferred.complete(prompt, readCodePrompt(child, options.flow, afterFailedExit)), {
     startImmediately: true,
   });

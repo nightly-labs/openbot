@@ -193,6 +193,8 @@ export const messages = {
     "เซิร์ฟเวอร์นี้ลงชื่อเข้าใช้ด้วยรหัสที่วางไม่ได้ ลงชื่อเข้าใช้บนคอมพิวเตอร์เซิร์ฟเวอร์ในเบราว์เซอร์ของเครื่องนั้น",
   "error.provider.claudeLoginNotSaved":
     "Claude บันทึกการลงชื่อเข้าใช้บน Mac ไม่ได้ รีสตาร์ต Mac ที่รัน OpenBot แล้วเชื่อมต่อ Claude อีกครั้ง",
+  "error.provider.claudeGatewaySignIn":
+    "องค์กรของคุณตั้งค่า Claude บนคอมพิวเตอร์ที่รัน OpenBot ให้ลงชื่อเข้าใช้ผ่าน Cloud gateway ซึ่ง OpenBot ทำแทนไม่ได้ บนคอมพิวเตอร์เครื่องนั้น ให้เปิด Claude Code ในเทอร์มินัล พิมพ์ /login แล้วลงชื่อเข้าใช้ จากนั้นรีสตาร์ต OpenBot",
   "error.provider.cliBusyRetry": "{provider} CLI กำลังทำงานในรอบหนึ่งอยู่ รอให้เสร็จ แล้วลองอีกครั้ง",
   "error.provider.cliSigningIn": "{provider} CLI กำลังลงชื่อเข้าใช้ ลงชื่อเข้าใช้ให้เสร็จหรือยกเลิก แล้วอัปเดต",
   "error.provider.cliBusyUpdate": "{provider} CLI กำลังทำงานในรอบหนึ่งอยู่ รอให้เสร็จ แล้วอัปเดต",

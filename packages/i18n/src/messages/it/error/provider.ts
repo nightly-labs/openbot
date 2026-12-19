@@ -231,6 +231,8 @@ export const messages = {
     "Questo server non può accedere con un codice incollato. Accedi sul computer del server, nel suo browser.",
   "error.provider.claudeLoginNotSaved":
     "Claude non è riuscito a salvare l’accesso sul Mac. Riavvia il Mac su cui è in esecuzione OpenBot, poi connetti di nuovo Claude.",
+  "error.provider.claudeGatewaySignIn":
+    "La tua organizzazione ha configurato Claude sul computer su cui è in esecuzione OpenBot per usare l’accesso tramite Cloud gateway. OpenBot non può eseguire questo accesso. Su quel computer, apri Claude Code in un terminale, digita /login e accedi. Poi riavvia OpenBot.",
   "error.provider.cliBusyRetry": "La CLI di {provider} sta lavorando a un turno. Aspetta che finisca, poi riprova.",
   "error.provider.cliSigningIn":
     "La CLI di {provider} sta effettuando l’accesso. Completa o annulla l’accesso, poi aggiorna.",

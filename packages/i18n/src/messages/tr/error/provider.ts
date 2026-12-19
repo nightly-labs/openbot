@@ -218,6 +218,8 @@ export const messages = {
     "Bu sunucu yapıştırılan kodla oturum açamıyor. Sunucu bilgisayarında, onun tarayıcısında oturum açın.",
   "error.provider.claudeLoginNotSaved":
     "Claude oturum açma bilgisini Mac'e kaydedemedi. OpenBot'un çalıştığı Mac'i yeniden başlatın, sonra Claude'u tekrar bağlayın.",
+  "error.provider.claudeGatewaySignIn":
+    "Kuruluşunuz, OpenBot'un çalıştığı bilgisayardaki Claude'u Cloud gateway ile oturum açacak şekilde ayarladı. OpenBot bu oturum açmayı yapamaz. O bilgisayarda Claude Code'u bir terminalde açın, /login yazın ve oturum açın. Ardından OpenBot'u yeniden başlatın.",
   "error.provider.cliBusyRetry": "{provider} CLI bir tur üzerinde çalışıyor. Bitmesini bekleyip tekrar deneyin.",
   "error.provider.cliSigningIn":
     "{provider} CLI oturum açıyor. Oturum açmayı bitirin veya iptal edin, sonra güncelleyin.",

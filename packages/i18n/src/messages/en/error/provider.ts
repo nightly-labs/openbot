@@ -212,6 +212,8 @@ export const messages = defineMessages("error.provider", {
     "This server cannot sign in with a pasted code. Sign in on the server computer, in its browser.",
   "error.provider.claudeLoginNotSaved":
     "Claude could not save its sign-in on the Mac. Restart the Mac that runs OpenBot, then connect Claude again.",
+  "error.provider.claudeGatewaySignIn":
+    "Your organization set Claude on the computer that runs OpenBot to use a Cloud gateway sign-in. OpenBot cannot do this sign-in. On that computer, open Claude Code in a terminal, type /login and sign in. Then restart OpenBot.",
   "error.provider.cliBusyRetry": "The {provider} CLI is working on a turn. Wait for it to finish, then try again.",
   "error.provider.cliSigningIn": "The {provider} CLI is signing in. Finish or cancel sign-in, then update.",
   "error.provider.cliBusyUpdate": "The {provider} CLI is working on a turn. Wait for it to finish, then update.",

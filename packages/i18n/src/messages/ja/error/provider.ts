@@ -228,6 +228,8 @@ export const messages = {
     "このサーバーでは、貼り付けたコードでサインインできません。サーバーのコンピューターのブラウザーでサインインしてください。",
   "error.provider.claudeLoginNotSaved":
     "Claude は Mac にサインイン情報を保存できませんでした。OpenBot を実行している Mac を再起動してから、Claude をもう一度接続してください。",
+  "error.provider.claudeGatewaySignIn":
+    "組織の設定により、OpenBot を実行しているコンピューターの Claude には Cloud gateway でのサインインが必要です。OpenBot はこのサインインを行えません。そのコンピューターのターミナルで Claude Code を開き、/login と入力してサインインしてから、OpenBot を再起動してください。",
   "error.provider.cliBusyRetry": "{provider} CLI はターンを処理中です。終わるまで待ってから、もう一度お試しください。",
   "error.provider.cliSigningIn":
     "{provider} CLI はサインイン中です。サインインを完了するかキャンセルしてから更新してください。",

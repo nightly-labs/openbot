@@ -218,6 +218,8 @@ export const messages = {
     "Deze server kan niet inloggen met een geplakte code. Log in op de servercomputer, in de browser daar.",
   "error.provider.claudeLoginNotSaved":
     "Claude kan de aanmelding niet opslaan op de Mac. Start de Mac waarop OpenBot draait opnieuw op en verbind Claude daarna opnieuw.",
+  "error.provider.claudeGatewaySignIn":
+    "Je organisatie heeft Claude op de computer waarop OpenBot draait ingesteld op aanmelden via Cloud gateway. OpenBot kan deze aanmelding niet uitvoeren. Open op die computer Claude Code in een terminal, typ /login en meld je aan. Start OpenBot daarna opnieuw op.",
   "error.provider.cliBusyRetry":
     "De {provider} CLI werkt aan een beurt. Wacht tot die klaar is en probeer het opnieuw.",
   "error.provider.cliSigningIn":
