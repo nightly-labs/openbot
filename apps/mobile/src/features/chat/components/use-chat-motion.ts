@@ -17,7 +17,6 @@ import { scheduleOnRN } from "react-native-worklets";
 import { perfMarks } from "@/features/screen-metrics/perf-marks";
 import { clearChartTooltips } from "@/shared/components/chart-view";
 import { useReducedMotion } from "@/shared/lib/motion";
-import { isAndroid } from "@/shared/lib/platform";
 import { chatContentIsVisible } from "../model/chat-layout";
 
 export const CHAT_ROW_GAP = 10;
@@ -33,8 +32,8 @@ function keyboardObstruction(dismissed: boolean, height: number, keyboardOffset:
 function afterLayout(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 }
-const ANDROID_PLACE_FRAMES = 2;
-const ANDROID_PLACE_TIMEOUT_MS = 250;
+const OPEN_PLACE_FRAMES = 2;
+const OPEN_PLACE_TIMEOUT_MS = 350;
 const OPENING_FOLLOW_MS = 600;
 const LANDED_DISTANCE = 2;
 const LEAVE_END_DELAY_MS = 250;
@@ -150,6 +149,9 @@ export function useChatMotion(
   const [responseVisible, setResponseVisible] = useState(true);
   const [sendSettling, setSendSettling] = useState(false);
   const pending = useRef<{ baseline: string | null; first: boolean; fromLatest: boolean } | null>(null);
+  const [pendingSend, setPendingSend] = useState(false);
+  const pendingSendRef = useRef(false);
+  const sendBaselineId = useRef<string | null>(null);
   const followLatest = useRef(true);
   const [keyboardLiftBehavior, setKeyboardLiftBehavior] = useState<"whenAtEnd" | "never">("whenAtEnd");
   const [latestGeneration, setLatestGeneration] = useState(0);
@@ -195,6 +197,13 @@ export function useChatMotion(
     perfMarks.stage(withRows ? "list-ready" : "list-empty");
     setPlacedWithRows(withRows);
   }, []);
+  useEffect(() => {
+    if (!hasRows) {
+      if (placedWithRows !== null) setPlacedWithRows(null);
+      return;
+    }
+    if (placedWithRows === false) setPlacedWithRows(null);
+  }, [hasRows, placedWithRows]);
   useEffect(() => perfMarks.stage("mounted"), []);
   useEffect(() => {
     if (ready) perfMarks.stage("ready");
@@ -268,7 +277,7 @@ export function useChatMotion(
     return () => clearTimeout(timer);
   }, [sendSettling, releaseSendFreeze]);
   useEffect(() => {
-    if (!isAndroid || shown.current || !hasRows || placedWithRows === true || !ready || holdOpening) return;
+    if (shown.current || !hasRows || placedWithRows === true || !ready || holdOpening) return;
     const started = Date.now();
     let measuredFrames = 0;
     let frame = requestAnimationFrame(function place() {
@@ -276,7 +285,7 @@ export function useChatMotion(
       const state = list?.getState();
       const last = state ? state.data.length - 1 : -1;
       if (state && last >= 0 && state.sizeAtIndex(last) > 0) measuredFrames += 1;
-      if (list && (measuredFrames > ANDROID_PLACE_FRAMES || Date.now() - started >= ANDROID_PLACE_TIMEOUT_MS)) {
+      if (list && (measuredFrames > OPEN_PLACE_FRAMES || Date.now() - started >= OPEN_PLACE_TIMEOUT_MS)) {
         void list.scrollToEnd({ animated: false }).then(() => setPlacedWithRows(true));
         return;
       }
@@ -308,6 +317,23 @@ export function useChatMotion(
     [],
   );
 
+  useLayoutEffect(() => {
+    if (!pendingSend) return;
+    const baseline = sendBaselineId.current;
+    if (!baseline || lastUserId === null || lastUserId === baseline) return;
+    let inner: number | null = null;
+    const frame = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => {
+        pendingSendRef.current = false;
+        setPendingSend(false);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (inner !== null) cancelAnimationFrame(inner);
+    };
+  }, [lastUserId, pendingSend]);
+
   const onViewportLayout = useCallback(
     (event: Pick<LayoutChangeEvent, "nativeEvent">) => {
       measurements.current.viewport = event.nativeEvent.layout.height;
@@ -336,9 +362,13 @@ export function useChatMotion(
       const list = listRef.current;
       if (!send || !list || info.anchorKey === undefined || info.anchorKey === send.baseline) return;
       pending.current = null;
+      const maintainedEnd = pendingSendRef.current;
+      pendingSendRef.current = false;
+      setPendingSend(false);
       setSendSettling(false);
       reveal();
-      const animated = !send.first && send.fromLatest && !reducedMotion;
+      const skipEndScroll = maintainedEnd && !send.first && send.fromLatest;
+      const animated = !skipEndScroll && !send.first && send.fromLatest && !reducedMotion;
       const landing = landingSend.current;
       const landed = () => {
         landedSend.current = landing;
@@ -352,7 +382,10 @@ export function useChatMotion(
           ? scrollMessageToEnd({ animated: scrollAnimated, closeKeyboard: true })
           : (listRef.current?.scrollToEnd({ animated: scrollAnimated }) ?? Promise.resolve());
       };
-      if (animated) {
+      if (skipEndScroll) {
+        sendScrollFrame.current = null;
+        landed();
+      } else if (animated) {
         sendScrollFrame.current = requestAnimationFrame(() => {
           sendScrollFrame.current = requestAnimationFrame(() => {
             sendScrollFrame.current = null;
@@ -448,7 +481,12 @@ export function useChatMotion(
     setKeyboardLiftBehavior("whenAtEnd");
     const baseline = current.current.lastUserId;
     const first = baseline === null;
+    sendBaselineId.current = baseline;
     pending.current = { baseline, first, fromLatest: atLatestNow.current };
+    if (!first) {
+      pendingSendRef.current = true;
+      setPendingSend(true);
+    }
     setSendSettling(true);
     landingSend.current += 1;
     setSendLanding(true);
@@ -467,6 +505,8 @@ export function useChatMotion(
   const cancelSend = useCallback(() => {
     pending.current = null;
     releaseSendFreeze();
+    pendingSendRef.current = false;
+    setPendingSend(false);
     setSendSettling(false);
     setSendLanding(false);
     if (sendScrollFrame.current !== null) cancelAnimationFrame(sendScrollFrame.current);
@@ -606,6 +646,7 @@ export function useChatMotion(
       historyVisible,
       responseVisible,
       sendSettling,
+      pendingSend,
       composerHeight,
       composerStyle,
       keyboardHeight,
@@ -615,7 +656,8 @@ export function useChatMotion(
       followsEnd:
         (requiredInputId !== null && keyboardLiftBehavior === "whenAtEnd") ||
         (openingFollow && !holdOpening) ||
-        pinnedToLatest,
+        pinnedToLatest ||
+        (pendingSend && keyboardLiftBehavior === "whenAtEnd"),
       scrollOffset,
       dragging,
       atEnd,
@@ -650,6 +692,7 @@ export function useChatMotion(
       historyVisible,
       responseVisible,
       sendSettling,
+      pendingSend,
       composerHeight,
       composerStyle,
       keyboardHeight,
