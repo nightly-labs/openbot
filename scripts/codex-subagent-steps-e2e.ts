@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -7,7 +7,9 @@ import {
   type ConversationSubagent,
   MCP_ELICITATION_DECISION_QUESTION_ID,
 } from "@openbot/contracts/ipc";
+import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
+import { projectProviderAwareConversation } from "../packages/contracts/src/team-protocol/provider-aware-codec";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/codex-subagent-steps-e2e");
@@ -26,6 +28,9 @@ const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
 const { OpenBotDatabase } = await import("../src/backend/openbot-database");
+
+const CHILD_IMAGE_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==";
 
 const FAKE_CODEX = `#!/usr/bin/env node
 if (process.argv.includes("--version")) {
@@ -95,6 +100,11 @@ async function runTurn(threadId, turnId) {
   child("child-1", "item/started", command);
   child("child-1", "item/completed", { ...command, status: "completed" });
   child("child-1", "item/completed", { type: "reasoning", id: "think-1", summary: ["Two tests fail."], content: [] });
+  const image = { type: "imageGeneration", id: "child-image-1", status: "in_progress", revisedPrompt: null, result: "" };
+  child("child-1", "item/started", image);
+  await step(20);
+  child("child-1", "item/completed", { ...image, status: "completed", revisedPrompt: "A failing test report", result: "${CHILD_IMAGE_BASE64}" });
+  child("child-unknown", "item/completed", { ...image, id: "child-image-x", status: "completed", result: "${CHILD_IMAGE_BASE64}" });
   child("child-unknown", "item/completed", { type: "commandExecution", id: "cmd-x", command: "rm -rf /tmp/x" });
   child("child-1", "item/completed", { type: "agentMessage", id: "msg-1", text: "Fixing the parser." });
   await step(20);
@@ -173,9 +183,20 @@ interface ConsentCard {
   header: string;
 }
 
+interface ChildImage {
+  imageCards: number;
+  inParentTurn: boolean;
+  status: string | null;
+  prompt: string | null;
+  storedCopy: boolean;
+  wireAttachments: number;
+  wirePrompt: unknown;
+}
+
 interface Report {
   passed: boolean;
   cards?: Card[];
+  childImage?: ChildImage;
   consents?: Record<string, string>;
   readers?: Record<string, string>;
   consentCards?: ConsentCard[];
@@ -287,6 +308,35 @@ try {
       steps: ["command: bun lint"],
     },
   ];
+  const parentTurnId = snapshot.messages
+    .find((message) => message.id.endsWith(":subagents"))
+    ?.id.slice(0, -":subagents".length);
+  const imageCards = snapshot.messages.filter((message) => message.itemType === "image_generation");
+  const childImage = imageCards.find((message) => message.id === "child-image-1");
+  const attachment = childImage?.attachments?.[0];
+  const storedPath = attachment ? mailbox.attachmentPath(attachment.id) : null;
+  const stored = storedPath ? readFileSync(storedPath).toString("base64") : null;
+  const wire = projectProviderAwareConversation(JSON.parse(JSON.stringify(snapshot)), false, true);
+  const wireMessages: unknown[] = Array.isArray(wire.messages) ? wire.messages : [];
+  const wireImage = wireMessages.filter(isDynamicRecord).find((message) => message.id === "child-image-1");
+  report.childImage = {
+    imageCards: imageCards.length,
+    inParentTurn: Boolean(parentTurnId) && childImage?.turnId === parentTurnId,
+    status: childImage?.status ?? null,
+    prompt: childImage?.imageGeneration?.prompt ?? null,
+    storedCopy: stored === CHILD_IMAGE_BASE64,
+    wireAttachments: Array.isArray(wireImage?.attachments) ? wireImage.attachments.length : 0,
+    wirePrompt: isDynamicRecord(wireImage?.imageGeneration) ? wireImage.imageGeneration.prompt : null,
+  };
+  const expectedChildImage: ChildImage = {
+    imageCards: 1,
+    inParentTurn: true,
+    status: "completed",
+    prompt: "A failing test report",
+    storedCopy: true,
+    wireAttachments: 1,
+    wirePrompt: "A failing test report",
+  };
   const consentText = snapshot.messages.find((message) => message.text.startsWith("Consents: "))?.text ?? "";
   report.consents = consentText ? JSON.parse(consentText.slice("Consents: ".length)) : {};
   report.consentCards = consentCards;
@@ -302,12 +352,13 @@ try {
     );
   report.passed =
     JSON.stringify(report.cards) === JSON.stringify(expected) &&
+    JSON.stringify(report.childImage) === JSON.stringify(expectedChildImage) &&
     JSON.stringify(report.consents) === JSON.stringify(expectedConsents) &&
     JSON.stringify(report.readers) === JSON.stringify(expectedReaders) &&
     cardsInParent &&
     declineNotices === 2;
   if (!report.passed)
-    report.error ??= `Expected cards ${JSON.stringify(expected)}, consents ${JSON.stringify(expectedConsents)}, readers ${JSON.stringify(expectedReaders)}, two consent cards in the parent chat and turn, and two decline notices.`;
+    report.error ??= `Expected cards ${JSON.stringify(expected)}, child image ${JSON.stringify(expectedChildImage)}, consents ${JSON.stringify(expectedConsents)}, readers ${JSON.stringify(expectedReaders)}, two consent cards in the parent chat and turn, and two decline notices.`;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
 } finally {
