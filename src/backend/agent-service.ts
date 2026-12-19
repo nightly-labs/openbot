@@ -359,6 +359,7 @@ import {
   providerResetDelayMs,
   usageLimitCause,
 } from "./agent/provider-diagnostics";
+import { keepsReasoningEffort } from "./agent/provider-models";
 import {
   type AgentClientFactory,
   type ProviderIdleRelease,
@@ -5207,8 +5208,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           }),
         ),
       );
-    const queuedEffort = (effort: AgentReasoningEffort, model = requestedModel) =>
-      model && !model.supportedReasoningEfforts.includes(effort) ? model.defaultReasoningEffort : effort;
+    const effortOwner =
+      previous?.pendingRuntime ?? (previous ? { provider: providerForAgent(previous), model: previous.model } : null);
+    const queuedEffort = (effort: AgentReasoningEffort, model = requestedModel) => {
+      if (!model) return effort;
+      const ownModel = model.provider === effortOwner?.provider && model.id === effortOwner.model;
+      const kept = ownModel ? keepsReasoningEffort(model, effort) : model.supportedReasoningEfforts.includes(effort);
+      return kept ? effort : model.defaultReasoningEffort;
+    };
     const queued = previous?.pendingRuntime;
     if (
       queueable &&
@@ -5505,7 +5512,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const model = this.#agentModels(returnTo).find(
       (option) => option.provider === returnTo.provider && option.id === returnTo.model,
     );
-    if (model && !model.supportedReasoningEfforts.includes(effort)) return undefined;
+    if (model && !keepsReasoningEffort(model, effort)) return undefined;
     return { ...returnTo, reasoningEffort: effort };
   }
 

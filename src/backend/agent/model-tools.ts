@@ -24,6 +24,7 @@ import type { AgentProvider } from "../agent-client";
 import { isEncodedModelOf } from "../encoded-model-id";
 import { shortenDiagnostic } from "../stderr-diagnostics";
 import { AgentSettingsRefused } from "./agent-settings-refused";
+import { keepsReasoningEffort } from "./provider-models";
 import { providerLabel } from "./thread-items";
 
 export interface ModelRequest {
@@ -53,12 +54,13 @@ interface ProviderModels {
 }
 
 type ToolModel = Pick<AgentModelOption, "id" | "name"> &
-  Partial<Pick<AgentModelOption, "defaultReasoningEffort" | "supportedReasoningEfforts">>;
+  Partial<Pick<AgentModelOption, "defaultReasoningEffort" | "supportedReasoningEfforts" | "reasoningEffortsPending">>;
 
 function toolModel(model: AgentModelOption): ToolModel {
   return {
     id: model.id,
     name: model.name,
+    ...(model.reasoningEffortsPending ? { reasoningEffortsPending: true } : {}),
     ...(model.reasoningEffortConfigurable === false
       ? {}
       : {
@@ -517,6 +519,8 @@ export function requestedToolModel(
 }
 
 export function requireReasoningEffort(model: AgentModelOption, effort: AgentReasoningEffort): void {
+  if (model.reasoningEffortsPending)
+    throw new AgentSettingsRefused(sourceText("error.agent.reasoningEffortsPending", { model: model.id }));
   if (model.supportedReasoningEfforts.includes(effort)) return;
   throw new AgentSettingsRefused(
     model.reasoningEffortConfigurable === false
@@ -592,7 +596,12 @@ export function requestedRuntime(
       target.pendingRuntime?.provider === requested.provider
         ? target.pendingRuntime.reasoningEffort
         : target.reasoningEffort;
-    const keptEffort = requested.supportedReasoningEfforts.includes(nextEffort)
+    const sameModel = requested.provider === target.provider && requested.id === target.model;
+    const keptEffort = (
+      sameModel
+        ? keepsReasoningEffort(requested, nextEffort)
+        : requested.supportedReasoningEfforts.includes(nextEffort)
+    )
       ? nextEffort
       : requested.defaultReasoningEffort;
     return {

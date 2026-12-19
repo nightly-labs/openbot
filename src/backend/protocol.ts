@@ -202,6 +202,7 @@ export interface ModelListResponse {
     defaultReasoningEffort?: string;
     supportedReasoningEfforts?: Array<{ reasoningEffort?: string }>;
     reasoningEffortConfigurable?: boolean;
+    reasoningEffortsPending?: boolean;
     hidden?: boolean;
     upgrade?: string;
     serviceTiers?: Array<{ id: string; name?: string }>;
@@ -231,6 +232,7 @@ export function decodeModelListResponse(value: unknown): ModelListResponse {
       ...(isBoolean(item.reasoningEffortConfigurable)
         ? { reasoningEffortConfigurable: item.reasoningEffortConfigurable }
         : {}),
+      ...(item.reasoningEffortsPending === true ? { reasoningEffortsPending: true } : {}),
       ...(Array.isArray(item.serviceTiers)
         ? {
             serviceTiers: item.serviceTiers

@@ -24,6 +24,13 @@ export const PREFERRED_MODEL_ORDER: ReadonlyMap<AgentProvider, (model: AgentMode
 
 const THINKING_VARIANT_SUFFIX = ",thinking";
 
+export function keepsReasoningEffort(
+  model: Pick<AgentModelOption, "supportedReasoningEfforts" | "reasoningEffortsPending">,
+  effort: AgentModelOption["defaultReasoningEffort"],
+): boolean {
+  return model.reasoningEffortsPending === true || model.supportedReasoningEfforts.includes(effort);
+}
+
 export function thinkingVariantsFirst(models: AgentModelOption[]): AgentModelOption[] {
   const byId = new Map(models.map((model) => [model.id, model]));
   const placed = new Set<string>();
