@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
 import { access, chmod, constants, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import type { AgentSummary } from "@openbot/contracts/ipc";
+import { type AgentSummary, DEFAULT_AGENT_DEFAULTS } from "@openbot/contracts/ipc";
+import { developerInstructions } from "../src/backend/agent/developer-instructions";
 import {
   agentWriteAreas,
   checkAgentFolders,
@@ -56,8 +57,20 @@ await chmod(lockedFolder, 0o555);
 const systemFolder = await firstUnwritableSystemFolder();
 const addedFolders = [writableFolder, lockedFolder, ...(systemFolder ? [systemFolder] : [])];
 
-const agent: Pick<AgentSummary, "id" | "access" | "provider" | "workspacePath" | "additionalFolders"> = {
+const agent: AgentSummary = {
   id: "codex-unwritable-folder-e2e",
+  name: "Tester",
+  title: "",
+  description: "",
+  notifications: false,
+  model: "gpt-6.3-astra",
+  reasoningEffort: "medium",
+  threadId: null,
+  preview: "",
+  updatedAt: null,
+  avatarSeed: "tester",
+  avatarHue: null,
+  avatarUrl: null,
   access: "workspace",
   provider: "codex",
   workspacePath: workspace,
@@ -74,15 +87,37 @@ try {
   const roots = config.sandbox_workspace_write?.writable_roots ?? [];
   const { runtimeWorkspaceRoots } = await runCauseEffect(providerWorkspace(agent, "codex", shared, writeAreas));
   const unfiltered = workspaceWritableRoots(agent, shared);
+  const instructions = () => developerInstructions(agent, shared, [], runRoot, DEFAULT_AGENT_DEFAULTS);
+  const mixed = instructions();
 
   const before = await runSandbox(cli.executable, codexHome, unfiltered, "before.txt");
   await chmod(lockedFolder, 0o755);
+  await runCauseEffect(checkAgentFolders(agent));
+  const unlocked = instructions();
   await rm(join(runRoot, "locked"), { recursive: true, force: true });
   await mkdir(lockedFolder);
   await chmod(lockedFolder, 0o555);
+  await runCauseEffect(checkAgentFolders(agent));
   const after = await runSandbox(cli.executable, codexHome, roots, "after.txt");
 
   expectations.push(
+    {
+      name: "only the writable folder is listed for edits",
+      expected: true,
+      actual: mixed.includes(`folders to work in: ${writableFolder}. You can change files`),
+    },
+    {
+      name: "the locked folder stays visible as read-only",
+      expected: true,
+      actual:
+        mixed.includes(`Do not request approval for these folders.\n${lockedFolder}`) &&
+        !mixed.includes("the folders the user gave you,"),
+    },
+    {
+      name: "the instructions follow restored write access",
+      expected: true,
+      actual: unlocked.includes(`folders to work in: ${writableFolder}, ${lockedFolder}. You can change files`),
+    },
     { name: "roots keep the workspace", expected: true, actual: roots.includes(workspace) },
     { name: "roots keep the shared folder", expected: true, actual: roots.includes(shared) },
     { name: "roots keep the writable added folder", expected: true, actual: roots.includes(writableFolder) },

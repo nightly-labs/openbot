@@ -46,7 +46,7 @@ import {
 } from "./openbot-personality";
 import { ROUTINE_NO_UPDATE_MARKER, ROUTINE_NO_UPDATE_TOOL } from "./routine-quiet-runs";
 import type { PromptInstructionsFile } from "./workspace-instructions";
-import { existingAgentFolders, workspaceExcludedFolders } from "./workspace-sandbox";
+import { existingAgentFolders, unwritableAgentFolders, workspaceExcludedFolders } from "./workspace-sandbox";
 
 function computerUseNotReadyRule(serverHost: boolean): string {
   const next = serverHost
@@ -535,7 +535,16 @@ export function developerInstructionParts(
       description: agent.description.trim(),
     }),
   );
-  const folders = options.folders ?? existingAgentFolders(agent);
+  const addedFolders = options.folders ?? existingAgentFolders(agent);
+  const readOnlyFolders =
+    agent.provider === "codex" && workspaceAccessEnforced(agent) ? unwritableAgentFolders(agent) : [];
+  const folders = readOnlyFolders.length
+    ? addedFolders.filter((folder) => !readOnlyFolders.includes(folder))
+    : addedFolders;
+  const writableFolderList = readOnlyFolders.length
+    ? "the writable folders listed above, "
+    : "the folders the user gave you, ";
+  const approvalException = readOnlyFolders.length ? " (except in the read-only folders below)" : "";
   const excluded = workspaceExcludedFolders(agent);
   const instructionsFileName = options.instructionsFileName ?? "AGENTS.md";
   const style = options.responseStyle ?? DEFAULT_RESPONSE_STYLE;
@@ -679,7 +688,7 @@ export function developerInstructionParts(
     agentProviderDescriptor(agent.provider).foldersInFullAccess
       ? folderToolsInstruction(workspaceAccessEnforced(agent), folders.length > 0)
       : workspaceAccessEnforced(agent)
-        ? `The user limited you to Workspace only. You can read files anywhere, run local commands, and use the network, but a sandbox lets you write only in your working directory, the shared directory, ${folders.length ? "the folders the user gave you, " : ""}and the temporary directories. Do not try to get around the sandbox. When a task truly needs a write outside these directories, ${
+        ? `The user limited you to Workspace only. You can read files anywhere, run local commands, and use the network, but a sandbox lets you write only in your working directory, the shared directory, ${folders.length ? writableFolderList : ""}and the temporary directories. Do not try to get around the sandbox. When a task truly needs a write outside these directories${approvalException}, ${
             agent.provider === "claude"
               ? "make that one change with a file edit tool, which asks the user, and say why; commands cannot write there; the user decides"
               : agent.provider === "codex"
@@ -687,6 +696,11 @@ export function developerInstructionParts(
                 : "say so and why; no approval lets you write there, and the user can give you Full access"
           }.`
         : "You have full local computer, filesystem, command, and network access as requested by the user.",
+    ...(readOnlyFolders.length
+      ? [
+          `You can read files in these read-only folders. If a task needs a change there, tell the user that OpenBot cannot write there. Do not request approval for these folders.\n${readOnlyFolders.join("\n")}`,
+        ]
+      : []),
     ...(excluded.length
       ? [
           `The user excluded these folders: ${excluded.join(", ")}. Do not create, change, move, or delete files in them, also when a request asks for it; say that the user excluded the folder. You can read them.`,
