@@ -1826,19 +1826,29 @@ async function main(): Promise<void> {
           `V2 action-triggered navigation did not accurately report a dispatched timed action: ${timedActionNavigation.success ? JSON.stringify(timedActionPayload?.actions) : toolError(timedActionNavigation)}`,
         );
       }
-      if (actionNavigationRequests === 0) {
-        throw new Error("V2 timed action reported a dispatch, but the server received no navigation request.");
-      }
+      assert.equal(actionNavigationRequests, 1, "The timed click must start exactly one navigation.");
+      assert.equal(timedActionPayload.loading, true, "The click stopped a committed page.");
       const snapshotAfterTimedAction = await callBrowserTool(browser, "snapshot", { tabId: actionNavigationTab.id });
       if (
         !snapshotAfterTimedAction.success ||
-        browser.listTabs().find((candidate) => candidate.id === actionNavigationTab.id)?.loading === true
+        browser.listTabs().find((candidate) => candidate.id === actionNavigationTab.id)?.loading !== true
       ) {
-        throw new Error("V2 action-triggered navigation escaped tab serialization.");
+        throw new Error("The snapshot after the click lost the pending page load.");
       }
     } finally {
       releaseActionNavigation();
     }
+    const finishedAction = await callBrowserTool(browser, "wait_for", {
+      tabId: actionNavigationTab.id,
+      text: `ready:${slowDocumentVersion}`,
+      timeoutMs: 5_000,
+    });
+    assert.equal(finishedAction.success, true, toolError(finishedAction));
+    assert.equal(actionNavigationRequests, 1, "The page loaded again after the click.");
+    await waitFor(
+      async () => !actionNavigationContents.isLoading(),
+      "the page opened by the timed click to finish loading",
+    );
     await runCauseEffect(browser.close(actionNavigationTab.id));
     const { tab: stalledTab } = await openTabWithContents(browser, origin, "smoke-thread", "smoke-bot");
     const stalledNavigation = await callBrowserTool(browser, "navigate", {

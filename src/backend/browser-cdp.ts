@@ -3334,6 +3334,14 @@ export class BrowserCdpEngine {
     );
   });
 
+  get documentGeneration(): number {
+    return this.#documentGeneration;
+  }
+
+  hasCommittedDocumentSince(generation: number): boolean {
+    return this.#committedDocument > generation && this.#committedDocument === this.#documentGeneration;
+  }
+
   #documentReady(): boolean {
     return this.#readyDocument === this.#documentGeneration || !this.#contents.isLoading();
   }
