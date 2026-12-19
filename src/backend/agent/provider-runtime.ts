@@ -53,6 +53,7 @@ import { isOpenCodeInternalFailure, isOpenCodeStarting, OPENCODE_INTERNAL_FAILUR
 import { devinSignInPageRelayed, googleSignInByOpenBot, startAcpAuthentication } from "./../acp-sign-in";
 import { type AgentClient, AgentProcessExitError, type AgentProvider, knownProcessExitText } from "./../agent-client";
 import { CodexAppServerClient } from "./../app-server-client";
+import { CLAUDE_PLAN_SIGN_IN_RETURNED } from "./../claude-client";
 import {
   type AgentCliInfo,
   type BundledProviderExecutables,
@@ -4511,8 +4512,20 @@ export class ProviderRuntime implements ProviderPort {
       }
       if (notification.method === "error") this.#reportTurnSignedOut(client, notification.params);
       if (notification.method === CUSTOM_AGENT_MODELS_LISTED) this.#relistLateModels(client);
+      if (notification.method === CLAUDE_PLAN_SIGN_IN_RETURNED) this.#refreshAfterPlanSignIn(client.provider);
     });
     client.once("exit", (error) => this.#handleExit(client, error));
+  }
+
+  #refreshAfterPlanSignIn(provider: AgentProvider): void {
+    const client = this.#clients.get(provider);
+    if (!client) return;
+    Effect.runFork(
+      this.#runProviderConnectionCommand(provider, () => this.#refreshAccount(provider, client)).pipe(
+        Effect.ignore,
+        Effect.forkIn(this.#scope),
+      ),
+    );
   }
 
   #reportTurnSignedOut(client: AgentClient, params: unknown): void {

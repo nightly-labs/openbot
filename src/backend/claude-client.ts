@@ -380,6 +380,7 @@ function withClaudeClientLabels(environment: NodeJS.ProcessEnv): NodeJS.ProcessE
     ...(environment.ANTHROPIC_API_KEY ? { CLAUDE_CODE_ENTRYPOINT: "sdk-ts" } : {}),
   };
 }
+export const CLAUDE_PLAN_SIGN_IN_RETURNED = "openbot/claudePlanSignIn/returned";
 const CLAUDE_MCP_USER_AGENT = "claude-code-mcp-client";
 const CLAUDE_SESSION_TITLE = "OpenBot";
 
@@ -495,6 +496,7 @@ const decodeTurnDrop = Schema.decodeUnknownOption(Schema.fromJsonString(ClaudeTu
 
 interface ThreadRuntime {
   id: string;
+  onFallbackKey: boolean;
   firstPartyApi: boolean;
   customApiHost: string | null;
   usageCounterId: string;
@@ -556,6 +558,7 @@ const CLAUDE_FAST_SERVICE_TIER = "fast";
 const AUTH_STATUS_TIMEOUT_MS = 20_000;
 
 const CLAUDE_THREAD_IDLE_RELEASE_MS = 5 * 60_000;
+const CLAUDE_PLAN_SIGN_IN_CHECK_MS = 30_000;
 
 const CLAUDE_IDLE_THREAD_LIMIT = 1;
 
@@ -924,6 +927,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   #onApiKey = false;
   #cliApiKey = false;
   #accountRead = false;
+  #planSignInCheckedAt = 0;
   readonly readHistory: ReadProviderHistory;
   readonly threadOpen = (externalThreadId: string): boolean => this.#threads.has(externalThreadId);
   readonly #threads = new IdleThreadPool<ThreadRuntime, ThreadConfig>({
@@ -1709,7 +1713,9 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     let status = yield* this.#readAuthStatusEffect(false, timeoutMs);
     const onApiKey = status.loggedIn !== true && Boolean(this.#fallbackApiKey?.());
     if (onApiKey) status = yield* this.#readAuthStatusEffect(true, timeoutMs);
+    const wasOnFallbackKey = this.#onApiKey;
     this.#onApiKey = onApiKey && status.loggedIn === true;
+    if (wasOnFallbackKey && !this.#onApiKey) yield* this.#releaseFallbackKeyThreads();
     this.#accountRead = true;
     this.#cliApiKey = status.loggedIn === true && !this.#onApiKey && (yield* this.#billsOwnApiKey(status));
     if (status.loggedIn !== true) return { account: null, requiresOpenaiAuth: false };
@@ -1796,10 +1802,34 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     return yield* providerSync(() => (last?.loggedIn === true ? last : { loggedIn: true }));
   });
 
-  #usesApiKey(): boolean {
+  #usesApiKey(onFallbackKey: boolean): boolean {
     return (
       this.#cliApiKey ||
-      Boolean({ ...claudeEnvironment(this.#cli), ...this.#environment(this.#onApiKey) }.ANTHROPIC_API_KEY)
+      Boolean({ ...claudeEnvironment(this.#cli), ...this.#environment(onFallbackKey) }.ANTHROPIC_API_KEY)
+    );
+  }
+
+  readonly #checkPlanSignInReturned = Effect.fn("ClaudeAgentClient.checkPlanSignInReturned")(function* (
+    this: ClaudeAgentClient,
+  ) {
+    if (!this.#onApiKey) return yield* this.#releaseFallbackKeyThreads();
+    if (Date.now() - this.#planSignInCheckedAt < CLAUDE_PLAN_SIGN_IN_CHECK_MS) return;
+    this.#planSignInCheckedAt = Date.now();
+    const stored = yield* readClaudeStoredSignIn({ ...claudeEnvironment(this.#cli), ...this.#environment(false) });
+    if (Option.isNone(stored) || !this.#onApiKey) return;
+    lastAuthStatuses.set(this.#environment(false).CLAUDE_CONFIG_DIR ?? "", stored.value);
+    this.#onApiKey = false;
+    yield* this.#releaseFallbackKeyThreads();
+    this.emit("notification", { method: CLAUDE_PLAN_SIGN_IN_RETURNED, params: {} });
+  });
+
+  #releaseFallbackKeyThreads(): Effect.Effect<unknown, ProviderClientOperationError> {
+    return this.#threads.releaseWhere(
+      (runtime) =>
+        runtime.onFallbackKey &&
+        runtime.config.persistSession &&
+        runtime.backgroundTasks === 0 &&
+        !runtime.awaitsResultTurn,
     );
   }
 
@@ -1980,6 +2010,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (resume && this.#missingSessions.has(threadId))
       return yield* providerFailure(new MissingClaudeSessionError(threadId));
     this.#decideApiKey();
+    yield* this.#checkPlanSignInReturned();
+    const onFallbackKey = this.#onApiKey;
     const input = new AsyncMessageQueue();
     const appliedEffort = this.#resolveEffort(config.model, config.effort);
     const canUseTool: CanUseTool = (toolName, toolInput, options) =>
@@ -2077,7 +2109,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const cliEnvironment: NodeJS.ProcessEnv = {
       ...claudeEnvironment(this.#cli),
       ...(launchPath ? { PATH: launchPath } : {}),
-      ...this.#environment(this.#onApiKey),
+      ...this.#environment(onFallbackKey),
     };
     const {
       settings: openBotSettings,
@@ -2230,6 +2262,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     );
     const runtime: ThreadRuntime = {
       id: threadId,
+      onFallbackKey,
       firstPartyApi,
       customApiHost,
       usageCounterId: randomUUID(),
@@ -2347,6 +2380,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     params: unknown,
   ): Effect.fn.Return<TurnResponse, ProviderClientOperationError> {
     const threadId = yield* providerSync(() => requiredString(params, "threadId"));
+    yield* this.#checkPlanSignInReturned();
     return yield* this.#threads
       .startTurn(threadId, () => this.#openTurn(threadId, params))
       .pipe(
@@ -4079,7 +4113,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (blocked) queryLogger.warn("Cloudflare blocked a Claude request.", { error: redactText(String(error)) });
       const signInFailed = !blocked && (turn.authenticationFailed || CLAUDE_NOT_LOGGED_IN.test(String(error)));
       const billing = turn.billingFailed || (turn.balanceSpent && isBalanceDiagnostic(String(error)));
-      const apiKey = this.#usesApiKey();
+      const apiKey = this.#usesApiKey(runtime.onFallbackKey);
       const message =
         runtime.customApiHost && (billing || CLAUDE_PAYMENT_REQUIRED.test(String(error)))
           ? sourceText("error.provider.claudeCustomEndpointBilling", {
@@ -4090,7 +4124,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
               error,
               apiKey,
               !apiKey && runtime.firstPartyApi && this.#onClaudeAccount(),
-              Boolean(this.#environment(this.#onApiKey).ANTHROPIC_API_KEY),
+              Boolean(this.#environment(runtime.onFallbackKey).ANTHROPIC_API_KEY),
               turn.authenticationFailed && !turn.accessDenied,
             );
       const crashed = message === String(error) && claudeProcessExited(error) && classifyFailure(message) === "unknown";
