@@ -193,9 +193,10 @@ Run `bun scripts/norbiai-review-e2e.ts` to check the workflow. Run
 and the scoring rules with scripted replies. Neither command needs a model or writes to GitHub.
 Use a checkout with the recorded Git history.
 
-The [benchmark](scripts/norbiai-review-bench.ts) reads the affected source files from each fix and
-its first parent. It adds each version of the target file to the same set of related files.
-This keeps the defect in the review scope. Each run has a separate temporary repository
+The [benchmark](scripts/norbiai-review-bench.ts) copies the full tree of the first parent of each
+fix, so the reviewer can read callers as it does in CI. The broken review adds the parent's target
+file as a new file, so the whole file is in scope. The fixed review gets the real fix as its
+change. A blocker after the fix is then a possible false alarm. Each run has a separate temporary repository
 with a neutral title and no original commit messages, prior findings or expected answers.
 
 - Add `--case=34502` for one pair. By default, the benchmark reads the local runner, profile and

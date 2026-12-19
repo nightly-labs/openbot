@@ -66,19 +66,27 @@ function snapshot(dir: string, pair: ReturnType<typeof prepare>, variant: Varian
     writeFileSync(path, value);
   };
   const commit = () => {
-    git(repo, ["add", "."]);
-    git(repo, ["commit", "--quiet", "-m", "Update source"]);
+    git(repo, ["add", "--all", "--force", "."]);
+    git(repo, ["commit", "--quiet", "--no-verify", "-m", "Update source"]);
     return git(repo, ["rev-parse", "HEAD"]);
   };
   const files = [sample.file, ...(sample.context ?? [])];
-  for (const [file, contents] of reviewer) {
-    if (file === runner || file === profile || files.some((path) => path.startsWith(`${dirname(file)}/`))) {
-      write(file, contents);
-    }
-  }
-  for (const path of sample.context ?? []) write(path, blob(before, path));
+  execFileSync("sh", ["-c", 'git -C "$1" archive "$2" | tar -x -C "$3"', "sh", root, before, repo]);
+  for (const [file, contents] of reviewer) write(file, contents);
+  if (variant === "before") rmSync(join(repo, sample.file));
   const baseSha = commit();
-  assert.equal(git(repo, ["ls-tree", baseSha, "--", sample.file]), "");
+  const entries = (cwd: string, ref: string) =>
+    execFileSync("git", ["ls-tree", "-r", "-z", ref], { cwd, encoding: "utf8", maxBuffer: 1 << 26 })
+      .split("\0")
+      .filter((entry) => {
+        const path = entry.slice(entry.indexOf("\t") + 1);
+        return entry && !reviewer.has(path) && path !== sample.file;
+      });
+  assert.deepEqual(entries(repo, baseSha), entries(root, before));
+  assert.equal(
+    git(repo, ["ls-tree", "--object-only", baseSha, "--", sample.file]),
+    variant === "before" ? "" : source("rev-parse", `${before}:${sample.file}`),
+  );
   for (const path of files) write(path, blob(pair[variant], path));
   const headSha = commit();
   for (const path of files) {
@@ -234,7 +242,6 @@ function main() {
     const { sample, before, after } = pair;
     const broken = review(pair, "before", index, files);
     const fixed = review(pair, "after", index, files);
-    assert.equal(broken.baseTree, fixed.baseTree);
     results.push({ pr: sample.pr, before, after, file: sample.file, issue: sample.issue, broken, fixed });
     save();
     process.stdout.write(`[${index + 1}/${pairs.length}] #${sample.pr} ${live ? "reviewed" : "verified"}\n`);
