@@ -16,9 +16,12 @@ export const messages = defineMessages("menu", {
   "menu.quitConfirmBody": "Agents and routines stop until you open OpenBot again.",
   "menu.quitConfirm": "Quit",
   "menu.quitHint": "Hold ⌘Q or press it twice to quit",
-  "menu.closeWorkingTitle": { one: "{count} agent is still working", other: "{count} agents are still working" },
+  "menu.closeWorkingTitle": {
+    one: "{count} agent is still working on this computer",
+    other: "{count} agents are still working on this computer",
+  },
   "menu.closeWorkingBody":
-    "If you quit OpenBot, the agents stop. Keep it running to let them finish. To show the window again, open OpenBot.",
+    "If you quit OpenBot, the agents stop. Keep it running to let them finish. Agents on other servers keep working. To show the window again, open OpenBot.",
   "menu.closeKeepRunning": "Keep Running",
   "menu.trayOpen": "Open OpenBot",
   "menu.trayToggle": "Toggle OpenBot",

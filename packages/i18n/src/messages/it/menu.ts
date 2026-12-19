@@ -18,11 +18,11 @@ export const messages = {
   "menu.quitConfirm": "Esci",
   "menu.quitHint": "Tieni premuto ⌘Q o premilo due volte per uscire",
   "menu.closeWorkingTitle": {
-    one: "{count} agente sta ancora lavorando",
-    other: "{count} agenti stanno ancora lavorando",
+    one: "{count} agente sta ancora lavorando su questo computer",
+    other: "{count} agenti stanno ancora lavorando su questo computer",
   },
   "menu.closeWorkingBody":
-    "Se esci da OpenBot, gli agenti si fermano. Lascialo in esecuzione per farli finire. Per mostrare di nuovo la finestra, apri OpenBot.",
+    "Se esci da OpenBot, gli agenti si fermano. Lascialo in esecuzione per farli finire. Gli agenti su altri server continuano a lavorare. Per mostrare di nuovo la finestra, apri OpenBot.",
   "menu.closeKeepRunning": "Continua",
   "menu.trayOpen": "Apri OpenBot",
   "menu.trayToggle": "Mostra o nascondi OpenBot",

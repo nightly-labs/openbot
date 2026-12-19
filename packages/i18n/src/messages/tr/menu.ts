@@ -17,9 +17,12 @@ export const messages = {
   "menu.quitConfirmBody": "OpenBot'u yeniden açana kadar ajanlar ve rutinler durur.",
   "menu.quitConfirm": "Çık",
   "menu.quitHint": "Çıkmak için ⌘Q'yu basılı tutun veya iki kez basın",
-  "menu.closeWorkingTitle": { one: "{count} ajan hâlâ çalışıyor", other: "{count} ajan hâlâ çalışıyor" },
+  "menu.closeWorkingTitle": {
+    one: "Bu bilgisayarda {count} ajan hâlâ çalışıyor",
+    other: "Bu bilgisayarda {count} ajan hâlâ çalışıyor",
+  },
   "menu.closeWorkingBody":
-    "OpenBot'tan çıkarsanız ajanlar durur. Bitirmeleri için çalışır bırakın. Pencereyi yeniden göstermek için OpenBot'u açın.",
+    "OpenBot'tan çıkarsanız ajanlar durur. Bitirmeleri için çalışır bırakın. Diğer sunuculardaki ajanlar çalışmaya devam eder. Pencereyi yeniden göstermek için OpenBot'u açın.",
   "menu.closeKeepRunning": "Çalışsın",
   "menu.trayOpen": "OpenBot'u aç",
   "menu.trayToggle": "OpenBot’u göster veya gizle",

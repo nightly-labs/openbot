@@ -18,13 +18,13 @@ export const messages = {
   "menu.quitConfirm": "Zamknij",
   "menu.quitHint": "Przytrzymaj ⌘Q lub naciśnij dwa razy, aby zamknąć",
   "menu.closeWorkingTitle": {
-    one: "{count} agent nadal pracuje",
-    few: "{count} agenci nadal pracują",
-    many: "{count} agentów nadal pracuje",
-    other: "{count} agenta nadal pracuje",
+    one: "{count} agent nadal pracuje na tym komputerze",
+    few: "{count} agenci nadal pracują na tym komputerze",
+    many: "{count} agentów nadal pracuje na tym komputerze",
+    other: "{count} agenta nadal pracuje na tym komputerze",
   },
   "menu.closeWorkingBody":
-    "Jeśli zamkniesz OpenBot, agenci się zatrzymają. Zostaw go uruchomionego, aby skończyli. Aby znowu pokazać okno, otwórz OpenBot.",
+    "Jeśli zamkniesz OpenBot, agenci się zatrzymają. Zostaw go uruchomionego, aby skończyli. Agenci na innych serwerach pracują dalej. Aby znowu pokazać okno, otwórz OpenBot.",
   "menu.closeKeepRunning": "Nie zamykaj",
   "menu.trayOpen": "Otwórz OpenBot",
   "menu.trayToggle": "Pokaż lub ukryj OpenBot",

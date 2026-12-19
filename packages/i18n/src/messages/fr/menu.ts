@@ -17,9 +17,12 @@ export const messages = {
   "menu.quitConfirmBody": "Les agents et les routines s’arrêtent jusqu’à la prochaine ouverture d’OpenBot.",
   "menu.quitConfirm": "Quitter",
   "menu.quitHint": "Maintenez ⌘Q ou appuyez deux fois pour quitter",
-  "menu.closeWorkingTitle": { one: "{count} agent travaille encore", other: "{count} agents travaillent encore" },
+  "menu.closeWorkingTitle": {
+    one: "{count} agent travaille encore sur cet ordinateur",
+    other: "{count} agents travaillent encore sur cet ordinateur",
+  },
   "menu.closeWorkingBody":
-    "Si vous quittez OpenBot, les agents s’arrêtent. Laissez-le tourner pour qu’ils terminent. Pour revoir la fenêtre, ouvrez OpenBot.",
+    "Si vous quittez OpenBot, les agents s’arrêtent. Laissez-le tourner pour qu’ils terminent. Les agents des autres serveurs continuent de travailler. Pour revoir la fenêtre, ouvrez OpenBot.",
   "menu.closeKeepRunning": "Continuer",
   "menu.trayOpen": "Ouvrir OpenBot",
   "menu.trayToggle": "Afficher ou masquer OpenBot",

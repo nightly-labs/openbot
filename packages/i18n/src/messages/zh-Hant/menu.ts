@@ -18,9 +18,9 @@ export const messages = {
   "menu.quitConfirmBody": "在你再次開啟 OpenBot 之前，助手和自動化任務會停止。",
   "menu.quitConfirm": "退出",
   "menu.quitHint": "按住 ⌘Q 或按兩次以退出",
-  "menu.closeWorkingTitle": { other: "{count} 個智慧體仍在工作" },
+  "menu.closeWorkingTitle": { other: "這台電腦上的 {count} 個助手仍在工作" },
   "menu.closeWorkingBody":
-    "退出 OpenBot 後，智慧體會停止。請讓它繼續執行，以便它們完成工作。要再次顯示視窗，請開啟 OpenBot。",
+    "退出 OpenBot 後，助手會停止。請讓它繼續執行，以便它們完成工作。其他伺服器上的助手會繼續工作。要再次顯示視窗，請開啟 OpenBot。",
   "menu.closeKeepRunning": "繼續執行",
   "menu.trayOpen": "開啟 OpenBot",
   "menu.trayToggle": "顯示或隱藏 OpenBot",

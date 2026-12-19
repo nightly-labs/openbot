@@ -17,9 +17,9 @@ export const messages = {
   "menu.quitConfirmBody": "เอเจนต์และงานประจำจะหยุดทำงานจนกว่าคุณจะเปิด OpenBot อีกครั้ง",
   "menu.quitConfirm": "ออก",
   "menu.quitHint": "กด ⌘Q ค้างไว้หรือกดสองครั้งเพื่อออก",
-  "menu.closeWorkingTitle": { other: "เอเจนต์ {count} ตัวยังทำงานอยู่" },
+  "menu.closeWorkingTitle": { other: "เอเจนต์ {count} ตัวบนคอมพิวเตอร์เครื่องนี้ยังทำงานอยู่" },
   "menu.closeWorkingBody":
-    "หากคุณออกจาก OpenBot เอเจนต์จะหยุดทำงาน ให้ OpenBot ทำงานต่อเพื่อให้เอเจนต์ทำงานเสร็จ หากต้องการแสดงหน้าต่างอีกครั้ง ให้เปิด OpenBot",
+    "หากคุณออกจาก OpenBot เอเจนต์จะหยุดทำงาน ให้ OpenBot ทำงานต่อเพื่อให้เอเจนต์ทำงานเสร็จ เอเจนต์บนเซิร์ฟเวอร์อื่นจะทำงานต่อ หากต้องการแสดงหน้าต่างอีกครั้ง ให้เปิด OpenBot",
   "menu.closeKeepRunning": "ให้ทำงานต่อ",
   "menu.trayOpen": "เปิด OpenBot",
   "menu.trayToggle": "แสดงหรือซ่อน OpenBot",
