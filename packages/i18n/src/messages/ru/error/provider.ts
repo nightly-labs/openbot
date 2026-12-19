@@ -79,6 +79,7 @@ export const messages = {
   "error.provider.bunxDamaged": "Программа запуска менеджера пакетов Bun отсутствует или повреждена.",
   "error.provider.releaseSourcesUnreachable":
     "OpenBot не удалось подключиться к источникам релизов провайдера. Проверьте подключение и повторите попытку.",
+  "error.provider.releaseCheckFailed": "OpenBot не удалось проверить обновления {names}. Повторите попытку позже.",
   "error.provider.runtimesUnsupported": "На этой платформе среды выполнения провайдеров не поддерживаются.",
   "error.provider.closing": "OpenBot завершает работу.",
   "error.provider.removeWhileOn": "Выключите провайдера, прежде чем удалять его загрузку.",

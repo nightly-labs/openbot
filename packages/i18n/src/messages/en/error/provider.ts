@@ -77,6 +77,7 @@ export const messages = defineMessages("error.provider", {
   "error.provider.bunxDamaged": "The Bun package manager runner is missing or damaged.",
   "error.provider.releaseSourcesUnreachable":
     "OpenBot could not reach the provider release sources. Check the connection and try again.",
+  "error.provider.releaseCheckFailed": "OpenBot could not check for {names} updates. Try again later.",
   "error.provider.runtimesUnsupported": "Provider runtimes are not available on this platform.",
   "error.provider.closing": "OpenBot is closing.",
   "error.provider.removeWhileOn": "Turn the provider off before you remove its download.",

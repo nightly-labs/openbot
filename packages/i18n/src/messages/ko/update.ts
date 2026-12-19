@@ -24,6 +24,8 @@ export const messages = {
   "update.provider.failed": "{name} 업데이트 실패",
   "update.provider.settingUp": "설정 중",
   "update.provider.failedRetry": "업데이트에 실패했어요. 다시 시도해 주세요.",
+  "update.provider.checkFailed": "업데이트를 확인할 수 없어요",
+  "update.provider.checkFailedRetry": "나중에 다시 시도해 주세요.",
   "update.provider.unknownVersion": "알 수 없는 버전",
   "update.provider.remoteHost": "제공자 CLI 업데이트는 해당 제공자를 호스팅하는 컴퓨터에서 실행돼요.",
   "update.provider.unavailable": "제공자 업데이트를 사용할 수 없어요.",

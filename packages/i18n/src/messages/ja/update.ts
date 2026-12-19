@@ -25,6 +25,8 @@ export const messages = {
   "update.provider.failed": "{name} のアップデートに失敗しました",
   "update.provider.settingUp": "準備中",
   "update.provider.failedRetry": "アップデートに失敗しました。もう一度お試しください。",
+  "update.provider.checkFailed": "アップデートを確認できませんでした",
+  "update.provider.checkFailedRetry": "しばらくしてからもう一度お試しください。",
   "update.provider.unknownVersion": "不明なバージョン",
   "update.provider.remoteHost": "プロバイダー CLI のアップデートは、それをホストするコンピューターで実行されます。",
   "update.provider.unavailable": "プロバイダーのアップデートは利用できません。",

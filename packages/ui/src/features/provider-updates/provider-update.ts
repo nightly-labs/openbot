@@ -9,6 +9,7 @@ export interface ProviderUpdate {
   runtime: ProviderRuntimeStatus;
   availableVersion: string | null;
   checking?: boolean;
+  checkFailed?: string;
   install?: boolean;
 }
 
@@ -39,14 +40,17 @@ export function presentProviderUpdate(
   const updatable = providerUpdateAvailable(runtime, availableVersion);
   const busy = update.checking === true || runtime.phase === "downloading" || runtime.phase === "finishing";
   const waiting = runtime.phase === "downloading" && runtime.message !== null;
-  const failed = runtime.phase === "download-error";
+  const checkFailed = update.checkFailed !== undefined;
+  const failed = runtime.phase === "download-error" || checkFailed;
 
   let actionLabel: ProviderUpdatePresentation["actionLabel"];
-  if (updatable) actionLabel = t("update.provider.update");
+  if (checkFailed) actionLabel = t("common.retry");
+  else if (updatable) actionLabel = t("update.provider.update");
   else if (failed) actionLabel = t("common.retry");
 
   let title = t("update.provider.upToDate", { name });
   if (update.checking) title = t("update.provider.checking", { name });
+  else if (checkFailed) title = t("update.provider.checkFailed");
   else if (updatable) title = t("update.provider.available", { name });
   else if (waiting) title = t("update.provider.waiting", { name });
   else if (busy) title = t(update.install ? "update.provider.downloading" : "update.provider.updating", { name });
@@ -77,6 +81,7 @@ function versionTransition(version: string | null, availableVersion: string | nu
 
 function updateDetail(update: ProviderUpdate, updatable: boolean, text: UpdateText): string {
   const { runtime, availableVersion } = update;
+  if (update.checkFailed !== undefined) return update.checkFailed;
   if (update.install) return installDetail(update, text);
   if (runtime.phase === "downloading" && runtime.message !== null)
     return text.errorMessage(runtime.message, versionTransition(runtime.version, availableVersion, text));

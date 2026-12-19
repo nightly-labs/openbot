@@ -24,6 +24,8 @@ export const messages = {
   "update.provider.failed": "Aktualizacja nie powiodła się: {name}",
   "update.provider.settingUp": "Konfigurowanie",
   "update.provider.failedRetry": "Aktualizacja nie powiodła się. Spróbuj ponownie.",
+  "update.provider.checkFailed": "Nie udało się sprawdzić aktualizacji",
+  "update.provider.checkFailedRetry": "Spróbuj ponownie później.",
   "update.provider.unknownVersion": "nieznana wersja",
   "update.provider.remoteHost": "CLI dostawców aktualizują się na komputerze, na którym działają.",
   "update.provider.unavailable": "Aktualizacje dostawców są niedostępne.",

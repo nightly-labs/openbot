@@ -72,6 +72,7 @@ export const messages = {
   "error.provider.bunLicenseChecksum": "checksum ของสัญญาอนุญาต Bun ไม่ตรงกัน",
   "error.provider.bunxDamaged": "ตัวเรียกใช้ของตัวจัดการแพ็กเกจ Bun หายไปหรือเสียหาย",
   "error.provider.releaseSourcesUnreachable": "OpenBot ไม่สามารถเชื่อมต่อแหล่งรีลีสของผู้ให้บริการได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+  "error.provider.releaseCheckFailed": "OpenBot ตรวจหาอัปเดตของ {names} ไม่ได้ ลองอีกครั้งภายหลัง",
   "error.provider.runtimesUnsupported": "รันไทม์ของผู้ให้บริการไม่พร้อมใช้งานบนแพลตฟอร์มนี้",
   "error.provider.closing": "OpenBot กำลังปิด",
   "error.provider.removeWhileOn": "ปิดผู้ให้บริการก่อนนำไฟล์ที่ดาวน์โหลดออก",

@@ -79,6 +79,7 @@ export const messages = {
   "error.provider.bunxDamaged": "Brak programu uruchamiającego menedżera pakietów Bun lub jest on uszkodzony.",
   "error.provider.releaseSourcesUnreachable":
     "Nie udało się połączyć ze źródłami wydań dostawców. Sprawdź połączenie i spróbuj ponownie.",
+  "error.provider.releaseCheckFailed": "Nie udało się sprawdzić aktualizacji: {names}. Spróbuj ponownie później.",
   "error.provider.runtimesUnsupported": "Środowiska uruchomieniowe dostawców nie są dostępne na tej platformie.",
   "error.provider.closing": "OpenBot się zamyka.",
   "error.provider.removeWhileOn": "Wyłącz dostawcę, zanim usuniesz jego pobrane pliki.",

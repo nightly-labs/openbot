@@ -79,6 +79,7 @@ export const messages = {
   "error.provider.bunxDamaged": "Bun paket yöneticisinin çalıştırıcısı yok ya da bozuk.",
   "error.provider.releaseSourcesUnreachable":
     "Sağlayıcı sürüm kaynaklarına OpenBot ile ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.",
+  "error.provider.releaseCheckFailed": "{names} güncellemeleri OpenBot ile denetlenemedi. Daha sonra yeniden deneyin.",
   "error.provider.runtimesUnsupported": "Sağlayıcı çalışma zamanları bu platformda desteklenmiyor.",
   "error.provider.closing": "OpenBot kapatılıyor.",
   "error.provider.removeWhileOn": "İndirmesini kaldırmadan önce sağlayıcıyı kapatın.",

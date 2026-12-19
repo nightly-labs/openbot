@@ -76,6 +76,7 @@ export const messages = {
   "error.provider.bunxDamaged": "מריץ מנהל החבילות של Bun חסר או פגום.",
   "error.provider.releaseSourcesUnreachable":
     "OpenBot לא הצליח להגיע למקורות הגרסאות של הספק. יש לבדוק את החיבור ולנסות שוב.",
+  "error.provider.releaseCheckFailed": "OpenBot לא הצליח לבדוק אם יש עדכונים ל-{names}. אפשר לנסות שוב מאוחר יותר.",
   "error.provider.runtimesUnsupported": "סביבות הרצה של ספקים אינן זמינות בפלטפורמה הזו.",
   "error.provider.closing": "OpenBot נסגר.",
   "error.provider.removeWhileOn": "יש לכבות את הספק לפני הסרת ההורדה שלו.",

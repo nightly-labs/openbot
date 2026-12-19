@@ -24,6 +24,8 @@ export const messages = {
   "update.provider.failed": "La actualización de {name} falló",
   "update.provider.settingUp": "Configurando",
   "update.provider.failedRetry": "La actualización falló. Vuelve a intentarlo.",
+  "update.provider.checkFailed": "No se pudieron buscar actualizaciones",
+  "update.provider.checkFailedRetry": "Inténtalo de nuevo más tarde.",
   "update.provider.unknownVersion": "versión desconocida",
   "update.provider.remoteHost":
     "Las actualizaciones de las CLI de los proveedores se ejecutan en el equipo que las aloja.",

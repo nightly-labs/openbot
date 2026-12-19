@@ -24,6 +24,8 @@ export const messages = {
   "update.provider.failed": "Update van {name} mislukt",
   "update.provider.settingUp": "Instellen",
   "update.provider.failedRetry": "De update is mislukt. Probeer het opnieuw.",
+  "update.provider.checkFailed": "Kan niet controleren op updates",
+  "update.provider.checkFailedRetry": "Probeer het later opnieuw.",
   "update.provider.unknownVersion": "onbekende versie",
   "update.provider.remoteHost": "CLI-updates van aanbieders worden uitgevoerd op de computer die ze host.",
   "update.provider.unavailable": "Updates van aanbieders zijn niet beschikbaar.",
