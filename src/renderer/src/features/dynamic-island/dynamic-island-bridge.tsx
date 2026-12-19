@@ -1,5 +1,6 @@
 import type { DynamicIslandAction } from "@openbot/contracts/ipc";
 import { classifyFailure } from "@openbot/telemetry";
+import { MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
 import { useText } from "@openbot/ui/text";
 import { createEffect, onSettled, untrack } from "solid-js";
 import { actionToast } from "../../action-toast";
@@ -155,7 +156,7 @@ export function DynamicIslandBridge() {
       void channels.open(requestChannelId);
       return;
     }
-    const opened = selectAgent(action.agentId);
+    const opened = selectAgent(action.agentId, action.type === "open-message" ? MAIN_THREAD_ID : undefined);
     if (requestThread && opened) setPendingThreadSelection({ agentId: action.agentId, threadId: requestThread });
     if (action.type === "open-browser-takeover" && opened)
       setBrowserTakeoverPageRequest({ agentId: action.agentId, tabId: action.tabId });
