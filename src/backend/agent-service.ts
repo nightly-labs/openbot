@@ -3846,9 +3846,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }
 
   #agentModels(agent: { provider: AgentProvider; providerAccountId?: string | undefined }): AgentModelOption[] {
-    const pinned = this.#providers.pinnedChatGptModels(agent.provider, agent.providerAccountId);
-    if (pinned) return pinned;
     const models = this.#endpoints.available();
+    const pinned = this.#providers.pinnedChatGptModels(agent.provider, agent.providerAccountId);
+    if (pinned) return [...pinned, ...models.filter((model) => model.provider !== agent.provider)];
     const own = this.#providers
       .accountModels(agent.provider, agent.providerAccountId)
       .filter((option) => !models.some((model) => model.provider === option.provider && model.id === option.id));
@@ -4589,8 +4589,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       .runExclusive(() =>
         Effect.gen({ self: this }, function* () {
           const available =
-            input.provider === "codex" && input.providerAccountId
-              ? this.#agentModels({ provider: input.provider, providerAccountId: input.providerAccountId })
+            input.providerAccountId && (input.provider === "codex" || input.provider === undefined)
+              ? this.#agentModels({ provider: "codex", providerAccountId: input.providerAccountId })
               : this.#endpoints.available();
           const poolAccount =
             input.provider && input.model && !input.providerAccountId

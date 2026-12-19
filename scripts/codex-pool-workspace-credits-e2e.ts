@@ -4,6 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent, DEFAULT_PROVIDER_ACCOUNT_ID } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { completeLines } from "./complete-lines";
@@ -330,21 +331,19 @@ try {
     ),
     /gpt-6.1-sol/u,
   );
-  await assert.rejects(
-    runCauseEffect(
-      agents.createAgent({
-        name: "Invalid",
-        description: "Invalid",
-        avatarSeed: "invalid",
-        avatarHue: null,
-        initialMessage: "Hello.",
-        provider: "codex",
-        model: "gpt-6.1-sol",
-        providerAccountId: second.id,
-      }),
-    ),
-    /gpt-6.1-sol/u,
-  );
+  const invalid = {
+    name: "Invalid",
+    description: "Invalid",
+    avatarSeed: "invalid",
+    avatarHue: null,
+    initialMessage: "Hello.",
+    model: "gpt-6.1-sol",
+    providerAccountId: second.id,
+  };
+  await assert.rejects(runCauseEffect(agents.createAgent({ ...invalid, provider: "codex" })), /gpt-6.1-sol/u);
+  await assert.rejects(runCauseEffect(agents.createAgent(invalid)), {
+    message: sourceText("error.agent.modelUnavailable"),
+  });
   await writeFile(join(root, "list-sol"), "");
   await runCauseEffect(agents.stop());
   agents = createService();
