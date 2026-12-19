@@ -118,6 +118,7 @@ export const messages = {
   "routine.history.skipped": { other: "{count}회 건너뜀: 예정 시간에 실행되지 않음" },
   "routine.history.skippedMore": { other: "{count}회 넘게 건너뜀: 예정 시간에 실행되지 않음" },
   "routine.history.ranLate": "{time}에 늦게 실행됨",
+  "routine.history.ranLateDate": "늦게 실행됨 · {time}",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "웹훅 요청을 불러올 수 없어요.",
 

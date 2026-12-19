@@ -186,9 +186,7 @@ function RunRow(props: { run: RoutineRunFields; onOpenRun?: ((messageId: string)
           <span>{label()}</span>
           <Show when={late()}>
             {(startedAt) => (
-              <span class="agent-routine-run-note">
-                {t("routine.history.ranLate", { time: formatLateStart(props.run.scheduledFor, startedAt(), text) })}
-              </span>
+              <span class="agent-routine-run-note">{formatLateStart(props.run.scheduledFor, startedAt(), text)}</span>
             )}
           </Show>
           <Show when={failure()}>
@@ -284,8 +282,8 @@ function lateStart(run: RoutineRunFields): Date | null {
 
 function formatLateStart(scheduledFor: string, startedAt: Date, text: Pick<TextValue, "t" | "format">): string {
   return sameCalendarDay(new Date(scheduledFor), startedAt)
-    ? text.format.date(startedAt, { hour: "numeric", minute: "2-digit" })
-    : formatRoutineRunTime(startedAt.toISOString(), text);
+    ? text.t("routine.history.ranLate", { time: text.format.date(startedAt, { hour: "numeric", minute: "2-digit" }) })
+    : text.t("routine.history.ranLateDate", { time: formatRoutineRunTime(startedAt.toISOString(), text) });
 }
 
 function skippedNote(

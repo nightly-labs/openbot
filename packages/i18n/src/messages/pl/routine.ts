@@ -148,6 +148,7 @@ export const messages = {
     other: "Pominięto ponad {count}: nie uruchomiono o zaplanowanej porze",
   },
   "routine.history.ranLate": "Uruchomiono z opóźnieniem o {time}",
+  "routine.history.ranLateDate": "Uruchomiono z opóźnieniem · {time}",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Nie udało się wczytać żądań webhooka.",
 

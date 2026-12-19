@@ -126,6 +126,7 @@ export const messages = {
     other: "דולגו יותר מ-{count} ריצות: OpenBot לא הפעיל אותן בזמן המתוכנן",
   },
   "routine.history.ranLate": "רצה באיחור ב-{time}",
+  "routine.history.ranLateDate": "רצה באיחור · {time}",
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "לא ניתן לטעון את בקשות ה-Webhook.",
 
