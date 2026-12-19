@@ -4,11 +4,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ClientComputerAccess } from "@openbot/contracts/team-protocol/client-computer-v1";
 import {
+  CLIENT_COMPUTER_CAPABILITY,
   CLIENT_COMPUTER_ROUTES,
   decodeClientComputerAnswer,
   decodeClientComputerPresence,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
-import { Effect, Fiber } from "effect";
+import { teamCapabilityLists } from "@openbot/contracts/team-protocol/current";
+import { Deferred, Effect, Fiber } from "effect";
 import { runUserComputerTool, userComputerTurnNote } from "../src/backend/agent/client-computer-tools";
 import {
   type ClientComputerApproval,
@@ -16,6 +18,10 @@ import {
   ClientComputerClient,
 } from "../src/main/client-computer-client";
 import { ClientComputerHub } from "../src/main/client-computer-hub";
+import { RemoteServerClient } from "../src/main/remote-server-client";
+import { LOCAL_TEAM_PROTOCOL } from "../src/main/remote-server-connection-status";
+import { RemoteServerConnections } from "../src/main/remote-server-connections";
+import type { StoredRemoteServerView } from "../src/main/remote-server-store";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, ".openbot-build", "client-computer-e2e");
@@ -69,7 +75,60 @@ async function until(ready: () => boolean | Promise<boolean>, ms = 5_000): Promi
   return ready();
 }
 
+async function checkOverlappingConnections() {
+  const appVersion = "0.90.0";
+  const server: StoredRemoteServerView = {
+    id: SERVER_ID,
+    name: "Team VPS",
+    transport: "webrtc-v2",
+    role: "member",
+    apiUrl: "",
+    fingerprint: "",
+    username: "bob",
+    encryptedToken: "",
+    remoteDesktopAvailable: false,
+  };
+  const connections = new RemoteServerConnections({ appVersion, onChanged: () => {}, onReconnectSuspended: () => {} });
+  const previous = Deferred.makeUnsafe<void>();
+  let reads = 0;
+  const client = new RemoteServerClient({
+    appVersion,
+    connections,
+    servers: { require: () => server, token: () => "" },
+    transport: {
+      request: () =>
+        Effect.gen(function* () {
+          const first = ++reads === 1;
+          if (first) yield* Deferred.await(previous);
+          return {
+            appVersion,
+            protocol: LOCAL_TEAM_PROTOCOL,
+            ...teamCapabilityLists(10, first ? [CLIENT_COMPUTER_CAPABILITY] : []),
+          };
+        }),
+      requestResponse: () => Effect.die(new Error("Unexpected file request")),
+    },
+  });
+  connections.markConnected(SERVER_ID);
+  const older = Effect.runFork(client.refreshWebRtcCompatibility(server));
+  await until(() => reads === 1);
+  client.invalidateCompatibilityRead(SERVER_ID);
+  connections.markConnected(SERVER_ID);
+  const current = Effect.runFork(client.refreshWebRtcCompatibility(server));
+  const confirmed = await until(() => connections.compatibilityConfirmed(SERVER_ID));
+  Deferred.doneUnsafe(previous, Effect.void);
+  await Effect.runPromise(Fiber.await(older));
+  await Effect.runPromise(Fiber.join(current));
+  const supported = connections.compatibilityFor(SERVER_ID)?.capabilities.includes(CLIENT_COMPUTER_CAPABILITY);
+  check(
+    "a late reply cannot enable computer access on a newer connection",
+    confirmed && reads === 2 && supported === false,
+    { confirmed, reads, supported },
+  );
+}
+
 async function main() {
+  await checkOverlappingConnections();
   const home = await mkdtemp(join(tmpdir(), "openbot-client-computer-"));
   const settings: { sharing: boolean; access: ClientComputerAccess } = { sharing: true, access: "ask" };
   const hub = new ClientComputerHub({ presenceMs: 60_000, reconnectMs: 3_000, waitMs: () => 15_000 });
@@ -77,9 +136,16 @@ async function main() {
   const asked: ClientComputerApprovalRequest[] = [];
   const answers: Answer[] = [];
   const opened: string[] = [];
+  let pendingApproval: Deferred.Deferred<ClientComputerApproval> | null = null;
   let openDialogs = 0;
   let presenceDown = false;
   let presenceFailures = 0;
+  const connection = { connectionSequence: 1, capabilitiesPending: false };
+  let supported = true;
+  let connected = true;
+  let deliveries = 0;
+  let presenceGate: Deferred.Deferred<void> | null = null;
+  let pendingPosts = 0;
   const machine = { id: "machine-bob-mac", name: "bob-mac" };
 
   const client: ClientComputerClient = new ClientComputerClient(
@@ -92,32 +158,43 @@ async function main() {
           client.reconcile();
         }),
       sharedServerIds: () => (settings.sharing ? [SERVER_ID] : []),
+      connection: () => ({ ...connection, savedAccess: settings.sharing ? settings.access : null }),
       computerUseHost: () => false,
-      access: (serverId) => (serverId === SERVER_ID && settings.sharing ? settings.access : null),
+      access: (serverId) =>
+        serverId === SERVER_ID && settings.sharing && connected && supported && !connection.capabilitiesPending
+          ? settings.access
+          : null,
       serverName: () => "Team VPS",
       post: (_serverId, route, body) =>
-        Effect.try({
-          try: () => {
-            const wire = JSON.parse(JSON.stringify(body));
-            if (route === CLIENT_COMPUTER_ROUTES.presence && presenceDown) {
-              presenceFailures += 1;
-              throw new Error("503 host restarting");
-            }
-            if (route === CLIENT_COMPUTER_ROUTES.presence) {
-              hub.setPresence(MEMBER_ID, SESSION_ID, decodeClientComputerPresence(wire));
-              posts.push({ route, body: wire, accepted: true });
-              return;
-            }
-            const accepted = hub.resolve(MEMBER_ID, SESSION_ID, decodeClientComputerAnswer(wire));
-            posts.push({ route, body: wire, accepted });
-            if (!accepted) throw new Error("404 clientComputerCommandUnknown");
-          },
-          catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+        Effect.gen(function* () {
+          if (route === CLIENT_COMPUTER_ROUTES.presence && presenceGate) {
+            pendingPosts++;
+            yield* Deferred.await(presenceGate);
+          }
+          return yield* Effect.try({
+            try: () => {
+              const wire = JSON.parse(JSON.stringify(body));
+              if (route === CLIENT_COMPUTER_ROUTES.presence && presenceDown) {
+                presenceFailures += 1;
+                throw new Error("503 host restarting");
+              }
+              if (route === CLIENT_COMPUTER_ROUTES.presence) {
+                hub.setPresence(MEMBER_ID, SESSION_ID, decodeClientComputerPresence(wire));
+                posts.push({ route, body: wire, accepted: true });
+                return;
+              }
+              const accepted = hub.resolve(MEMBER_ID, SESSION_ID, decodeClientComputerAnswer(wire));
+              posts.push({ route, body: wire, accepted });
+              if (!accepted) throw new Error("404 clientComputerCommandUnknown");
+            },
+            catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+          });
         }),
     },
     {
       approve: (request, signal) => {
         asked.push(request);
+        if (pendingApproval) return Effect.runPromise(Deferred.await(pendingApproval));
         const answer = answers.shift() ?? "never";
         if (answer !== "never") return Promise.resolve(answer);
         openDialogs += 1;
@@ -147,6 +224,7 @@ async function main() {
       computerName: () => "Build box",
       renameComputer: () => Effect.void,
       sharedServerIds: () => [SERVER_ID],
+      connection: () => ({ connectionSequence: 1, capabilitiesPending: false, savedAccess: "full" }),
       computerUseHost: () => false,
       access: () => "full",
       serverName: () => "Team VPS",
@@ -172,8 +250,11 @@ async function main() {
   );
   hub.subscribe((memberId, sessionId, event) => {
     if (memberId !== MEMBER_ID) return false;
-    if (sessionId === SESSION_ID) client.receive(SERVER_ID, event);
-    else if (sessionId === SECOND_SESSION_ID) second.receive(SERVER_ID, event);
+    if (sessionId === SESSION_ID) {
+      deliveries++;
+      if (!connected) return false;
+      client.receive(SERVER_ID, event);
+    } else if (sessionId === SECOND_SESSION_ID) second.receive(SERVER_ID, event);
     else return false;
     return true;
   });
@@ -333,6 +414,15 @@ async function main() {
       { fifo, long: text(long).slice(-80) },
     );
 
+    const beginCheck = () => {
+      connection.connectionSequence++;
+      connection.capabilitiesPending = true;
+      client.reconcile();
+    };
+    const finishCheck = () => {
+      connection.capabilitiesPending = false;
+      client.reconcile();
+    };
     const resultsBeforeCancel = results();
     const cancelled = Effect.runFork(
       runUserComputerTool(hub, [MEMBER_ID], AGENT, {
@@ -341,6 +431,16 @@ async function main() {
       }),
     );
     const cancelPid = await pidFile("cancel.pid");
+    const postsBeforeCheck = posts.length;
+    beginCheck();
+    const stillShared = shared()?.access === "ask";
+    finishCheck();
+    const refreshed = await until(() => posts.length > postsBeforeCheck);
+    check(
+      "a reconnect keeps a running command and sends one presence update",
+      stillShared && refreshed && cancelPid !== null && alive(cancelPid) && posts.length === postsBeforeCheck + 1,
+      { stillShared, refreshed, cancelPid },
+    );
     await Effect.runPromise(Fiber.interrupt(cancelled));
     const cancelEnded = cancelPid !== null && (await until(() => !alive(cancelPid)));
     check(
@@ -349,6 +449,13 @@ async function main() {
       { cancelPid, cancelEnded, results: results() - resultsBeforeCancel },
     );
 
+    const previousQuestions = asked.length;
+    const afterReconnect = await tool({ action: "screenshot" });
+    check(
+      "Always allow still applies after a reconnect",
+      afterReconnect.success && asked.length === previousQuestions,
+      { afterReconnect: afterReconnect.success, questions: asked.length - previousQuestions },
+    );
     const started = Date.now();
     const slow = await tool({
       action: "run",
@@ -458,6 +565,23 @@ async function main() {
     second.dispose();
     await until(() => hub.computers(MEMBER_ID).length === 1);
 
+    connected = false;
+    settings.access = "full";
+    client.reconcile();
+    settings.access = "ask";
+    client.reconcile();
+    connected = true;
+    beginCheck();
+    finishCheck();
+    const beforeModeChange = asked.length;
+    answers.push("deny");
+    const deniedAfterChange = await tool({ action: "screenshot" });
+    check(
+      "a mode change while offline clears Always allow before the next command",
+      !deniedAfterChange.success && asked.length === beforeModeChange + 1,
+      { success: deniedAfterChange.success, questions: asked.length - beforeModeChange },
+    );
+
     settings.access = "full";
     client.reconcile();
     await until(() => shared()?.access === "full");
@@ -468,6 +592,153 @@ async function main() {
       fullRun.success && text(fullRun).includes("full") && asked.length === before,
       { fullRun, questions: asked.length - before },
     );
+
+    for (const access of ["full", "ask"] as const) {
+      settings.access = access;
+      client.reconcile();
+      await until(() => shared()?.access === access);
+      const start = posts.length;
+      const questions = asked.length;
+      const sent = deliveries;
+      connected = false;
+      hub.connectionLost(SESSION_ID);
+      const held = tool({ action: "open", target: `https://example.com/${access}` });
+      const queued = await until(() => deliveries > sent);
+      beginCheck();
+      connected = true;
+      hub.connectionBack(MEMBER_ID, SESSION_ID);
+      const delivered = await until(() => deliveries === sent + 2);
+      const paused = posts.length === start && asked.length === questions && shared()?.access === access;
+      if (access === "ask") answers.push("allow");
+      finishCheck();
+      const result = await held;
+      const updates = posts.slice(start).filter((post) => post.route === CLIENT_COMPUTER_ROUTES.presence);
+      const runs = opened.filter((target) => target === `https://example.com/${access}`).length;
+      check(
+        `a command held by the host waits for the connection check in ${access} mode and runs once`,
+        queued &&
+          delivered &&
+          paused &&
+          result.success &&
+          runs === 1 &&
+          updates.length === 1 &&
+          shared()?.access === access &&
+          asked.length === questions + (access === "ask" ? 1 : 0),
+        { queued, delivered, paused, result, runs, updates },
+      );
+    }
+
+    settings.access = "full";
+    client.reconcile();
+    await until(() => shared()?.access === "full");
+    const heldTarget = "https://example.com/held";
+    const hold = async () => {
+      beginCheck();
+      const sent = deliveries;
+      const result = tool({ action: "open", target: heldTarget });
+      if (!(await until(() => deliveries > sent))) throw new Error("The shared computer received no command.");
+      return { result };
+    };
+    const expired = await hold();
+    const expiredResult = await expired.result;
+    finishCheck();
+    check(
+      "a connection check that exceeds the limit fails without telling the user to turn sharing on",
+      !expiredResult.success && text(expiredResult).includes("Try again") && !opened.includes(heldTarget),
+      { expiredResult },
+    );
+    beginCheck();
+    const beforeCancel = deliveries;
+    const waiting = Effect.runFork(
+      runUserComputerTool(hub, [MEMBER_ID], AGENT, { action: "open", target: heldTarget }),
+    );
+    const received = await until(() => deliveries > beforeCancel);
+    await Effect.runPromise(Fiber.interrupt(waiting));
+    const cancelledOnClient = await until(() => deliveries === beforeCancel + 2);
+    finishCheck();
+    const afterCancel = await tool({ action: "screenshot" });
+    check(
+      "cancelling the turn during a connection check prevents the held command from running",
+      received && cancelledOnClient && afterCancel.success && !opened.includes(heldTarget),
+      { received, cancelledOnClient, afterCancel: afterCancel.success },
+    );
+    const replaced = await hold();
+    beginCheck();
+    const replacedResult = await replaced.result;
+    finishCheck();
+    const unsupported = await hold();
+    supported = false;
+    finishCheck();
+    const unsupportedResult = await unsupported.result;
+    check(
+      "a second reconnect or missing support cancels held commands",
+      !replacedResult.success && !unsupportedResult.success && !opened.includes(heldTarget),
+      { replacedResult, unsupportedResult },
+    );
+    supported = true;
+    client.reconcile();
+    const revoked = await hold();
+    settings.sharing = false;
+    client.reconcile();
+    const revokedResult = await revoked.result;
+    finishCheck();
+    check(
+      "turning sharing off during a connection check cancels the command",
+      !revokedResult.success && shared() === null && !opened.includes(heldTarget),
+      { revokedResult },
+    );
+
+    settings.sharing = true;
+    const beforeChanges = posts.length;
+    presenceGate = Deferred.makeUnsafe<void>();
+    client.reconcile();
+    const postStarted = await until(() => pendingPosts === 1);
+    settings.sharing = false;
+    client.reconcile();
+    settings.sharing = true;
+    client.reconcile();
+    const serialized = pendingPosts === 1;
+    Deferred.doneUnsafe(presenceGate, Effect.void);
+    presenceGate = null;
+    const restoredSharing = await until(() => posts.length === beforeChanges + 3 && shared()?.access === "full");
+    const updates = posts.slice(beforeChanges).map((post) => decodeClientComputerPresence(post.body).sharing);
+    check(
+      "a delayed update cannot turn sharing off after it was enabled again",
+      postStarted && serialized && restoredSharing && updates.join() === "true,false,true",
+      { postStarted, serialized, restoredSharing, updates },
+    );
+
+    settings.access = "ask";
+    client.reconcile();
+    await until(() => shared()?.access === "ask");
+    const prompts = asked.length;
+    pendingApproval = Deferred.makeUnsafe<ClientComputerApproval>();
+    const active = tool({ action: "screenshot" });
+    const firstAsked = await until(() => asked.length > prompts);
+    const previousDeliveries = deliveries;
+    const queued = tool({ action: "screenshot" }, OTHER_AGENT);
+    const secondReceived = await until(() => deliveries > previousDeliveries);
+    beginCheck();
+    finishCheck();
+    Deferred.doneUnsafe(pendingApproval, Effect.succeed("always"));
+    const oldResults = await Promise.all([active, queued]);
+    pendingApproval = null;
+    const oldQuestions = asked.length - prompts;
+    answers.push("deny");
+    const fresh = await tool({ action: "screenshot" });
+    check(
+      "a reconnect discards queued questions and cannot save an approval from the old connection",
+      firstAsked &&
+        secondReceived &&
+        oldResults.every((result) => !result.success) &&
+        oldQuestions === 1 &&
+        !fresh.success &&
+        asked.length === prompts + 2,
+      { firstAsked, secondReceived, oldQuestions, fresh: fresh.success },
+    );
+    settings.access = "full";
+    client.reconcile();
+    await until(() => shared()?.access === "full");
 
     const longRun = tool({ action: "run", command: `sleep 30 & echo $! > "${join(home, "share.pid")}"; wait` });
     const sharePid = await pidFile("share.pid");
