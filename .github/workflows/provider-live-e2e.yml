@@ -18,6 +18,7 @@ on:
           - codex
           - claude
           - antigravity
+          - norbiai
 
 permissions: {}
 
@@ -29,7 +30,7 @@ concurrency:
 jobs:
   providers:
     name: Real provider turns
-    if: github.repository_id == '1332461149'
+    if: github.repository_id == '1332461149' && inputs.provider != 'norbiai'
     runs-on: [self-hosted, macOS]
     timeout-minutes: 30
     permissions:
@@ -80,3 +81,101 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 7
+
+  norbiai:
+    name: Run 20 NorbiAI benchmark pairs
+    if: github.repository_id == '1332461149' && github.ref == 'refs/heads/t3/norbiai-bench-7a58df8e3b' && inputs.provider == 'norbiai'
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 600
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the fixed benchmark
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 7a58df8e3b283c84f94a1dd685160b80d461e2b9
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+        with:
+          install: ignore-scripts
+
+      - name: Check the reviewer and prepare the benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 7a58df8e3b283c84f94a1dd685160b80d461e2b9
+          agy --version
+          agy usage | awk -F '\t' '$1 == "Gemini Models" {print $2, $3}'
+          cat > "$RUNNER_TEMP/norbiai-pairs.sh" <<'BASH'
+          set -euo pipefail
+          batch=$1
+          shift
+          mkdir -p "$RUNNER_TEMP/$batch"
+          for pr in "$@"; do
+            left=$(agy usage | awk -F '\t' '$1 == "Gemini Models" && $2 ~ /Five Hour/ {print $3 + 0}')
+            if [ "${left:-0}" -lt 40 ]; then
+              echo "The five-hour Neon quota is at ${left:-unknown}%. Stop before #$pr."
+              exit 1
+            fi
+            result=".openbot-build/norbiai-review-bench-live-7a58df8e3b-$pr.json"
+            if ! bun --no-env-file --no-install scripts/norbiai-review-bench.ts --reviewer=7a58df8e3b --live --case="$pr"; then
+              bun -e 'const r = await Bun.file(process.argv[1]).json(); if (!r.complete || !r.score) process.exit(1)' "$result"
+            fi
+            cp "$result" "$RUNNER_TEMP/$batch/"
+          done
+          BASH
+
+      - name: Review pairs 1 to 5
+        run: bash "$RUNNER_TEMP/norbiai-pairs.sh" norbiai-1 34620 34502 33427 33928 34051
+
+      - name: Save pairs 1 to 5
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: norbiai-1
+          path: ${{ runner.temp }}/norbiai-1/*.json
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Review pairs 6 to 10
+        run: bash "$RUNNER_TEMP/norbiai-pairs.sh" norbiai-2 33665 33683 33824 33597 33559
+
+      - name: Save pairs 6 to 10
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: norbiai-2
+          path: ${{ runner.temp }}/norbiai-2/*.json
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Review pairs 11 to 15
+        run: bash "$RUNNER_TEMP/norbiai-pairs.sh" norbiai-3 33496 33457 33310 33373 33148
+
+      - name: Save pairs 11 to 15
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: norbiai-3
+          path: ${{ runner.temp }}/norbiai-3/*.json
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Review pairs 16 to 20
+        run: bash "$RUNNER_TEMP/norbiai-pairs.sh" norbiai-4 32549 32551 32409 32305 29707
+
+      - name: Save pairs 16 to 20
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: norbiai-4
+          path: ${{ runner.temp }}/norbiai-4/*.json
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Check the remaining quota
+        if: always()
+        run: agy usage | awk -F '\t' '$1 == "Gemini Models" {print $2, $3}'
