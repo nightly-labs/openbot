@@ -92,6 +92,7 @@ import {
   isApiKeyAccount,
   isProviderKeyAccount,
   type ProviderPickerAccount,
+  poolAccountInUse,
   providerAccountName,
 } from "../../components/provider-accounts";
 import {
@@ -1280,7 +1281,7 @@ function AccountRow(
         <Show when={poolMember() && !inPool()}>
           <Badge variant="secondary">{t("provider.account.notInPool")}</Badge>
         </Show>
-        <Show when={inPool() && props.pool?.inUse === props.account.id}>
+        <Show when={inPool() && poolAccountInUse(props.pool) === props.account.id}>
           <Badge variant="success-light">{t("provider.account.inUse")}</Badge>
         </Show>
         <Show when={usage()}>

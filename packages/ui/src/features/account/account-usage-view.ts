@@ -17,7 +17,7 @@ import {
   usageRemainingPercent,
   usageTone,
 } from "@openbot/team-client/plan-limits";
-import { isApiKeyAccount, providerAccountName } from "../../components/provider-accounts";
+import { isApiKeyAccount, poolAccountInUse, providerAccountName } from "../../components/provider-accounts";
 import { currentText, type TextValue } from "../../text";
 
 type UsageText = Pick<TextValue, "t" | "format">;
@@ -183,7 +183,7 @@ function usageRow(
     provider,
     accountId,
     accountName,
-    pool: !pool ? undefined : excluded ? "excluded" : pool.inUse === id ? "active" : "member",
+    pool: !pool ? undefined : excluded ? "excluded" : poolAccountInUse(pool) === id ? "active" : "member",
     name:
       accounts.length > 1 && accountName
         ? `${agentProviderName(provider)} · ${accountName}`

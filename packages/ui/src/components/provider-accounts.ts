@@ -3,6 +3,7 @@ import {
   type AgentProviderId,
   type ClientAgentModelOption,
   DEFAULT_PROVIDER_ACCOUNT_ID,
+  type ProviderAccountPool,
   type ProviderAccountPoolStrategy,
   type ProviderAccountStatus,
   type ProviderUsageResetOutcome,
@@ -93,6 +94,10 @@ function sameEmail(first: Pick<ProviderAccountStatus, "email">, second: Pick<Pro
 
 export function isAgentAccount(agentAccountId: string | undefined | null, accountId: string): boolean {
   return (agentAccountId || DEFAULT_PROVIDER_ACCOUNT_ID) === accountId;
+}
+
+export function poolAccountInUse(pool: ProviderAccountPool | null | undefined): string | null {
+  return pool && pool.strategy !== "spread" ? pool.inUse : null;
 }
 
 export function isApiKeyAccount(accountId: string, provider?: string): boolean {
