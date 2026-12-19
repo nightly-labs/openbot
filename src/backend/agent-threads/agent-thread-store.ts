@@ -518,6 +518,17 @@ export class AgentThreadStore {
       .run(outcome, new Date().toISOString(), taskId, taskId);
   }
 
+  setRecoveredOutcome(threadId: string, turnId: string, outcome: AgentTaskOutcome): boolean {
+    const result = this.#database.connection
+      .prepare(
+        `UPDATE projection_agent_threads SET outcome = ? WHERE thread_id = ?
+         AND ? = (SELECT turn_id FROM projection_turns WHERE thread_id = ?
+                  ORDER BY started_at DESC, rowid DESC LIMIT 1)`,
+      )
+      .run(outcome, threadId, turnId, threadId);
+    return result.changes > 0;
+  }
+
   setError(taskId: string, error: string | null): void {
     this.#database.connection
       .prepare(`UPDATE projection_agent_threads SET error = ? WHERE ${BY_TASK_ID}`)

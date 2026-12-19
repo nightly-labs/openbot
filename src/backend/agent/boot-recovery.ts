@@ -1,5 +1,6 @@
 import {
   type AgentSummary,
+  type AgentTaskOutcome,
   agentProviderDescriptor,
   type ConversationMessage,
   isAgentAnswer,
@@ -13,6 +14,7 @@ import { type AgentProvider, MissingPiSessionError, RequestTimeoutError } from "
 import type { AgentStore } from "../agent-store";
 import { mergeConversationSnapshots } from "../conversation-snapshots";
 import { FIRST_RETENTION_PRUNE_CURSOR, type RetentionPruneCursor } from "../database/retention-pruner";
+import { withTransaction } from "../database/sqlite-transaction";
 import { causeHelpers, reportOriginalFailure } from "../effect-boundary";
 import { LineTooLongError } from "../jsonl";
 import type { DeliveryContext, MailboxStore } from "../mailbox-store";
@@ -59,6 +61,7 @@ function firstDeliveryId(deliveryId: string, batchIds: ReadonlySet<string> | nul
 export interface BootRecoveryHooks {
   executionThreads?(): Array<{ id: string; threadId: string; channelId?: string }>;
   taskThreads?(): Array<{ id: string; threadId: string }>;
+  recoverTaskTurn(threadId: string, turnId: string, outcome: AgentTaskOutcome): void;
   deliveryThreadId?(deliveryId: string): string | null;
   recoverRoutineReport(deliveryId: string): Effect.Effect<void>;
   deliverySettled?(deliveryId: string, terminal: "completed" | "failed" | "interrupted"): void;
@@ -516,13 +519,16 @@ export class BootRecovery {
               )
             : null;
         if (restartLine) changedMessages.push(restartLine);
-        const revision = this.#store.database.persistConversationChanges({
+        const revision = this.#persistRecoveredTurn({
           agentId: agent.id,
           threadId,
-          activeTurnId: null,
           changedMessages,
           eventType: "turn.reconciled-after-restart",
-          detail: { turnId: delivery.turnId, status: terminal },
+          detail: {
+            turnId: this.#conversation.isTaskThread(threadId) ? target.turnId : delivery.turnId,
+            status: terminal,
+          },
+          pending: Boolean(continuation) || requeued.has(delivery.id),
         });
         if (restartLine) this.#restartNoticeThreads.add(threadId);
         const snapshot = structuredClone(this.#conversation.ensureSnapshot(agent.id, threadId));
@@ -545,8 +551,32 @@ export class BootRecovery {
     });
   });
 
+  #persistRecoveredTurn(input: {
+    agentId: string;
+    threadId: string;
+    changedMessages: ConversationMessage[];
+    eventType: "turn.reconciled-after-restart" | "turn.interrupted-by-restart";
+    detail: { turnId: string | null; status?: AgentTaskOutcome };
+    pending: boolean;
+  }): number {
+    const { pending, ...changes } = input;
+    const { turnId, status = "interrupted" } = changes.detail;
+    const database = this.#store.database;
+    const save = () => database.persistConversationChanges({ ...changes, activeTurnId: null });
+    if (pending || !turnId || !this.#conversation.isTaskThread(changes.threadId)) return save();
+    return withTransaction(database.connection, () => {
+      const revision = save();
+      this.#hooks.recoverTaskTurn(changes.threadId, turnId, status);
+      return revision;
+    });
+  }
+
   recoverPersistedTurns(): void {
-    for (const { delivery } of this.#mailbox.unresolvedDeliveries()) this.#orphanedDeliveryIds.add(delivery.id);
+    const pendingTurns = new Set<string>();
+    for (const { delivery } of this.#mailbox.unresolvedDeliveries()) {
+      this.#orphanedDeliveryIds.add(delivery.id);
+      if (delivery.turnId) pendingTurns.add(delivery.turnId);
+    }
     const runningTurns = this.#store.database.readRunningTurnIds();
     for (const agent of this.threads()) {
       if (!agent.threadId) continue;
@@ -582,13 +612,13 @@ export class BootRecovery {
         });
       const changed = turnId !== null || changedMessages.length > 0 || staleTurns.length > 0;
       if (!changed) continue;
-      const revision = this.#store.database.persistConversationChanges({
+      const revision = this.#persistRecoveredTurn({
         agentId: agent.id,
         threadId: agent.threadId,
-        activeTurnId: null,
         changedMessages,
         eventType: "turn.interrupted-by-restart",
         detail: { turnId },
+        pending: turnId !== null && pendingTurns.has(turnId),
       });
       const snapshot = structuredClone(this.#conversation.ensureSnapshot(agent.id, agent.threadId));
       const changedById = new Map(changedMessages.map((message) => [message.id, message]));
