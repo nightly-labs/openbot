@@ -1323,6 +1323,12 @@
       "detailSha256": "adec7bf232de9e588d07872dcc76f228ea2aaf935b5799fbeebf7e5075f30e5d"
     },
     {
+      "slug": "scavio",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "dcf5dd8920186105b127cacbae68ab7fcc0940baf49ef0fb1810bc706aa3b30c"
+    },
+    {
       "slug": "scrapecreators",
       "version": "1.0.0",
       "featured": false,

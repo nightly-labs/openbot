@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "d2cec4428e3453a8ab9e08616bba97a6336d387cb4804cf2fc05557f29b24932",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1339,6 +1339,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "adec7bf232de9e588d07872dcc76f228ea2aaf935b5799fbeebf7e5075f30e5d",
+    },
+    {
+      slug: "scavio",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "dcf5dd8920186105b127cacbae68ab7fcc0940baf49ef0fb1810bc706aa3b30c",
     },
     {
       slug: "scrapecreators",
@@ -9650,6 +9656,42 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.sanity.io",
     privacyPolicyUrl: "https://www.sanity.io/legal/privacy",
     termsUrl: "https://www.sanity.io/legal/tos",
+    skills: [],
+  },
+  scavio: {
+    slug: "scavio",
+    name: "Scavio",
+    tagline: "Google, retail and video data",
+    description:
+      "Scavio lets agents read structured, real-time public data as JSON: Google search, news, shopping and Maps results; product prices, stock, offers and reviews from US retailers such as Amazon, Walmart, Target, Costco and Home Depot; TikTok, YouTube and Instagram posts and video details; Zillow, Redfin and Realtor.com listings; any public web page as markdown; and a company's published contact details from its own website. Each user signs in to their own Scavio account through the browser, and each call uses that account's credits.",
+    category: "research",
+    creatorName: "Scavio",
+    iconUrl: "https://raw.githubusercontent.com/scavio-ai/scavio-plugins/main/plugins/scavio-chatgpt/assets/icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-price-compare", text: "Compare the price of AirPods Pro on Amazon, Walmart and Target right now." },
+      { id: "prompt-google-rank", text: "Who ranks in the top ten on Google for best standing desk?" },
+      { id: "prompt-youtube-transcript", text: "Get the transcript of this YouTube video and summarize it." },
+    ],
+    apps: [
+      {
+        id: "app-scavio-mcp",
+        name: "Scavio",
+        description:
+          "Google, retail, social video and property data, page reading and company lookup, over Scavio's MCP server with browser sign-in.",
+        iconUrl:
+          "https://raw.githubusercontent.com/scavio-ai/scavio-plugins/main/plugins/scavio-chatgpt/assets/icon.png",
+        server: {
+          name: "scavio",
+          transport: "http",
+          url: "https://mcp.scavio.dev/openbot",
+          auth: [{ id: "scavio-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://scavio.dev",
+    privacyPolicyUrl: "https://scavio.dev/privacy",
+    termsUrl: "https://scavio.dev/terms",
     skills: [],
   },
   scrapecreators: {
