@@ -698,7 +698,15 @@ export const MISTRAL_ACP_FLAVOR: AcpFlavor = {
   retryNotice: vibeRetryNotice,
   turnStallMs: 13 * 60_000,
   openToolStallMs: 30 * 60_000,
+  failureCause: vibeLimitCause,
 };
+
+const VIBE_LIMITED_CODE = -31001;
+
+function vibeLimitCause(error: unknown): CauseCode | null {
+  if (!(error instanceof RequestError) || error.code !== VIBE_LIMITED_CODE) return null;
+  return isRecord(error.data) && error.data.reason === "usage_limit" ? "usage_limit" : "rate_limit";
+}
 
 function vibeRetryNotice(method: string, params: DynamicRecord): AcpRetryNotice | null {
   if (method.replace(/^_/u, "") !== "session/retrying") return null;
