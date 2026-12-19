@@ -559,20 +559,8 @@ export function MessageBody(props: {
   const [lightbox, setLightbox] = createSignal<
     (ImageLightboxOpening & { markdown?: boolean; copies?: boolean }) | null
   >(null);
-  const lightboxImages = createMemo(() => shownAttachments().filter(isLightboxImage));
-  const openAttachment = (attachment: AttachmentSummary, origin?: HTMLElement, fromGallery = false) => {
-    if (isLightboxImage(attachment)) {
-      const named = fileImages().some((image) => image.id === attachment.id);
-      const siblings = named ? fileImages() : lightboxImages();
-      const images = siblings.some((image) => image.id === attachment.id) ? siblings : [attachment];
-      setLightbox({
-        images,
-        index: images.findIndex((image) => image.id === attachment.id),
-        origin,
-        markdown: named,
-        copies: !named && (fromGallery || props.imageCopies?.mediaSource !== undefined),
-      });
-    } else if (canPreviewAttachment(attachment)) {
+  const openAttachment = (attachment: AttachmentSummary) => {
+    if (isLightboxImage(attachment) || canPreviewAttachment(attachment)) {
       props.onPreview(attachment);
     } else {
       props.onAttachmentAction(attachment, "open");
@@ -613,7 +601,7 @@ export function MessageBody(props: {
       <Match when={standaloneImageAttachments().length > 1}>
         <ImageGallery
           images={standaloneImageAttachments()}
-          onOpen={(attachment, origin) => openAttachment(attachment, origin, true)}
+          onOpen={(attachment) => openAttachment(attachment)}
           onDownload={props.onDownload}
           copies={props.imageCopies}
         />

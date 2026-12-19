@@ -1,0 +1,258 @@
+.file-preview-content.file-preview-content-image {
+  display: flex;
+  overflow: hidden;
+}
+
+.image-annotation {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+}
+
+.image-annotation-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--openbot-bg-canvas);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.image-annotation-viewport[data-pan] {
+  cursor: grab;
+}
+
+.image-annotation-viewport[data-panning] {
+  cursor: grabbing;
+}
+
+.image-annotation-image {
+  position: absolute;
+  display: block;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.image-annotation-box {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--openbot-accent);
+  border-radius: var(--openbot-radius-xs);
+  background: var(--openbot-accent-soft);
+  color: var(--openbot-text-primary);
+  cursor: pointer;
+  text-align: start;
+}
+
+.image-annotation-viewport .image-annotation-box:hover:not(:disabled) {
+  background: var(--openbot-accent-strong);
+  color: var(--openbot-text-primary);
+}
+
+button.image-annotation-box:focus-visible {
+  outline: none;
+  border-color: var(--openbot-accent-text);
+}
+
+.image-annotation-box-selected {
+  z-index: 2;
+  border-color: var(--openbot-accent-text);
+  background: var(--openbot-accent-strong);
+}
+
+.image-annotation-box-draft {
+  z-index: 3;
+  border-style: dashed;
+  pointer-events: none;
+}
+
+.image-annotation-tag {
+  position: absolute;
+  top: var(--openbot-space-1);
+  left: var(--openbot-space-1);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openbot-space-1);
+  pointer-events: none;
+}
+
+.image-annotation-box[data-align="end"] .image-annotation-tag {
+  right: var(--openbot-space-1);
+  left: auto;
+}
+
+.image-annotation-tag-number {
+  display: grid;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--openbot-radius-pill);
+  background: var(--openbot-accent);
+  color: var(--openbot-text-on-accent);
+  font-size: var(--openbot-text-xs);
+  font-weight: var(--openbot-weight-semibold);
+  line-height: 1;
+}
+
+.image-annotation-tag-text {
+  max-width: 180px;
+  overflow: hidden;
+  padding: 2px var(--openbot-space-1-5);
+  border-radius: var(--openbot-radius-sm);
+  background: var(--openbot-bg-surface-raised);
+  color: var(--openbot-text-primary);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-annotation-hint {
+  position: absolute;
+  z-index: 2;
+  top: var(--openbot-space-3);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - var(--openbot-space-6));
+  padding: var(--openbot-space-1-5) var(--openbot-space-3);
+  transform: translateX(-50%);
+  border: 1px solid var(--openbot-dialog-ring);
+  border-radius: var(--openbot-radius-pill);
+  background: var(--openbot-bg-surface-raised);
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
+  pointer-events: none;
+  text-align: center;
+}
+
+.image-annotation-actions {
+  position: absolute;
+  z-index: 4;
+  top: var(--openbot-space-2);
+  inset-inline-end: var(--openbot-space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-1-5);
+}
+
+.image-annotation-toolbar {
+  position: absolute;
+  z-index: 4;
+  bottom: var(--openbot-space-3);
+  left: 50%;
+  display: flex;
+  max-width: calc(100% - var(--openbot-space-4));
+  align-items: center;
+  gap: var(--openbot-space-0-5);
+  padding: var(--openbot-space-1);
+  transform: translateX(-50%);
+  border: 1px solid var(--openbot-dialog-ring);
+  border-radius: var(--openbot-radius-pill);
+  background: var(--openbot-bg-surface-raised);
+  color: var(--openbot-text-primary);
+  white-space: nowrap;
+}
+
+.image-annotation-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-0-5);
+}
+
+.image-annotation-tool.ui-button {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+}
+
+.image-annotation-tool.ui-button[aria-pressed="true"] {
+  background: var(--openbot-accent-soft);
+  color: var(--openbot-accent-text);
+}
+
+.image-annotation-divider {
+  width: 1px;
+  height: 16px;
+  margin-inline: var(--openbot-space-1);
+  background: var(--openbot-dialog-ring);
+}
+
+.image-annotation-count {
+  padding-inline: var(--openbot-space-2) var(--openbot-space-1-5);
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-xs);
+  line-height: var(--openbot-leading-xs);
+}
+
+.image-annotation-popover {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--openbot-space-2);
+  box-sizing: border-box;
+  padding: var(--openbot-space-2);
+  border: 1px solid var(--openbot-dialog-ring);
+  border-radius: var(--openbot-radius-lg);
+  background: var(--openbot-bg-surface-raised);
+  color: var(--openbot-text-primary);
+  cursor: default;
+  pointer-events: auto;
+}
+
+.image-annotation-popover[data-above] {
+  transform: translateY(-100%);
+}
+
+.image-annotation-note {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  max-height: 120px;
+  box-sizing: border-box;
+  resize: none;
+  padding: var(--openbot-space-2) var(--openbot-space-2);
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-surface);
+  color: var(--openbot-text-primary);
+  font-family: inherit;
+  font-size: var(--openbot-text-sm);
+  line-height: var(--openbot-leading-sm);
+}
+
+.image-annotation-note::placeholder {
+  color: var(--openbot-text-muted);
+}
+
+textarea.image-annotation-note:focus,
+textarea.image-annotation-note:focus-visible {
+  outline: none;
+  border-color: var(--openbot-border-focus);
+  box-shadow: none;
+}
+
+.image-annotation-popover-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--openbot-space-1-5);
+}
+
+.image-annotation-popover-spacer {
+  flex: 1;
+}

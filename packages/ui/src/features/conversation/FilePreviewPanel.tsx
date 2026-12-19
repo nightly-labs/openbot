@@ -28,6 +28,7 @@ import { SETTINGS_PANEL_DEFAULT } from "@openbot/ui/components/SettingsPanel";
 import type { AgentProfile } from "@openbot/ui/data";
 import { ChatVisual } from "@openbot/ui/features/conversation/ChatVisual";
 import { type CodeToken, fileCodeLanguage, highlightedCodeLines } from "@openbot/ui/features/conversation/CodeBlock";
+import { ImageAnnotationPreview } from "@openbot/ui/features/conversation/ImageAnnotationPreview";
 import { MarkdownFilePreview } from "@openbot/ui/features/conversation/MarkdownFilePreview";
 import type { QuoteShortcutModifier } from "@openbot/ui/features/conversation/SelectionActions";
 import {
@@ -419,7 +420,11 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
           <X class="browser-toolbar-icon" />
         </HeaderButton>
       </header>
-      <div class={["file-preview-content", contentFades()]} ref={bindContent} onScroll={fades.measure}>
+      <div
+        class={["file-preview-content", contentFades(), { "file-preview-content-image": previewKind() === "image" }]}
+        ref={bindContent}
+        onScroll={fades.measure}
+      >
         <Show when={props.directory}>
           {(directory) => (
             <Show
@@ -506,9 +511,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
           </Show>
         </Show>
         <Show when={previewKind() === "image" && previewUrl()}>
-          <div class="file-preview-image-wrap">
-            <img class="file-preview-image" src={previewUrl() ?? ""} alt={title()} />
-          </div>
+          <ImageAnnotationPreview src={previewUrl() ?? ""} name={title()} onSend={props.onPageMessage} />
         </Show>
         <Show when={previewKind() === "pdf" && previewUrl()}>
           <iframe class="file-preview-pdf" title={title()} src={previewUrl() ?? ""} />
