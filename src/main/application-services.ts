@@ -4809,6 +4809,9 @@ export async function createApplicationServices({
     wakeRemoteDesktopScreen: () => {
       execFile("/usr/bin/caffeinate", ["-u", "-t", "5"], () => undefined).unref();
     },
+    holdRemoteDesktopDisplayAwake: caffeinateDisplayHold((error) =>
+      logger.warn("The remote desktop display hold did not start.", toLogValue(error)),
+    ),
     getRemoteDesktopDisplays: () => {
       const primaryId = screen.getPrimaryDisplay().id;
       return screen.getAllDisplays().map((display, index) => ({
