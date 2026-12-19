@@ -394,6 +394,7 @@ import { LINUX_DESKTOP_APP_ID } from "./linux-desktop-entry";
 import { type HyprlandWorkAreas, watchHyprlandWorkAreas } from "./linux-hyprland-overlay";
 import { takePortalScreenshot } from "./linux-screenshot-portal";
 import {
+  aboveAppsScreenSupport,
   aboveAppsWindowKind,
   inWaylandSession,
   ozonePlatformArguments,
@@ -2562,7 +2563,9 @@ export async function createApplicationServices({
     !cuaDriverDrivesWayland(process.platform) &&
     !hasSeparateAgentDisplay(process.platform);
   const agentsShareDisplay = !hasSeparateAgentDisplay(process.platform);
-  const drawsComputerUseHighlight = agentsShareDisplay && (process.platform !== "linux" || x11OverlaysShow());
+  const drawsComputerUseHighlight =
+    agentsShareDisplay &&
+    (process.platform !== "linux" || (x11OverlaysShow() && aboveAppsScreenSupport() !== "no-compositor"));
   const cuaDriverDrawsCursor =
     agentsShareDisplay &&
     !drawsComputerUseHighlight &&
