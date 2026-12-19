@@ -387,6 +387,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   serverLost: isOpenCodeServerLost,
   emptyAnswerFailure: ({ reasoned }) =>
     sourceText(reasoned ? "error.provider.opencodeReasoningWithoutAnswer" : "error.provider.opencodeNoAnswer"),
+  emptyReasonedReply: /^[\p{Terminal_Punctuation}\p{Dash_Punctuation}…]{1,5}$/u,
   textToolCallFailure: (answer) =>
     TEXT_TOOL_CALL_ENDING.test(answer) ? sourceText("error.provider.opencodeToolCallsAsText") : null,
   stillStarting: isOpenCodeStarting,
