@@ -1,3 +1,4 @@
+import { isAgentStoredEmptyPreview } from "@openbot/contracts/ipc";
 import { AppWindow, Badge, buttonVariants, Clock3, ContextMenu, Lock } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Show } from "solid-js";
@@ -60,7 +61,16 @@ export function SidebarAgentRow(rowProps: { agent: AgentProfile; waiting?: boole
       ? sidebarAgentStateLabel(current, t, format, sourceText)
       : "";
   };
-  const detail = () => hiddenDetail() || waitDetail() || threadsDetail() || rowProps.agent.preview;
+  const detail = () => {
+    const hidden = hiddenDetail();
+    if (hidden) return hidden;
+    const waiting = waitDetail();
+    if (waiting) return waiting;
+    const threads = threadsDetail();
+    if (threads) return threads;
+    const preview = rowProps.agent.preview;
+    return isAgentStoredEmptyPreview(preview) ? t("app.agent.noMessages") : preview;
+  };
   const labelDetail = () => (wait()?.detail ? "" : `. ${hiddenLabel()}${detail()}`);
   const [menuOpen, setMenuOpen] = createSignal(false);
   const [rowElement, setRowElement] = createSignal<HTMLElement>();

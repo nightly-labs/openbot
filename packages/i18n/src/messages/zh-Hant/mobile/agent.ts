@@ -601,6 +601,7 @@ export const messages = {
   "mobile.agent.section.unassigned": "智慧體",
   "mobile.agent.section.moveFailed": "無法移動聊天",
   "mobile.agent.section.moveTo": "移動到資料夾",
+  "mobile.agent.noMessages": "還沒有訊息",
   "mobile.agent.section.newInside": "新建子資料夾",
   "mobile.agent.section.moveFolder": "移動到",
   "mobile.agent.section.topLevel": "頂層",
