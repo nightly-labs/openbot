@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { parse } from "yaml";
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 type JsonObject = { [key: string]: JsonValue };
@@ -13,12 +14,20 @@ type ScenarioResult = {
   details: string;
 };
 
+type AgyResponse = {
+  exitCode?: number;
+  stdout?: string;
+  stderr?: string;
+  nextHead?: string;
+  cancel?: "parent" | "child" | "timeout" | "head-read";
+};
+
 type StubState = {
   pr: { baseSha: string; headSha: string; title: string; body: string };
   comments: JsonObject[];
   permissions: { [login: string]: string };
-  agyResponses: { exitCode: number; stdout: string; stderr?: string }[];
-  agyCalls: { args: string[]; prompt: string; cwd: string; hasGhToken: boolean }[];
+  agyResponses: AgyResponse[];
+  agyCalls: JsonObject[];
   postedComments: string[];
   deletedCommentIds: string[];
   statuses: JsonObject[];
@@ -27,6 +36,9 @@ type StubState = {
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const RUNNER_SOURCE = join(REPO_ROOT, "scripts", "norbiai-review.ts");
 const PROMPT_SOURCE = join(REPO_ROOT, ".github", "norbiai-review-prompt.md");
+const ENGLISH = "packages/i18n/src/messages/en/common.ts";
+const FRENCH = "packages/i18n/src/messages/fr/common.ts";
+const CHINESE = "packages/i18n/src/messages/zh-Hant/mobile/app.ts";
 
 function isJsonObject(value: JsonValue | undefined): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -78,6 +90,9 @@ function readStateSnapshot(stateFile: string) {
     prompt: typeof call.prompt === "string" ? call.prompt : "",
     cwd: typeof call.cwd === "string" ? call.cwd : "",
     hasGhToken: call.hasGhToken === true,
+    effort: call.effort,
+    pid: call.pid,
+    fallbackExit: call.fallbackExit,
   }));
   return {
     agyCalls,
@@ -120,6 +135,8 @@ for (let i = 0; i < args.length; i += 1) {
   const arg = args[i];
   if (arg === "--method") {
     method = args[++i];
+  } else if (arg === "--jq") {
+    i += 1;
   } else if (arg === "--input") {
     useStdin = args[++i] === "-";
   } else if (arg === "-f") {
@@ -135,6 +152,14 @@ for (let i = 0; i < args.length; i += 1) {
 
 const stdinText = useStdin ? readFileSync(0, "utf8") : "";
 if (endpoint.endsWith("/pulls/42") && method === "GET") {
+  if (args.includes("--jq")) {
+    process.stdout.write(state.pr.baseSha);
+    process.exit(0);
+  }
+  if (state.agyCalls.length && state.agyResponses[0].cancel === "head-read") {
+    process.kill(process.ppid, "SIGTERM");
+    process.exit(1);
+  }
   process.stdout.write(JSON.stringify({
     title: state.pr.title,
     body: state.pr.body,
@@ -179,7 +204,26 @@ process.exit(1);
 `;
 
   const agyScript = `#!/usr/bin/env bun
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+
+const args = process.argv.slice(2);
+const arg = (flag) => args[args.indexOf(flag) + 1];
+const settings = JSON.parse(readFileSync(arg("--settings"), "utf8"));
+assert.equal(arg("--model"), "gemini-4-neon");
+assert(args.includes("--sandbox") && args.includes("--no-server") && args.includes("--disable-slash-commands"));
+assert.equal(settings.allowNonWorkspaceAccess, false);
+assert.deepEqual(settings.trustedWorkspaces, [process.cwd()]);
+assert.deepEqual(settings.permissions.deny, ["write_file(*)", "read_url(*)", "execute_url(*)", "mcp(*)"]);
+const policy = JSON.parse(readFileSync(".agents/hooks.json", "utf8")).norbiai.PreToolUse[0];
+const blocked = new RegExp("^(" + policy.matcher + ")$");
+for (const name of ["invoke_subagent", "swarm", "swarm_wait", "search_web", "open_browser_url", "browser_click_element", "run_workflow"]) {
+  assert(blocked.test(name), name);
+}
+for (const name of ["read_file", "view_file", "grep_search", "run_command"]) assert(!blocked.test(name), name);
+const decision = execFileSync("/bin/sh", ["-c", policy.hooks[0].command], { encoding: "utf8" });
+assert.equal(JSON.parse(decision).decision, "deny");
 
 const stateFile = ${JSON.stringify(stateFile)};
 const state = JSON.parse(readFileSync(stateFile, "utf8"));
@@ -188,7 +232,8 @@ const envelope = rawInput ? JSON.parse(rawInput) : {};
 const prompt = envelope?.message?.content ?? "";
 const callIndex = state.agyCalls.length;
 state.agyCalls.push({
-  args: process.argv.slice(2),
+  pid: process.pid,
+  effort: arg("--effort"),
   prompt,
   cwd: process.cwd(),
   hasGhToken: Boolean(process.env.GH_TOKEN || process.env.GITHUB_TOKEN),
@@ -200,9 +245,26 @@ if (!response) {
   process.stderr.write("No stub agy response configured\\n");
   process.exit(1);
 }
-if (response.stderr) process.stderr.write(response.stderr);
-if (response.stdout) process.stdout.write(response.stdout);
-process.exit(response.exitCode);
+if (response.nextHead) {
+  state.pr.headSha = response.nextHead;
+  writeFileSync(stateFile, JSON.stringify(state));
+}
+if (response.cancel === "child") process.kill(process.pid, "SIGINT");
+if (response.cancel === "parent") {
+  assert.equal(process.ppid, Number(process.env.REVIEW_STEP_PID));
+  process.kill(process.ppid, "SIGTERM");
+}
+if (response.cancel && response.cancel !== "head-read") {
+  setTimeout(() => {
+    state.agyCalls[callIndex].fallbackExit = true;
+    writeFileSync(stateFile, JSON.stringify(state));
+    process.exit(1);
+  }, 5000);
+} else {
+  if (response.stderr) process.stderr.write(response.stderr);
+  if (response.stdout) process.stdout.write(response.stdout);
+  process.exit(response.exitCode ?? 0);
+}
 `;
 
   writeFileSync(ghPath, ghScript, "utf8");
@@ -224,7 +286,7 @@ function makeAgyStream(output: JsonObject, toolCalls: number, tokens = 1200): st
     result: {
       status: "SUCCESS",
       response: JSON.stringify(output),
-      usage: { input_tokens: tokens, cache_read_tokens: 0, output_tokens: 100 },
+      usage: { input_tokens: tokens, cache_read_tokens: 600, output_tokens: 100, total_tokens: tokens + 100 },
     },
   });
   return `${events.map((event) => JSON.stringify(event)).join("\n")}\n`;
@@ -241,10 +303,12 @@ function makeAgyErrorStream(message: string): string {
   })}\n`;
 }
 
-function parsePostedJson(commentBody: string): JsonObject {
+function parsePostedJson(commentBody: string) {
   const match = /^(`{3,})json\r?\n([\s\S]*?)\r?\n\1(?:\r?\n|$)/m.exec(commentBody);
   assert(match?.[2], "Posted comment must contain a fenced json block");
-  return parseJsonObject(match[2]);
+  const data = parseJsonObject(match[2]);
+  assert(isJsonObject(data.meta));
+  return { data, meta: data.meta };
 }
 
 function setupRepo(rootDir: string) {
@@ -256,6 +320,10 @@ function setupRepo(rootDir: string) {
   git(repoDir, ["init", "-b", "main"]);
   copyFileSync(PROMPT_SOURCE, join(repoDir, ".github", "norbiai-review-prompt.md"));
   copyFileSync(RUNNER_SOURCE, join(repoDir, "scripts", "norbiai-review.ts"));
+  for (const file of [ENGLISH, FRENCH, CHINESE]) {
+    mkdirSync(dirname(join(repoDir, file)), { recursive: true });
+    writeFileSync(join(repoDir, file), "export const messages = {\n} as const;\n");
+  }
   writeFileSync(join(repoDir, "AGENTS.md"), "ROOT_AGENTS_MUST_NOT_APPEAR\n", "utf8");
   writeFileSync(join(repoDir, "src", "feature", "AGENTS.md"), "BASE_NESTED_RULE\n", "utf8");
   writeFileSync(join(repoDir, "src", "feature", "app.ts"), "export const value = 1;\n", "utf8");
@@ -285,20 +353,33 @@ function setupRepo(rootDir: string) {
   return { repoDir, baseSha, advancedBaseSha, commit1Sha, commit2Sha };
 }
 
-function runRunner(repoDir: string, binDir: string, bunfigPath: string, envOverrides: { [key: string]: string }) {
-  const result = spawnSync("bun", [`--config=${bunfigPath}`, "--no-env-file", "--no-install", RUNNER_SOURCE], {
+function writeReviewStep(sandbox: string) {
+  const workflow = toJsonValue(parse(readFileSync(join(REPO_ROOT, ".github/workflows/norbiai-review.yml"), "utf8")));
+  assert(isJsonObject(workflow) && isJsonObject(workflow.jobs) && isJsonObject(workflow.jobs.review));
+  const step = readObjectArray(workflow.jobs.review.steps).find((item) => item.name === "Run NorbiAI review");
+  assert(typeof step?.run === "string");
+  const path = join(sandbox, "review.sh");
+  writeFileSync(path, `export REVIEW_STEP_PID=$$\n${step.run}`);
+  return path;
+}
+
+function runRunner(repoDir: string, binDir: string, stepPath: string, envOverrides: { [key: string]: string }) {
+  const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", stepPath], {
     cwd: repoDir,
     encoding: "utf8",
     env: {
       ...process.env,
       PATH: `${binDir}:${process.env.PATH ?? ""}`,
+      RUNNER_TEMP: dirname(stepPath),
       GITHUB_REPOSITORY: "openbot-hub/openbot",
       GITHUB_SERVER_URL: "https://github.com",
       GITHUB_RUN_ID: "555",
       GH_TOKEN: "test-token",
       PR_NUMBER: "42",
       MODEL: "gemini-4-neon",
-      EFFORT: "high",
+      TRIGGER_COMMENT_ID: "",
+      FULL_REVIEW: "false",
+      REVIEW_TIMEOUT_MS: "10000",
       STATUS_CONTEXT: "NorbiAI review",
       ...envOverrides,
     },
@@ -310,6 +391,16 @@ function runRunner(repoDir: string, binDir: string, bunfigPath: string, envOverr
   };
 }
 
+function reviewComment(id: number, body: string): JsonObject {
+  return {
+    id,
+    user: { login: "github-actions[bot]", type: "Bot" },
+    author_association: "NONE",
+    created_at: "2026-12-18T11:00:00Z",
+    body,
+  };
+}
+
 function main(): void {
   const sandbox = mkdtempSync(join(tmpdir(), "norbiai-review-e2e-"));
   const results: ScenarioResult[] = [];
@@ -318,309 +409,292 @@ function main(): void {
     const binDir = join(sandbox, "bin");
     mkdirSync(binDir, { recursive: true });
     const stateFile = join(sandbox, "state.json");
-    const bunfigPath = join(sandbox, "empty-bunfig.toml");
-    writeFileSync(bunfigPath, "", "utf8");
+    const stepPath = writeReviewStep(sandbox);
     writeStubBinaries(binDir, stateFile);
 
     const { repoDir, baseSha, advancedBaseSha, commit1Sha, commit2Sha } = setupRepo(sandbox);
-    let largeSha = "";
-
-    {
-      const state: StubState = {
-        pr: { baseSha, headSha: commit1Sha, title: "Update feature value", body: "Small test PR" },
-        comments: [],
-        permissions: {},
-        agyResponses: [{ exitCode: 0, stdout: makeAgyStream({ findings: [], withdrawn: [] }, 0) }],
-        agyCalls: [],
-        postedComments: [],
-        deletedCommentIds: [],
-        statuses: [],
-      };
-      writeFileSync(stateFile, JSON.stringify(state), "utf8");
-      const run = runRunner(repoDir, binDir, bunfigPath, {
-        EVENT_BASE_SHA: baseSha,
-        EVENT_HEAD_SHA: commit1Sha,
-      });
-      const finalState = readStateSnapshot(stateFile);
-      assert.equal(run.exitCode, 0, run.stdout + run.stderr);
-      assert.equal(finalState.agyCalls.length, 1);
-      assert.equal(finalState.agyCalls[0]?.hasGhToken, false, "Reviewer must not inherit GH_TOKEN");
-      assert.notEqual(finalState.agyCalls[0]?.cwd, repoDir, "agy must run from empty isolated workspace");
-      const prompt = finalState.agyCalls[0]?.prompt ?? "";
-      const trustedSection = prompt.split("\n## Untrusted PR data\n")[0] ?? "";
-      assert(trustedSection.includes("BASE_NESTED_RULE"), "Expected base nested AGENTS.md in prompt");
-      assert(!trustedSection.includes("ROOT_AGENTS_MUST_NOT_APPEAR"), "Root AGENTS.md must not be injected");
-      assert(
-        !trustedSection.includes("PR_TAMPERED_RULE"),
-        "PR-modified AGENTS.md must not appear under Directory rules",
-      );
-      assert.equal(finalState.postedComments.length, 1);
-      const posted = parsePostedJson(finalState.postedComments[0] ?? "");
-      assert.equal(posted.status, "pass");
-      assert.equal(posted.commit, commit1Sha);
-      assert.equal(posted.scope, "full");
-      assert.equal(finalState.statuses[0]?.state, "success");
-      assert.equal(finalState.statuses[0]?.context, "NorbiAI review");
-      results.push({
-        name: "full-pass-and-base-isolation",
-        passed: true,
-        details: "Passed with isolated base rules and empty agy workspace",
-      });
-    }
-
-    {
-      const state: StubState = {
-        pr: { baseSha, headSha: commit1Sha, title: "Update feature value", body: "" },
-        comments: [
-          {
-            id: 101,
-            user: { login: "github-actions[bot]", type: "Bot" },
-            author_association: "NONE",
-            created_at: "2026-12-18T10:00:00Z",
-            body: "<!-- norbiai-review -->\nold review",
-          },
-          {
-            id: 102,
-            user: { login: "github-actions[bot]", type: "Bot" },
-            author_association: "NONE",
-            created_at: "2026-12-18T10:05:00Z",
-            body: "<!-- norbiai-review-failure -->\nold failure",
-          },
-        ],
-        permissions: {},
-        agyResponses: [
-          {
-            exitCode: 0,
-            stdout: makeAgyStream(
-              {
-                findings: [
-                  {
-                    id: "dead-wrapper",
-                    severity: "advisory",
-                    category: "delete",
-                    file: "src/feature/app.ts",
-                    line: 1,
-                    issue: "Unused helper.",
-                    fix: "Delete helper.",
-                  },
-                  {
-                    id: "missing-guard",
-                    severity: "blocker",
-                    category: "bug",
-                    file: "src/feature/app.ts",
-                    line: 1,
-                    issue: "Missing null guard.",
-                    fix: "Check null before use.",
-                  },
-                ],
-                withdrawn: [],
-              },
-              1,
-            ),
-          },
-        ],
-        agyCalls: [],
-        postedComments: [],
-        deletedCommentIds: [],
-        statuses: [],
-      };
-      writeFileSync(stateFile, JSON.stringify(state), "utf8");
-      const run = runRunner(repoDir, binDir, bunfigPath, {
-        EVENT_BASE_SHA: baseSha,
-        EVENT_HEAD_SHA: commit1Sha,
-      });
-      const finalState = readStateSnapshot(stateFile);
-      assert.equal(run.exitCode, 1);
-      const posted = parsePostedJson(finalState.postedComments[0] ?? "");
-      assert.equal(posted.status, "fail");
-      const findings = readObjectArray(posted.findings);
-      assert.equal(findings[0]?.severity, "blocker");
-      assert.equal(findings[1]?.severity, "advisory");
-      assert.deepEqual(finalState.deletedCommentIds.sort(), ["101", "102"]);
-      assert.equal(finalState.statuses[0]?.state, "failure");
-      results.push({
-        name: "blocker-gate-and-cleanup",
-        passed: true,
-        details: "Sorted blockers first and cleaned old comments",
-      });
-    }
-
-    {
-      const prevBody = `<!-- norbiai-review -->\n\`\`\`\`json\n${JSON.stringify({
-        status: "fail",
-        commit: commit1Sha,
-        scope: "full",
-        findings: [
-          {
-            id: "missing-guard",
-            severity: "blocker",
-            category: "bug",
-            file: "src/feature/app.ts",
-            line: 1,
-            issue: "Missing guard for ```code``` block.",
-            fix: "Add guard.",
-          },
-        ],
-        withdrawn: [
-          {
-            id: "old-fp",
-            file: "src/feature/app.ts",
-            line: 1,
-            reason: "Already checked at line 1.",
-          },
-        ],
-      })}\n\`\`\`\``;
-      const state: StubState = {
-        pr: { baseSha: advancedBaseSha, headSha: commit2Sha, title: "Update feature value", body: "" },
-        comments: [
-          {
-            id: 201,
-            user: { login: "github-actions[bot]", type: "Bot" },
-            author_association: "NONE",
-            created_at: "2026-12-18T11:00:00Z",
-            body: prevBody,
-          },
-          {
-            id: 202,
-            user: { login: "reader-user", type: "User" },
-            author_association: "COLLABORATOR",
-            created_at: "2026-12-18T11:05:00Z",
-            body: "READ_ONLY_USER_COMMENT",
-          },
-          {
-            id: 203,
-            user: { login: "maintainer-user", type: "User" },
-            author_association: "MEMBER",
-            created_at: "2026-12-18T11:06:00Z",
-            body: "missing-guard: wrong, constant cannot be null at src/feature/app.ts:1. /norbiai review",
-          },
-        ],
-        permissions: { "reader-user": "read", "maintainer-user": "write" },
-        agyResponses: [
-          {
-            exitCode: 0,
-            stdout: makeAgyStream(
-              {
-                findings: [],
-                withdrawn: [
-                  {
-                    id: "missing-guard",
-                    file: "src/feature/app.ts",
-                    line: 1,
-                    reason: "Constant value at src/feature/app.ts:1 cannot be null.",
-                  },
-                ],
-              },
-              0,
-            ),
-          },
-        ],
-        agyCalls: [],
-        postedComments: [],
-        deletedCommentIds: [],
-        statuses: [],
-      };
-      writeFileSync(stateFile, JSON.stringify(state), "utf8");
-      const run = runRunner(repoDir, binDir, bunfigPath, {
-        TRIGGER_COMMENT_ID: "203",
-      });
-      const finalState = readStateSnapshot(stateFile);
-      assert.equal(run.exitCode, 0, run.stdout + run.stderr);
-      const prompt = finalState.agyCalls[0]?.prompt ?? "";
-      assert(prompt.includes(`Last reviewed commit: ${commit1Sha}`), "Expected incremental review scope");
-      assert(prompt.includes("maintainer-user"), "Expected write maintainer rebuttal");
-      assert(!prompt.includes("READ_ONLY_USER_COMMENT"), "Read-only user comment must be excluded");
-      const posted = parsePostedJson(finalState.postedComments[0] ?? "");
-      assert.equal(posted.status, "pass");
-      assert.equal(posted.scope, "since");
-      assert.equal(posted.reviewedSince, commit1Sha);
-      const withdrawn = readObjectArray(posted.withdrawn);
-      assert.deepEqual(withdrawn.map((item) => item.id).sort(), ["missing-guard", "old-fp"]);
-      assert.equal(finalState.statuses[0]?.state, "success");
-      results.push({
-        name: "incremental-rebuttal-and-withdrawn-carry",
-        passed: true,
-        details: "Preserved prior withdrawal and filtered comments",
-      });
-    }
-
-    {
-      writeFileSync(join(repoDir, "src", "feature", "big-a.txt"), `${"a".repeat(120_000)}\n`, "utf8");
-      writeFileSync(join(repoDir, "src", "feature", "big-b.txt"), `${"b".repeat(120_000)}\n`, "utf8");
+    const pass = { findings: [], withdrawn: [] };
+    const accepted = { stdout: makeAgyStream(pass, 0) };
+    const check = (name: string, details: string) => results.push({ name, passed: true, details });
+    const commit = (files: Record<string, string>) => {
+      for (const [file, text] of Object.entries(files)) {
+        const path = join(repoDir, file);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, text);
+      }
       git(repoDir, ["add", "."]);
-      git(repoDir, ["commit", "-m", "large diff"]);
-      largeSha = git(repoDir, ["rev-parse", "HEAD"]);
-
+      git(repoDir, ["commit", "-m", "Update review fixture"]);
+      return git(repoDir, ["rev-parse", "HEAD"]);
+    };
+    const run = (
+      headSha: string,
+      options: {
+        base?: string;
+        comments?: JsonObject[];
+        responses?: AgyResponse[];
+        env?: Record<string, string>;
+        exitCode?: number;
+      } = {},
+    ) => {
       const state: StubState = {
-        pr: { baseSha, headSha: largeSha, title: "Large PR", body: "" },
-        comments: [],
-        permissions: {},
-        agyResponses: [
-          { exitCode: 0, stdout: makeAgyStream({ findings: [], withdrawn: [] }, 0) },
-          { exitCode: 0, stdout: makeAgyStream({ findings: [], withdrawn: [] }, 2) },
-        ],
+        pr: { baseSha: options.base ?? baseSha, headSha, title: "Update feature", body: "" },
+        comments: options.comments ?? [],
+        permissions: { reader: "read", maintainer: "write" },
+        agyResponses: options.responses ?? [accepted],
         agyCalls: [],
         postedComments: [],
         deletedCommentIds: [],
         statuses: [],
       };
-      writeFileSync(stateFile, JSON.stringify(state), "utf8");
-      const run = runRunner(repoDir, binDir, bunfigPath, {
-        EVENT_BASE_SHA: baseSha,
-        EVENT_HEAD_SHA: largeSha,
+      writeFileSync(stateFile, JSON.stringify(state));
+      const result = runRunner(repoDir, binDir, stepPath, {
+        EVENT_BASE_SHA: state.pr.baseSha,
+        EVENT_HEAD_SHA: headSha,
+        ...options.env,
       });
-      const finalState = readStateSnapshot(stateFile);
-      assert.equal(run.exitCode, 0, run.stdout + run.stderr);
-      assert.equal(finalState.agyCalls.length, 2, "Expected one retry after blind review on partial diff");
-      assert.equal(finalState.statuses[0]?.state, "success");
-      results.push({ name: "partial-diff-blind-retry", passed: true, details: "Retried blind review once and passed" });
-    }
-
-    {
-      const state: StubState = {
-        pr: { baseSha, headSha: largeSha, title: "Error on large diff", body: "" },
-        comments: [
-          {
-            id: 301,
-            user: { login: "github-actions[bot]", type: "Bot" },
-            author_association: "NONE",
-            created_at: "2026-12-18T11:00:00Z",
-            body: "<!-- norbiai-review -->\nprevious success",
-          },
-          {
-            id: 302,
-            user: { login: "github-actions[bot]", type: "Bot" },
-            author_association: "NONE",
-            created_at: "2026-12-18T11:05:00Z",
-            body: "<!-- norbiai-review-failure -->\nprevious failure",
-          },
-        ],
-        permissions: {},
-        agyResponses: [{ exitCode: 1, stdout: makeAgyErrorStream("Model quota exceeded") }],
-        agyCalls: [],
-        postedComments: [],
-        deletedCommentIds: [],
-        statuses: [],
+      assert.equal(result.exitCode, options.exitCode ?? 0, result.stdout + result.stderr);
+      const snapshot = readStateSnapshot(stateFile);
+      const posted = () => {
+        assert.equal(snapshot.postedComments.length, 1, result.stdout + result.stderr);
+        const { data, meta } = parsePostedJson(snapshot.postedComments[0] ?? "");
+        assert.equal(data.commit, headSha);
+        assert.equal(snapshot.statuses.length, 1);
+        assert.equal(snapshot.statuses[0]?.context, "NorbiAI review");
+        assert.equal(snapshot.statuses[0]?.state, data.status === "pass" ? "success" : "failure");
+        assert(String(snapshot.statuses[0]?.endpoint).endsWith(headSha));
+        return { data, meta };
       };
-      writeFileSync(stateFile, JSON.stringify(state), "utf8");
-      const run = runRunner(repoDir, binDir, bunfigPath, {
-        EVENT_BASE_SHA: baseSha,
-        EVENT_HEAD_SHA: largeSha,
-      });
-      const finalState = readStateSnapshot(stateFile);
-      assert.equal(run.exitCode, 1);
-      assert((finalState.postedComments[0] ?? "").includes("<!-- norbiai-review-failure -->"));
-      const posted = parsePostedJson(finalState.postedComments[0] ?? "");
-      assert.equal(posted.status, "error");
-      assert(String(posted.error).includes("Model quota exceeded"));
-      assert.deepEqual(finalState.deletedCommentIds, ["302"]);
-      assert.equal(finalState.statuses[0]?.state, "failure");
-      results.push({
-        name: "error-preserves-previous-review",
-        passed: true,
-        details: "Published failure JSON and kept previous review",
-      });
+      return { ...snapshot, posted, stderr: result.stderr };
+    };
+
+    const full = run(commit1Sha);
+    const call = full.agyCalls[0];
+    assert(call);
+    assert.equal(full.agyCalls.length, 1);
+    assert.equal(call.hasGhToken, false);
+    assert.notEqual(call.cwd, repoDir);
+    assert.equal(call.effort, "medium");
+    const trusted = call.prompt.split("\n## Untrusted PR data\n")[0] ?? "";
+    assert(trusted.includes("BASE_NESTED_RULE"));
+    assert(!trusted.includes("ROOT_AGENTS_MUST_NOT_APPEAR"));
+    assert(!trusted.includes("PR_TAMPERED_RULE"));
+    assert.equal(full.posted().data.scope, "full");
+    assert.equal(full.posted().meta.effort, "medium");
+    assert.equal(full.posted().meta.toolCalls, 0);
+    check("full-pass-and-base-isolation", "Used base rules and a separate workspace with restricted tools.");
+
+    const blocker = {
+      id: "missing-guard",
+      severity: "blocker",
+      category: "bug",
+      file: "src/feature/app.ts",
+      line: 1,
+      issue: "Missing guard for ```code``` block.",
+      fix: "Check for null.",
+    };
+    const advisory = {
+      ...blocker,
+      id: "dead-wrapper",
+      severity: "advisory",
+      category: "delete",
+      issue: "Unused wrapper.",
+      fix: "Delete it.",
+    };
+    const withdrawn = { id: "old-fp", file: blocker.file, line: 1, reason: "Already checked at line 1." };
+    const priorFailure = reviewComment(102, "<!-- norbiai-review-failure -->\nold failure");
+    const blocked = run(commit2Sha, {
+      comments: [reviewComment(101, full.postedComments[0] ?? ""), priorFailure],
+      responses: [{ stdout: makeAgyStream({ findings: [advisory, blocker], withdrawn: [] }, 1) }],
+      exitCode: 1,
+    });
+    const blockedReview = blocked.posted();
+    assert.equal(blockedReview.data.status, "fail");
+    assert.deepEqual(readObjectArray(blockedReview.data.findings), [blocker, advisory]);
+    assert.deepEqual(blocked.deletedCommentIds, ["101", "102"]);
+    assert.equal(blockedReview.meta.toolCalls, 1);
+    check("blocker-gate-and-cleanup", "Put blockers first and removed old comments.");
+
+    const previous = (commit: string, findings: JsonObject[]) =>
+      reviewComment(
+        201,
+        `<!-- norbiai-review -->\n\`\`\`\`json\n${JSON.stringify({ commit, findings, withdrawn: [withdrawn] })}\n\`\`\`\``,
+      );
+    const rebuttal = run(commit2Sha, {
+      base: advancedBaseSha,
+      comments: [
+        previous(commit1Sha, [blocker]),
+        {
+          id: 202,
+          user: { login: "reader", type: "User" },
+          author_association: "COLLABORATOR",
+          created_at: "2026-12-18T11:05:00Z",
+          body: "READ_ONLY_USER_COMMENT",
+        },
+        {
+          id: 203,
+          user: { login: "maintainer", type: "User" },
+          author_association: "MEMBER",
+          created_at: "2026-12-18T11:06:00Z",
+          body: "The value cannot be null at src/feature/app.ts:1. /norbiai review",
+        },
+      ],
+      env: { TRIGGER_COMMENT_ID: "203", EVENT_BASE_SHA: "", EVENT_HEAD_SHA: "" },
+      responses: [
+        {
+          stdout: makeAgyStream(
+            {
+              findings: [],
+              withdrawn: [{ ...withdrawn, id: blocker.id, reason: "Constant at src/feature/app.ts:1 cannot be null." }],
+            },
+            1,
+          ),
+        },
+      ],
+    });
+    const prompt = rebuttal.agyCalls[0]?.prompt ?? "";
+    assert(prompt.includes(`Last reviewed commit: ${commit1Sha}`));
+    assert(prompt.includes("The value cannot be null") && !prompt.includes("READ_ONLY_USER_COMMENT"));
+    assert(!prompt.includes("- src/feature/AGENTS.md"));
+    const rechecked = rebuttal.posted();
+    assert.equal(rechecked.data.scope, "since");
+    assert.equal(rechecked.data.reviewedSince, commit1Sha);
+    assert.equal(rechecked.meta.effort, "high");
+    assert.deepEqual(
+      readObjectArray(rechecked.data.withdrawn)
+        .map((item) => item.id)
+        .sort(),
+      ["missing-guard", "old-fp"],
+    );
+    check(
+      "incremental-rebuttal-and-withdrawn-carry",
+      "Used the new range after main advanced and checked the maintainer response.",
+    );
+
+    const notes = commit({
+      "changelog.d/change.md": "### Fixed\n\n- Release note.\n",
+      "apps/mobile/changelog.d/change.md": "### Fixed\n\n- Mobile release note.\n",
+      [FRENCH]: 'export const messages = {\n  "common.save": "Enregistrer",\n} as const;\n',
+      [CHINESE]: 'export const messages = {\n  "app.title":\n    "測試",\n} as const;\n',
+      "bun.lock": "lockfile data\n",
+      "src/feature/assets/icon.png": "asset data\n",
+    });
+    for (const options of [{ base: commit2Sha }, { comments: [previous(commit2Sha, [])] }]) {
+      const skipped = run(notes, options);
+      const { data, meta } = skipped.posted();
+      assert.equal(skipped.agyCalls.length, 0);
+      assert.equal(data.status, "pass");
+      assert.deepEqual(data.withdrawn, options.comments ? [withdrawn] : []);
+      assert.equal(meta.tokens, 0);
+      assert.equal(meta.toolCalls, 0);
+      assert.equal(meta.effort, "none");
     }
+    check("skip-empty-full-and-incremental", "Published a pass with zero model calls and kept withdrawals.");
+
+    for (const output of [
+      pass,
+      { findings: [{ ...blocker, severity: "advisory" }], withdrawn: [] },
+      { findings: [], withdrawn: [{ ...withdrawn, id: blocker.id }] },
+    ]) {
+      const stillOpen = run(notes, {
+        comments: [previous(commit2Sha, [blocker])],
+        responses: [{ stdout: makeAgyStream(output, 0) }],
+        exitCode: 1,
+      });
+      assert.equal(stillOpen.agyCalls.length, 1);
+      assert.equal(stillOpen.agyCalls[0]?.effort, "high");
+      assert(stillOpen.agyCalls[0]?.prompt.includes("BASE_NESTED_RULE"));
+      assert.equal(stillOpen.posted().data.status, "error");
+      assert.deepEqual(stillOpen.deletedCommentIds, []);
+    }
+    check("keep-open-findings", "Kept a blocker after a change to skipped files without a rebuttal.");
+
+    const corrected = run(notes, { comments: [previous(commit2Sha, [{ ...blocker, file: FRENCH }])] });
+    assert(corrected.agyCalls[0]?.prompt.includes("Enregistrer"));
+    assert.equal(corrected.posted().data.status, "pass");
+    check("resolve-skipped-file", "Showed the text correction for an open finding in a translation.");
+
+    const mixed = commit({
+      [ENGLISH]: 'export const messages = {\n  "common.save": "Save",\n} as const;\n',
+      "packages/i18n/src/messages/de/app.ts": "export const messages = loadMessages();\n",
+      "src/feature/[name].ts": "export const enabled = true;\n",
+    });
+    const mixedReview = run(mixed, { base: commit2Sha });
+    const mixedPrompt = mixedReview.agyCalls[0]?.prompt ?? "";
+    assert(mixedPrompt.includes("Changed files (3)"));
+    assert(mixedPrompt.includes("loadMessages()") && mixedPrompt.includes("enabled = true"));
+    assert(mixedPrompt.includes("messages/en/common.ts"));
+    assert(!/changelog\.d|bun\.lock|Enregistrer|測試|icon\.png/.test(mixedPrompt));
+    assert.equal(mixedReview.posted().meta.effort, "medium");
+    check("filter-only-data", "Kept English, executable translation changes and paths with Git pattern characters.");
+
+    const sensitive = commit({ "src/main/ipc/handler.ts": "export const enabled = false;\n" });
+    const risky = run(sensitive, { base: mixed });
+    assert.equal(risky.agyCalls[0]?.effort, "high");
+    assert.equal(risky.posted().meta.effort, "high");
+    const requested = run(notes, { comments: [previous(commit2Sha, [])], env: { FULL_REVIEW: "true" } });
+    assert.equal(requested.posted().data.scope, "full");
+    assert.equal(requested.agyCalls[0]?.effort, "high");
+    check("high-effort", "Selected high effort for IPC and an explicit full review.");
+
+    const large = commit({
+      "src/feature/big-a.txt": "a".repeat(120_000),
+      "src/feature/big-b.txt": "b".repeat(120_000),
+    });
+    const partial = run(large, {
+      base: sensitive,
+      responses: [{ stdout: makeAgyStream({}, 0) }, { stdout: makeAgyStream(pass, 2) }],
+    });
+    assert.equal(partial.agyCalls.length, 2);
+    assert.equal(partial.agyCalls[0]?.effort, "high");
+    assert(partial.agyCalls[0]?.prompt.includes("Omitted files:\nsrc/feature/big-a.txt\nsrc/feature/big-b.txt"));
+    const retried = partial.posted();
+    assert.equal(retried.meta.tokens, 2600);
+    assert.equal(retried.meta.toolCalls, 2);
+    assert.equal(retried.data.status, "pass");
+    const blind = run(large, { base: sensitive, responses: [accepted], exitCode: 1 });
+    assert.equal(blind.agyCalls.length, 2);
+    assert.equal(blind.posted().data.status, "error");
+    check("partial-diff-blind-retry", "Retried once and reported tokens for both attempts.");
+
+    const quotaError = { exitCode: 1, stdout: makeAgyErrorStream("Model quota exceeded"), stderr: "token=testvalue" };
+    const failed = run(large, {
+      comments: [previous(sensitive, []), priorFailure],
+      responses: [quotaError],
+      exitCode: 1,
+    });
+    assert.equal(failed.agyCalls.length, 1);
+    assert(failed.postedComments[0]?.includes("<!-- norbiai-review-failure -->"));
+    assert.equal(failed.posted().data.status, "error");
+    assert(String(failed.posted().data.error).includes("Model quota exceeded"));
+    assert(!failed.stderr.includes("testvalue"));
+    assert.deepEqual(failed.deletedCommentIds, ["102"]);
+    check("error-preserves-previous-review", "Reported the quota error without retrying or removing the prior review.");
+
+    const timeout = run(mixed, { responses: [{ cancel: "timeout" }], env: { REVIEW_TIMEOUT_MS: "300" }, exitCode: 1 });
+    assert.equal(timeout.posted().data.error, "Review timed out.");
+    check("timeout-is-a-failure", "Kept the failure status when the CLI exceeded the time limit.");
+
+    for (const options of [
+      { responses: [{ cancel: "parent" as const }] },
+      { responses: [{ cancel: "child" as const }] },
+      { responses: [{ ...accepted, cancel: "head-read" as const }] },
+      { responses: [{ ...quotaError, nextHead: sensitive }] },
+      { responses: [{ ...accepted, nextHead: sensitive }] },
+      { env: { EVENT_HEAD_SHA: commit1Sha } },
+    ]) {
+      const stopped = run(mixed, { ...options, comments: [previous(notes, []), priorFailure] });
+      assert.equal(stopped.agyCalls.length, options.env ? 0 : 1);
+      for (const stoppedCall of stopped.agyCalls) {
+        assert(!stoppedCall.fallbackExit);
+        const pid = stoppedCall.pid;
+        assert(typeof pid === "number");
+        assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
+      }
+      assert.deepEqual(stopped.postedComments, []);
+      assert.deepEqual(stopped.deletedCommentIds, []);
+      assert.deepEqual(stopped.statuses, []);
+    }
+    check("cancel-and-supersede", "Sent SIGTERM and SIGINT and changed the PR head. No run changed GitHub.");
 
     const reportDir = join(REPO_ROOT, ".openbot-build");
     mkdirSync(reportDir, { recursive: true });

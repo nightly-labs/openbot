@@ -65,7 +65,6 @@ jobs:
       FULL_REVIEW: ${{ github.event_name == 'issue_comment' && contains(github.event.comment.body, '/norbiai full review') }}
       STATUS_CONTEXT: NorbiAI review
       MODEL: gemini-4-neon
-      EFFORT: high
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -87,12 +86,5 @@ jobs:
           runner="$RUNNER_TEMP/norbiai-review.ts"
           bunfig="$RUNNER_TEMP/norbiai-bunfig.toml"
           : > "$bunfig"
-          if git cat-file -e "${base_sha}:scripts/norbiai-review.ts" 2>/dev/null; then
-            git show "${base_sha}:scripts/norbiai-review.ts" > "$runner"
-          elif [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ]; then
-            cp scripts/norbiai-review.ts "$runner"
-          else
-            echo "::error title=NorbiAI runner unavailable::scripts/norbiai-review.ts is missing at base commit ${base_sha}."
-            exit 1
-          fi
-          bun --config="$bunfig" --no-env-file --no-install "$runner"
+          git show "${base_sha}:scripts/norbiai-review.ts" > "$runner"
+          exec bun --config="$bunfig" --no-env-file --no-install "$runner"
