@@ -350,6 +350,8 @@ export const messages = {
   "error.backend.mcpCommandNotFound": "Não encontramos o comando: {command}",
   "error.backend.mcpProviderLimit":
     "Este agente só pode usar um número limitado de servidores MCP. Para usar este servidor, desative um servidor MCP de que o agente não precisa.",
+  "error.backend.mcpAtlasSignInUnavailable":
+    "O MongoDB Atlas não permite entrar pelo OpenBot. Use um aplicativo compatível com o MongoDB, como o Claude Code.",
   "error.backend.mcpRegistrationRefused":
     "O servidor de login ainda não aceita o OpenBot como app. A causa não é a sua conta. Use outra forma de conectar, como um servidor MCP local.",
   "error.backend.mcpRegistrationUnavailable":

@@ -314,6 +314,8 @@ export const messages = {
   "error.backend.mcpCommandNotFound": "لم يتم العثور على الأمر: {command}",
   "error.backend.mcpProviderLimit":
     "يمكن لهذا الوكيل استخدام عدد محدود فقط من خوادم MCP. لاستخدام هذا الخادم، أوقف خادم MCP لا يحتاجه الوكيل.",
+  "error.backend.mcpAtlasSignInUnavailable":
+    "لا يسمح MongoDB Atlas بتسجيل الدخول من OpenBot. استخدم تطبيقًا يدعمه MongoDB، مثل Claude Code.",
   "error.backend.mcpRegistrationRefused":
     "لا يقبل خادم تسجيل الدخول OpenBot كتطبيق بعد. حسابك ليس السبب. استخدم طريقة أخرى للاتصال، مثل خادم MCP محلي.",
   "error.backend.mcpRegistrationUnavailable":

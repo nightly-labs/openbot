@@ -339,6 +339,8 @@ export const messages = {
   "error.backend.mcpCommandNotFound": "Не найдена команда: {command}",
   "error.backend.mcpProviderLimit":
     "Этот агент может использовать только ограниченное число серверов MCP. Чтобы использовать этот сервер, выключите сервер MCP, который агенту не нужен.",
+  "error.backend.mcpAtlasSignInUnavailable":
+    "MongoDB Atlas не разрешает вход через OpenBot. Используйте приложение, которое поддерживает MongoDB, например Claude Code.",
   "error.backend.mcpRegistrationRefused":
     "Сервер входа пока не принимает OpenBot как приложение. Причина не в вашем аккаунте. Подключитесь другим способом, например через локальный MCP-сервер.",
   "error.backend.mcpRegistrationUnavailable":

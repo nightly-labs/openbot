@@ -176,7 +176,20 @@ const MCP_REVOCATION_TIMEOUT_MS = 5_000;
 
 const MAX_NEEDED_SCOPE_LENGTH = 1_024;
 
-export type McpSignInOffer = "none" | "offered" | "refused";
+export type McpSignInOffer = "none" | "offered" | "refused" | "atlas-restricted";
+
+export function isMongoDbAtlasServer(url: string): boolean {
+  return builtInResourceKey(url) === "https://mcp.mongodb.com";
+}
+
+function isAtlasSignIn(resource: string, issuer: string): boolean {
+  return isMongoDbAtlasServer(resource) && issuersMatch(issuer, "https://authorize.mongodb.com");
+}
+
+export function mcpSignInRefusal(offer: McpSignInOffer): string | null {
+  if (offer === "atlas-restricted") return sourceText("error.backend.mcpAtlasSignInUnavailable");
+  return offer === "refused" ? sourceText("error.backend.mcpSignInAppNeeded") : null;
+}
 
 export interface McpSignIn {
   readonly provider: OAuthClientProvider;
@@ -629,7 +642,7 @@ export class McpOAuth implements McpOAuthAuthority {
   readonly signInOffer = Effect.fn("McpOAuth.signInOffer")(function* (this: McpOAuth, url: string) {
     const key = mcpOAuthAccountKey(url);
     const record = key === null ? undefined : this.#options.storage.read(key);
-    if (!key || record?.tokens) return "none";
+    if (!key || (record?.tokens && (!needsNewGrant(record) || !isMongoDbAtlasServer(key)))) return "none";
     const controller = new AbortController();
     const fetchFn = this.#fetch(key, controller.signal);
     const timeoutMs = this.#options.refreshTimeoutMs ?? MCP_TOKEN_TIMEOUT_MS;
@@ -640,8 +653,11 @@ export class McpOAuth implements McpOAuthAuthority {
       );
       if (!issuer) return "none";
       const client = record?.client;
-      if (record?.app || (client && (typeof client.issuer !== "string" || issuersMatch(client.issuer, issuer))))
-        return "offered";
+      if (record?.app) return "offered";
+      const savedClient = client && (typeof client.issuer !== "string" || issuersMatch(client.issuer, issuer));
+      if (savedClient && client.client_id !== MCP_CLIENT_METADATA_URL) return "offered";
+      if (isAtlasSignIn(key, issuer)) return "atlas-restricted";
+      if (savedClient) return "offered";
       return (yield* acceptsNewClient(issuer, fetchFn, timeoutMs)) ? "offered" : "refused";
     }).pipe(Effect.ensuring(Effect.sync(() => controller.abort())));
   });
@@ -1358,6 +1374,11 @@ class McpOAuthClientProvider implements OAuthClientProvider {
           ),
         );
         const clientId = url.searchParams.get("client_id");
+        if (
+          clientId === MCP_CLIENT_METADATA_URL &&
+          isAtlasSignIn(this.#options.resource, this.#activeIssuer ?? url.origin)
+        )
+          return yield* mcpFailure(new Error(sourceText("error.backend.mcpAtlasSignInUnavailable")));
         const google = this.#options.googleSignIn;
         if (google && clientId === google.clientId) {
           yield* google.prepare().pipe(Effect.mapError(mcpFailure));

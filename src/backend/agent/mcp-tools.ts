@@ -19,7 +19,12 @@ import { isSecretName, registerSecretValues } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentClient } from "../agent-client";
-import type { McpSignInAddressOutcome, McpSignInOffer } from "../mcp-oauth-provider";
+import {
+  isMongoDbAtlasServer,
+  type McpSignInAddressOutcome,
+  type McpSignInOffer,
+  mcpSignInRefusal,
+} from "../mcp-oauth-provider";
 import type { McpProbeOutcome, McpToolArguments, McpToolCallResult } from "../mcp-probe";
 import { providerMcpServerName } from "../mcp-provider-shapes";
 import { redactMcpSecrets } from "../mcp-redaction";
@@ -337,14 +342,14 @@ const runMcpServerTool = Effect.fn("McpServerTools.handle")(function* (
       }
       const outcome = yield* servers.inspect(config, true);
       const offer = outcome.error === null ? yield* servers.signInOffer(config) : "none";
-      if (offer === "refused")
+      const refusal = signInRefusal(offer);
+      if (refusal)
         return openBotToolResult({
           status: "ready",
           server: describeServer(config, servers.signIns()),
           toolCount: outcome.toolCount,
           tools: outcome.tools,
-          error: sourceText("error.backend.mcpSignInAppNeeded"),
-          next: SIGN_IN_APP_NEXT,
+          ...refusal,
         });
       if (offer === "offered") {
         yield* call.requestSignIn(config);
@@ -462,18 +467,29 @@ const NO_TOOLS_NEXT =
 const SIGN_IN_APP_NEXT =
   "The tools that need a sign-in fail until the user adds a sign-in app to this server. Tell the user what the error says, in plain words. Do not offer a Sign in card or ask the user to sign in before the sign-in app is there.";
 
-const signInAppNeeded = Effect.fnUntraced(function* (
+function signInRefusal(offer: McpSignInOffer, when = "") {
+  const error = mcpSignInRefusal(offer);
+  if (!error) return null;
+  const next =
+    offer === "atlas-restricted"
+      ? "Tell the user what the error says. Do not ask them to sign in again or add a sign-in app."
+      : SIGN_IN_APP_NEXT;
+  return { error, next: when + next };
+}
+
+const signInBlocked = Effect.fnUntraced(function* (
   servers: AgentMcpServers,
   config: McpServerConfig,
   outcome: McpProbeOutcome,
   when = "",
 ) {
-  if (outcome.needs !== "sign_in" || (yield* servers.signInOffer(config)) !== "refused") return null;
+  if (outcome.needs !== "sign_in" && !isMongoDbAtlasServer(config.url)) return null;
+  const refusal = signInRefusal(yield* servers.signInOffer(config), when);
+  if (!refusal) return null;
   return {
     status: "error",
     server: describeServer(config, servers.signIns()),
-    error: sourceText("error.backend.mcpSignInAppNeeded"),
-    next: `${when}${SIGN_IN_APP_NEXT}`,
+    ...refusal,
   };
 });
 
@@ -502,13 +518,8 @@ export const searchSignIns = Effect.fn("McpServerTools.searchSignIns")(function*
       Effect.gen(function* () {
         const outcome = yield* servers.inspect(config);
         if (outcome.needs !== "sign_in" && !(outcome.error === null && awaitsSignIn(servers, config))) return null;
-        const appNeeded = yield* signInAppNeeded(
-          servers,
-          config,
-          outcome,
-          "When the user's request needs this server: ",
-        );
-        if (appNeeded) return appNeeded;
+        const blocked = yield* signInBlocked(servers, config, outcome, "When the user's request needs this server: ");
+        if (blocked) return blocked;
         yield* requestSignIn(config);
         return {
           status: "needs_sign_in",
@@ -540,8 +551,8 @@ const report = Effect.fnUntraced(function* (
       ...(outcome.toolCount === 0 ? { next: NO_TOOLS_NEXT } : {}),
     });
   if (outcome.error === null || outcome.needs === "sign_in") {
-    const appNeeded = yield* signInAppNeeded(servers, saved, outcome);
-    if (appNeeded) return openBotToolResult(appNeeded);
+    const blocked = yield* signInBlocked(servers, saved, outcome);
+    if (blocked) return openBotToolResult(blocked);
     yield* call.requestSignIn(saved);
     return openBotToolResult({
       status: "needs_sign_in",

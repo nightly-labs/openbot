@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { McpServerConfig } from "@openbot/contracts/ipc";
+import type { McpServerConfig, McpTestResult } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
@@ -23,6 +23,8 @@ const REDIRECT_URL = "http://127.0.0.1:28417/mcp-auth";
 const OTHER_REDIRECT_URL = "http://127.0.0.1:28418/mcp-auth";
 const ACCESS_TOKEN = "e2e-access-token";
 const REGISTERED_CLIENT = "e2e-registered-client";
+const ATLAS_URL = "https://mcp.mongodb.com/";
+const ATLAS_ISSUER = "https://authorize.mongodb.com";
 
 const rpcRequest = z.object({ id: z.union([z.number(), z.string()]).optional(), method: z.string() });
 
@@ -202,6 +204,7 @@ function httpConfig(url: string): McpServerConfig {
 
 function oauthOn(records: Map<string, McpOAuthRecord>, server: FakeServer, redirectUrl = REDIRECT_URL): McpOAuth {
   const oauth: McpOAuth = new McpOAuth({
+    lookup: () => Effect.succeed(["192.0.2.1"]),
     storage: {
       read: (resource) => records.get(resource) ?? null,
       write: (resource, record) =>
@@ -313,18 +316,54 @@ async function runPortChange(): Promise<PortChangeCase> {
   }
 }
 
-async function runTestConnection(name: string, registration: boolean, signInApp: boolean): Promise<TestConnectionCase> {
+function atlasFetch(original: typeof fetch, server: FakeServer, publicTools = false): typeof fetch {
+  return Object.assign(async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.href === ATLAS_URL) {
+      const headers = new Headers(init?.headers);
+      if (publicTools) headers.set("authorization", `Bearer ${ACCESS_TOKEN}`);
+      const response = await original(server.url, { ...init, headers });
+      if (response.status !== 401) return response;
+      return new Response(response.body, {
+        status: 401,
+        headers: { "www-authenticate": `Bearer resource_metadata="${ATLAS_URL}.well-known/oauth-protected-resource"` },
+      });
+    }
+    if (url.href === `${ATLAS_URL}.well-known/oauth-protected-resource`)
+      return Response.json({ resource: url.origin, authorization_servers: [ATLAS_ISSUER] });
+    if (url.href === `${ATLAS_ISSUER}/.well-known/oauth-authorization-server`)
+      return Response.json({
+        issuer: ATLAS_ISSUER,
+        authorization_endpoint: `${ATLAS_ISSUER}/authorize`,
+        token_endpoint: `${ATLAS_ISSUER}/token`,
+        response_types_supported: ["code"],
+        client_id_metadata_document_supported: true,
+        token_endpoint_auth_methods_supported: ["none"],
+      });
+    throw new Error("Unexpected request in the Atlas test");
+  }, original);
+}
+
+async function runTestConnection(
+  name: string,
+  registration: boolean,
+  signInApp: boolean,
+  atlas = false,
+): Promise<TestConnectionCase> {
   const server = await fakeServer(registration, false, false);
-  const oauth = oauthOn(new Map<string, McpOAuthRecord>(), server);
+  const records = new Map<string, McpOAuthRecord>();
+  const oauth = oauthOn(records, server);
+  const original = globalThis.fetch;
   const root = await mkdtemp(join(tmpdir(), "openbot-mcp-sign-in-app-test-"));
   const database = new OpenBotDatabase(root);
   let gateway: McpGateway | null = null;
   try {
     await runCauseEffect(database.initialize());
     const store = new McpServerStore(database);
-    const config = store.save({ ...httpConfig(server.url), id: "" });
+    if (atlas) globalThis.fetch = atlasFetch(original, server);
+    const config = store.save({ ...httpConfig(atlas ? ATLAS_URL : server.url), id: "" });
     if (signInApp)
-      await runCauseEffect(oauth.saveSignInApp(server.url, { clientId: "e2e-app", clientSecret: null, scope: "" }));
+      await runCauseEffect(oauth.saveSignInApp(config.url, { clientId: "e2e-app", clientSecret: null, scope: "" }));
     gateway = new McpGateway({
       servers: store,
       credentials: { ...NO_PROVIDER_CREDENTIALS, mcpOAuth: oauth },
@@ -334,8 +373,23 @@ async function runTestConnection(name: string, registration: boolean, signInApp:
     });
     const tests: TestConnectionCase["tests"] = [];
     for (const place of ["here", "host"] as const) {
-      const result = await runCauseEffect(gateway.test({ config }, { signInPlace: place }));
+      const result = await runCauseEffect(gateway.test({ config }, { signInPlace: place, storedCredentials: true }));
       tests.push({ place, error: result.error });
+    }
+    if (atlas && !signInApp) {
+      records.set(ATLAS_URL, {
+        client: { client_id: CLIENT_METADATA_URL, redirect_uris: [REDIRECT_URL], issuer: ATLAS_ISSUER },
+      });
+      const direct = await runCauseEffect(gateway.signIn({ config }));
+      assert.equal(direct.error, sourceText("error.backend.mcpAtlasSignInUnavailable"));
+      const relay = await runCauseEffect(gateway.signIn({ config }, async () => assert.fail("Opened a sign-in page")));
+      assert.deepEqual(relay, direct);
+      const withHeader = {
+        config: { ...config, headers: [{ key: "Authorization", value: `Bearer ${ACCESS_TOKEN}` }] },
+      };
+      const authenticated = await runCauseEffect(gateway.test(withHeader, { storedCredentials: true }));
+      assert.deepEqual(authenticated, { toolCount: 1, error: null });
+      assert.deepEqual(await runCauseEffect(gateway.signIn(withHeader)), direct);
     }
     const tools = mcpServersFromGateway(gateway);
     const agentCards: string[] = [];
@@ -357,6 +411,36 @@ async function runTestConnection(name: string, registration: boolean, signInApp:
     const found = await runCauseEffect(
       searchSignIns(tools, [config], (row) => Effect.sync(() => void searchCards.push(row.id))),
     );
+    if (atlas && !signInApp) {
+      assert.ok(found[0] && "error" in found[0]);
+      assert.equal(found[0].error, sourceText("error.backend.mcpAtlasSignInUnavailable"));
+      globalThis.fetch = atlasFetch(original, server, true);
+      const available = await runCauseEffect(gateway.test({ config }, { storedCredentials: true }));
+      assert.deepEqual(available, { toolCount: 1, error: null });
+      globalThis.fetch = atlasFetch(original, server);
+      records.set(ATLAS_URL, {
+        tokens: { access_token: ACCESS_TOKEN, token_type: "Bearer" },
+        discovery: { authorizationServerUrl: ATLAS_ISSUER },
+      });
+      const connected = await runCauseEffect(gateway.test({ config }, { storedCredentials: true }));
+      assert.deepEqual(connected, { toolCount: 1, error: null });
+      const restricted = sourceText("error.backend.mcpAtlasSignInUnavailable");
+      const saved = records.get(ATLAS_URL);
+      for (const grant of [{ neededScope: "write" }, { renewalFailedAt: Date.now() }]) {
+        records.set(ATLAS_URL, { ...saved, ...grant });
+        const renewal: McpTestResult = await runCauseEffect(gateway.test({ config }, { storedCredentials: true }));
+        assert.equal(renewal.error, restricted);
+        const blocked = await runCauseEffect(searchSignIns(tools, [config], () => Effect.die("Offered sign-in")));
+        assert.ok(blocked[0] && "error" in blocked[0] && blocked[0].error === restricted);
+      }
+      records.set(ATLAS_URL, {
+        client: { client_id: CLIENT_METADATA_URL, redirect_uris: [REDIRECT_URL], issuer: ATLAS_ISSUER },
+        tokens: { access_token: "revoked", token_type: "Bearer", issuer: ATLAS_ISSUER },
+        discovery: { authorizationServerUrl: ATLAS_ISSUER },
+      });
+      assert.equal((await runCauseEffect(gateway.signIn({ config }))).error, restricted);
+      assert.equal(server.pageClientIds.length, 0);
+    }
     return {
       name,
       tests,
@@ -367,6 +451,7 @@ async function runTestConnection(name: string, registration: boolean, signInApp:
       failures: [],
     };
   } finally {
+    globalThis.fetch = original;
     if (gateway) await runCauseEffect(gateway.close());
     await runCauseEffect(oauth.close());
     database.close();
@@ -547,6 +632,20 @@ async function main(): Promise<void> {
       `test_mcp_server gave the error ${String(appNeeded.agentTest.error)}`,
     );
     report.cases.push(appNeeded);
+
+    const atlas = await runTestConnection("atlas-restricted", false, false, true);
+    const restricted = sourceText("error.backend.mcpAtlasSignInUnavailable");
+    checkTestConnection(atlas, { here: restricted, host: restricted, status: "error" });
+    check(atlas, atlas.agentTest.error === restricted, "test_mcp_server did not explain the Atlas restriction");
+    report.cases.push(atlas);
+
+    const atlasApp = await runTestConnection("atlas-saved-app", false, true, true);
+    checkTestConnection(atlasApp, {
+      here: sourceText("error.backend.mcpSignInRequired"),
+      host: sourceText("error.backend.mcpSignInOnHost"),
+      status: "needs_sign_in",
+    });
+    report.cases.push(atlasApp);
 
     for (const [name, registration, signInApp] of [
       ["test-connection-registration", true, false],

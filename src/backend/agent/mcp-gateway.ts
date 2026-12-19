@@ -26,11 +26,13 @@ import type { McpFormAnswer } from "../mcp-approval-relay";
 import type { McpOperationError } from "../mcp-effects";
 import { McpHandoffLog } from "../mcp-handoff-log";
 import {
+  isMongoDbAtlasServer,
   type McpOAuthAuthority,
   type McpSignInAddressOutcome,
   type McpSignInOffer,
   type McpSignInOpener,
   mcpOAuthAccountKey,
+  mcpSignInRefusal,
   normalizeResource,
 } from "../mcp-oauth-provider";
 import {
@@ -421,6 +423,10 @@ export class McpGateway {
           }
         : (stored ?? undefined);
     if (options.interactive) {
+      if (stored && config.transport === "http" && isMongoDbAtlasServer(config.url)) {
+        const offer = yield* stored.signInOffer(config.url);
+        if (offer === "atlas-restricted") return { toolCount: 0, error: mcpSignInRefusal(offer) };
+      }
       const outcome = yield* inspectMcpServer(
         config,
         undefined,
@@ -432,15 +438,16 @@ export class McpGateway {
     }
     const outcome = yield* this.#probeStoredSignIn(config, silent, options.signInPlace ?? null);
     yield* this.#refreshForTestedTools(config, outcome);
-    const refused =
-      (outcome.error === null || outcome.needs === "sign_in") && (yield* this.signInOffer(config)) === "refused";
-    const error = refused
-      ? sourceText("error.backend.mcpSignInAppNeeded")
-      : outcome.error === null && this.#awaitsSignIn(config)
+    const offer = outcome.error === null || outcome.needs === "sign_in" ? yield* this.signInOffer(config) : "none";
+    if (offer === "atlas-restricted" && outcome.error === null && outcome.toolCount > 0 && !this.#awaitsSignIn(config))
+      return { toolCount: outcome.toolCount, error: null };
+    const error =
+      mcpSignInRefusal(offer) ??
+      (outcome.error === null && this.#awaitsSignIn(config)
         ? sourceText(
             options.signInPlace === "host" ? "error.backend.mcpSignInOnHost" : "error.backend.mcpSignInRequired",
           )
-        : outcome.error;
+        : outcome.error);
     return { toolCount: outcome.toolCount, error };
   });
 
