@@ -37,7 +37,7 @@ import { useAgentTasks } from "../agent-tasks/agent-tasks-context";
 import { useAgentThreads } from "../agent-threads/agent-threads-context";
 import { conversationThreads } from "../agent-threads/conversation-threads";
 import { useAgentActions } from "../agents/agent-actions";
-import { attentionKey } from "../agents/agent-runtime-snapshot";
+import { attentionKey, otherPromptWaits } from "../agents/agent-runtime-snapshot";
 import { agentTakeoverTabIds, agentThreadAttention } from "../agents/agent-thread-attention";
 import { useAgents } from "../agents/agents-context";
 import { agentsPort } from "../agents/agents-port";
@@ -498,6 +498,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
   });
 
   const activePromptUiBlock = () => activePromptMessage()?.uiBlock;
+  const promptMoreWaiting = createMemo(() => otherPromptWaits(pendingPrompts(), pendingPromptEvent()));
   const usageLimitsShown = () => serverSupportsCapability(activeServer(), "agent-usage-limit-v1");
   const usageLimitAskFor = usageLimitAskFrom({
     available: (agentId) =>
@@ -629,6 +630,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
           !platform.landingPreview && !platform.chatWindow && activeServerSupportsCapability("remote-desktop")
         }
         prompt={activePrompt()}
+        promptMoreWaiting={promptMoreWaiting()}
         promptUiBlock={activePromptUiBlock()}
         approval={activeApproval()}
         usageLimitAsk={usageLimitAsk()}

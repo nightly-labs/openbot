@@ -18,6 +18,7 @@ export const messages = {
   "prompt.question.typeAnswer": "Digite sua resposta",
   "prompt.question.emptyTitle": "Não há perguntas esperando por resposta.",
   "prompt.question.emptyBody": "O agente continua quando precisar de outra decisão.",
+  "prompt.question.moreWaiting": "Há outra pergunta aguardando.",
   "prompt.approval.answerFailed": "Não foi possível responder a esta aprovação. Tente de novo.",
   "prompt.approval.grantFailed": "Não foi possível salvar a aprovação permanente. Tente de novo.",
   "prompt.approval.label": "Aprovação pedida pelo agente",

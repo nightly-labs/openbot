@@ -17,6 +17,7 @@ export const messages = defineMessages("prompt", {
   "prompt.question.typeAnswer": "Type your answer",
   "prompt.question.emptyTitle": "No questions are waiting.",
   "prompt.question.emptyBody": "The agent will continue when it needs another decision.",
+  "prompt.question.moreWaiting": "Another question is waiting.",
   "prompt.approval.answerFailed": "Could not answer this approval. Try again.",
   "prompt.approval.grantFailed": "Could not save the standing approval. Try again.",
   "prompt.approval.label": "Agent approval",

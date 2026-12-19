@@ -173,6 +173,10 @@ export const SecretAnswer: Story = {
   args: { questions: secretQuestion },
 };
 
+export const AnotherQuestionWaiting: Story = {
+  args: { moreWaiting: true },
+};
+
 export const Sending: Story = {
   args: { pending: true },
 };

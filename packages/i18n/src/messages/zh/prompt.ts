@@ -18,6 +18,7 @@ export const messages = {
   "prompt.question.typeAnswer": "输入你的回答",
   "prompt.question.emptyTitle": "没有等待回答的提问。",
   "prompt.question.emptyBody": "助手需要再做决定时会继续。",
+  "prompt.question.moreWaiting": "还有一个问题在等待。",
   "prompt.approval.answerFailed": "无法回复此审批。请重试。",
   "prompt.approval.grantFailed": "无法保存长期批准。请重试。",
   "prompt.approval.label": "助手审批",

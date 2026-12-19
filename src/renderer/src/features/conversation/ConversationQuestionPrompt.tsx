@@ -59,6 +59,7 @@ export function ConversationQuestionPrompt(props: {
               fallback={
                 <QuestionPromptBubble
                   questions={shownQuestions()}
+                  moreWaiting={view.promptMoreWaiting}
                   elementRef={(element) => props.elementRef?.(element)}
                   registerComposerAnswer={props.registerComposerAnswer}
                   drafts={typedPromptAnswersOfOpenPrompt()}

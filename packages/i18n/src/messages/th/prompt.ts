@@ -18,6 +18,7 @@ export const messages = {
   "prompt.question.typeAnswer": "พิมพ์คำตอบของคุณ",
   "prompt.question.emptyTitle": "ไม่มีคำถามที่รออยู่",
   "prompt.question.emptyBody": "เอเจนต์จะทำงานต่อเมื่อต้องการการตัดสินใจครั้งถัดไป",
+  "prompt.question.moreWaiting": "ยังมีคำถามอื่นรออยู่",
   "prompt.approval.answerFailed": "ตอบคำขออนุมัตินี้ไม่สำเร็จ ลองอีกครั้ง",
   "prompt.approval.grantFailed": "บันทึกการอนุมัติถาวรไม่สำเร็จ ลองอีกครั้ง",
   "prompt.approval.label": "การอนุมัติของเอเจนต์",

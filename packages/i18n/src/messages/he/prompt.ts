@@ -18,6 +18,7 @@ export const messages = {
   "prompt.question.typeAnswer": "הקלדת התשובה",
   "prompt.question.emptyTitle": "אין שאלות שממתינות.",
   "prompt.question.emptyBody": "הסוכן ימשיך כשיצטרך החלטה נוספת.",
+  "prompt.question.moreWaiting": "שאלה נוספת ממתינה.",
   "prompt.approval.answerFailed": "לא ניתן להשיב לאישור הזה. יש לנסות שוב.",
   "prompt.approval.grantFailed": "לא ניתן לשמור את האישור הקבוע. יש לנסות שוב.",
   "prompt.approval.label": "אישור הסוכן",

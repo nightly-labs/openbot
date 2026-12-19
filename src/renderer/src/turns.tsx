@@ -20,8 +20,10 @@ import { desktopAnalytics } from "./analytics";
 import { useAnsweredPrompts } from "./answered-prompts";
 import {
   attentionKey,
+  openPromptOf,
   type PendingAttentionPrompts,
   seededAttentionPrompts,
+  withNextPromptShown,
 } from "./features/agents/agent-runtime-snapshot";
 import { useAgents } from "./features/agents/agents-context";
 import { agentConversationKey, promptRequestKey } from "./features/conversation/conversation-keys";
@@ -80,11 +82,14 @@ const Turns = createSimpleContext({
       submittedPromptRequests,
       setSubmittedPromptRequests,
     } = useAnsweredPrompts().promptMarkersFor(scopeServerId);
-    const [pendingPrompts, setPendingPrompts] = createSignal<PendingAttentionPrompts>(
+    const [pendingPrompts, setShownPrompts] = createSignal<PendingAttentionPrompts>(
       untrack(() =>
         seededAttentionPrompts(seed?.pendingPrompts, presentedPromptResolutions(), submittedPromptRequests()),
       ),
     );
+    const setPendingPrompts = (update: (current: PendingAttentionPrompts) => PendingAttentionPrompts) => {
+      setShownPrompts((current) => withNextPromptShown(update(current)));
+    };
     const [approvals, setApprovals] = createSignal<AgentApproval[]>(
       Object.values(seed?.pendingApprovals ?? {}).filter((approval) => approval !== undefined),
     );
@@ -277,8 +282,8 @@ const Turns = createSimpleContext({
       requestId: string | number,
       answers: Record<string, string[]>,
     ): Promise<boolean> {
-      const prompt = pendingPrompts()[attentionKey(agentId, threadId)];
-      if (prompt?.type !== "prompt" || String(prompt.requestId) !== String(requestId)) return false;
+      const prompt = openPromptOf(pendingPrompts(), agentId, threadId, requestId);
+      if (!prompt) return false;
       const own = agentList().some((agent) => agent.id === agentId && agent.threadId === threadId);
       return submitPromptAnswers(agentId, own ? agentId : attentionKey(agentId, threadId), prompt, answers);
     }

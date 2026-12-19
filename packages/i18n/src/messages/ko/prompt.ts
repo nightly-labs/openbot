@@ -18,6 +18,7 @@ export const messages = {
   "prompt.question.typeAnswer": "답변을 입력하세요",
   "prompt.question.emptyTitle": "대기 중인 질문이 없어요.",
   "prompt.question.emptyBody": "에이전트가 다른 결정이 필요하면 이어서 진행해요.",
+  "prompt.question.moreWaiting": "다른 질문이 기다리고 있어요.",
   "prompt.approval.answerFailed": "이 승인에 응답할 수 없어요. 다시 시도해 주세요.",
   "prompt.approval.grantFailed": "상시 승인을 저장할 수 없어요. 다시 시도해 주세요.",
   "prompt.approval.label": "에이전트 승인",
