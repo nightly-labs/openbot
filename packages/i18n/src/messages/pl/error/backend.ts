@@ -566,8 +566,8 @@ export const messages = {
   "error.backend.mcpServerHttpUrl":
     "Serwer odpowiedział {status}. Sprawdź URL. Link może być błędny, wygasły lub usunięty.",
   "error.backend.mcpServerTemporaryFailure": "{host} ma teraz problem. Spróbuj ponownie za kilka minut.",
-  "error.backend.mcpServerBlocksNetwork":
-    "{host} blokuje połączenia z sieci komputera, na którym działa OpenBot. Ponowne logowanie nie pomoże. Spróbuj ponownie później lub użyj innej sieci.",
+  "error.backend.mcpServerSecurityCheck": "{host} wymaga kontroli bezpieczeństwa, której OpenBot nie może ukończyć.",
+  "error.backend.mcpServerRequestRefused": "Serwer {host} odrzucił to żądanie.",
   "error.backend.mcpServerBearerKey":
     "Ten serwer używa klucza API, a nie logowania. W Nagłówkach ustaw klucz na Authorization, a wartość na Bearer, spację i swój klucz API.",
   "error.backend.mcpSignInAppUrl": "Aplikacja logowania wymaga prawidłowego adresu URL serwera.",

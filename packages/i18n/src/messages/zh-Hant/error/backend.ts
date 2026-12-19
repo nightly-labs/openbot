@@ -496,8 +496,8 @@ export const messages = {
   "error.backend.mcpServerHttpCredentials": "該伺服器返回了 {status}。請檢查 API 金鑰或其他憑據。",
   "error.backend.mcpServerHttpUrl": "該伺服器返回了 {status}。請檢查 URL。連結可能有誤、已過期或已被刪除。",
   "error.backend.mcpServerTemporaryFailure": "{host} 目前出現問題。請幾分鐘後再試。",
-  "error.backend.mcpServerBlocksNetwork":
-    "{host} 阻止了來自執行 OpenBot 的電腦所在網路的連線。重新登入沒有用。請稍後再試，或換用其他網路。",
+  "error.backend.mcpServerSecurityCheck": "{host} 要求進行安全驗證，但 OpenBot 無法完成驗證。",
+  "error.backend.mcpServerRequestRefused": "{host} 拒絕了此請求。",
   "error.backend.mcpServerBearerKey":
     "此伺服器使用 API 金鑰，而不是登入。在「請求標頭」中，將鍵設為 Authorization，將值設為 Bearer、一個空格和你的 API 金鑰。",
   "error.backend.mcpSignInAppUrl": "登入應用需要有效的伺服器 URL。",

@@ -621,15 +621,17 @@ function botProtectionRefusingFetch(fetchFn: FetchLike): FetchLike {
 }
 
 async function refuseBotProtection(response: Response, input: string | URL): Promise<Response> {
-  if (!isBotProtectionReply(response)) return response;
+  const protection = botProtectionReply(response);
+  if (!protection) return response;
   await response.body?.cancel();
-  throw new McpBotProtection(new URL(response.url || String(input)).hostname);
+  throw new McpBotProtection(new URL(response.url || String(input)).hostname, protection);
 }
 
-function isBotProtectionReply(response: Response): boolean {
-  if (response.status !== 403 && response.status !== 429) return false;
+function botProtectionReply(response: Response): "challenge" | "deny" | null {
+  if (response.status !== 403 && response.status !== 429) return null;
   const vercel = mitigation(response, "x-vercel-mitigated");
-  return vercel === "challenge" || vercel === "deny" || mitigation(response, "cf-mitigated") === "challenge";
+  if (vercel === "challenge" || vercel === "deny") return vercel;
+  return mitigation(response, "cf-mitigated") === "challenge" ? "challenge" : null;
 }
 
 function mitigation(response: Response, header: string): string | undefined {
@@ -637,7 +639,10 @@ function mitigation(response: Response, header: string): string | undefined {
 }
 
 class McpBotProtection extends Error {
-  constructor(readonly host: string) {
+  constructor(
+    readonly host: string,
+    readonly kind: "challenge" | "deny",
+  ) {
     super("The bot protection of the server refused the request.");
   }
 }
@@ -772,7 +777,9 @@ function describeMcpErrorText(error: unknown, config: McpServerConfig, host: str
     return sourceText("error.backend.mcpServerNoAnswer", { seconds: Math.round(error.timeoutMs / 1000) });
   if (error instanceof UnauthorizedError) return sourceText("error.backend.mcpSignInNotAccepted");
   if (error instanceof McpBotProtection)
-    return sourceText("error.backend.mcpServerBlocksNetwork", { host: error.host });
+    return error.kind === "challenge"
+      ? sourceText("error.backend.mcpServerSecurityCheck", { host: error.host })
+      : sourceText("error.backend.mcpServerRequestRefused", { host: error.host });
   if (error instanceof McpServerExit && isPackageDownloadFailure(error.output))
     return sourceText("error.backend.mcpServerDownloadFailed");
   if (error instanceof McpServerExit)

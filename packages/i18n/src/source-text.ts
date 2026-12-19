@@ -11,16 +11,24 @@ export { type SourceMessages, sourceText } from "./source-english";
 
 const localizer = createSourceLocalizer({ source: en, translation: sourceTranslation });
 
+const LEGACY_MCP_NETWORK_ERROR =
+  /^(\S+) blocks connections from the network of the computer that runs OpenBot\. Signing in again does not help\. Try again later, or use a different network\.$/u;
+
+function currentSourceText(text: string): string {
+  const host = LEGACY_MCP_NETWORK_ERROR.exec(text)?.[1];
+  return host ? sourceText("error.backend.mcpServerRequestRefused", { host }) : text;
+}
+
 export function localizeSourceText(text: string, locale: TranslatedLocale): string {
-  return localizer.localize(text, locale);
+  return localizer.localize(currentSourceText(text), locale);
 }
 
 export function sourceTextValues(text: string, key: keyof SourceMessages): Readonly<Record<string, string>> | null {
-  return localizer.values(text, key);
+  return localizer.values(currentSourceText(text), key);
 }
 
 export function matchingSourceKeys(text: string): readonly string[] {
-  return localizer.matchingKeys(text);
+  return localizer.matchingKeys(currentSourceText(text));
 }
 
 const templates: Readonly<Record<string, string | Readonly<Record<string, string>>>> = en;
