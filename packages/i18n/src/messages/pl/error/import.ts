@@ -95,6 +95,14 @@ export const messages = {
   "error.import.transferSkillLimit":
     "{name}: plik zawiera tylko początkowe umiejętności tego agenta ({limit} z {total}), ponieważ agent może mieć maksymalnie {limit} umiejętności.",
   "error.import.transferFilesGone": "Liczba plików usuniętych podczas eksportu: {number}. Nie ma ich w pliku.",
+  "error.import.transferFileBusy":
+    "Inny program używa „{item}”, więc eksport nie może tego odczytać. Zamknij ten program i spróbuj ponownie.",
+  "error.import.transferFileNoAccess":
+    "OpenBot nie ma uprawnień do odczytu „{item}”. Zmień uprawnienia i spróbuj ponownie.",
+  "error.import.transferFilePathLong":
+    "Ścieżka do „{item}” jest za długa, więc eksport nie może tego odczytać. Przenieś to lub zmień nazwę, aby skrócić ścieżkę, i spróbuj ponownie.",
+  "error.import.transferFileUnreadable":
+    "Eksport nie może odczytać „{item}”. Zamknij programy, które tego używają, albo przenieś to poza ten folder i spróbuj ponownie.",
   "error.import.transferProviderKey": "{name}: wpisz ponownie klucz API w Ustawieniach.",
   "error.import.transferAgentEnv": "{name}: wpisz ponownie wartości {names} w Ustawieniach.",
   "error.import.transferMcpValues":

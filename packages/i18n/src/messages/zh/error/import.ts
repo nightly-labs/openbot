@@ -89,6 +89,11 @@ export const messages = {
   "error.import.transferSkillLimit":
     "{name}：文件中只包含它 {total} 项技能中的前 {limit} 项，因为一个助手最多可以有 {limit} 项技能。",
   "error.import.transferFilesGone": "导出期间有 {number} 个文件被删除，因此它们不在文件中。",
+  "error.import.transferFileBusy": "另一个程序正在使用“{item}”，因此导出无法读取它。关闭该程序，然后重试。",
+  "error.import.transferFileNoAccess": "OpenBot 没有读取“{item}”的权限。更改权限，然后重试。",
+  "error.import.transferFilePathLong":
+    "“{item}”的路径过长，因此导出无法读取它。移动它或为它重命名以缩短路径，然后重试。",
+  "error.import.transferFileUnreadable": "导出无法读取“{item}”。关闭正在使用它的程序，或将它移出该文件夹，然后重试。",
   "error.import.transferProviderKey": "{name}：请在“设置”中重新输入它的 API 密钥。",
   "error.import.transferAgentEnv": "{name}：请在“设置”中重新输入 {names} 的值。",
   "error.import.transferMcpValues":

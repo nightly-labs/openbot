@@ -159,7 +159,12 @@ import { parseHostIdentity } from "./ipc/server-inputs";
 import { OWNERSHIP_MARKER } from "./managed-skill-service";
 import { readPackFolders } from "./skill-marketplace-service";
 import { isUnsafeArchivePath, normalizedFiles } from "./skill-package";
-import { type TransferZipEntry, TransferZipWriter } from "./transfer-zip-writer";
+import {
+  type TransferZipEntry,
+  TransferZipWriter,
+  transferFileLabel,
+  unreadableTransferFile,
+} from "./transfer-zip-writer";
 
 const ARCHIVE: ArchiveLimits = {
   files: INSTANCE_TRANSFER_LIMITS.files,
@@ -315,6 +320,7 @@ export interface InstanceTransferOptions extends TransferStorage {
 
 interface FileEntry {
   name: string;
+  describe: (path: string) => string;
   path: string;
   size: number;
   executable: boolean;
@@ -361,8 +367,8 @@ export class InstanceTransferService {
   ): Effect.fn.Return<InstanceTransferSummary, ArchiveOperationError> {
     const agents: InstanceTransferAgent[] = [];
     for (const agent of withoutWorkflowBuilder(this.options.agents.listAgents())) {
-      const files = yield* workspaceFiles(agent.workspacePath).pipe(Effect.orElseSucceed(() => []));
-      const skills = yield* skillFolders(agent.workspacePath).pipe(Effect.orElseSucceed(() => []));
+      const files = yield* workspaceFiles(agent.workspacePath, agent.name).pipe(Effect.orElseSucceed(() => []));
+      const skills = yield* skillFolders(agent.workspacePath, agent.name).pipe(Effect.orElseSucceed(() => []));
       agents.push({
         id: agent.id,
         name: agent.name,
@@ -424,7 +430,7 @@ export class InstanceTransferService {
       }
 
       const skills: string[] = [];
-      const folders = yield* skillFolders(agent.workspacePath);
+      const folders = yield* skillFolders(agent.workspacePath, agent.name);
       if (folders.length > INPUT_LIMITS.agentSkills)
         warnings.push(
           sourceText("error.import.transferSkillLimit", {
@@ -438,19 +444,20 @@ export class InstanceTransferService {
         skills.push(folder);
         for (const file of skill.files) {
           bytes += file.size;
-          entries.push({ name: `${folder}/${file.name}`, path: file.path });
+          entries.push({ name: `${folder}/${file.name}`, describe: file.describe, path: file.path });
         }
       }
 
       let files: string | null = null;
       if (input.includeFiles) {
-        const workspace = yield* workspaceFiles(agent.workspacePath);
+        const workspace = yield* workspaceFiles(agent.workspacePath, agent.name);
         if (workspace.length > 0) {
           files = `${prefix}workspace`;
           for (const file of workspace) {
             bytes += file.size;
             entries.push({
               name: `${files}/${file.name}`,
+              describe: file.describe,
               path: file.path,
               executable: file.executable,
             });
@@ -483,7 +490,7 @@ export class InstanceTransferService {
       const webhookRoutines = yield* this.#readWebhookRoutines({ kind: "agent", id: agent.id });
       let history: string | null = null;
       if (input.includeHistory) {
-        const exported = yield* exportHistory(this.options.agents, agent.id, prefix, keys, entries);
+        const exported = yield* exportHistory(this.options.agents, agent.id, agent.name, prefix, keys, entries);
         history = exported.index;
         bytes += exported.bytes;
       }
@@ -527,9 +534,10 @@ export class InstanceTransferService {
     const channelMessages = Effect.fn("InstanceTransfer.channelMessages")(function* (
       port: TransferChannelHistory,
       channelId: string,
+      owner: string,
       prefix: string,
     ) {
-      const exported = yield* exportChannelMessages(port, resolveFile, channelId, prefix, keys, entries);
+      const exported = yield* exportChannelMessages(port, resolveFile, channelId, owner, prefix, keys, entries);
       bytes += exported.bytes;
       return {
         ...(exported.parts.length > 0 ? { messages: exported.parts } : {}),
@@ -589,19 +597,21 @@ export class InstanceTransferService {
           Effect.map((webhookRoutines) => (webhookRoutines.length > 0 ? { webhookRoutines } : {})),
         )),
         ...((input.includeChannelMessages ?? input.includeHistory)
-          ? yield* channelMessages(channelPort, channel.id, channelPrefix(key))
+          ? yield* channelMessages(channelPort, channel.id, channel.name, channelPrefix(key))
           : {}),
       });
     }
 
     let shared: typeof SHARED_FOLDER | null = null;
     if (input.includeFiles) {
-      const sharedFiles = yield* walk(this.options.sharedRoot, isSharedData);
+      const sharedRoot = this.options.sharedRoot;
+      const sharedFiles = yield* walk(sharedRoot, fileLabel(basename(sharedRoot), sharedRoot), isSharedData);
       if (sharedFiles.length > 0) shared = SHARED_FOLDER;
       for (const file of sharedFiles) {
         bytes += file.size;
         entries.push({
           name: `${SHARED_FOLDER}/${file.name}`,
+          describe: file.describe,
           path: file.path,
           executable: file.executable,
         });
@@ -1932,9 +1942,18 @@ export class InstanceTransferService {
 
 const workspaceFiles = Effect.fn("InstanceTransfer.workspaceFiles")(function* (
   root: string,
+  owner: string,
 ): Effect.fn.Return<FileEntry[], ArchiveOperationError> {
-  return yield* walk(root, isWorkspaceSkipped);
+  return yield* walk(root, fileLabel(owner, root), isWorkspaceSkipped);
 });
+
+function fileLabel(owner: string, base: string): (path: string) => string {
+  return (path) => transferFileLabel(owner, relative(base, path).split(sep).join("/"));
+}
+
+function unreadablePath(label: (path: string) => string, path: string, cause: unknown): ArchiveOperationError {
+  return archiveFailure(unreadableTransferFile(label(path), cause));
+}
 
 function isWorkspaceSkipped(name: string): boolean {
   const lower = name.toLowerCase();
@@ -1943,6 +1962,7 @@ function isWorkspaceSkipped(name: string): boolean {
 
 const walk = Effect.fn("InstanceTransfer.walk")(function* (
   root: string,
+  label: (path: string) => string,
   skip: (name: string) => boolean = () => false,
 ): Effect.fn.Return<FileEntry[], ArchiveOperationError> {
   const files: FileEntry[] = [];
@@ -1952,7 +1972,7 @@ const walk = Effect.fn("InstanceTransfer.walk")(function* (
     const listed = yield* Effect.result(archiveCall(() => readdir(directory, { withFileTypes: true })));
     if (Result.isFailure(listed)) {
       if (isMissingFileError(listed.failure.cause)) continue;
-      return yield* listed.failure;
+      return yield* unreadablePath(label, directory, listed.failure.cause);
     }
     for (const entry of listed.success) {
       const path = join(directory, entry.name);
@@ -1962,8 +1982,14 @@ const walk = Effect.fn("InstanceTransfer.walk")(function* (
       else if (entry.isFile()) {
         const info = yield* Effect.result(archiveCall(() => lstat(path)));
         if (Result.isSuccess(info))
-          files.push({ name, path, size: info.success.size, executable: (info.success.mode & 0o111) !== 0 });
-        else if (!isMissingFileError(info.failure.cause)) return yield* info.failure;
+          files.push({
+            name,
+            describe: label,
+            path,
+            size: info.success.size,
+            executable: (info.success.mode & 0o111) !== 0,
+          });
+        else if (!isMissingFileError(info.failure.cause)) return yield* unreadablePath(label, path, info.failure.cause);
       }
     }
   }
@@ -1972,22 +1998,25 @@ const walk = Effect.fn("InstanceTransfer.walk")(function* (
 
 const skillFolders = Effect.fn("InstanceTransfer.skillFolders")(function* (
   workspace: string,
+  owner: string,
 ): Effect.fn.Return<Array<{ slug: string; files: FileEntry[] }>, ArchiveOperationError> {
+  const label = fileLabel(owner, workspace);
   const skills = new Map<string, FileEntry[]>();
   for (const folder of MANAGED_SKILL_FOLDERS) {
     const root = join(workspace, ...folder.split("/"));
     const listed = yield* Effect.result(archiveCall(() => readdir(root)));
     if (Result.isFailure(listed)) {
       if (isMissingFileError(listed.failure.cause)) continue;
-      return yield* listed.failure;
+      return yield* unreadablePath(label, root, listed.failure.cause);
     }
     for (const slug of listed.success) {
       if (skills.has(slug) || isUnsafeArchivePath(slug)) continue;
       const directory = join(root, slug);
       const info = yield* Effect.result(archiveCall(() => stat(directory)));
-      if (Result.isFailure(info) && !isMissingFileError(info.failure.cause)) return yield* info.failure;
+      if (Result.isFailure(info) && !isMissingFileError(info.failure.cause))
+        return yield* unreadablePath(label, directory, info.failure.cause);
       if (Result.isFailure(info) || !info.success.isDirectory()) continue;
-      const files = yield* walk(directory);
+      const files = yield* walk(directory, label);
       if (files.some((file) => file.name === OWNERSHIP_MARKER) || !files.some((file) => file.name === "SKILL.md"))
         continue;
       skills.set(slug, files);

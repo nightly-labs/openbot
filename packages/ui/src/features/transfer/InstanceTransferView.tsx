@@ -851,7 +851,9 @@ export function TransferAlert(props: { title: string; description: string }) {
       <TriangleAlert class="storage-message-icon" aria-hidden="true" />
       <div>
         <p class="storage-message-title">{props.title}</p>
-        <p class="storage-message-description">{props.description}</p>
+        <Show when={props.description !== props.title}>
+          <p class="storage-message-description">{props.description}</p>
+        </Show>
       </div>
     </div>
   );

@@ -95,6 +95,14 @@ export const messages = {
     "{name}: só as primeiras {limit} de suas {total} habilidades estão no arquivo, porque um agente pode ter {limit} habilidades.",
   "error.import.transferFilesGone":
     "{number} arquivos foram excluídos durante a exportação, então não estão no arquivo.",
+  "error.import.transferFileBusy":
+    "Outro programa está usando “{item}”, então a exportação não consegue lê-lo. Feche esse programa e tente de novo.",
+  "error.import.transferFileNoAccess":
+    "O OpenBot não tem permissão para ler “{item}”. Altere as permissões e tente de novo.",
+  "error.import.transferFilePathLong":
+    "O caminho de “{item}” é longo demais, então a exportação não consegue lê-lo. Mova-o ou renomeie-o para encurtar o caminho e tente de novo.",
+  "error.import.transferFileUnreadable":
+    "A exportação não consegue ler “{item}”. Feche os programas que o usam ou mova-o para fora desta pasta e tente de novo.",
   "error.import.transferProviderKey": "{name}: digite a chave de API de novo em Configurações.",
   "error.import.transferAgentEnv": "{name}: digite os valores de {names} de novo em Configurações.",
   "error.import.transferMcpValues":

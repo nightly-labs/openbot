@@ -1,9 +1,10 @@
 import { type FileHandle, open } from "node:fs/promises";
 import { crc32 } from "node:zlib";
 import { sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger } from "@openbot/logging";
 import { isMissingFileError } from "../backend/file-errors";
 
-export type TransferZipEntry = { name: string; executable?: boolean } & (
+export type TransferZipEntry = { name: string; describe?: (path: string) => string; executable?: boolean } & (
   | { read: () => Promise<Uint8Array> }
   | { path: string }
 );
@@ -28,6 +29,8 @@ const UNIX = 3;
 const READ_BYTES = 1024 * 1024;
 const WHOLE_FILE_BYTES = 1024 * 1024;
 const DIRECTORY_FLUSH_BYTES = 1024 * 1024;
+const LABEL_CHARACTERS = 160;
+const logger = createOpenBotLogger("instance-transfer");
 
 interface WrittenEntry {
   name: Uint8Array;
@@ -57,7 +60,10 @@ export class TransferZipWriter {
 
   async add(entry: TransferZipEntry): Promise<boolean> {
     const mode = entry.executable === undefined ? null : entry.executable ? 0o100755 : 0o100644;
-    if ("path" in entry) return this.#addFile(entry.name, entry.path, mode);
+    if ("path" in entry) {
+      const { name, path, describe } = entry;
+      return this.#addFile(name, () => describe?.(path) ?? name, path, mode);
+    }
     let data: Uint8Array;
     try {
       data = await entry.read();
@@ -127,25 +133,31 @@ export class TransferZipWriter {
     this.#entries.push({ name: encoded, crc, size: data.length, offset, mode });
   }
 
-  async #addFile(name: string, path: string, mode: number | null): Promise<boolean> {
+  async #addFile(name: string, label: () => string, path: string, mode: number | null): Promise<boolean> {
     let file: FileHandle;
     try {
       file = await open(path, "r");
     } catch (cause) {
       if (isMissingFileError(cause)) return false;
-      throw cause;
+      throw unreadableTransferFile(label(), cause);
     }
     try {
-      const { size: expected } = await file.stat();
-      if (expected <= WHOLE_FILE_BYTES) await this.#addBytes(name, await file.readFile(), mode);
-      else await this.#addStream(name, file, expected, mode);
+      const { size: expected } = await readFrom(label, () => file.stat());
+      if (expected <= WHOLE_FILE_BYTES) await this.#addBytes(name, await readFrom(label, () => file.readFile()), mode);
+      else await this.#addStream(name, label, file, expected, mode);
       return true;
     } finally {
       await file.close();
     }
   }
 
-  async #addStream(name: string, file: FileHandle, expected: number, mode: number | null): Promise<void> {
+  async #addStream(
+    name: string,
+    label: () => string,
+    file: FileHandle,
+    expected: number,
+    mode: number | null,
+  ): Promise<void> {
     const encoded = new TextEncoder().encode(name);
     const offset = this.#position;
     this.#reserve(LOCAL_BYTES + encoded.length + 20 + expected);
@@ -154,7 +166,7 @@ export class TransferZipWriter {
     let crc = 0;
     let size = 0;
     for (;;) {
-      const { bytesRead } = await file.read(buffer, 0, READ_BYTES, null);
+      const { bytesRead } = await readFrom(label, () => file.read(buffer, 0, READ_BYTES, null));
       if (bytesRead === 0) break;
       const chunk = buffer.subarray(0, bytesRead);
       crc = crc32(chunk, crc);
@@ -180,6 +192,50 @@ export class TransferZipWriter {
     this.#reserve(bytes.length);
     await writeAt(this.#handle, bytes, this.#position);
     this.#position += bytes.length;
+  }
+}
+
+export function transferFileLabel(owner: string, relativeName: string): string {
+  const names = relativeName.split("/").filter((part) => part.length > 0);
+  const full = [owner, ...names].join(" / ");
+  if ([...full].length <= LABEL_CHARACTERS) return full;
+  const kept = [...names];
+  while (kept.length > 1 && [...shortenedLabel(owner, kept)].length > LABEL_CHARACTERS) kept.shift();
+  const characters = [...(kept.length > 0 ? shortenedLabel(owner, kept) : owner)];
+  return characters.length <= LABEL_CHARACTERS
+    ? characters.join("")
+    : `…${characters.slice(1 - LABEL_CHARACTERS).join("")}`;
+}
+
+function shortenedLabel(owner: string, names: readonly string[]): string {
+  return `${owner} / … / ${names.join(" / ")}`;
+}
+
+export function unreadableTransferFile(label: string, cause: unknown): Error {
+  const code = cause instanceof Error && "code" in cause && typeof cause.code === "string" ? cause.code : undefined;
+  logger.warn("A transfer file could not be read.", { code: code ?? "unknown" });
+  return new Error(sourceText(unreadableText(code), { item: label }));
+}
+
+function unreadableText(code: string | undefined) {
+  switch (code) {
+    case "EBUSY":
+      return "error.import.transferFileBusy";
+    case "EACCES":
+    case "EPERM":
+      return "error.import.transferFileNoAccess";
+    case "ENAMETOOLONG":
+      return "error.import.transferFilePathLong";
+    default:
+      return "error.import.transferFileUnreadable";
+  }
+}
+
+async function readFrom<A>(label: () => string, read: () => Promise<A>): Promise<A> {
+  try {
+    return await read();
+  } catch (cause) {
+    throw unreadableTransferFile(label(), cause);
   }
 }
 

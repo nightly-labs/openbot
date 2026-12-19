@@ -99,6 +99,14 @@ export const messages = defineMessages("error.import", {
   "error.import.transferSkillLimit":
     "{name}: only the first {limit} of its {total} skills are in the file, because an agent can have {limit} skills.",
   "error.import.transferFilesGone": "{number} files were deleted while the export ran, so they are not in the file.",
+  "error.import.transferFileBusy":
+    "Another program uses “{item}”, so the export cannot read it. Close that program, then try again.",
+  "error.import.transferFileNoAccess":
+    "OpenBot does not have permission to read “{item}”. Change the permissions, then try again.",
+  "error.import.transferFilePathLong":
+    "The path of “{item}” is too long, so the export cannot read it. Move or rename it to make the path shorter, then try again.",
+  "error.import.transferFileUnreadable":
+    "The export cannot read “{item}”. Close the programs that use it, or move it out of this folder, then try again.",
   "error.import.transferProviderKey": "{name}: enter its API key again in Settings.",
   "error.import.transferAgentEnv": "{name}: enter the values of {names} again in Settings.",
   "error.import.transferMcpValues":
