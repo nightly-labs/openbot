@@ -159,6 +159,7 @@ export const messages = {
   "composer.voice.prepareFailed": "Il modello vocale non è stato preparato. Riprova.",
   "composer.voice.noSpeechRecorded": "Nessuna voce registrata.",
   "composer.voice.noSpeechDetected": "Nessuna voce rilevata.",
+  "composer.voice.transcriptTooShort": "È stata trascritta solo una piccola parte di questa registrazione.",
   "composer.voice.silentMicrophone": "Il microfono «{microphone}» non ha inviato alcun suono.",
   "composer.voice.silentMicrophoneUnnamed": "Il microfono non ha inviato alcun suono.",
   "composer.voice.silentMicrophoneHelp.mac":

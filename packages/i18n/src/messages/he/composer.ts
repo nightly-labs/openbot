@@ -151,6 +151,7 @@ export const messages = {
   "composer.voice.prepareFailed": "לא ניתן להכין את מודל הקול. יש לנסות שוב.",
   "composer.voice.noSpeechRecorded": "לא הוקלט דיבור.",
   "composer.voice.noSpeechDetected": "לא זוהה דיבור.",
+  "composer.voice.transcriptTooShort": "רק חלק קטן מההקלטה הזו תומלל.",
   "composer.voice.silentMicrophone": "המיקרופון „{microphone}” לא שלח קול.",
   "composer.voice.silentMicrophoneUnnamed": "המיקרופון לא שלח קול.",
   "composer.voice.silentMicrophoneHelp.mac":

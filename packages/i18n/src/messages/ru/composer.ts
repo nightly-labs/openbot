@@ -158,6 +158,7 @@ export const messages = {
   "composer.voice.prepareFailed": "Не удалось подготовить голосовую модель. Повторите попытку.",
   "composer.voice.noSpeechRecorded": "Ничего не записано.",
   "composer.voice.noSpeechDetected": "Речи не слышно.",
+  "composer.voice.transcriptTooShort": "Расшифрована только небольшая часть этой записи.",
   "composer.voice.silentMicrophone": "Микрофон «{microphone}» не передал звук.",
   "composer.voice.silentMicrophoneUnnamed": "Микрофон не передал звук.",
   "composer.voice.silentMicrophoneHelp.mac":

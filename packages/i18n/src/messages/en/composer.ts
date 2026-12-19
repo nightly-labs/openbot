@@ -151,6 +151,7 @@ export const messages = defineMessages("composer", {
   "composer.voice.prepareFailed": "Could not prepare the voice model. Try again.",
   "composer.voice.noSpeechRecorded": "No speech was recorded.",
   "composer.voice.noSpeechDetected": "No speech was detected.",
+  "composer.voice.transcriptTooShort": "Only a small part of this recording was transcribed.",
   "composer.voice.silentMicrophone": "The microphone “{microphone}” sent no sound.",
   "composer.voice.silentMicrophoneUnnamed": "The microphone sent no sound.",
   "composer.voice.silentMicrophoneHelp.mac":

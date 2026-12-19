@@ -148,6 +148,7 @@ export const messages = {
   "composer.voice.prepareFailed": "음성 모델을 준비할 수 없었어요. 다시 시도해 주세요.",
   "composer.voice.noSpeechRecorded": "녹음된 음성이 없어요.",
   "composer.voice.noSpeechDetected": "감지된 음성이 없어요.",
+  "composer.voice.transcriptTooShort": "이 녹음의 일부만 받아썼어요.",
   "composer.voice.silentMicrophone": "마이크 “{microphone}”에서 소리가 들어오지 않았어요.",
   "composer.voice.silentMicrophoneUnnamed": "마이크에서 소리가 들어오지 않았어요.",
   "composer.voice.silentMicrophoneHelp.mac":
