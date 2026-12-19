@@ -1423,6 +1423,7 @@ export class BrowserCdpEngine {
                 returnByValue: true,
               });
               const value = recordValue(result.result)?.value;
+              if (!result.exceptionDetails && value === false) return yield* fillFieldsFailure("invalid_target");
               if (result.exceptionDetails || !isString(value)) return yield* fillFieldsFailure("target_changed");
               return value;
             });
