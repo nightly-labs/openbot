@@ -549,6 +549,10 @@ export const messages = {
     "คอมพิวเตอร์เครื่องนี้ไม่มีที่เก็บข้อมูลที่ปลอดภัย จึงบันทึกค่าตัวแปรสภาพแวดล้อมไม่ได้ นำค่าออกแล้วลองอีกครั้ง",
   "error.provider.customAgentNotSaved": "ยังไม่ได้บันทึกเอเจนต์แบบกำหนดเองนี้ รีเฟรชรายการแล้วลองอีกครั้ง",
   "error.provider.customAgentWorkspaceOnly": "{reason} โหมด “เฉพาะเวิร์กสเปซ” บล็อกสิ่งนี้ ลองใช้ “เข้าถึงเต็มรูปแบบ”",
+  "error.provider.qoderSessionFolder":
+    "โหมดเฉพาะเวิร์กสเปซทำให้ Qoder บันทึกแชทนี้ไม่ได้ ในการตั้งค่าเอเจนต์ > โฟลเดอร์ > เพิ่มโฟลเดอร์… ให้เลือกเฉพาะ “{folder}” ใน {home} > projects ใช้สิทธิ์เข้าถึงเต็มรูปแบบเมื่อคุณเชื่อถือ Qoder เท่านั้น",
+  "error.provider.qoderSessionBlocked":
+    "โหมดเฉพาะเวิร์กสเปซทำให้ Qoder บันทึกแชทนี้ไม่ได้ ในการตั้งค่าเอเจนต์ > โฟลเดอร์ > เพิ่มโฟลเดอร์… ให้เลือกเฉพาะโฟลเดอร์เซสชัน Qoder ของโปรเจกต์นี้ ใช้สิทธิ์เข้าถึงเต็มรูปแบบเมื่อคุณเชื่อถือ Qoder เท่านั้น",
   "error.provider.customAgentModelsNotListed": "{agent} ไม่ได้แสดงรายการโมเดล {reason}",
   "error.provider.customAgentTooMany": "คุณบันทึกเอเจนต์แบบกำหนดเองได้สูงสุด {count} รายการ",
   "error.provider.customAgentEnvValueMissing": "ป้อนค่าสำหรับ {name}",

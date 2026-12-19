@@ -540,6 +540,10 @@ export const messages = {
   "error.provider.customAgentNoSecureStorage": "这台电脑没有安全存储，因此无法保存环境变量的值。请移除它们后重试。",
   "error.provider.customAgentNotSaved": "该自定义助手尚未保存。请刷新列表后重试。",
   "error.provider.customAgentWorkspaceOnly": "{reason}。“仅工作区”阻止了此操作。请尝试“完全访问”。",
+  "error.provider.qoderSessionFolder":
+    "“仅限工作区”阻止了 Qoder 保存此聊天。请打开“助手的设置”>“文件夹”>“添加文件夹…”，仅选择 {home} > projects 下的“{folder}”。仅当你信任 Qoder 时，才尝试“完全访问”。",
+  "error.provider.qoderSessionBlocked":
+    "“仅限工作区”阻止了 Qoder 保存此聊天。请打开“助手的设置”>“文件夹”>“添加文件夹…”，仅选择此项目的 Qoder 会话文件夹。仅当你信任 Qoder 时，才尝试“完全访问”。",
   "error.provider.customAgentModelsNotListed": "{agent} 未列出其模型。{reason}",
   "error.provider.customAgentTooMany": "最多可以保存 {count} 个自定义助手。",
   "error.provider.customAgentEnvValueMissing": "输入 {name} 的值。",

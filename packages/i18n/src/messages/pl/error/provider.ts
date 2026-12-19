@@ -605,6 +605,10 @@ export const messages = {
   "error.provider.customAgentNotSaved": "Ten własny agent nie jest zapisany. Odśwież listę i spróbuj ponownie.",
   "error.provider.customAgentWorkspaceOnly":
     "{reason}. Blokuje to tryb „Tylko obszar roboczy”. Wybierz „Pełny dostęp”.",
+  "error.provider.qoderSessionFolder":
+    "Tryb „Tylko obszar roboczy” uniemożliwia Qoder zapisanie czatu. W Ustawienia agenta > Foldery > Dodaj folder… wybierz tylko „{folder}” w {home} > projects. Włącz „Pełny dostęp” tylko wtedy, gdy ufasz Qoder.",
+  "error.provider.qoderSessionBlocked":
+    "Tryb „Tylko obszar roboczy” uniemożliwia Qoder zapisanie czatu. W Ustawienia agenta > Foldery > Dodaj folder… wybierz tylko folder sesji Qoder dla tego projektu. Włącz „Pełny dostęp” tylko wtedy, gdy ufasz Qoder.",
   "error.provider.customAgentModelsNotListed": "{agent} nie podał listy swoich modeli. {reason}",
   "error.provider.customAgentTooMany": "Możesz zapisać maksymalnie {count} własnych agentów.",
   "error.provider.customAgentEnvValueMissing": "Wpisz wartość dla {name}.",

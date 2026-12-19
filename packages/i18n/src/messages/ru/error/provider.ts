@@ -604,6 +604,10 @@ export const messages = {
   "error.provider.customAgentNotSaved": "Этот пользовательский агент не сохранён. Обновите список и повторите попытку.",
   "error.provider.customAgentWorkspaceOnly":
     "{reason}. Режим «Рабочее пространство» блокирует это. Попробуйте «Полный доступ».",
+  "error.provider.qoderSessionFolder":
+    "Режим «Рабочее пространство» мешает Qoder сохранить чат. В разделе «Параметры агента > Папки > Добавить папку…» выберите только «{folder}» в {home} > projects. Включайте «Полный доступ», только если доверяете Qoder.",
+  "error.provider.qoderSessionBlocked":
+    "Режим «Рабочее пространство» мешает Qoder сохранить чат. В разделе «Параметры агента > Папки > Добавить папку…» выберите только папку сеансов Qoder для этого проекта. Включайте «Полный доступ», только если доверяете Qoder.",
   "error.provider.customAgentModelsNotListed": "{agent} не показал список своих моделей. {reason}",
   "error.provider.customAgentTooMany": "Можно сохранить не больше {count} пользовательских агентов.",
   "error.provider.customAgentEnvValueMissing": "Укажите значение для {name}.",

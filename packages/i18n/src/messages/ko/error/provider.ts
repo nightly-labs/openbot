@@ -606,6 +606,10 @@ export const messages = {
   "error.provider.customAgentNotSaved":
     "이 사용자 지정 에이전트는 저장되지 않았어요. 목록을 새로 고친 후 다시 시도해 주세요.",
   "error.provider.customAgentWorkspaceOnly": "{reason}. '워크스페이스만'이 이를 막습니다. '전체 접근'을 사용해 보세요.",
+  "error.provider.qoderSessionFolder":
+    "‘워크스페이스만’ 설정으로 인해 Qoder가 이 채팅을 저장하지 못했습니다. 에이전트 설정 > 폴더 > 폴더 추가…에서 {home} > projects 아래의 ‘{folder}’만 선택하세요. Qoder를 신뢰하는 경우에만 ‘전체 접근’을 사용하세요.",
+  "error.provider.qoderSessionBlocked":
+    "‘워크스페이스만’ 설정으로 인해 Qoder가 이 채팅을 저장하지 못했습니다. 에이전트 설정 > 폴더 > 폴더 추가…에서 이 프로젝트의 Qoder 세션 폴더만 선택하세요. Qoder를 신뢰하는 경우에만 ‘전체 접근’을 사용하세요.",
   "error.provider.customAgentModelsNotListed": "{agent}이(가) 모델 목록을 보여 주지 않았어요. {reason}",
   "error.provider.customAgentTooMany": "사용자 지정 에이전트는 최대 {count}개까지 저장할 수 있어요.",
   "error.provider.customAgentEnvValueMissing": "{name}의 값을 입력하세요.",
