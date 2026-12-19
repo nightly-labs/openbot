@@ -1995,6 +1995,20 @@ export const messages = {
   "mobile.server.dashboard.autoUpdate": "Wordt automatisch bijgewerkt",
   "mobile.server.dashboard.autoUpdateFailed": "De laatste automatische update is mislukt",
   "mobile.server.dashboard.source": "{agent} · ‘{request}’",
+  "mobile.server.dashboard.updatedNow": "Zojuist bijgewerkt",
+  "mobile.server.dashboard.updatedMinutes": {
+    one: "{count} minuut geleden bijgewerkt",
+    other: "{count} minuten geleden bijgewerkt",
+  },
+  "mobile.server.dashboard.updatedHours": {
+    one: "{count} uur geleden bijgewerkt",
+    other: "{count} uur geleden bijgewerkt",
+  },
+  "mobile.server.dashboard.updatedDays": {
+    one: "{count} dag geleden bijgewerkt",
+    other: "{count} dagen geleden bijgewerkt",
+  },
+  "mobile.server.dashboard.updatedOn": "Bijgewerkt op {date}",
   "mobile.server.dashboard.askUpdatePrompt": "Werk de dashboardkaart ‘{title}’ (ID {id}) bij met actuele gegevens.",
   "mobile.server.dashboard.changeFailed": "De wijziging aan het dashboard is niet opgeslagen.",
   "mobile.server.dashboard.tryAgain": "Probeer het opnieuw.",

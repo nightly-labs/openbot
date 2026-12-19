@@ -2040,6 +2040,20 @@ export const messages = {
   "mobile.server.dashboard.autoUpdate": "Se actualiza automáticamente",
   "mobile.server.dashboard.autoUpdateFailed": "La última actualización automática falló",
   "mobile.server.dashboard.source": "{agent} · «{request}»",
+  "mobile.server.dashboard.updatedNow": "Actualizado ahora mismo",
+  "mobile.server.dashboard.updatedMinutes": {
+    one: "Actualizado hace {count} minuto",
+    other: "Actualizado hace {count} minutos",
+  },
+  "mobile.server.dashboard.updatedHours": {
+    one: "Actualizado hace {count} hora",
+    other: "Actualizado hace {count} horas",
+  },
+  "mobile.server.dashboard.updatedDays": {
+    one: "Actualizado hace {count} día",
+    other: "Actualizado hace {count} días",
+  },
+  "mobile.server.dashboard.updatedOn": "Actualizado el {date}",
   "mobile.server.dashboard.askUpdatePrompt": "Actualiza la tarjeta del panel «{title}» (ID {id}) con datos actuales.",
   "mobile.server.dashboard.changeFailed": "No se guardó el cambio en el panel.",
   "mobile.server.dashboard.tryAgain": "Inténtalo de nuevo.",
