@@ -202,6 +202,7 @@ function keepNewest(turns: Set<string>, turnId: string): void {
   if (oldest !== undefined) turns.delete(oldest);
 }
 const SESSION_FAILURE_LIMIT = 2;
+const SESSION_FAILURE_PROVIDERS: ReadonlySet<AgentClient["provider"]> = new Set(["antigravity", "opencode"]);
 const HANDOFF_COMPACTION_LIMIT = 3;
 const HANDOFF_PROGRESS_TOOL_CALLS = 3;
 
@@ -4440,7 +4441,7 @@ export class TurnLifecycle {
     count: boolean,
     needsFreshSession: boolean,
   ): boolean {
-    if (running.client.provider !== "antigravity") return false;
+    if (!SESSION_FAILURE_PROVIDERS.has(running.client.provider)) return false;
     if (status === "completed") this.#sessionFailures.delete(threadId);
     if (status !== "failed" || !count) return false;
     const failures = (this.#sessionFailures.get(threadId) ?? 0) + 1;
