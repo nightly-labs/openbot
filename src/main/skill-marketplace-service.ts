@@ -255,6 +255,15 @@ export class SkillMarketplaceService {
     });
   }
 
+  inLocalLibrary(skillId: string): Effect.Effect<boolean> {
+    const library = this.localLibrary;
+    if (!library || !isLocalSkillId(skillId)) return Effect.succeed(false);
+    return library.revisions(skillId).pipe(
+      Effect.map((revisions) => revisions.length > 0),
+      Effect.orElseSucceed(() => false),
+    );
+  }
+
   #availableVersion(skillId: string): Effect.Effect<number, SkillMarketplaceFailure> {
     return skillId.startsWith("local-skill-")
       ? Effect.suspend(() => this.requireLocalLibrary().revision(skillId)).pipe(toSkillMarketplaceFailure)

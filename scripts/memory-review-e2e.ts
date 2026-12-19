@@ -33,9 +33,11 @@ const SECRET = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
 const IDLE_MS = 1_500;
 let followedAgent: string | null = null;
 const LOCAL_SKILL_ID = "local-skill-00000000-0000-4000-8000-000000000001";
+const UNSAVED_SKILL_ID = "local-skill-00000000-0000-4000-8000-000000000010";
 const REVIEW_SKILLS = [
-  { skillId: LOCAL_SKILL_ID, name: "Release notes", description: "How the user wants release notes." },
-  { skillId: "docs-style", name: "Docs style", description: "A Marketplace skill." },
+  { skillId: LOCAL_SKILL_ID, name: "Release notes", description: "How the user wants release notes.", updatable: true },
+  { skillId: "docs-style", name: "Docs style", description: "A Marketplace skill.", updatable: false },
+  { skillId: UNSAVED_SKILL_ID, name: "Old checklist", description: "Not in the skill library.", updatable: false },
 ];
 
 process.env.HOME = home;
@@ -883,6 +885,7 @@ try {
     assert.ok(prompt.includes(`"id":"${LOCAL_SKILL_ID}"`), "The prompt lists the local skill.");
     assert.ok(/"name":"Release notes"[^}]*"canUpdate":true/.test(prompt), "A local skill can take an update.");
     assert.ok(/"name":"Docs style"[^}]*"canUpdate":false/.test(prompt), "A Marketplace skill cannot.");
+    assert.ok(/"name":"Old checklist"[^}]*"canUpdate":false/.test(prompt), "A skill missing from the library cannot.");
     assert.ok(prompt.includes("<work_steps>"), "The prompt has the work steps.");
     assert.ok(prompt.includes("<earlier_skill_questions>\n[]\n"), "No question came before.");
     control({ operations: [] });
@@ -921,6 +924,16 @@ try {
           skillId: "local-skill-00000000-0000-4000-8000-000000000009",
           name: "Gone",
           message: "Add it to Gone?",
+        },
+      },
+      {
+        text: "The user checks the list twice.",
+        skill: {
+          action: "update",
+          signal: "technique",
+          skillId: UNSAVED_SKILL_ID,
+          name: "Old checklist",
+          message: "Add it to Old checklist?",
         },
       },
       {

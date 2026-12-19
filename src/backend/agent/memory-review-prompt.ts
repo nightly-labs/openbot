@@ -1,11 +1,6 @@
 import { AGENT_MEMORY_CONTEXT_BUDGET_BYTES } from "@openbot/contracts/agent-memory-context";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import {
-  type AgentSummary,
-  type ConversationMessage,
-  isLocalLibrarySkill,
-  SKILL_DESCRIPTION_MAX_LENGTH,
-} from "@openbot/contracts/ipc";
+import { type AgentSummary, type ConversationMessage, SKILL_DESCRIPTION_MAX_LENGTH } from "@openbot/contracts/ipc";
 import { Schema } from "effect";
 import type { UserBrowsingStep } from "../user-browsing-log";
 import type { MemoryReviewBase } from "./agent-memories";
@@ -61,6 +56,7 @@ export interface ReviewSkill {
   skillId: string;
   name: string;
   description?: string | undefined;
+  updatable: boolean;
 }
 
 export function acceptedSuggestion(
@@ -71,7 +67,7 @@ export function acceptedSuggestion(
   if (!suggestion) return null;
   if (suggestion.action === "update") {
     const skillId = suggestion.skillId;
-    const skill = skillId && isLocalLibrarySkill(skillId) ? skills.find((each) => each.skillId === skillId) : null;
+    const skill = skills.find((each) => each.updatable && each.skillId === skillId);
     const name = skill?.name.trim();
     return name ? { ...suggestion, name } : null;
   }
@@ -160,7 +156,7 @@ export function memoryReviewPrompt(
               id: skill.skillId,
               name: skill.name,
               description: skill.description?.slice(0, SKILL_DESCRIPTION_MAX_LENGTH) ?? "",
-              canUpdate: isLocalLibrarySkill(skill.skillId),
+              canUpdate: skill.updatable,
             })),
           ),
           "</skills>",

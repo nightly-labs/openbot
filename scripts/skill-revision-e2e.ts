@@ -7,6 +7,7 @@ import type { AgentSummary, SkillConversationEvent } from "@openbot/contracts/ip
 import { Effect, Exit, Schema } from "effect";
 import { zipSync } from "fflate";
 import { runLocalSkillTool } from "../src/backend/agent/skill-tools";
+import { AgentLifecycleFailed } from "../src/backend/agent-service";
 import { isMissingFileError } from "../src/backend/file-errors";
 import { localSkillLearner } from "../src/main/local-skill-learner";
 import { LocalSkillLibrary } from "../src/main/local-skill-library";
@@ -83,9 +84,11 @@ async function main(): Promise<void> {
   const base = await mkdtemp(join(tmpdir(), "openbot-skill-revision-"));
   const callerWorkspace = join(base, "caller");
   const otherWorkspace = join(base, "other");
+  const learnerWorkspace = join(base, "learner");
   await mkdir(callerWorkspace);
   await mkdir(otherWorkspace);
-  const agents = [agent("caller", callerWorkspace), agent("other", otherWorkspace)];
+  await mkdir(learnerWorkspace);
+  const agents = [agent("caller", callerWorkspace), agent("other", otherWorkspace), agent("learner", learnerWorkspace)];
   const library = new LocalSkillLibrary(join(base, "library"), () => agents);
   const network = () => Effect.die(new Error("A local skill must not use the marketplace."));
   const service = new SkillMarketplaceService(
@@ -95,6 +98,16 @@ async function main(): Promise<void> {
     library,
   );
   const tools = localSkillTools(service);
+  const refreshFails = new SkillMarketplaceService(
+    { requestAuthorized: network, downloadAuthorized: network, resolveApiUrl: (value) => value },
+    () => agents,
+    () =>
+      Effect.fail(new AgentLifecycleFailed({ operation: "refresh", cause: new Error("The agent did not refresh.") })),
+    library,
+  );
+  const learner = localSkillLearner(refreshFails);
+  const learnerLock = async () =>
+    decodeLock(await readFile(join(learnerWorkspace, ".openbot/skills-lock.json"), "utf8")).skills;
   const run = (agentId: string, tool: string, args: unknown) =>
     Effect.runPromiseExit(
       runLocalSkillTool(
@@ -264,6 +277,62 @@ async function main(): Promise<void> {
       assert.ok(Exit.isSuccess(created));
       const saved = await Effect.runPromise(library.get(report.events.at(-1)?.skillId ?? ""));
       assert.equal(saved.name, name);
+    });
+
+    await scenario(
+      "a learned skill stays in the library when its install is written but the refresh fails",
+      async () => {
+        const created = await Effect.runPromiseExit(
+          learner.save("learner", {
+            action: "create",
+            name: "deploy-steps",
+            description: "Deploy the site.",
+            instructions: "1. Build.\n2. Upload.",
+          }),
+        );
+        assert.ok(Exit.isFailure(created));
+        const [learnedId, entry] = Object.entries(await learnerLock())[0] ?? [];
+        assert.ok(learnedId && entry);
+        assert.equal(entry.version, 1);
+        assert.equal((await Effect.runPromise(library.get(learnedId))).version, 1);
+        assert.ok(await Effect.runPromise(refreshFails.inLocalLibrary(learnedId)));
+
+        const revised = await Effect.runPromiseExit(
+          learner.save("learner", {
+            action: "update",
+            skillId: learnedId,
+            expectedRevision: 1,
+            description: "Deploy the site.",
+            instructions: "1. Build.\n2. Test.\n3. Upload.",
+          }),
+        );
+        assert.ok(Exit.isFailure(revised));
+        assert.equal((await learnerLock())[learnedId]?.version, 2);
+        assert.equal((await Effect.runPromise(library.get(learnedId))).version, 2);
+      },
+    );
+
+    await scenario("a learned skill that could not be installed is withdrawn from the library", async () => {
+      await writeSkill(
+        learnerWorkspace,
+        ".agents/skills/own-notes",
+        "---\nname: own-notes\ndescription: Mine.\n---\nMine.\n",
+      );
+      const created = await Effect.runPromiseExit(
+        learner.save("learner", {
+          action: "create",
+          name: "own-notes",
+          description: "Notes.",
+          instructions: "Write notes.",
+        }),
+      );
+      assert.ok(Exit.isFailure(created));
+      const listed = await Effect.runPromise(library.list());
+      assert.ok(!listed.some((skill) => skill.slug === "own-notes"));
+      assert.equal(Object.keys(await learnerLock()).length, 1);
+      assert.ok(
+        !(await Effect.runPromise(refreshFails.inLocalLibrary("local-skill-00000000-0000-4000-8000-000000000099"))),
+      );
     });
   } finally {
     await rm(base, { recursive: true, force: true }).catch((error: unknown) => {
