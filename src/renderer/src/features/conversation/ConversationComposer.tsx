@@ -83,6 +83,7 @@ import { composerDraftKey } from "./conversation-keys";
 import { useConversationViewScope } from "./conversation-scope";
 import { suggestionForLatestTurn } from "./prompt-suggestions";
 import { conversationOwnerId, currentConversationTarget } from "./stores/composer-store";
+import { VoiceLanguageChoice } from "./VoiceLanguageChoice";
 import { voiceStopNoticeText } from "./voice-status";
 
 const [dismissedCompactions, setDismissedCompactions] = createSignal<Record<string, string>>({});
@@ -861,11 +862,7 @@ export function ConversationComposer() {
               <ComposerNotice
                 tone="info"
                 body={t("composer.voice.languageNotice", { size: format.fileSize(whisperModelBytes()) })}
-                action={
-                  <Button type="button" size="sm" onClick={() => void chooseOtherVoiceLanguage()}>
-                    {t("composer.voice.languageNotice.action")}
-                  </Button>
-                }
+                action={<VoiceLanguageChoice onChoose={(language) => void chooseOtherVoiceLanguage(language)} />}
                 onDismiss={() => {
                   dismissVoiceLanguageNotice();
                   setComposerFocusRequest((current) => current + 1);
