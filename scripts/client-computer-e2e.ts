@@ -217,6 +217,30 @@ async function main() {
       { ran, asked },
     );
 
+    const channelQuestionsBefore = asked.length;
+    const channelResultsBefore = results();
+    const channelCalls = await Promise.all(
+      [{ action: "list_machines" }, { action: "run", command: "echo channel" }].map((args) =>
+        Effect.runPromise(runUserComputerTool(hub, [MEMBER_ID], AGENT, args, "channel")),
+      ),
+    );
+    const directList = await tool({ action: "list_machines" });
+    check(
+      "a channel turn reaches no computer and sends the agent to the direct chat, not to the sharing switch",
+      channelCalls.every(
+        (call) =>
+          !call.success &&
+          text(call).includes("does not work in a channel") &&
+          text(call).includes("direct chat") &&
+          !text(call).includes("Share this computer"),
+      ) &&
+        asked.length === channelQuestionsBefore &&
+        results() === channelResultsBefore &&
+        directList.success &&
+        text(directList).includes(machine.id),
+      { channelCalls, directList },
+    );
+
     answers.push("deny");
     const denied = await tool({ action: "write_file", path: "~/denied.txt", text: "no" });
     const deniedFileExists = await readFile(join(home, "denied.txt")).then(
