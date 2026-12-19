@@ -586,7 +586,9 @@ export class CuaDriverRuntime {
       return;
     }
     const child = this.#child;
-    if ((yield* this.#check()).status !== "ready") return;
+    const state = yield* this.#check();
+    if (state.status === "error") this.#scheduleRecheck();
+    if (state.status !== "ready") return;
     yield* this.#lifecycle.start(() =>
       Effect.gen({ self: this }, function* () {
         if (!this.#capture.needsRestart || this.#child !== child || this.#options.quitting?.() || this.#restartRequired)
@@ -670,7 +672,10 @@ export class CuaDriverRuntime {
   #publish(state: ComputerUseState): ComputerUseState {
     if (sameState(this.#state, state)) return this.#state;
     this.#state = state;
-    if (state.status === "ready") this.#readySince = Date.now();
+    if (state.status === "ready") {
+      this.#readySince = Date.now();
+      if (this.#capture.needsRestart) this.#scheduleRecovery();
+    }
     for (const listener of this.#listeners) listener(state);
     this.#announceMcpServer();
     return state;

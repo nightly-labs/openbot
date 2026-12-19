@@ -618,7 +618,14 @@ interface TapConnection {
 function restoreControl(socket: Socket, sessionId: string): Effect.Effect<void> {
   return Effect.callback<void>((resume) => {
     let line = "";
-    const closed = () => resume(Effect.void);
+    const cleanup = () => {
+      socket.off("data", read);
+      socket.off("close", finish);
+    };
+    const finish = () => {
+      cleanup();
+      resume(Effect.void);
+    };
     const read = (part: Buffer) => {
       line += part.toString("utf8");
       if (line.length > 16_384) return socket.destroy();
@@ -626,15 +633,12 @@ function restoreControl(socket: Socket, sessionId: string): Effect.Effect<void> 
       const answer = parseAnswerLine(line);
       if (answer?.ok !== true || !isDynamicRecord(answer.result) || answer.result.session_begin !== true)
         socket.destroy();
-      resume(Effect.void);
+      finish();
     };
     socket.on("data", read);
-    socket.once("close", closed);
+    socket.once("close", finish);
     socket.write(`${JSON.stringify({ method: "session_begin", session_id: sessionId })}\n`);
-    return Effect.sync(() => {
-      socket.off("data", read);
-      socket.off("close", closed);
-    });
+    return Effect.sync(cleanup);
   }).pipe(
     Effect.timeoutOrElse({
       duration: 4_000,
@@ -1130,6 +1134,7 @@ export class CuaDriverActionTap {
       pause,
       restore: () => (controlId && !client.destroyed ? restoreControl(attach(), controlId) : Effect.void),
       resume: () => {
+        if (daemon?.destroyed) return end();
         (daemon ?? attach()).pipe(answers);
         client.resume();
         drain();
