@@ -765,6 +765,7 @@ export const messages = {
   "error.provider.openrouterCreditLimit":
     "OpenRouter hat diese Anfrage abgelehnt. Prüfe in OpenRouter das Limit des API-Schlüssels unter „Keys“ und das Guthaben unter „Credits“. Du kannst auch ein günstigeres Modell ausprobieren.",
   "error.provider.openrouterSignIn": "Füge einen OpenRouter-API-Schlüssel hinzu, um fortzufahren.",
+  "error.provider.martllmSignIn": "Füge einen MartLLM-API-Schlüssel hinzu, um fortzufahren.",
   "error.provider.terminalLoginFailed":
     "Das Anmeldeterminal konnte nicht geöffnet werden. Öffne die Anbieter-CLI auf diesem Host, melde dich dort an und aktualisiere dann die Anbieter.",
   "error.provider.nativeArchiveInvalid": "Der Anbieter-Download enthält keine gültige Installation.",

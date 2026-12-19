@@ -834,6 +834,16 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     validateAccount: () => undefined,
   },
   {
+    id: "martllm",
+    signIn: { kind: "external" },
+    cliProvider: "pi",
+    resolveCli: resolvePiCli,
+    createClient: (cli, timeout, context, confinement) => piClient("martllm", cli, timeout, context, confinement),
+    createProfileClient: (cli, timeout, context) => piProfileClient("martllm", cli, timeout, context),
+    authState: (account) => ({ kind: "martllm", email: account?.email ?? null }),
+    validateAccount: () => undefined,
+  },
+  {
     id: "muse",
     signIn: { kind: "muse-device", timeoutMs: CLI_LOGIN_TIMEOUT_MS },
     codeSignIn: { kind: "muse-device", timeoutMs: CLI_LOGIN_TIMEOUT_MS },

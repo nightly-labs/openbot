@@ -54,7 +54,12 @@ const KNOWN_PROVIDER_LABELS: Record<string, string> = {
   gemini: "Gemini",
   github: "GitHub",
   "github-copilot": "GitHub Copilot",
+  "meta-llama": "Meta",
+  mistralai: "Mistral",
+  moonshotai: "Moonshot AI",
   openai: "OpenAI",
+  "x-ai": "xAI",
+  "z-ai": "Z.ai",
 };
 
 function providerLabel(id: string): string {
@@ -73,16 +78,20 @@ function groupLabel(service: string): string {
   return `${service.slice(0, separator)} · ${providerLabel(service.slice(separator + 1))}`;
 }
 
-function openRouterLab(id: string): string {
+function groupsByLab(provider: string): boolean {
+  return provider === "openrouter" || provider === "martllm";
+}
+
+function modelLab(id: string): string {
   return id.split("/", 1)[0] ?? "";
 }
 
-function openRouterLabNames(options: readonly ClientAgentModelOption[]): Map<string, string> {
+function modelLabNames(options: readonly ClientAgentModelOption[]): Map<string, string> {
   const names = new Map<string, string>();
   for (const model of options) {
-    if (model.provider !== "openrouter") continue;
+    if (!groupsByLab(model.provider)) continue;
     const separator = model.name.indexOf(": ");
-    const lab = openRouterLab(model.id);
+    const lab = modelLab(model.id);
     if (separator > 0 && !names.has(lab)) names.set(lab, model.name.slice(0, separator));
   }
   return names;
@@ -118,7 +127,7 @@ export function pickerModels(
     variants.set(base.id, [...(variants.get(base.id) ?? []), { id: model.id, name }]);
     variantIds.add(model.id);
   }
-  const labNames = openRouterLabNames(options);
+  const labNames = modelLabNames(options);
   const piEndpointNames = new Map(
     endpoints
       .filter((endpoint) => (endpoint.harness ?? DEFAULT_CUSTOM_PROVIDER_HARNESS) === "pi")
@@ -161,8 +170,8 @@ export function pickerModels(
           piEndpointModel = true;
         }
       }
-      if (model.provider === "openrouter") {
-        const lab = openRouterLab(model.id);
+      if (groupsByLab(model.provider)) {
+        const lab = modelLab(model.id);
         service = labNames.get(lab) ?? providerLabel(lab);
         if (name.startsWith(`${service}: `)) name = name.slice(service.length + 2);
       }

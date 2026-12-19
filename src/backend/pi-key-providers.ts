@@ -219,6 +219,68 @@ export default function (pi) {${readKey("openrouter")}
 }
 `,
   },
+  martllm: {
+    source: `${KEY_FILE_READER}
+const BASE_URL = "https://api.martllm.com/v1";
+const LIST_TIMEOUT_MS = 5000;
+const FALLBACK = [
+  { id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5", contextWindow: 1000000, maxTokens: 128000, images: true },
+  { id: "anthropic/claude-opus-5.5", name: "Claude Opus 5.5", contextWindow: 1000000, maxTokens: 128000, images: true },
+  { id: "moonshotai/kimi-k3.1-pro", name: "Kimi K3.1 Pro", contextWindow: 1048576, maxTokens: 128000, images: true },
+  { id: "z-ai/glm-5.3", name: "GLM 5.3", contextWindow: 1000000, maxTokens: 128000, images: false },
+  { id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", contextWindow: 1048576, maxTokens: 128000, images: true },
+].map((model) => ({ ...model, effort: true, cost: {} }));
+
+function usable(model) {
+  return (
+    typeof model?.id === "string" && model.available !== false && model.nsfw !== true && model.supports_tools === true &&
+    model.context_length > 0 && model.max_output_tokens > 0
+  );
+}
+
+async function listModels() {
+  try {
+    const response = await fetch(BASE_URL + "/models", { signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
+    if (!response.ok) return FALLBACK;
+    const models = (await response.json()).data.filter(usable).map((model) => ({
+      id: model.id,
+      name: model.display_name || model.id,
+      contextWindow: model.context_length,
+      maxTokens: Math.min(model.max_output_tokens, 128000),
+      images: model.supports_vision === true,
+      effort: model.supported_parameters?.includes("reasoning_effort") === true,
+      cost: {
+        input: model.pricing?.input_usd, output: model.pricing?.output_usd,
+        cacheRead: model.pricing?.cache_read_usd, cacheWrite: model.pricing?.cache_write_usd,
+      },
+    }));
+    return models.length > 0 ? models : FALLBACK;
+  } catch {
+    return FALLBACK;
+  }
+}
+
+export default async function (pi) {${readKey("martllm")}
+  const listSlot = Symbol.for("openbot.pi.martllmModels");
+  globalThis[listSlot] ??= listModels();
+  const models = await globalThis[listSlot];
+  const levels = { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: null, max: null };
+  pi.registerProvider("martllm", {
+    baseUrl: BASE_URL,
+    api: "openai-completions",
+    apiKey,
+    models: models.map(({ id, name, contextWindow, maxTokens, images, effort, cost }) => ({
+      id, name, contextWindow, maxTokens, reasoning: effort, input: images ? ["text", "image"] : ["text"],
+      cost: {
+        input: cost.input ?? 0, output: cost.output ?? 0,
+        cacheRead: cost.cacheRead ?? cost.input ?? 0, cacheWrite: cost.cacheWrite ?? cost.input ?? 0,
+      },
+      ...(effort ? { thinkingLevelMap: levels } : {}),
+    })),
+  });
+}
+`,
+  },
 } as const satisfies Record<KeyOnlyProviderId, { source: string }>;
 
 const ownFolders = new Set<string>();

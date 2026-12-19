@@ -757,6 +757,7 @@ export const messages = {
   "error.provider.openrouterCreditLimit":
     "OpenRouter a refusé cette demande. Dans OpenRouter, vérifiez le plafond de la clé API sous Keys et le solde sous Credits. Vous pouvez aussi essayer un modèle moins cher.",
   "error.provider.openrouterSignIn": "Ajoutez une clé d’API OpenRouter pour continuer.",
+  "error.provider.martllmSignIn": "Ajoutez une clé d’API MartLLM pour continuer.",
   "error.provider.terminalLoginFailed":
     "Le terminal de connexion n’a pas pu s’ouvrir. Ouvrez la CLI du fournisseur sur cet hôte et connectez-vous-y, puis actualisez les fournisseurs.",
   "error.provider.nativeArchiveInvalid": "Le téléchargement du fournisseur ne contient pas d’installation valide.",

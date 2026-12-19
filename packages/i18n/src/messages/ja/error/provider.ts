@@ -761,6 +761,7 @@ export const messages = {
   "error.provider.openrouterCreditLimit":
     "OpenRouter がこのリクエストを拒否しました。OpenRouter の「Keys」で API キーの利用額上限を、「Credits」で残高を確認してください。より安いモデルを試すこともできます。",
   "error.provider.openrouterSignIn": "続けるには OpenRouter API キーを追加してください。",
+  "error.provider.martllmSignIn": "続けるには MartLLM API キーを追加してください。",
   "error.provider.terminalLoginFailed":
     "サインイン用のターミナルを開けませんでした。このホストでプロバイダーの CLI を開いてサインインしてから、プロバイダーを更新してください。",
   "error.provider.nativeArchiveInvalid": "プロバイダーのダウンロードに有効なインストールが含まれていません。",

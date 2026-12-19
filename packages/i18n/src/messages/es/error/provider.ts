@@ -745,6 +745,7 @@ export const messages = {
   "error.provider.openrouterCreditLimit":
     "OpenRouter rechazó esta solicitud. En OpenRouter, comprueba el límite de la clave de API en Keys y el saldo en Credits. También puedes probar un modelo más económico.",
   "error.provider.openrouterSignIn": "Añade una clave de API de OpenRouter para continuar.",
+  "error.provider.martllmSignIn": "Añade una clave de API de MartLLM para continuar.",
   "error.provider.terminalLoginFailed":
     "No se pudo abrir la terminal de inicio de sesión. Abre la CLI del proveedor en este host, inicia sesión allí y actualiza los proveedores.",
   "error.provider.nativeArchiveInvalid": "La descarga del proveedor no contiene una instalación válida.",

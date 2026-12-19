@@ -645,6 +645,7 @@ export const messages = {
   "error.provider.openrouterCreditLimit":
     "OpenRouter 拒绝了此请求。请在 OpenRouter 的 Keys 页面查看 API 密钥限额，在 Credits 页面查看余额。你也可以尝试费用更低的模型。",
   "error.provider.openrouterSignIn": "请添加 OpenRouter API 密钥以继续。",
+  "error.provider.martllmSignIn": "请添加 MartLLM API 密钥以继续。",
   "error.provider.terminalLoginFailed": "无法打开登录终端。请在此主机上打开提供商的 CLI 并在那里登录，然后刷新提供商。",
   "error.provider.nativeArchiveInvalid": "该服务商的下载内容不包含有效的安装包。",
   "error.provider.nativeChecksum": "该服务商的安装未通过完整性检查。",

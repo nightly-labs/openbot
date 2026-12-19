@@ -58,7 +58,7 @@ async function installFakePi(bin: string): Promise<string> {
   return wrapper;
 }
 
-async function open(provider: "pi" | "inception" | "deepseek" | "openrouter" = "pi"): Promise<AgentClient> {
+async function open(provider: "pi" | "inception" | "deepseek" | "openrouter" | "martllm" = "pi"): Promise<AgentClient> {
   const executable = await installFakePi(join(root, "bin"));
   const client = requireProviderDriver(provider).createClient(
     { executable, version: "1.4.0", source: "managed" },
@@ -118,7 +118,7 @@ try {
     promptArgument: (last.promptLength ?? 0) > 0,
   };
 
-  for (const provider of ["pi", "deepseek", "inception", "openrouter"] as const) {
+  for (const provider of ["pi", "deepseek", "inception", "openrouter", "martllm"] as const) {
     const driver = provider === "pi" ? client : await open(provider);
     const session = await startThread(driver, { cwd: root });
     const request = await referenceRequest(driver);

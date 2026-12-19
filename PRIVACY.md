@@ -3094,6 +3094,19 @@ OpenRouter for that speed, which costs more per token. Pi keeps its session file
 files. OpenRouter's terms apply: <https://openrouter.ai/terms>. OpenRouter agents stay on this
 computer: OpenBot does not show them to team members.
 
+### MartLLM
+
+MartLLM agents run in the Pi CLI that OpenBot downloads for Pi. On this computer, Connect on the
+MartLLM row saves a MartLLM API key. OpenBot encrypts it in its existing provider credential
+store, gives it to the local Pi process, and redacts it from logs. Prompts, attachments, and tool
+results go to that process, and Pi sends them with this key to `api.martllm.com`. MartLLM sends the
+request to a third-party provider that serves the selected model. Each time Pi starts for a MartLLM
+agent or for the MartLLM model list, it reads MartLLM's public model list from
+`https://api.martllm.com/v1/models`, with no key and no user data. Pi keeps its session files in its
+own folder, as for Pi agents. OpenBot does not copy or upload these files. MartLLM's terms apply:
+<https://martllm.com/terms>. MartLLM agents stay on this computer: OpenBot does not show them to team
+members.
+
 ### Local model servers
 
 When Server settings shows the Providers section of this computer, and once on the onboarding
