@@ -162,7 +162,7 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
             deliveryId === FILLER_REPLIED_DELIVERY_ID ||
             deliveryId === FILLER_RESULT_DELIVERY_ID,
           requestReplied: (deliveryId) => deliveryId === FILLER_REPLIED_DELIVERY_ID,
-        }),
+        }).pipe(Effect.tap(() => compactImportedProviderHistory(database, Duration.zero))),
       );
     };
     const stampStaging = () => {
@@ -209,9 +209,9 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
     const first = await runImport("codex-session", "codex", codexHistory);
     const messagesAfterFirst = messageTexts();
     const compactedAfterFirst = compactedRows("codex-session");
-    const recordsOnlyKeptFull =
+    const recordsOnlyCompacted =
       stagedRows("codex-session", "codex-records-only") === 2 &&
-      compactedRows("codex-session", "codex-records-only") === 0;
+      compactedRows("codex-session", "codex-records-only") === 2;
     const firstAnswer = turn1.items[1];
     const hashMatchesItem =
       firstAnswer !== undefined &&
@@ -569,9 +569,9 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
           fillerResult.answers[0]?.text === FILLER_ANSWER &&
           fillerResult.answers[0]?.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE,
         unfinishedTurnImportsAgain: unfinished.turns === 1,
-        importedCodexTurnsKeepOnlyHashes: compactedAfterFirst === 6,
+        importedCodexTurnsKeepOnlyHashes: compactedAfterFirst === 8,
         compactedRowIsHashOfItem: hashMatchesItem,
-        recordsOnlyTurnKeptFull: recordsOnlyKeptFull,
+        recordsOnlyTurnCompactedBySweep: recordsOnlyCompacted,
         importedClaudeTurnsKeepOnlyHashes: claudeCompacted,
         grokTurnKeptFull: grokFirst.turns === 1 && grokKeptFull,
         lateSplitTurnCompacted: lateFirst.turns === 1 && lateCompacted,
@@ -584,7 +584,7 @@ async function runProviderHistoryReimportCheck(outputPath: string): Promise<Repo
         existingRowsWereFull: legacyFirst.turns === 2 && legacyFullBefore,
         noCompactionBelowSchema64: belowMarkerKeptFull,
         existingImportedRowsCompacted:
-          existingRows.rows === 8 && legacyCompacted && compactedRows("below-marker-session") === 2,
+          existingRows.rows === 6 && legacyCompacted && compactedRows("below-marker-session") === 2,
         existingRowCompactionRunsOnce: repeatCompaction.rows === 0,
         compactedExistingRowsRepeatWritesNothing: legacyRepeatWroteNothing,
         importCompleted: database.providerHistoryImport("codex-session")?.state === "complete",

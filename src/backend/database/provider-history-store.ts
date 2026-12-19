@@ -392,24 +392,6 @@ export class ProviderHistoryStore {
     });
   }
 
-  compactImportedTurn(sessionId: string, turnId: string): void {
-    this.#transaction((db) => {
-      if (!hasCompactionSchema(db)) return;
-      const rows = databaseRows(
-        db
-          .prepare(
-            `SELECT s.rowid AS row_id, s.item_json FROM provider_history_staging s
-             JOIN provider_history_turns t ON t.session_id = s.session_id AND t.turn_id = s.turn_id
-             JOIN provider_history_imports i ON i.session_id = s.session_id
-             WHERE s.session_id = ? AND s.turn_id = ? AND s.imported = 1 AND NOT ${compactedSql("s.item_json")}
-               AND t.complete = 1 AND t.imported = 1 AND i.provider IN ${COMPACTED_PROVIDERS_SQL}`,
-          )
-          .all(sessionId, turnId),
-      );
-      compactRows(db, rows);
-    });
-  }
-
   compactImportedItems(afterRowId: number): ProviderHistoryCompactionBatch {
     return this.#transaction((db) => {
       if (!hasCompactionSchema(db)) return { lastRowId: null, rows: 0, bytes: 0 };
