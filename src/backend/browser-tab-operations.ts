@@ -33,8 +33,8 @@ const paintNudgesInFlight = new WeakMap<WebContents, number>();
 const SILENT_PAGE_ADVICE =
   "The page does not answer because a script on it keeps running. Reload the tab with navigate direction=reload, which ends the stuck page first, or close the tab.";
 
-export const BrowserToolHold = Context.Reference<(tabId: string) => boolean>("openbot/BrowserToolHold", {
-  defaultValue: () => () => false,
+export const BrowserToolHold = Context.Reference<(tabId: string) => Error | undefined>("openbot/BrowserToolHold", {
+  defaultValue: () => () => undefined,
 });
 
 export const BrowserToolQueueWait = Context.Reference<number | undefined>("openbot/BrowserToolQueueWait", {
@@ -83,7 +83,7 @@ export const enqueueTabOperation = Effect.fn("BrowserTab.enqueue")(function* <A>
   operation: (tab: BrowserHostTab, keepQueueBlocked: KeepQueueBlocked) => Effect.Effect<A, BrowserOperationError>,
   allowProtected = false,
 ) {
-  const heldByUser = yield* BrowserToolHold;
+  const toolHoldError = yield* BrowserToolHold;
   const queueWaitMs = yield* BrowserToolQueueWait;
   const dialogTurn = yield* BrowserDialogTurn;
   const previous = tab.queue;
@@ -102,7 +102,8 @@ export const enqueueTabOperation = Effect.fn("BrowserTab.enqueue")(function* <A>
           yield* Deferred.await(previous);
           yield* Deferred.succeed(started, undefined);
           if (cancelled) return yield* Effect.interrupt;
-          if (heldByUser(tab.id)) return yield* browserFailure(new BrowserUserControlHeld(tab.id));
+          const hold = toolHoldError(tab.id);
+          if (hold) return yield* browserFailure(hold);
           if (tab.secret?.submitted && !allowProtected) {
             return yield* browserFailure(
               new Error("Browser inspection is protected during authentication. Use takeover."),
@@ -188,7 +189,7 @@ export const readTabSnapshot = Effect.fn("BrowserTab.readTabSnapshot")(function*
   timeoutMessage = "Browser snapshot timed out.",
   release?: (result: SnapshotReadResult) => Effect.Effect<void, BrowserOperationError>,
 ) {
-  const heldByUser = yield* BrowserToolHold;
+  const toolHoldError = yield* BrowserToolHold;
   const siteMemories = yield* BrowserSiteMemories;
   const deadline = timeoutMs === undefined ? undefined : Date.now() + timeoutMs;
   const read = (readRevision: number) =>
@@ -229,7 +230,7 @@ export const readTabSnapshot = Effect.fn("BrowserTab.readTabSnapshot")(function*
         !tab.secret &&
         !tab.closing &&
         !tab.contents.isDestroyed() &&
-        !heldByUser(tab.id)
+        !toolHoldError(tab.id)
       ) {
         waitedVendor = current.result.challenge.vendor;
         yield* Effect.sleep(CHALLENGE_POLL_MS);

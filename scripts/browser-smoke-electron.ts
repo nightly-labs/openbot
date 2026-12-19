@@ -2327,7 +2327,9 @@ async function runStuckPageTakeoverScenario(browser: BrowserHost, origin: string
     const navigation = callBrowserTool(browser, "navigate", { tabId: healthy.tab.id, direction: "reload" });
     await waitFor(async () => healthy.contents.debugger.isAttached(), "the agent to check the busy page");
     const temporarilyBusy = await runCauseEffect(browser.beginTakeover(healthy.tab.id));
-    assert.equal((await navigation).success, false);
+    const blockedNavigation = await navigation;
+    assert.equal(blockedNavigation.success, false);
+    assert.match(JSON.stringify(blockedNavigation.contentItems), /under user takeover/);
     await check;
     const preservedInput = await healthy.contents.executeJavaScript("document.querySelector('#code').value", true);
     browser.endTakeover(healthy.tab.id, true);

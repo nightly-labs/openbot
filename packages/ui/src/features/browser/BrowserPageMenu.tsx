@@ -38,7 +38,7 @@ export function BrowserPageMenu(props: { view: BrowserFullViewProps; narrow: boo
                   disabled={!tab()?.url}
                   onSelect={() => {
                     const current = tab();
-                    if (current) props.view.onReload(current.id);
+                    if (current) void props.view.onReload(current.id);
                   }}
                 >
                   {t("browser.reload")}

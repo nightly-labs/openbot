@@ -851,7 +851,7 @@ export class BrowserHost {
     yield* Effect.forkIn(
       enqueueTabOperation(tab, pending, true).pipe(
         Effect.ignore,
-        Effect.provideService(BrowserToolHold, () => false),
+        Effect.provideService(BrowserToolHold, () => undefined),
         Effect.provideService(BrowserToolQueueWait, undefined),
       ),
       tab.scope,
@@ -2027,8 +2027,10 @@ export class BrowserHost {
     });
   }
 
-  #heldByUser(tabId: string): boolean {
-    return this.#userControlTabIds.has(tabId) || this.#takeoverTabIds.has(tabId);
+  #toolHoldError(tabId: string): Error | undefined {
+    if (this.#takeoverTabIds.has(tabId)) return new Error(`Browser tab is under user takeover: ${tabId}`);
+    if (this.#userControlTabIds.has(tabId)) return new BrowserUserControlHeld(tabId);
+    return undefined;
   }
 
   #endUserControl(tabId: string): void {
@@ -3385,7 +3387,7 @@ export class BrowserHost {
       return { result: yield* Effect.raceFirst(run, this.#pageCrashFailure(calledTabId)) };
     })
       .pipe(
-        Effect.provideService(BrowserToolHold, (tabId: string) => this.#heldByUser(tabId)),
+        Effect.provideService(BrowserToolHold, (tabId: string) => this.#toolHoldError(tabId)),
         Effect.provideService(BrowserToolQueueWait, TOOL_QUEUE_WAIT_MS),
         Effect.provideService(BrowserDialogTurn, { threadId: params.threadId, turnId: params.turnId }),
         Effect.provideService(BrowserSiteMemories, this.#siteRecall(params)),
@@ -3435,7 +3437,7 @@ export class BrowserHost {
     const notes = this.#downloadNotes.filter(
       (note) =>
         (note.threadId === null || note.threadId === params.threadId) &&
-        !this.#heldByUser(note.tab.id) &&
+        !this.#toolHoldError(note.tab.id) &&
         this.#canUseToolTab(params, note.tab),
     );
     if (notes.length === 0) return result;
@@ -3858,7 +3860,7 @@ export class BrowserHost {
         keepQueueBlocked,
       ),
     ).pipe(
-      Effect.provideService(BrowserToolHold, (heldTabId: string) => this.#heldByUser(heldTabId)),
+      Effect.provideService(BrowserToolHold, (heldTabId: string) => this.#toolHoldError(heldTabId)),
       Effect.provideService(BrowserToolQueueWait, TOOL_QUEUE_WAIT_MS),
     );
   }).bind(this);
@@ -5264,8 +5266,8 @@ export class BrowserHost {
     const secret = tab.secret;
     if (secret && !(closing && secret.submitted && !secret.running))
       throw new Error("Browser inspection is protected during authentication. Use takeover.");
-    if (this.#takeoverTabIds.has(tabId)) throw new Error(`Browser tab is under user takeover: ${tabId}`);
-    if (this.#heldByUser(tabId)) throw new BrowserUserControlHeld(tabId);
+    const hold = this.#toolHoldError(tabId);
+    if (hold) throw hold;
     tab.lastToolChat = { threadId: params.threadId, at: Date.now() };
     this.#noteToolTurn(tab, params);
     const { engine } = tab;
@@ -5381,9 +5383,9 @@ export class BrowserHost {
     const tab = this.#tabs.get(tabId);
     if (!tab || tab.closing || tab.pendingRestore || tab.contents.isDestroyed()) return false;
     const protection = tab.secret;
-    const heldByUser = yield* BrowserToolHold;
+    const toolHoldError = yield* BrowserToolHold;
     const cannotEndPage = () =>
-      heldByUser(tabId) ||
+      toolHoldError(tabId) !== undefined ||
       (reason === "view" && this.#takeoverTabIds.has(tabId)) ||
       tab.secret !== protection ||
       (protection !== undefined && !(reason === "after-sign-in" && signInEnded(protection)));
