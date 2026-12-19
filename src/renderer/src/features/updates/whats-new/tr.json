@@ -41,7 +41,7 @@
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [
-      "Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.91.0 sürümüne güncelleyin.",
+      "Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.91.1 veya üstü bir sürüme güncelleyin.",
       "Daha önce Vault'a bir SSH özel anahtarı kaydettiyseniz, onu yeniden yapıştırın."
     ],
     "groups": [

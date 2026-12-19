@@ -41,7 +41,7 @@
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [
-      "Update your joined server to 0.91.0 to use the new server features.",
+      "Update your joined server to 0.91.1 or later to use the new server features.",
       "If you saved an SSH private key in the Vault before, paste it again."
     ],
     "groups": [

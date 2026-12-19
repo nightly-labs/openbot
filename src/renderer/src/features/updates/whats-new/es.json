@@ -41,7 +41,7 @@
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [
-      "Actualiza a 0.91.0 el servidor al que te has unido para usar las nuevas funciones del servidor.",
+      "Actualiza a 0.91.1 o posterior el servidor al que te has unido para usar las nuevas funciones del servidor.",
       "Si ya guardaste una clave privada SSH en Vault, pégala de nuevo."
     ],
     "groups": [

@@ -41,7 +41,7 @@
     "version": "0.91.0",
     "date": "2026-12-16",
     "notices": [
-      "Mettez à jour le serveur que vous avez rejoint en version 0.91.0 pour utiliser les nouvelles fonctions du serveur.",
+      "Mettez à jour le serveur que vous avez rejoint en version 0.91.1 ou plus récente pour utiliser les nouvelles fonctions du serveur.",
       "Si vous avez déjà enregistré une clé privée SSH dans Vault, collez-la de nouveau."
     ],
     "groups": [
