@@ -44,6 +44,7 @@ export interface AccountLiveSocket {
   onmessage: ((event: { readonly data: unknown }) => void) | null;
   onclose: ((event: { readonly code: number }) => void) | null;
   onerror: ((retryAfterMs?: number) => void) | null;
+  expireBearer?: (() => void) | null;
   send(text: string): void;
   close(code?: number): void;
 }
@@ -132,6 +133,7 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
   let everLive = false;
   let version: number | null = null;
   let failures = 0;
+  let closesBeforePong = 0;
   let exhausted = false;
   let retryTimer: Timer | null = null;
   let retryAt = 0;
@@ -240,27 +242,45 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
     settleAllPending(pendingHosts);
     setLive(false);
     if (stopped || suspended) return;
-    if (wasLive && code !== ACCOUNT_LIVE_REPLACED_CLOSE_CODE) {
-      failures = 1;
-      scheduleRetry(ACCOUNT_LIVE_RETRY_MIN_MS + Math.round(Math.random() * ACCOUNT_LIVE_RECONNECT_SPREAD_MS));
-      return;
+    const replaced = code === ACCOUNT_LIVE_REPLACED_CLOSE_CODE;
+    if (wasLive) {
+      closesBeforePong = replaced ? 0 : closesBeforePong + 1;
+      failures = Math.max(1, closesBeforePong);
+    } else {
+      failures += 1;
     }
-    failures = wasLive ? 1 : failures + 1;
-    retryNotBefore = Date.now() + retryAfterMs;
-    retryOrStop(Math.min(ACCOUNT_LIVE_RETRY_MAX_MS, retryAfterMs + retryDelay(code)));
+    const spread =
+      wasLive && !replaced
+        ? ACCOUNT_LIVE_RETRY_MIN_MS + Math.round(Math.random() * ACCOUNT_LIVE_RECONNECT_SPREAD_MS)
+        : 0;
+    const delay = Math.min(ACCOUNT_LIVE_RETRY_MAX_MS, retryAfterMs + Math.max(spread, retryDelay(code)));
+    retryNotBefore = Date.now() + (replaced ? delay : retryAfterMs);
+    retryOrStop(delay);
   }
+
+  const expire = (current: AccountLiveSocket) => {
+    current.expireBearer?.();
+    drop(current, 1006);
+  };
 
   const received = (current: AccountLiveSocket, data: unknown) => {
     if (socket !== current) return;
-    schedulePing(current);
-    if (data === ACCOUNT_LIVE_PONG) return;
+    if (data === ACCOUNT_LIVE_PONG) {
+      if (pongTimer !== null) {
+        if (live) closesBeforePong = 0;
+        schedulePing(current);
+      }
+      return;
+    }
     const reply = decodeAccountLiveTicketReply(data);
     if (reply) {
+      if (reply.type === "ticket-error" && reply.status === 401 && pendingTickets.has(reply.id)) return expire(current);
       settlePending(pendingTickets, reply.id, reply.type === "ticket" ? sessionTicket(reply) : null);
       return;
     }
     const hosts = decodeAccountLiveHostsReply(data);
     if (hosts) {
+      if (hosts.type === "hosts-error" && hosts.status === 401 && pendingHosts.has(hosts.id)) return expire(current);
       settlePending(
         pendingHosts,
         hosts.id,

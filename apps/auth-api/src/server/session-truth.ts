@@ -1,6 +1,7 @@
 import { type Duration, Effect, Result, Schema } from "effect";
 import type { AccountLive } from "./account-live-object";
 import { type ActivityKind, activityTruthMode } from "./activity-truth";
+import { CheckingLiveCredential, LIVE_CREDENTIAL_READ_LIMIT } from "./live-credential";
 import { primaryD1 } from "./observed-d1";
 import { currentRequestContinent } from "./request-continent";
 import { SESSION_CHANGES_STALE_MS } from "./session-cache";
@@ -578,7 +579,8 @@ function objectAnswer<R extends ObjectAnswerRead>(
   const counted = (kind: string) => schedule(countLater(bindings, input.now, `object.${kind}`));
   const isValid = (read: R): read is Extract<R, { state: "valid" }> => read.state === "valid";
   return Effect.gen(function* () {
-    const first = yield* objectCall(readObject);
+    const limit = (yield* CheckingLiveCredential) ? LIVE_CREDENTIAL_READ_LIMIT : SESSION_TRUTH_CALL_LIMIT;
+    const first = yield* objectCall(readObject, limit);
     if (isValid(first) && !input.changedSince(first.syncedAt)) {
       counted("valid");
       return first;

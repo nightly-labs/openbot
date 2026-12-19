@@ -280,7 +280,9 @@ export function createWorkerHandler(
             return runAttempt(currentRequest);
           },
           {
-            canRetry: () => currentRequest.body === null || nextClone !== null,
+            canRetry: () =>
+              currentRequest.headers.get("Upgrade")?.toLowerCase() !== "websocket" &&
+              (currentRequest.body === null || nextClone !== null),
             onRetry: (response) => {
               void response?.body?.cancel().catch(() => undefined);
               if (nextClone) {

@@ -4844,6 +4844,7 @@ export async function createApplicationServices({
     HostLiveConnection.layer({
       apiUrl: () => centralAuth.resolveApiUrl("/"),
       target: () => {
+        if (localServerChild && !host.localServerPublished()) return null;
         const status = host.getStatus();
         if (status.phase !== "online" || !status.serverId) return null;
         const credential = centralAuth.hostSiteCredential(status.serverId);
@@ -4871,10 +4872,12 @@ export async function createApplicationServices({
     refreshHostLive(restart);
   };
   host.on("changed", hostLiveHostChanged);
+  centralAuth.on("hostCredentialChanged", hostLiveHostChanged);
   centralAuth.on("changed", hostLiveAuthChanged);
   refreshHostLive(false);
   teardown.push(TEARDOWN_ORDER.hostLive, "the host live socket", () => {
     host.off("changed", hostLiveHostChanged);
+    centralAuth.off("hostCredentialChanged", hostLiveHostChanged);
     centralAuth.off("changed", hostLiveAuthChanged);
     return hostLive.dispose();
   });
@@ -5386,7 +5389,7 @@ export async function createApplicationServices({
               signalIngress.reconnect();
               eventsRuntime.setAccountPrincipal(webhookPrincipal());
               eventsRuntime.syncRoutes({ all: true });
-              return host.publishLocalServer();
+              return host.publishLocalServer().pipe(Effect.tap(() => Effect.sync(hostLiveHostChanged)));
             }),
           unpublish: () =>
             host.unpublishLocalServer().pipe(

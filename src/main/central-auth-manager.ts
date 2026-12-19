@@ -123,6 +123,7 @@ import type { WatchWearPush, WatchWidgetPush } from "./watch-widget-push";
 
 interface CentralAuthEvents {
   changed: [state: CentralAuthState];
+  hostCredentialChanged: [];
   ownerTransfersListed: [];
   extensionSignInRequestsChanged: [];
 }
@@ -724,7 +725,7 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
           cause: new Error(sourceText("error.auth.accountChangedDuringRegister")),
         });
       }
-      if (result.machineToken) this.#teamHostTokens.set(input.hostId.toLowerCase(), result.machineToken);
+      if (result.machineToken) this.useHostCredential(input.hostId, result.machineToken);
       yield* this.#writeStoredSession();
       return result;
     },
@@ -764,8 +765,11 @@ export class CentralAuthManager extends EventEmitter<CentralAuthEvents> {
   ).bind(this);
 
   useHostCredential(hostId: string, machineToken: string | null): void {
-    if (machineToken === null) this.#teamHostTokens.delete(hostId.toLowerCase());
-    else this.#teamHostTokens.set(hostId.toLowerCase(), machineToken);
+    const key = hostId.toLowerCase();
+    if ((this.#teamHostTokens.get(key) ?? null) === machineToken) return;
+    if (machineToken === null) this.#teamHostTokens.delete(key);
+    else this.#teamHostTokens.set(key, machineToken);
+    this.emit("hostCredentialChanged");
   }
 
   hostSiteCredential(hostId: string): { hostId: string; machineToken: string } | null {

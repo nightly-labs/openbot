@@ -6,6 +6,7 @@ import type { AccountLive, AccountLiveAccount } from "./account-live-object";
 import { browserSessionToken } from "./browser-api";
 import { sha256 } from "./crypto";
 import { runApiResponse } from "./effect-runtime";
+import { CheckingLiveCredential } from "./live-credential";
 import {
   apiError,
   authErrorResponse,
@@ -27,7 +28,7 @@ const liveAccount = Effect.fn("AccountLive.account")(function* (credential: stri
     const check = yield* service.checkAccessToken(credential);
     if (check.status !== "valid") return null;
     const user = yield* service.authenticateAccessToken(credential, "replica");
-    if (!user) return null;
+    if (!user || check.expiresAt <= Date.now()) return null;
     return {
       userId: user.id,
       account: {
@@ -60,12 +61,12 @@ const openLiveSocket = Effect.fn("AccountLive.open")(function* (
     return apiError(403, "browser_request_refused", "The browser request was refused.");
   const credential = browser ? browserSessionToken(request) : bearerCredential(request);
   if (!credential) return apiError(401, "sign_in_required", "Sign in is required.");
-  const signedIn = yield* liveAccount(credential, browser);
+  const signedIn = yield* liveAccount(credential, browser).pipe(Effect.provideService(CheckingLiveCredential, true));
   if (!signedIn) return apiError(401, "sign_in_required", "Sign in is required.");
-  const stub = namespace.get(namespace.idFromName(signedIn.userId));
-  return yield* Effect.tryPromise(() => stub.fetch(objectRequest(request, signedIn.account))).pipe(
-    Effect.orElseSucceed(liveConnectionUnavailable),
-  );
+  if (request.signal.aborted) return liveConnectionUnavailable();
+  return yield* Effect.tryPromise(() =>
+    namespace.get(namespace.idFromName(signedIn.userId)).fetch(objectRequest(request, signedIn.account)),
+  ).pipe(Effect.orElseSucceed(liveConnectionUnavailable));
 });
 
 export function accountLiveResponse(request: Request, bindings: AccountLiveBindings): Promise<Response> {

@@ -16,6 +16,7 @@ import {
   revokedAccountRemoteSessions,
 } from "./auth-event-push";
 import { sha256 } from "./crypto";
+import { CheckingLiveCredential } from "./live-credential";
 import { clientReplicaD1, d1Wrote, primaryD1, replicaD1 } from "./observed-d1";
 import { RequestSessionOwners } from "./request-session-owners";
 import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
@@ -517,9 +518,12 @@ export class D1AuthRepository implements AuthRepository {
         shared: cache !== null && mark !== null,
       }),
     );
-    if (Result.isFailure(answered)) return yield* this.#recentAnswer(locator, cache, now);
+    const live = yield* CheckingLiveCredential;
+    const checkedAt = live ? Date.now() : now;
+    if (Result.isFailure(answered)) return yield* this.#recentAnswer(locator, cache, checkedAt);
     const valid = answered.success;
-    if (!valid) return null;
+    if (!valid || (live && valid.expiresAt <= checkedAt)) return null;
+    if (live && valid.usedAt <= checkedAt - SESSION_IDLE_TIMEOUT_MS) return yield* sessionAnswerUnavailable();
     const tokenHash = valid.tokenHash ?? ("tokenHash" in locator ? locator.tokenHash : undefined);
     if (tokenHash) (yield* RequestSessionOwners)?.set(tokenHash, userId);
     if (this.#activity) this.#activity({ kind: "auth", userId, sessionId, lastUsedAt: valid.usedAt, now });

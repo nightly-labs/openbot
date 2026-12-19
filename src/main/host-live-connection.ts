@@ -10,10 +10,9 @@ import {
   hostLivePath,
 } from "@openbot/contracts/account-live";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
-import { liveRetryAfterMs } from "@openbot/team-client/account-live";
 import { Context, Effect, Fiber, Layer, Option, Schema, Scope, Semaphore } from "effect";
-import { HttpsProxyAgent } from "https-proxy-agent";
 import WebSocket from "ws";
+import { liveMessageText, openLiveWebSocket } from "./live-websocket";
 import { proxyUrlFromRules } from "./signal-ingress";
 
 export interface HostLiveTarget {
@@ -85,13 +84,6 @@ function hostLiveUrl(apiUrl: string, hostId: string): string {
   return url.toString();
 }
 
-function messageText(data: WebSocket.RawData, isBinary: boolean): string | null {
-  if (isBinary) return null;
-  if (Buffer.isBuffer(data)) return data.toString("utf8");
-  if (Array.isArray(data)) return Buffer.concat(data).toString("utf8");
-  return Buffer.from(data).toString("utf8");
-}
-
 function between(minMs: number, maxMs: number): number {
   return minMs + Math.random() * (maxMs - minMs);
 }
@@ -105,10 +97,10 @@ const REFUSED: SessionOutcome = { kind: "refused" };
 const DISABLED: SessionOutcome = { kind: "disabled" };
 const FAILED: SessionOutcome = { kind: "failed", retryAfterMs: 0 };
 
-function outcomeOfResponse(status: number | undefined, retryAfter: string | undefined): SessionOutcome {
+function outcomeOfResponse(status: number | undefined, retryAfterMs: number): SessionOutcome {
   if (status === 401 || status === 403) return REFUSED;
   if (status === 404) return DISABLED;
-  return { kind: "failed", retryAfterMs: liveRetryAfterMs(status, retryAfter) };
+  return { kind: "failed", retryAfterMs };
 }
 
 function openSession(
@@ -119,12 +111,12 @@ function openSession(
   events: SessionEvents,
 ) {
   return Effect.callback<SessionOutcome>((resume) => {
-    const socket = new WebSocket(url, {
-      headers: { Authorization: `Bearer ${credential}` },
-      handshakeTimeout: timings.handshakeTimeoutMs,
-      ...(proxyUrl ? { agent: new HttpsProxyAgent(proxyUrl) } : {}),
-    });
+    const connection = openLiveWebSocket(url, credential, proxyUrl, timings.handshakeTimeoutMs, (status, delay) =>
+      finish(outcomeOfResponse(status, delay)),
+    );
+    const { socket } = connection;
     let openedAt: number | null = null;
+    let answeredPing = false;
     let finished = false;
     let pingTimer: ReturnType<typeof setInterval> | null = null;
     let pongTimer: ReturnType<typeof setTimeout> | null = null;
@@ -136,10 +128,7 @@ function openSession(
       if (pongTimer) clearTimeout(pongTimer);
       pingTimer = null;
       pongTimer = null;
-      socket.removeAllListeners();
-      socket.on("error", () => undefined);
-      if (graceful && socket.readyState === WebSocket.OPEN) socket.close(1000);
-      else socket.terminate();
+      connection.release(graceful);
     };
 
     const finish = (outcome: SessionOutcome) => {
@@ -153,13 +142,9 @@ function openSession(
     const ping = () => {
       if (pongTimer || socket.readyState !== WebSocket.OPEN) return;
       socket.send(ACCOUNT_LIVE_PING);
-      pongTimer = setTimeout(finishOpen, timings.pongTimeoutMs);
+      pongTimer = setTimeout(() => (answeredPing ? finishOpen() : finish(FAILED)), timings.pongTimeoutMs);
     };
 
-    socket.on("unexpected-response", (_request, response) => {
-      response.resume();
-      finish(outcomeOfResponse(response.statusCode, response.headers["retry-after"]));
-    });
     socket.on("open", () => {
       openedAt = Date.now();
       pingTimer = setInterval(ping, timings.pingIntervalMs);
@@ -170,13 +155,14 @@ function openSession(
       });
     });
     socket.on("message", (data, isBinary) => {
-      const text = messageText(data, isBinary);
+      const text = liveMessageText(data, isBinary);
       if (text === null) return;
       if (text !== ACCOUNT_LIVE_PONG) {
         events.message(text);
         return;
       }
       if (!pongTimer) return;
+      answeredPing = true;
       clearTimeout(pongTimer);
       pongTimer = null;
     });
@@ -252,9 +238,12 @@ export class HostLiveConnection extends Context.Service<
 
         const session = Effect.fn("HostLive.session")(function* (target: HostLiveTarget) {
           const url = hostLiveUrl(options.apiUrl(), target.hostId);
-          const proxyUrl = proxyUrlFromRules(yield* options.resolveProxy(url.replace(/^ws/u, "http")));
           status = "connecting";
-          return yield* openSession(url, target.credential, proxyUrl, timings, events);
+          const rules = yield* options
+            .resolveProxy(url.replace(/^ws/u, "http"))
+            .pipe(Effect.timeoutOption(timings.handshakeTimeoutMs));
+          if (Option.isNone(rules)) return FAILED;
+          return yield* openSession(url, target.credential, proxyUrlFromRules(rules.value), timings, events);
         });
 
         const run = Effect.fn("HostLive.run")(function* (target: HostLiveTarget) {
