@@ -5,7 +5,7 @@ import { createEffect, createSignal, For, onCleanup, Show, untrack } from "solid
 import { CircleCheck, CircleDot, RotateCcw, TriangleAlert } from "../../icons";
 import { useText } from "../../text";
 
-type RestartServer = Pick<ServerSummary, "id" | "name" | "state" | "hostedIssue">;
+type RestartServer = Pick<ServerSummary, "id" | "name" | "state" | "hostedIssue" | "connectionSequence">;
 type RestartPhase = "confirm" | "stopping" | "starting" | "online" | "failed";
 type StepStatus = "done" | "active" | "failed" | "pending";
 
@@ -31,6 +31,7 @@ export function RestartServerDialog(props: {
   let run = 0;
   let requestDone = false;
   let wentDown = false;
+  let connectionSequenceAtStart = 0;
   let lastIssue: RestartServer["hostedIssue"] = null;
   let clock: ReturnType<typeof setInterval> | undefined;
   let primaryButton: HTMLButtonElement | undefined;
@@ -90,7 +91,7 @@ export function RestartServerDialog(props: {
     reset();
   }
 
-  function follow(server: Pick<RestartServer, "state" | "hostedIssue"> | null): void {
+  function follow(server: Pick<RestartServer, "state" | "hostedIssue" | "connectionSequence"> | null): void {
     if (!restarting() || !server) return;
     const down = server.state !== "online" && server.state !== "incompatible";
     if (down) wentDown = true;
@@ -103,13 +104,19 @@ export function RestartServerDialog(props: {
     lastIssue = issue;
     if (down) {
       if (phase() === "stopping") setPhase("starting");
-    } else if (wentDown) finish("online");
+    } else if (wentDown || (server.connectionSequence ?? 0) > connectionSequenceAtStart) finish("online");
   }
 
   createEffect(
     () => {
       const server = restartServer();
-      return server ? { state: server.state, hostedIssue: server.hostedIssue ?? null } : null;
+      return server
+        ? {
+            state: server.state,
+            hostedIssue: server.hostedIssue ?? null,
+            connectionSequence: server.connectionSequence ?? 0,
+          }
+        : null;
     },
     (server) => untrack(() => follow(server)),
   );
@@ -120,6 +127,7 @@ export function RestartServerDialog(props: {
     stopClock();
     requestDone = false;
     wentDown = false;
+    connectionSequenceAtStart = server.connectionSequence ?? 0;
     setRestartId(server.id);
     setError(null);
     setElapsed(0);
