@@ -55,6 +55,8 @@ const PROGRESS_PUBLISH_MS = 150;
 
 const AGENT_STARTED_UNFINISHED_TASKS = 8;
 
+export const IDLE_THREAD_ARCHIVE_MS = 14 * 24 * 60 * 60_000;
+
 export const START_TASK_TOOL = "start_task";
 
 export const MESSAGE_TASK_TOOL = "message_task";
@@ -123,6 +125,7 @@ export interface AgentTasksHooks {
   sideProgress?: (taskId: string) => string | undefined;
   sideSessionActive?: (taskId: string) => boolean;
   backgroundWork(agentId: string, threadId: string): boolean;
+  waitsForUser(agentId: string, threadId: string): boolean;
   activeRoutineIds(agentId: string): ReadonlySet<string>;
   archived(agentId: string, tasks: readonly AgentThreadRecord[]): Effect.Effect<void>;
   turnAnswer(agentId: string, threadId: string, turnId: string): string | null;
@@ -275,6 +278,7 @@ export class AgentTasks implements TaskLanes {
   create(agentId: string, text: string, origin: AgentThreadOrigin): AgentThreadRecord {
     const title = taskTitle(text);
     if (!title) throw new Error(sourceText("error.backend.threadTitleRequired"));
+    if (origin === "user") this.#archiveOldestToFreeAPlace(agentId);
     this.#requireRoom(agentId);
     const task = this.#store.create({ agentId, origin, title, titleSource: origin === "agent" ? "agent" : "auto" });
     this.#conversation.registerTaskThread(agentId, task.threadId);
@@ -479,7 +483,10 @@ export class AgentTasks implements TaskLanes {
     yield* branchStep("source-busy", () => {
       if (source.running) throw new Error(sourceText("error.backend.branchSourceBusy"));
     });
-    yield* branchStep("thread-limit", () => this.#requireRoom(input.agentId));
+    yield* branchStep("thread-limit", () => {
+      this.#archiveOldestToFreeAPlace(input.agentId);
+      this.#requireRoom(input.agentId);
+    });
     const messages = yield* branchStep("message-not-found", () => {
       const rows = this.#store.branchSource(source.threadId, input.messageId);
       if (!rows) throw new Error(sourceText("error.backend.branchMessageNotFound"));
@@ -558,6 +565,41 @@ export class AgentTasks implements TaskLanes {
     return routineId === null
       ? this.#store.openTaskIds(agentId, "ordinary").length >= INPUT_LIMITS.agentTasks
       : this.#store.openTaskIds(agentId, "routine").length >= INPUT_LIMITS.agentRoutines;
+  }
+
+  archiveIdleThreads(agentIds: readonly string[], now: number = Date.now()): void {
+    const lastActivityBefore = now - IDLE_THREAD_ARCHIVE_MS;
+    for (const agentId of agentIds)
+      this.#archiveIdle(
+        agentId,
+        this.#idleOrdinaryThreads(agentId).filter((task) => Date.parse(task.updatedAt) < lastActivityBefore),
+      );
+  }
+
+  #archiveOldestToFreeAPlace(agentId: string): void {
+    const placesToFree = this.#store.openTaskIds(agentId, "ordinary").length + 1 - INPUT_LIMITS.agentTasks;
+    if (placesToFree > 0) this.#archiveIdle(agentId, this.#idleOrdinaryThreads(agentId).slice(0, placesToFree));
+  }
+
+  #idleOrdinaryThreads(agentId: string): AgentThreadRecord[] {
+    return this.#store
+      .openTaskIds(agentId, "ordinary")
+      .flatMap((taskId) => this.#store.task(taskId) ?? [])
+      .filter(
+        (task) =>
+          !this.#hooks.sideSessionActive?.(task.taskId) &&
+          this.#finished(task) &&
+          this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0 &&
+          !this.#hooks.waitsForUser(task.agentId, task.threadId),
+      )
+      .sort((left, right) => left.updatedAt.localeCompare(right.updatedAt));
+  }
+
+  #archiveIdle(agentId: string, tasks: readonly AgentThreadRecord[]): void {
+    if (tasks.length === 0) return;
+    for (const task of tasks) this.#closeQuietly(task);
+    this.#hooks.fork(this.#hooks.archived(agentId, tasks));
+    this.changed(agentId);
   }
 
   #requireRoom(agentId: string, routineId: string | null = null): void {
@@ -652,6 +694,11 @@ export class AgentTasks implements TaskLanes {
     this.#progress.delete(task.taskId);
     this.#stoppedTurns.delete(task.taskId);
     this.#userStops.delete(task.taskId);
+  }
+
+  restore(task: AgentThreadRecord): void {
+    if (task.closedAt !== null && task.routineId === null) this.#archiveOldestToFreeAPlace(task.agentId);
+    this.reopen(task);
   }
 
   reopen(task: AgentThreadRecord): void {
