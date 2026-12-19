@@ -9,6 +9,7 @@ import { type CuaDriverAnswer, CuaDriverDaemonClient } from "./cua-driver-daemon
 const REMOTE_TURN_ID = "shared-computer";
 const REMOTE_SESSION_IDLE_MS = 300_000;
 const CALL_TIMEOUT_MS = 90_000;
+const BROWSER_PREPARE_TIMEOUT_MS = 150_000;
 const LIST_TIMEOUT_MS = 10_000;
 const MAX_ANSWER_BYTES = 48 * 1024 * 1024;
 const SCREENSHOT_SIDE = 1568;
@@ -234,6 +235,7 @@ export class RemoteComputerUse {
     agent: RemoteComputerUseAgent,
     tool: string,
     args: DynamicRecord,
+    approvalDeadline: number,
   ): Effect.Effect<ClientComputerResult, ClientComputerFailed> {
     const tapId = remoteComputerUseId(agent.serverId, agent.agentId);
     const refused = this.refusal(agent, tool);
@@ -243,7 +245,11 @@ export class RemoteComputerUse {
       if (this.#sessions.get(tapId) !== session)
         return Effect.fail(failed("The person stopped Computer Use for this agent."));
       this.#touch(tapId, session);
-      return session.client.call(tool, withScreenshotSize(tool, args)).pipe(
+      const timeoutMs =
+        tool === "browser_prepare"
+          ? Math.min(BROWSER_PREPARE_TIMEOUT_MS, CALL_TIMEOUT_MS + Math.max(0, approvalDeadline - Date.now()))
+          : CALL_TIMEOUT_MS;
+      return session.client.call(tool, withScreenshotSize(tool, args), timeoutMs).pipe(
         Effect.mapError((error) => failed(error.message)),
         Effect.flatMap((answer) => this.#result(answer)),
       );

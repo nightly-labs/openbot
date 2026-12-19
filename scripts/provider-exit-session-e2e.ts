@@ -245,7 +245,8 @@ function driverRuntime(name: string) {
   const announced = { count: 0 };
   runtime.onMcpServerChanged(() => {
     announced.count += 1;
-    void runCauseEffect(agents.notifyComputerUseChanged()).catch(() => {});
+    const timing = runtime.mcpServerForProviders() ? "after-background-work" : "now";
+    void runCauseEffect(agents.notifyComputerUseChanged(timing)).catch(() => {});
   });
   return { runtime, announced, daemon, quit };
 }

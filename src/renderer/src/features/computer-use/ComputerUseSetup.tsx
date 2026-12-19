@@ -34,6 +34,7 @@ import { computerUsePort } from "./computer-use-port";
 
 export interface ComputerUseSetupProps {
   variant: "settings" | "compact";
+  canChangeBrowserProfileAccess?: boolean;
 }
 
 const PERMISSION_DETAILS: Record<
@@ -292,7 +293,7 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
         </Alert>
       </Show>
 
-      <Show when={props.variant === "settings" && (state()?.status === "ready" || state()?.browserProfileAccess)}>
+      <Show when={props.canChangeBrowserProfileAccess && state() !== null}>
         <ItemGroup class="settings-modal-card computer-use-card">
           <SwitchField
             data-settings-row="computerUse.browserProfileAccess.title"

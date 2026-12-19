@@ -209,12 +209,11 @@ with no error. Codex staleness needs no separate signal, because
 `toolFingerprint` already folds the MCP entries and a changed fingerprint forces a replacement
 session. `onMcpServerChanged` is what refreshes the agent runtimes, which deactivates every
 stored provider session: the next turn starts a new one, which keeps the public thread and loses
-what the provider held privately. So it reports two moments only — the entry appearing on a start a
-user asked for, and the daemon dying under OpenBot. It is quiet for a grant given while the daemon
-serves, which changes the state and not the tool set; for the startup warm-up, which settles the
-entry the stored sessions already had; and for the stop at teardown, which happens at order 55,
-before the agent service at 110, and would otherwise deactivate on every quit the sessions the next
-run is meant to resume.
+what the provider held privately. OpenBot sends the event when the user starts or restarts the driver or
+when the daemon stops unexpectedly. If the driver is available, the refresh waits for background
+work to finish. If the driver is gone, the refresh takes effect at once. A permission change that
+keeps the driver running does not change the tool set. Startup and shutdown do not send the event,
+so OpenBot can resume stored sessions on the next start.
 
 `capabilities.computerUse` is pushed by main from the daemon's own permission answer. It is no
 longer probed from Codex `plugin/list`, which is why the capability now reports the same state for
@@ -300,6 +299,8 @@ The grant applies to all agents with Computer Use on this computer, including an
 the user lets operate this computer through `user_computer`. A joined server cannot change the
 switch. The agent uses `get_browser_state` and follows the driver's setup request for
 `browser_prepare` with the same process, window and session and the `existing_profile` strategy.
+On a shared computer, this call can use up to 60 seconds of unused approval time in addition
+to the usual 90 seconds. The host deadline stays the same.
 The driver can enable remote debugging in Chrome. It checks which process owns the connection.
 The agent must stop on refusal. Turning the switch off closes the connection and prevents a new
 attachment. It does not sign the user out.
@@ -386,8 +387,8 @@ proxy's sockets open: when the tap closes them, the proxy stops and the provider
 (`error.computerUse.stoppedByUser`) in answer order, and does not reach the driver. The agent
 reads the refusal and continues without Computer Use. The tap follows the agent's running threads
 from the `turn-started` and `turn-completed` events. A stop applies to the threads that run at the
-time of the stop, and ends when the last of them completes without a continuation. Another thread
-of the same agent that ends does not end the stop. When the agent runs no turn, a stop does nothing,
+time of the stop, and ends when the last of them completes without a continuation. A driver restart keeps the stop in effect.
+Another thread of the same agent that ends does not end the stop. When the agent runs no turn, a stop does nothing,
 so a late menu click cannot refuse the next turn. When the stop ends, at the
 agent's next tool call, the tap first sends `start_session` with the old session ID on the proxy's
 connection, which revives the session, and drops that answer. A `session_begin` from another

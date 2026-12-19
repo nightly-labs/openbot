@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { type DynamicRecord, isDynamicRecord, isValueArray } from "@openbot/contracts/runtime-values";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { CuaDriverDaemonClient } from "../src/main/cua-driver-daemon-client";
 import { CuaDriverRuntime } from "../src/main/cua-driver-runtime";
@@ -89,8 +90,14 @@ async function checkProfile(directory: string, pid: number) {
     driver = runtime(directory);
     assert.equal((await Effect.runPromise(driver.state())).browserProfileAccess, false);
     await checkDenied(client, args);
+    driver.agentTurnStarted(SESSION, "stopped-turn");
+    await Effect.runPromise(driver.stopAgentComputerUse(SESSION));
     const enabled = await Effect.runPromise(driver.setBrowserProfileAccess(true));
     assert.equal(enabled.browserProfileAccess, true);
+    const stopped = await Effect.runPromise(client.call("list_windows", { pid }));
+    assert.deepEqual(stopped, { ok: false, error: sourceText("error.computerUse.stoppedByUser") });
+    driver.agentTurnEnded(SESSION, "stopped-turn");
+    assert.deepEqual(await fixtureWindow(client, pid), window);
     await Effect.runPromise(client.close());
     await Effect.runPromise(driver.stop());
     driver = runtime(directory);
@@ -100,6 +107,7 @@ async function checkProfile(directory: string, pid: number) {
       signedIn: true,
       copiedProfile: false,
       debuggingEnabledByDriver: attached.side_effects.enabled_remote_debugging,
+      stopSurvivedRestart: true,
       saved: true,
       revoked: true,
     };
