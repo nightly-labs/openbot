@@ -26,9 +26,8 @@ interface Codec {
   };
 }
 
-const loadCodec: () => Promise<Codec> = createRequire(import.meta.url)(
-  "@cornerstonejs/codec-libjpeg-turbo-8bit/wasmjs",
-);
+const require = createRequire(import.meta.url);
+const loadCodec: () => Promise<Codec> = require("@cornerstonejs/codec-libjpeg-turbo-8bit/wasmjs");
 
 function halve(source: Uint8Array, target: Uint8Array, info: ImageInfo): void {
   const data = new DataView(source.buffer, source.byteOffset, source.byteLength);
