@@ -110,6 +110,7 @@ export interface VaultItems {
     cards: VaultCardForAgent[];
     contacts: VaultContactForAgent[];
   };
+  hiddenFromAgent(agentId: string): number;
   cardSecret(cardId: string, agentId: string): VaultCardSecret | null;
   cardFillApproved(cardId: string, page: string, frames: readonly string[]): boolean;
   approveCardFill(cardId: string, page: string, frames: readonly string[]): Effect.Effect<void, PasswordVaultError>;
