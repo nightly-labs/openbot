@@ -13,6 +13,8 @@ import { type PreferenceFileFailure, PreferenceStore } from "./preference-file";
 
 const logger = createOpenBotLogger("host-turn-limits");
 
+export const DESKTOP_AUTOMATIC_TURN_LIMIT = 16;
+
 function savedLimit<T>(name: string, value: unknown, isValid: (value: unknown) => value is T): T | null {
   if (isValid(value)) return value;
   if (value !== null && value !== undefined)
@@ -49,13 +51,17 @@ export class HostTurnLimitsPreferenceStore {
     return {
       turnLimit,
       agentTaskLimit,
-      automaticTurnLimit: this.#automaticTurnLimit(),
+      automaticTurnLimit: this.automaticTurnLimit(),
       defaultAgentTaskLimit: AGENT_TASK_LIMIT_DEFAULT,
     };
   }
 
   turnLimit(): HostTurnLimit | null {
     return this.#store.get().turnLimit;
+  }
+
+  automaticTurnLimit(): number | null {
+    return this.#automaticTurnLimit();
   }
 
   agentTaskLimit(): number {
