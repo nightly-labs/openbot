@@ -64,7 +64,7 @@ import {
 } from "@openbot/ui/features/conversation/ContextUsage";
 import { type OpenWaitItem, OpenWaits } from "@openbot/ui/features/conversation/OpenWaits";
 import { SpeakingBar } from "@openbot/ui/features/conversation/SpeakingBar";
-import { ComposerVoiceControls } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
+import { ComposerVoiceControls, voicePlaceholder } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
 import { useText } from "@openbot/ui/text";
 import { usesTouchLayout } from "@openbot/ui/utils";
 import { createEffect, createMemo, createSignal, createStore, For, Loading, lazy, Show, snapshot } from "solid-js";
@@ -168,6 +168,7 @@ export function ConversationComposer() {
     dismissVoiceLanguageNotice,
     chooseOtherVoiceLanguage,
     voiceLiveText,
+    voiceLivePreview,
     voicePhase: sharedVoicePhase,
     voiceThreadKey,
     voiceModelProgress,
@@ -189,6 +190,10 @@ export function ConversationComposer() {
   } = useConversationViewScope();
   const { t, format, errorMessage, sourceText: localizeSourceText } = useText();
   const voicePhase = () => (voiceThreadKey() === undefined ? sharedVoicePhase() : "idle");
+  const voiceStatusText = () => {
+    const key = voicePlaceholder(voicePhase(), voiceLivePreview());
+    return key ? t(key) : undefined;
+  };
   const threadVoiceBusy = () => voiceThreadKey() !== undefined && sharedVoicePhase() !== "idle";
   const messageLabel = () =>
     channel
@@ -1005,7 +1010,8 @@ export function ConversationComposer() {
               value={currentDraft().text}
               disabled={submitting() || voicePhase() === "transcribing" || editorLocked() || savePending()}
               placeholder={
-                !agentReady()
+                voiceStatusText() ??
+                (!agentReady()
                   ? props.agentsConnecting
                     ? t("common.connecting")
                     : props.runtime || props.server?.kind === "remote"
@@ -1021,9 +1027,9 @@ export function ConversationComposer() {
                     ? t("composer.placeholder.reply")
                     : composerAnswersPrompt()
                       ? t("composer.placeholder.answer")
-                      : messageLabel()
+                      : messageLabel())
               }
-              suggestion={promptSuggestion()}
+              suggestion={voiceStatusText() ? undefined : promptSuggestion()}
               onDismissSuggestion={dismissPromptSuggestion}
               ariaLabel={channel ? t("channel.composer.label") : messageLabel()}
               focusRequest={composerFocusRequest()}

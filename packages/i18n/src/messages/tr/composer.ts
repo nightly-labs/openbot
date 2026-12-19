@@ -83,6 +83,8 @@ export const messages = {
   "composer.voice.starting": "Ses kaydı başlatılıyor",
   "composer.voice.requesting": "Mikrofon erişimi talep ediliyor",
   "composer.voice.transcribing": "Sesli istem metne dökülüyor",
+  "composer.voice.transcribingPlaceholder": "Kayıt metne dökülüyor…",
+  "composer.voice.textAfterStop": "Kaydı durdurduğunuzda metin burada görünür.",
   "composer.voice.start": "İstemi sesle oluştur",
   "composer.voice.blocked":
     "Mikrofon erişimi engellenmiş. Sistem ayarlarından OpenBot'un mikrofonu kullanmasına izin verin.",

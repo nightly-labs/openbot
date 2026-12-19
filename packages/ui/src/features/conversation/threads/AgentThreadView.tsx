@@ -88,7 +88,11 @@ import {
 } from "@openbot/ui/features/conversation/SelectionActions";
 import { SubagentGroup } from "@openbot/ui/features/conversation/Subagents";
 import type { SendShortcut } from "@openbot/ui/features/conversation/send-shortcut";
-import { ComposerVoiceControls, type VoicePhase } from "@openbot/ui/features/conversation/VoiceRecordingMorph";
+import {
+  ComposerVoiceControls,
+  type VoicePhase,
+  voicePlaceholder,
+} from "@openbot/ui/features/conversation/VoiceRecordingMorph";
 import { type TextValue, useText } from "@openbot/ui/text";
 import { userErrorKeepsDetails } from "@openbot/user-errors";
 import type { JSX } from "@solidjs/web";
@@ -189,6 +193,7 @@ export interface AgentThreadVoice {
   phase: VoicePhase;
   blocked: boolean;
   liveText: string;
+  livePreview?: boolean;
   levels: readonly number[];
   elapsedSeconds: number;
   modelProgress: number | null;
@@ -656,6 +661,10 @@ export function AgentThreadView(props: AgentThreadViewProps) {
   const voicePhase = () => props.voice?.phase ?? "idle";
   const recording = () => voicePhase() === "recording";
   const voiceBusy = () => voicePhase() !== "idle" && !recording();
+  const voiceStatusText = () => {
+    const key = voicePlaceholder(voicePhase(), props.voice?.livePreview);
+    return key ? t(key) : undefined;
+  };
   const send = async () => {
     if (!canSend()) return;
     if (recording()) {
@@ -1402,7 +1411,7 @@ export function AgentThreadView(props: AgentThreadViewProps) {
               onOpenTag={props.onOpenTag}
               attachments={props.draftAttachments}
               value={props.draft}
-              placeholder={props.replyTo ? t("composer.placeholder.reply") : placeholder()}
+              placeholder={voiceStatusText() ?? (props.replyTo ? t("composer.placeholder.reply") : placeholder())}
               ariaLabel={placeholder()}
               focusRequest={(props.focusRequest ?? 0) + replyFocus()}
               quoteRequest={quoteRequest()}

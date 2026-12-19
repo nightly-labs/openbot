@@ -83,6 +83,8 @@ export const messages = {
   "composer.voice.starting": "Запуск голосовой записи",
   "composer.voice.requesting": "Запрашиваем доступ к микрофону",
   "composer.voice.transcribing": "Расшифровываем голосовой запрос",
+  "composer.voice.transcribingPlaceholder": "Расшифровываем запись…",
+  "composer.voice.textAfterStop": "Текст появится здесь, когда вы остановите запись.",
   "composer.voice.start": "Надиктовать запрос",
   "composer.voice.blocked":
     "Доступ к микрофону заблокирован. Разрешите OpenBot пользоваться микрофоном в системных настройках.",

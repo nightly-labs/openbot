@@ -73,6 +73,8 @@ export const messages = {
   "composer.voice.starting": "正在開始語音錄製",
   "composer.voice.requesting": "正在申請麥克風權限",
   "composer.voice.transcribing": "正在轉寫語音指令",
+  "composer.voice.transcribingPlaceholder": "正在轉寫錄音…",
+  "composer.voice.textAfterStop": "停止錄音後，文字會顯示在這裡。",
   "composer.voice.start": "用語音建立指令",
   "composer.voice.blocked": "麥克風權限已被阻止。請在系統設定中允許 OpenBot 使用麥克風。",
   "composer.voice.noMicrophone": "找不到可用的麥克風。",
