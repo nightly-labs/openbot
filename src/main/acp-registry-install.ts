@@ -1,8 +1,6 @@
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmod, copyFile, mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
-import { promisify } from "node:util";
 import type { AcpRegistryDistribution } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
@@ -17,12 +15,11 @@ import {
   assertSafeArchive,
   extractArchive,
   extractZipTree,
+  listArchiveNames,
   rejectNonRegularFiles,
-  tarExecutable,
 } from "./provider-runtime-archive";
 import { ProviderRuntimeFailure, runtimeIO, runtimeSync, toProviderRuntimeFailure } from "./provider-runtime-effects";
 
-const execFileAsync = promisify(execFile);
 function registryTarget(platform = process.platform, arch = process.arch): string {
   return `${platform === "win32" ? "windows" : platform}-${arch === "arm64" ? "aarch64" : arch === "x64" ? "x86_64" : arch}`;
 }
@@ -93,13 +90,8 @@ export const prepareRegistryAgent = Effect.fn("AcpRegistry.prepare")(function* (
     if (pathname.endsWith(".zip"))
       yield* extractZipTree(archive, payload, "", sourceText("error.provider.nativeArchiveInvalid"));
     else if (pathname.endsWith(".tar.gz") || pathname.endsWith(".tgz")) {
-      const listing = yield* runtimeIO((signal) =>
-        execFileAsync(tarExecutable(), ["-tzf", archive], { signal, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }),
-      );
-      const roots = listing.stdout
-        .split(/\r?\n/u)
-        .filter(Boolean)
-        .map((name) => archiveEntryName(name).split("/")[0] ?? "");
+      const names = yield* listArchiveNames(archive);
+      const roots = names.map((name) => archiveEntryName(name).split("/")[0] ?? "");
       yield* assertSafeArchive(archive, roots, sourceText("error.provider.nativeArchiveInvalid"));
       yield* extractArchive(archive, payload);
     } else {
