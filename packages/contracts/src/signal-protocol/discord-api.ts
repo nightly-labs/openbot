@@ -174,6 +174,7 @@ export interface DiscordHistoryMessage {
   authorId: string;
   authorName: string;
   authorIsBot: boolean;
+  mentionsOpenBot?: boolean;
   content: string;
   replyToId: string | null;
   sentAt: string;
@@ -368,11 +369,13 @@ export function decodeDiscordHistory(value: unknown): DiscordHistoryMessage[] {
   return messages.map((entry) => {
     const item = record(entry);
     if (!isBoolean(item.authorIsBot)) invalid();
+    if (item.mentionsOpenBot !== undefined && !isBoolean(item.mentionsOpenBot)) invalid();
     return {
       id: snowflake(item.id),
       authorId: snowflake(item.authorId),
       authorName: text(item.authorName),
       authorIsBot: item.authorIsBot,
+      ...(isBoolean(item.mentionsOpenBot) ? { mentionsOpenBot: item.mentionsOpenBot } : {}),
       content: text(item.content),
       replyToId: nullableSnowflake(item.replyToId),
       sentAt: text(item.sentAt),
