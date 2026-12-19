@@ -10,6 +10,7 @@ import { BrowserHost } from "../src/backend/browser-host";
 import { BROWSER_DYNAMIC_TOOLS, BROWSER_SCRIPT_MAX_STEPS } from "../src/backend/browser-tools";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { DynamicToolCallParams, DynamicToolResult } from "../src/backend/protocol";
+import { waitForPresentedFrame } from "./browser-smoke-frames";
 import { parseBrowserToolText } from "./browser-snapshot-text";
 
 const argument = (name: string) => {
@@ -35,10 +36,27 @@ const scriptSchema = z.object({
   snapshot: snapshotSchema.optional(),
 });
 
+const signInForm = Promise.withResolvers<void>();
+let requestedStalledPage = false;
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
   response.setHeader("Content-Type", "text/html; charset=utf-8");
-  if (url.pathname === "/stalled-image" || url.pathname === "/never-commit") return;
+  if (url.pathname === "/start-sign-in") {
+    response.writeHead(302, { Location: "/slow-sign-in" }).end();
+    return;
+  }
+  if (url.pathname === "/slow-sign-in") {
+    response.write("<!doctype html><title>Sign in</title><body>");
+    void signInForm.promise.then(() => {
+      response.end('<input aria-label="Email"><a href="/never-commit">Continue</a>');
+    });
+    return;
+  }
+  if (url.pathname === "/never-commit") {
+    requestedStalledPage = true;
+    return;
+  }
+  if (url.pathname === "/stalled-image") return;
   if (url.pathname === "/slow-instances") {
     setTimeout(() => response.end("Instances: vm-1, vm-2"), 2_500);
     return;
@@ -717,6 +735,41 @@ async function main(): Promise<void> {
     recordCases("navigation-timeout-stops-busy-page", "tab-loads-after-busy-page-stops");
     await close(busy.tab.id);
 
+    phase("slow-click-redirect");
+    const signIn = await open("/sign-in");
+    await runCauseEffect(host.activate(signIn.tab.id));
+    await waitForPresentedFrame(signIn.contents);
+    const signInClick = await call("click", {
+      tabId: signIn.tab.id,
+      target: { kind: "role", role: "link", name: "Sign in" },
+      timeoutMs: 1_000,
+    });
+    assert.equal(signInClick.success, true, text(signInClick));
+    const status = z.object({ url: z.string(), loading: z.boolean() }).parse(parseBrowserToolText(text(signInClick)));
+    assert.equal(status.url, `${origin}/slow-sign-in`);
+    assert.equal(status.loading, true, "The click stopped the sign-in page before its form arrived.");
+    const pending = await readPage("snapshot", { tabId: signIn.tab.id, image: "never", full: true });
+    assert.equal(z.object({ loading: z.boolean() }).parse(pending.raw).loading, true);
+    signInForm.resolve();
+    const ready = await call("wait_for", { tabId: signIn.tab.id, text: "Continue", timeoutMs: 10_000 });
+    assert.equal(ready.success, true, text(ready));
+    const signInPage = await readPage("snapshot", { tabId: signIn.tab.id, image: "never", full: true });
+    assert(names(signInPage.page).includes("Email"), "The sign-in field did not appear after the redirect.");
+    recordCases("click-keeps-committed-redirect-loading", "sign-in-form-arrives-without-reload");
+    await waitForPresentedFrame(signIn.contents);
+    const stalledClick = await call("click", {
+      tabId: signIn.tab.id,
+      target: { kind: "role", role: "link", name: "Continue" },
+      snapshot: true,
+      timeoutMs: 1_000,
+    });
+    assert(requestedStalledPage, "The click did not request the stalled page.");
+    if (!stalledClick.success) assert.match(text(stalledClick), /timed out after its input reached the page/);
+    assert.equal(signIn.contents.getURL(), status.url);
+    assert.equal(signIn.contents.isLoading(), false, "The click left an uncommitted navigation running.");
+    recordCases("click-stops-uncommitted-page");
+    await close(signIn.tab.id);
+
     phase("slow-committed-page");
     const slow = await open("/form");
     const slowNavigate = await call("navigate", {
@@ -893,6 +946,7 @@ const PAGES: Record<string, string> = {
         document.querySelector("main").innerHTML = "<button type='button'>Loaded</button>";
       }, 1200);
     </script>`,
+  "/sign-in": `<!doctype html><a href="/start-sign-in">Sign in</a>`,
   "/slow-console": `<!doctype html><meta charset="utf-8"><title>Console</title>
     <header>Console header</header><main id="list">Loading instances</main>
     <img src="/stalled-image" alt="">
