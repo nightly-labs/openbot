@@ -44,6 +44,7 @@ const EDGE_STRIP = 4;
 const SHAPED_WINDOW = currentDevicePlatform() === "linux" || currentDevicePlatform() === "win32";
 const FITTED_WINDOW = currentDevicePlatform() === "darwin";
 const POINTER_ZONE_WHILE_MOVING = currentDevicePlatform() === "win32";
+const TIGHT_SHAPE = currentDevicePlatform() === "win32";
 const WIDEN_WAIT_MS = 250;
 const EXTENT_SETTLE_MS = 700;
 const EXTENT_SLACK = 4;
@@ -524,6 +525,7 @@ export function AgentDockSurface() {
             voice={voice}
             side={presentation()?.edge ?? "right"}
             tucked={tucked()}
+            tightShape={TIGHT_SHAPE}
             onShapeChange={
               SHAPED_WINDOW || FITTED_WINDOW
                 ? (parts) => {

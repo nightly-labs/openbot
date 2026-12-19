@@ -1,6 +1,7 @@
 import { attachmentReferenceIds, serializeAttachmentReference } from "@openbot/contracts/attachment-references";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { ChannelIcon, ChannelMember, DraftAttachment } from "@openbot/contracts/ipc";
+import { AGENT_DOCK_LIMITS } from "@openbot/contracts/ipc";
 import {
   AppWindow,
   ContextMenu,
@@ -70,13 +71,17 @@ import {
 import { AgentDockShelf, type AgentDockShelfItem, type AgentDockShelfResult } from "./AgentDockShelf";
 import {
   addCenterY,
+  DOCK_FRAME_X,
   DOCK_LEFT,
   DOCK_PAD,
   DOCK_WIDTH,
+  type DockShapeBox,
   dockBand,
+  dockHandleBoxes,
   dockHandlePath,
   dockHeight,
   dockPath,
+  dockShapeBoxes,
   HANDLE_STROKE,
   LIQUID_HEIGHT,
   LIQUID_WIDTH,
@@ -227,6 +232,7 @@ export interface AgentDockProps {
   onShelfChange?: ((shown: boolean) => void) | undefined;
   voice?: AgentDockVoice | undefined;
   onShapeChange?: ((parts: readonly AgentDockShapeRect[] | null) => void) | undefined;
+  tightShape?: boolean | undefined;
 }
 
 interface DockState {
@@ -302,8 +308,41 @@ const ADD_SEARCH_MIN = 9;
 const ADD_MORPH_MS = 200;
 const ADD_MORPH_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 const SHAPE_MARGIN = 14;
+const TIGHT_SHAPE_EDGE = 2;
+const NECK_REACH = 4;
+const SHELF_CARD_REACH = 8;
+const HANDLE_HIT_STROKE = HANDLE_STROKE * 5;
 const SEAT_DRAG_START = 4;
 const SEAT_DRAG_SCROLL = 0.25;
+
+interface StagePlacement {
+  onScreen: (x: number) => boolean;
+  box: (box: DockShapeBox) => AgentDockShapeRect;
+}
+
+function visibleBox(rect: AgentDockShapeRect): boolean {
+  return rect.width > 0 && rect.height > 0;
+}
+
+function grownBox(rect: AgentDockShapeRect, by: number): AgentDockShapeRect {
+  return { x: rect.x - by, y: rect.y - by, width: rect.width + by * 2, height: rect.height + by * 2 };
+}
+
+function grownBoxes(elements: readonly Element[], by: number): AgentDockShapeRect[] {
+  return elements
+    .map((element) => element.getBoundingClientRect())
+    .filter(visibleBox)
+    .map((rect) => grownBox(rect, by));
+}
+
+function unitedBoxes(rects: readonly AgentDockShapeRect[]): AgentDockShapeRect[] {
+  if (rects.length === 0) return [];
+  const left = Math.min(...rects.map((rect) => rect.x));
+  const top = Math.min(...rects.map((rect) => rect.y));
+  const right = Math.max(...rects.map((rect) => rect.x + rect.width));
+  const bottom = Math.max(...rects.map((rect) => rect.y + rect.height));
+  return [{ x: left, y: top, width: right - left, height: bottom - top }];
+}
 
 export function AgentDock(props: AgentDockProps) {
   const { t, errorMessage } = useText();
@@ -589,20 +628,64 @@ export function AgentDock(props: AgentDockProps) {
     const report = props.onShapeChange;
     if (!report) return;
     if (moving) return report(null);
+    report(props.tightShape ? tightShape() : paddedShape());
+  }
+
+  function shelfShownCards(): Element[] {
+    return shelf && !shelf.hidden ? shelfCards.map((card) => card.element) : [];
+  }
+
+  function paddedShape(): AgentDockShapeRect[] {
     const parts: Element[] = [dockEdge, ...(props.onDrag ? [handleHit] : [])];
     if (panelOpen.value > 0.001) parts.push(panelEdge);
-    if (shelf && !shelf.hidden) parts.push(...shelfCards.map((card) => card.element));
-    report(
-      parts
-        .map((element) => element.getBoundingClientRect())
-        .filter((rect) => rect.width > 0 && rect.height > 0)
-        .map((rect) => ({
-          x: rect.x - SHAPE_MARGIN,
-          y: rect.y - SHAPE_MARGIN,
-          width: rect.width + SHAPE_MARGIN * 2,
-          height: rect.height + SHAPE_MARGIN * 2,
-        })),
+    parts.push(...shelfShownCards());
+    return grownBoxes(parts, SHAPE_MARGIN);
+  }
+
+  function tightShape(): AgentDockShapeRect[] {
+    const frame = dockEdge.ownerSVGElement?.getBoundingClientRect();
+    const place = frame && visibleBox(frame) ? stagePlacement(frame) : null;
+    const panel =
+      panelOpen.value > 0.001 ? [...grownBoxes([panelEdge], TIGHT_SHAPE_EDGE), ...grownBoxes([neck], NECK_REACH)] : [];
+    const fixed = [...tightBody(place), ...panel];
+    const cards = grownBoxes(shelfShownCards(), SHELF_CARD_REACH);
+    const room = AGENT_DOCK_LIMITS.inputRects - 1 - fixed.length;
+    let handle = tightHandle(place);
+    if (handle.length + cards.length > room) handle = unitedBoxes(handle);
+    const cardRoom = room - handle.length;
+    return [...fixed, ...handle, ...(cards.length > cardRoom ? unitedBoxes(cards) : cards)];
+  }
+
+  function tightBody(place: StagePlacement | null): AgentDockShapeRect[] {
+    if (!place) return grownBoxes([dockEdge], TIGHT_SHAPE_EDGE);
+    return dockShapeBoxes(dockH.value, stretch.value, place.onScreen(DOCK_FRAME_X)).map((box) =>
+      grownBox(place.box(box), TIGHT_SHAPE_EDGE),
     );
+  }
+
+  function tightHandle(place: StagePlacement | null): AgentDockShapeRect[] {
+    if (!props.onDrag) return [];
+    if (!place) return grownBoxes([handleHit], HANDLE_HIT_STROKE / 2);
+    return dockHandleBoxes(dockH.value, stretch.value, HANDLE_HIT_STROKE / 2).map((box) => place.box(box));
+  }
+
+  function stagePlacement(frame: DOMRect): StagePlacement {
+    const scaleX = frame.width / LIQUID_WIDTH;
+    const scaleY = frame.height / LIQUID_HEIGHT;
+    const mirrored = props.side === "left";
+    const clientX = (x: number) => (mirrored ? frame.right - x * scaleX : frame.left + x * scaleX);
+    return {
+      onScreen: (x: number) => {
+        const placed = clientX(x);
+        return placed > 0.5 && placed < window.innerWidth - 0.5;
+      },
+      box: (box: DockShapeBox): AgentDockShapeRect => ({
+        x: Math.min(clientX(box.x), clientX(box.x + box.width)),
+        y: frame.top + box.y * scaleY,
+        width: box.width * scaleX,
+        height: box.height * scaleY,
+      }),
+    };
   }
 
   const menuPlacement = (): "right-end" | "left-end" => (props.side === "left" ? "right-end" : "left-end");
@@ -1338,7 +1421,7 @@ export function AgentDock(props: AgentDockProps) {
           <path class="agent-dock-handle-arc" stroke-width={HANDLE_STROKE} ref={(element) => (handleArc = element)} />
           <path
             class="agent-dock-handle-hit"
-            stroke-width={HANDLE_STROKE * 5}
+            stroke-width={HANDLE_HIT_STROKE}
             ref={(element) => (handleHit = element)}
             onPointerDown={startDrag}
           />
