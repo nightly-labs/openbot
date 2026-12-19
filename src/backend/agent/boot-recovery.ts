@@ -15,6 +15,7 @@ import type { AgentStore } from "../agent-store";
 import { mergeConversationSnapshots } from "../conversation-snapshots";
 import { FIRST_RETENTION_PRUNE_CURSOR, type RetentionPruneCursor } from "../database/retention-pruner";
 import { withTransaction } from "../database/sqlite-transaction";
+import { turnStartedAt } from "../delivery-turn-start";
 import { causeHelpers, reportOriginalFailure } from "../effect-boundary";
 import { LineTooLongError } from "../jsonl";
 import type { DeliveryContext, MailboxStore } from "../mailbox-store";
@@ -61,7 +62,7 @@ function firstDeliveryId(deliveryId: string, batchIds: ReadonlySet<string> | nul
 export interface BootRecoveryHooks {
   executionThreads?(): Array<{ id: string; threadId: string; channelId?: string }>;
   taskThreads?(): Array<{ id: string; threadId: string }>;
-  recoverTaskTurn(threadId: string, turnId: string, outcome: AgentTaskOutcome): void;
+  recoverTaskTurn(threadId: string, turnId: string, outcome: AgentTaskOutcome, startedAt: string | null): void;
   deliveryThreadId?(deliveryId: string): string | null;
   recoverRoutineReport(deliveryId: string): Effect.Effect<void>;
   deliverySettled?(deliveryId: string, terminal: "completed" | "failed" | "interrupted"): void;
@@ -273,11 +274,12 @@ export class BootRecovery {
       const ids = unconfirmedStarts.get(laneOf(delivery)) ?? new Set<string>();
       unconfirmedStarts.set(laneOf(delivery), ids.add(delivery.id));
     }
-    for (const { delivery } of unresolved) {
+    for (const context of unresolved) {
+      const { delivery } = context;
       if (ownChatAgentId !== undefined && !this.#inOwnChatOf(delivery, ownChatAgentId)) continue;
       if (!this.#orphanedDeliveryIds.delete(delivery.id)) continue;
       const batchIds = delivery.turnId ? null : (unconfirmedStarts.get(laneOf(delivery)) ?? null);
-      yield* this.#reconcileOrphanedDelivery(delivery, batchIds).pipe(
+      yield* this.#reconcileOrphanedDelivery(context, batchIds).pipe(
         Effect.catchCause((cause) =>
           Cause.hasInterruptsOnly(cause)
             ? Effect.failCause(cause)
@@ -292,7 +294,7 @@ export class BootRecovery {
 
   readonly #reconcileOrphanedDelivery = Effect.fn("BootRecovery.reconcileOrphanedDelivery")(function* (
     this: BootRecovery,
-    delivery: UnresolvedDelivery,
+    { delivery, turnStarts }: DeliveryContext,
     batchIds: ReadonlySet<string> | null,
   ) {
     const interrupted = {
@@ -529,6 +531,7 @@ export class BootRecovery {
             status: terminal,
           },
           pending: Boolean(continuation) || requeued.has(delivery.id),
+          startedAt: turnStartedAt(turnStarts, target.turnId).turnStartedAt ?? delivery.createdAt,
         });
         if (restartLine) this.#restartNoticeThreads.add(threadId);
         const snapshot = structuredClone(this.#conversation.ensureSnapshot(agent.id, threadId));
@@ -558,15 +561,16 @@ export class BootRecovery {
     eventType: "turn.reconciled-after-restart" | "turn.interrupted-by-restart";
     detail: { turnId: string | null; status?: AgentTaskOutcome };
     pending: boolean;
+    startedAt?: string;
   }): number {
-    const { pending, ...changes } = input;
+    const { pending, startedAt, ...changes } = input;
     const { turnId, status = "interrupted" } = changes.detail;
     const database = this.#store.database;
     const save = () => database.persistConversationChanges({ ...changes, activeTurnId: null });
     if (pending || !turnId || !this.#conversation.isTaskThread(changes.threadId)) return save();
     return withTransaction(database.connection, () => {
       const revision = save();
-      this.#hooks.recoverTaskTurn(changes.threadId, turnId, status);
+      this.#hooks.recoverTaskTurn(changes.threadId, turnId, status, startedAt ?? null);
       return revision;
     });
   }

@@ -42,7 +42,9 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", li
     "plugin/list": { marketplaces: [] },
     "config/read": { config: { mcp_servers: {} }, layers: [] },
     "thread/turns/list": { data: [{ id: params?.threadId, status: params?.threadId === "completed" ? "completed" : "failed" }], nextCursor: null },
-    "thread/items/list": { data: [], nextCursor: null }
+    "thread/items/list": { data: params?.threadId?.startsWith("starting:") ? [{
+      turnId: params.turnId, item: { type: "userMessage", id: "prompt", clientId: params.threadId.slice("starting:".length), content: [] }
+    }] : [], nextCursor: null }
   };
   console.log(JSON.stringify({ id, result: answers[method] ?? {} }));
 });
@@ -95,10 +97,22 @@ async function seed() {
     );
     const main = store.ensureThreadIdNow(agentId);
     const cases = [];
-    for (const turnId of ["failed", "completed", "interrupted", "background", "older", "late"] as const) {
+    const expectedOutcomes = {
+      failed: "failed",
+      completed: "completed",
+      interrupted: "interrupted",
+      background: "completed",
+      older: "completed",
+      late: "completed",
+      starting: "failed",
+      unrecorded: "failed",
+      superseded: "completed",
+    } satisfies Record<string, AgentTaskOutcome>;
+    for (const [turnId, expected] of Object.entries(expectedOutcomes)) {
       const { threadId, taskId } = threads.create({ agentId, title: turnId, origin: "user", titleSource: "auto" });
       threads.setOutcome(taskId, turnId === "completed" ? "failed" : "completed");
-      const active = turnId !== "background" && turnId !== "older";
+      const missing = turnId === "starting" || turnId === "unrecorded" || turnId === "superseded";
+      const active = !missing && turnId !== "background" && turnId !== "older";
       const createdAt = new Date().toISOString();
       const message: ConversationMessage = {
         id: `${turnId}:plan`,
@@ -129,14 +143,15 @@ async function seed() {
         ];
       }
       database.persistConversation(
-        { agentId, threadId, revision: 0, activeTurnId: active ? turnId : null, messages: [message] },
+        { agentId, threadId, revision: 0, activeTurnId: active ? turnId : null, messages: missing ? [] : [message] },
         "conversation.snapshot-updated",
       );
-      if (turnId === "late") {
+      if (turnId === "late" || turnId === "superseded" || turnId === "unrecorded") {
+        const otherTurnId = `${turnId}:recorded`;
         database.persistConversationChanges({
           agentId,
           threadId,
-          activeTurnId: "newer",
+          activeTurnId: otherTurnId,
           changedMessages: [],
           eventType: "turn.started",
         });
@@ -146,26 +161,28 @@ async function seed() {
           activeTurnId: null,
           changedMessages: [],
           eventType: "turn.completed",
-          detail: { turnId: "newer", status: "completed" },
+          detail: { turnId: otherTurnId, status: "completed" },
         });
       }
-      if (turnId === "failed" || turnId === "completed" || turnId === "late") {
-        database.bindProviderSession({
-          threadId,
-          provider: "codex",
-          externalSessionId: turnId,
-          model: "gpt-5.5",
-          effort: "high",
-        });
+      if (turnId === "failed" || turnId === "completed" || turnId === "late" || missing) {
         const receipt = await runCauseEffect(
           mailbox.enqueue({ sender: { kind: "user" }, recipientAgentIds: [agentId], taskId, text: "Check work" }),
         );
         const delivery = receipt.deliveries[0];
         assert.ok(delivery);
+        database.bindProviderSession({
+          threadId,
+          provider: "codex",
+          externalSessionId: turnId === "starting" ? `starting:${delivery.id}` : turnId,
+          model: "gpt-5.5",
+          effort: "high",
+        });
         await runCauseEffect(mailbox.markStarting(delivery.id));
-        await runCauseEffect(mailbox.markRunning(delivery.id, turnId));
+        if (turnId !== "starting") {
+          const startedAt = new Date(Date.now() + (turnId === "superseded" ? -10_000 : 1)).toISOString();
+          await runCauseEffect(mailbox.markRunning(delivery.id, turnId, startedAt));
+        }
       }
-      const expected: AgentTaskOutcome = turnId === "failed" || turnId === "interrupted" ? turnId : "completed";
       cases.push({ turnId, taskId, expected, updatedAt: threads.task(taskId)?.updatedAt });
     }
     return { agentId, main, cases };
@@ -200,7 +217,7 @@ async function check() {
       capturedSteps: () => Effect.succeed(null),
       pageText: () => Effect.succeed(null),
     });
-    const result = await runCauseEffect(history.threads(agentId, main, {}));
+    const result = await runCauseEffect(history.threads(agentId, main, { limit: 10 }));
     const item = result.contentItems[0];
     assert.ok(item?.type === "inputText");
     const page = JSON.parse(item.text);
