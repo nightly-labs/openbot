@@ -7,6 +7,8 @@ export const messages = {
   "mobile.browser.help": "Jak używać przeglądarki",
   "mobile.browser.switchAgent": "{name}. Przełącz na przeglądarkę innego agenta",
   "mobile.browser.options": "Opcje przeglądarki",
+  "mobile.browser.controls.show": "Pokaż przyciski przeglądarki",
+  "mobile.browser.controls.hide": "Ukryj przyciski przeglądarki",
   "mobile.browser.trackpadMode": "Tryb gładzika",
   "mobile.browser.recenterPointer": "Wyśrodkuj wskaźnik",
   "mobile.browser.reload": "Odśwież stronę",
@@ -74,10 +76,11 @@ export const messages = {
     "Zsuń lub rozsuń palce, aby powiększyć. Po powiększeniu dwa palce przesuwają widok zamiast przewijać.",
   "mobile.browser.help.pages": "Strony i karty",
   "mobile.browser.help.navigate.title": "Wstecz i dalej",
-  "mobile.browser.help.navigate.body": "Stuknij strzałki na dolnym pasku. „Odśwież stronę” jest w menu ···.",
+  "mobile.browser.help.navigate.body":
+    "Gdy telefon jest w poziomie, stuknij strzałkę w górę, aby wyświetlić przyciski nawigacji i schowek. Stuknij strzałki na dolnym pasku. „Odśwież stronę” jest w menu ···.",
   "mobile.browser.help.tabs.title": "Karty",
   "mobile.browser.help.tabs.body":
-    "Stuknij przycisk kart na dolnym pasku, aby przełączyć kartę, otworzyć nową albo zamknąć bieżącą.",
+    "Stuknij liczbę kart na dolnym pasku, aby zmienić adres, przełączyć się na inną kartę, otworzyć nową kartę lub zamknąć bieżącą.",
   "mobile.browser.help.typing": "Pisanie i schowek",
   "mobile.browser.help.type.title": "Pisanie",
   "mobile.browser.help.type.body": "Stuknij przycisk klawiatury na dolnym pasku.",

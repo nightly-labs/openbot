@@ -84,6 +84,17 @@ export function clampZoom(stage: Size, frame: Size, zoom: Zoom): Zoom {
   };
 }
 
+export function zoomAt(stage: Size, frame: Size, point: Point, scale: number): Zoom {
+  const fitted = fittedRect(stage, frame);
+  const target = fromFraction(point, fitted);
+  const bounded = clamp(scale, 1, MAX_ZOOM);
+  return clampZoom(stage, frame, {
+    scale: bounded,
+    x: stage.width / 2 - target.x * bounded,
+    y: stage.height / 2 - target.y * bounded,
+  });
+}
+
 function visibleFractions(stage: Size, frame: Size, zoom: Zoom): { start: Point; end: Point } {
   const rect = shownRect(stage, frame, zoom);
   const start = clampFraction(toFraction({ x: 0, y: 0 }, rect));

@@ -5,13 +5,14 @@ import { type NavigationState, useNavigationState } from "expo-router/react-navi
 import { Stack } from "expo-router/stack";
 import { useThemeColor } from "heroui-native/hooks";
 import { type PropsWithChildren, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { TextInput } from "react-native";
+import { Platform, TextInput } from "react-native";
 import { useCSSVariable } from "uniwind";
 import { ChatListPaneProvider } from "@/features/agents/components/chat-list-pane-context";
 import { ConnectedScreen } from "@/features/agents/screens/connected-screen";
 import { whenUnlocked } from "@/features/app-lock/model/app-lock";
 import { ExtensionSignInOpener } from "@/features/auth/components/extension-sign-in-opener";
 import { useMobileSession, useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { useBrowserLandscape } from "@/features/browser/components/use-browser-landscape";
 import { AudioWaveformHost } from "@/features/chat/components/audio-waveform-host";
 import { MermaidRendererHost } from "@/features/chat/components/mermaid-renderer-host";
 import { OutboxProvider } from "@/features/chat/context/outbox-context";
@@ -163,6 +164,8 @@ function AuthenticatedStack() {
     scrollEdgeEffects: { top: "hidden", bottom: "soft" },
     title: "",
   } as const;
+  const browserLandscape = useBrowserLandscape();
+  const browserOrientation = Platform.OS === "ios" && Platform.isPad ? "all" : "default";
   const chatPage = {
     animation: columnAnimation,
     contentStyle: { backgroundColor: background },
@@ -486,14 +489,18 @@ function AuthenticatedStack() {
         <Stack.Screen
           name="browser/[agentId]"
           options={{
-            animation: columnAnimation,
+            orientation: browserOrientation,
+            animation: isIOS && browserLandscape ? "none" : columnAnimation,
             contentStyle: { backgroundColor: background },
             fullScreenGestureEnabled: false,
             gestureEnabled: true,
             ...nativeBarOptions,
           }}
         />
-        <Stack.Screen name="browser-tabs/[agentId]" options={formSheet([0.6])} />
+        <Stack.Screen
+          name="browser-tabs/[agentId]"
+          options={{ ...formSheet([browserLandscape ? 0.7 : 0.6]), orientation: browserOrientation }}
+        />
         <Stack.Screen
           name="remote-desktop/[serverId]"
           options={{
@@ -506,7 +513,10 @@ function AuthenticatedStack() {
         />
         <Stack.Screen name="remote-desktop-stats" options={formSheet([0.6])} />
         <Stack.Screen name="remote-desktop-help" options={formSheet([0.85])} />
-        <Stack.Screen name="browser-help" options={formSheet([0.85])} />
+        <Stack.Screen
+          name="browser-help"
+          options={{ ...formSheet([browserLandscape ? 0.7 : 0.85]), orientation: browserOrientation }}
+        />
         <Stack.Screen name="channel/[channelId]" options={chatPage} />
         <Stack.Screen name="channel-info/[channelId]" options={formSheet([0.85])} />
         <Stack.Screen name="context-usage/[agentId]" options={formSheet([0.6, 0.85])} />
@@ -588,9 +598,10 @@ function AuthenticatedSplit({ children }: PropsWithChildren) {
   const onboarding = useHomeOnboarding();
   const { t } = useText();
   const workspacePage = useNavigationState(shownWorkspacePage);
+  const browserLandscape = useBrowserLandscape();
   return (
     <AdaptiveSplit
-      enabled={!onboarding.active}
+      enabled={!onboarding.active && !browserLandscape}
       compactKey={workspacePage}
       resizeLabel={t("mobile.agent.home.chatListWidth")}
       pane={

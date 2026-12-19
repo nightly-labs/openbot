@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readDevelopmentState } from "./development-secrets";
 
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const mobileRoot = join(repositoryRoot, "apps/mobile");
@@ -56,6 +57,18 @@ const buildType = readVariant(args)
   .split(/(?=[A-Z])/)
   .at(-1)
   ?.toLowerCase();
+const deviceRequested = args.some((arg) => /^(?:-d|--device)(?:=|$)/u.test(arg));
+if (buildType === "release" && deviceRequested && !process.env.EXPO_PUBLIC_APP_ENV) {
+  const browserOverride =
+    process.env.OPENBOT_ANDROID_TEST_BROWSER ??
+    (existsSync(join(repositoryRoot, ".openbot/dev-state.json"))
+      ? readDevelopmentState(repositoryRoot).overrides.OPENBOT_ANDROID_TEST_BROWSER
+      : undefined);
+  if (browserOverride === "1") {
+    process.env.EXPO_PUBLIC_OPENBOT_ANDROID_TEST_BROWSER = "1";
+    process.stderr.write("Browser enabled for this local Android device build.\n");
+  }
+}
 if (
   buildType !== "debug" &&
   buildType !== "optimized" &&

@@ -4,17 +4,25 @@ const { mergeContents } = require("@expo/config-plugins/build/utils/generateCode
 const imports = `import android.content.pm.ActivityInfo
 import android.content.res.Configuration`;
 
-const applyBeforeCreate = "    requestedOrientation = orientationForDisplay()";
+const applyBeforeCreate = "    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT";
 
-const orientationMembers = `  override fun onConfigurationChanged(newConfig: Configuration) {
+const orientationMembers = `  private var screenOrientationRequest = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+
+  override fun setRequestedOrientation(orientation: Int) {
+    screenOrientationRequest = orientation
+    super.setRequestedOrientation(orientationForDisplay())
+  }
+
+  override fun onConfigurationChanged(newConfig: Configuration) {
     super.onConfigurationChanged(newConfig)
     val orientation = orientationForDisplay()
-    if (requestedOrientation != orientation) requestedOrientation = orientation
+    if (requestedOrientation != orientation) super.setRequestedOrientation(orientation)
   }
 
   private fun orientationForDisplay(): Int =
-    if (displaySmallestWidthDp() >= 600) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-    else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    if (screenOrientationRequest == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT && displaySmallestWidthDp() >= 600)
+      ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    else screenOrientationRequest
 
   private fun displaySmallestWidthDp(): Float {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {

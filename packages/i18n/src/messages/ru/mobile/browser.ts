@@ -7,6 +7,8 @@ export const messages = {
   "mobile.browser.help": "Как пользоваться браузером",
   "mobile.browser.switchAgent": "{name}. Переключиться на браузер другого агента",
   "mobile.browser.options": "Параметры браузера",
+  "mobile.browser.controls.show": "Показать элементы управления браузером",
+  "mobile.browser.controls.hide": "Скрыть элементы управления браузером",
   "mobile.browser.trackpadMode": "Режим трекпада",
   "mobile.browser.recenterPointer": "Вернуть указатель в центр",
   "mobile.browser.reload": "Обновить страницу",
@@ -74,10 +76,11 @@ export const messages = {
     "Сведите или разведите пальцы, чтобы изменить масштаб. При увеличении два пальца двигают изображение вместо прокрутки.",
   "mobile.browser.help.pages": "Страницы и вкладки",
   "mobile.browser.help.navigate.title": "Назад и вперёд",
-  "mobile.browser.help.navigate.body": "Нажмите стрелки на нижней панели. «Обновить страницу» находится в меню ···.",
+  "mobile.browser.help.navigate.body":
+    "Если телефон расположен горизонтально, нажмите стрелку вверх, чтобы показать кнопки навигации и буфер обмена. Нажмите стрелки на нижней панели. «Обновить страницу» находится в меню ···.",
   "mobile.browser.help.tabs.title": "Вкладки",
   "mobile.browser.help.tabs.body":
-    "Нажмите кнопку вкладок на нижней панели, чтобы переключить вкладку, открыть новую или закрыть эту.",
+    "Нажмите на число вкладок на нижней панели, чтобы изменить адрес, переключиться на другую вкладку, открыть или закрыть вкладку.",
   "mobile.browser.help.typing": "Ввод и буфер обмена",
   "mobile.browser.help.type.title": "Ввод текста",
   "mobile.browser.help.type.body": "Нажмите кнопку клавиатуры на нижней панели.",

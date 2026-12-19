@@ -7,6 +7,8 @@ export const messages = {
   "mobile.browser.help": "كيفية استخدام المتصفح",
   "mobile.browser.switchAgent": "{name}. التبديل إلى متصفح وكيل آخر",
   "mobile.browser.options": "خيارات المتصفح",
+  "mobile.browser.controls.show": "إظهار عناصر التحكم في المتصفح",
+  "mobile.browser.controls.hide": "إخفاء عناصر التحكم في المتصفح",
   "mobile.browser.trackpadMode": "وضع لوحة اللمس",
   "mobile.browser.recenterPointer": "إعادة المؤشر إلى المنتصف",
   "mobile.browser.reload": "إعادة تحميل الصفحة",
@@ -74,10 +76,11 @@ export const messages = {
   "mobile.browser.help.zoom.body": "باعد بين إصبعين أو قرّبهما للتكبير. عند التكبير، يحرّك إصبعان العرض بدلًا من التمرير.",
   "mobile.browser.help.pages": "الصفحات وعلامات التبويب",
   "mobile.browser.help.navigate.title": "الرجوع والتقدّم",
-  "mobile.browser.help.navigate.body": "اضغط على الأسهم في الشريط السفلي. توجد «إعادة تحميل الصفحة» في القائمة ···.",
+  "mobile.browser.help.navigate.body":
+    "عند استخدام الهاتف أفقيًا، اضغط على السهم لأعلى لإظهار أزرار التنقل والحافظة. اضغط على الأسهم في الشريط السفلي. توجد «إعادة تحميل الصفحة» في القائمة ···.",
   "mobile.browser.help.tabs.title": "علامات التبويب",
   "mobile.browser.help.tabs.body":
-    "اضغط على زر علامات التبويب في الشريط السفلي للتبديل بين علامات التبويب، أو فتح علامة تبويب جديدة، أو إغلاق هذه العلامة.",
+    "اضغط على عدد علامات التبويب في الشريط السفلي لتعديل العنوان أو التبديل بين علامات التبويب أو فتحها أو إغلاقها.",
   "mobile.browser.help.typing": "الكتابة والحافظة",
   "mobile.browser.help.type.title": "الكتابة",
   "mobile.browser.help.type.body": "اضغط على زر لوحة المفاتيح في الشريط السفلي.",

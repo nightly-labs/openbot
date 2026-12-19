@@ -7,6 +7,8 @@ export const messages = {
   "mobile.browser.help": "Cómo usar el navegador",
   "mobile.browser.switchAgent": "{name}. Cambiar al navegador de otro agente",
   "mobile.browser.options": "Opciones del navegador",
+  "mobile.browser.controls.show": "Mostrar controles del navegador",
+  "mobile.browser.controls.hide": "Ocultar controles del navegador",
   "mobile.browser.trackpadMode": "Modo trackpad",
   "mobile.browser.recenterPointer": "Centrar puntero",
   "mobile.browser.reload": "Recargar página",
@@ -69,10 +71,11 @@ export const messages = {
     "Pellizca para hacer zoom. Con zoom, dos dedos mueven la vista en lugar de desplazarla.",
   "mobile.browser.help.pages": "Páginas y pestañas",
   "mobile.browser.help.navigate.title": "Atrás y adelante",
-  "mobile.browser.help.navigate.body": "Toca las flechas de la barra inferior. «Recargar página» está en el menú ···.",
+  "mobile.browser.help.navigate.body":
+    "Con el teléfono en horizontal, toca la flecha hacia arriba para ver la navegación y el portapapeles. Toca las flechas de la barra inferior. «Recargar página» está en el menú ···.",
   "mobile.browser.help.tabs.title": "Pestañas",
   "mobile.browser.help.tabs.body":
-    "Toca el botón de pestañas de la barra inferior para cambiar de pestaña, abrir una nueva o cerrar esta.",
+    "Toca el número de pestañas de la barra inferior para editar la dirección, cambiar de pestaña, abrir una nueva o cerrar una pestaña.",
   "mobile.browser.help.typing": "Escritura y portapapeles",
   "mobile.browser.help.type.title": "Escribir",
   "mobile.browser.help.type.body": "Toca el botón del teclado en la barra inferior.",

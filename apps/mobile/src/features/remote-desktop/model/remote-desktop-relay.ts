@@ -39,6 +39,7 @@ export function createRemoteDesktopRelay(
 
   return {
     receive(data: string | ArrayBuffer) {
+      if (streams.size === 0) return;
       try {
         if (!isString(data)) {
           const frame = decodeRemoteDesktopSignalBinary(data);

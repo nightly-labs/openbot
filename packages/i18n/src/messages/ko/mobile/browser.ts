@@ -7,6 +7,8 @@ export const messages = {
   "mobile.browser.help": "브라우저 사용 방법",
   "mobile.browser.switchAgent": "{name}. 다른 에이전트의 브라우저로 전환",
   "mobile.browser.options": "브라우저 옵션",
+  "mobile.browser.controls.show": "브라우저 컨트롤 표시",
+  "mobile.browser.controls.hide": "브라우저 컨트롤 숨기기",
   "mobile.browser.trackpadMode": "트랙패드 모드",
   "mobile.browser.recenterPointer": "포인터 가운데로",
   "mobile.browser.reload": "페이지 새로 고침",
@@ -69,10 +71,10 @@ export const messages = {
     "핀치하여 확대하세요. 확대한 상태에서는 두 손가락으로 스크롤하는 대신 화면을 이동해요.",
   "mobile.browser.help.pages": "페이지와 탭",
   "mobile.browser.help.navigate.title": "뒤로 및 앞으로",
-  "mobile.browser.help.navigate.body": "하단 바의 화살표를 탭하세요. 페이지 새로 고침은 ··· 메뉴에 있어요.",
+  "mobile.browser.help.navigate.body":
+    "휴대폰을 가로로 들고 위쪽 화살표를 탭하면 탐색 버튼과 클립보드가 표시됩니다. 하단 바의 화살표를 탭하세요. 페이지 새로 고침은 ··· 메뉴에 있어요.",
   "mobile.browser.help.tabs.title": "탭",
-  "mobile.browser.help.tabs.body":
-    "하단 바의 탭 버튼을 탭하면 탭을 전환하거나, 새 탭을 열거나, 현재 탭을 닫을 수 있어요.",
+  "mobile.browser.help.tabs.body": "하단 바의 탭 개수를 탭하면 주소를 수정하거나 탭을 전환하고 열거나 닫을 수 있어요.",
   "mobile.browser.help.typing": "입력 및 클립보드",
   "mobile.browser.help.type.title": "입력",
   "mobile.browser.help.type.body": "하단 바의 키보드 버튼을 탭하세요.",

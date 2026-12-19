@@ -8,6 +8,10 @@ const { withAppBuildGradle } = require("expo/config-plugins");
 // package that the app uses, directly or through another workspace package, as task inputs.
 
 const MARKER = "// @generated with-workspace-bundle-inputs";
+const SOURCE_INPUT = '    task.inputs.files(workspaceBundleSources).withPropertyName("workspaceBundleSources")';
+const BUNDLE_INPUTS = `${SOURCE_INPUT}
+    task.inputs.property("appEnvironment", providers.environmentVariable("EXPO_PUBLIC_APP_ENV").orElse(""))
+    task.inputs.property("androidTestBrowser", providers.environmentVariable("EXPO_PUBLIC_OPENBOT_ANDROID_TEST_BROWSER").orElse(""))`;
 
 /** The real directory of the installed package `name`, from the closest `node_modules` link. */
 function packageDirectory(name, from) {
@@ -42,7 +46,12 @@ function workspaceSources(projectRoot) {
 /** @type {import('expo/config-plugins').ConfigPlugin} */
 module.exports = (config) =>
   withAppBuildGradle(config, (config) => {
-    if (config.modResults.contents.includes(MARKER)) return config;
+    if (config.modResults.contents.includes(MARKER)) {
+      if (!config.modResults.contents.includes(BUNDLE_INPUTS)) {
+        config.modResults.contents = config.modResults.contents.replace(SOURCE_INPUT, BUNDLE_INPUTS);
+      }
+      return config;
+    }
     const { projectRoot, platformProjectRoot } = config.modRequest;
     const dirs = workspaceSources(projectRoot)
       .map((dir) => `    "${relative(platformProjectRoot, dir)}",`)
@@ -57,7 +66,7 @@ ${dirs}
     }
 }
 tasks.matching { it.name.startsWith("createBundle") && it.name.endsWith("JsAndAssets") }.configureEach { task ->
-    task.inputs.files(workspaceBundleSources).withPropertyName("workspaceBundleSources")
+${BUNDLE_INPUTS}
 }
 `;
     return config;

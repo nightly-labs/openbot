@@ -6,6 +6,8 @@ export const messages = defineMessages("mobile.browser", {
   "mobile.browser.help": "How to use the browser",
   "mobile.browser.switchAgent": "{name}. Switch to the browser of another agent",
   "mobile.browser.options": "Browser options",
+  "mobile.browser.controls.show": "Show browser controls",
+  "mobile.browser.controls.hide": "Hide browser controls",
   "mobile.browser.trackpadMode": "Trackpad mode",
   "mobile.browser.recenterPointer": "Recenter pointer",
   "mobile.browser.reload": "Reload page",
@@ -66,10 +68,11 @@ export const messages = defineMessages("mobile.browser", {
   "mobile.browser.help.zoom.body": "Pinch to zoom. Zoomed in, two fingers pan instead of scrolling.",
   "mobile.browser.help.pages": "Pages and tabs",
   "mobile.browser.help.navigate.title": "Back and forward",
-  "mobile.browser.help.navigate.body": "Tap the arrows in the bottom bar. Reload page is in the ··· menu.",
+  "mobile.browser.help.navigate.body":
+    "In landscape on a phone, tap the up arrow to show navigation and the clipboard. Tap the arrows in the bottom bar. Reload page is in the ··· menu.",
   "mobile.browser.help.tabs.title": "Tabs",
   "mobile.browser.help.tabs.body":
-    "Tap the tabs button in the bottom bar to switch tabs, open a new tab, or close this one.",
+    "Tap the tab count in the bottom bar to edit the address or to switch, open, or close tabs.",
   "mobile.browser.help.typing": "Typing and the clipboard",
   "mobile.browser.help.type.title": "Type",
   "mobile.browser.help.type.body": "Tap the keyboard button in the bottom bar.",

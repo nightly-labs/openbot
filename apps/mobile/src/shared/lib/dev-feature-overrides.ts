@@ -9,6 +9,14 @@ const DEV_FEATURE_OVERRIDES: Readonly<Record<MobileFeature, boolean | null>> = {
 };
 
 export function devFeatureOverride(feature: MobileFeature): boolean | null {
+  if (
+    feature === "browser" &&
+    process.env.EXPO_OS === "android" &&
+    !process.env.EXPO_PUBLIC_APP_ENV &&
+    process.env.EXPO_PUBLIC_OPENBOT_ANDROID_TEST_BROWSER === "1"
+  ) {
+    return true;
+  }
   return __DEV__ ? DEV_FEATURE_OVERRIDES[feature] : null;
 }
 

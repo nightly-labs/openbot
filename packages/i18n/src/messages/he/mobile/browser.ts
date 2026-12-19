@@ -7,6 +7,8 @@ export const messages = {
   "mobile.browser.help": "איך משתמשים בדפדפן",
   "mobile.browser.switchAgent": "{name}. מעבר לדפדפן של סוכן אחר",
   "mobile.browser.options": "אפשרויות הדפדפן",
+  "mobile.browser.controls.show": "הצגת פקדי הדפדפן",
+  "mobile.browser.controls.hide": "הסתרת פקדי הדפדפן",
   "mobile.browser.trackpadMode": "מצב משטח מגע",
   "mobile.browser.recenterPointer": "מרכוז המצביע",
   "mobile.browser.reload": "טעינת הדף מחדש",
@@ -67,10 +69,11 @@ export const messages = {
   "mobile.browser.help.zoom.body": "צביטה מגדילה. כשהתצוגה מוגדלת, שתי אצבעות מזיזות את הדף במקום לגלול.",
   "mobile.browser.help.pages": "דפים ולשוניות",
   "mobile.browser.help.navigate.title": "אחורה וקדימה",
-  "mobile.browser.help.navigate.body": "יש להקיש על החצים בסרגל התחתון. טעינת הדף מחדש נמצאת בתפריט ···.",
+  "mobile.browser.help.navigate.body":
+    "כשהטלפון במצב אופקי, יש להקיש על החץ למעלה כדי להציג את לחצני הניווט ואת הלוח. יש להקיש על החצים בסרגל התחתון. טעינת הדף מחדש נמצאת בתפריט ···.",
   "mobile.browser.help.tabs.title": "לשוניות",
   "mobile.browser.help.tabs.body":
-    "יש להקיש על לחצן הלשוניות בסרגל התחתון כדי לעבור בין לשוניות, לפתוח לשונית חדשה או לסגור את הנוכחית.",
+    "יש להקיש על מספר הלשוניות בסרגל התחתון כדי לערוך את הכתובת, לעבור בין לשוניות, לפתוח לשונית או לסגור אותה.",
   "mobile.browser.help.typing": "הקלדה ולוח",
   "mobile.browser.help.type.title": "הקלדה",
   "mobile.browser.help.type.body": "יש להקיש על לחצן המקלדת בסרגל התחתון.",

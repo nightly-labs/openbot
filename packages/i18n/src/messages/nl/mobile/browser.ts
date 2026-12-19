@@ -7,6 +7,8 @@ export const messages = {
   "mobile.browser.help": "Zo gebruik je de browser",
   "mobile.browser.switchAgent": "{name}. Ga naar de browser van een andere agent",
   "mobile.browser.options": "Browseropties",
+  "mobile.browser.controls.show": "Browserbediening tonen",
+  "mobile.browser.controls.hide": "Browserbediening verbergen",
   "mobile.browser.trackpadMode": "Trackpadmodus",
   "mobile.browser.recenterPointer": "Centreer aanwijzer",
   "mobile.browser.reload": "Laad pagina opnieuw",
@@ -70,10 +72,10 @@ export const messages = {
   "mobile.browser.help.pages": "Pagina’s en tabbladen",
   "mobile.browser.help.navigate.title": "Terug en vooruit",
   "mobile.browser.help.navigate.body":
-    "Tik op de pijlen in de onderste balk. Laad pagina opnieuw staat in het ···-menu.",
+    "Tik met je telefoon in de liggende stand op de pijl omhoog om de navigatie en het klembord te tonen. Tik op de pijlen in de onderste balk. Laad pagina opnieuw staat in het ···-menu.",
   "mobile.browser.help.tabs.title": "Tabbladen",
   "mobile.browser.help.tabs.body":
-    "Tik op de tabbladknop in de onderste balk om van tabblad te wisselen, een nieuw tabblad te openen of dit tabblad te sluiten.",
+    "Tik op het aantal tabbladen in de onderste balk om het adres te wijzigen, van tabblad te wisselen of een tabblad te openen of te sluiten.",
   "mobile.browser.help.typing": "Typen en het klembord",
   "mobile.browser.help.type.title": "Typen",
   "mobile.browser.help.type.body": "Tik op de toetsenbordknop in de onderste balk.",

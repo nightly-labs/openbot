@@ -6,7 +6,8 @@ import type {
 import { type SkImage, Skia } from "@shopify/react-native-skia";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
-import { useSharedValue } from "react-native-reanimated";
+import { type SharedValue, useSharedValue } from "react-native-reanimated";
+import { scheduleOnUI } from "react-native-worklets";
 import { useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { currentText } from "@/shared/lib/text";
 import type { RemoteBrowserViewSession } from "../model/browser-view-bridge";
@@ -20,7 +21,13 @@ export type BrowserLiveViewStatus =
   | { kind: "offline" };
 
 const SELECTION_TIMEOUT_MS = 5_000;
-const RETIRED_FRAMES = 2;
+const RETAINED_FRAMES = 3;
+
+function displayFrame(image: SharedValue<SkImage | null>, next: SkImage, expired: SkImage | undefined) {
+  "worklet";
+  image.value = next;
+  expired?.dispose();
+}
 
 export function useBrowserLiveView(
   serverId: string,
@@ -66,27 +73,27 @@ export function useBrowserLiveView(
     setStatus({ kind: "connecting" });
     setCursor("default");
     drawn.current = null;
-    const retired: SkImage[] = [];
+    const recent: SkImage[] = [];
+    let size: Size | null = null;
     let live = false;
     const view = openBrowserView(serverId, tabId, (event) => {
       if (event.type === "frame") {
         let decoded: SkImage | null = null;
         try {
-          decoded = Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(event.jpeg));
+          const data =
+            typeof event.jpeg === "string" ? Skia.Data.fromBase64(event.jpeg) : Skia.Data.fromBytes(event.jpeg);
+          decoded = Skia.Image.MakeImageFromEncoded(data);
         } catch {
           decoded = null;
         }
         if (decoded) {
-          const previous = image.value;
-          image.value = decoded;
-          if (previous) retired.push(previous);
-          while (retired.length > RETIRED_FRAMES) retired.shift()?.dispose();
+          recent.push(decoded);
+          scheduleOnUI(displayFrame, image, decoded, recent.length > RETAINED_FRAMES ? recent.shift() : undefined);
           drawn.current = event.sequence;
-          setFrame((current) =>
-            current?.width === event.width && current.height === event.height
-              ? current
-              : { width: event.width, height: event.height },
-          );
+          if (size?.width !== event.width || size.height !== event.height) {
+            size = { width: event.width, height: event.height };
+            setFrame(size);
+          }
           if (!live) {
             live = true;
             setStatus({ kind: "live" });
