@@ -62,3 +62,19 @@ describe("stored channel lead that is not a member", () => {
     expect(() => parseChannelCommand({ ...save(""), draft: { ...save("").draft, leadAgentId: "agent-2" } })).toThrow();
   });
 });
+
+describe("stored channel name and title over the limit", () => {
+  const name = `🏭${"x".repeat(INPUT_LIMITS.agentName - 1)}`;
+  const title = `${"t".repeat(INPUT_LIMITS.agentTitle - 1)}🏭`;
+
+  it("cuts them to the limit at a code point border", () => {
+    const channel = decodeChannel({ ...CHANNEL, name, title });
+    expect(channel.name).toBe(name.slice(0, INPUT_LIMITS.agentName));
+    expect(channel.title).toBe(title.slice(0, INPUT_LIMITS.agentTitle - 1));
+  });
+
+  it("keeps a name and title inside the limit", () => {
+    const fits = `🏭${"x".repeat(INPUT_LIMITS.agentName - 2)}`;
+    expect(decodeChannel({ ...CHANNEL, name: fits, title: "" }).name).toBe(fits);
+  });
+});
