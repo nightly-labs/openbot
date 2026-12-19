@@ -98,6 +98,8 @@ export const messages = {
   "conversation.threads.archived": "Archivados",
   "conversation.threads.archivedOlder": "Ver hilos anteriores",
   "conversation.threads.restore": "Restaurar",
+  "conversation.threads.deleteConfirm.body":
+    "OpenBot elimina el hilo, sus mensajes y sus archivos para siempre. El chat principal no cambia.",
   "conversation.threads.deleteUndo.title": "{title} eliminado",
   "conversation.threads.hold.threadLimit": {
     one: "Esperando un hilo libre. Se ejecuta {count} hilo.",

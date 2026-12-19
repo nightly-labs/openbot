@@ -61,6 +61,7 @@ const THUMB_HIDE_MS = 900;
 const SCROLL_INPUT_MS = 1000;
 
 export interface AgentDockChatModel {
+  threadError?: string | undefined;
   thread?: { taskId: string; title: string } | null | undefined;
   threads?: AgentDockThreadChoices | null | undefined;
   messages: readonly AgentMessage[];
@@ -679,7 +680,7 @@ export function AgentDockChat(props: {
         )}
       </Show>
 
-      <Show when={props.error}>{(error) => <p class="agent-dock-error">{error()}</p>}</Show>
+      <Show when={props.error ?? props.chat.threadError}>{(error) => <p class="agent-dock-error">{error()}</p>}</Show>
 
       <AgentDockComposer
         chatId={chatId()}

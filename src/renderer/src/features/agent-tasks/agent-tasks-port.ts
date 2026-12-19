@@ -4,8 +4,8 @@ import { noteAgentRequest } from "../../agent-requests";
 export interface AgentTasksPort
   extends Pick<
     OpenBotDesktopApi["agent"],
-    | "closeTask"
-    | "deleteTask"
+    | "archiveIdleTask"
+    | "deleteIdleTask"
     | "listTasks"
     | "markTaskRead"
     | "readTask"
@@ -56,10 +56,10 @@ export function agentTasksPort(server: string): AgentTasksPort {
     branchTask: (input) => agent.branchTask(input, server),
     stopRoutineRun: (input) => agent.stopRoutineRun(input, server),
     stopTask: (input) => agent.stopTask(input, server),
-    closeTask: (input, serverId) => agent.closeTask(input, serverId ?? server),
+    archiveIdleTask: (input, serverId) => agent.archiveIdleTask(input, serverId ?? server),
     reopenTask: (input, serverId) => agent.reopenTask(input, serverId ?? server),
     renameTask: (input) => agent.renameTask(input, server),
-    deleteTask: (input, serverId) => agent.deleteTask(input, serverId ?? server),
+    deleteIdleTask: (input, serverId) => agent.deleteIdleTask(input, serverId ?? server),
     deleteTaskMessage: (input) => agent.deleteConversationMessage(input, server),
     listTaskReads: (agentId) => agent.listTaskReads(agentId, server),
     markTaskRead: (input) => agent.markTaskRead(input, server),

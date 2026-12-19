@@ -596,6 +596,8 @@ export const messages = {
   "error.backend.taskClosed": "Questa attività è chiusa. Riaprila per inviare un messaggio.",
   "error.backend.taskStillRunning": "Questa attività è ancora in corso. Attendi che si fermi, poi chiudila.",
   "error.backend.threadNotFound": "Questo thread non è disponibile.",
+  "error.backend.threadPendingWork":
+    "Questo thread ha un lavoro o una richiesta in sospeso. Completa o risolvi, poi riprova.",
   "error.backend.threadStillRunning": "Questo thread è ancora in esecuzione. Interrompilo, poi riprova.",
   "error.backend.threadArchived": "Questo thread è archiviato. Ripristinalo per inviare un messaggio.",
   "error.backend.threadTitleRequired": "Dai al thread un titolo breve.",

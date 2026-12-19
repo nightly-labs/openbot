@@ -603,6 +603,8 @@ export const messages = {
   "error.backend.taskClosed": "Deze taak is gesloten. Open de taak opnieuw om een bericht te sturen.",
   "error.backend.taskStillRunning": "Deze taak draait nog. Wacht tot de taak stopt en sluit hem dan.",
   "error.backend.threadNotFound": "Deze thread is niet beschikbaar.",
+  "error.backend.threadPendingWork":
+    "In deze thread staat werk of een verzoek open. Rond dit af of los het op en probeer opnieuw.",
   "error.backend.threadStillRunning": "Deze thread draait nog. Stop de thread en probeer het opnieuw.",
   "error.backend.threadArchived": "Deze thread is gearchiveerd. Herstel de thread om een bericht te sturen.",
   "error.backend.threadTitleRequired": "Geef de thread een korte titel.",

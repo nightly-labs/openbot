@@ -98,6 +98,8 @@ export interface AgentTasksOptions {
   queuedMessageMovable: () => boolean;
   available: () => boolean;
   editable: () => boolean;
+  canChat: (agentId: string) => boolean;
+  safeActions: () => boolean;
   routineCards: () => boolean;
   readable: () => boolean;
   branchable: () => boolean;
@@ -118,6 +120,8 @@ export function createAgentTasks(options: AgentTasksOptions) {
     queuedMessageMovable,
     available,
     editable,
+    canChat,
+    safeActions,
     readable,
     branchable,
     filesAccepted,
@@ -883,12 +887,8 @@ export function createAgentTasks(options: AgentTasksOptions) {
     void runAction(() => port().stopTask({ agentId, taskId }), "conversation.threads.error.stop");
   }
 
-  async function closeTask(agentId: string, taskId: string, serverId?: string): Promise<boolean> {
-    const done = await runAction(
-      () => port().closeTask({ agentId, taskId }, serverId),
-      "conversation.threads.error.archive",
-    );
-    return done !== null;
+  function closeTask(agentId: string, taskId: string, serverId?: string) {
+    return runAction(() => port().archiveIdleTask({ agentId, taskId }, serverId), "conversation.threads.error.archive");
   }
 
   async function reopenTask(agentId: string, taskId: string, serverId?: string): Promise<boolean> {
@@ -911,9 +911,9 @@ export function createAgentTasks(options: AgentTasksOptions) {
     return done !== null;
   }
 
-  async function deleteTask(agentId: string, taskId: string, serverId?: string): Promise<boolean> {
+  async function deleteTask(agentId: string, taskId: string, closedAt: string, serverId?: string): Promise<boolean> {
     const done = await runAction(
-      () => port().deleteTask({ agentId, taskId }, serverId),
+      () => port().deleteIdleTask({ agentId, taskId, closedAt }, serverId),
       "conversation.threads.error.delete",
     );
     if (done === null || !scopeIsCurrent()) return false;
@@ -1055,6 +1055,8 @@ export function createAgentTasks(options: AgentTasksOptions) {
   return {
     available,
     editable,
+    canChat,
+    safeActions,
     queuedMessageMovable,
     filesAccepted,
     repliable,

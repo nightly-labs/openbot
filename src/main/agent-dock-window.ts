@@ -365,6 +365,9 @@ export class AgentDockWindowController {
             cause: new Error(sourceText("error.backend.windowTemporarilyUnavailable")),
           });
         }
+        if (action.type === "archive-thread" || action.type === "request-delete-thread") {
+          this.#options.presentMainWindow(window);
+        }
       });
     });
   }

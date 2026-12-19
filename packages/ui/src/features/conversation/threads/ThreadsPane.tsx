@@ -1,12 +1,13 @@
-import { Button, IconButton, MessageCirclePlus, PanelRight } from "@openbot/ui";
+import { Button, ContextMenu, IconButton, MessageCirclePlus, PanelRight } from "@openbot/ui";
 import { sidebarMessageTime } from "@openbot/ui/features/sidebar/sidebar-filtering";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
+import { ThreadActionMenuItems } from "./ThreadActionMenuItems";
 import { ThreadStemMark } from "./ThreadMenu";
 import { ThreadStatusMark } from "./ThreadStatusMark";
 import { ThreadTitle } from "./ThreadTitle";
-import type { ThreadItem } from "./thread-types";
+import { type ThreadItem, threadBusy } from "./thread-types";
 
 export interface ThreadsPaneProps {
   threads: readonly ThreadItem[];
@@ -17,6 +18,8 @@ export interface ThreadsPaneProps {
   onOpen: (id: string) => void;
   onToggleBeside: (id: string) => void;
   onNew: () => void;
+  onArchive?: ((id: string) => void) | undefined;
+  onDelete?: ((id: string) => void) | undefined;
 }
 
 function ThreadsPaneRow(props: {
@@ -25,11 +28,14 @@ function ThreadsPaneRow(props: {
   beside: boolean;
   onOpen: () => void;
   onToggleBeside: () => void;
+  onArchive?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
 }) {
   const { t, format } = useText();
   const draft = () => props.thread.kind === "draft";
-  return (
-    <li class="threads-pane-item" data-beside={props.beside ? "" : undefined}>
+  const busy = () => threadBusy(props.thread);
+  const content = () => (
+    <>
       <Button
         variant="ghost"
         class="threads-pane-row"
@@ -55,7 +61,28 @@ function ThreadsPaneRow(props: {
           <PanelRight aria-hidden="true" />
         </IconButton>
       </Show>
-    </li>
+    </>
+  );
+  return (
+    <Show
+      when={!draft() && (props.onArchive || props.onDelete)}
+      fallback={
+        <li class="threads-pane-item" data-beside={props.beside ? "" : undefined}>
+          {content()}
+        </li>
+      }
+    >
+      <ContextMenu.Root>
+        <ContextMenu.Trigger as="li" class="threads-pane-item" data-beside={props.beside ? "" : undefined}>
+          {content()}
+        </ContextMenu.Trigger>
+        <ContextMenu.Portal>
+          <ContextMenu.Content class="agent-context-menu" aria-label={t("conversation.threads.actions")}>
+            <ThreadActionMenuItems busy={busy()} onArchive={props.onArchive} onDelete={props.onDelete} />
+          </ContextMenu.Content>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+    </Show>
   );
 }
 
@@ -86,6 +113,8 @@ export function ThreadsPane(props: ThreadsPaneProps) {
                   beside={props.besideIds.includes(thread().id)}
                   onOpen={() => props.onOpen(thread().id)}
                   onToggleBeside={() => props.onToggleBeside(thread().id)}
+                  onArchive={props.onArchive ? () => props.onArchive?.(thread().id) : undefined}
+                  onDelete={props.onDelete ? () => props.onDelete?.(thread().id) : undefined}
                 />
               )}
             </For>

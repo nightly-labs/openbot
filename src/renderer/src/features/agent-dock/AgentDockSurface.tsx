@@ -92,6 +92,7 @@ export function AgentDockSurface() {
   const { t, errorMessage } = useText();
   const [presentation, setPresentation] = createSignal<AgentDockPresentation | null>(null);
   const [closeRequest, setCloseRequest] = createSignal(0);
+  const [threadError, setThreadError] = createSignal<{ agentId: string; message: string } | null>(null);
   const [screenChat, setScreenChat] = createSignal<AgentDockSeatRef | null>(null);
   const [blurRequest, setBlurRequest] = createSignal(0);
   const [tucked, setTuckedSignal] = createSignal(false);
@@ -378,7 +379,19 @@ export function AgentDockSurface() {
   const availableChannels = createMemo(() => (presentation()?.availableChannels ?? []).map(uiChannel));
   const chats = createMemo(() => {
     const bySeat = new Map<string, AgentDockChatModel>();
-    for (const chat of presentation()?.chats ?? []) {
+    const dock = presentation();
+    if (!dock) return bySeat;
+    for (const chat of dock.chats) {
+      const request = (type: "archive-thread" | "request-delete-thread", threadId: string) => {
+        setThreadError(null);
+        void perform({ type, serverId: dock.serverId, agentId: chat.seat.id, threadId }).catch((error: unknown) => {
+          const label =
+            type === "archive-thread"
+              ? t("conversation.threads.error.archive")
+              : t("conversation.threads.error.delete");
+          setThreadError({ agentId: chat.seat.id, message: errorMessage(error, label) });
+        });
+      };
       const messages = chat.messages.map(
         (message): AgentMessage => ({
           id: message.id,
@@ -394,10 +407,13 @@ export function AgentDockSurface() {
       );
       bySeat.set(agentDockSeatKey(chat.seat), {
         thread: chat.thread ?? null,
+        threadError: threadError()?.agentId === chat.seat.id ? threadError()?.message : undefined,
         threads: chat.threads
           ? {
               activeId: chat.threads.activeId,
               threads: chat.threads.threads.map((thread) => ({ ...thread, kind: "side" as const })),
+              onArchive: chat.threads.canArchive ? (id) => request("archive-thread", id) : undefined,
+              onDelete: chat.threads.canDelete ? (id) => request("request-delete-thread", id) : undefined,
             }
           : null,
         messages,
@@ -543,6 +559,7 @@ export function AgentDockSurface() {
                 .catch(() => undefined);
             }}
             onOpenChange={(seat) => {
+              setThreadError(null);
               if (seat?.kind !== "agent" || seat.id !== screenChat()?.id) setScreenChat(null);
               chatOpen = seat !== null;
               sync();

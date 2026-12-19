@@ -214,6 +214,23 @@ const CODEX_DIRECT_ONLY_NAMESPACES = [...visibleDynamicTools("codex").map((names
 
 const CAPTURE_READ_TIMEOUT_MS = 10_000;
 
+export const providerSessionsHaveBackgroundWork = Effect.fn("ThreadLifecycle.providerSessionsHaveBackgroundWork")(
+  function* (
+    sessions: readonly Pick<ProviderSession, "state" | "provider" | "externalSessionId">[],
+    clientFor: (threadId: string) => Pick<AgentClient, "holdsBackgroundWork"> | undefined,
+    providers?: ReadonlySet<AgentProvider>,
+  ) {
+    for (const session of sessions) {
+      if (session.state !== "active" || (providers && !providers.has(session.provider))) continue;
+      const client = clientFor(session.externalSessionId);
+      if (!client?.holdsBackgroundWork) continue;
+      const background = yield* Effect.result(client.holdsBackgroundWork(session.externalSessionId));
+      if (Result.isFailure(background) || background.success) return true;
+    }
+    return false;
+  },
+);
+
 export interface ThreadLifecycleHooks {
   isRoutineThread(threadId: string): boolean;
   shortRoutineCache(agentId: string): boolean;
@@ -1866,19 +1883,24 @@ export class ThreadLifecycle {
     return false;
   }).bind(this);
 
+  readonly runsAnyBackgroundWorkIn = Effect.fn("ThreadLifecycle.runsAnyBackgroundWorkIn")(function* (
+    this: ThreadLifecycle,
+    threadIds: readonly string[],
+  ) {
+    for (const threadId of threadIds) if (yield* this.#runsBackgroundWork(threadId)) return true;
+    return false;
+  }).bind(this);
+
   readonly #runsBackgroundWork = Effect.fn("ThreadLifecycle.runsBackgroundWork")(function* (
     this: ThreadLifecycle,
     threadId: string,
     providers?: ReadonlySet<AgentProvider>,
   ) {
-    for (const session of this.#store.database.listProviderSessions(threadId)) {
-      if (session.state !== "active" || (providers && !providers.has(session.provider))) continue;
-      const client = this.#conversation.openClientFor(session.externalSessionId);
-      if (!client?.holdsBackgroundWork) continue;
-      const background = yield* Effect.result(client.holdsBackgroundWork(session.externalSessionId));
-      if (Result.isFailure(background) || background.success) return true;
-    }
-    return false;
+    return yield* providerSessionsHaveBackgroundWork(
+      this.#store.database.listProviderSessions(threadId),
+      (id) => this.#conversation.openClientFor(id),
+      providers,
+    );
   });
 
   providerContextBusy(agent: AgentSummary): boolean {

@@ -11,7 +11,8 @@ interface TaskPanelProps {
   task: AgentTask | null;
   title: string;
   wait?: AgentTaskWait;
-  onArchive: () => void;
+  canChange?: boolean;
+  onArchive?: (() => void) | undefined;
   onRestore: () => void;
   onOpenInChat?: (() => void) | undefined;
   onClose: () => void;
@@ -32,17 +33,23 @@ export function TaskPanel(props: TaskPanelProps) {
               <Show
                 when={task().state === "closed"}
                 fallback={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    class="browser-toolbar-button"
-                    aria-label={t("conversation.threads.archive")}
-                    title={t("conversation.threads.archive")}
-                    disabled={isAgentTaskActive(task())}
-                    onClick={() => props.onArchive()}
-                  >
-                    <Archive class="browser-toolbar-icon" aria-hidden="true" />
-                  </Button>
+                  <Show when={props.canChange !== false && props.onArchive}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      class="browser-toolbar-button"
+                      aria-label={t("conversation.threads.archive")}
+                      title={t("conversation.threads.archive")}
+                      disabled={
+                        isAgentTaskActive(task()) ||
+                        props.wait !== undefined ||
+                        (task().awaitedReplies?.length ?? 0) > 0
+                      }
+                      onClick={() => props.onArchive?.()}
+                    >
+                      <Archive class="browser-toolbar-icon" aria-hidden="true" />
+                    </Button>
+                  </Show>
                 }
               >
                 <Button
@@ -51,6 +58,7 @@ export function TaskPanel(props: TaskPanelProps) {
                   class="browser-toolbar-button"
                   aria-label={t("conversation.threads.restore")}
                   title={t("conversation.threads.restore")}
+                  disabled={props.canChange === false}
                   onClick={() => props.onRestore()}
                 >
                   <ArchiveRestore class="browser-toolbar-icon" aria-hidden="true" />

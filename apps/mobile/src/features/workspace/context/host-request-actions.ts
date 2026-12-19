@@ -90,6 +90,7 @@ import {
   AGENT_HOST_SETTINGS_CAPABILITY,
   AGENT_HOST_SETTINGS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-host-settings-v1";
+import { AGENT_IDLE_THREAD_ACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-idle-thread-actions-v1";
 import { AGENT_IMPORT_CAPABILITY, AGENT_IMPORT_UPLOAD_BYTES } from "@openbot/contracts/team-protocol/agent-import-v1";
 import { AGENT_IMPORT_V2_CAPABILITY } from "@openbot/contracts/team-protocol/agent-import-v2";
 import { AGENT_INSTALL_CAPABILITY } from "@openbot/contracts/team-protocol/agent-install-v1";
@@ -496,9 +497,11 @@ import {
   applyAgentImport,
   applyInstanceTransfer,
   archiveAgentMemory,
+  archiveIdleAgentThread,
   branchAgentThread,
   clearAgentContext,
   deleteAgentThread,
+  deleteIdleAgentThread,
   discardAgentImport,
   discardInstanceTransfer,
   downloadInstanceTransfer,
@@ -633,6 +636,8 @@ type HostRequestActions = Pick<
   | "sendAgentTaskMessage"
   | "stopRoutineRun"
   | "controlAgentTask"
+  | "archiveIdleThread"
+  | "deleteIdleThread"
   | "renameAgentThread"
   | "deleteAgentThread"
   | "branchAgentThread"
@@ -934,6 +939,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canRunQueuedMessageAsTask: (serverId) =>
       has(serverId, AGENT_QUEUE_TASK_CAPABILITY) && has(serverId, AGENT_TASKS_CAPABILITY),
     canEditThreads: (serverId) => has(serverId, AGENT_THREADS_CAPABILITY),
+    canManageIdleThreads: (serverId) => has(serverId, AGENT_IDLE_THREAD_ACTIONS_CAPABILITY),
     canReadThreads: (serverId) => has(serverId, AGENT_THREAD_READS_CAPABILITY),
     canReadThreadUnread: (serverId) =>
       has(serverId, AGENT_THREAD_READS_CAPABILITY) && has(serverId, AGENT_THREAD_UNREAD_CAPABILITY),
@@ -1892,6 +1898,20 @@ export function createHostRequestActions({
       ),
     controlAgentTask: async (action, input, serverId) =>
       runTeamRequest(agentTaskControl(tasksApi(serverId), action, input)),
+    archiveIdleThread: async (input, serverId) =>
+      runTeamRequest(
+        archiveIdleAgentThread(
+          capabilityApi(serverId, AGENT_IDLE_THREAD_ACTIONS_CAPABILITY, "mobile.chat.threads.unsupported"),
+          input,
+        ).pipe(Effect.asVoid),
+      ),
+    deleteIdleThread: async (input, serverId) =>
+      runTeamRequest(
+        deleteIdleAgentThread(
+          capabilityApi(serverId, AGENT_IDLE_THREAD_ACTIONS_CAPABILITY, "mobile.chat.threads.unsupported"),
+          input,
+        ),
+      ),
     renameAgentThread: async (input, serverId) => runTeamRequest(renameAgentThread(threadsApi(serverId), input)),
     deleteAgentThread: async (input, serverId) => runTeamRequest(deleteAgentThread(threadsApi(serverId), input)),
     branchAgentThread: async (input, serverId) => runTeamRequest(branchAgentThread(threadBranchesApi(serverId), input)),

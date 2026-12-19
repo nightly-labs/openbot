@@ -63,8 +63,10 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
         ? null
         : list.find((task) => task.id === activeId);
   const approval = open ? taskApproval(open, approvals) : undefined;
-  const readOnly = tasks.routineCards() && !input.canChat;
+  const canChat = input.canChat;
+  const readOnly = tasks.routineCards() && !canChat;
   const editable = !readOnly && tasks.editable();
+  const safeActions = canChat && tasks.safeActions();
   const olderMessages = (taskId: string): AgentThreadOlderMessages | undefined => {
     const older = tasks.olderMessages(taskId);
     return older ? { loading: older.loading, onLoad: () => void tasks.loadOlderMessages(agentId, taskId) } : undefined;
@@ -132,17 +134,17 @@ export function conversationThreads(input: ConversationThreadsInput): Conversati
       onCloseToTheLeft: (id) => tabs.closeToTheLeft(agentId, id),
       onCloseToTheRight: (id) => tabs.closeToTheRight(agentId, id),
       onMove: (id, index) => tabs.move(agentId, id, index),
-      onArchive: readOnly ? undefined : (id) => void tabs.archive(agentId, id),
+      onArchive: !readOnly && safeActions ? (id) => void tabs.archive(agentId, id) : undefined,
       onRestore: (id) => {
         const task = list.find((entry) => entry.id === id);
         if (task?.routineId) void openRoutine(task);
         else if (readOnly) void tabs.openArchived(agentId, id, () => true);
-        else void tabs.restore(agentId, id);
+        else if (canChat) void tabs.restore(agentId, id);
       },
       olderArchived: tasks.olderArchived(agentId),
       onShowOlderArchived: () => tasks.loadArchivedPage(agentId),
       onRename: editable ? (id, title) => void tabs.rename(agentId, id, title) : undefined,
-      onDelete: editable ? (id) => void tabs.remove(agentId, id) : undefined,
+      onDelete: editable && safeActions ? (id) => void tabs.remove(agentId, id) : undefined,
     },
     side: {
       tabs: threadLists({ ...listInput, open: tabs.sideIds(agentId), draft: false }).tabs,

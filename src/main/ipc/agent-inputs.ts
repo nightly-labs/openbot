@@ -22,6 +22,7 @@ import {
   type DeleteChannelMessageInput,
   type DeleteChannelRoutineInput,
   type DeleteConversationMessageInput,
+  type DeleteIdleThreadInput,
   type DeleteRoutineInput,
   type DownloadAttachmentsInput,
   type EditQueuedMessageInput,
@@ -710,6 +711,15 @@ export function parseBranchAgentTask(value: unknown): BranchAgentTaskInput {
     taskId: value.taskId === null ? null : requireString(value.taskId, "taskId", INPUT_LIMITS.identifier),
     messageId: requireString(value.messageId, "messageId", INPUT_LIMITS.identifier),
     requestId: requireString(value.requestId, "requestId", INPUT_LIMITS.identifier),
+  };
+}
+
+export function parseDeleteIdleThread(value: unknown): DeleteIdleThreadInput {
+  const task = parseAgentTask(value);
+  if (!isObject(value)) throw new Error("Invalid task request.");
+  return {
+    ...task,
+    closedAt: value.closedAt === null ? null : requireString(value.closedAt, "closedAt", INPUT_LIMITS.identifier),
   };
 }
 

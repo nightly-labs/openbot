@@ -532,6 +532,7 @@ export const messages = {
   "error.backend.taskClosed": "งานนี้ปิดแล้ว เปิดอีกครั้งเพื่อส่งข้อความ",
   "error.backend.taskStillRunning": "งานนี้ยังทำงานอยู่ รอจนกว่าจะหยุด แล้วปิด",
   "error.backend.threadNotFound": "เธรดนี้ไม่พร้อมใช้งาน",
+  "error.backend.threadPendingWork": "เธรดนี้มีงานหรือคำขอที่รอดำเนินการ ทำให้เสร็จหรือจัดการก่อน แล้วลองอีกครั้ง",
   "error.backend.threadStillRunning": "เธรดนี้ยังทำงานอยู่ หยุดเธรด แล้วลองอีกครั้ง",
   "error.backend.threadArchived": "เธรดนี้ถูกเก็บถาวรแล้ว กู้คืนเพื่อส่งข้อความ",
   "error.backend.threadTitleRequired": "ตั้งชื่อสั้น ๆ ให้เธรด",

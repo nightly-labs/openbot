@@ -596,6 +596,8 @@ export const messages = {
   "error.backend.taskClosed": "このタスクは閉じています。メッセージを送信するには、もう一度開いてください。",
   "error.backend.taskStillRunning": "このタスクはまだ実行中です。停止するまで待ってから閉じてください。",
   "error.backend.threadNotFound": "このスレッドは利用できません。",
+  "error.backend.threadPendingWork":
+    "このスレッドには実行中の作業または保留中のリクエストがあります。完了または解決してから、もう一度お試しください。",
   "error.backend.threadStillRunning": "このスレッドはまだ実行中です。停止してから、もう一度お試しください。",
   "error.backend.threadArchived": "このスレッドはアーカイブされています。メッセージを送信するには、復元してください。",
   "error.backend.threadTitleRequired": "スレッドに短いタイトルを付けてください。",

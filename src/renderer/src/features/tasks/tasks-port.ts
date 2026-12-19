@@ -30,7 +30,6 @@ export interface TasksSource {
     serverId: string,
   ): Promise<unknown>;
   stop(input: AgentTaskInput, serverId: string): Promise<void>;
-  close(input: AgentTaskInput, serverId: string): Promise<void>;
   reopen(input: AgentTaskInput, serverId: string): Promise<void>;
   onEvent(serverId: string, apply: (event: TaskEvent) => void, reload: () => void): () => void;
 }
@@ -48,7 +47,6 @@ export function desktopTasksSource(): TasksSource {
       return window.openbot.agent.sendMessage(input, serverId);
     },
     stop: (input, serverId) => window.openbot.agent.stopTask(input, serverId),
-    close: (input, serverId) => window.openbot.agent.closeTask(input, serverId),
     reopen: (input, serverId) => window.openbot.agent.reopenTask(input, serverId),
     onEvent(serverId, apply, reload) {
       const unsubscribe = window.openbot.agent.onScopedEvent((scoped) => {

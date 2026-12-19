@@ -1000,11 +1000,13 @@ export class AttentionRegistry {
     }
   }
 
-  hasAttentionFor(agentId: string): boolean {
+  hasAttentionFor(agentId: string, threadId?: string): boolean {
+    const matches = (agent: string, thread: string) =>
+      agent === agentId && (threadId === undefined || threadId === thread);
     return (
-      [...this.#prompts.values()].some((pending) => pending.agentId === agentId) ||
-      [...this.#approvals.values()].some((pending) => pending.approval.agentId === agentId) ||
-      [...this.#takeovers.values()].some((pending) => pending.request.agentId === agentId)
+      [...this.#prompts.values()].some((pending) => matches(pending.agentId, pending.publicThreadId)) ||
+      [...this.#approvals.values()].some(({ approval }) => matches(approval.agentId, approval.threadId)) ||
+      [...this.#takeovers.values()].some(({ request }) => matches(request.agentId, request.threadId))
     );
   }
 

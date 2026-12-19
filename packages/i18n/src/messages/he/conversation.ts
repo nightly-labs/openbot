@@ -98,6 +98,8 @@ export const messages = {
   "conversation.threads.archived": "בארכיון",
   "conversation.threads.archivedOlder": "הצגת שרשורים ישנים יותר",
   "conversation.threads.restore": "שחזור",
+  "conversation.threads.deleteConfirm.body":
+    "OpenBot מוחק את השרשור, את ההודעות שלו ואת הקבצים שלו לצמיתות. הצ'אט הראשי לא משתנה.",
   "conversation.threads.deleteUndo.title": "{title} נמחק",
   "conversation.threads.hold.threadLimit": {
     one: "ממתין לשרשור פנוי. שרשור אחד פועל כעת.",

@@ -1,10 +1,11 @@
-import type { AgentTask, AgentTasksSnapshot } from "@openbot/contracts/ipc";
+import { type AgentTask, type AgentTasksSnapshot, agentAccessRank } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
+import { useAgentAccessLevels } from "@/features/servers/model/use-server-roles";
 import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
@@ -38,13 +39,31 @@ function controlAction(task: AgentTask): ControlAction {
 const isThreadAction = (id: string): id is ThreadAction =>
   id === "stop" || id === "close" || id === "reopen" || id === "rename" || id === "delete";
 
+export function confirmThreadDeletion(remove: () => void) {
+  const { t } = currentText();
+  showConfirmSheet(t("mobile.chat.threads.delete.title"), t("mobile.chat.threads.delete.body"), [
+    { text: t("common.cancel"), style: "cancel" },
+    { text: t("mobile.chat.threads.delete.action"), style: "destructive", onPress: remove },
+  ]);
+}
+
+export function useThreadChatAccess(serverId: string) {
+  const { limited, level } = useAgentAccessLevels(serverId);
+  return useCallback(
+    (agentId: string) => !limited || agentAccessRank(level(agentId) ?? "none") >= agentAccessRank("chat"),
+    [limited, level],
+  );
+}
+
 export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask, serverId: string) => void) {
   const { t } = useText();
   const queryScope = useQueryScope();
   const queryClient = useQueryClient();
-  const { controlAgentTask, deleteAgentThread } = useMobileWorkspaceActions();
+  const { controlAgentTask, archiveIdleThread, deleteIdleThread } = useMobileWorkspaceActions();
   const [acting, setActing] = useState<ReadonlySet<string>>(() => new Set());
+  const canChat = useThreadChatAccess(serverId);
   const editable = useMobileWorkspaceSelector((workspace) => workspace.canEditThreads(serverId));
+  const safeActions = useMobileWorkspaceSelector((workspace) => workspace.canManageIdleThreads(serverId));
 
   const pending = useRef(new Set<string>());
   const track = useCallback(async (task: AgentTask, error: MobileTextKey, run: () => Promise<void>) => {
@@ -68,7 +87,7 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
   const remove = useCallback(
     async (task: AgentTask) => {
       const deleted = await track(task, "mobile.chat.threads.error.delete", () =>
-        deleteAgentThread({ agentId: task.agentId, taskId: task.id }, serverId),
+        deleteIdleThread({ agentId: task.agentId, taskId: task.id, closedAt: task.closedAt }, serverId),
       );
       if (!deleted) return;
       queryClient.setQueryData<AgentTasksSnapshot>(
@@ -78,23 +97,29 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
       void haptics.notification("success");
       onDeleted?.(task, serverId);
     },
-    [track, deleteAgentThread, serverId, queryClient, queryScope, onDeleted],
+    [track, deleteIdleThread, serverId, queryClient, queryScope, onDeleted],
   );
 
   const menu = useCallback(
     (task: AgentTask): MenuAction[] => {
+      if (!canChat(task.agentId)) return [];
       const control = controlAction(task);
       const busy = acting.has(task.id);
+      const awaiting = Boolean(task.awaitedReplies?.length);
       return [
-        {
-          id: control,
-          title: t(CONTROL_TEXT[control].label),
-          image: CONTROL_TEXT[control].icon,
-          attributes: {
-            disabled: busy || (control === "close" && task.liveMeeting === true),
-            destructive: control === "stop",
-          },
-        },
+        ...(control !== "close" || safeActions
+          ? [
+              {
+                id: control,
+                title: t(CONTROL_TEXT[control].label),
+                image: CONTROL_TEXT[control].icon,
+                attributes: {
+                  disabled: busy || (control === "close" && (awaiting || task.liveMeeting === true)),
+                  destructive: control === "stop",
+                },
+              } satisfies MenuAction,
+            ]
+          : []),
         ...(editable
           ? [
               {
@@ -108,41 +133,52 @@ export function useThreadActions(serverId: string, onDeleted?: (task: AgentTask,
                     image: "pencil",
                     attributes: { disabled: busy },
                   },
-                  {
-                    id: "delete",
-                    title: t("mobile.chat.threads.delete.action"),
-                    image: "trash",
-                    attributes: { disabled: busy || threadBusy(task) || task.liveMeeting === true, destructive: true },
-                  },
+                  ...(safeActions
+                    ? [
+                        {
+                          id: "delete",
+                          title: t("mobile.chat.threads.delete.action"),
+                          image: "trash",
+                          attributes: {
+                            disabled: busy || threadBusy(task) || awaiting || task.liveMeeting === true,
+                            destructive: true,
+                          },
+                        } satisfies MenuAction,
+                      ]
+                    : []),
                 ],
               } satisfies MenuAction,
             ]
           : []),
       ];
     },
-    [acting, editable, t],
+    [acting, editable, safeActions, t, canChat],
   );
 
   const run = useCallback(
     (task: AgentTask, id: string) => {
-      if (!isThreadAction(id) || (task.liveMeeting && (id === "close" || id === "delete"))) return;
+      if (
+        !isThreadAction(id) ||
+        !canChat(task.agentId) ||
+        (task.liveMeeting === true && (id === "close" || id === "delete"))
+      )
+        return;
       if (id === "rename") {
         router.push({ pathname: "/thread-rename", params: { serverId, agentId: task.agentId, taskId: task.id } });
         return;
       }
       if (id === "delete") {
-        showConfirmSheet(t("mobile.chat.threads.delete.title"), t("mobile.chat.threads.delete.body"), [
-          { text: t("common.cancel"), style: "cancel" },
-          { text: t("mobile.chat.threads.delete.action"), style: "destructive", onPress: () => void remove(task) },
-        ]);
+        confirmThreadDeletion(() => void remove(task));
         return;
       }
       void haptics.impact("light");
       void track(task, CONTROL_TEXT[id].error, () =>
-        controlAgentTask(id, { agentId: task.agentId, taskId: task.id }, serverId),
+        id === "close"
+          ? archiveIdleThread({ agentId: task.agentId, taskId: task.id }, serverId)
+          : controlAgentTask(id, { agentId: task.agentId, taskId: task.id }, serverId),
       );
     },
-    [track, remove, controlAgentTask, serverId, t],
+    [track, remove, controlAgentTask, archiveIdleThread, serverId, canChat],
   );
 
   return useMemo(() => ({ menu, run, acting: (task: AgentTask) => acting.has(task.id) }), [menu, run, acting]);

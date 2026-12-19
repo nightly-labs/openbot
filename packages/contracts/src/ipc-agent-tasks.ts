@@ -148,6 +148,10 @@ export interface AgentTaskInput {
   taskId: string;
 }
 
+export interface DeleteIdleThreadInput extends AgentTaskInput {
+  closedAt: string | null;
+}
+
 export interface ArchivedAgentTasksCursor {
   updatedAt: string;
   threadId: string;

@@ -582,6 +582,8 @@ export const messages = {
   "error.backend.taskClosed": "Эта задача закрыта. Откройте её снова, чтобы отправить сообщение.",
   "error.backend.taskStillRunning": "Эта задача ещё выполняется. Дождитесь её остановки, затем закройте её.",
   "error.backend.threadNotFound": "Эта ветка недоступна.",
+  "error.backend.threadPendingWork":
+    "В этой ветке есть незавершённая работа или запрос. Завершите или решите их и повторите попытку.",
   "error.backend.threadStillRunning": "Эта ветка ещё выполняется. Остановите её и повторите попытку.",
   "error.backend.threadArchived": "Эта ветка в архиве. Восстановите её, чтобы отправить сообщение.",
   "error.backend.threadTitleRequired": "Дайте ветке короткое название.",

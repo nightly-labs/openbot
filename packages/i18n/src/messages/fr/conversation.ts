@@ -98,6 +98,8 @@ export const messages = {
   "conversation.threads.archived": "Archivés",
   "conversation.threads.archivedOlder": "Voir les fils plus anciens",
   "conversation.threads.restore": "Restaurer",
+  "conversation.threads.deleteConfirm.body":
+    "OpenBot supprime définitivement le fil, ses messages et ses fichiers. Le chat principal ne change pas.",
   "conversation.threads.deleteUndo.title": "{title} supprimé",
   "conversation.threads.hold.threadLimit": {
     one: "En attente d’un fil libre. {count} fil est en cours.",

@@ -577,6 +577,8 @@ export const messages = {
   "error.backend.taskClosed": "To zadanie jest zamknięte. Otwórz je ponownie, aby wysłać wiadomość.",
   "error.backend.taskStillRunning": "To zadanie nadal działa. Poczekaj, aż się zatrzyma, a potem je zamknij.",
   "error.backend.threadNotFound": "Ten wątek jest niedostępny.",
+  "error.backend.threadPendingWork":
+    "W tym wątku trwa praca lub czeka prośba. Zakończ ją lub rozwiąż, a następnie spróbuj ponownie.",
   "error.backend.threadStillRunning": "Ten wątek nadal działa. Zatrzymaj go, a potem spróbuj ponownie.",
   "error.backend.threadArchived": "Ten wątek jest zarchiwizowany. Przywróć go, aby wysłać wiadomość.",
   "error.backend.threadTitleRequired": "Nadaj wątkowi krótki tytuł.",

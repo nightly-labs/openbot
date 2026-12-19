@@ -50,6 +50,7 @@ import { useAppDrawer } from "@/features/servers/components/app-drawer-shell";
 import { TaskListRow } from "@/features/servers/components/task-list-row";
 import { taskStartId } from "@/features/servers/model/task-start-id";
 import { useServerTasks } from "@/features/servers/model/use-server-tasks";
+import { useThreadActions } from "@/features/servers/model/use-thread-actions";
 import {
   type MobileAgent,
   useMobileWorkspaceReader,
@@ -1011,6 +1012,7 @@ function TaskEditorPage({ agent, search }: { agent: MobileAgent; search: HomeSea
   const muted = String(useThemeColor("muted"));
   const color = avatarHeadColor(agent.avatarSeed, agent.avatarHue, agent.avatarColor);
   const { tasks } = useServerTasks(agent.serverId, { agentId: agent.id });
+  const threadActions = useThreadActions(agent.serverId);
   const sorted = newestFirst(tasks);
   const ideas = [...new Set(sorted.filter((task) => !isAgentTaskOpen(task)).map((task) => task.title.trim()))]
     .filter(Boolean)
@@ -1094,6 +1096,7 @@ function TaskEditorPage({ agent, search }: { agent: MobileAgent; search: HomeSea
             <TaskListRow
               key={task.id}
               task={task}
+              menu={{ actions: threadActions.menu(task), onAction: threadActions.run }}
               onPress={() => {
                 search.leave();
                 router.push({
@@ -1122,6 +1125,7 @@ function SearchTasks({ query, onLeave }: { query?: string; onLeave: () => void }
   const { t } = useText();
   const serverId = useMobileWorkspaceSelector((current) => current.activeServer.id);
   const { agents, tasks } = useServerTasks(serverId);
+  const threadActions = useThreadActions(serverId);
   const needle = query?.toLocaleLowerCase();
   const shown = newestFirst(
     tasks.filter((task) =>
@@ -1136,6 +1140,7 @@ function SearchTasks({ query, onLeave }: { query?: string; onLeave: () => void }
         <TaskListRow
           key={task.id}
           task={task}
+          menu={{ actions: threadActions.menu(task), onAction: threadActions.run }}
           agent={agents.find((agent) => agent.id === task.agentId)}
           dimmed={!isAgentTaskOpen(task)}
           onPress={() => {

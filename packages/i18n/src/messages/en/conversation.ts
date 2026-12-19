@@ -97,6 +97,8 @@ export const messages = defineMessages("conversation", {
   "conversation.threads.archived": "Archived",
   "conversation.threads.archivedOlder": "Show older threads",
   "conversation.threads.restore": "Restore",
+  "conversation.threads.deleteConfirm.body":
+    "OpenBot deletes the thread, its messages and its files for good. The main chat does not change.",
   "conversation.threads.deleteUndo.title": "{title} deleted",
   "conversation.threads.hold.threadLimit": {
     one: "Waiting for a free thread. {count} thread runs now.",

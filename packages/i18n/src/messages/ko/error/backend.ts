@@ -558,6 +558,8 @@ export const messages = {
   "error.backend.taskClosed": "이 작업은 닫혀 있어요. 메시지를 보내려면 다시 여세요.",
   "error.backend.taskStillRunning": "이 작업이 아직 실행 중이에요. 중지될 때까지 기다린 후 닫으세요.",
   "error.backend.threadNotFound": "이 스레드를 사용할 수 없어요.",
+  "error.backend.threadPendingWork":
+    "이 스레드에 진행 중인 작업이나 대기 중인 요청이 있어요. 완료하거나 해결한 다음 다시 시도하세요.",
   "error.backend.threadStillRunning": "이 스레드가 아직 실행 중이에요. 중지한 다음 다시 시도하세요.",
   "error.backend.threadArchived": "이 스레드는 보관되어 있어요. 메시지를 보내려면 복원하세요.",
   "error.backend.threadTitleRequired": "스레드에 짧은 제목을 지정하세요.",

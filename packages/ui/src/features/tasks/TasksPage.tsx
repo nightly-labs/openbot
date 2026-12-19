@@ -7,7 +7,7 @@ import {
   taskSections,
   taskTone,
 } from "@openbot/team-client/agent-tasks";
-import { ArrowUp, Button, LoaderCircle, Mic, X } from "@openbot/ui";
+import { ArrowUp, Button, ContextMenu, LoaderCircle, Mic, X } from "@openbot/ui";
 import { PanelResizer } from "@openbot/ui/components/PanelResizer";
 import type { AgentProfile } from "@openbot/ui/data";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
@@ -36,6 +36,7 @@ import { prefersReducedMotion } from "@openbot/ui/utils";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createStore, createUniqueId, For, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { createComposerRowsResize } from "../conversation/createComposerRowsResize";
+import { ThreadActionMenuItems } from "../conversation/threads/ThreadActionMenuItems";
 import { TasksEmptyBoard, TasksEmptyPitch } from "./TasksEmpty";
 
 export interface TasksVoice {
@@ -90,6 +91,10 @@ interface TasksPageProps {
   onSideResize: (width: number) => void;
   onSideResizeEnd: (width: number) => void;
   waitOf?: ((task: AgentTask) => AgentTaskWait) | undefined;
+  canChangeThread?: ((agentId: string) => boolean) | undefined;
+  onArchiveThread?: ((task: AgentTask) => void) | undefined;
+  onDeleteThread?: ((task: AgentTask) => void) | undefined;
+  onRestoreThread?: ((task: AgentTask) => void) | undefined;
   sendShortcut?: SendShortcut | undefined;
   macWindowControls?: boolean | undefined;
 }
@@ -269,10 +274,19 @@ function TaskRow(props: {
   selected: boolean;
   wait: AgentTaskWait;
   onOpen: () => void;
+  canChange: boolean;
+  onArchive?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
+  onRestore?: (() => void) | undefined;
 }) {
   const { t } = useText();
   const status = () => agentTaskStatus(props.task, t, props.wait);
-  return (
+  const busy = () =>
+    props.task.state === "running" ||
+    props.task.state === "queued" ||
+    props.wait !== undefined ||
+    (props.task.awaitedReplies?.length ?? 0) > 0;
+  const row = () => (
     <Button
       type="button"
       variant="ghost"
@@ -295,6 +309,26 @@ function TaskRow(props: {
       </span>
       <AgentAvatar agent={props.agent} class="tasks-page-avatar" />
     </Button>
+  );
+  return (
+    <Show
+      when={props.canChange && (props.onDelete || (props.task.state === "closed" ? props.onRestore : props.onArchive))}
+      fallback={row()}
+    >
+      <ContextMenu.Root>
+        <ContextMenu.Trigger as="div">{row()}</ContextMenu.Trigger>
+        <ContextMenu.Portal>
+          <ContextMenu.Content class="agent-context-menu" aria-label={t("conversation.threads.actions")}>
+            <ThreadActionMenuItems
+              busy={busy()}
+              onArchive={props.task.state === "closed" ? undefined : props.onArchive}
+              onRestore={props.task.state === "closed" ? props.onRestore : undefined}
+              onDelete={props.onDelete}
+            />
+          </ContextMenu.Content>
+        </ContextMenu.Portal>
+      </ContextMenu.Root>
+    </Show>
   );
 }
 
@@ -334,8 +368,12 @@ function TasksList(props: TasksPageProps) {
                       task={task()}
                       agent={agentOf(props.agents, task().agentId)}
                       selected={props.selectedId === task().id}
+                      canChange={props.canChangeThread?.(task().agentId) !== false && !task().id.startsWith("pending:")}
                       wait={waitOf(task())}
                       onOpen={() => props.onSelect(props.selectedId === task().id ? null : task().id)}
+                      onArchive={props.onArchiveThread ? () => props.onArchiveThread?.(task()) : undefined}
+                      onDelete={props.onDeleteThread ? () => props.onDeleteThread?.(task()) : undefined}
+                      onRestore={props.onRestoreThread ? () => props.onRestoreThread?.(task()) : undefined}
                     />
                   </li>
                 )}

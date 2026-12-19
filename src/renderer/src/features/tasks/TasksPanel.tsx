@@ -39,7 +39,7 @@ export function TasksPanel(props: TasksPanelProps) {
   const { approvals, pendingPrompts, respondToApprovalRequest } = useTurns();
   const threads = useAgentTasks();
   const mediaApproval = useDesktopMediaApproval();
-  const { servers } = useServers();
+  const { servers, activeServerId } = useServers();
   const { card: nearPaymentCard } = useNearPaymentApproval(() =>
     nearWalletApi(
       servers().find((server) => server.id === props.serverId),
@@ -94,6 +94,16 @@ export function TasksPanel(props: TasksPanelProps) {
       }}
       approvals={approvals()}
       waitsForAnswer={(task) => pendingPrompts()[attentionKey(task.agentId, task.threadId)] !== undefined}
+      canChangeThread={threads.canChat}
+      hiddenThreads={tabs.hidden()}
+      threadActions={
+        threads.safeActions() && props.serverId === activeServerId()
+          ? {
+              archive: (task) => void tabs.archive(task.agentId, task.id),
+              remove: (task) => void tabs.remove(task.agentId, task.id),
+            }
+          : undefined
+      }
       onOpenInChat={(task) => {
         tabs.open(task.agentId, task.id);
         selectAgent(task.agentId);

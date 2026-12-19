@@ -605,6 +605,8 @@ export const messages = {
   "error.backend.taskClosed": "Cette tâche est fermée. Rouvrez-la pour envoyer un message.",
   "error.backend.taskStillRunning": "Cette tâche est toujours en cours. Attendez qu’elle s’arrête, puis fermez-la.",
   "error.backend.threadNotFound": "Ce fil n’est pas disponible.",
+  "error.backend.threadPendingWork":
+    "Ce fil contient un travail ou une demande en attente. Terminez ou résolvez-le, puis réessayez.",
   "error.backend.threadStillRunning": "Ce fil est toujours en cours. Arrêtez-le, puis réessayez.",
   "error.backend.threadArchived": "Ce fil est archivé. Restaurez-le pour envoyer un message.",
   "error.backend.threadTitleRequired": "Donnez un titre court au fil.",

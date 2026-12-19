@@ -27,7 +27,7 @@ export function ThreadStemMark(props: { stem: ThreadStem }) {
   );
 }
 
-function ThreadMenuList(props: ThreadHeaderProps) {
+function ThreadMenuList(props: ThreadHeaderProps & { onActions: (id: string, x: number, y: number) => void }) {
   const { format } = useText();
   const fades = createScrollFades();
   onSettled(() => fades.stop);
@@ -40,6 +40,16 @@ function ThreadMenuList(props: ThreadHeaderProps) {
             class="agent-threads-menu-item"
             aria-current={current(thread.id)}
             onSelectAfterClose={() => props.onOpen(thread.id)}
+            onContextMenu={(event: MouseEvent) => {
+              event.preventDefault();
+              props.onActions(thread.id, event.clientX, event.clientY);
+            }}
+            onKeyDown={(event: KeyboardEvent & { currentTarget: HTMLElement }) => {
+              if (!isContextMenuKey(event)) return;
+              event.preventDefault();
+              const bounds = event.currentTarget.getBoundingClientRect();
+              props.onActions(thread.id, bounds.left, bounds.bottom);
+            }}
           >
             <Show when={thread.stem}>{(stem) => <ThreadStemMark stem={stem()} />}</Show>
             <ThreadTitle class="agent-threads-menu-title" title={thread.title} naming={thread.naming} />
@@ -133,15 +143,22 @@ export function ThreadMenu(props: ThreadHeaderProps & { mode: ThreadRowMode }) {
   let actionsAnchor: HTMLElement | undefined;
   const [listOpen, setListOpen] = createSignal(false);
   const [actionsId, setActionsId] = createSignal("");
-  const openActions = (clientX: number, clientY: number) => {
+  const openActions = (id: string, clientX: number, clientY: number) => {
+    const archived = props.archived.some((thread) => thread.id === id);
+    if (
+      !props.tabs.some((thread) => thread.id === id) &&
+      !props.onDelete &&
+      !(archived ? props.onRestore : props.onArchive)
+    )
+      return;
     setListOpen(false);
-    setActionsId(props.activeId);
+    setActionsId(id);
     actionsAnchor?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX, clientY }));
   };
   return (
     <>
       <DropdownMenu.Root open={listOpen()} onOpenChange={setListOpen} placement="bottom-start" gutter={4}>
-        <ThreadMenuTrigger {...props} onActions={openActions} />
+        <ThreadMenuTrigger {...props} onActions={(x, y) => openActions(props.activeId, x, y)} />
         <DropdownMenu.Portal>
           <DropdownMenu.Content class="agent-threads-menu">
             <DropdownMenu.Item disabled={!props.canStartNew} onSelectAfterClose={props.onNew}>
@@ -150,7 +167,7 @@ export function ThreadMenu(props: ThreadHeaderProps & { mode: ThreadRowMode }) {
             </DropdownMenu.Item>
             <Show when={props.threads.length > 0}>
               <DropdownMenu.Separator />
-              <ThreadMenuList {...props} />
+              <ThreadMenuList {...props} onActions={openActions} />
             </Show>
             <Show when={props.archived.length > 0 || props.olderArchived}>
               <DropdownMenu.Separator />
@@ -171,7 +188,18 @@ export function ThreadMenu(props: ThreadHeaderProps & { mode: ThreadRowMode }) {
                       {(thread) => (
                         <DropdownMenu.Item
                           class="agent-threads-menu-item"
-                          onSelectAfterClose={() => props.onRestore(thread.id)}
+                          disabled={!props.onRestore && !props.onDelete}
+                          onSelectAfterClose={() => props.onRestore?.(thread.id)}
+                          onContextMenu={(event: MouseEvent) => {
+                            event.preventDefault();
+                            openActions(thread.id, event.clientX, event.clientY);
+                          }}
+                          onKeyDown={(event: KeyboardEvent & { currentTarget: HTMLElement }) => {
+                            if (!isContextMenuKey(event)) return;
+                            event.preventDefault();
+                            const bounds = event.currentTarget.getBoundingClientRect();
+                            openActions(thread.id, bounds.left, bounds.bottom);
+                          }}
                         >
                           <ThreadTitle class="agent-threads-menu-title" title={thread.title} naming={thread.naming} />
                           <span class="agent-threads-menu-time ui-menu-trailing">

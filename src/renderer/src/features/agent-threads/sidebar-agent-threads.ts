@@ -20,6 +20,7 @@ export function sidebarAgentThreads(input: SidebarAgentThreadsInput): SidebarAge
   if (!tasks.available()) return undefined;
   const reading = new Set<string>();
   const editable = tasks.editable();
+  const safeActions = tasks.safeActions();
   return {
     threads: (agentId) => {
       const list = tasks.snapshot(agentId)?.tasks ?? [];
@@ -42,7 +43,8 @@ export function sidebarAgentThreads(input: SidebarAgentThreadsInput): SidebarAge
     },
     onOpen: input.openThread,
     onNew: input.onNew,
-    onArchive: (agentId, threadId) => void tabs.archive(agentId, threadId),
-    onDelete: editable ? (agentId, threadId) => void tabs.remove(agentId, threadId) : undefined,
+    canManage: tasks.canChat,
+    onArchive: safeActions ? (agentId, threadId) => void tabs.archive(agentId, threadId) : undefined,
+    onDelete: editable && safeActions ? (agentId, threadId) => void tabs.remove(agentId, threadId) : undefined,
   };
 }

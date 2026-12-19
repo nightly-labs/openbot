@@ -595,7 +595,13 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
       waitsFor: (task) => taskWaitsFor(task, waits),
       unread: (task) => agentTasks.unreadCount(task),
     });
-    return { activeId: agentThreads.activeId(agentId), threads: lists.threads.slice(0, AGENT_DOCK_LIMITS.threads) };
+    const safe = agentTasks.canChat(agentId) && agentTasks.safeActions();
+    return {
+      activeId: agentThreads.activeId(agentId),
+      threads: lists.threads.slice(0, AGENT_DOCK_LIMITS.threads),
+      onArchive: safe ? (id) => void agentThreads.archive(agentId, id) : undefined,
+      onDelete: safe && agentTasks.editable() ? (id) => void agentThreads.remove(agentId, id) : undefined,
+    };
   };
 
   const readable = () => options.readWhenHidden || document.visibilityState === "visible";
@@ -714,6 +720,7 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
     channelMessages,
     agentMessages,
     openSeat,
+    threadChoices,
     openChat(seat: AgentDockSeatRef | null) {
       setOpenSeat(seat ? { kind: seat.kind, id: seat.id } : null);
       if (seat?.kind !== "agent") return;
@@ -1055,6 +1062,16 @@ function ScreenAgentDock(props: { serverId: string }) {
         case "open-thread":
           dock.showThread(action.agentId, action.threadId, action.started === true);
           return;
+        case "archive-thread":
+        case "request-delete-thread": {
+          const seat = dock.openSeat();
+          if (seat?.kind !== "agent" || seat.id !== action.agentId) return;
+          const choices = dock.threadChoices(seat.id);
+          if (!choices?.threads.some((thread) => thread.id === action.threadId)) return;
+          if (action.type === "archive-thread") choices.onArchive?.(action.threadId);
+          else choices.onDelete?.(action.threadId);
+          return;
+        }
         case "new-thread":
           dock.newThread(action.agentId);
           return;
@@ -1136,7 +1153,12 @@ function openChats(
       seat: { kind: seat.kind, id: seat.id },
       thread: model.thread ? { taskId: model.thread.taskId, title: model.thread.title } : null,
       threads: model.threads
-        ? { activeId: model.threads.activeId, threads: model.threads.threads.map(dockThreadChoice) }
+        ? {
+            activeId: model.threads.activeId,
+            threads: model.threads.threads.map(dockThreadChoice),
+            canArchive: model.threads.onArchive !== undefined,
+            canDelete: model.threads.onDelete !== undefined,
+          }
         : null,
       messages: messages(seat).filter(isDockMessage).slice(-AGENT_DOCK_LIMITS.messages).map(dockMessage),
       working: model.working,

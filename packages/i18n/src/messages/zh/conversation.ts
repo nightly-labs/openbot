@@ -98,6 +98,7 @@ export const messages = {
   "conversation.threads.archived": "已归档",
   "conversation.threads.archivedOlder": "显示更早的话题",
   "conversation.threads.restore": "恢复",
+  "conversation.threads.deleteConfirm.body": "OpenBot 会永久删除此话题及其消息和文件。主聊天不会改变。",
   "conversation.threads.deleteUndo.title": "{title} 已删除",
   "conversation.threads.hold.threadLimit": { other: "正在等待空位。当前有 {count} 个话题在运行。" },
   "conversation.threads.view.label": "话题 {title}",

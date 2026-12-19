@@ -552,6 +552,7 @@ export const messages = {
   "error.backend.taskClosed": "هذه المهمة مغلقة. افتحها مرة أخرى لإرسال رسالة.",
   "error.backend.taskStillRunning": "لا تزال هذه المهمة قيد التشغيل. انتظر حتى تتوقف، ثم أغلقها.",
   "error.backend.threadNotFound": "هذه السلسلة غير متاحة.",
+  "error.backend.threadPendingWork": "تحتوي هذه السلسلة على عمل أو طلب قيد الانتظار. أكمله أو عالجه، ثم حاول مجددًا.",
   "error.backend.threadStillRunning": "لا تزال هذه السلسلة قيد التشغيل. أوقفها، ثم حاول مرة أخرى.",
   "error.backend.threadArchived": "هذه السلسلة مؤرشفة. استعدها لإرسال رسالة.",
   "error.backend.threadTitleRequired": "امنح السلسلة عنوانًا قصيرًا.",

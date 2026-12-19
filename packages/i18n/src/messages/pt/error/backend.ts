@@ -601,6 +601,8 @@ export const messages = {
   "error.backend.taskClosed": "Esta tarefa está fechada. Abra-a de novo para enviar uma mensagem.",
   "error.backend.taskStillRunning": "Esta tarefa ainda está em execução. Aguarde até ela parar e depois feche-a.",
   "error.backend.threadNotFound": "Este tópico não está disponível.",
+  "error.backend.threadPendingWork":
+    "Esta conversa tem trabalho ou uma solicitação pendente. Conclua ou resolva antes de tentar novamente.",
   "error.backend.threadStillRunning": "Este tópico ainda está em execução. Interrompa-o e tente de novo.",
   "error.backend.threadArchived": "Este tópico está arquivado. Restaure-o para enviar uma mensagem.",
   "error.backend.threadTitleRequired": "Dê um título curto ao tópico.",

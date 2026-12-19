@@ -98,6 +98,8 @@ export const messages = {
   "conversation.threads.archived": "アーカイブ済み",
   "conversation.threads.archivedOlder": "以前のスレッドを表示",
   "conversation.threads.restore": "復元",
+  "conversation.threads.deleteConfirm.body":
+    "OpenBot はスレッド、そのメッセージとファイルを完全に削除します。メインチャットは変わりません。",
   "conversation.threads.deleteUndo.title": "{title} を削除しました",
   "conversation.threads.hold.threadLimit": { other: "空きを待っています。実行中のスレッド: {count} 件" },
   "conversation.threads.view.label": "スレッド {title}",

@@ -98,6 +98,7 @@ export const messages = {
   "conversation.threads.archived": "เก็บถาวรแล้ว",
   "conversation.threads.archivedOlder": "แสดงเธรดที่เก่ากว่า",
   "conversation.threads.restore": "กู้คืน",
+  "conversation.threads.deleteConfirm.body": "OpenBot จะลบเธรด ข้อความ และไฟล์ของเธรดนี้อย่างถาวร แชทหลักจะไม่เปลี่ยนแปลง",
   "conversation.threads.deleteUndo.title": "ลบ {title} แล้ว",
   "conversation.threads.hold.threadLimit": {
     other: "กำลังรอเธรดว่าง ขณะนี้มี {count} เธรดกำลังทำงาน",

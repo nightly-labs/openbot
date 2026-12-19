@@ -26,7 +26,6 @@ export function webTasksSource(
     start: (input, serverId) => run(startAgentTask(hostRequest(serverId), input)),
     send: (input, serverId) => run(sendAgentTaskMessage(hostRequest(serverId), input)),
     stop: (input, serverId) => run(agentTaskControl(hostRequest(serverId), "stop", input)),
-    close: (input, serverId) => run(agentTaskControl(hostRequest(serverId), "close", input)),
     reopen: (input, serverId) => run(agentTaskControl(hostRequest(serverId), "reopen", input)),
     onEvent(serverId, apply, reload) {
       const stopEvents = workspace.onHostEvent((event) => {

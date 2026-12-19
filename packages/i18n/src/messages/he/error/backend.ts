@@ -542,6 +542,7 @@ export const messages = {
   "error.backend.taskClosed": "המשימה הזו סגורה. יש לפתוח אותה שוב כדי לשלוח הודעה.",
   "error.backend.taskStillRunning": "המשימה הזו עדיין רצה. יש להמתין עד שתיעצר ואז לסגור אותה.",
   "error.backend.threadNotFound": "השרשור הזה אינו זמין.",
+  "error.backend.threadPendingWork": "בשרשור הזה יש עבודה או בקשה ממתינה. יש לסיים או לפתור אותה ולנסות שוב.",
   "error.backend.threadStillRunning": "השרשור הזה עדיין רץ. יש לעצור אותו ואז לנסות שוב.",
   "error.backend.threadArchived": "השרשור הזה בארכיון. יש לשחזר אותו כדי לשלוח הודעה.",
   "error.backend.threadTitleRequired": "יש לתת לשרשור כותרת קצרה.",

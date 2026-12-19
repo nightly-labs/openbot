@@ -98,6 +98,8 @@ export const messages = {
   "conversation.threads.archived": "مؤرشفة",
   "conversation.threads.archivedOlder": "عرض السلاسل الأقدم",
   "conversation.threads.restore": "استعادة",
+  "conversation.threads.deleteConfirm.body":
+    "يحذف OpenBot السلسلة ورسائلها وملفاتها نهائيًا. لا تتغير الدردشة الرئيسية.",
   "conversation.threads.deleteUndo.title": "تم حذف {title}",
   "conversation.threads.hold.threadLimit": {
     zero: "بانتظار سلسلة متاحة. لا تعمل أي سلسلة الآن.",

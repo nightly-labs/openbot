@@ -98,6 +98,8 @@ export const messages = {
   "conversation.threads.archived": "Gearchiveerd",
   "conversation.threads.archivedOlder": "Oudere threads tonen",
   "conversation.threads.restore": "Herstellen",
+  "conversation.threads.deleteConfirm.body":
+    "OpenBot verwijdert de thread, de berichten en de bestanden ervan voorgoed. De hoofdchat verandert niet.",
   "conversation.threads.deleteUndo.title": "{title} verwijderd",
   "conversation.threads.hold.threadLimit": {
     one: "Wachten op een vrije thread. Er draait nu {count} thread.",
