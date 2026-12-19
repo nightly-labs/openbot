@@ -80,6 +80,8 @@ export const messages = {
   "error.marketplace.submissionPrivate": "Przed wysłaniem usuń poufne dane i adresy e-mail.",
   "error.marketplace.submissionConflict": "Odśwież zgłoszenia przed wprowadzeniem kolejnej zmiany.",
   "error.marketplace.submissionVersion": "Podaj wersję wyższą niż opublikowana.",
+  "error.marketplace.listingLimit":
+    "Możesz zgłosić do 5 pozycji każdego typu. Otwórz wcześniejsze zgłoszenie, aby wysłać nową wersję.",
   "error.marketplace.submissionLimit": "Osiągnięto limit zgłoszeń. Spróbuj ponownie później.",
   "error.marketplace.submissionUnavailable": "Usługa weryfikacji jest niedostępna. Spróbuj ponownie później.",
   "error.marketplace.catalogLoadFailed": "Nie udało się wczytać Marketplace. Spróbuj ponownie.",

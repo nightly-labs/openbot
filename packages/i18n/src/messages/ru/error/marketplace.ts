@@ -82,6 +82,8 @@ export const messages = {
   "error.marketplace.submissionPrivate": "Перед отправкой удалите секретные данные и адреса электронной почты.",
   "error.marketplace.submissionConflict": "Обновите список заявок перед следующим изменением.",
   "error.marketplace.submissionVersion": "Введите версию выше опубликованной.",
+  "error.marketplace.listingLimit":
+    "Можно отправить до 5 позиций каждого типа. Чтобы отправить новую версию, откройте существующую заявку.",
   "error.marketplace.submissionLimit": "Достигнут лимит заявок. Повторите попытку позже.",
   "error.marketplace.submissionUnavailable": "Сервис проверки недоступен. Повторите попытку позже.",
   "error.marketplace.catalogLoadFailed": "Не удалось загрузить маркетплейс. Повторите попытку.",

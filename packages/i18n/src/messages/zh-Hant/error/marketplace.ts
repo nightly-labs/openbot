@@ -57,6 +57,7 @@ export const messages = {
   "error.marketplace.submissionPrivate": "提交前請移除機密資訊和電子郵件地址。",
   "error.marketplace.submissionConflict": "再次更改前請重新整理你的提交記錄。",
   "error.marketplace.submissionVersion": "請輸入比已發布版本更高的版本號。",
+  "error.marketplace.listingLimit": "每種型別最多可提交 5 項。如需提交新版本，請開啟已有的提交記錄。",
   "error.marketplace.submissionLimit": "已達到提交次數上限，請稍後重試。",
   "error.marketplace.submissionUnavailable": "審核服務暫時不可用，請稍後重試。",
   "error.marketplace.catalogLoadFailed": "無法載入市場。請重試。",

@@ -339,6 +339,14 @@ try {
   assert.equal(await status(rerun.id), "listed");
   checks.push("Failed, unrelated, missing and incomplete checks, settlement delay and successful rerun");
 
+  const beforeLimit = repository.requests;
+  await rejects(marketplace.submit(otherUser, app("Sixth app")), "listing_limit");
+  assert.equal(repository.requests, beforeLimit);
+  const updatedApp = await second(update(rerun, "1.0.1"));
+  assert.equal(updatedApp.id, rerun.id);
+  assert.equal(await status(updatedApp.id), "inReview");
+  checks.push("The listing limit blocks a sixth app before GitHub access and still permits a new version");
+
   const split = { ...bindings, APPS_D1_MODE: "write" };
   await bindings.APPS_DB.prepare("UPDATE apps_d1_state SET truth = 'apps' WHERE id = 1").run();
   const splitService = new CommunityMarketplace({

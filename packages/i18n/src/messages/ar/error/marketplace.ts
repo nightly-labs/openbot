@@ -91,6 +91,7 @@ export const messages = {
   "error.marketplace.submissionPrivate": "أزل الأسرار وعناوين البريد الإلكتروني قبل الإرسال.",
   "error.marketplace.submissionConflict": "حدّث قائمة طلباتك قبل إجراء تغيير آخر.",
   "error.marketplace.submissionVersion": "أدخل إصدارًا أحدث من الإصدار المعروض.",
+  "error.marketplace.listingLimit": "يمكنك إرسال 5 عناصر كحد أقصى من كل نوع. افتح طلبًا سابقًا لإرسال إصدار جديد.",
   "error.marketplace.submissionLimit": "بلغت الحد الأقصى للطلبات. حاول لاحقًا.",
   "error.marketplace.submissionUnavailable": "خدمة المراجعة غير متاحة. حاول لاحقًا.",
   "error.marketplace.catalogLoadFailed": "تعذّر تحميل المتجر. حاول مرة أخرى.",

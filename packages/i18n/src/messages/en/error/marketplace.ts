@@ -66,6 +66,8 @@ export const messages = defineMessages("error.marketplace", {
   "error.marketplace.submissionPrivate": "Remove secrets and email addresses before you submit.",
   "error.marketplace.submissionConflict": "Refresh your submissions before you make another change.",
   "error.marketplace.submissionVersion": "Enter a version higher than the listed version.",
+  "error.marketplace.listingLimit":
+    "You can submit up to 5 items of each type. Open an existing submission to send a new version.",
   "error.marketplace.submissionLimit": "You reached the submission limit. Try again later.",
   "error.marketplace.submissionUnavailable": "The review service is unavailable. Try again later.",
   "error.marketplace.catalogLoadFailed": "The marketplace could not be loaded. Try again.",

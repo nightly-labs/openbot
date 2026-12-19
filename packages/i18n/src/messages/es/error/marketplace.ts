@@ -69,6 +69,8 @@ export const messages = {
   "error.marketplace.submissionPrivate": "Elimina los secretos y las direcciones de correo antes de enviar.",
   "error.marketplace.submissionConflict": "Actualiza tus envíos antes de hacer otro cambio.",
   "error.marketplace.submissionVersion": "Escribe una versión posterior a la publicada.",
+  "error.marketplace.listingLimit":
+    "Puedes enviar hasta 5 elementos de cada tipo. Abre un envío anterior para enviar una nueva versión.",
   "error.marketplace.submissionLimit": "Alcanzaste el límite de envíos. Inténtalo más tarde.",
   "error.marketplace.submissionUnavailable": "El servicio de revisión no está disponible. Inténtalo más tarde.",
   "error.marketplace.catalogLoadFailed": "No se pudo cargar Marketplace. Inténtalo de nuevo.",

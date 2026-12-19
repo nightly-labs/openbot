@@ -94,11 +94,11 @@ export function nextCommunityVersion(entry?: CommunitySubmission) {
   return `${major + 1}.0.0`;
 }
 
-export function communityBodyLimit(kind: CommunityKind): number {
+export function communityBodyLimit(kind: CommunityKind) {
   return kind === "agent" ? INPUT_LIMITS.agentDescription : 40_000;
 }
 
-export function communityTaglineLimit(kind: CommunityKind): number {
+export function communityTaglineLimit(kind: CommunityKind) {
   return kind === "agent" ? INPUT_LIMITS.agentTitle : 180;
 }
 

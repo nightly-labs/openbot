@@ -114,6 +114,8 @@ export function communitySubmissionError(code: string | null): string {
     case "submission_not_found":
     case "submission_conflict":
       return sourceText("error.marketplace.submissionConflict");
+    case "listing_limit":
+      return sourceText("error.marketplace.listingLimit");
     case "submission_limit":
     case "rate_limited":
       return sourceText("error.marketplace.submissionLimit");

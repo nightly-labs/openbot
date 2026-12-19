@@ -69,6 +69,8 @@ export const messages = {
   "error.marketplace.submissionPrivate": "Rimuovi i segreti e gli indirizzi email prima di inviare.",
   "error.marketplace.submissionConflict": "Aggiorna le tue proposte prima di apportare altre modifiche.",
   "error.marketplace.submissionVersion": "Inserisci una versione successiva a quella pubblicata.",
+  "error.marketplace.listingLimit":
+    "Puoi inviare fino a 5 elementi per tipo. Apri una proposta esistente per inviare una nuova versione.",
   "error.marketplace.submissionLimit": "Hai raggiunto il limite di invii. Riprova più tardi.",
   "error.marketplace.submissionUnavailable": "Il servizio di revisione non è disponibile. Riprova più tardi.",
   "error.marketplace.catalogLoadFailed": "Impossibile caricare il marketplace. Riprova.",

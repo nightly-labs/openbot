@@ -57,6 +57,8 @@ export const messages = {
   "error.marketplace.submissionPrivate": "제출하기 전에 비밀 정보와 이메일 주소를 삭제하세요.",
   "error.marketplace.submissionConflict": "다시 변경하기 전에 제출 목록을 새로 고치세요.",
   "error.marketplace.submissionVersion": "게시된 버전보다 높은 버전을 입력하세요.",
+  "error.marketplace.listingLimit":
+    "유형별로 최대 5개까지 제출할 수 있습니다. 새 버전을 제출하려면 기존 제출 항목을 여세요.",
   "error.marketplace.submissionLimit": "제출 한도에 도달했습니다. 나중에 다시 시도하세요.",
   "error.marketplace.submissionUnavailable": "검토 서비스를 사용할 수 없습니다. 나중에 다시 시도하세요.",
   "error.marketplace.catalogLoadFailed": "마켓플레이스를 불러오지 못했어요. 다시 시도해 주세요.",

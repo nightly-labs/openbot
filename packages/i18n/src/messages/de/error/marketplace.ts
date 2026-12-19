@@ -72,6 +72,8 @@ export const messages = {
   "error.marketplace.submissionPrivate": "Entferne vor dem Einreichen Geheimnisse und E-Mail-Adressen.",
   "error.marketplace.submissionConflict": "Aktualisiere deine Einreichungen vor der nächsten Änderung.",
   "error.marketplace.submissionVersion": "Gib eine höhere Version als die veröffentlichte ein.",
+  "error.marketplace.listingLimit":
+    "Du kannst bis zu 5 Einträge pro Typ einreichen. Öffne eine vorhandene Einreichung, um eine neue Version zu senden.",
   "error.marketplace.submissionLimit": "Du hast das Limit für Einreichungen erreicht. Versuche es später erneut.",
   "error.marketplace.submissionUnavailable": "Die Prüfung ist derzeit nicht verfügbar. Versuche es später erneut.",
   "error.marketplace.catalogLoadFailed": "Der Marketplace konnte nicht geladen werden. Versuche es erneut.",

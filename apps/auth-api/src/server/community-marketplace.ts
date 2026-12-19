@@ -137,8 +137,9 @@ const CURRENT = `FROM community_submissions s
 
 const PENDING_COLUMNS = "revision, listing_id, head_sha, blob_sha, request_hash, pull_number, checked_at";
 
-const HAS_QUOTA = `(SELECT count(*) FROM community_submissions WHERE owner_user_id = ?1 AND created_at >= ?2) < 10
-  AND (?3 <> '' OR (SELECT count(*) FROM community_submissions WHERE owner_user_id = ?1 AND kind = ?4 AND base_revision = '') < 5)`;
+const DAILY_QUOTA = "(SELECT count(*) FROM community_submissions WHERE owner_user_id = ?1 AND created_at >= ?2) < 10";
+const LISTING_QUOTA = `(?3 <> '' OR (SELECT count(*) FROM community_submissions
+  WHERE owner_user_id = ?1 AND kind = ?4 AND base_revision = '') < 5)`;
 
 const catalogCursor = (cursor: string | undefined, limit: number | undefined) =>
   Effect.try({
@@ -309,16 +310,20 @@ export class CommunityMarketplace {
     const admission = () =>
       storage(() =>
         this.#db
-          .prepare(`SELECT ${ACTIVE_OWNER} AS active, ${HAS_QUOTA} AS allowed,
+          .prepare(`SELECT ${ACTIVE_OWNER} AS active, ${DAILY_QUOTA} AS allowed, ${LISTING_QUOTA} AS can_list,
           ?3 = '' AND EXISTS(SELECT 1 FROM community_submissions
              WHERE owner_user_id = ?1 AND request_hash = ?5 AND base_revision = '' AND status <> 'changesRequested') AS duplicate`)
           .bind(...quota, requestHash)
-          .first<{ active: number; allowed: number; duplicate: number }>(),
+          .first<{ active: number; allowed: number; can_list: number; duplicate: number }>(),
       ).pipe(
         Effect.flatMap((row) => {
           if (!row?.active)
             return Effect.fail(new CommunityMarketplaceError(401, "unauthorized", "Sign in is required."));
           if (row.duplicate) return Effect.fail(conflict());
+          if (!row.can_list)
+            return Effect.fail(
+              new CommunityMarketplaceError(409, "listing_limit", "You can submit up to 5 items of each type."),
+            );
           return row.allowed ? Effect.void : Effect.fail(limit());
         }),
       );
@@ -329,7 +334,7 @@ export class CommunityMarketplace {
         .prepare(
           `INSERT INTO community_submissions
          (owner_user_id, base_revision, kind, listing_id, revision, request_id, request_hash, version, definition, created_at, head_sha, blob_sha)
-       SELECT ?1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13 WHERE ${ACTIVE_OWNER} AND ${HAS_QUOTA}
+       SELECT ?1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13 WHERE ${ACTIVE_OWNER} AND ${DAILY_QUOTA} AND ${LISTING_QUOTA}
        ON CONFLICT DO NOTHING RETURNING ${PENDING_COLUMNS}`,
         )
         .bind(

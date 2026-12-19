@@ -70,6 +70,7 @@ export const messages = {
   "error.marketplace.submissionPrivate": "יש להסיר סודות וכתובות דוא״ל לפני ההגשה.",
   "error.marketplace.submissionConflict": "יש לרענן את ההגשות לפני ביצוע שינוי נוסף.",
   "error.marketplace.submissionVersion": "יש להזין גרסה חדשה יותר מהגרסה שפורסמה.",
+  "error.marketplace.listingLimit": "אפשר להגיש עד 5 פריטים מכל סוג. כדי לשלוח גרסה חדשה, יש לפתוח הגשה קיימת.",
   "error.marketplace.submissionLimit": "הגעת למגבלת ההגשות. אפשר לנסות שוב מאוחר יותר.",
   "error.marketplace.submissionUnavailable": "שירות הבדיקה אינו זמין. אפשר לנסות שוב מאוחר יותר.",
   "error.marketplace.catalogLoadFailed": "לא ניתן לטעון את החנות. יש לנסות שוב.",

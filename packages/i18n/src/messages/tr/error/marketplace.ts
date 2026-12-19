@@ -65,6 +65,8 @@ export const messages = {
   "error.marketplace.submissionPrivate": "Göndermeden önce gizli bilgileri ve e-posta adreslerini kaldırın.",
   "error.marketplace.submissionConflict": "Başka bir değişiklik yapmadan önce gönderilerinizi yenileyin.",
   "error.marketplace.submissionVersion": "Yayımlanan sürümden daha yüksek bir sürüm girin.",
+  "error.marketplace.listingLimit":
+    "Her türden en fazla 5 öğe gönderebilirsiniz. Yeni bir sürüm göndermek için önceki bir gönderiyi açın.",
   "error.marketplace.submissionLimit": "Gönderi sınırına ulaştınız. Daha sonra tekrar deneyin.",
   "error.marketplace.submissionUnavailable": "İnceleme hizmeti kullanılamıyor. Daha sonra tekrar deneyin.",
   "error.marketplace.catalogLoadFailed": "Pazar yeri getirilemedi. Yeniden deneyin.",

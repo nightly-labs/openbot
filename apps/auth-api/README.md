@@ -562,6 +562,9 @@ The deployment uses its configured D1 databases.
    Remove that file to revoke verification. Each update needs a new review and verification.
    Remove `listings/<id>.json` to take the listing off the marketplace.
 
+An author can submit up to five items of each type and up to ten versions across all types in
+24 hours. Corrections and updates count toward the daily limit. They use the existing item.
+
 The scheduled Worker checks up to 20 pending submissions each minute. It also checks for
 verification changes and removals, and retries pending updates to the agent and skill catalogs.
 An identical new submission from the same account returns a conflict. For a retry, keep the same

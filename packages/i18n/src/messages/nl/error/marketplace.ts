@@ -70,6 +70,8 @@ export const messages = {
   "error.marketplace.submissionPrivate": "Verwijder geheimen en e-mailadressen voordat je de inzending verstuurt.",
   "error.marketplace.submissionConflict": "Vernieuw je inzendingen voordat je nog een wijziging aanbrengt.",
   "error.marketplace.submissionVersion": "Voer een hogere versie in dan de gepubliceerde versie.",
+  "error.marketplace.listingLimit":
+    "Je kunt maximaal 5 items per type indienen. Open een eerdere inzending om een nieuwe versie in te dienen.",
   "error.marketplace.submissionLimit": "Je hebt de limiet voor inzendingen bereikt. Probeer het later opnieuw.",
   "error.marketplace.submissionUnavailable": "De beoordelingsdienst is niet beschikbaar. Probeer het later opnieuw.",
   "error.marketplace.catalogLoadFailed": "De marktplaats kon niet worden geladen. Probeer het opnieuw.",

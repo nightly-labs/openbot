@@ -42,6 +42,7 @@ export const messages = {
   "error.marketplace.submissionPrivate": "นำข้อมูลลับและที่อยู่อีเมลออกก่อนส่ง",
   "error.marketplace.submissionConflict": "รีเฟรชรายการที่ส่งก่อนแก้ไขอีกครั้ง",
   "error.marketplace.submissionVersion": "ป้อนเวอร์ชันที่สูงกว่าเวอร์ชันที่เผยแพร่",
+  "error.marketplace.listingLimit": "คุณส่งได้ไม่เกิน 5 รายการต่อประเภท หากต้องการส่งเวอร์ชันใหม่ ให้เปิดรายการที่เคยส่งไว้",
   "error.marketplace.submissionLimit": "คุณส่งครบจำนวนที่กำหนดแล้ว โปรดลองอีกครั้งภายหลัง",
   "error.marketplace.submissionUnavailable": "บริการตรวจสอบไม่พร้อมใช้งาน โปรดลองอีกครั้งภายหลัง",
   "error.marketplace.catalogLoadFailed": "โหลดมาร์เก็ตเพลสไม่สำเร็จ ลองอีกครั้ง",
