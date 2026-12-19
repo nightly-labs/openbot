@@ -160,6 +160,16 @@ try {
     "The failed prompt is sent once more, and only once.",
   );
 
+  const update = { answerOptional: true, taskUpdate: true };
+  const empty = { text: "empty task response" };
+  report.turns.emptyRequest = await runTurn(client, second, empty);
+  assert.equal(report.turns.emptyRequest.status, "failed");
+  report.turns.failedUpdate = await runTurn(client, second, { ...update, text: "fail cloudflare" });
+  assert.equal(report.turns.failedUpdate.status, "failed");
+  assert.match(report.turns.failedUpdate.error ?? "", /cloudflare/u);
+  report.turns.emptyUpdate = await runTurn(client, second, { ...update, ...empty });
+  assert.deepEqual(report.turns.emptyUpdate, { status: "completed", reply: "", error: null });
+
   const stdoutFirst = join(root, "agy-stdout-first", "bin", "antigravity");
   await installFakeAgent(stdoutFirst, "antigravity-mcp-load-failure", {
     FAKE_LOG: join(root, "stdout-first.jsonl"),

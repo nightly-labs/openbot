@@ -43,6 +43,14 @@ serveFakeAcpAgent({
   "session/prompt": (request, peer) => {
     const sessionId = request.params.sessionId ?? "";
     const text = (request.params.prompt ?? []).map((block) => block.text ?? "").join("");
+    if (text.includes("empty task response")) {
+      peer.say(
+        sessionId,
+        "Agent execution error: model output must contain either output text or tool calls, these cannot both be empty",
+      );
+      peer.reply(request, { stopReason: "end_turn" });
+      return;
+    }
     const failed = text.includes("fail cloudflare")
       ? "cloudflare"
       : names.get(sessionId)?.includes(FAILING_SERVER)

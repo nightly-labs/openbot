@@ -529,6 +529,7 @@ export const messages = {
   "error.backend.taskUnfinishedLimit": "該助手已有 {count} 個未完成的任務。請等其中一個結束後再啟動新任務。",
   "error.backend.taskOpenLimitReached": "該助手已有 {count} 個未關閉的任務。請先關閉一個任務，再開始或開啟另一個。",
   "error.backend.taskRemoteUnsupported": "任務僅適用於這台電腦上的助手。",
+  "error.backend.taskFollowUpFailed": "「{title}」中 UTC {time} 的後續訊息處理失敗。{reason}",
   "error.backend.taskMessageFailed": "OpenBot 無法將訊息傳送給該任務，請稍後重試。",
   "error.backend.taskStartFailed": "OpenBot 無法開始該任務。請改為在這一輪中完成這項工作。",
   "error.backend.uiBlockActionRunning": "OpenBot 仍在執行此操作。請等待完成。",

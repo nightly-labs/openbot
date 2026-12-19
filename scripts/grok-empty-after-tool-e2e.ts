@@ -13,6 +13,7 @@ interface Report {
   passed: boolean;
   afterTool?: TurnResult;
   noOutput?: TurnResult;
+  informationalUpdate?: TurnResult;
   failure?: string;
 }
 
@@ -40,6 +41,15 @@ try {
   report.noOutput = await runTurn(client, emptyThread, { text: "say nothing", timeoutMs: 20_000 });
   assert.equal(report.noOutput.status, "failed", "A turn with no output must still fail.");
   assert.equal(report.noOutput.error, sourceText("error.provider.acpNoAnswer", { provider: "Grok" }));
+
+  report.informationalUpdate = await runTurn(client, emptyThread, {
+    text: "say nothing",
+    answerOptional: true,
+    taskUpdate: true,
+    timeoutMs: 20_000,
+  });
+  assert.equal(report.informationalUpdate.status, "completed");
+  assert.equal(report.informationalUpdate.error, null);
 
   report.passed = true;
 } catch (error) {

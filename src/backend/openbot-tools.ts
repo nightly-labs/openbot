@@ -776,7 +776,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: MESSAGE_TASK_TOOL,
     description:
-      "Send a follow-up to a task you started, such as more work on its topic. It runs after its current turn; its answer shows here. An archived task opens again.",
+      "Follow up on your task after its turn. The reply shows here. Set expectsReply false only for information needing no action or reply. Reopens archived tasks.",
     shape: messageTaskToolSchema.shape,
   },
   {
@@ -1036,7 +1036,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       expectsReply: z
         .boolean()
         .describe(
-          "True, the default, for a request, question or delegated task: OpenBot sends the recipient's result back. False for information that the recipient must not answer, such as a status or your own reply to a task; it ends the exchange.",
+          "True by default for requests, questions or delegated tasks. OpenBot returns the result. False for information the recipient must not answer, such as a status or a task reply. It ends the exchange.",
         )
         .optional(),
     },

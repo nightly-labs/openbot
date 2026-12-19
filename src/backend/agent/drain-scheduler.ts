@@ -7,6 +7,7 @@ import {
   type AgentSummary,
   CHANNEL_RESUME_ITEM_TYPE,
   type ConversationMessage,
+  type QueueDelivery,
 } from "@openbot/contracts/ipc";
 import type { ClientComputerInfo } from "@openbot/contracts/team-protocol/client-computer-v1";
 import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
@@ -50,6 +51,7 @@ import {
   CURRENT_MESSAGE_SEPARATOR,
   combinedPromptInput,
   deliveryPromptInput,
+  informationalTaskTurn,
   type OpenThreadNote,
   readPastedTexts,
   restartedResultInput,
@@ -178,6 +180,7 @@ export interface TaskLanes {
   oneTurnAtATime(agentId: string): boolean;
   isRoutineThread(taskId: string): boolean;
   taskReport(taskId: string): TaskReportState | null;
+  followUpFailure(taskId: string, delivery: QueueDelivery, reason: string): string | null;
   openThreads(agentId: string): OpenThreadNote[];
   shownReports(agentId: string, messages: readonly ConversationMessage[], batchIds: ReadonlySet<string>): ShownReport[];
   reportsNoted(reports: readonly ShownReport[]): void;
@@ -1315,6 +1318,7 @@ export class DrainScheduler {
             if (!grant || !current || !permitsMcpTasks(grant, current) || !permitsMcpTasks(grant, agent))
               return yield* new DeliveryStartFailed({ cause: new Error(sourceText("error.backend.threadNotFound")) });
           }
+          const taskUpdate = informationalTaskTurn(batch);
           const params = {
             threadId: providerThreadId,
             model: agent.model,
@@ -1324,10 +1328,13 @@ export class DrainScheduler {
             ...((context.resumeAfterUsageLimit || planNote !== undefined) && client.provider !== "codex"
               ? { clientTurnId: randomUUID() }
               : {}),
+            ...(taskUpdate ? { taskUpdate: true } : {}),
             answerOptional:
               delivery.sender.kind === "agent" &&
-              delivery.expectsReply === false &&
-              (!delivery.replyToMessageId || this.#mailbox.followsUpOwnAnswer(delivery)),
+              (taskId !== null && delivery.sender.agentId === delivery.recipientAgentId
+                ? taskUpdate
+                : delivery.expectsReply === false &&
+                  (!delivery.replyToMessageId || this.#mailbox.followsUpOwnAnswer(delivery))),
             wakeAfterCommands: inOwnChat(providerThreadId),
             promptSuggestions: inOwnChat(providerThreadId),
             ...this.#threads.writeAreasParam(agent, client),
@@ -1664,14 +1671,16 @@ export class DrainScheduler {
               return;
             }
           }
-          yield* this.#mailbox.markTerminal(delivery.id, "failed", reason).pipe(toDeliveryStartFailed);
+          const startReason = this.#startReason(recipient, error);
+          const followUp = taskId ? this.#tasks.followUpFailure(taskId, delivery, startReason ?? reason) : null;
+          const notice = followUp ? this.#hooks.redactMcp(followUp) : reason;
+          yield* this.#mailbox.markTerminal(delivery.id, "failed", notice).pipe(toDeliveryStartFailed);
           for (const { delivery: companion } of batch) {
             if (companion.id !== delivery.id)
               yield* this.#mailbox.restoreQueued(companion.id).pipe(toDeliveryStartFailed);
           }
           this.#mailboxSync.emitQueue(delivery.recipientAgentId);
           yield* this.#answerFailedRequest(delivery.id, delivery.recipientAgentId);
-          const startReason = this.#startReason(recipient, error);
           if (this.#channels)
             yield* this.#channels
               .deliveryFailed(delivery.id, startReason ?? CHANNEL_START_FAILED)
@@ -1686,7 +1695,7 @@ export class DrainScheduler {
           else
             this.#hooks.emitError(
               "delivery_start_failed",
-              threadInUse || stoppedReason ? reason : error,
+              followUp || threadInUse || stoppedReason ? notice : error,
               delivery.recipientAgentId,
             );
           this.scheduleDrain(delivery.recipientAgentId);

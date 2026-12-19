@@ -338,6 +338,7 @@ export interface MailboxStoredFile {
 }
 
 export interface DeliveryContext {
+  informationalTaskUpdate?: true;
   delivery: QueueDelivery;
   managedAttachments: Array<AttachmentSummary & { path: string }>;
   voiceMessage?: AttachmentSummary & { path: string };
@@ -673,6 +674,12 @@ export class MailboxStore {
     this.#changes.idempotencyUpserts.delete(key);
     this.#changes.idempotencyDeletes.add(key);
     this.#idempotencyChanged();
+  }
+
+  isTaskFollowUp(messageId: string): boolean {
+    return Object.entries(this.#state.idempotency).some(
+      ([key, id]) => id === messageId && key.startsWith("message-task:"),
+    );
   }
 
   taskIdForKey(key: string): string | null {
@@ -4638,6 +4645,17 @@ export class MailboxStore {
     const restartedTurnId = this.#restartedTurnId(delivery);
     return {
       delivery: this.#publicDelivery(delivery, positions, message),
+      ...(message.taskId &&
+      message.sender.kind === "agent" &&
+      message.sender.agentId === delivery.recipientAgentId &&
+      message.expectsReply === false &&
+      !message.replyToMessageId &&
+      !message.senderTaskId &&
+      !message.channelId &&
+      !delivery.planContinuation &&
+      !delivery.resumeAfterUsageLimit
+        ? { informationalTaskUpdate: true as const }
+        : {}),
       ...(delivery.resumeAfterUsageLimit ? { resumeAfterUsageLimit: delivery.resumeAfterUsageLimit } : {}),
       ...(delivery.planContinuation ? { planContinuation: delivery.planContinuation } : {}),
       ...(message.channelId ? { channelId: message.channelId } : {}),
