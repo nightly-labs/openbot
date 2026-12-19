@@ -59,7 +59,12 @@ import {
 import { WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows-v1";
 import type { RemoteTeamEvent } from "./remote-peer";
 import { createSyncClient, type SyncClient, type SyncCollection, type SyncLog, type SyncLogEntry } from "./sync-client";
-import { channelPageFromSync, conversationPageFromSync } from "./sync-pages";
+import {
+  channelPageFromSync,
+  channelSyncWindowStale,
+  conversationPageFromSync,
+  conversationSyncWindowStale,
+} from "./sync-pages";
 import { markRemoteSync } from "./sync-profile";
 import { type SyncWriteScope, WriteBarrierTracker } from "./sync-write-scope";
 
@@ -523,13 +528,11 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     const log = scope.messages?.handle;
     const meta = pageMeta(scope);
     if (agentScopes.get(agentId) !== scope || !log || !meta || !ready(scope)) return null;
-    const page = conversationPageFromSync(
-      log.rows().map((row) => row.entity),
-      meta,
-      log.references(),
-      { olderCursor: log.olderCursor() },
-    );
+    const rows = log.rows().map((row) => row.entity);
+    const syncWindow = { olderCursor: log.olderCursor() };
+    const page = conversationPageFromSync(rows, meta, log.references(), syncWindow);
     if (page) scope.lastPage = page;
+    else if (conversationSyncWindowStale(rows, meta, syncWindow)) scope.lastPage = null;
     return scope.lastPage;
   }
 
@@ -540,12 +543,14 @@ export function createClientSync(options: ClientSyncOptions): ClientSync | null 
     const meta = pageMeta(scope);
     if (channelScope !== scope || !meta || !ready(scope)) return null;
     const log = scope.messages.handle;
+    const syncWindow = { olderCursor: log.olderCursor() };
     const page = channelPageFromSync(
       log.rows().map((row) => row.entity),
       meta,
-      { olderCursor: log.olderCursor() },
+      syncWindow,
     );
     if (page) scope.lastPage = page;
+    else if (channelSyncWindowStale(meta, syncWindow)) scope.lastPage = null;
     return scope.lastPage;
   }
 

@@ -485,6 +485,15 @@ export class RemoteEventRefresh {
     this.#waitReads.clear();
   }
 
+  readonly refreshConversation = Effect.fn("RemoteEvents.refreshConversation")(function* (
+    this: RemoteEventRefresh,
+    serverId: string,
+    agentId: string,
+    revision: number,
+  ) {
+    yield* this.#refreshConversationPage(serverId, agentId, revision);
+  });
+
   readonly #refreshConversationPage = Effect.fn("RemoteEvents.refreshConversationPage")(function* (
     this: RemoteEventRefresh,
     serverId: string,

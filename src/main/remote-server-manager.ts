@@ -560,6 +560,9 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
     this.sync.agentPages.onPage((serverId, _agentId, page) => {
       this.emit("agent", serverId, { type: "conversation-page", page });
     });
+    this.sync.agentPages.onStale((serverId, agentId, meta) => {
+      this.#background(this.#owned(this.#refresh.refreshConversation(serverId, agentId, meta.revision)));
+    });
     this.sync.agents.onSynced((serverId, agents) => this.#refresh.rememberSyncedRoster(serverId, agents));
     this.#events = new RemoteEventStream({
       appVersion: this.#appVersion,
