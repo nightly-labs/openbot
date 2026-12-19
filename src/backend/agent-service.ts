@@ -2628,6 +2628,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         forgetRoutineSource: (sessionId) => this.#threads.forgetRoutineSource(sessionId),
         conversationTurnEnded: (agentId, sideThreadId, counts, memoryCommitted) =>
           this.#memoryReview.turnEnded(agentId, sideThreadId, counts, memoryCommitted),
+        keepTeammateTurnRead: (agentId, threadId, turnId) => this.#reader.keepTurnRead(agentId, threadId, turnId),
         turnStopped: (agentId, taskId, turnId) =>
           this.#stoppedTurn(agentId, taskId) === turnId || (taskId === null && this.#requestedNewChats.has(agentId)),
         newChatRequested: (agentId) => this.#requestedNewChats.has(agentId),

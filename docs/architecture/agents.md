@@ -141,8 +141,8 @@ keeps the newest quiet turns and the newest such turns in memory only, so after 
 shows.
 
 A completed turn that a teammate's message started (`origin: "agent"`: a request from another agent,
-or its answer) is work between agents. Its answer shows in the chat and counts as unread, but the
-desktop, the web client and the phone show no notification for it and play no completion sound
+or its answer) is work between agents. Its answer shows in the chat, but the desktop, the web client
+and the phone show no notification for it and play no completion sound
 (`teammateTurnCompleted` in `packages/team-client/src/agent-notifications.ts`). A prompt, an
 approval, a browser step and a failed turn still notify. So does the result of a task: its turn has
 the same origin, because the agent sends the brief to itself, but it arrives as
@@ -161,6 +161,17 @@ the mark to a joined client as `user-answer-turn-completed` when the client has
 `user-answer-turn-v1`; the client reads it as `turn-completed` with `origin: "agent"` and
 `answersUser`. An older client gets the plain event and stays quiet, as before. The notification
 level still applies: "Needs me" shows no completed turn.
+
+Work between agents also does not make a chat unread (#22465). When a completed turn in the agent's
+main chat started only from other agents' messages, and none of them leads back to a person's
+request (`MailboxStore.userRequestOfReply`), the host moves the read cursor of each member over the
+messages of the turn (`ConversationReadStore.markTurnRead`). It does this only for a member who had
+no other unread message in that chat, also a member who has a read cursor in other chats but not yet
+in this one. Then it sends that member `conversation-invalidated`, so each client loads the read
+state again. The host decides it, so it needs no capability and also applies
+to an older client. A member with unread messages keeps them, and the turn adds to them. A failed or
+stopped turn, a turn in a side thread or a channel, and the coordinator's turn that answers a person
+still count as unread.
 
 `quiet` reaches remote clients too, through the optional `quiet-turn-v1` capability
 (`packages/contracts/src/team-protocol/quiet-turn-v1.ts`). The host sends a client with the

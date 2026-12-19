@@ -57,9 +57,7 @@ export class ConversationReadStore {
     const stored = this.#storedCursor(threadId, memberId);
     let state: ConversationReadState;
     if (stored === undefined) {
-      const baseline = this.#migrationCursor(threadId);
-      const initialCursor =
-        baseline && !this.#messageExists(threadId, baseline) ? this.#latestMessageId(threadId) : baseline;
+      const initialCursor = this.#initialCursor(threadId);
       this.#saveCursor(threadId, memberId, initialCursor, "initialized");
       state = this.#stateFromDatabase(threadId, initialCursor);
     } else if (stored !== null && !this.#messageExists(threadId, stored)) {
@@ -148,6 +146,53 @@ export class ConversationReadStore {
     }
     this.#saveCursor(threadId, memberId, nextThroughMessageId, "marked");
     return this.#withSupportedCursor(threadId, this.#stateFromDatabase(threadId, nextThroughMessageId), options);
+  }
+
+  markTurnRead(threadId: string, turnId: string): string[] {
+    const members = this.database.connection.prepare("SELECT DISTINCT member_id FROM projection_thread_reads").all();
+    if (!Array.isArray(members)) throw new Error("The conversation read states are malformed.");
+    const moved: string[] = [];
+    for (const row of members) {
+      if (!isDynamicRecord(row) || !isString(row.member_id))
+        throw new Error("The conversation read state is malformed.");
+      const stored = this.#storedCursor(threadId, row.member_id);
+      const cursor = stored === undefined ? this.#initialCursor(threadId) : stored;
+      const boundaryKey = cursor === null ? undefined : this.#messageOrderKey(threadId, cursor);
+      if (cursor !== null && !boundaryKey) continue;
+      const lastOfTurn = this.#lastUnreadOfOnlyTurn(threadId, turnId, boundaryKey);
+      if (!lastOfTurn) continue;
+      this.#saveCursor(threadId, row.member_id, lastOfTurn, "marked");
+      moved.push(row.member_id);
+    }
+    return moved;
+  }
+
+  #initialCursor(threadId: string): string | null {
+    const baseline = this.#migrationCursor(threadId);
+    return baseline && !this.#messageExists(threadId, baseline) ? this.#latestMessageId(threadId) : baseline;
+  }
+
+  #lastUnreadOfOnlyTurn(threadId: string, turnId: string, boundaryKey: MessageOrderKey | undefined): string | null {
+    const afterBoundary = boundaryKey ? `AND (${ORDER_KEY_COLUMNS}) > (?, ?, ?, ?, ?, ?, ?)` : "";
+    const parameters = boundaryKey ? [threadId, ...boundaryKey] : [threadId];
+    const otherTurn = cachedStatement(
+      this.database.connection,
+      `SELECT 1 FROM projection_thread_messages
+       WHERE thread_id = ? ${afterBoundary} AND ${UNREAD_FILTER} AND turn_id IS NOT ?
+       LIMIT 1`,
+    ).get(...parameters, turnId);
+    if (otherTurn !== undefined) return null;
+    const last = cachedStatement(
+      this.database.connection,
+      `SELECT message_id FROM projection_thread_messages
+       WHERE thread_id = ? ${afterBoundary} AND ${UNREAD_FILTER}
+       ORDER BY ${ORDER_KEY_DESC} LIMIT 1`,
+    ).get(...parameters);
+    if (last === undefined) return null;
+    if (!isDynamicRecord(last) || !isString(last.message_id)) {
+      throw new Error("The latest unread conversation message is malformed.");
+    }
+    return last.message_id;
   }
 
   markUnread(memberId: string, snapshot: ConversationSnapshot): ConversationReadState {
