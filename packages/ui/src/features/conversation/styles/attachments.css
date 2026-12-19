@@ -255,6 +255,16 @@
   border-radius: var(--openbot-radius-md);
 }
 
+.message-attachment[data-picture="on-request"] {
+  grid-template-columns: minmax(0, 1fr) repeat(3, var(--openbot-control-sm));
+  gap: var(--openbot-space-1);
+}
+
+.message-attachment[data-picture="on-request"] .attachment-open-button {
+  width: var(--openbot-control-sm);
+  height: var(--openbot-control-sm);
+}
+
 .message-attachment[data-media] {
   grid-template-columns: minmax(0, 1fr) var(--openbot-control-sm) var(--openbot-control-sm);
   gap: var(--openbot-space-2);

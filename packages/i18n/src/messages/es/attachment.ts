@@ -12,6 +12,7 @@ export const messages = {
   "attachment.retryDownload": "Reintentar la descarga de {name}",
   "attachment.open": "Abrir {name}",
   "attachment.loadMedia": "Reproducir {name}",
+  "attachment.showPicture": "Mostrar {name}",
   "attachment.previewUnavailable": "La vista previa no está disponible.",
   "attachment.error.preview": "No se pudo mostrar la vista previa de {name}. Vuelve a intentarlo.",
   "attachment.error.download": "No se pudieron descargar los archivos adjuntos. Vuelve a intentarlo.",

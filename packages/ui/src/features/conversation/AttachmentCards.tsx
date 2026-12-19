@@ -1,5 +1,6 @@
 import { attachmentMimeTypeForName, playableMediaKind } from "@openbot/contracts/attachment-files";
 import { type AttachmentSummary, canPreviewAttachment } from "@openbot/contracts/ipc";
+import { ATTACHMENT_PREVIEW_SOURCE_TYPES } from "@openbot/contracts/team-protocol/attachment-preview-v1";
 import {
   AudioLines,
   Button,
@@ -10,6 +11,7 @@ import {
   Film,
   LabelTooltip,
   LabelTooltipTrigger,
+  Image as PictureIcon,
   Play,
   RadialProgress,
   RefreshCw,
@@ -44,12 +46,24 @@ export interface AttachmentDownloads {
 
 export const REMOTE_PREVIEW_URL = /^openbot-remote-attachment:/;
 
+const LARGE_PICTURE_BYTES = 8 * 1024 * 1024;
+
+export function isLargePictureWithoutCopy(attachment: AttachmentSummary): boolean {
+  return (
+    attachment.previewKind === "image" &&
+    Boolean(attachment.previewUrl) &&
+    attachment.size > LARGE_PICTURE_BYTES &&
+    !ATTACHMENT_PREVIEW_SOURCE_TYPES.has(attachment.mimeType || attachmentMimeTypeForName(attachment.name))
+  );
+}
+
 export function AttachmentCards(props: {
   attachments: AttachmentSummary[];
   mediaSource?: AttachmentMediaSource | undefined;
   downloads?: AttachmentDownloads | undefined;
   onPreview: (attachment: AttachmentSummary, origin: HTMLElement) => void;
   onAction: (attachment: AttachmentSummary, action: "open" | "reveal" | "download") => void;
+  onShowPicture?: ((attachment: AttachmentSummary) => void) | undefined;
 }) {
   const { t, format } = useText();
   const [missing, setMissing] = createSignal<ReadonlySet<string>>(new Set());
@@ -177,6 +191,11 @@ export function AttachmentCards(props: {
               ref={card}
               class="message-attachment"
               data-media={mediaKind(attachment) ?? undefined}
+              data-picture={
+                props.onShowPicture && isLargePictureWithoutCopy(attachment) && !isMissing(attachment)
+                  ? "on-request"
+                  : undefined
+              }
               data-player={showsVideo(attachment) ? "video" : undefined}
               data-status={isMissing(attachment) ? "missing" : undefined}
               data-download={download(attachment)?.phase}
@@ -193,7 +212,12 @@ export function AttachmentCards(props: {
                 onClick={(event) => props.onPreview(attachment, event.currentTarget)}
               >
                 <Show
-                  when={attachment.previewKind === "image" && imageUrl(attachment) && !isMissing(attachment)}
+                  when={
+                    attachment.previewKind === "image" &&
+                    imageUrl(attachment) &&
+                    !isMissing(attachment) &&
+                    !isLargePictureWithoutCopy(attachment)
+                  }
                   fallback={
                     <span
                       class="attachment-file-visual"
@@ -231,6 +255,17 @@ export function AttachmentCards(props: {
                 </span>
               </Button>
               <Show when={!isMissing(attachment)}>
+                <Show when={props.onShowPicture && isLargePictureWithoutCopy(attachment)}>
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    class="attachment-open-button"
+                    aria-label={t("attachment.showPicture", { name: attachment.name })}
+                    onClick={() => props.onShowPicture?.(attachment)}
+                  >
+                    <PictureIcon />
+                  </Button>
+                </Show>
                 <Show when={canLoadMedia(attachment) && mediaKind(attachment) === "audio"}>
                   <Button
                     variant="ghost"

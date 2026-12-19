@@ -12,6 +12,7 @@ export const messages = {
   "attachment.retryDownload": "{name} indirmesini yeniden dene",
   "attachment.open": "{name} dosyasını aç",
   "attachment.loadMedia": "{name} dosyasını oynat",
+  "attachment.showPicture": "{name} görselini göster",
   "attachment.previewUnavailable": "Önizleme mevcut değil.",
   "attachment.error.preview": "{name} için önizleme oluşturulamadı. Yeniden deneyin.",
   "attachment.error.download": "Ekleri indirme başarısız oldu. Yeniden deneyin.",

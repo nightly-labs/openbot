@@ -12,6 +12,7 @@ export const messages = {
   "attachment.retryDownload": "ניסיון חוזר להורדת {name}",
   "attachment.open": "פתיחת {name}",
   "attachment.loadMedia": "הפעלת {name}",
+  "attachment.showPicture": "הצגת {name}",
   "attachment.previewUnavailable": "התצוגה המקדימה אינה זמינה.",
   "attachment.error.preview": "לא ניתן להציג תצוגה מקדימה של {name}. יש לנסות שוב.",
   "attachment.error.download": "לא ניתן להוריד את הקבצים המצורפים. יש לנסות שוב.",

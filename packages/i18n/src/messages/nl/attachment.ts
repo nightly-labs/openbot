@@ -12,6 +12,7 @@ export const messages = {
   "attachment.retryDownload": "Download van {name} opnieuw proberen",
   "attachment.open": "{name} openen",
   "attachment.loadMedia": "{name} afspelen",
+  "attachment.showPicture": "{name} tonen",
   "attachment.previewUnavailable": "Voorvertoning is niet beschikbaar.",
   "attachment.error.preview": "Kan geen voorvertoning van {name} tonen. Probeer het opnieuw.",
   "attachment.error.download": "Kan bijlagen niet downloaden. Probeer het opnieuw.",

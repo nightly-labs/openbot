@@ -11,6 +11,7 @@ export const messages = defineMessages("attachment", {
   "attachment.retryDownload": "Retry download of {name}",
   "attachment.open": "Open {name}",
   "attachment.loadMedia": "Play {name}",
+  "attachment.showPicture": "Show {name}",
   "attachment.previewUnavailable": "Preview is unavailable.",
   "attachment.error.preview": "Could not preview {name}. Try again.",
   "attachment.error.download": "Could not download attachments. Try again.",
