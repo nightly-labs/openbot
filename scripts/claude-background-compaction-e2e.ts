@@ -1,11 +1,11 @@
 import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentContextState, defaultProviderModel } from "@openbot/contracts/ipc";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
 import type { ClaudeCliInfo } from "../src/backend/cli";
@@ -98,6 +98,7 @@ const compact = (message) => {
     compactMetadata: { trigger: "manual", preTokens: contextTokens } });
   save({ type: "user", uuid: randomUUID(), isCompactSummary: true, message: { role: "user",
     content: "This session is being continued from a previous conversation that ran out of context. Summary." } });
+  fs.appendFileSync(transcript, "\\n");
   write(frame({ type: "system", subtype: "compact_boundary", uuid: boundary,
     compact_metadata: { trigger: "manual", pre_tokens: contextTokens, post_tokens: ${COPY_TOKENS} } }));
   setTokens(${COPY_TOKENS});
@@ -124,6 +125,9 @@ const turn = (message) => {
   }
   const tokens = Number(/TOKENS=(\\d+)/.exec(text)?.[1] ?? contextTokens);
   log({ event: "turn", prompt: text.slice(-80), uuid: message.uuid, tokens });
+  if (tokens === 600000)
+    fs.appendFileSync(transcript, JSON.stringify({ type: "file-history-snapshot", messageId: message.uuid,
+      snapshot: { note: "文".repeat(24000) } }) + "\\r\\n");
   save({ type: "user", uuid: message.uuid, message: message.message });
   setTokens(tokens);
   const uuid = randomUUID();
@@ -169,6 +173,7 @@ interface ClientEvents {
 interface Calls {
   prepared: boolean[];
   applied: (string | null)[];
+  discardOnApply: boolean;
 }
 
 class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
@@ -240,9 +245,15 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
   }
 
   applyPreparedCompaction(externalThreadId: string, requested: boolean) {
-    return this.#real
+    const apply = this.#real
       .applyPreparedCompaction(externalThreadId, requested)
       .pipe(Effect.tap((applied) => Effect.sync(() => this.#calls.applied.push(applied?.externalThreadId ?? null))));
+    if (!this.#calls.discardOnApply) return apply;
+    return Effect.gen({ self: this }, function* () {
+      const applying = yield* Effect.forkChild(apply, { startImmediately: true });
+      yield* this.#real.discardPreparedCompaction(externalThreadId);
+      return yield* Fiber.join(applying);
+    });
   }
 
   request<T>(method: string, params: unknown, decoder: ResponseDecoder<T>, timeoutMs?: number) {
@@ -367,7 +378,7 @@ async function historyOf(sessionId: string) {
   return turns.reverse();
 }
 
-type CaseMode = "turn" | "cacheExpiry" | "off";
+type CaseMode = "turn" | "cacheExpiry" | "off" | "changedCopy" | "discard";
 
 interface CaseReport {
   mode: CaseMode;
@@ -401,7 +412,7 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
   const releasePath = join(dir, "release");
   mkdirSync(userData, { recursive: true });
   await writeFile(claudeExecutable, standIn(logPath, releasePath), { mode: 0o755 });
-  const calls: Calls = { prepared: [], applied: [] };
+  const calls: Calls = { prepared: [], applied: [], discardOnApply: mode === "discard" };
   const result: CaseReport = {
     mode,
     prepared: calls.prepared,
@@ -490,6 +501,16 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
       writeFileSync(releasePath, "");
       if (enabled) await waitFor("the copy to be ready", () => calls.prepared.includes(true));
     }
+    if (mode === "changedCopy") {
+      const copyId = readLog(logPath).find((entry) => entry.event === "compact-wait")?.session;
+      if (!copyId) throw new Error("Claude did not make a copy.");
+      const path = join(projectsDir, `${copyId}.jsonl`);
+      const original = readFileSync(path, "utf8");
+      const changed = original.replace('"isCompactSummary":true', '"isCompactSummary":null');
+      if (original === changed) throw new Error("The copy has no compact summary.");
+      await writeFile(`${path}.new`, changed);
+      await rename(`${path}.new`, path);
+    }
     await runTurn("Fourth message TOKENS=150000.");
 
     const log = readLog(logPath);
@@ -545,7 +566,14 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
       .readConversationPage(agent.id, threadId, { type: "latest" }, 200)
       .messages.map((message) => `${message.id}|${message.author}|${message.text}`);
 
-    if (enabled) {
+    if (mode === "changedCopy" || mode === "discard") {
+      if (!calls.applied.includes(null) || calls.applied.some(Boolean) || result.activeSession !== first)
+        failures.push("Claude adopted a changed or discarded copy.");
+      if (log.find((entry) => entry.event === "turn" && entry.tokens === 150000)?.session !== first)
+        failures.push("The fourth turn did not run on the original session.");
+      if (mode === "discard" && result.copySession && existsSync(join(projectsDir, `${result.copySession}.jsonl`)))
+        failures.push("The discarded copy still exists.");
+    } else if (enabled) {
       if (!calls.prepared.includes(true)) failures.push("Claude did not prepare a compacted copy.");
       if (result.copyCompactions !== 1) failures.push(`The copy got ${result.copyCompactions} compactions, not 1.`);
       if (!result.copySession || result.copySession === first) failures.push("No copy session started.");
@@ -588,7 +616,7 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
       if (result.activeSession !== first) failures.push("The active session changed while the switch was off.");
     }
     if (result.liveCompactions !== 0) failures.push("The live session got a compact command.");
-    if (enabled && result.sourceUnchanged !== true)
+    if ((mode === "turn" || viaCacheExpiry) && result.sourceUnchanged !== true)
       failures.push("The source transcript changed after the third turn.");
     if (!enabled && log.find((entry) => entry.event === "turn" && entry.tokens === 150000)?.session !== first)
       failures.push("The fourth turn did not run on the first session.");
@@ -616,6 +644,8 @@ try {
   report.cases.push(await runCase("turn"));
   report.cases.push(await runCase("cacheExpiry"));
   report.cases.push(await runCase("off"));
+  report.cases.push(await runCase("changedCopy"));
+  report.cases.push(await runCase("discard"));
   report.passed = report.cases.every((entry) => entry.failures.length === 0);
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
