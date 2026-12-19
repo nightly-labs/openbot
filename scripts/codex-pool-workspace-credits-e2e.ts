@@ -17,6 +17,7 @@ const accountsRoot = join(root, "provider-accounts");
 const fakeCodex = join(root, "codex");
 const turnLog = join(root, "codex-turns.jsonl");
 const emptyAccountFile = join(root, "empty-account");
+const releaseFile = join(root, "release-turn");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -82,7 +83,8 @@ const answer = (message) => {
       appendFileSync(${JSON.stringify(turnLog)}, JSON.stringify({ account, turnId, marked, empty }) + "\\n");
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
-      return setTimeout(() => {
+      return setTimeout(function finish() {
+        if (text.includes("HOLD-TURN") && !existsSync(${JSON.stringify(releaseFile)})) return setTimeout(finish, 20);
         if (empty) {
           const error = { message: ${JSON.stringify(CREDITS_TEXT)}, codexErrorInfo: "usageLimitExceeded" };
           write({ method: "error", params: { threadId: params.threadId, turnId, error, willRetry: false } });
@@ -344,6 +346,37 @@ try {
   await assert.rejects(runCauseEffect(agents.createAgent(invalid)), {
     message: sourceText("error.agent.modelUnavailable"),
   });
+  const busy = await create("Busy");
+  const turns = turnLogs().length;
+  await runCauseEffect(agents.sendMessage({ agentId: busy, text: "HOLD-TURN" }));
+  await waitFor("a running turn", () => turnLogs().length > turns);
+  const sol = { agentId: busy, model: "gpt-6.1-sol" };
+  const legacyChoice = { ...sol, providerAccountId: second.id };
+  await assert.rejects(runCauseEffect(agents.updateAgent(legacyChoice)), /gpt-6.1-sol/u);
+  const accepted = await runCauseEffect(agents.updateAgent(legacyChoice, undefined, true, false));
+  assert.equal(accepted.pendingRuntime?.providerAccountId, second.id);
+  await runCauseEffect(agents.updateAgent({ agentId: busy, model: "gpt-6-luna" }));
+  await assert.rejects(runCauseEffect(agents.updateAgent(sol)), /gpt-6.1-sol/u);
+  const edited = await runCauseEffect(agents.updateAgent(sol, undefined, true, false));
+  pass(
+    "An older client can edit its queued model on the second account",
+    edited.pendingRuntime?.providerAccountId === second.id && edited.pendingRuntime.model === sol.model,
+  );
+  await writeFile(releaseFile, "");
+  await waitFor("the pending change to settle", () => idle(busy) && !store.get(busy)?.pendingRuntime);
+  pass(
+    "The host applies the older client's accepted choice after the turn",
+    accountOf(busy) === second.id && store.get(busy)?.model === sol.model,
+    store.get(busy)?.model,
+  );
+
+  await runCauseEffect(accounts.setPool("codex", { leftOut: [] }));
+  const pin = await runCauseEffect(agents.updateAgent({ agentId, providerAccountId: second.id }, busy));
+  pass(
+    "Pinning a pooled account alone picks a model that the account lists",
+    pin.providerAccountId === second.id && pin.pinnedAccountId === second.id && pin.model === "gpt-6-luna",
+  );
+  await runCauseEffect(accounts.setPool("codex", null));
   await writeFile(join(root, "list-sol"), "");
   await runCauseEffect(agents.stop());
   agents = createService();

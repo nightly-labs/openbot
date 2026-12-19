@@ -3845,9 +3845,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       : this.#providers.accountModels(provider, accountId).find((option) => option.id === model);
   }
 
-  #agentModels(agent: { provider: AgentProvider; providerAccountId?: string | undefined }): AgentModelOption[] {
+  #agentModels(
+    agent: { provider: AgentProvider; providerAccountId?: string | undefined },
+    checkAccountModels = true,
+  ): AgentModelOption[] {
     const models = this.#endpoints.available();
-    const pinned = this.#providers.pinnedChatGptModels(agent.provider, agent.providerAccountId);
+    const pinned = checkAccountModels && this.#providers.pinnedChatGptModels(agent.provider, agent.providerAccountId);
     if (pinned) return [...pinned, ...models.filter((model) => model.provider !== agent.provider)];
     const own = this.#providers
       .accountModels(agent.provider, agent.providerAccountId)
@@ -4866,7 +4869,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       .runExclusive(() => {
         const before = this.#store.get(input.agentId);
         return this.#applyAgentUpdate(
-          this.#withAccountModel(input),
+          this.#withAccountModel(input, initiatingAgentId !== undefined),
           initiatingAgentId,
           null,
           queueWhileBusy,
@@ -4900,12 +4903,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return input.providerAccountId === DEFAULT_PROVIDER_ACCOUNT_ID ? DEFAULT_PROVIDER_ACCOUNT_ID : null;
   }
 
-  #withAccountModel(input: AgentUpdate): AgentUpdate {
+  #withAccountModel(input: AgentUpdate, pinAccount: boolean): AgentUpdate {
     if (input.providerAccountId === undefined || input.model !== undefined || input.provider !== undefined)
       return input;
     const agent = this.#store.get(input.agentId);
     const model = agent
-      ? this.#modelForAccount({ ...agent, provider: providerForAgent(agent) }, input.providerAccountId ?? undefined)
+      ? this.#modelForAccount(
+          { ...agent, provider: providerForAgent(agent) },
+          input.providerAccountId ?? undefined,
+          pinAccount,
+        )
       : null;
     return model ? { ...input, ...model } : input;
   }
@@ -4913,15 +4920,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #modelForAccount(
     choice: AgentModelChoice & { reasoningEffort: AgentReasoningEffort },
     accountId: string | undefined,
+    pinAccount = false,
   ): { model: AgentModelId; reasoningEffort: AgentReasoningEffort } | null {
     const lists = (models: AgentModelOption[]) =>
       models.some((model) => model.provider === choice.provider && model.id === choice.model);
-    const models = this.#agentModels({ provider: choice.provider, providerAccountId: accountId });
-    if (lists(models)) return null;
-    if (
-      !this.#providers.pinnedChatGptModels(choice.provider, accountId) &&
-      !lists(this.#providers.accountModels(choice.provider, choice.providerAccountId))
-    )
+    const pinned = this.#providers.pinnedChatGptModels(choice.provider, accountId, pinAccount);
+    const models = pinned ?? this.#agentModels({ provider: choice.provider, providerAccountId: accountId }, false);
+    if (lists(models) || (!pinned && !lists(this.#providers.accountModels(choice.provider, choice.providerAccountId))))
       return null;
     const model = this.#offeredStartingModel(
       choice.provider,
@@ -5182,6 +5187,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           );
         if (
           checkAccountModels &&
+          move !== "next-turn" &&
           requestedProvider === "codex" &&
           (input.model || input.providerAccountId !== undefined)
         ) {
@@ -5280,7 +5286,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       (!requestedModel || requestedModel.provider === queued.provider) &&
       (!providerBound || queued.provider === providerForAgent(previous))
     ) {
-      const queuedModels = this.#agentModels(queued);
+      const queuedModels = this.#agentModels(queued, checkAccountModels);
       const listedOnQueuedAccount = queuedModels.find(
         (model) => model.provider === queued.provider && model.id === (requestedModel?.id ?? queued.model),
       );
