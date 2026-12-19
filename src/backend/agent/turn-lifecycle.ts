@@ -333,6 +333,7 @@ export interface AgentBrowserHost extends AttentionBrowserHost, BrowserUploadTar
 
 export interface TurnHooks {
   emitFailure?(failure: FailureSignal): void;
+  reportProviderFailure(agentId: string, failure: HeldProviderError): void;
   emit(event: AgentEvent): void;
   emitError(code: string, error: unknown, agentId?: string, context?: FailureContext, link?: string): void;
   emitRuntimeSnapshot(): void;
@@ -1505,7 +1506,7 @@ export class TurnLifecycle {
       this.#hooks.emitError("agent_error", failover.message, agentId, failover.context, failover.link);
       return;
     }
-    this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...failover.context });
+    this.#hooks.reportProviderFailure(agentId, failover);
     if (taskId !== null) this.#hooks.taskFailed(taskId, failover.message);
   }
 
@@ -3717,7 +3718,7 @@ export class TurnLifecycle {
       if (failover && (failedOver || runsAgainHere) && failedKey !== null) {
         if (failedOver && this.#showsRefusedCredential(agentId, threadId, failover))
           this.#hooks.emitError("agent_error", failover.message, agentId, failover.context, failover.link);
-        else this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...failover.context });
+        else this.#hooks.reportProviderFailure(agentId, failover);
         const runAgain = failedOver ? openDeliveries : deliveries;
         for (const { delivery } of runAgain) {
           const failed = this.#failoverRetries.get(delivery.id) ?? new Set<string>();
@@ -3763,8 +3764,7 @@ export class TurnLifecycle {
         );
       if (failover && channelRetry !== "scheduled")
         this.#showFailoverError(agentId, threadId, failover, status === "failed" && !limited);
-      if (compactionFailure && compactionContinuation)
-        this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...compactionFailure.context });
+      if (compactionFailure && compactionContinuation) this.#hooks.reportProviderFailure(agentId, compactionFailure);
       else if (compactionFailure && status === "failed" && !failover)
         this.#showFailoverError(agentId, threadId, compactionFailure);
       if (limited) yield* this.#usageLimits.reached(agentId, resetsAt, model, run);
