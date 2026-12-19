@@ -17,6 +17,7 @@ import ballMint from "@/assets/plush/ball-mint.webp";
 import ballPink from "@/assets/plush/ball-pink.webp";
 import { useAvatarHole } from "@/features/agents/components/avatar-cutout";
 import { useMotionPreference } from "@/shared/lib/motion";
+import { useAppActive } from "@/shared/lib/use-app-active";
 import { useScreenFocusedWhile } from "@/shared/lib/use-screen-focused-while";
 
 const BALLS = [
@@ -98,7 +99,8 @@ export function AgentWorkingBadge({
 }) {
   const [background] = useThemeColor(["background"]);
   const [surface] = useCSSVariable(["--openbot-bg-surface"]);
-  const wantsHop = useMotionPreference("agentFaces") && !still;
+  const appActive = useAppActive();
+  const wantsHop = useMotionPreference("agentFaces") && !still && appActive;
   const hopping = useScreenFocusedWhile(wantsHop) && wantsHop;
   const clock = useSharedValue(0);
   useEffect(() => {

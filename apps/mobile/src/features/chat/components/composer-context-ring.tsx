@@ -13,6 +13,8 @@ import Svg, { Circle, G } from "react-native-svg";
 import { useCSSVariable } from "uniwind";
 import type { ContextMeterLevel } from "@/features/chat/model/context-usage";
 import { useReducedMotion } from "@/shared/lib/motion";
+import { useAppActive } from "@/shared/lib/use-app-active";
+import { useScreenFocusedWhile } from "@/shared/lib/use-screen-focused-while";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -63,9 +65,12 @@ export const ComposerContextRing = memo(function ComposerContextRing({ meter }: 
       }),
     );
   }, [fill, target, reducedMotion]);
+  const appActive = useAppActive();
+  const wantsSpin = meter.compacting && !reducedMotion && appActive;
+  const spinning = useScreenFocusedWhile(wantsSpin) && wantsSpin;
   const turn = useSharedValue(0);
   useEffect(() => {
-    if (!meter.compacting || reducedMotion) {
+    if (!spinning) {
       cancelAnimation(turn);
       turn.set(0);
       return;
@@ -73,7 +78,7 @@ export const ComposerContextRing = memo(function ComposerContextRing({ meter }: 
     turn.set(0);
     turn.set(withRepeat(withTiming(1, { duration: SPIN_MS, easing: Easing.linear }), -1, false));
     return () => cancelAnimation(turn);
-  }, [meter.compacting, reducedMotion, turn]);
+  }, [spinning, turn]);
   const arcProps = useAnimatedProps(() => ({ strokeDashoffset: CIRCUMFERENCE * (1 - fill.get()) }));
   const turnStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get() * 360}deg` }] }));
   return (
