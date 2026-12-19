@@ -235,7 +235,7 @@ import {
 } from "@openbot/contracts/team-protocol/model-switch-error-v1";
 import type { ProviderAccountsPart } from "@openbot/contracts/team-protocol/provider-accounts-events-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
-import { sourceText } from "@openbot/i18n/source";
+import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
 import { meetCommand } from "@openbot/team-client/meet-transcript";
 import { workflowMediaCreditsOf, workflowMediaProvidersOf } from "@openbot/team-client/workflow-decoding";
@@ -6028,6 +6028,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     };
     const failure = failedOver && left ? this.#usageLimits.failureReason(usageLimitOf(left), agent.id) : null;
     const failureReason = failure ? redactText(this.#mcp.redact(failure)).trim() : "";
+    const noteReason = switchNoteReason(failureReason);
     const note = (email: boolean) => {
       const model = name(joined, email);
       if (held === "spent" && left)
@@ -6039,6 +6040,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           previous: name(left ?? joined, email),
           model,
         });
+      if (reason === "provider-error" && noteReason)
+        return sourceText("status.agent.modelSwitchedForErrorReason", { model, reason: noteReason });
       return sourceText(MODEL_SWITCH_TEXT[reason], { model });
     };
     const text = note(true);
@@ -10189,6 +10192,18 @@ const MODEL_SWITCH_TEXT = {
   "model-listed-again": "status.agent.modelReturnedWhenListed",
   "usage-limit-trial": "status.agent.modelTriedAfterLimit",
 } as const;
+
+const MODEL_SWITCH_NOTE_REASON_LIMIT = 400;
+
+function switchNoteReason(failureReason: string): string {
+  const keys =
+    failureReason.length <= MODEL_SWITCH_NOTE_REASON_LIMIT && !failureReason.includes("\n")
+      ? matchingSourceKeys(failureReason)
+      : [];
+  if (keys.includes("error.provider.opencodeOutputLimitEndpoint"))
+    return sourceText("error.provider.opencodeOutputLimit");
+  return keys.length > 0 ? failureReason : "";
+}
 
 function agentModelChoice(agent: AgentSummary): AgentModelChoice {
   return {
