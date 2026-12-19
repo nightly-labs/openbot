@@ -251,6 +251,7 @@ async function start(): Promise<void> {
   mainWindow.showInactive();
   controller = new AgentDockWindowController({
     windowKind: aboveAppsWindowKind(process.env.OPENBOT_E2E_SERVER === "1"),
+    fitWindow: false,
     createWindow: (bounds) => {
       const window = createAgentDockWindow(bounds);
       window.webContents.on("console-message", (details) => {
@@ -260,7 +261,7 @@ async function start(): Promise<void> {
       });
       return window;
     },
-    loadWindow: loadAgentDockRenderer,
+    loadWindow: (window) => loadAgentDockRenderer(window, false),
     screen,
     getMainWindow: () => mainWindow,
     presentMainWindow: () => undefined,

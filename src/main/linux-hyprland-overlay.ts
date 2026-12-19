@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Option, Schema, Semaphore } from "effect";
-import type { BrowserWindow, Display, Rectangle, Screen } from "electron";
+import type { BrowserWindow, Display, Rectangle, Screen, Size } from "electron";
 
 const logger = createOpenBotLogger("linux-hyprland-overlay");
 
@@ -81,11 +81,9 @@ function request(directory: string, command: string): Effect.Effect<string, Hypr
   );
 }
 
-function sameSize(client: HyprlandClient, window: BrowserWindow): boolean {
-  const bounds = window.getBounds();
+function sameSize(client: HyprlandClient, size: Size): boolean {
   return (
-    Math.abs(client.size[0] - bounds.width) <= SIZE_TOLERANCE &&
-    Math.abs(client.size[1] - bounds.height) <= SIZE_TOLERANCE
+    Math.abs(client.size[0] - size.width) <= SIZE_TOLERANCE && Math.abs(client.size[1] - size.height) <= SIZE_TOLERANCE
   );
 }
 
@@ -109,6 +107,7 @@ const keepOverlayClient = Effect.fn("keepOverlayClient")(function* (
   directory: string,
   address: string,
   window: BrowserWindow,
+  openedSize: Size,
 ) {
   const clients = decodeClients(yield* request(directory, "j/clients"));
   if (Option.isNone(clients) || window.isDestroyed()) return;
@@ -117,7 +116,7 @@ const keepOverlayClient = Effect.fn("keepOverlayClient")(function* (
       candidate.address === address &&
       candidate.pid === process.pid &&
       candidate.xwayland &&
-      sameSize(candidate, window),
+      (sameSize(candidate, window.getBounds()) || sameSize(candidate, openedSize)),
   );
   if (!client || !HYPRLAND_ADDRESS.test(client.address)) return;
   const target = `address:${client.address}`;
@@ -149,11 +148,12 @@ function listenToHyprlandEvents(directory: string, onEvent: (line: string) => vo
 export function keepOverlayOnAllHyprlandWorkspaces(window: BrowserWindow, environment: NodeJS.ProcessEnv): void {
   const directory = hyprlandDirectory(environment);
   if (process.platform !== "linux" || !directory) return;
+  const opened = window.getBounds();
   const events = listenToHyprlandEvents(directory, (line) => {
     if (!line.startsWith(OPEN_WINDOW_EVENT)) return;
     const address = `0x${line.slice(OPEN_WINDOW_EVENT.length).split(",", 1)[0]}`;
     Effect.runFork(
-      keepOverlayClient(directory, address, window).pipe(
+      keepOverlayClient(directory, address, window, opened).pipe(
         oneAtATime.withPermits(1),
         Effect.catch((error) =>
           Effect.sync(() =>

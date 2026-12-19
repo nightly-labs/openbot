@@ -42,7 +42,7 @@ import { createAgentDockVoice } from "./agent-dock-voice";
 const TUCK_DELAY_MS = 900;
 const EDGE_STRIP = 4;
 const SHAPED_WINDOW = currentDevicePlatform() === "linux" || currentDevicePlatform() === "win32";
-const FITTED_WINDOW = currentDevicePlatform() === "darwin";
+const FITTED_WINDOW = new URLSearchParams(window.location.search).get("fit-window") === "true";
 const POINTER_ZONE_WHILE_MOVING = currentDevicePlatform() === "win32";
 const WIDEN_WAIT_MS = 250;
 const EXTENT_SETTLE_MS = 700;
@@ -229,6 +229,11 @@ export function AgentDockSurface() {
   function syncShape() {
     if (FITTED_WINDOW) syncExtent();
     if (!SHAPED_WINDOW) return;
+    const growth = widening;
+    if (growth && (dockShape === null || menuOpen())) {
+      void growth.then(syncShape);
+      return;
+    }
     const whole = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
     const parts = dockShape === null || menuOpen() ? [whole] : [...dockShape];
     if (isTucked) {

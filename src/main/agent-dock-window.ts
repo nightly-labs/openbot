@@ -47,6 +47,7 @@ type AgentDockWindowKind = "panel" | "tool" | "x11";
 
 export interface AgentDockWindowControllerOptions {
   windowKind: AgentDockWindowKind | null;
+  fitWindow: boolean;
   createWindow: (bounds: Rectangle) => BrowserWindow;
   loadWindow: (window: BrowserWindow) => Promise<void>;
   screen: Pick<Screen, "getAllDisplays" | "getPrimaryDisplay" | "getDisplayMatching" | "getCursorScreenPoint">;
@@ -215,7 +216,7 @@ export class AgentDockWindowController {
   }
 
   setExtent(rendererId: number, extent: AgentDockExtent | null): void {
-    if (this.#options.windowKind !== "panel") return;
+    if (!this.#options.fitWindow) return;
     const entry = this.#liveWindows().find((item) => item.rendererId === rendererId);
     if (!entry) return;
     entry.reportedExtent = extent;
@@ -228,7 +229,20 @@ export class AgentDockWindowController {
     const display = this.#displayOf(entry);
     if (!display) return;
     const bounds = this.#placedBounds(entry, display);
-    if (!isDeepStrictEqual(entry.window.getBounds(), bounds)) entry.window.setBounds(bounds, false);
+    const current = entry.window.getBounds();
+    if (isDeepStrictEqual(current, bounds)) return;
+    entry.window.setBounds(bounds, false);
+    this.#keepShapeOnScreen(entry, current, bounds);
+  }
+
+  #keepShapeOnScreen(entry: DockWindow, from: Rectangle, to: Rectangle): void {
+    if (this.#options.windowKind !== "x11" || !entry.shape) return;
+    const zoom = this.#zoom();
+    const dx = (from.x - to.x) / zoom;
+    const dy = (from.y - to.y) / zoom;
+    if (dx === 0 && dy === 0) return;
+    entry.shape = entry.shape.map((rect) => ({ ...rect, x: rect.x + dx, y: rect.y + dy }));
+    this.#applyShape(entry);
   }
 
   #applyShape(entry: DockWindow): void {
@@ -314,7 +328,7 @@ export class AgentDockWindowController {
 
   #placedBounds(entry: DockWindow, display: Display): Rectangle {
     const bounds = this.#boundsFor(display);
-    if (this.#options.windowKind !== "panel" || !entry.extent) return bounds;
+    if (!this.#options.fitWindow || !entry.extent) return bounds;
     return fittedAgentDockBounds(bounds, this.#presentation?.edge ?? "right", entry.extent, this.#zoom());
   }
 
