@@ -135,6 +135,7 @@
 }
 
 .hosted-pricing-hero .order-form-total {
+  align-items: flex-start;
   padding-block: 10px;
 }
 
