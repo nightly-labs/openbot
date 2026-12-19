@@ -42,6 +42,11 @@ export const messages = {
   "webClient.otherTab.title": "{name} открыт в другой вкладке",
   "webClient.otherTab.description": "OpenBot может использовать сервер только в одной вкладке одновременно.",
   "webClient.otherTab.useHere": "Использовать здесь",
+  "webClient.identityChanged.title": "У {name} новый идентификатор",
+  "webClient.identityChanged.description":
+    "Этот браузер знает другой идентификатор сервера {name}. Так бывает, когда владелец заново настраивает сервер. Спросите владельца, прежде чем доверять новому идентификатору.",
+  "webClient.identityChanged.code": "Код нового идентификатора: {code}",
+  "webClient.identityChanged.trust": "Доверять новому",
   "webClient.agent.modelsFailed": "Не удалось загрузить модели сервера.",
   "webClient.agent.refreshFailed":
     "Агент создан, но рабочее пространство не обновилось. Перезагрузите страницу, прежде чем повторять.",

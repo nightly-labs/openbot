@@ -42,6 +42,11 @@ export const messages = {
   "webClient.otherTab.title": "{name} مفتوح في علامة تبويب أخرى",
   "webClient.otherTab.description": "يمكن لـ OpenBot استخدام الخادم في علامة تبويب واحدة في كل مرة.",
   "webClient.otherTab.useHere": "الاستخدام هنا",
+  "webClient.identityChanged.title": "لدى {name} هوية جديدة",
+  "webClient.identityChanged.description":
+    "يعرف هذا المتصفح هوية مختلفة لـ {name}. هذا طبيعي عندما يُعدّ المالك الخادم من جديد. اسأل المالك قبل أن تثق بالهوية الجديدة.",
+  "webClient.identityChanged.code": "رمز الهوية الجديدة: {code}",
+  "webClient.identityChanged.trust": "الوثوق بالهوية الجديدة",
   "webClient.agent.modelsFailed": "تعذّر تحميل نماذج الخادم.",
   "webClient.agent.refreshFailed": "تم إنشاء الوكيل، لكن تعذّر تحديث مساحة العمل. أعد التحميل قبل المحاولة مرة أخرى.",
   "webClient.agent.unconfirmed": "النتيجة غير مؤكدة. أغلق هذا النموذج وتحقق من الخادم قبل المحاولة مرة أخرى.",

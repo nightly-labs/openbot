@@ -41,6 +41,11 @@ export const messages = {
   "webClient.otherTab.title": "{name} פתוח בלשונית אחרת",
   "webClient.otherTab.description": "OpenBot יכול להשתמש בשרת בלשונית אחת בכל פעם.",
   "webClient.otherTab.useHere": "שימוש כאן",
+  "webClient.identityChanged.title": "ל-{name} יש זהות חדשה",
+  "webClient.identityChanged.description":
+    "הדפדפן הזה מכיר זהות אחרת של {name}. זה רגיל כשהבעלים מגדירים את השרת מחדש. שאלו את הבעלים לפני שתסמכו על הזהות החדשה.",
+  "webClient.identityChanged.code": "קוד הזהות החדשה: {code}",
+  "webClient.identityChanged.trust": "לסמוך על הזהות החדשה",
   "webClient.agent.modelsFailed": "לא ניתן לטעון את מודלי השרת.",
   "webClient.agent.refreshFailed": "הסוכן נוצר, אבל לא ניתן היה לרענן את סביבת העבודה. יש לטעון מחדש לפני ניסיון נוסף.",
   "webClient.agent.unconfirmed": "התוצאה לא אושרה. יש לסגור את הטופס ולבדוק את השרת לפני ניסיון נוסף.",

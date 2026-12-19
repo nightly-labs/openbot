@@ -46,6 +46,11 @@ export const messages = defineMessages("webClient", {
   "webClient.otherTab.title": "{name} is open in another tab",
   "webClient.otherTab.description": "OpenBot can use a server in one tab at a time.",
   "webClient.otherTab.useHere": "Use here",
+  "webClient.identityChanged.title": "{name} has a new identity",
+  "webClient.identityChanged.description":
+    "This browser knows a different identity for {name}. This is normal when the owner sets up the server again. Ask the owner before you trust the new identity.",
+  "webClient.identityChanged.code": "New identity code: {code}",
+  "webClient.identityChanged.trust": "Trust new identity",
   "webClient.agent.modelsFailed": "Could not load the server models.",
   "webClient.agent.refreshFailed":
     "The agent was created, but the workspace could not refresh. Reload before trying again.",

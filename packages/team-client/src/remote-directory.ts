@@ -59,6 +59,7 @@ export interface RemoteTeamHost {
   logoKey: string | null;
   appearance?: ServerAppearance | null;
   devicePublicKey: string;
+  unverifiedPublicKey?: string;
   membershipId: string;
   role: "owner" | "admin" | "member";
   memberLimit?: number;
@@ -250,6 +251,10 @@ export class RemoteTeamDirectoryClient {
             const handovers = optionalHostKeyHandovers(candidate.keyHandovers);
             handoversByHost.set(hostId, handovers);
             const devicePublicKey = yield* this.#trustedHostKey(hostId, candidate.devicePublicKey, handovers);
+            const unverifiedPublicKey =
+              devicePublicKey.replace(/\s/gu, "") === candidate.devicePublicKey.replace(/\s/gu, "")
+                ? null
+                : candidate.devicePublicKey;
             const keyChangedAt = handovers.length
               ? yield* hostKeyChangedAt({
                   hostId,
@@ -265,6 +270,7 @@ export class RemoteTeamDirectoryClient {
                 logoKey: candidate.logoKey,
                 ...optionalServerAppearanceField(candidate.appearance),
                 devicePublicKey,
+                ...(unverifiedPublicKey === null ? {} : { unverifiedPublicKey }),
                 membershipId: candidate.membershipId,
                 role: candidate.role,
                 ...(memberLimit === undefined ? {} : { memberLimit }),

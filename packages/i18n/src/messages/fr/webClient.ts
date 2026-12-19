@@ -42,6 +42,11 @@ export const messages = {
   "webClient.otherTab.title": "{name} est ouvert dans un autre onglet",
   "webClient.otherTab.description": "OpenBot ne peut utiliser un serveur que dans un onglet à la fois.",
   "webClient.otherTab.useHere": "Utiliser ici",
+  "webClient.identityChanged.title": "{name} a une nouvelle identité",
+  "webClient.identityChanged.description":
+    "Ce navigateur connaît une autre identité pour {name}. C’est normal quand le propriétaire configure à nouveau le serveur. Demandez au propriétaire avant de faire confiance à la nouvelle identité.",
+  "webClient.identityChanged.code": "Code de la nouvelle identité : {code}",
+  "webClient.identityChanged.trust": "Faire confiance",
   "webClient.agent.modelsFailed": "Impossible de charger les modèles du serveur.",
   "webClient.agent.refreshFailed":
     "L’agent a été créé, mais l’espace de travail n’a pas pu être actualisé. Rechargez avant de réessayer.",

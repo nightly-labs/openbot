@@ -42,6 +42,11 @@ export const messages = {
   "webClient.otherTab.title": "{name} jest otwarty w innej karcie",
   "webClient.otherTab.description": "OpenBot może używać serwera tylko w jednej karcie naraz.",
   "webClient.otherTab.useHere": "Użyj tutaj",
+  "webClient.identityChanged.title": "{name} ma nową tożsamość",
+  "webClient.identityChanged.description":
+    "Ta przeglądarka zna inną tożsamość serwera {name}. To normalne, gdy właściciel ponownie konfiguruje serwer. Zapytaj właściciela, zanim zaufasz nowej tożsamości.",
+  "webClient.identityChanged.code": "Kod nowej tożsamości: {code}",
+  "webClient.identityChanged.trust": "Zaufaj nowej tożsamości",
   "webClient.agent.modelsFailed": "Nie udało się wczytać modeli serwera.",
   "webClient.agent.refreshFailed":
     "Agent został utworzony, ale nie udało się odświeżyć obszaru roboczego. Przeładuj stronę, zanim spróbujesz ponownie.",

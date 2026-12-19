@@ -42,6 +42,11 @@ export const messages = {
   "webClient.otherTab.title": "{name} is geopend in een ander tabblad",
   "webClient.otherTab.description": "OpenBot kan een server in één tabblad tegelijk gebruiken.",
   "webClient.otherTab.useHere": "Hier gebruiken",
+  "webClient.identityChanged.title": "{name} heeft een nieuwe identiteit",
+  "webClient.identityChanged.description":
+    "Deze browser kent een andere identiteit voor {name}. Dat is normaal als de eigenaar de server opnieuw instelt. Vraag het de eigenaar voordat je de nieuwe identiteit vertrouwt.",
+  "webClient.identityChanged.code": "Code van de nieuwe identiteit: {code}",
+  "webClient.identityChanged.trust": "Nieuwe identiteit vertrouwen",
   "webClient.agent.modelsFailed": "Kan de modellen van de server niet laden.",
   "webClient.agent.refreshFailed":
     "De agent is gemaakt, maar de werkruimte kan niet worden vernieuwd. Laad opnieuw voordat je het nog eens probeert.",

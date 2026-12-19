@@ -43,6 +43,11 @@ export const messages = {
   "webClient.otherTab.title": "{name} は別のタブで開かれています",
   "webClient.otherTab.description": "OpenBot は一度に 1 つのタブでのみサーバーを使用できます。",
   "webClient.otherTab.useHere": "ここで使用",
+  "webClient.identityChanged.title": "{name} の ID が新しくなりました",
+  "webClient.identityChanged.description":
+    "このブラウザーは {name} の別の ID を保存しています。オーナーがサーバーを設定し直したときは通常の動作です。新しい ID を信頼する前にオーナーに確認してください。",
+  "webClient.identityChanged.code": "新しい ID のコード: {code}",
+  "webClient.identityChanged.trust": "新しい ID を信頼",
   "webClient.agent.modelsFailed": "サーバーのモデルを読み込めませんでした。",
   "webClient.agent.refreshFailed":
     "エージェントは作成されましたが、ワークスペースを更新できませんでした。再試行する前に再読み込みしてください。",

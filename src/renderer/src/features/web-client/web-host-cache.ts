@@ -39,6 +39,7 @@ function decodeHost(value: unknown): RemoteTeamHost | null {
   if (isBoolean(value.restartAvailable)) host.restartAvailable = value.restartAvailable;
   if (isNumber(value.storageGb)) host.storageGb = value.storageGb;
   if (isNumber(value.keyChangedAt)) host.keyChangedAt = value.keyChangedAt;
+  if (isString(value.unverifiedPublicKey)) host.unverifiedPublicKey = value.unverifiedPublicKey;
   return host;
 }
 
