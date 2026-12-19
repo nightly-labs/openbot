@@ -321,6 +321,8 @@ export const messages = {
     "モデルのプロバイダーが安全ルールによりこのメッセージをブロックしました。別の言葉でもう一度リクエストを送ってください。次のメッセージもブロックされる場合は、新しいチャットを始めるか、別のモデルを選んでください。",
   "error.provider.opencodeNetwork":
     "OpenCode がモデルプロバイダーに接続できませんでした。OpenBot を実行しているコンピューターのネットワーク接続を確認してから、もう一度お試しください。\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "モデルのプロバイダーが応答する前に接続を閉じました。これはとても長いチャットで起きやすくなります。数分待ってから、メッセージをもう一度送信してください。再び失敗する場合は、新しいチャットを始めるか、エージェント設定でバックアップモデルを追加してください。\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT は前回の起動後、まだローカル履歴を準備しています。数分待ってから、もう一度お試しください。",
   "error.provider.codexWorkspaceMissing":

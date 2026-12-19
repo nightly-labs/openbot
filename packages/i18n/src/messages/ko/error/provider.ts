@@ -310,6 +310,8 @@ export const messages = {
     "모델 제공자가 안전 규칙 때문에 이 메시지를 차단했습니다. 다른 표현으로 요청을 다시 보내세요. 다음 메시지도 차단되면 새 채팅을 시작하거나 다른 모델을 선택하세요.",
   "error.provider.opencodeNetwork":
     "OpenCode가 모델 제공자에 연결할 수 없었어요. OpenBot을 실행하는 컴퓨터의 네트워크 연결을 확인한 후 다시 시도해 주세요.\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "모델 제공자가 응답하기 전에 연결을 닫았어요. 아주 긴 채팅에서 더 자주 일어나요. 몇 분 기다린 후 메시지를 다시 보내 주세요. 다시 실패하면 새 채팅을 시작하거나 에이전트 설정에서 백업 모델을 추가해 주세요.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT가 이전 시작 후 아직 로컬 기록을 준비하고 있어요. 몇 분 기다린 후 다시 시도해 주세요.",
   "error.provider.codexWorkspaceMissing":

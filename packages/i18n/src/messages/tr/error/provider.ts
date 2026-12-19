@@ -310,6 +310,8 @@ export const messages = {
     "Model sağlayıcısı, güvenlik kuralları nedeniyle bu mesajı engelledi. İsteğinizi farklı kelimelerle yeniden gönderin. Sonraki mesajlarınızı da engellerse yeni bir sohbet başlatın veya başka bir model seçin.",
   "error.provider.opencodeNetwork":
     "OpenCode model sağlayıcısına bağlanamadı. OpenBot'u çalıştıran bilgisayarın ağ bağlantısını kontrol edip tekrar deneyin.\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "Model sağlayıcısı yanıt vermeden önce bağlantıyı kapattı. Bu, çok uzun sohbetlerde daha sık olur. Birkaç dakika bekleyin, ardından mesajınızı yeniden gönderin. Yine başarısız olursa yeni bir sohbet başlatın veya ajan ayarlarında bir yedek model ekleyin.\n{detail}",
   "error.provider.codexStateBusy":
     "ChatGPT önceki bir başlatmadan sonra yerel geçmişini hâlâ hazırlıyor. Birkaç dakika bekleyin, sonra yeniden deneyin.",
   "error.provider.codexWorkspaceMissing":

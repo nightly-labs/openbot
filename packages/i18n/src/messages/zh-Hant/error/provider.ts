@@ -275,6 +275,8 @@ export const messages = {
     "模型供應商因其安全規則攔截了此訊息。請換一種說法重新發送你的請求。如果後續訊息也被攔截，請開始新的聊天或選擇其他模型。",
   "error.provider.opencodeNetwork":
     "OpenCode 無法連線模型供應商。請檢查執行 OpenBot 的電腦的網路連線，然後重試。\n{detail}",
+  "error.provider.opencodeConnectionClosed":
+    "模型供應商在回答前關閉了連線。在很長的對話中更常發生。請等待幾分鐘，然後重新發送訊息。如果再次失敗，請開始新對話，或在智慧體設定中新增備用模型。\n{detail}",
   "error.provider.codexStateBusy": "ChatGPT 仍在為上一次啟動準備本機歷史記錄。請等幾分鐘，然後重試。",
   "error.provider.codexWorkspaceMissing":
     "{provider} 不接受你選擇的工作區。請重新登入，並選擇你的個人帳戶或其他工作區。",
