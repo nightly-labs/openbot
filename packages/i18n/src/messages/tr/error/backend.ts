@@ -171,6 +171,8 @@ export const messages = {
   "error.backend.routineGone": "Bu rutin artık yok.",
   "error.backend.routineCheckScriptInvalid": "Kontrol betiği, ajanın betik klasöründeki bir dosyanın adı olmalıdır.",
   "error.backend.routineRunGone": "Bu rutin çalıştırması artık mevcut değil.",
+  "error.backend.routineProviderFailures":
+    "“{name}” için planlanan son üç çalıştırmada sağlayıcı istekleri başarısız oldu. Zamanlama hâlâ etkin. Çalıştırma geçmişini ve ajanın modelini kontrol edin.",
   "error.backend.routineRunFailedNoReason":
     "Çalıştırma bir hatayla durdu, ancak bir neden gelmedi. Ajanın ne yaptığını görmek için çalıştırmayı açın.",
   "error.backend.turnNotStarted": "Sağlayıcı bu turu başlatmadı.",
@@ -362,6 +364,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "Sunucu başlamadı: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot, {name} MCP sunucusunu başlatamadı, çünkü programı OpenBot'un çalıştığı bilgisayarda yüklü değil. {name} sağlayan uygulamayı o bilgisayara yükleyin veya Pazaryeri, Uygulamalar bölümünde {name} öğesini kapatın.",
+  "error.backend.mcpServerToolNameUnsupported":
+    "{provider}, {tool} araç adını kabul etmediği için {name} MCP sunucusunu kullanamıyor. Diğer sağlayıcılar {name} sunucusunu kullanmaya devam edebilir.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider}, {name} MCP sunucusunu kullanamıyor, çünkü {tool} aracının giriş biçimini {provider} desteklemiyor. {provider} ajanları {name} olmadan çalışır. Diğer sağlayıcılara sahip ajanlar onu kullanmaya devam edebilir.",
   "error.backend.mcpServerToolCheckPending":

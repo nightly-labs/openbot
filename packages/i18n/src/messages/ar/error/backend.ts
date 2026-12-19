@@ -159,6 +159,8 @@ export const messages = {
   "error.backend.routineGone": "هذه المهمة الدورية لم تعد موجودة.",
   "error.backend.routineCheckScriptInvalid": "يجب أن يكون نص الفحص اسم ملف في مجلد السكربتات الخاص بالوكيل.",
   "error.backend.routineRunGone": "تشغيل المهمة الدورية هذا لم يعد موجودًا.",
+  "error.backend.routineProviderFailures":
+    "فشلت طلبات المزوّد في آخر ثلاث عمليات تشغيل مجدولة للروتين «{name}». لا يزال الجدول نشطًا. تحقق من سجل التشغيل ونموذج الوكيل.",
   "error.backend.routineRunFailedNoReason":
     "توقف التشغيل بسبب خطأ، لكن لم يصل معه أي سبب. افتح التشغيل لترى ما فعله الوكيل.",
   "error.backend.turnNotStarted": "لم يبدأ المزوّد هذا الدور.",
@@ -344,6 +346,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "لم يبدأ الخادم: {reason}",
   "error.backend.mcpServerProgramMissing":
     "تعذّر على OpenBot تشغيل خادم MCP {name}، لأن برنامجه غير مثبّت على الكمبيوتر الذي يشغّل OpenBot. ثبّت التطبيق الذي يوفّر {name} على ذلك الكمبيوتر، أو أوقف {name} في المتجر، التطبيقات.",
+  "error.backend.mcpServerToolNameUnsupported":
+    "لا يمكن لـ {provider} استخدام خادم MCP ‏{name} لأنه لا يقبل اسم الأداة {tool}. لا يزال بإمكان المزوّدين الآخرين استخدام {name}.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "لا يمكن لـ {provider} استخدام خادم MCP {name}، لأن أداته {tool} لها تنسيق إدخال لا يدعمه {provider}. يعمل وكلاء {provider} بدون {name}. ولا يزال بإمكان الوكلاء مع مزوّدين آخرين استخدامه.",
   "error.backend.mcpServerToolCheckPending":

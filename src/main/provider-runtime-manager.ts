@@ -1007,7 +1007,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         .sort((a, b) => compareReleases(b, a) || Number(b === pinned.version) - Number(a === pinned.version));
       let rejected = false;
       for (const version of versions) {
-        const spec = version === pinned.version ? pinned : recordedSpec(pinned, version);
+        const spec = installedSpec(pinned, version, this.#lock);
         const installRoot = join(targetRoot, version);
         const failure = yield* verifyChangedRuntime(
           installRoot,
@@ -1021,7 +1021,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
         );
         if (failure) {
           const checkable =
-            version === pinned.version ||
+            spec.source === "lock" ||
             (!olderVersion(version, pinned.version) && (yield* pathExists(join(installRoot, INSTALL_RECORD))));
           if (checkable) {
             rejected = true;
@@ -1088,8 +1088,8 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   #canUseBackupEffect(root: string, spec: RuntimeSpec, version: string): Effect.Effect<boolean> {
     return Effect.gen({ self: this }, function* () {
       const pinned = runtimeSpec(spec.runtime, spec.target, this.#lock);
-      if (version === pinned.version || (yield* pathExists(join(root, INSTALL_RECORD)))) {
-        const backup = version === pinned.version ? pinned : recordedSpec(pinned, version);
+      const backup = installedSpec(pinned, version, this.#lock);
+      if (backup.source === "lock" || (yield* pathExists(join(root, INSTALL_RECORD)))) {
         yield* verifyChangedRuntime(root, backup, this.#lock, this.#runsHere, this.#launchProcess);
         return true;
       }
@@ -2295,8 +2295,17 @@ function requestFailureReason(error: unknown): string {
   return error.message;
 }
 
-function recordedSpec(pinned: RuntimeSpec, version: string): RuntimeSpec {
-  return { ...pinned, version, packageVersion: version, source: "latest", url: "", archiveDigest: null };
+function installedSpec(pinned: RuntimeSpec, version: string, lock: AgentRuntimeLock): RuntimeSpec {
+  if (version === pinned.version) return pinned;
+  const legacyKimi = pinned.runtime === "kimi" && version === lock.kimi.legacy.version;
+  return {
+    ...pinned,
+    version,
+    packageVersion: version,
+    source: legacyKimi ? "lock" : "latest",
+    url: "",
+    archiveDigest: null,
+  };
 }
 
 interface InstallRecord {

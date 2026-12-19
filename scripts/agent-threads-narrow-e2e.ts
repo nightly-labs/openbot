@@ -16,8 +16,9 @@ const agentId: string = agentArgument;
 type Mode = "tabs" | "compact" | "minimal";
 const SIZES: Array<{ mode: Mode; width: number; height: number }> = [
   { mode: "tabs", width: 1200, height: 700 },
-  { mode: "compact", width: 900, height: 560 },
+  { mode: "compact", width: 540, height: 560 },
   { mode: "minimal", width: 420, height: 700 },
+  { mode: "minimal", width: 380, height: 700 },
 ];
 
 interface SizeReport {
@@ -28,6 +29,7 @@ interface SizeReport {
   switcher: boolean;
   newThreadTakesClick: boolean;
   listTakesClick: boolean;
+  modelMenu: { left: number; right: number };
   gapAfterNewThread: number | null;
   placeholderLines: number | null;
   screenshot: string;
@@ -104,7 +106,12 @@ try {
   );
   taskId = task.id;
   report.taskId = task.id;
-  const idle = await waitFor(page, "the side thread's turn ends", readTask, (current) => current?.state === "idle");
+  const idle = await waitFor(
+    page,
+    "the side thread's turn and title are ready",
+    readTask,
+    (current) => current?.state === "idle" && !current.naming,
+  );
   assert.ok(idle);
   await button(english("conversation.threads.all")).click();
   await page
@@ -114,6 +121,9 @@ try {
   const tabs = page.getByRole("tablist", { name: english("conversation.threads.open") });
   await tabs.getByRole("tab", { name: new RegExp(`^${literal(idle.title)}`) }).waitFor({ timeout: UI_WAIT_MS });
   const switcher = button(english("conversation.threads.current", { title: idle.title }));
+  const model = page.getByRole("button", { name: new RegExp(`^${literal(english("provider.picker.agentModel"))}:`) });
+  const menu = page.getByRole("dialog", { name: english("provider.picker.title"), exact: true });
+  const search = menu.getByRole("textbox", { name: english("provider.picker.search"), exact: true });
 
   for (const size of SIZES) {
     await cdp.send("Emulation.setDeviceMetricsOverride", {
@@ -138,12 +148,23 @@ try {
     const { gap, lines } = await measure(english("conversation.threads.new"));
     const screenshot = resolve(OUT, `${size.mode}-${size.width}x${size.height}.png`);
     await page.screenshot({ path: screenshot });
+    await model.click({ timeout: UI_WAIT_MS });
+    await search.click({ timeout: UI_WAIT_MS });
+    const modelMenu = await menu.evaluate(async (panel) => {
+      await Promise.allSettled(panel.getAnimations().map((motion) => motion.finished));
+      const { left, right } = panel.getBoundingClientRect();
+      return { left, right };
+    });
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden", timeout: UI_WAIT_MS });
+    await model.and(page.locator(":focus")).waitFor({ timeout: UI_WAIT_MS });
     report.sizes.push({
       ...size,
       tabs: (await tabs.count()) > 0,
       switcher: (await switcher.count()) > 0,
       newThreadTakesClick,
       listTakesClick,
+      modelMenu,
       gapAfterNewThread: gap,
       placeholderLines: lines,
       screenshot,
@@ -151,6 +172,7 @@ try {
     assert.ok(newThreadTakesClick, `"New thread" takes no click at ${size.width} px.`);
     assert.ok(listTakesClick, `The thread list takes no click at ${size.width} px.`);
   }
+  assert.deepEqual(report.pageErrors, []);
   report.passed = true;
 } finally {
   await cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => undefined);

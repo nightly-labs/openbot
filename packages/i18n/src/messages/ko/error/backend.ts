@@ -166,6 +166,8 @@ export const messages = {
   "error.backend.routineGone": "이 루틴은 더 이상 없어요.",
   "error.backend.routineCheckScriptInvalid": "확인 스크립트는 에이전트의 scripts 폴더에 있는 파일 이름이어야 해요.",
   "error.backend.routineRunGone": "이 루틴 실행은 더 이상 없어요.",
+  "error.backend.routineProviderFailures":
+    "‘{name}’의 최근 세 번의 예약 실행에서 제공업체 요청이 실패했습니다. 일정은 계속 활성 상태입니다. 실행 기록과 에이전트의 모델을 확인하세요.",
   "error.backend.routineRunFailedNoReason":
     "실행이 오류로 멈췄지만 이유가 전달되지 않았습니다. 실행을 열어 에이전트가 한 일을 확인하세요.",
   "error.backend.turnNotStarted": "제공자가 이 턴을 시작하지 않았어요.",
@@ -355,6 +357,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "서버가 시작되지 않았어요: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot을 실행하는 컴퓨터에 MCP 서버 {name}의 프로그램이 설치되어 있지 않아서 OpenBot이 시작할 수 없었어요. 그 컴퓨터에 {name}을(를) 제공하는 앱을 설치하거나, 마켓플레이스, 앱에서 {name}을(를) 끄세요.",
+  "error.backend.mcpServerToolNameUnsupported":
+    "{provider}에서 도구 이름 {tool}을(를) 허용하지 않아 MCP 서버 {name}을(를) 사용할 수 없습니다. 다른 제공자는 계속 {name}을(를) 사용할 수 있습니다.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider}은(는) MCP 서버 {name}을(를) 사용할 수 없어요. 도구 {tool}의 입력 형식을 {provider}이(가) 지원하지 않기 때문이에요. {provider} 에이전트는 {name} 없이 작동해요. 다른 제공자의 에이전트는 계속 사용할 수 있어요.",
   "error.backend.mcpServerToolCheckPending":

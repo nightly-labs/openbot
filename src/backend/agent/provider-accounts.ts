@@ -35,6 +35,7 @@ import type { ProcessLaunch } from "../process-launch";
 import { type AccountReadResult, CLAUDE_CLI_API_KEY_ACCOUNT_TYPE } from "./../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
 import {
+  type BuiltInProviderDriver,
   isKeyAccountSupport,
   type ProviderAccountSupport,
   type ProviderHomeAccountSupport,
@@ -164,7 +165,7 @@ export class ProviderAccounts {
     return provider === "acp" ? undefined : requireProviderDriver(provider).accounts;
   }
 
-  static signOutCommand(provider: AgentProviderId): ProviderHomeAccountSupport["signOut"] {
+  static signOutCommand(provider: AgentProviderId): BuiltInProviderDriver["signOut"] {
     return homeSupport(provider)?.signOut ?? requireProviderDriver(provider).signOut;
   }
 
@@ -1130,7 +1131,7 @@ export class ProviderAccounts {
       return yield* accountFailure(
         sourceText("error.provider.signOutUnsupported", { provider: providerLabel(provider) }),
       );
-    yield* this.#runSignOut(provider, cli, command, {}).pipe(
+    yield* this.#runSignOut(provider, cli, typeof command === "function" ? command(cli) : command, {}).pipe(
       Effect.mapError((error) => accountFailure(this.#message(provider, error))),
     );
   });

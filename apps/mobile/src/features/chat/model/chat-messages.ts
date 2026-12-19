@@ -51,6 +51,7 @@ import {
   isNoAnswerNotice,
   isPlanContinuationMarker,
   isPlanStoppedNotice,
+  isTurnFailureNotice,
   isVaultChangeMarker,
   marketplaceSuggestionEvent,
   mcpSignInEvent,
@@ -832,7 +833,7 @@ export function projectChatMessages(
       );
       continue;
     }
-    if (isNoAnswerNotice(message)) {
+    if (isNoAnswerNotice(message) || isTurnFailureNotice(message)) {
       result.push(
         projectedMarker(projectedNoAnswers, message, () => ({ id: message.id, kind: "no-answer", text: message.text })),
       );

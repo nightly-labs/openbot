@@ -393,6 +393,8 @@ export const messages = {
   "error.provider.kimiNotStarted": "Kimi 無法啟動。請在終端中執行 `kimi --version`。",
   "error.provider.kimiVersionUnreadable": "無法讀取 Kimi CLI 版本。",
   "error.provider.kimiSignIn": "請使用 Kimi Code 登入以使用 Kimi。",
+  "error.provider.kimiAccessDenied": "Kimi 拒絕訪問（HTTP 403）。請檢查你的方案是否包含 Kimi Code 和所選模型。",
+  "error.provider.kimiRejectedRequest": "Kimi 拒絕了請求（HTTP {status}）。請檢查模型、檔案和已連線的應用後重試。",
   "error.provider.devinSignIn": "請使用 Devin 登入以使用 Devin。",
   "error.provider.copilotSignIn": "請使用 GitHub 登入，或設定 COPILOT_GITHUB_TOKEN 以使用 GitHub Copilot。",
   "error.provider.mistralSignIn": "請使用 Mistral 登入，或設定 MISTRAL_API_KEY 以使用 Mistral。",
@@ -400,6 +402,8 @@ export const messages = {
   "error.provider.hermesNotStarted": "無法啟動 Hermes Agent。請在終端中執行 `hermes --version`。",
   "error.provider.hermesVersionUnreadable": "無法讀取 Hermes Agent 的版本。",
   "error.provider.hermesSignIn": "要使用 Hermes，請使用 Nous Portal 登入，或在終端中執行 `hermes setup`。",
+  "error.provider.hermesImageRejected": "模型無法使用此聊天中的一張圖片。請傳送更小的圖片，或使用其他檔案。",
+  "error.provider.hermesRequestInvalid": "模型拒絕了 Hermes 的請求格式。請開始新聊天或選擇其他模型。",
   "error.provider.hermesTurnFailed":
     "Hermes 未能完成本輪。如果它的回覆說明了原因，請按回復操作。如果沒有，此智慧體的某個 MCP 伺服器可能不可用：請在 市場、應用 中檢查，然後重新發送訊息。",
   "error.provider.hermesProviderFailed":

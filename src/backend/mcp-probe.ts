@@ -51,7 +51,6 @@ import {
   usableMcpServer,
 } from "./mcp-provider-shapes";
 import { redactMcpSecrets, redactMcpValues } from "./mcp-redaction";
-import { hasSchemaLoop } from "./mcp-schema-loops";
 import { withMicrosoftGraphMcpFetch } from "./microsoft-graph-mcp";
 import { UNTRUSTED_CERTIFICATE_CODES } from "./tls-certificate-errors";
 
@@ -374,6 +373,7 @@ const connectAndCountEffect = Effect.fnUntraced(function* (
   timeoutMs: number,
   signIn: McpSignIn | null,
   onChallenge: (challenge: McpChallenge) => void,
+  checkTool?: McpToolRule,
 ) {
   return yield* countOverEffect(timeoutMs, () => {
     const client = new Client(PROBE_CLIENT_INFO, { capabilities: {} });
@@ -382,7 +382,7 @@ const connectAndCountEffect = Effect.fnUntraced(function* (
       listTools: (params, options) => client.request({ method: "tools/list", params }, LISTED_TOOLS_PAGE, options),
       close: () => client.close(),
     };
-    return { client: lister, transport, connect: (signal) => client.connect(transport, { signal }) };
+    return { client: lister, transport, connect: (signal) => client.connect(transport, { signal }), checkTool };
   });
 });
 
@@ -418,15 +418,16 @@ interface ProbeConnection {
   client: ProbeClient;
   transport: Pick<Transport, "close">;
   connect: (signal: AbortSignal) => Promise<void>;
+  checkTool?: McpToolRule | undefined;
 }
 
 const countOverEffect = Effect.fnUntraced(function* (timeoutMs: number, open: () => ProbeConnection) {
   return yield* Effect.acquireUseRelease(
     Effect.try({ try: open, catch: (cause) => new McpProbeFailure({ cause }) }),
-    ({ client, transport, connect }) =>
+    ({ client, transport, connect, checkTool }) =>
       Effect.gen(function* () {
         yield* probeIo(connect).pipe(Effect.mapError((failure) => unreadableInitialize(failure, transport)));
-        return yield* countToolsEffect(client);
+        return yield* countToolsEffect(client, checkTool);
       }).pipe(
         Effect.timeoutOrElse({
           duration: timeoutMs,
@@ -502,21 +503,31 @@ class TailedStdioTransport extends StdioClientTransport {
   }
 }
 
+export type McpToolRule = (name: string, inputSchema: unknown) => "unsupported_schema" | "unsupported_tool_name" | null;
+
+export interface UnsupportedMcpTool {
+  reason: NonNullable<ReturnType<McpToolRule>>;
+  detail: string;
+}
+
 interface ListedTools {
   count: number;
   names: string[];
-  recursive: string | null;
+  unsupported: UnsupportedMcpTool | null;
 }
 
-export const findRecursiveMcpTool = Effect.fnUntraced(function* (server: ResolvedMcpServer, timeoutMs: number) {
-  const listed = yield* Effect.result(connectAndCountEffect(server, timeoutMs, null, () => {}));
-  return Result.isSuccess(listed) ? listed.success.recursive : undefined;
+export const findUnsupportedMcpTool = Effect.fn("McpProbe.findUnsupportedTool")(function* (
+  server: ResolvedMcpServer,
+  timeoutMs: number,
+  checkTool: McpToolRule,
+) {
+  const listed = yield* Effect.result(connectAndCountEffect(server, timeoutMs, null, () => {}, checkTool));
+  return Result.isSuccess(listed) ? listed.success.unsupported : undefined;
 });
 
-const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient) {
+const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient, checkTool?: McpToolRule) {
   const seen = new Set<string>();
   const names: string[] = [];
-  let recursive: string | null = null;
   let count = 0;
   let cursor: string | undefined;
   for (;;) {
@@ -525,13 +536,15 @@ const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient) {
     );
     for (const tool of page.tools) {
       if (names.length < MCP_PROBE_TOOL_NAMES) names.push(tool.name.slice(0, 128));
-      if (recursive === null && hasSchemaLoop(tool.inputSchema)) recursive = tool.name.slice(0, 128);
+      const reason = checkTool?.(tool.name, tool.inputSchema);
+      if (reason)
+        return { count, names, unsupported: { reason, detail: tool.name.slice(0, 128) } } satisfies ListedTools;
     }
     count += page.tools.length;
     if (count >= INPUT_LIMITS.mcpToolCount)
-      return { count: INPUT_LIMITS.mcpToolCount, names, recursive } satisfies ListedTools;
+      return { count: INPUT_LIMITS.mcpToolCount, names, unsupported: null } satisfies ListedTools;
     cursor = page.nextCursor;
-    if (cursor === undefined || seen.has(cursor)) return { count, names, recursive } satisfies ListedTools;
+    if (cursor === undefined || seen.has(cursor)) return { count, names, unsupported: null } satisfies ListedTools;
     seen.add(cursor);
   }
 });
