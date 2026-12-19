@@ -32,6 +32,7 @@ export interface McpToolRuntimes {
 interface McpCatalogCommand {
   command: string;
   args: readonly string[];
+  environment?: Readonly<Record<string, string>>;
 }
 
 export const NO_MCP_TOOL_RUNTIMES: McpToolRuntimes = { binDirectories: [], commandAliases: {} };
@@ -94,6 +95,7 @@ export type UsableMcpServer =
       args: string[];
       workingDirectory: string;
       path: string | null;
+      runtimeEnvironment?: Readonly<Record<string, string>>;
       url: string;
       authorization: string | null;
       proxied: boolean;
@@ -106,6 +108,7 @@ export type UsableMcpServer =
       args?: undefined;
       workingDirectory?: undefined;
       path?: undefined;
+      runtimeEnvironment?: undefined;
       url?: undefined;
       authorization?: undefined;
       proxied?: undefined;
@@ -168,6 +171,7 @@ export const usableMcpServer = Effect.fnUntraced(function* (
       args: [...catalog.args, ...config.args],
       workingDirectory: expandHomePath(config.workingDirectory),
       path,
+      ...(catalog.environment ? { runtimeEnvironment: catalog.environment } : {}),
       url: "",
       authorization: null,
       proxied: false,
@@ -312,7 +316,7 @@ export const needsManagedRuntime = Effect.fn("McpShape.needsManagedRuntime")(fun
 });
 
 export function mcpLaunchEnvironment(server: UsableMcpServer): Record<string, string> {
-  const environment = mcpEnvironment(server.config);
+  const environment = { ...server.runtimeEnvironment, ...mcpEnvironment(server.config) };
   if (server.path) environment.PATH = server.path;
   return environment;
 }
