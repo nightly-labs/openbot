@@ -19,6 +19,7 @@ export type AppsD1CopyBindings = AppsD1Bindings & Partial<Pick<WorkerBindings, "
 
 const DEFAULT_BACKFILL_ROWS = 400;
 const HOST_CHANGES_PER_RUN = 50;
+export const HOST_APPS_CHANGE_PREFIX = "host:";
 
 export class AppsD1Error extends Schema.TaggedError<AppsD1Error>()("AppsD1Error", {
   stage: Schema.String,
@@ -192,8 +193,8 @@ const hostChangeApply = Effect.fn("AppsD1.hostChangeApply")(function* (
   change: HostChangeRow,
   hostTruth: D1Database | null,
 ) {
-  if (hostTruth) {
-    const checked = truthCheckedChange(change, yield* truthHost(hostTruth, change.host_id));
+  if (hostTruth || change.change_id.startsWith(HOST_APPS_CHANGE_PREFIX)) {
+    const checked = truthCheckedChange(change, yield* truthHost(hostTruth ?? main, change.host_id));
     return checked ? appsCall("host-change-apply", () => apps.batch(hostChangeStatements(apps, checked))) : Effect.void;
   }
   const registeredAgain = change.kind === "remove" && (yield* hostRegisteredAgain(main, change));

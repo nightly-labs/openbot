@@ -989,10 +989,16 @@ function leaveAgain(target: Pair, change: StoredAppsChange) {
 
 async function appsMoveRepeats() {
   const { target, plane } = await separateRegistered();
-  await transferOwner(target, plane, OWNER, NEW_OWNER);
+  await transferOwner(target, target.plane({ drop: true }), OWNER, NEW_OWNER);
+  const [first] = waitingAppsChanges(target);
+  if (!first) throw new Error("The owner change left no host change.");
   await drain(target);
-  const [first] = storedAppsChanges(target.main, "apps_host_changes");
-  if (!first) throw new Error("The owner change moved no apps change.");
+  leaveAgain(target, first);
+  await drain(target);
+  check(
+    "two moves of a host change before the consumer runs keep one entry on main",
+    storedAppsChanges(target.main, "apps_host_changes").length === 1 && waitingAppsChanges(target).length === 0,
+  );
   const firstApplied = await applyApps(target);
   leaveAgain(target, first);
   await drain(target);
@@ -1031,12 +1037,12 @@ async function appsMoveRepeats() {
   );
   leaveAgain(target, first);
   await drain(target);
-  await applyApps(target, false);
-  const withoutTruth = siteState(target);
+  const onMain = await applyApps(target, false);
+  const afterRollback = siteState(target);
   check(
-    "without the truth option the consumer stays as before: the same old A->B change moves the sites to B again",
-    same(withoutTruth.site, [{ user_id: NEW_OWNER.id, server_id: HOST }]) && withoutTruth.moves.length === 3,
-    withoutTruth,
+    "a change that moved before rollback still checks the current owner on main when the consumer runs after rollback",
+    onMain.applied === 1 && same(afterRollback, afterStale),
+    { onMain, afterRollback },
   );
 }
 
@@ -1301,6 +1307,8 @@ async function cronAfterRollback() {
      VALUES ('before-rollback', 'transfer', ?, ?, ?, ?)`,
     )
     .run(HOST, OWNER.id, NEW_OWNER.id, NOW);
+  const [first] = waitingAppsChanges(target);
+  if (!first) throw new Error("The host queue has no transfer.");
   host.exec("UPDATE host_d1_state SET truth = 'main', closed = 1, reverse = 0 WHERE id = 1");
   target.main.prepare("UPDATE remote_hosts SET owner_user_id = ? WHERE host_id = ?").run(NEW_OWNER.id, HOST);
   const handler = createWorkerHandler(() => new Response(null, { status: 404 }));
@@ -1343,6 +1351,30 @@ async function cronAfterRollback() {
         same(state.site, [{ user_id: NEW_OWNER.id, server_id: HOST }]) &&
         same(state.moves, [{ from_user_id: OWNER.id, to_user_id: NEW_OWNER.id }]),
       { received, left, state, event: event() },
+    );
+    target.main.prepare("UPDATE remote_hosts SET owner_user_id = ? WHERE host_id = ?").run(OWNER.id, HOST);
+    target.main
+      .prepare(
+        `INSERT INTO apps_host_changes(change_id, kind, host_id, from_user_id, to_user_id, created_at)
+         VALUES ('return-on-main', 'transfer', ?, ?, ?, ?)`,
+      )
+      .run(HOST, NEW_OWNER.id, OWNER.id, CRON_RUN + 122_000);
+    await tick(181_000);
+    leaveAgain(target, first);
+    await tick(241_000);
+    await tick(301_000);
+    const afterRepeat = siteState(target);
+    check(
+      "after rollback a repeated host transfer cannot return the sites or the site limit to a former owner",
+      waitingAppsChanges(target).length === 0 &&
+        storedAppsChanges(target.main, "apps_host_changes").length === 0 &&
+        same(afterRepeat.site, [{ user_id: OWNER.id, server_id: HOST }]) &&
+        same(afterRepeat.limit, [{ owner_user_id: OWNER.id }]) &&
+        same(afterRepeat.moves, [
+          { from_user_id: OWNER.id, to_user_id: NEW_OWNER.id },
+          { from_user_id: NEW_OWNER.id, to_user_id: OWNER.id },
+        ]),
+      afterRepeat,
     );
     check(
       "delivery after rollback does not run the session revocation sweep on the closed host database",

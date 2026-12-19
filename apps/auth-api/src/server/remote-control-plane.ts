@@ -96,7 +96,7 @@ import {
   hostListCopyOn,
   primaryBookmark,
 } from "./account-live";
-import { appsD1Mode } from "./apps-d1";
+import { appsD1Mode, HOST_APPS_CHANGE_PREFIX } from "./apps-d1";
 import {
   AUTH_EVENT_RETRY_MS,
   AUTH_EVENT_SEND_CONCURRENCY,
@@ -8372,7 +8372,7 @@ const moveHostAppsChanges = Effect.fn("RemoteControlPlane.moveHostAppsChanges")(
              VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(change_id) DO NOTHING`,
           )
           .bind(
-            change.change_id,
+            HOST_APPS_CHANGE_PREFIX + change.change_id,
             change.kind,
             change.host_id,
             change.from_user_id,
