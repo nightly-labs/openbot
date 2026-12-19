@@ -601,6 +601,10 @@
   padding-inline-end: calc(var(--openbot-space-2) + var(--openbot-space-1) + var(--window-controls-end, 0px));
 }
 
+:root[data-openbot-window-buttons] .app-window > .app-frame-edge-layout .side-panel-toggle-slot {
+  padding-inline-end: calc(var(--openbot-space-1) + var(--window-controls-end, 0px));
+}
+
 /* The chat header ends before the side panel toggle and the window buttons, so the model picker does not run under them. */
 .app-window .conversation-panel:not(.side-panel-docked):has(> .side-panel-toggle-slot) > .conversation-header {
   padding-inline-end: calc(
