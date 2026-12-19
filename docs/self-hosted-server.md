@@ -192,8 +192,10 @@ older version cannot connect to it until they update.
 The memory ceiling is the smaller of the machine memory and the limit of `openbot.service`
 (`MemoryMax=90%`). To give OpenBot less memory, lower the limit with
 `sudo systemctl edit openbot.service`, for example `MemoryMax=2G`, and restart the service. The
-turn limit and the low-memory levels then use the new ceiling. `openbot status` shows the ceiling,
-the free memory, the level (`ok`, `low` or `critical`) and the turn limit:
+turn limit and the low-memory levels then use the new ceiling.
+`sudo systemctl set-property openbot.service MemoryMax=2G` changes the limit without a restart: the
+memory limit of the agents follows it within one minute. `openbot status` shows the ceiling, the
+free memory, the level (`ok`, `low` or `critical`) and the turn limit:
 
 ```text
 Memory: 1228 MiB free of 3481 MiB (ok)
