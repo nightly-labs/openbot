@@ -39,6 +39,12 @@
       "detailSha256": "87a4c753d7d0e0803eee7543c94dd816579985accc83c0e2ef0faf93167a42f2"
     },
     {
+      "slug": "the-seo-agent",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ec64ff38e8223bbf5e919c71a97e467bcae553bd2e3957d53798968b85dd9963"
+    },
+    {
       "slug": "todoist",
       "version": "1.0.0",
       "featured": false,
