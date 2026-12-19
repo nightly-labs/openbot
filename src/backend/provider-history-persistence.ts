@@ -5,7 +5,7 @@ import { databaseRow, optionalStringColumn, requiredStringColumn } from "./datab
 import type { ProviderHistoryTurnCursor } from "./database/provider-history-store";
 import type { OpenBotDatabase } from "./openbot-database";
 import { providerSync } from "./provider-client-effects";
-import type { ProviderHistoryConsumer, ProviderHistoryRequest } from "./provider-history";
+import { ACP_HISTORY_SLICE_MS, type ProviderHistoryConsumer, type ProviderHistoryRequest } from "./provider-history";
 
 export function providerHistoryPersistence(database: OpenBotDatabase, provider: AgentProvider): AcpHistoryPersistence {
   const recordsOnly = provider !== "codex" && provider !== "claude";
@@ -49,6 +49,7 @@ export function providerHistoryPersistence(database: OpenBotDatabase, provider: 
       if (request.providerOnly) return;
       const session = yield* providerSync(() => findSession(request.threadId));
       if (!session) return;
+      let yieldAt = performance.now() + ACP_HISTORY_SLICE_MS;
       let after: ProviderHistoryTurnCursor | undefined;
       for (;;) {
         const page = yield* providerSync(() =>
@@ -74,6 +75,10 @@ export function providerHistoryPersistence(database: OpenBotDatabase, provider: 
           }
           let afterIndex = -1;
           for (;;) {
+            if (performance.now() >= yieldAt) {
+              yield* Effect.promise(() => new Promise<void>((resume) => setImmediate(resume)));
+              yieldAt = performance.now() + ACP_HISTORY_SLICE_MS;
+            }
             const items = yield* providerSync(() =>
               database.stagedProviderHistoryItems({
                 sessionId: session.sessionId,
