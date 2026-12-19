@@ -23,6 +23,7 @@ import { forceActivateX11Window } from "./linux-x11-activation";
 import { keepPanelStationary } from "./mac-panel-activation";
 import { letPointerThrough, type PointerForwardingGate } from "./pointer-forwarding-gate";
 import { sendToRenderer } from "./renderer-ipc";
+import { WindowMoveBackLimit } from "./window-move-back-limit";
 import type { WindowsTopmostKeeper } from "./windows-topmost-keeper";
 
 const logger = createOpenBotLogger("dynamic-island-window");
@@ -79,6 +80,7 @@ export class DynamicIslandWindowController {
   readonly #collapseTimers = new Map<number, ReturnType<typeof setTimeout>>();
   readonly #inputRegions = new Map<number, AgentDockInputRect[]>();
   readonly #appliedShapes = new WeakMap<BrowserWindow, string>();
+  readonly #moveBacks = new WeakMap<BrowserWindow, WindowMoveBackLimit>();
   readonly #keyboardReturn = new Map<number, BrowserWindow | null>();
   readonly #preferenceMutation = Semaphore.makeUnsafe(1);
   readonly #windowReconciliation = Semaphore.makeUnsafe(1);
@@ -363,6 +365,7 @@ export class DynamicIslandWindowController {
       const notchSize = this.#notchSize(display);
       const current = this.#windows.get(display.id);
       if (current && !current.isDestroyed()) {
+        this.#moveBacks.get(current)?.reset();
         current.setBounds(
           this.#windowBounds(
             display,
@@ -408,6 +411,8 @@ export class DynamicIslandWindowController {
   #openDisplayWindow(display: Display, bounds: Rectangle): Effect.Effect<void, DynamicIslandFailed> {
     const window = this.#options.createWindow(this.#windowBounds(display, bounds, false), display);
     this.#windows.set(display.id, window);
+    const moveBacks = new WindowMoveBackLimit();
+    this.#moveBacks.set(window, moveBacks);
     window.setHasShadow(false);
     window.setAlwaysOnTop(true, this.#options.windowKind === "panel" ? "status" : "normal");
     this.#options.topmost?.keep(window);
@@ -452,7 +457,7 @@ export class DynamicIslandWindowController {
       if (!current) return;
       const bounds = this.#islandBounds(current);
       const { x, y } = window.getBounds();
-      if (x === bounds.x && y === bounds.y) return;
+      if ((x === bounds.x && y === bounds.y) || !moveBacks.allow()) return;
       const interactive = this.#interactiveDisplays.has(display.id) || this.#collapseTimers.has(display.id);
       window.setBounds(this.#windowBounds(current, bounds, interactive), false);
     });
