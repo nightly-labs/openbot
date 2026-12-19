@@ -596,11 +596,7 @@ export class SignalIngress implements MessagingIngress {
         catch: () => new MessagingAdapterError({ cause: new DiscordApiError(request.op, "invalid_answer") }),
       });
     const refused = Result.getOrNull(Result.try(() => decodeDiscordApiError(JSON.parse(text))));
-    if (
-      refused?.code === "unknown_guild" &&
-      this.#discordSession === session &&
-      this.#discordGuilds?.has(request.guildId)
-    )
+    if (refused?.code === "unknown_guild" && this.#discordSession === session && this.#discordGuilds)
       this.#setDiscordGuilds(new Set([...this.#discordGuilds].filter((guildId) => guildId !== request.guildId)));
     return yield* new MessagingAdapterError({
       cause: new DiscordApiError(request.op, refused?.code ?? `http_${status}`, refused?.retryAfterMs),
@@ -609,6 +605,7 @@ export class SignalIngress implements MessagingIngress {
 
   onDiscordRoutes(listener: (guildIds: ReadonlySet<string>) => void): () => void {
     this.#routeListeners.add(listener);
+    if (this.#discordGuilds) listener(this.#discordGuilds);
     return () => this.#routeListeners.delete(listener);
   }
 

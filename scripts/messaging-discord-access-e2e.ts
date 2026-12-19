@@ -1,16 +1,25 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
+import { IncomingMessage, ServerResponse } from "node:http";
+import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DISCORD_GATEWAY_INTENTS, DISCORD_MESSAGE_CONTENT_INTENT } from "@openbot/contracts/discord-app";
-import { isDiscordRoleList } from "@openbot/contracts/ipc";
+import { sealDiscordGuildGrant } from "@openbot/contracts/discord-guild-grant";
+import { decodeHostMessagingOverview, isDiscordRoleList } from "@openbot/contracts/ipc";
 import {
   decodeDiscordApiError,
   decodeDiscordChannels,
   decodeDiscordDelivery,
   decodeDiscordHistory,
 } from "@openbot/contracts/signal-protocol/discord-api";
+import { SIGNAL_PROTOCOL_VERSION } from "@openbot/contracts/signal-protocol/messages";
+import {
+  CONNECTORS_CAPABILITY,
+  CONNECTORS_CODECS,
+  CONNECTORS_ROUTES,
+} from "@openbot/contracts/team-protocol/connectors-v1";
 import { Effect } from "effect";
 import { type DiscordRestRequest, DiscordTransportError, makeDiscordApi } from "../remote/api/src/discord-api";
 import { DiscordState } from "../remote/api/src/discord-events";
@@ -19,6 +28,7 @@ import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
+import type { DiscordAppPort } from "../src/backend/messaging/discord/discord-connect";
 import { discordDriver } from "../src/backend/messaging/discord/discord-driver";
 import { type MessagingCredentials, MessagingService } from "../src/backend/messaging/messaging-service";
 import { MessagingThreads } from "../src/backend/messaging/messaging-threads";
@@ -31,6 +41,8 @@ import {
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 import { parseSetDiscordAccessInput } from "../src/main/ipc/messaging-inputs";
+import { SignalIngress } from "../src/main/signal-ingress";
+import { routeConnectors } from "../src/main/team-api/route-connectors";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/messaging-discord-access-e2e");
 const REPORT = join(OUT, "report.json");
@@ -73,7 +85,7 @@ const report: { steps: Step[]; passed: boolean; unverified: string[] } = {
   passed: false,
   unverified: [
     "The Discord Gateway and REST API: a fake REST client stands in for Discord, so the role IDs and the replied-to text in a real MESSAGE_CREATE are not checked here.",
-    "The Signal ingress socket and the Gateway intent fallback (close code 4014): the check calls Signal's API and normalizer in this process.",
+    "The production Signal server and Gateway intent fallback (close code 4014). A local relay supplies the Discord session.",
     "An agent turn: the check reads the prompt that the turn would get, and no provider runs.",
   ],
 };
@@ -234,7 +246,10 @@ const ingress: MessagingIngress = {
   },
   telegram: { available: () => false, call: unused, download: unused, upload: unused },
   reconnect: () => {},
-  onDiscordRoutes: () => () => {},
+  onDiscordRoutes: (listener) => {
+    listener(new Set([GUILD_ONE, GUILD_TWO]));
+    return () => {};
+  },
   onLinkedRoutes: () => () => {},
   discord: (request, decode) => {
     if (request.op === "listRoles" && request.guildId === GUILD_TWO)
@@ -271,7 +286,11 @@ interface Booted {
   mailbox: MailboxStore;
 }
 
-async function boot<T>(use: (services: Booted) => Promise<T>): Promise<T> {
+async function boot<T>(
+  use: (services: Booted) => Promise<T>,
+  relay: MessagingIngress = ingress,
+  discordApp?: DiscordAppPort,
+): Promise<T> {
   const database = new OpenBotDatabase(userData);
   const store = new AgentStore(userData, home, database);
   const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
@@ -306,9 +325,10 @@ async function boot<T>(use: (services: Booted) => Promise<T>): Promise<T> {
       sidebarChatIds: () => agents.sidebarChatIds(),
     },
     credentials,
-    drivers: [discordDriver({ ingress })],
+    drivers: [discordDriver({ ingress: relay })],
     downloadsRoot: join(userData, "messaging-downloads"),
-    ingress,
+    ingress: relay,
+    ...(discordApp ? { discordApp } : {}),
     sidebar,
   });
   await runCauseEffect(messaging.start());
@@ -318,6 +338,185 @@ async function boot<T>(use: (services: Booted) => Promise<T>): Promise<T> {
     await runCauseEffect(messaging.stop());
     await runCauseEffect(agents.stop());
     database.close();
+  }
+}
+
+async function teamDiscord(
+  messaging: MessagingService,
+  path: string,
+  input: { workspaceId?: string; enabled?: boolean; nonce?: string; grant?: string } = {},
+) {
+  const request = new IncomingMessage(new Socket());
+  request.method = "POST";
+  request.url = path;
+  request.push(Buffer.from(JSON.stringify({ platform: "discord", ...input })));
+  request.push(null);
+  const codec = CONNECTORS_CODECS.get(path);
+  assert.ok(codec);
+  let result: unknown;
+  const unexpected = () => assert.fail("Unexpected GitHub request.");
+  const outcome = await routeConnectors(
+    {
+      request,
+      response: new ServerResponse(request),
+      method: "POST",
+      url: new URL(path, "https://host.test"),
+      protocol: 10,
+      capabilities: new Set([CONNECTORS_CAPABILITY]),
+      member: {
+        id: "owner",
+        username: "owner",
+        name: "Owner",
+        email: null,
+        role: "owner",
+        createdAt: new Date().toISOString(),
+        disabled: false,
+      },
+      token: "test",
+      sessionId: "test",
+      sessionExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+      fromChrome: false,
+      sentMessage: () => {},
+      agentLevel: () => "manage",
+      json: (status, body) => {
+        assert.equal(status, 200);
+        result = codec.response(status, body);
+        return "handled";
+      },
+      empty: () => assert.fail("Expected a JSON response."),
+    },
+    {
+      messaging,
+      github: {
+        status: unexpected,
+        pages: unexpected,
+        connect: unused,
+        cancel: unexpected,
+        disconnect: unused,
+        disconnectAccount: unused,
+        repositories: unused,
+      },
+    },
+  );
+  assert.equal(outcome, "handled");
+  return result;
+}
+
+async function checkDiscordLinks() {
+  let linked = false;
+  let requests = 0;
+  let publicKey = "";
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request, bun) {
+      if (bun.upgrade(request)) return;
+      requests++;
+      const body = await request.json();
+      if (body.guildId === GUILD_ONE && !linked)
+        return Response.json({ error: { code: "unknown_guild" } }, { status: 403 });
+      return Response.json({ channels: [] });
+    },
+    websocket: {
+      message(socket, raw) {
+        if (JSON.parse(String(raw)).type !== "hello") return;
+        const version = SIGNAL_PROTOCOL_VERSION;
+        socket.send(
+          JSON.stringify({ type: "ready", version, connectionId: null, resumeToken: "test", iceServers: [] }),
+        );
+        socket.send(
+          JSON.stringify({ type: "discord-session", version, token: "test", guilds: [GUILD_ONE, GUILD_TWO] }),
+        );
+      },
+    },
+  });
+  const relay = new SignalIngress({
+    signedIn: () => true,
+    hostId: () => "test",
+    issueTicket: () => Effect.succeed({ ticket: "test", signalUrl: `ws://127.0.0.1:${server.port}/v1/signal` }),
+    issueDiscordRoute: () => Effect.succeed("route"),
+    issueSlackRoute: unused,
+    issueWebhookRoute: unused,
+    issueGitHubRoute: unused,
+    resolveProxy: () => Effect.succeed("DIRECT"),
+  });
+  try {
+    await boot(
+      async ({ messaging, threads }) => {
+        const first = threads.store.connectionForWorkspace("discord", GUILD_ONE);
+        const second = threads.store.connectionForWorkspace("discord", GUILD_TWO);
+        assert.ok(first && second);
+        const waitForState = async (state: string) => {
+          const deadline = Date.now() + 5_000;
+          while (threads.connectionState(first.connectionId) !== state) {
+            if (Date.now() > deadline)
+              assert.fail(`Expected ${state}, got ${threads.connectionState(first.connectionId)}`);
+            await Bun.sleep(10);
+          }
+        };
+        const call = (tool: string, args: { connection?: string; place?: string; text?: string }) =>
+          runCauseEffect(
+            threads.outboundTool("test", { threadId: "test", turnId: "test" }, tool, args, () => Effect.succeed([])),
+          );
+        await waitForState("connected");
+        const places = (connection: string) => call("messaging_list_places", { connection });
+        const refused = await places(first.connectionId);
+        assert.equal(refused.success, false);
+        assert.match(refused.contentItems[0]?.text ?? "", /not linked/u);
+        await waitForState("not_linked");
+        assert.deepEqual(threads.store.connection(first.connectionId), first);
+        const list = await call("messaging_list_places", {});
+        const rows = JSON.parse(list.contentItems[0]?.text ?? "{}").connections;
+        assert.match(rows.find((row: { name: string }) => row.name === first.workspaceName).stopped, /Reconnect/u);
+        assert.equal(rows.find((row: { name: string }) => row.name === second.workspaceName).stopped, undefined);
+        const before = requests;
+        const blocked = await call("messaging_post", {
+          connection: first.connectionId,
+          place: CHANNEL_ONE,
+          text: "test",
+        });
+        assert.equal(blocked.success, false);
+        assert.match(blocked.contentItems[0]?.text ?? "", /Reconnect/u);
+        assert.equal(requests, before);
+        assert.equal((await places(second.connectionId)).success, true);
+        const target = { workspaceId: GUILD_ONE };
+        await teamDiscord(messaging, CONNECTORS_ROUTES.messagingEnabled, { ...target, enabled: false });
+        await waitForState("paused");
+        await teamDiscord(messaging, CONNECTORS_ROUTES.messagingEnabled, { ...target, enabled: true });
+        await waitForState("not_linked");
+        const overview = decodeHostMessagingOverview(await teamDiscord(messaging, CONNECTORS_ROUTES.messagingOverview));
+        assert.equal(overview.connections.find((row) => row.workspaceId === GUILD_ONE)?.state, "not_linked");
+        assert.equal(overview.connections.find((row) => row.workspaceId === GUILD_TWO)?.state, "connected");
+        const page = await teamDiscord(messaging, CONNECTORS_ROUTES.messagingReconnect, target);
+        assert.ok(page && typeof page === "object" && "nonce" in page && typeof page.nonce === "string");
+        const grant = await sealDiscordGuildGrant(publicKey, page.nonce, {
+          guildId: GUILD_ONE,
+          guildName: first.workspaceName,
+          appId: APP,
+        });
+        linked = true;
+        assert.deepEqual(
+          await teamDiscord(messaging, CONNECTORS_ROUTES.messagingComplete, { nonce: page.nonce, grant }),
+          { accepted: true },
+        );
+        await waitForState("connected");
+        assert.equal((await places(first.connectionId)).success, true);
+        assert.deepEqual(threads.store.connection(first.connectionId), first);
+      },
+      relay,
+      {
+        authorize: ({ hostPublicKey }) => {
+          publicKey = hostPublicKey;
+          return Effect.succeed("https://discord.com/oauth2/authorize");
+        },
+        unlink: unused,
+        openExternal: async () => assert.fail("A joined server must return the page to the client."),
+      },
+    );
+    return { requests, linked };
+  } finally {
+    await Effect.runPromise(relay.dispose());
+    server.stop(true);
   }
 }
 
@@ -1170,6 +1369,7 @@ try {
     });
   });
 
+  await step("a Discord link fails, stays unlinked on resume and recovers through the Team API", checkDiscordLinks);
   report.passed = true;
 } finally {
   mkdirSync(OUT, { recursive: true });
