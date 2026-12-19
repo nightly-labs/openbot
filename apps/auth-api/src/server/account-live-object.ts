@@ -199,8 +199,8 @@ function closeSocket(socket: WebSocket, code: number, reason: string): void {
 }
 
 export class AccountLive extends DurableObject<WorkerBindings> {
-  #version: number;
-  #schema: boolean;
+  #version: number | undefined;
+  #schema = false;
   #ticketsInFlight = 0;
   #hostsInFlight = 0;
   #bookmark: string | null = null;
@@ -234,36 +234,39 @@ export class AccountLive extends DurableObject<WorkerBindings> {
 
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, env);
-    this.#schema = ctx.storage.sql.exec(SCHEMA_EXISTS).toArray().length > 0;
-    const [row] = this.#schema ? ctx.storage.sql.exec<{ version: number }>(VERSION).toArray() : [];
-    this.#version = row?.version ?? 0;
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(ACCOUNT_LIVE_PING, ACCOUNT_LIVE_PONG));
+  }
+
+  #currentVersion(): number {
+    if (this.#version !== undefined) return this.#version;
+    const sql = this.ctx.storage.sql;
+    this.#schema = sql.exec(SCHEMA_EXISTS).toArray().length > 0;
+    const [row] = this.#schema ? sql.exec<{ version: number }>(VERSION).toArray() : [];
+    this.#version = row?.version ?? 0;
+    return this.#version;
   }
 
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response(null, { status: 426 });
+    const version = this.#currentVersion();
+    const features = accountLiveFeatures(this.env);
+    const waiting = features.includes("sign-in-requests") && this.#signInWaiting(Date.now());
+    const state = encodeAccountLiveMessage(
+      features.length > 0 ? { type: "state", version, features } : { type: "state", version },
+    );
+    const account = requestAccount(request);
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
-    const account = requestAccount(request);
     server.serializeAttachment({
       connectedAt: Date.now(),
       ...(account ? { account } : {}),
       ...(wantsPresence(request) ? { presence: true } : {}),
     } satisfies AccountLiveSocket);
     this.#closeOldest();
-    const features = accountLiveFeatures(this.env);
-    server.send(
-      encodeAccountLiveMessage(
-        features.length > 0
-          ? { type: "state", version: this.#version, features }
-          : { type: "state", version: this.#version },
-      ),
-    );
-    if (features.includes("sign-in-requests") && this.#signInWaiting(Date.now())) {
-      server.send(ACCOUNT_LIVE_SIGN_IN_REQUESTS);
-    }
+    server.send(state);
+    if (waiting) server.send(ACCOUNT_LIVE_SIGN_IN_REQUESTS);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -403,6 +406,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   changed(topics: readonly AccountLiveTopic[], bookmark: string | null): number {
+    const previous = this.#currentVersion();
     this.#bookmark = newerAccountBookmark(this.#bookmark, bookmark);
     if (topics.includes("servers") || topics.includes("profile")) this.#hostListCopy.clear();
     if (!this.#schema) {
@@ -410,7 +414,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
       this.#schema = true;
     }
     const [row] = this.ctx.storage.sql.exec<{ version: number }>(NEXT_VERSION).toArray();
-    this.#version = row?.version ?? this.#version + 1;
+    this.#version = row?.version ?? previous + 1;
     const message = encodeAccountLiveMessage({ type: "changed", version: this.#version, topics, bookmark });
     const expiredBefore = Date.now() - ACCOUNT_LIVE_SOCKET_MAX_AGE_MS;
     for (const socket of this.ctx.getWebSockets()) {

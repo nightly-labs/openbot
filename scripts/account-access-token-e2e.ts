@@ -40,7 +40,7 @@ interface ServiceLog {
 }
 
 interface ServiceControl {
-  mode?: "present" | "missing" | "failing";
+  mode?: "present" | "missing" | "failing" | "busy";
   expireNextAccess?: boolean;
   refuseNextAccess?: boolean;
   clock?: number | null;
@@ -560,6 +560,68 @@ try {
       retried.startsWith("oba1.") &&
       sameShape(missingSent, ["POST /v1/auth/access-token session 404", "POST /v1/auth/access-token session 200"]),
     shapeOf(missingSent),
+  );
+
+  const secondSession = sessionToken("second");
+  await timedService.control({ lifetimeMs: 20_000, addSessions: [secondSession] });
+  const retryTokens = new AccountAccessTokens({ now: () => clock });
+  const issue = (session = timedToken) =>
+    Effect.runPromise(retryTokens.bearer({ ...request(timedService), sessionToken: session }));
+  const original = await issue();
+  await advance(16_000);
+  from = await sentCount(timedService);
+  await timedService.control({ mode: "busy" });
+  const waiting = await Promise.all([issue(), issue()]);
+  await timedService.control({ mode: "present" });
+  const kept = await issue();
+  const independent = await issue(secondSession);
+  await advance(4_000);
+  const expired = await issue();
+  await advance(1_000);
+  const resumed = await issue();
+  const retrySent = await sentSince(timedService, from);
+  check(
+    "Retry-After applies to one session and cannot extend a token past expiry",
+    original.startsWith("oba1.") &&
+      waiting.every((value) => value === original) &&
+      kept === original &&
+      independent.startsWith("oba1.") &&
+      expired === timedToken &&
+      resumed.startsWith("oba1.") &&
+      resumed !== original &&
+      sameShape(retrySent, [
+        "POST /v1/auth/access-token session 503",
+        "POST /v1/auth/access-token session 200",
+        "POST /v1/auth/access-token session 200",
+      ]),
+    shapeOf(retrySent),
+  );
+  const signedOut = await fetch(`${timedService.url}/v1/auth/logout`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${secondSession}` },
+  });
+  await advance(11_000);
+  const refused = await issue(secondSession);
+  check(
+    "a refused refresh cannot reuse the access token of a revoked session",
+    signedOut.ok && refused === secondSession && (await timedService.log()).sent.at(-1)?.status === 401,
+  );
+  retryTokens.forget(timedToken);
+  await timedService.control({ mode: "missing" });
+  const forgotten = await Effect.runPromise(
+    retryTokens.bearer({
+      ...request(timedService),
+      fetch: async (url, init) => {
+        const response = await fetch(url, init);
+        retryTokens.forget(timedToken);
+        return response;
+      },
+    }),
+  );
+  await timedService.control({ mode: "present" });
+  check(
+    "a late 404 after sign-out cannot block a new token request",
+    forgotten === timedToken && (await issue()).startsWith("oba1."),
   );
 
   const sessionOnlyPaths = [

@@ -39,9 +39,11 @@ const READ_CASES = [
   { id: "wrong-credential", kinds: ["host"], expected: 401 },
   { id: "expired-access", kinds: ["account"], expected: 401 },
   { id: "expired-session", kinds: ["account"], expected: 401 },
+  { id: "expired-cache", kinds: ["account"], expected: 401 },
   { id: "idle-session", kinds: ["account"], expected: 503 },
 ] as const;
-const USERS = ["alice", "bob", "dave", "erin", ...READ_CASES.map(({ id }) => id)] as const;
+const OUTAGE_HOST = "outage-rotation";
+const USERS = ["alice", "bob", "dave", "erin", OUTAGE_HOST, ...READ_CASES.map(({ id }) => id)] as const;
 const MEMBERS = [
   ["alice", "owner"],
   ["bob", "member"],
@@ -100,7 +102,11 @@ function seedSql(): string {
       `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at, revoked_at) VALUES (${quote(`auth-${userId}`)}, ${quote(userId)}, ${quote(tokenHash(sessionToken(userId)))}, ${FAR_FUTURE}, 1, ${Date.now()}, NULL);`,
     ]),
     `INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, created_at, updated_at) VALUES (${quote(HOST_ID)}, 'alice', ${quote(HOST_ID)}, ${quote(tokenHash(MACHINE_TOKEN))}, 'host-presence-device-key', 1, 1, 1);`,
-    ...[...PUSH_HOSTS, ...READ_CASES.map(({ id }) => [id, readToken(id)] as const)].map(
+    ...[
+      ...PUSH_HOSTS,
+      [OUTAGE_HOST, readToken(OUTAGE_HOST)] as const,
+      ...READ_CASES.map(({ id }) => [id, readToken(id)] as const),
+    ].map(
       ([hostId, token]) =>
         `INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, created_at, updated_at) VALUES (${quote(hostId)}, 'alice', ${quote(hostId)}, ${quote(tokenHash(token))}, ${quote(`${hostId}-device-key`)}, 1, 1, 1);`,
     ),
@@ -544,6 +550,52 @@ async function livePushChecks() {
   check("credential close writes 0 rows", afterClose.rowsWritten === 0, afterClose);
 }
 
+async function checkCredentialOutage(service: Unstable_DevWorker) {
+  const id = OUTAGE_HOST;
+  const original = readToken(id);
+  const replacement = readToken("replacement");
+  const attempt = async (name: string, hostId: string, token: string, mode: "direct" | "outage", expected: number) => {
+    const rows = async () => (await probe({ op: "host", hostId }, service)).rowsWritten;
+    const before = await rows();
+    const reply = await upgradeReply(`ws://${service.address}:${service.port}/v2/remote/hosts/${hostId}/live`, {
+      Authorization: `Bearer ${token}`,
+      "x-probe-live": mode,
+    });
+    const { calls } = await probe({ op: "live-calls" }, service);
+    const after = await rows();
+    check(
+      name,
+      reply.status === expected &&
+        reply.retryAfter === (expected === 503 ? "5" : undefined) &&
+        calls?.join(",") === (expected === 101 ? "readTruth,fetch" : "readTruth") &&
+        before !== undefined &&
+        before === after,
+      { reply, calls, before, after },
+    );
+  };
+  await probe({ op: "sync", id }, service);
+  const before = await probe({ op: "user", userId: id }, service);
+  const first = await probe({ op: "read-session", id }, service);
+  const second = await probe({ op: "read-session", id }, service);
+  check(
+    "repeated account session reads return the same state and write no rows",
+    before.rowsWritten !== undefined &&
+      [first, second].every((reply) => reply.reads?.[0] === "valid" && reply.rowsWritten === before.rowsWritten),
+    { before, first, second },
+  );
+  await attempt("a fresh answer rejects a wrong host token", id, MACHINE_TOKEN, "direct", 401);
+  await attempt("an outage permits a matching recent host token", id, original, "outage", 101);
+  await probe({ op: "rotate", hostId: id, hash: tokenHash(replacement) }, service);
+  await probe({ op: "sync", id }, service);
+  await attempt("an outage asks a host with a new token to retry", id, replacement, "outage", 503);
+  await attempt("a recalled answer cannot extend the old host token", id, original, "direct", 401);
+  await attempt("a fresh answer accepts the new host token", id, replacement, "direct", 101);
+  await probe({ op: "delete", hostId: id }, service);
+  await probe({ op: "sync", id }, service);
+  await attempt("a fresh deletion rejects the host", id, original, "direct", 401);
+  await attempt("an outage cannot confirm an old deletion", id, original, "outage", 503);
+}
+
 async function checkCredentialWait(service: Unstable_DevWorker) {
   const base = `ws://${service.address}:${service.port}`;
   for (const { id, kinds, expected } of READ_CASES) {
@@ -561,12 +613,12 @@ async function checkCredentialWait(service: Unstable_DevWorker) {
       const start = Date.now();
       const reply = await upgradeReply(host ? `${base}/v2/remote/hosts/${id}/live` : `${base}/v1/live`, {
         Authorization: `Bearer ${token}`,
-        "x-probe-live": "measure",
+        "x-probe-live": id === "expired-cache" ? "slow-cache" : "measure",
       });
       const elapsedMs = Date.now() - start;
       const { calls } = await probe({ op: "live-calls" }, service);
       const after = await rows();
-      const read = host ? "readTruth" : "sessionTruthRead";
+      const read = host ? "readTruth" : id === "expired-cache" ? "sessionTruthRead,store" : "sessionTruthRead";
       const dispatched = expected === 101 || id === "after-accept";
       check(
         `${kind} ${id} returns ${expected} without a second read or upgrade`,
@@ -676,6 +728,17 @@ try {
     { afterReconnect, afterOffline },
   );
 
+  const cold = await probe({ op: "restart-host", hostId: HOST_ID });
+  check(
+    "a socket close after restart uses no SQL and a truth read skips presence and generation",
+    cold.restarted === true && cold.closed === 0 && cold.closeQueries === 0 && cold.truthQueries === 1,
+    cold,
+  );
+  check(
+    "a restarted host rejects an old generation and writes no rows",
+    cold.generationKept === true && cold.rowsWritten === 0,
+    cold,
+  );
   const back = await open(hostUrl, hostHeaders());
   const online = parsed(await alice.next());
   check(
@@ -691,8 +754,8 @@ try {
   const bobOnline = parsed(await bob.next());
   check("each member gets online", bobOnline.type === "presence" && bobOnline.online === true, bobOnline);
   const afterOnline = await hostState();
-  check("online writes 1 row", afterOnline.rowsWritten - afterOffline.rowsWritten === 1, {
-    afterOffline,
+  check("online after restart writes 1 row", afterOnline.rowsWritten === 1, {
+    cold,
     afterOnline,
   });
 
@@ -744,6 +807,7 @@ try {
 
 const delayed = await startProbe();
 try {
+  await checkCredentialOutage(delayed);
   await checkCredentialWait(delayed);
 } catch (error) {
   check("credential checks completed", false, error instanceof Error ? error.message : String(error));

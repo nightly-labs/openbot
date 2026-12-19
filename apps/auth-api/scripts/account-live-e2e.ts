@@ -491,6 +491,35 @@ try {
   const secondChangeRows = await rowsWritten("dave");
   check("next change writes 1 row", secondChangeRows - firstChangeRows === 1, secondChangeRows);
 
+  const cold = await probe({ op: "cold-presence", userId: "carol" });
+  check(
+    "presence after restart uses no SQL and writes no rows",
+    cold.restarted === true && cold.queries === 0 && cold.rowsWritten === 0,
+    cold,
+  );
+  const coldHeaders = { ...bearer("carol"), "x-probe-live": "sign-in-state" };
+  const failedNotice = await upgradeReply(liveUrl, coldHeaders);
+  const failure = await probe({ op: "notice-failure", userId: "carol" });
+  check(
+    "a notice read failure returns 503 before the object accepts the socket",
+    failedNotice.status === 503 && failedNotice.retryAfter === "5" && failure.socketsAtFailure === 0,
+    { failedNotice, failure },
+  );
+  const recovered = await open(liveUrl, coldHeaders);
+  const recoveredState = await recovered.next();
+  const recoveredNotice = await recovered.next();
+  const recoveredRows = await probe({ op: "writes", userId: "carol", objects: "sign-in-state" });
+  check(
+    "recovery sends the stored version before the notice and writes no rows",
+    typeof recoveredState === "object" &&
+      recoveredState.type === "state" &&
+      recoveredState.version === 1 &&
+      typeof recoveredNotice === "object" &&
+      recoveredNotice.type === "sign-in-requests" &&
+      recoveredRows.rowsWritten === 0,
+    { recoveredState, recoveredNotice, recoveredRows },
+  );
+
   const signInHeaders = { ...bearer("dave"), "x-probe-live": "sign-in-state" };
   const noticeRows = async () =>
     (await probe({ op: "writes", userId: "dave", objects: "sign-in-state" })).rowsWritten ?? -1;

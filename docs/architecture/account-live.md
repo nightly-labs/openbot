@@ -41,7 +41,10 @@ socket, a change shows in about 1 s, and the timers run once an hour as a fallba
    with another `Origin` or with `Sec-Fetch-Site: cross-site`.
 2. The route reads the session from the D1 replica. The session read goes to the primary when the
    replica does not have the session. Then it sends the upgrade to the object of that user.
-3. The object accepts the socket with hibernation and sends `{type: "state", version}`.
+3. The object reads the version and checks for a sign-in notice before it accepts the socket.
+   If a read fails, the new socket does not replace an existing socket. On success, the object
+   accepts the socket with hibernation and sends the state before any pending notice.
+   A presence update or socket close does not need the stored version.
 4. A Worker write that changes account data adds `account-servers-changed` or
    `account-profile-changed` to the `remote_auth_events` outbox. The outbox dispatch calls
    `changed(topics, bookmark)` on the object of each target user, at the same time as the Signal
@@ -78,6 +81,9 @@ reconnect is different, the client reloads all topics.
   the client closes that socket and tries again. A `pong` alone does not start a live session.
 - A live upgrade allows 5 s for the first object read of the host or account credential.
   Other reads keep the 2 s limit. After the check the Worker sends the upgrade only once.
+  The Worker allows [automatic retries](https://developers.cloudflare.com/durable-objects/best-practices/automatic-retries/)
+  for `sessionTruthRead` if the connection drops. That call reads the session without a write.
+  The retry does not include a session touch or a socket upgrade.
   It does not repeat an upgrade if an object reply is lost or the host database moves.
   If the object cannot accept the upgrade, the route returns 503 with `Retry-After: 5`.
   For 429, 500 and 503, the desktop adds the delay in `Retry-After` to its usual retry delay.

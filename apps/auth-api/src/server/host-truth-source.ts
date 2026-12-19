@@ -204,11 +204,11 @@ export function hostTruthSourceStore(
       yield* keep(key, { state }, now);
       return { state };
     }
-    const at = (yield* CheckingLiveCredential) ? Date.now() : now;
-    const cached = yield* cache.get(key, at, HOST_TRUTH_ANSWER_MAX_AGE_MS);
+    const live = yield* CheckingLiveCredential;
+    const cached = yield* cache.get(key, live ? Date.now() : now, HOST_TRUTH_ANSWER_MAX_AGE_MS);
     const found = cached === null ? null : Option.getOrNull(decodeHost(cached));
     if (found?.state === "valid") return { ...found, recalled: true };
-    return found ?? UNAVAILABLE;
+    return live ? UNAVAILABLE : (found ?? UNAVAILABLE);
   });
 
   const host = Effect.fn("HostTruthSource.host")(function* (hostId: string, now: number): Effect.fn.Return<SourceHost> {

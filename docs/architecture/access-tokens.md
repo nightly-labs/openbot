@@ -31,6 +31,12 @@ client change:
 
 `bun run test:account-access-token` checks both rows with the real client.
 
+If a token request returns 429, 500 or 503 with a delay in `Retry-After`, the client waits
+before it requests a token for that session again. It accepts whole seconds up to 5 minutes.
+Other sessions can still get tokens. The client can use the current access token until it
+expires. Then it uses the session token. A 401 on refresh clears the old access token.
+The client ignores a late token reply after sign-out.
+
 Clients that use the shared client: desktop (`src/main/central-auth-manager.ts`), mobile
 (`apps/mobile/src/features/auth/api/account-fetch.ts`) and the Chrome extension (through
 `RemoteTeamDirectoryClient` in `packages/team-client/src/remote-directory.ts`). The web client uses
