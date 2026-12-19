@@ -44,6 +44,7 @@
     "./browser-view": "./src/browser-view.ts",
     "./team-api-requests": "./src/team-api-requests.ts",
     "./team-admin-requests": "./src/team-admin-requests.ts",
+    "./vault-csv-parts": "./src/vault-csv-parts.ts",
     "./marketplace-catalog": "./src/marketplace-catalog.ts",
     "./hosted-server-wake": "./src/hosted-server-wake.ts",
     "./focus-use": "./src/focus-use.ts",

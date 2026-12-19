@@ -15,7 +15,8 @@ import {
 } from "@openbot/contracts/ipc";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { normalizeTwoStepKey, TWO_STEP_KEY_LIMIT } from "@openbot/contracts/two-step-code";
-import { type SourceMessages, sourceText } from "@openbot/i18n/source";
+import type { AppTextKey } from "@openbot/i18n";
+import { sourceText } from "@openbot/i18n/source";
 import { isWebProtocol, websiteUrl } from "../backend/password-vault";
 import { isObject } from "./ipc/validation";
 
@@ -29,7 +30,7 @@ function isInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value);
 }
 
-function userError(key: Extract<keyof SourceMessages, `error.vault.${string}`>): Error {
+function userError(key: Extract<AppTextKey, `error.vault.${string}`>): Error {
   return new Error(sourceText(key));
 }
 

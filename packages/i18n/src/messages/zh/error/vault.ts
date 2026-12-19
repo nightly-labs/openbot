@@ -17,4 +17,11 @@ export const messages = {
   "error.vault.contactMissing": "账单联系人已不在保险库中。",
   "error.vault.csvInvalid": "此文件不是 CSV 格式的密码导出文件。",
   "error.vault.csvTooLarge": "该 CSV 文件太大。",
+  "error.vault.csvRowTooLarge":
+    "CSV 文件中有一个条目大于 {size} KB。请删除其备注，或从文件中删除该条目，然后重新导入该文件。",
+  "error.vault.csvPartlyImported": {
+    one: "{reason} 出现此错误前，保险库已导入 {count} 项登录凭据。请重新导入该文件以添加其余登录凭据。保险库会跳过已有的登录凭据。",
+    other:
+      "{reason} 出现此错误前，保险库已导入 {count} 项登录凭据。请重新导入该文件以添加其余登录凭据。保险库会跳过已有的登录凭据。",
+  },
 } as const satisfies PartialTranslation<typeof source>;

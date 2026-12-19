@@ -22,4 +22,10 @@ export const messages = {
   "error.vault.agentsRequired": "เลือกเอเจนต์อย่างน้อยหนึ่งตัว",
   "error.vault.csvInvalid": "ไฟล์นี้ไม่ใช่ไฟล์ส่งออกรหัสผ่านในรูปแบบ CSV",
   "error.vault.csvTooLarge": "ไฟล์ CSV ใหญ่เกินไป",
+  "error.vault.csvRowTooLarge":
+    "มีรายการหนึ่งในไฟล์ CSV ที่ใหญ่กว่า {size} KB ลบบันทึกของรายการนั้น หรือลบรายการนั้นออกจากไฟล์ แล้วนำเข้าไฟล์อีกครั้ง",
+  "error.vault.csvPartlyImported": {
+    other:
+      "{reason} ห้องนิรภัยนำเข้าข้อมูลเข้าสู่ระบบ {count} รายการก่อนเกิดข้อผิดพลาดนี้ นำเข้าไฟล์อีกครั้งเพื่อเพิ่มข้อมูลเข้าสู่ระบบที่เหลือ ห้องนิรภัยจะข้ามข้อมูลเข้าสู่ระบบที่มีอยู่แล้ว",
+  },
 } as const satisfies PartialTranslation<typeof source>;
