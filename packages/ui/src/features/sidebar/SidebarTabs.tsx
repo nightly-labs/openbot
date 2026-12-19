@@ -1,4 +1,4 @@
-import { Badge, DropdownMenu, Folder, Inbox, SlidersHorizontal, SlidingTabs } from "@openbot/ui";
+import { Badge, Button, CheckCheck, DropdownMenu, Folder, Inbox, SlidersHorizontal, SlidingTabs } from "@openbot/ui";
 import { createEffect, createSignal, For, type ParentProps, Show } from "solid-js";
 import { useText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
@@ -158,13 +158,34 @@ function SidebarTabStrip() {
 }
 
 export function SidebarTabs(props: ParentProps) {
-  const { sidebarTabs } = useSidebarScope();
+  const { props: sidebar, sidebarTabs } = useSidebarScope();
+  const { t } = useText();
   return (
     <Show when={sidebarTabs.activeTab()} fallback={props.children}>
       {(active) => (
         <SlidingTabs.Root class="sidebar-tabs-root" value={active().id} onChange={sidebarTabs.selectTab}>
           <SidebarTabStrip />
           <SlidingTabs.Panel value={active().id} class="sidebar-tab-panel">
+            <Show
+              when={
+                active().id === SIDEBAR_UNREAD_TAB_ID &&
+                !sidebar.compact &&
+                sidebar.onMarkAllRead &&
+                sidebar.hasUnread
+              }
+            >
+              <div class="sidebar-unread-tab-actions">
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  class="sidebar-mark-all-read-button"
+                  onClick={() => sidebar.onMarkAllRead?.()}
+                >
+                  <CheckCheck class="size-3.5" aria-hidden="true" />
+                  <span>{t("sidebar.markAllRead")}</span>
+                </Button>
+              </div>
+            </Show>
             {props.children}
           </SlidingTabs.Panel>
         </SlidingTabs.Root>

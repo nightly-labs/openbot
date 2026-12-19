@@ -101,6 +101,23 @@
   font-variant-numeric: tabular-nums;
 }
 
+.sidebar-unread-tab-actions {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  padding: 2px 8px 4px;
+}
+
+.sidebar-mark-all-read-button.ui-button {
+  gap: var(--openbot-space-1);
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-xs);
+}
+
+.sidebar-mark-all-read-button.ui-button:hover {
+  color: var(--openbot-text-primary);
+}
+
 .sidebar-tab[aria-selected="true"] .sidebar-tab-count.z-badge {
   background: var(--openbot-accent);
   color: var(--openbot-text-on-accent);
