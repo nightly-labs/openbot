@@ -1116,10 +1116,7 @@ class Pool {
     for (const row of work.stop) await each(row, (item) => this.#runService(item, "stopped"));
     for (const row of work.start) await each(row, (item) => this.#runService(item, "running"));
     for (const row of work.reinstall) await each(row, (item) => this.#reinstall(item));
-    for (const row of work.archive)
-      await each(row, (item) =>
-        this.#archive(item, compressArchives).catch((error: unknown) => this.#archiveFailed(item, error)),
-      );
+    for (const row of work.archive) await each(row, (item) => this.#archive(item, compressArchives));
     for (const row of work.move) await each(row, (item) => this.#moveToPlan(item));
     failed += await this.#checkMoves();
     for (const row of this.#dueArchives()) {
@@ -1277,7 +1274,7 @@ exit "$started"`,
     return body.cancellation_details?.reason === "payment_failed" ? "payment_failed" : "cancelled";
   }
 
-  async #archive(row: ArchiveRow, compress: boolean) {
+  async #storeArchive(row: ArchiveRow, compress: boolean) {
     if (!row.subscription) {
       logger.warn(`Server ${row.server_id} has no Stripe subscription. It is not archived. Examine it by hand.`);
       return;
@@ -1298,19 +1295,25 @@ exit "$started"`,
     logger.info(`Archive server ${row.server_id} from ${machine.host} in B2, then reinstall the VPS.`);
     if (!this.#apply) return;
     const eraseKeys = await this.#eraseKeys(machine);
-    const host = literal(row.operator_host, HOST_ID_PATTERN);
-    const server = literal(row.server_id, SERVER_ID_PATTERN);
     const started = Date.now();
     const archive = await this.#uploadArchive(
       machine,
       row.server_id,
-      host,
+      literal(row.operator_host, HOST_ID_PATTERN),
       `desired_state = 'stopped' AND plan_ended_at = ${literal(row.plan_ended_at)}`,
       "plan_ended_at",
       compress,
     );
-    if (!archive) return;
+    return archive ? { machine, eraseKeys, end, archive, started } : undefined;
+  }
+
+  async #archive(row: ArchiveRow, compress: boolean) {
+    const stored = await this.#storeArchive(row, compress).catch((error: unknown) => this.#archiveFailed(row, error));
+    if (!stored) return;
+    const { machine, eraseKeys, end, archive, started } = stored;
     const { objectKey, versionId, bytes: archivedBytes } = archive;
+    const host = literal(row.operator_host, HOST_ID_PATTERN);
+    const server = literal(row.server_id, SERVER_ID_PATTERN);
     this.#write(`UPDATE operator_hosts SET prepare_requested_at = NULL WHERE host_id = ${host}`);
     const released = this.#write(
       `UPDATE hosted_servers SET operator_host = NULL, updated_at = ${literal(Date.now())}
