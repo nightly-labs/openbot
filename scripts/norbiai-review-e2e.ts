@@ -135,8 +135,6 @@ for (let i = 0; i < args.length; i += 1) {
   const arg = args[i];
   if (arg === "--method") {
     method = args[++i];
-  } else if (arg === "--jq") {
-    i += 1;
   } else if (arg === "--input") {
     useStdin = args[++i] === "-";
   } else if (arg === "-f") {
@@ -152,10 +150,6 @@ for (let i = 0; i < args.length; i += 1) {
 
 const stdinText = useStdin ? readFileSync(0, "utf8") : "";
 if (endpoint.endsWith("/pulls/42") && method === "GET") {
-  if (args.includes("--jq")) {
-    process.stdout.write(state.pr.baseSha);
-    process.exit(0);
-  }
   if (state.agyCalls.length && state.agyResponses[0].cancel === "head-read") {
     process.kill(process.ppid, "SIGTERM");
     process.exit(1);
@@ -413,6 +407,12 @@ function main(): void {
     writeStubBinaries(binDir, stateFile);
 
     const { repoDir, baseSha, advancedBaseSha, commit1Sha, commit2Sha } = setupRepo(sandbox);
+    const commentEvent = {
+      GITHUB_EVENT_NAME: "issue_comment",
+      GITHUB_SHA: advancedBaseSha,
+      EVENT_BASE_SHA: "",
+      EVENT_HEAD_SHA: "",
+    };
     const pass = { findings: [], withdrawn: [] };
     const accepted = { stdout: makeAgyStream(pass, 0) };
     const check = (name: string, details: string) => results.push({ name, passed: true, details });
@@ -448,6 +448,8 @@ function main(): void {
       };
       writeFileSync(stateFile, JSON.stringify(state));
       const result = runRunner(repoDir, binDir, stepPath, {
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_SHA: headSha,
         EVENT_BASE_SHA: state.pr.baseSha,
         EVENT_HEAD_SHA: headSha,
         ...options.env,
@@ -480,6 +482,7 @@ function main(): void {
     assert(!trusted.includes("PR_TAMPERED_RULE"));
     assert.equal(full.posted().data.scope, "full");
     assert.equal(full.posted().meta.effort, "medium");
+    assert.equal(full.posted().meta.reviewerSha, baseSha);
     assert.equal(full.posted().meta.toolCalls, 0);
     check("full-pass-and-base-isolation", "Used base rules and a separate workspace with restricted tools.");
 
@@ -538,7 +541,7 @@ function main(): void {
           body: "The value cannot be null at src/feature/app.ts:1. /norbiai review",
         },
       ],
-      env: { TRIGGER_COMMENT_ID: "203", EVENT_BASE_SHA: "", EVENT_HEAD_SHA: "" },
+      env: { ...commentEvent, TRIGGER_COMMENT_ID: "203" },
       responses: [
         {
           stdout: makeAgyStream(
@@ -558,6 +561,7 @@ function main(): void {
     const rechecked = rebuttal.posted();
     assert.equal(rechecked.data.scope, "since");
     assert.equal(rechecked.data.reviewedSince, commit1Sha);
+    assert.equal(rechecked.meta.reviewerSha, advancedBaseSha);
     assert.equal(rechecked.meta.effort, "high");
     assert.deepEqual(
       readObjectArray(rechecked.data.withdrawn)
@@ -695,6 +699,36 @@ function main(): void {
       assert.deepEqual(stopped.statuses, []);
     }
     check("cancel-and-supersede", "Sent SIGTERM and SIGINT and changed the PR head. No run changed GitHub.");
+
+    const staleBase = commit({
+      "scripts/norbiai-review.ts": 'throw new Error("STALE_RUNNER");\n',
+      ".github/norbiai-review-prompt.md": "STALE_PROMPT\n",
+      "src/feature/AGENTS.md": "STALE_RULE\n",
+    });
+    const newHead = commit({ "src/feature/app.ts": "export const value = 4;\n" });
+    const repeat = run(newHead, {
+      base: staleBase,
+      comments: [previous(newHead, [])],
+      env: { ...commentEvent, TRIGGER_COMMENT_ID: "204", FULL_REVIEW: "true" },
+    });
+    const repeatPrompt = repeat.agyCalls[0]?.prompt ?? "";
+    assert(repeatPrompt.startsWith(git(repoDir, ["show", `${advancedBaseSha}:.github/norbiai-review-prompt.md`])));
+    assert(repeatPrompt.includes("BASE_NESTED_RULE"));
+    assert(repeatPrompt.includes(`Base SHA: ${staleBase}`));
+    assert(repeatPrompt.includes("Changed files (1):\n- src/feature/app.ts"));
+    assert(!repeatPrompt.includes("STALE_"));
+    const repeated = repeat.posted();
+    assert.equal(repeated.data.scope, "full");
+    assert.equal(repeated.meta.reviewerSha, advancedBaseSha);
+    check("comment-source", "Used the workflow commit for the reviewer and the PR base for the diff.");
+
+    for (const env of [{ EVENT_BASE_SHA: "" }, { ...commentEvent, GITHUB_SHA: "HEAD" }]) {
+      const rejected = run(newHead, { env, exitCode: 1 });
+      assert.equal(rejected.agyCalls.length, 0);
+      assert.deepEqual(rejected.postedComments, []);
+      assert.deepEqual(rejected.statuses, []);
+    }
+    check("invalid-source", "Stopped before loading a reviewer from an empty or symbolic revision.");
 
     const reportDir = join(REPO_ROOT, ".openbot-build");
     mkdirSync(reportDir, { recursive: true });
