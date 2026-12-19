@@ -341,6 +341,8 @@ export const messages = {
   "error.backend.mcpServerExitedWithOutput": "توقف الخادم قبل أن يُجيب. كتب: {detail}",
   "error.backend.mcpServerDownloadFailed":
     "لم يبدأ الخادم، لأن تنزيله فشل. تحقّق من الاتصال بالإنترنت، ثم حاول مرة أخرى.",
+  "error.backend.mcpServerCaFileUnusable":
+    "لم يبدأ الخادم، لأن ملف الشهادة {path} غير موجود أو غير صالح. صحّح سطر cafile في ملف .npmrc أو .bunfig.toml في المجلد الرئيسي على الكمبيوتر الذي يشغّل OpenBot أو احذفه، ثم حاول مرة أخرى.",
   "error.backend.mcpServerFailedToStart": "لم يبدأ الخادم: {reason}",
   "error.backend.mcpServerProgramMissing":
     "تعذّر على OpenBot تشغيل خادم MCP {name}، لأن برنامجه غير مثبّت على الكمبيوتر الذي يشغّل OpenBot. ثبّت التطبيق الذي يوفّر {name} على ذلك الكمبيوتر، أو أوقف {name} في المتجر، التطبيقات.",

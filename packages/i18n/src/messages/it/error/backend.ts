@@ -378,6 +378,8 @@ export const messages = {
   "error.backend.mcpServerExitedWithOutput": "Il server si è fermato prima di rispondere. Ha scritto: {detail}",
   "error.backend.mcpServerDownloadFailed":
     "Il server non si è avviato perché il download non è riuscito. Controlla la connessione a internet, poi riprova.",
+  "error.backend.mcpServerCaFileUnusable":
+    "Il server non si è avviato perché il file del certificato {path} manca o non è valido. Correggi o rimuovi la riga cafile nel file .npmrc o .bunfig.toml della cartella home del computer che esegue OpenBot, poi riprova.",
   "error.backend.mcpServerFailedToStart": "Il server non si è avviato: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot non è riuscito ad avviare il server MCP {name}, perché il suo programma non è installato sul computer che esegue OpenBot. Installa l’app che fornisce {name} su quel computer, oppure disattiva {name} in Marketplace, App.",
