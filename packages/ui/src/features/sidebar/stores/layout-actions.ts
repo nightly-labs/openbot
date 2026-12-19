@@ -111,10 +111,6 @@ export function createSidebarLayoutActions(deps: {
     void props.onDuplicateSection?.(sectionId).catch(announceError);
   }
 
-  function assignChatSection(chatId: string, sectionId: string | null): void {
-    void props.onMutateLayout({ type: "assign", agentId: chatId, sectionId }).catch(announceError);
-  }
-
   function sectionChatIdsWithout(sectionId: string, chatId: string): string[] {
     return (filteredChatsBySection().get(sectionId) ?? [])
       .map((item) => item.id)
@@ -324,7 +320,6 @@ export function createSidebarLayoutActions(deps: {
   }
 
   return {
-    assignChatSection,
     commitSidebarDrop,
     duplicateSection,
     moveDraggedChat,

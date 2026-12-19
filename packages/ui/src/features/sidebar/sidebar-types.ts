@@ -82,6 +82,7 @@ export interface SidebarProps {
   duplicatingSectionIds?: ReadonlySet<string> | undefined;
   onDuplicateSection?: ((sectionId: string) => Promise<void>) | undefined;
   onToggleSection: (sectionId: string) => void;
+  pinScope?: string | undefined;
   pinnedItems: SidebarPinnedItem[];
   peopleOrder: string[];
   onPin: (item: SidebarPinnedItem) => void;

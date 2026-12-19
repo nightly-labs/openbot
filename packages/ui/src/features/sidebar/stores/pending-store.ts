@@ -28,6 +28,7 @@ interface SidebarPending {
 
 export function createSidebarPendingStore(deps: {
   customSectionById: () => Map<string, SidebarSection>;
+  saveSection: SidebarProps["onMutateLayout"];
   props: SidebarProps;
 }) {
   const { customSectionById, props } = deps;
@@ -180,7 +181,7 @@ export function createSidebarPendingStore(deps: {
       state.sectionEditor.saving = true;
     });
     try {
-      await props.onMutateLayout(
+      await deps.saveSection(
         target.kind === "create"
           ? {
               type: "create",
