@@ -82,7 +82,7 @@ import { sendToRenderer } from "./renderer-ipc";
 import { isTrustedRendererUrl } from "./trusted-renderer";
 import type { UpdateService } from "./update-service";
 import { followWindowGlass, glassWindowOptions } from "./window-appearance";
-import { followWindowButtonSide, WINDOW_BUTTON_INSET } from "./window-buttons";
+import { followWindowButtonSide, followWindowFrameState, windowButtonOptions } from "./window-buttons";
 
 const MAIN_WINDOW_DARK_BACKGROUND = "#0b0d0e";
 const logger = createOpenBotLogger("main-window");
@@ -357,9 +357,7 @@ export function createMainWindowController({
           ? getTranslate()("window.localClientTitle")
           : getTranslate()("window.localHostTitle"),
       icon: appIconPath,
-      ...(process.platform === "darwin"
-        ? { titleBarStyle: "hidden" as const, trafficLightPosition: WINDOW_BUTTON_INSET }
-        : {}),
+      ...windowButtonOptions(true),
       webPreferences: {
         preload: join(__dirname, "../preload/index.cjs"),
         contextIsolation: true,
@@ -372,6 +370,7 @@ export function createMainWindowController({
     });
     hideMenuBar(window);
     followWindowGlass(window, MAIN_WINDOW_DARK_BACKGROUND);
+    followWindowFrameState(window);
 
     window.once("ready-to-show", () => {
       performance.mark("openbot:window-ready");
@@ -509,6 +508,8 @@ export function createMainWindowController({
     minWidth: number;
     minHeight: number;
     onClosed: () => void;
+    /** The chat window draws its own window buttons on Windows; email and dashboard keep the native frame. */
+    ownWindowButtons?: boolean;
   }): BrowserWindow {
     const window = new BrowserWindow({
       width: options.width,
@@ -518,9 +519,7 @@ export function createMainWindowController({
       ...glassWindowOptions(MAIN_WINDOW_DARK_BACKGROUND),
       title: getTranslate()("window.localHostTitle"),
       icon: appIconPath,
-      ...(process.platform === "darwin"
-        ? { titleBarStyle: "hidden" as const, trafficLightPosition: WINDOW_BUTTON_INSET }
-        : {}),
+      ...windowButtonOptions(options.ownWindowButtons === true),
       webPreferences: {
         preload: join(__dirname, "../preload/index.cjs"),
         contextIsolation: true,
@@ -532,6 +531,7 @@ export function createMainWindowController({
     });
     hideMenuBar(window);
     followWindowGlass(window, MAIN_WINDOW_DARK_BACKGROUND);
+    if (options.ownWindowButtons) followWindowFrameState(window);
     window.once("ready-to-show", () => window.show());
     window.on("closed", options.onClosed);
     keepDockWhileWindowShows(window);
@@ -570,6 +570,7 @@ export function createMainWindowController({
       height: 760,
       minWidth: 380,
       minHeight: 480,
+      ownWindowButtons: true,
       onClosed: () => {
         if (chatWindows.get(key)?.window === window) chatWindows.delete(key);
         announceChatWindows();
