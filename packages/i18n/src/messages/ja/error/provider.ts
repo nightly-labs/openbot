@@ -212,6 +212,8 @@ export const messages = {
     "{provider} の起動が {seconds} 秒以内に完了しませんでした。コンピューターの負荷が高い可能性があります。",
   "error.provider.acpModelsTimedOut":
     "{provider} が {seconds} 秒以内にモデルを一覧表示しませんでした。コンピューターの負荷が高い可能性があります。",
+  "error.provider.acpChatUnsupported":
+    "{provider} はチャットを開始できません。このバージョンの {provider} は OpenBot でのチャットに対応していません。プロバイダーを開き、{provider} を選択して削除してください。作成者が新しいバージョンを公開したら、もう一度インストールできます。",
   "error.provider.startStopped":
     "{provider} の起動に続けて何度も失敗したため、OpenBot は再試行を停止しました。プロバイダーを更新して再試行してください。",
   "error.provider.startPaused":

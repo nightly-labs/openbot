@@ -186,6 +186,8 @@ export const messages = {
     "لا يستطيع {provider} الاتصال بخدمته. تحقّق من اتصال الإنترنت، ثم حاول مرة أخرى.",
   "error.provider.acpStartTimedOut": "لم يكتمل تشغيل {provider} خلال {seconds} ث. قد يكون الحاسوب مشغولًا.",
   "error.provider.acpModelsTimedOut": "لم يعرض {provider} نماذجه خلال {seconds} ث. قد يكون الحاسوب مشغولًا.",
+  "error.provider.acpChatUnsupported":
+    "لا يمكن لـ {provider} بدء دردشة. هذا الإصدار من {provider} لا يدعم الدردشات في OpenBot. افتح المزوّدون، واختر {provider} وأزِله. يمكنك تثبيته مرة أخرى عندما يصدر صانعه إصدارًا جديدًا.",
   "error.provider.startStopped":
     "فشل تشغيل {provider} عدة مرات متتالية، لذا توقف OpenBot عن المحاولة. حدّث المزوّدين لإعادة المحاولة.",
   "error.provider.startPaused":

@@ -858,7 +858,9 @@ export class CustomAcpAgentsClient extends EventEmitter<ClientEvents> implements
         : cause instanceof Error
           ? cause.message
           : String(cause);
-    if (matchingSourceKeys(reason).includes("error.provider.acpModelsTimedOut")) return reason;
+    const keys = matchingSourceKeys(reason);
+    if (keys.includes("error.provider.acpModelsTimedOut") || keys.includes("error.provider.acpChatUnsupported"))
+      return reason;
     return sourceText("error.provider.customAgentModelsNotListed", { agent: config.name, reason });
   }
 }

@@ -202,6 +202,8 @@ export const messages = {
     "{provider} {seconds} sn içinde başlatmayı tamamlamadı. Bilgisayar meşgul olabilir.",
   "error.provider.acpModelsTimedOut":
     "{provider} {seconds} sn içinde modellerini listelemedi. Bilgisayar meşgul olabilir.",
+  "error.provider.acpChatUnsupported":
+    "{provider} sohbet başlatamıyor. {provider} uygulamasının bu sürümü OpenBot'ta sohbetleri desteklemiyor. Sağlayıcılar'ı açın, {provider} öğesini seçin ve kaldırın. Yapımcısı yeni bir sürüm yayımladığında yeniden yükleyebilirsiniz.",
   "error.provider.startStopped":
     "{provider} art arda birkaç kez başlamadı, bu yüzden OpenBot denemeyi bıraktı. Tekrar denemek için sağlayıcıları yenileyin.",
   "error.provider.startPaused":

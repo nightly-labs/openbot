@@ -203,6 +203,8 @@ export const messages = {
     "{provider}이(가) {seconds}초 안에 시작을 마치지 못했어요. 컴퓨터가 바쁜 것 같아요.",
   "error.provider.acpModelsTimedOut":
     "{provider}이(가) {seconds}초 안에 모델 목록을 가져오지 못했어요. 컴퓨터가 바쁜 것 같아요.",
+  "error.provider.acpChatUnsupported":
+    "{provider}에서 채팅을 시작할 수 없어요. 이 버전의 {provider}은(는) OpenBot에서 채팅을 지원하지 않아요. 제공자를 열고 {provider}을(를) 선택해 제거하세요. 제작자가 새 버전을 출시하면 다시 설치할 수 있어요.",
   "error.provider.startStopped":
     "{provider}이(가) 연속으로 여러 번 시작되지 않아 OpenBot이 시도를 멈췄어요. 제공자를 새로 고쳐 다시 시도해 주세요.",
   "error.provider.startPaused":

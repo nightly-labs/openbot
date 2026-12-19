@@ -179,6 +179,8 @@ export const messages = {
     "{provider} เชื่อมต่อบริการของตัวเองไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต แล้วลองอีกครั้ง",
   "error.provider.acpStartTimedOut": "{provider} เริ่มทำงานไม่เสร็จภายใน {seconds} s คอมพิวเตอร์อาจทำงานหนักอยู่",
   "error.provider.acpModelsTimedOut": "{provider} ไม่ได้แสดงรายการโมเดลภายใน {seconds} s คอมพิวเตอร์อาจทำงานหนักอยู่",
+  "error.provider.acpChatUnsupported":
+    "{provider} เริ่มแชทไม่ได้ {provider} เวอร์ชันนี้ไม่รองรับแชทใน OpenBot เปิด “ผู้ให้บริการ” เลือก {provider} แล้วนำออก คุณติดตั้งอีกครั้งได้เมื่อผู้สร้างออกเวอร์ชันใหม่",
   "error.provider.startStopped": "{provider} เริ่มทำงานไม่สำเร็จหลายครั้งติดต่อกัน OpenBot จึงหยุดลอง รีเฟรชผู้ให้บริการเพื่อลองอีกครั้ง",
   "error.provider.startPaused":
     "{provider} เริ่มทำงานไม่สำเร็จหลายครั้งติดต่อกัน OpenBot จะลองอีกครั้งเมื่อมีข้อความหรืองานประจำถัดไป หากต้องการลองตอนนี้ ให้รีเฟรชผู้ให้บริการ",

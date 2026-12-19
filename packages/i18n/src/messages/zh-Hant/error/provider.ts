@@ -175,6 +175,8 @@ export const messages = {
   "error.provider.serviceUnreachableTryAgain": "{provider} 無法連線到其服務。請檢查網路連線，然後重試。",
   "error.provider.acpStartTimedOut": "{provider} 未能在 {seconds} 秒內完成啟動。電腦可能正忙。",
   "error.provider.acpModelsTimedOut": "{provider} 未能在 {seconds} 秒內列出它的模型。電腦可能正忙。",
+  "error.provider.acpChatUnsupported":
+    "{provider} 無法開始對話。該版本的 {provider} 不支援在 OpenBot 中對話。請開啟供應商，選擇 {provider} 並將其移除。在其開發者發布新版本後，你可以重新安裝。",
   "error.provider.startStopped": "{provider} 連續多次沒有啟動，因此 OpenBot 不再嘗試。請重新整理供應商後重試。",
   "error.provider.startPaused":
     "{provider} 連續多次啟動失敗。OpenBot 會在下一條訊息或自動化任務時再試。要立即重試，請重新整理供應商。",

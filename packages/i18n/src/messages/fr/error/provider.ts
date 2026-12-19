@@ -221,6 +221,8 @@ export const messages = {
     "{provider} n’a pas fini de démarrer en {seconds} s. L’ordinateur est peut-être occupé.",
   "error.provider.acpModelsTimedOut":
     "{provider} n’a pas listé ses modèles en {seconds} s. L’ordinateur est peut-être occupé.",
+  "error.provider.acpChatUnsupported":
+    "{provider} ne peut pas démarrer de discussion. Cette version de {provider} ne prend pas en charge les discussions dans OpenBot. Ouvrez Fournisseurs, sélectionnez {provider} et supprimez-le. Vous pourrez l'installer de nouveau quand son éditeur publiera une nouvelle version.",
   "error.provider.startStopped":
     "{provider} n’a pas démarré plusieurs fois de suite, OpenBot a donc arrêté d’essayer. Actualisez les fournisseurs pour réessayer.",
   "error.provider.startPaused":

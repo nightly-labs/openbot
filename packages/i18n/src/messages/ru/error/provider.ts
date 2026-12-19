@@ -199,6 +199,8 @@ export const messages = {
     "{provider} не может подключиться к своему сервису. Проверьте подключение к интернету, затем повторите попытку.",
   "error.provider.acpStartTimedOut": "{provider} не завершил запуск за {seconds} с. Возможно, компьютер занят.",
   "error.provider.acpModelsTimedOut": "{provider} не вывел список моделей за {seconds} с. Возможно, компьютер занят.",
+  "error.provider.acpChatUnsupported":
+    "{provider} не может начать чат. Эта версия {provider} не поддерживает чаты в OpenBot. Откройте «Провайдеры», выберите {provider} и удалите его. Вы сможете установить его снова, когда разработчик выпустит новую версию.",
   "error.provider.startStopped":
     "{provider} несколько раз подряд не запустился, поэтому OpenBot перестал пытаться. Обновите провайдеров, чтобы повторить попытку.",
   "error.provider.startPaused":

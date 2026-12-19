@@ -45,6 +45,7 @@ import {
   type AcpModel,
   currentModelFromSessionSetup,
   modelsFromSessionSetup,
+  withChatSupport,
 } from "./acp-configuration";
 import { AcpConnection, type AcpConnectionOptions } from "./acp-connection";
 import {
@@ -1359,12 +1360,15 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const connection = yield* providerSync(() => this.#requireConnection());
     if (this.#privateSession?.connection !== connection) {
       if (this.#privateSession) this.#discardedSessions.add(this.#privateSession.sessionId);
-      const { sessionId } = yield* providerCall(() =>
-        connection.newSession({
-          cwd: this.options.discoveryCwd?.() ?? process.cwd(),
-          mcpServers: [],
-          ...(this.#flavor.sessionMeta ? { _meta: this.#flavor.sessionMeta } : {}),
-        }),
+      const { sessionId } = yield* withChatSupport(
+        providerCall(() =>
+          connection.newSession({
+            cwd: this.options.discoveryCwd?.() ?? process.cwd(),
+            mcpServers: [],
+            ...(this.#flavor.sessionMeta ? { _meta: this.#flavor.sessionMeta } : {}),
+          }),
+        ),
+        this.#label,
       );
       this.#privateSession = { connection, sessionId };
     }
@@ -2340,7 +2344,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               currentModelId = currentModelFromSessionSetup(response);
               listsModels = modelsFromSessionSetup(response).length > 0;
             } else {
-              const created = providerCall(() => connection().newSession({ cwd, ...directories, mcpServers, ...meta }));
+              const created = withChatSupport(
+                providerCall(() => connection().newSession({ cwd, ...directories, mcpServers, ...meta })),
+                this.#label,
+              );
               const response = providerResult(
                 yield* Effect.result(afterSignInRead(this.#boundSessionOpen(created, "session/new", sessionTransport))),
               );

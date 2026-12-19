@@ -215,6 +215,8 @@ export const messages = {
     "{provider} non ha finito di avviarsi entro {seconds} s. Il computer potrebbe essere occupato.",
   "error.provider.acpModelsTimedOut":
     "{provider} non ha elencato i suoi modelli entro {seconds} s. Il computer potrebbe essere occupato.",
+  "error.provider.acpChatUnsupported":
+    "{provider} non può avviare una chat. Questa versione di {provider} non supporta le chat in OpenBot. Apri Provider, seleziona {provider} e rimuovilo. Puoi installarlo di nuovo quando il suo autore pubblica una nuova versione.",
   "error.provider.startStopped":
     "{provider} non si è avviato più volte di seguito, quindi OpenBot ha smesso di provare. Aggiorna i provider per riprovare.",
   "error.provider.startPaused":

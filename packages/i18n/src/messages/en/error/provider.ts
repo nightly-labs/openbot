@@ -196,6 +196,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.acpStartTimedOut": "{provider} did not finish starting within {seconds} s. The computer may be busy.",
   "error.provider.acpModelsTimedOut":
     "{provider} did not list its models within {seconds} s. The computer may be busy.",
+  "error.provider.acpChatUnsupported":
+    "{provider} cannot start a chat. This version of {provider} does not support chats in OpenBot. Open Providers, select {provider} and remove it. You can install it again when its maker releases a new version.",
   "error.provider.startStopped":
     "{provider} did not start several times in a row, so OpenBot stopped trying. Refresh the providers to try again.",
   "error.provider.startPaused":
