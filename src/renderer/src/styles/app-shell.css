@@ -2812,7 +2812,8 @@ textarea {
 }
 
 .agent-row-title:has(.agent-role-badge) {
-  --agent-role-badge-collapsed-width: calc(2ch + 9px);
+  /* 2ch fit "0…" but cut the ellipsis after a wide first letter such as M, W or 가. */
+  --agent-role-badge-collapsed-width: calc(3ch + 9px);
 
   display: grid;
   grid-template-columns:
