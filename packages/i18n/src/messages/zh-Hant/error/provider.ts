@@ -244,6 +244,8 @@ export const messages = {
   "error.provider.opencodeEventTooLarge":
     "由於某個智慧體開啟了對 OpenCode 來說過大的檔案，OpenCode 已停止。這使所有 OpenCode 智慧體的工作同時停止。請重新發送訊息，並告訴智慧體不要開啟大於約 7 MB 的檔案。",
   "error.provider.opencodeStillStarting": "OpenCode 未能及時完成載入。OpenBot 會再試一次。",
+  "error.provider.opencodeLocalServiceBlocked":
+    "OpenCode 無法連線到執行它的電腦上它自己的本機服務。防火牆、安全軟體或代理、VPN 應用可能會攔截它。在該應用中允許 OpenCode，然後重試。",
   "error.provider.opencodeRateLimited":
     "模型供應商因速率限制拒絕了該請求。請等幾分鐘或選擇其他模型，然後重試。\n{detail}",
   "error.provider.opencodeBilling":

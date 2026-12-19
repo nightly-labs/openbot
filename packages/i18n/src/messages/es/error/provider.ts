@@ -285,6 +285,8 @@ export const messages = {
   "error.provider.opencodeEventTooLarge":
     "OpenCode se detuvo porque un agente abrió un archivo demasiado grande para él. Esto detuvo el trabajo de todos los agentes de OpenCode a la vez. Envía tu mensaje de nuevo. Pide a tus agentes que no abran archivos de más de unos 7 MB.",
   "error.provider.opencodeStillStarting": "OpenCode no terminó de cargarse a tiempo. OpenBot lo intentará de nuevo.",
+  "error.provider.opencodeLocalServiceBlocked":
+    "OpenCode no puede conectar con su propio servicio local en el equipo donde se ejecuta. Un cortafuegos, una aplicación de seguridad o una aplicación de proxy o VPN pueden bloquearlo. Permite OpenCode en esa aplicación y vuelve a intentarlo.",
   "error.provider.opencodeRateLimited":
     "El proveedor del modelo rechazó la solicitud por su límite de frecuencia. Espera unos minutos o elige otro modelo e inténtalo de nuevo.\n{detail}",
   "error.provider.opencodeBilling":

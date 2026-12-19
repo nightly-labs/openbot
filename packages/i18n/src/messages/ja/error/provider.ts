@@ -287,6 +287,8 @@ export const messages = {
     "エージェントが OpenCode には大きすぎるファイルを開いたため、OpenCode が停止しました。このため、すべての OpenCode エージェントの作業が同時に止まりました。メッセージをもう一度送信してください。約 7 MB を超えるファイルを開かないようエージェントに伝えてください。",
   "error.provider.opencodeStillStarting":
     "OpenCode の読み込みが時間内に終わりませんでした。OpenBot がもう一度試します。",
+  "error.provider.opencodeLocalServiceBlocked":
+    "OpenCode は、実行中のコンピューター上にある自身のローカルサービスに接続できません。ファイアウォール、セキュリティアプリ、プロキシや VPN のアプリがブロックしている可能性があります。そのアプリで OpenCode を許可してから、もう一度お試しください。",
   "error.provider.opencodeRateLimited":
     "モデルプロバイダーがレート制限のためリクエストを拒否しました。数分待つか別のモデルを選んでから、もう一度お試しください。\n{detail}",
   "error.provider.opencodeBilling":

@@ -276,6 +276,8 @@ export const messages = {
   "error.provider.opencodeEventTooLarge":
     "에이전트가 OpenCode에서 처리하기에 너무 큰 파일을 열어서 OpenCode가 멈췄어요. 이 때문에 모든 OpenCode 에이전트의 작업이 동시에 멈췄어요. 메시지를 다시 보내 주세요. 에이전트에게 약 7MB보다 큰 파일은 열지 말라고 알려 주세요.",
   "error.provider.opencodeStillStarting": "OpenCode가 제시간에 로드를 마치지 못했습니다. OpenBot이 다시 시도합니다.",
+  "error.provider.opencodeLocalServiceBlocked":
+    "OpenCode가 실행 중인 컴퓨터에서 자체 로컬 서비스에 연결하지 못해요. 방화벽, 보안 앱, 프록시 또는 VPN 앱이 막고 있을 수 있어요. 해당 앱에서 OpenCode를 허용한 뒤 다시 시도해 주세요.",
   "error.provider.opencodeRateLimited":
     "모델 제공자가 속도 제한 때문에 요청을 거부했어요. 몇 분 기다리거나 다른 모델을 선택한 후 다시 시도해 주세요.\n{detail}",
   "error.provider.opencodeBilling":
