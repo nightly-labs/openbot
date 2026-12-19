@@ -1,6 +1,8 @@
 import {
   localizeSourceText,
   type SourceMessages,
+  sourceText,
+  sourceTextValues,
   sourceTranslateFor,
   type TranslatedLocale,
 } from "@openbot/i18n/source";
@@ -96,11 +98,35 @@ export function classifyUserError(error: unknown): UserErrorKind {
   return "unknown";
 }
 
+export function qoderSessionWriteError(message: string): string | null {
+  if (!message.includes("/.qoder")) return null;
+  const reason = sourceTextValues(message, "error.provider.customAgentWorkspaceOnly")?.reason;
+  if (!reason) return null;
+  const session =
+    /(?:^|[\s'"])(?:~|\/Users\/[^/\r\n]+)\/(\.qoder(?:-cn)?)\/projects\/([^/\r\n]+)\/[\w-]+\.jsonl(?=['"\s]|$)/u.exec(
+      reason,
+    );
+  if (!session) return null;
+  const [, home, folder] = session;
+  if (
+    !home ||
+    !folder ||
+    !/^[\w-]{1,64}$/u.test(folder) ||
+    TECHNICAL_OUTPUT.test(folder) ||
+    classifyUserError(folder) !== "unknown" ||
+    redactText(folder) !== folder
+  )
+    return sourceText("error.provider.qoderSessionBlocked");
+  return sourceText("error.provider.qoderSessionFolder", { home, folder });
+}
+
 export function userErrorMessage(error: unknown, fallback: string, locale: TranslatedLocale = "en"): string {
+  const message = normalizeMessage(error);
+  const sessionError = qoderSessionWriteError(message);
+  if (sessionError) return localizeSourceText(sessionError, locale);
   const kind = classifyUserError(error);
   if (kind !== "unknown") return sourceTranslateFor(locale)(USER_ERROR_COPY[kind]);
 
-  const message = normalizeMessage(error);
   if (
     !message ||
     message.length > 400 ||

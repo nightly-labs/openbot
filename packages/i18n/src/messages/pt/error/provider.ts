@@ -612,6 +612,10 @@ export const messages = {
     "Este computador não tem armazenamento seguro, então os valores de ambiente não podem ser salvos. Remova-os e tente novamente.",
   "error.provider.customAgentNotSaved": "Este agente personalizado não está salvo. Atualize a lista e tente de novo.",
   "error.provider.customAgentWorkspaceOnly": "{reason}. «Espaço de trabalho» bloqueia isso. Tente «Acesso completo».",
+  "error.provider.qoderSessionFolder":
+    "O modo Espaço de trabalho impediu o Qoder de salvar esta conversa. Em Configurações deste agente > Pastas > Adicionar pasta…, selecione apenas “{folder}” em {home} > projects. Só use Acesso total se confiar no Qoder.",
+  "error.provider.qoderSessionBlocked":
+    "O modo Espaço de trabalho impediu o Qoder de salvar esta conversa. Em Configurações deste agente > Pastas > Adicionar pasta…, selecione apenas a pasta de sessões do Qoder deste projeto. Só use Acesso total se confiar no Qoder.",
   "error.provider.customAgentModelsNotListed": "{agent} não listou seus modelos. {reason}",
   "error.provider.customAgentTooMany": "O limite é de {count} agentes personalizados salvos.",
   "error.provider.customAgentEnvValueMissing": "Insira um valor para {name}.",

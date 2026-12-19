@@ -633,6 +633,10 @@ export const messages = {
     "Cet agent personnalisé n’est pas enregistré. Actualisez la liste et réessayez.",
   "error.provider.customAgentWorkspaceOnly":
     "{reason}. « Espace de travail seul » bloque cette action. Essayez « Accès complet ».",
+  "error.provider.qoderSessionFolder":
+    "« Espace de travail seul » empêche Qoder d’enregistrer ce chat. Dans Réglages de l’agent > Dossiers > Ajouter un dossier…, choisissez « {folder} » sous {home} > projects. N’utilisez « Accès complet » que si vous faites confiance à Qoder.",
+  "error.provider.qoderSessionBlocked":
+    "Le mode « Espace de travail seul » empêche Qoder d’enregistrer ce chat. Dans Réglages de l’agent > Dossiers > Ajouter un dossier…, choisissez seulement le dossier des sessions Qoder de ce projet. N’utilisez « Accès complet » que si vous faites confiance à Qoder.",
   "error.provider.customAgentModelsNotListed": "{agent} n’a pas listé ses modèles. {reason}",
   "error.provider.customAgentTooMany": "Vous pouvez enregistrer au plus {count} agents personnalisés.",
   "error.provider.customAgentEnvValueMissing": "Saisissez une valeur pour {name}.",

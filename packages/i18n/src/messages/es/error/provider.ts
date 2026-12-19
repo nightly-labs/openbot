@@ -618,6 +618,10 @@ export const messages = {
     "Este agente personalizado no está guardado. Actualiza la lista e inténtalo de nuevo.",
   "error.provider.customAgentWorkspaceOnly":
     "{reason}. «Solo espacio de trabajo» lo bloquea. Prueba «Acceso completo».",
+  "error.provider.qoderSessionFolder":
+    "«Solo espacio de trabajo» impide que Qoder guarde este chat. En Ajustes del agente > Carpetas > Añadir carpeta…, elige solo «{folder}» en {home} > projects. Usa «Acceso completo» solo si confías en Qoder.",
+  "error.provider.qoderSessionBlocked":
+    "«Solo espacio de trabajo» impide que Qoder guarde este chat. En Ajustes del agente > Carpetas > Añadir carpeta…, elige solo la carpeta de sesiones de Qoder de este proyecto. Usa «Acceso completo» solo si confías en Qoder.",
   "error.provider.customAgentModelsNotListed": "{agent} no listó sus modelos. {reason}",
   "error.provider.customAgentTooMany": "Puedes guardar un máximo de {count} agentes personalizados.",
   "error.provider.customAgentEnvValueMissing": "Introduce un valor para {name}.",

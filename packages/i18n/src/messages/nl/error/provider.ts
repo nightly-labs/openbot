@@ -611,6 +611,10 @@ export const messages = {
     "Deze aangepaste agent is niet opgeslagen. Vernieuw de lijst en probeer het opnieuw.",
   "error.provider.customAgentWorkspaceOnly":
     "{reason}. ‘Alleen werkruimte’ blokkeert dit. Probeer ‘Volledige toegang’.",
+  "error.provider.qoderSessionFolder":
+    "‘Alleen werkruimte’ blokkeert het opslaan van deze chat door Qoder. Kies in Agentinstellingen > Mappen > Map toevoegen… alleen ‘{folder}’ onder {home} > projects. Gebruik ‘Volledige toegang’ alleen als je Qoder vertrouwt.",
+  "error.provider.qoderSessionBlocked":
+    "‘Alleen werkruimte’ blokkeert het opslaan van deze chat door Qoder. Kies in Agentinstellingen > Mappen > Map toevoegen… alleen de Qoder-sessiemap van dit project. Gebruik ‘Volledige toegang’ alleen als je Qoder vertrouwt.",
   "error.provider.customAgentModelsNotListed": "{agent} heeft zijn modellen niet getoond. {reason}",
   "error.provider.customAgentTooMany": "Je kunt maximaal {count} aangepaste agents opslaan.",
   "error.provider.customAgentEnvValueMissing": "Voer een waarde in voor {name}.",

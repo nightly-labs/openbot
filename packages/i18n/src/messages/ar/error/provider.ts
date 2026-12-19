@@ -577,6 +577,10 @@ export const messages = {
     "لا يحتوي هذا الحاسوب على تخزين آمن، لذا لا يمكن حفظ قيم البيئة. أزلها وأعد المحاولة.",
   "error.provider.customAgentNotSaved": "هذا الوكيل المخصص غير محفوظ. حدّث القائمة وأعد المحاولة.",
   "error.provider.customAgentWorkspaceOnly": "{reason}. وضع «مساحة العمل فقط» يحظر هذا. جرّب «الوصول الكامل».",
+  "error.provider.qoderSessionFolder":
+    "منع وضع «مساحة العمل فقط» Qoder من حفظ هذه المحادثة. في إعدادات الوكيل > المجلدات > إضافة مجلد…، اختر «{folder}» فقط ضمن {home} > projects. لا تستخدم «وصول كامل» إلا إذا كنت تثق في Qoder.",
+  "error.provider.qoderSessionBlocked":
+    "منع وضع «مساحة العمل فقط» Qoder من حفظ هذه المحادثة. في إعدادات الوكيل > المجلدات > إضافة مجلد…، اختر مجلد جلسات Qoder لهذا المشروع فقط. لا تستخدم «وصول كامل» إلا إذا كنت تثق في Qoder.",
   "error.provider.customAgentModelsNotListed": "لم يعرض {agent} نماذجه. {reason}",
   "error.provider.customAgentTooMany": "يمكنك حفظ {count} من الوكلاء المخصصين كحد أقصى.",
   "error.provider.customAgentEnvValueMissing": "أدخل قيمة لـ {name}.",
