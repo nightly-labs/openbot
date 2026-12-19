@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { Duplex } from "node:stream";
+import { Worker } from "node:worker_threads";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   BROWSER_VIEW_MAX_CLIPBOARD_TEXT,
@@ -30,7 +31,7 @@ import {
 } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { REMOTE_DESKTOP_MAX_SIGNAL_BYTES } from "@openbot/contracts/team-protocol/remote-stream-v1";
 import { sourceText } from "@openbot/i18n/source";
-import { redactText } from "@openbot/logging";
+import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { Context, Deferred, Effect, Layer, Result, Semaphore } from "effect";
 import type * as Ws from "ws";
 import type { BrowserScreencastFrame } from "../backend/browser-cdp";
@@ -43,6 +44,8 @@ import { rawDataSize, rawDataText } from "./ws-raw-data";
 const requireModule = createRequire(import.meta.url);
 const webSockets: typeof Ws = requireModule(join(dirname(requireModule.resolve("ws/package.json")), "index.js"));
 
+const logger = createOpenBotLogger("browser-view");
+const MAX_IMAGE_BYTES = REMOTE_DESKTOP_MAX_SIGNAL_BYTES - browserViewFrameBytes({ image: new Uint8Array() });
 const MAX_BUFFERED_FRAME_BYTES = 4 * 1024 * 1024;
 const MAX_FRAMES_IN_FLIGHT = 4;
 const HELD_FRAME_DEADLINE_MS = 1_000;
@@ -148,6 +151,10 @@ interface ManagedViewSession {
   socket: Ws.WebSocket | null;
   stopView: (() => Effect.Effect<void>) | null;
   lastFrame: BrowserScreencastFrame | null;
+  encoder: Worker | null;
+  encoding: BrowserScreencastFrame | null;
+  encodeTimer: ReturnType<typeof setTimeout> | null;
+  warnedAboutFrame: boolean;
   frameSizes: Map<number, { width: number; height: number }>;
   rememberFrames: boolean;
   drawnSequence: number;
@@ -194,6 +201,10 @@ export class BrowserViewGateway {
       socket: null,
       stopView: null,
       lastFrame: null,
+      encoder: null,
+      encoding: null,
+      encodeTimer: null,
+      warnedAboutFrame: false,
       frameSizes: new Map(),
       rememberFrames: false,
       drawnSequence: 0,
@@ -336,10 +347,9 @@ export class BrowserViewGateway {
     }
     if (session.socket) session.socket.close(1000, "The browser view moved to a new connection.");
     session.socket = client;
-    session.lastFrame = null;
+    this.#resetFrames(session);
     session.frameSizes.clear();
     session.drawnSequence = 0;
-    this.#forgetHeldFrame(session);
     session.dialog = null;
     recordRestartActivity();
     client.on("message", (data, binary) => {
@@ -368,7 +378,10 @@ export class BrowserViewGateway {
         session.tabId,
         (frame) => {
           if (session.socket !== client) return;
-          if (browserViewFrameBytes(frame) > REMOTE_DESKTOP_MAX_SIGNAL_BYTES) return;
+          if (session.encoding) {
+            session.heldFrame = frame;
+            return;
+          }
           if (session.rememberFrames && framesInFlight(session) >= MAX_FRAMES_IN_FLIGHT) {
             this.#holdFrame(session, client, frame);
             return;
@@ -508,7 +521,70 @@ export class BrowserViewGateway {
     )
       return true;
     if (client.bufferedAmount > MAX_BUFFERED_FRAME_BYTES) return false;
-    client.send(encodeBrowserViewFrame(frame), { binary: true });
+    if (frame.image.byteLength <= MAX_IMAGE_BYTES) {
+      this.#writeFrame(session, client, frame, frame.image);
+      return true;
+    }
+    session.encoding = frame;
+    try {
+      if (!session.encoder) {
+        const worker = new Worker(new URL("./browser-view-frame-worker.js", import.meta.url));
+        session.encoder = worker;
+        worker.on("message", (image: Uint8Array | null) => {
+          if (session.encoder === worker) this.#encodedFrame(session, client, image);
+        });
+        const failed = () => {
+          if (session.encoder === worker) this.#encoderFailed(session, client);
+        };
+        worker.once("error", failed);
+        worker.once("exit", failed);
+      }
+      session.encodeTimer = setTimeout(() => this.#encoderFailed(session, client), 5000);
+      session.encoder.postMessage({ image: frame.image, limit: MAX_IMAGE_BYTES });
+    } catch {
+      this.#encoderFailed(session, client);
+    }
+    return true;
+  }
+
+  #encoderFailed(session: ManagedViewSession, client: Ws.WebSocket): void {
+    void session.encoder?.terminate();
+    session.encoder = null;
+    this.#encodedFrame(session, client, null);
+  }
+
+  #encodedFrame(session: ManagedViewSession, client: Ws.WebSocket, image: Uint8Array | null): void {
+    const frame = session.encoding;
+    if (session.encodeTimer) clearTimeout(session.encodeTimer);
+    session.encodeTimer = null;
+    session.encoding = null;
+    if (!frame || session.socket !== client || client.readyState !== webSockets.WebSocket.OPEN) return;
+    if (image && image.byteLength <= MAX_IMAGE_BYTES) {
+      this.#writeFrame(session, client, frame, image);
+    } else if (!session.warnedAboutFrame) {
+      session.warnedAboutFrame = true;
+      logger.warn("A browser view frame could not be compressed to the stream limit.");
+    }
+    this.#releaseHeldFrame(session, client, false);
+  }
+
+  #resetFrames(session: ManagedViewSession): void {
+    this.#forgetHeldFrame(session);
+    session.lastFrame = null;
+    session.encoding = null;
+    if (session.encodeTimer) clearTimeout(session.encodeTimer);
+    session.encodeTimer = null;
+    void session.encoder?.terminate();
+    session.encoder = null;
+  }
+
+  #writeFrame(
+    session: ManagedViewSession,
+    client: Ws.WebSocket,
+    frame: BrowserScreencastFrame,
+    image: Uint8Array,
+  ): void {
+    client.send(encodeBrowserViewFrame({ ...frame, image }), { binary: true });
     session.lastFrame = frame;
     if (session.rememberFrames) {
       session.frameSizes.set(frame.sequence, { width: frame.width, height: frame.height });
@@ -516,7 +592,6 @@ export class BrowserViewGateway {
         this.#dispatch(this.#closeSession(session, "The live view fell too far behind."));
       }
     }
-    return true;
   }
 
   #holdFrame(session: ManagedViewSession, client: Ws.WebSocket, frame: BrowserScreencastFrame): void {
@@ -531,8 +606,11 @@ export class BrowserViewGateway {
 
   #releaseHeldFrame(session: ManagedViewSession, client: Ws.WebSocket, overdue: boolean): void {
     const held = session.heldFrame;
-    if (!held || session.socket !== client) return;
-    if (!overdue && framesInFlight(session) >= MAX_FRAMES_IN_FLIGHT) return;
+    if (!held || session.socket !== client || session.encoding) return;
+    if (!overdue && framesInFlight(session) >= MAX_FRAMES_IN_FLIGHT) {
+      this.#holdFrame(session, client, held);
+      return;
+    }
     this.#forgetHeldFrame(session);
     if (!this.#sendFrame(session, client, held)) this.#holdFrame(session, client, held);
   }
@@ -590,8 +668,7 @@ export class BrowserViewGateway {
     if (session.socket !== client) return;
     this.#sessions.delete(session.id);
     session.socket = null;
-    session.lastFrame = null;
-    this.#forgetHeldFrame(session);
+    this.#resetFrames(session);
     const stopView = session.stopView;
     session.stopView = null;
     if (stopView) yield* stopView().pipe(Effect.catch(() => Effect.void));
@@ -609,8 +686,7 @@ export class BrowserViewGateway {
     }
     const client = session.socket;
     session.socket = null;
-    session.lastFrame = null;
-    this.#forgetHeldFrame(session);
+    this.#resetFrames(session);
     const stopView = session.stopView;
     session.stopView = null;
     client?.close(1000, reason.slice(0, 120));
