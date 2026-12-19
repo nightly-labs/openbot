@@ -50,7 +50,14 @@ import {
   wrapArchiveKey,
   wrapKeySecret,
 } from "./pool-archive";
-import { bootstrapScript, hostingCopy, MACHINE_HOSTING, prepareScript, upgradeScript } from "./pool-machine";
+import {
+  bootstrapScript,
+  hostingCopy,
+  INSTALL_ZSTD,
+  MACHINE_HOSTING,
+  prepareScript,
+  upgradeScript,
+} from "./pool-machine";
 
 const logger = createOpenBotLogger("leaseweb-pool");
 const AUTH_API = resolve(import.meta.dirname, "../../apps/auth-api");
@@ -1960,7 +1967,7 @@ exit "$started"`,
     this.#remote(machine, "bash -s", {
       input: `${hostingCopy()}
 command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q age >/dev/null
-${compress ? "command -v zstd >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q zstd >/dev/null" : ""}
+${compress ? INSTALL_ZSTD : ""}
 `,
     });
     const serverBytes = Number(this.#remote(machine, SERVER_BYTES, { capture: true }).trim());
@@ -2405,7 +2412,7 @@ ${compress ? "command -v zstd >/dev/null || DEBIAN_FRONTEND=noninteractive apt-g
     );
     if (changes !== 1) throw new Error(`${machine.host} is not a free machine of the pool any more.`);
     try {
-      this.#remote(machine, "bash -s", { input: hostingCopy() });
+      this.#remote(machine, "bash -s", { input: `${hostingCopy()}${INSTALL_ZSTD}\n` });
       this.#remote(machine, `bash ${MACHINE_HOSTING}/move-from-boat.sh offer ${machine.host}`, {
         input: `${token}\n`,
       });
@@ -2446,9 +2453,6 @@ ${compress ? "command -v zstd >/dev/null || DEBIAN_FRONTEND=noninteractive apt-g
       try {
         const machine = await this.#freeMachine(id);
         this.#withdrawOffer(id);
-        this.#remote(machine, "bash -s", {
-          input: "command -v zstd >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q zstd >/dev/null\n",
-        });
         await this.#offer(machine);
         logger.info(
           `${id} has zstd and the current hosting scripts, and waits for a server again in ${seconds(Date.now() - started)} s.`,

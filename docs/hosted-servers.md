@@ -2536,7 +2536,8 @@ restored or due archive is deleted.
    manifest and extract the files. It can still read every plain TAR archive.
 
    `openbot-pool-wait` sends `"restoreZstd":true` when the machine has `zstd`. The bootstrap installs
-   `zstd`, and the offer step installs the new restore script with the new wait service. The Worker
+   `zstd`. The offer step also installs `zstd`, with the new restore script and the new wait service,
+   so a machine that is only upgraded or offered again also gets it. The Worker
    gives a `.tar.zst.age` archive only to a machine that sends `restoreZstd`. Another machine releases
    the restore with no failure count, loses its offer, and the operator gets a **Pool restore lost**
    alert that says to prepare it again. A plain archive goes to every machine that sends

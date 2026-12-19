@@ -3,6 +3,9 @@ import { resolve } from "node:path";
 
 export const MACHINE_HOSTING = "/root/openbot-hosting";
 
+export const INSTALL_ZSTD =
+  "command -v zstd >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q -o DPkg::Lock::Timeout=300 zstd >/dev/null";
+
 export interface PoolRelease {
   url: string;
   sha256: string;
