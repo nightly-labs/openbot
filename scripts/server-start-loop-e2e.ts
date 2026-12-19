@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   openSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -194,13 +195,16 @@ interface CheckCase {
   stampAgeMs: number | null;
   stageFails: boolean;
   stagedVersion: string;
-  expected: { calls: string[]; exitCode: number; stampRefreshed: boolean };
+  watcherFailed?: boolean;
+  requestAgesMs?: Record<string, number>;
+  expected: { calls: string[]; exitCode: number; stampRefreshed: boolean; requestsLeft?: string[] };
 }
 
 interface CheckResult extends CheckCase {
   calls: string[];
   exitCode: number | null;
   stampRefreshed: boolean;
+  requestsLeft: string[];
 }
 
 function runCheck(entry: CheckCase): CheckResult {
@@ -214,13 +218,27 @@ function runCheck(entry: CheckCase): CheckResult {
       const time = new Date(Date.now() - entry.stampAgeMs);
       utimesSync(stamp, time, time);
     }
+    const units = join(directory, "units");
+    const requests = join(directory, "requests");
+    mkdirSync(units);
+    mkdirSync(requests);
+    writeFileSync(join(units, "openbot-update-request.path"), "");
+    for (const [name, ageMs] of Object.entries(entry.requestAgesMs ?? {})) {
+      const path = join(requests, name);
+      writeFileSync(path, "");
+      const time = new Date(Date.now() - ageMs);
+      utimesSync(path, time, time);
+    }
     const before = stampTime(stamp);
     const script = [
       'source "$1"',
       'STAGE_STAMP="$2"',
       'CALLS="$3"',
+      'UNIT_DIRECTORY="$4"',
+      'REQUESTS="$5"',
       "systemctl() {",
       '  case "$*" in',
+      '    "is-failed --quiet openbot-update-request.path") [ "$E2E_WATCHER_FAILED" = 1 ] ;;',
       '    *ActiveState*) echo "$E2E_ACTIVE_STATE" ;;',
       '    *ExecMainStatus*) echo "$E2E_EXEC_MAIN_STATUS" ;;',
       '    *) echo "systemctl $*" >>"$CALLS" ;;',
@@ -231,21 +249,26 @@ function runCheck(entry: CheckCase): CheckResult {
       'staged_version() { echo "$E2E_STAGED_VERSION"; }',
       "check",
     ].join("\n");
-    const result = Bun.spawnSync(["bash", "-c", script, NAME, join(HOSTING, "openbot-hosted-update"), stamp, calls], {
-      env: {
-        PATH: process.env.PATH ?? "",
-        E2E_ACTIVE_STATE: entry.activeState,
-        E2E_EXEC_MAIN_STATUS: entry.execMainStatus,
-        E2E_STAGE_FAILS: entry.stageFails ? "1" : "0",
-        E2E_STAGED_VERSION: entry.stagedVersion,
+    const result = Bun.spawnSync(
+      ["bash", "-c", script, NAME, join(HOSTING, "openbot-hosted-update"), stamp, calls, units, requests],
+      {
+        env: {
+          PATH: process.env.PATH ?? "",
+          E2E_ACTIVE_STATE: entry.activeState,
+          E2E_EXEC_MAIN_STATUS: entry.execMainStatus,
+          E2E_STAGE_FAILS: entry.stageFails ? "1" : "0",
+          E2E_STAGED_VERSION: entry.stagedVersion,
+          E2E_WATCHER_FAILED: entry.watcherFailed ? "1" : "0",
+        },
       },
-    });
+    );
     const after = stampTime(stamp);
     return {
       ...entry,
       calls: readFileSync(calls, "utf8").split("\n").filter(Boolean),
       exitCode: result.exitCode,
       stampRefreshed: after !== null && after !== before,
+      requestsLeft: readdirSync(requests).sort(),
     };
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -257,6 +280,8 @@ function stampTime(path: string): number | null {
 }
 
 const START = "systemctl start --no-block openbot.service";
+const REPAIR_WATCHER = "systemctl reset-failed openbot-update-request.path openbot-update-request.service";
+const START_WATCHER = "systemctl start --no-block openbot-update-request.path";
 const CHECK_CASES: CheckCase[] = [
   {
     name: "start loop stopped, first run after a boot: stage and start",
@@ -329,6 +354,49 @@ const CHECK_CASES: CheckCase[] = [
     stageFails: false,
     stagedVersion: "",
     expected: { calls: [], exitCode: 0, stampRefreshed: false },
+  },
+  {
+    name: "request watcher failed: start it again, keep the update request, drop an answered install request",
+    activeState: "active",
+    execMainStatus: "0",
+    stampAgeMs: HOUR_MS,
+    stageFails: false,
+    stagedVersion: "",
+    watcherFailed: true,
+    requestAgesMs: { "update-stage": HOUR_MS, "update-install": HOUR_MS },
+    expected: {
+      calls: [REPAIR_WATCHER, START_WATCHER],
+      exitCode: 0,
+      stampRefreshed: false,
+      requestsLeft: ["update-stage"],
+    },
+  },
+  {
+    name: "request watcher failed: keep an install request that is still waiting",
+    activeState: "active",
+    execMainStatus: "0",
+    stampAgeMs: HOUR_MS,
+    stageFails: false,
+    stagedVersion: "",
+    watcherFailed: true,
+    requestAgesMs: { "update-install": 60_000 },
+    expected: {
+      calls: [REPAIR_WATCHER, START_WATCHER],
+      exitCode: 0,
+      stampRefreshed: false,
+      requestsLeft: ["update-install"],
+    },
+  },
+  {
+    name: "request watcher runs: leave it and its requests",
+    activeState: "active",
+    execMainStatus: "0",
+    stampAgeMs: HOUR_MS,
+    stageFails: false,
+    stagedVersion: "",
+    watcherFailed: false,
+    requestAgesMs: { "update-install": HOUR_MS },
+    expected: { calls: [], exitCode: 0, stampRefreshed: false, requestsLeft: ["update-install"] },
   },
 ];
 
@@ -419,7 +487,12 @@ try {
     const result = runCheck(entry);
     checks.push(result);
     assert.deepEqual(
-      { calls: result.calls, exitCode: result.exitCode, stampRefreshed: result.stampRefreshed },
+      {
+        calls: result.calls,
+        exitCode: result.exitCode,
+        stampRefreshed: result.stampRefreshed,
+        ...(entry.expected.requestsLeft ? { requestsLeft: result.requestsLeft } : {}),
+      },
       entry.expected,
       `check: ${entry.name}`,
     );
