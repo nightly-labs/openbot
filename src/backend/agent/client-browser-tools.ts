@@ -94,7 +94,16 @@ const FAILURES: Record<ClientBrowserFailureCode, string> = {
 
 const EXTENSION_LATE = "The command took too long, and the agent was told that it did not run.";
 
+const BROWSER_PAGE_REFUSALS = ["The extensions gallery cannot be scripted.", "Cannot access a chrome:// URL"];
+const BROWSER_REFUSES_PAGE =
+  "The browser does not let extensions read or use this page, so OpenBot cannot use this tab. Do not try again on this tab. Tell the person that their browser blocks extensions on this page. When the task does not need the person's sign-in in that browser, open the page in the OpenBot browser: call open without browser.";
+
+function refusesPage(error: ClientBrowserFailed): boolean {
+  return error.code === "failed" && BROWSER_PAGE_REFUSALS.some((refusal) => error.message.endsWith(refusal));
+}
+
 function failureText(error: ClientBrowserFailed): string {
+  if (refusesPage(error)) return BROWSER_REFUSES_PAGE;
   if (!error.message) return FAILURES[error.code];
   if (error.code === "failed") return `${FAILURES.failed} ${redactText(error.message)}`;
   return error.code === "timeout" && error.message !== EXTENSION_LATE ? error.message : FAILURES[error.code];
@@ -206,7 +215,7 @@ const runChromeScript = Effect.fn("runChromeScript")(function* (
   firstUrl: string | undefined,
 ) {
   let url = firstUrl;
-  const latest: { read: ClientBrowserResult | null } = { read: null };
+  const latest: { read: ClientBrowserResult | null; refused: boolean } = { read: null, refused: false };
   const run = yield* runBrowserScript({
     script: args.script,
     timeoutMs: args.timeoutMs ?? BROWSER_SCRIPT_DEFAULT_TIMEOUT_MS,
@@ -224,6 +233,7 @@ const runChromeScript = Effect.fn("runChromeScript")(function* (
           status: "error",
           error: command === UNSUPPORTED ? SCRIPT_UNSUPPORTED : command,
         });
+      if (latest.refused) return Effect.succeed<BrowserStepOutcome>({ status: "error", error: BROWSER_REFUSES_PAGE });
       latest.read = null;
       return call(command).pipe(
         Effect.map((result): BrowserStepOutcome => {
@@ -231,7 +241,10 @@ const runChromeScript = Effect.fn("runChromeScript")(function* (
           if (action === "snapshot") latest.read = result;
           return action === "snapshot" ? { status: "ok", value: result.text } : { status: "ok" };
         }),
-        Effect.catchTag("ClientBrowserFailed", (error) => Effect.succeed(stepOutcome(error))),
+        Effect.catchTag("ClientBrowserFailed", (error) => {
+          latest.refused ||= refusesPage(error);
+          return Effect.succeed(stepOutcome(error));
+        }),
       );
     },
   });
@@ -248,7 +261,7 @@ const runChromeScript = Effect.fn("runChromeScript")(function* (
   };
   const ended = run.status === "tab_closed" || run.status === "user_control" || run.status === "dialog";
   const final =
-    args.finalSnapshot === false || ended
+    args.finalSnapshot === false || ended || latest.refused
       ? []
       : latest.read
         ? toolResult(memberId, chrome, valueIsRead ? { ...latest.read, text: "" } : latest.read)
