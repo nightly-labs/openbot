@@ -379,6 +379,12 @@ async function runTestConnection(
       assert.equal(direct.error, sourceText("error.backend.mcpAtlasSignInUnavailable"));
       const relay = await runCauseEffect(gateway.signIn({ config }, async () => assert.fail("Opened a sign-in page")));
       assert.deepEqual(relay, direct);
+      const withHeader = {
+        config: { ...config, headers: [{ key: "Authorization", value: `Bearer ${ACCESS_TOKEN}` }] },
+      };
+      const authenticated = await runCauseEffect(gateway.test(withHeader, { storedCredentials: true }));
+      assert.deepEqual(authenticated, { toolCount: 1, error: null });
+      assert.deepEqual(await runCauseEffect(gateway.signIn(withHeader)), direct);
     }
     const tools = mcpServersFromGateway(gateway);
     const agentCards: string[] = [];

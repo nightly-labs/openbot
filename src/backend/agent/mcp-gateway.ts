@@ -423,8 +423,8 @@ export class McpGateway {
           }
         : (stored ?? undefined);
     if (options.interactive) {
-      if (config.transport === "http" && isMongoDbAtlasServer(config.url)) {
-        const offer = yield* this.signInOffer(config);
+      if (stored && config.transport === "http" && isMongoDbAtlasServer(config.url)) {
+        const offer = yield* stored.signInOffer(config.url);
         if (offer === "atlas-restricted") return { toolCount: 0, error: mcpSignInRefusal(offer) };
       }
       const outcome = yield* inspectMcpServer(
