@@ -44,6 +44,8 @@ const LOAD_ERRORS: Readonly<Partial<Record<string, (sessionId: string) => AcpErr
   }),
   "unknown-id": (sessionId) => ({ code: -32602, message: `Session not found: ${sessionId}` }),
   "unknown-id-other": () => ({ code: -32602, message: "Session not found: another-session" }),
+  "not-found-without-id": () => ({ code: -32602, message: "Session not found" }),
+  "invalid-params": () => ({ code: -32602, message: "Invalid params" }),
 };
 
 function invalidSessionIdentifier(sessionId: string): string {
