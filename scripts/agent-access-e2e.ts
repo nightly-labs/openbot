@@ -91,7 +91,10 @@ plugin({
 });
 
 const { TeamApiServer } = await import("../src/main/team-api-server");
-const { AGENT_ACCESS_FILE, AgentAccessStore } = await import("../src/main/agent-access-store");
+const { AGENT_ACCESS_FILE, AgentAccessStore, removeDeletedAgentAccess } = await import(
+  "../src/main/agent-access-store"
+);
+const { MCP_ACCESS_FILE, McpAccessStore } = await import("../src/main/mcp-access-store");
 const { SERVER_AUDIT_FILE, ServerAuditStore, memberAuditName, serverAuditNames } = await import(
   "../src/main/server-audit-store"
 );
@@ -218,6 +221,7 @@ interface Host {
   server: InstanceType<typeof TeamApiServer>;
   team: InstanceType<typeof TeamStore>;
   access: InstanceType<typeof AgentAccessStore>;
+  mcpAccess: InstanceType<typeof McpAccessStore>;
   audit: InstanceType<typeof ServerAuditStore>;
   port: number;
 }
@@ -245,7 +249,18 @@ async function startHost(): Promise<Host> {
   await runCauseEffect(team.initialize());
   assert.equal(await runCauseEffect(access.load()), true, "The roles file did not load.");
   if (!team.getIdentity()) await runCauseEffect(team.configure("E2E Host", OWNER.username, OWNER.password));
-  const agents = new AgentService({ store: agentStore, mailbox, browser: agentBrowser, sidebarLayout: sidebar });
+  const mcpAccess = new McpAccessStore(join(userData, MCP_ACCESS_FILE));
+  assert.equal(await runCauseEffect(mcpAccess.load()), true);
+  const agents = new AgentService({
+    store: agentStore,
+    mailbox,
+    browser: agentBrowser,
+    sidebarLayout: sidebar,
+    deleteWithRevokedApproval: (agentId, remove) =>
+      remove().pipe(
+        Effect.tap(() => removeDeletedAgentAccess(access, mcpAccess, team.getIdentity()?.serverId, agentId)),
+      ),
+  });
   const storageSources = {
     roots: {
       database: join(userData, "openbot.db"),
@@ -273,7 +288,7 @@ async function startHost(): Promise<Host> {
     storage,
   });
   const port = await Effect.runPromise(server.start());
-  return { database, agentStore, agents, mailbox, storage, server, team, access, audit, port };
+  return { database, agentStore, agents, mailbox, storage, server, team, access, mcpAccess, audit, port };
 }
 
 async function stopHost(): Promise<void> {
@@ -445,6 +460,14 @@ function seedSearchMessage(agentId: string): void {
     message,
     eventType: "e2e.agent-access-search",
   });
+}
+
+function hasSearchAttachment(agentId: string): boolean {
+  return !!current()
+    .database.connection.prepare(
+      "SELECT 1 FROM projection_attachments WHERE owner_kind = 'thread-message' AND name = ?",
+    )
+    .get(`${SEARCH_TERM}-${agentId}.txt`);
 }
 
 function refusal(body: unknown): string {
@@ -897,13 +920,20 @@ try {
     return { agents: 2, legal: response.status, audit: auditLines(log)[0] };
   });
 
-  await step("delete: the next save drops the levels of a deleted agent, and logs nothing", async () => {
+  await step("local deletion removes attachment details and access levels before the next save", async () => {
     const { agents, access, team } = current();
+    const serverId = team.getIdentity()?.serverId ?? "";
+    assert.ok(hasSearchAttachment(finance));
     await runCauseEffect(agents.deleteAgent(finance));
-    const saved = await setAccess(ownerToken, { ...restricted, revision: 2, roles: [{ ...legalRole, memberIds: [] }] });
+    assert.equal(hasSearchAttachment(finance), false);
+    assert.ok(hasSearchAttachment(general));
+    assert.deepEqual(access.get(serverId).everyone, { [legal]: "none", [ops]: "view" });
+    const change = { ...restricted, revision: 2, roles: [{ ...legalRole, memberIds: [] }] };
+    assert.equal((await setAccess(ownerToken, change)).status, 409);
+    const saved = await setAccess(ownerToken, { ...change, revision: 3 });
     assert.equal(saved.status, 200, `Saving the roles returned ${saved.status}.`);
-    const stored = access.get(team.getIdentity()?.serverId ?? "");
-    assert.equal(stored.revision, 3);
+    const stored = access.get(serverId);
+    assert.equal(stored.revision, 4);
     assert.deepEqual(stored.everyone, { [legal]: "none", [ops]: "view" }, "The deleted agent kept its level.");
     const { log } = await readAudit(ownerToken);
     assert.ok(log, "The owner cannot read the audit log.");
@@ -911,7 +941,7 @@ try {
     return { everyone: stored.everyone, auditEntries: log.entries.length };
   });
 
-  await step("duplicate: the copy of a closed agent gets the levels of its source", async () => {
+  const duplicate = await step("duplicate: the copy of a closed agent gets the levels of its source", async () => {
     const { access, team } = current();
     const response = await call("POST", `/v1/agents/${encodeURIComponent(legal)}/duplicate`, {
       token: ownerToken,
@@ -923,7 +953,46 @@ try {
     assert.equal(stored.everyone[copy], "none", "Everyone can use the copy of a closed agent.");
     assert.equal(stored.roles[0]?.agents[copy], "chat", "The role did not get the copy.");
     assert.ok(!(await listedIds(setup.memberToken)).includes(copy), "The member sees the copy.");
-    return { copy: stored.everyone[copy], role: stored.roles[0]?.agents[copy] };
+    return { id: copy, copy: stored.everyone[copy], role: stored.roles[0]?.agents[copy] };
+  });
+
+  await step("server deletion removes only the deleted agent from saved access lists and attachments", async () => {
+    const { mcpAccess, team, access } = current();
+    const serverId = team.getIdentity()?.serverId ?? "";
+    const id = duplicate.id;
+    seedSearchMessage(id);
+    assert.ok(hasSearchAttachment(id));
+    await runCauseEffect(mcpAccess.limitNewServer("one", [id]));
+    await runCauseEffect(mcpAccess.limitNewServer("shared", [id, general]));
+    const servers = new Set(["one", "shared", "unrestricted"]);
+    const unrestricted = { agents: null, everyone: "none", roles: { legal: "use" } } as const;
+    await Effect.runPromise(
+      mcpAccess.set({ revision: mcpAccess.revision(), mcpServerId: "unrestricted", access: unrestricted }, servers),
+    );
+    const stale = { revision: mcpAccess.revision(), mcpServerId: "one", access: mcpAccess.get("one") };
+    const response = await call("DELETE", TEAM_API_ROUTES.agent.one(id), { token: ownerToken });
+    assert.equal(response.status, 204);
+    assert.equal(hasSearchAttachment(id), false);
+    assert.ok(hasSearchAttachment(general));
+    assert.equal(access.get(serverId).everyone[id], undefined);
+    assert.equal(access.get(serverId).roles[0]?.agents[id], undefined);
+    assert.equal(access.get(serverId).roles[0]?.agents[legal], "chat");
+    assert.equal(mcpAccess.revision(), stale.revision + 1);
+    const result = await Effect.runPromise(Effect.result(mcpAccess.set(stale, servers)));
+    assert.equal(result._tag, "Failure");
+    socket.close();
+    await stopHost();
+    host = await startHost();
+    assert.equal(hasSearchAttachment(finance), false);
+    assert.equal(hasSearchAttachment(id), false);
+    assert.ok(hasSearchAttachment(general));
+    assert.deepEqual(host.access.get(serverId), access.get(serverId));
+    const saved = host.mcpAccess;
+    assert.deepEqual(saved.get("one").agents, []);
+    assert.equal(saved.allowsAgent("one", general), false);
+    assert.deepEqual(saved.get("shared").agents, [general]);
+    assert.deepEqual(saved.get("unrestricted"), unrestricted);
+    return { status: response.status, revision: saved.revision() };
   });
 
   report.passed = true;

@@ -175,7 +175,12 @@ import { ACCOUNT_ACTIVITY_PATH, HostAccountActivity } from "./account-activity-r
 import { type AccountLiveConnection, createAccountLiveConnection } from "./account-live-connection";
 import { centralAuthApiUrl, createCentralAuthManager, safeStorageCipher } from "./account-service-access";
 import { type AcpRegistry, createAcpRegistry } from "./acp-registry";
-import { AGENT_ACCESS_FILE, AgentAccessStore, otherMembersAgentIds } from "./agent-access-store";
+import {
+  AGENT_ACCESS_FILE,
+  AgentAccessStore,
+  otherMembersAgentIds,
+  removeDeletedAgentAccess,
+} from "./agent-access-store";
 import { type AgentAdminSettingsService, createAgentAdminSettings } from "./agent-admin-settings";
 import { checkDatabaseIntegrityOffMainThread, spawnAgentDatabaseHost } from "./agent-database-host-process";
 import {
@@ -3055,8 +3060,10 @@ export async function createApplicationServices({
     deleteWithRevokedApproval: (agentId, remove) =>
       Effect.suspend(() => {
         const workflowIds = workflowStore.workflowsOfAgent(agentId);
+        const serverId = teamStore.getIdentity()?.serverId;
         return approvalAutomation.deleteAgent(agentId, remove).pipe(
           toAgentRemovalFailed,
+          Effect.tap(() => removeDeletedAgentAccess(agentAccess, mcpAccessStore, serverId, agentId)),
           Effect.tap(() =>
             Effect.sync(() => {
               for (const workflowId of workflowIds) service.notifyWorkflowsChanged(workflowId);

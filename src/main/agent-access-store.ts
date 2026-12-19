@@ -10,11 +10,15 @@ import {
   type TeamMemberSummary,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber } from "@openbot/contracts/runtime-values";
+import { createOpenBotLogger } from "@openbot/logging";
 import { Effect, Result, Schema, Semaphore } from "effect";
 import { isMissingFileError } from "../backend/file-errors";
+import type { McpAccessStore } from "./mcp-access-store";
 import { type PreferenceFileFailure, readPreferenceFile, writePreferenceFile } from "./preference-file";
 
 export const AGENT_ACCESS_FILE = "openbot-agent-access-v1.json";
+
+const logger = createOpenBotLogger("agent-access");
 
 export interface AgentAccessState {
   revision: number;
@@ -211,6 +215,26 @@ export class AgentAccessStore {
     );
   }).bind(this);
 
+  readonly removeAgent = Effect.fn("AgentAccessStore.removeAgent")(function* (
+    this: AgentAccessStore,
+    serverId: string,
+    agentId: string,
+  ) {
+    yield* this.#replace(serverId, (state) => {
+      if (this.#closed) return "unchanged";
+      const hasAgent = (levels: AgentAccessLevels) => Object.hasOwn(levels, agentId);
+      if (!hasAgent(state.everyone) && !state.roles.some((role) => hasAgent(role.agents))) return "unchanged";
+      const withoutAgent = (levels: AgentAccessLevels) => {
+        const { [agentId]: _removed, ...remaining } = levels;
+        return remaining;
+      };
+      return {
+        everyone: withoutAgent(state.everyone),
+        roles: state.roles.map((role) => ({ ...role, agents: withoutAgent(role.agents) })),
+      };
+    });
+  }).bind(this);
+
   readonly copyAgent = Effect.fn("AgentAccessStore.copyAgent")(function* (
     this: AgentAccessStore,
     serverId: string,
@@ -260,3 +284,21 @@ export class AgentAccessStore {
     );
   }
 }
+
+export const removeDeletedAgentAccess = Effect.fn("removeDeletedAgentAccess")(function* (
+  access: AgentAccessStore,
+  mcpAccess: McpAccessStore,
+  serverId: string | undefined,
+  agentId: string,
+) {
+  if (serverId) {
+    yield* access.removeAgent(serverId, agentId).pipe(
+      Effect.retry({ times: 1 }),
+      Effect.catch(() => Effect.sync(() => logger.warn("Could not remove the deleted agent from server roles."))),
+    );
+  }
+  yield* mcpAccess.removeAgent(agentId).pipe(
+    Effect.retry({ times: 1 }),
+    Effect.catch(() => Effect.sync(() => logger.warn("Could not remove the deleted agent from MCP access lists."))),
+  );
+});
