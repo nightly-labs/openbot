@@ -16,7 +16,7 @@ import type {
 import { GITHUB_CONNECTOR_MCP_SERVER_ID, mcpConfigErrors, normalizeMcpConfig } from "@openbot/contracts/ipc";
 import { mcpAccountFragment, mcpAccountUrl, withoutMcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { matchingSourceKeys, sourceText, sourceTextValues } from "@openbot/i18n/source";
-import { type Logger, redactSecrets, toLogValue } from "@openbot/logging";
+import { type Logger, redactSecrets, redactTextKeepingUnscanned, toLogValue } from "@openbot/logging";
 import { Effect, Exit, Result, Schema, Scope } from "effect";
 import type { AgentProvider } from "../agent-client";
 import { causeHelpers } from "../effect-boundary";
@@ -788,6 +788,10 @@ export class McpGateway {
 
   redact(text: string): string {
     return redactMcpValues(text, this.#secretValues());
+  }
+
+  redactKeepingUnscanned(text: string): string {
+    return redactMcpValues(text, this.#secretValues(), redactTextKeepingUnscanned);
   }
 
   redactForAgent(text: string): string {

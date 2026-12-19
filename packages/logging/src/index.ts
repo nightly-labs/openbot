@@ -178,6 +178,10 @@ export function redactText(value: string): string {
   return redact(value, true);
 }
 
+export function redactTextKeepingUnscanned(value: string): string {
+  return redact(value, true, "keep");
+}
+
 export function redactSecrets(value: string): string {
   return redact(value, false, "keepPastScanBound");
 }
