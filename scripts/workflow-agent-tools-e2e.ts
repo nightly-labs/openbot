@@ -914,6 +914,70 @@ try {
   }
   check("each step of a run with no trigger runs", titled.output === TITLE_ANSWER, titled);
 
+  const runFromTitle = z.object({
+    runId: z.string(),
+    runsAgain: z.array(z.object({ nodeId: z.string(), kind: z.string(), label: z.string().optional() })).optional(),
+  });
+  const plainEnded = async (runId: string) => {
+    const deadline = Date.now() + WAIT_MS;
+    const read = async () =>
+      runRead.parse(
+        (await call("runs-from-title", "read_workflow_runs", { workflowId: plain.workflowId, runId })).value,
+      ).steps;
+    let steps = await read();
+    while (!steps.some((step) => step.nodeId === plain.ids.title && step.status === "done")) {
+      if (Date.now() > deadline) throw new Error(`The run from the title did not end: ${JSON.stringify(steps)}`);
+      await new Promise((done) => setImmediate(done));
+      steps = await read();
+    }
+  };
+  const current = await call(
+    "run-from-title-current",
+    "run_workflow",
+    { workflowId: plain.workflowId, fromNodeId: plain.ids.title },
+    "run-from-title-current-call",
+  );
+  const currentRun = runFromTitle.parse(current.value);
+  check(
+    "a run from a step whose earlier answers are current names no step that runs again",
+    current.ok && currentRun.runsAgain === undefined,
+    current.value,
+  );
+  await plainEnded(currentRun.runId);
+  const ideaEdit = await call("plain-idea-update", "edit_workflow", {
+    workflowId: plain.workflowId,
+    ops: [{ op: "update", node: plain.ids.idea, fields: { text: "A bicycle poster for a summer sale." } }],
+  });
+  check("edit_workflow changes the earlier step of the run with no trigger", ideaEdit.ok, ideaEdit.value);
+  const stale = await call(
+    "run-from-title-stale",
+    "run_workflow",
+    { workflowId: plain.workflowId, fromNodeId: plain.ids.title },
+    "run-from-title-stale-call",
+  );
+  const staleRun = runFromTitle.parse(stale.value);
+  check(
+    "a run from a step names each earlier step that runs again because its answer is out of date",
+    stale.ok &&
+      staleRun.runsAgain?.length === 1 &&
+      staleRun.runsAgain[0]?.nodeId === plain.ids.idea &&
+      staleRun.runsAgain[0]?.kind === "prompt",
+    stale.value,
+  );
+  const staleAgain = await call(
+    "run-from-title-stale-repeated",
+    "run_workflow",
+    { workflowId: plain.workflowId, fromNodeId: plain.ids.title },
+    "run-from-title-stale-call",
+  );
+  const repeatedRun = runFromTitle.parse(staleAgain.value);
+  check(
+    "a repeated run from a step gives the same run and no list from the answers of now",
+    staleAgain.ok && repeatedRun.runId === staleRun.runId && repeatedRun.runsAgain === undefined,
+    staleAgain.value,
+  );
+  await plainEnded(staleRun.runId);
+
   report.passed = true;
 } catch (error) {
   report.failure = error instanceof Error ? (error.stack ?? error.message) : String(error);

@@ -62,7 +62,7 @@ export type WorkflowTools = Pick<
   | "rename"
   | "remove"
   | "saveGraph"
-  | "startRun"
+  | "startToolRun"
   | "runStep"
   | "runs"
   | "run"
@@ -907,7 +907,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
     }
     if (tool === "run_workflow") {
       const input = yield* toolStep(() => runSchema.parse(args));
-      yield* usable(input.workflowId, "chat");
+      const workflow = yield* usable(input.workflowId, "chat");
       if (input.only) {
         if (input.fromNodeId === undefined) return openBotToolFailure("only needs fromNodeId.");
         if (input.input !== undefined) return openBotToolFailure("only takes no input. Leave out input.");
@@ -925,7 +925,7 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
             "input needs a full run or a run from a trigger. Leave out fromNodeId, or leave out input.",
           );
       }
-      const detail = yield* workflows.startRun(
+      const { detail, runsAgain } = yield* workflows.startToolRun(
         {
           workflowId: input.workflowId,
           requestId: callKey,
@@ -933,7 +933,15 @@ export const handleWorkflowTool = Effect.fn("WorkflowTools.handle")(function* (
         },
         input.input,
       );
-      return openBotToolResult({ runId: detail.run.id, number: detail.run.number, status: detail.run.status });
+      const nodes = new Map(workflow.graph.nodes.map((node) => [node.id, node]));
+      return openBotToolResult({
+        runId: detail.run.id,
+        number: detail.run.number,
+        status: detail.run.status,
+        ...(runsAgain.length > 0
+          ? { runsAgain: runsAgain.map((nodeId) => ({ nodeId, ...stepLabel(nodes.get(nodeId)) })) }
+          : {}),
+      });
     }
     const input = yield* toolStep(() => runsSchema.parse(args));
     const nodes = new Map((yield* seen(input.workflowId)).graph.nodes.map((node) => [node.id, node]));

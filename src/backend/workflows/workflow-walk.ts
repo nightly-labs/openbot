@@ -85,6 +85,21 @@ export function runScope(
   return { nodes, reused: new Set(graphOrder(graph.nodes, forward, reused)) };
 }
 
+export function earlierStepsToRun(
+  graph: WorkflowGraph,
+  fromNodeId: string,
+  scope: { nodes: ReadonlySet<string>; reused: ReadonlySet<string> },
+): string[] {
+  const loops = workflowLoopEdges(graph.nodes, graph.edges);
+  const forward = graph.edges.filter((edge) => !loops.has(edge.id));
+  const ahead = reach(fromNodeId, outgoing(forward));
+  const kinds = new Map(graph.nodes.map((node) => [node.id, node.kind]));
+  const earlier = [...scope.nodes].filter(
+    (id) => !ahead.has(id) && !scope.reused.has(id) && kinds.get(id) !== "trigger",
+  );
+  return graphOrder(graph.nodes, forward, new Set(earlier));
+}
+
 export type AnswerBasis =
   | { kind: "run"; graph: WorkflowGraph }
   | { kind: "retry"; graph: WorkflowGraph }
