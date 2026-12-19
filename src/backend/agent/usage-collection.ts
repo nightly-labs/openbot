@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { accountUsageCoversModel, isKeyOnlyProvider } from "@openbot/contracts/agent-providers";
+import { isKeyOnlyProvider } from "@openbot/contracts/agent-providers";
 import { type AgentSummary, isAgentModel, type UsageTokens, WORKFLOWS_USAGE_ID } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger } from "@openbot/logging";
@@ -23,7 +23,9 @@ export function collectProviderUsage(
 ): void {
   if (method === "turn/started") {
     const turnId = getString(getRecord(params, "turn"), "id");
-    if (turnId) usage.startTurn(agent.id, session.id, turnId, session.provider, agent.model);
+    const selected = session.provider === "opencode" ? getString(params, "model") : null;
+    if (turnId)
+      usage.startTurn(agent.id, session.id, turnId, session.provider, isAgentModel(selected) ? selected : agent.model);
     if (session.provider === "antigravity") usage.antigravitySubagentUsageSince();
     return;
   }
@@ -89,7 +91,10 @@ export function collectProviderUsage(
   }
   const value = getRecord(params, "usage");
   if (!value) return;
-  const model = usage.turnModel(agent.id, session.id, turnId) ?? agent.model;
+  const selected = usage.turnModel(agent.id, session.id, turnId) ?? agent.model;
+  const recorded = session.provider === "opencode" ? getString(params, "model") : null;
+  const model = isAgentModel(recorded) ? recorded : selected;
+  if (model !== selected) usage.reroute(agent.id, session.id, turnId, model);
   if (session.provider === "antigravity") {
     usage.record({
       agentId: agent.id,
@@ -119,7 +124,8 @@ export function collectProviderUsage(
       model,
       counterId: `${session.id}:opencode:${getString(params, "promptId") ?? turnId}`,
       costCounterId: `${session.id}:opencode:cost`,
-      reportedCost: isDynamicRecord(params) && !accountUsageCoversModel("opencode", model) ? cost(params.cost) : null,
+      reportedCost: isDynamicRecord(params) ? cost(params.cost) : null,
+      ...(isDynamicRecord(params) && "modelCost" in params ? { reportedModelCost: cost(params.modelCost) } : {}),
       baseline: false,
       tokens: {
         uncachedInput: count(value.inputTokens),

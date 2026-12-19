@@ -17,6 +17,7 @@ const fakeOpenCode = join(root, "opencode");
 const logPath = join(root, "opencode.jsonl");
 
 process.env.HOME = home;
+process.env.OPENCODE_DB = join(root, "opencode.db");
 process.env.OPENBOT_OPENCODE_PATH = fakeOpenCode;
 process.env.FAKE_OPENCODE_LOG = logPath;
 mkdirSync(home, { recursive: true });
@@ -29,6 +30,7 @@ const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 
 const FAKE_OPENCODE = `#!/usr/bin/env node
 const fs = require("node:fs");
+const { DatabaseSync } = require("node:sqlite");
 const NL = String.fromCharCode(10);
 if (process.argv.includes("--version")) { process.stdout.write("1.19.3" + NL); process.exit(0); }
 const log = (entry) => fs.appendFileSync(process.env.FAKE_OPENCODE_LOG, JSON.stringify({ pid: process.pid, ...entry }) + NL);
@@ -37,6 +39,28 @@ const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0",
 const MODEL = "opencode/big-pickle";
 const setup = (sessionId) => ({ sessionId, models: { availableModels: [{ modelId: MODEL, name: "Big Pickle" }], currentModelId: MODEL } });
 let sessions = 0;
+function saveSteps(sessionId, input, cached, written, output, thought, cost, mixed, go, missingCost) {
+  const db = new DatabaseSync(process.env.OPENCODE_DB);
+  db.exec("CREATE TABLE IF NOT EXISTS session_v2(id TEXT PRIMARY KEY, parent_id TEXT, cost REAL)");
+  db.exec("CREATE TABLE IF NOT EXISTS session_message(id TEXT UNIQUE, session_id TEXT, seq INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, time_created INTEGER, data TEXT)");
+  db.prepare("INSERT OR REPLACE INTO session_v2 VALUES (?, NULL, ?)").run(sessionId, cost);
+  const insert = db.prepare("INSERT INTO session_message(id,session_id,type,time_created,data) VALUES (?,?,?,?,?)");
+  const model = { providerID: go ? "opencode-go" : "deepseek", id: "deepseek-flash" };
+  const save = (id, session, type, at, tokens) => insert.run(id + cost, session, type, at, JSON.stringify({ model, tokens, cost: missingCost && id === "second" ? null : 0.02 }));
+  const now = Date.now();
+  const first = { input, output: 0, reasoning: 0, cache: { read: cached, write: 0 } };
+  save("old", sessionId, "assistant", now - 86400000, first);
+  save("other", "different", "assistant", now, first);
+  save("compaction", sessionId, "compaction", now, first);
+  save("first", sessionId, "assistant", now, first);
+  if (mixed) {
+    model.providerID = "another";
+    model.id = "backup model";
+  }
+  save("second", sessionId, "assistant", now, { input: 0, output, reasoning: thought, cache: { read: 0, write: written } });
+  save("empty", sessionId, "assistant", now, undefined);
+  db.close();
+}
 function handle(message) {
   const params = message.params ?? {};
   if (message.method) log({ method: message.method, sessionId: params.sessionId ?? null });
@@ -53,6 +77,13 @@ function handle(message) {
     if (!match) return write({ id: message.id, result: { stopReason: "end_turn" } });
     const [input, cached, written, output, thought] = match.slice(1).map(Number);
     const cost = /cost=([\\d.]+)/.exec(text);
+    if (text.includes("save-steps") && cost) {
+      if (text.includes("early-update"))
+        write({ method: "session/update", params: { sessionId: params.sessionId, update: { sessionUpdate: "usage_update", used: input, size: 200000, cost: { amount: Number(cost[1]) - 0.02, currency: "USD" } } } });
+      saveSteps(params.sessionId, input, cached, written, output, thought, Number(cost[1]), text.includes("mixed-steps"), text.includes("go-first"), text.includes("missing-cost"));
+      if (text.includes("fail-prompt"))
+        return write({ id: message.id, error: { code: -32603, message: "Failed after a model step" } });
+    }
     if (cost)
       write({ method: "session/update", params: { sessionId: params.sessionId, update: { sessionUpdate: "usage_update", used: input + cached + written + output + thought, size: 200000, cost: { amount: Number(cost[1]), currency: "USD" } } } });
     return write({ id: message.id, result: { stopReason: "end_turn", usage: {
@@ -85,6 +116,12 @@ interface Turn {
   output: number;
   thought: number;
   sessionCost?: number;
+  saveSteps?: boolean;
+  failPrompt?: boolean;
+  mixed?: boolean;
+  goFirst?: boolean;
+  earlyUpdate?: boolean;
+  missingCost?: boolean;
 }
 
 interface CaseReport {
@@ -101,6 +138,8 @@ const report: {
   model?: string;
   cases: CaseReport[];
   analytics?: { processedTokens: number; turns: number; missingUsageTurns: number };
+  mixedModels?: string[];
+  goThenApiCosts?: (number | null)[];
   passed: boolean;
   error?: string;
 } = { cases: [], passed: false };
@@ -200,7 +239,13 @@ function turnsOf(threadId: string): string[] {
 
 const message = (turn: Turn) =>
   `tokens=${turn.input},${turn.cached},${turn.written},${turn.output},${turn.thought}` +
-  (turn.sessionCost === undefined ? "" : ` cost=${turn.sessionCost}`);
+  (turn.sessionCost === undefined ? "" : ` cost=${turn.sessionCost}`) +
+  (turn.saveSteps ? " save-steps" : "") +
+  (turn.failPrompt ? " fail-prompt" : "") +
+  (turn.mixed ? " mixed-steps" : "") +
+  (turn.goFirst ? " go-first" : "") +
+  (turn.earlyUpdate ? " early-update" : "") +
+  (turn.missingCost ? " missing-cost" : "");
 
 async function check(
   name: string,
@@ -245,7 +290,11 @@ async function send(agentId: string, turn: Turn, label: string): Promise<void> {
     const value = mailbox.getDelivery(deliveryId)?.delivery.status;
     return value === "completed" || value === "failed" || value === "interrupted" ? value : null;
   });
-  assert.equal(status, "completed", `${label}: ${mailbox.getDelivery(deliveryId)?.delivery.error ?? status}`);
+  assert.equal(
+    status,
+    turn.failPrompt ? "failed" : "completed",
+    `${label}: ${mailbox.getDelivery(deliveryId)?.delivery.error ?? status}`,
+  );
 }
 
 const idle = (agentId: string) =>
@@ -320,6 +369,97 @@ try {
   assert.equal(analytics.totals.turns, 6, "Analytics count every turn.");
   assert.equal(analytics.totals.missingUsageTurns, 0, "Every turn has usage.");
   assert.equal(analytics.totals.processedTokens, sent, "Analytics count every turn's tokens once.");
+  const failed: Turn = {
+    input: 500,
+    cached: 71_000_000,
+    written: 14,
+    output: 220,
+    thought: 10,
+    sessionCost: 0.35,
+    saveSteps: true,
+    failPrompt: true,
+  };
+  await send(agent.id, failed, "failed after two steps");
+  await check("failed after two steps", threadId, 6, failed, 0.04);
+  const recovered: Turn = {
+    input: 900,
+    cached: 5_000,
+    written: 0,
+    output: 321,
+    thought: 23,
+    sessionCost: 0.39,
+    saveSteps: true,
+  };
+  await send(agent.id, recovered, "stored and reported");
+  await check("stored and reported", threadId, 7, recovered, 0.04);
+  for (const id of turnsOf(threadId).slice(6, 8)) {
+    const row = sqlite()
+      .prepare(
+        "SELECT r.model, a.model AS activity, r.rate_basis FROM agent_usage_records r JOIN agent_usage_activity a USING(agent_id, session_id, turn_id) WHERE a.kind = 'turn' AND r.turn_id = ?",
+      )
+      .get(id);
+    assert.equal(row?.model, "deepseek/deepseek-flash");
+    assert.equal(row?.activity, row?.model);
+    assert.match(String(row?.rate_basis), /OpenCode session cost report/);
+  }
+  const fallback: Turn = { input: 160, cached: 50, written: 0, output: 40, thought: 0, sessionCost: 0.4 };
+  await send(agent.id, fallback, "normal reply after recovery");
+  await check("normal reply after recovery", threadId, 8, fallback, 0.01);
+  const after = agents.getAnalytics({ agentId: agent.id, startDate: today, endDate: today, timeZone: "UTC" });
+  assert.equal(after.totals.turns, 9);
+  assert.equal(after.totals.missingUsageTurns, 0);
+  assert.equal(after.totals.processedTokens, sent + 71_000_744 + 6_244 + 250);
+  await send(agent.id, { ...recovered, sessionCost: 0.44, mixed: true }, "two recorded models");
+  const mixed = sqlite()
+    .prepare("SELECT model, tokens_json, estimated_cost_usd FROM agent_usage_records WHERE turn_id = ? ORDER BY rowid")
+    .all(turnsOf(threadId)[9] ?? "");
+  const models = mixed.map((row) => String(row.model));
+  report.mixedModels = models;
+  assert.equal(mixed.length, 2);
+  assert.equal(models[0], "deepseek/deepseek-flash");
+  assert.match(models[1] ?? "", /^another\//);
+  assert.deepEqual(
+    mixed.map((row) => decodeUsageTokens(JSON.parse(String(row.tokens_json)))),
+    [
+      { uncachedInput: 900, cachedInput: 5_000, cacheCreation: 0, output: 0 },
+      { uncachedInput: 0, cachedInput: 0, cacheCreation: 0, output: 344 },
+    ],
+  );
+  for (const row of mixed) assert.ok(Math.abs(Number(row.estimated_cost_usd) - 0.02) < 1e-9);
+  const final = agents.getAnalytics({ agentId: agent.id, startDate: today, endDate: today, timeZone: "UTC" });
+  report.analytics = {
+    processedTokens: final.totals.processedTokens,
+    turns: final.totals.turns,
+    missingUsageTurns: final.totals.missingUsageTurns,
+  };
+  assert.equal(final.totals.processedTokens, after.totals.processedTokens + 6_244);
+  assert.equal(final.totals.turns, 10);
+  assert.equal(final.totals.missingUsageTurns, 0);
+  await send(agent.id, { ...recovered, sessionCost: 0.48, mixed: true, goFirst: true }, "Go then API");
+  const goThenApi = sqlite()
+    .prepare("SELECT model, estimated_cost_usd FROM agent_usage_records WHERE turn_id = ? ORDER BY rowid")
+    .all(turnsOf(threadId)[10] ?? "");
+  assert.equal(goThenApi.length, 2);
+  assert.equal(goThenApi[0]?.model, "opencode-go/deepseek-flash");
+  assert.equal(goThenApi[0]?.estimated_cost_usd, null);
+  assert.match(String(goThenApi[1]?.model), /^another\//);
+  report.goThenApiCosts = goThenApi.map((row) =>
+    typeof row.estimated_cost_usd === "number" ? row.estimated_cost_usd : null,
+  );
+  assert.ok(Math.abs(Number(goThenApi[1]?.estimated_cost_usd) - 0.02) < 1e-9, JSON.stringify(goThenApi));
+  const stale = { ...failed, sessionCost: 0.52, earlyUpdate: true };
+  await send(agent.id, stale, "failed after an early cost update");
+  await check("newer saved cost", threadId, 11, stale, 0.04);
+  await send(agent.id, { ...recovered, sessionCost: 0.56, mixed: true, missingCost: true }, "missing second price");
+  const incomplete = sqlite()
+    .prepare("SELECT estimated_cost_usd FROM agent_usage_records WHERE turn_id = ? ORDER BY rowid")
+    .all(turnsOf(threadId)[12] ?? "");
+  assert.equal(incomplete.length, 2);
+  assert.equal(incomplete[0]?.estimated_cost_usd, 0.02);
+  assert.equal(incomplete[1]?.estimated_cost_usd, null);
+  const next = { ...fallback, sessionCost: 0.57 };
+  await send(agent.id, next, "after a missing price");
+  await check("only the next prompt's cost", threadId, 13, next, 0.01);
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

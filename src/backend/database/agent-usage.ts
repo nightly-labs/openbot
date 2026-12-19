@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { KEY_ONLY_PROVIDERS } from "@openbot/contracts/agent-providers";
+import { accountUsageCoversModel, KEY_ONLY_PROVIDERS } from "@openbot/contracts/agent-providers";
 import {
   type AgentAnalytics,
   type AgentAnalyticsInput,
@@ -37,6 +37,7 @@ export interface UsageSample {
   tokens: UsageTokens;
   baseline: boolean;
   reportedCost?: number | null;
+  reportedModelCost?: number | null;
   occurredAt?: string;
   lastRequestInputTokens?: number | null;
   requestTokens?: readonly UsageTokens[] | null;
@@ -192,15 +193,19 @@ export class AgentUsage {
           ).run(sample.agentId, sample.costCounterId, JSON.stringify({ reportedCost }));
         if ((!before && sample.baseline) || sample.turnId === "baseline") return null;
         if (sample.skipEmpty && TOKEN_KEYS.every((key) => !delta[key])) return null;
-        const reportedDelta =
+        const sessionDelta =
           sample.reportedCost === undefined ||
           sample.reportedCost === null ||
           costStartUnknown ||
           (!sample.costCounterId && before && typeof previousCost !== "number")
             ? null
             : Math.max(0, sample.reportedCost - (typeof previousCost === "number" ? previousCost : 0));
+        const modelCost = previous ? null : sample.reportedModelCost;
+        const reportedDelta = sample.reportedModelCost === undefined ? sessionDelta : modelCost;
         const reported =
-          reportedDelta === null || (sample.zeroCostUnpriced && reportedDelta === 0)
+          reportedDelta == null ||
+          (sample.provider === "opencode" && accountUsageCoversModel("opencode", sample.model)) ||
+          (sample.zeroCostUnpriced && reportedDelta === 0)
             ? null
             : { cost: reportedDelta, basis: reportedCostBasis(sample.provider) };
         const turn = databaseRow(
@@ -282,7 +287,9 @@ export class AgentUsage {
 
   startTurn(agentId: string, sessionId: string, turnId: string, provider: string, model: string): void {
     this.#core.connection
-      .prepare("INSERT OR IGNORE INTO agent_usage_activity VALUES (?, ?, ?, ?, ?, ?, 'turn', ?)")
+      .prepare(`INSERT INTO agent_usage_activity VALUES (?, ?, ?, ?, ?, ?, 'turn', ?)
+        ON CONFLICT(agent_id, activity_id) DO UPDATE SET model = excluded.model
+        WHERE excluded.provider = 'opencode' AND agent_usage_activity.model <> excluded.model`)
       .run(agentId, `turn:${sessionId}:${turnId}`, sessionId, turnId, provider, model, new Date().toISOString());
   }
 
