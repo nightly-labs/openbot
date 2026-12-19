@@ -2275,6 +2275,46 @@ const POSTIZ: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/postiz",
 };
 
+const TRAXY: MarketplacePluginDetail = {
+  id: "plugin-traxy",
+  slug: "traxy",
+  name: "traxy",
+  tagline: "B2B leads and outbound campaigns",
+  description:
+    "traxy lets agents list the workspaces a user authorized, find and review B2B leads that match the ideal customer profile, read lead signals and engagement, and prepare LinkedIn and email outbound campaigns where every message needs user approval. Each user signs in to their own traxy account through the browser.",
+  category: "research",
+  creatorName: "traxy",
+  iconUrl: "https://traxy.ai/apple-touch-icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-qualified-leads", text: "Show me the qualified leads traxy found this week." },
+    { id: "prompt-lead-signals", text: "Which leads showed strong intent signals recently?" },
+    { id: "prompt-campaign-draft", text: "Prepare a LinkedIn outbound campaign draft for my priority leads." },
+  ],
+  apps: [
+    {
+      id: "app-traxy-mcp",
+      name: "traxy",
+      description: "Lead, signal, and outbound campaign access, over the traxy MCP server with browser sign-in.",
+      iconUrl: "https://traxy.ai/apple-touch-icon.png",
+      server: {
+        name: "traxy",
+        transport: "http",
+        url: "https://api.traxy.ai/api/v1/mcp",
+        auth: [{ id: "traxy-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://traxy.ai",
+  privacyPolicyUrl: "https://traxy.ai/privacy-policy",
+  termsUrl: "https://traxy.ai/terms-of-service",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/traxy",
+};
+
 const TRYPOST: MarketplacePluginDetail = {
   id: "plugin-trypost",
   slug: "trypost",
@@ -11280,6 +11320,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   RESEND,
   OMNISEND,
   POSTIZ,
+  TRAXY,
   TRYPOST,
   BULKPUBLISH,
   COMPOSIO,
