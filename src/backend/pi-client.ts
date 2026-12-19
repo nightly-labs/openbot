@@ -362,9 +362,16 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
     failure: ProviderClientOperationError,
   ) {
     const message = failure.cause instanceof Error ? failure.cause.message : "";
-    const noOp = isPiCompactionNoOp(message);
+    // Pi answers "nothing to compact" when the session is already compact, so there is nothing
+    // left to summarize. That is a no-op, not a context-window failure: never escalate it to a
+    // fatal error, and never let it count toward the compaction failure limit, which would stop
+    // auto-compaction for the rest of the chat.
+    if (isPiCompactionNoOp(message)) {
+      logger.info("Pi has nothing to compact, so the session is already compact.", { provider: this.provider });
+      return;
+    }
     const tooSmall = isContextTooSmallFailure(message);
-    if (!noOp && !tooSmall) return yield* failure;
+    if (!tooSmall) return yield* failure;
     const usedShare = yield* thread.rpc.request({ type: "get_session_stats" }, 2_000).pipe(
       Effect.map((stats) =>
         Option.map(
@@ -375,9 +382,8 @@ export class PiAgentClient extends EventEmitter<ClientEvents> implements AgentCl
       Effect.orElseSucceed(() => Option.none<number>()),
     );
     const full = Option.exists(usedShare, (share) => share >= CONTEXT_COMPACTION_THRESHOLD);
-    if (full && tooSmall) return yield* providerFailure(new Error(this.#contextTooSmall(message)));
-    if (!noOp || full || Option.isNone(usedShare)) return yield* failure;
-    logger.info("Pi has nothing to compact, so the session is already compact.", { provider: this.provider });
+    if (full) return yield* providerFailure(new Error(this.#contextTooSmall(message)));
+    return yield* failure;
   });
 
   #contextTooSmall(reason: string): string {

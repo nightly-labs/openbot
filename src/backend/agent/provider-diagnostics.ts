@@ -174,14 +174,17 @@ export function isPiWarningDiagnostic(message: string): boolean {
   return PI_WARNING_RECORD.test(message);
 }
 
-const PI_COMPACTION_NO_OP = /^\s*(?:nothing to compact \(session too small\)|already compacted)\s*$/iu;
+// Matched as a substring, not anchored: the Pi RPC layer can wrap or prefix the
+// message (e.g. an error envelope), and a fully anchored pattern would then miss it
+// and re-throw, re-arming the compaction-failure latch. The phrases stay specific.
+const PI_COMPACTION_NO_OP = /(?:nothing to compact \(session too small\)|\balready compacted\b)/iu;
 
 export function isPiCompactionNoOp(message: string): boolean {
   return PI_COMPACTION_NO_OP.test(message);
 }
 
 const CONTEXT_TOO_SMALL =
-  /\bcannot be reduced further without losing the latest exchange\b|\bnothing to compact yet\b|\bnothing to compact \(session too small\)|\bgreater than the context length\b|\blonger than the context length\b|\bexceeds the available context size\b|\bexceed_context_size_error\b|\bcontext_length_exceeded\b|\bleaves no room for generation\b/iu;
+  /\bcannot be reduced further without losing the latest exchange\b|\bnothing to compact yet\b|\bgreater than the context length\b|\blonger than the context length\b|\bexceeds the available context size\b|\bexceed_context_size_error\b|\bcontext_length_exceeded\b|\bleaves no room for generation\b/iu;
 
 export function isContextTooSmallFailure(message: string): boolean {
   return CONTEXT_TOO_SMALL.test(message);
