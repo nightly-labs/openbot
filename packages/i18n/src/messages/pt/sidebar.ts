@@ -67,6 +67,8 @@ export const messages = {
   "sidebar.section.unassigned": "Sem pasta",
   "sidebar.section.chatCount": { one: "{count} conversa", other: "{count} conversas" },
   "sidebar.section.count": { one: "({count})", other: "({count})" },
+  "sidebar.section.newChannels": { one: "{count} novo canal", other: "{count} novos canais" },
+  "sidebar.section.newChannelsShort": { one: "{count} novo", other: "{count} novos" },
   "sidebar.section.people": "Pessoas",
   "sidebar.section.fallback": "Pasta",
   "sidebar.folder.newInside": "Nova subpasta",

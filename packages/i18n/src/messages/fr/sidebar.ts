@@ -67,6 +67,8 @@ export const messages = {
   "sidebar.section.unassigned": "Non attribué",
   "sidebar.section.chatCount": { one: "{count} discussion", other: "{count} discussions" },
   "sidebar.section.count": { one: "({count})", other: "({count})" },
+  "sidebar.section.newChannels": { one: "{count} nouveau canal", other: "{count} nouveaux canaux" },
+  "sidebar.section.newChannelsShort": { one: "{count} nouveau", other: "{count} nouveaux" },
   "sidebar.section.people": "Personnes",
   "sidebar.section.fallback": "Dossier",
   "sidebar.folder.newInside": "Nouveau sous-dossier",

@@ -64,6 +64,8 @@ export const messages = {
   "sidebar.section.unassigned": "未分配",
   "sidebar.section.chatCount": { one: "{count} 个聊天", other: "{count} 个聊天" },
   "sidebar.section.count": { one: "({count})", other: "({count})" },
+  "sidebar.section.newChannels": { one: "{count} 个新频道", other: "{count} 个新频道" },
+  "sidebar.section.newChannelsShort": { one: "新增 {count} 个", other: "新增 {count} 个" },
   "sidebar.section.people": "人员",
   "sidebar.section.fallback": "文件夹",
   "sidebar.folder.newInside": "新建子文件夹",

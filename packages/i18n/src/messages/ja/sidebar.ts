@@ -64,6 +64,8 @@ export const messages = {
   "sidebar.section.unassigned": "未割り当て",
   "sidebar.section.chatCount": { other: "チャット {count} 件" },
   "sidebar.section.count": { other: "({count})" },
+  "sidebar.section.newChannels": { other: "新しいチャンネル{count}件" },
+  "sidebar.section.newChannelsShort": { other: "新規{count}件" },
   "sidebar.section.people": "メンバー",
   "sidebar.section.fallback": "フォルダー",
   "sidebar.folder.newInside": "新しいサブフォルダー",

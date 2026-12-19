@@ -79,6 +79,18 @@ export const messages = {
     other: "{count} czatu",
   },
   "sidebar.section.count": { one: "({count})", few: "({count})", many: "({count})", other: "({count})" },
+  "sidebar.section.newChannels": {
+    one: "{count} nowy kanał",
+    few: "{count} nowe kanały",
+    many: "{count} nowych kanałów",
+    other: "{count} nowego kanału",
+  },
+  "sidebar.section.newChannelsShort": {
+    one: "{count} nowy",
+    few: "{count} nowe",
+    many: "{count} nowych",
+    other: "{count} nowego",
+  },
   "sidebar.section.people": "Osoby",
   "sidebar.section.fallback": "Folder",
   "sidebar.folder.newInside": "Nowy podfolder",

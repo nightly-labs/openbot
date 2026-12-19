@@ -7,7 +7,7 @@ import {
   sidebarFolderHeight,
   sidebarFolderParents,
 } from "@openbot/contracts/ipc";
-import { createMemo, createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal } from "solid-js";
 import type { AgentProfile } from "../../../data";
 import { currentText } from "../../../text";
 import { teamMemberName } from "../../team/TeamPersonAvatar";
@@ -423,6 +423,41 @@ export function createSidebarDataStore(deps: {
     return sectionChatIdsDeep(sectionId).length;
   }
 
+  function sectionHasHeader(sectionId: string): boolean {
+    if (!customSectionById().has(sectionId)) return props.layout.sections.length > 0;
+    return !listFiltered() || filteredChatsBySection().has(sectionId);
+  }
+
+  function sectionBodyCollapsed(sectionId: string): boolean {
+    return sectionHasHeader(sectionId) && sectionIsCollapsed(sectionId);
+  }
+
+  function sectionNewChannelCount(sectionId: string): number {
+    const ids = props.newChannelIds;
+    if (!ids?.size) return 0;
+    return sectionChatIdsDeep(sectionId).filter((id) => ids.has(id)).length;
+  }
+
+  createEffect(
+    () => {
+      const ids = props.newChannelIds;
+      if (!ids?.size || props.channelPreviewsPending) return null;
+      const visible = [...ids].filter((id) => {
+        if (!channelById().has(id) || !chatShown(id)) return false;
+        if (chatWaits(id) || chatInUnreadGroup(id)) return true;
+        if (pinnedKeys().has(sidebarPinnedItemKey({ kind: "channel", id }))) return true;
+        const section = sectionOfChat()(id);
+        return (
+          !sectionBodyCollapsed(section) && !sidebarFolderAncestors(folderParents(), section).some(sectionBodyCollapsed)
+        );
+      });
+      return visible.length ? { visible, markSeen: props.onChannelsSeen } : null;
+    },
+    (notice) => {
+      notice?.markSeen?.(notice.visible);
+    },
+  );
+
   function sectionUnreadCount(sectionId: string): number {
     let count = 0;
     for (const chatId of sectionChatIdsDeep(sectionId)) {
@@ -544,6 +579,8 @@ export function createSidebarDataStore(deps: {
     sectionAcceptsChat,
     sectionCanNest,
     sectionChatCount,
+    sectionHasHeader,
+    sectionNewChannelCount,
     sectionChildren,
     sectionIsCollapsed,
     sectionIsInside,

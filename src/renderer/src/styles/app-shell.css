@@ -2122,6 +2122,35 @@ textarea {
   color: var(--openbot-text-muted);
 }
 
+.sidebar-new-channels-short {
+  display: none;
+}
+
+@container (max-width: 260px) {
+  .sidebar-new-channels {
+    display: none;
+  }
+
+  .sidebar-new-channels-short {
+    display: inline;
+  }
+}
+
+@container (max-width: 220px) {
+  .sidebar-section-toggle:has(.sidebar-new-channels-short) {
+    position: relative;
+    padding-block-end: var(--openbot-space-4);
+  }
+
+  .sidebar-channel-notice {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: var(--openbot-space-2);
+    height: var(--openbot-space-4);
+    padding-block: 0;
+  }
+}
+
 .sidebar-folder-unread {
   min-width: 18px;
   justify-content: center;

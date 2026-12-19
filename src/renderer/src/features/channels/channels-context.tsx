@@ -74,6 +74,7 @@ export function ChannelsProvider(props: ParentProps) {
     port,
     agents: agentList,
     scopeKey: accountKey,
+    noticeScope: () => [accountKey(), selectionServerId, activeServer()?.connectionSequence ?? 0],
     readSelection: (account) =>
       account === "loading" || account === "error"
         ? null

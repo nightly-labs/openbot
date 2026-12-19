@@ -64,6 +64,8 @@ export const messages = {
   "sidebar.section.unassigned": "미지정",
   "sidebar.section.chatCount": { other: "채팅 {count}개" },
   "sidebar.section.count": { other: "({count})" },
+  "sidebar.section.newChannels": { other: "새 채널 {count}개" },
+  "sidebar.section.newChannelsShort": { other: "신규 {count}개" },
   "sidebar.section.people": "사람",
   "sidebar.section.fallback": "폴더",
   "sidebar.folder.newInside": "새 하위 폴더",

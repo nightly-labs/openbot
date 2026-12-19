@@ -64,6 +64,8 @@ export const messages = {
   "sidebar.section.unassigned": "Sin asignar",
   "sidebar.section.chatCount": { one: "{count} chat", other: "{count} chats" },
   "sidebar.section.count": { one: "({count})", other: "({count})" },
+  "sidebar.section.newChannels": { one: "{count} canal nuevo", other: "{count} canales nuevos" },
+  "sidebar.section.newChannelsShort": { one: "{count} nuevo", other: "{count} nuevos" },
   "sidebar.section.people": "Personas",
   "sidebar.section.fallback": "Carpeta",
   "sidebar.folder.newInside": "Nueva subcarpeta",

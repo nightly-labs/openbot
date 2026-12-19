@@ -245,6 +245,10 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   const alertCards = createSidebarAlertCards(activeServer, serverSettingsOpen);
 
   const channelsListed = () => channels.supported();
+  const newChannelIds = () =>
+    serverScope.loaded() && !serverScope.connection.panelsLoading && !serverScope.connection.panelsFailed
+      ? channels.newChannelIds()
+      : undefined;
   const sidebarChannels = () =>
     !channels.state.listed && (!serverScope.loaded() || channels.supported()) && serverScope.frameChannels().length > 0
       ? serverScope.frameChannels()
@@ -371,6 +375,8 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         activeDirectMemberId={activeDirectMemberId()}
         agentStates={sidebarAgentStates()}
         channelWaits={channelWaits()}
+        newChannelIds={newChannelIds()}
+        onChannelsSeen={channels.markChannelsSeen}
         channelPreviewsPending={!channels.state.listed}
         agentMoods={agentMoods()}
         layout={sidebarLayout()}
