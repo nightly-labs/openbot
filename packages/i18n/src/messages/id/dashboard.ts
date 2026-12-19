@@ -1,0 +1,30 @@
+import type { PartialTranslation } from "../../message";
+import type { messages as source } from "../en/dashboard";
+
+export const messages = {
+  "dashboard.page.title": "Dasbor",
+  "dashboard.page.openWindow": "Buka di jendela baru",
+  "dashboard.page.empty": "Minta agen menambahkan grafik, angka, atau catatan ke Dasbor.",
+  "dashboard.card.options": "Opsi untuk {title}",
+  "dashboard.card.move": "Pindahkan {title}",
+  "dashboard.card.resize": "Ubah ukuran {title}",
+  "dashboard.card.askUpdate": "Minta {agent} memperbarui",
+  "dashboard.card.remove": "Hapus",
+  "dashboard.card.chartUnavailable": "Grafik tidak dapat ditampilkan.",
+  "dashboard.card.autoUpdate": "Diperbarui otomatis",
+  "dashboard.card.autoUpdateFailed": "Pembaruan otomatis terakhir gagal",
+  "dashboard.card.source": "{agent} · “{request}”",
+  "dashboard.size.small": "Kecil",
+  "dashboard.size.wide": "Lebar",
+  "dashboard.size.tall": "Tinggi",
+  "dashboard.size.large": "Besar",
+  "dashboard.size.largeTall": "Besar, tinggi",
+  "dashboard.size.full": "Lebar penuh",
+  "dashboard.size.largeExtraTall": "Besar, ekstra tinggi",
+  "dashboard.size.fullTall": "Lebar penuh, tinggi",
+  "dashboard.size.fullExtraTall": "Lebar penuh, ekstra tinggi",
+  "dashboard.error.change": "Perubahan Dasbor tidak tersimpan.",
+  "dashboard.error.askUpdate": "Permintaan pembaruan tidak terkirim.",
+  "dashboard.error.tryAgain": "Coba lagi.",
+  "dashboard.askUpdate.prompt": "Perbarui kartu Dasbor “{title}” (ID {id}) dengan data terkini.",
+} as const satisfies PartialTranslation<typeof source>;

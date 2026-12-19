@@ -14,6 +14,7 @@ const LABELS: Record<AppLanguage, AppLanguageOption> = {
   en: { id: "en", label: "English", lang: "en" },
   fr: { id: "fr", label: "Français", lang: "fr" },
   he: { id: "he", label: "עברית", lang: "he" },
+  id: { id: "id", label: "Bahasa Indonesia", lang: "id" },
   it: { id: "it", label: "Italiano", lang: "it" },
   ja: { id: "ja", label: "日本語", lang: "ja" },
   ko: { id: "ko", label: "한국어", lang: "ko" },

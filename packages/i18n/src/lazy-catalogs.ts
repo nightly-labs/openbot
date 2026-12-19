@@ -36,6 +36,10 @@ const loaders: Record<LoadableLocale, () => Promise<LocaleCatalogs>> = {
     Promise.all([import("./messages/he/index"), import("./messages/he/source"), import("./messages/he/format")]).then(
       ([app, source, format]) => ({ app: app.he, source: source.source, format: format.messages }),
     ),
+  id: () =>
+    Promise.all([import("./messages/id/index"), import("./messages/id/source"), import("./messages/id/format")]).then(
+      ([app, source, format]) => ({ app: app.id, source: source.source, format: format.messages }),
+    ),
   it: () =>
     Promise.all([import("./messages/it/index"), import("./messages/it/source"), import("./messages/it/format")]).then(
       ([app, source, format]) => ({ app: app.it, source: source.source, format: format.messages }),
