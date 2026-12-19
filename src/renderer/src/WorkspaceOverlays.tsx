@@ -997,7 +997,8 @@ function ServerSettings() {
           members={serverSettingsMembers()}
           invites={serverSettingsInvites()}
           loading={serverSettingsLoading()}
-          loadError={serverSettingsError()}
+          loadError={serverSettingsError()?.message ?? null}
+          loadErrorReference={serverSettingsError()?.reference ?? null}
           onRetry={() => refreshServerSettings(server().id)}
           onSaveIdentity={saveServerIdentity}
           onSaveAppearance={saveServerAppearance}
