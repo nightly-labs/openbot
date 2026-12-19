@@ -99,7 +99,8 @@ export function classifyUserError(error: unknown): UserErrorKind {
 
 export function isTransferConnectionError(error: unknown): boolean {
   const reference = errorReference(error);
-  if (reference?.startsWith("http/4")) return false;
+  if (reference === "transfer/unconfirmed") return true;
+  if (reference?.startsWith("http/4") || reference?.startsWith("host/4")) return false;
   const kind = classifyUserError(error);
   if (kind === "network" || kind === "timeout") return true;
   const message = normalizeMessage(error);
