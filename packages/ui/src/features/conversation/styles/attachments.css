@@ -319,7 +319,18 @@
 }
 
 .message-attachment[data-player="video"] .attachment-media-player {
-  width: min(480px, calc(480px * (var(--media-generation-ratio))));
+  width: clamp(200px, calc(480px * (var(--media-generation-ratio))), 480px);
   max-width: 100%;
+  max-height: 480px;
   border-radius: var(--openbot-radius-lg);
+}
+
+@container media-generation-bar (width < 280px) {
+  .attachment-media-player .media-generation-bar .ui-button {
+    flex: none;
+  }
+
+  .attachment-media-player .media-generation-time {
+    display: none;
+  }
 }

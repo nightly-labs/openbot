@@ -7,7 +7,7 @@ import type {
 import { sourceText } from "@openbot/i18n/source";
 import type { AttachmentDownloadState, AttachmentDownloads } from "@openbot/ui/features/conversation/AttachmentCards";
 import { normalizeMessage } from "@openbot/user-errors/reference";
-import { createStore, onCleanup } from "solid-js";
+import { createStore } from "solid-js";
 
 export interface AttachmentDownloadCalls {
   open(input: OpenAttachmentInput): Promise<void>;
@@ -23,6 +23,8 @@ interface TrackedDownload {
 const LOCAL_SERVER_ID = "local";
 
 const NO_APP_OPENED_FILE = sourceText("error.attachment.noApp");
+const [tracked, setTracked] = createStore<Record<string, TrackedDownload>>({});
+const running = new Map<string, Promise<void>>();
 
 function downloadKey(serverId: string, attachmentId: string): string {
   return JSON.stringify([serverId, attachmentId]);
@@ -37,19 +39,7 @@ export function createAttachmentDownloads<Target>(options: {
   downloads: AttachmentDownloads;
   open(attachment: AttachmentSummary, action: FileAction, onError?: (error: unknown) => void): Promise<void>;
 } {
-  const [tracked, setTracked] = createStore<Record<string, TrackedDownload>>({});
-  const running = new Map<string, Promise<void>>();
   const initial = options.calls();
-  const unsubscribe = initial.subscribe?.((progress) => {
-    const key = downloadKey(progress.serverId, progress.attachmentId);
-    setTracked((draft) => {
-      const state = draft[key]?.state;
-      if (state?.phase !== "downloading") return;
-      state.received = progress.received;
-      state.total = progress.total;
-    });
-  });
-  onCleanup(() => unsubscribe?.());
 
   function open(attachment: AttachmentSummary, action: FileAction, onError?: (error: unknown) => void): Promise<void> {
     const serverId = options.serverId();
@@ -59,8 +49,18 @@ export function createAttachmentDownloads<Target>(options: {
     const current = tracked[key];
     if (current?.state.phase === "downloading" && current.action === action)
       return running.get(key) ?? Promise.resolve();
-    const shows =
-      serverId !== LOCAL_SERVER_ID && calls.subscribe !== undefined && current?.state.phase !== "downloading";
+    const subscribe =
+      serverId !== LOCAL_SERVER_ID && current?.state.phase !== "downloading" ? calls.subscribe : undefined;
+    const unsubscribe = subscribe?.((progress) => {
+      if (progress.serverId !== serverId || progress.attachmentId !== attachment.id) return;
+      setTracked((draft) => {
+        const state = draft[key]?.state;
+        if (state?.phase !== "downloading") return;
+        state.received = progress.received;
+        state.total = progress.total;
+      });
+    });
+    const shows = unsubscribe !== undefined;
     if (shows) {
       setTracked((draft) => {
         draft[key] = { action, state: { phase: "downloading", received: 0, total: attachment.size } };
@@ -91,11 +91,12 @@ export function createAttachmentDownloads<Target>(options: {
         },
       );
     if (!shows) return request;
-    running.set(key, request);
-    void request.then(() => {
-      if (running.get(key) === request) running.delete(key);
+    const pending = request.finally(() => {
+      unsubscribe();
+      if (running.get(key) === pending) running.delete(key);
     });
-    return request;
+    running.set(key, pending);
+    return pending;
   }
 
   const downloads: AttachmentDownloads = {
