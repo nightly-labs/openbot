@@ -11592,7 +11592,7 @@ try {
         saveMalformed.status === 400 &&
         errorIs(saveHidden, 404, sourceText("error.team.agentNotFound")) &&
         errorIs(saveMissing, 404, sourceText("error.team.agentNotFound")) &&
-        saveViewer.status === 403 &&
+        errorIs(saveViewer, 403, sourceText("error.team.agentViewOnly")) &&
         callsOf("saveSkillSuggestion").length === 0,
       [
         summary(saveUnsupported),
