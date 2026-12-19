@@ -161,6 +161,26 @@
   margin-inline-end: 3px;
 }
 
+.chat-search-failed {
+  position: absolute;
+  top: calc(100% + 4px);
+  inset-inline: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--openbot-border-strong);
+  border-radius: var(--openbot-radius-lg);
+  background: var(--openbot-bg-control);
+  padding: 6px 10px;
+  color: var(--openbot-text-primary);
+  font-size: var(--openbot-text-md);
+}
+
+.chat-search-failed span {
+  flex: 1 1 140px;
+}
+
 ::highlight(openbot-chat-search-results) {
   background: var(--openbot-accent-soft);
 }

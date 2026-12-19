@@ -687,7 +687,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         onSearchMessages={(query) =>
           activeAgent()
             ? searchAgentMessages(activeAgent()?.id ?? "", query)
-            : Promise.resolve({ messageIds: [], total: 0 })
+            : Promise.resolve({ messages: [], total: 0 })
         }
         onSearchThreads={searchThreadsAction()}
         onOpenSearchMessage={async (messageId) => {

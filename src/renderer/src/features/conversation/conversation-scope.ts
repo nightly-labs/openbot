@@ -281,8 +281,6 @@ export function createConversationViewScope(props: ConversationProps) {
     setActiveChatSearchIndex,
     chatSearchMessageIds,
     setChatSearchMessageIds,
-    chatSearchTotal,
-    setChatSearchTotal,
     sidePanelWidth,
     setSidePanelWidth,
     hiddenAwaitingReplyIds,
@@ -1155,7 +1153,6 @@ export function createConversationViewScope(props: ConversationProps) {
     setChatSearchMatches,
     chatSearchMessageIds,
     setChatSearchMessageIds,
-    setChatSearchTotal,
     setActiveChatSearchIndex,
   });
   const { closeChatSearch, moveChatSearch, setChatSearchInputElement } = search;
@@ -1183,7 +1180,6 @@ export function createConversationViewScope(props: ConversationProps) {
     setChatSearchMatches: setThreadSearchMatches,
     chatSearchMessageIds: threadSearchMessageIds,
     setChatSearchMessageIds: setThreadSearchMessageIds,
-    setChatSearchTotal: () => undefined,
     setActiveChatSearchIndex: setActiveThreadSearchIndex,
   });
   createEffect(
@@ -3211,7 +3207,9 @@ export function createConversationViewScope(props: ConversationProps) {
     chatSearchMatches,
     chatSearchOpen,
     chatSearchQuery,
-    chatSearchTotal,
+    chatSearchMessageIds,
+    chatSearchStatus: search.status,
+    retryChatSearch: search.retry,
     closeBrowserTab,
     takeBrowserControl,
     releaseBrowserControl,

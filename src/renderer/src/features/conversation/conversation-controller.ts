@@ -499,7 +499,6 @@ export function createServerConversationState(keepSidePanelFiles = false) {
   const [chatSearchMatches, setChatSearchMatches] = createSignal<ChatSearchMatch[]>([]);
   const [activeChatSearchIndex, setActiveChatSearchIndex] = createSignal(-1);
   const [chatSearchMessageIds, setChatSearchMessageIds] = createSignal<string[]>([]);
-  const [chatSearchTotal, setChatSearchTotal] = createSignal(0);
   const [hiddenAwaitingReplyIds, setHiddenAwaitingReplyIds] = createSignal<ReadonlySet<string>>(new Set());
   const [sideQuestions, setSideQuestions] = createStore<Record<string, SideQuestionState>>({});
   const [chatBrowserWindowBridges, setChatBrowserWindowBridges] = createSignal(0);
@@ -552,8 +551,6 @@ export function createServerConversationState(keepSidePanelFiles = false) {
     setActiveChatSearchIndex,
     chatSearchMessageIds,
     setChatSearchMessageIds,
-    chatSearchTotal,
-    setChatSearchTotal,
     hiddenAwaitingReplyIds,
     setHiddenAwaitingReplyIds,
     sideQuestions,
