@@ -41,6 +41,7 @@ export function justifiedGalleryLayout(
   const last = rows.at(-1);
   const previous = rows.at(-2);
   while (last && previous && last.length < options.minPerRow && previous.length > options.minPerRow) {
+    if (fullHeight(previous.slice(0, -1)) > options.maxRowHeight) break;
     const moved = previous.pop();
     if (moved === undefined) break;
     last.unshift(moved);
