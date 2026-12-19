@@ -1,3 +1,4 @@
+import type { AgentProviderRef } from "@openbot/contracts/agent-providers";
 import type { AgentMessage } from "@openbot/ui/data";
 import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
 
@@ -15,7 +16,7 @@ export function heldWhileWritten(message: AgentMessage): boolean {
 
 export function createTurnStreamHold(
   activeTurnId: () => string | null | undefined,
-): (message: AgentMessage) => boolean {
+): (message: AgentMessage, provider: AgentProviderRef | undefined) => boolean {
   const [endingTurnIds, setEndingTurnIds] = createSignal<ReadonlySet<string>>(new Set<string>());
   const endingTimers = new Set<ReturnType<typeof setTimeout>>();
   let lastTurnId = untrack(activeTurnId) ?? undefined;
@@ -33,8 +34,9 @@ export function createTurnStreamHold(
   onCleanup(() => {
     for (const timer of endingTimers) clearTimeout(timer);
   });
-  return (message) =>
+  return (message, provider) =>
     heldWhileWritten(message) &&
+    !(provider === "grok" && message.itemType === "final_answer") &&
     (message.turnId === undefined
       ? Boolean(activeTurnId()) || endingTurnIds().size > 0
       : message.turnId === activeTurnId() || endingTurnIds().has(message.turnId));

@@ -159,7 +159,7 @@ export function createScrollStore(deps: ScrollStoreDeps) {
   const held = (message: AgentMessage): boolean =>
     deps.props.channel
       ? heldWhileWritten(message) && message.senderAgentId !== undefined && channelWriters().has(message.senderAgentId)
-      : turnHeld(message);
+      : turnHeld(message, deps.props.agent?.provider);
   const updateAnswers = createMemo(() => teammateTurnAnswers(chatMessages()));
   const foldedAnswerIds = createMemo(
     () => new Set([...updateAnswers().values()].flatMap((answers) => answers.map((answer) => answer.id))),

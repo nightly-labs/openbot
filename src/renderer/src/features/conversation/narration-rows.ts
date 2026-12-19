@@ -189,10 +189,10 @@ function threadRows(
 export function naturalThreadRows(
   messages: readonly AgentMessage[],
   provider: AgentProviderRef | undefined,
-  held: (message: AgentMessage) => boolean,
+  held: (message: AgentMessage, provider: AgentProviderRef | undefined) => boolean,
   showAcpNotes: boolean,
 ): AgentMessage[] {
-  return threadRows(messages, provider, agentChatUpdate(showAcpNotes)).filter((message) => !held(message));
+  return threadRows(messages, provider, agentChatUpdate(showAcpNotes)).filter((message) => !held(message, provider));
 }
 
 export function classicThreadRows(

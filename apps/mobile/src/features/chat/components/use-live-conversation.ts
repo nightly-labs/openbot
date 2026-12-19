@@ -591,6 +591,7 @@ function createController({
       current.endedAt = null;
       if (graceTimer) clearTimeout(graceTimer);
       graceTimer = null;
+      if (provider === "grok" && answer.status === "streaming") return;
       readAnswer(answer, answer.status === "completed" && !active);
       return;
     }
