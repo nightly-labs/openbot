@@ -1374,7 +1374,8 @@ export function createConversationViewScope(props: ConversationProps) {
         if (key !== undefined) void startVoiceRecording(key);
       },
       onCancel: cancelVoiceRecording,
-      onFinish: stopVoiceRecording,
+      // A pause here sends: dictation into a thread is a spoken message, not a draft to edit.
+      onFinish: stopVoiceRecordingAndSend,
       onSend: stopVoiceRecordingAndSend,
     };
   };

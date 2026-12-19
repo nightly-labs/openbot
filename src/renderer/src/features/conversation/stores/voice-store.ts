@@ -392,8 +392,11 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
     const sendThread = resources.voiceThreadSend;
     const chunks = resources.voiceChunks;
     const submitRequest = resources.voiceSubmitRequest;
-    const notice = stopNotice;
+    let notice = stopNotice;
     stopNotice = null;
+    // A pause that sends acknowledges itself as "sending" rather than with the keep-as-draft
+    // wording: the finish control on both composers now sends the dictated message.
+    if (sendThread || submitRequest) notice = "sending";
     const offerLanguageChoice = usesDefaultParakeet;
     usesDefaultParakeet = false;
     const cloud = resources.voiceCloudStream;
@@ -449,6 +452,23 @@ export function createVoiceStore(deps: VoiceStoreDeps) {
       });
       if (resources.voiceDisposed) return;
       if (threadKey !== undefined) {
+        // A dictation into a conversation's thread composer took this branch and returned, so
+        // noteDictatedMessage was never called for it: no followSpeechModel, no warmSpeech, and so
+        // no spoken reply and no read-aloud state. The main composer path below does call it, which
+        // is why the failure looks like a broken speech model rather than a skipped call.
+        //
+        // Measured 2026-12-15 19:46-19:47Z on the patched copy: two dictations with real audio
+        // (voice:transcribe 4006 ms and 2440 ms), a send at 19:47:21Z, and zero speech IPC for the
+        // whole session, while the same app had run voice:get-speech-model-status and
+        // voice:warm-speech earlier that day. A thread reply is read aloud for the same reason a
+        // main-chat reply is: the user spoke the message. The turn is tracked on the agent key,
+        // which is what readDictatedReplies matches on, so no thread key is needed here.
+        if (!deps.props.runtime)
+          noteDictatedMessage(
+            { agentId: targetAgentId, serverId: targetServerId },
+            result.text,
+            { channel: deps.props.channel?.id === targetAgentId },
+          );
         deps.thread?.appendTranscript(threadKey, result.text);
         if (notice) deps.thread?.reportStop(notice);
         if (sendThread) await deps.thread?.send(threadKey);

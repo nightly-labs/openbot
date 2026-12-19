@@ -3,11 +3,14 @@ import { currentText } from "@openbot/ui/text";
 import { normalizeMessage } from "@openbot/user-errors/reference";
 import { currentDevicePlatform } from "../../send-shortcut-preference";
 
-export type VoiceStopNotice = "limit" | "microphone";
+export type VoiceStopNotice = "limit" | "microphone" | "sending";
 
 const VOICE_STOP_NOTICE_TEXT = {
   limit: "composer.voice.limitReached",
   microphone: "composer.voice.microphoneStopped",
+  // Finishing a dictation now sends it, so the acknowledgment says the message is going out
+  // rather than saying what was said is left in the composer.
+  sending: "common.sending",
 } as const satisfies Record<VoiceStopNotice, AppTextKey>;
 
 const SILENT_MICROPHONE_HELP_TEXT = {

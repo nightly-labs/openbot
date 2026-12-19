@@ -149,7 +149,6 @@ export function ConversationComposer() {
     setShowComposerActions,
     showComposerActions,
     startVoiceRecording,
-    stopVoiceRecording,
     cancelVoiceRecording,
     submitComposer,
     steerComposer,
@@ -1118,7 +1117,9 @@ export function ConversationComposer() {
                   blocked={!(props.agent || channel) || !agentReady() || threadVoiceBusy() || voiceConversationOpen()}
                   onStart={() => void startVoiceRecording()}
                   onCancel={cancelVoiceRecording}
-                  onFinish={stopVoiceRecording}
+                  // A pause sends: the finish control submits the dictated message the same way the
+                  // send control does, instead of leaving it in the composer.
+                  onFinish={sendFromButton}
                   onSend={sendFromButton}
                   send={<SendControl />}
                 />
