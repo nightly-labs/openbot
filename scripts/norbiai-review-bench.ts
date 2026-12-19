@@ -143,7 +143,21 @@ function review(pair: ReturnType<typeof prepare>, variant: Variant, index: numbe
       env: { FULL_REVIEW: "true", GITHUB_REPOSITORY: "offline/review", REVIEW_TIMEOUT_MS: "900000" },
     });
     const { data, meta } = result.posted();
-    if (data.status === "error") throw new Error(`#${sample.pr} review did not complete. ${data.error}`);
+    const { tokens, seconds, toolCalls } = meta;
+    if (data.status === "error") {
+      assert(live, `#${sample.pr} review did not complete. ${data.error}`);
+      return {
+        baseTree,
+        line,
+        passed: false,
+        matched: false,
+        findings: [],
+        error: String(data.error),
+        tokens,
+        seconds,
+        toolCalls,
+      };
+    }
     assert(data.status === "pass" || data.status === "fail");
     assert.equal(meta.effort, "high");
     assert.equal(meta.model, "gemini-4-neon");
@@ -169,16 +183,7 @@ function review(pair: ReturnType<typeof prepare>, variant: Variant, index: numbe
       assert.equal(passed, variant === "before" ? expected === "target" : ["clear", "advisory"].includes(expected));
       return { baseTree, line, inputBytes: Buffer.byteLength(prompt), control: expected };
     }
-    return {
-      baseTree,
-      line,
-      passed,
-      matched,
-      findings,
-      tokens: meta.tokens,
-      seconds: meta.seconds,
-      toolCalls: meta.toolCalls,
-    };
+    return { baseTree, line, passed, matched, findings, error: undefined, tokens, seconds, toolCalls };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -222,6 +227,9 @@ function main() {
     const score =
       live && complete
         ? {
+            failedReviews: results.flatMap((r) =>
+              (["broken", "fixed"] as const).filter((side) => r[side].error).map((side) => `${r.pr} ${side}`),
+            ),
             missed: results.filter((r) => !r.broken.passed).map((r) => r.pr),
             blockedAfterFix: results.filter((r) => !r.fixed.passed).map((r) => r.pr),
             repeatedAfterFix: results.filter((r) => r.fixed.matched).map((r) => r.pr),

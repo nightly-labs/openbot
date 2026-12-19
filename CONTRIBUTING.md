@@ -207,7 +207,9 @@ with a neutral title and no original commit messages, prior findings or expected
 - Read `.openbot-build/norbiai-review-bench-*.json`. Only a complete live run gives a score.
   A match needs a blocker in the expected file and line range. Its text must match patterns for
   both the trigger and the failure. The PR title alone cannot give a match.
-  `missed` lists cases without a match. `blockedAfterFix` lists fixes with any blocker.
+  `failedReviews` lists reviews that did not complete, for example after the 15-minute limit. A
+  failed review counts as a miss or as a blocked fix. `missed` lists cases without a match.
+  `blockedAfterFix` lists fixes with any blocker.
   `repeatedAfterFix` lists fixes that still match the original issue. Check the recorded findings
   before you classify an alert as false. A different bug can remain, and the wording can vary.
 
