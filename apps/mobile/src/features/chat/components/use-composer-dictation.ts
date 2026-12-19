@@ -41,6 +41,7 @@ export function useComposerDictation({
     readDraftRef.current = readDraft;
   });
   const dictatedRef = useRef<string | null>(null);
+  const sendWaits = useRef(false);
   const presence = useSharedValue(0);
   const dictation = useVoiceDictation({
     enabled,
@@ -73,14 +74,17 @@ export function useComposerDictation({
   const finish = useCallback(async () => {
     if (!activeRef.current) return true;
     moveTo(false);
-    if ((await stop()) !== "empty" || AppState.currentState !== "active") return true;
+    if ((await stop()) !== "empty" || sendWaits.current || AppState.currentState !== "active") return true;
     showNotice(noWordsNotice);
     return false;
   }, [moveTo, stop]);
 
   const finishDraft = useCallback(async () => {
     if (activeRef.current) moveTo(false);
-    const end = await stop();
+    sendWaits.current = true;
+    const end = await stop().finally(() => {
+      sendWaits.current = false;
+    });
     return end === "incomplete" ? null : (dictatedRef.current ?? readDraftRef.current());
   }, [moveTo, stop]);
 
