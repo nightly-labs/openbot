@@ -371,6 +371,7 @@ interface AcpTurn {
   textToolCallAt: number | null;
   answerPaused: boolean;
   answerOptional: boolean;
+  allowEmptyTaskUpdate?: boolean;
   messages: ThreadItem[];
   toolNames: Map<string, string>;
   toolKinds: Map<string, string>;
@@ -1622,6 +1623,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         if (turnChanged() || (!steer && !turn.answered))
           return yield* providerFailure(new Error(sourceText("error.backend.steerTurnChanged")));
         turn.quietNoUpdate = false;
+        turn.allowEmptyTaskUpdate = false;
         if (steer) yield* this.#steerSession(steer, thread, turn, getString(params, "clientUserMessageId"), blocks);
         else
           yield* turn.steerLock.withPermit(
@@ -2978,10 +2980,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       thread.promptsSinceInstructions = 1;
     }
     thread.wakesAfterCommands = isRecord(params) && params.wakeAfterCommands === true;
+    const answerOptional = isRecord(params) && params.answerOptional === true;
+    const taskUpdate = answerOptional && params.taskUpdate === true;
     const turn = this.#beginTurn(thread, turnId, {
       unprompted: false,
-      answerOptional: isRecord(params) && params.answerOptional === true,
+      answerOptional: answerOptional && !taskUpdate,
     });
+    turn.allowEmptyTaskUpdate = taskUpdate;
     turn.task = yield* Effect.forkIn(this.#consumePrompt(thread, turn, blocks, params), this.#scope, {
       startImmediately: true,
     });
@@ -3306,9 +3311,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           yield* this.#endAgentProcess(this.options.signInMessage);
           return;
         }
-        turn.failureCause = reported?.causeCode ?? "empty_answer";
-        yield* this.#completeTurn(thread, turn, "failed", reported?.message ?? emptyAnswerFailure);
-        return;
+        if (!turn.allowEmptyTaskUpdate || reported) {
+          turn.failureCause = reported?.causeCode ?? "empty_answer";
+          yield* this.#completeTurn(thread, turn, "failed", reported?.message ?? emptyAnswerFailure);
+          return;
+        }
       }
       const sdkHarness = this.#flavor.sdkHarness;
       const textToolCallAt = turn.textToolCallAt;
@@ -4255,7 +4262,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         return;
       }
       if (!turn.text.trim() && this.#flavor.emptyReplyChunk?.test(update.content.text)) {
-        if (turn.answerOptional) return;
+        if (turn.answerOptional || turn.allowEmptyTaskUpdate) return;
         turn.receivedOutput = true;
         turn.failureCause = "empty_answer";
         turn.providerError = sourceText("error.provider.acpNoAnswer", { provider: this.#label });
@@ -4381,6 +4388,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       return;
     }
     if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
+      turn.allowEmptyTaskUpdate = false;
       turn.receivedOutput = true;
       if (update.sessionUpdate === "tool_call") {
         this.#completeThought(thread, turn);

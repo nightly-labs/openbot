@@ -52,6 +52,10 @@ const PARTIAL_WITH_NOTICE =
   "The release notes\n\n⚠️ No reply: scripted didn't produce a reply this time, even after retries. Send `continue` to try again, or switch models with /model.";
 const HERMES_TURNS = [
   { prompt: "NOTICE", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
+  { prompt: "EMPTY", answerOptional: true, taskUpdate: true, status: "completed", reply: "", error: null },
+  { prompt: "NOTICE", answerOptional: true, taskUpdate: true, status: "completed", reply: "", error: null },
+  { prompt: "TOOL NOTICE", answerOptional: true, taskUpdate: true, status: "failed", reply: "", error: NO_ANSWER },
+  { prompt: "ANSWER", answerOptional: true, taskUpdate: true, status: "completed", reply: "Done.", error: null },
   { prompt: "GERMAN", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
   { prompt: "PREFIXLESS", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
   { prompt: "TOOL NOTICE", answerOptional: false, status: "failed", reply: "", error: NO_ANSWER },
@@ -106,6 +110,7 @@ interface HermesCase {
   flavor: string;
   prompt: string;
   answerOptional: boolean;
+  taskUpdate?: boolean;
   status: string | null;
   reply: string;
   error: string | null;
@@ -230,12 +235,14 @@ try {
       const result = await runTurn(hermesClient, threadId, {
         text: turn.prompt,
         answerOptional: turn.answerOptional,
+        taskUpdate: "taskUpdate" in turn,
         timeoutMs: 30_000,
       });
       report.hermesEmptyReply.push({
         flavor: entry.name,
         prompt: turn.prompt,
         answerOptional: turn.answerOptional,
+        taskUpdate: "taskUpdate" in turn,
         ...result,
       });
       const name = `${entry.name} Hermes, ${turn.prompt}${turn.answerOptional ? ", answer optional" : ""}`;
@@ -247,6 +254,14 @@ try {
     hermesClient.on("notification", (n) => {
       if (n.method === "error") cause = getString(n.params, "causeCode");
     });
+    const failedUpdate = await runTurn(hermesClient, threadId, {
+      text: "FAIL:timeout",
+      answerOptional: true,
+      taskUpdate: true,
+      timeoutMs: 10_000,
+    });
+    assert.equal(failedUpdate.status, "failed");
+    assert.equal(cause, "timeout");
     for (const [reason, expected] of HERMES_FAILURES) {
       cause = null;
       const result = await runTurn(hermesClient, threadId, { text: `FAIL:${reason}`, timeoutMs: 10_000 });

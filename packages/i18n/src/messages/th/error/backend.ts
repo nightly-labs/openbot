@@ -553,6 +553,7 @@ export const messages = {
   "error.backend.taskUnfinishedLimit": "เอเจนต์นี้มีงานที่ยังไม่เสร็จ {count} งานแล้ว เริ่มงานอื่นเมื่องานใดงานหนึ่งสิ้นสุด",
   "error.backend.taskOpenLimitReached": "เอเจนต์นี้มีงานที่เปิดอยู่ {count} งาน ปิดงานหนึ่ง แล้วเริ่มหรือเปิดงานอื่น",
   "error.backend.taskRemoteUnsupported": "งานใช้ได้เฉพาะกับเอเจนต์บนคอมพิวเตอร์เครื่องนี้",
+  "error.backend.taskFollowUpFailed": "การดำเนินการกับข้อความติดตามใน “{title}” เวลา {time} UTC ล้มเหลว {reason}",
   "error.backend.taskMessageFailed": "OpenBot ไม่สามารถส่งข้อความถึงงานได้ ลองอีกครั้งภายหลัง",
   "error.backend.taskStartFailed": "OpenBot ไม่สามารถเริ่มงานได้ ทำงานในรอบนี้แทน",
   "error.backend.uiBlockActionRunning": "OpenBot ยังทำสิ่งนี้อยู่ รอจนกว่าจะเสร็จ",

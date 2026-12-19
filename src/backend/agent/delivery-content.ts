@@ -213,6 +213,10 @@ function skippedRoutineRunsNote(skipped: SkippedRoutineRuns): string {
   return `OpenBot note, not from the user: ${runs} of this routine did not happen before this run. Reason: ${reasons.map((reason) => reason.replace(/\.$/u, "")).join("; ")}. Start your answer with this, in plain words: how many runs did not happen, the reason as OpenBot gives it (do not guess another cause), what the user missed, and what to change if it can happen again. Then report this run.`;
 }
 
+export function informationalTaskTurn(deliveries: readonly DeliveryContext[]): boolean {
+  return deliveries.length > 0 && deliveries.every((item) => item.informationalTaskUpdate);
+}
+
 export interface TaskReportState {
   taskId: string;
   title: string;
@@ -619,7 +623,9 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
   } else if (delivery.sender.kind === "agent" && delivery.sender.agentId === delivery.recipientAgentId) {
     text = [
       "This message comes from your own chat, which started this task with openbot.start_task. The task is a separate conversation beside that chat.",
-      "Do the work here, and do not end your turn while background work of yours still runs. End with a compact result that has the data your chat needs, without your steps: OpenBot sends your final answer to your chat. Do not send it with openbot.send_message.",
+      context.informationalTaskUpdate
+        ? "This is information only. No action or reply is needed. You can end this turn silently."
+        : "Do the work here, and do not end your turn while background work of yours still runs. End with a compact result that has the data your chat needs, without your steps: OpenBot sends your final answer to your chat. Do not send it with openbot.send_message.",
       COLLABORATOR_SEPARATOR,
       displayText,
     ].join("\n");
