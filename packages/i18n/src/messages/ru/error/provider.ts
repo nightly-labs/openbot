@@ -476,6 +476,8 @@ export const messages = {
     "Claude Code использует недействительный ключ API Anthropic вместо вашего плана Claude. Удалите ключ из настроек Claude Code или из переменных среды, затем перезапустите OpenBot.",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code отправляет запросы на {host}, а не в Anthropic: этот адрес API задан в настройках Claude Code или в переменных окружения. {host} отклонил запрос из-за баланса аккаунта, а не из-за тарифа Claude. Пополните баланс аккаунта {host} или выберите другую модель в меню моделей агента.\n{detail}",
+  "error.provider.claudeCustomEndpointAccountBilling":
+    "Аккаунт Claude этого агента использует {host}, и {host} отклонил запрос из-за баланса. Пополните баланс там или выберите другой аккаунт Claude в меню моделей. Аккаунты добавляются в разделе Провайдеры > Claude.\n{detail}",
   "error.provider.claudeServiceBlocked":
     "Сервис Claude заблокировал этот запрос. Обычно это короткий сбой на стороне Claude, а не проблема с вашим аккаунтом. Отправьте сообщение снова через несколько минут.",
   "error.provider.foreignReasoning":

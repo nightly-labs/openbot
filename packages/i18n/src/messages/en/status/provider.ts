@@ -44,6 +44,8 @@ export const messages = defineMessages("status.provider", {
     "Claude answered at the standard speed. Claude Code could not use fast mode for this turn.",
   "status.provider.claudeOwnApiKey":
     "Claude Code is set to use an Anthropic API key. Anthropic bills each request to the key's API credit, not to your Claude plan. To use your plan, remove the key from the Claude Code settings or the environment variables, then restart OpenBot.",
+  "status.provider.claudeCustomApiHost":
+    "Claude Code sends the requests of this account to {host}, not to Anthropic. The Claude Code settings or the environment variables set this address.",
   "status.provider.accountRemovesAfterTurn":
     "OpenBot removes this account when the running turns end. Its agents then use other accounts.",
 });

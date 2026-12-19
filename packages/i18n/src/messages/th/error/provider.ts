@@ -431,6 +431,8 @@ export const messages = {
     "Claude Code ใช้คีย์ API ของ Anthropic ที่ไม่ถูกต้องแทนแพ็กเกจ Claude ของคุณ ลบคีย์นี้ออกจากการตั้งค่า Claude Code หรือตัวแปรสภาพแวดล้อม แล้วรีสตาร์ต OpenBot",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code ส่งคำขอไปยัง {host} ไม่ใช่ Anthropic: การตั้งค่า Claude Code หรือตัวแปรสภาพแวดล้อมกำหนดที่อยู่ API นี้ {host} ปฏิเสธคำขอเพราะยอดเงินในบัญชี ไม่ใช่เพราะแพ็กเกจ Claude ของคุณ เติมเงินในบัญชี {host} หรือเลือกโมเดลอื่นในเมนูโมเดลของเอเจนต์\n{detail}",
+  "error.provider.claudeCustomEndpointAccountBilling":
+    "บัญชี Claude ของเอเจนต์นี้ใช้ {host} ซึ่งปฏิเสธคำขอเพราะยอดเงินคงเหลือ เติมเงินที่นั่น หรือเลือกบัญชี Claude อื่นในเมนูโมเดล เพิ่มบัญชีได้ที่ ผู้ให้บริการ > Claude\n{detail}",
   "error.provider.claudeServiceBlocked":
     "บริการของ Claude บล็อกคำขอนี้ โดยปกติเป็นปัญหาชั่วคราวฝั่ง Claude ไม่ใช่ปัญหาของบัญชีคุณ ส่งข้อความอีกครั้งในอีกสักครู่",
   "error.provider.foreignReasoning":

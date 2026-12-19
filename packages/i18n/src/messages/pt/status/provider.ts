@@ -47,6 +47,8 @@ export const messages = {
     "O Claude respondeu na velocidade padrão. O Claude Code não pôde usar o modo rápido neste turno.",
   "status.provider.claudeOwnApiKey":
     "O Claude Code está configurado para usar uma chave de API da Anthropic. A Anthropic cobra cada solicitação no crédito de API da chave, não no seu plano do Claude. Para usar o seu plano, remova a chave das configurações do Claude Code ou das variáveis de ambiente e reinicie o OpenBot.",
+  "status.provider.claudeCustomApiHost":
+    "O Claude Code envia as solicitações desta conta para {host}, não para a Anthropic. As configurações do Claude Code ou as variáveis de ambiente definem este endereço.",
   "status.provider.accountRemovesAfterTurn":
     "O OpenBot remove esta conta quando os turnos em andamento terminam. Os agentes dela passam a usar outras contas.",
 } as const satisfies PartialTranslation<typeof source>;
