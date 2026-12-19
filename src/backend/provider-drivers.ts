@@ -110,8 +110,11 @@ import { MuseAgentClient } from "./muse-client";
 import { isPublicAddress } from "./network-address";
 import {
   openCodeAgentDefaultsEnv,
+  openCodeKeyVariableValues,
   openCodeUserConfigHasMediaSetup,
+  openCodeUserConfigProviderKeys,
   openCodeUserExperimental,
+  withoutSecretValues,
 } from "./opencode-agent-defaults";
 import {
   CUSTOM_ENDPOINT_SILENCE_MS,
@@ -132,8 +135,9 @@ import {
   hasOpenCodeProviderKey,
   readOpenCodeGoUsage,
   readOpenCodeMediaProviders,
-  readOpenCodeRefusalStatus,
+  readOpenCodeRefusal,
   readOpenCodeStoredKey,
+  readOpenCodeStoredSecrets,
 } from "./opencode-usage";
 import { openCodeWindowsShellEnv } from "./opencode-windows-shell";
 import { openRouterServiceTiers } from "./openrouter-service-tiers";
@@ -1120,10 +1124,24 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         },
         savedKey: (modelId) =>
           Boolean(context.apiKey("opencode")) && (modelId?.toLowerCase().startsWith("opencode-go/") ?? false),
-        providerKeyStored: (provider) =>
-          Effect.runSync(hasOpenCodeProviderKey(provider, { ...process.env, ...context.agentEnvironment?.() })),
-        providerRefusalStatus: (sessionId) =>
-          Effect.runSync(readOpenCodeRefusalStatus(sessionId, { ...process.env, ...context.agentEnvironment?.() })),
+        providerKeyStored: (provider, cwd) => {
+          const env = { ...process.env, ...context.agentEnvironment?.() };
+          return (
+            Effect.runSync(hasOpenCodeProviderKey(provider, env)) ||
+            openCodeUserConfigProviderKeys(env, cwd).has(provider)
+          );
+        },
+        providerRefusal: (sessionId, cwd) => {
+          const env = { ...process.env, ...context.agentEnvironment?.() };
+          const refusal = Effect.runSync(readOpenCodeRefusal(sessionId, env));
+          if (!refusal?.reason) return refusal;
+          const secrets = [
+            ...[...openCodeUserConfigProviderKeys(env, cwd).values()].flat(),
+            ...Effect.runSync(readOpenCodeStoredSecrets(env)),
+            ...openCodeKeyVariableValues(env),
+          ];
+          return { ...refusal, reason: withoutSecretValues(refusal.reason, secrets) };
+        },
         savedKeyShadowed: () => {
           const ownKey = Effect.runSync(
             readOpenCodeStoredKey(OPENCODE_GO_PROVIDER, { ...process.env, ...context.agentEnvironment?.() }),

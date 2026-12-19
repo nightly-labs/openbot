@@ -123,13 +123,18 @@ const readOwnCredentials = Effect.fn("OpenCode.readOwnCredentials")(function* ()
 const AuthFileEntries = Schema.Record(Schema.String, Schema.Unknown);
 const AuthFileEntry = Schema.Struct({ type: Schema.String });
 
-const readAuthFileProviders = Effect.fn("OpenCode.readAuthFileProviders")(function* (env: NodeJS.ProcessEnv) {
-  const authText =
+const readAuthFileText = Effect.fn("OpenCode.readAuthFileText")(function* (env: NodeJS.ProcessEnv) {
+  return (
     env.OPENCODE_AUTH_CONTENT ||
     (yield* Effect.try({
       try: () => readFileSync(join(openCodeDataDirectory(env), "auth.json"), "utf8"),
       catch: (cause) => new OpenCodeUsageFailed({ cause }),
-    }).pipe(Effect.orElseSucceed(() => "")));
+    }).pipe(Effect.orElseSucceed(() => "")))
+  );
+});
+
+const readAuthFileProviders = Effect.fn("OpenCode.readAuthFileProviders")(function* (env: NodeJS.ProcessEnv) {
+  const authText = yield* readAuthFileText(env);
   const entries = Schema.decodeUnknownOption(Schema.fromJsonString(AuthFileEntries))(authText);
   if (Option.isNone(entries)) return [];
   return Object.entries(entries.value)
@@ -159,6 +164,44 @@ export const hasOpenCodeProviderKey = Effect.fn("OpenCode.hasProviderKey")(funct
 ) {
   if ((yield* readAuthFileProviders(env)).includes(provider)) return true;
   return yield* hasStoredCredential(env, PROVIDER_CREDENTIAL_QUERY, provider);
+});
+
+const StoredSecretFields = Schema.Struct({
+  key: Schema.optional(Schema.String),
+  access: Schema.optional(Schema.String),
+  refresh: Schema.optional(Schema.String),
+});
+
+const decodeStoredSecretFields = Schema.decodeUnknownOption(StoredSecretFields);
+
+const decodeStoredSecretRow = Schema.decodeUnknownOption(Schema.fromJsonString(StoredSecretFields));
+
+function storedSecretValues(fields: Option.Option<typeof StoredSecretFields.Type>): string[] {
+  if (Option.isNone(fields)) return [];
+  const { key, access, refresh } = fields.value;
+  return [key, access, refresh].flatMap((value) => (value?.trim() ? [value.trim()] : []));
+}
+
+const ACTIVE_CREDENTIAL_VALUES_QUERY = "SELECT value FROM credential WHERE active IS NOT 0";
+
+export const readOpenCodeStoredSecrets = Effect.fn("OpenCode.readStoredSecrets")(function* (env: NodeJS.ProcessEnv) {
+  const entries = Schema.decodeUnknownOption(Schema.fromJsonString(AuthFileEntries))(yield* readAuthFileText(env));
+  const fileSecrets = Option.isSome(entries)
+    ? Object.values(entries.value).flatMap((entry) => storedSecretValues(decodeStoredSecretFields(entry)))
+    : [];
+  const databasePath = openCodeDatabasePath(env);
+  if (env.OPENCODE_AUTH_CONTENT || !databasePath) return fileSecrets;
+  const rows = yield* Effect.try({
+    try: () =>
+      readOpenCodeDatabase(databasePath, (database) =>
+        database
+          .prepare(ACTIVE_CREDENTIAL_VALUES_QUERY)
+          .all()
+          .flatMap((row) => (typeof row.value === "string" ? [row.value] : [])),
+      ),
+    catch: (cause) => new OpenCodeUsageFailed({ cause }),
+  }).pipe(Effect.orElseSucceed((): string[] => []));
+  return [...fileSecrets, ...rows.flatMap((row) => storedSecretValues(decodeStoredSecretRow(row)))];
 });
 
 const readStoredCredentialProviders = Effect.fn("OpenCode.readStoredCredentialProviders")(function* (
@@ -258,10 +301,21 @@ export const hasOpenCodeMediaSignIn = Effect.fn("OpenCode.hasMediaSignIn")(funct
 });
 
 const RefusedTurn = Schema.Struct({
-  error: Schema.Struct({ type: Schema.Literal("provider.auth"), status: Schema.Finite }),
+  error: Schema.Struct({
+    type: Schema.Literal("provider.auth"),
+    status: Schema.optionalKey(Schema.Finite),
+    message: Schema.optionalKey(Schema.String),
+  }),
 });
 
-export const readOpenCodeRefusalStatus = Effect.fn("OpenCode.readRefusalStatus")(function* (
+const UNREADABLE_REASON = "<none>";
+
+function shownReason(message: string | undefined): string | null {
+  const reason = message?.trim() ?? "";
+  return reason && reason.toLowerCase() !== UNREADABLE_REASON ? reason : null;
+}
+
+export const readOpenCodeRefusal = Effect.fn("OpenCode.readRefusal")(function* (
   sessionId: string,
   env: NodeJS.ProcessEnv,
 ) {
@@ -277,7 +331,9 @@ export const readOpenCodeRefusalStatus = Effect.fn("OpenCode.readRefusalStatus")
     catch: (cause) => new OpenCodeUsageFailed({ cause }),
   }).pipe(Effect.orElseSucceed(() => undefined));
   const refused = Schema.decodeUnknownOption(Schema.fromJsonString(RefusedTurn))(row?.data);
-  return Option.isSome(refused) ? refused.value.error.status : null;
+  if (Option.isNone(refused)) return null;
+  const { status, message } = refused.value.error;
+  return { status: status ?? null, reason: shownReason(message) };
 });
 
 interface AuthFileApiKey {

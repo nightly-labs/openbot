@@ -53,6 +53,7 @@ import {
   type AcpCustomEndpoint,
   type AcpFlavor,
   type AcpMcpServerFailure,
+  type AcpProviderRefusal,
   type AcpReplyEvent,
   type AcpRetryCause,
   type AcpRetryNotice,
@@ -626,8 +627,8 @@ export interface AcpProviderOptions {
   customEndpoint?: (modelId: string | null) => AcpCustomEndpoint | null;
   localModel?: (modelId: string | null) => boolean;
   savedKey?: (modelId: string | null) => boolean;
-  providerKeyStored?: (provider: string) => boolean;
-  providerRefusalStatus?: (sessionId: string) => number | null;
+  providerKeyStored?: (provider: string, cwd: string) => boolean;
+  providerRefusal?: (sessionId: string, cwd: string) => AcpProviderRefusal | null;
   savedKeyShadowed?: () => boolean;
   redactValues?: () => readonly string[];
   profileGeneration?: boolean;
@@ -5408,9 +5409,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           thread.currentModelId,
           endpoint,
           this.options.savedKey?.(thread.currentModelId) ?? false,
-          (provider) => this.options.providerKeyStored?.(provider) ?? false,
+          (provider) => this.options.providerKeyStored?.(provider, thread.cwd) ?? false,
           this.#label,
-          () => this.options.providerRefusalStatus?.(thread.id) ?? null,
+          () => this.options.providerRefusal?.(thread.id, thread.cwd) ?? null,
           () => this.options.savedKeyShadowed?.() ?? false,
           answer,
         ) ??

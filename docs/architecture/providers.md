@@ -1185,19 +1185,33 @@ same, and the text stays `error.provider.opencodeAuthRequired`.
 OpenCode 2.2.5 sends a 401 and a 403 as the same `-32000`, but it keeps the provider's status in the
 newest `session_message` row of the failed turn (`{"error":{"type":"provider.auth","status":403,…}}`).
 OpenCode Go answers a bad key with 401, and refuses a valid key with 403, for example when the Go
-plan is not active or the network is blocked. The client's `providerRefusalStatus` option reads that
-row read-only (`readOpenCodeRefusalStatus` in `opencode-usage.ts`), and with a saved key a 403 shows
+plan is not active or the network is blocked. The client's `providerRefusal` option reads that
+row read-only (`readOpenCodeRefusal` in `opencode-usage.ts`), and with a saved key a 403 shows
 `error.provider.opencodeGoRequestRefused`, which does not ask for a new key (#12281). No row, another
 status, or a database that cannot be read keeps `error.provider.opencodeKeyRefused`.
 
 OpenCode 2.3.0 also sends each HTTP 401 and 403 of a provider as this `-32000`, with no status, also
 when a firewall blocks a VPN address (#10166). The client's `providerKeyStored` option then reads
 OpenCode's own store (`hasOpenCodeProviderKey` in `opencode-usage.ts`): an active `credential` row
-of OpenCode 2, an `auth.json` entry, or `OPENCODE_AUTH_CONTENT`. With a key for the provider, the
-flavor shows `error.provider.opencodeProviderRefused`: the provider refused the request, and a VPN,
-a proxy or a blocked country can be the cause. A key in an environment variable or a config file is
-not found, so the text stays `error.provider.opencodeAuthRequired`. An `opencode-go/` model keeps
-that text too, because it names the fix in OpenBot's settings for an expired Go key.
+of OpenCode 2, an `auth.json` entry, or `OPENCODE_AUTH_CONTENT`. It also reads the user's OpenCode
+config files (`openCodeUserConfigProviderKeys` in `opencode-agent-defaults.ts`): `config.json`,
+`opencode.json` and `opencode.jsonc` in the global config folders, `OPENCODE_CONFIG`, and
+`opencode.json(c)` and `.opencode/opencode.json(c)` from the agent folder up to the folder that holds
+`.git`, and `OPENCODE_CONFIG_CONTENT`. An `apiKey`, `authToken`, `accessToken` or `gatewayApiKey`
+in `provider.<id>.options` (OpenCode 1) or `providers.<id>.settings` (OpenCode 2) is a key when it is
+not empty after OpenBot replaces its `{env:…}` and `{file:…}` references, as OpenCode does. A
+reference to an unset variable or a missing file is no key (#32530). Each provider entry is decoded
+alone, so one bad entry does not hide the others. With a key for the provider, the flavor shows the provider's reason when
+the `session_message` row has one: `error.provider.opencodeProviderRefusedReason`, with the
+`error.message` of the row on one line, cut to 200 characters. An empty message or OpenCode's
+`<none>` is no reason. Before the reason is shown, these values become `[redacted]`: the config
+keys with their resolved references, the keys and tokens in `auth.json` (or
+`OPENCODE_AUTH_CONTENT`) and in the active `credential` rows, and the values of the `*_API_KEY` and
+`*_TOKEN` variables of the agent. Then the client's redaction masks the known key formats. With no reason, a 401 shows `error.provider.opencodeProviderKeyRefused`, and other
+statuses show `error.provider.opencodeProviderRefused`: the provider refused the request, and a VPN,
+a proxy or a blocked country can be the cause. A key only in an environment variable is not found, so
+the text stays `error.provider.opencodeAuthRequired`. An `opencode-go/` model keeps that text too,
+because it names the fix in OpenBot's settings for an expired Go key.
 
 A `credential` row for `opencode-go` wins over OpenBot's saved key, and OpenBot cannot override it
 (OpenCode issue anomalyco/opencode#58394). With a saved key, the client's `savedKeyShadowed` option

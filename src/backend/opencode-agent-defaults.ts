@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Option, Schema } from "effect";
 import { openCodeDatabasePath, readOpenCodeDatabase } from "./opencode-usage";
@@ -215,6 +215,129 @@ export function openCodeUserConfigHasMediaSetup(
     const text = readTextOrNull(file);
     return text !== null && configHasMediaSetup(text, paysForMedia);
   });
+}
+
+const ProviderKeyFields = Schema.Struct({
+  apiKey: Schema.optional(Schema.String),
+  authToken: Schema.optional(Schema.String),
+  accessToken: Schema.optional(Schema.String),
+  gatewayApiKey: Schema.optional(Schema.String),
+});
+
+const ProviderEntries = Schema.Record(Schema.String, Schema.Json);
+
+const decodeUserProviderEntries = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({ provider: Schema.optional(ProviderEntries), providers: Schema.optional(ProviderEntries) }),
+  ),
+);
+
+const decodeLegacyProviderEntry = Schema.decodeUnknownOption(Schema.Struct({ options: ProviderKeyFields }));
+
+const decodeProviderEntry = Schema.decodeUnknownOption(Schema.Struct({ settings: ProviderKeyFields }));
+
+const CONFIG_REFERENCE = /\{(env|file):([^}]+)\}/gu;
+
+interface ConfigSource {
+  readonly folder: string;
+  readonly env: NodeJS.ProcessEnv;
+  readonly home: string;
+}
+
+function referencedFileText(path: string, source: ConfigSource): string | undefined {
+  const file = path.startsWith("~/") ? join(source.home, path.slice(2)) : resolve(source.folder, path);
+  return readTextOrNull(file)?.trim();
+}
+
+function resolvedKeySecrets(raw: string, source: ConfigSource): string[] {
+  const parts: string[] = [];
+  const resolved = raw
+    .replace(CONFIG_REFERENCE, (_reference, kind: string, target: string) => {
+      const value = kind === "env" ? source.env[target.trim()]?.trim() : referencedFileText(target.trim(), source);
+      if (value) parts.push(value);
+      return value ?? "";
+    })
+    .trim();
+  return resolved ? [resolved, ...parts] : [];
+}
+
+function providerKeySecrets(fields: typeof ProviderKeyFields.Type, source: ConfigSource): string[] {
+  return [fields.apiKey, fields.authToken, fields.accessToken, fields.gatewayApiKey].flatMap((value) =>
+    value ? resolvedKeySecrets(value, source) : [],
+  );
+}
+
+function configProviderKeys(text: string, source: ConfigSource, keys: Map<string, string[]>): void {
+  const config = decodeUserProviderEntries(stripJsonc(text));
+  if (Option.isNone(config)) return;
+  const entries = [
+    ...Object.entries(config.value.provider ?? {}).map(
+      ([id, entry]) => [id, Option.map(decodeLegacyProviderEntry(entry), (decoded) => decoded.options)] as const,
+    ),
+    ...Object.entries(config.value.providers ?? {}).map(
+      ([id, entry]) => [id, Option.map(decodeProviderEntry(entry), (decoded) => decoded.settings)] as const,
+    ),
+  ];
+  for (const [id, fields] of entries) {
+    const secrets = Option.isSome(fields) ? providerKeySecrets(fields.value, source) : [];
+    if (secrets.length > 0) keys.set(id, [...(keys.get(id) ?? []), ...secrets]);
+  }
+}
+
+const PROJECT_CONFIG_FILES = [
+  "opencode.json",
+  "opencode.jsonc",
+  join(".opencode", "opencode.json"),
+  join(".opencode", "opencode.jsonc"),
+] as const;
+
+function projectConfigFiles(cwd: string): string[] {
+  const files: string[] = [];
+  let folder = resolve(cwd);
+  for (;;) {
+    files.push(...PROJECT_CONFIG_FILES.map((name) => join(folder, name)));
+    const parent = dirname(folder);
+    if (parent === folder || existsSync(join(folder, ".git"))) return files;
+    folder = parent;
+  }
+}
+
+export function openCodeUserConfigProviderKeys(
+  env: NodeJS.ProcessEnv,
+  cwd: string | null,
+  home = homedir(),
+): ReadonlyMap<string, readonly string[]> {
+  const userFile = env.OPENCODE_CONFIG?.trim();
+  const files = [
+    ...globalConfigFolders(env, home).flatMap((folder) => GLOBAL_CONFIG_FILES.map((name) => join(folder, name))),
+    ...(userFile ? [userFile] : []),
+    ...(cwd ? projectConfigFiles(cwd) : []),
+  ];
+  const keys = new Map<string, string[]>();
+  for (const file of files) {
+    const text = readTextOrNull(file);
+    if (text !== null) configProviderKeys(text, { folder: dirname(file), env, home }, keys);
+  }
+  const inline = env.OPENCODE_CONFIG_CONTENT?.trim();
+  if (inline) configProviderKeys(inline, { folder: cwd ?? home, env, home }, keys);
+  return keys;
+}
+
+const KEY_VARIABLE = /(?:_API_KEY|_TOKEN)$/u;
+
+export function openCodeKeyVariableValues(env: NodeJS.ProcessEnv): string[] {
+  return Object.entries(env).flatMap(([name, value]) =>
+    KEY_VARIABLE.test(name.toUpperCase()) && value?.trim() ? [value.trim()] : [],
+  );
+}
+
+const SHORTEST_MASKED_SECRET = 4;
+
+export function withoutSecretValues(text: string, secrets: readonly string[]): string {
+  return [...new Set(secrets)]
+    .filter((secret) => secret.length >= SHORTEST_MASKED_SECRET)
+    .sort((left, right) => right.length - left.length)
+    .reduce((masked, secret) => masked.split(secret).join("[redacted]"), text);
 }
 
 const OPENCODE_SECOND_MAJOR_CONFIG_FILES = ["opencode.json", "opencode.jsonc"] as const;

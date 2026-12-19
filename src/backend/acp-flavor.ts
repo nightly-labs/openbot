@@ -59,6 +59,11 @@ export interface AcpCustomEndpoint {
   readonly contextWindow?: number;
 }
 
+export interface AcpProviderRefusal {
+  readonly status: number | null;
+  readonly reason: string | null;
+}
+
 export interface AcpMcpServerFailure {
   readonly sessionId: string;
   readonly name: string;
@@ -94,7 +99,7 @@ export interface AcpFlavor {
     savedKey: boolean,
     providerKeyStored: (provider: string) => boolean,
     label: string,
-    refusalStatus: () => number | null,
+    refusal: () => AcpProviderRefusal | null,
     savedKeyShadowed: () => boolean,
     answer: string,
   ): string;

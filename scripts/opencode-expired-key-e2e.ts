@@ -34,6 +34,7 @@ interface Report {
   authRequired?: { error: string };
   refusedV2?: { saved: string; notSaved: string; refused401: string | null; refused403: string | null };
   providerRefused?: { error: string; keyRefused: string };
+  configKey?: { unsetReference: string | null; refused: string | null; reason: string | null };
   inheritedEnvKey?: { envKey: string | null; configKey: string | null };
   ownGoKey?: { error: string };
   sameGoKey?: { error: string };
@@ -346,6 +347,73 @@ try {
   report.refusedV2 = { saved, notSaved, refused401, refused403 };
   await runCauseEffect(seventh.stop());
 
+  const configKeyFolder = join(root, "config", "opencode");
+  const configKeyFile = join(configKeyFolder, "opencode.json");
+  const writeGlobalKey = (apiKey: string) =>
+    writeFile(configKeyFile, JSON.stringify({ provider: { anthropic: { options: { apiKey } } } }));
+  await mkdir(configKeyFolder, { recursive: true });
+  delete process.env.OPENBOT_E2E_UNSET_KEY;
+  await writeGlobalKey("{env:OPENBOT_E2E_UNSET_KEY}");
+  process.env.FAKE_PROVIDER_AUTH = "1";
+  const configKeyClient = open(cli);
+  let unsetReference: string | null;
+  let configRefused: string | null;
+  let configReason: string | null;
+  try {
+    unsetReference = (await runTurn(configKeyClient, await startThread(configKeyClient, { cwd: workspace }))).error;
+    assert.equal(
+      unsetReference,
+      sourceText("error.provider.opencodeAuthRequired", { provider: "anthropic" }),
+      "A config key that names an unset variable is no key: the chat keeps the missing sign-in (#32530).",
+    );
+    await writeFile(join(configKeyFolder, "anthropic.key"), "file-config-key\n");
+    await writeGlobalKey("{file:anthropic.key}");
+    configRefused = (await runTurn(configKeyClient, await startThread(configKeyClient, { cwd: workspace }))).error;
+    assert.equal(
+      configRefused,
+      sourceText("error.provider.opencodeProviderRefused", { provider: "anthropic" }),
+      "A provider key in the user's OpenCode config is a key: the chat does not say that the provider has no sign-in (#32530).",
+    );
+    await rm(configKeyFile, { force: true });
+    const projectKey = "project-config-key";
+    process.env.OPENBOT_E2E_PROJECT_KEY = projectKey;
+    await writeFile(
+      join(workspace, "opencode.json"),
+      JSON.stringify({ providers: { anthropic: { settings: { apiKey: "{env:OPENBOT_E2E_PROJECT_KEY}" } } } }),
+    );
+    const reasonSession = await startThread(configKeyClient, { cwd: workspace });
+    const reasonTurns = new DatabaseSync(join(openCodeData, "opencode.db"));
+    try {
+      const error = {
+        type: "provider.auth",
+        message: `Your plan does not include this model.\n\nKey: ${projectKey}, Go key: expired-v2`,
+        status: 401,
+        response: { body: "{}" },
+      };
+      reasonTurns
+        .prepare("INSERT INTO session_message (id, session_id, type, seq, data) VALUES (?, ?, ?, ?, ?)")
+        .run(`${reasonSession}-1`, reasonSession, "idle", 1, JSON.stringify({ outcome: "failed", error }));
+    } finally {
+      reasonTurns.close();
+    }
+    configReason = (await runTurn(configKeyClient, reasonSession)).error;
+    assert.equal(
+      configReason,
+      sourceText("error.provider.opencodeProviderRefusedReason", {
+        provider: "anthropic",
+        detail: "Your plan does not include this model. Key: [redacted], Go key: [redacted]",
+      }),
+      "A key in the project's OpenCode config is a key, and the chat shows the provider's reason without the config key or OpenCode's stored key (#32530).",
+    );
+  } finally {
+    delete process.env.OPENBOT_E2E_PROJECT_KEY;
+    await rm(configKeyFile, { force: true });
+    await rm(join(configKeyFolder, "anthropic.key"), { force: true });
+    await rm(join(workspace, "opencode.json"), { force: true });
+  }
+  report.configKey = { unsetReference, refused: configRefused, reason: configReason };
+  await runCauseEffect(configKeyClient.stop());
+
   const database = new DatabaseSync(join(openCodeData, "opencode.db"));
   database.exec(
     "CREATE TABLE credential (id TEXT PRIMARY KEY, integration_id TEXT, label TEXT NOT NULL, value TEXT NOT NULL, active INTEGER, time_created INTEGER NOT NULL DEFAULT 0)",
@@ -365,7 +433,7 @@ try {
   const keyRefusedSession = await startThread(eighth, { cwd: workspace });
   const refusedTurns = new DatabaseSync(join(openCodeData, "opencode.db"));
   try {
-    const error = { type: "provider.auth", message: "Invalid API key", status: 401, response: { body: "{}" } };
+    const error = { type: "provider.auth", message: "<none>", status: 401, response: { body: "{}" } };
     refusedTurns
       .prepare("INSERT INTO session_message (id, session_id, type, seq, data) VALUES (?, ?, ?, ?, ?)")
       .run(`${keyRefusedSession}-1`, keyRefusedSession, "idle", 1, JSON.stringify({ outcome: "failed", error }));
@@ -376,7 +444,7 @@ try {
   assert.equal(
     keyRefused,
     sourceText("error.provider.opencodeProviderKeyRefused", { provider: "anthropic" }),
-    "A 401 for a provider with a stored key names the refused key, not the network.",
+    "A 401 with no readable reason for a provider with a stored key names the refused key, not the network.",
   );
   report.providerRefused = { error: refused, keyRefused };
   const otherKeySpawn = (await readJsonl<LogEntry>(log)).filter((entry) => entry.event === "spawn").at(-1);
