@@ -34,7 +34,9 @@ marker.
 `workspace` skills. The list is read-only: OpenBot never writes, moves or deletes these folders, and
 they do not count toward the agent's skill limit. A folder without `SKILL.md` is not a skill. A
 skill gets a `problem` when its `SKILL.md` does not follow the specification, or when it is in a
-folder that the agent's provider does not read. An agent keeps its workspace when its provider
+folder that the agent's provider does not read. A Codex agent's skill in such a folder has no problem
+when the `skills` folder of its Codex home (`CODEX_HOME`, the home of its added account, or
+`~/.codex`) has a skill with the same name, because Codex loads that copy. An agent keeps its workspace when its provider
 changes, so a skill in `.agents/skills` stops working after a change to Claude Code. A skill with a
 problem is not offered as a chat tag.
 
