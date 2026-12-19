@@ -84,7 +84,7 @@ import { desktopAnalytics } from "../../analytics";
 import { writeClipboardText } from "../../clipboard";
 import type { AgentSkillCalls } from "../../skills-port";
 import type { ConnectorRegistry } from "../connectors/connector-registry";
-import type { McpServerSignIn, McpServerTools } from "../servers/mcp-server-tools";
+import { createMcpSignInChecks, type McpServerSignIn, type McpServerTools } from "../servers/mcp-server-tools";
 import { mcpSignInRecord } from "../servers/mcp-servers";
 import { desktopMarketplaceCalls, type MarketplaceCalls, type MarketplaceSignInRelay } from "./marketplace-calls";
 import { createPluginAppConfig } from "./marketplace-plugin-catalog";
@@ -1298,16 +1298,20 @@ export function createMarketplaceController(
     return next;
   }
 
-  async function changeSignInApp(change: (serverId: string) => Promise<McpSignInAppState>) {
+  async function changeSignInApp(id: string, change: (serverId: string) => Promise<McpSignInAppState>) {
     const serverId = mcpServerId();
     const state = await change(serverId);
-    await readSignIns(serverId);
+    if (props.pluginServerId === serverId) {
+      mcpTools.signInChecks.clear(id);
+      await readSignIns(serverId);
+    }
     return state;
   }
 
   const mcpTools: McpServerTools = {
     servers,
     signIns,
+    signInChecks: createMcpSignInChecks(() => props.pluginServerId, servers, signIns),
     save: async (config) => {
       const next = await changeMcpServers("mcp_server_saved", "mcp_server_save_failed", (serverId) =>
         calls().mcp.saveMcpServer({ config }, serverId),
@@ -1354,6 +1358,7 @@ export function createMarketplaceController(
       const serverId = mcpServerId();
       const states = await calls().mcp.signOutMcpServer({ mcpServerId: id }, serverId);
       if (props.pluginServerId === serverId) {
+        mcpTools.signInChecks.clear(id);
         signInsRead += 1;
         setSignIns(mcpSignInRecord(states));
       }
@@ -1397,9 +1402,9 @@ export function createMarketplaceController(
       return {
         load: (id: string) => mcp.mcpSignInApp({ mcpServerId: id }, serverId),
         save: (input: SaveMcpSignInAppInput) =>
-          changeSignInApp((serverId) => calls().mcp.saveMcpSignInApp(input, serverId)),
+          changeSignInApp(input.mcpServerId, (serverId) => calls().mcp.saveMcpSignInApp(input, serverId)),
         remove: (id: string) =>
-          changeSignInApp((serverId) => calls().mcp.removeMcpSignInApp({ mcpServerId: id }, serverId)),
+          changeSignInApp(id, (serverId) => calls().mcp.removeMcpSignInApp({ mcpServerId: id }, serverId)),
       };
     },
   };

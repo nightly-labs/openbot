@@ -1,5 +1,6 @@
 import type { McpSignInPageSource, McpSignInRelaySource } from "@openbot/ui/features/settings/McpSignInPage";
 import { useText } from "@openbot/ui/text";
+import { createEffect, createStore } from "solid-js";
 import type { McpPanelSignInApp } from "./McpSignInAppSection";
 import {
   isMcpKeyOnly,
@@ -9,6 +10,7 @@ import {
   type McpSignInState,
   type McpTestResult,
   type McpTestState,
+  mcpConfigChanged,
   mcpFailureKind,
   mcpSignInAddress,
   mcpTestMessage,
@@ -17,6 +19,7 @@ import {
 export interface McpServerTools {
   servers: () => readonly McpServerConfig[];
   signIns: () => Record<string, McpSignInState>;
+  signInChecks: ReturnType<typeof createMcpSignInChecks>;
   save: (config: McpServerConfig) => Promise<McpServerConfig>;
   test: (config: McpServerConfig) => Promise<McpTestResult>;
   setEnabled: (id: string, enabled: boolean) => Promise<void>;
@@ -50,6 +53,62 @@ interface McpServerHostTab {
 }
 
 export type SettledTest = Exclude<McpTestState, { status: "testing" } | { status: "signing-in" }>;
+
+export function createMcpSignInChecks(
+  host: () => string | undefined,
+  servers: McpServerTools["servers"],
+  signIns: McpServerTools["signIns"],
+) {
+  type Check = { hostId: string; config: McpServerConfig; run: number; confirmed: boolean };
+  const [checks, setChecks] = createStore<Record<string, Check>>({});
+  let run = 0;
+  const unsigned = (id: string) => {
+    const state = signIns()[id];
+    return state !== undefined && !state.signedIn && !state.needsSignIn;
+  };
+  const matches = (check: Check, current: McpServerConfig) =>
+    check.hostId === host() && !mcpConfigChanged({ ...current, enabled: check.config.enabled }, check.config);
+  const noSignInNeeded = (current: McpServerConfig) => {
+    const check = checks[current.id];
+    return check?.confirmed === true && matches(check, current) && unsigned(current.id);
+  };
+  function clear(id: string) {
+    setChecks((draft) => {
+      delete draft[id];
+    });
+  }
+  createEffect(
+    () =>
+      Object.entries(checks).filter(([id, check]) => {
+        const current = servers().find((row) => row.id === id);
+        return !current || !matches(check, current) || (check.confirmed && !unsigned(id));
+      }),
+    (expired) => {
+      for (const [id] of expired) clear(id);
+    },
+  );
+  function begin(config: McpServerConfig, pending: "testing" | "signing-in") {
+    const hostId = host();
+    if (!hostId || config.transport !== "http" || (pending === "testing" && !checks[config.id])) return;
+    const { id } = config;
+    const mine = ++run;
+    const confirmed = noSignInNeeded(config);
+    setChecks((draft) => {
+      draft[id] = { hostId, config, run: mine, confirmed };
+    });
+    return (result: SettledTest | null) => {
+      const check = checks[id];
+      if (check?.run !== mine) return;
+      const current = servers().find((row) => row.id === id);
+      const passed = result?.status === "passed" && (pending === "signing-in" || confirmed);
+      if (!passed || !current || !matches(check, current) || !unsigned(id)) return clear(id);
+      setChecks((draft) => {
+        draft[id] = { hostId, config, run: mine, confirmed: true };
+      });
+    };
+  }
+  return { noSignInNeeded, begin, clear };
+}
 
 export function useMcpRuns(tools: () => McpServerTools) {
   const { t, sourceText, errorMessage } = useText();
