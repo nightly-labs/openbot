@@ -18,6 +18,19 @@ export const MCP_SIGN_IN_RETURN_URLS = {
 
 export const MOBILE_MCP_SIGN_IN_RETURN = "openbot://mcp-sign-in";
 
+export const LOOPBACK_RETURN_MCP_RESOURCES: readonly string[] = [
+  "https://gmailmcp.googleapis.com/mcp/v1",
+  "https://drivemcp.googleapis.com/mcp/v1",
+  "https://docsmcp.googleapis.com/mcp/v1",
+  "https://sheetsmcp.googleapis.com/mcp/v1",
+  "https://slidesmcp.googleapis.com/mcp/v1",
+  "https://calendarmcp.googleapis.com/mcp/v1",
+];
+
+export function mcpSignInReturnsToLoopback(resource: string): boolean {
+  return LOOPBACK_RETURN_MCP_RESOURCES.includes(resource);
+}
+
 export const WEB_MCP_SIGN_IN_CHANNEL = "openbot:mcp-sign-in";
 
 const RETURN_QUERY_LIMIT = 8_192;
