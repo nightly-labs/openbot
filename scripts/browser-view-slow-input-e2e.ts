@@ -37,6 +37,7 @@ interface WheelBurstRun {
 interface Report {
   passed: boolean;
   wheelBurst?: WheelBurstRun;
+  typing?: { keyToDrawMs: number; olderFrames: number; recoveredFrames: number[] };
   slowInputWithAcks?: ViewRun;
   noAcks?: ViewRun;
   hungInputWithAcks?: ViewRun;
@@ -162,9 +163,7 @@ async function runView(options: {
   return run;
 }
 
-async function runWheelBurst(): Promise<WheelBurstRun> {
-  const dispatched: { input: BrowserViewportInput; startedAt: number }[] = [];
-  const clicked = Promise.withResolvers<void>();
+async function openInputView(onInput: (input: BrowserViewportInput) => Promise<void>) {
   const started = Promise.withResolvers<(frame: BrowserScreencastFrame) => void>();
   const gateway = new BrowserViewGateway({
     authenticate: (token) => (token === "member-token" ? { id: "member" } : null),
@@ -174,12 +173,7 @@ async function runWheelBurst(): Promise<WheelBurstRun> {
           started.resolve(onFrame);
           return () => Effect.void;
         }),
-      dispatchViewInput: (_tabId, input) =>
-        Effect.promise(async () => {
-          dispatched.push({ input, startedAt: performance.now() });
-          if (input.type === "pointer" && input.action === "down") clicked.resolve();
-          if (input.type === "pointer" && input.action === "wheel") await pause(SLOW_WHEEL_MS);
-        }),
+      dispatchViewInput: (_tabId, input) => Effect.promise(() => onInput(input)),
       copyViewSelection: () => Effect.succeed(null),
       answerViewDialog: () => Effect.void,
     },
@@ -196,6 +190,89 @@ async function runWheelBurst(): Promise<WheelBurstRun> {
     "openbot-token.member-token",
   ]);
   client.binaryType = "arraybuffer";
+  await new Promise<void>((done) => client.addEventListener("open", () => done()));
+  const emit = await started.promise;
+  return { client, emit, server };
+}
+
+async function runTyping() {
+  const frameBytes = 390_000;
+  const bytesPerMs = 3900;
+  let sequence = 0;
+  let echo = 0;
+  let burst = 0;
+  const { client, emit, server } = await openInputView(async (input) => {
+    if (input.type !== "key") return;
+    if (input.action === "char") {
+      clearInterval(animation);
+      echo = sendFrame();
+    } else if (input.action === "up") {
+      burst = sequence;
+      for (let i = 0; i < 4; i++) sendFrame();
+    }
+  });
+  const sendFrame = () => {
+    sequence++;
+    emit({ sequence, width: 1280, height: 800, image: new Uint8Array(frameBytes).fill(sequence) });
+    return sequence;
+  };
+  const animation = setInterval(sendFrame, 33);
+  const done = Promise.withResolvers<void>();
+  const deadline = setTimeout(() => done.reject(new Error("The live view stopped during typing.")), 10_000);
+  let link = Promise.resolve();
+  let draws = 0;
+  let pressed = 0;
+  let keyToDrawMs = 0;
+  let olderFrames = 0;
+  let fastDraws = 0;
+  const recoveredFrames: number[] = [];
+  const key = (action: "char" | "up") =>
+    client.send(
+      JSON.stringify({ type: "key", action, key: "a", code: "KeyA", text: action === "char" ? "a" : "", modifiers: 0 }),
+    );
+  client.addEventListener("message", (event) => {
+    if (!(event.data instanceof ArrayBuffer)) return;
+    const frame = new DataView(event.data);
+    const drawn = frame.getUint32(4);
+    link = link
+      .then(async () => {
+        if (!keyToDrawMs) await pause(frame.byteLength / bytesPerMs);
+        client.send(JSON.stringify({ type: "ack", sequence: drawn }));
+        if (burst) {
+          recoveredFrames.push(drawn - burst);
+          if (drawn === burst + 4) done.resolve();
+        } else if (keyToDrawMs) {
+          if (++fastDraws === 10) key("up");
+          else sendFrame();
+        } else if (drawn === echo) {
+          keyToDrawMs = performance.now() - pressed;
+          sendFrame();
+        } else if (++draws === 8) {
+          pressed = performance.now();
+          key("char");
+        } else if (pressed) olderFrames++;
+      })
+      .catch(done.reject);
+  });
+  try {
+    await done.promise;
+    return { keyToDrawMs, olderFrames, recoveredFrames };
+  } finally {
+    clearTimeout(deadline);
+    clearInterval(animation);
+    client.close();
+    server.close();
+  }
+}
+
+async function runWheelBurst(): Promise<WheelBurstRun> {
+  const dispatched: { input: BrowserViewportInput; startedAt: number }[] = [];
+  const clicked = Promise.withResolvers<void>();
+  const { client, emit, server } = await openInputView(async (input) => {
+    dispatched.push({ input, startedAt: performance.now() });
+    if (input.type === "pointer" && input.action === "down") clicked.resolve();
+    if (input.type === "pointer" && input.action === "wheel") await pause(SLOW_WHEEL_MS);
+  });
   const firstFrame = Promise.withResolvers<number>();
   client.addEventListener("message", (event) => {
     if (!(event.data instanceof ArrayBuffer)) return;
@@ -203,8 +280,6 @@ async function runWheelBurst(): Promise<WheelBurstRun> {
     client.send(JSON.stringify({ type: "ack", sequence }));
     firstFrame.resolve(sequence);
   });
-  await new Promise<void>((done) => client.addEventListener("open", () => done()));
-  const emit = await started.promise;
   emit({ sequence: 1, width: 1000, height: 1000, image: new Uint8Array(16).fill(1) });
   const sequence = await firstFrame.promise;
   const pointer = (action: "wheel" | "down", deltaY: number) =>
@@ -246,6 +321,9 @@ async function runWheelBurst(): Promise<WheelBurstRun> {
 
 const report: Report = { passed: false };
 try {
+  report.typing = await runTyping();
+  assert.ok(report.typing.olderFrames <= 1, "The typed letter waits for at most one older frame on a slow link.");
+  assert.deepEqual(report.typing.recoveredFrames, [1, 2, 3, 4], "Fast delivery resumes after the link recovers.");
   report.slowInputWithAcks = await runView({ ack: true, holdFirstInput: true, checkRepeats: true });
   assert.deepEqual(
     report.slowInputWithAcks.receivedSequences,
