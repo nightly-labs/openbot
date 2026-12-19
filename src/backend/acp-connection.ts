@@ -9,6 +9,7 @@ import { Deferred, Effect } from "effect";
 import { AgentProcessExitError, type DiagnosticOrigin } from "./agent-client";
 import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "./cli";
 import { LineTooLongError, limitLineLength, PROVIDER_LINE_LIMIT_BYTES } from "./jsonl";
+import { openCodeDatabasePath, openCodeTurnUsage } from "./opencode-usage";
 import type { SpawnTarget } from "./process-confinement";
 import { type ProcessLaunch, type StreamedProcess, stopUnspawned } from "./process-launch";
 import {
@@ -57,6 +58,7 @@ export class AcpConnection {
   #stopping = false;
   #lastOutputAt = 0;
   #lastStdoutAt = 0;
+  #openCodeDatabase: string | null = null;
   readonly #stoppedProcesses = new WeakSet<StreamedProcess>();
   constructor(private readonly options: AcpConnectionOptions) {}
   get running(): boolean {
@@ -73,6 +75,9 @@ export class AcpConnection {
   }
   get connection(): ClientSideConnection | null {
     return this.#connection;
+  }
+  openCodeUsage(sessionId: string) {
+    return this.#openCodeDatabase ? openCodeTurnUsage(this.#openCodeDatabase, sessionId) : undefined;
   }
   requireConnection(): ClientSideConnection {
     if (!this.#connection) throw new Error("ACP connection is not running.");
@@ -95,6 +100,8 @@ export class AcpConnection {
           ...this.options.extraEnv?.(),
           ...tempEnv,
         };
+        if (this.options.provider === "opencode")
+          this.#openCodeDatabase = openCodeDatabasePath(env, process.platform === "win32" ? env.USERPROFILE : env.HOME);
         if (launchProcess)
           return launchProcess({
             command: target.command,

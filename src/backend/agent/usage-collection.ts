@@ -23,7 +23,9 @@ export function collectProviderUsage(
 ): void {
   if (method === "turn/started") {
     const turnId = getString(getRecord(params, "turn"), "id");
-    if (turnId) usage.startTurn(agent.id, session.id, turnId, session.provider, agent.model);
+    const selected = session.provider === "opencode" ? getString(params, "model") : null;
+    if (turnId)
+      usage.startTurn(agent.id, session.id, turnId, session.provider, isAgentModel(selected) ? selected : agent.model);
     if (session.provider === "antigravity") usage.antigravitySubagentUsageSince();
     return;
   }
@@ -89,7 +91,10 @@ export function collectProviderUsage(
   }
   const value = getRecord(params, "usage");
   if (!value) return;
-  const model = usage.turnModel(agent.id, session.id, turnId) ?? agent.model;
+  const selected = usage.turnModel(agent.id, session.id, turnId) ?? agent.model;
+  const recorded = session.provider === "opencode" ? getString(params, "model") : null;
+  const model = isAgentModel(recorded) ? recorded : selected;
+  if (model !== selected) usage.reroute(agent.id, session.id, turnId, model);
   if (session.provider === "antigravity") {
     usage.record({
       agentId: agent.id,
@@ -111,6 +116,8 @@ export function collectProviderUsage(
   }
   if (session.provider === "opencode") {
     const output = count(value.outputTokens);
+    const optionalCount = (field: unknown) => count(field === undefined ? 0 : field);
+    const thought = optionalCount(value.thoughtTokens);
     usage.record({
       agentId: agent.id,
       sessionId: session.id,
@@ -123,9 +130,9 @@ export function collectProviderUsage(
       baseline: false,
       tokens: {
         uncachedInput: count(value.inputTokens),
-        cachedInput: count(value.cachedReadTokens ?? 0),
-        cacheCreation: count(value.cachedWriteTokens ?? 0),
-        output: output === null ? null : output + (count(value.thoughtTokens ?? 0) ?? 0),
+        cachedInput: optionalCount(value.cachedReadTokens),
+        cacheCreation: optionalCount(value.cachedWriteTokens),
+        output: output === null || thought === null ? null : output + thought,
       },
     });
     return;

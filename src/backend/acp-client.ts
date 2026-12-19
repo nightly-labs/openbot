@@ -410,6 +410,8 @@ interface AcpTurn {
   abandoned: boolean;
   stallCancel: "waiting" | "answered" | null;
   reportedCost: number | null;
+  openCodeUsage: ReturnType<AcpConnection["openCodeUsage"]>;
+  usagePending: boolean;
   unprompted: boolean;
   textMessageId: string | null;
   textMessageStart: number;
@@ -795,6 +797,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#flavor = options.flavor;
     this.#cli = cli;
     this.#transport = this.#newTransport((error) => {
+      if (this.provider === "opencode") {
+        for (const id of this.#threads.ids()) {
+          const thread = this.#threads.get(id);
+          if (thread?.activeTurn?.usagePending) this.#reportOpenCodeUsage(thread, thread.activeTurn, null);
+        }
+      }
       this.#stopSubagents();
       this.emit("exit", error);
     });
@@ -3098,6 +3106,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       abandoned: false,
       stallCancel: null,
       reportedCost: null,
+      openCodeUsage: (thread.transport ?? this.#transport).openCodeUsage(thread.id),
+      usagePending: false,
       unprompted,
       textMessageId: null,
       textMessageStart: 0,
@@ -3118,6 +3128,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       params: {
         threadId: thread.id,
         turn: { id: turn.id, status: "inProgress" },
+        ...(this.provider === "opencode" && thread.currentModelId
+          ? { model: this.#listedModelId(thread.currentModelId) }
+          : {}),
         ...(unprompted || wake ? { unprompted: true } : {}),
       },
     });
@@ -3455,7 +3468,20 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return sourceText("error.provider.acpServerLostEnded", { provider: this.#label });
   }
 
+  #reportOpenCodeUsage(thread: AcpThread, turn: AcpTurn, usage: PromptResponse["usage"]): boolean {
+    if (!turn.openCodeUsage || !turn.usagePending) return false;
+    turn.usagePending = false;
+    const groups = Effect.runSync(turn.openCodeUsage(usage, turn.reportedCost));
+    for (const group of groups)
+      this.emit("notification", {
+        method: "openbot/usage",
+        params: { threadId: thread.id, turnId: turn.id, ...group },
+      });
+    return groups.length > 0;
+  }
+
   #reportPromptUsage(thread: AcpThread, turn: AcpTurn, response: PromptResponse): void {
+    if (turn.openCodeUsage && (!turn.usagePending || this.#reportOpenCodeUsage(thread, turn, response.usage))) return;
     const usage = this.#flavor.promptUsage ? this.#flavor.promptUsage(response) : response.usage;
     if (!usage) return;
     const subagentUsage = this.#flavor.subagentUsage?.(this.options.argv, thread.id) ?? [];
@@ -3596,6 +3622,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       const answered = Deferred.makeUnsafe<void>();
       turn.commandReplyPending = commandReplyPending;
       turn.lastPrompt = answered;
+      if (turn.openCodeUsage) {
+        turn.usagePending = true;
+        turn.reportedCost = null;
+      }
       return providerCall(() =>
         this.#trackedPrompt(thread, this.#sessionConnection(thread).prompt({ sessionId: thread.id, prompt })),
       ).pipe(Effect.result, Effect.ensuring(Deferred.succeed(answered, undefined)));
@@ -5337,6 +5367,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#forgetUnshownTools(turn);
     if (this.#flavor.leadingTaggedThoughts) this.#releaseLeadingThought(thread, turn);
     turn.completing = true;
+    if (turn.usagePending) this.#reportOpenCodeUsage(thread, turn, null);
     endAnswerWait(turn);
     if (this.#flavor.childSessionUpdates) yield* Effect.promise(() => new Promise<void>((next) => setImmediate(next)));
     if (this.#promptMayBeLost(thread, turn, status, error)) {

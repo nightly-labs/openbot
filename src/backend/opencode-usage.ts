@@ -2,8 +2,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import type { PromptResponse } from "@agentclientprotocol/sdk";
 import type { DynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect, Option, Schema } from "effect";
+import { encodedAfterProvider } from "./encoded-model-id";
 import { OPENCODE_GO_PROVIDER } from "./opencode-config";
 import { openCodeDataDirectory } from "./process-confinement";
 import {
@@ -35,14 +37,159 @@ export function openCodeDatabasePath(env: NodeJS.ProcessEnv, home?: string): str
   return databaseFile === ":memory:" ? null : resolve(openCodeDataDirectory(env, home), databaseFile);
 }
 
-export function readOpenCodeDatabase<A>(databasePath: string, read: (database: DatabaseSync) => A): A {
+export function readOpenCodeDatabase<A>(
+  databasePath: string,
+  read: (database: DatabaseSync) => A,
+  busyTimeout = OPENCODE_DB_BUSY_TIMEOUT_MS,
+): A {
   const database = new DatabaseSync(databasePath, { readOnly: true });
   try {
-    database.exec(`PRAGMA busy_timeout = ${OPENCODE_DB_BUSY_TIMEOUT_MS}`);
+    database.exec(`PRAGMA busy_timeout = ${busyTimeout}`);
     return read(database);
   } finally {
     database.close();
   }
+}
+
+const StepCount = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+const StepCost = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
+const decodeStep = Schema.decodeUnknownOption(
+  Schema.Struct({
+    id: Schema.String,
+    seq: StepCount,
+    provider: Schema.NullOr(Schema.String),
+    model: Schema.NullOr(Schema.String),
+    cost: Schema.NullOr(StepCost),
+    input: Schema.NullOr(StepCount),
+    output: Schema.NullOr(StepCount),
+    reasoning: Schema.NullOr(StepCount),
+    cached: Schema.NullOr(StepCount),
+    written: Schema.NullOr(StepCount),
+  }),
+);
+
+const stepUsageKeys = [
+  "inputTokens",
+  "outputTokens",
+  "thoughtTokens",
+  "cachedReadTokens",
+  "cachedWriteTokens",
+] as const;
+type StepUsage = Record<(typeof stepUsageKeys)[number], number | null>;
+
+function addKnown(left: number | null, right: number | null) {
+  return left === null || right === null ? null : left + right;
+}
+
+interface OpenCodeModelUsage {
+  promptId: string;
+  model: string | null;
+  usage: StepUsage;
+  stepCost: number | null;
+}
+
+const readSessionCost = Option.liftThrowable((database: DatabaseSync, sessionId: string) => {
+  const row = database
+    .prepare(
+      `WITH RECURSIVE sessions(id, cost) AS (
+       SELECT id, cost FROM session_v2 WHERE id = ?
+       UNION SELECT child.id, child.cost FROM session_v2 child JOIN sessions ON child.parent_id = sessions.id
+     ) SELECT sum(cost) AS cost FROM sessions`,
+    )
+    .get(sessionId);
+  return Option.getOrNull(Schema.decodeUnknownOption(StepCost)(row?.cost));
+});
+
+const lastMessageSequence = Option.liftThrowable((path: string, sessionId: string) =>
+  readOpenCodeDatabase(
+    path,
+    (database) => {
+      const row = database.prepare("SELECT max(seq) AS seq FROM session_message WHERE session_id = ?").get(sessionId);
+      return typeof row?.seq === "number" ? row.seq : -1;
+    },
+    0,
+  ),
+);
+
+function readStepUsage(database: DatabaseSync, sessionId: string, after: number, since: number) {
+  const rows = database
+    .prepare(
+      `SELECT id, seq, json_extract(data, '$.model.providerID') AS provider, json_extract(data, '$.model.id') AS model,
+      json_extract(data, '$.cost') AS cost, json_extract(data, '$.tokens.input') AS input,
+      json_extract(data, '$.tokens.output') AS output, json_extract(data, '$.tokens.reasoning') AS reasoning,
+      json_extract(data, '$.tokens.cache.read') AS cached, json_extract(data, '$.tokens.cache.write') AS written
+    FROM session_message WHERE session_id = ? AND type = 'assistant' AND seq > ? AND time_created >= ? AND json_valid(data)
+    ORDER BY time_created, id`,
+    )
+    .iterate(sessionId, after, since);
+  const groups = new Map<string | null, OpenCodeModelUsage>();
+  for (const row of rows) {
+    const step = decodeStep(row);
+    if (Option.isNone(step)) continue;
+    const { id, seq, provider, model, input, output, reasoning, cached, written, cost } = step.value;
+    after = Math.max(after, seq);
+    if ([input, output, reasoning, cached, written].every((value) => value === null)) continue;
+    const key = provider && model ? encodedAfterProvider(`${provider}/${model}`) : null;
+    const group = groups.get(key) ?? {
+      promptId: id,
+      model: key,
+      usage: { inputTokens: 0, outputTokens: 0, thoughtTokens: 0, cachedReadTokens: 0, cachedWriteTokens: 0 },
+      stepCost: 0,
+    };
+    group.usage.inputTokens = addKnown(group.usage.inputTokens, input);
+    group.usage.outputTokens = addKnown(group.usage.outputTokens, output);
+    group.usage.thoughtTokens = addKnown(group.usage.thoughtTokens, reasoning);
+    group.usage.cachedReadTokens = addKnown(group.usage.cachedReadTokens, cached);
+    group.usage.cachedWriteTokens = addKnown(group.usage.cachedWriteTokens, written);
+    group.stepCost = addKnown(group.stepCost, cost);
+    groups.delete(key);
+    groups.set(key, group);
+  }
+  return { after, groups: [...groups.values()] };
+}
+
+function matchesPrompt(groups: OpenCodeModelUsage[], usage: NonNullable<PromptResponse["usage"]>): boolean {
+  return stepUsageKeys.every(
+    (key) => groups.reduce<number | null>((sum, group) => addKnown(sum, group.usage[key]), 0) === (usage[key] ?? 0),
+  );
+}
+
+function withSessionCosts(groups: OpenCodeModelUsage[], cumulative: number | null) {
+  const reports = [];
+  for (const { stepCost, ...group } of groups.toReversed()) {
+    reports.push({ ...group, cost: cumulative });
+    cumulative = cumulative === null || stepCost === null ? null : Math.max(0, cumulative - stepCost);
+  }
+  return reports.reverse();
+}
+
+export function openCodeTurnUsage(path: string, sessionId: string) {
+  let since = Date.now();
+  let after = existsSync(path) ? Option.getOrElse(lastMessageSequence(path, sessionId), () => -1) : -1;
+  return (usage: PromptResponse["usage"], cost: number | null) =>
+    Effect.try({
+      try: () =>
+        readOpenCodeDatabase(
+          path,
+          (database) => {
+            const result = readStepUsage(database, sessionId, after, since);
+            after = result.after;
+            const { groups } = result;
+            if (!groups.length || (usage && !matchesPrompt(groups, usage))) {
+              if (usage) since = Date.now() + 1;
+              return [];
+            }
+            return withSessionCosts(groups, cost ?? Option.getOrNull(readSessionCost(database, sessionId)));
+          },
+          0,
+        ),
+      catch: (cause) => new OpenCodeUsageFailed({ cause }),
+    }).pipe(
+      Effect.orElseSucceed(() => {
+        since = Date.now() + 1;
+        return [];
+      }),
+    );
 }
 
 const AuthFileKey = Schema.Struct({ type: Schema.Literal("api"), key: Schema.String });
