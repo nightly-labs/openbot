@@ -65,6 +65,22 @@ function providerReport(text: string) {
   return { detail, cause };
 }
 
+const BILLING_REPLY =
+  /^Billing or credits exhausted: (HTTP 402: [^\n]+)\n\n[^\n]+ reported that billing, credits, or account entitlement is exhausted for [^\n]+\.\n[^\n]+\n[^\n]+$/u;
+
+export function hermesReplyFailure(answer: string): { cause: CauseCode; detail: string } | null {
+  const text = answer.trim();
+  const billing = BILLING_REPLY.exec(text)?.[1];
+  if (billing) return { cause: "billing", detail: billing };
+  if (!/^[^\n]+\n\nProvider said: HTTP [45]\d\d: [^\n]+$/u.test(text)) return null;
+  const report = providerReport(text);
+  if (!report?.cause) return null;
+  const { cause, detail } = report;
+  if (isPlanLimitDiagnostic(detail)) return { cause: "usage_limit", detail };
+  if (cause === "authentication" && detail.startsWith("HTTP 403:")) return { cause: "permission", detail };
+  return { cause, detail };
+}
+
 function reasonCause(text: string): CauseCode | null {
   const cause = classifyFailure(text);
   if (cause !== "unknown") return cause;

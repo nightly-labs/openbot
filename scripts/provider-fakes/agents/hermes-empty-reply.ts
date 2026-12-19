@@ -9,6 +9,24 @@ const NOTICES: Readonly<Record<string, string>> = {
   PREFIXLESS: `⚠️ ${EMPTY_REPLY}`,
 };
 const PARTIAL_ANSWER = "The release notes";
+const REFUSAL =
+  "Local rejected your API key, so the model can't be reached. Run `hermes setup` in a terminal.\n\nProvider said: HTTP 403: Access denied.";
+const LEGACY_REPLIES = new Map([
+  ["DENIED", REFUSAL],
+  ["LIMIT", "Local rate-limited every one of 3 attempts — retry later.\n\nProvider said: HTTP 429: Capacity reached."],
+  [
+    "BUSY",
+    "Local returned a server error on all 3 attempts — retry later.\n\nProvider said: HTTP 503: test-secret-value",
+  ],
+  [
+    "BILLING",
+    "Billing or credits exhausted: HTTP 402: No credit.\n\nLocal reported that billing, credits, or account entitlement is exhausted for scripted.\nAdd credits or update billing with that provider, then retry.\nYou can switch providers temporarily with /model <model> --provider <provider>.",
+  ],
+  ["QUOTED", `This is an example.\n\n${REFUSAL}`],
+  ["FOLLOWUP", `${REFUSAL}\n\nIt works now.`],
+  ["WITH_USAGE", REFUSAL],
+  ["OTHER", "Here is the recorded request.\n\nProvider said: HTTP 403: Access denied."],
+]);
 const REPORTS = new Map([
   ["THROTTLED", "Local rate-limited every one of 3 attempts — retry later.\n\nProvider said: Capacity reached."],
   ["TIMED", "Local didn't respond in time on any of 3 attempts — retry later.\n\nProvider said: No response."],
@@ -51,6 +69,14 @@ serveFakeAcpAgent(
         .map((block) => block.text ?? "")
         .join(" ")
         .split(/\s+/u);
+      const legacy = words.find((word) => word.startsWith("LEGACY:"))?.slice(7);
+      if (legacy) {
+        const reply = LEGACY_REPLIES.get(legacy);
+        if (reply) peer.say(sessionId, reply);
+        const usage = legacy === "WITH_USAGE" ? { inputTokens: 10, outputTokens: 5, totalTokens: 15 } : undefined;
+        peer.reply(request, { stopReason: "end_turn", usage });
+        return;
+      }
       const failure = words.find((word) => word.startsWith("FAIL:"))?.slice(5);
       if (failure) {
         const reply = REPORTS.get(failure);

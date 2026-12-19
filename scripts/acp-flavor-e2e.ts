@@ -91,6 +91,17 @@ const HERMES_FAILURES = [
   ["unknown", "provider_internal_error"],
 ] as const;
 
+const HERMES_REPLY_CASES = [
+  ["DENIED", "permission"],
+  ["LIMIT", "rate_limit"],
+  ["BILLING", "billing"],
+  ["BUSY", "provider_unavailable"],
+  ["QUOTED", null],
+  ["FOLLOWUP", null],
+  ["WITH_USAGE", null],
+  ["OTHER", null],
+] as const;
+
 interface HermesCase {
   flavor: string;
   prompt: string;
@@ -249,6 +260,26 @@ try {
       else assert.notEqual(result.error, sourceText("error.provider.hermesTurnFailed"));
       if (reason === "SECRET") assert.match(result.error, /HTTP 403 \[redacted\]/u);
       if (reason === "PARTIAL_FAILURE") assert.match(result.reply, /^I checked one service\./u);
+    }
+    for (const [reason, expected] of HERMES_REPLY_CASES) {
+      cause = null;
+      const result = await runTurn(hermesClient, threadId, {
+        text: `LEGACY:${reason}`,
+        answerOptional: reason === "LIMIT",
+        timeoutMs: 10_000,
+      });
+      report.hermesFailures.push({ flavor: entry.name, reason: `LEGACY:${reason}`, cause });
+      assert.equal(result.status, expected ? "failed" : "completed", reason);
+      assert.equal(cause, expected, reason);
+      if (!expected) {
+        assert.match(result.reply, /Provider said: HTTP 403/u);
+        assert.equal(result.error, null);
+      } else {
+        assert.equal(result.reply, "", reason);
+        assert.match(result.error ?? "", /HTTP [45]\d\d/u);
+        assert.doesNotMatch(result.error ?? "", /test-secret-value/u);
+        if (reason === "BUSY") assert.match(result.error ?? "", /\[redacted\]/u);
+      }
     }
     const recovery = await runTurn(hermesClient, threadId, { text: "ANSWER", timeoutMs: 10_000 });
     assert.deepEqual(recovery, { status: "completed", reply: "Done.", error: null });

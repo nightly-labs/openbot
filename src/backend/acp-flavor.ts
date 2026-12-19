@@ -15,7 +15,7 @@ import type { GeneratedMediaKind } from "./agent/image-generation";
 import { PLAN_APPROVE, PLAN_STOP, PLAN_UNANSWERED, planApprovalQuestion } from "./agent/plan-approval";
 import { enableCursorMcpServers, trustCursorFolder } from "./cursor-mcp-disabled";
 import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
-import { hermesFailureMessage, hermesFailureReport } from "./hermes-turn-failure";
+import { hermesFailureMessage, hermesFailureReport, hermesReplyFailure } from "./hermes-turn-failure";
 import { grokMcpServerName } from "./mcp-provider-shapes";
 import { isRecord, type ThreadItem } from "./protocol";
 
@@ -100,6 +100,11 @@ export interface AcpFlavor {
   ): string;
   failureCause?(error: unknown, answer: string, endpoint: AcpCustomEndpoint | null): CauseCode | null;
   failureReport?: RegExp;
+  failureFromReply?(
+    answer: string,
+    response: PromptResponse,
+    redact: (text: string) => string,
+  ): { causeCode: CauseCode; message: string } | null;
   emptyAnswerFailure?(
     turn: { reasoned: boolean; answered: boolean; showedPlanOrCompaction: boolean },
     label: string,
@@ -514,6 +519,16 @@ function hermesRevisionConflict(error: unknown): boolean {
 
 const HERMES_FAILURE_SUMMARY = /^\s*[^\n]+\n\nProvider said: ([^\n]+)/u;
 
+const hermesReportedFailure: NonNullable<AcpFlavor["failureFromReply"]> = (answer, response, redact) => {
+  if (response.usage) return null;
+  const report = hermesReplyFailure(answer);
+  if (!report) return null;
+  return {
+    causeCode: report.cause,
+    message: hermesFailureMessage(report.cause, shownFailureDetail(redact(report.detail))),
+  };
+};
+
 function hermesAdmittedTurnFailed(error: unknown): error is { data: DynamicRecord } {
   return isRecord(error) && isRecord(error.data) && error.data.details === "admitted_turn_failed";
 }
@@ -561,6 +576,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   turnFailure: hermesFlavorTurnFailure,
   failureCause: hermesFailureCause,
   failureReport: HERMES_FAILURE_SUMMARY,
+  failureFromReply: hermesReportedFailure,
   emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
   catalogAsMcpTools: true,
   quietAnswerMarker: true,
@@ -807,6 +823,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     ) => customRefusal(error, hermesTurnFailure(error, detail, redact, answer), label),
     failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
     failureReport: HERMES_FAILURE_SUMMARY,
+    failureFromReply: hermesReportedFailure,
     emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
     catalogAsMcpTools: true,
     quietAnswerMarker: true,

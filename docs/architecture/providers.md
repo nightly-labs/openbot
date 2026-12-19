@@ -1992,8 +1992,11 @@ and other providers keep their existing limits.
 
 When Hermes reports `admitted_turn_failed`, OpenBot reads the structured `failure_reason` or a
 known error message from Hermes. It can identify account, model, input, network and service
-errors even after partial output. It redacts and limits the provider detail before display.
-An unknown failure keeps the general Hermes error. Team API protocols below 8 hide Hermes.
+errors even after partial output. Some older Hermes clients send an HTTP error as a reply with
+`end_turn`. OpenBot counts that reply as a failure only when Hermes sends no token usage and the
+whole reply matches a known Hermes error report with an HTTP status. A reply that quotes an
+error in other text stays in the chat. OpenBot redacts and limits the provider detail before
+display. An unknown failure keeps the general Hermes error. Team API protocols below 8 hide Hermes.
 Protocol 8 and newer carry it as any other provider ID.
 
 OpenBot gives its Hermes agents two `agent` settings, `HERMES_AGENT_SETTINGS` in
