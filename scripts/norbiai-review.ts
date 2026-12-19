@@ -648,7 +648,7 @@ async function runAgyReviewer(
     mkdirSync(hookDir, { recursive: true });
     const deny = {
       matcher:
-        ".*browser.*|.*subagent.*|search_web|search_marketplace|run_workflow|schedule|generate_image|send_message|manage_inbox|delete_knowledge|notebook_.*",
+        ".*browser.*|.*subagent.*|swarm.*|search_web|search_marketplace|run_workflow|schedule|generate_image|send_message|manage_inbox|delete_knowledge|notebook_.*",
       hooks: [{ command: `printf '%s' '{"decision":"deny","reason":"Use only local reads for code review."}'` }],
     };
     writeFileSync(join(hookDir, "hooks.json"), JSON.stringify({ norbiai: { PreToolUse: [deny] } }));

@@ -218,8 +218,10 @@ assert.deepEqual(settings.trustedWorkspaces, [process.cwd()]);
 assert.deepEqual(settings.permissions.deny, ["write_file(*)", "read_url(*)", "execute_url(*)", "mcp(*)"]);
 const policy = JSON.parse(readFileSync(".agents/hooks.json", "utf8")).norbiai.PreToolUse[0];
 const blocked = new RegExp("^(" + policy.matcher + ")$");
-for (const name of ["invoke_subagent", "search_web", "open_browser_url", "browser_click_element", "run_workflow"]) assert(blocked.test(name));
-for (const name of ["read_file", "grep_search", "run_command"]) assert(!blocked.test(name));
+for (const name of ["invoke_subagent", "swarm", "swarm_wait", "search_web", "open_browser_url", "browser_click_element", "run_workflow"]) {
+  assert(blocked.test(name), name);
+}
+for (const name of ["read_file", "view_file", "grep_search", "run_command"]) assert(!blocked.test(name), name);
 const decision = execFileSync("/bin/sh", ["-c", policy.hooks[0].command], { encoding: "utf8" });
 assert.equal(JSON.parse(decision).decision, "deny");
 
