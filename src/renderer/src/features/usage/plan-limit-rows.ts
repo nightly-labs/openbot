@@ -1,4 +1,4 @@
-import { DEFAULT_PROVIDER_ACCOUNT_ID } from "@openbot/contracts/ipc";
+import { type AccountUsageLimit, type AgentProviderId, DEFAULT_PROVIDER_ACCOUNT_ID } from "@openbot/contracts/ipc";
 import { spentUsageWindow, usageTone } from "@openbot/team-client/plan-limits";
 import { accountUsageProviderRows, formatUsageReset } from "@openbot/ui/features/account/account-usage-view";
 import { useText } from "@openbot/ui/text";
@@ -54,15 +54,26 @@ export function usePlanLimitRows() {
             resetsAtLabel: formatUsageReset(resetsAt, text),
           };
         });
-      return windows.length
-        ? {
-            ...row,
-            windows: [...row.windows, ...windows],
-            ringWindows: windows,
-            remainingPercent: 0,
-            tone: usageTone(0),
-          }
-        : row;
+      if (windows.length === 0) return row;
+      const listed = { ...row, windows: [...row.windows, ...windows] };
+      return readingHasQuotaGroups(usage?.limits, row.provider, account)
+        ? listed
+        : { ...listed, ringWindows: windows, remainingPercent: 0, tone: usageTone(0) };
     });
   });
+}
+
+function readingHasQuotaGroups(
+  limits: readonly AccountUsageLimit[] | undefined,
+  provider: AgentProviderId,
+  account: string,
+): boolean {
+  return (
+    limits?.some(
+      (limit) =>
+        limit.id === provider &&
+        (limit.accountId ?? DEFAULT_PROVIDER_ACCOUNT_ID) === account &&
+        limit.groups?.some((group) => group.models.length > 0) === true,
+    ) === true
+  );
 }
