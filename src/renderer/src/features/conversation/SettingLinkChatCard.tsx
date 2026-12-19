@@ -2,9 +2,9 @@ import type { SettingLinkId } from "@openbot/contracts/ipc";
 import { toast } from "@openbot/ui";
 import type { AgentMessage } from "@openbot/ui/data";
 import {
-  AGENT_SETTING_LINK_ROWS,
   AGENT_SETTINGS_PAGE_TITLE,
   type AgentSettingLinkId,
+  agentSettingLinkRow,
   isAgentSettingLinkId,
 } from "@openbot/ui/features/conversation/agent-setting-links";
 import { SettingLinkCard } from "@openbot/ui/features/conversation/SettingLinkCard";
@@ -15,7 +15,7 @@ import { createSignal, Show } from "solid-js";
 import { usePlatform } from "../../platform";
 import { useCreditModels } from "../credits/credits-context";
 import { openCreditPrices } from "../servers/credit-prices";
-import { serverRoleCanAdminister } from "../servers/server-capabilities";
+import { serverRoleCanAdminister, serverSupportsCapability } from "../servers/server-capabilities";
 import { appSettingLinkTarget } from "../settings/setting-link-targets";
 import { navItem } from "../settings/settings-tabs";
 import { conversationRuntime } from "./conversation-runtime";
@@ -80,11 +80,14 @@ function SettingRowChatCard(props: SettingLinkChatCardProps) {
   const card = () => {
     const settingId = props.settingId;
     if (isAgentSettingLinkId(settingId)) {
-      const row = AGENT_SETTING_LINK_ROWS[settingId];
+      const server = view.props.server;
+      const row = agentSettingLinkRow(
+        settingId,
+        server?.kind === "remote" && !serverSupportsCapability(server, "agent-memory-source-v1"),
+      );
       const agent = props.agent;
       const path = [agent?.name ?? "", t("agentSettings.title")].filter(Boolean);
       if (row.page) path.push(t(AGENT_SETTINGS_PAGE_TITLE[row.page]));
-      const server = view.props.server;
       const adminOnly =
         server?.kind === "remote" &&
         !serverRoleCanAdminister(server) &&

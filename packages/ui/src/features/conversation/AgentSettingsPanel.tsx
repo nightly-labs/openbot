@@ -128,10 +128,10 @@ import { AgentDeleteHistoryDialog } from "./AgentDeleteHistoryDialog";
 import { type AgentFolderCalls, AgentFoldersPage, AgentFoldersRow, createAgentFolders } from "./AgentFolders";
 import { AgentNewChatDialog } from "./AgentNewChatDialog";
 import {
-  AGENT_SETTING_LINK_ROWS,
   AGENT_SETTINGS_PAGE_TITLE,
   type AgentSettingReveal,
   type AgentSettingsPage,
+  agentSettingLinkRow,
   revealSettingRow,
   waitForSettingRow,
 } from "./agent-setting-links";
@@ -333,11 +333,13 @@ export default function AgentSettingsPanel(props: AgentSettingsPanelProps) {
     );
   }
 
+  const advancedMemorySwitch = createMemo(() => props.builtinMemoryEditable === true);
+
   createEffect(
     () => props.reveal,
     (reveal) => {
       if (!reveal) return;
-      const row = AGENT_SETTING_LINK_ROWS[reveal.settingId];
+      const row = agentSettingLinkRow(reveal.settingId, untrack(advancedMemorySwitch));
       const pageShown = untrack(page) === row.page;
       setPage(row.page);
       if (untrack(() => props.detailOpen)) return;
