@@ -253,13 +253,13 @@ try {
   assert.equal(await page.evaluate(() => document.body.dataset.received), "");
 
   await page.locator(".xterm-helper-textarea").focus();
-  await assert.rejects(
-    command({ ...terminal, target: { css: ".xterm-rows" }, text: "alpha\nbeta" }),
-    /terminal.*submit: true/i,
-  );
+  for (const css of [".xterm-rows", "h1"]) {
+    await assert.rejects(command({ ...terminal, target: { css }, text: "alpha\nbeta" }), /terminal.*submit: true/i);
+  }
   assert.equal(await page.evaluate(() => document.body.dataset.received), "");
 
   await command({ ...terminal, text: "alpha" });
+  await assert.rejects(command({ ...terminal, target: { css: "h1" }, text: "alpha\nbeta" }), /terminal.*submit: true/i);
   report.terminal = await reportFrame.evaluate(() => document.body.dataset.received ?? "");
   assert.equal(report.terminal, "alpha\r");
   await page.locator(".xterm").evaluate((root) => (root.appendChild(document.createElement("textarea")).id = "notes"));

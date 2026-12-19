@@ -43,6 +43,8 @@ const USER_CONTROL_ENDED =
   "The person took control of this tab and then gave it back. They may have changed the page. This action did not run. Take a new snapshot before you act on this tab again.";
 const USER_CONTROL_HELD =
   "The person still controls this tab, so this action did not run. Do not act on this tab now. To wait more, call a browser tool on this tab again: it waits until the person gives control back.";
+const TERMINAL_MULTILINE_ERROR =
+  "Cannot type multiple lines in this terminal because it can lose line breaks. Nothing was typed. To run independent commands, use type with submit: true for each complete single-line command. Keep multiline commands intact for manual entry.";
 
 interface Frame {
   id: string;
@@ -1083,6 +1085,7 @@ async function locate(id: number, target: ClientBrowserTarget, focus: boolean, m
     if (!frame || endsCommand(error)) throw error;
     return { found: false, reason: gone };
   });
+  if (value.terminal === true) throw new BrowserCommandError("failed", TERMINAL_MULTILINE_ERROR);
   if (value.found !== true) throw new BrowserCommandError("failed", isString(value.reason) ? value.reason : gone);
   const box = frame ? await frameBox(id, frame, await listFrames(id)).catch(quiet) : null;
   if (frame && !box) throw new BrowserCommandError("failed", gone);
@@ -1155,6 +1158,8 @@ async function typeText(
   await overlay(id, "point", found.x, found.y);
   agentControls(id);
   await locate(id, command.target, true, multiline);
+  if (multiline && (await focusedIn(id)).field.terminal === true)
+    throw new BrowserCommandError("failed", TERMINAL_MULTILINE_ERROR);
   if (command.text) await send(id, "Input.insertText", { text: command.text });
   else await pressKey(id, "Backspace");
   const tab = command.submit ? (await afterAction(id, () => pressKey(id, "Enter"))).tab : await chrome.tabs.get(id);
@@ -1265,6 +1270,7 @@ function focusedField() {
   return {
     password: field instanceof HTMLInputElement && field.type === "password",
     payment: frame || field instanceof HTMLObjectElement || tokens.some((token) => token.startsWith("cc-")),
+    terminal: field?.matches("textarea.xterm-helper-textarea") === true,
     frame,
   };
 }
@@ -1745,11 +1751,7 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; multil
     input.multiline &&
     (field.matches(terminalInput) || (!field.matches(fields) && field.closest(".xterm")?.querySelector(terminalInput)))
   ) {
-    return {
-      found: false,
-      reason:
-        "Cannot type multiple lines in this terminal because it can lose line breaks. Nothing was typed. To run independent commands, use type with submit: true for each complete single-line command. Keep multiline commands intact for manual entry.",
-    };
+    return { found: false, terminal: true };
   }
   const opaque = (node: Element) =>
     node instanceof HTMLIFrameElement ||
