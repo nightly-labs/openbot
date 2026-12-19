@@ -522,6 +522,8 @@ export const messages = {
   "error.backend.taskToolInvalid": "請給任務一個不超過 120 個字元的標題，以及說明要做什麼的簡介。",
   "error.backend.taskControlInvalid": "請提供你啟動的任務的 taskId。訊息還需要文字。",
   "error.backend.taskOwnChatOnly": "只能在你自己的對話中開始任務。頻道、訊息連線對話或其他任務都不能開始任務。",
+  "error.backend.taskControlOwnChatOnly":
+    "只能在你自己的對話中給任務發訊息或歸檔任務。側邊討論串、頻道、訊息連線對話或其他任務都不能這樣做。使用者可以在討論串操作中歸檔該任務。",
   "error.backend.taskUnfinishedLimit": "該助手已有 {count} 個未完成的任務。請等其中一個結束後再啟動新任務。",
   "error.backend.taskOpenLimitReached": "該助手已有 {count} 個未關閉的任務。請先關閉一個任務，再開始或開啟另一個。",
   "error.backend.taskRemoteUnsupported": "任務僅適用於這台電腦上的助手。",

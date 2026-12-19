@@ -614,6 +614,8 @@ export const messages = {
   "error.backend.taskControlInvalid": "Indica el taskId de una tarea que iniciaste. Un mensaje también necesita texto.",
   "error.backend.taskOwnChatOnly":
     "Inicia una tarea solo desde tu propio chat. Un canal, una conversación de mensajería u otra tarea no pueden iniciarla.",
+  "error.backend.taskControlOwnChatOnly":
+    "Envía un mensaje a una tarea o archívala solo desde tu propio chat. Un hilo lateral, un canal, una conversación de mensajería u otra tarea no pueden hacerlo. El usuario puede archivar la tarea en las acciones del hilo.",
   "error.backend.taskUnfinishedLimit":
     "Este agente ya tiene {count} tareas sin terminar. Inicia otra tarea cuando una de ellas termine.",
   "error.backend.taskOpenLimitReached":

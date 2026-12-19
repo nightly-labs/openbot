@@ -588,6 +588,8 @@ export const messages = {
   "error.backend.taskControlInvalid": "Başlattığınız bir görevin taskId değerini verin. Bir mesajın metni de olmalı.",
   "error.backend.taskOwnChatOnly":
     "Görevi yalnızca kendi sohbetinizden başlatın. Bir kanal, bir mesajlaşma konuşması veya başka bir görev yeni bir görev başlatamaz.",
+  "error.backend.taskControlOwnChatOnly":
+    "Bir göreve yalnızca kendi sohbetinizden mesaj gönderin veya onu arşivleyin. Bir yan ileti dizisi, bir kanal, bir mesajlaşma konuşması veya başka bir görev bunu yapamaz. Kullanıcı, görevi mesaj dizisi işlemlerinden arşivleyebilir.",
   "error.backend.taskUnfinishedLimit":
     "Bu ajanın zaten {count} bitmemiş görevi var. Bunlardan biri bittiğinde başka bir görev başlatın.",
   "error.backend.taskOpenLimitReached":

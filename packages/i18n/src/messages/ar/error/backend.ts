@@ -567,6 +567,8 @@ export const messages = {
   "error.backend.taskToolInvalid": "امنح المهمة عنوانًا من 120 حرفًا كحد أقصى ووصفًا موجزًا يوضح ما يجب فعله.",
   "error.backend.taskControlInvalid": "أدخل taskId لمهمة بدأتها. تحتاج الرسالة أيضًا إلى نص.",
   "error.backend.taskOwnChatOnly": "ابدأ مهمة من دردشتك فقط. لا يمكن لقناة أو محادثة مراسلة أو مهمة أخرى بدء مهمة.",
+  "error.backend.taskControlOwnChatOnly":
+    "أرسل رسالة إلى مهمة أو أرشفها من دردشتك فقط. لا يمكن لسلسلة جانبية أو قناة أو محادثة مراسلة أو مهمة أخرى فعل ذلك. يمكن للمستخدم أرشفة المهمة من إجراءات السلسلة.",
   "error.backend.taskUnfinishedLimit":
     "لدى هذا الوكيل بالفعل {count} مهام غير مكتملة. ابدأ مهمة أخرى عند انتهاء إحداها.",
   "error.backend.taskOpenLimitReached": "لدى هذا الوكيل {count} مهام مفتوحة. أغلق مهمة، ثم ابدأ مهمة أخرى أو افتحها.",

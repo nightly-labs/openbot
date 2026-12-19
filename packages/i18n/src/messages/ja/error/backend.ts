@@ -614,6 +614,8 @@ export const messages = {
   "error.backend.taskControlInvalid": "開始したタスクの taskId を指定してください。メッセージにはテキストも必要です。",
   "error.backend.taskOwnChatOnly":
     "タスクは自分のチャットからのみ開始してください。チャンネル、メッセージングの会話、別のタスクからは開始できません。",
+  "error.backend.taskControlOwnChatOnly":
+    "タスクへのメッセージ送信とアーカイブは、自分のチャットからのみ行ってください。サイドスレッド、チャンネル、メッセージングの会話、別のタスクからはできません。ユーザーはスレッドの操作からタスクをアーカイブできます。",
   "error.backend.taskUnfinishedLimit":
     "このエージェントにはすでに未完了のタスクが {count} 件あります。いずれかが終わってから、別のタスクを開始してください。",
   "error.backend.taskOpenLimitReached":

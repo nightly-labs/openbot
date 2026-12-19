@@ -595,6 +595,8 @@ export const messages = {
     "Podaj taskId zadania, które zostało przez Ciebie uruchomione. Wiadomość wymaga też tekstu.",
   "error.backend.taskOwnChatOnly":
     "Zadanie możesz rozpocząć tylko z własnego czatu. Kanał, rozmowa w komunikatorze ani inne zadanie nie mogą go rozpocząć.",
+  "error.backend.taskControlOwnChatOnly":
+    "Wiadomość do zadania wysyłaj i zadanie archiwizuj tylko z własnego czatu. Wątek boczny, kanał, rozmowa w komunikatorze ani inne zadanie nie mogą tego zrobić. Użytkownik może zarchiwizować zadanie w działaniach wątku.",
   "error.backend.taskUnfinishedLimit":
     "Liczba niezakończonych zadań tego agenta: {count}. Rozpocznij kolejne zadanie, gdy jedno z nich się zakończy.",
   "error.backend.taskOpenLimitReached":

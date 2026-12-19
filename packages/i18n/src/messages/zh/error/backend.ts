@@ -519,6 +519,8 @@ export const messages = {
   "error.backend.taskToolInvalid": "请给任务一个不超过 120 个字符的标题，以及说明要做什么的简介。",
   "error.backend.taskControlInvalid": "请提供你启动的任务的 taskId。消息还需要文本。",
   "error.backend.taskOwnChatOnly": "只能在你自己的对话中开始任务。频道、消息连接对话或其他任务都不能开始任务。",
+  "error.backend.taskControlOwnChatOnly":
+    "只能在你自己的对话中给任务发消息或归档任务。侧边话题、频道、消息连接对话或其他任务都不能这样做。用户可以在话题操作中归档该任务。",
   "error.backend.taskUnfinishedLimit": "该助手已有 {count} 个未完成的任务。请等其中一个结束后再启动新任务。",
   "error.backend.taskOpenLimitReached": "该助手已有 {count} 个未关闭的任务。请先关闭一个任务，再开始或打开另一个。",
   "error.backend.taskRemoteUnsupported": "任务仅适用于这台电脑上的助手。",

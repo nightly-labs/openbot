@@ -622,6 +622,8 @@ export const messages = {
     "Geef de taskId van een taak die je hebt gestart. Een bericht heeft ook tekst nodig.",
   "error.backend.taskOwnChatOnly":
     "Start een taak alleen vanuit je eigen chat. Een kanaal, een berichtengesprek of een andere taak kan er geen starten.",
+  "error.backend.taskControlOwnChatOnly":
+    "Stuur een taak een bericht of archiveer hem alleen vanuit je eigen chat. Een zijthread, een kanaal, een berichtengesprek of een andere taak kan dat niet. De gebruiker kan de taak archiveren via de threadacties.",
   "error.backend.taskUnfinishedLimit":
     "Deze agent heeft al {count} onvoltooide taken. Start een nieuwe taak wanneer er een klaar is.",
   "error.backend.taskOpenLimitReached":

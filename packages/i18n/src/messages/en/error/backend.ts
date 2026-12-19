@@ -611,6 +611,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.taskControlInvalid": "Give the taskId of a task that you started. A message also needs text.",
   "error.backend.taskOwnChatOnly":
     "Start a task only from your own chat. A channel, a messaging conversation or another task cannot start one.",
+  "error.backend.taskControlOwnChatOnly":
+    "Message or archive a task only from your own chat. A side thread, a channel, a messaging conversation or another task cannot do this. The user can archive the task in its thread actions.",
   "error.backend.taskUnfinishedLimit":
     "This agent already has {count} unfinished tasks. Start another task when one of them ends.",
   "error.backend.taskOpenLimitReached":

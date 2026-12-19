@@ -574,6 +574,8 @@ export const messages = {
   "error.backend.taskControlInvalid": "시작한 작업의 taskId를 지정하세요. 메시지에는 텍스트도 필요해요.",
   "error.backend.taskOwnChatOnly":
     "작업은 자신의 채팅에서만 시작할 수 있어요. 채널, 메시징 대화, 다른 작업에서는 시작할 수 없어요.",
+  "error.backend.taskControlOwnChatOnly":
+    "작업에 메시지를 보내거나 작업을 보관하는 것은 자신의 채팅에서만 할 수 있어요. 사이드 스레드, 채널, 메시징 대화, 다른 작업에서는 할 수 없어요. 사용자는 스레드 작업에서 작업을 보관할 수 있어요.",
   "error.backend.taskUnfinishedLimit":
     "이 에이전트에는 이미 끝나지 않은 작업이 {count}개 있어요. 그중 하나가 끝나면 다른 작업을 시작하세요.",
   "error.backend.taskOpenLimitReached":

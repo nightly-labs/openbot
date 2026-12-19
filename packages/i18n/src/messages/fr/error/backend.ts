@@ -626,6 +626,8 @@ export const messages = {
     "Indiquez le taskId d’une tâche que vous avez lancée. Un message doit aussi contenir du texte.",
   "error.backend.taskOwnChatOnly":
     "Lancez une tâche uniquement depuis votre propre discussion. Un canal, une conversation de messagerie ou une autre tâche ne peut pas en lancer.",
+  "error.backend.taskControlOwnChatOnly":
+    "Envoyez un message à une tâche ou archivez-la uniquement depuis votre propre discussion. Un fil secondaire, un canal, une conversation de messagerie ou une autre tâche ne peut pas le faire. L’utilisateur peut archiver la tâche dans les actions du fil.",
   "error.backend.taskUnfinishedLimit":
     "Cet agent a déjà {count} tâches non terminées. Lancez une autre tâche quand l’une d’elles se termine.",
   "error.backend.taskOpenLimitReached":

@@ -621,6 +621,8 @@ export const messages = {
     "Informe o taskId de uma tarefa que você iniciou. Uma mensagem também precisa de texto.",
   "error.backend.taskOwnChatOnly":
     "Inicie uma tarefa só a partir do seu próprio chat. Um canal, uma conversa de mensagens ou outra tarefa não pode iniciar uma.",
+  "error.backend.taskControlOwnChatOnly":
+    "Envie uma mensagem para uma tarefa ou arquive-a só a partir do seu próprio chat. Uma thread lateral, um canal, uma conversa de mensagens ou outra tarefa não pode fazer isso. O usuário pode arquivar a tarefa nas ações do tópico.",
   "error.backend.taskUnfinishedLimit":
     "Este agente já tem {count} tarefas não concluídas. Inicie outra tarefa quando uma delas terminar.",
   "error.backend.taskOpenLimitReached":

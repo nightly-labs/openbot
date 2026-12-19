@@ -616,6 +616,8 @@ export const messages = {
     "Indica il taskId di un'attività che hai avviato. Un messaggio richiede anche un testo.",
   "error.backend.taskOwnChatOnly":
     "Avvia un'attività solo dalla tua chat. Un canale, una conversazione di messaggistica o un'altra attività non possono avviarne una.",
+  "error.backend.taskControlOwnChatOnly":
+    "Invia un messaggio a un’attività o archiviala solo dalla tua chat. Un thread secondario, un canale, una conversazione di messaggistica o un’altra attività non possono farlo. L’utente può archiviare l’attività nelle azioni del thread.",
   "error.backend.taskUnfinishedLimit":
     "Questo agente ha già {count} attività non finite. Avvia un'altra attività quando una di esse finisce.",
   "error.backend.taskOpenLimitReached":

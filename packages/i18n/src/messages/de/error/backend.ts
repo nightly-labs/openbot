@@ -639,6 +639,8 @@ export const messages = {
     "Gib die taskId einer Aufgabe an, die du gestartet hast. Eine Nachricht braucht auch Text.",
   "error.backend.taskOwnChatOnly":
     "Starte eine Aufgabe nur aus deinem eigenen Chat. Ein Kanal, eine Messaging-Unterhaltung oder eine andere Aufgabe kann keine starten.",
+  "error.backend.taskControlOwnChatOnly":
+    "Sende einer Aufgabe eine Nachricht oder archiviere sie nur aus deinem eigenen Chat. Ein Nebenthread, ein Kanal, eine Messaging-Unterhaltung oder eine andere Aufgabe kann das nicht. Der Benutzer kann die Aufgabe in den Thread-Aktionen archivieren.",
   "error.backend.taskUnfinishedLimit":
     "Dieser Agent hat bereits {count} unfertige Aufgaben. Starte eine weitere Aufgabe, wenn eine davon endet.",
   "error.backend.taskOpenLimitReached":
