@@ -3,11 +3,11 @@ import { createEffect, createMemo, createSignal, flush, onCleanup } from "solid-
 import type { ChatSearchMatch } from "../chat-search";
 import { clearChatSearchHighlights, findChatSearchMatches, renderChatSearchHighlights } from "../chat-search";
 import type { ChatSearchPage, ConversationProps } from "../conversation-types";
+import { PENDING_SEND_ID_PREFIX } from "./pending-send-store";
 
 export interface SearchStoreDeps {
-  props: Pick<ConversationProps, "onSearchMessages" | "onOpenSearchMessage"> & {
-    messages: readonly Pick<AgentMessage, "id" | "body" | "items" | "createdAt">[];
-  };
+  props: Pick<ConversationProps, "onSearchMessages" | "onOpenSearchMessage" | "missingMessageReferences">;
+  messages: () => readonly Pick<AgentMessage, "id" | "body" | "items" | "createdAt">[];
   chatSearchOpen: () => boolean;
   chatSearchQuery: () => string;
   activeChatSearchIndex: () => number;
@@ -63,25 +63,29 @@ export function createSearchStore(deps: SearchStoreDeps) {
 
   function publishHits() {
     const previousId = deps.chatSearchMessageIds()[deps.activeChatSearchIndex()];
+    const missing = deps.props.missingMessageReferences;
+    for (const id of hits.keys()) {
+      if (missing?.[id] || (id.startsWith(PENDING_SEND_ID_PREFIX) && !drawnIds.has(id))) hits.delete(id);
+    }
     const ids = [...hits].sort(([, a], [, b]) => b.localeCompare(a)).map(([id]) => id);
     const kept = previousId ? ids.indexOf(previousId) : -1;
     const index = ids.length ? Math.max(0, kept) : -1;
     deps.setChatSearchMessageIds(ids);
     deps.setActiveChatSearchIndex(index);
-    return ids[index];
+    const selected = ids[index];
+    if (selected && selected !== previousId && !drawnIds.has(selected)) openSearchResult(selected);
   }
 
   function addHistory(page: ChatSearchPage) {
     for (const { id, createdAt } of page.messages) {
       if (!drawnIds.has(id)) hits.set(id, createdAt ?? "");
     }
-    const selected = publishHits();
+    publishHits();
     setStatus(page.total > page.messages.length ? "more" : "complete");
-    if (selected && !drawnIds.has(selected)) openSearchResult(selected);
   }
 
   function updateDrawnHits(root: HTMLElement, matches: ChatSearchMatch[]) {
-    const dates = new Map(deps.props.messages.map((message) => [message.id, message.createdAt]));
+    const dates = new Map(deps.messages().map((message) => [message.id, message.createdAt]));
     drawnIds = new Set<string>();
     for (const row of root.querySelectorAll<HTMLElement>("[data-chat-search-message]")) {
       const id = row.dataset.chatSearchMessage;
@@ -143,7 +147,8 @@ export function createSearchStore(deps: SearchStoreDeps) {
         query,
         messageSignature:
           open && query.trim()
-            ? deps.props.messages
+            ? deps
+                .messages()
                 .map((message) => `${message.id}:${message.body}:${message.items?.join("\u0000") ?? ""}`)
                 .join("\u0001")
             : "",
