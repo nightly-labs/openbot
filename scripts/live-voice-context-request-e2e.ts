@@ -69,6 +69,7 @@ class VoiceServer extends EventEmitter<ClientEvents> implements AgentClient {
   readonly provider = "codex";
   running = false;
   readonly spoken: string[] = [];
+  readonly updates: string[] = [];
   readonly answers: string[] = [];
   readonly interrupted: string[] = [];
   readonly stopAllowed = Deferred.makeUnsafe<void>();
@@ -104,9 +105,10 @@ class VoiceServer extends EventEmitter<ClientEvents> implements AgentClient {
       if (method === "thread/realtime/appendSpeech") {
         const speech = getString(params, "text");
         assert.ok(speech);
-        const final = speech.startsWith("Final answer: ");
-        const text = final ? decodeQuotedAnswer(speech.slice("Final answer: ".length)) : speech;
-        if (final) this.answers.push(text);
+        const label = /^(Update|Final answer): /.exec(speech)?.[0];
+        const text = label ? decodeQuotedAnswer(speech.slice(label.length)) : speech;
+        if (label === "Final answer: ") this.answers.push(text);
+        if (label === "Update: ") this.updates.push(text);
         this.spoken.push(text);
         this.emit("speech", text);
       }
@@ -328,6 +330,7 @@ try {
   );
   assert.equal(progress, "Checking redacted.");
   assert.ok(!server.answers.includes(progress));
+  assert.deepEqual(server.updates, ["Checking redacted."]);
   const next = once(server, "delivery", { signal: AbortSignal.timeout(5_000) });
   server.voiceSays(progress);
   server.handoff("seat", "Check the booking.");
