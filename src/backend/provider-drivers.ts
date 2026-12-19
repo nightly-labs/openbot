@@ -1109,6 +1109,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
                 name: endpoint.name,
                 ...(host ? { host } : {}),
                 hasCredentials: Boolean(endpoint.apiKey) || endpoint.headers.length > 0,
+                ...(endpoint.secretUnreadable ? { secretUnreadable: true } : {}),
                 stallMs: CUSTOM_ENDPOINT_SILENCE_MS,
                 ...(contextWindow === undefined ? {} : { contextWindow }),
               }

@@ -467,11 +467,18 @@ try {
   }
 
   const keyedModel = `${KEYED_ENDPOINT}/${AGENT_MODEL}`;
-  const keyedTurn = async (apiKey: string | null) => {
+  const keyedTurn = async (apiKey: string | null, secretUnreadable = false) => {
     const keyed = requireProviderDriver("opencode").createClient(cli, 60_000, {
       apiKey: () => null,
       customProviders: () => [
-        { ...endpoint, id: KEYED_ENDPOINT, name: "Vault", baseUrl: `${origin}${KEYED_PATH}`, apiKey },
+        {
+          ...endpoint,
+          id: KEYED_ENDPOINT,
+          name: "Vault",
+          baseUrl: `${origin}${KEYED_PATH}`,
+          apiKey,
+          ...(secretUnreadable ? { secretUnreadable } : {}),
+        },
       ],
       mcpServers: () => [],
       providerStateDirectory: join(root, "provider-state"),
@@ -493,6 +500,8 @@ try {
   assert.equal(refused.error, sourceText("error.provider.customEndpointAccessRefused", { provider: "Vault" }));
   const missing = await keyedTurn(null);
   assert.equal(missing.error, sourceText("error.provider.customEndpointKeyMissing", { provider: "Vault" }));
+  const unreadable = await keyedTurn(null, true);
+  assert.equal(unreadable.error, sourceText("error.provider.customEndpointSecretUnreadable", { provider: "Vault" }));
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

@@ -55,6 +55,7 @@ export interface AcpCustomEndpoint {
   readonly name: string;
   readonly host?: string;
   readonly hasCredentials: boolean;
+  readonly secretUnreadable?: boolean;
   readonly stallMs?: number;
   readonly contextWindow?: number;
 }

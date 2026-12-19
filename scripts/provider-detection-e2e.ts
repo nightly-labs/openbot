@@ -84,6 +84,7 @@ interface Report {
     newAddressWithKeptKeyRefused: boolean;
   };
   headers?: Record<string, boolean>;
+  unreadable?: Record<string, boolean>;
   disabled?: { requestsSent: number; savedAcrossRestart: boolean };
   catalog?: unknown[];
 }
@@ -93,6 +94,54 @@ const cipher: CustomProviderCipher = {
   encrypt: (value) => Buffer.from(Buffer.from(value, "utf8").map((byte) => byte ^ 0x5a)),
   decrypt: (value) => Buffer.from(value.map((byte) => byte ^ 0x5a)).toString("utf8"),
 };
+
+const lostKeyCipher: CustomProviderCipher = {
+  ...cipher,
+  decrypt: () => {
+    throw new Error("The keyring lost its key.");
+  },
+};
+
+async function checkUnreadableSecret(): Promise<Record<string, boolean>> {
+  const path = join(root, "unreadable-custom-providers.json");
+  const sealed = new CustomProviderStore({ path, cipher });
+  await runCauseEffect(sealed.load());
+  const base = { id: "keyring-lost", name: "Keyring lost", baseUrl: "https://gateway.example/v1", models: [] };
+  await runCauseEffect(sealed.save({ ...base, apiKey: KEY, headers: [] }));
+  const storedSecret = () => readFile(path, "utf8").then((text) => JSON.parse(text).providers[0].secret);
+  const sealedSecret = await storedSecret();
+
+  const store = new CustomProviderStore({ path, cipher: lostKeyCipher });
+  await runCauseEffect(store.load());
+  const config = () => store.configs().find((entry) => entry.id === base.id);
+  assert.equal(config()?.apiKey, null, "An unreadable key is not used.");
+  assert.equal(config()?.secretUnreadable, true, "An unreadable key is marked.");
+
+  await assert.rejects(
+    runCauseEffect(store.update({ ...base, headers: [HEADER] })),
+    /cannot read the saved API key/u,
+    "New headers without the key do not replace an unreadable key.",
+  );
+  await runCauseEffect(store.update({ ...base, name: "Renamed", headers: [] }));
+  assert.deepEqual(await storedSecret(), sealedSecret, "An edit that keeps the key keeps the unreadable secret.");
+
+  const newKey = "sk-e2e-entered-again";
+  store.checkUpdate({ ...base, apiKey: newKey, headers: [] });
+  await runCauseEffect(store.update({ ...base, apiKey: newKey, headers: [] }));
+  assert.equal(config()?.apiKey, newKey, "A key entered again replaces the unreadable key.");
+  assert.equal(config()?.secretUnreadable, undefined, "The new key is readable.");
+  assert.equal(store.list()[0]?.hasApiKey, true, "The list shows the saved key.");
+  const reopened = new CustomProviderStore({ path, cipher });
+  await runCauseEffect(reopened.load());
+  assert.equal(reopened.configs()[0]?.apiKey, newKey, "The new key survives a restart.");
+  return {
+    unreadableKeyNotUsed: true,
+    headersWithoutKeyRefused: true,
+    keptKeyKeepsSecret: true,
+    keyEnteredAgainSaved: true,
+    newKeySurvivesRestart: true,
+  };
+}
 
 const root = await mkdtemp(join(tmpdir(), "openbot-provider-detection-e2e-"));
 const report: Report = { passed: false };
@@ -392,6 +441,8 @@ try {
   await runCauseEffect(reloaded.load());
   assert.equal(reloaded.get().enabled, false, "The switch survives a restart.");
   report.disabled = { requestsSent: 0, savedAcrossRestart: true };
+
+  report.unreadable = await checkUnreadableSecret();
 
   report.passed = true;
 } finally {

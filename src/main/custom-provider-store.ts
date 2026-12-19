@@ -146,6 +146,7 @@ export class CustomProviderStore {
       models: stored.models.map(copyModel),
       headers: secret?.headers ?? [],
       harness: harnessOf(stored),
+      ...(stored.secret && !secret ? { secretUnreadable: true } : {}),
     }));
   }
 
@@ -222,7 +223,8 @@ export class CustomProviderStore {
     const keepKey = input.apiKey === undefined;
     const keepHeaders = input.headers === undefined || keepsSavedHeaders(input.headers, saved);
     const unreadable = Boolean(current.stored.secret) && !current.secret;
-    if (keepKey !== keepHeaders && unreadable) {
+    const replacesUnreadable = unreadable && Boolean(input.apiKey) && input.headers !== undefined;
+    if (keepKey !== keepHeaders && unreadable && !replacesUnreadable) {
       throw new Error(SECRET_UNREADABLE_MESSAGE);
     }
     const headers = keepHeaders ? saved : mergeHeaders(input.headers ?? [], saved);
