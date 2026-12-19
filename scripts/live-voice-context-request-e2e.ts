@@ -521,6 +521,16 @@ try {
   assert.equal(summaries.length, beforeErrors);
   assert.equal(delivered.at(-1)?.shown, "Check my seat.");
 
+  const failedDeliveries = delivered.length;
+  const failuresSpoken = server.answers.length;
+  for (const id of ["cannot-find-again", "cannot-find-third", "cannot-find-fourth"])
+    server.handoff(id, "Check my seat.");
+  server.userSays("Check my seat.");
+  assert.equal(await server.speechAfter(() => server.handoff("cannot-find-spoken", "Check my seat.")), failed);
+  assert.equal(delivered.length, failedDeliveries + 1);
+  assert.equal(server.answers.length, failuresSpoken + 1);
+  assert.equal(delivered.at(-1)?.shown, "Check my seat.");
+
   const beforeStop = delivered.length;
   server.userSays("Unfinished", false);
   server.handoff("unfinished", "Unfinished sentence.");

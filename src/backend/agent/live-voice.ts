@@ -229,7 +229,6 @@ interface LiveSession {
 interface SentAsk {
   readonly words: ReadonlySet<string>;
   readonly awaitingTranscript: boolean;
-  readonly deliveryId: string;
 }
 
 export class LiveVoice {
@@ -468,7 +467,7 @@ export class LiveVoice {
     if (!text && !said) return;
     const words = requestWords(text);
     const repeated = last?.words.has(words) ? last : null;
-    if (repeated && !said && this.#hooks.reply(session.agentId, repeated.deliveryId)?.success !== false) return;
+    if (repeated && !said) return;
     session.heard.splice(0, entries.length);
     const since = Date.now();
     const waits = this.#hooks.busy(session.agentId);
@@ -494,7 +493,7 @@ export class LiveVoice {
         },
         onSuccess: (deliveryId) => {
           if (!session.threadId) return;
-          session.lastAsk = { words: new Set([words, requestWords(request)]), awaitingTranscript: !said, deliveryId };
+          session.lastAsk = { words: new Set([words, requestWords(request)]), awaitingTranscript: !said };
           session.updates.set(deliveryId, { since, texts: new Set(), speech: new Set() });
           this.#answerSettled(session);
           if (waits && session.updates.has(deliveryId))
