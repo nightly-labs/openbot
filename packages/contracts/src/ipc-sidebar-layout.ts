@@ -64,6 +64,30 @@ export type SidebarLayoutAction =
   | { type: "move-agent"; agentId: string; sectionId: string | null; beforeAgentId: string | null }
   | { type: "nest"; sectionId: string; parentId: string | null; beforeSectionId: string | null };
 
+export function sidebarFolderPinMove(
+  layout: SidebarLayoutSnapshot,
+  move: Extract<SidebarLayoutAction, { type: "move-agent" }>,
+  rows: readonly { id: string; kind: string }[],
+  folderPins: readonly { id: string; kind: string }[] | undefined,
+  naturalOrder: () => readonly string[],
+): typeof move | null {
+  const { agentId, sectionId, beforeAgentId } = move;
+  if (!folderPins?.length || !sectionId || !beforeAgentId || layout.agentAssignments[agentId] !== sectionId)
+    return move;
+  const pinned = (row: { id: string; kind: string } | undefined) =>
+    row && folderPins.some((pin) => pin.id === row.id && pin.kind === row.kind);
+  if (!pinned(rows.find((row) => row.id === agentId))) return move;
+  const index = rows.findIndex((row) => row.id === beforeAgentId);
+  const previous = rows[index - 1];
+  if (!previous || pinned(rows[index]) || !pinned(previous) || layout.agentAssignments[previous.id] !== sectionId)
+    return move;
+  if (previous.id === agentId) return null;
+  const allChats = new Set([...layout.agentOrder, ...naturalOrder()]);
+  const order = [...allChats].filter((id) => id !== agentId && layout.agentAssignments[id] === sectionId);
+  const lastPinIndex = order.indexOf(previous.id);
+  return { ...move, beforeAgentId: lastPinIndex < 0 ? null : (order[lastPinIndex + 1] ?? null) };
+}
+
 export function sidebarFolderParents(layout: Pick<SidebarLayoutSnapshot, "sections" | "order">): Map<string, string> {
   const known = new Map(layout.sections.map((section) => [section.id, section]));
   const rank = new Map(layout.order.map((sectionId, index) => [sectionId, index]));

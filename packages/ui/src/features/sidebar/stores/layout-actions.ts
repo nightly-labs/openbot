@@ -1,6 +1,7 @@
 import {
   SIDEBAR_UNASSIGNED_SECTION_ID,
   type SidebarLayoutAction,
+  sidebarFolderPinMove,
   type TeamPresenceMember,
 } from "@openbot/contracts/ipc";
 import { currentText } from "../../../text";
@@ -115,12 +116,6 @@ export function createSidebarLayoutActions(deps: {
     void props.onMutateLayout({ type: "assign", agentId: chatId, sectionId }).catch(announceError);
   }
 
-  function sectionChatIdsWithout(sectionId: string, chatId: string): string[] {
-    return (filteredChatsBySection().get(sectionId) ?? [])
-      .map((item) => item.id)
-      .filter((candidate) => candidate !== chatId);
-  }
-
   function reorderDraggedPerson(sourceMemberId: string, target: PersonDropTarget): void {
     const memberIds = orderedPeople()
       .map((member) => member.id)
@@ -213,15 +208,19 @@ export function createSidebarLayoutActions(deps: {
 
   function moveChatAction(chatId: string, target: ChatDropTarget): SidebarLayoutAction | null {
     if (sidebarChatOrderSortsSections(props.chatOrder)) return appendChatAction(chatId, target.sectionId);
-    const idsWithoutSource = sectionChatIdsWithout(target.sectionId, chatId);
-    const targetIndex = idsWithoutSource.indexOf(target.chatId);
+    const rows = filteredChatsBySection().get(target.sectionId) ?? [];
+    const rest = rows.filter((item) => item.id !== chatId);
+    const targetIndex = rest.findIndex((item) => item.id === target.chatId);
     if (targetIndex < 0) return null;
-    return {
-      type: "move-agent",
+    const move = {
+      type: "move-agent" as const,
       agentId: chatId,
       sectionId: target.sectionId === SIDEBAR_UNASSIGNED_SECTION_ID ? null : target.sectionId,
-      beforeAgentId: target.placement === "before" ? target.chatId : (idsWithoutSource[targetIndex + 1] ?? null),
+      beforeAgentId: target.placement === "before" ? target.chatId : (rest[targetIndex + 1]?.id ?? null),
     };
+    return sidebarFolderPinMove(props.layout, move, rows, props.folderPinnedItems, () =>
+      [...(props.channels ?? []), ...props.agents].map((chat) => chat.id),
+    );
   }
 
   function appendChatAction(chatId: string, sectionId: string): SidebarLayoutAction {

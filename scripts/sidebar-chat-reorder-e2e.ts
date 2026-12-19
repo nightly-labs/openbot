@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { SidebarLayoutAction } from "@openbot/contracts/ipc";
+import { type SidebarLayoutAction, type SidebarPin, sidebarFolderPinMove } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
@@ -163,6 +163,28 @@ try {
     return section.id;
   });
 
+  await step("keep the next unpinned chat in place before the first manual reorder", async () => {
+    const file = join(userData, "first-reorder.json");
+    await copyFile(join(userData, "sidebar-layout.json"), file);
+    const fresh = new SidebarLayoutStore(file);
+    await runCauseEffect(fresh.initialize());
+    const natural = [...agents.sidebarChatIds()];
+    const [first, second, third] = natural;
+    assert.ok(first && second && third);
+    const pins = [first, second].map((id) => ({ kind: "channel" as const, id }));
+    const move = sidebarFolderPinMove(
+      fresh.getSnapshot(),
+      { type: "move-agent", agentId: first, sectionId, beforeAgentId: third },
+      [...pins, { kind: "channel", id: third }],
+      pins,
+      () => natural,
+    );
+    assert.ok(move);
+    const { agentOrder: saved } = await runCauseEffect(fresh.mutate(move, agents.sidebarChatIds()));
+    assert.deepEqual(saved, [second, first, ...natural.slice(2)]);
+    return saved.map((id) => names.get(id));
+  });
+
   await step("drop a channel above another channel", async () => {
     const order = shown(sectionId);
     const last = order.findLast((name) => ["general", "design", "launch"].includes(name));
@@ -185,6 +207,40 @@ try {
     const agent = order.find((name) => name === "Cosmo" || name === "Vanda");
     assert.ok(channel && agent);
     return drop(sectionId, channel, agent);
+  });
+
+  await step("move an agent and a channel below the last folder pin and reload the folder", async () => {
+    const agentIds = new Set(agents.listAgents().map((agent) => agent.id));
+    const chats: SidebarPin[] = [];
+    for (const id of names.keys()) {
+      await mutateLayout({ type: "move-agent", agentId: id, sectionId, beforeAgentId: null });
+      chats.push({ id, kind: agentIds.has(id) ? "agent" : "channel" });
+    }
+    const [cosmo, vanda, general, design, launch] = chats;
+    assert.ok(cosmo && vanda && general && design && launch);
+    async function dropAfterPins(pins: SidebarPin[], rest: SidebarPin[]) {
+      const first = pins[0];
+      const next = rest[0];
+      assert.ok(first && next);
+      const move = sidebarFolderPinMove(
+        sidebar.getSnapshot(),
+        { type: "move-agent", agentId: first.id, sectionId, beforeAgentId: next.id },
+        [...pins, ...rest],
+        pins,
+        () => [...agents.sidebarChatIds()],
+      );
+      assert.ok(move);
+      await mutateLayout(move);
+      const reopened = new SidebarLayoutStore(join(userData, "sidebar-layout.json"));
+      await runCauseEffect(reopened.initialize());
+      return reopened.getSnapshot().agentOrder.map((id) => names.get(id));
+    }
+
+    const twoPins = await dropAfterPins([vanda, design], [cosmo, general, launch]);
+    assert.deepEqual(twoPins, ["Cosmo", "general", "design", "Vanda", "launch"]);
+    const threePins = await dropAfterPins([general, design, launch], [cosmo, vanda]);
+    assert.deepEqual(threePins, ["Cosmo", "design", "Vanda", "launch", "general"]);
+    return { twoPins, threePins };
   });
 
   report.passed = true;

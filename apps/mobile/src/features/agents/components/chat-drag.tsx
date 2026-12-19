@@ -62,6 +62,8 @@ export interface ChatDragSource extends DraggedChat {
 export interface ChatDragScreen {
   items: readonly MobileSidebarItem[];
   pins: readonly SidebarPin[];
+  folderPins: readonly SidebarPin[] | undefined;
+  naturalOrder: () => readonly string[];
   collapsedSectionIds: ReadonlySet<string> | undefined;
   drops: ListDrops;
   canPin: boolean;
@@ -149,7 +151,7 @@ export function ChatDragProvider({ screen, children }: PropsWithChildren<{ scree
   const update = useCallback(() => {
     const current = session.current;
     if (!current) return;
-    const { items, pins, collapsedSectionIds, drops, canPin } = screenRef.current;
+    const { items, pins, folderPins, collapsedSectionIds, drops, canPin } = screenRef.current;
     const list: ListFrame[] = [];
     let sectionId: string | null = null;
     for (const item of items) {
@@ -179,7 +181,15 @@ export function ChatDragProvider({ screen, children }: PropsWithChildren<{ scree
       { canPin, drops },
     );
     const change = found
-      ? chatDropChange(current.source, found.target, screenRef.current.readPins(), screenRef.current.layout())
+      ? chatDropChange(
+          current.source,
+          found.target,
+          screenRef.current.readPins(),
+          screenRef.current.layout(),
+          items,
+          folderPins,
+          screenRef.current.naturalOrder,
+        )
       : {};
     const useful = found !== null && (change.pins !== undefined || change.move !== undefined);
     const target = useful ? found.target : null;

@@ -3,10 +3,11 @@ import {
   type SidebarLayoutAction,
   type SidebarLayoutSnapshot,
   type SidebarPin,
+  sidebarFolderPinMove,
   sidebarPinKey,
 } from "@openbot/contracts/ipc";
 import { samePinList } from "./agent-pins";
-import { moveSidebarChat } from "./sidebar-layout";
+import { type MobileSidebarItem, moveSidebarChat } from "./sidebar-layout";
 
 export interface DraggedChat {
   chat: SidebarPin;
@@ -235,6 +236,9 @@ export function chatDropChange(
   target: ChatDropTarget,
   pins: readonly SidebarPin[],
   layout: SidebarLayoutSnapshot | null,
+  rows: readonly MobileSidebarItem[],
+  folderPins: readonly SidebarPin[] | undefined,
+  naturalOrder: () => readonly string[],
 ): DropChange {
   if (target.area === "pins") {
     const next = placePin(pins, dragged.chat, target.beforeKey);
@@ -255,6 +259,8 @@ export function chatDropChange(
     sectionId: target.sectionId === SIDEBAR_UNASSIGNED_SECTION_ID ? null : target.sectionId,
     beforeAgentId: target.beforeChatId,
   };
-  if (!sameLayoutPlace(layout, moveSidebarChat(layout, move), dragged.chat.id)) change.move = move;
+  const action = dragged.pinned ? move : sidebarFolderPinMove(layout, move, rows, folderPins, naturalOrder);
+  if (action && (action !== move || !sameLayoutPlace(layout, moveSidebarChat(layout, action), dragged.chat.id)))
+    change.move = action;
   return change;
 }
