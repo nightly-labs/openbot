@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { gzipSync } from "node:zlib";
 import { sourceText } from "@openbot/i18n/source";
 import type { AgentClient } from "../src/backend/agent-client";
 import type { AgentCliInfo } from "../src/backend/cli";
@@ -46,6 +47,9 @@ interface Report {
     compatibleCustomProviderKey: (boolean | null)[];
     envKeyWithoutCatalog: (boolean | null)[];
     userConfigKey: (boolean | null)[];
+    snapshotCompatibleEndpoint: (boolean | null)[];
+    snapshotTextProviderEnvKey: (boolean | null)[];
+    snapshotImageProviderEnvKey: (boolean | null)[];
     otherProviderKey: (boolean | null)[];
   };
 }
@@ -78,9 +82,34 @@ function seedOpenCodeCatalog() {
   };
   const catalog = new DatabaseSync(join(openCodeData, "opencode.db"));
   catalog.exec("CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+  catalog.exec("DELETE FROM kv");
   const insert = catalog.prepare("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)");
   insert.run("models-dev:v3:catalog", JSON.stringify({ updatedAt: 1, digest: "d1", body: JSON.stringify(body) }));
   insert.run("models-dev:v3:catalog:meta", JSON.stringify({ updatedAt: 1, digest: "d1" }));
+  catalog.close();
+}
+
+function seedOpenCodeSnapshotCatalog() {
+  const provider = (id: string, environment: string[], types: string[]) => ({
+    info: { id, name: id, activation: "auto", settings: {} },
+    environment,
+    models: types.map((type, index) => ({ id: `${id}-${index}`, providerID: id, type })),
+  });
+  const snapshot = [
+    provider("opencode", ["OPENCODE_API_KEY"], ["chat", "image", "video"]),
+    provider("opencode-go", ["OPENCODE_API_KEY"], ["chat"]),
+    provider("alibaba", ["DASHSCOPE_API_KEY"], ["chat", "embedding", "image"]),
+    provider("deepseek", ["DEEPSEEK_API_KEY"], ["chat"]),
+  ];
+  const base = gzipSync(JSON.stringify(snapshot)).toString("base64");
+  const catalog = new DatabaseSync(join(openCodeData, "opencode.db"));
+  catalog.exec("DELETE FROM kv");
+  const insert = catalog.prepare("INSERT INTO kv (key, value) VALUES (?, ?)");
+  insert.run(
+    "models-dev:v7:catalog",
+    JSON.stringify({ updatedAt: 1, digest: "d7", version: "2.5.1", base, dateCosts: [] }),
+  );
+  insert.run("models-dev:v7:catalog:meta", JSON.stringify({ updatedAt: 1, version: "2.5.1", digest: "d7" }));
   catalog.close();
 }
 
@@ -248,6 +277,45 @@ try {
     "A provider key in the user's own OpenCode config keeps the image and video tools.",
   );
 
+  seedOpenCodeSnapshotCatalog();
+  endpoints = [
+    {
+      id: "alibaba",
+      name: "Alibaba",
+      baseUrl: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+      apiKey: "endpoint-key",
+      models: [{ id: "qwen4-max", name: "Qwen4 Max" }],
+      headers: [],
+    },
+  ];
+  const snapshotCompatibleEndpoint = await mediaToolsOfNewProcess().finally(() => {
+    endpoints = [];
+  });
+  assert.deepEqual(
+    snapshotCompatibleEndpoint,
+    [false, false],
+    "With the OpenCode 2.5 catalog, an OpenAI-compatible endpoint with the id of an image provider does not keep the tools: its address would replace the image address (#28018).",
+  );
+  process.env.DEEPSEEK_API_KEY = "text-provider";
+  const snapshotTextProviderEnvKey = await mediaToolsOfNewProcess().finally(() => {
+    delete process.env.DEEPSEEK_API_KEY;
+  });
+  assert.deepEqual(
+    snapshotTextProviderEnvKey,
+    [false, false],
+    "With the OpenCode 2.5 catalog, a key for a provider with no image or video models does not keep the tools.",
+  );
+  process.env.DASHSCOPE_API_KEY = "image-provider";
+  const snapshotImageProviderEnvKey = await mediaToolsOfNewProcess().finally(() => {
+    delete process.env.DASHSCOPE_API_KEY;
+  });
+  assert.deepEqual(
+    snapshotImageProviderEnvKey,
+    [null, null],
+    "With the OpenCode 2.5 catalog, a key for a provider with image models keeps the tools.",
+  );
+  seedOpenCodeCatalog();
+
   storedKey = null;
   process.env.FAKE_AUTH_KEY = "own";
   await rm(log, { force: true });
@@ -395,6 +463,9 @@ try {
     compatibleCustomProviderKey,
     envKeyWithoutCatalog,
     userConfigKey,
+    snapshotCompatibleEndpoint,
+    snapshotTextProviderEnvKey,
+    snapshotImageProviderEnvKey,
     otherProviderKey,
   };
   await runCauseEffect(eighth.stop());
