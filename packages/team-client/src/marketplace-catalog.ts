@@ -101,6 +101,7 @@ export function communityCatalogPath(cursor?: string) {
 
 export function communitySubmissionError(code: string | null): string {
   switch (code) {
+    case "sign_in_required":
     case "unauthorized":
       return sourceText("error.auth.signInFirst");
     case "invalid_version":
@@ -109,7 +110,7 @@ export function communitySubmissionError(code: string | null): string {
       return sourceText("error.marketplace.submissionPrivate");
     case "invalid_submission":
     case "invalid_json":
-    case "body_too_large":
+    case "request_too_large":
       return sourceText("error.marketplace.submissionInvalid");
     case "submission_not_found":
     case "submission_conflict":

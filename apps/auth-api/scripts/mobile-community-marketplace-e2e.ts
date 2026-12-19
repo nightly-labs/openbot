@@ -10,10 +10,12 @@ import type {
   MarketplaceSkillPage,
   MarketplaceSkillQuery,
 } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { containsSecret } from "@openbot/logging";
 import { communitySubmissionError, createCommunityAccount } from "@openbot/team-client/marketplace-catalog";
 import { plugin } from "bun";
 import { Effect } from "effect";
+import { COMMUNITY_BODY_LIMIT } from "../src/server/community-marketplace";
 import { ReviewRepository } from "./community-marketplace-github";
 import { createFileRoute, shimRouteHandler } from "./file-route-shim";
 import { sqliteD1 } from "./sqlite-d1";
@@ -136,11 +138,16 @@ try {
   };
   const privateDraft = { ...draft, notes: "password=private-value" };
   const blocked = { message: communitySubmissionError("submission_contains_secret") };
+  await import(join(app, "src/routes/api/browser/$.ts"));
+  const browserRoute = shimRouteHandler("ANY", "/api/browser/$");
+  assert(browserRoute);
   const browser = createCommunityAccount(
     Object.assign(
-      async () => {
+      async (input: string | URL | Request, init?: RequestInit) => {
         transportCalls++;
-        throw new Error("Unexpected browser request");
+        const request = new Request(new URL(String(input), apiUrl), init);
+        request.headers.set("Origin", apiUrl);
+        return browserRoute({ request, params: {} });
       },
       { preconnect: originalFetch.preconnect },
     ),
@@ -151,6 +158,12 @@ try {
   await assert.rejects(Effect.runPromise(browser.submit(privateDraft)), blocked);
   assert.equal(transportCalls, 0);
   checks.push("Mobile and browser reject private drafts before any transport call");
+  await assert.rejects(Effect.runPromise(browser.submit(draft)), { message: sourceText("error.auth.signInFirst") });
+  await assert.rejects(mobile.submitToMarketplace(owner, { ...draft, notes: ".".repeat(COMMUNITY_BODY_LIMIT) }), {
+    message: sourceText("error.marketplace.submissionInvalid"),
+  });
+  assert.equal(repo.pulls.length, 0);
+  checks.push("A missing browser session and an oversized mobile submission show the correct messages");
   const first = await mobile.submitToMarketplace(owner, draft);
   assert.equal(first.status, "inReview");
   assert.deepEqual(await mobile.submitToMarketplace(owner, draft), first);
