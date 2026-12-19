@@ -67,6 +67,7 @@ import {
 import { IMAGE_LOAD_RETRY_DELAYS_MS } from "./image-load-retry";
 import { MarkdownMessageText, type MessageImageFile, messageImageFiles } from "./MarkdownMessageText";
 import { emptyEndedAnswerLabel } from "./new-message-tally";
+import { bindParagraphSelection, messageParagraphRange } from "./paragraph-selection";
 import { ReplyQuote } from "./ReplyQuote";
 import { ResultWave } from "./ResultWave";
 import { type MediaStep, mediaTransition } from "./result-waves";
@@ -717,6 +718,7 @@ export function MessageBody(props: {
               <div
                 class={`message-copy message-markdown${streamingBody.animateTail() ? " t-stream" : ""}`}
                 data-selection-message-id={props.message.streaming !== true ? props.message.id : undefined}
+                ref={(element) => bindParagraphSelection(element, messageParagraphRange)}
               >
                 <MarkdownMessageText
                   body={shownText()}

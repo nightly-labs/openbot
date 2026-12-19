@@ -416,6 +416,16 @@ export function editorText(root: Node): string {
     .join("");
 }
 
+export function editorLineRange(editor: HTMLDivElement, caret: CaretPosition): Range | null {
+  if (!editor.contains(caret.offsetNode)) return null;
+  const offset = editorTextOffset(editor, caret.offsetNode, caret.offset);
+  const text = editorText(editor);
+  const start = text.lastIndexOf("\n", offset - 1) + 1;
+  const newline = text.indexOf("\n", offset);
+  const end = newline < 0 ? text.length : newline;
+  return text.slice(start, end).includes(EDITOR_TOKEN) ? rangeFromTextOffsets(editor, start, end) : null;
+}
+
 export function editorTextOffset(editor: HTMLElement, node: Node, offset: number): number {
   const prefix = document.createRange();
   prefix.selectNodeContents(editor);
