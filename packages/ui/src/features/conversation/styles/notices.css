@@ -83,6 +83,15 @@
   line-height: 1.35;
 }
 
+.composer-notice[data-clamp-body] .composer-notice-copy p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
 .composer-notice-dismiss {
   flex: none;
   align-self: flex-start;

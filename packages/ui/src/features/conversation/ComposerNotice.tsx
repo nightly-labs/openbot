@@ -16,6 +16,7 @@ export function ComposerNotice(props: {
   action?: JSX.Element;
   conversationKey?: string | null | undefined;
   onDismiss?: () => void;
+  clampBody?: boolean;
 }) {
   const { t } = useText();
   return (
@@ -26,6 +27,7 @@ export function ComposerNotice(props: {
           class="composer-notice"
           data-tone={props.tone ?? "warning"}
           data-conversation-key={props.conversationKey ?? undefined}
+          data-clamp-body={props.clampBody ? "" : undefined}
           role="status"
         >
           <NoticeContent
@@ -43,6 +45,7 @@ export function ComposerNotice(props: {
           class="composer-notice"
           data-tone={props.tone ?? "warning"}
           data-conversation-key={props.conversationKey ?? undefined}
+          data-clamp-body={props.clampBody ? "" : undefined}
           role="alert"
           onKeyDown={(event) => {
             if (event.key !== "Escape" || event.defaultPrevented) return;
