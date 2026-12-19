@@ -1,5 +1,5 @@
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
-import { Effect, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { readLimitedBody } from "../backend/limited-body";
 import type { CustomProviderConfig } from "../backend/opencode-config";
 
@@ -48,28 +48,49 @@ export type ReasoningProbe = (
   models: readonly string[],
 ) => Effect.Effect<readonly string[] | null | typeof UNREACHABLE>;
 
-const probeModelsWithoutReasoning: ReasoningProbe = Effect.fn("ModelReasoningProbe.probe")(function* (target, models) {
+export const ollamaModelCapabilities = Effect.fn("ModelReasoningProbe.capabilities")(function* (
+  target: Pick<CustomProviderConfig, "baseUrl" | "apiKey" | "headers">,
+  models: readonly string[],
+  deadline = Number.POSITIVE_INFINITY,
+): Effect.fn.Return<ReadonlyMap<string, readonly string[]> | null, ReasoningUnknown> {
   const root = ollamaRoot(target.baseUrl);
   if (root === null) return null;
   const headers = new Headers({ Accept: "application/json", "Content-Type": "application/json" });
   for (const header of target.headers) headers.set(header.name, header.value);
   if (target.apiKey) headers.set("Authorization", `Bearer ${target.apiKey}`);
-  return yield* Effect.gen(function* () {
-    const version = yield* readJson(`${root}/api/version`, headers, null);
-    if (!isString(version.version)) return null;
-    const found = yield* Effect.forEach(
-      models,
-      (model) =>
-        readJson(`${root}/api/show`, headers, JSON.stringify({ model })).pipe(
-          Effect.map((shown) =>
-            Array.isArray(shown.capabilities) && !shown.capabilities.includes("thinking") ? [model] : [],
-          ),
-          Effect.catch(() => Effect.succeed<string[]>([])),
+  const version = yield* readJson(`${root}/api/version`, headers, null);
+  if (!isString(version.version)) return null;
+  const found = new Map<string, readonly string[]>();
+  const shows = Effect.forEach(
+    models,
+    (model) =>
+      readJson(`${root}/api/show`, headers, JSON.stringify({ model })).pipe(
+        Effect.tap((shown) =>
+          Effect.sync(() => {
+            if (Array.isArray(shown.capabilities)) found.set(model, shown.capabilities.filter(isString));
+          }),
         ),
-      { concurrency: SHOW_CONCURRENCY },
-    );
-    return found.flat();
-  }).pipe(
+        Effect.catch(() => Effect.void),
+      ),
+    { concurrency: SHOW_CONCURRENCY, discard: true },
+  );
+  const left = deadline - (yield* Clock.currentTimeMillis);
+  yield* Number.isFinite(left)
+    ? shows.pipe(Effect.timeoutOrElse({ duration: Math.max(0, left), orElse: () => Effect.void }))
+    : shows;
+  return found;
+});
+
+const probeModelsWithoutReasoning: ReasoningProbe = Effect.fn("ModelReasoningProbe.probe")(function* (target, models) {
+  return yield* ollamaModelCapabilities(target, models).pipe(
+    Effect.map((found) =>
+      found === null
+        ? null
+        : models.filter((model) => {
+            const capabilities = found.get(model);
+            return capabilities !== undefined && !capabilities.includes("thinking");
+          }),
+    ),
     Effect.catch((unknown) => Effect.succeed(unknown.unreachable ? UNREACHABLE : null)),
     Effect.timeoutOrElse({ duration: REASONING_PROBE_TIMEOUT_MS, orElse: () => Effect.succeed(UNREACHABLE) }),
   );

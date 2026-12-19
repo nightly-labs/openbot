@@ -65,8 +65,62 @@ async function fakeServer(models: (string | ListedModel)[], redirectTo?: string)
   };
 }
 
+async function fakeOllama(
+  listed: ListedModel[],
+  capabilities: Record<string, string[] | null>,
+  hangingModels: readonly string[] = [],
+): Promise<FakeServer> {
+  const seen: Seen[] = [];
+  const server: Server = createServer((request: IncomingMessage, response) => {
+    seen.push({ path: request.url ?? "", authorization: request.headers.authorization ?? null, team: null });
+    if (request.url === "/v1/models") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ object: "list", data: listed }));
+      return;
+    }
+    if (request.url === "/api/version") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ version: "0.12.0" }));
+      return;
+    }
+    if (request.url === "/api/show" && request.method === "POST") {
+      let body = "";
+      request.on("data", (chunk: Buffer) => {
+        body += chunk.toString("utf8");
+      });
+      request.on("end", () => {
+        const asked = String(JSON.parse(body).model);
+        if (hangingModels.includes(asked)) return;
+        const found = Object.hasOwn(capabilities, asked) ? capabilities[asked] : undefined;
+        if (found === undefined) {
+          response.writeHead(404, { "content-type": "application/json" }).end('{"error":"model not found"}');
+          return;
+        }
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify(found === null ? { modelfile: "" } : { capabilities: found }));
+      });
+      return;
+    }
+    response.writeHead(404).end();
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = server.address();
+  assert.ok(address && typeof address === "object", "The fake Ollama server listens on a port.");
+  return {
+    baseUrl: `http://127.0.0.1:${address.port}/v1`,
+    seen,
+    close: () =>
+      new Promise((done) => {
+        server.closeAllConnections();
+        server.close(() => done());
+      }),
+  };
+}
+
 interface Report {
   passed: boolean;
+  ollamaInputs?: unknown;
+  ollamaShowHangMs?: number;
   scan?: {
     servers: { id: string; baseUrl: string; models: number }[];
     redirectFollowed: boolean;
@@ -164,8 +218,15 @@ try {
     ["llama-3.1-8b", "qwen2.5-coder"],
   );
   assert.ok(!found.some((server) => server.baseUrl === redirecting.baseUrl), "A redirect is not a server.");
-  assert.equal(primary.seen.length, 1, "The redirect target gets only the direct request.");
-  assert.equal(primary.seen[0]?.authorization, null, "A scan sends no key.");
+  assert.deepEqual(
+    primary.seen.map((entry) => entry.path),
+    ["/v1/models", "/api/version"],
+    "The redirect target gets only the direct requests.",
+  );
+  assert.ok(
+    primary.seen.every((entry) => entry.authorization === null),
+    "A scan sends no key.",
+  );
   const agents = await Effect.runPromise(detection.scanAgents());
   const goose = agents.find((agent) => agent.command === join(agentFolder, "goose"));
   assert.ok(goose, "The agent in the listed folder is found.");
@@ -382,6 +443,58 @@ try {
     { id: "unknown-model" },
     { id: "local/big-model", contextWindow: 32_768 },
   ]);
+
+  const ollama = await fakeOllama(
+    [
+      { id: "gpt-oss:latest", object: "model" },
+      { id: "llava:latest", object: "model" },
+      { id: "old-model:latest", object: "model" },
+      { id: "missing:latest", object: "model" },
+      { id: "listed-text:latest", modalities: { input: ["text"] } },
+    ],
+    {
+      "gpt-oss:latest": ["completion", "tools", "thinking"],
+      "llava:latest": ["completion", "vision"],
+      "old-model:latest": null,
+      "listed-text:latest": ["completion", "vision"],
+    },
+  );
+  const hanging = await fakeOllama(
+    [
+      { id: "gpt-oss:latest", object: "model" },
+      { id: "slow:latest", object: "model" },
+    ],
+    { "gpt-oss:latest": ["completion"], "slow:latest": ["completion", "vision"] },
+    ["slow:latest"],
+  );
+  servers.push(ollama, hanging);
+  const ollamaModels = await Effect.runPromise(
+    detection.discoverModels({ baseUrl: ollama.baseUrl, apiKey: null, headers: [] }),
+  );
+  report.ollamaInputs = ollamaModels.models;
+  assert.ok(isDiscoverModelsResult(ollamaModels), "The preload decoder accepts the Ollama list.");
+  assert.deepEqual(ollamaModels.models, [
+    { id: "gpt-oss:latest", inputs: [] },
+    { id: "llava:latest", inputs: ["image"] },
+    { id: "old-model:latest" },
+    { id: "missing:latest" },
+    { id: "listed-text:latest", inputs: [] },
+  ]);
+  assert.ok(
+    !ollama.seen.some((entry) => entry.path === "/api/show" && entry.authorization !== null),
+    "A discovery with no key sends no key to /api/show.",
+  );
+  const hangStarted = Date.now();
+  const hangingModels = await Effect.runPromise(
+    probeModels({ baseUrl: hanging.baseUrl, apiKey: null, headers: [] }, 1_000),
+  );
+  report.ollamaShowHangMs = Date.now() - hangStarted;
+  assert.deepEqual(
+    hangingModels,
+    [{ id: "gpt-oss:latest", inputs: [] }, { id: "slow:latest" }],
+    "A slow /api/show keeps the model list and the answers that came in time.",
+  );
+  assert.ok(report.ollamaShowHangMs < 1_500, "A slow /api/show ends at the discovery timeout.");
 
   const before = primary.seen.length;
   await runCauseEffect(settings.set({ ...settings.get(), enabled: false }));

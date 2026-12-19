@@ -9,10 +9,13 @@ import {
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
-import { Context, Effect, Layer, Schema } from "effect";
+import { Clock, Context, Effect, Layer, Schema } from "effect";
 import { readLimitedBody } from "../backend/limited-body";
+import { ollamaModelCapabilities } from "./model-reasoning-probe";
 
 const MODEL_LIST_BODY_LIMIT = 1024 * 1024;
+
+const OLLAMA_SHOW_MARGIN_MS = 100;
 
 interface ModelServerTarget {
   baseUrl: string;
@@ -77,7 +80,8 @@ export const probeModels = Effect.fn("ModelServerProbe.probe")(function* (
   if (target.apiKey) headers.set("Authorization", `Bearer ${target.apiKey}`);
   const unavailable = () =>
     new ModelServerUnavailable({ message: sourceText("error.provider.discoveryUnreachable", { host }) });
-  return yield* Effect.acquireUseRelease(
+  const startedAt = yield* Clock.currentTimeMillis;
+  const models = yield* Effect.acquireUseRelease(
     Effect.sync(() => new AbortController()),
     (controller) =>
       Effect.gen(function* () {
@@ -116,6 +120,30 @@ export const probeModels = Effect.fn("ModelServerProbe.probe")(function* (
       ),
     (controller) => Effect.sync(() => controller.abort()),
   );
+  return yield* withOllamaInputs(target, models, startedAt + timeoutMs);
+});
+
+function ollamaInputs(capabilities: readonly string[]): CustomProviderInputKind[] {
+  return capabilities.includes("vision") ? ["image"] : [];
+}
+
+const withOllamaInputs = Effect.fn("ModelServerProbe.ollamaInputs")(function* (
+  target: ModelServerTarget,
+  models: DetectedModel[],
+  deadline: number,
+) {
+  const unknown = models.filter((model) => model.inputs === undefined).map(({ id }) => id);
+  const left = deadline - (yield* Clock.currentTimeMillis);
+  if (unknown.length === 0 || left <= OLLAMA_SHOW_MARGIN_MS) return models;
+  const found = yield* ollamaModelCapabilities(target, unknown, deadline - OLLAMA_SHOW_MARGIN_MS).pipe(
+    Effect.timeoutOrElse({ duration: left, orElse: () => Effect.succeed(null) }),
+    Effect.orElseSucceed(() => null),
+  );
+  if (found === null) return models;
+  return models.map((model) => {
+    const capabilities = found.get(model.id);
+    return model.inputs === undefined && capabilities ? { ...model, inputs: ollamaInputs(capabilities) } : model;
+  });
 });
 
 export class ModelServerProbe extends Context.Service<
