@@ -4,6 +4,7 @@ import { type DynamicRecord, isDynamicRecord } from "./runtime-values";
 
 export interface WorkflowTriggerField extends WorkflowAnswerField {
   readonly path: readonly string[];
+  readonly fallbackPath?: readonly string[];
 }
 
 export const WORKFLOW_TRIGGER_FIELDS_FORMAT = 3;
@@ -13,7 +14,8 @@ const field = (
   type: Exclude<WorkflowAnswerType, "choice">,
   path: readonly string[],
   optional = false,
-): WorkflowTriggerField => ({ name, type, labels: [], optional, path });
+  fallbackPath?: readonly string[],
+): WorkflowTriggerField => ({ name, type, labels: [], optional, path, ...(fallbackPath ? { fallbackPath } : {}) });
 
 const data = (...path: string[]) => ["data", ...path];
 
@@ -48,7 +50,7 @@ const GITHUB: readonly WorkflowTriggerField[] = [
   field("review_url", "text", data("review", "url"), true),
   field("check_conclusion", "text", data("checks", "conclusion"), true),
   field("check_app", "text", data("checks", "app"), true),
-  field("head_branch", "text", data("checks", "headBranch"), true),
+  field("head_branch", "text", data("headBranch"), true, data("checks", "headBranch")),
 ];
 
 const MESSAGE: readonly WorkflowTriggerField[] = [
@@ -108,12 +110,15 @@ export function workflowTriggerFields(node: Pick<WorkflowNode, "kind" | "fields"
 
 export function workflowTriggerRecord(fields: readonly WorkflowTriggerField[], record: DynamicRecord): DynamicRecord {
   return Object.fromEntries(
-    fields.flatMap(({ name, path }) => {
-      const value = path.reduce<unknown>(
-        (at, key) => (isDynamicRecord(at) && Object.hasOwn(at, key) ? at[key] : undefined),
-        record,
-      );
-      return value === undefined || value === null || value === "" ? [] : [[name, value]];
+    fields.flatMap(({ name, path, fallbackPath }) => {
+      for (const at of fallbackPath ? [path, fallbackPath] : [path]) {
+        const value = at.reduce<unknown>(
+          (inside, key) => (isDynamicRecord(inside) && Object.hasOwn(inside, key) ? inside[key] : undefined),
+          record,
+        );
+        if (value !== undefined && value !== null && value !== "") return [[name, value]];
+      }
+      return [];
     }),
   );
 }
