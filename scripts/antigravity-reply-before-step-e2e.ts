@@ -174,20 +174,23 @@ try {
   await runCauseEffect(agents.stop());
   database.close();
   const reopened = new OpenBotDatabase(userData);
-  await runCauseEffect(reopened.initialize());
-  for (const { turnId, text } of [
-    { turnId: replyThenStep.turnId, text: "REPLY-THEN-STEP" },
-    { turnId: noteThenReply.turnId, text: "NOTE-THEN-REPLY" },
-  ]) {
-    const result = report.cases[text];
-    if (result)
-      result.reloaded = stored(
-        reopened
-          .readConversationPage(agent.id, threadId, { type: "latest" }, 200)
-          .messages.filter((message) => message.turnId === turnId && message.author === "assistant"),
-      );
+  try {
+    await runCauseEffect(reopened.initialize());
+    for (const { turnId, text } of [
+      { turnId: replyThenStep.turnId, text: "REPLY-THEN-STEP" },
+      { turnId: noteThenReply.turnId, text: "NOTE-THEN-REPLY" },
+    ]) {
+      const result = report.cases[text];
+      if (result)
+        result.reloaded = stored(
+          reopened
+            .readConversationPage(agent.id, threadId, { type: "latest" }, 200)
+            .messages.filter((message) => message.turnId === turnId && message.author === "assistant"),
+        );
+    }
+  } finally {
+    reopened.close();
   }
-  reopened.close();
 
   const fail = (message: string) => report.failures.push(message);
   const itemTypeOf = (messages: readonly StoredMessage[], text: string) =>
