@@ -282,7 +282,7 @@ function readConfig(): Config {
     serverUrl: process.env.GITHUB_SERVER_URL?.trim() || "https://github.com",
     runId: requireEnv("GITHUB_RUN_ID"),
     prNumber,
-    reviewerSha: requireEnv("REVIEWER_SHA"),
+    reviewerSha: process.env.REVIEWER_SHA?.trim() ?? "",
     eventBaseSha: process.env.EVENT_BASE_SHA?.trim() ?? "",
     eventHeadSha: process.env.EVENT_HEAD_SHA?.trim() ?? "",
     triggerCommentId: DIGITS_ONLY.test(rawTrigger) ? rawTrigger : "",
@@ -322,7 +322,9 @@ async function readPullRequest(config: Config) {
   if (!HEX_SHA_40.test(baseSha) || !HEX_SHA_40.test(headSha)) {
     throw new Error(`Could not resolve PR commits (base=${baseSha}, head=${headSha})`);
   }
-  return { baseSha, headSha, title: readString(payload, "title"), body: readString(payload, "body") };
+  const reviewerSha = config.reviewerSha || baseSha;
+  if (!HEX_SHA_40.test(reviewerSha)) throw new Error("Invalid NorbiAI reviewer SHA.");
+  return { baseSha, headSha, reviewerSha, title: readString(payload, "title"), body: readString(payload, "body") };
 }
 
 function parseReviewOutput(value: JsonValue | undefined, strictEnvelope: boolean): ReviewOutput | null {
@@ -595,7 +597,7 @@ function composePrompt(
   history: ReturnType<typeof loadHistory>,
 ): string {
   const active = history.previous?.findings ?? [];
-  const rules = loadInstructions(config.reviewerSha, [...files, ...active.map((item) => item.file)]);
+  const rules = loadInstructions(pr.reviewerSha, [...files, ...active.map((item) => item.file)]);
   const gitPrefix = `${gitCmd} -C "${repoDir}" --literal-pathspecs`;
   const sections = [
     rules,
@@ -908,7 +910,7 @@ async function main(): Promise<number> {
     const seconds = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
     const meta: JsonObject = {
       model: config.model,
-      reviewerSha: config.reviewerSha,
+      reviewerSha: pr.reviewerSha,
       effort: run.effort,
       seconds,
       tokens: run.tokens,

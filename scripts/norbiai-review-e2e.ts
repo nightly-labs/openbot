@@ -724,6 +724,7 @@ function main(): void {
 
     for (const env of [{ EVENT_BASE_SHA: "" }, { ...commentEvent, GITHUB_SHA: "HEAD" }]) {
       const rejected = run(newHead, { env, exitCode: 1 });
+      assert(rejected.stderr.includes("Invalid NorbiAI reviewer SHA."));
       assert.equal(rejected.agyCalls.length, 0);
       assert.deepEqual(rejected.postedComments, []);
       assert.deepEqual(rejected.statuses, []);

@@ -84,7 +84,10 @@ jobs:
           else
             export REVIEWER_SHA="$EVENT_BASE_SHA"
           fi
-          [[ "$REVIEWER_SHA" =~ ^[0-9a-f]{40}$ ]]
+          if [[ ! "$REVIEWER_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid NorbiAI reviewer SHA." >&2
+            exit 1
+          fi
           runner="$RUNNER_TEMP/norbiai-review.ts"
           bunfig="$RUNNER_TEMP/norbiai-bunfig.toml"
           : > "$bunfig"
