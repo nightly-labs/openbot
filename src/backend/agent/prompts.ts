@@ -1012,15 +1012,22 @@ const TAKEOVER_USER_CANCELLED_NEXT =
 const TAKEOVER_PAGE_RELOADED =
   "The page did not answer because a script on it kept running, so OpenBot reloaded it before the user took over. Values that were on the page before the reload are gone.";
 
+const TAKEOVER_PAGE_ALERTS =
+  "After the form was sent, the page showed a message and OpenBot pressed OK. Read it and check that the step worked before you continue. Message:";
+
 function browserTakeoverNotes(
   vault: string | undefined,
   vaultSkipped: string | undefined,
   signInMissing: boolean,
   secureInputFailed: string | undefined,
   pageReloaded: boolean,
+  pageAlerts: readonly string[] = [],
 ) {
   return {
     ...(pageReloaded ? { page: TAKEOVER_PAGE_RELOADED } : {}),
+    ...(pageAlerts.length > 0
+      ? { pageAlert: `${TAKEOVER_PAGE_ALERTS} ${pageAlerts.map((alert) => JSON.stringify(alert)).join(" ")}` }
+      : {}),
     ...(vault ? { vault } : {}),
     ...(vaultSkipped ? { vaultSkipped } : {}),
     ...(signInMissing ? { signIn: "not-received" } : {}),
@@ -1039,8 +1046,9 @@ export function browserTakeoverLateNotes(
   secureInputFailed: string | undefined,
   pageReloaded: boolean,
   signInUnchecked = false,
+  pageAlerts: readonly string[] = [],
 ): string {
-  const notes = browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded);
+  const notes = browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded, pageAlerts);
   const next = signInMissing || signInUnchecked ? completedTakeoverNext(signInMissing, signInUnchecked) : undefined;
   if (Object.keys(notes).length === 0 && next === undefined) return "";
   return JSON.stringify(next === undefined ? notes : { ...notes, next });
@@ -1060,6 +1068,7 @@ export function browserTakeoverResult(
   secureInputFailed?: string,
   pageReloaded = false,
   signInUnchecked = false,
+  pageAlerts: readonly string[] = [],
 ): DynamicToolResult {
   return {
     success: true,
@@ -1068,7 +1077,7 @@ export function browserTakeoverResult(
         type: "inputText",
         text: JSON.stringify({
           status: decision === "complete" ? "completed" : "cancelled",
-          ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded),
+          ...browserTakeoverNotes(vault, vaultSkipped, signInMissing, secureInputFailed, pageReloaded, pageAlerts),
           ...(decision === "complete"
             ? { next: completedTakeoverNext(signInMissing, signInUnchecked) }
             : userCancelled

@@ -79,7 +79,13 @@ import { refuseCookieBanners, stopCookieBanners } from "./browser-consent";
 import { BrowserControlSessions } from "./browser-control-sessions";
 import { browserViewCursor } from "./browser-cursor";
 import { BrowserDiagnostics } from "./browser-diagnostics";
-import { type BrowserOperationError, browserCall, browserFailure, browserSync } from "./browser-effects";
+import {
+  type BrowserOperationError,
+  browserCall,
+  browserFailure,
+  browserSync,
+  SECURE_SUBMIT_ASKED,
+} from "./browser-effects";
 import { BrowserElementNotePicker } from "./browser-element-notes";
 import {
   type BrowserHostTab,
@@ -457,6 +463,7 @@ export interface PreparedBrowserSecret {
   vaultFillable: boolean;
   withCode: boolean;
   submit(secret: string, vault: boolean, code?: string): Effect.Effect<"submitted" | "takeover", BrowserOperationError>;
+  pageAlerts(): readonly string[];
   cancel(): void;
 }
 
@@ -2077,6 +2084,7 @@ export class BrowserHost {
         ),
       );
     const protection = { origin: url.origin, submitted: false, replaced: false, running: false };
+    let pageAlerts: readonly string[] = [];
     tab.secret = protection;
     this.#elementNotes.secretChanged(tab);
     stopCookieBanners(tab.contents);
@@ -2176,6 +2184,7 @@ export class BrowserHost {
             this.#invalidateViews(tab);
             protection.running = true;
             this.#syncAttachedView();
+            const dialogs = tab.engine.watchSecureSubmitDialogs(secrets);
             let kept = false;
             let shown = false;
             let leaked = false;
@@ -2193,72 +2202,79 @@ export class BrowserHost {
               yield* this.#enqueue(
                 args.tabId,
                 (_tab, keepQueueBlocked) =>
-                  Effect.gen({ self: this }, function* () {
-                    yield* boundEngineOperation(
-                      tab,
-                      entry.enter(values, vault, () => {
-                        submitSent = true;
-                      }),
-                      10_000,
-                      "Authentication submission timed out.",
-                      keepQueueBlocked,
-                    ).pipe(
-                      Effect.catch((error) =>
-                        submitSent && protection.replaced && isTimeoutError(error.cause)
-                          ? Effect.void
-                          : Effect.fail(error),
-                      ),
-                    );
-                    if (!protection.replaced && !leaked) {
-                      yield* Effect.callback<void>((resume) => {
-                        const contents = tab.contents;
-                        const cleanup = () => {
-                          clearTimeout(timer);
-                          stopWaiting = () => {};
-                          contents.off("did-navigate", finish);
-                          contents.off("destroyed", finish);
-                        };
-                        const finish = () => {
-                          cleanup();
-                          resume(Effect.void);
-                        };
-                        const timer = setTimeout(finish, 5_000);
-                        stopWaiting = finish;
-                        contents.once("did-navigate", finish);
-                        contents.once("destroyed", finish);
-                        return Effect.sync(cleanup);
-                      });
-                    }
-                    if (!protection.replaced) {
-                      const cleared = yield* boundEngineOperation(
-                        tab,
-                        entry.clear(secrets, keepPassword),
-                        10_000,
-                        "Authentication field cleanup timed out.",
-                        keepQueueBlocked,
-                      ).pipe(Effect.catch(() => Effect.succeed(false)));
-                      if (!protection.replaced && (cleared || !leaked)) {
-                        for (const value of secrets) entry.hide(value, !cleared || (keepPassword && value === secret));
-                        kept = true;
-                        shown = !cleared;
-                      }
-                    }
-                    if (!protection.replaced && !kept) {
+                  Effect.raceFirst(
+                    Effect.gen({ self: this }, function* () {
                       yield* boundEngineOperation(
                         tab,
-                        reloadWithGet(tab),
+                        entry.enter(values, vault, () => {
+                          submitSent = true;
+                          dialogs.sent();
+                        }),
                         10_000,
-                        "Authentication page reload timed out.",
+                        "Authentication submission timed out.",
                         keepQueueBlocked,
+                      ).pipe(
+                        Effect.catch((error) =>
+                          submitSent && protection.replaced && isTimeoutError(error.cause)
+                            ? Effect.void
+                            : Effect.fail(error),
+                        ),
                       );
-                    }
-                  }),
+                      if (!protection.replaced && !leaked) {
+                        yield* Effect.callback<void>((resume) => {
+                          const contents = tab.contents;
+                          const cleanup = () => {
+                            clearTimeout(timer);
+                            stopWaiting = () => {};
+                            contents.off("did-navigate", finish);
+                            contents.off("destroyed", finish);
+                          };
+                          const finish = () => {
+                            cleanup();
+                            resume(Effect.void);
+                          };
+                          const timer = setTimeout(finish, 5_000);
+                          stopWaiting = finish;
+                          contents.once("did-navigate", finish);
+                          contents.once("destroyed", finish);
+                          return Effect.sync(cleanup);
+                        });
+                      }
+                      if (!protection.replaced) {
+                        const cleared = yield* boundEngineOperation(
+                          tab,
+                          entry.clear(secrets, keepPassword),
+                          10_000,
+                          "Authentication field cleanup timed out.",
+                          keepQueueBlocked,
+                        ).pipe(Effect.catch(() => Effect.succeed(false)));
+                        if (!protection.replaced && (cleared || !leaked)) {
+                          for (const value of secrets)
+                            entry.hide(value, !cleared || (keepPassword && value === secret));
+                          kept = true;
+                          shown = !cleared;
+                        }
+                      }
+                      if (!protection.replaced && !kept) {
+                        yield* boundEngineOperation(
+                          tab,
+                          reloadWithGet(tab),
+                          10_000,
+                          "Authentication page reload timed out.",
+                          keepQueueBlocked,
+                        );
+                      }
+                    }),
+                    dialogs.asked.pipe(Effect.andThen(Effect.fail(browserFailure(new Error(SECURE_SUBMIT_ASKED))))),
+                  ),
                 true,
               );
             }).pipe(
               Effect.ensuring(
                 Effect.sync(() => {
                   contents.off("will-frame-navigate", blockLeak);
+                  dialogs.end();
+                  pageAlerts = dialogs.alerts();
                   protection.running = false;
                   tab.diagnostics.clearDiagnostics();
                   if (protection.replaced) {
@@ -2279,6 +2295,7 @@ export class BrowserHost {
             );
             return !leaked && (protection.replaced || kept) ? "submitted" : "takeover";
           }),
+        pageAlerts: () => pageAlerts,
       };
     }).pipe(
       Effect.catch((error) =>

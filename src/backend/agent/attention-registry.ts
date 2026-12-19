@@ -664,6 +664,7 @@ interface PendingBrowserTakeover {
   personCancelled?: true;
   vaultNotSaved?: true;
   secureInputFailed?: string;
+  pageAlerts?: readonly string[];
   pageReloaded?: true;
   params: DynamicToolCallParams;
   request: BrowserTakeoverRequest;
@@ -1595,6 +1596,7 @@ export class AttentionRegistry {
         ),
       );
       if (this.#takeovers.get(input.requestId) !== pending) return;
+      pending.pageAlerts = secret.pageAlerts();
       if (outcome === "submitted") {
         const vault = pending.vaultLoginId
           ? `OpenBot filled saved login ${pending.vaultLoginId}; the user did not type it.`
@@ -3632,6 +3634,7 @@ export class AttentionRegistry {
         pending.secureInputFailed,
         pending.pageReloaded === true,
         signInUnchecked,
+        pending.pageAlerts,
       );
       this.#sendLateAnswer(
         pending.request.agentId,
@@ -3650,6 +3653,7 @@ export class AttentionRegistry {
         pending.secureInputFailed,
         pending.pageReloaded === true,
         signInUnchecked,
+        pending.pageAlerts,
       ),
     );
   }

@@ -21,6 +21,7 @@ import {
   webContents,
 } from "electron";
 import { z } from "zod";
+import { SECURE_SUBMIT_ASKED, secureInputFailure } from "../src/backend/browser-effects";
 import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import type { DynamicToolCallParams, DynamicToolResult } from "../src/backend/protocol";
@@ -51,9 +52,21 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>start</title>
 <button id="prompt" onclick="document.title = 'prompt:' + prompt('Name?')">Prompt</button>
 <form action="/done" onsubmit="return confirm('Send the form?')"><button id="submit">Send</button></form>`;
 
+const SECURE_PASSWORD = "fixture-smtp-password-5521";
+const SETTINGS_PAGE = `<!doctype html><meta charset="utf-8"><title>settings</title>
+<label>SMTP host<input id="host" type="text" value="smtp.example.test"></label>
+<label>SMTP password<input id="password" type="password"></label>
+<button id="save-alert" type="button" onclick="window.saved = document.querySelector('#password').value; alert('Saved for ' + window.saved)">Save with alert</button>
+<button id="save-confirm" type="button" onclick="if (confirm('Replace the saved settings?')) navigator.sendBeacon('/question-saved')">Save with question</button>
+<button id="save-late" type="button" onclick="setTimeout(() => { if (confirm('Keep these settings?')) navigator.sendBeacon('/question-saved') }, 300)">Save and ask later</button>
+<button id="save" type="button" onclick="window.saved = document.querySelector('#password').value">Save</button>`;
+
+let questionSaves = 0;
 const server = createServer((request, response) => {
   response.setHeader("Content-Type", "text/html; charset=utf-8");
-  if (request.url === "/done") response.end('<!doctype html><meta charset="utf-8"><title>done</title>');
+  if (request.url === "/question-saved") questionSaves += 1;
+  if (request.url?.startsWith("/settings")) response.end(SETTINGS_PAGE);
+  else if (request.url === "/done") response.end('<!doctype html><meta charset="utf-8"><title>done</title>');
   else if (request.url === "/greet")
     response.end("<!doctype html><title>start</title><script>alert('Welcome'); document.title = 'greeted'</script>");
   else response.end(PAGE);
@@ -488,6 +501,89 @@ async function main(): Promise<void> {
         viewServer.closeAllConnections();
         await new Promise<void>((resolve) => viewServer.close(() => resolve()));
       }
+    }
+
+    phase("secure-submit");
+    {
+      const secureFill = async (button: string) => {
+        const tab = await runCauseEffect(host.open(`${origin}/settings-${++sequence}`, THREAD_ID, "fixture-agent"));
+        const contents = webContents.getAllWebContents().find((item) => item.getURL() === tab.url);
+        assert(contents, "Missing settings contents.");
+        await waitUntil(async () => (await title(contents)) === "settings");
+        const read = await runCauseEffect(host.snapshot(tab.id));
+        const field = read.elements.find((element) => element.name === "SMTP password");
+        const save = read.elements.find((element) => element.name === button);
+        assert(field && save, "The settings snapshot has no password field or Save button.");
+        const prepared = await runCauseEffect(
+          host.prepareSecret({
+            namespace: "openbot_browser",
+            tool: "submit_secret",
+            threadId: THREAD_ID,
+            ownerAgentId: "fixture-agent",
+            turnId: TURN_ID,
+            callId: `secure-${++sequence}`,
+            arguments: {
+              tabId: tab.id,
+              method: "password",
+              targets: [{ kind: "ref", ref: field.ref, revision: read.revision }],
+              submission: "click",
+              submitTarget: { kind: "ref", ref: save.ref, revision: read.revision },
+            },
+          }),
+        );
+        const started = Date.now();
+        const outcome = await Effect.runPromise(Effect.result(prepared.submit(SECURE_PASSWORD, true)));
+        return { tabId: tab.id, contents, prepared, outcome, elapsedMs: Date.now() - started };
+      };
+      const page = (contents: WebContents) =>
+        contents.executeJavaScript("({ saved: window.saved ?? null, host: document.querySelector('#host').value })");
+
+      const alerted = await secureFill("Save with alert");
+      assert.equal(alerted.outcome._tag, "Success", "The secure fill failed on a Save that shows an alert.");
+      assert.equal(alerted.outcome._tag === "Success" && alerted.outcome.success, "submitted");
+      assert(alerted.elapsedMs < 9_000, `The secure fill waited ${alerted.elapsedMs} ms on the alert.`);
+      assert.deepEqual(await page(alerted.contents), { saved: SECURE_PASSWORD, host: "smtp.example.test" });
+      const alerts = alerted.prepared.pageAlerts();
+      assert.equal(alerts.length, 1, "The agent did not get the alert text.");
+      assert.match(alerts[0] ?? "", /^Saved for /);
+      assert(!alerts.some((alert) => alert.includes(SECURE_PASSWORD)), "The alert text kept the filled password.");
+      recordCases("secure-submit-alert-accepted");
+
+      const box = nextBox();
+      phase("secure-submit-question");
+      const asked = await secureFill("Save with question");
+      assert.equal(asked.outcome._tag, "Failure", "The secure fill did not stop on a question.");
+      assert(asked.outcome._tag === "Failure");
+      assert.equal(secureInputFailure(asked.outcome.failure), SECURE_SUBMIT_ASKED);
+      assert(asked.elapsedMs < 5_000, `The secure fill waited ${asked.elapsedMs} ms on the question.`);
+      assert.equal((await box).message, "Replace the saved settings?");
+      assert.equal(asked.prepared.pageAlerts().length, 0);
+      phase("secure-submit-question-takeover");
+      await runCauseEffect(host.beginTakeover(asked.tabId));
+      host.endTakeover(asked.tabId, true);
+      await waitUntil(async () => (await box).aborted);
+      assert.equal(questionSaves, 0, "OpenBot answered the question for the person.");
+      recordCases("secure-submit-question-stops-at-once", "secure-submit-question-closed-by-reload");
+
+      phase("secure-submit-late-question");
+      const lateBox = nextBox();
+      const late = await secureFill("Save and ask later");
+      assert(late.outcome._tag === "Failure", "The secure fill did not stop on a later question.");
+      assert.equal(secureInputFailure(late.outcome.failure), SECURE_SUBMIT_ASKED);
+      assert(late.elapsedMs < 5_000, `The secure fill waited ${late.elapsedMs} ms on the later question.`);
+      assert.equal((await lateBox).message, "Keep these settings?");
+      await runCauseEffect(host.beginTakeover(late.tabId));
+      host.endTakeover(late.tabId, true);
+      await waitUntil(async () => (await lateBox).aborted);
+      assert.equal(questionSaves, 0, "OpenBot answered the later question for the person.");
+      recordCases("secure-submit-late-question-stops-at-once");
+
+      phase("secure-submit-plain");
+      const plain = await secureFill("Save");
+      assert.equal(plain.outcome._tag === "Success" && plain.outcome.success, "submitted");
+      assert.equal(plain.prepared.pageAlerts().length, 0);
+      assert.equal((await page(plain.contents)).saved, SECURE_PASSWORD);
+      recordCases("secure-submit-without-dialog");
     }
 
     {
