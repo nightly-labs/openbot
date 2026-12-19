@@ -256,6 +256,14 @@ async function cardShown(before: number): Promise<void> {
 }
 
 const steps: Array<{ step: string; result: unknown }> = [];
+function withinFiveSeconds(waiting: Promise<void>, failure: string): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_done, fail) => {
+    timer = setTimeout(() => fail(new Error(failure)), 5_000);
+  });
+  return Promise.race([waiting, late]).finally(() => clearTimeout(timer));
+}
+
 async function step(name: string, run: () => Promise<unknown>): Promise<void> {
   try {
     steps.push({ step: name, result: (await run()) ?? "ok" });
@@ -615,7 +623,10 @@ try {
   const releasedAnswers: string[] = [];
   const limitedEvents: AgentEvent[] = [];
   const limitedLog: string[] = [];
-  const limitedRegistry = (lateAnswerTarget: () => { taskId?: string } | null) =>
+  const limitedRegistry = (
+    lateAnswerTarget: () => { taskId?: string } | null,
+    extra: Partial<AttentionRegistryOptions> = {},
+  ) =>
     new AttentionRegistry({
       conversation: {
         agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
@@ -656,6 +667,7 @@ try {
       lateAnswerTarget,
       sendLateAnswer: (_agentId, _target, text) => releasedAnswers.push(text),
       userAnswerLimitMs: USER_ANSWER_LIMIT_MS,
+      ...extra,
     });
   const limited = limitedRegistry(() => ({}));
   const limitedCards = () => limited.runtimeAttention().pendingBrowserTakeovers;
@@ -768,6 +780,57 @@ try {
     assert.equal(limitedCards().length, 0, "the message did not close the card");
     assert.equal(releasedAnswers.length, late, "the agent got a late answer for the user's own message");
     return "closed";
+  });
+
+  await step("an unanswered released card closes by itself and frees the browser tools of the chat", async () => {
+    const expiryEvents: AgentEvent[] = [];
+    let expired: () => void = () => {};
+    const closed = new Promise<void>((done) => {
+      expired = done;
+    });
+    let checked: () => void = () => {};
+    const userControlChecked = new Promise<void>((done) => {
+      checked = done;
+    });
+    let released = false;
+    const expiring = limitedRegistry(() => ({}), {
+      releasedTakeoverLimitMs: USER_ANSWER_LIMIT_MS,
+      browser: {
+        listTabs: () => {
+          if (released) checked();
+          return tabs;
+        },
+        toolCanUseTab: () => true,
+        beginTakeover: () => Effect.succeed(false),
+        endTakeover: (tabId) => {
+          limitedLog.push(`expired-end:${tabId}`);
+        },
+      },
+      emit: (event) => {
+        expiryEvents.push(event);
+        if (event.type === "browser-takeover-resolved") expired();
+      },
+    });
+    const late = releasedAnswers.length;
+    const answer = answerOf(await callOn(expiring, "request_takeover", "turn-expiry-1"));
+    assert.equal(answer.status, "waiting");
+    expiring.clearForTurn(THREAD, "turn-expiry-1", true);
+    assert.equal(expiring.browserTakeoverBlocks(AGENT, THREAD, "tab-new"), true, "the released card did not lock");
+    const tab = tabs[0];
+    assert(tab);
+    tab.userControl = true;
+    released = true;
+    await withinFiveSeconds(userControlChecked, "the released card was never checked for expiry");
+    await Promise.resolve();
+    assert.equal(expiring.runtimeAttention().pendingBrowserTakeovers.length, 1, "the card closed under user control");
+    delete tab.userControl;
+    await withinFiveSeconds(closed, "the released card did not close by itself");
+    assert.equal(expiring.runtimeAttention().pendingBrowserTakeovers.length, 0, "the card stayed open");
+    assert.equal(expiring.browserTakeoverBlocks(AGENT, THREAD, "tab-new"), false, "the chat stayed locked");
+    assert.equal(expiring.browserTakeoverBlocks(AGENT, THREAD, TAB), false, "the tab stayed locked");
+    assert.equal(releasedAnswers.length, late, "the expiry started a new turn for the agent");
+    assert(limitedLog.includes(`expired-end:${TAB}`), "the takeover of the tab did not end");
+    return { answer, resolved: expiryEvents.filter((event) => event.type === "browser-takeover-resolved").length };
   });
 
   await step("a chat with no late answer target closes the card at the limit", async () => {
@@ -1748,5 +1811,5 @@ try {
   process.stderr.write(
     `browser-takeover-deadline-e2e failed: ${error instanceof Error ? error.message : String(error)}\n`,
   );
-  process.exitCode = 1;
+  process.exit(1);
 }

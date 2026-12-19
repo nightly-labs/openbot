@@ -462,6 +462,7 @@ const TAKEOVER_TAB_OF_OTHER_CHAT =
   "This chat cannot use this tab. Open the page in this chat with open, then call this tool with the new tabId.";
 const TAKEOVER_LOGIN_CHECK_LIMIT_MS = 15_000;
 const USER_ANSWER_LIMIT_MS = 10 * 60_000;
+const RELEASED_TAKEOVER_LIMIT_MS = 60 * 60_000;
 const DETACHED_QUESTION_RESTART_HOLD_MS = 24 * 60 * 60_000;
 const CLOSED_QUESTION_CHAT_LIMIT = 200;
 const CLOSED_QUESTIONS_PER_CHAT = 5;
@@ -671,6 +672,7 @@ interface PendingBrowserTakeover {
   releaseAt: number;
   detached?: true;
   released?: LateAnswerTarget;
+  releasedExpiry?: ReturnType<typeof setTimeout>;
   subagent?: true;
 }
 
@@ -763,6 +765,7 @@ export interface AttentionRegistryOptions {
     sender: ConversationMessageSender | undefined,
   ): void;
   userAnswerLimitMs?: number;
+  releasedTakeoverLimitMs?: number;
 }
 
 export interface CodexSubagentParent {
@@ -807,6 +810,7 @@ export class AttentionRegistry {
   readonly #lateAnswerTarget: (agentId: string, publicThreadId: string) => LateAnswerTarget | null;
   readonly #sendLateAnswer: NonNullable<AttentionRegistryOptions["sendLateAnswer"]>;
   readonly #userAnswerLimitMs: number;
+  readonly #releasedTakeoverLimitMs: number;
   readonly #prompts = new Map<RequestId, PendingPrompt>();
   readonly #closedQuestions = new Map<string, string[]>();
   readonly #approvals = new Map<RequestId, PendingApproval>();
@@ -844,6 +848,7 @@ export class AttentionRegistry {
     this.#lateAnswerTarget = options.lateAnswerTarget ?? (() => null);
     this.#sendLateAnswer = options.sendLateAnswer ?? (() => undefined);
     this.#userAnswerLimitMs = options.userAnswerLimitMs ?? USER_ANSWER_LIMIT_MS;
+    this.#releasedTakeoverLimitMs = options.releasedTakeoverLimitMs ?? RELEASED_TAKEOVER_LIMIT_MS;
     this.#codexSubagentParent = options.codexSubagentParent ?? (() => undefined);
   }
 
@@ -2066,6 +2071,7 @@ export class AttentionRegistry {
         if (pending.params.turnId === turnId) return browserTakeoverReleasedResult(params.tool, tabId);
         const call = takeoverCall();
         delete pending.released;
+        clearTimeout(pending.releasedExpiry);
         pending.client = client;
         pending.providerRequestId = request.id;
         pending.params = params;
@@ -2256,9 +2262,19 @@ export class AttentionRegistry {
     }
     pending.released = target;
     pending.resolve = () => undefined;
+    this.#expireReleasedTakeoverLater(requestId, pending);
     this.#routines.markRunningForTurn(pending.request.turnId);
     this.#emitRuntimeSnapshot();
     answerCall(browserTakeoverReleasedResult(pending.params.tool, pending.request.tabId));
+  }
+
+  #expireReleasedTakeoverLater(requestId: RequestId, pending: PendingBrowserTakeover): void {
+    pending.releasedExpiry = setTimeout(() => {
+      if (this.#takeovers.get(requestId) !== pending || !pending.released) return;
+      const tab = this.#browser.listTabs().find((candidate) => candidate.id === pending.request.tabId);
+      if (pending.submitting || tab?.userControl) this.#expireReleasedTakeoverLater(requestId, pending);
+      else this.#resolveBrowserTakeover(requestId, pending, "cancel");
+    }, this.#releasedTakeoverLimitMs);
   }
 
   #detachBrowserTakeover(requestId: RequestId, pending: PendingBrowserTakeover): void {
@@ -3597,6 +3613,7 @@ export class AttentionRegistry {
     decision: RespondToBrowserTakeoverInput["decision"],
     vault?: string,
   ): void {
+    clearTimeout(pending.releasedExpiry);
     pending.secret?.cancel();
     this.#routines.markRunningForTurn(pending.request.turnId);
     this.#takeovers.delete(requestId);
