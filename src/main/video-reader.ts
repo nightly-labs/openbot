@@ -755,7 +755,8 @@ export class VideoReader implements VideoReaderHost {
             ? "The speech in the video could not be understood."
             : "Some speech in the video could not be understood.";
       if (!transcriptNote && samples > 0 && transcript.length === 0)
-        transcriptNote = "No speech was heard in the video.";
+        transcriptNote =
+          "The voice model wrote no words for the sound. This does not prove that the video has no speech: the selected model can miss speech in a language that it does not know. Another model can be selected in Settings → Voice.";
     }
     return { duration, frames, framesNote, transcript, transcriptNote };
   });
