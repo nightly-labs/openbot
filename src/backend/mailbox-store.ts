@@ -4728,11 +4728,10 @@ export class MailboxStore {
   }
 
   #receipt(messageId: string): QueuedMessageReceipt {
-    const positions = this.#queuedPositions();
     return {
       messageId,
       deliveries: this.#deliveriesOfMessage(messageId).map((delivery) => {
-        const item = this.#publicDelivery(delivery, positions);
+        const item = this.#publicDelivery(delivery);
         return {
           id: item.id,
           recipientAgentId: item.recipientAgentId,
