@@ -260,6 +260,7 @@ export const CLINE_ACP_FLAVOR: AcpFlavor = {
 };
 
 const COPILOT_SESSION_EVENT = "github.com/copilot/sessionEvent";
+const COPILOT_MCP_LIST_LIMIT = { ms: 30_000, since: "1.0.105" };
 
 export const COPILOT_ACP_FLAVOR: AcpFlavor = {
   relayStdioMcpServers: true,
@@ -274,6 +275,7 @@ export const COPILOT_ACP_FLAVOR: AcpFlavor = {
       : null,
   compactsItself: true,
   openToolStallMs: 30 * 60_000,
+  mcpListLimit: COPILOT_MCP_LIST_LIMIT,
   clientMeta: { "github.com/copilot": { events: ["session.error", "session.info"] } },
   replyEvent: copilotReplyEvent,
 };
@@ -851,7 +853,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     unsentTaskTurns: KIMI_TASK_TURNS,
     messagePerId: true,
   },
-  copilot: { ...CUSTOM_ACP_FLAVOR, openToolStallMs: 30 * 60_000 },
+  copilot: { ...CUSTOM_ACP_FLAVOR, openToolStallMs: 30 * 60_000, mcpListLimit: COPILOT_MCP_LIST_LIMIT },
   devin: { ...CUSTOM_ACP_FLAVOR, compactsItself: true },
   "kiro-cli": { ...CUSTOM_ACP_FLAVOR, mcpToolCallLimitMs: 120_000, modelConfigId: "model" },
   opencode: { ...CUSTOM_ACP_FLAVOR, openCodeExecute: true },
