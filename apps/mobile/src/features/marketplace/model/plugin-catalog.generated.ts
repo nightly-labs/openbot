@@ -8293,6 +8293,42 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "tonica",
+    name: "Tonica",
+    tagline: "Salon and clinic scheduling",
+    description:
+      "Tonica lets agents view schedules, find free slots, create and reschedule appointments, look up client profiles, review revenue summaries, and update services, hours, and booking pages in the signed-in business account. Each user signs in to their own Tonica account through the browser.",
+    category: "productivity",
+    creatorName: "Tonica",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-today", text: "Show me today's appointments and any pending booking requests in Tonica." },
+      { id: "prompt-free-slots", text: "When is the next free slot for a haircut tomorrow afternoon?" },
+      {
+        id: "prompt-summary",
+        text: "Summarize this week's revenue, occupancy, and new clients compared with last week.",
+      },
+    ],
+    websiteUrl: "https://gettonica.com/en/pro",
+    privacyPolicyUrl: "https://gettonica.com/en/privacy",
+    termsUrl: "https://gettonica.com/en/pro/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-tonica-mcp",
+        name: "Tonica",
+        description:
+          "Appointments, free slots, clients, services, revenue reports, and booking pages, over Tonica's MCP server with browser sign-in.",
+        server: {
+          name: "tonica",
+          transport: "http",
+          url: "https://gettonica.com/mcp",
+          auth: [{ id: "tonica-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "tradingview",
     name: "TradingView",
     tagline: "Market data and analytics",
