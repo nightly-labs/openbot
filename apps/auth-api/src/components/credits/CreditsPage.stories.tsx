@@ -49,7 +49,7 @@ function WithRouter(props: { children: () => JSX.Element }) {
 const meta = {
   title: "Site/Credits page",
   component: CreditsPage,
-  args: { text: creditsPageText(translateFor("en")), lang: "en", catalog: STORY_CATALOG },
+  args: { text: creditsPageText(translateFor("en"), "en"), lang: "en", catalog: STORY_CATALOG },
   parameters: { layout: "fullscreen", a11y: { test: "error" } },
   render: (args) => <WithRouter>{() => <CreditsPage {...args} />}</WithRouter>,
 } satisfies Meta<typeof CreditsPage>;

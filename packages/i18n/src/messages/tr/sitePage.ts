@@ -136,6 +136,36 @@ export const messages = {
   "sitePage.artifact.goneBody": "Sahibi sildi, süresi doldu veya OpenBot engelledi.",
   "sitePage.artifact.missingBody": "Bağlantı doğru değil. Sahibinden yeni bir bağlantı isteyin.",
   "sitePage.artifact.home": "Ana sayfaya git",
+  "sitePage.credits.title": "OpenBot kredisiyle fiyatlar",
+  "sitePage.credits.description":
+    "Görsel ve video fiyatlarını modele ve çözünürlüğe göre karşılaştırın. Hangi modellerin hoş geldin kredilerini kabul ettiğini ve ek Google uygulama çağrılarının ücretini öğrenin.",
+  "sitePage.credits.heading": "OpenBot kredileri",
+  "sitePage.credits.intro":
+    "Koşulları karşılayan yeni hesaplara belirli modeller için {amount} hoş geldin kredisi verilir. Görsel başına veya videonun her saniyesi için ödeme yaparsınız. Üretim başarısız olursa kredi harcamazsınız.",
+  "sitePage.credits.details": "Krediler nasıl çalışır?",
+  "sitePage.credits.welcome": "Hoş geldin kredileri",
+  "sitePage.credits.welcomeBody":
+    "Hediye simgesine bakın. Hoş geldin kredileriniz isteğin tüm ücretini karşılamalıdır. Bu kredileri satın aldığınız kredilerle birleştiremez veya bir sunucuya aktaramazsınız.",
+  "sitePage.credits.license": "Paketler ve lisanslar",
+  "sitePage.credits.licenseBody":
+    "Kendiniz veya bir sunucu için paket satın almak üzere uygulamada Krediler bölümünü açın. Starter her ay {starter} kredi içerir. Team ise {people} kişi için {team} kredi ve her ek kişi için {extra} kredi içerir. Kullanılmayan lisans kredilerinin süresi her ay dolar.",
+  "sitePage.credits.googleAppsBody":
+    "OpenBot üzerinden Google’da oturum açtığınızda Gmail, Google Takvim ve Google Drive her sunucuda ayda {free} ücretsiz çağrıyı paylaşır. Sonrasında 1 krediyle {perCredit} çağrı yapabilirsiniz. Gmail’de her ileti dizisi araması veya taslakları listeleme isteği {search} çağrı sayılır.",
+  "sitePage.credits.unavailable": "Model fiyatları geçici olarak kullanılamıyor.",
+  "sitePage.credits.search": "Model veya sağlayıcı ara",
+  "sitePage.credits.categories": "Model türleri",
+  "sitePage.credits.all": "Tümü",
+  "sitePage.credits.video.title": "Video",
+  "sitePage.credits.image.title": "Görseller",
+  "sitePage.credits.model": "Model",
+  "sitePage.credits.oneSize": "Tek boyut",
+  "sitePage.credits.notAvailable": "Kullanılamıyor",
+  "sitePage.credits.perImage": "Görsel başına kredi",
+  "sitePage.credits.perSecond": "Saniye başına kredi",
+  "sitePage.credits.perGeneration": "Üretim başına kredi",
+  "sitePage.credits.withoutSound": "Sessiz {credits}",
+  "sitePage.credits.empty": "“{query}” ile eşleşen model yok.",
+  "sitePage.credits.credits": "Krediler",
   "sitePage.pricing.title": "OpenBot fiyatlandırması",
   "sitePage.pricing.description":
     "Barındırılan sunucular ve ekipler için lisans. OpenBot, kendi bilgisayarınızda kişisel kullanım için ücretsizdir.",

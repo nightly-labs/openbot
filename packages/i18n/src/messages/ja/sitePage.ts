@@ -136,6 +136,36 @@ export const messages = {
   "sitePage.artifact.goneBody": "所有者が削除したか、期限が切れたか、OpenBot がブロックしました。",
   "sitePage.artifact.missingBody": "リンクが正しくありません。所有者に新しいリンクを依頼してください。",
   "sitePage.artifact.home": "ホームページへ",
+  "sitePage.credits.title": "OpenBot のクレジット料金",
+  "sitePage.credits.description":
+    "画像と動画の料金をモデルや解像度ごとに比較できます。ウェルカムクレジットが使えるモデルや、Google アプリの追加呼び出し料金も確認できます。",
+  "sitePage.credits.heading": "OpenBot クレジット",
+  "sitePage.credits.intro":
+    "対象の新規アカウントには、一部のモデルで使えるウェルカムクレジットが {amount} クレジット付与されます。画像は 1 枚ごと、動画は 1 秒ごとに料金がかかります。生成に失敗した場合、クレジットは消費されません。",
+  "sitePage.credits.details": "クレジットの仕組み",
+  "sitePage.credits.welcome": "ウェルカムクレジット",
+  "sitePage.credits.welcomeBody":
+    "ギフトのアイコンが目印です。ウェルカムクレジットだけでリクエストの全額を支払える場合に使えます。購入したクレジットとの併用やサーバーへの移動はできません。",
+  "sitePage.credits.license": "パックとライセンス",
+  "sitePage.credits.licenseBody":
+    "アプリの「クレジット」で、自分用またはサーバー用のパックを購入できます。毎月、Starter には {starter} クレジット、Team には {people} 人分で {team} クレジットが付きます。Team は 1 人追加するごとに {extra} クレジット増えます。ライセンスの未使用クレジットは毎月失効します。",
+  "sitePage.credits.googleAppsBody":
+    "OpenBot 経由で Google にログインすると、サーバーごとに Gmail、Google カレンダー、Google ドライブを合わせて月 {free} 回まで無料で呼び出せます。超過分は 1 クレジットで {perCredit} 回呼び出せます。Gmail のスレッド検索と下書き一覧の取得は、それぞれ 1 回につき {search} 回分の呼び出しとして数えます。",
+  "sitePage.credits.unavailable": "現在、モデルの料金を表示できません。",
+  "sitePage.credits.search": "モデル名や開発元で検索",
+  "sitePage.credits.categories": "モデルの種類",
+  "sitePage.credits.all": "すべて",
+  "sitePage.credits.video.title": "動画",
+  "sitePage.credits.image.title": "画像",
+  "sitePage.credits.model": "モデル",
+  "sitePage.credits.oneSize": "単一サイズ",
+  "sitePage.credits.notAvailable": "利用不可",
+  "sitePage.credits.perImage": "画像 1 枚あたりのクレジット",
+  "sitePage.credits.perSecond": "1 秒あたりのクレジット",
+  "sitePage.credits.perGeneration": "生成 1 回あたりのクレジット",
+  "sitePage.credits.withoutSound": "音声なしで {credits}",
+  "sitePage.credits.empty": "「{query}」に一致するモデルはありません。",
+  "sitePage.credits.credits": "クレジット",
   "sitePage.pricing.title": "OpenBot の料金",
   "sitePage.pricing.description":
     "ホスト型サーバーとチーム向けライセンス。自分のコンピューターでの個人利用なら OpenBot は無料です。",

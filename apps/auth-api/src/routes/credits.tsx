@@ -11,7 +11,7 @@ import { CREDITS_SOCIAL_IMAGE } from "../lib/social-cards";
 export const Route = createFileRoute("/credits")({
   loader: async ({ context }) => {
     const [page, site, catalog] = await Promise.all([
-      loadPageText(context.locale, creditsPageText),
+      loadPageText(context.locale, (t) => creditsPageText(t, context.locale)),
       loadSiteChrome(siteLocale(context.locale)),
       readCreditsCatalog(),
     ]);
