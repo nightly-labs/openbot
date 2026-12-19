@@ -471,6 +471,12 @@
       "detailSha256": "9422e58247f644abf234503f9c4a3b340dc040d6900b44fbabeb788309d33b33"
     },
     {
+      "slug": "auditmatic",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "247016205802ecec5d95fb1d306d7e5d74152e91d02a98a69b14b32a470f0607"
+    },
+    {
       "slug": "aws-knowledge",
       "version": "1.0.0",
       "featured": false,

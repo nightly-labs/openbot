@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "9f042a07518eb8b3bb100292834be8e0c5a605c66fe5f3919a2cde2aea3a178b",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -487,6 +487,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "9422e58247f644abf234503f9c4a3b340dc040d6900b44fbabeb788309d33b33",
+    },
+    {
+      slug: "auditmatic",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "247016205802ecec5d95fb1d306d7e5d74152e91d02a98a69b14b32a470f0607",
     },
     {
       slug: "aws-knowledge",
@@ -4615,6 +4621,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://attio.com",
     privacyPolicyUrl: "https://attio.com/legal/privacy",
     termsUrl: "https://attio.com/legal/services-agreement",
+    skills: [],
+  },
+  auditmatic: {
+    slug: "auditmatic",
+    name: "Auditmatic",
+    tagline: "SEO audits and search data",
+    description:
+      "Auditmatic lets agents audit websites, research keywords and competitors, read backlinks and Search Console data, and check AI search visibility. Each user signs in to their own Auditmatic account through the browser, and data lookups are paid from that account's credits.",
+    category: "research",
+    creatorName: "Auditmatic",
+    iconUrl: "https://auditmatic.app/android-chrome-512x512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-audit", text: "Audit my website and tell me the three things to fix first." },
+      { id: "prompt-keywords", text: "Which keywords should my site target next, and why?" },
+      { id: "prompt-ai-visibility", text: "Where do AI answers mention my competitors but not me?" },
+    ],
+    apps: [
+      {
+        id: "app-auditmatic-mcp",
+        name: "Auditmatic",
+        description:
+          "Site audits, keywords, competitors, backlinks, and AI visibility, over Auditmatic's MCP server with browser sign-in.",
+        iconUrl: "https://auditmatic.app/android-chrome-512x512.png",
+        server: {
+          name: "auditmatic",
+          transport: "http",
+          url: "https://auditmatic.app/mcp",
+          auth: [{ id: "auditmatic-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://auditmatic.app",
+    privacyPolicyUrl: "https://auditmatic.app/privacy",
+    termsUrl: "https://auditmatic.app/terms",
     skills: [],
   },
   "aws-knowledge": {

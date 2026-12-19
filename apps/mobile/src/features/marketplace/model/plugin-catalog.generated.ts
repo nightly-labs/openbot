@@ -2862,6 +2862,39 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "auditmatic",
+    name: "Auditmatic",
+    tagline: "SEO audits and search data",
+    description:
+      "Auditmatic lets agents audit websites, research keywords and competitors, read backlinks and Search Console data, and check AI search visibility. Each user signs in to their own Auditmatic account through the browser, and data lookups are paid from that account's credits.",
+    category: "research",
+    creatorName: "Auditmatic",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-audit", text: "Audit my website and tell me the three things to fix first." },
+      { id: "prompt-keywords", text: "Which keywords should my site target next, and why?" },
+      { id: "prompt-ai-visibility", text: "Where do AI answers mention my competitors but not me?" },
+    ],
+    websiteUrl: "https://auditmatic.app",
+    privacyPolicyUrl: "https://auditmatic.app/privacy",
+    termsUrl: "https://auditmatic.app/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-auditmatic-mcp",
+        name: "Auditmatic",
+        description:
+          "Site audits, keywords, competitors, backlinks, and AI visibility, over Auditmatic's MCP server with browser sign-in.",
+        server: {
+          name: "auditmatic",
+          transport: "http",
+          url: "https://auditmatic.app/mcp",
+          auth: [{ id: "auditmatic-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "aws-knowledge",
     name: "AWS Knowledge",
     tagline: "AWS documentation lookup",
