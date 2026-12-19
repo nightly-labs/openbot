@@ -951,6 +951,12 @@
       "detailSha256": "29c5eecbefdd48504df5d709fd23b914334ee3833afae4515c60ded450ac9715"
     },
     {
+      "slug": "keenable",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "51ce40eab16cfe578bb237108638cc746fe7a02e1aefca669c106025be3df672"
+    },
+    {
       "slug": "kensho",
       "version": "1.0.0",
       "featured": false,
