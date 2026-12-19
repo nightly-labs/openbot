@@ -449,7 +449,7 @@ function AppPage({
       <ListingHeaderAction
         kind="add"
         hidden={!installable}
-        pending={working}
+        pending={working || installed.mcpServersLoading}
         label={working ? t("mobile.marketplace.app.connecting") : t("mobile.marketplace.app.add")}
         onPress={add}
       />

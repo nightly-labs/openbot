@@ -172,8 +172,16 @@ export function useMarketplaceInstalled(serverId: string) {
       if (listing.source === "custom") return true;
       return pluginInstalled(listing.plugin, mcpServers.data ?? []);
     };
-    return { agents, agentFor, skillAgentIds, usableSkillAgentIds, installed, mcpServers: mcpServers.data ?? null };
-  }, [agents, skillsByAgent, mcpServers.data]);
+    return {
+      agents,
+      agentFor,
+      skillAgentIds,
+      usableSkillAgentIds,
+      installed,
+      mcpServers: mcpServers.data ?? null,
+      mcpServersLoading: mcpServers.isLoading,
+    };
+  }, [agents, skillsByAgent, mcpServers.data, mcpServers.isLoading]);
 }
 
 export type MarketplaceCatalog = ReturnType<typeof useMarketplaceCatalog>;
