@@ -3452,7 +3452,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         }
       }
       if (!turn.stopped && this.#flavor.emptyAnswerError?.test(failureText(failure))) {
-        if (turn.answerOptional) {
+        if (turn.answerOptional || (turn.allowEmptyTaskUpdate && !turn.providerError)) {
           yield* this.#completeTurn(thread, turn, "completed", null);
           return;
         }

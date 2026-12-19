@@ -1329,11 +1329,12 @@ export class DrainScheduler {
               ? { clientTurnId: randomUUID() }
               : {}),
             ...(taskUpdate ? { taskUpdate: true } : {}),
-            answerOptional: context.informationalTaskUpdate
-              ? taskUpdate
-              : delivery.sender.kind === "agent" &&
-                delivery.expectsReply === false &&
-                (!delivery.replyToMessageId || this.#mailbox.followsUpOwnAnswer(delivery)),
+            answerOptional:
+              delivery.sender.kind === "agent" &&
+              (taskId !== null && delivery.sender.agentId === delivery.recipientAgentId
+                ? taskUpdate
+                : delivery.expectsReply === false &&
+                  (!delivery.replyToMessageId || this.#mailbox.followsUpOwnAnswer(delivery))),
             wakeAfterCommands: inOwnChat(providerThreadId),
             promptSuggestions: inOwnChat(providerThreadId),
             ...this.#threads.writeAreasParam(agent, client),
