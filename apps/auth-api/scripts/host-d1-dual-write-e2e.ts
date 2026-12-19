@@ -186,11 +186,13 @@ const worker = createWorkerHandler(async (request, bindings) => {
   const url = new URL(request.url);
   if (request.method === "GET" && url.pathname === "/__test/upgrade") {
     requestAttempts += 1;
-    await hostD1Rows(dbBindings)
-      .prepare("UPDATE remote_hosts SET name = name WHERE host_id = 'host-1'")
-      .run()
-      .catch(() => undefined);
-    return new Response(null, { status: 503 });
+    try {
+      await hostD1Rows(dbBindings).prepare("UPDATE remote_hosts SET name = name WHERE host_id = 'host-1'").run();
+      return new Response(null, { status: 204 });
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes("host_d1_moved")) throw error;
+      return new Response(null, { status: 503 });
+    }
   }
   if (request.method === "POST" && url.pathname === "/__test/rename-host") {
     requestAttempts += 1;

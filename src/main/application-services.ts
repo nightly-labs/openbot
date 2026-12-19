@@ -4865,6 +4865,10 @@ export async function createApplicationServices({
   const refreshHostLive = (restart: boolean) =>
     void hostLive.runPromise(HostLiveConnection.use((connection) => connection.refresh(restart)));
   const hostLiveHostChanged = () => refreshHostLive(false);
+  const wakeHostLive = () => void hostLive.runPromise(HostLiveConnection.use((connection) => connection.wake));
+  const hostSignalReady = (peerId: string) => {
+    if (peerId === host.getStatus().serverId) wakeHostLive();
+  };
   const hostLiveAuthChanged = (state: CentralAuthState) => {
     const signedIn = state.status === "signed_in";
     const restart = signedIn !== hostLiveSignedIn;
@@ -4872,11 +4876,17 @@ export async function createApplicationServices({
     refreshHostLive(restart);
   };
   host.on("changed", hostLiveHostChanged);
+  teamWebRtcBridge.on("signalReady", hostSignalReady);
+  powerMonitor.on("resume", wakeHostLive);
+  mainWindow.on("focus", wakeHostLive);
   centralAuth.on("hostCredentialChanged", hostLiveHostChanged);
   centralAuth.on("changed", hostLiveAuthChanged);
   refreshHostLive(false);
   teardown.push(TEARDOWN_ORDER.hostLive, "the host live socket", () => {
     host.off("changed", hostLiveHostChanged);
+    teamWebRtcBridge.off("signalReady", hostSignalReady);
+    powerMonitor.off("resume", wakeHostLive);
+    mainWindow.off("focus", wakeHostLive);
     centralAuth.off("hostCredentialChanged", hostLiveHostChanged);
     centralAuth.off("changed", hostLiveAuthChanged);
     return hostLive.dispose();

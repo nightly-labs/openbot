@@ -506,7 +506,10 @@ It needs no window.
   A timeout on the first ping counts as a failure even after 30 s.
 - 404 (mode off): it tries again after 22.5 min to 37.5 min, or at the next sign-in change or app
   start. A 401 or 403 from the account service stops attempts until the credential, the host ID
-  or the sign-in state changes. A refusal from a proxy permits another attempt.
+  or the sign-in state changes. After 12 consecutive proxy lookup or tunnel failures, attempts
+  pause. The host can try again when its Signal connection is ready, the computer wakes or the
+  main window gets focus. These events leave an active socket open. A failure from the account
+  service after the tunnel opens does not count as a proxy failure.
 - Sign-out, a removed host (no `online` status or no credential) and app shutdown close the socket
   with code 1000. The object then sends `offline` after 3 s.
 - The logs contain no credential, no URL and no header.

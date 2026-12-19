@@ -38,6 +38,9 @@ export function openLiveWebSocket(
   });
   return {
     socket,
+    get proxyUnavailable() {
+      return pendingProxy || proxyRefused;
+    },
     release(graceful: boolean) {
       clearTimeout(timer);
       socket.removeAllListeners();

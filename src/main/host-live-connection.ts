@@ -10,6 +10,7 @@ import {
   hostLivePath,
 } from "@openbot/contracts/account-live";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
+import { ACCOUNT_LIVE_RETRY_LIMIT } from "@openbot/team-client/account-live";
 import { Context, Effect, Fiber, Layer, Option, Schema, Scope, Semaphore } from "effect";
 import WebSocket from "ws";
 import { liveMessageText, openLiveWebSocket } from "./live-websocket";
@@ -46,7 +47,7 @@ const HOST_LIVE_TIMINGS: HostLiveTimings = {
   pushReplyTimeoutMs: 8_000,
 };
 
-export type HostLiveStatus = "idle" | "connecting" | "live" | "waiting" | "disabled" | "refused";
+export type HostLiveStatus = "idle" | "connecting" | "live" | "waiting" | "disabled" | "refused" | "paused";
 
 export interface HostLiveOptions {
   readonly apiUrl: () => string;
@@ -58,7 +59,7 @@ export interface HostLiveOptions {
 
 type SessionOutcome =
   | { readonly kind: "closed"; readonly livedMs: number }
-  | { readonly kind: "failed"; readonly retryAfterMs: number }
+  | { readonly kind: "failed"; readonly retryAfterMs: number; readonly proxyUnavailable?: boolean }
   | { readonly kind: "disabled" }
   | { readonly kind: "refused" };
 
@@ -133,8 +134,9 @@ function openSession(
 
     const finish = (outcome: SessionOutcome) => {
       if (finished) return;
+      const proxyUnavailable = outcome.kind === "failed" && connection.proxyUnavailable;
       release(false);
-      resume(Effect.succeed(outcome));
+      resume(Effect.succeed(proxyUnavailable ? { ...outcome, proxyUnavailable } : outcome));
     };
 
     const finishOpen = () => finish(openedAt === null ? FAILED : { kind: "closed", livedMs: Date.now() - openedAt });
@@ -178,6 +180,7 @@ export class HostLiveConnection extends Context.Service<
   HostLiveConnection,
   {
     refresh(restart: boolean): Effect.Effect<void>;
+    readonly wake: Effect.Effect<void>;
     sendLiveActivity(push: LiveActivityRelayPush): Effect.Effect<HostLiveActivityResult | null>;
     readonly status: Effect.Effect<HostLiveStatus>;
   }
@@ -242,14 +245,21 @@ export class HostLiveConnection extends Context.Service<
           const rules = yield* options
             .resolveProxy(url.replace(/^ws/u, "http"))
             .pipe(Effect.timeoutOption(timings.handshakeTimeoutMs));
-          if (Option.isNone(rules)) return FAILED;
+          if (Option.isNone(rules)) return { kind: "failed", retryAfterMs: 0, proxyUnavailable: true } as const;
           return yield* openSession(url, target.credential, proxyUrlFromRules(rules.value), timings, events);
         });
 
         const run = Effect.fn("HostLive.run")(function* (target: HostLiveTarget) {
           let failures = 0;
+          let proxyFailures = 0;
           while (true) {
             const outcome = yield* session(target);
+            proxyFailures = outcome.kind === "failed" && outcome.proxyUnavailable ? proxyFailures + 1 : 0;
+            if (proxyFailures >= ACCOUNT_LIVE_RETRY_LIMIT) {
+              status = "paused";
+              options.warn("The host live socket paused after repeated proxy failures.");
+              return;
+            }
             if (outcome.kind === "refused") {
               status = "refused";
               options.warn(
@@ -299,6 +309,7 @@ export class HostLiveConnection extends Context.Service<
 
         return HostLiveConnection.of({
           refresh: (restart) => lock.withPermit(refresh(restart)),
+          wake: lock.withPermit(Effect.suspend(() => (status === "paused" ? refresh(true) : Effect.void))),
           sendLiveActivity,
           status: Effect.sync(() => status),
         });

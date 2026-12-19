@@ -17,9 +17,15 @@ import {
   encodeAccountLiveTicketReply,
 } from "@openbot/contracts/account-live";
 import {
+  ACCOUNT_ACCESS_TOKEN_PATH,
+  type AccountAccessRequest,
+  AccountAccessTokens,
+} from "@openbot/team-client/account-access-token";
+import {
   ACCOUNT_LIVE_PING_INTERVAL_MS,
   ACCOUNT_LIVE_PONG_LIMIT_MS,
   ACCOUNT_LIVE_RECONNECT_SPREAD_MS,
+  ACCOUNT_LIVE_RETRY_LIMIT,
   ACCOUNT_LIVE_RETRY_MIN_MS,
 } from "@openbot/team-client/account-live";
 import { Effect, ManagedRuntime } from "effect";
@@ -39,8 +45,25 @@ let ticketStatus = 403;
 let ignorePing = false;
 let pings = 0;
 let accountUpgrades = 0;
+let accountAttempts = 0;
 let accountSocket: WebSocket | undefined;
-const server = createServer();
+let issued = 0;
+let accepted = 0;
+let lastRefused = "";
+const localBearer = (sequence: number) => `local-account-${sequence}`;
+const server = createServer((request, response) => {
+  if (
+    request.url !== ACCOUNT_ACCESS_TOKEN_PATH ||
+    request.method !== "POST" ||
+    request.headers.authorization !== "Bearer local-session"
+  ) {
+    response.writeHead(404).end();
+    return;
+  }
+  issued += 1;
+  response.writeHead(200, { "Content-Type": "application/json" });
+  response.end(JSON.stringify({ accessToken: localBearer(issued), expiresAt: Date.now() + 3_600_000 }));
+});
 const sockets = new WebSocketServer({ noServer: true });
 server.on("connect", (request, socket) => {
   connections += 1;
@@ -58,18 +81,24 @@ server.on("connect", (request, socket) => {
   else socket.resume();
 });
 server.on("upgrade", (request, socket, head) => {
+  const isAccount = request.url?.startsWith(ACCOUNT_LIVE_PATH);
+  if (isAccount && (!issued || request.headers.authorization !== `Bearer ${localBearer(issued)}`)) {
+    socket.end("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
+    return;
+  }
   if (originStatus !== 101) {
     socket.end(`HTTP/1.1 ${originStatus} Refused\r\nContent-Length: 0\r\n\r\n`);
     return;
   }
   sockets.handleUpgrade(request, socket, head, (client) => {
     upgrades += 1;
-    if (!request.url?.startsWith(ACCOUNT_LIVE_PATH)) {
+    if (!isAccount) {
       client.on("message", (text) => {
         if (text.toString() === ACCOUNT_LIVE_PING) client.send(ACCOUNT_LIVE_PONG);
       });
       return;
     }
+    accepted = issued;
     accountSocket = client;
     accountUpgrades += 1;
     client.send(JSON.stringify({ type: "state", version: 1, features: ["tickets", "hosts"] }));
@@ -114,10 +143,12 @@ async function check(name: string, ready: () => boolean | Promise<boolean>, limi
 
 let target: HostLiveTarget | null = { hostId: "local", credential: "local-host" };
 let rules: Effect.Effect<string> = Effect.never;
+let fixedProxy = false;
 let lookups = 0;
 let refused = 0;
 const resolveProxy = () => {
   lookups += 1;
+  if (fixedProxy) return Effect.succeed(proxy);
   const next = rules;
   rules = Effect.succeed("DIRECT");
   return next;
@@ -130,17 +161,29 @@ const runtime = ManagedRuntime.make(
     warn: () => {
       refused += 1;
     },
-    timings: { handshakeTimeoutMs: 300, failureBaseMs: 100 },
+    timings: { handshakeTimeoutMs: 300, failureBaseMs: 40, failureMaxMs: 60 },
   }),
 );
 const refresh = () => runtime.runPromise(HostLiveConnection.use((host) => host.refresh(true)));
 const status = () => runtime.runPromise(HostLiveConnection.use((host) => host.status));
+const tokens = new AccountAccessTokens();
+const access: AccountAccessRequest = {
+  apiUrl: apiUrl(),
+  path: ACCOUNT_LIVE_PATH,
+  sessionToken: "local-session",
+  fetch: (input, init) => fetch(input, init),
+};
 const account = createAccountLiveConnection({
   apiUrl,
-  bearer: () => Effect.succeed("local-account"),
+  bearer: () => {
+    accountAttempts += 1;
+    return tokens.bearer(access);
+  },
   resolveProxy,
-  refused: () => {
+  refused: (bearer) => {
     refused += 1;
+    lastRefused = bearer;
+    tokens.expire(access, bearer);
   },
   changed: () => undefined,
   presence: () => undefined,
@@ -177,6 +220,23 @@ try {
     );
   }
   await check("A proxy refusal does not invalidate the host credential.", () => refused === 0);
+  fixedProxy = true;
+  proxyStatus = 403;
+  const firstRefusal = connections;
+  await refresh();
+  await check(
+    "The host stops after repeated proxy refusals.",
+    async () =>
+      (await status()) === "paused" && connections - firstRefusal === ACCOUNT_LIVE_RETRY_LIMIT && tunnels.size === 0,
+  );
+  fixedProxy = false;
+  rules = Effect.succeed("DIRECT");
+  const wakeHost = () => runtime.runPromise(HostLiveConnection.use((host) => host.wake));
+  await wakeHost();
+  await check("The same host recovers when connectivity returns.", async () => (await status()) === "live");
+  const resumed = lookups;
+  await wakeHost();
+  await check("A wake keeps the active host socket.", async () => lookups === resumed && (await status()) === "live");
   proxyStatus = 0;
   const pending = connections;
   rules = Effect.succeed(proxy);
@@ -197,7 +257,10 @@ try {
   rules = Effect.succeed(proxy);
   signIn();
   await check("The account reconnects after a proxy 401.", () => account.live, 5_000);
-  await check("A proxy 401 does not expire the account token.", () => refused === before);
+  await check(
+    "A proxy 401 does not expire the account token.",
+    () => refused === before && issued === 1 && accepted === 1,
+  );
   account.authChanged({ status: "signed_out" });
   proxyStatus = 200;
   originStatus = 401;
@@ -205,10 +268,14 @@ try {
   signIn();
   await check(
     "The client expires the account token after an origin 401 through a proxy.",
-    () => refused === before + 1,
+    () => refused === before + 1 && lastRefused === localBearer(1),
   );
   originStatus = 101;
-  await check("The account recovers after an origin 401.", () => account.live, 5_000);
+  await check(
+    "The account recovers with a new token after an origin 401.",
+    () => account.live && accepted === 2,
+    5_000,
+  );
   await check("The proxy does not get the origin credentials.", () => proxyAuthorizations === 0);
 
   const retryLimit = ACCOUNT_LIVE_RETRY_MIN_MS + ACCOUNT_LIVE_RECONNECT_SPREAD_MS + 5_000;
@@ -228,13 +295,22 @@ try {
   ] as const) {
     const previous = accountUpgrades;
     const expired = refused;
+    const old = accepted;
+    if (name === "ticket") {
+      tokens.expire(access, localBearer(old));
+      await Effect.runPromise(tokens.bearer(access));
+      await check("A second request refreshes the token while the first socket is open.", () => issued === old + 1);
+    }
     const reply = await request();
     await check(
       `A ${name} 401 uses HTTP fallback and expires only the current bearer.`,
-      () => reply === null && !account.live && refused === expired + 1,
+      () => reply === null && !account.live && refused === expired + 1 && lastRefused === localBearer(old),
     );
     await check(`The account recovers after a ${name} 401.`, () => account.live, retryLimit);
-    await check("The client opens one new socket.", () => accountUpgrades === previous + 1);
+    await check(
+      "The client opens one new socket with the new token.",
+      () => accountUpgrades === previous + 1 && accepted === old + 1 && issued === accepted,
+    );
   }
   ignorePing = true;
   const initialPings = pings;
@@ -259,9 +335,9 @@ try {
   );
   accountSocket?.close(ACCOUNT_LIVE_REPLACED_CLOSE_CODE);
   await check("The client detects that a newer connection replaced this socket.", () => !account.live);
-  const attempts = lookups;
+  const attempts = accountAttempts;
   account.wake();
-  await check("Window focus respects the replacement delay.", () => lookups === attempts);
+  await check("Window focus respects the replacement delay.", () => accountAttempts === attempts);
 } finally {
   account.stop();
   await runtime.dispose();
