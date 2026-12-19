@@ -29,6 +29,7 @@ export const messages = {
   "email.place.drafts": "טיוטות",
   "email.place.sent": "נשלחו",
   "email.place.archive": "ארכיון",
+  "email.place.junk": "ספאם",
   "email.place.folder": "תיקייה",
   "email.place.tag": "תגית",
 

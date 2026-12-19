@@ -6,6 +6,7 @@ import {
   Button,
   CheckCheck,
   ChevronRight,
+  CircleAlert,
   ConfirmDialog,
   DropdownMenu,
   FilePen,
@@ -34,9 +35,11 @@ import { EmailRulesDialog, emailRuleCount } from "./EmailRules";
 import {
   EMAIL_KEYS,
   EMAIL_PLACE_NAMES,
+  EMAIL_SYSTEM_PLACES,
   type EmailPlace,
   type EmailSystemPlace,
   FOLDER_ICONS,
+  hasJunkFolder,
   senderName,
   TAG_COLORS,
 } from "./email-model";
@@ -567,9 +570,8 @@ const PLACE_ICONS: Record<EmailSystemPlace, () => JSX.Element> = {
   drafts: () => <FilePen aria-hidden="true" />,
   sent: () => <Send aria-hidden="true" />,
   archive: () => <Archive aria-hidden="true" />,
+  junk: () => <CircleAlert aria-hidden="true" />,
 };
-
-const SIDE_PLACES: EmailSystemPlace[] = ["inbox", "unread", "starred", "drafts", "sent", "archive"];
 
 const READABLE_PLACES: ReadonlySet<EmailSystemPlace> = new Set(["inbox", "unread"]);
 
@@ -613,7 +615,12 @@ export function EmailSide(props: {
     if (place === "drafts") return view.draftCount();
     return place === "inbox" || place === "unread" ? view.inboxUnread() : undefined;
   };
-  const sidePlaces = () => SIDE_PLACES.filter((place) => place !== "drafts" || view.model.drafts);
+  const sidePlaces = () =>
+    EMAIL_SYSTEM_PLACES.filter((place) => {
+      if (place === "drafts") return view.model.drafts;
+      if (place === "junk") return hasJunkFolder(view.data.overview, view.scope());
+      return true;
+    });
   const [rulesOpen, setRulesOpen] = createSignal(false);
   return (
     <nav id="email-side" class="email-side" aria-label={t("email.side.label")}>

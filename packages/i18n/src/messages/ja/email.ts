@@ -29,6 +29,7 @@ export const messages = {
   "email.place.drafts": "下書き",
   "email.place.sent": "送信済み",
   "email.place.archive": "アーカイブ",
+  "email.place.junk": "迷惑メール",
   "email.place.folder": "フォルダー",
   "email.place.tag": "タグ",
 

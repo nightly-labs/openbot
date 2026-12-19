@@ -29,6 +29,7 @@ export const messages = {
   "email.place.drafts": "ฉบับร่าง",
   "email.place.sent": "ส่งแล้ว",
   "email.place.archive": "เก็บถาวร",
+  "email.place.junk": "จดหมายขยะ",
   "email.place.folder": "โฟลเดอร์",
   "email.place.tag": "แท็ก",
 

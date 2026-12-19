@@ -28,6 +28,7 @@ export const messages = defineMessages("email", {
   "email.place.drafts": "Drafts",
   "email.place.sent": "Sent",
   "email.place.archive": "Archive",
+  "email.place.junk": "Spam",
   "email.place.folder": "Folder",
   "email.place.tag": "Tag",
 
