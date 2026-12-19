@@ -162,7 +162,7 @@ export class CuaDriverRuntime {
   readonly #spawn: SpawnDriverProcess;
   readonly #listeners = new Set<(state: ComputerUseState) => void>();
   readonly #mcpListeners = new Set<() => void>();
-  #announcedMcpServer = "";
+  #announcedMcpServer: ChildProcess | null = null;
   #quiet = false;
   #command: string | null = null;
   #child: ChildProcess | null = null;
@@ -427,7 +427,6 @@ export class CuaDriverRuntime {
     yield* this.#tap.close();
     if (child) yield* stopRemoteProcess(child).pipe(toCuaDriverFailure);
     yield* this.#removeSocket();
-    this.#announcedMcpServer = "";
   });
 
   #start = Effect.fn("CuaDriver.start")(function* (this: CuaDriverRuntime): Effect.fn.Return<void, CuaDriverFailure> {
@@ -620,8 +619,7 @@ export class CuaDriverRuntime {
   }
 
   #announceMcpServer(): void {
-    const config = this.mcpServerForProviders();
-    const announced = config ? [config.command, ...config.args].join(" ") : "";
+    const announced = this.mcpServerForProviders() ? this.#child : null;
     if (announced === this.#announcedMcpServer) return;
     this.#announcedMcpServer = announced;
     if (this.#quiet || this.#options.quitting?.()) return;
