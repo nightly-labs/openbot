@@ -43,7 +43,7 @@ function imapOptions(access: MailAccess, watcher: boolean, context: MailFailureC
     secure: imap.security === "tls",
     ...(imap.security === "starttls" ? { doSTARTTLS: true } : {}),
     auth: { user: access.account.username, pass: access.password },
-    logger: imapReplyLogger(context),
+    logger: context.accountCheck ? false : imapReplyLogger(context),
     emitLogs: false,
     tls: tlsOptions(imap),
     connectionTimeout: CONNECT_TIMEOUT_MS,
@@ -55,12 +55,12 @@ function imapOptions(access: MailAccess, watcher: boolean, context: MailFailureC
 
 export const connectImap = Effect.fn("EmailImap.connect")(function* (
   access: MailAccess,
-  watcher: boolean,
+  mode: "check" | "watch" | "pool",
   throttle?: EmailThrottle,
 ) {
-  const context = failureContext(access.account, throttle);
+  const context = { ...failureContext(access.account, throttle), accountCheck: mode === "check" };
   const client = yield* Effect.try({
-    try: () => new ImapFlow(imapOptions(access, watcher, context)),
+    try: () => new ImapFlow(imapOptions(access, mode === "watch", context)),
     catch: (cause) => mailFailure(cause, context),
   });
   client.on("error", () => undefined);
@@ -235,7 +235,7 @@ export class ImapPool {
     }
     clients.connecting += 1;
     Effect.runFork(
-      connectImap(clients.access, false, this.#throttle).pipe(
+      connectImap(clients.access, "pool", this.#throttle).pipe(
         Effect.exit,
         Effect.flatMap((exit) => {
           clients.connecting -= 1;

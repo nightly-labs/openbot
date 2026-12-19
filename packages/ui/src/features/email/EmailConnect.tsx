@@ -2,6 +2,7 @@ import {
   EMAIL_LIMITS,
   EMAIL_SECURITY,
   type EmailDetectResult,
+  type EmailErrorCode,
   type EmailSecurity,
   type EmailServer,
   isEmailAddress,
@@ -141,9 +142,15 @@ export function ConnectAccount(props: {
   const [detecting, setDetecting] = createSignal(false);
   const [servers, setServers] = createSignal(false);
   const [checking, setChecking] = createSignal(false);
-  const [error, setError] = createSignal("");
+  const [error, setError] = createSignal<EmailErrorCode | null>(null);
 
   const address = () => draft.address.trim();
+  const addressErrorId = () => (error() === "duplicate" ? errorId : undefined);
+  const errorMessage = () => {
+    const code = error();
+    if (code === null) return "";
+    return code === "duplicate" ? t("email.connect.taken", { address: address() }) : t(EMAIL_ERROR_KEYS[code]);
+  };
   const ready = () => detectedFor() !== "" && detectedFor() === address() && !detecting();
   const oauthOnly = () => ready() && detected()?.auth === "oauth-only";
   const appPassword = () => ready() && detected()?.auth === "app-password";
@@ -163,7 +170,7 @@ export function ConnectAccount(props: {
     if (!isEmailAddress(typed) || typed === detectedFor()) return;
     setDetectedFor(typed);
     setDetecting(true);
-    setError("");
+    setError(null);
     const result = await props.model.detect(typed);
     if (detectedFor() !== typed) return;
     setDetecting(false);
@@ -180,7 +187,7 @@ export function ConnectAccount(props: {
     const smtpServer = smtp();
     if (!canConnect() || imapServer === null || smtpServer === null) return;
     setChecking(true);
-    setError("");
+    setError(null);
     const typed = address();
     const code = await props.model.addAccount({
       address: typed,
@@ -195,7 +202,7 @@ export function ConnectAccount(props: {
       props.onDone?.();
       return;
     }
-    setError(code === "duplicate" ? t("email.connect.taken", { address: typed }) : t(EMAIL_ERROR_KEYS[code]));
+    setError(code);
   };
 
   return (
@@ -224,13 +231,13 @@ export function ConnectAccount(props: {
             placeholder={t("email.connect.addressPlaceholder")}
             value={draft.address}
             readonly={checking()}
-            aria-invalid={error() ? "true" : undefined}
-            aria-describedby={error() ? errorId : undefined}
+            invalid={Boolean(addressErrorId())}
+            aria-describedby={addressErrorId()}
             onValueChange={(value) => {
               setDraft((current) => {
                 current.address = value;
               });
-              setError("");
+              setError(null);
             }}
             onBlur={() => void detect()}
           />
@@ -257,7 +264,7 @@ export function ConnectAccount(props: {
                 setDraft((current) => {
                   current.password = value;
                 });
-                setError("");
+                setError(null);
               }}
             />
           </label>
@@ -334,7 +341,7 @@ export function ConnectAccount(props: {
         </Show>
         <Show when={error()}>
           <p id={errorId} class="email-connect-error" role="alert">
-            {error()}
+            {errorMessage()}
           </p>
         </Show>
         <Show
