@@ -704,6 +704,10 @@ export class HostService extends EventEmitter<HostEvents> {
     return this.#webRtcOnline ? (this.#webrtcGateway?.signalHome() ?? null) : null;
   }
 
+  localServerPublished(): boolean {
+    return this.#webRtcOnline;
+  }
+
   followSignalHome(): Effect.Effect<void> {
     return Effect.sync(() => {
       if (this.#webRtcOnline) this.#webrtcGateway?.scheduleSignalHomeFollow();

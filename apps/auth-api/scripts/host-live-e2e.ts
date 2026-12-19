@@ -32,7 +32,16 @@ const RATE_LIMITERS = [
   "NEAR_RELAY_RATE_LIMITER",
   "NEAR_CREATE_RATE_LIMITER",
 ];
-const USERS = ["alice", "bob", "dave", "erin"] as const;
+const READ_CASES = [
+  { id: "slow-read", kinds: ["host", "account"], expected: 101 },
+  { id: "timeout", kinds: ["host", "account"], expected: 503 },
+  { id: "after-accept", kinds: ["host", "account"], expected: 503 },
+  { id: "wrong-credential", kinds: ["host"], expected: 401 },
+  { id: "expired-access", kinds: ["account"], expected: 401 },
+  { id: "expired-session", kinds: ["account"], expected: 401 },
+  { id: "idle-session", kinds: ["account"], expected: 503 },
+] as const;
+const USERS = ["alice", "bob", "dave", "erin", ...READ_CASES.map(({ id }) => id)] as const;
 const MEMBERS = [
   ["alice", "owner"],
   ["bob", "member"],
@@ -74,6 +83,7 @@ function check(name: string, passed: boolean, detail?: unknown) {
 }
 
 const sessionToken = (userId: string) => `presence-session-token-${userId}-0123456789`;
+const readToken = (id: string) => `presence-machine-token-${id}-0123456789`;
 
 function tokenHash(token: string): string {
   return createHash("sha256").update(token).digest("base64url");
@@ -90,7 +100,7 @@ function seedSql(): string {
       `INSERT INTO auth_sessions(id, user_id, token_hash, expires_at, created_at, last_used_at, revoked_at) VALUES (${quote(`auth-${userId}`)}, ${quote(userId)}, ${quote(tokenHash(sessionToken(userId)))}, ${FAR_FUTURE}, 1, ${Date.now()}, NULL);`,
     ]),
     `INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, created_at, updated_at) VALUES (${quote(HOST_ID)}, 'alice', ${quote(HOST_ID)}, ${quote(tokenHash(MACHINE_TOKEN))}, 'host-presence-device-key', 1, 1, 1);`,
-    ...PUSH_HOSTS.map(
+    ...[...PUSH_HOSTS, ...READ_CASES.map(({ id }) => [id, readToken(id)] as const)].map(
       ([hostId, token]) =>
         `INSERT INTO remote_hosts(host_id, owner_user_id, name, machine_token_hash, device_public_key, auth_epoch, created_at, updated_at) VALUES (${quote(hostId)}, 'alice', ${quote(hostId)}, ${quote(tokenHash(token))}, ${quote(`${hostId}-device-key`)}, 1, 1, 1);`,
     ),
@@ -160,7 +170,7 @@ async function apnsVars(): Promise<Record<string, string>> {
   };
 }
 
-async function startProbe(): Promise<Unstable_DevWorker> {
+async function prepareProbe(): Promise<() => Promise<Unstable_DevWorker>> {
   const work = join(OUT, "probe");
   await rm(work, { recursive: true, force: true });
   await mkdir(work, { recursive: true });
@@ -230,13 +240,14 @@ async function startProbe(): Promise<Unstable_DevWorker> {
   const seed = join(work, "seed.sql");
   await writeFile(seed, seedSql());
   await wrangler(["d1", "execute", "openbot-auth", "--local", "--persist-to", state, "-c", config, "--file", seed]);
-  return unstable_dev(PROBE_WORKER, {
-    config,
-    persistTo: state,
-    local: true,
-    logLevel: "error",
-    experimental: { disableExperimentalWarning: true },
-  });
+  return () =>
+    unstable_dev(PROBE_WORKER, {
+      config,
+      persistTo: state,
+      local: true,
+      logLevel: "error",
+      experimental: { disableExperimentalWarning: true },
+    });
 }
 
 interface LiveClient {
@@ -317,6 +328,7 @@ function parsed(text: string): PresenceMessage {
   }
 }
 
+const startProbe = await prepareProbe();
 const worker = await startProbe();
 const origin = `http://${worker.address}:${worker.port}`;
 const accountUrl = (caps: boolean) => `ws://${worker.address}:${worker.port}/v1/live${caps ? "?caps=presence" : ""}`;
@@ -324,8 +336,8 @@ const hostUrl = `ws://${worker.address}:${worker.port}/v2/remote/hosts/${HOST_ID
 const hostHeaders = (token = MACHINE_TOKEN) => ({ Authorization: `Bearer ${token}` });
 const bearer = (userId: string) => ({ Authorization: `Bearer ${sessionToken(userId)}` });
 
-async function probe(request: ProbeRequest): Promise<ProbeResult> {
-  const response = await worker.fetch(`${origin}/__probe`, {
+async function probe(request: ProbeRequest, service = worker): Promise<ProbeResult> {
+  const response = await service.fetch(`http://${service.address}:${service.port}/__probe`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(request),
@@ -532,6 +544,44 @@ async function livePushChecks() {
   check("credential close writes 0 rows", afterClose.rowsWritten === 0, afterClose);
 }
 
+async function checkCredentialWait(service: Unstable_DevWorker) {
+  const base = `ws://${service.address}:${service.port}`;
+  for (const { id, kinds, expected } of READ_CASES) {
+    const { accessToken } = await probe({ op: "sync", id }, service);
+    for (const kind of kinds) {
+      const host = kind === "host";
+      const token = host
+        ? id === "wrong-credential"
+          ? MACHINE_TOKEN
+          : readToken(id)
+        : (accessToken ?? sessionToken(id));
+      const rows = async () =>
+        (await probe(host ? { op: "host", hostId: id } : { op: "user", userId: id }, service)).rowsWritten;
+      const before = await rows();
+      const start = Date.now();
+      const reply = await upgradeReply(host ? `${base}/v2/remote/hosts/${id}/live` : `${base}/v1/live`, {
+        Authorization: `Bearer ${token}`,
+        "x-probe-live": "measure",
+      });
+      const elapsedMs = Date.now() - start;
+      const { calls } = await probe({ op: "live-calls" }, service);
+      const after = await rows();
+      const read = host ? "readTruth" : "sessionTruthRead";
+      const dispatched = expected === 101 || id === "after-accept";
+      check(
+        `${kind} ${id} returns ${expected} without a second read or upgrade`,
+        reply.status === expected &&
+          (expected !== 503 || reply.retryAfter === "5") &&
+          calls?.join(",") === (dispatched ? `${read},fetch` : read) &&
+          before !== undefined &&
+          before === after &&
+          (id !== "timeout" || (elapsedMs >= 4_900 && elapsedMs < 7_500)),
+        { reply, elapsedMs, calls, before, after },
+      );
+    }
+  }
+}
+
 try {
   check(
     "no binding answers 404",
@@ -690,6 +740,15 @@ try {
   for (const client of opened) client.socket.terminate();
   await worker.stop();
   apns.close();
+}
+
+const delayed = await startProbe();
+try {
+  await checkCredentialWait(delayed);
+} catch (error) {
+  check("credential checks completed", false, error instanceof Error ? error.message : String(error));
+} finally {
+  await delayed.stop();
 }
 
 await mkdir(OUT, { recursive: true });

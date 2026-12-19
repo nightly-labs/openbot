@@ -552,11 +552,12 @@ as safe to repeat. If the connection fails after one of these reads starts, Clou
 within its existing retry limits. This does not mark socket upgrades, session changes or
 outbox writes as safe to repeat.
 
-Each object call stops after 2 s. For `unsynced` and `stale` the Worker syncs the host inline and
-asks once more. When the object does not answer, the Worker uses the last answer for the same host
+The first `readTruth` for a host WebSocket upgrade has a 5 s limit. Other reads keep the 2 s
+limit. For `unsynced` and `stale` the Worker syncs the host inline and asks once more with
+the 2 s limit. When the object does not answer, the Worker uses the last answer for the same host
 or session in this location, when it is at most 60 s old. Else it refuses with 503
 `host_truth_unavailable` and `Retry-After: 5`. The Worker never reads the D1 copy of a session in
-the object source.
+the object source. For the upgrade it checks the age of the answer after the wait.
 
 The cached answers stay in the isolate (up to 10,000) and in the Cache API (`truth-answers`, 60 s).
 The object source does not use the [local answer cache](#local-answer-cache) (`truth-local-cache.ts`).

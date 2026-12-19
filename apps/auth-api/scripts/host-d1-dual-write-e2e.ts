@@ -184,6 +184,16 @@ const worker = createWorkerHandler(async (request, bindings) => {
   if (!bindings.DB) return new Response(null, { status: 500 });
   const dbBindings = { ...bindings, DB: bindings.DB };
   const url = new URL(request.url);
+  if (request.method === "GET" && url.pathname === "/__test/upgrade") {
+    requestAttempts += 1;
+    try {
+      await hostD1Rows(dbBindings).prepare("UPDATE remote_hosts SET name = name WHERE host_id = 'host-1'").run();
+      return new Response(null, { status: 204 });
+    } catch (error) {
+      if (!(error instanceof Error) || !error.message.includes("host_d1_moved")) throw error;
+      return new Response(null, { status: 503 });
+    }
+  }
   if (request.method === "POST" && url.pathname === "/__test/rename-host") {
     requestAttempts += 1;
     const payload = Schema.decodeUnknownSync(RenamePayload)(await request.json());
@@ -292,11 +302,26 @@ check(
   },
 );
 
-host.prepare("UPDATE host_d1_state SET truth = 'main' WHERE id = 1").run();
-forgetHostD1Truth(hostD1);
-const stalePrimed = await resolveHostD1Truth(workerBindings());
-host.prepare("UPDATE host_d1_state SET truth = 'host' WHERE id = 1").run();
+async function primeStaleMain() {
+  host.prepare("UPDATE host_d1_state SET truth = 'main' WHERE id = 1").run();
+  forgetHostD1Truth(hostD1);
+  const truth = await resolveHostD1Truth(workerBindings());
+  host.prepare("UPDATE host_d1_state SET truth = 'host' WHERE id = 1").run();
+  return truth;
+}
 
+await primeStaleMain();
+requestAttempts = 0;
+const upgrade = await worker.fetch(
+  new Request("https://api.openbot.run/__test/upgrade", { headers: { Upgrade: "WebSocket" } }),
+  workerBindings(),
+);
+check("A database move cannot replay a WebSocket upgrade.", upgrade.status === 503 && requestAttempts === 1, {
+  status: upgrade.status,
+  requestAttempts,
+});
+
+const stalePrimed = await primeStaleMain();
 requestAttempts = 0;
 const cutoverRetryResponse = await worker.fetch(
   new Request("https://api.openbot.run/__test/rename-host", {
