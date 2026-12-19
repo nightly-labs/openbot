@@ -765,7 +765,7 @@
 
   .trace-spinner,
   .trace-row[data-running] .trace-span-name,
-  .trace-bar[data-running] {
+  .trace-bar[data-running]:not([data-kind="waiting"]) {
     animation: none;
   }
 
