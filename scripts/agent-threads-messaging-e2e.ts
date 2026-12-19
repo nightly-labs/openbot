@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { agentProviderDescriptor, isAgentProvider } from "@openbot/contracts/agent-providers";
-import type { AgentTask, ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
+import {
+  type AgentTask,
+  type ConversationMessage,
+  type ConversationSnapshot,
+  isContextResetMarker,
+} from "@openbot/contracts/ipc";
 import { argument, connectChannelE2e, waitFor, writeReport } from "./channel-e2e-support";
 
 const fromArgument = argument("from");
@@ -728,6 +733,80 @@ try {
       await waitFor(page, "B's own chat is idle at the end", () => bridge.main(to), idle, TURN_MS);
     } finally {
       await mode(settings.busyMessageMode);
+    }
+  });
+  await step("request after start_new_chat waits and keeps the chat", async (details) => {
+    const provider = toAgentInfo.provider;
+    if (!isAgentProvider(provider) || agentProviderDescriptor(provider).steer !== "native") {
+      details.skipped = `${provider} cannot steer a running turn.`;
+      return;
+    }
+    const word = `M15${run}`;
+    const ready = `READY15${run}`;
+    const done = `DONE15${run}`;
+    const settings = await page.evaluate((agentId) => window.openbot.agent.getAgentHostSettings(agentId), to);
+    const newChat = await page.evaluate((agentId) => window.openbot.agent.getAgentNewChat(agentId), to);
+    const request = async () => {
+      const queue = await page.evaluate((agentId) => window.openbot.agent.listQueue(agentId), to);
+      return queue.deliveries.find((entry) => entry.sender.kind === "agent" && entry.text.includes(word)) ?? null;
+    };
+    await waitFor(page, "B's own chat is idle", () => bridge.main(to), idle, TURN_MS);
+    await page.evaluate((input) => window.openbot.agent.updateAgentNewChat(input), { agentId: to, allowNewChat: true });
+    await page.evaluate((input) => window.openbot.agent.updateAgentHostSettings(input), {
+      agentId: to,
+      busyMessageMode: "steer" as const,
+    });
+    try {
+      await bridge.send(
+        from,
+        [
+          `Use openbot.send_message to send ${toAgentInfo.name} (agent id "${to}") this request, with expectsReply true:`,
+          `"Do these steps in order: 1. Call openbot.start_new_chat with no arguments. 2. Write the single word ${ready} as a short message. 3. Then ${busyFor(90)}. 4. Send me only the word ${done}."`,
+          "Then end your turn and reply with the single word SENT. Do not wait for the answer.",
+        ].join("\n"),
+      );
+      const requested = await waitFor(
+        page,
+        "B asked for a new chat and still works",
+        () => bridge.main(to),
+        (s) => !idle(s) && has(s, answerWith(ready)),
+        TURN_MS,
+      );
+      const turnId = requested.activeTurnId;
+      details.newChatsBefore = count(requested, isContextResetMarker);
+      const answer = (m: ConversationMessage) => m.senderAgentId === to && m.text.replaceAll(run, "").includes("21");
+      const answersBefore = count(await bridge.main(from), answer);
+      await bridge.send(from, ask(word, "What is 8+13?", toAgentInfo.name));
+      await waitFor(page, "A's own chat is idle", () => bridge.main(from), idle, TURN_MS);
+      const waiting = await request();
+      details.turnRunsAfterRequest = (await bridge.main(to)).activeTurnId === turnId;
+      details.requestStatus = waiting?.status ?? null;
+      details.requestJoinedRunningTurn = waiting?.turnId === turnId;
+      assert.equal(details.turnRunsAfterRequest, true, "B's turn ended before A sent the request.");
+      assert.equal(details.requestJoinedRunningTurn, false, "The request joined the turn that asked for a new chat.");
+      assert.equal(details.requestStatus, "queued", "The request left the queue while the new chat was pending.");
+      await waitFor(
+        page,
+        "A gets the result in its own chat",
+        () => bridge.main(from),
+        (s) => count(s, answer) > answersBefore,
+        TURN_MS,
+      );
+      const after = await waitFor(page, "B's own chat is idle at the end", () => bridge.main(to), idle, TURN_MS);
+      details.requestTurnId = after.messages.find((m) => m.senderAgentId === from && m.text.includes(word))?.turnId;
+      details.newChatsAfter = count(after, isContextResetMarker);
+      assert.ok(details.requestTurnId, "The request did not run in a turn of B.");
+      assert.notEqual(details.requestTurnId, turnId, "The request ran in the turn that asked for a new chat.");
+      assert.equal(details.newChatsAfter, details.newChatsBefore, "The new chat started before the request ran.");
+    } finally {
+      await page.evaluate((input) => window.openbot.agent.updateAgentHostSettings(input), {
+        agentId: to,
+        busyMessageMode: settings.busyMessageMode,
+      });
+      await page.evaluate((input) => window.openbot.agent.updateAgentNewChat(input), {
+        agentId: to,
+        allowNewChat: newChat.allowNewChat,
+      });
     }
   });
   await step("question back without replyToMessageId", async (details) => {
