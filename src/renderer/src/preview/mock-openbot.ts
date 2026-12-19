@@ -2480,18 +2480,21 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           : [...agents, agent];
         if (!existing) queues.set(agent.id, emptyQueue(agent.id));
         const listingSkillIds = new Set(detail.skills.map((skill) => skill.skillId));
+        const installedSkillIds = new Set(readInstalledSkills(agent.id).map((skill) => skill.skillId));
         const kept = readInstalledSkills(agent.id).filter(
           (skill) => !listingSkillIds.has(skill.skillId) && !previousSkillIds.includes(skill.skillId),
         );
         installedSkills.set(agent.id, [
-          ...detail.skills.map((skill) => ({
-            skillId: skill.skillId,
-            slug: skill.slug,
-            name: skill.name,
-            installedVersion: skill.version,
-            availableVersion: skill.version,
-            state: "installed" as const,
-          })),
+          ...detail.skills
+            .filter((skill) => installedSkillIds.has(skill.skillId) || !previousSkillIds.includes(skill.skillId))
+            .map((skill) => ({
+              skillId: skill.skillId,
+              slug: skill.slug,
+              name: skill.name,
+              installedVersion: skill.version,
+              availableVersion: skill.version,
+              state: "installed" as const,
+            })),
           ...kept,
         ]);
         routines.set(agent.id, [

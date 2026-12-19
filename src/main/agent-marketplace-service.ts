@@ -92,6 +92,7 @@ interface AgentMarketplaceAgents {
 interface AgentMarketplaceSkills {
   listInstalled(agentId: string): Effect.Effect<InstalledSkill[], SkillMarketplaceFailure>;
   listPublishable(agentId: string): Effect.Effect<MarketplaceAgentSkill[], SkillMarketplaceFailure>;
+  lockedSkillIds(agentId: string): Effect.Effect<string[], SkillMarketplaceFailure>;
   installVersion(input: {
     agentId: string;
     skillId: string;
@@ -253,6 +254,12 @@ export class AgentMarketplaceService {
               .map((skill) => skill.skillId),
           )
         : new Set<string>();
+      const lockedSkillIds = existing
+        ? new Set(yield* this.skills.lockedSkillIds(agent.id).pipe(toAgentMarketplaceFailure))
+        : new Set<string>();
+      const removedSkillIds = new Set(
+        (existing?.marketplaceSource?.skillIds ?? []).filter((skillId) => !lockedSkillIds.has(skillId)),
+      );
       const ownedRoutineIds = new Set(existing?.marketplaceSource?.routineIds ?? []);
       const currentRoutines = existing ? this.agents.listRoutines(agent.id) : [];
       const unmatchedOwnedRoutines = currentRoutines.filter((routine) => ownedRoutineIds.has(routine.id));
@@ -265,7 +272,7 @@ export class AgentMarketplaceService {
         const outcome = yield* Effect.result(
           Effect.gen({ self: this }, function* () {
             for (const skill of detail.skills) {
-              if (modified.has(skill.skillId)) continue;
+              if (modified.has(skill.skillId) || removedSkillIds.has(skill.skillId)) continue;
               yield* this.skills
                 .installVersion({ agentId: agent.id, skillId: skill.skillId, versionId: skill.versionId })
                 .pipe(toAgentMarketplaceFailure);

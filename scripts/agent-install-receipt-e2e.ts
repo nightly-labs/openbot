@@ -27,6 +27,7 @@ interface ScenarioOptions {
   skillFailure?: boolean;
   update?: boolean;
   modifiedSkills?: boolean;
+  removedSkill?: boolean;
   keptRoutine?: boolean;
   renamedRoutine?: boolean;
   receiptAttempts?: number;
@@ -40,6 +41,7 @@ interface ScenarioState {
   skillInstalls: string[];
   skillUninstalls: string[];
   receipts: string[];
+  publish: (next: MarketplaceAgentDetail) => void;
 }
 
 interface CaseReport {
@@ -101,6 +103,14 @@ const pausedDetail: MarketplaceAgentDetail = {
 };
 const timezone = "UTC";
 const DROPPED_SKILL_ID = "receipt-dropped-skill";
+const ADDED_SKILL = {
+  skillId: "receipt-added-skill",
+  versionId: "receipt-added-skill-version-1",
+  slug: "receipt-added-skill",
+  name: "Added skill",
+  version: 1,
+};
+const withAddedSkill: MarketplaceAgentDetail = { ...detail, skillCount: 2, skills: [...detail.skills, ADDED_SKILL] };
 const report: { status: "running" | "pass" | "fail"; cases: CaseReport[] } = { status: "running", cases: [] };
 
 function summary(id: string, workspace: string, values: Partial<AgentSummary>): AgentSummary {
@@ -161,7 +171,7 @@ async function scenario(
   const receipts: string[] = [];
   let phase = "service setup";
   let receiptAttempts = 0;
-  const listing = options.keptRoutine ? pausedDetail : detail;
+  let listing = options.keptRoutine ? pausedDetail : options.removedSkill ? withAddedSkill : detail;
   class ReceiptAuth extends CentralAuthManager {
     override requestAuthorized<T>(
       path: string,
@@ -258,6 +268,11 @@ async function scenario(
         options.modifiedSkills ? [changed(detail.skills[0]?.skillId ?? ""), changed(DROPPED_SKILL_ID)] : [],
       ),
     listPublishable: () => Effect.succeed([]),
+    lockedSkillIds: () =>
+      Effect.sync(() => [
+        ...(options.modifiedSkills ? [detail.skills[0]?.skillId ?? "", DROPPED_SKILL_ID] : []),
+        ...skillInstalls.map((install) => install.split("@")[0] ?? ""),
+      ]),
     installVersion: ({ skillId, versionId }) =>
       options.skillFailure
         ? Effect.fail(new SkillMarketplaceFailure({ cause: "test-skill" }))
@@ -281,7 +296,11 @@ async function scenario(
           listingId: detail.id,
           versionId: "receipt-listing-version-1",
           version: 1,
-          skillIds: options.modifiedSkills ? [DROPPED_SKILL_ID] : [],
+          skillIds: options.modifiedSkills
+            ? [DROPPED_SKILL_ID]
+            : options.removedSkill
+              ? [detail.skills[0]?.skillId ?? ""]
+              : [],
           routineIds: [oldRoutineId],
         },
       });
@@ -303,7 +322,18 @@ async function scenario(
     }
     phase = "install";
     const result = await Effect.runPromiseExit(service.install(input));
-    const state: ScenarioState = { service, result, agents, routines, skillInstalls, skillUninstalls, receipts };
+    const state: ScenarioState = {
+      service,
+      result,
+      agents,
+      routines,
+      skillInstalls,
+      skillUninstalls,
+      receipts,
+      publish: (next) => {
+        listing = next;
+      },
+    };
     phase = "case checks";
     await check(state, input);
     phase = "receipt attempt count check";
@@ -387,6 +417,27 @@ await scenario(
     const agent = assertSaved(state, input.agentId ?? "");
     assert.equal(agent.marketplaceSource?.versionId, detail.versionId);
     assert.deepEqual(state.skillInstalls, []);
+    assert.deepEqual(state.skillUninstalls, []);
+  },
+);
+await scenario(
+  "update keeps a removed skill removed",
+  { update: true, removedSkill: true, receiptAttempts: 0 },
+  async (state, input) => {
+    const removedSkillId = detail.skills[0]?.skillId ?? "";
+    const addedInstall = `${ADDED_SKILL.skillId}@${ADDED_SKILL.versionId}`;
+    assert.ok(Exit.isSuccess(state.result));
+    assert.deepEqual(state.skillInstalls, [addedInstall]);
+    assert.deepEqual(state.agents.get(input.agentId ?? "")?.marketplaceSource?.skillIds, [
+      removedSkillId,
+      ADDED_SKILL.skillId,
+    ]);
+    state.publish({ ...withAddedSkill, versionId: "receipt-listing-version-3", version: 3 });
+    await Effect.runPromise(state.service.install({ ...input, receiptId: randomUUID() }));
+    const source = state.agents.get(input.agentId ?? "")?.marketplaceSource;
+    assert.equal(source?.version, 3);
+    assert.deepEqual(source?.skillIds, [removedSkillId, ADDED_SKILL.skillId]);
+    assert.deepEqual(state.skillInstalls, [addedInstall, addedInstall]);
     assert.deepEqual(state.skillUninstalls, []);
   },
 );

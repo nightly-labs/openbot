@@ -297,7 +297,10 @@ export function createMarketplaceController(
   ): Promise<MarketplaceAgentSkill[] | null> {
     const detail = "skills" in listing ? listing : await calls().agents.getListing(listing.id);
     const installed = new Map((await skillCalls().listInstalled(copy.id)).map((skill) => [skill.skillId, skill]));
-    const updates = detail.skills.filter((skill) => installed.get(skill.skillId)?.installedVersion !== skill.version);
+    const removed = new Set(copy.marketplaceSource?.skillIds.filter((skillId) => !installed.has(skillId)));
+    const updates = detail.skills.filter(
+      (skill) => !removed.has(skill.skillId) && installed.get(skill.skillId)?.installedVersion !== skill.version,
+    );
     const changed = updates.filter((skill) => installed.get(skill.skillId)?.state === "modified");
     if (changed.length === 0) return [];
     untrack(agentUpdate)?.settle(null);
