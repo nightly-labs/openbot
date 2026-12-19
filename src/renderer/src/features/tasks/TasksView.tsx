@@ -204,7 +204,10 @@ export function TasksView(props: TasksViewProps) {
   const textOf = (key: string) => (key === START_FILES ? state.draft : (draftOf(key)?.text ?? ""));
   const filesOf = (key: string) => (key === START_FILES ? state.startFiles : (draftOf(key)?.attachments ?? []));
 
-  function updateDraft(key: string, update: { text?: string; attachments?: DraftAttachment[] }): void {
+  function updateDraft(
+    key: string,
+    update: { text?: string; attachments?: DraftAttachment[]; sendingId?: string },
+  ): void {
     if (key === START_FILES) {
       setState((draft) => {
         if (update.text !== undefined) draft.draft = update.text;
@@ -218,7 +221,7 @@ export function TasksView(props: TasksViewProps) {
       drafts[owner] ??= {};
       const byTask = drafts[owner];
       const next = { text: "", attachments: [], ...byTask[key], ...update };
-      if (next.text || next.attachments.length) byTask[key] = next;
+      if (next.text || next.attachments.length || next.sendingId) byTask[key] = next;
       else delete byTask[key];
     });
   }
@@ -554,9 +557,12 @@ export function TasksView(props: TasksViewProps) {
     const target = { agentId: task.agentId, taskId: task.id };
     const serverId = untrack(() => props.serverId);
     const owner = agentConversationKey(serverId, task.agentId);
-    const before = textOf(taskId);
-    const files = untrack(() => filesOf(taskId));
+    const draft = draftOf(taskId);
+    if (!draft || draft.sendingId) return false;
+    const before = draft.text;
+    const files = draft.attachments;
     const message = sendIds([serverId, taskId, text, files.map((file) => file.id)]);
+    updateDraft(taskId, { sendingId: message.id });
     const sent = await runAction(async () => {
       if (taskOf(taskId)?.state === "closed") await props.source.reopen(target, serverId);
       await props.source.send(
@@ -570,18 +576,19 @@ export function TasksView(props: TasksViewProps) {
       );
     }, "conversation.tasks.error.send");
     if (!sent) message.failed();
-    if (sent) {
-      const sentIds = new Set(files.map((file) => file.id));
-      setTasksPageDrafts((drafts) => {
-        const byTask = drafts[owner];
-        const draft = byTask?.[taskId];
-        if (!byTask || !draft) return;
-        if (draft.text.startsWith(before)) draft.text = draft.text.slice(before.length);
-        for (const id of sentIds) draft.text = removeAttachmentReferences(draft.text, id);
-        draft.attachments = draft.attachments.filter((file) => !sentIds.has(file.id));
-        if (!draft.text && !draft.attachments.length) delete byTask[taskId];
-      });
-    }
+    setTasksPageDrafts((drafts) => {
+      const byTask = drafts[owner];
+      const current = byTask?.[taskId];
+      if (!byTask || current?.sendingId !== message.id) return;
+      delete current.sendingId;
+      if (sent) {
+        const sentIds = new Set(files.map((file) => file.id));
+        if (current.text.startsWith(before)) current.text = current.text.slice(before.length);
+        for (const id of sentIds) current.text = removeAttachmentReferences(current.text, id);
+        current.attachments = current.attachments.filter((file) => !sentIds.has(file.id));
+      }
+      if (!current.text && !current.attachments.length) delete byTask[taskId];
+    });
     return sent;
   }
 
@@ -861,6 +868,7 @@ export function TasksView(props: TasksViewProps) {
                 filesAccepted() ? (files, selection, text) => pasteFiles(taskId, files, selection, text) : undefined
               }
               onDraftChange={(text) => setText(taskId, text)}
+              sending={Boolean(draftOf(taskId)?.sendingId)}
               onSend={(text) => sendToTask(taskId, text)}
               voice={hosted() ? panelVoice : undefined}
               focusRequest={focusRequest()}

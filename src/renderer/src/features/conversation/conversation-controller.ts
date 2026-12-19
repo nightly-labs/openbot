@@ -457,7 +457,7 @@ export function createStableConversationState(
   };
 }
 
-type TasksPageDraft = Pick<ComposerDraft, "text" | "attachments">;
+type TasksPageDraft = Pick<ComposerDraft, "text" | "attachments"> & { sendingId?: string };
 
 export function createServerConversationState(keepSidePanelFiles = false) {
   const [tasksPageDrafts, setTasksPageDrafts] = createStore<Record<string, Record<string, TasksPageDraft>>>({});

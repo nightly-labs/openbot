@@ -251,6 +251,7 @@ export interface AgentThreadViewProps {
   onSideQuestion?: (() => void) | undefined;
   voice?: AgentThreadVoice | undefined;
   focusRequest?: number | undefined;
+  sending?: boolean | undefined;
   onSend: (text: string) => Promise<boolean>;
   onStop: () => void;
   onOpenLink: (url: string) => void;
@@ -326,7 +327,8 @@ export function AgentThreadView(props: AgentThreadViewProps) {
   const { t, format, errorMessage } = useText();
   const canSend = () => canSendToThread(props.task, props.readOnly);
   const attention = children(() => !props.readOnly && props.attention);
-  const [sending, setSending] = createSignal(false);
+  const [localSending, setSending] = createSignal(false);
+  const sending = () => localSending() || props.sending === true;
   const [addMenuOpen, setAddMenuOpen] = createSignal(false);
   const [skillPickerRequest, setSkillPickerRequest] = createSignal(0);
   const [selectionScope, setSelectionScope] = createSignal<HTMLElement>();
