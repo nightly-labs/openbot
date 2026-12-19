@@ -131,22 +131,29 @@ only those written after the last review plus the triggering comment.
 
 ### The reviewer
 
-Every review runs on `gemini-4-neon` at `high` reasoning effort, on Antigravity CLI (`agy`) with the
-Google login on the runner Mac, configured in
-[`.github/workflows/norbiai-review.yml`](.github/workflows/norbiai-review.yml) and
-[`scripts/norbiai-review.ts`](scripts/norbiai-review.ts). The workflow loads the runner script,
+NorbiAI uses `gemini-4-neon` through Antigravity CLI (`agy`) on the runner Mac. Routine reviews use
+`medium` effort. Sensitive paths, partial diffs, open blockers and `/norbiai full review` use `high`.
+The [runner](scripts/norbiai-review.ts) lists the sensitive paths in `HIGH_EFFORT_PATHS`.
+
+The [workflow](.github/workflows/norbiai-review.yml) loads the runner,
 [`.github/norbiai-review-prompt.md`](.github/norbiai-review-prompt.md), and touched nested
 `AGENTS.md` files from the base commit, and runs Bun with an empty config, `--no-env-file`, and
 `--no-install`.
 
-A review after a push inspects only the commits since the last successful review and rechecks
+A review after a push inspects only the changes since the last completed review and rechecks
 previous active findings against the full current code. A rebuttal on an unchanged commit inspects
 no new diff. The first review, a rebase or base-branch merge, and `/norbiai full review` inspect
-the full pull request diff.
+the full pull request diff. A cancelled review or a review for an old head stops before publication.
 
-Antigravity CLI runs from an empty workspace folder in a read-only terminal sandbox without GitHub
-credentials. It denies file writes, URL access, and MCP tools, mounts the checkout read-only, and
-does not load the pull request's rules, skills, hooks, plugins, or MCP servers.
+The runner skips release notes, lockfiles, generated files, binary assets and changes to text alone
+in existing non-English catalogs. It reviews English text and code changes in all catalogs.
+If there are no files to review and no open findings, it posts a pass without starting `agy`.
+The JSON `meta` object records the effort, seconds, tokens and successful tool calls (`toolCalls`).
+
+Antigravity CLI runs in a separate workspace without GitHub credentials. The terminal sandbox
+has read-only access to the checkout. The runner denies file writes, URL access and MCP tools.
+Its own workspace hook blocks web searches, browser tools, subagents and workflows. It does
+not load the pull request's rules, skills, hooks, plugins or MCP servers.
 
 ## Security-sensitive changes
 
