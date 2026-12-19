@@ -228,6 +228,7 @@ export function isPlanLimitDiagnostic(message: string): boolean {
     /\b(?:GoUsageLimitError|Go usage limit exceeded)\b/u.test(message) ||
     /\busage limit reached for \d+ ?hours?\b/iu.test(message) ||
     /\b(?:daily|weekly|monthly) limit exhausted\b/iu.test(message) ||
+    /\breached your monthly (?:[\w-]+ ){0,6}allowance\b/iu.test(message) ||
     /\bsubscription:free-usage-exhausted\b/u.test(message)
   );
 }
