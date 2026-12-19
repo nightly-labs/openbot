@@ -68,7 +68,7 @@ export function serveFakeAcpAgent(
   handlers: Readonly<Record<string, AcpHandler>>,
   options: {
     onRequest?: (request: AcpRequest) => void;
-    onNotification?: (method: string, params: AcpParams) => void;
+    onNotification?: (method: string, params: AcpParams, peer: AcpPeer) => void;
   } = {},
 ): void {
   const write = (message: OutgoingMessage) =>
@@ -96,7 +96,7 @@ export function serveFakeAcpAgent(
       return;
     }
     if (message.id === undefined) {
-      options.onNotification?.(message.method, message.params ?? {});
+      options.onNotification?.(message.method, message.params ?? {}, peer);
       return;
     }
     const request: AcpRequest = { id: message.id, method: message.method, params: message.params ?? {} };

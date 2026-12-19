@@ -471,6 +471,7 @@ interface AcpThread {
   backgroundSince: number;
   backgroundUpdatedAt: string | null;
   backgroundSkipUntil: number;
+  quietAfterStop: boolean;
   promptUnconfirmed: boolean;
   backgroundReplay: Deferred.Deferred<void> | null;
   workHold: { since: number; changedAt: number; commands: Map<string, number> } | null;
@@ -646,6 +647,7 @@ export interface AcpProviderOptions {
   mcpServers?: McpServerSource | undefined;
   fitImage?: ImageFitter | null | undefined;
   turnStallMs?: number;
+  stoppedOutputMs?: number;
   firstUpdateMs?: number;
   reportMcpDrops?: McpDropReporter | undefined;
   mcpToolRuntimes?: McpToolRuntimeSource | undefined;
@@ -2431,6 +2433,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
               backgroundSince: 0,
               backgroundUpdatedAt: null,
               backgroundSkipUntil: 0,
+              quietAfterStop: false,
               promptUnconfirmed: false,
               backgroundReplay: null,
               workHold: null,
@@ -2978,6 +2981,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       thread.promptsSinceInstructions = 1;
     }
     thread.wakesAfterCommands = isRecord(params) && params.wakeAfterCommands === true;
+    thread.quietAfterStop = false;
     const turn = this.#beginTurn(thread, turnId, {
       unprompted: false,
       answerOptional: isRecord(params) && params.answerOptional === true,
@@ -5165,7 +5169,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (lastShown < 0) return;
     const firstUnshown = taskTurns ? afterShownTail(updates, lastShown + 1, thread.shownTail) : lastShown + 1;
     const fresh = new Set(ids.slice(firstUnshown).filter((id) => id !== null && !thread.shownIds.has(id)));
-    if (Date.now() < thread.backgroundSkipUntil) {
+    if (thread.quietAfterStop || Date.now() < thread.backgroundSkipUntil) {
       for (const id of fresh) if (id) thread.shownIds.add(id);
       if (taskTurns && fresh.size > 0) thread.shownTail = EMPTY_SHOWN_TAIL;
       return;
@@ -5386,7 +5390,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       this.#turnContext.resend(thread.id);
     }
     thread.promptUnconfirmed = status !== "completed" && !turn.unprompted && !turn.promptConfirmed;
-    if (status !== "completed") thread.backgroundSkipUntil = Date.now() + ACP_STOPPED_OUTPUT_MS;
+    if (status !== "completed")
+      thread.backgroundSkipUntil = Date.now() + (this.options.stoppedOutputMs ?? ACP_STOPPED_OUTPUT_MS);
+    if (turn.stopped) thread.quietAfterStop = true;
     if (status === "failed" && (turn.sessionLost || isSessionNotFound(error, thread.id, this.#flavor))) {
       this.#forgetMissingSession(thread.id);
     }
