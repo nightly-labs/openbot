@@ -58,6 +58,7 @@ const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", f
 let buffer = "";
 let threads = 0;
 let turns = 0;
+let busyTurnId = null;
 const waiting = new Map();
 process.stdout.on("error", (error) => {
   if (error.code === "EPIPE") process.exit(0);
@@ -92,6 +93,10 @@ const answer = (message) => {
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
       const step = [...text.matchAll(/STEP:([a-z0-9-]+)/g)].at(-1)?.[1];
       if (step === "mcp-wait") return;
+      if (step === "busy-recipient") {
+        busyTurnId = turnId;
+        return;
+      }
       if (step === "mcp-redact") return finish(params.threadId, turnId, "Result: mcp-test-private-value");
       if (step === "quiet-preview") return finish(params.threadId, turnId, "[[no-update]]");
       if (step === "fail-preview") {
@@ -114,6 +119,16 @@ const answer = (message) => {
       };
       waiting.set(id, { threadId: params.threadId, turnId, step, request });
       return write(request);
+    }
+    case "turn/steer": {
+      if (params.expectedTurnId !== busyTurnId) return write({ id: message.id, error: { code: -32600, message: "No active turn" } });
+      const { threadId, expectedTurnId: turnId } = params;
+      busyTurnId = null;
+      write({ id: message.id, result: { turnId } });
+      const item = { type: "userMessage", id: params.clientUserMessageId, content: params.input };
+      write({ method: "item/started", params: { threadId, turnId, item } });
+      write({ method: "item/completed", params: { threadId, turnId, item } });
+      return finish(threadId, turnId);
     }
     case "turn/interrupt": {
       write({ id: message.id, result: {} });
@@ -310,10 +325,11 @@ async function checkReplyReceipt(sender: string, recipient: string) {
   }
   const thread = store.ensureThreadIdNow(sender);
   const read = database.deletedConversationMessageIds;
-  let failed = false;
+  let previousReplies = 0;
+  let failuresRemaining = 2;
   database.deletedConversationMessageIds = (threadId) => {
-    if (!failed && threadId === thread && replies().length > 0) {
-      failed = true;
+    if (failuresRemaining > 0 && threadId === thread && replies().length > previousReplies) {
+      failuresRemaining--;
       throw new Error("database disk image is malformed");
     }
     return read.call(database, threadId);
@@ -321,7 +337,7 @@ async function checkReplyReceipt(sender: string, recipient: string) {
   try {
     const sent = await send(sender, "refresh-reply", recipient, "Report checked.", original.messageId);
     const replay = await stepResult("replayed-reply");
-    pass("A failed chat refresh keeps the successful send result", failed && sent.success, sent.text);
+    pass("A failed chat refresh keeps the successful send result", failuresRemaining === 0 && sent.success, sent.text);
     const receipt = JSON.parse(sent.text);
     const repeated = JSON.parse(replay.text);
     assert.ok(isQueuedMessageReceipt(receipt) && isQueuedMessageReceipt(repeated));
@@ -341,6 +357,29 @@ async function checkReplyReceipt(sender: string, recipient: string) {
     pass(
       "The sender sees one copy after the chat refreshes",
       chat.messages.filter((message) => message.exchange?.messageId === receipt.messageId).length === 1,
+    );
+    await runCauseEffect(agents.sendMessage({ agentId: recipient, text: "STEP:busy-recipient" }, MEMBER));
+    const active = await waitFor("the recipient to start work", () =>
+      agents
+        .listQueue(recipient)
+        .deliveries.find((item) => item.status === "running" && item.text === "STEP:busy-recipient"),
+    );
+    previousReplies = replies().length;
+    failuresRemaining = 1;
+    const steered = await send(sender, "busy-reply", recipient, "Another result.", original.messageId);
+    const result = JSON.parse(steered.text);
+    pass(
+      "A sender refresh failure does not interrupt a reply to a busy recipient",
+      failuresRemaining === 0 &&
+        steered.success &&
+        isQueuedMessageReceipt(result) &&
+        result.deliveries[0]?.status === "running",
+      steered.text,
+    );
+    await idle(recipient);
+    pass(
+      "The busy recipient gets the reply in the current turn",
+      replies().some((item) => item.turnId === active.turnId && item.status === "completed"),
     );
   } finally {
     database.deletedConversationMessageIds = read;

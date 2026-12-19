@@ -5030,13 +5030,13 @@ export class OpenBotToolRouter {
     Effect.uninterruptible,
   );
 
-  #steerDeliveries(deliveries: QueuedMessageReceipt["deliveries"], deferredSenderId?: string) {
+  #steerDeliveries(deliveries: QueuedMessageReceipt["deliveries"]) {
     return Effect.forEach(
       deliveries,
       (delivery) =>
         this.#hooks.steerAgentMessage(delivery.recipientAgentId, delivery.id).pipe(
           Effect.map((steer) => {
-            this.#mailboxSync.emitQueue(delivery.recipientAgentId, deferredSenderId);
+            this.#mailboxSync.emitQueue(delivery.recipientAgentId);
             this.#drain.scheduleDrain(delivery.recipientAgentId);
             return sentDelivery(delivery, steer);
           }),
@@ -5158,9 +5158,7 @@ export class OpenBotToolRouter {
           idempotencyKey: toolCallIdempotencyKey(params),
         })
         .pipe(toToolOperationFailed);
-      const senderThreadId = this.#conversation.publicThreadId(senderAgentId, params.threadId);
-      const deferredSenderId = this.#conversation.isExecutionThread(senderThreadId) ? undefined : senderAgentId;
-      const deliveries = yield* this.#steerDeliveries(receipt.deliveries, deferredSenderId);
+      const deliveries = yield* this.#steerDeliveries(receipt.deliveries);
       const refresh = yield* Effect.result(
         toolStep(() => {
           const snapshot = this.#conversation.ensureSnapshot(senderAgentId, params.threadId);
