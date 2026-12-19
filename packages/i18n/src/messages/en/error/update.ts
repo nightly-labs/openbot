@@ -6,6 +6,7 @@ export const messages = defineMessages("error.update", {
   "error.update.restartFailed": "OpenBot could not restart to install the update.",
   "error.update.downloadStalled": "The update download stopped responding. Try again.",
   "error.update.downloadStopped": "The update download stopped. Check the internet connection, then try again.",
+  "error.update.downloadNotChecked": "OpenBot downloaded the update, but could not finish checking it. Try again.",
   "error.update.installFailed": "Could not install the update. Quit and reopen OpenBot, then try again.",
   "error.update.notInstalled": "The last restart did not install the update. Restart to try again.",
   "error.update.notInstalledAgain":
