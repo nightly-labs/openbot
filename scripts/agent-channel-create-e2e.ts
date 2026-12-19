@@ -215,6 +215,11 @@ function pass(name: string, condition: boolean, detail?: string) {
 }
 
 await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
+if (process.platform === "win32") {
+  await writeFile(`${fakeCodex}.js`, FAKE_CODEX);
+  await writeFile(`${fakeCodex}.cmd`, `@echo off\r\nnode "%~dp0codex.js" %*\r\n`);
+  process.env.OPENBOT_CODEX_PATH = `${fakeCodex}.cmd`;
+}
 const vault = new VaultService({
   store: new VaultStore(join(root, "openbot-vault.json"), {
     encrypt: (value: string) => Buffer.from(value, "utf8").reverse(),
@@ -490,6 +495,14 @@ try {
     name: "x",
   });
   pass("An unknown channel is refused", !unknown.success && unknown.text.includes("list_channels"), unknown.text);
+  const unknownDelete = await callFromChat("delete an unknown channel", lead.id, "delete_channel", {
+    channelId: randomUUID(),
+  });
+  pass(
+    "Deleting an unknown channel is refused",
+    !unknownDelete.success && unknownDelete.text.includes("list_channels"),
+    unknownDelete.text,
+  );
 
   const fromChannel = async (
     name: string,
@@ -570,11 +583,101 @@ try {
     MEMBER,
   );
   pass(
-    "A team member's channel request cannot use create_channel",
-    !memberInTask.success &&
-      memberInTask.text.includes("this computer's user") &&
-      channelCount() === countBeforeTask + 1,
+    "A team member's channel request can use create_channel",
+    memberInTask.success &&
+      channelCount() === countBeforeTask + 2 &&
+      memberIds(resultChannelId(memberInTask.text)).join() === lead.id,
     memberInTask.text,
+  );
+
+  const ownDelete = await fromChannel("delete the task's own channel", "delete_channel", { channelId }, PERSON);
+  pass(
+    "A channel task cannot delete its own channel",
+    !ownDelete.success &&
+      ownDelete.text.includes("does not delete the channel of your current task") &&
+      channels().store.exists(channelId),
+    ownDelete.text,
+  );
+
+  const busy = await callFromChat("create a channel to keep", lead.id, "create_channel", {
+    name: "busy-work",
+    memberAgentIds: [lead.id],
+  });
+  pass("A second channel is created for the delete checks", busy.success, busy.text);
+  const busyId = resultChannelId(busy.text);
+  await runCauseEffect(
+    channels().command(
+      {
+        type: "send",
+        operationId: randomUUID(),
+        channelId: busyId,
+        text: "Keep this task open.",
+        recipientAgentId: lead.id,
+        replyToMessageId: null,
+        attachmentDraftIds: [],
+      },
+      PERSON,
+    ),
+  );
+  const busyTask = await waitFor("the busy task to open", () => {
+    const task = channels()
+      .store.tasks(busyId)
+      .find((item) => !["completed", "cancelled"].includes(item.state));
+    return task ? { id: task.id } : null;
+  });
+  await runCauseEffect(
+    channels().command(
+      {
+        type: "stop",
+        operationId: randomUUID(),
+        channelId: busyId,
+        taskId: busyTask.id,
+        recipientAgentId: null,
+      },
+      PERSON,
+    ),
+  );
+  await waitFor("the busy task to pause", () =>
+    channels()
+      .store.tasks(busyId)
+      .find((task) => task.id === busyTask.id && task.state === "paused")
+      ? "paused"
+      : null,
+  );
+  const unfinishedDelete = await callFromChat("delete a channel with an unfinished task", lead.id, "delete_channel", {
+    channelId: busyId,
+  });
+  pass(
+    "delete_channel refuses a channel with an unfinished task",
+    !unfinishedDelete.success && unfinishedDelete.text.includes("unfinished tasks") && channels().store.exists(busyId),
+    unfinishedDelete.text,
+  );
+  await runCauseEffect(
+    channels().command(
+      {
+        type: "cancel",
+        operationId: randomUUID(),
+        channelId: busyId,
+        taskId: busyTask.id,
+        recipientAgentId: null,
+      },
+      PERSON,
+    ),
+  );
+  await waitFor("the busy task to cancel", () =>
+    channels()
+      .store.tasks(busyId)
+      .find((task) => task.id === busyTask.id && task.state === "cancelled")
+      ? "cancelled"
+      : null,
+  );
+  const deleted = await callFromChat("delete the finished channel", lead.id, "delete_channel", {
+    channelId: busyId,
+  });
+  pass(
+    "delete_channel removes a channel whose tasks ended",
+    deleted.success && !channels().store.exists(busyId),
+    deleted.text,
   );
 
   const vaultKey = (name: string) => vault.items.apiKeys(lead.id).find((key) => key.name === name)?.value;
@@ -705,11 +808,7 @@ try {
   await runCauseEffect(agents.testRoutine({ agentId: lead.id, routineId: runner.id }));
   const fromRun = await logged("create from a routine run", beforeRun);
   await idle(lead.id);
-  pass(
-    "A routine run cannot use create_channel",
-    !fromRun.success && fromRun.text.includes("Only a person's message") && channelCount() === countBeforeRun,
-    fromRun.text,
-  );
+  pass("A routine run can use create_channel", fromRun.success && channelCount() === countBeforeRun + 1, fromRun.text);
 
   const fromMember = await callFromChat(
     "create from a team member",
@@ -719,8 +818,8 @@ try {
     MEMBER,
   );
   pass(
-    "A team member's message cannot use create_channel",
-    !fromMember.success && fromMember.text.includes("Only a person's message") && channelCount() === countBeforeRun,
+    "A team member's message can use create_channel",
+    fromMember.success && channelCount() === countBeforeRun + 2,
     fromMember.text,
   );
 
@@ -767,7 +866,9 @@ try {
   database.close();
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
-  await rm(root, { recursive: true, force: true });
+  await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 }).catch((error: unknown) => {
+    process.stdout.write(`cleanup skipped: ${error instanceof Error ? error.message : String(error)}\n`);
+  });
   process.stdout.write(`${report.passed ? "PASS" : "FAIL"} ${join(OUT, "report.json")}\n`);
   if (report.error) process.stdout.write(`${report.error}\n`);
 }

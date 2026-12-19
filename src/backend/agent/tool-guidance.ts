@@ -239,6 +239,8 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "create_channel":
     case "update_channel":
       return "First call openbot.list_channels with {} (no search needed) and change a channel that fits instead of making a second one. Pick an icon and hue that match the channel's purpose. Removing a member or archiving stops open channel work: confirm with ask_ui unless the user asked for exactly that.";
+    case "delete_channel":
+      return "Delete only a channel made for finished work; it removes the channel with its tasks and history. It fails while the channel has unfinished tasks.";
     default:
       return "";
   }

@@ -20,7 +20,11 @@ import { toolCallIdempotencyKey } from "./tool-call-idempotency";
 import { ToolOperationFailed, toToolOperationFailed } from "./tool-operation";
 import { unknownAgentMessage } from "./unknown-agent";
 
-export const CHANNEL_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set(["create_channel", "update_channel"]);
+export const CHANNEL_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set([
+  "create_channel",
+  "update_channel",
+  "delete_channel",
+]);
 
 const agentId = z.string().trim().min(1).max(INPUT_LIMITS.identifier);
 const agentIds = z
@@ -99,14 +103,24 @@ export const updateChannelToolSchema = z
     "At least one channel change is required.",
   );
 
+export const deleteChannelToolSchema = z.strictObject({
+  channelId: z.string().trim().min(1).max(INPUT_LIMITS.identifier).describe("Id from openbot.list_channels."),
+});
+
 const CREATE_CHANNEL_FIELDS = Object.keys(createChannelToolSchema.shape);
 const UPDATE_CHANNEL_FIELDS = Object.keys(updateChannelToolSchema.shape);
+const DELETE_CHANNEL_FIELDS = Object.keys(deleteChannelToolSchema.shape);
 const ICON_FIELDS = Object.keys(channelFields.icon.shape);
 
 export function channelAgentToolErrorMessage(tool: string, error: unknown): string {
   return profileToolErrorMessage(error, (path) => {
     if (path.length === 0) {
-      const fields = tool === "create_channel" ? CREATE_CHANNEL_FIELDS : UPDATE_CHANNEL_FIELDS;
+      const fields =
+        tool === "create_channel"
+          ? CREATE_CHANNEL_FIELDS
+          : tool === "delete_channel"
+            ? DELETE_CHANNEL_FIELDS
+            : UPDATE_CHANNEL_FIELDS;
       return `Remove the fields that ${tool} does not take. It takes: ${fields.join(", ")}.`;
     }
     if (path.length === 1 && path[0] === "icon")
@@ -121,6 +135,11 @@ type UpdateChannelArgs = z.infer<typeof updateChannelToolSchema>;
 const UNKNOWN_CHANNEL = "No channel has that channelId. Call openbot.list_channels.";
 const OWN_CHANNEL_IN_TASK =
   "update_channel does not change the channel of your current task. For this channel, use channel_add_member, channel_remove_member and channel_set_instructions.";
+const OWN_CHANNEL_DELETE =
+  "delete_channel does not delete the channel of your current task. Let its work finish; the channel can be deleted from your own chat afterwards.";
+const CHANNEL_HAS_UNFINISHED_WORK =
+  "The channel has unfinished tasks. Wait until they finish or cancel them, then delete it.";
+const CHANNEL_TASK_DONE_STATES: ReadonlySet<string> = new Set(["completed", "cancelled"]);
 
 function requireAvailable(agents: readonly AgentSummary[], id: string): AgentSummary {
   const agent = agents.find((candidate) => candidate.id === id);
@@ -252,6 +271,16 @@ export const handleChannelAgentTool = Effect.fn("ChannelAgentTool.handle")(funct
     return openBotToolResult({ status: "created", channel: channelResult(channel, agents) });
   }
 
+  if (params.tool === "delete_channel") {
+    const args = deleteChannelToolSchema.parse(params.arguments, { reportInput: true });
+    if (args.channelId === taskChannelId) throw new Error(OWN_CHANNEL_DELETE);
+    if (!channels.store.exists(args.channelId)) throw new Error(UNKNOWN_CHANNEL);
+    if (channels.store.tasks(args.channelId).some((task) => !CHANNEL_TASK_DONE_STATES.has(task.state)))
+      throw new Error(CHANNEL_HAS_UNFINISHED_WORK);
+    yield* channels.deleteChannel(args.channelId);
+    return openBotToolResult({ status: "deleted", channelId: args.channelId });
+  }
+
   const args = updateChannelToolSchema.parse(params.arguments, { reportInput: true });
   const { channelId, archived, imagePath, ...draftChange } = args;
   if (channelId === taskChannelId) throw new Error(OWN_CHANNEL_IN_TASK);
@@ -277,6 +306,3 @@ export const handleChannelAgentTool = Effect.fn("ChannelAgentTool.handle")(funct
     channel = yield* channels.command({ type: "archive", operationId: `${operationId}:archive`, channelId }, actor);
   return openBotToolResult({ status: "updated", channel: channelResult(channel, agents) });
 });
-
-export const CHANNEL_AGENT_TOOL_NEEDS_LOCAL_PERSON =
-  "In a channel task, create_channel and update_channel work only when this computer's user made the request that started the task. This task started from a routine run, an agent, a member reply or a team member. Ask the user to request it in your own chat.";
