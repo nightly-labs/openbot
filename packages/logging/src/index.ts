@@ -373,13 +373,22 @@ function jsonUnescaped(text: string): string {
   );
 }
 
-const emailCount = (text: string) => text.match(EMAIL)?.length ?? 0;
+function hidesEmail(text: string, decoded: string): boolean {
+  const plain = new Map<string, number>();
+  for (const email of text.match(EMAIL) ?? []) plain.set(email, (plain.get(email) ?? 0) + 1);
+  for (const email of decoded.match(EMAIL) ?? []) {
+    const left = plain.get(email) ?? 0;
+    if (left === 0) return true;
+    plain.set(email, left - 1);
+  }
+  return false;
+}
 
 function hidesSecret(text: string, emails: boolean): boolean {
   const decoded = jsonUnescaped(text);
   if (JSON_ONLY_SECRET_SHAPE.test(decoded)) return true;
   if (decoded === text) return false;
-  return applyTextRules(decoded, false) !== decoded || (emails && emailCount(decoded) > emailCount(text));
+  return applyTextRules(decoded, false) !== decoded || (emails && hidesEmail(text, decoded));
 }
 
 function keptOrUnscanned(text: string, emails: boolean): string {

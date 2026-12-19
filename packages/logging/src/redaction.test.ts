@@ -660,9 +660,15 @@ describe("redactTextKeepingUnscanned", () => {
     );
   });
 
-  it("still hides an email that an escape hides past the scan bound", () => {
-    const redacted = redactTextKeepingUnscanned(`${list}\nowner jan\\u0040example.com`);
-    expect(redacted).not.toContain("example.com");
+  it.each([
+    ["a whole escaped email", "owner jan\\u0040example.com", "example.com"],
+    ["an escape in the local part", "owner alice\\u002ebob@example.com", "alice"],
+    ["an escape in the domain", "owner alice@sub.co\\u002ecorp.com", "corp.com"],
+    ["an escape that cancels an email count", "x\\n@b.com and jan\\u0040example.com", "example.com"],
+    ["an escaped copy of a plain email", "jan@example.com and jan\\u0040example.com", "example.com"],
+  ])("still hides %s past the scan bound", (_, tail, hidden) => {
+    const redacted = redactTextKeepingUnscanned(`${list}\n${tail}`);
+    expect(redacted).not.toContain(hidden);
     expect(redacted).toContain("[redacted-unscanned]");
   });
 
