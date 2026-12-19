@@ -5,18 +5,22 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   DEFAULT_SPEECH_SETTINGS,
+  KOKORO_SPEECH_MODEL_ID,
+  type LocalSpeechModelId,
+  SPEECH_MODEL_ID,
   type SpeechAudio,
   type SpeechLanguage,
   type SpeechModelStatus,
   type SpeechVoice,
   VOICE_TURN_PAUSES,
 } from "@openbot/contracts/ipc";
+import { speechLanguageOf, writtenInChinese } from "@openbot/contracts/speech-language";
 import { createOpenBotLogger } from "@openbot/logging";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { parseSpeechInput, parseSpeechSettings } from "../src/main/ipc/voice-inputs";
 import { SpeechPreferenceStore } from "../src/main/speech-preference-store";
 import { VoiceApiKeyStore } from "../src/main/voice-api-key-store";
-import { SUPERTONIC_MODEL_DIRECTORY } from "../src/main/voice-model-service";
+import { KOKORO_MODEL_DIRECTORY, SUPERTONIC_MODEL_DIRECTORY } from "../src/main/voice-model-service";
 import type { VoiceSpeechHostProcess, VoiceSpeechResponse } from "../src/main/voice-speech-protocol";
 import { VoiceSpeechService } from "../src/main/voice-speech-service";
 
@@ -24,19 +28,33 @@ const RESOURCES_ROOT = resolve(".openbot-build/voice");
 const NO_CIPHER = { canPersist: () => false, encrypt: () => Buffer.alloc(0), decrypt: () => "" };
 const OUTPUT = resolve(".openbot-build/voice-speech-smoke");
 const HOST = resolve("src/main/voice-speech-host.ts");
-const ELECTRON = resolve("node_modules/electron/dist/Electron.app/Contents/MacOS/Electron");
+const ELECTRON = resolve(
+  process.platform === "darwin"
+    ? "node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
+    : process.platform === "win32"
+      ? "node_modules/electron/dist/electron.exe"
+      : "node_modules/electron/dist/electron",
+);
+const MODEL_DIRECTORIES: Record<LocalSpeechModelId, string> = {
+  [SPEECH_MODEL_ID]: join(RESOURCES_ROOT, SUPERTONIC_MODEL_DIRECTORY),
+  [KOKORO_SPEECH_MODEL_ID]: join(RESOURCES_ROOT, KOKORO_MODEL_DIRECTORY),
+};
 
 const logger = createOpenBotLogger("voice-speech-smoke");
 
-const SAMPLES: readonly {
+interface Sample {
   name: string;
-  language: SpeechLanguage;
+  modelId: LocalSpeechModelId;
+  language: SpeechLanguage | null;
   voice: SpeechVoice;
   text: string;
   startOfVoiceReply?: boolean;
-}[] = [
+}
+
+const SAMPLES: readonly Sample[] = [
   {
     name: "voice-reply-en-f1",
+    modelId: SPEECH_MODEL_ID,
     language: "en",
     voice: "F1",
     text: "Friday morning.",
@@ -44,15 +62,61 @@ const SAMPLES: readonly {
   },
   {
     name: "en-f1",
+    modelId: SPEECH_MODEL_ID,
     language: "en",
     voice: "F1",
     text: "I found two failing tests. Both read the old settings file, so I updated the fixture and they pass now.",
   },
   {
     name: "pl-m1",
+    modelId: SPEECH_MODEL_ID,
     language: "pl",
     voice: "M1",
     text: "Znalazłem dwa testy, które nie przechodzą. Poprawiłem plik z danymi i teraz oba działają.",
+  },
+  {
+    name: "kokoro-zh-f1",
+    modelId: KOKORO_SPEECH_MODEL_ID,
+    language: null,
+    voice: "F1",
+    text: "我找到了两个失败的测试。它们都读取了旧的设置文件，所以我更新了测试数据，现在都通过了。",
+  },
+  {
+    name: "voice-reply-kokoro-zh-f1",
+    modelId: KOKORO_SPEECH_MODEL_ID,
+    language: null,
+    voice: "F1",
+    text: "星期五上午可以。",
+    startOfVoiceReply: true,
+  },
+  {
+    name: "kokoro-zh-en-m1",
+    modelId: KOKORO_SPEECH_MODEL_ID,
+    language: null,
+    voice: "M1",
+    text: "我已经把 README 更新好了，GitHub 上的 pull request 也通过了检查。明天上午十点我们再讨论。",
+  },
+  {
+    name: "kokoro-en-f2",
+    modelId: KOKORO_SPEECH_MODEL_ID,
+    language: "en",
+    voice: "F2",
+    text: "I found two failing tests. Both read the old settings file, so I updated the fixture and they pass now.",
+  },
+];
+
+const REFUSALS: readonly Omit<Sample, "voice">[] = [
+  {
+    name: "supertonic-zh",
+    modelId: SPEECH_MODEL_ID,
+    language: null,
+    text: "我找到了两个失败的测试。",
+  },
+  {
+    name: "kokoro-pl",
+    modelId: KOKORO_SPEECH_MODEL_ID,
+    language: "pl",
+    text: "Znalazłem dwa testy, które nie przechodzą.",
   },
 ];
 
@@ -143,7 +207,10 @@ async function main(): Promise<void> {
   const freshModel = process.argv.includes("--fresh-model");
   const speech = new VoiceSpeechService({
     resourcesRoot: RESOURCES_ROOT,
-    modelDirectory: join(freshModel ? preferencesDirectory : RESOURCES_ROOT, SUPERTONIC_MODEL_DIRECTORY),
+    modelDirectories: {
+      ...MODEL_DIRECTORIES,
+      ...(freshModel ? { [SPEECH_MODEL_ID]: join(preferencesDirectory, SUPERTONIC_MODEL_DIRECTORY) } : {}),
+    },
     preferences,
     spawnHost,
     apiKeys: {
@@ -184,7 +251,9 @@ async function main(): Promise<void> {
       await Effect.runPromise(speech.setSettings(replySettings));
     }
     assert.equal(await first, "ready");
-    const downloadMs = Date.now() - downloadStartedAt;
+    const downloadMs: Partial<Record<LocalSpeechModelId, number>> = {
+      [SPEECH_MODEL_ID]: Date.now() - downloadStartedAt,
+    };
     if (freshModel) assert.equal(downloads, 1);
     const firstDownloads = downloads;
     assert.equal(await prepare(), "ready");
@@ -212,16 +281,28 @@ async function main(): Promise<void> {
     if (status.phase !== "ready") throw new Error(`The model is not ready: ${status.phase} ${status.message ?? ""}`);
     await Effect.runPromise(speech.warm());
     for (const sample of SAMPLES) {
+      const detected = speechLanguageOf(sample.text, "en");
+      if (detected !== sample.language || (sample.language === null && !writtenInChinese(sample.text)))
+        throw new Error(`${sample.name} is detected as ${detected ?? "no language"}.`);
       await Effect.runPromise(
         speech.setSettings({
           ...DEFAULT_SPEECH_SETTINGS,
           readReplies: true,
+          modelId: sample.modelId,
           voice: sample.voice,
           speed: 1,
           codexLive: false,
           codexLiveVoice: null,
         }),
       );
+      if (downloadMs[sample.modelId] === undefined) {
+        const downloadStartedAt = Date.now();
+        const status = await Effect.runPromise(speech.downloadModel());
+        if (status.modelId !== sample.modelId || status.phase !== "ready")
+          throw new Error(`${sample.modelId} is not ready: ${status.phase} ${status.message ?? ""}`);
+        downloadMs[sample.modelId] = Date.now() - downloadStartedAt;
+        await Effect.runPromise(speech.warm());
+      }
       const startedAt = Date.now();
       const input = parseSpeechInput({
         text: sample.text,
@@ -242,9 +323,18 @@ async function main(): Promise<void> {
       results.push({ ...sample, file, sampleRate: audio.sampleRate, seconds, peak: loudest, synthesisMs, onsetMs });
       logger.info(`${sample.name}: ${seconds.toFixed(1)}s of audio in ${synthesisMs}ms.`);
     }
+    const refusals = [];
+    for (const refusal of REFUSALS) {
+      await Effect.runPromise(speech.setSettings({ ...DEFAULT_SPEECH_SETTINGS, modelId: refusal.modelId }));
+      const refused = await Effect.runPromise(
+        Effect.result(speech.speak({ text: refusal.text, language: refusal.language })),
+      );
+      if (!Result.isFailure(refused)) throw new Error(`${refusal.name} was read, but the model cannot read it.`);
+      refusals.push({ ...refusal, refused: true });
+    }
     await writeFile(
       join(OUTPUT, "report.json"),
-      `${JSON.stringify({ ok: true, at: new Date().toISOString(), defaultPauseMs, savedPauses, downloadMs, selection, results }, null, 2)}\n`,
+      `${JSON.stringify({ ok: true, at: new Date().toISOString(), defaultPauseMs, savedPauses, downloadMs, selection, results, refusals }, null, 2)}\n`,
     );
     logger.info(`Report: ${join(OUTPUT, "report.json")}`);
   } finally {

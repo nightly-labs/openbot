@@ -49,9 +49,11 @@ import {
   isLocalVoiceModelId,
   isManagedToolRuntime,
   isUpdateBusyPhase,
+  KOKORO_SPEECH_MODEL_ID,
   LOCAL_SERVER_ID,
   latestTurnAnswer,
   type SidebarPin,
+  SPEECH_MODEL_ID,
   sidebarPinKey,
 } from "@openbot/contracts/ipc";
 import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
@@ -639,6 +641,7 @@ import { openScribeSocket } from "./voice-cloud-stream";
 import {
   BARK_PLUS_MODEL_DIRECTORY,
   COHERE_TRANSCRIBE_MODEL_DIRECTORY,
+  KOKORO_MODEL_DIRECTORY,
   LOMASUB_OPEN_MODEL_DIRECTORY,
   PARAKEET_MODEL_DIRECTORY,
   PARAKEET_ULTRA_MODEL_DIRECTORY,
@@ -5528,9 +5531,14 @@ export async function createApplicationServices({
   await runCauseEffect(xaiSpeechKeys.load());
   const speech = new VoiceSpeechService({
     resourcesRoot: app.isPackaged ? join(process.resourcesPath, "voice") : resolve(".openbot-build/voice"),
-    modelDirectory: app.isPackaged
-      ? join(app.getPath("userData"), "runtimes", SUPERTONIC_MODEL_DIRECTORY)
-      : resolve(".openbot-build/voice", SUPERTONIC_MODEL_DIRECTORY),
+    modelDirectories: {
+      [SPEECH_MODEL_ID]: app.isPackaged
+        ? join(app.getPath("userData"), "runtimes", SUPERTONIC_MODEL_DIRECTORY)
+        : resolve(".openbot-build/voice", SUPERTONIC_MODEL_DIRECTORY),
+      [KOKORO_SPEECH_MODEL_ID]: app.isPackaged
+        ? join(app.getPath("userData"), "runtimes", KOKORO_MODEL_DIRECTORY)
+        : resolve(".openbot-build/voice", KOKORO_MODEL_DIRECTORY),
+    },
     preferences: speechPreferences,
     spawnHost: spawnVoiceSpeechHost,
     apiKeys: { elevenlabs: voiceApiKeys, xai: xaiSpeechKeys },

@@ -3,10 +3,13 @@ import {
   type DictationKeyProvider,
   ELEVENLABS_VOICE_MODEL_ID,
   type ElevenLabsSpeechVoice,
+  isLocalSpeechModelId,
   isSpeechLanguage,
   LOCAL_SERVER_ID,
-  SPEECH_MODEL_ID,
+  localSpeechModel,
+  localSpeechModelReads,
   type SpeechKeyProvider,
+  type SpeechLanguage,
   type SpeechModelId,
   type SpeechModelStatus,
   type SpeechSettings,
@@ -22,6 +25,8 @@ import {
   type WhisperLanguage,
   type XaiSpeechVoice,
 } from "@openbot/contracts/ipc";
+import { writtenInChinese } from "@openbot/contracts/speech-language";
+import { translateFor } from "@openbot/i18n";
 import { toast } from "@openbot/ui";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createStore } from "solid-js";
@@ -259,7 +264,7 @@ export function createSettingsVoiceStore(active: () => boolean) {
       .then((server) => {
         setServer(server);
         if (!spoke && server?.routes.speech && state.speech.settings?.readReplies === false) setReadReplies(true);
-        if (spoke && !server?.routes.speech && state.speech.settings?.readReplies && supertonicMissing())
+        if (spoke && !server?.routes.speech && state.speech.settings?.readReplies && localSpeechModelMissing())
           downloadSpeech();
         return true;
       })
@@ -307,9 +312,15 @@ export function createSettingsVoiceStore(active: () => boolean) {
     void saveSpeech({ turnPauseMs });
   }
 
-  function supertonicMissing(): boolean {
-    const phase = state.speech.status?.phase;
-    return state.speech.settings?.modelId === SPEECH_MODEL_ID && (phase === "missing" || phase === "error");
+  function localSpeechModelMissing(): boolean {
+    const status = state.speech.status;
+    const modelId = state.speech.settings?.modelId;
+    return (
+      modelId !== undefined &&
+      isLocalSpeechModelId(modelId) &&
+      status?.modelId === modelId &&
+      (status.phase === "missing" || status.phase === "error")
+    );
   }
 
   function setSpeechModel(modelId: SpeechModelId): void {
@@ -318,8 +329,9 @@ export function createSettingsVoiceStore(active: () => boolean) {
       void voicePort()
         .voice.getSpeechModelStatus()
         .then((status) => {
+          if (state.speech.settings?.modelId !== modelId) return;
           setSpeechStatus(status);
-          if (state.speech.settings?.readReplies && !state.server?.routes.speech && supertonicMissing())
+          if (state.speech.settings?.readReplies && !state.server?.routes.speech && localSpeechModelMissing())
             downloadSpeech();
         })
         .catch((error: unknown) => fail(error, "settings.voice.loadFailed"));
@@ -360,21 +372,34 @@ export function createSettingsVoiceStore(active: () => boolean) {
         ...(saved ? {} : { failure_code: "update_failed" }),
       });
       if (state.server?.routes.speech) return;
-      if (saved && readReplies && supertonicMissing()) downloadSpeech();
+      if (saved && readReplies && localSpeechModelMissing()) downloadSpeech();
     });
   }
 
-  async function listen(sample: string): Promise<void> {
+  function listenSample(): { text: string; language: SpeechLanguage | null } {
+    const { t, locale } = currentText();
+    const text = t("settings.voice.speech.sample");
+    const current = locale();
+    const own = isSpeechLanguage(current) ? current : null;
+    const modelId = state.speech.settings?.modelId;
+    const model = modelId === undefined || state.server?.routes.speech ? undefined : localSpeechModel(modelId);
+    if (!model) return { text, language: own ?? "en" };
+    if (own === null ? model.readsChinese && writtenInChinese(text) : localSpeechModelReads(model, own))
+      return { text, language: own };
+    return { text: translateFor("en")("settings.voice.speech.sample"), language: "en" };
+  }
+
+  async function listen(): Promise<void> {
     if (state.speech.listening) {
       stopSpeech();
       return;
     }
-    const locale = currentText().locale();
+    const sample = listenSample();
     setState((draft) => {
       draft.speech.listening = true;
     });
     try {
-      await readAloud(sample, isSpeechLanguage(locale) ? locale : "en");
+      await readAloud(sample.text, sample.language);
     } catch (error) {
       fail(error, "settings.voice.speech.listenFailed");
     } finally {

@@ -1,5 +1,8 @@
+export type VoiceSpeechEngine = "supertonic" | "kokoro";
+
 export interface VoiceSpeechRequest {
   id: number;
+  engine: VoiceSpeechEngine;
   addonPath: string;
   modelDirectory: string;
   text: string;

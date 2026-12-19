@@ -62,6 +62,7 @@ if (
   existsSync(join(resourcesRoot, "voice", "zipformer-thai-2024-06-20")) ||
   existsSync(join(resourcesRoot, "voice", "lomasub-open-int8")) ||
   existsSync(join(resourcesRoot, "voice", "supertonic-3-int8")) ||
+  existsSync(join(resourcesRoot, "voice", "kokoro-int8-multi-lang-v1_1")) ||
   existsSync(join(resourcesRoot, "voice", "runtime", "encoder.int8.onnx")) ||
   existsSync(join(resourcesRoot, "voice", "runtime", "turbo-encoder.int8.onnx"))
 ) {

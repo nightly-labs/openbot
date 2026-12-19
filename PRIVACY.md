@@ -2048,12 +2048,13 @@ Network traffic can also occur when:
   the recording in memory, writes it as a WAV file to the app's cache folder only while the request
   runs, and deletes it after. The address and the choices are saved in the phone's keychain, and the
   API key in a separate keychain entry. **Remove voice server** deletes both;
-- the user turns on Read replies aloud, starts a voice conversation for the first time, starts
-  reading a text selection, or presses Download in the Spoken replies section of
-  **Settings → Voice**. If necessary, OpenBot downloads the Supertonic 3 voice
-  model that it pins from `huggingface.co`, checks its size and SHA-256, and keeps it in `runtimes`
-  in the application data folder. The request carries no user data. When Supertonic reads a reply
-  aloud, the text and its audio stay on the computer. The setting and the chosen voice are saved in
+- the user turns on Read replies aloud, starts a voice conversation for the first time, or presses Download
+  in the Spoken replies section of **Settings → Voice**. OpenBot downloads the voice model that is
+  selected there, Supertonic 3 or Kokoro v1.1, at the version that it pins from `huggingface.co`.
+  When the user starts reading a text selection and Supertonic 3 is missing, OpenBot downloads
+  Supertonic 3 in the same way. It checks the size and SHA-256 of the model, and keeps it in `runtimes`
+  in the application data folder. The request carries no user data. When Supertonic or Kokoro reads a
+  reply aloud, the text and its audio stay on the computer. The setting and the chosen voice are saved in
   `speech-preference.json` in the same folder. When the user selects an ElevenLabs model (Flash
   v2.5, Multilingual v2 or Eleven v3) or xAI Text to Speech as the spoken replies model, OpenBot
   sends the text of each reply that it reads, the chosen model, the voice and the speech language to

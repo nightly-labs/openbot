@@ -124,11 +124,18 @@ function ModelSpeedBars(props: { speed: ModelSpeed }) {
   );
 }
 
-function ModelBadges(props: { model: CatalogModel }) {
+function shownBadge(model: CatalogModel, languages: readonly WhisperLanguage[]): ModelBadge | null {
+  if (model.badge === "recommended" && !suitsLanguages(model, languages)) return null;
+  return model.badge;
+}
+
+function ModelBadges(props: { model: CatalogModel; languages: readonly WhisperLanguage[] }) {
   const { t } = useText();
   return (
     <>
-      <Show when={props.model.badge}>{(badge) => <Badge variant="outline">{t(BADGE_TEXT[badge()])}</Badge>}</Show>
+      <Show when={shownBadge(props.model, props.languages)}>
+        {(badge) => <Badge variant="outline">{t(BADGE_TEXT[badge()])}</Badge>}
+      </Show>
       <Show when={props.model.isNew}>
         <Badge variant="primary-light">{t("settings.voice.model.badge.new")}</Badge>
       </Show>
@@ -218,7 +225,7 @@ export function VoiceModelCard(props: VoiceModelCardProps) {
               <Heading as="h4" size="md">
                 {name()}
               </Heading>
-              <ModelBadges model={model()} />
+              <ModelBadges model={model()} languages={props.languages} />
             </div>
             <Text variant="caption" tone="secondary" class="voice-model-card-place">
               <PlaceIcon model={model()} />
@@ -531,7 +538,7 @@ function VoiceModelSheetRow(props: VoiceModelSheetRowProps) {
         </span>
         <span class="voice-model-row-name">
           <span class="voice-model-row-title">{name()}</span>
-          <ModelBadges model={props.model} />
+          <ModelBadges model={props.model} languages={props.languages} />
         </span>
         <ModelGrades model={props.model} languages={props.languages} />
         <span class="voice-model-row-description">{t(props.model.description)}</span>

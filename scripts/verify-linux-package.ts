@@ -119,6 +119,7 @@ await Promise.all(
     "voice/zipformer-thai-2024-06-20",
     "voice/lomasub-open-int8",
     "voice/supertonic-3-int8",
+    "voice/kokoro-int8-multi-lang-v1_1",
     "voice/runtime/encoder.int8.onnx",
     "voice/runtime/turbo-encoder.int8.onnx",
     "voice/runtime/vocoder.int8.onnx",

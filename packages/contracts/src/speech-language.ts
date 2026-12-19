@@ -558,6 +558,13 @@ export function writtenInNorwegian(text: string): boolean {
   return norwegian >= 2 && norwegian > own(DANISH_OWN_WORDS) && norwegian > own(SWEDISH_OWN_WORDS);
 }
 
+export function writtenInChinese(text: string): boolean {
+  const letters = count(text, /\p{L}/gu);
+  if (letters === 0) return false;
+  const share = (pattern: RegExp) => count(text, pattern) / letters;
+  return share(/[぀-ヿ]/gu) <= 0.05 && share(/[가-힯ᄀ-ᇿ㄰-㆏]/gu) <= 0.2 && share(/\p{Script=Han}/gu) > 0.2;
+}
+
 function writtenInPersian(text: string, letters: number): boolean {
   const persianOnly = count(text, /[پچژگکی]/gu);
   const arabicOnly = count(text, /[يكة]/gu);
