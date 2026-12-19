@@ -16,6 +16,12 @@ const OUT = resolve(import.meta.dirname, "../.openbot-build/provider-runtime-ker
 const WAIT_MS = 30_000;
 const TARGET = "linux-arm64";
 
+const REFUSED_PROGRAM_CASE = {
+  name: "program file refused",
+  executable: "\x7fELF\x02\x01\x01\x00 program file that the system refuses",
+  message: sourceText("error.provider.programRefused"),
+} as const;
+
 const CASES = [
   {
     name: "16 KiB memory pages",
@@ -28,6 +34,7 @@ const CASES = [
     stderr: "F1111 11:50:12.383176 socket.cc:88] Check failed: enforce_kernel_ipv6_support: socket(AF_INET6) failed",
     message: sourceText("error.provider.ipv6Missing"),
   },
+  ...(process.platform === "linux" ? [REFUSED_PROGRAM_CASE] : []),
 ] as const;
 
 interface CaseReport {
@@ -43,10 +50,10 @@ const baseLock = parseAgentRuntimeLock(lockValue);
 const sha256 = (value: Buffer | string) => createHash("sha256").update(value).digest("hex");
 const managers: ProviderRuntimeManager[] = [];
 
-function failingArchive(caseRoot: string, stderr: string) {
+function failingArchive(caseRoot: string, entry: (typeof CASES)[number]) {
   const packageRoot = join(caseRoot, "package");
   mkdirSync(packageRoot, { recursive: true });
-  const executable = `#!/bin/sh\necho '${stderr}' >&2\nexit 134\n`;
+  const executable = "executable" in entry ? entry.executable : `#!/bin/sh\necho '${entry.stderr}' >&2\nexit 134\n`;
   writeFileSync(join(packageRoot, "antigravity"), executable, { mode: 0o755 });
   const archivePath = join(caseRoot, "antigravity.tar.gz");
   execFileSync("tar", ["-czf", archivePath, "-C", packageRoot, "antigravity"]);
@@ -71,7 +78,7 @@ function phaseAfterDownload(manager: ProviderRuntimeManager): Promise<ProviderRu
 
 async function runCase(index: number, entry: (typeof CASES)[number]): Promise<void> {
   const caseRoot = join(root, `case-${index}`);
-  const { archive, executable } = failingArchive(caseRoot, entry.stderr);
+  const { archive, executable } = failingArchive(caseRoot, entry);
   const lock = structuredClone(baseLock);
   lock.antigravity.artifacts[TARGET] = {
     ...lock.antigravity.artifacts[TARGET],
@@ -109,7 +116,7 @@ async function runCase(index: number, entry: (typeof CASES)[number]): Promise<vo
   };
   report.cases.push(result);
   assert.equal(status.phase, "download-error", `${entry.name}: the download ends with an error`);
-  assert.equal(status.message, entry.message, `${entry.name}: the error names the kernel problem`);
+  assert.equal(status.message, entry.message, `${entry.name}: the error names the system problem`);
 }
 
 try {

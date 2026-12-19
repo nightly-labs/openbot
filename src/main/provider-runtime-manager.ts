@@ -7,6 +7,7 @@ import {
   copyFile,
   lstat,
   mkdir,
+  open,
   readdir,
   readFile,
   readlink,
@@ -93,6 +94,8 @@ function isLockManagedProvider(runtime: ManagedRuntimeId): runtime is LockManage
 }
 const FREE_SPACE_HEADROOM = 100_000_000;
 const DISK_FULL_OUTPUT = /no space left on device|not enough space on the disk/iu;
+const SHELL_SCRIPT_LINE = /^\d+: /u;
+const ELF_HEADER = Buffer.from([0x7f, 0x45, 0x4c, 0x46]);
 const STALE_STAGING_MS = 6 * 60 * 60 * 1000;
 const VERSION_RETENTION_MS = 2 * 24 * 60 * 60 * 1000;
 const OWN_STAMP_PRECISION_MS = 1;
@@ -1780,6 +1783,9 @@ const verifyInstalledRuntime = Effect.fn("ProviderRuntime.verifyInstalledRuntime
         Effect.mapError((failure) =>
           windowsBlockedFailure(spec.runtime, unsupportedProcessorFailure(spec.runtime, failure)),
         ),
+        Effect.catch((failure) =>
+          refusedProgramFailure(spec.runtime, executable, failure).pipe(Effect.flatMap(Effect.fail)),
+        ),
       )).stdout;
   if ((yield* runtimeSync(() => descriptor.parseVersion(output))) !== spec.version) {
     return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.unexpectedVersion")) });
@@ -1845,6 +1851,39 @@ function windowsBlockedFailure(runtime: ManagedRuntimeId, failure: ProviderRunti
     return failure;
   return new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.windowsBlocked"), { cause }) });
 }
+
+const refusedProgramFailure = Effect.fn("ProviderRuntime.refusedProgramFailure")(function* (
+  runtime: ManagedRuntimeId,
+  executable: string,
+  failure: ProviderRuntimeFailure,
+) {
+  if (process.platform !== "linux" || isManagedToolRuntime(runtime)) return failure;
+  if (!systemRefusedProgram(executable, failure.cause) || !(yield* startsWithElfHeader(executable))) return failure;
+  return new ProviderRuntimeFailure({
+    cause: new Error(sourceText("error.provider.programRefused"), { cause: failure.cause }),
+  });
+});
+
+function systemRefusedProgram(executable: string, cause: unknown): boolean {
+  if (!(cause instanceof Error)) return false;
+  if (errorCode(cause) === "ENOEXEC") return true;
+  if (!("stderr" in cause) || !isString(cause.stderr) || !cause.stderr.startsWith(`${executable}: `)) return false;
+  const shellOutput = cause.stderr.slice(executable.length + 2);
+  return SHELL_SCRIPT_LINE.test(shellOutput) || shellOutput.startsWith(`${executable}: cannot execute binary file`);
+}
+
+const startsWithElfHeader = Effect.fn("ProviderRuntime.startsWithElfHeader")(function* (path: string) {
+  const header = yield* runtimeIO(async () => {
+    const file = await open(path, "r");
+    try {
+      const { buffer, bytesRead } = await file.read(Buffer.alloc(ELF_HEADER.length), 0, ELF_HEADER.length, 0);
+      return buffer.subarray(0, bytesRead);
+    } finally {
+      await file.close();
+    }
+  }).pipe(Effect.catch(() => Effect.succeed(Buffer.alloc(0))));
+  return header.equals(ELF_HEADER);
+});
 
 function diskFullFailure(failure: ProviderRuntimeFailure): ProviderRuntimeFailure {
   const { cause } = failure;
