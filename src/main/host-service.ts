@@ -86,6 +86,7 @@ import {
   type VerifiedRemoteSessionTicket,
 } from "./central-auth-manager";
 import { LiveActivityPushService, LiveActivitySendFailure } from "./live-activity-push";
+import type { LocalServerKeys } from "./local-server-child";
 import { notificationRulesQuietAgents } from "./notification-rule-filters";
 import type { NotificationRulesStore } from "./notification-rules-store";
 import type { PushNotificationStore } from "./push-notification-store";
@@ -268,6 +269,7 @@ interface HostServiceOptions {
     hostId: string,
     handover: HostKeyHandover,
   ) => Effect.Effect<"accepted" | "refused", RemoteWorkflowError>;
+  localKeys?: Pick<LocalServerKeys, "published" | "request">;
   onKeyRotated?: () => void;
   issueRemoteHostTicket?: (
     hostId: string,
@@ -1035,7 +1037,10 @@ export class HostService extends EventEmitter<HostEvents> {
   ): Effect.fn.Return<string, RemoteWorkflowError> {
     if (!this.#options.handOverRemoteHostKey || !this.#options.registerRemoteHost)
       return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.host.keyRotationUnavailable")) });
-    yield* remoteDecode(() => this.#options.store.assertOwnerAccount(this.#options.getSignedInUser()));
+    if (this.#options.passwordOwner && this.#options.localKeys) {
+      if (!this.#options.localKeys.published)
+        return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.host.keyRotationUnavailable")) });
+    } else yield* remoteDecode(() => this.#options.store.assertOwnerAccount(this.#options.getSignedInUser()));
     const { handover, result } = yield* this.#hostKeyLock.withPermit(
       Effect.gen({ self: this }, function* () {
         const handover = yield* this.#options.store.beginKeyRotation();
@@ -1052,15 +1057,33 @@ export class HostService extends EventEmitter<HostEvents> {
     return handover.publicKey;
   });
 
+  readonly resumeLocalKeyRotation = Effect.fn("HostService.resumeLocalKeyRotation")(
+    function* (this: HostService) {
+      if (!this.#options.localKeys) return;
+      const result = yield* this.#resolvePendingKeyRotation();
+      if (result === "accepted") this.#api.refreshIdentity();
+      if (result === "none") yield* this.#confirmLocalKey();
+    },
+    (operation) => this.#hostKeyLock.withPermit(operation),
+  ).bind(this);
+
+  readonly #confirmLocalKey = Effect.fn("HostService.confirmLocalKey")(function* (this: HostService) {
+    const publicKey = this.#options.store.getIdentity()?.publicKey;
+    if (publicKey && this.#options.localKeys) yield* this.#options.localKeys.request({ publicKey });
+  });
+
   readonly #resolvePendingKeyRotation = Effect.fn("HostService.resolvePendingKeyRotation")(function* (
     this: HostService,
   ): Effect.fn.Return<"accepted" | "refused" | "none", RemoteWorkflowError> {
     const handover = this.#options.store.getPendingKeyHandover();
     const handOver = this.#options.handOverRemoteHostKey;
     if (!handover || !handOver) return "none";
-    const result = yield* handOver(handover.hostId, handover);
+    const result = yield* this.#options.localKeys
+      ? this.#options.localKeys.request({ handover })
+      : handOver(handover.hostId, handover);
     if (result === "accepted") yield* this.#options.store.completeKeyRotation(handover);
     else yield* this.#options.store.discardKeyRotation(handover);
+    if (this.#options.localKeys) yield* this.#confirmLocalKey();
     return result;
   });
 

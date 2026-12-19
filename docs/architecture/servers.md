@@ -2596,6 +2596,12 @@ the server as a joined server with `thisComputer: true`. `kind` stays `"remote"`
   the retries. A retry that wakes after the child process ended, after the server was published,
   or while no account is signed in does nothing. The wait does not hold the account step lock.
   `bun scripts/local-server-publish-retry-e2e.ts` checks it with a real child process.
+- **Server key.** The child signs the change with both keys. The desktop checks the server ID,
+  the saved key and both signatures. It submits the change with its owner session and the server
+  credential. Only the child holds the private keys. The registry records the pending public key,
+  the owner ID and whether the account service accepted the change. After the child saves the
+  accepted key, the desktop verifies the new identity and updates the saved key and session.
+  On restart, the desktop resolves an unfinished change before it registers the server again.
 - **Members and invitations.** The child has no account session, so the desktop app sends the member
   and invitation calls of a registered server to the account service with its own session
   (`RemoteTeamDirectory`, `isRegisteredThisComputer`), as for a WebRTC server. Before the
