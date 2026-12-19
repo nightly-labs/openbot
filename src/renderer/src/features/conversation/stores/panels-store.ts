@@ -20,7 +20,12 @@ import { actionToast } from "../../../action-toast";
 import { createScopeGuard } from "../../../scope-lifetime";
 import { serverSupportsCapability } from "../../servers/server-capabilities";
 import { createAttachmentDownloads } from "../attachment-downloads";
-import { attachmentFilePreview, localAttachmentCopyUrl, remoteAttachmentUrlWith } from "../attachment-preview";
+import {
+  attachmentFilePreview,
+  attachmentPreviewErrorMessage,
+  localAttachmentCopyUrl,
+  remoteAttachmentUrlWith,
+} from "../attachment-preview";
 import { BROWSER_PIP_STORAGE_KEY, BROWSER_WINDOW_STORAGE_KEY, storeBounds } from "../browser-bounds-storage";
 import { releaseFilePreviewPage } from "../conversation-port";
 import { conversationRuntime } from "../conversation-runtime";
@@ -506,13 +511,14 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     const generation = deps.nextFilePreviewGeneration();
     clearFileError(target, threadId);
     try {
-      const preview = await (deps.props.runtime?.previewAttachment?.(attachment) ?? attachmentFilePreview(attachment));
+      const preview = await (deps.props.runtime?.previewAttachment?.(attachment) ??
+        attachmentFilePreview(attachment, () => t("attachment.previewUnavailable")));
       if (generation !== deps.currentFilePreviewGeneration() || conversationOwnerId(deps.props) !== ownerAgentId)
         return;
       showSidebarFile({ ownerAgentId, threadId, source: { kind: "attachment", attachment }, preview }, place);
     } catch (error) {
       if (generation !== deps.currentFilePreviewGeneration()) return;
-      showFileError(errorMessage(error, t("attachment.error.preview", { name: attachment.name })), target, threadId);
+      showFileError(attachmentPreviewErrorMessage(error, attachment.name, { t, errorMessage }), target, threadId);
       fileTabReadFailed(place);
     }
   }

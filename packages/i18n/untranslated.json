@@ -44,6 +44,23 @@
   ],
   "app.rail.customAgentUsage": ["ko"],
   "app.rail.workflows": ["ko"],
+  "attachment.error.unavailableNamed": [
+    "ar",
+    "de",
+    "es",
+    "fr",
+    "he",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "ru",
+    "th",
+    "tr",
+    "zh"
+  ],
   "billing.credits.activity.added": [
     "ar",
     "de",
