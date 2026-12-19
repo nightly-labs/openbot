@@ -255,6 +255,40 @@ export class SkillMarketplaceService {
     });
   }
 
+  staleOwnFolders(
+    agentId: string,
+    skillId: string,
+    revision: number,
+  ): Effect.Effect<string[], SkillMarketplaceFailure> {
+    return Effect.gen({ self: this }, function* (): Effect.fn.Return<string[], SkillMarketplaceFailure> {
+      const agent = yield* skillSync(() => this.requireAgent(agentId));
+      const lock = yield* readLock(agent.workspacePath);
+      if (lock.skills[skillId]) return [];
+      const owned = new Set(Object.values(lock.skills).flatMap(entryFolders));
+      const library = yield* skillSync(() => this.requireLocalLibrary());
+      const detail = yield* library.get(skillId, revision).pipe(toSkillMarketplaceFailure);
+      const files = yield* library.bundle(skillId, revision).pipe(
+        toSkillMarketplaceFailure,
+        Effect.flatMap((bundle) => skillSync(() => normalizedFiles(bundle))),
+      );
+      const differing: { root: string; folder: string; target: string }[] = [];
+      for (const [folder, folderFiles] of skillFolders(detail.slug, files, packChildren(detail.slug, files))) {
+        if (owned.has(folder)) continue;
+        for (const root of MANAGED_SKILL_FOLDERS) {
+          const target = join(agent.workspacePath, root, folder);
+          if ((yield* pathExists(target)) && !(yield* copyHas(target, fileHashes(folderFiles))))
+            differing.push({ root, folder, target });
+        }
+      }
+      if (differing.length === 0) return [];
+      const older = yield* this.olderRevisionFolders(detail);
+      const stale: string[] = [];
+      for (const { root, folder, target } of differing)
+        if (yield* copyHasAny(target, older, folder)) stale.push(`${root}/${folder}`);
+      return stale;
+    });
+  }
+
   #availableVersion(skillId: string): Effect.Effect<number, SkillMarketplaceFailure> {
     return skillId.startsWith("local-skill-")
       ? Effect.suspend(() => this.requireLocalLibrary().revision(skillId)).pipe(toSkillMarketplaceFailure)
@@ -449,8 +483,13 @@ export class SkillMarketplaceService {
     return this.serialize(agent.id, this.writeResolvedEffect(agent, detail, bundle, replaceModified));
   }
 
+  private olderRevisionFolders(detail: MarketplaceSkillDetail) {
+    return this.savedRevisionFolders(detail, (revision) => revision < detail.version);
+  }
+
   private savedRevisionFolders(
     detail: MarketplaceSkillDetail,
+    include: (revision: number) => boolean = (revision) => revision !== detail.version,
   ): Effect.Effect<Map<string, Record<string, Uint8Array>>[]> {
     return Effect.gen({ self: this }, function* () {
       const library = this.localLibrary;
@@ -459,7 +498,7 @@ export class SkillMarketplaceService {
       if (Result.isFailure(revisions)) return [];
       const result: Map<string, Record<string, Uint8Array>>[] = [];
       for (const revision of revisions.success) {
-        if (revision === detail.version) continue;
+        if (!include(revision)) continue;
         const files = yield* Effect.result(
           library.bundle(detail.id, revision).pipe(
             toSkillMarketplaceFailure,
@@ -538,7 +577,11 @@ export class SkillMarketplaceService {
         if (yield* pathExists(disabledDirectory(agent.workspacePath, folder))) return yield* ownSkillExists;
         for (const target of targetDirectories(agent.workspacePath, folder)) {
           if ((yield* pathExists(target)) && !(yield* copyHas(target, fileHashes(folderFiles))))
-            return yield* ownSkillExists;
+            return yield* (yield* copyHasAny(target, yield* this.olderRevisionFolders(detail), folder))
+              ? new SkillMarketplaceFailure({
+                  cause: new Error(sourceText("error.skill.ownCopyOlder", { slug: folder })),
+                })
+              : ownSkillExists;
         }
       }
       const receiptId = existing?.receiptId ?? randomUUID();
@@ -1122,6 +1165,18 @@ const copyHas = Effect.fn("SkillMarketplace.copyHas")(function* (
     if (Result.isFailure(quoted) || !quoted.success || sha256(quoted.success) !== hash) return false;
   }
   return true;
+});
+
+const copyHasAny = Effect.fn("SkillMarketplace.copyHasAny")(function* (
+  target: string,
+  revisions: readonly Map<string, Record<string, Uint8Array>>[],
+  folder: string,
+): Effect.fn.Return<boolean, SkillMarketplaceFailure> {
+  for (const revision of revisions) {
+    const files = revision.get(folder);
+    if (files && (yield* copyHas(target, fileHashes(files)))) return true;
+  }
+  return false;
 });
 
 const installedFolderState = Effect.fn("SkillMarketplace.installedFolderState")(function* (

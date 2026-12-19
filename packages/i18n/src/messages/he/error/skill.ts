@@ -44,6 +44,8 @@ export const messages = {
   "error.skill.tooManySkills": "לסוכן יכולות להיות עד {limit} מיומנויות.",
   "error.skill.ownSkillExists":
     "לסוכן הזה כבר יש מיומנות משלו בשם {slug}. יש לבקש מהסוכן לשנות את שם המיומנות הזו או למחוק אותה, ואז להוסיף את המיומנות הזו שוב.",
+  "error.skill.ownCopyOlder":
+    "המיומנות {slug} של הסוכן הזה היא גרסה ישנה יותר של המיומנות הזו. יש להחליף את הקבצים שלה בגרסה הזו, ואז להוסיף את המיומנות שוב.",
   "error.skill.managedSlug": "OpenBot נותן לכל סוכן מיומנות {slug} משלו. יש לתת למיומנות הזו שם אחר.",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md גדול מ-64 KB. יש לקצר אותו לפני הפרסום.",
   "error.skill.localNoRevisions": "למיומנות מקומית אין גרסאות שפורסמו.",

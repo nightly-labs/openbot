@@ -48,6 +48,7 @@ export interface LocalSkillListing {
 export interface LocalSkillTools {
   create(input: CreateLocalSkillInput): Effect.Effect<MarketplaceSkillDetail, ToolOperationFailed>;
   revise(input: ReviseLocalSkillInput): Effect.Effect<MarketplaceSkillDetail, ToolOperationFailed>;
+  staleOwnFolders(input: LocalSkillRevisionInput & { agentId: string; revision: number }): Effect.Effect<string[]>;
   list(): Effect.Effect<LocalSkillListing, ToolOperationFailed>;
   get(
     input: LocalSkillRevisionInput,
@@ -114,6 +115,11 @@ function skillToolSummary(skill: MarketplaceSkillDetail) {
   };
 }
 
+function staleOwnFolderNotice(revision: number, folders: readonly string[]): string {
+  const older = folders.length > 1 ? "have older copies" : "has an older copy";
+  return `Revision ${revision} is saved but not applied: ${folders.join(" and ")} still ${older}, and you keep using it. To apply it, replace the files there with revision ${revision} from read_local_skill (archivePath), then call install_local_skill with revision ${revision}.`;
+}
+
 function skillToolDetail(skill: MarketplaceSkillDetail) {
   return {
     ...skillToolSummary(skill),
@@ -142,7 +148,10 @@ export const runLocalSkillTool = Effect.fn("SkillTools.run")(function* (
       const input = yield* toolStep(() => reviseSkillSchema.parse(args));
       const skill = yield* api.revise({ agentId, ...input });
       onChanged?.({ action: "revised", skillId: skill.id, revision: skill.version, skillName: skill.name });
-      return skillToolDetail(skill);
+      const stale = yield* api.staleOwnFolders({ agentId, skillId: skill.id, revision: skill.version });
+      return stale.length > 0
+        ? { ...skillToolDetail(skill), notice: staleOwnFolderNotice(skill.version, stale) }
+        : skillToolDetail(skill);
     }
     case "read_local_skill": {
       const input = yield* toolStep(() => readSkillSchema.parse(args));

@@ -147,7 +147,7 @@ function skillSuggestionNote(target: SkillSuggestionTarget, question: string, ch
   const save =
     target.action === "create"
       ? "make the skill with create_skill."
-      : `read skill ${target.skillId} with read_local_skill, change it with revise_skill. revise_skill installs the new revision for you.`;
+      : `read skill ${target.skillId} with read_local_skill, change it with revise_skill. revise_skill installs the new revision for you or says how to apply it.`;
   return [
     "After your last answer, a review of this chat asked the user this question in your name:",
     "--- suggestion ---",

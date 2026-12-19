@@ -47,6 +47,8 @@ export const messages = {
   "error.skill.tooManySkills": "エージェントに追加できるスキルは {limit} 個までです。",
   "error.skill.ownSkillExists":
     "このエージェントには {slug} という名前の独自のスキルがすでにあります。エージェントにそのスキルの名前の変更か削除を頼んでから、このスキルをもう一度追加してください。",
+  "error.skill.ownCopyOlder":
+    "このエージェント独自の {slug} スキルは、このスキルの古いリビジョンです。そのファイルをこのリビジョンに置き換えてから、スキルをもう一度追加してください。",
   "error.skill.managedSlug":
     "OpenBot はすべてのエージェントに独自の {slug} スキルを提供します。このスキルには別の名前を付けてください。",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md が 64 KB を超えています。公開する前に短くしてください。",

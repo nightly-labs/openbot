@@ -46,6 +46,8 @@ export const messages = {
   "error.skill.tooManySkills": "Bir ajana en çok {limit} beceri eklenebilir.",
   "error.skill.ownSkillExists":
     "Bu ajanın zaten {slug} adlı kendi becerisi var. Ajandan o beceriyi yeniden adlandırmasını veya silmesini isteyin, ardından bu beceriyi yeniden ekleyin.",
+  "error.skill.ownCopyOlder":
+    "Bu ajanın kendi {slug} becerisi bu becerinin daha eski bir sürümü. Dosyalarını bu sürümle değiştirin, ardından beceriyi yeniden ekleyin.",
   "error.skill.managedSlug": "OpenBot her ajana kendi {slug} becerisini verir. Bu beceriye başka bir ad verin.",
   "error.skill.templateMarkdownTooLarge": "{name}: SKILL.md 64 KB'tan daha büyük. Yayımlamadan önce kısaltın.",
   "error.skill.localNoRevisions": "Yerel becerinin yayımlanmış revizyonu yok.",

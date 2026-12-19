@@ -36,6 +36,8 @@ const decodeLock = Schema.decodeUnknownSync(
   ),
 );
 
+const decodeNotice = Schema.decodeUnknownSync(Schema.Struct({ notice: Schema.optional(Schema.String) }));
+
 const SLUG = "report-format";
 const ROOTS = [".agents/skills", ".claude/skills"];
 const skillFile = (body: string) =>
@@ -264,6 +266,83 @@ async function main(): Promise<void> {
       assert.ok(Exit.isSuccess(created));
       const saved = await Effect.runPromise(library.get(report.events.at(-1)?.skillId ?? ""));
       assert.equal(saved.name, name);
+    });
+
+    await scenario("a revision of a skill saved from the agent's own folder says how to apply it", async () => {
+      const ownFolder = ".agents/skills/own-steps";
+      const own = (body: string) => `---\nname: own-steps\ndescription: Follow the user's steps.\n---\n${body}\n`;
+      await writeSkill(otherWorkspace, ownFolder, own("Step one."));
+      const created = await run("other", "create_skill", { sourcePath: ownFolder });
+      assert.ok(Exit.isSuccess(created));
+      const ownId = report.events.at(-1)?.skillId ?? "";
+
+      await writeSkill(otherWorkspace, "drafts/own-steps", own("Step two."));
+      const revised = await run("other", "revise_skill", {
+        skillId: ownId,
+        expectedRevision: 1,
+        sourcePath: "drafts/own-steps",
+      });
+      assert.ok(Exit.isSuccess(revised));
+      const { notice = "" } = decodeNotice(revised.value);
+      assert.ok(notice.includes(ownFolder) && notice.includes("revision 2"));
+      assert.equal(await readFile(join(otherWorkspace, ownFolder, "SKILL.md"), "utf8"), own("Step one."));
+
+      const refused = await run("other", "install_local_skill", { skillId: ownId, revision: 2 });
+      assert.ok(Exit.isFailure(refused));
+      assert.ok(String(refused.cause).includes("has an older revision of this skill"));
+
+      await writeSkill(otherWorkspace, ownFolder, own("Step two."));
+      assert.ok(Exit.isSuccess(await run("other", "install_local_skill", { skillId: ownId, revision: 2 })));
+      const lock = decodeLock(await readFile(join(otherWorkspace, ".openbot/skills-lock.json"), "utf8"));
+      assert.equal(lock.skills[ownId]?.version, 2);
+
+      await writeSkill(otherWorkspace, "drafts/own-steps", own("Step three."));
+      const next = await run("other", "revise_skill", {
+        skillId: ownId,
+        expectedRevision: 2,
+        sourcePath: "drafts/own-steps",
+      });
+      assert.ok(Exit.isSuccess(next));
+      assert.equal(decodeNotice(next.value).notice, undefined);
+      assert.equal(await readFile(join(otherWorkspace, ownFolder, "SKILL.md"), "utf8"), own("Step three."));
+    });
+
+    await scenario("a revision from the agent's own folder itself has no notice", async () => {
+      const ownFolder = ".agents/skills/own-notes";
+      const own = (body: string) => `---\nname: own-notes\ndescription: Keep the user's notes.\n---\n${body}\n`;
+      await writeSkill(callerWorkspace, ownFolder, own("Note one."));
+      const created = await run("caller", "create_skill", { sourcePath: ownFolder });
+      assert.ok(Exit.isSuccess(created));
+      await writeSkill(callerWorkspace, ownFolder, own("Note two."));
+      const revised = await run("caller", "revise_skill", {
+        skillId: report.events.at(-1)?.skillId ?? "",
+        expectedRevision: 1,
+        sourcePath: ownFolder,
+      });
+      assert.ok(Exit.isSuccess(revised));
+      assert.equal(decodeNotice(revised.value).notice, undefined);
+    });
+
+    await scenario("an own folder that is no saved revision gets no notice and keeps the old refusal", async () => {
+      const ownFolder = ".agents/skills/own-plan";
+      const own = (body: string) => `---\nname: own-plan\ndescription: Plan the user's week.\n---\n${body}\n`;
+      await writeSkill(callerWorkspace, ownFolder, own("Plan one."));
+      const created = await run("caller", "create_skill", { sourcePath: ownFolder });
+      assert.ok(Exit.isSuccess(created));
+      const planId = report.events.at(-1)?.skillId ?? "";
+      await writeSkill(callerWorkspace, ownFolder, own("My own plan."));
+      await writeSkill(callerWorkspace, "drafts/own-plan", own("Plan two."));
+      const revised = await run("caller", "revise_skill", {
+        skillId: planId,
+        expectedRevision: 1,
+        sourcePath: "drafts/own-plan",
+      });
+      assert.ok(Exit.isSuccess(revised));
+      assert.equal(decodeNotice(revised.value).notice, undefined);
+      const refused = await run("caller", "install_local_skill", { skillId: planId, revision: 2 });
+      assert.ok(Exit.isFailure(refused));
+      assert.ok(String(refused.cause).includes("already has its own skill"));
+      assert.equal(await readFile(join(callerWorkspace, ownFolder, "SKILL.md"), "utf8"), own("My own plan."));
     });
   } finally {
     await rm(base, { recursive: true, force: true }).catch((error: unknown) => {

@@ -46,6 +46,8 @@ export const messages = {
   "error.skill.tooManySkills": "Cada agente pode ter até {limit} habilidades.",
   "error.skill.ownSkillExists":
     "Este agente já tem uma habilidade própria chamada {slug}. Peça ao agente para renomear ou excluir essa habilidade e depois adicione esta habilidade de novo.",
+  "error.skill.ownCopyOlder":
+    "A habilidade própria {slug} deste agente é uma revisão anterior desta habilidade. Substitua os arquivos dela por esta revisão e depois adicione a habilidade de novo.",
   "error.skill.managedSlug":
     "O OpenBot dá a cada agente sua própria habilidade {slug}. Dê outro nome a esta habilidade.",
   "error.skill.templateMarkdownTooLarge": "{name}: o SKILL.md é maior que 64 KB. Encurte-o antes de publicar.",
