@@ -163,7 +163,7 @@ export const messages = {
   "provider.picker.effortLabel": "助手的推理強度",
   "provider.picker.effortFixed": "{effort}（由 {provider} 固定）",
   "provider.picker.effortLimited": "你的 Claude 設定或組織將推理強度限制為 {effort}。",
-  "provider.picker.fast": "極速",
+  "provider.picker.fast": "快速",
   "provider.picker.fastText": "響應更快，用量更多",
   "provider.picker.speed": "速度",
   "provider.picker.standard": "標準",
