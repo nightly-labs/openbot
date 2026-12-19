@@ -10,9 +10,11 @@ export interface IdleThread {
 
 export interface IdleThreadPoolOptions<Thread extends IdleThread, Released> {
   releaseAfterMs: number;
+  heldReleaseAfterMs?: number;
   scope(): Scope.Scope;
   idleLimit: number;
   canRelease(thread: Thread): boolean;
+  held?(thread: Thread): boolean;
   snapshot(thread: Thread): Released;
   dispose(thread: Thread): Effect.Effect<void, ProviderClientOperationError>;
   reopen(threadId: string, released: Released): Effect.Effect<unknown, ProviderClientOperationError>;
@@ -159,17 +161,24 @@ export class IdleThreadPool<Thread extends IdleThread, Released> {
   #arm(thread: Thread): void {
     this.#disarm(thread);
     if (!this.#options.canRelease(thread)) return;
+    const releaseAfterMs = this.#isHeld(thread)
+      ? (this.#options.heldReleaseAfterMs ?? this.#options.releaseAfterMs)
+      : this.#options.releaseAfterMs;
     thread.idleRelease = setTimeout(() => {
       thread.idleRelease = null;
       if (!this.#isIdle(thread)) return;
       Effect.runFork(this.#release(thread));
-    }, this.#options.releaseAfterMs);
+    }, releaseAfterMs);
     thread.idleRelease.unref?.();
   }
 
   #disarm(thread: Thread): void {
     if (thread.idleRelease) clearTimeout(thread.idleRelease);
     thread.idleRelease = null;
+  }
+
+  #isHeld(thread: Thread): boolean {
+    return this.#options.held?.(thread) === true;
   }
 
   #isIdle(thread: Thread): boolean {
@@ -201,7 +210,13 @@ export class IdleThreadPool<Thread extends IdleThread, Released> {
     limit: number,
   ) {
     const idle = [...this.#threads.values()]
-      .filter((thread) => thread.idleRelease !== null && thread.idleSince > 0 && this.#isIdle(thread))
+      .filter(
+        (thread) =>
+          thread.idleRelease !== null &&
+          thread.idleSince > 0 &&
+          this.#isIdle(thread) &&
+          (limit === 0 || !this.#isHeld(thread)),
+      )
       .sort((left, right) => left.idleSince - right.idleSince);
     for (const thread of idle.slice(0, Math.max(0, idle.length - limit))) {
       yield* this.#release(thread);
