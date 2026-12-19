@@ -529,6 +529,13 @@ export function MobileChatView({
   );
   const canPlaceFocus =
     focus && (focus.loaded || conversation?.messages.some((message) => message.id === focus.messageId));
+  const arrivedUnreadFocusId = online && focus?.unread && !focus.loaded && canPlaceFocus ? focus.messageId : null;
+  useEffect(() => {
+    if (!arrivedUnreadFocusId) return;
+    setFocus((current) =>
+      current?.messageId === arrivedUnreadFocusId && !current.loaded ? { ...current, loaded: true } : current,
+    );
+  }, [arrivedUnreadFocusId]);
   return (
     <ChatView
       target={target}
