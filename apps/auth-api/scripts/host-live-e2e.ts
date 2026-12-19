@@ -599,6 +599,27 @@ async function checkCredentialOutage(service: Unstable_DevWorker) {
   await attempt("an outage cannot confirm an old deletion", DELETED_HOST, lastToken, "outage", 503);
 }
 
+async function rowsWhilePending(
+  pending: Promise<unknown>,
+  rows: () => Promise<number | undefined>,
+): Promise<(number | undefined)[]> {
+  const samples: (number | undefined)[] = [];
+  const done = pending.then(
+    () => true,
+    () => true,
+  );
+  for (;;) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), 3_000);
+    });
+    const settled = await Promise.race([done, tick]);
+    clearTimeout(timer);
+    if (settled) return samples;
+    samples.push(await rows());
+  }
+}
+
 async function checkCredentialWait(service: Unstable_DevWorker) {
   const base = `ws://${service.address}:${service.port}`;
   for (const { id, kinds, expected } of READ_CASES) {
@@ -614,11 +635,12 @@ async function checkCredentialWait(service: Unstable_DevWorker) {
         (await probe(host ? { op: "host", hostId: id } : { op: "user", userId: id }, service)).rowsWritten;
       const before = await rows();
       const start = Date.now();
-      const reply = await upgradeReply(host ? `${base}/v2/remote/hosts/${id}/live` : `${base}/v1/live`, {
+      const pending = upgradeReply(host ? `${base}/v2/remote/hosts/${id}/live` : `${base}/v1/live`, {
         Authorization: `Bearer ${token}`,
         "x-probe-live": id === "expired-cache" ? "expire-on-store" : "measure",
-      });
-      const elapsedMs = Date.now() - start;
+      }).then((reply) => ({ reply, elapsedMs: Date.now() - start }));
+      const during = id === "timeout" ? await rowsWhilePending(pending, rows) : [];
+      const { reply, elapsedMs } = await pending;
       const { calls } = await probe({ op: "live-calls" }, service);
       const after = await rows();
       const read = host ? "readTruth" : id === "expired-cache" ? "sessionTruthRead,store" : "sessionTruthRead";
@@ -630,8 +652,9 @@ async function checkCredentialWait(service: Unstable_DevWorker) {
           calls?.join(",") === (dispatched ? `${read},fetch` : read) &&
           before !== undefined &&
           before === after &&
-          (id !== "timeout" || (elapsedMs >= 4_900 && elapsedMs < 7_500)),
-        { reply, elapsedMs, calls, before, after },
+          during.every((count) => count === before) &&
+          (id !== "timeout" || (elapsedMs >= 9_900 && elapsedMs < 12_500)),
+        { reply, elapsedMs, calls, before, during, after },
       );
     }
   }
