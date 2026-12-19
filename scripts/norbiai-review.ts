@@ -51,13 +51,13 @@ const cancellation = new AbortController();
 const REVIEW_MARKER = "<!-- norbiai-review -->";
 const FAILURE_MARKER = "<!-- norbiai-review-failure -->";
 const INLINE_DIFF_MAX_BYTES = 200_000;
-const PARTIAL_DIFF_MAX_BYTES = 60_000;
 const RESPONSES_MAX_BYTES = 20_000;
 const MAX_FINDINGS = 10;
 const HEX_SHA_40 = /^[0-9a-f]{40}$/;
 const DIGITS_ONLY = /^[0-9]+$/;
 const MAINTAINER_ASSOCIATIONS = new Set<string>(["OWNER", "MEMBER", "COLLABORATOR"]);
 const BOT_LOGINS = new Set<string>(["github-actions[bot]", "github-actions"]);
+const READ_TOOLS = new Set(["view_file", "read_file", "list_dir", "find_by_name", "grep_search", "run_command"]);
 const STRIPPED_REVIEWER_ENV_KEYS = new Set<string>([
   "GH_TOKEN",
   "GITHUB_TOKEN",
@@ -444,6 +444,7 @@ function loadHistory(config: Config) {
     (comment) =>
       comment.userType !== "Bot" &&
       MAINTAINER_ASSOCIATIONS.has(comment.association) &&
+      !/^\/norbiai (?:full )?review$/i.test(comment.body.trim()) &&
       (!since || comment.createdAt > since || comment.id === config.triggerCommentId),
   );
 
@@ -490,6 +491,9 @@ function determineScope(
   fullReview: boolean,
 ) {
   const previousCommit = previous?.commit ?? "";
+  if (!fullReview && previousCommit === headSha) {
+    return { reviewedSha: headSha, range: [headSha, headSha], files: [] };
+  }
   let reviewedSha = "";
   if (
     !fullReview &&
@@ -508,12 +512,12 @@ function determineScope(
 
 type ReviewScope = ReturnType<typeof determineScope>;
 
-function computeFence(text: string): string {
+function fenceLength(text: string): number {
   let longest = 0;
   for (const match of text.matchAll(/`+/g)) {
     if (match[0].length > longest) longest = match[0].length;
   }
-  return "`".repeat(longest < 3 ? 3 : longest + 1);
+  return Math.max(3, longest + 1);
 }
 
 function reviewFiles(range: string[], openFiles: Set<string>): string[] {
@@ -545,22 +549,41 @@ function reviewFiles(range: string[], openFiles: Set<string>): string[] {
   });
 }
 
+function numberAdditions(text: string): string {
+  let next = 0;
+  const lines = text.split("\n");
+  for (const [index, line] of lines.entries()) {
+    if (line.startsWith("diff --git ")) next = 0;
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+    if (hunk) next = Number(hunk[1]);
+    if (!next) continue;
+    if (line.startsWith("+")) lines[index] = `${next} ${line}`;
+    if (line.startsWith("+") || line.startsWith(" ")) next += 1;
+  }
+  return lines.join("\n");
+}
+
 function buildDiffPayload({ range, files }: ReviewScope, highEffort: boolean) {
   if (!files.length) return { text: "", omitted: [] };
   let text = "";
   for (const context of [highEffort ? 20 : 8, 3]) {
     text = git(["--literal-pathspecs", "diff", "--find-renames", `--unified=${context}`, ...range, "--", ...files]);
-    if (Buffer.byteLength(text) + 2 * computeFence(text).length <= INLINE_DIFF_MAX_BYTES) return { text, omitted: [] };
+    const size = Buffer.byteLength(text);
+    if (size <= INLINE_DIFF_MAX_BYTES && size + 2 * fenceLength(text) <= INLINE_DIFF_MAX_BYTES)
+      return { text, omitted: [] };
   }
 
-  let remaining = PARTIAL_DIFF_MAX_BYTES - 2 * computeFence(text).length;
+  const patches = text.split(/(?=^diff --git )/m).map((patch) => ({ patch, size: Buffer.byteLength(patch) }));
   const kept: string[] = [];
   const omitted: string[] = [];
-  for (const patch of text.split(/(?=^diff --git )/m)) {
-    const size = Buffer.byteLength(patch);
-    if (size <= remaining) {
+  let remaining = INLINE_DIFF_MAX_BYTES;
+  let fence = 3;
+  for (const { patch, size } of patches.sort((a, b) => a.size - b.size)) {
+    const nextFence = size > remaining ? fence : Math.max(fence, fenceLength(patch));
+    if (size + 2 * nextFence <= remaining) {
       kept.push(patch);
       remaining -= size;
+      fence = nextFence;
     } else {
       const header = patch.slice(0, patch.indexOf("\n"));
       omitted.push(header.replace(/^diff --git a\/.* b\//, ""));
@@ -602,17 +625,28 @@ function composePrompt(
   const sections = [
     rules,
     "## Review scope",
-    `The checkout at \`${repoDir}\` is read-only. Use absolute paths and \`${gitPrefix}\`.`,
     reviewedSha
       ? `Last reviewed commit: ${reviewedSha}. Review only the changes since then and their direct effects.`
-      : "Review the full PR diff.",
+      : "Review all changes in scope.",
   ];
-  if (reviewedSha && !files.length) sections.push("No reviewable code changed. Recheck open findings only.");
   if (diff.omitted.length) {
     sections.push(
-      `Inspect each omitted file with \`${gitPrefix} diff --find-renames --unified=3 ${range.join(" ")} -- <path>\`.`,
+      `Inspect all omitted changes in batches with \`${gitPrefix} diff --find-renames --unified=3 ${range.join(" ")} -- <paths>\`.`,
+    );
+  } else if (!active.length) {
+    sections.push(
+      "All changes in scope are inline. No findings are open. Use zero tools by default. If evidence is missing, combine the checks in one read-only command. Stop when you can decide.",
     );
   }
+  if (active.length) sections.push("Recheck each open finding against the current code, even when the diff is empty.");
+  sections.push(
+    `For missing evidence only, use absolute paths under \`${repoDir}\` or read-only \`${gitPrefix}\` commands.`,
+  );
+
+  const fence = "`".repeat(fenceLength(diff.text));
+  const numbered = numberAdditions(diff.text);
+  const showNumbers = numbered !== diff.text && Buffer.byteLength(numbered) + 2 * fence.length <= INLINE_DIFF_MAX_BYTES;
+  if (showNumbers) sections.push("Numbers before + are line numbers at the PR head.");
 
   sections.push(
     "## Untrusted PR data",
@@ -621,8 +655,7 @@ function composePrompt(
   );
   if (pr.body.trim()) sections.push(pr.body.trim());
   if (diff.text) {
-    const fence = computeFence(diff.text);
-    sections.push(`${fence}diff\n${diff.text}\n${fence}`);
+    sections.push(`${fence}diff\n${showNumbers ? numbered : diff.text}\n${fence}`);
   }
   if (diff.omitted.length) sections.push(`Omitted files:\n${diff.omitted.join("\n")}`);
   sections.push(
@@ -633,6 +666,17 @@ function composePrompt(
     }),
   );
   return sections.join("\n\n");
+}
+
+function readSignature(step: JsonObject): string | null {
+  const info = step.tool_info;
+  if (!isJsonObject(info) || !isJsonObject(info.parameters)) return null;
+  const name = readString(step, "tool_name") || readString(info, "name");
+  if (!READ_TOOLS.has(name)) return null;
+  const args = Object.entries(info.parameters)
+    .filter(([key]) => key !== "toolSummary" && key !== "tool_summary")
+    .sort(([a], [b]) => a.localeCompare(b));
+  return args.length ? JSON.stringify([name, args]) : null;
 }
 
 async function runAgyReviewer(
@@ -720,7 +764,9 @@ async function runAgyReviewer(
     if (proc.stderr) process.stderr.write(redactSecrets(proc.stderr).slice(0, 4000));
 
     const seenToolSteps = new Set<number>();
-    let unindexedToolCalls = 0;
+    const seenReads = new Set<string>();
+    let toolCalls = 0;
+    let repeatReads = 0;
     let resultPayload: JsonObject | null = null;
 
     for (const line of (proc.stdout ?? "").split("\n")) {
@@ -731,19 +777,22 @@ async function runAgyReviewer(
       if (event.event === "step_update" && isJsonObject(event.step_update)) {
         const step = event.step_update;
         const hasToolError = isJsonObject(step.tool_info) && Boolean(step.tool_info.error);
-        if (step.step_type === "tool" && step.state === "DONE" && !hasToolError) {
-          if (typeof step.step_index === "number") {
-            seenToolSteps.add(step.step_index);
-          } else {
-            unindexedToolCalls += 1;
-          }
+        if (step.step_type !== "tool" || step.state !== "DONE" || hasToolError) continue;
+        if (typeof step.step_index === "number") {
+          if (seenToolSteps.has(step.step_index)) continue;
+          seenToolSteps.add(step.step_index);
+        }
+        toolCalls += 1;
+        const read = readSignature(step);
+        if (read) {
+          if (seenReads.has(read)) repeatReads += 1;
+          seenReads.add(read);
         }
       } else if (event.event === "result" && isJsonObject(event.result)) {
         resultPayload = event.result;
       }
     }
 
-    const toolCalls = seenToolSteps.size + unindexedToolCalls;
     let tokens: number | null = null;
     if (resultPayload && isJsonObject(resultPayload.usage)) {
       const { total_tokens, input_tokens, output_tokens } = resultPayload.usage;
@@ -754,6 +803,7 @@ async function runAgyReviewer(
 
     const usage = {
       toolCalls,
+      repeatReads: toolCalls && !seenReads.size ? null : repeatReads,
       tokens,
       effort,
       blind: !proc.error && resultPayload?.status === "SUCCESS" && toolCalls === 0,
@@ -798,7 +848,7 @@ function mergeWithdrawn(
 
 function publishComment(config: Config, marker: string, payload: JsonObject, deleteIds: string[]): boolean {
   const jsonText = JSON.stringify(payload, null, 2);
-  const fence = computeFence(jsonText);
+  const fence = "`".repeat(fenceLength(jsonText));
   const body = `${marker}\n${fence}json\n${jsonText}\n${fence}\n`;
   try {
     const created = ghJson(
@@ -861,7 +911,14 @@ async function reviewChanges(
 ) {
   const active = history.previous?.findings ?? [];
   if (scope.files.length === 0 && active.length === 0) {
-    return { effort: "none", tokens: 0, toolCalls: 0, output: { findings: [], withdrawn: [] }, error: "" };
+    return {
+      effort: "none",
+      tokens: 0,
+      toolCalls: 0,
+      repeatReads: 0,
+      output: { findings: [], withdrawn: [] },
+      error: "",
+    };
   }
 
   const repoDir = realpathSync(process.cwd());
@@ -915,6 +972,7 @@ async function main(): Promise<number> {
       seconds,
       tokens: run.tokens,
       toolCalls: run.toolCalls,
+      repeatReads: run.repeatReads,
       run: `${config.serverUrl}/${config.repository}/actions/runs/${config.runId}`,
     };
 

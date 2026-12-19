@@ -127,7 +127,8 @@ Two ways past a finding:
 
 A rebuttal needs checkable evidence. "Intended", "out of scope", or a promise to fix it later
 leaves the finding active. Only comments from someone with `write` or `admin` access are read, and
-only those written after the last review plus the triggering comment.
+only those written after the last review plus the triggering comment. A review command alone
+starts a review and supplies no evidence for a withdrawal.
 
 ### The reviewer
 
@@ -150,8 +151,16 @@ The runner skips release notes, lockfiles, generated files, binary assets and ch
 in existing non-English catalogs. It reviews English text and code changes in all catalogs.
 A changed file with an open finding stays in the review.
 If there are no files to review and no open findings, it posts a pass without starting `agy`.
+
+The runner supplies the diff with line numbers on additions when they fit. If the diff exceeds
+200,000 bytes even with three lines of context, the runner includes the smallest complete file
+changes first. The reviewer must inspect the omitted changes and recheck all open findings.
+For other checks, it reads more code only when the diff lacks evidence for a specific risk.
+
 The JSON `meta` object records the reviewer commit (`reviewerSha`), effort, seconds, tokens and
-successful tool calls (`toolCalls`).
+successful tool calls (`toolCalls`). `repeatReads` counts repeated successful reads, searches and
+commands with the same arguments, excluding tool summaries. It is `null` if tools ran but no read
+had comparable arguments. The report does not include the arguments.
 
 Antigravity CLI runs in a separate workspace without GitHub credentials. The terminal sandbox
 has read-only access to the checkout. The runner denies file writes, URL access and MCP tools.
