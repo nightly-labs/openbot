@@ -31,6 +31,8 @@ export const messages = {
     "Deze aankoop van Google-app-aanroepen is gestopt. Stuur hem opnieuw met een nieuwe verzoek-ID.",
   "error.billing.mediaContentRefused":
     "De veiligheidscontrole van het model heeft de prompt of de afbeeldingen geweigerd. Die weigert vaak echte personen, bekende personages, merken, geweld en inhoud voor volwassenen. Pas ze aan en probeer het opnieuw. Er zijn geen credits gebruikt.",
+  "error.billing.mediaResultInvalid":
+    "Het model gaf een bestand terug dat geen afbeelding of video is. Probeer een ander model.",
   "error.billing.noLicense": "Dit account heeft geen licentie.",
   "error.billing.countryRequired":
     "Geef je factuurland op voordat je betaalt. Werk OpenBot bij om dit te doen en probeer het opnieuw.",

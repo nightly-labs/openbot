@@ -31,6 +31,8 @@ export const messages = {
     "Dieser Kauf von Google-App-Aufrufen wurde gestoppt. Sende ihn mit einer neuen Anfrage-ID erneut.",
   "error.billing.mediaContentRefused":
     "Die Sicherheitsprüfung des Modells hat den Prompt oder die Bilder abgelehnt. Sie lehnt oft echte Personen, bekannte Figuren, Marken, Gewalt und Inhalte für Erwachsene ab. Ändere sie und versuche es erneut. Es wurden keine Credits verbraucht.",
+  "error.billing.mediaResultInvalid":
+    "Das Modell hat eine Datei zurückgegeben, die kein Bild und kein Video ist. Versuche ein anderes Modell.",
   "error.billing.licenseOneUser": "Diese Lizenz gilt für 1 Nutzer. Wechsle zu Team, um Nutzer hinzuzufügen.",
   "error.billing.licensePlanChange":
     "Diese Lizenz kann nicht zu diesem Tarif wechseln. Kündige sie und kaufe den neuen Tarif.",

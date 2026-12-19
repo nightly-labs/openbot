@@ -1,7 +1,8 @@
-import type {
-  CreditMediaGenerationKind,
-  CreditMediaInputRole,
-  CreditMediaJobStatus,
+import {
+  CREDIT_MEDIA_OUTPUT_PREFIX_BYTES,
+  type CreditMediaGenerationKind,
+  type CreditMediaInputRole,
+  type CreditMediaJobStatus,
 } from "@openbot/contracts/credit-media";
 import { type DynamicRecord, isDynamicRecord, isNumber, isOneOf, isString } from "@openbot/contracts/runtime-values";
 import { Effect, Schema } from "effect";
@@ -255,6 +256,62 @@ export class HttpMediaGateway implements MediaGateway {
     if (!response.body) return yield* invalidResponse();
     return response;
   }).bind(this);
+}
+
+export interface PeekedMediaOutput {
+  prefix: Uint8Array;
+  body: ReadableStream<Uint8Array>;
+}
+
+function joined(chunks: readonly Uint8Array[]): Uint8Array {
+  const bytes = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.byteLength, 0));
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
+
+async function peekBody(source: ReadableStream<Uint8Array>): Promise<PeekedMediaOutput> {
+  const reader = source.getReader();
+  const chunks: Uint8Array[] = [];
+  let read = 0;
+  let ended = false;
+  try {
+    while (!ended && read < CREDIT_MEDIA_OUTPUT_PREFIX_BYTES) {
+      const next = await reader.read();
+      ended = next.done;
+      if (next.value) {
+        chunks.push(next.value);
+        read += next.value.byteLength;
+      }
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  }
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+      if (ended) controller.close();
+    },
+    async pull(controller) {
+      const next = await reader.read();
+      if (next.done) controller.close();
+      else controller.enqueue(next.value);
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+  return { prefix: joined(chunks), body };
+}
+
+export function peekMediaOutput(response: Response): Effect.Effect<PeekedMediaOutput, MediaGatewayError> {
+  const source = response.body;
+  if (!source) return Effect.fail(invalidResponse());
+  return Effect.tryPromise({ try: () => peekBody(source), catch: networkError });
 }
 
 export function mediaGatewayFromBinding(binding: Fetcher | undefined): MediaGateway | null {

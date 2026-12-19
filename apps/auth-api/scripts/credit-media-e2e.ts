@@ -27,6 +27,7 @@ const OWNER = "owner";
 const OUTSIDER = "outsider";
 const SERVER_ID = "host-studio";
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+const SIGN_IN_PAGE = new TextEncoder().encode("\n  <!doctype html><html><head><title>Sign in</title></head></html>");
 const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 4, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]);
 
 const checks: { name: string; passed: boolean; detail?: unknown }[] = [];
@@ -141,6 +142,7 @@ interface FakeJob {
   status: string;
   outputs: number;
   failure?: string;
+  page?: "html" | "text" | "gone";
 }
 
 interface FakeSubmit {
@@ -257,6 +259,9 @@ function fakeGateway() {
     const index = Number(job[4]);
     if (!(index < stored.outputs)) return Response.json({ error: { code: "not_found" } }, { status: 404 });
     outputs.push(`${key}/${index}`);
+    if (stored.page === "gone") return Response.json({ error: { code: "expired" } }, { status: 410 });
+    if (stored.page === "text") return new Response("error code: 1015", { headers: { "Content-Type": "image/png" } });
+    if (stored.page) return new Response(SIGN_IN_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8" } });
     return new Response(PNG, { headers: { "Content-Type": "image/png", "Content-Length": String(PNG.length) } });
   };
   const find = (providerJobId: string) => {
@@ -287,6 +292,9 @@ function fakeGateway() {
       const [, job] = find(providerJobId);
       job.status = "completed";
       job.outputs = count;
+    },
+    servePage: (providerJobId: string, page: "html" | "text" | "gone" = "html") => {
+      find(providerJobId)[1].page = page;
     },
     forget: (providerJobId: string) => {
       jobs.delete(find(providerJobId)[0]);
@@ -530,6 +538,13 @@ async function gatewayFlow() {
   );
   const missingOutput = await failure(service.output(owner, image.jobId, 5));
   check("an output index past the list is not found", missingOutput.code === "media_job_not_found", missingOutput);
+  upstream.servePage(imageProvider);
+  const pageOutput = await failure(service.output(owner, image.jobId, 1));
+  check(
+    "an output that is a web page, not an image, is refused and not sent on",
+    pageOutput.code === "media_result_invalid" && pageOutput.status === 422,
+    pageOutput,
+  );
 
   const videoRequest = submission("video-one", { resolution: "1080p", duration: 10, audio: true }, [
     { role: "first", bytes: PNG, mimeType: "image/png" },
@@ -756,6 +771,47 @@ async function gatewayFlow() {
     "a completed job with no files is failed and uses no credits",
     emptyView.status === "failed" && emptyView.credits === 0,
     emptyView,
+  );
+  const pageBefore = await balance(owner);
+  const pageJob = await run(service.submit(owner, OWNER, submission("image-one")));
+  const pageProvider = upstream.lastJobId();
+  upstream.complete(pageProvider, 1);
+  upstream.servePage(pageProvider);
+  const sweepCheck = service.checker();
+  const pageCheck = sweepCheck ? await run(sweepCheck(pageProvider, pageJob.jobId, "router")) : null;
+  const spendsBeforePage = ledgerSpends().length;
+  const pageView = await run(service.job(owner, pageJob.jobId));
+  check(
+    "a completed job whose file is a web page, not an image, is failed in the poll and in the sweep, and uses no credits",
+    pageView.status === "failed" &&
+      pageView.credits === 0 &&
+      pageView.outputs.length === 0 &&
+      ledgerSpends().length === spendsBeforePage &&
+      (await balance(owner)) === pageBefore &&
+      pageCheck?.status === "failed" &&
+      pageCheck.reason === "not_media",
+    { pageView, pageCheck },
+  );
+  const textJob = await run(service.submit(owner, OWNER, submission("image-one")));
+  upstream.complete(upstream.lastJobId(), 1);
+  upstream.servePage(upstream.lastJobId(), "text");
+  const textView = await run(service.job(owner, textJob.jobId));
+  const goneJob = await run(service.submit(owner, OWNER, submission("image-one")));
+  const goneProvider = upstream.lastJobId();
+  upstream.complete(goneProvider, 1);
+  upstream.servePage(goneProvider, "gone");
+  const goneCheck = sweepCheck ? await run(sweepCheck(goneProvider, goneJob.jobId, "router")) : null;
+  const goneView = await run(service.job(owner, goneJob.jobId));
+  check(
+    "a plain-text error body declared as a PNG fails, and an output that is gone (410) fails in the poll and the sweep, with no credits used",
+    textView.status === "failed" &&
+      textView.credits === 0 &&
+      goneView.status === "failed" &&
+      goneView.credits === 0 &&
+      goneCheck?.status === "failed" &&
+      goneCheck.reason === "not_found" &&
+      (await balance(owner)) === pageBefore,
+    { textView, goneView, goneCheck },
   );
 
   const studioBefore = await balance(studio);

@@ -13,6 +13,7 @@ import {
   type CreditMediaUnavailableModel,
   creditMediaCost,
   creditMediaRequiredInput,
+  isCreditMediaOutput,
 } from "@openbot/contracts/credit-media";
 import {
   WORKFLOW_CREDIT_MODEL_PREFIX,
@@ -521,6 +522,8 @@ export class CreditMediaWorkflows {
     const bytes = yield* this.#again(this.#options.gateway.output(done.jobId, output.index), patient).pipe(
       Effect.mapError(failedOf),
     );
+    if (!isCreditMediaOutput(output.mimeType, bytes))
+      return yield* mediaFail(sourceText("error.billing.mediaResultInvalid"));
     return { bytes, mimeType: output.mimeType, credits: done.credits } satisfies CreditMediaMade;
   });
 

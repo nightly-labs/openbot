@@ -46,6 +46,7 @@ export const messages = {
   "error.billing.mediaBusy": "ระบบสร้างไม่ว่างในขณะนี้ ลองอีกครั้งในอีกสักครู่",
   "error.billing.mediaJobNotFound": "ไม่พบการสร้างนี้",
   "error.billing.mediaResultUnavailable": "ผลลัพธ์ของการสร้างนี้ไม่พร้อมใช้งานในขณะนี้ ลองอีกครั้งภายหลัง",
+  "error.billing.mediaResultInvalid": "โมเดลส่งไฟล์ที่ไม่ใช่รูปภาพหรือวิดีโอกลับมา ลองใช้โมเดลอื่น",
   "error.billing.mediaSignInRequired": "ลงชื่อเข้าใช้หรือใช้เซิร์ฟเวอร์เพื่อสร้างด้วยเครดิต",
   "error.billing.licenseOneUser": "ไลเซนส์นี้สำหรับผู้ใช้ 1 คน เปลี่ยนเป็น Team เพื่อเพิ่มผู้ใช้",
   "error.billing.licensePlanChange": "ไลเซนส์นี้เปลี่ยนเป็นแพ็กเกจนั้นไม่ได้ ยกเลิกแล้วซื้อแพ็กเกจใหม่",

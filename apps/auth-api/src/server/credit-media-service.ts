@@ -19,6 +19,7 @@ import {
   creditMediaCost,
   creditMediaRequestProblem,
   creditMediaRequiredInput,
+  isCreditMediaOutput,
   parseCreditMediaJobRequest,
   parseCreditMediaModel,
 } from "@openbot/contracts/credit-media";
@@ -60,6 +61,7 @@ import {
   type MediaGatewayInput,
   type MediaGatewayJob,
   type MediaGatewayModel,
+  peekMediaOutput,
 } from "./media-gateway";
 import { replicaFirstRow } from "./token-owner-reads";
 
@@ -188,6 +190,8 @@ function failureOf(outcome: CreditHoldOutcome | null): CreditMediaFailure {
 const [CONTENT_POLICY_FAILURE] = CREDIT_MEDIA_FAILURE_REASONS;
 const NOT_FOUND_REASON = "not_found";
 const NO_OUTPUT_REASON = "no_output";
+const NOT_MEDIA_REASON = "not_media";
+const GONE_STATUSES: ReadonlySet<number> = new Set([404, 410]);
 
 function releasedResult(state: MediaGatewayJob): CreditJobRelease {
   if (state.status === "canceled") return { outcome: "canceled" };
@@ -267,6 +271,26 @@ function invalidRequest(): BillingError {
 
 function modelUnavailable(): BillingError {
   return new BillingError(404, "media_model_unavailable", sourceText("error.billing.mediaModelUnavailable"));
+}
+
+function resultNotMedia(): BillingError {
+  return new BillingError(422, "media_result_invalid", sourceText("error.billing.mediaResultInvalid"));
+}
+
+function firstOutputIsMedia(
+  gateway: MediaGateway,
+  upstream: string,
+  providerJobId: string,
+  artifact: MediaGatewayArtifact,
+): Effect.Effect<boolean, MediaGatewayError> {
+  return gateway.output(upstream, providerJobId, 0).pipe(
+    Effect.flatMap(peekMediaOutput),
+    Effect.flatMap(({ prefix, body }) =>
+      Effect.promise(() => body.cancel().catch(() => undefined)).pipe(
+        Effect.as(isCreditMediaOutput(artifact.mimeType, prefix)),
+      ),
+    ),
+  );
 }
 
 function notFound(): BillingError {
@@ -666,8 +690,17 @@ export class CreditMediaService {
       return this.#releasedView(yield* this.#settle(hold, releasedResult(state)));
     if (state.status !== "completed") return this.#view(hold, state.status, state.pollAfterSeconds, []);
     const artifacts = yield* this.#artifacts(gateway, upstream, hold.providerJobId, trace);
-    if (artifacts.length === 0)
-      return this.#releasedView(yield* this.#settle(hold, { outcome: "failed", reason: NO_OUTPUT_REASON }));
+    const [first] = artifacts;
+    if (!first) return this.#releasedView(yield* this.#settle(hold, { outcome: "failed", reason: NO_OUTPUT_REASON }));
+    const media = yield* Effect.result(firstOutputIsMedia(gateway, upstream, hold.providerJobId, first));
+    if (Result.isFailure(media)) {
+      logUpstream("download", media.failure, trace);
+      if (GONE_STATUSES.has(media.failure.status))
+        return this.#releasedView(yield* this.#settle(hold, { outcome: "failed", reason: NOT_FOUND_REASON }));
+      return yield* busy();
+    }
+    if (!media.success)
+      return this.#releasedView(yield* this.#settle(hold, { outcome: "failed", reason: NOT_MEDIA_REASON }));
     const charged = yield* this.#settle(hold, { outcome: "completed" });
     return this.#view(charged, "completed", 0, outputsOf(artifacts));
   }).bind(this);
@@ -691,12 +724,16 @@ export class CreditMediaService {
     const upstream = hold.upstream ?? LEGACY_MEDIA_UPSTREAM;
     const artifact = (yield* this.#artifacts(gateway, upstream, hold.providerJobId, trace))[index];
     if (!artifact) return yield* notFound();
-    const response = yield* gateway.output(upstream, hold.providerJobId, index).pipe(
-      Effect.mapError((error) => {
-        logUpstream("download", error, trace);
-        return new BillingError(503, "media_result_unavailable", sourceText("error.billing.mediaResultUnavailable"));
-      }),
-    );
+    const unavailable = (error: MediaGatewayError) => {
+      logUpstream("download", error, trace);
+      return new BillingError(503, "media_result_unavailable", sourceText("error.billing.mediaResultUnavailable"));
+    };
+    const response = yield* gateway.output(upstream, hold.providerJobId, index).pipe(Effect.mapError(unavailable));
+    const peeked = yield* peekMediaOutput(response).pipe(Effect.mapError(unavailable));
+    if (!isCreditMediaOutput(artifact.mimeType, peeked.prefix)) {
+      yield* Effect.promise(() => peeked.body.cancel().catch(() => undefined));
+      return yield* resultNotMedia();
+    }
     const headers = new Headers({
       "Content-Type": artifact.mimeType,
       "Cache-Control": "private, no-store",
@@ -705,7 +742,7 @@ export class CreditMediaService {
     });
     const length = response.headers.get("Content-Length");
     if (length) headers.set("Content-Length", length);
-    return new Response(response.body, { status: 200, headers });
+    return new Response(peeked.body, { status: 200, headers });
   }).bind(this);
 
   checker(): CreditJobChecker | null {
@@ -717,14 +754,17 @@ export class CreditMediaService {
       return gateway.status(upstream, providerJobId).pipe(
         Effect.flatMap((state) => {
           if (state.status === "completed")
-            return gateway
-              .result(upstream, providerJobId)
-              .pipe(
-                Effect.map(
-                  (artifacts): CreditJobCheck =>
-                    artifacts.length > 0 ? { status: "completed" } : { status: "failed", reason: NO_OUTPUT_REASON },
-                ),
-              );
+            return gateway.result(upstream, providerJobId).pipe(
+              Effect.flatMap(([first]) => {
+                if (!first) return Effect.succeed<CreditJobCheck>({ status: "failed", reason: NO_OUTPUT_REASON });
+                return firstOutputIsMedia(gateway, upstream, providerJobId, first).pipe(
+                  Effect.map(
+                    (media): CreditJobCheck =>
+                      media ? { status: "completed" } : { status: "failed", reason: NOT_MEDIA_REASON },
+                  ),
+                );
+              }),
+            );
           if (state.status === "failed" || state.status === "canceled") {
             const { outcome, ...reason } = releasedResult(state);
             return Effect.succeed<CreditJobCheck>({ status: outcome, ...reason });
@@ -732,7 +772,7 @@ export class CreditMediaService {
           return Effect.succeed<CreditJobCheck>({ status: "running" });
         }),
         Effect.catchIf(
-          (error) => error.status === 404,
+          (error) => GONE_STATUSES.has(error.status),
           () => Effect.succeed<CreditJobCheck>({ status: "failed", reason: NOT_FOUND_REASON }),
         ),
         Effect.tapError((error) =>

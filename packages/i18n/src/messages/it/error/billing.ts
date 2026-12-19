@@ -31,6 +31,8 @@ export const messages = {
     "Questo acquisto di chiamate alle app Google è stato interrotto. Invialo di nuovo con un nuovo ID richiesta.",
   "error.billing.mediaContentRefused":
     "Il controllo di sicurezza del modello ha rifiutato il prompt o le immagini. Spesso rifiuta persone reali, personaggi famosi, marchi, violenza e contenuti per adulti. Modificali e riprova. Non sono stati usati crediti.",
+  "error.billing.mediaResultInvalid":
+    "Il modello ha restituito un file che non è né un'immagine né un video. Prova un altro modello.",
   "error.billing.licenseOneUser": "Questa licenza è per 1 utente. Passa a Team per aggiungere utenti.",
   "error.billing.licensePlanChange":
     "Questa licenza non può passare a quel piano. Annullala e acquista il nuovo piano.",
