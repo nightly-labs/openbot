@@ -31,7 +31,7 @@ interface SyncTargetsResult {
   failures: { target: string; error: unknown }[];
 }
 
-export class ManagedSkillService {
+class ManagedSkillService {
   #content: string | null = null;
 
   constructor(
