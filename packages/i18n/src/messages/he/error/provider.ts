@@ -542,6 +542,10 @@ export const messages = {
     "Gemini לא יכול לפתוח את קובץ ההגדרות שלו במחשב הזה, ולכן אינו יכול להתחבר. יש לסגור את האפליקציות האחרות שמשתמשות ב-Gemini, ואז לסגור ולפתוח שוב את OpenBot.",
   "error.provider.geminiVerificationRequired":
     "נדרש אימות של החשבון שלך ב-Google לפני ש-Gemini יוכל לענות. יש לאמת את חשבון Google בדפדפן, ואז לשלוח את ההודעה שוב.",
+  "error.provider.geminiSignInVerifyAccount":
+    'נדרש אימות של חשבון Google הזה ב-Google לפני ש-Gemini יוכל להשתמש בו. בדף Antigravity בדפדפן יש ללחוץ על "Verify" ולהשלים את השלבים של Google, ואז לנסות שוב.',
+  "error.provider.geminiSignInAccountRefused":
+    "חברת Google לא מאפשרת לחשבון Google הזה להשתמש ב-Gemini. דף Antigravity בדפדפן מציג את הסיבה. יש לתקן את הבעיה בדף הזה, או להשתמש בחשבון Google אחר, ואז לנסות שוב.",
   "error.provider.keyProviderRefused":
     "{provider} דחה את מפתח ה-API השמור. יש להחליף או להסיר את המפתח בהגדרות, ואז לנסות שוב.",
   "error.provider.keyProviderNoBalance":

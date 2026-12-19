@@ -1962,6 +1962,7 @@ export class ProviderRuntime implements ProviderPort {
               env: { ...signIn.env, ...this.#signInVariables(provider) },
               methodId: signIn.methodId,
               timeoutMs: signIn.timeoutMs,
+              refusal: signIn.refusal,
               ...(fresh
                 ? {
                     logout: true,

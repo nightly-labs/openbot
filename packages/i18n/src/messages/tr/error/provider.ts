@@ -573,6 +573,10 @@ export const messages = {
     "Gemini bu bilgisayarda ayar dosyasını açamıyor, bu yüzden oturum açamıyor. Gemini kullanan diğer uygulamaları kapatın, ardından OpenBot'u kapatıp yeniden açın.",
   "error.provider.geminiVerificationRequired":
     "Gemini'nin yanıt verebilmesi için Google'ın hesabınızı doğrulaması gerekiyor. Google hesabınızı bir tarayıcıda doğrulayın, ardından mesajınızı yeniden gönderin.",
+  "error.provider.geminiSignInVerifyAccount":
+    "Gemini'nin bu Google hesabını kullanabilmesi için Google'ın hesabı doğrulaması gerekiyor. Tarayıcınızdaki Antigravity sayfasında \"Verify\" düğmesine tıklayın ve Google adımlarını tamamlayın. Ardından tekrar deneyin.",
+  "error.provider.geminiSignInAccountRefused":
+    "Google, bu Google hesabının Gemini'yi kullanmasına izin vermiyor. Tarayıcınızdaki Antigravity sayfası nedenini gösteriyor. Sorunu o sayfada giderin veya başka bir Google hesabı kullanın. Ardından tekrar deneyin.",
   "error.provider.keyProviderRefused":
     "{provider} kayıtlı API anahtarını reddetti. Ayarlar'da anahtarı değiştirin veya kaldırın, ardından yeniden deneyin.",
   "error.provider.keyProviderNoBalance":

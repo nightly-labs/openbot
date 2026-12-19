@@ -586,6 +586,10 @@ export const messages = {
     "Gemini がこのコンピューターで設定ファイルを開けないため、サインインできません。Gemini を使うほかのアプリを終了してから、OpenBot を終了してもう一度開いてください。",
   "error.provider.geminiVerificationRequired":
     "Gemini が応答するには、Google でアカウントの確認が必要です。ブラウザーで Google アカウントを確認してから、もう一度メッセージを送信してください。",
+  "error.provider.geminiSignInVerifyAccount":
+    "Gemini がこの Google アカウントを使うには、Google でアカウントの確認が必要です。ブラウザーの Antigravity のページで「Verify」をクリックし、Google の手順を完了してください。その後、もう一度お試しください。",
+  "error.provider.geminiSignInAccountRefused":
+    "Google は、この Google アカウントでの Gemini の利用を許可していません。ブラウザーの Antigravity のページに理由が表示されています。そのページで問題を解決するか、別の Google アカウントを使ってください。その後、もう一度お試しください。",
   "error.provider.keyProviderRefused":
     "{provider} は保存された API キーを拒否しました。設定でキーを置き換えるか削除してから、もう一度お試しください。",
   "error.provider.keyProviderNoBalance":

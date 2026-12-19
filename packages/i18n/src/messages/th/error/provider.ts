@@ -516,6 +516,10 @@ export const messages = {
     "Gemini เปิดไฟล์การตั้งค่าบนคอมพิวเตอร์เครื่องนี้ไม่ได้ จึงลงชื่อเข้าใช้ไม่ได้ ปิดแอปอื่นที่ใช้ Gemini แล้วปิดและเปิด OpenBot อีกครั้ง",
   "error.provider.geminiVerificationRequired":
     "Google ต้องยืนยันบัญชีของคุณก่อน Gemini จะตอบได้ ยืนยันบัญชี Google ในเบราว์เซอร์ แล้วส่งข้อความอีกครั้ง",
+  "error.provider.geminiSignInVerifyAccount":
+    "Google ต้องยืนยันบัญชี Google นี้ก่อนที่ Gemini จะใช้งานได้ ในหน้า Antigravity ในเบราว์เซอร์ ให้คลิก “Verify” และทำตามขั้นตอนของ Google ให้เสร็จ แล้วลองอีกครั้ง",
+  "error.provider.geminiSignInAccountRefused":
+    "Google ไม่อนุญาตให้บัญชี Google นี้ใช้ Gemini หน้า Antigravity ในเบราว์เซอร์จะแสดงเหตุผล แก้ไขปัญหาในหน้านั้น หรือใช้บัญชี Google อื่น แล้วลองอีกครั้ง",
   "error.provider.keyProviderRefused": "{provider} ปฏิเสธ API key ที่บันทึกไว้ แทนที่หรือนำคีย์ออกในการตั้งค่า แล้วลองอีกครั้ง",
   "error.provider.keyProviderNoBalance": "บัญชี {provider} ของ API key ที่บันทึกไว้ไม่มียอดเงินคงเหลือ เพิ่มเครดิตในบัญชี แล้วลองอีกครั้ง",
   "error.provider.keyProviderLowCredit":

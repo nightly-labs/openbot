@@ -577,6 +577,10 @@ export const messages = {
     "Gemini no puede abrir su archivo de ajustes en este ordenador, así que no puede iniciar sesión. Cierra las otras apps que usan Gemini y luego cierra y vuelve a abrir OpenBot.",
   "error.provider.geminiVerificationRequired":
     "Google debe verificar tu cuenta antes de que Gemini pueda responder. Verifica tu cuenta de Google en un navegador y vuelve a enviar tu mensaje.",
+  "error.provider.geminiSignInVerifyAccount":
+    "Google debe verificar esta cuenta de Google antes de que Gemini pueda usarla. En la página de Antigravity de tu navegador, haz clic en «Verify» y completa los pasos de Google. Después, vuelve a intentarlo.",
+  "error.provider.geminiSignInAccountRefused":
+    "Google no permite que esta cuenta de Google use Gemini. La página de Antigravity de tu navegador muestra el motivo. Soluciona el problema en esa página o usa otra cuenta de Google. Después, vuelve a intentarlo.",
   "error.provider.keyProviderRefused":
     "{provider} rechazó la clave de API guardada. Reemplaza o elimina la clave en Ajustes y vuelve a intentarlo.",
   "error.provider.keyProviderNoBalance":

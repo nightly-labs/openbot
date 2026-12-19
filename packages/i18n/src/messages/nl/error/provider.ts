@@ -571,6 +571,10 @@ export const messages = {
     "Gemini kan zijn instellingenbestand op deze computer niet openen en kan dus niet inloggen. Sluit de andere apps die Gemini gebruiken en sluit en open OpenBot daarna opnieuw.",
   "error.provider.geminiVerificationRequired":
     "Google moet je account verifiëren voordat Gemini kan antwoorden. Verifieer je Google-account in een browser en stuur je bericht daarna opnieuw.",
+  "error.provider.geminiSignInVerifyAccount":
+    "Google moet dit Google-account verifiëren voordat Gemini het kan gebruiken. Klik op de Antigravity-pagina in je browser op “Verify” en rond de stappen van Google af. Probeer het daarna opnieuw.",
+  "error.provider.geminiSignInAccountRefused":
+    "Google laat dit Google-account Gemini niet gebruiken. De Antigravity-pagina in je browser toont de reden. Los het probleem op die pagina op of gebruik een ander Google-account. Probeer het daarna opnieuw.",
   "error.provider.keyProviderRefused":
     "{provider} heeft de opgeslagen API-sleutel geweigerd. Vervang of verwijder de sleutel in Instellingen en probeer het opnieuw.",
   "error.provider.keyProviderNoBalance":

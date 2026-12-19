@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
+import { antigravitySignInRefusal } from "../src/backend/acp-flavor-antigravity";
 import { isGoogleLocalSignInPage, startAcpAuthentication } from "../src/backend/acp-sign-in";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-sign-in-errors-e2e");
@@ -76,6 +77,62 @@ process.stdin.on("data", (chunk) => {
 setInterval(() => {}, 1000);
 `;
 
+const REFUSAL_AGENT = `
+const { appendFileSync, mkdirSync } = require("node:fs");
+const { join } = require("node:path");
+const NL = String.fromCharCode(10);
+const logLine = process.argv[2];
+const flag = (name) => process.argv.find((arg) => arg.startsWith(name))?.slice(name.length);
+const folder = join(flag("--gemini-dir="), flag("--app-data-dir="), "log");
+const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
+let buffer = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (chunk) => {
+  buffer += chunk;
+  let index;
+  while ((index = buffer.indexOf(NL)) >= 0) {
+    const line = buffer.slice(0, index);
+    buffer = buffer.slice(index + 1);
+    if (!line.trim()) continue;
+    const message = JSON.parse(line);
+    if (message.method === "initialize")
+      write({ id: message.id, result: { protocolVersion: 1, authMethods: [{ id: "oauth-personal", name: "Google" }], agentCapabilities: {} } });
+    else if (message.method === "authenticate") {
+      mkdirSync(folder, { recursive: true });
+      appendFileSync(join(folder, "acp-server-20261213_000000-" + process.pid + ".log"), logLine + NL);
+    }
+  }
+});
+setInterval(() => {}, 1000);
+`;
+
+const signInLogLine = (failure: string) =>
+  `I1213 21:48:37.270841     401 login_telemetry.go:434] [auth-login] attempt=1 done browser_open_result=started error_kind=${failure === "verification_required" ? "api_error" : failure} failure_kind=${failure} last_step=code_exchanged outcome=error`;
+
+const REFUSAL_CASES = [
+  {
+    name: "verification-required",
+    logLine: signInLogLine("verification_required"),
+    expected: sourceText("error.provider.geminiSignInVerifyAccount"),
+  },
+  {
+    name: "ineligible",
+    logLine: signInLogLine("ineligible"),
+    expected: sourceText("error.provider.geminiSignInAccountRefused"),
+  },
+  {
+    name: "network-error",
+    logLine: signInLogLine("net_error"),
+    expected: sourceText("error.provider.acpSignInTimedOut"),
+  },
+  {
+    name: "refusal-of-an-earlier-attempt",
+    earlierLogLine: signInLogLine("verification_required"),
+    logLine: "I1213 21:48:37.270841     401 login_telemetry.go:221] [auth-login] attempt=1 step=started",
+    expected: sourceText("error.provider.acpSignInTimedOut"),
+  },
+] as const;
+
 const CASES = [
   { mode: "silent", expected: sourceText("error.provider.acpSignInNoStart") },
   { mode: "no-browser", expected: sourceText("error.provider.geminiNoBrowserUseCode") },
@@ -95,13 +152,20 @@ interface LocalPageReport {
   error: string | null;
 }
 
+interface RefusalReport {
+  name: string;
+  error: string | null;
+  endedByRefusal: boolean;
+}
+
 const report: {
   passed: boolean;
   cases: CaseReport[];
   localPage: LocalPageReport[];
+  refusals: RefusalReport[];
   pageCheck: Record<string, boolean>;
   error?: string;
-} = { passed: false, cases: [], localPage: [], pageCheck: {} };
+} = { passed: false, cases: [], localPage: [], refusals: [], pageCheck: {} };
 
 async function signIn(fake: string, mode: string): Promise<string | null> {
   const exit = await Effect.runPromiseExit(
@@ -162,7 +226,58 @@ async function signInThroughLocalPage(
   return { name, opened, error };
 }
 
+async function signInWithRefusalLog(
+  fake: string,
+  entry: (typeof REFUSAL_CASES)[number],
+  timeoutMs: number,
+): Promise<RefusalReport> {
+  const geminiDir = await mkdtemp(join(root, `${entry.name}-`));
+  if ("earlierLogLine" in entry) {
+    await mkdir(join(geminiDir, "antigravity-acp", "log"), { recursive: true });
+    await writeFile(
+      join(geminiDir, "antigravity-acp", "log", "acp-server-20261212_000000-1.log"),
+      `${entry.earlierLogLine}\n`,
+    );
+  }
+  const exit = await Effect.runPromiseExit(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const login = yield* startAcpAuthentication({
+          executable: process.execPath,
+          argv: [fake, entry.logLine, `--gemini-dir=${geminiDir}`, "--app-data-dir=antigravity-acp"],
+          env: {},
+          methodId: "oauth-personal",
+          timeoutMs,
+          refusal: antigravitySignInRefusal,
+        });
+        yield* login.done;
+      }),
+    ),
+  );
+  const failure = exit._tag === "Failure" ? exit.cause.toString() : null;
+  const known = [
+    sourceText("error.provider.geminiSignInVerifyAccount"),
+    sourceText("error.provider.geminiSignInAccountRefused"),
+    sourceText("error.provider.acpSignInTimedOut"),
+  ];
+  const error = failure === null ? null : (known.find((text) => failure.includes(text)) ?? failure.slice(0, 300));
+  return {
+    name: entry.name,
+    error,
+    endedByRefusal: error !== null && error !== sourceText("error.provider.acpSignInTimedOut"),
+  };
+}
+
 try {
+  const refusalAgent = join(root, "refusal-agent.cjs");
+  await writeFile(refusalAgent, REFUSAL_AGENT);
+  for (const entry of REFUSAL_CASES) {
+    const refused = entry.expected !== sourceText("error.provider.acpSignInTimedOut");
+    const result = await signInWithRefusalLog(refusalAgent, entry, refused ? 60_000 : 3_000);
+    report.refusals.push(result);
+    assert.equal(result.error, entry.expected, `${entry.name}: the sign-in names the Google answer`);
+  }
+
   const fake = join(root, "fake-agent.cjs");
   await writeFile(fake, FAKE_AGENT);
   for (const entry of CASES) {

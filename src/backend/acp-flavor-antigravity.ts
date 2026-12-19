@@ -1,4 +1,5 @@
 import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { RequestError } from "@agentclientprotocol/sdk";
@@ -236,6 +237,13 @@ const GOOGLE_FIELD_STEP = /\.(\w+)(?:\[([^\]]*)\])?/gu;
 const GEMINI_LOG_RECENT_MS = 10 * 60_000;
 const GEMINI_LOG_TAIL_BYTES = 256 * 1024;
 
+const GEMINI_SIGN_IN_REFUSAL =
+  /\[auth-login\] attempt=\d+ done\b[^\n]*\bfailure_kind=(verification_required|ineligible)\b/u;
+const GEMINI_SIGN_IN_REFUSAL_TEXT = {
+  verification_required: "error.provider.geminiSignInVerifyAccount",
+  ineligible: "error.provider.geminiSignInAccountRefused",
+} as const satisfies Record<string, keyof SourceMessages>;
+
 function logTail(file: string, size: number): string {
   const length = Math.min(size, GEMINI_LOG_TAIL_BYTES);
   const buffer = Buffer.alloc(length);
@@ -247,11 +255,39 @@ function logTail(file: string, size: number): string {
   }
 }
 
-function* antigravityRecentLogs(argv: readonly string[], since: number): Generator<string> {
+function antigravityLogFolder(argv: readonly string[]): string | null {
   const home = flagValue(argv, GEMINI_DIR_FLAG);
   const appData = flagValue(argv, APP_DATA_DIR_FLAG);
-  if (!home || !appData) return;
-  const folder = join(home, appData, "log");
+  return home && appData ? join(home, appData, "log") : null;
+}
+
+function existingLogNames(folder: string): Set<string> {
+  try {
+    return new Set(readdirSync(folder));
+  } catch {
+    return new Set();
+  }
+}
+
+export function antigravitySignInRefusal(argv: readonly string[]): () => Promise<string | null> {
+  const folder = antigravityLogFolder(argv);
+  if (!folder) return () => Promise.resolve(null);
+  const before = existingLogNames(folder);
+  return async () => {
+    const names = await readdir(folder).catch(() => []);
+    for (const name of names) {
+      if (!name.endsWith(".log") || before.has(name)) continue;
+      const refusal = GEMINI_SIGN_IN_REFUSAL.exec(await readFile(join(folder, name), "utf8").catch(() => ""))?.[1];
+      if (refusal === "verification_required" || refusal === "ineligible")
+        return sourceText(GEMINI_SIGN_IN_REFUSAL_TEXT[refusal]);
+    }
+    return null;
+  };
+}
+
+function* antigravityRecentLogs(argv: readonly string[], since: number): Generator<string> {
+  const folder = antigravityLogFolder(argv);
+  if (!folder) return;
   let logs: { file: string; size: number; mtimeMs: number }[];
   try {
     logs = readdirSync(folder)
