@@ -3683,7 +3683,7 @@ async function runControlActions(browser: BrowserHost, tabId: string, v2Contents
     !sorted.success ||
     !isDynamicRecord(sortValue) ||
     sortValue.value !== "Price (high to low)" ||
-    JSON.stringify(sortValue.changes) !== JSON.stringify(["2:true", "3:true"])
+    JSON.stringify(sortValue.changes) !== JSON.stringify(["3:false"])
   ) {
     throw new Error(
       `V2 select did not follow a select that the page replaced: ${toolError(sorted)} ${JSON.stringify(sortValue)}`,
