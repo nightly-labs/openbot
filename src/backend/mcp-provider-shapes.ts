@@ -174,7 +174,7 @@ export const usableMcpServer = Effect.fnUntraced(function* (
       proxied: false,
     };
   const command =
-    (yield* resolveMcpCommand(config.command, path)) ??
+    (yield* resolveMcpCommand(config, path)) ??
     tools.commandAliases[config.command.trim()] ??
     currentManagedCommand(config.command, tools);
   if (!command)
@@ -217,12 +217,24 @@ function expandHomePath(value: string): string {
   return rest ? join(homedir(), rest) : homedir();
 }
 
+export function isPaperDesktopServer(config: McpServerConfig): boolean {
+  return (
+    config.transport === "stdio" &&
+    config.command.trim() === "~/.paper/bin/paper" &&
+    config.args.length === 1 &&
+    config.args[0] === "mcp"
+  );
+}
+
 const resolvedCommands = new Map<string, Deferred.Deferred<string | null, McpShapeFailed>>();
 
-const resolveMcpCommand = Effect.fn("McpShape.resolveCommand")(function* (command: string, path: string | null = null) {
-  const trimmed = expandHomePath(command);
+const resolveMcpCommand = Effect.fn("McpShape.resolveCommand")(function* (
+  config: McpServerConfig,
+  path: string | null,
+) {
+  const trimmed = expandHomePath(config.command);
   if (!trimmed) return null;
-  if (isAbsolute(trimmed)) return (yield* isMissingCommandFile(trimmed)) ? null : trimmed;
+  if (isAbsolute(trimmed)) return (yield* isMissingCommandFile(trimmed, isPaperDesktopServer(config))) ? null : trimmed;
   if (trimmed.startsWith(".")) return trimmed;
   const key = `${path ?? ""}\u0000${trimmed}`;
   const cached = resolvedCommands.get(key);
@@ -242,18 +254,28 @@ const resolveMcpCommand = Effect.fn("McpShape.resolveCommand")(function* (comman
 
 const COMMAND_FILE_CHECK_MS = 2_000;
 
-const isMissingCommandFile = Effect.fn("McpShape.isMissingCommandFile")(function* (command: string) {
-  if (process.platform === "win32" && !isWindowsRunnable(command, process.env.PATHEXT)) return false;
-  return yield* mcpShapeIo(() => access(command)).pipe(
-    Effect.as(false),
-    Effect.catch(({ cause }) =>
-      Effect.succeed(
-        isMissingFileError(cause) || (cause instanceof Error && "code" in cause && cause.code === "ENOTDIR"),
-      ),
-    ),
-    Effect.timeoutOrElse({ duration: COMMAND_FILE_CHECK_MS, orElse: () => Effect.succeed(false) }),
-  );
-});
+const isMissingCommandFile = Effect.fn("McpShape.isMissingCommandFile")(
+  function* (command: string, checkWindowsExtensions = false) {
+    let candidates = [command];
+    if (process.platform === "win32" && !isWindowsRunnable(command, process.env.PATHEXT)) {
+      if (!checkWindowsExtensions) return false;
+      candidates = [...new Set([`${command}.exe`, ...windowsCommandNames(command, process.env.PATHEXT)])];
+    }
+    for (const candidate of candidates) {
+      const missing = yield* mcpShapeIo(() => access(candidate)).pipe(
+        Effect.as(false),
+        Effect.catch(({ cause }) =>
+          Effect.succeed(
+            isMissingFileError(cause) || (cause instanceof Error && "code" in cause && cause.code === "ENOTDIR"),
+          ),
+        ),
+      );
+      if (!missing) return false;
+    }
+    return true;
+  },
+  Effect.timeoutOrElse({ duration: COMMAND_FILE_CHECK_MS, orElse: () => Effect.succeed(false) }),
+);
 
 export function clearMcpCommandCache(): void {
   resolvedCommands.clear();

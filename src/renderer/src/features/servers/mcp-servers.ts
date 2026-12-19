@@ -51,6 +51,7 @@ const FAILURE_KINDS: Partial<Record<string, McpFailureKind>> = {
   "error.backend.mcpServerExitedWithOutput": "startup",
   "error.backend.mcpServerDownloadFailed": "startup",
   "error.backend.mcpCommandNotFound": "startup",
+  "error.backend.mcpPaperDesktopMissing": "startup",
   "error.backend.mcpRemoteBridge": "startup",
   "error.backend.mcpServerUnreachable": "unreachable",
   "error.backend.mcpServerBlocksNetwork": "unreachable",

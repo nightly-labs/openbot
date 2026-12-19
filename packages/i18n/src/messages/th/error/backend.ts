@@ -289,6 +289,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "เซิร์ฟเวอร์ลงชื่อเข้าใช้ต้องใช้ client secret ป้อน client secret ในแอปลงชื่อเข้าใช้ของเซิร์ฟเวอร์นี้ แล้วลงชื่อเข้าใช้อีกครั้ง",
   "error.backend.mcpCommandNotFound": "ไม่พบคำสั่ง: {command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot ไม่พบ Paper โปรดติดตั้ง Paper Desktop บนคอมพิวเตอร์ที่ใช้ OpenBot จากนั้นเปิด Paper Desktop เปิดไฟล์ แล้วเชื่อมต่ออีกครั้ง",
   "error.backend.mcpProviderLimit":
     "เอเจนต์นี้ใช้เซิร์ฟเวอร์ MCP ได้จำนวนจำกัด หากต้องการใช้เซิร์ฟเวอร์นี้ ให้ปิดเซิร์ฟเวอร์ MCP ที่เอเจนต์ไม่ต้องใช้",
   "error.backend.mcpRegistrationRefused":

@@ -324,6 +324,8 @@ export const messages = defineMessages("error.backend", {
   "error.backend.mcpSignInAppSecretMissing":
     "The sign-in server needs a client secret. Enter the client secret in the sign-in app of this server, then sign in again.",
   "error.backend.mcpCommandNotFound": "Command not found: {command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot could not find Paper. Install Paper Desktop on the computer that runs OpenBot. Start Paper Desktop, open a file, then connect again.",
   "error.backend.mcpProviderLimit":
     "This agent can use only a limited number of MCP servers. To use this server, turn off an MCP server that the agent does not need.",
   "error.backend.mcpRegistrationRefused":

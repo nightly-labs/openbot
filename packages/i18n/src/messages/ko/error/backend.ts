@@ -323,6 +323,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "로그인 서버에 클라이언트 시크릿이 필요해요. 이 서버의 로그인 앱에 클라이언트 시크릿을 입력한 후 다시 로그인하세요.",
   "error.backend.mcpCommandNotFound": "명령을 찾을 수 없어요: {command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot이 Paper를 찾지 못했어요. OpenBot을 실행하는 컴퓨터에 Paper Desktop을 설치하세요. Paper Desktop을 실행하고 파일을 연 다음 다시 연결하세요.",
   "error.backend.mcpProviderLimit":
     "이 에이전트는 정해진 수의 MCP 서버만 쓸 수 있어요. 이 서버를 쓰려면 에이전트에 필요 없는 MCP 서버를 꺼 주세요.",
   "error.backend.mcpRegistrationRefused":
