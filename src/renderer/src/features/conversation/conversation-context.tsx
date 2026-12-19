@@ -278,6 +278,8 @@ const Conversation = createSimpleContext({
         }
         const { agentId } = next;
         if (!agentId) return;
+        const sameChatReload = next.agentId === previous?.agentId && next.openRevision === previous?.openRevision;
+        const reloadMerge = sameChatReload ? "latest" : "replace";
         const serverId = untrack(activeServerId);
         const trackingKey = agentConversationKey(serverId, agentId);
         const pageRequest = (conversationPageRequests.get(agentId) ?? 0) + 1;
@@ -313,7 +315,7 @@ const Conversation = createSimpleContext({
             updateConversation(agentId, (conversation) => {
               conversation.loading = false;
             });
-            const pageApplied = applyConversationPage(page, "replace", "latest");
+            const pageApplied = applyConversationPage(page, reloadMerge, "latest");
             if (!pageApplied) {
               if (agentChatsToMarkRead.has(trackingKey)) {
                 if (!agentChatsRetriedOnOpen.has(agentId)) {
