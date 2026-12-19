@@ -1743,6 +1743,7 @@ export function createConversationViewScope(props: ConversationProps) {
   let sentMessagePinUntil = 0;
   let answerStartFrame: number | undefined;
   function followSentMessage(): void {
+    readingPlace.forget();
     setStickToLatest(true);
     stopChatGlides();
     sentMessagePinUntil = performance.now() + SENT_MESSAGE_PIN_MS;
