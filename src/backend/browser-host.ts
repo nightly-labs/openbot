@@ -376,6 +376,28 @@ function certificateLoadFailure(failure: BrowserOperationError): BrowserOperatio
 }
 
 const PROXY_SIGN_IN_ANSWERS = 8;
+const PAGE_PART_PROXY_NOTE_INTERVAL = 19;
+
+function pagePartProxyNote(cause: string, action: string): string {
+  return `A part of this page, such as a script, a picture or a frame, did not load because ${cause}. The page can stay incomplete or stop on a loading screen. OpenBot has no ad blocker, so that is not the cause. ${action}`;
+}
+
+const PAGE_PART_SYSTEM_PROXY_NOTE = pagePartProxyNote(
+  "the proxy in the settings of the computer that runs OpenBot does not answer or refused the connection",
+  "Tell the user to check the proxy settings of that computer and any VPN or proxy app on it.",
+);
+
+const PAGE_PART_COMPUTER_PROXY_NOTE = pagePartProxyNote(
+  "the computer that this browser profile sends its traffic through does not answer",
+  "Tell the user to check that this computer is on and that OpenBot runs on it.",
+);
+
+function pagePartProfileProxyNote(host: string): string {
+  return pagePartProxyNote(
+    `the proxy ${host} of this browser profile does not answer, refused the connection or refused the sign-in`,
+    "Tell the user to check this proxy, or to select a browser profile with no proxy in the agent settings.",
+  );
+}
 
 function proxyRules(proxy: Extract<BrowserProxyConnection, { kind: "address" }>): string {
   return `${proxy.scheme}://${proxy.host}:${proxy.port}`;
@@ -616,6 +638,7 @@ export class BrowserHost {
   readonly #proxyLock = Semaphore.makeUnsafe(1);
   readonly #proxyFailures = new Map<string, { failure: BrowserProxyFailure; memberId: string | null }>();
   readonly #proxySignInRefused = new WeakSet<BrowserHostTab>();
+  readonly #pagePartProxyNotes = new WeakMap<BrowserHostTab, { document: number; errorsSinceNote: number }>();
   readonly #quitShortcut: (input: Input) => boolean;
   readonly #siteMemories: (agentId: string, hostname: string) => BrowserSiteMemory[];
   readonly #userBrowsing: BrowserUserBrowsing | null;
@@ -4130,11 +4153,10 @@ export class BrowserHost {
     const proxy = this.#tabProxy(tab);
     const proxyError = proxyErrorInText(String(failure.cause));
     if (proxyError === undefined) return failure;
-    if (proxy === null) {
-      const computerProxy =
-        tab.tabSession?.kind !== "profile" || this.#appliedProxies.has(browserTabPartition(tab.tabSession));
-      return computerProxy ? browserFailure(new Error(sourceText("error.backend.browserSystemProxyFailed"))) : failure;
-    }
+    if (proxy === null)
+      return this.#usesComputerProxySettings(tab)
+        ? browserFailure(new Error(sourceText("error.backend.browserSystemProxyFailed")))
+        : failure;
     if (proxy.kind === "computer")
       return browserFailure(new Error(this.#computerFailureText(tab, proxy.memberId, url)));
     const reason = this.#proxyFailures.get(proxy.proxyId)?.failure ?? this.#tabProxyFailure(tab, proxyError);
@@ -4145,6 +4167,33 @@ export class BrowserHost {
           : sourceText("error.backend.browserProxyUnreachable", { name: proxy.host }),
       ),
     );
+  }
+
+  #usesComputerProxySettings(tab: BrowserHostTab): boolean {
+    return tab.tabSession?.kind !== "profile" || this.#appliedProxies.has(browserTabPartition(tab.tabSession));
+  }
+
+  #notePagePartProxyFailure(tab: BrowserHostTab, url: string, error: string): void {
+    const noted = this.#pagePartProxyNotes.get(tab);
+    const errorsSinceNote =
+      noted?.document === tab.documents ? noted.errorsSinceNote + 1 : PAGE_PART_PROXY_NOTE_INTERVAL;
+    if (errorsSinceNote < PAGE_PART_PROXY_NOTE_INTERVAL) {
+      this.#pagePartProxyNotes.set(tab, { document: tab.documents, errorsSinceNote });
+      return;
+    }
+    const note = this.#pagePartProxyNote(tab, url);
+    if (note === null) return;
+    this.#pagePartProxyNotes.set(tab, { document: tab.documents, errorsSinceNote: 0 });
+    tab.diagnostics.add({ kind: "network", level: "error", message: `${note} (${error})`, ...diagnosticUrlField(url) });
+  }
+
+  #pagePartProxyNote(tab: BrowserHostTab, url: string): string | null {
+    const proxy = this.#tabProxy(tab);
+    if (proxy === null) return this.#usesComputerProxySettings(tab) ? PAGE_PART_SYSTEM_PROXY_NOTE : null;
+    if (proxy.kind === "address") return pagePartProfileProxyNote(proxy.host);
+    const siteOrAddressRefused =
+      this.#siteRefusal(tab, url) !== null || this.#tabRelay(tab)?.exitFailure() === "address";
+    return siteOrAddressRefused ? null : PAGE_PART_COMPUTER_PROXY_NOTE;
   }
 
   #computerFailureText(tab: BrowserHostTab, memberId: string, url: string): string {
@@ -4336,6 +4385,8 @@ export class BrowserHost {
         ...diagnosticUrlField(details.url),
         method: details.method,
       });
+      if (proxyError !== undefined && details.resourceType !== "mainFrame")
+        this.#notePagePartProxyFailure(tab, details.url, details.error);
       if (!cancelled) this.#emitPageChange();
     });
     target.setPermissionRequestHandler((webContents, permission, callback, details) => {
