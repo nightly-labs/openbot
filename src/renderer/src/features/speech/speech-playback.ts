@@ -53,6 +53,7 @@ interface Reading {
   paused: boolean;
   reply: boolean;
   element: HTMLAudioElement | undefined;
+  playingSince: number;
   finish: (() => void) | undefined;
   stopMeter: (() => void) | undefined;
   seekTo: number | undefined;
@@ -74,6 +75,7 @@ export interface UpcomingReading extends SpeechInput {
 
 let audioContext: AudioContext | undefined;
 let analyser: AnalyserNode | undefined;
+let outputSamples: Float32Array<ArrayBuffer> | undefined;
 let reading: Reading | undefined;
 let upcoming: UpcomingReading | undefined;
 let heldAgent: SpeechAgent | undefined;
@@ -191,6 +193,22 @@ export function resumeSpeech(): void {
 
 function sameAgent(first: SpeechAgent | null | undefined, second: SpeechAgent | undefined): boolean {
   return !!first && !!second && first.serverId === second.serverId && first.agentId === second.agentId;
+}
+
+export interface SpeechOutput {
+  level: number;
+  playingSince: number;
+}
+
+export function speechOutput(agent: SpeechAgent): SpeechOutput | null {
+  const own = reading;
+  const output = analyser;
+  if (!own?.element || own.paused || !output || !sameAgent(own.agent, agent)) return null;
+  if (outputSamples?.length !== output.fftSize) outputSamples = new Float32Array(output.fftSize);
+  output.getFloatTimeDomainData(outputSamples);
+  let sum = 0;
+  for (const sample of outputSamples) sum += sample * sample;
+  return { level: Math.sqrt(sum / outputSamples.length), playingSince: own.playingSince };
 }
 
 export function holdSpeech(agent: SpeechAgent): void {
@@ -490,6 +508,7 @@ function newReading(reply: boolean, agent: SpeechAgent | null = null): Reading {
     paused: false,
     reply,
     element: undefined,
+    playingSince: 0,
     finish: undefined,
     stopMeter: undefined,
     seekTo: undefined,
@@ -565,6 +584,7 @@ async function playBuffer(own: Reading, buffer: AudioBuffer, offset = 0): Promis
 }
 
 function startElement(own: Reading, element: HTMLAudioElement): void {
+  own.playingSince = performance.now();
   element.play().catch((error: unknown) => {
     if (own.stopped || (error instanceof DOMException && error.name === "AbortError")) return;
     fail(own, error);
