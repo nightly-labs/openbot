@@ -13,6 +13,7 @@ export interface RailServerResourcesData {
 type ResourceTone = "normal" | "warning" | "danger";
 
 const RAIL_METRICS = ["memory", "cpu"] as const satisfies readonly MachineMetric[];
+const POPOVER_METRICS = [...RAIL_METRICS, "disk"] as const satisfies readonly MachineMetric[];
 const WARNING_PERCENT = 75;
 const DANGER_PERCENT = 90;
 const RING = { size: 34, stroke: 2.25, spacing: 4.5 };
@@ -113,7 +114,7 @@ function RailServerResourcesGauge(props: {
           <header class="context-meter-header">
             <Popover.Title class="context-meter-title">{props.resources.title}</Popover.Title>
           </header>
-          <For each={RAIL_METRICS}>
+          <For each={POPOVER_METRICS}>
             {(metric) => (
               <div class="usage-machine-detail" data-tone={resourceTone(percent(metric))}>
                 <MachineMetricDetail metrics={props.resources.metrics} metric={metric} />
