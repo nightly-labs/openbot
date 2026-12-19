@@ -709,8 +709,6 @@ export const messages = {
     "Muse가 이 요청을 완료하지 못했어요. Muse는 로그인이 아닌 저장된 Meta API 키를 사용해요. 키를 교체하거나, 설정에서 키를 제거해 로그인을 사용하세요.\n{detail}",
   "error.provider.museProfileUnsupported":
     "Muse는 외부 도구에 접근하지 않고는 프로필을 생성할 수 없어요. 다른 제공자로 프로필을 생성한 후 에이전트에 Muse를 선택하세요.",
-  "error.provider.museAuthUnverified":
-    "Muse 인증이 확인되지 않았어요. 호스트 컴퓨터에서 연결하거나 Meta API 키를 설정하세요.",
   "error.provider.museSignIn": "계속하려면 호스트 컴퓨터에서 Muse에 로그인하세요.",
   "error.provider.inceptionSignIn": "계속하려면 Inception API 키를 추가하세요.",
   "error.provider.deepseekSignIn": "계속하려면 DeepSeek API 키를 추가하세요.",

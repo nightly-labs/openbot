@@ -481,6 +481,7 @@ export class ProviderRuntime implements ProviderPort {
   #preferredModel: AgentModelId | null;
   readonly #restartAttempts = new Map<AgentProvider, number>();
   readonly #signInRechecks = new Map<AgentProvider, { attempts: number; timer: NodeJS.Timeout | null }>();
+  readonly #accountRechecks = new Set<AgentProvider>();
   readonly #ownSignedOut = new Set<AgentProvider>();
   readonly #firstSignInFailureRechecked = new Set<AgentProvider>();
   readonly #startFailures = new Map<AgentProvider, number>();
@@ -735,14 +736,9 @@ export class ProviderRuntime implements ProviderPort {
         const source = resolved?.source ?? this.#cliSources.get(row.id)?.source;
         const passedOver = this.#passedOverClis.get(row.id);
         const lastError = this.#lastErrors.get(row.id);
-        const unverified =
-          row.id === "muse" && row.state === "available" && this.#accounts.get(row.id)?.type === "muse-unverified";
         const modelSource = this.#modelCatalog.source(row.id);
         const withSource = {
           ...row,
-          ...(unverified
-            ? { state: "sign-in-required" as const, message: sourceText("error.provider.museAuthUnverified") }
-            : {}),
           ...(source ? { cliSource: source } : {}),
           ...(source === "system" && resolved?.incomplete ? { cliIncomplete: true } : {}),
           ...(passedOver && source && passedOver.source !== source ? { otherCliVersion: passedOver.version } : {}),
@@ -2350,7 +2346,6 @@ export class ProviderRuntime implements ProviderPort {
     if (this.#off.has(provider)) return false;
     const row = this.#status.providers?.find((status) => status.id === provider);
     if (row?.state !== "available") return false;
-    if (provider === "muse" && this.#accounts.get(provider)?.type === "muse-unverified") return false;
     const connected = provider === "acp" ? undefined : this.#providerAccounts?.connected(provider, accountId);
     return connected ?? accountId === DEFAULT_PROVIDER_ACCOUNT_ID;
   }
@@ -4509,7 +4504,10 @@ export class ProviderRuntime implements ProviderPort {
       if (notification.method === "mcpServer/startupStatus/updated") {
         this.#reportMcpStartupStatus(client, notification.params);
       }
-      if (notification.method === "error") this.#reportTurnSignedOut(client, notification.params);
+      if (notification.method === "error") {
+        this.#reportTurnSignedOut(client, notification.params);
+        this.#recheckUnverifiedAccount(client);
+      }
       if (notification.method === CUSTOM_AGENT_MODELS_LISTED) this.#relistLateModels(client);
     });
     client.once("exit", (error) => this.#handleExit(client, error));
@@ -4521,6 +4519,21 @@ export class ProviderRuntime implements ProviderPort {
     const accountId = [...this.#confined.values()].find((confined) => confined.client === client)?.accountId;
     const account = accountId ? this.#providerAccounts?.account(client.provider, accountId) : null;
     if (account) this.#providerAccounts?.foundSignedOut(account);
+  }
+
+  #recheckUnverifiedAccount(client: AgentClient): void {
+    const { provider } = client;
+    const shared = this.#clients.get(provider);
+    if (!shared || this.#accounts.get(provider)?.type !== "muse-unverified" || this.#accountRechecks.has(provider))
+      return;
+    this.#accountRechecks.add(provider);
+    Effect.runFork(
+      this.#runProviderConnectionCommand(provider, () => this.#refreshAccount(provider, shared)).pipe(
+        Effect.ignore,
+        Effect.ensuring(Effect.sync(() => this.#accountRechecks.delete(provider))),
+        Effect.forkIn(this.#scope),
+      ),
+    );
   }
 
   #reportConfigWarning(client: AgentClient, params: unknown): void {

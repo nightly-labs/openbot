@@ -716,8 +716,6 @@ export const messages = {
     "Muse bu isteği tamamlayamadı. Muse oturum açmanızı değil, kayıtlı Meta API anahtarınızı kullanır. Anahtarı değiştirin veya oturum açmanızı kullanmak için Ayarlar'da kaldırın.\n{detail}",
   "error.provider.museProfileUnsupported":
     "Muse, harici araçlara erişim olmadan profil oluşturamaz. Profili oluşturmak için başka bir sağlayıcı kullanın, ardından ajan için Muse'u seçin.",
-  "error.provider.museAuthUnverified":
-    "Muse kimlik doğrulaması doğrulanmadı. Ana makinede bağlanın veya bir Meta API anahtarı ayarlayın.",
   "error.provider.museSignIn": "Devam etmek için ana makinede Muse'da oturum açın.",
   "error.provider.inceptionSignIn": "Devam etmek için bir Inception API anahtarı ekleyin.",
   "error.provider.deepseekSignIn": "Devam etmek için bir DeepSeek API anahtarı ekleyin.",

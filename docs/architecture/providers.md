@@ -2521,7 +2521,9 @@ events before completion. A cached model list does not prove authentication. Con
 it; an explicit Meta API key uses OpenBot's encrypted credential store. The account check asks a
 short-lived `muse serve` host, which gets the same key, for the experimental `account/read`. The
 session host does not opt in to experimental MSP, so its strict event decoders see no experimental
-variants. A Muse CLI without `account/read` stays "not verified" and keeps running.
+variants. When the account check fails or is late (4 s), for example while the computer is slow, Muse
+stays available: only a `loggedOut` answer that needs a credential shows "Sign in to Muse". A failed turn
+of an unverified Muse, also of a Workspace only agent, checks the account again, one check at a time.
 
 Muse profile generation fails before the CLI starts. The pinned native host still starts inherited
 MCP servers with `--disable-shell`, `--disable-write`, empty hooks, and session `mcpServers: {}`.

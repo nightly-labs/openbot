@@ -632,7 +632,6 @@ export const messages = {
     "Muse 無法完成此請求。Muse 使用已儲存的 Meta API 金鑰，而不是你的登入。請更換該金鑰，或在設定中移除它以使用你的登入。\n{detail}",
   "error.provider.museProfileUnsupported":
     "Muse 無法在沒有外部工具存取權限的情況下生成資料。請用其他供應商生成資料，然後為該助手選擇 Muse。",
-  "error.provider.museAuthUnverified": "Muse 的認證未通過驗證。請在主機電腦上連線，或設定 Meta API 金鑰。",
   "error.provider.museSignIn": "請在主機電腦上登入 Muse 後繼續。",
   "error.provider.inceptionSignIn": "請新增 Inception API 金鑰後繼續。",
   "error.provider.deepseekSignIn": "請新增 DeepSeek API 金鑰以繼續。",

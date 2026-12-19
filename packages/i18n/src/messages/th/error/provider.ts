@@ -640,7 +640,6 @@ export const messages = {
     "Muse ทำคำขอนี้ไม่สำเร็จ Muse ใช้ Meta API key ที่บันทึกไว้ ไม่ใช่การลงชื่อเข้าใช้ของคุณ แทนที่คีย์ หรือนำคีย์ออกในการตั้งค่าเพื่อใช้การลงชื่อเข้าใช้\n{detail}",
   "error.provider.museProfileUnsupported":
     "Muse สร้างโปรไฟล์ไม่ได้หากไม่มีสิทธิ์เข้าถึงเครื่องมือภายนอก ใช้ผู้ให้บริการอื่นสร้างโปรไฟล์ แล้วเลือก Muse ให้เอเจนต์",
-  "error.provider.museAuthUnverified": "ยังไม่ได้ยืนยันตัวตน Muse เชื่อมต่อบนคอมพิวเตอร์โฮสต์ หรือตั้งค่า Meta API key",
   "error.provider.museSignIn": "ลงชื่อเข้าใช้ Muse บนคอมพิวเตอร์โฮสต์เพื่อดำเนินการต่อ",
   "error.provider.inceptionSignIn": "เพิ่ม Inception API key เพื่อดำเนินการต่อ",
   "error.provider.deepseekSignIn": "เพิ่ม DeepSeek API key เพื่อดำเนินการต่อ",
