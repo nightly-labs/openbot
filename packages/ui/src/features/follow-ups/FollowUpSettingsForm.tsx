@@ -4,7 +4,13 @@ import {
   type FollowUpSettings,
   type FollowUpSnapshot,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
-import { followUpMailAgent, removesScope, removeUnusedSources, toggleChoice } from "@openbot/team-client/follow-ups";
+import {
+  followUpMailAgent,
+  followUpMailboxes,
+  removesScope,
+  removeUnusedSources,
+  toggleChoice,
+} from "@openbot/team-client/follow-ups";
 import {
   Button,
   Checkbox,
@@ -76,7 +82,7 @@ export function SourceNotice() {
 export function FollowUpSettingsForm(
   props: FollowUpControls & { onSaved: () => void; selectMount: HTMLElement | undefined },
 ) {
-  const { t } = useText();
+  const { t, format } = useText();
   const prefix = createUniqueId();
   const [base, setBase] = createSignal(untrack(() => props.snapshot.revision));
   const stale = () => props.snapshot.revision !== base();
@@ -100,7 +106,7 @@ export function FollowUpSettingsForm(
   const selected = (id: string) => ids().includes(id);
   const mailboxes = createMemo(() => [
     { id: "", name: t("followUps.off") },
-    ...props.snapshot.mailboxes.map((box) => ({ id: box.id, name: box.address })),
+    ...followUpMailboxes(props.snapshot, t, format),
   ]);
   const mailAgent = () => followUpMailAgent(current(), props.agents);
   const firstName = () => mailAgent()?.name;

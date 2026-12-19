@@ -134,7 +134,7 @@ const answer = (message) => {
       if (text.startsWith("You prepare private follow-ups.")) {
         const data = JSON.parse(text.split("\\n").at(-1));
         const source = data.sources.findIndex(item => item.text.includes("I will send the release notes."));
-        log({method:"follow-up",text,model:params.model});
+        log({method:"follow-up",text,model:params.model,result:{readOnlyProfile,effort:params.effort}});
         const request = data.sources.findIndex(item => item.text.startsWith("I need the specification for P-901."));
         if (request >= 0 && text.includes("unsent draft")) {
           const evidence = "I need the specification for P-901.";
@@ -1506,6 +1506,7 @@ try {
       assert.ok(item.messageId);
       assert.ok(!logged("follow-up").some((entry) => entry.text.includes(SECRET)));
       assert.equal(logged("follow-up").length, 1);
+      assert.deepEqual(logged("follow-up")[0]?.result, { readOnlyProfile: true, effort: "none" });
       assert.equal(service.followUps.list(member).reviewsToday, 1);
       assert.ok(!service.listMemories(agent.id).some((entry) => entry.text.includes("Send the release notes")));
       return { linked: true };
@@ -1549,6 +1550,8 @@ try {
     const foreground = await chatPrompt(id, "Publish the release notes.", "main");
     assert.ok(foreground.includes(hint));
     assert.ok(!foreground.includes(waiting.title) && !foreground.includes(request) && !foreground.includes(SECRET));
+    assert.ok(!(await chatPrompt(id, "How do I make coffee?", "main")).includes(hint));
+    assert.ok((await chatPrompt(id, "I will publish the release notes.", "main")).includes(hint));
     await send(id, "Maya approved it.");
     await waitFor("the request to close", () => read()?.state === "done");
     assert.equal(read()?.id, original.id);

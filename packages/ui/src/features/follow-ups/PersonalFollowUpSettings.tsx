@@ -1,6 +1,12 @@
 import type { FollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
-import { FOLLOW_UP_LIMITS, type FollowUpChange } from "@openbot/contracts/team-protocol/follow-ups-v1";
-import { type FollowUpGroup, followUpDateFormat, followUpSummary } from "@openbot/team-client/follow-ups";
+import type { FollowUpChange } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import {
+  type FollowUpGroup,
+  followUpDateFormat,
+  followUpSourceStatus,
+  followUpSummary,
+  unavailableReason,
+} from "@openbot/team-client/follow-ups";
 import { Button, ChevronLeft, ItemContent, ItemDescription, ItemTitle, RefreshCw } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
@@ -57,22 +63,20 @@ export function FollowUpSources(
   },
 ) {
   onSettled(() => props.viewDetails("settings"));
+  const [now, setNow] = createSignal(Date.now());
+  onSettled(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  });
   const [selected, setSelected] = createSignal<string | null>(null);
   const group = createMemo(() => props.groups.find((entry) => entry.id === selected() && entry.snapshot));
   const { t, format } = useText();
 
-  const summary = createMemo(() => followUpSummary(props.groups));
-  const usage = () =>
-    props.groups.length === 1
-      ? t("followUps.usage", {
-          used: format.number(summary().used),
-          limit: format.number(FOLLOW_UP_LIMITS.dailyReviews),
-        })
-      : t("followUps.total", { used: format.number(summary().used) });
+  const next = createMemo(() => followUpSummary(props.groups).next);
   const date = (value: string) => format.date(new Date(value), followUpDateFormat(value, props.preferences.timezone));
 
   function sourceList(server: FollowUpGroup) {
-    if (!server.online) return t("settings.notificationMatrix.offline");
+    if (!server.online) return t(unavailableReason(server));
     if (server.failed) return t("error.agent.followUpsRead");
     if (!server.snapshot) return t("common.loading");
     const { settings } = server.snapshot;
@@ -83,6 +87,11 @@ export function FollowUpSources(
       if (settings.github) sources.push(t("connector.github.title"));
     }
     return format.list(sources);
+  }
+
+  function checkStatus(server: FollowUpGroup) {
+    if (!props.preferences.enabled || !server.snapshot?.included || !server.snapshot.settings.enabled) return null;
+    return followUpSourceStatus(server, t, format, now());
   }
 
   return (
@@ -99,6 +108,7 @@ export function FollowUpSources(
                     <bdi>{server().name}</bdi>
                   </ItemTitle>
                   <ItemDescription>{sourceList(server())}</ItemDescription>
+                  <Show when={checkStatus(server())}>{(status) => <ItemDescription>{status()}</ItemDescription>}</Show>
                 </ItemContent>
                 <Show when={server().online && server().failed}>
                   <Button
@@ -138,14 +148,12 @@ export function FollowUpSources(
               </div>
             )}
           </For>
-          <CheckDetails notice={<SourceNotice />}>
-            <span>{usage()}</span>
-            <Show when={props.groups.length > 1}>
-              <span>{t("followUps.checksPerServer", { limit: format.number(FOLLOW_UP_LIMITS.dailyReviews) })}</span>
+          <div class="follow-up-info follow-up-field">
+            <Show when={next()}>
+              {(at) => <p class="follow-up-note">{t("followUps.next", { time: date(at()) })}</p>}
             </Show>
-            <Show when={summary().last}>{(at) => <span>{t("followUps.checked", { time: date(at()) })}</span>}</Show>
-            <Show when={summary().next}>{(at) => <span>{t("followUps.next", { time: date(at()) })}</span>}</Show>
-          </CheckDetails>
+            <SourceNotice />
+          </div>
         </div>
       }
     >

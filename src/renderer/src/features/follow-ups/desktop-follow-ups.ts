@@ -18,7 +18,7 @@ export function createDesktopFollowUps() {
   const { selectServer } = useServerSelection();
   const settings = useSettings();
   const followUps = createFollowUps({
-    servers: () => servers().filter((server) => server.kind === "local" || auth.signedInAccount()),
+    servers,
     supported: serverHasFollowUps,
     hasAssistance: serverHasAssistance,
     assistance: (id, change) =>

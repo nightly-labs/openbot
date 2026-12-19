@@ -3,6 +3,7 @@ import {
   type AssistanceChange,
   type AssistanceSnapshot,
   isAssistanceChange,
+  reserveBlocksReview,
 } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { AGENT_CHECK_IN_INSTRUCTION, AGENT_CHECK_IN_SCHEDULE } from "@openbot/team-client/follow-ups";
 import { Deferred, Effect, Result } from "effect";
@@ -14,6 +15,7 @@ import {
   type AssistanceRequest,
   assistanceAccountKey,
   assistanceChoice,
+  estimateMicros,
 } from "./assistance-review";
 import {
   type AssistanceState,
@@ -61,6 +63,12 @@ function declinedSuggestion(text: string, direct: boolean) {
       reply,
     ) ||
     (direct && /^(?:no|nope|nie|nein|non|não|nee|нет|いいえ|아니요|لا|לא|hayır)$/iu.test(reply))
+  );
+}
+
+export function acceptsSuggestion(text: string) {
+  return /^(?:yes|sure|ok(?:ay)?|please|show (?:it|me|the draft)|let me see|go ahead|tak|pokaż|ja|oui|sí|sì|sim|да|はい|是|好|네|نعم|כן|evet|ใช่)(?:[, ]+please)?[.!?。！ ]*$/iu.test(
+    text.trim(),
   );
 }
 
@@ -166,6 +174,24 @@ export class Assistance {
 
   primary(memberId: string, agentId: string) {
     return this.store.read(memberId, this.host.now())?.settings.agentId === agentId;
+  }
+
+  canPromise(memberId: string, agent: AgentSummary, text: string) {
+    const now = this.host.now();
+    const saved = this.store.read(memberId, now);
+    const primary = saved?.settings.agentId === agent.id ? saved : null;
+    if (primary && !primary.settings.contact) return false;
+    const account = this.store.account(assistanceAccountKey(agent), now);
+    if (!primary && account.dailyLimitCents === null) return true;
+    const choice = this.#choice(agent);
+    if (!choice || !this.options.assistance?.available(agent, choice.model)) return false;
+    if (
+      primary &&
+      (choice.selection !== primary.settings.selection ||
+        reserveBlocksReview(choice.remainingPercent, primary.settings.reservePercent))
+    )
+      return false;
+    return !this.store.budgetIssue(primary, account, estimateMicros(choice, text, false));
   }
 
   forget(memberId: string) {
@@ -380,6 +406,16 @@ export class Assistance {
   }
 
   #wakeDeferred(key: string, usageOnly = false) {
+    for (const id of this.store.deferredReviews(key, usageOnly)) {
+      if (!this.options.sources?.active(id)) continue;
+      const state = this.host.read(id);
+      const pending = state.pending.map((signal) =>
+        signal.sharedHold?.account === key && (!usageOnly || signal.sharedHold.reason === "usage")
+          ? { ...signal, sharedHold: undefined, retryAt: undefined }
+          : signal,
+      );
+      this.host.save(id, { ...state, pending, reviewAt: reviewSchedule(pending, iso(this.host.now())).next }, true);
+    }
     for (const id of this.store.deferredMembers(key, usageOnly)) {
       if (!this.options.sources?.active(id)) continue;
       const state = this.host.read(id);
@@ -424,7 +460,7 @@ export class Assistance {
       };
       const pending = state.pending
         .filter((signal) => !different || signal.agentId !== saved.settings.agentId)
-        .map((signal) => (signal.agentId === id ? { ...signal, retryAt: undefined } : signal));
+        .map((signal) => (signal.agentId === id ? { ...signal, retryAt: undefined, sharedHold: undefined } : signal));
       state = { ...state, revision: nextRevision(), pending, reviewAt: reviewSchedule(pending, iso(now)).next };
     } else if (change.kind === "account") {
       const key = saved.providerKey;
@@ -618,6 +654,13 @@ export class Assistance {
     this.host.emit(memberId, fresh, !existing && !posts.length, posts);
   });
 
+  followsPost(agentId: string, threadId: string, text: string, post: string) {
+    const recent = this.options.database.readLatestConversation(agentId, threadId, 2).messages;
+    const last = recent.at(-1);
+    const prior = last?.author === "user" && last.text.trim() === text.trim() ? recent.at(-2) : last;
+    return prior?.author === "assistant" && prior.id === post;
+  }
+
   reply(
     memberId: string,
     state: FollowUpState,
@@ -627,14 +670,7 @@ export class Assistance {
     replyTo: string | null | undefined,
   ) {
     const declined = declinedSuggestion(text, !!replyTo);
-    if (
-      !replyTo &&
-      !declined &&
-      !/^(?:yes|sure|ok(?:ay)?|please|show (?:it|me|the draft)|let me see|go ahead|tak|pokaż|ja|oui|sí|sì|sim|да|はい|是|好|네|نعم|כן|evet|ใช่)(?:[, ]+please)?[.!? ]*$/iu.test(
-        text.trim(),
-      )
-    )
-      return null;
+    if (!replyTo && !declined && !acceptsSuggestion(text)) return null;
     const saved = this.current(memberId, state);
     const agent = this.options.agent(agentId);
     if (
@@ -657,12 +693,7 @@ export class Assistance {
     if (!offer || choices.length !== 1 || this.#blocked(memberId, state, saved).has(offer.id)) return null;
     if (replyTo) {
       if (!this.options.database.readConversationMessages(agentId, threadId, [replyTo]).length) return null;
-    } else {
-      const latest = this.options.database.readLatestConversation(agentId, threadId, 2).messages;
-      const last = latest.at(-1);
-      const prior = last?.author === "user" && last.text.trim() === text.trim() ? latest.at(-2) : last;
-      if (prior?.author !== "assistant" || prior.id !== postId(offer)) return null;
-    }
+    } else if (!this.followsPost(agentId, threadId, text, postId(offer))) return null;
     this.store.transaction(() => {
       this.store.write(memberId, {
         ...saved,

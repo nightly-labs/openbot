@@ -27,6 +27,7 @@ import {
   movedFollowUp,
   topicDescription,
   topicLabel,
+  unavailableReason,
   viewLabel,
   withFollowUpTopic,
 } from "@openbot/team-client/follow-ups";
@@ -294,7 +295,7 @@ function ServerPicker(props: FollowUpSettingsAction) {
                         when={server().failed}
                         fallback={
                           <span class="follow-up-note">
-                            {t(server().online ? "common.loading" : "settings.notificationMatrix.offline")}
+                            {t(server().online ? "common.loading" : unavailableReason(server()))}
                           </span>
                         }
                       >
@@ -504,7 +505,7 @@ function Reminders(props: FollowUpSettingsAction & { initialServerId: string; se
                     <div class="follow-up-actions" role="status">
                       <strong dir="auto">{server().name}</strong>
                       <span class="follow-up-note">
-                        {t(server().failed ? "error.agent.followUpsRead" : "followUps.offline")}
+                        {t(server().failed ? "error.agent.followUpsRead" : unavailableReason(server()))}
                       </span>
                       <Show when={server().failed}>
                         <Button variant="outline" size="sm" onClick={props.retry}>

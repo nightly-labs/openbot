@@ -70,6 +70,12 @@ const newWork =
 
 function hasWork(text: string) {
   if (newWork.test(text)) return true;
+  if (
+    /(?:warte auf|esperando|espero (?:la |una )?respuesta|j['’]attends|en attente|aspetto|in attesa|wacht op|aguardo|bekliyorum|מחכה|ממתין|ממתינה|等待|等.{1,24}(?:回复|回覆|批准)|待って|待ちです|기다리|기다려|รอคำตอบ)/iu.test(
+      text,
+    )
+  )
+    return true;
   const by = text.match(/\b(?:by|before|przed|hasta|bis|avant)\s+(?:next\s+)?([\p{L}\p{M}\p{N}]+)/iu)?.[1];
   return !!by && (calendarDayWord(by) || /^\d/u.test(by));
 }
@@ -133,13 +139,13 @@ export function relevantPlans(state: FollowUpState, input: Input) {
   const { signal, text } = input;
   const ids = references(text);
   const candidates = state.items.filter(
-    ({ item, providerKey }) =>
+    ({ item, providerKey, wait }) =>
       item.state === "open" &&
       item.source === "chat" &&
       item.agentId === signal.agentId &&
       providerKey === signal.providerKey &&
       state.settings.topics.includes(item.topic) &&
-      (!signal.mail || (item.topic === "waiting" && !item.snoozedUntil && item.sourceAt < signal.at)),
+      (!signal.mail || (!wait && item.topic === "waiting" && !item.snoozedUntil && item.sourceAt < signal.at)),
   );
   const matches = candidates
     .flatMap(({ item }) => {

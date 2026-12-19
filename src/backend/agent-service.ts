@@ -1185,8 +1185,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       models: (agent) =>
         this.#providers.ensureProvider(agent.provider).pipe(Effect.map(() => this.#agentModels(agent))),
       createProfileClient: (agent) => this.#providers.createProfileClient(agent.provider, agent.providerAccountId),
-      usageObserver: (agent, model) =>
-        sideSessionUsageObserver("follow-up", store.database.usage, agent.id, agent.provider, model.id),
+      usageObserver: (agent, model, sessionId) =>
+        sideSessionUsageObserver("follow-up", store.database.usage, agent.id, agent.provider, model.id, sessionId),
       redact: (text) => this.#mcp.redact(text),
     };
     const composeFollowUp = followUpComposer(followUpModel);
@@ -6845,6 +6845,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
     yield* lifecycleStep("arm routines", () => {
       this.#channelRoutines.reconcileAll();
+      this.followUps.resumeLimitedReviews();
       this.#routineTimer.arm();
     });
   }).bind(this);

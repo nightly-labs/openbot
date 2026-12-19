@@ -1608,7 +1608,7 @@ export function createEmailService(options: EmailServiceOptions): EmailService {
       sender: incoming.message.replyTo?.length ? "" : incoming.message.from.address,
       receivedAt: incoming.message.at,
       truncated: incoming.message.truncated,
-      recipients: verifySender ? yield* earlierRecipient(inFolder, sent, incoming, access.account) : [],
+      ...((verifySender && (yield* earlierRecipient(inFolder, sent, incoming, access.account))) || { recipients: [] }),
     } as const;
   });
 

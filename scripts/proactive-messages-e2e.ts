@@ -138,7 +138,12 @@ function say(member: string, text: string, target = service) {
 }
 async function fire(advance = 0, target = service) {
   now += advance;
-  for (let round = 0; round < 3; round++) await runCauseEffect(target.processDue(new Date(now), () => true));
+  for (let round = 0; round < 18; round++) {
+    const due = target.nextDueAt();
+    if (!due || due > iso(now)) break;
+    await runCauseEffect(target.processDue(new Date(now), () => true));
+  }
+  assert.ok((target.nextDueAt() ?? "z") > iso(now), "The timer must not spin");
   assert.deepEqual(failures, []);
 }
 function pass(name: string) {
@@ -226,6 +231,7 @@ try {
   assert.deepEqual(snapshot(solo).items, []);
   service.status(solo, { ...personal, revision: 2 });
   pass("A paused topic keeps the earlier check-in and its draft out of reply context");
+  assert.equal(service.chatGuidance("ada", "main-ada", solo, "How do I make coffee?"), null);
   const first = service.chatGuidance("ada", "main-ada", solo, "Yes please.") ?? "";
   assert.ok(first.includes("on your own"));
   assert.ok(first.includes("Hi Maya, here is the quote."));
@@ -239,7 +245,7 @@ try {
   say(mixed, goal);
   await fire(HOUR);
   assert.equal(of(solo).flatMap(({ posts }) => posts).length, 1);
-  pass("One message a day");
+  pass("A delivered reminder does not repeat on the next timer tick");
   assert.equal(snapshot(ideas).items[0]?.id, idea.id);
   assert.ok(of(ideas).every(({ event, posts }) => !event.alert && posts.length === 0));
   assert.ok(!composed.some(({ items }) => items.some((item) => item.id === idea.id)));
@@ -334,9 +340,9 @@ try {
   assert.equal(proactive().length, postsBefore);
   assert.ok(of(asker).every(({ event, posts }) => !event.alert && posts.length === 0));
   pass("A reminder from the chat starts a real agent turn with tools. It has no secret, no alert and no composed post");
-  assert.ok(!offers(asker, laterToday));
+  assert.ok(offers(asker, laterToday));
   assert.ok(offers(asker, tomorrow));
-  pass("After today's check-in, the agent offers a check-in only for a later day");
+  pass("A check-in leaves room for a different deadline later today or tomorrow");
   assert.ok(mailbox.isReminderDelivery(turn.deliveryId));
   assert.ok(!mailbox.isWelcomeDelivery(turn.deliveryId));
   assert.ok(mailbox.listQueue("ada").deliveries.every(({ id }) => id !== turn.deliveryId));
@@ -463,6 +469,62 @@ try {
   turns.reminderFailed(urgentRef);
   assert.ok(of(urgent).every(({ event }) => !event.alert));
   pass("A queued check-in recalculates the time left and expires without a late alert");
+  const timed = () => {
+    const host = new FollowUps({
+      ...options,
+      review: (input) =>
+        Effect.succeed<ReviewResult>({
+          items: input.sources.map(({ text }, source) => ({
+            source,
+            evidence: text,
+            title: text,
+            reason: "The customer needs this today.",
+            topic: "commitment",
+            due: `2027-01-04T${text.slice(-5)}`,
+            dateQuote: text,
+            replaces: null,
+            draft: null,
+          })),
+          resolved: [],
+        }),
+    });
+    host.subscribe((member, event, posts) => events.push({ member, event, posts }));
+    return host;
+  };
+  const firstHost = timed();
+  await fire(0, firstHost);
+  const privateAlerts = () => of(shared).filter(({ event }) => event.alert).length;
+  const previousAlerts = privateAlerts();
+  say(shared, "I will call Ana today at 11:45", firstHost);
+  say(shared, "I will call Maya today at 11:50", firstHost);
+  await fire(11 * MINUTE, firstHost);
+  assert.equal(privateAlerts(), previousAlerts + 1);
+  say(shared, "I will send the agenda today at 12:00", firstHost);
+  await fire(10 * MINUTE, firstHost);
+  assert.equal(privateAlerts(), previousAlerts + 1);
+  const resumed = timed();
+  await fire(5 * MINUTE, resumed);
+  assert.equal(privateAlerts(), previousAlerts + 2);
+  now = Date.parse("2027-01-04T13:00:00Z");
+  say(shared, "I will submit the budget today at 16:00", resumed);
+  await fire(MINUTE, resumed);
+  await fire(2 * HOUR, resumed);
+  assert.equal(privateAlerts(), previousAlerts + 3);
+  await fire(MINUTE, timed());
+  assert.equal(privateAlerts(), previousAlerts + 3);
+  pass(
+    "Nearby deadlines share a private alert. An urgent deadline shortens the pause. A later one still alerts once after restart",
+  );
+  const active = "busy-day";
+  for (let i = 0; i < 15; i++) {
+    say(active, `I will finish task W-${300 + i}.`, turns);
+    await fire(MINUTE, turns);
+  }
+  assert.equal(turns.list(active).pending, 0);
+  assert.equal(turns.list(active).issue, null);
+  assert.ok(offers(active, "I will call the client today at 18:00."));
+  assert.ok(!offers(active, "I will call the client today at 22:00."));
+  pass("After fifteen reviews the agent can still promise a check-in during alert hours");
   writeFileSync(
     join(output, "report.json"),
     `${JSON.stringify({ passed: true, checks, message: message.text, composed: composed.length, turn: turn.text }, null, 2)}\n`,

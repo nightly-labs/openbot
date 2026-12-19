@@ -66,7 +66,8 @@ ImapFlow.prototype.connect = async function () {
             envelope: {
               messageId: parentId,
               from: [{ address }],
-              to: [{ address: recipient }],
+              to: [{ address: recipient, name: "Kim" }],
+              subject: "Quote",
               date: new Date("2027-01-03T10:00:00.000Z"),
             },
           },
@@ -153,6 +154,8 @@ try {
   assert.deepEqual(await Effect.runPromise(service.checkFollowUp(mail, true)), {
     ...pending,
     recipients: ["kim@example.test"],
+    sentName: "Kim",
+    sentSubject: "Quote",
   });
   parentId = "<quote@example.test.invalid>";
   assert.deepEqual(await Effect.runPromise(service.checkFollowUp(mail, true)), pending);
@@ -161,6 +164,8 @@ try {
   assert.deepEqual(await Effect.runPromise(service.checkFollowUp(mail, true)), {
     ...pending,
     recipients: ["other@example.test"],
+    sentName: "Kim",
+    sentSubject: "Quote",
   });
   pass("Read the exact parent in Sent and keep the original recipient separate from the sender");
   const priorChecks = lookups;

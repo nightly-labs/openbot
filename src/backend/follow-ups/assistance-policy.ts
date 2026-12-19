@@ -1,6 +1,6 @@
 import { OFFER_KINDS, type OfferKind } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { type AssistanceState, fingerprint, type SavedOffer } from "./assistance-store";
-import { DAY, dayAt, HOUR, iso, localTime, MINUTE } from "./policy";
+import { DAY, HOUR, iso, lastChance, localTime, MINUTE, withinAlertHours } from "./policy";
 import type { FollowUpState } from "./store";
 
 const PACE = { quiet: HOUR, normal: 30 * MINUTE, active: 15 * MINUTE } as const;
@@ -108,24 +108,6 @@ export function pruneAssistance(
   return { ...saved, facts, offers, feedback, contacts, processed };
 }
 
-function withinAlertHours(at: number, state: FollowUpState) {
-  const { timezone, startHour, endHour } = state.settings;
-  const local = localTime(at, timezone);
-  const hour = Number(local.slice(11, 13));
-  if (hour >= startHour && hour < endHour) return at;
-  return dayAt(local.slice(0, 10), startHour, timezone, hour >= endHour ? 1 : 0);
-}
-
-function lastChance(expiresAt: string, state: FollowUpState) {
-  const { timezone, startHour, endHour } = state.settings;
-  const expires = Date.parse(expiresAt);
-  const local = localTime(expires - 1, timezone);
-  const hour = Number(local.slice(11, 13));
-  if (hour >= startHour && hour < endHour) return expires;
-  const day = local.slice(0, 10);
-  return endHour === 24 ? dayAt(day, 0, timezone) : dayAt(day, endHour, timezone, hour < startHour ? -1 : 0);
-}
-
 function contactTiming(saved: AssistanceState, state: FollowUpState) {
   const previous = saved.contacts.at(-1);
   const last = Math.max(
@@ -145,7 +127,7 @@ function contactTiming(saved: AssistanceState, state: FollowUpState) {
   return (offer: SavedOffer) => {
     const time = schedules[offer.kind];
     if (offer.kind !== "conflict") return time.after;
-    const available = lastChance(offer.expiresAt, state) - time.anchor;
+    const available = lastChance(Date.parse(offer.expiresAt), state) - time.anchor;
     return Math.min(time.after, time.anchor + Math.ceil(available / 4));
   };
 }

@@ -84,6 +84,7 @@ const UNGROUPED_KINDS: ReadonlySet<ChatMessage["kind"]> = new Set([
   "no-answer",
   "plan-stopped",
   "app-suggestion",
+  "proactivity-setting",
   "mcp-sign-in",
   "custom-widget",
   "skill",
