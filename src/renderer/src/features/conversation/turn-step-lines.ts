@@ -1,3 +1,5 @@
+import { sourceTextValues } from "@openbot/i18n/source";
+
 interface TurnStepLine {
   id: string;
   text: string;
@@ -19,7 +21,8 @@ export function appendTurnStepLine(
 ): TurnStepLines {
   const turn = lines[turnId] ?? [];
   const last = turn.at(-1);
-  if (!text.trim() || (last?.text === text && last.error === error)) return lines;
+  if (!text.trim() || (last?.text === text && last.error === error) || sourceTextValues(text, "status.agent.toolQuiet"))
+    return lines;
   const sequence = last ? Number(last.id.slice(last.id.lastIndexOf(":") + 1)) + 1 : 0;
   const next: Record<string, readonly TurnStepLine[]> = { ...lines };
   delete next[turnId];

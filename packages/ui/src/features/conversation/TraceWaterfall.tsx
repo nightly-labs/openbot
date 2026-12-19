@@ -1,4 +1,5 @@
 import type { AppTextKey } from "@openbot/i18n";
+import { localizeToolError } from "@openbot/i18n/source";
 import { Dynamic, type JSX } from "@solidjs/web";
 import { createMemo, createSignal, createStore, createUniqueId, For, onCleanup, Show, untrack } from "solid-js";
 import { Badge } from "../../badge";
@@ -275,7 +276,8 @@ export function TraceWaterfall(props: TraceWaterfallProps) {
     const kept = new Set<string>();
     const parents = parentOf();
     for (const span of view().spans) {
-      const haystack = `${span.name} ${span.detail ?? ""} ${span.error ?? ""}`.toLocaleLowerCase();
+      const haystack =
+        `${span.name} ${span.detail ?? ""} ${localizeToolError(span.error, text.locale()) ?? ""}`.toLocaleLowerCase();
       if (!haystack.includes(query)) continue;
       for (let id: string | undefined = span.id; id !== undefined && !kept.has(id); id = parents.get(id)) kept.add(id);
     }
@@ -305,7 +307,8 @@ export function TraceWaterfall(props: TraceWaterfallProps) {
 
   const rows = () => layout().rows;
 
-  const errorOf = (row: TraceRow) => (row.parent || !row.span.failed ? undefined : row.span.error);
+  const errorOf = (row: TraceRow) =>
+    row.parent || !row.span.failed ? undefined : localizeToolError(row.span.error, text.locale());
   const errorOpen = (row: TraceRow) => errorOf(row) !== undefined && state.errors[row.span.id] === true;
   const toggleError = (id: string) =>
     setState((draft) => {
