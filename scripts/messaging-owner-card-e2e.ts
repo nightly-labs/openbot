@@ -573,6 +573,42 @@ try {
     "The phone offers the same settings link",
     mobile.some((row) => row.id === cards[0]?.id && row.kind === "proactivity-setting"),
   );
+  const analyticsQueries = ["link analytics to my account", "privacy usage data sharing"];
+  const usageQueries = ["usage by agent", "usage tokens cost", "usage", "tokens", "cost"];
+  const lookups = [...analyticsQueries, ...usageQueries, "credits", "api token", "usage limit", "general.analytics"];
+  const lookupStart = toolLogs().length;
+  const callsForLookup = lookups.map((setting) => `<<ARGS${JSON.stringify({ __tool: "show_setting", setting })}ARGS>>`);
+  await runCauseEffect(
+    agents.sendMessage({ agentId: agent.id, text: `${CALL_MARK} ${callsForLookup.join(" ")}` }, PERSON),
+  );
+  for (const [index, query] of lookups.entries()) {
+    const result = await logged(query, lookupStart + index);
+    assert.ok(result.success, query);
+    const answer = JSON.parse(result.text);
+    if (analyticsQueries.includes(query)) {
+      assert.equal(answer.matches[0]?.id, "general.analytics", query);
+      assert.equal(answer.serverPlaces, undefined, query);
+    } else if (usageQueries.includes(query)) {
+      assert.equal(answer.serverPlaces?.[0]?.title, "Usage", query);
+      assert.match(answer.serverPlaces[0].place, /More > Usage/);
+      assert.equal(answer.matches.length, 0, query);
+    } else if (query === "credits") {
+      assert.equal(answer.matches[0]?.id, "credits.explainer");
+    } else if (query === "api token") {
+      assert.equal(answer.serverPlaces?.[0]?.title, "Vault");
+    } else if (query === "usage limit") {
+      assert.equal(answer.matches[0]?.id, "agent.backup-models");
+    } else {
+      assert.equal(answer.status, "shown");
+      assert.match(answer.setting.place, /General > Permissions/);
+      assert.match(answer.setting.place, /Settings > Preferences/);
+      assert.match(answer.setting.place, /Settings > Privacy/);
+      assert.match(answer.setting.about, /random install ID/);
+    }
+  }
+  const afterLookup = await runCauseEffect(agents.readConversationFor(agent.id, PERSON.id));
+  const newCards = afterLookup.messages.slice(updated.messages.length).map(settingLinkEvent).filter(Boolean);
+  pass("Only analytics shows a card", newCards.length === 1 && newCards[0]?.settingId === "general.analytics");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
