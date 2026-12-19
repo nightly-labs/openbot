@@ -5159,9 +5159,17 @@ export class OpenBotToolRouter {
         })
         .pipe(toToolOperationFailed);
       const deliveries = yield* this.#steerDeliveries(receipt.deliveries);
-      const snapshot = this.#conversation.ensureSnapshot(senderAgentId, params.threadId);
-      this.#mailboxSync.syncMailboxMessages(snapshot);
-      this.#conversation.emitConversation(snapshot);
+      const refresh = yield* Effect.result(
+        toolStep(() => {
+          const snapshot = this.#conversation.ensureSnapshot(senderAgentId, params.threadId);
+          this.#mailboxSync.syncMailboxMessages(snapshot);
+          this.#conversation.emitConversation(snapshot);
+        }),
+      );
+      if (Result.isFailure(refresh))
+        logger.warn("The sender's chat could not be updated after the message was queued.", {
+          error: toLogValue(refresh.failure.cause),
+        });
       return {
         success: true,
         contentItems: [{ type: "inputText", text: JSON.stringify({ ...receipt, deliveries }) }],

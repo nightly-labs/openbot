@@ -11,6 +11,7 @@ import {
   type QueueHold,
   type QueueSnapshot,
 } from "@openbot/contracts/ipc";
+import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, type Scope } from "effect";
 import { isMailboxMessageCopy } from "../conversation-snapshots";
 import { withoutQueuePositions } from "../database/conversation-writer";
@@ -21,6 +22,7 @@ import type { ConversationRuntime } from "./conversation-runtime";
 import { conversationContentSignature } from "./delivery-content";
 import type { RoutineScheduler } from "./routine-scheduler";
 
+const logger = createOpenBotLogger("mailbox-sync");
 const OPEN_STATUSES: ReadonlySet<QueueDeliveryStatus> = new Set(["queued", "starting", "running"]);
 
 interface ReconciledThreadKey {
@@ -284,13 +286,18 @@ export class MailboxSync {
     this.#emitThreadRequests();
     const affectedAgents = new Set([agentId, ...this.#mailbox.senderAgentIdsForRecipient(agentId)]);
     for (const affectedAgentId of affectedAgents) {
-      const snapshot = this.#conversation.snapshotToUpdate(affectedAgentId);
-      if (!snapshot) continue;
-      const before = syncedFields(snapshot);
-      this.syncMailboxMessages(snapshot);
-      if (syncChanged(before, snapshot)) this.#conversation.emitConversation(snapshot);
-      else if (!this.#conversation.hasPublishedConversation(affectedAgentId))
-        this.#conversation.publishConversation(snapshot, conversationContentSignature(snapshot));
+      try {
+        const snapshot = this.#conversation.snapshotToUpdate(affectedAgentId);
+        if (!snapshot) continue;
+        const before = syncedFields(snapshot);
+        this.syncMailboxMessages(snapshot);
+        if (syncChanged(before, snapshot)) this.#conversation.emitConversation(snapshot);
+        else if (!this.#conversation.hasPublishedConversation(affectedAgentId))
+          this.#conversation.publishConversation(snapshot, conversationContentSignature(snapshot));
+      } catch (error) {
+        if (affectedAgentId === agentId) throw error;
+        logger.warn("The sender's chat could not be updated after a queue change.", { error: toLogValue(error) });
+      }
     }
   }
 
