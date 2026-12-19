@@ -43,6 +43,7 @@ import { TalkKeyRecorder } from "@openbot/ui/features/settings/TalkKeyRecorder";
 import { TextStyleRows } from "@openbot/ui/features/settings/TextStyleRows";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
+import { setShowAcpNotes, useShowAcpNotes } from "../../acp-notes-preference";
 import { readActionSoundChoice, setActionSoundChoice } from "../../action-sounds";
 import { setShowAgentSteps, useShowAgentSteps } from "../../agent-steps-preference";
 import { setChatBubbleStyle, useChatBubbleStyle } from "../../chat-bubble-style-preference";
@@ -142,6 +143,7 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
   const sendShortcutMode = useSendShortcutMode();
   const layout = useLayout();
   const showAgentSteps = useShowAgentSteps();
+  const showAcpNotes = useShowAcpNotes();
   const compactMessageActions = useCompactMessageActions();
   const bubbleStyle = useChatBubbleStyle();
   const chatBackground = useWebChatBackground();
@@ -290,7 +292,7 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
         <Show when={props.followUpSettings}>
           {(settings) => (
             <Tabs.Content value="proactivity" class="settings-modal-tab-panel" data-tab="proactivity">
-              <FollowUpSettingsPanel settings={settings()} />
+              <FollowUpSettingsPanel settings={settings()} selectMount={modalElement} />
             </Tabs.Content>
           )}
         </Show>
@@ -338,6 +340,12 @@ export default function WebAccountSettings(props: WebAccountSettingsProps) {
                 onChange={(checked) => setShowAgentSteps(checked)}
                 label={t("settings.showAgentSteps.title")}
                 description={t("settings.showAgentSteps.description")}
+              />
+              <SwitchField
+                checked={showAcpNotes()}
+                onChange={setShowAcpNotes}
+                label={t("settings.showAcpNotes.title")}
+                description={t("settings.showAcpNotes.description")}
               />
               <SwitchField
                 checked={compactMessageActions()}

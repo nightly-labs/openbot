@@ -6,8 +6,10 @@ import {
   type DiscordRoleList,
   decodeHostMessagingOverview,
   decodeHostWhatsAppAgentOverview,
+  decodeHostWhatsAppFailureNotices,
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
+  decodeMessagingStatusSettings,
   isAddMessagingOrchestratorResult,
   isConnectWhatsAppAgentResult,
   isDiscordAccess,
@@ -23,15 +25,16 @@ import {
   type WhatsAppReadOnlyList,
   type WhatsAppStatusReactionsList,
   type WhatsAppWorkingMessageList,
-  withWhatsAppEveryMessage,
-  withWhatsAppReadOnly,
-  withWhatsAppStatusReactions,
-  withWhatsAppWorkingMessages,
+  withWhatsAppSettings,
 } from "@openbot/contracts/ipc";
 import { decodeRecord, nullableString } from "@openbot/contracts/ipc-decoding";
 import { CONNECTORS_CAPABILITY, CONNECTORS_ROUTES } from "@openbot/contracts/team-protocol/connectors-v1";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import { DISCORD_ACCESS_CAPABILITY, DISCORD_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/discord-access-v1";
+import {
+  MESSAGING_STATUS_CAPABILITY,
+  MESSAGING_STATUS_ROUTE,
+} from "@openbot/contracts/team-protocol/messaging-status-v1";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol/v2";
 import {
   WHATSAPP_AGENT_CONNECTOR_CAPABILITY,
@@ -45,6 +48,10 @@ import {
   WHATSAPP_EVERY_MESSAGE_CAPABILITY,
   WHATSAPP_EVERY_MESSAGE_ROUTES,
 } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
+import {
+  WHATSAPP_FAILURE_NOTICES_CAPABILITY,
+  WHATSAPP_FAILURE_NOTICES_ROUTES,
+} from "@openbot/contracts/team-protocol/whatsapp-failure-notices-v1";
 import {
   WHATSAPP_READ_ONLY_CAPABILITY,
   WHATSAPP_READ_ONLY_ROUTES,
@@ -77,10 +84,12 @@ import {
   parseHostMessagingPlatformInput,
   parseHostMessagingWorkspaceInput,
   parseHostSetMessagingEnabledInput,
+  parseMessagingStatusInput,
   parseMessagingWorkspaceInput,
   parseRemoveWhatsAppSenderInput,
   parseSetDiscordAccessInput,
   parseSetMessagingEnabledInput,
+  parseSetWhatsAppFailureNoticesInput,
   parseSetWhatsAppGroupEveryMessageInput,
   parseSetWhatsAppOwnNumberInput,
   parseSetWhatsAppSenderReadOnlyInput,
@@ -121,8 +130,10 @@ interface MessagingIpcDependencies {
     | "removeWhatsAppSender"
     | "answerWhatsAppRequest"
     | "setWhatsAppOwnNumber"
+    | "statusMessages"
     | "setWhatsAppWorkingMessage"
     | "setWhatsAppStatusReactions"
+    | "setWhatsAppFailureNotices"
     | "setWhatsAppSenderReadOnly"
     | "setWhatsAppGroupEveryMessage"
     | "whatsappAgentOverview"
@@ -341,6 +352,11 @@ export function messagingIpcHandlers({
         ({ workspaceId, statusReactions }) =>
           runCauseEffect(messaging.setWhatsAppStatusReactions(workspaceId, statusReactions)),
       ),
+      setWhatsAppFailureNotices: payloadHandler(
+        parseSetWhatsAppFailureNoticesInput,
+        ({ workspaceId, failureNotices }) =>
+          runCauseEffect(messaging.setWhatsAppFailureNotices(workspaceId, failureNotices)),
+      ),
       getWhatsAppAgentOverview: handler(() => messaging.whatsappAgentOverview()),
       connectWhatsAppAgent: payloadHandler(parseConnectWhatsAppAgentInput, (input) =>
         runCauseEffect(messaging.connectWhatsAppAgent(input)),
@@ -348,6 +364,21 @@ export function messagingIpcHandlers({
       disconnectWhatsAppAgent: payloadHandler(parseMessagingWorkspaceInput, ({ workspaceId }) =>
         runCauseEffect(messaging.disconnectWhatsAppAgent(workspaceId)),
       ),
+      statusMessages: payloadHandler(parseMessagingStatusInput, (input) =>
+        runCauseEffect(messaging.statusMessages(input)),
+      ),
+      hostStatusMessages: scopedHandler(parseMessagingStatusInput, {
+        local: (input) => runCauseEffect(messaging.statusMessages(input)),
+        remote: async (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, MESSAGING_STATUS_CAPABILITY)) return null;
+          return runCauseEffect(
+            remoteServers.request(serverId, MESSAGING_STATUS_ROUTE, decodeMessagingStatusSettings, {
+              method: "POST",
+              body: { ...input },
+            }),
+          );
+        },
+      }),
       hostOverview: scopedHandler(parseHostMessagingPlatformInput, {
         local: ({ platform }) => overview(platform),
         remote: ({ platform }, serverId) =>
@@ -432,7 +463,7 @@ export function messagingIpcHandlers({
       hostGetWhatsAppOverview: scopedQueryHandler({
         local: () => messaging.whatsappOverview(),
         remote: async (serverId) => {
-          const [overview, workingMessages, statusReactions, readOnly, everyMessage] = await Promise.all([
+          const settings = await Promise.all([
             postWhatsApp(serverId, WHATSAPP_CONNECTOR_ROUTES.overview, decodeHostWhatsAppOverview),
             remoteServers.supportsCapability(serverId, WHATSAPP_WORKING_MESSAGE_CAPABILITY)
               ? postWhatsApp(serverId, WHATSAPP_WORKING_MESSAGE_ROUTES.list, decodeWhatsAppWorkingMessages)
@@ -446,14 +477,11 @@ export function messagingIpcHandlers({
             remoteServers.supportsCapability(serverId, WHATSAPP_EVERY_MESSAGE_CAPABILITY)
               ? postWhatsApp(serverId, WHATSAPP_EVERY_MESSAGE_ROUTES.list, decodeWhatsAppEveryMessage)
               : null,
+            remoteServers.supportsCapability(serverId, WHATSAPP_FAILURE_NOTICES_CAPABILITY)
+              ? postWhatsApp(serverId, WHATSAPP_FAILURE_NOTICES_ROUTES.list, decodeHostWhatsAppFailureNotices)
+              : null,
           ]);
-          return withWhatsAppEveryMessage(
-            withWhatsAppReadOnly(
-              withWhatsAppStatusReactions(withWhatsAppWorkingMessages(overview, workingMessages), statusReactions),
-              readOnly,
-            ),
-            everyMessage,
-          );
+          return withWhatsAppSettings(...settings);
         },
       }),
       hostStartWhatsAppLink: scopedHandler(parseStartWhatsAppLinkInput, {
@@ -551,6 +579,18 @@ export function messagingIpcHandlers({
           await postWhatsApp(serverId, WHATSAPP_STATUS_REACTIONS_ROUTES.update, decodeEmpty, {
             workspaceId,
             statusReactions,
+          });
+        },
+      }),
+      hostSetWhatsAppFailureNotices: scopedHandler(parseSetWhatsAppFailureNoticesInput, {
+        local: ({ workspaceId, failureNotices }) =>
+          runCauseEffect(messaging.setWhatsAppFailureNotices(workspaceId, failureNotices)),
+        remote: async ({ workspaceId, failureNotices }, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, WHATSAPP_FAILURE_NOTICES_CAPABILITY))
+            throw new Error(sourceText("error.team.connectorsUnsupported"));
+          await postWhatsApp(serverId, WHATSAPP_FAILURE_NOTICES_ROUTES.update, decodeEmpty, {
+            workspaceId,
+            failureNotices,
           });
         },
       }),

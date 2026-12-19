@@ -165,6 +165,9 @@ type TeamApiAgentMethods = Pick<
   | "updateMemory"
   | "deleteMemory"
   | "clearMemories"
+  | "listArchivedMemories"
+  | "archiveMemory"
+  | "restoreMemory"
   | "listRoutines"
   | "mainChatRoutineIds"
   | "createRoutine"
@@ -242,7 +245,7 @@ type TeamApiAgentMethods = Pick<
 export type TeamApiAgents = TeamApiAgentMethods & {
   followUps?: Pick<
     AgentService["followUps"],
-    "status" | "serverStatus" | "list" | "change" | "subscribe" | "reconcile" | "forget"
+    "status" | "serverStatus" | "list" | "change" | "assistance" | "subscribe" | "reconcile" | "forget"
   >;
   readonly meetEnabled?: boolean;
   readonly meetModelSettings?: AgentService["meetModelSettings"];
@@ -311,8 +314,10 @@ export interface TeamApiConnectors {
     | "removeWhatsAppSender"
     | "answerWhatsAppRequest"
     | "setWhatsAppOwnNumber"
+    | "statusMessages"
     | "setWhatsAppWorkingMessage"
     | "setWhatsAppStatusReactions"
+    | "setWhatsAppFailureNotices"
     | "setWhatsAppSenderReadOnly"
     | "setWhatsAppGroupEveryMessage"
     | "whatsappAgentOverview"

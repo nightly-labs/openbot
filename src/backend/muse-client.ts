@@ -11,7 +11,7 @@ import { attachmentMimeTypeForName } from "@openbot/contracts/attachment-files";
 import { isString } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
-import { Deferred, Effect, Exit, Fiber, Option, Result, Schema, Scope } from "effect";
+import { Effect, Exit, Fiber, Option, Result, Schema, Scope } from "effect";
 import { ACP_SESSION_PROCESS_START_TIMEOUT_MS } from "./acp-client";
 import { shownFailureDetail } from "./acp-flavor";
 import { secretElicitationField } from "./agent/prompts";
@@ -21,18 +21,15 @@ import { type AgentClient, type AgentProvider, type DiagnosticOrigin, RequestTim
 import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "./cli";
 import { runCauseEffect } from "./effect-boundary";
 import { type DynamicToolNamespace, LocalMcpBridge, type LocalMcpSession } from "./local-mcp-bridge";
-import { findRecursiveMcpTool } from "./mcp-probe";
 import {
   acpMcpServers,
   agentMcpServers,
   computerUseParam,
   type McpDropReporter,
   type McpEndpointSource,
-  type McpServerDrop,
   type McpServerSource,
   type McpToolRuntimeSource,
   mcpAgentParam,
-  type UsableMcpServer,
   usableMcpServers,
 } from "./mcp-provider-shapes";
 import {
@@ -43,6 +40,7 @@ import {
   redactMcpModelText,
   redactMcpValues,
 } from "./mcp-redaction";
+import { McpToolCheck } from "./mcp-tool-check";
 import {
   isShownMuseItem,
   MuseApproval,
@@ -135,21 +133,6 @@ interface MuseThread {
 const logger = createOpenBotLogger("muse-client");
 const MUSE_FAILURE_REASON_LIMIT = 500;
 const MUSE_WAITING_EVENTS = new Set(["view/gap", "approval/requested", "approval/updated", "userInput/requested"]);
-const MUSE_SCHEMA_CHECK_WAIT_MS = 15_000;
-const MUSE_SCHEMA_CHECK_LIMIT_MS = 2 * 60_000;
-const MUSE_SCHEMA_CHECK_KEEP_MS = 30 * 60_000;
-const MUSE_SCHEMA_CHECK_RETRY_MS = 5 * 60_000;
-
-interface SchemaCheck {
-  readonly tool: Deferred.Deferred<string | null>;
-  readonly answerBy: number;
-  until: number;
-}
-
-interface SchemaChecks {
-  readonly checks: Map<string, SchemaCheck>;
-  readonly scope: Scope.Scope;
-}
 
 const MUSE_MODEL_UNAVAILABLE = /\bmodel\b.{0,80}\bdoes not exist or you lack access\b/iu;
 const MUSE_CREDENTIAL_FAILURE =
@@ -170,7 +153,7 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   readonly #opening = new Set<MuseAgentClient>();
   readonly #secrets = new Set<string>();
   readonly #mcpValues = new Set<string>();
-  readonly #schemaChecks: SchemaChecks;
+  readonly #schemaChecks: McpToolCheck;
   readonly #diagnostics = createDiagnosticStream({
     redact: (value) => this.#redact(value),
     emit: (message) => this.emit("diagnostic", message, { duringStop: this.#stopping }),
@@ -184,11 +167,11 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
   #stopping = false;
   #reportedUnknownAuth = false;
 
-  constructor(cli: AgentCliInfo, options: MuseProviderOptions, schemaChecks?: SchemaChecks) {
+  constructor(cli: AgentCliInfo, options: MuseProviderOptions, schemaChecks?: McpToolCheck) {
     super();
     this.#cli = cli;
     this.#options = options;
-    this.#schemaChecks = schemaChecks ?? { checks: new Map(), scope: this.#scope };
+    this.#schemaChecks = schemaChecks ?? new McpToolCheck("muse", this.#scope);
   }
   get running(): boolean {
     return this.#running;
@@ -650,17 +633,13 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         mcpAgentParam(params),
       ).pipe(toProviderClientOperationError);
       for (const secret of mcpSecretValues(resolved.map((server) => server.config))) this.#mcpValues.add(secret);
-      const refused = new Set(acpMcpServers(resolved).dropped.map((drop) => drop.name));
-      const unsupported = yield* this.#unsupportedSchemaDrops(
-        resolved.filter((server) => !refused.has(server.config.name)),
-      );
-      const handoff = acpMcpServers(resolved.filter((server) => !unsupported.has(server.config.id)));
+      const handoff = yield* this.#schemaChecks.handoff(resolved, acpMcpServers(resolved));
       for (const server of [...handoff.servers, ...bridge.servers]) {
         for (const entry of "headers" in server ? server.headers : server.env) {
           if (!isInheritedProfileValue(entry.name, entry.value)) this.#mcpValues.add(entry.value);
         }
       }
-      this.#options.reportMcpDrops?.(this.provider, [...handoff.dropped, ...unsupported.values()]);
+      this.#options.reportMcpDrops?.(this.provider, handoff.dropped);
       const mcpServers = Object.fromEntries(
         [
           ...handoff.servers.map((server) => ({ server, mode: "optional" })),
@@ -726,61 +705,6 @@ export class MuseAgentClient extends EventEmitter<ClientEvents> implements Agent
         }),
       ),
     );
-  });
-
-  readonly #unsupportedSchemaDrops = Effect.fn("MuseAgentClient.unsupportedSchemaDrops")(function* (
-    this: MuseAgentClient,
-    servers: readonly UsableMcpServer[],
-  ) {
-    const found = yield* Effect.forEach(servers, (server) => this.#recursiveTool(server), { concurrency: "unbounded" });
-    const drops = new Map<string, McpServerDrop>();
-    servers.forEach((server, index) => {
-      const tool = found[index];
-      const { id, name } = server.config;
-      if (tool === undefined) drops.set(id, { name, reason: "schema_check_pending", detail: "" });
-      else if (tool) drops.set(id, { name, reason: "unsupported_schema", detail: tool });
-    });
-    return drops;
-  });
-
-  readonly #recursiveTool = Effect.fn("MuseAgentClient.recursiveTool")(function* (
-    this: MuseAgentClient,
-    server: UsableMcpServer,
-  ) {
-    if (server.error !== undefined) return null;
-    const key = JSON.stringify([server.config, server.command, server.args, server.url]);
-    const { checks, scope } = this.#schemaChecks;
-    const known = checks.get(key);
-    const check =
-      known && known.until > Date.now()
-        ? known
-        : {
-            tool: Deferred.makeUnsafe<string | null>(),
-            answerBy: Date.now() + MUSE_SCHEMA_CHECK_WAIT_MS,
-            until: Infinity,
-          };
-    if (check !== known) {
-      checks.set(key, check);
-      yield* Effect.forkIn(
-        findRecursiveMcpTool(server, MUSE_SCHEMA_CHECK_LIMIT_MS).pipe(
-          Effect.onExit((done) => {
-            if (Exit.hasInterrupts(done)) {
-              if (checks.get(key) === check) checks.delete(key);
-              return Deferred.interrupt(check.tool);
-            }
-            const found = Exit.isSuccess(done) ? done.value : undefined;
-            check.until = Date.now() + (found === undefined ? MUSE_SCHEMA_CHECK_RETRY_MS : MUSE_SCHEMA_CHECK_KEEP_MS);
-            return Deferred.succeed(check.tool, found ?? null);
-          }),
-        ),
-        scope,
-        { startImmediately: true },
-      );
-    }
-    if (Deferred.isDoneUnsafe(check.tool)) return yield* Deferred.await(check.tool);
-    const wait = check.answerBy - Date.now();
-    if (wait <= 0) return undefined;
-    return Option.getOrUndefined(yield* Deferred.await(check.tool).pipe(Effect.timeoutOption(wait)));
   });
 
   readonly #openOwnedThread = Effect.fn("MuseAgentClient.openOwnedThread")(function* (

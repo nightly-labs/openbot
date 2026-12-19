@@ -2,7 +2,7 @@ import { execFile, spawn } from "node:child_process";
 import { randomUUID, type UUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
-import { appendFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve as resolvePath } from "node:path";
 import { StringDecoder } from "node:string_decoder";
@@ -45,7 +45,7 @@ import { classifyFailure } from "@openbot/telemetry";
 import { Deferred, Effect, Exit, Fiber, Option, Schema, Scope, Semaphore } from "effect";
 import { z } from "zod";
 import { advertisedZodShape } from "./agent/advertised-json-schema";
-import { isTurnContextBlock } from "./agent/developer-instructions";
+import { BASH_STEER_NOTE, isTurnContextBlock } from "./agent/developer-instructions";
 import { fileChangeTarget } from "./agent/file-change-targets";
 import { USER_LANGUAGE_LINE } from "./agent/openbot-personality";
 import {
@@ -115,12 +115,16 @@ import {
   isClaudeNoResponsePlaceholder,
 } from "./claude-history";
 import {
+  appendClaudeCompaction,
   CLAUDE_COMPACTION_TITLE,
+  type ClaudeCompactedCopy,
   claudeCompactionCutPoint,
   claudeCopyEntries,
   claudePreparedCompactionTail,
   isUnusedClaudeCompaction,
-  parseClaudeTranscript,
+  readClaudeCompactedCopy,
+  readClaudeTranscript,
+  sameClaudeCopy,
 } from "./claude-prepared-compaction";
 import { readClaudeStoredSignIn } from "./claude-stored-sign-in";
 import {
@@ -427,7 +431,14 @@ interface ActiveTurn {
   thinkingSnapshots: Set<string>;
   assistantMessages: Map<string, string>;
   requestUsage: Map<string, { model: string; usage: unknown }>;
-  toolCalls: Map<string, { name: string; input: Record<string, string> }>;
+  toolCalls: Map<
+    string,
+    {
+      name: string;
+      input: Record<string, string>;
+      bash?: "moveOnStart" | "foreground" | "background";
+    }
+  >;
   usageLimit: { resetsAt: number | null; text: string | null } | null;
   ranTools: boolean;
   authenticationFailed: boolean;
@@ -469,11 +480,11 @@ interface ClaudePreparedCompaction {
   sourceTokens: number;
   limitTokens: number;
   cut: string | null;
+  cutOffset: number;
   copyId: string | null;
   copyFile: string | null;
-  copiedCut: string | null;
   copyTokens: number;
-  copyBytes: number;
+  copy: ClaudeCompactedCopy | null;
   ready: boolean;
   fiber: Fiber.Fiber<boolean, ProviderClientOperationError> | null;
 }
@@ -725,6 +736,7 @@ interface ClaudeStreamMessage {
   rate_limit_info?: unknown;
   tasks?: unknown;
   task_id?: unknown;
+  is_backgrounded?: boolean;
   tool_use_id?: unknown;
   summary?: unknown;
   output_file?: unknown;
@@ -2557,11 +2569,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       sourceTokens: usage.tokens,
       limitTokens,
       cut: null,
+      cutOffset: 0,
       copyId: null,
       copyFile: null,
-      copiedCut: null,
       copyTokens: 0,
-      copyBytes: 0,
+      copy: null,
       ready: false,
       fiber: null,
     };
@@ -2605,8 +2617,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     requested: boolean,
   ): Effect.fn.Return<AppliedCompaction | null, ProviderClientOperationError> {
     const preparation = this.#prepared.get(threadId);
-    const { copyId, copyFile, copiedCut, cut } = preparation ?? {};
-    if (!preparation?.ready || !copyId || !copyFile || !copiedCut || !cut) return null;
+    const { copyId, copyFile, copy, cut } = preparation ?? {};
+    if (!preparation?.ready || !copyId || !copyFile || !copy || !cut) return null;
     const runtime = this.#threads.get(threadId);
     const config = runtime?.config ?? this.#threads.released(threadId);
     if (!config || this.#lostWork.has(threadId) || (runtime && claudeThreadBusy(runtime))) return null;
@@ -2620,11 +2632,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       usage !== undefined && usage.threshold !== null && usage.tokens + Math.max(0, usage.growth) >= usage.threshold;
     if (!requested && !nextTurnCompacts) return null;
     const contextTokens = preparation.copyTokens + Math.max(0, (usage?.tokens ?? 0) - preparation.sourceTokens);
-    const copySize = yield* providerCall(() => stat(copyFile)).pipe(
-      Effect.map((copy) => copy.size),
-      Effect.orElseSucceed(() => -1),
+    const matches = yield* providerCall(() => stat(copyFile)).pipe(
+      Effect.map((stats) => sameClaudeCopy(copy.stats, stats)),
+      Effect.orElseSucceed(() => false),
     );
-    if (contextTokens >= preparation.limitTokens || copySize !== preparation.copyBytes) {
+    if (this.#prepared.get(threadId) !== preparation) return null;
+    if (contextTokens >= preparation.limitTokens || !matches) {
       yield* this.discardPreparedCompaction(threadId);
       return null;
     }
@@ -2634,21 +2647,23 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (runtime.consume) yield* Fiber.await(runtime.consume);
     }
     const sourceFile = yield* claudeTranscriptFile(threadId, config.cwd, this.#historyOptions);
-    const files = sourceFile
-      ? yield* providerCall(() => Promise.all([readFile(sourceFile, "utf8"), readFile(copyFile, "utf8")]))
+    const sourceFromCut = sourceFile
+      ? yield* Effect.tryPromise({
+          try: (signal) => readClaudeTranscript(sourceFile, signal, preparation.cutOffset),
+          catch: providerFailure,
+        })
       : null;
-    const lines = files
+    const lines = sourceFromCut
       ? claudePreparedCompactionTail({
-          source: files[0],
-          copy: files[1],
+          sourceFromCut: sourceFromCut.entries,
+          copy,
           sourceSessionId: threadId,
           copySessionId: copyId,
           cutPoint: cut,
-          copiedCut,
           newUuid: randomUUID,
         })
       : null;
-    if (!files || !lines || Buffer.byteLength(files[1]) !== preparation.copyBytes) {
+    if (!lines) {
       queryLogger.info("Claude keeps its session, because the compacted copy no longer matches it.", { threadId });
       yield* this.#deleteCopy(preparation);
       return null;
@@ -2660,11 +2675,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       uuid: randomUUID(),
       timestamp: new Date().toISOString(),
     });
-    yield* providerCall(() =>
-      appendFile(copyFile, `${files[1].endsWith("\n") ? "" : "\n"}${[...lines, title].join("\n")}\n`, {
-        mode: 0o600,
-      }),
-    );
+    if (!(yield* providerCall(() => appendClaudeCompaction(copyFile, copy, [...lines, title])))) return null;
     const taken = this.#takenPrompts.get(threadId);
     if (taken) this.#takenPrompts.set(copyId, new Set(taken));
     const cacheTtl = this.#cacheTtls.get(threadId);
@@ -2680,19 +2691,28 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<boolean, ProviderClientOperationError> {
     const file = yield* claudeTranscriptFile(preparation.sourceId, runtime.config.cwd, this.#historyOptions);
     if (!file) return false;
-    const sourceText = yield* providerCall(() => readFile(file, "utf8"));
-    const sourceEntries = parseClaudeTranscript(sourceText, true);
-    const cut = claudeCompactionCutPoint(sourceText);
-    if (!sourceEntries || !cut) return false;
+    const source = yield* Effect.tryPromise({
+      try: (signal) => readClaudeTranscript(file, signal, 0, true),
+      catch: providerFailure,
+    });
+    if (!source) return false;
+    const sourceEntries = source.entries;
+    const cut = claudeCompactionCutPoint(sourceEntries);
+    if (!cut) return false;
+    const cutIndex = sourceEntries.findIndex((entry) => entry.uuid === cut);
+    const cutOffset = source.offsets[cutIndex];
+    if (cutOffset === undefined) return false;
     preparation.cut = cut;
+    preparation.cutOffset = cutOffset;
     const directory = dirname(file);
+    let copiedCut = "";
     const store: SessionStore = {
       load: async () => sourceEntries.map((entry) => ({ ...entry, type: String(entry.type) })),
       append: async (key, entries) => {
         const copy = claudeCopyEntries(entries, sourceEntries, cut);
         const copyFile = join(directory, `${key.sessionId}.jsonl`);
         preparation.copyId = key.sessionId;
-        preparation.copiedCut = copy.copiedCut;
+        copiedCut = copy.copiedCut ?? "";
         await writeFile(copyFile, `${copy.entries.map((entry) => JSON.stringify(entry)).join("\n")}\n`, {
           flag: "wx",
           mode: 0o600,
@@ -2703,23 +2723,27 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     const forked = yield* providerCall(() =>
       forkSession(preparation.sourceId, { upToMessageId: cut, title: CLAUDE_COMPACTION_TITLE, sessionStore: store }),
     );
-    const { copyFile, copiedCut } = preparation;
+    const { copyFile } = preparation;
     if (forked.sessionId !== preparation.copyId || !copyFile || !copiedCut) return false;
     const copyTokens = yield* this.#compactCopy(runtime.queryOptions, forked.sessionId);
     if (copyTokens === null) return false;
-    const copyText = yield* providerCall(() => readFile(copyFile, "utf8"));
-    const matches = claudePreparedCompactionTail({
-      source: sourceText,
-      copy: copyText,
-      sourceSessionId: preparation.sourceId,
-      copySessionId: forked.sessionId,
-      cutPoint: cut,
-      copiedCut,
-      newUuid: randomUUID,
+    const compacted = yield* Effect.tryPromise({
+      try: (signal) => readClaudeCompactedCopy(copyFile, copiedCut, signal),
+      catch: providerFailure,
     });
+    const matches =
+      compacted &&
+      claudePreparedCompactionTail({
+        sourceFromCut: sourceEntries.slice(cutIndex),
+        copy: compacted,
+        sourceSessionId: preparation.sourceId,
+        copySessionId: forked.sessionId,
+        cutPoint: cut,
+        newUuid: randomUUID,
+      });
     if (!matches) return false;
     preparation.copyTokens = copyTokens;
-    preparation.copyBytes = Buffer.byteLength(copyText);
+    preparation.copy = compacted;
     return true;
   });
 
@@ -2804,8 +2828,11 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     function* (preparation: ClaudePreparedCompaction) {
       const file = preparation.copyFile;
       if (!file) return;
-      const text = yield* providerCall(() => readFile(file, "utf8"));
-      if (!isUnusedClaudeCompaction(text)) return;
+      const unused = yield* Effect.tryPromise({
+        try: (signal) => isUnusedClaudeCompaction(file, signal),
+        catch: providerFailure,
+      });
+      if (!unused) return;
       yield* providerCall(() => rm(file, { force: true }));
       yield* providerCall(() => rm(file.slice(0, -".jsonl".length), { recursive: true, force: true }));
     },
@@ -2841,7 +2868,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       thinkingSnapshots: new Set<string>(),
       assistantMessages: new Map<string, string>(),
       requestUsage: new Map(),
-      toolCalls: new Map<string, { name: string; input: Record<string, string> }>(),
+      toolCalls: new Map(),
       usageLimit: null,
       ranTools: false,
       authenticationFailed: false,
@@ -2954,17 +2981,30 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     );
     const waitsForRunningTools = isRecord(params) && params.waitsForRunningTools === true;
     const movingTurn = yield* expectedTurn;
-    if (!waitsForRunningTools && movingTurn.personRequests === 0)
-      yield* this.#backgroundForegroundSubagents(runtime, movingTurn);
+    const tasks =
+      !waitsForRunningTools && movingTurn.personRequests === 0 && runtime.query.backgroundTasks
+        ? this.#tasksToBackground(runtime, movingTurn)
+        : null;
+    if (tasks) yield* this.#backgroundTasks(runtime, tasks.toolUseIds);
     const turn = yield* expectedTurn;
     const clientId = getString(params, "clientUserMessageId");
     const messageId = promptUuid(runtime, clientId);
     takePrompt(runtime, messageId);
     turn.messageIds.add(messageId);
     if (clientId) runtime.unreadSteers.set(messageId, { deliveryId: clientId, turnId: turn.id });
+    const text = readInputText(params);
     const steer: SDKUserMessage = {
       type: "user",
-      message: { role: "user", content: readInputText(params) },
+      message: {
+        role: "user",
+        content:
+          tasks?.bash && !text.startsWith("/")
+            ? [
+                { type: "text", text: BASH_STEER_NOTE },
+                { type: "text", text },
+              ]
+            : text,
+      },
       parent_tool_use_id: null,
       uuid: messageId,
       session_id: threadId,
@@ -2975,28 +3015,40 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     return { turnId: turn.id };
   });
 
-  readonly #backgroundForegroundSubagents = Effect.fn("ClaudeAgentClient.backgroundForegroundSubagents")(function* (
+  #tasksToBackground(runtime: ThreadRuntime, turn: ActiveTurn) {
+    const toolUseIds: string[] = [];
+    let bash = false;
+    for (const [toolUseId, call] of turn.toolCalls) {
+      if (call.name === "Bash") {
+        bash = true;
+        if (call.bash === "foreground") toolUseIds.push(toolUseId);
+        else call.bash ??= "moveOnStart";
+        continue;
+      }
+      const subagent = subagentFor(runtime.subagents, toolUseId);
+      if (subagent?.status === "running" && subagent.background !== true) toolUseIds.push(toolUseId);
+    }
+    return { toolUseIds, bash };
+  }
+
+  readonly #backgroundTasks = Effect.fn("ClaudeAgentClient.backgroundTasks")(function* (
     this: ClaudeAgentClient,
     runtime: ThreadRuntime,
-    turn: ActiveTurn,
+    toolUseIds: string[],
   ) {
     const query = runtime.query;
-    const toolUseIds = [...turn.toolCalls.keys()].filter((toolUseId) => {
-      const subagent = subagentFor(runtime.subagents, toolUseId);
-      return subagent?.status === "running" && subagent.background !== true;
-    });
     if (toolUseIds.length === 0 || !query.backgroundTasks) return;
     const moves = yield* Effect.promise(() =>
       Promise.allSettled(toolUseIds.map((toolUseId) => query.backgroundTasks?.(toolUseId))),
     ).pipe(Effect.timeoutOption(CLAUDE_STEER_BACKGROUND_WAIT_MS));
     if (Option.isNone(moves)) {
-      queryLogger.warn("Claude did not move its subagents to the background in time for a steer.", {
+      queryLogger.warn("Claude did not move its tasks to the background in time for a steer.", {
         threadId: runtime.id,
       });
       return;
     }
     if (moves.value.some((move) => move.status === "rejected" || move.value === false))
-      queryLogger.warn("Claude could not move a subagent to the background for a steer.", { threadId: runtime.id });
+      queryLogger.warn("Claude could not move a task to the background for a steer.", { threadId: runtime.id });
   });
 
   #pushSteer(runtime: ThreadRuntime, steer: SDKUserMessage, now: boolean): void {
@@ -3257,6 +3309,17 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (message.type === "system" && message.subtype?.startsWith("task_") && isString(message.task_id)) {
       const turn = runtime.activeTurn;
       if (message.subtype === "task_started") {
+        if (turn && isString(message.tool_use_id)) {
+          const call = turn.toolCalls.get(message.tool_use_id);
+          if (call?.name === "Bash") {
+            const moveOnStart = call.bash === "moveOnStart";
+            call.bash = message.is_backgrounded ? "background" : "foreground";
+            if (moveOnStart && call.bash === "foreground" && !turn.stopRequested && turn.personRequests === 0)
+              yield* Effect.forkIn(this.#backgroundTasks(runtime, [message.tool_use_id]), this.#scope, {
+                startImmediately: true,
+              });
+          }
+        }
         const origin = startedTaskOrigin(runtime.taskTurns, message, turn);
         if (origin !== undefined) runtime.taskTurns.set(message.task_id, origin);
       } else if (message.subtype === "task_notification") {

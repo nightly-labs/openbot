@@ -5,11 +5,15 @@ import {
   type FollowUpItem,
   type FollowUpSnapshot,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import {
+  ASSISTANCE_CAPABILITY,
+  defaultAssistanceSettings,
+} from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { onSettled, untrack } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { useI18n } from "../src/i18n-context";
 import { STORY_AGENTS, STORY_SERVERS, STORY_SNAPSHOTS } from "../src/preview/fixtures";
-import type { MockOpenBotOptions } from "../src/preview/mock-openbot";
+import type { MockOpenBotControls, MockOpenBotOptions } from "../src/preview/mock-openbot";
 import { PrototypeApp } from "./prototype-support";
 
 const meta = {
@@ -19,7 +23,7 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-type Example = "empty" | "busy" | "offline" | "many";
+type Example = "empty" | "busy" | "offline" | "many" | "limited";
 
 function example(scenario: Example): MockOpenBotOptions {
   const now = new Date();
@@ -30,20 +34,22 @@ function example(scenario: Example): MockOpenBotOptions {
     date.setHours(hour, 0, 0, 0);
     return date.toISOString();
   };
-  const servers: ServerSummary[] = STORY_SERVERS.filter(
-    (server) => scenario === "offline" || server.state === "online",
+  const limited = scenario === "limited";
+  const servers: ServerSummary[] = STORY_SERVERS.filter((server) =>
+    limited ? server.id === "team" : scenario === "offline" || server.state === "online",
   ).map((server) =>
     server.kind === "local"
       ? server
       : {
           ...server,
+          active: limited || server.active,
           compatibility: {
             localAppVersion: "0.2.1",
             hostAppVersion: "0.2.1",
             localProtocol: { minimum: 10, maximum: 10 },
             hostProtocol: { minimum: 10, maximum: 10 },
             negotiatedProtocol: 10,
-            capabilities: [FOLLOW_UPS_CAPABILITY],
+            capabilities: limited ? [FOLLOW_UPS_CAPABILITY] : [FOLLOW_UPS_CAPABILITY, ASSISTANCE_CAPABILITY],
           },
         },
   );
@@ -127,7 +133,7 @@ function example(scenario: Example): MockOpenBotOptions {
     nextCheckAt: null,
     reviewsToday: items.length,
     issue: null,
-    mailboxes: [],
+    mailboxes: scenario === "busy" ? [{ id: "inbox", address: "launch@example.com" }] : [],
     githubAvailable: false,
   });
   const local = scenario === "empty" ? [] : [launch];
@@ -161,20 +167,70 @@ function example(scenario: Example): MockOpenBotOptions {
         status: "completed",
       }));
   }
+  const teamSnapshot = snapshot(team);
+  if (limited) teamSnapshot.settings = { ...teamSnapshot.settings, enabled: false, agentIds: [] };
   return {
     servers,
     snapshots,
+    assistance:
+      scenario === "busy"
+        ? {
+            local: {
+              revision: 1,
+              settings: { ...defaultAssistanceSettings(), agentId: "chief", selection: "chief", frequency: "active" },
+              choices: STORY_AGENTS.map((agent) => ({
+                agentId: agent.id,
+                provider: agent.provider,
+                model: agent.model,
+                selection: agent.id,
+                priced: agent.id !== "research",
+                remainingPercent: agent.id === "research" ? null : 82,
+              })),
+              lastCheckedAt: now.toISOString(),
+              nextCheckAt: at(1, 9),
+              pending: 0,
+              issue: null,
+              quiet: [],
+              stopped: [],
+              ratings: [],
+              usage: {
+                reviews: 13,
+                investigations: 1,
+                tokens: 12490,
+                unknown: 0,
+                costMicros: 23100,
+                reservedMicros: 0,
+                resetAt: at(1, 0),
+              },
+              account: { revision: 0, dailyLimitCents: null, costMicros: 23100, reservedMicros: 0, unknown: 0 },
+              routines: [],
+              offers: [
+                {
+                  id: "launch-offer",
+                  version: 1,
+                  kind: "nextStep",
+                  message: "I drafted a short checklist for your launch review.",
+                  draft: "Check the release date, support coverage and the rollback plan.",
+                  expiresAt: at(1, 14),
+                  laterUntil: null,
+                  sources: [{ messageId: launch.messageId, evidence: launch.evidence, at: launch.sourceAt }],
+                },
+              ],
+            },
+          }
+        : {},
     followUps: {
       local: { snapshot: snapshot(local) },
-      team: { snapshot: snapshot(team), previous: [earlier] },
+      team: { snapshot: teamSnapshot, previous: [earlier] },
     },
   };
 }
 
-function ProactivityPage(props: { scenario: Example }) {
+function ProactivityPage(props: { scenario: Example; notice?: boolean }) {
   const { language, t } = useI18n();
   const options = untrack(() => ({ ...example(props.scenario), languagePreference: { language: language() } }));
   let host!: HTMLDivElement;
+  let mock: MockOpenBotControls | undefined;
   onSettled(() => {
     let opened = false;
     const sync = () => {
@@ -188,10 +244,15 @@ function ProactivityPage(props: { scenario: Example }) {
         return;
       }
       const button = host.querySelector<HTMLElement>(
-        `.window-rail-button[aria-label="${CSS.escape(t("app.rail.settings"))}"]`,
+        `.window-rail-button[aria-label^="${CSS.escape(t("app.rail.settings"))}"]`,
       );
       if (!button) return;
       opened = true;
+      if (props.notice) {
+        observer.disconnect();
+        mock?.emitAgentEvent({ type: "follow-ups-changed", alert: true, ready: false });
+        return;
+      }
       button.focus({ preventScroll: true });
       button.click();
     };
@@ -205,12 +266,19 @@ function ProactivityPage(props: { scenario: Example }) {
   });
   return (
     <div ref={host} style={{ height: "100dvh" }}>
-      <PrototypeApp options={options} />
+      <PrototypeApp
+        options={options}
+        setup={(controls) => {
+          mock = controls;
+        }}
+      />
     </div>
   );
 }
 
 export const FirstVisit: Story = { render: () => <ProactivityPage scenario="empty" /> };
 export const MultipleServers: Story = { render: () => <ProactivityPage scenario="busy" /> };
+export const PrivateNotice: Story = { render: () => <ProactivityPage scenario="busy" notice /> };
 export const ManyServers: Story = { render: () => <ProactivityPage scenario="many" /> };
 export const OfflineServer: Story = { render: () => <ProactivityPage scenario="offline" /> };
+export const PausedServer: Story = { render: () => <ProactivityPage scenario="limited" /> };

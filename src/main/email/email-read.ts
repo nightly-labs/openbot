@@ -19,7 +19,7 @@ import {
   type TextPart,
   textPart,
 } from "./email-structure";
-import { clip, collapseBlankLines, htmlToText, mailHtml, messageIds } from "./email-text";
+import { clip, collapseBlankLines, htmlToText, mailHtml, messageIds, parseHeaderBlock } from "./email-text";
 
 const FULL_SOURCE_LIMIT = 5 * 1024 * 1024;
 const INLINE_SOURCE_BYTES = 256 * 1024;
@@ -382,6 +382,58 @@ const findReplies = Effect.fn("EmailRead.replies")(function* (
         .map((message) => message.uid)
         .sort((left, right) => right - left);
     }),
+  );
+});
+
+export const earlierRecipient = Effect.fn("EmailRead.earlierRecipient")(function* (
+  inFolder: InFolder,
+  sent: string,
+  incoming: ReadMessage,
+  owner: EmailOwner,
+) {
+  const { folderPath, uid } = incoming.message.ref;
+  const parent = yield* inFolder(folderPath, (session) =>
+    session.withMailbox(folderPath, () =>
+      session.call(async (client) => {
+        const [message] = await client.fetchAll([uid], REPLY_HEADER_FIELDS, { uid: true });
+        const envelope = message?.envelope;
+        if (
+          !message ||
+          message.uid !== uid ||
+          !envelope ||
+          envelope.from?.length !== 1 ||
+          messageIds(envelope.messageId)[0] !== incoming.messageId ||
+          person(envelope.from[0]).address.toLowerCase() !== incoming.message.from.address.toLowerCase()
+        )
+          return null;
+        const headers = parseHeaderBlock(message.headers);
+        const parents = messageIds(envelope.inReplyTo ?? headers.get("in-reply-to"));
+        if (parents.length) return parents.length === 1 ? parents[0] : null;
+        return messageIds(headers.get("references")).at(-1) ?? null;
+      }),
+    ),
+  );
+  if (!parent || parent.length > 512 || incoming.message.replyTo?.length) return [];
+  return yield* inFolder(sent, (session) =>
+    session.withMailbox(sent, () =>
+      session.call(async (client) => {
+        const matches = await client.search({ header: { "message-id": parent } }, { uid: true });
+        if (!Array.isArray(matches) || matches.length !== 1) return [];
+        const [message] = await client.fetchAll(matches, { uid: true, envelope: true }, { uid: true });
+        const envelope = message?.envelope;
+        if (
+          !message ||
+          !envelope ||
+          envelope.from?.length !== 1 ||
+          messageIds(envelope.messageId)[0] !== parent ||
+          !messageTime(message) ||
+          messageTime(message) >= incoming.at ||
+          !canSendFromEmailAddress(owner, person(envelope.from?.[0]).address)
+        )
+          return [];
+        return (envelope.to ?? []).slice(0, EMAIL_LIMITS.recipients).map((recipient) => person(recipient).address);
+      }),
+    ),
   );
 });
 

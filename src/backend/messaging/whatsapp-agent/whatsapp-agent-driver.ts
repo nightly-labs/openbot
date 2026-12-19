@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { extname } from "node:path";
 import type { MessagingConnectionState } from "@openbot/contracts/ipc";
-import { sourceText } from "@openbot/i18n/source";
+import { sourceTranslateFor, type TranslatedLocale } from "@openbot/i18n/source";
 import { Effect, Fiber, Result } from "effect";
 import type { MessagingAnswerFile } from "../messaging-threads";
 import {
@@ -136,6 +136,7 @@ export interface WhatsAppAgentRuntimeOptions {
 }
 
 export class WhatsAppAgentRuntime {
+  locale: () => TranslatedLocale = () => "en";
   readonly origin: string | undefined;
   readonly #states = new Map<string, WhatsAppAgentConnectionState>();
   #save: ((workspaceId: string, patch: WhatsAppAgentStatePatch) => Effect.Effect<void>) | null = null;
@@ -210,7 +211,15 @@ class WhatsAppAgentAdapter implements MessagingAdapter {
   readonly #workspaceId: string;
   readonly #name: string;
 
-  constructor(api: WhatsAppAgentApi, state: WhatsAppAgentConnectionState, workspaceId: string, name: string) {
+  readonly #locale: () => TranslatedLocale;
+  constructor(
+    api: WhatsAppAgentApi,
+    state: WhatsAppAgentConnectionState,
+    workspaceId: string,
+    name: string,
+    locale: () => TranslatedLocale,
+  ) {
+    this.#locale = locale;
     this.#api = api;
     this.#state = state;
     this.#workspaceId = workspaceId;
@@ -383,9 +392,10 @@ class WhatsAppAgentAdapter implements MessagingAdapter {
 
   #statusText(body: MessageBody): string {
     const actions = new Set(body.buttons?.map((button) => button.action));
+    const t = sourceTranslateFor(this.#locale());
     const menu = [
-      actions.has("accept") && actions.has("decline") ? sourceText("status.messaging.whatsappApprovalMenu") : "",
-      actions.has("stop") ? sourceText("status.messaging.whatsappStopMenu") : "",
+      actions.has("accept") && actions.has("decline") ? t("status.messaging.whatsappApprovalMenu") : "",
+      actions.has("stop") ? t("status.messaging.whatsappStopMenu") : "",
     ].filter(Boolean);
     const room = WHATSAPP_AGENT_LIMITS.text - menu.reduce((total, line) => total + line.length + 2, 0);
     return [whatsAppText(body.text).slice(0, Math.max(0, room)), ...menu].join("\n\n");
@@ -591,6 +601,7 @@ export function whatsAppAgentDriver(options: WhatsAppAgentDriverOptions): Messag
         runtime.state(workspaceId, credentials),
         workspaceId,
         credentials.chatTitle || "WhatsApp",
+        runtime.locale,
       );
     },
     createTransport(credentials, identity) {

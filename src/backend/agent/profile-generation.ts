@@ -71,13 +71,14 @@ export const generateProfile = Effect.fn("Agent.generateProfile")(function* (
 });
 
 export type GenerationObserver = (notification: AppServerNotification) => void;
+type GenerationHooks = GenerationObserver | { beforeStart(): boolean; observe: GenerationObserver };
 
 export const generateTextWithoutTools = Effect.fn("Agent.generateTextWithoutTools")(function* (
   client: AgentClient,
   model: AgentModelOption,
   prompt: string,
   cancelled: () => boolean = () => false,
-  observe?: GenerationObserver,
+  hooks?: GenerationHooks,
   mode: ToollessMode = "text",
   images: readonly string[] = [],
   outputSchema: DynamicRecord | null = null,
@@ -96,7 +97,7 @@ export const generateTextWithoutTools = Effect.fn("Agent.generateTextWithoutTool
             ? Effect.fail(new ProfileGenerationFailed({ cause: new Error(CANCELLED_MESSAGE) }))
             : startToolless(client),
         ),
-        observe,
+        hooks,
         mode,
         images,
         outputSchema,
@@ -257,7 +258,7 @@ export const toollessTurn = Effect.fnUntraced(function* (
   model: AgentModelOption,
   prompt: string,
   prepare: Effect.Effect<void, ProfileGenerationFailed>,
-  observe?: GenerationObserver,
+  hooks?: GenerationHooks,
   mode: ToollessMode = "text",
   images: readonly string[] = [],
   outputSchema: DynamicRecord | null = null,
@@ -267,6 +268,7 @@ export const toollessTurn = Effect.fnUntraced(function* (
   const structured = outputSchema !== null && client.structuredOutput === true;
   const instructions = structured ? STRUCTURED_INSTRUCTIONS : TURN_INSTRUCTIONS[mode];
   return yield* Effect.gen(function* () {
+    const observe = typeof hooks === "function" ? hooks : hooks?.observe;
     const completion = yield* Effect.forkChild(profileCompletion(client, provider, observe), {
       startImmediately: true,
     });
@@ -305,6 +307,8 @@ export const toollessTurn = Effect.fnUntraced(function* (
       return yield* new ProfileGenerationFailed({
         cause: new Error(sourceText("error.workflow.modelImageUnsupported")),
       });
+    if (hooks && typeof hooks !== "function" && !hooks.beforeStart())
+      return yield* new ProfileGenerationFailed({ cause: new Error(CANCELLED_MESSAGE) });
     yield* client
       .request(
         "turn/start",

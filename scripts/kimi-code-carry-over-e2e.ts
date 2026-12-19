@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentSummary } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
+import runtimeLock from "../native-runtime.lock.json";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { isRecord } from "../src/backend/protocol";
 import { completeLines } from "./complete-lines";
@@ -18,7 +19,7 @@ const fakeLog = join(root, "kimi.jsonl");
 const kimiExecutable = join(root, "bin", "kimi");
 const KIMI_MODEL = "kimi-for-coding";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const KIMI_CODE_SESSION = /^ses_[0-9a-f-]+$/i;
+const KIMI_CODE_SESSION = /^session_[0-9a-f-]+$/i;
 const kimiSignIn = join(home, ".kimi", "credentials", "kimi-code.json");
 const kimiCodeSignIn = join(home, ".kimi-code", "credentials", "kimi-code.json");
 const FAKE_SIGN_IN = `${JSON.stringify({ access_token: "fake-access", refresh_token: "fake-refresh", expires_at: 0 })}\n`;
@@ -32,6 +33,7 @@ mkdirSync(home, { recursive: true });
 mkdirSync(state, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
+const { ProviderAccountStore } = await import("../src/backend/agent/provider-account-store");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
 const { MailboxStore } = await import("../src/backend/mailbox-store");
@@ -120,10 +122,13 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 }
 
 async function useKimi(version: string) {
-  await writeFile(join(state, "version"), version);
+  await installFakeAgent(kimiExecutable, "kimi-code", {
+    FAKE_LOG: fakeLog,
+    FAKE_STATE: state,
+    FAKE_KIMI_VERSION: version,
+  });
 }
 
-await installFakeAgent(kimiExecutable, "kimi-code", { FAKE_LOG: fakeLog, FAKE_STATE: state });
 await useKimi("1.52.0");
 mkdirSync(join(home, ".kimi", "credentials"), { recursive: true, mode: 0o700 });
 await writeFile(kimiSignIn, FAKE_SIGN_IN, { mode: 0o600 });
@@ -131,11 +136,14 @@ await writeFile(kimiSignIn, FAKE_SIGN_IN, { mode: 0o600 });
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
+const providerAccounts = new ProviderAccountStore(join(userData, "accounts.json"), join(root, "accounts"));
+await runCauseEffect(providerAccounts.load());
 const startService = () =>
   new AgentService({
     store,
     mailbox,
     browser,
+    providerAccounts,
     preferredProvider: "kimi",
     offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "kimi"),
   });
@@ -222,14 +230,20 @@ try {
     oldNotCarried,
   });
   check("0. Kimi CLI 1.52.0 does not get a Kimi Code sign-in", readOrNull(kimiCodeSignIn) === null);
+  await runCauseEffect(agents.signOutProvider("kimi"));
+  check(
+    "0. Kimi CLI uses the logout command",
+    kimiLog().some((entry) => entry.event === "cli-logout"),
+  );
+  check("0. Sign-out keeps the original chat", activeSession(carried) === oldCarried);
   await writeFile(join(state, "migrate-skip.json"), JSON.stringify([oldNotCarried]));
 
   const beforeUpgrade = kimiLog().length;
-  await restart("2.9.0");
+  await restart(runtimeLock.kimi.version);
   const firstKimiCode = await waitFor("Kimi Code to start", () =>
     kimiLog()
       .slice(beforeUpgrade)
-      .find((entry) => entry.event === "acp" && entry.version === "2.9.0"),
+      .find((entry) => entry.event === "acp" && entry.version === runtimeLock.kimi.version),
   );
   check(
     "1. the sign-in is in the Kimi Code folder before Kimi Code starts",
@@ -299,14 +313,14 @@ try {
   });
 
   await writeFile(kimiSignIn, `${JSON.stringify({ access_token: "changed" })}\n`, { mode: 0o600 });
-  await restart("2.9.0");
+  await restart(runtimeLock.kimi.version);
   const later = await send(carried, "A message after one more restart.");
   check("5. a message after one more restart completes", later.status === "completed", later);
   check("5. OpenBot does not replace a Kimi Code sign-in that exists", readOrNull(kimiCodeSignIn) === FAKE_SIGN_IN);
 
   const kept = activeSession(carried);
   await writeFile(join(state, "refuse-resume.json"), JSON.stringify([kept]));
-  await restart("2.9.0");
+  await restart(runtimeLock.kimi.version);
   const beforeRefused = kimiLog().length;
   const refused = await send(carried, "A message while Kimi Code lists the session but cannot open it.");
   const refusedEntries = kimiLog().slice(beforeRefused);
@@ -327,11 +341,24 @@ try {
   check("6. the next message completes in the same session", reopened.status === "completed", reopened);
   check("6. the same session is still active", activeSession(carried) === kept, { rows: sessionRows(carried) });
 
+  const beforeSignOut = kimiLog().length;
+  await runCauseEffect(agents.signOutProvider("kimi"));
+  check(
+    "7. Kimi Code signs out through ACP",
+    kimiLog()
+      .slice(beforeSignOut)
+      .some((entry) => entry.method === "logout"),
+  );
+  check("7. Sign-out keeps the imported session", activeSession(carried) === kept);
   await rm(kimiCodeSignIn);
-  await restart("2.9.0");
+  await restart(runtimeLock.kimi.version);
   const afterSignOut = await send(carried, "A message after a sign-out of Kimi Code.");
   check("7. a message after a sign-out of Kimi Code ends", afterSignOut.status !== null, afterSignOut);
   check("7. OpenBot does not put the Kimi sign-in back after a sign-out", readOrNull(kimiCodeSignIn) === null);
+  await writeFile(kimiCodeSignIn, FAKE_SIGN_IN, { mode: 0o600 });
+  await restart(runtimeLock.kimi.version);
+  const signedInAgain = await send(carried, "Continue the same chat after sign-in.");
+  check("8. Sign-in opens the same chat", signedInAgain.status === "completed" && activeSession(carried) === kept);
 
   report.passed = checks.every((entry) => entry.passed);
 } catch (error) {

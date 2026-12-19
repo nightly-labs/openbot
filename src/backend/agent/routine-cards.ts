@@ -28,6 +28,11 @@ interface RoutineCardRoute {
   returnAnswer: boolean;
 }
 
+export interface RoutineProviderFailure {
+  count: number;
+  notice?: ConversationMessage;
+}
+
 function threadOpenKey(threadId: string, readerId: string): string {
   return `routine:thread-open:${JSON.stringify([threadId, readerId])}`;
 }
@@ -210,9 +215,18 @@ export class RoutineCards {
     );
   }
 
-  transition(run: RoutineRun, route: RoutineCardRoute, status: RoutineRun["status"], error: string | null): RoutineRun {
-    if (!this.hasSource(run.agentId, route)) return this.#routines.updateRunStatus(run.id, status, error);
-    return this.#record(run, route.sideThreadId, status, error);
+  transition(
+    run: RoutineRun,
+    route: RoutineCardRoute,
+    status: RoutineRun["status"],
+    error: string | null,
+    failure?: RoutineProviderFailure,
+  ): RoutineRun {
+    if (this.hasSource(run.agentId, route)) return this.#record(run, route.sideThreadId, status, error, failure);
+    const worker = failure?.notice && this.#threads.task(route.taskId);
+    if (worker?.agentId === run.agentId && worker.routineId === run.routineId)
+      return this.#record(run, worker.threadId, status, error, failure, "notice-only");
+    return this.#routines.updateRunStatus(run.id, status, error, failure?.count);
   }
 
   endedBeforeStart(
@@ -232,12 +246,16 @@ export class RoutineCards {
     sideThreadId: string | null,
     status: RoutineRun["status"],
     error: string | null,
+    failure?: RoutineProviderFailure,
+    mode: "card" | "notice-only" = "card",
   ): RoutineRun {
     const id = routineCardMessageId(run.id);
     const hide = status === "succeeded" && this.#quiet(run);
     const record = ({ threadId, snapshot }: ConversationTransaction) => {
       const updated =
-        run.status === status && run.error === error ? run : this.#routines.updateRunStatus(run.id, status, error);
+        run.status === status && run.error === error
+          ? run
+          : this.#routines.updateRunStatus(run.id, status, error, failure?.count);
       const message: ConversationMessage = {
         id,
         author: "system",
@@ -248,13 +266,15 @@ export class RoutineCards {
         routine: { routineId: run.routineId, runId: run.id, name: run.routineName, scheduledFor: run.scheduledFor },
         itemType: status === "queued" ? "routine" : routineRunConversationEventItemType(status, run.routineId, run.id),
       };
-      snapshot.messages = snapshot.messages.filter((entry) => entry.id !== id);
-      if (!hide) snapshot.messages.push(message);
+      const changedMessages = hide || mode === "notice-only" ? [] : [message];
+      if (failure?.notice) changedMessages.push(failure.notice);
+      snapshot.messages = snapshot.messages.filter((entry) => entry.id !== id && entry.id !== failure?.notice?.id);
+      snapshot.messages.push(...changedMessages);
       snapshot.revision = this.#store.database.persistConversationChanges({
         agentId: run.agentId,
         threadId,
         activeTurnId: snapshot.activeTurnId,
-        changedMessages: hide ? [] : [message],
+        changedMessages,
         removedMessageIds: hide ? [id] : [],
         eventType: `routine.run-${status}`,
         detail: { routineId: run.routineId, runId: run.id, status },

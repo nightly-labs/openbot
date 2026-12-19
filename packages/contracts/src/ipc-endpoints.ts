@@ -104,8 +104,10 @@ import type {
 import type { AgentInstructionsFile, SaveAgentInstructionsInput } from "./ipc-agent-instructions";
 import type {
   AgentMemory,
+  AgentMemoryArchiveInput,
   AgentMemoryLimitPreference,
   AgentMemorySelectionState,
+  ArchivedAgentMemory,
   CreateAgentMemoryInput,
   DeleteAgentMemoryInput,
   HostAgentMemoryLimit,
@@ -243,6 +245,7 @@ import type {
   ChooseAttachmentsInput,
   DownloadAttachmentsInput,
   DraftAttachment,
+  EditSpreadsheetCellInput,
   FilePreview,
   ImportAttachmentsInput,
   OpenAttachmentInput,
@@ -250,6 +253,13 @@ import type {
   OpenWorkspaceFileInput,
   PreviewSharedFileInput,
   PreviewWorkspaceFileInput,
+  SpreadsheetCellInput,
+  SpreadsheetCellValue,
+  SpreadsheetMediaInput,
+  SpreadsheetPreviewCellInput,
+  SpreadsheetPreviewSession,
+  SpreadsheetViewportFrame,
+  SpreadsheetViewportInput,
   WorkspaceDirectory,
 } from "./ipc-attachments";
 import type { BackgroundCompactionSetting } from "./ipc-background-compaction";
@@ -558,12 +568,15 @@ import type {
   HostSetDiscordAccessInput,
   HostSetMessagingEnabledInput,
   MessagingOverview,
+  MessagingStatusInput,
+  MessagingStatusSettings,
   MessagingWorkspaceInput,
   RemoveWhatsAppSenderInput,
   SetDiscordAccessInput,
   SetMessagingEnabledInput,
   SetSlackEnabledInput,
   SetTelegramEnabledInput,
+  SetWhatsAppFailureNoticesInput,
   SetWhatsAppGroupEveryMessageInput,
   SetWhatsAppOwnNumberInput,
   SetWhatsAppSenderReadOnlyInput,
@@ -881,6 +894,7 @@ import type {
   FollowUpSnapshot,
   FollowUpStatus,
 } from "./team-protocol/follow-ups-v1";
+import type { AssistanceChange, AssistanceSnapshot } from "./team-protocol/proactive-assistance-v1";
 import type { ProviderAccountsReload } from "./team-protocol/provider-accounts-events-v1";
 import type { T3CodeRuntime } from "./team-protocol/t3-code-v1";
 import type { WorkflowSpotInput } from "./team-protocol/workflow-presence-v1";
@@ -1402,11 +1416,18 @@ export const IPC_ENDPOINTS = {
     removeWhatsAppSender: request<RemoveWhatsAppSenderInput, void>()("messaging:remove-whatsapp-sender"),
     answerWhatsAppRequest: request<AnswerWhatsAppRequestInput, void>()("messaging:answer-whatsapp-request"),
     setWhatsAppOwnNumber: request<SetWhatsAppOwnNumberInput, void>()("messaging:set-whatsapp-own-number"),
+    statusMessages: request<MessagingStatusInput, MessagingStatusSettings | null>()("messaging:status-messages"),
+    hostStatusMessages: scopedRequest<MessagingStatusInput, MessagingStatusSettings | null, "required">()(
+      "messaging:host-status-messages",
+    ),
     setWhatsAppWorkingMessage: request<SetWhatsAppWorkingMessageInput, void>()(
       "messaging:set-whatsapp-working-message",
     ),
     setWhatsAppStatusReactions: request<SetWhatsAppStatusReactionsInput, void>()(
       "messaging:set-whatsapp-status-reactions",
+    ),
+    setWhatsAppFailureNotices: request<SetWhatsAppFailureNoticesInput, void>()(
+      "messaging:set-whatsapp-failure-notices",
     ),
     setWhatsAppSenderReadOnly: request<SetWhatsAppSenderReadOnlyInput, void>()(
       "messaging:set-whatsapp-sender-read-only",
@@ -1472,6 +1493,9 @@ export const IPC_ENDPOINTS = {
     ),
     hostSetWhatsAppStatusReactions: scopedRequest<SetWhatsAppStatusReactionsInput, void, "required">()(
       "messaging:host-set-whatsapp-status-reactions",
+    ),
+    hostSetWhatsAppFailureNotices: scopedRequest<SetWhatsAppFailureNoticesInput, void, "required">()(
+      "messaging:host-set-whatsapp-failure-notices",
     ),
     hostSetWhatsAppSenderReadOnly: scopedRequest<SetWhatsAppSenderReadOnlyInput, void, "required">()(
       "messaging:host-set-whatsapp-sender-read-only",
@@ -1743,6 +1767,7 @@ export const IPC_ENDPOINTS = {
   },
   license: {
     getState: request<undefined, LicenseState>()("license:get-state"),
+    claimReminder: request<string, boolean>()("license:claim-reminder"),
     openCheckout: request<LicenseCheckoutRequest, void>()("license:open-checkout"),
     setUsers: request<LicenseUsersRequest, LicenseState>()("license:set-users"),
     changePlan: request<LicensePlanRequest, LicenseState>()("license:change-plan"),
@@ -1858,6 +1883,7 @@ export const IPC_ENDPOINTS = {
     openSettings: request<undefined, void>()("notifications:open-settings"),
     opened: event<NotificationOpenedEvent>()("notifications:opened-event"),
     followUpsOpened: event<{ serverId: string }>()("notifications:follow-ups-opened-event"),
+    followUpsNotice: event<{ serverId: string }>()("notifications:follow-ups-notice-event"),
     workflowOpened: event<WorkflowNotificationOpenedEvent>()("notifications:workflow-opened-event"),
   },
   agent: {
@@ -1901,6 +1927,10 @@ export const IPC_ENDPOINTS = {
     followUpStatus: scopedRequest<FollowUpPreferences | null, FollowUpStatus, "required">()("agent:follow-ups:status"),
     followUpServer: scopedRequest<FollowUpInclusion | null, FollowUpServerStatus, "required">()(
       "agent:follow-ups:server",
+    ),
+    proactiveAssistance: scopedQuery<AssistanceSnapshot, "required">()("agent:proactive-assistance:list"),
+    changeProactiveAssistance: scopedRequest<AssistanceChange, AssistanceSnapshot, "required">()(
+      "agent:proactive-assistance:change",
     ),
     followUps: scopedQuery<FollowUpSnapshot, "required">()("agent:follow-ups:list"),
     changeFollowUps: scopedRequest<FollowUpChange, FollowUpSnapshot, "required">()("agent:follow-ups:change"),
@@ -2015,6 +2045,9 @@ export const IPC_ENDPOINTS = {
     updateMemory: scopedRequest<UpdateAgentMemoryInput, AgentMemory>()("agent:update-memory"),
     deleteMemory: scopedRequest<DeleteAgentMemoryInput, void>()("agent:delete-memory"),
     clearMemories: scopedRequest<string, void>()("agent:clear-memories"),
+    listArchivedMemories: scopedRequest<string, ArchivedAgentMemory[]>()("agent:list-archived-memories"),
+    archiveMemory: scopedRequest<AgentMemoryArchiveInput, void>()("agent:archive-memory"),
+    restoreMemory: scopedRequest<AgentMemoryArchiveInput, void>()("agent:restore-memory"),
   },
   sharedTables: {
     listTables: scopedQuery<SharedTable[]>()("shared:list-tables"),
@@ -2182,6 +2215,17 @@ export const IPC_ENDPOINTS = {
     listWorkspaceDirectory: scopedRequest<OpenWorkspaceFileInput, WorkspaceDirectory>()(
       "agent:list-workspace-directory",
     ),
+    readSpreadsheetCell: scopedRequest<SpreadsheetCellInput, SpreadsheetCellValue>()("agent:read-spreadsheet-cell"),
+    editSpreadsheetCell: scopedRequest<EditSpreadsheetCellInput, void>()("agent:edit-spreadsheet-cell"),
+    openSpreadsheetPreview: request<Uint8Array, SpreadsheetPreviewSession>()("agent:open-spreadsheet-preview"),
+    renderSpreadsheetViewport: request<SpreadsheetViewportInput, SpreadsheetViewportFrame>()(
+      "agent:render-spreadsheet-viewport",
+    ),
+    readSpreadsheetMedia: request<SpreadsheetMediaInput, Uint8Array | null>()("agent:read-spreadsheet-media"),
+    readSpreadsheetPreviewCell: request<SpreadsheetPreviewCellInput, SpreadsheetCellValue | null>()(
+      "agent:read-spreadsheet-preview-cell",
+    ),
+    closeSpreadsheetPreview: request<string, void>()("agent:close-spreadsheet-preview"),
   },
   agentFolders: {
     listAgentFolders: scopedRequest<string, AgentFolderList>()("agent:folders:list"),

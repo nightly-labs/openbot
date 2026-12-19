@@ -40,7 +40,7 @@ interface ChargeRange {
 }
 
 interface CreditPrices {
-  all: readonly CreditModelCost[];
+  modelCount: number | undefined;
   examples: readonly CreditModelCost[];
   topExample: number;
   picture: ChargeRange;
@@ -72,7 +72,7 @@ function creditPrices(live: readonly CreditMediaModel[] | undefined): CreditPric
   const liveExamples = exampleModels(ranged);
   const examples = liveExamples.length > 0 ? liveExamples : exampleModels(CREDIT_MODEL_COSTS);
   return {
-    all,
+    modelCount: models?.length,
     examples,
     topExample: Math.max(...examples.map(modelCredits)),
     picture: chargeRange(ranged, "image"),
@@ -317,6 +317,12 @@ function ExplainerContent(props: {
 }) {
   const { t, format } = useText();
   const prices = createMemo(() => creditPrices(props.models));
+  const pricesLabel = () => {
+    const count = prices().modelCount;
+    return count === undefined
+      ? t("sitePage.credits.title")
+      : t("billing.credits.explainer.allPrices", { count: format.number(count) });
+  };
   const stepper = createStepper(PAGES.length, props.onClose);
   const current = () => PAGES[stepper.page()] ?? PAGES[0];
   let primary: HTMLButtonElement | undefined;
@@ -358,9 +364,7 @@ function ExplainerContent(props: {
                     class="credits-explainer-prices"
                     onClick={() => openPrices()()}
                   >
-                    {t("billing.credits.explainer.allPrices", {
-                      count: format.number(prices().all.length),
-                    })}
+                    {pricesLabel()}
                     <ArrowRight aria-hidden="true" />
                   </Button>
                 )}

@@ -48,6 +48,7 @@
     "./hosted-server-wake": "./src/hosted-server-wake.ts",
     "./focus-use": "./src/focus-use.ts",
     "./meet-transcript": "./src/meet-transcript.ts",
+    "./conversation-visibility": "./src/conversation-visibility.ts",
     "./agent-message-text": "./src/agent-message-text.ts",
     "./base64": "./src/base64.ts",
     "./instance-transfer-copy": "./src/instance-transfer-copy.ts",

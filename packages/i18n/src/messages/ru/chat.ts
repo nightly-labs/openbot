@@ -348,6 +348,24 @@ export const messages = {
     other: "Запусков: {count}",
   },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": {
+    one: "{count} предыдущее обновление",
+    few: "{count} предыдущих обновления",
+    many: "{count} предыдущих обновлений",
+    other: "{count} предыдущего обновления",
+  },
+  "chat.marker.activityGroup.show": {
+    one: "Показать {count} предыдущее обновление",
+    few: "Показать {count} предыдущих обновления",
+    many: "Показать {count} предыдущих обновлений",
+    other: "Показать {count} предыдущего обновления",
+  },
+  "chat.marker.activityGroup.hide": {
+    one: "Скрыть {count} предыдущее обновление",
+    few: "Скрыть {count} предыдущих обновления",
+    many: "Скрыть {count} предыдущих обновлений",
+    other: "Скрыть {count} предыдущего обновления",
+  },
   "chat.marker.runGroup.show": {
     one: "Показать {count} запуск задачи {name}",
     few: "Показать {count} запуска задачи {name}",

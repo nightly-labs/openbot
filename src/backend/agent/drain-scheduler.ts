@@ -149,7 +149,7 @@ export interface DrainHooks {
   followPendingRuntime(agentId: string): boolean;
   pendingRuntimeWaits(agentId: string): boolean;
   settleStaleTaskTurns(agentId: string): void;
-  turnEnded(turnId: string): boolean;
+  turnEndState(turnId: string): "completing" | "ended" | null;
   turnRunning(turnId: string): boolean;
   staleTurnSettlement(
     agentId: string,
@@ -1381,7 +1381,7 @@ export class DrainScheduler {
           this.#threads.logRecovery(agent.id, client.provider, "resumed");
         }
       }
-      if (!this.#hooks.turnEnded(response.turn.id)) snapshot.activeTurnId = response.turn.id;
+      if (this.#hooks.turnEndState(response.turn.id) === null) snapshot.activeTurnId = response.turn.id;
       confirmedTurnId = response.turn.id;
       acceptRoutineContext?.();
       this.#hooks.clearStopNote(threadId, sentStopNotes.get(threadId));
@@ -1409,7 +1409,8 @@ export class DrainScheduler {
       if (this.#channels)
         yield* this.#channels.accepted(delivery.id, threadId, response.turn.id).pipe(toDeliveryStartFailed);
       if (messagingDelivery) this.#messaging?.accepted(delivery.id, threadId);
-      if (this.#hooks.turnEnded(response.turn.id)) {
+      const endState = this.#hooks.turnEndState(response.turn.id);
+      if (endState === "ended") {
         for (const item of batch) {
           const current = this.#mailbox.getDelivery(item.delivery.id)?.delivery;
           if (current?.status !== "running" || current.turnId !== response.turn.id) continue;
@@ -1425,7 +1426,7 @@ export class DrainScheduler {
         for (const item of batch) this.#mailboxSync.syncDeliveryMessage(live, item.delivery.id);
         this.#mailboxSync.emitQueue(agent.id);
         this.#conversation.emitConversation(live);
-      } else {
+      } else if (endState === null) {
         const currentDelivery = this.#mailbox.getDelivery(delivery.id)?.delivery;
         if (currentDelivery?.status === "running" && currentDelivery.turnId === response.turn.id) {
           for (const item of batch) this.#mailboxSync.syncDeliveryMessage(snapshot, item.delivery.id);

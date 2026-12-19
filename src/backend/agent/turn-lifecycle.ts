@@ -93,6 +93,7 @@ import {
   ROUTINE_RUN_AUTHOR,
   routineResultSummary,
   shownFileNames,
+  skippedFormLine,
 } from "./finish-check";
 import { readCapturedSteps } from "./handoff-tool-steps";
 import type { ImageGenRuntime } from "./image-gen-runtime";
@@ -1277,11 +1278,15 @@ export class TurnLifecycle {
       .sort((first, second) => snapshot.messages.indexOf(first) - snapshot.messages.indexOf(second))
       .map((message) => redact(message.text));
     const requestTurnIds = new Set([...earlierTurnIds, turnId]);
-    const completedForms = snapshot.messages.flatMap((message) => {
-      const line =
-        message.turnId !== undefined && requestTurnIds.has(message.turnId) ? completedFormLine(message) : null;
-      return line === null ? [] : [redact(line)];
-    });
+    const completedForms: string[] = [];
+    const skippedForms: string[] = [];
+    for (const message of snapshot.messages) {
+      if (message.turnId === undefined || !requestTurnIds.has(message.turnId)) continue;
+      const completed = completedFormLine(message);
+      if (completed !== null) completedForms.push(redact(completed));
+      const skipped = skippedFormLine(message);
+      if (skipped !== null) skippedForms.push(redact(skipped));
+    }
     const shownFiles = snapshot.messages.flatMap((message) =>
       message.turnId !== undefined && requestTurnIds.has(message.turnId) ? shownFileNames(message).map(redact) : [],
     );
@@ -1307,6 +1312,7 @@ export class TurnLifecycle {
       ...(earlierAnswers.length > 0 ? { earlierAnswers } : {}),
       ...(earlierGaps.length > 0 ? { earlierGaps } : {}),
       ...(completedForms.length > 0 ? { completedForms } : {}),
+      ...(skippedForms.length > 0 ? { skippedForms } : {}),
       ...(shownFiles.length > 0 ? { shownFiles } : {}),
       continuations,
       ...(awaitsTeammate ? { awaitsTeammate } : {}),
@@ -1330,6 +1336,13 @@ export class TurnLifecycle {
     ).pipe(
       Effect.map((result) => {
         if (result === null || !mayContinue()) return null;
+        if (result.verdict === "continue" && result.otherSubject === true) {
+          logger.info("A finish check asked for work on an earlier topic of the chat, so the request ends.", {
+            agentId,
+            turnId,
+          });
+          return null;
+        }
         const gap = finishCheckGap(result);
         if (gap === null || !userTurn || !namesRoutineOnlyTool(gap)) return gap;
         logger.info("A finish check asked for a routine-only tool in a user's request, so the request ends.", {
@@ -3900,6 +3913,7 @@ export class TurnLifecycle {
         checkedAnswer === undefined ||
         this.#hooks.checkFinish === undefined ||
         (toolSteps.length === 0 &&
+          instructionsChange === null &&
           !leavesWorkUndone(checkedAnswer) &&
           !awaitsEarlierRequest &&
           origin === null &&
@@ -3918,7 +3932,7 @@ export class TurnLifecycle {
               answer: latestAssistant?.text,
               finishCheck,
               briefedThread: this.#briefedThread(agentId, laneTaskId, deliveries),
-              nextStep: !awaitsEarlierRequest,
+              nextStep: !awaitsEarlierRequest && (instructionsChange === null || finishCheck === "no"),
               origin: origin?.delivery.id,
               worked: toolSteps.length > 0,
               evidence: toolSteps.map((step) =>
@@ -5190,6 +5204,7 @@ export class TurnLifecycle {
   ): void {
     if (!isString(item.id)) return;
     if (isToolItem(item)) {
+      if (item.type === "dynamicToolCall" && openBotTool(item) === "wait_for_command") return;
       if (isNoUpdateToolCall(item))
         this.#noUpdateSteps.set(turnId, (this.#noUpdateSteps.get(turnId) ?? new Set()).add(item.id));
       const failed = completed && toolFailed(item);

@@ -48,6 +48,7 @@ import { AnalyticsConsentRow, ConsentNotice } from "../onboarding/AnalyticsConse
 import { createOnboardingTeam, onboardingSessionSeed } from "../onboarding/onboarding-avatars";
 import { keepLoadedSchedules } from "../schedule/schedule-cache";
 import { deleteRemoteWorkspaceFrames } from "../servers/remote-workspace-frame";
+import { keepUsageReports } from "../usage/usage-report-cache";
 import { WindowBackdropBubbles } from "../window/backdrop-bubbles";
 import { keepCachedWorkflows } from "../workflows/workflow-cache";
 import { WebExtensionConnect } from "./WebExtensionConnect";
@@ -303,6 +304,7 @@ function WebAppContent(props: { createRuntime?: WebRuntimeFactory }) {
       void deleteSavedAgentPictures(null);
       keepCachedWorkflows(null);
       keepLoadedSchedules(null);
+      keepUsageReports(null);
       deleteCachedWebHosts(null);
       clearStorageUsageCache();
     }

@@ -36,7 +36,7 @@
 - Each agent keeps its own session, conversation and local workspace. OpenBot supports the local
   [Codex App Server](https://learn.chatgpt.com/docs/app-server) and [Claude Code](https://code.claude.com/docs/en/overview),
   plus [Grok CLI](https://docs.x.ai/build/overview), OpenCode, Gemini, [Cursor CLI](https://cursor.com/cli),
-  [Cline CLI](https://cline.bot/cli), [Kimi Code CLI](https://github.com/MoonshotAI/kimi-cli),
+  [Cline CLI](https://cline.bot/cli), [Kimi Code CLI](https://github.com/MoonshotAI/kimi-code),
   [Devin CLI](https://cli.devin.ai), [GitHub Copilot CLI](https://github.com/github/copilot-cli),
   [Mistral Vibe](https://github.com/mistralai/mistral-vibe), and [Hermes Agent](https://hermes-agent.nousresearch.com) through ACP.
 - Custom OpenAI-compatible endpoints and custom ACP agents, with detection of local model servers (Ollama, LM Studio) and installed agents.
@@ -276,13 +276,16 @@ launch OpenBot. If you installed `cline` 3.0.68 or newer yourself, OpenBot uses 
 exists. Set `OPENBOT_CLINE_PATH` to select an executable yourself. Cline agents stay on this
 computer: team members do not see them.
 
-Kimi uses a Kimi Code account. OpenBot downloads and pins the Kimi Code CLI (`kimi`) when you select
-Download on the Kimi row in More providers, and starts it with `kimi acp`. Sign in runs `kimi login`,
-which opens Kimi's sign-in page in your browser. If you installed `kimi` 1.52.0 or newer yourself,
-OpenBot uses it until a download exists. Set `OPENBOT_KIMI_PATH` to select an executable yourself.
-When a Full access Kimi agent changes its model, the CLI saves that model as its default in
-`~/.kimi/config.toml`, so a Kimi session that you start in a terminal also uses it. Kimi agents run
-on this computer. Team members see them when their app supports Kimi.
+Kimi uses a Kimi Code account. Select Download on the Kimi row in More providers to install Kimi
+Code 2.x. OpenBot runs `kimi acp`. Sign in runs `kimi login` for the region you select.
+If Kimi is on, OpenBot automatically upgrades its copy of Kimi CLI 1.x to Kimi Code 2.x.
+It waits for active requests to finish before it switches. OpenBot can also use a copy of
+`kimi` 1.52.0 or newer that you installed. You manage updates to that copy. Set
+`OPENBOT_KIMI_PATH` to select an executable yourself.
+When you next use an old chat, OpenBot asks Kimi Code to import the sessions. The original files
+stay in the Kimi CLI folder. You may need to sign in again. With Kimi CLI 1.x, a Full access
+agent's model change also sets the default for new terminal sessions in `~/.kimi/config.toml`.
+Kimi agents run on this computer. Team members see them when their app supports Kimi.
 
 Devin uses a Devin account. OpenBot downloads and pins the Devin CLI (`devin`) when you select
 Download on the Devin row in More providers, and starts it with `devin acp`. Sign in opens Devin's
@@ -536,6 +539,7 @@ When a dev command or the dev app does not behave as expected, read
 | `bun run test:codex` | Probe the real CLI handshake and account without starting a paid turn. |
 | `bun run cua-driver:doctor` | Print, as JSON, which `cua-driver` binary OpenBot would use for Computer Use, and the driver's own `doctor` report. Read-only, and it starts no daemon. `OPENBOT_CUA_DRIVER_PATH` selects a different binary in a checkout; an installed application runs only the driver it was released with. |
 | `bun run prepare:cua-driver` | Write the pinned Computer Use driver to `build/cua-driver/<platform>/<arch>`, verifying every SHA-256 in `native-runtime.lock.json`. Name another target with `bun scripts/install-cua-driver.ts <platform> <arch>`. Every packaging command runs this first. |
+| `bun run pin:antigravity-runtime [version]` | Update the `antigravity` block in `native-runtime.lock.json` from a published Antigravity CLI release (or latest when omitted). Add `--dry-run` to preview without writing. Merging the updated lock to `main` rolls out the Gemini CLI update to OpenBot users. |
 | `bun run pin:cua-driver <version>` | Print a new `cuaDriver` block for `native-runtime.lock.json` from a published `cua-driver` release. Downloads the release assets of all five targets and hashes each shipped file. |
 | `bun run package` | Build an unpacked local application for the architecture of this Mac. |
 | `bun run package:verify` | Build and verify the real app bundle for this Mac, icon, metadata, ASAR, and fuses. |
@@ -738,7 +742,8 @@ list of documents, text, data, and source files.
 - `~/.cursor` — login and session history managed exclusively by the Cursor CLI. A confined Cursor
   process keeps its settings in `~/.cursor/openbot-confined`, so it never changes yours.
 - `~/.cline` (or `$CLINE_DIR`) — login and session history managed exclusively by the Cline CLI.
-- `~/.kimi` (or `$KIMI_SHARE_DIR`) — login and session history managed exclusively by the Kimi Code CLI.
+- `~/.kimi-code` (or `$KIMI_CODE_HOME`) — Kimi Code 2.x settings, sign-in and sessions.
+  Kimi CLI 1.x uses `~/.kimi` (or `$KIMI_SHARE_DIR`). See [Kimi data](PRIVACY.md#kimi).
 - `~/.local/share/devin`, `~/.config/devin` and `~/.devin` (or the XDG folders) — login, settings and
   session history managed exclusively by the Devin CLI.
 - `~/.copilot` (or `$COPILOT_HOME`) — settings and session history managed exclusively by the GitHub

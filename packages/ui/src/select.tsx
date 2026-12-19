@@ -156,6 +156,7 @@ export interface SearchSelectProps<Option> {
   size?: "sm" | "md" | undefined;
   "aria-labelledby"?: string | undefined;
   "aria-label"?: string | undefined;
+  "aria-describedby"?: string | undefined;
 }
 
 export function SearchSelect<Option>(props: SearchSelectProps<Option>): JSX.Element {
@@ -193,6 +194,7 @@ export function SearchSelect<Option>(props: SearchSelectProps<Option>): JSX.Elem
           data-cuelume-emphasis="subtle"
           ref={press.ref}
           aria-label={props["aria-label"]}
+          aria-describedby={props["aria-describedby"]}
           aria-labelledby={
             props["aria-label"]
               ? undefined

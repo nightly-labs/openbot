@@ -175,6 +175,8 @@ export const messages = {
   "error.backend.routineGone": "Такой регулярной задачи больше нет.",
   "error.backend.routineCheckScriptInvalid": "Скрипт проверки должен быть именем файла в папке скриптов агента.",
   "error.backend.routineRunGone": "Этого запуска регулярной задачи больше нет.",
+  "error.backend.routineProviderFailures":
+    "В трёх последних запусках «{name}» по расписанию произошли ошибки при запросах к провайдеру. Расписание по-прежнему активно. Проверьте историю запусков и модель агента.",
   "error.backend.routineRunFailedNoReason":
     "Запуск остановился с ошибкой, но причина не пришла. Откройте запуск, чтобы увидеть, что сделал агент.",
   "error.backend.turnNotStarted": "Провайдер не начал этот ход.",
@@ -191,6 +193,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "У агента может быть не больше записей памяти: {limit}.",
   "error.backend.agentMemoryLimitReached":
     "У вас {saved} из {limit} записей памяти. Чтобы освободить место, обновите одну запись по её memoryId объединённым текстом двух связанных записей и забудьте другую или забудьте запись, которая больше не верна. Затем повторите попытку.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "У вас {saved} из {limit} записей памяти. Когда эта запись сохранится, запись, которая дольше всех не использовалась, перейдёт в архив. search_memories также находит записи в архиве и восстанавливает их.",
+  "error.backend.agentMemoryArchiveFull":
+    "Записей памяти у этого агента: {limit}, и ни одну из них нельзя перенести в архив. Сначала удалите или архивируйте запись.",
   "error.backend.agentMemoryLimitExceeded":
     "У вас {saved} записей памяти, а лимит — {limit}. Пользователь установил лимит ниже числа сохранённых записей. Не забывайте записи, чтобы освободить место. Сообщите пользователю, что эта запись не сохранена.",
   "error.backend.channelHistoryArriving": "Общее сообщение ещё поступает. Возобновите, когда оно придёт полностью.",
@@ -366,6 +372,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "Сервер не запустился: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot не может запустить MCP-сервер {name}, потому что его программа не установлена на компьютере, где работает OpenBot. Установите на этот компьютер приложение, которое даёт {name}, или выключите {name} в разделе Каталог, Приложения.",
+  "error.backend.mcpServerToolNameUnsupported":
+    "{provider} не может использовать сервер MCP {name}, так как не принимает имя инструмента {tool}. Другие провайдеры по-прежнему могут использовать {name}.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} не может использовать MCP-сервер {name}, потому что у его инструмента {tool} формат входных данных, который {provider} не поддерживает. Агенты {provider} работают без {name}. Агенты с другими провайдерами могут по-прежнему его использовать.",
   "error.backend.mcpServerToolCheckPending":
@@ -446,7 +454,7 @@ export const messages = {
   "error.backend.dashboardPageContent":
     "Заголовок или текст страницы пустые или слишком длинные, или её источники или рутина недопустимы.",
   "error.backend.dashboardPageMasked":
-    "OpenBot скрывает секреты, когда показывает страницу, и скрыл бы часть этого текста, например значение поля с именем key. Переименуйте поле или удалите секрет, затем запишите страницу снова.",
+    "OpenBot скрывает секреты, когда показывает страницу, и скрыл бы часть текста {field} в строке {line}, символ {column}. Там сохранённый пароль, PIN-код или ключ может быть частью слова или цвета, или у поля может быть секретное имя, например key. Измените эту часть, затем запишите страницу снова.",
   "error.backend.workflowFolderLimit": "На сервере может быть не более {limit} папок рабочих процессов.",
   "error.backend.workflowFolderPlacementLimit": "В папках слишком много рабочих процессов.",
   "error.backend.sectionNameDuplicate": "Каждое название раздела должно быть уникальным.",
@@ -458,6 +466,10 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Общий путь — это папка, а не файл.",
   "error.backend.pathIsFolder":
     "Эта ссылка ведёт на папку, а не на файл. Попросите агента дать ссылку на файл в этой папке.",
+  "error.backend.spreadsheetTooLarge":
+    "Эта книга слишком большая для изменения здесь. Откройте её в другом приложении.",
+  "error.backend.spreadsheetSheetMissing": "Этого листа больше нет в книге. Откройте файл снова.",
+  "error.backend.spreadsheetEditFailed": "OpenBot не смог изменить эту книгу.",
   "error.backend.sharedPathNotFile": "Общий путь не указывает на файл.",
   "error.backend.workspaceFileOutside": "Файл рабочего пространства должен находиться в рабочем пространстве агента.",
   "error.backend.workspacePathNotFile": "Путь в рабочем пространстве не указывает на файл.",
@@ -602,8 +614,11 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Черновик изменился после того, как OpenBot его показал, поэтому он не отправлен. Попросите агента показать его снова.",
   "error.backend.gmailSendFailed": "Gmail не отправил черновик: {reason}",
+  "error.backend.outlookSendFailed": "Outlook не отправил черновик: {reason}",
   "error.backend.memorySourceSignedOut":
     "Для этого агента не выполнен вход в {name}. Попросите пользователя снова войти в ваших настройках.",
+  "error.backend.memorySourceUnavailable":
+    "{name} недоступен для этого агента. Попросите пользователя подключить его снова в ваших настройках.",
   "error.backend.webhookDomainInvalid": "Введите имя домена, например hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot не удалось подключиться к https://{domain}. Проверьте DNS-запись и сертификат TLS, затем повторите попытку.",

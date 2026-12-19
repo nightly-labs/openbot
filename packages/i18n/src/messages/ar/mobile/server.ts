@@ -1454,6 +1454,10 @@ export const messages = {
   "mobile.server.connectors.whatsapp.statusReactions": "تفاعلات الحالة",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "يتفاعل OpenBot بـ 👀 عند وصول رسالة، وبـ ✅ عندما تصبح الإجابة جاهزة. أوقفها لعدم إرسال أي تفاعلات.",
+  "mobile.server.connectors.whatsapp.privateGroupFailures": "إرسال إشعارات فشل المجموعات بشكل خاص",
+  "mobile.server.connectors.whatsapp.privateGroupFailuresDescription":
+    "يرسل OpenBot الإشعار واسم المجموعة والوقت إلى «مراسلة نفسك». لا تتلقى المجموعة أي إشعار أو تفاعل ❌.",
+  "mobile.server.connectors.whatsapp.failureLanguage": "لغة الإشعار",
   "mobile.server.connectors.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "mobile.server.connectors.whatsapp.orchestratorDescription":
     "يستقبل هذا الوكيل الرسائل الموجّهة إلى OpenBot من كل أرقامك المرتبطة. يجيب بنفسه عن الرسائل القصيرة، ويسند الأعمال الأخرى إلى الوكيل المناسب، ويجيب في WhatsApp.",

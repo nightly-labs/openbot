@@ -7,24 +7,21 @@ import {
   shortcutRefusal,
 } from "@openbot/ui/features/settings/keyboard-shortcuts";
 import { createSignal, flush } from "solid-js";
-import { resetShortcuts, setShortcut, shortcutEnvironment, useShortcutOverrides } from "./keyboard-shortcut-preference";
+import {
+  globalShortcutSwitches,
+  resetShortcuts,
+  setShortcut,
+  shortcutEnvironment,
+  useShortcutOverrides,
+} from "./keyboard-shortcut-preference";
 
 interface ShortcutChange {
   key: ShortcutChord | null;
 }
 
-function readEnabled(storageKey: string, initial: boolean): boolean {
-  try {
-    const saved = window.localStorage.getItem(storageKey);
-    return initial ? saved !== "off" : saved === "on";
-  } catch {
-    return initial;
-  }
-}
-
-function globalShortcutPreference(command: GlobalShortcutCommand, storageKey: string, initial: boolean) {
+function globalShortcutPreference(command: GlobalShortcutCommand) {
   const overrides = useShortcutOverrides();
-  const [enabled, setEnabled] = createSignal(readEnabled(storageKey, initial));
+  const { enabled, change: setEnabled } = globalShortcutSwitches[command];
   const [suspended, setSuspended] = createSignal(false);
   const [pending, setPending] = createSignal<ShortcutChange | null>(null);
   const [rejected, setRejected] = createSignal<ShortcutChord | null>(null);
@@ -63,9 +60,6 @@ function globalShortcutPreference(command: GlobalShortcutCommand, storageKey: st
     setPending(null);
     setRejected(null);
     setEnabled(value);
-    try {
-      window.localStorage.setItem(storageKey, value ? "on" : "off");
-    } catch {}
   }
 
   function settings() {
@@ -97,8 +91,8 @@ function globalShortcutPreference(command: GlobalShortcutCommand, storageKey: st
   };
 }
 
-export const screenShortcut = globalShortcutPreference("askScreen", "openbot:screen-ask-shortcut", true);
-export const selectionShortcut = globalShortcutPreference("readSelection", "openbot:read-selection-shortcut", false);
+export const screenShortcut = globalShortcutPreference("askScreen");
+export const selectionShortcut = globalShortcutPreference("readSelection");
 
 export function resetKeyboardShortcuts(): void {
   const overrides = useShortcutOverrides()();

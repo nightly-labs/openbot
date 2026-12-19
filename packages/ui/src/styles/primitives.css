@@ -766,10 +766,7 @@ html.ui-textarea-resizing {
   background: var(--ui-popover-frost-bg);
   -webkit-backdrop-filter: var(--ui-popover-frost-filter);
   backdrop-filter: var(--ui-popover-frost-filter);
-  box-shadow:
-    0 4px 6px -1px var(--openbot-shadow-popover-ambient),
-    0 2px 4px -2px var(--openbot-shadow-popover-ambient),
-    0 0 0 1px var(--ui-menu-edge);
+  box-shadow: 0 0 0 1px var(--ui-menu-edge);
   color: var(--openbot-text-primary);
   transform-origin: var(--kb-select-content-transform-origin);
   animation: ui-select-content-in var(--openbot-duration-dialog) var(--openbot-ease-out) both;

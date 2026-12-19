@@ -347,6 +347,8 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider}이(가) 답변 없이 턴을 끝냈어요. 채널에서 '계속'을 눌러 작업을 다시 실행하거나, '다시 배정'을 눌러 다른 멤버에게 넘겨 주세요.",
   "error.provider.acpProcessStopped": "{provider}이(가) 답변하기 전에 멈췄어요. 메시지를 다시 보내 주세요.",
+  "error.provider.acpProcessStoppedWithOutput":
+    "{provider}이(가) 답변하기 전에 멈췄어요. 메시지를 다시 보내 주세요. 출력: {detail}",
   "error.provider.lowMemoryStopped":
     "이 서버의 메모리가 부족한 동안 {provider}이(가) 멈췄어요. 동시에 작업하는 에이전트 수를 줄인 다음 메시지를 다시 보내 주세요.",
   "error.provider.lowMemoryStoppedHosted":
@@ -439,6 +441,10 @@ export const messages = {
   "error.provider.kimiNotStarted": "Kimi를 시작할 수 없었어요. 터미널에서 `kimi --version`을 실행해 보세요.",
   "error.provider.kimiVersionUnreadable": "Kimi CLI 버전을 읽을 수 없어요.",
   "error.provider.kimiSignIn": "Kimi를 사용하려면 Kimi Code로 로그인하세요.",
+  "error.provider.kimiAccessDenied":
+    "Kimi가 액세스를 거부했습니다(HTTP 403). 요금제에 Kimi Code와 선택한 모델이 포함되어 있는지 확인하세요.",
+  "error.provider.kimiRejectedRequest":
+    "Kimi가 요청을 거부했습니다(HTTP {status}). 모델, 파일 및 연결된 앱을 확인한 후 다시 시도하세요.",
   "error.provider.devinSignIn": "Devin을 사용하려면 Devin으로 로그인하세요.",
   "error.provider.copilotSignIn":
     "GitHub Copilot을 사용하려면 GitHub로 로그인하거나 COPILOT_GITHUB_TOKEN을 설정하세요.",
@@ -448,6 +454,10 @@ export const messages = {
   "error.provider.hermesVersionUnreadable": "Hermes Agent 버전을 읽을 수 없습니다.",
   "error.provider.hermesSignIn":
     "Hermes를 사용하려면 Nous Portal로 로그인하거나 터미널에서 `hermes setup`을 실행하세요.",
+  "error.provider.hermesImageRejected":
+    "모델이 이 채팅의 이미지를 사용할 수 없습니다. 더 작은 이미지를 보내거나 다른 파일을 사용하세요.",
+  "error.provider.hermesRequestInvalid":
+    "모델이 Hermes의 요청 형식을 거부했습니다. 새 채팅을 시작하거나 다른 모델을 선택하세요.",
   "error.provider.hermesTurnFailed":
     "Hermes가 이번 턴을 완료하지 못했습니다. 응답에 이유가 있으면 그 안내를 따르세요. 없으면 이 에이전트의 MCP 서버를 사용할 수 없는 상태일 수 있습니다. 마켓플레이스, 앱에서 확인한 다음 메시지를 다시 보내세요.",
   "error.provider.hermesProviderFailed":

@@ -167,6 +167,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Ajan adımlarını göster",
   "settings.showAgentSteps.description":
     "Bu cihazda ve tarayıcıda her turun düşünme sürecini, araç adımlarını ve bellek değişikliklerini varsayılan olarak açar.",
+  "settings.showAcpNotes.title": "ACP ajanlarının notlarını göster",
+  "settings.showAcpNotes.description":
+    "Bu cihazda ve tarayıcıda Gemini, Grok ve diğer ACP ajanlarının adımlar arasında yazdığı notları sohbet mesajı olarak gösterir. Bazı notlar ajanın düşünmesini içerir.",
   "settings.compactMessageActions.title": "Kompakt mesaj işlemleri",
   "settings.compactMessageActions.description":
     "Bir mesajın yanında Tepki ver, Yanıtla ve Daha fazla seçeneklerini, mesajların arasında da saati gösterir. Kapalıyken tüm işlemler ve saat her mesajın altında görünür.",
@@ -941,10 +944,13 @@ export const messages = {
   "settings.shortcuts.command.newThread": "Yeni mesaj dizisi",
   "settings.shortcuts.command.previousThread": "Önceki mesaj dizisi",
   "settings.shortcuts.command.nextThread": "Sonraki mesaj dizisi",
+  "settings.shortcuts.command.previousAgent": "Önceki ajan",
+  "settings.shortcuts.command.nextAgent": "Sonraki ajan",
   "settings.shortcuts.command.newAgent": "Yeni ajan",
   "settings.shortcuts.command.globalSearch": "Her yerde ara",
   "settings.shortcuts.command.searchChat": "Sohbette ara",
   "settings.shortcuts.command.focusComposer": "Mesaj kutusuna git",
+  "settings.shortcuts.command.toggleDictation": "Dikteyi başlat veya durdur",
   "settings.shortcuts.command.back": "Geri",
   "settings.shortcuts.command.forward": "İleri",
   "settings.shortcuts.command.toggleSidebar": "Kenar çubuğunu göster veya gizle",

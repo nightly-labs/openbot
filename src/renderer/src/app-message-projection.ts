@@ -33,6 +33,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { sourceText as englishSourceText } from "@openbot/i18n/source";
 import { cleanAgentMessageText } from "@openbot/team-client/agent-message-text";
+import { isNextStepContinuationNotice } from "@openbot/team-client/conversation-visibility";
 import { meetWorkNote } from "@openbot/team-client/meet-transcript";
 
 export { toAgentProfile } from "@openbot/ui/features/agents/agent-profile";
@@ -76,7 +77,7 @@ export async function collectThreadMessageMatches(
   for (let page = 0; page < THREAD_MESSAGE_SEARCH_PAGES; page += 1) {
     const result = await readPage(cursor);
     for (const { taskId, message } of result.results) {
-      if (!taskId) continue;
+      if (!taskId || isNextStepContinuationNotice(message)) continue;
       threads.add(taskId);
       matches.push({ threadId: taskId, body: conversationMessageBody(message) });
     }
@@ -211,6 +212,7 @@ export function toAgentMessages(
       continue;
     }
     if (message.itemType === AGENT_WELCOME_ITEM_TYPE || message.itemType === CHANNEL_RESUME_ITEM_TYPE) continue;
+    if (isNextStepContinuationNotice(message)) continue;
     if (message.author !== "assistant" || message.itemType !== "commentary") {
       result.push(convert(message, index));
       continue;

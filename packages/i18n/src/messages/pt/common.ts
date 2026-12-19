@@ -2,6 +2,15 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/common";
 
 export const messages = {
+  "common.statusMessages.title": "Mensagens de status",
+  "common.statusMessages.working": "Em andamento",
+  "common.statusMessages.queued": "Aguardando",
+  "common.statusMessages.busy": "Fila cheia",
+  "common.statusMessages.delegated": "Atribuída a um colega",
+  "common.statusMessages.stopped": "Interrompida",
+  "common.statusMessages.failed": "Falha",
+  "common.statusMessages.noAnswer": "Sem resposta escrita",
+  "common.statusMessages.hint": "Deixe o campo vazio para usar a mensagem padrão.",
   "common.cancel": "Cancelar",
   "common.save": "Salvar",
   "common.close": "Fechar",

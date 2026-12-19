@@ -2,6 +2,7 @@ import { FEEDBACK_CHECK_CAPABILITY } from "../feedback";
 import { BROWSER_SECRET_CAPABILITY } from "../ipc-browser-secret";
 import {
   CHANNEL_DELETE_CAPABILITY,
+  CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
   CHANNEL_TASK_RETRY_CAPABILITY,
 } from "../ipc-chat-channels";
@@ -30,8 +31,9 @@ import { AGENT_INSTALL_CAPABILITY } from "./agent-install-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "./agent-instructions-v1";
 import { AGENT_MEET_MODEL_CAPABILITY } from "./agent-meet-model-v1";
 import { AGENT_MEMORIES_CAPABILITY } from "./agent-memories-v1";
+import { AGENT_MEMORY_ARCHIVE_CAPABILITY } from "./agent-memory-archive-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "./agent-memory-limit-v1";
-import { AGENT_MEMORY_SOURCE_CAPABILITY } from "./agent-memory-source-v1";
+import { AGENT_MEMORY_SOURCE_CAPABILITY, AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY } from "./agent-memory-source-v1";
 import { AGENT_MODEL_INPUTS_CAPABILITY } from "./agent-model-inputs-v1";
 import { AGENT_NEW_CHAT_CAPABILITY } from "./agent-new-chat-v1";
 import { AGENT_NOTIFICATION_LEVELS_CAPABILITY } from "./agent-notification-levels-v1";
@@ -211,6 +213,7 @@ import { MEMORY_REVIEW_CAPABILITY } from "./memory-review-v1";
 import { TEAM_MESSAGE_CLIENT_ID_CAPABILITY } from "./message-client-id-v1";
 import { MESSAGE_DELETE_CAPABILITY } from "./message-delete-v1";
 import { MESSAGE_PINS_CAPABILITY } from "./message-pins-v1";
+import { MESSAGING_STATUS_CAPABILITY } from "./messaging-status-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "./mistral-code-sign-in-v1";
 import { MODEL_STEERING_CAPABILITY } from "./model-steering-v1";
 import { MODEL_SWITCH_ERROR_CAPABILITY } from "./model-switch-error-v1";
@@ -222,12 +225,14 @@ import { NOTIFICATION_ONLY_MY_AGENTS_CAPABILITY, NOTIFICATION_RULES_CAPABILITY }
 import { ONEPASSWORD_CONNECTOR_CAPABILITY } from "./onepassword-connector-v1";
 import { OPENBOT_CREDITS_EVENTS_CAPABILITY } from "./openbot-credits-events-v1";
 import { OPENBOT_MCP_CAPABILITY } from "./openbot-mcp-v1";
+import { OUTLOOK_MCP_CAPABILITY } from "./outlook-mcp-v1";
 import { OWNER_TRANSFER_CAPABILITY } from "./owner-transfer-v1";
 import { PASSWORD_MANAGERS_CAPABILITY } from "./password-managers-v1";
 import { PENDING_APPROVAL_CAPABILITY } from "./pending-approval-v1";
 import { PENDING_PROMPTS_CAPABILITY } from "./pending-prompts-v1";
 import { PHONE_FEEDBACK_CAPABILITY } from "./phone-feedback-v1";
 import { PLUGIN_CATALOG_CAPABILITY } from "./plugin-catalog-v1";
+import { ASSISTANCE_CAPABILITY } from "./proactive-assistance-v1";
 import { PROMPT_CACHE_TTL_CAPABILITY, PROMPT_CACHE_TTL_PI_CAPABILITY } from "./prompt-cache-ttl-v1";
 import { TEAM_PROMPT_DETAIL_CAPABILITY } from "./prompt-detail-v1";
 import { TEAM_PROMPT_MULTI_SELECT_CAPABILITY } from "./prompt-multi-select-v1";
@@ -304,6 +309,7 @@ import { SKILL_PROBLEMS_CAPABILITY } from "./skill-problems-v1";
 import { SKILLS_ADMIN_CAPABILITY } from "./skills-admin-v1";
 import { SKILLS_EVENTS_CAPABILITY } from "./skills-events-v1";
 import { SPOKEN_MESSAGE_CAPABILITY } from "./spoken-message-v1";
+import { SPREADSHEET_CELLS_CAPABILITY } from "./spreadsheet-cells-v1";
 import { STOPPED_NOTICE_TURN_CAPABILITY } from "./stopped-notice-turn-v1";
 import { STORAGE_CHANNEL_CAPABILITY } from "./storage-channel-v1";
 import { STORAGE_DISK_CAPABILITY } from "./storage-disk-v1";
@@ -370,6 +376,7 @@ import { FILE_REQUEST_ID_CAPABILITY } from "./webrtc-framing";
 import { WHATSAPP_AGENT_CONNECTOR_CAPABILITY } from "./whatsapp-agent-connector-v1";
 import { WHATSAPP_CONNECTOR_CAPABILITY } from "./whatsapp-connector-v1";
 import { WHATSAPP_EVERY_MESSAGE_CAPABILITY } from "./whatsapp-every-message-v1";
+import { WHATSAPP_FAILURE_NOTICES_CAPABILITY } from "./whatsapp-failure-notices-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "./whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_CAPABILITY } from "./whatsapp-status-reactions-v1";
 import { WHATSAPP_WORKING_MESSAGE_CAPABILITY } from "./whatsapp-working-message-v1";
@@ -445,6 +452,7 @@ export {
   AGENT_MEMORIES_CAPABILITY,
   AGENT_MEMORY_LIMIT_CAPABILITY,
   AGENT_MEMORY_SOURCE_CAPABILITY,
+  AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY,
   AGENT_MODEL_INPUTS_CAPABILITY,
   AGENT_NEW_CHAT_CAPABILITY,
   AGENT_NOTIFICATION_LEVELS_CAPABILITY,
@@ -499,6 +507,7 @@ export {
   CHANNEL_FOLDERS_CAPABILITY,
   CHANNEL_ISOLATION_CAPABILITY,
   CHANNEL_PAGE_TASKS_CAPABILITY,
+  CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_PICTURE_CAPABILITY,
   CHANNEL_SEEN_SUBTASKS_CAPABILITY,
   CHANNEL_TASK_CANCEL_CAPABILITY,
@@ -569,6 +578,7 @@ export {
   ONEPASSWORD_CONNECTOR_CAPABILITY,
   OPENBOT_CREDITS_EVENTS_CAPABILITY,
   OPENBOT_MCP_CAPABILITY,
+  OUTLOOK_MCP_CAPABILITY,
   PASSWORD_MANAGERS_CAPABILITY,
   PENDING_APPROVAL_CAPABILITY,
   PHONE_FEEDBACK_CAPABILITY,
@@ -1151,6 +1161,14 @@ const TEAM_CAPABILITY_REGISTRY = [
   [AGENT_MEET_CAPABILITY, V10],
   [AGENT_MEET_RECOVERY_CAPABILITY, V10],
   [AGENT_MEET_MODEL_CAPABILITY, V10],
+  [CHANNEL_PARALLEL_LIMIT_CAPABILITY, V10],
+  [AGENT_MEMORY_ARCHIVE_CAPABILITY, V10],
+  [OUTLOOK_MCP_CAPABILITY, V10],
+  [AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY, V10],
+  [SPREADSHEET_CELLS_CAPABILITY, V10],
+  [ASSISTANCE_CAPABILITY, V10],
+  [WHATSAPP_FAILURE_NOTICES_CAPABILITY, V10],
+  [MESSAGING_STATUS_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

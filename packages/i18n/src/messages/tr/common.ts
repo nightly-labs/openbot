@@ -2,6 +2,15 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/common";
 
 export const messages = {
+  "common.statusMessages.title": "Durum mesajları",
+  "common.statusMessages.working": "Çalışıyor",
+  "common.statusMessages.queued": "Bekliyor",
+  "common.statusMessages.busy": "Kuyruk dolu",
+  "common.statusMessages.delegated": "Ekip arkadaşına atandı",
+  "common.statusMessages.stopped": "Durduruldu",
+  "common.statusMessages.failed": "Başarısız",
+  "common.statusMessages.noAnswer": "Yazılı yanıt yok",
+  "common.statusMessages.hint": "Varsayılan mesajı kullanmak için alanı boş bırakın.",
   "common.cancel": "Vazgeç",
   "common.save": "Kaydet",
   "common.close": "Kapat",

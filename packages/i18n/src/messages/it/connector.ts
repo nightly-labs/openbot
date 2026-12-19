@@ -404,6 +404,10 @@ export const messages = {
   "connector.whatsapp.statusReactions": "Reazioni di stato",
   "connector.whatsapp.statusReactionsDescription":
     "OpenBot reagisce con 👀 quando arriva un messaggio e con ✅ quando la risposta è pronta. Disattiva per non inviare reazioni.",
+  "connector.whatsapp.privateGroupFailures": "Invia in privato gli avvisi di errore dei gruppi",
+  "connector.whatsapp.privateGroupFailuresDescription":
+    "OpenBot invia l’avviso, il nome del gruppo e l’ora a «Messaggio a te stesso». Il gruppo non riceve né l’avviso né la reazione ❌.",
+  "connector.whatsapp.failureLanguage": "Lingua dell’avviso",
   "connector.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "connector.whatsapp.orchestratorDescription":
     "Questo agente riceve i messaggi per OpenBot da tutti i tuoi numeri collegati. Risponde da solo a quelli brevi, passa il resto all'agente giusto e risponde su WhatsApp.",

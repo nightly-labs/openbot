@@ -22,6 +22,7 @@ import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/tran
 import { type CallToolRequest, ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { GITHUB_CONNECTOR_MCP_SERVER_ID, type McpServerConfig } from "@openbot/contracts/ipc";
+import { isOutlookMcpUrl } from "@openbot/contracts/outlook-mcp";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Result, Schema } from "effect";
@@ -50,7 +51,7 @@ import {
   usableMcpServer,
 } from "./mcp-provider-shapes";
 import { redactMcpSecrets, redactMcpValues } from "./mcp-redaction";
-import { hasSchemaLoop } from "./mcp-schema-loops";
+import { withMicrosoftGraphMcpFetch } from "./microsoft-graph-mcp";
 import { UNTRUSTED_CERTIFICATE_CODES } from "./tls-certificate-errors";
 
 const MCP_PROBE_TIMEOUT_MS = 30_000;
@@ -372,6 +373,7 @@ const connectAndCountEffect = Effect.fnUntraced(function* (
   timeoutMs: number,
   signIn: McpSignIn | null,
   onChallenge: (challenge: McpChallenge) => void,
+  checkTool?: McpToolRule,
 ) {
   return yield* countOverEffect(timeoutMs, () => {
     const client = new Client(PROBE_CLIENT_INFO, { capabilities: {} });
@@ -380,7 +382,7 @@ const connectAndCountEffect = Effect.fnUntraced(function* (
       listTools: (params, options) => client.request({ method: "tools/list", params }, LISTED_TOOLS_PAGE, options),
       close: () => client.close(),
     };
-    return { client: lister, transport, connect: (signal) => client.connect(transport, { signal }) };
+    return { client: lister, transport, connect: (signal) => client.connect(transport, { signal }), checkTool };
   });
 });
 
@@ -416,15 +418,16 @@ interface ProbeConnection {
   client: ProbeClient;
   transport: Pick<Transport, "close">;
   connect: (signal: AbortSignal) => Promise<void>;
+  checkTool?: McpToolRule | undefined;
 }
 
 const countOverEffect = Effect.fnUntraced(function* (timeoutMs: number, open: () => ProbeConnection) {
   return yield* Effect.acquireUseRelease(
     Effect.try({ try: open, catch: (cause) => new McpProbeFailure({ cause }) }),
-    ({ client, transport, connect }) =>
+    ({ client, transport, connect, checkTool }) =>
       Effect.gen(function* () {
         yield* probeIo(connect).pipe(Effect.mapError((failure) => unreadableInitialize(failure, transport)));
-        return yield* countToolsEffect(client);
+        return yield* countToolsEffect(client, checkTool);
       }).pipe(
         Effect.timeoutOrElse({
           duration: timeoutMs,
@@ -500,21 +503,31 @@ class TailedStdioTransport extends StdioClientTransport {
   }
 }
 
+export type McpToolRule = (name: string, inputSchema: unknown) => "unsupported_schema" | "unsupported_tool_name" | null;
+
+export interface UnsupportedMcpTool {
+  reason: NonNullable<ReturnType<McpToolRule>>;
+  detail: string;
+}
+
 interface ListedTools {
   count: number;
   names: string[];
-  recursive: string | null;
+  unsupported: UnsupportedMcpTool | null;
 }
 
-export const findRecursiveMcpTool = Effect.fnUntraced(function* (server: ResolvedMcpServer, timeoutMs: number) {
-  const listed = yield* Effect.result(connectAndCountEffect(server, timeoutMs, null, () => {}));
-  return Result.isSuccess(listed) ? listed.success.recursive : undefined;
+export const findUnsupportedMcpTool = Effect.fn("McpProbe.findUnsupportedTool")(function* (
+  server: ResolvedMcpServer,
+  timeoutMs: number,
+  checkTool: McpToolRule,
+) {
+  const listed = yield* Effect.result(connectAndCountEffect(server, timeoutMs, null, () => {}, checkTool));
+  return Result.isSuccess(listed) ? listed.success.unsupported : undefined;
 });
 
-const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient) {
+const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient, checkTool?: McpToolRule) {
   const seen = new Set<string>();
   const names: string[] = [];
-  let recursive: string | null = null;
   let count = 0;
   let cursor: string | undefined;
   for (;;) {
@@ -523,13 +536,15 @@ const countToolsEffect = Effect.fnUntraced(function* (client: ProbeClient) {
     );
     for (const tool of page.tools) {
       if (names.length < MCP_PROBE_TOOL_NAMES) names.push(tool.name.slice(0, 128));
-      if (recursive === null && hasSchemaLoop(tool.inputSchema)) recursive = tool.name.slice(0, 128);
+      const reason = checkTool?.(tool.name, tool.inputSchema);
+      if (reason)
+        return { count, names, unsupported: { reason, detail: tool.name.slice(0, 128) } } satisfies ListedTools;
     }
     count += page.tools.length;
     if (count >= INPUT_LIMITS.mcpToolCount)
-      return { count: INPUT_LIMITS.mcpToolCount, names, recursive } satisfies ListedTools;
+      return { count: INPUT_LIMITS.mcpToolCount, names, unsupported: null } satisfies ListedTools;
     cursor = page.nextCursor;
-    if (cursor === undefined || seen.has(cursor)) return { count, names, recursive } satisfies ListedTools;
+    if (cursor === undefined || seen.has(cursor)) return { count, names, unsupported: null } satisfies ListedTools;
     seen.add(cursor);
   }
 });
@@ -550,12 +565,16 @@ function createTransport(
     const headers = authProvider
       ? Object.fromEntries(config.headers.map(({ key, value }) => [key, value]))
       : mcpHandoffHeaders(server);
-    return new StreamableHTTPClientTransport(new URL(authProvider ? config.url : handoffUrl(server)), {
-      fetch: signIn
-        ? signIn.watchRegistration(
+    const transportFetch = signIn
+      ? signIn.watchRegistration(
+          withMicrosoftGraphMcpFetch(
             botProtectionRefusingFetch(secureOAuthFetch({ resource: config.url, mcpTraffic: true })),
-          )
-        : challengeRecordingFetch(onChallenge),
+            config.url,
+          ),
+        )
+      : challengeRecordingFetch(onChallenge, config.url);
+    return new StreamableHTTPClientTransport(new URL(authProvider ? config.url : handoffUrl(server)), {
+      fetch: transportFetch,
       ...(authProvider ? { authProvider } : {}),
       requestInit: { headers },
     });
@@ -575,9 +594,10 @@ function handoffUrl(server: ResolvedMcpServer): string {
   return server.proxied ? server.url : server.config.url;
 }
 
-function challengeRecordingFetch(onChallenge: (challenge: McpChallenge) => void): FetchLike {
+function challengeRecordingFetch(onChallenge: (challenge: McpChallenge) => void, resource: string): FetchLike {
+  const run = withMicrosoftGraphMcpFetch(fetchAgainWhenNotConnected, resource);
   return async (input, init) => {
-    const response = await refuseBotProtection(await fetchAgainWhenNotConnected(input, init), input);
+    const response = await refuseBotProtection(await run(input, init), input);
     if (response.status === 401 || response.status === 403) {
       const challenge = response.headers.get("www-authenticate") ?? "";
       const bearer = /(?:^|,)\s*bearer\b/iu.test(challenge);
@@ -643,6 +663,7 @@ function signInMetadata(url: string): string[] {
 }
 
 const advertisesOAuth = Effect.fnUntraced(function* (url: string, remainingMs: number, paths: readonly string[]) {
+  if (isOutlookMcpUrl(url)) return true;
   if (remainingMs <= 0) return null;
   const { origin } = new URL(url);
   const lookups = paths.map((path) =>

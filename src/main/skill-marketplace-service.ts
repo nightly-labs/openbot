@@ -41,7 +41,12 @@ import { causeHelpers } from "../backend/effect-boundary";
 import { toArrayBuffer } from "./agent-marketplace-service";
 import type { CentralAuthManager } from "./central-auth-manager";
 import type { GithubSkillSourceReader } from "./github-skill-source";
-import { isLocalSkillId, type LocalSkillLibrary, quotedSkillMarkdown } from "./local-skill-library";
+import {
+  isLocalSkillId,
+  type LocalSkillLibrary,
+  quotedSkillMarkdown,
+  withQuotedFrontmatter,
+} from "./local-skill-library";
 import { listManagedSkillsForChat, MANAGED_SKILL_SLUGS } from "./managed-skill-service";
 import { listFolderSkills, listHomeFolderSkills } from "./skill-folder-discovery";
 import {
@@ -477,10 +482,11 @@ export class SkillMarketplaceService {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<InstalledSkill, SkillMarketplaceFailure> {
       if (sha256(bundle) !== detail.bundleSha256)
         return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.bundleMismatch")) });
-      const archive = yield* skillSync(() => inspectArchive(bundle));
+      const readable = isLocalSkillId(detail.id) ? yield* skillSync(() => withQuotedFrontmatter(bundle)) : bundle;
+      const archive = yield* skillSync(() => inspectArchive(readable));
       if (!isSkillSlugOfName(detail.slug, archive.name))
         return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.metadataMismatch")) });
-      const { files, executable } = yield* skillSync(() => readSkillArchive(bundle));
+      const { files, executable } = yield* skillSync(() => readSkillArchive(readable));
       const children = packChildren(detail.slug, files);
       const folders = skillFolders(detail.slug, files, children);
       const executableFolders = skillFolders(

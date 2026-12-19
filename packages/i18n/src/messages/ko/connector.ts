@@ -349,6 +349,10 @@ export const messages = {
   "connector.whatsapp.statusReactions": "상태 반응",
   "connector.whatsapp.statusReactionsDescription":
     "메시지가 도착하면 OpenBot이 👀로, 답변이 준비되면 ✅로 반응해요. 반응을 보내지 않으려면 끄세요.",
+  "connector.whatsapp.privateGroupFailures": "그룹의 실패 알림을 나에게만 보내기",
+  "connector.whatsapp.privateGroupFailuresDescription":
+    "OpenBot이 알림, 그룹 이름, 시간을 “나에게 메시지 보내기”로 보내요. 그룹에는 알림이나 ❌ 반응을 보내지 않아요.",
+  "connector.whatsapp.failureLanguage": "알림 언어",
   "connector.whatsapp.orchestratorTitle": "WhatsApp 오케스트레이터",
   "connector.whatsapp.orchestratorDescription":
     "이 에이전트가 연결된 모든 번호에서 OpenBot에게 오는 메시지를 받아요. 짧은 요청은 직접 답하고, 나머지는 알맞은 에이전트에게 맡긴 뒤 WhatsApp에서 답해요.",

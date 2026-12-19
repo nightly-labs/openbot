@@ -171,6 +171,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Agentenschritte anzeigen",
   "settings.showAgentSteps.description":
     "Öffnet Denken, Werkzeugschritte und Erinnerungsänderungen jedes Durchlaufs standardmäßig auf diesem Gerät und in diesem Browser.",
+  "settings.showAcpNotes.title": "Notizen von ACP-Agenten anzeigen",
+  "settings.showAcpNotes.description":
+    "Zeigt die Notizen, die Gemini, Grok und andere ACP-Agenten zwischen den Schritten schreiben, als Chatnachrichten auf diesem Gerät und in diesem Browser. Manche Notizen enthalten die Überlegungen des Agenten.",
   "settings.compactMessageActions.title": "Kompakte Nachrichtenaktionen",
   "settings.compactMessageActions.description":
     "Zeigt Reagieren, Antworten und Mehr neben einer Nachricht und die Uhrzeit zwischen den Nachrichten. Ist es aus, stehen alle Aktionen und die Uhrzeit unter jeder Nachricht.",
@@ -965,10 +968,13 @@ export const messages = {
   "settings.shortcuts.command.newThread": "Neuer Thread",
   "settings.shortcuts.command.previousThread": "Vorheriger Thread",
   "settings.shortcuts.command.nextThread": "Nächster Thread",
+  "settings.shortcuts.command.previousAgent": "Vorheriger Agent",
+  "settings.shortcuts.command.nextAgent": "Nächster Agent",
   "settings.shortcuts.command.newAgent": "Neuer Agent",
   "settings.shortcuts.command.globalSearch": "Alles durchsuchen",
   "settings.shortcuts.command.searchChat": "Im Chat suchen",
   "settings.shortcuts.command.focusComposer": "Nachrichtenfeld fokussieren",
+  "settings.shortcuts.command.toggleDictation": "Diktieren starten oder stoppen",
   "settings.shortcuts.command.back": "Zurück",
   "settings.shortcuts.command.forward": "Vorwärts",
   "settings.shortcuts.command.toggleSidebar": "Seitenleiste ein- oder ausblenden",

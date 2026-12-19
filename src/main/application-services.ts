@@ -57,6 +57,7 @@ import {
 import { decodeRecord, requiredString } from "@openbot/contracts/ipc-decoding";
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import { decodeMcpLinkResult } from "@openbot/contracts/openbot-mcp";
+import { OUTLOOK_MCP_PLUGINS } from "@openbot/contracts/outlook-mcp";
 import { isValidSemver } from "@openbot/contracts/release-version";
 import { AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { AGENT_THREAD_FILES_ROUTES } from "@openbot/contracts/team-protocol/agent-thread-files-v1";
@@ -135,6 +136,7 @@ import { telegramDriver } from "../backend/messaging/telegram/telegram-driver";
 import { whatsAppDriver } from "../backend/messaging/whatsapp/whatsapp-driver";
 import { WhatsAppRuntime } from "../backend/messaging/whatsapp/whatsapp-runtime";
 import { WhatsAppAgentRuntime, whatsAppAgentDriver } from "../backend/messaging/whatsapp-agent/whatsapp-agent-driver";
+import { microsoftSignIn } from "../backend/microsoft-mcp-sign-in";
 import { OpenBotDatabase } from "../backend/openbot-database";
 import { PASSWORD_MANAGER_BRANDS } from "../backend/password-vault";
 import { passwordVaultRouter } from "../backend/password-vault-router";
@@ -201,7 +203,12 @@ import { AgentTerminals } from "./agent-terminals";
 import { HostAnalytics } from "./analytics";
 import { readAnalyticsInstallId } from "./analytics-install-id";
 import { analyticsInventoryDayStore, collectAnalyticsInventory } from "./analytics-inventory";
-import { catalogPluginSlug, isReportedMcpServerName, loadCatalogPluginServers } from "./analytics-plugin-catalog";
+import {
+  catalogPluginServersOf,
+  catalogPluginSlug,
+  isReportedMcpServerName,
+  loadCatalogPluginServers,
+} from "./analytics-plugin-catalog";
 import { AnalyticsPreferenceService } from "./analytics-preference-service";
 import { readAnalyticsPreference, saveAnalyticsDefault } from "./analytics-preference-store";
 import { providerAuthKind } from "./analytics-provider-auth";
@@ -1050,6 +1057,7 @@ function computerUseCapability(state: ComputerUseState): CapabilityState {
 }
 
 interface MessagingServicesContext {
+  language: LanguageService;
   workspaceData: string;
   teardown: TeardownRegistry;
   secretCipher: SecretStorageCipher;
@@ -1072,6 +1080,7 @@ function resolveSessionProxy(url: string): Effect.Effect<string> {
 }
 
 async function createMessagingServices({
+  language,
   workspaceData,
   teardown,
   secretCipher,
@@ -1126,6 +1135,7 @@ async function createMessagingServices({
     origin: app.isPackaged ? undefined : process.env.OPENBOT_DEV_WHATSAPP_AGENT_API_URL || undefined,
   });
   const messaging = new MessagingService({
+    locale: () => language.locale,
     threads: service.messaging,
     agents: {
       listAgents: () => service.listAgents(),
@@ -1851,9 +1861,10 @@ export async function createApplicationServices({
             logger.warn("Stopped a leftover agent process to free memory.", { ...stopped }),
         })
       : null;
-  const cpuLimitModule = app.isPackaged
-    ? join(process.resourcesPath, "agent-runtime", "cpu-limit.cjs")
-    : resolve(__dirname, "../../resources/agent-runtime/cpu-limit.cjs");
+  const agentRuntimeDirectory = app.isPackaged
+    ? join(process.resourcesPath, "agent-runtime")
+    : resolve(__dirname, "../../resources/agent-runtime");
+  const cpuLimitModule = join(agentRuntimeDirectory, "cpu-limit.cjs");
   const certificateEnvironment: { SSL_CERT_FILE?: string } = await Effect.runPromise(
     agentCertificateEnvironment(join(app.getPath("userData"), AGENT_CERTIFICATES_FILE)).pipe(
       Effect.catch((error) =>
@@ -2404,6 +2415,7 @@ export async function createApplicationServices({
     },
   });
   mcpGoogleSignIn?.usage.useAppsMeter(googleAppsAllowance);
+  const mcpMicrosoftSignIn = microsoftSignIn();
   const mcpOAuth = new McpOAuth({
     storage: mcpOAuthStore,
     openExternal: openLink,
@@ -2411,6 +2423,7 @@ export async function createApplicationServices({
     deepLinkRedirectUrl: mcpOAuthDeepLink,
     logger: createOpenBotLogger("mcp-oauth"),
     ...(mcpGoogleSignIn ? { googleSignIn: mcpGoogleSignIn } : {}),
+    ...(mcpMicrosoftSignIn ? { microsoftSignIn: mcpMicrosoftSignIn } : {}),
   });
   mcpOAuthAuthority = mcpOAuth;
   teardown.push(TEARDOWN_ORDER.mcpOAuth, "MCP token refresh", () => Effect.runPromise(mcpOAuth.close()));
@@ -2705,13 +2718,16 @@ export async function createApplicationServices({
   await Effect.runPromise(agentApiKeys.syncVault().pipe(Effect.ignore));
   let workflowTriggers: WorkflowTriggers | null = null;
   const pluginCatalog = new PluginCatalogService({
-    bundled: await Effect.runPromise(
-      loadCatalogPluginServers(
-        app.isPackaged
-          ? join(process.resourcesPath, "plugin-catalog")
-          : resolve(__dirname, "../../resources/plugin-catalog"),
-      ),
-    ),
+    bundled: [
+      ...(await Effect.runPromise(
+        loadCatalogPluginServers(
+          app.isPackaged
+            ? join(process.resourcesPath, "plugin-catalog")
+            : resolve(__dirname, "../../resources/plugin-catalog"),
+        ),
+      )),
+      ...catalogPluginServersOf(OUTLOOK_MCP_PLUGINS),
+    ],
     resolveApiUrl: (path) => centralAuth.resolveApiUrl(path),
   });
   const pluginCatalogRefresh = Effect.runFork(pluginCatalog.refreshLoop());
@@ -2963,6 +2979,7 @@ export async function createApplicationServices({
       mcpOAuth,
       mcpOAuthProxySettings,
       appVersion: app.getVersion(),
+      agentRuntimeDirectory,
       providerStateDirectory: join(app.getPath("userData"), "provider-state"),
       ...(process.platform === "win32" ? { providerTempDirectory } : {}),
       ...(processLauncher ? { launchProcess: processLauncher.launch } : {}),
@@ -3034,6 +3051,8 @@ export async function createApplicationServices({
     chosenTimezone: () => serverTimezone.get().timezone,
     followUpSources: {
       canStart: (memberId) => memberId === host.channelActor().id,
+      owner: (memberId) =>
+        teamStore.configured ? memberId === teamStore.getOwnerMemberId() : memberId === host.channelActor().id,
       memberAccountId: (memberId) => teamStore.getMemberAccountId(memberId),
       active: (memberId) => {
         if (memberId === host.channelActor().id) return true;
@@ -3042,10 +3061,12 @@ export async function createApplicationServices({
       },
       canChat: (memberId, agentId) =>
         agentAccessRank(host.channelPersonAgentLevel(memberId, agentId)) >= agentAccessRank("chat"),
+      canManage: (memberId, agentId) =>
+        agentAccessRank(host.channelPersonAgentLevel(memberId, agentId)) >= agentAccessRank("manage"),
       soleViewer: (memberId, agentId) => host.agentChatSoleViewer(memberId, agentId),
       canUseConnectors: (memberId) => host.personCanAdminister(memberId),
       mailboxes: () => emailHandle?.followUpMailboxes() ?? null,
-      readMail: (ref) => emailHandle?.checkFollowUp(ref) ?? Effect.fail("unavailable"),
+      readMail: (ref, verifySender) => emailHandle?.checkFollowUp(ref, verifySender) ?? Effect.fail("unavailable"),
       githubAvailable: () => githubConnector.status().state === "connected",
       readPull: (repo, number) => githubRest.checkPull(repo, number),
     },
@@ -3618,6 +3639,7 @@ export async function createApplicationServices({
     (path) => centralAuth.resolveApiUrl(path),
   );
   const { messaging, signalIngress } = await createMessagingServices({
+    language,
     workspaceData,
     teardown,
     secretCipher,

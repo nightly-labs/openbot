@@ -96,6 +96,13 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     about: "The background picture or pattern of chats.",
     words: "wallpaper pattern image",
   },
+  "appearance.chat-backdrop": {
+    title: "Backdrop",
+    place: `On a computer: ${APP} > Appearance > Backdrop. On the phone app: Settings > Appearance > the Backdrop tab.`,
+    about:
+      "A scene, picture, GIF, video or agent page behind the whole window, only on the device where it is set. None removes it. The Undo button of an agent's new backdrop shows only for a few seconds; after that, the user selects None or another backdrop here.",
+    words: "scene scenes behind window animated video gif",
+  },
   "appearance.logo-color": {
     title: "Logo color",
     place: `${APP} > Appearance`,
@@ -457,6 +464,7 @@ const PHONE_SERVERS = "On the phone app: in Servers, touch and hold the server";
 export type ServerPlace = Omit<SettingLinkEntry, "words">;
 
 interface ServerPlaceEntry extends SettingLinkEntry {
+  matchesQuery?: (query: readonly string[]) => boolean;
   foundWithoutServerWord?: readonly string[];
   answersProviderAccountQuestion?: true;
 }
@@ -528,12 +536,35 @@ const SERVER_PLACES: readonly ServerPlaceEntry[] = [
     foundWithoutServerWord: ["vault", "api", "key", "keys", "token", "secret", "credential", "password"],
   },
   {
+    title: "MCP access",
+    place: `On a computer: ${SERVER_SETTINGS} > MCP access. On the phone app: Server settings > MCP access. For an external app, select New connection. For another OpenBot server, look for Server links (Linked servers on the phone).`,
+    about:
+      "Only the owner or an admin can let an external app send tasks to OpenBot agents and read their replies. Choose only the agents and permissions the app needs. For an app on another computer, first set up a public HTTPS address on the server, then select Use the public HTTPS address for this key. Create the connection and copy the URL and API key into the app. The key is shown only once. To let OpenBot use an external app instead, go to Marketplace > Apps.",
+    words: "incoming inbound connection endpoint external app apps api key keys scopes https origin link",
+    matchesQuery: (query) =>
+      (query.includes("mcp") && !query.includes("marketplace")) ||
+      (query.includes("api") && query.includes("access")) ||
+      ((query.includes("server") || query.includes("servers")) &&
+        query.some((term) => ["link", "links", "linked", "linking"].includes(term))) ||
+      (query.some((term) => hits(term, ["incoming", "inbound", "external"])) &&
+        query.some((term) => hits(term, ["connection", "endpoint", "app", "apps"]))),
+  },
+  {
     title: "Use my Claude Code setup",
     place: `On a computer: ${SERVER_SETTINGS} > Providers > Claude > Use my Claude Code setup.`,
     about:
       "Only the owner or an admin. On: Claude agents load the CLAUDE.md, skills, agents, hooks and plugins from ~/.claude on that server. Off, the default: each turn sends a shorter prompt. Workspace files load either way. A member asks the owner.",
     words: "claude code claude.md home user own personal setup config hooks plugins skills load",
     foundWithoutServerWord: ["claude"],
+  },
+  {
+    title: "Email",
+    place:
+      "On a computer, in the OpenBot app (also in a browser at openbot.run/app): the Email page. It is in More (the button after the page buttons at the top of the narrow bar on the left) > Email, and in that bar when it is pinned. With no mailbox, an owner or an admin sees Connect an email account on that page; with a mailbox, the mailbox menu at the top of the Mailboxes column has Add account. When Email is not there, an owner or an admin turns on Server settings > General > Email first. The phone app has no Email page.",
+    about:
+      "Only an owner or an admin connects a mailbox; a member asks them. Every member of the server reads and sends from it, and agents use it with their email tools. It needs an email account that signs in with a password over IMAP and SMTP. OpenBot finds the server settings of many providers; some providers, such as Gmail, need an app password (Make an app password). A provider that accepts only its own sign-in, such as Microsoft 365, cannot connect yet.",
+    words: "email emails mail mailbox mailboxes inbox inboxes imap smtp gmail",
+    foundWithoutServerWord: ["email", "mail", "mailbox", "inbox", "imap", "smtp", "gmail"],
   },
   {
     title: "Providers",
@@ -615,13 +646,15 @@ export function searchServerPlaces(query: string, limit = 2): ServerPlace[] {
   const queryTerms = terms(query);
   const asksAboutProviderAccount =
     queryTerms.some((term) => hits(term, ACCOUNT_WORDS)) && queryTerms.some((term) => PROVIDER_WORDS.includes(term));
-  const places = queryTerms.some((term) => hits(term, SERVER_TERMS))
-    ? SERVER_PLACES
-    : SERVER_PLACES.filter(
-        ({ foundWithoutServerWord, answersProviderAccountQuestion }) =>
-          (foundWithoutServerWord && queryTerms.some((term) => hits(term, foundWithoutServerWord))) ||
-          (answersProviderAccountQuestion && asksAboutProviderAccount),
-      );
+  const mentionsServer = queryTerms.some((term) => hits(term, SERVER_TERMS));
+  const places = SERVER_PLACES.filter(({ matchesQuery, foundWithoutServerWord, answersProviderAccountQuestion }) => {
+    if (matchesQuery) return matchesQuery(queryTerms);
+    return (
+      mentionsServer ||
+      (foundWithoutServerWord && queryTerms.some((term) => hits(term, foundWithoutServerWord))) ||
+      (answersProviderAccountQuestion && asksAboutProviderAccount)
+    );
+  });
   if (places.length === 0) return [];
   const scored = queryTerms.filter((term) => !hits(term, SERVER_TERMS));
   return rank(places, (entry) => entry, scored, limit, false).map(({ title, place, about }) => ({

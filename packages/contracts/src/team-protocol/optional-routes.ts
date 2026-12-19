@@ -19,6 +19,7 @@ import { AGENT_INSTALL_CODECS } from "./agent-install-v1";
 import { AGENT_INSTRUCTIONS_CODECS } from "./agent-instructions-v1";
 import { AGENT_MEET_MODEL_CODECS } from "./agent-meet-model-v1";
 import { AGENT_MEMORIES_CODECS } from "./agent-memories-v1";
+import { AGENT_MEMORY_ARCHIVE_CODECS } from "./agent-memory-archive-v1";
 import { AGENT_MEMORY_LIMIT_CODECS } from "./agent-memory-limit-v1";
 import { AGENT_MEMORY_SOURCE_CODECS } from "./agent-memory-source-v1";
 import { AGENT_MODEL_INPUTS_CODECS } from "./agent-model-inputs-v1";
@@ -134,6 +135,7 @@ import { MEMBER_MESSAGE_STATS_CODECS } from "./member-message-stats-v1";
 import { MEMORY_REVIEW_CODECS } from "./memory-review-v1";
 import { MESSAGE_DELETE_CODECS } from "./message-delete-v1";
 import { MESSAGE_PINS_CODECS } from "./message-pins-v1";
+import { MESSAGING_STATUS_CODECS } from "./messaging-status-v1";
 import { MODEL_STEERING_CODECS } from "./model-steering-v1";
 import { MODEL_VISIBILITY_KEPT_CODECS } from "./model-visibility-kept-v1";
 import { MODEL_VISIBILITY_CODECS } from "./model-visibility-v1";
@@ -145,6 +147,7 @@ import { PASSWORD_MANAGERS_CODECS } from "./password-managers-v1";
 import { PENDING_APPROVAL_CODECS } from "./pending-approval-v1";
 import { PENDING_PROMPTS_CODECS } from "./pending-prompts-v1";
 import { PHONE_FEEDBACK_CODECS } from "./phone-feedback-v1";
+import { ASSISTANCE_CODECS } from "./proactive-assistance-v1";
 import { PROMPT_CACHE_TTL_CODECS } from "./prompt-cache-ttl-v1";
 import { PROMPT_SUGGESTION_CODECS } from "./prompt-suggestion-v1";
 import { PROVIDER_ACCOUNT_CODE_CODECS } from "./provider-account-code-v1";
@@ -202,6 +205,7 @@ import { SKILL_LEARNING_CODECS } from "./skill-learning-v1";
 import { SKILL_LIBRARY_CODECS } from "./skill-library-v1";
 import { SKILLS_ADMIN_CODECS } from "./skills-admin-v1";
 import { SPOKEN_MESSAGE_CODECS } from "./spoken-message-v1";
+import { SPREADSHEET_CELLS_CODECS } from "./spreadsheet-cells-v1";
 import { STORAGE_CHANNEL_CODECS } from "./storage-channel-v1";
 import { STORAGE_DISK_CODECS } from "./storage-disk-v1";
 import { STORAGE_USER_FILES_CODECS } from "./storage-user-files-v1";
@@ -224,6 +228,7 @@ import { WEBHOOK_TESTS_CODECS } from "./webhook-tests-v1";
 import { WHATSAPP_AGENT_CONNECTOR_CODECS } from "./whatsapp-agent-connector-v1";
 import { WHATSAPP_CONNECTOR_CODECS } from "./whatsapp-connector-v1";
 import { WHATSAPP_EVERY_MESSAGE_CODECS } from "./whatsapp-every-message-v1";
+import { WHATSAPP_FAILURE_NOTICES_CODECS } from "./whatsapp-failure-notices-v1";
 import { WHATSAPP_READ_ONLY_CODECS } from "./whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_CODECS } from "./whatsapp-status-reactions-v1";
 import { WHATSAPP_WORKING_MESSAGE_CODECS } from "./whatsapp-working-message-v1";
@@ -250,6 +255,7 @@ export type { OptionalRouteCodec } from "./admin-wire";
 const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...AGENT_ADMIN_CODECS,
   ...AGENT_MEMORIES_CODECS,
+  ...AGENT_MEMORY_ARCHIVE_CODECS,
   ...SKILLS_ADMIN_CODECS,
   ...SKILL_LIBRARY_CODECS,
   ...SHARED_TABLES_CODECS,
@@ -280,6 +286,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...HOST_AGENT_LIMIT_CODECS,
   ...ATTENTION_QUEUE_CODECS,
   ...FOLLOW_UP_CODECS,
+  ...ASSISTANCE_CODECS,
   ...HOST_PERSONALITY_CODECS,
   ...HOST_SHARED_INSTRUCTIONS_CODECS,
   ...HOST_KEY_ROTATION_CODECS,
@@ -319,6 +326,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...PUSH_NOTIFICATION_VOICE_CALL_CODECS,
   ...HOSTED_SITES_CODECS,
   ...WORKSPACE_DIRECTORY_CODECS,
+  ...SPREADSHEET_CELLS_CODECS,
   ...AGENT_HOST_SETTINGS_CODECS,
   ...AGENT_BACKUP_MODELS_CODECS,
   ...AGENT_TASK_LIMIT_CODECS,
@@ -410,9 +418,11 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...AGENT_VOICES_CODECS,
   ...WHATSAPP_CONNECTOR_CODECS,
   ...WHATSAPP_WORKING_MESSAGE_CODECS,
+  ...MESSAGING_STATUS_CODECS,
   ...WHATSAPP_STATUS_REACTIONS_CODECS,
   ...WHATSAPP_READ_ONLY_CODECS,
   ...WHATSAPP_EVERY_MESSAGE_CODECS,
+  ...WHATSAPP_FAILURE_NOTICES_CODECS,
   ...WHATSAPP_AGENT_CONNECTOR_CODECS,
   ...MESSAGE_DELETE_CODECS,
   ...CHAT_HISTORY_CODECS,

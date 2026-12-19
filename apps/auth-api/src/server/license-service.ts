@@ -28,7 +28,7 @@ import {
   licensePlanFromPrice,
   ORDER_METADATA,
 } from "@openbot/contracts/license";
-import { isOneOf } from "@openbot/contracts/runtime-values";
+import { type DynamicRecord, isOneOf } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Context, Effect, Layer } from "effect";
 import {
@@ -52,9 +52,9 @@ import { type BillingPurchase, purchaseEvent, reportPurchase, subscriptionEnd } 
 import type { BillingSales } from "./billing-sales";
 import type { CheckoutTax } from "./billing-tax";
 import type { LicenseEmailInput } from "./email-templates";
-import { d1Wrote } from "./observed-d1";
+import { d1Wrote, replicaD1 } from "./observed-d1";
 import type { RemoteFailure } from "./remote-control-plane";
-import { purgeLockedCurrency, type ServerWalletCache } from "./server-wallet-cache";
+import { lockedCurrencyKey, purgeLockedCurrency, type ServerWalletCache } from "./server-wallet-cache";
 import type { SmtpLicenseMessage } from "./smtp-email-delivery";
 import {
   isBillingCurrency,
@@ -213,12 +213,22 @@ export class LicenseService {
     function* (
       this: LicenseService,
       userId: string,
+      currencyReads: "request" | "replica" = "request",
     ): Effect.fn.Return<LicenseState, BillingError | BillingOperationError, LicenseDependencies> {
       const dependencies = yield* LicenseDependencies;
+      const now = dependencies.now();
       const [license, currency, userRows, coveredBy, bundle] = yield* Effect.all(
         [
           this.#latestLicense(userId),
-          this.#lockedCurrency(userId),
+          currencyReads === "replica"
+            ? this.#replicaLockedCurrency(userId, now)
+            : this.#lockedCurrency(userId).pipe(
+                Effect.tap((locked) =>
+                  this.#serverWallets
+                    ? this.#serverWallets.replace(lockedCurrencyKey(userId), { currency: locked }, now)
+                    : Effect.void,
+                ),
+              ),
           licenseUserRows(dependencies, userId),
           licenseCoverageRows(dependencies, userId),
           this.#bundle(userId),
@@ -239,6 +249,29 @@ export class LicenseService {
         bundle,
         ...(trialEnd === null ? {} : { trialEnd }),
       };
+    },
+    (operation) => operation.pipe(Effect.provide(this.#layer)),
+  ).bind(this);
+
+  readonly claimReminder = Effect.fn("LicenseService.claimReminder")(
+    function* (
+      this: LicenseService,
+      userId: string,
+      body: DynamicRecord,
+    ): Effect.fn.Return<{ claimed: boolean }, BillingError | BillingOperationError, LicenseDependencies> {
+      if (body.accountId !== userId || Object.keys(body).length !== 1)
+        return yield* new BillingError(400, "invalid_billing_request", sourceText("error.billing.invalidRequest"));
+      const { database } = yield* LicenseDependencies;
+      const row = yield* billingCall(() =>
+        database
+          .prepare(
+            `UPDATE users SET license_reminder_claimed = 1
+             WHERE id = ? AND deleted_at IS NULL AND license_reminder_claimed = 0 RETURNING id`,
+          )
+          .bind(userId)
+          .first<{ id: string }>(),
+      );
+      return { claimed: row !== null };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
   ).bind(this);
@@ -1056,8 +1089,32 @@ export class LicenseService {
     userId: string,
   ): Effect.fn.Return<BillingCurrency | null, BillingError | BillingOperationError, LicenseDependencies> {
     const dependencies = yield* LicenseDependencies;
+    return yield* this.#readLockedCurrency(dependencies.database, userId);
+  });
+
+  readonly #replicaLockedCurrency = Effect.fn("LicenseService.replicaLockedCurrency")(function* (
+    this: LicenseService,
+    userId: string,
+    now: number,
+  ): Effect.fn.Return<BillingCurrency | null, BillingError | BillingOperationError, LicenseDependencies> {
+    const dependencies = yield* LicenseDependencies;
+    const cache = this.#serverWallets;
+    const cached = cache
+      ? yield* cache.lookup<{ readonly currency: BillingCurrency | null }>(lockedCurrencyKey(userId), now)
+      : null;
+    if (cached) return cached.currency;
+    const currency = yield* this.#readLockedCurrency(replicaD1(dependencies.database), userId);
+    if (cache) yield* cache.store(lockedCurrencyKey(userId), { currency }, now);
+    return currency;
+  });
+
+  readonly #readLockedCurrency = Effect.fn("LicenseService.readLockedCurrency")(function* (
+    this: LicenseService,
+    database: D1Database,
+    userId: string,
+  ): Effect.fn.Return<BillingCurrency | null, BillingError | BillingOperationError> {
     const row = yield* billingCall(() =>
-      dependencies.database
+      database
         .prepare(
           `SELECT currency FROM billing_subscriptions WHERE user_id = ?1 AND status IN ${OPEN_STATUSES_SQL}
            UNION ALL

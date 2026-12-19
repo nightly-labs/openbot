@@ -166,6 +166,8 @@ export const messages = {
   "error.backend.routineGone": "이 루틴은 더 이상 없어요.",
   "error.backend.routineCheckScriptInvalid": "확인 스크립트는 에이전트의 scripts 폴더에 있는 파일 이름이어야 해요.",
   "error.backend.routineRunGone": "이 루틴 실행은 더 이상 없어요.",
+  "error.backend.routineProviderFailures":
+    "‘{name}’의 최근 세 번의 예약 실행에서 제공업체 요청이 실패했습니다. 일정은 계속 활성 상태입니다. 실행 기록과 에이전트의 모델을 확인하세요.",
   "error.backend.routineRunFailedNoReason":
     "실행이 오류로 멈췄지만 이유가 전달되지 않았습니다. 실행을 열어 에이전트가 한 일을 확인하세요.",
   "error.backend.turnNotStarted": "제공자가 이 턴을 시작하지 않았어요.",
@@ -180,6 +182,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "에이전트 하나에는 메모리를 최대 {limit}개까지 둘 수 있어요.",
   "error.backend.agentMemoryLimitReached":
     "메모리가 {limit}개 중 {saved}개예요. 공간을 만들려면 관련된 메모리 두 개의 내용을 합쳐 memoryId로 메모리 하나를 업데이트한 후 나머지 하나를 삭제하거나, 더 이상 사실이 아닌 메모리를 삭제하세요. 그런 다음 다시 시도해 주세요.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "메모리가 {limit}개 중 {saved}개예요. 이 메모리를 저장하면 가장 오래 사용하지 않은 메모리가 보관함으로 이동해요. search_memories는 보관된 메모리도 찾아서 복원해요.",
+  "error.backend.agentMemoryArchiveFull":
+    "이 에이전트에는 메모리가 {limit}개 있고, 어느 것도 보관함으로 옮길 수 없어요. 먼저 메모리를 삭제하거나 보관하세요.",
   "error.backend.agentMemoryLimitExceeded":
     "메모리가 {saved}개인데 한도는 {limit}개예요. 사용자가 한도를 저장된 메모리 수보다 낮게 설정했어요. 공간을 만들려고 메모리를 삭제하지 마세요. 사용자에게 이 메모리가 저장되지 않았다고 알리세요.",
   "error.backend.channelHistoryArriving": "공유 메시지가 아직 도착하는 중이에요. 완료되면 재개하세요.",
@@ -351,6 +357,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "서버가 시작되지 않았어요: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot을 실행하는 컴퓨터에 MCP 서버 {name}의 프로그램이 설치되어 있지 않아서 OpenBot이 시작할 수 없었어요. 그 컴퓨터에 {name}을(를) 제공하는 앱을 설치하거나, 마켓플레이스, 앱에서 {name}을(를) 끄세요.",
+  "error.backend.mcpServerToolNameUnsupported":
+    "{provider}에서 도구 이름 {tool}을(를) 허용하지 않아 MCP 서버 {name}을(를) 사용할 수 없습니다. 다른 제공자는 계속 {name}을(를) 사용할 수 있습니다.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider}은(는) MCP 서버 {name}을(를) 사용할 수 없어요. 도구 {tool}의 입력 형식을 {provider}이(가) 지원하지 않기 때문이에요. {provider} 에이전트는 {name} 없이 작동해요. 다른 제공자의 에이전트는 계속 사용할 수 있어요.",
   "error.backend.mcpServerToolCheckPending":
@@ -429,7 +437,7 @@ export const messages = {
   "error.backend.dashboardPageContent":
     "페이지 제목이나 본문이 비어 있거나 너무 길어요. 또는 출처나 루틴이 올바르지 않아요.",
   "error.backend.dashboardPageMasked":
-    "OpenBot은 페이지를 보여 줄 때 비밀 값을 숨기므로 이 텍스트의 일부(예: key라는 필드의 값)가 숨겨져요. 필드 이름을 바꾸거나 비밀 값을 지운 다음 페이지를 다시 작성하세요.",
+    "OpenBot은 페이지를 보여 줄 때 비밀 값을 숨기므로 {field} 텍스트의 {line}번째 줄, {column}번째 문자부터 일부가 숨겨져요. 그곳에서 저장된 비밀번호, PIN 또는 키가 단어나 색상의 일부이거나, 필드 이름이 key 같은 비밀 이름일 수 있어요. 그 부분을 바꾼 다음 페이지를 다시 작성하세요.",
   "error.backend.workflowFolderLimit": "서버 하나에는 워크플로 폴더를 최대 {limit}개까지 둘 수 있어요.",
   "error.backend.workflowFolderPlacementLimit": "폴더에 있는 워크플로가 너무 많아요.",
   "error.backend.sectionNameDuplicate": "섹션 이름은 고유해야 해요.",
@@ -441,6 +449,9 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "공유 경로가 파일이 아니라 폴더예요.",
   "error.backend.pathIsFolder":
     "이 링크는 파일이 아니라 폴더를 가리킵니다. 폴더 안의 파일 링크를 에이전트에게 요청하세요.",
+  "error.backend.spreadsheetTooLarge": "이 통합 문서는 너무 커서 여기에서 편집할 수 없습니다. 다른 앱에서 여세요.",
+  "error.backend.spreadsheetSheetMissing": "이 시트가 더 이상 통합 문서에 없습니다. 파일을 다시 여세요.",
+  "error.backend.spreadsheetEditFailed": "OpenBot이 이 통합 문서를 변경할 수 없습니다.",
   "error.backend.sharedPathNotFile": "공유 경로가 파일이 아니에요.",
   "error.backend.workspaceFileOutside": "워크스페이스 파일은 에이전트 워크스페이스 안에 있어야 해요.",
   "error.backend.workspacePathNotFile": "워크스페이스 경로가 파일이 아니에요.",
@@ -578,8 +589,11 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "OpenBot이 표시한 후 초안이 바뀌어 보내지 않았습니다. 에이전트에게 다시 표시해 달라고 요청하세요.",
   "error.backend.gmailSendFailed": "Gmail이 초안을 보내지 않았습니다: {reason}",
+  "error.backend.outlookSendFailed": "Outlook이 초안을 보내지 않았습니다: {reason}",
   "error.backend.memorySourceSignedOut":
     "이 에이전트는 {name}에 로그인되어 있지 않습니다. 사용자에게 설정에서 다시 로그인해 달라고 요청하세요.",
+  "error.backend.memorySourceUnavailable":
+    "이 에이전트에서 {name}을(를) 사용할 수 없습니다. 사용자에게 설정에서 다시 연결해 달라고 요청하세요.",
   "error.backend.webhookDomainInvalid": "도메인 이름을 입력하세요. 예: hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot이 https://{domain}에 연결하지 못했습니다. DNS 레코드와 TLS 인증서를 확인한 후 다시 시도하세요.",

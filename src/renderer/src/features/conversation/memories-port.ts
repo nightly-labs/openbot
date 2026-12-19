@@ -1,6 +1,7 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AgentMemorySelectionState,
+  ArchivedAgentMemory,
   MemoryEntry,
   OpenBotDesktopApi,
   SetAgentMemoryInclusionInput,
@@ -15,6 +16,11 @@ export interface MemoriesPort {
   selection?: {
     read: () => Promise<AgentMemorySelectionState | null>;
     set: (changes: SetAgentMemoryInclusionInput["changes"]) => Promise<AgentMemorySelectionState>;
+  };
+  archive?: {
+    list: () => Promise<ArchivedAgentMemory[]>;
+    archive: (memoryId: string) => Promise<void>;
+    restore: (memoryId: string) => Promise<void>;
   };
   create: (text: string) => Promise<void>;
   update: (memoryId: string, text: string) => Promise<void>;
@@ -32,6 +38,9 @@ export type AgentMemoriesApi = Pick<
   | "updateMemory"
   | "deleteMemory"
   | "clearMemories"
+  | "listArchivedMemories"
+  | "archiveMemory"
+  | "restoreMemory"
   | "onEvent"
 >;
 
@@ -40,6 +49,7 @@ export function agentMemoriesPort(
   agentName: string,
   limit: number | null,
   api: AgentMemoriesApi = window.openbot.agent,
+  archiveSupported = false,
 ): MemoriesPort {
   return {
     ownerId: agentId,
@@ -51,6 +61,15 @@ export function agentMemoriesPort(
       read: () => api.getMemorySelection(agentId),
       set: (changes) => api.setMemoryInclusion({ agentId, changes }),
     },
+    ...(archiveSupported
+      ? {
+          archive: {
+            list: () => api.listArchivedMemories(agentId),
+            archive: (memoryId: string) => api.archiveMemory({ agentId, memoryId }),
+            restore: (memoryId: string) => api.restoreMemory({ agentId, memoryId }),
+          },
+        }
+      : {}),
     create: async (text) => {
       await api.createMemory({ agentId, text });
     },

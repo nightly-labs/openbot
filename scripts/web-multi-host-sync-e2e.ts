@@ -12,12 +12,19 @@ import {
   isFollowUpInclusion,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import {
+  ASSISTANCE_CAPABILITY,
+  ASSISTANCE_ROUTES,
+  type AssistanceSnapshot,
+  defaultAssistanceSettings,
+  isAssistanceChange,
+} from "@openbot/contracts/team-protocol/proactive-assistance-v1";
+import {
   SYNC_CAPABILITY,
   type SyncClientMessage,
   type SyncServerMessage,
 } from "@openbot/contracts/team-protocol/sync-v1";
 import type { WorkflowSpotInput } from "@openbot/contracts/team-protocol/workflow-presence-v1";
-import { requestFollowUpServer, requestFollowUpStatus } from "@openbot/team-client/follow-ups";
+import { requestAssistance, requestFollowUpServer, requestFollowUpStatus } from "@openbot/team-client/follow-ups";
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { plugin } from "bun";
 import type { RemoteTeamHost } from "../packages/team-client/src/remote-directory";
@@ -92,7 +99,7 @@ interface WebHostConnectionsView {
 }
 
 interface WebRuntimeView {
-  followUpRequest?(hostId: string): TeamApiRequest | undefined;
+  followUpRequest?(hostId: string, assistance?: boolean): TeamApiRequest | undefined;
   hosts?: WebHostConnectionsView;
   syncLive?(): boolean;
   connect(host: RemoteTeamHost): Promise<string[]>;
@@ -257,8 +264,17 @@ function compatibility(host: FakeHost): TeamProtocolV2Json {
   return {
     appVersion: "0.0.0-e2e",
     protocol: { minimum: 3, maximum: host.sync ? 10 : 9 },
-    ...teamCapabilityLists(host.sync ? 10 : 9, host.sync ? [SYNC_CAPABILITY, FOLLOW_UPS_CAPABILITY] : []),
+    ...teamCapabilityLists(
+      host.sync ? 10 : 9,
+      host.sync
+        ? [SYNC_CAPABILITY, FOLLOW_UPS_CAPABILITY, ...(host.info.hostId === "beta" ? [ASSISTANCE_CAPABILITY] : [])]
+        : [],
+    ),
   };
+}
+
+function primarySettings(input: unknown) {
+  return isAssistanceChange(input) && input.kind === "settings" ? input : null;
 }
 
 function createHostNetwork(hosts: readonly FakeHost[]) {
@@ -266,6 +282,39 @@ function createHostNetwork(hosts: readonly FakeHost[]) {
   const created: FakePeer[] = [];
   const createdOptions: Array<Parameters<typeof createRemoteTeamPeer>[1]> = [];
   const open = new Set<FakePeer>();
+  const assistance: AssistanceSnapshot = {
+    settings: defaultAssistanceSettings(),
+    revision: 1,
+    choices: [
+      {
+        agentId: "ada",
+        provider: "codex",
+        model: "gpt-6.1-terra",
+        priced: true,
+        remainingPercent: 70,
+        selection: "beta-choice",
+      },
+    ],
+    offers: [],
+    routines: [],
+    quiet: [],
+    stopped: [],
+    ratings: [],
+    pending: 0,
+    lastCheckedAt: null,
+    nextCheckAt: null,
+    account: null,
+    issue: null,
+    usage: {
+      reviews: 0,
+      investigations: 0,
+      tokens: 0,
+      unknown: 0,
+      costMicros: 0,
+      reservedMicros: 0,
+      resetAt: new Date().toISOString(),
+    },
+  };
   const dropped = new Set<FakePeer>();
   let peerSerial = 0;
 
@@ -295,6 +344,19 @@ function createHostNetwork(hosts: readonly FakeHost[]) {
       if (method === "GET" && path === TEAM_API_ROUTES.compatibility) {
         current.counters.compatibilityReads += 1;
         return { status: 200, body: compatibility(current) };
+      }
+      if (
+        current.info.hostId === "beta" &&
+        method === "POST" &&
+        (path === ASSISTANCE_ROUTES.list || path === ASSISTANCE_ROUTES.change)
+      ) {
+        if (path === ASSISTANCE_ROUTES.change) {
+          const change = primarySettings(body);
+          if (!change || change.revision !== assistance.revision) return { status: 409, body: {} };
+          assistance.settings = change.settings;
+          assistance.revision++;
+        }
+        return { status: 200, body: JSON.parse(JSON.stringify(assistance)) };
       }
       if (method === "POST" && path === FOLLOW_UP_ROUTES.server) {
         const change = body && typeof body === "object" && !Array.isArray(body) ? body.change : undefined;
@@ -549,6 +611,27 @@ async function scenario(createWebWorkspaceRuntime: CreateRuntime, current: boole
   async function checkFollowUpHosts(active: string) {
     const first = runtime.followUpRequest?.("alpha");
     const second = runtime.followUpRequest?.("beta");
+    const request = runtime.followUpRequest?.("beta", true);
+    if (!request) throw new Error("Missing primary agent settings.");
+    const before = await requestAssistance(request);
+    const changed = await requestAssistance(request, {
+      kind: "settings",
+      revision: before.revision,
+      settings: {
+        ...before.settings,
+        agentId: "ada",
+        selection: "beta-choice",
+        contact: !before.settings.contact,
+      },
+    });
+    record(
+      `Only the capable host can change proactive assistance while ${active} is selected`,
+      !runtime.followUpRequest?.("alpha", true) &&
+        !runtime.followUpRequest?.("legacy", true) &&
+        changed.settings.contact !== before.settings.contact &&
+        changed.revision === before.revision + 1 &&
+        (await requestAssistance(request)).settings.contact === changed.settings.contact,
+    );
     const preferences = defaultFollowUpPreferences("Europe/Warsaw");
     record(
       `Follow-up checks use their own host while ${active} is selected`,

@@ -154,11 +154,16 @@ const PRICES: Readonly<Record<string, Price>> = {
   "antigravity:claude-sonnet-5-5": antigravityClaude(2, 0.1, 10),
 };
 
+const ANTIGRAVITY_PRICED_AS: Readonly<Record<string, string>> = {
+  "gemini-pro-orchestrator-neon": "gemini-4-neon",
+};
+
 function priceOf(provider: string, model: string): Price | undefined {
   const price = PRICES[`${provider}:${provider === "claude" ? model.replace(/\[1m\]$/, "") : model}`];
   if (price || provider !== "antigravity") return price;
   const effort = /-(minimal|low|medium|high)$/.exec(model);
-  return effort ? PRICES[`${provider}:${model.slice(0, effort.index)}`] : undefined;
+  const base = effort ? model.slice(0, effort.index) : model;
+  return PRICES[`${provider}:${ANTIGRAVITY_PRICED_AS[base] ?? base}`];
 }
 
 export function inputPrice(provider: string, model: string): number | null {

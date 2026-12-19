@@ -129,6 +129,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "Das Komprimieren des Kontexts wird von dieser Verbindung nicht unterstützt.",
   "error.team.messageDeleteUnsupported": "Diese Verbindung unterstützt das Löschen von Nachrichten nicht.",
   "error.team.workspaceDirectoryUnsupported": "Diese Verbindung unterstützt das Anzeigen von Ordnern nicht.",
+  "error.team.spreadsheetCellsUnsupported": "Diese Verbindung unterstützt das Bearbeiten von Tabellen nicht.",
   "error.team.conversationFileSearchUnsupported": "Diese Verbindung unterstützt das Suchen von Dateien nicht.",
   "error.team.threadMessageSearchUnsupported": "Diese Verbindung unterstützt das Suchen in Nebenthreads nicht.",
   "error.team.sideQuestionUnsupported": "Diese Verbindung unterstützt keine Nebenfragen.",
@@ -164,6 +165,8 @@ export const messages = {
   "error.team.localServersUnsupported": "Diese Verbindung unterstützt keine Server auf diesem Computer.",
   "error.team.routineResultsUnsupported": "Diese Verbindung unterstützt keine Ziele für Routinen.",
   "error.team.agentMemoryLimitUnsupported": "Diese Verbindung unterstützt das Erinnerungslimit der Agenten nicht.",
+  "error.team.agentMemoryArchiveUnsupported":
+    "Dieser Server kann keine Erinnerungen archivieren. Aktualisiere den Server.",
   "error.team.agentFoldersUnsupported": "Diese Verbindung unterstützt die Ordner der Agenten nicht.",
   "error.team.channelFoldersUnsupported": "Diese Verbindung unterstützt die Ordner von Kanälen nicht.",
   "error.team.folderUnavailable": "Dieser Ordner ist auf dem Host-Computer nicht verfügbar.",

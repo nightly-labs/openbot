@@ -10,6 +10,7 @@ import {
   renderContactMessageEmail,
   renderLicenseEmail,
   renderOwnerTransferEmail,
+  renderServerReadyEmail,
   renderSignInCodeEmail,
   renderTeamInviteEmail,
   renderWelcomeEmail,
@@ -187,20 +188,23 @@ export const prepareOwnerTransferEmail = Effect.fn("Email.prepareOwnerTransfer")
   };
 });
 
-export const prepareWelcomeEmail = Effect.fn("Email.prepareWelcome")(function* (
-  message: SmtpWelcomeMessage,
-): Effect.fn.Return<PreparedEmailMessage, SmtpFailure> {
-  yield* smtpValidate(() => {
-    if (
-      !message.serverName.trim() ||
-      message.serverName.length > INPUT_LIMITS.serverName ||
-      hasHeaderBreak(message.serverName)
-    ) {
+function prepareServerEmail(email: string, serverName: string, render: () => RenderedEmail) {
+  return smtpValidate(() => {
+    validateEmail(email, "recipient");
+    if (!serverName.trim() || serverName.length > INPUT_LIMITS.serverName || hasHeaderBreak(serverName)) {
       throw new Error("smtp_invalid_server_name");
     }
+    return { email, content: render() };
   });
-  return { email: message.email, content: renderWelcomeEmail({ plan: message.plan, serverName: message.serverName }) };
-});
+}
+
+export function prepareWelcomeEmail(message: SmtpWelcomeMessage) {
+  return prepareServerEmail(message.email, message.serverName, () => renderWelcomeEmail(message));
+}
+
+export function prepareServerReadyEmail(email: string, serverName: string) {
+  return prepareServerEmail(email, serverName, () => renderServerReadyEmail(serverName));
+}
 
 export function prepareLicenseEmail(message: SmtpLicenseMessage): Effect.Effect<PreparedEmailMessage> {
   return Effect.sync(() => ({ email: message.email, content: renderLicenseEmail(message) }));

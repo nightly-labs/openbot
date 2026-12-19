@@ -145,7 +145,8 @@ off on your devices, so that the paid account is not anonymous in the sales data
 copied into the events.
 
 For each email that the account service sends from its mailbox (a sign-in code, an invitation, an
-ownership transfer, a contact message, a welcome email for a server plan, or a license email), it sends OpenPanel one event with the kind of email and the result of the send. This
+ownership transfer, a contact message, a welcome email for a server plan, a custom server notice,
+or a license email), it sends OpenPanel one event with the kind of email and the result of the send. This
 event has no account ID, email address, name or message content.
 
 Every 5 minutes, each Signal host sends OpenPanel one event with the number of TURN relay allocations
@@ -231,6 +232,10 @@ OpenBot waits for you to select **Retry** before it continues an interrupted req
 A reconnect after a call ends or OpenBot restarts starts a new reply history.
 
 ## AI conversation context
+
+To check whether an agent finished a request, OpenBot can send the agent's model provider
+the request, recent chat context, work steps, replies and up to 32,000 characters from the
+agent's current instruction file. OpenBot masks known secrets before it sends the file text.
 
 When a provider session is replaced, OpenBot sends a bounded excerpt of the current conversation
 to the selected provider. The agent can request older messages from that same conversation through
@@ -358,9 +363,18 @@ A script can send the data elsewhere under its own configuration.
 For the commercial license reminder, the desktop and web apps ask each server you open for
 the number of messages you sent to agents and the date of the first message. The server
 identifies you from your session. The response contains no message text. The app keeps the
-counts, server IDs and first date in local storage for your account. It uses your email domain
-on the device to select the reminder date and message limit. Once the reminder appears, the app
-replaces these account records with a flag. It sends none of this usage data to the account service.
+counts, server IDs and first date in local storage for your account. The app waits at least
+14 days after your first message. It uses your email domain on the device to set the minimum
+message count. The app does not send the counts, server IDs or first date to the account service.
+
+Before it shows the reminder, the app asks the account service to set a flag for your account.
+Only the first device that sets the flag can show the reminder. The app then replaces the local
+counts, server IDs and first date with a flag. The account service clears its flag when it
+deletes your account.
+
+Earlier versions saved the flag only on the device that showed the reminder. When you open a
+workspace on that device after the update, the app copies the flag to your account. Until
+then, another device can show the reminder.
 
 The Usage view stores numeric token counts, activity counts, provider and model identifiers,
 internal session and turn identifiers, timestamps, and cost estimates in the host's local SQLite
@@ -1221,7 +1235,10 @@ OpenBot sends sign-in, team invitation, and welcome messages from `no_reply@open
 configured SMTP provider (Amazon SES, in the `us-east-1` region of Amazon Web Services). A reply goes to `hello@openbot.run`. The provider receives the recipient address and the message content. A sign-in message contains the
 one-time code and its expiration time. A team invitation can contain the inviter address, team name,
 role, and invite URL. When the first cloud server plan of an account starts, a welcome message goes
-to the account address. It contains the plan name and the server name. License messages go to the
+to the account address. It contains the plan name and the server name. When your custom server
+is ready, the service emails you its name and a link to the web app. To prevent duplicate notices,
+the account service stores the server ID, owner ID, queue and retry times, attempt count and
+delivery status in D1. It deletes these records when you close your account. License messages go to the
 account address from `no_reply@openbot.run` through the same provider, and a reply goes to
 `licenses@openbot.run`. When a license has its first
 payment, the message contains the license tier, the number of users, the list price when no discount
@@ -1252,8 +1269,8 @@ The SMTP provider (Amazon SES through Amazon SNS, and Resend for messages that i
 sent, when it bounced and when the recipient marked it as spam. The account service keeps the event
 ID, the kind of event and its time for 8 days, to count the bounce and spam rates of the last 24
 hours. When a message bounced for good or was marked as spam, the service keeps a keyed hash (HMAC)
-of the recipient address, the reason and the time. It then does not send a sign-in code or an
-invitation to that address: for 30 days after a bounce, and with no end after a spam report. To
+of the recipient address, the reason and the time. It blocks sign-in codes, invitations and custom
+server notices to that address for 30 days after a bounce and permanently after a spam report. To
 limit sign-in codes (10 for each address in each UTC day; 2 a day and 3 in 7 days for an address
 that has no account), it also keeps a keyed hash of the address, the day, the number of codes and
 the number of passed person checks, and deletes them after 7 days. These records do not contain the
@@ -1337,9 +1354,36 @@ it in your Settings. A connected client sends your settings to each supported se
 save settings, it uses your device time zone. A disconnected server can use the last settings until
 a client reconnects. Each server checks only the messages you sent there. OpenBot sends the agent's
 model provider short excerpts, the date and time, your topics, your priorities for that server and
-relevant open items for that agent. OpenBot applies secret redaction first. Each server can use up
-to 12 model reviews per person each day. Reviews can use your plan or credits. You can ask for a
-review of up to 12 recent messages from the last 7 days. OpenBot does not send drafts to recipients.
+relevant open items for that agent. OpenBot applies secret redaction first. Standard checks can use
+up to 12 model reviews per person each day on each server. Reviews can use your plan or credits.
+You can ask for a review of up to 12 recent messages from the last 7 days. OpenBot does not send
+drafts to recipients.
+
+In Settings > Proactivity > Primary agent, you can select one agent per server. This is optional.
+The server shows the model before you save. For this agent, automatic reviews can exceed 12 per day.
+There is no default daily token limit. You can set a spending limit. The server checks an estimate
+before each request. The final charge can be higher. A server owner can also set a shared limit
+and see total costs for that provider account on that server.
+
+The server checks changes to your selected sources. It can compare two plans in one or two messages.
+For a possible conflict, the model provider can receive both redacted statements, the local times
+and the time difference. The server identifies the language on the host. It can ask the model
+to use that language in the same request.
+If you assign a mailbox to the same agent, it can compare an incoming reply with a plan from chat.
+It can check the sender address against an earlier recipient in Sent. The model provider can receive
+redacted excerpts of both the message and the plan. A second request can include a longer excerpt
+of that plan if a fact is missing. The review has no tools. The server does not send another
+request to announce a result.
+
+Suggestions start in your private list. You can turn on messages from the primary agent.
+There is no daily message limit. The server uses alert hours, event times, recent suggestions,
+replies and ratings to decide when to contact you. This timing decision runs on the server
+without a model request. Only a chat that you alone can view can receive the suggestion text.
+A shared chat gets no post. The server can record a clear “No thanks” to a specific suggestion
+as a negative rating. It keeps the draft in your list.
+A private alert contains no evidence. When you reply in a private chat, the agent can receive
+the redacted suggestion and draft to help with your reply. An existing check-in routine continues
+to run separately until you pause it.
 
 Go to Settings > Proactivity > Servers to choose which servers can check in. All supported
 servers start selected. Each server stores your choice for your account. The Servers list
@@ -1350,7 +1394,8 @@ Choose topics in Settings > Proactivity. When you turn a topic off, its saved it
 the server until they expire or you delete them.
 They stay out of the list, alerts and review prompts. The model still checks new messages for
 the topics that remain on. Turning off Replies also pauses email and GitHub checks and discards
-pending email reviews. It keeps your source choices. You can remove a source in Proactivity data.
+pending email reviews. It keeps your source choices. On desktop and web, open Sources and select
+Edit next to the server to remove a source. On a phone, open Proactivity data.
 
 OpenBot can use a later message to change or close a reminder from the same chat.
 When you return to a plan, the server can match your message to a reminder from that chat.
@@ -1359,7 +1404,7 @@ This instruction adds no reminder text, draft or message from another chat to th
 In a shared agent chat, people with access can read your messages and the agent's replies.
 They do not get your private list.
 
-If only you can see the agent's main chat, the agent can write to you there on its own.
+For standard checks, an agent can write to you in a main chat that only you can see.
 The queue stores a reference to your reminders without the plan text or drafts. OpenBot
 checks access again before it sends the check-in request to the model.
 For plans from that chat, OpenBot sends the agent's model provider the redacted titles,
@@ -1387,11 +1432,26 @@ so that you can watch it again. When you turn GitHub off, the server removes the
 to administer that server. Both are off by default.
 
 The server keeps your Proactivity items, quoted text, drafts and source references in its SQLite database.
+For the primary agent, it can keep up to 60 dated message references for seven days.
+It keeps up to 20 suggestions. A schedule conflict expires at the earlier event. Other suggestions
+expire after two days. The host checks expiry when it reads the list or runs a check.
+The server records the time of the last timed reminder and up to eight recent suggestion times.
+When the server reads your primary agent settings or checks for suggestions, it removes
+suggestion times older than two days. This also applies when the primary agent is off.
+It keeps ratings for 14 days and up to 120 hashes for 30 days to prevent repeats.
+Your choices to stop types of suggestions stay until you reset them or delete your Proactivity data.
+Deletion keeps the amounts and request references needed to apply limits and count late charges.
+It does not delete suggestions already posted in a chat.
+If the mailbox does not respond when OpenBot checks a review result, the server can keep
+the redacted result for up to two days from receipt of the mail. It checks the mail again
+before it shows the result. A change to the mail invalidates the result.
 To let you undo an automatic change or reopen a task, the server can keep one previous version,
 including its draft. The next change replaces or removes that version. It expires with the item.
 Your device can receive the earlier message ID, time and quote. It does not get the earlier draft
-unless you restore that version. Your device combines lists when you open Proactivity data or a private
-alert. To review sources and delete saved follow-ups, go to Settings > Proactivity > Proactivity data.
+unless you restore that version. On desktop and web, your device reads the lists from your servers
+when you open Follow-ups, Primary agent, Sources or a private alert. To delete saved follow-ups,
+go to Settings > Proactivity > Sources and select Edit next to the server. On a phone, go to
+Settings > Proactivity > Proactivity data.
 A Proactivity alert has no source text or draft.
 Other members do not get your list. A person with access to the server's database can read its data.
 OpenBot removes completed and dismissed items after 30 days. It can remove them earlier when the list
@@ -1417,10 +1477,11 @@ the server, or turns these reviews off; off, no review sends anything. An owner 
 server can change it.
 
 When the user sets the memory of an agent to Hindsight or Mem0, that agent saves and finds its
-memories in the user's account of that app, through an MCP sign-in that only this agent uses. The
-text that the agent saves, and its search text, go to that app, with the application's secret
-redaction. OpenBot then sends no memories of that agent to the memory review. Memories that OpenBot
-saved before stay in the local database.
+memories in the user's account of that app, through an MCP sign-in that only this agent uses, or
+for Hindsight, on a local or self-hosted Hindsight server that the user configures with an optional
+API key and bank name. The text that the agent saves, and its search text, go to that app or server,
+with the application's secret redaction. OpenBot then sends no memories of that agent to the memory
+review. Memories that OpenBot saved before stay in the local database.
 
 Server settings > General > Learn from my browsing is off by default. When it is on, and you or a
 team member control a page of an agent's browser, OpenBot records the address of each page (the host
@@ -1447,7 +1508,10 @@ no review reads are deleted after 30 days. Turning the setting off deletes all r
 - The local team configuration contains team member profiles, password hashes and salts when local
   password sign-in is used, invite and session token hashes, and the team identity key pair.
 - `~/.codex` is owned by Codex CLI and contains its login and thread data. OpenBot does not copy or
-  manage Codex credentials.
+  manage Codex credentials. OpenBot can read the last 512 KiB of the current Codex session file to
+  identify the terminals that Codex is waiting on. This can occur when a message stays unread
+  during a command, when you select Stop, or when a turn reaches its inactivity limit. This check
+  stays on the computer that runs OpenBot.
 - `~/.claude` is owned by Claude CLI and contains its login and session data. OpenBot does not copy
   or manage Claude credentials.
 - The MCP sign-ins are kept in `~/Library/Application Support/OpenBot`, encrypted by the operating
@@ -1928,7 +1992,10 @@ Network traffic can also occur when:
   Signal. When an agent asks to send a Gmail draft, the computer reads the draft from the Gmail API
   (`gmail.googleapis.com`) with the token of that Gmail sign-in and shows its sender, recipients,
   subject and body in the conversation. Only when the server owner or an admin presses Send does the
-  computer ask the Gmail API to send it. The token does not go to the agent or its provider;
+  computer ask the Gmail API to send it. When an agent asks to save the attachments of a Gmail thread
+  or message, the computer reads that thread or message and its attachments from the Gmail API with
+  the same token and saves the files in the agent's workspace. The token does not go to the agent or
+  its provider;
 - an owner or admin pastes a GitHub link into the Marketplace Skills search. The computer that runs
   OpenBot, or the joined server, reads that public repository from `api.github.com` and
   `raw.githubusercontent.com` without a GitHub account, with `User-Agent: OpenBot`. It reads the
@@ -2178,10 +2245,10 @@ Network traffic can also occur when:
 - an installed build checks GitHub Releases for updates;
 - OpenBot checks for new provider CLI releases when it starts, once an hour, and when you select
   `Check for updates`. It asks `api.github.com` for Codex, Kimi, GitHub Copilot, Mistral and Gemini, `registry.npmjs.org` for Claude,
-  OpenCode and Cline, `x.ai/cli` for Grok, `raw.githubusercontent.com/agentclientprotocol/registry` and
+  OpenCode, Kimi and Cline, `x.ai/cli` for Grok, `raw.githubusercontent.com/agentclientprotocol/registry` and
   `downloads.cursor.com` (for the download size) for Cursor, `static.devin.ai` (the manifest, and the
   download size) for Devin, and it reads a list of blocked
-  versions from `raw.githubusercontent.com/openbot-hub/openbot`. These requests contain no account, agent,
+  versions and `native-runtime.lock.json` from `raw.githubusercontent.com/openbot-hub/openbot`. These requests contain no account, agent,
   conversation or file data;
 - an agent shows a visual reply, an agent checks its page with `html_preview`, or a user opens an
   HTML attachment, shared file or workspace file in the file preview. The page is HTML that the
@@ -2556,8 +2623,12 @@ restrict or block a number that it sees as automated.
 - **Stored on the host.** The device's keys, its Signal sessions, the messages that OpenBot sent in the
   last day (WhatsApp asks for them again when a phone could not decrypt one), the last 30 minutes of
   received messages that the agents took (so a crash does not lose them), and the reply chains of the
-  last 7 days are in `<userData>/whatsapp/`. Every value is encrypted with a random key that the
-  operating system's secret storage keeps, and the file is readable only by the user. The database
+  last 7 days are in `<userData>/whatsapp/`. The reply chains include the sender ID of each group
+  request so OpenBot can remove a reaction after a restart. Every value is encrypted with a random key that the
+  operating system's secret storage keeps, and the file is readable only by the user. The host keeps
+  the private delivery setting and notice language with the encrypted credentials of each number.
+  The local status file keeps custom status messages for each connection. The server owner and
+  administrators can read and change these settings. The database
   holds the number, a masked name, which agent is the WhatsApp Orchestrator, the contacts and groups
   that the owner allowed, and one row per conversation that an agent answers. The messages of that
   conversation are kept as a conversation of that agent, and files people send are kept with the
@@ -2592,7 +2663,11 @@ restrict or block a number that it sees as automated.
   used only by OpenBot, a person whom the owner did not allow gets one message with a pairing code.
   On the owner's personal number, OpenBot never writes to anyone else first. Any agent can post
   redacted text and files from its workspace or the OpenBot shared directory to the allowed chats.
-  An answer or a post can ping a person that it mentions.
+  An answer or a post can ping a person that it mentions. With private group failure notices on,
+  OpenBot sends the notice, the group name and the failure time to the linked number's “Message
+  yourself” chat. The notice does not quote the group message. A custom notice also applies to
+  direct chats that get failure notices. OpenBot marks the message ID of a failure notice so that
+  another OpenBot host can ignore the notice.
 
 Anyone whom the owner allowed can give the agents work. The agents run on the host with the access
 the user gave them. A hosted server that sleeps does not start for a WhatsApp message; WhatsApp keeps
@@ -2871,19 +2946,37 @@ for the other providers, when their app supports Cline.
 
 ### Kimi
 
-OpenBot downloads the Kimi Code CLI from `github.com` (GitHub release assets), and its license file
-from `github.com`, when you select Download on the Kimi row. OpenBot starts the CLI as a local
-process. Prompts, attachments, and tool results go to that process, and the CLI sends them to
-Moonshot AI: `api.kimi.ai` for a global account, or `api.kimi.com` for a mainland China account.
+OpenBot downloads the Kimi Code CLI and its license from `github.com` when you select Download
+on the Kimi row. When Kimi is on, OpenBot also downloads updates for its managed copy
+automatically. This includes the upgrade from Kimi CLI 1.x to Kimi Code 2.x.
+OpenBot starts the CLI as a local process. It gives the CLI your prompts, attachments and tool
+results. The CLI sends them to Moonshot AI at `api.kimi.ai` for a global account or `api.kimi.com`
+for a mainland China account.
 Sign in runs `kimi login`, which opens Kimi's sign-in page in your browser: `auth.kimi.ai` for
-Connect, or `auth.kimi.com` when you select the kimi.com (China) item in the row's ⋯ menu. The CLI
-keeps its login, device ID, session files, and settings in `~/.kimi`, or in `$KIMI_SHARE_DIR`.
-OpenBot reads the API address in `config.toml` on this computer, to start the CLI with the
-region of its login. OpenBot does not copy or upload these files. Unless you
-set `telemetry = false` in `~/.kimi/config.toml`, or set `KIMI_DISABLE_TELEMETRY=1` in the
-environment that starts OpenBot, the CLI sends anonymous usage events to
-`telemetry-logs.kimi.com`. OpenBot does not change this setting. Moonshot AI's terms for Kimi Code
-apply. Team members see the host's Kimi agents when their app supports Kimi.
+Connect, or `auth.kimi.com` when you select the kimi.com (China) item in the row's ⋯ menu.
+Kimi Code 2.x keeps its sign-in, device ID, session files and settings in `~/.kimi-code` or
+`$KIMI_CODE_HOME`. Kimi CLI 1.x uses `~/.kimi` or `$KIMI_SHARE_DIR`. OpenBot reads the API address
+in the old `config.toml` to use the region of the saved sign-in with 1.x.
+
+On the first start of Kimi Code 2.x, OpenBot can copy the saved Kimi sign-in from the 1.x folder
+on this computer. It does not replace an existing sign-in. It records that it did this check to
+prevent a second copy after sign-out. To open an old chat, OpenBot can run `kimi migrate --run`.
+Kimi Code imports the old settings, app connections and session history on this computer.
+The old files stay in place. You may need to authorize an app again.
+
+Before it gives a connected app to Kimi, OpenBot can start the configured local server or contact
+its configured address to list the tools. This check calls no tool and sends no chat text.
+If Kimi CLI 1.x returns no answer, OpenBot checks the end of its local `logs/kimi.log`. If Kimi
+Code 2.x returns no answer or a request error, OpenBot checks the end of the session's local
+`agents/main/wire.jsonl`.
+It reads at most 128 KiB. It uses only an HTTP error code that matches the session and request
+time. It does not copy the log text into chats, diagnostics or analytics.
+
+The CLI can send anonymous usage events to Moonshot AI. Kimi CLI 1.x uses
+`telemetry-logs.kimi.com`. To disable these events, set `telemetry = false`
+in the CLI's `config.toml` or set `KIMI_DISABLE_TELEMETRY=1` in the environment that starts OpenBot.
+OpenBot does not change this setting. Moonshot AI's terms for Kimi Code apply. Team members see
+the host's Kimi agents when their app supports Kimi.
 
 To show the Kimi Code plan usage in Usage, OpenBot reads the CLI's API address and the name of its
 token in `config.toml`, and the CLI's access token in `credentials`: in `~/.kimi` or

@@ -171,6 +171,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Mostra i passaggi dell'agente",
   "settings.showAgentSteps.description":
     "Apre per impostazione predefinita il ragionamento, i passaggi degli strumenti e le modifiche alle memorie di ogni turno su questo dispositivo e browser.",
+  "settings.showAcpNotes.title": "Mostra le note degli agenti ACP",
+  "settings.showAcpNotes.description":
+    "Mostra come messaggi della chat le note che Gemini, Grok e altri agenti ACP scrivono tra un passaggio e l'altro su questo dispositivo e browser. Alcune note contengono il ragionamento dell'agente.",
   "settings.compactMessageActions.title": "Azioni dei messaggi compatte",
   "settings.compactMessageActions.description":
     "Mostra Reagisci, Rispondi e Altro accanto a un messaggio e l’ora tra i messaggi. Se disattivato, tutte le azioni e l’ora compaiono sotto ogni messaggio.",
@@ -956,10 +959,13 @@ export const messages = {
   "settings.shortcuts.command.newThread": "Nuovo thread",
   "settings.shortcuts.command.previousThread": "Thread precedente",
   "settings.shortcuts.command.nextThread": "Thread successivo",
+  "settings.shortcuts.command.previousAgent": "Agente precedente",
+  "settings.shortcuts.command.nextAgent": "Agente successivo",
   "settings.shortcuts.command.newAgent": "Nuovo agente",
   "settings.shortcuts.command.globalSearch": "Cerca ovunque",
   "settings.shortcuts.command.searchChat": "Cerca nella chat",
   "settings.shortcuts.command.focusComposer": "Vai alla casella del messaggio",
+  "settings.shortcuts.command.toggleDictation": "Avvia o interrompi la dettatura",
   "settings.shortcuts.command.back": "Indietro",
   "settings.shortcuts.command.forward": "Avanti",
   "settings.shortcuts.command.toggleSidebar": "Mostra o nascondi la barra laterale",

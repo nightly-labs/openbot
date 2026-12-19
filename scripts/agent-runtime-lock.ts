@@ -119,17 +119,32 @@ const clineArtifactSchema = z.object({
 });
 
 const kimiArtifactSchema = z.object({
-  asset: z
-    .string()
-    .regex(
-      /^kimi-\d+\.\d+\.\d+-(?:aarch64-apple-darwin|x86_64-apple-darwin|x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu|x86_64-pc-windows-msvc)-onedir\.(?:tar\.gz|zip)$/u,
-    ),
+  asset: z.string().regex(/^kimi-code-(?:(?:darwin|linux)-(?:arm64|x64)\.tar\.gz|win32-x64\.zip)$/u),
   assetSha256: sha256Schema,
   downloadBytes: z.number().int().positive(),
   installedBytes: z.number().int().positive(),
   executable: z.enum(["kimi", "kimi.exe"]),
   files: z.record(z.string().regex(/^(?:[A-Za-z0-9_][A-Za-z0-9._-]*\/)*[A-Za-z0-9_][A-Za-z0-9._-]*$/u), sha256Schema),
 });
+
+const legacyKimiArtifactSchema = kimiArtifactSchema.extend({
+  asset: z
+    .string()
+    .regex(
+      /^kimi-\d+\.\d+\.\d+-(?:aarch64-apple-darwin|x86_64-apple-darwin|x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu|x86_64-pc-windows-msvc)-onedir\.(?:tar\.gz|zip)$/u,
+    ),
+});
+
+function kimiArtifacts(schema: typeof kimiArtifactSchema) {
+  const artifact = schema.refine((value) => Object.hasOwn(value.files, value.executable));
+  return z.object({
+    "darwin-arm64": artifact,
+    "darwin-x64": artifact,
+    "linux-x64": artifact,
+    "linux-arm64": artifact,
+    "win32-x64": artifact,
+  });
+}
 
 const agentRuntimeLockSchema = z.object({
   schemaVersion: z.literal(1),
@@ -242,17 +257,18 @@ const agentRuntimeLockSchema = z.object({
     }),
   }),
   kimi: z.object({
-    repository: z.literal("https://github.com/MoonshotAI/kimi-cli"),
-    version: z.string().regex(/^\d+\.\d+\.\d+$/u),
-    tag: z.string().regex(/^\d+\.\d+\.\d+$/u),
-    license: z.literal("Apache-2.0"),
+    repository: z.literal("https://github.com/MoonshotAI/kimi-code"),
+    version: z.string().regex(/^2\.\d+\.\d+$/u),
+    license: z.literal("MIT"),
     licenseSha256: sha256Schema,
-    artifacts: z.object({
-      "darwin-arm64": kimiArtifactSchema,
-      "darwin-x64": kimiArtifactSchema,
-      "linux-x64": kimiArtifactSchema,
-      "linux-arm64": kimiArtifactSchema,
-      "win32-x64": kimiArtifactSchema,
+    artifacts: kimiArtifacts(kimiArtifactSchema),
+    legacy: z.object({
+      repository: z.literal("https://github.com/MoonshotAI/kimi-cli"),
+      version: z.literal("1.52.0"),
+      tag: z.literal("1.52.0"),
+      license: z.literal("Apache-2.0"),
+      licenseSha256: sha256Schema,
+      artifacts: kimiArtifacts(legacyKimiArtifactSchema),
     }),
   }),
 });

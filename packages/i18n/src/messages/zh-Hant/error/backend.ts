@@ -145,6 +145,8 @@ export const messages = {
   "error.backend.routineGone": "這個自動化任務已不存在。",
   "error.backend.routineCheckScriptInvalid": "檢查指令碼必須是智慧體 scripts 資料夾中的檔名。",
   "error.backend.routineRunGone": "該自動化任務的此次執行已不存在。",
+  "error.backend.routineProviderFailures":
+    "「{name}」最近三次定時執行時，向供應商傳送的請求均失敗。計劃仍處於啟用狀態。請檢查執行歷史記錄和智慧體的模型。",
   "error.backend.routineRunFailedNoReason": "執行因錯誤而停止，但沒有收到原因。開啟這次執行，檢視智慧體做了什麼。",
   "error.backend.turnNotStarted": "供應商沒有開始這一輪。",
   "error.backend.turnStartUnconfirmed":
@@ -158,6 +160,9 @@ export const messages = {
   "error.backend.agentMemoryLimit": "一個助手最多可以有 {limit} 條記憶。",
   "error.backend.agentMemoryLimitReached":
     "你已有 {saved} 條記憶，上限為 {limit} 條。要騰出空間，請按 memoryId 把兩條相關記憶的合併文字更新到其中一條，再忘掉另一條，或忘掉一條已不再正確的記憶。然後重試。",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "你已有 {saved} 條記憶，上限為 {limit} 條。儲存這條記憶後，最久未使用的記憶會移入歸檔。search_memories 也能找到已歸檔的記憶並恢復它們。",
+  "error.backend.agentMemoryArchiveFull": "此助手有 {limit} 條記憶，都無法移入歸檔。請先刪除或歸檔一條記憶。",
   "error.backend.agentMemoryLimitExceeded":
     "你已有 {saved} 條記憶，上限為 {limit} 條。使用者把上限設得低於已儲存的記憶數量。不要為了騰出空間而忘掉記憶。請告訴使用者這條記憶沒有儲存。",
   "error.backend.channelHistoryArriving": "有一條共享訊息仍在傳入。請在它完成後再繼續。",
@@ -314,6 +319,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "伺服器沒有啟動：{reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot 無法啟動 MCP 伺服器 {name}，因為執行 OpenBot 的電腦上沒有安裝它的程式。請在那台電腦上安裝提供 {name} 的應用，或在 市場、應用 中關閉 {name}。",
+  "error.backend.mcpServerToolNameUnsupported":
+    "{provider} 不接受工具名稱 {tool}，因此無法使用 MCP 伺服器 {name}。其他供應商仍可使用 {name}。",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} 無法使用 MCP 伺服器 {name}，因為它的工具 {tool} 的輸入格式不受 {provider} 支援。{provider} 智慧體會在沒有 {name} 的情況下工作。使用其他提供方的智慧體仍可使用它。",
   "error.backend.mcpServerToolCheckPending":
@@ -387,7 +394,7 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "請登入 OpenBot 以發布頁面。",
   "error.backend.dashboardPageContent": "頁面標題或正文為空或過長，或者其來源或例行任務無效。",
   "error.backend.dashboardPageMasked":
-    "OpenBot 顯示頁面時會隱藏金鑰，該文字的一部分（例如名為 key 的欄位的值）會被隱藏。請重新命名該欄位或刪除金鑰，然後重新寫入頁面。",
+    "OpenBot 顯示頁面時會隱藏金鑰，{field} 文字中第 {line} 行第 {column} 個字元處的一部分會被隱藏。那裡可能有已儲存的密碼、PIN 或金鑰是某個單詞或顏色的一部分，或者某個欄位的名稱是 key 這樣的機密名稱。請修改該部分，然後重新寫入頁面。",
   "error.backend.workflowFolderLimit": "一台伺服器最多可有 {limit} 個工作流資料夾。",
   "error.backend.workflowFolderPlacementLimit": "資料夾中的工作流過多。",
   "error.backend.sectionNameDuplicate": "分區名稱不能重複。",
@@ -398,6 +405,9 @@ export const messages = {
   "error.backend.sharedFileOutside": "共享檔案必須放在共享目錄裡。",
   "error.backend.sharedPathIsFolder": "這個共享路徑指向資料夾，而不是檔案。",
   "error.backend.pathIsFolder": "此連結指向資料夾，而不是檔案。請讓助手提供資料夾中某個檔案的連結。",
+  "error.backend.spreadsheetTooLarge": "此工作簿太大，無法在此處編輯。請在其他應用中開啟。",
+  "error.backend.spreadsheetSheetMissing": "此工作表已不在工作簿中。請重新開啟檔案。",
+  "error.backend.spreadsheetEditFailed": "OpenBot 無法更改此工作簿。",
   "error.backend.sharedPathNotFile": "這個共享路徑指向的不是檔案。",
   "error.backend.workspaceFileOutside": "工作區檔案必須位於助手的工作區內。",
   "error.backend.workspacePathNotFile": "這個工作區路徑指向的不是檔案。",
@@ -524,7 +534,9 @@ export const messages = {
   "error.backend.uiBlockActionRunning": "OpenBot 仍在執行此操作。請等待完成。",
   "error.backend.gmailDraftChanged": "OpenBot 顯示草稿後草稿已更改，因此未傳送。請讓智慧體再次顯示。",
   "error.backend.gmailSendFailed": "Gmail 未傳送草稿：{reason}",
+  "error.backend.outlookSendFailed": "Outlook 未傳送草稿：{reason}",
   "error.backend.memorySourceSignedOut": "此助手尚未登入 {name}。請讓使用者在你的設定中重新登入。",
+  "error.backend.memorySourceUnavailable": "此助手無法使用 {name}。請讓使用者在你的設定中重新連線。",
   "error.backend.webhookDomainInvalid": "請輸入域名，例如 hooks.example.com。",
   "error.backend.webhookDomainUnreachable": "OpenBot 無法訪問 https://{domain}。請檢查 DNS 記錄和 TLS 證書，然後重試。",
   "error.backend.webhookDomainNotForwarded":

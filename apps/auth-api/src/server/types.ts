@@ -393,6 +393,12 @@ export interface AuthRepository {
     now: number,
     reads?: SessionReads,
   ): Effect.Effect<AuthUser | null, AuthStoreError>;
+  sessionForId(
+    sessionId: string,
+    userId: string,
+    now: number,
+    reads?: SessionReads,
+  ): Effect.Effect<{ user: AuthUser; authSessionHash: string } | null, AuthStoreError>;
   sessionForToken(
     sessionToken: string,
     now: number,

@@ -385,6 +385,10 @@ export const messages = defineMessages("connector", {
   "connector.whatsapp.statusReactions": "Status reactions",
   "connector.whatsapp.statusReactionsDescription":
     "OpenBot reacts with 👀 when a message arrives and with ✅ when the answer is ready. Turn off to send no reactions.",
+  "connector.whatsapp.privateGroupFailures": "Send group failure notices privately",
+  "connector.whatsapp.privateGroupFailuresDescription":
+    "OpenBot sends the notice, group name and time to “Message yourself”. The group gets no notice or ❌ reaction.",
+  "connector.whatsapp.failureLanguage": "Notice language",
   "connector.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "connector.whatsapp.orchestratorDescription":
     "This agent receives the messages for OpenBot from all your linked numbers. It answers short ones itself, gives other work to the right agent, and answers in WhatsApp.",

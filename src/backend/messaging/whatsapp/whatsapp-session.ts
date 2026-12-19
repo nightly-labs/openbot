@@ -26,11 +26,13 @@ import {
 import { Effect } from "effect";
 import {
   MessagingAdapterError,
+  WhatsAppFailureSend,
   WhatsAppPostNeedsConfirmation,
   WhatsAppPostUnconfirmed,
   WhatsAppRefusedError,
 } from "../messaging-types";
 import type { WhatsAppUpsertWindow } from "./whatsapp-events";
+import { FAILURE_NOTICE_SUFFIX } from "./whatsapp-loop-guard";
 
 const logger = createOpenBotLogger("whatsapp");
 
@@ -311,8 +313,9 @@ export class WhatsAppSession {
   ): Effect.Effect<WAMessage, MessagingAdapterError> {
     return Effect.gen({ self: this }, function* () {
       const needsConfirmation = yield* WhatsAppPostNeedsConfirmation;
+      const canSendFailure = yield* WhatsAppFailureSend;
       return yield* Effect.tryPromise({
-        try: () => this.#queue(jid, () => this.#sendNow(jid, content, needsConfirmation, options)),
+        try: () => this.#queue(jid, () => this.#sendNow(jid, content, needsConfirmation, canSendFailure, options)),
         catch: (cause) => new MessagingAdapterError({ cause }),
       });
     });
@@ -550,6 +553,7 @@ export class WhatsAppSession {
     jid: string,
     content: AnyMessageContent,
     needsConfirmation: boolean,
+    canSendFailure: (() => boolean) | null,
     options?: MiscMessageGenerationOptions,
   ): Promise<WAMessage> {
     let messageId = options?.messageId;
@@ -560,7 +564,10 @@ export class WhatsAppSession {
       const gap = CHAT_PACING_MS * (1 + Math.random() / 2) - (this.#now() - (this.#lastSend.get(jid) ?? 0));
       if (gap > 0) await new Promise((resume) => setTimeout(resume, gap));
       if (this.#readOnly(jid)) throw new Error("place_read_only");
-      messageId ??= generateMessageIDV2(socket.user?.id);
+      if (canSendFailure && ("text" in content || ("react" in content && content.react.text)) && !canSendFailure())
+        throw new Error("failure_destination_changed");
+      messageId ??=
+        generateMessageIDV2(socket.user?.id) + (canSendFailure && "text" in content ? FAILURE_NOTICE_SUFFIX : "");
       this.#remember(messageId);
       const ack = this.#ackOf(messageId);
       try {

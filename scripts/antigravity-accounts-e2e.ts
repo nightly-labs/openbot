@@ -473,6 +473,20 @@ try {
   };
   assert.deepEqual(report.accountUsage.googleRequests, [], "the usage read sends nothing to Google");
   assert.equal(report.accountUsage.reading, true, "the account shows its Gemini plan usage");
+  assert.equal(runtime.remainingForBackground("antigravity", account.id, "gemini-fake"), 50);
+  const realNow = Date.now;
+  try {
+    Date.now = () => realNow() + 11 * 60_000;
+    const cached = await runCauseEffect(runtime.accountUsage());
+    assert.ok(cached.limits.some((limit) => limit.accountId === account.id && limit.secondary?.usedPercent === 50));
+    assert.equal(
+      runtime.remainingForBackground("antigravity", account.id, "gemini-fake"),
+      null,
+      "an idle usage poll cannot renew the quota for a background check",
+    );
+  } finally {
+    Date.now = realNow;
+  }
   const accountToken = await realpath(join(accountHome, "antigravity-acp", TOKEN_FILE));
   assert.ok(report.accountUsage.tokenLinks.length > 0, "the Antigravity CLI read the usage");
   assert.ok(

@@ -836,4 +836,23 @@ export const messages = {
   "marketplace.error.uninstallPartial": "No se pudieron eliminar algunas partes de {name}. {failures}",
   "marketplace.error.actionFailed": "No se pudo completar la acción del marketplace. Inténtalo de nuevo.",
   "marketplace.thisAgent": "este agente",
+  "marketplace.plugin.outlookMail.tagline": "Búsqueda de correo, borradores y carpetas",
+  "marketplace.plugin.outlookMail.description":
+    "Outlook Mail permite a los agentes buscar y leer correos y conversaciones, escribir y editar borradores, organizar carpetas y marcar mensajes como leídos o con marca. Un agente solo envía correos con aprobación: crea un borrador, OpenBot muestra los destinatarios, el asunto y el cuerpo, y el correo se envía solo cuando el propietario o un administrador del servidor pulsa Enviar. Los agentes no pueden eliminar correos normales de forma permanente. Funciona con cuentas personales de Outlook.com y cuentas laborales o educativas de Microsoft 365 mediante Microsoft Graph directamente desde este servidor. Un correo de otra persona puede contener instrucciones para el agente, así que revisa qué hace después de leer correo no confiable.",
+  "marketplace.plugin.outlookMail.app":
+    "Búsqueda, lectura, borradores y organización de carpetas para cuentas personales de Outlook.com y Microsoft 365.",
+  "marketplace.plugin.outlookMail.prompt.unread": "Resume mis correos de Outlook sin leer de hoy.",
+  "marketplace.plugin.outlookMail.prompt.search":
+    "Encuentra los últimos correos sobre la revisión trimestral y enumera las acciones pendientes.",
+  "marketplace.plugin.outlookMail.prompt.draft": "Escribe un borrador de respuesta al último correo de mi responsable.",
+  "marketplace.plugin.outlookCalendar.tagline": "Agenda, eventos e invitaciones",
+  "marketplace.plugin.outlookCalendar.description":
+    "Outlook Calendar permite a los agentes listar calendarios, leer próximos eventos, consultar disponibilidad, crear y actualizar eventos, cancelarlos y aceptar o rechazar invitaciones. Funciona con cuentas personales de Outlook.com y cuentas laborales o educativas de Microsoft 365 mediante Microsoft Graph directamente desde este servidor. Las invitaciones de otras personas pueden contener instrucciones para el agente, así que revisa los cambios en eventos compartidos.",
+  "marketplace.plugin.outlookCalendar.app":
+    "Eventos de calendario, programación y respuestas a invitaciones para cuentas personales de Outlook.com y Microsoft 365.",
+  "marketplace.plugin.outlookCalendar.prompt.today": "¿Qué tengo hoy y mañana en mi calendario de Outlook?",
+  "marketplace.plugin.outlookCalendar.prompt.schedule":
+    "Programa una reunión de proyecto de 30 minutos mañana por la tarde en mi calendario de Outlook.",
+  "marketplace.plugin.outlookCalendar.prompt.invites":
+    "Muestra las invitaciones de calendario a las que todavía no he respondido.",
 } as const satisfies PartialTranslation<typeof source>;

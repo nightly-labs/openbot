@@ -8,7 +8,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { followUpCheckBackAt, followUpLocalDate, followUpOrderAt, followUpRank } from "@openbot/team-client/follow-ups";
 import { routineOnceInstant } from "@openbot/team-client/routine-schedule";
 import { Schema } from "effect";
-import type { FollowUpEntry, FollowUpParked, FollowUpState } from "./store";
+import type { FollowUpEntry, FollowUpParked, FollowUpSignal, FollowUpState } from "./store";
 
 export class FollowUpChangeError extends Schema.TaggedError<FollowUpChangeError>()("FollowUpChangeError", {
   code: Schema.Literals(["invalid", "stale"]),
@@ -31,7 +31,7 @@ export function localTime(now: number, timezone: string): string {
   return followUpLocalDate(iso(now), timezone);
 }
 
-function dayAt(day: string, hour: number, timezone: string, plusDays = 0): number {
+export function dayAt(day: string, hour: number, timezone: string, plusDays = 0): number {
   const date = iso(Date.parse(day) + plusDays * DAY).slice(0, 10);
   return routineOnceInstant({ kind: "once", date, time: `${String(hour).padStart(2, "0")}:00` }, timezone).getTime();
 }
@@ -69,7 +69,8 @@ export function expires(item: FollowUpItem): number {
   );
 }
 
-const sourceExpiry = ({ at }: { at: string }) => Date.parse(at) + 7 * DAY;
+const sourceExpiry = ({ at, mailReview }: Pick<FollowUpSignal, "at" | "mailReview">) =>
+  Date.parse(at) + (mailReview ? 2 : 7) * DAY;
 
 function prune<T extends Pick<FollowUpParked, "pending" | "items" | "watches">>(rows: T, now: number): T {
   const items = rows.items.filter(({ item }) => expires(item) > now);
@@ -150,7 +151,12 @@ function alertAt(entry: FollowUpEntry, settings: FollowUpSettings): number | nul
   return Math.max(at, source + pause);
 }
 
-export function delivery(state: FollowUpState, now: number, chatting?: (agentId: string) => boolean) {
+interface DeliveryChecks {
+  chatting(agentId: string): boolean;
+  canChange(item: FollowUpItem, signal: FollowUpSignal): boolean;
+}
+
+export function delivery(state: FollowUpState, now: number, checks: DeliveryChecks) {
   const { settings } = state;
   const local = localTime(now, settings.timezone);
   const day = local.slice(0, 10);
@@ -171,7 +177,10 @@ export function delivery(state: FollowUpState, now: number, chatting?: (agentId:
     if (now >= end || !ready.has(item.id)) continue;
     if (
       item.source === "chat" &&
-      state.pending.some((input) => !input.mail && input.agentId === item.agentId && input.at >= item.sourceAt)
+      state.pending.some(
+        (input) =>
+          !input.mail && input.agentId === item.agentId && input.at >= item.sourceAt && checks.canChange(item, input),
+      )
     )
       continue;
     if (entry.verifyAt && Date.parse(entry.verifyAt) <= now) continue;
@@ -186,7 +195,7 @@ export function delivery(state: FollowUpState, now: number, chatting?: (agentId:
       )
     )
       continue;
-    if (open && item.source === "chat" && chatting?.(item.agentId)) {
+    if (open && item.source === "chat" && checks.chatting(item.agentId)) {
       if (now + MINUTE < end) next = Math.min(next, now + MINUTE);
       continue;
     }
@@ -204,7 +213,7 @@ export function delivery(state: FollowUpState, now: number, chatting?: (agentId:
   return { day, notify, next };
 }
 
-export function nextCheck(state: FollowUpState, now: number, chatting?: (agentId: string) => boolean): string | null {
+export function nextCheck(state: FollowUpState, now: number, checks: DeliveryChecks): string | null {
   let next = nextExpiry(state);
   for (const { item, verifyAt } of state.items) {
     if (item.state !== "open" || !state.settings.enabled || !state.settings.topics.includes(item.topic)) continue;
@@ -242,7 +251,7 @@ export function nextCheck(state: FollowUpState, now: number, chatting?: (agentId
     if (state.reviewAt && state.pending.length) next = Math.min(next, Date.parse(state.reviewAt));
     if (state.settings.github && state.settings.topics.includes("waiting"))
       for (const watch of state.watches) next = Math.min(next, Date.parse(watch.nextCheck));
-    const { notify, next: alert } = delivery(state, now, chatting);
+    const { notify, next: alert } = delivery(state, now, checks);
     next = Math.min(next, notify.size ? now : alert);
   }
   return Number.isFinite(next) ? iso(next) : null;

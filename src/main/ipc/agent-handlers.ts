@@ -9,6 +9,7 @@ import {
   assertHostAnalyticsScope,
   BROWSER_SECRET_RESPONSE_PATH,
   CHANNEL_DELETE_CAPABILITY,
+  CHANNEL_PARALLEL_LIMIT_CAPABILITY,
   CHANNEL_TASK_RETRY_CAPABILITY,
   type ClientAgentSummary,
   DEFAULT_PROVIDER_ACCOUNT_ID,
@@ -227,6 +228,11 @@ import {
   pendingPromptsWithinLimits,
 } from "@openbot/contracts/team-protocol/pending-prompts-v1";
 import {
+  ASSISTANCE_CAPABILITY,
+  ASSISTANCE_ROUTES,
+  isAssistanceChange,
+} from "@openbot/contracts/team-protocol/proactive-assistance-v1";
+import {
   PROVIDER_ACCOUNTS_CAPABILITY,
   PROVIDER_ACCOUNTS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-accounts-v1";
@@ -282,6 +288,7 @@ import {
   decodeAgentSessionSettingsFromHost,
   decodeAgentSummaries,
   decodeAgentSummary,
+  decodeAssistanceFromHost,
   decodeFollowUpServerStatusFromHost,
   decodeFollowUpStatusFromHost,
   decodeFollowUpsFromHost,
@@ -837,6 +844,38 @@ export function agentIpcHandlers({
           },
         },
       ),
+      proactiveAssistance: scopedQueryHandler({
+        local: () => runCauseEffect(service.followUps.assistance(host.channelActor().id)),
+        remote: (serverId) => {
+          if (!remoteServers.supportsCapability(serverId, ASSISTANCE_CAPABILITY))
+            throw new Error(sourceText("error.agent.followUpsRead"));
+          return runCauseEffect(
+            remoteServers.request(serverId, ASSISTANCE_ROUTES.list, decodeAssistanceFromHost, {
+              method: "POST",
+              body: {},
+            }),
+          );
+        },
+      }),
+      changeProactiveAssistance: scopedHandler(
+        (value) => {
+          if (!isAssistanceChange(value)) throw new Error(sourceText("error.agent.followUpsChange"));
+          return value;
+        },
+        {
+          local: (change) => runCauseEffect(service.followUps.assistance(host.channelActor().id, change)),
+          remote: (change, serverId) => {
+            if (!remoteServers.supportsCapability(serverId, ASSISTANCE_CAPABILITY))
+              throw new Error(sourceText("error.agent.followUpsChange"));
+            return runCauseEffect(
+              remoteServers.request(serverId, ASSISTANCE_ROUTES.change, decodeAssistanceFromHost, {
+                method: "POST",
+                body: change,
+              }),
+            );
+          },
+        },
+      ),
       followUps: scopedQueryHandler({
         local: () => service.followUps.list(host.channelActor().id),
         remote: (serverId) => {
@@ -971,6 +1010,11 @@ export function agentIpcHandlers({
           if (
             (input.type === "set-retry" || input.type === "retry-now" || input.type === "pause-retry") &&
             !remoteServers.supportsCapability(serverId, CHANNEL_TASK_RETRY_CAPABILITY)
+          )
+            throw new Error(sourceText("error.remote.channelsUnsupported"));
+          if (
+            input.type === "set-parallel-limit" &&
+            !remoteServers.supportsCapability(serverId, CHANNEL_PARALLEL_LIMIT_CAPABILITY)
           )
             throw new Error(sourceText("error.remote.channelsUnsupported"));
           if (input.type === "read") closeChatNotifications(serverId, { channelId: input.channelId });

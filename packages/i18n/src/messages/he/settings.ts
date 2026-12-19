@@ -163,6 +163,9 @@ export const messages = {
   "settings.showAgentSteps.title": "הצגת צעדי הסוכן",
   "settings.showAgentSteps.description":
     "פתיחת החשיבה, צעדי הכלים ושינויי הזיכרון של כל תור כברירת מחדל במכשיר ובדפדפן הזה.",
+  "settings.showAcpNotes.title": "הצגת הערות של סוכני ACP",
+  "settings.showAcpNotes.description":
+    "מציג כהודעות בצ׳אט את ההערות ש-Gemini, Grok וסוכני ACP אחרים כותבים בין הצעדים במכשיר ובדפדפן האלה. חלק מההערות כוללות את החשיבה של הסוכן.",
   "settings.compactMessageActions.title": "פעולות הודעה קומפקטיות",
   "settings.compactMessageActions.description":
     "הצגת תגובה, מענה ועוד לצד הודעה, ואת השעה בין הודעות. כשההגדרה כבויה, כל הפעולות והשעה מוצגות מתחת לכל הודעה.",
@@ -921,10 +924,13 @@ export const messages = {
   "settings.shortcuts.command.newThread": "שרשור חדש",
   "settings.shortcuts.command.previousThread": "השרשור הקודם",
   "settings.shortcuts.command.nextThread": "השרשור הבא",
+  "settings.shortcuts.command.previousAgent": "הסוכן הקודם",
+  "settings.shortcuts.command.nextAgent": "הסוכן הבא",
   "settings.shortcuts.command.newAgent": "סוכן חדש",
   "settings.shortcuts.command.globalSearch": "חיפוש בכול",
   "settings.shortcuts.command.searchChat": "חיפוש בצ'אט",
   "settings.shortcuts.command.focusComposer": "מעבר לתיבת ההודעה",
+  "settings.shortcuts.command.toggleDictation": "התחלה או עצירה של הכתבה",
   "settings.shortcuts.command.back": "אחורה",
   "settings.shortcuts.command.forward": "קדימה",
   "settings.shortcuts.command.toggleSidebar": "הצגה או הסתרה של סרגל הצד",

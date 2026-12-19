@@ -7,6 +7,7 @@ import {
   type AgentRuntimeSnapshot,
   type AgentSessionSettings,
   type AgentStatus,
+  type ArchivedAgentMemory,
   type ClientAgentModelOption,
   type ClientAgentSummary,
   type DuplicateAgentResult,
@@ -27,6 +28,7 @@ import {
   isAgentRuntimeSnapshot,
   isAgentSessionSettings,
   isAgentStatus,
+  isArchivedAgentMemory,
   isClientAgentModelOption,
   isClientAgentSummary,
   isHiddenAgentsSnapshot,
@@ -67,6 +69,10 @@ import {
   isFollowUpSnapshot,
   isFollowUpStatus,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import {
+  type AssistanceSnapshot,
+  isAssistanceSnapshot,
+} from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 
 export const decodeRoutine = guardedDecoder(isRoutine, "routine response");
 export const decodeAgentHostSettingsFromMain = guardedDecoder(isAgentHostSettings, "agent host settings response");
@@ -224,6 +230,12 @@ export function decodeMemories(value: unknown): AgentMemory[] {
   return value;
 }
 
+export function decodeArchivedMemories(value: unknown): ArchivedAgentMemory[] {
+  if (!Array.isArray(value) || !value.every(isArchivedAgentMemory))
+    throw new Error("Invalid archived agent memories response.");
+  return value;
+}
+
 export function decodeSidebarLayout(value: unknown): SidebarLayoutSnapshot {
   if (!isSidebarLayoutSnapshot(value)) throw new Error("Invalid sidebar layout response.");
   return value;
@@ -298,6 +310,11 @@ export function decodeFollowUpServerStatusFromMain(value: unknown): FollowUpServ
 
 export function decodeFollowUpStatusFromMain(value: unknown): FollowUpStatus {
   if (!isFollowUpStatus(value)) throw new Error("Invalid follow-up status.");
+  return value;
+}
+
+export function decodeAssistanceFromMain(value: unknown): AssistanceSnapshot {
+  if (!isAssistanceSnapshot(value)) throw new Error("Invalid proactive assistance response.");
   return value;
 }
 

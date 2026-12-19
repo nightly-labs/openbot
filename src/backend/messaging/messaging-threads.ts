@@ -988,10 +988,11 @@ export class MessagingThreads {
     }
   }
 
-  noteUndelivered(linkId: string, text: string): void {
+  noteUndelivered(linkId: string, text: string, destination: "linked" | "main" = "linked"): void {
     const link = this.store.link(linkId);
     if (!link) return;
-    this.#hooks.appendSystemMessage(link.agentId, this.#hooks.ownChat(link.threadId) ? null : link.threadId, {
+    const threadId = destination === "main" || this.#hooks.ownChat(link.threadId) ? null : link.threadId;
+    this.#hooks.appendSystemMessage(link.agentId, threadId, {
       id: randomUUID(),
       author: "system",
       source: "system",
@@ -1134,9 +1135,9 @@ export class MessagingThreads {
     return stopped;
   });
 
-  teammateRequests(linkId: string, platformMessageId: string | null): TeammateRequest[] {
+  teammateRequests(linkId: string, platformMessageId: string | null, onlyThisMessage: boolean): TeammateRequest[] {
     return this.#mailbox
-      .pendingMessagingReturns(linkId, platformMessageId)
+      .pendingMessagingReturns(linkId, platformMessageId, onlyThisMessage)
       .map(({ agentId, lane, started, behindOtherWork }) => ({
         agentId,
         behindOtherWork: !started && (behindOtherWork || this.#hooks.laneBusy(agentId, lane)),

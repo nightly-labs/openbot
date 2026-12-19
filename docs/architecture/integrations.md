@@ -559,6 +559,17 @@ When the balance or the usage store shows that the stop no longer applies, the c
 and Try again sends a message to the agent. The mobile app hides the system message; the agent's
 reply carries the refusal there.
 
+Two OpenBot tools use the Gmail REST API (`gmail.googleapis.com`) with the token of the Gmail MCP
+sign-in, on the host, so they also work on a joined server: `send_gmail_draft`
+([`gmail-drafts.ts`](../../src/backend/gmail-drafts.ts)) and `save_gmail_attachments`
+([`gmail-attachments.ts`](../../src/backend/gmail-attachments.ts)). Before it reads a token for an
+attachment, the host checks that the agent has access to that Gmail account. The tool reads a
+thread or, if no thread has the ID, a message. It saves up to 10 files and 50 MB in `email-files/`
+in the agent's workspace. Each call also limits separate attachment downloads to 10 requests and
+50 MB. Repeated files count toward the download limits. Files with the same name and content are
+saved once per call. The MCP meter excludes these REST calls. Both tools refuse requests
+from external chats. `bun run test:gmail-attachments` checks the download.
+
 A server that does not register OpenBot by itself needs a **sign-in app**: an OAuth app that the
 admin registers with the provider. The user enters its client ID in the "Sign-in app" section of the
 MCP server ([`McpSignInAppSection.tsx`](../../src/renderer/src/features/servers/McpSignInAppSection.tsx)).
@@ -612,6 +623,39 @@ Connect opens a wizard (`packages/ui/src/features/marketplace/T3CodeConnect.tsx`
 
 A host without `t3-code-v1` still connects T3 Code through the address field. When the row's
 address changes, Connect asks to replace the old row, as for other apps.
+
+### Outlook Mail and Outlook Calendar: built-in Microsoft Graph MCP
+
+Outlook Mail (`outlook-mail`, `https://openbot.run/builtin-mcp/outlook-mail/v1`) and Outlook
+Calendar (`outlook-calendar`, `https://openbot.run/builtin-mcp/outlook-calendar/v1`) are built-in
+apps (`packages/contracts/src/outlook-mcp.ts`) gated on the optional `outlook-mcp-v1` host
+capability (`packages/contracts/src/team-protocol/outlook-mcp-v1.ts`). Desktop, the web client and
+mobile show them when the target host is local or advertises `outlook-mcp-v1`, so older hosts keep
+working without broken listings.
+
+The host handles both MCP endpoints in process (`src/backend/microsoft-graph-mcp.ts`), routed from
+`McpOAuthProxy` and `mcp-probe.ts`, and calls Microsoft Graph (`https://graph.microsoft.com/v1.0`)
+directly with the signed-in user's token. No third-party bridge process is started and no mail or
+calendar traffic goes through OpenBot servers.
+
+Sign-in uses Microsoft Entra ID (`https://login.microsoftonline.com/common/v2.0`) through `McpOAuth`
+(`src/backend/microsoft-mcp-sign-in.ts`), so one flow supports both personal Outlook.com accounts
+and work or school Microsoft 365 accounts without requiring a Copilot license:
+
+- `McpOAuth` serves synthetic protected-resource metadata for the two built-in URLs, matches Entra
+  `{tenantid}`, `common`, `organizations`, and `consumers` issuers, and omits the RFC 8707
+  `resource` parameter on Entra v2 requests (Entra v2 rejects `resource` alongside v2 scopes).
+- OpenBot ships its own public Entra Client ID (`178534fd-cf75-4eec-9579-fdfe51ae459a`, redirect
+  `http://127.0.0.1:28417/mcp-auth`, with `OPENBOT_MICROSOFT_CLIENT_ID` as an env override) for
+  one-click sign-in. In a locked-down tenant, an owner or admin can still save their own Entra
+  Client ID in the server's "Sign-in app" section, and OpenBot supplies the required Microsoft
+  Graph scopes automatically.
+- Joined servers use the existing `mcp-sign-in-v1`, `mcp-sign-in-app-v1`, `mcp-access-v1`,
+  `sign-in-relay-v1` and hosted return routes without new Team API endpoints.
+- Outlook Mail exposes no direct send tool: agents write or edit drafts and call
+  `openbot.send_outlook_draft` (`src/backend/outlook-drafts.ts`), which displays the Send
+  confirmation card and sends the draft through Microsoft Graph only after owner or admin approval
+  and only when the draft's `changeKey` has not changed.
 
 ## Add a connector
 
@@ -712,6 +756,14 @@ answers, and `disconnect` deletes the key. The key goes from the client to the h
 back. The client gates the default WhatsApp page on this capability (`hostWhatsAppAgentPort`); with a
 host that does not have it, the page shows only the linked-device (legacy) flow.
 
+The host uses its current language for status messages, approval buttons and WhatsApp reply
+instructions. It keeps agent answers and the commands `stop`, `1` and `2` unchanged. The optional
+capability `messaging-status-v1` lets an admin read and set up to seven messages for one connection at
+`POST /v1/admin/connectors/status-messages`. The request identifies the platform and workspace.
+Omit `texts` to read the settings. Send only the fields that changed. An empty field restores its default. The host stores the
+settings by connection ID in `openbot-messaging-status-v1.json`. A custom message does not turn on
+a disabled post. Approval details and controls always come from OpenBot.
+
 The optional capability `whatsapp-working-message-v1`
 ([`whatsapp-working-message-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-working-message-v1.ts),
 host route [`route-whatsapp-working-message.ts`](../../src/main/team-api/route-whatsapp-working-message.ts))
@@ -720,8 +772,8 @@ works. The setting is on by default and is kept with the number's connection val
 migration. With the setting off, `MessagingService` posts no “Waiting” and no “Working on it…” line
 and edits no progress into one: the reaction shows that OpenBot read the message, and the answer is
 the only post. A request that is given to a teammate or stopped, or that ends without an answer,
-posts no line and leaves only its reaction. An error still posts its line (“Too many requests are
-waiting”, “OpenBot could not finish this request”), so the person knows that it did not succeed.
+posts no line and leaves only its reaction. A failed turn still uses the number's failure notice
+settings.
 A reply of `stop` still stops the request; in a group, the person replies to their own request,
 because there is no status post to reply to. The released `whatsapp-connector-v1` overview cannot
 carry the value, so a client reads this list and merges it (`withWhatsAppWorkingMessages`). A client
@@ -740,6 +792,28 @@ quiet chat of a personal number, a failed or stopped request then shows nothing 
 off, only the answer shows that OpenBot read the message. A client reads this list and merges it into
 the released overview (`withWhatsAppStatusReactions`), and hides the switch while the host does not
 have the capability. Only protocol 9 peers get it.
+
+The optional protocol 10 capability `whatsapp-failure-notices-v1`
+([`whatsapp-failure-notices-v1.ts`](../../packages/contracts/src/team-protocol/whatsapp-failure-notices-v1.ts),
+host route [`route-whatsapp-failure-notices.ts`](../../src/main/team-api/route-whatsapp-failure-notices.ts))
+lets an owner or admin read and change the failure notice settings of each linked number.
+Clients merge the settings into the overview with `withWhatsAppSettings` and hide the controls on
+older hosts. Each change updates only the fields that the client sends. The host keeps them with
+the number's credentials when it links again.
+
+By default, the host uses its current language for failure notices. Groups get a short notice.
+The agent's main chat keeps the safe reason. The notice language applies to failures and full
+queues on that number. The `failed` and `busy` fields of `messaging-status-v1` replace the
+respective notices in all chats that get them. Clear a field to restore its default.
+With private group notices on, OpenBot clears its 👀 reaction and sends no ❌ or
+failure text to the group. It sends the notice, group name and time to the linked number's own
+chat without a quote. Direct chats keep their usual behavior. The local status file keeps the
+failure time, safe reason and private delivery choice for retries. A private notice stays private
+after a restart, even if the setting changes. A retry also uses private delivery if the setting
+went on while the notice waited. The session checks the destination again before it sends a
+failure reaction or notice. The encrypted reply chain keeps the group sender ID so the host can
+remove the receipt reaction after a restart. A failure notice uses a message ID with a fixed suffix.
+Other hosts ignore that ID before they check the text for a request or an approval.
 
 Each allowed contact and group has a mode: “Can give work” (`reply`, the default) or “Read only”
 (`read`), in the `mode` column of `projection_messaging_allowed_senders` (migration 69). A message

@@ -7,6 +7,7 @@ import {
   codexTag,
   cursorPackageUrl,
   kimiAssetName,
+  kimiTag,
   OPENCODE_CLI_PACKAGE,
   providerRuntimeDescriptor,
   type RuntimeSpec,
@@ -24,10 +25,13 @@ export interface LatestReleaseContext {
 
 const BLOCKED_VERSIONS_URL =
   "https://raw.githubusercontent.com/openbot-hub/openbot/main/provider-runtime-blocklist.json";
+export const REMOTE_RUNTIME_LOCK_URL =
+  "https://raw.githubusercontent.com/openbot-hub/openbot/main/native-runtime.lock.json";
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_METADATA_BYTES = 4 * 1024 * 1024;
 const VERSION = /^\d+\.\d+\.\d+$/u;
+const SHA256_HEX = /^[0-9a-f]{64}$/u;
 const CURSOR_DATE = /^\d{4}\.\d{2}\.\d{2}$/u;
 const CURSOR_BUILD = /^\d{4}\.\d{2}\.\d{2}(?:-\d{2}-\d{2}-\d{2})?-[0-9a-f]{7,40}$/u;
 const HEADERS = { "User-Agent": "OpenBot-runtime-installer" };
@@ -49,6 +53,14 @@ const ANTIGRAVITY_TARGETS: Record<RuntimeTarget, string> = {
   "linux-arm64": "linux_arm64",
   "win32-x64": "windows_x64",
 };
+
+export function antigravityAssetName(target: RuntimeTarget): string {
+  return `agy_cli_${ANTIGRAVITY_TARGETS[target]}.${target === "win32-x64" ? "zip" : "tar.gz"}`;
+}
+
+export function antigravityReleaseUrl(version: string, target: RuntimeTarget): string {
+  return `https://github.com/google-antigravity/antigravity-cli/releases/download/${version}/${antigravityAssetName(target)}`;
+}
 
 const latestGitHubAsset = Effect.fn("ProviderRelease.github")(function* (
   fetch: Fetch,
@@ -291,7 +303,7 @@ const LATEST_RELEASES: Record<
     latestGitHubAsset(
       fetch,
       "google-antigravity/antigravity-cli",
-      () => `agy_cli_${ANTIGRAVITY_TARGETS[target]}.${target === "win32-x64" ? "zip" : "tar.gz"}`,
+      () => antigravityAssetName(target),
       providerRuntimeDescriptor("antigravity").spec(target, lock),
       "",
     ),
@@ -345,21 +357,32 @@ const LATEST_RELEASES: Record<
   }),
   kimi: Effect.fn("ProviderRelease.kimi")(function* ({ target, lock, fetch }: LatestReleaseContext) {
     const pinned = providerRuntimeDescriptor("kimi").spec(target, lock);
-    const release = yield* fetchJsonEffect(fetch, "https://api.github.com/repos/MoonshotAI/kimi-cli/releases/latest", {
-      Accept: "application/vnd.github+json",
-    });
-    const version = isString(release.tag_name) && VERSION.test(release.tag_name) ? release.tag_name : null;
-    const assetName = version ? kimiAssetName(version, target) : null;
+    const channel = yield* fetchJsonEffect(fetch, "https://registry.npmjs.org/@moonshot-ai/kimi-code/latest");
+    const version = channel.version;
+    if (channel.name !== "@moonshot-ai/kimi-code" || !isString(version) || !/^2\.\d+\.\d+$/u.test(version))
+      return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.nativeArchiveInvalid")) });
+    if (version === pinned.version) return pinned;
+    const tag = `@moonshot-ai/kimi-code@${version}`;
+    const release = yield* fetchJsonEffect(
+      fetch,
+      `https://api.github.com/repos/MoonshotAI/kimi-code/releases/tags/${encodeURIComponent(tag)}`,
+      {
+        Accept: "application/vnd.github+json",
+      },
+    );
+    const assetName = kimiAssetName(target);
     const asset = Array.isArray(release.assets)
       ? release.assets.find((entry: unknown) => isDynamicRecord(entry) && entry.name === assetName)
       : null;
     if (
-      !version ||
-      !assetName ||
+      release.tag_name !== tag ||
+      release.draft !== false ||
+      release.prerelease !== false ||
       !isDynamicRecord(asset) ||
       !isString(asset.digest) ||
       !/^sha256:[a-f0-9]{64}$/u.test(asset.digest) ||
       !isNumber(asset.size) ||
+      !Number.isSafeInteger(asset.size) ||
       asset.size <= 0
     )
       return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.nativeArchiveInvalid")) });
@@ -368,7 +391,7 @@ const LATEST_RELEASES: Record<
       source: "latest" as const,
       version,
       packageVersion: version,
-      url: `${lock.kimi.repository}/releases/download/${encodeURIComponent(version)}/${assetName}`,
+      url: `${lock.kimi.repository}/releases/download/${kimiTag(version)}/${assetName}`,
       archiveDigest: { algorithm: "sha256" as const, hex: asset.digest.slice(7) },
       downloadBytes: asset.size,
     };
@@ -381,6 +404,50 @@ export function latestRelease(
 ): Effect.Effect<RuntimeSpec, ProviderRuntimeFailure> {
   return LATEST_RELEASES[provider](context);
 }
+
+export const fetchRemotePinnedRelease = Effect.fn("ProviderRelease.fetchRemotePinnedRelease")(function* (
+  provider: "antigravity",
+  { target, lock, fetch }: LatestReleaseContext,
+): Effect.fn.Return<RuntimeSpec, ProviderRuntimeFailure> {
+  const pinned = providerRuntimeDescriptor(provider).spec(target, lock);
+  const document = yield* fetchJsonEffect(fetch, REMOTE_RUNTIME_LOCK_URL);
+  const entry = document.schemaVersion === 1 && isDynamicRecord(document[provider]) ? document[provider] : null;
+  const version = entry && isString(entry.version) && VERSION.test(entry.version) ? entry.version : null;
+  const artifacts = entry && isDynamicRecord(entry.artifacts) ? entry.artifacts : null;
+  const artifact = artifacts && isDynamicRecord(artifacts[target]) ? artifacts[target] : null;
+  const files = artifact && isDynamicRecord(artifact.files) ? artifact.files : null;
+  const executableFile = `bin/${pinned.executableName}`;
+  if (
+    !version ||
+    !artifact ||
+    !files ||
+    artifact.url !== antigravityReleaseUrl(version, target) ||
+    !isString(artifact.assetSha256) ||
+    !SHA256_HEX.test(artifact.assetSha256) ||
+    !isNumber(artifact.downloadBytes) ||
+    !Number.isSafeInteger(artifact.downloadBytes) ||
+    artifact.downloadBytes <= 0 ||
+    !isNumber(artifact.installedBytes) ||
+    !Number.isSafeInteger(artifact.installedBytes) ||
+    artifact.installedBytes <= 0 ||
+    artifact.executable !== pinned.executableName ||
+    !isString(files[executableFile]) ||
+    !Object.values(files).every((digest) => isString(digest) && SHA256_HEX.test(digest))
+  ) {
+    return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.nativeArchiveInvalid")) });
+  }
+  return {
+    ...pinned,
+    source: "latest",
+    version,
+    packageVersion: version,
+    url: artifact.url,
+    archiveDigest: { algorithm: "sha256", hex: artifact.assetSha256 },
+    downloadBytes: artifact.downloadBytes,
+    installedBytes: artifact.installedBytes,
+  };
+});
+
 export const fetchBlockedVersions = Effect.fn("ProviderRelease.fetchBlockedVersions")(function* (
   fetch: Fetch,
 ): Effect.fn.Return<BlockedVersions, ProviderRuntimeFailure> {

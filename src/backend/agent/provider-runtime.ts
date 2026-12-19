@@ -51,13 +51,7 @@ import { classifyUserError } from "@openbot/user-errors";
 import { Deferred, Effect, Exit, Fiber, Result, Schema, Scope, Semaphore } from "effect";
 import { isOpenCodeInternalFailure, isOpenCodeStarting, OPENCODE_INTERNAL_FAILURE } from "./../acp-flavor-opencode";
 import { devinSignInPageRelayed, googleSignInByOpenBot, startAcpAuthentication } from "./../acp-sign-in";
-import {
-  type AgentClient,
-  AgentProcessExitError,
-  type AgentProvider,
-  reportsMissingProcessorFeature,
-  unsupportedKernelReason,
-} from "./../agent-client";
+import { type AgentClient, AgentProcessExitError, type AgentProvider, knownProcessExitText } from "./../agent-client";
 import { CodexAppServerClient } from "./../app-server-client";
 import {
   type AgentCliInfo,
@@ -287,13 +281,7 @@ const REPLACED_CLIENT_STOP_WARN_MS = 30_000;
 export const PROVIDER_BACKGROUND_WORK_WAIT_MS = 4 * 60 * 60_000;
 const FAILED_MODEL_LIST_RETRY_DELAYS_MS = [2_000, 15_000];
 const MODEL_LIST_REREAD_MS = PROVIDER_IDLE_RELEASE_MS;
-const OPENCODE_NEWER_DATABASE = /\bDatabase is not empty and has no session table\b/u;
-const CODEX_STATE_BUSY = /\btimed out waiting for state db backfill\b/u;
-const KILLED_BY_SYSTEM = /\(signal SIGKILL\)/u;
 const KILLED = /\bsignal SIGKILL\b/u;
-const ILLEGAL_INSTRUCTION = /\(signal SIGILL\)/u;
-const GROK_DEFAULT_MODEL_NOT_ALLOWED =
-  /\(your default\) isn't allowed by allowed_models\b|\bNone of your models are allowed by allowed_models\b/u;
 const SPAWN_ENVIRONMENT_PROVIDERS: readonly AgentProvider[] = [
   "grok",
   "opencode",
@@ -1124,6 +1112,14 @@ export class ProviderRuntime implements ProviderPort {
     for (const { client } of this.#confined.values()) if (client.releaseIdleThreads) yield* client.releaseIdleThreads();
   }).bind(this);
 
+  readonly reloadMcpServers = Effect.fn("ProviderRuntime.reloadMcpServers")(function* (this: ProviderRuntime) {
+    const clients = [...this.#clients.values(), ...Array.from(this.#confined.values(), (entry) => entry.client)];
+    yield* Effect.forEach(clients, (client) => (client.reloadMcpServers ? client.reloadMcpServers() : Effect.void), {
+      concurrency: "unbounded",
+      discard: true,
+    });
+  }).bind(this);
+
   readonly releaseQuietBackgroundThreads = Effect.fn("ProviderRuntime.releaseQuietBackgroundThreads")(function* (
     this: ProviderRuntime,
   ) {
@@ -1508,9 +1504,9 @@ export class ProviderRuntime implements ProviderPort {
       this.#logUsageFailure(provider),
     );
     const limit = usage ? usage.limits[0] : undefined;
-    if (limit && (limit.primary || limit.secondary)) {
+    if (usage && limit && (limit.primary || limit.secondary)) {
       const own = { ...limit, id: provider };
-      this.#lastUsage.set(provider, own);
+      this.#keepUsage(provider, usage);
       this.#emit({ type: "usage-changed", usage: { limits: [structuredClone(own)] } });
     }
     return outcome;
@@ -1595,6 +1591,7 @@ export class ProviderRuntime implements ProviderPort {
     this.#usageUnreported.delete(provider);
     this.#usageReadFailed.delete(provider);
     this.#lastUsage.set(provider, { ...limit, id: provider });
+    this.#usageGate(provider).recordReading();
   }
 
   #noteUsageReadFailure(provider: AgentProvider, error: { readonly cause: unknown }, forgets: number): void {
@@ -2173,6 +2170,26 @@ export class ProviderRuntime implements ProviderPort {
       ...(pool.strategy ? { strategy: pool.strategy } : {}),
       accountModels: true,
     };
+  }
+
+  remainingForBackground(provider: AgentProvider, accountId: string | undefined, model: string): number | null {
+    if (!accountUsageCoversModel(provider, model)) return null;
+    const account = this.#providerAccounts?.account(provider, accountId);
+    const limit = account
+      ? this.#providerAccounts?.recentUsage(account.id)
+      : (accountId && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID) ||
+          this.#usageReadFailed.has(provider) ||
+          this.#usageUnreported.has(provider) ||
+          !this.#usageGate(provider).hasRecentReading()
+        ? null
+        : this.#lastUsage.get(provider);
+    if (!limit || limit.readFailed || usageWindowHasReset(limit)) return null;
+    const quota = usageQuotaForModel(limit, model);
+    if (!quota) return null;
+    const windows = [quota.primary, quota.secondary, limit.tertiary].flatMap((window) =>
+      window ? [window.usedPercent] : [],
+    );
+    return windows.length ? Math.max(0, Math.min(100, Math.floor(100 - Math.max(...windows)))) : null;
   }
 
   poolStrategy(provider: AgentProvider): ProviderAccountPoolStrategy {
@@ -3542,21 +3559,8 @@ export class ProviderRuntime implements ProviderPort {
   #withExitDetail<E>(error: E): E | AgentProcessExitError {
     if (!(error instanceof AgentProcessExitError)) return error;
     const detailed = error.withDetail(this.#redactMcp);
-    if (OPENCODE_NEWER_DATABASE.test(detailed.message))
-      return new AgentProcessExitError(sourceText("error.provider.opencodeDatabaseNewer"), null, { cause: detailed });
-    if (CODEX_STATE_BUSY.test(detailed.message))
-      return new AgentProcessExitError(sourceText("error.provider.codexStateBusy"), null, { cause: detailed });
-    if (GROK_DEFAULT_MODEL_NOT_ALLOWED.test(detailed.message))
-      return new AgentProcessExitError(sourceText("error.provider.grokDefaultModelNotAllowed"), null, {
-        cause: detailed,
-      });
-    if (KILLED_BY_SYSTEM.test(error.message) && hasZeroRealtimeLimit())
-      return new AgentProcessExitError(sourceText("error.provider.realtimeLimitZero"), null, { cause: detailed });
-    if (reportsMissingProcessorFeature(detailed.message, ILLEGAL_INSTRUCTION.test(error.message)))
-      return new AgentProcessExitError(sourceText("error.provider.cpuUnsupported"), null, { cause: detailed });
-    const kernel = unsupportedKernelReason(detailed.message);
-    if (kernel) return new AgentProcessExitError(sourceText(kernel), null, { cause: detailed });
-    return detailed;
+    const known = knownProcessExitText(error, this.#redactMcp);
+    return known === null ? detailed : new AgentProcessExitError(known, null, { cause: detailed });
   }
 
   readonly #initializeProviderClient = Effect.fn("ProviderRuntime.initializeProviderClient")(function* (

@@ -25,6 +25,7 @@ import {
   ROUTINE_MISSED_COUNT_LIMIT,
   routineConversationEventItemType,
   routineRunConversationEventItemType,
+  TURN_FAILURE_NOTICE_ITEM_TYPE,
 } from "@openbot/contracts/ipc";
 import type { EventRoutine } from "@openbot/contracts/ipc-events";
 import { type DynamicRecord, isBoolean } from "@openbot/contracts/runtime-values";
@@ -55,7 +56,7 @@ import {
   withDatabaseTransaction,
 } from "./conversation-runtime";
 import { failedRunReason, routineStatusForDelivery, type SkippedRoutineRuns } from "./delivery-content";
-import { RoutineCards } from "./routine-cards";
+import { RoutineCards, type RoutineProviderFailure } from "./routine-cards";
 import { quietRoutineRun } from "./routine-quiet-runs";
 import {
   localTimezone,
@@ -99,6 +100,7 @@ export interface RoutineTriggerAccess {
 export interface RoutineHooks {
   emit(event: AgentEvent): void;
   emitError(code: string, error: unknown, agentId?: string): void;
+  redactMcp?(text: string): string;
   emitQueue(agentId: string): void;
   scheduleDrain(agentId: string): void;
   interrupt(agentId: string, turnId: string): Effect.Effect<void, RoutineOperationFailed>;
@@ -121,6 +123,7 @@ const logger = createOpenBotLogger("routine-scheduler");
 
 const DELIVERY_TIMEZONE_LIMIT = 10_000;
 const LONG_PROMPT_CACHE_MS = 60 * 60_000;
+const PROVIDER_FAILURE_WARNING_AT = 3;
 const FINISHED_DELIVERY_STATUSES: ReadonlySet<QueueDeliveryStatus> = new Set([
   "completed",
   "failed",
@@ -1019,8 +1022,30 @@ export class RoutineScheduler implements RoutineDueSource {
       const route = this.cards.route(run);
       if (route) this.cards.transition(run, route, status, error);
       else this.#routines.updateRunStatus(run.id, status, error);
-    } else this.#transitionRunWithConversation(run, status, error);
+    } else {
+      const failure = delivery.status === "failed" && delivery.turnId ? this.#providerFailure(run) : undefined;
+      this.#transitionRunWithConversation(run, status, error, failure);
+    }
     return true;
+  }
+
+  #providerFailure(run: RoutineRun): RoutineProviderFailure | undefined {
+    const count = this.#routines.nextProviderFailureCount(run);
+    if (!count) return undefined;
+    if (count !== PROVIDER_FAILURE_WARNING_AT) return { count };
+    const name = this.#hooks.redactMcp?.(run.routineName) ?? redactText(run.routineName);
+    return {
+      count,
+      notice: {
+        id: `routine-provider-failure:${run.id}`,
+        author: "system",
+        source: "system",
+        status: "completed",
+        createdAt: new Date().toISOString(),
+        itemType: TURN_FAILURE_NOTICE_ITEM_TYPE,
+        text: sourceText("error.backend.routineProviderFailures", { name }),
+      },
+    };
   }
 
   markNeedsAttention(turnId: string | null): void {
@@ -1475,6 +1500,7 @@ export class RoutineScheduler implements RoutineDueSource {
     run: RoutineRun,
     status: RoutineRunConversationEventStatus,
     error: string | null = null,
+    failure?: RoutineProviderFailure,
   ): RoutineRun {
     if (run.status === status && run.error === error) return run;
     const route = this.cards.route(run);
@@ -1483,23 +1509,28 @@ export class RoutineScheduler implements RoutineDueSource {
       if (status === "running" || status === "needs-attention") return this.cards.transition(run, route, status, error);
       return withDatabaseTransaction(
         this.#store.database,
-        () => this.cards.transition(run, route, status, error),
+        () => this.cards.transition(run, route, status, error, failure),
         undefined,
         () => this.#archiveIfLastRun(run, route.taskId),
       );
     }
     const database = this.#store.database;
     return this.#conversation.withConversationTransaction(run.agentId, ({ threadId, snapshot: nextSnapshot }) => {
-      const transition = this.#appendRunTransition(nextSnapshot, run, status, error);
+      const transition = this.#appendRunTransition(nextSnapshot, run, status, error, failure?.count);
+      const notice = failure?.notice;
+      const addNotice = notice && !nextSnapshot.messages.some((message) => message.id === notice.id);
+      if (addNotice) nextSnapshot.messages.push(notice);
       sortConversationMessages(nextSnapshot.messages);
-      nextSnapshot.revision = database.appendConversationMessage({
+      const event = {
         agentId: run.agentId,
         threadId,
         activeTurnId: nextSnapshot.activeTurnId,
-        message: transition.message,
         eventType: `routine.run-${status}`,
         detail: { routineId: run.routineId, runId: run.id, status },
-      });
+      };
+      nextSnapshot.revision = addNotice
+        ? database.persistConversationChanges({ ...event, changedMessages: [transition.message, notice] })
+        : database.appendConversationMessage({ ...event, message: transition.message });
       return { result: transition.run, snapshot: nextSnapshot };
     });
   }
@@ -1509,8 +1540,9 @@ export class RoutineScheduler implements RoutineDueSource {
     run: RoutineRun,
     status: RoutineRunConversationEventStatus,
     error: string | null = null,
+    providerFailures = 0,
   ): { run: RoutineRun; message: ConversationMessage } {
-    const updated = this.#routines.updateRunStatus(run.id, status, error);
+    const updated = this.#routines.updateRunStatus(run.id, status, error, providerFailures);
     const message: ConversationMessage = {
       id: randomUUID(),
       author: "system",

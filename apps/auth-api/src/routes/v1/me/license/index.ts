@@ -19,7 +19,7 @@ export const Route = createFileRoute("/v1/me/license/")({
             const user = yield* requestUser(request);
             if (!user) return apiError(401, "unauthorized", "Sign in is required.");
             const billing = requestBillingService();
-            return json(billing ? yield* billing.license.getState(user.id) : LICENSE_UNAVAILABLE_STATE);
+            return json(billing ? yield* billing.license.getState(user.id, "replica") : LICENSE_UNAVAILABLE_STATE);
           }),
           billingErrorResponse,
         ),

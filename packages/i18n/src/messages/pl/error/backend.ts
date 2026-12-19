@@ -175,6 +175,8 @@ export const messages = {
   "error.backend.routineGone": "Ta rutyna już nie istnieje.",
   "error.backend.routineCheckScriptInvalid": "Skrypt sprawdzający musi być nazwą pliku w folderze skryptów agenta.",
   "error.backend.routineRunGone": "To uruchomienie rutyny już nie istnieje.",
+  "error.backend.routineProviderFailures":
+    "Żądania do dostawcy nie powiodły się podczas trzech ostatnich zaplanowanych uruchomień procedury „{name}”. Harmonogram nadal jest aktywny. Sprawdź historię uruchomień i model agenta.",
   "error.backend.routineRunFailedNoReason":
     "Uruchomienie zatrzymało się z błędem, ale bez podanego powodu. Otwórz uruchomienie, aby zobaczyć, co zrobił agent.",
   "error.backend.turnNotStarted": "Dostawca nie rozpoczął tej tury.",
@@ -190,6 +192,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "Agent może mieć maksymalnie {limit} wspomnień.",
   "error.backend.agentMemoryLimitReached":
     "Masz {saved} z {limit} wspomnień. Aby zrobić miejsce, zaktualizuj jedno wspomnienie przez memoryId, łącząc tekst dwóch powiązanych wspomnień, a następnie zapomnij drugie lub zapomnij wspomnienie, które nie jest już prawdziwe. Potem spróbuj ponownie.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "Masz {saved} z {limit} wspomnień. Po zapisaniu tego wspomnienia najdłużej nieużywane wspomnienie trafi do archiwum. search_memories znajduje też zarchiwizowane wspomnienia i je przywraca.",
+  "error.backend.agentMemoryArchiveFull":
+    "Liczba wspomnień tego agenta: {limit}. Żadnego z nich nie można przenieść do archiwum. Najpierw usuń lub zarchiwizuj wspomnienie.",
   "error.backend.agentMemoryLimitExceeded":
     "Liczba zapisanych wspomnień: {saved}. Limit: {limit}. Użytkownik ustawił limit poniżej liczby zapisanych wspomnień. Nie zapominaj wspomnień, aby zrobić miejsce. Powiedz użytkownikowi, że to wspomnienie nie zostało zapisane.",
   "error.backend.channelHistoryArriving": "Wspólna wiadomość wciąż napływa. Wznów, gdy będzie kompletna.",
@@ -365,6 +371,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "Serwer się nie uruchomił: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot nie może uruchomić serwera MCP {name}, ponieważ jego program nie jest zainstalowany na komputerze, na którym działa OpenBot. Zainstaluj na tym komputerze aplikację, która dostarcza {name}, albo wyłącz {name} w Marketplace, Aplikacje.",
+  "error.backend.mcpServerToolNameUnsupported":
+    "{provider} nie może użyć serwera MCP {name}, ponieważ nie akceptuje nazwy narzędzia {tool}. Inni dostawcy nadal mogą używać serwera {name}.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} nie może użyć serwera MCP {name}, ponieważ jego narzędzie {tool} ma format danych wejściowych, którego {provider} nie obsługuje. Agenci {provider} działają bez {name}. Agenci z innymi dostawcami nadal mogą go używać.",
   "error.backend.mcpServerToolCheckPending":
@@ -445,7 +453,7 @@ export const messages = {
   "error.backend.dashboardPageContent":
     "Tytuł lub tekst strony jest pusty albo za długi, albo jej źródła lub rutyna są nieprawidłowe.",
   "error.backend.dashboardPageMasked":
-    "OpenBot ukrywa sekrety, gdy pokazuje stronę, i ukryłby część tego tekstu, na przykład wartość pola o nazwie key. Zmień nazwę pola lub usuń sekret, a potem zapisz stronę ponownie.",
+    "OpenBot ukrywa sekrety, gdy pokazuje stronę, i ukryłby część tekstu {field} w wierszu {line}, znak {column}. W tym miejscu zapisane hasło, PIN lub klucz może być częścią słowa lub koloru albo pole może mieć tajną nazwę, na przykład key. Zmień ten fragment, a potem zapisz stronę ponownie.",
   "error.backend.workflowFolderLimit": "Serwer może mieć maksymalnie {limit} folderów przepływów pracy.",
   "error.backend.workflowFolderPlacementLimit": "W folderach jest za dużo przepływów pracy.",
   "error.backend.sectionNameDuplicate": "Nazwy sekcji muszą być unikalne.",
@@ -457,6 +465,10 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Ścieżka współdzielona jest folderem, nie plikiem.",
   "error.backend.pathIsFolder":
     "Ten link prowadzi do folderu, a nie do pliku. Poproś agenta o link do pliku w tym folderze.",
+  "error.backend.spreadsheetTooLarge":
+    "Ten skoroszyt jest za duży, aby edytować go tutaj. Otwórz go w innej aplikacji.",
+  "error.backend.spreadsheetSheetMissing": "Tego arkusza nie ma już w skoroszycie. Otwórz plik ponownie.",
+  "error.backend.spreadsheetEditFailed": "OpenBot nie mógł zmienić tego skoroszytu.",
   "error.backend.sharedPathNotFile": "Ścieżka współdzielona nie jest plikiem.",
   "error.backend.workspaceFileOutside": "Plik obszaru roboczego musi znajdować się w obszarze roboczym agenta.",
   "error.backend.workspacePathNotFile": "Ścieżka obszaru roboczego nie jest plikiem.",
@@ -598,8 +610,11 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Wersja robocza zmieniła się po tym, jak OpenBot ją pokazał, więc nie została wysłana. Poproś agenta, aby pokazał ją ponownie.",
   "error.backend.gmailSendFailed": "Gmail nie wysłał wersji roboczej: {reason}",
+  "error.backend.outlookSendFailed": "Outlook nie wysłał wersji roboczej: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} nie jest zalogowany dla tego agenta. Poproś użytkownika, aby zalogował się ponownie w twoich ustawieniach.",
+  "error.backend.memorySourceUnavailable":
+    "{name} nie jest dostępny dla tego agenta. Poproś użytkownika, aby połączył go ponownie w twoich ustawieniach.",
   "error.backend.webhookDomainInvalid": "Wpisz nazwę domeny, na przykład hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot nie mógł połączyć się z https://{domain}. Sprawdź rekord DNS i certyfikat TLS, a potem spróbuj ponownie.",

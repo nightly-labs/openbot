@@ -339,6 +339,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.channelNoAnswer":
     "{provider} ended the turn with no answer. In the channel, click Continue to run the task again, or Reassign to give it to another member.",
   "error.provider.acpProcessStopped": "{provider} stopped before it answered. Send the message again.",
+  "error.provider.acpProcessStoppedWithOutput":
+    "{provider} stopped before it answered. Send the message again. It wrote: {detail}",
   "error.provider.lowMemoryStopped":
     "{provider} stopped while this server was low on memory. Let fewer agents work at the same time, then send the message again.",
   "error.provider.lowMemoryStoppedHosted":
@@ -431,6 +433,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.kimiNotStarted": "Kimi could not start. Run `kimi --version` in a terminal.",
   "error.provider.kimiVersionUnreadable": "Unable to read the Kimi CLI version.",
   "error.provider.kimiSignIn": "Sign in with Kimi Code to use Kimi.",
+  "error.provider.kimiAccessDenied":
+    "Kimi refused access (HTTP 403). Check whether your plan includes Kimi Code and the selected model.",
+  "error.provider.kimiRejectedRequest":
+    "Kimi rejected the request (HTTP {status}). Check the model, files and connected apps before you try again.",
   "error.provider.devinSignIn": "Sign in with Devin to use Devin.",
   "error.provider.copilotSignIn": "Sign in with GitHub or set COPILOT_GITHUB_TOKEN to use GitHub Copilot.",
   "error.provider.mistralSignIn": "Sign in with Mistral or set MISTRAL_API_KEY to use Mistral.",
@@ -438,6 +444,10 @@ export const messages = defineMessages("error.provider", {
   "error.provider.hermesNotStarted": "Hermes Agent could not start. Run `hermes --version` in a terminal.",
   "error.provider.hermesVersionUnreadable": "Unable to read the Hermes Agent version.",
   "error.provider.hermesSignIn": "Sign in with Nous Portal, or run `hermes setup` in a terminal, to use Hermes.",
+  "error.provider.hermesImageRejected":
+    "The model could not use an image in this chat. Send a smaller image, or use a different file.",
+  "error.provider.hermesRequestInvalid":
+    "The model rejected the format of the Hermes request. Start a new chat or select a different model.",
   "error.provider.hermesTurnFailed":
     "Hermes could not finish this turn. If its reply gives a reason, do what it says. If not, an MCP server of this agent can be unavailable: check it in Marketplace, Apps, then send your message again.",
   "error.provider.hermesProviderFailed":

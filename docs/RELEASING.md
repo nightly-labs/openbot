@@ -310,13 +310,19 @@ Linux arm64 builds only for local development and has no release artifact.
 
 ## Pin the Gemini CLI
 
-`native-runtime.lock.json` pins Google's Antigravity CLI for the Gemini provider by hand. Read the
-tag of `https://api.github.com/repos/google-antigravity/antigravity-cli/releases/latest` and set
-`version` to it (the tags have no `v`). For each target, download `agy_cli_<target>.tar.gz`
-(`agy_cli_windows_x64.zip` on Windows) from that release, and check its SHA-256 against the asset
-`digest`. Set `url`, `assetSha256`, `downloadBytes`, `installedBytes` (the size of the extracted
-`antigravity` or `antigravity.exe`) and the SHA-256 of `bin/antigravity` (`bin/antigravity.exe` on
-Windows). Do not commit an archive: Google's license does not allow redistribution.
+`native-runtime.lock.json` pins Google's Antigravity CLI for the Gemini provider. Unlike other
+providers, Gemini does not update automatically from upstream GitHub releases. Instead, installed
+OpenBot apps read `native-runtime.lock.json` from `main` at each update check and automatically
+update managed Gemini installs when the pinned `antigravity` version advances.
+
+Run `bun run pin:antigravity-runtime` to pin the latest upstream release (or pass a version, such
+as `bun run pin:antigravity-runtime 1.5.5`; add `--dry-run` to print the entry without writing).
+The script reads `https://api.github.com/repos/google-antigravity/antigravity-cli/releases`,
+downloads `agy_cli_<target>.tar.gz` (`agy_cli_windows_x64.zip` on Windows) for all five targets,
+checks each SHA-256 against the asset `digest`, records `url`, `assetSha256`, `downloadBytes`,
+`installedBytes` and the SHA-256 of `bin/antigravity` (`bin/antigravity.exe` on Windows), and
+updates `native-runtime.lock.json`. Merge the change to `main` to roll out the update to OpenBot
+users. Do not commit an archive: Google's license does not allow redistribution.
 
 ## Pin the Cursor CLI
 
@@ -340,13 +346,22 @@ packages have no license file, so set `licenseSha256` to the SHA-256 of `LICENSE
 
 ## Pin the Kimi CLI
 
-`native-runtime.lock.json` pins the Kimi Code CLI by hand. Read the `releases/latest` tag of
-`github.com/MoonshotAI/kimi-cli` and set `version` and `tag` (the tag has no `v`). For each target,
-download `kimi-<version>-<triple>-onedir.tar.gz` (`.zip` on Windows) from that release, and set the
-asset SHA-256 and size, `installedBytes` above the extracted size, and the SHA-256 of each file in
-`files`: `kimi` (`kimi.exe` on Windows), `_internal/base_library.zip` and the Python library. The
-paths in `files` are relative to the archive's `kimi/` folder. Do not follow or copy the symbolic
-links in the archive. Set `licenseSha256` to the SHA-256 of `LICENSE` at the version tag.
+In `native-runtime.lock.json`, set `kimi.version` to the stable 2.x version of
+`@moonshot-ai/kimi-code` on npm. Find the tag `@moonshot-ai/kimi-code@<version>` in
+[`MoonshotAI/kimi-code`](https://github.com/MoonshotAI/kimi-code/releases). Check that this is a
+published CLI release. The repository also publishes the desktop app.
+
+For each target, download `kimi-code-<target>.tar.gz` (`.zip` on Windows). Check its SHA-256
+against the GitHub asset digest. Set `assetSha256`, `downloadBytes` and the extracted size in
+`installedBytes`. Check the executable's SHA-256 against the platform checksum in the release's
+`manifest.json`. Set `files.kimi` (`files["kimi.exe"]` on Windows) to this hash. Set
+`licenseSha256` to the SHA-256 of `LICENSE` at the tag. Keep `kimi.legacy` unchanged so installed
+1.52.0 copies still pass verification.
+
+Put the five archives and `LICENSE` in one folder. Set `OPENBOT_KIMI_PACKAGES` to its absolute
+path and run `bun scripts/provider-runtime-kimi-e2e.ts`. The script verifies each installation
+and checks the sign-in command on the current platform. Without that variable, it uses test
+packages. Run `bun scripts/kimi-code-carry-over-e2e.ts` to check the chat upgrade.
 
 ## Pin the Devin CLI
 

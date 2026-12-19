@@ -28,6 +28,9 @@ export const messages = defineMessages("preview", {
   "preview.spreadsheet.tooLarge":
     "This spreadsheet is too large to preview. Open or download the file to see all of it.",
   "preview.spreadsheet.truncated": "Preview limited to the first {rows} rows and {columns} columns.",
+  "preview.spreadsheet.editCell": "Edit cell {cell}",
+  "preview.spreadsheet.readCellFailed": "Could not read this cell.",
+  "preview.spreadsheet.saveCellFailed": "Could not save this cell.",
   "preview.document.readFailed": "Could not read this document.",
   "preview.document.empty": "This document has no text to show.",
   "preview.document.truncated": "Preview limited to the first part of the document.",

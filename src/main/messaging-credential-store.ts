@@ -26,6 +26,7 @@ const DISPLAY_NAMES = new Set([
   "whatsappAgentWorkspaceId",
   "whatsappAgentOffset",
   "whatsappAgentOwnerId",
+  "whatsappFailureLanguage",
 ]);
 
 function registerSecrets(values: Record<string, string>): void {

@@ -1,4 +1,6 @@
+import { isAvatarColor } from "../ipc-agent-identity";
 import {
+  type AdminDecoder,
   adminRoute,
   boolean,
   count,
@@ -27,6 +29,10 @@ const IMAGE_BASE64_LIMIT = 699_052;
 
 const kind = (name: string) => ({ kind: oneOf(name) });
 const time = string(5);
+const avatarColor: AdminDecoder = (value) => {
+  if (!isAvatarColor(value)) throw new Error("Invalid admin avatar color.");
+  return value;
+};
 
 const skill = variant({
   marketplace: fields({
@@ -72,22 +78,25 @@ const routine = fields({ name: string(256), instruction: string(100_000), active
 
 const publication = fields({ templateId: identifier, shareUrl: string(2_048), publishedAt: string(64) });
 
-const preview = fields({
-  agentId: identifier,
-  name: string(256),
-  title: string(256),
-  description: string(100_000),
-  avatarSeed: string(128),
-  avatarHue: nullable(count),
-  avatarImage: nullable(
-    fields({ mimeType: oneOf("image/png", "image/jpeg", "image/webp"), data: string(IMAGE_BASE64_LIMIT) }),
-  ),
-  skills: list(skill, 64),
-  routines: list(routine, 128),
-  updatedAt: nullable(string(64)),
-  publication: nullable(publication),
-  skillsError: nullable(string(4_096)),
-});
+const preview = fields(
+  {
+    agentId: identifier,
+    name: string(256),
+    title: string(256),
+    description: string(100_000),
+    avatarSeed: string(128),
+    avatarHue: nullable(count),
+    avatarImage: nullable(
+      fields({ mimeType: oneOf("image/png", "image/jpeg", "image/webp"), data: string(IMAGE_BASE64_LIMIT) }),
+    ),
+    skills: list(skill, 64),
+    routines: list(routine, 128),
+    updatedAt: nullable(string(64)),
+    publication: nullable(publication),
+    skillsError: nullable(string(4_096)),
+  },
+  { avatarColor: nullable(avatarColor) },
+);
 
 export const AGENT_PUBLISH_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [AGENT_PUBLISH_ROUTES.preview, adminRoute(fields({ agentId: identifier }), preview)],

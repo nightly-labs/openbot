@@ -52,10 +52,11 @@ import { D1AuthRepository } from "./d1-auth-repository";
 import { withD1ReplicaReads } from "./d1-request-session";
 import { runApiEffect } from "./effect-runtime";
 import { hostCopySinkName } from "./host-copy-sink-shard";
-import { hostD1WriteTruth } from "./host-d1";
+import { hostD1WriteTruth, withHostD1Truth } from "./host-d1";
 import { HostListCopy, type HostListCopyReply } from "./host-list-copy";
 import { outboxRetriesSpent, outboxRetryAt } from "./host-truth-outbox";
 import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
+import { observedD1 } from "./observed-d1";
 import { RemoteControlPlane, RemoteControlPlaneError, type SignedInAccount } from "./remote-control-plane";
 import { sessionActivity } from "./session-truth";
 import {
@@ -204,7 +205,9 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   #hostsInFlight = 0;
   #bookmark: string | null = null;
   #remote: RemoteControlPlane | null = null;
+  #remoteHostTruth: D1Database | null = null;
   #auth: D1AuthRepository | null = null;
+  #authHostTruth: D1Database | null = null;
   #truth: SessionTruthStore | null = null;
   #billingCopy: BillingCopyStore | null = null;
   #signInNoticeAt: number | null | undefined;
@@ -222,8 +225,10 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   readonly #madeAt = Date.now();
   readonly #hostListCopy = new HostListCopy({
     read: (user, bookmark) =>
-      withD1ReplicaReads(this.env.DB, newerAccountBookmark(this.#bookmark, bookmark), () =>
-        runApiEffect(this.#remoteControlPlane().listHostsWithTransfers(user)),
+      withHostD1Truth(this.env, () =>
+        withD1ReplicaReads(this.env.DB, newerAccountBookmark(this.#bookmark, bookmark), () =>
+          runApiEffect(this.#remoteControlPlane().listHostsWithTransfers(user)),
+        ),
       ).then((listed) => ({ body: listed.value, bookmark: listed.bookmark })),
   });
 
@@ -282,7 +287,7 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     if (this.#ticketsInFlight >= ACCOUNT_LIVE_TICKETS_IN_FLIGHT) return ticketError(request.id, 429, "rate_limited");
     this.#ticketsInFlight += 1;
     try {
-      return await runApiEffect(this.#issueTicket(account, request));
+      return await withHostD1Truth(this.env, () => runApiEffect(this.#issueTicket(account, request)));
     } catch (error) {
       if (error instanceof RemoteControlPlaneError) return ticketError(request.id, error.status, error.code);
       console.error("Account live ticket failed.");
@@ -317,8 +322,10 @@ export class AccountLive extends DurableObject<WorkerBindings> {
     if (this.#hostsInFlight >= ACCOUNT_LIVE_HOSTS_IN_FLIGHT) return hostsError(request.id, 429, "rate_limited");
     this.#hostsInFlight += 1;
     try {
-      const listed = await withD1ReplicaReads(this.env.DB, newerAccountBookmark(this.#bookmark, request.bookmark), () =>
-        runApiEffect(this.#listHosts(account)),
+      const listed = await withHostD1Truth(this.env, () =>
+        withD1ReplicaReads(this.env.DB, newerAccountBookmark(this.#bookmark, request.bookmark), () =>
+          runApiEffect(this.#listHosts(account)),
+        ),
       );
       if (!listed.value) return hostsError(request.id, 401, "unauthorized");
       const reply = encodeAccountLiveHostsReply({
@@ -354,19 +361,25 @@ export class AccountLive extends DurableObject<WorkerBindings> {
   }
 
   #authRepository(): D1AuthRepository {
+    const hostTruth = hostD1WriteTruth(this.env);
+    if (this.#auth && this.#authHostTruth !== hostTruth) this.#auth = null;
+    this.#authHostTruth = hostTruth;
     this.#auth ??=
       activityTruthMode(this.env) === "object"
-        ? new D1AuthRepository(this.env.DB, {
+        ? new D1AuthRepository(observedD1(this.env.DB), {
             activity: sessionActivity(this.env, (work) =>
               this.ctx.waitUntil(runApiEffect(work).catch(() => undefined)),
             ),
-            hostTruth: hostD1WriteTruth(this.env),
+            hostTruth,
           })
-        : new D1AuthRepository(this.env.DB, { hostTruth: hostD1WriteTruth(this.env) });
+        : new D1AuthRepository(observedD1(this.env.DB), { hostTruth });
     return this.#auth;
   }
 
   #remoteControlPlane(): RemoteControlPlane {
+    const hostTruth = hostD1WriteTruth(this.env);
+    if (this.#remote && this.#remoteHostTruth !== hostTruth) this.#remote = null;
+    this.#remoteHostTruth = hostTruth;
     this.#remote ??= new RemoteControlPlane(requireWorkerBindings(this.env), {
       schedule: (work) => this.ctx.waitUntil(runApiEffect(work).catch(() => undefined)),
       localTicketAccount: {

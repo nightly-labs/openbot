@@ -6,6 +6,7 @@ import {
   isAgentProvider,
   isAgentProviderRef,
 } from "./agent-providers";
+import type { AvatarColor } from "./avatar-color";
 import { INPUT_LIMITS } from "./input-limits";
 import { isBoundedString } from "./ipc-bounded-values";
 import { type DynamicRecord, isBoolean, isDynamicRecord, isOneOf, isString } from "./runtime-values";
@@ -45,13 +46,7 @@ export function legacyReasoningEffort(effort: AgentReasoningEffort): LegacyAgent
 export const AVATAR_HUES = [0, 30, 55, 100, 150, 185, 215, 245, 280, 320] as const;
 export type AvatarHue = (typeof AVATAR_HUES)[number];
 
-export type AvatarColor = `#${string}`;
-
-const AVATAR_COLOR_PATTERN = /^#[0-9a-f]{6}$/;
-
-export function isAvatarColor(value: unknown): value is AvatarColor {
-  return isString(value) && AVATAR_COLOR_PATTERN.test(value);
-}
+export { type AvatarColor, isAvatarColor } from "./avatar-color";
 
 const NEUTRAL_SATURATION = 0.15;
 

@@ -1181,15 +1181,25 @@ export class RoutineStore {
     });
   }
 
-  protected updateRunRow(runId: string, status: RoutineRunStatus, error: string | null = null): OwnedRoutineRun {
+  protected updateRunRow(
+    runId: string,
+    status: RoutineRunStatus,
+    error: string | null = null,
+    providerFailures = 0,
+  ): OwnedRoutineRun {
     const current = this.#requireRun(runId);
     if (current.status === status && current.error === error) return current;
-    return this.#mutateRun(runId, `${this.tables.eventPrefix}.run-${status}`, (db, sequence, now) => {
-      db.prepare(
-        `UPDATE ${this.tables.runTable} SET status = ?, error = ?, updated_at = ?, last_event_sequence = ?
+    return this.#mutateRun(
+      runId,
+      `${this.tables.eventPrefix}.run-${status}`,
+      (db, sequence, now) => {
+        db.prepare(
+          `UPDATE ${this.tables.runTable} SET status = ?, error = ?, updated_at = ?, last_event_sequence = ?
          WHERE run_id = ?`,
-      ).run(status, error, now, sequence, runId);
-    });
+        ).run(status, error, now, sequence, runId);
+      },
+      providerFailures,
+    );
   }
 
   protected runForHandleRow(handleId: string): OwnedRoutineRun | null {
@@ -1386,11 +1396,13 @@ export class RoutineStore {
     runId: string,
     eventType: string,
     mutate: (db: OpenBotDatabase["connection"], sequence: number, now: string) => void,
+    providerFailures = 0,
   ): OwnedRoutineRun {
     const current = this.#requireRun(runId);
+    const payload = providerFailures ? { runId, providerFailures } : { runId };
     return this.database.dispatch(
       `${this.tables.commandPrefix}-run:update:${runId}:${randomUUID()}`,
-      [{ aggregateType: this.tables.runAggregate, aggregateId: current.routineId, eventType, payload: { runId } }],
+      [{ aggregateType: this.tables.runAggregate, aggregateId: current.routineId, eventType, payload }],
       (db, sequences) => {
         mutate(db, sequences[0] ?? 0, new Date().toISOString());
         return this.#requireRun(runId);

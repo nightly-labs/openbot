@@ -21,6 +21,7 @@ import {
   pausedChannelState,
 } from "./ChannelParts";
 import { type IntegrationPageSlots, Stepper, UNKNOWN_STATUS, WizardDialog, type WizardLink } from "./IntegrationLayout";
+import { type MessagingStatusProps, MessagingStatusRow } from "./MessagingStatusRow";
 import { messagingStateUnknown } from "./SlackIntegrationPanel";
 
 export type TelegramIntegrationAgent = ChannelAgent;
@@ -28,7 +29,7 @@ export type TelegramOrchestratorChoice = ChannelOrchestratorChoice;
 export type TelegramOrchestratorModels = ChannelOrchestratorModels;
 export type TelegramChatPlace = ConnectTelegramChatInput["place"];
 
-export interface TelegramIntegrationPanelProps extends IntegrationPageSlots {
+export interface TelegramIntegrationPanelProps extends IntegrationPageSlots, MessagingStatusProps {
   agents: TelegramIntegrationAgent[];
   connections: MessagingConnection[];
   busy: boolean;
@@ -185,19 +186,27 @@ export function TelegramIntegrationPanel(props: TelegramIntegrationPanelProps) {
             }
           >
             <ItemGroup class="settings-modal-card">
-              <For each={props.connections}>
+              <For each={props.connections} keyed={(connection) => connection.workspaceId}>
                 {(connection) => (
-                  <ChannelConnectionRow
-                    text={TELEGRAM_TEXT}
-                    logo={<TelegramTile />}
-                    connection={connection}
-                    note={note(connection)}
-                    busy={props.busy}
-                    canReconnect={connection.state !== "removed"}
-                    onReconnect={() => props.onReconnect(connection.workspaceId)}
-                    onSetEnabled={(enabled) => props.onSetEnabled(connection.workspaceId, enabled)}
-                    onDisconnect={() => setDisconnecting(connection)}
-                  />
+                  <>
+                    <ChannelConnectionRow
+                      text={TELEGRAM_TEXT}
+                      logo={<TelegramTile />}
+                      connection={connection()}
+                      note={note(connection())}
+                      busy={props.busy}
+                      canReconnect={connection().state !== "removed"}
+                      onReconnect={() => props.onReconnect(connection().workspaceId)}
+                      onSetEnabled={(enabled) => props.onSetEnabled(connection().workspaceId, enabled)}
+                      onDisconnect={() => setDisconnecting(connection())}
+                    />
+                    <MessagingStatusRow
+                      connection={connection()}
+                      statusMessages={props.statusMessages}
+                      statusServer={props.statusServer}
+                      busy={props.busy}
+                    />
+                  </>
                 )}
               </For>
             </ItemGroup>

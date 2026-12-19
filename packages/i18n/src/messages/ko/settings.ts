@@ -165,6 +165,9 @@ export const messages = {
   "settings.showAgentSteps.title": "에이전트 단계 표시",
   "settings.showAgentSteps.description":
     "이 기기와 브라우저에서 각 턴의 생각, 도구 단계, 메모리 변경을 기본으로 펼쳐서 보여줘요.",
+  "settings.showAcpNotes.title": "ACP 에이전트 메모 표시",
+  "settings.showAcpNotes.description":
+    "이 기기와 브라우저에서 Gemini, Grok 및 기타 ACP 에이전트가 단계 사이에 쓰는 메모를 채팅 메시지로 표시합니다. 일부 메모에는 에이전트의 생각이 들어 있습니다.",
   "settings.compactMessageActions.title": "간단한 메시지 작업",
   "settings.compactMessageActions.description":
     "메시지 옆에 반응, 답장, 더 보기를 표시하고 메시지 사이에 시간을 표시합니다. 끄면 모든 작업과 시간이 각 메시지 아래에 표시됩니다.",
@@ -919,10 +922,13 @@ export const messages = {
   "settings.shortcuts.command.newThread": "새 스레드",
   "settings.shortcuts.command.previousThread": "이전 스레드",
   "settings.shortcuts.command.nextThread": "다음 스레드",
+  "settings.shortcuts.command.previousAgent": "이전 에이전트",
+  "settings.shortcuts.command.nextAgent": "다음 에이전트",
   "settings.shortcuts.command.newAgent": "새 에이전트",
   "settings.shortcuts.command.globalSearch": "전체 검색",
   "settings.shortcuts.command.searchChat": "채팅에서 검색",
   "settings.shortcuts.command.focusComposer": "메시지 입력란으로 이동",
+  "settings.shortcuts.command.toggleDictation": "받아쓰기 시작 또는 중지",
   "settings.shortcuts.command.back": "뒤로",
   "settings.shortcuts.command.forward": "앞으로",
   "settings.shortcuts.command.toggleSidebar": "사이드바 표시 또는 숨기기",

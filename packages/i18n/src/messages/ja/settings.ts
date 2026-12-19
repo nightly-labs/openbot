@@ -168,6 +168,9 @@ export const messages = {
   "settings.showAgentSteps.title": "エージェントのステップを表示",
   "settings.showAgentSteps.description":
     "このデバイスとこのブラウザーで、各ターンの思考、ツールのステップ、メモリーの変更を既定で開きます。",
+  "settings.showAcpNotes.title": "ACP エージェントのメモを表示",
+  "settings.showAcpNotes.description":
+    "このデバイスとこのブラウザーで、Gemini、Grok などの ACP エージェントがステップの間に書くメモをチャットメッセージとして表示します。メモにはエージェントの思考が含まれることがあります。",
   "settings.compactMessageActions.title": "コンパクトなメッセージ操作",
   "settings.compactMessageActions.description":
     "メッセージの横にリアクション、返信、その他を表示し、メッセージの間に時刻を表示します。オフにすると、すべての操作と時刻が各メッセージの下に表示されます。",
@@ -937,10 +940,13 @@ export const messages = {
   "settings.shortcuts.command.newThread": "新しいスレッド",
   "settings.shortcuts.command.previousThread": "前のスレッド",
   "settings.shortcuts.command.nextThread": "次のスレッド",
+  "settings.shortcuts.command.previousAgent": "前のエージェント",
+  "settings.shortcuts.command.nextAgent": "次のエージェント",
   "settings.shortcuts.command.newAgent": "新しいエージェント",
   "settings.shortcuts.command.globalSearch": "すべてを検索",
   "settings.shortcuts.command.searchChat": "チャット内を検索",
   "settings.shortcuts.command.focusComposer": "メッセージ欄にフォーカス",
+  "settings.shortcuts.command.toggleDictation": "音声入力を開始・停止",
   "settings.shortcuts.command.back": "戻る",
   "settings.shortcuts.command.forward": "進む",
   "settings.shortcuts.command.toggleSidebar": "サイドバーの表示/非表示",
