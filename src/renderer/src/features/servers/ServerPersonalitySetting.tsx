@@ -74,31 +74,33 @@ export function ServerPersonalitySetting(
     });
   }
 
+  const selectedStyle = (): ResponseStyle | null => settings()?.responseStyle ?? null;
+  const selectDisabled = (): boolean => props.disabled || !settings();
+
   return (
     <Item>
       <ItemContent>
         <ItemTitle id="server-settings-response-style-label">{t("server.settings.responseStyle")}</ItemTitle>
         <ItemDescription>{loadError() ?? t("server.settings.responseStyleDescription")}</ItemDescription>
       </ItemContent>
-      <Show when={settings()}>
-        {(current) => (
-          <ItemActions>
-            <Select<ResponseStyle>
-              class="settings-modal-select"
-              options={[...RESPONSE_STYLES]}
-              value={current().responseStyle}
-              disabled={props.disabled}
-              placement="bottom-end"
-              onChange={choose}
-              itemComponent={(item) => <SelectItem item={item.item}>{label(item.item.rawValue)}</SelectItem>}
-            >
-              <SelectTrigger size="sm" aria-labelledby="server-settings-response-style-label">
-                <SelectValue<ResponseStyle>>{(state) => label(state.selectedOption())}</SelectValue>
-              </SelectTrigger>
-              <SelectContent mount={props.menuMount} />
-            </Select>
-          </ItemActions>
-        )}
+      <Show when={!loadError()}>
+        <ItemActions>
+          <Select<ResponseStyle>
+            class="settings-modal-select"
+            options={[...RESPONSE_STYLES]}
+            value={selectedStyle()}
+            placeholder={t("common.loading")}
+            disabled={selectDisabled()}
+            placement="bottom-end"
+            onChange={choose}
+            itemComponent={(item) => <SelectItem item={item.item}>{label(item.item.rawValue)}</SelectItem>}
+          >
+            <SelectTrigger size="sm" aria-labelledby="server-settings-response-style-label">
+              <SelectValue<ResponseStyle>>{(state) => label(state.selectedOption())}</SelectValue>
+            </SelectTrigger>
+            <SelectContent mount={props.menuMount} />
+          </Select>
+        </ItemActions>
       </Show>
     </Item>
   );
