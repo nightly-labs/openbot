@@ -123,7 +123,7 @@ client.on("request", (request) => {
     arguments: call.arguments,
   };
   const resolved = params.tool === "tool_call" ? resolveDeferredTool(params, "pi") : params;
-  answer(params)
+  void answer(params)
     .catch((error: unknown) => openBotToolFailure(error instanceof Error ? error.message : String(error)))
     .then((response) => {
       calls.push({
