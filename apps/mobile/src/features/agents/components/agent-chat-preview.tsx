@@ -33,7 +33,7 @@ function PreviewBubble({
 }: {
   text: string;
   serverId: string;
-  onHeight?: (height: number) => void;
+  onHeight: (height: number) => void;
 }) {
   const agents = useMobileWorkspaceSelector((workspace) => workspace.agents, sameAgentsApartFromMessage);
   const foreground = useThemeColor("foreground");
@@ -42,7 +42,7 @@ function PreviewBubble({
     <View
       className="max-w-full self-start rounded-[30px] bg-control/60 px-4 py-3"
       style={{ borderCurve: "circular" }}
-      onLayout={onHeight ? (event) => onHeight(event.nativeEvent.layout.height) : undefined}
+      onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
     >
       <ChatMarkdown
         agents={agents}
@@ -59,19 +59,20 @@ function PreviewBubble({
 export function useAgentChatPreview(agent: MobileAgent) {
   const fontScale = useFontScale();
   const screenWidth = useColumnWidth();
-  const [measuring, setMeasuring] = useState(false);
-  const [bubbleHeight, setBubbleHeight] = useState<number | null>(null);
+  const [measured, setMeasured] = useState<{ key: string; height: number } | null>(null);
   const width = screenWidth - 2 * SIDE_INSET;
   const bubbleWidth = width - 2 * SIDE_INSET;
   const text = previewText(agent.preview);
+  const key = `${text}|${bubbleWidth}|${fontScale}`;
+  const bubbleHeight = measured?.key === key ? measured.height : null;
 
   const fallbackLines = Math.ceil((text.length * FALLBACK_CHARACTER_WIDTH * fontScale) / (bubbleWidth - 32));
   const estimatedBubbleHeight = bubbleHeight ?? 24 + Math.max(1, fallbackLines) * FALLBACK_LINE_HEIGHT * fontScale;
   const height = HEADER_HEIGHT + 1 + (text ? estimatedBubbleHeight + 2 * BUBBLE_MARGIN : 0);
 
-  const preview = isIOS ? (
+  return isIOS ? (
     <Link.Preview style={{ width, height }}>
-      <View className="flex-1 bg-background">
+      <View className="flex-1 bg-background" style={{ width }}>
         <View className="flex-row items-center gap-3 px-4" style={{ height: HEADER_HEIGHT }}>
           <BloubAvatar
             agentId={agent.id}
@@ -92,24 +93,10 @@ export function useAgentChatPreview(agent: MobileAgent) {
             className="min-h-0 flex-1 overflow-hidden"
             style={{ padding: BUBBLE_MARGIN, paddingHorizontal: SIDE_INSET }}
           >
-            <PreviewBubble text={text} serverId={agent.serverId} />
+            <PreviewBubble text={text} serverId={agent.serverId} onHeight={(height) => setMeasured({ key, height })} />
           </View>
         ) : null}
       </View>
     </Link.Preview>
   ) : null;
-
-  const measurer =
-    measuring && text ? (
-      <View
-        pointerEvents="none"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={{ position: "absolute", left: 0, top: 0, width: bubbleWidth, opacity: 0 }}
-      >
-        <PreviewBubble text={text} serverId={agent.serverId} onHeight={setBubbleHeight} />
-      </View>
-    ) : null;
-
-  return { preview, measurer, onPressIn: isIOS ? () => setMeasuring(true) : undefined };
 }

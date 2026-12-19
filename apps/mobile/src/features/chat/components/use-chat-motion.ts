@@ -141,6 +141,7 @@ export function useChatMotion(
   const [atLatest, setAtLatest] = useState(false);
   const [atScrollEnd, setAtScrollEnd] = useState(false);
   const [sendLanding, setSendLanding] = useState(false);
+  const sendStarted = useRef(false);
   const landingSend = useRef(0);
   const landedSend = useRef(0);
   const atScrollEndNow = useRef(false);
@@ -449,6 +450,7 @@ export function useChatMotion(
     const baseline = current.current.lastUserId;
     const first = baseline === null;
     pending.current = { baseline, first, fromLatest: atLatestNow.current };
+    sendStarted.current = true;
     setSendSettling(true);
     landingSend.current += 1;
     setSendLanding(true);
@@ -465,6 +467,8 @@ export function useChatMotion(
     keyboardFreeze.set(true);
   }, [beginSend, keyboardHeight, keyboardOffset, keyboardDismissed, keyboardFreeze]);
   const cancelSend = useCallback(() => {
+    if (!sendStarted.current) return;
+    sendStarted.current = false;
     pending.current = null;
     releaseSendFreeze();
     setSendSettling(false);

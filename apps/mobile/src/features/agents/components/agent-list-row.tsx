@@ -185,7 +185,6 @@ const AgentRowBody = memo(function AgentRowBody({
         if (event.nativeEvent.actionName === "pin") onPin();
       }}
       className="w-full"
-      onPressIn={opensMainChat ? agentChatPreview.onPressIn : undefined}
       onOpen={prefetchChat}
       delayLongPress={longPressDelay}
       onLongPress={onLongPress}
@@ -217,7 +216,6 @@ const AgentRowBody = memo(function AgentRowBody({
               {previewLine}
             </Typography.Paragraph>
           </View>
-          {agentChatPreview.measurer}
         </View>
       )}
     </ChatLinkPressable>
@@ -233,7 +231,7 @@ const AgentRowBody = memo(function AgentRowBody({
     <AgentContextMenuLink
       agent={agent}
       href={openHref}
-      preview={opensMainChat ? agentChatPreview.preview : null}
+      preview={opensMainChat ? agentChatPreview : null}
       dormant={dormant}
     >
       {row}
