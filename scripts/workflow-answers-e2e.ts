@@ -642,6 +642,57 @@ try {
     stepOf(detail, "agent"),
   );
 
+  const MAILBOX_DOWN = "The mailbox could not be accessed.";
+  const reportFailure = (deliveryId: string, reply: string) => {
+    const turnId = `turn-${deliveryId}`;
+    deliveries.set(deliveryId, { status: "completed", turnId, error: MAILBOX_DOWN });
+    turnAnswers.set(turnId, reply);
+  };
+
+  const failedWithTool = await startRun(workflows, "Reported failure with the tool answer", findingsGraph());
+  await runUntil(workflows, failedWithTool, (run) => stepOf(run, "agent")?.status === "running");
+  const failedWithToolDelivery = report.handoffs.at(-1)?.deliveryId ?? "";
+  const noticesBefore = report.notices.length;
+  await answerTool({ answer: { summary: "Mailbox not available", issues: ["mailbox"] } }, [failedWithToolDelivery]);
+  reportFailure(failedWithToolDelivery, "I could not open the mailbox.");
+  detail = await runUntil(workflows, failedWithTool, ended);
+  check(
+    "a reported failure keeps the tool answer, and the check after it takes its branch (#31542)",
+    stepOf(detail, "agent")?.status === "done" &&
+      stepOf(detail, "agent")?.output === '{"summary":"Mailbox not available","issues":["mailbox"]}' &&
+      stepOf(detail, "gate")?.branch === "no" &&
+      stepOf(detail, "broken")?.status === "done" &&
+      report.notices.length === noticesBefore + 1,
+    detail.steps,
+  );
+
+  const failedWithReply = await startRun(workflows, "Reported failure with a fitting reply", findingsGraph());
+  await runUntil(workflows, failedWithReply, (run) => stepOf(run, "agent")?.status === "running");
+  reportFailure(
+    report.handoffs.at(-1)?.deliveryId ?? "",
+    'I could not open the mailbox.\n{"summary":"Mailbox not available","issues":["mailbox"]}',
+  );
+  detail = await runUntil(workflows, failedWithReply, ended);
+  check(
+    "a reported failure keeps a reply that fits the answer fields",
+    stepOf(detail, "agent")?.status === "done" && stepOf(detail, "broken")?.status === "done",
+    detail.steps,
+  );
+
+  const failedNoAnswer = await startRun(workflows, "Reported failure with no answer", findingsGraph());
+  await runUntil(workflows, failedNoAnswer, (run) => stepOf(run, "agent")?.status === "running");
+  const handoffsBeforeFailure = report.handoffs.length;
+  reportFailure(report.handoffs.at(-1)?.deliveryId ?? "", "I could not open the mailbox.");
+  detail = await runUntil(workflows, failedNoAnswer, ended);
+  check(
+    "a reported failure with no fitting answer fails with the reason and asks for no correction",
+    stepOf(detail, "agent")?.status === "failed" &&
+      stepOf(detail, "agent")?.error === MAILBOX_DOWN &&
+      stepOf(detail, "gate")?.status !== "done" &&
+      report.handoffs.length === handoffsBeforeFailure,
+    { steps: detail.steps, handoffs: report.handoffs.length - handoffsBeforeFailure },
+  );
+
   const hook = await tool("edit_workflow", {
     title: "Webhook test",
     ops: [
