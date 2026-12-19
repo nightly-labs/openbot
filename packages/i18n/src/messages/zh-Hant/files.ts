@@ -104,7 +104,7 @@ export const messages = {
   "files.folder.changeFailed": "無法更改資料夾",
   "files.drag.onlyAgent": "只能在 {name} 內移動",
   "files.drag.mixedAgents": "不能同時移動多個智慧體的檔案",
-  "files.action.reveal": "在訪達中顯示",
+  "files.action.reveal": "在資料夾中顯示",
   "files.action.showInChat": "在聊天中顯示",
   "files.action.moreActions": "更多關於 {name} 的操作",
   "files.status.missing": "找不到檔案",

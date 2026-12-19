@@ -7,7 +7,7 @@ export const messages = {
   "preview.panel.copy": "파일 텍스트 복사",
   "preview.panel.openExternally": "외부 앱에서 파일 열기",
   "preview.panel.download": "파일 다운로드",
-  "preview.panel.reveal": "Finder에서 파일 보기",
+  "preview.panel.reveal": "폴더에서 파일 보기",
   "preview.panel.transfer.title": "서버에서 다운로드 중",
   "preview.panel.transfer.speed": "{size}/초",
   "preview.panel.transfer.timeLeft": "{time} 남음",

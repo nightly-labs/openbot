@@ -7,7 +7,7 @@ export const messages = {
   "preview.panel.copy": "Bestandstekst kopiëren",
   "preview.panel.openExternally": "Bestand extern openen",
   "preview.panel.download": "Bestand downloaden",
-  "preview.panel.reveal": "Toon bestand in Finder",
+  "preview.panel.reveal": "Toon bestand in map",
   "preview.panel.transfer.title": "Downloaden van server",
   "preview.panel.transfer.speed": "{size}/s",
   "preview.panel.transfer.timeLeft": "nog {time}",

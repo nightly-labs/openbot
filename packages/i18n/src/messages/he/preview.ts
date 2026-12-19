@@ -7,7 +7,7 @@ export const messages = {
   "preview.panel.copy": "העתקת טקסט הקובץ",
   "preview.panel.openExternally": "פתיחת הקובץ באפליקציה חיצונית",
   "preview.panel.download": "הורדת הקובץ",
-  "preview.panel.reveal": "הצגת הקובץ ב-Finder",
+  "preview.panel.reveal": "הצגת הקובץ בתיקייה",
   "preview.panel.transfer.title": "מוריד מהשרת",
   "preview.panel.transfer.speed": "{size}/ש׳",
   "preview.panel.transfer.timeLeft": "נותרו {time}",

@@ -97,7 +97,7 @@ export const messages = {
   "files.folder.changeFailed": "폴더를 변경할 수 없어요",
   "files.drag.onlyAgent": "{name} 안에서만 이동할 수 있어요",
   "files.drag.mixedAgents": "여러 에이전트의 파일은 함께 이동할 수 없어요",
-  "files.action.reveal": "Finder에서 보기",
+  "files.action.reveal": "폴더에서 보기",
   "files.action.showInChat": "채팅에서 보기",
   "files.action.moreActions": "{name} 추가 작업",
   "files.status.missing": "찾을 수 없음",

@@ -7,7 +7,7 @@ export const messages = {
   "preview.panel.copy": "Dosya metnini kopyala",
   "preview.panel.openExternally": "Dosyayı dışarıda aç",
   "preview.panel.download": "Dosyayı bilgisayara indir",
-  "preview.panel.reveal": "Dosyayı Finder'da aç",
+  "preview.panel.reveal": "Dosyayı klasörde göster",
   "preview.panel.transfer.title": "Sunucudan indiriliyor",
   "preview.panel.transfer.speed": "{size}/sn",
   "preview.panel.transfer.timeLeft": "{time} kaldı",

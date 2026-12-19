@@ -138,7 +138,7 @@ export const messages = {
   "files.folder.changeFailed": "Nie udało się zmienić folderów",
   "files.drag.onlyAgent": "Można przenieść tylko w obrębie {name}",
   "files.drag.mixedAgents": "Plików kilku agentów nie można przenieść razem",
-  "files.action.reveal": "Pokaż w Finderze",
+  "files.action.reveal": "Pokaż w folderze",
   "files.action.showInChat": "Pokaż w czacie",
   "files.action.moreActions": "Więcej akcji: {name}",
   "files.status.missing": "Nie znaleziono",

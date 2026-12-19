@@ -109,7 +109,7 @@ export const messages = {
   "files.folder.changeFailed": "לא ניתן לשנות את התיקיות",
   "files.drag.onlyAgent": "אפשר להעביר רק בתוך {name}",
   "files.drag.mixedAgents": "אי אפשר להעביר יחד קבצים של יותר מסוכן אחד",
-  "files.action.reveal": "הצגה ב-Finder",
+  "files.action.reveal": "הצגה בתיקייה",
   "files.action.showInChat": "הצגה בצ'אט",
   "files.action.moreActions": "פעולות נוספות עבור {name}",
   "files.status.missing": "לא נמצא",

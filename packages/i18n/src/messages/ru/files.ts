@@ -143,7 +143,7 @@ export const messages = {
   "files.folder.changeFailed": "Не удалось изменить папки",
   "files.drag.onlyAgent": "Можно переместить только внутри {name}",
   "files.drag.mixedAgents": "Файлы нескольких агентов нельзя переместить вместе",
-  "files.action.reveal": "Показать в Finder",
+  "files.action.reveal": "Показать в папке",
   "files.action.showInChat": "Найти в чате",
   "files.action.moreActions": "Ещё действия: {name}",
   "files.status.missing": "Отсутствует",
