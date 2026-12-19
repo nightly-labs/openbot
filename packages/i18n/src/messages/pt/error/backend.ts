@@ -405,6 +405,16 @@ export const messages = {
     "{provider} não conseguiu iniciar o servidor MCP {name}, porque o servidor não está disponível agora. Aguarde alguns minutos e depois inicie um novo chat para tentar de novo.",
   "error.backend.mcpServerUnreachableInProvider":
     "{provider} não conseguiu acessar o servidor MCP {name}. Abra {name} na Loja, Apps, e confira se o endereço está correto e se o servidor está em execução. Depois inicie um novo chat para tentar de novo.",
+  "error.backend.mcpServerProgramNotFoundForProvider":
+    "{provider} não conseguiu iniciar o servidor MCP {name} porque o OpenBot não encontrou o programa dele. Inicie um novo chat para tentar novamente. Se ainda não iniciar, abra {name} na Loja, Apps, escolha Editar e verifique o comando.",
+  "error.backend.mcpServerNameConflictForProvider":
+    "{provider} não pode usar o servidor MCP {name} porque outro servidor MCP tem o mesmo nome para {provider}. Abra {name} na Loja, Apps, escolha Editar e dê outro nome a ele.",
+  "error.backend.mcpServerWorkingDirectoryForProvider":
+    "{provider} não pode iniciar o servidor MCP {name} porque {provider} não pode iniciar um servidor em uma pasta de trabalho. Agentes com outros provedores ainda podem usar {name}.",
+  "error.backend.mcpServerOverLimitForProvider":
+    "Os agentes de {provider} não recebem o servidor MCP {name} porque só podem usar um número limitado de servidores MCP. Para usar {name}, desative um servidor MCP de que os agentes não precisam.",
+  "error.backend.mcpServerConnectionForProvider":
+    "{provider} não conseguiu usar o servidor MCP {name} porque o OpenBot não conseguiu preparar a conexão dele. Reinicie o OpenBot e tente novamente.",
   "error.backend.githubToolsNotStarted":
     "{provider} não conseguiu obter as ferramentas do GitHub, porque o GitHub não respondeu. Abra o GitHub na Loja, Apps, e conecte-o de novo se ele pedir. Depois inicie um novo chat para tentar de novo.",
   "error.backend.computerUseNotStarted":

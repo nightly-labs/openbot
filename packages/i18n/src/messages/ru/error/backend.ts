@@ -393,6 +393,16 @@ export const messages = {
     "{provider} не может запустить MCP-сервер {name}, потому что сервер сейчас недоступен. Подождите несколько минут, затем начните новый чат, чтобы попробовать снова.",
   "error.backend.mcpServerUnreachableInProvider":
     "{provider} не может подключиться к MCP-серверу {name}. Откройте {name} в разделе Каталог, Приложения и проверьте, что адрес указан верно и сервер запущен. Затем начните новый чат, чтобы попробовать снова.",
+  "error.backend.mcpServerProgramNotFoundForProvider":
+    "{provider} не может запустить MCP-сервер {name}, потому что OpenBot не нашёл его программу. Начните новый чат, чтобы повторить попытку. Если сервер всё равно не запускается, откройте {name} в разделе Каталог, Приложения, выберите «Изменить» и проверьте его команду.",
+  "error.backend.mcpServerNameConflictForProvider":
+    "{provider} не может использовать MCP-сервер {name}, потому что у другого MCP-сервера такое же имя для {provider}. Откройте {name} в разделе Каталог, Приложения, выберите «Изменить» и дайте ему другое имя.",
+  "error.backend.mcpServerWorkingDirectoryForProvider":
+    "{provider} не может запустить MCP-сервер {name}, потому что {provider} не может запускать сервер в рабочей папке. Агенты с другими провайдерами могут по-прежнему использовать {name}.",
+  "error.backend.mcpServerOverLimitForProvider":
+    "Агенты {provider} не получают MCP-сервер {name}, потому что они могут использовать только ограниченное число серверов MCP. Чтобы использовать {name}, выключите сервер MCP, который агентам не нужен.",
+  "error.backend.mcpServerConnectionForProvider":
+    "{provider} не может использовать MCP-сервер {name}, потому что OpenBot не смог подготовить его подключение. Перезапустите OpenBot и повторите попытку.",
   "error.backend.githubToolsNotStarted":
     "{provider} не может получить инструменты GitHub, потому что GitHub не ответил. Откройте GitHub в разделе Каталог, Приложения и подключите его снова, если он попросит. Затем начните новый чат, чтобы попробовать снова.",
   "error.backend.computerUseNotStarted":

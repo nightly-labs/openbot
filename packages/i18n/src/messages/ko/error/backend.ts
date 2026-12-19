@@ -378,6 +378,16 @@ export const messages = {
     "서버를 지금 사용할 수 없어 {provider}이(가) MCP 서버 {name}을(를) 시작할 수 없었어요. 몇 분 기다린 후 새 채팅을 시작해 다시 시도하세요.",
   "error.backend.mcpServerUnreachableInProvider":
     "{provider}이(가) MCP 서버 {name}에 연결할 수 없었어요. 마켓플레이스, 앱에서 {name}을(를) 열고 주소가 올바른지, 서버가 실행 중인지 확인하세요. 그런 다음 새 채팅을 시작해 다시 시도하세요.",
+  "error.backend.mcpServerProgramNotFoundForProvider":
+    "OpenBot이 프로그램을 찾지 못해서 {provider}이(가) MCP 서버 {name}을(를) 시작할 수 없었어요. 새 채팅을 시작해서 다시 시도해 주세요. 그래도 시작되지 않으면 마켓플레이스, 앱에서 {name}을(를) 열고 편집을 선택한 뒤 명령을 확인해 주세요.",
+  "error.backend.mcpServerNameConflictForProvider":
+    "다른 MCP 서버가 {provider}에서 같은 이름을 쓰고 있어서 {provider}은(는) MCP 서버 {name}을(를) 사용할 수 없어요. 마켓플레이스, 앱에서 {name}을(를) 열고 편집을 선택한 뒤 다른 이름을 지정해 주세요.",
+  "error.backend.mcpServerWorkingDirectoryForProvider":
+    "{provider}은(는) 작업 폴더에서 서버를 시작할 수 없어서 MCP 서버 {name}을(를) 시작할 수 없어요. 다른 제공자의 에이전트는 계속 {name}을(를) 사용할 수 있어요.",
+  "error.backend.mcpServerOverLimitForProvider":
+    "{provider} 에이전트는 정해진 수의 MCP 서버만 쓸 수 있어서 MCP 서버 {name}을(를) 받지 못해요. {name}을(를) 쓰려면 에이전트에 필요 없는 MCP 서버를 꺼 주세요.",
+  "error.backend.mcpServerConnectionForProvider":
+    "OpenBot이 연결을 준비할 수 없어서 {provider}이(가) MCP 서버 {name}을(를) 사용할 수 없었어요. OpenBot을 다시 시작한 후 시도해 주세요.",
   "error.backend.githubToolsNotStarted":
     "GitHub가 응답하지 않아 {provider}이(가) GitHub 도구를 가져올 수 없었어요. 마켓플레이스, 앱에서 GitHub를 열고, 요청하면 다시 연결하세요. 그런 다음 새 채팅을 시작해 다시 시도하세요.",
   "error.backend.computerUseNotStarted":

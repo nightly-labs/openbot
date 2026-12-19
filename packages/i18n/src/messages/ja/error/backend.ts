@@ -408,6 +408,16 @@ export const messages = {
     "サーバーが現在利用できないため、{provider} は MCP サーバー {name} を起動できませんでした。数分待ってから新しいチャットを開始して、もう一度お試しください。",
   "error.backend.mcpServerUnreachableInProvider":
     "{provider} は MCP サーバー {name} に接続できませんでした。マーケットプレイス、アプリで {name} を開き、アドレスが正しいことと、サーバーが動作していることを確認してください。その後、新しいチャットを開始して、もう一度お試しください。",
+  "error.backend.mcpServerProgramNotFoundForProvider":
+    "OpenBot がプログラムを見つけられなかったため、{provider} は MCP サーバー {name} を起動できませんでした。新しいチャットを開始して、もう一度お試しください。それでも起動しない場合は、マーケットプレイス、アプリで {name} を開き、「編集」を選択してコマンドを確認してください。",
+  "error.backend.mcpServerNameConflictForProvider":
+    "別の MCP サーバーが {provider} で同じ名前を使っているため、{provider} は MCP サーバー {name} を使えません。マーケットプレイス、アプリで {name} を開き、「編集」を選択して別の名前を付けてください。",
+  "error.backend.mcpServerWorkingDirectoryForProvider":
+    "{provider} は作業フォルダーでサーバーを起動できないため、MCP サーバー {name} を起動できません。ほかのプロバイダーのエージェントは引き続き {name} を使えます。",
+  "error.backend.mcpServerOverLimitForProvider":
+    "{provider} のエージェントが使える MCP サーバーの数には上限があるため、MCP サーバー {name} は渡されません。{name} を使うには、エージェントに不要な MCP サーバーをオフにしてください。",
+  "error.backend.mcpServerConnectionForProvider":
+    "OpenBot が接続を準備できなかったため、{provider} は MCP サーバー {name} を使用できませんでした。OpenBot を再起動してから、もう一度お試しください。",
   "error.backend.githubToolsNotStarted":
     "GitHub が応答しなかったため、{provider} は GitHub のツールを取得できませんでした。マーケットプレイス、アプリで GitHub を開き、求められた場合はもう一度接続してください。その後、新しいチャットを開始して、もう一度お試しください。",
   "error.backend.computerUseNotStarted":

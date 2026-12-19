@@ -362,6 +362,16 @@ export const messages = {
     "{provider} לא הצליח להפעיל את שרת ה-MCP {name}, כי השרת לא זמין כרגע. יש להמתין כמה דקות ואז להתחיל צ׳אט חדש כדי לנסות שוב.",
   "error.backend.mcpServerUnreachableInProvider":
     "{provider} לא הצליח להגיע לשרת ה-MCP {name}. יש לפתוח את {name} בחנות, אפליקציות, ולוודא שהכתובת שלו נכונה ושהשרת פועל. לאחר מכן יש להתחיל צ׳אט חדש כדי לנסות שוב.",
+  "error.backend.mcpServerProgramNotFoundForProvider":
+    "{provider} לא הצליח להפעיל את שרת ה-MCP {name}, כי OpenBot לא מצא את התוכנה שלו. אפשר להתחיל צ׳אט חדש כדי לנסות שוב. אם הוא עדיין לא מופעל, יש לפתוח את {name} בחנות, אפליקציות, לבחור עריכה ולבדוק את הפקודה שלו.",
+  "error.backend.mcpServerNameConflictForProvider":
+    "{provider} לא יכול להשתמש בשרת ה-MCP {name}, כי לשרת MCP אחר יש אותו שם עבור {provider}. יש לפתוח את {name} בחנות, אפליקציות, לבחור עריכה ולתת לו שם אחר.",
+  "error.backend.mcpServerWorkingDirectoryForProvider":
+    "{provider} לא יכול להפעיל את שרת ה-MCP {name}, כי {provider} לא יכול להפעיל שרת בתיקיית עבודה. סוכנים עם ספקים אחרים עדיין יכולים להשתמש ב-{name}.",
+  "error.backend.mcpServerOverLimitForProvider":
+    "הסוכנים של {provider} לא מקבלים את שרת ה-MCP {name}, כי הם יכולים להשתמש רק במספר מוגבל של שרתי MCP. כדי להשתמש ב-{name}, יש לכבות שרת MCP שהסוכנים לא צריכים.",
+  "error.backend.mcpServerConnectionForProvider":
+    "{provider} לא הצליח להשתמש בשרת ה-MCP {name}, כי OpenBot לא הצליח להכין את החיבור שלו. יש להפעיל מחדש את OpenBot ולנסות שוב.",
   "error.backend.githubToolsNotStarted":
     "{provider} לא הצליח לקבל את כלי GitHub, כי GitHub לא ענה. יש לפתוח את GitHub בחנות, אפליקציות, ולחבר אותו שוב אם הוא מבקש. לאחר מכן יש להתחיל צ׳אט חדש כדי לנסות שוב.",
   "error.backend.computerUseNotStarted":
