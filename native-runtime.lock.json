@@ -293,6 +293,14 @@
         "files": {
           "cua-driver.exe": "343d6e7667e2851e3c914c43bbdc9589220c9369e686665595c49f868e185042"
         }
+      },
+      "win32-arm64": {
+        "asset": "cua-driver-rs-0.73.7-windows-arm64-binary.zip",
+        "assetSha256": "61699be20963de8b535d60717da7c5205e416656da2d4e112dd13ccf46590190",
+        "downloadBytes": 30931930,
+        "files": {
+          "cua-driver.exe": "a5347f729c59f60bce890511d5f0a8bda6864a66c130a554d1d4e75b742640d8"
+        }
       }
     }
   },
