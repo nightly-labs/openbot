@@ -277,7 +277,7 @@
     "test:file-change-approval-target": "bun scripts/file-change-approval-target-e2e.ts",
     "test:agent-browser-profile-tool": "bun scripts/agent-browser-profile-tool-e2e.ts",
     "test:agent-folders-tool": "bun scripts/agent-folders-tool-e2e.ts",
-    "test:agent-delete-tool": "bun scripts/agent-delete-tool-e2e.ts",
+    "test:agent-delete-tool": "bun scripts/agent-delete-tool-e2e.ts && bun scripts/delete-history-session-files-e2e.ts",
     "test:agent-commit-co-author-tool": "bun scripts/agent-commit-co-author-tool-e2e.ts",
     "test:browser:google-live": "bun scripts/browser-smoke.ts --google-live",
     "test:browser:whatsapp-live": "bun scripts/browser-smoke.ts --whatsapp-live",

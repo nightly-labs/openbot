@@ -2126,8 +2126,10 @@ Only after the switch is stored, `saveWorkSteps` writes the rendered steps of th
 are retired before the write, so a turn that starts during it keeps its new session and reads the
 provider instead. The file is
 deleted and reconciled with the other session files, and a file that does not parse counts as no
-capture. The handoff does not read a provider. A session without a capture, such as one that no
-client held, gives no steps. `readCapturedSteps` (`src/backend/agent/handoff-tool-steps.ts`) renders
+capture. "Delete history" of an agent chat or a channel deletes the handoff and work-step files
+of each session of that thread after the sessions are released; the session rows stay inactive.
+The handoff does not read a provider. A session without a capture, such as one that no client
+held, gives no steps. `readCapturedSteps` (`src/backend/agent/handoff-tool-steps.ts`) renders
 the work log: commands with exit code and output tail, changed file paths, tool
 calls, searches and progress notes. The handoff adds the steps of each turn that matches a
 transcript message. Each field is redacted before it is cut, and each turn has a
