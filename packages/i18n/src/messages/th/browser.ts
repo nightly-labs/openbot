@@ -44,6 +44,7 @@ export const messages = {
   "browser.goBack": "ย้อนกลับ",
   "browser.goForward": "ไปข้างหน้า",
   "browser.reload": "โหลดหน้าเว็บซ้ำ",
+  "browser.reloadWarning": "การโหลดใหม่จะล้างข้อมูลที่ยังไม่ได้บันทึก และอาจทำให้ต้องเริ่มการตรวจสอบความปลอดภัยอีกครั้ง",
   "browser.stopLoading": "หยุดโหลด",
   "browser.recording.label": "กำลังบันทึกเบราว์เซอร์",
   "browser.recording.badge": "REC",

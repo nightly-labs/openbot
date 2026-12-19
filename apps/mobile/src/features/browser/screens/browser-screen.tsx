@@ -7,6 +7,7 @@ import { useThemeColor } from "heroui-native/hooks";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   ActionSheetIOS,
+  Alert,
   TextInput,
   type TextInputInstance,
   type TextInputKeyPressEvent,
@@ -92,6 +93,7 @@ const FADE: CSSTransitionProperties = {
 
 const BROWSER_SUPPORT_FIELDS: { [Field in keyof MobileBrowserViewSupport]: Field } = {
   view: "view",
+  takeoverReload: "takeoverReload",
   clipboard: "clipboard",
   contextMenu: "contextMenu",
   viewport: "viewport",
@@ -106,6 +108,7 @@ function sameBrowserSupport(previous: MobileBrowserViewSupport, next: MobileBrow
 
 const NO_SUPPORT: MobileBrowserViewSupport = {
   view: false,
+  takeoverReload: false,
   clipboard: false,
   contextMenu: false,
   viewport: false,
@@ -324,12 +327,23 @@ function BrowserView({
     );
   };
 
+  const takeoverReload = support.takeoverReload && !!tab && takeover?.tabId === tab.id && !takeover.secret;
   const reload = () => {
     if (!tab) return;
     void haptics.impact("soft");
-    void controlBrowserTab(agent.serverId, { type: "reload", tabId: tab.id }).catch((error: unknown) =>
-      showFailureAlert(error, "browser", t("mobile.browser.notice.navigateFailed")),
-    );
+    const run = () => {
+      void controlBrowserTab(agent.serverId, { type: "reload", tabId: tab.id }).then(
+        () => {
+          if (takeoverReload) onReconnect();
+        },
+        (error: unknown) => showFailureAlert(error, "browser", t("mobile.browser.notice.navigateFailed")),
+      );
+    };
+    if (!takeoverReload) return run();
+    Alert.alert(t("mobile.browser.reload"), t("mobile.browser.reloadWarning"), [
+      { text: t("common.cancel"), style: "cancel" },
+      { text: t("mobile.browser.reload"), style: "destructive", onPress: run },
+    ]);
   };
 
   const loadUrl = (url: string) => {
@@ -630,6 +644,11 @@ function BrowserView({
               <Typography.Paragraph align="center" className="text-muted">
                 {status.text}
               </Typography.Paragraph>
+              {takeoverReload && online && allowed ? (
+                <Button variant="secondary" onPress={reload}>
+                  <Button.Label>{t("mobile.browser.reload")}</Button.Label>
+                </Button>
+              ) : null}
               {status.action === "reconnect" && online ? (
                 <Button
                   variant="secondary"

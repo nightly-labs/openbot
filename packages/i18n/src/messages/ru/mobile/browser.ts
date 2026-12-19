@@ -10,6 +10,8 @@ export const messages = {
   "mobile.browser.trackpadMode": "Режим трекпада",
   "mobile.browser.recenterPointer": "Вернуть указатель в центр",
   "mobile.browser.reload": "Обновить страницу",
+  "mobile.browser.reloadWarning":
+    "При перезагрузке несохранённые данные исчезнут. Возможно, потребуется повторить проверку безопасности.",
   "mobile.browser.previousPage": "Предыдущая страница",
   "mobile.browser.nextPage": "Следующая страница",
   "mobile.browser.share": "Поделиться",

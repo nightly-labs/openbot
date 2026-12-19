@@ -44,6 +44,7 @@ export const messages = {
   "browser.goBack": "חזרה",
   "browser.goForward": "קדימה",
   "browser.reload": "טעינת הדף מחדש",
+  "browser.reloadWarning": "טעינה מחדש תמחק נתונים שלא נשמרו ועלולה לאפס את בדיקת האבטחה.",
   "browser.stopLoading": "עצירת הטעינה",
   "browser.recording.label": "הקלטת דפדפן פעילה",
   "browser.recording.badge": "REC",

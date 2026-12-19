@@ -10,6 +10,7 @@ export const messages = {
   "mobile.browser.trackpadMode": "وضع لوحة اللمس",
   "mobile.browser.recenterPointer": "إعادة المؤشر إلى المنتصف",
   "mobile.browser.reload": "إعادة تحميل الصفحة",
+  "mobile.browser.reloadWarning": "تؤدي إعادة التحميل إلى مسح البيانات غير المحفوظة وقد تعيد بدء التحقق الأمني.",
   "mobile.browser.previousPage": "الصفحة السابقة",
   "mobile.browser.nextPage": "الصفحة التالية",
   "mobile.browser.share": "مشاركة",

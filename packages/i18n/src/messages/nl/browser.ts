@@ -44,6 +44,8 @@ export const messages = {
   "browser.goBack": "Terug",
   "browser.goForward": "Vooruit",
   "browser.reload": "Pagina opnieuw laden",
+  "browser.reloadWarning":
+    "Bij het opnieuw laden gaan niet-opgeslagen gegevens verloren en kan de beveiligingscontrole opnieuw beginnen.",
   "browser.stopLoading": "Laden stoppen",
   "browser.recording.label": "Browseropname actief",
   "browser.recording.badge": "REC",

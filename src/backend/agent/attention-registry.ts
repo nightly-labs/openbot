@@ -664,7 +664,7 @@ interface PendingBrowserTakeover {
   personCancelled?: true;
   vaultNotSaved?: true;
   secureInputFailed?: string;
-  pageReloaded?: true;
+  pageBusy?: true;
   params: DynamicToolCallParams;
   request: BrowserTakeoverRequest;
   resolve: (result: DynamicToolResult) => void;
@@ -1547,13 +1547,13 @@ export class AttentionRegistry {
     pending: PendingBrowserTakeover,
   ) {
     const tabId = pending.request.tabId;
-    const reloaded = yield* this.#browser.beginTakeover(tabId).pipe(toAttentionOperationFailed);
+    const busy = yield* this.#browser.beginTakeover(tabId).pipe(toAttentionOperationFailed);
     if (this.#takeovers.get(requestId) !== pending) {
       if (![...this.#takeovers.values()].some((candidate) => candidate.request.tabId === tabId))
         this.#browser.endTakeover(tabId);
       return false;
     }
-    if (reloaded) pending.pageReloaded = true;
+    if (busy) pending.pageBusy = true;
     return true;
   });
 
@@ -3630,7 +3630,7 @@ export class AttentionRegistry {
         pending.vaultSkipped,
         signInMissing,
         pending.secureInputFailed,
-        pending.pageReloaded === true,
+        pending.pageBusy === true,
         signInUnchecked,
       );
       this.#sendLateAnswer(
@@ -3648,7 +3648,7 @@ export class AttentionRegistry {
         signInMissing,
         pending.personCancelled === true,
         pending.secureInputFailed,
-        pending.pageReloaded === true,
+        pending.pageBusy === true,
         signInUnchecked,
       ),
     );

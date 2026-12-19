@@ -44,6 +44,8 @@ export const messages = {
   "browser.goBack": "Geri",
   "browser.goForward": "İleri",
   "browser.reload": "Sayfayı yeniden yükle",
+  "browser.reloadWarning":
+    "Sayfayı yenilediğinizde kaydedilmemiş veriler silinir ve güvenlik kontrolü baştan başlayabilir.",
   "browser.stopLoading": "Yüklemeyi durdur",
   "browser.recording.label": "Tarayıcı kaydı sürüyor",
   "browser.recording.badge": "REC",

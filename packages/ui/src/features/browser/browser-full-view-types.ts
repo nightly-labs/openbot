@@ -47,7 +47,8 @@ export interface BrowserFullViewProps {
   onDuplicateTab: (tabId: string) => void;
   onMoveTab: (tabId: string, index: number) => void;
   onReopenTab: () => void;
-  onReload: (tabId: string) => void;
+  takeoverTabId?: string | undefined;
+  onReload: (tabId: string) => void | Promise<void>;
   onStop: (tabId: string) => void;
   onNavigate: (tabId: string, direction: "back" | "forward") => void;
   onOpenAddress: (url: string, tabId: string | undefined) => void;

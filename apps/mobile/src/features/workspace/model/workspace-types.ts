@@ -367,6 +367,7 @@ interface AddRemoteServerInput {
 }
 
 export interface MobileBrowserViewSupport {
+  takeoverReload: boolean;
   view: boolean;
   clipboard: boolean;
   contextMenu: boolean;

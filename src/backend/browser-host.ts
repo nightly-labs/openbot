@@ -1864,11 +1864,7 @@ export class BrowserHost {
     tabId: string,
   ): Effect.fn.Return<boolean, BrowserOperationError> {
     const tab = this.#tabs.get(tabId);
-    if (!tab) return yield* browserFailure(new Error(sourceText("error.backend.browserTabNotFound")));
-    const reloaded = yield* this.#leaveSilentPage(tabId);
-    if (reloaded) yield* this.#reloadPage(tabId).pipe(Effect.timeoutOption(CRASH_RELOAD_TIMEOUT_MS), Effect.ignore);
-    if (this.#tabs.get(tabId) !== tab || tab.closing)
-      return yield* browserFailure(new Error(sourceText("error.backend.browserTabNotFound")));
+    if (!tab || tab.closing) return yield* browserFailure(new Error(sourceText("error.backend.browserTabNotFound")));
     tab.engine.invalidateReferences();
     this.#takeoverTabIds.add(tabId);
     this.#takeoverSignInTabIds.delete(tabId);
@@ -1876,6 +1872,12 @@ export class BrowserHost {
     this.#syncAttachedView();
     tab.diagnostics.clearDiagnostics();
     this.#emitChanged();
+    const busy =
+      !tab.secret && !tab.pendingRestore && !(yield* tab.engine.pageAnswers().pipe(Effect.orElseSucceed(() => true)));
+    if (this.#tabs.get(tabId) !== tab || tab.closing)
+      return yield* browserFailure(new Error(sourceText("error.backend.browserTabNotFound")));
+    if (!this.#takeoverTabIds.has(tabId)) return false;
+    if (busy && tab.pendingOperations && !tab.secret) tab.engine.cancelPendingCommands();
     yield* Effect.gen({ self: this }, function* () {
       yield* this.#enqueue(tabId, () => this.#recorder.discard(tabId, "tab-closed"), true);
     }).pipe(
@@ -1888,7 +1890,7 @@ export class BrowserHost {
         }),
       ),
     );
-    return reloaded;
+    return busy;
   }).bind(this);
 
   readonly takeUserControl = Effect.fn("BrowserHost.takeUserControl")(function* (
@@ -2026,7 +2028,7 @@ export class BrowserHost {
   }
 
   #heldByUser(tabId: string): boolean {
-    return this.#userControlTabIds.has(tabId);
+    return this.#userControlTabIds.has(tabId) || this.#takeoverTabIds.has(tabId);
   }
 
   #endUserControl(tabId: string): void {
@@ -2554,7 +2556,7 @@ export class BrowserHost {
 
   #reloadProtected(tab: BrowserHostTab, protection: NonNullable<BrowserHostTab["secret"]>) {
     return Effect.gen({ self: this }, function* () {
-      yield* this.#leaveSilentPage(tab.id, undefined, true);
+      yield* this.#leaveSilentPage(tab.id, undefined, "after-sign-in");
       yield* this.#enqueue(
         tab.id,
         (current) =>
@@ -5365,27 +5367,31 @@ export class BrowserHost {
   });
 
   readonly #pageStopped = Effect.fn("BrowserHost.pageStopped")(function* (this: BrowserHost, tab: BrowserHostTab) {
-    if (tab.secret) return false;
+    if (tab.secret || this.#takeoverTabIds.has(tab.id)) return false;
     if (tab.endingSilentPage || (!tab.contents.isDestroyed() && tab.contents.isCrashed())) return true;
-    return yield* this.#leaveSilentPage(tab.id);
+    return yield* this.#leaveSilentPage(tab.id, undefined, "view");
   });
 
   readonly #leaveSilentPage = Effect.fn("BrowserHost.leaveSilentPage")(function* (
     this: BrowserHost,
     tabId: string,
     direction?: BrowserNavigationDirection | "reload",
-    afterSignIn = false,
+    reason?: "after-sign-in" | "view",
   ) {
     const tab = this.#tabs.get(tabId);
     if (!tab || tab.closing || tab.pendingRestore || tab.contents.isDestroyed()) return false;
     const protection = tab.secret;
-    const blockedBySignIn = () =>
-      tab.secret !== protection || (protection !== undefined && !(afterSignIn && signInEnded(protection)));
-    if (blockedBySignIn()) return false;
+    const heldByUser = yield* BrowserToolHold;
+    const cannotEndPage = () =>
+      heldByUser(tabId) ||
+      (reason === "view" && this.#takeoverTabIds.has(tabId)) ||
+      tab.secret !== protection ||
+      (protection !== undefined && !(reason === "after-sign-in" && signInEnded(protection)));
+    if (cannotEndPage()) return false;
     if (direction === "back" && !hasHistoryEntry(tab.contents, -1)) return false;
     if (direction === "forward" && !hasHistoryEntry(tab.contents, 1)) return false;
     if (yield* tab.engine.pageAnswers().pipe(Effect.orElseSucceed(() => true))) return false;
-    if (blockedBySignIn() || tab.closing || tab.contents.isDestroyed()) return false;
+    if (cannotEndPage() || tab.closing || tab.contents.isDestroyed()) return false;
     logger.warn("Ending the renderer of a browser tab whose page does not answer before it navigates");
     const contents = tab.contents;
     yield* Effect.callback<void>((resume) => {

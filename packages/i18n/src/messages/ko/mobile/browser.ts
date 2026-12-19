@@ -10,6 +10,7 @@ export const messages = {
   "mobile.browser.trackpadMode": "트랙패드 모드",
   "mobile.browser.recenterPointer": "포인터 가운데로",
   "mobile.browser.reload": "페이지 새로 고침",
+  "mobile.browser.reloadWarning": "새로고침하면 저장하지 않은 입력 내용이 지워지고 보안 확인이 초기화될 수 있습니다.",
   "mobile.browser.previousPage": "이전 페이지",
   "mobile.browser.nextPage": "다음 페이지",
   "mobile.browser.share": "공유",

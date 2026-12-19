@@ -9,6 +9,7 @@ export const messages = defineMessages("mobile.browser", {
   "mobile.browser.trackpadMode": "Trackpad mode",
   "mobile.browser.recenterPointer": "Recenter pointer",
   "mobile.browser.reload": "Reload page",
+  "mobile.browser.reloadWarning": "Reloading clears unsaved entries and can reset a security check.",
   "mobile.browser.previousPage": "Previous page",
   "mobile.browser.nextPage": "Next page",
   "mobile.browser.share": "Share",

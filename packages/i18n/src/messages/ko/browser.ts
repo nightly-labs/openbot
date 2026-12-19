@@ -44,6 +44,7 @@ export const messages = {
   "browser.goBack": "뒤로",
   "browser.goForward": "앞으로",
   "browser.reload": "페이지 새로고침",
+  "browser.reloadWarning": "새로고침하면 저장하지 않은 입력 내용이 지워지고 보안 확인이 초기화될 수 있습니다.",
   "browser.stopLoading": "로딩 중지",
   "browser.recording.label": "브라우저 녹화 중",
   "browser.recording.badge": "REC",

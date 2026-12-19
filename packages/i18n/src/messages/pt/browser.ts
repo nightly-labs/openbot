@@ -44,6 +44,8 @@ export const messages = {
   "browser.goBack": "Voltar",
   "browser.goForward": "Avançar",
   "browser.reload": "Recarregar a página",
+  "browser.reloadWarning":
+    "Ao recarregar, você perde os dados não salvos e pode precisar repetir a verificação de segurança.",
   "browser.stopLoading": "Parar carregamento",
   "browser.recording.label": "Gravação do navegador em andamento",
   "browser.recording.badge": "REC",

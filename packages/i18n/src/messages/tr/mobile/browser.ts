@@ -10,6 +10,8 @@ export const messages = {
   "mobile.browser.trackpadMode": "İzleme dörtgeni modu",
   "mobile.browser.recenterPointer": "İşaretçiyi ortala",
   "mobile.browser.reload": "Sayfayı yenile",
+  "mobile.browser.reloadWarning":
+    "Sayfayı yenilediğinizde kaydedilmemiş veriler silinir ve güvenlik kontrolü baştan başlayabilir.",
   "mobile.browser.previousPage": "Önceki sayfa",
   "mobile.browser.nextPage": "Sonraki sayfa",
   "mobile.browser.share": "Paylaş",

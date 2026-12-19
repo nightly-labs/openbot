@@ -10,6 +10,8 @@ export const messages = {
   "mobile.browser.trackpadMode": "Trackpadmodus",
   "mobile.browser.recenterPointer": "Centreer aanwijzer",
   "mobile.browser.reload": "Laad pagina opnieuw",
+  "mobile.browser.reloadWarning":
+    "Bij het opnieuw laden gaan niet-opgeslagen gegevens verloren en kan de beveiligingscontrole opnieuw beginnen.",
   "mobile.browser.previousPage": "Vorige pagina",
   "mobile.browser.nextPage": "Volgende pagina",
   "mobile.browser.share": "Delen",
