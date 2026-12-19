@@ -11,6 +11,7 @@ export interface ReadingPlaceStoreDeps {
   covered: () => boolean;
   messageFocusPending: () => boolean;
   unreadBoundaryMessageId: () => string | null;
+  newestMessageId: () => string | null;
   scrollElement: () => HTMLDivElement | undefined;
   timelineMessages: () => readonly AgentMessage[];
   timelineIndexById: () => ReadonlyMap<VirtualItem["key"], number>;
@@ -49,7 +50,7 @@ export function createReadingPlaceStore(deps: ReadingPlaceStoreDeps) {
       const offset = rowTop(element, row);
       const rowId = rows[Number(row.dataset.index)]?.id;
       if (offset + row.offsetHeight <= 0 || !rowId) continue;
-      chatReadingPlaces.write(identity, { rowId, offset });
+      chatReadingPlaces.write(identity, { rowId, offset, newestMessageId: untrack(deps.newestMessageId) });
       return;
     }
   }
@@ -102,7 +103,7 @@ export function createReadingPlaceStore(deps: ReadingPlaceStoreDeps) {
       }
       const place = placeToRestore;
       if (!place || covered || !ready || restoreFrame !== undefined) return;
-      if (unread || !indexes.has(place.rowId)) {
+      if (unread || !indexes.has(place.rowId) || place.newestMessageId !== untrack(deps.newestMessageId)) {
         placeToRestore = undefined;
         return;
       }
@@ -110,5 +111,11 @@ export function createReadingPlaceStore(deps: ReadingPlaceStoreDeps) {
     },
   );
 
-  return { remember };
+  function readerMoved(): void {
+    if (!placeToRestore || untrack(deps.loaded)) return;
+    cancelRestore();
+    placeToRestore = undefined;
+  }
+
+  return { remember, readerMoved };
 }

@@ -4896,6 +4896,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                         unreadCount={channelView.unreadCount()}
                         firstUnreadMessageId={channelView.firstUnreadMessageId()}
                         loaded={channelView.loaded()}
+                        showsKeptPage={channelView.showsKeptPage()}
                         hasOlder={channelView.hasOlder()}
                         unloadedHistory={channelView.unloadedHistory()}
                         activeTurnId={channelView.activeTurnId()}
@@ -5051,6 +5052,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   unreadCount={shownReadState().unreadCount}
                   firstUnreadMessageId={shownReadState().firstUnread}
                   loaded={Boolean(workspace.conversation()?.page)}
+                  showsKeptPage={workspace.conversation()?.loading === true && Boolean(workspace.conversation()?.page)}
                   hasOlder={workspace.conversation()?.page?.pageInfo.hasOlder}
                   unloadedHistory={unloadedHistory(workspace.conversation()?.page?.pageInfo)}
                   loadingOlder={workspace.conversation()?.olderLoading === true}

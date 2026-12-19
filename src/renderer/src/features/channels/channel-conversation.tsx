@@ -331,6 +331,7 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
   return {
     source,
     loaded: () => page() !== null,
+    showsKeptPage: () => page() !== null && channels.state.pageKept,
     messages,
     unreadCount,
     firstUnreadMessageId: () => firstUnreadChannelMessageId(entries(), unreadCount(), env.isOwnSender),
