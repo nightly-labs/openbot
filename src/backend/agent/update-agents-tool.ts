@@ -1,6 +1,7 @@
 import {
   AGENT_PROVIDERS,
   type AgentModelOption,
+  type AgentProviderStatus,
   type AgentSummary,
   agentComputerUseEnabled,
   withoutWorkflowBuilder,
@@ -53,6 +54,7 @@ export const handleUpdateAgentsTool = Effect.fn("UpdateAgentsTool.handle")(
       | "poolModel"
       | "providerAccounts"
       | "providerStatuses"
+      | "modelToolStatuses"
       | "updateAgent"
       | "redactMcp"
     >,
@@ -66,11 +68,20 @@ export const handleUpdateAgentsTool = Effect.fn("UpdateAgentsTool.handle")(
     if (!hooks.listAgents().some((agent) => agent.id === senderAgentId)) {
       throw new Error("The calling agent no longer exists.");
     }
+    let signInRequired: AgentProviderStatus | undefined;
     if (provider !== undefined || model !== undefined) {
       const accountOnly = AGENT_PROVIDERS.flatMap((id) =>
         (hooks.providerAccounts(id) ?? []).flatMap((account) => account.models ?? []),
       );
-      requestedToolModel(runtimeRequest, [...hooks.listModels(), ...accountOnly], hooks.providerStatuses());
+      const chosen = requestedToolModel(
+        runtimeRequest,
+        [...hooks.listModels(), ...accountOnly],
+        hooks.providerStatuses(),
+      );
+      if (chosen) {
+        const statuses = yield* hooks.modelToolStatuses(chosen.provider);
+        signInRequired = statuses.find((row) => row.id === chosen.provider && row.state === "sign-in-required");
+      }
     }
     const failed = (agentId: string, message: string): AgentResult => ({ agentId, ok: false, error: message });
     const failure = (agentId: string, cause: unknown) =>
@@ -94,7 +105,7 @@ export const handleUpdateAgentsTool = Effect.fn("UpdateAgentsTool.handle")(
           providerAccountId: ownProvider === target.provider ? target.providerAccountId : undefined,
         });
         const poolModel = model === undefined ? undefined : hooks.poolModel?.(ownProvider, model);
-        const statuses = hooks.providerStatuses();
+        const statuses = signInRequired ? [signInRequired, ...hooks.providerStatuses()] : hooks.providerStatuses();
         const runtime = yield* toolStep(() =>
           requestedRuntime(target, runtimeRequest, poolModel ? [...models, poolModel] : models, statuses),
         );

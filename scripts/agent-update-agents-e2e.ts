@@ -79,6 +79,7 @@ try {
     agentModels: () => models,
     providerAccounts: () => undefined,
     providerStatuses: () => [],
+    modelToolStatuses: () => Effect.succeed([]),
     updateAgent: (input: UpdateAgentInput, initiatingAgentId: string) =>
       busyAgentIds.has(input.agentId) && input.model !== undefined
         ? Effect.fail(new ToolOperationFailed({ cause: new Error(sourceText("error.agent.waitBeforeProviderChange")) }))

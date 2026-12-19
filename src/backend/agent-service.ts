@@ -333,6 +333,7 @@ import {
   startingModel,
   workflowProvider,
 } from "./agent/model-choice";
+import { providerNotReadyText } from "./agent/model-tools";
 import {
   type AgentFeedback,
   type AgentMessageSteer,
@@ -2842,6 +2843,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         poolModel: (provider, model) => this.poolModel(provider, model),
         providerAccounts: (provider) => this.getStatus().providers?.find((row) => row.id === provider)?.accounts,
         providerStatuses: () => this.getStatus().providers ?? [],
+        modelToolStatuses: this.#providers.modelToolStatuses,
         customEndpoints: () =>
           credentials.customProviders().map((endpoint) => {
             const provider = endpoint.harness ?? DEFAULT_CUSTOM_PROVIDER_HARNESS;
@@ -2876,7 +2878,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
             request,
           ).pipe(toToolOperationFailed),
         updateAgent: (input, initiatingAgentId) =>
-          this.updateAgent(input, initiatingAgentId).pipe(toToolOperationFailed),
+          this.updateAgent(input, initiatingAgentId).pipe(
+            toToolOperationFailed,
+            Effect.mapError((failure) => {
+              if (!input.model || input.provider !== "claude" || !(failure.cause instanceof Error)) return failure;
+              const row = this.getStatus().providers?.find((item) => item.id === input.provider);
+              if (row?.state !== "sign-in-required" || failure.cause.message !== row.message) return failure;
+              return new ToolOperationFailed({
+                cause: new AgentSettingsRefused(providerNotReadyText(input.model, providerLabel(input.provider), row)),
+              });
+            }),
+          ),
         setAvatar: (agentId, image) => this.setAvatar(agentId, image).pipe(toToolOperationFailed),
         ensureAgentDeletable: (agentId) => this.ensureAgentDeletable(agentId).pipe(toToolOperationFailed),
         deleteAgent: (agentId) => this.#deleteAgentAndPlaces(agentId).pipe(toToolOperationFailed),
