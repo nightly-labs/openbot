@@ -4778,7 +4778,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const grace = this.#flavor.modelRetryUpdate ? ACP_MODEL_RETRY_GRACE : 1;
     let answeredAt = 0;
     while (thread.activeTurn === turn && !turn.completing && !turn.stopped) {
-      const limit = (this.options.customEndpoint?.(thread.currentModelId)?.stallMs ?? agentLimit) * grace;
+      const limit = this.#modelStallMs(thread, agentLimit) * grace;
       if (this.#flavor.promptOpenForBackgroundTasks) {
         const silentFor = Date.now() - Math.max(turn.lastActivityAt, answeredAt);
         if (silentFor < limit) {
@@ -4810,6 +4810,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       yield* this.#abandonTurn(thread, turn, "failed", failure);
     }
   });
+
+  #modelStallMs(thread: AcpThread, agentLimit: number): number {
+    const endpoint = this.options.customEndpoint?.(thread.currentModelId);
+    if (endpoint) return endpoint.stallMs ?? agentLimit;
+    return agentLimit * (this.#flavor.modelStallFactor?.(thread.currentModelId) ?? 1);
+  }
 
   #stallFailure(thread: AcpThread, turn: AcpTurn): string {
     const openStep = [...turn.toolItems.values()].at(-1);

@@ -6,7 +6,8 @@ interface HeldPrompt {
   onCancel: "answer" | "confirm" | "tool";
 }
 
-const MODELS = [{ modelId: "fake-alpha", name: "Fake Alpha" }];
+const MODEL_ID = process.env.FAKE_MODEL_ID ?? "fake-alpha";
+const MODELS = [{ modelId: MODEL_ID, name: "Fake Alpha" }];
 const toolMs = Number(process.env.FAKE_TOOL_MS ?? 0);
 const chunkGapMs = Number(process.env.FAKE_CHUNK_GAP_MS ?? 0);
 const quietMs = Number(process.env.FAKE_QUIET_MS ?? 0);
@@ -46,11 +47,11 @@ function setup(sessionId: string) {
         name: "Model",
         category: "model",
         type: "select",
-        currentValue: "fake-alpha",
+        currentValue: MODEL_ID,
         options: MODELS.map((model) => ({ value: model.modelId, name: model.name })),
       },
     ],
-    models: { availableModels: MODELS, currentModelId: "fake-alpha" },
+    models: { availableModels: MODELS, currentModelId: MODEL_ID },
   };
 }
 
