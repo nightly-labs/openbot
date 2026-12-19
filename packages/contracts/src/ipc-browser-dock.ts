@@ -35,6 +35,8 @@ export const BROWSER_DOCK_LIMITS = {
 
 export const BROWSER_DOCK_OVERLAY_WIDTH = 688;
 
+export const BROWSER_DOCK_STRIP_HEIGHT = 80;
+
 export interface BrowserDockAgent {
   id: string;
   name: string;

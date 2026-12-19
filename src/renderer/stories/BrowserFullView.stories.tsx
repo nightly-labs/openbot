@@ -147,13 +147,13 @@ export const AgentActing: Story = {
   args: {
     controlForTab: (entry: BrowserTab) => (entry.id === tab.id ? control : undefined),
     controllerForTab: (entry: BrowserTab) => (entry.id === tab.id ? chief : undefined),
-    dock: <StoryDock island={{ kind: "activity", control: "agent", label: "Clicking “Sign in”" }} working />,
+    dock: () => <StoryDock island={{ kind: "activity", control: "agent", label: "Clicking “Sign in”" }} working />,
   },
 };
 
 export const AgentAsks: Story = {
   args: {
-    dock: (
+    dock: () => (
       <StoryDock
         island={{
           kind: "prompt",
@@ -181,7 +181,7 @@ export const AgentAsks: Story = {
 
 export const AgentNeedsApproval: Story = {
   args: {
-    dock: (
+    dock: () => (
       <StoryDock
         island={{
           kind: "approval",

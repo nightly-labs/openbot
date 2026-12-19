@@ -141,6 +141,13 @@ body[data-browser-full-view] .app-frame {
   overflow: hidden;
 }
 
+.browser-dock-strip {
+  position: relative;
+  z-index: 1;
+  height: var(--browser-dock-strip-height);
+  flex: none;
+}
+
 .browser-page-elsewhere {
   display: grid;
   height: 100%;

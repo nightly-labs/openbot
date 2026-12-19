@@ -1,9 +1,10 @@
+import { BROWSER_DOCK_STRIP_HEIGHT } from "@openbot/contracts/ipc";
 import { Alert, AlertContent, AlertDescription, AlertTitle, ArrowLeft, Button, Tabs } from "@openbot/ui";
 import { BrowserPreviewCard } from "@openbot/ui/features/conversation/BrowserPreviewSidebar";
 import { CloseIcon, PlusIcon } from "@openbot/ui/features/conversation/ConversationIcons";
 import { useText } from "@openbot/ui/text";
 import { clamp, holdFlag } from "@openbot/ui/utils";
-import { createEffect, createMemo, createSignal, flush, onCleanup, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, onCleanup, onSettled, Show, untrack } from "solid-js";
 import { BrowserAddressRow } from "./BrowserAddressRow";
 import { BrowserHttpSignInPopover } from "./BrowserHttpSignInPopover";
 import BrowserLiveView, { browserPageSite } from "./BrowserLiveView";
@@ -361,9 +362,6 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
                 </div>
               )}
             </Show>
-            <Show when={props.open && props.tabs.length > 0 && !props.teach && !props.pageShownElsewhere}>
-              {props.dock}
-            </Show>
             <Show when={props.tabs.length === 0}>
               <div class="browser-empty-state">
                 <strong>{t("browser.empty.title")}</strong>
@@ -371,6 +369,11 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
               </div>
             </Show>
           </div>
+          <Show when={props.dock && props.open && props.tabs.length > 0 && !props.teach && !props.pageShownElsewhere}>
+            <div class="browser-dock-strip" style={`--browser-dock-strip-height: ${BROWSER_DOCK_STRIP_HEIGHT}px;`}>
+              {untrack(() => props.dock?.())}
+            </div>
+          </Show>
         </Tabs.Content>
       </div>
       {props.dialogs}
