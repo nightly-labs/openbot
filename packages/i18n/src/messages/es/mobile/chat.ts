@@ -14,6 +14,7 @@ export const messages = {
   "mobile.chat.dictation.networkNeeded": "El reconocimiento de voz necesita conexión a la red. Vuelve a intentarlo.",
   "mobile.chat.dictation.busy": "Otra app está usando el reconocimiento de voz. Vuelve a intentarlo.",
   "mobile.chat.dictation.failed": "Falló el reconocimiento de voz. Vuelve a intentarlo.",
+  "mobile.chat.dictation.noWords": "No se reconoció ninguna palabra. Vuelve a intentarlo.",
   "mobile.chat.dictation.modelLoadFailed":
     "No se pudo cargar el modelo de voz. Quítalo y descárgalo de nuevo en Ajustes > Voz.",
   "mobile.chat.dictation.elevenLabsPermission":

@@ -13,6 +13,7 @@ export const messages = {
   "mobile.chat.dictation.networkNeeded": "音声認識にはネットワーク接続が必要です。もう一度お試しください。",
   "mobile.chat.dictation.busy": "別のアプリが音声認識を使用しています。もう一度お試しください。",
   "mobile.chat.dictation.failed": "音声認識に失敗しました。もう一度お試しください。",
+  "mobile.chat.dictation.noWords": "言葉を認識できませんでした。もう一度お試しください。",
   "mobile.chat.dictation.modelLoadFailed":
     "音声モデルを読み込めませんでした。設定 > 音声 でモデルを削除し、もう一度ダウンロードしてください。",
   "mobile.chat.dictation.elevenLabsPermission":

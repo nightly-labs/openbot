@@ -13,6 +13,7 @@ export const messages = {
   "mobile.chat.dictation.networkNeeded": "การรู้จำเสียงพูดต้องใช้การเชื่อมต่อเครือข่าย ลองอีกครั้ง",
   "mobile.chat.dictation.busy": "แอปอื่นกำลังใช้การรู้จำเสียงพูด ลองอีกครั้ง",
   "mobile.chat.dictation.failed": "การรู้จำเสียงพูดล้มเหลว ลองอีกครั้ง",
+  "mobile.chat.dictation.noWords": "ไม่รู้จำคำพูดใดเลย ลองอีกครั้ง",
   "mobile.chat.dictation.modelLoadFailed": "โหลดโมเดลเสียงพูดไม่ได้ นำออกแล้วดาวน์โหลดอีกครั้งใน การตั้งค่า > เสียง",
   "mobile.chat.dictation.elevenLabsPermission": "คีย์นี้ไม่มีสิทธิ์ Speech to Text: Access เปิดสิทธิ์นี้ให้คีย์ใน ElevenLabs",
   "mobile.chat.dictation.elevenLabsQuota": "บัญชี ElevenLabs ของคุณไม่มีโควตาเหลือแล้ว",

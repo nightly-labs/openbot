@@ -1,11 +1,11 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { router } from "expo-router";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { BackHandler, Keyboard } from "react-native";
+import { AppState, BackHandler, Keyboard } from "react-native";
 import { Easing, ReduceMotion, type SharedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import { speechNative } from "@/features/voice/model/speech-native";
-import type { DictationPhase } from "../model/voice-dictation";
-import { modelCaptureAvailable } from "./use-model-dictation";
+import { type DictationPhase, noWordsNotice } from "../model/voice-dictation";
+import { modelCaptureAvailable, showNotice } from "./use-model-dictation";
 import { useVoiceDictation } from "./use-voice-dictation";
 
 export interface ComposerDictation {
@@ -16,7 +16,7 @@ export interface ComposerDictation {
   level: SharedValue<number>;
   presence: SharedValue<number>;
   start: () => boolean;
-  finish: () => void;
+  finish: () => Promise<boolean>;
   finishDraft: () => Promise<string | null>;
 }
 
@@ -41,6 +41,7 @@ export function useComposerDictation({
     readDraftRef.current = readDraft;
   });
   const dictatedRef = useRef<string | null>(null);
+  const sendWaits = useRef(false);
   const presence = useSharedValue(0);
   const dictation = useVoiceDictation({
     enabled,
@@ -70,16 +71,21 @@ export function useComposerDictation({
     return true;
   }, [listen, moveTo]);
 
-  const finish = useCallback(() => {
-    if (!activeRef.current) return;
+  const finish = useCallback(async () => {
+    if (!activeRef.current) return true;
     moveTo(false);
-    void stop();
+    if ((await stop()) !== "empty" || sendWaits.current || AppState.currentState !== "active") return true;
+    showNotice(noWordsNotice);
+    return false;
   }, [moveTo, stop]);
 
   const finishDraft = useCallback(async () => {
     if (activeRef.current) moveTo(false);
-    const complete = await stop();
-    return complete ? (dictatedRef.current ?? readDraftRef.current()) : null;
+    sendWaits.current = true;
+    const end = await stop().finally(() => {
+      sendWaits.current = false;
+    });
+    return end === "incomplete" ? null : (dictatedRef.current ?? readDraftRef.current());
   }, [moveTo, stop]);
 
   const previousPhase = useRef(phase);
@@ -101,7 +107,7 @@ export function useComposerDictation({
   useEffect(() => {
     if (!active || !focused) return;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      finish();
+      void finish();
       return true;
     });
     return () => subscription.remove();

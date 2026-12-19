@@ -5,6 +5,8 @@ import { localeName } from "./language-names";
 
 export type DictationPhase = "idle" | "starting" | "listening" | "stopping";
 
+export type DictationEnd = "complete" | "empty" | "incomplete";
+
 export interface DictationTranscript {
   committed: string[];
   interim: string;
@@ -110,6 +112,11 @@ export const microphoneOffNotice: DictationNotice = {
 export const dictationFailedNotice: DictationNotice = {
   title: "mobile.chat.dictation.stopped",
   message: "mobile.chat.dictation.tryAgain",
+};
+
+export const noWordsNotice: DictationNotice = {
+  title: "mobile.chat.dictation.stopped",
+  message: "mobile.chat.dictation.noWords",
 };
 
 export function dictationNotice(code: ExpoSpeechRecognitionErrorCode): DictationNotice | null {
