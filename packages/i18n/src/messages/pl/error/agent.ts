@@ -93,6 +93,8 @@ export const messages = {
     "{provider} nie ma dostępnego modelu i nie ma go też żaden inny zalogowany dostawca. Zaloguj się do dostawcy lub zmień domyślnego dostawcę w sekcji Ustawienia serwera → Dostawcy.",
   "error.agent.noStartingModel":
     "{provider} nie ma dostępnego modelu i nie ma go też żaden inny zalogowany dostawca. Zaloguj się do dostawcy lub zmień domyślnego dostawcę w sekcji „Dostawcy i uprawnienia”.",
+  "error.agent.waitBeforeAccessChange":
+    "Zatrzymaj agenta lub poczekaj, aż skończy pracę, a następnie zmień jego uprawnienia dostępu.",
   "error.agent.waitBeforeProviderChange": "Poczekaj, aż bieżąca tura i kolejka się zakończą, zanim zmienisz dostawcę.",
   "error.agent.waitForTasksBeforeProviderChange":
     "Zadania tego agenta są uruchomione. Przed zmianą dostawcy poczekaj, aż się zakończą, albo je zatrzymaj.",

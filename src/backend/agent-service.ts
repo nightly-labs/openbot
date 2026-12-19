@@ -2567,6 +2567,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         chatGuidance: (...args) => this.followUps.chatGuidance(...args),
         routineRunsTurn: (agent, threadId, turnId) => this.#routineRunsTurn(agent, threadId, turnId),
         runningSession: (agent, threadId) => this.#runningSession(agent, threadId),
+        turnClient: (agentId, turnId) => this.#turn.turnClient(agentId, turnId),
         asksUserInTurn: (agentId, threadId, turnId) => this.#attention.asksUserInTurn(agentId, threadId, turnId),
       },
     });
@@ -5335,6 +5336,12 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         : returnTo !== undefined || moved || input.leaveUsageLimit
           ? returnTo
           : this.#returnWithChosenSettings(previous, input);
+    if (input.access === "workspace" && previous && this.#providers.workspaceNeedsNewProcess(previous)) {
+      yield* lifecycleStep("check workspace access change", () => {
+        if (this.#runtimeHandoverBusy(input.agentId) || this.#turn.hasProviderWork(input.agentId))
+          throw new AgentSettingsRefused(sourceText("error.agent.waitBeforeAccessChange"));
+      });
+    }
     const agent = yield* this.#store.updateAgent(
       {
         ...input,
@@ -9597,7 +9604,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       )
         return true;
     }
-    const turnClient = this.#turn.turnClient(turnId);
+    const turnClient = this.#turn.turnClient(agentId, turnId);
     if (
       !mayStop &&
       this.#providers.ownProcessGone(agent) &&
@@ -9614,7 +9621,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       return settled;
     }
     const client = yield* lifecycleStep("find interrupt provider", () =>
-      this.#providers.requireReadyClientForAgent(agent),
+      this.#providers.requireReadyClientForAgent(agent, turnClient),
     );
     const snapshot = [...this.#conversation.activeSnapshots()].find(
       ([id, snapshot]) => id === agentId && snapshot.activeTurnId === turnId,

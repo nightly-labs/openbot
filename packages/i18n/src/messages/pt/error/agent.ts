@@ -95,6 +95,8 @@ export const messages = {
     "{provider} não tem nenhum modelo disponível, e nenhum outro provedor conectado tem um. Entre em um provedor ou altere o provedor padrão em Configurações do servidor → Provedores.",
   "error.agent.noStartingModel":
     "{provider} não tem nenhum modelo disponível, e nenhum outro provedor conectado tem. Entre em um provedor ou altere o provedor padrão em Provedores e permissões.",
+  "error.agent.waitBeforeAccessChange":
+    "Pare o agente ou aguarde até que ele termine. Depois, altere as permissões de acesso.",
   "error.agent.waitBeforeProviderChange": "Antes de trocar de provedor, aguarde o fim do turno ativo e da fila.",
   "error.agent.waitForTasksBeforeProviderChange":
     "Há tarefas deste agente em execução. Aguarde que terminem ou pare-as antes de trocar de provedor.",

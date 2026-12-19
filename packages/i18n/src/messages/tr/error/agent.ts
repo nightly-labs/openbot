@@ -93,6 +93,8 @@ export const messages = {
     "{provider} için kullanılabilir model yok ve oturum açılmış diğer sağlayıcılarda da yok. Bir sağlayıcıda oturum açın veya Sunucu ayarları → Sağlayıcılar bölümünden varsayılan sağlayıcıyı değiştirin.",
   "error.agent.noStartingModel":
     "{provider} sağlayıcısının kullanılabilir modeli yok ve oturum açılmış başka hiçbir sağlayıcının da yok. Bir sağlayıcıda oturum açın veya Sağlayıcılar ve izinler bölümünde varsayılan sağlayıcıyı değiştirin.",
+  "error.agent.waitBeforeAccessChange":
+    "Ajanı durdurun veya işini bitirmesini bekleyin, ardından erişim izinlerini değiştirin.",
   "error.agent.waitBeforeProviderChange":
     "Sağlayıcıyı değiştirmek için önce etkin turun ve kuyruğun bitmesini bekleyin.",
   "error.agent.waitForTasksBeforeProviderChange":

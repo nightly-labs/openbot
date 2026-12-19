@@ -12,7 +12,7 @@ import type { ClientComputerInfo } from "@openbot/contracts/team-protocol/client
 import { QueueEditRejectedError, type QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect, Schema } from "effect";
-import type { AgentProvider } from "../agent-client";
+import type { AgentClient, AgentProvider } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import type { ChannelAssignment } from "../channel-store";
 import { promptMessage } from "../conversation-snapshots";
@@ -49,6 +49,7 @@ export interface QueueControlsHooks {
   chatGuidance: ChatGuidance;
   routineRunsTurn(agent: AgentSummary, threadId: string | null, turnId: string): boolean;
   runningSession(agent: AgentSummary, threadId: string | null): string | undefined;
+  turnClient(agentId: string, turnId: string): AgentClient | undefined;
   asksUserInTurn(agentId: string, threadId: string, turnId: string): boolean;
 }
 
@@ -265,7 +266,6 @@ export class QueueControls {
     const agent = yield* this.#store.existing(input.agentId).pipe(toQueueOperationFailed);
     const { client, session, snapshot, context, turnId, routineTurn, routineRun, publicThreadId, turnModel } =
       yield* queueStep(() => {
-        const client = this.#providers.requireReadyClientForAgent(agent);
         const taskThreadId = this.#hooks.taskThreadId(input.deliveryId);
         const publicThreadId = taskThreadId ?? agent.threadId;
         const snapshot = this.#conversation.ensureSnapshot(agent.id, taskThreadId ?? agent.threadId);
@@ -283,6 +283,7 @@ export class QueueControls {
         )
           throw new Error(sourceText("error.backend.steerQueuedOnly"));
         const turnId = snapshot.activeTurnId;
+        const client = this.#providers.requireReadyClientForAgent(agent, this.#hooks.turnClient(agent.id, turnId));
         const routineRun =
           context.delivery.sender.kind === "routine" ? this.#routines.runForDelivery(input.deliveryId) : null;
         const routineTurn =

@@ -81,6 +81,7 @@ export const messages = {
     "{provider} 沒有可用的模型，其他已登入的供應商也沒有。請登入一個供應商，或在「伺服器設定 > 供應商」中更改預設供應商。",
   "error.agent.noStartingModel":
     "{provider} 沒有可用的模型，其他已登入的供應商也沒有。請登入一個供應商，或在「供應商與權限」中更改預設供應商。",
+  "error.agent.waitBeforeAccessChange": "請先停止智慧體或等待其完成工作，然後再更改存取權限。",
   "error.agent.waitBeforeProviderChange": "請等目前輪次和佇列完成後，再更改供應商。",
   "error.agent.waitForTasksBeforeProviderChange": "該助手的任務正在執行。請等它們完成或停止它們，再更改供應商。",
   "error.agent.waitBeforeClearContext": "請等目前輪次和佇列完成後，再開始新對話。",

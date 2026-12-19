@@ -80,6 +80,7 @@ export const messages = {
     "{provider} 没有可用的模型，其他已登录的服务商也没有。请登录一个服务商，或在“服务器设置 > 服务商”中更改默认服务商。",
   "error.agent.noStartingModel":
     "{provider} 没有可用的模型，其他已登录的服务商也没有。请登录一个服务商，或在“服务商与权限”中更改默认服务商。",
+  "error.agent.waitBeforeAccessChange": "请先停止智能体或等待其完成工作，然后再更改访问权限。",
   "error.agent.waitBeforeProviderChange": "请等当前轮次和队列完成后，再更改服务商。",
   "error.agent.waitForTasksBeforeProviderChange": "该助手的任务正在运行。请等它们完成或停止它们，再更改服务商。",
   "error.agent.waitBeforeClearContext": "请等当前轮次和队列完成后，再开始新对话。",

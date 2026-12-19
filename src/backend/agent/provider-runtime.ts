@@ -2933,6 +2933,13 @@ export class ProviderRuntime implements ProviderPort {
     return this.#ownProcessFor(agent) !== null && !this.#confined.has(agent.id);
   }
 
+  workspaceNeedsNewProcess(agent: AgentSummary): boolean {
+    return (
+      agentProviderDescriptor(providerForAgent(agent)).workspaceEnforcement === "confined-process" &&
+      this.#ownProcessFor(agent) === null
+    );
+  }
+
   readonly stopAgentProcess = Effect.fn("ProviderRuntime.stopAgentProcess")(function* (
     this: ProviderRuntime,
     agentId: string,
@@ -2952,12 +2959,14 @@ export class ProviderRuntime implements ProviderPort {
     }
   });
 
-  requireReadyClientForAgent(agent: AgentSummary): AgentClient {
+  requireReadyClientForAgent(agent: AgentSummary, turnClient?: AgentClient): AgentClient {
     const provider = providerForAgent(agent);
     if (provider === "acp" && this.#removingCustomRuntime)
       throw new Error(sourceText("error.provider.registryRemoveBusy"));
     if (!this.#confined.has(agent.id) && !this.#ownProcessFor(agent)) return this.requireReadyClient(provider);
     const client = this.clientForAgent(agent);
+    if (!client && workspaceAccessEnforced(agent) && turnClient?.running && this.#clients.get(provider) === turnClient)
+      return turnClient;
     if (!client) throw new Error(sourceText("error.provider.noAgentProcess", { provider: providerLabel(provider) }));
     return client;
   }

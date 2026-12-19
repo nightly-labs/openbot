@@ -798,8 +798,15 @@ export class TurnLifecycle {
     return this.#runningTurns.get(turnId)?.threadId;
   }
 
-  turnClient(turnId: string): AgentClient | undefined {
-    return this.#runningTurns.get(turnId)?.client;
+  turnClient(agentId: string, turnId: string): AgentClient | undefined {
+    const turn = this.#runningTurns.get(turnId);
+    return turn?.agentId === agentId ? turn.client : undefined;
+  }
+
+  hasProviderWork(agentId: string): boolean {
+    for (const turn of this.#runningTurns.values()) if (turn.agentId === agentId) return true;
+    for (const work of this.#waitingThreads.values()) if (work.agentId === agentId) return true;
+    return this.#subagentTurns.has(agentId);
   }
 
   turnForMcpTool(agentId: string, tool: string, origin: McpCallOrigin): McpToolTurn | null {
