@@ -2036,6 +2036,12 @@ wins. The agents run confined with no state paths. Migration 23 adds `acp` to
 `projection_provider_sessions`. The host hides `acp` agents, models, status, and sign-in state from
 peers before protocol 5, and the `customAgents` IPC group is local only.
 
+One `fx acp` process (fx 0.0.21) has one active session: after a second `session/new` or
+`session/resume`, each request for the first session fails with `-32602` and `Session is not active`.
+`FX_ACP_FLAVOR` gives each fx thread its own process (`sessionProcesses`). fx answers a lost session
+with `-32602` and `Session not found`, with no session id, and the same flavor reads that as a missing
+session.
+
 A custom agent can have a usage prompt (`usagePrompt`, "Usage command" in the form), one line such
 as `/usage`. `customAgents.usage` asks each agent that has one: `ProviderRuntime.customAgentUsage`
 sends it through `readUsageText` on the agent's model list process, in the session that no thread
