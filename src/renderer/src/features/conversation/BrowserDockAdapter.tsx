@@ -50,6 +50,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     cancelQueuedMessageEdit,
     reorderPresentedQueue,
     browserControlForTab,
+    browserTakeoverTab,
     respondToBrowserTakeover,
     takeBrowserControl,
     releaseBrowserControl,
@@ -75,6 +76,12 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
   const takeover = () => {
     const request = props.browserTakeover;
     return request && request.tabId === adapterProps.tab?.id ? request : undefined;
+  };
+  const takeoverOnOtherTab = () => {
+    const request = props.browserTakeover;
+    const tab = adapterProps.tab;
+    if (!request || request.secret || !tab || tab.id === request.tabId) return undefined;
+    return tab.ownerAgentId === request.agentId ? request : undefined;
   };
   const [answered, setAnswered] = createSignal<ReadonlySet<string>>(new Set());
   const [attempt, setAttempt] = createSignal(0);
@@ -125,6 +132,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     if (request?.secret) return { kind: "secret", request };
     if (request) return { kind: "activity", control: "request" };
     if (adapterProps.tab?.userControl) return { kind: "activity", control: "user" };
+    if (takeoverOnOtherTab()) return { kind: "activity", control: "request" };
     const approvalCard = approval();
     if (approvalCard) return approvalCard;
     const asked = question();
@@ -153,7 +161,8 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     if (!tab || content?.kind !== "activity") return undefined;
     if (content.control === "request") {
       if (localSignIn.needsDesktopForTakeover()) return undefined;
-      if (takeover()?.reason === "sign-in-blocked" && localSignIn.canStart(tab)) return undefined;
+      const request = takeover() ?? takeoverOnOtherTab();
+      if (request?.reason === "sign-in-blocked" && localSignIn.canStart(browserTakeoverTab() ?? tab)) return undefined;
       return async () => void (await respondToBrowserTakeover("complete"));
     }
     if (content.control === "user") return () => releaseBrowserControl(tab.id);
