@@ -192,6 +192,7 @@ export interface AcpFlavor {
   modelRetryUpdate?: (update: SessionUpdate) => boolean;
   attemptRetry?: (update: SessionUpdate) => boolean;
   finishedCompaction?: (update: SessionUpdate) => string | null;
+  compactionNoOp?: (update: SessionUpdate) => boolean;
   turnStallMs?: number;
   openToolStallMs?: number;
   subagentTools?: readonly string[];
