@@ -13,6 +13,7 @@ import {
   type UiChoiceBlock,
   type UiConfirmBlock,
   type UiConfirmField,
+  uiBlockActionIsPrivileged,
   uiBlockAnswersFromResponse,
   uiConfirmAnswersWithPreview,
   uiConfirmPreviewEditable,
@@ -112,7 +113,7 @@ export function QuestionDetail({ detail, remoteContent = false }: { detail: stri
 
 export function PromptStatus({ controller, canSend }: { controller: QuestionPromptController; canSend: boolean }) {
   const { t } = useText();
-  const { pending, failedAnswers, disabled, submit } = controller;
+  const { pending, failedAnswers, refusal, disabled, submit } = controller;
   return (
     <>
       {pending ? (
@@ -125,7 +126,12 @@ export function PromptStatus({ controller, canSend }: { controller: QuestionProm
           {t("mobile.chat.question.reconnect")}
         </Typography>
       ) : null}
-      {failedAnswers ? (
+      {refusal ? (
+        <Typography type="body-xs" accessibilityRole="alert">
+          {refusal}
+        </Typography>
+      ) : null}
+      {failedAnswers && !refusal ? (
         <View className="flex-row items-center gap-2">
           <Typography type="body-xs" className="flex-1" accessibilityRole="alert">
             {t("mobile.chat.question.sendFailed")}
@@ -374,18 +380,21 @@ export function ChatConfirmPrompt({
   controller,
   canSend,
   canEditPreview = false,
+  privilegedActionsAllowed = true,
 }: {
   spec: UiConfirmBlock;
   uiBlock: ConversationUiBlock | undefined;
   controller: QuestionPromptController;
   canSend: boolean;
   canEditPreview?: boolean;
+  privilegedActionsAllowed?: boolean;
 }) {
   const { t, locale } = useText();
   const shownActions = localizeGmailSendCard(spec, locale).actions;
   const card = useChatCardSurface();
   const muted = useThemeColor("muted");
   const { disabled, submit } = controller;
+  const allowed = (action: UiAction) => privilegedActionsAllowed || !uiBlockActionIsPrivileged(spec, action.id);
   const autoAnswer = uiBlock?.state.autoAnswer?.done ? undefined : uiBlock?.state.autoAnswer;
   const secondsLeft = useSecondsUntil(autoAnswer?.at ? Date.parse(autoAnswer.at) : 0);
   const [selected, setSelected] = useState<Record<string, string>>({});
@@ -407,7 +416,7 @@ export function ChatConfirmPrompt({
     selected[field.select] ?? field.options[0] ?? "";
 
   function respond(action: UiAction): void {
-    if (disabled || blankDraft) return;
+    if (disabled || blankDraft || !allowed(action)) return;
     setConfirming(undefined);
     if (opensEditor(action)) {
       setPreviewDraft(spec.preview);
@@ -500,7 +509,7 @@ export function ChatConfirmPrompt({
                     size="sm"
                     variant={BUTTON_VARIANT[actionStyle(action)]}
                     className="rounded-full"
-                    isDisabled={disabled || blankDraft}
+                    isDisabled={disabled || blankDraft || !allowed(action)}
                     accessibilityHint={held && !screenReader ? t("mobile.chat.question.holdHint") : undefined}
                     delayLongPress={held ? holdMs : undefined}
                     onLongPress={
@@ -532,7 +541,12 @@ export function ChatConfirmPrompt({
                 );
               })}
             </View>
-            {spec.actions.some(isHeld) && !screenReader ? (
+            {spec.actions.some((action) => !allowed(action)) ? (
+              <Typography type="body-xs" className="text-right text-text-secondary">
+                {t("mobile.chat.question.adminOnly")}
+              </Typography>
+            ) : null}
+            {spec.actions.some((action) => isHeld(action) && allowed(action)) && !screenReader ? (
               <Typography type="body-xs" className="text-right text-text-secondary">
                 {t("mobile.chat.question.holdHint")}
               </Typography>

@@ -11,6 +11,7 @@ export interface UiBlockingBlockProps extends Omit<UiBlockProps<UiBlockSpec>, "o
   renderPreview?: ((markdown: string) => JSX.Element) | undefined;
   canEditPreview?: boolean | undefined;
   onPreviewDraftChange?: ((draft: string | undefined) => void) | undefined;
+  privilegedActionsAllowed?: boolean | undefined;
 }
 
 export function UiBlockingBlock(props: UiBlockingBlockProps) {
@@ -50,6 +51,7 @@ export function UiBlockingBlock(props: UiBlockingBlockProps) {
             renderPreview={props.renderPreview}
             canEditPreview={props.canEditPreview}
             onDraftChange={props.onPreviewDraftChange}
+            privilegedActionsAllowed={props.privilegedActionsAllowed}
           />
         )}
       </Match>

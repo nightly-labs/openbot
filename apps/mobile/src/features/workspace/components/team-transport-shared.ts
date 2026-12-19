@@ -27,7 +27,7 @@ import { referenceFrom } from "@openbot/user-errors";
 import * as Crypto from "expo-crypto";
 import { File } from "expo-file-system";
 import { supportLog, supportLogUrl } from "@/features/support/model/support-log";
-import { InactiveRequestError } from "@/features/workspace/model/pending-approvals";
+import { InactiveRequestError, RefusedRequestError } from "@/features/workspace/model/pending-approvals";
 import { referencedError } from "@/features/workspace/model/referenced-error";
 import { uploadCancelled } from "@/features/workspace/model/upload-cancels";
 import { readFileBase64Part } from "@/shared/lib/read-file-base64";
@@ -232,6 +232,10 @@ function liveVoiceErrorText(path: string, status: number, body: unknown): string
   return isDynamicRecord(body) && isString(body.error) && body.error ? body.error : null;
 }
 
+function refusesAction(body: unknown): boolean {
+  return isDynamicRecord(body) && body.error === sourceText("error.backend.uiBlockActionNotAllowed");
+}
+
 function liveVoiceHostFailure(path: string, reference: string | undefined): string | null {
   return path === LIVE_VOICE_ROUTES.start && reference?.startsWith("host/500/")
     ? sourceText("error.voice.live.hostFailed")
@@ -277,6 +281,13 @@ export function settleTeamRequest<T>(
     throw new InactiveRequestError(currentText().t("mobile.workspace.error.approvalInactive"));
   if (result.status === 409 && method === "POST" && path === TEAM_API_ROUTES.respond.prompt)
     throw new InactiveRequestError(currentText().t("mobile.workspace.error.formUnavailable"));
+  if (
+    result.status === 403 &&
+    method === "POST" &&
+    path === TEAM_API_ROUTES.respond.prompt &&
+    refusesAction(result.body)
+  )
+    throw new RefusedRequestError(currentText().t("mobile.chat.question.adminOnly"));
   if (
     result.status === 409 &&
     method === "POST" &&
