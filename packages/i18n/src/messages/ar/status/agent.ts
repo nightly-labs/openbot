@@ -224,4 +224,7 @@ export const messages = {
   "status.agent.gmailSend.cancel": "عدم الإرسال",
   "status.agent.gmailSend.sendAlways": "إرسال وعدم السؤال مرة أخرى",
   "status.agent.gmailSend.automaticTitle": "جارٍ إرسال هذه الرسالة",
+  "status.agent.agentImportApply":
+    "Import {count} agents from a {source} export: {names}. Their skills, routines, memories and workspace files come with them.",
+  "status.agent.agentImportChannels": " Group chats: {names}.",
 } as const satisfies PartialTranslation<typeof source>;

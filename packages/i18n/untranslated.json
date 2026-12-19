@@ -1415,6 +1415,8 @@
   "dialog.chooseHermesFolder": ["de", "es", "fr", "it", "ja", "pl", "pt", "ru", "tr"],
   "dialog.chooseVaultCsv": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
   "dialog.filter.csv": ["de", "es", "fr", "it", "ja", "ko", "pl", "pt", "ru", "tr"],
+  "error.agent.agentImportDeclined": ["th", "zh"],
+  "error.agent.agentImportUnavailable": ["th", "zh"],
   "error.agent.instructionsHiddenSecrets": [
     "ar",
     "de",
@@ -8845,6 +8847,8 @@
   "sitePage.credits.title": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "sitePage.credits.video.title": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
   "sitePage.credits.withoutSound": ["ar", "de", "es", "fr", "he", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "zh"],
+  "status.agent.agentImportApply": ["th", "zh"],
+  "status.agent.agentImportChannels": ["th", "zh"],
   "status.agent.creditImageLateShown": [
     "ar",
     "de",

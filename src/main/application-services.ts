@@ -94,6 +94,7 @@ import {
   systemPreferences,
   webContents,
 } from "electron";
+import type { AgentImportToolPort } from "../backend/agent/agent-import-tool-port";
 import { toAgentRemovalFailed } from "../backend/agent/agent-removal";
 import { pasteCodeLoginSupported } from "../backend/agent/cli-code-login";
 import { toHostedSiteOperationFailed } from "../backend/agent/hosted-site-coordinator";
@@ -2778,6 +2779,7 @@ export async function createApplicationServices({
     agents: () => service.listAgents(),
   });
   let hostedStorageGb: number | null = null;
+  const agentImportHolder: { current: AgentImportToolPort | null } = { current: null };
   const conversationSearch = await Effect.runPromise(
     createConversationSearch({
       database: store.database,
@@ -3019,6 +3021,7 @@ export async function createApplicationServices({
       skills.lockedSkillIds(agentId).pipe(Effect.map((ids) => ids.length >= INPUT_LIMITS.agentSkills)),
     routineFlowTools: () => routineFlowRuntime,
     workflowTools: () => workflowRuntime,
+    agentImportTools: () => agentImportHolder.current,
     webhookRoutines: () => agentWebhookRoutineWriter(events),
     approvalAutomation,
     busyMessageMode: () => busyMessageMode.get().mode,
@@ -4027,6 +4030,17 @@ export async function createApplicationServices({
     () => serverTimezone.effective(),
     join(app.getPath("userData"), "agent-import-uploads"),
   );
+  agentImportHolder.current = {
+    stage: (path) => agentImport.stage(path).pipe(toToolOperationFailed),
+    apply: (input) => agentImport.apply(input).pipe(toToolOperationFailed),
+    discard: (token) =>
+      agentImport.discard(token).pipe(
+        toToolOperationFailed,
+        Effect.map(() => undefined),
+      ),
+    stagedSummary: (token, keys, channelKeys) =>
+      agentImport.stagedSummary(token, keys, channelKeys).pipe(toToolOperationFailed),
+  };
   const hermesImport = new HermesImportService(
     {
       listAgents: () => service.listAgents(),
