@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { type LogValue, logEntry, serveFakeAcpAgent } from "../acp-agent";
 
 const title = process.env.FAKE_TITLE;
@@ -23,6 +24,11 @@ serveFakeAcpAgent(
       }),
     "session/new": (request, peer) => {
       if (process.env.FAKE_SIGN_IN) return peer.fail(request, { code: -32000, message: "Authentication required" });
+      const signedInFile = process.env.FAKE_SIGNED_IN_FILE;
+      if (signedInFile && !existsSync(signedInFile)) {
+        log({ event: "refused" });
+        return peer.fail(request, { code: -32000, message: "Authentication required" });
+      }
       sessions += 1;
       const models = process.env.FAKE_MODELS
         ? {
