@@ -1,9 +1,92 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { accessSync, closeSync, constants, openSync, readSync, statSync } from "node:fs";
+import { delimiter, join, resolve } from "node:path";
 import { limitProcessOutputDrain, type RunningProcess } from "./process-launch";
 
 export const PROVIDER_PROCESS_GROUP = process.platform !== "win32";
 
 const GROUP_KILL_GRACE_MS = 2_000;
+
+const PARENT_DEATH_LAUNCHERS = ["/usr/bin/setpriv", "/bin/setpriv"];
+const PARENT_DEATH_SIGNAL_ARGS = ["--pdeathsig", "TERM", "--"];
+const LAUNCHER_PROBE_TIMEOUT_MS = 2_000;
+const DEFAULT_EXEC_PATH = "/usr/bin:/bin";
+const HEADER_BYTES = 256;
+const ELF_MAGIC_BYTE = 0x7f;
+
+let parentDeathLauncher: string | null | undefined;
+
+function isExecutableFile(path: string): boolean {
+  try {
+    accessSync(path, constants.X_OK);
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function probeParentDeathLauncher(): string | null | undefined {
+  const launcher = PARENT_DEATH_LAUNCHERS.find(isExecutableFile);
+  if (launcher === undefined) return null;
+  const probe = spawnSync(launcher, [...PARENT_DEATH_SIGNAL_ARGS, "/bin/sh", "-c", ":"], {
+    stdio: "ignore",
+    timeout: LAUNCHER_PROBE_TIMEOUT_MS,
+  });
+  if (probe.status === null) return undefined;
+  return probe.status === 0 ? launcher : null;
+}
+
+function findParentDeathLauncher(): string | null {
+  if (process.platform !== "linux") return null;
+  if (parentDeathLauncher === undefined) parentDeathLauncher = probeParentDeathLauncher();
+  return parentDeathLauncher ?? null;
+}
+
+function executablePath(command: string, cwd: string, env: NodeJS.ProcessEnv | undefined): string | null {
+  if (command.includes("/")) {
+    const path = resolve(cwd, command);
+    return isExecutableFile(path) ? path : null;
+  }
+  const searchPath = (env ?? process.env).PATH ?? DEFAULT_EXEC_PATH;
+  for (const directory of searchPath.split(delimiter)) {
+    if (directory === "") continue;
+    const path = join(resolve(cwd, directory), command);
+    if (isExecutableFile(path)) return path;
+  }
+  return null;
+}
+
+function readHeader(path: string): string {
+  let descriptor: number | undefined;
+  try {
+    descriptor = openSync(path, "r");
+    const buffer = Buffer.alloc(HEADER_BYTES);
+    return buffer.toString("latin1", 0, readSync(descriptor, buffer, 0, HEADER_BYTES, 0));
+  } catch {
+    return "";
+  } finally {
+    if (descriptor !== undefined) closeSync(descriptor);
+  }
+}
+
+function execsDirectly(path: string): boolean {
+  const header = readHeader(path);
+  if (header.charCodeAt(0) === ELF_MAGIC_BYTE && header.startsWith("ELF", 1)) return true;
+  if (!header.startsWith("#!")) return false;
+  const interpreter = header.slice(2).split("\n")[0]?.trim().split(/\s+/)[0] ?? "";
+  return interpreter.startsWith("/") && isExecutableFile(interpreter);
+}
+
+export function withParentDeathSignal(
+  command: string,
+  args: readonly string[],
+  options: { cwd?: string | undefined; env?: NodeJS.ProcessEnv | undefined },
+): { command: string; args: string[] } {
+  const launcher = findParentDeathLauncher();
+  const path = launcher === null ? null : executablePath(command, options.cwd ?? process.cwd(), options.env);
+  if (launcher === null || path === null || !execsDirectly(path)) return { command, args: [...args] };
+  return { command: launcher, args: [...PARENT_DEATH_SIGNAL_ARGS, command, ...args] };
+}
 
 function signalProcessGroup(leader: number, signal: NodeJS.Signals): boolean {
   try {

@@ -44,7 +44,7 @@ import {
   type ProviderHistoryFragment,
   type ProviderHistoryRequest,
 } from "./provider-history";
-import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP } from "./provider-process-group";
+import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP, withParentDeathSignal } from "./provider-process-group";
 import { registerProviderProcess } from "./provider-processes";
 import { createDiagnosticStream } from "./stderr-diagnostics";
 import { endProcessTree } from "./windows-process-tree";
@@ -1903,7 +1903,8 @@ function startCodexProcess(
     child.once("spawn", () => registerProviderProcess(child, "codex"));
     return child;
   }
-  const child = spawn(target.command, target.args, {
+  const launch = withParentDeathSignal(target.command, target.args, { env });
+  const child = spawn(launch.command, launch.args, {
     stdio: ["pipe", "pipe", "pipe"],
     env,
     windowsVerbatimArguments: target.windowsVerbatimArguments,

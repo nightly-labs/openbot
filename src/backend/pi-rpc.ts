@@ -15,7 +15,7 @@ import {
   providerFailure,
   toProviderClientOperationError,
 } from "./provider-client-effects";
-import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP } from "./provider-process-group";
+import { endProcessGroupOnExit, PROVIDER_PROCESS_GROUP, withParentDeathSignal } from "./provider-process-group";
 import { registerProviderProcess } from "./provider-processes";
 import { createDiagnosticStream } from "./stderr-diagnostics";
 import { stopWindowsProcessTree } from "./windows-process-tree";
@@ -53,7 +53,8 @@ export class PiRpc extends EventEmitter<{ record: [DynamicRecord]; diagnostic: [
 
   start(target: SpawnTarget, cwd: string, env: NodeJS.ProcessEnv): void {
     if (this.#child) throw new Error("Pi process is already running.");
-    const child = spawn(target.command, target.args, {
+    const launch = withParentDeathSignal(target.command, target.args, { cwd, env });
+    const child = spawn(launch.command, launch.args, {
       cwd,
       env,
       stdio: "pipe",
