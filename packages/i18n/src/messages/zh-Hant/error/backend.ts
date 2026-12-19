@@ -70,7 +70,7 @@ export const messages = {
   "error.backend.sunshineNotReadyReason": "Sunshine 沒有就緒。{reason}",
   "error.backend.channelLeadModelUnavailable": "頻道負責人的模型不可用。",
   "error.backend.contextCompactionIneffective":
-    "壓縮無法縮小這個聊天：壓縮兩次後，它仍佔用模型上下文視窗的 {percent}%，所以 OpenBot 停止自動壓縮。視窗的大部分被工具和指令佔用。請關閉這個智慧體不需要的 MCP 伺服器或電腦操作，或選擇視窗更大的模型。然後開始新的聊天。",
+    "壓縮兩次後，這個對話仍佔用 {percent}% 的空間，所以 OpenBot 停止自動壓縮。工具、較大的工具結果或媒體檔案都可能佔滿它。關閉不需要的 MCP 伺服器或 Computer Use，或選擇視窗更大的模型。然後開始新的對話。",
   "error.backend.contextCompactionStopped":
     "此對話的壓縮連續失敗了兩次，因此 OpenBot 停止自動壓縮它。每次嘗試都會把整個對話傳送給模型，並消耗你的方案額度。選擇「立即壓縮」重試，或開始新對話。",
   "error.backend.contextCompactionRetrying":

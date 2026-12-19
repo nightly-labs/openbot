@@ -84,7 +84,7 @@ export const messages = {
   "error.backend.sunshineNotReadyReason": "O Sunshine não ficou disponível. {reason}",
   "error.backend.channelLeadModelUnavailable": "O modelo do líder do canal não está acessível.",
   "error.backend.contextCompactionIneffective":
-    "A compactação não reduz este chat: após duas compactações, ele ainda usa {percent}% da janela de contexto do modelo, por isso o OpenBot para de compactá-lo. Ferramentas e instruções usam a maior parte da janela. Desative os servidores MCP ou o uso do computador de que este agente não precisa, ou escolha um modelo com uma janela maior. Depois, inicie um novo chat.",
+    "Após duas compactações, este chat está {percent}% cheio, então o OpenBot para de compactá-lo. Ferramentas, resultados grandes ou arquivos de mídia podem enchê-lo. Desative servidores MCP ou o uso do computador de que você não precisa, ou escolha um modelo com janela maior. Depois, inicie um novo chat.",
   "error.backend.contextCompactionStopped":
     'Duas compactações seguidas deste chat falharam, então o OpenBot para de compactá-lo automaticamente. Cada tentativa envia o chat inteiro ao modelo e consome o limite do seu plano. Selecione "Compactar agora" para tentar de novo ou inicie um novo chat.',
   "error.backend.contextCompactionRetrying":

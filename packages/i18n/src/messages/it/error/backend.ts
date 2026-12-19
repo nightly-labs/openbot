@@ -79,7 +79,7 @@ export const messages = {
   "error.backend.sunshineNotReadyReason": "Sunshine non è pronto. {reason}",
   "error.backend.channelLeadModelUnavailable": "Il modello dell’agente responsabile del canale non è disponibile.",
   "error.backend.contextCompactionIneffective":
-    "La compattazione non riduce questa chat: dopo due compattazioni usa ancora il {percent}% della finestra di contesto del modello, quindi OpenBot smette di compattarla. Strumenti e istruzioni usano la maggior parte della finestra. Disattiva i server MCP o l'uso del computer che questo agente non usa, oppure scegli un modello con una finestra più grande. Poi avvia una nuova chat.",
+    "Dopo due compattazioni questa chat è piena al {percent}%, quindi OpenBot smette di compattarla. Strumenti, risultati grandi o file multimediali possono riempirla. Disattiva server MCP o controllo del computer che non ti servono, o scegli un modello con finestra più grande. Poi avvia una nuova chat.",
   "error.backend.contextCompactionStopped":
     "Due compattazioni di fila di questa chat non sono riuscite, quindi OpenBot smette di compattarla automaticamente. Ogni tentativo invia l'intera chat al modello e consuma il limite del tuo piano. Seleziona «Compatta ora» per riprovare, oppure avvia una nuova chat.",
   "error.backend.contextCompactionRetrying":
