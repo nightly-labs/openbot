@@ -100,6 +100,7 @@ export interface ChannelHooks {
   awaitDrain?(agentId: string): Effect.Effect<void, ChannelOperationError> | undefined;
   interrupt(agentId: string, turnId: string, threadId: string): Effect.Effect<void, ChannelOperationError>;
   settleUnconfirmedStart?(deliveryId: string): Effect.Effect<void>;
+  turnSettled?(turnId: string): boolean;
   busy(agentId: string, channelId: string): boolean;
   channelTurnLimit?(agentId: string): number;
   usageLimited?(agentId: string): boolean;
@@ -151,6 +152,7 @@ const ROUTING_TEXT_CHARACTERS = 600;
 const ROUTING_REQUEST_BYTES = 20_000;
 const ROUTING_PROMPT_CHARACTERS = 120_000;
 const HANDOFF_TURN_LIMIT = 1_000;
+const UNMATCHED_TURN_END_LIMIT = 256;
 
 const RoutingOutcomes = [
   Schema.Struct({
@@ -217,6 +219,7 @@ export class ChannelService {
   readonly #commandFibers = new Set<Fiber.Fiber<Channel | void, ChannelOperationError | MessageDeleteRefused>>();
   readonly #interrupts = new Set<Fiber.Fiber<void>>();
   readonly #events = new Set<Fiber.Fiber<void>>();
+  readonly #unmatchedTurnEnds = new Map<string, string>();
   readonly #summaries = new Map<string, Fiber.Fiber<void>>();
   #stopped = false;
   readonly #wakeAgain = new Set<string>();
@@ -329,6 +332,14 @@ export class ChannelService {
 
   handoffTurnId(requestMessageId: string): string | null {
     return this.#handoffTurns.get(requestMessageId) ?? null;
+  }
+
+  #rememberUnmatchedTurnEnd(turnId: string, status: string): void {
+    this.#unmatchedTurnEnds.set(turnId, status);
+    for (const oldest of this.#unmatchedTurnEnds.keys()) {
+      if (this.#unmatchedTurnEnds.size <= UNMATCHED_TURN_END_LIMIT) break;
+      this.#unmatchedTurnEnds.delete(oldest);
+    }
   }
 
   #rememberHandoffTurn(requestMessageId: string, turnId: string): void {
@@ -2765,6 +2776,12 @@ export class ChannelService {
         }),
       );
       this.publish(assignment.channelId);
+      const endedStatus = this.#unmatchedTurnEnds.get(turnId);
+      if (endedStatus !== undefined) {
+        this.#unmatchedTurnEnds.delete(turnId);
+        yield* this.complete(assignment.channelId, turnId, endedStatus);
+        return;
+      }
       if (
         task.revision !== assignment.taskRevision ||
         (yield* channelSync(() => this.store.get(assignment.channelId))).archived
@@ -3099,6 +3116,7 @@ export class ChannelService {
       const assignment = (yield* channelSync(() => this.store.assignments(channelId))).find(
         (item) => item.turnId === turnId,
       );
+      if (!assignment) this.#rememberUnmatchedTurnEnd(turnId, status);
       if (!assignment || !activeAssignment(assignment)) return yield* this.wake();
       if (assignment.pendingRevision !== null && this.#steeringAssignments.has(assignment.id)) {
         yield* channelSync(() =>
@@ -4099,6 +4117,7 @@ export class ChannelService {
         }
       }
       if (assignment.turnId) {
+        if (yield* this.#settleEndedTurn(assignment)) continue;
         const terminal = this.#deletedChannels.has(channelId)
           ? this.waitForAssignmentTerminal(channelId, assignment.id)
           : null;
@@ -4133,6 +4152,28 @@ export class ChannelService {
       }
     }
   }).bind(this);
+
+  settleEndedDelivery(deliveryId: string): Effect.Effect<void, ChannelOperationError> {
+    return channelSync(() => this.store.assignmentForDelivery(deliveryId)).pipe(
+      Effect.flatMap((assignment) =>
+        assignment && activeAssignment(assignment) ? Effect.asVoid(this.#settleEndedTurn(assignment)) : Effect.void,
+      ),
+    );
+  }
+
+  #settleEndedTurn(assignment: ChannelAssignment): Effect.Effect<boolean, ChannelOperationError> {
+    const turnId = assignment.turnId;
+    const delivery = assignment.deliveryId ? this.mailbox.getDelivery(assignment.deliveryId)?.delivery : undefined;
+    const status = delivery?.status;
+    if (
+      !turnId ||
+      delivery?.turnId !== turnId ||
+      (status !== "completed" && status !== "failed" && status !== "interrupted") ||
+      !this.hooks.turnSettled?.(turnId)
+    )
+      return Effect.succeed(false);
+    return this.complete(assignment.channelId, turnId, status).pipe(Effect.as(true));
+  }
 
   private requireMember(channel: Channel, agentId: string): void {
     if (

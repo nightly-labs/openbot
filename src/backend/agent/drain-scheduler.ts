@@ -1413,7 +1413,12 @@ export class DrainScheduler {
       if (endState === "ended") {
         for (const item of batch) {
           const current = this.#mailbox.getDelivery(item.delivery.id)?.delivery;
-          if (current?.status !== "running" || current.turnId !== response.turn.id) continue;
+          if (current?.turnId !== response.turn.id) continue;
+          if (current.status !== "running") {
+            if (channelDelivery && this.#channels)
+              yield* this.#channels.settleEndedDelivery(item.delivery.id).pipe(toDeliveryStartFailed);
+            continue;
+          }
           yield* this.#mailbox.markTerminal(item.delivery.id, "interrupted", null).pipe(toDeliveryStartFailed);
           if (channelDelivery && this.#channels)
             yield* this.#channels.deliveryFailed(item.delivery.id, CHANNEL_START_FAILED).pipe(toDeliveryStartFailed);
