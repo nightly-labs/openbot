@@ -108,7 +108,14 @@ export function qoderSessionWriteError(message: string): string | null {
     );
   if (!session) return null;
   const [, home, folder] = session;
-  if (!home || !folder || !/^[\w-]{1,64}$/u.test(folder) || redactText(folder) !== folder)
+  if (
+    !home ||
+    !folder ||
+    !/^[\w-]{1,64}$/u.test(folder) ||
+    TECHNICAL_OUTPUT.test(folder) ||
+    classifyUserError(folder) !== "unknown" ||
+    redactText(folder) !== folder
+  )
     return sourceText("error.provider.qoderSessionBlocked");
   return sourceText("error.provider.qoderSessionFolder", { home, folder });
 }
