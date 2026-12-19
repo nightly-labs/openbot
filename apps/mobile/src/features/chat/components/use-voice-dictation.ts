@@ -1,7 +1,7 @@
 import { referenceFrom } from "@openbot/user-errors";
 import type { ExpoSpeechRecognitionErrorCode } from "expo-speech-recognition";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { type SharedValue, useSharedValue, withTiming } from "react-native-reanimated";
 import { AUTOMATIC_DICTATION_LANGUAGE, useDictationLanguage } from "@/features/settings/model/dictation-language";
 import {
@@ -65,13 +65,15 @@ interface DictationSession {
 }
 
 const SILENT_RESTART_LIMIT = 2;
+const RESTARTS_WITHOUT_BEEP = !isIOS && Number(Platform.Version) >= 33;
 
 function continuesAfterRecognizerEnd(current: DictationSession, phase: DictationPhase, endsOnPause: boolean): boolean {
   return (
     !isIOS &&
     phase === "listening" &&
     current.ending === null &&
-    (current.heardSinceRestart || (!endsOnPause && current.silentRestarts < SILENT_RESTART_LIMIT)) &&
+    (current.heardSinceRestart ||
+      (RESTARTS_WITHOUT_BEEP && !endsOnPause && current.silentRestarts < SILENT_RESTART_LIMIT)) &&
     (current.lastError === null || current.lastError === "no-speech" || current.lastError === "speech-timeout")
   );
 }
@@ -233,9 +235,11 @@ function useSystemDictation({
         const current = session.current;
         if (owner !== id || !current?.native) return;
         current.heard = true;
-        current.heardSinceRestart = true;
         const result = { isFinal: event.isFinal, text: event.results[0]?.transcript ?? "" };
-        if (result.text.trim()) current.silentRestarts = 0;
+        if (result.text.trim()) {
+          current.heardSinceRestart = true;
+          current.silentRestarts = 0;
+        }
         if (isIOS && isRepeatedFinal(current.transcript, result)) return;
         current.transcript = applyDictationResult(current.transcript, result);
         onDraftRef.current(dictationDraft(current.base, spokenText(current.transcript)));
