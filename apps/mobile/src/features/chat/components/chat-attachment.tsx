@@ -46,7 +46,7 @@ const reportedVisualHeights = new Map<string, number>();
 const UNKNOWN_RATIO = 3 / 4;
 const WARM_HOLD_MS = 120;
 
-const chatVideo: typeof import("./chat-video.native") | null = requireOptionalNativeModule("ExpoVideo")
+export const chatVideo: typeof import("./chat-video.native") | null = requireOptionalNativeModule("ExpoVideo")
   ? require("./chat-video.native")
   : null;
 const chatAudio: typeof import("./chat-audio.native") | null = chatVideo ? require("./chat-audio.native") : null;
