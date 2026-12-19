@@ -2601,6 +2601,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         ...(options.finishCheck === true
           ? {
               checkFinish: (agentId: string, input: FinishCheckInput) => this.#checkFinish(agentId, input),
+              checkChannelFinish: this.channels.checkFinish,
               requestTimezone: (deliveryId: string) => this.#routines.deliveryTimezone(deliveryId),
             }
           : {}),

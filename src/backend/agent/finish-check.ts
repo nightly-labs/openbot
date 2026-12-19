@@ -49,6 +49,8 @@ export interface FinishCheckChatLine {
 
 export interface FinishCheckInput {
   request: readonly string[];
+  channel?: boolean;
+  priorWork?: string;
   agentInstructions?: string;
   agentInstructionsTruncated?: boolean;
   requestFromUser?: boolean;
@@ -294,10 +296,18 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   return [
     `${FINISH_CHECK_MARKER}. You check whether an AI agent finished the user's request. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
     "",
-    "The user's request, oldest message first:",
+    input.channel
+      ? "The current channel assignment and its expected result:"
+      : "The user's request, oldest message first:",
     "<request>",
     ...input.request.map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
     "</request>",
+    ...(input.channel
+      ? [
+          "Check only this assignment. Use the recorded work and the answer as evidence. A file name alone does not confirm its contents. Do not infer missing work only because an excerpt is short.",
+          ...(input.priorWork ? ["Work before a model switch:", clip(input.priorWork, REQUEST_CHARACTERS)] : []),
+        ]
+      : []),
     ...(input.agentInstructions
       ? [
           "",

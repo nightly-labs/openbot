@@ -347,6 +347,11 @@ export interface TurnHooks {
   redactMcp(text: string): string;
   modelTextMask(): ModelTextMask;
   checkFinish?(agentId: string, input: FinishCheckInput): Effect.Effect<FinishCheckResult | null>;
+  checkChannelFinish?(
+    deliveryId: string,
+    turnId: string,
+    unfinished: (request: string[], result: string | undefined) => Effect.Effect<boolean>,
+  ): Effect.Effect<void>;
   requestTimezone?(deliveryId: string): { timezone: string; userTimezone: boolean };
   awaitsChannelResult(agentId: string, taskId: string | null, turnIds: ReadonlySet<string> | null): boolean;
   routineRunEndedQuiet?(turnId: string): void;
@@ -1189,7 +1194,7 @@ export class TurnLifecycle {
         deliveries.map(({ delivery }) => delivery.id),
       ) &&
       !this.#attention.hasAttentionFor(agentId) &&
-      this.#mailbox.laneQueuedIds(agentId, taskId).length === 0
+      (deliveries[0]?.channelId !== undefined || this.#mailbox.laneQueuedIds(agentId, taskId).length === 0)
     );
   }
 
@@ -1227,6 +1232,7 @@ export class TurnLifecycle {
     earlierGaps: readonly string[],
     awaitsTeammate: boolean,
     origin: DeliveryContext | null,
+    channelRequest?: readonly string[],
   ): Effect.Effect<string | null> {
     const check = this.#hooks.checkFinish;
     if (!check) return Effect.succeed(null);
@@ -1235,7 +1241,7 @@ export class TurnLifecycle {
       contexts.map(({ delivery }) => redact(delivery.text)).filter((text) => text.trim().length > 0);
     const originRequest = origin ? texts([origin]) : [];
     const linked = originRequest.length > 0;
-    const request = linked ? originRequest : texts(deliveries);
+    const request = channelRequest ? channelRequest.map(redact) : linked ? originRequest : texts(deliveries);
     if (request.length === 0) return Effect.succeed(null);
     const requestDeliveries = linked && origin ? [origin] : deliveries;
     const requestFromUser = requestDeliveries.every(({ delivery }) => delivery.sender.kind === "user");
@@ -1263,7 +1269,7 @@ export class TurnLifecycle {
         .map((message) => ({ author: lineAuthor(message), text: redact(message.text) }));
     const replyIndex = indexOf(deliveries);
     const requestIndex = linked && origin ? indexOf([origin]) : replyIndex;
-    const context = chatLines(requestIndex < 0 ? [] : snapshot.messages.slice(0, requestIndex));
+    const context = channelRequest || requestIndex < 0 ? [] : chatLines(snapshot.messages.slice(0, requestIndex));
     const later = linked
       ? chatLines(snapshot.messages.slice(requestIndex + 1, replyIndex < 0 ? undefined : replyIndex))
       : [];
@@ -1290,8 +1296,11 @@ export class TurnLifecycle {
     const shownFiles = snapshot.messages.flatMap((message) =>
       message.turnId !== undefined && requestTurnIds.has(message.turnId) ? shownFileNames(message).map(redact) : [],
     );
+    const priorWork = channelRequest && deliveries[0]?.resumeAfterUsageLimit?.workSteps;
     const input: FinishCheckInput = {
       request,
+      ...(channelRequest ? { channel: true } : {}),
+      ...(priorWork ? { priorWork: redact(priorWork) } : {}),
       ...(requestFromUser ? { requestFromUser } : {}),
       ...(replies.length > 0 ? { replies } : {}),
       ...(later.length > 0 ? { later } : {}),
@@ -1322,7 +1331,8 @@ export class TurnLifecycle {
         : {}),
     };
     const mayContinue = () =>
-      this.#planContinuation.waitsForCheck(agentId, taskId) && this.#mayContinue(agentId, taskId, turnId, deliveries);
+      (channelRequest !== undefined || this.#planContinuation.waitsForCheck(agentId, taskId)) &&
+      this.#mayContinue(agentId, taskId, turnId, deliveries);
     const aborted = Effect.sync(() => !mayContinue()).pipe(
       Effect.repeat({ until: (stop) => stop, schedule: Schedule.spaced(FINISH_CHECK_ABORT_POLL) }),
       Effect.as(null),
@@ -3894,6 +3904,44 @@ export class TurnLifecycle {
         planMark,
       );
       const toolSteps = trace?.steps.filter((step) => step.kind === "tool") ?? [];
+      const channelDelivery = deliveries.length === 1 ? deliveries[0] : undefined;
+      if (
+        channelTurn &&
+        channelDelivery?.channelId &&
+        (settles || (outcome === "failed" && reportedFailure === undefined)) &&
+        running &&
+        !running.unprompted &&
+        !quiet &&
+        !quietChannelRun &&
+        !routineRun &&
+        !lateResult &&
+        !running.startedBackgroundWork &&
+        this.#hooks.checkChannelFinish &&
+        !this.#hooks.awaitsChannelResult(agentId, laneTaskId, requestTurns) &&
+        this.#mayContinue(agentId, laneTaskId, turnId, deliveries)
+      ) {
+        yield* this.#hooks.checkChannelFinish(channelDelivery.delivery.id, turnId, (request, result) => {
+          if (!settles && !result) return Effect.succeed(false);
+          const answer = result ?? latestAssistant?.text ?? "";
+          if (isNoUpdateAnswer(answer) || (!answer.trim() && !toolSteps.length)) return Effect.succeed(false);
+          return this.#checkFinish(
+            agentId,
+            laneTaskId,
+            turnId,
+            snapshot,
+            deliveries,
+            toolSteps,
+            toolOutcomes,
+            turnPlan,
+            answer,
+            0,
+            [],
+            false,
+            null,
+            request,
+          ).pipe(Effect.map((missing) => missing !== null));
+        });
+      }
       const origin = continueMode === "no" ? null : this.#userRequestOfReplies(agentId, deliveries);
       const requestTurnIds = [turnId, ...deliveries.flatMap(({ planContinuation }) => planContinuation?.turnIds ?? [])];
       const turnShowsResult =

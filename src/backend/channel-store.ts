@@ -163,6 +163,7 @@ export interface ChannelAssignment {
   awaitedTaskIds: string[];
   pendingRevision: number | null;
   pendingOutcome: string | null;
+  unfinishedRevision?: number;
 }
 
 export interface ChannelContext {
@@ -1627,6 +1628,7 @@ function decodeAssignment(value: unknown): ChannelAssignment {
     awaitedTaskIds: value.awaitedTaskIds,
     pendingRevision: value.pendingRevision,
     pendingOutcome: value.pendingOutcome,
+    ...(typeof value.unfinishedRevision === "number" ? { unfinishedRevision: value.unfinishedRevision } : {}),
     throughSequence: value.throughSequence,
     summaryVersion: value.summaryVersion,
     deliveryId: value.deliveryId,
