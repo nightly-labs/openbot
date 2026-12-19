@@ -9112,4 +9112,58 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
       },
     ],
   },
+  {
+    slug: "poppy",
+    name: "Poppy AI",
+    tagline: "Content research, scripts and scheduling",
+    description:
+      "Poppy AI is a content workspace for creators, coaches and agencies. Agents can search Poppy's library of top-performing posts and creators, read a post or YouTube video with its transcript, save research to your boards and vaults, write scripts from what is on a board, and read your content calendar. Agents can also prepare a post for your review, then post or schedule it to a social account you already connected in Poppy. Sign in to your Poppy account through the browser, or paste an API key with the MCP scope from Settings › API keys in Poppy. An active Poppy plan is required. Posting and deleting take effect at once, so review each one before you approve it.",
+    category: "research",
+    creatorName: "Poppy AI",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-research",
+        text: "Find the best-performing reels about meal prep, save the top 5 to a new board, and write me a 45-second script from them.",
+      },
+      { id: "prompt-repurpose", text: "Read this YouTube video and turn it into 3 LinkedIn posts." },
+      { id: "prompt-calendar", text: "Show me what is on my content calendar this week." },
+    ],
+    websiteUrl: "https://getpoppy.ai",
+    privacyPolicyUrl: "https://getpoppy.ai/privacy",
+    termsUrl: "https://getpoppy.ai/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-poppy-mcp",
+        name: "Poppy AI",
+        description:
+          "Boards, vaults, research, content calendar and social posting, over Poppy's MCP server with browser sign-in or an API key.",
+        server: {
+          name: "poppy",
+          transport: "http",
+          url: "https://api.getpoppy.ai/api/mcp",
+          auth: [
+            { id: "poppy-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "poppy-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Poppy Settings › API keys › Create key, and tick MCP",
+                },
+              ],
+              docsUrl: "https://getpoppy.ai/mcp-docs",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+  },
 ];
