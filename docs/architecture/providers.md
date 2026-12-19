@@ -109,7 +109,7 @@ lowest effort of the model above `none` (`withBackgroundEffort`). `scripts/backg
 calls of Claude and Codex.
 
 Pi adds its own system prompt, tools, and skill listing to each request of the Pi-based providers
-(`pi`, `inception`, `deepseek`, `openrouter`). The MCP extension of `pi-mcp.ts` removes Pi's `<docs>`
+(`pi`, `inception`, `deepseek`, `openrouter`, `martllm`). The MCP extension of `pi-mcp.ts` removes Pi's `<docs>`
 section, which gives the paths of Pi's own documentation, from the copy of the messages that each
 request gets (`context_with_system`). A prompt returned from `before_agent_start` would also drop the
 `<mcp_servers>` section that names the user's deferred servers. The OpenBot bridge hides
@@ -1917,7 +1917,7 @@ provider added after v8 needs no new protocol version. The `providers-v8` routes
 The host hides a provider from a peer below v8 when that protocol's frozen list does not have it
 (`FROZEN_PROVIDERS` in `src/main/team-api/provider-visibility.ts`). So a new provider is hidden
 from old peers with no change there. Do not edit those lists. A key-only provider
-(`KEY_ONLY_PROVIDERS`, now Inception, DeepSeek and OpenRouter) is not in any frozen list, so a v8
+(`KEY_ONLY_PROVIDERS`, now Inception, DeepSeek, OpenRouter and MartLLM) is not in any frozen list, so a v8
 peer is the first to see it. The `providers-v8` key routes read, set and clear its key. A key set
 there starts the host's Pi download when Pi cannot start, and does not wait for it. Until Pi is
 ready no process uses the key, so the route saves only the key; the provider is checked again when Pi
@@ -2516,7 +2516,7 @@ the model list and sends no turn content. Model ids keep
 OpenRouter's `<lab>/<model>` form, such as `anthropic/claude-opus-5.5`, and the client passes them to
 Pi unchanged. The catalog drops the aliases that start with `~`, such as
 `~anthropic/claude-sonnet-latest`, because `isAgentModel` refuses that character, and the default is
-`anthropic/claude-sonnet-5.5`. The model picker groups the models by lab (`openRouterLab` in
+`anthropic/claude-sonnet-5.5`. The model picker groups the models by lab (`modelLab` in
 `provider-model-options.ts`) and marks the `:free` models as free. A 402 means the account has no
 credits. Peers see OpenRouter from v8, as Inception.
 
@@ -2542,6 +2542,18 @@ OpenRouter key extension reads that file in `before_provider_request` for each r
 `service_tier`, also for compaction and subagent requests of that thread. Pi 1.10.0 has no tier
 support of its own. `scripts/openrouter-speed-e2e.ts` checks the list, the picker fields and the
 request body with a fake Pi and a fake endpoint list (`.openbot-build/openrouter-speed-e2e/`).
+
+## MartLLM
+
+MartLLM works as Inception does: a key-only provider on Pi's managed CLI. The key is stored as the
+`martllm` API key. Pi has no built-in `martllm` provider, so the extension in `pi-key-providers.ts`
+registers it with `openai-completions` at `https://api.martllm.com/v1`. The extension is an async
+factory, and Pi waits for it. It reads the public `GET /v1/models` with no key, and keeps the models
+that are on sale, call tools and are not marked `nsfw`. The list is in a `globalThis` slot, so
+`switch_session` does not read it again. When the list does not load in 5 seconds, the extension
+registers a short built-in list with the default, `anthropic/claude-sonnet-5.5`. Model ids keep the
+`<lab>/<model>` form, and the picker groups them by lab as for OpenRouter. The efforts are `low`, `medium` and `high`, and only for a model that lists
+`reasoning_effort`. Peers see MartLLM from v8, as Inception.
 
 ## Muse
 

@@ -241,6 +241,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "אפשר לשמור מפתח OpenRouter API במארח כדי להשתמש במודלים ש-OpenRouter מספקת. OpenBot מריץ אותם ב-Pi CLI שהוא מוריד.",
   "provider.openrouterKey.label": "מפתח OpenRouter API",
+  "provider.martllmKey.title": "מפתח MartLLM API",
+  "provider.martllmKey.description":
+    "אפשר לשמור מפתח MartLLM API במחשב הזה כדי להשתמש במודלים ש-MartLLM מספקת. OpenBot מריץ אותם ב-Pi CLI שהוא מוריד.",
+  "provider.martllmKey.descriptionHost":
+    "אפשר לשמור מפתח MartLLM API במארח כדי להשתמש במודלים ש-MartLLM מספקת. OpenBot מריץ אותם ב-Pi CLI שהוא מוריד.",
+  "provider.martllmKey.label": "מפתח MartLLM API",
   "provider.openCodeKey.title": "התחברות ל-OpenCode Go",
   "provider.openCodeKey.description": "מודלים חינמיים לא דורשים חשבון. מפתח פותח את מודלי Go בתשלום.",
   "provider.openCodeKey.unreadable": "המפתח השמור אינו קריא. יש להדביק אותו שוב, או להסיר אותו.",

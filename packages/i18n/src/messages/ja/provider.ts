@@ -240,6 +240,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "OpenRouter のモデルを使うには、ホストに OpenRouter API キーを保存します。OpenBot はダウンロードした Pi CLI でモデルを実行します。",
   "provider.openrouterKey.label": "OpenRouter API キー",
+  "provider.martllmKey.title": "MartLLM API キー",
+  "provider.martllmKey.description":
+    "MartLLM のモデルを使うには、このコンピューターに MartLLM API キーを保存します。OpenBot はダウンロードした Pi CLI でモデルを実行します。",
+  "provider.martllmKey.descriptionHost":
+    "MartLLM のモデルを使うには、ホストに MartLLM API キーを保存します。OpenBot はダウンロードした Pi CLI でモデルを実行します。",
+  "provider.martllmKey.label": "MartLLM API キー",
 
   "provider.openCodeKey.title": "OpenCode Go にサインイン",
   "provider.openCodeKey.description": "無料モデルにアカウントは不要です。キーがあると有料の Go モデルを使えます。",

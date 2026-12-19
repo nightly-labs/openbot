@@ -729,6 +729,7 @@ export const messages = {
   "error.provider.openrouterCreditLimit":
     "OpenRouter가 이 요청을 거부했습니다. OpenRouter의 Keys에서 API 키 한도를, Credits에서 잔액을 확인하세요. 더 저렴한 모델을 사용해 볼 수도 있습니다.",
   "error.provider.openrouterSignIn": "계속하려면 OpenRouter API 키를 추가하세요.",
+  "error.provider.martllmSignIn": "계속하려면 MartLLM API 키를 추가하세요.",
   "error.provider.terminalLoginFailed":
     "로그인 터미널을 열 수 없었어요. 이 호스트에서 제공자 CLI를 열어 로그인한 후 제공자를 새로 고치세요.",
   "error.provider.nativeArchiveInvalid": "제공자 다운로드에 올바른 설치 파일이 없어요.",

@@ -75,6 +75,13 @@ const KEY_TEXT = {
     descriptionHost: "provider.openrouterKey.descriptionHost",
     label: "provider.openrouterKey.label",
   },
+  martllm: {
+    name: "MartLLM",
+    title: "provider.martllmKey.title",
+    description: "provider.martllmKey.description",
+    descriptionHost: "provider.martllmKey.descriptionHost",
+    label: "provider.martllmKey.label",
+  },
 } as const satisfies Record<string, KeyDialogText>;
 
 export interface KeyDialogText {

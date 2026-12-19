@@ -242,6 +242,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "Enregistrez une clé d’API OpenRouter sur l’hôte pour utiliser les modèles d’OpenRouter. OpenBot les exécute dans la CLI Pi qu’il télécharge.",
   "provider.openrouterKey.label": "Clé d’API OpenRouter",
+  "provider.martllmKey.title": "Clé d’API MartLLM",
+  "provider.martllmKey.description":
+    "Enregistrez une clé d’API MartLLM sur cet ordinateur pour utiliser les modèles d’MartLLM. OpenBot les exécute dans la CLI Pi qu’il télécharge.",
+  "provider.martllmKey.descriptionHost":
+    "Enregistrez une clé d’API MartLLM sur l’hôte pour utiliser les modèles d’MartLLM. OpenBot les exécute dans la CLI Pi qu’il télécharge.",
+  "provider.martllmKey.label": "Clé d’API MartLLM",
   "provider.openCodeKey.title": "Se connecter à OpenCode Go",
   "provider.openCodeKey.description":
     "Les modèles gratuits ne demandent pas de compte. Une clé donne accès aux modèles Go payants.",

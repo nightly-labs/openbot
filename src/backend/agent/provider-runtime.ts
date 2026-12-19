@@ -3806,9 +3806,11 @@ export class ProviderRuntime implements ProviderPort {
               ? sourceText("error.provider.deepseekSignIn")
               : provider === "openrouter"
                 ? sourceText("error.provider.openrouterSignIn")
-                : provider === "hermes"
-                  ? sourceText("error.provider.hermesSignIn")
-                  : agentProviderDescriptor(provider).signInMessage)
+                : provider === "martllm"
+                  ? sourceText("error.provider.martllmSignIn")
+                  : provider === "hermes"
+                    ? sourceText("error.provider.hermesSignIn")
+                    : agentProviderDescriptor(provider).signInMessage)
     );
   }
 

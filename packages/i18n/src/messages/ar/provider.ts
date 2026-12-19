@@ -259,6 +259,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "احفظ مفتاح OpenRouter API على المضيف لاستخدام النماذج التي يقدمها OpenRouter. يشغّلها OpenBot في Pi CLI الذي ينزّله.",
   "provider.openrouterKey.label": "مفتاح OpenRouter API",
+  "provider.martllmKey.title": "مفتاح MartLLM API",
+  "provider.martllmKey.description":
+    "احفظ مفتاح MartLLM API على هذا الحاسوب لاستخدام النماذج التي يقدمها MartLLM. يشغّلها OpenBot في Pi CLI الذي ينزّله.",
+  "provider.martllmKey.descriptionHost":
+    "احفظ مفتاح MartLLM API على المضيف لاستخدام النماذج التي يقدمها MartLLM. يشغّلها OpenBot في Pi CLI الذي ينزّله.",
+  "provider.martllmKey.label": "مفتاح MartLLM API",
   "provider.openCodeKey.title": "تسجيل الدخول إلى OpenCode Go",
   "provider.openCodeKey.description": "لا تحتاج النماذج المجانية إلى حساب. يفتح المفتاح نماذج Go المدفوعة.",
   "provider.openCodeKey.unreadable": "المفتاح المحفوظ غير قابل للقراءة. الصقه مرة أخرى، أو أزله.",

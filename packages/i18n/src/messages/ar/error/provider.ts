@@ -689,6 +689,7 @@ export const messages = {
   "error.provider.openrouterCreditLimit":
     "رفض OpenRouter هذا الطلب. في OpenRouter، تحقق من حد مفتاح API ضمن Keys والرصيد ضمن Credits. يمكنك أيضًا تجربة نموذج أقل تكلفة.",
   "error.provider.openrouterSignIn": "أضف مفتاح OpenRouter API للمتابعة.",
+  "error.provider.martllmSignIn": "أضف مفتاح MartLLM API للمتابعة.",
   "error.provider.terminalLoginFailed":
     "تعذّر فتح نافذة طرفية لتسجيل الدخول. افتح واجهة CLI للمزوّد على هذا المضيف وسجّل الدخول فيها، ثم حدّث المزوّدين.",
   "error.provider.nativeArchiveInvalid": "لا يحتوي تنزيل المزوّد على تثبيت صالح.",

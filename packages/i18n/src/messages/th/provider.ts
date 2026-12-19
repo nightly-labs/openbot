@@ -233,6 +233,12 @@ export const messages = {
   "provider.openrouterKey.descriptionHost":
     "บันทึกคีย์ API ของ OpenRouter บนโฮสต์เพื่อใช้โมเดลที่ OpenRouter ให้บริการ OpenBot จะเรียกใช้โมเดลเหล่านี้ใน Pi CLI ที่ดาวน์โหลดมา",
   "provider.openrouterKey.label": "คีย์ API ของ OpenRouter",
+  "provider.martllmKey.title": "คีย์ API ของ MartLLM",
+  "provider.martllmKey.description":
+    "บันทึกคีย์ API ของ MartLLM บนคอมพิวเตอร์เครื่องนี้เพื่อใช้โมเดลที่ MartLLM ให้บริการ OpenBot จะเรียกใช้โมเดลเหล่านี้ใน Pi CLI ที่ดาวน์โหลดมา",
+  "provider.martllmKey.descriptionHost":
+    "บันทึกคีย์ API ของ MartLLM บนโฮสต์เพื่อใช้โมเดลที่ MartLLM ให้บริการ OpenBot จะเรียกใช้โมเดลเหล่านี้ใน Pi CLI ที่ดาวน์โหลดมา",
+  "provider.martllmKey.label": "คีย์ API ของ MartLLM",
   "provider.openCodeKey.title": "ลงชื่อเข้าใช้ OpenCode Go",
   "provider.openCodeKey.description": "โมเดลฟรีไม่ต้องมีบัญชี คีย์จะปลดล็อกโมเดล Go แบบชำระเงิน",
   "provider.openCodeKey.unreadable": "อ่านคีย์ที่บันทึกไว้ไม่ได้ วางคีย์อีกครั้ง หรือลบออก",
