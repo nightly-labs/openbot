@@ -2899,7 +2899,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           lastEventAt: this.#turn.lastEventAt(agentId),
         }),
         storedActivity: () => this.#store.database.readLatestMessageTimes(new Date().toISOString()),
-        turnUnfinished: (turnId) => this.#turn.turnStartedAt(turnId) !== null || this.#turn.isCompleting(turnId),
+        turnUnfinished: (turnId) => this.isTurnActive(turnId),
         startedTask: (turnId) => this.#turn.startedTask(turnId),
         requestNoUpdate: (agentId, threadId, turnId, channelRun) =>
           this.#turn.requestNoUpdate(agentId, threadId, turnId, channelRun),
@@ -3725,6 +3725,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   earliestRunningTurnStartedAt(): number | null {
     return this.#turn.earliestRunningTurnStartedAt();
+  }
+
+  isTurnActive(turnId: string): boolean {
+    return this.#turn.turnStartedAt(turnId) !== null || this.#turn.isCompleting(turnId);
   }
 
   readonly notifyGitHubConnectorChanged = Effect.fn("AgentService.notifyGitHubConnectorChanged")(function* (

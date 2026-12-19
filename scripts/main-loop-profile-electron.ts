@@ -44,6 +44,7 @@ void app.whenReady().then(async () => {
       statementTimings: new StatementTimings(),
       tabProcessIds: () => [],
       turnRunning: () => false,
+      turnActive: () => false,
       appPath: appRoot,
     });
     triggered = await new Promise<MainLoopStallProfile>((done) => {

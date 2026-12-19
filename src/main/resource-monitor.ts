@@ -95,6 +95,7 @@ export interface ResourceMonitorOptions {
   tabProcessIds: () => number[];
   appWindowContents?: () => readonly WebContents[];
   turnRunning: () => boolean;
+  turnActive: (turnId: string) => boolean;
   appPath: string;
 }
 
@@ -555,6 +556,10 @@ export class ResourceMonitor implements AnalyticsResourceSource {
           }
         : null;
     const turnInLoopWindow = this.#turnInLoopWindow;
+    for (const turnId of this.#activeTurns) {
+      if (!this.#options.turnActive(turnId)) this.#activeTurns.delete(turnId);
+    }
+    const activeTurns = this.#activeTurns.size;
     this.#loop.reset();
     this.#restLoop();
     this.#startLoopWindow();
@@ -590,7 +595,7 @@ export class ResourceMonitor implements AnalyticsResourceSource {
     const heap = getHeapStatistics();
     const mainHeapMb = heap.used_heap_size / 1024 ** 2;
     recordValue(day, METRIC.mainJsHeap, mainHeapMb);
-    recordPeak(day, METRIC.activeTurns, this.#activeTurns.size);
+    recordPeak(day, METRIC.activeTurns, activeTurns);
     recordPeak(day, METRIC.browserTabs, tabPids.size);
     recordPeak(day, METRIC.providerProcesses, providerProcesses);
     day.samples += 1;
@@ -629,7 +634,7 @@ export class ResourceMonitor implements AnalyticsResourceSource {
         limit: Math.round(heap.heap_size_limit / 1024 ** 2),
       },
       database: { statements: statements.length, maxMs: Math.round(Math.max(0, ...statements)) },
-      activeTurns: this.#activeTurns.size,
+      activeTurns,
       browserTabs: tabPids.size,
       providerTreeSupported,
     };
