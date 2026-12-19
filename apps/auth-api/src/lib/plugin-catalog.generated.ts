@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "b21c9f3d3299d51997609bc5af7a01507f5b60a94fdc2e994742a297af60c6cc",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -823,6 +823,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "97a3aa3d4eb3bede7277853b62265adb7b8b5ac5ef49402e43ee22c1003d07d4",
+    },
+    {
+      slug: "gday-xpress",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "2438080912bc3ddf5b5ffeb29565fe106fb707f6aade17dbdeaafec721697ea2",
     },
     {
       slug: "godaddy",
@@ -6562,6 +6568,39 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.gitbook.com",
     privacyPolicyUrl: "https://gitbook.com/docs/policies/privacy-and-security/statement",
     termsUrl: "https://gitbook.com/docs/policies/terms",
+    skills: [],
+  },
+  "gday-xpress": {
+    slug: "gday-xpress",
+    name: "G'Day Xpress",
+    tagline: "3D floral e-cards as a link",
+    description:
+      "G'Day Xpress lets agents make a floral e-card: a 3D digital flower bouquet with the recipient's name, the flowers they love and a personal note, returned as a gdayx.press link that opens it ready to send. Agents can browse moods, flowers and wraps, including a Christmas mood and wrap in December. It needs no account and no key. The tools only prepare a draft link and cannot charge a card or send anything: the user opens the link, checks the bouquet and presses Send on gdayx.press. Digital cards only; no physical flower delivery.",
+    category: "design",
+    creatorName: "G'Day Xpress",
+    iconUrl: "https://gdayx.press/favicon.svg",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-mai", text: "Make a floral e-card for my wife, Mai. She loves red roses and lavender." },
+      {
+        id: "prompt-hard-day",
+        text: "Send my wife a beautiful e-card flower, she's had a hard day. Tell her I love her.",
+      },
+      { id: "prompt-sam", text: "Create a virtual bouquet for Sam to say thank you." },
+    ],
+    apps: [
+      {
+        id: "app-gday-xpress-mcp",
+        name: "G'Day Xpress",
+        description:
+          "Moods, flowers, wraps and floral e-card draft links, over the G'Day Xpress MCP server with no sign-in.",
+        iconUrl: "https://gdayx.press/favicon.svg",
+        server: { name: "gday-xpress", transport: "http", url: "https://gdayx.press/mcp" },
+      },
+    ],
+    websiteUrl: "https://gdayx.press",
+    privacyPolicyUrl: "https://gdayx.press/privacy",
+    termsUrl: "https://gdayx.press/terms",
     skills: [],
   },
   godaddy: {
