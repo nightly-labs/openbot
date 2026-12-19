@@ -1321,6 +1321,116 @@ try {
   );
 
   await step(
+    "a saved password that the field does not keep goes back to the agent with the field limit, with no card (#29635)",
+    async () => {
+      const vaultEvents: AgentEvent[] = [];
+      const ended: string[] = [];
+      let failure = "";
+      const vaultRegistry = new AttentionRegistry({
+        conversation: {
+          agentForThread: (threadId) => (threadId === THREAD ? AGENT : undefined),
+          publicThreadId: (_agentId, threadId) => threadId,
+          ensureSnapshot: () => snapshot,
+          emitConversation: () => {
+            snapshot.revision += 1;
+          },
+        },
+        browser: {
+          listTabs: () => tabs,
+          toolCanUseTab: (params, tabId) =>
+            tabs.some(
+              (candidate) =>
+                candidate.id === tabId &&
+                candidate.ownerAgentId === params.ownerAgentId &&
+                candidate.ownerThreadId === params.threadId,
+            ),
+          prepareSecret: () =>
+            Effect.sync(() => ({
+              ...preparedSecret(),
+              vaultFillable: true,
+              submit: () => Effect.fail(browserFailure(new Error(failure))),
+            })),
+          beginTakeover: () => Effect.succeed(false),
+          endTakeover: (tabId) => {
+            ended.push(tabId);
+          },
+        },
+        hostedSites: { prepareApproval: () => Effect.succeed(null), resolveApproval: () => Effect.void },
+        routines: { markNeedsAttention: () => {}, markRunningForTurn: () => {}, runsTurn: () => false },
+        emit: (event) => vaultEvents.push(event),
+        emitError: () => {},
+        emitRuntimeSnapshot: () => {},
+        lateAnswerTarget: () => ({}),
+        passwordVault: {
+          connected: () => true,
+          loginsFor: () =>
+            Effect.succeed([{ id: "openbot:new", title: "New account", username: null, hasOneTimePassword: false }]),
+          secretFor: (loginId) => Effect.succeed(loginId === "openbot:new" ? VAULT_SECRET : null),
+        },
+      });
+      const cards = () => vaultEvents.filter((event) => event.type === "browser-takeover-requested").length;
+      const fill = (reason: string) => {
+        failure = `Secure authentication could not be completed. ${reason} Take over to check the page.`;
+        const id = nextRequest++;
+        return Effect.runPromise(
+          vaultRegistry
+            .surfaceBrowserTakeover(client, {
+              id,
+              method: "item/tool/call",
+              params: {
+                threadId: THREAD,
+                turnId: `turn-kept-${id}`,
+                callId: `call-${id}`,
+                namespace: "openbot_browser",
+                tool: "submit_secret",
+                arguments: {
+                  tabId: TAB,
+                  method: "password",
+                  loginId: "openbot:new",
+                  targets: [
+                    { kind: "css", selector: "#new-password" },
+                    { kind: "css", selector: "#repeat-password" },
+                  ],
+                  submission: "on_input",
+                },
+              },
+            })
+            .pipe(Effect.timeout(5000)),
+        );
+      };
+      const shown = cards();
+      const limited = answerOf(
+        await fill("Authentication field did not keep the value. The field accepts at most 8 characters."),
+      );
+      assert.equal(limited.success, false, "the failed fill was reported as done");
+      const text = JSON.stringify(limited);
+      assert.match(text, /The field accepts at most 8 characters\./u);
+      assert.match(text, /save_vault_item/u);
+      assert.match(text, /request_takeover/u);
+      assert.ok(!text.includes(VAULT_SECRET), "the saved password reached the agent");
+      assert.equal(cards(), shown, "the page went to the user");
+      assert.equal(vaultRegistry.runtimeAttention().pendingBrowserTakeovers.length, 0, "a card stayed open");
+      assert.deepEqual(ended, [TAB], "the protected tab was not released for a reload");
+      const filtered = answerOf(await fill("Authentication field did not keep the value."));
+      assert.equal(filtered.success, false);
+      assert.doesNotMatch(JSON.stringify(filtered), /\d+ characters/u, "a field with no limit gave a count");
+      assert.equal(cards(), shown, "a field with no limit sent the page to the user");
+      const moved = fill("Authentication target changed.");
+      let answered = false;
+      void moved.finally(() => {
+        answered = true;
+      });
+      while (cards() === shown && !answered) await new Promise((done) => setImmediate(done));
+      assert.equal(cards(), shown + 1, "another fill failure did not go to the user");
+      const card = vaultRegistry.runtimeAttention().pendingBrowserTakeovers[0];
+      assert(card, "no card for another fill failure");
+      vaultRegistry.clearForTurn(THREAD, card.turnId, false);
+      await moved;
+      return { limited, filtered };
+    },
+  );
+
+  await step(
     "a saved login that an agent script blocks goes back to the agent at once, with no card (#14181)",
     async () => {
       const vaultFills: string[] = [];

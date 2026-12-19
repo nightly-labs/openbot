@@ -90,6 +90,7 @@ import {
   browserCall,
   browserFailure,
   browserSync,
+  keptValueFailure,
   secureInputFailure,
 } from "./browser-effects";
 import {
@@ -727,13 +728,19 @@ export class BrowserCdpEngine {
                   const kept = yield* this.#callOnNode(
                     send,
                     node.backendNodeId,
-                    `function(text) { return this.value === text; }`,
+                    `function(text) { return this.value === text || { kept: this.value.length, maxLength: this.maxLength }; }`,
                     [text],
                     node.sessionId,
                     node.contextId,
                   );
                   if (kept !== true)
-                    return yield* browserFailure(new Error("Authentication field did not keep the value."));
+                    return yield* browserFailure(
+                      new Error(
+                        vault && isDynamicRecord(kept)
+                          ? keptValueFailure(kept.kept, kept.maxLength, text.length)
+                          : keptValueFailure(undefined, undefined, text.length),
+                      ),
+                    );
                 }).pipe(
                   Effect.tapError(() =>
                     this.#callOnNode(
