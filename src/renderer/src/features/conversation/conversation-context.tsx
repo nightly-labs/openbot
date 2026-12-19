@@ -69,7 +69,7 @@ import type { AgentSendMessageResult, ConversationMessagePins } from "./conversa
 import { useDirectMessages } from "./direct-messages-context";
 import { noteAgentMessageSent } from "./github-star-prompt";
 import { noteSocialFollowMessageSent } from "./social-follow-prompt";
-import { absentSentMessageIds } from "./stores/pending-send-store";
+import { absentSentMessageIds, deliveryUncertain } from "./stores/pending-send-store";
 
 type ConversationDeltaEvent = Extract<AgentEvent, { type: "conversation-delta" }>;
 
@@ -1313,7 +1313,7 @@ const Conversation = createSimpleContext({
           failure_code: "send_failed",
         });
         const { t, errorMessage } = currentText();
-        return { error: errorMessage(error, t("chat.errorStatus.send")) };
+        return { error: errorMessage(error, t("chat.errorStatus.send")), deliveryUncertain: deliveryUncertain(error) };
       }
     }
 

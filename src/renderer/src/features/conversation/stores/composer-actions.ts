@@ -44,6 +44,7 @@ import { conversationOwnerId } from "./composer-store";
 import {
   type DeliverPendingSend,
   type PendingSend,
+  type PendingSendOutcome,
   type PendingSendStore,
   pendingSendHoldsQueue,
 } from "./pending-send-store";
@@ -865,7 +866,7 @@ export function createComposerActions(deps: ComposerActionsDeps) {
       voice,
       steer,
       onResult,
-    }: { voice?: VoiceSend | undefined; steer?: boolean; onResult?: (send: PendingSend) => void } = {},
+    }: { voice?: VoiceSend | undefined; steer?: boolean; onResult?: (outcome: PendingSendOutcome) => void } = {},
   ): void {
     const onScreen = () => targetShown(target);
     if (onScreen()) deps.followSentMessage();
@@ -1048,11 +1049,10 @@ export function createComposerActions(deps: ComposerActionsDeps) {
   async function sendCardReplyNow(body: string, target = deps.currentTarget()): Promise<"sent" | "unconfirmed" | null> {
     if (!target || !targetShown(target) || deps.submitting() || !deps.agentReady() || sendWaits(target)) return null;
     if (deps.pendingSends.list(target).some(pendingSendHoldsQueue)) return null;
-    const send = await new Promise<PendingSend>((resolve) => {
+    const send = await new Promise<PendingSendOutcome>((resolve) => {
       queueSend(target, { text: body, attachments: [], replyToMessageId: null }, body, { onResult: resolve });
     });
-    if (send.state === "sent") return "sent";
-    if (send.unconfirmed) return "unconfirmed";
+    if (typeof send === "string") return send;
     deps.pendingSends.remove(target, send.clientMessageId);
     if (send.error) throw new Error(send.error);
     return null;
