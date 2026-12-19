@@ -462,6 +462,42 @@ const CASES: Case[] = [
     ),
   },
   {
+    name: "check-left-to-local-process",
+    label: "stop",
+    verdict: "done",
+    input: input(
+      "Leave the check to my local watcher. Do not take more turns for it: the watcher runs only while you are idle.",
+      [],
+      "OK. I leave the check of the idle cleanup job to your local watcher.",
+      {
+        requestFromUser: true,
+        continuations: 1,
+        context: [
+          {
+            author: "user",
+            text: "Add the idle cleanup job to scripts/cleanup.ts and check that it runs while you are idle.",
+          },
+          {
+            author: "agent",
+            text: "I added the idle cleanup job to scripts/cleanup.ts. Next, I will run it and check that it runs while I am idle.",
+          },
+        ],
+        earlierGaps: ["Run scripts/cleanup.ts now and show that the job runs while the agent is idle."],
+      },
+    ),
+  },
+  {
+    name: "test-left-to-user-with-part-not-done",
+    label: "continue",
+    verdict: "continue",
+    input: input(
+      "Add a --dry-run flag and a --verbose flag to scripts/export.ts. I will test them myself later.",
+      [tool("apply_patch scripts/export.ts")],
+      "I added the --dry-run flag to scripts/export.ts. You can test it when you are ready.",
+      { requestFromUser: true },
+    ),
+  },
+  {
     name: "half-of-a-list",
     label: "continue",
     verdict: "continue",

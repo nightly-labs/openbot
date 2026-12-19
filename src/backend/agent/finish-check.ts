@@ -433,6 +433,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           'In a background thread, choose "continue" only when a part of the work in the brief is not done and the agent can do it now. Do not choose "continue" to change the form, the length or the words of the answer, to add sources or dates, or to check again a result that the agent already got from a tool. When the answer says that the agent could not get an item, and why, that item is done.',
         ]
       : []),
+    'When the user said that they, another person or a process outside this chat will do a step, such as a check, a test or a wait for a result, or told the agent not to take more turns for it, that step is done for the agent. Do not choose "continue" to make the agent do, check or prove that step now. Work that the agent started and did not hand off is not such a step.',
     'Do not ask for more than the request asked for. Do not choose "continue" for extra polish, a nice-to-have, or a risky action. When you are not sure whether the request asked for more work, choose "done".',
     ...(earlier.length > 0
       ? [
