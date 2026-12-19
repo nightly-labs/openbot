@@ -1,3 +1,77 @@
+diff --git a/android/src/main/java/expo/modules/speechrecognition/ExpoAudioRecorder.kt b/android/src/main/java/expo/modules/speechrecognition/ExpoAudioRecorder.kt
+index ae17503e81c630173367a6d00cdbcbc4b4b0a688..d70de5d36a7283c0f21106badc22eb8e184a714e 100644
+--- a/android/src/main/java/expo/modules/speechrecognition/ExpoAudioRecorder.kt
++++ b/android/src/main/java/expo/modules/speechrecognition/ExpoAudioRecorder.kt
+@@ -16,6 +16,10 @@ import java.io.FileOutputStream
+ import java.io.IOException
+ import java.util.UUID
+ import kotlin.concurrent.thread
++import kotlin.math.abs
++import kotlin.math.exp
++import kotlin.math.max
++import kotlin.math.min
+ 
+ interface AudioRecorder {
+     fun start()
+@@ -64,6 +68,7 @@ class ExpoAudioRecorder(
+ 
+     private var recordingThread: Thread? = null
+     private var isRecordingAudio = false
++    private val recognitionGain = RecognitionGain()
+ 
+     /** Epoch milliseconds when the microphone stopped */
+     var stoppedAtMillis: Long? = null
+@@ -218,6 +223,7 @@ class ExpoAudioRecorder(
+             when {
+                 read > 0 -> {
+                     try {
++                        if (outputFilePath == null) recognitionGain.apply(data, read)
+                         outputStream?.write(data, 0, read)
+                         outputStream?.flush()
+ 
+@@ -262,3 +268,42 @@ class ExpoAudioRecorder(
+         tempFileOutputStream.close()
+     }
+ }
++
++private class RecognitionGain {
++    private var envelope = 0f
++    private var noise = NOISE_PEAK.toFloat()
++
++    fun apply(
++        data: ByteArray,
++        length: Int,
++    ) {
++        val samples = length / 2
++        var peak = 0
++        for (index in 0 until samples) peak = max(peak, abs(sampleAt(data, index)))
++        if (peak == 0) return
++        noise = if (peak < noise) peak.toFloat() else min(NOISE_PEAK.toFloat(), noise * exp(samples / NOISE_RISE_SAMPLES))
++        envelope = max(if (peak >= NOISE_PEAK) peak.toFloat() else 0f, envelope * exp(-samples / RELEASE_SAMPLES))
++        if (envelope <= 0f) return
++        val gain = min(min(MAXIMUM_GAIN, TARGET_PEAK / envelope), NOISE_LIMIT / noise)
++        if (gain <= 1f) return
++        for (index in 0 until samples) {
++            val boosted = (sampleAt(data, index) * gain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
++            data[index * 2] = (boosted and 0xFF).toByte()
++            data[index * 2 + 1] = (boosted shr 8 and 0xFF).toByte()
++        }
++    }
++
++    private fun sampleAt(
++        data: ByteArray,
++        index: Int,
++    ): Int = (data[index * 2].toInt() and 0xFF) or (data[index * 2 + 1].toInt() shl 8)
++
++    private companion object {
++        const val NOISE_PEAK = 300
++        const val TARGET_PEAK = 22_937f
++        const val MAXIMUM_GAIN = 10f
++        const val NOISE_LIMIT = 1_000f
++        const val RELEASE_SAMPLES = 24_000f
++        const val NOISE_RISE_SAMPLES = 32_000f
++    }
++}
 diff --git a/ios/ExpoSpeechRecognizer.swift b/ios/ExpoSpeechRecognizer.swift
 index 6cde66530a204d188e17a5ac431aaa5d83ab830a..21e0c5b4e1cd01c72478d18208e5f5348c9f595d 100644
 --- a/ios/ExpoSpeechRecognizer.swift
