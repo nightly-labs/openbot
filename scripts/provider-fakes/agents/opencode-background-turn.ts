@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
-import { type AcpPeer, logEntry, serveFakeAcpAgent } from "../acp-agent";
+import { type AcpHandler, type AcpPeer, type AcpRequest, logEntry, serveFakeAcpAgent } from "../acp-agent";
 
 const MODEL = "opencode/big-pickle";
 const RELEASE = process.env.FAKE_RELEASE ?? "";
@@ -9,6 +9,7 @@ const CHILD_MS = Number(process.env.FAKE_CHILD_MS ?? 5_000);
 const HANG_LOAD = process.env.FAKE_HANG_LOAD === "1";
 const HANG_RESUME = process.env.FAKE_HANG_RESUME === "1";
 const HOLD_NEW = process.env.FAKE_HOLD_NEW ?? "";
+const STUCK_OWN_RUN = process.env.FAKE_STUCK_OWN_RUN === "1";
 const CHILD_METHOD = "opencode/session/child_update";
 const NL = "\n";
 
@@ -22,6 +23,7 @@ interface Session {
   followsChildren: boolean;
   tagged: boolean;
   loaded: boolean;
+  held: { request: AcpRequest; peer: AcpPeer } | null;
 }
 
 const sessions = new Map<string, Session>();
@@ -117,8 +119,19 @@ function advance(session: Session): void {
   }
 }
 
+function stopOwnRun(session: Session, peer: AcpPeer): void {
+  if (session.pending !== 2) return;
+  send(peer, session, [{ sessionUpdate: "tool_call_update", toolCallId: "tool_bg_check", status: "failed" }]);
+  session.pending = 0;
+  touch(session);
+  logEntry({ event: "own-run-stopped", session: session.id });
+  const held = session.held;
+  session.held = null;
+  held?.peer.reply(held.request, { stopReason: "cancelled" });
+}
+
 let count = 0;
-serveFakeAcpAgent({
+const handlers: Readonly<Record<string, AcpHandler>> = {
   initialize: (request, peer) =>
     peer.reply(request, {
       protocolVersion: 1,
@@ -145,6 +158,7 @@ serveFakeAcpAgent({
       followsChildren: true,
       tagged: false,
       loaded: false,
+      held: null,
     };
     touch(session);
     sessions.set(session.id, session);
@@ -182,6 +196,12 @@ serveFakeAcpAgent({
     for (const update of session.history) peer.update(session.id, update);
     peer.reply(request, {});
   },
+  "session/close": (request, peer) => {
+    const session = sessions.get(request.params.sessionId ?? "");
+    logEntry({ event: "close", session: request.params.sessionId ?? "" });
+    if (STUCK_OWN_RUN && session) stopOwnRun(session, peer);
+    peer.reply(request, {});
+  },
   "session/resume": (request, peer) => {
     logEntry({ event: HANG_RESUME ? "resume-held" : "resume", session: request.params.sessionId ?? "" });
     if (!HANG_RESUME) peer.reply(request, {});
@@ -190,6 +210,11 @@ serveFakeAcpAgent({
     const session = sessions.get(request.params.sessionId ?? "");
     if (!session) {
       peer.fail(request, { code: -32002, message: "Resource not found" });
+      return;
+    }
+    if (STUCK_OWN_RUN && session.pending === 2) {
+      session.held = { request, peer };
+      logEntry({ event: "prompt-held", session: session.id });
       return;
     }
     session.prompts += 1;
@@ -279,5 +304,14 @@ serveFakeAcpAgent({
     }
     touch(session);
     peer.reply(request, { stopReason: "end_turn" });
+  },
+};
+
+serveFakeAcpAgent(handlers, {
+  onNotification: (method, params) => {
+    if (method !== "session/cancel") return;
+    const session = sessions.get(params.sessionId ?? "");
+    logEntry({ event: "cancel", session: params.sessionId ?? "", held: Boolean(session?.held) });
+    if (STUCK_OWN_RUN && session?.held) stopOwnRun(session, session.held.peer);
   },
 });

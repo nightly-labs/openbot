@@ -414,6 +414,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   mcpServersPerDirectory: true,
   mcpConnectLimitMs: 30_000,
   openToolStallMs: 30 * 60_000,
+  ownRunStopsOnClose: true,
   relayStdioMcpServers: true,
   computerUseSessionProcesses: true,
   childSessionUpdates: true,

@@ -1637,7 +1637,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         const cancel = providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id }));
         if (turn.unprompted) {
           turn.abandoned = true;
-          yield* cancel.pipe(Effect.ignore);
+          yield* this.#flavor.ownRunStopsOnClose ? this.#stopOwnRun(thread) : cancel.pipe(Effect.ignore);
           yield* this.#completeTurn(thread, turn, "interrupted", null);
         } else if (this.#flavor.cancelLocallyThenResume) {
           yield* cancel.pipe(Effect.ensuring(this.#abandonTurn(thread, turn, "interrupted", null)));
@@ -5020,13 +5020,52 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
       const turn = thread.activeTurn;
       if (!turn?.unprompted || turn.completing || turn.waitingOnUser > 0) continue;
-      const limit = turn.toolItems.size > 0 ? stallLimit : ACP_BACKGROUND_TURN_QUIET_MS;
-      if (Date.now() - turn.lastActivityAt >= limit) yield* this.#completeTurn(thread, turn, "completed", null);
+      const stuckStep = this.#stopsStuckOwnRun(turn);
+      const limit = stuckStep
+        ? Math.max(stallLimit, this.#flavor.openToolStallMs ?? stallLimit)
+        : turn.toolItems.size > 0
+          ? stallLimit
+          : ACP_BACKGROUND_TURN_QUIET_MS;
+      if (Date.now() - turn.lastActivityAt < limit) continue;
+      if (stuckStep) yield* this.#endStuckOwnTurn(thread, turn);
+      else yield* this.#completeTurn(thread, turn, "completed", null);
     }
     thread.backgroundUntil = 0;
     thread.backgroundSince = 0;
     thread.backgroundUpdatedAt = null;
     if (this.#threads.get(thread.id) === thread && !thread.activeTurn) yield* this.#threads.markIdle(thread);
+  });
+
+  #stopsStuckOwnRun(turn: AcpTurn): boolean {
+    return this.#flavor.ownRunStopsOnClose === true && turn.toolItems.size > 0 && turn.openbotToolCalls === 0;
+  }
+
+  readonly #endStuckOwnTurn = Effect.fn("AcpAgentClient.endStuckOwnTurn")(function* (
+    this: AcpAgentClient,
+    thread: AcpThread,
+    turn: AcpTurn,
+  ) {
+    const failure = this.#stallFailure(thread, turn);
+    logger.warn("An ACP agent's own turn showed no progress on an open step, so OpenBot stops its run.", {
+      provider: this.provider,
+      silentMs: Date.now() - turn.lastActivityAt,
+    });
+    yield* this.#stopOwnRun(thread);
+    if (thread.activeTurn !== turn || turn.completing) return;
+    turn.failureCause = "stalled";
+    turn.stoppedByOpenBot = true;
+    turn.abandoned = true;
+    yield* this.#completeTurn(thread, turn, "failed", failure);
+  });
+
+  readonly #stopOwnRun = Effect.fn("AcpAgentClient.stopOwnRun")(function* (this: AcpAgentClient, thread: AcpThread) {
+    yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
+    yield* providerCall(() => this.#sessionConnection(thread).closeSession({ sessionId: thread.id })).pipe(
+      this.#backgroundTimeout("session/close"),
+      Effect.ignore,
+    );
+    thread.needsResume = true;
+    thread.abandonedTurn = true;
   });
 
   #backgroundSubagentRuns(thread: AcpThread): boolean {
