@@ -28,11 +28,22 @@ serveFakeAcpAgent({
     } else if (text.includes("canceled-reject-case")) {
       peer.fail(request, { code: -32603, message: "Internal error", data: { details: STREAM_CANCELED } });
       return;
+    } else if (text.includes("noise-only-case")) {
+      peer.say(sessionId, "\n\nError: RetriableError: WritableIterable is closed");
+    } else if (text.includes("tool-only-case")) {
+      peer.update(sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: "read-1",
+        title: "Read file",
+        kind: "read",
+        status: "in_progress",
+      });
+      peer.update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "read-1", status: "completed" });
     } else if (text.includes("internal-case")) {
       peer.say(sessionId, INTERNAL_FAILURE);
     } else if (text.includes("quote-case")) {
       peer.say(sessionId, QUOTED_ANSWER);
-    } else {
+    } else if (!text.includes("empty-case")) {
       peer.say(sessionId, "Pong.");
       peer.say(sessionId, "\n\nError: RetriableError: WritableIterable is closed");
     }
