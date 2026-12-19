@@ -61,6 +61,8 @@ export interface BrowserHostTab {
   pendingOperations: number;
   opening?: boolean;
   crashes?: number;
+  crashProcessLimit?: number | null;
+  processLimitHits?: number | null;
   endingSilentPage?: boolean;
   documents: number;
   challengeWait?: { document: number; waitedMs: number };

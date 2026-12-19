@@ -521,6 +521,8 @@ export const messages = {
     "이 서버의 메모리가 부족해서 브라우저에서 탭을 더 열 수 없어요. 탭을 닫거나 다른 에이전트가 끝날 때까지 기다리세요.",
   "error.backend.browserNoMemory":
     "이 서버의 메모리가 거의 없어서 지금은 브라우저에서 탭을 열 수 없어요. 다른 에이전트가 끝난 뒤 다시 시도하세요.",
+  "error.backend.browserProcessLimit":
+    "브라우저가 이 페이지를 실행하지 못했어요. 이 서버가 프로세스 및 스레드 한도({limit}개)에 도달했기 때문일 수 있어요. 서버 소유자에게 컨테이너의 프로세스 한도 등 이 한도를 늘려 달라고 요청한 다음 OpenBot을 다시 시작하세요. {detail}",
   "error.backend.browserOpenFailed": "{url}을(를) 열 수 없어요: {reason}",
   "error.backend.popupSecureInput":
     "보안 입력 중에는 팝업이 차단돼요. 보안 입력을 마치거나 취소한 후 페이지에서 다시 시도하세요.",

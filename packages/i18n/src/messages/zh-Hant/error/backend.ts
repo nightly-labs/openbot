@@ -474,6 +474,8 @@ export const messages = {
   "error.backend.browserCertificateUntrusted": "此網站的安全證書不受信任，因此頁面沒有開啟。",
   "error.backend.browserLowMemory": "該伺服器記憶體不足，因此瀏覽器無法再開啟分頁。請關閉一個分頁，或等其他助手完成。",
   "error.backend.browserNoMemory": "該伺服器記憶體幾乎耗盡，瀏覽器現在無法開啟分頁。請等其他助手結束後再試。",
+  "error.backend.browserProcessLimit":
+    "瀏覽器無法執行此頁面，可能是因為該伺服器已達到 {limit} 個程序和執行緒的上限。請讓伺服器所有者提高此上限，例如其容器的程序上限，然後重新啟動 OpenBot。{detail}",
   "error.backend.browserOpenFailed": "打不開 {url}：{reason}",
   "error.backend.popupSecureInput": "安全輸入期間會阻止彈出視窗。請完成或取消安全輸入，然後在頁面上重試。",
   "error.backend.popupUnsupportedType": "不支援此類彈出視窗。請使用頁面上的普通連結或登入按鈕。",

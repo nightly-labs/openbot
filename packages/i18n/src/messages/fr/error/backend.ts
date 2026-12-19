@@ -563,6 +563,8 @@ export const messages = {
     "Ce serveur manque de mémoire : le navigateur ne peut pas ouvrir un autre onglet. Fermez un onglet, ou attendez la fin du travail des autres agents.",
   "error.backend.browserNoMemory":
     "Ce serveur n'a presque plus de mémoire : le navigateur ne peut pas ouvrir d'onglet pour le moment. Attendez la fin du travail des autres agents, puis réessayez.",
+  "error.backend.browserProcessLimit":
+    "Le navigateur n’a pas pu exécuter cette page, probablement parce que ce serveur a atteint sa limite de {limit} processus et threads. Demandez au propriétaire du serveur d’augmenter cette limite, par exemple la limite de processus de son conteneur, puis redémarrez OpenBot. {detail}",
   "error.backend.browserOpenFailed": "Impossible d’ouvrir {url} : {reason}",
   "error.backend.popupSecureInput":
     "Les fenêtres contextuelles sont bloquées pendant une saisie sécurisée. Terminez ou annulez la saisie sécurisée, puis réessayez depuis la page.",

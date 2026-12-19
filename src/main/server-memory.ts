@@ -4,7 +4,7 @@ import { getPriority, setPriority } from "node:os";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { Deferred, Effect, Schema } from "effect";
 import { causeHelpers } from "../backend/effect-boundary";
-import type { HostMemory, HostMemoryLevel } from "../backend/host-memory";
+import type { HostMemory, HostMemoryLevel, HostProcessLimit } from "../backend/host-memory";
 
 const SAMPLE_INTERVAL_MS = 5_000;
 const MIB = 1024 * 1024;
@@ -27,6 +27,7 @@ const AGENT_CGROUP = "/agents";
 const SHORTAGE_WINDOW_MS = 60_000;
 const OOM_KILLS = /^oom_kill (\d+)$/mu;
 const HOST_VM_STAT = "/proc/vmstat";
+const PROCESS_LIMIT_MARGIN = 0.02;
 
 export interface ServerMemoryOptions {
   hostedPlan: boolean;
@@ -231,6 +232,58 @@ const findOomKillsFile = Effect.fn("ServerMemory.findOomKillsFile")(function* ()
 function readOomKills(file: string): number | null {
   const count = OOM_KILLS.exec(optionalSync(() => readFileSync(file, "utf8")) ?? "")?.[1];
   return count === undefined ? null : Number(count);
+}
+
+interface ProcessLimitReading {
+  limit: number;
+  current: number;
+  hits: number;
+}
+
+export class CgroupProcessLimit implements HostProcessLimit {
+  readonly #cgroupFs: string;
+  readonly #ownCgroupFile: string;
+  constructor(options: { cgroupFs?: string; ownCgroupFile?: string } = {}) {
+    this.#cgroupFs = options.cgroupFs ?? "/sys/fs/cgroup";
+    this.#ownCgroupFile = options.ownCgroupFile ?? "/proc/self/cgroup";
+  }
+
+  limitHits(): number | null {
+    return this.#read()?.hits ?? null;
+  }
+
+  reachedLimit(hitsAtStart: number | null): number | null {
+    const reading = this.#read();
+    if (!reading) return null;
+    const freshHit = hitsAtStart !== null && reading.hits > hitsAtStart;
+    const nearLimit = reading.current >= reading.limit - Math.ceil(reading.limit * PROCESS_LIMIT_MARGIN);
+    return freshHit || nearLimit ? reading.limit : null;
+  }
+
+  #read(): ProcessLimitReading | null {
+    const own = /^0::(\/\S*)$/m.exec(readOptionalText(this.#ownCgroupFile) ?? "")?.[1];
+    if (own === undefined) return null;
+    let reading: ProcessLimitReading | null = null;
+    let hits = 0;
+    for (const dir of cgroupAncestors(own)) {
+      const base = `${this.#cgroupFs}${dir}`;
+      hits += Number(/^max (\d+)$/m.exec(readOptionalText(`${base}/pids.events`) ?? "")?.[1] ?? 0);
+      const limit = Number(readOptionalText(`${base}/pids.max`));
+      if (!Number.isInteger(limit) || limit <= 0 || (reading !== null && reading.limit <= limit)) continue;
+      const current = Number(readOptionalText(`${base}/pids.current`));
+      if (Number.isInteger(current)) reading = { limit, current, hits };
+    }
+    return reading;
+  }
+}
+
+function cgroupAncestors(path: string): string[] {
+  const parts = path.split("/").filter(Boolean);
+  return parts.map((_, index) => `/${parts.slice(0, parts.length - index).join("/")}`).concat("");
+}
+
+function readOptionalText(file: string): string | null {
+  return optionalSync(() => readFileSync(file, "utf8").trim());
 }
 
 export function isMemoryLow(sample: MemorySample): boolean {

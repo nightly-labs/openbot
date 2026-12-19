@@ -555,6 +555,8 @@ export const messages = {
     "Questo server ha poca memoria, quindi il browser non può aprire un’altra scheda. Chiudi una scheda oppure attendi che gli altri agenti finiscano.",
   "error.backend.browserNoMemory":
     "Su questo server la memoria è quasi finita, quindi il browser non può aprire una scheda ora. Attendi che gli altri agenti finiscano, poi riprova.",
+  "error.backend.browserProcessLimit":
+    "Il browser non è riuscito a eseguire questa pagina, probabilmente perché questo server ha raggiunto il limite di {limit} processi e thread. Chiedi al proprietario del server di aumentare questo limite, ad esempio il limite di processi del suo container, poi riavvia OpenBot. {detail}",
   "error.backend.browserOpenFailed": "Apertura di {url} non riuscita: {reason}",
   "error.backend.popupSecureInput":
     "I popup sono bloccati durante l’inserimento sicuro. Termina o annulla l’inserimento sicuro, poi riprova dalla pagina.",

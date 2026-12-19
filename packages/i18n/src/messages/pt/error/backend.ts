@@ -561,6 +561,8 @@ export const messages = {
     "Este servidor está com pouca memória, então o navegador não pode abrir outra aba. Feche uma aba ou espere os outros agentes terminarem.",
   "error.backend.browserNoMemory":
     "Este servidor está quase sem memória, por isso o navegador não pode abrir uma aba agora. Aguarde os outros agentes terminarem e tente novamente.",
+  "error.backend.browserProcessLimit":
+    "O navegador não conseguiu executar esta página, provavelmente porque este servidor atingiu o limite de {limit} processos e threads. Peça ao dono do servidor para aumentar esse limite, por exemplo o limite de processos do contêiner, e depois reinicie o OpenBot. {detail}",
   "error.backend.browserOpenFailed": "Falha ao abrir {url}: {reason}",
   "error.backend.popupSecureInput":
     "Pop-ups ficam bloqueados durante a entrada segura. Conclua ou cancele a entrada segura e tente de novo na página.",

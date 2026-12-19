@@ -561,6 +561,8 @@ export const messages = {
     "Deze server heeft weinig geheugen, dus de browser kan geen tabblad meer openen. Sluit een tabblad, of wacht tot andere agents klaar zijn.",
   "error.backend.browserNoMemory":
     "Deze server heeft bijna geen geheugen meer, dus de browser kan nu geen tabblad openen. Wacht tot andere agents klaar zijn en probeer het dan opnieuw.",
+  "error.backend.browserProcessLimit":
+    "De browser kon deze pagina niet uitvoeren, waarschijnlijk omdat deze server zijn limiet van {limit} processen en threads heeft bereikt. Vraag de eigenaar van de server om die limiet te verhogen, bijvoorbeeld de proceslimiet van de container, en start OpenBot daarna opnieuw. {detail}",
   "error.backend.browserOpenFailed": "Kan {url} niet openen: {reason}",
   "error.backend.popupSecureInput":
     "Pop-ups worden geblokkeerd tijdens beveiligde invoer. Rond de beveiligde invoer af of annuleer deze, en probeer het opnieuw vanaf de pagina.",

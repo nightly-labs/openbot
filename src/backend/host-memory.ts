@@ -17,3 +17,8 @@ export function lowMemoryStopText(memory: HostMemory | null, provider: string): 
     ? sourceText("error.provider.lowMemoryStoppedHosted", { provider })
     : sourceText("error.provider.lowMemoryStopped", { provider });
 }
+
+export interface HostProcessLimit {
+  limitHits(): number | null;
+  reachedLimit(hitsAtStart: number | null): number | null;
+}
