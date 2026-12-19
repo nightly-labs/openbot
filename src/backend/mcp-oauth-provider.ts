@@ -30,6 +30,7 @@ import {
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 import { checkResourceAllowed, resourceUrlFromServerUrl } from "@modelcontextprotocol/sdk/shared/auth-utils.js";
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { GOOGLE_MCP_SCOPES } from "@openbot/contracts/google-mcp";
 import { MCP_SIGN_IN_TIMEOUT_MS, relayCallbackQuery } from "@openbot/contracts/ipc";
 import { mcpAccountFragment } from "@openbot/contracts/mcp-accounts";
 import { isMcpSignInReturnUrl } from "@openbot/contracts/mcp-sign-in-return";
@@ -40,7 +41,7 @@ import { Deferred, Effect, Exit, Fiber, Result, Scope } from "effect";
 import { getDomain } from "tldts";
 import { z } from "zod";
 import { runCauseEffect } from "./effect-boundary";
-import { GOOGLE_MCP_SCOPES, type GoogleSignIn, isGoogleSignInApp, withGoogleTokenBroker } from "./google-mcp-sign-in";
+import { type GoogleSignIn, isGoogleSignInApp, withGoogleTokenBroker } from "./google-mcp-sign-in";
 import type { GoogleMcpUsage } from "./google-mcp-usage";
 import { readLimitedBody } from "./limited-body";
 import { McpOperationError, mcpCall, mcpFailure, mcpSync, toMcpOperationError } from "./mcp-effects";

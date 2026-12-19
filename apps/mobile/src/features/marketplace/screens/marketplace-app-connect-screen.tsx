@@ -1,4 +1,5 @@
 import { type McpAuthValues, mcpFlowComplete } from "@openbot/contracts/mcp-connect-flows";
+import { mcpSignInReturnsToLoopback } from "@openbot/contracts/mcp-sign-in-return";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { Button, Spinner, Typography } from "heroui-native";
@@ -34,6 +35,7 @@ export function MarketplaceAppConnectScreen() {
   const plugin = listing?.kind === "app" && listing.source === "plugin" ? listing.plugin : null;
   const app = plugin?.apps[0] ?? null;
   const canRelay = useMobileWorkspaceSelector((workspace) => workspace.canRelayMcpSignIn(serverId));
+  const canReturnToApp = useMobileWorkspaceSelector((workspace) => workspace.canReturnMcpSignInToApp(serverId));
   const startMethod = app ? pluginConnectMethod(app, canRelay) : null;
   const connect = usePluginConnect(serverId, app, startMethod);
   const relaying = connect.state.phase === "waiting" || connect.state.phase === "signIn";
@@ -60,7 +62,9 @@ export function MarketplaceAppConnectScreen() {
 
   const ready = method.kind === "link" || mcpFlowComplete(method.flow, values);
   const signingIn = connect.state.phase === "signIn" ? connect.state : null;
-  const pasteSteps = Boolean(signingIn?.paste && !signingIn.returnsToApp);
+  const expectsPaste =
+    !canReturnToApp || (app?.server.transport === "http" && mcpSignInReturnsToLoopback(app.server.url));
+  const pasteSteps = signingIn ? signingIn.paste && !signingIn.returnsToApp : expectsPaste;
   const step = signingIn ? 1 : 0;
 
   return (

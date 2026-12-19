@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
 import { googleAppsMonth, googleAppsTierChanged } from "@openbot/contracts/google-apps-usage";
+import { GOOGLE_MCP_SCOPES } from "@openbot/contracts/google-mcp";
 import {
   GOOGLE_APPS_RECEIPT_AUDIENCE,
   GOOGLE_MCP_DAILY_UNITS_HEADER,
@@ -18,7 +19,6 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { exportJWK, SignJWT } from "jose";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { GOOGLE_MCP_SCOPES } from "../src/backend/google-mcp-sign-in";
 import type { GoogleAppsMeter } from "../src/backend/google-mcp-usage";
 import { McpOAuth, type McpOAuthRecord } from "../src/backend/mcp-oauth-provider";
 import { type GoogleHost, googleSignIn } from "../src/main/google-token-broker";
