@@ -43,7 +43,7 @@ import { fn } from "storybook/test";
 import { McpServerControls } from "../src/features/servers/McpServerControls";
 import { McpServerForm } from "../src/features/servers/McpServerForm";
 import type { McpPanelSignInApp } from "../src/features/servers/McpSignInAppSection";
-import type { McpServerTools } from "../src/features/servers/mcp-server-tools";
+import { createMcpSignInChecks, type McpServerTools } from "../src/features/servers/mcp-server-tools";
 import { MARKETPLACE_PLUGINS } from "../src/features/settings/marketplace-plugin-catalog";
 import {
   STORY_AGENT_SUMMARIES,
@@ -604,6 +604,7 @@ export function MarketplaceStory(props: StoryProps) {
   const serverTools: McpServerTools = {
     servers: customServers,
     signIns,
+    signInChecks: createMcpSignInChecks(() => "story", customServers, signIns),
     save: async (config) => {
       const saved = { ...config, id: config.id || `story-${config.name.toLocaleLowerCase().replace(/\W+/g, "-")}` };
       putServer(saved);

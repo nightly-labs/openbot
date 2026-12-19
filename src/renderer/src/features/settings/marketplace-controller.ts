@@ -84,7 +84,7 @@ import { desktopAnalytics } from "../../analytics";
 import { writeClipboardText } from "../../clipboard";
 import type { AgentSkillCalls } from "../../skills-port";
 import type { ConnectorRegistry } from "../connectors/connector-registry";
-import type { McpServerSignIn, McpServerTools } from "../servers/mcp-server-tools";
+import { createMcpSignInChecks, type McpServerSignIn, type McpServerTools } from "../servers/mcp-server-tools";
 import { mcpSignInRecord } from "../servers/mcp-servers";
 import { desktopMarketplaceCalls, type MarketplaceCalls, type MarketplaceSignInRelay } from "./marketplace-calls";
 import { createPluginAppConfig } from "./marketplace-plugin-catalog";
@@ -1308,6 +1308,11 @@ export function createMarketplaceController(
   const mcpTools: McpServerTools = {
     servers,
     signIns,
+    signInChecks: createMcpSignInChecks(
+      () => (serversReadFor() === props.pluginServerId ? props.pluginServerId : undefined),
+      servers,
+      signIns,
+    ),
     save: async (config) => {
       const next = await changeMcpServers("mcp_server_saved", "mcp_server_save_failed", (serverId) =>
         calls().mcp.saveMcpServer({ config }, serverId),
@@ -1354,6 +1359,7 @@ export function createMarketplaceController(
       const serverId = mcpServerId();
       const states = await calls().mcp.signOutMcpServer({ mcpServerId: id }, serverId);
       if (props.pluginServerId === serverId) {
+        mcpTools.signInChecks.clear(id);
         signInsRead += 1;
         setSignIns(mcpSignInRecord(states));
       }
