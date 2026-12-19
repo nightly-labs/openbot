@@ -91,6 +91,7 @@ import {
   SUBAGENTS_UPDATED_METHOD,
   type SubagentChange,
   stopSubagents,
+  subagentFor,
 } from "./agent/subagent-updates";
 import { toolProgressText } from "./agent/thread-items";
 import {
@@ -3534,6 +3535,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return ids;
   }
 
+  #leftOpenAtTurnEnd(item: ThreadItem): boolean {
+    const input = item.arguments;
+    if (item.toolKind === "execute" || item.id === undefined) return false;
+    if (isRecord(input) && (input.run_in_background === true || input.background === true)) return false;
+    if (subagentFor(this.#subagents, item.id)?.background === true) return false;
+    return this.#flavor.unsentTaskTurns?.startsTask(item.id, input) !== true;
+  }
+
   readonly #awaitSessionChange = Effect.fn("AcpAgentClient.awaitSessionChange")(function* (
     this: AcpAgentClient,
     thread: AcpThread,
@@ -5407,7 +5416,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       .join("\n");
     const endedCommandWake = !turn.wake && earlierCommands.length > 0 && stillRunning === "" ? 1 : 0;
     for (const item of turn.toolItems.values()) {
-      const interrupted = (this.#flavor.interruptToolsOnStop === true || turn.abandoned) && status !== "completed";
+      const interrupted =
+        ((this.#flavor.interruptToolsOnStop === true || turn.abandoned) && status !== "completed") ||
+        (status === "completed" && !turn.stopped && !workRuns && this.#leftOpenAtTurnEnd(item));
       const settled = interrupted ? { ...item, status: status === "failed" ? "failed" : "interrupted" } : item;
       turn.messages.push(settled);
       if (interrupted)

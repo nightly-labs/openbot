@@ -494,6 +494,7 @@ interface RunningTurn {
   narration: string | null;
   narrationStepKnown: boolean;
   narrationOpenTools: ReadonlySet<string>;
+  narrationLaterTools: Set<string>;
   openTools: Set<string>;
   openMcpTools: Map<string, string>;
   failureReports: Set<string>;
@@ -2219,6 +2220,7 @@ export class TurnLifecycle {
           narration: null,
           narrationStepKnown: false,
           narrationOpenTools: new Set(),
+          narrationLaterTools: new Set(),
           openTools: new Set(),
           openMcpTools: new Map(),
           failureReports: new Set(),
@@ -2333,8 +2335,14 @@ export class TurnLifecycle {
             running.narration = itemId;
             running.narrationStepKnown = false;
             running.narrationOpenTools = new Set(running.openTools);
+            running.narrationLaterTools.clear();
           }
-        } else if (running && isRepeatedWork(item) && !keepsNarration(item, notification.method === "item/completed"))
+        } else if (
+          running &&
+          isRepeatedWork(item) &&
+          !keepsNarration(item, notification.method === "item/completed") &&
+          !keepsNarrationUntilTurnEnd(running, item, itemId, notification.method === "item/completed")
+        )
           running.narration = null;
         if (item.type === "contextCompaction") {
           if (running) running.compacted = true;
@@ -2435,6 +2443,8 @@ export class TurnLifecycle {
           this.#quietStops.add(turnId);
           this.#openBotStops.set(turnId, "quiet");
         }
+        const ending = this.#runningTurns.get(turnId);
+        if (ending && ending.narrationLaterTools.size > 0) ending.narration = null;
         const noAnswer =
           reported === "completed" &&
           turn?.handledCommand !== true &&
@@ -5500,6 +5510,22 @@ const NARRATION_KEEPING_TOOLS = new Set([
   "history_search",
   "react_to_user_message",
 ]);
+
+function keepsNarrationUntilTurnEnd(
+  running: RunningTurn,
+  item: DynamicRecord,
+  itemId: string | null,
+  completed: boolean,
+): boolean {
+  const threadItem = toThreadItem(item);
+  if (itemId === null || threadItem === null || !isToolItem(threadItem)) return false;
+  if (!completed) {
+    running.narrationLaterTools.add(itemId);
+    return true;
+  }
+  if (getString(threadItem, "status") !== "interrupted") return false;
+  return running.narrationLaterTools.delete(itemId) || running.narrationOpenTools.has(itemId);
+}
 
 function keepsNarration(item: DynamicRecord, completed: boolean): boolean {
   const threadItem = toThreadItem(item);
