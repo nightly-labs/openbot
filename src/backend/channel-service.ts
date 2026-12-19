@@ -58,6 +58,7 @@ import {
   type DeliveredChannelText,
   historyMessagePart,
   isMemberThinking,
+  isTaskAnswer,
   sameRequest,
 } from "./channel-history";
 import {
@@ -92,6 +93,12 @@ import type { OpenBotDatabase } from "./openbot-database";
 import { extractJsonObject, StructuredOutputError } from "./structured-output";
 
 const logger = createOpenBotLogger("channel-service");
+
+export interface ChannelFinishEvidence {
+  request: string[];
+  result: string | undefined;
+  earlierAnswers: string[];
+}
 
 export interface ChannelHooks {
   agents(): AgentSummary[];
@@ -3118,12 +3125,33 @@ export class ChannelService {
     return { assignment, task };
   }
 
+  #earlierAnswers(task: ChannelTask): string[] {
+    if (task.revision === 0) return [];
+    const { channelId } = task;
+    const turns = this.store
+      .assignmentsInStates(channelId, ["interrupted"])
+      .flatMap((item) =>
+        item.taskId === task.id &&
+        item.requestMessageId === task.requestMessageId &&
+        item.unfinishedRevision === item.taskRevision &&
+        item.taskRevision < task.revision &&
+        item.turnId
+          ? [item.turnId]
+          : [],
+      );
+    if (!turns.length) return [];
+    return this.store
+      .messagesOfTurns(channelId, this.store.contextResetSequence(channelId), turns.slice(-3))
+      .filter((entry) => isTaskAnswer(entry, task.id))
+      .map((entry) => entry.message.text);
+  }
+
   readonly checkFinish = Effect.fn("ChannelService.checkFinish")(
     function* (
       this: ChannelService,
       deliveryId: string,
       turnId: string,
-      unfinished: (request: string[], result: string | undefined) => Effect.Effect<boolean>,
+      unfinished: (evidence: ChannelFinishEvidence) => Effect.Effect<boolean>,
     ) {
       const current = this.#checkableAssignment(deliveryId, turnId);
       if (!current) return;
@@ -3134,7 +3162,14 @@ export class ChannelService {
       const origin = originId && originId !== task.requestMessageId ? this.store.message(channelId, originId) : request;
       const result = this.store.message(channelId, channelResultId(assignment));
       const instructions = [assignmentText(task, request, origin), task.expectedResult];
-      if (!(yield* unfinished(instructions, result?.message.text))) return;
+      if (
+        !(yield* unfinished({
+          request: instructions,
+          result: result?.message.text,
+          earlierAnswers: this.#earlierAnswers(task),
+        }))
+      )
+        return;
       const latest = this.#checkableAssignment(deliveryId, turnId);
       if (latest?.assignment.id !== assignment.id || latest.task.revision !== task.revision) return;
       this.store.update(this.store.get(channelId), {

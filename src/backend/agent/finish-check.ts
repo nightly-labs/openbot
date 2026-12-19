@@ -150,11 +150,13 @@ function resultPart(result: string): string {
   return text.startsWith("…") ? clipEnd(text, RESULT_CHARACTERS) : clip(text, RESULT_CHARACTERS);
 }
 
-function earlierTurnLines(answers: readonly string[], gaps: readonly string[]): string[] {
+function earlierTurnLines(answers: readonly string[], gaps: readonly string[], channel = false): string[] {
   if (answers.length === 0 && gaps.length === 0) return [];
   return [
     "",
-    "OpenBot already continued this request automatically. The work of the earlier turns counts for the request.",
+    channel
+      ? "The user continued or reassigned this channel task. Count the work in its earlier answers."
+      : "OpenBot already continued this request automatically. The work of the earlier turns counts for the request.",
     ...(answers.length > 0
       ? [
           "The agent's earlier answers to the user in this request, oldest first. The user already sees them:",
@@ -279,7 +281,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const tools = input.steps.filter((step) => step.kind === "tool");
   const shownTools = tools.slice(-STEP_LINES);
   const plan = input.plan?.steps.map((step) => `- [${step.status}] ${oneLine(step.text)}`) ?? [];
-  const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? []);
+  const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? [], input.channel);
   const forms = completedFormLines(input.completedForms ?? []);
   const skipped = input.skippedForms ?? [];
   const files = shownFileLines(input.shownFiles ?? []);

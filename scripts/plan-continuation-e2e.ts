@@ -476,12 +476,12 @@ try {
     const worker = await createAgent("Editor");
     const checks = loggedChecks().length;
     const mark = loggedTurns().length;
-    const request = "Add the heading Results to the report.";
+    const request = "Correct the date and add the heading Results to the report.";
     const text = `${request} ${verdicts({ verdict: "continue", missing: "Add the missing report heading." }, { verdict: "done" })} ${plan(
       {
         steps: [],
         commands: ["read report.md"],
-        answer: "The report still has the old heading.",
+        answer: "I corrected the date. The report still has the old heading.",
       },
     )}`;
     const { actor, channelId, channels } = await startChannelRequest(worker.id, text);
@@ -494,7 +494,7 @@ try {
     const first = loggedChecks().slice(checks);
     assert.equal(first.length, 1);
     assert.ok(first[0]?.text.includes(request));
-    assert.ok(first[0]?.text.includes("<answer>\nThe report still has the old heading."));
+    assert.ok(first[0]?.text.includes("<answer>\nI corrected the date. The report still has the old heading."));
     assert.ok(first[0]?.text.includes("read report.md"));
     await runCauseEffect(
       channels.command(
@@ -515,6 +515,7 @@ try {
     assert.equal(resumed.state, "completed");
     assert.equal(resumed.error, null);
     assert.equal(loggedChecks().length - checks, 2);
+    assert.ok(loggedChecks().at(-1)?.text.includes("<earlier-answers>\n--- answer 1 ---\nI corrected the date."));
     assert.equal(turnsSince(mark).length, 2);
     await runCauseEffect(current.service.deleteAgent(worker.id));
     return { before: task.state, after: resumed.state, checks: 2 };

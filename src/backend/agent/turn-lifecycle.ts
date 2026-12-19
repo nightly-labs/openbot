@@ -43,6 +43,7 @@ import type { AgentClient, AgentProvider } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import type { BrowserOperationError } from "../browser-effects";
 import type { BrowserDynamicToolHooks } from "../browser-tool-actions";
+import type { ChannelFinishEvidence } from "../channel-service";
 import { newAssistantMessage, normalizeCompletionStatus } from "../conversation-snapshots";
 import { causeHelpers, reportOriginalFailure } from "../effect-boundary";
 import {
@@ -350,7 +351,7 @@ export interface TurnHooks {
   checkChannelFinish?(
     deliveryId: string,
     turnId: string,
-    unfinished: (request: string[], result: string | undefined) => Effect.Effect<boolean>,
+    unfinished: (evidence: ChannelFinishEvidence) => Effect.Effect<boolean>,
   ): Effect.Effect<void>;
   requestTimezone?(deliveryId: string): { timezone: string; userTimezone: boolean };
   awaitsChannelResult(agentId: string, taskId: string | null, turnIds: ReadonlySet<string> | null): boolean;
@@ -1232,7 +1233,7 @@ export class TurnLifecycle {
     earlierGaps: readonly string[],
     awaitsTeammate: boolean,
     origin: DeliveryContext | null,
-    channelRequest?: readonly string[],
+    channelRequest?: ChannelFinishEvidence,
   ): Effect.Effect<string | null> {
     const check = this.#hooks.checkFinish;
     if (!check) return Effect.succeed(null);
@@ -1241,7 +1242,7 @@ export class TurnLifecycle {
       contexts.map(({ delivery }) => redact(delivery.text)).filter((text) => text.trim().length > 0);
     const originRequest = origin ? texts([origin]) : [];
     const linked = originRequest.length > 0;
-    const request = channelRequest ? channelRequest.map(redact) : linked ? originRequest : texts(deliveries);
+    const request = channelRequest ? channelRequest.request.map(redact) : linked ? originRequest : texts(deliveries);
     if (request.length === 0) return Effect.succeed(null);
     const requestDeliveries = linked && origin ? [origin] : deliveries;
     const requestFromUser = requestDeliveries.every(({ delivery }) => delivery.sender.kind === "user");
@@ -1276,13 +1277,15 @@ export class TurnLifecycle {
     const earlierTurnIds = new Set(
       deliveries.flatMap(({ planContinuation }) => planContinuation?.turnIds ?? []).filter((id) => id !== turnId),
     );
-    const earlierAnswers = [...earlierTurnIds]
-      .flatMap((id) => {
-        const message = latestTurnAnswer(snapshot.messages, id);
-        return message && message.text.trim().length > 0 ? [message] : [];
-      })
-      .sort((first, second) => snapshot.messages.indexOf(first) - snapshot.messages.indexOf(second))
-      .map((message) => redact(message.text));
+    const earlierAnswers = channelRequest
+      ? channelRequest.earlierAnswers.map(redact)
+      : [...earlierTurnIds]
+          .flatMap((id) => {
+            const message = latestTurnAnswer(snapshot.messages, id);
+            return message && message.text.trim().length > 0 ? [message] : [];
+          })
+          .sort((first, second) => snapshot.messages.indexOf(first) - snapshot.messages.indexOf(second))
+          .map((message) => redact(message.text));
     const requestTurnIds = new Set([...earlierTurnIds, turnId]);
     const completedForms: string[] = [];
     const skippedForms: string[] = [];
@@ -3920,7 +3923,8 @@ export class TurnLifecycle {
         !this.#hooks.awaitsChannelResult(agentId, laneTaskId, requestTurns) &&
         this.#mayContinue(agentId, laneTaskId, turnId, deliveries)
       ) {
-        yield* this.#hooks.checkChannelFinish(channelDelivery.delivery.id, turnId, (request, result) => {
+        yield* this.#hooks.checkChannelFinish(channelDelivery.delivery.id, turnId, (evidence) => {
+          const { result } = evidence;
           if (!settles && !result) return Effect.succeed(false);
           const answer = result ?? latestAssistant?.text ?? "";
           if (isNoUpdateAnswer(answer) || (!answer.trim() && !toolSteps.length)) return Effect.succeed(false);
@@ -3938,7 +3942,7 @@ export class TurnLifecycle {
             [],
             false,
             null,
-            request,
+            evidence,
           ).pipe(Effect.map((missing) => missing !== null));
         });
       }
