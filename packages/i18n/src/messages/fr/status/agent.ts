@@ -122,6 +122,8 @@ export const messages = {
   "status.agent.dashboardUpdating": "Mise à jour du Tableau de bord…",
   "status.agent.widgetUpdating": "Mise à jour d’un widget d’écran d’accueil…",
   "status.agent.skillReading": "Lecture d’une compétence…",
+  "status.agent.toolQuiet": "Aucune nouvelle depuis 5 minutes. Vous pouvez attendre ou arrêter. {detail}",
+  "status.agent.toolStallStopped": "OpenBot a arrêté cette étape car elle ne progressait plus.",
   "status.agent.toolStepFailed":
     "Une étape avec un outil a échoué ; j’examine le résultat et je décide de la suite à essayer…",
   "status.agent.toolResultReviewing": "J’examine le dernier résultat de l’outil…",

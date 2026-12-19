@@ -136,6 +136,8 @@ export const messages = {
   "status.agent.dashboardUpdating": "Aktualizowanie Pulpitu…",
   "status.agent.widgetUpdating": "Aktualizowanie widżetu ekranu głównego…",
   "status.agent.skillReading": "Czytanie umiejętności…",
+  "status.agent.toolQuiet": "Brak aktualizacji od 5 minut. Możesz czekać lub zatrzymać zadanie. {detail}",
+  "status.agent.toolStallStopped": "OpenBot zatrzymał ten krok z powodu braku postępów.",
   "status.agent.toolStepFailed": "Krok z narzędziem się nie powiódł; sprawdzam wynik i decyduję, co spróbować dalej…",
   "status.agent.toolResultReviewing": "Sprawdzam ostatni wynik narzędzia…",
   "status.agent.sourcesSearching": "Szukam aktualnych informacji…",

@@ -110,6 +110,8 @@ export const messages = {
   "status.agent.dashboardUpdating": "正在更新儀表板…",
   "status.agent.widgetUpdating": "正在更新主螢幕小元件…",
   "status.agent.skillReading": "正在閱讀技能…",
+  "status.agent.toolQuiet": "已連續 5 分鐘沒有更新。你可以繼續等待或停止。{detail}",
+  "status.agent.toolStallStopped": "此步驟沒有進展，OpenBot 已將其停止。",
   "status.agent.toolStepFailed": "一個工具步驟失敗；正在檢視結果並決定下一步嘗試什麼…",
   "status.agent.toolResultReviewing": "正在分析剛才的工具結果…",
   "status.agent.sourcesSearching": "正在查詢最新的資訊…",

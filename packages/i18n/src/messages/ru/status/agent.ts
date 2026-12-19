@@ -121,6 +121,8 @@ export const messages = {
   "status.agent.dashboardUpdating": "Обновление Панели…",
   "status.agent.widgetUpdating": "Обновление виджета экрана «Домой»…",
   "status.agent.skillReading": "Чтение навыка…",
+  "status.agent.toolQuiet": "Нет обновлений 5 минут. Можно подождать или остановить задачу. {detail}",
+  "status.agent.toolStallStopped": "OpenBot остановил этот шаг из-за отсутствия прогресса.",
   "status.agent.toolStepFailed": "Шаг с инструментом не удался. Изучаю результат и решаю, что попробовать дальше…",
   "status.agent.toolResultReviewing": "Изучаю последний результат инструмента…",
   "status.agent.sourcesSearching": "Ищу актуальную информацию…",

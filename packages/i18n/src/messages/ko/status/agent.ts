@@ -115,6 +115,8 @@ export const messages = {
   "status.agent.dashboardUpdating": "대시보드를 업데이트하는 중…",
   "status.agent.widgetUpdating": "홈 화면 위젯 업데이트 중…",
   "status.agent.skillReading": "스킬을 읽는 중…",
+  "status.agent.toolQuiet": "5분 동안 업데이트가 없습니다. 기다리거나 중지할 수 있습니다. {detail}",
+  "status.agent.toolStallStopped": "진행이 없어 OpenBot이 이 단계를 중지했습니다.",
   "status.agent.toolStepFailed": "도구 단계가 실패했어요. 결과를 살펴보고 다음에 무엇을 시도할지 정하고 있어요…",
   "status.agent.toolResultReviewing": "최신 도구 결과를 살펴보고 있어요…",
   "status.agent.sourcesSearching": "최신 정보를 검색하고 있어요…",

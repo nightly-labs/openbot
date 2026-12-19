@@ -409,6 +409,8 @@ interface AcpTurn {
   ownReply: "none" | "reported" | "open" | "ended";
   abandoned: boolean;
   stallCancel: "waiting" | "answered" | null;
+  stallInterruptions?: Map<string, AcpToolCallUpdate>;
+  quietStep?: string;
   reportedCost: number | null;
   unprompted: boolean;
   textMessageId: string | null;
@@ -4010,6 +4012,16 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       this.#releaseBeforeWakeEcho(thread, turn);
     }
     if (this.#isEventReply(thread, turn, update)) return;
+    if (!SESSION_STATE_UPDATES.has(update.sessionUpdate)) this.#clearQuietStep(thread, turn);
+    if (turn.stallCancel && this.provider === "opencode" && update.sessionUpdate === "tool_call_update") {
+      if (update.status === "failed" && turn.toolItems.has(update.toolCallId) && isOpenCodeInterruption(update)) {
+        turn.stallInterruptions ??= new Map();
+        turn.stallInterruptions.set(update.toolCallId, update);
+        return;
+      }
+      if (update.status === "completed" || update.status === "failed")
+        turn.stallInterruptions?.delete(update.toolCallId);
+    }
     if (!turn.stopped && this.#flavor.attemptRetry?.(update)) this.#closeRetriedAttempt(thread, turn);
     const retry = turn.stopped ? null : this.#flavor.retryUpdate?.(update);
     if (retry) {
@@ -4125,6 +4137,12 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       method: "openbot/turn-progress",
       params: { threadId: thread.id, turnId: turn.id, detail },
     });
+  }
+
+  #clearQuietStep(thread: AcpThread, turn: AcpTurn): void {
+    if (!turn.quietStep) return;
+    if (!turn.stallCancel && !turn.stopped) this.#emitTurnProgress(thread, turn, turn.quietStep);
+    delete turn.quietStep;
   }
 
   contextWindow(externalThreadId: string): number | null {
@@ -4795,7 +4813,20 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       const silentFor = Date.now() - turn.lastActivityAt;
       const silenceLimit = this.#silenceLimit(turn, limit);
       if (silentFor < silenceLimit) {
-        const asleep = yield* sleepMeasuringSystemSleep(Math.min(silenceLimit - silentFor, limit, ACP_STALL_CHECK_MS));
+        const watchStep =
+          this.provider === "opencode" &&
+          !turn.compacting &&
+          !turn.waitingOnUser &&
+          !turn.openbotToolCalls &&
+          turn.toolItems.size > 0;
+        if (!watchStep) this.#clearQuietStep(thread, turn);
+        if (watchStep && !turn.quietStep && silentFor >= agentLimit) {
+          turn.quietStep = this.#openStepText(turn) ?? sourceText("status.agent.toolStepWorking");
+          this.#emitTurnProgress(thread, turn, sourceText("status.agent.toolQuiet", { detail: turn.quietStep }));
+        }
+        const nextCheck =
+          this.provider === "opencode" && silentFor < agentLimit ? Math.min(agentLimit, silenceLimit) : silenceLimit;
+        const asleep = yield* sleepMeasuringSystemSleep(Math.min(nextCheck - silentFor, limit, ACP_STALL_CHECK_MS));
         turn.lastActivityAt = skipSystemSleep(turn.lastActivityAt, asleep);
         continue;
       }
@@ -4811,9 +4842,13 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     }
   });
 
-  #stallFailure(thread: AcpThread, turn: AcpTurn): string {
+  #openStepText(turn: AcpTurn): string | null {
     const openStep = [...turn.toolItems.values()].at(-1);
-    const step = openStep ? toolProgressText(openStep, false) : null;
+    return openStep ? toolProgressText(openStep, false) : null;
+  }
+
+  #stallFailure(thread: AcpThread, turn: AcpTurn): string {
+    const step = this.#openStepText(turn);
     return step
       ? sourceText("error.agent.stepStalled", { detail: step })
       : sourceText("error.agent.turnStalled", { provider: this.#providerName(thread) });
@@ -5247,6 +5282,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const turn = thread?.activeTurn ?? null;
     if (thread && turn) {
       turn.lastActivityAt = Date.now();
+      this.#clearQuietStep(thread, turn);
       this.#subagentThreads.set(turn.id, thread.id);
     }
     if (thread && thread.backgroundUntil > 0)
@@ -5333,6 +5369,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
   ) {
     if (thread.activeTurn !== turn || turn.completing) return;
     this.#releaseBeforeWakeEcho(thread, turn);
+    for (const update of turn.stallInterruptions?.values() ?? []) {
+      const stalled = turn.failureCause === "stalled" && turn.stoppedByOpenBot && !turn.stopped;
+      this.#applyTurnUpdate(thread, turn, stalled ? stalledToolUpdate(update) : update);
+    }
     this.#releaseHeldToolFailures(thread, turn);
     this.#forgetUnshownTools(turn);
     if (this.#flavor.leadingTaggedThoughts) this.#releaseLeadingThought(thread, turn);
@@ -6061,6 +6101,25 @@ function printableInput(value: unknown): string | null {
 type PermissionRequestCalls = Map<string | number, string>;
 
 type AcpToolCallUpdate = Extract<SessionUpdate, { sessionUpdate: "tool_call" | "tool_call_update" }>;
+
+function isOpenCodeInterruption(update: AcpToolCallUpdate): boolean {
+  const error = getString(update.rawOutput, "error");
+  return error === "Command interrupted by the user before it started." || error === "Tool execution interrupted";
+}
+
+function stalledToolUpdate(update: AcpToolCallUpdate): AcpToolCallUpdate {
+  const error = sourceText("status.agent.toolStallStopped");
+  const original = getString(update.rawOutput, "error");
+  return {
+    ...update,
+    rawOutput: { ...(isRecord(update.rawOutput) ? update.rawOutput : {}), error },
+    content: update.content?.map((part) =>
+      part.type === "content" && part.content.type === "text" && part.content.text === original
+        ? { ...part, content: { ...part.content, text: error } }
+        : part,
+    ),
+  };
+}
 
 function waitsOrPolls(step: ThreadItem): boolean {
   const name = isString(step.name) ? step.name : "";

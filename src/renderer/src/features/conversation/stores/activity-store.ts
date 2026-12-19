@@ -6,7 +6,7 @@ import {
   agentStepActivity,
 } from "@openbot/contracts/ipc";
 import { markdownPreviewSource, markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
-import { sourceText } from "@openbot/i18n/source";
+import { sourceText, sourceTextValues } from "@openbot/i18n/source";
 import type { AgentProfile } from "@openbot/ui/data";
 import { type AgentActivityLabel, nextAgentActivityLabel } from "@openbot/ui/features/conversation/AgentActivity";
 import {
@@ -125,6 +125,10 @@ export function createActivityStore(deps: ActivityStoreDeps) {
     return false;
   });
   const thinkingAfterStep = createMemo(() => reviewingUnnamedStep() && !turnAnswerShown());
+  const quietStep = createMemo(() => {
+    const detail = deps.props.activityDetail?.trim();
+    return detail && sourceTextValues(detail, "status.agent.toolQuiet") ? detail : null;
+  });
   const activeActivityDetail = createMemo(() => {
     if (deps.props.prompt) return currentText().t("chat.activity.waitingForAnswer");
     if (deps.props.approval) return currentText().t("chat.activity.waitingForApproval");
@@ -133,6 +137,7 @@ export function createActivityStore(deps: ActivityStoreDeps) {
     if (hold) return currentText().t("chat.activity.workingIn", { channel: hold.channelName });
     if (reviewingUnnamedStep()) return null;
     const progress = deps.props.activityDetail?.trim();
+    if (progress && quietStep()) return currentText().sourceText(progress);
     return latestActiveCommentary() ?? (progress ? currentText().sourceText(progress) : null);
   });
   const activeStepActivity = createMemo((): AgentStepActivity | null => {
@@ -326,7 +331,7 @@ export function createActivityStore(deps: ActivityStoreDeps) {
   window.addEventListener("online", updateOnline);
   window.addEventListener("offline", updateOnline);
   const providerSilentMinutes = createMemo(() => {
-    if (!waitsForProvider() || deps.props.activityRunning || compactionRunning()) return null;
+    if (!waitsForProvider() || deps.props.activityRunning || compactionRunning() || quietStep()) return null;
     const minutes = Math.floor((clock() - lastTurnUpdateAt()) / PROVIDER_SILENT_AFTER_MS);
     return minutes >= 1 ? minutes : null;
   });
