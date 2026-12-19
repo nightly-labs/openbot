@@ -2629,6 +2629,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#memoryReview.turnEnded(agentId, sideThreadId, counts, memoryCommitted),
         turnStopped: (agentId, taskId, turnId) =>
           this.#stoppedTurn(agentId, taskId) === turnId || (taskId === null && this.#requestedNewChats.has(agentId)),
+        isStopping: () => this.#stopping,
         newChatRequested: (agentId) => this.#requestedNewChats.has(agentId),
         hasOpenWait: (agentId, deliveryIds) =>
           this.#waits
