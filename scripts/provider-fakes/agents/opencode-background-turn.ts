@@ -196,6 +196,18 @@ serveFakeAcpAgent({
     logEntry({ event: "prompt", session: session.id });
     const turn = `msg_${session.prompts}`;
     const prompt = request.params.prompt?.map((part) => part.text ?? "").join("") ?? "";
+    const slotDir = process.env.FAKE_SLOT_DIR;
+    const slot = slotDir && /Hold slot ((?:unlimited|\d+)-\d+)/u.exec(prompt)?.[1];
+    if (slotDir && slot) {
+      const release = join(slotDir, slot);
+      const timer = setInterval(() => {
+        if (!existsSync(release)) return;
+        clearInterval(timer);
+        peer.say(session.id, "Done.");
+        peer.reply(request, { stopReason: "end_turn" });
+      }, 25);
+      return;
+    }
     session.tagged = prompt.includes("tagged");
     session.history.push({
       sessionUpdate: "user_message_chunk",

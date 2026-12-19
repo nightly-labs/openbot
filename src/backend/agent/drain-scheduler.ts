@@ -293,9 +293,11 @@ export class DrainScheduler {
     this.#messaging = options.messaging;
     this.#slots = new TurnSlots({
       limit: () => this.#memory.turnLimit(),
-      lanes: () =>
+      isOpenCode: (key) => this.#laneProvider(laneOf(key)) === "opencode",
+      lanes: (openCodeOnly) =>
         this.#store
           .list()
+          .filter((agent) => !openCodeOnly || providerForAgent(agent) === "opencode")
           .flatMap((agent) => this.#lanesOf(agent.id))
           .map(laneKey),
       isRunning: (key) => {

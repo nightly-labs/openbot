@@ -1307,6 +1307,12 @@ memory value of a server (2, 8 or 16), else no limit on a desktop computer. Low 
 reads and sets both host values on `host-turn-limits-v1` (owner or admin), and a save drains the
 queues again, so a higher limit starts waiting turns at once.
 
+OpenCode sessions can write to the same SQLite database. To reduce lock failures, `TurnSlots`
+starts a queued OpenCode turn only when fewer than two OpenCode turns are working on the host.
+This also applies with an unlimited host limit. A turn that waits for a person frees its slot.
+When the person replies, the turn resumes and counts again. Waiting OpenCode turns reserve only
+the slots they can use, so other providers can use the remaining slots in queue order.
+
 The chat header shows a tab for the main thread and one for each open side thread, a "+" button and a
 menu of all threads with an "Archived" group (`packages/ui/src/features/conversation/threads/`). The
 user starts a side thread with "+" (a draft tab that becomes a thread with its first message) or moves

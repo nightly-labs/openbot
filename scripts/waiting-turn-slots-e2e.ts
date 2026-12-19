@@ -20,6 +20,8 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const claudeConfig = join(home, ".claude");
 const claudeExecutable = join(root, "claude");
+const openCodeExecutable = join(root, "opencode");
+const openCodeFake = resolve(import.meta.dirname, "provider-fakes/agents/opencode-background-turn.ts");
 const release = join(root, "release");
 const CLAUDE_MODEL = defaultProviderModel("claude");
 const ASK = "Please ask me which pet I like.";
@@ -32,10 +34,13 @@ const BLOCKED = "Hello after the slow turn.";
 
 process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
+process.env.OPENBOT_OPENCODE_PATH = openCodeExecutable;
 process.env.CLAUDE_CONFIG_DIR = claudeConfig;
 mkdirSync(claudeConfig, { recursive: true });
 
 const { AgentService } = await import("../src/backend/agent-service");
+const { AcpAgentClient } = await import("../src/backend/acp-client");
+const { OPENCODE_ACP_FLAVOR } = await import("../src/backend/acp-flavor-opencode");
 const { AgentStore } = await import("../src/backend/agent-store");
 const { ClaudeAgentClient } = await import("../src/backend/claude-client");
 const { runCauseEffect } = await import("../src/backend/effect-boundary");
@@ -239,6 +244,16 @@ const report: Report = { steps: [], passed: false };
 const step = (name: string, detail?: unknown) => report.steps.push({ name, detail });
 
 await writeFile(claudeExecutable, STAND_IN_CLAUDE, { mode: 0o755 });
+await writeFile(
+  openCodeExecutable,
+  `#!/bin/sh
+if [ "$1" = "--version" ]; then echo 2.6.4; exit 0; fi
+if [ "$1" != "acp" ]; then exit 0; fi
+exec ${JSON.stringify(process.execPath)} ${JSON.stringify(openCodeFake)} "$@"
+`,
+  { mode: 0o755 },
+);
+let turnLimit: number | "unlimited" | null = null;
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
@@ -247,15 +262,25 @@ const agents = new AgentService({
   mailbox,
   browser,
   hostMemory: memory,
+  hostTurnLimits: { turnLimit: () => turnLimit, agentTaskLimit: () => 4 },
   preferredProvider: "claude",
-  offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "claude"),
+  offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "claude" && provider !== "opencode"),
   busyMessageMode: () => "queue",
-  clientFactory: (_provider, cli) => new ClaudeStandIn(cli),
+  clientFactory: (provider, cli) =>
+    provider === "opencode"
+      ? new AcpAgentClient(cli, 30_000, {
+          provider,
+          flavor: OPENCODE_ACP_FLAVOR,
+          argv: ["acp"],
+          env: { FAKE_SLOT_DIR: root },
+          signInMessage: "Sign in to the test provider.",
+        })
+      : new ClaudeStandIn(cli),
 });
 
 try {
   await runCauseEffect(agents.initialize());
-  const create = (name: string, avatarSeed: string) =>
+  const create = (name: string, avatarSeed: string, provider: "claude" | "opencode" = "claude") =>
     runCauseEffect(
       agents.createAgent({
         name,
@@ -263,8 +288,8 @@ try {
         avatarSeed,
         avatarHue: null,
         initialMessage: "Start.",
-        provider: "claude",
-        model: CLAUDE_MODEL,
+        provider,
+        model: provider === "claude" ? CLAUDE_MODEL : "opencode/big-pickle",
       }),
     );
   const asker = await create("Asker", "waiting-turn-asker");
@@ -318,6 +343,52 @@ try {
   writeFileSync(release, "");
   await waitFor("the blocked message to complete", () => status(asker.id, BLOCKED) === "completed");
   step("the queue goes on when the slot is free");
+
+  const first = await create("First", "first", "opencode");
+  const second = await create("Second", "second", "opencode");
+  const third = await create("Third", "third", "opencode");
+  const fourth = await create("Fourth", "fourth", "opencode");
+  for (const agent of [first, second, third, fourth]) {
+    await waitFor("OpenCode to finish its first turn", () => idle(agent.id));
+  }
+  turnLimit = 1;
+  await send(first.id, "Hold slot 1-1");
+  await waitFor("OpenCode to take the only slot", () => status(first.id, "Hold slot 1-1") === "running");
+  await send(second.id, "Wait for the only slot.");
+  assert.equal(status(second.id, "Wait for the only slot."), "queued");
+  writeFileSync(join(root, "1-1"), "");
+  await waitFor("the second turn to finish", () => status(second.id, "Wait for the only slot.") === "completed");
+  step("a lower server limit still applies to OpenCode");
+  for (const limit of ["unlimited", 3] as const) {
+    turnLimit = limit;
+    const hold = (id: number) => `Hold slot ${limit}-${id}`;
+    const releaseSlot = (id: number) => writeFileSync(join(root, `${limit}-${id}`), "");
+    await send(first.id, hold(1));
+    await send(second.id, hold(2));
+    await waitFor(
+      "two parallel OpenCode turns",
+      () => status(first.id, hold(1)) === "running" && status(second.id, hold(2)) === "running",
+    );
+    await send(third.id, hold(3));
+    await waitFor("the third turn to enter the queue", () => status(third.id, hold(3)) === "queued");
+    await send(fourth.id, hold(4));
+    const other = `Do more work with limit ${limit}.`;
+    await send(worker.id, other);
+    await waitFor("Claude to use a free slot", () => status(worker.id, other) === "completed");
+    assert.equal(status(third.id, hold(3)), "queued");
+    assert.equal(status(fourth.id, hold(4)), "queued");
+    releaseSlot(1);
+    await waitFor("the oldest waiting OpenCode turn", () => status(third.id, hold(3)) === "running");
+    assert.equal(status(fourth.id, hold(4)), "queued");
+    releaseSlot(2);
+    await waitFor("the last waiting OpenCode turn", () => status(fourth.id, hold(4)) === "running");
+    releaseSlot(3);
+    releaseSlot(4);
+    for (const [index, agent] of [first, second, third, fourth].entries()) {
+      await waitFor("OpenCode to finish", () => status(agent.id, hold(index + 1)) === "completed");
+    }
+    step("OpenCode queues in order and leaves free slots for Claude", { limit });
+  }
 
   report.passed = true;
 } catch (error) {

@@ -1,8 +1,11 @@
 import type { QueueDelivery } from "@openbot/contracts/ipc";
 
+const OPENCODE_TURN_LIMIT = 2;
+
 export interface TurnSlotsOptions {
   limit(): number | null;
-  lanes(): readonly string[];
+  isOpenCode(lane: string): boolean;
+  lanes(openCodeOnly: boolean): readonly string[];
   isRunning(lane: string): boolean;
   isWaiting(lane: string): boolean;
   head(lane: string): QueueDelivery | null;
@@ -18,7 +21,7 @@ export class TurnSlots {
 
   round<T>(check: () => T): T {
     if (this.#round) return check();
-    this.#round = { lanes: null, running: new Map(), waiting: new Map(), heads: new Map() };
+    this.#round = { lanes: null, openCode: new Map(), running: new Map(), waiting: new Map(), heads: new Map() };
     try {
       return check();
     } finally {
@@ -32,24 +35,36 @@ export class TurnSlots {
 
   #mayStart(lane: string): boolean {
     const limit = this.#options.limit();
-    if (limit === null) return true;
-    const lanes = this.#lanes();
-    const free = limit - lanes.filter((id) => this.#isRunning(id)).length;
-    if (free <= 0) return false;
+    const openCode = this.#isOpenCode(lane);
+    if (limit === null && !openCode) return true;
     const head = this.#head(lane);
+    if (limit === null && !head) return true;
+    const lanes = this.#lanes(limit === null);
+    const running = lanes.filter((id) => this.#isRunning(id));
+    const free = (limit ?? Number.POSITIVE_INFINITY) - running.length;
+    if (free <= 0) return false;
     if (!head) return true;
+    const openCodeFree = Math.max(0, OPENCODE_TURN_LIMIT - running.filter((id) => this.#isOpenCode(id)).length);
+    if (openCode && openCodeFree === 0) return false;
     let ahead = 0;
+    let openCodeAhead = 0;
     for (const other of lanes) {
       if (other === lane || this.#isRunning(other) || !this.#isWaiting(other)) continue;
       const otherHead = this.#head(other);
-      if (otherHead && startsBefore(otherHead, other, head, lane)) ahead += 1;
+      if (!otherHead || !startsBefore(otherHead, other, head, lane)) continue;
+      if (this.#isOpenCode(other)) openCodeAhead += 1;
+      else ahead += 1;
     }
-    return ahead < free;
+    return (!openCode || openCodeAhead < openCodeFree) && ahead + Math.min(openCodeAhead, openCodeFree) < free;
   }
 
-  #lanes(): readonly string[] {
-    if (!this.#round) return this.#options.lanes();
-    this.#round.lanes ??= this.#options.lanes();
+  #isOpenCode(lane: string): boolean {
+    return readOnce(this.#round?.openCode, lane, (key) => this.#options.isOpenCode(key));
+  }
+
+  #lanes(openCodeOnly: boolean): readonly string[] {
+    if (!this.#round) return this.#options.lanes(openCodeOnly);
+    this.#round.lanes ??= this.#options.lanes(openCodeOnly);
     return this.#round.lanes;
   }
 
@@ -68,6 +83,7 @@ export class TurnSlots {
 
 interface RoundReads {
   lanes: readonly string[] | null;
+  openCode: Map<string, boolean>;
   running: Map<string, boolean>;
   waiting: Map<string, boolean>;
   heads: Map<string, QueueDelivery | null>;
