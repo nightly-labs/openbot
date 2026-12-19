@@ -1251,7 +1251,7 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
 
   computerSharingConnection(serverId: string) {
     const { connectionSequence, capabilitiesPending } = this.#connections.statusFor(serverId);
-    return { connectionSequence, capabilitiesPending };
+    return { connectionSequence, capabilitiesPending, savedAccess: this.#store.computerSharing(serverId) };
   }
 
   computerSharingAccess(serverId: string): ClientComputerAccess | null {

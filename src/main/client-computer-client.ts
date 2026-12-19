@@ -61,7 +61,11 @@ export interface ClientComputerServers {
   computerName(): string;
   renameComputer(name: string): Effect.Effect<void, Error>;
   sharedServerIds(): readonly string[];
-  connection(serverId: string): { connectionSequence: number; capabilitiesPending: boolean };
+  connection(serverId: string): {
+    connectionSequence: number;
+    capabilitiesPending: boolean;
+    savedAccess: ClientComputerAccess | null;
+  };
   access(serverId: string): ClientComputerAccess | null;
   computerUseHost(serverId: string): boolean;
   serverName(serverId: string): string;
@@ -529,7 +533,8 @@ export class ClientComputerClient {
     if (this.#disposed) return;
     const shared = new Set(this.#servers.sharedServerIds());
     for (const serverId of shared) {
-      const { connectionSequence, capabilitiesPending } = this.#servers.connection(serverId);
+      const { connectionSequence, capabilitiesPending, savedAccess } = this.#servers.connection(serverId);
+      if (savedAccess === "full") this.#allowed.delete(serverId);
       if (capabilitiesPending) continue;
       const access = this.#servers.access(serverId);
       const computer = access === null ? null : this.#info(serverId, access);
@@ -538,7 +543,6 @@ export class ClientComputerClient {
       const body = JSON.stringify(presence);
       const previous = this.#sent.get(serverId);
       if (!refresh && previous?.connectionSequence === connectionSequence && previous.body === body) continue;
-      if (access === "full") this.#allowed.delete(serverId);
       this.#sent.set(serverId, { connectionSequence, body });
       this.#postPresence(serverId, presence);
     }
@@ -646,11 +650,11 @@ export class ClientComputerClient {
         const agent = self.#computerUseAgent(serverId, event);
         const refused = computerUse.refusal(agent, command.tool);
         if (refused !== null) return yield* refused;
-        yield* self.#approve(serverId, event, deadline);
+        yield* self.#approve(serverId, event, deadline, connectionSequence);
         yield* self.#checkAccess(serverId, connectionSequence);
         return yield* computerUse.call(agent, command.tool, command.arguments);
       }
-      yield* self.#approve(serverId, event, deadline);
+      yield* self.#approve(serverId, event, deadline, connectionSequence);
       yield* self.#checkAccess(serverId, connectionSequence);
       if (command.kind === "rename") return yield* self.#rename(command.name);
       return yield* runClientComputerCommand(self.#machine, self.#device, command);
@@ -697,33 +701,28 @@ export class ClientComputerClient {
     serverId: string,
     event: ClientComputerCommandEvent,
     deadline: number,
+    sequence: number,
   ): Effect.Effect<void, ClientComputerFailed> {
     if (this.#preapproved(serverId, event)) return Effect.void;
-    const decision = Effect.suspend(() => {
-      if (this.#preapproved(serverId, event)) return Effect.succeed<ClientComputerApproval>("allow");
+    const decision = Effect.gen({ self: this }, function* () {
+      yield* this.#checkAccess(serverId, sequence);
+      if (this.#preapproved(serverId, event)) return;
       if (hiddenFromApproval(event.command))
-        return Effect.fail(
-          failed(
-            "failed",
-            event.command.kind === "computer_use" ? COMPUTER_USE_HIDDEN_FROM_APPROVAL : HIDDEN_FROM_APPROVAL,
-          ),
+        return yield* failed(
+          "failed",
+          event.command.kind === "computer_use" ? COMPUTER_USE_HIDDEN_FROM_APPROVAL : HIDDEN_FROM_APPROVAL,
         );
-      if (Date.now() >= deadline) return Effect.fail(failed("timeout", ""));
-      return this.#askPerson(serverId, event, deadline);
+      if (Date.now() >= deadline) return yield* failed("timeout", "");
+      const answer = yield* this.#askPerson(serverId, event, deadline);
+      if (answer === "deny") return yield* failed("denied", "");
+      if (answer === "always") {
+        yield* this.#checkAccess(serverId, sequence);
+        const allowed = this.#allowed.get(serverId) ?? new Set<string>();
+        allowed.add(event.agentId);
+        this.#allowed.set(serverId, allowed);
+      }
     });
-    return this.#approvalTurn
-      .withPermits(1)(decision)
-      .pipe(
-        Effect.flatMap((answer) => {
-          if (answer === "deny") return Effect.fail(failed("denied", ""));
-          if (answer === "always") {
-            const allowed = this.#allowed.get(serverId) ?? new Set<string>();
-            allowed.add(event.agentId);
-            this.#allowed.set(serverId, allowed);
-          }
-          return Effect.void;
-        }),
-      );
+    return this.#approvalTurn.withPermits(1)(decision);
   }
 
   #askPerson(

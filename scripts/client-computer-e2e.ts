@@ -136,6 +136,7 @@ async function main() {
   const asked: ClientComputerApprovalRequest[] = [];
   const answers: Answer[] = [];
   const opened: string[] = [];
+  let pendingApproval: Deferred.Deferred<ClientComputerApproval> | null = null;
   let openDialogs = 0;
   let presenceDown = false;
   let presenceFailures = 0;
@@ -157,10 +158,10 @@ async function main() {
           client.reconcile();
         }),
       sharedServerIds: () => (settings.sharing ? [SERVER_ID] : []),
-      connection: () => connection,
+      connection: () => ({ ...connection, savedAccess: settings.sharing ? settings.access : null }),
       computerUseHost: () => false,
       access: (serverId) =>
-        serverId === SERVER_ID && settings.sharing && supported && !connection.capabilitiesPending
+        serverId === SERVER_ID && settings.sharing && connected && supported && !connection.capabilitiesPending
           ? settings.access
           : null,
       serverName: () => "Team VPS",
@@ -193,6 +194,7 @@ async function main() {
     {
       approve: (request, signal) => {
         asked.push(request);
+        if (pendingApproval) return Effect.runPromise(Deferred.await(pendingApproval));
         const answer = answers.shift() ?? "never";
         if (answer !== "never") return Promise.resolve(answer);
         openDialogs += 1;
@@ -222,7 +224,7 @@ async function main() {
       computerName: () => "Build box",
       renameComputer: () => Effect.void,
       sharedServerIds: () => [SERVER_ID],
-      connection: () => ({ connectionSequence: 1, capabilitiesPending: false }),
+      connection: () => ({ connectionSequence: 1, capabilitiesPending: false, savedAccess: "full" }),
       computerUseHost: () => false,
       access: () => "full",
       serverName: () => "Team VPS",
@@ -563,6 +565,23 @@ async function main() {
     second.dispose();
     await until(() => hub.computers(MEMBER_ID).length === 1);
 
+    connected = false;
+    settings.access = "full";
+    client.reconcile();
+    settings.access = "ask";
+    client.reconcile();
+    connected = true;
+    beginCheck();
+    finishCheck();
+    const beforeModeChange = asked.length;
+    answers.push("deny");
+    const deniedAfterChange = await tool({ action: "screenshot" });
+    check(
+      "a mode change while offline clears Always allow before the next command",
+      !deniedAfterChange.success && asked.length === beforeModeChange + 1,
+      { success: deniedAfterChange.success, questions: asked.length - beforeModeChange },
+    );
+
     settings.access = "full";
     client.reconcile();
     await until(() => shared()?.access === "full");
@@ -688,6 +707,38 @@ async function main() {
       postStarted && serialized && restoredSharing && updates.join() === "true,false,true",
       { postStarted, serialized, restoredSharing, updates },
     );
+
+    settings.access = "ask";
+    client.reconcile();
+    await until(() => shared()?.access === "ask");
+    const prompts = asked.length;
+    pendingApproval = Deferred.makeUnsafe<ClientComputerApproval>();
+    const active = tool({ action: "screenshot" });
+    const firstAsked = await until(() => asked.length > prompts);
+    const previousDeliveries = deliveries;
+    const queued = tool({ action: "screenshot" }, OTHER_AGENT);
+    const secondReceived = await until(() => deliveries > previousDeliveries);
+    beginCheck();
+    finishCheck();
+    Deferred.doneUnsafe(pendingApproval, Effect.succeed("always"));
+    const oldResults = await Promise.all([active, queued]);
+    pendingApproval = null;
+    const oldQuestions = asked.length - prompts;
+    answers.push("deny");
+    const fresh = await tool({ action: "screenshot" });
+    check(
+      "a reconnect discards queued questions and cannot save an approval from the old connection",
+      firstAsked &&
+        secondReceived &&
+        oldResults.every((result) => !result.success) &&
+        oldQuestions === 1 &&
+        !fresh.success &&
+        asked.length === prompts + 2,
+      { firstAsked, secondReceived, oldQuestions, fresh: fresh.success },
+    );
+    settings.access = "full";
+    client.reconcile();
+    await until(() => shared()?.access === "full");
 
     const longRun = tool({ action: "run", command: `sleep 30 & echo $! > "${join(home, "share.pid")}"; wait` });
     const sharePid = await pidFile("share.pid");
