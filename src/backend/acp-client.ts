@@ -589,6 +589,10 @@ function ownReplyQuiet(turn: AcpTurn): boolean {
   return [...turn.toolItems.values()].every((item) => item.toolKind === "execute");
 }
 
+function acceptsEmptyOutput(turn: AcpTurn): boolean {
+  return turn.receivedOutput || turn.answerOptional || turn.allowEmptyTaskUpdate === true;
+}
+
 function markAnswered(turn: AcpTurn): void {
   turn.answered = true;
   endAnswerWait(turn);
@@ -3346,7 +3350,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           if (logged) this.emit("diagnostic", this.#redact(logged));
           const detail = logged ?? answer;
           turn.text = failure ? turn.text.slice(0, failureAt) : "";
-          if (!((turn.receivedOutput || turn.answerOptional) && sdkHarness.emptyOutputFailure?.test(detail))) {
+          if (!(acceptsEmptyOutput(turn) && sdkHarness.emptyOutputFailure?.test(detail))) {
             turn.accountLink = sdkHarness.accountLink?.(detail, this.options.argv, thread.id) ?? null;
             turn.accountVerification =
               turn.accountLink !== null || sdkHarness.accountVerification?.test(detail) === true;
@@ -4626,7 +4630,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (
       phase === "commentary" &&
       failureAt !== null &&
-      (turn.receivedOutput || turn.answerOptional) &&
+      acceptsEmptyOutput(turn) &&
       this.#flavor.sdkHarness?.emptyOutputFailure?.test(turn.text.slice(failureAt))
     ) {
       turn.text = turn.text.slice(0, failureAt);
