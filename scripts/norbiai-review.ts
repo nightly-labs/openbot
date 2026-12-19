@@ -993,7 +993,7 @@ function checkResolutions(
   history: ReturnType<typeof loadHistory>,
   scope: ReviewScope,
   { headSha: head, baseSha }: Awaited<ReturnType<typeof readPullRequest>>,
-): string {
+) {
   const prior = history.previous;
   const active = new Map(prior?.findings.map((item) => [item.id, item]));
   const resolved = new Set<string>();
