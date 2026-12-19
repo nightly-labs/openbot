@@ -42,6 +42,7 @@ import { Cause, Deferred, Effect, Exit, Schedule, Schema, Scope } from "effect";
 import type { AgentClient, AgentProvider } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import type { BrowserOperationError } from "../browser-effects";
+import type { BrowserTabCloseReason } from "../browser-host";
 import type { BrowserDynamicToolHooks } from "../browser-tool-actions";
 import { newAssistantMessage, normalizeCompletionStatus } from "../conversation-snapshots";
 import { causeHelpers, reportOriginalFailure } from "../effect-boundary";
@@ -316,7 +317,7 @@ export interface AgentBrowserHost extends AttentionBrowserHost, BrowserUploadTar
   onDocumentChanged(listener: (tabId: string, documentIds: ReadonlySet<string>) => void): () => void;
   clearControls(): void;
   endControl(threadId: string, turnId: string): void;
-  close(tabId: string): Effect.Effect<void, BrowserOperationError>;
+  close(tabId: string, reason?: BrowserTabCloseReason): Effect.Effect<void, BrowserOperationError>;
   clearAgentSession(agentId: string): Effect.Effect<void, BrowserOperationError>;
   handleDynamicTool(
     params: DynamicToolCallParams,

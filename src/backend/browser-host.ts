@@ -333,12 +333,22 @@ const IDLE_CLOSED_TAB_ERROR = (tabId: string) =>
   `Browser tab ${tabId} is closed: OpenBot closed it because no one used it for some time, to free memory. The browser did not fail. Open the address again if you still need the page.`;
 const ROOM_CLOSED_TAB_ERROR = (tabId: string) =>
   `Browser tab ${tabId} is closed: OpenBot closed it to make room for a new tab, because the browser reached its tab limit and this tab was the one used least recently. The browser did not fail. Open the address again if you still need the page.`;
+const PERSON_CLOSED_TAB_ERROR = (tabId: string) =>
+  `Browser tab ${tabId} is closed: a person closed it in the OpenBot browser. The browser did not fail. Ask the user before you open the address again.`;
+const SETTINGS_CLOSED_TAB_ERROR = (tabId: string) =>
+  `Browser tab ${tabId} is closed: a change to the browser profile, proxy or site data in OpenBot settings closed it, together with the other open tabs of that profile. The browser did not fail. Open the address again if you still need the page.`;
+const OPENER_CLOSED_TAB_ERROR = (tabId: string) =>
+  `Browser tab ${tabId} is closed: it was a pop-up, and the tab that opened it closed, so it closed too. The browser did not fail. Open the address again if you still need the page.`;
 const CLOSED_TAB_ERRORS = {
   page: PAGE_CLOSED_TAB_ERROR,
   idle: IDLE_CLOSED_TAB_ERROR,
   room: ROOM_CLOSED_TAB_ERROR,
+  person: PERSON_CLOSED_TAB_ERROR,
+  settings: SETTINGS_CLOSED_TAB_ERROR,
+  opener: OPENER_CLOSED_TAB_ERROR,
 } as const;
 type ClosedTabReason = keyof typeof CLOSED_TAB_ERRORS;
+export type BrowserTabCloseReason = Extract<ClosedTabReason, "person" | "settings">;
 type RunningTabOwners = { threadIds: ReadonlySet<string>; agentIds: ReadonlySet<string> };
 const PAGE_CLOSED_TAB_LIMIT = 32;
 const PROXY_ERROR_LIST: readonly (readonly [name: string, code: number, failure: BrowserProxyFailure])[] = [
@@ -1779,9 +1789,11 @@ export class BrowserHost {
   readonly close = Effect.fn("BrowserHost.close")(function* (
     this: BrowserHost,
     tabId: string,
+    reason?: BrowserTabCloseReason | "opener",
   ): Effect.fn.Return<void, BrowserOperationError> {
     const tab = this.#tabs.get(tabId);
     if (!tab) return;
+    if (reason && !this.#pageClosedTabs.has(tabId)) this.#noteClosedTab(tab, reason);
     const tabIds = [...this.#tabs.keys()];
     const closedIndex = tabIds.indexOf(tabId);
     const browserHadFocus = tab.focusedAtPageClose === true || this.#tabHasFocus();
@@ -1792,7 +1804,7 @@ export class BrowserHost {
     const signInSession = tab.popup ? undefined : tab.privateSession;
     const childDrains = [...this.#tabs.values()]
       .filter((child) => child.openerTabId === tabId || (signInSession && child.privateSession === signInSession))
-      .map((child) => this.close(child.id));
+      .map((child) => this.close(child.id, "opener"));
     this.#takeoverTabIds.delete(tabId);
     this.#takeoverSignInTabIds.delete(tabId);
     this.#userControlTabIds.delete(tabId);
@@ -4612,7 +4624,7 @@ export class BrowserHost {
       }
       if (!isCloseBrowserTabShortcut(input)) return;
       event.preventDefault();
-      setImmediate(() => void runCauseEffect(this.close(tab.id)).catch(() => undefined));
+      setImmediate(() => void runCauseEffect(this.close(tab.id, "person")).catch(() => undefined));
     });
     contents.on("context-menu", (event, params) => {
       const items = browserContextMenuItems({

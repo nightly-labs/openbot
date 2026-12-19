@@ -158,7 +158,8 @@ export function createBrowserProfileService({
   const check = <T>(run: () => T) => Effect.try({ try: run, catch: (cause) => new BrowserProfileFailure({ cause }) });
 
   const closeAndClear = Effect.fn("BrowserProfiles.closeAndClear")(function* (tabSession: BrowserTabSession) {
-    for (const tabId of browser.tabIdsInSession(tabSession)) yield* browser.close(tabId).pipe(toBrowserProfileFailure);
+    for (const tabId of browser.tabIdsInSession(tabSession))
+      yield* browser.close(tabId, "settings").pipe(toBrowserProfileFailure);
     yield* browser.clearTabSession(tabSession).pipe(toBrowserProfileFailure);
   });
 
@@ -209,7 +210,7 @@ export function createBrowserProfileService({
   const closeProfileTabs = Effect.fn("BrowserProfiles.closeProfileTabs")(function* (profileIds: readonly string[]) {
     for (const profileId of profileIds) {
       for (const tabId of browser.tabIdsInSession({ kind: "profile", profileId }))
-        yield* browser.close(tabId).pipe(toBrowserProfileFailure);
+        yield* browser.close(tabId, "settings").pipe(toBrowserProfileFailure);
       yield* browser.releaseProfileProxy(profileId).pipe(toBrowserProfileFailure);
     }
   });

@@ -5,6 +5,7 @@ import { Cause, Effect, Exit, Option, Result, Schema } from "effect";
 import type { AgentApiKeys } from "../agent-api-keys";
 import type { AgentClient, AgentProvider } from "../agent-client";
 import type { AgentStore } from "../agent-store";
+import type { BrowserTabCloseReason } from "../browser-host";
 import type { ChannelService } from "../channel-service";
 import { causeHelpers } from "../effect-boundary";
 import type { MailboxStore } from "../mailbox-store";
@@ -325,6 +326,7 @@ export class AgentRemoval {
   readonly closeBrowserTabs = Effect.fn("AgentRemoval.closeBrowserTabs")(function* (
     this: AgentRemoval,
     agent: Pick<AgentSummary, "id" | "threadId">,
+    reason?: BrowserTabCloseReason,
   ) {
     const owned = this.#browser
       .listTabs()
@@ -335,7 +337,7 @@ export class AgentRemoval {
       );
     let closed = 0;
     for (const tab of owned) {
-      const result = yield* Effect.result(this.#browser.close(tab.id).pipe(toAgentRemovalFailed));
+      const result = yield* Effect.result(this.#browser.close(tab.id, reason).pipe(toAgentRemovalFailed));
       if (Result.isSuccess(result)) closed += 1;
       else this.#logger.warn("Could not close an agent's browser tab.", removalErrorCode(result.failure));
     }

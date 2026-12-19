@@ -5348,7 +5348,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       initiatingAgentId,
     );
     if (previous && !sameAgentBrowserProfile(agentBrowserProfile(previous), agentBrowserProfile(agent)))
-      yield* this.#removal.closeBrowserTabs(agent);
+      yield* this.#removal.closeBrowserTabs(agent, "settings");
     if (moved && (leaving || returning))
       this.#appendModelSwitchMarker(
         agent,

@@ -775,7 +775,7 @@ function attachAppInput(
       return;
     }
     event.preventDefault();
-    setImmediate(() => void Effect.runPromise(services.browser.close(tabId)).catch(() => undefined));
+    setImmediate(() => void Effect.runPromise(services.browser.close(tabId, "person")).catch(() => undefined));
   });
   window.webContents.on("context-menu", (event, params) => {
     const items = chatContextMenuItems({
