@@ -138,6 +138,7 @@ const ROOT = resolve(HOSTING, "../..");
 const DAY_MS = 24 * 60 * 60_000;
 const ARCHIVE_KEPT_MS = 14 * DAY_MS;
 const POOL_UNPAID_ARCHIVE_AFTER_MS = 3 * DAY_MS;
+const ENDED_SERVER_DATA_KEPT_MS = 14 * DAY_MS;
 const OPEN_STATUSES_SQL = "('active', 'trialing', 'past_due', 'unpaid', 'paused')";
 const ENDED_SUBSCRIPTION_STATUSES = new Set(["canceled", "incomplete_expired"]);
 const SUBSCRIPTION_PATTERN = /^sub_[A-Za-z0-9]{1,250}$/u;
@@ -1115,7 +1116,10 @@ class Pool {
     for (const row of work.stop) await each(row, (item) => this.#runService(item, "stopped"));
     for (const row of work.start) await each(row, (item) => this.#runService(item, "running"));
     for (const row of work.reinstall) await each(row, (item) => this.#reinstall(item));
-    for (const row of work.archive) await each(row, (item) => this.#archive(item, compressArchives));
+    for (const row of work.archive)
+      await each(row, (item) =>
+        this.#archive(item, compressArchives).catch((error: unknown) => this.#archiveFailed(item, error)),
+      );
     for (const row of work.move) await each(row, (item) => this.#moveToPlan(item));
     failed += await this.#checkMoves();
     for (const row of this.#dueArchives()) {
@@ -1339,6 +1343,22 @@ exit "$started"`,
         end === "payment_failed" ? "payment failed" : "cancelled",
         elapsedText(Date.now() - started),
       ].join(" · "),
+    );
+  }
+
+  async #archiveFailed(row: ArchiveRow, error: unknown): Promise<never> {
+    const deletedAfter = new Date(row.plan_ended_at + ENDED_SERVER_DATA_KEPT_MS).toISOString().slice(0, 16);
+    await this.#alert(
+      [
+        `🛠️ **Archive failed** · ${row.plan} server · ${row.server_id.slice(0, 8)}`,
+        `machine ${row.operator_host}`,
+        `data erased after ${deletedAfter}Z with no archive`,
+        "see the sync log",
+      ].join(" · "),
+    );
+    throw new Error(
+      `${errorText(error)} Without an archive, the Worker deletes server ${row.server_id} after ${deletedAfter}Z and the next sync erases ${row.operator_host}.`,
+      { cause: error },
     );
   }
 
