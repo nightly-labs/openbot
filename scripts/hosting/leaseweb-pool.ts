@@ -260,6 +260,7 @@ const archiveRowSchema = workRowSchema.extend({
   subscription: z.string().regex(SUBSCRIPTION_PATTERN).nullable(),
 });
 type ArchiveRow = z.infer<typeof archiveRowSchema>;
+type ServiceWork = { stop: WorkRow[]; start: WorkRow[] };
 const planMoveRowSchema = workRowSchema.extend({
   plan: z.enum(BILLING_PLAN_IDS),
   currency: z.string(),
@@ -836,25 +837,33 @@ class Pool {
     if (!response.ok) throw new Error(`Leaseweb refused the reference of ${machine.host}: ${response.status}.`);
   }
 
-  #work() {
-    const query = (where: string) =>
-      this.#rows(
-        `SELECT server_id, operator_host FROM hosted_servers WHERE operator_host IS NOT NULL AND ${where}
-           AND NOT EXISTS(SELECT 1 FROM hosted_server_archives a WHERE a.server_id = hosted_servers.server_id
-             AND a.deleted_at IS NULL AND a.restored_at IS NULL)`,
-        workRowSchema,
-      );
+  #machineRows(where: string) {
+    return this.#rows(
+      `SELECT server_id, operator_host FROM hosted_servers WHERE operator_host IS NOT NULL AND ${where}
+         AND NOT EXISTS(SELECT 1 FROM hosted_server_archives a WHERE a.server_id = hosted_servers.server_id
+           AND a.deleted_at IS NULL AND a.restored_at IS NULL)`,
+      workRowSchema,
+    );
+  }
+
+  #serviceWork(): ServiceWork {
     return {
-      stop: query(
+      stop: this.#machineRows(
         `desired_state = 'stopped' AND observed_state NOT IN ('stopped', 'deleted') AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0)`,
       ),
-      start: query(
+      start: this.#machineRows(
         `desired_state = 'running' AND observed_state NOT IN ('running', 'deleted')
            AND NOT (move_started_at IS NOT NULL AND observed_state = 'stopping')
            AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0)`,
       ),
+    };
+  }
+
+  #work() {
+    return {
+      ...this.#serviceWork(),
       move: this.#planMoves(),
-      reinstall: query("desired_state = 'deleted' AND observed_state = 'deleted'"),
+      reinstall: this.#machineRows("desired_state = 'deleted' AND observed_state = 'deleted'"),
       archive: this.#rows(
         `SELECT h.server_id, h.operator_host, h.plan, h.plan_ended_at,
            (SELECT u.email FROM users u WHERE u.id = h.owner_user_id) AS email,
@@ -1101,9 +1110,33 @@ class Pool {
     }
   }
 
+  async services() {
+    const failed = await this.#applyServiceStates(this.#serviceWork());
+    if (!this.#apply) logger.info("Nothing changed. Run again with --apply.");
+    if (failed > 0) throw new Error(`${failed} machines failed. Run services again.`);
+  }
+
+  async #applyServiceStates(work: ServiceWork) {
+    let failed = 0;
+    for (const [rows, state] of [
+      [work.stop, "stopped"],
+      [work.start, "running"],
+    ] as const) {
+      for (const row of rows) {
+        try {
+          await this.#runService(row, state);
+        } catch (error) {
+          failed += 1;
+          logger.error(`The work on ${row.operator_host} (server ${row.server_id}) failed.`, toLogValue(error));
+        }
+      }
+    }
+    return failed;
+  }
+
   async sync(compressArchives: boolean) {
     const work = this.#work();
-    let failed = 0;
+    let failed = await this.#applyServiceStates(work);
     const each = async <Row extends WorkRow>(row: Row, task: (row: Row) => Promise<void>) => {
       try {
         await task(row);
@@ -1112,8 +1145,6 @@ class Pool {
         logger.error(`The work on ${row.operator_host} (server ${row.server_id}) failed.`, toLogValue(error));
       }
     };
-    for (const row of work.stop) await each(row, (item) => this.#runService(item, "stopped"));
-    for (const row of work.start) await each(row, (item) => this.#runService(item, "running"));
     for (const row of work.reinstall) await each(row, (item) => this.#reinstall(item));
     for (const row of work.archive) await each(row, (item) => this.#archive(item, compressArchives));
     for (const row of work.move) await each(row, (item) => this.#moveToPlan(item));
@@ -3431,7 +3462,7 @@ systemd-run --quiet --collect --unit=openbot-move-export bash ${SANDBOX_MOVE}/ru
 }
 
 const USAGE =
-  "Usage: leaseweb-pool.ts status | orders | deliver <server ID> <VPS ID> [--apply] | boat | free | traffic [--from=<YYYY-MM-DD>] [--to=<YYYY-MM-DD>] | buy <starter|standard|pro> [--count=<n>] [--keys=<file>] | add <machine>... | remove <machine>... | sync [--zstd-archives] | moves | refresh-offers [<machine>...] | prepare <machine>... [--keys=<file>] [--reinstall] | move <server ID> <machine | auto> [--keys=<file>] [--units=<unit>,...] [--docker] [--folders=<folder>,...] | custom <VPS ID> --owner=<email> --customer=<word> --name=<server name> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support]] [--keys=<file>] [--apply] [--env=test] | custom-plan <server ID> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support] | --remove] [--apply] [--env=test|local]. A machine is a Leaseweb VPS ID or contabo:<instance ID>.";
+  "Usage: leaseweb-pool.ts status | orders | deliver <server ID> <VPS ID> [--apply] | boat | free | traffic [--from=<YYYY-MM-DD>] [--to=<YYYY-MM-DD>] | buy <starter|standard|pro> [--count=<n>] [--keys=<file>] | add <machine>... | remove <machine>... | sync [--zstd-archives] | services | moves | refresh-offers [<machine>...] | prepare <machine>... [--keys=<file>] [--reinstall] | move <server ID> <machine | auto> [--keys=<file>] [--units=<unit>,...] [--docker] [--folders=<folder>,...] | custom <VPS ID> --owner=<email> --customer=<word> --name=<server name> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support]] [--keys=<file>] [--apply] [--env=test] | custom-plan <server ID> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support] | --remove] [--apply] [--env=test|local]. A machine is a Leaseweb VPS ID or contabo:<instance ID>.";
 
 async function main(args: string[]) {
   const [command, ...operands] = args.filter((arg) => !arg.startsWith("--"));
@@ -3471,6 +3502,7 @@ async function main(args: string[]) {
   else if (command === "add" && operands.length > 0) await pool.add(operands.map(hostOf));
   else if (command === "remove" && operands.length > 0) pool.remove(operands);
   else if (command === "sync") await pool.sync(args.includes("--zstd-archives"));
+  else if (command === "services" && operands.length === 0) await pool.services();
   else if (command === "moves") await pool.moves(option("server"));
   else if (command === "refresh-offers") await pool.refreshOffers(operands.map(hostOf));
   else if (command === "prepare" && operands.length > 0)
