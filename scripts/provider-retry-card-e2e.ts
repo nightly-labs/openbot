@@ -1,10 +1,13 @@
+import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent, defaultProviderModel } from "@openbot/contracts/ipc";
-import { Effect } from "effect";
+import { sourceText } from "@openbot/i18n/source";
+import { Clock, Effect, Exit, Scope } from "effect";
+import { TestClock } from "effect/testing";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
 import type { ClaudeCliInfo } from "../src/backend/cli";
@@ -75,17 +78,17 @@ const giveUp = () => {
   result({ subtype: "success", is_error: true, api_error_status: 529, result: text });
 };
 const turn = () => {
-  const { busy, retries, delayMs } = control();
+  const { busy, retries, delayMs, offline } = control();
   if (!busy) return answer();
   let attempt = 0;
   const next = () => {
-    if (attempt === retries) {
+    if (!offline && attempt === retries) {
       timer = null;
       return giveUp();
     }
     attempt += 1;
     write({ type: "system", subtype: "api_retry", attempt, max_retries: retries, retry_delay_ms: delayMs,
-      error_status: 529, error: "server_error", uuid: randomUUID(), session_id: sessionId });
+      error_status: offline ? null : 529, error: offline ? "unknown" : "server_error", uuid: randomUUID(), session_id: sessionId });
     timer = setTimeout(next, delayMs);
   };
   next();
@@ -121,6 +124,8 @@ interface ClientEvents {
   exit: [error: Error];
   diagnostic: [message: string, origin?: DiagnosticOrigin];
 }
+
+let routineClock: TestClock.TestClock | undefined;
 
 class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
   readonly provider = "claude";
@@ -176,8 +181,10 @@ class ClaudeStandIn extends EventEmitter<ClientEvents> implements AgentClient {
             ],
           }),
         );
-      default:
-        return this.#real.request(method, params, decoder, timeoutMs);
+      default: {
+        const request = this.#real.request(method, params, decoder, timeoutMs);
+        return routineClock ? request.pipe(Effect.provideService(Clock.Clock, routineClock)) : request;
+      }
     }
   }
 
@@ -231,6 +238,7 @@ interface RecoveryReport {
 }
 
 interface Report {
+  routine?: { failed: string; next: string; retries: number };
   phase: string;
   retries: number;
   delayMs: number;
@@ -412,6 +420,64 @@ async function refusesMissingModel(agentId: string, failure: ErrorEvent): Promis
   return refused && store.get(agentId)?.model === CLAUDE_MODEL;
 }
 
+async function checkRoutineDeadline(agentId: string): Promise<void> {
+  const scope = Scope.makeUnsafe();
+  const now = Date.now;
+  try {
+    const clock = await Effect.runPromise(TestClock.make().pipe(Scope.provide(scope)));
+    routineClock = clock;
+    Date.now = () => now() + clock.currentTimeMillisUnsafe();
+    const schedule = (name: string) =>
+      agents.createRoutine(
+        {
+          agentId,
+          name,
+          instruction: name,
+          active: true,
+          timezone: "UTC",
+          schedule: { kind: "daily", time: "09:00" },
+          runIn: "chat",
+        },
+        { legacyChat: true },
+      ).id;
+    const first = schedule("Check the orders");
+    const next = schedule("Check the mail");
+    const run = (routineId: string) => agents.listRoutineRuns({ agentId, routineId })[0];
+    await writeFile(controlPath, JSON.stringify({ busy: true, offline: true, retries: 1000, delayMs: 100 }));
+    const from = events.length;
+    const due = database.connection.prepare(
+      "UPDATE projection_routine_triggers SET next_run_at = ? WHERE routine_id = ?",
+    );
+    due.run(new Date(now() - 2000).toISOString(), first);
+    due.run(new Date(now() - 1000).toISOString(), next);
+    agents.armRoutines();
+    const retries = () =>
+      eventsFor(agentId, from).filter(({ event }) => event.type === "turn-progress" && event.retry).length;
+    await waitFor("routine connection retries", () => retries() >= 2);
+    assert.equal(run(first)?.status, "running");
+    assert.equal(run(next)?.status, "queued");
+    await setBusy(false);
+    for (let minute = 1; minute <= 9; minute++) {
+      const count = retries();
+      await Effect.runPromise(clock.adjust("1 minute"));
+      await waitFor("the next connection retry", () => retries() > count);
+    }
+    assert.equal(run(first)?.status, "running");
+    await Effect.runPromise(clock.adjust("2 minutes"));
+    await waitFor("the scheduled run to fail", () => run(first)?.status === "failed", 5000);
+    await waitFor("the next routine to finish", () => run(next)?.status === "succeeded");
+    const failed = run(first);
+    const completed = run(next);
+    assert.ok(failed && completed);
+    assert.equal(failed.error, sourceText("error.provider.serviceUnreachableTryAgain", { provider: "Claude" }));
+    report.routine = { failed: failed.status, next: completed.status, retries: retries() };
+  } finally {
+    Date.now = now;
+    routineClock = undefined;
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+  }
+}
+
 try {
   await runCauseEffect(agents.initialize());
   const firstFrom = events.length;
@@ -495,6 +561,7 @@ try {
     msToStop: Date.now() - stopAt,
     status: stopped.status,
   };
+  if (phase === "after") await checkRoutineDeadline(agent.id);
   report.passed =
     report.stopDuringWait.stopped &&
     report.sameModel.completed &&
