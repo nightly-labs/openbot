@@ -69,7 +69,7 @@ const isPoolReference = (reference: string | null) =>
   reference === POOL_REFERENCE || reference === LEGACY_POOL_REFERENCE || CONTABO_POOL_NAME.test(reference ?? "");
 const isOwnerReference = (reference: string) => {
   const [email, server, ...rest] = reference.split(" ");
-  return rest.length === 0 && EMAIL_PATTERN.test((email ?? "").toLowerCase()) && /^[0-9a-f]{8}$/u.test(server ?? "");
+  return rest.length === 0 && OWNER_EMAIL_PATTERN.test(email ?? "") && /^[0-9a-f]{8}$/u.test(server ?? "");
 };
 const isMachineOwnerReference = (host: string, reference: string) =>
   isOwnerReference(reference) || (host.startsWith("contabo:") && CONTABO_OWNER_NAME.test(reference));
@@ -124,6 +124,7 @@ const CUSTOMER_PATTERN = /^[a-z0-9]{1,32}$/u;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
 const TRAFFIC_CONCURRENCY = 6;
 const EMAIL_PATTERN = /^[a-z0-9._%+-]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/u;
+const OWNER_EMAIL_PATTERN = /^[^\s@]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/iu;
 const SERVER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._-]{4,30}[A-Za-z0-9.]$/u;
 const CLAIM_PATTERN = /^[A-Za-z0-9_-]{16,512}$/u;
 const ACCOUNT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/u;
@@ -1222,6 +1223,20 @@ exit "$started"`,
     if (changes === 0) logger.warn(`Server ${row.server_id} changed. Run sync again.`);
   }
 
+  #assertErasable(machine: Vps, serverId: string) {
+    const reference = machine.reference;
+    if (reference !== null && this.#poolMachine(reference)) return;
+    if (
+      reference !== null &&
+      isMachineOwnerReference(machine.host, reference) &&
+      reference.endsWith(` ${serverId.slice(0, 8)}`)
+    )
+      return;
+    throw new Error(
+      `${machine.host} has the reference ${reference === null ? "none" : `"${referenceLabel(reference)}"`}, which is not of the pool or of server ${serverId}. It is not erased. Examine it by hand.`,
+    );
+  }
+
   async #reinstall(row: WorkRow) {
     const host = literal(row.operator_host, HOST_ID_PATTERN);
     const inPool = this.#rows(
@@ -1233,6 +1248,7 @@ exit "$started"`,
       return;
     }
     const machine = await this.#machine(row.operator_host);
+    this.#assertErasable(machine, row.server_id);
     logger.info(`Reinstall ${machine.host}: server ${row.server_id} is deleted.`);
     if (!this.#apply) return;
     const eraseKeys = await this.#eraseKeys(machine);
@@ -1292,6 +1308,7 @@ exit "$started"`,
       return;
     }
     const machine = await this.#machine(row.operator_host);
+    this.#assertErasable(machine, row.server_id);
     logger.info(`Archive server ${row.server_id} from ${machine.host} in B2, then reinstall the VPS.`);
     if (!this.#apply) return;
     const eraseKeys = await this.#eraseKeys(machine);
@@ -1395,6 +1412,7 @@ exit "$started"`,
       logger.info(`Server ${planned.server_id} changed. Skip the move from ${planned.operator_host}.`);
       return;
     }
+    this.#assertErasable(machine, row.server_id);
     const notCopied = this.#notCopied(machine);
     if (notCopied.length > 0) {
       logger.warn(

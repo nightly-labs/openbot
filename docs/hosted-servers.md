@@ -2474,6 +2474,11 @@ system and goes back to the pool for the next new server or the next move. The W
    server at once (step 7 of the plan flow).
 3. `sync` reinstalls the machine with `UBUNTU_26_04_64BIT`, which erases the disk, sets its reference
    to `pool`, and sets `operator_host = NULL` on the deleted row. The machine is free.
+   Before each erase (a reinstall, an archive or a move), `sync` reads the reference of the machine.
+   It erases only a machine with a pool reference, or with the owner reference of that server (the
+   last word is the first 8 characters of its server ID). For each other reference, also none, it
+   stops the work on that machine with an error and erases nothing, so a custom server or an
+   `internal-*` machine that is in `operator_hosts` by mistake keeps its disk.
    `sync` waits until SSH shows new host keys. The Leaseweb state does not show the end of a
    reinstall. When the machine has no SSH and Leaseweb shows `STOPPED` 2 minutes or more after the
    reinstall request, `sync` starts it one time. Leaseweb stops the machine during a reinstall and
