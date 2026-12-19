@@ -1605,9 +1605,14 @@ export class OpenBotToolRouter {
           failure.cause instanceof Error ? failure.cause.message : sourceText("error.backend.apiKeySaveFailed"),
         ),
       );
-    if (params.tool === "list_api_keys")
+    if (params.tool === "list_api_keys") {
+      const vault = this.#vaultItems;
+      const closedVault =
+        vault && !vault.ready()
+          ? `${vaultClosedText(vault.status())} Until the Vault opens, this list has no Vault keys. Tell the user this before you call request_api_key.`
+          : null;
       return yield* apiKeys.list(agentId).pipe(
-        Effect.map((keys) => openBotToolResult({ keys })),
+        Effect.map((keys) => openBotToolResult(closedVault ? { keys, vault: closedVault } : { keys })),
         Effect.catch((failure) =>
           Effect.sync(() => {
             logger.warn("Unable to list the saved API keys of an agent", { error: apiKeyFailureLog(failure) });
@@ -1615,6 +1620,7 @@ export class OpenBotToolRouter {
           }),
         ),
       );
+    }
     if (params.tool === "remove_api_key") {
       const parsed = removeApiKeyToolSchema.safeParse(params.arguments);
       if (!parsed.success)
