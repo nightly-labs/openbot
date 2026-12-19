@@ -65,6 +65,13 @@ const handlers: Record<string, (command: RpcRecord) => void> = {
   abort: (command) => {
     log({ event: "abort" });
     answer(command);
+    streaming = false;
+    write({ type: "agent_settled" });
+  },
+  compact: (command) => {
+    write({ type: "compaction_start", reason: "manual" });
+    write({ type: "compaction_end", reason: "manual", aborted: false });
+    answer(command);
   },
 };
 

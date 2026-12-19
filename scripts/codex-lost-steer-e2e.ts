@@ -286,6 +286,9 @@ try {
       const current = await runCauseEffect(agents.readConversation(agent.id));
       return current.activeTurnId === null ? current : null;
     });
+    for (const params of requests("turn/steer", threadId)) {
+      assert.ok(isRecord(params) && !("userLanguageSample" in params), "Codex must not receive the language sample.");
+    }
     const result: CaseReport = {
       mode,
       threadId,
