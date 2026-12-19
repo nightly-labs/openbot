@@ -40,6 +40,10 @@ export const messages = {
   "mobile.car.voice.needsVoiceMatch":
     "차에서 대화하려면 휴대폰에서 OpenBot을 열고 설정 > {section} > {page}에서 {setting}을(를) 켜세요.",
   "mobile.car.voice.needsVoiceMatchShort": "휴대폰의 OpenBot에서 {setting}을(를) 켜세요",
+  "mobile.car.voice.needsReplyVoice": "휴대폰의 OpenBot에서 답변 음성을 선택하세요: 설정 > {section} > {setting}.",
+  "mobile.car.voice.needsReplyVoiceShort": "휴대폰의 OpenBot에서 답변 음성을 선택하세요",
+  "mobile.car.voice.needsVoiceModel": "휴대폰의 OpenBot에서 음성 모델을 다운로드하세요: 설정 > {section} > {setting}.",
+  "mobile.car.voice.needsVoiceModelShort": "휴대폰의 OpenBot에서 음성 모델을 다운로드하세요",
   "mobile.car.voice.ok": "확인",
   "mobile.car.action.mute": "음소거",
   "mobile.car.action.unmute": "음소거 해제",

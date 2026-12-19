@@ -41,6 +41,10 @@ export const messages = {
   "mobile.car.voice.needsVoiceMatch":
     "要在車內對話，請在手機上開啟 OpenBot，在設定 > {section} > {page} 中開啟{setting}。",
   "mobile.car.voice.needsVoiceMatchShort": "請在手機上的 OpenBot 中開啟{setting}",
+  "mobile.car.voice.needsReplyVoice": "請在手機上的 OpenBot 中選擇回覆語音：設定 > {section} > {setting}。",
+  "mobile.car.voice.needsReplyVoiceShort": "請在手機上的 OpenBot 中選擇回覆語音",
+  "mobile.car.voice.needsVoiceModel": "請在手機上的 OpenBot 中下載語音模型：設定 > {section} > {setting}。",
+  "mobile.car.voice.needsVoiceModelShort": "請在手機上的 OpenBot 中下載語音模型",
   "mobile.car.voice.ok": "好",
   "mobile.car.action.mute": "靜音",
   "mobile.car.action.unmute": "取消靜音",

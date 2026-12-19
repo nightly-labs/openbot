@@ -40,6 +40,10 @@ export const messages = {
   "mobile.car.voice.needsVoiceMatch":
     "หากต้องการคุยในรถ ให้เปิด OpenBot บนโทรศัพท์ แล้วเปิด {setting} ที่ การตั้งค่า > {section} > {page}",
   "mobile.car.voice.needsVoiceMatchShort": "เปิด {setting} ใน OpenBot บนโทรศัพท์",
+  "mobile.car.voice.needsReplyVoice": "เลือกเสียงอ่านคำตอบใน OpenBot บนโทรศัพท์ที่ การตั้งค่า > {section} > {setting}",
+  "mobile.car.voice.needsReplyVoiceShort": "เลือกเสียงอ่านคำตอบใน OpenBot บนโทรศัพท์",
+  "mobile.car.voice.needsVoiceModel": "ดาวน์โหลดโมเดลเสียงใน OpenBot บนโทรศัพท์ที่ การตั้งค่า > {section} > {setting}",
+  "mobile.car.voice.needsVoiceModelShort": "ดาวน์โหลดโมเดลเสียงใน OpenBot บนโทรศัพท์",
   "mobile.car.voice.ok": "ตกลง",
   "mobile.car.action.mute": "ปิดไมค์",
   "mobile.car.action.unmute": "เปิดไมค์",

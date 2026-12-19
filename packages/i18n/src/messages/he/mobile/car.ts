@@ -40,6 +40,10 @@ export const messages = {
   "mobile.car.voice.needsVoiceMatch":
     "כדי לדבר ברכב, יש לפתוח את OpenBot בטלפון ולהפעיל את {setting} בהגדרות ← {section} ← {page}.",
   "mobile.car.voice.needsVoiceMatchShort": "יש להפעיל את {setting} ב-OpenBot בטלפון",
+  "mobile.car.voice.needsReplyVoice": "יש לבחור קול תשובות ב-OpenBot בטלפון: הגדרות ← {section} ← {setting}.",
+  "mobile.car.voice.needsReplyVoiceShort": "יש לבחור קול תשובות ב-OpenBot בטלפון",
+  "mobile.car.voice.needsVoiceModel": "יש להוריד את מודל הקול ב-OpenBot בטלפון: הגדרות ← {section} ← {setting}.",
+  "mobile.car.voice.needsVoiceModelShort": "יש להוריד את מודל הקול ב-OpenBot בטלפון",
   "mobile.car.voice.ok": "אישור",
   "mobile.car.action.mute": "השתקה",
   "mobile.car.action.unmute": "ביטול השתקה",

@@ -40,6 +40,10 @@ export const messages = {
   "mobile.car.voice.needsVoiceMatch":
     "Arabada konuşmak için telefonunda OpenBot'u açıp Ayarlar > {section} > {page} bölümünden {setting} özelliğini aç.",
   "mobile.car.voice.needsVoiceMatchShort": "Telefonundaki OpenBot'ta {setting} özelliğini aç",
+  "mobile.car.voice.needsReplyVoice": "Telefonundaki OpenBot'ta bir yanıt sesi seç: Ayarlar > {section} > {setting}.",
+  "mobile.car.voice.needsReplyVoiceShort": "Telefonundaki OpenBot'ta bir yanıt sesi seç",
+  "mobile.car.voice.needsVoiceModel": "Telefonundaki OpenBot'ta ses modelini indir: Ayarlar > {section} > {setting}.",
+  "mobile.car.voice.needsVoiceModelShort": "Telefonundaki OpenBot'ta ses modelini indir",
   "mobile.car.voice.ok": "Tamam",
   "mobile.car.action.mute": "Sessiz",
   "mobile.car.action.unmute": "Sesi aç",
