@@ -4451,7 +4451,7 @@ async function runStalledPopupScenario(browser: BrowserHost, origin: string): Pr
         .find((tab) => tab.openerTabId === parent.id && tab.url.endsWith("/popup-login") && !tab.loading),
     );
     browser.endTakeover(parent.id, true);
-    assert(stalled, "Popup setup did not stall.");
+    await waitFor(async () => stalled, "popup display setup to stall");
     const listed = await callBrowserTool(browser, "list_tabs", {});
     assert(JSON.stringify(toolTextPayload(listed)).includes(popup.id), "Missing popup after takeover.");
     const started = Date.now();
