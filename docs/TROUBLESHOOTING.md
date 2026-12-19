@@ -184,6 +184,17 @@ development build asks for the grants as **Electron**, not as OpenBot, because t
 is the responsible process. For the same reason a development grant does not carry over to an
 installed release, and each build must be granted once.
 
+## Computer Use reports a locked screen on macOS
+
+If Computer Use reports `screen_locked`, wake and unlock the Mac, then retry the blocked
+Computer Use step. The driver needs an unlocked session to read or capture an app window and
+send clicks or keystrokes. This can happen with Screen Recording and Accessibility already granted.
+
+A routine can start while the Mac is awake and locked. Steps that use files, commands, or a
+service directly can continue. If Computer Use refuses a step, unlock the Mac before retrying it.
+For sleep and missed runs, see
+[Routines do not run while the computer sleeps](#routines-do-not-run-while-the-computer-sleeps).
+
 ## Computer Use is slow
 
 A Computer Use step has two parts: the driver does the action, and then the model reads the result
@@ -372,6 +383,9 @@ is connected to power, it then does not sleep when idle. The display can still t
 laptop lid, or a sleep that you select, still sleeps the computer, unless macOS uses an external
 display (closed-display mode). On battery power, the computer sleeps as usual, unless you also turn
 on **Also on battery**.
+
+If a routine starts but cannot use a Mac app, check whether
+[Computer Use reports a locked screen on macOS](#computer-use-reports-a-locked-screen-on-macos).
 
 `pmset -g assertions` can show an OpenBot entry named `WebRTC has active PeerConnections`. It
 exists only while another device is connected to this computer, so the computer can sleep after that
