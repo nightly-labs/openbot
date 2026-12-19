@@ -223,6 +223,7 @@ describe("mcpSecretValues", () => {
         setThreadId: () => {},
         reached: () => false,
         dropped: () => false,
+        unlistedSince: () => false,
         listedWithin: () => false,
         calledSince: () => false,
         renew: () => [],
