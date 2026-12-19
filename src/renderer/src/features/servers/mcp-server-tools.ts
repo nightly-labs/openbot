@@ -51,6 +51,23 @@ interface McpServerHostTab {
 
 export type SettledTest = Exclude<McpTestState, { status: "testing" } | { status: "signing-in" }>;
 
+export interface SignInAppNeed {
+  test: McpTestState;
+  config: McpServerConfig;
+}
+
+const signInAppNeeds = new Map<string, SignInAppNeed>();
+
+export function holdSignInAppNeed(config: McpServerConfig, test: McpTestState): void {
+  signInAppNeeds.set(config.id, { test, config });
+}
+
+export function takeSignInAppNeed(id: string): SignInAppNeed | undefined {
+  const need = signInAppNeeds.get(id);
+  signInAppNeeds.delete(id);
+  return need;
+}
+
 export function useMcpRuns(tools: () => McpServerTools) {
   const { t, sourceText, errorMessage } = useText();
 

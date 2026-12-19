@@ -535,9 +535,9 @@ async function main(): Promise<void> {
     const revenueCat = await runCase("registration-refused-invalid-client", ["client_secret_basic", "none"], 2, {
       registrationRefused: "revenueCat",
     });
-    const registrationRefused = sourceText("error.backend.mcpRegistrationRefused");
+    const signInAppNeeded = sourceText("error.backend.mcpSignInAppNeeded");
     for (const [index, attempt] of revenueCat.attempts.entries())
-      check(revenueCat, attempt.error === registrationRefused, `attempt ${index + 1} reported: ${attempt.error}`);
+      check(revenueCat, attempt.error === signInAppNeeded, `attempt ${index + 1} reported: ${attempt.error}`);
     check(
       revenueCat,
       revenueCat.registrations.join() === "none,none,none,none",
@@ -552,7 +552,7 @@ async function main(): Promise<void> {
       registrationRefused: "omnisend",
     });
     for (const [index, attempt] of omnisend.attempts.entries())
-      check(omnisend, attempt.error === registrationRefused, `attempt ${index + 1} reported: ${attempt.error}`);
+      check(omnisend, attempt.error === signInAppNeeded, `attempt ${index + 1} reported: ${attempt.error}`);
     check(omnisend, omnisend.pagesOpened === 0, "a sign-in page opened with no registered client");
     check(omnisend, !omnisend.storedClient, "a client is stored after a refused registration");
     check(omnisend, !omnisend.signedIn, "a token is stored after a refused registration");
@@ -560,7 +560,7 @@ async function main(): Promise<void> {
 
     const tessie = await runCase("registration-refused-no-template", ["none"], 1, { registrationRefused: "tessie" });
     const [tessieAttempt] = tessie.attempts;
-    check(tessie, tessieAttempt?.error === registrationRefused, `the attempt reported: ${tessieAttempt?.error}`);
+    check(tessie, tessieAttempt?.error === signInAppNeeded, `the attempt reported: ${tessieAttempt?.error}`);
     check(tessie, tessie.pagesOpened === 0, "a sign-in page opened with no registered client");
     check(tessie, !tessie.storedClient, "a client is stored after a refused registration");
     check(tessie, !tessie.signedIn, "a token is stored after a refused registration");
@@ -750,7 +750,7 @@ async function main(): Promise<void> {
     const forbidden = await runCase("registration-forbidden", ["none"], 1, { registrationForbidden: "forbidden" });
     check(
       forbidden,
-      forbidden.attempts[0]?.error === registrationRefused,
+      forbidden.attempts[0]?.error === signInAppNeeded,
       `the attempt reported: ${forbidden.attempts[0]?.error}`,
     );
     check(forbidden, forbidden.pagesOpened === 0, "a sign-in page opened with no registered client");
