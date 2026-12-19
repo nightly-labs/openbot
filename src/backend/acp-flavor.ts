@@ -70,6 +70,11 @@ interface AcpTaskTurns {
   readonly toolCallKey: (toolCallId: string) => string;
 }
 
+interface AcpSelfWakeSubagents {
+  readonly launches: RegExp;
+  readonly stopsAll: (name: string, input: unknown) => boolean;
+}
+
 export interface AcpFlavor {
   mediaTools?: {
     kind(update: {
@@ -175,6 +180,7 @@ export interface AcpFlavor {
   holdsTurnWhileAsking?: true;
   restartNoticeOnReload?: true;
   selfWakeTools?: RegExp;
+  selfWakeSubagents?: AcpSelfWakeSubagents;
   messagePerId?: true;
   resendsAnswer?: true;
   childSessionUpdates?: true;
