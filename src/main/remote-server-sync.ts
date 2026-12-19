@@ -75,7 +75,12 @@ import { WORKFLOWS_CAPABILITY, WORKFLOWS_ROUTES } from "@openbot/contracts/team-
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { decodeRemoteCrmCustomerPage } from "@openbot/team-client/crm-decoding";
 import { createSyncClient, type SyncClient, type SyncCollection, type SyncLog } from "@openbot/team-client/sync-client";
-import { channelPageFromSync, conversationPageFromSync } from "@openbot/team-client/sync-pages";
+import {
+  channelPageFromSync,
+  channelSyncWindowStale,
+  conversationPageFromSync,
+  conversationSyncWindowStale,
+} from "@openbot/team-client/sync-pages";
 import { type SyncWriteScope, WriteBarrierTracker } from "@openbot/team-client/sync-write-scope";
 import { decodeRemoteWorkflowList } from "@openbot/team-client/workflow-decoding";
 import { Effect } from "effect";
@@ -423,6 +428,7 @@ interface RemoteSyncedPagesOptions<Row, Meta, Page> {
   readonly rows: number;
   readonly maxRows?: number;
   build(param: string, log: SyncLog<Row>, meta: Meta): Page | null;
+  stale(log: SyncLog<Row>, meta: Meta): boolean;
 }
 
 interface PageScope<Page> {
@@ -523,7 +529,12 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
       }
       const snapshot = synced() ? (meta === null ? log.meta() : meta.get(SYNC_SNAPSHOT_KEY)) : undefined;
       const page = snapshot === undefined ? null : this.#build(serverId, param, log, snapshot);
-      if (page === null) return;
+      if (page === null) {
+        if (snapshot === undefined || scope.page === null || !this.#options.stale(log, snapshot)) return;
+        scope.page = null;
+        if (name !== undefined) server.changed(name);
+        return;
+      }
       scope.page = page;
       for (const listener of this.#listeners) listener(serverId, param, page);
       if (name !== undefined) server.changed(name);
@@ -759,6 +770,7 @@ export class RemoteServerSync {
         const path = TEAM_API_ROUTES.agent.conversationPage(agentId);
         return decodeAsHttp({ method: "GET", path, body: wireSyncBody(path, page) }, decodeConversationPageFromHost);
       },
+      stale: (log, meta) => conversationSyncWindowStale(logEntities(log), meta, { olderCursor: log.olderCursor() }),
     }),
   );
 
@@ -780,6 +792,7 @@ export class RemoteServerSync {
           decodeChannelPage,
         );
       },
+      stale: (log, { meta }) => channelSyncWindowStale(meta, { olderCursor: log.olderCursor() }),
     }),
   );
 
