@@ -10,6 +10,7 @@ import {
   GEMINI_INVALID_ARGUMENT,
   GEMINI_INVALID_CREDENTIALS,
   GEMINI_LICENSE_REFUSED,
+  GEMINI_MEDIA_BUDGET_EXCEEDED,
   GEMINI_UNREADABLE_HISTORY,
   GOOGLE_RESET_FIELDS,
   GOOGLE_TIMED_QUOTA,
@@ -148,6 +149,7 @@ function geminiAnswerFailure(answer: string): { message: string; key: GeminiRequ
       logged && key !== "error.provider.antigravityNetwork" ? (GEMINI_API_ERROR_MESSAGE.exec(text)?.[1] ?? text) : text;
     return { message: geminiRequestFailureText(key, shown, text), key };
   }
+  if (GEMINI_MEDIA_BUDGET_EXCEEDED.test(text)) return { message: text, key: null };
   if (logged || GEMINI_TERMINATED_ANSWER.test(text))
     return { message: sourceText("error.provider.antigravityTurnStopped"), key: null };
   return { message: shownFailureDetail(text), key };
