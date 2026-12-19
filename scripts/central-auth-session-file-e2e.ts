@@ -122,9 +122,23 @@ try {
   });
   results.beforeWriteFailure = (await runCauseEffect(failing.initialize())).status;
   failWrites = true;
+  let credentialChanges = 0;
+  failing.on("hostCredentialChanged", () => {
+    credentialChanges += 1;
+  });
   const registered = await runCauseEffect(
     failing.registerRemoteHost({ hostId: HOST_ID, name: "Host", ownerMembershipId: "m-1" }),
   );
+  assert.equal(credentialChanges, 1);
+  failing.useHostCredential(HOST_ID, "m".repeat(40));
+  assert.equal(credentialChanges, 1);
+  failing.useHostCredential(HOST_ID, "r".repeat(40));
+  assert.equal(credentialChanges, 2);
+  failing.useHostCredential(HOST_ID, null);
+  failing.useHostCredential(HOST_ID, null);
+  assert.equal(credentialChanges, 3);
+  assert.equal(failing.hostSiteCredential(HOST_ID), null);
+  results.credentialChanges = String(credentialChanges);
   await runCauseEffect(failing.dispose());
   assert.equal(registered.authEpoch, 2);
   assert.equal(await readFile(storagePath, "utf8"), storedWithProfile, "a failed write must keep the session file");

@@ -233,8 +233,12 @@ the same account in that case.
 1. The session cache answers first, as before: an entry that is at most 10 minutes old and that the
    change list does not invalidate.
 2. The Worker finds the owner of a token in the token directory. An access token has its user.
-3. It calls `sessionTruthRead` (or `sessionTruthWatchRead` for a watch ticket). `valid` gives the
-   session; `invalid` and `missing` give 401.
+3. It calls `sessionTruthRead` (or `sessionTruthWatchRead` for a watch ticket). The first
+   `sessionTruthRead` for a WebSocket upgrade has a 5 s limit. Other reads keep the 2 s limit.
+   A valid answer gives the session. An invalid or missing session gives 401 after the checks
+   below. For an upgrade the Worker checks session and access token expiry again after the wait. An expired
+   credential gives 401. If the session reaches the idle limit during the read, the Worker
+   returns 503 so the next attempt can check the session again.
 4. For `unsynced`, `stale`, `uncertain`, a change after the sync time, or `missing` for a session
    that is newer than the last repair, the Worker syncs the user from D1 and reads again.
 5. When the object does not answer, or the repair does not make it valid, the Worker uses the

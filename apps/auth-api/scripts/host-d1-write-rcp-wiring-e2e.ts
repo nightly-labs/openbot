@@ -456,6 +456,7 @@ const planes: PlaneModule = await import(join(SRC, "server/remote-control-plane.
 const sessions: SessionModule = await import(join(SRC, "server/d1-request-session.ts"));
 const hostStates: HostStateModule = await import(join(SRC, "server/host-state-object.ts"));
 const copySinks: CopySinkModule = await import(join(SRC, "server/host-copy-sink-object.ts"));
+const { forgetHostD1Truth }: typeof import("../src/server/host-d1") = await import(join(SRC, "server/host-d1.ts"));
 const truth: HostTruthModule = await import(join(SRC, "server/host-truth.ts"));
 
 type Outcome = { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: string };
@@ -667,22 +668,19 @@ class PromptCopySink extends copySinks.HostCopySink {
   }
 }
 const sink = new PromptCopySink(objectState("host-copy-sink"), objectEnv);
-const sinkCopy = await flow("copy sink", () =>
-  sink.copy([
-    {
-      session_id: "remote-session-3",
-      host_id: HOST,
-      user_id: "member",
-      membership_id: "membership-member",
-      auth_session_hash: tokenHash(SESSION_TOKEN),
-      started_at: NOW,
-      expires_at: NOW + DAY_MS,
-      ended_at: null,
-      queued_at: NOW,
-      version: 1,
-    },
-  ]),
-);
+const copyRow: HostTruthOutboxRow = {
+  session_id: "remote-session-3",
+  host_id: HOST,
+  user_id: "member",
+  membership_id: "membership-member",
+  auth_session_hash: tokenHash(SESSION_TOKEN),
+  started_at: NOW,
+  expires_at: NOW + DAY_MS,
+  ended_at: null,
+  queued_at: NOW,
+  version: 1,
+};
+const sinkCopy = await flow("copy sink", () => sink.copy([copyRow]));
 keepResult("copy sink", {
   copied: sinkCopy.copied,
   rows: hostRows.prepare("SELECT COUNT(*) AS count FROM remote_sessions WHERE session_id = 'remote-session-3'").get()
@@ -692,6 +690,92 @@ check(
   `copy sink: the copy result names ${GATE_ON ? "HOST_DB" : "no database"}`,
   GATE_ON ? JSON.stringify(sinkCopy).includes('"database":"host"') : !JSON.stringify(sinkCopy).includes("database"),
   sinkCopy,
+);
+
+let windowDone = Promise.withResolvers<void>();
+let failLookup = true;
+let failBatch = false;
+let lookups = 0;
+async function copyFaults(query: string) {
+  if (query.includes("host_d1_state")) {
+    lookups += 1;
+    if (failLookup) {
+      failLookup = false;
+      throw new Error("Host database unavailable");
+    }
+  }
+  if (query.includes("host_d1_capture")) throw new Error("Main fence unavailable");
+  if (failBatch && query.includes("INSERT INTO remote_sessions")) {
+    failBatch = false;
+    forgetHostD1Truth(recoveryHost);
+    failLookup = true;
+    throw new Error("Shared session copy failed");
+  }
+}
+const recoveryHost = sqliteD1(host, copyFaults);
+const failedSinkName = "copy-sink-recovery";
+const recoveringSink = new PromptCopySink(
+  { ...objectState(failedSinkName), waitUntil: (work: Promise<void>) => windowDone.resolve(work) },
+  {
+    ...objectEnv,
+    HOST_D1_MODE: GATE_ON ? "write" : "read",
+    HOST_DB: recoveryHost,
+    DB: sqliteD1(main, copyFaults),
+  },
+);
+async function copyWindow() {
+  const calls = ["copy-a", "copy-b"].map((session_id) =>
+    recoveringSink.copy([{ ...copyRow, session_id, ended_at: NOW }]),
+  );
+  const completed = await windowDone.promise.then(
+    () => true,
+    () => false,
+  );
+  windowDone = Promise.withResolvers<void>();
+  const answers = await Promise.all(calls.map((call) => Promise.race([call, null])));
+  const copiedRows = (database: DatabaseSync) =>
+    database.prepare("SELECT count(*) AS n FROM remote_sessions WHERE session_id IN ('copy-a', 'copy-b')").get()?.n;
+  return {
+    completed,
+    lookups,
+    answers,
+    rows: copiedRows(hostRows),
+    otherRows: copiedRows(GATE_ON ? main : host),
+    objectRows: objectWrites[failedSinkName] ?? 0,
+  };
+}
+const unavailable = await copyWindow();
+check(
+  "copy sink: a failed database lookup returns a failure to both callers without a write",
+  unavailable.completed &&
+    unavailable.lookups === 1 &&
+    unavailable.answers.every((answer) => answer?.copied === false) &&
+    unavailable.rows === 0 &&
+    unavailable.otherRows === 0 &&
+    unavailable.objectRows === 0,
+  unavailable,
+);
+failBatch = true;
+const isolated = await copyWindow();
+check(
+  "copy sink: a lookup failure on the first separate copy does not stop the next copy",
+  isolated.completed &&
+    isolated.answers[0]?.copied === false &&
+    isolated.answers[1]?.copied === true &&
+    isolated.rows === 1 &&
+    isolated.otherRows === 0 &&
+    isolated.objectRows === 0,
+  isolated,
+);
+const retried = await copyWindow();
+check(
+  "copy sink: both callers can retry on the same object after recovery",
+  retried.completed &&
+    retried.answers.every((answer) => answer?.copied) &&
+    retried.rows === 2 &&
+    retried.otherRows === 0 &&
+    retried.objectRows === 0,
+  retried,
 );
 
 const sent: string[] = [];

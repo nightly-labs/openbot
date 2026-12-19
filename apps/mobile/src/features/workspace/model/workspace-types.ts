@@ -133,6 +133,8 @@ import type {
   MeetModelRequest,
   MeetModelSettings,
   MessagingOverview,
+  MessagingStatusInput,
+  MessagingStatusSettings,
   MessagingWorkspaceInput,
   NotificationRules,
   OnePasswordConnectorStatus,
@@ -178,6 +180,7 @@ import type {
   SetNotificationDefaultsInput,
   SetNotificationExceptionInput,
   SetRoutineResultDestinationInput,
+  SetWhatsAppFailureNoticesInput,
   SetWhatsAppGroupEveryMessageInput,
   SetWhatsAppOwnNumberInput,
   SetWhatsAppSenderReadOnlyInput,
@@ -258,6 +261,7 @@ import type {
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import type { ServerAppearance } from "@openbot/contracts/team-protocol/host-appearance-v1";
 import type { LiveVoiceSessionResponse, LiveVoiceStartRequest } from "@openbot/contracts/team-protocol/live-voice-v1";
+import type { AssistanceChange, AssistanceSnapshot } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import type { QueueEditRequest } from "@openbot/contracts/team-protocol/queue-edit-v1";
 import type { CompactRoutineCalendar } from "@openbot/contracts/team-protocol/routine-calendar-v1";
 import type { RoutineCheckScriptEntry } from "@openbot/contracts/team-protocol/routine-check-scripts-v1";
@@ -660,8 +664,10 @@ export interface MobileWorkspaceContextValue {
   removeWhatsAppSender: (input: RemoveWhatsAppSenderInput, serverId: string) => Promise<void>;
   answerWhatsAppRequest: (input: AnswerWhatsAppRequestInput, serverId: string) => Promise<void>;
   setWhatsAppOwnNumber: (input: SetWhatsAppOwnNumberInput, serverId: string) => Promise<void>;
+  statusMessages: (input: MessagingStatusInput, serverId: string) => Promise<MessagingStatusSettings | null>;
   setWhatsAppWorkingMessage: (input: SetWhatsAppWorkingMessageInput, serverId: string) => Promise<void>;
   setWhatsAppStatusReactions: (input: SetWhatsAppStatusReactionsInput, serverId: string) => Promise<void>;
+  setWhatsAppFailureNotices: (input: SetWhatsAppFailureNoticesInput, serverId: string) => Promise<void>;
   setWhatsAppSenderReadOnly: (input: SetWhatsAppSenderReadOnlyInput, serverId: string) => Promise<void>;
   setWhatsAppGroupEveryMessage: (input: SetWhatsAppGroupEveryMessageInput, serverId: string) => Promise<void>;
   serverUpdateAccess: (serverId: string) => ServerUpdateAccess | null;
@@ -889,6 +895,7 @@ export interface MobileWorkspaceContextValue {
   searchFiles: (query: string, serverId: string, cursor?: string) => Promise<ConversationFileSearchPage>;
   canUseRoutineCards: (serverId: string) => boolean;
   canUseTasks: (serverId: string) => boolean;
+  canUseAssistance: (serverId: string) => boolean;
   canUseFollowUps: (serverId: string) => boolean;
   canUseAttentionQueue: (serverId: string) => boolean;
   canRunQueuedMessageAsTask: (serverId: string) => boolean;
@@ -939,6 +946,7 @@ export interface MobileWorkspaceContextValue {
   loadAgentTasks: (agentId: string, serverId: string) => Promise<AgentTasksSnapshot>;
   followUpStatus: (serverId: string, preferences: FollowUpPreferences | null) => Promise<boolean>;
   followUpServer: (serverId: string, change: FollowUpInclusion | null) => Promise<FollowUpServerStatus>;
+  proactiveAssistance: (serverId: string, change?: AssistanceChange) => Promise<AssistanceSnapshot>;
   followUps: (serverId: string, change?: FollowUpChange) => Promise<FollowUpSnapshot>;
   loadArchivedRoutineTask: (
     agentId: string,
@@ -1064,6 +1072,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canSearchFiles"
   | "canUseRoutineCards"
   | "canUseTasks"
+  | "canUseAssistance"
   | "canUseFollowUps"
   | "canUseAttentionQueue"
   | "canRunQueuedMessageAsTask"

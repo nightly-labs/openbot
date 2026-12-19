@@ -9,8 +9,8 @@ import {
   startAccountLiveClient,
 } from "@openbot/team-client/account-live";
 import { Effect } from "effect";
-import { HttpsProxyAgent } from "https-proxy-agent";
 import WebSocket from "ws";
+import { liveMessageText, openLiveWebSocket } from "./live-websocket";
 import { proxyUrlFromRules } from "./signal-ingress";
 
 const HANDSHAKE_TIMEOUT_MS = 15_000;
@@ -47,42 +47,30 @@ function accountLiveUrl(apiUrl: string): string {
   return accountLivePresenceUrl(url);
 }
 
-function messageText(data: WebSocket.RawData, isBinary: boolean): string | null {
-  if (isBinary) return null;
-  if (Buffer.isBuffer(data)) return data.toString("utf8");
-  if (Array.isArray(data)) return Buffer.concat(data).toString("utf8");
-  return Buffer.from(data).toString("utf8");
-}
-
 class DesktopAccountLiveSocket implements AccountLiveSocket {
   onopen: (() => void) | null = null;
   onmessage: ((event: { readonly data: unknown }) => void) | null = null;
   onclose: ((event: { readonly code: number }) => void) | null = null;
-  onerror: (() => void) | null = null;
-  #socket: WebSocket | null = null;
+  onerror: AccountLiveSocket["onerror"] = null;
+  expireBearer: (() => void) | null = null;
+  #connection: ReturnType<typeof openLiveWebSocket> | null = null;
   #closed = false;
 
   constructor(target: Promise<LiveTarget | null>, refused: (bearer: string) => void) {
-    void target.then(
-      (resolved) => this.#connect(resolved, refused),
-      () => this.#connect(null, refused),
-    );
+    void target.then((resolved) => this.#connect(resolved, refused)).catch(() => this.#connect(null, refused));
   }
 
   send(text: string): void {
-    const socket = this.#socket;
+    const socket = this.#connection?.socket;
     if (!socket || socket.readyState !== WebSocket.OPEN) throw new Error("The account live socket is not open.");
     socket.send(text);
   }
 
   close(): void {
     this.#closed = true;
-    const socket = this.#socket;
-    this.#socket = null;
-    if (!socket) return;
-    socket.removeAllListeners();
-    socket.on("error", () => undefined);
-    socket.terminate();
+    this.expireBearer = null;
+    this.#connection?.release(false);
+    this.#connection = null;
   }
 
   #connect(target: LiveTarget | null, refused: (bearer: string) => void): void {
@@ -91,20 +79,20 @@ class DesktopAccountLiveSocket implements AccountLiveSocket {
       this.onclose?.({ code: 1006 });
       return;
     }
-    const socket = new WebSocket(target.url, {
-      headers: { Authorization: `Bearer ${target.bearer}` },
-      handshakeTimeout: HANDSHAKE_TIMEOUT_MS,
-      ...(target.proxyUrl ? { agent: new HttpsProxyAgent(target.proxyUrl) } : {}),
-    });
-    this.#socket = socket;
-    socket.on("unexpected-response", (request, response) => {
-      if (response.statusCode === 401) refused(target.bearer);
-      response.resume();
-      request.destroy();
-      if (this.#socket === socket) this.onerror?.();
-    });
+    this.expireBearer = () => refused(target.bearer);
+    this.#connection = openLiveWebSocket(
+      target.url,
+      target.bearer,
+      target.proxyUrl,
+      HANDSHAKE_TIMEOUT_MS,
+      (status, delay) => {
+        if (status === 401) this.expireBearer?.();
+        this.onerror?.(delay);
+      },
+    );
+    const { socket } = this.#connection;
     socket.on("open", () => this.onopen?.());
-    socket.on("message", (data, isBinary) => this.onmessage?.({ data: messageText(data, isBinary) }));
+    socket.on("message", (data, isBinary) => this.onmessage?.({ data: liveMessageText(data, isBinary) }));
     socket.on("close", (code) => this.onclose?.({ code }));
     socket.on("error", () => this.onerror?.());
   }

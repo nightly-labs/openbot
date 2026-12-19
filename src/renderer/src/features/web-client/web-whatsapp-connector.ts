@@ -1,15 +1,13 @@
-import {
-  withWhatsAppEveryMessage,
-  withWhatsAppReadOnly,
-  withWhatsAppStatusReactions,
-  withWhatsAppWorkingMessages,
-} from "@openbot/contracts/ipc";
+import { withWhatsAppSettings } from "@openbot/contracts/ipc";
+import { MESSAGING_STATUS_CAPABILITY } from "@openbot/contracts/team-protocol/messaging-status-v1";
 import { WHATSAPP_EVERY_MESSAGE_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
+import { WHATSAPP_FAILURE_NOTICES_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-failure-notices-v1";
 import { WHATSAPP_READ_ONLY_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
 import { WHATSAPP_WORKING_MESSAGE_CAPABILITY } from "@openbot/contracts/team-protocol/whatsapp-working-message-v1";
 import { runTeamEffect } from "@openbot/team-client";
 import {
+  messagingStatusMessages,
   type TeamAdminRequestError,
   whatsappAgentConnectorConnect,
   whatsappAgentConnectorDisconnect,
@@ -20,6 +18,7 @@ import {
   whatsappConnectorCancelLink,
   whatsappConnectorDisconnect,
   whatsappConnectorEveryMessage,
+  whatsappConnectorFailureNotices,
   whatsappConnectorGroups,
   whatsappConnectorLinkState,
   whatsappConnectorOverview,
@@ -27,6 +26,7 @@ import {
   whatsappConnectorReconnect,
   whatsappConnectorRemoveSender,
   whatsappConnectorSetEnabled,
+  whatsappConnectorSetFailureNotices,
   whatsappConnectorSetGroupEveryMessage,
   whatsappConnectorSetOwnNumber,
   whatsappConnectorSetSenderReadOnly,
@@ -63,6 +63,10 @@ export function webHostWhatsApp(
   const run = <T>(serverId: string, call: (target: TeamApiRequest) => Effect.Effect<T, TeamAdminRequestError>) =>
     runTeamEffect(Effect.suspend(() => call(request(serverId))).pipe(Effect.mapError((error) => error.cause)));
   return {
+    hostStatusMessages: (input, serverId) =>
+      has(MESSAGING_STATUS_CAPABILITY)
+        ? run(serverId, (target) => messagingStatusMessages(target, input))
+        : Promise.resolve(null),
     hostGetWhatsAppOverview: (serverId) =>
       run(serverId, (target) =>
         Effect.all(
@@ -72,19 +76,10 @@ export function webHostWhatsApp(
             has(WHATSAPP_STATUS_REACTIONS_CAPABILITY) ? whatsappConnectorStatusReactions(target) : Effect.succeed(null),
             has(WHATSAPP_READ_ONLY_CAPABILITY) ? whatsappConnectorReadOnly(target) : Effect.succeed(null),
             has(WHATSAPP_EVERY_MESSAGE_CAPABILITY) ? whatsappConnectorEveryMessage(target) : Effect.succeed(null),
+            has(WHATSAPP_FAILURE_NOTICES_CAPABILITY) ? whatsappConnectorFailureNotices(target) : Effect.succeed(null),
           ],
           { concurrency: "unbounded" },
-        ).pipe(
-          Effect.map(([overview, workingMessages, statusReactions, readOnly, everyMessage]) =>
-            withWhatsAppEveryMessage(
-              withWhatsAppReadOnly(
-                withWhatsAppStatusReactions(withWhatsAppWorkingMessages(overview, workingMessages), statusReactions),
-                readOnly,
-              ),
-              everyMessage,
-            ),
-          ),
-        ),
+        ).pipe(Effect.map((settings) => withWhatsAppSettings(...settings))),
       ),
     hostStartWhatsAppLink: (input, serverId) => run(serverId, (target) => whatsappConnectorStartLink(target, input)),
     hostGetWhatsAppLinkState: (serverId) => run(serverId, whatsappConnectorLinkState),
@@ -107,6 +102,8 @@ export function webHostWhatsApp(
       run(serverId, (target) => whatsappConnectorSetWorkingMessage(target, input)),
     hostSetWhatsAppStatusReactions: (input, serverId) =>
       run(serverId, (target) => whatsappConnectorSetStatusReactions(target, input)),
+    hostSetWhatsAppFailureNotices: (input, serverId) =>
+      run(serverId, (target) => whatsappConnectorSetFailureNotices(target, input)),
     hostSetWhatsAppSenderReadOnly: (input, serverId) =>
       run(serverId, (target) => whatsappConnectorSetSenderReadOnly(target, input)),
     hostSetWhatsAppGroupEveryMessage: (input, serverId) =>

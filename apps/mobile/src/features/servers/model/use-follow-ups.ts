@@ -4,6 +4,7 @@ import type {
   FollowUpInclusion,
   FollowUpSnapshot,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import type { AssistanceChange } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import type { FollowUpGroup } from "@openbot/team-client/follow-ups";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -20,15 +21,36 @@ import { useText } from "@/shared/lib/text";
 export function useFollowUpServers() {
   return useMobileWorkspaceSelector(
     (current) =>
-      current.servers.flatMap((server) => {
+      current.servers.map((server) => {
         const state = serverRowState(current, server.id, (checks) => checks.canUseFollowUps(server.id));
-        return state === "hidden"
-          ? []
-          : [{ id: server.id, name: server.name, online: state === "enabled" && server.state === "online", server }];
+        const hasAssistance =
+          serverRowState(current, server.id, (checks) => checks.canUseAssistance(server.id)) === "enabled";
+        const unavailable: FollowUpGroup["unavailable"] =
+          server.state === "connecting"
+            ? "connecting"
+            : server.state !== "online"
+              ? "offline"
+              : state === "enabled"
+                ? undefined
+                : "update";
+        return {
+          hasAssistance: !unavailable && hasAssistance,
+          id: server.id,
+          name: server.name,
+          online: !unavailable,
+          unavailable,
+          server,
+        };
       }),
     (before, after) =>
       before.length === after.length &&
-      before.every((entry, i) => entry.server === after[i]?.server && entry.online === after[i]?.online),
+      before.every(
+        (entry, i) =>
+          entry.server === after[i]?.server &&
+          entry.hasAssistance === after[i]?.hasAssistance &&
+          entry.unavailable === after[i]?.unavailable &&
+          entry.online === after[i]?.online,
+      ),
   );
 }
 
@@ -61,7 +83,7 @@ export function useFollowUpActions() {
   const { t, errorMessage } = useText();
   const scope = useQueryScope();
   const client = useQueryClient();
-  const { followUpServer, followUps } = useMobileWorkspaceActions();
+  const { followUpServer, followUps, proactiveAssistance } = useMobileWorkspaceActions();
   const { session, updateProfile, refreshProfile } = useMobileSession();
   const { failure, fail, clear } = useSaveFailure();
   const [pending, setPending] = useState(false);
@@ -81,6 +103,18 @@ export function useFollowUpActions() {
       setPending(false);
     }
   }
+  function assistance(serverId: string, command: AssistanceChange) {
+    return write(async () => {
+      const queryKey = queryKeys.assistance(scope, serverId);
+      try {
+        await proactiveAssistance(serverId, command);
+        return true;
+      } finally {
+        await client.invalidateQueries({ queryKey, exact: true });
+        void client.invalidateQueries({ queryKey: queryKeys.followUps(scope, serverId), exact: true });
+      }
+    });
+  }
   function include(serverId: string, choice: FollowUpInclusion) {
     return write(async () => {
       const queryKey = queryKeys.followUpServer(scope, serverId);
@@ -90,6 +124,7 @@ export function useFollowUpActions() {
         throw error;
       });
       void client.invalidateQueries({ queryKey: queryKeys.followUps(scope, serverId), exact: true });
+      void client.invalidateQueries({ queryKey: queryKeys.assistance(scope, serverId), exact: true });
       void client.invalidateQueries({ queryKey: queryKeys.followUpsReady(scope, serverId) });
       if (!client.getQueryState(queryKey)) return true;
       if (!before || client.getQueryData(queryKey) !== before) {
@@ -109,6 +144,7 @@ export function useFollowUpActions() {
         void client.invalidateQueries({ queryKey, exact: true });
         throw error;
       });
+      void client.invalidateQueries({ queryKey: queryKeys.assistance(scope, serverId), exact: true });
       void client.invalidateQueries({ queryKey: queryKeys.followUpServer(scope, serverId), exact: true });
       if (!client.getQueryState(queryKey)) return true;
       if (!before || client.getQueryData(queryKey) !== before) {
@@ -137,7 +173,7 @@ export function useFollowUpActions() {
   }
   const preferences =
     session?.user.followUpPreferences ?? defaultFollowUpPreferences(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  return { change, include, save, pending, failure, preferences, clear };
+  return { assistance, change, include, save, pending, failure, preferences, clear };
 }
 
 export function useFollowUpSelection() {
@@ -175,7 +211,7 @@ export function usePersonalFollowUps() {
   const servers = useFollowUpServers();
   const scope = useQueryScope();
   const actions = useFollowUpActions();
-  const { followUps } = useMobileWorkspaceActions();
+  const { followUps, proactiveAssistance } = useMobileWorkspaceActions();
   const online = servers.filter((server) => server.online);
   const queries = useQueries({
     queries: online.map((server) => ({
@@ -185,20 +221,56 @@ export function usePersonalFollowUps() {
       gcTime: 0,
     })),
   });
+  const supported = online.filter((server) => server.hasAssistance);
+  const assistance = useQueries({
+    queries: supported.map((server) => ({
+      queryKey: queryKeys.assistance(scope, server.id),
+      queryFn: () => proactiveAssistance(server.id),
+      retry: false,
+      gcTime: 0,
+    })),
+  });
   const groups: FollowUpGroup[] = servers.map((server) => {
     const query = queries[online.findIndex((current) => current.id === server.id)];
-    return { ...server, snapshot: query?.isSuccess ? query.data : null, failed: query?.isError ?? false };
+    const suggestions = assistance[supported.findIndex((current) => current.id === server.id)];
+    return {
+      ...server,
+      assistance: suggestions?.isSuccess && query?.isSuccess ? suggestions.data : null,
+      snapshot: query?.isSuccess && !suggestions?.isPending ? query.data : null,
+      failed: query?.isError ?? false,
+    };
   });
   const retry = () => {
     for (const query of queries) if (query.isError) void query.refetch();
+    for (const query of assistance) if (query.isError) void query.refetch();
   };
-  return { ...actions, groups, retry };
+  return {
+    ...actions,
+    groups,
+    retry,
+    assistanceFailed: (id: string) => assistance[supported.findIndex((server) => server.id === id)]?.isError,
+  };
+}
+
+export function useAgentAssistance(serverId: string) {
+  const scope = useQueryScope();
+  const { proactiveAssistance } = useMobileWorkspaceActions();
+  const server = useFollowUpServers().find((entry) => entry.id === serverId);
+  const enabled = !!server?.online && server.hasAssistance;
+  const query = useQuery({
+    queryKey: queryKeys.assistance(scope, serverId),
+    queryFn: () => proactiveAssistance(serverId),
+    enabled,
+    retry: false,
+    gcTime: 0,
+  });
+  return { enabled, query };
 }
 
 export function useFollowUps(serverId: string) {
   const scope = useQueryScope();
   const { followUps } = useMobileWorkspaceActions();
-  const { pending, failure, change, clear } = useFollowUpActions();
+  const { pending, failure, change, clear, assistance } = useFollowUpActions();
   const server = useFollowUpServers().find((entry) => entry.id === serverId);
   const query = useQuery({
     queryKey: queryKeys.followUps(scope, serverId),
@@ -209,6 +281,7 @@ export function useFollowUps(serverId: string) {
   });
   return {
     query,
+    assistance: (command: AssistanceChange) => assistance(serverId, command),
     change: (command: FollowUpChange) => change(serverId, command),
     pending,
     failure,

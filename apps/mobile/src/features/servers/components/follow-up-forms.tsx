@@ -8,10 +8,13 @@ import {
   followUpInstant,
   followUpLocalDate,
   followUpMailAgent,
+  followUpMailboxes,
+  followUpSourceStatus,
   followUpSummary,
   removesScope,
   removeUnusedSources,
   toggleChoice,
+  unavailableReason,
 } from "@openbot/team-client/follow-ups";
 import { router, useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
@@ -34,7 +37,7 @@ import { useText } from "@/shared/lib/text";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 import { Check } from "@/shared/ui/icons";
 
-function useFinish(dirty: boolean, pending: boolean) {
+export function useFinish(dirty: boolean, pending: boolean) {
   const [finished, setFinished] = useState(false);
   useDiscardGuard(!finished && (dirty || pending), { busy: () => pending });
   useEffect(() => {
@@ -45,7 +48,7 @@ function useFinish(dirty: boolean, pending: boolean) {
   };
 }
 
-function FollowUpToggle({
+export function FollowUpToggle({
   value,
   disabled,
   label,
@@ -88,7 +91,7 @@ function selectionOption(pending: boolean, accent: string) {
   };
 }
 
-function ReloadSettings({ reload }: { reload: () => void }) {
+export function ReloadSettings({ reload }: { reload: () => void }) {
   const { t } = useText();
   return (
     <SettingsSection>
@@ -139,19 +142,13 @@ export function PersonalFollowUpSettings({
 }) {
   const { t, format } = useText();
   const { preferences, groups, pending, failure, retry, change } = state;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
   const date = (value: string) => format.date(new Date(value), followUpDateFormat(value, preferences.timezone));
-  const summary = followUpSummary(groups);
-  const usage =
-    groups.length === 1
-      ? t("followUps.usage", { used: format.number(summary.used), limit: format.number(FOLLOW_UP_LIMITS.dailyReviews) })
-      : t("followUps.total", { used: format.number(summary.used) });
-  const checks = [
-    usage,
-    summary.last && t("followUps.checked", { time: date(summary.last) }),
-    summary.next && t("followUps.next", { time: date(summary.next) }),
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const next = followUpSummary(groups).next;
   return (
     <SettingsContent>
       <SaveError failure={failure} />
@@ -160,7 +157,7 @@ export function PersonalFollowUpSettings({
         if (!server.online)
           return (
             <SettingsNote key={server.id}>
-              {server.name} · {t("followUps.offline")}
+              {server.name} · {t(unavailableReason(server))}
             </SettingsNote>
           );
         if (server.failed)
@@ -185,6 +182,7 @@ export function PersonalFollowUpSettings({
         return (
           <SettingsSection key={server.id} title={server.name}>
             <SettingsRow
+              description={followUpSourceStatus(server, t, format, now) ?? undefined}
               disabled={pending}
               onPress={() =>
                 router.push({ pathname: "/settings/proactivity-sources", params: { serverId: server.id } })
@@ -206,8 +204,8 @@ export function PersonalFollowUpSettings({
           </SettingsSection>
         );
       })}
-      <SettingsNote>{checks}</SettingsNote>
-      <SettingsNote>{t("followUps.use")}</SettingsNote>
+      {next ? <SettingsNote>{t("followUps.next", { time: date(next) })}</SettingsNote> : null}
+      <SettingsNote>{t("followUps.sourceNotice")}</SettingsNote>
       {children}
     </SettingsContent>
   );
@@ -222,7 +220,7 @@ export function FollowUpSettings({
   serverName,
   clear,
 }: FollowUpsScreenState) {
-  const { t } = useText();
+  const { t, format } = useText();
   const { theme } = useUniwind();
   const dark = theme === "dark";
   const accent = String(useCSSVariable("--openbot-accent"));
@@ -351,7 +349,7 @@ export function FollowUpSettings({
                 dark={dark}
                 options={[
                   { value: "", label: t("followUps.off") },
-                  ...snapshot.mailboxes.map((box) => ({ value: box.id, label: box.address })),
+                  ...followUpMailboxes(snapshot, t, format).map((box) => ({ value: box.id, label: box.name })),
                 ]}
                 onChange={(id: string) => patch({ mailboxId: id || null })}
               />
@@ -359,6 +357,24 @@ export function FollowUpSettings({
           >
             <Typography.Paragraph>{t("followUps.mailbox")}</Typography.Paragraph>
           </SettingsRow>
+          {draft.mailboxId && agents.length > 1 ? (
+            <SettingsRow
+              trailing={
+                <SettingsPicker
+                  label={t("followUps.mailAgent")}
+                  dark={dark}
+                  value={selected.id}
+                  enabled={!pending}
+                  options={agents
+                    .filter((agent) => !draft.agentIds || draft.agentIds.includes(agent.id))
+                    .map((agent) => ({ value: agent.id, label: agent.name }))}
+                  onChange={(mailAgentId: string) => patch({ mailAgentId })}
+                />
+              }
+            >
+              <Typography.Paragraph>{t("followUps.mailAgent")}</Typography.Paragraph>
+            </SettingsRow>
+          ) : null}
         </SettingsSection>
       ) : null}
       {(draft.topics.includes("waiting") || base.settings.github) && snapshot.githubAvailable ? (
@@ -372,11 +388,11 @@ export function FollowUpSettings({
         </SettingsSection>
       ) : null}
       {settings.enabled && (snapshot.preferences?.enabled ?? true) ? (
-        <SettingsSection footer={t("followUps.use")}>
+        <SettingsSection footer={t("followUps.sourceNotice")}>
           <FollowUpToggle value={recent} label={t("followUps.reviewRecent")} disabled={pending} onChange={setRecent} />
         </SettingsSection>
       ) : (
-        <SettingsNote>{t("followUps.use")}</SettingsNote>
+        <SettingsNote>{t("followUps.sourceNotice")}</SettingsNote>
       )}
       <SaveError failure={failure} />
       {base.revision > 0 || snapshot.items.length > 0 || snapshot.pending > 0 || snapshot.watches.length > 0 ? (

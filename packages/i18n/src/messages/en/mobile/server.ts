@@ -1367,6 +1367,10 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.connectors.whatsapp.statusReactions": "Status reactions",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "OpenBot reacts with 👀 when a message arrives and with ✅ when the answer is ready. Turn off to send no reactions.",
+  "mobile.server.connectors.whatsapp.privateGroupFailures": "Send group failure notices privately",
+  "mobile.server.connectors.whatsapp.privateGroupFailuresDescription":
+    "OpenBot sends the notice, group name and time to “Message yourself”. The group gets no notice or ❌ reaction.",
+  "mobile.server.connectors.whatsapp.failureLanguage": "Notice language",
   "mobile.server.connectors.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "mobile.server.connectors.whatsapp.orchestratorDescription":
     "This agent receives the messages for OpenBot from all your linked numbers. It answers short ones itself, gives other work to the right agent, and answers in WhatsApp.",

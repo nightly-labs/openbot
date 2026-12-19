@@ -8,6 +8,8 @@ import {
   type FollowUpChange,
   type FollowUpInclusion,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import type { AssistanceChange } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
+import type { AppTextKey } from "@openbot/i18n";
 import {
   type FollowUpListRow,
   type FollowUpMove,
@@ -25,34 +27,50 @@ import {
   movedFollowUp,
   topicDescription,
   topicLabel,
+  unavailableReason,
   viewLabel,
   withFollowUpTopic,
 } from "@openbot/team-client/follow-ups";
 import {
+  Bell,
   Button,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   CircleCheck,
   IconButton,
-  Info,
+  Inbox,
   Input,
-  NativeSelect,
+  ItemGroup,
+  Link2,
   RotateCcw,
+  SearchSelect,
+  SlidersHorizontal,
+  SlidingTabs,
   Spinner,
   SwitchField,
+  Tabs,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createMemo, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
+import { Dynamic } from "@solidjs/web";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import proactivity from "../../assets/plush/proactivity.webp";
 import deadlines from "../../assets/plush/proactivity-deadlines.webp";
 import ideas from "../../assets/plush/proactivity-ideas.webp";
 import nextSteps from "../../assets/plush/proactivity-next-steps.webp";
 import replies from "../../assets/plush/proactivity-replies.webp";
 import { ServerLogo } from "../servers/ServerLogo";
+import { AlertSettings, AssistanceOffers, AssistancePanel } from "./AssistancePanel";
 import { FollowUpRow } from "./FollowUpRow";
-import { FollowUpSources, type PersonalFollowUpControls } from "./PersonalFollowUpSettings";
+import { FollowUpSources, type PersonalFollowUpControls, reveal } from "./PersonalFollowUpSettings";
 
 const topicImages = { commitment: deadlines, waiting: replies, goal: nextSteps, idea: ideas };
+const tabs = [
+  { value: "topics", icon: SlidersHorizontal, label: "followUps.topicSettings", anchor: "followUps.topicSettings" },
+  { value: "list", icon: Inbox, label: "followUps.list", anchor: "followUps.list" },
+  { value: "alerts", icon: Bell, label: "followUps.alertsTab", anchor: "followUps.alerts" },
+  { value: "sources", icon: Link2, label: "followUps.sources", anchor: "followUps.sources" },
+] as const;
 const aria = (value: boolean) => (value ? "true" : "false");
 
 function TopicIcon(props: { topic: FollowUpTopic }) {
@@ -61,32 +79,30 @@ function TopicIcon(props: { topic: FollowUpTopic }) {
 
 export interface FollowUpSettingsAction extends PersonalFollowUpControls {
   error: string | null;
-  target: { serverId: string; topics?: boolean };
+  target: { serverId: string; anchor?: AppTextKey | undefined };
+  assistance: (serverId: string, command: AssistanceChange) => Promise<boolean>;
   retry: () => void;
   retryServer: (serverId: string) => void;
   include: (serverId: string, change: FollowUpInclusion) => Promise<boolean>;
   attach: () => () => void;
-  viewDetails: () => () => void;
   openMessage: (serverId: string, agentId: string, messageId: string) => void;
 }
 
-export function FollowUpSettingsPanel(props: { settings: FollowUpSettingsAction }) {
+export function FollowUpSettingsPanel(props: {
+  settings: FollowUpSettingsAction;
+  selectMount: HTMLElement | undefined;
+}) {
   const { t } = useText();
   const settings = () => props.settings;
   onSettled(() => settings().attach());
   const [draft, setDraft] = createSignal<FollowUpPreferences | null>(null);
-  const [showInfo, setShowInfo] = createSignal(true);
-  createEffect(
-    () => settings().target,
-    (target) => {
-      if (target.topics) setShowInfo(true);
-      if (target.serverId) setShowInfo(false);
-    },
-  );
-  const infoId = createUniqueId();
+  const [page, setPage] = createSignal<{ tab: string; serverId: string }>(() => {
+    const { serverId, anchor } = settings().target;
+    const section = tabs.find((tab) => tab.anchor === anchor);
+    return { tab: serverId ? "list" : (section?.value ?? "topics"), serverId };
+  });
   const preferences = () => draft() ?? settings().preferences;
   const enabled = () => preferences().enabled;
-  const description = () => t(showInfo() && enabled() ? "followUps.topics" : followUpDescription(preferences()));
   async function save(value: FollowUpPreferences) {
     if (draft() || settings().pending) return;
     setDraft(value);
@@ -108,37 +124,49 @@ export function FollowUpSettingsPanel(props: { settings: FollowUpSettingsAction 
           </div>
         )}
       </Show>
-      <div class="follow-up-card" data-settings-row="followUps.title">
-        <div class="follow-up-content">
-          <span class="follow-up-plush" aria-hidden="true" />
+      <ItemGroup class="settings-modal-card">
+        <div class="follow-up-content" data-settings-row="followUps.title">
+          <img class="follow-up-plush" src={proactivity} alt="" draggable="false" />
           <SwitchField
             label={t("followUps.title")}
-            labelAction={
-              <IconButton
-                variant="ghost"
-                size="icon-xs"
-                label={t("followUps.how")}
-                aria-expanded={aria(showInfo())}
-                aria-controls={infoId}
-                onClick={() => setShowInfo((shown) => !shown)}
-              >
-                <Info />
-              </IconButton>
-            }
-            description={description()}
+            description={t(followUpDescription(preferences()))}
             checked={enabled()}
             disabled={settings().pending}
             onChange={(value) => void save({ ...preferences(), enabled: value })}
           />
         </div>
-        <div class="follow-up-info" id={infoId} hidden={!showInfo()}>
-          <fieldset>
-            <legend class="sr-only">{t("followUps.topics")}</legend>
+        <Show when={!enabled()}>
+          <p class="follow-up-usage">{t("followUps.howReviews")}</p>
+        </Show>
+      </ItemGroup>
+      <SlidingTabs.Root
+        class="follow-up-tabs"
+        value={page().tab}
+        activationMode="manual"
+        onChange={(tab) => setPage({ tab, serverId: "" })}
+      >
+        <SlidingTabs.List aria-label={t("followUps.data")}>
+          <For each={tabs}>
+            {(tab) => (
+              <SlidingTabs.Trigger
+                value={tab.value}
+                title={t(tab.label)}
+                aria-label={t(tab.label)}
+                data-settings-row={tab.anchor}
+              >
+                <Dynamic component={tab.icon} aria-hidden="true" />
+                <span>{t(tab.label)}</span>
+              </SlidingTabs.Trigger>
+            )}
+          </For>
+        </SlidingTabs.List>
+        <Tabs.Content value="topics" class="follow-up-main" forceMount>
+          <ItemGroup class="settings-modal-card" role="group" aria-label={t("followUps.topicSettings")}>
             <For each={FOLLOW_UP_TOPICS}>
               {(topic) => {
                 const checked = () => enabled() && preferences().topics.includes(topic);
                 return (
-                  <div class="follow-up-topic">
+                  <div class="follow-up-topic" data-settings-row={topicLabel[topic]}>
                     <TopicIcon topic={topic} />
                     <SwitchField
                       label={t(topicLabel[topic])}
@@ -151,18 +179,40 @@ export function FollowUpSettingsPanel(props: { settings: FollowUpSettingsAction 
                 );
               }}
             </For>
-          </fieldset>
-          <p>{t("followUps.howReviews")}</p>
-        </div>
-      </div>
-      <Show keyed when={settings().target}>
-        {(target) => (
-          <div class="follow-up-options-card">
+            <Show when={enabled()}>
+              <p class="follow-up-usage">{t("followUps.howReviews")}</p>
+            </Show>
+          </ItemGroup>
+          <ItemGroup class="settings-modal-card">
             <ServerPicker {...props.settings} />
-            <FollowUpData {...props.settings} initialServerId={target.serverId} />
-          </div>
-        )}
-      </Show>
+            <AssistancePanel {...props.settings} selectMount={props.selectMount} />
+          </ItemGroup>
+        </Tabs.Content>
+        <Tabs.Content value="list">
+          <ItemGroup class="settings-modal-card">
+            <Show when={page()} keyed>
+              {(target) => (
+                <Reminders {...props.settings} initialServerId={target.serverId} selectMount={props.selectMount} />
+              )}
+            </Show>
+          </ItemGroup>
+        </Tabs.Content>
+        <Tabs.Content value="alerts">
+          <ItemGroup class="settings-modal-card">
+            <AlertSettings
+              pending={settings().pending}
+              preferences={preferences()}
+              selectMount={props.selectMount}
+              save={(value) => void save(value)}
+            />
+          </ItemGroup>
+        </Tabs.Content>
+        <Tabs.Content value="sources">
+          <ItemGroup class="settings-modal-card">
+            <FollowUpSources {...props.settings} selectMount={props.selectMount} />
+          </ItemGroup>
+        </Tabs.Content>
+      </SlidingTabs.Root>
     </div>
   );
 }
@@ -206,6 +256,7 @@ function ServerPicker(props: FollowUpSettingsAction) {
       </Show>
       <details
         class="follow-up-data"
+        aria-label={t("server.rail.label")}
         onToggle={(event) => {
           if (event.currentTarget.open) {
             const list = event.currentTarget.querySelector<HTMLElement>(".follow-up-server-list");
@@ -244,7 +295,7 @@ function ServerPicker(props: FollowUpSettingsAction) {
                         when={server().failed}
                         fallback={
                           <span class="follow-up-note">
-                            {t(server().online ? "common.loading" : "settings.notificationMatrix.offline")}
+                            {t(server().online ? "common.loading" : unavailableReason(server()))}
                           </span>
                         }
                       >
@@ -279,53 +330,17 @@ function ServerPicker(props: FollowUpSettingsAction) {
   );
 }
 
-function reveal(element: HTMLElement) {
-  requestAnimationFrame(() => {
-    if (element.isConnected) element.scrollIntoView({ block: "nearest" });
-  });
-}
-
-function FollowUpData(props: FollowUpSettingsAction & { initialServerId: string }) {
-  const { t } = useText();
-  const optionsId = createUniqueId();
-  const [open, setOpen] = createSignal(() => !!props.initialServerId);
-  createEffect(
-    () => (open() ? props.viewDetails : null),
-    (view) => view?.(),
-  );
-  return (
-    <details
-      class="follow-up-data"
-      open={!!props.initialServerId}
-      onToggle={(event) => {
-        const current = event.currentTarget;
-        setOpen(current.open);
-        if (!current.open) for (const section of current.querySelectorAll("details")) section.open = false;
-      }}
-    >
-      <summary data-settings-row="followUps.data">
-        <span>{t("followUps.data")}</span>
-        <ChevronRight aria-hidden="true" />
-      </summary>
-      <div class="follow-up-tools">
-        <FollowUpSources {...props} optionsId={optionsId} />
-        <Reminders {...props} optionsId={optionsId} />
-      </div>
-    </details>
-  );
-}
-
-function Reminders(
-  props: FollowUpSettingsAction & {
-    initialServerId: string;
-    optionsId?: string;
-  },
-) {
+function Reminders(props: FollowUpSettingsAction & { initialServerId: string; selectMount: HTMLElement | undefined }) {
   const { t, format, sourceText } = useText();
-  const [showList, setShowList] = createSignal(() => !!props.initialServerId);
+  onSettled(() => props.viewDetails("list"));
   const [expanded, setExpanded] = createSignal<string | null>(null);
   const [current, setView] = createSignal<FollowUpView | null>(() => (props.initialServerId ? "today" : null));
   const [picked, setPicked] = createSignal(() => props.initialServerId);
+  const filters = createMemo(() => [
+    { id: "", name: t("followUps.allServers") },
+    ...props.groups.map(({ id, name }) => ({ id, name })),
+  ]);
+  const filter = () => filters().find((server) => server.id === picked()) ?? null;
   const groups = createMemo(() => followUpScope(props.groups, picked()));
   const missing = () => !!picked() && !groups().length;
   const topics = createMemo(() => followUpTopics(groups(), props.preferences));
@@ -362,7 +377,7 @@ function Reminders(
     if (summary().pending) return t("followUps.pending", { total: format.number(summary().pending) });
     return t(current() === "today" ? "followUps.clear" : "followUps.empty");
   };
-  let reminders: HTMLElement | undefined;
+  let reminders: HTMLDivElement | undefined;
   let heading: HTMLHeadingElement | undefined;
   onSettled(() => {
     if (props.initialServerId && heading) reveal(heading);
@@ -375,7 +390,10 @@ function Reminders(
     requestAnimationFrame(() => (tab ? heading : reminders)?.focus({ preventScroll: true }));
   }
   const reviewing = () => summary().reviewing || summary().loading || summary().pending > 0;
+  const hasOffers = () => current() !== "history" && groups().some((server) => server.assistance?.offers.length);
   const showEmpty = () =>
+    !hasOffers() &&
+    (current() === "history" || !connected().some((server) => server.hasAssistance && !server.assistance)) &&
     current() &&
     !recent() &&
     !overview().hasContent &&
@@ -432,22 +450,8 @@ function Reminders(
     );
   }
   return (
-    <details
-      class="follow-up-options"
-      name={props.optionsId}
-      open={!!props.initialServerId}
-      onToggle={(event) => {
-        setShowList(event.currentTarget.open);
-        if (!event.currentTarget.open) setExpanded(null);
-        else if (!props.initialServerId) reveal(event.currentTarget);
-      }}
-    >
-      <summary ref={reminders} data-settings-row="followUps.list">
-        <ChevronLeft class="follow-up-back" aria-hidden="true" />
-        <span>{t("followUps.list")}</span>
-        <ChevronRight class="follow-up-forward" aria-hidden="true" />
-      </summary>
-      <Show when={showList() && missing()}>
+    <div ref={reminders} class="follow-up-reminders" tabindex={-1}>
+      <Show when={missing()}>
         <div class="follow-up-actions" role="alert">
           {t("error.agent.followUpsRead")}
           <Button size="sm" variant="outline" onClick={() => selectView(null)}>
@@ -455,7 +459,7 @@ function Reminders(
           </Button>
         </div>
       </Show>
-      <Show when={showList() && !missing()}>
+      <Show when={!missing()}>
         <div class="follow-up-list">
           <Show when={current() || alternatives().length}>
             <div class="follow-up-nav">
@@ -475,20 +479,21 @@ function Reminders(
                 )}
               </For>
               <Show when={current() && props.groups.length > 1}>
-                <NativeSelect
-                  class="follow-up-filter"
+                <SearchSelect
+                  class="settings-modal-select"
+                  size="sm"
+                  placement="bottom-end"
+                  mount={props.selectMount}
                   aria-label={t("followUps.allServers")}
-                  value={picked()}
-                  onChange={(event) => {
+                  options={filters()}
+                  value={filter()}
+                  label={(server) => server.name}
+                  optionValue={(server) => `server:${server.id}`}
+                  onChange={(server) => {
                     setLastMove(null);
-                    setPicked(event.currentTarget.value);
+                    setPicked(server.id);
                   }}
-                >
-                  <option value="">{t("followUps.allServers")}</option>
-                  <For each={props.groups} keyed={(server) => server.id}>
-                    {(server) => <option value={server().id}>{server().name}</option>}
-                  </For>
-                </NativeSelect>
+                />
               </Show>
             </div>
           </Show>
@@ -500,7 +505,7 @@ function Reminders(
                     <div class="follow-up-actions" role="status">
                       <strong dir="auto">{server().name}</strong>
                       <span class="follow-up-note">
-                        {t(server().failed ? "error.agent.followUpsRead" : "followUps.offline")}
+                        {t(server().failed ? "error.agent.followUpsRead" : unavailableReason(server()))}
                       </span>
                       <Show when={server().failed}>
                         <Button variant="outline" size="sm" onClick={props.retry}>
@@ -512,6 +517,15 @@ function Reminders(
                   <Show when={server().online && !server().failed && server().snapshot}>
                     {(snapshot) => (
                       <>
+                        <Show when={current() !== "history" && server().hasAssistance && !server().assistance}>
+                          <div class="follow-up-actions" role="status">
+                            <bdi>{server().name}</bdi>
+                            <span>{t("error.agent.followUpsRead")}</span>
+                            <Button variant="outline" size="sm" onClick={() => props.retryServer(server().id)}>
+                              {t("common.retry")}
+                            </Button>
+                          </div>
+                        </Show>
                         <Show when={!snapshot().included && (groups().length === 1 || !summary().active)}>
                           <div class="follow-up-meta">
                             <bdi>{server().name}</bdi>
@@ -540,6 +554,11 @@ function Reminders(
                 </>
               )}
             </For>
+            <Show when={hasOffers()}>
+              <For each={groups()} keyed={(server) => server.id}>
+                {(server) => <AssistanceOffers {...props} group={server()} showServer={groups().length > 1} />}
+              </For>
+            </Show>
             <Show when={(current() ? overview().hasContent : true) && reviewing()}>
               <div class="follow-up-meta" role="status">
                 <Show
@@ -673,6 +692,7 @@ function Reminders(
             <Show
               when={
                 !topics().count &&
+                !hasOffers() &&
                 !recent() &&
                 !reviewing() &&
                 !summary().incomplete &&
@@ -685,6 +705,6 @@ function Reminders(
           </Show>
         </div>
       </Show>
-    </details>
+    </div>
   );
 }

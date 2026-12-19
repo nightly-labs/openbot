@@ -9,9 +9,10 @@ import {
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { Schema } from "effect";
 import { databaseRow, databaseRows, optionalStringColumn, requiredStringColumn } from "../database/database-rows";
+import { withTransaction } from "../database/sqlite-transaction";
 import type { OpenBotDatabase } from "../openbot-database";
 
-const Mail = Schema.Struct({
+export const Mail = Schema.Struct({
   mailboxId: Schema.String,
   folderPath: Schema.String,
   uid: Schema.Int,
@@ -24,11 +25,32 @@ const Signal = Schema.Struct({
   agentId: Schema.String,
   messageId: Schema.String,
   at: Schema.String,
+  collectUntil: Schema.optional(Schema.String),
+  priority: Schema.optional(Schema.Boolean),
+  sharedHold: Schema.optional(
+    Schema.Struct({ account: Schema.String, reason: Schema.Literals(["pricing", "limit", "usage"]) }),
+  ),
   retryAt: Schema.optional(Schema.String),
   attempts: Schema.optional(Schema.Int),
   mail: Schema.NullOr(Mail),
+  mailReview: Schema.optional(Schema.Struct({ key: Schema.String, answer: Schema.String })),
 });
 export type FollowUpSignal = typeof Signal.Type;
+
+export const ReplyCondition = Schema.Struct({
+  person: Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(60)),
+  subject: Schema.Trim.check(Schema.isNonEmpty(), Schema.isMaxLength(80)),
+  kind: Schema.Literals(["approval", "reply"]),
+  beforeDay: Schema.optional(Schema.Boolean),
+});
+
+const ReplyWatch = Schema.Struct({
+  ...ReplyCondition.fields,
+  mailboxId: Schema.String,
+  draft: Schema.NullOr(Schema.String),
+  settledAt: Schema.optional(Schema.String),
+});
+export type ReplyWatch = typeof ReplyWatch.Type;
 
 const Entry = Schema.Struct({
   providerKey: Schema.optional(Schema.String),
@@ -37,11 +59,15 @@ const Entry = Schema.Struct({
     Schema.Struct({
       item: Schema.declare<FollowUpItem>(isFollowUpItem),
       notified: Schema.Boolean,
+      wait: Schema.optional(ReplyWatch),
     }),
   ),
   reviewedThrough: Schema.optional(Schema.String),
   mail: Schema.NullOr(Mail),
+  wait: Schema.optional(ReplyWatch),
   notified: Schema.Boolean,
+  notifiedAt: Schema.optional(Schema.String),
+  privateAlerted: Schema.optional(Schema.Boolean),
   edited: Schema.Boolean,
   verifyAt: Schema.NullOr(Schema.String),
   verificationFailed: Schema.optional(Schema.Boolean),
@@ -106,6 +132,9 @@ const State = Schema.Struct({
   watches: Schema.Array(Pull),
   items: Schema.Array(Entry),
   reviewed: Schema.Array(Schema.String),
+  quietSources: Schema.optional(
+    Schema.Array(Schema.Struct({ key: Schema.String, empty: Schema.Int, at: Schema.String })),
+  ),
   reviewAt: Schema.NullOr(Schema.String),
   lastCheckedAt: Schema.NullOr(Schema.String),
   issue: Schema.NullOr(Schema.Literals(FOLLOW_UP_ISSUES)),
@@ -147,14 +176,20 @@ export class FollowUpStore {
   }
 
   adoptLocal(localId: string, memberId: string): FollowUpState | null {
-    const row = databaseRow(
-      this.database.connection
-        .prepare(
-          "UPDATE proactive_follow_ups SET member_id = ? WHERE member_id = ? AND NOT EXISTS (SELECT 1 FROM proactive_follow_ups WHERE member_id = ?) RETURNING state_json",
-        )
-        .get(memberId, localId, memberId),
-    );
-    return row && decode(JSON.parse(requiredStringColumn(row, "state_json")));
+    return withTransaction(this.database.connection, () => {
+      const row = databaseRow(
+        this.database.connection
+          .prepare(
+            "UPDATE proactive_follow_ups SET member_id = ? WHERE member_id = ? AND NOT EXISTS (SELECT 1 FROM proactive_follow_ups WHERE member_id = ?) RETURNING state_json",
+          )
+          .get(memberId, localId, memberId),
+      );
+      if (row)
+        this.database.connection
+          .prepare("UPDATE proactive_assistance SET member_id = ? WHERE member_id = ?")
+          .run(memberId, localId);
+      return row && decode(JSON.parse(requiredStringColumn(row, "state_json")));
+    });
   }
 
   write(memberId: string, state: FollowUpState, due: string | null): void {
@@ -167,13 +202,26 @@ export class FollowUpStore {
   }
 
   forget(memberId: string): void {
-    this.database.connection.prepare("DELETE FROM proactive_follow_ups WHERE member_id = ?").run(memberId);
+    withTransaction(this.database.connection, () => {
+      this.database.connection.prepare("DELETE FROM proactive_assistance WHERE member_id = ?").run(memberId);
+      this.database.connection.prepare("DELETE FROM proactive_follow_ups WHERE member_id = ?").run(memberId);
+    });
   }
 
   members(): string[] {
     return databaseRows(this.database.connection.prepare("SELECT member_id FROM proactive_follow_ups").all()).map(
       (row) => requiredStringColumn(row, "member_id"),
     );
+  }
+
+  resumeLimitedReviews(now: string) {
+    this.database.connection
+      .prepare(
+        `UPDATE proactive_follow_ups SET next_due_at = ?
+       WHERE next_due_at > ? AND json_extract(state_json, '$.issue') = 'budget'
+         AND json_extract(state_json, '$.settings.enabled') = 1 AND json_array_length(state_json, '$.pending') > 0`,
+      )
+      .run(now, now);
   }
 
   mailSubscribers(id: string): string[] {

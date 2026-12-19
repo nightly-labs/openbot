@@ -123,6 +123,7 @@ import {
   decodeHostVaultState,
   decodeHostVoiceModel,
   decodeHostWhatsAppAgentOverview,
+  decodeHostWhatsAppFailureNotices,
   decodeHostWhatsAppLinkState,
   decodeHostWhatsAppOverview,
   decodeInstalledSkills,
@@ -134,6 +135,7 @@ import {
   decodeMcpSignInStatus,
   decodeMcpTestResult,
   decodeMeetModelSettings,
+  decodeMessagingStatusSettings,
   decodePromptCacheTtlSetting,
   decodeProviderAccountCodeLoginStart,
   decodeProviderAccountCodeLoginStatus,
@@ -221,6 +223,8 @@ import {
   type MediaApprovalCreditsUpdate,
   type MeetModelRequest,
   type MessagingOverview,
+  type MessagingStatusInput,
+  type MessagingStatusSettings,
   type MessagingWorkspaceInput,
   type NotificationRules,
   type OnePasswordConnectorStatus,
@@ -279,6 +283,7 @@ import {
   type SetProviderApiKeyInput,
   type SetRoutineResultDestinationInput,
   type SetVoiceAudioInput,
+  type SetWhatsAppFailureNoticesInput,
   type SetWhatsAppGroupEveryMessageInput,
   type SetWhatsAppOwnNumberInput,
   type SetWhatsAppSenderReadOnlyInput,
@@ -309,6 +314,7 @@ import {
   type WhatsAppAgentOverview,
   type WhatsAppAgentWorkspaceInput,
   type WhatsAppEveryMessageList,
+  type WhatsAppFailureNoticesList,
   type WhatsAppGroupList,
   type WhatsAppLinkState,
   type WhatsAppOverview,
@@ -442,6 +448,7 @@ import {
   MEDIA_APPROVAL_CREDITS_ROUTES,
 } from "@openbot/contracts/team-protocol/media-approval-credits-v1";
 import { MEMORY_REVIEW_ROUTES } from "@openbot/contracts/team-protocol/memory-review-v1";
+import { MESSAGING_STATUS_ROUTE } from "@openbot/contracts/team-protocol/messaging-status-v1";
 import { MODEL_VISIBILITY_ROUTES } from "@openbot/contracts/team-protocol/model-visibility-v1";
 import { NOTIFICATION_RULES_ROUTES } from "@openbot/contracts/team-protocol/notification-rules-v1";
 import { ONEPASSWORD_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/onepassword-connector-v1";
@@ -528,6 +535,7 @@ import { WEBHOOK_TESTS_ROUTES } from "@openbot/contracts/team-protocol/webhook-t
 import { WHATSAPP_AGENT_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-agent-connector-v1";
 import { WHATSAPP_CONNECTOR_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-connector-v1";
 import { WHATSAPP_EVERY_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-every-message-v1";
+import { WHATSAPP_FAILURE_NOTICES_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-failure-notices-v1";
 import { WHATSAPP_READ_ONLY_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-read-only-v1";
 import { WHATSAPP_STATUS_REACTIONS_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-status-reactions-v1";
 import { WHATSAPP_WORKING_MESSAGE_ROUTES } from "@openbot/contracts/team-protocol/whatsapp-working-message-v1";
@@ -3081,6 +3089,13 @@ export function whatsappConnectorSetOwnNumber(
   return adminCall(() => request("POST", WHATSAPP_CONNECTOR_ROUTES.ownNumber, ignoreResponse, { ...input }));
 }
 
+export function messagingStatusMessages(
+  request: TeamApiRequest,
+  input: MessagingStatusInput,
+): Effect.Effect<MessagingStatusSettings, TeamAdminRequestError> {
+  return adminCall(() => request("POST", MESSAGING_STATUS_ROUTE, decodeMessagingStatusSettings, { ...input }));
+}
+
 export function whatsappConnectorWorkingMessages(
   request: TeamApiRequest,
 ): Effect.Effect<WhatsAppWorkingMessageList, TeamAdminRequestError> {
@@ -3125,6 +3140,19 @@ export function whatsappConnectorSetStatusReactions(
   input: SetWhatsAppStatusReactionsInput,
 ): Effect.Effect<void, TeamAdminRequestError> {
   return adminCall(() => request("POST", WHATSAPP_STATUS_REACTIONS_ROUTES.update, ignoreResponse, { ...input }));
+}
+
+export function whatsappConnectorSetFailureNotices(
+  request: TeamApiRequest,
+  input: SetWhatsAppFailureNoticesInput,
+): Effect.Effect<void, TeamAdminRequestError> {
+  return adminCall(() => request("POST", WHATSAPP_FAILURE_NOTICES_ROUTES.update, ignoreResponse, { ...input }));
+}
+
+export function whatsappConnectorFailureNotices(
+  request: TeamApiRequest,
+): Effect.Effect<WhatsAppFailureNoticesList, TeamAdminRequestError> {
+  return adminCall(() => request("POST", WHATSAPP_FAILURE_NOTICES_ROUTES.list, decodeHostWhatsAppFailureNotices, {}));
 }
 
 export function whatsappConnectorReadOnly(

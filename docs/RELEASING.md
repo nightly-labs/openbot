@@ -346,13 +346,22 @@ packages have no license file, so set `licenseSha256` to the SHA-256 of `LICENSE
 
 ## Pin the Kimi CLI
 
-`native-runtime.lock.json` pins the Kimi Code CLI by hand. Read the `releases/latest` tag of
-`github.com/MoonshotAI/kimi-cli` and set `version` and `tag` (the tag has no `v`). For each target,
-download `kimi-<version>-<triple>-onedir.tar.gz` (`.zip` on Windows) from that release, and set the
-asset SHA-256 and size, `installedBytes` above the extracted size, and the SHA-256 of each file in
-`files`: `kimi` (`kimi.exe` on Windows), `_internal/base_library.zip` and the Python library. The
-paths in `files` are relative to the archive's `kimi/` folder. Do not follow or copy the symbolic
-links in the archive. Set `licenseSha256` to the SHA-256 of `LICENSE` at the version tag.
+In `native-runtime.lock.json`, set `kimi.version` to the stable 2.x version of
+`@moonshot-ai/kimi-code` on npm. Find the tag `@moonshot-ai/kimi-code@<version>` in
+[`MoonshotAI/kimi-code`](https://github.com/MoonshotAI/kimi-code/releases). Check that this is a
+published CLI release. The repository also publishes the desktop app.
+
+For each target, download `kimi-code-<target>.tar.gz` (`.zip` on Windows). Check its SHA-256
+against the GitHub asset digest. Set `assetSha256`, `downloadBytes` and the extracted size in
+`installedBytes`. Check the executable's SHA-256 against the platform checksum in the release's
+`manifest.json`. Set `files.kimi` (`files["kimi.exe"]` on Windows) to this hash. Set
+`licenseSha256` to the SHA-256 of `LICENSE` at the tag. Keep `kimi.legacy` unchanged so installed
+1.52.0 copies still pass verification.
+
+Put the five archives and `LICENSE` in one folder. Set `OPENBOT_KIMI_PACKAGES` to its absolute
+path and run `bun scripts/provider-runtime-kimi-e2e.ts`. The script verifies each installation
+and checks the sign-in command on the current platform. Without that variable, it uses test
+packages. Run `bun scripts/kimi-code-carry-over-e2e.ts` to check the chat upgrade.
 
 ## Pin the Devin CLI
 

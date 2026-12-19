@@ -355,7 +355,7 @@ async function buildIndex(
   });
 }
 
-async function* readTranscriptLines(
+export async function* readTranscriptLines(
   filePath: string,
   signal: AbortSignal,
   startOffset: number,

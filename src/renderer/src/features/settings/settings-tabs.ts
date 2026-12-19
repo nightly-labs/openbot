@@ -124,22 +124,40 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     titleKey: "followUps.title",
     descriptionKey: "followUps.intro",
     icon: Sparkles,
-    searchKeys: [
-      "followUps.reminders",
-      "followUps.topics",
-      "followUps.commitment",
-      "followUps.waiting",
-      "followUps.goal",
-      "followUps.idea",
-    ],
     rows: [
+      { titleKey: "followUps.topicSettings", searchKeys: ["followUps.topics"] },
+      { titleKey: "followUps.commitment", descriptionKey: "followUps.commitmentDetail" },
+      { titleKey: "followUps.waiting", descriptionKey: "followUps.waitingDetail" },
+      { titleKey: "followUps.goal", descriptionKey: "followUps.goalDetail" },
+      { titleKey: "followUps.idea", descriptionKey: "followUps.ideaDetail" },
       {
         titleKey: "server.rail.label",
         searchKeys: ["followUps.personal", "followUps.allServers", "followUps.include"],
       },
-      { titleKey: "followUps.data", searchKeys: ["followUps.forget"] },
-      { titleKey: "followUps.list" },
-      { titleKey: "followUps.sources", searchKeys: ["followUps.email", "followUps.github"] },
+      {
+        titleKey: "followUps.primary",
+        searchKeys: [
+          "followUps.contact",
+          "followUps.reachOut",
+          "followUps.alertFrequency",
+          "followUps.frequency",
+          "followUps.budgetButton",
+          "followUps.usageLimits",
+          "followUps.dailyBudget",
+          "followUps.sharedBudget",
+          "followUps.keepAvailable",
+          "followUps.reserve",
+        ],
+      },
+      { titleKey: "followUps.list", searchKeys: ["followUps.reminders"] },
+      {
+        titleKey: "followUps.alerts",
+        searchKeys: ["followUps.alertsTab", "followUps.contactFrom", "followUps.contactTo"],
+      },
+      {
+        titleKey: "followUps.sources",
+        searchKeys: ["followUps.email", "followUps.github", "followUps.data", "followUps.forget"],
+      },
     ],
   },
   {
@@ -303,7 +321,13 @@ export const navItems: ReadonlyArray<SettingsNavItem> = [
     descriptionKey: "settings.tab.computerUse.description",
     icon: MousePointer2,
     group: "settings.sections.group.thisComputer",
-    rows: [{ titleKey: "computerUse.permissions.title", descriptionKey: "computerUse.permissions.description" }],
+    rows: [
+      { titleKey: "computerUse.permissions.title", descriptionKey: "computerUse.permissions.description" },
+      {
+        titleKey: "computerUse.browserProfileAccess.title",
+        descriptionKey: "computerUse.browserProfileAccess.description",
+      },
+    ],
   },
   {
     value: "updates",

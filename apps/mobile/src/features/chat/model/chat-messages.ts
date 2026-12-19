@@ -51,6 +51,7 @@ import {
   isNoAnswerNotice,
   isPlanContinuationMarker,
   isPlanStoppedNotice,
+  isTurnFailureNotice,
   isVaultChangeMarker,
   marketplaceSuggestionEvent,
   mcpSignInEvent,
@@ -62,6 +63,7 @@ import {
   routineConversationEvent,
   routineRunConversationEvent,
   SETTING_LINK_ITEM_TYPE_PREFIX,
+  settingLinkEvent,
   signInFailureProvider,
   skillConversationEvent,
 } from "@openbot/contracts/ipc";
@@ -133,6 +135,7 @@ export type ChatMessage =
   | { id: string; kind: "no-answer"; text: string }
   | { id: string; kind: "plan-stopped"; text: string }
   | { id: string; kind: "app-suggestion"; appId: string }
+  | { id: string; kind: "proactivity-setting" }
   | { id: string; kind: "mcp-sign-in"; mcpServerId: string }
   | { id: string; kind: "custom-widget"; action: CustomWidgetEventAction; widgetId: string; name: string }
   | {
@@ -425,6 +428,7 @@ function progressBubble(id: string, message: ConversationMessage): Extract<ChatM
 }
 
 const projectedSuggestions = new WeakMap<ConversationMessage, ChatMessage>();
+const projectedProactivity = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedSignIns = new WeakMap<ConversationMessage, ChatMessage>();
 const projectedWidgets = new WeakMap<ConversationMessage, ChatMessage>();
 
@@ -832,7 +836,7 @@ export function projectChatMessages(
       );
       continue;
     }
-    if (isNoAnswerNotice(message)) {
+    if (isNoAnswerNotice(message) || isTurnFailureNotice(message)) {
       result.push(
         projectedMarker(projectedNoAnswers, message, () => ({ id: message.id, kind: "no-answer", text: message.text })),
       );
@@ -895,6 +899,12 @@ export function projectChatMessages(
     const notice = projectNotice(message);
     if (notice) {
       if (notice !== "hidden") result.push(notice);
+      continue;
+    }
+    if (settingLinkEvent(message)?.settingId === "proactivity.enabled") {
+      result.push(
+        projectedMarker(projectedProactivity, message, () => ({ id: message.id, kind: "proactivity-setting" })),
+      );
       continue;
     }
     if (desktopOnlyCard(message)) continue;
@@ -1629,6 +1639,8 @@ function projectChannelMessage(
     const appId = suggestedApp(entry.message);
     return appId ? { id: entry.id, kind: "app-suggestion", appId } : null;
   }
+  if (settingLinkEvent(entry.message)?.settingId === "proactivity.enabled")
+    return { id: entry.id, kind: "proactivity-setting" };
   if (desktopOnlyCard(entry.message)) return null;
   const routing = channelRoutingConversationEvent(entry.message);
   if (routing) return { id: entry.id, kind: "channel-routing", event: routing };

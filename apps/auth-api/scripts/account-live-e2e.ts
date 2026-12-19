@@ -254,18 +254,23 @@ function liveClient(url: string, headers: Record<string, string>): Promise<LiveC
   });
 }
 
-function upgradeStatus(url: string, headers: Record<string, string>): Promise<number> {
+async function upgradeStatus(url: string, headers: Record<string, string>): Promise<number> {
+  return (await upgradeReply(url, headers)).status;
+}
+
+function upgradeReply(url: string, headers: Record<string, string>): Promise<{ status: number; retryAfter?: string }> {
   return new Promise((resolveStatus) => {
     const socket = new WebSocket(url, { headers });
     socket.on("unexpected-response", (_request, response) => {
-      resolveStatus(response.statusCode ?? 0);
+      const retryAfter = response.headers["retry-after"];
+      resolveStatus({ status: response.statusCode ?? 0, ...(retryAfter === undefined ? {} : { retryAfter }) });
       socket.terminate();
     });
     socket.on("open", () => {
-      resolveStatus(101);
+      resolveStatus({ status: 101 });
       socket.close();
     });
-    socket.on("error", () => resolveStatus(0));
+    socket.on("error", () => resolveStatus({ status: 0 }));
   });
 }
 
@@ -485,6 +490,35 @@ try {
   await daveAgain.next();
   const secondChangeRows = await rowsWritten("dave");
   check("next change writes 1 row", secondChangeRows - firstChangeRows === 1, secondChangeRows);
+
+  const cold = await probe({ op: "cold-presence", userId: "carol" });
+  check(
+    "presence after restart uses no SQL and writes no rows",
+    cold.restarted === true && cold.queries === 0 && cold.rowsWritten === 0,
+    cold,
+  );
+  const coldHeaders = { ...bearer("carol"), "x-probe-live": "sign-in-state" };
+  const failedNotice = await upgradeReply(liveUrl, coldHeaders);
+  const failure = await probe({ op: "notice-failure", userId: "carol" });
+  check(
+    "a notice read failure returns 503 before the object accepts the socket",
+    failedNotice.status === 503 && failedNotice.retryAfter === "5" && failure.socketsAtFailure === 0,
+    { failedNotice, failure },
+  );
+  const recovered = await open(liveUrl, coldHeaders);
+  const recoveredState = await recovered.next();
+  const recoveredNotice = await recovered.next();
+  const recoveredRows = await probe({ op: "writes", userId: "carol", objects: "sign-in-state" });
+  check(
+    "recovery sends the stored version before the notice and writes no rows",
+    typeof recoveredState === "object" &&
+      recoveredState.type === "state" &&
+      recoveredState.version === 1 &&
+      typeof recoveredNotice === "object" &&
+      recoveredNotice.type === "sign-in-requests" &&
+      recoveredRows.rowsWritten === 0,
+    { recoveredState, recoveredNotice, recoveredRows },
+  );
 
   const signInHeaders = { ...bearer("dave"), "x-probe-live": "sign-in-state" };
   const noticeRows = async () =>
@@ -889,8 +923,18 @@ try {
     downTicket.reply,
   );
 
-  const fetchThrows = await upgradeStatus(liveUrl, { ...bearer("alice"), "x-probe-live": "fetch-throws" });
-  check("a Durable Object fetch failure on /v1/live answers 503, not 500", fetchThrows === 503, fetchThrows);
+  const fetchThrows = await upgradeReply(liveUrl, { ...bearer("alice"), "x-probe-live": "fetch-throws" });
+  check(
+    "a failed account socket upgrade gives HTTP 503 with a five-second retry delay",
+    fetchThrows.status === 503 && fetchThrows.retryAfter === "5",
+    fetchThrows,
+  );
+  const overloaded = await upgradeReply(liveUrl, { ...bearer("alice"), "x-probe-live": "overload" });
+  check(
+    "the account upgrade keeps HTTP 500 and the D1 overload delay",
+    overloaded.status === 500 && Number(overloaded.retryAfter) >= 10 && Number(overloaded.retryAfter) <= 30,
+    overloaded,
+  );
 
   const clientSteps = await clientProbe({
     origin,

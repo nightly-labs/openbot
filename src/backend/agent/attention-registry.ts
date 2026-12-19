@@ -1144,6 +1144,16 @@ export class AttentionRegistry {
     };
   }
 
+  waitsForUser(agentId: string, threadId: string): boolean {
+    for (const pending of this.#prompts.values())
+      if (pending.agentId === agentId && pending.publicThreadId === threadId) return true;
+    for (const { approval } of this.#approvals.values())
+      if (approval.agentId === agentId && approval.threadId === threadId) return true;
+    for (const { request } of this.#takeovers.values())
+      if (request.agentId === agentId && request.threadId === threadId) return true;
+    return false;
+  }
+
   runtimeAttention(): RuntimeAttention {
     const attentionComplete =
       this.#prompts.size + this.#approvals.size + this.#takeovers.size <= AGENT_RUNTIME_ATTENTION_LIMIT;

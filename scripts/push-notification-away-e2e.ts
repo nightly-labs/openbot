@@ -7,6 +7,7 @@ import type { AgentEvent, AgentProviderState, AgentRuntimeSnapshot, AgentSummary
 import type { LiveActivityRelayPush } from "@openbot/contracts/live-activity-relay";
 import { FOLLOW_UPS_CAPABILITY, type FollowUpsEvent } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { optionalRouteCodec } from "@openbot/contracts/team-protocol/optional-routes";
+import { ASSISTANCE_CAPABILITY } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { PUSH_NOTIFICATION_THREADS_CAPABILITY } from "@openbot/contracts/team-protocol/push-notification-threads-v1";
 import {
   PUSH_NOTIFICATION_VOICE_CALL_QUIET_MS,
@@ -136,7 +137,7 @@ const liveActivity = new LiveActivityPushService({
 
 const signInWaits = new ProviderSignInWaits((agentId) => agentId === AGENT_A || agentId === AGENT_B);
 
-const followUps = new EventEmitter<{ changed: [string, FollowUpsEvent, readonly FollowUpPost[]] }>();
+const followUps = new EventEmitter<{ changed: [string, FollowUpsEvent, readonly FollowUpPost[], string?] }>();
 const phones = new PushNotificationService({
   followUps: {
     subscribe(listener) {
@@ -323,6 +324,18 @@ try {
       body: "An item needs your attention.",
     });
     return { encrypted: true, previews: false };
+  });
+
+  await step("Only a phone that can open a suggestion receives its private alert", async () => {
+    const alert = { type: "follow-ups-changed", ready: false, alert: true } as const;
+    for (const supported of [false, true]) {
+      registerAndroid(true, supported ? [FOLLOW_UPS_CAPABILITY, ASSISTANCE_CAPABILITY] : [FOLLOW_UPS_CAPABILITY]);
+      const from = sent.length;
+      followUps.emit("changed", MEMBER, alert, [], ASSISTANCE_CAPABILITY);
+      events.emit("event", reply(AGENT_B, `after-suggestion-${supported}`));
+      const barrier = `reply ${AGENT_B}`;
+      assert.deepEqual(await sendsUntil(ANDROID, from, barrier), supported ? ["follow-up ", barrier] : [barrier]);
+    }
   });
 
   await step("A failed check-in sends the phone one private alert without an error preview", async () => {

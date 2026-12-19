@@ -142,6 +142,36 @@ export const messages = {
   "sitePage.artifact.goneBody": "Der Eigentümer hat es gelöscht, es ist abgelaufen oder OpenBot hat es gesperrt.",
   "sitePage.artifact.missingBody": "Der Link ist nicht korrekt. Bitte den Eigentümer um einen neuen Link.",
   "sitePage.artifact.home": "Zur Startseite",
+  "sitePage.credits.title": "Preise in OpenBot-Credits",
+  "sitePage.credits.description":
+    "Vergleiche die Preise für Bilder und Videos nach Modell und Auflösung. Sieh nach, welche Modelle Willkommenscredits akzeptieren und was zusätzliche Aufrufe von Google-Apps kosten.",
+  "sitePage.credits.heading": "OpenBot-Credits",
+  "sitePage.credits.intro":
+    "Berechtigte neue Konten erhalten {amount} Willkommenscredits für ausgewählte Modelle. Du zahlst pro Bild oder Videosekunde. Schlägt die Erstellung fehl, verbrauchst du keine Credits.",
+  "sitePage.credits.details": "So funktionieren Credits",
+  "sitePage.credits.welcome": "Willkommenscredits",
+  "sitePage.credits.welcomeBody":
+    "Achte auf das Geschenksymbol. Deine Willkommenscredits müssen für die gesamte Anfrage reichen. Du kannst sie weder mit gekauften Credits kombinieren noch auf einen Server übertragen.",
+  "sitePage.credits.license": "Pakete und Lizenzen",
+  "sitePage.credits.licenseBody":
+    "Öffne in der App „Credits“, um ein Paket für dich oder einen Server zu kaufen. Starter enthält monatlich {starter} Credits. Team enthält {team} für {people} Personen und {extra} pro weiterer Person. Ungenutzte Lizenzcredits verfallen jeden Monat.",
+  "sitePage.credits.googleAppsBody":
+    "Bei der Google-Anmeldung über OpenBot teilen sich Gmail, Google Kalender und Google Drive pro Server monatlich {free} kostenlose Aufrufe. Danach erhältst du für 1 Credit {perCredit} Aufrufe. In Gmail zählen die Suche nach Unterhaltungen und das Abrufen der Entwurfsliste jeweils als {search} Aufrufe.",
+  "sitePage.credits.unavailable": "Die Modellpreise sind vorübergehend nicht verfügbar.",
+  "sitePage.credits.search": "Modelle oder Anbieter suchen",
+  "sitePage.credits.categories": "Modelltypen",
+  "sitePage.credits.all": "Alle",
+  "sitePage.credits.video.title": "Videos",
+  "sitePage.credits.image.title": "Bilder",
+  "sitePage.credits.model": "Modell",
+  "sitePage.credits.oneSize": "Eine Größe",
+  "sitePage.credits.notAvailable": "Nicht verfügbar",
+  "sitePage.credits.perImage": "Credits pro Bild",
+  "sitePage.credits.perSecond": "Credits pro Sekunde",
+  "sitePage.credits.perGeneration": "Credits pro Erstellung",
+  "sitePage.credits.withoutSound": "{credits} ohne Ton",
+  "sitePage.credits.empty": "Keine Modelle für „{query}“ gefunden.",
+  "sitePage.credits.credits": "Credits",
   "sitePage.pricing.title": "OpenBot-Preise",
   "sitePage.pricing.description":
     "Gehostete Server und eine Lizenz für Teams. OpenBot ist für die private Nutzung auf deinem eigenen Computer kostenlos.",

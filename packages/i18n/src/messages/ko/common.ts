@@ -2,6 +2,15 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/common";
 
 export const messages = {
+  "common.statusMessages.title": "상태 메시지",
+  "common.statusMessages.working": "작업 중",
+  "common.statusMessages.queued": "대기 중",
+  "common.statusMessages.busy": "대기열 가득 참",
+  "common.statusMessages.delegated": "팀원에게 할당됨",
+  "common.statusMessages.stopped": "중지됨",
+  "common.statusMessages.failed": "실패",
+  "common.statusMessages.noAnswer": "텍스트 답변 없음",
+  "common.statusMessages.hint": "기본 메시지를 사용하려면 입력란을 비워 두세요.",
   "common.cancel": "취소",
   "common.save": "저장",
   "common.close": "닫기",

@@ -237,6 +237,10 @@ routes) also uses the local answer cache:
   It holds no token. The value is only the time of the object answer.
 - The check stores an entry only after the object accepted the token. It never stores a refusal,
   an outage, or an answer that the object source recalled from its outage cache.
+- A live socket can use a recent outage answer that matches the token. The check never copies
+  this answer to the isolate memo. A different token or a cached deletion can be out of date.
+  In these cases the live route returns 503 with `Retry-After: 5` until it can verify the token.
+  A fresh refusal still returns 401.
 - The lookup also reads the purge mark of `host:<host ID>`. A credential revoke, a key rotation and
   a host delete go through `#hostChanged`, which purges that key before the object sync and again
   after it. So the next check in that location asks the object and gets the refusal.
@@ -546,11 +550,18 @@ host socket sets the presence check again for 3 s later.
 
 ### Reads when the object does not answer
 
-Each object call stops after 2 s. For `unsynced` and `stale` the Worker syncs the host inline and
-asks once more. When the object does not answer, the Worker uses the last answer for the same host
+The objects Worker marks `HostState.readTruth`, `readTruthSession` and `readTruthHostSessions`
+as safe to repeat. If the connection fails after one of these reads starts, Cloudflare can
+[retry the read](https://developers.cloudflare.com/durable-objects/best-practices/automatic-retries/)
+within its existing retry limits. This does not mark socket upgrades, session changes or
+outbox writes as safe to repeat.
+
+The first `readTruth` for a host WebSocket upgrade has a 5 s limit. Other reads keep the 2 s
+limit. For `unsynced` and `stale` the Worker syncs the host inline and asks once more with
+the 2 s limit. When the object does not answer, the Worker uses the last answer for the same host
 or session in this location, when it is at most 60 s old. Else it refuses with 503
 `host_truth_unavailable` and `Retry-After: 5`. The Worker never reads the D1 copy of a session in
-the object source.
+the object source. For the upgrade it checks the age of the answer after the wait.
 
 The cached answers stay in the isolate (up to 10,000) and in the Cache API (`truth-answers`, 60 s).
 The object source does not use the [local answer cache](#local-answer-cache) (`truth-local-cache.ts`).

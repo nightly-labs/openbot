@@ -180,6 +180,8 @@ export const messages = {
   "error.backend.routineCheckScriptInvalid":
     "Het controlescript moet de naam zijn van een bestand in de scriptmap van de agent.",
   "error.backend.routineRunGone": "Deze routine-uitvoering bestaat niet meer.",
+  "error.backend.routineProviderFailures":
+    "Verzoeken aan de aanbieder zijn mislukt bij de laatste drie geplande uitvoeringen van ‘{name}’. Het schema is nog actief. Controleer de uitvoeringsgeschiedenis en het model van de agent.",
   "error.backend.routineRunFailedNoReason":
     "De run is gestopt met een fout, maar zonder reden. Open de run om te zien wat de agent deed.",
   "error.backend.turnNotStarted": "De aanbieder heeft deze beurt niet gestart.",
@@ -386,6 +388,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "De server is niet gestart: {reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot kon de MCP-server {name} niet starten, omdat het programma ervan niet is geïnstalleerd op de computer waarop OpenBot draait. Installeer de app die {name} levert op die computer, of zet {name} uit in Marktplaats, Apps.",
+  "error.backend.mcpServerToolNameUnsupported":
+    "{provider} kan de MCP-server {name} niet gebruiken omdat de toolnaam {tool} niet is toegestaan. Andere providers kunnen {name} blijven gebruiken.",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} kan de MCP-server {name} niet gebruiken, omdat de tool {tool} een invoerformaat heeft dat {provider} niet ondersteunt. {provider}-agenten werken zonder {name}. Agenten met andere providers kunnen hem nog gebruiken.",
   "error.backend.mcpServerToolCheckPending":

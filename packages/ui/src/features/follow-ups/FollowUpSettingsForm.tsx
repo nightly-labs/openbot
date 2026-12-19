@@ -4,8 +4,26 @@ import {
   type FollowUpSettings,
   type FollowUpSnapshot,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
-import { followUpMailAgent, removesScope, removeUnusedSources, toggleChoice } from "@openbot/team-client/follow-ups";
-import { Button, Checkbox, Input, NativeSelect, ShieldCheck, Textarea } from "@openbot/ui";
+import {
+  followUpMailAgent,
+  followUpMailboxes,
+  removesScope,
+  removeUnusedSources,
+  toggleChoice,
+} from "@openbot/team-client/follow-ups";
+import {
+  Button,
+  Checkbox,
+  Input,
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
+  SearchSelect,
+  ShieldCheck,
+  Textarea,
+} from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createMemo, createSignal, createUniqueId, For, Show, untrack } from "solid-js";
 
@@ -18,8 +36,53 @@ export interface FollowUpControls {
   change: (command: FollowUpChange) => Promise<boolean>;
 }
 
-export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => void }) {
+function MailPicker(props: {
+  label: string;
+  description?: string | undefined;
+  options: { id: string; name: string }[];
+  selected: string;
+  onChange: (id: string) => void;
+  mount: HTMLElement | undefined;
+}) {
+  const selected = () => props.options.find((item) => item.id === props.selected) ?? null;
+  return (
+    <Item class="settings-modal-row">
+      <ItemContent>
+        <ItemTitle>{props.label}</ItemTitle>
+        <Show when={props.description}>{(description) => <ItemDescription>{description()}</ItemDescription>}</Show>
+      </ItemContent>
+      <ItemActions>
+        <SearchSelect
+          class="settings-modal-select settings-modal-link-select"
+          size="sm"
+          placement="bottom-end"
+          mount={props.mount}
+          aria-label={props.label}
+          options={props.options}
+          value={selected()}
+          label={(item) => item.name}
+          optionValue={(item) => `id:${item.id}`}
+          onChange={(item) => props.onChange(item.id)}
+        />
+      </ItemActions>
+    </Item>
+  );
+}
+
+export function SourceNotice() {
   const { t } = useText();
+  return (
+    <p class="follow-up-disclosure">
+      <ShieldCheck aria-hidden="true" />
+      <span>{t("followUps.sourceNotice")}</span>
+    </p>
+  );
+}
+
+export function FollowUpSettingsForm(
+  props: FollowUpControls & { onSaved: () => void; selectMount: HTMLElement | undefined },
+) {
+  const { t, format } = useText();
   const prefix = createUniqueId();
   const [base, setBase] = createSignal(untrack(() => props.snapshot.revision));
   const stale = () => props.snapshot.revision !== base();
@@ -41,7 +104,17 @@ export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => 
   );
   const ids = () => current().agentIds ?? [];
   const selected = (id: string) => ids().includes(id);
-  const firstName = () => followUpMailAgent(current(), props.agents)?.name;
+  const mailboxes = createMemo(() => [
+    { id: "", name: t("followUps.off") },
+    ...followUpMailboxes(props.snapshot, t, format),
+  ]);
+  const mailAgent = () => followUpMailAgent(current(), props.agents);
+  const firstName = () => mailAgent()?.name;
+  const mailDetail = () => {
+    const agent = firstName();
+    return current().mailboxId && agent ? t("followUps.mailDetail", { agent }) : undefined;
+  };
+  const mailAgents = () => props.agents.filter((agent) => current().agentIds === null || selected(agent.id));
   const canSave = () =>
     !props.pending &&
     !stale() &&
@@ -77,18 +150,8 @@ export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => 
       }}
     >
       <fieldset class="follow-up-fields" disabled={props.pending || stale() || confirm() !== null}>
-        <label class="follow-up-field">
-          <strong>{t("followUps.focus")}</strong>
-          <Textarea
-            rows={2}
-            maxlength={FOLLOW_UP_LIMITS.focus}
-            placeholder={t("followUps.example")}
-            value={current().focus}
-            onInput={(event) => change({ focus: event.currentTarget.value })}
-          />
-        </label>
         <fieldset>
-          <legend>{t("followUps.agents")}</legend>
+          <legend>{t("followUps.agentChats")}</legend>
           <label class="follow-up-choice" for={`${prefix}all`}>
             <Checkbox
               id={`${prefix}all`}
@@ -143,19 +206,23 @@ export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => 
               firstName()
             }
           >
-            <label class="follow-up-field">
-              <strong>{t("followUps.email")}</strong>
-              <NativeSelect
-                value={current().mailboxId ?? ""}
-                onChange={(event) => change({ mailboxId: event.currentTarget.value || null })}
-              >
-                <option value="">{t("followUps.off")}</option>
-                <For each={props.snapshot.mailboxes}>{(box) => <option value={box.id}>{box.address}</option>}</For>
-              </NativeSelect>
-              <Show when={current().mailboxId && firstName()}>
-                {(name) => <span class="follow-up-note">{t("followUps.mailDetail", { agent: name() })}</span>}
-              </Show>
-            </label>
+            <MailPicker
+              label={t("followUps.email")}
+              description={mailDetail()}
+              options={mailboxes()}
+              selected={current().mailboxId ?? ""}
+              onChange={(id) => change({ mailboxId: id || null })}
+              mount={props.selectMount}
+            />
+            <Show when={current().mailboxId && mailAgents().length > 1}>
+              <MailPicker
+                label={t("followUps.mailAgent")}
+                options={mailAgents()}
+                selected={mailAgent()?.id ?? ""}
+                onChange={(id) => change({ mailAgentId: id })}
+                mount={props.selectMount}
+              />
+            </Show>
           </Show>
           <Show
             when={
@@ -175,6 +242,16 @@ export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => 
             </div>
           </Show>
         </Show>
+        <label class="follow-up-field">
+          <strong>{t("followUps.focus")}</strong>
+          <Textarea
+            rows={2}
+            maxlength={FOLLOW_UP_LIMITS.focus}
+            placeholder={t("followUps.example")}
+            value={current().focus}
+            onInput={(event) => change({ focus: event.currentTarget.value })}
+          />
+        </label>
         <Show when={current().enabled && (props.snapshot.preferences?.enabled ?? true)}>
           <label class="follow-up-choice" for={`${prefix}recent`}>
             <Checkbox
@@ -185,10 +262,7 @@ export function FollowUpSettingsForm(props: FollowUpControls & { onSaved: () => 
             {t("followUps.reviewRecent")}
           </label>
         </Show>
-        <p class="follow-up-disclosure">
-          <ShieldCheck aria-hidden="true" />
-          {t("followUps.use")}
-        </p>
+        <SourceNotice />
       </fieldset>
       <Show when={stale() && !props.pending}>
         <div class="follow-up-actions" role="alert">

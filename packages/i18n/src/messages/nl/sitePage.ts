@@ -139,6 +139,36 @@ export const messages = {
   "sitePage.artifact.goneBody": "De eigenaar heeft het verwijderd, het is verlopen of OpenBot heeft het geblokkeerd.",
   "sitePage.artifact.missingBody": "De link is niet juist. Vraag de eigenaar om een nieuwe link.",
   "sitePage.artifact.home": "Naar de startpagina",
+  "sitePage.credits.title": "Prijzen in OpenBot-credits",
+  "sitePage.credits.description":
+    "Vergelijk de prijzen van afbeeldingen en video’s per model en resolutie. Bekijk welke modellen welkomstcredits accepteren en wat extra aanroepen van Google-apps kosten.",
+  "sitePage.credits.heading": "OpenBot-credits",
+  "sitePage.credits.intro":
+    "Nieuwe accounts die aan de voorwaarden voldoen, ontvangen {amount} welkomstcredits voor bepaalde modellen. Je betaalt per afbeelding of per seconde video. Als het genereren mislukt, kost het je geen credits.",
+  "sitePage.credits.details": "Hoe credits werken",
+  "sitePage.credits.welcome": "Welkomstcredits",
+  "sitePage.credits.welcomeBody":
+    "Let op het cadeaupictogram. Je moet de hele aanvraag met je welkomstcredits kunnen betalen. Je kunt ze niet combineren met gekochte credits of overzetten naar een server.",
+  "sitePage.credits.license": "Pakketten en licenties",
+  "sitePage.credits.licenseBody":
+    "Open Credits in de app om een pakket voor jezelf of voor een server te kopen. Met Starter krijg je elke maand {starter} credits. Met Team krijg je {team} voor {people} personen en {extra} per extra persoon. Ongebruikte licentiecredits vervallen elke maand.",
+  "sitePage.credits.googleAppsBody":
+    "Als je via OpenBot bij Google inlogt, delen Gmail, Google Agenda en Google Drive elke maand {free} gratis aanroepen per server. Daarna krijg je voor 1 credit {perCredit} aanroepen. In Gmail telt elke zoekopdracht naar gesprekken of elk verzoek om de lijst met concepten als {search} aanroepen.",
+  "sitePage.credits.unavailable": "De modelprijzen zijn tijdelijk niet beschikbaar.",
+  "sitePage.credits.search": "Zoek modellen of aanbieders",
+  "sitePage.credits.categories": "Modeltypen",
+  "sitePage.credits.all": "Alle",
+  "sitePage.credits.video.title": "Video’s",
+  "sitePage.credits.image.title": "Afbeeldingen",
+  "sitePage.credits.model": "Model",
+  "sitePage.credits.oneSize": "Eén formaat",
+  "sitePage.credits.notAvailable": "Niet beschikbaar",
+  "sitePage.credits.perImage": "Credits per afbeelding",
+  "sitePage.credits.perSecond": "Credits per seconde",
+  "sitePage.credits.perGeneration": "Credits per generatie",
+  "sitePage.credits.withoutSound": "{credits} zonder geluid",
+  "sitePage.credits.empty": "Geen modellen gevonden voor ‘{query}’.",
+  "sitePage.credits.credits": "Credits",
   "sitePage.pricing.title": "OpenBot-prijzen",
   "sitePage.pricing.description":
     "Gehoste servers en een licentie voor teams. Voor persoonlijk gebruik op je eigen computer is OpenBot gratis.",

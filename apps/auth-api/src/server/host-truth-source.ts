@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect";
+import { type Duration, Effect, Option, Schema } from "effect";
 import type { HostState } from "./host-state-object";
 import type {
   HostTruthAnswer,
@@ -11,6 +11,7 @@ import type {
   HostTruthStartInput,
 } from "./host-truth-object";
 import { hostTruthSource } from "./host-truth-outbox";
+import { CheckingLiveCredential, LIVE_CREDENTIAL_READ_LIMIT } from "./live-credential";
 import { locationTruthAnswerCache, type TruthAnswerCache } from "./truth-answer-cache";
 
 const HOST_TRUTH_ANSWER_MAX_AGE_MS = 60_000;
@@ -111,10 +112,13 @@ const decodeSession = Schema.decodeUnknownOption(Schema.fromJsonString(CachedSes
 
 const sharedCache = locationTruthAnswerCache();
 
-function objectCall<A>(call: () => Promise<A>): Effect.Effect<ObjectReply<A>> {
+function objectCall<A>(
+  call: () => Promise<A>,
+  limit: Duration.Input = OBJECT_CALL_LIMIT,
+): Effect.Effect<ObjectReply<A>> {
   return Effect.tryPromise(call).pipe(
     Effect.timeoutOrElse({
-      duration: OBJECT_CALL_LIMIT,
+      duration: limit,
       orElse: () => Effect.succeed<ObjectReply<A>>({ state: "slow" }),
     }),
     Effect.catch(() => Effect.succeed<ObjectReply<A>>({ state: "failed" })),
@@ -177,8 +181,9 @@ export function hostTruthSourceStore(
     hostId: string,
     now: number,
     call: () => Promise<A>,
+    firstLimit: Duration.Input = OBJECT_CALL_LIMIT,
   ) {
-    const first = yield* objectCall(call);
+    const first = yield* objectCall(call, firstLimit);
     if (!needsRepair(first.state)) return first;
     yield* options.repair(hostId, now);
     return yield* objectCall(call);
@@ -199,14 +204,16 @@ export function hostTruthSourceStore(
       yield* keep(key, { state }, now);
       return { state };
     }
-    const cached = yield* cache.get(key, now, HOST_TRUTH_ANSWER_MAX_AGE_MS);
+    const live = yield* CheckingLiveCredential;
+    const cached = yield* cache.get(key, live ? Date.now() : now, HOST_TRUTH_ANSWER_MAX_AGE_MS);
     const found = cached === null ? null : Option.getOrNull(decodeHost(cached));
     if (found?.state === "valid") return { ...found, recalled: true };
-    return found ?? UNAVAILABLE;
+    return live ? UNAVAILABLE : (found ?? UNAVAILABLE);
   });
 
   const host = Effect.fn("HostTruthSource.host")(function* (hostId: string, now: number): Effect.fn.Return<SourceHost> {
-    const reply = yield* ask<HostTruthAnswer>(hostId, now, async () => await stub(hostId).readTruth());
+    const limit = (yield* CheckingLiveCredential) ? LIVE_CREDENTIAL_READ_LIMIT : OBJECT_CALL_LIMIT;
+    const reply = yield* ask<HostTruthAnswer>(hostId, now, async () => await stub(hostId).readTruth(), limit);
     return yield* settleHost(hostId, reply, now);
   });
 

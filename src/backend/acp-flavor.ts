@@ -13,9 +13,9 @@ import { type CauseCode, classifyFailure } from "@openbot/telemetry";
 import { NETWORK_FAILURE_TEXT } from "./acp-sign-in";
 import type { GeneratedMediaKind } from "./agent/image-generation";
 import { PLAN_APPROVE, PLAN_STOP, PLAN_UNANSWERED, planApprovalQuestion } from "./agent/plan-approval";
-import { isPlanLimitDiagnostic } from "./agent/provider-diagnostics";
 import { enableCursorMcpServers, trustCursorFolder } from "./cursor-mcp-disabled";
 import { grokMediaItem, grokMediaKind, grokMediaToolKind } from "./grok-media";
+import { hermesFailureMessage, hermesFailureReport, hermesReplyFailure } from "./hermes-turn-failure";
 import { grokMcpServerName } from "./mcp-provider-shapes";
 import { isRecord, type ThreadItem } from "./protocol";
 
@@ -100,6 +100,11 @@ export interface AcpFlavor {
   ): string;
   failureCause?(error: unknown, answer: string, endpoint: AcpCustomEndpoint | null): CauseCode | null;
   failureReport?: RegExp;
+  failureFromReply?(
+    answer: string,
+    response: PromptResponse,
+    redact: (text: string) => string,
+  ): { causeCode: CauseCode; message: string } | null;
   emptyAnswerFailure?(
     turn: { reasoned: boolean; answered: boolean; showedPlanOrCompaction: boolean },
     label: string,
@@ -199,6 +204,7 @@ export interface AcpFlavor {
   mcpServerName?(name: string): string;
   ownMcpServerNames?(cwd: string, argv: readonly string[]): readonly string[];
   mcpServerLimit?: number;
+  mcpToolCheck?: "kimi" | "kimi-cli";
   enableMcpServers?(cwd: string, names: readonly string[]): void;
   trustFolder?(cwd: string): void;
   mcpToolCallLimitMs?: number;
@@ -441,10 +447,8 @@ const HERMES_LOST_TURNS: NonNullable<AcpFlavor["lostTurns"]> = {
 
 function hermesTurnFailure(error: unknown, detail: string, redact: (text: string) => string, answer: string): string {
   if (hermesAdmittedTurnFailed(error)) {
-    const reason = hermesProviderReason(error, answer);
-    return reason
-      ? sourceText("error.provider.hermesProviderFailed", { detail: shownFailureDetail(redact(reason)) })
-      : sourceText("error.provider.hermesTurnFailed");
+    const report = hermesFailureReport(error.data, answer);
+    return hermesFailureMessage(report.cause, report.detail ? shownFailureDetail(redact(report.detail)) : null);
   }
   if (hermesGatewayLost(error)) return sourceText("error.provider.hermesConnectionLost");
   if (error instanceof RequestError && hermesModelUnresolved(error))
@@ -513,54 +517,28 @@ function hermesRevisionConflict(error: unknown): boolean {
   );
 }
 
-const HERMES_FAILURE_REASONS: Readonly<Partial<Record<string, CauseCode>>> = {
-  auth: "authentication",
-  auth_permanent: "authentication",
-  billing: "billing",
-  rate_limit: "rate_limit",
-  upstream_rate_limit: "rate_limit",
-  overloaded: "provider_unavailable",
-  server_error: "provider_unavailable",
-  timeout: "timeout",
-};
-
 const HERMES_FAILURE_SUMMARY = /^\s*[^\n]+\n\nProvider said: ([^\n]+)/u;
+
+const hermesReportedFailure: NonNullable<AcpFlavor["failureFromReply"]> = (answer, response, redact) => {
+  if (response.usage) return null;
+  const report = hermesReplyFailure(answer);
+  if (!report) return null;
+  return {
+    causeCode: report.cause,
+    message: hermesFailureMessage(report.cause, shownFailureDetail(redact(report.detail))),
+  };
+};
 
 function hermesAdmittedTurnFailed(error: unknown): error is { data: DynamicRecord } {
   return isRecord(error) && isRecord(error.data) && error.data.details === "admitted_turn_failed";
 }
 
-const HERMES_PROVIDER_SAID = /(?:^|\n)Provider said: ([^\n]+)/gu;
-
-function lastProviderSaid(text: string): string | null {
-  const said = [...text.matchAll(HERMES_PROVIDER_SAID)].at(-1)?.[1]?.trim();
-  return said || null;
-}
-
-function planLimitLastLine(answer: string): string | null {
-  const line = answer.trimEnd().split("\n").at(-1)?.trim() ?? "";
-  return isPlanLimitDiagnostic(line) ? line : null;
-}
-
-function hermesProviderReason(error: { data: DynamicRecord }, answer: string): string | null {
-  const { message } = error.data;
-  return (
-    (typeof message === "string" ? lastProviderSaid(message) : null) ??
-    lastProviderSaid(answer) ??
-    planLimitLastLine(answer)
-  );
-}
-
 function hermesFailureCause(error: unknown, answer: string): CauseCode | null {
   if (error instanceof RequestError && hermesModelUnresolved(error)) return "not_found";
-  if (!hermesAdmittedTurnFailed(error)) return null;
-  const reason = error.data.failure_reason;
-  const named = typeof reason === "string" ? HERMES_FAILURE_REASONS[reason] : undefined;
-  if (named) return named;
-  const said = hermesProviderReason(error, answer);
-  if (said && isPlanLimitDiagnostic(said)) return "usage_limit";
-  const cause = said ? classifyFailure(said) : "unknown";
-  return cause === "unknown" ? null : cause;
+  if (hermesGatewayLost(error)) return "network";
+  if (hermesRefusal(error)) return "invalid_request";
+  if (hermesSessionBusy(error) || hermesRevisionConflict(error)) return "conflict";
+  return hermesAdmittedTurnFailed(error) ? hermesFailureReport(error.data, answer).cause : null;
 }
 
 function hermesModelUnresolved(error: RequestError): boolean {
@@ -577,7 +555,10 @@ const HERMES_MCP_SERVER_LIMIT = 16;
 
 const HERMES_SESSION_MCP_SINCE = "0.22.3";
 
+const HERMES_TURN_STALL_MS = 12 * 60_000;
+
 export const HERMES_ACP_FLAVOR: AcpFlavor = {
+  turnStallMs: HERMES_TURN_STALL_MS,
   loadInsteadOfResume: { missing: (response) => response.modes == null },
   reopenKeepsPrompts: true,
   sessionNotFound: hermesSessionNotFound,
@@ -595,6 +576,7 @@ export const HERMES_ACP_FLAVOR: AcpFlavor = {
   turnFailure: hermesFlavorTurnFailure,
   failureCause: hermesFailureCause,
   failureReport: HERMES_FAILURE_SUMMARY,
+  failureFromReply: hermesReportedFailure,
   emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
   catalogAsMcpTools: true,
   quietAnswerMarker: true,
@@ -651,6 +633,7 @@ function kimiUnknownSession(error: unknown): boolean {
 }
 
 export const KIMI_ACP_FLAVOR: AcpFlavor = {
+  mcpToolCheck: "kimi",
   sessionNotFound: (error, sessionId) =>
     error.code === -32602
       ? isRecord(error.data) && (error.data.session_id === "Session not found" || error.data.sessionId === sessionId)
@@ -672,7 +655,7 @@ export const KIMI_ACP_FLAVOR: AcpFlavor = {
   messagePerId: true,
 };
 
-export const KIMI_CLI_ACP_FLAVOR: AcpFlavor = { ...KIMI_ACP_FLAVOR, toolNameInTitle: true };
+export const KIMI_CLI_ACP_FLAVOR: AcpFlavor = { ...KIMI_ACP_FLAVOR, mcpToolCheck: "kimi-cli", toolNameInTitle: true };
 
 export const DEVIN_ACP_FLAVOR: AcpFlavor = {
   sessionNotFound: (error) =>
@@ -811,6 +794,7 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
   "agy-acp-server": CUSTOM_ANTIGRAVITY_FLAVOR,
   hermes: {
     ...CUSTOM_ACP_FLAVOR,
+    turnStallMs: HERMES_TURN_STALL_MS,
     reopenKeepsPrompts: true,
     sessionNotFound: (error, sessionId) => hermesSessionNotFound(error) ?? ompSessionNotFound(error, sessionId),
     lostTurns: HERMES_LOST_TURNS,
@@ -839,12 +823,14 @@ const CUSTOM_AGENT_FLAVORS: Readonly<Partial<Record<string, AcpFlavor>>> = {
     ) => customRefusal(error, hermesTurnFailure(error, detail, redact, answer), label),
     failureCause: (error, answer) => customFailureCause(error) ?? hermesFailureCause(error, answer),
     failureReport: HERMES_FAILURE_SUMMARY,
+    failureFromReply: hermesReportedFailure,
     emptyReplyChunk: HERMES_EMPTY_REPLY_NOTICE,
     catalogAsMcpTools: true,
     quietAnswerMarker: true,
   },
   kimi: {
     ...CUSTOM_ACP_FLAVOR,
+    mcpToolCheck: "kimi",
     mcpToolsFixedAtStart: true,
     staleSession: kimiStaleSession,
     unsentBackgroundTurns: true,

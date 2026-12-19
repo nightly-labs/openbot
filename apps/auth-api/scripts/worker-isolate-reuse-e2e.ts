@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -19,6 +20,7 @@ const MACHINE_TOKEN = "host-machine-token-0001";
 const SESSION = "remote-session-1";
 const WRITE_SQL = /^\s*(INSERT|UPDATE|DELETE|REPLACE)\b/iu;
 const AUTH_SQL = /\b(auth_sessions|auth_session_changes|users)\b/u;
+const activeBatch = new AsyncLocalStorage<number>();
 const AUTH_WEBHOOK_URL = "https://signal.openbot.test/v1/auth-events";
 const SECOND_SESSION = "remote-session-2";
 
@@ -65,7 +67,6 @@ class World {
   primaryVersion = 1;
   replicaVersion = 1;
   batches = 0;
-  activeBatch: number | null = null;
   gate: ((sql: string, values: readonly SQLInputValue[]) => Promise<void>) | null = null;
   readonly queries: Query[] = [];
 
@@ -99,7 +100,7 @@ function statement(
     world.queries.push({
       instance,
       write,
-      batch: world.activeBatch,
+      batch: activeBatch.getStore() ?? null,
       sql: sql.trim().replace(/\s+/gu, " ").slice(0, 70),
     });
     const result = await call(
@@ -126,14 +127,11 @@ function statement(
 
 async function batch<T>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
   world.batches += 1;
-  world.activeBatch = world.batches;
-  const results: D1Result<T>[] = [];
-  try {
+  return activeBatch.run(world.batches, async () => {
+    const results: D1Result<T>[] = [];
     for (const entry of statements) results.push(await entry.all<T>());
-  } finally {
-    world.activeBatch = null;
-  }
-  return results;
+    return results;
+  });
 }
 
 function session(constraint: string): D1DatabaseSession {
@@ -367,6 +365,7 @@ interface Counts {
 }
 
 interface Outcome {
+  creditReadRounds?: number[];
   status: number;
   code: string | null;
   bookmark: string | null;
@@ -438,6 +437,39 @@ function bearer(bookmark: string | null = null): Record<string, string> {
 
 function creditsRequest(bookmark: string | null = null) {
   return send("/v1/me/credits", { headers: bearer(bookmark) });
+}
+
+async function measuredCreditsRequest(bookmark: string | null = null): Promise<Outcome> {
+  const creditReadRounds: number[] = [];
+  let pending: Promise<void> | null = null;
+  let started = 0;
+  world.gate = async (sql) => {
+    if (WRITE_SQL.test(sql) || AUTH_SQL.test(sql)) return;
+    started += 1;
+    pending ??= new Promise<void>((resolve) => {
+      setImmediate(() => {
+        creditReadRounds.push(started);
+        started = 0;
+        pending = null;
+        resolve();
+      });
+    });
+    await pending;
+  };
+  try {
+    return { ...(await creditsRequest(bookmark)), creditReadRounds };
+  } finally {
+    world.gate = null;
+  }
+}
+
+function twoCreditReadRounds(result: Outcome): boolean {
+  return (
+    result.counts.accountRoundTrips === 4 &&
+    result.creditReadRounds?.length === 2 &&
+    result.creditReadRounds[0] === 3 &&
+    result.creditReadRounds[1] === 1
+  );
 }
 
 function ticketRequest() {
@@ -553,18 +585,18 @@ function creditsAre(
 
 async function creditCases() {
   world = seededWorld();
-  const valid = record("credits: valid session with the welcome grant", await creditsRequest());
+  const valid = record("credits: valid session with the welcome grant", await measuredCreditsRequest());
   check(
     "credits: a valid session gets the exact balances",
     creditsAre(valid, { balance: 65, welcome: 10, servers: SERVER }),
     valid,
   );
   check(
-    "credits: the account reads use two round trips (main, then billing server balances) and no welcome-grant SELECT",
-    valid.counts.accountRoundTrips === 2 &&
+    "credits: three reads run in parallel before the server balances read with no welcome-grant SELECT",
+    twoCreditReadRounds(valid) &&
       valid.counts.primaryWrites === 0 &&
       !valid.queries.some((query) => query.includes("SELECT 1 AS issued FROM credit_grants")),
-    valid.counts,
+    { counts: valid.counts, rounds: valid.creditReadRounds },
   );
   check("credits: the route builds no control plane", valid.counts.controlPlaneBuilds === 0, valid.counts);
 
@@ -575,13 +607,13 @@ async function creditCases() {
     creditsAre(first, { balance: 65, welcome: 10, servers: SERVER }) && first.counts.primaryWrites === 3,
     first,
   );
-  const second = record("credits: second visit after the welcome grant", await creditsRequest(first.bookmark));
+  const second = record("credits: second visit after the welcome grant", await measuredCreditsRequest(first.bookmark));
   check(
-    "credits: the next visit with the returned bookmark writes nothing and uses two account round trips",
+    "credits: the next visit with the returned bookmark writes nothing and uses two rounds of reads",
     first.bookmark !== null &&
       creditsAre(second, { balance: 65, welcome: 10, servers: SERVER }) &&
       second.counts.primaryWrites === 0 &&
-      second.counts.accountRoundTrips === 2,
+      twoCreditReadRounds(second),
     second,
   );
   const noBookmark = record("credits: next visit with no bookmark on a stale replica", await creditsRequest());

@@ -35,6 +35,7 @@ import type { ProcessLaunch } from "../process-launch";
 import { type AccountReadResult, CLAUDE_CLI_API_KEY_ACCOUNT_TYPE } from "./../protocol";
 import { ProviderSignInError } from "../provider-client-effects";
 import {
+  type BuiltInProviderDriver,
   isKeyAccountSupport,
   type ProviderAccountSupport,
   type ProviderHomeAccountSupport,
@@ -164,7 +165,7 @@ export class ProviderAccounts {
     return provider === "acp" ? undefined : requireProviderDriver(provider).accounts;
   }
 
-  static signOutCommand(provider: AgentProviderId): ProviderHomeAccountSupport["signOut"] {
+  static signOutCommand(provider: AgentProviderId): BuiltInProviderDriver["signOut"] {
     return homeSupport(provider)?.signOut ?? requireProviderDriver(provider).signOut;
   }
 
@@ -706,6 +707,11 @@ export class ProviderAccounts {
       .map((account) => account.id);
   }
 
+  recentUsage(accountId: string): AccountUsageLimit | null {
+    if (this.#usageFailures.has(accountId) || !this.#usageGate(accountId).hasRecentReading()) return null;
+    return this.keptUsage(accountId);
+  }
+
   keptUsage(accountId: string): AccountUsageLimit | null {
     return this.#usage.get(accountId)?.limit ?? null;
   }
@@ -1109,6 +1115,7 @@ export class ProviderAccounts {
       const limit = { ...first, id: account.provider, accountId: account.id };
       this.#usage.set(account.id, { limit, resetCredits });
       this.#usageFailures.delete(account.id);
+      this.#usageGate(account.id).recordReading();
       this.#usageGate(account.id).succeeded();
       return limit;
     });
@@ -1124,7 +1131,7 @@ export class ProviderAccounts {
       return yield* accountFailure(
         sourceText("error.provider.signOutUnsupported", { provider: providerLabel(provider) }),
       );
-    yield* this.#runSignOut(provider, cli, command, {}).pipe(
+    yield* this.#runSignOut(provider, cli, typeof command === "function" ? command(cli) : command, {}).pipe(
       Effect.mapError((error) => accountFailure(this.#message(provider, error))),
     );
   });

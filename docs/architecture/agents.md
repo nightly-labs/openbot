@@ -188,6 +188,17 @@ destination gets the answer of a failed run whose delivery completed; a provider
 answer and sends nothing. Outside a routine run the tool returns the same error as
 `routine_no_update`.
 
+The scheduler counts consecutive provider failures for each active agent routine. A scheduled
+delivery must have a turn ID and end with `failed`. A missed run does not count. A successful run,
+a task failure reported by the agent, an interruption, a test run or a change to the routine starts
+a new count. The last run event holds `providerFailures` so a restart keeps the count. Older events
+without this field count as zero. The third failure adds one `turn-failure-notice` to the chat with
+the routine card in the same database transaction. A routine that runs in the main chat gets the
+same notice there. A retry of the same turn does not add another warning. If the user deleted
+the source thread, OpenBot keeps the warning in the existing routine thread without a new card.
+The notice includes the routine name after redaction. It does not go to the result destination.
+The trigger, next run time and active state stay the same.
+
 When the only answer is the marker, a routine run, including a Test run, keeps the marker out of
 the conversation and its preview. The provider history import
 (`src/backend/provider-history-import.ts`) decides from the staged items alone: in a turn that a
@@ -233,7 +244,8 @@ keeps the script name.
 A follow-up belongs to a person. The list includes all connected servers that support
 `follow-ups-v1`. Each host keeps its own records under the local member ID. The client joins
 the lists in memory, using the server ID and item ID together. It ranks up to three items for
-Today. A pinned item comes first. An imminent deadline takes priority over a missed deadline.
+Today. For one hour, the host keeps the items from the latest private alert in Today.
+Pinned items have priority for the remaining places. An imminent deadline takes priority over a missed deadline.
 For new tasks without a date, replies, blockers, and promises come before suggestions for a goal.
 For undated work of equal priority, the first item from each server comes before a second item
 from the same server.
@@ -245,9 +257,10 @@ History shows completed and dismissed items. The client sends each change to the
 host. Opening the source selects that host and locates the message.
 
 One switch controls Proactivity for this user on all supported servers.
-Open Settings > Proactivity on desktop, web or mobile. The tab shows examples and personal
-topic switches. The information button hides or shows the topics. Deadlines, Replies and
-Next steps are on by default. Ideas is off by default. An idea appears only in the list.
+Open Settings > Proactivity on desktop, web or mobile. On desktop and web, the Topics
+tab opens first. It shows the four topic switches with examples. The main switch stays
+above the tabs. Deadlines, Replies and Next steps are on by default. Ideas is off by
+default. An idea appears only in the list.
 The main switch pauses or resumes the selected topics. Turning off the last topic pauses
 Proactivity and keeps that topic for the next resume. Selecting a topic while paused starts
 only that topic. The agent identifies open plans and follows changes in chat. If you send
@@ -265,22 +278,33 @@ stop following the reminder. A draft opens only on request.
 An alert opens Today for the server that sent it. If that server is unavailable,
 the user can select All your servers to see other servers.
 
-Open Servers on the same tab to select which servers can check in. Each supported
-server starts selected. You can change the selection while Proactivity is paused. You can
+Open Servers below the topic switches on desktop and web to select which servers can check in. Each supported
+server starts selected. The count shows the selected, available servers out of all servers.
+The list explains why you cannot select a server. The client sends no request to a server
+that does not support follow-ups. You can change the selection while Proactivity is paused. You can
 search by name if you have more than six servers. An offline server must reconnect before
 you can change its selection. Turning a server off stops checks and alerts for your account
 on that server. You stay connected and keep your sources and saved follow-ups.
 
-Open Proactivity data for saved follow-ups, source permissions and data deletion.
+On desktop and web, select Follow-ups to see saved items. In Alerts, set one time window
+for all servers. Turn off Notify me to pause alerts and keep the saved hours and message choices.
+Sources shows what each server can check and the last check, current work or a problem.
+Select Edit to change permissions or delete your data on that server. The host masks the
+mailbox names. The client numbers identical labels from older hosts in order of mailbox ID.
+Sources also shows the next check when one is scheduled. A chat card for `proactivity.enabled`
+opens these settings on desktop, web and mobile. The agent can find the setting by its
+translated title or the name of the Follow-ups tab.
 
 A new account needs no setup. A current client sends the device time zone at the first
 connection. It keeps the saved time zone after the first settings change. Until then, a device
 in a different time zone can change the saved zone only once in 12 hours, so two devices do not
 switch it at each connection. A joined server
 starts automatic checks for a member after the first status request from a supported client.
-A direct, completed chat queues that person's new messages for review after one minute.
+A direct, completed chat usually queues that person's new messages for review after one minute.
 A welcome message, a routine, a channel message and an agent reply do not start a review.
-The host skips short acknowledgements. If a chat review fails, later messages in the same
+The host skips short acknowledgements and empty sources. With no custom priorities, it can
+skip an unrelated question before a standard review. Different project references keep
+unrelated plans out of the review. If a chat review fails, later messages in the same
 chat wait for the retry. Other chats can still proceed. A review uses short IDs that refer
 only to the open items in that request. The host ignores an ID that it did not send.
 The host checks the sender, chat access and source text again. It removes references to missing
@@ -310,7 +334,7 @@ Undo change checks the current version and restores the previous one. Reopen in 
 restores the task that was open before the user reported completion or cancellation.
 The host records the message time that it processed, so an old message cannot repeat the change.
 
-If the same person has a pending review or an open request for a reply in this chat, the
+If the same person has a related pending review or an open request for a reply in this chat, the
 agent can get a short instruction in a main chat turn. It asks the agent to check the chat
 for a condition that affects the requested action. The agent should ask once if the answer
 is still necessary.
@@ -355,7 +379,7 @@ a private alert for a plan that is still due.
 A successful check-in uses the usual reply notification. The agent's thread history keeps
 the context. If the provider cannot start a turn or the turn fails before it gives an
 answer, the host can send one private alert that opens Proactivity. The host records the
-day of the alert to prevent duplicate alerts. It suppresses the extra failure notification.
+alert for each reminder version to prevent duplicates. It suppresses the extra failure notification.
 A user stop does not trigger a private alert.
 A check-in by itself cannot start a plan continuation or a request for reply suggestions.
 
@@ -369,27 +393,52 @@ phones show it as a normal reply that opens the chat. If the agent has a running
 the host waits one minute and tries again until the deadline window ends. If the model is not
 available or the answer is refused, the host sends the private alert instead. The host
 keeps the last 20 posts per person.
-For up to two days, the next message in that private chat can give the agent the latest
-post and its open, unchanged reminders with redacted drafts. An explicit reply can refer
+For up to two days, a related message in that private chat can give the agent the latest
+post and its open, unchanged reminders with redacted drafts. A short acceptance must
+follow that post directly. An explicit reply can refer
 to a specific post. The host checks the provider, account and sole viewer again first.
 It omits a combined post if any item changed, closed, disappeared, or belongs to a paused topic.
 The data gives no permission to act.
 
-From the first eligible main chat message, the agent gets a short instruction about
+For a possible plan or change in the main chat, the agent can get a short instruction about
 Proactivity. When the user shares or changes a plan, the agent should reply in one short line.
 It can mention a check-in for a new plan if the message fits in the source quote and
 gives one clear time in the next seven calendar days, including today. The agent must be
 able to start reminder turns. Alerts and the commitment topic must be on. The person must
-be the only viewer and have reviews left today. The deadline must be at least one hour
-away and fall between one hour after the start hour and the end hour. If the host already
-sent today's alert, the deadline must be on a later day.
+be the only viewer. The deadline must be at least one hour
+away and fall between one hour after the start hour and the end hour. The agent avoids
+a promise if the next retry is too late or a spending limit blocks the review.
 The host can still review a message with several times. A promise to check in before
 a future event does not start another turn immediately.
 
 The host waits for a free model slot and gives foreground work priority. An explicit review
-can include up to 12 of the person's last messages from the last week. The daily limit is
-12 model reviews per member on each server. A pause keeps existing items. Deletion also stops
-the server from starting more reviews for that person. Neither action resets the daily limits.
+can include up to 12 of the person's last messages from the last week. That number applies to
+one request. All agents can review new work throughout the day. A pause keeps existing items.
+Deletion also stops the server from starting more reviews for that person.
+
+The host sets the delay for each member, agent, provider account and source separately.
+It groups ordinary chat messages for one minute, or 15 minutes for the primary agent.
+After two reviews with no useful change it waits 15 minutes. After three it waits one
+hour. A useful change restores the normal delay. The host also reduces the count by
+one for every two hours without a review. A deadline, correction or reply about an open
+task can bring a chat review forward. The host shortens the wait for a pending reminder.
+A new message cannot postpone a review that is already due. Each mailbox has its own delay. An active
+reply check can verify new mail immediately. Check now skips the wait for more messages.
+It keeps provider retry times and spending limits in effect. If the owner sets a shared
+budget for a provider account, each agent on that account reserves the estimated cost before
+it sends a review. Standard reviews use the shared budget only. The primary agent also
+checks the member's budget. The host records costs for all reviews, including reviews
+before the owner sets a budget that day. It waits for the review to finish before it
+uses the cost report. At startup and on a retry it checks for saved charges from other
+members of the same provider account. A change to the shared budget wakes affected reviews.
+
+The server keeps the full number of standard reviews locally. The released
+`follow-ups-v1` response can report only the first 12 in `reviewsToday`. This field never
+controls scheduling. Older clients can still show a fixed limit of 12 for an updated
+server. Updated clients omit the counter. They use the old `budget` reason only for
+the daily limit on an older server. Updated servers send spending issues through
+`proactive-assistance-v1`, including for members with no primary agent. At startup
+an updated server resumes work that the old daily limit held until midnight.
 
 The personal switch, topic codes, alert hours and time zone use the account profile.
 `PUT /v1/me/follow-ups` accepts only the current revision. A stale write returns 409. The
@@ -446,10 +495,33 @@ the agent and has fewer than five checks. While GitHub or the "waiting" topic is
 shows no stopped checks and refuses Watch again. A change of mailbox removes its references and pending
 reviews.
 
+When Replies is on, a chat review can identify a wait for a reply or approval from one
+person. The agent must have a selected mailbox. The host checks the quoted name, subject
+and deadline against the original message. It holds a private draft until the deadline.
+For “before Friday” the wait ends at the start of Friday in the saved time zone. For
+“by Friday” it ends at the end of Friday. A stated time takes priority.
+
+New mail starts a local check. The host checks the sender against the single recipient
+of the original message in Sent. It checks both subjects, the recipient name, the dates
+and the original message ID. Only one plan can match. For an approval, the new text must
+also clearly confirm approval. The host checks the message again before it records the
+result. An unverified reply cannot confirm a plan. At the deadline the host can offer a
+private draft. Both outcomes stop the check without a model call. The chat item stays
+open for the user. A late reply cannot change the result. Alert hours, snooze and the
+primary agent's message switch still apply. After one day the host sends no late alert.
+Dismiss or remove the mailbox to stop a pending check.
+
+If the mailbox is unavailable after a standard review, the host keeps the redacted
+result for up to two days from receipt. It checks the source, provider and settings
+before it reuses the result. A changed message invalidates the result.
+
 Status requests carry personal preferences or null. A status response has a single ready flag.
 The host sends a change event only to the same member's supported connections. The event has a
-ready flag and an alert flag. An alert needs a deadline with a time or a current failed check.
-Each server allows one batch of check-ins per person per local day. The default hours are
+ready flag and an alert flag. A standard alert needs a deadline with a time, a current failed check
+or the result of a reply check. The host selects up to three eligible reminders in order
+of urgency. Today does not limit delivery. There is no daily limit on alerts.
+The host uses the time of the last contact and recent unanswered reminders to space alerts.
+It reduces the delay as the deadline or the end of alert hours approaches. The default hours are
 09:00 to 19:00. The usual alert time is four hours before the deadline. For a plan in chat,
 the host also waits until two hours after the message or one hour before the deadline,
 whichever comes first. For a short plan, the minimum wait is ten minutes or half the time
@@ -458,6 +530,137 @@ and queued chats with the same agent and for review of later messages. It stops 
 An early deadline can use the last alert hour of the previous day. The usual workflow
 notification rules apply. See [Privacy](../../PRIVACY.md#data-stored-on-the-openbot-computer)
 for data sent to providers and retention periods.
+
+### Primary agent
+
+On desktop and web, open Primary agent below the topic switches to select one agent per server.
+The picker shows the background model next to each agent name. A change to the model or provider
+account stops new reviews until the user confirms the choice. The main Proactivity switch, server
+selections, allowed agents, topics, alert hours and source permissions still apply.
+The selection grants no new access.
+
+When you select a new agent, suggestions stay in Follow-ups. Turn on Send me suggestions
+to allow the agent to contact you. A change to this switch takes effect immediately on a
+saved agent. If you are editing the agent or its budget, Save applies the changes together.
+Each server keeps its own choice. Timing is automatic. A change to this switch preserves
+any frequency saved on another client.
+
+Open Budget next to the agent to change a daily budget or keep part of your plan
+for other tasks. Enter an amount in US dollars or clear the field for no limit. Select Details
+to see the exact costs, reserved amounts and reset time.
+
+Check-in routines are independent. People who can manage the agent can see active routines
+that match the check-in instruction or schedule, and can pause them in Routines.
+
+Migration 86 adds `proactive_assistance` for member state and `proactive_assistance_accounts`
+for shared provider costs and limits. Both stay on the host. The released follow-up queue and
+routine timer serve all clients. Each signal goes to one reviewer. Standard checks and primary
+agent checks keep separate counts. Neither has a daily request limit.
+
+1. The host groups changes for a minute. It can wait 15 minutes for less urgent chat messages,
+   or an hour after three reviews without a useful result. It checks recent references locally
+   every four hours while there is work. An idle timer never starts a model.
+2. The host can match a meeting to an arrival on the same local day. It checks the place,
+   time and person. An example, a question or a tentative plan does not confirm a meeting.
+   A time change can create a conflict or remove one. A new delay after a recovery can
+   trigger a review. A restatement keeps the draft, its sources and its snooze time.
+   One message can contain both plans. Each keeps its own time and refers to the same
+   message. A draft links to that message once. If a change affects only one plan, the
+   other stays available. A short time change with a name must identify one meeting.
+   If one arrival is too late for several meetings, the host selects the earliest meeting.
+   The host can also match a pending chat plan to new mail in the mailbox assigned to
+   the primary agent. An approval needs a unique reference and a matching address. A name
+   alone is insufficient. The host checks the thread and Sent again before delivery.
+   If the confirmation fails, the host keeps the redacted review with the pending mail
+   for up to two days. A retry checks the source, settings and linked plan before it can
+   reuse the result. It does not call the model again. Mail cannot close a chat reminder.
+3. The host selects up to three related plans and sends the model redacted evidence without
+   tools. The first review uses no extra reasoning when the model offers that option.
+   For a schedule conflict alone, the host sends the two statements, their local times
+   and the delay in minutes. The model can return a message and a draft or decline to
+   suggest anything. The host attaches the original quotes and checks them again.
+   The host detects the language of the latest plan locally. It asks for both fields in
+   that language and script. It checks each field separately. In all app languages,
+   it can replace a field in the wrong language with a translation that uses the
+   verified times. This needs no extra call. Unclear wording stays unchanged.
+   In other languages, two explicit times on the same day and a shared place can
+   trigger one review. The model must confirm that the earlier plan is the user's
+   meeting and the later plan is their arrival. The host keeps a correct reply and
+   drops a clear mismatch when it has no translation. It records the roles of the
+   confirmed times so a time change can clear a draft without another review.
+   A focused investigation uses the usual background setting. For an approval, the model
+   can request one additional excerpt of the linked chat message. A request to send, book
+   or pay is outside this review. The host does not retry an invalid response.
+   A later correction can invalidate the result.
+4. After the provider starts a private thread and before it receives the prompt, the host
+   claims the work and reserves its estimated cost in one
+   SQLite transaction. A member can set a daily budget and a plan reserve. An owner can set
+   a shared daily budget for the provider account. The host stores both budgets in whole
+   US cents. A limit requires a known price and complete prior usage. With no limit,
+   unknown pricing needs explicit consent.
+   Session IDs link the requests to saved usage deltas. A late report can settle a pending
+   charge once. Daily cost periods use UTC. A clock change cannot move a period backward.
+   A plan reserve needs a provider reading from the last ten minutes. A poll that returns
+   a cached result does not change the reading time.
+5. The host saves up to 20 suggestions. A conflict expires at the earlier event. Other
+   suggestions expire after two days. The user can see evidence and edit or copy a draft.
+   Useful records a rating and leaves the draft unsent. The host gives a type more
+   priority within its group when its latest rating is Useful. A conflict in the next 24
+   hours has priority over other suggestions. Later defers a suggestion for up to two hours.
+   Stop suppresses that type until the user resets it. The user can reset the ratings after
+   one response. The host keeps ratings for 14 days.
+
+When a user enables messages, the host schedules each suggestion separately. There is no
+daily message count to reach or fixed interval between messages. The host uses only local
+data to set the time. The first suggestion can arrive as soon as the alert hours allow.
+
+- The host uses the time of the last suggestion or timed reminder as its reference.
+  The base wait for an optional next step is 30 minutes. The host still honors saved
+  Quiet and Active settings with base waits of 60 and 15 minutes, respectively.
+  A verified approval or conflict starts with half the wait of an optional next step.
+- A Useful rating shortens the base wait for similar work. Each unanswered suggestion adds
+  a separate wait. Its weight halves every four hours. Earlier Useful ratings do not
+  shorten this extra wait. A reply removes the extra wait for that suggestion without a
+  new model call. A dismissal slows that type. A clear “No thanks” to one
+  suggestion has the same effect and keeps the private draft. With more than one
+  unanswered suggestion in chat, the user must reply to the specific message.
+  A review that finishes later keeps the user's reply. Repeated dismissals increase
+  the delay. A Useful rating for that type clears the delay. Earlier ratings in a series
+  have half the weight for each day of age.
+- A conflict can shorten the wait to leave time to act before the first event or the
+  last available alert hour. The host still respects Later, Stop, active chats, alert
+  hours and the user's alert switches. A timed reminder takes priority. The host chooses
+  one ready suggestion and calculates the next time after delivery.
+
+Delivery reuses the saved result and the private chat or alert path. A stable message ID
+prevents another post after a restart. Reply context is limited to one current offer.
+The primary agent never needs an extra model call to deliver a message.
+
+A private alert contains no suggestion text. With the main window or browser tab in focus,
+the app shows a short notice. Open takes the user to the private list on the correct server.
+Other tabs stay silent. Background alerts still use the system notification. Both paths use
+the same server mute and notification rules. The desktop notice event carries only the server ID.
+On desktop and web, opening Follow-ups clears the private notice. Opening Primary agent
+or Sources leaves it visible. Select More on a suggestion to snooze it or give feedback.
+The phone shows the private list on the Primary agent screen and in Proactivity data.
+Edits to a draft stay in the open form. They do not change the stored suggestion.
+
+When the remaining allowance is unknown, a positive reserve pauses model requests. The form
+warns before saving. A zero reserve permits checks when the provider gives no information.
+A known zero allowance still pauses checks.
+
+Desktop, web and mobile use the optional `proactive-assistance-v1` capability.
+`POST /v1/proactive-assistance/list` takes an empty object. Changes go to
+`POST /v1/proactive-assistance/change` with the last revision. Offer actions also require
+the offer version. The host checks access and uses the member from the session.
+Clients refresh on the existing member-only event. No private text goes into that event.
+An older client can still pause checks and remove sources. An older host has no primary agent controls.
+
+Run `bun scripts/proactive-assistance-e2e.ts` for the host cases. The script uses a test clock,
+a temporary database and a recording model. It writes the results to
+`.openbot-build/proactive-assistance/report.json`. To check the shared controls, start this
+worktree's Storybook. Run `bun scripts/proactive-assistance-ui-e2e.ts --storybook=<url>`
+with its local URL. The screenshots and `ui.json` go to the same directory.
 
 ## Routine sessions
 
@@ -1209,7 +1412,13 @@ open tasks (`INPUT_LIMITS.agentTasks`, the size of the task list), so each open 
 limit, `start_task` archives nothing. When a new task would leave no free place, it archives the oldest
 idle tasks that the agent started, that hold no teammate request and that have no message from a person,
 to keep one place free for a new thread of the user, a branch or a routine (#20815). When no task
-qualifies, the new task can take the last place, and at the limit `start_task` fails. A message to a
+qualifies, the new task can take the last place, and at the limit `start_task` fails. When the user starts a
+new thread or a branch, or restores a thread, at the limit, OpenBot archives the oldest open thread that is finished, holds no
+teammate request, has no live side session and waits for no answer, approval or browser takeover of
+the user (`AgentTasks.#archiveOldestToFreeAPlace`, `AgentTasks.restore`, `waitsForUser` hook). Only when no thread qualifies
+does the start or restore fail. At start and then each hour, the host also archives each such thread with no activity for 14 days
+(`AgentTasks.archiveIdleThreads`, `IDLE_THREAD_ARCHIVE_MS`); a turn start, a turn end and a restore
+count as activity, reading does not. Routine threads are not part of either. A message to a
 running task waits in the task, or steers the turn when the agent's busy-message mode is "steer"
 and the provider steers natively, as in the main chat. Stop interrupts the task turn; close moves
 the task to "Closed" on the phone and to "Archived" on desktop and the web when no message of it waits, starts or runs, and reopen moves it back. Boot recovery registers the task threads and

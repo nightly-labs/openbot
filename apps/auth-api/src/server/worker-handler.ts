@@ -56,6 +56,7 @@ import { flushMembershipTruthCounts } from "./membership-truth";
 import { d1OverloadedRecently, observedD1 } from "./observed-d1";
 import {
   deliverDueRemoteAuthEvents,
+  deliverRolledBackHostEvents,
   notifyAccountProfileChanged,
   type RemoteAuthEventBindings,
   RemoteControlPlane,
@@ -190,12 +191,12 @@ export function createWorkerHandler(
     if (hostRedirect) return hostRedirect;
     if (isAccountLiveRequest(request)) {
       const { accountLiveResponse } = await import("./account-live-route");
-      return accountLiveResponse(request, bindings);
+      return withOverloadRetryAfter(await accountLiveResponse(request, bindings));
     }
     const liveHostId = hostLiveHostId(new URL(request.url).pathname);
     if (liveHostId !== null) {
       const { hostLiveResponse } = await import("./host-live-route");
-      return hostLiveResponse(request, liveHostId, bindings);
+      return withOverloadRetryAfter(await hostLiveResponse(request, liveHostId, bindings));
     }
     if (isMissingAssetRequest(request)) return missingAssetResponse();
     if (request.method === "GET" && new URL(request.url).pathname === "/billing/checkout-return") {
@@ -279,7 +280,9 @@ export function createWorkerHandler(
             return runAttempt(currentRequest);
           },
           {
-            canRetry: () => currentRequest.body === null || nextClone !== null,
+            canRetry: () =>
+              currentRequest.headers.get("Upgrade")?.toLowerCase() !== "websocket" &&
+              (currentRequest.body === null || nextClone !== null),
             onRetry: (response) => {
               void response?.body?.cancel().catch(() => undefined);
               if (nextClone) {
@@ -325,6 +328,15 @@ export function createWorkerHandler(
       const runTruthTask = <A, E>(work: () => Effect.Effect<A, E>): Promise<Exit.Exit<A, E>> =>
         withHostD1Truth(bindings, () => runApiEffect(Effect.exit(work()))).catch((error) => Exit.die(error));
       if (controller.cron === SIGNAL_ENTRY_CRON) {
+        const runHostCopy = async () => {
+          const copy = await runApiEffect(Effect.exit(tickHostD1(bindings, controller.scheduledTime)));
+          const host = bindings.HOST_DB;
+          if (!host || Exit.isFailure(copy) || !copy.value?.afterRollback) return;
+          const result = await runTruthTask(() =>
+            deliverRolledBackHostEvents(bindings, host, controller.scheduledTime),
+          );
+          if (Exit.isFailure(result)) console.warn("Host event delivery after rollback failed.");
+        };
         const [, , delivery] = await Promise.all([
           runSignalEntryCheck(bindings),
           runApiEffect(Effect.exit(retryPendingHostStateInvalidations(bindings, controller.scheduledTime))),
@@ -336,7 +348,7 @@ export function createWorkerHandler(
           runTruthTask(() => applyAppsHostChanges(bindings, hostD1WriteTruth(bindings))).then(() =>
             runApiEffect(Effect.exit(tickAppsD1(bindings, controller.scheduledTime))),
           ),
-          runApiEffect(Effect.exit(tickHostD1(bindings, controller.scheduledTime))),
+          runHostCopy(),
           runApiEffect(
             tickSessionTruthMinute(bindings, controller.scheduledTime).pipe(
               Effect.andThen(tickSessionTruthSweep(bindings, controller.scheduledTime)),

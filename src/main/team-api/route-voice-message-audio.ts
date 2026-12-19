@@ -1,7 +1,5 @@
 import { agentHearsAudio } from "@openbot/contracts/agent-providers";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { canAdministerServer } from "@openbot/contracts/ipc";
-import { isString } from "@openbot/contracts/runtime-values";
 import {
   VOICE_MESSAGE_AUDIO_CAPABILITY,
   VOICE_MESSAGE_AUDIO_ROUTES,
@@ -10,16 +8,17 @@ import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { TeamApiAdmin, TeamApiAgents } from "./dependencies";
 import { HttpError } from "./http-error";
-import { countSentMessage, type RouteOutcome, type TeamApiRequestContext } from "./request-context";
-import { memberSender, readJson, requireAdmin, requireAgentLevel, stringField } from "./request-helpers";
+import type { RouteOutcome, TeamApiRequestContext } from "./request-context";
+import { readJson, requireAdmin, requireAgentLevel, stringField } from "./request-helpers";
+import { sendConversationMessage } from "./route-agent-conversation";
 
 export async function routeVoiceMessageAudio(
   context: TeamApiRequestContext,
-  agents: Pick<TeamApiAgents, "listAgents" | "sendMessage">,
+  agents: Pick<TeamApiAgents, "listAgents" | "meetEnabled" | "sendMessage">,
   admin: TeamApiAdmin | undefined,
   hiddenAgentIds: ReadonlySet<string>,
 ): Promise<RouteOutcome> {
-  const { method, url, capabilities, member, request, json } = context;
+  const { method, url, capabilities, request, json } = context;
   const path = url.pathname;
   if (method !== "POST" || !Object.values<string>(VOICE_MESSAGE_AUDIO_ROUTES).includes(path)) return "unmatched";
   const settings = admin?.agentHost;
@@ -27,7 +26,7 @@ export async function routeVoiceMessageAudio(
   if (!settings || !voiceAudio || !capabilities.has(VOICE_MESSAGE_AUDIO_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.voiceAudioUnsupported"));
   if (path === VOICE_MESSAGE_AUDIO_ROUTES.settings || path === VOICE_MESSAGE_AUDIO_ROUTES.update) {
-    requireAdmin(member);
+    requireAdmin(context.member);
     const change = await readJson(request);
     if (path === VOICE_MESSAGE_AUDIO_ROUTES.settings) return json(200, voiceAudio.read());
     return json(
@@ -50,27 +49,11 @@ export async function routeVoiceMessageAudio(
   requireAgentLevel(context, agentId, "chat");
   const hearingModels = settings.listAudioModels().map((model) => ({ ...model, hearsAudio: true }));
   if (!agentHearsAudio(agent, hearingModels)) throw new HttpError(400, sourceText("error.team.voiceAudioUnsupported"));
-  return json(
-    202,
-    countSentMessage(
-      context,
-      body,
-      await runCauseEffect(
-        agents.sendMessage(
-          {
-            agentId,
-            text: stringField(body, "text", true, INPUT_LIMITS.messageText),
-            attachmentDraftIds: [],
-            replyToMessageId: null,
-            voiceRecordingDraftId: stringField(body, "voiceRecordingDraftId"),
-            ...(isString(body.clientMessageId) ? { clientMessageId: body.clientMessageId } : {}),
-          },
-          memberSender(member),
-          isString(body.timezone) ? body.timezone : undefined,
-          context.fromChrome,
-          canAdministerServer(member.role),
-        ),
-      ),
-    ),
-  );
+  return sendConversationMessage(context, agents, body, {
+    agentId,
+    text: stringField(body, "text", true, INPUT_LIMITS.messageText),
+    attachmentDraftIds: [],
+    replyToMessageId: null,
+    voiceRecordingDraftId: stringField(body, "voiceRecordingDraftId"),
+  });
 }

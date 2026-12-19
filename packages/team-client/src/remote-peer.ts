@@ -490,6 +490,7 @@ interface PeerState {
   offerSentAt: number | null;
   offerKind: "new connection" | "ICE restart" | null;
   localCandidates: Set<string>;
+  pendingCandidates: RTCIceCandidate[];
   remoteCandidates: Set<string>;
   hostProtocol: number | undefined;
   hostCapabilities: readonly string[];
@@ -797,7 +798,7 @@ export function createRemoteTeamPeer(
             "resume",
             `away ${Math.round(away / 1000)} s, ${state.connection?.connectionState ?? "no connection"}, ${decision}`,
           );
-        if (away >= peerLostAfterMs(state) && state.authenticated) {
+        if (state.authenticated && (away >= peerLostAfterMs(state) || state.connection?.connectionState === "failed")) {
           resumed("replace connection");
           void runPeerEffect(closePeer(actions.current.endSession, true));
         } else if (state.relay?.open && state.authenticated) {
@@ -1289,6 +1290,7 @@ export function createRemoteTeamPeer(
         offerSentAt: null,
         offerKind: null,
         localCandidates: new Set(),
+        pendingCandidates: [],
         remoteCandidates: new Set(),
         hostProtocol: hostProtocols.get(hostId),
         hostCapabilities: saved?.sessionId === bootstrap.sessionId ? saved.hostCapabilities : [],
@@ -1368,6 +1370,7 @@ export function createRemoteTeamPeer(
     state.channels = {};
     state.decoders = {};
     state.localCandidates.clear();
+    state.pendingCandidates = [];
     connection?.close();
   }
 
@@ -1640,22 +1643,12 @@ export function createRemoteTeamPeer(
             yield* peerDecode(() =>
               preparedConnection.setConfiguration({ iceServers: state.iceServers, bundlePolicy: "max-bundle" }),
             );
-            yield* peerDecode(() =>
-              sendSignal(state, {
-                type: "offer",
-                version: SIGNAL_PROTOCOL_VERSION,
-                connectionId,
-                channel: "team",
-                sdp,
-              }),
-            );
-            state.offerSentAt = Date.now();
-            state.offerKind = "new connection";
+            const sentAt = yield* peerDecode(() => sendOffer(state, connectionId, sdp, "new connection"));
             yield* notify(
               diagnosticCall(
                 state,
                 "offer-sent",
-                `new connection, made ${state.offerSentAt - state.preparedAt} ms before, ${candidateCounts(state.localCandidates)}`,
+                `new connection, made ${sentAt - state.preparedAt} ms before, ${candidateCounts(state.localCandidates)}`,
               ),
             );
             yield* notify(diagnosticCall(state, "signal-ready", `${state.iceServers.length} ICE servers`));
@@ -1692,20 +1685,8 @@ export function createRemoteTeamPeer(
           if (!current()) return;
           yield* peerCall(() => connection.setLocalDescription(offer));
           if (!current()) return;
-          yield* peerDecode(() =>
-            sendSignal(state, {
-              type: "offer",
-              version: SIGNAL_PROTOCOL_VERSION,
-              connectionId,
-              channel: "team",
-              sdp: requiredSdp(offer),
-            }),
-          );
-          state.offerSentAt = Date.now();
-          state.offerKind = "new connection";
-          yield* notify(
-            diagnosticCall(state, "offer-sent", `new connection, made in ${state.offerSentAt - startedAt} ms`),
-          );
+          const sentAt = yield* peerDecode(() => sendOffer(state, connectionId, requiredSdp(offer), "new connection"));
+          yield* notify(diagnosticCall(state, "offer-sent", `new connection, made in ${sentAt - startedAt} ms`));
         }
         return;
       }
@@ -1870,18 +1851,11 @@ export function createRemoteTeamPeer(
     state.iceRestartSentAt = null;
     state.iceRestartAt = null;
     connection.onicecandidate = (event) => {
-      if (state.connection !== connection) return;
-      if (event.candidate?.candidate) state.localCandidates.add(event.candidate.candidate);
-      if (!event.candidate?.candidate || !state.connectionId || !canSignal(state)) return;
-      sendSignal(state, {
-        type: "ice-candidate",
-        version: SIGNAL_PROTOCOL_VERSION,
-        connectionId: state.connectionId,
-        channel: "team",
-        candidate: event.candidate.candidate,
-        sdpMid: event.candidate.sdpMid || null,
-        sdpMLineIndex: event.candidate.sdpMLineIndex,
-      });
+      const candidate = event.candidate;
+      if (state.connection !== connection || state.closed || !candidate?.candidate) return;
+      state.localCandidates.add(candidate.candidate);
+      if (state.offerSentAt === null) state.pendingCandidates.push(candidate);
+      else if (state.connectionId && canSignal(state)) sendCandidate(state, state.connectionId, candidate);
     };
     connection.ondatachannel = (event) => {
       if (state.connection !== connection) return;
@@ -2908,22 +2882,39 @@ export function createRemoteTeamPeer(
       const startedAt = Date.now();
       state.localCandidates.clear();
       state.remoteCandidates.clear();
+      state.pendingCandidates = [];
+      state.offerSentAt = null;
       yield* peerDecode(() => connection.restartIce());
       const offer = yield* peerCall(() => connection.createOffer({ iceRestart: true }));
       yield* peerCall(() => connection.setLocalDescription(offer));
-      yield* peerDecode(() =>
-        sendSignal(state, {
-          type: "offer",
-          version: SIGNAL_PROTOCOL_VERSION,
-          connectionId,
-          channel: "team",
-          sdp: requiredSdp(offer),
-        }),
-      );
-      state.offerSentAt = Date.now();
-      state.offerKind = "ICE restart";
-      yield* notify(diagnosticCall(state, "offer-sent", `ICE restart, made in ${state.offerSentAt - startedAt} ms`));
+      if (state.closed || state.connection !== connection || state.connectionId !== connectionId) return;
+      const sentAt = yield* peerDecode(() => sendOffer(state, connectionId, requiredSdp(offer), "ICE restart"));
+      yield* notify(diagnosticCall(state, "offer-sent", `ICE restart, made in ${sentAt - startedAt} ms`));
     })();
+  }
+
+  function sendOffer(state: PeerState, connectionId: string, sdp: string, kind: NonNullable<PeerState["offerKind"]>) {
+    sendSignal(state, { type: "offer", version: SIGNAL_PROTOCOL_VERSION, connectionId, channel: "team", sdp });
+    state.offerSentAt = Date.now();
+    state.offerKind = kind;
+    if (state.pendingCandidates.length === 0) return state.offerSentAt;
+    const included = new Set(sdpCandidateLines(sdp));
+    for (const candidate of state.pendingCandidates.splice(0)) {
+      if (!included.has(candidate.candidate)) sendCandidate(state, connectionId, candidate);
+    }
+    return state.offerSentAt;
+  }
+
+  function sendCandidate(state: PeerState, connectionId: string, candidate: RTCIceCandidate) {
+    sendSignal(state, {
+      type: "ice-candidate",
+      version: SIGNAL_PROTOCOL_VERSION,
+      connectionId,
+      channel: "team",
+      candidate: candidate.candidate,
+      sdpMid: candidate.sdpMid || null,
+      sdpMLineIndex: candidate.sdpMLineIndex,
+    });
   }
 
   function canSignal(state: PeerState): boolean {

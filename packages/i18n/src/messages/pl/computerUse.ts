@@ -20,6 +20,9 @@ export const messages = {
   "computerUse.unavailable.title": "Sterowanie komputerem nie jest jeszcze dostępne",
   "computerUse.permissions.title": "Uprawnienia systemowe",
   "computerUse.permissions.description": "Uprawnieniami zarządza macOS.",
+  "computerUse.browserProfileAccess.title": "Używaj zalogowanych profili przeglądarki",
+  "computerUse.browserProfileAccess.description":
+    "Wszyscy agenci z dostępem do tego komputera mogą korzystać ze zdalnego debugowania, aby uzyskać dostęp do Twoich kont w Chrome i innych obsługiwanych przeglądarkach. Zmiana ustawienia ponownie uruchamia funkcję obsługi komputera.",
   "computerUse.ready.title": "Sterowanie komputerem jest gotowe",
   "computerUse.ready.description":
     "OpenBot widzi aplikacje na tym komputerze i może ich używać. Ten system nie wymaga dodatkowych uprawnień.",

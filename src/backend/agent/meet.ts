@@ -31,7 +31,7 @@ import type { MeetWork } from "./meet-work";
 
 const logger = createOpenBotLogger("meet");
 const origin = "https://meet.google.com";
-const retry = /^(?:try again(?: now)?|retry|join again)[.!]?$/iu;
+const retry = /^(?:try again(?: now)?|retry|join again|spr[óo]buj (?:ponownie|jeszcze raz))[.!]?$/iu;
 const retryWindowMs = 30 * 60 * 1000;
 
 function invitation(message: ConversationMessage | undefined) {
@@ -72,8 +72,10 @@ function retryInvite(snapshot: ConversationSnapshot, sender?: ConversationMessag
       sourceTextValues(last.text, "status.agent.meetAdmitTimeout"));
   const browserFailureReply =
     last.author === "assistant" &&
-    /\bGoogle Meet\b/iu.test(last.text) &&
-    /\b(?:blocked|denied|refused|couldn't join|could not join|can't join|cannot join)\b/iu.test(last.text);
+    /\bMeet\b/iu.test(last.text) &&
+    (/\bnie dołączył[ae]m do (?:rozmowy|spotkania)\b/iu.test(last.text) ||
+      (/\bGoogle Meet\b/iu.test(last.text) &&
+        /\b(?:blocked|denied|refused|couldn't join|could not join|can't join|cannot join)\b/iu.test(last.text)));
   if (!failed && !browserFailureReply) return;
   const cutoff = now - retryWindowMs;
   for (let index = messages.length - 1; index >= 0; index--) {

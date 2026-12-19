@@ -449,6 +449,10 @@ export const messages = {
   "error.provider.kimiNotStarted": "Não foi possível iniciar o Kimi. Execute `kimi --version` em um terminal.",
   "error.provider.kimiVersionUnreadable": "Não foi possível ler a versão da CLI do Kimi.",
   "error.provider.kimiSignIn": "Entre com o Kimi Code para usar o Kimi.",
+  "error.provider.kimiAccessDenied":
+    "O Kimi recusou o acesso (HTTP 403). Verifique se o seu plano inclui o Kimi Code e o modelo selecionado.",
+  "error.provider.kimiRejectedRequest":
+    "O Kimi recusou a solicitação (HTTP {status}). Confira o modelo, os arquivos e os aplicativos conectados antes de tentar novamente.",
   "error.provider.devinSignIn": "Entre com o Devin para usar o Devin.",
   "error.provider.copilotSignIn": "Entre com o GitHub ou defina COPILOT_GITHUB_TOKEN para usar o GitHub Copilot.",
   "error.provider.mistralSignIn": "Entre com a Mistral ou defina MISTRAL_API_KEY para usar o Mistral.",
@@ -457,6 +461,10 @@ export const messages = {
     "Não foi possível iniciar o Hermes Agent. Execute `hermes --version` em um terminal.",
   "error.provider.hermesVersionUnreadable": "Não é possível ler a versão do Hermes Agent.",
   "error.provider.hermesSignIn": "Entre com o Nous Portal ou execute `hermes setup` em um terminal para usar o Hermes.",
+  "error.provider.hermesImageRejected":
+    "O modelo não conseguiu usar uma imagem desta conversa. Envie uma imagem menor ou use outro arquivo.",
+  "error.provider.hermesRequestInvalid":
+    "O modelo recusou o formato da solicitação do Hermes. Inicie uma nova conversa ou selecione outro modelo.",
   "error.provider.hermesTurnFailed":
     "O Hermes não conseguiu terminar este turno. Se a resposta dele der um motivo, siga o que ela diz. Se não, um servidor MCP deste agente pode estar indisponível: verifique-o na Loja, Apps, e envie sua mensagem de novo.",
   "error.provider.hermesProviderFailed":

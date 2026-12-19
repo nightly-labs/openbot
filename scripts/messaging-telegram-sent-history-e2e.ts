@@ -3,12 +3,14 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { messagingStatusChanges } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import type {
   TelegramCallMethod,
   TelegramCallParams,
   TelegramCallResult,
 } from "@openbot/contracts/signal-protocol/telegram-route";
+import { sourceTranslateFor } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
@@ -134,7 +136,7 @@ const credentials: MessagingCredentials = {
   retain: () => Effect.void,
 };
 
-async function boot<T>(use: (threads: MessagingThreads) => Promise<T>): Promise<T> {
+async function boot<T>(use: (threads: MessagingThreads, messaging: MessagingService) => Promise<T>): Promise<T> {
   const database = new OpenBotDatabase(userData);
   const store = new AgentStore(userData, home, database);
   const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
@@ -157,6 +159,8 @@ async function boot<T>(use: (threads: MessagingThreads) => Promise<T>): Promise<
   });
   const messaging = new MessagingService({
     threads,
+    locale: () => "pt",
+    statusPath: join(userData, "messaging-status.json"),
     agents: {
       listAgents: () => agents.listAgents(),
       respondToApproval: (input) => agents.respondToApproval(input),
@@ -176,7 +180,7 @@ async function boot<T>(use: (threads: MessagingThreads) => Promise<T>): Promise<
   });
   await runCauseEffect(messaging.start());
   try {
-    return await use(threads);
+    return await use(threads, messaging);
   } finally {
     await runCauseEffect(messaging.stop());
     await runCauseEffect(agents.stop());
@@ -218,10 +222,24 @@ try {
     );
   });
 
+  const input = { platform: "telegram", workspaceId: CHAT } as const;
+  const custom = "Já estou vendo isso, chefe…";
   let reportId = "";
   let replyId = "";
   let chainId = "";
-  await boot(async (threads) => {
+  await boot(async (threads, messaging) => {
+    const { defaults, texts } = await runCauseEffect(messaging.statusMessages(input));
+    assert.equal(defaults.working, sourceTranslateFor("pt")("status.messaging.working"));
+    await runCauseEffect(messaging.statusMessages({ ...input, texts: { failed: "Tente de novo." } }));
+    const updated = await runCauseEffect(
+      messaging.statusMessages({ ...input, texts: messagingStatusChanges(texts, { ...texts, working: custom }) }),
+    );
+    assert.equal(updated.texts.failed, "Tente de novo.");
+    const other = threads.store.ensureConnection("telegram", "-999", "Another group");
+    assert.equal(
+      (await runCauseEffect(messaging.statusMessages({ ...input, workspaceId: other.workspaceId }))).texts.working,
+      "",
+    );
     const connection = connectionOf(threads);
     assert.ok(connection, "The Telegram connection is missing.");
 
@@ -284,7 +302,14 @@ try {
     });
   });
 
-  await boot(async (threads) => {
+  await boot(async (threads, messaging) => {
+    await step("a custom status belongs to one chat and survives a restart", async () => {
+      const { texts } = await runCauseEffect(messaging.statusMessages(input));
+      assert.equal(texts.working, custom);
+      const reset = await runCauseEffect(messaging.statusMessages({ ...input, texts: { ...texts, working: "  " } }));
+      assert.equal(reset.texts.working, "");
+      return { custom, default: reset.defaults.working };
+    });
     await step("the sent posts are still in messaging_history after a restart", async () => {
       const read = await call(threads, "messaging_history", { connection: connectionOf(threads), place: CHAT });
       assert.ok(read.success, JSON.stringify(read.result));

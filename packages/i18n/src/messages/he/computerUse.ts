@@ -20,6 +20,9 @@ export const messages = {
   "computerUse.unavailable.title": "שליטה במחשב עדיין אינה זמינה",
   "computerUse.permissions.title": "הרשאות מערכת",
   "computerUse.permissions.description": "ההרשאות מנוהלות על ידי macOS.",
+  "computerUse.browserProfileAccess.title": "שימוש בפרופילי דפדפן מחוברים",
+  "computerUse.browserProfileAccess.description":
+    "כל הסוכנים שמורשים להשתמש במחשב הזה יכולים לגשת לחשבונות שלך ב-Chrome ובדפדפנים נתמכים אחרים באמצעות ניפוי באגים מרחוק. שינוי ההגדרה מפעיל מחדש את השימוש במחשב.",
   "computerUse.ready.title": "שליטה במחשב מוכנה",
   "computerUse.ready.description":
     "OpenBot יכול לראות אפליקציות במחשב הזה ולפעול בהן. המערכת הזו אינה דורשת הרשאה נוספת.",

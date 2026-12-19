@@ -109,6 +109,12 @@ async function startProbe(): Promise<Unstable_DevWorker> {
       define: { "import.meta.env.PROD": "false", "import.meta.env.DEV": "true", "import.meta.env.SSR": "true" },
       d1_databases: [
         { binding: "DB", database_name: "openbot-auth", database_id: "wallet-token-reads", migrations_dir: MIGRATIONS },
+        {
+          binding: "HOST_DB",
+          database_name: "openbot-hosts",
+          database_id: "wallet-hosts",
+          migrations_dir: join(APP, "migrations-hosts"),
+        },
       ],
       vars: { ...(await ticketKeys()), REMOTE_SIGNAL_URL: "wss://signal.test/v1/signal" },
     }),
@@ -119,6 +125,19 @@ async function startProbe(): Promise<Unstable_DevWorker> {
   const seed = join(work, "seed.sql");
   await writeFile(seed, seedSql());
   await wrangler(["d1", "execute", "openbot-auth", "--local", "--persist-to", state, "-c", config, "--file", seed]);
+  await wrangler(["d1", "migrations", "apply", "openbot-hosts", "--local", "--persist-to", state, "-c", config]);
+  const active = join(work, "host.sql");
+  await writeFile(
+    active,
+    `
+    UPDATE host_d1_state SET truth = 'host', reverse = 1 WHERE id = 1;
+    INSERT INTO remote_hosts(host_id, owner_user_id, name, created_at, updated_at)
+    VALUES ('h-current', 'u-wallet-on', 'New host', 1, 1);
+    INSERT INTO remote_memberships(membership_id, host_id, user_id, role, status, created_at, updated_at)
+    VALUES ('current', 'h-current', 'u-wallet-on', 'owner', 'active', 1, 1);
+  `,
+  );
+  await wrangler(["d1", "execute", "openbot-hosts", "--local", "--persist-to", state, "-c", config, "--file", active]);
   return unstable_dev(ENTRY, {
     config,
     persistTo: state,
@@ -214,6 +233,14 @@ async function walletOnCachesAndPurges(probe: Probe) {
   );
 
   await probe(wallet("on"), { op: "add-member-quietly", hostId: "h-c", userId });
+  for (const reads of ["replica", "request"] as const) {
+    const live = await probe({ ...wallet("on"), hostPrimary: true }, { op: "credits-state", userId, reads });
+    check(
+      `the ${reads} wallet read uses the host primary when a cached membership is stale`,
+      live.ok && sessionsOf(walletReads(live)).join() === "primary" && servers(live).join() === "h-current:owner",
+      { servers: live.value, reads: walletReads(live) },
+    );
+  }
   const stale = await probe(wallet("on"), { op: "credits-state", userId, reads: "replica" });
   const expired = await probe(wallet("on", clock + STALE_LIMIT_MS), { op: "credits-state", userId, reads: "replica" });
   clock += STALE_LIMIT_MS;
@@ -266,8 +293,12 @@ async function walletOnCachesAndPurges(probe: Probe) {
   const purged = await probe(wallet("on"), { op: "purge-locked-currency", userId });
   const afterPurge = await probe(wallet("on"), { op: "credits-currency", userId, reads: "replica" });
   const cachedUsd = await probe(wallet("on"), { op: "credits-currency", userId, reads: "replica" });
+  const licenseCached = await probe(wallet("on"), { op: "license-currency", userId, reads: "replica" });
+  await probe(wallet("on"), { op: "set-license-quietly", userId, currency: "pln", status: "active" });
+  const licenseRequest = await probe(wallet("on"), { op: "license-currency", userId, reads: "request" });
+  const licenseAfterRequest = await probe(wallet("on"), { op: "license-currency", userId, reads: "replica" });
   check(
-    "G8 on: locked currency caches unlocked and locked answers and refreshes immediately on purge",
+    "G8 on: locked currency caches unlocked and locked answers across credits and license reads and refreshes on purge or request read",
     staleCurrency.ok &&
       staleCurrency.value === "eur" &&
       currencyReads(staleCurrency).length === 0 &&
@@ -277,12 +308,24 @@ async function walletOnCachesAndPurges(probe: Probe) {
       sessionsOf(currencyReads(afterPurge)).join() === "replica" &&
       cachedUsd.ok &&
       cachedUsd.value === "usd" &&
-      currencyReads(cachedUsd).length === 0,
+      currencyReads(cachedUsd).length === 0 &&
+      licenseCached.ok &&
+      licenseCached.value === "usd" &&
+      currencyReads(licenseCached).length === 0 &&
+      licenseRequest.ok &&
+      licenseRequest.value === "pln" &&
+      sessionsOf(currencyReads(licenseRequest)).join() === "primary" &&
+      licenseAfterRequest.ok &&
+      licenseAfterRequest.value === "pln" &&
+      currencyReads(licenseAfterRequest).length === 0,
     {
       stale: staleCurrency.value,
       afterPurge: afterPurge.value,
       afterPurgeD1: currencyReads(afterPurge),
       cachedUsdD1: currencyReads(cachedUsd),
+      licenseCached: { value: licenseCached.value, d1: currencyReads(licenseCached) },
+      licenseRequest: { value: licenseRequest.value, d1: currencyReads(licenseRequest) },
+      licenseAfterRequest: { value: licenseAfterRequest.value, d1: currencyReads(licenseAfterRequest) },
     },
   );
 }

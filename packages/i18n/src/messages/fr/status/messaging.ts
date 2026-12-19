@@ -61,6 +61,7 @@ export const messages = {
     "OpenBot n’a pas pu connecter ce groupe. Causes possibles : le lien a expiré, le serveur OpenBot a atteint le nombre maximal de discussions, ou un autre compte OpenBot est connecté à ce groupe. Dans OpenBot, allez dans Marketplace → Apps → Telegram et sélectionnez à nouveau « Ajouter à un groupe ».",
   "status.messaging.telegramOrchestratorName": "Orchestrateur Telegram",
   "status.messaging.telegramOrchestratorTitle": "Répond dans Telegram et consulte l’équipe",
+  "status.messaging.whatsappGroupFailed": "Je n’ai pas pu traiter votre demande.",
   "status.messaging.whatsappNoAgent":
     "Aucun agent ne peut encore répondre ici. Ajoutez l’Orchestrateur WhatsApp dans OpenBot.",
   "status.messaging.whatsappApprovalMenu": "Répondez 1 pour approuver ou 2 pour refuser.",

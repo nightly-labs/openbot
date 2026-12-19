@@ -43,6 +43,10 @@ export function measureRows(ctx: DurableObjectState): void {
   measureKvWrites(ctx);
 }
 
+export function measuredQueries(ctx: DurableObjectState): number {
+  return cursors.get(ctx)?.length ?? -1;
+}
+
 export function measuredRowsWritten(ctx: DurableObjectState): number {
   const opened = cursors.get(ctx);
   const kv = kvWrites.get(ctx)?.count ?? 0;

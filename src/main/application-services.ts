@@ -1054,6 +1054,7 @@ function computerUseCapability(state: ComputerUseState): CapabilityState {
 }
 
 interface MessagingServicesContext {
+  language: LanguageService;
   workspaceData: string;
   teardown: TeardownRegistry;
   secretCipher: SecretStorageCipher;
@@ -1076,6 +1077,7 @@ function resolveSessionProxy(url: string): Effect.Effect<string> {
 }
 
 async function createMessagingServices({
+  language,
   workspaceData,
   teardown,
   secretCipher,
@@ -1130,6 +1132,7 @@ async function createMessagingServices({
     origin: app.isPackaged ? undefined : process.env.OPENBOT_DEV_WHATSAPP_AGENT_API_URL || undefined,
   });
   const messaging = new MessagingService({
+    locale: () => language.locale,
     threads: service.messaging,
     agents: {
       listAgents: () => service.listAgents(),
@@ -2771,25 +2774,18 @@ export async function createApplicationServices({
     cipher: secretCipher,
   });
   await runCauseEffect(geminiLiveKeys.load());
-  const meetModels =
-    !app.isPackaged && process.env.OPENBOT_DEV_MEET === "1"
-      ? createMeetModels(
-          join(app.getPath("userData"), "meet-model.json"),
-          () => voice,
-          () => voiceServer,
-        )
-      : undefined;
-  if (meetModels) await runCauseEffect(meetModels.load());
+  const meetModels = createMeetModels(
+    join(app.getPath("userData"), "meet-model.json"),
+    () => voice,
+    () => voiceServer,
+  );
+  await runCauseEffect(meetModels.load());
   const service: AgentService = new AgentService({
-    ...(meetModels
-      ? {
-          meet: {
-            browser,
-            models: meetModels,
-            transcribe: (pcm, modelId) => transcribeMeet(voice, voiceServer, pcm, modelId),
-          },
-        }
-      : {}),
+    meet: {
+      browser,
+      models: meetModels,
+      transcribe: (pcm, modelId) => transcribeMeet(voice, voiceServer, pcm, modelId),
+    },
     store,
     mailbox,
     browser,
@@ -3012,6 +3008,8 @@ export async function createApplicationServices({
     chosenTimezone: () => serverTimezone.get().timezone,
     followUpSources: {
       canStart: (memberId) => memberId === host.channelActor().id,
+      owner: (memberId) =>
+        teamStore.configured ? memberId === teamStore.getOwnerMemberId() : memberId === host.channelActor().id,
       memberAccountId: (memberId) => teamStore.getMemberAccountId(memberId),
       active: (memberId) => {
         if (memberId === host.channelActor().id) return true;
@@ -3020,10 +3018,12 @@ export async function createApplicationServices({
       },
       canChat: (memberId, agentId) =>
         agentAccessRank(host.channelPersonAgentLevel(memberId, agentId)) >= agentAccessRank("chat"),
+      canManage: (memberId, agentId) =>
+        agentAccessRank(host.channelPersonAgentLevel(memberId, agentId)) >= agentAccessRank("manage"),
       soleViewer: (memberId, agentId) => host.agentChatSoleViewer(memberId, agentId),
       canUseConnectors: (memberId) => host.personCanAdminister(memberId),
       mailboxes: () => emailHandle?.followUpMailboxes() ?? null,
-      readMail: (ref) => emailHandle?.checkFollowUp(ref) ?? Effect.fail("unavailable"),
+      readMail: (ref, verifySender) => emailHandle?.checkFollowUp(ref, verifySender) ?? Effect.fail("unavailable"),
       githubAvailable: () => githubConnector.status().state === "connected",
       readPull: (repo, number) => githubRest.checkPull(repo, number),
     },
@@ -3044,8 +3044,7 @@ export async function createApplicationServices({
       }),
     tables,
   });
-  if (service.meetEnabled)
-    teardown.push(TEARDOWN_ORDER.meet, "the Meet call", () => Effect.runPromise(service.stopMeet()));
+  teardown.push(TEARDOWN_ORDER.meet, "the Meet call", () => Effect.runPromise(service.stopMeet()));
   teardown.push(TEARDOWN_ORDER.service, "the agent service", () => runCauseEffect(service.stop()));
   const agentEventHandlers: Array<(event: AgentEvent) => void> = [];
   const dispatchAgentEvent = (event: AgentEvent) => {
@@ -3596,6 +3595,7 @@ export async function createApplicationServices({
     (path) => centralAuth.resolveApiUrl(path),
   );
   const { messaging, signalIngress } = await createMessagingServices({
+    language,
     workspaceData,
     teardown,
     secretCipher,
@@ -3616,7 +3616,8 @@ export async function createApplicationServices({
   service.setComputerUseCapability(computerUseCapability(cuaDriver.lastState));
   cuaDriver.onStateChanged((state) => service.setComputerUseCapability(computerUseCapability(state)));
   cuaDriver.onMcpServerChanged(() => {
-    void runCauseEffect(service.notifyComputerUseChanged()).catch((error) =>
+    const timing = cuaDriver.mcpServerForProviders() ? "after-background-work" : "now";
+    void runCauseEffect(service.notifyComputerUseChanged(timing)).catch((error) =>
       logger.warn("Provider tools did not refresh.", toLogValue(error)),
     );
   });
@@ -4814,6 +4815,7 @@ export async function createApplicationServices({
     HostLiveConnection.layer({
       apiUrl: () => centralAuth.resolveApiUrl("/"),
       target: () => {
+        if (localServerChild && !host.localServerPublished()) return null;
         const status = host.getStatus();
         if (status.phase !== "online" || !status.serverId) return null;
         const credential = centralAuth.hostSiteCredential(status.serverId);
@@ -4834,6 +4836,10 @@ export async function createApplicationServices({
   const refreshHostLive = (restart: boolean) =>
     void hostLive.runPromise(HostLiveConnection.use((connection) => connection.refresh(restart)));
   const hostLiveHostChanged = () => refreshHostLive(false);
+  const wakeHostLive = () => void hostLive.runPromise(HostLiveConnection.use((connection) => connection.wake));
+  const hostSignalReady = (peerId: string) => {
+    if (peerId === host.getStatus().serverId) wakeHostLive();
+  };
   const hostLiveAuthChanged = (state: CentralAuthState) => {
     const signedIn = state.status === "signed_in";
     const restart = signedIn !== hostLiveSignedIn;
@@ -4841,10 +4847,18 @@ export async function createApplicationServices({
     refreshHostLive(restart);
   };
   host.on("changed", hostLiveHostChanged);
+  teamWebRtcBridge.on("signalReady", hostSignalReady);
+  powerMonitor.on("resume", wakeHostLive);
+  mainWindow.on("focus", wakeHostLive);
+  centralAuth.on("hostCredentialChanged", hostLiveHostChanged);
   centralAuth.on("changed", hostLiveAuthChanged);
   refreshHostLive(false);
   teardown.push(TEARDOWN_ORDER.hostLive, "the host live socket", () => {
     host.off("changed", hostLiveHostChanged);
+    teamWebRtcBridge.off("signalReady", hostSignalReady);
+    powerMonitor.off("resume", wakeHostLive);
+    mainWindow.off("focus", wakeHostLive);
+    centralAuth.off("hostCredentialChanged", hostLiveHostChanged);
     centralAuth.off("changed", hostLiveAuthChanged);
     return hostLive.dispose();
   });
@@ -5356,7 +5370,7 @@ export async function createApplicationServices({
               signalIngress.reconnect();
               eventsRuntime.setAccountPrincipal(webhookPrincipal());
               eventsRuntime.syncRoutes({ all: true });
-              return host.publishLocalServer();
+              return host.publishLocalServer().pipe(Effect.tap(() => Effect.sync(hostLiveHostChanged)));
             }),
           unpublish: () =>
             host.unpublishLocalServer().pipe(

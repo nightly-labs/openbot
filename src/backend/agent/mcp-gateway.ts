@@ -813,6 +813,12 @@ export class McpGateway {
 
 function dropText(provider: AgentProvider, drop: McpServerDrop): string {
   if (drop.reason === "failed_in_provider") return drop.detail;
+  if (drop.reason === "unsupported_tool_name")
+    return sourceText("error.backend.mcpServerToolNameUnsupported", {
+      provider: providerLabel(provider),
+      name: drop.name,
+      tool: drop.detail,
+    });
   if (drop.reason === "unsupported_schema")
     return sourceText("error.backend.mcpServerToolSchemaUnsupported", {
       provider: providerLabel(provider),

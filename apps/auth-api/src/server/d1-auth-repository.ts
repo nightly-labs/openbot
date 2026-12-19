@@ -1,5 +1,5 @@
+import { type AvatarColor, isAvatarColor } from "@openbot/contracts/avatar-color";
 import { type FollowUpPreferences, isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
-import { type AvatarColor, isAvatarColor } from "@openbot/contracts/ipc";
 import type { AccountSession, MobileConnectHostBinding } from "@openbot/contracts/mobile-connect";
 import { Context, Duration, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
 import {
@@ -16,6 +16,7 @@ import {
   revokedAccountRemoteSessions,
 } from "./auth-event-push";
 import { sha256 } from "./crypto";
+import { CheckingLiveCredential } from "./live-credential";
 import { clientReplicaD1, d1Wrote, primaryD1, replicaD1 } from "./observed-d1";
 import { RequestSessionOwners } from "./request-session-owners";
 import type { CachedSession, SessionCache, SessionCacheKey, SessionCacheSubject } from "./session-cache";
@@ -517,9 +518,12 @@ export class D1AuthRepository implements AuthRepository {
         shared: cache !== null && mark !== null,
       }),
     );
-    if (Result.isFailure(answered)) return yield* this.#recentAnswer(locator, cache, now);
+    const live = yield* CheckingLiveCredential;
+    const checkedAt = live ? Date.now() : now;
+    if (Result.isFailure(answered)) return yield* this.#recentAnswer(locator, cache, checkedAt);
     const valid = answered.success;
-    if (!valid) return null;
+    if (!valid || (live && valid.expiresAt <= checkedAt)) return null;
+    if (live && valid.usedAt <= checkedAt - SESSION_IDLE_TIMEOUT_MS) return yield* sessionAnswerUnavailable();
     const tokenHash = valid.tokenHash ?? ("tokenHash" in locator ? locator.tokenHash : undefined);
     if (tokenHash) (yield* RequestSessionOwners)?.set(tokenHash, userId);
     if (this.#activity) this.#activity({ kind: "auth", userId, sessionId, lastUsedAt: valid.usedAt, now });
@@ -687,6 +691,7 @@ export class D1AuthRepository implements AuthRepository {
     ): Effect.fn.Return<AuthUser | null, AuthStoreError, AuthDatabase> {
       const tokenHash = yield* storeHash(sessionToken);
       const session = yield* this.#readSession({ tokenHash }, now, reads);
+      if (session && (yield* CheckingLiveCredential) && session.expiresAt <= Date.now()) return null;
       return session?.user ?? null;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),

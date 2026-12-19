@@ -88,7 +88,6 @@ import { CRM_CAPABILITY } from "@openbot/contracts/team-protocol/crm-v1";
 import { AGENT_HIDDEN_CAPABILITY, AGENT_HIDDEN_WORK_CAPABILITY } from "@openbot/contracts/team-protocol/current";
 import { DASHBOARD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import { DASHBOARD_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-v1";
-import { DISCORD_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/discord-access-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_BCC_CAPABILITY,
@@ -155,7 +154,12 @@ import { WORKFLOWS_CAPABILITY } from "@openbot/contracts/team-protocol/workflows
 import { runTeamEffect } from "@openbot/team-client";
 import { channelForThread } from "@openbot/team-client/channel-notifications";
 import { createVisibleMessageSearch } from "@openbot/team-client/conversation-visibility";
-import { requestFollowUpServer, requestFollowUpStatus, requestFollowUps } from "@openbot/team-client/follow-ups";
+import {
+  requestAssistance,
+  requestFollowUpServer,
+  requestFollowUpStatus,
+  requestFollowUps,
+} from "@openbot/team-client/follow-ups";
 import { REMOTE_ACCOUNT_CHECK_INTERVAL_MS } from "@openbot/team-client/remote-directory";
 import {
   cancelHostUpdate,
@@ -1055,6 +1059,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     format: text.format,
     onOpen: (hostId, agentId, taskId) => void openNotified(hostId, agentId, taskId),
     onOpenFollowUps: (hostId) => followUps.openAlert(hostId),
+    onFollowUpNotice: (hostId) => followUps.notice(hostId),
     onOpenChannel: (hostId, channelId) => void openNotifiedChannel(hostId, channelId),
     channelForThread: (hostId, threadId) =>
       hostId === workspace.state.host?.hostId
@@ -1781,9 +1786,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   const onePasswordPort = webOnePasswordConnectorPort(() => hostRequest());
   const bitwardenPort = webBitwardenConnectorPort(() => hostRequest());
   const passwordManagersPort = webPasswordManagersPort(() => hostRequest());
-  const webMessaging = webHostMessaging(hostRequest, () =>
-    workspace.state.capabilities.includes(DISCORD_ACCESS_CAPABILITY),
-  );
+  const webMessaging = webHostMessaging(hostRequest, (capability) => workspace.state.capabilities.includes(capability));
   onCleanup(webMessaging.dispose);
   const webWhatsApp = webHostWhatsApp(hostRequest, (capability) => workspace.state.capabilities.includes(capability));
   const whatsappPort = hostWhatsAppPort(
@@ -3572,14 +3575,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     open: openSidebarAgent,
     enabled: sidebarShown,
   });
-  const followUpRequest = (id: string) => {
-    const request = workspace.runtime.followUpRequest?.(id);
+  const followUpRequest = (id: string, assistance = false) => {
+    const request = workspace.runtime.followUpRequest?.(id, assistance);
     if (!request) throw new Error(t("webClient.error.connectionUnavailable"));
     return request;
   };
   const followUps = createFollowUps({
     servers,
     supported: (server) => !!workspace.runtime.followUpRequest?.(server.id),
+    hasAssistance: (server) => !!workspace.runtime.followUpRequest?.(server.id, true),
+    assistance: (id, change) => requestAssistance(followUpRequest(id, true), change),
     account: () => ({ id: props.accountId, followUpPreferences: props.followUpPreferences }),
     save: accountCalls.setFollowUpPreferences,
     syncPreferences: async (id, preferences) => {
@@ -3625,6 +3630,11 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       openAccountSettings();
     },
   });
+  const webSettingOpener = (id: string) => {
+    const active = server();
+    if (id !== "proactivity.enabled" || !active || !workspace.runtime.followUpRequest?.(active.id)) return;
+    return () => followUps.search()?.open();
+  };
   const railPage = (): PageRailPage | null => {
     const current = page();
     if (current === "agents") return "agents";
@@ -4873,6 +4883,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                     return (
                       <Conversation
                         runtime={runtime}
+                        appSettingOpener={webSettingOpener}
                         channel={channelView.source}
                         notice={<ChannelErrorNotice />}
                         connectors={connectors}
@@ -4989,6 +5000,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               <Show when={agentChatOpen()}>
                 <Conversation
                   runtime={runtime}
+                  appSettingOpener={webSettingOpener}
                   onOpenMarketplace={openMarketplace}
                   connectors={connectors}
                   onOpenMarketplaceApp={(request) => {

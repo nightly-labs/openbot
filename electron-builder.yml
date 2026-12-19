@@ -31,6 +31,10 @@ files:
   - "!node_modules/@anthropic-ai/claude-agent-sdk-linux-*/**/*"
   - "!node_modules/@anthropic-ai/claude-agent-sdk-win32-*/**/*"
   - "!node_modules/effect/src/**/*"
+  - "!node_modules/tinyld/playground/**/*"
+  - "!node_modules/tinyld/tests-integration/**/*"
+  - "!node_modules/tinyld/dist/tinyld.{heavy,light}.*"
+  - "!node_modules/tinyld/dist/tinyld.normal.browser.*"
   - "!node_modules/**/*.map"
 asarUnpack:
   - out/main/agent-database-host.js

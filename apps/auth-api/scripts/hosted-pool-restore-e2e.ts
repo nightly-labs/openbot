@@ -66,9 +66,9 @@ async function failure(call: Effect.Effect<unknown, unknown>) {
   return isDynamicRecord(error) ? { status: error.status, code: error.code, reason: error.reason } : { status: null };
 }
 
-function storedArchive(serverId: string, createdAt: number) {
+function storedArchive(serverId: string, createdAt: number, suffix = ".tar.age") {
   const key = newArchiveKey();
-  const objectKey = `${ARCHIVE_REGION}/${serverId}/${String(createdAt).padStart(13, "0")}.tar.age`;
+  const objectKey = `${ARCHIVE_REGION}/${serverId}/${String(createdAt).padStart(13, "0")}${suffix}`;
   return {
     identity: key.identity,
     archive: {
@@ -240,6 +240,10 @@ function world(options: { archiveKeys?: boolean } = {}) {
     Effect.runPromise(service.poolAssignment(hostId, tokens.get(hostId), restoreVersion, restored));
   const pollFailure = (hostId: string, restoreVersion?: number, restored?: string) =>
     failure(service.poolAssignment(hostId, tokens.get(hostId), restoreVersion, restored));
+  const pollReadingZstd = (hostId: string) =>
+    Effect.runPromise(
+      service.poolAssignment(hostId, tokens.get(hostId), POOL_RESTORE_VERSION, undefined, undefined, undefined, true),
+    );
   const reportFailed = (hostId: string, serverId: string, machineFault = false) =>
     Effect.runPromise(
       service.poolAssignment(hostId, tokens.get(hostId), POOL_RESTORE_VERSION, undefined, serverId, machineFault),
@@ -249,7 +253,7 @@ function world(options: { archiveKeys?: boolean } = {}) {
   const restoreFailures = (serverId: string) =>
     database.prepare("SELECT restore_failures FROM hosted_servers WHERE server_id = ?").get(serverId)?.restore_failures;
 
-  const archived = (planEndedAt: number) => {
+  const archived = (planEndedAt: number, suffix?: string) => {
     const serverId = randomUUID();
     database
       .prepare(
@@ -268,7 +272,7 @@ function world(options: { archiveKeys?: boolean } = {}) {
          ) VALUES (?, ?, 'cus_1', ?, 'standard', 'month', 'eur', 900, 'canceled', ?, 0, ?)`,
       )
       .run(`sub_${serverId}`, OWNER.id, serverId, planEndedAt, planEndedAt);
-    const { identity, archive } = storedArchive(serverId, planEndedAt + HOUR);
+    const { identity, archive } = storedArchive(serverId, planEndedAt + HOUR, suffix);
     database
       .prepare(
         `INSERT INTO hosted_server_archives(object_key, server_id, region, bucket, version_id, size_bytes, sha256,
@@ -338,6 +342,7 @@ function world(options: { archiveKeys?: boolean } = {}) {
     machineToken,
     poll,
     pollFailure,
+    pollReadingZstd,
     reportFailed,
     reportFailedFailure,
     restoreFailures,
@@ -554,6 +559,55 @@ async function restoreWaitsAndOldMachinesStepAside() {
           `🛠️ **Pool restore lost** · standard server · ${waiting.serverId.slice(0, 8)} · machine ${fresh} · no restore report in 3 h · it can have customer data · install it again`,
       ),
     { row: lost, alerts: w.alerts },
+  );
+}
+
+async function zstdArchiveSkipsMachinesWithoutZstd() {
+  const w = world();
+  const waiting = w.archived(w.t0 - 3 * DAY, ".tar.zst.age");
+  await w.subscription(waiting.serverId, "active");
+  w.clock.now = w.t0 + 10 * MINUTE;
+  const old = await w.machine(3101);
+  await w.tick(w.clock.now);
+  const oldAnswer = await w.poll(old, POOL_RESTORE_VERSION);
+  const released = w.row(waiting.serverId);
+  check(
+    "a machine whose openbot-pool-wait has no Zstandard gets no Zstandard archive, loses its offer, and the operator gets an alert",
+    oldAnswer.state === "waiting" &&
+      released?.operator_host === null &&
+      released.observed_state === "awaiting_payment" &&
+      w.restoreFailures(waiting.serverId) === 0 &&
+      w.machineToken(old) === null &&
+      w.alerts.at(-1) ===
+        `🛠️ **Pool restore lost** · standard server · ${waiting.serverId.slice(0, 8)} · machine ${old} · its openbot-pool-wait cannot read a Zstandard archive · prepare it again`,
+    { answer: oldAnswer, row: released, alert: w.alerts.at(-1) },
+  );
+
+  w.clock.now = w.t0 + 15 * MINUTE;
+  const fresh = await w.machine(3102);
+  await w.tick(w.clock.now);
+  const answer = await w.pollReadingZstd(fresh);
+  check(
+    "a machine that reads Zstandard gets the Zstandard archive",
+    answer.state === "assigned" &&
+      answer.serverId === waiting.serverId &&
+      answer.restore?.key === waiting.identity &&
+      answer.restore.sha256 === waiting.archive.sha256,
+    { state: answer.state },
+  );
+
+  const plain = w.archived(w.t0 - 3 * DAY);
+  await w.subscription(plain.serverId, "active");
+  w.clock.now = w.t0 + 20 * MINUTE;
+  const reader = await w.machine(3103);
+  await w.tick(w.clock.now);
+  const plainAnswer = await w.pollReadingZstd(reader);
+  check(
+    "a machine that reads Zstandard still gets a plain archive",
+    plainAnswer.state === "assigned" &&
+      plainAnswer.serverId === plain.serverId &&
+      plainAnswer.restore?.key === plain.identity,
+    { state: plainAnswer.state },
   );
 }
 
@@ -895,6 +949,7 @@ try {
   await workerOpensTheNodeArchive();
   await renewRestoresFromThePool();
   await restoreWaitsAndOldMachinesStepAside();
+  await zstdArchiveSkipsMachinesWithoutZstd();
   await failedRestoreGoesToTheNextMachineAtOnce();
   await machineFaultIsNotCounted();
   await restoreWaitEndsWithThePlan();

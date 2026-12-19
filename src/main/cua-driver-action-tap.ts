@@ -609,7 +609,7 @@ export class CuaDriverActionTap {
   #agentAddress: ((agentId: string) => string | null) | null = null;
   #removeStaleAgentAddress = false;
   readonly #agents = new Map<string, AgentTap>();
-  readonly #knownAgentIds = new Set<string>();
+  readonly #stoppedThreads = new Map<string, Set<string>>();
   readonly #runningThreadIds = new Map<string, Set<string>>();
   readonly #sessionListeners = new Set<(sessions: readonly ComputerUseAgentSession[]) => void>();
   #announcedSessions = "";
@@ -659,8 +659,9 @@ export class CuaDriverActionTap {
   }
 
   addressFor(agentId: string): string | null {
-    this.#knownAgentIds.add(agentId);
-    return this.#agents.get(agentId)?.address ?? this.#bindAgent(agentId)?.address ?? null;
+    const stopped = this.#stoppedThreads.get(agentId) ?? new Set<string>();
+    this.#stoppedThreads.set(agentId, stopped);
+    return this.#agents.get(agentId)?.address ?? this.#bindAgent(agentId, stopped)?.address ?? null;
   }
 
   lastAction(maxAgeMs: number): ObservedAction | null {
@@ -692,11 +693,13 @@ export class CuaDriverActionTap {
   }
 
   stopAgent = Effect.fn("CuaDriverActionTap.stopAgent")(function* (this: CuaDriverActionTap, agentId: string) {
-    const agent = this.#agents.get(agentId);
-    const upstream = this.#upstream;
+    const stopped = this.#stoppedThreads.get(agentId);
     const runningThreadIds = this.#runningThreadIds.get(agentId);
-    if (!agent || !runningThreadIds || runningThreadIds.size === 0) return;
-    for (const threadId of runningThreadIds) agent.stoppedThreadIds.add(threadId);
+    if (!stopped || !runningThreadIds || runningThreadIds.size === 0) return;
+    for (const threadId of runningThreadIds) stopped.add(threadId);
+    const agent = this.#agents.get(agentId);
+    if (!agent) return;
+    const upstream = this.#upstream;
     const sessionIds = [...agent.sessionIds];
     agent.sessionIds.clear();
     for (const sessionId of sessionIds) agent.endedSessionIds.add(sessionId);
@@ -719,9 +722,10 @@ export class CuaDriverActionTap {
     const running = this.#runningThreadIds.get(agentId);
     running?.delete(threadId);
     if (running?.size === 0) this.#runningThreadIds.delete(agentId);
+    const stopped = this.#stoppedThreads.get(agentId);
+    const endsStop = stopped?.delete(threadId) && stopped.size === 0;
     const agent = this.#agents.get(agentId);
     if (!agent) return;
-    const endsStop = agent.stoppedThreadIds.delete(threadId) && agent.stoppedThreadIds.size === 0;
     if (endsStop) {
       for (const sessionId of agent.endedSessionIds) agent.reviveSessionIds.add(sessionId);
       agent.endedSessionIds.clear();
@@ -796,7 +800,7 @@ export class CuaDriverActionTap {
     this.#upstream = upstream;
     this.#agentAddress = agentAddress ?? null;
     this.#removeStaleAgentAddress = removeStaleAgentAddress === true;
-    for (const agentId of this.#knownAgentIds) this.#bindAgent(agentId);
+    for (const [agentId, stopped] of this.#stoppedThreads) this.#bindAgent(agentId, stopped);
   }, Effect.uninterruptible);
 
   close = Effect.fn("CuaDriverActionTap.close")(function* (this: CuaDriverActionTap) {
@@ -829,7 +833,7 @@ export class CuaDriverActionTap {
     );
   }, Effect.uninterruptible);
 
-  #bindAgent(agentId: string): AgentTap | null {
+  #bindAgent(agentId: string, stoppedThreadIds: Set<string>): AgentTap | null {
     const upstream = this.#upstream;
     const address = this.#agentAddress?.(agentId) ?? null;
     if (!this.#server || !upstream || !address) return null;
@@ -852,7 +856,7 @@ export class CuaDriverActionTap {
       action: null,
       pointer: null,
       lastCallAt: null,
-      stoppedThreadIds: new Set(),
+      stoppedThreadIds,
     };
     server.on("error", (error) =>
       this.#logger.warn("Computer Use tap did not listen for an agent", { error: toLogValue(error) }),

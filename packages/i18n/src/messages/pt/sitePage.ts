@@ -140,6 +140,36 @@ export const messages = {
   "sitePage.artifact.goneBody": "O proprietário o excluiu, ele expirou ou o OpenBot o bloqueou.",
   "sitePage.artifact.missingBody": "O link não está correto. Peça um novo link ao proprietário.",
   "sitePage.artifact.home": "Ir para a página inicial",
+  "sitePage.credits.title": "Preços em créditos do OpenBot",
+  "sitePage.credits.description":
+    "Compare os preços de imagens e vídeos por modelo e resolução. Veja quais modelos aceitam créditos de boas-vindas e quanto custam as chamadas extras aos apps do Google.",
+  "sitePage.credits.heading": "Créditos do OpenBot",
+  "sitePage.credits.intro":
+    "Novas contas elegíveis recebem {amount} créditos de boas-vindas para alguns modelos. Você paga por imagem ou por segundo de vídeo. Se a geração falhar, você não gasta créditos.",
+  "sitePage.credits.details": "Como funcionam os créditos",
+  "sitePage.credits.welcome": "Créditos de boas-vindas",
+  "sitePage.credits.welcomeBody":
+    "Procure o ícone de presente. Os créditos de boas-vindas precisam cobrir o custo total da solicitação. Você não pode combiná-los com créditos comprados nem transferi-los para um servidor.",
+  "sitePage.credits.license": "Pacotes e licenças",
+  "sitePage.credits.licenseBody":
+    "Abra Créditos no app para comprar um pacote para você ou para um servidor. A cada mês, a licença Starter inclui {starter} créditos. A Team inclui {team} para {people} pessoas, mais {extra} por pessoa adicional. Os créditos da licença que você não usar expiram a cada mês.",
+  "sitePage.credits.googleAppsBody":
+    "Com o login do Google pelo OpenBot, o Gmail, o Google Agenda e o Google Drive compartilham {free} chamadas gratuitas por servidor a cada mês. Depois disso, 1 crédito cobre {perCredit} chamadas. No Gmail, cada pesquisa de conversas ou solicitação da lista de rascunhos conta como {search} chamadas.",
+  "sitePage.credits.unavailable": "Os preços dos modelos estão temporariamente indisponíveis.",
+  "sitePage.credits.search": "Buscar modelos ou provedores",
+  "sitePage.credits.categories": "Tipos de modelo",
+  "sitePage.credits.all": "Todos",
+  "sitePage.credits.video.title": "Vídeos",
+  "sitePage.credits.image.title": "Imagens",
+  "sitePage.credits.model": "Modelo",
+  "sitePage.credits.oneSize": "Tamanho único",
+  "sitePage.credits.notAvailable": "Indisponível",
+  "sitePage.credits.perImage": "Créditos por imagem",
+  "sitePage.credits.perSecond": "Créditos por segundo",
+  "sitePage.credits.perGeneration": "Créditos por geração",
+  "sitePage.credits.withoutSound": "{credits} sem som",
+  "sitePage.credits.empty": "Nenhum modelo corresponde a “{query}”.",
+  "sitePage.credits.credits": "Créditos",
   "sitePage.pricing.title": "Preços do OpenBot",
   "sitePage.pricing.description":
     "Servidores hospedados e uma licença para equipes. O OpenBot é gratuito para uso pessoal no seu próprio computador.",

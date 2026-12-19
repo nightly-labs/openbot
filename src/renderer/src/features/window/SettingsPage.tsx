@@ -9,6 +9,7 @@ import { usePlatform } from "../../platform";
 import { useAuth } from "../account/account-context";
 import { useConnectors } from "../connectors/connectors-context";
 import { canManageStorage, serverHasBackgroundProcesses } from "../files/storage-usage";
+import type { FollowUpSearch } from "../follow-ups/FollowUps";
 import type { ServerSettingsSection } from "../servers/ServerSettingsModal";
 import {
   activeServerHasProviderSettings,
@@ -119,7 +120,7 @@ function rankRows(query: string, rows: ReadonlyArray<SearchRow>, text: (key: App
     .map((entry) => entry.row);
 }
 
-export function SettingsPage(props: { kind: SettingsKind; onFollowUps: (() => void) | undefined }) {
+export function SettingsPage(props: { kind: SettingsKind; followUps: FollowUpSearch | undefined }) {
   const i18n = useI18n();
   const windowPage = useWindowPage();
   const settings = useSettings();
@@ -137,13 +138,16 @@ export function SettingsPage(props: { kind: SettingsKind; onFollowUps: (() => vo
     settingsTabShown(tab, {
       platform: platform.appInfo()?.platform,
       chatWindow: platform.secondaryWindow,
-      proactivity: props.onFollowUps !== undefined,
+      proactivity: props.followUps !== undefined,
     });
   const searchRows = (): SearchRow[] => {
     const server = activeServer();
     const personal = SEARCH_ROWS.filter(
       (row) =>
-        tabShown(row.tab) && settingsRowShown(row, platform.appInfo()?.platform, platform.appInfo()?.meetEnabled),
+        tabShown(row.tab) &&
+        (row.anchor !== "computerUse.browserProfileAccess.title" || !platform.secondaryWindow) &&
+        (row.anchor !== "followUps.primary" || props.followUps?.hasAssistance) &&
+        settingsRowShown(row, platform.appInfo()?.platform, platform.appInfo()?.meetEnabled),
     );
     if (!server) return personal;
     return [
@@ -194,7 +198,7 @@ export function SettingsPage(props: { kind: SettingsKind; onFollowUps: (() => vo
     }
     settings.openAppSettings(null, undefined);
     flush();
-    if (row.tab === "proactivity") props.onFollowUps?.();
+    if (row.tab === "proactivity") props.followUps?.open(row.anchor);
     else settings.openAppSettings(null, row.tab);
     flush();
     if (!content) return;
@@ -208,6 +212,11 @@ export function SettingsPage(props: { kind: SettingsKind; onFollowUps: (() => vo
     const target = found?.closest(".settings-modal-card > *") ?? found;
     if (!(target instanceof HTMLElement)) return false;
     for (const marked of root.querySelectorAll("[data-search-match]")) marked.removeAttribute("data-search-match");
+    if (target.getAttribute("role") === "tab") {
+      target.scrollIntoView({ block: "nearest" });
+      requestAnimationFrame(() => target.focus({ preventScroll: true }));
+      return true;
+    }
     for (
       let details = target.closest("details");
       details;
@@ -218,7 +227,9 @@ export function SettingsPage(props: { kind: SettingsKind; onFollowUps: (() => vo
     target.setAttribute("data-search-match", "");
     target.scrollIntoView({ block: "center" });
     const control =
-      target.tagName === "SUMMARY" ? target : target.querySelector<HTMLElement>("button, input, select, [tabindex]");
+      target.tagName === "SUMMARY"
+        ? target
+        : target.querySelector<HTMLElement>("summary, button, input, select, [tabindex]");
     control?.focus({ preventScroll: true });
     return true;
   };

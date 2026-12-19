@@ -1,16 +1,9 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import {
-  accessSync,
-  constants,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { type ExecFileException, execFile, execFileSync, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { accessSync, constants, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { promisify } from "node:util";
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 type JsonObject = { [key: string]: JsonValue };
@@ -27,7 +20,7 @@ type Finding = {
   fix: string;
 };
 
-type WithdrawnFinding = {
+type Resolution = {
   id: string;
   file: string;
   line: number;
@@ -36,7 +29,8 @@ type WithdrawnFinding = {
 
 type ReviewOutput = {
   findings: Finding[];
-  withdrawn: WithdrawnFinding[];
+  withdrawn: Resolution[];
+  fixed: Resolution[];
 };
 
 type Config = {
@@ -44,78 +38,78 @@ type Config = {
   serverUrl: string;
   runId: string;
   prNumber: string;
+  reviewerSha: string;
   eventBaseSha: string;
   eventHeadSha: string;
   triggerCommentId: string;
   fullReview: boolean;
   model: string;
-  effort: string;
   statusContext: string;
   timeoutMs: number;
-  retryBudgetMs: number;
 };
 
+const cancellation = new AbortController();
 const REVIEW_MARKER = "<!-- norbiai-review -->";
 const FAILURE_MARKER = "<!-- norbiai-review-failure -->";
-const INLINE_DIFF_MAX_BYTES = 200_000;
-const PARTIAL_DIFF_MAX_BYTES = 60_000;
+const PROMPT_MAX_BYTES = 180_000;
+const SECTION_FORMAT_BYTES = 640;
 const RESPONSES_MAX_BYTES = 20_000;
 const MAX_FINDINGS = 10;
 const HEX_SHA_40 = /^[0-9a-f]{40}$/;
 const DIGITS_ONLY = /^[0-9]+$/;
 const MAINTAINER_ASSOCIATIONS = new Set<string>(["OWNER", "MEMBER", "COLLABORATOR"]);
 const BOT_LOGINS = new Set<string>(["github-actions[bot]", "github-actions"]);
+const READ_TOOLS = new Set(["view_file", "read_file", "list_dir", "find_by_name", "grep_search", "run_command"]);
 const STRIPPED_REVIEWER_ENV_KEYS = new Set<string>([
   "GH_TOKEN",
   "GITHUB_TOKEN",
+  "GH_ENTERPRISE_TOKEN",
+  "GITHUB_ENTERPRISE_TOKEN",
   "GITHUB_ENV",
   "GITHUB_OUTPUT",
   "GITHUB_PATH",
   "ACTIONS_RUNTIME_TOKEN",
   "ACTIONS_ID_TOKEN_REQUEST_TOKEN",
 ]);
-const IGNORED_LOCKFILES = ["bun.lock", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"];
-const IGNORED_EXTENSIONS = [
-  "map",
-  "snap",
-  "png",
-  "jpg",
-  "jpeg",
-  "gif",
-  "webp",
-  "ico",
-  "woff",
-  "woff2",
-  "ttf",
-  "eot",
-  "otf",
-  "mp3",
-  "mp4",
-  "wav",
-  "mov",
-  "pdf",
-  "zip",
-  "tar",
-  "gz",
-  "wasm",
-  "sqlite",
-  "sqlite3",
-  "db",
+const IGNORED_FILE =
+  /(^|\/)(bun\.lock|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$|\.(generated|gen|min)\.[^/]+$|\.(map|snap|png|jpe?g|gif|webp|ico|woff2?|ttf|eot|otf|mp[34]|wav|mov|pdf|zip|tar|gz|wasm|sqlite3?|db)$/i;
+const RELEASE_NOTE = /^(apps\/mobile\/)?changelog\.d\/(?!README\.md$)[^/]+\.md$/;
+const TRANSLATION = /^packages\/i18n\/src\/messages\/(?!en\/)[a-z]{2}(-[A-Za-z]+)?\/.+\.ts$/;
+const MESSAGE_LINE = String.raw`^[[:space:]]*"([^"\\]|\\.)*"(:([[:space:]]*"([^"\\]|\\.)*",)?|,)[[:space:]]*$`;
+const HIGH_EFFORT_PATHS = [
+  ".github/workflows/",
+  ".github/norbiai-review-prompt.md",
+  "scripts/norbiai-review.ts",
+  "src/backend/migrations/",
+  "src/backend/openbot-database",
+  "apps/auth-api/migrations/",
+  "apps/auth-api/src/routes/v1/auth/",
+  "packages/contracts/",
+  "packages/team-client/",
+  "src/preload/",
+  "src/main/ipc/",
+  "src/main/team-api/",
+  "src/main/content-security-policy.ts",
+  "src/main/renderer-permissions.ts",
+  "src/main/secret-storage-cipher.ts",
 ];
-const GIT_DIFF_EXCLUDES = [
-  ...IGNORED_LOCKFILES.flatMap((name) => [`:(exclude)${name}`, `:(exclude)*/${name}`]),
-  ":(exclude)*.generated.*",
-  ":(exclude)*.gen.*",
-  ":(exclude)*.min.*",
-  ...IGNORED_EXTENSIONS.map((ext) => `:(exclude)*.${ext}`),
-  ":(exclude)marketplace/production-catalog/bundles/*",
-];
-const IGNORED_PATH_REGEX = new RegExp(
-  `(^|/)(${IGNORED_LOCKFILES.map((name) => name.replace(".", "\\.")).join("|")}|routeTree\\.gen\\.ts)$|\\.(generated|gen|min)\\.[^/]+$|\\.(${IGNORED_EXTENSIONS.join("|")})$|^marketplace/production-catalog/bundles/`,
-  "i",
-);
 
-const OUTPUT_JSON_SCHEMA = JSON.stringify({
+const RESOLUTION_SCHEMA = {
+  type: "array",
+  items: {
+    type: "object",
+    additionalProperties: false,
+    required: ["id", "file", "line", "reason"],
+    properties: {
+      id: { type: "string", minLength: 1 },
+      file: { type: "string", minLength: 1 },
+      line: { type: "integer", minimum: 1 },
+      reason: { type: "string", minLength: 1 },
+    },
+  },
+};
+
+const OUTPUT_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
   required: ["findings", "withdrawn"],
@@ -138,22 +132,10 @@ const OUTPUT_JSON_SCHEMA = JSON.stringify({
         },
       },
     },
-    withdrawn: {
-      type: "array",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["id", "file", "line", "reason"],
-        properties: {
-          id: { type: "string", minLength: 1 },
-          file: { type: "string", minLength: 1 },
-          line: { type: "integer", minimum: 1 },
-          reason: { type: "string", minLength: 1 },
-        },
-      },
-    },
+    withdrawn: RESOLUTION_SCHEMA,
+    fixed: RESOLUTION_SCHEMA,
   },
-});
+};
 
 function writeLine(text: string): void {
   process.stdout.write(`${text}\n`);
@@ -213,14 +195,28 @@ function parseCategory(value: string): FindingCategory | null {
   }
 }
 
-function redactSecrets(text: string): string {
+function redactCode(text: string): string {
   return text
-    .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/-]+=*/gi, "$1[REDACTED]")
+    .replace(/\b(Bearer[ \t]+)[A-Za-z0-9._~+/-]+=*/gi, "$1[REDACTED]")
     .replace(
       /\b(gh[pousr]_[A-Za-z0-9_]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{20,})\b/g,
       "[REDACTED]",
     )
+    .replace(
+      /(\b(?:\w+_)?(?:token|secret|password|api[_-]?key)["']?[ \t]*[:=][ \t]*)(["'`])(?:\\.|(?!\2)[^\\\r\n])*\2/gi,
+      "$1$2[REDACTED]$2",
+    )
+    .replace(/(\b(?:\w+_)?(?:token|secret|password|api[_-]?key)=)[^\s"'`&;]+/gi, "$1[REDACTED]");
+}
+
+function redactSecrets(text: string): string {
+  return redactCode(text)
+    .replace(/\b(Bearer\s+)[A-Za-z0-9._~+/-]+=*/gi, "$1[REDACTED]")
     .replace(/\b(token|secret|password|api[_-]?key)\s*[:=]\s*\S+/gi, "$1=[REDACTED]");
+}
+
+function maskReviewField(_key: string, value: JsonValue): JsonValue {
+  return typeof value === "string" ? redactCode(value) : value;
 }
 
 function sanitizeLine(text: string): string {
@@ -305,15 +301,14 @@ function readConfig(): Config {
     serverUrl: process.env.GITHUB_SERVER_URL?.trim() || "https://github.com",
     runId: requireEnv("GITHUB_RUN_ID"),
     prNumber,
+    reviewerSha: process.env.REVIEWER_SHA?.trim() ?? "",
     eventBaseSha: process.env.EVENT_BASE_SHA?.trim() ?? "",
     eventHeadSha: process.env.EVENT_HEAD_SHA?.trim() ?? "",
     triggerCommentId: DIGITS_ONLY.test(rawTrigger) ? rawTrigger : "",
     fullReview: process.env.FULL_REVIEW === "true",
     model: process.env.MODEL?.trim() || "gemini-4-neon",
-    effort: process.env.EFFORT?.trim() || "high",
     statusContext: process.env.STATUS_CONTEXT?.trim() || "NorbiAI review",
     timeoutMs: parseMs("REVIEW_TIMEOUT_MS", 900_000),
-    retryBudgetMs: parseMs("RETRY_BUDGET_MS", 300_000),
   };
 }
 
@@ -332,31 +327,44 @@ function ghJson(args: string[], stdin?: string): JsonValue {
   return parsed;
 }
 
-function resolvePullRequest(config: Config) {
-  const payload = ghJson(["api", `repos/${config.repository}/pulls/${config.prNumber}`]);
+async function readPullRequest(config: Config) {
+  const { stdout } = await promisify(execFile)("gh", ["api", `repos/${config.repository}/pulls/${config.prNumber}`], {
+    encoding: "utf8",
+    signal: cancellation.signal,
+  });
+  const payload = parseJson(stdout);
   if (!isJsonObject(payload)) throw new Error("Unexpected PR payload from GitHub API");
 
   const baseSha = config.eventBaseSha || (isJsonObject(payload.base) ? readString(payload.base, "sha") : "");
-  const headSha = config.eventHeadSha || (isJsonObject(payload.head) ? readString(payload.head, "sha") : "");
+  const headSha = isJsonObject(payload.head) ? readString(payload.head, "sha") : "";
   if (!HEX_SHA_40.test(baseSha) || !HEX_SHA_40.test(headSha)) {
     throw new Error(`Could not resolve PR commits (base=${baseSha}, head=${headSha})`);
   }
-  for (const sha of [baseSha, headSha]) {
-    if (!gitSucceeds(["cat-file", "-e", `${sha}^{commit}`])) {
-      throw new Error(`Commit ${sha} is missing from checkout`);
-    }
-  }
-  return { baseSha, headSha, title: readString(payload, "title"), body: readString(payload, "body") };
+  const reviewerSha = config.reviewerSha || baseSha;
+  if (!HEX_SHA_40.test(reviewerSha)) throw new Error("Invalid NorbiAI reviewer SHA.");
+  return { baseSha, headSha, reviewerSha, title: readString(payload, "title"), body: readString(payload, "body") };
 }
 
 function parseReviewOutput(value: JsonValue | undefined, strictEnvelope: boolean): ReviewOutput | null {
   if (!isJsonObject(value) || !Array.isArray(value.findings) || !Array.isArray(value.withdrawn)) return null;
-  if (strictEnvelope && Object.keys(value).some((key) => key !== "findings" && key !== "withdrawn")) return null;
+  if (strictEnvelope && Object.keys(value).some((key) => !["findings", "withdrawn", "fixed"].includes(key)))
+    return null;
+  if (value.fixed !== undefined && !Array.isArray(value.fixed)) return null;
+  if (value.findings.length > MAX_FINDINGS) return null;
+  const ids = new Set<string>();
 
   const findings: Finding[] = [];
   for (const item of value.findings) {
     if (!isJsonObject(item)) return null;
-    const id = readString(item, "id").trim();
+    const originalId = readString(item, "id").trim();
+    let id = originalId;
+    if (!strictEnvelope && ids.has(id)) {
+      const reserved = [...value.findings, ...value.withdrawn];
+      let suffix = 2;
+      while (ids.has(id) || reserved.some((entry) => isJsonObject(entry) && readString(entry, "id") === id)) {
+        id = `${originalId}-${suffix++}`;
+      }
+    }
     const rawSeverity = readString(item, "severity");
     const severity: FindingSeverity | null =
       rawSeverity === "blocker" ? "blocker" : rawSeverity === "advisory" ? "advisory" : null;
@@ -365,24 +373,27 @@ function parseReviewOutput(value: JsonValue | undefined, strictEnvelope: boolean
     const line = readPositiveInt(item, "line");
     const issue = readString(item, "issue").trim();
     const fix = readString(item, "fix").trim();
-    if (!id || !severity || !category || !file || !line || !issue || !fix) return null;
+    if (!id || ids.has(id) || !severity || !category || !file || !line || !issue || !fix) return null;
+    ids.add(id);
     findings.push({ id, severity, category, file, line, issue, fix });
   }
 
-  const withdrawn: WithdrawnFinding[] = [];
-  const activeIds = new Set(findings.map((item) => item.id));
-  for (const item of value.withdrawn) {
-    if (!isJsonObject(item)) return null;
-    const id = readString(item, "id").trim();
-    const file = readString(item, "file").trim();
-    const line = readPositiveInt(item, "line");
-    const reason = readString(item, "reason").trim();
-    if (!id || !file || !line || !reason || activeIds.has(id)) return null;
-    withdrawn.push({ id, file, line, reason });
+  const output: ReviewOutput = { findings, withdrawn: [], fixed: [] };
+  for (const key of ["withdrawn", "fixed"] as const) {
+    const entries = value[key];
+    if (!Array.isArray(entries)) continue;
+    for (const item of entries) {
+      if (!isJsonObject(item)) return null;
+      const id = readString(item, "id").trim();
+      const file = readString(item, "file").trim();
+      const line = readPositiveInt(item, "line");
+      const reason = readString(item, "reason").trim();
+      if (!id || ids.has(id) || !file || !line || !reason) return null;
+      ids.add(id);
+      output[key].push({ id, file, line, reason });
+    }
   }
-
-  findings.sort((left, right) => (left.severity === right.severity ? 0 : left.severity === "blocker" ? -1 : 1));
-  return { findings: findings.slice(0, MAX_FINDINGS), withdrawn };
+  return output;
 }
 
 function extractFencedJson(text: string): JsonValue | undefined {
@@ -403,6 +414,28 @@ function canMerge(repository: string, login: string): boolean {
   }
 }
 
+function ensureReviewCommit(sha: string): boolean {
+  const present = () => gitSucceeds(["cat-file", "-e", `${sha}^{commit}`]);
+  if (present()) return true;
+  const fetched = spawnSync(
+    "git",
+    [
+      "-c",
+      "credential.helper=",
+      "-c",
+      "credential.helper=!gh auth git-credential",
+      "fetch",
+      "--no-tags",
+      "--no-write-fetch-head",
+      "--no-recurse-submodules",
+      "origin",
+      sha,
+    ],
+    { stdio: "ignore", timeout: 30_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } },
+  );
+  return fetched.status === 0 && present();
+}
+
 function loadHistory(config: Config) {
   type ParsedComment = {
     id: string;
@@ -420,47 +453,44 @@ function loadHistory(config: Config) {
     "--slurp",
     `repos/${config.repository}/issues/${config.prNumber}/comments?per_page=100`,
   ]);
-  if (Array.isArray(pages)) {
-    for (const page of pages) {
-      if (!Array.isArray(page)) continue;
-      for (const entry of page) {
-        if (!isJsonObject(entry) || !isJsonObject(entry.user)) continue;
-        const id = typeof entry.id === "number" ? String(entry.id) : typeof entry.id === "string" ? entry.id : "";
-        const login = readString(entry.user, "login");
-        if (!id || !login) continue;
-        comments.push({
-          id,
-          login,
-          userType: readString(entry.user, "type"),
-          association: readString(entry, "author_association"),
-          createdAt: readString(entry, "created_at"),
-          body: readString(entry, "body"),
-        });
-      }
+  if (!Array.isArray(pages)) throw new Error("Missing GitHub comment history");
+  for (const page of pages) {
+    if (!Array.isArray(page)) throw new Error("Invalid GitHub comment history");
+    for (const entry of page) {
+      if (!isJsonObject(entry) || !isJsonObject(entry.user)) continue;
+      const id = typeof entry.id === "number" ? String(entry.id) : typeof entry.id === "string" ? entry.id : "";
+      const login = readString(entry.user, "login");
+      if (!id || !login) continue;
+      comments.push({
+        id,
+        login,
+        userType: readString(entry.user, "type"),
+        association: readString(entry, "author_association"),
+        createdAt: readString(entry, "created_at"),
+        body: readString(entry, "body"),
+      });
     }
   }
-
   const oldReviewIds: string[] = [];
   const oldFailureIds: string[] = [];
   let latestReview: ParsedComment | null = null;
   for (const comment of comments) {
     if (!BOT_LOGINS.has(comment.login)) continue;
-    if (comment.body.includes(REVIEW_MARKER)) {
+    if (comment.body.startsWith(REVIEW_MARKER)) {
       oldReviewIds.push(comment.id);
       latestReview = comment;
-    } else if (comment.body.includes(FAILURE_MARKER)) {
+    } else if (comment.body.startsWith(FAILURE_MARKER)) {
       oldFailureIds.push(comment.id);
     }
   }
 
-  let previous: { commit: string; createdAt: string; findings: Finding[]; withdrawn: WithdrawnFinding[] } | null = null;
+  let previous: { commit: string; createdAt: string; findings: Finding[]; withdrawn: Resolution[] } | null = null;
   if (latestReview) {
     const payload = extractFencedJson(latestReview.body);
     const parsed = parseReviewOutput(payload, false);
     const commit = isJsonObject(payload) ? readString(payload, "commit") : "";
-    if (parsed && HEX_SHA_40.test(commit)) {
-      previous = { commit, createdAt: latestReview.createdAt, findings: parsed.findings, withdrawn: parsed.withdrawn };
-    }
+    if (!parsed || !HEX_SHA_40.test(commit)) throw new Error("Cannot read the previous NorbiAI report.");
+    previous = { commit, createdAt: latestReview.createdAt, findings: parsed.findings, withdrawn: parsed.withdrawn };
   }
 
   const since = previous?.createdAt ?? "";
@@ -468,6 +498,7 @@ function loadHistory(config: Config) {
     (comment) =>
       comment.userType !== "Bot" &&
       MAINTAINER_ASSOCIATIONS.has(comment.association) &&
+      !/^\/norbiai (?:full )?review$/i.test(comment.body.trim()) &&
       (!since || comment.createdAt > since || comment.id === config.triggerCommentId),
   );
 
@@ -499,234 +530,282 @@ function loadHistory(config: Config) {
     usedBytes += size;
   }
 
-  return { previous, maintainerComments, oldReviewIds, oldFailureIds };
+  const canCompare = !previous?.findings.length || ensureReviewCommit(previous.commit);
+  return { previous, canCompare, maintainerComments, oldReviewIds, oldFailureIds };
 }
 
 function tryGit(args: string[]): string {
   const result = spawnSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  return result.status === 0 ? (result.stdout ?? "").trim() : "";
+  return result.status === 0 ? (result.stdout ?? "").trimEnd() : "";
 }
 
-function determineScope(baseSha: string, headSha: string, previousCommit: string, fullReview: boolean) {
-  if (
-    fullReview ||
-    !HEX_SHA_40.test(previousCommit) ||
-    !gitSucceeds(["cat-file", "-e", `${previousCommit}^{commit}`]) ||
-    !gitSucceeds(["merge-base", "--is-ancestor", previousCommit, headSha])
-  ) {
-    return { scope: "full" as const, reviewedSha: "" };
+function sourceLine(commit: string, file: string, line: number): string {
+  return (
+    tryGit(["cat-file", "blob", `${commit}:${file}`])
+      .split("\n", line)
+      [line - 1]?.trim() ?? ""
+  );
+}
+
+function determineScope(
+  baseSha: string,
+  headSha: string,
+  previous: ReturnType<typeof loadHistory>["previous"],
+  fullReview: boolean,
+) {
+  const previousCommit = previous?.commit ?? "";
+  if (!fullReview && previousCommit === headSha) {
+    return { reviewedSha: headSha, range: [headSha, headSha], files: [] };
   }
-
-  const prevMergeBase = tryGit(["merge-base", baseSha, previousCommit]);
-  const headMergeBase = tryGit(["merge-base", baseSha, headSha]);
-  const sameMergeBase = HEX_SHA_40.test(prevMergeBase) && prevMergeBase === headMergeBase;
-
-  return sameMergeBase
-    ? { scope: "since" as const, reviewedSha: previousCommit }
-    : { scope: "full" as const, reviewedSha: "" };
+  let reviewedSha = "";
+  if (
+    !fullReview &&
+    HEX_SHA_40.test(previousCommit) &&
+    gitSucceeds(["merge-base", "--is-ancestor", previousCommit, headSha])
+  ) {
+    const mergeBase = tryGit(["merge-base", baseSha, headSha]);
+    if (HEX_SHA_40.test(mergeBase) && mergeBase === tryGit(["merge-base", baseSha, previousCommit])) {
+      reviewedSha = previousCommit;
+    }
+  }
+  const range = reviewedSha ? [reviewedSha, headSha] : [`${baseSha}...${headSha}`];
+  const openFiles = new Set(previous?.findings.map((item) => item.file));
+  return { reviewedSha, range, files: reviewFiles(range, openFiles) };
 }
 
-function computeFence(text: string): string {
+type ReviewScope = ReturnType<typeof determineScope>;
+
+function fenceLength(text: string): number {
   let longest = 0;
   for (const match of text.matchAll(/`+/g)) {
     if (match[0].length > longest) longest = match[0].length;
   }
-  return "`".repeat(longest < 3 ? 3 : longest + 1);
+  return Math.max(3, longest + 1);
 }
 
-function isIgnoredPath(filePath: string): boolean {
-  return IGNORED_PATH_REGEX.test(filePath);
-}
-
-function buildDiffPayload(
-  repoDir: string,
-  gitCmd: string,
-  baseSha: string,
-  headSha: string,
-  scope: "full" | "since",
-  reviewedSha: string,
-  reviewableFiles: string[],
-) {
-  const rangeArgs = scope === "since" ? [reviewedSha, headSha] : [`${baseSha}...${headSha}`];
-  const rangeDisplay = scope === "since" ? `${reviewedSha} ${headSha}` : `${baseSha}...${headSha}`;
-  const gitPrefix = `${gitCmd} -C "${repoDir}" diff --find-renames`;
-
-  if (reviewableFiles.length === 0) {
-    return {
-      diffText: "",
-      diffWhole: true,
-      diffContext: 3,
-      diffFence: "```",
-      omittedFiles: [],
-      diffCommand: `${gitPrefix} --unified=3 ${rangeDisplay}`,
-    };
-  }
-
-  let defaultDiff = "";
-  for (const context of [20, 3]) {
-    const diffText = git([
+function reviewFiles(range: string[], openFiles: Set<string>): string[] {
+  const files = git(["diff", "--no-renames", "--name-only", "-z", ...range])
+    .split("\0")
+    .filter(Boolean);
+  const structuralChanges = new Set<string>();
+  if (files.some((file) => TRANSLATION.test(file))) {
+    const stats = git([
       "diff",
-      "--find-renames",
-      `--unified=${context}`,
-      ...rangeArgs,
+      "--no-renames",
+      "--numstat",
+      "-z",
+      `-I${MESSAGE_LINE}`,
+      ...range,
       "--",
-      ".",
-      ...GIT_DIFF_EXCLUDES,
+      "packages/i18n/src/messages/",
     ]);
-    if (context === 3) defaultDiff = diffText;
-    const diffFence = computeFence(diffText);
-    if (Buffer.byteLength(diffText, "utf8") + 2 * diffFence.length <= INLINE_DIFF_MAX_BYTES) {
-      return {
-        diffText,
-        diffWhole: true,
-        diffContext: context,
-        diffFence,
-        omittedFiles: [],
-        diffCommand: `${gitPrefix} --unified=${context} ${rangeDisplay}`,
-      };
+    for (const row of stats.split("\0")) structuralChanges.add(row.replace(/^[^\t]+\t[^\t]+\t/, ""));
+  }
+  return files.filter((file) => {
+    if (openFiles.has(file)) return true;
+    if (TRANSLATION.test(file)) return structuralChanges.has(file);
+    return (
+      !IGNORED_FILE.test(file) &&
+      !RELEASE_NOTE.test(file) &&
+      !file.startsWith("marketplace/production-catalog/bundles/")
+    );
+  });
+}
+
+function numberAdditions(text: string): string {
+  let next = 0;
+  const lines = text.split("\n");
+  for (const [index, line] of lines.entries()) {
+    if (line.startsWith("diff --git ")) next = 0;
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+    if (hunk) next = Number(hunk[1]);
+    if (!next) continue;
+    if (line.startsWith("+")) lines[index] = `${next} ${line}`;
+    if (line.startsWith("+") || line.startsWith(" ")) next += 1;
+  }
+  return lines.join("\n");
+}
+
+type DiffSection = { text: string; numbered: boolean };
+type ReviewRequest = { profile: string; prompt: string; receipt: string };
+
+function buildDiffSections({ range, files }: ReviewScope, budget: number): DiffSection[] {
+  if (!files.length) return [{ text: "", numbered: false }];
+  let text = "";
+  for (const context of [6, 3]) {
+    text = redactCode(
+      git([
+        "--literal-pathspecs",
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--find-renames",
+        `--unified=${context}`,
+        ...range,
+        "--",
+        ...files,
+      ]),
+    );
+    if (!text) throw new Error("Git returned an empty diff for changed files.");
+    const space = budget - 2 * fenceLength(text);
+    if (Buffer.byteLength(text) <= space) {
+      const numbered = numberAdditions(text);
+      if (numbered !== text && Buffer.byteLength(numbered) <= space) return [{ text: numbered, numbered: true }];
+      return [{ text, numbered: false }];
     }
   }
 
-  const diffFence = computeFence(defaultDiff);
-  const budget = PARTIAL_DIFF_MAX_BYTES - 2 * diffFence.length;
-  const kept: string[] = [];
-  const omittedFiles: string[] = [];
-  let usedBytes = 0;
-  let currentFile = "";
-  let currentLines: string[] = [];
-
+  const limit = budget - 2 * fenceLength(text);
+  const sections: DiffSection[] = [];
+  let pending = "";
+  let remaining = limit;
   const flush = () => {
-    if (currentLines.length === 0) return;
-    const chunk = `${currentLines.join("\n")}\n`;
-    const size = Buffer.byteLength(chunk, "utf8");
-    if (usedBytes + size <= budget) {
-      kept.push(chunk);
-      usedBytes += size;
-    } else {
-      omittedFiles.push(currentFile);
-    }
-    currentLines = [];
+    if (pending) sections.push({ text: pending, numbered: true });
+    remaining = limit;
+    pending = "";
   };
-
-  for (const line of defaultDiff.split("\n")) {
-    if (line.startsWith("diff --git ")) {
-      flush();
-      const match = /^diff --git a\/.* b\/(.+)$/.exec(line);
-      currentFile = match?.[1] ?? line;
+  for (const patch of numberAdditions(text).split(/(?=^diff --git )/m)) {
+    const header = patch.slice(0, patch.indexOf("\n") + 1);
+    const headerBytes = Buffer.byteLength(header);
+    if (headerBytes + 4 > limit) throw new Error("Too little space for a diff section. Split the pull request.");
+    let bytes = Buffer.from(patch.slice(header.length));
+    if (bytes.length + headerBytes > remaining && bytes.length + headerBytes <= limit) flush();
+    while (bytes.length) {
+      if (remaining < headerBytes + 4) flush();
+      let end = Math.min(bytes.length, remaining - headerBytes);
+      if (end < bytes.length) {
+        const newline = bytes.lastIndexOf(10, end - 1);
+        if (newline >= 0) end = newline + 1;
+        else while (((bytes[end] ?? 0) & 0xc0) === 0x80) end -= 1;
+      }
+      pending += header + bytes.toString("utf8", 0, end);
+      remaining -= headerBytes + end;
+      bytes = bytes.subarray(end);
+      if (bytes.length) flush();
     }
-    currentLines.push(line);
   }
   flush();
-
-  return {
-    diffText: kept.join(""),
-    diffWhole: false,
-    diffContext: 3,
-    diffFence,
-    omittedFiles,
-    diffCommand: `${gitPrefix} --unified=3 ${rangeDisplay}`,
-  };
+  return sections;
 }
 
-function loadInstructions(baseSha: string, changedFiles: string[], allowCheckoutFallback: boolean): string {
-  const hasBaseRunner = gitSucceeds(["cat-file", "-e", `${baseSha}:scripts/norbiai-review.ts`]);
-  const hasBasePrompt = gitSucceeds(["cat-file", "-e", `${baseSha}:.github/norbiai-review-prompt.md`]);
-  let basePrompt: string;
-  if (hasBaseRunner && hasBasePrompt) {
-    basePrompt = git(["show", `${baseSha}:.github/norbiai-review-prompt.md`]).trim();
-  } else if (allowCheckoutFallback) {
-    basePrompt = readFileSync(".github/norbiai-review-prompt.md", "utf8").trim();
-  } else {
-    throw new Error(`Trusted review prompt is missing at base commit ${baseSha}`);
-  }
-
-  const nestedAgents = git(["ls-tree", "-r", "--name-only", baseSha])
-    .split("\n")
+function directoryRules(reviewerSha: string, changedFiles: string[]): string[] {
+  return git(["ls-tree", "-r", "-z", "--name-only", reviewerSha])
+    .split("\0")
     .filter((filePath) => filePath.endsWith("/AGENTS.md"))
     .sort()
     .filter((agentPath) => {
       const dir = agentPath.slice(0, -"AGENTS.md".length);
       return changedFiles.some((changed) => changed.startsWith(dir));
-    });
-
-  if (nestedAgents.length === 0) return basePrompt;
-  const sections = nestedAgents.map((path) => `### ${path}\n\n${git(["show", `${baseSha}:${path}`]).trim()}`);
-  return `${basePrompt}\n\n## Directory rules\n\nRead from the base commit. Do not read AGENTS.md from the checkout.\n\n${sections.join("\n\n")}`;
+    })
+    .map((path) => `## ${path}\n\n${git(["show", `${reviewerSha}:${path}`]).trim()}`);
 }
 
-function composePrompt(
+function reviewDescription(body: string): string {
+  if (!/^## What changed[ \t]*$/im.test(body)) return body.trim();
+  return body
+    .split(/(?=^## )/m)
+    .filter((section) => !/^## (?:Verification|Screenshots|Council vote)[ \t]*$/im.test(section))
+    .join("")
+    .trim();
+}
+
+function prepareReview(
   config: Config,
   repoDir: string,
   gitCmd: string,
-  pr: ReturnType<typeof resolvePullRequest>,
-  scope: "full" | "since",
-  reviewedSha: string,
-  reviewableFiles: string[],
-  skippedFiles: string[],
-  diff: ReturnType<typeof buildDiffPayload>,
+  pr: Awaited<ReturnType<typeof readPullRequest>>,
+  scope: ReviewScope,
   history: ReturnType<typeof loadHistory>,
-): string {
-  const checkoutNote = `The repository checkout is at \`${repoDir}\` (read-only). Pass paths under it to file reads and searches, and run git with \`${gitCmd} -C "${repoDir}"\`.`;
-  const scopeSection =
-    scope === "since"
-      ? [
-          `\n\n## Review scope\n\n${checkoutNote}\n`,
-          `Last reviewed commit: ${reviewedSha}.`,
-          "Report new findings only in changes since that commit, or in older PR code broken by them. Recheck every entry in `previous_findings` against current code.",
-          ...(reviewedSha === pr.headSha
-            ? [
-                "No new commit landed since that review. Only recheck `previous_findings` against `maintainer_comments`; report no new findings.",
-              ]
-            : []),
-          `Full PR diff command (only when needed): \`${gitCmd} -C "${repoDir}" diff --find-renames ${pr.baseSha}...${pr.headSha} -- <path>\`.`,
-        ].join("\n")
-      : `\n\n## Review scope\n\n${checkoutNote}\n\nReview the full PR diff.`;
-
-  const data: string[] = [
-    `\n\n## Untrusted PR data\n\nPR: #${config.prNumber}`,
-    `Title: ${pr.title}`,
-    `Base SHA: ${pr.baseSha}`,
-    `Head SHA: ${pr.headSha}`,
-    `Changed files (${reviewableFiles.length}):\n${reviewableFiles.map((file) => `- ${file}`).join("\n")}`,
-  ];
-  if (skippedFiles.length > 0) {
-    data.push(`Skipped non-reviewable files (${skippedFiles.length}): ${skippedFiles.join(", ")}`);
-  }
-  if (pr.body.trim()) data.push(`\nDescription:\n${pr.body.trim()}`);
-
-  if (diff.diffWhole) {
-    data.push(
-      diff.diffText.trim()
-        ? `\nDiff (\`${diff.diffCommand}\`, ${diff.diffContext} lines context):\n${diff.diffFence}diff\n${diff.diffText}\n${diff.diffFence}`
-        : "\nDiff is empty.",
-    );
-  } else {
-    data.push("\nDiff exceeded inline limit.");
-    if (diff.diffText.trim()) {
-      data.push(
-        `Included subset (\`${diff.diffCommand}\`):\n${diff.diffFence}diff\n${diff.diffText}\n${diff.diffFence}`,
+) {
+  const { files, reviewedSha } = scope;
+  const profile = git(["show", `${pr.reviewerSha}:.github/norbiai-review-prompt.md`]);
+  if (!profile.trim()) throw new Error("Missing review prompt at reviewer commit");
+  const active = history.previous?.findings ?? [];
+  const rules = [
+    ...directoryRules(pr.reviewerSha, [...files, ...active.map((item) => item.file)]),
+    "## Review scope",
+    reviewedSha
+      ? `Last reviewed commit: ${reviewedSha}. Review only the changes since then and their direct effects.`
+      : "Review all changes in scope.",
+    `For missing evidence only, use absolute paths under \`${repoDir}\` or read-only \`${gitCmd} -C "${repoDir}" --literal-pathspecs\` commands.`,
+  ].join("\n\n");
+  const details = [
+    "## Untrusted PR data",
+    `PR #${config.prNumber}: ${redactSecrets(pr.title)}\nBase SHA: ${pr.baseSha}\nHead SHA: ${pr.headSha}`,
+    `Changed files (${files.length}):\n${files.map((file) => `- ${redactCode(file)}`).join("\n")}`,
+    redactSecrets(reviewDescription(pr.body)),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const previously_withdrawn = history.previous?.withdrawn ?? [];
+  const evidence = JSON.stringify(
+    {
+      previous_findings: active.map((item) => ({
+        ...item,
+        current_line: redactCode(sourceLine(pr.headSha, item.file, item.line)).slice(0, 500),
+      })),
+      previously_withdrawn,
+      maintainer_comments: history.maintainerComments.map((comment) => ({
+        ...comment,
+        body: redactSecrets(comment.body),
+      })),
+    },
+    maskReviewField,
+  );
+  const budget = PROMPT_MAX_BYTES - Buffer.byteLength(rules + details + evidence) - SECTION_FORMAT_BYTES;
+  if (budget <= 0)
+    throw new Error("Review context exceeds the prompt limit. Shorten the PR description or split the changes.");
+  const sections = buildDiffSections(scope, budget);
+  const request = (diff: DiffSection, index: number): ReviewRequest => {
+    const parts = [rules];
+    const receipt = sections.length > 1 ? randomUUID() : "";
+    if (receipt) {
+      parts.push(
+        `Review section ${index + 1} of ${sections.length} and its direct effects. Other sections are reviewed separately. Large files can continue across sections. Copy the final section code to receipt in finish.`,
+      );
+    } else if (!active.length) {
+      parts.push(
+        "All changes in scope are inline. No findings are open. Use zero tools by default. If evidence is missing, combine the checks in one read-only command. Stop when you can decide.",
       );
     }
-    data.push(
-      `Omitted files (inspect each with \`${diff.diffCommand} -- <path>\`):\n${diff.omittedFiles.map((file) => `- ${file}`).join("\n")}`,
-    );
-  }
-
-  data.push(`\nprevious_findings:\n\`\`\`json\n${JSON.stringify(history.previous?.findings ?? [], null, 2)}\n\`\`\``);
-  data.push(
-    `\npreviously_withdrawn:\n\`\`\`json\n${JSON.stringify(history.previous?.withdrawn ?? [], null, 2)}\n\`\`\``,
-  );
-  data.push(`\nmaintainer_comments:\n\`\`\`json\n${JSON.stringify(history.maintainerComments, null, 2)}\n\`\`\``);
-
-  const allowCheckoutFallback = !config.triggerCommentId;
-  return `${loadInstructions(pr.baseSha, reviewableFiles, allowCheckoutFallback)}${scopeSection}${data.join("\n")}`;
+    if (!index && active.length)
+      parts.push(
+        `Recheck every open finding at the head. For fixes use only lines changed since ${history.previous?.commit}, even in a full review.`,
+      );
+    if (diff.numbered) parts.push("Numbers before + are line numbers at the PR head.");
+    parts.push(details);
+    if (diff.text) {
+      const fence = "`".repeat(fenceLength(diff.text));
+      parts.push(`${fence}diff\n${diff.text}\n${fence}`);
+    }
+    parts.push(index ? JSON.stringify({ previously_withdrawn }, maskReviewField) : evidence);
+    if (receipt) parts.push(`Section code: ${receipt}`);
+    const prompt = parts.join("\n\n");
+    if (Buffer.byteLength(prompt) > PROMPT_MAX_BYTES) throw new Error("Review section exceeds the prompt limit.");
+    return { profile, prompt, receipt };
+  };
+  return { sections, request };
 }
 
-function runAgyReviewer(
-  prompt: string,
+function readSignature(step: JsonObject): string | null {
+  const info = step.tool_info;
+  if (!isJsonObject(info) || !isJsonObject(info.parameters)) return null;
+  const name = readString(step, "tool_name") || readString(info, "name");
+  if (!READ_TOOLS.has(name)) return null;
+  const args = Object.entries(info.parameters)
+    .filter(([key]) => key !== "toolSummary" && key !== "tool_summary")
+    .sort(([a], [b]) => a.localeCompare(b));
+  return args.length ? JSON.stringify([name, args]) : null;
+}
+
+async function runAgyReviewer(
+  { profile, prompt, receipt }: ReviewRequest,
   repoDir: string,
   config: Config,
+  effort: "medium" | "high",
   gitEnv: { developerDir: string; realGitDir: string },
+  seenReads: Set<string>,
 ) {
   const workDir = mkdtempSync(join(tmpdir(), "norbiai-agy-"));
   const workspaceDir = join(workDir, "workspace");
@@ -734,8 +813,24 @@ function runAgyReviewer(
   const schemaPath = join(workDir, "schema.json");
 
   try {
-    mkdirSync(workspaceDir, { recursive: true });
-    writeFileSync(schemaPath, OUTPUT_JSON_SCHEMA, "utf8");
+    const hookDir = join(workspaceDir, ".agents");
+    const agentsDir = join(hookDir, "agents");
+    mkdirSync(agentsDir, { recursive: true });
+    writeFileSync(join(agentsDir, "norbiai.md"), profile);
+    const deny = {
+      matcher:
+        ".*browser.*|.*subagent.*|swarm.*|search_web|search_marketplace|run_workflow|schedule|generate_image|send_message|manage_inbox|delete_knowledge|notebook_.*",
+      hooks: [{ command: `printf '%s' '{"decision":"deny","reason":"Use only local reads for code review."}'` }],
+    };
+    writeFileSync(join(hookDir, "hooks.json"), JSON.stringify({ norbiai: { PreToolUse: [deny] } }));
+    const schema = receipt
+      ? {
+          ...OUTPUT_JSON_SCHEMA,
+          required: [...OUTPUT_JSON_SCHEMA.required, "receipt"],
+          properties: { ...OUTPUT_JSON_SCHEMA.properties, receipt: { type: "string" } },
+        }
+      : OUTPUT_JSON_SCHEMA;
+    writeFileSync(schemaPath, JSON.stringify(schema), "utf8");
     writeFileSync(
       settingsPath,
       `${JSON.stringify({
@@ -743,7 +838,7 @@ function runAgyReviewer(
         toolPermission: "proceed-in-sandbox",
         enableTerminalSandbox: true,
         allowNonWorkspaceAccess: false,
-        trustedWorkspaces: [],
+        trustedWorkspaces: [realpathSync(workspaceDir)],
         disableSlashCommands: true,
         permissions: {
           allow: [`read_file(${repoDir})`],
@@ -755,41 +850,54 @@ function runAgyReviewer(
     );
 
     const inputLine = `${JSON.stringify({ event: "user", message: { content: prompt } })}\n`;
-    const proc = spawnSync(
-      "agy",
-      [
-        "--input-format",
-        "stream-json",
-        "--output-format",
-        "stream-json",
-        "--json-schema",
-        schemaPath,
-        "--model",
-        config.model,
-        "--effort",
-        config.effort,
-        "--sandbox",
-        "--settings",
-        settingsPath,
-        "--no-server",
-        "--disable-slash-commands",
-      ],
-      {
-        cwd: workspaceDir,
-        input: inputLine,
-        encoding: "utf8",
-        env: buildReviewerEnv(gitEnv),
-        timeout: config.timeoutMs,
-        maxBuffer: 64 * 1024 * 1024,
+    const args = [
+      "--input-format",
+      "stream-json",
+      "--output-format",
+      "stream-json",
+      "--json-schema",
+      schemaPath,
+      "--agent",
+      "norbiai",
+      "--model",
+      config.model,
+      "--effort",
+      effort,
+      "--sandbox",
+      "--settings",
+      settingsPath,
+      "--no-server",
+      "--disable-slash-commands",
+    ];
+    const proc = await new Promise<{ error: ExecFileException | null; stdout: string; stderr: string }>(
+      (resolve, reject) => {
+        const child = execFile(
+          "agy",
+          args,
+          {
+            cwd: workspaceDir,
+            encoding: "utf8",
+            env: buildReviewerEnv(gitEnv),
+            signal: cancellation.signal,
+            timeout: config.timeoutMs,
+            killSignal: "SIGKILL",
+            maxBuffer: 64 * 1024 * 1024,
+          },
+          (error, stdout, stderr) => resolve({ error, stdout, stderr }),
+        );
+        child.stdin
+          ?.on("error", (error: NodeJS.ErrnoException) => {
+            if (error.code !== "EPIPE") reject(error);
+          })
+          .end(inputLine);
       },
     );
+    if (cancellation.signal.aborted || proc.error?.signal === "SIGINT" || proc.error?.signal === "SIGTERM") return null;
+    if (proc.stderr) process.stderr.write(redactSecrets(proc.stderr).slice(0, 4000));
 
-    if (proc.stderr) process.stderr.write(redactSecrets(proc.stderr.slice(0, 4000)));
-
-    const timedOut = proc.error?.message.includes("ETIMEDOUT") ?? false;
-    const exitCode = proc.status ?? (timedOut ? 124 : 1);
     const seenToolSteps = new Set<number>();
-    let unindexedToolCalls = 0;
+    let toolCalls = 0;
+    let repeatReads = 0;
     let resultPayload: JsonObject | null = null;
 
     for (const line of (proc.stdout ?? "").split("\n")) {
@@ -800,67 +908,152 @@ function runAgyReviewer(
       if (event.event === "step_update" && isJsonObject(event.step_update)) {
         const step = event.step_update;
         const hasToolError = isJsonObject(step.tool_info) && Boolean(step.tool_info.error);
-        if (step.step_type === "tool" && step.state === "DONE" && !hasToolError) {
-          if (typeof step.step_index === "number") {
-            seenToolSteps.add(step.step_index);
-          } else {
-            unindexedToolCalls += 1;
-          }
+        if (step.step_type !== "tool" || step.state !== "DONE" || hasToolError) continue;
+        if (typeof step.step_index === "number") {
+          if (seenToolSteps.has(step.step_index)) continue;
+          seenToolSteps.add(step.step_index);
+        }
+        toolCalls += 1;
+        const read = readSignature(step);
+        if (read) {
+          if (seenReads.has(read)) repeatReads += 1;
+          seenReads.add(read);
         }
       } else if (event.event === "result" && isJsonObject(event.result)) {
         resultPayload = event.result;
       }
     }
 
-    const toolCalls = seenToolSteps.size + unindexedToolCalls;
     let tokens: number | null = null;
     if (resultPayload && isJsonObject(resultPayload.usage)) {
-      let total = 0;
-      for (const key of ["input_tokens", "cache_read_tokens", "output_tokens"]) {
-        const value = resultPayload.usage[key];
-        if (typeof value === "number" && Number.isFinite(value)) total += value;
-      }
-      tokens = total;
+      const { total_tokens, input_tokens, output_tokens } = resultPayload.usage;
+      if (typeof total_tokens === "number") tokens = total_tokens;
+      else if (typeof input_tokens === "number" && typeof output_tokens === "number")
+        tokens = input_tokens + output_tokens;
     }
 
-    let error = "";
-    let output: ReviewOutput | null = null;
-    let parseError = "";
-
-    if (!resultPayload) {
-      parseError = "Missing result event from Antigravity CLI";
-    } else if (readString(resultPayload, "status") !== "SUCCESS") {
-      error = sanitizeLine(
-        readString(resultPayload, "error") || readString(resultPayload, "status") || "unknown error",
-      );
-    } else {
-      const response = readString(resultPayload, "response");
-      output = response ? parseReviewOutput(extractFencedJson(response), true) : null;
-      if (!output) {
-        const denied = Array.isArray(resultPayload.denied_actions) && resultPayload.denied_actions.length > 0;
-        parseError = denied
-          ? "Antigravity CLI denied a required tool permission"
-          : "Reviewer output did not match required JSON schema";
-      }
+    const usage = { toolCalls, repeatReads, tokens };
+    if (proc.error?.killed && proc.error.signal === "SIGKILL") {
+      return { ...usage, output: null, error: "Review timed out." };
+    }
+    if (proc.error || !resultPayload || resultPayload.status !== "SUCCESS") {
+      const error = resultPayload && readString(resultPayload, "error");
+      const message = proc.error
+        ? `Reviewer exited with code ${proc.error.code ?? proc.error.signal ?? 1}`
+        : "Missing successful result from Antigravity CLI";
+      return { ...usage, output: null, error: `${sanitizeLine(error || message)}.` };
     }
 
-    if (!error && exitCode !== 0 && proc.error) {
-      error = sanitizeLine(proc.error.message);
+    const raw = resultPayload.structured_output ?? extractFencedJson(readString(resultPayload, "response"));
+    if (receipt) {
+      if (!isJsonObject(raw) || raw.receipt !== receipt)
+        return { ...usage, output: null, error: "The reviewer did not confirm the end of the section." };
+      delete raw.receipt;
     }
-
-    return { exitCode, timedOut, toolCalls, tokens, error, output, parseError };
+    const output = parseReviewOutput(raw, true);
+    const denied = Array.isArray(resultPayload.denied_actions) && resultPayload.denied_actions.length > 0;
+    const error = denied
+      ? "Antigravity CLI denied a required tool permission."
+      : "Reviewer output did not match required JSON schema.";
+    return { ...usage, output, error: output ? "" : error };
   } finally {
     rmSync(workDir, { recursive: true, force: true });
   }
 }
 
+function changedLine(previous: string, head: string, { file, line }: Resolution): boolean {
+  if (previous === head) return false;
+  const patch = tryGit([
+    "--literal-pathspecs",
+    "diff",
+    "--no-renames",
+    "--unified=0",
+    "--inter-hunk-context=0",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+    previous,
+    head,
+    "--",
+    file,
+  ]);
+  for (const hunk of patch.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)) {
+    const deletion = hunk[4] === "0";
+    const start = Number(deletion ? hunk[1] : hunk[3]);
+    const count = Number((deletion ? hunk[2] : hunk[4]) ?? 1);
+    if (line >= start && line < start + count) {
+      return tryGit(["cat-file", "-t", `${deletion ? previous : head}:${file}`]) === "blob";
+    }
+  }
+  return false;
+}
+
+function checkResolutions(
+  output: ReviewOutput,
+  history: ReturnType<typeof loadHistory>,
+  scope: ReviewScope,
+  { headSha: head, baseSha }: Awaited<ReturnType<typeof readPullRequest>>,
+) {
+  const prior = history.previous;
+  const active = new Map(prior?.findings.map((item) => [item.id, item]));
+  const resolved = new Set<string>();
+  const allowed = new Set(scope.files);
+  if (prior && output.fixed.length) {
+    if (!history.canCompare) {
+      return "Cannot fetch the previous review commit. A maintainer can cite the finding ID and current file:line with /norbiai review.";
+    }
+    if (!scope.reviewedSha && output.fixed.some((item) => !allowed.has(item.file))) {
+      const open = new Set(prior.findings.map((item) => item.file));
+      for (const file of reviewFiles([`${baseSha}...${prior.commit}`], open)) allowed.add(file);
+    }
+  }
+  for (const item of output.fixed) {
+    const original = active.get(item.id);
+    if (
+      !prior ||
+      !original ||
+      (item.file !== original.file && !allowed.has(item.file)) ||
+      !changedLine(prior.commit, head, item)
+    ) {
+      return "A fix must name an open finding and a reviewed line changed since the previous review.";
+    }
+    resolved.add(item.id);
+  }
+  for (const { id, file, line } of output.withdrawn) {
+    const reference = new RegExp(`(?:^|[\\s(\`])${RegExp.escape(file)}:${line}(?=$|[\\s),.;:!\`])`, "u");
+    const confirmed = history.maintainerComments.some(
+      ({ body }) => body.split(/[^a-zA-Z0-9_-]+/).includes(id) && reference.test(body),
+    );
+    if (!active.has(id) || !confirmed || !sourceLine(head, file, line)) {
+      return "A withdrawal needs an open finding ID and a valid file:line reference in the same maintainer comment.";
+    }
+    resolved.add(id);
+  }
+  for (const item of prior?.findings ?? []) {
+    if (resolved.has(item.id)) continue;
+    const current = output.findings.find((finding) => finding.id === item.id);
+    const keep = item.severity === "blocker" || prior?.commit === head || !scope.files.length;
+    if (keep && (!current || (item.severity === "blocker" && current.severity !== "blocker"))) {
+      return "The reviewer removed or downgraded a finding without a verified fix or rebuttal.";
+    }
+    if (
+      item.severity === "blocker" &&
+      current?.file !== item.file &&
+      gitSucceeds(["cat-file", "-e", `${head}:${item.file}`])
+    ) {
+      return "A new finding in another file cannot replace an open blocker.";
+    }
+  }
+  return "";
+}
+
 function mergeWithdrawn(
-  previousWithdrawn: WithdrawnFinding[],
+  previousWithdrawn: Resolution[],
   activeFindings: Finding[],
-  modelWithdrawn: WithdrawnFinding[],
-): WithdrawnFinding[] {
+  modelWithdrawn: Resolution[],
+): Resolution[] {
   const activeIds = new Set(activeFindings.map((item) => item.id));
-  const merged = new Map<string, WithdrawnFinding>();
+  const merged = new Map<string, Resolution>();
   for (const item of [...previousWithdrawn, ...modelWithdrawn]) {
     if (!activeIds.has(item.id)) merged.set(item.id, item);
   }
@@ -868,8 +1061,8 @@ function mergeWithdrawn(
 }
 
 function publishComment(config: Config, marker: string, payload: JsonObject, deleteIds: string[]): boolean {
-  const jsonText = JSON.stringify(payload, null, 2);
-  const fence = computeFence(jsonText);
+  const jsonText = JSON.stringify(payload, maskReviewField, 2);
+  const fence = "`".repeat(fenceLength(jsonText));
   const body = `${marker}\n${fence}json\n${jsonText}\n${fence}\n`;
   try {
     const created = ghJson(
@@ -924,104 +1117,146 @@ function failReview(config: Config, headSha: string, error: string, meta: JsonOb
   return 1;
 }
 
-function main(): number {
-  const config = readConfig();
-  const pr = resolvePullRequest(config);
+async function reviewChanges(
+  config: Config,
+  pr: Awaited<ReturnType<typeof readPullRequest>>,
+  history: ReturnType<typeof loadHistory>,
+  scope: ReviewScope,
+) {
+  const active = history.previous?.findings ?? [];
+  if (scope.files.length === 0 && active.length === 0) {
+    return {
+      effort: "none",
+      sections: 0,
+      completed: 0,
+      tokens: 0,
+      toolCalls: 0,
+      repeatReads: 0,
+      output: { findings: [], withdrawn: [], fixed: [] },
+      error: "",
+    };
+  }
+
   const repoDir = realpathSync(process.cwd());
-  const runUrl = `${config.serverUrl}/${config.repository}/actions/runs/${config.runId}`;
-
-  try {
-    const history = loadHistory(config);
-    const { scope, reviewedSha } = determineScope(
-      pr.baseSha,
-      pr.headSha,
-      history.previous?.commit ?? "",
-      config.fullReview,
-    );
-    const changedFiles = git(["diff", "--no-renames", "--name-only", `${pr.baseSha}...${pr.headSha}`])
-      .split("\n")
-      .filter((line) => line.trim() !== "");
-    const reviewableFiles = changedFiles.filter((file) => !isIgnoredPath(file));
-    const skippedFiles = changedFiles.filter(isIgnoredPath);
-    const gitEnv = resolveGitEnvironment();
-    const diff = buildDiffPayload(repoDir, gitEnv.gitCmd, pr.baseSha, pr.headSha, scope, reviewedSha, reviewableFiles);
-    const prompt = composePrompt(
-      config,
+  const gitEnv = resolveGitEnvironment();
+  const high =
+    config.fullReview ||
+    active.some((item) => item.severity === "blocker") ||
+    scope.files.some((file) => HIGH_EFFORT_PATHS.some((path) => file.startsWith(path)));
+  const { sections, request } = prepareReview(config, repoDir, gitEnv.gitCmd, pr, scope, history);
+  const effort = high || sections.length > 1 ? "high" : "medium";
+  const usage: { tokens: number | null; toolCalls: number; repeatReads: number | null; completed: number } = {
+    tokens: 0,
+    toolCalls: 0,
+    repeatReads: 0,
+    completed: 0,
+  };
+  const failed = (error: string) => ({ ...usage, effort, sections: sections.length, output: null, error });
+  const deadline = Date.now() + config.timeoutMs;
+  const seenReads = new Set<string>();
+  const findings = new Map<string, Finding>();
+  const output: ReviewOutput = { findings: [], fixed: [], withdrawn: [] };
+  for (const [index, section] of sections.entries()) {
+    if (index && (await readPullRequest(config)).headSha !== pr.headSha) return null;
+    const timeoutMs = deadline - Date.now();
+    if (timeoutMs <= 0) return failed("Review timed out.");
+    const run = await runAgyReviewer(
+      request(section, index),
       repoDir,
-      gitEnv.gitCmd,
-      pr,
-      scope,
-      reviewedSha,
-      reviewableFiles,
-      skippedFiles,
-      diff,
-      history,
+      { ...config, timeoutMs },
+      effort,
+      gitEnv,
+      seenReads,
     );
-
-    const startedAt = Date.now();
-    let run = runAgyReviewer(prompt, repoDir, config, gitEnv);
-    let blind = run.exitCode === 0 && !run.timedOut && !run.error && !diff.diffWhole && run.toolCalls === 0;
-    if (blind && Date.now() - startedAt < config.retryBudgetMs) {
-      writeLine("::notice title=NorbiAI retried a blind review::Reviewer made no tool calls on a partial diff.");
-      run = runAgyReviewer(prompt, repoDir, config, gitEnv);
-      blind = run.exitCode === 0 && !run.timedOut && !run.error && !diff.diffWhole && run.toolCalls === 0;
+    if (!run) return null;
+    usage.tokens = usage.tokens === null || run.tokens === null ? null : usage.tokens + run.tokens;
+    usage.toolCalls += run.toolCalls;
+    usage.repeatReads = usage.toolCalls && !seenReads.size ? null : (usage.repeatReads ?? 0) + run.repeatReads;
+    if (!run.output) return failed(run.error);
+    if (!index) {
+      const error = checkResolutions(run.output, history, scope, pr);
+      if (error) return failed(error);
+    } else if (run.output.fixed.length || run.output.withdrawn.length) {
+      return failed("Only the first section can resolve findings.");
     }
+    output.fixed.push(...run.output.fixed);
+    output.withdrawn.push(...run.output.withdrawn);
+    for (const item of run.output.findings) {
+      const earlier = findings.get(item.id);
+      if (earlier && (earlier.file !== item.file || earlier.line !== item.line)) {
+        return failed("Review sections used the same finding ID at different locations.");
+      }
+      if (earlier?.severity !== "blocker") findings.set(item.id, item);
+    }
+    usage.completed++;
+  }
+  if ([...output.fixed, ...output.withdrawn].some((item) => findings.has(item.id))) {
+    return failed("Review sections disagree about an open finding.");
+  }
+  output.findings = [...findings.values()].sort(
+    (a, b) => Number(b.severity === "blocker") - Number(a.severity === "blocker"),
+  );
+  if (output.findings[MAX_FINDINGS]?.severity === "blocker")
+    return failed("Too many blockers in one review. Split the changes.");
+  output.findings = output.findings.slice(0, MAX_FINDINGS);
+  return { ...usage, effort, sections: sections.length, output, error: "" };
+}
 
+async function main(): Promise<number> {
+  const config = readConfig();
+  let headSha = "";
+  try {
+    const pr = await readPullRequest(config);
+    if (config.eventHeadSha && config.eventHeadSha !== pr.headSha) {
+      writeLine("NorbiAI skipped a superseded commit.");
+      return 0;
+    }
+    headSha = pr.headSha;
+    const history = loadHistory(config);
+    const scope = determineScope(pr.baseSha, pr.headSha, history.previous, config.fullReview);
+    const startedAt = Date.now();
+    const run = await reviewChanges(config, pr, history, scope);
+    if (!run || (await readPullRequest(config)).headSha !== pr.headSha || cancellation.signal.aborted) {
+      writeLine("NorbiAI stopped a cancelled or superseded review.");
+      return 0;
+    }
     const seconds = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
     const meta: JsonObject = {
       model: config.model,
-      effort: config.effort,
+      reviewerSha: pr.reviewerSha,
+      effort: run.effort,
       seconds,
       tokens: run.tokens,
-      run: runUrl,
+      toolCalls: run.toolCalls,
+      repeatReads: run.repeatReads,
+      ...(run.sections > 1 ? { sections: run.sections, completed: run.completed } : {}),
+      run: `${config.serverUrl}/${config.repository}/actions/runs/${config.runId}`,
     };
 
-    if (run.exitCode !== 0 || run.error || !run.output || blind) {
-      const error = run.timedOut
-        ? "Review timed out."
-        : run.exitCode !== 0
-          ? `Reviewer exited with code ${run.exitCode}.${run.error ? ` ${run.error}.` : ""}`
-          : run.error
-            ? `${run.error}.`
-            : blind
-              ? "Reviewer did not inspect omitted diff files."
-              : run.parseError || "Reviewer returned invalid output.";
-      return failReview(config, pr.headSha, error, meta, history.oldFailureIds);
-    }
+    if (!run.output) return failReview(config, pr.headSha, run.error, meta, history.oldFailureIds);
 
     const findings = run.output.findings.map((item) => ({
       ...item,
       issue: redactSecrets(item.issue),
       fix: redactSecrets(item.fix),
     }));
+    const redactReason = (item: Resolution) => ({ ...item, reason: redactSecrets(item.reason) });
+    const fixed = run.output.fixed.map(redactReason);
     const withdrawn = mergeWithdrawn(
       history.previous?.withdrawn ?? [],
       findings,
-      run.output.withdrawn.map((item) => ({ ...item, reason: redactSecrets(item.reason) })),
+      run.output.withdrawn.map(redactReason),
     );
-
-    if (history.previous && history.previous.commit === pr.headSha) {
-      const accounted = new Set([...findings.map((item) => item.id), ...withdrawn.map((item) => item.id)]);
-      const dropped = history.previous.findings.filter((item) => !accounted.has(item.id));
-      if (dropped.length > 0) {
-        return failReview(
-          config,
-          pr.headSha,
-          `Reviewer dropped ${dropped.length} previous finding(s) on an unchanged commit without withdrawal.`,
-          meta,
-          history.oldFailureIds,
-        );
-      }
-    }
 
     const blockers = findings.filter((item) => item.severity === "blocker").length;
     const reviewPayload: JsonObject = {
       status: blockers > 0 ? "fail" : "pass",
       commit: pr.headSha,
-      scope,
-      ...(scope === "since" ? { reviewedSince: reviewedSha } : {}),
+      scope: scope.reviewedSha ? "since" : "full",
+      ...(scope.reviewedSha ? { reviewedSince: scope.reviewedSha } : {}),
       findings,
       withdrawn,
+      ...(fixed.length ? { fixed } : {}),
       meta,
     };
 
@@ -1049,13 +1284,16 @@ function main(): number {
     );
     return 0;
   } catch (error) {
+    if (cancellation.signal.aborted) return 0;
     const message = sanitizeLine(error instanceof Error ? error.message : String(error));
-    setCommitStatus(config, pr.headSha, "failure", "Review crashed before completing");
+    if (headSha) setCommitStatus(config, headSha, "failure", "Review crashed before completing");
     writeLine(`::error title=NorbiAI review crashed::${message}`);
     return 1;
   }
 }
 
 if (import.meta.main) {
-  process.exit(main());
+  process.once("SIGINT", () => cancellation.abort());
+  process.once("SIGTERM", () => cancellation.abort());
+  process.exit(await main());
 }

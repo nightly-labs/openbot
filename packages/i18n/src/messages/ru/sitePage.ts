@@ -138,6 +138,36 @@ export const messages = {
   "sitePage.artifact.goneBody": "Владелец удалил его, срок его действия истёк или OpenBot его заблокировал.",
   "sitePage.artifact.missingBody": "Ссылка неверна. Попросите у владельца новую ссылку.",
   "sitePage.artifact.home": "На главную страницу",
+  "sitePage.credits.title": "Цены в кредитах OpenBot",
+  "sitePage.credits.description":
+    "Сравните цены на изображения и видео для разных моделей и разрешений. Узнайте, какие модели принимают приветственные кредиты и сколько стоят дополнительные вызовы приложений Google.",
+  "sitePage.credits.heading": "Кредиты OpenBot",
+  "sitePage.credits.intro":
+    "Новые аккаунты, которые соответствуют условиям, получают {amount} приветственных кредитов для некоторых моделей. Вы платите за изображение или за секунду видео. Если генерация не удалась, кредиты не списываются.",
+  "sitePage.credits.details": "Как работают кредиты",
+  "sitePage.credits.welcome": "Приветственные кредиты",
+  "sitePage.credits.welcomeBody":
+    "Ищите значок подарка. Приветственных кредитов должно хватить на весь запрос. Их нельзя объединить с купленными кредитами или перевести на сервер.",
+  "sitePage.credits.license": "Пакеты и лицензии",
+  "sitePage.credits.licenseBody":
+    "Откройте раздел «Кредиты» в приложении, чтобы купить пакет для себя или для сервера. Каждый месяц лицензия Starter даёт {starter} кредитов. Team даёт {team} кредитов на {people} человек и ещё {extra} за каждого следующего. Неиспользованные кредиты по лицензии сгорают каждый месяц.",
+  "sitePage.credits.googleAppsBody":
+    "Если вы входите в Google через OpenBot, у Gmail, Google Календаря и Google Диска общий лимит в {free} бесплатных вызовов в месяц на сервер. Затем 1 кредит оплачивает {perCredit} вызовов. В Gmail каждый поиск цепочек писем или запрос списка черновиков считается за {search} вызовов.",
+  "sitePage.credits.unavailable": "Цены на модели временно недоступны.",
+  "sitePage.credits.search": "Поиск моделей и поставщиков",
+  "sitePage.credits.categories": "Типы моделей",
+  "sitePage.credits.all": "Все",
+  "sitePage.credits.video.title": "Видео",
+  "sitePage.credits.image.title": "Изображения",
+  "sitePage.credits.model": "Модель",
+  "sitePage.credits.oneSize": "Один размер",
+  "sitePage.credits.notAvailable": "Недоступно",
+  "sitePage.credits.perImage": "Кредитов за изображение",
+  "sitePage.credits.perSecond": "Кредитов за секунду",
+  "sitePage.credits.perGeneration": "Кредитов за генерацию",
+  "sitePage.credits.withoutSound": "{credits} без звука",
+  "sitePage.credits.empty": "По запросу «{query}» модели не найдены.",
+  "sitePage.credits.credits": "Кредиты",
   "sitePage.pricing.title": "Цены OpenBot",
   "sitePage.pricing.description":
     "Облачные серверы и лицензия для команд. OpenBot бесплатен для личного использования на своём компьютере.",

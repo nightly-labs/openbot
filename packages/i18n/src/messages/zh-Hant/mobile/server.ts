@@ -1061,6 +1061,10 @@ export const messages = {
   "mobile.server.connectors.whatsapp.statusReactions": "狀態表情回應",
   "mobile.server.connectors.whatsapp.statusReactionsDescription":
     "訊息到達時，OpenBot 會用 👀 回應；回答準備好後用 ✅ 回應。關閉後不傳送任何表情回應。",
+  "mobile.server.connectors.whatsapp.privateGroupFailures": "私下發送群聊失敗通知",
+  "mobile.server.connectors.whatsapp.privateGroupFailuresDescription":
+    "OpenBot 會將通知、群名和時間傳送到「給自己發訊息」。群裡不會收到通知或 ❌ 表情回應。",
+  "mobile.server.connectors.whatsapp.failureLanguage": "通知語言",
   "mobile.server.connectors.whatsapp.orchestratorTitle": "WhatsApp 排程助手",
   "mobile.server.connectors.whatsapp.orchestratorDescription":
     "該助手接收你所有已關聯號碼中發給 OpenBot 的訊息。簡單的問題它自己回答，其餘的交給合適的助手處理，並在 WhatsApp 中回答。",

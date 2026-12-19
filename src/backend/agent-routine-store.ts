@@ -5,7 +5,7 @@ import type {
   RoutineRunStatus,
   UpdateRoutineInput,
 } from "@openbot/contracts/ipc";
-import { databaseRows, requiredStringColumn } from "./database/database-rows";
+import { databaseRow, databaseRows, requiredStringColumn } from "./database/database-rows";
 import type { OpenBotDatabase } from "./openbot-database";
 import {
   type DueRoutine,
@@ -176,8 +176,32 @@ export class AgentRoutineStore extends RoutineStore {
     return toRun(this.attachHandleRow(runId, deliveryId));
   }
 
-  updateRunStatus(runId: string, status: RoutineRunStatus, error: string | null = null): RoutineRun {
-    return toRun(this.updateRunRow(runId, status, error));
+  nextProviderFailureCount(run: RoutineRun): number {
+    if (run.kind !== "scheduled" || run.source || run.missed) return 0;
+    const routine = this.get(run.agentId, run.routineId);
+    if (!routine?.active || routine.trigger.id !== run.triggerId || run.createdAt < routine.updatedAt) return 0;
+    const previous = databaseRow(
+      this.database.connection
+        .prepare(
+          `SELECT json_extract(event.payload_json, '$.providerFailures') AS failures
+         FROM projection_routine_runs AS prior
+         LEFT JOIN orchestration_events AS event ON event.sequence = prior.last_event_sequence
+         WHERE prior.routine_id = ? AND prior.agent_id = ? AND prior.missed_count IS NULL
+           AND prior.created_at >= ? AND (prior.created_at, prior.run_id) < (?, ?)
+         ORDER BY prior.created_at DESC, prior.run_id DESC LIMIT 1`,
+        )
+        .get(run.routineId, run.agentId, routine.updatedAt, run.createdAt, run.id),
+    );
+    return typeof previous?.failures === "number" ? previous.failures + 1 : 1;
+  }
+
+  updateRunStatus(
+    runId: string,
+    status: RoutineRunStatus,
+    error: string | null = null,
+    providerFailures = 0,
+  ): RoutineRun {
+    return toRun(this.updateRunRow(runId, status, error, providerFailures));
   }
 
   skippedBefore(run: RoutineRun): SkippedRunRows {

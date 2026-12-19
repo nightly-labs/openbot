@@ -2,6 +2,15 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/common";
 
 export const messages = {
+  "common.statusMessages.title": "رسائل الحالة",
+  "common.statusMessages.working": "قيد العمل",
+  "common.statusMessages.queued": "قيد الانتظار",
+  "common.statusMessages.busy": "قائمة الانتظار ممتلئة",
+  "common.statusMessages.delegated": "أُسند الطلب إلى زميل",
+  "common.statusMessages.stopped": "توقّف",
+  "common.statusMessages.failed": "فشل",
+  "common.statusMessages.noAnswer": "لا يوجد رد مكتوب",
+  "common.statusMessages.hint": "اترك الحقل فارغًا لاستخدام الرسالة الافتراضية.",
   "common.cancel": "إلغاء",
   "common.save": "حفظ",
   "common.close": "إغلاق",

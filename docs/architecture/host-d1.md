@@ -363,6 +363,12 @@ day and table). When the rows are not the same and `host_d1_changes` has a chang
 tables, it tries again in the next run, up to 5 times, then counts `unsettled`. It keeps the last
 100 differences, with the SQL and the parameters, in `host_d1_compare_differences`.
 
+The cron reads the queue in order of `created_at` and `rowid`. Each sample gets at most one
+attempt in a run, even when several batches have the same timestamp. If the first attempt at
+a read fails with a network error, the sample stays in the queue for the next run. A second
+network error, an overload or a SQL error counts as `failed`. This retry applies only to
+read-only comparisons. It cannot repeat a write or change a recorded result.
+
 The Durable Objects and the cron get the D1 binding directly, so their reads are not compared. In
 modes `off` and `shadow`, `hostD1Main` gives `bindings.DB` back with no change.
 
@@ -450,12 +456,23 @@ Worker) writes `.openbot-build/host-d1-check/report.json`. It runs only read-onl
 - On the main D1: the `host_d1_capture` row (by its key), and `max` and `min` of `change_id` in
   `host_d1_changes` (from the primary key). It reads no host table.
 - On `HOST_DB`: `host_d1_state`, the size of `host_d1_compare_pending`, `host_d1_backfill`, the
-  `host_d1_compare_counts` of the last 7 days, and the last 20 rows of `host_d1_compare_differences`
+  `host_d1_compare_counts` of the last 7 complete UTC days and today, and the last 20 rows of `host_d1_compare_differences`
   without the parameters, so the report has no user values.
 
 The report shows `truth`, `capture`, `settled` (all 23 tables backfilled in the current epoch, and
 `synced_at` less than 5 minutes old) and `same` (`null` with no compare, `false` when a compare found
 a difference or failed). With `same: false`, the exit code is 1.
+
+`compare.daily` includes dates with no samples. Each count is for one table in a comparison.
+While `truth` is `main`, the command also exits with code 1 unless `comparisonReady` is true.
+The copy must be settled. The backfill must have finished before the first date. Each date,
+including today, must have a match. A difference, a failure, an unresolved comparison or a
+sample that awaits a retry prevents a pass. The last successful sync must be later than the
+last copy failure. The command reads the host state, backfill, counts and differences in one
+snapshot. It checks the main capture settings before and after that read. Capture must stay
+on in the same epoch. Main must accept writes, with no bypass, hold or reverse copy. After
+rollback the secondary stays closed to direct writes. This check reads data only. It does not
+change the write mode or give approval for a switch.
 
 The Apps D1 check also compares the row counts and sums of each table on both databases. The host
 check does not, because that reads all rows of the host tables on the main D1 primary.
@@ -1165,9 +1182,9 @@ emails and ids. A user who signs up between this read and the batch gets no even
 server list to change yet, so the event is not necessary.
 
 The owner change and `deleteHost` write their apps changes to `host_apps_changes` in the same host
-batch. The drain moves them to `apps_host_changes` on the main D1 (`ON CONFLICT DO NOTHING`), then
-deletes them on `HOST_DB`. The `*/1` cron reads `apps_host_changes` in each Apps D1 mode, so a
-change is applied up to 1 minute later, as with the apps modes.
+batch. The drain adds `host:` to each change ID when it inserts the change into `apps_host_changes`
+on the main D1. A retry uses the same ID (`ON CONFLICT DO NOTHING`). After the insert, the drain
+deletes the original change on `HOST_DB`. The `*/1` cron reads `apps_host_changes` in each Apps D1 mode.
 
 A stop between the two drain steps moves the same rows again. The conflict clause does not stop
 this when the consumer (`applyAppsHostChanges`) has already applied and deleted the first copy. Then
@@ -1187,9 +1204,10 @@ keeps the sites with the old owner in two cases: two transfers that wait togethe
 C), and a transfer that a `deleteHost` without `retainIdentity` follows. With the current-owner
 rule, a repeated old change does nothing, and the sites go to the owner that the truth has.
 
-Without the argument, the consumer runs as before. The cron (`worker-handler.ts`) passes the result
-of the write gate (see [Write gate](#write-gate)). The gate is off in each environment, so the cron
-passes no argument.
+The cron (`worker-handler.ts`) passes the result of the [write gate](#write-gate). When main
+accepts writes, the consumer checks changes with the `host:` prefix against the main primary.
+This check also covers changes that entered the queue before rollback. Changes that start on
+main have a UUID without this prefix. They use the same SQL as before when main accepts writes.
 
 `pruneDeliveredHostAuthEvents(hostDatabase, now)` (`auth-data-retention.ts`) deletes the delivered
 rows of `host_auth_events` at the same age as `remote_auth_events`
@@ -1264,6 +1282,20 @@ on the `HOST_DB` primary: `#displayServerOwner` uses the replica read of `TOKEN_
 when `hosts` is the main D1. The owner reads of `#withAccounts` and `#withAccount` give only the
 account of an analytics event.
 
+When the host database controls writes, `CreditService` checks the current owner for transfers
+and active membership for checkouts on the `HOST_DB` primary. Wallet lists and credit activity
+use the same primary for membership and role checks. Both wallet read modes bypass the server
+wallet cache. A failed membership check cannot use a copy from the main database. In `read` and
+`write` modes, the check for a transfer, checkout or code redemption reads the write fence
+and membership in one statement. A request that started before the switch or rollback cannot
+use a closed copy to approve the change.
+
+After the ledger confirms a transfer or a redemption, a failed host list read does not turn it
+into a failed payment. The response includes the personal balance and no server wallets. The
+next normal read checks membership again. Currency and account names stay on the main database.
+Balances and ledger entries stay on the billing database. When the main database controls writes,
+the request still reads currency and wallets in one batch.
+
 `SlackAppService` and `DiscordAppService` read the owner check of `authorizeUrl` on the database of
 their route writes. In `write` mode it is the `HOST_DB` primary, the same database as the route
 write of `complete`. Without the gate, both are the main D1.
@@ -1319,8 +1351,12 @@ version writes `host_auth_events` and drains both outboxes.
 - No doubled event from the switch: each event is in one outbox only, and the claim of each outbox
   lets one drain send it. A send that fails after Signal got it is sent again, as before. Signal
   applies each event by its content, so a second copy changes nothing.
-- A switch back from `write` mode must keep a drain of `host_auth_events` and of
-  `host_apps_changes` until both are empty.
+- To roll back, change from `write` to `read`. Keep `HOST_DB` connected and keep the copy job
+  active until all pending `host_auth_events` and `host_apps_changes` are delivered. The job
+  detects a completed rollback when it starts with `truth = 'main'` and `closed = 1` on
+  `HOST_DB` and finishes with main still active. The Signal cron then moves app changes to
+  main and retries host events when they are due. It does not run the session revocation
+  sweep on the closed database. The usual delivery from main continues.
 - Turn on `write` mode only when no old Worker version serves `/v2/remote/auth-events`. An old
   `authEventsAfter` reads only `remote_auth_events`. Signal can then move its cursor past the time
   of an event in `host_auth_events`, and a later page does not give that event. Wait until the old
@@ -1524,9 +1560,12 @@ batch path on the same split databases. It checks that:
   copy still has the host registered. The test copies the truth to the main D1 before each call, as
   if the pre-batch reads used `HOST_DB`. It does not copy between a batch and its read after the
   batch.
-- With `applyAppsHostChanges` between the drains: A to B, B to A, then a repeated old A to B. The
-  final owner is A, and each transfer moves the sites once. Without `HOST_DB`, the repeated change
-  moves the sites to B again.
+- Two moves of one host change leave one entry on main if the consumer has not run yet.
+- With `applyAppsHostChanges` between the drains, A transfers to B, B transfers to A, then the
+  first change arrives again. A keeps the sites and the site limit. The test covers a change
+  that enters the queue before rollback and one that the cron moves after rollback.
+- After rollback, the cron retries a failed host event only when it is due. It does not run
+  the session revocation sweep on the closed host database.
 - Two waiting transfers (A to B, B to C) move the sites and the site limit to C.
 - `pruneDeliveredHostAuthEvents` deletes the delivered events at and after the age limit, keeps
   pending and newer events, and a second run deletes no row.
@@ -1730,6 +1769,11 @@ In `write` mode:
   the host tables on `HOST_DB` (`first-primary`). The snapshot names its database
   (`database: "host"`). The sweep cursor, the counters, the queue and the retries stay on the main
   D1.
+
+If `HostCopySink` cannot determine which database accepts writes, it returns `copied: false`
+to each caller in the batch. Each `HostState` keeps its rows for the next alarm. If the batch
+write fails, the sink tries each group separately. A database lookup failure for one group
+does not stop the next group.
 
 Each truth copy keeps one bookmark for each database:
 

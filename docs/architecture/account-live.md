@@ -41,7 +41,10 @@ socket, a change shows in about 1 s, and the timers run once an hour as a fallba
    with another `Origin` or with `Sec-Fetch-Site: cross-site`.
 2. The route reads the session from the D1 replica. The session read goes to the primary when the
    replica does not have the session. Then it sends the upgrade to the object of that user.
-3. The object accepts the socket with hibernation and sends `{type: "state", version}`.
+3. The object reads the version and checks for a sign-in notice before it accepts the socket.
+   If a read fails, the new socket does not replace an existing socket. On success, the object
+   accepts the socket with hibernation and sends the state before any pending notice.
+   A presence update or socket close does not need the stored version.
 4. A Worker write that changes account data adds `account-servers-changed` or
    `account-profile-changed` to the `remote_auth_events` outbox. The outbox dispatch calls
    `changed(topics, bookmark)` on the object of each target user, at the same time as the Signal
@@ -68,20 +71,38 @@ reconnect is different, the client reloads all topics.
 - After 12 failed tries in sequence (about 1 to 2 hours), the client stops. Then a window focus, or
   the return of the mobile app to the foreground, starts one new try at most once an hour. A window
   focus does this only after the client was live one time. The next failure stops the client again.
-- When a live socket closes (for example, at a Worker deploy), the client connects again after 2 s
-  to 32 s, so that all clients do not connect in the same second. A host or a Worker without the socket
-  works as before.
+- When a live socket closes, the first retry waits 2 s to 32 s. This spreads the load after
+  a Worker deploy. If connections keep closing before the first `pong`, the client uses the
+  longer of that delay and the delay for failed attempts. A `state` clears failed opens.
+  A reply to a `ping` clears the count of short connections.
 - The client counts as live only after it gets a `state` message. Only then do the checks go to
-  once an hour.
-- Close code 4000: a newer socket replaced this one (more than 32 sockets for the user). The client
-  waits 10 minutes.
+  once an hour. The client allows 60 s for setup, including the token, proxy and handshake.
+  After the socket opens, it allows 20 s for the first `state`. If either time limit expires,
+  the client closes that socket and tries again. A `pong` alone does not start a live session.
+- A live upgrade allows 5 s for the first object read of the host or account credential.
+  Other reads keep the 2 s limit. After the check the Worker sends the upgrade only once.
+  The Worker allows [automatic retries](https://developers.cloudflare.com/durable-objects/best-practices/automatic-retries/)
+  for `sessionTruthRead` if the connection drops. That call reads the session without a write.
+  The retry does not include a session touch or a socket upgrade.
+  It does not repeat an upgrade if an object reply is lost or the host database moves.
+  If the object cannot accept the upgrade, the route returns 503 with `Retry-After: 5`.
+  For 429, 500 and 503, the desktop adds the delay in `Retry-After` to its usual retry delay.
+  It accepts whole seconds up to 5 minutes. The total delay stays within the 1 h limit.
+  The web and mobile socket APIs do not give the client the response headers.
+- Close code 4000 means that a newer socket replaced this one (more than 32 sockets for the user).
+  The client waits 10 minutes even if the window gets focus or the app returns to the foreground.
 - Close code 4001: the socket is older than 24 h. The client connects again, which checks the
   session again.
-- A 401 on the upgrade drops the cached access token, so the next try gets a new one.
+- On a 401 from the account service during setup, desktop and mobile drop the cached access token
+  when the socket API supplies the status. A proxy refusal does not invalidate a desktop token.
+  A 401 for a pending live ticket or server list request closes that socket. The client drops
+  only its matching access token, releases all pending requests for HTTP fallback and reconnects.
+  A late reply for an unknown request has no effect.
 - Mobile closes the socket in the background and opens it in the foreground. The version found on
   return reloads the topics that changed in the background.
 - The client sends `ping` each 45 s. The object answers with an automatic `pong`, which does not
-  wake it. With no answer in 15 s, the client connects again.
+  wake it. With no answer in 15 s, the client connects again. Other messages do not reset
+  either timer.
 
 ## Revoke push
 
@@ -338,8 +359,9 @@ object keeps the last list of its user in memory. It reads D1 again only when:
 - the user ID or the email is different (the email selects the incoming owner transfers).
 
 Each `changed` call with the topic `servers` or `profile` deletes the copy. A read that started
-before the delete does not become the copy. Requests that arrive during a read wait for the same
-read.
+before the delete does not become the copy. A request can share a read for the same account
+if the read covers its bookmark. If a newer bookmark starts another read, only that read can
+replace the copy. The first caller still gets its own reply.
 
 Changes that delete the copy:
 
@@ -473,18 +495,27 @@ It needs no window.
   the host ID (`hostSiteCredential`). A client that only joins servers has no `online` host, so it
   opens no socket. The URL is `hostLivePath(hostId)` on the account API origin
   (`resolveApiUrl("/")`), with `ws:` or `wss:`. The proxy comes from the Electron session, as for
-  the Signal ingress socket.
+  the Signal ingress socket. The host allows 15 s for proxy lookup and then 15 s for the
+  handshake, including the proxy tunnel. A timeout cancels a pending tunnel.
 - Each host status change and each account change reads the target again. A new host ID or a new
   credential opens a new socket. A sign-in or sign-out change starts again, also after a refusal.
+  The local server process waits until it publishes the server. Removing the credential on
+  unpublish closes the socket.
 - After a close of an open socket, it connects again after 0.5 s to 2.5 s. This must stay less than
   the 3 s offline delay: a Worker deploy closes all sockets at the same time, and a slow reconnect
   sends a false `offline` to each member. The jitter spreads the `assertHostCredential` reads.
 - A socket that closes in less than 30 s after it opened counts as a failure for the next close.
   A failed open (no `open` event) also counts. Each failure doubles the delay, from 1 s to 2 s at
-  the first failure up to 2.5 min to 5 min.
+  the first failure up to 2.5 min to 5 min. For 429, 500 and 503, the host adds the delay in
+  `Retry-After` to this delay. It accepts whole seconds. The total delay stays within 5 min.
 - It sends `ping` each 30 s. With no `pong` in 10 s, it terminates the socket and connects again.
+  A timeout on the first ping counts as a failure even after 30 s.
 - 404 (mode off): it tries again after 22.5 min to 37.5 min, or at the next sign-in change or app
-  start. 401 or 403: it stops until the credential, the host ID or the sign-in state changes.
+  start. A 401 or 403 from the account service stops attempts until the credential, the host ID
+  or the sign-in state changes. After 12 consecutive proxy lookup or tunnel failures, attempts
+  pause. The host can try again when its Signal connection is ready, the computer wakes or the
+  main window gets focus. These events leave an active socket open. A failure from the account
+  service after the tunnel opens does not count as a proxy failure.
 - Sign-out, a removed host (no `online` status or no credential) and app shutdown close the socket
   with code 1000. The object then sends `offline` after 3 s.
 - The logs contain no credential, no URL and no header.
@@ -497,6 +528,12 @@ less than 30 s after its open, can wait more than 3 s and send a false `offline`
 a local Bun WebSocket server and writes `.openbot-build/host-live-client/report.json`. It checks the
 path and the bearer, the reconnect delay after a server close, ping and pong, the backoff after
 failed opens, 404, 401, 403, a new credential, sign-out and shutdown. It is a manual check.
+
+`node --import tsx scripts/live-connection-recovery-e2e.ts` checks the desktop account and host
+clients with a local HTTP proxy and WebSocket server. It writes the results to
+`.openbot-build/live-connection-recovery/report.json`. The local Worker test
+(`bun run test:host-live`) also checks slow and failed credential reads, expiry during setup,
+and a lost reply after the object accepts a socket.
 
 ### Presence client
 

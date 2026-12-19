@@ -20,6 +20,9 @@ export const messages = {
   "computerUse.unavailable.title": "Computer Use はまだ利用できません",
   "computerUse.permissions.title": "システムの権限",
   "computerUse.permissions.description": "権限は macOS が管理します。",
+  "computerUse.browserProfileAccess.title": "ログイン済みのブラウザプロファイルを使用",
+  "computerUse.browserProfileAccess.description":
+    "このコンピュータの操作を許可されたすべてのエージェントが、リモートデバッグで Chrome などの対応ブラウザのアカウントにアクセスできます。設定を変更するとコンピュータ操作が再起動します。",
   "computerUse.ready.title": "Computer Use の準備ができました",
   "computerUse.ready.description":
     "OpenBot はこのコンピューターのアプリを見て操作できます。このシステムでは追加の権限は必要ありません。",

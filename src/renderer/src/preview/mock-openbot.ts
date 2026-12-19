@@ -248,6 +248,10 @@ import {
   type FollowUpItem,
   type FollowUpSnapshot,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import {
+  type AssistanceSnapshot,
+  defaultAssistanceSettings,
+} from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { sourceText } from "@openbot/i18n/source";
 import {
   AGENT_IMPORT_PREVIEW,
@@ -356,6 +360,7 @@ export interface MockOpenBotOptions
   taskUnread?: Record<string, number>;
   updateStatus?: UpdateStatus;
   memories?: Record<string, AgentMemory[]>;
+  assistance?: Record<string, AssistanceSnapshot>;
   followUps?: Record<string, { snapshot: FollowUpSnapshot; previous?: FollowUpItem[] }>;
   tables?: SharedTable[];
   routines?: Record<string, Routine[]>;
@@ -575,12 +580,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       agentId: null,
     },
   ];
+  let browserProfileAccess = true;
   const computerUseState = (): ComputerUseState => {
     const permissions = (["screen-recording", "accessibility"] as const).map((id) => ({
       id,
       granted: grantedComputerUsePermissions.has(id),
     }));
     return {
+      browserProfileAccess,
       status: permissions.every(({ granted }) => granted) ? "ready" : "permissions-required",
       permissions,
       message: null,
@@ -682,6 +689,42 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   const followUps = new Map<string, FollowUpSnapshot>(
     Object.entries(options.followUps ?? {}).map(([serverId, seed]) => [serverId, clone(seed.snapshot)]),
   );
+  const assistance = new Map(Object.entries(options.assistance ?? {}));
+  function mockAssistance(serverId: string): AssistanceSnapshot {
+    const current = assistance.get(serverId);
+    if (current) return clone(current);
+    return {
+      settings: defaultAssistanceSettings(),
+      revision: 0,
+      choices: agents.map((agent) => ({
+        agentId: agent.id,
+        provider: agent.provider,
+        model: agent.model,
+        selection: agent.id,
+        priced: true,
+        remainingPercent: null,
+      })),
+      routines: [],
+      offers: [],
+      quiet: [],
+      stopped: [],
+      ratings: [],
+      account: null,
+      pending: 0,
+      lastCheckedAt: null,
+      nextCheckAt: null,
+      issue: null,
+      usage: {
+        reviews: 0,
+        investigations: 0,
+        tokens: 0,
+        costMicros: 0,
+        reservedMicros: 0,
+        unknown: 0,
+        resetAt: new Date(Date.now() + 86400000).toISOString(),
+      },
+    };
+  }
   function mockFollowUps(serverId: string): FollowUpSnapshot {
     return (
       followUps.get(serverId) ?? {
@@ -1755,6 +1798,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     },
     computerUse: {
       getState: async () => computerUseState(),
+      setBrowserProfileAccess: async (enabled) => {
+        browserProfileAccess = enabled;
+        return computerUseState();
+      },
       hasScreenRecordingAccess: async () => grantedComputerUsePermissions.has("screen-recording"),
       reopenPermissionPane: async () => undefined,
       openPermissionPane: async (permission) => {
@@ -2546,6 +2593,41 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         }
         return { revision: state.revision, included: state.included, preferences: state.preferences };
       },
+      proactiveAssistance: async (serverId) => mockAssistance(serverId),
+      changeProactiveAssistance: async (change, serverId) => {
+        const value = mockAssistance(serverId);
+        if (value.revision !== change.revision) throw new Error(sourceText("error.agent.followUpsStale"));
+        if (change.kind === "settings") {
+          if (value.settings.selection !== change.settings.selection) value.offers = [];
+          value.settings = change.settings;
+        } else if (change.kind === "account" && value.account) {
+          value.account = {
+            ...value.account,
+            revision: value.account.revision + 1,
+            dailyLimitCents: change.dailyLimitCents,
+          };
+        } else if (change.kind === "offer") {
+          const offer = value.offers.find((entry) => entry.id === change.id);
+          if (!offer || offer.version !== change.version) throw new Error(sourceText("error.agent.followUpsStale"));
+          if (change.action === "later" || change.action === "resume") {
+            offer.laterUntil = change.action === "later" ? new Date(Date.now() + 7200000).toISOString() : null;
+            offer.version++;
+          } else {
+            value.ratings = value.ratings.filter((entry) => entry.kind !== offer.kind);
+            if (change.action === "stop") value.stopped.push(offer.kind);
+            else value.ratings.push({ kind: offer.kind, accepted: change.action === "accept" });
+            value.offers = value.offers.filter((entry) => entry.id !== offer.id && !value.stopped.includes(entry.kind));
+          }
+        } else if (change.kind === "reset") {
+          value.stopped = [];
+          value.ratings = [];
+          value.quiet = [];
+        }
+        value.revision++;
+        assistance.set(serverId, value);
+        emitAgentEvent({ type: "follow-ups-changed", ready: false, alert: false });
+        return clone(value);
+      },
       followUps: async (serverId) => visibleFollowUps(serverId),
       changeFollowUps: async (change, serverId) => {
         const state = mockFollowUps(serverId);
@@ -2556,6 +2638,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
           throw new Error(sourceText("error.agent.followUpsStale"));
         if (change.kind === "forget") {
           followUps.delete(serverId);
+          assistance.delete(serverId);
           const cleared = mockFollowUps(serverId);
           cleared.settings.enabled = false;
           cleared.included = false;
@@ -4272,6 +4355,13 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       openSettings: async () => undefined,
       onOpened: () => () => undefined,
       onFollowUpsOpened: () => () => undefined,
+      onFollowUpsNotice: (listener) => {
+        const notify = (event: AgentEvent) => {
+          if (event.type === "follow-ups-changed" && event.alert) listener({ serverId: mockTeam.activeServerId() });
+        };
+        agentListeners.add(notify);
+        return () => agentListeners.delete(notify);
+      },
       onWorkflowOpened: () => () => undefined,
     },
     maintenance: {

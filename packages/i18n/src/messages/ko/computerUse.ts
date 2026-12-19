@@ -20,6 +20,9 @@ export const messages = {
   "computerUse.unavailable.title": "컴퓨터 제어를 아직 사용할 수 없어요",
   "computerUse.permissions.title": "시스템 권한",
   "computerUse.permissions.description": "권한은 macOS에서 관리해요.",
+  "computerUse.browserProfileAccess.title": "로그인한 브라우저 프로필 사용",
+  "computerUse.browserProfileAccess.description":
+    "이 컴퓨터를 사용할 권한이 있는 모든 에이전트가 원격 디버깅을 통해 Chrome 및 기타 지원 브라우저의 계정에 접근할 수 있습니다. 설정을 변경하면 컴퓨터 사용 기능이 다시 시작됩니다.",
   "computerUse.ready.title": "컴퓨터 제어를 사용할 수 있어요",
   "computerUse.ready.description":
     "OpenBot이 이 컴퓨터의 앱을 보고 조작할 수 있어요. 이 시스템에서는 추가 권한이 필요하지 않아요.",

@@ -20,6 +20,9 @@ export const messages = {
   "computerUse.unavailable.title": "Computersteuerung ist noch nicht verfügbar",
   "computerUse.permissions.title": "Systemberechtigungen",
   "computerUse.permissions.description": "macOS verwaltet die Berechtigungen.",
+  "computerUse.browserProfileAccess.title": "Angemeldete Browserprofile verwenden",
+  "computerUse.browserProfileAccess.description":
+    "Alle Agenten mit Computerzugriff auf diesem Gerät können über Remote-Debugging auf deine Konten in Chrome und anderen unterstützten Browsern zugreifen. Eine Änderung startet den Computerzugriff neu.",
   "computerUse.ready.title": "Die Computersteuerung ist bereit",
   "computerUse.ready.description":
     "OpenBot kann Apps auf diesem Computer sehen und bedienen. Dieses System fordert keine zusätzliche Berechtigung an.",

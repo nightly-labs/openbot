@@ -98,6 +98,7 @@ const report = {
   avatarAnimated: false,
   video,
   guestNameVerified: false,
+  guestSessionVerified: false,
   joinRequested: false,
   retryVerified: false,
   waitingForHost: false,
@@ -561,6 +562,11 @@ async function retryInvite(chat: TestChat, link: string, setLimit: (limit: numbe
   setLimit(1);
   try {
     await chat.checkBrowserRetry();
+    await chat.expectRegularMessage(`${link} Can you check this link?`);
+    await chat.expectRegularMessage(`${link} ${link}`);
+    await chat.expectRegularMessage(`Nie dołączaj do rozmowy ${link}`);
+    await chat.expectRegularMessage(`Please do not join the call ${link}`);
+    await chat.expectRegularMessage(`Dołącz do rozmowy ${link} po 15:00`);
     for (const command of [`join here ${link}`, "try again"]) {
       const before = chat.statuses.length;
       const key = `attempt-${before}`;
@@ -596,7 +602,7 @@ async function retryInvite(chat: TestChat, link: string, setLimit: (limit: numbe
       report.remoteControlsVerified = true;
       await chat.command("/meet reconnect");
       await waitFor(async () => chat.calls().at(-1)?.phase === "failed");
-      assert.equal(chat.calls().length, 5);
+      assert.equal(chat.calls().length, 6);
       report.controlsVerified = true;
     }
   } finally {
@@ -651,7 +657,7 @@ async function startMeet(
   const before = new Set(webContents.getAllWebContents());
   const link = `${meet}${url.pathname}?authuser=0`;
   if (!meetChat) await retryInvite(chat, link, setLimit);
-  const command = meetChat ? link : "try again now";
+  const command = meetChat ? `${link}\nDołącz do rozmowy` : "try again now";
   const start = chat.statuses.length;
   const messageId = await chat.command(command, "invite-test");
   assert.equal(await chat.command(command, "invite-test"), messageId);
@@ -706,6 +712,10 @@ async function admitGuest(
   report.guestNameVerified = true;
   const page = guestPage();
   assert(page);
+  assert.notEqual(page.session, first.page.session);
+  assert.equal(page.session.isPersistent(), false);
+  assert.equal(await first.page.executeJavaScript(`!!document.querySelector('[aria-label="Leave call"]')`), true);
+  report.guestSessionVerified = true;
   await runCauseEffect(host.setVisible({ visible: false }));
   return page;
 }
@@ -1228,6 +1238,10 @@ async function checkLocalWorkThread(chat: TestChat, organizer: WebContents) {
     const guest = await waitFor(async () =>
       webContents.getAllWebContents().find((page) => page.getURL() === `${link}?hl=en`),
     );
+    assert.notEqual(guest.session, organizer.session);
+    assert.equal(guest.session.isPersistent(), false);
+    assert.equal((await guest.session.cookies.get({ url: meet, name: "test-account" })).length, 0);
+    assert.equal((await organizer.session.cookies.get({ url: meet, name: "test-account" })).length, 1);
     phase("admit the local guest");
     await waitFor(() => guest.executeJavaScript(`!!document.querySelector('[aria-label="Leave call"]')`));
     phase("connect local meeting audio");
@@ -1239,7 +1253,8 @@ async function checkLocalWorkThread(chat: TestChat, organizer: WebContents) {
   app.on("session-created", fixture);
   try {
     phase("open a work thread in a local meeting");
-    await chat.command(link);
+    await organizer.session.cookies.set({ url: meet, name: "test-account", value: "organizer" });
+    await chat.command(`Dołącz do rozmowy: ${link}?authuser=0`);
     const first = await connect();
     if (corrections) {
       await checkCorrections(chat, first, connect);
@@ -1305,7 +1320,7 @@ async function checkLocalWorkThread(chat: TestChat, organizer: WebContents) {
     report.archivedWorkVerified = true;
     phase("save notes without a direct request when all open thread slots are in use");
     const verifySlots = chat.fillOpenThreads();
-    await chat.command(link);
+    await chat.command(`${link}\nPlease join the call and take notes.`);
     const passive = await connect();
     const passiveId = chat.calls().at(-1)?.id;
     assert(passiveId);

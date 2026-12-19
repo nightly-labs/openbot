@@ -10,7 +10,8 @@ import {
   feedbackIssue,
   parseFeedback,
 } from "@openbot/contracts/feedback";
-import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { AGENT_PROVIDERS, settingLinkEvent } from "@openbot/contracts/ipc";
+import { TRANSLATED_LOCALES, translateFor } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -537,6 +538,44 @@ try {
   await runCauseEffect(agents.respondToApproval({ requestId: distinct.requestId, decision: "decline" }));
   await logged("declined unrelated report", unrelatedIndex);
   pass("The declined reports sent no data", sent.length === 2);
+  const searchStart = toolLogs().length;
+  const settings = [
+    ...new Set(
+      TRANSLATED_LOCALES.flatMap((locale) => {
+        const t = translateFor(locale);
+        return [t("followUps.title"), t("followUps.list")];
+      }),
+    ),
+    "proactive mode",
+    "proactivity",
+    "proactivité",
+    "follow ups",
+    "如何设置主动性",
+  ];
+  const settingCalls = [...settings, "proactivity.enabled"].map(
+    (setting) => `<<ARGS${JSON.stringify({ __tool: "show_setting", setting })}ARGS>>`,
+  );
+  await runCauseEffect(
+    agents.sendMessage({ agentId: agent.id, text: `${CALL_MARK} ${settingCalls.join(" ")}` }, PERSON),
+  );
+  for (const [index, setting] of settings.entries()) {
+    const match = await logged(setting, searchStart + index);
+    assert.ok(match.success, setting);
+    const result = JSON.parse(match.text);
+    assert.equal(result.status, "matches", setting);
+    assert.equal(result.matches[0]?.id, "proactivity.enabled", setting);
+  }
+  const shown = await logged("show Proactivity", searchStart + settings.length);
+  assert.ok(shown.success);
+  assert.equal(JSON.parse(shown.text).status, "shown");
+  const updated = await runCauseEffect(agents.readConversationFor(agent.id, PERSON.id));
+  const cards = updated.messages.filter((message) => settingLinkEvent(message)?.settingId === "proactivity.enabled");
+  pass("The localized names of Proactivity and Follow-ups find one setting and show one card", cards.length === 1);
+  const mobile = projectChatMessages(updated.messages);
+  pass(
+    "The phone offers the same settings link",
+    mobile.some((row) => row.id === cards[0]?.id && row.kind === "proactivity-setting"),
+  );
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

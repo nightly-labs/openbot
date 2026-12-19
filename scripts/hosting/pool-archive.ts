@@ -5,7 +5,8 @@ export const B2_HOST = "s3.eu-central-003.backblazeb2.com";
 const B2_REGION = "eu-central-003";
 export const B2_BUCKET = "openbot-pool-archive-eu";
 export const ARCHIVE_REGION = "eu";
-export const PART_BYTES = 100 * 1024 * 1024;
+const MIB = 1024 * 1024;
+const MAX_PARTS = 10_000;
 export const SERVER_BYTES = `{ du -sb --one-file-system /home/user /srv/openbot-hosted
 find /tmp /var/tmp -mindepth 1 -maxdepth 1 -uid "$(id -u user)" -print0 2>/dev/null | du -sb --one-file-system --files0-from=- 2>/dev/null
 } | awk '{ total += $1 } END { print total }'`;
@@ -26,50 +27,22 @@ export interface UploadedPart {
   etag: string;
 }
 
-export const PARALLEL_PARTS = 4;
+export const PARALLEL_PARTS = 28;
 export const PART_RETRIES = 12;
 export const SLOW_PART_BYTES_PER_SECOND = 500_000;
 export const SLOW_PART_SECONDS = 30;
+export const FAST_ATTEMPT_SECONDS = 4;
 
-export const archiveScript = (machineHosting: string) => `
+export const archiveScript = (machineHosting: string, compress = false) => `
 set -euo pipefail
 recipient=$1 part_bytes=$2
 dir=$(mktemp -d /var/tmp/openbot-archive.XXXXXX)
 trap 'rm -rf "$dir"' EXIT
-mkdir "$dir/sending" "$dir/sent"
 cat >"$dir/urls"
-cat >"$dir/send.sh" <<'SEND'
-set -euo pipefail
-number=$1 file=$2 url=$3
-size=$(stat -c %s "$file")
-md5=$(md5sum "$file" | cut -c1-32)
-etag=$(curl -fsS --retry ${PART_RETRIES} --retry-delay 2 --retry-all-errors --speed-limit ${SLOW_PART_BYTES_PER_SECOND} --speed-time ${SLOW_PART_SECONDS} -T "$file" -D - -o /dev/null "$url" | tr -d '\\r"' | sed -n 's/^[Ee][Tt][Aa][Gg]: *//p')
-rm -f "$file"
-echo "part $number $size $md5 $etag" >"$SENT/$number"
-SEND
-cat >"$dir/part.sh" <<'PART'
-set -euo pipefail
-number=$((10#\${FILE##*.} + 1))
-url=$(sed -n "\${number}p" "$URLS")
-[ -n "$url" ] || { echo "No upload URL for part $number." >&2; exit 3; }
-cat >"$FILE"
-while [ "$(ls "$SENDING" | wc -l)" -ge "$PARALLEL" ] && [ ! -e "$FAILED" ]; do sleep 1; done
-[ ! -e "$FAILED" ] || { echo "An upload of a part failed." >&2; exit 4; }
-touch "$SENDING/$number"
-{ bash "$SEND" "$number" "$FILE" "$url" || touch "$FAILED"; rm -f "$SENDING/$number"; } </dev/null >/dev/null &
-PART
-mkfifo "$dir/sum"
-sha256sum <"$dir/sum" | cut -c1-64 >"$dir/sha256" &
-summer=$!
-export URLS="$dir/urls" SEND="$dir/send.sh" SENDING="$dir/sending" SENT="$dir/sent" FAILED="$dir/failed"
-export PARALLEL=${PARALLEL_PARTS}
-bash ${machineHosting}/move-from-boat.sh export - | age -r "$recipient" | tee "$dir/sum" |
-  split -b "$part_bytes" -d -a 5 --filter="bash $dir/part.sh" - "$dir/part."
-wait "$summer"
-while [ -n "$(ls -A "$dir/sending")" ]; do sleep 1; done
-[ ! -e "$dir/failed" ] || { echo "An upload of a part failed." >&2; exit 4; }
-cat "$dir/sent/"* | sort -n -k 2
-echo "sha256 $(cat "$dir/sha256")"
+bash ${shellWord(machineHosting)}/move-from-boat.sh export - | ${compress ? "zstd -q -T2 -1 -c | " : ""}age -r "$recipient" |
+  python3 -I -S ${shellWord(machineHosting)}/pool-archive-upload.py "$dir/urls" ${B2_HOST} "$part_bytes" \\
+    ${PARALLEL_PARTS} ${PART_RETRIES} ${SLOW_PART_BYTES_PER_SECOND} ${SLOW_PART_SECONDS} ${FAST_ATTEMPT_SECONDS} >"$dir/manifest"
+cat "$dir/manifest"
 `;
 
 export function shellWord(value: string) {
@@ -88,8 +61,10 @@ export function uploadedParts(output: string) {
   return { parts, sha256, bytes: parts.reduce((total, part) => total + part.size, 0) };
 }
 
-export function partCount(serverBytes: number) {
-  return Math.ceil((serverBytes * 1.05 + 256 * 1024 * 1024) / PART_BYTES) + 1;
+export function archiveParts(serverBytes: number) {
+  const capacity = serverBytes * 1.05 + 256 * MIB;
+  const partBytes = Math.max(16, Math.ceil(capacity / (MAX_PARTS - 1) / MIB)) * MIB;
+  return { partBytes, count: Math.ceil(capacity / partBytes) + 1 };
 }
 
 function bech32Polymod(values: number[]) {

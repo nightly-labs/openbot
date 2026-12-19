@@ -419,6 +419,10 @@ export const messages = {
   "error.provider.kimiNotStarted": "Kimi לא הצליח לפעול. יש להריץ `kimi --version` בטרמינל.",
   "error.provider.kimiVersionUnreadable": "לא ניתן לקרוא את הגרסה של Kimi CLI.",
   "error.provider.kimiSignIn": "יש להתחבר עם Kimi Code כדי להשתמש ב-Kimi.",
+  "error.provider.kimiAccessDenied":
+    "Kimi דחה את הגישה (HTTP 403). בדקו אם התוכנית שלכם כוללת את Kimi Code ואת המודל שנבחר.",
+  "error.provider.kimiRejectedRequest":
+    "Kimi דחה את הבקשה (HTTP {status}). יש לבדוק את המודל, הקבצים והאפליקציות המחוברות לפני ניסיון נוסף.",
   "error.provider.devinSignIn": "יש להתחבר עם Devin כדי להשתמש ב-Devin.",
   "error.provider.copilotSignIn": "יש להתחבר עם GitHub או להגדיר COPILOT_GITHUB_TOKEN כדי להשתמש ב-GitHub Copilot.",
   "error.provider.mistralSignIn": "יש להתחבר עם Mistral או להגדיר MISTRAL_API_KEY כדי להשתמש ב-Mistral.",
@@ -426,6 +430,9 @@ export const messages = {
   "error.provider.hermesNotStarted": "Hermes Agent לא הצליח לפעול. יש להריץ `hermes --version` בטרמינל.",
   "error.provider.hermesVersionUnreadable": "לא ניתן לקרוא את הגרסה של Hermes Agent.",
   "error.provider.hermesSignIn": "יש להתחבר עם Nous Portal, או להריץ `hermes setup` בטרמינל, כדי להשתמש ב-Hermes.",
+  "error.provider.hermesImageRejected":
+    "המודל לא הצליח להשתמש בתמונה בצ׳אט הזה. אפשר לשלוח תמונה קטנה יותר או להשתמש בקובץ אחר.",
+  "error.provider.hermesRequestInvalid": "המודל דחה את תבנית הבקשה של Hermes. יש לפתוח צ׳אט חדש או לבחור מודל אחר.",
   "error.provider.hermesTurnFailed":
     "Hermes לא הצליח לסיים את התור הזה. אם התשובה שלו מציינת סיבה, פעל לפיה. אם לא, ייתכן ששרת MCP של הסוכן הזה אינו זמין: בדוק אותו בחנות, אפליקציות, ואז שלח את ההודעה שוב.",
   "error.provider.hermesProviderFailed":

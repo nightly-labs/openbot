@@ -7,6 +7,7 @@ import {
 } from "@openbot/ui/features/settings/WhatsAppIntegrationPanel";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { createMockMessaging } from "../src/preview/mock-messaging";
 import { STORY_AGENT_SUMMARIES } from "./fixtures";
 import { SettledArgs } from "./settled-args";
 
@@ -59,6 +60,7 @@ const PERSONAL: WhatsAppAccount = {
   ownNumber: true,
   workingMessage: true,
   statusReactions: true,
+  failureNotices: { privateGroups: false, language: "system" },
   allowedSenders: [
     { id: "447700900456", kind: "contact", name: "Charles Babbage", readOnly: false },
     { id: "120363000000000001@g.us", kind: "group", name: "Family", readOnly: true, everyMessage: false },
@@ -74,6 +76,7 @@ const DEDICATED: WhatsAppAccount = {
   ownNumber: false,
   workingMessage: false,
   statusReactions: false,
+  failureNotices: { privateGroups: true, language: "pt" },
   allowedSenders: [{ id: "447700900456", kind: "contact", name: "Charles Babbage" }],
   pendingRequests: [
     { code: "K7Q2ZP", senderId: "447700900555", name: "Grace Hopper", expiresAt: "2026-10-30T15:00:00.000Z" },
@@ -86,6 +89,7 @@ const args = (connections: MessagingConnection[], accounts: WhatsAppAccount[], l
   connections,
   accounts,
   busy: false,
+  statusMessages: createMockMessaging(() => ORCHESTRATOR.id).statusMessages,
   link,
   onStartLink: fn(),
   onEndLink: fn(),
@@ -96,6 +100,7 @@ const args = (connections: MessagingConnection[], accounts: WhatsAppAccount[], l
   onSetOwnNumber: fn(),
   onSetWorkingMessage: fn(),
   onSetStatusReactions: fn(),
+  onSetFailureNotices: fn(),
   onAddOrchestrator: fn(),
   loadGroups: fn(async () => [
     { id: "120363000000000001@g.us", name: "Family" },

@@ -92,10 +92,11 @@ no read stopped at background entry, the first attempt only checks the path with
 read and reads the open chats again; the event stream delivered every event, or an `event-reset`
 asks for a full load. A new connection, a stopped read, a refresh and a failed check load the
 workspace again. A returning client checks an open WebSocket relay with the compatibility request.
-For WebRTC, the time away decides what happens to the connection:
-after less than 30 s the path is kept. After 30 s the host stopped using the path (ICE consent), so the
-peer renews its Signal socket and restarts ICE; a host that dropped the connection answers with a new
-fingerprint, and the peer fails at once instead of after a read timeout. A connection that is lost
+If WebRTC reports a failed connection when the app returns, the client makes a new connection
+on the same session. If the connection is healthy and the app was away for less than 30 s,
+the client keeps the path. After 30 s, ICE consent can expire. The client renews its Signal socket
+and restarts ICE. A host that dropped the connection answers with a new fingerprint. The client
+then detects the failure before the read times out. A connection that is lost
 while a return checks it is replaced at once, with no countdown, as when the check fails. Signal
 closes the socket of a suspended phone after its 120 s idle timeout and drops the connection after the
 reconnect grace: 10 minutes for a host that multiplexes, 30 s for an older host or an older Signal
@@ -138,7 +139,12 @@ retries stop, and each attempt waits 15 s, then two times longer, up to 5 minute
 app keeps this wait, but tries again no later than 15 s after the last attempt; a refresh and a
 network change try at once. A new connection to a known host opens its Signal socket while the ticket request runs,
 and, with ICE servers less than 30 minutes old, gathers candidates before `ready`; its first offer
-holds the candidates gathered so far. The phone also keeps the Signal home URL of each server from
+holds the candidates gathered so far. The shared web and phone client queues local ICE candidates
+until it sends the offer, including on an ICE restart. It then sends only the queued candidates
+that the offer did not include. For older clients, the host keeps up to 64 candidates that
+arrive before the first offer. It applies the private network filter before it stores them.
+The host records whether WebRTC connected before a failure. The candidate counts can fall to
+zero when a connection fails. The phone also keeps the Signal home URL of each server from
 its last `ready` (`apps/mobile/src/features/workspace/model/signal-homes.ts`, no token), so the first
 connection after an app start opens its socket early too. When the ticket names a different home,
 the early socket closes. Sign-out, session expiry and server removal delete the URLs. A server that was

@@ -8,7 +8,14 @@ import {
   hostLiveNamespace,
 } from "./host-live";
 import type { HostState } from "./host-state-object";
-import { apiError, bearerCredential, remoteControlPlaneErrorResponse, requestRemoteControlPlane } from "./request-auth";
+import { CheckingLiveCredential } from "./live-credential";
+import {
+  apiError,
+  bearerCredential,
+  liveConnectionUnavailable,
+  remoteControlPlaneErrorResponse,
+  requestRemoteControlPlane,
+} from "./request-auth";
 
 function objectRequest(request: Request, hostId: string, credential: string | null): Request {
   const headers = new Headers(request.headers);
@@ -26,14 +33,14 @@ const openHostSocket = Effect.fn("HostLive.open")(function* (
 ) {
   const machineToken = bearerCredential(request);
   if (!machineToken) return apiError(401, "host_unauthorized", "The host credential is invalid.");
-  yield* requestRemoteControlPlane().assertHostCredential(hostId, machineToken);
+  yield* requestRemoteControlPlane()
+    .assertHostCredential(hostId, machineToken)
+    .pipe(Effect.provideService(CheckingLiveCredential, true));
   const credential = yield* sha256(machineToken).pipe(Effect.orElseSucceed(() => null));
-  const stub = namespace.get(namespace.idFromName(hostId));
-  return yield* Effect.tryPromise(() => stub.fetch(objectRequest(request, hostId, credential))).pipe(
-    Effect.catch(() =>
-      Effect.succeed(apiError(503, "service_unavailable", "The live connection is temporarily unavailable.")),
-    ),
-  );
+  if (request.signal.aborted) return liveConnectionUnavailable();
+  return yield* Effect.tryPromise(() =>
+    namespace.get(namespace.idFromName(hostId)).fetch(objectRequest(request, hostId, credential)),
+  ).pipe(Effect.orElseSucceed(liveConnectionUnavailable));
 });
 
 export function hostLiveResponse(request: Request, hostId: string, bindings: HostLiveBindings): Promise<Response> {
