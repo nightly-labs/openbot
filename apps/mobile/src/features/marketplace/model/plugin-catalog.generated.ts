@@ -1888,6 +1888,57 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "postdelegate",
+    name: "PostDelegate",
+    tagline: "Social media drafts, reviews and scheduling",
+    description:
+      "See which channels you connected to PostDelegate and what is on your calendar. Draft posts for review or schedule them for later. Sign in to a workspace or use a scoped agent key to limit access by channel and role. With permission to publish, an agent can post immediately unless your workspace requires approval.",
+    category: "automation",
+    creatorName: "PostDelegate",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-channels", text: "List the channels I can use in my PostDelegate workspace." },
+      { id: "prompt-calendar", text: "Show me what is scheduled for next week in PostDelegate, grouped by day." },
+      { id: "prompt-draft", text: "Save a draft in PostDelegate for my review. Do not schedule or publish it." },
+    ],
+    websiteUrl: "https://postdelegate.com",
+    privacyPolicyUrl: "https://app.postdelegate.com/legal/privacy/",
+    termsUrl: "https://app.postdelegate.com/legal/terms/",
+    featured: false,
+    apps: [
+      {
+        id: "app-postdelegate-mcp",
+        name: "PostDelegate",
+        description:
+          "Read the publishing calendar, create drafts, send posts for review and schedule approved content.",
+        server: {
+          name: "postdelegate",
+          transport: "http",
+          url: "https://app.postdelegate.com/api/mcp",
+          auth: [
+            { id: "postdelegate-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "postdelegate-key",
+              kind: "key",
+              label: "Scoped agent key",
+              fields: [
+                {
+                  id: "agent-key",
+                  label: "Agent key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "PostDelegate Settings › Global Settings › Agent access",
+                },
+              ],
+              docsUrl: "https://postdelegate.com/docs/mcp#scoped-agent-credentials",
+              docsLabel: "Create an agent key",
+            },
+          ],
+        },
+      },
+    ],
+  },
+  {
     slug: "postiz",
     name: "Postiz",
     tagline: "Social media scheduling",
