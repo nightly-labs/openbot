@@ -61,6 +61,7 @@ export const messages = {
   },
   "app.rail.creditsBuy": "Satın al",
   "app.rail.creditsAgents": "Ajanlar kredi kullanabilir",
+  "app.rail.creditsAgentsSaveFailed": "Ajanların kredi kullanımı değiştirilemedi.",
   "app.rail.creditsAsk": "Kredi gerektiğinde sor",
   "app.rail.creditsAskSaveFailed": "Kredi soruları değiştirilemedi.",
   "app.rail.creditsHere": "Burada {amount}",

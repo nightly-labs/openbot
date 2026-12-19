@@ -244,6 +244,11 @@ export const messages = {
     "OpenBot tüm sunucu dosyalarını taşıyamadı. Bir sonraki açılışta tekrar deneyecek.",
   "error.remote.localServerBusy":
     "Bu bilgisayardaki aracıların, iş akışlarının ve dosya aktarımlarının tamamlanmasını bekleyin. Ardından tekrar deneyin.",
+  "error.remote.localServerNotFound": "Bu sunucu bu bilgisayarda değil.",
   "error.remote.localServerAccountRemovalFailed":
     "Sunucu kendi bilgisayarında silindi ancak hesap onu hâlâ listeliyor. Hesaptan kaldırmak için yeniden silin.",
+  "error.remote.localServerLimit":
+    "Bu bilgisayarda en fazla {limit} sunucunuz olabilir. Yenisini oluşturmak için birini silin.",
+  "error.remote.localServersReadOnly":
+    "OpenBot'un bu sürümü bu bilgisayardaki sunucu listesini okuyamıyor. OpenBot'u güncelleyin.",
 } as const satisfies PartialTranslation<typeof source>;

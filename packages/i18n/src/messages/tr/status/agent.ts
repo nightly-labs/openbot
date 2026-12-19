@@ -4,7 +4,20 @@ import type { messages as source } from "../../en/status/agent";
 export const messages = {
   "status.agent.followUpsFailedTitle": "{pull} kontrollerini düzelt",
   "status.agent.followUpsFailedReason": "Son işlemede bir GitHub kontrolü başarısız oldu.",
+  "status.agent.mcpSignInPage":
+    "{name}, `{address}` adresinde oturum açmanızı istiyor. [Oturum açın]({url}), ardından Devam'ı seçin.",
+  "status.agent.mcpSignInPageDoneDetail": "Ajan isteği yeniden dener.",
+  "status.agent.mcpSignInPageDecline": "Oturum açma",
+  "status.agent.mcpSignInPageDeclineDetail": "İstek durdurulur.",
   "status.agent.mcpToolApproval": "{app} uygulamasını kullan: {tool}",
+  "status.agent.elicitationMoreOptions": "Diğer seçenekler: {options}. Birini seçmek için yanıtınız olarak yazın.",
+  "status.agent.planApprovalHeader": "Plan onayı",
+  "status.agent.planApprovalEmpty": "Ajan bir plan yazmadı.",
+  "status.agent.planApprovalDetail":
+    "Ajanın uygulamaya geçmesi için planı onaylayın. Değiştirmek için neyi değiştirmek istediğinizi yazın.",
+  "status.agent.planApproveDetail": "Ajan planı uygulamaya başlar.",
+  "status.agent.planStop": "Planlamayı durdur",
+  "status.agent.planStopDetail": "Plan modu kapanır ve ajan sonraki mesajınızı bekler.",
   "status.agent.claudeWriteOutside":
     "Ajanın çalışma alanı, paylaşılan klasör ve geçici klasörler dışındaki {path} yoluna yaz.",
   "status.agent.contextCleared": "Bağlam temizlendi. Burada yeni bir sohbet başlıyor.",
@@ -39,6 +52,10 @@ export const messages = {
   "status.agent.creditVideoApproval": "{model} ile bir video oluştur. Bu işlem {credits} kredi kullanır.",
   "status.agent.creditMediaChannel":
     "Sonuç {channel} kanalında görünür ve bu sunucuda kanalı okuyan her üye onu görebilir.",
+  "status.agent.creditVideoLateShown": "Başlattığınız video hazır ve sohbette görünüyor.",
+  "status.agent.creditImageLateShown": "Başlattığınız görsel hazır ve sohbette görünüyor.",
+  "status.agent.creditMediaLateFile": "Dosyası: {file}",
+  "status.agent.creditMediaLateFailed": "Başlattığınız video veya görsel oluşturulamadı. {reason}",
   "status.agent.creditsHoldBalance": "Bu işlem {credits} kredi kullanır, bakiye {balance} kredidir.",
   "status.agent.creditsHoldAgentsOff": "Bu sunucudaki ajanlar kredi kullanamaz.",
   "status.agent.screenCapturePermissionNext": "Ardından macOS, OpenBot için Ekran Kaydı'na izin vermenizi isteyebilir.",
@@ -46,6 +63,8 @@ export const messages = {
   "status.agent.screenCaptureWindow": "{name} penceresini yakala ve görüntüyü ajanın modeline gönder.",
   "status.agent.screenCaptureRegion":
     "{x}, {y} konumundaki {width} × {height} noktalık ekran alanını yakala ve görüntüyü ajanın modeline gönder.",
+  "status.agent.vaultCardFill":
+    "Kayıtlı {card} kartını {site} sitesinde doldur. Onayladıktan sonra ajanlar bu kartı bu sitede onay istemeden doldurabilir. Siteyi Sunucu ayarları > Kasa bölümünden kaldırabilirsiniz.",
   "status.agent.reportProblem":
     "Bu, uygulama sürümü ve sisteminizle birlikte herkese açık bir GitHub issue'su olur. Adınız görünmez.",
   "status.agent.reportPhoneProblem":
@@ -53,6 +72,18 @@ export const messages = {
   "status.agent.sendIdea": "Bu, herkese açık bir GitHub issue'su olur. Adın gösterilmez.",
   "status.agent.feedbackRecentErrors": "Sohbetteki son hatalar:",
   "status.agent.feedbackSameAs": "#{issue} numaralı issue'ya eklenir",
+  "status.agent.feedbackError":
+    "OpenBot desteği #{issue} numaralı sorun hakkında soruyor. Hangi hatayı gördünüz? Ayrıntı eklemek için buraya yanıt verin.",
+  "status.agent.feedbackFrequency":
+    "OpenBot desteği #{issue} numaralı sorun hakkında soruyor. Bu ne sıklıkla oluyor? Ayrıntı eklemek için buraya yanıt verin.",
+  "status.agent.feedbackRecovery":
+    "OpenBot desteği #{issue} numaralı sorun hakkında soruyor. Devam etmeyi denediğinizde ne oldu? Ayrıntı eklemek için buraya yanıt verin.",
+  "status.agent.feedbackRegression":
+    "OpenBot desteği #{issue} numaralı sorun hakkında soruyor. Bu en son hangi sürümde çalışıyordu? Ayrıntı eklemek için buraya yanıt verin.",
+  "status.agent.feedbackSteps":
+    "OpenBot desteği #{issue} numaralı sorun hakkında soruyor. Sorundan hemen önce ne yaptınız? Ayrıntı eklemek için buraya yanıt verin.",
+  "status.agent.feedbackSurface":
+    "OpenBot desteği #{issue} numaralı sorun hakkında soruyor. Bu masaüstü uygulamasında mı, web'de mi yoksa telefonunuzda mı oldu? Ayrıntı eklemek için buraya yanıt verin.",
   "status.agent.feedbackSent": "OpenBot ekibine gönderildi: {title}",
   "status.agent.feedbackWithdrawn": "GitHub'dan kaldırıldı: {title}",
   "status.agent.feedbackWithdrawCommand": "#{issue} numaralı raporu GitHub'dan kaldır",
@@ -74,10 +105,14 @@ export const messages = {
     "{agents} ajanlarının her birine kendi tarayıcı profilini ver. Açık sekmeleri kapanır.",
   "status.agent.addFolders": "{agent} için {folders} içindeki dosyaları değiştirme izni ver.",
   "status.agent.newAgentFolders": "{agent} ajanını oluştur ve {folders} içindeki dosyaları değiştirmesine izin ver.",
+  "status.agent.feedbackPreparing": "Geri bildiriminiz hazırlanıyor…",
   "status.agent.feedbackSending": "Geri bildiriminiz OpenBot ekibine gönderiliyor…",
   "status.agent.workflowDelete":
     "{title} iş akışını çalıştırmaları ve sürümleriyle birlikte silin. Açık adımları durur.",
   "status.agent.deleteAgents": "{agents} ajanlarını sohbetleri ve dosyalarıyla birlikte silin. Bu işlem geri alınamaz.",
+  "status.agent.vaultCardFillFrames": "Kart alanları {origins} kaynaklı çerçeveler içinde.",
+  "status.agent.linkCardFill":
+    "Tek kullanımlık Link kartı {card} bilgilerini {site} sitesinde doldur. Bu ödemeyi {merchant} için Link'te onayladınız.",
   "status.agent.nearSignatureReceived": "OpenBot imzayı aldı. Bu sekmeyi kapatabilirsiniz.",
   "status.agent.nearSignatureUnknown": "OpenBot bu imzayı beklemiyor. OpenBot'ta yeniden başlatın.",
   "status.agent.nearPayment": "{domain} için kripto cüzdandan {recipient} alıcısına {amount} {symbol} öde: {reason}",
@@ -98,6 +133,85 @@ export const messages = {
   "status.agent.nearSummaryUnfreeze": "Ajanlar kurallarınız dahilinde bu cüzdandan yeniden ödeme yapabilir.",
   "status.agent.screenCaptureProgress": "Ekranı yakalamak için izin isteniyor…",
   "status.agent.screenCaptureReviewing": "Ekran görüntüsü inceleniyor…",
+  "status.agent.meetDisabled":
+    "Google Meet bu ana makinede kullanılamıyor. Bu komutu kullanmak için Meet'i etkinleştirin veya ana makineyi güncelleyin.",
+  "status.agent.meetThreadLive":
+    "Sekmeyi kapatabilirsiniz. Mesaj dizisini arşivlemek veya silmek için toplantının bitmesini bekleyin.",
+  "status.agent.meetWorkInterrupted": "Kesintiye uğrayan Google Meet isteği {id} — {text}",
+  "status.agent.meetWorkRetried": "Google Meet isteği {id} devam ettirildi.",
+  "status.agent.meetRetryUnavailable": "Bu istek artık kullanılamıyor. Etkin toplantıyı kontrol edin.",
+  "status.agent.meetRetryNote": "Bağlantı bu isteği durdurdu. Tekrar denemek için canlı dökümde Yeniden dene'yi seçin.",
+  "status.agent.meetChatRequest": "Google Meet'te {speaker} yazdı — {text}",
+  "status.agent.meetSummary": "**Toplantı özeti**",
+  "status.agent.meetDecisions": "**Kararlar**",
+  "status.agent.meetActions": "**Eylem maddeleri**",
+  "status.agent.meetAssignment": "{task} — {owner} · {deadline}",
+  "status.agent.meetUnassigned": "Sorumlu atanmadı",
+  "status.agent.meetNoDeadline": "Son tarih belirlenmedi",
+  "status.agent.meetOpenQuestions": "**Açık sorular**",
+  "status.agent.meetNoSummary": "Özet oluşturamadım. Bunlar dökümden alıntılar.",
+  "status.agent.meetSummaryUnavailable": "Bu toplantının özetini oluşturamadım.",
+  "status.agent.meetPartialSummary": "Bu notlar görüşmenin yalnızca bir bölümünü kapsıyor.",
+  "status.agent.meetWorkStopped": "Toplantı görevi durdu. Döküm devam ediyor.",
+  "status.agent.meetThread": "Google Meet çalışma mesaj dizisi {id}",
+  "status.agent.meetThreadTitle": "Google Meet · {time} UTC",
+  "status.agent.meetRequest": "Google Meet'te {speaker} söyledi — {text}",
+  "status.agent.meetSpeaker": "Bir katılımcı",
+  "status.agent.meetResearching": "Herkese açık kaynaklarda arama yapıyorum…",
+  "status.agent.meetReadingSources": "Arama sonuçlarını inceliyorum…",
+  "status.agent.meetMakingSheet": "E-tabloyu hazırlıyorum…",
+  "status.agent.meetWritingDocument": "Belgeyi yazıyorum…",
+  "status.agent.meetSearchClarify": "Lütfen isteğinizde herkese açık arama terimlerini belirtin.",
+  "status.agent.meetSearchFailed": "Web'de arama yapamadım. OpenBot'taki arama sağlayıcısını kontrol edin.",
+  "status.agent.meetSources": "“{query}” için herkese açık araştırma\n{text}",
+  "status.agent.meetFile": "Google Meet dosyası {id} ({mode}) — {name}",
+  "status.agent.meetFileSaved": "{name} dosyasını OpenBot toplantı mesaj dizisine kaydettim.",
+  "status.agent.meetFileLimit": "Bu görüşme için 12 dosya sınırına ulaştım.",
+  "status.agent.meetFileKept": "Google Meet dosyası {id} gizli tutuldu.",
+  "status.agent.meetFilePublished": "Google Meet dosyası {id} yayımlandı.",
+  "status.agent.meetFileShared": "Google Meet dosyası {id} paylaşıldı.",
+  "status.agent.meetJoining": "Google Meet'e {guest} olarak katılınıyor. İptal etmek için /meet leave kullanın.",
+  "status.agent.meetStepCamera": "Avatar kamerası hazırlanıyor.",
+  "status.agent.meetStepOpen": "Toplantı açılıyor.",
+  "status.agent.meetStepName": "Konuk adı olarak {guest} giriliyor.",
+  "status.agent.meetStepRequest": "Google Meet'e {guest} olarak erişim isteniyor.",
+  "status.agent.meetStepAdmit": "Katılma isteği gönderildi. Google Meet'te {guest} için katılım izni verin.",
+  "status.agent.meetFormTimeout":
+    "Google Meet 45 saniye içinde konuk formunu göstermedi. Toplantının konuklara izin verdiğinden emin olun.",
+  "status.agent.meetRequestTimeout": "Google Meet, {guest} için katılma isteğini onaylamadı.",
+  "status.agent.meetGap": "Bazı konuşmalar yazıya dökülemedi.",
+  "status.agent.meetGuestBlocked":
+    "Google Meet, {guest} için katılma isteği gönderilmesine izin vermedi. Google, otomatik olduğunu düşündüğü konukları engelleyebilir.",
+  "status.agent.meetAdmitTimeout": "3 dakika içinde kimse {guest} için katılım izni vermedi.",
+  "status.agent.meetModel": "Google Meet yazıya dökme modeli — {modelId}",
+  "status.agent.meetModelFallback":
+    "Seçilen konuşma modeli kullanılamıyor. Bu görüşme artık yerel Parakeet modelini kullanıyor.",
+  "status.agent.meetModelUnavailable":
+    "Bu konuşma modeli kullanılamıyor. Ses ayarlarındaki modelleri ve sağlayıcı anahtarlarını kontrol edin.",
+  "status.agent.meetJoined":
+    "Google Meet'e bağlanıldı. Meet sohbetinde yanıt almak için sorunuzdan önce “OpenBot” veya ajanın adını söyleyin. Durdurmak için /meet leave kullanın.",
+  "status.agent.meetLeaving": "Google Meet'ten ayrılınıyor…",
+  "status.agent.meetEnded": "Google Meet dökümü sona erdi.",
+  "status.agent.meetDeclined":
+    "Google Meet konuk erişimini reddetti. Tekrar denemeden önce toplantı sahibinden konuklara izin vermesini isteyin.",
+  "status.agent.meetFailed": "Google Meet durdu. Bağlantıyı, konuk erişimini ve yerel konuşma modelini kontrol edin.",
+  "status.agent.meetInterrupted":
+    "Bu görüşme sırasında OpenBot yeniden başlatıldı. Tekrar katılmak için yeniden bağlanın.",
+  "status.agent.meetMissing": "Bu görüşme kullanılamıyor. Google Meet bağlantısını tekrar gönderin.",
+  "status.agent.meetUsage":
+    "Bir Google Meet bağlantısını tek başına veya /meet sonrasında gönderin. Durdurmak için /meet leave, tekrar katılmak için /meet reconnect kullanın.",
+  "status.agent.meetBusy": "Bir ajanın zaten etkin bir görüşmesi var. Önce o sohbette /meet leave gönderin.",
+  "status.agent.meetSwitching": "{target} öğesine geçiliyor…",
+  "status.agent.meetUpdating": "Düzeltmenizi uyguluyorum…",
+  "status.agent.meetCancelled": "Bu isteği iptal ettim.",
+  "status.agent.meetReviewing": "Toplantı notları okunuyor…",
+  "status.agent.meetThinking": "Sorunuz üzerinde çalışıyorum…",
+  "status.agent.meetSending": "Yanıt Meet'e gönderiliyor…",
+  "status.agent.meetListening": "Toplantı dinleniyor",
+  "status.agent.meetPosted": "Google Meet sohbetine gönderildi — {text}",
+  "status.agent.meetReplyFailed":
+    "Google Meet sohbetinde yanıt veremedim. Sohbet erişimini ve ajanın modelini kontrol edin.",
+  "status.agent.meetUnavailable": "Bu sohbetten görüşme başlatamazsınız.",
   "status.agent.browserOpening": "Web sayfası açılıyor…",
   "status.agent.browserReading": "Web sayfası okunuyor…",
   "status.agent.browserClicking": "Web sayfasında tıklanıyor…",
@@ -148,8 +262,22 @@ export const messages = {
   "status.agent.memoryChanges": "Bellek: {saved} kaydedildi, {updated} güncellendi, {forgotten} unutuldu.",
   "status.agent.memoryChangesWithConflicts":
     "Bellek: {saved} kaydedildi, {updated} güncellendi, {forgotten} unutuldu, {notChanged} değiştirilmedi çünkü önce başka bir mesaj dizisi değiştirdi.",
+  "status.agent.mcpServerAdd":
+    "{name} MCP sunucusunu ekle: {target}. Bu sunucudaki her ajan araçlarına erişir. OpenBot test etmek için sunucuya bağlanır.",
+  "status.agent.mcpServerChange":
+    "{name} MCP sunucusunu {target} olarak değiştir. Bu sunucudaki her ajan araçlarına erişir. OpenBot test etmek için sunucuya bağlanır.",
+  "status.agent.mcpServerHeaders": "Şu üstbilgileri de değiştirir: {names}.",
+  "status.agent.mcpServerEnable": "Bu sunucudaki her ajan için {name} MCP sunucusunu aç.",
+  "status.agent.mcpServerDisable": "Bu sunucudaki her ajan için {name} MCP sunucusunu kapat.",
+  "status.agent.mcpServerRemove": "Bu sunucudaki her ajandan {name} MCP sunucusunu ve oturum açma bilgilerini kaldır.",
   "status.agent.mcpToolCall": "{name} MCP sunucusunun {tool} aracını çalıştır.",
+  "status.agent.mcpSignInRequested":
+    "{name} MCP sunucusu oturum açma gerektiriyor. Pazaryeri, Uygulamalar, {name} bölümünden oturum açın.",
   "status.agent.uiBlockClosedByMessage": "Yeni bir mesajla kapatıldı",
+  "status.agent.vaultAdded": "Kasaya kaydedildi: {name}",
+  "status.agent.vaultUpdated": "Kasada güncellendi: {name}",
+  "status.agent.vaultDeleted": "Kasadan silindi: {name}",
+  "status.agent.vaultSave": "Kasaya kaydet",
   "status.agent.apiKeyScope.label": "Şunun için kaydet",
   "status.agent.apiKeyScope.vault": "Tüm ajanlar (Vault)",
   "status.agent.apiKeyScope.agent": "Yalnızca bu ajan",
@@ -163,6 +291,24 @@ export const messages = {
   "status.agent.health.submit": "Gönder",
   "status.agent.health.shared": "Sağlık verileri paylaşıldı",
   "status.agent.health.saved": "Sağlık’a kaydedildi",
+  "status.agent.vaultExpiryHint": "AA/YY",
+  "status.agent.vaultField.website": "Web sitesi",
+  "status.agent.vaultField.username": "Kullanıcı adı veya e-posta",
+  "status.agent.vaultField.password": "Parola",
+  "status.agent.vaultField.label": "Etiket",
+  "status.agent.vaultField.nameOnCard": "Karttaki ad",
+  "status.agent.vaultField.number": "Kart numarası",
+  "status.agent.vaultField.expiry": "Son kullanma",
+  "status.agent.vaultField.securityCode": "Güvenlik kodu",
+  "status.agent.vaultField.fullName": "Ad soyad",
+  "status.agent.vaultField.address": "Adres",
+  "status.agent.vaultField.address2": "Adres satırı 2",
+  "status.agent.vaultField.city": "Şehir",
+  "status.agent.vaultField.region": "Eyalet veya bölge",
+  "status.agent.vaultField.postalCode": "Posta kodu",
+  "status.agent.vaultField.country": "Ülke kodu",
+  "status.agent.vaultField.phone": "Telefon",
+  "status.agent.vaultField.email": "E-posta adresi",
   "status.agent.nextStepContinues": "Ajan bir sonraki adımdan önce durdu. Devam ediyor ({current}/{limit}).",
   "status.agent.planContinues": "Planda açık adımlar var. Ajan devam ediyor ({current}/{limit}).",
   "status.agent.planStopped": "Ajan, planında açık adımlar varken durdu. Devam etmesi için bir mesaj gönderin.",
@@ -190,4 +336,9 @@ export const messages = {
   "status.agent.gmailSend.cancel": "Gönderme",
   "status.agent.gmailSend.sendAlways": "Gönder, bir daha sorma",
   "status.agent.gmailSend.automaticTitle": "Bu e-posta gönderiliyor",
+  "status.agent.importedChatTitle": "İçe aktarılan sohbet",
+  "status.agent.takeoverLateCompleted":
+    "{tabId} sekmesindeki tarayıcı devralma işlemini tamamladım. Yeni bir anlık görüntü al ve devam et.",
+  "status.agent.takeoverLateCancelled":
+    "{tabId} sekmesindeki tarayıcı devralma işlemini iptal ettim. Ben isteyene kadar tekrar deneme.",
 } as const satisfies PartialTranslation<typeof source>;

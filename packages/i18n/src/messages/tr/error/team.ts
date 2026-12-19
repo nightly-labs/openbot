@@ -126,6 +126,11 @@ export const messages = {
     "Bu sunucu Codex canlı sesi desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
   "error.team.geminiLiveVoiceUnsupported":
     "Bu sunucu Gemini canlı sesi desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
+  "error.team.voiceTranscriptionUnsupported":
+    "Bu sunucu dikteyi desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
+  "error.team.clientBrowserUnsupported":
+    "Bu sunucu paylaşılan Chrome sekmelerini desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
+  "error.team.clientBrowserCommandUnknown": "Ajan artık bu Chrome eylemini beklemiyor.",
   "error.team.clientComputerUnsupported":
     "Bu sunucu paylaşılan bilgisayarları desteklemiyor. Sunucuyu çalıştıran bilgisayardaki OpenBot'u güncelleyin.",
   "error.team.clientComputerCommandUnknown": "Ajan artık bilgisayarınızdaki bu işlemi beklemiyor.",
@@ -174,6 +179,11 @@ export const messages = {
   "error.team.providerEnvironmentUnsupported": "Bu bağlantı sağlayıcı değişkenlerini desteklemiyor.",
   "error.team.modelVisibilityUnsupported": "Bu bağlantı model listesini desteklemiyor.",
   "error.team.providerDefaultUnsupported": "Bu bağlantı varsayılan sağlayıcıyı desteklemiyor.",
+  "error.team.agentAccessUnsupported": "Roller bu bağlantı tarafından desteklenmiyor.",
+  "error.team.agentAccessStale": "Birisi rolleri değiştirdi. Rolleri tekrar açıp değişikliğinizi yapın.",
+  "error.team.serverAuditUnsupported": "Denetim günlüğü bu bağlantı tarafından desteklenmiyor.",
+  "error.team.agentViewOnly": "Bu ajanı yalnızca görüntüleyebilirsiniz.",
+  "error.team.agentManageDenied": "Bu ajanı değiştiremezsiniz.",
   "error.team.attachmentNameRequired": "Güvenli bir ek adı gerekiyor.",
   "error.team.attachmentNotFound": "Böyle bir ek yok.",
   "error.team.sharedFileTooLarge": "Paylaşılan dosya 100 MB sınırından büyük.",
@@ -202,6 +212,8 @@ export const messages = {
   "error.team.profileGenerationUnsupported": "Profil oluşturma bu istemcide desteklenmiyor.",
   "error.team.searchQueryRequired": "Geçerli bir arama sorgusu gerekiyor.",
   "error.team.agentAnalyticsUnsupported": "Ajan analitiği bu istemcide desteklenmiyor.",
+  "error.team.serverRecapUnsupported": "OpenBot ile Yılınız bu istemci tarafından desteklenmiyor.",
+  "error.team.serverRecapUnavailable": "OpenBot ile Yılınız bu yıl için kullanılamıyor.",
   "error.team.membersCannotDeleteAgents": "Ajanları silme yetkisi üyelerde yok.",
   "error.team.membersCannotHideAgents": "Üyeler ajanları gizleyemez veya geri yükleyemez.",
   "error.team.avatarType": "PNG, JPEG veya WebP görseli seçin.",
@@ -216,6 +228,8 @@ export const messages = {
   "error.team.signInRelayUnsupported": "Bu sunucu oturum açmaları aktaramaz. Ana makinedeki OpenBot'u güncelleyin.",
   "error.team.connectorsUnsupported":
     "Bu sunucunun bağlantıları buradan yönetilemez. Ana makinedeki OpenBot'u güncelleyin.",
+  "error.team.vaultUnsupported": "Bu sunucu Kasasını buradan açamıyor. Ana makinedeki OpenBot'u güncelleyin.",
+  "error.team.vaultResetReadable": "Bu sunucudaki Kasa okunabiliyor, bu nedenle sıfırlanmadı.",
   "error.team.discordAccessUnsupported": "Bu sunucu Discord rollerini ayarlayamıyor. Sunucudaki OpenBot'u güncelleyin.",
   "error.team.connectorPageRefused": "Sunucu, OpenBot'un açmadığı bir sayfa gönderdi.",
   "error.team.signInRelayUnknown": "Bu oturum açma sona erdi veya mevcut değil.",
