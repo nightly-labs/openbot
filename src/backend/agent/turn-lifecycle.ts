@@ -76,7 +76,7 @@ import type { AttentionBrowserHost, AttentionRegistry, CodexSubagentParent } fro
 import type { BrowserUploadTarget } from "./browser-uploads";
 import { type ContextCompaction, compactsOnRequest } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
-import { HANDOFF_START } from "./delivery-content";
+import { agentNamesById, HANDOFF_START, receivedMessageText } from "./delivery-content";
 import type { DeltaBuffer } from "./delta-buffer";
 import { type OpenBotStop, openBotStopNote, type StopNote } from "./developer-instructions";
 import type { FailureContext, FailureSignal } from "./failure-signal";
@@ -4598,15 +4598,25 @@ export class TurnLifecycle {
         if (isEmptyAttemptText(message, turnId) || (message && failureReports?.has(message.id)))
           snapshot.messages.splice(index, 1);
       }
-    for (const context of deliveries) {
+    const received = resumeAfterUsageLimit ? this.#readSteers(threadId, deliveries) : [];
+    const agentNames = received.length > 0 ? agentNamesById(this.#store.list()) : new Map<string, string>();
+    const receivedMessages = received.map((context) =>
+      receivedMessageText(context, agentNames, this.#mailbox.senderMember(context.delivery.messageId)),
+    );
+    for (const [index, context] of deliveries.filter((item) => !received.includes(item)).entries()) {
       const { delivery } = context;
       const finishedWork = finished?.get(delivery.id);
+      const carried = [
+        ...(context.resumeAfterUsageLimit?.receivedMessages ?? []),
+        ...(index === 0 ? receivedMessages : []),
+      ];
       const continuation = finishedWork
         ? {
             ...finishedWork,
             previousTurnIds: [
               ...new Set([...(context.resumeAfterUsageLimit?.previousTurnIds ?? []), ...finishedWork.previousTurnIds]),
             ],
+            ...(carried.length > 0 ? { receivedMessages: carried } : {}),
           }
         : resumeAfterUsageLimit
           ? {
@@ -4621,6 +4631,7 @@ export class TurnLifecycle {
                 .filter(Boolean)
                 .join("\n\n")
                 .slice(-6000),
+              ...(carried.length > 0 ? { receivedMessages: carried } : {}),
             }
           : undefined;
       yield* this.#mailbox
@@ -4629,6 +4640,7 @@ export class TurnLifecycle {
       this.#mailboxSync.syncDeliveryMessage(snapshot, delivery.id);
       if (stoppedTask) keepBounded(this.#stoppedTaskDeliveries, delivery.id, { agentId, threadId: stoppedTask });
     }
+    yield* this.#closeAnswered(snapshot, received);
     this.#conversation.emitConversation(snapshot, "turn.completed", { turnId, status: "interrupted" });
     try {
       this.#mailboxSync.emitQueue(agentId);
@@ -4645,6 +4657,19 @@ export class TurnLifecycle {
       origin: deliveries[0]?.delivery.sender.kind ?? "unknown",
     });
   }, Effect.uninterruptible);
+
+  #readSteers(threadId: string, deliveries: readonly DeliveryContext[]): DeliveryContext[] {
+    if (this.#conversation.openClientFor(threadId)?.reportsUnreadSteers !== true) return [];
+    const read = deliveries.filter(
+      ({ delivery, channelId }) =>
+        channelId === undefined &&
+        delivery.status === "running" &&
+        !teammateRequest(delivery) &&
+        this.#mailbox.steeredIntoOtherWork(delivery.id) &&
+        this.#mailbox.messagingOrigin(delivery.id) === null,
+    );
+    return read.length < deliveries.length ? read : [];
+  }
 
   #markProduced(turnId: string, acted: boolean, streamed = acted, reaction = false): void {
     const running = this.#runningTurns.get(turnId);

@@ -900,6 +900,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   readonly userInputNote = true;
   readonly imageInput = (): boolean => true;
   readonly structuredOutput = true;
+  readonly reportsUnreadSteers = true;
   #queryRestarts = 0;
   readonly provider: AgentProvider = "claude";
   readonly #cli: ClaudeCliInfo;

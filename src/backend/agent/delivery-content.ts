@@ -800,6 +800,13 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
       "The previous provider stopped after starting this task: it reached its usage limit or failed with an error.",
       "Continue the unfinished task from the conversation and captured work steps. The request below is the original goal, not a new task. Do not repeat completed actions. Check the outcome of any interrupted action before you retry it. If the task is already complete, report the result.",
       ...(progress ? ["--- interrupted task progress ---", progress.slice(-8000)] : []),
+      ...(continuationState.receivedMessages?.length
+        ? [
+            "--- messages that arrived during the interrupted task ---",
+            "You received these messages while the task ran. Act on any of them that you have not handled yet.",
+            redactSecrets(continuationState.receivedMessages.join("\n\n")),
+          ]
+        : []),
       "--- captured work steps ---",
       redactText(continuationState.workSteps) ||
         "Captured work steps are unavailable. Inspect the saved work before you repeat an action.",
@@ -1130,6 +1137,26 @@ export function renderHandoffMessage(
       : "";
   const body = displayMessageReferences(message.text, message.attachments ?? [], agentNames);
   return [`[${message.createdAt}] ${message.author}${sender}:`, body, attachmentMetadata].filter(Boolean).join("\n");
+}
+
+export function receivedMessageText(
+  { delivery, managedAttachments }: DeliveryContext,
+  agentNames: ReadonlyMap<string, string>,
+  member: ConversationMessageSender | undefined,
+): string {
+  const { sender } = delivery;
+  const senderName = sender.kind === "agent" ? agentNames.get(sender.agentId) : undefined;
+  const from =
+    sender.kind === "agent"
+      ? `agent:${senderName ? `${senderName} (${sender.agentId})` : sender.agentId}`
+      : sender.kind === "routine"
+        ? `routine:${sender.routineName}`
+        : member
+          ? `user ${personLabel(member)}`
+          : "user";
+  const files = managedAttachments.map((item) => `- ${item.name}: ${item.path}`).join("\n");
+  const body = displayMessageReferences(delivery.text, delivery.attachments, agentNames);
+  return [`[${delivery.createdAt}] ${from}:`, body, files].filter(Boolean).join("\n");
 }
 
 function personLabel(sender: ConversationMessageSender): string {
