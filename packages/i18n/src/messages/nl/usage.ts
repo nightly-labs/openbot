@@ -86,10 +86,10 @@ export const messages = {
   "usage.panel.loadFailed": "Kan gebruik niet laden. Controleer de verbinding en de periode.",
   "usage.machine.label": "Machinegebruik. CPU: {cpu}, geheugen: {memory}",
   "usage.machine.openStorage": "Opslag openen. Schijf: {percent}, {detail}",
-  "usage.savings.label": "Besparing met je abonnementen",
+  "usage.savings.label": "Geschatte besparing",
   "usage.savings.title": {
-    one: "Bespaard met je abonnementen · {count} dag",
-    other: "Bespaard met je abonnementen · {count} dagen",
+    one: "Geschatte besparing · {count} dag",
+    other: "Geschatte besparing · {count} dagen",
   },
   "usage.savings.yearly": "≈ {amount} per jaar in dit tempo",
   "usage.savings.valuePerDollar": "Waarde per $1",
@@ -107,7 +107,8 @@ export const messages = {
   "usage.savings.apiAmount": "API {amount}",
   "usage.savings.planAmount": "abonnement {amount}",
   "usage.savings.apiKey": "API-sleutel",
-  "usage.savings.planPrice": "{plan} · {price}/mnd",
+  "usage.savings.planNone": "Kies een abonnement",
+  "usage.savings.planPrice": "{plan} · ≈{price}/mnd",
   "usage.savings.planSelect": "{provider}-abonnement",
   "usage.savings.hide": "Besparing verbergen",
 } as const satisfies PartialTranslation<typeof source>;

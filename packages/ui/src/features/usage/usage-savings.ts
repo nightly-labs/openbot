@@ -24,6 +24,7 @@ export const usageSubscriptionPlans = {
     { id: "claude-max-20x", name: "Claude Ultra", monthlyUsd: 200 },
   ],
   antigravity: [
+    { id: "google-ai-plus", name: "Google AI Plus", monthlyUsd: 4.99 },
     { id: "google-ai-pro", name: "Google AI Pro", monthlyUsd: 19.99 },
     { id: "google-ai-ultra", name: "Google AI Ultra", monthlyUsd: 99.99 },
     { id: "google-ai-ultra-20x", name: "Google AI Ultra", monthlyUsd: 199.99 },
@@ -39,10 +40,9 @@ export const usageSubscriptionPlans = {
 export type UsageSavingsProvider = keyof typeof usageSubscriptionPlans;
 export type UsagePlanChoices = Partial<Record<UsageSavingsProvider, string>>;
 
-const DEFAULT_PLAN_IDS: Record<UsageSavingsProvider, string> = {
+const DEFAULT_PLAN_IDS: UsagePlanChoices = {
   codex: "chatgpt-plus",
   claude: "claude-pro",
-  antigravity: "google-ai-pro",
   grok: "supergrok",
 };
 
@@ -54,9 +54,9 @@ export function usagePlanIds(provider: UsageSavingsProvider): string[] {
   return [...usageSubscriptionPlans[provider].map((plan) => plan.id), API_KEY_PLAN_ID];
 }
 
-export function usagePlanId(provider: UsageSavingsProvider, choices: UsagePlanChoices): string {
+export function usagePlanId(provider: UsageSavingsProvider, choices: UsagePlanChoices): string | null {
   const chosen = choices[provider];
-  return chosen && usagePlanIds(provider).includes(chosen) ? chosen : DEFAULT_PLAN_IDS[provider];
+  return chosen && usagePlanIds(provider).includes(chosen) ? chosen : (DEFAULT_PLAN_IDS[provider] ?? null);
 }
 
 export function usageSubscriptionPlan(provider: UsageSavingsProvider, planId: string): UsageSubscriptionPlan | null {
@@ -122,7 +122,7 @@ export function usageSavings(result: HostAnalytics, choices: UsagePlanChoices) {
   const rows: UsageProviderSavings[] = usageProviders(result.models)
     .flatMap((row) => {
       if (!isUsageSavingsProvider(row.provider) || !row.cost) return [];
-      const planId = usagePlanId(row.provider, choices);
+      const planId = usagePlanId(row.provider, choices) ?? API_KEY_PLAN_ID;
       const plan = usageSubscriptionPlan(row.provider, planId);
       const apiUsd = row.cost;
       const paidUsd = plan ? plan.monthlyUsd * months : apiUsd;

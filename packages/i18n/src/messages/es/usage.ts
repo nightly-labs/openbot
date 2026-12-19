@@ -88,10 +88,10 @@ export const messages = {
   "usage.panel.loadFailed": "No se pudieron cargar los datos de uso. Comprueba la conexión y el intervalo de fechas.",
   "usage.machine.label": "Uso de la máquina. CPU: {cpu}, memoria: {memory}",
   "usage.machine.openStorage": "Abrir Almacenamiento. Disco: {percent}, {detail}",
-  "usage.savings.label": "Ahorro con tus planes",
+  "usage.savings.label": "Ahorro estimado",
   "usage.savings.title": {
-    one: "Ahorrado con tus planes · {count} día",
-    other: "Ahorrado con tus planes · {count} días",
+    one: "Ahorro estimado · {count} día",
+    other: "Ahorro estimado · {count} días",
   },
   "usage.savings.yearly": "≈ {amount} al año a este ritmo",
   "usage.savings.valuePerDollar": "Valor por cada 1 $",
@@ -109,7 +109,8 @@ export const messages = {
   "usage.savings.apiAmount": "API {amount}",
   "usage.savings.planAmount": "plan {amount}",
   "usage.savings.apiKey": "Clave de API",
-  "usage.savings.planPrice": "{plan} · {price}/mes",
+  "usage.savings.planNone": "Selecciona un plan",
+  "usage.savings.planPrice": "{plan} · ≈{price}/mes",
   "usage.savings.planSelect": "Plan de {provider}",
   "usage.savings.hide": "Ocultar ahorro",
 } as const satisfies PartialTranslation<typeof source>;
