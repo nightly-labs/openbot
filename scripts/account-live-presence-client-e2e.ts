@@ -92,6 +92,7 @@ function upgradeDelay(index: number): number {
 }
 
 let liveSocket: ServerWebSocket<undefined> | null = null;
+let firstOpenAt = 0;
 
 const realSetTimeout = globalThis.setTimeout;
 const slowTimers: { at: number; delay: number }[] = [];
@@ -111,7 +112,8 @@ function requestCount(key: string): number {
 const server = Bun.serve({
   hostname: "127.0.0.1",
   port: 0,
-  fetch(request, bunServer) {
+  idleTimeout: 45,
+  async fetch(request, bunServer) {
     const url = new URL(request.url);
     const key = `${request.method} ${url.pathname}`;
     requests.set(key, requestCount(key) + 1);
@@ -122,6 +124,7 @@ const server = Bun.serve({
         caps: url.searchParams.get(ACCOUNT_LIVE_CAPS_PARAM),
         authorization: request.headers.get("authorization"),
       });
+      if (liveUpgrades.length === 1) await Bun.sleep(11_000);
       if (liveUpgrades.length === 2) return new Response(null, { status: 503, headers: { "Retry-After": "5" } });
       if (bunServer.upgrade(request)) return undefined;
       return new Response("upgrade required", { status: 426 });
@@ -157,6 +160,7 @@ const server = Bun.serve({
     open(opened) {
       liveSocket = opened;
       if (liveUpgrades.length === 1) {
+        firstOpenAt = Date.now();
         opened.send(ACCOUNT_LIVE_PONG);
         return;
       }
@@ -295,7 +299,8 @@ manager.on("directoryInvalidated", () => {
 const delivered: AccountLivePresence[] = [];
 const accountLive = createAccountLiveConnection({
   apiUrl: () => apiUrl,
-  bearer: () => Effect.succeed(LIVE_BEARER),
+  bearer: () =>
+    upgradeTimes.length === 0 ? Effect.as(Effect.sleep(10_000), LIVE_BEARER) : Effect.succeed(LIVE_BEARER),
   refused: () => undefined,
   resolveProxy: () => Effect.succeed("DIRECT"),
   changed: () => undefined,
@@ -327,15 +332,23 @@ let passed = false;
 let failure: string | undefined;
 const hostOfflineText = sourceText("error.remote.hostOffline");
 try {
-  await step("the client replaces a socket that sends a pong without an initial state", async () => {
+  await step("a slow bearer and a valid slow handshake can finish before the account state timer starts", async () => {
     const state = await runCauseEffect(centralAuth.initialize());
     assert.equal(state.status, "signed_in");
+    const started = Date.now();
     accountLive.authChanged(state);
-    await waitFor(() => liveSocket !== null, "account live socket");
+    await waitFor(() => liveSocket !== null, "account live socket", 30_000);
+    assert.equal(upgradeTimes.length, 1);
+    const setupMs = firstOpenAt - started;
+    assert.ok(setupMs >= 21_000 - TIMER_SLACK_MS, "The connection did not test a slow handshake.");
+    return { setupMs };
+  });
+
+  await step("the client replaces a socket that sends a pong without an initial state", async () => {
     assert.equal(accountLive.live, false);
     await waitFor(() => upgradeTimes.length >= 2, "retry after the missing state", 30_000);
     assert.equal(accountLive.live, false);
-    const retryMs = upgradeDelay(1);
+    const retryMs = (upgradeTimes[1] ?? 0) - firstOpenAt;
     assert.ok(retryMs >= 20_000 - TIMER_SLACK_MS, "The client closed the socket too soon.");
     return { retryMs };
   });

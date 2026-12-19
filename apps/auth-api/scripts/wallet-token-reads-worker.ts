@@ -39,6 +39,7 @@ export type ProbeRequest =
 
 interface ProbeEnv {
   DB: D1Database;
+  HOST_DB: D1Database;
   REMOTE_TICKET_PRIVATE_JWK: string;
   REMOTE_TICKET_PUBLIC_JWKS: string;
   REMOTE_TICKET_KEY_ID: string;
@@ -144,13 +145,13 @@ function controlPlane(
   );
 }
 
-async function run(request: ProbeRequest, env: ProbeEnv, database: D1Database, options: ProbeOptions) {
+async function run(request: ProbeRequest, env: ProbeEnv, database: D1Database, options: ProbeOptions, calls: D1Call[]) {
   const now = () => options.now ?? Date.now();
   switch (request.op) {
     case "credits-state": {
       const billing = new BillingService({
         database,
-        hostTruth: options.hostPrimary ? primaryD1(database) : null,
+        hostTruth: options.hostPrimary ? primaryD1(countedDatabase(env.HOST_DB, calls, true)) : null,
         billing: env.DB,
         serverWallets: serverWalletCache({ SERVER_WALLET_CACHE: options.serverWallets }),
         secretKey: "sk_test_probe",
@@ -272,7 +273,7 @@ export default {
     const body = await request.json<{ options: ProbeOptions; request: ProbeRequest }>();
     const calls: D1Call[] = [];
     const database = countedDatabase(env.DB, calls, body.options.laggingReplica === true);
-    const result = await run(body.request, env, database, body.options);
+    const result = await run(body.request, env, database, body.options, calls);
     return Response.json({ ...result, d1: calls });
   },
 };

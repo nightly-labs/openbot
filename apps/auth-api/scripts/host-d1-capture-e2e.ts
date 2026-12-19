@@ -991,6 +991,17 @@ try {
       fullWeek.compare.tables[0]?.same === 8,
     { comparisonReady: fullWeek.comparisonReady, daily: fullWeek.compare.daily },
   );
+  await hosts.prepare("UPDATE host_d1_state SET closed = 1 WHERE id = 1").run();
+  const rolledBack = await checkWindow();
+  check(
+    "a completed rollback keeps the secondary closed and can pass the comparison check",
+    rolledBack.truth === "main" && rolledBack.splitState.closed === 1 && rolledBack.comparisonReady,
+  );
+  await main.prepare("UPDATE host_d1_capture SET closed = 1 WHERE id = 1").run();
+  const switching = await checkWindow();
+  check("a closed primary blocks readiness during a switch", !switching.comparisonReady && switching.same === true);
+  await main.prepare("UPDATE host_d1_capture SET closed = 0 WHERE id = 1").run();
+  await hosts.prepare("UPDATE host_d1_state SET closed = 0 WHERE id = 1").run();
   await enqueueRead("deferred", failingTableRead, 1).run();
   const deferredRead = await checkWindow();
   check(

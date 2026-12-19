@@ -72,8 +72,9 @@ reconnect is different, the client reloads all topics.
   to 32 s, so that all clients do not connect in the same second. A host or a Worker without the socket
   works as before.
 - The client counts as live only after it gets a `state` message. Only then do the checks go to
-  once an hour. If the first `state` does not arrive within 20 s of the connection attempt, the
-  client closes that socket and tries again. A `pong` alone does not start a live session.
+  once an hour. The client allows 60 s for setup, including the token, proxy and handshake.
+  After the socket opens, it allows 20 s for the first `state`. If either time limit expires,
+  the client closes that socket and tries again. A `pong` alone does not start a live session.
 - If the object cannot accept the upgrade, the route returns 503 with `Retry-After: 5`.
   For 429, 500 and 503, the desktop adds the delay in `Retry-After` to its usual retry delay.
   It accepts whole seconds up to 5 minutes. The total delay stays within the 1 h limit.

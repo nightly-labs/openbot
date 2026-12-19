@@ -38,6 +38,7 @@ import { creditActivity } from "./credit-activity";
 import { CreditAudit, creditAuditCode } from "./credit-audit";
 import { type CreditCodeAttempt, redeemCreditCode } from "./credit-codes";
 import { CreditGrants, consumeGrantsSql, creditExpiring, expiringGrantsSql, moveGrantsSql } from "./credit-grants";
+import { type CreditHosts, creditHosts, creditServerMember } from "./credit-hosts";
 import {
   availableTenthsSql,
   overdueGrantTenthsSql,
@@ -78,6 +79,7 @@ type CreditReturnTarget = "desktop" | "web";
 export interface CreditServiceOptions {
   database: D1Database;
   hosts?: D1Database;
+  checkHostFence?: boolean;
   billing: D1Database;
   billingReads?: D1Database | null;
   walletCopy?: BillingWalletCopy | null;
@@ -189,14 +191,14 @@ function returnUrl(origin: string, target: CreditReturnTarget): string {
 
 type CreditStateRow = LockedCurrencyRow | ServerRow;
 
-function serverWalletsStatement(database: D1Database, userId: string) {
+function serverWalletsStatement(database: D1Database, userId: string, fence: CreditHosts["fence"]) {
   return database
     .prepare(
       `SELECT h.host_id AS server_id, h.name AS name,
               CASE WHEN h.owner_user_id = ?1 THEN 'owner' ELSE m.role END AS role,
               CASE WHEN h.owner_user_id = ?1 AND ${PERSONAL_CREDIT_SERVER_SQL} THEN 1 ELSE 0 END AS personal_credits
          FROM remote_hosts h
-         JOIN remote_memberships m ON m.host_id = h.host_id AND m.user_id = ?1 AND m.status = 'active'
+         JOIN remote_memberships m ON m.host_id = h.host_id AND m.user_id = ?1 AND m.status = 'active'${fence}
         ORDER BY h.owner_user_id = ?1 DESC, h.name COLLATE NOCASE, h.host_id`,
     )
     .bind(userId);
@@ -215,7 +217,7 @@ function serverBalancesStatement(billing: D1Database, serverIds: readonly string
 
 export class CreditService {
   readonly #database: D1Database;
-  readonly #hosts: D1Database;
+  readonly #hosts: CreditHosts;
   readonly #billing: D1Database;
   readonly #billingReads: D1Database | null;
   readonly #walletCopy: BillingWalletCopy | null;
@@ -231,7 +233,7 @@ export class CreditService {
 
   constructor(options: CreditServiceOptions) {
     this.#database = options.database;
-    this.#hosts = options.hosts ?? options.database;
+    this.#hosts = creditHosts(options.database, options.hosts, options.checkHostFence);
     this.#billing = options.billing;
     this.#billingReads = options.billingReads ?? null;
     this.#walletCopy = options.walletCopy ?? null;
@@ -246,10 +248,13 @@ export class CreditService {
     this.#onPurchase = options.onPurchase ?? null;
   }
 
-  readonly getState = Effect.fn("CreditService.getState")(function* (
+  readonly getState = (userId: string, serverReads: "request" | "replica" = "request") =>
+    this.#state(userId, serverReads);
+
+  readonly #state = Effect.fn("CreditService.getState")(function* (
     this: CreditService,
     userId: string,
-    serverReads: "request" | "replica" = "request",
+    serverReads: "request" | "replica" | "committed",
   ): Effect.fn.Return<CreditsState, Failure> {
     const now = this.#now();
     const replicaServers = serverReads === "replica";
@@ -261,16 +266,11 @@ export class CreditService {
     let locked: BillingCurrency | null;
     let hosts: ServerRow[];
     let personalRow: BillingWallet | null;
-    const separateHosts = this.#hosts !== this.#database;
-    if (replicaServers || separateHosts) {
+    if (replicaServers || this.#hosts.separate) {
       [locked, hosts, personalRow] = yield* Effect.all(
         [
           replicaServers ? this.#replicaLockedCurrency(userId, now) : this.#lockedCurrency(userId),
-          separateHosts
-            ? billingCall(() => serverWalletsStatement(this.#hosts, userId).all<ServerRow>()).pipe(
-                Effect.map((rows) => rows.results),
-              )
-            : this.#replicaServers(userId, now),
+          this.#serverRows(userId, now, serverReads === "committed"),
           walletCopy ? walletCopy.read(userId, now, displayWallet) : displayWallet,
         ],
         { concurrency: "unbounded" },
@@ -283,7 +283,7 @@ export class CreditService {
           billingCall(() =>
             this.#database.batch<CreditStateRow>([
               lockedCurrencyStatement(this.#database, userId),
-              serverWalletsStatement(this.#database, userId),
+              serverWalletsStatement(this.#database, userId, this.#hosts.fence),
             ]),
           ),
           displayWallet,
@@ -374,15 +374,25 @@ export class CreditService {
     return currency;
   }).bind(this);
 
-  readonly #replicaServers = Effect.fn("CreditService.replicaServers")(function* (
+  readonly #serverRows = Effect.fn("CreditService.serverRows")(function* (
     this: CreditService,
     userId: string,
     now: number,
+    committed: boolean,
   ): Effect.fn.Return<ServerRow[], Failure> {
+    if (this.#hosts.separate) {
+      const membership = billingCall(() =>
+        serverWalletsStatement(this.#hosts.primary, userId, this.#hosts.fence).all<ServerRow>(),
+      ).pipe(Effect.map((rows) => rows.results));
+      if (committed) return yield* membership.pipe(Effect.catchTag("BillingOperationError", () => Effect.succeed([])));
+      return yield* membership;
+    }
     const cache = this.#serverWallets;
     const cached = cache ? yield* cache.lookup<ServerRow[]>(serverWalletKey(userId), now) : null;
     if (cached) return cached;
-    const rows = yield* billingCall(() => serverWalletsStatement(replicaD1(this.#database), userId).all<ServerRow>());
+    const rows = yield* billingCall(() =>
+      serverWalletsStatement(replicaD1(this.#database), userId, this.#hosts.fence).all<ServerRow>(),
+    );
     if (cache) yield* cache.store(serverWalletKey(userId), rows.results, now);
     return rows.results;
   }).bind(this);
@@ -414,7 +424,7 @@ export class CreditService {
     const { user, request } = input;
     const stop = creditStop(request.credits, request.currency);
     if (!stop) return yield* unavailable();
-    if (request.serverId !== undefined && !(yield* this.#isMember(user.id, request.serverId)))
+    if (request.serverId !== undefined && !(yield* creditServerMember(this.#hosts, request.serverId, user.id)))
       return yield* new BillingError(403, "credits_server_member", sourceText("error.billing.creditsServerMember"));
     const locked = yield* this.#lockedCurrency(user.id);
     if (locked !== null && locked !== request.currency)
@@ -487,8 +497,8 @@ export class CreditService {
     request: CreditTransferRequest,
   ): Effect.fn.Return<CreditsState, Failure> {
     const owner = yield* billingCall(() =>
-      this.#hosts
-        .prepare(`SELECT 1 AS owner WHERE ${ownedServerSql("?1", "?2")}`)
+      this.#hosts.primary
+        .prepare(`SELECT 1 AS owner WHERE ${ownedServerSql("?1", "?2")}${this.#hosts.fence}`)
         .bind(request.serverId, userId)
         .first<{ owner: number }>(),
     );
@@ -546,7 +556,7 @@ export class CreditService {
       credits: request.credits,
       direction: request.direction,
     });
-    return yield* this.getState(userId);
+    return yield* this.#state(userId, "committed");
   }).bind(this);
 
   redeem(userId: string, request: CreditRedeemRequest, sourceIp: string): Effect.Effect<CreditRedeemResult, Failure> {
@@ -596,7 +606,7 @@ export class CreditService {
       report,
     });
     billingWalletChanged(userId);
-    return { credits: redeemed.credits, state: yield* this.getState(userId) };
+    return { credits: redeemed.credits, state: yield* this.#state(userId, "committed") };
   }).bind(this);
 
   readonly webhook = Effect.fn("CreditService.webhook")(function* (
@@ -719,7 +729,7 @@ export class CreditService {
             .first<Omit<FulfilAccountRow, "live">>(),
         ),
         billingCall(() =>
-          this.#hosts
+          this.#hosts.database
             .prepare("SELECT EXISTS (SELECT 1 FROM remote_memberships WHERE host_id = ? AND status = 'active') AS live")
             .bind(target.serverId)
             .first<Pick<FulfilAccountRow, "live">>(),
@@ -845,23 +855,6 @@ export class CreditService {
   ): Effect.fn.Return<boolean, Failure> {
     const row = yield* billingCall(() =>
       this.#database.prepare("SELECT 1 AS present FROM users WHERE id = ?").bind(userId).first<{ present: number }>(),
-    );
-    return row !== null;
-  });
-
-  readonly #isMember = Effect.fn("CreditService.isMember")(function* (
-    this: CreditService,
-    userId: string,
-    serverId: string,
-  ): Effect.fn.Return<boolean, Failure> {
-    const row = yield* billingCall(() =>
-      this.#hosts
-        .prepare(
-          `SELECT 1 AS member FROM remote_memberships
-            WHERE host_id = ?1 AND user_id = ?2 AND status = 'active'`,
-        )
-        .bind(serverId, userId)
-        .first<{ member: number }>(),
     );
     return row !== null;
   });

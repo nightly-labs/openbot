@@ -22,6 +22,7 @@ import { decodeRemoteSessionTicket, type RemoteSessionTicket } from "@openbot/co
 
 export const ACCOUNT_LIVE_PING_INTERVAL_MS = 45_000;
 export const ACCOUNT_LIVE_PONG_LIMIT_MS = 15_000;
+const OPEN_LIMIT_MS = 60_000;
 const INITIAL_STATE_LIMIT_MS = 20_000;
 const MAX_RETRY_AFTER_MS = 5 * 60_000;
 export const ACCOUNT_LIVE_RETRY_MIN_MS = 2_000;
@@ -313,8 +314,13 @@ export function startAccountLiveClient(options: AccountLiveClientOptions): Accou
     }
     const current = next;
     socket = current;
-    initialStateTimer = setTimeout(() => drop(current, 1006), INITIAL_STATE_LIMIT_MS);
-    current.onopen = () => schedulePing(current);
+    initialStateTimer = setTimeout(() => drop(current, 1006), OPEN_LIMIT_MS);
+    current.onopen = () => {
+      if (socket !== current) return;
+      clearTimer(initialStateTimer);
+      initialStateTimer = setTimeout(() => drop(current, 1006), INITIAL_STATE_LIMIT_MS);
+      schedulePing(current);
+    };
     current.onmessage = (event) => received(current, event.data);
     current.onclose = (event) => drop(current, event.code);
     current.onerror = (retryAfterMs) => drop(current, 1006, retryAfterMs);

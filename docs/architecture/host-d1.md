@@ -468,8 +468,10 @@ While `truth` is `main`, the command also exits with code 1 unless `comparisonRe
 The copy must be settled. The backfill must have finished before the first date. Each date,
 including today, must have a match. A difference, a failure, an unresolved comparison or a
 sample that awaits a retry prevents a pass. The last successful sync must be later than the
-last copy failure. Capture must be on in the same epoch. Both databases
-must be open, with no bypass, hold or reverse copy. This check reads data only. It does not
+last copy failure. The command reads the host state, backfill, counts and differences in one
+snapshot. It checks the main capture settings before and after that read. Capture must stay
+on in the same epoch. Main must accept writes, with no bypass, hold or reverse copy. After
+rollback the secondary stays closed to direct writes. This check reads data only. It does not
 change the write mode or give approval for a switch.
 
 The Apps D1 check also compares the row counts and sums of each table on both databases. The host
@@ -1283,9 +1285,16 @@ account of an analytics event.
 When the host database controls writes, `CreditService` checks the current owner for transfers
 and active membership for checkouts on the `HOST_DB` primary. Wallet lists and credit activity
 use the same primary for membership and role checks. Both wallet read modes bypass the server
-wallet cache. A failed membership check cannot use a copy from the main database. Currency and
-account names stay on the main database. Balances and ledger entries stay on the billing database.
-When the main database controls writes, the request still reads currency and wallets in one batch.
+wallet cache. A failed membership check cannot use a copy from the main database. In `read` and
+`write` modes, the check for a transfer, checkout or code redemption reads the write fence
+and membership in one statement. A request that started before the switch or rollback cannot
+use a closed copy to approve the change.
+
+After the ledger confirms a transfer or a redemption, a failed host list read does not turn it
+into a failed payment. The response includes the personal balance and no server wallets. The
+next normal read checks membership again. Currency and account names stay on the main database.
+Balances and ledger entries stay on the billing database. When the main database controls writes,
+the request still reads currency and wallets in one batch.
 
 `SlackAppService` and `DiscordAppService` read the owner check of `authorizeUrl` on the database of
 their route writes. In `write` mode it is the `HOST_DB` primary, the same database as the route

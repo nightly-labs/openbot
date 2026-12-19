@@ -10,6 +10,7 @@ import { GOOGLE_APPS_MODEL_ID, googleAppsMonth, googleAppsMonthStart } from "@op
 import { Effect } from "effect";
 import { type BillingError, type BillingOperationError, billingCall } from "./billing-errors";
 import { LICENSE_GRANT_PREFIX } from "./credit-grants";
+import { type CreditHosts, creditHosts } from "./credit-hosts";
 
 interface ActivityRow {
   id: string;
@@ -198,9 +199,14 @@ export const creditActivity = Effect.fn("CreditActivity.read")(function* (
   database: D1Database,
   billing: D1Database,
   userId: string,
-  hosts: D1Database = database,
+  hosts: CreditHosts = creditHosts(database),
 ): Effect.fn.Return<CreditActivity, BillingError | BillingOperationError> {
-  const wallets = yield* billingCall(() => hosts.prepare(SERVER_WALLETS_SQL).bind(userId).all<WalletRow>());
+  const wallets = yield* billingCall(() =>
+    hosts.primary
+      .prepare(SERVER_WALLETS_SQL + hosts.fence)
+      .bind(userId)
+      .all<WalletRow>(),
+  );
   const serverIds = wallets.results.map((wallet) => wallet.id);
   const allServerIds = wallets.results.flatMap((wallet) => (wallet.sees_all === 1 ? [wallet.id] : []));
   const firstMonth = googleAppsActivityStart(new Date());
