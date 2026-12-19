@@ -2587,6 +2587,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       planContinuation: this.#planContinuation,
       hooks: {
         emitFailure: (failure) => this.emit("failure", failure),
+        reportProviderFailure: (agentId, failure) =>
+          this.#reportFailure("agent_error", failure.message, agentId, failure.context),
         emit: (event) => this.#emit(event),
         emitError: (code, error, agentId, context, link) =>
           this.#emitError(code, error, agentId, context, link, this.#retryOffer(agentId, context?.turnId)),

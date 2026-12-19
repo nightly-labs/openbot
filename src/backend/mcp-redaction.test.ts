@@ -6,9 +6,24 @@ import { redactText, registerSecretValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { McpHandoffLog } from "./mcp-handoff-log";
-import { mcpModelTextValues, mcpSecretValues, redactMcpModelText, redactMcpRecord } from "./mcp-redaction";
+import {
+  mcpModelTextValues,
+  mcpSecretValues,
+  redactMcpModelText,
+  redactMcpRecord,
+  redactMcpValues,
+} from "./mcp-redaction";
 import { piCustomEndpointSecrets } from "./pi-custom-endpoints";
 import { createPiMcpExtension } from "./pi-mcp";
+
+describe("redactMcpValues", () => {
+  it("masks both an embedded app value and a provider key in a failure message", () => {
+    const message = "Model unavailable at https://staging-tenant42.example with sk-ant-0123456789abcdef";
+    expect(redactMcpValues(message, ["tenant42"])).toBe(
+      "Model unavailable at https://staging-•••.example with [redacted]",
+    );
+  });
+});
 
 describe("redactMcpModelText", () => {
   it("masks a known key format and a value of the agent's apps", () => {
