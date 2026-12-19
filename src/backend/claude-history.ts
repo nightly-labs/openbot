@@ -11,6 +11,7 @@ import {
   isClaudeCompactionSummary,
   isClaudeInterruptMarker,
   isClaudeLocalCommand,
+  isClaudeLostBackgroundWork,
   isClaudeTaskNotification,
 } from "./conversation-snapshots";
 import {
@@ -45,7 +46,7 @@ export interface ClaudeSessionMessage {
   parent_tool_use_id: string | null;
   parent_agent_id: string | null;
   timestamp?: string;
-  task_run_id?: string;
+  taskNotification?: { runId: string | null };
 }
 
 interface ParsedRecord {
@@ -808,18 +809,12 @@ async function emitTurnFragments(
           if (stopped) break;
           continue;
         }
-        if (row.seq === turn.startSeq && isClaudeTaskNotification(text)) {
+        if (row.seq !== turn.startSeq || !text || isClaudeInterruptMarker(text) || isClaudeLocalCommand(text)) continue;
+        if (message.taskNotification || isClaudeTaskNotification(text)) {
           liveTurnId = taskNotificationTurnId(message);
-          wakeWithoutRun = liveTurnId === null && text.startsWith("<task-notification>");
-        }
-        if (
-          row.seq !== turn.startSeq ||
-          !text ||
-          isClaudeInterruptMarker(text) ||
-          isClaudeTaskNotification(text) ||
-          isClaudeLocalCommand(text)
-        )
+          wakeWithoutRun = liveTurnId === null && !isClaudeLostBackgroundWork(text);
           continue;
+        }
         if (
           !(await addItem({
             id: message.uuid,
@@ -882,9 +877,8 @@ async function emitTurnFragments(
 
 function taskNotificationTurnId(message: ClaudeSessionMessage): string | null {
   const taskId = [...messageText(message.message).matchAll(/<task-id>([^<]+)<\/task-id>/g)].at(-1)?.[1];
-  return taskId && message.task_run_id && message.session_id
-    ? claudeTaskTurnId(message.session_id, taskId, message.task_run_id)
-    : null;
+  const runId = message.taskNotification?.runId;
+  return taskId && runId && message.session_id ? claudeTaskTurnId(message.session_id, taskId, runId) : null;
 }
 
 function decodeTurnRow(raw: unknown): { seq: number; uuid: string; timestamp: string | null } {
@@ -936,8 +930,10 @@ async function readMessage(
   if (result.bytesRead !== row.length) throw new Error("Claude transcript changed while it was being read.");
   const parsed = parseRecord(buffer.toString("utf8"));
   if (!parsed || (parsed.type !== "user" && parsed.type !== "assistant" && parsed.type !== "system")) return null;
-  const taskRunId =
-    isRecord(parsed.origin) && parsed.origin.kind === "task-notification" ? stringOrNull(parsed.origin.runId) : null;
+  const taskNotification =
+    isRecord(parsed.origin) && parsed.origin.kind === "task-notification"
+      ? { runId: stringOrNull(parsed.origin.runId) }
+      : null;
   const source = forkedSource(parsed);
   return {
     type: parsed.type,
@@ -947,7 +943,7 @@ async function readMessage(
     parent_tool_use_id: stringOrNull(parsed.parentToolUseId ?? parsed.parent_tool_use_id),
     parent_agent_id: stringOrNull(parsed.parentAgentId ?? parsed.parent_agent_id),
     ...(parsed.timestamp ? { timestamp: String(parsed.timestamp) } : {}),
-    ...(taskRunId ? { task_run_id: taskRunId } : {}),
+    ...(taskNotification ? { taskNotification } : {}),
   };
 }
 
@@ -979,7 +975,7 @@ function historyFragments(messages: readonly ClaudeSessionMessage[], includeItem
       fragments.push(current);
       currentThinking = null;
       currentAnswer = null;
-      if (includeItems && !isClaudeTaskNotification(text) && !isClaudeLocalCommand(text))
+      if (includeItems && !message.taskNotification && !isClaudeTaskNotification(text) && !isClaudeLocalCommand(text))
         current.items.push({
           id: message.uuid,
           type: "userMessage",

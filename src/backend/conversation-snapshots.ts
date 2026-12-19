@@ -442,9 +442,31 @@ function isClaudeReasoning(message: ConversationMessage): boolean {
 }
 
 export const LOST_BACKGROUND_WORK_TAG = "openbot_lost_background_work";
+const CLAUDE_TASK_HEADER = "[SYSTEM NOTIFICATION - NOT USER INPUT]";
+const CLAUDE_TASK_FRAME =
+  /^This is an automated background-task event, NOT a message from the user\.[^\r\n]*\r?\nDo NOT interpret [^\r\n]+\r?\n(?:No human input|The notification brings no human input)[^\r\n]*\r?\n/;
+const CLAUDE_TASK_END = "</task-notification>";
+
+export function isClaudeLostBackgroundWork(text: string): boolean {
+  return text.startsWith(`<${LOST_BACKGROUND_WORK_TAG}>`);
+}
 
 export function isClaudeTaskNotification(text: string): boolean {
-  return text.startsWith("<task-notification>") || text.startsWith(`<${LOST_BACKGROUND_WORK_TAG}>`);
+  if (isClaudeLostBackgroundWork(text)) return true;
+  let notice = text.trim();
+  if (notice.startsWith("<system-reminder>") && notice.endsWith("</system-reminder>")) {
+    notice = notice.slice("<system-reminder>".length, -"</system-reminder>".length).trim();
+  }
+  if (notice.startsWith(CLAUDE_TASK_HEADER)) {
+    notice = notice.slice(CLAUDE_TASK_HEADER.length).trimStart().replace(CLAUDE_TASK_FRAME, "").trimStart();
+  }
+  while (notice.startsWith("<task-notification>")) {
+    const end = notice.indexOf(CLAUDE_TASK_END);
+    if (end < 0) return false;
+    notice = notice.slice(end + CLAUDE_TASK_END.length).trimStart();
+    if (!notice || /^Read the output file to retrieve the result: [^\r\n]+$/.test(notice)) return true;
+  }
+  return false;
 }
 
 export function isClaudeCompactionSummary(text: string): boolean {
