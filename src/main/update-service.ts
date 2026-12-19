@@ -489,7 +489,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   #check(joinOutstandingRequest: boolean): Effect.Effect<UpdateStatus, UpdateOperationFailure> {
     return Effect.gen({ self: this }, function* () {
       if (this.#managedByHost || !this.#options.enabled || this.#teardownCommitted) return this.getStatus();
-      if (this.#status.phase === "ready") return yield* this.#checkSupersedingRelease();
+      if (this.#status.phase === "ready" || this.#signatureRejected()) return yield* this.#checkSupersedingRelease();
       if (["checking", "downloading", "installing"].includes(this.#status.phase)) {
         if (this.#status.phase === "downloading" && !joinOutstandingRequest) {
           this.#scheduleCheck(this.#options.checkIntervalMs);
@@ -539,22 +539,25 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     });
   }
 
+  #canReplaceDownload(): boolean {
+    return this.#signatureRejected() || (this.#status.phase === "ready" && this.#autoDownload);
+  }
+
   #checkSupersedingRelease(): Effect.Effect<UpdateStatus, UpdateOperationFailure> {
     return Effect.gen({ self: this }, function* () {
       this.#scheduleCheck(this.#options.checkIntervalMs);
-      if (!this.#autoDownload || this.#checkRequest) return this.getStatus();
+      if (!this.#canReplaceDownload() || this.#checkRequest) return this.getStatus();
       const downloaded = this.#downloadedVersion;
       const checked = yield* Effect.result(this.#issueCheck());
       if (Result.isFailure(checked)) return this.getStatus();
       const result = checked.success;
       if (
-        this.#status.phase !== "ready" ||
+        !this.#canReplaceDownload() ||
         this.#downloadedVersion !== downloaded ||
         this.#installStarted ||
         this.#pendingInstallRequests > 0 ||
         this.#managedByHost ||
         this.#teardownCommitted ||
-        !this.#autoDownload ||
         !result?.isUpdateAvailable ||
         downloaded === null ||
         !isNewerRelease(result.updateInfo.version, downloaded)
@@ -564,7 +567,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#cancellationToken = result.cancellationToken ?? null;
       this.#downloadedVersion = null;
       this.#markAvailable(result.updateInfo.version);
-      yield* Effect.forkIn(this.downloadUpdate(), this.#workScope, { startImmediately: true });
+      if (this.#autoDownload) yield* Effect.forkIn(this.downloadUpdate(), this.#workScope, { startImmediately: true });
       return this.getStatus();
     });
   }
@@ -619,9 +622,19 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     });
   }
 
-  openDownloadPageIfInstallKeepsFailing(): Effect.Effect<boolean> {
+  #signatureRejected(): boolean {
+    return this.#status.errorCode === "install_failed" && this.#status.message === MAC_SIGNATURE_REJECTED;
+  }
+
+  openDownloadPageIfInstallKeepsFailing(): Effect.Effect<boolean, UpdateOperationFailure> {
     return Effect.gen({ self: this }, function* () {
       const { openDownloadPage } = this.#options;
+      if (this.#signatureRejected() && !this.#managedByHost && openDownloadPage) {
+        yield* openDownloadPage().pipe(
+          Effect.mapError(() => new UpdateOperationFailure({ cause: new Error(MAC_SIGNATURE_REJECTED) })),
+        );
+        return true;
+      }
       if (!openDownloadPage || !this.#installKeepsFailing() || this.#status.phase !== "ready") return false;
       logger.warn(`OpenBot ${this.#downloadedVersion} did not install again; opening the download page.`);
       const opened = yield* Effect.result(openDownloadPage());
@@ -649,11 +662,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       if (this.#managedByHost) return yield* new UpdateOperationFailure({ cause: new Error(MANAGED_HOST_MESSAGE) });
       if (yield* this.#downloadAgainIfMissing())
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.notReady")) });
-      const stage = this.#stage().pipe(
-        Effect.mapError(
-          () => new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) }),
-        ),
-      );
+      const stage = this.#stage();
       if (this.#staging?.version === this.#downloadedVersion) return yield* stage;
       this.#pendingInstallRequests += 1;
       yield* Effect.gen({ self: this }, function* () {
@@ -738,9 +747,17 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       const staging = { version, result };
       this.#staging = staging;
       return yield* Effect.suspend(stageInstall).pipe(
-        Effect.tapError(({ cause }) =>
-          Effect.sync(() => logUpdateFailure("OpenBot could not stage the update.", cause)),
-        ),
+        Effect.catch(({ cause }) => {
+          logUpdateFailure("OpenBot could not stage the update.", cause);
+          const rejected =
+            this.#options.platform === "darwin" &&
+            cause instanceof Error &&
+            /\bcode signature\b.*\bdid not pass validation\b/i.test(cause.message);
+          if (rejected && this.#downloadedVersion === version && (this.#canInstall() || this.#isInstallLive()))
+            this.#setError("install_failed", MAC_SIGNATURE_REJECTED);
+          const message = rejected ? MAC_SIGNATURE_REJECTED : sourceText("error.update.restartFailed");
+          return new UpdateOperationFailure({ cause: new Error(message) });
+        }),
         Effect.onExit((exit) =>
           Effect.gen({ self: this }, function* () {
             yield* Deferred.done(result, exit);
@@ -811,7 +828,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       const staged = yield* Effect.result(this.#stage());
       if (Result.isFailure(staged)) {
         if (this.#installGeneration === generation) this.#reopenInstall();
-        return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) });
+        return yield* staged.failure;
       }
       if (this.#installGeneration !== generation) return;
       this.#armPhaseTimer();
@@ -914,7 +931,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
   #reopenInstall(): void {
     this.#installStarted = false;
     this.#activeInstall = null;
-    this.#markReady(this.#downloadedVersion);
+    if (!this.#signatureRejected()) this.#markReady(this.#downloadedVersion);
   }
 
   #siblingSessionMessage(siblings: readonly OpenBotSiblingInstance[]): string {
@@ -1120,6 +1137,7 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
 }
 
 const INSTALL_FAILED_MESSAGE = sourceText("error.update.installFailed");
+const MAC_SIGNATURE_REJECTED = sourceText("error.update.macSignatureRejected");
 const MANAGED_HOST_MESSAGE = sourceText("error.update.managedByHost");
 const NOT_INSTALLED_MESSAGE = sourceText("error.update.notInstalled");
 const NOT_INSTALLED_AGAIN_MESSAGE = sourceText("error.update.notInstalledAgain");

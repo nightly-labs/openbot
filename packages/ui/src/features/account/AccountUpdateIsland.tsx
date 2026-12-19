@@ -5,6 +5,7 @@ import { createEffect, createMemo, createSignal, For, Show, untrack } from "soli
 import { createDigitRoll } from "../../digit-roll";
 import { useText } from "../../text";
 import { rendererDuration } from "../conversation/activity-timing";
+import { needsManualDownload } from "../updates/update-status";
 
 function islandCloseDuration(): number {
   return rendererDuration("--openbot-duration-slow", 200) + rendererDuration("--openbot-duration-normal", 160);
@@ -53,8 +54,11 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
   const { t, errorMessage: formatErrorMessage } = useText();
   const [actionPending, setActionPending] = createSignal(false);
   const phase = () => props.updateStatus.phase;
+  const manualDownload = () => needsManualDownload(props.updateStatus);
   const errorMessage = createMemo(() => {
-    const message = props.errorMessage?.trim() || props.updateStatus.message?.trim();
+    const message = manualDownload()
+      ? props.updateStatus.message
+      : props.errorMessage?.trim() || props.updateStatus.message?.trim();
     return formatErrorMessage(message, t("account.update.failedRetry"));
   });
   const failed = createMemo(() => Boolean(props.errorMessage) || phase() === "error");
@@ -76,10 +80,12 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
   });
   const actionLabel = createMemo(() => {
     if (managed()) return t("account.update.managedByHost");
+    if (manualDownload()) return t("common.download");
     if (failed()) return t("common.retry");
     return ready() ? t("account.update.restart") : t("common.download");
   });
   const busyLabel = createMemo(() => {
+    if (manualDownload()) return t("account.update.starting");
     if (actionPending() && failed()) return t("account.update.retrying");
     if (downloading() && progress() !== null) return null;
     if (phase() === "installing" || (actionPending() && ready())) return t("account.update.restarting");
@@ -87,6 +93,7 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
   });
   const accessibleActionLabel = createMemo(() => {
     if (managed()) return t("account.update.managedByHostLabel");
+    if (manualDownload()) return t("update.required.download");
     if (actionPending() && failed()) return t("account.update.retryingLabel");
     const percent = progress();
     if (downloading() && percent !== null) return t("account.update.downloadingLabel", { percent });
@@ -178,7 +185,7 @@ export function AccountUpdateIsland(props: AccountUpdateIslandProps) {
             <span class="account-update-island__action-content">
               <span class="account-update-island__icon t-icon-swap" data-state={busy() ? "b" : "a"}>
                 <span class="t-icon" data-icon="a" aria-hidden="true">
-                  <Show when={failed() || ready()} fallback={<Download />}>
+                  <Show when={!manualDownload() && (failed() || ready())} fallback={<Download />}>
                     <RefreshCw />
                   </Show>
                 </span>

@@ -1,4 +1,5 @@
 import type { UpdateStatus } from "@openbot/contracts/ipc";
+import { needsManualDownload } from "@openbot/ui/features/updates/update-status";
 import { createSignal, flush, onSettled } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { FALLBACK_UPDATE_STATUS } from "../../app-defaults";
@@ -29,6 +30,10 @@ const Updates = createSimpleContext({
       const current = status();
       if (current.managedByHost === true) return;
       const phase = current.phase;
+      if (needsManualDownload(current)) {
+        await updatesPort().update.install();
+        return;
+      }
       if (phase === "ready") {
         try {
           const next = await updatesPort().update.install();
@@ -40,6 +45,7 @@ const Updates = createSimpleContext({
             result: "failed",
             failure_code: "install_failed",
           });
+          if (needsManualDownload(status())) return;
           throw error;
         }
         return;

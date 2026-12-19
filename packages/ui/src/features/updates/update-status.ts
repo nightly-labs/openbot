@@ -1,6 +1,7 @@
 import type { UpdateStatus } from "@openbot/contracts/ipc";
 import { isUpdateActivePhase, isUpdateBusyPhase } from "@openbot/contracts/ipc";
 import type { AppTextKey } from "@openbot/i18n";
+import { sourceText } from "@openbot/i18n/source-english";
 import { currentText, type TextValue } from "../../text";
 
 export interface UpdateStatusPresentation {
@@ -10,6 +11,15 @@ export interface UpdateStatusPresentation {
   detail: string;
   supported: boolean;
   managed: boolean;
+}
+
+export function needsManualDownload(status: UpdateStatus): boolean {
+  return (
+    !status.managedByHost &&
+    status.phase === "error" &&
+    status.errorCode === "install_failed" &&
+    status.message === sourceText("error.update.macSignatureRejected")
+  );
 }
 
 export function presentUpdateStatus(
@@ -38,7 +48,8 @@ export function presentUpdateStatus(
       actionLabel = "update.action.restarting";
       break;
     case "error":
-      if (status.errorCode === "download_failed") actionLabel = "update.action.retryDownload";
+      if (needsManualDownload(status)) actionLabel = "update.required.download";
+      else if (status.errorCode === "download_failed") actionLabel = "update.action.retryDownload";
       break;
   }
 

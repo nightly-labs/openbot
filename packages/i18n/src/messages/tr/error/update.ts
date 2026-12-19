@@ -17,6 +17,8 @@ export const messages = {
   "error.update.downloadFailed": "Güncelleme indirilemedi. Yeniden deneyin.",
   "error.update.signatureNotConfirmed":
     "OpenBot güncellemeyi doğrulayamadı. Tekrar deneyin. Bu hata sürerse OpenBot'u openbot.run/download adresinden indirin.",
+  "error.update.macSignatureRejected":
+    "macOS güncellemenin imzasını doğrulayamadı. OpenBot’u openbot.run/download adresinden indirip elle yükleyin.",
   "error.update.checkFailed": "Güncellemeler denetlenemedi. Tekrar deneyin.",
   "error.update.checkStalled": "Güncelleme denetimi yanıt vermeyi durdurdu. Tekrar deneyin.",
   "error.update.checkOffline": "Güncelleme hizmetine ulaşılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.",
