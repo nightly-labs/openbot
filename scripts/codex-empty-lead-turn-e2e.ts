@@ -1500,7 +1500,10 @@ try {
       await runCauseEffect(
         agents.sendMessage({
           agentId: lead.id,
-          text: calls({ tool: "message_task", arguments: { taskId: task.id, text, expectsReply } }),
+          text: calls({
+            tool: "message_task",
+            arguments: { taskId: task.id, text, ...(expectsReply === undefined ? {} : { expectsReply }) },
+          }),
         }),
       );
       const turn = await waitFor("the task follow-up to start", () =>
