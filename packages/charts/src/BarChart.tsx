@@ -11,6 +11,7 @@ import { createChartHover } from "./chart-hover";
 import { createIntro, createMorph, createSpring } from "./chart-motion";
 import {
   ariaFlag,
+  barCategoryLabels,
   ChartDataTable,
   ChartHeader,
   ChartSkeleton,
@@ -42,6 +43,7 @@ import type {
   ChartReferenceLine,
   ChartTrendLine,
 } from "./chart-types";
+import { type BarInterval, IntervalBars, intervalValues } from "./interval-bars";
 import {
   type BarGeometry,
   type BarShape,
@@ -73,7 +75,6 @@ const BARE_MARGIN = 8;
 const LABEL_GAP = 12;
 const X_LABEL_OFFSET = 10;
 const CATEGORY_LABEL_MAX = 160;
-const CATEGORY_LABEL_SPACING = 12;
 const PADDING_INNER = 0.32;
 const PADDING_OUTER = 0.16;
 const GROUP_GAP = 4;
@@ -90,17 +91,20 @@ const LOLLIPOP_ACTIVE_RADIUS = 7.5;
 const LOLLIPOP_HALO = 12;
 const LOLLIPOP_GAP = 3;
 
+export type { BarInterval } from "./interval-bars";
+
 export type BarOrientation = "vertical" | "horizontal";
 
 export type BarChartProps = ChartFrameProps &
   Readonly<{
     stacked?: boolean;
     orientation?: BarOrientation;
-    valueLabels?: boolean;
+    valueLabels?: boolean | undefined;
     variant?: ChartBarVariant;
+    intervals?: readonly BarInterval[] | undefined;
     referenceLines?: readonly ChartReferenceLine[];
     referenceAreas?: readonly ChartReferenceArea[];
-    trendLine?: ChartTrendLine;
+    trendLine?: ChartTrendLine | undefined;
   }>;
 
 type Bar = Readonly<{ band: number; key: string; color: string; d: string; style: JSX.CSSProperties }>;
@@ -135,8 +139,13 @@ export function BarChart(props: BarChartProps) {
   const showValueAxis = () => props.valueAxis !== false;
   const formatValue = (value: number) => (props.formatValue ?? defaultFormatValue)(value);
   const formatRowX = createRowTitle(props);
+  const includeZero = () => !props.intervals?.[0]?.whiskers;
   const values = createMemo(() => [
-    ...(stacked() ? stackTotals(props.data, series.visible()) : seriesValues(props.data, series.visible())),
+    ...(props.intervals
+      ? intervalValues(props.intervals)
+      : stacked()
+        ? stackTotals(props.data, series.visible())
+        : seriesValues(props.data, series.visible())),
     ...referenceValues(props.referenceLines, props.referenceAreas),
   ]);
   const endTexts = createMemo(() =>
@@ -154,14 +163,13 @@ export function BarChart(props: BarChartProps) {
       : 0;
     const top = MARGIN_TOP + Math.max(isHorizontal ? 0 : labelRoom, standingRoom);
     const bottom = Math.max(top, height - (isHorizontal && !showValueAxis() ? BARE_MARGIN : MARGIN_BOTTOM));
-    const categoryWidth = Math.min(estimateLabelWidth(categories), CATEGORY_LABEL_MAX);
     const left = isHorizontal
-      ? Math.ceil(categoryWidth) + LABEL_GAP
+      ? Math.ceil(Math.min(estimateLabelWidth(categories), CATEGORY_LABEL_MAX)) + LABEL_GAP
       : showValueAxis()
-        ? valueLabelRoom(values(), [bottom, top])
+        ? valueLabelRoom(values(), [bottom, top], includeZero())
         : BARE_MARGIN;
     const right = Math.max(left, width - MARGIN_RIGHT - (isHorizontal ? endRoom : 0));
-    const valueAxis = buildValueAxis(values(), isHorizontal ? [left, right] : [bottom, top], true);
+    const valueAxis = buildValueAxis(values(), isHorizontal ? [left, right] : [bottom, top], includeZero());
     const tickLabel = axisValueFormat(valueAxis.ticks);
     const band = scaleBand<number>()
       .domain(props.data.map((_, index) => index))
@@ -191,6 +199,7 @@ export function BarChart(props: BarChartProps) {
   });
 
   const targetShape = createMemo((): BarShape => {
+    if (props.intervals) return { bars: [] };
     const frame = layout();
     const visible = series.visible();
     const count = visible.length;
@@ -391,23 +400,7 @@ export function BarChart(props: BarChartProps) {
         },
       }));
     }
-    const room = estimateLabelWidth(frame.categories) + CATEGORY_LABEL_SPACING;
-    const fits = Math.max(1, Math.floor((frame.right - frame.left) / room));
-    const stride = Math.ceil(frame.categories.length / fits);
-    return frame.categories
-      .flatMap((_, band) => (band % stride === 0 ? [band] : []))
-      .map((band) => {
-        const center = frame.centers[band] ?? 0;
-        return {
-          text: frame.categories[band] ?? "",
-          band,
-          style: {
-            left: `${center}px`,
-            top: `${frame.bottom + X_LABEL_OFFSET}px`,
-            transform: xLabelTransform(center, frame.width - center),
-          },
-        };
-      });
+    return barCategoryLabels(frame);
   });
 
   const rowKeys = createMemo(() => props.data.map((row) => xKey(xCell(row, props.x))));
@@ -463,6 +456,15 @@ export function BarChart(props: BarChartProps) {
   const tooltip = createMemo((): TooltipState => {
     const state = shown();
     const row = state === undefined ? undefined : props.data[state.band];
+    const interval = state === undefined ? undefined : props.intervals?.[state.band];
+    const rows = series.visible().flatMap((entry) => {
+      const value = numericCell(row?.[entry.key]);
+      if (value === null) return [];
+      const color = interval ? (interval.color ?? "var(--chart-1)") : entry.color;
+      return [{ key: entry.key, label: entry.label, color, value: formatValue(value) }];
+    });
+    if (interval?.endLabel)
+      rows.push({ key: "end", label: interval.endLabel, color: "var(--chart-1)", value: formatValue(interval.to) });
     return {
       visible: ownHover() && isActive(),
       x: tooltipX(),
@@ -470,11 +472,7 @@ export function BarChart(props: BarChartProps) {
       width: layout().width,
       placement: state?.placement ?? "right",
       title: state?.title ?? "",
-      rows: series.visible().flatMap((entry) => {
-        const value = numericCell(row?.[entry.key]);
-        if (value === null) return [];
-        return [{ key: entry.key, label: entry.label, color: entry.color, value: formatValue(value) }];
-      }),
+      rows,
     };
   });
 
@@ -487,7 +485,7 @@ export function BarChart(props: BarChartProps) {
 
   return (
     <figure class="openbot-chart" aria-busy={ariaFlag(props.loading === true)}>
-      <ChartHeader legend={showLegend(props)} series={series} />
+      <ChartHeader legend={!props.intervals && showLegend(props)} series={series} />
       <div
         ref={measure}
         class="openbot-chart-plot"
@@ -526,7 +524,18 @@ export function BarChart(props: BarChartProps) {
                 )}
               </For>
               <ReferenceMarks shapes={referenceAreas()} />
-              <Show when={!lollipop()}>
+              <Show when={props.intervals}>
+                {(intervals) => (
+                  <IntervalBars
+                    intervals={intervals()}
+                    frame={layout()}
+                    maxWidth={STACKED_BAR_MAX}
+                    active={activeBand()}
+                    reveal={grows()}
+                  />
+                )}
+              </Show>
+              <Show when={!lollipop() && !props.intervals}>
                 <For each={bars()} keyed={false}>
                   {(bar) => (
                     <path
@@ -541,13 +550,15 @@ export function BarChart(props: BarChartProps) {
                   )}
                 </For>
               </Show>
-              <line
-                class="openbot-chart-baseline"
-                x1={baselineLine().x1}
-                x2={baselineLine().x2}
-                y1={baselineLine().y1}
-                y2={baselineLine().y2}
-              />
+              <Show when={includeZero()}>
+                <line
+                  class="openbot-chart-baseline"
+                  x1={baselineLine().x1}
+                  x2={baselineLine().x2}
+                  y1={baselineLine().y1}
+                  y2={baselineLine().y2}
+                />
+              </Show>
               <For each={lollipops()} keyed={false}>
                 {(item) => (
                   <g
@@ -648,8 +659,8 @@ export function BarChart(props: BarChartProps) {
   );
 }
 
-function valueLabelRoom(values: readonly number[], range: readonly [number, number]): number {
-  const ticks = buildValueAxis(values, range, true).ticks;
+function valueLabelRoom(values: readonly number[], range: readonly [number, number], includeZero: boolean): number {
+  const ticks = buildValueAxis(values, range, includeZero).ticks;
   return Math.ceil(estimateLabelWidth(ticks.map(axisValueFormat(ticks)))) + LABEL_GAP;
 }
 

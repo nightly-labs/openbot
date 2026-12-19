@@ -27,6 +27,57 @@
   height: 22px;
 }
 
+.message-preview[data-preview-kind="chart"] .message-code-header {
+  container: preview-header / inline-size;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.message-code-heading:has(.message-preview-title) {
+  flex: 1;
+}
+
+.message-preview-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--openbot-text-primary);
+  font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-medium);
+  line-height: var(--openbot-leading-sm);
+  overflow-wrap: anywhere;
+}
+
+@container preview-header (width < 400px) {
+  .message-code-copy > span:last-child:not(.message-code-copy-icons) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .message-code-heading:has(.message-preview-title) {
+    flex-basis: 100%;
+    padding-block: var(--openbot-space-1);
+  }
+
+  .message-code-heading:not(:has(.message-preview-title)) {
+    display: none;
+  }
+
+  .message-code-actions {
+    flex: 1;
+    flex-wrap: wrap;
+  }
+
+  .message-preview-switch {
+    margin-inline-end: auto;
+  }
+}
+
 .message-preview-resize {
   overflow: hidden;
 }
@@ -45,6 +96,12 @@
   display: grid;
   place-items: center;
   background: var(--openbot-bg-sidebar);
+}
+
+.message-preview-body[data-preview-kind="chart"],
+.message-preview-dialog-body[data-preview-kind="chart"] {
+  --chart-surface: var(--openbot-chart-surface);
+  background: var(--chart-surface);
 }
 
 .message-preview-body[data-preview-kind="chart"] {
@@ -153,6 +210,7 @@
 }
 
 .message-preview-dialog-body[data-preview-kind="chart"] {
+  --chart-min-plot-height: clamp(180px, 55dvh, 480px);
   align-content: center;
   padding: var(--openbot-space-6);
 }

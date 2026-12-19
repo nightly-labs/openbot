@@ -101,17 +101,18 @@ const CURVES: Record<ChartCurve, CurveFactory> = {
 
 export type TrendChartProps = ChartFrameProps &
   Readonly<{
-    curve?: ChartCurve;
+    curve?: ChartCurve | undefined;
+    band?: Readonly<{ lower: string; upper: string }> | undefined;
     includeZero?: boolean;
     fadeEdges?: boolean;
-    endMarker?: ChartEndMarker;
-    brush?: boolean;
+    endMarker?: ChartEndMarker | undefined;
+    brush?: boolean | undefined;
     referenceLines?: readonly ChartReferenceLine[];
     referenceAreas?: readonly ChartReferenceArea[];
-    markers?: readonly ChartMarker[];
-    forecast?: ChartForecast;
-    trendLine?: ChartTrendLine;
-    profitLoss?: ChartProfitLoss;
+    markers?: readonly ChartMarker[] | undefined;
+    forecast?: ChartForecast | undefined;
+    trendLine?: ChartTrendLine | undefined;
+    profitLoss?: ChartProfitLoss | undefined;
   }>;
 
 type TrendPoint = Readonly<{ x: number; y: number | null }>;
@@ -268,6 +269,23 @@ export function TrendChart(props: TrendChartProps & Readonly<{ variant: "line" |
     }));
   });
 
+  const isBandEdge = (key: string) => key === props.band?.lower || key === props.band?.upper;
+  const bandPath = createMemo(() => {
+    const band = props.band;
+    if (!band) return "";
+    const lower = shape().lines.find((entry) => entry.key === band.lower);
+    const upper = shape().lines.find((entry) => entry.key === band.upper);
+    if (!lower || !upper) return "";
+    return (
+      area<TrendPoint>()
+        .defined((point, index) => point.y !== null && upper.points[index]?.y != null)
+        .x((point) => point.x)
+        .y0((point) => point.y ?? 0)
+        .y1((_, index) => upper.points[index]?.y ?? 0)
+        .curve(CURVES[props.curve ?? "monotone"])(lower.points) ?? ""
+    );
+  });
+
   const endMarkers = createMemo((): EndMarker[] => {
     const current = shape();
     const markers = endValues().flatMap((end) => {
@@ -348,6 +366,14 @@ export function TrendChart(props: TrendChartProps & Readonly<{ variant: "line" |
     const focused = toneFocus();
     return series.isDimmed(stroke.key) || (focused !== null && stroke.side !== "all" && stroke.side !== focused);
   };
+  const strokeClass = (stroke: Stroke) => [
+    "openbot-chart-line",
+    {
+      "is-dimmed": isStrokeDimmed(stroke),
+      "is-forecast": stroke.forecast,
+      "is-band-edge": isBandEdge(stroke.key),
+    },
+  ];
   const zeroY = () => layout().value(0);
   const toneKeys = (): LegendKeys | undefined => {
     if (!profitLoss()) return undefined;
@@ -503,7 +529,7 @@ export function TrendChart(props: TrendChartProps & Readonly<{ variant: "line" |
   });
   const segmentX = createSpring(() => segment().x, isActive, SOFT_SPRING);
   const segmentWidth = createSpring(() => segment().width, isActive, SOFT_SPRING);
-  const rowTitles = createMemo(() => props.data.map(formatRowX));
+  const rowTitles = createMemo(() => props.data.map(formatRowX), { lazy: true });
   const shownPoints = () => shown()?.points ?? [];
   const shownTitle = () => shown()?.title ?? "";
   const ready = () => layout().plotWidth > 0 && props.loading !== true;
@@ -583,13 +609,15 @@ export function TrendChart(props: TrendChartProps & Readonly<{ variant: "line" |
                   height={layout().height}
                   fade={GRID_FADE}
                 />
-                <FadeMask
-                  id={`${id}-marks`}
-                  x={layout().left}
-                  width={layout().plotWidth}
-                  height={layout().height}
-                  fade={LINE_FADE}
-                />
+                <Show when={fadesEdges()}>
+                  <FadeMask
+                    id={`${id}-marks`}
+                    x={layout().left}
+                    width={layout().plotWidth}
+                    height={layout().height}
+                    fade={LINE_FADE}
+                  />
+                </Show>
                 <clipPath id={`${id}-highlight`}>
                   <rect x={segmentX()} y={-layout().height} width={segmentWidth()} height={layout().height * 3} />
                 </clipPath>
@@ -660,6 +688,9 @@ export function TrendChart(props: TrendChartProps & Readonly<{ variant: "line" |
                   class={["openbot-chart-marks", { "openbot-chart-reveal": animated(), "is-hovering": isActive() }]}
                   mask={marksMask()}
                 >
+                  <Show when={bandPath()}>
+                    <path class="openbot-chart-area openbot-chart-range-fill" d={bandPath()} />
+                  </Show>
                   <Show when={props.variant === "area"}>
                     <For each={areas()} keyed={false}>
                       {(fill) => (
@@ -678,10 +709,7 @@ export function TrendChart(props: TrendChartProps & Readonly<{ variant: "line" |
                   <For each={strokes()} keyed={false}>
                     {(stroke) => (
                       <path
-                        class={[
-                          "openbot-chart-line",
-                          { "is-dimmed": isStrokeDimmed(stroke()), "is-forecast": stroke().forecast },
-                        ]}
+                        class={strokeClass(stroke())}
                         d={stroke().d}
                         stroke={stroke().color}
                         clip-path={stroke().clip}
@@ -692,10 +720,7 @@ export function TrendChart(props: TrendChartProps & Readonly<{ variant: "line" |
                     <For each={strokes()} keyed={false}>
                       {(stroke) => (
                         <path
-                          class={[
-                            "openbot-chart-line",
-                            { "is-dimmed": isStrokeDimmed(stroke()), "is-forecast": stroke().forecast },
-                          ]}
+                          class={strokeClass(stroke())}
                           d={stroke().d}
                           stroke={stroke().color}
                           clip-path={stroke().clip}
@@ -813,7 +838,7 @@ export function TrendChart(props: TrendChartProps & Readonly<{ variant: "line" |
                   transform: xLabelTransform(hoverX(), layout().width - hoverX()),
                 }}
               >
-                <DateTicker labels={rowTitles()} index={shown()?.index ?? 0} />
+                <Show when={shown()}>{(point) => <DateTicker labels={rowTitles()} index={point().index} />}</Show>
               </span>
             </div>
             <ChartTooltip state={tooltip()} />
@@ -832,7 +857,7 @@ export function TrendChart(props: TrendChartProps & Readonly<{ variant: "line" |
           onChange={selectRange}
         />
       </Show>
-      <ChartDataTable {...props} />
+      <ChartDataTable {...props} rowNote={(index) => (isForecastRow(index) ? forecastLabel() : undefined)} />
       <OverlayList
         markers={props.markers}
         lines={props.referenceLines}

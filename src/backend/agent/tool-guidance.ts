@@ -167,7 +167,7 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "html_preview":
       return [
         "OpenBot renders GitHub-flavored Markdown tables: a header row, a separator row with three or more dashes per column, and one or more data rows. A fenced ```mermaid block shows a diagram. A fenced ```html block shows a static page next to its code: inline CSS, inline SVG, and data: URLs only, with no scripts or network loads.",
-        "Draw a chart of data with a fenced ```chart block, not a page. When a custom chart, a table, a diagram, an image collage, or a mockup needs scripts or a CDN library, publish a self-contained page with openbot.html_render before your final answer. OpenBot shows it above the answer, so do not announce or repeat it; add only what it does not say.",
+        "Draw data with a fenced ```chart block (openbot-charts), not a page. When a custom chart, a table, a diagram, an image collage, or a mockup needs scripts, check it with openbot.html_preview, then publish it with openbot.html_render. OpenBot shows it above the answer; add only what it does not say.",
       ].join("\n");
     case "list_media_models":
     case "generate_image":
@@ -175,7 +175,7 @@ function openbotGuidance(namespace: string, tool: string): string {
       return "openbot.list_media_models (with tool_call) gives the model ids, options and prices; use them when the user names a model, an option or a price. Each call makes one file and spends credits: make no variants that the user did not ask for. To edit a picture, give its local path in images. When the user declines or skips, tell the user and do not try again. Use plain words, not field names.";
     case "dashboard":
     case "dashboard_page":
-      return "Use dashboard for recurring numbers, dashboard_page for reports. List first and update a match. Keep charts and reports short. Add change, trend or progress when available. Tone reflects user benefit: fewer errors is down and good.";
+      return "Use dashboard for recurring numbers, dashboard_page for reports. List first and update a match. chart takes bare lines; a refresh replaces them all. Add change, trend (with sparkline labels and unit) or progress. Fewer errors is down and good. Follow openbot-charts.";
     case "set_backdrop":
       return "Check the page with openbot.html_preview first when you can. Give matching bubbles colors unless the user wants the page only.";
     case "home_screen_widget":

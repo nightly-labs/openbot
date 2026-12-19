@@ -7,6 +7,7 @@ import { createSpring } from "./chart-motion";
 import {
   ariaFlag,
   ChartSkeleton,
+  ChartTableFallback,
   ChartTooltip,
   plotStyle,
   sidePlacement,
@@ -367,7 +368,9 @@ export function FunnelChart(props: FunnelChartProps) {
           </Show>
         </Show>
       </div>
-      <FunnelDataTable {...props} />
+      <ChartTableFallback>
+        <FunnelDataTable {...props} />
+      </ChartTableFallback>
     </figure>
   );
 }

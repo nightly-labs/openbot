@@ -307,7 +307,12 @@ import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "@openbot/contracts/team-prot
 import { CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-provider-model-settings-v1";
 import { CUSTOM_WIDGETS_CAPABILITY } from "@openbot/contracts/team-protocol/custom-widgets-v1";
 import { DASHBOARD_PAGES_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
-import { DASHBOARD_CAPABILITY, DASHBOARD_NUMBER_FORMS_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-v1";
+import {
+  DASHBOARD_CAPABILITY,
+  DASHBOARD_NUMBER_FORMS_CAPABILITY,
+  DASHBOARD_REFRESH_CAPABILITY,
+  DASHBOARD_SPARKLINE_CAPABILITY,
+} from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "@openbot/contracts/team-protocol/email-drafts-v1";
 import {
   EMAIL_BCC_CAPABILITY,
@@ -4111,7 +4116,12 @@ export class TeamApiServer {
           return this.#options.storage !== undefined && this.#options.workflows !== undefined;
         if (capability === LIBRARY_FOLDERS_CAPABILITY || capability === LIBRARY_FOLDERS_EVENTS_CAPABILITY)
           return this.#options.libraryFolders !== undefined;
-        if (capability === DASHBOARD_CAPABILITY || capability === DASHBOARD_NUMBER_FORMS_CAPABILITY)
+        if (
+          capability === DASHBOARD_CAPABILITY ||
+          capability === DASHBOARD_NUMBER_FORMS_CAPABILITY ||
+          capability === DASHBOARD_REFRESH_CAPABILITY ||
+          capability === DASHBOARD_SPARKLINE_CAPABILITY
+        )
           return this.#options.dashboard !== undefined;
         if (capability === DASHBOARD_PAGES_CAPABILITY) return this.#options.dashboardPages !== undefined;
         if (capability === CUSTOM_WIDGETS_CAPABILITY) return this.#options.customWidgets !== undefined;

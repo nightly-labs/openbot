@@ -60,7 +60,7 @@ export function groupSegments(rows: readonly ChartRow[], series: readonly ShownS
   return rows.flatMap((row, band) =>
     series.flatMap((entry, slot) => {
       const value = numericCell(row[entry.key]);
-      if (value === null || value === 0) return [];
+      if (value === null) return [];
       return [{ band, slot, series: entry, from: 0, to: value, outer: true, inner: false }];
     }),
   );

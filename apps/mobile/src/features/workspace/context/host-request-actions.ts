@@ -28,6 +28,7 @@ import {
   decodeChannelRoutines,
   decodeChannelSummaries,
   decodeCreditsAskMuted,
+  decodeDashboardRefreshResult,
   decodeDashboardSnapshot,
   decodeInstalledSkills,
   decodeLibraryFoldersSnapshot,
@@ -177,7 +178,11 @@ import {
   TEAM_ZIP_ATTACHMENTS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/current";
 import { CUSTOM_WIDGETS_CAPABILITY, CUSTOM_WIDGETS_ROUTES } from "@openbot/contracts/team-protocol/custom-widgets-v1";
-import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
+import {
+  DASHBOARD_CAPABILITY,
+  DASHBOARD_REFRESH_CAPABILITY,
+  DASHBOARD_ROUTES,
+} from "@openbot/contracts/team-protocol/dashboard-v1";
 import { EVENTS_CAPABILITY } from "@openbot/contracts/team-protocol/events-v1";
 import { FOLLOW_UPS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { GOOGLE_APPS_USAGE_CAPABILITY } from "@openbot/contracts/team-protocol/google-apps-usage-v1";
@@ -653,6 +658,7 @@ type HostRequestActions = Pick<
   | "changeLibraryFolders"
   | "loadDashboard"
   | "changeDashboard"
+  | "refreshDashboardCard"
   | "loadCustomWidgets"
   | "changeCustomWidget"
   | "loadCustomWidgetPicture"
@@ -964,6 +970,7 @@ export function createHostRequestChecks(capabilities: ServerCapabilities): HostR
     canReadServerStorage: (serverId) => has(serverId, STORAGE_CAPABILITY),
     canOrganizeLibrary: (serverId) => has(serverId, STORAGE_CAPABILITY) && has(serverId, LIBRARY_FOLDERS_CAPABILITY),
     canUseDashboard: (serverId) => has(serverId, DASHBOARD_CAPABILITY),
+    canRefreshDashboardCard: (serverId) => has(serverId, DASHBOARD_REFRESH_CAPABILITY),
     canUseCustomWidgets: (serverId) => has(serverId, CUSTOM_WIDGETS_CAPABILITY),
     canLoadRoutineCalendar: (serverId) => has(serverId, ROUTINE_CALENDAR_CAPABILITY),
     canControlComputer: (serverId) => has(serverId, REMOTE_DESKTOP_CAPABILITY),
@@ -1989,6 +1996,10 @@ export function createHostRequestActions({
         decodeTeamProtocolV2Json(action),
         serverId,
       );
+    },
+    refreshDashboardCard: async (cardId, serverId) => {
+      requireCapability(capabilities, serverId, DASHBOARD_REFRESH_CAPABILITY, "mobile.server.dashboard.unsupported");
+      return request("POST", DASHBOARD_ROUTES.refresh, decodeDashboardRefreshResult, { cardId }, serverId);
     },
     loadCustomWidgets: async (serverId) => {
       requireCapability(capabilities, serverId, CUSTOM_WIDGETS_CAPABILITY, "mobile.widget.custom.unsupported");

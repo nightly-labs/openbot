@@ -455,7 +455,7 @@ import {
   startWindowsShow,
   windowsOpenInBackground,
 } from "./main-window";
-import { DATA_SKILL_SLUG, ManagedSkillService, SKILL_CREATOR_SKILL_SLUG } from "./managed-skill-service";
+import { managedSkillsAt } from "./managed-skill-service";
 import {
   MCP_ACCESS_FILE,
   type McpAccessControl,
@@ -1704,35 +1704,17 @@ export async function createApplicationServices({
   performance.mark("openbot:services.store");
   const closeDatabase = () => store.database.close();
   teardown.push(TEARDOWN_ORDER.database, "the database", closeDatabase, { afterAbandonedSteps: true });
-  const managedSkills = new ManagedSkillService(
+  const managedSkills = managedSkillsAt(
     app.isPackaged
-      ? join(process.resourcesPath, "managed-skills", "openbot-site-hosting", "SKILL.md")
-      : resolve(__dirname, "../../resources/managed-skills/openbot-site-hosting/SKILL.md"),
+      ? join(process.resourcesPath, "managed-skills")
+      : resolve(__dirname, "../../resources/managed-skills"),
   );
-  const skillCreator = new ManagedSkillService(
-    app.isPackaged
-      ? join(process.resourcesPath, "managed-skills", "openbot-skill-creator", "SKILL.md")
-      : resolve(__dirname, "../../resources/managed-skills/openbot-skill-creator/SKILL.md"),
-    undefined,
-    undefined,
-    SKILL_CREATOR_SKILL_SLUG,
-  );
-  const dataSkill = new ManagedSkillService(
-    app.isPackaged
-      ? join(process.resourcesPath, "managed-skills", "openbot-data", "SKILL.md")
-      : resolve(__dirname, "../../resources/managed-skills/openbot-data/SKILL.md"),
-    undefined,
-    undefined,
-    DATA_SKILL_SLUG,
-  );
+  const agentsAtStartup = store.list();
   await Effect.runPromise(
-    Effect.all(
-      [managedSkills, skillCreator, dataSkill].map((skill) => skill.syncAll(store.list())),
-      {
-        concurrency: "unbounded",
-        discard: true,
-      },
-    ),
+    Effect.forEach(managedSkills, (skill) => skill.syncAll(agentsAtStartup), {
+      concurrency: "unbounded",
+      discard: true,
+    }),
   );
   performance.mark("openbot:services.skills");
   const dashboardPages = new DashboardPagesStore(join(workspaceData, DASHBOARD_PAGES_FILE));
@@ -2922,11 +2904,7 @@ export async function createApplicationServices({
     preferredProvider: setupState.preferredProvider ?? "codex",
     bundledExecutables: providerRuntimes.bundledExecutables(),
     prepareAgentWorkspace: (agent) =>
-      Effect.gen(function* () {
-        yield* managedSkills.syncAgent(agent);
-        yield* skillCreator.syncAgent(agent);
-        yield* dataSkill.syncAgent(agent);
-      }),
+      Effect.forEach(managedSkills, (skill) => skill.syncAgent(agent), { discard: true }),
     hostedSites: {
       list: () => hostedSites.list().pipe(toHostedSiteOperationFailed),
       publish: (input, roots) => hostedSites.publish(input, roots).pipe(toHostedSiteOperationFailed),

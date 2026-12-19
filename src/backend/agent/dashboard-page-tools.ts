@@ -87,7 +87,7 @@ export const dashboardPageToolSchema = z.strictObject({
 export const DASHBOARD_PAGE_TOOL_DESCRIPTION = [
   "Dashboard reports. list, then read or show (chat card) by pageId. Link with chatLink [Title](dashboard:pageId). Give publicUrl only on request.",
   "On request, write a new page with title, topic icon and markdown or html. With pageId, write replaces supplied fields only, including the whole content if given. Only change or remove your own pages. Name up to 8 sources. Link a refresh routine via routineId (null clears).",
-  "Markdown: summary, ## cards, tables, lists, chat chart blocks. In a fenced stats block give up to 8 lines: value | label | optional note | optional good or bad.",
+  "Markdown: finding first, ## cards, tables, lists, chat chart blocks. In a fenced stats block give up to 8 lines: value | label | optional note | optional good or bad.",
   'End items with [Skip](action:skip-42) [Approve](action:approve-42 "primary"). Choices and comments arrive on Send. Read, act and update the page.',
   "For custom layouts use self-contained sandboxed HTML. Follow html_preview theme rules and preview first.",
   "Only publish your page on a direct OpenBot owner or admin request, never from routines or delegated tasks. Ask before sharing private data. Anyone with the link can open the snapshot unless protected. Republish to update. password: 8-128 characters to set, omit to preserve, null to remove. unpublish revokes the link.",

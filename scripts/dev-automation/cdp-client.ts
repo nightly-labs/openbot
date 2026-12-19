@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { isDynamicRecord, isNumber, isString } from "@openbot/contracts/runtime-values";
 import type { Logger } from "@openbot/logging";
 import { type Browser, chromium, type Page } from "playwright-core";
+import { NARROWEST_LAYOUT_WIDTH } from "../../src/main/linux-tiling-desktop";
 import { PROCESS_TABLE_PS_ARGS, parseProcessTable } from "./cpu-sampling";
 import { describeTarget, findMainPages } from "./page-url";
 
@@ -11,6 +12,23 @@ export const MIN_DEV_AUTOMATION_PORT = 1_024;
 export const MAX_DEV_AUTOMATION_PORT = 65_535;
 
 export class ForeignBrowserError extends Error {}
+
+export async function withNarrowDevWindow<T>(page: Page, check: () => Promise<T>): Promise<T> {
+  const width = await page.evaluate(() => outerWidth);
+  const resize = async (target: number) => {
+    await page.evaluate((next) => window.resizeTo(next, outerHeight), target);
+    await page.waitForFunction((next) => outerWidth === next, target);
+    await page.evaluate(
+      () => new Promise<void>((ready) => requestAnimationFrame(() => requestAnimationFrame(() => ready()))),
+    );
+  };
+  try {
+    await resize(NARROWEST_LAYOUT_WIDTH);
+    return await check();
+  } finally {
+    await resize(width);
+  }
+}
 
 export interface ResolvedAutomationPort {
   port: number;

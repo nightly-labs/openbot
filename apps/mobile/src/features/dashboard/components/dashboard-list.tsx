@@ -35,12 +35,14 @@ import { typeScale } from "@/shared/lib/type-scale";
 import { ChartArea, FileText, Hash, type OpenBotIcon } from "@/shared/ui/icons";
 import { beforeCardId, cardsInOrder, type DashboardRow, dashboardRows, movedCardIds } from "../model/use-dashboard";
 import { type DashboardCardActions, DashboardCardView } from "./dashboard-card";
+import { TREND_HEIGHT } from "./dashboard-number";
 
 const ROW_GAP = 8;
 const PAGE_PADDING = 16;
 const VISIBLE_SCREENS = 5;
 const FIRST_ROWS = 6;
 const LONG_PRESS_MS = 350;
+const TREND_BOTTOM_GAP = 16;
 const COMPACT_HEIGHT = 52;
 const COMPACT_STEP = COMPACT_HEIGHT + ROW_GAP;
 const COMPACT_ICON = 32;
@@ -351,10 +353,12 @@ function DraggableCard({
   const { session, shared, begin, finish, registerSlot } = useReorderContext();
   const id = card.id;
   const enabled = actions.canAct && (session === null || session.dragId === id);
+  const dragBottom = card.body.kind === "stat" && card.body.trend ? -(TREND_HEIGHT + TREND_BOTTOM_GAP) : 0;
   const pan = useMemo(
     () =>
       Gesture.Pan()
         .enabled(enabled)
+        .hitSlop({ bottom: dragBottom })
         .activateAfterLongPress(LONG_PRESS_MS)
         .onStart((event) => {
           shared.pressed.set(true);
@@ -380,7 +384,7 @@ function DraggableCard({
             }),
           );
         }),
-    [enabled, id, shared, begin, finish],
+    [enabled, dragBottom, id, shared, begin, finish],
   );
   const upBefore = stepTarget(order, id, -1);
   const downBefore = stepTarget(order, id, 1);

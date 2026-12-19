@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { CHART_THEME_COLORS } from "@openbot/contracts/chat-visual";
 import { chromium, type Page } from "playwright-core";
 import { CHART_VIEW_DOCUMENT } from "../apps/mobile/src/shared/components/chart-view-document.generated";
 import { MOCK_DASHBOARD_ALL_CHARTS } from "../src/renderer/src/preview/mock-dashboard";
@@ -13,7 +14,7 @@ const CHART_HEIGHT = 280;
 const STILL_FRAMES = 10;
 const WAIT_MS = 15_000;
 const PHONE_HEIGHT = 700;
-const TAP_CHARTS = ["line", "bar", "funnel", "pie"] as const;
+const TAP_CHARTS = ["line", "bar", "funnel", "pie", "waterfall", "boxplot", "composed", "band", "candlestick"] as const;
 const VISIBLE_TOOLTIP = ".openbot-chart-tooltip.is-visible";
 const SCROLLED_TYPES = new Set(["heatmap", "gantt"]);
 const MESSAGE_SHIM =
@@ -140,7 +141,10 @@ async function main(): Promise<void> {
       for (const card of MOCK_DASHBOARD_ALL_CHARTS.cards) {
         if (card.body.kind !== "chart") continue;
         const source = card.body.source;
-        const page = await browser.newPage({ viewport: { width: PHONE_CARD_WIDTH, height: CHART_HEIGHT + 40 } });
+        const page = await browser.newPage({
+          viewport: { width: PHONE_CARD_WIDTH, height: CHART_HEIGHT + 40 },
+          reducedMotion: "reduce",
+        });
         const errors: string[] = [];
         const requests: string[] = [];
         page.on("pageerror", (error) => errors.push(String(error)));
@@ -172,7 +176,7 @@ async function main(): Promise<void> {
         const messages = await readMessages();
         const box = await page.locator(".chart-view").boundingBox();
         const marks = await page.locator(".chart-view svg path, .chart-view svg rect, .chart-view svg circle").count();
-        await page.screenshot({ path: join(OUT, `${card.id}-${scheme}.png`) });
+        await page.screenshot({ path: join(OUT, `${card.id}-${scheme}.png`), fullPage: true });
         results.push({
           id: card.id,
           scheme,
@@ -189,8 +193,113 @@ async function main(): Promise<void> {
           assert.ok((box?.width ?? 0) > 0 && (box?.height ?? 0) > 0, "the chart has no size");
           assert.ok(marks > 0, "the chart drew no marks");
         });
+        if (card.id === "composed") {
+          await check(`The ${scheme} chart uses the same colors as HTML replies and reports`, async () => {
+            const differences = await page
+              .getByRole("figure")
+              .first()
+              .evaluate((element, theme) => {
+                const style = getComputedStyle(element);
+                const color = (value: string) => {
+                  const probe = globalThis.document.createElement("span").style;
+                  probe.color = value;
+                  return probe.color;
+                };
+                return Object.entries(theme).flatMap(([name, expected]) => {
+                  const actual = style.getPropertyValue(name).trim();
+                  return actual && color(actual) === color(expected) ? [] : [{ name, actual, expected }];
+                });
+              }, CHART_THEME_COLORS[scheme]);
+            assert.deepEqual(differences, []);
+          });
+          await check(`The ${scheme} legend hides Plan and restores its original value`, async () => {
+            const plan = page.getByRole("button", { name: "Plan", exact: true });
+            const plot = page.getByRole("img", { name: card.title });
+            const readJune = async () => {
+              await plot.press("Home");
+              const text = await page.locator(VISIBLE_TOOLTIP).innerText();
+              await plot.press("Escape");
+              return text;
+            };
+            const original = await readJune();
+            assert.match(original, /Plan\s+45/u);
+            await plan.press("Enter");
+            const orders = await readJune();
+            assert.match(orders, /Orders\s+42/u);
+            assert.doesNotMatch(orders, /Plan/u);
+            await plan.press("Enter");
+            assert.equal(await readJune(), original);
+          });
+        }
+        if (chartType(source) === "gantt") {
+          await check(`${card.id} ${scheme} changes the time scale and restores it`, async () => {
+            const scales = page.getByRole("radiogroup", { name: "Time scale" });
+            const week = scales.getByRole("radio", { name: "Week" });
+            const day = scales.getByRole("radio", { name: "Day" });
+            assert.ok(await week.isChecked());
+            await week.press("ArrowLeft");
+            assert.ok(await day.isChecked());
+            await day.press("ArrowRight");
+            assert.ok(await week.isChecked());
+          });
+        }
         await page.close();
       }
+    }
+
+    for (const id of ["waterfall", "forecast", "brush"]) {
+      await check(`${id} lets the reader inspect values with the keyboard`, async () => {
+        const card = MOCK_DASHBOARD_ALL_CHARTS.cards.find((candidate) => candidate.id === id);
+        assert.ok(card && card.body.kind === "chart");
+        const page = await browser.newPage({
+          viewport: { width: PHONE_CARD_WIDTH, height: PHONE_HEIGHT },
+          reducedMotion: "reduce",
+        });
+        page.setDefaultTimeout(WAIT_MS);
+        try {
+          await openDocument(page, document);
+          await showChart(page, {
+            source: card.body.source,
+            title: card.title,
+            height: CHART_HEIGHT,
+            scheme: "light",
+            locale: "en",
+            formatLocale: "en-US",
+          });
+          await waitForMessage(page, "shown");
+          const plot = page.getByRole("img", { name: card.title });
+          const read = async (key: string) => {
+            await plot.press(key);
+            return page.locator(VISIBLE_TOOLTIP).innerText();
+          };
+          if (id === "waterfall") {
+            await read("Home");
+            const sales = await read("ArrowRight");
+            assert.match(sales, /Sales/u);
+            assert.match(sales, /600/u);
+            assert.match(sales, /1,800/u);
+            assert.match(await read("End"), /1,150/u);
+          } else if (id === "forecast") {
+            assert.match(await read("End"), /Forecast/u);
+            assert.match(await read("ArrowLeft"), /Forecast/u);
+            const friday = await read("ArrowLeft");
+            assert.match(friday, /Fri/u);
+            assert.doesNotMatch(friday, /Forecast/u);
+            await read("ArrowLeft");
+            assert.match(await read("ArrowLeft"), /New route/u);
+          } else {
+            const first = await read("Home");
+            await page.getByRole("slider", { name: "Range start" }).press("ArrowRight");
+            assert.notEqual(await read("Home"), first);
+            await page.getByRole("button", { name: "Show all" }).click();
+            assert.equal(await read("Home"), first);
+          }
+          await plot.press("Escape");
+          await page.locator(VISIBLE_TOOLTIP).waitFor({ state: "hidden" });
+        } finally {
+          await page.close();
+        }
+      });
     }
 
     await check("an invalid chart posts unavailable", async () => {
@@ -244,6 +353,8 @@ async function main(): Promise<void> {
         await waitForStillChart(page);
         const plot = await page.locator(".openbot-chart-plot").first().boundingBox();
         assert.ok(plot, "the chart has no plot");
+        const ticker = page.locator(".openbot-chart-ticker");
+        assert.equal(await ticker.count(), 0, "the chart built a date label before the first tap");
         const point = tapPoint(id, plot);
         await page.touchscreen.tap(point.x, point.y);
         await waitForMessage(page, "pinned");
@@ -253,12 +364,18 @@ async function main(): Promise<void> {
           () => false,
         );
         const inside = await tooltipInside(page);
-        await page.screenshot({ path: join(OUT, `${id}-tap.png`) });
+        const date = page.locator(".openbot-chart-x-pill.is-visible .openbot-chart-ticker");
+        if (id === "line" || id === "band" || id === "candlestick") {
+          await date.waitFor({ timeout: WAIT_MS });
+          assert.ok((await date.boundingBox())?.width, "the date label has no width");
+        }
+        await page.screenshot({ path: join(OUT, `${id}-tap.png`), animations: "disabled" });
         await page.evaluate(() => window.openbotChartView?.clear());
         const cleared = await tooltip.waitFor({ state: "detached", timeout: WAIT_MS }).then(
           () => true,
           () => false,
         );
+        assert.equal(await date.count(), 0, "clear did not hide the date label");
         await context.close();
         assert.ok(shown, "the tap did not keep a tooltip");
         assert.ok(inside, "the tooltip is not inside the page");

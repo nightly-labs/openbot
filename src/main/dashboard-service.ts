@@ -20,14 +20,17 @@ export interface DashboardSources {
   refresher: Pick<DashboardRefresher, "runNow">;
 }
 
-function actionCards(action: DashboardAction, snapshot: DashboardSnapshot): DashboardActionCards {
-  const find = (cardId: string) => snapshot.cards.find((candidate) => candidate.id === cardId);
-  const card = find(action.cardId);
-  if (!card) throw new DashboardChangeRefused("unknown-card");
-  if (action.type !== "move" || action.beforeCardId === null) return { card, before: null };
-  const before = find(action.beforeCardId);
-  if (!before) throw new DashboardChangeRefused("unknown-card");
-  return { card, before };
+function actionCards(
+  snapshot: DashboardSnapshot,
+  cardId: string,
+  beforeCardId: string | null = null,
+): DashboardActionCards {
+  const find = (id: string) => {
+    const card = snapshot.cards.find((candidate) => candidate.id === id);
+    if (!card) throw new DashboardChangeRefused("unknown-card");
+    return card;
+  };
+  return { card: find(cardId), before: beforeCardId === null ? null : find(beforeCardId) };
 }
 
 export class DashboardService {
@@ -52,9 +55,24 @@ export class DashboardService {
   ) {
     if (authorize) {
       const snapshot = this.#sources.store.getSnapshot();
-      yield* storedSync(() => authorize(actionCards(action, snapshot)));
+      const before = action.type === "move" ? action.beforeCardId : null;
+      yield* storedSync(() => authorize(actionCards(snapshot, action.cardId, before)));
     }
     return dashboardSnapshotView(yield* this.#sources.store.mutate(action));
+  }).bind(this);
+
+  readonly refresh = Effect.fn("Dashboard.refresh")(function* (
+    this: DashboardService,
+    cardId: string,
+    authorize?: (cards: DashboardActionCards) => void,
+  ) {
+    const card = yield* storedSync(() => {
+      const target = actionCards(this.#sources.store.getSnapshot(), cardId);
+      authorize?.(target);
+      return target.card;
+    });
+    if (!card.refresh) return { ok: true, card };
+    return { ok: (yield* this.#sources.refresher.runNow(cardId)) === "ok" };
   }).bind(this);
 
   removeAgent(agentId: string): Effect.Effect<DashboardSnapshot, StoredStateFailure> {

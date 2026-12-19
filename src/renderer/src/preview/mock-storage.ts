@@ -27,7 +27,12 @@ export function createMockStorage(
   onFoldersChanged: () => void = () => undefined,
 ): Omit<
   StorageDesktopApi,
-  "getDashboard" | "changeDashboard" | "listDashboardPages" | "getDashboardPage" | "changeDashboardPages"
+  | "getDashboard"
+  | "changeDashboard"
+  | "refreshDashboardCard"
+  | "listDashboardPages"
+  | "getDashboardPage"
+  | "changeDashboardPages"
 > {
   let files = structuredClone([...FILES_ROWS, ...FILES_WORKFLOW_ROWS]);
   let breakdown = structuredClone(FILES_BREAKDOWN);

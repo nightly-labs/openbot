@@ -2,15 +2,19 @@ import {
   canAdministerServer,
   type DashboardCard,
   type DashboardSnapshot,
-  dashboardSnapshotWithPlainNumbers,
+  dashboardCardWithoutSparkline,
+  dashboardCardWithPlainNumbers,
   parseDashboardAction,
+  parseDashboardRefreshRequest,
   type TeamRole,
   withoutDashboardAgents,
 } from "@openbot/contracts/ipc";
 import {
   DASHBOARD_CAPABILITY,
   DASHBOARD_NUMBER_FORMS_CAPABILITY,
+  DASHBOARD_REFRESH_CAPABILITY,
   DASHBOARD_ROUTES,
+  DASHBOARD_SPARKLINE_CAPABILITY,
 } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { sourceText } from "@openbot/i18n/source";
 import { DashboardChangeRefused } from "../../backend/dashboard-store";
@@ -50,20 +54,33 @@ export async function routeDashboard(
 ): Promise<RouteOutcome> {
   const { method, url, capabilities, member, request, json } = context;
   if (method !== "POST" || !Object.values(DASHBOARD_ROUTES).some((path) => path === url.pathname)) return "unmatched";
-  if (!dashboard || !capabilities.has(DASHBOARD_CAPABILITY))
+  const refresh = url.pathname === DASHBOARD_ROUTES.refresh;
+  if (
+    !dashboard ||
+    !capabilities.has(DASHBOARD_CAPABILITY) ||
+    (refresh && !capabilities.has(DASHBOARD_REFRESH_CAPABILITY))
+  )
     throw new HttpError(400, sourceText("error.team.dashboardUnsupported"));
   const body = await readJson(request);
   const shown = dashboardAgentShown(member.role, hiddenAgentIds, agentIds);
+  const format = !capabilities.has(DASHBOARD_NUMBER_FORMS_CAPABILITY)
+    ? dashboardCardWithPlainNumbers
+    : capabilities.has(DASHBOARD_SPARKLINE_CAPABILITY)
+      ? undefined
+      : dashboardCardWithoutSparkline;
   const visible = (snapshot: DashboardSnapshot) => {
     const cards = withoutDashboardAgents(snapshot, shown);
-    return capabilities.has(DASHBOARD_NUMBER_FORMS_CAPABILITY) ? cards : dashboardSnapshotWithPlainNumbers(cards);
+    return format ? { ...cards, cards: cards.cards.map(format) } : cards;
   };
   if (url.pathname === DASHBOARD_ROUTES.read) return json(200, visible(dashboard.snapshot()));
-  const action = parseDashboardAction(body);
+  const authorize = (cards: DashboardActionCards) => requireCardAccess(context, cards, shown);
   try {
-    const snapshot = await runCauseEffect(
-      dashboard.change(action, (cards) => requireCardAccess(context, cards, shown)),
-    );
+    if (refresh) {
+      const { cardId } = parseDashboardRefreshRequest(body);
+      const result = await runCauseEffect(dashboard.refresh(cardId, authorize));
+      return json(200, result.card && format ? { ...result, card: format(result.card) } : result);
+    }
+    const snapshot = await runCauseEffect(dashboard.change(parseDashboardAction(body), authorize));
     return json(200, visible(snapshot));
   } catch (error) {
     if (error instanceof DashboardChangeRefused)

@@ -1,4 +1,4 @@
-import type { DashboardCard } from "@openbot/contracts/ipc";
+import { agentAccessRank, type DashboardCard } from "@openbot/contracts/ipc";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
@@ -42,7 +42,7 @@ function DashboardEmpty() {
 export function ServerDashboardScreen() {
   const { t } = useText();
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
-  const { server, online, supported, query, remove, move, askUpdate } = useDashboard(serverId);
+  const { server, online, supported, query, remove, move, askUpdate, canRefresh, refreshCard } = useDashboard(serverId);
   const agents = useMobileWorkspaceSelector((workspace) => workspace.agents);
   const access = useAgentAccessLevels(serverId);
   const unavailable = useServerUnavailableCause(serverId, (checks) => checks.canUseDashboard(serverId), "member");
@@ -55,11 +55,13 @@ export function ServerDashboardScreen() {
   const actionsFor = useCallback(
     (card: DashboardCard) => ({
       agentName: agentName(card.agentId),
-      canAct: online && access.level(card.agentId) !== "view",
+      canAct:
+        online && (!access.limited || agentAccessRank(access.level(card.agentId) ?? "none") >= agentAccessRank("chat")),
+      onRefresh: canRefresh ? refreshCard : undefined,
       onAskUpdate: askUpdate,
       onRemove: (removed: DashboardCard) => void remove(removed),
     }),
-    [agentName, online, access, askUpdate, remove],
+    [agentName, online, access, askUpdate, remove, canRefresh, refreshCard],
   );
   const refresh = useCallback(() => {
     setRefreshing(true);

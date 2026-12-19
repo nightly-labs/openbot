@@ -1,4 +1,9 @@
-import { chatChartSource, isChatChartLanguage, parseChatChart } from "@openbot/contracts/chat-chart";
+import {
+  type ChatChartSpec,
+  chatChartHeading,
+  isChatChartLanguage,
+  parseChatChart,
+} from "@openbot/contracts/chat-chart";
 import {
   type DashboardPageIcon,
   type DashboardPageView,
@@ -43,7 +48,6 @@ import {
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import { ProviderModelPicker } from "@openbot/ui/components/ProviderModelPicker";
 import { ChatVisual } from "@openbot/ui/features/conversation/ChatVisual";
-import { useChatChartView } from "@openbot/ui/features/conversation/chat-chart-view";
 import {
   type MarkdownActionState,
   MarkdownMessageText,
@@ -51,7 +55,7 @@ import {
   markdownPlainText,
 } from "@openbot/ui/features/conversation/MarkdownMessageText";
 import { useText } from "@openbot/ui/text";
-import { Dynamic, type JSX, Portal } from "@solidjs/web";
+import { type JSX, Portal } from "@solidjs/web";
 import {
   type ComponentProps,
   createMemo,
@@ -66,6 +70,7 @@ import {
   untrack,
 } from "solid-js";
 import { prefersReducedMotion } from "../../utils";
+import { DashboardChart, DashboardChartToggle } from "./DashboardChart";
 import { DashboardPageIconMenu } from "./DashboardPageIcon";
 import { createClock, relativeTime, upcomingTime } from "./dashboard-time";
 
@@ -101,7 +106,7 @@ export type DashboardPagePublishing = Readonly<{
   onCopy: (url: string) => void;
 }>;
 
-type ChartPart = { kind: "chart"; id: string; source: string; title: string; context: string };
+type ChartPart = { kind: "chart"; id: string; spec: ChatChartSpec | null; title: string; context: string };
 type StatPart = { id: string; tile: DashboardStatTile; context: string };
 type MarkdownPart = { kind: "markdown"; id: string; block: string; raw: string; context: string; label: string };
 type ItemPart = { kind: "item"; id: string; text: string; actions: string; context: string; label: string };
@@ -244,8 +249,14 @@ function withActions(parts: PagePart[], id: string, raw: string, heading: string
   parts.push(markdownPart(id, "paragraph", raw, heading));
 }
 
-function pageSections(markdown: string): { sections: PageSection[]; definitions: string } {
+type PageCharts = Map<string, ChatChartSpec | null>;
+
+function pageSections(
+  markdown: string,
+  previousCharts: PageCharts,
+): { sections: PageSection[]; definitions: string; charts: PageCharts } {
   const { blocks, definitions } = markdownBlocks(markdown);
+  const charts: PageCharts = new Map();
   const sections: PageSection[] = [{ id: "intro", title: "", parts: [] }];
   let heading: string | undefined;
   blocks.forEach((block, index) => {
@@ -261,9 +272,11 @@ function pageSections(markdown: string): { sections: PageSection[]; definitions:
       return;
     }
     if (block.type === "code" && isChatChartLanguage(block.lang)) {
-      const source = chatChartSource(block.text, block.lang);
-      const title = parseChatChart(source)?.title ?? "";
-      parts.push({ kind: "chart", id, source, title, context: inSection(heading, block.raw) });
+      const key = `${block.lang}\n${block.text}`;
+      const spec = charts.get(key) ?? previousCharts.get(key) ?? parseChatChart(block.text, block.lang);
+      charts.set(key, spec);
+      const title = spec ? chatChartHeading(spec) : "";
+      parts.push({ kind: "chart", id, spec, title, context: inSection(heading, block.raw) });
       return;
     }
     if (block.type === "paragraph") {
@@ -274,7 +287,7 @@ function pageSections(markdown: string): { sections: PageSection[]; definitions:
     if (items) parts.push(...items);
     else parts.push(markdownPart(id, block.type, block.raw, heading));
   });
-  return { sections, definitions };
+  return { sections, definitions, charts };
 }
 
 function pageRows(parts: readonly PagePart[]): PageRow[] {
@@ -676,28 +689,6 @@ function NoteList(props: {
   );
 }
 
-function PageChart(props: { source: string; title: string }) {
-  const { t } = useText();
-  const view = useChatChartView();
-  const spec = createMemo(() => parseChatChart(props.source));
-  const chart = () => {
-    const parsed = spec();
-    return parsed && view ? { parsed, view } : null;
-  };
-  return (
-    <Show when={chart()} fallback={<p class="dashboard-card-unavailable">{t("dashboard.card.chartUnavailable")}</p>}>
-      {(ready) => (
-        <Dynamic
-          component={ready().view}
-          spec={ready().parsed}
-          title={props.title}
-          fit={{ height: CHART_HEIGHT, legend: true, narrow: false }}
-        />
-      )}
-    </Show>
-  );
-}
-
 function PageMeta(props: { page: DashboardPageView; agent: string | undefined; now: number }) {
   const { t, format } = useText();
   const sources = () => props.page.sources ?? [];
@@ -1082,7 +1073,9 @@ export function createDashboardPageDraft() {
 export function DashboardPageDocument(props: DashboardPageDocumentProps) {
   const { t, format } = useText();
   const now = createClock();
-  const document = createMemo(() => pageSections(props.page.markdown ?? ""));
+  const document = createMemo<ReturnType<typeof pageSections>>((previous) =>
+    pageSections(props.page.markdown ?? "", previous?.charts ?? new Map()),
+  );
   const intro = createMemo(() => pageRows(document().sections[0]?.parts ?? []));
   const panels = createMemo(() => pagePanels(document().sections.slice(1)));
   const state = untrack(() => props.draftState);
@@ -1454,8 +1447,8 @@ export function DashboardPageDocument(props: DashboardPageDocumentProps) {
                   comments={commentController}
                   tone={stat().tile.tone}
                 >
-                  <span class="dashboard-doc-stat-value">{stat().tile.value}</span>
                   <span class="dashboard-doc-stat-label">{stat().tile.label}</span>
+                  <span class="dashboard-doc-stat-value">{stat().tile.value}</span>
                   <Show when={stat().tile.note}>{(note) => <span class="dashboard-doc-stat-note">{note()}</span>}</Show>
                 </PartFrame>
               )}
@@ -1716,16 +1709,29 @@ function ChartRow(props: {
   return (
     <div class="dashboard-doc-charts" data-count={props.row.charts.length}>
       <For each={props.row.charts} keyed={(chart) => chart.id}>
-        {(chart) => (
-          <PartFrame
-            class="dashboard-doc-chart"
-            part={{ id: chart().id, label: props.label(chart()), context: chart().context }}
-            comments={props.comments}
-          >
-            <Show when={chart().title}>{(title) => <h3 class="dashboard-doc-chart-title">{title()}</h3>}</Show>
-            <PageChart source={chart().source} title={props.label(chart())} />
-          </PartFrame>
-        )}
+        {(chart) => {
+          const [showTable, setShowTable] = createSignal(false);
+          return (
+            <PartFrame
+              class="dashboard-doc-chart"
+              part={{ id: chart().id, label: props.label(chart()), context: chart().context }}
+              comments={props.comments}
+            >
+              <Show when={chart().spec}>
+                <div class="dashboard-doc-chart-header">
+                  <h3 class="dashboard-doc-chart-title">{props.label(chart())}</h3>
+                  <DashboardChartToggle showTable={showTable()} onToggle={() => setShowTable((shown) => !shown)} />
+                </div>
+              </Show>
+              <DashboardChart
+                spec={chart().spec}
+                showTable={showTable()}
+                title={props.label(chart())}
+                fit={{ height: CHART_HEIGHT, legend: true, narrow: false }}
+              />
+            </PartFrame>
+          );
+        }}
       </For>
     </div>
   );

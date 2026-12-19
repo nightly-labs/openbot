@@ -132,11 +132,10 @@ export function nearestIndex(positions: readonly number[], target: number): numb
   return best;
 }
 
-function labelWidth(label: string): number {
-  return [...label].reduce(
-    (width, character) => width + (WIDE_CHARACTER.test(character) ? WIDE_CHARACTER_WIDTH : LABEL_CHARACTER_WIDTH),
-    0,
-  );
+export function labelWidth(label: string) {
+  let width = 0;
+  for (const character of label) width += WIDE_CHARACTER.test(character) ? WIDE_CHARACTER_WIDTH : LABEL_CHARACTER_WIDTH;
+  return width;
 }
 
 export function estimateLabelWidth(labels: readonly string[]): number {

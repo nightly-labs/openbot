@@ -90,9 +90,9 @@ const FILL_DELAY = 120;
 const PERCENT = 100;
 const FILL_SPRING: SpringPhysics = { stiffness: 49, damping: 14 };
 const TONE_COLORS: Readonly<Record<GaugeTone, string>> = {
-  success: "var(--openbot-success)",
+  success: "var(--chart-positive)",
   warning: "var(--openbot-warning)",
-  danger: "var(--openbot-danger)",
+  danger: "var(--chart-negative)",
 };
 
 export function Gauge(props: GaugeProps) {

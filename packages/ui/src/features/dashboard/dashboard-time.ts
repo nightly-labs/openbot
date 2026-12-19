@@ -2,6 +2,7 @@ import { createSignal, onCleanup } from "solid-js";
 
 const CLOCK_MS = 60_000;
 const DAY_MS = 86_400_000;
+const relativeFormats = new Map<string, Intl.RelativeTimeFormat>();
 const RELATIVE_STEPS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[] = [
   ["second", 60],
   ["minute", 60],
@@ -13,7 +14,11 @@ const RELATIVE_STEPS: readonly (readonly [Intl.RelativeTimeFormatUnit, number])[
 export function relativeTime(iso: string, now: number, locale: string): string | undefined {
   const time = Date.parse(iso);
   if (Number.isNaN(time)) return undefined;
-  const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  let formatter = relativeFormats.get(locale);
+  if (!formatter) {
+    formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    relativeFormats.set(locale, formatter);
+  }
   let amount = Math.min(0, Math.round((time - now) / 1000));
   for (const [unit, size] of RELATIVE_STEPS) {
     if (Math.abs(amount) < size) return formatter.format(unit === "second" ? 0 : amount, unit);

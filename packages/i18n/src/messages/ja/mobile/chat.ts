@@ -104,6 +104,7 @@ export const messages = {
   "mobile.chat.table.copyFailed": "表をコピーできませんでした",
   "mobile.chat.chart.title": "グラフ",
   "mobile.chat.chart.open": "グラフを開く",
+  "mobile.chat.chart.forecast": "予測",
   "mobile.chat.preview.htmlTitle": "HTML プレビュー",
   "mobile.chat.preview.mermaidTitle": "Mermaid 図",
   "mobile.chat.preview.htmlCode": "HTML コード",

@@ -126,6 +126,22 @@ export const StatTiles: Story = {
   ),
 };
 
+export const DenseGrid: Story = {
+  name: "200 sparklines",
+  render: () => (
+    <div class="compact-story-tiles">
+      <For
+        each={Array.from({ length: Math.ceil(200 / statTiles.length) }, () => statTiles)
+          .flat()
+          .slice(0, 200)}
+        keyed={false}
+      >
+        {(tile) => <StatTileView tile={tile()} />}
+      </For>
+    </div>
+  ),
+};
+
 export const AgentTable: Story = {
   render: () => (
     <table class="compact-story-table">

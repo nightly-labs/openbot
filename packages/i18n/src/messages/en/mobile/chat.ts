@@ -131,6 +131,7 @@ export const messages = defineMessages("mobile.chat", {
   "mobile.chat.table.copyFailed": "Could not copy table",
   "mobile.chat.chart.title": "Chart",
   "mobile.chat.chart.open": "Open chart",
+  "mobile.chat.chart.forecast": "Forecast",
   "mobile.chat.preview.htmlTitle": "HTML preview",
   "mobile.chat.preview.mermaidTitle": "Mermaid diagram",
   "mobile.chat.preview.htmlCode": "HTML code",

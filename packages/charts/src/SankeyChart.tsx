@@ -16,6 +16,7 @@ import { createSpring } from "./chart-motion";
 import {
   ariaFlag,
   ChartSkeleton,
+  ChartTableFallback,
   ChartTooltip,
   plotStyle,
   seriesColor,
@@ -417,7 +418,9 @@ export function SankeyChart(props: SankeyChartProps) {
           </Show>
         </Show>
       </div>
-      <SankeyDataTable {...props} />
+      <ChartTableFallback>
+        <SankeyDataTable {...props} />
+      </ChartTableFallback>
     </figure>
   );
 }

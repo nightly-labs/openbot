@@ -12,6 +12,7 @@ import { createChartHover } from "./chart-hover";
 import { createIntro, createMorph, createSpring, lerp } from "./chart-motion";
 import {
   ariaFlag,
+  barCategoryLabels,
   ChartDataTable,
   ChartHeader,
   ChartSkeleton,
@@ -21,7 +22,6 @@ import {
   showLegend,
   sidePlacement,
   type TooltipState,
-  xLabelTransform,
 } from "./chart-parts";
 import {
   buildValueAxis,
@@ -63,8 +63,6 @@ const MARGIN_RIGHT = 16;
 const MARGIN_BOTTOM = 32;
 const BARE_MARGIN = 8;
 const LABEL_GAP = 12;
-const X_LABEL_OFFSET = 10;
-const CATEGORY_LABEL_SPACING = 12;
 const PADDING_INNER = 0.32;
 const PADDING_OUTER = 0.16;
 const GROUP_GAP = 4;
@@ -91,10 +89,10 @@ export type ComposedChartProps = Omit<ChartFrameProps, "series"> &
   Readonly<{
     series: readonly ComposedSeries[];
     stacked?: boolean;
-    curve?: ChartCurve;
+    curve?: ChartCurve | undefined;
     referenceLines?: readonly ChartReferenceLine[];
     referenceAreas?: readonly ChartReferenceArea[];
-    trendLine?: ChartTrendLine;
+    trendLine?: ChartTrendLine | undefined;
   }>;
 
 type Point = Readonly<{ x: number; y: number | null }>;
@@ -306,26 +304,7 @@ export function ComposedChart(props: ComposedChartProps) {
     }));
   });
 
-  const categoryLabels = createMemo((): Label[] => {
-    const frame = layout();
-    const room = estimateLabelWidth(frame.categories) + CATEGORY_LABEL_SPACING;
-    const fits = Math.max(1, Math.floor((frame.right - frame.left) / room));
-    const stride = Math.ceil(frame.categories.length / fits);
-    return frame.categories
-      .flatMap((_, band) => (band % stride === 0 ? [band] : []))
-      .map((band) => {
-        const center = frame.centers[band] ?? 0;
-        return {
-          text: frame.categories[band] ?? "",
-          band,
-          style: {
-            left: `${center}px`,
-            top: `${frame.bottom + X_LABEL_OFFSET}px`,
-            transform: xLabelTransform(center, frame.width - center),
-          },
-        };
-      });
-  });
+  const categoryLabels = createMemo(() => barCategoryLabels(layout()));
 
   const rowKeys = createMemo(() => props.data.map((row) => xKey(xCell(row, props.x))));
   const followed = createChartSync(
@@ -480,11 +459,19 @@ export function ComposedChart(props: ComposedChartProps) {
               <g class={["openbot-chart-marks", { "openbot-chart-reveal": grows() }]}>
                 <For each={paths()} keyed={false}>
                   {(path) => (
-                    <path
-                      class={["openbot-chart-line", { "is-dimmed": series.isDimmed(path().key) }]}
-                      d={path().line}
-                      stroke={path().color}
-                    />
+                    <>
+                      <Show when={barSeries().length > 0}>
+                        <path
+                          class={["openbot-chart-line is-outline", { "is-dimmed": series.isDimmed(path().key) }]}
+                          d={path().line}
+                        />
+                      </Show>
+                      <path
+                        class={["openbot-chart-line", { "is-dimmed": series.isDimmed(path().key) }]}
+                        d={path().line}
+                        stroke={path().color}
+                      />
+                    </>
                   )}
                 </For>
               </g>

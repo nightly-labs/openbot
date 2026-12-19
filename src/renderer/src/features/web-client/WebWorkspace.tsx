@@ -396,7 +396,6 @@ import { absentSentMessageIds } from "../conversation/stores/pending-send-store"
 import { trackUsageLimitShown, usageLimitAskFrom } from "../conversation/usage-limit-ask";
 import { CreditModelsProvider, createCreditModels, useCreditModels } from "../credits/credits-context";
 import { createCrmEnabled } from "../crm/crm-enabled";
-import { createDashboardCardCount } from "../dashboard/dashboard-card-count";
 import { requestDashboardPage } from "../dashboard/dashboard-pages-store";
 import type { DashboardPort } from "../dashboard/dashboard-port";
 import { dashboardUpdatePrompt } from "../dashboard/dashboard-prompt";
@@ -1760,10 +1759,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   function openDashboardAgentChat(agentId: string): void {
     void select(agentId);
   }
-  const dashboardCards = createDashboardCardCount(() => {
-    const id = server()?.id;
-    return id !== undefined && dashboardAllowed() ? id : null;
-  }, dashboardCalls);
   const dashboardAgentName = (agentId: string) => workspace.profiles().find((profile) => profile.id === agentId)?.name;
   const dashboardModelChoice = (agentId: string) =>
     workspace.state.status === "online"
@@ -2011,7 +2006,9 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     },
   );
   const saveFile = createWebFileSaver();
-  const machineCalls = webMachineCalls(hostRequest, (capability) => workspace.state.capabilities.includes(capability));
+  const machineCalls = webMachineCalls(hostRequest, (capability) =>
+    untrack(() => workspace.state.capabilities.includes(capability)),
+  );
   const serverResources = createRailServerResources({
     target: () =>
       workspace.state.status === "online" &&
@@ -3644,9 +3641,6 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     if (current === "server-settings") return serverSettingsShownSection() === "providers" ? "providers" : null;
     return current === "pricing" ? null : current;
   };
-  const railPinned = createMemo(() =>
-    layout.railPinnedWithContent(dashboardCards() > 0 || railPage() === "dashboard" ? ["dashboard"] : []),
-  );
   const settingsKind = (): SettingsKind | null =>
     page() === "settings" ? "personal" : page() === "server-settings" ? "server" : null;
   function openRoutine(routine: ScheduleRoutine): void {
@@ -3760,7 +3754,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               hidden={false}
               logo={{ variant: "production", href: "/" }}
               current={railPage()}
-              pinned={railPinned()}
+              pinned={layout.railPinned()}
               onPinChange={layout.setRailPinned}
               creditModels={creditModels()}
               usageRows={usageRows()}

@@ -40,6 +40,7 @@ const NEEDS_YOU = [
   `${fence}chart`,
   "type: bar",
   "title: Replies per day",
+  "marks: bar line",
   "day,Sent,Received",
   "Mon,8,12",
   "Tue,11,15",

@@ -108,6 +108,7 @@ export const messages = {
   "mobile.chat.table.copyFailed": "לא ניתן להעתיק את הטבלה",
   "mobile.chat.chart.title": "גרף",
   "mobile.chat.chart.open": "פתיחת הגרף",
+  "mobile.chat.chart.forecast": "תחזית",
   "mobile.chat.preview.htmlTitle": "תצוגה מקדימה של HTML",
   "mobile.chat.preview.mermaidTitle": "תרשים Mermaid",
   "mobile.chat.preview.htmlCode": "קוד HTML",

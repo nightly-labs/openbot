@@ -4,6 +4,7 @@ import {
   DASHBOARD_CHANGE_TONES,
   DASHBOARD_LIMITS,
   DASHBOARD_PROGRESS_SHAPES,
+  DASHBOARD_SPARKLINE_VARIANTS,
   type DashboardCard,
   type DashboardCardBody,
   type DashboardChange,
@@ -45,6 +46,18 @@ export const dashboardToolSchema = z.strictObject({
     })
     .optional(),
   trend: z.array(z.number()).min(2).max(DASHBOARD_LIMITS.trendPoints).optional(),
+  sparkline: z
+    .strictObject({
+      labels: z
+        .array(z.string().trim().min(1).max(DASHBOARD_LIMITS.numberLabel))
+        .min(2)
+        .max(DASHBOARD_LIMITS.trendPoints)
+        .optional(),
+      variant: z.enum(DASHBOARD_SPARKLINE_VARIANTS).optional(),
+      unit: z.string().trim().min(1).max(DASHBOARD_LIMITS.trendUnit).optional(),
+      decimals: z.number().int().min(0).max(DASHBOARD_LIMITS.trendDecimals).optional(),
+    })
+    .optional(),
   progress: z
     .strictObject({
       value: z.number().min(0),
@@ -79,6 +92,8 @@ export const dashboardToolSchema = z.strictObject({
 type DashboardToolArguments = z.infer<typeof dashboardToolSchema>;
 
 const SAVE_FAILED = "OpenBot could not save the Dashboard.";
+const REFRESH_NEEDED =
+  "Give refresh {command,everySeconds}. The command reads the source once and prints only the full card content, with no model call. With no live source, or when an update needs a model, save the values in a file in your workspace and print that file. A routine can update the file.";
 
 function listedStat(body: DashboardStatBody) {
   return {
@@ -86,6 +101,7 @@ function listedStat(body: DashboardStatBody) {
     ...(body.caption === undefined ? {} : { caption: body.caption }),
     ...(body.change === undefined ? {} : { change: body.change }),
     ...(body.trend === undefined ? {} : { trend: body.trend }),
+    ...(body.sparkline === undefined ? {} : { sparkline: body.sparkline }),
     ...(body.progress === undefined ? {} : { progress: body.progress }),
   };
 }
@@ -166,13 +182,29 @@ function statFrom(number: string, args: DashboardToolArguments): DashboardStatBo
     ...(args.caption === undefined ? {} : { caption: args.caption }),
     ...(args.change === undefined ? {} : { change: args.change }),
     ...(args.trend === undefined ? {} : { trend: args.trend }),
+    ...(args.sparkline === undefined ? {} : { sparkline: sparklineFrom(args.sparkline) }),
     ...(args.progress === undefined
       ? {}
       : { progress: { value: args.progress.value, max: args.progress.max, shape: args.progress.shape ?? "bar" } }),
   };
 }
 
+function sparklineFrom({ labels, variant, unit, decimals }: NonNullable<DashboardToolArguments["sparkline"]>) {
+  return {
+    ...(labels === undefined ? {} : { labels }),
+    ...(variant === undefined ? {} : { variant }),
+    ...(unit === undefined ? {} : { unit }),
+    ...(decimals === undefined ? {} : { decimals }),
+  };
+}
+
 function bodyFrom(args: DashboardToolArguments): BodyResult {
+  if (args.sparkline) {
+    if (!args.trend || args.number === undefined) return { error: "Give sparkline with number and trend." };
+    if (args.sparkline.labels && args.sparkline.labels.length !== args.trend.length)
+      return { error: "Give one sparkline label for each trend value, in the same order." };
+    if (!Object.keys(args.sparkline).length) return { error: "Give sparkline labels, variant, unit or decimals." };
+  }
   const given = [args.chart, args.number, args.numbers, args.text].filter((value) => value !== undefined).length;
   const numberParts = [args.caption, args.change, args.trend, args.progress].some((value) => value !== undefined);
   if (numberParts && args.number === undefined)
@@ -213,7 +245,9 @@ function refusalResponse(
       `${refusal.message} Give refresh.command and refresh.everySeconds from ${DASHBOARD_LIMITS.refreshMinSeconds} to ${DASHBOARD_LIMITS.refreshMaxSeconds}.`,
     );
   if (refusal.reason === "chart")
-    return openBotToolFailure(`${refusal.message} Give the lines of a chart block, with its type line and data rows.`);
+    return openBotToolFailure(
+      `${refusal.message} Use openbot-charts. Give a base type, options, a CSV header and rows with the same column count. Omit the fences.`,
+    );
   return openBotToolFailure(refusal.message);
 }
 
@@ -229,7 +263,7 @@ function changeFor(
     case "add": {
       if (!body) return { error: "add needs one of chart, number, numbers or text." };
       if (args.title === undefined) return { error: "add needs title." };
-      if (args.refresh === null) return { error: "add takes refresh only as an object." };
+      if (!args.refresh) return { error: `add needs refresh. ${REFRESH_NEEDED}` };
       return {
         body: body.body,
         change: {
@@ -242,7 +276,7 @@ function changeFor(
             ...(args.cols === undefined ? {} : { cols: args.cols }),
             ...(args.rows === undefined ? {} : { rows: args.rows }),
             ...(args.request === undefined ? {} : { request: args.request }),
-            ...(args.refresh ? { refresh: args.refresh } : {}),
+            refresh: args.refresh,
             ...(args.before === undefined ? {} : { beforeCardId: args.before }),
           },
         },
@@ -318,9 +352,16 @@ export function runDashboardTool(
       ? dashboard.getSnapshot().cards.find((card) => card.id === change.cardId)?.body
       : undefined);
   const refreshedCardId = args.refresh ? (change.type === "add" ? change.card.id : args.cardId) : undefined;
+  const withRefreshHint = (result: ReturnType<typeof sizedCard>) => {
+    if (change.type !== "update") return result;
+    const card = dashboard.getSnapshot().cards.find((candidate) => candidate.id === change.cardId);
+    return card && card.agentId === agentId && card.refresh?.command === undefined
+      ? { ...result, refreshMissing: REFRESH_NEEDED }
+      : result;
+  };
   const withFirstRun = (result: ReturnType<typeof sizedCard>) =>
     refreshedCardId === undefined
-      ? Effect.succeed(openBotToolResult(result))
+      ? Effect.succeed(openBotToolResult(withRefreshHint(result)))
       : dashboard
           .runRefresh(refreshedCardId)
           .pipe(

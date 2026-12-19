@@ -20,18 +20,18 @@
   --chart-area-dim-opacity: 0.6;
   --chart-legend-fade: 0.4;
   --chart-dim-duration: 400ms;
-  --chart-label: var(--openbot-text-muted);
+  --chart-label: color-mix(in srgb, var(--openbot-text-muted) 80%, var(--openbot-text-primary));
   --chart-foreground: var(--openbot-text-primary);
-  --chart-popover-background: color-mix(in srgb, var(--openbot-bg-sheet) 85%, transparent);
-  --chart-popover-edge: color-mix(in srgb, var(--openbot-text-primary) 11%, transparent);
+  --chart-popover-background: color-mix(in srgb, var(--openbot-bg-surface-raised) 94%, transparent);
+  --chart-popover-edge: color-mix(in srgb, var(--openbot-text-primary) 13%, transparent);
   --chart-popover-divider: color-mix(in srgb, var(--openbot-text-primary) 8%, transparent);
-  --chart-popover-blur: blur(calc(var(--openbot-space-1) * 8));
+  --chart-popover-blur: blur(var(--openbot-space-3));
   --chart-reveal-duration: 1100ms;
   --chart-grow-duration: 650ms;
   --chart-end-delay: 900ms;
   --chart-ticker-height: var(--openbot-space-6);
-  --chart-positive: var(--openbot-success);
-  --chart-negative: var(--openbot-danger);
+  --chart-positive: var(--openbot-chart-positive);
+  --chart-negative: var(--openbot-chart-negative);
   --chart-reference: color-mix(in srgb, var(--openbot-text-primary) 45%, transparent);
   --chart-reference-edge: color-mix(in srgb, var(--openbot-text-primary) 22%, transparent);
   --chart-reference-fill: color-mix(in srgb, var(--openbot-text-primary) 5%, transparent);
@@ -45,6 +45,8 @@
   margin: 0;
   color: var(--chart-foreground);
   font-family: var(--openbot-font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
 }
 
 .openbot-chart-plot {
@@ -55,6 +57,15 @@
   outline: none;
   cursor: crosshair;
   touch-action: pan-y;
+}
+
+.openbot-chart-fit > .openbot-chart {
+  height: 100%;
+}
+
+.openbot-chart-fit > .openbot-chart > .openbot-chart-plot {
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 .openbot-chart-plot:focus-visible {
@@ -168,8 +179,22 @@
   stroke-linejoin: round;
 }
 
+.openbot-chart-line.is-outline {
+  stroke: var(--chart-surface, var(--openbot-bg-canvas));
+  stroke-width: 4;
+}
+
 .openbot-chart-area {
   mix-blend-mode: var(--chart-area-blend);
+}
+
+.openbot-chart-range-fill {
+  fill: var(--chart-1);
+  fill-opacity: 0.16;
+}
+
+.openbot-chart-line.is-band-edge {
+  stroke-width: 1.5;
 }
 
 .openbot-chart-area-top {
@@ -233,6 +258,9 @@
 
 .openbot-chart-reference-label {
   position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 0 var(--openbot-space-1);
   border-radius: var(--openbot-radius-sm);
   background: var(--chart-popover-background);
@@ -483,9 +511,9 @@
 }
 
 .openbot-chart-tooltip-value {
-  padding-left: var(--openbot-space-3);
+  padding-inline-start: var(--openbot-space-3);
   color: var(--chart-foreground);
-  font-weight: var(--openbot-weight-medium);
+  font-weight: var(--openbot-weight-semibold);
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
@@ -520,6 +548,8 @@
   width: var(--openbot-space-2);
   height: var(--openbot-space-2);
   border-radius: var(--openbot-radius-pill);
+  background: var(--chart-swatch);
+  transition: background-color var(--openbot-duration-fast) var(--openbot-ease-out);
 }
 
 .openbot-chart-header {
@@ -537,6 +567,18 @@
   margin: 0 0 0 calc(var(--openbot-space-2) * -1);
   padding: 0;
   list-style: none;
+}
+
+.openbot-chart-fit > .openbot-chart > .openbot-chart-header {
+  flex: none;
+  max-height: 42%;
+}
+
+.openbot-chart-fit .openbot-chart-header .openbot-chart-legend {
+  max-height: 100%;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
 }
 
 .openbot-chart-legend-item {
@@ -574,67 +616,17 @@
 }
 
 .openbot-chart-legend-item.is-hidden {
-  color: var(--openbot-text-dim);
-}
-
-.openbot-chart-legend-item .openbot-chart-tooltip-notes {
-  display: grid;
-  gap: var(--openbot-space-1);
-  margin: 0;
-  padding: var(--openbot-space-2) var(--openbot-space-3);
-  border-top: 1px solid var(--chart-popover-divider);
-  list-style: none;
-}
-
-.openbot-chart-tooltip-notes li {
-  display: grid;
-}
-
-.openbot-chart-tooltip-note {
-  color: var(--chart-foreground);
-  font-weight: var(--openbot-weight-medium);
-  white-space: nowrap;
-}
-
-.openbot-chart-tooltip-detail {
-  max-width: 240px;
   color: var(--chart-label);
 }
 
-.openbot-chart-swatch {
+.openbot-chart-legend-item .openbot-chart-swatch {
   width: calc(var(--openbot-space-1) * 2.5);
   height: calc(var(--openbot-space-1) * 2.5);
-  background: var(--chart-swatch);
-  transition: background-color var(--openbot-duration-fast) var(--openbot-ease-out);
 }
 
-.openbot-chart-legend-item.is-hidden .openbot-chart-tooltip-notes {
-  display: grid;
-  gap: var(--openbot-space-1);
-  margin: 0;
-  padding: var(--openbot-space-2) var(--openbot-space-3);
-  border-top: 1px solid var(--chart-popover-divider);
-  list-style: none;
-}
-
-.openbot-chart-tooltip-notes li {
-  display: grid;
-}
-
-.openbot-chart-tooltip-note {
-  color: var(--chart-foreground);
-  font-weight: var(--openbot-weight-medium);
-  white-space: nowrap;
-}
-
-.openbot-chart-tooltip-detail {
-  max-width: 240px;
-  color: var(--chart-label);
-}
-
-.openbot-chart-swatch {
+.openbot-chart-legend-item.is-hidden .openbot-chart-swatch {
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--chart-swatch);
+  box-shadow: inset 0 0 0 1.5px var(--chart-swatch);
 }
 
 .openbot-chart-reset {

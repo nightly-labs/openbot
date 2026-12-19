@@ -1,5 +1,6 @@
 import { agentAccessRank, type DashboardCard, type ServerSummary } from "@openbot/contracts/ipc";
 import { AGENT_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-access-v1";
+import { DASHBOARD_REFRESH_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-v1";
 import { classifyFailure } from "@openbot/telemetry";
 import { type DashboardModelPicker, DashboardView } from "@openbot/ui/features/dashboard/DashboardView";
 import { activeDashboardPageId, DASHBOARD_CARDS_VIEW } from "@openbot/ui/features/dashboard/dashboard-pages";
@@ -47,6 +48,11 @@ export function DashboardScreen(props: {
   };
   const level = createAgentLevels({ levelsServerId, ...props.levels });
   const access = (agentId: string) => (levelsServerId() === null ? "manage" : (level(agentId) ?? "none"));
+  const canRefresh = () => {
+    const server = props.server;
+    if (!server || (server.kind === "remote" && server.state !== "online")) return false;
+    return serverSupportsCapability(server, DASHBOARD_REFRESH_CAPABILITY);
+  };
   const store = createDashboardStore(() => props.serverId, props.port);
   const remoteChatContent = useRemoteChatContent();
   const pages = createDashboardPagesStore(
@@ -87,6 +93,7 @@ export function DashboardScreen(props: {
         onMove={(cardId, beforeCardId) => store.change({ type: "move", cardId, beforeCardId })}
         onResize={(cardId, cols, rows) => store.change({ type: "resize", cardId, cols, rows })}
         onRemove={(cardId) => store.change({ type: "remove", cardId })}
+        onRefresh={canRefresh() ? store.refresh : undefined}
         onAskUpdate={props.onAskUpdate}
         onOpenLink={props.onOpenLink}
         onOpenWindow={props.onOpenWindow}

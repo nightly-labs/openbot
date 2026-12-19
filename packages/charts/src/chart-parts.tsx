@@ -1,9 +1,9 @@
 import { Button } from "@openbot/ui/button";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
-import { createMemo, For, Match, Show, Switch } from "solid-js";
+import { createContext, createMemo, For, Match, type ParentProps, Show, Switch, useContext } from "solid-js";
 import { formatValue as defaultFormatValue, numericCell, titleFormat } from "./chart-format";
-import { xCell } from "./chart-scales";
+import { labelWidth, xCell } from "./chart-scales";
 import type { SeriesState } from "./chart-series";
 import type { ChartFrameProps, ChartRow, ChartSeries, ChartValueFormat } from "./chart-types";
 import "./charts.css";
@@ -13,6 +13,8 @@ const TOOLTIP_OFFSET = 16;
 const TOOLTIP_GAP = 6;
 const FLIP_FROM = 0.6;
 const MASK_BLEED = 4;
+const CATEGORY_LABEL_SPACING = 8;
+const X_LABEL_OFFSET = 10;
 const SKELETON_GRID = [0.5, 13.5, 26.5, 39.5];
 const SKELETON_TREND = "M0,30 C10,28 16,22 26,23 C36,24 40,14 52,15 C64,16 68,20 78,12 C86,6 92,9 100,6";
 const SKELETON_BARS = [0.82, 0.6, 0.38, 0.2];
@@ -54,7 +56,8 @@ export function ariaFlag(value: boolean): "true" | "false" {
 
 export function plotStyle(props: Pick<ChartFrameProps, "height" | "aspectRatio">): JSX.CSSProperties {
   if (props.height !== undefined) return { height: `${props.height}px` };
-  return { "aspect-ratio": props.aspectRatio ?? "2 / 1" };
+  if (props.aspectRatio !== undefined) return { "aspect-ratio": props.aspectRatio };
+  return { "aspect-ratio": "2 / 1", "min-height": "var(--chart-min-plot-height, 180px)" };
 }
 
 export function sidePlacement(x: number, width: number): TooltipPlacement {
@@ -69,8 +72,37 @@ export function xLabelTransform(roomBefore: number, roomAfter: number): string {
   return `translateX(clamp(${-roomBefore}px, -50%, calc(${roomAfter}px - 100%)))`;
 }
 
+export function barCategoryLabels(frame: {
+  categories: readonly string[];
+  centers: readonly number[];
+  width: number;
+  bottom: number;
+}) {
+  const labels = [];
+  let availableFrom = 0;
+  for (const [band, text] of frame.categories.entries()) {
+    const center = frame.centers[band] ?? 0;
+    if (center < availableFrom) continue;
+    const width = Math.min(frame.width, labelWidth(text));
+    const left = Math.max(0, Math.min(center - width / 2, frame.width - width));
+    if (left < availableFrom) continue;
+    availableFrom = left + width + CATEGORY_LABEL_SPACING;
+    labels.push({
+      text,
+      band,
+      style: {
+        left: `${center}px`,
+        top: `${frame.bottom + X_LABEL_OFFSET}px`,
+        transform: xLabelTransform(center, frame.width - center),
+        "max-width": "100%",
+      },
+    });
+  }
+  return labels;
+}
+
 export function createRowTitle(props: Pick<ChartFrameProps, "data" | "x" | "formatX">): (row: ChartRow) => string {
-  const fallback = createMemo(() => titleFormat(props.data.map((row) => xCell(row, props.x) ?? "")));
+  const fallback = createMemo(() => titleFormat(props.data.map((row) => xCell(row, props.x) ?? "")), { lazy: true });
   return (row) => (props.formatX ?? fallback())(xCell(row, props.x) ?? "");
 }
 
@@ -238,43 +270,58 @@ export function ChartTooltip(props: { state: TooltipState }) {
   );
 }
 
+export const ExternalChartTable = createContext<() => boolean>(() => false, { name: "ExternalChartTable" });
+
+export function ChartTableFallback(props: ParentProps) {
+  const hasTable = useContext(ExternalChartTable);
+  return <Show when={!hasTable()}>{props.children}</Show>;
+}
+
 export type ChartDataTableProps = ChartFrameProps & {
   columnFormats?: Readonly<Record<string, ChartValueFormat>>;
+  rowNote?: (index: number) => string | undefined;
 };
 
 export function ChartDataTable(props: ChartDataTableProps) {
   const formatFor = (key: string) => props.columnFormats?.[key] ?? props.formatValue ?? defaultFormatValue;
   const formatX = createRowTitle(props);
+  const rowTitle = (row: ChartFrameProps["data"][number], index: number) => {
+    const note = props.rowNote?.(index);
+    const title = formatX(row);
+    return note ? `${title} · ${note}` : title;
+  };
   const cell = (row: ChartFrameProps["data"][number], key: string) => {
     const value = numericCell(row[key]);
     return value === null ? "" : formatFor(key)(value);
   };
   return (
-    <div class="openbot-chart-sr-only">
-      <table>
-        <caption>{props.title}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{props.xLabel ?? props.x}</th>
-            <For each={props.series} keyed={false}>
-              {(entry) => <th scope="col">{entry().label}</th>}
+    <ChartTableFallback>
+      <div class="openbot-chart-sr-only">
+        <table>
+          <caption>{props.title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{props.xLabel ?? props.x}</th>
+              <For each={props.series} keyed={false}>
+                {(entry) => <th scope="col">{entry().label}</th>}
+              </For>
+            </tr>
+          </thead>
+          <tbody>
+            <For each={props.data} keyed={false}>
+              {(row, index) => (
+                <tr>
+                  <th scope="row">{rowTitle(row(), index)}</th>
+                  <For each={props.series} keyed={false}>
+                    {(entry) => <td>{cell(row(), entry().key)}</td>}
+                  </For>
+                </tr>
+              )}
             </For>
-          </tr>
-        </thead>
-        <tbody>
-          <For each={props.data} keyed={false}>
-            {(row) => (
-              <tr>
-                <th scope="row">{formatX(row())}</th>
-                <For each={props.series} keyed={false}>
-                  {(entry) => <td>{cell(row(), entry().key)}</td>}
-                </For>
-              </tr>
-            )}
-          </For>
-        </tbody>
-      </table>
-    </div>
+          </tbody>
+        </table>
+      </div>
+    </ChartTableFallback>
   );
 }
 
@@ -315,18 +362,15 @@ export function FadeMask(props: { id: string; x: number; width: number; height: 
 }
 
 function tooltipTransform(state: TooltipState): string {
+  const inside = (x: string) => `clamp(0px, ${x}, calc(${state.width}px - 100%))`;
   switch (state.placement) {
     case "left":
-      return `translate(calc(${state.x - TOOLTIP_OFFSET}px - 100%), calc(${state.y}px - 50%))`;
+      return `translate(${inside(`${state.x - TOOLTIP_OFFSET}px - 100%`)}, calc(${state.y}px - 50%))`;
     case "above":
-      return `translate(${centeredX(state)}, calc(${state.y - TOOLTIP_GAP}px - 100%))`;
+      return `translate(${inside(`${state.x}px - 50%`)}, calc(${state.y - TOOLTIP_GAP}px - 100%))`;
     case "below":
-      return `translate(${centeredX(state)}, ${state.y + TOOLTIP_GAP}px)`;
+      return `translate(${inside(`${state.x}px - 50%`)}, ${state.y + TOOLTIP_GAP}px)`;
     default:
-      return `translate(${state.x + TOOLTIP_OFFSET}px, calc(${state.y}px - 50%))`;
+      return `translate(${inside(`${state.x + TOOLTIP_OFFSET}px`)}, calc(${state.y}px - 50%))`;
   }
-}
-
-function centeredX(state: TooltipState): string {
-  return `calc(${state.x}px + clamp(${-state.x}px, -50%, calc(${state.width - state.x}px - 100%)))`;
 }

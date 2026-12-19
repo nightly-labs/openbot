@@ -113,9 +113,10 @@ export function sparklineBarSegment(
   radius: number,
 ): string {
   const height = Math.abs(baselineY - y);
-  if (height === 0 || barWidth <= 0) return "";
+  if (barWidth <= 0) return "";
   const left = round(center - barWidth / 2);
   const right = round(center + barWidth / 2);
+  if (height === 0) return `M${left},${round(baselineY - 0.5)}H${right}v1H${left}Z`;
   const corner = Math.min(radius, barWidth / 2, height);
   const tip = round(y);
   const base = round(baselineY);

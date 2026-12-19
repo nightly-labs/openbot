@@ -2,6 +2,7 @@ import {
   assertStorageUsageScope,
   decodeChannelStorageUsage,
   decodeDashboardPageList,
+  decodeDashboardRefreshResult,
   decodeDashboardSnapshot,
   decodeLibraryFoldersSnapshot,
   decodeMachineMetrics,
@@ -12,6 +13,7 @@ import {
   parseDashboardAction,
   parseDashboardPageAction,
   parseDashboardPageRead,
+  parseDashboardRefreshRequest,
   parseDeleteStoredFileInput,
   parseGetStorageUsageInput,
   parseLibraryFolderAction,
@@ -25,7 +27,11 @@ import {
   DASHBOARD_PAGES_CAPABILITY,
   DASHBOARD_PAGES_ROUTES,
 } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
-import { DASHBOARD_CAPABILITY, DASHBOARD_ROUTES } from "@openbot/contracts/team-protocol/dashboard-v1";
+import {
+  DASHBOARD_CAPABILITY,
+  DASHBOARD_REFRESH_CAPABILITY,
+  DASHBOARD_ROUTES,
+} from "@openbot/contracts/team-protocol/dashboard-v1";
 import {
   LIBRARY_FOLDERS_CAPABILITY,
   LIBRARY_FOLDERS_ROUTES,
@@ -75,7 +81,7 @@ interface StorageRemoteServers extends Pick<OpenAttachmentDependencies["remoteSe
 export interface StorageIpcDependencies extends Omit<OpenAttachmentDependencies, "remoteServers"> {
   storage: Pick<StorageUsageService, "usage" | "deleteFile" | "clear" | "disk">;
   libraryFolders: Pick<LibraryFoldersService, "snapshot" | "change" | "removeFiles">;
-  dashboard: Pick<DashboardService, "snapshot" | "change">;
+  dashboard: Pick<DashboardService, "snapshot" | "change" | "refresh">;
   dashboardPages: Pick<DashboardPagesService, "list" | "read" | "change">;
   machine: Pick<MachineAlertMonitor, "metrics">;
   providerRuntimes: Pick<ProviderRuntimeManager, "removableRuntimes" | "removeRemovableRuntimes">;
@@ -238,6 +244,19 @@ export function storageIpcHandlers({
             remoteServers.request(serverId, DASHBOARD_ROUTES.actions, decodeDashboardSnapshot, {
               method: "POST",
               body: action,
+            }),
+          );
+        },
+      }),
+      refreshDashboardCard: scopedHandler(parseDashboardRefreshRequest, {
+        local: ({ cardId }) => runCauseEffect(dashboard.refresh(cardId)),
+        remote: ({ cardId }, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, DASHBOARD_REFRESH_CAPABILITY))
+            throw new Error(sourceText("error.team.dashboardUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(serverId, DASHBOARD_ROUTES.refresh, decodeDashboardRefreshResult, {
+              method: "POST",
+              body: { cardId },
             }),
           );
         },

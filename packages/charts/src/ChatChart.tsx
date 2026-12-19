@@ -2,27 +2,40 @@ import {
   type ChatChartCell,
   type ChatChartRow,
   type ChatChartSpec,
+  chatChartReferences,
   normalizeChatChartDate,
 } from "@openbot/contracts/chat-chart";
 import { createMemo, Match, Switch } from "solid-js";
-import { AreaChart } from "./AreaChart";
-import { BarChart } from "./BarChart";
+import { BarChart, type BarInterval } from "./BarChart";
 import { CandlestickChart } from "./CandlestickChart";
+import { ComposedChart, type ComposedSeries } from "./ComposedChart";
 import { formatValue as defaultFormatValue } from "./chart-format";
-import type { ChartCell, ChartRow, ChartSeries, ChartValueFormat, ChartX } from "./chart-types";
+import { ExternalChartTable } from "./chart-parts";
+import type {
+  ChartCell,
+  ChartMarker,
+  ChartReferenceArea,
+  ChartReferenceLine,
+  ChartRow,
+  ChartSeries,
+  ChartValueFormat,
+  ChartX,
+} from "./chart-types";
 import { FunnelChart, type FunnelStage } from "./FunnelChart";
 import { GanttChart } from "./GanttChart";
 import { Gauge } from "./Gauge";
 import type { GanttTask } from "./gantt-rows";
 import type { GanttScale } from "./gantt-time";
 import { HeatmapChart } from "./HeatmapChart";
-import { LineChart } from "./LineChart";
 import { PieChart } from "./PieChart";
 import { RadarChart } from "./RadarChart";
+import { RadialBarChart } from "./RadialBarChart";
+import { RingChart } from "./RingChart";
 import { SankeyChart, type SankeyData } from "./SankeyChart";
 import { ScatterChart } from "./ScatterChart";
+import { TrendChart } from "./TrendChart";
 
-export type ChatChartFit = Readonly<{ height: number; legend: boolean; narrow: boolean }>;
+export type ChatChartFit = Readonly<{ height: number; legend: boolean; narrow: boolean; externalTable?: boolean }>;
 
 export type ChatChartProps = Readonly<{ spec: ChatChartSpec; title: string; fit?: ChatChartFit | undefined }>;
 
@@ -32,6 +45,8 @@ const DAY_MS = 86_400_000;
 const LEGEND_ROOM = 40;
 const NARROW_LEGEND_ROOM = 72;
 const MIN_PLOT = 48;
+const BRUSH_ROOM = 52;
+const MIN_BRUSH_HEIGHT = 210;
 const RADAR_LEVELS = 5;
 const NICE_STEPS = [1, 2, 2.5, 5, 10];
 const CURRENCY_CODES = new Set(Intl.supportedValuesOf("currency"));
@@ -91,6 +106,45 @@ function chartRows(spec: ChatChartSpec, datesInFirstColumn: boolean): ChartRow[]
 
 function valueSeries(spec: ChatChartSpec): ChartSeries[] {
   return spec.columns.slice(1).map((label, index) => ({ key: columnKey(index + 1), label }));
+}
+
+function barIntervals(spec: ChatChartSpec): readonly BarInterval[] | undefined {
+  const plot = spec.plot;
+  if (plot?.kind === "boxplot") {
+    return plot.intervals.map(({ from, to, low, median, high }) => ({ from, to, whiskers: { low, median, high } }));
+  }
+  if (plot?.kind !== "waterfall") return undefined;
+  return plot.intervals.map(({ from, to, total }) => ({
+    from,
+    to,
+    ...(!total && { endLabel: spec.columns[2] }),
+    color: total ? "var(--chart-1)" : to >= from ? "var(--chart-positive)" : "var(--chart-negative)",
+  }));
+}
+
+function referenceLines(spec: ChatChartSpec, label: string): ChartReferenceLine[] {
+  const target = spec.target;
+  if (!target) return [];
+  return [{ axis: "value", at: target.value, label }];
+}
+
+function referenceAreas(spec: ChatChartSpec, label: string): ChartReferenceArea[] {
+  const range = spec.range;
+  if (!range) return [];
+  return [{ axis: "value", from: range.from, to: range.to, label }];
+}
+
+function chartMarkers(spec: ChatChartSpec, rows: readonly ChartRow[]): ChartMarker[] {
+  return (spec.markers ?? []).flatMap(({ row, label }) => {
+    const x = rows[row]?.[columnKey(0)];
+    return x == null ? [] : [{ x, label }];
+  });
+}
+
+function chartForecast(spec: ChatChartSpec, rows: readonly ChartRow[]) {
+  if (spec.forecastAfter === undefined) return undefined;
+  const from = rows[spec.forecastAfter]?.[columnKey(0)];
+  return from == null ? undefined : { from };
 }
 
 function text(cell: ChatChartCell | undefined): string {
@@ -185,43 +239,122 @@ function gaugeMax(spec: ChatChartSpec): number {
 }
 
 export function ChatChart(props: ChatChartProps) {
-  const format = createMemo(() => unitFormat(props.spec.unit));
-  const datedRows = createMemo(() => chartRows(props.spec, true));
-  const rows = createMemo(() => chartRows(props.spec, false));
-  const series = createMemo(() => valueSeries(props.spec));
-  const funnel = createMemo(() => funnelStages(props.spec));
-  const sankey = createMemo(() => sankeyData(props.spec));
-  const scatterSeries = createMemo(() =>
-    props.spec.columns.length > 2
-      ? distinctGroups(props.spec, 2)
-      : [{ key: columnKey(1), label: props.spec.columns[1] ?? "" }],
+  return (
+    <ExternalChartTable value={() => props.fit?.externalTable === true}>
+      <ChartDrawing {...props} />
+    </ExternalChartTable>
   );
-  const ganttGroups = createMemo(() => distinctGroups(props.spec, 3));
-  const tasks = createMemo(() => ganttTasks(props.spec));
+}
+
+function ChartDrawing(props: ChatChartProps) {
+  const format = createMemo(() => unitFormat(props.spec.unit));
+  const datedRows = createMemo(() => chartRows(props.spec, true), { lazy: true });
+  const rows = createMemo(() => chartRows(props.spec, false), { lazy: true });
+  const series = createMemo(() => valueSeries(props.spec));
+  const funnel = createMemo(() => funnelStages(props.spec), { lazy: true });
+  const sankey = createMemo(() => sankeyData(props.spec), { lazy: true });
+  const scatterSeries = createMemo(
+    () =>
+      props.spec.columns.length > 2
+        ? distinctGroups(props.spec, 2)
+        : [{ key: columnKey(1), label: props.spec.columns[1] ?? "" }],
+    { lazy: true },
+  );
+  const ganttGroups = createMemo(() => distinctGroups(props.spec, 3), { lazy: true });
+  const tasks = createMemo(() => ganttTasks(props.spec), { lazy: true });
   const column = (index: number) => props.spec.columns[index] ?? "";
   const xLabel = () => column(0);
   const seriesSize = () => plotSize(props.fit, series().length > 1);
+  const references = createMemo(() => chatChartReferences(props.spec, format()));
+  const lines = createMemo(() => referenceLines(props.spec, references().target));
+  const areas = createMemo(() => referenceAreas(props.spec, references().range));
+  const markers = createMemo(() => chartMarkers(props.spec, datedRows()), { lazy: true });
+  const forecast = createMemo(() => chartForecast(props.spec, datedRows()), { lazy: true });
+  const intervals = createMemo(() => barIntervals(props.spec), { lazy: true });
+  const profitLoss = () => props.spec.plot?.kind === "profit-loss";
+  const brush = () => props.spec.brush && (!props.fit || props.fit.height >= MIN_BRUSH_HEIGHT);
+  const trendSize = () => {
+    const fit = props.fit;
+    const sized = plotSize(fit, profitLoss() || series().length > 1);
+    if (!fit || !brush()) return sized;
+    return {
+      ...sized,
+      height: Math.max(MIN_PLOT, (sized.height ?? fit.height) - BRUSH_ROOM - (sized.legend ? 0 : LEGEND_ROOM)),
+    };
+  };
+  const band = createMemo(() =>
+    props.spec.plot?.kind === "band" ? { lower: columnKey(1), upper: columnKey(2) } : undefined,
+  );
+  const mixed = createMemo((): ComposedSeries[] => {
+    const plot = props.spec.plot;
+    if (plot?.kind !== "composed") return [];
+    return series().map((entry, index) => ({ ...entry, kind: plot.marks[index] ?? "bar" }));
+  });
+  const trendVariant = () => (props.spec.type === "area" ? "area" : "line");
+  const endMarker = () => (props.spec.labels ? "value" : undefined);
+  const barVariant = () => (props.spec.plot?.kind === "lollipop" ? "lollipop" : "bar");
+  const barSize = () => (intervals() ? { ...fullSize(props.fit), legend: false } : seriesSize());
   return (
     <Switch>
-      <Match when={props.spec.type === "line"}>
-        <LineChart
+      <Match when={props.spec.type === "line" || props.spec.type === "area"}>
+        <TrendChart
+          variant={trendVariant()}
           title={props.title}
           data={datedRows()}
           x={columnKey(0)}
           xLabel={xLabel()}
           series={series()}
+          {...trendSize()}
+          formatValue={format()}
+          curve={props.spec.curve}
+          endMarker={endMarker()}
+          fadeEdges={false}
+          referenceLines={lines()}
+          referenceAreas={areas()}
+          markers={markers()}
+          forecast={forecast()}
+          band={band()}
+          profitLoss={profitLoss()}
+          trendLine={props.spec.trend}
+          brush={brush()}
+        />
+      </Match>
+      <Match when={props.spec.plot?.kind === "composed"}>
+        <ComposedChart
+          title={props.title}
+          data={rows()}
+          x={columnKey(0)}
+          xLabel={xLabel()}
+          series={mixed()}
           {...seriesSize()}
+          curve={props.spec.curve}
+          referenceLines={lines()}
+          referenceAreas={areas()}
           formatValue={format()}
         />
       </Match>
-      <Match when={props.spec.type === "area"}>
-        <AreaChart
+      <Match when={props.spec.plot?.kind === "rings"}>
+        <RingChart
           title={props.title}
-          data={datedRows()}
+          data={rows()}
+          label={columnKey(0)}
+          value={columnKey(1)}
+          max={columnKey(2)}
+          labelHeader={xLabel()}
+          valueLabel={column(1)}
+          maxLabel={column(2)}
+          {...sideLegendSize(props.fit)}
+          formatValue={format()}
+        />
+      </Match>
+      <Match when={props.spec.plot?.kind === "radial"}>
+        <RadialBarChart
+          title={props.title}
+          data={rows()}
           x={columnKey(0)}
           xLabel={xLabel()}
           series={series()}
-          {...seriesSize()}
+          {...fullSize(props.fit)}
           formatValue={format()}
         />
       </Match>
@@ -234,7 +367,13 @@ export function ChatChart(props: ChatChartProps) {
           series={series()}
           stacked={props.spec.stacked}
           orientation={props.spec.horizontal ? "horizontal" : "vertical"}
-          {...seriesSize()}
+          {...barSize()}
+          variant={barVariant()}
+          intervals={intervals()}
+          valueLabels={props.spec.labels}
+          referenceLines={lines()}
+          referenceAreas={areas()}
+          trendLine={props.spec.trend}
           formatValue={format()}
         />
       </Match>
@@ -259,7 +398,7 @@ export function ChatChart(props: ChatChartProps) {
           value={columnKey(1)}
           labelHeader={xLabel()}
           valueLabel={column(1)}
-          innerRadius={0.62}
+          innerRadius={0.7}
           {...sideLegendSize(props.fit)}
           formatValue={format()}
           centerUnit={suffixUnit(props.spec.unit)}

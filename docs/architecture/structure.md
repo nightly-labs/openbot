@@ -146,7 +146,7 @@ SolidJS, provider, Cloudflare, and application code; and the account server to d
   user_version`. A file without one is version 1. The host refuses a file with a newer version, and
   changes nothing in it.
   The guidance the agents read ships as the managed skill `resources/managed-skills/openbot-data`,
-  beside site hosting and the skill creator, so the always-on prompt only names the tools.
+  beside site hosting, chart creation and the skill creator. The prompt names the data tools.
   The database host counts the UTF-8 bytes of the JSON before it adds a row. The tool masks secrets
   and checks the size again. This does not change the stored values. `query_data` returns
   complete rows, up to 500 rows and 32,000 bytes per page, including its paging instructions.

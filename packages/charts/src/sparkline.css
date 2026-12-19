@@ -8,6 +8,10 @@
   border-radius: 0;
 }
 
+.openbot-chart-sparkline-plot > svg {
+  pointer-events: none;
+}
+
 .openbot-chart-sparkline-plot.is-static {
   cursor: default;
 }

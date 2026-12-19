@@ -1,4 +1,5 @@
-import { createMemo, createSignal, createUniqueId, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createEffect, createMemo, createSignal, createUniqueId, Show } from "solid-js";
 import { formatValue as defaultFormatValue } from "./chart-format";
 import { createIntro, createMorph, createSpring, SOFT_SPRING } from "./chart-motion";
 import { ChartDataTable, ChartTooltip, createRowTitle, seriesColor, type TooltipState } from "./chart-parts";
@@ -78,7 +79,8 @@ export function Sparkline(props: SparklineProps) {
   const variant = () => props.variant ?? "line";
   const isBar = () => variant() === "bar";
   const kind = (): SparklineKind => (isBar() ? "band" : "point");
-  const height = () => props.height ?? DEFAULT_HEIGHT;
+  const height = () => size().height || props.height || DEFAULT_HEIGHT;
+  const interactive = () => props.interactive !== false && props.data.length > 1;
   const padding = () => sparklinePadding(isBar() ? BAR_PADDING : LINE_PADDING);
   const strokeWidth = () => props.strokeWidth ?? STROKE_WIDTH;
   const label = () => props.label ?? props.title;
@@ -121,7 +123,9 @@ export function Sparkline(props: SparklineProps) {
     };
   });
 
-  const rowKeys = createMemo(() => props.data.map((row) => xKey(xCell(row, props.x))));
+  const rowKeys = createMemo(() => (props.syncId ? props.data.map((row) => xKey(xCell(row, props.x))) : []), {
+    lazy: true,
+  });
   const followed = createChartSync(() => props.syncId, rowKeys, ownIndex);
   const activeIndex = () => {
     if (props.hoverIndex !== undefined) return props.hoverIndex;
@@ -167,8 +171,8 @@ export function Sparkline(props: SparklineProps) {
     return highlights() ? LINE_INACTIVE_OPACITY : 1;
   };
 
-  const ready = () => size().width > 0;
-  const intro = createIntro(ready, ENTER_MS);
+  const ready = () => size().width > 0 && size().height > 0;
+  const intro = createIntro(() => animated() && ready(), ENTER_MS);
   const entering = () => animated() && intro();
 
   const tooltip = createMemo((): TooltipState => {
@@ -188,10 +192,8 @@ export function Sparkline(props: SparklineProps) {
     };
   });
 
-  const pick = (event: PointerEvent & { currentTarget: HTMLDivElement }) => {
-    if (props.interactive === false) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const index = sparklineIndexAtX(event.clientX - bounds.left, {
+  const pick = (event: PointerEvent) => {
+    const index = sparklineIndexAtX(event.offsetX, {
       count: values().length,
       width: size().width,
       padding: padding(),
@@ -207,37 +209,114 @@ export function Sparkline(props: SparklineProps) {
     props.onHoverChange?.(index);
   };
 
+  const current = () => activeIndex() ?? props.data.length - 1;
+  const reading = () => {
+    const row = props.data[current()];
+    if (!row) return undefined;
+    const value = values()[current()];
+    return value == null ? formatRowX(row) : `${formatRowX(row)}, ${formatValue(value)}`;
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (!interactive() || event.altKey || event.ctrlKey || event.metaKey) return;
+    const last = props.data.length - 1;
+    switch (event.key) {
+      case "Home":
+        choose(0);
+        break;
+      case "End":
+        choose(last);
+        break;
+      case "ArrowLeft":
+      case "ArrowDown":
+        choose(Math.max(0, current() - 1));
+        break;
+      case "ArrowRight":
+      case "ArrowUp":
+        choose(Math.min(last, current() + 1));
+        break;
+      case "Escape":
+        if (lastIndex === null) return;
+        choose(null);
+        event.stopPropagation();
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  };
+  createEffect(
+    () => [props.data, props.interactive],
+    () => choose(null),
+  );
+
+  const slider = {
+    role: "slider",
+    tabindex: 0,
+    get "aria-label"() {
+      return props.title;
+    },
+    "aria-valuemin": 1,
+    get "aria-valuemax"() {
+      return props.data.length;
+    },
+    get "aria-valuenow"() {
+      return current() + 1;
+    },
+    get "aria-valuetext"() {
+      return reading();
+    },
+    onKeyDown: onKey,
+    onBlur: () => choose(null),
+    onPointerDown(event) {
+      if (event.pointerType === "touch") event.currentTarget.focus({ preventScroll: true });
+      pick(event);
+    },
+    onPointerMove: pick,
+    onPointerCancel: () => choose(null),
+    onPointerLeave(event) {
+      if (event.pointerType !== "touch") choose(null);
+    },
+  } satisfies JSX.HTMLAttributes<HTMLDivElement>;
+
   return (
     <figure class={["openbot-chart", "openbot-chart-sparkline", { "is-bar": isBar() }]}>
       <div
         ref={measure}
-        class={["openbot-chart-plot", "openbot-chart-sparkline-plot", { "is-static": props.interactive === false }]}
+        class={["openbot-chart-plot", "openbot-chart-sparkline-plot", { "is-static": !interactive() }]}
         style={{
           width: props.width === undefined ? "100%" : `${props.width}px`,
-          height: `${height()}px`,
+          height: `${props.height ?? DEFAULT_HEIGHT}px`,
           "--chart-sparkline-color": color(),
           "--chart-sparkline-inactive": String(inactiveOpacity()),
         }}
-        role="img"
-        aria-label={props.title}
-        onPointerMove={pick}
-        onPointerLeave={() => choose(null)}
+        {...(interactive() ? slider : { role: "img", "aria-label": props.title })}
       >
         <Show when={ready()}>
           <svg class="openbot-chart-svg" width={size().width} height={height()} aria-hidden="true">
             <defs>
-              <linearGradient id={`${id}-fill`} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" stop-color={color()} stop-opacity={AREA_OPACITY} />
-                <stop offset="1" stop-color={color()} stop-opacity="0" />
-              </linearGradient>
-              <linearGradient id={`${id}-crosshair`} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" stop-color="var(--chart-crosshair)" stop-opacity="0" />
-                <stop offset="0.5" stop-color="var(--chart-crosshair)" stop-opacity="1" />
-                <stop offset="1" stop-color="var(--chart-crosshair)" stop-opacity="0" />
-              </linearGradient>
-              <clipPath id={`${id}-highlight`}>
-                <rect x={segmentX()} y={-strokeWidth()} width={segmentWidth()} height={height() + strokeWidth() * 2} />
-              </clipPath>
+              <Show when={variant() === "area"}>
+                <linearGradient id={`${id}-fill`} x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stop-color={color()} stop-opacity={AREA_OPACITY} />
+                  <stop offset="1" stop-color={color()} stop-opacity="0" />
+                </linearGradient>
+              </Show>
+              <Show when={crosshair() === "gradient"}>
+                <linearGradient id={`${id}-crosshair`} x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0" stop-color="var(--chart-crosshair)" stop-opacity="0" />
+                  <stop offset="0.5" stop-color="var(--chart-crosshair)" stop-opacity="1" />
+                  <stop offset="1" stop-color="var(--chart-crosshair)" stop-opacity="0" />
+                </linearGradient>
+              </Show>
+              <Show when={highlights() && shown()}>
+                <clipPath id={`${id}-highlight`}>
+                  <rect
+                    x={segmentX()}
+                    y={-strokeWidth()}
+                    width={segmentWidth()}
+                    height={height() + strokeWidth() * 2}
+                  />
+                </clipPath>
+              </Show>
             </defs>
             <Show when={!isBar()}>
               <g
@@ -260,7 +339,7 @@ export function Sparkline(props: SparklineProps) {
                   stroke-width={strokeWidth()}
                 />
               </g>
-              <Show when={highlights()}>
+              <Show when={highlights() && shown()}>
                 <path
                   class={[
                     "openbot-chart-sparkline-line",
@@ -280,11 +359,13 @@ export function Sparkline(props: SparklineProps) {
                 style={{ "transform-origin": `0 ${layout().baselineY}px` }}
               >
                 <path class="openbot-chart-sparkline-marks" d={paths().bars} fill={color()} />
-                <path
-                  class={["openbot-chart-sparkline-focus", { "is-visible": isActive() }]}
-                  d={focusBar()}
-                  fill={color()}
-                />
+                <Show when={shown()}>
+                  <path
+                    class={["openbot-chart-sparkline-focus", { "is-visible": isActive() }]}
+                    d={focusBar()}
+                    fill={color()}
+                  />
+                </Show>
               </g>
             </Show>
             <Show when={endPoint()}>
@@ -298,30 +379,40 @@ export function Sparkline(props: SparklineProps) {
                 />
               )}
             </Show>
-            <g class={["openbot-chart-hover", { "is-visible": isActive() }]}>
-              <Show when={crosshair() === "gradient"}>
-                <rect x={hoverX() - 0.5} y="0" width="1" height={height()} fill={`url(#${id}-crosshair)`} />
-              </Show>
-              <Show when={crosshair() === "dashed" || crosshair() === "solid"}>
-                <line
-                  class={["openbot-chart-sparkline-crosshair", { "is-dashed": crosshair() === "dashed" }]}
-                  x1={hoverX()}
-                  x2={hoverX()}
-                  y1={padding().top / 2}
-                  y2={height() - padding().bottom / 2}
-                />
-              </Show>
-              <Show when={hasDot()}>
-                <circle class="openbot-chart-sparkline-dot" cx={hoverX()} cy={hoverY()} r={DOT_RADIUS} fill={color()} />
-              </Show>
-            </g>
+            <Show when={shown()}>
+              <g class={["openbot-chart-hover", { "is-visible": isActive() }]}>
+                <Show when={crosshair() === "gradient"}>
+                  <rect x={hoverX() - 0.5} y="0" width="1" height={height()} fill={`url(#${id}-crosshair)`} />
+                </Show>
+                <Show when={crosshair() === "dashed" || crosshair() === "solid"}>
+                  <line
+                    class={["openbot-chart-sparkline-crosshair", { "is-dashed": crosshair() === "dashed" }]}
+                    x1={hoverX()}
+                    x2={hoverX()}
+                    y1={padding().top / 2}
+                    y2={height() - padding().bottom / 2}
+                  />
+                </Show>
+                <Show when={hasDot()}>
+                  <circle
+                    class="openbot-chart-sparkline-dot"
+                    cx={hoverX()}
+                    cy={hoverY()}
+                    r={DOT_RADIUS}
+                    fill={color()}
+                  />
+                </Show>
+              </g>
+            </Show>
           </svg>
           <Show when={props.hoverValue === true}>
             <ChartTooltip state={tooltip()} />
           </Show>
         </Show>
       </div>
-      <ChartDataTable {...props} series={tableSeries()} />
+      <Show when={!interactive()}>
+        <ChartDataTable {...props} series={tableSeries()} />
+      </Show>
     </figure>
   );
 }

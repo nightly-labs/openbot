@@ -164,20 +164,43 @@ const APP_THEMES: Record<ChatVisualAppearance, ChatVisualTheme> = {
   },
 };
 
+export const CHART_THEME_COLORS = {
+  dark: {
+    "--chart-1": "#6d6aff",
+    "--chart-2": "#f8c735",
+    "--chart-3": "#b67aee",
+    "--chart-4": "#86a2a9",
+    "--chart-5": "#eeeeef",
+    "--chart-6": "#23bcb5",
+    "--chart-7": "#ee78ab",
+    "--chart-8": "#ed8e51",
+    "--chart-positive": "#22ca94",
+    "--chart-negative": "#f77179",
+    "--chart-other": "#6a6a6a",
+  },
+  light: {
+    "--chart-1": "#5752e8",
+    "--chart-2": "#ad7300",
+    "--chart-3": "#803ca5",
+    "--chart-4": "#54717b",
+    "--chart-5": "#25262a",
+    "--chart-6": "#087c76",
+    "--chart-7": "#b33870",
+    "--chart-8": "#c55019",
+    "--chart-positive": "#007a5c",
+    "--chart-negative": "#c73648",
+    "--chart-other": "#8e8e93",
+  },
+} as const;
+
 const SHARED_APP_THEME: ChatVisualTheme = {
-  "--chart-1": "#3987e5",
-  "--chart-2": "#d95926",
-  "--chart-3": "#199e70",
-  "--chart-4": "#9085e9",
-  "--chart-5": "#d6adf2",
-  "--chart-6": "#6bc7d9",
   "--radius": "12px",
   "--font-sans": '"Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   "--font-mono": 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace',
 };
 
 export function chatVisualAppTheme(appearance: ChatVisualAppearance): ChatVisualTheme {
-  return { ...APP_THEMES[appearance], ...SHARED_APP_THEME };
+  return { ...APP_THEMES[appearance], ...CHART_THEME_COLORS[appearance], ...SHARED_APP_THEME };
 }
 
 export interface ChatVisualKey {

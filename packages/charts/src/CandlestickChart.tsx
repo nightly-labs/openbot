@@ -265,7 +265,7 @@ export function CandlestickChart(props: CandlestickChartProps) {
   const isActive = () => active() !== undefined;
   const hoverX = createSpring(() => shown()?.x ?? 0, isActive);
   const hoverY = createSpring(() => shown()?.y ?? 0, isActive);
-  const rowTitles = createMemo(() => props.data.map(formatRowX));
+  const rowTitles = createMemo(() => props.data.map(formatRowX), { lazy: true });
   const shownTitle = () => shown()?.title ?? "";
   const ready = () => layout().plotWidth > 0 && props.loading !== true;
   const intro = createIntro(ready, REVEAL_MS + GROW_MS);
@@ -442,7 +442,7 @@ export function CandlestickChart(props: CandlestickChartProps) {
                   transform: xLabelTransform(hoverX(), layout().width - hoverX()),
                 }}
               >
-                <DateTicker labels={rowTitles()} index={shown()?.index ?? 0} />
+                <Show when={shown()}>{(point) => <DateTicker labels={rowTitles()} index={point().index} />}</Show>
               </span>
             </div>
             <ChartTooltip state={tooltip()} />
