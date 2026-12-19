@@ -2,6 +2,13 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.title": "Inloggen bij OpenBot",
+  "extension.signIn.withWeb": "Inloggen met openbot.run",
+  "extension.signIn.waiting": "Rond het af in het openbot.run-venster…",
+  "extension.signIn.withCode": "Gebruik in plaats daarvan een e-mailcode",
+  "extension.signIn.cancelled": "Het inloggen is geannuleerd.",
+  "extension.signIn.failed": "Inloggen mislukt.",
+  "extension.signIn.sessionFailed": "Kan deze sessie niet controleren.",
   "extension.signIn.unreachable":
     "OpenBot kan vanuit deze browser geen verbinding maken met {host}. Controleer of de extensie in de instellingen voor Toegang tot sites toegang heeft tot {host}, en of geen firewall, vpn of bedrijfsbeleid het blokkeert. Probeer het daarna opnieuw.",
   "extension.signIn.accessOff": "Chrome blokkeert OpenBot",
@@ -12,6 +19,8 @@ export const messages = {
   "extension.signIn.tipIt": "Vraag IT om {host} toe te staan.",
   "extension.signIn.tipFirewall": "Laat Chrome door je firewall.",
   "extension.signIn.connected": "Verbonden met OpenBot",
+  "extension.signIn.companyUnsupported":
+    "Dit e-mailadres logt in via je bedrijf. Ga terug en gebruik 'Inloggen met openbot.run'.",
   "extension.home.settings": "Instellingen",
   "extension.browser.shareTabs": "Browsertabbladen delen",
   "extension.browser.shareTabsDescription":

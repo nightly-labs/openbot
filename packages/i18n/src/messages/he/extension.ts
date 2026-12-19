@@ -2,6 +2,13 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.title": "התחברות ל-OpenBot",
+  "extension.signIn.withWeb": "התחברות דרך openbot.run",
+  "extension.signIn.waiting": "יש להשלים בחלון של openbot.run…",
+  "extension.signIn.withCode": "שימוש בקוד מהאימייל במקום זאת",
+  "extension.signIn.cancelled": "ההתחברות בוטלה.",
+  "extension.signIn.failed": "ההתחברות נכשלה.",
+  "extension.signIn.sessionFailed": "לא ניתן לבדוק את הסשן הזה.",
   "extension.signIn.unreachable":
     "OpenBot לא יכול להתחבר אל {host} מהדפדפן הזה. ודא שלתוסף יש גישה אל {host} בהגדרות הגישה לאתרים, ושאין חומת אש, VPN או מדיניות ארגונית שחוסמים אותו. אחר כך נסה שוב.",
   "extension.signIn.accessOff": "Chrome חוסם את OpenBot",
@@ -12,6 +19,7 @@ export const messages = {
   "extension.signIn.tipIt": "בקש מצוות ה-IT לאשר את {host}.",
   "extension.signIn.tipFirewall": "אפשר ל-Chrome לעבור דרך חומת האש.",
   "extension.signIn.connected": "מחובר ל-OpenBot",
+  "extension.signIn.companyUnsupported": "האימייל הזה מתחבר דרך החברה שלך. יש לחזור ולבחור „התחברות דרך openbot.run”.",
   "extension.home.settings": "הגדרות",
   "extension.browser.shareTabs": "שיתוף לשוניות דפדפן",
   "extension.browser.shareTabsDescription":

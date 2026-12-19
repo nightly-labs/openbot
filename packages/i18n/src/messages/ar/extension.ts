@@ -2,6 +2,13 @@ import type { PartialTranslation } from "../../message";
 import type { messages as source } from "../en/extension";
 
 export const messages = {
+  "extension.signIn.title": "تسجيل الدخول إلى OpenBot",
+  "extension.signIn.withWeb": "تسجيل الدخول عبر openbot.run",
+  "extension.signIn.waiting": "أكمل في نافذة openbot.run…",
+  "extension.signIn.withCode": "استخدام رمز البريد الإلكتروني بدلًا من ذلك",
+  "extension.signIn.cancelled": "أُلغي تسجيل الدخول.",
+  "extension.signIn.failed": "تعذّر تسجيل الدخول.",
+  "extension.signIn.sessionFailed": "تعذّر التحقق من هذه الجلسة.",
   "extension.signIn.unreachable":
     "لا يستطيع OpenBot الاتصال بـ {host} من هذا المتصفح. تأكد من أن الإضافة يمكنها الوصول إلى {host} في إعدادات الوصول إلى المواقع، وأنه لا يوجد جدار حماية أو VPN أو سياسة شركة تحظره. ثم حاول مرة أخرى.",
   "extension.signIn.accessOff": "Chrome يحظر OpenBot",
@@ -12,6 +19,8 @@ export const messages = {
   "extension.signIn.tipIt": "اطلب من فريق تقنية المعلومات السماح بـ {host}.",
   "extension.signIn.tipFirewall": "اسمح لـ Chrome في جدار الحماية.",
   "extension.signIn.connected": "تم الاتصال بـ OpenBot",
+  "extension.signIn.companyUnsupported":
+    "يسجّل هذا البريد الإلكتروني الدخول عبر شركتك. ارجع واستخدم «تسجيل الدخول عبر openbot.run».",
   "extension.home.settings": "الإعدادات",
   "extension.browser.shareTabs": "مشاركة علامات تبويب المتصفح",
   "extension.browser.shareTabsDescription":
