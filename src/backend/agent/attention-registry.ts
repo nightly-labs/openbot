@@ -184,6 +184,7 @@ interface PendingPrompt {
   saving?: boolean;
   autoAnswer?: { state: UiBlockAutoAnswer; timer: ReturnType<typeof setTimeout> };
   detach?: { target: LateAnswerTarget; timer?: ReturnType<typeof setTimeout> };
+  expiry?: ReturnType<typeof setTimeout>;
   detached?: LateAnswerTarget;
   detachedAt?: number;
   heldForOwner?: true;
@@ -1217,6 +1218,7 @@ export class AttentionRegistry {
       this.#prompts.delete(input.requestId);
       clearTimeout(pending.autoAnswer?.timer);
       clearTimeout(pending.detach?.timer);
+      clearTimeout(pending.expiry);
       this.#emitInputResolved("prompt", input.requestId, pending.agentId);
       try {
         if (pending.uiBlock) {
@@ -3062,7 +3064,7 @@ export class AttentionRegistry {
 
     const messageId = this.#persistQuestionPrompt(agentId, publicThreadId, turnId, request.id, questions);
     this.#expireDetachedInChat(agentId, publicThreadId, turnId);
-    this.#prompts.set(request.id, {
+    const pending: PendingPrompt = {
       client,
       id: request.id,
       responseKind: "mcp-elicitation",
@@ -3072,7 +3074,10 @@ export class AttentionRegistry {
       turnId,
       messageId,
       questions,
-    });
+    };
+    if (!questions.some((question) => question.isSecret))
+      pending.expiry = setTimeout(() => this.#expireUnanswered(request.id, pending), this.#userAnswerLimitMs);
+    this.#prompts.set(request.id, pending);
     this.#routines.markNeedsAttention(turnId);
     this.#emit({
       type: "prompt",
@@ -3345,6 +3350,13 @@ export class AttentionRegistry {
     return true;
   }
 
+  #expireUnanswered(requestId: RequestId, pending: PendingPrompt): void {
+    if (this.#prompts.get(requestId) !== pending || pending.saving || pending.detached) return;
+    this.#routines.markRunningForTurn(pending.turnId);
+    this.#expirePrompt(requestId, pending);
+    this.#emitRuntimeSnapshot();
+  }
+
   #expirePrompt(requestId: RequestId, pending: PendingPrompt, persist = true): void {
     this.#closePrompt(
       requestId,
@@ -3369,6 +3381,7 @@ export class AttentionRegistry {
     this.#prompts.delete(requestId);
     clearTimeout(pending.autoAnswer?.timer);
     clearTimeout(pending.detach?.timer);
+    clearTimeout(pending.expiry);
     this.#emitInputResolved("prompt", requestId, pending.agentId);
     if (pending.client.running && !pending.detached) {
       try {
