@@ -390,6 +390,11 @@ const answer = (request) => {
       const finish = (status) => { turn.status = status; write({ method: "turn/completed", params: { threadId: thread.id, turn } }); };
       active.set(turn.id, finish);
       setImmediate(() => {
+        if (current.includes("codex-silent")) return finish("failed");
+        if (current.includes("codex-result-error")) {
+          turn.error = { message: "stream disconnected before completion: error sending request for url" };
+          return finish("failed");
+        }
         if (limited && !current.includes("usage-empty")) {
           fs.appendFileSync(${JSON.stringify(workLog)}, JSON.stringify({ caseId, step: "checkpoint" }) + "\\n");
           item({ type: "commandExecution", id: randomUUID(), command: "save-checkpoint " + caseId, cwd: params.cwd, status: "completed", exitCode: 0, aggregatedOutput: "checkpoint-result=" + caseId });
@@ -1543,6 +1548,73 @@ try {
       return { outcome, backups: backups.map((turn) => turn.model), checkpoint: mode };
     });
   }
+
+  for (const failure of ["codex-silent", "codex-result-error"]) {
+    await check(`a first backup that fails with ${failure} before work moves to the next backup`, async () => {
+      writeFileSync(usageWindowFile, String(Math.floor(Date.now() / 1000) - 3600));
+      failing([]);
+      await restart();
+      const agent = await create(`Chain-${failure}`);
+      await waitFor(`the first turn of the ${failure} agent to end`, () =>
+        service.listQueue(agent.id).deliveries.every((delivery) => delivery.status === "completed"),
+      );
+      await runCauseEffect(
+        service.updateAgent({
+          agentId: agent.id,
+          backupModels: {
+            automatic: true,
+            order: [
+              { provider: "codex", model: CODEX_MODEL },
+              { provider: "claude", model: BACKUP },
+            ],
+          },
+        }),
+      );
+      const since = events.length;
+      const beforeCodex = readLog<CodexTurn>(codexLog).length;
+      const beforeClaude = turns().length;
+      const outcome = await send(agent.id, `usage-chain-empty ${failure} case:${failure.replace("codex-", "")}`);
+      assert.equal(outcome.status, "completed", `The second backup answers: ${outcome.error}`);
+      assert.deepEqual(
+        readLog<CodexTurn>(codexLog)
+          .slice(beforeCodex)
+          .map((turn) => turn.model),
+        [CODEX_MODEL],
+        "The failing first backup runs once.",
+      );
+      assert.deepEqual(
+        turns()
+          .slice(beforeClaude)
+          .map((turn) => turn.model),
+        [PRIMARY, BACKUP],
+        "The limited model and then the second backup run.",
+      );
+      assert.equal(agentOf(agent.id).provider, "claude");
+      assert.equal(agentOf(agent.id).model, BACKUP, "The agent moves on to the second backup.");
+      assert.deepEqual(errorsFor(agent.id, since), [], "A recovered failure shows no error.");
+      const switches = await markers(agent.id, "model-switch:provider-error");
+      assert.equal(switches.length, 1, "The chat shows the move to the second backup.");
+      writeFileSync(usageWindowFile, "");
+      return { switches, models: [CODEX_MODEL, BACKUP] };
+    });
+  }
+
+  await check("a silent Codex failure with no ready backup keeps its stop notice", async () => {
+    writeFileSync(usageWindowFile, String(Math.floor(Date.now() / 1000) - 3600));
+    await restart();
+    const agent = await createCodex("Codex silent alone");
+    const outcome = await send(agent.id, "codex-silent with no backup");
+    assert.equal(outcome.status, "failed", "The message fails when no backup can take it.");
+    assert.equal(agentOf(agent.id).provider, "codex", "The agent stays on its model.");
+    const notices = await markers(agent.id, "turn-failure-notice");
+    assert.deepEqual(
+      notices,
+      [sourceText("error.provider.acpRefusedNoReason", { provider: "ChatGPT" })],
+      "The chat says that the model stopped without an answer.",
+    );
+    writeFileSync(usageWindowFile, "");
+    return { notices };
+  });
 
   await check("a Codex model at capacity moves to the backup model without waiting for its retries", async () => {
     await restart();
