@@ -5763,6 +5763,42 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "lead-scorer",
+    name: "Lead Scorer",
+    tagline: "Run B2B marketing and sales from your AI agent",
+    description:
+      "Watch market posts and comments, draft and schedule approved LinkedIn content, qualify prospects, and track sales opportunities through close. Sign in to your Lead Scorer workspace in the browser. Some enrichment tools use credits.",
+    category: "productivity",
+    creatorName: "NYMPHAR.AI",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-market-watch", text: "Which posts and comments did my market watch collect this week?" },
+      { id: "prompt-company-lists", text: "Show me the company lists in my Lead Scorer workspace." },
+      {
+        id: "prompt-opportunities",
+        text: "Show the open opportunities and their next steps in my Lead Scorer workspace.",
+      },
+    ],
+    websiteUrl: "https://lead-scorer.com/mcp-server",
+    privacyPolicyUrl: "https://lead-scorer.com/privacy",
+    termsUrl: "https://lead-scorer.com/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-lead-scorer-mcp",
+        name: "Lead Scorer",
+        description:
+          "Market monitoring, content, prospect scoring, and opportunity tracking over MCP with browser sign-in.",
+        server: {
+          name: "lead-scorer",
+          transport: "http",
+          url: "https://mcp.lead-scorer.com/mcp",
+          auth: [{ id: "lead-scorer-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "lemlist",
     name: "lemlist",
     tagline: "Sales outreach campaigns",

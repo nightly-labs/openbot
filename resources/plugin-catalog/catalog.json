@@ -993,6 +993,12 @@
       "detailSha256": "0c90faeb61463ad0a7e5ef1cb86d9b1478fad14c0f70cc8b410c788ac5a2b9c6"
     },
     {
+      "slug": "lead-scorer",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "90b8976573719a0380d57af2c5d15f3e15949886f08c212cce5f21b6f48cd1c4"
+    },
+    {
       "slug": "lemlist",
       "version": "1.0.0",
       "featured": false,
