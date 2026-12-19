@@ -271,6 +271,11 @@ export const messages = {
     "完成登录时，登录服务器未接受 OpenBot。请重新登录，OpenBot 会重新向服务器注册。",
   "error.backend.googleSignInNeedsAccount": "请先登录你的 OpenBot 账户。OpenBot 需要它来完成 Google 登录。",
   "error.backend.googleSignInUnavailable": "OpenBot 无法完成 Google 登录。请稍后重试。",
+  "error.backend.googleSignInHostRemoved":
+    "本 OpenBot 已从你的账户中移除，因此无法完成 Google 登录。请重新连接以继续。",
+  "error.backend.googleSignInOtherAccount": "本 OpenBot 属于另一个 OpenBot 账户。请使用该账户登录以连接 Google 应用。",
+  "error.backend.googleSignInServerDeleted":
+    "这台电脑上的本地服务器已被删除，因此无法完成 Google 登录。请恢复该服务器以继续。",
   "error.backend.googleMcpDailyLimit": "{service} 已达到此 Google 账号今天的 OpenBot 限额。明天即可再次使用。",
   "error.backend.googleMcpLimited": "Google 暂时限制了 {service} 的使用。请稍后重试。",
   "error.backend.googleAppsLimitReached":

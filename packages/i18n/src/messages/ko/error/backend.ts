@@ -305,6 +305,12 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "먼저 OpenBot 계정에 로그인하세요. Google 로그인을 완료하려면 이 계정이 필요해요.",
   "error.backend.googleSignInUnavailable": "OpenBot이 Google 로그인을 완료하지 못했어요. 나중에 다시 시도하세요.",
+  "error.backend.googleSignInHostRemoved":
+    "이 OpenBot이 계정에서 삭제되어 Google 로그인을 완료할 수 없어요. 계속하려면 다시 연결하세요.",
+  "error.backend.googleSignInOtherAccount":
+    "이 OpenBot은 다른 OpenBot 계정의 것이에요. Google 앱을 연결하려면 그 계정으로 로그인하세요.",
+  "error.backend.googleSignInServerDeleted":
+    "이 컴퓨터의 로컬 서버가 삭제되어 Google 로그인을 완료할 수 없어요. 계속하려면 서버를 복원하세요.",
   "error.backend.googleMcpDailyLimit":
     "{service}이(가) 이 Google 계정의 오늘 OpenBot 한도에 도달했어요. 내일 다시 사용할 수 있어요.",
   "error.backend.googleMcpLimited": "Google이 {service} 사용을 잠시 제한했어요. 나중에 다시 시도하세요.",

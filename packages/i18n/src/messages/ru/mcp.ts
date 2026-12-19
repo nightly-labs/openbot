@@ -27,6 +27,7 @@ export const messages = {
     "Войдите в свой аккаунт {name}. OpenBot получит инструменты, доступные этому аккаунту, но не пароль.",
   "mcp.signIn.waiting": "Ждём браузер…",
   "mcp.signIn.continue": "Продолжить в {name}",
+  "mcp.signIn.connectAgain": "Подключить снова",
   "mcp.signIn.pageDescription": "Эта страница открыта в браузере на {host}. Войдите здесь.",
   "mcp.signIn.copyHint": "Если страница не загружается, скопируйте ссылку и откройте её в другом браузере.",
   "mcp.signIn.copyLink": "Копировать ссылку",

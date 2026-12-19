@@ -310,6 +310,12 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "Önce OpenBot hesabınıza oturum açın. OpenBot, Google oturum açmayı tamamlamak için buna ihtiyaç duyar.",
   "error.backend.googleSignInUnavailable": "OpenBot, Google oturum açmayı tamamlayamadı. Daha sonra yeniden deneyin.",
+  "error.backend.googleSignInHostRemoved":
+    "Bu OpenBot hesabınızdan kaldırıldı, bu yüzden Google oturum açmayı tamamlayamıyor. Devam etmek için yeniden bağlayın.",
+  "error.backend.googleSignInOtherAccount":
+    "Bu OpenBot başka bir OpenBot hesabına ait. Google uygulamalarını bağlamak için o hesapla oturum açın.",
+  "error.backend.googleSignInServerDeleted":
+    "Bu bilgisayardaki yerel sunucu silindi, bu yüzden Google oturum açmayı tamamlayamıyor. Devam etmek için sunucuyu geri yükleyin.",
   "error.backend.googleMcpDailyLimit":
     "{service}, bu Google hesabı için bugünkü OpenBot sınırına ulaştı. Yarın yeniden çalışır.",
   "error.backend.googleMcpLimited": "Google, {service} kullanımını şimdilik sınırladı. Daha sonra yeniden deneyin.",

@@ -335,6 +335,12 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "Connectez-vous d’abord à votre compte OpenBot. OpenBot en a besoin pour terminer une connexion à Google.",
   "error.backend.googleSignInUnavailable": "OpenBot n’a pas pu terminer la connexion à Google. Réessayez plus tard.",
+  "error.backend.googleSignInHostRemoved":
+    "Cet OpenBot a été retiré de votre compte, il ne peut donc pas terminer une connexion à Google. Reconnectez-le pour continuer.",
+  "error.backend.googleSignInOtherAccount":
+    "Cet OpenBot appartient à un autre compte OpenBot. Connectez-vous avec ce compte pour connecter les apps Google.",
+  "error.backend.googleSignInServerDeleted":
+    "Le serveur local de cet ordinateur a été supprimé, il ne peut donc pas terminer une connexion à Google. Restaurez le serveur pour continuer.",
   "error.backend.googleMcpDailyLimit":
     "{service} a atteint la limite du jour d’OpenBot pour ce compte Google. Le service fonctionnera de nouveau demain.",
   "error.backend.googleMcpLimited": "Google limite l’utilisation de {service} pour le moment. Réessayez plus tard.",

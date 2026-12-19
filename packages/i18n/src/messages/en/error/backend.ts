@@ -307,6 +307,12 @@ export const messages = defineMessages("error.backend", {
   "error.backend.googleSignInNeedsAccount":
     "Sign in to your OpenBot account first. OpenBot needs it to complete a Google sign-in.",
   "error.backend.googleSignInUnavailable": "OpenBot could not complete the Google sign-in. Try again later.",
+  "error.backend.googleSignInHostRemoved":
+    "This OpenBot was removed from your account, so it cannot complete a Google sign-in. Connect it again to continue.",
+  "error.backend.googleSignInOtherAccount":
+    "This OpenBot belongs to another OpenBot account. Sign in with that account to connect Google apps.",
+  "error.backend.googleSignInServerDeleted":
+    "The local server on this computer was deleted, so it cannot complete a Google sign-in. Restore the server to continue.",
   "error.backend.googleMcpDailyLimit":
     "{service} reached today's OpenBot limit for this Google account. It works again tomorrow.",
   "error.backend.googleMcpLimited": "Google limited {service} use for now. Try again later.",

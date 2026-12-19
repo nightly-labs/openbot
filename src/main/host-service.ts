@@ -1103,6 +1103,7 @@ export class HostService extends EventEmitter<HostEvents> {
     yield* remoteDecode(() => this.#options.store.assertOwnerAccount(this.#options.getSignedInUser()));
     const publicKey = this.#options.store.getIdentity()?.publicKey;
     yield* this.#registerRemoteHost(register, yield* remoteDecode(() => this.#requiredOwnerMemberId()));
+    if (this.#status.message === sourceText("status.host.removed")) this.#setStatus({ message: null });
     const identity = this.#options.store.getIdentity();
     if (identity && identity.publicKey !== publicKey && this.#isActiveHost(identity.serverId))
       this.#api.refreshIdentity();
@@ -2345,7 +2346,7 @@ function memberChatColorsChanged(before: readonly TeamMemberSummary[], after: re
   return after.some((member) => (previous.get(member.id) ?? null) !== (member.chatColor ?? null));
 }
 
-function isOwnerChangedRefusal(error: unknown): boolean {
+export function isOwnerChangedRefusal(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "host_owner_mismatch";
 }
 

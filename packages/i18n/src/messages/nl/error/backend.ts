@@ -333,6 +333,12 @@ export const messages = {
     "Meld je eerst aan bij je OpenBot-account. OpenBot heeft het nodig om een Google-aanmelding te voltooien.",
   "error.backend.googleSignInUnavailable":
     "OpenBot kon de Google-aanmelding niet voltooien. Probeer het later opnieuw.",
+  "error.backend.googleSignInHostRemoved":
+    "Deze OpenBot is uit je account verwijderd, dus hij kan geen Google-aanmelding voltooien. Verbind hem opnieuw om door te gaan.",
+  "error.backend.googleSignInOtherAccount":
+    "Deze OpenBot hoort bij een ander OpenBot-account. Meld je aan met dat account om Google-apps te verbinden.",
+  "error.backend.googleSignInServerDeleted":
+    "De lokale server op deze computer is verwijderd, dus hij kan geen Google-aanmelding voltooien. Herstel de server om door te gaan.",
   "error.backend.googleMcpDailyLimit":
     "{service} heeft de OpenBot-limiet van vandaag voor dit Google-account bereikt. Morgen werkt het weer.",
   "error.backend.googleMcpLimited":

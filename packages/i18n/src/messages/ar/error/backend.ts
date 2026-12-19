@@ -295,6 +295,12 @@ export const messages = {
   "error.backend.googleSignInNeedsAccount":
     "سجّل الدخول إلى حساب OpenBot أولًا. يحتاج OpenBot إليه لإكمال تسجيل الدخول إلى Google.",
   "error.backend.googleSignInUnavailable": "تعذّر على OpenBot إكمال تسجيل الدخول إلى Google. حاول مرة أخرى لاحقًا.",
+  "error.backend.googleSignInHostRemoved":
+    "أُزيل OpenBot هذا من حسابك، لذا لا يمكنه إكمال تسجيل الدخول إلى Google. أعد توصيله للمتابعة.",
+  "error.backend.googleSignInOtherAccount":
+    "ينتمي OpenBot هذا إلى حساب OpenBot آخر. سجّل الدخول بذلك الحساب لتوصيل تطبيقات Google.",
+  "error.backend.googleSignInServerDeleted":
+    "حُذف الخادم المحلي على هذا الكمبيوتر، لذا لا يمكنه إكمال تسجيل الدخول إلى Google. استعد الخادم للمتابعة.",
   "error.backend.googleMcpDailyLimit": "بلغ {service} الحد اليومي في OpenBot لحساب Google هذا. سيعمل مرة أخرى غدًا.",
   "error.backend.googleMcpLimited": "حدّت Google من استخدام {service} مؤقتًا. حاول مرة أخرى لاحقًا.",
   "error.backend.googleAppsLimitReached":

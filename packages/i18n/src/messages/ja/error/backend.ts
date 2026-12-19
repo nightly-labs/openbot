@@ -332,6 +332,12 @@ export const messages = {
     "先に OpenBot アカウントにサインインしてください。Google へのサインインを完了するために必要です。",
   "error.backend.googleSignInUnavailable":
     "OpenBot は Google へのサインインを完了できませんでした。後でもう一度お試しください。",
+  "error.backend.googleSignInHostRemoved":
+    "この OpenBot はアカウントから削除されたため、Google へのサインインを完了できません。続けるには、もう一度接続してください。",
+  "error.backend.googleSignInOtherAccount":
+    "この OpenBot は別の OpenBot アカウントのものです。Google アプリを接続するには、そのアカウントでサインインしてください。",
+  "error.backend.googleSignInServerDeleted":
+    "このコンピューターのローカルサーバーは削除されたため、Google へのサインインを完了できません。続けるには、サーバーを復元してください。",
   "error.backend.googleMcpDailyLimit":
     "{service} はこの Google アカウントの今日の OpenBot 上限に達しました。明日また使えます。",
   "error.backend.googleMcpLimited": "Google が {service} の利用を一時的に制限しています。後でもう一度お試しください。",

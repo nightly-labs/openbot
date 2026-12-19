@@ -358,7 +358,7 @@ import {
 } from "./host-events-service";
 import { HostLiveConnection, sendLiveActivityWithFallback } from "./host-live-connection";
 import { HostReleaseService, readInstallationMode } from "./host-release-service";
-import { HostService, isHostRemovedRefusal } from "./host-service";
+import { HostService, isHostRemovedRefusal, isOwnerChangedRefusal } from "./host-service";
 import { HostSignalHomeService, SIGNAL_HOME_PREFERENCE_FILE } from "./host-signal-home";
 import { HostTurnLimitsPreferenceStore } from "./host-turn-limits-preference-store";
 import { HostUpdateCoordinator } from "./host-update-coordinator";
@@ -591,7 +591,7 @@ import { AGENT_CERTIFICATES_FILE, agentCertificateEnvironment } from "./system-c
 import { createSystemCliTracker } from "./system-cli-tracker";
 import { mcpSignInSharedWithOthers } from "./team-api/mcp-member-access";
 import type { TeamApiGeminiLiveVoice } from "./team-api/route-gemini-live-voice";
-import { LEGACY_TEAM_STORE_FILE, TEAM_STORE_FILE, TeamStore } from "./team-store";
+import { LEGACY_TEAM_STORE_FILE, TEAM_STORE_FILE, TeamStore, TeamStoreError } from "./team-store";
 import { TeamWebRtcBridge } from "./team-webrtc-bridge";
 import { TeamWebRtcClientTransport } from "./team-webrtc-client-transport";
 import type { TeardownRegistry } from "./teardown-registry";
@@ -2377,21 +2377,30 @@ export async function createApplicationServices({
     const hostId = ingressHostId();
     return hostId !== null && centralAuth.hostSiteCredential(hostId) !== null;
   };
+  const googleHostRefusal = (cause: unknown): Error | null => {
+    if (isHostRemovedRefusal(cause)) return new Error(sourceText("error.backend.googleSignInHostRemoved"));
+    if (isOwnerChangedRefusal(cause)) return new Error(sourceText("error.backend.googleSignInOtherAccount"));
+    if (cause instanceof TeamStoreError) return new Error(cause.message);
+    return null;
+  };
   const googleHostLock = Semaphore.makeUnsafe(1);
   const setUpGoogleHost = Effect.fn("GoogleSignIn.setUpHost")(function* () {
     if (googleHostReady()) return;
     if (centralAuth.getState().status !== "signed_in")
       return yield* Effect.fail(new Error(sourceText("error.backend.googleSignInNeedsAccount")));
-    yield* host
-      .register()
-      .pipe(
-        Effect.catch((failure) =>
-          Effect.sync(() =>
-            logger.warn("This host could not be registered for the Google sign-in.", toLogValue(failure)),
-          ),
-        ),
-      );
-    if (!googleHostReady()) return yield* Effect.fail(new Error(sourceText("error.backend.googleSignInUnavailable")));
+    if (defaultServerDeleted)
+      return yield* Effect.fail(new Error(sourceText("error.backend.googleSignInServerDeleted")));
+    const refusal = yield* host.register().pipe(
+      Effect.as(null),
+      Effect.catch((failure) =>
+        Effect.sync(() => {
+          logger.warn("This host could not be registered for the Google sign-in.", toLogValue(failure));
+          return googleHostRefusal(failure.cause);
+        }),
+      ),
+    );
+    if (!googleHostReady())
+      return yield* Effect.fail(refusal ?? new Error(sourceText("error.backend.googleSignInUnavailable")));
   });
   const mcpGoogleSignIn = googleSignIn({
     prepare: () => googleHostLock.withPermit(setUpGoogleHost()),

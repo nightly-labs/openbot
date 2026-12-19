@@ -23,6 +23,7 @@ export const messages = {
   "mcp.signIn.description": "ลงชื่อเข้าใช้บัญชี {name} ของคุณ OpenBot จะได้รับเครื่องมือที่บัญชีนั้นเข้าถึงได้ โดยไม่ได้รับรหัสผ่าน",
   "mcp.signIn.waiting": "กำลังรอเบราว์เซอร์…",
   "mcp.signIn.continue": "ไปที่ {name}",
+  "mcp.signIn.connectAgain": "เชื่อมต่ออีกครั้ง",
   "mcp.signIn.pageDescription": "หน้านี้เปิดอยู่ในเบราว์เซอร์บน {host} ลงชื่อเข้าใช้ที่นี่",
   "mcp.signIn.copyHint": "หากหน้าไม่โหลด ให้คัดลอกลิงก์แล้วเปิดในเบราว์เซอร์อื่น",
   "mcp.signIn.copyLink": "คัดลอกลิงก์",

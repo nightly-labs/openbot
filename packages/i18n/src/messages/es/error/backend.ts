@@ -330,6 +330,12 @@ export const messages = {
     "Primero inicia sesión en tu cuenta de OpenBot. OpenBot la necesita para completar un inicio de sesión con Google.",
   "error.backend.googleSignInUnavailable":
     "OpenBot no pudo completar el inicio de sesión con Google. Inténtalo de nuevo más tarde.",
+  "error.backend.googleSignInHostRemoved":
+    "Este OpenBot se quitó de tu cuenta, así que no puede completar un inicio de sesión con Google. Vuelve a conectarlo para continuar.",
+  "error.backend.googleSignInOtherAccount":
+    "Este OpenBot pertenece a otra cuenta de OpenBot. Inicia sesión con esa cuenta para conectar las apps de Google.",
+  "error.backend.googleSignInServerDeleted":
+    "Se eliminó el servidor local de este equipo, así que no puede completar un inicio de sesión con Google. Restaura el servidor para continuar.",
   "error.backend.googleMcpDailyLimit":
     "{service} alcanzó el límite de hoy de OpenBot para esta cuenta de Google. Volverá a funcionar mañana.",
   "error.backend.googleMcpLimited": "Google limitó el uso de {service} por ahora. Inténtalo de nuevo más tarde.",

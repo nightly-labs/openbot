@@ -468,7 +468,13 @@ Google's answer. The tokens stay on the host, and the MCP traffic goes to Google
 the Google page opens, the host must have a registered host identity. A desktop that is signed in to
 an OpenBot account but was never published gets one then, through `host.register()`, as for
 webhooks. A host with no OpenBot account gets the "sign in to your OpenBot account" text and no
-Google page; it can still save its own sign-in app. To add a
+Google page; it can still save its own sign-in app. When the registration fails for a cause that a
+retry does not fix, the user gets that cause, not "try again later": a host that its owner removed
+from the account (`host_removed`), a host of another account (`host_owner_mismatch` or the local
+owner check), or a deleted local server. For a removed host on this computer, the Marketplace
+dialog shows **Connect again**: it registers the host again as a user action (`events:connect-again`,
+`host.refreshRegistration()`, the same path as the webhook "Connect again"), then opens the Google
+page. The host is not published. To add a
 Google server, add its URL and scopes to `GOOGLE_MCP_SCOPES` and its scopes to the OAuth consent
 screen of the OpenBot Google Cloud project. `bun run test:mcp-google-broker` checks the sign-in.
 
