@@ -129,7 +129,11 @@ export function assistanceModel(
   };
 }
 
-export function estimateMicros(choice: AssistanceChoice, body: string, investigation: boolean) {
+export function estimateMicros(
+  choice: Pick<AssistanceChoice, "provider" | "model">,
+  body: string,
+  investigation: boolean,
+) {
   const input = Buffer.byteLength(body) + 1024;
   const estimate = estimateUsageCost(
     choice.provider,

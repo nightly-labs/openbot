@@ -642,6 +642,17 @@ function awaitingFirstWord(
   );
 }
 
+function ProactivitySetting({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const supported = useMobileWorkspaceSelector((workspace) => workspace.canUseFollowUps(serverId));
+  if (!supported) return null;
+  return (
+    <Button size="sm" variant="secondary" className="self-start" onPress={() => router.push("/settings/proactivity")}>
+      <Button.Label>{t("followUps.title")}</Button.Label>
+    </Button>
+  );
+}
+
 const MessageRow = memo(function MessageRow({
   message,
   isFirstUser,
@@ -948,6 +959,8 @@ const MessageRow = memo(function MessageRow({
       />
     ) : message.kind === "app-suggestion" ? (
       <ChatAppSuggestion key={message.id} serverId={serverId} messageId={message.id} appId={message.appId} />
+    ) : message.kind === "proactivity-setting" ? (
+      <ProactivitySetting key={message.id} serverId={serverId} />
     ) : message.kind === "mcp-sign-in" ? (
       <ChatMcpSignIn key={message.id} serverId={serverId} messageId={message.id} mcpServerId={message.mcpServerId} />
     ) : message.kind === "custom-widget" ? (

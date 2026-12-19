@@ -21,17 +21,25 @@ import {
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { ASSISTANCE_CAPABILITY, type AssistanceChange } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { followUpInstant, followUpLocalDate } from "@openbot/team-client/follow-ups";
-import { Effect, Result } from "effect";
+import { Effect, Option, Result, Schema } from "effect";
 import type { ReminderReference } from "../mailbox-store";
 import type { OpenBotDatabase } from "../openbot-database";
 import type { ForkRoutineRun, RoutineDueSource } from "../routine-timer";
-import { Assistance } from "./assistance";
+import { Assistance, acceptsSuggestion } from "./assistance";
 import { discoverAssistance } from "./assistance-discovery";
-import { compactMail, highPriority, reviewBatch, safeOfferText, separateReferences } from "./assistance-evidence";
-import type { AssistanceModel } from "./assistance-review";
+import {
+  compactMail,
+  highPriority,
+  mailVersion,
+  reviewBatch,
+  safeOfferText,
+  separateReferences,
+} from "./assistance-evidence";
+import { type AssistanceModel, assistanceAccountKey, estimateMicros } from "./assistance-review";
+import { type AssistanceState, fingerprint, type Reservation, resetAt } from "./assistance-store";
 import { statedTimeWithinSevenDays } from "./date-evidence";
 import {
-  budget,
+  changeTimezone,
   DAY,
   delivery,
   editEntry,
@@ -40,35 +48,43 @@ import {
   FollowUpChangeError,
   HOUR,
   iso,
-  keepDailyLimits,
   localTime,
   MINUTE,
   nextCheck,
   nextExpiry,
+  reviewActivity,
+  reviewBeforeAlert,
   today,
 } from "./policy";
+import { finishWatches, matchingReply } from "./reply-watch";
 import {
   type Composer,
   continuesPlan,
   mergeReview,
+  Review,
   type Reviewer,
   type ReviewInput,
   reminderTurnText,
   safeItem,
+  sharesSubject,
 } from "./review";
 import {
   applyPull,
   canReviewText,
   chatSignal,
+  deferMailCheck,
   deferSignals,
   enqueue,
   type FollowUpSources,
   hasPullLink,
   type MailArrival,
   type MailCheck,
+  mailboxLabels,
   mailSignal,
   messageOwner,
   recentSignals,
+  recordReview,
+  reviewDelay,
   reviewProviderKey,
   reviewSchedule,
   selected,
@@ -133,6 +149,14 @@ const POST_CONTEXT = 2 * DAY;
 const CONCURRENT_MEMBERS = 2;
 const AUTOMATIC_ZONE_HOLD = 12 * HOUR;
 const revision = () => randomInt(1, 2 ** 47);
+const decodeMailReview = Schema.decodeUnknownOption(Schema.fromJsonString(Review));
+
+function awaitingReply(state: FollowUpState, agentId: string) {
+  return state.items.some(
+    ({ item, wait }) =>
+      item.agentId === agentId && item.state === "open" && item.topic === "waiting" && !wait?.settledAt,
+  );
+}
 
 function selectedItems(state: FollowUpState): FollowUpEntry[] {
   const { topics } = state.settings;
@@ -176,6 +200,7 @@ export class FollowUps implements RoutineDueSource {
       read: (id) => this.#read(id),
       save: (id, state, notify) => this.#save(id, state, notify),
       allowed: (id, agentId) => this.#canChat(id, agentId),
+      reviewing: (id) => this.#reviewing.has(id),
       holding: (id, agentId) => this.#holding(id)(agentId),
       messages: (id, agentId, ids) => this.#messages(id, agentId, ids),
       emit: (id, state, alert, posts) => this.#emit(id, state, alert, posts, alert ? ASSISTANCE_CAPABILITY : undefined),
@@ -225,27 +250,39 @@ export class FollowUps implements RoutineDueSource {
   }
 
   #deliveryChecks(memberId: string, state: FollowUpState) {
-    let primary: string | null | undefined;
-    let pending: Map<string, string> | undefined;
+    let saved: AssistanceState | null | undefined;
+    const assistance = () => {
+      if (saved === undefined) saved = this.#assistance.store.read(memberId, this.#now());
+      return saved;
+    };
+    const pending = new Map<string, Map<string, string>>();
     return {
+      lastContact: () => assistance()?.contacts.at(-1),
+      canContact: (agentId: string) => {
+        const settings = assistance()?.settings;
+        return settings?.agentId !== agentId || settings.contact;
+      },
       chatting: this.#holding(memberId),
-      canChange: (item: FollowUpItem, signal: FollowUpSignal) => {
-        if (primary === undefined)
-          primary = this.#assistance.store.read(memberId, this.#now())?.settings.agentId ?? null;
-        if (item.agentId !== primary) return true;
-        pending ??= this.#assistance.texts(
-          memberId,
-          primary,
-          state.pending.filter((row) => row.agentId === primary && !row.mail).map((row) => row.messageId),
-        );
-        const text = pending.get(signal.messageId);
+      canChange: ({ item }: FollowUpEntry, signal: FollowUpSignal) => {
+        const { agentId } = item;
+        let texts = pending.get(agentId);
+        if (!texts) {
+          texts = this.#assistance.texts(
+            memberId,
+            agentId,
+            state.pending.filter((row) => row.agentId === agentId && !row.mail).map((row) => row.messageId),
+          );
+          pending.set(agentId, texts);
+        }
+        const text = texts.get(signal.messageId);
         return !text || !separateReferences(item.evidence, text);
       },
     };
   }
 
-  #proactivityNote(memberId: string, state: FollowUpState, agentId: string, text: string): string {
+  #proactivityNote(memberId: string, state: FollowUpState, agent: AgentSummary, text: string): string {
     const { settings } = state;
+    const { id: agentId } = agent;
     if (
       !this.options.turn ||
       !settings.alerts ||
@@ -255,14 +292,20 @@ export class FollowUps implements RoutineDueSource {
     )
       return NO_PROMISE;
     const now = this.#now();
-    const { day, reviews } = budget(state, now);
-    if (reviews >= FOLLOW_UP_LIMITS.dailyReviews) return NO_PROMISE;
+    const day = localTime(now, settings.timezone).slice(0, 10);
     const time = statedTimeWithinSevenDays(text, day);
-    if (!time || time.slice(0, 10) === state.alertDay) return NO_PROMISE;
+    if (!time) return NO_PROMISE;
     const hour = Number(time.slice(11, 13));
     if (hour < settings.startHour + 1 || hour >= settings.endHour) return NO_PROMISE;
     const due = followUpInstant(time, settings.timezone);
     if (!due || Date.parse(due) < now + HOUR) return NO_PROMISE;
+    if (
+      state.pending.some(
+        (signal) => !signal.mail && signal.agentId === agentId && signal.retryAt && signal.retryAt >= due,
+      )
+    )
+      return NO_PROMISE;
+    if (!this.#assistance.canPromise(memberId, agent, text)) return NO_PROMISE;
     return `${PROACTIVITY_NOTE} Only if ${time} is the user's own new deadline, you may say "I'll check in before then." Skip this for an event time, a hypothetical, a change, or a completed or cancelled plan. Do not say a reminder was saved, offer to set one or ask for their time zone.`;
   }
 
@@ -536,6 +579,16 @@ export class FollowUps implements RoutineDueSource {
       );
     }
     state = this.#validSources(memberId, state);
+    if (state.issue === "budget") {
+      const now = this.#now();
+      const primary = this.#assistance.store.read(memberId, now)?.settings.agentId;
+      const pending = state.pending.map((signal) =>
+        signal.mail && signal.agentId !== primary && signal.retryAt && !signal.attempts && !signal.mailReview
+          ? { ...signal, retryAt: undefined }
+          : signal,
+      );
+      state = { ...state, pending, issue: null, reviewAt: reviewSchedule(pending, iso(now)).next };
+    }
     if (state !== raw) this.#save(memberId, state, false);
     return state;
   }
@@ -559,10 +612,9 @@ export class FollowUps implements RoutineDueSource {
       const next = automatic ? defaultFollowUpPreferences(preferences.timezone) : preferences;
       const included = state.included ?? state.settings.enabled;
       const settings = settingsFor(state.settings, next, included);
-      const withLimits = keepDailyLimits(state, settings.timezone, now);
       state = selected(
         {
-          ...withLimits,
+          ...changeTimezone(state, settings.timezone, now),
           ...(automatic ? { zoneAt: iso(now) } : {}),
           preferences: next,
           included,
@@ -612,6 +664,7 @@ export class FollowUps implements RoutineDueSource {
     const now = this.#now();
     const topics = state.settings.topics;
     const items = selectedItems(state);
+    const issue = state.issue === "mail" && !state.pending.some((signal) => signal.mail) ? null : state.issue;
     const showPulls = state.settings.github && topics.includes("waiting");
     const inUse = new Set([...(state.settings.agentIds ?? []), ...items.map((entry) => entry.item.agentId)]);
     if (state.settings.mailAgentId) inUse.add(state.settings.mailAgentId);
@@ -640,9 +693,13 @@ export class FollowUps implements RoutineDueSource {
         .map(({ pull: { repo, number } }) => ({ repo, number })),
       lastCheckedAt: state.lastCheckedAt,
       nextCheckAt: state.settings.enabled ? nextCheck(state, now, this.#deliveryChecks(memberId, state)) : null,
-      reviewsToday: budget(state, now).reviews,
-      issue: state.issue,
-      mailboxes: (mailboxes ?? []).map((box) => ({ ...box, address: this.options.redact(box.address).slice(0, 320) })),
+      reviewsToday: Math.min(reviewActivity(state, now).reviews, FOLLOW_UP_LIMITS.dailyReviews),
+      issue:
+        state.pending.some((signal) => signal.mailReview) ||
+        items.some((entry) => entry.item.state === "open" && entry.verificationFailed)
+          ? "mail"
+          : issue,
+      mailboxes: mailboxLabels(mailboxes ?? [], this.options.redact),
       githubAvailable,
     };
   }
@@ -668,7 +725,7 @@ export class FollowUps implements RoutineDueSource {
     const mailAgent = settings.mailAgentId ? this.options.agent(settings.mailAgentId) : null;
     return selected(
       {
-        ...keepDailyLimits(state, state.preferences?.timezone ?? settings.timezone, now),
+        ...changeTimezone(state, state.preferences?.timezone ?? settings.timezone, now),
         ...(state.parked ? { parked: { ...state.parked, resume: null } } : {}),
         mailProviderKey: mailAgent ? reviewProviderKey(mailAgent) : null,
         included: settings.enabled,
@@ -718,10 +775,9 @@ export class FollowUps implements RoutineDueSource {
           .filter((agent) => this.#canChat(memberId, agent.id))
           .slice(0, FOLLOW_UP_LIMITS.agents);
       const fresh = recentSignals(this.options.database, this.#senders(memberId), agents, now);
-      state = enqueue(state, fresh, iso(now));
+      state = enqueue(state, fresh, now);
       state = {
         ...state,
-        reviewAt: state.pending.length ? iso(now) : null,
         watches: state.watches.map((pull) => ({ ...pull, nextCheck: iso(now) })),
         items: state.items.map((entry) =>
           entry.mail && entry.item.state === "open" ? { ...entry, verifyAt: iso(now) } : entry,
@@ -791,6 +847,11 @@ export class FollowUps implements RoutineDueSource {
     this.options.arm();
   }
 
+  resumeLimitedReviews(): void {
+    this.#background(() => this.#store.resumeLimitedReviews(iso(this.#now())));
+    this.#background(() => this.#assistance.reconcileUsage());
+  }
+
   reconcile(): void {
     this.#background(() => {
       for (const memberId of this.#store.members()) {
@@ -818,8 +879,10 @@ export class FollowUps implements RoutineDueSource {
     state: FollowUpState,
     agentId: string,
     threadId: string,
+    text: string,
     replyTo: string | null | undefined,
   ): string | null {
+    if (!state.posts?.length) return null;
     const agent = this.options.agent(agentId);
     if (!agent || this.options.sources?.soleViewer?.(memberId, agentId) !== true) return null;
     const providerKey = reviewProviderKey(agent);
@@ -845,6 +908,10 @@ export class FollowUps implements RoutineDueSource {
         item.updatedAt <= record.at,
     );
     if (!active.length || active.length !== record.itemIds.length) return null;
+    if (!replyTo && !active.some(({ item }) => sharesSubject(`${item.title} ${item.evidence}`, text, 2))) {
+      if (!acceptsSuggestion(text) || !this.#assistance.followsPost(agentId, threadId, text, record.messageId))
+        return null;
+    }
     const [message] = this.options.database.readConversationMessages(agentId, threadId, [record.messageId]);
     if (!message) return null;
     if (!record.used)
@@ -889,21 +956,20 @@ export class FollowUps implements RoutineDueSource {
       if (!stored && this.options.sources.canStart?.(memberId) === false) return;
       const state = stored ?? initialState(this.options.timezone?.());
       if (!state.settings.enabled || (state.settings.agentIds && !state.settings.agentIds.includes(agentId))) return;
-      const earlier = [
+      guidance =
         this.#assistance.reply(memberId, state, agentId, threadId, text, replyTo) ??
-          this.#postContext(memberId, state, agentId, threadId, replyTo),
-        canReviewText(text) && this.#proactivityNote(memberId, state, agentId, text),
-      ]
-        .filter(Boolean)
-        .join("\n");
-      guidance = earlier || null;
+        this.#postContext(memberId, state, agentId, threadId, text, replyTo);
+      if (guidance || !canReviewText(text)) return;
+      if (highPriority(text)) guidance = this.#proactivityNote(memberId, state, agent, text);
       const providerKey = reviewProviderKey(agent);
       const now = this.#now();
+      const waiting = state.settings.topics.includes("waiting");
       const pending = state.pending.filter(
         (s) => !s.mail && s.agentId === agentId && s.providerKey === providerKey && Date.parse(s.at) + 7 * DAY > now,
       );
       const items = selectedItems(state).filter(
-        ({ item, providerKey: key }) =>
+        ({ item, providerKey: key, wait }) =>
+          !wait?.settledAt &&
           key === providerKey &&
           item.agentId === agentId &&
           item.state === "open" &&
@@ -912,25 +978,39 @@ export class FollowUps implements RoutineDueSource {
           (!item.snoozedUntil || Date.parse(item.snoozedUntil) <= now) &&
           expires(item) > now,
       );
-      if (!pending.length && !items.length) return;
-      const valid = this.#validSources(memberId, { ...state, pending, items, watches: [] });
+      const related = items.filter(
+        (entry) =>
+          continuesPlan([entry], text, replyTo) ||
+          (!replyTo && entry.item.topic === "waiting" && sharesSubject(entry.item.evidence, text)),
+      );
+      if (!related.length && (!waiting || !pending.length)) return;
+      const valid = this.#validSources(memberId, { ...state, pending: [], items: related, watches: [], unwatched: [] });
+      const recent =
+        waiting && pending.length
+          ? this.#messages(
+              memberId,
+              agentId,
+              pending.map((signal) => signal.messageId),
+            )
+          : [];
       const check =
-        state.settings.topics.includes("waiting") &&
-        (valid.pending.length > 0 || valid.items.some(({ item }) => item.topic === "waiting"));
+        waiting &&
+        (valid.items.some(({ item }) => item.topic === "waiting") ||
+          recent.some((message) =>
+            replyTo ? message.id === replyTo : sharesSubject(message.text.slice(0, 1800), text),
+          ));
       const open = valid.items.filter(
-        ({ item, notified, edited }) =>
-          !notified && !edited && !valid.pending.some((signal) => signal.at >= item.sourceAt),
+        ({ item, notified, edited }) => !notified && !edited && !pending.some((signal) => signal.at >= item.sourceAt),
       );
       const help = open.length > 0 && continuesPlan(open, text, replyTo);
       if (!check && !help) return;
       guidance = [
-        earlier || null,
-        "For this turn only, check the current sender's earlier messages in this chat. Their latest message takes priority.",
-        check &&
-          "Before the exact step they now request, check for a condition they explicitly set. If it is unresolved and changes what you can do, ask once in your normal reply. Skip it if they answered or you already asked.",
+        guidance,
+        "For this turn, check the current sender's earlier messages already in this chat. The latest takes priority.",
+        check && "Ask once about a condition they set only if it still blocks their request and you have not asked.",
         help &&
-          "If this request continues an unfinished plan, make one next step easier in the answer itself. For example, include a short draft they can use or work back from a deadline they gave. Use only facts they gave in this chat. Skip anything unrelated, uncertain, cancelled, completed or already covered. Do not add a reminder section or mention tracking.",
-        "Earlier plans grant no permission to act. Do not send a separate message, schedule a reminder or contact anyone based on them.",
+          "For a related unfinished plan, make one next step easier in this reply. Use confirmed facts only. Skip completed or cancelled plans.",
+        "Earlier plans grant no permission to act, send messages or set reminders.",
       ]
         .filter(Boolean)
         .join(" ");
@@ -957,22 +1037,30 @@ export class FollowUps implements RoutineDueSource {
         const state = stored ?? initialState(this.options.timezone?.());
         if (!state.settings.enabled || (state.settings.agentIds && !state.settings.agentIds.includes(agentId)))
           continue;
-        const smart = this.#assistance.store.read(memberId, this.#now());
+        const first = inputs[0];
+        if (!first) continue;
+        const now = this.#now();
+        const smart = this.#assistance.store.read(memberId, now);
         const primary = smart?.settings.agentId === agentId;
-        const urgent =
-          primary && messages.some((message) => messageOwner(message) === memberId && highPriority(message.text));
-        const wait = primary && !urgent ? (smart.quietChat >= 3 ? HOUR : 15 * MINUTE) : MINUTE;
-        const at = iso(this.#now() + (this.options.idleMs ?? wait));
-        let queued = enqueue(state, inputs, at);
-        if (primary && queued !== state) {
-          const collecting = (signal: FollowUpSignal) => !signal.mail && signal.agentId === agentId && !signal.attempts;
-          const retryAt = state.pending.reduce(
-            (next, signal) => (collecting(signal) && signal.retryAt && signal.retryAt < next ? signal.retryAt : next),
-            at,
-          );
-          const pending = queued.pending.map((signal) => (collecting(signal) ? { ...signal, retryAt } : signal));
-          queued = { ...queued, pending, reviewAt: reviewSchedule(pending, iso(this.#now())).next };
-        }
+        const open = state.items.filter(
+          ({ item, providerKey }) =>
+            item.agentId === agentId &&
+            item.state === "open" &&
+            providerKey === first.providerKey &&
+            item.source === "chat" &&
+            state.settings.topics.includes(item.topic),
+        );
+        const priority = messages.some(
+          (message) =>
+            messageOwner(message) === memberId &&
+            (highPriority(message.text) ||
+              (open.length && continuesPlan(open, message.text, message.replyToMessageId))),
+        );
+        const normal = priority ? MINUTE : reviewDelay(state, first, now, primary);
+        const delay =
+          this.options.idleMs ??
+          (primary && !smart.settings.contact ? normal : reviewBeforeAlert(open, state.settings, now, normal));
+        const queued = enqueue(state, inputs, now, { delay, priority });
         if (queued !== state) this.#save(memberId, queued);
       }
     });
@@ -1029,16 +1117,13 @@ export class FollowUps implements RoutineDueSource {
           const inputs = arrivals
             .filter((arrival) => arrival.accountId === accountId)
             .flatMap((arrival) => mailSignal(agent, arrival) ?? []);
-          const smart = this.#assistance.store.read(memberId, this.#now());
-          const delay =
-            smart?.settings.agentId === agentId &&
-            smart.quietMail >= 3 &&
-            !state.items.some(
-              ({ item }) => item.agentId === agentId && item.state === "open" && item.topic === "waiting",
-            )
-              ? HOUR
-              : MINUTE;
-          const queued = enqueue(state, inputs, iso(this.#now() + delay));
+          const first = inputs[0];
+          if (!first) continue;
+          const now = this.#now();
+          const watching = state.items.some(({ wait }) => wait && !wait.settledAt);
+          const priority = awaitingReply(state, agentId);
+          const delay = watching ? 0 : priority ? MINUTE : reviewDelay(state, first, now);
+          const queued = enqueue(state, inputs, now, { delay, priority });
           if (queued !== state) this.#save(memberId, queued);
         }
       }
@@ -1122,6 +1207,12 @@ export class FollowUps implements RoutineDueSource {
     }
     let state = this.#read(memberId);
     if (!state.settings.enabled) return this.#save(memberId, state, false);
+    const settled = finishWatches(state, this.#now());
+    if (settled !== state) {
+      state = settled;
+      this.#save(memberId, state, false);
+    }
+    if (state.pending.length) this.#assistance.reconcileUsage(memberId, state);
     const current = () => this.#current(memberId, state.revision, active);
     const at = iso(this.#now());
     const waiting = state.settings.topics.includes("waiting");
@@ -1164,25 +1255,39 @@ export class FollowUps implements RoutineDueSource {
     state = {
       ...state,
       alertDay: day,
-      items: state.items.map((entry) => (notify.has(entry.item.id) ? { ...entry, notified: true } : entry)),
+      items: state.items.map((entry) =>
+        notify.has(entry.item.id) ? { ...entry, notified: true, notifiedAt: iso(now), privateAlerted: false } : entry,
+      ),
     };
     this.#save(memberId, state, false);
     const posted = yield* this.#post(memberId, state, notify, current);
     const final = current();
     if (!final) return;
     const remaining = this.#stillDue(memberId, final, state, notify);
-    const alert = final.privateAlertDay !== day && [...remaining].some((id) => !posted.items.has(id));
+    const alerts = new Set([...remaining].filter((id) => !posted.items.has(id)));
     if (!remaining.size && !posted.items.size) {
       this.#save(memberId, {
         ...final,
         alertDay: latest.alertDay,
-        items: final.items.map((entry) => (notify.has(entry.item.id) ? { ...entry, notified: false } : entry)),
+        items: final.items.map((entry) =>
+          notify.has(entry.item.id) && entry.notifiedAt === iso(now)
+            ? { ...entry, notified: false, notifiedAt: undefined }
+            : entry,
+        ),
       });
       return;
     }
-    if (alert) this.#save(memberId, { ...final, privateAlertDay: day }, false);
-    this.#emit(memberId, final, alert, posted.posts);
+    const delivered = alerts.size ? this.#markAlerted(final, alerts) : final;
+    if (alerts.size) this.#save(memberId, delivered, false);
+    this.#emit(memberId, delivered, alerts.size > 0, posted.posts);
   });
+
+  #markAlerted(state: FollowUpState, ids: ReadonlySet<string>): FollowUpState {
+    return {
+      ...state,
+      items: state.items.map((entry) => (ids.has(entry.item.id) ? { ...entry, privateAlerted: true } : entry)),
+    };
+  }
 
   #stillDue(memberId: string, latest: FollowUpState, claimed: FollowUpState, notify: ReadonlySet<string>) {
     const versions = claimed.items.filter(({ item }) => notify.has(item.id)).map(({ item }) => item);
@@ -1196,7 +1301,7 @@ export class FollowUps implements RoutineDueSource {
         !entry.notified ||
         !versions.some(({ id, updatedAt }) => id === entry.item.id && updatedAt === entry.item.updatedAt),
     }));
-    return delivery({ ...state, alertDay: "", items }, this.#now(), this.#deliveryChecks(memberId, state)).notify;
+    return delivery({ ...state, items }, this.#now(), this.#deliveryChecks(memberId, state), true).notify;
   }
 
   reminderText(agent: AgentSummary, threadId: string, ref: ReminderReference): string | null {
@@ -1228,9 +1333,16 @@ export class FollowUps implements RoutineDueSource {
       const { memberId, day } = ref;
       if (!this.options.sources?.active(memberId)) return;
       const state = this.#read(memberId);
-      if (!state.settings.enabled || state.alertDay !== day || state.privateAlertDay === day) return;
-      if (!this.#dueVersions(memberId, state, ref.items).size) return;
-      this.#save(memberId, { ...state, privateAlertDay: day }, true, true);
+      if (!state.settings.enabled || state.alertDay !== day) return;
+      const due = this.#dueVersions(memberId, state, ref.items);
+      if (
+        !state.items.some(
+          (entry) =>
+            due.has(entry.item.id) && !entry.privateAlerted && (entry.notifiedAt || state.privateAlertDay !== day),
+        )
+      )
+        return;
+      this.#save(memberId, this.#markAlerted(state, due), true, true);
     });
   }
 
@@ -1277,7 +1389,9 @@ export class FollowUps implements RoutineDueSource {
       };
       if (!allowed()) continue;
       const primary = this.#assistance.primary(memberId, agentId);
-      if (!primary && turn && shown.every((item) => item.source === "chat")) {
+      const results = new Set(state.items.filter(({ wait }) => wait?.settledAt).map(({ item }) => item.id));
+      const local = primary || shown.some((item) => results.has(item.id));
+      if (!local && turn && shown.every((item) => item.source === "chat")) {
         const ref = {
           memberId,
           threadId: thread,
@@ -1289,21 +1403,25 @@ export class FollowUps implements RoutineDueSource {
         continue;
       }
       if (!post) continue;
-      const text = primary
+      const text = local
         ? shown
             .map((item) => {
+              if (results.has(item.id)) {
+                if (!item.draft || shown.length > 1) return item.reason;
+                const message = `${item.reason}\n\n> ${item.draft.replaceAll("\n", "\n> ")}`;
+                return message.length <= 700 ? message : item.reason;
+              }
               const due = item.dueAt && followUpLocalDate(item.dueAt, state.settings.timezone);
               return [due?.replace("T", " "), item.title, item.reason].filter(Boolean).join(" · ");
             })
             .join("\n")
-            .slice(0, 700)
         : compose
           ? yield* compose({ agent, settings: state.settings, now: this.#now(), items: shown, current: allowed }).pipe(
               Effect.orElseSucceed(() => ""),
             )
           : "";
       const body = this.options.redact(text).trim();
-      if (!body || (primary && !safeOfferText(body)) || !allowed()) continue;
+      if (!body || (local && (body.length > 700 || !safeOfferText(body))) || !allowed()) continue;
       const turnId = `proactive-${randomUUID()}`;
       const at = iso(this.#now());
       const threadId = post(agentId, {
@@ -1384,6 +1502,7 @@ export class FollowUps implements RoutineDueSource {
           {
             ...other,
             verifyAt: null,
+            verificationFailed: false,
             item: { ...other.item, state: "done", updatedAt: iso(now), pinned: false, snoozedUntil: null },
           },
         ];
@@ -1394,11 +1513,45 @@ export class FollowUps implements RoutineDueSource {
       {
         ...state,
         items,
-        issue: failed ? "mail" : state.issue === "mail" ? null : state.issue,
         lastCheckedAt: failed ? state.lastCheckedAt : iso(now),
       },
       false,
     );
+  });
+
+  readonly #review = Effect.fn("FollowUps.reviewStandard")(function* (
+    this: FollowUps,
+    memberId: string,
+    input: ReviewInput,
+  ) {
+    const adapter = this.options.assistance;
+    const { agent } = input;
+    const account = assistanceAccountKey(agent);
+    const store = this.#assistance.store;
+    let reservation: Reservation | undefined;
+    let hold: FollowUpSignal["sharedHold"];
+    const start = (model: string, body: string) => {
+      if (!adapter) return;
+      if (reservation || hold || !adapter.available(agent, model)) return null;
+      const estimate = estimateMicros({ provider: agent.provider, model }, body, false);
+      const charge = store.reserveSharedReview(memberId, agent.id, account, this.#now(), estimate);
+      if (typeof charge === "string") {
+        hold = { account, reason: charge };
+        return null;
+      }
+      reservation = charge;
+      return charge.id;
+    };
+    const response = yield* Effect.result(
+      this.options.review(input, start).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            if (reservation && adapter) this.#assistance.settle(reservation, adapter);
+          }),
+        ),
+      ),
+    );
+    return { response, hold };
   });
 
   readonly #discover = Effect.fn("FollowUps.discover")(function* (
@@ -1410,15 +1563,11 @@ export class FollowUps implements RoutineDueSource {
     const now = this.#now();
     const { available, next } = reviewSchedule(state.pending, iso(now));
     const primaryId = this.#assistance.store.read(memberId, now)?.settings.agentId;
-    const priority = primaryId && available.find((signal) => signal.agentId === primaryId && !signal.mail);
-    const approvedMail =
-      primaryId &&
-      state.items.some(({ item }) => item.agentId === primaryId && item.topic === "waiting" && item.state === "open") &&
-      available.find((signal) => signal.agentId === primaryId && signal.mail);
+    const watching = state.items.some(({ wait }) => wait && !wait.settledAt);
+    const waitingMail = watching && available.find((signal) => signal.mail);
     const first =
-      priority ||
-      approvedMail ||
-      (primaryId && budget(state, now).reset && available.find((signal) => signal.agentId === primaryId)) ||
+      waitingMail ||
+      available.find((signal) => signal.priority) ||
       available.find((input) => !input.mail) ||
       available[0];
     if (!first) return this.#save(memberId, { ...state, reviewAt: next }, false);
@@ -1432,23 +1581,13 @@ export class FollowUps implements RoutineDueSource {
       ? [first]
       : available
           .filter((signal) => signal.agentId === agentId && !signal.mail)
-          .sort((a, b) => a.at.localeCompare(b.at))
-          .slice(0, primary ? FOLLOW_UP_LIMITS.pending : 12);
+          .sort((a, b) => a.at.localeCompare(b.at));
     const keys = new Set(batch.map(signalKey));
     const known = new Set(state.pending.map(signalKey));
-    const { day, reviews, reset: oldReset } = budget(state, now);
-    const primaryNext =
-      primaryId &&
-      reviewSchedule(
-        state.pending.filter((signal) => signal.agentId === primaryId),
-        iso(now),
-      ).next;
-    const reset = primary ? null : oldReset && primaryNext && primaryNext < oldReset ? primaryNext : oldReset;
     let incoming: Extract<MailCheck, { kind: "pending" }> | null = null;
-    if (first.mail && reset) return this.#save(memberId, { ...state, issue: "budget", reviewAt: reset }, false);
     const inputs: ReviewInput["sources"][number][] = [];
     if (first.mail) {
-      const mail = yield* Effect.result(sources.readMail(first.mail, primary));
+      const mail = yield* Effect.result(sources.readMail(first.mail, primary || watching));
       const latest = current();
       if (!latest) return;
       state = latest;
@@ -1477,8 +1616,7 @@ export class FollowUps implements RoutineDueSource {
         inputs.push({ signal, text: text.slice(0, 1800), truncated: text.length > 1800 });
       }
     }
-    const { sources: selected, deferred } =
-      primary && !first.mail ? reviewBatch(inputs) : { sources: inputs, deferred: [] };
+    const { sources: selected, deferred } = first.mail ? { sources: inputs, deferred: [] } : reviewBatch(inputs);
     const delayed = new Set(deferred.map(({ signal }) => signalKey(signal)));
     for (const key of delayed) keys.delete(key);
     const consume = (latest: FollowUpState, issue: FollowUpIssue | null): FollowUpState => {
@@ -1494,10 +1632,8 @@ export class FollowUps implements RoutineDueSource {
         lastCheckedAt: iso(this.#now()),
       };
     };
-    if (!inputs.length) return this.#save(memberId, consume(state, null), false);
-    if (reset) return this.#save(memberId, { ...state, issue: "budget", reviewAt: reset }, false);
-    if (!primary && !this.options.spare(agentId))
-      return this.#save(memberId, deferSignals(state, keys, this.#now(), "capacity"), false);
+    if (!selected.some(({ text }) => /[\p{L}\p{N}]/u.test(text)))
+      return this.#save(memberId, consume(state, null), false);
     const permitted = () => {
       const latest = current();
       const fresh = this.options.agent(agentId);
@@ -1535,7 +1671,11 @@ export class FollowUps implements RoutineDueSource {
       open: first.mail
         ? []
         : state.items
-            .filter((entry) => entry.providerKey === first.providerKey)
+            .filter(
+              (entry) =>
+                entry.providerKey === first.providerKey &&
+                (primary || selected.some(({ text }) => !separateReferences(entry.item.evidence, text))),
+            )
             .map((entry) => entry.item)
             .filter(
               (item) =>
@@ -1546,6 +1686,27 @@ export class FollowUps implements RoutineDueSource {
             )
             .slice(0, 20),
     };
+    if (watching && first.mail && incoming) {
+      const id = matchingReply(state, first, incoming, this.#now());
+      if (id) {
+        const checked = yield* Effect.result(sources.readMail(first.mail, true));
+        const latest = permitted();
+        if (!latest) return;
+        if (Result.isFailure(checked))
+          return this.#save(memberId, deferSignals(latest, keys, this.#now(), "mail"), false);
+        const confirmed =
+          checked.success.kind === "pending" &&
+          checked.success.sentName === incoming.sentName &&
+          checked.success.sentSubject === incoming.sentSubject &&
+          mailVersion(checked.success, this.options.redact) === mailVersion(incoming, this.options.redact) &&
+          matchingReply(latest, first, checked.success, this.#now()) === id;
+        return this.#save(
+          memberId,
+          consume(finishWatches(latest, this.#now(), confirmed ? id : undefined), null),
+          false,
+        );
+      }
+    }
     if (primary) {
       if (!first.mail) this.#save(memberId, state, false);
       return yield* discoverAssistance(this.#assistance, {
@@ -1558,18 +1719,71 @@ export class FollowUps implements RoutineDueSource {
         consume: (latest) => consume(latest, null),
       });
     }
+    if (
+      !first.mail &&
+      !state.settings.focus &&
+      selected.every(
+        ({ text, truncated }) =>
+          !truncated &&
+          /[?？؟]\s*$/u.test(text) &&
+          !highPriority(text) &&
+          !input.open.some((item) => sharesSubject(`${item.title} ${item.evidence}`, text)),
+      )
+    )
+      return this.#save(memberId, consume(state, null), false);
+    const mailKey =
+      incoming &&
+      fingerprint(
+        "mail",
+        first.providerKey,
+        first.mail,
+        state.settings,
+        mailVersion(incoming, this.options.redact),
+        inputs[0]?.text,
+      );
+    const cached = first.mailReview;
+    if (cached) {
+      const result = cached.key === mailKey ? Option.getOrNull(decodeMailReview(cached.answer)) : null;
+      const items = result ? mergeReview(input, result, state, now, this.options.redact) : state.items;
+      const checked = result ? recordReview(state, first, now, items !== state.items) : state;
+      return this.#save(memberId, consume({ ...checked, items }, null), false);
+    }
+    if (!this.options.spare(agentId))
+      return this.#save(memberId, deferSignals(state, keys, this.#now(), "capacity"), false);
+    const { day, reviews } = reviewActivity(state, now);
     this.#save(memberId, { ...state, day, reviews: reviews + 1, reviewAt: iso(now + HOUR) }, false);
-    const response = yield* Effect.result(this.options.review(input));
+    const { response, hold } = yield* this.#review(memberId, input);
     let latest = permitted();
     if (!latest) return;
+    if (hold) {
+      const time = this.#now();
+      const store = this.#assistance.store;
+      const reset = resetAt(store.account(hold.account, time).usage);
+      const retryAt =
+        hold.reason === "usage" && store.unsettledMembers(time, hold.account).length > 0
+          ? iso(Math.min(Date.parse(reset), time + 15 * MINUTE))
+          : reset;
+      const pending = latest.pending.map((signal) =>
+        keys.has(signalKey(signal)) ? { ...signal, sharedHold: hold, retryAt } : signal,
+      );
+      return this.#save(
+        memberId,
+        { ...latest, reviews, pending, reviewAt: reviewSchedule(pending, iso(time)).next },
+        false,
+      );
+    }
     if (Result.isFailure(response))
       return this.#save(memberId, deferSignals(latest, keys, this.#now(), "provider"), false);
-    if (first.mail && response.success.items.length) {
+    if (first.mail && mailKey && response.success.items.length) {
       const confirmed = yield* Effect.result(sources.readMail(first.mail));
       latest = permitted();
       if (!latest) return;
       if (Result.isFailure(confirmed))
-        return this.#save(memberId, deferSignals(latest, keys, this.#now(), "mail"), false);
+        return this.#save(
+          memberId,
+          deferMailCheck(latest, keys, this.#now(), mailKey, response.success, this.options.redact),
+          false,
+        );
       if (
         confirmed.success.kind !== "pending" ||
         this.options.redact(confirmed.success.text).slice(0, 4000) !== inputs[0]?.text
@@ -1578,12 +1792,13 @@ export class FollowUps implements RoutineDueSource {
     }
     if (
       !first.mail &&
-      batch.length < 12 &&
+      !deferred.length &&
       latest.pending.some((signal) => signal.agentId === agentId && !signal.mail && !known.has(signalKey(signal)))
     ) {
       return this.#save(memberId, { ...latest, reviewAt: iso(this.#now() + (this.options.idleMs ?? MINUTE)) }, false);
     }
     const items = mergeReview(input, response.success, latest, this.#now(), this.options.redact);
-    this.#save(memberId, consume({ ...latest, items }, null), false);
+    const checked = recordReview(latest, first, this.#now(), items !== latest.items);
+    this.#save(memberId, consume({ ...checked, items }, null), false);
   });
 }

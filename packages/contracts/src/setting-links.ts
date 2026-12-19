@@ -18,6 +18,7 @@ export const SETTING_LINK_SCOPES = {
   "appearance.chat-background": "app",
   "appearance.chat-backdrop": "app",
   "appearance.logo-color": "app",
+  "proactivity.enabled": "app",
   "notifications.desktop": "app",
   "notifications.preview": "app",
   "notifications.task-sound": "app",

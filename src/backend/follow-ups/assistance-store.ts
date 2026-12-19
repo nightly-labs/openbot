@@ -140,7 +140,6 @@ export interface MeasuredUsage {
 export interface Reservation extends Schema.Schema.Type<typeof PendingCharge> {
   memberId: string;
   day: string;
-  limited: boolean;
 }
 
 function blocked(totals: Totals, limit: number | null, estimate: number | null) {
@@ -148,6 +147,17 @@ function blocked(totals: Totals, limit: number | null, estimate: number | null) 
   if (estimate === null) return "pricing";
   if (totals.unknown) return "usage";
   return totals.costMicros + totals.reservedMicros + estimate > limit * 10000 ? "limit" : null;
+}
+
+function hold(totals: Totals, id: string, micros: number, investigation: boolean): Totals {
+  return {
+    ...totals,
+    reservations: [...totals.reservations, id].slice(-60),
+    reservedMicros: totals.reservedMicros + micros,
+    unknown: totals.unknown + 1,
+    reviews: totals.reviews + Number(!investigation),
+    investigations: totals.investigations + Number(investigation),
+  };
 }
 
 export class AssistanceStore {
@@ -186,6 +196,20 @@ export class AssistanceStore {
     return { ...account, usage: spending(now, account.usage) };
   }
 
+  unsettledMembers(now: number, providerKey: string | null) {
+    return databaseRows(
+      this.database.connection
+        .prepare(
+          `SELECT member_id FROM proactive_assistance
+           WHERE json_extract(state_json, '$.usage.day') >= ? AND EXISTS (
+             SELECT 1 FROM json_each(state_json, '$.unsettled')
+             WHERE ? IS NULL OR json_extract(value, '$.providerKey') = ?
+           )`,
+        )
+        .all(iso(now).slice(0, 10), providerKey, providerKey),
+    ).map((row) => requiredStringColumn(row, "member_id"));
+  }
+
   deferredMembers(providerKey: string, usageOnly: boolean) {
     return databaseRows(
       this.database.connection
@@ -193,6 +217,19 @@ export class AssistanceStore {
           "SELECT member_id FROM proactive_assistance WHERE json_extract(state_json, '$.providerKey') = ? AND json_extract(state_json, '$.issue') IN ('limit', 'pricing', 'usage') AND (? = 0 OR json_extract(state_json, '$.issue') = 'usage')",
         )
         .all(providerKey, Number(usageOnly)),
+    ).map((row) => requiredStringColumn(row, "member_id"));
+  }
+
+  deferredReviews(key: string, usageOnly: boolean) {
+    return databaseRows(
+      this.database.connection
+        .prepare(
+          `SELECT member_id FROM proactive_follow_ups WHERE EXISTS (
+         SELECT 1 FROM json_each(state_json, '$.pending') WHERE json_extract(value, '$.sharedHold.account') = ?
+         AND (? = 0 OR json_extract(value, '$.sharedHold.reason') = 'usage')
+       )`,
+        )
+        .all(key, Number(usageOnly)),
     ).map((row) => requiredStringColumn(row, "member_id"));
   }
 
@@ -204,11 +241,11 @@ export class AssistanceStore {
       .run(key, JSON.stringify(account));
   }
 
-  budgetIssue(state: AssistanceState, account: typeof Account.Type, estimate: number | null) {
+  budgetIssue(state: AssistanceState | null, account: typeof Account.Type, estimate: number | null) {
     return (
-      blocked(state.usage, state.settings.dailyLimitCents, estimate) ??
+      (state && blocked(state.usage, state.settings.dailyLimitCents, estimate)) ??
       blocked(account.usage, account.dailyLimitCents, estimate) ??
-      (estimate === null && !state.settings.allowUnpriced ? ("pricing" as const) : null)
+      (state && estimate === null && !state.settings.allowUnpriced ? ("pricing" as const) : null)
     );
   }
 
@@ -234,30 +271,39 @@ export class AssistanceStore {
       const reason = this.budgetIssue(state, account, estimate);
       if (reason) return reason;
       const micros = estimate ?? 0;
-      const hold = (totals: Totals) => ({
-        ...totals,
-        reservations: [...totals.reservations, id].slice(-60),
-        reservedMicros: totals.reservedMicros + micros,
-        unknown: totals.unknown + 1,
-        reviews: totals.reviews + Number(!investigation),
-        investigations: totals.investigations + Number(investigation),
-      });
       const id = `assistance-${investigation ? "investigation" : "review"}:${randomUUID()}`;
       const charge = { id, providerKey, micros, since: iso(now - MINUTE), agentId: state.settings.agentId };
       const unsettled = [...state.unsettled, charge].slice(-60);
-      this.write(memberId, remember({ ...state, usage: hold(state.usage), unsettled }, now, [key]));
-      this.saveAccount(providerKey, { ...account, usage: hold(account.usage) });
+      this.write(
+        memberId,
+        remember({ ...state, usage: hold(state.usage, id, micros, investigation), unsettled }, now, [key]),
+      );
+      this.saveAccount(providerKey, { ...account, usage: hold(account.usage, id, micros, investigation) });
       return {
         ...charge,
         memberId,
         day: state.usage.day,
-        limited: account.dailyLimitCents !== null,
       } satisfies Reservation;
     });
   }
 
+  reserveSharedReview(memberId: string, agentId: string, providerKey: string, now: number, estimate: number | null) {
+    return this.transaction(() => {
+      const account = this.account(providerKey, now);
+      const reason = this.budgetIssue(null, account, estimate);
+      if (reason) return reason;
+      const micros = estimate ?? 0;
+      const state = this.read(memberId, now) ?? initialAssistance(now);
+      const id = `follow-up:${randomUUID()}`;
+      const charge = { id, providerKey, micros, since: iso(now - MINUTE), agentId };
+      this.write(memberId, { ...state, unsettled: [...state.unsettled, charge].slice(-60) });
+      this.saveAccount(providerKey, { ...account, usage: hold(account.usage, id, micros, false) });
+      return { ...charge, memberId, day: state.usage.day } satisfies Reservation;
+    });
+  }
+
   settle(reservation: Reservation, now: number, measured: MeasuredUsage) {
-    this.transaction(() => {
+    return this.transaction(() => {
       const { id, memberId, micros, providerKey, day } = reservation;
       const state = this.read(memberId, now);
       const account = this.account(providerKey, now);
@@ -280,8 +326,9 @@ export class AssistanceStore {
           usage: settle(state.usage),
           unsettled: state.unsettled.filter((entry) => entry.id !== id),
         });
-      if (account.usage.reservations.includes(id))
-        this.saveAccount(providerKey, { ...account, usage: settle(account.usage) });
+      if (!account.usage.reservations.includes(id)) return false;
+      this.saveAccount(providerKey, { ...account, usage: settle(account.usage) });
+      return account.dailyLimitCents !== null;
     });
   }
 }

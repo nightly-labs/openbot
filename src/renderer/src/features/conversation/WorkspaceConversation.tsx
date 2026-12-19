@@ -536,7 +536,11 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
           setSkillsMarketplaceOpen(true);
         }}
         appSettingOpener={appSettingRowOpener(
-          () => ({ platform: platform.appInfo()?.platform, chatWindow: platform.secondaryWindow }),
+          () => ({
+            platform: platform.appInfo()?.platform,
+            chatWindow: platform.secondaryWindow,
+            proactivity: activeServerSupportsCapability("follow-ups-v1"),
+          }),
           openAppSettingRow,
         )}
         onOpenDashboardPage={dashboardPageOpener()}

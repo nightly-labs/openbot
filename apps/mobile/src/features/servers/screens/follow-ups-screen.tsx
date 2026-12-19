@@ -23,6 +23,7 @@ import {
   snoozeUntil,
   topicDescription,
   topicLabel,
+  unavailableReason,
   viewLabel,
   withFollowUpTopic,
 } from "@openbot/team-client/follow-ups";
@@ -244,7 +245,7 @@ function ProactivitySettings() {
           />
         ) : null}
         {expanded
-          ? matches.map(({ id, name, online, server, status, failed, syncFailed, retry }) => {
+          ? matches.map(({ id, name, online, server, status, failed, syncFailed, retry, unavailable }) => {
               const avatar = <ServerAvatar server={server} size={28} showStatus={false} />;
               if (status)
                 return (
@@ -263,7 +264,7 @@ function ProactivitySettings() {
                   key={id}
                   leading={avatar}
                   disclosure={false}
-                  value={t(failed ? "common.retry" : online ? "common.loading" : "mobile.workspace.status.offline")}
+                  value={t(failed ? "common.retry" : online ? "common.loading" : unavailableReason({ unavailable }))}
                   {...(failed
                     ? {
                         onPress: retry,
@@ -439,7 +440,7 @@ function Reminders({ state, serverId }: { state: ReturnType<typeof usePersonalFo
         if (!server.online)
           return (
             <SettingsNote key={server.id}>
-              {server.name} · {t("followUps.offline")}
+              {server.name} · {t(unavailableReason(server))}
             </SettingsNote>
           );
         if (server.failed)

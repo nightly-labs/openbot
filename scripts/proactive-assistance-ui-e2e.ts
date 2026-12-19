@@ -16,6 +16,7 @@ const checks: string[] = [];
 const errors: string[] = [];
 const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, locale: "en-US" });
 page.setDefaultTimeout(10000);
+page.setDefaultNavigationTimeout(90000);
 await page.addInitScript(() => {
   let copied = "";
   Object.defineProperty(navigator, "clipboard", {
@@ -104,6 +105,10 @@ try {
   assert.ok(await ideas.isVisible());
   assert.equal(await ideas.isChecked(), false);
   assert.ok(await draft.isHidden());
+  await topics.evaluate(async () => {
+    await Promise.all(Array.from(document.images, (image) => image.decode()));
+    await document.fonts.ready;
+  });
   await snapshot("overview");
   pass("Proactivity opens with four topic switches. Ideas starts off");
   await topicsTab.press("ArrowRight");
@@ -527,20 +532,20 @@ try {
   const noticeText = permissions.getByText(t("followUps.sourceNotice"), { exact: true });
   await noticeText.waitFor();
   assert.ok((await permissions.innerText()).includes(t("followUps.agentChats")));
+  const checkedAt = permissions.getByText(t("followUps.justChecked"), { exact: true }).first();
+  await checkedAt.waitFor();
+  assert.ok(!(await checkedAt.innerText()).includes(t("followUps.clear")));
+  await snapshot("sources-status");
   const sourceDetails = permissions.getByRole("button", { name: t("followUps.details"), exact: true });
-  const perServer = permissions.getByText(t("followUps.checksPerServer", { limit: "12" }), { exact: true });
-  assert.ok(await perServer.isHidden());
-  await sourceDetails.click();
-  await perServer.waitFor();
-  await permissions.getByRole("button", { name: t("followUps.hide"), exact: true }).click();
-  await perServer.waitFor({ state: "hidden" });
-  await noticeText.waitFor();
+  assert.equal(await sourceDetails.count(), 0);
+  assert.doesNotMatch(await permissions.innerText(), /reviews today|of 12|standard checks a day/iu);
   await checkWidth();
-  pass("Sources shows the permissions and the privacy notice. Details shows the standard check limit");
+  pass("Sources shows permissions and the privacy notice without a daily counter or a Details button");
   await localSources.click();
   const mailbox = permissions.getByRole("button", { name: t("followUps.email"), exact: true });
   const mailAgent = permissions.getByRole("button", { name: t("followUps.mailAgent"), exact: true });
-  await choose(mailbox, "launch@example.com");
+  await choose(mailbox, "la••h · ex••e.com");
+  assert.equal(await mailbox.innerText(), "la••h · ex••e.com");
   await choose(mailAgent, "Research");
   assert.equal(await mailAgent.innerText(), "Research");
   await checkWidth();
@@ -651,6 +656,26 @@ try {
   await noticeOffer.waitFor({ state: "hidden" });
   await page.locator("[data-chat-search-message]").filter({ hasText: evidence }).first().waitFor();
   pass("The time next to a quote opens the original message in chat");
+  url.searchParams.set("id", "settings-proactivity--setting-link");
+  await page.goto(url.href, { waitUntil: "domcontentloaded" });
+  const card = page.locator(".setting-link-card").filter({ hasText: t("followUps.title") });
+  await card.getByRole("button", { name: t("chat.actionCard.open") }).click({ timeout: 30000 });
+  await deadlines.waitFor();
+  assert.equal(await topicsTab.getAttribute("aria-selected"), "true");
+  pass("Open in the chat card goes directly to Proactivity and the topic switches");
+  url.searchParams.set("id", "settings-proactivity--offline-server");
+  await page.goto(url.href, { waitUntil: "domcontentloaded" });
+  const coverage = settings.locator(".follow-up-coverage").filter({
+    hasText: t("followUps.serverCount", { included: "2", total: "4" }),
+  });
+  await coverage.click({ timeout: 30000 });
+  const servers = settings.locator(".follow-up-server-list");
+  for (const reason of ["followUps.serverOffline", "followUps.updateServer"] as const) {
+    await servers.getByText(t(reason), { exact: true }).waitFor();
+  }
+  assert.equal(await servers.getByRole("switch").count(), 2);
+  await snapshot("server-coverage");
+  pass("Offline and older servers stay in the total. Both explain why there is no switch");
   await page.setViewportSize({ width: 380, height: 820 });
   url.searchParams.set("id", "settings-proactivity--multiple-servers");
   url.searchParams.set("globals", "locale:pt");

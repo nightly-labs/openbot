@@ -13,16 +13,19 @@ import {
 import { createFormat, translateFor } from "@openbot/i18n";
 import { mobileTranslateFor } from "@openbot/i18n/mobile";
 import { sourceText } from "@openbot/i18n/source";
+import { redactText } from "@openbot/logging";
 import {
   followUpCoverage,
   followUpDueText,
   followUpHours,
   followUpInstant,
   followUpLocalDate,
+  followUpMailboxes,
   followUpMove,
   followUpOverview,
   followUpRows,
   followUpScope,
+  followUpSourceStatus,
   followUpSummary,
   followUpTopics,
   followUpTopicTime,
@@ -71,7 +74,7 @@ const localMember = "local-user:account-sam";
 let linkedMember: string | null = null;
 const other = "sam";
 const failures: string[] = [];
-let now = Date.parse("2027-01-04T07:00:00.000Z");
+let now = Date.parse("2027-01-04T06:59:00.000Z");
 let serial = 0;
 let permitted = true;
 let ownerActive = true;
@@ -80,6 +83,7 @@ let chatSenders: string[] = [];
 let mailbox = true;
 let mailFails = false;
 let mail: MailCheck = { kind: "pending", text: "Can you send a quote?" };
+const messagesByUid = new Map<number, MailCheck>();
 let pull: PullCheck = { kind: "failed", sha: "a".repeat(40) };
 let githubCalls = 0;
 let checkPull: ((number: number) => Effect.Effect<PullCheck, unknown>) | undefined;
@@ -88,7 +92,7 @@ let reviewResult: (input: ReviewInput) => ReviewResult | undefined = () => undef
 let due: string | null = "2027-01-04T11:00";
 let failing = false;
 const secret = "synthetic-private-value";
-const redact = (value: string) => value.replaceAll(secret, "[redacted]");
+const redact = (value: string) => redactText(value.replaceAll(secret, "[redacted]"));
 const promise = "I will send the quote by 11:00 today.";
 
 function open(storage = database, local = true, chatQueue?: MailboxStore) {
@@ -113,9 +117,16 @@ function open(storage = database, local = true, chatQueue?: MailboxStore) {
       canStart: () => local,
       canChat: () => permitted,
       canUseConnectors: (member) => member === owner,
-      mailboxes: () => (mailbox ? [{ id: "sales", address: "sales@example.test" }] : []),
+      mailboxes: () =>
+        mailbox
+          ? [
+              { id: "sales", address: "sales@example.test" },
+              { id: "savings", address: "savings@example.test" },
+              { id: "support", address: "support@example.test" },
+            ]
+          : [],
       githubAvailable: () => true,
-      readMail: () => (mailFails ? Effect.fail("unavailable") : Effect.succeed(mail)),
+      readMail: ({ uid }) => (mailFails ? Effect.fail("unavailable") : Effect.succeed(messagesByUid.get(uid) ?? mail)),
       readPull: (repo, number) => {
         assert.equal(repo, "example/project");
         if (checkPull) return checkPull(number);
@@ -200,6 +211,48 @@ const alerts = () => events.filter(({ event }) => event.alert).length;
 try {
   await runCauseEffect(database.initialize());
   database.replaceAgents("roster", agents, "agents.created");
+  const english = translateFor("en");
+  const display = createFormat("en");
+  const statusLine = (at = now + 8 * MINUTE) =>
+    followUpSourceStatus(
+      { id: "local", name: "Local", online: true, snapshot: snapshot(), failed: false },
+      english,
+      display,
+      at,
+    );
+  assert.equal(statusLine(), english("followUps.readyForMessages"));
+  append("¿Cuál es la capital de Italia?");
+  append("世界で一番高い山は？");
+  await fire(MINUTE);
+  assert.equal(snapshot().pending, 0);
+  assert.equal(requests.length, 0);
+  pass("Simple questions in a new chat use no background review");
+  assert.equal(statusLine(now), "Just checked · Nothing for today.");
+  assert.equal(statusLine(), "Last check 8 minutes ago · Nothing for today.");
+  const boxes = snapshot().mailboxes;
+  assert.equal(boxes.length, 3);
+  assert.equal(new Set(boxes.map((box) => box.address)).size, 3);
+  assert.ok(boxes.every((box) => !box.address.includes("@") && redactText(box.address) === box.address));
+  const oldHost = {
+    ...snapshot(),
+    mailboxes: boxes.map((box) => ({ ...box, address: redactText("sales@example.test") })),
+  };
+  assert.equal(
+    followUpSourceStatus(
+      { id: "old", name: "Old host", online: true, snapshot: { ...oldHost, issue: "budget" }, failed: false },
+      english,
+      display,
+      now,
+    ),
+    english("followUps.budget"),
+  );
+  const labels = followUpMailboxes(oldHost, english, display);
+  assert.equal(new Set(labels.map(({ name }) => name)).size, 3);
+  assert.deepEqual(
+    followUpMailboxes({ ...oldHost, mailboxes: oldHost.mailboxes.toReversed() }, english, display).toReversed(),
+    labels,
+  );
+  pass("Masked mailboxes remain distinct on current and older hosts. The status shows the age of the last real check");
   append("First automatic check");
   assert.equal(snapshot().pending, 1);
   assert.equal(snapshot().settings.agentIds, null);
@@ -263,8 +316,10 @@ try {
   assert.equal(snapshot().items[0]?.dueAt, "2027-01-04T11:00:00.000Z");
   await fire(HOUR);
   assert.deepEqual(snapshot().today, [id]);
-  assert.equal(alerts(), 1);
-  pass("Restart, quiet hours, content-free alerts, daily limit and snooze without moving the deadline");
+  assert.equal(alerts(), 2);
+  await fire();
+  assert.equal(alerts(), 2);
+  pass("A requested snooze ends with one more private alert. The deadline stays the same");
   service.change(owner, { kind: "item", id, action: "pin" });
   assert.equal(snapshot().items[0]?.pinned, true);
   service.change(owner, { kind: "item", id, action: "unpin" });
@@ -362,6 +417,30 @@ try {
   assert.equal(snapshot().items.filter((item) => item.source === "email").length, 1);
   reviewHook = () => {};
   pass("A reply sent while the model works prevents a stale draft");
+  const beforeRetry = requests.length;
+  mail = { kind: "pending", text: "Could you send the delivery dates?" };
+  reviewHook = () => {
+    mailFails = true;
+  };
+  const dates = { ...arrival, uid: 5, at: iso(now), messageId: "dates@example.test" };
+  service.arrived([dates]);
+  await fire(MINUTE);
+  assert.equal(snapshot().issue, "mail");
+  assert.equal(snapshot().pending, 1);
+  assert.equal(statusLine(), english("followUps.mailIssue"));
+  assert.equal(requests.length, beforeRetry + 1);
+  service = open();
+  service.arrived([dates]);
+  reviewHook = () => {};
+  mailFails = false;
+  spare = false;
+  await fire(HOUR);
+  spare = true;
+  assert.equal(requests.length, beforeRetry + 1);
+  assert.equal(snapshot().pending, 0);
+  assert.equal(snapshot().items.filter((item) => item.source === "email").length, 2);
+  assert.ok(!JSON.stringify(snapshot()).includes(secret));
+  pass("After a restart, a failed mail check reuses the redacted review only after it verifies the message again");
   mailbox = false;
   service.reconcile();
   assert.equal(snapshot().settings.mailboxId, null);
@@ -449,18 +528,31 @@ try {
   assert.equal(snapshot().issue, null);
   pass("Other agents can work during a retry. The failed plan and its completion stay in order");
   now += DAY;
-  for (let n = 0; n < FOLLOW_UP_LIMITS.dailyReviews + 1; n++) {
-    append(`Check task number ${n}`);
+  const morning = requests.length;
+  for (let n = 0; n < 16; n++) {
+    append(`I will finish task R-${100 + n}.`);
     await fire(MINUTE);
   }
-  assert.equal(snapshot().issue, "budget");
+  assert.equal(requests.length, morning + 16);
+  assert.equal(snapshot().issue, null);
   assert.equal(snapshot().reviewsToday, FOLLOW_UP_LIMITS.dailyReviews);
   assert.equal(snapshot().today.length, 3);
-  assert.equal(snapshot().pending, 1);
-  await fire(DAY);
-  assert.equal(snapshot().reviewsToday, 1);
   assert.equal(snapshot().pending, 0);
-  pass("Three items in Today and automatic daily review limits");
+  assert.ok(snapshot().items.some((item) => item.evidence.includes("R-115")));
+  service = open();
+  const afternoon = append("I will send the updated contract by 16:00 today.", owner, "lee");
+  await fire(MINUTE);
+  assert.equal(requests.length, morning + 17);
+  assert.ok(snapshot().items.some((item) => item.messageId === afternoon.id));
+  assert.equal(snapshot().pending, 0);
+  assert.equal(snapshot().issue, null);
+  await fire(DAY);
+  assert.equal(snapshot().reviewsToday, 0);
+  assert.equal(requests.length, morning + 17);
+  assert.equal(snapshot().pending, 0);
+  pass(
+    "Seventeen checks on two agents finish the same day across a restart. Old clients can read the result. No midnight replay",
+  );
   database.deleteThreadHistory({ agentId: "ada", threadId: "main-ada" });
   service.reconcile();
   assert.ok(!snapshot().items.some((item) => item.agentId === "ada"));
@@ -717,7 +809,8 @@ try {
       ["north"],
     );
     pass("An alert for an unavailable server stays empty until the user chooses all servers or the server returns");
-    assert.equal(followUpSummary(all()).used, 2);
+    assert.equal(followUpSummary(all()).active, 2);
+    assert.equal(followUpSummary(all()).pending, 0);
     const topics = () => followUpTopics(all(), fresh, now);
     assert.equal(topics().count, 2);
     assert.equal(followUpTopics(all().slice(1), fresh, now).count, 1);
@@ -900,7 +993,7 @@ try {
     assert.equal(north.list(owner).reviewsToday, 1);
     assert.equal(north.list(owner).settings.focus, "");
     assert.equal(north.list(owner).included, false);
-    pass("Topic changes and deletion keep the daily review limit and reject old source settings");
+    pass("Topic changes and deletion preserve the legacy counter and reject old source settings");
     north.status(owner, { ...resume, revision: 5, topics: ["commitment", "waiting"] });
     const scopes = north.list(owner);
     mailbox = true;
@@ -1122,14 +1215,14 @@ try {
     assert.equal(overview().rows[0]?.serverId, "south");
     north.serverStatus(owner, { revision: north.list(owner).revision, included: true });
     assert.equal(overview().rows[0]?.serverId, "north");
-    assert.equal(followUpCoverage(all(), t, format), "All");
+    assert.equal(followUpCoverage(all(), t, format), "2 of 2");
     assert.equal(
       followUpCoverage(
         all().map((entry) => ({ ...entry, online: entry.id !== "north" })),
         t,
         format,
       ),
-      null,
+      "1 of 2",
     );
     assert.equal(followUpHours(fresh, format), null);
     assert.equal(followUpHours({ ...fresh, alerts: true }, format), "09:00 – 19:00");
@@ -1275,15 +1368,10 @@ try {
     const first = list().items[0];
     assert.ok(first);
     assert.equal(first.dueAt, `${thursday}:00.000Z`);
-    const proactivityNote = south.chatGuidance("ada", "main-ada", owner, "Book the crew.");
-    assert.ok(proactivityNote?.startsWith("OpenBot Proactivity is on") && !proactivityNote.includes("\n"));
-    assert.equal(south.chatGuidance("ada", "main-ada", other, "Book the crew."), proactivityNote);
-    assert.ok(!south.chatGuidance("ada", "main-ada", owner, "ok"));
-    const planGuidance = (...input: Parameters<typeof south.chatGuidance>) =>
-      south
-        .chatGuidance(...input)
-        ?.replace(proactivityNote ?? "", "")
-        .trim() || null;
+    const planGuidance = (...input: Parameters<typeof south.chatGuidance>) => south.chatGuidance(...input);
+    assert.ok(planGuidance("ada", "main-ada", owner, quote)?.startsWith("OpenBot Proactivity is on"));
+    assert.equal(planGuidance("ada", "main-ada", owner, "ok"), null);
+    assert.equal(planGuidance("ada", "main-ada", other, "Book the crew."), null);
     assert.ok(!planGuidance("ada", "main-ada", owner, "Book the crew."));
     const related = "Can we shorten the quote for Maya?";
     const help = planGuidance("ada", "main-ada", owner, related);
@@ -1378,6 +1466,8 @@ try {
     assert.ok(replyToEarlier()?.includes("one next step"));
     pass("An earlier deadline stays private while the topic is off. Resume restores its source and undo history");
     assert.equal(alerts(), startAlerts);
+    assert.equal(planGuidance("ada", "main-ada", owner, "What day comes after Thursday?"), null);
+    assert.equal(planGuidance("ada", "main-ada", owner, "¿Cuál es la capital de Italia?"), null);
     assert.ok(planGuidance("ada", "main-ada", owner, "Book the crew."));
     assert.ok(!planGuidance("ada", "main-ada", other, "Book the crew."));
     assert.ok(!planGuidance("ada", "other-chat", owner, "Book the crew."));
@@ -2187,6 +2277,324 @@ try {
     assert.equal(alerts(), beforeMail + 1);
     assert.deepEqual(failures, []);
     pass("A timed email alert waits until the mailbox confirms that the reply is still due");
+    mailFails = true;
+    await processAfter(HOUR);
+    assert.equal(host.list(owner).issue, "mail");
+    const dismissed = host.change(owner, { kind: "item", id: reply.id, action: "dismiss" });
+    assert.equal(dismissed.issue, null);
+    host.change(owner, { kind: "item", id: reply.id, action: "reopen" });
+    mailFails = false;
+    mail = { kind: "answered" };
+    await processAfter(HOUR);
+    assert.equal(host.list(owner).items.find((item) => item.id === reply.id)?.state, "done");
+    assert.equal(open(parkedDb).list(owner).issue, null);
+    mail = { kind: "pending", text: "Can you send a quote?" };
+    pass("A verified answer clears a previous mail failure after restart");
+    now = Date.parse("2036-01-07T09:00:00Z");
+    reset({ alerts: true, github: false, mailboxId: "sales", mailAgentId: "ada" });
+    const waitingForLeo = "I'm waiting for Leo to reply about invoice R-952 by 14:00 today.";
+    const startWait = (id: string, draft = "Hi Leo, any news on invoice R-952?", agent = "ada") => {
+      reviewResult = () => ({
+        items: [
+          {
+            source: 0,
+            topic: "waiting",
+            title: "Check invoice R-952",
+            reason: "Waiting for Leo.",
+            evidence: waitingForLeo,
+            due: `${iso(now).slice(0, 10)}T14:00`,
+            dateQuote: "14:00 today",
+            draft,
+            replaces: null,
+            wait: { person: "Leo", subject: "R-952", kind: "reply" },
+          },
+        ],
+        resolved: [],
+      });
+      say(id, waitingForLeo, agent);
+    };
+    startWait("wait-busy");
+    await processAfter(MINUTE);
+    const pendingReply = host.list(owner).items[0];
+    assert.ok(pendingReply?.dueAt);
+    assert.equal(pendingReply.draft, null);
+    reviewResult = () => ({ items: [], resolved: [] });
+    const beforeQuestion = requests.length;
+    say("unrelated", "What is the capital of Italy?", "ada");
+    await processAfter(MINUTE);
+    assert.equal(requests.length, beforeQuestion);
+    say("other-project", "I will prepare invoice R-953.", "ada");
+    await processAfter(MINUTE);
+    assert.equal(requests.length, beforeQuestion + 1);
+    assert.deepEqual(requests.at(-1)?.open, []);
+    pass("An unrelated question uses no review. A new invoice keeps the other invoice out of the model request");
+    for (let i = 2; i < 16; i++) {
+      say(`capacity-${i}`, `I will finish task X-${100 + i}.`, "lee");
+      await processAfter(MINUTE);
+    }
+    assert.equal(requests.length, beforeQuestion + 15);
+    assert.equal(host.list(owner).pending, 0);
+    const reviewsBeforeReply = requests.length;
+    const alertsBeforeReply = alerts();
+    spare = false;
+    host.change(owner, { kind: "snooze", id: pendingReply.id, until: iso(now + HOUR) });
+    messagesByUid.set(101, { kind: "pending", text: "Sam\nStorage\nThere are 6 units left." });
+    messagesByUid.set(102, {
+      kind: "pending",
+      text: "Leo\nRe: R-952\nI will check.",
+      sentSubject: "Invoice R-952",
+      sentName: "Leo Bell",
+      sender: "leo@example.test",
+      recipients: ["leo@example.test"],
+      receivedAt: iso(now),
+    });
+    const arrivals = [101, 102].map((uid) => ({ ...arrival, uid, messageId: `${uid}@example.test`, at: iso(now) }));
+    host.arrived(arrivals);
+    await processAfter(0);
+    await processAfter(0);
+    assert.equal(host.list(owner).items[0]?.reason, "Leo replied about “R-952”.");
+    assert.equal(host.list(owner).items[0]?.draft, null);
+    assert.equal(host.list(owner).pending, 1);
+    assert.equal(alerts(), alertsBeforeReply);
+    host.change(owner, { kind: "item", id: pendingReply.id, action: "unsnooze" });
+    await processAfter(0);
+    assert.equal(alerts(), alertsBeforeReply + 1);
+    host.arrived(arrivals);
+    await processAfter(6 * HOUR);
+    assert.equal(alerts(), alertsBeforeReply + 1);
+    assert.equal(requests.length, reviewsBeforeReply);
+    pass("A busy provider and an unrelated email cannot block a verified reply. End snooze delivers one private alert");
+    now = Date.parse("2036-01-08T09:00:00Z");
+    spare = true;
+    reset({ alerts: true, github: false, mailboxId: "sales", mailAgentId: "ada" });
+    startWait("wait-disconnect");
+    await processAfter(MINUTE);
+    assert.ok(parked.read(owner)?.items[0]?.wait);
+    host.removeMailbox("sales");
+    assert.equal(parked.read(owner)?.items[0]?.wait, undefined);
+    assert.equal(host.wantsMail("sales"), false);
+    changeSources({ mailboxId: "sales", mailAgentId: "ada" });
+    assert.equal(parked.read(owner)?.items[0]?.wait, undefined);
+    await processAfter(6 * HOUR);
+    assert.equal(host.list(owner).items[0]?.draft, null);
+    assert.deepEqual(failures, []);
+    pass("Removing email deletes the private reply check. Reconnecting cannot restart it");
+    now = Date.parse("2036-01-09T09:00:00Z");
+    reset({ alerts: true, github: false, mailboxId: "sales", mailAgentId: "lee" });
+    const longDraft = "Hi Leo, please reply to a@b.de. ".padEnd(FOLLOW_UP_LIMITS.draft, "X");
+    assert.ok(redact(longDraft).length > FOLLOW_UP_LIMITS.draft);
+    startWait("wait-hidden", longDraft, "lee");
+    await processAfter(MINUTE);
+    assert.equal(parked.read(owner)?.items[0]?.wait?.draft, redact(longDraft).slice(0, FOLLOW_UP_LIMITS.draft));
+    hideLee(true);
+    assert.equal(host.list(owner).settings.mailboxId, null);
+    changeSources({ startHour: 10 });
+    hideLee(false);
+    assert.equal(host.list(owner).settings.mailboxId, "sales");
+    assert.equal(parked.read(owner)?.items[0]?.wait?.mailboxId, "sales");
+    await processAfter(6 * HOUR);
+    const restoredWait = open(parkedDb).list(owner);
+    assert.ok(isFollowUpSnapshot(restoredWait));
+    assert.equal(restoredWait.items[0]?.draft, redact(longDraft).slice(0, FOLLOW_UP_LIMITS.draft));
+    pass(
+      "Changing alert hours while the agent is hidden keeps its reply check. A long redacted draft survives restart",
+    );
+    reset({ alerts: false, mailboxId: "sales", mailAgentId: "ada" });
+    const emptyResult = () => ({ items: [], resolved: [] });
+    reviewResult = emptyResult;
+    const quietStart = requests.length;
+    say("quiet-a", "Here is an interesting color.", "ada");
+    await processAfter(MINUTE);
+    say("quiet-b", "The sample looks fine.", "ada");
+    await processAfter(MINUTE);
+    assert.equal(requests.length, quietStart + 2);
+    say("quiet-c", "The spare copy is blue.", "ada");
+    say("quiet-d", "The other copy is green.", "ada");
+    assert.equal(host.nextDueAt(), iso(now + 15 * MINUTE));
+    say("quiet-lee", "Notes from the workshop.", "lee");
+    await processAfter(MINUTE);
+    assert.equal(requests.at(-1)?.agent.id, "lee");
+    assert.equal(host.list(owner).pending, 2);
+    await processAfter(14 * MINUTE);
+    assert.deepEqual(
+      requests.at(-1)?.sources.map(({ signal }) => signal.messageId),
+      ["quiet-c", "quiet-d"],
+    );
+    assert.equal(requests.length, quietStart + 4);
+    say("quiet-e", "Here is another color.", "ada");
+    const delayedAt = iso(now + HOUR);
+    assert.equal(open(parkedDb).nextDueAt(), delayedAt);
+    host.arrived([{ ...arrival, at: iso(now), uid: 121, messageId: "different-source" }]);
+    await processAfter(MINUTE);
+    assert.equal(requests.at(-1)?.sources[0]?.signal.mail?.uid, 121);
+    assert.equal(host.nextDueAt(), delayedAt);
+    pass("Quiet chats group messages across restart. Another agent and the same agent's mailbox keep their own timing");
+    const urgentText = "明日の14:00までに見積書を提出する予定です。";
+    say("urgent-ada", urgentText, "ada");
+    assert.equal(host.nextDueAt(), iso(now + MINUTE));
+    reviewResult = () => undefined;
+    await processAfter(MINUTE);
+    assert.deepEqual(
+      requests.at(-1)?.sources.map(({ signal }) => signal.messageId),
+      ["quiet-e", "urgent-ada"],
+    );
+    assert.ok(host.list(owner).items.some((item) => item.evidence === urgentText));
+    say("quick-again", "There is a new color.", "ada");
+    assert.equal(host.nextDueAt(), iso(now + MINUTE));
+    await processAfter(MINUTE);
+    pass("A Japanese deadline brings the whole chat forward. A useful review restores the normal delay");
+    now += 7 * DAY;
+    reset({ alerts: false, mailboxId: null, mailAgentId: null });
+    reviewResult = emptyResult;
+    say("pace-first", "Another blue sample.", "ada");
+    await processAfter(MINUTE);
+    say("pace-second", "The chair is blue.", "ada");
+    await processAfter(MINUTE);
+    say("pace-third", "The cushions are gray.", "ada");
+    const beforeManual = requests.length;
+    await processAfter(MINUTE);
+    assert.equal(requests.length, beforeManual);
+    host.change(owner, { kind: "review" });
+    await processAfter(0);
+    assert.equal(requests.length, beforeManual + 1);
+    assert.equal(host.list(owner).pending, 0);
+    await processAfter(7 * HOUR);
+    assert.equal(requests.length, beforeManual + 1);
+    say("pace-later", "The box is gray too.", "ada");
+    assert.equal(host.nextDueAt(), iso(now + MINUTE));
+    await processAfter(MINUTE);
+    pass("Check now skips collection. Idle time makes no requests and restores the normal delay");
+    reset({ alerts: false, mailboxId: "sales", mailAgentId: "ada" });
+    say("held-chat", "I will call the studio by noon.", "ada");
+    say("held-failure", "I will call the bank by noon.", "lee");
+    host.arrived([{ ...arrival, at: iso(now), uid: 122, messageId: "held-mail" }]);
+    const held = parked.read(owner);
+    assert.ok(held);
+    const midnight = iso(now + 8 * HOUR);
+    const providerRetry = iso(now + HOUR);
+    const day = followUpLocalDate(iso(now), held.settings.timezone).slice(0, 10);
+    parked.write(
+      owner,
+      {
+        ...held,
+        day,
+        reviews: 12,
+        issue: "budget",
+        reviewAt: midnight,
+        pending: held.pending.map(({ collectUntil, priority, ...signal }) => ({
+          ...signal,
+          ...(signal.agentId === "lee"
+            ? { retryAt: providerRetry, attempts: 1 }
+            : signal.mail
+              ? { retryAt: midnight }
+              : {}),
+        })),
+      },
+      midnight,
+    );
+    const upgraded = open(parkedDb);
+    assert.equal(upgraded.nextDueAt(), midnight);
+    upgraded.resumeLimitedReviews();
+    assert.equal(upgraded.nextDueAt(), iso(now));
+    const beforeUpgrade = requests.length;
+    for (let n = 0; n < 2; n++) await runCauseEffect(upgraded.processDue(new Date(now), () => true));
+    assert.equal(requests.length, beforeUpgrade + 2);
+    assert.ok(requests.slice(beforeUpgrade).every((input) => input.agent.id === "ada"));
+    assert.equal(upgraded.list(owner).issue, null);
+    assert.ok(isFollowUpSnapshot(upgraded.list(owner)));
+    assert.equal(parked.read(owner)?.reviews, 14);
+    assert.equal(upgraded.nextDueAt(), providerRetry);
+    upgraded.resumeLimitedReviews();
+    assert.equal(upgraded.nextDueAt(), providerRetry);
+    await processAfter(HOUR);
+    assert.equal(requests.length, beforeUpgrade + 3);
+    assert.equal(requests.at(-1)?.agent.id, "lee");
+    assert.equal(upgraded.list(owner).pending, 0);
+    pass("Upgrading releases the old midnight hold on chat and mail without bypassing a real provider retry");
+    reset({ alerts: false, mailboxId: null, mailAgentId: null });
+    const beforeBurst = requests.length;
+    for (let i = 0; i < 20; i++) {
+      const text = i === 9 ? "I cancelled order K-565." : `Order K-565. Version ${i}.`;
+      say(`burst-${i}`, text, "lee");
+    }
+    await processAfter(MINUTE);
+    const burst = requests.at(-1)?.sources.map(({ signal }) => signal.messageId);
+    assert.ok(burst && burst.length <= 7 && burst.includes("burst-9"));
+    assert.equal(burst[0], "burst-0");
+    assert.equal(burst.at(-1), "burst-19");
+    assert.equal(host.list(owner).pending, 0);
+    assert.equal(requests.length, beforeBurst + 1);
+    for (let i = 0; i < 17; i++) say(`distinct-${i}`, `I will send order K-${100 + i}.`, "ada");
+    await processAfter(MINUTE);
+    await processAfter(MINUTE);
+    const reviewed = requests
+      .slice(beforeBurst + 1)
+      .flatMap(({ sources }) => sources.map(({ signal }) => signal.messageId));
+    assert.deepEqual(
+      reviewed,
+      Array.from({ length: 17 }, (_, i) => `distinct-${i}`),
+    );
+    assert.equal(host.list(owner).pending, 0);
+    assert.equal(requests.length, beforeBurst + 3);
+    pass(
+      "Twenty updates about one order take one review and keep its cancellation. Seventeen separate orders all get checked",
+    );
+    const changedDeadline = "Correction to order K-566. Delivery is due at 15:00 on Friday.";
+    say("original-date", "Order K-566 is due on Monday.", "lee");
+    say("correct-date", changedDeadline, "lee");
+    for (let i = 0; i < 10; i++) say(`version-${i}`, `Order K-566. Version ${i}.`, "lee");
+    await processAfter(MINUTE);
+    const corrected = requests.at(-1)?.sources;
+    assert.equal(corrected?.[1]?.text, changedDeadline);
+    assert.equal(corrected?.at(-1)?.signal.messageId, "version-9");
+    assert.equal(host.list(owner).pending, 0);
+    pass("A deadline correction between versions of one order reaches the review in sequence");
+    now = Date.parse("2036-03-03T09:50:00Z");
+    reset({ mailboxId: null, mailAgentId: null });
+    host.status(owner, { ...defaultFollowUpPreferences("UTC"), revision: 1, alerts: true, startHour: 8, endHour: 20 });
+    reviewResult = () => undefined;
+    due = `${iso(now).slice(0, 10)}T11:00`;
+    say("morning-quote", promise, "ada");
+    await processAfter(MINUTE);
+    const reminder = host.list(owner).items[0];
+    assert.ok(reminder?.dueAt);
+    const alertAt = iso(now + 9 * MINUTE);
+    assert.equal(Date.parse(reminder.dueAt) - HOUR, Date.parse(alertAt));
+    const beforeReminder = alerts();
+    due = null;
+    reviewResult = emptyResult;
+    say("quiet-note-one", "The sample looks fine.", "ada");
+    await processAfter(MINUTE);
+    say("quiet-note-two", "The other copy is green.", "ada");
+    await processAfter(MINUTE);
+    say("quiet-note-three", "The spare copy is blue.", "ada");
+    assert.equal(parked.read(owner)?.reviewAt, alertAt);
+    await processAfter(Date.parse(alertAt) - now);
+    assert.equal(host.list(owner).pending, 0);
+    assert.equal(alerts(), beforeReminder + 1);
+    pass("A routine chat review finishes in time for a pending reminder after quiet reviews");
+    reviewResult = () => undefined;
+    now = Date.parse("2036-03-05T09:49:00Z");
+    reset({ alerts: true, mailboxId: null, mailAgentId: null });
+    for (const id of ["A-100", "B-200", "C-300"]) say(id, `I will send order ${id}.`, "lee");
+    await processAfter(MINUTE);
+    const pins = host.list(owner).items.map((item) => item.id);
+    assert.equal(pins.length, 3);
+    for (const id of pins) host.change(owner, { kind: "item", id, action: "pin" });
+    due = `${iso(now).slice(0, 10)}T11:00`;
+    say("pinned-quote", promise, "ada");
+    await processAfter(MINUTE);
+    const quoteId = host.list(owner).items.find((item) => item.messageId === "pinned-quote")?.id;
+    assert.ok(quoteId);
+    assert.ok(!host.list(owner).today.includes(quoteId));
+    const beforePrivate = alerts();
+    await processAfter(9 * MINUTE);
+    assert.equal(alerts(), beforePrivate + 1);
+    assert.equal(host.list(owner).today.length, 3);
+    assert.ok(host.list(owner).today.includes(quoteId));
+    await processAfter(HOUR + MINUTE);
+    assert.deepEqual(new Set(host.list(owner).today), new Set(pins));
+    pass("Today shows the new private alert with three pins and restores all three pins after one hour");
   } finally {
     parkedDb.close();
   }

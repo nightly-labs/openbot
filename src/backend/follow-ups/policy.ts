@@ -31,28 +31,31 @@ export function localTime(now: number, timezone: string): string {
   return followUpLocalDate(iso(now), timezone);
 }
 
-export function dayAt(day: string, hour: number, timezone: string, plusDays = 0): number {
+function dayAt(day: string, hour: number, timezone: string, plusDays = 0): number {
   const date = iso(Date.parse(day) + plusDays * DAY).slice(0, 10);
   return routineOnceInstant({ kind: "once", date, time: `${String(hour).padStart(2, "0")}:00` }, timezone).getTime();
 }
 
-export function budget(state: FollowUpState, now: number) {
-  const day = localTime(now, state.settings.timezone).slice(0, 10);
-  const reviews = day === state.day ? state.reviews : 0;
-  const reset = reviews >= FOLLOW_UP_LIMITS.dailyReviews ? iso(dayAt(day, 0, state.settings.timezone, 1)) : null;
-  return { day, reviews, reset };
+export function replyCutoff(entry: Pick<FollowUpEntry, "item" | "wait">, timezone: string) {
+  const { item, wait } = entry;
+  if (!wait || wait.settledAt || !item.dueAt || item.state !== "open") return Number.POSITIVE_INFINITY;
+  return item.dueAt.length === 10 ? dayAt(item.dueAt, 0, timezone, wait.beforeDay ? 0 : 1) : Date.parse(item.dueAt);
 }
 
-export function keepDailyLimits(state: FollowUpState, timezone: string, now: number): FollowUpState {
+export function reviewActivity(state: FollowUpState, now: number) {
+  const day = localTime(now, state.settings.timezone).slice(0, 10);
+  return { day, reviews: day === state.day ? state.reviews : 0 };
+}
+
+export function changeTimezone(state: FollowUpState, timezone: string, now: number): FollowUpState {
   if (state.settings.timezone === timezone) return state;
-  const previous = budget(state, now);
+  const previous = reviewActivity(state, now);
   const day = localTime(now, timezone).slice(0, 10);
   return {
     ...state,
     reviews: previous.reviews,
     day,
     alertDay: previous.day === state.alertDay ? day : "",
-    reviewAt: previous.reset && state.pending.length ? iso(dayAt(day, 0, timezone, 1)) : state.reviewAt,
   };
 }
 
@@ -113,12 +116,24 @@ export function nextExpiry(state: FollowUpState): number {
 
 export function today(state: FollowUpState, now: number): string[] {
   const day = localTime(now, state.settings.timezone).slice(0, 10);
-  return state.items
+  const ranked = state.items
     .filter(({ item }) => state.settings.topics.includes(item.topic))
-    .map(({ item }) => ({ item, score: followUpRank(item, now, day) }))
-    .filter(({ score }) => score > 0)
-    .map(({ item, score }) => ({ item, score, order: followUpOrderAt(item, state.settings.timezone) }))
-    .sort((a, b) => b.score - a.score || a.order - b.order || b.item.updatedAt.localeCompare(a.item.updatedAt))
+    .map(({ item, privateAlerted, notified, notifiedAt }) => ({
+      item,
+      score: followUpRank(item, now, day),
+      order: followUpOrderAt(item, state.settings.timezone),
+      alert: privateAlerted && notified && notifiedAt ? Date.parse(notifiedAt) : 0,
+    }))
+    .filter(({ score }) => score > 0);
+  const latest = Math.max(now - HOUR, ...ranked.map(({ alert }) => alert));
+  return ranked
+    .sort(
+      (a, b) =>
+        Number(b.alert === latest) - Number(a.alert === latest) ||
+        b.score - a.score ||
+        a.order - b.order ||
+        b.item.updatedAt.localeCompare(a.item.updatedAt),
+    )
     .slice(0, 3)
     .map(({ item }) => item.id);
 }
@@ -133,6 +148,7 @@ function alertAt(entry: FollowUpEntry, settings: FollowUpSettings): number | nul
     !settings.topics.includes(item.topic)
   )
     return null;
+  if (entry.wait) return entry.wait.settledAt ? Date.parse(entry.wait.settledAt) : null;
   if (!item.dueAt) return item.source === "github" ? Date.parse(item.updatedAt) : null;
   if (item.dueAt.length === 10) return null;
   const deadline = Date.parse(item.dueAt);
@@ -151,35 +167,90 @@ function alertAt(entry: FollowUpEntry, settings: FollowUpSettings): number | nul
   return Math.max(at, source + pause);
 }
 
-interface DeliveryChecks {
-  chatting(agentId: string): boolean;
-  canChange(item: FollowUpItem, signal: FollowUpSignal): boolean;
+export function reviewBeforeAlert(
+  entries: readonly FollowUpEntry[],
+  settings: FollowUpSettings,
+  now: number,
+  delay: number,
+) {
+  if (delay <= MINUTE || !settings.alerts) return delay;
+  for (const entry of entries) {
+    const { dueAt, snoozedUntil } = entry.item;
+    if (!dueAt || Date.parse(dueAt) <= now) continue;
+    const at = alertAt(entry, settings);
+    if (at === null) continue;
+    const alert = snoozedUntil ? Math.max(at, Date.parse(snoozedUntil)) : at;
+    delay = Math.min(delay, Math.max(MINUTE, alert - now));
+  }
+  return delay;
 }
 
-export function delivery(state: FollowUpState, now: number, checks: DeliveryChecks) {
-  const { settings } = state;
-  const local = localTime(now, settings.timezone);
-  const day = local.slice(0, 10);
+interface DeliveryChecks {
+  chatting(agentId: string): boolean;
+  canChange(entry: FollowUpEntry, signal: FollowUpSignal): boolean;
+  lastContact(): string | undefined;
+  canContact(agentId: string): boolean;
+}
+
+export function withinAlertHours(at: number, state: FollowUpState) {
+  const { timezone, startHour, endHour } = state.settings;
+  const local = localTime(at, timezone);
   const hour = Number(local.slice(11, 13));
-  const open = hour >= settings.startHour && hour < settings.endHour && state.alertDay !== day;
-  const ready = new Set(today(state, now));
-  const notify = new Set<string>();
+  if (hour >= startHour && hour < endHour) return at;
+  return dayAt(local.slice(0, 10), startHour, timezone, hour >= endHour ? 1 : 0);
+}
+
+export function lastChance(expires: number, state: FollowUpState) {
+  const { timezone, startHour, endHour } = state.settings;
+  const local = localTime(expires - 1, timezone);
+  const hour = Number(local.slice(11, 13));
+  if (hour >= startHour && hour < endHour) return expires;
+  const day = local.slice(0, 10);
+  return endHour === 24 ? dayAt(day, 0, timezone) : dayAt(day, endHour, timezone, hour < startHour ? -1 : 0);
+}
+
+function alertTiming(state: FollowUpState, lastContact: string | undefined, now: number) {
+  let last = lastContact && lastContact <= iso(now) ? Date.parse(lastContact) : 0;
+  const unanswered = new Set<number>();
+  const answered = new Set(state.posts?.filter((post) => post.used).flatMap((post) => post.itemIds));
+  for (const { item, notifiedAt } of state.items) {
+    if (!notifiedAt) continue;
+    const at = Date.parse(notifiedAt);
+    if (at > now || at + DAY <= now) continue;
+    last = Math.max(last, at);
+    if (item.state !== "done" && !answered.has(item.id)) unanswered.add(at);
+  }
+  let wait = 15 * MINUTE;
+  for (const at of unanswered) wait += 15 * MINUTE * 2 ** (-(last - at) / (4 * HOUR));
+  return (end: number) => last + Math.ceil(Math.min(wait, (lastChance(end, state) - last) / 4));
+}
+
+export function delivery(state: FollowUpState, now: number, checks: DeliveryChecks, claimed = false) {
+  const { settings } = state;
+  const day = localTime(now, settings.timezone).slice(0, 10);
+  const ready: { id: string; end: number }[] = [];
+  let timing: ReturnType<typeof alertTiming> | undefined;
   let next = Number.POSITIVE_INFINITY;
   for (const entry of state.items) {
     const { item } = entry;
     const at = alertAt(entry, settings);
-    if (at === null) continue;
-    const end = item.dueAt ? Date.parse(item.dueAt) : Date.parse(item.updatedAt) + 4 * HOUR;
+    if (at === null || (item.snoozedUntil && Date.parse(item.snoozedUntil) > now) || !checks.canContact(item.agentId))
+      continue;
+    const end = entry.wait?.settledAt
+      ? Date.parse(entry.wait.settledAt) + DAY
+      : item.dueAt
+        ? Date.parse(item.dueAt)
+        : Date.parse(item.updatedAt) + 4 * HOUR;
     if (at > now) {
       next = Math.min(next, at);
       continue;
     }
-    if (now >= end || !ready.has(item.id)) continue;
+    if (now >= end) continue;
     if (
       item.source === "chat" &&
       state.pending.some(
         (input) =>
-          !input.mail && input.agentId === item.agentId && input.at >= item.sourceAt && checks.canChange(item, input),
+          !input.mail && input.agentId === item.agentId && input.at >= item.sourceAt && checks.canChange(entry, input),
       )
     )
       continue;
@@ -195,28 +266,28 @@ export function delivery(state: FollowUpState, now: number, checks: DeliveryChec
       )
     )
       continue;
-    if (open && item.source === "chat" && checks.chatting(item.agentId)) {
-      if (now + MINUTE < end) next = Math.min(next, now + MINUTE);
-      continue;
+    let earliest = now;
+    if (!claimed) {
+      timing ??= alertTiming(state, checks.lastContact(), now);
+      earliest = Math.max(earliest, timing(end));
     }
-    if (open) notify.add(item.id);
-    else {
-      const morning = dayAt(
-        day,
-        settings.startHour,
-        settings.timezone,
-        hour < settings.startHour && state.alertDay !== day ? 0 : 1,
-      );
-      if (morning < end) next = Math.min(next, morning);
-    }
+    if (item.source === "chat" && checks.chatting(item.agentId)) earliest = Math.max(earliest, now + MINUTE);
+    const send = withinAlertHours(earliest, state);
+    if (send >= end) continue;
+    if (send <= now) ready.push({ id: item.id, end });
+    else next = Math.min(next, send);
   }
+  ready.sort((a, b) => a.end - b.end);
+  const notify = new Set(ready.slice(0, 3).map((entry) => entry.id));
   return { day, notify, next };
 }
 
 export function nextCheck(state: FollowUpState, now: number, checks: DeliveryChecks): string | null {
   let next = nextExpiry(state);
-  for (const { item, verifyAt } of state.items) {
+  for (const entry of state.items) {
+    const { item, verifyAt } = entry;
     if (item.state !== "open" || !state.settings.enabled || !state.settings.topics.includes(item.topic)) continue;
+    if (entry.wait) next = Math.min(next, replyCutoff(entry, state.settings.timezone));
     if (verifyAt) next = Math.min(next, Date.parse(verifyAt));
     if (item.snoozedUntil) next = Math.min(next, Date.parse(item.snoozedUntil));
     if (item.resumedAt && Date.parse(item.resumedAt) + DAY > now)
@@ -273,6 +344,7 @@ export function editEntry(
     const reopen = change.kind === "item";
     return {
       ...rest,
+      wait: previous.wait,
       notified: !reopen && previous.notified,
       reviewedThrough: item.sourceAt,
       item: { ...previous.item, ...(reopen ? { resumedAt: updatedAt } : {}), updatedAt },
@@ -286,6 +358,7 @@ export function editEntry(
       return {
         ...entry,
         edited: true,
+        wait: change.dueAt && !entry.wait?.settledAt ? entry.wait : undefined,
         notified: entry.notified && sameDeadline,
         item: {
           ...previous,
@@ -305,6 +378,7 @@ export function editEntry(
         case "dismiss":
           return {
             ...entry,
+            wait: undefined,
             verifyAt: null,
             item: {
               ...item,

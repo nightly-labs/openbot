@@ -413,25 +413,33 @@ export const earlierRecipient = Effect.fn("EmailRead.earlierRecipient")(function
       }),
     ),
   );
-  if (!parent || parent.length > 512 || incoming.message.replyTo?.length) return [];
+  if (!parent || parent.length > 512 || incoming.message.replyTo?.length) return null;
   return yield* inFolder(sent, (session) =>
     session.withMailbox(sent, () =>
       session.call(async (client) => {
         const matches = await client.search({ header: { "message-id": parent } }, { uid: true });
-        if (!Array.isArray(matches) || matches.length !== 1) return [];
+        if (!Array.isArray(matches) || matches.length !== 1) return null;
         const [message] = await client.fetchAll(matches, { uid: true, envelope: true }, { uid: true });
         const envelope = message?.envelope;
         if (
           !message ||
           !envelope ||
           envelope.from?.length !== 1 ||
+          envelope.cc?.length ||
+          envelope.bcc?.length ||
           messageIds(envelope.messageId)[0] !== parent ||
           !messageTime(message) ||
           messageTime(message) >= incoming.at ||
           !canSendFromEmailAddress(owner, person(envelope.from?.[0]).address)
         )
-          return [];
-        return (envelope.to ?? []).slice(0, EMAIL_LIMITS.recipients).map((recipient) => person(recipient).address);
+          return null;
+        const to = (envelope.to ?? []).slice(0, EMAIL_LIMITS.recipients).map(person);
+        const name = to.length === 1 ? to[0]?.name : null;
+        return {
+          recipients: to.map((recipient) => recipient.address),
+          ...(name ? { sentName: name } : {}),
+          ...(envelope.subject ? { sentSubject: envelope.subject } : {}),
+        };
       }),
     ),
   );

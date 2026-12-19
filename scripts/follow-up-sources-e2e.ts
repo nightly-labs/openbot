@@ -20,6 +20,7 @@ let sent: "none" | "earlier" | "similar" | "answered" | "unavailable" = "none";
 let incoming = true;
 let parentId = "<quote@example.test>";
 let recipient = "kim@example.test";
+let copy: "cc" | "bcc" | undefined;
 let lookups = 0;
 const original = ImapFlow.prototype.connect;
 ImapFlow.prototype.connect = async function () {
@@ -66,7 +67,9 @@ ImapFlow.prototype.connect = async function () {
             envelope: {
               messageId: parentId,
               from: [{ address }],
-              to: [{ address: recipient }],
+              to: [{ address: recipient, name: "Kim" }],
+              ...(copy ? { [copy]: [{ address: "another@example.test" }] } : {}),
+              subject: "Quote",
               date: new Date("2027-01-03T10:00:00.000Z"),
             },
           },
@@ -153,7 +156,15 @@ try {
   assert.deepEqual(await Effect.runPromise(service.checkFollowUp(mail, true)), {
     ...pending,
     recipients: ["kim@example.test"],
+    sentName: "Kim",
+    sentSubject: "Quote",
   });
+  for (const field of ["cc", "bcc"] as const) {
+    copy = field;
+    assert.deepEqual(await Effect.runPromise(service.checkFollowUp(mail, true)), pending);
+  }
+  copy = undefined;
+  pass("A copied recipient prevents a private reply match without exposing the copied address");
   parentId = "<quote@example.test.invalid>";
   assert.deepEqual(await Effect.runPromise(service.checkFollowUp(mail, true)), pending);
   parentId = "<quote@example.test>";
@@ -161,6 +172,8 @@ try {
   assert.deepEqual(await Effect.runPromise(service.checkFollowUp(mail, true)), {
     ...pending,
     recipients: ["other@example.test"],
+    sentName: "Kim",
+    sentSubject: "Quote",
   });
   pass("Read the exact parent in Sent and keep the original recipient separate from the sender");
   const priorChecks = lookups;

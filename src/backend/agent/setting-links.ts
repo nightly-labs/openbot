@@ -5,6 +5,7 @@ import {
   SETTING_LINK_IDS,
   type SettingLinkId,
 } from "@openbot/contracts/ipc";
+import { TRANSLATED_LOCALES, translateFor } from "@openbot/i18n";
 
 interface SettingLinkEntry {
   title: string;
@@ -108,6 +109,13 @@ const SETTING_LINKS: Record<SettingLinkId, SettingLinkEntry> = {
     place: `${APP} > Appearance`,
     about: "The color of the OpenBot icon in the Dock, the taskbar and the Dynamic Island.",
     words: "app icon dock icon",
+  },
+  "proactivity.enabled": {
+    title: "Proactivity",
+    place: `${APP} > Proactivity. On the phone, open Settings > Proactivity.`,
+    about:
+      "Choose which agents can follow up on deadlines, replies and next steps. Set alert hours and allow email or GitHub in Sources. Drafts stay private.",
+    words: "proactive initiative follow-up followups reminders check-ins reach out suggestions automatic nudges",
   },
   "notifications.desktop": {
     title: "Desktop notifications",
@@ -450,8 +458,31 @@ function rank<T>(
     .map((match) => match.item);
 }
 
+const normalized = (text: string) =>
+  text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s-]+/gu, " ")
+    .trim();
+const proactivityNames = [
+  "proactive",
+  "follow up",
+  "followup",
+  ...TRANSLATED_LOCALES.flatMap((locale) => {
+    const t = translateFor(locale);
+    return [t("followUps.title"), t("followUps.list")].map(normalized);
+  }),
+];
+
 export function searchSettingLinks(query: string, limit = 5): SettingLinkSummary[] {
-  return rank(SETTING_LINK_IDS, (id) => SETTING_LINKS[id], terms(query), limit, true).map(settingLinkSummary);
+  const ranked = rank(SETTING_LINK_IDS, (id) => SETTING_LINKS[id], terms(query), limit, true);
+  const text = normalized(query);
+  if (proactivityNames.some((name) => text.includes(name)))
+    return [
+      settingLinkSummary("proactivity.enabled"),
+      ...ranked.filter((id) => id !== "proactivity.enabled").map(settingLinkSummary),
+    ].slice(0, limit);
+  return ranked.map(settingLinkSummary);
 }
 
 const SERVER_BUTTON =

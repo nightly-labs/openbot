@@ -28,6 +28,7 @@ const TARGETS: Record<Exclude<AppSettingLinkId, "island.show">, AppSettingLinkTa
   "appearance.chat-background": { tab: "appearance", row: "settings.chatBackground.title" },
   "appearance.chat-backdrop": { tab: "appearance", row: "settings.chatBackdrop.title" },
   "appearance.logo-color": { tab: "appearance", row: "settings.logoColor.title" },
+  "proactivity.enabled": { tab: "proactivity", row: "followUps.title" },
   "notifications.desktop": { tab: "notifications", row: "settings.desktopNotifications.title" },
   "notifications.preview": { tab: "notifications", row: "settings.notificationPreview.title" },
   "notifications.task-sound": { tab: "notifications", row: "settings.taskSound.title" },
@@ -65,7 +66,7 @@ export function appSettingLinkTarget(
 }
 
 export function appSettingRowOpener(
-  surface: () => { platform: AppInfo["platform"] | undefined; chatWindow: boolean },
+  surface: () => { platform: AppInfo["platform"] | undefined; chatWindow: boolean; proactivity?: boolean },
   openRow: (tab: SettingsTab, row: AppTextKey) => void,
 ): (settingId: AppSettingLinkId) => (() => void) | undefined {
   return (settingId) => {

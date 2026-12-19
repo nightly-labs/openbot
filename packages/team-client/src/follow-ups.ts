@@ -168,7 +168,9 @@ function followUpDeadline(instant: string, timezone: string, now: number) {
   return "later";
 }
 
-type FollowUpTranslate = Translate<Pick<AppMessages, Extract<keyof AppMessages, `followUps.${string}`>>>;
+type FollowUpTranslate = Translate<
+  Pick<AppMessages, Extract<keyof AppMessages, `followUps.${string}` | "error.agent.followUpsRead">>
+>;
 
 export function followUpDueText(
   instant: string,
@@ -306,6 +308,7 @@ export interface FollowUpServer {
   id: string;
   name: string;
   online: boolean;
+  unavailable?: "signIn" | "update" | "connecting" | "offline" | undefined;
   appearance?: ServerAppearance | null | undefined;
   logoUrl?: string | null | undefined;
 }
@@ -423,11 +426,63 @@ export function followUpCoverage(
   t: FollowUpTranslate,
   format: AppFormat,
 ) {
-  if (!groups.length || groups.some((server) => !server.online || server.failed || !server.status)) return null;
-  const included = groups.filter((server) => server.status?.included).length;
-  return included === groups.length
-    ? t("followUps.all")
-    : t("followUps.serverCount", { included: format.number(included), total: format.number(groups.length) });
+  if (!groups.length || groups.some((server) => server.online && !server.failed && !server.status)) return null;
+  const included = groups.filter((server) => server.online && !server.failed && server.status?.included).length;
+  return t("followUps.serverCount", { included: format.number(included), total: format.number(groups.length) });
+}
+
+export function followUpMailboxes(snapshot: FollowUpSnapshot, t: FollowUpTranslate, format: AppFormat) {
+  const boxes = snapshot.mailboxes;
+  return boxes.map(({ id, address }) => {
+    const masked =
+      !address.trim() ||
+      /\[redacted[^\]]*\]/iu.test(address) ||
+      boxes.some((box) => box.id !== id && box.address === address);
+    if (!masked) return { id, name: address };
+    const position =
+      boxes
+        .map((box) => box.id)
+        .sort()
+        .indexOf(id) + 1;
+    return { id, name: `${t("followUps.mailbox")} ${format.number(position)}` };
+  });
+}
+
+export function unavailableReason(server: Pick<FollowUpServer, "unavailable">) {
+  if (server.unavailable === "signIn") return "followUps.signIn";
+  if (server.unavailable === "update") return "followUps.updateServer";
+  if (server.unavailable === "connecting") return "common.connecting";
+  return "followUps.serverOffline";
+}
+
+export function followUpSourceStatus(group: FollowUpGroup, t: FollowUpTranslate, format: AppFormat, now = Date.now()) {
+  const { snapshot, assistance } = group;
+  if (!snapshot || group.failed || !group.online) return null;
+  if (!snapshot.included || !snapshot.settings.enabled) return t("followUps.paused");
+  if (snapshot.issue) return t(issueLabel[snapshot.issue]);
+  if (assistance?.issue) return t(assistanceIssueLabel[assistance.issue]);
+  if (group.hasAssistance && !assistance) return t("error.agent.followUpsRead");
+  if (snapshot.reviewing) return t("followUps.reviewing");
+  if (snapshot.pending) return t("followUps.pending", { total: format.number(snapshot.pending) });
+  const { lastCheckedAt } = snapshot;
+  if (!lastCheckedAt) return t("followUps.readyForMessages");
+  const checked = Date.parse(lastCheckedAt);
+  const minutes = Math.max(0, Math.floor((now - checked) / 60000));
+  const lastCheck = () => {
+    if (!minutes) return t("followUps.justChecked");
+    const time =
+      minutes < 1440 && typeof Intl.RelativeTimeFormat === "function"
+        ? new Intl.RelativeTimeFormat(format.locale, { numeric: "auto" }).format(
+            minutes < 60 ? -minutes : -Math.floor(minutes / 60),
+            minutes < 60 ? "minute" : "hour",
+          )
+        : format.date(checked, followUpDateFormat(lastCheckedAt, snapshot.settings.timezone));
+    return t("followUps.checked", { time });
+  };
+  const last = lastCheck();
+  return snapshot.today.length || assistance?.offers.length || minutes >= 1440
+    ? last
+    : `${last} · ${t("followUps.clear")}`;
 }
 
 export function followUpHours(preferences: FollowUpPreferences, format: AppFormat) {
@@ -493,7 +548,6 @@ export function followUpSummary(groups: readonly FollowUpGroup[]) {
       snapshots.some((snapshot) => snapshot.settings.enabled && snapshot.issue),
     reviewing: snapshots.some((snapshot) => snapshot.reviewing),
     pending: snapshots.reduce((n, s) => n + s.pending, 0),
-    used: snapshots.reduce((n, s) => n + s.reviewsToday, 0),
     last,
     next,
   };

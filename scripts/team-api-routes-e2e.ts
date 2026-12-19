@@ -14224,6 +14224,20 @@ try {
           enabled.status,
         ],
       );
+      for (let n = 1; n <= 14; n++)
+        await say(`quote-change-${n}`, `I will send version ${n} of the quote Friday instead.`);
+      const afterUpdates = await readFollowUps(bobToken);
+      const unaffected = await readFollowUps(adaToken);
+      check(
+        "A joined client can read a new correction after more than twelve reviews with the released follow-up decoder",
+        afterUpdates.issue === null &&
+          afterUpdates.pending === 0 &&
+          afterUpdates.reviewsToday === 12 &&
+          afterUpdates.items[0]?.messageId === "quote-change-14" &&
+          unaffected.reviewsToday === 0 &&
+          !unaffected.items.length,
+        { pending: afterUpdates.pending, issue: afterUpdates.issue, source: afterUpdates.items[0]?.messageId },
+      );
       const stale = await changeFollowUps(bobToken, setup);
       const reset = await changeFollowUps(bobToken, { kind: "forget", revision: active.revision });
       const clean = await readFollowUps(bobToken);

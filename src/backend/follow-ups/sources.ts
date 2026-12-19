@@ -8,9 +8,10 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
 import type { OpenBotDatabase } from "../openbot-database";
+import { fingerprint } from "./assistance-store";
 import { DAY, HOUR, iso, MINUTE } from "./policy";
 import { insertEntry, itemCapacity, safeItem } from "./review";
-import type { FollowUpMail, FollowUpPull, FollowUpSignal, FollowUpState } from "./store";
+import type { FollowUpEntry, FollowUpMail, FollowUpPull, FollowUpSignal, FollowUpState } from "./store";
 
 export interface MailArrival {
   accountId: string;
@@ -27,6 +28,8 @@ export type MailCheck =
       text: string;
       sender?: string;
       recipients?: readonly string[];
+      sentName?: string;
+      sentSubject?: string;
       receivedAt?: string;
       truncated?: boolean;
     }
@@ -46,6 +49,26 @@ export interface FollowUpSources {
   readMail(ref: FollowUpMail, verifySender?: boolean): Effect.Effect<MailCheck, unknown>;
   githubAvailable(): boolean;
   readPull(repo: string, number: number): Effect.Effect<PullCheck, unknown>;
+}
+
+export function mailboxLabels(boxes: readonly FollowUpMailbox[], redact: (text: string) => string) {
+  const mask = (part: string) => {
+    const chars = Array.from(part);
+    if (chars.length < 2 || redact(part) !== part) return "•••";
+    return `${chars.slice(0, chars.length > 4 ? 2 : 1).join("")}••${chars.length > 3 ? chars.at(-1) : ""}`;
+  };
+  const labels = boxes.map(({ id, address }) => {
+    const match = /^([\p{L}\p{M}\p{N}._%+-]+)@([\p{L}\p{M}\p{N}.-]+)\.([\p{L}]{2,12})$/u.exec(address);
+    const label = match ? `${mask(match[1] ?? "")} · ${mask(match[2] ?? "")}.${match[3]}` : "•••";
+    return { id, address: redact(label) };
+  });
+  return labels.map(({ id, address }) => {
+    const matches = labels
+      .filter((box) => box.address === address)
+      .map((box) => box.id)
+      .sort();
+    return { id, address: matches.length > 1 ? `${address} · ${matches.indexOf(id) + 1}` : address };
+  });
 }
 
 export function reviewProviderKey(agent: AgentSummary): string {
@@ -237,6 +260,21 @@ export function selected(state: FollowUpState, settings: FollowUpSettings): Foll
   const parkedMail = !settings.mailboxId && parked?.mail && keepHidden(parked.mail.agentId) ? parked.mail : null;
   const keepMail = (mail: FollowUpMail | null, agentId: string) =>
     !mail || (mail.mailboxId === parkedMail?.mailboxId && agentId === parkedMail.agentId);
+  const keepWait = (entry: FollowUpEntry) => {
+    if (!entry.wait && !entry.previous?.wait) return entry;
+    const account = settings.mailboxId ?? parkedMail?.mailboxId;
+    const agent = settings.mailAgentId ?? parkedMail?.agentId;
+    const allowed = account && agent === entry.item.agentId;
+    const previous = entry.previous;
+    return {
+      ...entry,
+      wait: allowed && entry.wait?.mailboxId === account ? entry.wait : undefined,
+      previous:
+        previous?.wait && (!allowed || previous.wait.mailboxId !== account)
+          ? { ...previous, wait: undefined }
+          : previous,
+    };
+  };
   return {
     ...state,
     settings,
@@ -244,10 +282,12 @@ export function selected(state: FollowUpState, settings: FollowUpSettings): Foll
     reviewAt: pending.length ? state.reviewAt : null,
     watches: settings.github ? state.watches.filter((pull) => has(pull.agentId)) : [],
     unwatched: settings.github ? state.unwatched?.filter((entry) => keepHidden(entry.pull.agentId)) : undefined,
-    items: state.items.filter(
-      ({ item, mail }) =>
-        has(item.agentId) && allowMail(mail, item.agentId) && (item.source !== "github" || settings.github),
-    ),
+    items: state.items
+      .filter(
+        ({ item, mail }) =>
+          has(item.agentId) && allowMail(mail, item.agentId) && (item.source !== "github" || settings.github),
+      )
+      .map(keepWait),
     parked: parked && {
       ...parked,
       mail: parkedMail,
@@ -255,26 +295,62 @@ export function selected(state: FollowUpState, settings: FollowUpSettings): Foll
       pending: parked.pending.filter(
         ({ mail, agentId }) => keepHidden(agentId) && (!mail || (waiting && keepMail(mail, agentId))),
       ),
-      items: parked.items.filter(
-        ({ item, mail }) =>
-          keepHidden(item.agentId) && keepMail(mail, item.agentId) && (item.source !== "github" || settings.github),
-      ),
+      items: parked.items
+        .filter(
+          ({ item, mail }) =>
+            keepHidden(item.agentId) && keepMail(mail, item.agentId) && (item.source !== "github" || settings.github),
+        )
+        .map(keepWait),
       watches: settings.github ? parked.watches.filter((pull) => keepHidden(pull.agentId)) : [],
     },
   };
 }
 
+function sourceKey(signal: FollowUpSignal) {
+  return fingerprint(signal.agentId, signal.providerKey, signal.mail?.mailboxId);
+}
+
+function quietReviews(state: FollowUpState, key: string, now: number) {
+  const recent = state.quietSources?.find((source) => source.key === key);
+  if (!recent) return 0;
+  const elapsed = Math.max(0, now - Date.parse(recent.at));
+  return Math.max(0, recent.empty - Math.floor(elapsed / (2 * HOUR)));
+}
+
+export function reviewDelay(state: FollowUpState, signal: FollowUpSignal, now: number, primary = false) {
+  const quiet = quietReviews(state, sourceKey(signal), now);
+  if (quiet >= 3) return HOUR;
+  if (quiet >= 2 || (primary && !signal.mail)) return 15 * MINUTE;
+  return MINUTE;
+}
+
+export function recordReview(state: FollowUpState, signal: FollowUpSignal, now: number, useful: boolean) {
+  const key = sourceKey(signal);
+  const recent = (state.quietSources ?? []).filter((row) => row.key !== key && Date.parse(row.at) + 6 * HOUR > now);
+  if (!useful) recent.push({ key, empty: Math.min(3, quietReviews(state, key, now) + 1), at: iso(now) });
+  return { ...state, quietSources: recent.slice(-(FOLLOW_UP_LIMITS.agents + 1)) };
+}
+
 export function reviewSchedule(pending: readonly FollowUpSignal[], at: string) {
-  const blocked = new Set<string>();
-  let next: string | null = null;
+  const collect = new Map<string, string>();
+  const retry = new Map<string, string>();
   for (const signal of pending) {
-    if (!signal.retryAt || signal.retryAt <= at) continue;
-    if (!signal.mail) blocked.add(signal.agentId);
-    if (!next || signal.retryAt < next) next = signal.retryAt;
+    if (signal.mail) continue;
+    const { agentId, retryAt } = signal;
+    const until = signal.collectUntil ?? at;
+    const earliest = collect.get(agentId);
+    if (!earliest || until < earliest) collect.set(agentId, until);
+    if (retryAt && retryAt > (retry.get(agentId) ?? at)) retry.set(agentId, retryAt);
   }
-  const available = pending.filter((signal) =>
-    signal.mail ? !signal.retryAt || signal.retryAt <= at : !blocked.has(signal.agentId),
-  );
+  let next: string | null = null;
+  const available = pending.filter((signal) => {
+    const until = (signal.mail ? signal.collectUntil : collect.get(signal.agentId)) ?? at;
+    const after = signal.mail ? signal.retryAt : retry.get(signal.agentId);
+    const ready = after && after > until ? after : until;
+    if (ready <= at) return true;
+    if (!next || ready < next) next = ready;
+    return false;
+  });
   return { available, next: available.length ? at : next };
 }
 
@@ -288,12 +364,33 @@ export function deferSignals(
     if (!keys.has(signalKey(signal))) return signal;
     const attempts = (signal.attempts ?? 0) + (issue === "capacity" ? 0 : 1);
     const delay = issue === "capacity" ? MINUTE : HOUR * Math.min(24, 4 ** (attempts - 1));
-    return { ...signal, attempts, retryAt: iso(now + delay) };
+    return { ...signal, attempts, sharedHold: undefined, retryAt: iso(now + delay) };
   });
   return { ...state, pending, issue, reviewAt: reviewSchedule(pending, iso(now)).next };
 }
 
-export function enqueue(state: FollowUpState, signals: readonly FollowUpSignal[], at: string): FollowUpState {
+export function deferMailCheck(
+  state: FollowUpState,
+  keys: ReadonlySet<string>,
+  now: number,
+  key: string,
+  result: unknown,
+  redact: (text: string) => string,
+): FollowUpState {
+  const answer = JSON.stringify(result, (_, value: unknown) => (typeof value === "string" ? redact(value) : value));
+  const delayed = deferSignals(state, keys, now, "mail");
+  const pending = delayed.pending.map((signal) =>
+    keys.has(signalKey(signal)) ? { ...signal, mailReview: { key, answer } } : signal,
+  );
+  return { ...delayed, pending };
+}
+
+export function enqueue(
+  state: FollowUpState,
+  signals: readonly FollowUpSignal[],
+  now: number,
+  automatic?: { delay: number; priority: boolean },
+): FollowUpState {
   const seen = new Set([...state.reviewed, ...state.pending.map(signalKey)]);
   const add = signals.filter((signal) => {
     const key = signalKey(signal);
@@ -301,14 +398,19 @@ export function enqueue(state: FollowUpState, signals: readonly FollowUpSignal[]
     seen.add(key);
     return true;
   });
-  if (!add.length) return state;
-  const pending = [...state.pending, ...add];
+  if (!add.length && automatic) return state;
+  const pending = automatic
+    ? [
+        ...state.pending,
+        ...add.map((signal) => ({ ...signal, collectUntil: iso(now + automatic.delay), priority: automatic.priority })),
+      ]
+    : [...state.pending.map((signal) => ({ ...signal, collectUntil: undefined })), ...add];
   const capacity = Math.max(0, FOLLOW_UP_LIMITS.pending - (state.parked?.pending.length ?? 0));
   while (pending.length > capacity) {
     const mail = pending.findIndex((input) => input.mail !== null);
     pending.splice(Math.max(0, mail), 1);
   }
-  const reviewAt = reviewSchedule(pending, state.reviewAt && state.reviewAt < at ? state.reviewAt : at).next;
+  const reviewAt = reviewSchedule(pending, iso(now)).next;
   return { ...state, pending, reviewAt };
 }
 

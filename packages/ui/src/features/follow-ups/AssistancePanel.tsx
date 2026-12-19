@@ -20,6 +20,7 @@ import {
   formatAlertHour,
   offerLabel,
   primarySelection,
+  unavailableReason,
 } from "@openbot/team-client/follow-ups";
 import {
   ArrowUpRight,
@@ -177,7 +178,7 @@ function ServerStatus(props: { server: FollowUpGroup; multiple: boolean; retry: 
       <span class="follow-up-note">
         {t(
           !props.server.online
-            ? "followUps.offline"
+            ? unavailableReason(props.server)
             : props.server.failed || props.server.snapshot
               ? "error.agent.followUpsRead"
               : "common.loading",

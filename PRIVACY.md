@@ -1356,16 +1356,24 @@ it in your Settings. A connected client sends your settings to each supported se
 save settings, it uses your device time zone. A disconnected server can use the last settings until
 a client reconnects. Each server checks only the messages you sent there. OpenBot sends the agent's
 model provider short excerpts, the date and time, your topics, your priorities for that server and
-relevant open items for that agent. OpenBot applies secret redaction first. Standard checks can use
-up to 12 model reviews per person each day on each server. Reviews can use your plan or credits.
-You can ask for a review of up to 12 recent messages from the last 7 days. OpenBot does not send
-drafts to recipients.
+relevant open items for that agent. OpenBot applies secret redaction first.
+All agents can review new information throughout the day. There is no fixed daily number of
+reviews. Reviews can use your plan or credits. Each server groups updates and gives urgent
+changes priority. It keeps a short record of checks that found no useful changes for each
+chat and mailbox. It uses this record to wait longer before the next routine check.
+You can ask for a review of up to 12 recent messages from the last 7 days. The server can skip
+unrelated questions. It can group reminders and send more than one alert a day. The server
+uses the time of recent alerts and your responses to set the delay. It checks the time
+locally. OpenBot does not send drafts to recipients.
 
 In Settings > Proactivity > Primary agent, you can select one agent per server. This is optional.
-The server shows the model before you save. For this agent, automatic reviews can exceed 12 per day.
-There is no default daily token limit. You can set a spending limit. The server checks an estimate
-before each request. The final charge can be higher. A server owner can also set a shared limit
-and see total costs for that provider account on that server.
+The server shows the model before you save. There is no default daily token limit.
+You can set a spending limit for this agent. The server checks an estimate
+before each request. The final charge can be higher. A server owner can also set a shared
+limit for a provider account. This limit applies to Proactivity reviews by all agents that
+use that account on the server. The server counts reported costs even when there is
+no spending limit. The owner can see the total cost. An older app can still show a
+limit of 12 reviews a day after the server update. That limit no longer applies.
 
 The server checks changes to your selected sources. It can compare two plans in one or two messages.
 For a possible conflict, the model provider can receive both redacted statements, the local times
@@ -1415,9 +1423,9 @@ The agent can use its usual tools to check a detail or prepare a draft. OpenBot 
 the agent to ask you before it takes an action such as sending a message. The agent's
 usual tool permissions still apply.
 
-If a check-in includes mail or GitHub, the provider gets redacted titles, reasons and due
+If the server asks the model to write a check-in about mail or GitHub, the provider gets redacted titles, reasons and due
 times and an indication of whether a draft exists. It gets no source text or draft for
-that check-in and uses no tools. For up to two days, your next message or a direct reply
+that check-in and uses no tools. For up to two days, a related message or a direct reply
 can give the same provider the check-in and the redacted details of open reminders,
 including drafts, if the chat is still private.
 
@@ -1428,7 +1436,15 @@ or account after the agent reviews a plan from chat. If the agent fails before i
 OpenBot can send the same private alert while the plan is still due.
 
 If you enable mail, OpenBot checks the selected mailbox and its Sent folder. The selected agent's
-provider receives excerpts of new mail that can need a reply. If you enable GitHub, OpenBot checks
+provider can receive excerpts of new mail that can need a reply. Your client shows masked mailbox names.
+If you give the agent a name, subject and deadline for a reply, the server can keep these
+details and a private draft with your follow-up. It compares new mail with the recipient
+name and address, subject and message ID in Sent. It does this on the server. It stops
+the check when it verifies a reply or reaches the deadline. The server can show you the
+result and a draft in your private chat without a new model request. You can dismiss
+the follow-up or remove the mailbox to stop the check.
+
+If you enable GitHub, OpenBot checks
 the status of pull requests that you link. When you stop a check, the server keeps it for 7 days
 so that you can watch it again. When you turn GitHub off, the server removes them. Both sources require an account connection and permission
 to administer that server. Both are off by default.

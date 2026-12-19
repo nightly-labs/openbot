@@ -21,21 +21,26 @@ import { useText } from "@/shared/lib/text";
 export function useFollowUpServers() {
   return useMobileWorkspaceSelector(
     (current) =>
-      current.servers.flatMap((server) => {
+      current.servers.map((server) => {
         const state = serverRowState(current, server.id, (checks) => checks.canUseFollowUps(server.id));
         const hasAssistance =
           serverRowState(current, server.id, (checks) => checks.canUseAssistance(server.id)) === "enabled";
-        return state === "hidden"
-          ? []
-          : [
-              {
-                hasAssistance,
-                id: server.id,
-                name: server.name,
-                online: state === "enabled" && server.state === "online",
-                server,
-              },
-            ];
+        const unavailable: FollowUpGroup["unavailable"] =
+          server.state === "connecting"
+            ? "connecting"
+            : server.state !== "online"
+              ? "offline"
+              : state === "enabled"
+                ? undefined
+                : "update";
+        return {
+          hasAssistance: !unavailable && hasAssistance,
+          id: server.id,
+          name: server.name,
+          online: !unavailable,
+          unavailable,
+          server,
+        };
       }),
     (before, after) =>
       before.length === after.length &&
@@ -43,6 +48,7 @@ export function useFollowUpServers() {
         (entry, i) =>
           entry.server === after[i]?.server &&
           entry.hasAssistance === after[i]?.hasAssistance &&
+          entry.unavailable === after[i]?.unavailable &&
           entry.online === after[i]?.online,
       ),
   );
@@ -230,7 +236,7 @@ export function usePersonalFollowUps() {
     return {
       ...server,
       assistance: suggestions?.isSuccess && query?.isSuccess ? suggestions.data : null,
-      snapshot: query?.isSuccess ? query.data : null,
+      snapshot: query?.isSuccess && !suggestions?.isPending ? query.data : null,
       failed: query?.isError ?? false,
     };
   });
