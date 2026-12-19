@@ -1,4 +1,4 @@
-import type { SkillSuggestionEvent } from "@openbot/contracts/ipc";
+import { SKILL_SUGGESTION_ITEM_TYPE_PREFIX, type SkillSuggestionEvent } from "@openbot/contracts/ipc";
 import { toast } from "@openbot/ui";
 import type { AgentMessage } from "@openbot/ui/data";
 import {
@@ -24,20 +24,33 @@ export function skillSuggestionOutcome(
   const index = messages.findIndex((message) => message.id === messageId);
   if (index < 0) return "open";
   let answers = 0;
+  let answerTurnId: string | undefined;
   for (const message of messages.slice(index + 1)) {
-    if (message.author === "you") answers += 1;
+    if (answersSuggestion(messages, message, messageId)) {
+      answers += 1;
+      answerTurnId = answers === 1 ? message.turnId : undefined;
+    }
     const marker = message.actionMarker;
     if (marker?.kind !== "skill-lifecycle") continue;
+    const inAnswerTurn = answerTurnId !== undefined && message.turnId === answerTurnId;
     if (
       suggestion.action === "create"
         ? marker.action === "created" &&
-          (answers === 1 || marker.skillName.trim().toLowerCase() === suggestion.skillName.trim().toLowerCase())
+          (inAnswerTurn || marker.skillName.trim().toLowerCase() === suggestion.skillName.trim().toLowerCase())
         : marker.skillId === suggestion.skillId
     )
       return "saved";
   }
   if (answers === 0) return "open";
   return turnActive ? "working" : "answered";
+}
+
+function answersSuggestion(messages: readonly AgentMessage[], message: AgentMessage, messageId: string): boolean {
+  if (message.author !== "you" || message.itemType || message.routine) return false;
+  const replied = message.replyToMessageId;
+  if (!replied || replied === messageId) return true;
+  const repliedType = messages.find((candidate) => candidate.id === replied)?.itemType;
+  return !repliedType?.startsWith(SKILL_SUGGESTION_ITEM_TYPE_PREFIX);
 }
 
 export type SkillSuggestionSaveResult = "saved" | "sent" | null;
@@ -79,7 +92,8 @@ export function SkillSuggestionChatCard(props: SkillSuggestionChatCardProps) {
   };
   const skillAction = (): MarketplaceSuggestionSkillAction =>
     props.suggestion.action === "create" ? "save" : "update";
-  const onSave = () => (handedToChat() || !props.onSave ? undefined : () => void save());
+  const answeredElsewhere = () => props.outcome !== "open" && state() === "available";
+  const onSave = () => (handedToChat() || answeredElsewhere() || !props.onSave ? undefined : () => void save());
   const openSkill = () => {
     const suggestion = props.suggestion;
     const open = props.onOpenSkill;
