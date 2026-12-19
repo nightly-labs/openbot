@@ -275,6 +275,36 @@
   overflow: visible;
 }
 
+.dashboard-card-body > .openbot-chart:has(> .openbot-chart-header > .openbot-chart-legend) {
+  max-height: var(--dashboard-chart-height);
+
+  > .openbot-chart-plot {
+    flex: none;
+  }
+
+  > .openbot-chart-header {
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .openbot-chart-legend {
+    --legend-edge: color-mix(in srgb, var(--openbot-text-primary) 16%, transparent);
+
+    overflow-y: auto;
+    scrollbar-width: thin;
+    background:
+      linear-gradient(var(--openbot-bg-surface), var(--openbot-bg-surface)) top / 100% var(--openbot-space-2) local,
+      linear-gradient(var(--openbot-bg-surface), var(--openbot-bg-surface)) bottom / 100% var(--openbot-space-2) local,
+      linear-gradient(to bottom, var(--legend-edge), transparent) top / 100% var(--openbot-space-2),
+      linear-gradient(to top, var(--legend-edge), transparent) bottom / 100% var(--openbot-space-2);
+    background-repeat: no-repeat;
+  }
+
+  .openbot-chart-legend-item:focus-visible {
+    outline-offset: -1px;
+  }
+}
+
 .dashboard-card-body[data-kind="stat"],
 .dashboard-card-body[data-kind="numbers"] {
   position: relative;
