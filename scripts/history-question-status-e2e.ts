@@ -2,7 +2,12 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { AgentPromptResolution, AgentSummary, ConversationMessage } from "@openbot/contracts/ipc";
+import {
+  AGENT_EXCHANGE_ITEM_TYPE,
+  type AgentPromptResolution,
+  type AgentSummary,
+  type ConversationMessage,
+} from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { Effect } from "effect";
 import { HistoryTools } from "../src/backend/agent/history-tools";
@@ -99,6 +104,28 @@ try {
     createdAt: "2026-12-08T03:59:00.000Z",
     turnId: "turn-plain",
   };
+  // Display order puts the earlier question ahead of this later outgoing teammate message.
+  const question = questionMessage("cutoff", 11, null);
+  const outgoing: ConversationMessage = {
+    id: "outbox-cutoff-send",
+    turnId: question.turnId,
+    author: "system",
+    source: "system",
+    itemType: AGENT_EXCHANGE_ITEM_TYPE,
+    text: "Send the cutoff review to our teammate.",
+    createdAt: "2026-12-08T04:13:00.000Z",
+    status: "completed",
+    exchange: {
+      direction: "outgoing",
+      messageId: "cutoff-send",
+      senderAgentId: AGENT_ID,
+      recipientAgentIds: ["reviewer"],
+      replyToMessageId: null,
+      deliveries: [
+        { id: "cutoff-delivery", recipientAgentId: "reviewer", status: "completed", position: null, error: null },
+      ],
+    },
+  };
   database.persistConversation(
     {
       agentId: AGENT_ID,
@@ -108,6 +135,8 @@ try {
       messages: [
         plain,
         ...QUESTIONS.map((question, index) => questionMessage(question.key, index, question.resolution)),
+        question,
+        outgoing,
       ],
     },
     "conversation.seeded",
@@ -122,7 +151,7 @@ try {
   });
   const entriesOf = async (
     tool: "history_read" | "history_search",
-    args: { taskId?: string; query?: string; limit: number },
+    args: { taskId?: string; query?: string; after?: string; limit: number },
   ) => {
     const result = await runCauseEffect(history.call(AGENT_ID, THREAD_ID, tool, args));
     const text = result.contentItems.flatMap((item) => (item.type === "inputText" ? [item.text] : [])).join("");
@@ -154,6 +183,15 @@ try {
     : null;
   if (!plainEntry || "questionStatus" in plainEntry)
     report.failures.push("history_read: a plain message has a questionStatus field, or it is missing.");
+  const cutoff = await entriesOf("history_search", {
+    query: "cutoff",
+    after: outgoing.createdAt,
+    limit: 5,
+  });
+  if (cutoff.length !== 1 || cutoff[0]?.messageId !== outgoing.id)
+    report.failures.push(
+      "history_search: after dropped an in-range message behind an older question in the same turn.",
+    );
   report.passed = report.failures.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

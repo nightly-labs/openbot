@@ -24,6 +24,7 @@ import {
 
 export interface AgentHistorySelection {
   before?: string;
+  after?: string;
   messageId?: string;
   author?: string;
   outgoing?: boolean;
@@ -123,6 +124,7 @@ export class AgentHistoryQueries {
           OR (? AND author = 'user' AND json_extract(message_json, '$.source') = 'user'
             AND json_extract(message_json, '$.delivery.status') IN ('starting', 'running')))
         AND (? IS NULL OR author = ?)
+        ${selection.after === undefined ? "" : "AND created_at >= ?"}
         ${selection.excludeRoutineReports ? `AND message_id NOT GLOB '${routineReportMessageId("*")}'` : ""}
         ${messageId ? "AND message_id = ?" : ""}
         ${before ? `AND (${ORDER_KEY_COLUMNS}) < (SELECT ${ORDER_KEY_COLUMNS} FROM allowed WHERE message_id = ?)` : ""}
@@ -135,6 +137,7 @@ export class AgentHistoryQueries {
           selection.activeUserMessages ? 1 : 0,
           selection.author ?? null,
           selection.author ?? null,
+          ...(selection.after === undefined ? [] : [selection.after]),
           ...(messageId ? [messageId] : []),
           ...(before ? [before] : []),
           selection.limit,
