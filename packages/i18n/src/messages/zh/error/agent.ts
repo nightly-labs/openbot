@@ -10,6 +10,8 @@ export const messages = {
   "error.agent.historyArgumentsInvalid":
     "历史记录参数不正确：{detail} 请更正参数后重试。openbot.tool_describe 可提供架构。",
   "error.agent.toolRequestInvalid": "工具发现的参数无效。请使用声明的结构和原始的限定工具名称。",
+  "error.agent.mcpTaskToolsOff":
+    "工具未运行。在其他服务器或应用发送的任务中，OpenBot 工具已关闭。只有发送方的访问权限允许时，委派才会运行。不要在该任务中尝试其他 OpenBot 工具。以文本给出你的回答。如果发送该任务的服务器有接受文件的工具，你可以用它发送文件。",
   "error.agent.toolCallArgumentsNotObject":
     "工具未运行。在 tool_call 中，arguments 必须是 JSON 对象，而不是文本。请将 arguments 作为对象，再次发送调用。",
   "error.agent.toolCallDiscoveryTool":

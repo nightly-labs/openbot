@@ -12,6 +12,8 @@ export const messages = {
     "履歴の引数が正しくありません: {detail} 引数を修正して再試行してください。スキーマは openbot.tool_describe で取得できます。",
   "error.agent.toolRequestInvalid":
     "ツール検出の引数が無効です。宣言されたスキーマと、元の修飾されたツール名を使用してください。",
+  "error.agent.mcpTaskToolsOff":
+    "ツールは実行されませんでした。別のサーバーまたはアプリが送ったタスクでは、OpenBot のツールはオフです。送信者のアクセスが許可する場合の委任だけが実行されます。このタスクでは他の OpenBot のツールを試さないでください。回答はテキストで返してください。タスクを送ったサーバーのツールがファイルを受け付ける場合は、そのツールでファイルを送れます。",
   "error.agent.toolCallArgumentsNotObject":
     "ツールは実行されませんでした。tool_call の arguments はテキストではなく JSON オブジェクトにする必要があります。arguments をオブジェクトにして、もう一度呼び出してください。",
   "error.agent.toolCallDiscoveryTool":

@@ -11,6 +11,8 @@ export const messages = {
     "Argumentos de histórico incorretos: {detail} Corrija os argumentos e tente novamente. openbot.tool_describe fornece o esquema.",
   "error.agent.toolRequestInvalid":
     "Argumentos de descoberta de ferramentas inválidos. Use o esquema declarado e um nome de ferramenta qualificado original.",
+  "error.agent.mcpTaskToolsOff":
+    "A ferramenta não foi executada. As ferramentas do OpenBot estão desativadas em uma tarefa que outro servidor ou um app enviou. Só a delegação funciona, quando o acesso do remetente permite. Não tente outras ferramentas do OpenBot nesta tarefa. Dê sua resposta como texto. Se uma ferramenta do servidor que enviou a tarefa aceitar arquivos, você pode enviar arquivos com ela.",
   "error.agent.toolCallArgumentsNotObject":
     "A ferramenta não foi executada. Em tool_call, arguments deve ser um objeto JSON, não texto. Envie a chamada de novo com arguments como objeto.",
   "error.agent.toolCallDiscoveryTool":

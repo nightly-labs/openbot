@@ -10,6 +10,7 @@ import {
   type ConversationMessage,
   latestTurnAnswer,
 } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -670,9 +671,11 @@ try {
     "Revocation prevents a queued MCP task from starting",
     mailbox.getDelivery(revokedReceipt)?.delivery.turnId === null,
   );
+  const forwarded = await stepResult("mcp-delegate");
   pass(
     "An incoming MCP task cannot forward work through the agent router",
-    !(await stepResult("mcp-delegate")).success,
+    !forwarded.success && forwarded.text.includes(sourceText("error.agent.mcpTaskToolsOff")),
+    forwarded.text,
   );
   const onward = await stepResult("mcp-approved");
   pass(
@@ -680,7 +683,12 @@ try {
     onward.success && onward.text.includes("Done."),
     onward.text,
   );
-  pass("A delegated agent cannot delegate another hop", !(await stepResult("mcp-loop")).success);
+  const loop = await stepResult("mcp-loop");
+  pass(
+    "A delegated agent cannot delegate another hop",
+    !loop.success && loop.text.includes(sourceText("error.agent.mcpTaskToolsOff")),
+    loop.text,
+  );
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

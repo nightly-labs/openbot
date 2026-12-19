@@ -11,6 +11,8 @@ export const messages = {
     "Nieprawidłowe argumenty historii: {detail} Popraw argumenty i spróbuj ponownie. openbot.tool_describe podaje schemat.",
   "error.agent.toolRequestInvalid":
     "Nieprawidłowe argumenty wyszukiwania narzędzi. Użyj zadeklarowanego schematu i oryginalnej kwalifikowanej nazwy narzędzia.",
+  "error.agent.mcpTaskToolsOff":
+    "Narzędzie nie zostało uruchomione. Narzędzia OpenBot są wyłączone w zadaniu wysłanym przez inny serwer lub aplikację. Działa tylko delegowanie, gdy dostęp nadawcy na nie pozwala. Nie próbuj innych narzędzi OpenBot w tym zadaniu. Podaj odpowiedź jako tekst. Jeśli narzędzie serwera, który wysłał zadanie, przyjmuje pliki, możesz nim wysłać pliki.",
   "error.agent.toolCallArgumentsNotObject":
     "Narzędzie nie zostało uruchomione. W tool_call pole arguments musi być obiektem JSON, a nie tekstem. Wyślij wywołanie ponownie z arguments jako obiektem.",
   "error.agent.toolCallDiscoveryTool":

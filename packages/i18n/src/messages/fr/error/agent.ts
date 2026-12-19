@@ -11,6 +11,8 @@ export const messages = {
     "Arguments d’historique incorrects : {detail} Corrige les arguments et réessaie. openbot.tool_describe donne le schéma.",
   "error.agent.toolRequestInvalid":
     "Arguments de découverte d’outils non valides. Utilisez le schéma déclaré et un nom d’outil qualifié d’origine.",
+  "error.agent.mcpTaskToolsOff":
+    "L’outil ne s’est pas exécuté. Les outils OpenBot sont désactivés dans une tâche envoyée par un autre serveur ou une application. Seule la délégation fonctionne, quand l’accès de l’expéditeur l’autorise. N’essayez pas d’autres outils OpenBot dans cette tâche. Donnez votre réponse sous forme de texte. Si un outil du serveur qui a envoyé la tâche accepte des fichiers, vous pouvez envoyer des fichiers avec cet outil.",
   "error.agent.toolCallArgumentsNotObject":
     "L’outil ne s’est pas exécuté. Dans tool_call, arguments doit être un objet JSON, pas du texte. Renvoyez l’appel avec arguments sous forme d’objet.",
   "error.agent.toolCallDiscoveryTool":

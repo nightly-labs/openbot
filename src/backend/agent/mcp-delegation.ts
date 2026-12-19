@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
+import { sourceText } from "@openbot/i18n/source";
 import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
@@ -8,7 +9,7 @@ import type { MailboxStore } from "../mailbox-store";
 import type { DynamicToolCallParams } from "../protocol";
 import { permitsMcpTasks, readMcpTaskGrant } from "./mcp-task-access";
 import type { AgentMcpServers } from "./mcp-tools";
-import { openBotToolResult } from "./routine-tools";
+import { openBotToolFailure, openBotToolResult } from "./routine-tools";
 
 const task = z.strictObject({
   recipientAgentIds: z.tuple([z.string()]),
@@ -21,6 +22,8 @@ const roster = z.object({
     agents: z.array(z.object({ id: z.string(), name: z.string(), description: z.string().optional() })),
   }),
 });
+
+const failed = () => openBotToolFailure(sourceText("error.agent.toolRequestInvalid"));
 
 export const delegateMcpTask = Effect.fn("OpenBotMcp.delegate")(function* (
   store: AgentStore,
@@ -55,17 +58,17 @@ export const delegateMcpTask = Effect.fn("OpenBotMcp.delegate")(function* (
   if (!peer || other || !target || second || target === agentId) return null;
   if (params.tool === "list_agents") {
     const response = yield* servers.callTool(peer, "list_agents", {}, agentId);
-    if ("error" in response) return null;
+    if ("error" in response) return failed();
     const listed = roster.safeParse(response.result);
     const match = listed.success && listed.data.structuredContent.agents.find((item) => item.id === target);
     return match
       ? openBotToolResult({
           agents: [{ id: target, name: redactText(match.name), description: redactText(match.description ?? "") }],
         })
-      : null;
+      : failed();
   }
   const input = task.safeParse(params.arguments);
-  if (!input.success || input.data.recipientAgentIds[0] !== target) return null;
+  if (!input.success || input.data.recipientAgentIds[0] !== target) return failed();
   const requestId = createHash("sha256")
     .update(JSON.stringify([senderId, delivery.delivery.id]))
     .digest("hex");
@@ -75,25 +78,25 @@ export const delegateMcpTask = Effect.fn("OpenBotMcp.delegate")(function* (
     { agentId: target, requestId, delegated: true, text: redactText(input.data.text) },
     agentId,
   );
-  if ("error" in started) return null;
+  if ("error" in started) return failed();
   const parsed = accepted.safeParse(started.result);
-  if (!parsed.success) return null;
+  if (!parsed.success) return failed();
   const latest = yield* readMcpTaskGrant(store.mcpRoot, senderId);
   if (
     !latest?.actions.includes("delegate") ||
     !latest.resourceIds.includes(peer.id) ||
     !latest.resourceIds.includes(target)
   )
-    return null;
+    return failed();
   const answer = yield* servers.callTool(
     peer,
     "wait_for_task",
     { receipt: parsed.data.structuredContent.receipt, seconds: 20 },
     agentId,
   );
-  if ("error" in answer) return null;
+  if ("error" in answer) return failed();
   const result = reply.safeParse(answer.result);
-  if (!result.success || !(yield* readMcpTaskGrant(store.mcpRoot, senderId))) return null;
+  if (!result.success || !(yield* readMcpTaskGrant(store.mcpRoot, senderId))) return failed();
   const { state, answer: text } = result.data.structuredContent;
   return openBotToolResult({ state: redactText(state), answer: text === null ? null : redactText(text) });
 });
