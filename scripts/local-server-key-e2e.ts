@@ -203,6 +203,7 @@ async function check() {
   let mode: "accept" | "refuse" | "lose-reply" = "accept";
   let accountId: string | null = "owner";
   const attachments: LocalServerAttachInput[] = [];
+  let starts = 0;
   const locals = new LocalServers({
     registryPath,
     userDataRoot: join(root, "profiles"),
@@ -221,6 +222,7 @@ async function check() {
     command: { executable: process.execPath, args: [import.meta.filename] },
     platform: process.platform,
     spawn: (command, args, options) => {
+      starts++;
       const server = spawn(command, args, options);
       server.stderr?.pipe(process.stderr, { end: false });
       return server;
@@ -354,6 +356,22 @@ async function check() {
       assert.equal(registrations.at(-1), next);
       await runCauseEffect(manager.refreshIdentity(server.id));
     }
+    const runningStarts = starts;
+    const previous = await pin();
+    const count: number = handovers.length;
+    mode = "lose-reply";
+    await assert.rejects(rotate());
+    const accepted = handovers.at(-1)?.publicKey;
+    assert.ok(accepted && accepted !== previous);
+    mode = "accept";
+    const deadline = Date.now() + 15000;
+    while ((await pin()) !== accepted) {
+      assert.ok(Date.now() < deadline, "The running server did not recover the accepted key after a lost reply.");
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    assert.equal(handovers.length, count + 1);
+    assert.equal(starts, runningStarts);
+    await runCauseEffect(manager.refreshIdentity(server.id));
     const report = {
       passed: true,
       checks: [
@@ -364,6 +382,7 @@ async function check() {
         "restart",
         "interruption before and after the child saves",
         "lost reply",
+        "lost reply without restart",
         "account switch during recovery",
         "verified handovers",
         "sign out and back in",

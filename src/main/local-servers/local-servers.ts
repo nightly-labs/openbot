@@ -664,15 +664,16 @@ export class LocalServers {
     if (!pending && !this.#published.has(id)) return "refused";
     ready.keyPending = true;
     const change = { ownerId: owner, publicKey: handover.publicKey };
-    if (!pending)
+    if (!pending) {
       yield* this.#registry.update(id, { pendingKey: { ...change, accepted: false } }).pipe(toLocalServerFailure);
+      this.#retryPublish(current, running, 0, 0);
+    }
     if (account.accountId() !== owner || this.#running.get(id) !== running || running.stopping) return "unavailable";
     const outcome = yield* account.handOver(handover).pipe(toLocalServerFailure);
     if (account.accountId() !== owner && outcome === "refused") return "unavailable";
     yield* this.#registry
       .update(id, { pendingKey: outcome === "accepted" ? { ...change, accepted: true } : null })
       .pipe(toLocalServerFailure);
-    if (outcome === "accepted") this.#retryPublish(current, running, 0, 0);
     if (account.accountId() !== owner) return "unavailable";
     return outcome;
   });
