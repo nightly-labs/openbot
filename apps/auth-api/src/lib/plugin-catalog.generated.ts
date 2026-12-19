@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "fc68fee1d919908e67829890b4cd2abd46be5c436549db30fb0b6dc7ce182a04",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -319,6 +319,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "7a0d7ffb21a2bffd98f2b8e08e7dd9e778ee5054a96cfd69d791d77233aafd12",
+    },
+    {
+      slug: "seobyagents",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "b7a03f535f7902f89ee31d31f299a3bf3dc28994fa4d3ade0992cabf40eec62f",
     },
     {
       slug: "trypost",
@@ -3626,6 +3632,68 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://postiz.com",
     privacyPolicyUrl: "https://postiz.com/privacy",
     termsUrl: "https://postiz.com/terms",
+    skills: [],
+  },
+  seobyagents: {
+    slug: "seobyagents",
+    name: "SeoByAgents",
+    tagline: "SEO research and AI visibility",
+    description:
+      "SeoByAgents lets agents review Google Search Console data, research keywords and search results, check AI recommendations, and inspect ranking history. Sign in through the browser or paste a SeoByAgents API key. Account activation is currently required. Search Console tools have no per-call charge; connect Google separately to read your properties. Paid research uses your SeoByAgents balance. Ask for a price estimate before each paid call. The server also exposes tools that purchase backlinks, share reports, and schedule tracking. Review each such action before you approve it. Support: info@seobyagents.com.",
+    category: "automation",
+    creatorName: "SeoByAgents",
+    iconUrl: null,
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-account",
+        text: "Check my SeoByAgents account and list my projects without running paid research.",
+      },
+      {
+        id: "prompt-search",
+        text: "Show which pages lost Google clicks in the last 28 days compared with the previous 28 days.",
+      },
+      {
+        id: "prompt-estimate",
+        text: "Estimate the cost of checking my brand in three AI recommendation questions. Do not run paid calls yet.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-seobyagents-mcp",
+        name: "SeoByAgents",
+        description:
+          "Search Console, SEO research, AI visibility and ranking history through the SeoByAgents MCP server.",
+        iconUrl: null,
+        server: {
+          name: "seobyagents",
+          transport: "http",
+          url: "https://seobyagents.com/mcp",
+          auth: [
+            { id: "seobyagents-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "seobyagents-key",
+              kind: "key",
+              label: "API key",
+              fields: [
+                {
+                  id: "api-key",
+                  label: "API key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  hint: "Paste the API key from your SeoByAgents account.",
+                },
+              ],
+              docsUrl: "https://seobyagents.com/docs",
+              docsLabel: "Get a key",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://seobyagents.com",
+    privacyPolicyUrl: "https://seobyagents.com/privacy",
+    termsUrl: null,
     skills: [],
   },
   trypost: {
