@@ -149,6 +149,7 @@ import {
   SPOKEN_TURN_PROMPT_NOTE,
   uiBlockPromptResult,
   userMessagePromptResult,
+  VAULT_WEBSITE_INVALID,
   validPromptQuestions,
   vaultLateAnswerText,
   vaultPromptResult,
@@ -540,8 +541,7 @@ function vaultChange(args: BrowserToolArguments<"save_vault_item">): VaultAgentS
     }
     if (!args.website?.trim() || !args.password?.trim()) return VAULT_LOGIN_ADD_FIELDS;
     const url = websiteUrl(args.website);
-    if (!url || !isWebProtocol(url) || !url.hostname)
-      return "website must be an HTTP or HTTPS website, such as example.com or http://192.168.1.1.";
+    if (!url || !isWebProtocol(url) || !url.hostname) return VAULT_WEBSITE_INVALID;
     return {
       kind: "newLogin",
       login: { origin: url.origin, username: args.username ?? "", password: args.password },
