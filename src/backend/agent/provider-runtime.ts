@@ -360,6 +360,7 @@ export interface ProviderHooks {
   isProviderBusyApartFrom?(provider: AgentProvider, agentId: string): boolean;
   isAgentBusy(agentId: string): boolean;
   isProviderAssigned(provider: AgentProvider): boolean;
+  isProviderAssignedToListedAgent?(provider: AgentProvider): boolean;
   afterIdleCheck?(): Effect.Effect<void>;
   onAgentClientLost(agentId: string, client: AgentClient, lowMemoryStop: string | null): Effect.Effect<void>;
   lowMemoryStopText?(provider: AgentProvider): string | null;
@@ -799,7 +800,9 @@ export class ProviderRuntime implements ProviderPort {
       return yield* new ProviderOperationFailed({ cause: new Error("Invalid built-in provider.") });
     if (on === !this.#off.has(provider)) return this.status();
     if (!on) {
-      if (this.#hooks.isProviderAssigned(provider) || this.#hooks.isProviderBusy(provider))
+      const assigned =
+        this.#hooks.isProviderAssignedToListedAgent?.(provider) ?? this.#hooks.isProviderAssigned(provider);
+      if (assigned || this.#hooks.isProviderBusy(provider))
         return yield* new ProviderOperationFailed({
           cause: new Error(sourceText("error.provider.inUse", { provider: providerLabel(provider) })),
         });

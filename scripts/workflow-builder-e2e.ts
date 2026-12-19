@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { agentProviderName } from "@openbot/contracts/agent-providers";
 import {
   AGENT_PROVIDERS,
   type AgentTask,
@@ -19,6 +20,7 @@ import {
 } from "@openbot/contracts/team-protocol";
 import { AGENT_TASKS_CAPABILITY, AGENT_TASKS_ROUTES } from "@openbot/contracts/team-protocol/agent-tasks-v1";
 import { teamCapabilitiesForProtocol, teamCapabilityHeaders } from "@openbot/contracts/team-protocol/current";
+import { decodeProviderUseResponse, PROVIDER_USE_ROUTES } from "@openbot/contracts/team-protocol/provider-use-v1";
 import { TEAM_PROTOCOL_V10 } from "@openbot/contracts/team-protocol/v10";
 import {
   WORKFLOW_BUILDER_CAPABILITY,
@@ -232,6 +234,9 @@ function turnLogs(): TurnLog[] {
 }
 
 const unused = () => Effect.die(new Error("Not used by this check."));
+const notUsed = (): never => {
+  throw new Error("Not used by this check.");
+};
 const agentBrowser: AgentBrowserHost = {
   listTabs: () => [],
   toolCanUseTab: () => false,
@@ -474,6 +479,30 @@ try {
     agentAccess: access,
     agentTasks: agents,
     workflowBuilder: agents,
+    admin: {
+      providers: {
+        service: {
+          startProviderCodeLogin: unused,
+          submitProviderCodeLogin: notUsed,
+          cancelProviderCodeLogin: unused,
+          changeProviderCredential: unused,
+          clearProviderCredential: unused,
+          signInCodexWithApiKey: unused,
+          getStatus: () => agents.getStatus(),
+          setProviderOn: (provider, on) => agents.setProviderOn(provider, on),
+        },
+        credentials: { status: () => "missing", set: () => Effect.void, clear: unused },
+        runtimes: {
+          getStatus: notUsed,
+          download: unused,
+          cancel: unused,
+          checkForUpdates: unused,
+          startKeyProviderCli: () => Effect.succeed(false),
+        },
+        customProviders: { list: notUsed, save: unused, peerUpdate: unused, peerHarnessUpdate: unused, remove: unused },
+        pasteSignIn: false,
+      },
+    },
     workflows: {
       ...handle,
       rotateWorkflowSecret: () => Effect.die(new Error("No webhook secret rotates in this check.")),
@@ -712,6 +741,38 @@ try {
     const count = agentStore.agentCount();
     assert.equal(count, 1, `The agent count is ${count}.`);
     return { memberHidden: [...shown], agentCount: count };
+  });
+
+  await step("provider off: a listed agent on ChatGPT blocks the turn-off; the hidden builder does not", async () => {
+    const setCodex = async (on: boolean) => {
+      const response = await call("POST", PROVIDER_USE_ROUTES.set, {
+        token: ownerToken,
+        body: { provider: "codex", on },
+      });
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      return response;
+    };
+    await waitFor("no running builder turn", () => agents.getRuntimeSnapshot().activeTurns.length === 0);
+    const blocked = await call("POST", PROVIDER_USE_ROUTES.set, {
+      token: ownerToken,
+      body: { provider: "codex", on: false },
+    });
+    assert.equal(blocked.status, 409, JSON.stringify(blocked.body));
+    assert.ok(
+      JSON.stringify(blocked.body).includes(
+        sourceText("error.provider.inUse", { provider: agentProviderName("codex") }),
+      ),
+      JSON.stringify(blocked.body),
+    );
+    await runCauseEffect(agents.deleteAgent(ids.helper));
+    const off = await setCodex(false);
+    assert.ok(decodeProviderUseResponse(off.body).includes("codex"), JSON.stringify(off.body));
+    const session = ok(await builder(WORKFLOW_BUILDER_ROUTES.open, ownerToken, { workflowId: ids.leads }), "Open");
+    assert.equal(session.provider, "codex", "No provider can run, so the builder keeps its stored model.");
+    assert.equal(sessionTask(session)?.id, first.taskId);
+    const on = await setCodex(true);
+    assert.ok(!decodeProviderUseResponse(on.body).includes("codex"), JSON.stringify(on.body));
+    return { blocked: blocked.status, off: off.status, builderProvider: session.provider, on: on.status };
   });
 
   report.passed = true;
