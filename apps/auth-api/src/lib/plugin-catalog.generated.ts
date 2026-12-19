@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "8e8fc2ed563b6e0db010e14b62fe6be78e21358c2311cdabfc2956b8106b523a",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1621,6 +1621,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "165a596c50c0bfcdfb4e79ddbb7a85ae01ab1149e7397c2422384244927c5510",
+    },
+    {
+      slug: "vergabemeister",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "ef5f92e8fe6259511053bebc8b734070551561e44645ce7b123686a627752500",
     },
   ],
 };
@@ -11317,6 +11323,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.zoominfo.com",
     privacyPolicyUrl: "https://www.zoominfo.com/legal/privacy-policy",
     termsUrl: "https://www.zoominfo.com/legal/terms-of-use",
+    skills: [],
+  },
+  vergabemeister: {
+    slug: "vergabemeister",
+    name: "VergabeMeister",
+    tagline: "German and EU public tenders and bid cases",
+    description:
+      "VergabeMeister lets agents search German and EU public tenders, qualify them against the company profile, and keep bid cases with requirements, deadlines, tasks, evidence, tender documents, forms and submission checks. Each user signs in to their own VergabeMeister account through the browser; a free plan is available. Agents can create and change cases, tasks and profile data in that account, and every change can be undone. VergabeMeister does not submit bids to a buyer's portal: the user does that.",
+    category: "research",
+    creatorName: "KI Katapult",
+    iconUrl: "https://vergabemeister.de/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-find-tenders", text: "Find open IT service tenders in Bavaria that fit our company profile." },
+      { id: "prompt-deadlines", text: "Which deadlines in my bid cases are due in the next two weeks?" },
+      {
+        id: "prompt-requirements",
+        text: "Read the tender documents of this case and list the requirements we must prove.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-vergabemeister-mcp",
+        name: "VergabeMeister",
+        description:
+          "Tender search, bid cases, deadlines, documents and submission checks, over VergabeMeister's MCP server with browser sign-in.",
+        iconUrl: "https://vergabemeister.de/icon-512.png",
+        server: {
+          name: "vergabemeister",
+          transport: "http",
+          url: "https://mcp.vergabemeister.de/mcp",
+          auth: [{ id: "vergabemeister-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://vergabemeister.de",
+    privacyPolicyUrl: "https://app.vergabemeister.de/legal/datenschutz",
+    termsUrl: "https://app.vergabemeister.de/legal/agb",
     skills: [],
   },
 };

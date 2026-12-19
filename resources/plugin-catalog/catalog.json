@@ -1603,6 +1603,12 @@
       "version": "1.0.0",
       "featured": false,
       "detailSha256": "165a596c50c0bfcdfb4e79ddbb7a85ae01ab1149e7397c2422384244927c5510"
+    },
+    {
+      "slug": "vergabemeister",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "ef5f92e8fe6259511053bebc8b734070551561e44645ce7b123686a627752500"
     }
   ]
 }
