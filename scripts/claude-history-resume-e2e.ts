@@ -7,7 +7,7 @@ import { performance } from "node:perf_hooks";
 import { redactPostText } from "@openbot/logging";
 import { Effect } from "effect";
 import { AgentStore } from "../src/backend/agent-store";
-import { claudeHistoryReader } from "../src/backend/claude-history";
+import { claudeHistoryReader, claudeTaskTurnId, claudeWakeTurnId } from "../src/backend/claude-history";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { importProviderHistory } from "../src/backend/provider-history-import";
@@ -176,6 +176,63 @@ async function run(): Promise<void> {
     const rewritten = await start("rewritten transcript");
     assert.equal(rewritten.sentTurns, 3, "a rewritten transcript sends all of its turns");
     assert.ok(answers().includes("Answer rewritten2"), "the rewritten turns import");
+
+    const header = "[SYSTEM NOTIFICATION - NOT USER INPUT]";
+    const notice = "<task-notification><task-id>job</task-id><result>Done</result></task-notification>";
+    const question = `${header} ${notice}\nWhat does this mean?`;
+    const output = "Read the output file to retrieve the result: job.txt";
+    const example = notice.replace("Done", "The log contains </task-notification> here.");
+    const batch = `${header}\n${notice}\n${output}\n${header}\n${example}\n${output}`;
+    const records = [
+      { type: "system", subtype: "compact_boundary" },
+      {
+        type: "user",
+        message: { content: "This session is being continued from a previous conversation that ran out of context." },
+      },
+      { type: "user", message: { content: `${header} ${notice}` } },
+      { type: "assistant", message: { id: "wake", content: "The first task finished." } },
+      { type: "user", origin: { kind: "task-notification", runId: "run" }, message: { content: notice } },
+      { type: "assistant", message: { id: "task", content: "The second task finished." } },
+      { type: "user", origin: { kind: "task-notification" }, message: { content: "Task completed." } },
+      { type: "assistant", message: { id: "no-run", content: "The third task finished." } },
+      { type: "user", message: { content: batch } },
+      { type: "assistant", message: { id: "batch", content: "The batch finished." } },
+      { type: "user", message: { content: question } },
+      { type: "assistant", message: { id: "reply", content: "All tasks finished." } },
+    ];
+    for (const [index, record] of records.entries()) {
+      const uuid = `after-compact-${index}`;
+      clock += 1000;
+      const row = {
+        ...record,
+        uuid,
+        parentUuid: parent,
+        sessionId: SESSION,
+        timestamp: new Date(clock).toISOString(),
+      };
+      appendFileSync(transcript, `${JSON.stringify(row)}\n`);
+      parent = uuid;
+    }
+    for (const label of ["task notices after compaction", "resume after task notices"]) {
+      await start(label);
+      const messages = database.readConversation(agent.id, threadId).messages;
+      const imported = messages.filter((row) => row.id.startsWith("after-compact-"));
+      assert.deepEqual(
+        imported.map((row) => row.text),
+        [
+          "The first task finished.",
+          "The second task finished.",
+          "The third task finished.",
+          "The batch finished.",
+          question,
+          "All tasks finished.",
+        ],
+      );
+      assert.equal(imported[0]?.turnId, claudeWakeTurnId(SESSION, "wake"));
+      assert.equal(imported[1]?.turnId, claudeTaskTurnId(SESSION, "job", "run"));
+      assert.equal(imported[2]?.turnId, claudeWakeTurnId(SESSION, "no-run"));
+      assert.equal(imported[3]?.turnId, claudeWakeTurnId(SESSION, "batch"));
+    }
     report.passed = true;
   } finally {
     database.close();

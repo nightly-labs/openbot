@@ -442,9 +442,49 @@ function isClaudeReasoning(message: ConversationMessage): boolean {
 }
 
 export const LOST_BACKGROUND_WORK_TAG = "openbot_lost_background_work";
+const CLAUDE_TASK_HEADER = "[SYSTEM NOTIFICATION - NOT USER INPUT]";
+const CLAUDE_TASK_FRAME =
+  /^This is an automated background-task event, NOT a message from the user\.[^\r\n]*\r?\nDo NOT interpret [^\r\n]+\r?\n(?:No human input|The notification brings no human input)[^\r\n]*\r?\n/;
+const CLAUDE_TASK_END = "</task-notification>";
+
+export function isClaudeLostBackgroundWork(text: string): boolean {
+  return text.startsWith(`<${LOST_BACKGROUND_WORK_TAG}>`);
+}
 
 export function isClaudeTaskNotification(text: string): boolean {
-  return text.startsWith("<task-notification>") || text.startsWith(`<${LOST_BACKGROUND_WORK_TAG}>`);
+  if (isClaudeLostBackgroundWork(text)) return true;
+  let notice = text.trim();
+  let inReminder = false;
+  while (notice) {
+    if (!inReminder && notice.startsWith("<system-reminder>")) {
+      inReminder = true;
+      notice = notice.slice("<system-reminder>".length).trimStart();
+    }
+    if (notice.startsWith(CLAUDE_TASK_HEADER)) {
+      notice = notice.slice(CLAUDE_TASK_HEADER.length).trimStart().replace(CLAUDE_TASK_FRAME, "").trimStart();
+    }
+    if (!notice.startsWith("<task-notification>")) return false;
+    let end = notice.indexOf(CLAUDE_TASK_END);
+    if (end < 0) return false;
+    const body = notice.slice(0, end);
+    if (body.includes("<result>") && !body.includes("</result>")) {
+      const resultEnd = notice.indexOf("</result>", end);
+      if (resultEnd < 0) return false;
+      end = notice.indexOf(CLAUDE_TASK_END, resultEnd);
+      if (end < 0) return false;
+    }
+    notice = notice
+      .slice(end + CLAUDE_TASK_END.length)
+      .trimStart()
+      .replace(/^Read the output file to retrieve the result: [^\r\n<]+/, "")
+      .trimStart();
+    if (inReminder && notice.startsWith("</system-reminder>")) {
+      inReminder = false;
+      notice = notice.slice("</system-reminder>".length).trimStart();
+    }
+    if (!notice) return !inReminder;
+  }
+  return false;
 }
 
 export function isClaudeCompactionSummary(text: string): boolean {
