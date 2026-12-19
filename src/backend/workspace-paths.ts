@@ -149,7 +149,8 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
 ) {
   const workspaceRoot = yield* attachmentCall(() => realpath(agent.workspacePath));
   const candidatePath = workspacePathFromInput(agent.workspacePath, agent.id, inputPath);
-  const memberMessage = sourceText("error.backend.workspacePathMissingForMember", { path: inputPath });
+  const requestedPath = decodePath(inputPath.trim());
+  const memberMessage = sourceText("error.backend.workspacePathMissingForMember", { path: requestedPath });
   const readAllowedRoots = yield* Effect.cached(realRoots(options.allowedRoots ?? []));
   const resolvedPath = yield* realpathWithLegacyRoot(agent, candidatePath).pipe(
     Effect.catch((error) => {
@@ -159,7 +160,6 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
     }),
     Effect.catch((error) => {
       if (!isMissing(error) || options.exactPath) return Effect.fail(error);
-      const requestedPath = decodePath(inputPath.trim());
       if (isAbsolute(requestedPath) || requestedPath.replaceAll("\\", "/").startsWith("~/")) return Effect.fail(error);
       return findOutsideWorkspace(agent, workspaceRoot, candidatePath, requestedPath, readAllowedRoots, options).pipe(
         Effect.flatMap((found) => (found === null ? Effect.fail(error) : Effect.succeed(found))),
@@ -170,7 +170,7 @@ const resolveWorkspacePath = Effect.fn("Workspace.resolveWorkspacePath")(functio
         ? refuse(
             "missing",
             sourceText("error.backend.workspacePathMissing", {
-              path: homeRelative(inputPath),
+              path: homeRelative(requestedPath),
               root: homeRelative(agent.workspacePath),
             }),
             memberMessage,
