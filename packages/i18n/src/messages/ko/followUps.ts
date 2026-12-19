@@ -101,6 +101,8 @@ export const messages = {
   "followUps.allServers": "내 모든 서버",
   "followUps.all": "모두",
   "followUps.serverCount": "{total}개 중 {included}개",
+  "followUps.updateServer": "프로액티브를 사용하려면 서버 업데이트를 확인하세요.",
+  "followUps.unsupportedServer": "이 서버는 프로액티브를 지원하지 않습니다.",
   "followUps.personal": "선택한 서버의 에이전트만 후속 메시지를 보낼 수 있습니다.",
   "followUps.include": "이 서버 포함",
   "followUps.sources": "출처",

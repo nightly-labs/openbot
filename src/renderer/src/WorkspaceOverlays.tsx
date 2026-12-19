@@ -150,7 +150,7 @@ export function WorkspaceOverlays(props: AccountProps) {
       <ServerSettings />
       <TransferSignInDialogs />
       <AppSettings account={props.account} followUpSettings={props.followUpSettings} />
-      <GlobalMessageSearch proactivity={props.followUpSettings !== undefined} />
+      <GlobalMessageSearch proactivity={!!props.followUpSettings?.groups.length} />
       <RemoteDesktop />
       <ChannelCreateOverlay />
       <OwnerTransfers />

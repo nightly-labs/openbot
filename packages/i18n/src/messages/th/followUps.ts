@@ -101,6 +101,8 @@ export const messages = {
   "followUps.allServers": "เซิร์ฟเวอร์ทั้งหมดของคุณ",
   "followUps.all": "ทั้งหมด",
   "followUps.serverCount": "{included} จาก {total}",
+  "followUps.updateServer": "ตรวจสอบการอัปเดตเซิร์ฟเวอร์เพื่อใช้การทำงานเชิงรุก",
+  "followUps.unsupportedServer": "เซิร์ฟเวอร์นี้ไม่รองรับการทำงานเชิงรุก",
   "followUps.personal": "มีเพียงเอเจนต์บนเซิร์ฟเวอร์ที่คุณเลือกเท่านั้นที่ส่งข้อความมาติดตามเรื่องกับคุณได้",
   "followUps.include": "รวมเซิร์ฟเวอร์นี้",
   "followUps.sources": "แหล่งข้อมูล",

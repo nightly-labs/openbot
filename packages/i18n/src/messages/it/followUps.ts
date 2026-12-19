@@ -104,6 +104,8 @@ export const messages = {
   "followUps.allServers": "Tutti i tuoi server",
   "followUps.all": "Tutti",
   "followUps.serverCount": "{included} su {total}",
+  "followUps.updateServer": "Cerca un aggiornamento del server per usare Proattività.",
+  "followUps.unsupportedServer": "Questo server non supporta Proattività.",
   "followUps.personal": "Solo gli agenti dei server selezionati possono ricontattarti.",
   "followUps.include": "Includi questo server",
   "followUps.sources": "Fonti",

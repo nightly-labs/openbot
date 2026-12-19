@@ -15,6 +15,8 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys, syncedFollowUps } from "@/features/workspace/model/query-keys";
 import { serverRowState } from "@/features/workspace/model/server-row-state";
+import { serverStatusLabel } from "@/features/workspace/model/server-status";
+import type { MobileServer, MobileWorkspaceContextValue } from "@/features/workspace/model/workspace-types";
 import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 
@@ -168,6 +170,28 @@ export function useFollowUpActions() {
   const preferences =
     session?.user.followUpPreferences ?? defaultFollowUpPreferences(Intl.DateTimeFormat().resolvedOptions().timeZone);
   return { assistance, change, include, save, pending, failure, preferences, clear };
+}
+
+export function useUnavailableFollowUpServers() {
+  const { t, sourceText } = useText();
+  function unavailableReason(current: MobileWorkspaceContextValue, server: MobileServer) {
+    if (server.resuming) return t("mobile.workspace.status.reconnecting");
+    if (server.state === "error" && server.connectionMessage) return sourceText(server.connectionMessage);
+    if (server.state !== "online") return serverStatusLabel(server, t);
+    if (!current.knownServerChecks(server.id)) return t("common.loading");
+    return t(current.serverUpdateAccess(server.id) ? "followUps.updateServer" : "followUps.unsupportedServer");
+  }
+  return useMobileWorkspaceSelector(
+    (current) =>
+      current.servers
+        .filter(
+          (server) => serverRowState(current, server.id, (checks) => checks.canUseFollowUps(server.id)) === "hidden",
+        )
+        .map((server) => ({ server, reason: unavailableReason(current, server) })),
+    (before, after) =>
+      before.length === after.length &&
+      before.every((entry, i) => entry.server === after[i]?.server && entry.reason === after[i]?.reason),
+  );
 }
 
 export function useFollowUpSelection() {

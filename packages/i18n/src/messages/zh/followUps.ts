@@ -101,6 +101,8 @@ export const messages = {
   "followUps.allServers": "你的所有服务器",
   "followUps.all": "全部",
   "followUps.serverCount": "已选 {included} 个，共 {total} 个",
+  "followUps.updateServer": "请检查服务器更新以使用主动性功能。",
+  "followUps.unsupportedServer": "此服务器不支持主动性功能。",
   "followUps.personal": "只有所选服务器上的智能体才能主动跟进你的事项。",
   "followUps.include": "包含此服务器",
   "followUps.sources": "来源",

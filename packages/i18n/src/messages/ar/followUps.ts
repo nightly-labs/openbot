@@ -101,6 +101,8 @@ export const messages = {
   "followUps.allServers": "كل خوادمك",
   "followUps.all": "الكل",
   "followUps.serverCount": "{included} من {total}",
+  "followUps.updateServer": "تحقّق من وجود تحديث للخادم لاستخدام الاستباقية.",
+  "followUps.unsupportedServer": "هذا الخادم لا يدعم الاستباقية.",
   "followUps.personal": "لا يمكن أن يتابع معك إلا وكلاء الخوادم التي تحددها.",
   "followUps.include": "تضمين هذا الخادم",
   "followUps.sources": "المصادر",

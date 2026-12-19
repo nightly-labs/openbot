@@ -100,6 +100,8 @@ export const messages = defineMessages("followUps", {
   "followUps.allServers": "All your servers",
   "followUps.all": "All",
   "followUps.serverCount": "{included} of {total}",
+  "followUps.updateServer": "Check for a server update to use Proactivity.",
+  "followUps.unsupportedServer": "This server does not support Proactivity.",
   "followUps.personal": "Only agents on the servers you select can follow up with you.",
   "followUps.include": "Include this server",
   "followUps.sources": "Sources",

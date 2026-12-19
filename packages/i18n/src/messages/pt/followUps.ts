@@ -103,6 +103,8 @@ export const messages = {
   "followUps.allServers": "Todos os seus servidores",
   "followUps.all": "Todos",
   "followUps.serverCount": "{included} de {total}",
+  "followUps.updateServer": "Verifique se há uma atualização do servidor para usar a Proatividade.",
+  "followUps.unsupportedServer": "Este servidor não oferece suporte à Proatividade.",
   "followUps.personal": "Só os agentes dos servidores que você selecionar podem retomar assuntos com você.",
   "followUps.include": "Incluir este servidor",
   "followUps.sources": "Fontes",

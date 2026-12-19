@@ -103,6 +103,8 @@ export const messages = {
   "followUps.allServers": "Tüm sunucuların",
   "followUps.all": "Tümü",
   "followUps.serverCount": "{included}/{total}",
+  "followUps.updateServer": "Proaktifliği kullanmak için sunucu güncellemesi olup olmadığını kontrol edin.",
+  "followUps.unsupportedServer": "Bu sunucu Proaktifliği desteklemiyor.",
   "followUps.personal": "Yalnızca seçtiğin sunuculardaki ajanlar takip için sana yazabilir.",
   "followUps.include": "Bu sunucuyu dahil et",
   "followUps.sources": "Kaynaklar",

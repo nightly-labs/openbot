@@ -104,6 +104,8 @@ export const messages = {
   "followUps.allServers": "Все ваши серверы",
   "followUps.all": "Все",
   "followUps.serverCount": "{included} из {total}",
+  "followUps.updateServer": "Чтобы использовать проактивность, проверьте наличие обновлений сервера.",
+  "followUps.unsupportedServer": "Этот сервер не поддерживает проактивность.",
   "followUps.personal": "Только агенты на выбранных серверах могут написать вам, чтобы вернуться к обсуждению.",
   "followUps.include": "Включить этот сервер",
   "followUps.sources": "Источники",

@@ -48,6 +48,7 @@ import {
   useFollowUpSelection,
   useFollowUps,
   usePersonalFollowUps,
+  useUnavailableFollowUpServers,
 } from "@/features/servers/model/use-follow-ups";
 import {
   SettingsContent,
@@ -150,17 +151,56 @@ function ProactivitySettings() {
   const { theme } = useUniwind();
   const { preferences, pending, failure, save, include } = useFollowUpActions();
   const servers = useFollowUpSelection();
+  const unavailable = useUnavailableFollowUpServers();
   const supported = servers.filter((entry) => entry.hasAssistance && entry.online);
   const syncError = servers.find((server) => server.syncFailed);
-  const coverage = followUpCoverage(servers, t, format);
+  const total = servers.length + unavailable.length;
+  const coverage = followUpCoverage(servers, t, format, total);
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState("");
-  const searchable = servers.length > 6;
+  const searchable = total > 6;
   const term = searchable ? search.trim().toLocaleLowerCase() : "";
   const matches = term ? servers.filter((entry) => entry.name.toLocaleLowerCase().includes(term)) : servers;
+  const otherMatches = term
+    ? unavailable.filter(({ server }) => server.name.toLocaleLowerCase().includes(term))
+    : unavailable;
+  const searchField = searchable ? (
+    <SheetFormField
+      label={t("common.search")}
+      hideLabel
+      placeholder={t("common.search")}
+      value={search}
+      onChangeText={setSearch}
+    />
+  ) : null;
+  const noMatches =
+    !matches.length && !otherMatches.length ? <SettingsNote>{t("common.noMatches")}</SettingsNote> : null;
+  const unavailableRows =
+    expanded || !servers.length
+      ? otherMatches.map(({ server, reason }) => (
+          <SettingsRow
+            key={server.id}
+            leading={<ServerAvatar server={server} size={28} showStatus={false} />}
+            supportingText={reason}
+            disclosure={false}
+          >
+            <Typography.Paragraph>{server.name}</Typography.Paragraph>
+          </SettingsRow>
+        ))
+      : null;
   const [showInfo, setShowInfo] = useState(true);
   const muted = useThemeColor("muted");
   const description = t(followUpDescription(preferences));
+  if (!servers.length)
+    return (
+      <SettingsContent>
+        <SettingsSection title={t("mobile.server.drawer.title")}>
+          {searchField}
+          {unavailableRows}
+          {noMatches}
+        </SettingsSection>
+      </SettingsContent>
+    );
   return (
     <SettingsContent>
       <SettingsSection failure={failure} footer={showInfo ? t("followUps.howReviews") : description}>
@@ -234,15 +274,7 @@ function ProactivitySettings() {
         >
           <Typography.Paragraph>{t("mobile.server.drawer.title")}</Typography.Paragraph>
         </SettingsRow>
-        {expanded && searchable ? (
-          <SheetFormField
-            label={t("common.search")}
-            hideLabel
-            placeholder={t("common.search")}
-            value={search}
-            onChangeText={setSearch}
-          />
-        ) : null}
+        {expanded ? searchField : null}
         {expanded
           ? matches.map(({ id, name, online, server, status, failed, syncFailed, retry }) => {
               const avatar = <ServerAvatar server={server} size={28} showStatus={false} />;
@@ -276,7 +308,8 @@ function ProactivitySettings() {
               );
             })
           : null}
-        {expanded && matches.length === 0 ? <SettingsNote>{t("common.noMatches")}</SettingsNote> : null}
+        {unavailableRows}
+        {expanded ? noMatches : null}
         {supported.map((server) => (
           <SettingsRow
             key={server.id}

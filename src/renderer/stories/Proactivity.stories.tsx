@@ -23,7 +23,17 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-type Example = "empty" | "busy" | "offline" | "many" | "limited";
+type Example =
+  | "empty"
+  | "busy"
+  | "offline"
+  | "many"
+  | "limited"
+  | "mixed"
+  | "unsupported"
+  | "sign-in"
+  | "pending"
+  | "many-mixed";
 
 function example(scenario: Example): MockOpenBotOptions {
   const now = new Date();
@@ -35,27 +45,51 @@ function example(scenario: Example): MockOpenBotOptions {
     return date.toISOString();
   };
   const limited = scenario === "limited";
+  const legacy = scenario === "mixed" || scenario === "unsupported";
+  const remoteOnly = limited || scenario === "unsupported";
   const servers: ServerSummary[] = STORY_SERVERS.filter((server) =>
-    limited ? server.id === "team" : scenario === "offline" || server.state === "online",
+    remoteOnly ? server.id === "team" : scenario === "offline" || server.state === "online",
   ).map((server) =>
     server.kind === "local"
       ? server
       : {
           ...server,
-          active: limited || server.active,
+          active: remoteOnly || server.active,
+          role: scenario === "unsupported" ? "member" : server.role,
           compatibility: {
             localAppVersion: "0.2.1",
-            hostAppVersion: "0.2.1",
+            hostAppVersion: legacy ? "0.91.1" : "0.2.1",
             localProtocol: { minimum: 10, maximum: 10 },
             hostProtocol: { minimum: 10, maximum: 10 },
             negotiatedProtocol: 10,
-            capabilities: limited ? [FOLLOW_UPS_CAPABILITY] : [FOLLOW_UPS_CAPABILITY, ASSISTANCE_CAPABILITY],
+            capabilities:
+              legacy || scenario === "pending"
+                ? ["host-update-v1"]
+                : limited
+                  ? [FOLLOW_UPS_CAPABILITY]
+                  : [FOLLOW_UPS_CAPABILITY, ASSISTANCE_CAPABILITY],
           },
+          ...(scenario === "sign-in"
+            ? {
+                state: "error" as const,
+                compatibility: null,
+                issue: { code: "authentication_required" as const, message: "", retryable: true },
+              }
+            : {}),
+          ...(scenario === "pending" ? { capabilitiesPending: true as const } : {}),
         },
   );
-  if (scenario === "many") {
+  if (scenario === "many" || scenario === "many-mixed") {
     const team = servers.find((server) => server.id === "team");
     if (team) {
+      if (scenario === "many-mixed" && team.compatibility) {
+        servers.push({
+          ...team,
+          id: "archive",
+          name: "Archive",
+          compatibility: { ...team.compatibility, capabilities: [] },
+        });
+      }
       for (const name of ["Design", "Engineering", "Marketing", "Product", "Operations", "Research"]) {
         servers.push({ ...team, id: name.toLowerCase(), name });
       }
@@ -281,4 +315,9 @@ export const MultipleServers: Story = { render: () => <ProactivityPage scenario=
 export const PrivateNotice: Story = { render: () => <ProactivityPage scenario="busy" notice /> };
 export const ManyServers: Story = { render: () => <ProactivityPage scenario="many" /> };
 export const OfflineServer: Story = { render: () => <ProactivityPage scenario="offline" /> };
+export const ManyMixedServers: Story = { render: () => <ProactivityPage scenario="many-mixed" /> };
+export const MixedSupport: Story = { render: () => <ProactivityPage scenario="mixed" /> };
+export const UnsupportedServer: Story = { render: () => <ProactivityPage scenario="unsupported" /> };
+export const ServerSignIn: Story = { render: () => <ProactivityPage scenario="sign-in" /> };
+export const PendingSupport: Story = { render: () => <ProactivityPage scenario="pending" /> };
 export const PausedServer: Story = { render: () => <ProactivityPage scenario="limited" /> };

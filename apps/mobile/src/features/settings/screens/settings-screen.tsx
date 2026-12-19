@@ -4,7 +4,6 @@ import { Typography } from "heroui-native";
 import { useCallback } from "react";
 import { mobileUserName } from "@/features/auth/api/mobile-user-name";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
-import { useFollowUpServers } from "@/features/servers/model/use-follow-ups";
 import { CreditStar } from "@/features/settings/components/credit-star";
 import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
 import { RowIcon } from "@/features/settings/components/settings-row-icon";
@@ -39,7 +38,7 @@ import {
 const CREDITS_FRESH_MS = 30_000;
 
 export function SettingsScreen() {
-  const followUps = useFollowUpServers().length > 0;
+  const followUps = useMobileWorkspaceSelector((workspace) => workspace.servers.length > 0);
   const { session } = useMobileSession();
   const text = useText();
   const { t, format } = text;

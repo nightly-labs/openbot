@@ -102,6 +102,8 @@ export const messages = {
   "followUps.allServers": "你的所有伺服器",
   "followUps.all": "全部",
   "followUps.serverCount": "已選 {included} 個，共 {total} 個",
+  "followUps.updateServer": "請檢查伺服器更新以使用主動性功能。",
+  "followUps.unsupportedServer": "此伺服器不支援主動性功能。",
   "followUps.personal": "只有所選伺服器上的智慧體才能主動跟進你的事項。",
   "followUps.include": "包含此伺服器",
   "followUps.sources": "來源",

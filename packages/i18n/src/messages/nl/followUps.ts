@@ -103,6 +103,8 @@ export const messages = {
   "followUps.allServers": "Al je servers",
   "followUps.all": "Alle",
   "followUps.serverCount": "{included} van {total}",
+  "followUps.updateServer": "Controleer of er een serverupdate is om Proactiviteit te gebruiken.",
+  "followUps.unsupportedServer": "Deze server ondersteunt Proactiviteit niet.",
   "followUps.personal": "Alleen agenten op de geselecteerde servers kunnen bij je terugkomen op een gesprek.",
   "followUps.include": "Deze server opnemen",
   "followUps.sources": "Bronnen",

@@ -1,7 +1,7 @@
 import { useText } from "@openbot/ui/text";
 import { onSettled } from "solid-js";
 import { useAuth } from "../account/account-context";
-import { serverHasAssistance, serverHasFollowUps } from "../servers/server-capabilities";
+import { remoteUpdateServer, serverHasAssistance, serverHasFollowUps } from "../servers/server-capabilities";
 import { useServerSelection } from "../servers/server-selection";
 import { useServerSwitch } from "../servers/server-switch";
 import { useServers } from "../servers/servers-context";
@@ -19,6 +19,7 @@ export function createDesktopFollowUps() {
   const settings = useSettings();
   const followUps = createFollowUps({
     servers: () => servers().filter((server) => server.kind === "local" || auth.signedInAccount()),
+    canCheckUpdates: (server) => !!remoteUpdateServer(server),
     supported: serverHasFollowUps,
     hasAssistance: serverHasAssistance,
     assistance: (id, change) =>

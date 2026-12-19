@@ -101,6 +101,8 @@ export const messages = {
   "followUps.allServers": "כל השרתים שלך",
   "followUps.all": "הכול",
   "followUps.serverCount": "{included} מתוך {total}",
+  "followUps.updateServer": "כדי להשתמש ביוזמה, יש לבדוק אם יש עדכון לשרת.",
+  "followUps.unsupportedServer": "שרת זה אינו תומך ביוזמה.",
   "followUps.personal": "רק סוכנים בשרתים שנבחרו יכולים לפנות אליך למעקב.",
   "followUps.include": "לכלול את השרת הזה",
   "followUps.sources": "מקורות",

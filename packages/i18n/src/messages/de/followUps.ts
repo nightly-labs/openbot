@@ -103,6 +103,8 @@ export const messages = {
   "followUps.allServers": "Alle deine Server",
   "followUps.all": "Alle",
   "followUps.serverCount": "{included} von {total}",
+  "followUps.updateServer": "Suche nach einem Serverupdate, um Proaktivität zu nutzen.",
+  "followUps.unsupportedServer": "Dieser Server unterstützt Proaktivität nicht.",
   "followUps.personal": "Nur Agenten auf den ausgewählten Servern können bei dir nachfragen.",
   "followUps.include": "Diesen Server einbeziehen",
   "followUps.sources": "Quellen",

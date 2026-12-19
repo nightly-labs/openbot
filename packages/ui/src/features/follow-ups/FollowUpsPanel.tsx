@@ -13,6 +13,7 @@ import type { AppTextKey } from "@openbot/i18n";
 import {
   type FollowUpListRow,
   type FollowUpMove,
+  type FollowUpServer,
   type FollowUpView,
   followUpCoverage,
   followUpDateFormat,
@@ -77,6 +78,7 @@ function TopicIcon(props: { topic: FollowUpTopic }) {
 }
 
 export interface FollowUpSettingsAction extends PersonalFollowUpControls {
+  unavailableServers: readonly (Omit<FollowUpServer, "online"> & { reason: AppTextKey })[];
   error: string | null;
   target: { serverId: string; anchor?: AppTextKey | undefined };
   assistance: (serverId: string, command: AssistanceChange) => Promise<boolean>;
@@ -91,6 +93,23 @@ export function FollowUpSettingsPanel(props: {
   settings: FollowUpSettingsAction;
   selectMount: HTMLElement | undefined;
 }) {
+  return (
+    <Show
+      when={props.settings.groups.length > 0}
+      fallback={
+        <div class="follow-up-settings">
+          <ItemGroup class="settings-modal-card">
+            <ServerPicker {...props.settings} />
+          </ItemGroup>
+        </div>
+      }
+    >
+      <ActiveFollowUpSettings {...props} />
+    </Show>
+  );
+}
+
+function ActiveFollowUpSettings(props: { settings: FollowUpSettingsAction; selectMount: HTMLElement | undefined }) {
   const { t } = useText();
   const settings = () => props.settings;
   onSettled(() => settings().attach());
@@ -220,12 +239,13 @@ function ServerPicker(props: FollowUpSettingsAction) {
   const { t, format } = useText();
   const [query, setQuery] = createSignal("");
   const [draft, setDraft] = createSignal<{ id: string; included: boolean } | null>(null);
-  const searchable = () => props.groups.length > 6;
-  const servers = createMemo(() => {
-    const term = searchable() ? query().trim().toLocaleLowerCase() : "";
-    return term ? props.groups.filter((server) => server.name.toLocaleLowerCase().includes(term)) : props.groups;
-  });
-  const coverage = () => followUpCoverage(props.groups, t, format);
+  const total = () => props.groups.length + props.unavailableServers.length;
+  const searchable = () => total() > 6;
+  const term = () => (searchable() ? query().trim().toLocaleLowerCase() : "");
+  const matches = (server: { name: string }) => server.name.toLocaleLowerCase().includes(term());
+  const servers = createMemo(() => (term() ? props.groups.filter(matches) : props.groups));
+  const unavailable = createMemo(() => (term() ? props.unavailableServers.filter(matches) : props.unavailableServers));
+  const coverage = () => followUpCoverage(props.groups, t, format, total());
   const failed = () => props.groups.find((group) => group.online && group.failed);
   function checked(id: string, included: boolean) {
     const value = draft();
@@ -255,6 +275,7 @@ function ServerPicker(props: FollowUpSettingsAction) {
       </Show>
       <details
         class="follow-up-data"
+        open={!props.groups.length}
         aria-label={t("server.rail.label")}
         onToggle={(event) => {
           if (event.currentTarget.open) {
@@ -271,7 +292,9 @@ function ServerPicker(props: FollowUpSettingsAction) {
           <ChevronRight aria-hidden="true" />
         </summary>
         <div class="follow-up-server-list">
-          <p>{t("followUps.personal")}</p>
+          <Show when={props.groups.length > 0}>
+            <p>{t("followUps.personal")}</p>
+          </Show>
           <Show when={searchable()}>
             <Input
               type="search"
@@ -281,7 +304,10 @@ function ServerPicker(props: FollowUpSettingsAction) {
               onInput={(event) => setQuery(event.currentTarget.value)}
             />
           </Show>
-          <For each={servers()} keyed={(server) => server.id} fallback={<p>{t("common.noMatches")}</p>}>
+          <Show when={!servers().length && !unavailable().length}>
+            <p>{t("common.noMatches")}</p>
+          </Show>
+          <For each={servers()} keyed={(server) => server.id}>
             {(server) => (
               <div class="follow-up-server-choice">
                 <ServerLogo serverId={server().id} url={server().logoUrl ?? null} appearance={server().appearance} />
@@ -320,6 +346,17 @@ function ServerPicker(props: FollowUpSettingsAction) {
                     />
                   )}
                 </Show>
+              </div>
+            )}
+          </For>
+          <For each={unavailable()} keyed={(server) => server.id}>
+            {(server) => (
+              <div class="follow-up-server-choice">
+                <ServerLogo serverId={server().id} url={server().logoUrl ?? null} appearance={server().appearance} />
+                <div>
+                  <bdi>{server().name}</bdi>
+                  <p class="follow-up-note">{t(server().reason)}</p>
+                </div>
               </div>
             )}
           </For>

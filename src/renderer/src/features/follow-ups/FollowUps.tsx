@@ -17,6 +17,7 @@ import { createEffect, createMemo, createSignal, onCleanup, onSettled, untrack }
 
 interface FollowUpsSource {
   servers: () => readonly ServerSummary[];
+  canCheckUpdates: (server: ServerSummary) => boolean;
   supported: (server: ServerSummary) => boolean;
   hasAssistance: (server: ServerSummary) => boolean;
   assistance: (serverId: string, change?: AssistanceChange) => Promise<AssistanceSnapshot>;
@@ -310,6 +311,29 @@ export function createFollowUps(source: FollowUpsSource) {
     });
   }
   const available = () => groups().length > 0;
+  function unavailableReason(server: ServerSummary): AppTextKey {
+    if (server.issue?.code === "authentication_required") return "error.remote.signInToHostAgain";
+    if (server.issue?.code === "client_update_required") return "error.team.clientUpdateRequired";
+    if (server.issue?.code === "host_update_required") return "error.team.hostUpdateRequired";
+    if (server.state === "incompatible") return "server.settings.unavailable";
+    if (server.state === "connecting") return "common.connecting";
+    if (server.state !== "online") return "settings.notificationMatrix.offline";
+    if (server.capabilitiesPending || server.compatibility?.negotiatedProtocol == null) return "common.loading";
+    return source.canCheckUpdates(server) ? "followUps.updateServer" : "followUps.unsupportedServer";
+  }
+  const unavailableServers = createMemo(() => {
+    const listed = new Set(groups().map((group) => group.id));
+    return source
+      .servers()
+      .filter((server) => !listed.has(server.id))
+      .map((server) => ({
+        id: server.id,
+        name: server.name,
+        logoUrl: server.logoUrl,
+        appearance: server.appearance,
+        reason: unavailableReason(server),
+      }));
+  });
   function open(anchor?: AppTextKey) {
     setFocus({ serverId: "", anchor });
     source.openSettings();
@@ -340,6 +364,9 @@ export function createFollowUps(source: FollowUpsSource) {
     });
   }
   const controls: FollowUpSettingsAction = {
+    get unavailableServers() {
+      return unavailableServers();
+    },
     get groups() {
       return groups();
     },
@@ -378,7 +405,7 @@ export function createFollowUps(source: FollowUpsSource) {
     viewDetails,
     openMessage,
   };
-  const settings = createMemo(() => (available() ? controls : undefined));
+  const settings = createMemo(() => (available() || unavailableServers().length ? controls : undefined));
   const search = createMemo<FollowUpSearch | undefined>(() =>
     available() ? { open, hasAssistance: groups().some((group) => group.hasAssistance) } : undefined,
   );

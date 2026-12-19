@@ -101,6 +101,8 @@ export const messages = {
   "followUps.allServers": "すべてのサーバー",
   "followUps.all": "すべて",
   "followUps.serverCount": "{total} 件中 {included} 件",
+  "followUps.updateServer": "プロアクティブを使うには、サーバーのアップデートを確認してください。",
+  "followUps.unsupportedServer": "このサーバーはプロアクティブに対応していません。",
   "followUps.personal": "選択したサーバーのエージェントのみがフォローアップの連絡をします。",
   "followUps.include": "このサーバーを含める",
   "followUps.sources": "ソース",

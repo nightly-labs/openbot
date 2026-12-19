@@ -3585,6 +3585,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   };
   const followUps = createFollowUps({
     servers,
+    canCheckUpdates: (server) => server.active && !!remoteUpdateServer(server),
     supported: (server) => !!workspace.runtime.followUpRequest?.(server.id),
     hasAssistance: (server) => !!workspace.runtime.followUpRequest?.(server.id, true),
     assistance: (id, change) => requestAssistance(followUpRequest(id, true), change),

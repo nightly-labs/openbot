@@ -422,12 +422,13 @@ export function followUpCoverage(
   groups: readonly Pick<FollowUpGroup, "online" | "status" | "failed">[],
   t: FollowUpTranslate,
   format: AppFormat,
+  total = groups.length,
 ) {
-  if (!groups.length || groups.some((server) => !server.online || server.failed || !server.status)) return null;
+  if (!total || groups.some((server) => !server.online || server.failed || !server.status)) return null;
   const included = groups.filter((server) => server.status?.included).length;
-  return included === groups.length
+  return included === total
     ? t("followUps.all")
-    : t("followUps.serverCount", { included: format.number(included), total: format.number(groups.length) });
+    : t("followUps.serverCount", { included: format.number(included), total: format.number(total) });
 }
 
 export function followUpHours(preferences: FollowUpPreferences, format: AppFormat) {
