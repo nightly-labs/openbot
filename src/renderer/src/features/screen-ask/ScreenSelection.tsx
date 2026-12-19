@@ -55,20 +55,33 @@ function ScreenAgentCursor(props: { agent: AgentDockAgent; at: ScreenPoint; view
   );
 }
 
-function handle(rect: ScreenAskRect | null, point: ScreenPoint) {
-  if (!rect) return null;
+function covers(rect: ScreenAskRect, point: ScreenPoint, margin: number): boolean {
   const dx = point.x - rect.x;
   const dy = point.y - rect.y;
-  if (dx < -GRAB || dy < -GRAB || dx > rect.width + GRAB || dy > rect.height + GRAB) return null;
+  return dx >= -margin && dy >= -margin && dx <= rect.width + margin && dy <= rect.height + margin;
+}
+
+function handle(rect: ScreenAskRect | null, point: ScreenPoint) {
+  if (!rect) return null;
+  const grab = Math.min(GRAB, Math.floor(Math.min(rect.width, rect.height) / 4));
+  if (!covers(rect, point, grab)) return null;
+  const dx = point.x - rect.x;
+  const dy = point.y - rect.y;
   const x = dx < rect.width / 2 ? 0 : rect.width;
   const y = dy < rect.height / 2 ? 0 : rect.height;
-  if (Math.abs(dx - x) <= GRAB && Math.abs(dy - y) <= GRAB) {
+  const nearSide = Math.abs(dx - x) <= grab;
+  const nearEnd = Math.abs(dy - y) <= grab;
+  if (nearSide && nearEnd) {
     return {
       cursor: (x === 0) === (y === 0) ? "nwse-resize" : "nesw-resize",
       anchor: { x: rect.x + rect.width - x, y: rect.y + rect.height - y },
     };
   }
-  return dx >= 0 && dy >= 0 && dx <= rect.width && dy <= rect.height ? { cursor: "move", anchor: null } : null;
+  return (nearSide || nearEnd) && covers(rect, point, 0) ? { cursor: "move", anchor: null } : null;
+}
+
+function keepsSelection(rect: ScreenAskRect | null, point: ScreenPoint): rect is ScreenAskRect {
+  return rect !== null && (handle(rect, point) !== null || covers(rect, point, 0));
 }
 
 function clamp(value: number, max: number): number {
@@ -171,7 +184,8 @@ export function ScreenSelection(props: {
 
   function finish(event: PointerEvent) {
     if (!drag || drag.id !== event.pointerId) return;
-    const rect = update(event) ?? (handle(drag.original, drag.start) ? drag.original : props.targets(drag.start));
+    const rect =
+      update(event) ?? (keepsSelection(drag.original, drag.start) ? drag.original : props.targets(drag.start));
     setPointer(pointOf(event));
     cancel();
     if (rect && rect.width >= MIN_SIDE && rect.height >= MIN_SIDE) props.onSelect(rect);
