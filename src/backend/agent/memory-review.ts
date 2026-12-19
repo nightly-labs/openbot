@@ -533,6 +533,12 @@ export class MemoryReview {
         return yield* Effect.fail(
           new Error("The revision drops text or letters of the skill, so the review does not save it."),
         );
+      const changedByRedaction =
+        options.redact(written.description) !== written.description ||
+        options.redact(written.instructions) !== written.instructions ||
+        (!current && options.redact(suggestion.name) !== suggestion.name);
+      if (changedByRedaction)
+        return yield* Effect.fail(new Error("The skill holds redacted text, so the review does not save it."));
       if (options.stopping()) return null;
       const draft: LearnedSkillDraft =
         skillId && current
@@ -540,14 +546,14 @@ export class MemoryReview {
               action: "update",
               skillId,
               expectedRevision: current.revision,
-              description: options.redact(written.description),
-              instructions: options.redact(written.instructions),
+              description: written.description,
+              instructions: written.instructions,
             }
           : {
               action: "create",
-              name: options.redact(suggestion.name),
-              description: options.redact(written.description),
-              instructions: options.redact(written.instructions),
+              name: suggestion.name,
+              description: written.description,
+              instructions: written.instructions,
             };
       const event = yield* learner.save(agent.id, draft);
       const line: ConversationMessage = {
