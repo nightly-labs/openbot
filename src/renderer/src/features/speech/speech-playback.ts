@@ -86,9 +86,21 @@ const [state, setState] = createStore<{
 }>({ reading: null, recordings: {}, goneRecordings: {}, spokenReplies: {} });
 const decoded = new Map<string, Promise<AudioBuffer>>();
 const spokenAudio = new Map<string, AudioBuffer>();
+let speechWaiters: (() => void)[] = [];
 
 export function speechReading(): SpeechReading | null {
   return state.reading;
+}
+
+export function untilSpeechStopsPlaying(): Promise<void> {
+  if (!reading || reading.paused) return Promise.resolve();
+  return new Promise((resolve) => speechWaiters.push(resolve));
+}
+
+function releaseSpeechWaiters(): void {
+  const waiters = speechWaiters;
+  speechWaiters = [];
+  for (const resolve of waiters) resolve();
 }
 
 export function recordingSummary(url: string): VoiceRecordingSummary | undefined {
@@ -176,6 +188,7 @@ export function pauseSpeech(): void {
   setState((draft) => {
     if (draft.reading) draft.reading.paused = true;
   });
+  releaseSpeechWaiters();
 }
 
 export function resumeSpeech(): void {
@@ -262,6 +275,7 @@ function end(own: Reading): void {
   setState((draft) => {
     draft.reading = null;
   });
+  releaseSpeechWaiters();
 }
 
 export interface ReadAloudResult {
