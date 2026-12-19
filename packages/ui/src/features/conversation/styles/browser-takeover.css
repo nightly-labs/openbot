@@ -325,4 +325,8 @@
     animation-iteration-count: 1;
     transition: none;
   }
+
+  [data-popper-positioner] {
+    transition: none;
+  }
 }
