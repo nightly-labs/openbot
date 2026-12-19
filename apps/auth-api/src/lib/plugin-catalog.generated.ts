@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "df6997f054dfe1623663913bc6178701b00fc97d386e912cc10d6fcb875136f0",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1069,6 +1069,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "73e74a8eb03f5048fa7dd413ad914bd0d6a69f4bec58d2df8715a63296531032",
+    },
+    {
+      slug: "mamo",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "050a32729d71316de676a09d5bc07e6b56ed1eca24104f5ce618ca2b663639bb",
     },
     {
       slug: "massive",
@@ -8076,6 +8082,41 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.make.com",
     privacyPolicyUrl: "https://www.make.com/privacy-notice",
     termsUrl: "https://www.make.com/terms-and-conditions",
+    skills: [],
+  },
+  mamo: {
+    slug: "mamo",
+    name: "Mamo",
+    tagline: "Crypto and stock accounts on Base",
+    description:
+      "Mamo helps users check their Mamo USDC, Bitcoin, Ethereum and MAMO Accounts and their stocks portfolio on Base: balances, yields, activity and rewards. It can preview deposits, withdrawals and stock baskets and prepare the calls. Every transaction is returned unsigned: the plugin reads the accounts and writes the call, and the wallet stays with the user.",
+    category: "data-analytics",
+    creatorName: "Mamo",
+    iconUrl: "https://mamo.bot/mamo-original.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-apy", text: "What APY do Mamo's USDC, Bitcoin and Ethereum Accounts pay right now?" },
+      {
+        id: "prompt-holdings",
+        text: "Show the Mamo holdings of 0x0a42b2f3a0d54157dbd7cc346335a4f1909fc02c and how the balance changed in the last 30 days.",
+      },
+      {
+        id: "prompt-deposit",
+        text: "Preview a 100 USDC deposit into a Mamo USDC Account and tell me what I would sign.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-mamo-mcp",
+        name: "Mamo",
+        description: "Accounts, stocks portfolio, activity and prepared transactions on Base, over Mamo's MCP server.",
+        iconUrl: "https://mamo.bot/mamo-original.png",
+        server: { name: "mamo", transport: "http", url: "https://mcp.mamo.bot/mcp" },
+      },
+    ],
+    websiteUrl: "https://mamo.bot",
+    privacyPolicyUrl: "https://docs.mamo.bot/legal/privacy-policy",
+    termsUrl: "https://docs.mamo.bot/legal/terms-of-service",
     skills: [],
   },
   massive: {

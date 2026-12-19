@@ -1053,6 +1053,12 @@
       "detailSha256": "73e74a8eb03f5048fa7dd413ad914bd0d6a69f4bec58d2df8715a63296531032"
     },
     {
+      "slug": "mamo",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "050a32729d71316de676a09d5bc07e6b56ed1eca24104f5ce618ca2b663639bb"
+    },
+    {
       "slug": "massive",
       "version": "1.0.0",
       "featured": false,

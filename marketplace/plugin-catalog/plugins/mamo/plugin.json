@@ -1,0 +1,34 @@
+{
+  "slug": "mamo",
+  "name": "Mamo",
+  "tagline": "Crypto and stock accounts on Base",
+  "description": "Mamo helps users check their Mamo USDC, Bitcoin, Ethereum and MAMO Accounts and their stocks portfolio on Base: balances, yields, activity and rewards. It can preview deposits, withdrawals and stock baskets and prepare the calls. Every transaction is returned unsigned: the plugin reads the accounts and writes the call, and the wallet stays with the user.",
+  "category": "data-analytics",
+  "creatorName": "Mamo",
+  "iconUrl": "https://mamo.bot/mamo-original.png",
+  "version": "1.0.0",
+  "prompts": [
+    { "id": "prompt-apy", "text": "What APY do Mamo's USDC, Bitcoin and Ethereum Accounts pay right now?" },
+    {
+      "id": "prompt-holdings",
+      "text": "Show the Mamo holdings of 0x0a42b2f3a0d54157dbd7cc346335a4f1909fc02c and how the balance changed in the last 30 days."
+    },
+    {
+      "id": "prompt-deposit",
+      "text": "Preview a 100 USDC deposit into a Mamo USDC Account and tell me what I would sign."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-mamo-mcp",
+      "name": "Mamo",
+      "description": "Accounts, stocks portfolio, activity and prepared transactions on Base, over Mamo's MCP server.",
+      "iconUrl": "https://mamo.bot/mamo-original.png",
+      "server": { "name": "mamo", "transport": "http", "url": "https://mcp.mamo.bot/mcp" }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://mamo.bot",
+  "privacyPolicyUrl": "https://docs.mamo.bot/legal/privacy-policy",
+  "termsUrl": "https://docs.mamo.bot/legal/terms-of-service"
+}
