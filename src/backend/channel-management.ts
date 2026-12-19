@@ -17,6 +17,7 @@ import { type DynamicRecord, isBoolean, isString } from "@openbot/contracts/runt
 import { sourceText } from "@openbot/i18n/source";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
 import {
+  type RoutineToolTimezonePlace,
   routineToolArguments,
   routineToolPolicies,
   routineToolSchedule,
@@ -153,8 +154,8 @@ export function channelRoutineTool(
 ): { result: unknown; note?: ChannelChangeNote } {
   const all = routines.list(channelId);
   const visible = remotePerson ? all.filter((routine) => isReleasedRoutineSchedule(routine.trigger.schedule)) : all;
-  const schedule = (input: unknown) => {
-    const parsed = routineToolSchedule(input);
+  const schedule = (input: unknown, timezonePlace: RoutineToolTimezonePlace) => {
+    const parsed = routineToolSchedule(input, timezonePlace);
     if (remotePerson && !isReleasedRoutineSchedule(parsed))
       throw new RoutineInputError(
         "The person who asked uses OpenBot on another computer, which cannot show a one-time channel routine. Use a repeating schedule.",
@@ -193,7 +194,7 @@ export function channelRoutineTool(
         args.timezone === undefined
           ? routines.timezone()
           : routineToolString(args.timezone, "timezone", 128, "A routine timezone is required."),
-      schedule: schedule(args.schedule),
+      schedule: schedule(args.schedule, "beside-schedule"),
       ...routineToolPolicies(args),
     });
     return {
@@ -239,7 +240,7 @@ export function channelRoutineTool(
     if (!isBoolean(args.active)) throw new RoutineInputError("active must be a boolean.");
     input.active = args.active;
   }
-  if (args.schedule !== undefined) input.schedule = schedule(args.schedule);
+  if (args.schedule !== undefined) input.schedule = schedule(args.schedule, "saved-on-routine");
   if (Object.keys(input).length === 2) throw new RoutineInputError("At least one routine update is required.");
   const routine = routines.update(input);
   return {
