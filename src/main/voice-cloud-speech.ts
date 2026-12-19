@@ -194,9 +194,16 @@ function errorAnswer(
         `${request.model.provider} refused speech with HTTP ${response.status}${status ? ` (${status})` : ""}.`,
       );
       if (status === "quota_exceeded") return Effect.fail(fail("error.voice.cloud.quotaExceeded"));
-      if (response.status === 401 || response.status === 403) return Effect.fail(fail("error.voice.cloud.keyRejected"));
+      if (response.status === 401) return Effect.fail(fail("error.voice.cloud.keyRejected"));
+      // xAI uses 403 for a key that lacks speech permission, so show its reason instead of blaming the key.
+      if (response.status === 403 && request.model.provider !== "xai") {
+        return Effect.fail(fail("error.voice.cloud.keyRejected"));
+      }
       if (response.status === 429) return Effect.fail(fail("error.voice.cloud.rateLimited"));
       if (reason) return Effect.fail(refused(request, reason));
+      if (response.status === 403) {
+        return Effect.fail(refused(request, response.statusText || `HTTP ${response.status}`));
+      }
       return Effect.fail(fail("error.voice.speech.providerFailed"));
     }),
   );
