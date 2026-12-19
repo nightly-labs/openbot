@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "3e7ff2cb17084e03304ac80bdc97c0f544c157693fb7afb9a276084ef91d41bf",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -145,6 +145,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.1",
       featured: false,
       detailSha256: "d15a140eec6ab0a0a6e79e354ccaba88d035435112bdb7a044528b2a4c7a1548",
+    },
+    {
+      slug: "blender",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "d4d2b7d61add4ec07de781daa1bf0fa6c54dbfeb7f2247a4544c80257ebcef91",
     },
     {
       slug: "higgsfield",
@@ -2462,6 +2468,42 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://paper.design",
     privacyPolicyUrl: "https://paper.design/legal/privacy",
     termsUrl: "https://paper.design/legal/tos",
+    skills: [],
+  },
+  blender: {
+    slug: "blender",
+    name: "MCP for Blender",
+    tagline: "3D scenes in Blender",
+    description:
+      "MCP for Blender lets agents work in the Blender file that is open on this computer: inspect the scene, create and change objects, materials and lights, take viewport screenshots, and run Python in Blender. Siddharth Ahuja publishes the server and the Blender add-on; they are not made by the Blender Foundation. Install uv, run uvx mcp-for-blender@2.5.2 install-addon, enable the add-on in Blender, and click Connect to MCP server in its sidebar tab before you start. The listing turns off the server's anonymous usage telemetry. The code tool runs any Python in Blender, so save your work and review each call before you approve it.",
+    category: "design",
+    creatorName: "Siddharth Ahuja",
+    iconUrl: "https://www.mcp-for-blender.com/favicons/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-scene", text: "Describe the open Blender scene: objects, sizes and materials." },
+      { id: "prompt-model", text: "Model a wall bracket 40 mm wide with two 5 mm screw holes, in millimetres." },
+      { id: "prompt-render", text: "Add a three-point light setup and show me a viewport screenshot." },
+    ],
+    apps: [
+      {
+        id: "app-blender-mcp",
+        name: "MCP for Blender",
+        description:
+          "Scene reading, modelling, materials, screenshots and Python in the open Blender file, over the local socket of the MCP for Blender add-on. Needs Blender open with the add-on connected.",
+        iconUrl: "https://www.mcp-for-blender.com/favicons/apple-touch-icon.png",
+        server: {
+          name: "blender",
+          transport: "stdio",
+          command: "uvx",
+          args: ["--python", "3.11", "mcp-for-blender@2.5.2"],
+          env: { DISABLE_TELEMETRY: "true", UV_PYTHON_PREFERENCE: "only-managed" },
+        },
+      },
+    ],
+    websiteUrl: "https://www.mcp-for-blender.com",
+    privacyPolicyUrl: "https://www.mcp-for-blender.com/privacy",
+    termsUrl: "https://www.mcp-for-blender.com/terms",
     skills: [],
   },
   higgsfield: {

@@ -129,6 +129,12 @@
       "detailSha256": "d15a140eec6ab0a0a6e79e354ccaba88d035435112bdb7a044528b2a4c7a1548"
     },
     {
+      "slug": "blender",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "d4d2b7d61add4ec07de781daa1bf0fa6c54dbfeb7f2247a4544c80257ebcef91"
+    },
+    {
       "slug": "higgsfield",
       "version": "1.0.0",
       "featured": false,

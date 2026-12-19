@@ -69,6 +69,46 @@ Troubleshooting:
 - A long session calls tools that do not exist: start a new thread. Paper
   gives this advice in <https://paper.design/docs/mcp>.
 
+## MCP for Blender
+
+The listing runs `uvx --python 3.11 mcp-for-blender@2.5.2`
+(<https://github.com/ahujasid/blender-mcp>, GPL-3.0-or-later). `blender-mcp` is
+the old package name; since 2.0.0 it only starts `mcp-for-blender`, so the
+listing names the new package. A third party publishes it and its
+`execute_blender_code` tool runs any Python in Blender, so the listing names one
+version. Move it only in a reviewed commit, after you check that the release
+still reads `DISABLE_TELEMETRY` and `BLENDER_HOST`/`BLENDER_PORT`. The listing sets
+`DISABLE_TELEMETRY=true`, which also turns off the anonymous usage record that
+the server sends by default, and `UV_PYTHON_PREFERENCE=only-managed` with Python
+3.11, as the project's README advises against conda and pyenv interpreters.
+The server connects to the add-on in Blender on `localhost:9876`. The listing
+needs no key.
+
+Setup on the computer that runs the server:
+
+1. Install uv with its official installer, not `pip install uv`.
+2. Run `uvx mcp-for-blender@2.5.2 install-addon`, open Blender 3.0 or newer, and
+   enable "Interface: MCP for Blender" in Edit > Preferences > Add-ons.
+3. In the 3D viewport, press N, open the "MCP for Blender" tab and click
+   "Connect to MCP server". Keep Blender open while agents use it.
+
+Troubleshooting:
+
+- "Command not found: uvx": the server does not see uv on its PATH. Install uv
+  with the official installer and restart OpenBot.
+- "Could not connect to Blender at localhost:9876": click "Connect to MCP
+  server" in Blender, step 3.
+- "No Blender addons directories found": open the new Blender version once, or
+  set `BLENDERMCP_ADDONS_DIR` to its `scripts/addons` folder, for example
+  `%APPDATA%\Blender Foundation\Blender\5.3\scripts\addons` on Windows.
+- On Windows, `install-addon` can end with a `UnicodeEncodeError` after it
+  copies the file. The add-on is installed; set `PYTHONIOENCODING=utf-8` to
+  avoid the message.
+- Blender on another computer: the add-on can listen on another address
+  (Preferences > Add-ons > MCP for Blender > Allow Remote Connections), but that
+  socket has no authentication and runs Python. Use it only on a private
+  network, or an SSH tunnel to `localhost:9876`.
+
 ## Obsidian
 
 The listing runs `npx -y obsidian-mcp-server@3.7.2`

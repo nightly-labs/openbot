@@ -947,6 +947,48 @@ const PAPER: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/paper",
 };
 
+const BLENDER: MarketplacePluginDetail = {
+  id: "plugin-blender",
+  slug: "blender",
+  name: "MCP for Blender",
+  tagline: "3D scenes in Blender",
+  description:
+    "MCP for Blender lets agents work in the Blender file that is open on this computer: inspect the scene, create and change objects, materials and lights, take viewport screenshots, and run Python in Blender. Siddharth Ahuja publishes the server and the Blender add-on; they are not made by the Blender Foundation. Install uv, run uvx mcp-for-blender@2.5.2 install-addon, enable the add-on in Blender, and click Connect to MCP server in its sidebar tab before you start. The listing turns off the server's anonymous usage telemetry. The code tool runs any Python in Blender, so save your work and review each call before you approve it.",
+  category: "design",
+  creatorName: "Siddharth Ahuja",
+  iconUrl: "https://www.mcp-for-blender.com/favicons/apple-touch-icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-scene", text: "Describe the open Blender scene: objects, sizes and materials." },
+    { id: "prompt-model", text: "Model a wall bracket 40 mm wide with two 5 mm screw holes, in millimetres." },
+    { id: "prompt-render", text: "Add a three-point light setup and show me a viewport screenshot." },
+  ],
+  apps: [
+    {
+      id: "app-blender-mcp",
+      name: "MCP for Blender",
+      description:
+        "Scene reading, modelling, materials, screenshots and Python in the open Blender file, over the local socket of the MCP for Blender add-on. Needs Blender open with the add-on connected.",
+      iconUrl: "https://www.mcp-for-blender.com/favicons/apple-touch-icon.png",
+      server: {
+        name: "blender",
+        transport: "stdio",
+        command: "uvx",
+        args: ["--python", "3.11", "mcp-for-blender@2.5.2"],
+        env: { DISABLE_TELEMETRY: "true", UV_PYTHON_PREFERENCE: "only-managed" },
+      },
+    },
+  ],
+  websiteUrl: "https://www.mcp-for-blender.com",
+  privacyPolicyUrl: "https://www.mcp-for-blender.com/privacy",
+  termsUrl: "https://www.mcp-for-blender.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/blender",
+};
+
 const HIGGSFIELD: MarketplacePluginDetail = {
   id: "plugin-higgsfield",
   slug: "higgsfield",
@@ -11251,6 +11293,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   MEM0,
   FIGMA,
   PAPER,
+  BLENDER,
   HIGGSFIELD,
   SUNRA,
   ELEVENLABS,
