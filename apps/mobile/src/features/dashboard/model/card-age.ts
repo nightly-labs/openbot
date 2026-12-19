@@ -1,37 +1,58 @@
 import type { AppFormat, MobileTranslate } from "@openbot/i18n/mobile";
 import { useSyncExternalStore } from "react";
-import { AppState, type NativeEventSubscription } from "react-native";
+import { AppState, type AppStateStatus, type NativeEventSubscription } from "react-native";
 import { formatUpdatedAt } from "@/shared/lib/format-updated-at";
 
 const MINUTE_MS = 60_000;
-const TICK_MS = 10_000;
 const DAYS_IN_AGE = 7;
 
 const listeners = new Set<() => void>();
-let timer: ReturnType<typeof setInterval> | null = null;
+let clockNow = Date.now();
+let timer: ReturnType<typeof setTimeout> | null = null;
 let appStateSubscription: NativeEventSubscription | null = null;
 
-function notifyListeners() {
+function minuteOf(time: number) {
+  return Math.floor(time / MINUTE_MS);
+}
+
+function readClock() {
+  const time = Date.now();
+  if (minuteOf(time) !== minuteOf(clockNow)) clockNow = time;
+  return clockNow;
+}
+
+function tick() {
+  clockNow = Date.now();
   for (const listener of listeners) listener();
 }
 
+function scheduleTick() {
+  timer = setTimeout(
+    () => {
+      tick();
+      scheduleTick();
+    },
+    MINUTE_MS - (Date.now() % MINUTE_MS),
+  );
+}
+
 function startTimer() {
-  if (timer === null) timer = setInterval(notifyListeners, TICK_MS);
+  if (timer === null) scheduleTick();
 }
 
 function stopTimer() {
   if (timer === null) return;
-  clearInterval(timer);
+  clearTimeout(timer);
   timer = null;
 }
 
-function followAppState(state: string) {
-  if (state === "active") {
-    notifyListeners();
-    startTimer();
-  } else {
+function followAppState(state: AppStateStatus) {
+  if (state !== "active") {
     stopTimer();
+    return;
   }
+  tick();
+  startTimer();
 }
 
 function subscribeMinute(listener: () => void) {
@@ -53,12 +74,8 @@ function subscribeNever() {
   return () => {};
 }
 
-function currentMinute() {
-  return Math.floor(Date.now() / MINUTE_MS);
-}
-
 export function useMinuteClock(active: boolean): number {
-  return useSyncExternalStore(active ? subscribeMinute : subscribeNever, currentMinute) * MINUTE_MS;
+  return useSyncExternalStore(active ? subscribeMinute : subscribeNever, readClock);
 }
 
 export function cardAgeText(
