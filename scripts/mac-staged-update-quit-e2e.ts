@@ -252,7 +252,6 @@ async function runRejectedUpdate(entry: "install" | "stage") {
       else native.emit("error", new Error("Code signature at URL file:///test.app did not pass validation."));
     },
   });
-  let browserAvailable = false;
   const service = new UpdateService(updater, {
     currentVersion: CURRENT,
     enabled: true,
@@ -262,10 +261,6 @@ async function runRejectedUpdate(entry: "install" | "stage") {
       stageSquirrelUpdate(native).pipe(Effect.mapError((cause) => new UpdateOperationFailure({ cause }))),
     beforeInstall: async () => {
       events.push("beforeInstall");
-    },
-    openDownloadPage: () => {
-      events.push("download page");
-      return browserAvailable ? Effect.void : Effect.fail(new UpdateOperationFailure({ cause: new Error("offline") }));
     },
   });
   service.start(false);
@@ -281,13 +276,11 @@ async function runRejectedUpdate(entry: "install" | "stage") {
     assert.equal(rejected.phase, "error");
     assert.equal(rejected.errorCode, "install_failed");
     assert.equal(rejected.message, message);
-    await Effect.runPromise(Effect.flip(service.openDownloadPageIfInstallKeepsFailing()));
-    browserAvailable = true;
-    assert.equal(await Effect.runPromise(service.openDownloadPageIfInstallKeepsFailing()), true);
+    await Effect.runPromise(Effect.flip(service.installUpdate()));
     await Effect.runPromise(service.checkForUpdates());
     await Effect.runPromise(Effect.flip(service.stageUpdate()));
     assert.deepEqual(service.getStatus(), rejected);
-    assert.deepEqual(events, ["verify", "verify", "download page", "download page"]);
+    assert.deepEqual(events, ["verify", "verify"]);
     assert.equal(updater.downloads, 1);
     updater.version = "1.2.0";
     if (entry === "stage") await Effect.runPromise(service.setAutoDownload(false));
@@ -299,7 +292,6 @@ async function runRejectedUpdate(entry: "install" | "stage") {
     assert.equal(service.getStatus().availableVersion, updater.version);
     assert.equal(service.getStatus().phase, "ready");
     assert.equal(service.getStatus().message, null);
-    assert.equal(await Effect.runPromise(service.openDownloadPageIfInstallKeepsFailing()), false);
     await Effect.runPromise(service.installUpdate());
     assert.deepEqual(events.slice(-3), ["verify", "beforeInstall", "quitAndInstall"]);
     return { name: `macOS signature rejection during ${entry}`, rejected, events };

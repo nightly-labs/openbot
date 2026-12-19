@@ -3,6 +3,7 @@ import { needsManualDownload } from "@openbot/ui/features/updates/update-status"
 import { createSignal, flush, onSettled } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 import { FALLBACK_UPDATE_STATUS } from "../../app-defaults";
+import { appPort } from "../../app-port";
 import { createSimpleContext } from "../../simple-context";
 import { useSettings } from "../settings/settings-context";
 import { createIdleRestartToast } from "./idle-restart-toast";
@@ -31,7 +32,7 @@ const Updates = createSimpleContext({
       if (current.managedByHost === true) return;
       const phase = current.phase;
       if (needsManualDownload(current)) {
-        await updatesPort().update.install();
+        await appPort().openExternal("download");
         return;
       }
       if (phase === "ready") {
@@ -45,7 +46,6 @@ const Updates = createSimpleContext({
             result: "failed",
             failure_code: "install_failed",
           });
-          if (needsManualDownload(status())) return;
           throw error;
         }
         return;

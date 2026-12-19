@@ -626,15 +626,9 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
     return this.#status.errorCode === "install_failed" && this.#status.message === MAC_SIGNATURE_REJECTED;
   }
 
-  openDownloadPageIfInstallKeepsFailing(): Effect.Effect<boolean, UpdateOperationFailure> {
+  openDownloadPageIfInstallKeepsFailing(): Effect.Effect<boolean> {
     return Effect.gen({ self: this }, function* () {
       const { openDownloadPage } = this.#options;
-      if (this.#signatureRejected() && !this.#managedByHost && openDownloadPage) {
-        yield* openDownloadPage().pipe(
-          Effect.mapError(() => new UpdateOperationFailure({ cause: new Error(MAC_SIGNATURE_REJECTED) })),
-        );
-        return true;
-      }
       if (!openDownloadPage || !this.#installKeepsFailing() || this.#status.phase !== "ready") return false;
       logger.warn(`OpenBot ${this.#downloadedVersion} did not install again; opening the download page.`);
       const opened = yield* Effect.result(openDownloadPage());

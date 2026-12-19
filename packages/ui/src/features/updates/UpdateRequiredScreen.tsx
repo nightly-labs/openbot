@@ -42,7 +42,7 @@ export function UpdateRequiredScreen(props: UpdateRequiredScreenProps) {
     try {
       await props.onUpdate();
     } catch (cause) {
-      setActionError(errorMessage(cause, t("update.required.failed")));
+      if (!needsManualDownload(props.status)) setActionError(errorMessage(cause, t("update.required.failed")));
     }
   }
 
