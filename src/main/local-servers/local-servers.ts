@@ -119,7 +119,7 @@ const readySchema = Schema.Struct({
   fingerprint: Schema.String,
   publicKey: Schema.String,
   ownerMemberId: Schema.String,
-  keyPending: Schema.optional(Schema.Boolean),
+  keyPending: Schema.optionalKey(Schema.Boolean),
 });
 const decodeReady = Schema.decodeUnknownSync(readySchema);
 
