@@ -77,11 +77,15 @@ function hasRunsTooClose(spec: CronSpec, timezone: string): boolean {
 export function validateRoutineSchedule(schedule: RoutineSchedule, timezone: string): void {
   validateStoredRoutineSchedule(schedule, timezone);
   if (schedule.kind === "custom") validateCronSaveSyntax(schedule.expression);
-  if (
-    schedule.kind === "advanced" &&
-    schedule.time.kind === "every" &&
-    hasRunsTooClose(scheduleCronSpec(schedule), timezone)
-  ) {
+  if (schedule.kind !== "advanced" || schedule.time.kind !== "every") return;
+  const { amount, unit } = schedule.time;
+  const minutes = unit === "minutes";
+  if (amount > (minutes ? 60 : 24)) {
+    throw new RoutineInputError(
+      sourceText("error.backend.routineCronValueInvalid", { field: minutes ? "minute" : "hour" }),
+    );
+  }
+  if (hasRunsTooClose(scheduleCronSpec(schedule), timezone)) {
     throw new RoutineInputError(
       sourceText("error.backend.routineIntervalTooShortFixed", { minutes: ROUTINE_MINIMUM_INTERVAL_MINUTES }),
     );

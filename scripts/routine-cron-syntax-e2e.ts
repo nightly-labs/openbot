@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { ChannelRoutine, Routine } from "@openbot/contracts/ipc";
+import type { ChannelRoutine, Routine, RoutineSchedule } from "@openbot/contracts/ipc";
 import { redactText } from "@openbot/logging";
 import { RoutineInputError } from "@openbot/team-client/routine-schedule";
 import { Effect } from "effect";
@@ -224,14 +224,14 @@ async function openFixture(root: string): Promise<Fixture> {
   }
 }
 
-function input(fixture: Fixture, expression: string) {
+function input(fixture: Fixture, expression: string | RoutineSchedule) {
   return {
     agentId: fixture.agentId,
     name: "Synthetic cron",
     instruction: "Synthetic cron instruction",
     active: true,
     timezone: "UTC",
-    schedule: { kind: "custom", expression } as const,
+    schedule: typeof expression === "string" ? ({ kind: "custom", expression } as const) : expression,
   };
 }
 
@@ -257,7 +257,12 @@ function totalChanges(fixture: Fixture): number {
 type Operation = "create" | "update" | "record create" | "record update";
 const OPERATIONS: Operation[] = ["create", "update", "record create", "record update"];
 
-function invalidWrite(fixture: Fixture, row: CaseResult, expression: string, operation: Operation): void {
+function invalidWrite(
+  fixture: Fixture,
+  row: CaseResult,
+  expression: string | RoutineSchedule,
+  operation: Operation,
+): void {
   const target = operation.includes("update") ? fixture.runs.create(input(fixture, VALID[0] ?? ""), NOW) : null;
   const before = persisted(fixture);
   row.persistedBefore = digest(before);
@@ -566,6 +571,22 @@ try {
       );
     }
   }
+  for (const [amount, unit] of [
+    [90, "minutes"],
+    [25, "hours"],
+  ] as const) {
+    const schedule: RoutineSchedule = {
+      kind: "advanced",
+      months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      days: { kind: "every-day" },
+      time: { kind: "every", amount, unit },
+    };
+    for (const operation of OPERATIONS) {
+      await runCase(`advanced ${operation}: ${amount} ${unit}`, async (fixture, row) =>
+        invalidWrite(fixture, row, schedule, operation),
+      );
+    }
+  }
   for (const expression of VALID) {
     await runCase(`channel valid: ${expression}`, async (fixture, row) =>
       validChannelControl(fixture, row, expression),
@@ -581,7 +602,7 @@ try {
 } catch (error) {
   fatal = message(error);
 } finally {
-  const expectedCases = 2 * (INVALID.length * (OPERATIONS.length + 1) + VALID.length);
+  const expectedCases = 2 * (INVALID.length * (OPERATIONS.length + 1) + VALID.length) + 2 * OPERATIONS.length;
   const passed = !fatal && cases.length === expectedCases && cases.every((row) => row.passed);
   await mkdir(out, { recursive: true });
   await writeFile(
