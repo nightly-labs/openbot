@@ -1622,6 +1622,7 @@ export const messages = {
   "mobile.server.update.cancel": "Update annuleren",
   "mobile.server.update.scheduledTitle": "{name} herstart als de agents inactief zijn",
   "mobile.server.update.scheduledNowTitle": "{name} herstart als de update is gedownload",
+  "mobile.server.update.waitingTitle": "Update voor {name}",
   "mobile.server.update.requestedBy": "{member} heeft om deze update gevraagd.",
   "mobile.server.update.automatic": "{name} installeert updates automatisch.",
   "mobile.server.update.autoDownloadTitle": "Updates automatisch downloaden",

@@ -1784,6 +1784,7 @@ export const messages = {
   "mobile.server.update.cancel": "Отменить обновление",
   "mobile.server.update.scheduledTitle": "{name} перезапустится, когда его агенты освободятся",
   "mobile.server.update.scheduledNowTitle": "{name} перезапустится, когда обновление скачается",
+  "mobile.server.update.waitingTitle": "Обновление {name}",
   "mobile.server.update.requestedBy": "Это обновление запросил(а) {member}.",
   "mobile.server.update.automatic": "{name} устанавливает обновления автоматически.",
   "mobile.server.update.autoDownloadTitle": "Скачивать обновления автоматически",

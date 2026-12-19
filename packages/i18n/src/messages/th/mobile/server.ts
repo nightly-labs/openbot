@@ -1812,6 +1812,7 @@ export const messages = {
   "mobile.server.update.cancel": "ยกเลิกการอัปเดต",
   "mobile.server.update.scheduledTitle": "{name} จะรีสตาร์ตเมื่อเอเจนต์ว่าง",
   "mobile.server.update.scheduledNowTitle": "{name} จะรีสตาร์ตเมื่อดาวน์โหลดอัปเดตเสร็จ",
+  "mobile.server.update.waitingTitle": "อัปเดตสำหรับ {name}",
   "mobile.server.update.requestedBy": "{member} ขออัปเดตนี้",
   "mobile.server.update.automatic": "{name} ติดตั้งอัปเดตโดยอัตโนมัติ",
   "mobile.server.update.autoDownloadTitle": "ดาวน์โหลดอัปเดตโดยอัตโนมัติ",

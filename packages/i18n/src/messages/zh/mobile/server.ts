@@ -1538,6 +1538,7 @@ export const messages = {
   "mobile.server.update.cancel": "取消此次更新",
   "mobile.server.update.scheduledTitle": "{name} 会在其助手空闲时重启",
   "mobile.server.update.scheduledNowTitle": "{name} 会在更新下载完成后重启",
+  "mobile.server.update.waitingTitle": "{name} 的更新进度",
   "mobile.server.update.requestedBy": "{member} 请求了此更新。",
   "mobile.server.update.automatic": "{name} 将自动安装更新。",
   "mobile.server.update.autoDownloadTitle": "自动下载新版本",

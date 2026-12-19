@@ -1958,6 +1958,7 @@ export const messages = {
   "mobile.server.update.cancel": "ביטול העדכון",
   "mobile.server.update.scheduledTitle": "{name} יופעל מחדש כשהסוכנים שלו לא פעילים",
   "mobile.server.update.scheduledNowTitle": "{name} יופעל מחדש כשהעדכון יורד",
+  "mobile.server.update.waitingTitle": "עדכון עבור {name}",
   "mobile.server.update.requestedBy": "{member} ביקש את העדכון הזה.",
   "mobile.server.update.automatic": "{name} מתקין עדכונים אוטומטית.",
   "mobile.server.update.autoDownloadTitle": "הורדת עדכונים אוטומטית",

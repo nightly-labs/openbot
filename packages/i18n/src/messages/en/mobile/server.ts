@@ -2043,6 +2043,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.update.cancel": "Cancel update",
   "mobile.server.update.scheduledTitle": "{name} restarts when its agents are idle",
   "mobile.server.update.scheduledNowTitle": "{name} restarts when the update is downloaded",
+  "mobile.server.update.waitingTitle": "Update for {name}",
   "mobile.server.update.requestedBy": "{member} asked for this update.",
   "mobile.server.update.automatic": "{name} installs updates automatically.",
   "mobile.server.update.autoDownloadTitle": "Download updates automatically",

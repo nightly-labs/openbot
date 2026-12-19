@@ -1624,6 +1624,7 @@ export const messages = {
   "mobile.server.update.cancel": "アップデートをキャンセル",
   "mobile.server.update.scheduledTitle": "{name} はエージェントがアイドル状態になると再起動します",
   "mobile.server.update.scheduledNowTitle": "{name} はアップデートのダウンロード後に再起動します",
+  "mobile.server.update.waitingTitle": "{name} のアップデート",
   "mobile.server.update.requestedBy": "{member} がこのアップデートを依頼しました。",
   "mobile.server.update.automatic": "{name} はアップデートを自動的にインストールします。",
   "mobile.server.update.autoDownloadTitle": "アップデートを自動的にダウンロードする",

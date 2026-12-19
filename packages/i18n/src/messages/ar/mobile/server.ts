@@ -2155,6 +2155,7 @@ export const messages = {
   "mobile.server.update.cancel": "إلغاء التحديث",
   "mobile.server.update.scheduledTitle": "يُعاد تشغيل {name} عندما يكون وكلاؤه في وضع الخمول",
   "mobile.server.update.scheduledNowTitle": "يُعاد تشغيل {name} عند تنزيل التحديث",
+  "mobile.server.update.waitingTitle": "تحديث لـ {name}",
   "mobile.server.update.requestedBy": "طلب {member} هذا التحديث.",
   "mobile.server.update.automatic": "يثبّت {name} التحديثات تلقائيًا.",
   "mobile.server.update.autoDownloadTitle": "تنزيل التحديثات تلقائيًا",

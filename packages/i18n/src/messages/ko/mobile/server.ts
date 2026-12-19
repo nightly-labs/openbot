@@ -1588,6 +1588,7 @@ export const messages = {
   "mobile.server.update.cancel": "업데이트 취소",
   "mobile.server.update.scheduledTitle": "에이전트가 대기 상태가 되면 {name}이(가) 다시 시작돼요",
   "mobile.server.update.scheduledNowTitle": "업데이트 다운로드가 끝나면 {name}이(가) 다시 시작돼요",
+  "mobile.server.update.waitingTitle": "{name} 업데이트",
   "mobile.server.update.requestedBy": "{member} 님이 이 업데이트를 요청했어요.",
   "mobile.server.update.automatic": "{name}이(가) 업데이트를 자동으로 설치해요.",
   "mobile.server.update.autoDownloadTitle": "업데이트 자동 다운로드",

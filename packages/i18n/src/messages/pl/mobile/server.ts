@@ -1794,6 +1794,7 @@ export const messages = {
   "mobile.server.update.cancel": "Anuluj aktualizację",
   "mobile.server.update.scheduledTitle": "{name} uruchomi się ponownie, gdy agenci będą bezczynni",
   "mobile.server.update.scheduledNowTitle": "{name} uruchomi się ponownie po pobraniu aktualizacji",
+  "mobile.server.update.waitingTitle": "Aktualizacja serwera {name}",
   "mobile.server.update.requestedBy": "O tę aktualizację prosi: {member}.",
   "mobile.server.update.automatic": "{name} instaluje aktualizacje automatycznie.",
   "mobile.server.update.autoDownloadTitle": "Pobieraj aktualizacje automatycznie",

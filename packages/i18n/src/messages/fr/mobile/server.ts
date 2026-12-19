@@ -1670,6 +1670,7 @@ export const messages = {
   "mobile.server.update.cancel": "Annuler la mise à jour",
   "mobile.server.update.scheduledTitle": "{name} redémarre quand ses agents sont inactifs",
   "mobile.server.update.scheduledNowTitle": "{name} redémarre quand la mise à jour est téléchargée",
+  "mobile.server.update.waitingTitle": "Mise à jour de {name}",
   "mobile.server.update.requestedBy": "{member} a demandé cette mise à jour.",
   "mobile.server.update.automatic": "{name} installe les mises à jour automatiquement.",
   "mobile.server.update.autoDownloadTitle": "Télécharger les mises à jour automatiquement",

@@ -1540,6 +1540,7 @@ export const messages = {
   "mobile.server.update.cancel": "取消此次更新",
   "mobile.server.update.scheduledTitle": "{name} 會在其助手空閒時重新啟動",
   "mobile.server.update.scheduledNowTitle": "{name} 會在更新下載完成後重新啟動",
+  "mobile.server.update.waitingTitle": "{name} 的更新進度",
   "mobile.server.update.requestedBy": "{member} 請求了此更新。",
   "mobile.server.update.automatic": "{name} 將自動安裝更新。",
   "mobile.server.update.autoDownloadTitle": "自動下載新版本",

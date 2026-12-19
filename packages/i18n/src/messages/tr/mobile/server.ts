@@ -1638,6 +1638,7 @@ export const messages = {
   "mobile.server.update.cancel": "Güncellemeyi iptal et",
   "mobile.server.update.scheduledTitle": "{name}, ajanları boşta olduğunda yeniden başlar",
   "mobile.server.update.scheduledNowTitle": "{name}, güncelleme indirildiğinde yeniden başlar",
+  "mobile.server.update.waitingTitle": "{name} için güncelleme",
   "mobile.server.update.requestedBy": "{member} bu güncellemeyi istedi.",
   "mobile.server.update.automatic": "{name} güncellemeleri otomatik olarak yükler.",
   "mobile.server.update.autoDownloadTitle": "Güncellemeleri otomatik olarak indir",

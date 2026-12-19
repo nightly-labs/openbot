@@ -217,9 +217,11 @@ export function ServerUpdatesScreen() {
       {status.restart ? (
         <SettingsSection
           title={t(
-            status.restart.mode === "now"
-              ? "mobile.server.update.scheduledNowTitle"
-              : "mobile.server.update.scheduledTitle",
+            status.restart.mode === "when-idle"
+              ? "mobile.server.update.scheduledTitle"
+              : status.restart.waitingFor.includes("temporary-space")
+                ? "mobile.server.update.waitingTitle"
+                : "mobile.server.update.scheduledNowTitle",
             { name },
           )}
           footer={restartMessage(text, status, name)}
