@@ -4,6 +4,7 @@ import type {
   MobileConnectedDevice,
   ServerSummary,
   UpdateStatus,
+  WorkspaceRootPreference,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { Button, Toaster, toast } from "@openbot/ui";
@@ -31,6 +32,12 @@ const storyGeneralSettings: GeneralSettingsValue = {
   keepAwake: false,
   keepAwakeOnBattery: false,
   quitGuard: "working",
+  workspaceRoot: {
+    root: "/Users/sam/OpenBot",
+    activeRoot: "/Users/sam/OpenBot",
+    defaultRoot: "/Users/sam/OpenBot",
+    available: true,
+  },
 };
 
 const storyAppInfo = { name: "OpenBot", version: "0.2.1", platform: "darwin", variant: "dev" } as const;
@@ -98,6 +105,7 @@ function SettingsModalStory(props: {
   voice?: MockVoiceOptions;
   codexLiveAccess?: CodexLiveAccess;
   agentDock?: boolean;
+  workspaceRoot?: WorkspaceRootPreference;
   telemetryOff?: boolean;
 }) {
   const previousApi = window.openbot;
@@ -117,7 +125,10 @@ function SettingsModalStory(props: {
     },
   };
   const [open, setOpen] = createSignal(props.initialOpen);
-  const [value, setValue] = createSignal({ ...storyGeneralSettings });
+  const [value, setValue] = createSignal({
+    ...storyGeneralSettings,
+    ...(props.workspaceRoot ? { workspaceRoot: props.workspaceRoot } : {}),
+  });
   const [telemetryOff, setTelemetryOff] = createSignal(props.telemetryOff === true);
   const [updateStatus, setUpdateStatus] = createSignal<UpdateStatus>(storyInitialUpdateStatus(props));
   const [account, setAccount] = createSignal<CentralAuthUser>({ ...storyAccount });
@@ -319,6 +330,21 @@ type Story = StoryObj<typeof meta>;
 
 export const Open: Story = {
   render: () => <SettingsModalStory initialOpen />,
+};
+
+export const AppBehavior: Story = {
+  render: () => (
+    <SettingsModalStory
+      initialOpen
+      initialTab="app-behavior"
+      workspaceRoot={{
+        root: "/Users/sam/Workspaces/OpenBot",
+        activeRoot: "/Users/sam/OpenBot",
+        defaultRoot: "/Users/sam/OpenBot",
+        available: true,
+      }}
+    />
+  ),
 };
 
 export const Narrow: Story = {
