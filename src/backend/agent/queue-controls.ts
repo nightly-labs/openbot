@@ -32,6 +32,7 @@ import { steerNote } from "./developer-instructions";
 import { type DrainScheduler, REMOVED_ENDPOINT_MESSAGE } from "./drain-scheduler";
 import type { LiveVoiceRelayed } from "./live-voice";
 import type { MailboxSync } from "./mailbox-sync";
+import type { PlanContinuation } from "./plan-continuation";
 import type { ProviderRuntime } from "./provider-runtime";
 import { quietTeammateTurnDelivery } from "./routine-quiet-runs";
 import type { RoutineScheduler } from "./routine-scheduler";
@@ -61,6 +62,7 @@ export interface QueueControlsOptions {
   endpoints: CustomEndpoints;
   drain: DrainScheduler;
   routines: RoutineScheduler;
+  planContinuation: PlanContinuation;
   hooks: QueueControlsHooks;
 }
 
@@ -73,6 +75,7 @@ export class QueueControls {
   readonly #endpoints: CustomEndpoints;
   readonly #drain: DrainScheduler;
   readonly #routines: RoutineScheduler;
+  readonly #planContinuation: PlanContinuation;
   readonly #hooks: QueueControlsHooks;
   readonly #holdWakes = new Set<ReturnType<typeof setTimeout>>();
 
@@ -85,6 +88,7 @@ export class QueueControls {
     this.#endpoints = options.endpoints;
     this.#drain = options.drain;
     this.#routines = options.routines;
+    this.#planContinuation = options.planContinuation;
     this.#hooks = options.hooks;
   }
 
@@ -306,7 +310,10 @@ export class QueueControls {
       return yield* new QueueOperationFailed({ cause: new SteerUnsupportedError() });
     }
     const liveSnapshot = () => this.#conversation.ensureSnapshot(agent.id, publicThreadId);
+    const planAtSteer = snapshot.messages.find((message) => message.id === `${turnId}:plan`)?.plan ?? null;
     yield* this.#mailbox.markSteering(input.deliveryId, turnId).pipe(toQueueOperationFailed);
+    if (context.delivery.sender.kind === "user")
+      this.#planContinuation.noteSteer(turnId, input.deliveryId, planAtSteer);
     this.#mailboxSync.emitQueue(agent.id);
     const provider = providerForAgent(agent);
     const note = steerNoteFor(provider, context.delivery.sender, context.delivery.text);

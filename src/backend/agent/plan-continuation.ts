@@ -275,6 +275,7 @@ interface Chain {
   plan: ConversationPlan | null;
   openSteps: string;
   earlierSteps: ReadonlySet<string>;
+  steeredSteps: ReadonlySet<string>;
   evidence: ReadonlySet<string>;
   origin?: string | undefined;
   briefedThread?: true;
@@ -285,6 +286,9 @@ function laneKey(agentId: string, taskId: string | null): string {
 }
 
 const stepKey = (step: ConversationPlanStep) => JSON.stringify([step.text, step.status]);
+
+const openStepKeys = (plan: ConversationPlan | null | undefined): string[] =>
+  (plan?.steps ?? []).filter((step) => step.status !== "completed").map(stepKey);
 
 function openSteps(plan: ConversationPlan, earlierSteps: ReadonlySet<string>): ConversationPlanStep[] {
   return plan.steps.filter((step) => step.status !== "completed" && !earlierSteps.has(stepKey(step)));
@@ -331,6 +335,7 @@ export class PlanContinuation {
   readonly #limit: number;
   readonly #chains = new Map<string, Chain>();
   readonly #originCounts = new Map<string, number>();
+  readonly #steeredPlans = new Map<string, ConversationPlan | null>();
 
   constructor(options: PlanContinuationOptions) {
     this.#limit = options.limit;
@@ -340,9 +345,33 @@ export class PlanContinuation {
     return this.#limit;
   }
 
+  noteSteer(turnId: string, deliveryId: string, plan: ConversationPlan | null): void {
+    this.#steeredPlans.set(`${turnId}\u0000${deliveryId}`, plan);
+    const oldest = this.#steeredPlans.keys().next().value;
+    if (this.#steeredPlans.size > ORIGIN_COUNTS_KEPT && oldest !== undefined) this.#steeredPlans.delete(oldest);
+  }
+
+  #steeredStepKeys(
+    turnId: string | undefined,
+    deliveryIds: readonly string[],
+    previous: Chain | undefined,
+  ): ReadonlySet<string> {
+    const keys = new Set(previous?.steeredSteps ?? []);
+    if (turnId === undefined) return keys;
+    for (const deliveryId of deliveryIds) {
+      const steerKey = `${turnId}\u0000${deliveryId}`;
+      if (!this.#steeredPlans.has(steerKey)) continue;
+      const plan = this.#steeredPlans.get(steerKey) ?? previous?.plan;
+      this.#steeredPlans.delete(steerKey);
+      for (const key of openStepKeys(plan)) keys.add(key);
+    }
+    return keys;
+  }
+
   consider(input: {
     agentId: string;
     taskId: string | null;
+    turnId?: string;
     deliveryIds: readonly string[];
     plan: ConversationPlan | null;
     earlierPlan: ConversationPlan | null;
@@ -362,13 +391,16 @@ export class PlanContinuation {
       input.deliveryIds.length > 0 &&
       input.deliveryIds.some((deliveryId) => previous.deliveryIds.has(deliveryId));
     const plan = input.plan ?? (chained ? previous.plan : null);
-    const earlierSteps = chained
-      ? previous.earlierSteps
-      : new Set(
-          (input.earlierPlan?.steps ?? []).filter((step) => step.status !== "completed").map((step) => stepKey(step)),
-        );
+    const steeredSteps = this.#steeredStepKeys(input.turnId, input.deliveryIds, chained ? previous : undefined);
+    const earlierSteps = new Set([
+      ...(chained ? previous.earlierSteps : openStepKeys(input.earlierPlan)),
+      ...steeredSteps,
+    ]);
     const count = chained ? previous.count : this.#originCount(key, input.origin);
     const open = plan ? openSteps(plan, earlierSteps) : [];
+    const mode = input.finishCheck ?? "no";
+    if (open.length === 0 && openStepKeys(plan).some((step) => steeredSteps.has(step)))
+      return mode === "only" ? null : STOPPED;
     const openSignature = JSON.stringify(open.map(stepKey));
     const answer = input.answer?.trim() ?? "";
     const earlierEvidence = chained ? previous.evidence : new Set<string>();
@@ -385,7 +417,6 @@ export class PlanContinuation {
     const idleTurns = progressed ? 0 : (chained ? previous.idleTurns : 0) + 1;
     const mayRepeat = idleTurns <= IDLE_TURN_LIMIT;
     const earlierGaps = chained ? previous.earlierGaps : [];
-    const mode = input.finishCheck ?? "no";
     const briefed = input.briefedThread === true ? { briefedThread: true as const } : {};
     const checkAtLimit = (): FinishCheckPending | null => {
       if (!chained || mode === "no") return null;
@@ -403,6 +434,7 @@ export class PlanContinuation {
         plan,
         openSteps: openSignature,
         earlierSteps,
+        steeredSteps,
         evidence,
         origin: input.origin,
         ...briefed,
@@ -445,6 +477,7 @@ export class PlanContinuation {
         plan,
         openSteps: openSignature,
         earlierSteps,
+        steeredSteps,
         evidence,
         origin: input.origin,
         ...briefed,
@@ -465,6 +498,7 @@ export class PlanContinuation {
       plan,
       openSteps: openSignature,
       earlierSteps,
+      steeredSteps,
       evidence,
       origin: input.origin,
       ...briefed,
@@ -516,6 +550,7 @@ export class PlanContinuation {
   afterFailedCompaction(input: {
     agentId: string;
     taskId: string | null;
+    turnId?: string;
     deliveryIds: readonly string[];
     plan: ConversationPlan | null;
     earlierPlan: ConversationPlan | null;
@@ -527,6 +562,7 @@ export class PlanContinuation {
   afterProviderExit(input: {
     agentId: string;
     taskId: string | null;
+    turnId?: string;
     deliveryIds: readonly string[];
     plan: ConversationPlan | null;
     earlierPlan: ConversationPlan | null;
@@ -540,6 +576,7 @@ export class PlanContinuation {
     input: {
       agentId: string;
       taskId: string | null;
+      turnId?: string;
       deliveryIds: readonly string[];
       plan: ConversationPlan | null;
       earlierPlan: ConversationPlan | null;
@@ -554,11 +591,11 @@ export class PlanContinuation {
     const count = chained ? previous.count : 0;
     if (count >= this.#limit || (chained && previous.failureContinued)) return null;
     const plan = input.plan ?? (chained ? previous.plan : null);
-    const earlierSteps = chained
-      ? previous.earlierSteps
-      : new Set(
-          (input.earlierPlan?.steps ?? []).filter((step) => step.status !== "completed").map((step) => stepKey(step)),
-        );
+    const steeredSteps = this.#steeredStepKeys(input.turnId, input.deliveryIds, chained ? previous : undefined);
+    const earlierSteps = new Set([
+      ...(chained ? previous.earlierSteps : openStepKeys(input.earlierPlan)),
+      ...steeredSteps,
+    ]);
     const shown = { current: 1, limit: 1, last: true };
     this.#chains.set(key, {
       deliveryIds: new Set(input.deliveryIds),
@@ -573,6 +610,7 @@ export class PlanContinuation {
       plan,
       openSteps: JSON.stringify((plan ? openSteps(plan, earlierSteps) : []).map(stepKey)),
       earlierSteps,
+      steeredSteps,
       evidence: chained ? previous.evidence : new Set(),
       ...(input.briefedThread === true ? { briefedThread: true as const } : {}),
     });
@@ -613,5 +651,6 @@ export class PlanContinuation {
   dispose(): void {
     this.#chains.clear();
     this.#originCounts.clear();
+    this.#steeredPlans.clear();
   }
 }

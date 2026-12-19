@@ -2552,6 +2552,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       endpoints: this.#endpoints,
       drain: this.#drain,
       routines: this.#routines,
+      planContinuation: this.#planContinuation,
       hooks: {
         channelAssignment: (deliveryId) => this.channels.store.assignmentForDelivery(deliveryId),
         taskThreadId: (deliveryId) => {

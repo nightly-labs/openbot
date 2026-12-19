@@ -62,6 +62,8 @@ interface FakeTurn {
   dropsBeforeOutput?: boolean;
   delayMs?: number;
   holdUntil?: string;
+  planFirst?: boolean;
+  steerable?: boolean;
   background?: string;
   subagent?: string;
   later?: string;
@@ -94,6 +96,7 @@ let threads = 0;
 let turns = 0;
 const waiting = new Map();
 const timers = new Map();
+const active = new Map();
 const scripts = new Map();
 process.stdout.on("error", (error) => {
   if (error.code === "EPIPE") process.exit(0);
@@ -197,7 +200,20 @@ const answer = (message) => {
       const script = (scripts.get(params.threadId) || []).shift() || { steps: [] };
       log({ method: "turn", threadId: params.threadId, turnId, note, text });
       const turn = { threadId: params.threadId, turnId, script, calls: [...(script.calls || [])] };
+      active.set(turnId, turn);
+      if (script.planFirst) write({ method: "turn/plan/updated", params: { threadId: params.threadId, turnId, plan: script.steps.map(([step, status]) => ({ step, status })) } });
       return callNext(turn);
+    }
+    case "turn/steer": {
+      const text = (params.input || []).map((item) => item.text || "").join("\\n");
+      const turn = active.get(params.expectedTurnId);
+      if (!turn?.script.steerable) return write({ id: message.id, error: { code: -32601, message: "Method not found: turn/steer" } });
+      const named = /<<PLAN([\\s\\S]*?)PLAN>>/.exec(text);
+      if (named) turn.script = JSON.parse(named[1])[0];
+      log({ method: "steer", turnId: params.expectedTurnId, text });
+      write({ id: message.id, result: { turnId: params.expectedTurnId } });
+      const item = { type: "userMessage", id: "steer-" + message.id, content: params.input || [] };
+      return write({ method: "item/completed", params: { threadId: params.threadId, turnId: params.expectedTurnId, item } });
     }
     case "turn/interrupt": {
       clearTimeout(timers.get(params.turnId));
@@ -294,6 +310,19 @@ function loggedTurns(): LoggedTurn[] {
     .filter(Boolean)
     .map((line): LoggedTurn => JSON.parse(line))
     .filter((entry) => entry.method === "turn");
+}
+
+function loggedSteers(): { turnId: string }[] {
+  let text = "";
+  try {
+    text = readFileSync(fakeLog, "utf8");
+  } catch {
+    return [];
+  }
+  return completeLines(text)
+    .filter(Boolean)
+    .map((line): { method: string; turnId: string } => JSON.parse(line))
+    .filter((entry) => entry.method === "steer");
 }
 
 function loggedChecks(): { text: string }[] {
@@ -1679,6 +1708,77 @@ try {
     assert.equal(continuationLines(agent.id).length, 1);
     assert.equal(errorsFor(agent.id, since).length, 0, "No error shows.");
     return { status };
+  });
+
+  await check("a user steer that stops the work ends the plan continuation", async () => {
+    const agent = await createAgent("Steered");
+    const mark = loggedTurns().length;
+    const since = current.events.length;
+    const hold = join(root, "steer-hold");
+    const steps: [string, StepStatus][] = [
+      ["Start the watch", "completed"],
+      ["Watch the build", "inProgress"],
+      ["Report the result", "pending"],
+    ];
+    const id = await send(
+      agent.id,
+      `Watch the build. ${plan({ steps, holdUntil: hold, planFirst: true, steerable: true, answer: "Watching." })}`,
+    );
+    const running = await waitFor("the running turn", () => turnsSince(mark)[0]);
+    const steer = await send(agent.id, `Stop watching. ${plan({ steps, answer: "I stopped watching the build." })}`);
+    await runCauseEffect(
+      current.service.steerQueuedMessage({ agentId: agent.id, deliveryId: steer, expectedTurnId: running.turnId }),
+    );
+    await waitFor("the steer", () => loggedSteers().some((entry) => entry.turnId === running.turnId));
+    await writeFile(hold, "");
+    assert.equal(await settled(id), "completed", "The request completes.");
+    assert.equal(await settled(steer), "completed", "The steer completes.");
+    assert.equal(turnsSince(mark).length, 1, "No continuation turn runs after the stop.");
+    assert.equal(continuationLines(agent.id).length, 0, "The chat shows no continuation.");
+    assert.equal(stopLines(agent.id).length, 1, "The chat says that the agent stopped with open steps.");
+    assert.equal(errorsFor(agent.id, since).length, 0, "No error shows.");
+    const next = await send(
+      agent.id,
+      `Continue. ${plan({
+        steps: [
+          ["Watch the build", "completed"],
+          ["Report the result", "completed"],
+        ],
+      })}`,
+    );
+    assert.equal(await settled(next), "completed", "A new message continues the stopped plan.");
+    return { turns: turnsSince(mark).length };
+  });
+
+  await check("a user steer that adds a step continues only the new step", async () => {
+    const agent = await createAgent("Added");
+    const mark = loggedTurns().length;
+    const hold = join(root, "steer-add-hold");
+    const steps: [string, StepStatus][] = [
+      ["Copy", "completed"],
+      ["Verify", "pending"],
+    ];
+    const id = await send(
+      agent.id,
+      `Migrate it. ${plan({ steps, holdUntil: hold, planFirst: true, steerable: true }, { steps: [...steps, ["Notify", "completed"]] })}`,
+    );
+    const running = await waitFor("the running turn", () => turnsSince(mark)[0]);
+    const steer = await send(
+      agent.id,
+      `Also notify the team. ${plan({ steps: [...steps, ["Notify", "pending"]], answer: "Noted." })}`,
+    );
+    await runCauseEffect(
+      current.service.steerQueuedMessage({ agentId: agent.id, deliveryId: steer, expectedTurnId: running.turnId }),
+    );
+    await waitFor("the steer", () => loggedSteers().some((entry) => entry.turnId === running.turnId));
+    await writeFile(hold, "");
+    assert.equal(await settled(id), "completed", "The request completes.");
+    const turns = turnsSince(mark);
+    assert.equal(turns.length, 2, "One continuation turn runs.");
+    assert.ok(turns[1]?.note, "The second turn is a continuation.");
+    assert.ok(turns[1]?.text.includes("Notify"), "The continuation names the new step.");
+    assert.ok(!turns[1]?.text.includes("- [pending] Verify"), "The continuation does not name the old step.");
+    return { turns: turns.length };
   });
 
   await check("a message that waits in the queue stops the continuation and runs next", async () => {

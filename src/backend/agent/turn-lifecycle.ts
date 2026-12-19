@@ -3551,6 +3551,7 @@ export class TurnLifecycle {
           ? this.#planContinuation[compactionFailure.exited ? "afterProviderExit" : "afterFailedCompaction"]({
               agentId,
               taskId: laneTaskId,
+              turnId,
               deliveryIds: deliveries.map(({ delivery }) => delivery.id),
               plan: continuationPlan(
                 snapshot.messages.find((message) => message.id === `${turnId}:plan`)?.plan ?? null,
@@ -3926,6 +3927,7 @@ export class TurnLifecycle {
           : this.#planContinuation.consider({
               agentId,
               taskId: laneTaskId,
+              turnId,
               deliveryIds: deliveries.map(({ delivery }) => delivery.id),
               plan: turnPlan,
               earlierPlan: earlierPlanOf(snapshot.messages, turnId),
