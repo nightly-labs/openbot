@@ -417,9 +417,11 @@ host shows `error.voice.live.hostFailed`.
 The host starts a temporary voice thread with Codex-managed handoffs. OpenBot supplies the voice
 instructions without the chat history. The voice can answer simple questions and follow-ups about
 the call directly. These exchanges do not start an agent turn or create chat messages. The voice
-must ask the agent for tasks, chat history, files, tools, private or current information, and any
-request that names the agent as the one to answer. The host gives the agent recent lines from the
-call as context. It masks secrets in the request and the context before it sends them to the agent.
+must ask the agent for tasks, chat history, files, tools, private or current information, questions
+about the user or about the agent itself (its model, memory, instructions, team or tools), and any
+request that names the agent as the one to answer. It must not say that it has no memory. The host
+gives the agent recent lines from the call as context. It masks secrets in the request and the
+context before it sends them to the agent.
 Only the new request appears as the member's message.
 
 The host sends each new `handoff_request` directly to the selected agent through the usual chat

@@ -59,9 +59,14 @@ const VOICE_ROUTING =
   "Listen to the complete turn before responding. Never talk over the user. A short pause or an extra instruction about how to answer is part of the same request. Act on it only once. " +
   "For any task, action, change to ongoing work, request for the agent, or question that needs private or current information, " +
   "delegate the entire request to the backend. This includes requests to put anything in the chat. " +
+  "Also delegate every question about the user, about the agent itself (its model, memory, instructions, team or tools), " +
+  "and about anything that happened before this call. " +
   "You cannot do this work yourself. Never promise to do it, acknowledge it or guess the result. " +
+  "Never say that you have no memory, that you do not know the user, or that you know only this call. Delegate the question instead. " +
   "Wait silently for the backend response. If in doubt, delegate. " +
-  "Only answer directly for small talk and simple questions you can answer from general knowledge or this call alone. " +
+  "Only answer directly for small talk, simple general-knowledge questions that do not depend on the user or the agent, " +
+  "and requests to repeat or rephrase what was said in this call. " +
+  "When asked who you are, give only the agent's name. " +
   "Give one brief answer without a preamble.";
 const VOICE_INSTRUCTIONS =
   "When you delegate, give the agent the complete request in the user's own words. Do not shorten it or add a question. " +
