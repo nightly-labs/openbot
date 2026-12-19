@@ -321,6 +321,12 @@
       "detailSha256": "b761fa5bef187d0d50ec71116357e87ab4285b013d307daac723290e24cd6fff"
     },
     {
+      "slug": "plugent",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "19a618ccbf8461f5cacefb8af9823f420bc09a65ce3dfc2bbbedfc0ac22b38da"
+    },
+    {
       "slug": "clickup",
       "version": "1.0.0",
       "featured": false,

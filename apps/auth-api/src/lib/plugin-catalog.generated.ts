@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "acf7fcdffdefa5f12b17c6d600258f1a8adb72a8b9b0f355ea208008bddd04b9",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -337,6 +337,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.2.1",
       featured: false,
       detailSha256: "b761fa5bef187d0d50ec71116357e87ab4285b013d307daac723290e24cd6fff",
+    },
+    {
+      slug: "plugent",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "19a618ccbf8461f5cacefb8af9823f420bc09a65ce3dfc2bbbedfc0ac22b38da",
     },
     {
       slug: "clickup",
@@ -3747,6 +3753,40 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://composio.dev",
     privacyPolicyUrl: "https://composio.dev/privacy-policy",
     termsUrl: "https://composio.dev/terms-of-service",
+    skills: [],
+  },
+  plugent: {
+    slug: "plugent",
+    name: "Plugent",
+    tagline: "Your business tools for AI: analytics, ads, shops, invoices",
+    description:
+      "Plugent connects business accounts to AI agents through one MCP server. Sign in once and connect Google Analytics 4, Search Console, Google Ads, Merchant Center, Allegro, WooCommerce, WordPress, BaseLinker, Apilo, KSeF (Polish e-invoices), Microsoft 365, Notion, GitHub, Resend and more. Reads are on by default; every write is off until you enable it, and risky changes wait for the owner's approval by email. Tokens are encrypted; the agent never sees a password.",
+    category: "automation",
+    creatorName: "Plugent",
+    iconUrl: "https://plugent.eu/icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-traffic", text: "Where did our website traffic come from this week?" },
+      { id: "prompt-allegro", text: "Which Allegro offers lost sales in the last 30 days?" },
+      { id: "prompt-unshipped", text: "Show BaseLinker orders that are still unshipped after 2 days." },
+    ],
+    apps: [
+      {
+        id: "app-plugent-mcp",
+        name: "Plugent",
+        description: "The business accounts you connect in Plugent, over Plugent's MCP server with browser sign-in.",
+        iconUrl: "https://plugent.eu/icon-512.png",
+        server: {
+          name: "plugent",
+          transport: "http",
+          url: "https://app.plugent.eu/mcp",
+          auth: [{ id: "plugent-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://plugent.eu/en",
+    privacyPolicyUrl: "https://plugent.eu/en/privacy",
+    termsUrl: "https://plugent.eu/en/terms",
     skills: [],
   },
   clickup: {
