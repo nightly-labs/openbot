@@ -137,6 +137,7 @@ export interface AcpFlavor {
   promptMediaBase64Bytes?: number;
   modelHearsAudio?(modelId: string): boolean;
   sessionProcesses?: true;
+  detachedHelper?: (args: readonly string[]) => boolean;
   modelsLoadWithSession?: true;
   sessionProcessesBefore?: string;
   computerUseSessionProcesses?: true;

@@ -835,6 +835,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       causeLine: this.options.causeLine,
       privateTemp: this.options.privateTemp,
       launchProcess: this.options.launchProcess,
+      detachedHelper: this.options.flavor.detachedHelper,
       label: () => this.#label,
       redact: (text) => this.#redact(text),
       consume: (message) => this.#consumeMessage(message, permissionRequests),

@@ -335,6 +335,7 @@ function openCodeFailureCause(error: unknown, endpoint: AcpCustomEndpoint | null
 
 export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   planTool: "todowrite",
+  detachedHelper: (args) => args.includes("serve") && args.includes("--stdio"),
   sessionNotFound: (error, sessionId) =>
     error.code === -32602
       ? isRecord(error.data) &&

@@ -8,6 +8,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect } from "effect";
 import { AgentProcessExitError, type DiagnosticOrigin } from "./agent-client";
 import { type AgentCliInfo, cliPathEnvironment, cliSpawnTarget } from "./cli";
+import { type DetachedHelperMatch, endDetachedHelpers, findDetachedHelpers } from "./detached-helper-processes";
 import { LineTooLongError, limitLineLength, PROVIDER_LINE_LIMIT_BYTES } from "./jsonl";
 import type { SpawnTarget } from "./process-confinement";
 import { type ProcessLaunch, type StreamedProcess, stopUnspawned } from "./process-launch";
@@ -42,6 +43,7 @@ export interface AcpConnectionOptions {
   causeLine?: ((message: string) => boolean) | undefined;
   privateTemp?: Omit<ProviderTempOptions, "provider"> | undefined;
   launchProcess?: ProcessLaunch | undefined;
+  detachedHelper?: DetachedHelperMatch | undefined;
   label(): string;
   redact(text: string): string;
   consume?: ((message: unknown) => boolean) | undefined;
@@ -143,7 +145,7 @@ export class AcpConnection {
       limitLineLength(() => {
         const error = new LineTooLongError(this.options.label());
         this.#fail(error, child);
-        Effect.runFork(endProcess(child));
+        Effect.runFork(endProcess(child, this.options.detachedHelper));
         return error;
       }),
     );
@@ -249,7 +251,9 @@ export class AcpConnection {
     this.#connection = null;
     yield* cleanup.pipe(
       Effect.ensuring(
-        Effect.suspend(() => (!child || child.exitCode !== null ? Effect.void : endProcess(child))).pipe(Effect.orDie),
+        Effect.suspend(() =>
+          !child || child.exitCode !== null ? Effect.void : endProcess(child, this.options.detachedHelper),
+        ).pipe(Effect.orDie),
       ),
     );
   }, Effect.uninterruptible);
@@ -289,7 +293,7 @@ export class AcpConnection {
   #connectionLost(reason: unknown, child: StreamedProcess): void {
     if (this.#process !== child || child.exitCode !== null || this.#stopping || isClosedConnection(reason)) return;
     this.#fail(reason instanceof Error ? reason : new Error(String(reason)), child);
-    Effect.runFork(endProcess(child));
+    Effect.runFork(endProcess(child, this.options.detachedHelper));
   }
 
   #fail(error: Error, child: StreamedProcess): void {
@@ -304,8 +308,18 @@ function isClosedConnection(error: unknown): boolean {
   return message === "ACP connection closed" || message === "ACP client is not running.";
 }
 
-const endProcess = Effect.fn("AcpAgentClient.endProcess")(function* (child: StreamedProcess) {
+const endProcess = Effect.fn("AcpAgentClient.endProcess")(function* (
+  child: StreamedProcess,
+  detachedHelper: DetachedHelperMatch | undefined,
+) {
+  const helpers =
+    detachedHelper && child.pid !== undefined && child.exitCode === null
+      ? yield* findDetachedHelpers(child.pid, detachedHelper)
+      : [];
   if (process.platform !== "win32") child.stdin.end();
   if (stopUnspawned(child)) return;
   yield* endProcessTree(child).pipe(Effect.mapError((failure) => providerFailure(failure.cause)));
+  const outlived = yield* endDetachedHelpers(helpers);
+  if (outlived > 0)
+    logger.warn("A provider helper process outlived its parent.", { pid: child.pid, helpers: outlived });
 });
