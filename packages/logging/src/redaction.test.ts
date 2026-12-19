@@ -7,6 +7,7 @@ import {
   redactPostText,
   redactSecrets,
   redactText,
+  redactTextKeepingUnscanned,
   redactValue,
   registerPublicValues,
   registerSecretValue,
@@ -625,6 +626,58 @@ describe("replaceSecretValueGroup", () => {
       expect(redactPostText("CorrectHorseBattery9")).toBe("[redacted]");
     } finally {
       replaceSecretValueGroup("test-multi-line-note", []);
+    }
+  });
+});
+
+describe("redactTextKeepingUnscanned", () => {
+  const list = Array.from(
+    { length: 46 },
+    (_, index) => `- ${index + 1} Des: [Task ${index + 1}](https://www.notion.so/page-${index + 1})`,
+  ).join("\n");
+
+  it("keeps a long Markdown list of links whole", () => {
+    expect(redactText(list)).toContain("[redacted-unscanned]");
+    expect(redactTextKeepingUnscanned(list)).toBe(list);
+  });
+
+  it("still hides a secret shape past the scan bound", () => {
+    const redacted = redactTextKeepingUnscanned(`${list}\n{"headers":{"X-Tenant":"tenant-secret"}}`);
+    expect(redacted).not.toContain("tenant-secret");
+    expect(redacted).toContain("[redacted-unscanned]");
+  });
+
+  it("still masks key formats and emails past the scan bound", () => {
+    expect(redactTextKeepingUnscanned(`${list}\ntoken = Bearer abcdef123456, owner jan@example.com`)).toBe(
+      `${list}\ntoken = [redacted], owner [redacted-email]`,
+    );
+  });
+
+  it("masks a plain email in place when the text also has an escape past the scan bound", () => {
+    const tail = 'run `printf "a\\n"`, owner jan@example.com';
+    expect(redactTextKeepingUnscanned(`${list}\n${tail}`)).toBe(
+      `${list}\nrun \`printf "a\\n"\`, owner [redacted-email]`,
+    );
+  });
+
+  it.each([
+    ["a whole escaped email", "owner jan\\u0040example.com", "example.com"],
+    ["an escape in the local part", "owner alice\\u002ebob@example.com", "alice"],
+    ["an escape in the domain", "owner alice@sub.co\\u002ecorp.com", "corp.com"],
+    ["an escape that cancels an email count", "x\\n@b.com and jan\\u0040example.com", "example.com"],
+    ["an escaped copy of a plain email", "jan@example.com and jan\\u0040example.com", "example.com"],
+  ])("still hides %s past the scan bound", (_, tail, hidden) => {
+    const redacted = redactTextKeepingUnscanned(`${list}\n${tail}`);
+    expect(redacted).not.toContain(hidden);
+    expect(redacted).toContain("[redacted-unscanned]");
+  });
+
+  it("still masks a saved secret past the scan bound", () => {
+    replaceSecretValueGroup("test-kept-unscanned", [{ values: ["Zq7-saved-value-91xk"] }]);
+    try {
+      expect(redactTextKeepingUnscanned(`${list}\nkey Zq7-saved-value-91xk`)).toBe(`${list}\nkey [redacted]`);
+    } finally {
+      replaceSecretValueGroup("test-kept-unscanned", []);
     }
   });
 });

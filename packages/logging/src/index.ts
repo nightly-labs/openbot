@@ -178,6 +178,10 @@ export function redactText(value: string): string {
   return redact(value, true);
 }
 
+export function redactTextKeepingUnscanned(value: string): string {
+  return redact(value, true, "keep");
+}
+
 export function redactSecrets(value: string): string {
   return redact(value, false, "keepPastScanBound");
 }
@@ -369,9 +373,22 @@ function jsonUnescaped(text: string): string {
   );
 }
 
+function hidesEmail(text: string, decoded: string): boolean {
+  const plain = new Map<string, number>();
+  for (const email of text.match(EMAIL) ?? []) plain.set(email, (plain.get(email) ?? 0) + 1);
+  for (const email of decoded.match(EMAIL) ?? []) {
+    const left = plain.get(email) ?? 0;
+    if (left === 0) return true;
+    plain.set(email, left - 1);
+  }
+  return false;
+}
+
 function hidesSecret(text: string, emails: boolean): boolean {
   const decoded = jsonUnescaped(text);
-  return JSON_ONLY_SECRET_SHAPE.test(decoded) || (decoded !== text && applyTextRules(decoded, emails) !== decoded);
+  if (JSON_ONLY_SECRET_SHAPE.test(decoded)) return true;
+  if (decoded === text) return false;
+  return applyTextRules(decoded, false) !== decoded || (emails && hidesEmail(text, decoded));
 }
 
 function keptOrUnscanned(text: string, emails: boolean): string {
