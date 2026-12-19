@@ -1221,6 +1221,20 @@ exit "$started"`,
     if (changes === 0) logger.warn(`Server ${row.server_id} changed. Run sync again.`);
   }
 
+  #assertErasable(machine: Vps, serverId: string) {
+    const reference = machine.reference;
+    if (reference !== null && this.#poolMachine(reference)) return;
+    if (
+      reference !== null &&
+      isMachineOwnerReference(machine.host, reference) &&
+      reference.endsWith(` ${serverId.slice(0, 8)}`)
+    )
+      return;
+    throw new Error(
+      `${machine.host} has the reference ${reference === null ? "none" : `"${referenceLabel(reference)}"`}, which is not of the pool or of server ${serverId}. It is not erased. Examine it by hand.`,
+    );
+  }
+
   async #reinstall(row: WorkRow) {
     const host = literal(row.operator_host, HOST_ID_PATTERN);
     const inPool = this.#rows(
@@ -1232,6 +1246,7 @@ exit "$started"`,
       return;
     }
     const machine = await this.#machine(row.operator_host);
+    this.#assertErasable(machine, row.server_id);
     logger.info(`Reinstall ${machine.host}: server ${row.server_id} is deleted.`);
     if (!this.#apply) return;
     const eraseKeys = await this.#eraseKeys(machine);
@@ -1291,6 +1306,7 @@ exit "$started"`,
       return;
     }
     const machine = await this.#machine(row.operator_host);
+    this.#assertErasable(machine, row.server_id);
     logger.info(`Archive server ${row.server_id} from ${machine.host} in B2, then reinstall the VPS.`);
     if (!this.#apply) return;
     const eraseKeys = await this.#eraseKeys(machine);
@@ -1372,6 +1388,7 @@ exit "$started"`,
       logger.info(`Server ${planned.server_id} changed. Skip the move from ${planned.operator_host}.`);
       return;
     }
+    this.#assertErasable(machine, row.server_id);
     const notCopied = this.#notCopied(machine);
     if (notCopied.length > 0) {
       logger.warn(
