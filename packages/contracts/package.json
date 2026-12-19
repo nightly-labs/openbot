@@ -112,6 +112,7 @@
     "./spreadsheet-workbook": "./src/spreadsheet-workbook.ts",
     "./office-zip": "./src/office-zip.ts",
     "./outlook-mcp": "./src/outlook-mcp.ts",
+    "./google-mcp": "./src/google-mcp.ts",
     "./slack-workspace-grant": "./src/slack-workspace-grant.ts",
     "./mcp-sign-in-return": "./src/mcp-sign-in-return.ts",
     "./web-messaging-install": "./src/web-messaging-install.ts",
