@@ -75,10 +75,20 @@ async function followUp(threadId, turnId) {
   finish("child-2", "follow-up");
   const finished = await readAgent("child-2", "follow-up");
   activity("completed");
+  start("child-2", "next-follow-up");
+  const next = await readAgent("child-2", "next-follow-up");
+  activity("interacted");
+  activity("completed");
+  const endedRead = await readAgent("child-2", "next-follow-up");
+  const endedApproval = await consent("child-2", "next-follow-up");
+  finish("child-2", "next-follow-up");
   item({ type: "collabAgentToolCall", id: "send", tool: "sendInput", status: "completed",
     senderThreadId: threadId, receiverThreadIds: ["child-1"], agentsStates: { "child-1": { status: "running" } } });
   start("child-1", "after-wait");
   const afterWait = await readAgent("child-1", "after-wait");
+  item({ type: "collabAgentToolCall", id: "wait-2", tool: "wait", status: "completed",
+    senderThreadId: threadId, receiverThreadIds: ["child-1"], agentsStates: { "child-1": { status: "completed" } } });
+  const waitFinished = await readAgent("child-1", "after-wait");
   finish("child-1", "after-wait");
   start("unknown", "unknown-turn");
   const unknown = await readAgent("unknown", "unknown-turn");
@@ -91,7 +101,8 @@ async function followUp(threadId, turnId) {
   start("child-2", "after-parent-close");
   const parentClosed = await readAgent("child-2", "after-parent-close");
   finish("child-2", "after-parent-close");
-  const results = { turnId, first, withId, approval, late, staleApproval, confirmed, finished, afterWait, unknown, closed, parentClosed };
+  const results = { turnId, first, withId, approval, late, staleApproval, confirmed, finished, next, endedRead, endedApproval,
+    afterWait, waitFinished, unknown, closed, parentClosed };
   item({ type: "agentMessage", id: "follow-" + turnId, text: "Follow-up: " + JSON.stringify(results), phase: "final_answer" });
   finish(threadId, turnId);
 }
@@ -368,6 +379,10 @@ try {
       results.late === "error" &&
       results.staleApproval === "decline" &&
       results.finished === "error" &&
+      results.next === agent.id &&
+      results.endedRead === "error" &&
+      results.endedApproval === "decline" &&
+      results.waitFinished === "error" &&
       results.unknown === "error" &&
       results.closed === "error" &&
       results.parentClosed === "error" &&

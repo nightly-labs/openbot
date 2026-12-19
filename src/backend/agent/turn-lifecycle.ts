@@ -151,6 +151,7 @@ import {
 } from "./routine-quiet-runs";
 import { type SkillLoad, skillLoads, skillLoadTokens } from "./skill-loads";
 import {
+  codexSubagentStatus,
   endCodexChild,
   foldCodexChildItem,
   foldCodexSubagentActivity,
@@ -5129,6 +5130,8 @@ export class TurnLifecycle {
     item: DynamicRecord,
     client: AgentClient,
   ): void {
+    for (const [child, state] of Object.entries(getRecord(item, "agentsStates") ?? {}))
+      if (codexSubagentStatus(getString(state, "status"))) this.#endCodexFollowUp(child, turnId, client);
     const snapshot = this.#conversation.ensureSnapshot(agentId, threadId);
     const current = snapshot.messages.find((candidate) => candidate.id === `${turnId}:subagents`)?.subagents ?? [];
     const subagents = foldCodexSubagentItem(current, item, new Date().toISOString());
@@ -5163,7 +5166,10 @@ export class TurnLifecycle {
     const subagents = foldCodexSubagentActivity(current, item, new Date().toISOString());
     const clamped = subagents && clampConversationSubagents(subagents);
     if (clamped) this.#applySubagents(parent.agentId, parent.threadId, parent.turnId, clamped);
-    if (!starts) this.#codexChildren.delete(childThreadId);
+    if (!starts) {
+      this.#codexChildren.delete(childThreadId);
+      this.#endCodexFollowUp(childThreadId, turnId, client);
+    }
   }
 
   workingCodexChildren(
@@ -5205,6 +5211,11 @@ export class TurnLifecycle {
     }
     const subagents = endCodexChild(current, childThreadId, turnStatus, new Date().toISOString());
     if (subagents) this.#applySubagents(parent.agentId, parent.threadId, parent.turnId, subagents);
+  }
+
+  #endCodexFollowUp(child: string, turnId: string, client: AgentClient): void {
+    const live = this.#codexChildTurns.get(child);
+    if (live?.client === client && live.parentTurnId === turnId) this.#codexChildTurns.delete(child);
   }
 
   #forgetCodexSession(threadId: string, client?: AgentClient): void {

@@ -363,7 +363,7 @@ function codexAgentName(agentPath: unknown): string | null {
   );
 }
 
-function codexSubagentStatus(status: unknown): Exclude<ConversationSubagentStatus, "running"> | null {
+export function codexSubagentStatus(status: unknown): Exclude<ConversationSubagentStatus, "running"> | null {
   if (status === "completed") return "completed";
   if (status === "errored" || status === "failed") return "failed";
   if (status === "shutdown" || status === "notFound" || status === "interrupted") return "stopped";
