@@ -982,7 +982,7 @@ try {
       countSteps.length === 2 &&
       gateBranches.join(",") === "no,yes" &&
       lastJsonObject(stepOf(detail, "count")?.output ?? "")?.count === 3 &&
-      secondCount.includes('Input 2:\n\n{"count":1}') &&
+      secondCount.includes('Input 2 (Condition):\n\n{"count":1}') &&
       stepOf(detail, "tell")?.status === "done",
     { steps: detail.steps, secondCount },
   );
