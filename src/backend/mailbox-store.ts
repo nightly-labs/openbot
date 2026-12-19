@@ -154,6 +154,7 @@ export interface UsageLimitContinuation {
   workSteps: string;
   previousTurnIds: string[];
   recapSent?: true;
+  readInTurn?: true;
 }
 
 interface PlanContinuationMarker {
@@ -2485,6 +2486,29 @@ export class MailboxStore {
       (message.requesterIds?.length ?? 0) === 0 &&
       delivery.planContinuation === undefined &&
       this.#state.idempotency[`${RESTARTED_RESULT_KEY_PREFIX}${delivery.id}`] === undefined
+    );
+  }
+
+  readSteersToStartWith(deliveryId: string): DeliveryContext[] {
+    const next = this.#deliveryById(deliveryId);
+    const stoppedTurnId = next?.resumeAfterUsageLimit?.turnId;
+    if (!next || stoppedTurnId === undefined) return [];
+    const messages = this.#messagesById();
+    const lane = this.#laneOf(next, messages);
+    return this.#contexts(
+      this.#queuedFor(next.recipientAgentId).filter((candidate) => {
+        if (
+          candidate.id === next.id ||
+          candidate.resumeAfterUsageLimit?.readInTurn !== true ||
+          candidate.resumeAfterUsageLimit.turnId !== stoppedTurnId ||
+          !this.#mayStart(candidate) ||
+          this.#laneOf(candidate, messages) !== lane ||
+          this.#isHeldReply(candidate, messages)
+        )
+          return false;
+        const message = this.#requireMessage(candidate.messageId, messages);
+        return message.channelId === undefined && message.messaging === undefined;
+      }),
     );
   }
 

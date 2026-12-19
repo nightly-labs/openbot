@@ -4623,8 +4623,16 @@ export class TurnLifecycle {
                 .slice(-6000),
             }
           : undefined;
+      const readInTurn =
+        finishedWork === undefined &&
+        (context.resumeAfterUsageLimit?.readInTurn === true ||
+          (delivery.turnId === turnId && this.#mailbox.steeredIntoOtherWork(delivery.id)));
       yield* this.#mailbox
-        .requeueRefused(delivery.id, continuation, finishedWork !== undefined)
+        .requeueRefused(
+          delivery.id,
+          continuation && readInTurn ? { ...continuation, readInTurn: true } : continuation,
+          finishedWork !== undefined,
+        )
         .pipe(toTurnOperationFailed);
       this.#mailboxSync.syncDeliveryMessage(snapshot, delivery.id);
       if (stoppedTask) keepBounded(this.#stoppedTaskDeliveries, delivery.id, { agentId, threadId: stoppedTask });

@@ -149,6 +149,7 @@ export interface DeliveryPromptSources {
   steersQuietTurn?: boolean;
   followsUpOwnAnswer?: boolean;
   repeatsHandledResult?: boolean;
+  readInStoppedTurn?: boolean;
   externalChat?: boolean;
   meetingContext?: string | undefined;
   taskReport?: TaskReportState | null;
@@ -784,6 +785,8 @@ export function deliveryPromptInput(context: DeliveryContext, sources: DeliveryP
     text += `${ATTACHED_FILES_HEADER}${managedAttachments.map((item) => `- ${item.name}: ${item.path}`).join("\n")}`;
     text += pastedTextBlocks(context, sources);
   }
+  if (sources.readInStoppedTurn)
+    text = `This message came in while the interrupted turn ran, so that turn can already have read it and acted on it. Check what that turn did before you repeat an action for it.${CURRENT_MESSAGE_SEPARATOR}${text}`;
   if (context.resumeAfterUsageLimit) {
     const continuationState = context.resumeAfterUsageLimit;
     const progress = redactSecrets(
