@@ -466,6 +466,10 @@
   font-weight: var(--openbot-weight-semibold);
   line-height: var(--openbot-leading-md);
   overflow-wrap: anywhere;
+  pointer-events: none !important;
+}
+
+[data-popper-positioner]:has(> .provider-model-rail-tooltip) {
   pointer-events: none;
 }
 

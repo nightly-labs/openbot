@@ -128,6 +128,7 @@ const RAIL_TOOLTIP = {
   openDelay: 150,
   closeDelay: 0,
   skipDelayDuration: 300,
+  ignoreSafeArea: true,
 } as const;
 
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
@@ -581,7 +582,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     props.modelOptions.find((model) => model.provider === props.foreignProvider && model.id === props.value)?.name;
   const triggerModelName = () =>
     displayModelName(props.foreignProvider === undefined ? selectedModel()?.name : foreignModelName(), props.value);
-  const field = () => props.variant === "field";
+  const field = createMemo(() => props.variant === "field");
   const anchorRef = () => (field() || props.portalClass !== undefined ? trigger : menuAnchor);
   const showsReasoningEffort = () => props.reasoningEffort !== undefined && props.onReasoningEffortChange !== undefined;
   const selectedHasVariants = createMemo(
@@ -655,6 +656,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
         onKeyDown={(event) => {
           if (event.key !== "Escape") return;
           event.preventDefault();
+          trigger?.focus({ preventScroll: true });
           setOpen(false);
         }}
       >

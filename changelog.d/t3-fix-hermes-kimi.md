@@ -13,5 +13,5 @@
 - A tool with an unsupported name or a large input schema could prevent Kimi from answering any request. OpenBot now checks connected apps and leaves out an incompatible app for Kimi.
 - Kimi could show no answer or ask you to sign in again when the service refused a request. OpenBot now shows the cause when it can confirm the HTTP error for that request.
 - Sign out now disconnects Kimi Code 2.x. You can continue your chats after you sign in again.
-- The model menu now stays in the window when you change models. The model name stays visible when there is enough space.
+- The model menu stays in the window when you change models. The model name stays visible when there is enough space. A provider tooltip no longer blocks a model selection.
 - On a joined server, opening the run history no longer requests the list of shared tables without administrator access.
