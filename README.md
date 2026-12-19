@@ -43,6 +43,9 @@
 - Per-agent context monitoring with automatic compaction before long threads exhaust the model window.
 - FIFO message queues with pause, resume, cancellation, and crash-safe persistence.
 - Agent-to-agent messages, replies, reactions, images, and managed file transfers.
+- To invite an agent to [Google Meet](docs/browser-call-prototype.md), send `/meet` and the link in the agent’s main chat.
+  A link by itself also starts a join request. Tell participants about [transcription and model access](PRIVACY.md#google-meet) first.
+  The agent joins as a guest and replies in Meet chat. Send `/meet leave` to stop.
 - An optional [MCP server](docs/openbot-mcp.md) for trusted apps and other OpenBot hosts.
   Create a scoped API key in **Server Settings → MCP access**. For HTTPS keys, server invitations
   and OAuth clients, see [remote MCP access](docs/openbot-mcp-remote.md).

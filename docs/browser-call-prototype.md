@@ -1,18 +1,19 @@
 # Test a live Google Meet transcript
 
-## Invite an agent from OpenBot Dev
+## Invite an agent from OpenBot
 
-On macOS, use the development app for this worktree. To start it again, run these commands from the worktree root.
+Use the installed app or an updated OpenBot host. No development flag is necessary.
+To test from a macOS worktree, run these commands from the worktree root.
 Skip the first command if the local speech runtime and model are already in `.openbot-build/voice`.
 
 ```sh
 bun run voice:prepare
-OPENBOT_DEV_MEET=1 bun run dev
+bun run dev
 ```
 
 1. Open the main chat of an agent. Send `/meet` to check that the app shows the instructions.
 2. Tell participants that OpenBot transcribes speech, reads Meet chat and sends meeting context to the model for replies and a private summary. If you use a cloud speech model, tell participants which provider receives the audio. Use a meeting that permits guests.
-3. Send the Google Meet link by itself or put `join here`, `join`, or `/meet` before the link.
+3. Send the Google Meet link by itself or put `/meet` before it. You can also put a short request such as `join here`, `please join the call`, or `Dołącz do rozmowy` before or after the link in the same message.
 4. The meeting card shows the agent’s name and each step of the join. Wait for Meet to show a request. Check the guest name before you admit the agent. Other guests can use the same name. Allow up to 3 minutes for admission.
 5. When the card shows “Live”, speak and pause. Select the card to open the transcript in the right panel. You can resize or maximize the panel and copy the transcript. Scroll up to read older lines. Select “Scroll to latest message” to follow the call again.
 6. Ask a question aloud. For example, say “OpenBot, what date did we agree on?” or “Chief, what is the next step?” Use your agent’s actual name. Or start a Meet chat message with `@Chief` or `@OpenBot`. Any participant can do this. The answer appears in Meet chat and in the transcript panel.
@@ -56,14 +57,16 @@ If the participant count is missing, OpenBot checks for the agent’s own tile a
 A return to the call cancels the countdown. Silence alone does not start it.
 
 The link command starts no model turn. The chat keeps the sent link, and the call card shows after it. When the host lets anyone join, the guest uses "Join now" and does not wait to be admitted.
-The development host accepts one meeting at a time.
+The host accepts one meeting at a time.
 The local user, server owner and administrators can control the call.
-For a joined server, enable Meet on the development host and use a client that supports the new controls.
+For a joined server, update the host and use a client that supports the controls.
 The desktop app and web client show the controls in the transcript panel. The phone shows them on the call in the chat.
 They stay hidden if the host does not advertise `agent-meet-v1`. Only the host opens the Meet tab.
-When Meet is off, the host sends Meet links and `/meet` text to the model as normal chat messages.
-Check that the host has Meet enabled before you send a link. A host with Meet enabled rejects commands from clients without the capability.
-This prototype does not process calendar invitations.
+Older hosts without Meet support can send the link to the model as a normal chat message.
+An updated host rejects commands from clients without the capability.
+If there is no call card, check the host version. Send `/meet` followed by the link in a new message without attachments.
+Do not transfer your call to the signed-in browser. The guest uses a separate session.
+OpenBot does not process calendar invitations.
 
 ## Choose the speech-to-text model
 
@@ -90,7 +93,7 @@ Open the meeting card to read the last status. OpenBot allows 45 seconds for the
 If Meet does not show the form or confirm the request, check the link and the guest access settings.
 The host can admit the agent only after Meet shows the request. A timeout does not tell you why Meet stopped.
 If Meet refuses guest access, ask the host to check the meeting settings before you try again.
-After a failed request, send `try again` or `try again now` in the same agent chat.
+After a failed request, send `try again`, `try again now`, or `Spróbuj ponownie` in the same agent chat.
 OpenBot uses the last link you sent if it is less than 30 minutes old and you have not changed the subject.
 After you leave a call, use **Reconnect** on its transcript. If the original invitation is unavailable, send the link again.
 
@@ -159,8 +162,10 @@ The test checks the chat update before the organizer speaks again. It then reads
 The default automated test disables all model providers. The test checks that the guest sent no audio and that the agent has no active or queued turn.
 It limits the test browser to one tab to make the first requests fail before they reach Google.
 It restores the tab limit and sends `try again now` to join the private meeting.
+On join and reconnect, it checks that the organizer stays in the call and the guest uses a separate temporary session.
 The test also checks an earlier browser failure, a different sender, an expired link, a change of subject and a call that ended.
 
+The local test checks requests in English and Polish. It checks that the guest cannot read the test account cookie on join or reconnect.
 The local test checks a workbook and rejects the previous Meet file commands.
 The local test checks the Team API on a temporary host. It checks the capability, administrator access, refused requests and the selected transcript. It queues a second spoken request while the first answer is pending and checks the history after 850 more messages.
 The Meet test checks the name on the organizer’s tile. It reconnects the guest, checks for new speech, lets the organizer leave and return, then checks that the agent leaves the empty call.
@@ -232,6 +237,7 @@ Sign in to the Codex CLI. This test uses the model for several replies, a public
 bun scripts/browser-call-e2e.ts --live --meet-chat
 ```
 
+The organizer invites the guest with the link followed by `Dołącz do rozmowy`.
 The organizer states a launch date, posts the retreat city in Meet chat and continues the discussion. After eight more lines, the organizer asks for the date aloud and for the city with a typed mention.
 The test checks both answers in the organizer’s Meet chat. It checks a public search, progress updates and the saved spreadsheet.
 It reconnects while Chief works on a typed request. It checks the **Retry** action and verifies that the same thread still contains the spreadsheet.
@@ -241,7 +247,7 @@ It then stops a task and checks that transcription continues. It also checks tha
 
 ## Check the running desktop app in a private Meet
 
-Use the local development host for this worktree. Enable Meet and open the empty **Message Chief** composer.
+Use the local development host for this worktree. Open the empty **Message Chief** composer.
 The test uses the Google test account and synthetic speech. It adds a test invitation and transcripts to Chief’s development chat.
 It does not delete test messages, change accounts or use the physical microphone. It needs a working agent model and public search.
 

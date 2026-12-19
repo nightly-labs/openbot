@@ -46,6 +46,12 @@ function action(prompt: string) {
 
 let searching = false;
 function answer(prompt: string, input: string) {
+  if (
+    input.includes("https://meet.google.com/abc-defg-hij") &&
+    input.includes("signed-in browser") &&
+    input.includes("/meet")
+  )
+    return "Guest call guidance received.";
   if (input.includes("What color is the test room?"))
     return input.includes("The test room is blue.") ? "The test room is blue." : "Unknown.";
   if (!searching && !prompt.includes("Return exactly one JSON object") && !prompt.includes("Prepare private notes"))
