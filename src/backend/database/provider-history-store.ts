@@ -560,13 +560,34 @@ function mergeHistoryItem(previousJson: string, next: ThreadItem, replayTextOffs
   }
   if (typeof previous.text !== "string" || typeof next.text !== "string") return { ...previous, ...next };
   if (replayTextOffset !== undefined) {
-    if (previous.text.startsWith(next.text, replayTextOffset)) return { ...previous, ...next, text: previous.text };
-    const tailLength = previous.text.length - replayTextOffset;
-    const overlap =
-      tailLength > 0 && tailLength < next.text.length && next.text.startsWith(previous.text.slice(replayTextOffset))
-        ? tailLength
-        : 0;
-    return { ...previous, ...next, text: previous.text + next.text.slice(overlap) };
+    const gap = previous.devinReplayGap;
+    const saved = previous.text;
+    let replay = saved;
+    let prefixLength = saved.length;
+    if (
+      Array.isArray(gap) &&
+      Number.isSafeInteger(gap[0]) &&
+      Number.isSafeInteger(gap[1]) &&
+      gap[0] >= 0 &&
+      gap[0] < gap[1] &&
+      gap[1] <= saved.length
+    ) {
+      prefixLength = gap[0];
+      replay = saved.slice(0, prefixLength) + saved.slice(gap[1]);
+    }
+    if (replay.startsWith(next.text, replayTextOffset)) return { ...previous, ...next, text: saved };
+    const tail = replay.slice(replayTextOffset);
+    if (next.text.startsWith(tail)) return { ...previous, ...next, text: saved + next.text.slice(tail.length) };
+    let matched = 0;
+    while (matched < next.text.length && tail[matched] === next.text[matched]) matched++;
+    const divergence = replayTextOffset + matched;
+    const prefix = Math.min(divergence, prefixLength);
+    return {
+      ...previous,
+      ...next,
+      devinReplayGap: [prefix, saved.length],
+      text: saved + replay.slice(prefix, divergence) + next.text.slice(matched),
+    };
   }
   const text = next.text.startsWith(previous.text)
     ? next.text

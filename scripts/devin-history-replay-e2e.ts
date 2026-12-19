@@ -32,6 +32,10 @@ try {
     ["A,B,C,C", "ABCC"],
     ["AB,CC", "ABCC"],
     ["AB", "ABCC"],
+    ["A,A,B,C,C", "ABCCABCC"],
+    ["A,A,B,C,C", "ABCCABCC"],
+    ["AAB,CC", "ABCCABCC"],
+    ["AAB,CC,C", "ABCCABCCC"],
   ] as const) {
     const executable = join(root, "bin", "devin");
     await installFakeAgent(executable, "devin-history", { FAKE_PARTS: parts });
