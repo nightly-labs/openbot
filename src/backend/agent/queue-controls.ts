@@ -32,6 +32,7 @@ import { steerNote } from "./developer-instructions";
 import { type DrainScheduler, REMOVED_ENDPOINT_MESSAGE } from "./drain-scheduler";
 import type { LiveVoiceRelayed } from "./live-voice";
 import type { MailboxSync } from "./mailbox-sync";
+import { isLanguageSample, userLanguageSample } from "./openbot-personality";
 import type { ProviderRuntime } from "./provider-runtime";
 import { quietTeammateTurnDelivery } from "./routine-quiet-runs";
 import type { RoutineScheduler } from "./routine-scheduler";
@@ -323,6 +324,10 @@ export class QueueControls {
         ),
       );
     const pastedTexts = yield* readPastedTexts([context]);
+    const sampleUserText =
+      context.delivery.sender.kind === "user" &&
+      isLanguageSample(context.delivery.text) &&
+      !this.#mailbox.messagingOrigin(input.deliveryId);
     const userSteer =
       context.delivery.sender.kind === "user" &&
       !(publicThreadId !== null && this.#hooks.asksUserInTurn(agent.id, publicThreadId, turnId));
@@ -333,6 +338,7 @@ export class QueueControls {
           threadId: session,
           expectedTurnId: turnId,
           clientUserMessageId: input.deliveryId,
+          ...(sampleUserText ? { userLanguageSample: userLanguageSample(context.delivery.text) } : {}),
           ...((provider === "codex" || provider === "antigravity") && userSteer && note
             ? { steerDuringCommand: true }
             : {}),

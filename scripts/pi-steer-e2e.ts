@@ -29,6 +29,7 @@ interface Report {
   timedOut?: { refused: string; queueCleared: boolean; status: string | null; reply: string };
   wrongTurn?: { refused: string; steers: number };
   afterTurn?: { refused: string; steers: number; prompts: number };
+  languageAfterStop?: string;
   failure?: string;
 }
 
@@ -75,7 +76,12 @@ interface RunningTurn {
   done: Promise<{ reply: string; status: string | null; error: string | null }>;
 }
 
-async function startWork(client: AgentClient, thread: string, log: string): Promise<RunningTurn> {
+async function startWork(
+  client: AgentClient,
+  thread: string,
+  log: string,
+  userLanguageSample?: string,
+): Promise<RunningTurn> {
   let reply = "";
   let error: string | null = null;
   let completed = false;
@@ -102,7 +108,11 @@ async function startWork(client: AgentClient, thread: string, log: string): Prom
   const response = await runCauseEffect(
     client.request(
       "turn/start",
-      { threadId: thread, input: [{ type: "text", text: "work", text_elements: [] }] },
+      {
+        threadId: thread,
+        userLanguageSample,
+        input: [{ type: "text", text: userLanguageSample ?? "work", text_elements: [] }],
+      },
       (value) => value,
     ),
   );
@@ -118,6 +128,7 @@ function steer(
   turnId: string,
   text: string,
   note: string | null = null,
+  userLanguageSample?: string,
 ): Promise<string | null> {
   return runCauseEffect(
     client.request(
@@ -126,6 +137,7 @@ function steer(
         threadId: thread,
         expectedTurnId: turnId,
         clientUserMessageId: "delivery-1",
+        userLanguageSample,
         input: [...(note ? [{ type: "text", text: note }] : []), { type: "text", text, text_elements: [] }],
       },
       (value) => getString(value, "turnId"),
@@ -238,6 +250,23 @@ try {
     prompts: (await count(log, "prompt")) - prompts,
   };
 
+  const spanish = "Responde en español, por favor.";
+  const active = await startWork(client, thread, log, "Answer in English.");
+  assert.equal(await steer(client, thread, active.id, spanish, "hold this", spanish), active.id);
+  await refusal(steer(client, thread, active.id, "refuse this", null, "refuse this"));
+  await refusal(steer(client, thread, active.id, "slow steer", null, "slow steer"));
+  await runCauseEffect(client.request("turn/interrupt", { threadId: thread, turnId: active.id }, (value) => value));
+  assert.equal((await active.done).status, "interrupted");
+  await runCauseEffect(client.request("thread/compact/start", { threadId: thread }, (value) => value));
+  const followUp = await startWork(client, thread, log);
+  const prompt = (await readJsonl<LogEntry>(log)).findLast((entry) => entry.event === "prompt")?.text ?? "";
+  await steer(client, thread, followUp.id, "finish");
+  assert.equal((await followUp.done).status, "completed");
+  assert.ok(
+    prompt.includes(`The user's latest message started: "${spanish}"`),
+    "The hint must use the last accepted user text.",
+  );
+  report.languageAfterStop = spanish;
   report.passed = true;
 } catch (error) {
   report.failure = error instanceof Error ? (error.stack ?? error.message) : String(error);
