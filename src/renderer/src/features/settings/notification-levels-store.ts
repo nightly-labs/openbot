@@ -38,15 +38,22 @@ export function createNotificationLevelsStore(options: {
 }) {
   const [entries, setEntries] = createStore<Record<string, ServerLevelsEntry>>({});
   const generations = new Map<string, number>();
+  const levelsRevisions = new Map<string, number>();
+  const levelsRevision = (serverId: string) => levelsRevisions.get(serverId) ?? 0;
+
+  function receiveLevels(serverId: string, levels: AgentNotificationLevelsSnapshot): void {
+    if (!entries[serverId]) return;
+    levelsRevisions.set(serverId, levelsRevision(serverId) + 1);
+    setEntries((draft) => {
+      const entry = draft[serverId];
+      if (entry) entry.levels = levels;
+    });
+  }
 
   onSettled(() =>
     settingsPort().agent.onScopedEvent((scoped) => {
       if (scoped.event.type !== "agent-notification-levels-changed") return;
-      const levels = { server: scoped.event.server, agents: scoped.event.agents };
-      setEntries((draft) => {
-        const entry = draft[scoped.serverId];
-        if (entry) entry.levels = levels;
-      });
+      receiveLevels(scoped.serverId, { server: scoped.event.server, agents: scoped.event.agents });
     }),
   );
 
@@ -63,6 +70,7 @@ export function createNotificationLevelsStore(options: {
     const serverId = server.id;
     const generation = (generations.get(serverId) ?? 0) + 1;
     generations.set(serverId, generation);
+    const revision = levelsRevision(serverId);
     if (showLoading)
       setEntries((draft) => {
         draft[serverId] = { status: "loading", agents: draft[serverId]?.agents ?? [], levels: null };
@@ -75,7 +83,11 @@ export function createNotificationLevelsStore(options: {
       ]);
       if (generations.get(serverId) !== generation) return;
       setEntries((draft) => {
-        draft[serverId] = { status: "ready", agents, levels };
+        draft[serverId] = {
+          status: "ready",
+          agents,
+          levels: levelsRevision(serverId) === revision ? levels : (draft[serverId]?.levels ?? null),
+        };
       });
     } catch {
       if (generations.get(serverId) !== generation || !showLoading) return;
@@ -148,10 +160,7 @@ export function createNotificationLevelsStore(options: {
   ): Promise<void> {
     const port = settingsPort().agent;
     const levels = await port.setAgentNotificationLevel({ agentId, level }, serverId);
-    setEntries((draft) => {
-      const entry = draft[serverId];
-      if (entry) entry.levels = levels;
-    });
+    receiveLevels(serverId, levels);
     const agent = entries[serverId]?.agents.find((candidate) => candidate.id === agentId);
     if (level === null || !agent || agent.notifications) return;
     await port.updateAgent({ agentId, notifications: true }, serverId);
