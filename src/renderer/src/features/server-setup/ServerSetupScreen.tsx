@@ -42,6 +42,7 @@ export function ServerSetupScreen() {
     server: null,
     keyringRecovery: false,
   });
+  const recoveryMessage = () => (state.keyringRecovery ? t("status.host.sessionRecovery") : undefined);
   let pollTimer: number | undefined;
 
   onCleanup(() => window.clearTimeout(pollTimer));
@@ -186,7 +187,7 @@ export function ServerSetupScreen() {
         <AccountLogin
           variant={variant}
           state={state.login}
-          recoveryMessage={state.keyringRecovery ? t("status.host.sessionRecovery") : undefined}
+          recoveryMessage={recoveryMessage()}
           onRetry={async () => showStatus(await setupRetry())}
           onRequestEmailCode={requestEmailCode}
           onVerifyEmailCode={verifyEmailCode}
