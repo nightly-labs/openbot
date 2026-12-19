@@ -179,6 +179,28 @@ function usesResponsesApi(provider: CustomProviderConfig): boolean {
   );
 }
 
+const BEDROCK_MANTLE_HOST = /^bedrock-mantle\.[a-z0-9-]+\.api\.aws$/u;
+
+const BEDROCK_MANTLE_RESPONSES_PATHS = new Set(["/v1", "/v1/", "/openai/v1", "/openai/v1/"]);
+
+const OPENAI_REASONING_GPT_MODEL = /^gpt-(?:[5-9]|[1-9]\d+)(?:[.-]|$)/u;
+
+function onBedrockMantle(provider: CustomProviderConfig): boolean {
+  const url = URL.parse(provider.baseUrl);
+  return (
+    Boolean(provider.apiKey) &&
+    url?.protocol === "https:" &&
+    BEDROCK_MANTLE_HOST.test(url.hostname) &&
+    BEDROCK_MANTLE_RESPONSES_PATHS.has(url.pathname)
+  );
+}
+
+function modelNpm(provider: CustomProviderConfig, model: CustomProviderModel, npm: string): string {
+  return npm === OPENCODE_COMPATIBLE_NPM && OPENAI_REASONING_GPT_MODEL.test(model.id) && onBedrockMantle(provider)
+    ? OPENCODE_OPENAI_NPM
+    : npm;
+}
+
 function providerEntry(provider: CustomProviderConfig): OpenCodeProviderEntry {
   const anthropic = anthropicBaseUrl(provider.baseUrl);
   const npm = anthropic
@@ -203,7 +225,7 @@ function providerEntry(provider: CustomProviderConfig): OpenCodeProviderEntry {
         const key = customModelKey(provider.id, model.id);
         const entry = {
           ...modelEntry(model, provider.withoutReasoning?.includes(model.id) === true),
-          provider: { npm },
+          provider: { npm: modelNpm(provider, model, npm) },
         };
         return [key, key === model.id ? entry : { id: model.id, ...entry }];
       }),

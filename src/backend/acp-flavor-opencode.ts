@@ -193,6 +193,15 @@ function isOpenCodeSafetyRefusal(error: unknown): boolean {
   );
 }
 
+function isResponsesApiRequired(error: unknown): boolean {
+  return (
+    error instanceof RequestError &&
+    error.code === -32603 &&
+    /\buse \/v1\/responses\b/iu.test(error.message) &&
+    !/\bset reasoning_effort to\b/iu.test(error.message)
+  );
+}
+
 function isReasoningEffortRefusal(error: unknown): boolean {
   if (!(error instanceof RequestError) || error.code !== -32603) return false;
   return (
@@ -376,6 +385,10 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     if (isOpenCodeStorageFailure(error)) {
       logger.warn("OpenCode could not write its session storage.", { detail: redact(detail) });
       return sourceText("error.provider.opencodeStorageFailure");
+    }
+    if (endpoint && isResponsesApiRequired(error)) {
+      logger.warn("A custom endpoint needs the Responses API for tools.", { detail: redact(detail) });
+      return sourceText("error.provider.customEndpointNeedsResponsesApi", { provider: endpoint.name });
     }
     if (endpoint && isReasoningEffortRefusal(error)) {
       logger.warn("A custom endpoint refused the reasoning effort.", { detail });

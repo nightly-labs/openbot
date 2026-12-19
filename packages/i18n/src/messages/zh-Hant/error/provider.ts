@@ -221,6 +221,8 @@ export const messages = {
     "端點「{provider}」需要 API 金鑰。請在「伺服器設定 → 供應商」中新增金鑰，然後重試。",
   "error.provider.customEndpointEffortRefused":
     "端點「{provider}」拒絕了此模型的推理強度。請在「伺服器設定 → 供應商」中編輯「{provider}」。在「推理強度」中只保留此模型接受的強度，或選擇「不推理」。然後重試。",
+  "error.provider.customEndpointNeedsResponsesApi":
+    "端點「{provider}」不允許此模型以 OpenBot 傳送的請求格式使用工具。請為此智慧體選擇其他模型，或從其他端點新增此模型。然後重試。",
   "error.provider.customEndpointNotFound":
     "OpenBot 找不到端點「{provider}」的地址 {host}。請在「伺服器設定 → 供應商」中檢查它的基礎 URL。如果地址正確，請檢查執行 OpenBot 的電腦的網路連線。然後重試。\n{detail}",
   "error.provider.customEndpointRefused":

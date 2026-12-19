@@ -259,6 +259,8 @@ export const messages = {
     'O endpoint "{provider}" precisa de uma chave de API. Adicione a chave em Configurações do servidor → Provedores e tente novamente.',
   "error.provider.customEndpointEffortRefused":
     'O endpoint "{provider}" recusou o esforço de raciocínio deste modelo. Em Configurações do servidor → Provedores, edite "{provider}". Em Esforço, mantenha só os níveis que este modelo aceita, ou selecione Sem raciocínio. Depois tente novamente.',
+  "error.provider.customEndpointNeedsResponsesApi":
+    'O endpoint "{provider}" não permite que este modelo use ferramentas no formato de requisição que o OpenBot envia. Escolha outro modelo para este agente ou adicione este modelo por outro endpoint. Depois tente de novo.',
   "error.provider.customEndpointNotFound":
     'O OpenBot não encontra {host}, o endereço do endpoint "{provider}". Verifique a URL base dele em Configurações do servidor → Provedores. Se o endereço estiver correto, verifique a conexão de rede do computador que executa o OpenBot. Depois tente novamente.\n{detail}',
   "error.provider.customEndpointRefused":

@@ -236,6 +236,8 @@ export const messages = {
     "נקודת הקצה ״{provider}״ דורשת מפתח API. יש להוסיף את המפתח בהגדרות שרת ← ספקים, ואז לנסות שוב.",
   "error.provider.customEndpointEffortRefused":
     "נקודת הקצה ״{provider}״ דחתה את רמת המאמץ של המודל הזה. בהגדרות שרת ← ספקים, יש לערוך את ״{provider}״. תחת רמות מאמץ, יש להשאיר רק את הרמות שהמודל מקבל, או לבחור ללא הנמקה. ואז לנסות שוב.",
+  "error.provider.customEndpointNeedsResponsesApi":
+    "נקודת הקצה ״{provider}״ לא מאפשרת למודל הזה להשתמש בכלים בפורמט הבקשה ש-OpenBot שולח. יש לבחור מודל אחר לסוכן הזה, או להוסיף את המודל הזה מנקודת קצה אחרת. אחר כך יש לנסות שוב.",
   "error.provider.customEndpointNotFound":
     "OpenBot לא מוצא את {host}, הכתובת של נקודת הקצה ״{provider}״. יש לבדוק את כתובת הבסיס שלה בהגדרות שרת ← ספקים. אם הכתובת נכונה, יש לבדוק את חיבור הרשת של המחשב שמריץ את OpenBot. ואז לנסות שוב.\n{detail}",
   "error.provider.customEndpointRefused":

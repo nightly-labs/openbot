@@ -265,6 +265,8 @@ export const messages = {
     "Der Endpunkt „{provider}“ braucht einen API-Schlüssel. Füge den Schlüssel in Servereinstellungen → Anbieter hinzu und versuche es dann erneut.",
   "error.provider.customEndpointEffortRefused":
     "Der Endpunkt „{provider}“ hat den Denkaufwand dieses Modells abgelehnt. Bearbeite „{provider}“ in Servereinstellungen → Anbieter. Behalte unter Denkaufwand nur die Stufen, die dieses Modell annimmt, oder wähle Kein Nachdenken. Versuche es dann erneut.",
+  "error.provider.customEndpointNeedsResponsesApi":
+    "Der Endpunkt „{provider}“ lässt dieses Modell im Anfrageformat, das OpenBot sendet, keine Werkzeuge nutzen. Wähle ein anderes Modell für diesen Agenten oder füge dieses Modell über einen anderen Endpunkt hinzu. Versuche es dann erneut.",
   "error.provider.customEndpointNotFound":
     "OpenBot findet {host} nicht, die Adresse des Endpunkts „{provider}“. Prüfe seine Basis-URL in Servereinstellungen → Anbieter. Wenn die Adresse stimmt, prüfe die Netzwerkverbindung des Computers, auf dem OpenBot läuft. Versuche es dann erneut.\n{detail}",
   "error.provider.customEndpointRefused":
