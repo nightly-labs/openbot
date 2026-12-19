@@ -2571,6 +2571,7 @@ export async function createApplicationServices({
     (await Effect.runPromise(waylandLayerShellAvailable(process.env)));
   const computerUseCursorShows = drawsComputerUseHighlight || cuaDriverDrawsCursor;
   const cuaDriver = new CuaDriverRuntime({
+    computerInUse: () => service.earliestRunningTurnStartedAt() !== null || remoteComputerUse.active(),
     actionTap: new CuaDriverActionTap(Date.now, undefined, compactScreenshot, computerUseForegroundInput),
     executable: await Effect.runPromise(resolveCuaDriverExecutable()),
     resolveExecutable: resolveCuaDriverExecutable,

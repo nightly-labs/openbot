@@ -7,6 +7,7 @@ import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, type Logger, toLogValue } from "@openbot/logging";
 import { Effect, Result } from "effect";
+import type { MacCaptureHealth } from "./cua-driver-capture";
 import { CuaDriverDaemonClient } from "./cua-driver-daemon-client";
 import { CuaDriverFailure, cuaIO } from "./cua-driver-effects";
 import {
@@ -67,6 +68,7 @@ export interface ComputerUseAgentSession {
 }
 
 interface ObservedRequest {
+  controlId?: string | null;
   tool: string | null;
   list: boolean;
   action: ObservedAction | null;
@@ -140,6 +142,7 @@ function readRequest(line: string, at: number, screenshotWidth: (windowId: numbe
   }
   if (!isDynamicRecord(parsed)) return NOTHING;
   const sessionId = typeof parsed.session_id === "string" ? parsed.session_id : null;
+  if (parsed.method === "session_begin") return { ...NOTHING, sessionId, controlId: sessionId };
   if (parsed.method === "list") return { ...TOOL_LIST, sessionId };
   if (parsed.method !== "call") return { ...NOTHING, sessionId };
   const tool = parsed.name;
@@ -395,6 +398,7 @@ class CallAnswerLines extends Transform {
   readonly #refused: () => void;
   readonly #now: () => number;
   readonly #compact: CompactScreenshot | null;
+  readonly #capture: MacCaptureHealth | null;
   readonly #listed: (line: Buffer) => Buffer;
 
   constructor(
@@ -404,6 +408,7 @@ class CallAnswerLines extends Transform {
     now: () => number,
     compact: CompactScreenshot | null,
     listed: (line: Buffer) => Buffer,
+    capture: MacCaptureHealth | null,
   ) {
     super();
     this.#answered = answered;
@@ -412,6 +417,7 @@ class CallAnswerLines extends Transform {
     this.#now = now;
     this.#compact = compact;
     this.#listed = listed;
+    this.#capture = capture;
   }
 
   expect(request: ExpectedAnswer | null): void {
@@ -436,6 +442,10 @@ class CallAnswerLines extends Transform {
       this.push(next.reply);
       next = this.#expected[0];
     }
+  }
+
+  busy(): boolean {
+    return this.#line !== null || this.#expected.length > 0;
   }
 
   takeUnanswered(): PendingCall[] {
@@ -504,7 +514,7 @@ class CallAnswerLines extends Transform {
             onAnswer?.(answer);
           }
         : undefined;
-      this.push(withCopy(line, read, this.#compact));
+      this.push(withCopy(line, read, this.#compact, this.#capture, call?.tool));
       if (isAccessibilityRefusal(line)) this.#refused();
     }
   }
@@ -540,6 +550,8 @@ function withCopy(
   line: Buffer,
   read: ((answer: DynamicRecord) => void) | undefined,
   compact: CompactScreenshot | null,
+  capture: MacCaptureHealth | null,
+  tool: string | undefined,
 ): Buffer {
   const pngCompact = compact && line.includes('"image/png"') ? compact : null;
   if (
@@ -552,7 +564,7 @@ function withCopy(
   const parsed = parseAnswerLine(line.toString("utf8", 0, line.length - 1));
   if (!parsed) return line;
   read?.(parsed);
-  const compacted = pngCompact ? withCompactImages(parsed, pngCompact) : null;
+  const compacted = capture?.observe(tool, parsed) ?? (pngCompact ? withCompactImages(parsed, pngCompact) : null);
   const rewritten = rewriteCallAnswer(compacted ?? parsed);
   if (rewritten !== null) return Buffer.from(`${rewritten}\n`, "utf8");
   return compacted ? Buffer.from(`${JSON.stringify(compacted)}\n`, "utf8") : line;
@@ -596,9 +608,53 @@ function endDriverSession(upstream: string, sessionId: string): Effect.Effect<vo
   );
 }
 
+interface TapConnection {
+  busy(): boolean;
+  pause(): void;
+  restore(): Effect.Effect<void>;
+  resume(): void;
+}
+
+function restoreControl(socket: Socket, sessionId: string): Effect.Effect<void> {
+  return Effect.callback<void>((resume) => {
+    let line = "";
+    const cleanup = () => {
+      socket.off("data", read);
+      socket.off("close", finish);
+    };
+    const finish = () => {
+      cleanup();
+      resume(Effect.void);
+    };
+    const read = (part: Buffer) => {
+      line += part.toString("utf8");
+      if (line.length > 16_384) return socket.destroy();
+      if (!line.includes("\n")) return;
+      const answer = parseAnswerLine(line);
+      if (answer?.ok !== true || !isDynamicRecord(answer.result) || answer.result.session_begin !== true)
+        socket.destroy();
+      finish();
+    };
+    socket.on("data", read);
+    socket.once("close", finish);
+    socket.write(`${JSON.stringify({ method: "session_begin", session_id: sessionId })}\n`);
+    return Effect.sync(cleanup);
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: 4_000,
+      orElse: () =>
+        Effect.sync(() => {
+          socket.destroy();
+        }),
+    }),
+  );
+}
+
 export class CuaDriverActionTap {
   #server: Server | null = null;
-  #sockets = new Set<Socket>();
+  #capture: MacCaptureHealth | null = null;
+  readonly #links = new Map<Socket, TapConnection>();
+  #paused = false;
   #action: ObservedAction | null = null;
   #actionAgent: AgentTap | null = null;
   #pointer: ObservedPointer | null = null;
@@ -639,6 +695,51 @@ export class CuaDriverActionTap {
     this.#compact = compact;
     this.#foregroundInput = foregroundInput;
   }
+
+  observeCapture(health: MacCaptureHealth): void {
+    this.#capture = health;
+  }
+
+  get paused(): boolean {
+    return this.#paused;
+  }
+
+  idle(): boolean {
+    if (
+      this.#paused ||
+      this.#runningThreadIds.size ||
+      this.sessions().length ||
+      this.#typing ||
+      this.#typingWaiters.length ||
+      this.#elementReading
+    )
+      return false;
+    for (const link of this.#links.values()) if (link.busy()) return false;
+    return true;
+  }
+
+  pause(): void {
+    this.#paused = true;
+    for (const link of this.#links.values()) link.pause();
+    this.#snapshots.clear();
+    this.#screenshotWidths.clear();
+    this.#action = null;
+    this.#pointer = null;
+    for (const agent of this.#agents.values()) {
+      this.#forgetActivity(agent);
+      agent.sessionIds.clear();
+      agent.reviveSessionIds.clear();
+    }
+  }
+
+  resume = Effect.fn("CuaDriverActionTap.resume")(function* (this: CuaDriverActionTap) {
+    yield* Effect.forEach([...this.#links.values()], (link) => link.restore(), {
+      concurrency: "unbounded",
+      discard: true,
+    });
+    this.#paused = false;
+    for (const [client, link] of this.#links) if (!client.destroyed) link.resume();
+  });
 
   onAccessibilityRefused(listener: () => void): void {
     this.#onAccessibilityRefused = listener;
@@ -815,8 +916,9 @@ export class CuaDriverActionTap {
     this.#pointerAgent = null;
     this.#screenshotWidths.clear();
     this.#agents.clear();
-    for (const socket of this.#sockets) socket.destroy();
-    this.#sockets.clear();
+    for (const socket of this.#links.keys()) socket.destroy();
+    this.#links.clear();
+    this.#paused = false;
     this.#announceSessions();
     const closing = server ? [server, ...agentServers] : agentServers;
     yield* Effect.forEach(
@@ -901,11 +1003,9 @@ export class CuaDriverActionTap {
   }
 
   #join(client: Socket, upstream: string, agent: AgentTap | null): void {
-    const daemon = connect(upstream);
-    this.#sockets.add(client);
-    this.#sockets.add(daemon);
+    let daemon: Socket | undefined;
+    let controlId: string | null = null;
     agent?.sockets.add(client);
-    agent?.sockets.add(daemon);
     const answers = new CallAnswerLines(
       (tool, ms) => this.#logAnswered(tool, ms),
       (windowId, width) => this.#keepScreenshotWidth(windowId, width),
@@ -913,6 +1013,7 @@ export class CuaDriverActionTap {
       this.#now,
       this.#compact,
       (line) => this.#listed(line),
+      this.#capture,
     );
     const queue: RequestPiece[] = [];
     let waitingToType: (() => void) | null = null;
@@ -931,21 +1032,27 @@ export class CuaDriverActionTap {
         this.#logUnanswered(call.tool, this.#now() - call.at);
         call.settle?.();
       }
-      this.#sockets.delete(client);
-      this.#sockets.delete(daemon);
+      this.#links.delete(client);
       agent?.sockets.delete(client);
-      agent?.sockets.delete(daemon);
       client.destroy();
-      daemon.destroy();
+      daemon?.destroy();
     };
     client.on("error", end);
-    daemon.on("error", end);
     client.on("close", end);
-    daemon.on("close", (hadError: boolean) => {
-      if (hadError) end();
-    });
-    daemon.pipe(answers).pipe(client);
+    answers.pipe(client);
+    const attach = () => {
+      const socket = connect(upstream);
+      daemon = socket;
+      socket.on("error", () => {
+        if (daemon === socket) end();
+      });
+      socket.on("close", (hadError: boolean) => {
+        if (daemon === socket && (hadError || this.#paused)) end();
+      });
+      return socket;
+    };
     const send = (line: string, at: number, request: ObservedRequest, settle: (() => void) | undefined) => {
+      if (!daemon) return;
       if (isStopped(agent) && request.tool !== null) {
         answers.reply(stoppedAnswer());
         settle?.();
@@ -956,6 +1063,7 @@ export class CuaDriverActionTap {
         daemon.write(revive);
         answers.expect("revive");
       }
+      if (request.controlId) controlId = request.controlId;
       daemon.write(`${this.#forwarded(line)}\n`);
       const { tool, list, pointer, element, readScope, sessionId } = request;
       const action = request.action ?? this.#elementAction(element);
@@ -987,7 +1095,7 @@ export class CuaDriverActionTap {
       resumeTyping();
     };
     const drain = () => {
-      while (waitingToType === null) {
+      while (daemon && !this.#paused && waitingToType === null) {
         const piece = queue[0];
         if (!piece) return;
         if (piece.kind === "chunk") daemon.write(piece.text);
@@ -1013,6 +1121,27 @@ export class CuaDriverActionTap {
     let pending = "";
     let skipping = false;
     const decoder = new StringDecoder("utf8");
+    const pause = () => {
+      client.pause();
+      if (daemon) {
+        daemon.unpipe(answers);
+        daemon.destroy();
+        daemon = undefined;
+      }
+    };
+    this.#links.set(client, {
+      busy: () => answers.busy() || queue.length > 0 || pending.length > 0 || skipping || client.writableLength > 0,
+      pause,
+      restore: () => (controlId && !client.destroyed ? restoreControl(attach(), controlId) : Effect.void),
+      resume: () => {
+        if (daemon?.destroyed) return end();
+        (daemon ?? attach()).pipe(answers);
+        client.resume();
+        drain();
+      },
+    });
+    if (this.#paused) client.pause();
+    else attach().pipe(answers);
     client.on("data", (chunk: Buffer) => {
       pending += decoder.write(chunk);
       let newline = pending.indexOf("\n");
