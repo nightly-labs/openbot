@@ -165,6 +165,17 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   let revealFrame: number | undefined;
   const file = () => (props.directory ? null : props.preview);
   const previewKind = () => file()?.previewKind;
+  const revealOnly = () => file()?.revealOnly === true;
+  const unsupportedAction = (): FileToolbarAction => (revealOnly() && props.onReveal ? "reveal" : "open");
+  const runUnsupportedAction = () => {
+    const reveal = props.onReveal;
+    if (revealOnly() && reveal) runToolbarAction("reveal", reveal);
+    else runToolbarAction("open", props.onOpenExternally);
+  };
+  const unsupportedDescription = () => {
+    if (revealOnly()) return t("preview.unsupported.revealDescription");
+    return tooLarge() ? t("preview.tooLarge.description") : t("preview.unsupported.description");
+  };
   const pageUrl = () => (previewKind() === "text" ? props.pageUrl : null) ?? null;
   const pageHtml = () => (previewKind() === "text" ? props.pageHtml : null) ?? null;
   const hasPage = () => pageHtml() !== null || pageUrl() !== null;
@@ -373,7 +384,7 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             </LabelTooltip>
           )}
         </Show>
-        <Show when={file() && props.allowExternalOpen !== false}>
+        <Show when={file() && props.allowExternalOpen !== false && !(revealOnly() && props.onReveal)}>
           <HeaderButton
             label={t("preview.panel.openExternally")}
             busy={busy("open")}
@@ -539,14 +550,14 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
             <File />
             <strong>{tooLarge() ? t("preview.tooLarge.title") : t("preview.unsupported.title")}</strong>
             <Show when={props.allowExternalOpen !== false}>
-              <span>{tooLarge() ? t("preview.tooLarge.description") : t("preview.unsupported.description")}</span>
+              <span>{unsupportedDescription()}</span>
               <Button
                 variant="outline"
                 type="button"
-                loading={busy("open")}
-                onClick={() => runToolbarAction("open", props.onOpenExternally)}
+                loading={busy(unsupportedAction())}
+                onClick={runUnsupportedAction}
               >
-                {t("preview.unsupported.openExternally")}
+                {revealOnly() ? t("preview.unsupported.showInFolder") : t("preview.unsupported.openExternally")}
               </Button>
             </Show>
           </div>

@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { type FilePreview, IPC_ENDPOINTS, LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { TEAM_API_ROUTES, WORKSPACE_FILE_EXACT_PATH_QUERY } from "@openbot/contracts/team-api-routes";
 import {
@@ -12,6 +13,7 @@ import {
 } from "@openbot/contracts/team-protocol";
 import { teamCapabilitiesForProtocol } from "@openbot/contracts/team-protocol/current";
 import { TEAM_PROTOCOL_V7 } from "@openbot/contracts/team-protocol/v7";
+import { translateFor } from "@openbot/i18n";
 import { plugin } from "bun";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -23,12 +25,16 @@ import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 import { WorkspacePathRefused } from "../src/backend/workspace-paths";
 import type { TeamApiBrowser } from "../src/main/team-api/dependencies";
+import { decodeFilePreview } from "../src/preload/conversation-decoding";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/workspace-file-viewer-access-e2e");
 const HOST_VERSION = "0.0.0-e2e";
 const OWNER = { username: "owner-user", password: "owner-password-123" };
 const MEMBER = { username: "member-user", password: "member-password-123" };
 const OUTSIDE_TEXT = "outside file bytes\n";
+const TRUSTED_SENDER = { senderFrame: { url: "openbot-app://app/index.html" } };
+const ipcListeners = new Map<string, (event: unknown, payload: unknown) => unknown>();
+const revealedPaths: string[] = [];
 
 plugin({
   name: "workspace-file-viewer-access-electron-boundary",
@@ -43,14 +49,22 @@ plugin({
         Notification: Object.assign(class extends Inert {}, { isSupported: () => false }),
         clipboard: {},
         dialog: {},
-        ipcMain: { handle: () => undefined, removeHandler: () => undefined, on: () => undefined },
+        ipcMain: {
+          handle: (channel: string, listener: (event: unknown, payload: unknown) => unknown) =>
+            ipcListeners.set(channel, listener),
+          removeHandler: () => undefined,
+          on: () => undefined,
+        },
         nativeImage: {},
         net: {},
         powerMonitor: { on: () => undefined },
         safeStorage: { isEncryptionAvailable: () => false },
         screen: {},
         session: {},
-        shell: { openExternal: async () => undefined },
+        shell: {
+          openExternal: async () => undefined,
+          showItemInFolder: (path: string) => revealedPaths.push(path),
+        },
         systemPreferences: {},
         webContents: { getAllWebContents: () => [] },
       },
@@ -60,6 +74,7 @@ plugin({
 
 const { TeamApiServer } = await import("../src/main/team-api-server");
 const { TeamStore } = await import("../src/main/team-store");
+const { attachmentIpcHandlers } = await import("../src/main/ipc/attachment-handlers");
 
 const unused = () => Effect.die(new Error("Not used by this check."));
 const agentBrowser: AgentBrowserHost = {
@@ -148,11 +163,13 @@ const userData = join(root, "user-data");
 const home = join(root, "home");
 const outsideFolder = join(root, "outside");
 const outsideFile = join(outsideFolder, "report.txt");
+const outsideProgram = join(outsideFolder, "setup.exe");
 const addedFolder = join(root, "project");
 mkdirSync(outsideFolder, { recursive: true });
 mkdirSync(join(addedFolder, "plans"), { recursive: true });
 writeFileSync(join(addedFolder, "plans", "launch.md"), "# launch plan\n");
 writeFileSync(outsideFile, OUTSIDE_TEXT);
+writeFileSync(outsideProgram, "MZ program bytes");
 
 const database = new OpenBotDatabase(userData);
 const agentStore = new AgentStore(userData, home, database);
@@ -288,6 +305,71 @@ try {
     "Team API: a member who is not an admin still reads only the workspace",
     member.status === 404 && !member.text.includes(OUTSIDE_TEXT.trim()),
     { status: member.status },
+  );
+
+  const fileHandlers = attachmentIpcHandlers({
+    service: agents,
+    mailbox,
+    remoteServers: {
+      supportsCapability: () => false,
+      request: unused,
+      downloadAttachment: unused,
+      stopAttachmentDownload: async () => undefined,
+      downloadSharedFile: unused,
+      downloadWorkspaceFile: unused,
+      uploadAttachment: unused,
+    },
+    getMainWindow: () => null,
+    translate: translateFor("en"),
+  }).agentAttachments;
+  const previewChannel = IPC_ENDPOINTS.agentAttachments.previewWorkspaceFile.channel;
+  const openChannel = IPC_ENDPOINTS.agentAttachments.openWorkspaceFile.channel;
+  fileHandlers.previewWorkspaceFile(previewChannel);
+  fileHandlers.openWorkspaceFile(openChannel);
+  const listener = (channel: string) => {
+    const found = ipcListeners.get(channel);
+    assert.ok(found, `No IPC handler is registered for ${channel}.`);
+    return found;
+  };
+  const preview = async (agentId: string, path: string): Promise<FilePreview> =>
+    decodeFilePreview(
+      await listener(previewChannel)(TRUSTED_SENDER, { serverId: LOCAL_SERVER_ID, payload: { agentId, path } }),
+    );
+  const reveal = async (agentId: string, path: string): Promise<void> => {
+    await listener(openChannel)(TRUSTED_SENDER, {
+      serverId: LOCAL_SERVER_ID,
+      payload: { agentId, path, action: "reveal" },
+    });
+  };
+  const fullAgent = agents.listAgents().find((agent) => agent.id === fullAccess.id);
+  assert.ok(fullAgent, "The Full access agent is missing.");
+  const insideProgram = join(fullAgent.workspacePath, "tool.exe");
+  mkdirSync(fullAgent.workspacePath, { recursive: true });
+  writeFileSync(insideProgram, "MZ program bytes");
+
+  const outsidePreview = await preview(created.id, outsideProgram);
+  check(
+    "file preview: a program outside the workspace is marked to show only in its folder",
+    outsidePreview.previewKind === "none" && outsidePreview.revealOnly === true,
+    outsidePreview,
+  );
+  const outsideText = await preview(created.id, outsideFile);
+  check(
+    "file preview: a text file outside the workspace is marked to show only in its folder",
+    outsideText.previewKind === "text" && outsideText.revealOnly === true,
+    { previewKind: outsideText.previewKind, revealOnly: outsideText.revealOnly },
+  );
+  const insidePreview = await preview(fullAccess.id, insideProgram);
+  check(
+    "file preview: a file inside the workspace keeps its open action",
+    insidePreview.previewKind === "none" && insidePreview.revealOnly === undefined,
+    insidePreview,
+  );
+  await reveal(created.id, outsideProgram);
+  check(
+    "Show in folder: the program outside the workspace is shown in its folder",
+    revealedPaths.at(-1)?.endsWith("setup.exe") === true,
+    revealedPaths,
   );
 
   report.passed = report.checks.every((item) => item.passed);

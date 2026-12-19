@@ -23,6 +23,9 @@ export const messages = {
   "preview.unsupported.title": "プレビューを表示できません",
   "preview.unsupported.description": "この種類のファイルは既定のアプリで開けます。",
   "preview.unsupported.openExternally": "外部アプリで開く",
+  "preview.unsupported.revealDescription":
+    "安全のため、OpenBot はこのファイルを開きません。フォルダーから開いてください。",
+  "preview.unsupported.showInFolder": "フォルダーで表示",
   "preview.tooLarge.title": "ファイルが大きすぎてプレビューできません",
   "preview.tooLarge.description": "プレビューは 100 MB までです。このファイルは既定のアプリで開けます。",
   "preview.spreadsheet.readFailed": "このスプレッドシートを読み込めませんでした。",

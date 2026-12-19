@@ -23,6 +23,9 @@ export const messages = {
   "preview.unsupported.title": "Vorschau nicht verfügbar",
   "preview.unsupported.description": "Dieser Dateityp kann in seiner Standardanwendung geöffnet werden.",
   "preview.unsupported.openExternally": "Extern öffnen",
+  "preview.unsupported.revealDescription":
+    "Aus Sicherheitsgründen öffnet OpenBot diese Datei nicht. Öffne sie in ihrem Ordner.",
+  "preview.unsupported.showInFolder": "Im Ordner zeigen",
   "preview.tooLarge.title": "Datei zu groß für die Vorschau",
   "preview.tooLarge.description":
     "Die Vorschau endet bei 100 MB. Du kannst diese Datei in ihrer Standardanwendung öffnen.",

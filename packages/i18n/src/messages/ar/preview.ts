@@ -23,6 +23,8 @@ export const messages = {
   "preview.unsupported.title": "المعاينة غير متاحة",
   "preview.unsupported.description": "يمكن فتح هذا النوع من الملفات في تطبيقه الافتراضي.",
   "preview.unsupported.openExternally": "فتح خارجيًا",
+  "preview.unsupported.revealDescription": "لأسباب أمنية، لا يفتح OpenBot هذا الملف. افتحه من مجلده.",
+  "preview.unsupported.showInFolder": "إظهار في المجلد",
   "preview.tooLarge.title": "الملف كبير جدًا للمعاينة",
   "preview.tooLarge.description": "تتوقف المعاينة عند 100 ميغابايت. يمكنك فتح هذا الملف في تطبيقه الافتراضي.",
   "preview.spreadsheet.readFailed": "تعذّرت قراءة جدول البيانات هذا.",

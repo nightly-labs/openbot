@@ -343,6 +343,7 @@ export interface FilePreview {
   previewKind: FilePreviewKind;
   bytes: Uint8Array | null;
   pageUrl?: string;
+  revealOnly?: true;
 }
 
 export function isFilePreviewPageUrl(value: unknown): value is string {

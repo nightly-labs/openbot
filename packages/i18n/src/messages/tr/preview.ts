@@ -23,6 +23,8 @@ export const messages = {
   "preview.unsupported.title": "Önizleme yok",
   "preview.unsupported.description": "Bu tür dosyalar kendi varsayılan uygulamasıyla açılabilir.",
   "preview.unsupported.openExternally": "Dışarıda aç",
+  "preview.unsupported.revealDescription": "Güvenlik için OpenBot bu dosyayı açmaz. Dosyayı klasöründen açın.",
+  "preview.unsupported.showInFolder": "Klasörde göster",
   "preview.tooLarge.title": "Dosya önizleme için çok büyük",
   "preview.tooLarge.description": "Önizleme 100 MB'a kadar çalışır. Bu dosyayı varsayılan uygulamasında açabilirsiniz.",
   "preview.spreadsheet.readFailed": "Bu hesap tablosu okunamadı.",

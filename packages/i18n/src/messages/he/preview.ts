@@ -23,6 +23,8 @@ export const messages = {
   "preview.unsupported.title": "התצוגה המקדימה אינה זמינה",
   "preview.unsupported.description": "אפשר לפתוח סוג קובץ זה באפליקציית ברירת המחדל שלו.",
   "preview.unsupported.openExternally": "פתיחה באפליקציה חיצונית",
+  "preview.unsupported.revealDescription": "מטעמי אבטחה, OpenBot לא פותח את הקובץ הזה. אפשר לפתוח אותו מהתיקייה שלו.",
+  "preview.unsupported.showInFolder": "הצגה בתיקייה",
   "preview.tooLarge.title": "הקובץ גדול מדי לתצוגה מקדימה",
   "preview.tooLarge.description": "התצוגה המקדימה מוגבלת ל-100MB. אפשר לפתוח את הקובץ באפליקציית ברירת המחדל שלו.",
   "preview.spreadsheet.readFailed": "לא ניתן לקרוא את הגיליון.",

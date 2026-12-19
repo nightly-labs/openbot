@@ -23,6 +23,8 @@ export const messages = {
   "preview.unsupported.title": "无法预览",
   "preview.unsupported.description": "此文件类型可以用其默认应用打开。",
   "preview.unsupported.openExternally": "在外部打开",
+  "preview.unsupported.revealDescription": "为安全起见，OpenBot 不会打开此文件。请从它所在的文件夹打开。",
+  "preview.unsupported.showInFolder": "在文件夹中显示",
   "preview.tooLarge.title": "文件太大，无法预览",
   "preview.tooLarge.description": "预览上限为 100 MB。你可以用默认应用打开此文件。",
   "preview.spreadsheet.readFailed": "无法读取此电子表格。",
