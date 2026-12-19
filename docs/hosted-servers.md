@@ -2543,6 +2543,11 @@ restored or due archive is deleted.
    `restoreVersion` 1. To stop compression, remove the option from the sync. Keep the Zstandard
    restore path until all `.tar.zst.age` archives have expired.
 
+   `leaseweb-pool.ts refresh-offers [<machine>...] --apply` updates the free, ready machines while
+   they wait: for each one it withdraws the offer, installs `zstd`, copies the current hosting scripts
+   and offers it again with a new token. It does not change OpenBot or the data. Without `--apply` it
+   only lists the machines. A machine that fails stays without an offer; run `prepare` for it.
+
    Before the upload, `sync` aborts each incomplete multipart upload in the bucket that started more than
    6 hours ago (`UPLOAD_URL_SECONDS`). Its part URLs expired, so it cannot complete. A stopped `sync`
    leaves such an upload.
