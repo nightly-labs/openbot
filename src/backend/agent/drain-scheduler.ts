@@ -944,9 +944,10 @@ export class DrainScheduler {
     let requestedRun: RunAccount | undefined;
     const pickedAt = Date.now();
     const attempt: StartAttempt = { startedAt: pickedAt };
+    const takenAt = new Date(pickedAt).toISOString();
     yield* Effect.gen({ self: this }, function* () {
       for (const item of batch) {
-        yield* this.#mailbox.markStarting(item.delivery.id).pipe(toDeliveryStartFailed);
+        yield* this.#mailbox.markStarting(item.delivery.id, takenAt).pipe(toDeliveryStartFailed);
         this.#startAttempts.set(item.delivery.id, attempt);
       }
       this.#mailboxSync.emitQueue(delivery.recipientAgentId);

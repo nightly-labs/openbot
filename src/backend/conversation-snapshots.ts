@@ -146,7 +146,9 @@ export function threadTurnBaseTime(
 ): number {
   const firstUserItem = items.find((item) => item.type === "userMessage" && isString(item.clientId));
   const firstDelivery = firstUserItem?.clientId ? findDelivery(firstUserItem.clientId) : null;
-  const deliveryTime = firstDelivery ? Date.parse(firstDelivery.delivery.createdAt) : Number.NaN;
+  const deliveryTime = firstDelivery
+    ? Date.parse(firstDelivery.shownAt ?? firstDelivery.delivery.createdAt)
+    : Number.NaN;
   const turnStartedAt = typeof turn.startedAt === "number" ? turn.startedAt * 1_000 : Number.NaN;
   return Number.isFinite(deliveryTime) ? deliveryTime : Number.isFinite(turnStartedAt) ? turnStartedAt : Date.now();
 }
@@ -187,7 +189,7 @@ export function promptMessage(
     attachments: delivery?.attachments,
     delivery: delivery ? { id: delivery.id, status: delivery.status, position: delivery.position } : undefined,
     text: delivery?.text ?? row.text,
-    createdAt: delivery?.createdAt ?? row.createdAt,
+    createdAt: context?.shownAt ?? delivery?.createdAt ?? row.createdAt,
     status: "completed",
     ...(delivery?.sender.kind === "agent"
       ? {
