@@ -1377,7 +1377,7 @@ export class MailboxStore {
   queuedThreadMessageCount(agentId: string): number {
     const messages = this.#messagesById();
     let count = 0;
-    for (const delivery of this.#deliveriesFor(agentId)) {
+    for (const delivery of this.#openDeliveryIndex().openByAgent.get(agentId) ?? []) {
       if (delivery.status !== "queued" || waitsForPlanContinuation(delivery)) continue;
       if (this.#taskIdOf(delivery, messages)) count++;
     }
