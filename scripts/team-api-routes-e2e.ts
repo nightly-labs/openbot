@@ -22440,17 +22440,22 @@ try {
       () => bobSocket.events.filter((event) => event.kind === "answer").length >= 2,
     );
     check(
-      "when the agent answers, both waiting calls get the redacted answer, only on the member's event connection",
+      "when the agent answers, only the first call gets the redacted answer, and the same request while it waited gets only the already-asked mark, so the voice says the answer once",
       answered &&
         isDeepStrictEqual(
-          bobSocket.events.filter((event) => event.kind === "answer"),
-          ["call-1", "call-1b"].map((callId) => ({
+          bobSocket.events
+            .filter((event) => event.kind === "answer")
+            .toSorted((first, second) => String(first.callId).localeCompare(String(second.callId))),
+          [
+            { callId: "call-1", text: "Milk and REDACTED." },
+            { callId: "call-1b", text: "[already asked]" },
+          ].map(({ callId, text }) => ({
             type: GEMINI_LIVE_VOICE_EVENT,
             kind: "answer",
             sessionId,
             callId,
             success: true,
-            text: "Milk and REDACTED.",
+            text,
           })),
         ),
       bobSocket.events,
@@ -22494,18 +22499,25 @@ try {
       const [one, two] = await Promise.all([firstAsk, secondAsk]);
       geminiReplies.set(`gemini-delivery-${sendsBefore + 1}`, { success: true, text: "Booked." });
       geminiVoice.observe({ type: "queue-changed", snapshot: queueSnapshot("agent-ada") });
-      const bothAnswered = await bobSocket.until(
-        () => bobSocket.events.filter((event) => event.kind === "answer" && event.text === "Booked.").length >= 2,
-      );
+      const raceAnswers = () =>
+        bobSocket.events.flatMap((event) =>
+          event.kind === "answer" && event.sessionId === raceSessionId ? [event] : [],
+        );
+      const bothSettled = await bobSocket.until(() => raceAnswers().length >= 2);
+      const raceTexts = raceAnswers()
+        .map((event) => String(event.text))
+        .toSorted();
       check(
-        "two calls with the same request at the same time send it to the agent once, and both get the answer",
+        "two calls with the same request at the same time send it to the agent once; one gets the answer and the other only the already-asked mark",
         raceStart.status === 200 &&
           answeredFirst.status === 200 &&
           one.status === 200 &&
           two.status === 200 &&
           geminiSendsStarted === startedBefore + 1 &&
           geminiSends.length === sendsBefore + 1 &&
-          bothAnswered,
+          bothSettled &&
+          isDeepStrictEqual(raceTexts, ["Booked.", "[already asked]"]) &&
+          new Set(raceAnswers().map((event) => event.callId)).size === 2,
         [summary(raceStart), geminiSendsStarted - startedBefore, geminiSends.length - sendsBefore],
       );
       await call("POST", route.stop, { token: bobToken, ...v10, json: { sessionId: raceSessionId } });
