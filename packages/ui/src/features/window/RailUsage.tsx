@@ -11,6 +11,7 @@ import {
   type AccountUsageWindowRow,
   accountUsageRowKey,
   accountUsageRowLabel,
+  accountUsageWindowSpoken,
   formatUsageResetIn,
 } from "../account/account-usage-view";
 import { createRailHoverCard, RailHoverCardPopover } from "./rail-hover-card";
@@ -165,8 +166,20 @@ function UsageMeters(props: { row: Row; now: number; pace: Pace }) {
         {(reading) => (
           <div class="usage-rail-meter" data-usage-tone={reading.tone}>
             <div class="usage-rail-figure">
-              <strong>{text.format.percent(reading.remainingPercent / 100)}</strong>
-              <span>{t("account.usage.windowLeft", { window: windowLabel(reading, t("account.usage.session")) })}</span>
+              <Show
+                when={reading.limitReached}
+                fallback={
+                  <>
+                    <strong>{text.format.percent(reading.remainingPercent / 100)}</strong>
+                    <span>
+                      {t("account.usage.windowLeft", { window: windowLabel(reading, t("account.usage.session")) })}
+                    </span>
+                  </>
+                }
+              >
+                <strong>{t("account.usage.limitReached")}</strong>
+                <span>{reading.label}</span>
+              </Show>
               <Show when={formatUsageResetIn(reading.resetsAt, props.now, text)}>
                 {(time) => (
                   <span class="usage-rail-reset" title={reading.resetsAtLabel ?? undefined}>
@@ -216,6 +229,7 @@ function AccountList(props: {
     if (
       windows.length > 2 ||
       windows.some((w) => w.group) ||
+      props.rows.some((row) => row.windows.some((w) => w.limitReached)) ||
       props.rows.some(
         (row) =>
           row.windows.length > 0 &&
@@ -234,6 +248,7 @@ function AccountList(props: {
         const name = () => row().accountName ?? row().name;
         const summary = () => {
           const remaining = row().remainingPercent;
+          if (row().ringWindows.some((w) => w.limitReached)) return t("account.usage.limitReached");
           return remaining === null
             ? t("account.usage.notReported")
             : t("account.usage.window.remaining", { percent: text.format.percent(remaining / 100) });
@@ -414,7 +429,8 @@ function ProviderSection(props: UsageActions & { rows: Row[]; first: Row; now: n
 }
 
 export function RailUsage(props: UsageActions & { groups: ProviderUsage[]; overflow?: boolean }) {
-  const { t } = useText();
+  const text = useText();
+  const { t } = text;
   const card = createRailHoverCard();
   const [now, setNow] = createSignal(Date.now());
   onSettled(() => {
@@ -439,9 +455,7 @@ export function RailUsage(props: UsageActions & { groups: ProviderUsage[]; overf
     if (!row.windows.length) return t("app.rail.usageUnavailable", { name: row.name });
     return t("app.rail.usageRings", {
       name: row.name,
-      windows: row.windows
-        .map((w) => t("account.usage.row.window", { window: w.label, percent: w.remainingPercent }))
-        .join(", "),
+      windows: row.windows.map((w) => accountUsageWindowSpoken(w, text)).join(", "),
     });
   };
   const overview = () => sections().some((rows) => rows.length > 1);
