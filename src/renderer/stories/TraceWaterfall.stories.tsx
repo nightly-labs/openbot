@@ -233,6 +233,22 @@ export const Finished: Story = {
   ),
 };
 
+export const FilteredKeyboard: Story = {
+  render: () => (
+    <div style={{ width: "1000px", height: "640px", display: "flex" }}>
+      <TraceWaterfall
+        spans={[
+          { id: "build-a", parentId: null, name: "Build alpha", kind: "model", start: ORIGIN, end: ORIGIN + 50 },
+          { id: "tool-a", parentId: "build-a", name: "Compile", kind: "tool", start: ORIGIN + 1, end: ORIGIN + 10 },
+          { id: "build-b", parentId: null, name: "Build beta", kind: "model", start: ORIGIN + 50, end: ORIGIN + 100 },
+        ]}
+        now={ORIGIN + 100}
+        keyboard="pc"
+      />
+    </div>
+  ),
+};
+
 export const Live: Story = {
   render: () => {
     const now = createStoryClock();

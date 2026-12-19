@@ -346,8 +346,10 @@ export function TraceWaterfall(props: TraceWaterfallProps) {
     else if (event.key === "End") target = shown.at(-1)?.span.id;
     else if (event.key === "ArrowRight") {
       if (!row.parent) return;
-      if (open) target = shown[at + 1]?.span.id;
-      else toggle(row.span.id);
+      if (open) {
+        const child = shown[at + 1];
+        if (child?.depth === row.depth + 1) target = child.span.id;
+      } else toggle(row.span.id);
     } else if (event.key === "ArrowLeft") {
       if (row.parent && open && matches() === null) toggle(row.span.id);
       else target = parentOf().get(row.span.id);
