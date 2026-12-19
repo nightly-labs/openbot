@@ -468,7 +468,8 @@ export const messages = {
   "error.backend.browserProxyLimit": "คุณมีพร็อกซีได้ไม่เกิน {limit} รายการ",
   "error.backend.browserProxyTaken": "มีพร็อกซีที่ใช้ที่อยู่นี้อยู่แล้ว",
   "error.backend.browserProxyChanged": "พร็อกซีนี้เปลี่ยนไปหลังจากคุณเปิด ตรวจดูอีกครั้ง แล้วลองอีกครั้ง",
-  "error.backend.browserProxyUnreachable": "พร็อกซี {name} ไม่ตอบ จึงเปิดหน้าไม่ได้",
+  "error.backend.browserProxyUnreachable":
+    "พร็อกซี {name} ไม่ตอบ จึงเปิดหน้าไม่ได้ เจ้าของหรือผู้ดูแลตรวจสอบที่อยู่ของพร็อกซีนี้ หรือเปลี่ยนพร็อกซีของโปรไฟล์เบราว์เซอร์นี้เป็น “อัตโนมัติ” ได้",
   "error.backend.browserProxySignInRefused": "พร็อกซี {name} ปฏิเสธการลงชื่อเข้าใช้ จึงเปิดหน้าไม่ได้",
   "error.backend.browserSystemProxyFailed":
     "พร็อกซีในการตั้งค่าของคอมพิวเตอร์ที่รัน OpenBot ไม่ตอบหรือปฏิเสธการเชื่อมต่อ จึงเปิดหน้าไม่ได้ ตรวจสอบการตั้งค่าพร็อกซีของคอมพิวเตอร์เครื่องนั้น",

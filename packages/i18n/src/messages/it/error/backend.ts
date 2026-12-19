@@ -528,7 +528,8 @@ export const messages = {
   "error.backend.browserProxyTaken": "Esiste già un proxy con questo indirizzo.",
   "error.backend.browserProxyChanged":
     "Questo proxy è cambiato dopo che l'hai aperto. Controllalo di nuovo, poi riprova.",
-  "error.backend.browserProxyUnreachable": "Il proxy {name} non risponde, quindi la pagina non si è aperta.",
+  "error.backend.browserProxyUnreachable":
+    "Il proxy {name} non risponde, quindi la pagina non si è aperta. Un proprietario o un amministratore può controllare l’indirizzo di questo proxy o impostare il proxy di questo profilo del browser su «Automatico».",
   "error.backend.browserProxySignInRefused":
     "Il proxy {name} ha rifiutato l’accesso, quindi la pagina non si è aperta.",
   "error.backend.browserSystemProxyFailed":

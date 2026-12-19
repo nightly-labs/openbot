@@ -503,7 +503,8 @@ export const messages = {
   "error.backend.browserProxyLimit": "En fazla {limit} proxy'niz olabilir.",
   "error.backend.browserProxyTaken": "Bu adrese sahip bir proxy zaten var.",
   "error.backend.browserProxyChanged": "Bu proxy siz açtıktan sonra değişti. Yeniden kontrol edip tekrar deneyin.",
-  "error.backend.browserProxyUnreachable": "{name} proxy'si yanıt vermiyor, bu yüzden sayfa açılmadı.",
+  "error.backend.browserProxyUnreachable":
+    "{name} proxy'si yanıt vermiyor, bu yüzden sayfa açılmadı. Bir sahip veya yönetici bu proxy'nin adresini kontrol edebilir ya da bu tarayıcı profilinin proxy'sini “Otomatik” olarak değiştirebilir.",
   "error.backend.browserProxySignInRefused": "{name} proxy'si oturum açmayı reddetti, bu yüzden sayfa açılmadı.",
   "error.backend.browserSystemProxyFailed":
     "OpenBot'u çalıştıran bilgisayarın ayarlarındaki proxy yanıt vermiyor veya bağlantıyı reddetti, bu yüzden sayfa açılmadı. O bilgisayarın proxy ayarlarını kontrol edin.",

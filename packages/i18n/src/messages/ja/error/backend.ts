@@ -530,7 +530,8 @@ export const messages = {
   "error.backend.browserProxyTaken": "このアドレスのプロキシはすでに存在します。",
   "error.backend.browserProxyChanged":
     "このプロキシは開いた後に変更されました。もう一度確認してから、やり直してください。",
-  "error.backend.browserProxyUnreachable": "プロキシ {name} が応答しないため、ページを開けませんでした。",
+  "error.backend.browserProxyUnreachable":
+    "プロキシ {name} が応答しないため、ページを開けませんでした。オーナーまたは管理者は、このプロキシのアドレスを確認するか、このブラウザープロファイルのプロキシを「自動」に変更できます。",
   "error.backend.browserProxySignInRefused": "プロキシ {name} がサインインを拒否したため、ページを開けませんでした。",
   "error.backend.browserSystemProxyFailed":
     "OpenBot を実行しているコンピューターの設定にあるプロキシが応答しないか接続を拒否したため、ページを開けませんでした。そのコンピューターのプロキシ設定を確認してください。",

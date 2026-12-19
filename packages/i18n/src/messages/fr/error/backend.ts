@@ -536,7 +536,8 @@ export const messages = {
   "error.backend.browserProxyLimit": "Vous pouvez avoir jusqu’à {limit} proxys.",
   "error.backend.browserProxyTaken": "Un proxy avec cette adresse existe déjà.",
   "error.backend.browserProxyChanged": "Ce proxy a changé après son ouverture. Vérifiez-le à nouveau, puis réessayez.",
-  "error.backend.browserProxyUnreachable": "Le proxy {name} ne répond pas, la page ne s’est donc pas ouverte.",
+  "error.backend.browserProxyUnreachable":
+    "Le proxy {name} ne répond pas, la page ne s’est donc pas ouverte. Un propriétaire ou un administrateur peut vérifier l’adresse de ce proxy ou régler le proxy de ce profil de navigateur sur « Automatique ».",
   "error.backend.browserProxySignInRefused":
     "Le proxy {name} a refusé l’identification, la page ne s’est donc pas ouverte.",
   "error.backend.browserSystemProxyFailed":

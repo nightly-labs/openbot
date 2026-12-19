@@ -452,7 +452,8 @@ export const messages = {
   "error.backend.browserProxyLimit": "最多可以有 {limit} 個代理。",
   "error.backend.browserProxyTaken": "已存在使用此地址的代理。",
   "error.backend.browserProxyChanged": "此代理在你開啟後已被更改。請重新檢視，然後再試一次。",
-  "error.backend.browserProxyUnreachable": "代理 {name} 沒有響應，因此頁面沒有開啟。",
+  "error.backend.browserProxyUnreachable":
+    "代理 {name} 沒有響應，因此頁面沒有開啟。所有者或管理員可以檢查此代理的地址，或把此瀏覽器設定檔的代理改為「自動」。",
   "error.backend.browserProxySignInRefused": "代理 {name} 拒絕了登入，因此頁面沒有開啟。",
   "error.backend.browserSystemProxyFailed":
     "執行 OpenBot 的電腦設定中的代理沒有響應或拒絕了連線，因此頁面沒有開啟。請檢查該電腦的代理設定。",
