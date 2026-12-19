@@ -26,11 +26,21 @@ interface Step {
   activations: number;
 }
 
+interface ClaudeStep {
+  phase: string;
+  version: string | null;
+  executablePresent: boolean;
+  archiveRequests: number;
+}
+
 interface Report {
   passed: boolean;
   installed?: Step;
   repaired?: Step;
   removedAgain?: Step;
+  claudeInstalled?: ClaudeStep;
+  claudeRepaired?: ClaudeStep;
+  claudeRemovedAgain?: ClaudeStep;
   error?: string;
 }
 
@@ -51,6 +61,22 @@ const license = Buffer.from("Apache License 2.0 (test copy)\n");
 const sha256 = (value: Buffer) => createHash("sha256").update(value).digest("hex");
 
 const pinned = parseAgentRuntimeLock(lockValue);
+const CLAUDE_SDK_VERSION = "9.0.0";
+const claudeArtifact = pinned.claude.artifacts["linux-x64"];
+const claudeRoot = join(root, "claude-package", "package");
+mkdirSync(claudeRoot, { recursive: true });
+writeFileSync(
+  join(claudeRoot, "package.json"),
+  JSON.stringify({ name: claudeArtifact.package, version: CLAUDE_SDK_VERSION }),
+);
+const claudeProgram = Buffer.from(`#!/bin/sh\necho "${VERSION} (Claude Code)"\n`);
+const claudeLicense = Buffer.from("Claude license (test copy)\n");
+writeFileSync(join(claudeRoot, claudeArtifact.executable), claudeProgram);
+await chmod(join(claudeRoot, claudeArtifact.executable), 0o755);
+writeFileSync(join(claudeRoot, "LICENSE.md"), claudeLicense);
+const claudeArchivePath = join(root, "claude.tgz");
+execFileSync("tar", ["-czf", claudeArchivePath, "-C", dirname(claudeRoot), "package"]);
+const claudeArchive = readFileSync(claudeArchivePath);
 const lock = {
   ...pinned,
   codex: {
@@ -68,13 +94,34 @@ const lock = {
       },
     },
   },
+  claude: {
+    ...pinned.claude,
+    version: VERSION,
+    sdkVersion: CLAUDE_SDK_VERSION,
+    licenseSha256: sha256(claudeLicense),
+    artifacts: {
+      ...pinned.claude.artifacts,
+      "linux-x64": {
+        ...claudeArtifact,
+        assetSha256: sha256(claudeArchive),
+        binarySha256: sha256(claudeProgram),
+        downloadBytes: claudeArchive.length,
+        installedBytes: 1_000_000,
+      },
+    },
+  },
 };
 
 let archiveRequests = 0;
+let claudeArchiveRequests = 0;
 let activations = 0;
 const fetchImpl = async (input: string | URL | Request): Promise<Response> => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
   if (url.endsWith("/LICENSE")) return new Response(license);
+  if (url.endsWith(".tgz")) {
+    claudeArchiveRequests += 1;
+    return new Response(claudeArchive, { headers: { "content-length": String(claudeArchive.length) } });
+  }
   if (url.endsWith(".tar.gz")) {
     archiveRequests += 1;
     return new Response(archive, { headers: { "content-length": String(archive.length) } });
@@ -115,6 +162,30 @@ function step(): Step {
   };
 }
 
+function claudeStep(): ClaudeStep {
+  const claude = manager.getStatus().providers.claude;
+  const executable = manager.executablePath("claude");
+  return {
+    phase: claude.phase,
+    version: claude.version,
+    executablePresent: executable ? existsSync(executable) : false,
+    archiveRequests: claudeArchiveRequests,
+  };
+}
+
+function waitForClaudeRepair(): Promise<ProviderRuntimeSnapshot> {
+  return new Promise((resolveWait, reject) => {
+    const timer = setTimeout(() => reject(new Error("Timed out waiting for the Claude repair.")), WAIT_MS);
+    const listener = (snapshot: ProviderRuntimeSnapshot) => {
+      if (snapshot.providers.claude.phase !== "ready" || claudeArchiveRequests < 2) return;
+      clearTimeout(timer);
+      manager.off("status", listener);
+      resolveWait(snapshot);
+    };
+    manager.on("status", listener);
+  });
+}
+
 function waitForRepair(): Promise<ProviderRuntimeSnapshot> {
   return new Promise((resolveWait, reject) => {
     const timer = setTimeout(() => reject(new Error("Timed out waiting for the Codex repair.")), WAIT_MS);
@@ -146,6 +217,22 @@ try {
   await runCauseEffect(manager.repairDamagedCopies());
   report.removedAgain = step();
 
+  await runCauseEffect(manager.downloadAndWait("claude"));
+  report.claudeInstalled = claudeStep();
+  const claudeExecutable = manager.executablePath("claude");
+  if (!claudeExecutable) throw new Error("The managed Claude has no executable path.");
+
+  await rm(dirname(dirname(claudeExecutable)), { recursive: true });
+  const claudeRepaired = waitForClaudeRepair();
+  await runCauseEffect(manager.repairDamagedCopies());
+  await claudeRepaired;
+  report.claudeRepaired = claudeStep();
+
+  await rm(claudeExecutable);
+  await runCauseEffect(manager.repairDamagedCopies());
+  await runCauseEffect(manager.repairDamagedCopies());
+  report.claudeRemovedAgain = claudeStep();
+
   report.passed =
     report.installed.phase === "ready" &&
     report.installed.hostPresent &&
@@ -157,7 +244,16 @@ try {
     report.repaired.activations === report.installed.activations + 1 &&
     report.repaired.installFolderInode === report.installed.installFolderInode &&
     report.removedAgain.archiveRequests === 2 &&
-    !report.removedAgain.hostPresent;
+    !report.removedAgain.hostPresent &&
+    report.claudeInstalled.phase === "ready" &&
+    report.claudeInstalled.executablePresent &&
+    report.claudeInstalled.archiveRequests === 1 &&
+    report.claudeRepaired.phase === "ready" &&
+    report.claudeRepaired.version === VERSION &&
+    report.claudeRepaired.executablePresent &&
+    report.claudeRepaired.archiveRequests === 2 &&
+    report.claudeRemovedAgain.archiveRequests === 2 &&
+    !report.claudeRemovedAgain.executablePresent;
 } catch (error) {
   report.error = error instanceof Error ? error.message : String(error);
 } finally {
