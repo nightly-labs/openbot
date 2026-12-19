@@ -49,6 +49,8 @@ export interface FinishCheckChatLine {
 
 export interface FinishCheckInput {
   request: readonly string[];
+  channel?: boolean;
+  priorWork?: string;
   agentInstructions?: string;
   agentInstructionsTruncated?: boolean;
   requestFromUser?: boolean;
@@ -148,11 +150,13 @@ function resultPart(result: string): string {
   return text.startsWith("…") ? clipEnd(text, RESULT_CHARACTERS) : clip(text, RESULT_CHARACTERS);
 }
 
-function earlierTurnLines(answers: readonly string[], gaps: readonly string[]): string[] {
+function earlierTurnLines(answers: readonly string[], gaps: readonly string[], channel = false): string[] {
   if (answers.length === 0 && gaps.length === 0) return [];
   return [
     "",
-    "OpenBot already continued this request automatically. The work of the earlier turns counts for the request.",
+    channel
+      ? "The user continued or reassigned this channel task. Count the work in its earlier answers."
+      : "OpenBot already continued this request automatically. The work of the earlier turns counts for the request.",
     ...(answers.length > 0
       ? [
           "The agent's earlier answers to the user in this request, oldest first. The user already sees them:",
@@ -277,7 +281,7 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   const tools = input.steps.filter((step) => step.kind === "tool");
   const shownTools = tools.slice(-STEP_LINES);
   const plan = input.plan?.steps.map((step) => `- [${step.status}] ${oneLine(step.text)}`) ?? [];
-  const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? []);
+  const earlier = earlierTurnLines(input.earlierAnswers ?? [], input.earlierGaps ?? [], input.channel);
   const forms = completedFormLines(input.completedForms ?? []);
   const skipped = input.skippedForms ?? [];
   const files = shownFileLines(input.shownFiles ?? []);
@@ -294,10 +298,18 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
   return [
     `${FINISH_CHECK_MARKER}. You check whether an AI agent finished the user's request. You do not do the work, and you do not talk to the user. Answer with one JSON object only.`,
     "",
-    "The user's request, oldest message first:",
+    input.channel
+      ? "The current channel assignment and its expected result:"
+      : "The user's request, oldest message first:",
     "<request>",
     ...input.request.map((text) => clip(text.trim(), REQUEST_CHARACTERS)),
     "</request>",
+    ...(input.channel
+      ? [
+          "Check only this assignment. Use the recorded work and the answer as evidence. A file name alone does not confirm its contents. Do not infer missing work only because an excerpt is short.",
+          ...(input.priorWork ? ["Work before a model switch:", clip(input.priorWork, REQUEST_CHARACTERS)] : []),
+        ]
+      : []),
     ...(input.agentInstructions
       ? [
           "",

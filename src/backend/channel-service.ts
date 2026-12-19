@@ -58,6 +58,7 @@ import {
   type DeliveredChannelText,
   historyMessagePart,
   isMemberThinking,
+  isTaskAnswer,
   sameRequest,
 } from "./channel-history";
 import {
@@ -92,6 +93,12 @@ import type { OpenBotDatabase } from "./openbot-database";
 import { extractJsonObject, StructuredOutputError } from "./structured-output";
 
 const logger = createOpenBotLogger("channel-service");
+
+export interface ChannelFinishEvidence {
+  request: string[];
+  result: string | undefined;
+  earlierAnswers: string[];
+}
 
 export interface ChannelHooks {
   agents(): AgentSummary[];
@@ -3094,6 +3101,84 @@ export class ChannelService {
     return true;
   }
 
+  #checkableAssignment(deliveryId: string, turnId: string) {
+    const assignment = this.store.assignmentForDelivery(deliveryId);
+    if (
+      assignment?.state !== "running" ||
+      assignment.turnId !== turnId ||
+      assignment.pendingRevision !== null ||
+      this.#steeringAssignments.has(assignment.id)
+    )
+      return null;
+    const { channelId, taskId } = assignment;
+    const task = this.store.task(channelId, taskId);
+    if (
+      task?.state !== "running" ||
+      task.revision !== assignment.taskRevision ||
+      isReplyTask(task) ||
+      task.dependencies.some((id) => !assignment.awaitedTaskIds.includes(id))
+    )
+      return null;
+    const root = task.rootTaskId === task.id ? task : this.store.task(channelId, task.rootTaskId);
+    const request = root && this.store.message(channelId, root.requestMessageId);
+    if (!request || request.author.id.startsWith("routine:")) return null;
+    return { assignment, task };
+  }
+
+  #earlierAnswers(task: ChannelTask): string[] {
+    if (task.revision === 0) return [];
+    const { channelId } = task;
+    const turns = this.store
+      .assignmentsInStates(channelId, ["interrupted"])
+      .flatMap((item) =>
+        item.taskId === task.id &&
+        item.requestMessageId === task.requestMessageId &&
+        item.unfinishedRevision === item.taskRevision &&
+        item.taskRevision < task.revision &&
+        item.turnId
+          ? [item.turnId]
+          : [],
+      );
+    if (!turns.length) return [];
+    return this.store
+      .messagesOfTurns(channelId, this.store.contextResetSequence(channelId), turns.slice(-3))
+      .filter((entry) => isTaskAnswer(entry, task.id))
+      .map((entry) => entry.message.text);
+  }
+
+  readonly checkFinish = Effect.fn("ChannelService.checkFinish")(
+    function* (
+      this: ChannelService,
+      deliveryId: string,
+      turnId: string,
+      unfinished: (evidence: ChannelFinishEvidence) => Effect.Effect<boolean>,
+    ) {
+      const current = this.#checkableAssignment(deliveryId, turnId);
+      if (!current) return;
+      const { assignment, task } = current;
+      const { channelId } = assignment;
+      const request = this.store.message(channelId, task.requestMessageId);
+      const originId = task.sourceMessageIds[0];
+      const origin = originId && originId !== task.requestMessageId ? this.store.message(channelId, originId) : request;
+      const result = this.store.message(channelId, channelResultId(assignment));
+      const instructions = [assignmentText(task, request, origin), task.expectedResult];
+      if (
+        !(yield* unfinished({
+          request: instructions,
+          result: result?.message.text,
+          earlierAnswers: this.#earlierAnswers(task),
+        }))
+      )
+        return;
+      const latest = this.#checkableAssignment(deliveryId, turnId);
+      if (latest?.assignment.id !== assignment.id || latest.task.revision !== task.revision) return;
+      this.store.update(this.store.get(channelId), {
+        assignments: [{ ...latest.assignment, unfinishedRevision: task.revision }],
+      });
+    },
+    Effect.catchCause(() => Effect.sync(() => logger.warn("Could not check the channel task result."))),
+  ).bind(this);
+
   private complete(channelId: string, turnId: string, status: string): Effect.Effect<void, ChannelOperationError> {
     return Effect.gen({ self: this }, function* () {
       const assignment = (yield* channelSync(() => this.store.assignments(channelId))).find(
@@ -3115,12 +3200,13 @@ export class ChannelService {
         status !== "completed" &&
         status !== "interrupted" &&
         (yield* channelSync(() => this.store.message(channelId, channelResultId(assignment)))) !== null;
-      const state =
-        status === "completed" || resultAfterFailure
-          ? "completed"
-          : status === "interrupted"
-            ? "interrupted"
-            : "failed";
+      const completed = status === "completed" || resultAfterFailure;
+      const unfinished =
+        completed &&
+        task.revision === assignment.unfinishedRevision &&
+        task.revision === assignment.taskRevision &&
+        newChildren.length === 0;
+      const state = unfinished || status === "interrupted" ? "interrupted" : completed ? "completed" : "failed";
       const deliveryError =
         !resultAfterFailure && assignment.deliveryId
           ? this.mailbox.getDelivery(assignment.deliveryId)?.delivery.error
@@ -3146,9 +3232,10 @@ export class ChannelService {
             state === "failed"
               ? (deliveryError ?? "The agent could not complete this task.")
               : state === "interrupted"
-                ? sourceText("error.backend.channelTaskStopped")
-                : // The owner of a routine's request reported that the run failed (`routine_report_failure`).
-                  (deliveryError ?? task.error),
+                ? unfinished
+                  ? sourceText("error.backend.channelTaskUnfinished")
+                  : sourceText("error.backend.channelTaskStopped")
+                : (deliveryError ?? task.error),
         });
         if (nextState === "completed" && task.rootTaskId === task.id)
           updated.push(

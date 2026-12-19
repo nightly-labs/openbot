@@ -431,8 +431,161 @@ const subagentStatus = (agentId: string, title: string, threadId?: string) =>
     .flatMap((message) => message.subagents ?? [])
     .find((subagent) => subagent.title === title)?.status;
 
+async function startChannelRequest(leadAgentId: string, text: string, ...others: string[]) {
+  const actor = { id: "member-e2e", name: "Owner" };
+  const channelId = randomUUID();
+  const { channels } = current.service;
+  await runCauseEffect(
+    channels.command(
+      {
+        type: "save",
+        operationId: randomUUID(),
+        channelId,
+        draft: {
+          name: "Corrections",
+          title: "Check the output",
+          instructions: "",
+          members: [leadAgentId, ...others].map((agentId) => ({ agentId })),
+          leadAgentId,
+        },
+      },
+      actor,
+    ),
+  );
+  await runCauseEffect(
+    channels.command(
+      {
+        type: "send",
+        operationId: randomUUID(),
+        channelId,
+        text,
+        recipientAgentId: leadAgentId,
+        replyToMessageId: null,
+        attachmentDraftIds: [],
+      },
+      actor,
+    ),
+  );
+  return { actor, channelId, channels };
+}
+
 try {
   await runCauseEffect(current.service.initialize());
+
+  await check("an unfinished channel correction pauses until the user continues it", async () => {
+    const worker = await createAgent("Editor");
+    const checks = loggedChecks().length;
+    const mark = loggedTurns().length;
+    const request = "Correct the date and add the heading Results to the report.";
+    const text = `${request} ${verdicts({ verdict: "continue", missing: "Add the missing report heading." }, { verdict: "done" })} ${plan(
+      {
+        steps: [],
+        commands: ["read report.md"],
+        answer: "I corrected the date. The report still has the old heading.",
+      },
+    )}`;
+    const { actor, channelId, channels } = await startChannelRequest(worker.id, text);
+    const task = await waitFor("the channel correction to settle", () =>
+      channels.store.tasks(channelId).find((item) => item.state === "completed" || item.state === "paused"),
+    );
+    assert.equal(task.state, "paused");
+    assert.match(task.error ?? "", /unfinished/);
+    assert.equal(turnsSince(mark).length, 1);
+    const first = loggedChecks().slice(checks);
+    assert.equal(first.length, 1);
+    assert.ok(first[0]?.text.includes(request));
+    assert.ok(first[0]?.text.includes("<answer>\nI corrected the date. The report still has the old heading."));
+    assert.ok(first[0]?.text.includes("read report.md"));
+    await runCauseEffect(
+      channels.command(
+        {
+          type: "resume",
+          operationId: randomUUID(),
+          channelId,
+          taskId: task.id,
+          recipientAgentId: null,
+        },
+        actor,
+      ),
+    );
+    const resumed = await waitFor("the new channel assignment to settle", () => {
+      const item = channels.store.task(channelId, task.id);
+      return item && item.revision > task.revision && (item.state === "completed" || item.state === "paused") && item;
+    });
+    assert.equal(resumed.state, "completed");
+    assert.equal(resumed.error, null);
+    assert.equal(loggedChecks().length - checks, 2);
+    assert.ok(loggedChecks().at(-1)?.text.includes("<earlier-answers>\n--- answer 1 ---\nI corrected the date."));
+    assert.equal(turnsSince(mark).length, 2);
+    await runCauseEffect(current.service.deleteAgent(worker.id));
+    return { before: task.state, after: resumed.state, checks: 2 };
+  });
+
+  await check("an unreadable finish verdict does not stop or repeat a channel task", async () => {
+    const worker = await createAgent("Reviewer");
+    const checks = loggedChecks().length;
+    const mark = loggedTurns().length;
+    const { channelId, channels } = await startChannelRequest(
+      worker.id,
+      `Read the title. ${verdicts("invalid verdict")} ${plan({ steps: [], commands: ["read title"], answer: "Final." })}`,
+    );
+    const task = await waitFor("the channel check to end", () =>
+      channels.store.tasks(channelId).find((item) => item.state === "completed" || item.state === "paused"),
+    );
+    assert.equal(task.state, "completed");
+    assert.equal(loggedChecks().length - checks, 1);
+    assert.equal(turnsSince(mark).length, 1);
+    await runCauseEffect(current.service.deleteAgent(worker.id));
+    return { state: task.state };
+  });
+
+  await check("an unfinished channel result keeps the lead waiting for the editor", async () => {
+    const lead = await createAgent("Coordinator");
+    const worker = await createAgent("Writer");
+    const checks = loggedChecks().length;
+    const release = join(root, "handoff-sent");
+    const { channelId, channels } = await startChannelRequest(
+      lead.id,
+      `Ask the writer to correct the title. ${plan({ steps: [], holdUntil: release, answer: "Waiting for the writer." })}`,
+      worker.id,
+    );
+    const assignment = await waitFor("the assignment of the lead", () =>
+      channels.store.assignments(channelId).find((item) => item.state === "running" && item.turnId),
+    );
+    assert.ok(assignment.turnId && assignment.requestMessageId);
+    const result = "The title still says Draft.";
+    const expectedResult = "The title must say Final.";
+    const task = `Correct the title. ${verdicts({ verdict: "continue", missing: "Replace Draft with Final." })} ${plan({
+      steps: [],
+      calls: [{ tool: "channel_result", arguments: { text: result } }],
+      noAnswer: true,
+    })}`;
+    await runCauseEffect(
+      channels.tool(channelId, lead.id, assignment.turnId, randomUUID(), "channel_assign", {
+        recipientAgentId: worker.id,
+        task,
+        expectedResult,
+        sourceMessageIds: [assignment.requestMessageId],
+      }),
+    );
+    await writeFile(release, "");
+    const child = await waitFor("the editor to report", () =>
+      channels.store
+        .tasks(channelId)
+        .find(
+          (item) => item.parentTaskId === assignment.taskId && (item.state === "completed" || item.state === "paused"),
+        ),
+    );
+    assert.equal(child.state, "paused");
+    const parent = channels.store.task(channelId, assignment.taskId);
+    assert.equal(parent?.state, "waiting");
+    const ran = loggedChecks().slice(checks);
+    assert.equal(ran.length, 1);
+    assert.ok(ran[0]?.text.includes(expectedResult));
+    assert.ok(ran[0]?.text.includes(`<answer>\n${result}`));
+    for (const agent of [lead, worker]) await runCauseEffect(current.service.deleteAgent(agent.id));
+    return { child: child.state, parent: parent.state, checks: ran.length };
+  });
 
   await check("a turn with open steps continues once, then the request completes", async () => {
     const agent = await createAgent("Finisher");
