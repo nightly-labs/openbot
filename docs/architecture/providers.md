@@ -1531,7 +1531,12 @@ Antigravity 1.3.0 keeps `session/prompt` open until its harness reports
 `STATE_FULLY_IDLE`. A background task can thus keep a turn open after answer text
 arrives. The adapter streams that text at once. A later tool or thought changes
 the same message to commentary. It does not use a quiet period or a usage update
-as proof that the turn ended.
+as proof that the turn ended. One exception: in a session that OpenBot does not keep (a routine run),
+after `routine_no_update` answers quiet, a turn that only running commands hold, with no new text,
+thought or tool step for 30 seconds, ends as completed without `session/cancel` (`#settleQuietTurn`).
+Antigravity 1.5.29 keeps the prompt open while such a command runs, so a quiet routine run held the
+agent's queue for up to 30 minutes (#29287). The routine run then closes its session, as it does after
+each run, so the open prompt does not reach a later turn.
 
 Stop sends `session/cancel`, ends the local turn, and saves unfinished tool calls
 as interrupted. Before the next message, `session/resume` rebuilds the harness

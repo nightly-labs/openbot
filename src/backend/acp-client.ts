@@ -290,6 +290,8 @@ const stoppedSessionPrompts = new Map<string, StoppedSessionPrompts>();
 
 const ACP_WORK_HOLD_QUIET_RELEASE_MS = 10 * 60_000;
 
+const ACP_QUIET_TURN_SETTLE_MS = 30_000;
+
 const ACP_BACKGROUND_TURN_QUIET_MS = 15_000;
 
 interface ShownTail {
@@ -396,6 +398,7 @@ interface AcpTurn {
   readonly steerLock: Semaphore.Semaphore;
   readonly unreadSteers: Map<string, boolean>;
   lastActivityAt: number;
+  replyActivityAt: number;
   modelRetries: number;
   answered: boolean;
   answer: Deferred.Deferred<void>;
@@ -3086,6 +3089,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       steerLock: Semaphore.makeUnsafe(1),
       unreadSteers: new Map(),
       lastActivityAt: Date.now(),
+      replyActivityAt: Date.now(),
       modelRetries: 0,
       answered: false,
       answer: Deferred.makeUnsafe(),
@@ -3490,6 +3494,42 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       ids.push(id);
     }
     return ids;
+  }
+
+  readonly #settleQuietTurn = Effect.fn("AcpAgentClient.settleQuietTurn")(function* (
+    this: AcpAgentClient,
+    thread: AcpThread,
+    turn: AcpTurn,
+  ) {
+    turn.replyActivityAt = Date.now();
+    for (;;) {
+      const quietFor = Date.now() - turn.replyActivityAt;
+      if (quietFor < ACP_QUIET_TURN_SETTLE_MS) {
+        yield* Effect.sleep(ACP_QUIET_TURN_SETTLE_MS - quietFor);
+        continue;
+      }
+      if (thread.activeTurn !== turn || turn.completing || turn.stopped || !turn.quietNoUpdate) return;
+      if (turn.toolItems.size === 0 || turn.providerError !== null || turn.failureCause !== null) return;
+      if (!this.#heldOnlyByCommands(turn)) {
+        turn.replyActivityAt = Date.now();
+        continue;
+      }
+      const task = turn.task;
+      yield* this.#completeTurn(thread, turn, "completed", null);
+      if (task) yield* Fiber.interrupt(task);
+      return;
+    }
+  });
+
+  #heldOnlyByCommands(turn: AcpTurn): boolean {
+    return (
+      turn.waitingOnUser === 0 &&
+      turn.openbotToolCalls === 0 &&
+      !turn.compacting &&
+      !turn.awaitingCommands &&
+      turn.steerReplies.length === 0 &&
+      [...turn.toolItems.values()].every((item) => item.toolKind === "execute" && item.status === "in_progress")
+    );
   }
 
   readonly #awaitSessionChange = Effect.fn("AcpAgentClient.awaitSessionChange")(function* (
@@ -3950,6 +3990,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     } else if (active && ++active.modelRetries === 1) {
       active.lastActivityAt = Date.now();
     }
+    if (active && showsReplyWork(active, update)) active.replyActivityAt = Date.now();
     if (update.sessionUpdate === "config_option_update") {
       thread.configOptions = update.configOptions;
       this.#publishSessionSettings(thread);
@@ -5955,7 +5996,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       );
     if (!isDynamicToolResult(result))
       return yield* providerFailure(new Error("OpenBot returned an invalid dynamic tool result."));
-    if (turn?.id === params.turnId && params.tool === ROUTINE_NO_UPDATE_TOOL) turn.quietNoUpdate = endsQuiet(result);
+    if (turn?.id === params.turnId && params.tool === ROUTINE_NO_UPDATE_TOOL) {
+      const thread = this.#threads.get(params.threadId);
+      const settles =
+        !turn.quietNoUpdate && this.#flavor.promptOpenForBackgroundTasks === true && thread?.keepsHistory === false;
+      turn.quietNoUpdate = endsQuiet(result);
+      if (settles && turn.quietNoUpdate && thread)
+        yield* Effect.forkIn(this.#settleQuietTurn(thread, turn), this.#scope);
+    }
     return yield* providerSync(() => result);
   });
 
@@ -6242,6 +6290,15 @@ function callsNoUpdateTool(
       namespace.tools.some((tool) => tool.name === ROUTINE_NO_UPDATE_TOOL) &&
       title != null &&
       namesBridgeTool(title, namespace.name, ROUTINE_NO_UPDATE_TOOL, serverToolTitle),
+  );
+}
+
+function showsReplyWork(turn: AcpTurn, update: SessionUpdate): boolean {
+  if (update.sessionUpdate === "tool_call_update") return turn.toolItems.get(update.toolCallId)?.toolKind !== "execute";
+  return (
+    update.sessionUpdate === "agent_message_chunk" ||
+    update.sessionUpdate === "agent_thought_chunk" ||
+    update.sessionUpdate === "tool_call"
   );
 }
 
