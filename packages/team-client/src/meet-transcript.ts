@@ -50,11 +50,21 @@ export function meetWorkNote(message: {
 
 export type MeetAction = "leave" | "reconnect" | `retry ${string}`;
 
-const invite =
-  /^(?:(?:\/meet|join(?:\s+here)?:?)\s+)?https:\/\/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})\/?(?:[?#]\S*)?$/iu;
+const invite = /(?:^|\s)https:\/\/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})\/?(?:[?#]\S*)?[.,]?(?=\s|$)/iu;
+const joinEnglish =
+  /^(?:(?:can|could) you )?(?:please )?join(?: here| (?:(?:the|this) )?(?:call|meeting))?(?: and take notes)?$/iu;
+const joinPolish =
+  /^(?:prosz[ęe],? )?(?:do[łl][ąa]cz|wejd[źz])(?: prosz[ęe])?(?: tutaj| do (?:tej )?rozmowy| do (?:tego )?(?:spotkania|calla)| na (?:to )?spotkanie| na (?:ten )?calla?)?(?: i (?:zr[óo]b notatki|notuj))?$/iu;
 
 export function meetCode(text: string) {
-  return invite.exec(text.trim())?.[1]?.toLowerCase();
+  const match = invite.exec(text);
+  if (!match) return;
+  const before = text.slice(0, match.index).trim();
+  const after = text.slice(match.index + match[0].length).trim();
+  if (before && after) return;
+  const request = (before || after).replace(/\s+/gu, " ").replace(/[.!?:]$/u, "");
+  if ((!before && !after) || /^\/meet$/iu.test(before) || joinEnglish.test(request) || joinPolish.test(request))
+    return match[1]?.toLowerCase();
 }
 
 export function meetCommand(input: {

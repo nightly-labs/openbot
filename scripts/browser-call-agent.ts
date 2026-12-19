@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
@@ -495,6 +496,8 @@ export async function checkMeetDelivery(
     const meeting = threads.create({ agentId, title: "Call", origin: "agent", titleSource: "agent" });
     threads.rename(meeting.threadId, "Renamed");
     await delivered(await runCauseEffect(service.sendMessage({ agentId, text: link })), link);
+    const chat = await runCauseEffect(service.readConversation(agentId));
+    assert(chat.messages.some((item) => item.author === "assistant" && item.text === "Guest call guidance received."));
     await delivered(await runCauseEffect(service.sendQueuedMessage({ agentId, text })), text);
     await delivered(await runCauseEffect(service.sendMessage({ agentId, text, taskId: other.taskId })), text);
     const team = new TeamStore(join(folder, "team.json"));
@@ -1033,6 +1036,7 @@ export async function testTranscript(
               assert.equal(task.liveMeeting, enabled ? true : undefined);
             }
           }
+          const invite = "https://meet.google.com/abc-defg-hij\nDołącz do tego calla";
           const post = (role: "admin" | "member", enabled: boolean, text = "/meet reconnect") => {
             const session = team.openRemoteSession({
               sessionId: crypto.randomUUID(),
@@ -1059,7 +1063,7 @@ export async function testTranscript(
               },
               body: JSON.stringify({
                 text,
-                replyToMessageId: id,
+                replyToMessageId: text.startsWith("/meet ") ? id : null,
                 clientMessageId: crypto.randomUUID(),
               }),
             });
@@ -1068,6 +1072,8 @@ export async function testTranscript(
           const attachment = fileId ?? crypto.randomUUID();
           const retry = `/meet retry ${crypto.randomUUID()}`;
           for (const denied of [
+            await post("member", true, invite),
+            await post("admin", false, invite),
             await post("member", true, retry),
             await post("admin", false, retry),
             await post("member", true),
@@ -1089,6 +1095,15 @@ export async function testTranscript(
           assert.equal(calls().at(-1)?.id, conversationMessageId(receipt, agent.id));
           assert.equal(calls().length, count + 1);
           assert.equal(receipt.deliveries.length, 0);
+          while (calls().at(-1)?.phase === "joining")
+            await once(agents, "event", { signal: AbortSignal.timeout(5000) });
+          assert.equal(calls().at(-1)?.phase, "failed");
+          const invited = await post("admin", true, invite);
+          assert.equal(invited.status, 202);
+          const invitation = await invited.json();
+          assert(isQueuedMessageReceipt(invitation));
+          assert.equal(invitation.deliveries.length, 0);
+          assert.equal(calls().length, count + 2);
         } finally {
           await runCauseEffect(server.stop());
         }
@@ -1096,7 +1111,7 @@ export async function testTranscript(
       checkBrowserRetry: async () => {
         assert(!replies);
         const sender = { id: "organizer", name: "Organizer" };
-        for (const scenario of ["blocked", "expired", "unrelated", "ended"]) {
+        for (const scenario of ["blocked", "signed-in", "expired", "unrelated", "ended"]) {
           const { id: agentId } = await runCauseEffect(store.createAgent({ ...profile, name: scenario }));
           const threadId = store.ensureThreadIdNow(agentId);
           const start = Date.now() - (scenario === "expired" ? 3600000 : 10000);
@@ -1112,10 +1127,15 @@ export async function testTranscript(
               ...(author === "system" ? { itemType: "call-status" } : {}),
             });
           }
-          add("user", "join here https://meet.google.com/abc-defg-hij");
-          add("assistant", "Google Meet blocked my request to join.");
-          add("user", "try again");
-          add("assistant", "Google Meet blocked my second attempt.");
+          if (scenario === "signed-in") {
+            add("user", "Dołącz do spotkania https://meet.google.com/abc-defg-hij");
+            add("assistant", "Nie dołączyłem do rozmowy. Meet pokazuje, że już jesteś w rozmowie.");
+          } else {
+            add("user", "join here https://meet.google.com/abc-defg-hij");
+            add("assistant", "Google Meet blocked my request to join.");
+            add("user", "try again");
+            add("assistant", "Google Meet blocked my second attempt.");
+          }
           if (scenario === "unrelated") {
             add("user", "Check my calendar.");
             add("assistant", "Google Meet blocked calendar access.");
@@ -1128,8 +1148,9 @@ export async function testTranscript(
             changedMessages: history,
             eventType: "conversation.updated",
           });
-          const retry = () => runCauseEffect(agents.sendMessage({ agentId, text: "try again now" }, sender));
-          if (scenario !== "blocked") {
+          const text = scenario === "signed-in" ? "Spróbuj ponownie" : "try again now";
+          const retry = () => runCauseEffect(agents.sendMessage({ agentId, text }, sender));
+          if (scenario !== "blocked" && scenario !== "signed-in") {
             await assert.rejects(retry(), /is off in OpenBot/);
             continue;
           }

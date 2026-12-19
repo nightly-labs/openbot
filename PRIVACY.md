@@ -194,12 +194,14 @@ The account service also sends an event when it makes a new account (with the ap
 and when it saves the first website visit of an account. A payment event and a revenue event include
 that first visit when the account has one.
 
-## Google Meet in development
+## Google Meet
 
-With `OPENBOT_DEV_MEET=1`, a development host can join Google Meet as a guest when you send
-a meeting link by itself or after `/meet` in the main chat of an agent. Google receives the meeting code, the agent’s display name, and a video of the agent’s avatar.
+In an agent’s main chat, a Google Meet link by itself starts a guest join request.
+You can also send `/meet` before the link or a short join request in English or Polish before or after it.
+On a joined server, only the owner and administrators can start a call.
+The host opens a private tab without your Google sign-in. Google receives the meeting code, the agent’s display name, and a video of the agent’s avatar.
 Participants can see this name and picture. The picture includes a custom avatar if you set one.
-When Meet is off, the usual chat rules apply. OpenBot can send the link or `/meet` text to the chat model.
+Other messages with meeting links can go to the chat model. Older hosts without Meet support can also send the invitation to the model.
 The avatar stays in place. Its ring brightens with speech and shows when the agent prepares a reply.
 OpenBot does not use a physical camera or microphone. It keeps incoming audio in memory for transcription.
 By default, Parakeet transcribes speech on the host. The host user, server owner or an administrator can select a different model for new calls or for one live call.

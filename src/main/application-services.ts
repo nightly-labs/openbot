@@ -2792,25 +2792,18 @@ export async function createApplicationServices({
     cipher: secretCipher,
   });
   await runCauseEffect(geminiLiveKeys.load());
-  const meetModels =
-    !app.isPackaged && process.env.OPENBOT_DEV_MEET === "1"
-      ? createMeetModels(
-          join(app.getPath("userData"), "meet-model.json"),
-          () => voice,
-          () => voiceServer,
-        )
-      : undefined;
-  if (meetModels) await runCauseEffect(meetModels.load());
+  const meetModels = createMeetModels(
+    join(app.getPath("userData"), "meet-model.json"),
+    () => voice,
+    () => voiceServer,
+  );
+  await runCauseEffect(meetModels.load());
   const service: AgentService = new AgentService({
-    ...(meetModels
-      ? {
-          meet: {
-            browser,
-            models: meetModels,
-            transcribe: (pcm, modelId) => transcribeMeet(voice, voiceServer, pcm, modelId),
-          },
-        }
-      : {}),
+    meet: {
+      browser,
+      models: meetModels,
+      transcribe: (pcm, modelId) => transcribeMeet(voice, voiceServer, pcm, modelId),
+    },
     store,
     mailbox,
     browser,
@@ -3073,8 +3066,7 @@ export async function createApplicationServices({
       }),
     tables,
   });
-  if (service.meetEnabled)
-    teardown.push(TEARDOWN_ORDER.meet, "the Meet call", () => Effect.runPromise(service.stopMeet()));
+  teardown.push(TEARDOWN_ORDER.meet, "the Meet call", () => Effect.runPromise(service.stopMeet()));
   teardown.push(TEARDOWN_ORDER.service, "the agent service", () => runCauseEffect(service.stop()));
   const agentEventHandlers: Array<(event: AgentEvent) => void> = [];
   const dispatchAgentEvent = (event: AgentEvent) => {
