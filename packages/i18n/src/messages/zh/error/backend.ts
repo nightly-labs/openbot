@@ -78,6 +78,8 @@ export const messages = {
     "压缩此对话超时，因此 OpenBot 已停止它。对话没有变化。等待中的消息现在会发送给智能体。",
   "error.backend.providerModelAtCapacity":
     "该模型已满载。提供方会在几分钟后重试。要立即继续，请停止本轮并选择其他模型。",
+  "error.backend.providerRateLimited":
+    "服务商目前正在限制请求。它会等待后重试，可能需要几分钟。要立即继续，请停止本轮并选择其他模型。",
   "error.backend.providerRetrying":
     "提供方已 {attempts} 次未能完成这个请求，正在重试。如果智能体没有继续，请停止本轮。",
   "error.backend.providerRetryingLargeContext":

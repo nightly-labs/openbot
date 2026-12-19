@@ -187,8 +187,15 @@ const GAVE_UP_RETRY_LIMIT = 64;
 const CAPACITY_CAUSE: CauseCode = "provider_unavailable";
 const MODEL_AT_CAPACITY = /\bmodel is at capacity\b/iu;
 
+const TOO_MANY_REQUESTS = 429;
+
 function modelAtCapacity(error: DynamicRecord | null, details: string | null): boolean {
   return error?.codexErrorInfo === "serverOverloaded" || (details !== null && MODEL_AT_CAPACITY.test(details));
+}
+
+function codexRateLimited(error: DynamicRecord | null): boolean {
+  const disconnected = getRecord(getRecord(error, "codexErrorInfo"), "responseStreamDisconnected");
+  return disconnected?.httpStatusCode === TOO_MANY_REQUESTS;
 }
 const ENDED_TURN_LIMIT = 256;
 const LOOP_RESTART_WINDOW_MS = 60 * 60_000;
@@ -542,6 +549,7 @@ export class TurnLifecycle {
   readonly #retriedAnswers = new Map<string, Set<string>>();
   readonly #lastTurnItems = new Map<string, string>();
   readonly #capacityNotices = new Set<string>();
+  readonly #rateLimitNotices = new Set<string>();
   readonly #retryNotices = new Set<string>();
   readonly #gaveUpRetries = new Map<string, number>();
   readonly #runningTurns = new Map<string, RunningTurn>();
@@ -886,6 +894,7 @@ export class TurnLifecycle {
     this.#retriedAnswers.clear();
     this.#lastTurnItems.clear();
     this.#capacityNotices.clear();
+    this.#rateLimitNotices.clear();
     this.#retryNotices.clear();
     this.#limitedTurns.clear();
     this.#unreadReports.clear();
@@ -955,6 +964,7 @@ export class TurnLifecycle {
       this.#retriedAnswers.delete(turnId);
       this.#lastTurnItems.delete(turnId);
       this.#capacityNotices.delete(turnId);
+      this.#rateLimitNotices.delete(turnId);
       this.#retryNotices.delete(turnId);
       const compactionFailure = this.#compactionFailures.get(turnId);
       this.#compactionFailures.delete(turnId);
@@ -2021,6 +2031,7 @@ export class TurnLifecycle {
     const delta = notification.method === "item/reasoning/summaryPartAdded" ? "\n\n" : getString(params, "delta");
     if (!turnId || !itemId || delta === null || this.#compaction.isCompactionTurn(threadId, turnId)) return;
     this.#capacityNotices.delete(turnId);
+    this.#rateLimitNotices.delete(turnId);
     this.#retryNotices.delete(turnId);
     this.#itemTurns.set(itemId, turnId);
     const publicThreadId = this.#conversation.publicThreadId(agentId, threadId);
@@ -2632,6 +2643,7 @@ export class TurnLifecycle {
             getString(params, "turnId"),
             source.provider,
             modelAtCapacity(error, details) ? (details ?? message) : null,
+            source.provider === "codex" && codexRateLimited(error),
           );
           return;
         }
@@ -2976,6 +2988,7 @@ export class TurnLifecycle {
     turnId: string | null,
     provider: AgentClient["provider"],
     capacityMessage: string | null,
+    rateLimited: boolean,
   ): void {
     if (!agentId || !threadId || !turnId || !this.#runningTurns.has(turnId)) return;
     if (this.#failoverTurns.get(turnId)?.movesToBackup) return;
@@ -2986,29 +2999,35 @@ export class TurnLifecycle {
       provider,
       attempts,
       atCapacity,
+      rateLimited,
       usedPercent: this.#compaction.usedPercent(threadId),
     });
     if (atCapacity) {
       if (this.#capacityNotices.has(turnId)) return;
       this.#capacityNotices.add(turnId);
       if (this.#movesToBackupAtCapacity(agentId, threadId, turnId, provider, capacityMessage)) return;
+    } else if (rateLimited) {
+      if (this.#rateLimitNotices.has(turnId) || this.#capacityNotices.has(turnId)) return;
+      this.#rateLimitNotices.add(turnId);
     } else {
       if (attempts < RETRY_NOTICE_ATTEMPTS || this.#retryNotices.has(turnId)) return;
       this.#retryNotices.add(turnId);
     }
     this.#deltas.flushTurn(turnId);
-    const compacts = !atCapacity && this.#compaction.retrying(threadId);
+    const compacts = !atCapacity && !rateLimited && this.#compaction.retrying(threadId);
     const percent = this.#compaction.usedPercent(threadId);
     this.#hooks.emitError(
       "agent_warning",
       atCapacity
         ? sourceText("error.backend.providerModelAtCapacity")
-        : compacts && percent !== null
-          ? sourceText("error.backend.providerRetryingLargeContext", {
-              attempts: String(attempts),
-              percent: String(percent),
-            })
-          : sourceText("error.backend.providerRetrying", { attempts: String(attempts) }),
+        : rateLimited
+          ? sourceText("error.backend.providerRateLimited")
+          : compacts && percent !== null
+            ? sourceText("error.backend.providerRetryingLargeContext", {
+                attempts: String(attempts),
+                percent: String(percent),
+              })
+            : sourceText("error.backend.providerRetrying", { attempts: String(attempts) }),
       agentId,
       {
         provider,
@@ -3412,6 +3431,7 @@ export class TurnLifecycle {
       this.#retriedAnswers.delete(turnId);
       this.#lastTurnItems.delete(turnId);
       this.#capacityNotices.delete(turnId);
+      this.#rateLimitNotices.delete(turnId);
       this.#retryNotices.delete(turnId);
       const imageLimitChat = this.#imageLimitChat(agentId, threadId, turnId);
       const imageLimitRepeated =
@@ -4342,6 +4362,7 @@ export class TurnLifecycle {
     this.#retriedAnswers.delete(turnId);
     this.#lastTurnItems.delete(turnId);
     this.#capacityNotices.delete(turnId);
+    this.#rateLimitNotices.delete(turnId);
     this.#retryNotices.delete(turnId);
     this.#reportedFailures.delete(turnId);
     this.#quietEmptyAnswers.delete(turnId);
