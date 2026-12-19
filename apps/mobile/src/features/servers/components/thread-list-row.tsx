@@ -7,6 +7,7 @@ import Animated, { Easing, FadeIn, ReduceMotion } from "react-native-reanimated"
 import { useCSSVariable, useUniwind } from "uniwind";
 import { AGENT_WAIT_STATE } from "@/features/agents/components/agent-wait-badge";
 import { ThinkingTextGradient } from "@/features/chat/components/thinking-text-gradient";
+import { useContextCompaction } from "@/features/chat/components/use-context-usage";
 import { leafActions, sameMenu } from "@/features/servers/components/task-list-row";
 import { ThreadAgentAvatar } from "@/features/servers/components/thread-agent-avatar";
 import { agentTaskHoldText, agentTaskStatus } from "@/features/servers/model/agent-task-text";
@@ -32,6 +33,7 @@ interface ThreadRowMenu {
 }
 
 interface ThreadListRowProps {
+  serverId: string;
   task: AgentTask;
   unread: number;
   wait: MobileAgentWaitReason | null;
@@ -45,6 +47,7 @@ interface ThreadListRowProps {
 export const ThreadListRow = memo(
   ThreadListRowContent,
   (previous, next) =>
+    previous.serverId === next.serverId &&
     previous.task === next.task &&
     previous.unread === next.unread &&
     previous.wait === next.wait &&
@@ -60,6 +63,7 @@ function threadStatusText(
   state: ThreadLiveState,
   unread: number,
   wait: MobileAgentWaitReason | null,
+  compacting: boolean,
   t: MobileTranslate,
   errorMessage: (error: unknown, fallback: string) => string,
 ): string {
@@ -69,11 +73,24 @@ function threadStatusText(
   if (state === "problem")
     return task.error?.trim() ? errorMessage(task.error, agentTaskStatus(task, t)) : agentTaskStatus(task, t);
   if (state === "waiting")
-    return (task.hold && task.hold !== "task-limit" ? agentTaskHoldText(task, 0, t) : null) ?? agentTaskStatus(task, t);
+    return (
+      (task.hold && task.hold !== "task-limit" ? agentTaskHoldText(task, 0, t, compacting) : null) ??
+      agentTaskStatus(task, t)
+    );
   return task.outcome === "completed" ? t("mobile.server.threads.state.done") : agentTaskStatus(task, t);
 }
 
-function ThreadListRowContent({ task, unread, wait, placement, agent, onPress, menu, slotWidth }: ThreadListRowProps) {
+function ThreadListRowContent({
+  serverId,
+  task,
+  unread,
+  wait,
+  placement,
+  agent,
+  onPress,
+  menu,
+  slotWidth,
+}: ThreadListRowProps) {
   const { t, format, errorMessage } = useText();
   const { theme } = useUniwind();
   const [primaryColor, secondaryColor, mutedColor, accentColor, dangerColor, warningColor] = useCSSVariable([
@@ -98,7 +115,11 @@ function ThreadListRowContent({ task, unread, wait, placement, agent, onPress, m
   const [measuredWidth, setMeasuredWidth] = useState<number>();
   const width = slotWidth ?? measuredWidth;
   const state = threadLiveState(task, unread, wait);
-  const status = threadStatusText(task, state, unread, wait, t, errorMessage);
+  const compaction = useContextCompaction(
+    { serverId, agentId: task.agentId, task: { taskId: task.id, threadId: task.threadId } },
+    task.threadId,
+  );
+  const status = threadStatusText(task, state, unread, wait, compaction?.status === "running", t, errorMessage);
   const statusColor =
     state === "needsYou" ? warning : state === "unread" ? accent : state === "problem" ? danger : muted;
   const when = formatUpdatedAt(task.closedAt ?? task.updatedAt, format);
