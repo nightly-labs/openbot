@@ -871,6 +871,35 @@ try {
     return { answers: answers.length };
   });
 
+  await check("a next step after a request to the user still continues", async () => {
+    const agent = await createAgent("Asker");
+    const answers = [
+      "Tests pass. Let me check the logs.",
+      "Send me the log. Now I'll check it.",
+      "Tell me which format you prefer. I'll check the logs now.",
+      "Name resolution failed. I'll fix it.",
+      "Give me a moment. I'll check it.",
+      "Give me a sec — I'll look into it.",
+      "Give me a few minutes. I'll check it.",
+      "Give me 5 minutes. I'll check it.",
+      "Give me some time. I'll look into it.",
+      "Give me a bit more time. I'll check it.",
+      "Give me a few more minutes. I'll check it.",
+      "Give me two minutes. I'll check it.",
+    ];
+    for (const answer of answers) {
+      const mark = loggedTurns().length;
+      const id = await send(agent.id, `Do it. ${plan({ steps: [], answer }, { steps: [], answer: "It is done." })}`);
+      assert.equal(await settled(id), "completed");
+      assert.deepEqual(
+        turnsSince(mark).map((turn) => turn.note),
+        [false, true],
+        `One next-step continuation turn runs after: ${answer}`,
+      );
+    }
+    return { answers: answers.length };
+  });
+
   await check("a short line that starts an action now continues", async () => {
     const agent = await createAgent("Announcer");
     const answers = [
@@ -909,6 +938,23 @@ try {
     assert.equal(continuationLines(agent.id).length, 0);
     return { answers: answers.length };
   };
+
+  await check("an offer that needs the user's input does not continue or start a finish check", async () => {
+    const checks = loggedChecks().length;
+    const result = await answersDoNotContinue("Offer", [
+      "This thread is for the launch notes. Tell me the topic. I'll look into it.",
+      "This thread is for the launch notes. Tell me the topic and I will pick it up.",
+      "Just tell me the topic - I'll look into it.",
+      "Send me a topic — I'll start on it.",
+      "Tell me the topic: I will search for it.",
+      "Let me know the topic. I'll check it out.",
+      "Me diga o tema. Vou pesquisar isso.",
+      "Give me the meeting time. I'll check it.",
+      "Give me a bit more detail. I'll look into it.",
+    ]);
+    assert.equal(loggedChecks().length, checks, "No finish check runs.");
+    return result;
+  });
 
   await check("a future check-in starts no immediate work or finish check", async () => {
     const checks = loggedChecks().length;

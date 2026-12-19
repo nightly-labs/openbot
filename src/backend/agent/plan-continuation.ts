@@ -149,9 +149,29 @@ function asksToContinue(answer: string | undefined): boolean {
   return ASKS_TO_CONTINUE.test(lastLine(answer));
 }
 
+const ASKS_FOR_INPUT =
+  /^(?:(?:just|so|then|ok(?:ay)?|ent[ãa]o|[ée]\s+s[óo])[,:]?\s+)*(?:please\s+|por\s+favor[,]?\s+)?(?:(?:tell|send|show)\s+me|give\s+me(?!(?:\s+(?:just|a|an|half|one|two|three|four|five|ten|fifteen|twenty|thirty|few|couple|of|some|another|more|little|bit|\d+))*\s+(?:moments?|secs?|seconds?|minutes?|mins?|bit|while|time|hours?)(?:(?=\s*(?:[.!…,;:—–-]|$))|\s+(?:to|and|so|then|please|while)(?!\p{L})))|let\s+me\s+know|(?:share|choose|pick|name)\s+(?:the|a|an|one|which|what|your|any)|(?:me\s+)?(?:diga|fala|fale|avise|manda|mande|envie|conte|mostre)|escolha)(?!\p{L})/iu;
+const REFERS_BACK =
+  /(?:^|[^\p{L}'’])(?:it|that|this|them|those|these|one|there|isso|nisso|disso|ele|ela|nele|nela|dele|dela|daí|dai)(?!\p{L})|-(?:lo|la|los|las)(?!\p{L})/iu;
+const ACTS_NOW = /(?:^|[^\p{L}])(?:now|agora|já)(?!\p{L})/iu;
+
+function offersWorkOnUserInput(answer: string | undefined): boolean {
+  const sentences = (answer ?? "")
+    .replace(/[*_`>#]/g, "")
+    .trim()
+    .split(/(?<=[.!…])\s+|\n+/u)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length > 0);
+  const closing = sentences.at(-1) ?? "";
+  if (!REFERS_BACK.test(closing) || ACTS_NOW.test(closing) || NAMES_NEXT_STEP.test(closing)) return false;
+  return ASKS_FOR_INPUT.test(closing) || ASKS_FOR_INPUT.test(sentences.at(-2) ?? "");
+}
+
 export function waitsForUser(answer: string | undefined): boolean {
   const line = lastLine(answer);
-  return (/[?？]/.test(line) && !ASKS_TO_CONTINUE.test(line)) || WAITS_FOR_USER.test(line);
+  return (
+    (/[?？]/.test(line) && !ASKS_TO_CONTINUE.test(line)) || WAITS_FOR_USER.test(line) || offersWorkOnUserInput(answer)
+  );
 }
 
 const FUTURE_CHECK_IN =
