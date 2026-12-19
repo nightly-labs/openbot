@@ -1459,6 +1459,14 @@
     padding-inline-end: calc(var(--openbot-space-2) + var(--window-controls-end, 0px));
   }
 
+  .app-frame[data-narrow-pane="conversation"] .conversation-header[data-model-fit="icon"] .conversation-title {
+    padding-inline: 10px 4px;
+  }
+
+  .app-frame[data-narrow-pane="conversation"] .conversation-header .tab-shape::before {
+    display: none;
+  }
+
   .app-frame[data-narrow-pane="conversation"] .side-panel-docked:not(.side-panel-maximized) > .side-panel-header {
     top: var(--left-header-height, 38px);
   }
