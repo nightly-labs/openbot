@@ -1030,8 +1030,15 @@ export function fallbackRole(node: CdpResult): string {
   if (attributes.type === "radio") return "radio";
   if (attributes.type === "range") return "slider";
   if (attributes.type === "number") return "spinbutton";
-  if (["button", "submit", "reset", "image"].includes(attributes.type ?? "")) return "button";
+  if (["button", "submit", "reset", "image", "file"].includes(attributes.type?.toLowerCase() ?? "")) return "button";
   return "textbox";
+}
+
+function isFileInput(node: CdpResult): boolean {
+  return (
+    (stringValue(node.localName) || stringValue(node.nodeName)).toLowerCase() === "input" &&
+    nodeAttributes(node.attributes).type?.toLowerCase() === "file"
+  );
 }
 
 export function controlIdentity(
@@ -1040,13 +1047,34 @@ export function controlIdentity(
   visibleText: string,
 ): { role: string; name: string } {
   if (ax && ax.ignored !== true) {
-    return { role: axValue(ax.role).toLowerCase() || fallbackRole(node), name: axValue(ax.name).slice(0, 500) };
+    const axRole = axValue(ax.role).toLowerCase();
+    return {
+      role: isFileInput(node) && !ACTIONABLE_ROLES.has(axRole) ? "button" : axRole || fallbackRole(node),
+      name: axValue(ax.name).slice(0, 500),
+    };
   }
   const attributes = nodeAttributes(node.attributes);
   const role = fallbackRole(node);
   const value = stringValue(node.localName) === "input" && role === "button" ? attributes.value || attributes.alt : "";
   const name = attributes["aria-label"] || visibleText || value || attributes.placeholder || attributes.title || "";
   return { role, name: name.slice(0, 500) };
+}
+
+// Strict snapshots include file inputs with a normalized accessibility role.
+// Resolve their refs with the same identity, without relaxing visibility checks.
+export function controlFingerprintIdentity(
+  node: CdpResult,
+  ax: CdpResult | undefined,
+  visibleText: string,
+  drawnOnly: boolean,
+): { role: string; name: string } {
+  if (drawnOnly || (ax && ax.ignored !== true && isFileInput(node))) {
+    return controlIdentity(node, ax, visibleText);
+  }
+  return {
+    role: ax ? axValue(ax.role).toLowerCase() || fallbackRole(node) : fallbackRole(node),
+    name: ax ? axValue(ax.name).slice(0, 500) : "",
+  };
 }
 
 function nodeAttributes(value: unknown): Record<string, string> {
