@@ -7,7 +7,7 @@ import {
 import { sourceText } from "@openbot/i18n/source";
 
 const MINIMUM_INTERVAL_MS = ROUTINE_MINIMUM_INTERVAL_MINUTES * 60_000;
-const MAX_SEARCH_DAYS = 366 * 5;
+const MAX_SEARCH_DAYS = 366 * 8;
 const formatterCache = new Map<string, Intl.DateTimeFormat>();
 const ZONED_PARTS_LIMIT = 20_000;
 const zonedPartsCache = new Map<string, Map<number, Readonly<CalendarParts>>>();
@@ -262,7 +262,7 @@ function nextCronOccurrence(spec: CronSpec, timezone: string, after: Date): Date
     }
     if (repeatedCandidate) return repeatedCandidate;
   }
-  throw new RoutineInputError(sourceText("error.backend.routineNoOccurrence"));
+  throw new RoutineInputError(sourceText("error.backend.routineScheduleInvalid"));
 }
 
 function zonedDateTimeCandidates(parts: CalendarParts, timezone: string): Date[] {
