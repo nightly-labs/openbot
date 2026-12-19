@@ -25,6 +25,7 @@ export function createRailHoverCard() {
   let anchor: HTMLElement | undefined;
   let content: HTMLElement | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let pointerInside = false;
   const show = () => {
     if (activeCardClose !== close) activeCardClose?.();
     activeCardClose = close;
@@ -66,12 +67,22 @@ export function createRailHoverCard() {
       content = element;
     },
     enter: () => {
+      pointerInside = true;
       const group = place()?.group;
       settle(true, group && panelShownInGroup(group) ? 0 : OPEN_DELAY);
     },
-    keep: () => clearTimeout(timer),
+    keep: () => {
+      pointerInside = true;
+      clearTimeout(timer);
+    },
     leave: (event: PointerEvent) => {
+      pointerInside = false;
       if (!pressed() && !typingIn(content)) settle(false, movesToRail(event) ? 0 : CLOSE_DELAY);
+    },
+    focusLeave: (event: FocusEvent) => {
+      const next = event.relatedTarget;
+      if (next instanceof Node && content?.contains(next)) return;
+      if (open() && !pressed() && !pointerInside) settle(false, CLOSE_DELAY);
     },
     press: () => {
       if (open() && pressed()) {
@@ -108,6 +119,7 @@ function RailHoverCardContent(props: { card: RailHoverCard; class: string; title
         if (props.card.inAnchor(event.detail.originalEvent.target)) event.preventDefault();
       }}
       onPointerEnter={props.card.keep}
+      onFocusOut={props.card.focusLeave}
       onPointerLeave={props.card.leave}
     >
       <Popover.Title id={titleId} class="sr-only">
