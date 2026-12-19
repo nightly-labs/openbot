@@ -20,6 +20,7 @@ import {
   type VaultLogin,
   type VaultWebsite,
   websiteMatchesOrigin,
+  websiteMatchRank,
 } from "../backend/password-vault";
 import { installedManagedCli, installOnePasswordCli } from "./onepassword-cli-installer";
 import type { OnePasswordConnectorRecord, OnePasswordConnectorStore } from "./onepassword-connector-store";
@@ -439,7 +440,11 @@ export class OnePasswordConnectorService implements PasswordVault {
       const generation = this.#generation;
       const index = yield* this.#readIndex();
       const client = yield* this.#clientForToken();
-      const matches = index.logins.filter((login) => login.websites.some((site) => websiteMatchesOrigin(site, origin)));
+      const matches = index.logins
+        .map((login) => ({ login, rank: Math.max(0, ...login.websites.map((site) => websiteMatchRank(site, origin))) }))
+        .filter(({ rank }) => rank > 0)
+        .sort((a, b) => b.rank - a.rank)
+        .map(({ login }) => login);
       const items = yield* Effect.forEach(
         matches.slice(0, MAX_LISTED_LOGINS),
         (login) =>
