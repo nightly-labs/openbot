@@ -528,16 +528,17 @@ try {
   });
   const entryFields = "Each backupModels.order entry takes only: provider, model, providerAccountId, reasoningEffort.";
   pass(
-    "A field that update_profile does not take is refused with the fields that its object takes",
+    "A field that update_profile does not take is refused with the fields that its object takes and the refused field name, not its value",
     refused(
       extraBackupField,
       `Remove unsupported profile fields. backupModels takes only: automatic, order. ${entryFields}`,
     ) &&
       refused(extraEntryField, `Remove unsupported profile fields. ${entryFields}`) &&
       refused(extraToolField, "Remove unsupported profile fields. update_profile takes only: agentId, name,") &&
-      [extraBackupField, extraEntryField, extraToolField].every(
-        (call) => !call.text.includes("effortLevel") && !call.text.includes("fallbackModels"),
-      ),
+      refused(extraBackupField, "Refused fields: models.") &&
+      refused(extraEntryField, "Refused fields: effortLevel.") &&
+      refused(extraToolField, "Refused fields: fallbackModels.") &&
+      [extraBackupField, extraEntryField, extraToolField].every((call) => !call.text.includes(MODEL)),
     [extraBackupField, extraEntryField, extraToolField].map((call) => call.text).join("\n"),
   );
   const afterFailures = storedAgent(worker.id);
