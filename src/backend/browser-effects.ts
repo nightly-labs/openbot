@@ -4,6 +4,8 @@ export class BrowserOperationError extends Schema.TaggedError<BrowserOperationEr
   cause: Schema.Defect(),
 }) {}
 
+export class BrowserHttpSignInInactiveError extends Error {}
+
 export function browserFailure(cause: unknown): BrowserOperationError {
   return cause instanceof BrowserOperationError ? cause : new BrowserOperationError({ cause });
 }
