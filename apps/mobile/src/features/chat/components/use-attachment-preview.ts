@@ -40,14 +40,13 @@ export function useAttachmentPreview(serverId: string, attachment: AttachmentSum
   const file = useMediaFile(serverId, attachment, false);
   const remoteContent = useRemoteChatContent(serverId);
   const [opening, setOpening] = useState(false);
+  const download = () => requestFile(queryKeys.chatMediaFile(serverId, attachment.id), file.refetch);
 
   async function open() {
     if (!kind) return;
     setOpening(true);
     try {
-      const result = file.data
-        ? { data: file.data, error: null }
-        : await requestFile(queryKeys.chatMediaFile(serverId, attachment.id), () => file.refetch());
+      const result = file.data ? { data: file.data, error: null } : await download();
       if (result.error) throw result.error;
       if (!result.data) throw new Error(t("mobile.chat.attachment.unavailable"));
       await openFilePreview(
@@ -62,5 +61,5 @@ export function useAttachmentPreview(serverId: string, attachment: AttachmentSum
     }
   }
 
-  return { kind, opening, open: () => void open() };
+  return { kind, opening, download, open: () => void open() };
 }
