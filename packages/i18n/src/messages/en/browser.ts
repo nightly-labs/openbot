@@ -43,6 +43,7 @@ export const messages = defineMessages("browser", {
   "browser.goBack": "Go back",
   "browser.goForward": "Go forward",
   "browser.reload": "Reload page",
+  "browser.reloadWarning": "Reloading clears unsaved entries and can reset a security check.",
   "browser.stopLoading": "Stop loading",
   "browser.recording.label": "Browser recording active",
   "browser.recording.badge": "REC",

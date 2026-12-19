@@ -10,6 +10,8 @@ export const messages = {
   "mobile.browser.trackpadMode": "Modalità touchpad",
   "mobile.browser.recenterPointer": "Riporta il puntatore al centro",
   "mobile.browser.reload": "Aggiorna la pagina",
+  "mobile.browser.reloadWarning":
+    "Se ricarichi la pagina, perderai i dati non salvati e potresti dover ripetere la verifica di sicurezza.",
   "mobile.browser.previousPage": "Pagina indietro",
   "mobile.browser.nextPage": "Pagina avanti",
   "mobile.browser.share": "Condividi",

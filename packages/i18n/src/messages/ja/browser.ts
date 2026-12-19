@@ -44,6 +44,8 @@ export const messages = {
   "browser.goBack": "戻る",
   "browser.goForward": "進む",
   "browser.reload": "ページを再読み込み",
+  "browser.reloadWarning":
+    "再読み込みすると、未保存の入力内容が消えます。セキュリティ確認が最初からやり直しになる場合があります。",
   "browser.stopLoading": "読み込みを停止",
   "browser.recording.label": "ブラウザーを録画中",
   "browser.recording.badge": "録画",

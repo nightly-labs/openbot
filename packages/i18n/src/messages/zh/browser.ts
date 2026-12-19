@@ -44,6 +44,7 @@ export const messages = {
   "browser.goBack": "返回",
   "browser.goForward": "前进一页",
   "browser.reload": "重新加载页面",
+  "browser.reloadWarning": "重新加载会清除未保存的输入内容，还可能重置安全验证。",
   "browser.stopLoading": "终止加载",
   "browser.recording.label": "浏览器录制进行中",
   "browser.recording.badge": "REC",

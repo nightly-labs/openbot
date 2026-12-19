@@ -50,6 +50,7 @@ export function serverSupportsCapability(
       capability === "browser-view" ||
       capability === "browser-view-clipboard" ||
       capability === "browser-user-control" ||
+      capability === "browser-takeover-reload" ||
       capability === "browser-sign-in" ||
       capability === "browser-http-sign-in" ||
       capability === "browser-element-notes" ||

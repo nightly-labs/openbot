@@ -44,6 +44,8 @@ export const messages = {
   "browser.goBack": "Zurück",
   "browser.goForward": "Vorwärts",
   "browser.reload": "Seite neu laden",
+  "browser.reloadWarning":
+    "Beim Neuladen gehen ungespeicherte Eingaben verloren. Eine Sicherheitsprüfung kann neu starten.",
   "browser.stopLoading": "Laden stoppen",
   "browser.recording.label": "Browseraufnahme aktiv",
   "browser.recording.badge": "REC",

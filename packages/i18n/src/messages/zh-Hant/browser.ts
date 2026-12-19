@@ -45,6 +45,7 @@ export const messages = {
   "browser.goBack": "返回",
   "browser.goForward": "前進一頁",
   "browser.reload": "重新載入頁面",
+  "browser.reloadWarning": "重新載入會清除未儲存的輸入內容，還可能重置安全驗證。",
   "browser.stopLoading": "終止載入",
   "browser.recording.label": "瀏覽器錄製進行中",
   "browser.recording.badge": "REC",

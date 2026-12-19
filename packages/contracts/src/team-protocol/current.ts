@@ -409,6 +409,7 @@ import { WORKFLOWS_CAPABILITY } from "./workflows-v1";
 import { WORKSPACE_DIRECTORY_CAPABILITY } from "./workspace-directory-v1";
 import { WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY } from "./workspace-only-process-limit-v1";
 
+export const BROWSER_TAKEOVER_RELOAD_CAPABILITY = "browser-takeover-reload";
 export const TEAM_SEMANTIC_TAGS_CAPABILITY = "installed-skills";
 export const TEAM_AGENT_ACTIVITY_CAPABILITY = "agent-activity";
 export const TEAM_CONVERSATION_UNREAD_CAPABILITY = "conversation-unread";
@@ -1169,6 +1170,7 @@ const TEAM_CAPABILITY_REGISTRY = [
   [ASSISTANCE_CAPABILITY, V10],
   [WHATSAPP_FAILURE_NOTICES_CAPABILITY, V10],
   [MESSAGING_STATUS_CAPABILITY, V10],
+  [BROWSER_TAKEOVER_RELOAD_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

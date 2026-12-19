@@ -10,6 +10,7 @@ export const messages = {
   "mobile.browser.trackpadMode": "触控板模式开关",
   "mobile.browser.recenterPointer": "将指针移回中央",
   "mobile.browser.reload": "刷新页面",
+  "mobile.browser.reloadWarning": "重新加载会清除未保存的输入内容，还可能重置安全验证。",
   "mobile.browser.previousPage": "返回上一页",
   "mobile.browser.nextPage": "前往下一页",
   "mobile.browser.share": "分享",

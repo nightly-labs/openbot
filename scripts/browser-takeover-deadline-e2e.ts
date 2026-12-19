@@ -129,9 +129,9 @@ const registryOptions: AttentionRegistryOptions = {
     beginTakeover: (tabId) =>
       Effect.promise(async () => {
         browserLog.push(`begin:${tabId}`);
-        const reloaded = takeoverStart ? await takeoverStart : false;
+        const busy = takeoverStart ? await takeoverStart : false;
         takenTabs.add(tabId);
-        return reloaded;
+        return busy;
       }),
     endTakeover: (tabId) => {
       browserLog.push(`end:${tabId}`);
@@ -371,17 +371,17 @@ try {
     return other;
   });
 
-  await step("a turn that ends while the host reloads a stuck page leaves the tab free", async () => {
-    let finishReload: (reloaded: boolean) => void = () => {};
+  await step("a turn that ends while the host checks the page leaves the tab free", async () => {
+    let finishCheck: (busy: boolean) => void = () => {};
     takeoverStart = new Promise((done) => {
-      finishReload = done;
+      finishCheck = done;
     });
     const begun = browserLog.length;
     const shown = count("browser-takeover-requested");
-    const waiting = call("request_takeover", "turn-reload-1");
+    const waiting = call("request_takeover", "turn-check-1");
     while (!browserLog.slice(begun).includes(`begin:${TAB}`)) await new Promise((done) => setImmediate(done));
-    registry.clearForTurn(THREAD, "turn-reload-1", true);
-    finishReload(true);
+    registry.clearForTurn(THREAD, "turn-check-1", true);
+    finishCheck(true);
     const answer = answerOf(await waiting);
     takeoverStart = undefined;
     assert.equal(answer.status, "cancelled");
@@ -390,10 +390,10 @@ try {
     return answer;
   });
 
-  await step("the agent hears that the host reloaded a stuck page before the takeover", async () => {
+  await step("the agent hears that the page may still be busy after takeover", async () => {
     takeoverStart = Promise.resolve(true);
     const shown = count("browser-takeover-requested");
-    const waiting = call("request_takeover", "turn-reload-2");
+    const waiting = call("request_takeover", "turn-check-2");
     await cardShown(shown);
     takeoverStart = undefined;
     const requestId = openCards()[0]?.requestId;
@@ -401,7 +401,7 @@ try {
     await runCauseEffect(registry.respondToBrowserTakeover({ requestId, decision: "complete" }));
     const answer = answerOf(await waiting);
     assert.equal(answer.status, "completed");
-    assert.match(answer.page ?? "", /reloaded it before the user took over/u);
+    assert.match(answer.page ?? "", /may still be busy.*kept the page open/u);
     assert(!takenTabs.has(TAB));
     return answer;
   });

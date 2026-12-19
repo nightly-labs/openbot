@@ -44,6 +44,7 @@ export const messages = {
   "browser.goBack": "رجوع",
   "browser.goForward": "تقدّم",
   "browser.reload": "إعادة تحميل الصفحة",
+  "browser.reloadWarning": "تؤدي إعادة التحميل إلى مسح البيانات غير المحفوظة وقد تعيد بدء التحقق الأمني.",
   "browser.stopLoading": "إيقاف التحميل",
   "browser.recording.label": "تسجيل المتصفح نشط",
   "browser.recording.badge": "REC",

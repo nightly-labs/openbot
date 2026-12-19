@@ -10,6 +10,7 @@ export const messages = {
   "mobile.browser.trackpadMode": "מצב משטח מגע",
   "mobile.browser.recenterPointer": "מרכוז המצביע",
   "mobile.browser.reload": "טעינת הדף מחדש",
+  "mobile.browser.reloadWarning": "טעינה מחדש תמחק נתונים שלא נשמרו ועלולה לאפס את בדיקת האבטחה.",
   "mobile.browser.previousPage": "הדף הקודם",
   "mobile.browser.nextPage": "הדף הבא",
   "mobile.browser.share": "שיתוף",

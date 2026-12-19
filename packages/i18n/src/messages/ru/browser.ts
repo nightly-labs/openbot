@@ -44,6 +44,8 @@ export const messages = {
   "browser.goBack": "Назад",
   "browser.goForward": "Вперёд",
   "browser.reload": "Обновить страницу",
+  "browser.reloadWarning":
+    "При перезагрузке несохранённые данные исчезнут. Возможно, потребуется повторить проверку безопасности.",
   "browser.stopLoading": "Остановить загрузку",
   "browser.recording.label": "Браузер записывается",
   "browser.recording.badge": "REC",

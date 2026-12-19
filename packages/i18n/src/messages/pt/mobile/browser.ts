@@ -10,6 +10,8 @@ export const messages = {
   "mobile.browser.trackpadMode": "Modo trackpad",
   "mobile.browser.recenterPointer": "Recentralizar ponteiro",
   "mobile.browser.reload": "Recarregar página",
+  "mobile.browser.reloadWarning":
+    "Ao recarregar, você perde os dados não salvos e pode precisar repetir a verificação de segurança.",
   "mobile.browser.previousPage": "Página anterior",
   "mobile.browser.nextPage": "Próxima página",
   "mobile.browser.share": "Compartilhar",

@@ -54,6 +54,10 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
   } = useConversationViewScope();
   const { t } = useText();
   const controls = createBrowserFullViewControls();
+  const takeoverTabId = () =>
+    !props.browserTakeover?.secret && serverSupportsCapability(props.server, "browser-takeover-reload")
+      ? props.browserTakeover?.tabId
+      : undefined;
   const windowOpener = () => (browserCanDetach() ? openBrowserWindow : undefined);
   const pageShownHere = {
     capturePreview: (tabId: string) => conversationPort().browser.capturePreview(tabId),
@@ -170,7 +174,8 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
       onDuplicateTab={controls.duplicateTab}
       onMoveTab={controls.moveTab}
       onReopenTab={controls.reopenTab}
-      onReload={(tabId) => void reloadBrowserTab(tabId)}
+      takeoverTabId={takeoverTabId()}
+      onReload={reloadBrowserTab}
       onStop={(tabId) => void stopBrowserTab(tabId)}
       onNavigate={(tabId, direction) => void navigateBrowserTab(tabId, direction)}
       onOpenAddress={(url, tabId) => void openBrowserAddress(url, tabId === undefined)}

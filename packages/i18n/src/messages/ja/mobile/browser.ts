@@ -10,6 +10,8 @@ export const messages = {
   "mobile.browser.trackpadMode": "トラックパッドモード",
   "mobile.browser.recenterPointer": "ポインターを中央に戻す",
   "mobile.browser.reload": "ページを再読み込み",
+  "mobile.browser.reloadWarning":
+    "再読み込みすると、未保存の入力内容が消えます。セキュリティ確認が最初からやり直しになる場合があります。",
   "mobile.browser.previousPage": "前のページ",
   "mobile.browser.nextPage": "次のページ",
   "mobile.browser.share": "共有",

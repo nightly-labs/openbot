@@ -10,6 +10,8 @@ export const messages = {
   "mobile.browser.trackpadMode": "Trackpad-Modus",
   "mobile.browser.recenterPointer": "Zeiger zentrieren",
   "mobile.browser.reload": "Seite neu laden",
+  "mobile.browser.reloadWarning":
+    "Beim Neuladen gehen ungespeicherte Eingaben verloren. Eine Sicherheitsprüfung kann neu starten.",
   "mobile.browser.previousPage": "Vorherige Seite",
   "mobile.browser.nextPage": "Nächste Seite",
   "mobile.browser.share": "Teilen",

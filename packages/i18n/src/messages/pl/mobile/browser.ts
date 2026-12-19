@@ -10,6 +10,8 @@ export const messages = {
   "mobile.browser.trackpadMode": "Tryb gładzika",
   "mobile.browser.recenterPointer": "Wyśrodkuj wskaźnik",
   "mobile.browser.reload": "Odśwież stronę",
+  "mobile.browser.reloadWarning":
+    "Po ponownym wczytaniu strony utracisz niezapisane dane. Weryfikacja zabezpieczeń może zacząć się od nowa.",
   "mobile.browser.previousPage": "Poprzednia strona",
   "mobile.browser.nextPage": "Następna strona",
   "mobile.browser.share": "Udostępnij",

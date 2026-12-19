@@ -44,6 +44,8 @@ export const messages = {
   "browser.goBack": "Wstecz",
   "browser.goForward": "Dalej",
   "browser.reload": "Odśwież stronę",
+  "browser.reloadWarning":
+    "Po ponownym wczytaniu strony utracisz niezapisane dane. Weryfikacja zabezpieczeń może zacząć się od nowa.",
   "browser.stopLoading": "Zatrzymaj wczytywanie",
   "browser.recording.label": "Nagrywanie przeglądarki aktywne",
   "browser.recording.badge": "REC",

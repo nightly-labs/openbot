@@ -10,6 +10,7 @@ export const messages = {
   "mobile.browser.trackpadMode": "โหมดแทร็กแพด",
   "mobile.browser.recenterPointer": "จัดตัวชี้กลับไปตรงกลาง",
   "mobile.browser.reload": "โหลดหน้าใหม่",
+  "mobile.browser.reloadWarning": "การโหลดใหม่จะล้างข้อมูลที่ยังไม่ได้บันทึก และอาจทำให้ต้องเริ่มการตรวจสอบความปลอดภัยอีกครั้ง",
   "mobile.browser.previousPage": "หน้าก่อนหน้า",
   "mobile.browser.nextPage": "หน้าถัดไป",
   "mobile.browser.share": "แชร์",

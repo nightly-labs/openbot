@@ -217,7 +217,7 @@ export function BrowserAddressRow(props: {
               disabled={!tab()?.url}
               onClick={() => {
                 const current = tab();
-                if (current) props.view.onReload(current.id);
+                if (current) void props.view.onReload(current.id);
               }}
             >
               <BrowserReloadIcon />

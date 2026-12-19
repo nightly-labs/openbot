@@ -44,6 +44,8 @@ export const messages = {
   "browser.goBack": "Revenir en arrière",
   "browser.goForward": "Avancer",
   "browser.reload": "Actualiser la page",
+  "browser.reloadWarning":
+    "Le rechargement efface les données non enregistrées et peut relancer le contrôle de sécurité.",
   "browser.stopLoading": "Arrêter le chargement",
   "browser.recording.label": "Enregistrement du navigateur en cours",
   "browser.recording.badge": "REC",

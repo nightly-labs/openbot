@@ -1,9 +1,9 @@
-import { Alert, AlertContent, AlertDescription, AlertTitle, ArrowLeft, Button, Tabs } from "@openbot/ui";
+import { Alert, AlertContent, AlertDescription, AlertTitle, ArrowLeft, Button, ConfirmDialog, Tabs } from "@openbot/ui";
 import { BrowserPreviewCard } from "@openbot/ui/features/conversation/BrowserPreviewSidebar";
-import { CloseIcon, PlusIcon } from "@openbot/ui/features/conversation/ConversationIcons";
+import { BrowserReloadIcon, CloseIcon, PlusIcon } from "@openbot/ui/features/conversation/ConversationIcons";
 import { useText } from "@openbot/ui/text";
 import { clamp, holdFlag } from "@openbot/ui/utils";
-import { createEffect, createMemo, createSignal, flush, onCleanup, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, flush, merge, onCleanup, onSettled, Show } from "solid-js";
 import { BrowserAddressRow } from "./BrowserAddressRow";
 import { BrowserHttpSignInPopover } from "./BrowserHttpSignInPopover";
 import BrowserLiveView, { browserPageSite } from "./BrowserLiveView";
@@ -33,6 +33,29 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
   const { t, sourceText } = useText();
   if (!props.pane) onCleanup(holdFlag(document.body, "browser-full-view"));
   const narrow = createNarrow();
+  const [reloadId, setReloadId] = createSignal<string>();
+  const [reconnect, setReconnect] = createSignal(0);
+  const confirmReload = () => props.open && reloadId() !== undefined && reloadId() === props.takeoverTabId;
+  const controls = merge(props, {
+    onReload(tabId: string) {
+      if (tabId === props.takeoverTabId) setReloadId(tabId);
+      else void props.onReload(tabId);
+    },
+  });
+  const liveReload = () => (props.takeoverTabId === props.liveViewTabId ? controls.onReload : undefined);
+  const reload = async () => {
+    const tabId = reloadId();
+    if (!tabId || !confirmReload()) return;
+    await props.onReload(tabId);
+    if (props.liveViewTabId === tabId) setReconnect((value) => value + 1);
+    setReloadId(undefined);
+  };
+  createEffect(
+    () => confirmReload(),
+    (open) => {
+      if (!open) setReloadId(undefined);
+    },
+  );
   const [dismissedPopupFailures, setDismissedPopupFailures] = createSignal<ReadonlySet<string>>(new Set());
   const popupFailure = () => props.activeTab?.popupFailure;
   const [httpSignInAnswering, setHttpSignInAnswering] = createSignal<string | undefined>(undefined);
@@ -108,7 +131,8 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
   );
 
   createEffect(
-    () => viewOpen() && settled() && covers().size === 0 && !overlapped() && !props.pageShownElsewhere,
+    () =>
+      viewOpen() && settled() && covers().size === 0 && !confirmReload() && !overlapped() && !props.pageShownElsewhere,
     (shown) => props.onSurface(shown ? surfaceElement : undefined),
   );
 
@@ -158,7 +182,7 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
         focusAddress();
         return;
       case "reload":
-        if (active?.url) props.onReload(active.id);
+        if (active?.url) controls.onReload(active.id);
         return;
       case "back":
       case "forward":
@@ -233,7 +257,7 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
               when={narrow()}
               fallback={
                 <>
-                  <BrowserTabStrip view={props} onNewTab={newTab} onClose={closeTabs} />
+                  <BrowserTabStrip view={controls} onNewTab={newTab} onClose={closeTabs} />
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -248,7 +272,7 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
                 </>
               }
             >
-              <BrowserTabSwitcher view={props} onNewTab={() => newTab()} onClose={closeTabs} />
+              <BrowserTabSwitcher view={controls} onNewTab={() => newTab()} onClose={closeTabs} />
             </Show>
           </BrowserPageCover>
           <div class="browser-full-top-spacer" />
@@ -264,7 +288,7 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
         >
           <BrowserPageCover value={cover}>
             <BrowserAddressRow
-              view={props}
+              view={controls}
               narrow={narrow()}
               onNewTab={() => newTab()}
               ref={(element) => {
@@ -339,6 +363,8 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
               {(tabId) => (
                 <BrowserLiveView
                   runtime={props.liveViewRuntime}
+                  reconnect={reconnect()}
+                  onReload={liveReload()}
                   tabId={tabId()}
                   active={props.open}
                   clipboard={props.liveViewClipboard}
@@ -373,6 +399,17 @@ export default function BrowserFullView(props: BrowserFullViewProps) {
           </div>
         </Tabs.Content>
       </div>
+      <ConfirmDialog
+        open={confirmReload()}
+        initialFocus="cancel"
+        icon={<BrowserReloadIcon />}
+        confirmIcon={<BrowserReloadIcon />}
+        title={t("browser.reload")}
+        description={t("browser.reloadWarning")}
+        confirmLabel={t("browser.reload")}
+        onCancel={() => setReloadId(undefined)}
+        onConfirm={reload}
+      />
       {props.dialogs}
     </Tabs.Root>
   );

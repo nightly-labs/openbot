@@ -28,6 +28,8 @@ interface LiveViewFrame {
 
 interface BrowserLiveViewProps {
   runtime: BrowserViewRuntime;
+  reconnect?: number;
+  onReload?: ((tabId: string) => void) | undefined;
   tabId: string;
   active: boolean;
   clipboard: boolean;
@@ -143,7 +145,7 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
   let pausedTabId: string | undefined;
 
   createEffect(
-    () => ({ tabId: props.tabId, open: props.active, visible: pageVisible() }),
+    () => ({ tabId: props.tabId, open: props.active, visible: pageVisible(), reconnect: props.reconnect }),
     ({ tabId, open, visible }) => {
       if (!open) pausedTabId = undefined;
       if (!open || !visible) return;
@@ -334,6 +336,11 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
             {state.message ?? (dialog() ? t("browser.liveView.dialog.waiting") : t("browser.liveView.connecting"))}
           </span>
           <ErrorReference reference={state.reference} />
+          <Show when={props.onReload && !dialog()}>
+            <Button variant="secondary" size="sm" onClick={() => props.onReload?.(props.tabId)}>
+              {t("browser.reload")}
+            </Button>
+          </Show>
         </div>
       </Show>
       <AlertDialog.Root

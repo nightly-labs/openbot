@@ -69,11 +69,9 @@ const server = createServer((request, response) => {
   if (url.pathname === "/takeover-stuck") {
     stuckTakeoverLoads += 1;
     response.setHeader("content-type", "text/html; charset=utf-8");
-    response.end(
-      `<input aria-label="Code" id="code"><script>window.loadNumber = ${stuckTakeoverLoads};${
-        stuckTakeoverLoads === 1 ? "setTimeout(() => { for (;;) {} }, 300);" : ""
-      }</script>`,
-    );
+    response.end(`<input aria-label="Code" id="code"><button id="submit">Sign in</button>
+      <script>window.loadNumber = ${stuckTakeoverLoads};
+      document.querySelector('#submit').onclick = () => { console.info('sign-in started'); for (;;) {} };</script>`);
     return;
   }
   if (url.pathname === "/takeover-healthy") {
@@ -2275,34 +2273,98 @@ async function runStuckPageTakeoverScenario(browser: BrowserHost, origin: string
   const stuck = await openTabWithContents(browser, `${origin}/takeover-stuck`, "smoke-thread", "smoke-bot");
   const healthy = await openTabWithContents(browser, `${origin}/takeover-healthy`, "smoke-thread", "smoke-bot");
   try {
-    await waitFor(async () => stuckTakeoverLoads === 1 && !stuck.contents.isLoading(), "stuck page load");
-    await new Promise((resolve) => setTimeout(resolve, 500));
     await runCauseEffect(browser.activate(stuck.tab.id));
-    const stuckReloaded = await runCauseEffect(browser.beginTakeover(stuck.tab.id));
+    let clicked = false;
+    stuck.contents.on("console-message", (details: ElectronEvent<WebContentsConsoleMessageEventParams>) => {
+      if (details.message === "sign-in started") clicked = true;
+    });
+    const pending = callBrowserTool(browser, "click", {
+      tabId: stuck.tab.id,
+      target: { kind: "css", selector: "#submit" },
+    });
+    await waitFor(async () => clicked, "the click to reach the sign-in page");
+    const stuckBusy = await Effect.runPromise(browser.beginTakeover(stuck.tab.id).pipe(Effect.timeout(6_000)));
+    assert.equal(stuckTakeoverLoads, 1);
+    assert.equal(stuck.contents.isCrashed(), false);
+    const blocked = await callBrowserTool(browser, "snapshot", { tabId: stuck.tab.id });
+    assert.equal(blocked.success, false);
+    assert.match(JSON.stringify(blocked.contentItems), /under user takeover/);
+    const stream = await runCauseEffect(browser.startView(stuck.tab.id, () => {}).pipe(Effect.timeoutOption(6_000)));
+    if (stream._tag === "Some") await runCauseEffect(stream.value());
+    const loadsBeforeReload = stuckTakeoverLoads;
+    assert.equal(stuck.contents.isCrashed(), false);
+    await Effect.runPromise(browser.reload(stuck.tab.id).pipe(Effect.timeout(10_000)));
+    assert.equal((await pending).success, false);
     const stuckLoad = await stuck.contents.executeJavaScript("window.loadNumber", true);
     const stuckTyped = await typeIntoTakeover(stuck.contents);
+    let receivedFrame = false;
+    const stop = await runCauseEffect(
+      browser.startView(stuck.tab.id, () => {
+        receivedFrame = true;
+      }),
+    );
+    try {
+      await waitFor(async () => receivedFrame, "a live frame after manual reload");
+    } finally {
+      await runCauseEffect(stop());
+    }
     browser.endTakeover(stuck.tab.id);
     await healthy.contents.executeJavaScript("window.keptState = 'kept'", true);
     await runCauseEffect(browser.activate(healthy.tab.id));
-    const healthyReloaded = await runCauseEffect(browser.beginTakeover(healthy.tab.id));
+    const healthyBusy = await runCauseEffect(browser.beginTakeover(healthy.tab.id));
     const healthyState = await healthy.contents.executeJavaScript("window.keptState", true);
     const healthyTyped = await typeIntoTakeover(healthy.contents);
     browser.endTakeover(healthy.tab.id);
-    const report = { stuckReloaded, stuckLoad, stuckTyped, healthyReloaded, healthyState, healthyTyped };
+    let checking = false;
+    healthy.contents.on("console-message", (details: ElectronEvent<WebContentsConsoleMessageEventParams>) => {
+      if (details.message === "check started") checking = true;
+    });
+    const check = healthy.contents.executeJavaScript(
+      "console.info('check started'); { const end = performance.now() + 3500; while (performance.now() < end) {} }",
+      true,
+    );
+    await waitFor(async () => checking, "the security check to start");
+    const navigation = callBrowserTool(browser, "navigate", { tabId: healthy.tab.id, direction: "reload" });
+    await waitFor(async () => healthy.contents.debugger.isAttached(), "the agent to check the busy page");
+    const temporarilyBusy = await runCauseEffect(browser.beginTakeover(healthy.tab.id));
+    const blockedNavigation = await navigation;
+    assert.equal(blockedNavigation.success, false);
+    assert.match(JSON.stringify(blockedNavigation.contentItems), /under user takeover/);
+    await check;
+    const preservedInput = await healthy.contents.executeJavaScript("document.querySelector('#code').value", true);
+    browser.endTakeover(healthy.tab.id, true);
+    const afterHandback = await callBrowserTool(browser, "snapshot", { tabId: healthy.tab.id });
+    assert.equal(afterHandback.success, true);
+    const report = {
+      stuckBusy,
+      loadsBeforeReload,
+      stuckLoad,
+      stuckTyped,
+      receivedFrame,
+      healthyBusy,
+      healthyState,
+      healthyTyped,
+      temporarilyBusy,
+      preservedInput,
+    };
     await mkdir(join(process.cwd(), ".openbot-build"), { recursive: true });
     await writeFile(
       join(process.cwd(), ".openbot-build", "browser-takeover-stuck-page.json"),
       `${JSON.stringify(report, null, 2)}\n`,
     );
     assert.deepEqual(report, {
-      stuckReloaded: true,
+      stuckBusy: true,
+      loadsBeforeReload: 1,
       stuckLoad: 2,
       stuckTyped: "42",
-      healthyReloaded: false,
+      receivedFrame: true,
+      temporarilyBusy: true,
+      preservedInput: "42",
+      healthyBusy: false,
       healthyState: "kept",
       healthyTyped: "42",
     });
-    process.stdout.write("BrowserHost: takeover of a stuck page reloads it before the user gets control.\n");
+    process.stdout.write("BrowserHost: takeover keeps the page until the user reloads it.\n");
   } finally {
     await runCauseEffect(browser.close(stuck.tab.id));
     await runCauseEffect(browser.close(healthy.tab.id));
@@ -2345,7 +2407,7 @@ async function runSlowScriptPageScenario(origin: string, root: string): Promise<
       "slow script pages to draw after the load deadlines",
     ).catch(() => undefined);
     const report = {
-      restoredTakeoverReloaded: restoredTakeover,
+      restoredTakeoverBusy: restoredTakeover,
       openSucceeded: opened.success,
       restoredText: await pageText(restoredUrl),
       openedText: await pageText(openedUrl),
@@ -2357,7 +2419,7 @@ async function runSlowScriptPageScenario(origin: string, root: string): Promise<
       `${JSON.stringify(report, null, 2)}\n`,
     );
     assert.deepEqual(report, {
-      restoredTakeoverReloaded: false,
+      restoredTakeoverBusy: false,
       openSucceeded: true,
       restoredText: "Account name",
       openedText: "Account name",
