@@ -131,6 +131,8 @@ const POOL_START_LOST_AFTER_MS = 4 * 60_000;
 const POOL_RESTORE_LOST_AFTER_MS = 3 * 60 * 60_000;
 const POOL_RESTORE_REPORT_KEPT_MS = 2 * 60 * 60_000;
 export const POOL_RESTORE_VERSION = 1;
+const ZSTD_ARCHIVE_UNREADABLE = "zstd-archive-unreadable";
+const isZstdArchive = (objectKey: string) => objectKey.endsWith(".tar.zst.age");
 export const POOL_RESTORE_MAX_FAILURES = 2;
 const LOW_POOL_FREE = 1;
 const POOL_CANDIDATES = 3;
@@ -1777,6 +1779,7 @@ export class HostedServerService {
       restored: unknown = undefined,
       failed: unknown = undefined,
       machineFault: unknown = undefined,
+      restoreZstd: unknown = undefined,
     ): Effect.fn.Return<HostedPoolAssignment, HostedFailure, HostedServerDependencies> {
       const dependencies = yield* HostedServerDependencies;
       if (!isString(hostId) || !POOL_HOST_PATTERN.test(hostId)) return yield* invalidPoolToken();
@@ -1852,7 +1855,11 @@ export class HostedServerService {
         yield* this.#releaseRestore(row, "its openbot-pool-wait cannot restore an archive · prepare it again");
         return { state: "waiting" };
       }
-      const restore = yield* this.#restoreOf(row.server_id, now);
+      const restore = yield* this.#restoreOf(row.server_id, now, restoreZstd === true);
+      if (restore === ZSTD_ARCHIVE_UNREADABLE) {
+        yield* this.#releaseRestore(row, "its openbot-pool-wait cannot read a Zstandard archive · prepare it again");
+        return { state: "waiting" };
+      }
       return restore ? { state: "assigned", serverId: row.server_id, claim, restore } : { state: "waiting" };
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),
@@ -1862,7 +1869,12 @@ export class HostedServerService {
     this: HostedServerService,
     serverId: string,
     now: number,
-  ): Effect.fn.Return<HostedArchiveRestore | null, HostedFailure, HostedServerDependencies> {
+    readsZstd: boolean,
+  ): Effect.fn.Return<
+    HostedArchiveRestore | typeof ZSTD_ARCHIVE_UNREADABLE | null,
+    HostedFailure,
+    HostedServerDependencies
+  > {
     const dependencies = yield* HostedServerDependencies;
     const archive = yield* hostedCall(() =>
       dependencies.hosts
@@ -1875,6 +1887,7 @@ export class HostedServerService {
         .first<StoredArchive>(),
     );
     if (!archive) return null;
+    if (isZstdArchive(archive.object_key) && !readsZstd) return ZSTD_ARCHIVE_UNREADABLE;
     return yield* archiveRestore(this.#archiveKeys, archive, now).pipe(
       Effect.catch((error) =>
         Effect.sync(() => {
@@ -3082,7 +3095,7 @@ export class HostedServerService {
     const dependencies = yield* HostedServerDependencies;
     if (!this.#archiveKeys) return "the Worker has no archive keys";
     const now = dependencies.now();
-    if (!(yield* this.#restoreOf(row.server_id, now))) return "its archive cannot be opened";
+    if (!(yield* this.#restoreOf(row.server_id, now, true))) return "its archive cannot be opened";
     const seenAfter = now - POOL_SEEN_WITHIN_MS;
     const match = poolMatch(row);
     if (!match) return "invalid configuration";

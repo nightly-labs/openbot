@@ -34,6 +34,7 @@ import {
 import {
   ARCHIVE_REGION,
   abortUpload,
+  archiveParts,
   archiveScript,
   B2_BUCKET,
   type B2Key,
@@ -41,8 +42,6 @@ import {
   deleteArchive,
   expiredUploads,
   newArchiveKey,
-  PART_BYTES,
-  partCount,
   partUrls,
   SERVER_BYTES,
   shellWord,
@@ -135,7 +134,7 @@ const POOL_UNPAID_ARCHIVE_AFTER_MS = 3 * DAY_MS;
 const OPEN_STATUSES_SQL = "('active', 'trialing', 'past_due', 'unpaid', 'paused')";
 const ENDED_SUBSCRIPTION_STATUSES = new Set(["canceled", "incomplete_expired"]);
 const SUBSCRIPTION_PATTERN = /^sub_[A-Za-z0-9]{1,250}$/u;
-const OBJECT_KEY_PATTERN = /^[a-z]{2}\/[A-Za-z0-9:_-]{1,128}\/\d{13}\.tar\.age$/u;
+const OBJECT_KEY_PATTERN = /^[a-z]{2}\/[A-Za-z0-9:_-]{1,128}\/\d{13}\.tar(?:\.zst)?\.age$/u;
 const ARCHIVE_VALUE_PATTERN = /^[A-Za-z0-9._-]{1,512}$/u;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/u;
 
@@ -1095,7 +1094,7 @@ class Pool {
     }
   }
 
-  async sync() {
+  async sync(compressArchives: boolean) {
     const work = this.#work();
     let failed = 0;
     const each = async <Row extends WorkRow>(row: Row, task: (row: Row) => Promise<void>) => {
@@ -1109,7 +1108,7 @@ class Pool {
     for (const row of work.stop) await each(row, (item) => this.#runService(item, "stopped"));
     for (const row of work.start) await each(row, (item) => this.#runService(item, "running"));
     for (const row of work.reinstall) await each(row, (item) => this.#reinstall(item));
-    for (const row of work.archive) await each(row, (item) => this.#archive(item));
+    for (const row of work.archive) await each(row, (item) => this.#archive(item, compressArchives));
     for (const row of work.move) await each(row, (item) => this.#moveToPlan(item));
     failed += await this.#checkMoves();
     for (const row of this.#dueArchives()) {
@@ -1267,7 +1266,7 @@ exit "$started"`,
     return body.cancellation_details?.reason === "payment_failed" ? "payment_failed" : "cancelled";
   }
 
-  async #archive(row: ArchiveRow) {
+  async #archive(row: ArchiveRow, compress: boolean) {
     if (!row.subscription) {
       logger.warn(`Server ${row.server_id} has no Stripe subscription. It is not archived. Examine it by hand.`);
       return;
@@ -1297,6 +1296,7 @@ exit "$started"`,
       host,
       `desired_state = 'stopped' AND plan_ended_at = ${literal(row.plan_ended_at)}`,
       "plan_ended_at",
+      compress,
     );
     if (!archive) return;
     const { objectKey, versionId, bytes: archivedBytes } = archive;
@@ -1953,17 +1953,20 @@ exit "$started"`,
     host: string,
     storeWhere: string,
     keptFrom: string,
+    compress = false,
   ): Promise<UploadedArchive | null> {
     const { b2, wrapSecret } = this.#archiveKeys();
     const server = literal(serverId, SERVER_ID_PATTERN);
     this.#remote(machine, "bash -s", {
       input: `${hostingCopy()}
 command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q age >/dev/null
+${compress ? "command -v zstd >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q zstd >/dev/null" : ""}
 `,
     });
     const serverBytes = Number(this.#remote(machine, SERVER_BYTES, { capture: true }).trim());
     if (!Number.isSafeInteger(serverBytes) || serverBytes <= 0) throw new Error(`${machine.host} has no server data.`);
-    const objectKey = `${ARCHIVE_REGION}/${serverId}/${Date.now()}.tar.age`;
+    const { partBytes, count } = archiveParts(serverBytes);
+    const objectKey = `${ARCHIVE_REGION}/${serverId}/${Date.now()}${compress ? ".tar.zst.age" : ".tar.age"}`;
     const archiveKey = newArchiveKey();
     for (const expired of await expiredUploads(b2, `${ARCHIVE_REGION}/`)) {
       logger.info(`Abort the incomplete upload ${expired.objectKey} in B2. Its part URLs expired.`);
@@ -1976,8 +1979,8 @@ command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -
     try {
       const output = this.#remote(
         machine,
-        `bash -c ${shellWord(archiveScript(MACHINE_HOSTING))} archive ${archiveKey.recipient} ${PART_BYTES}`,
-        { input: `${partUrls(b2, objectKey, uploadId, partCount(serverBytes))}\n`, capture: true },
+        `bash -c ${shellWord(archiveScript(MACHINE_HOSTING, compress))} archive ${archiveKey.recipient} ${partBytes}`,
+        { input: `${partUrls(b2, objectKey, uploadId, count)}\n`, capture: true },
       );
       const upload = uploadedParts(output);
       if (upload.parts.length === 0 || upload.sha256 === "" || upload.parts.some((part) => part.etag !== part.md5)) {
@@ -3389,7 +3392,7 @@ systemd-run --quiet --collect --unit=openbot-move-export bash ${SANDBOX_MOVE}/ru
 }
 
 const USAGE =
-  "Usage: leaseweb-pool.ts status | orders | deliver <server ID> <VPS ID> [--apply] | boat | free | traffic [--from=<YYYY-MM-DD>] [--to=<YYYY-MM-DD>] | buy <starter|standard|pro> [--count=<n>] [--keys=<file>] | add <machine>... | remove <machine>... | sync | moves | prepare <machine>... [--keys=<file>] [--reinstall] | move <server ID> <machine | auto> [--keys=<file>] [--units=<unit>,...] [--docker] [--folders=<folder>,...] | custom <VPS ID> --owner=<email> --customer=<word> --name=<server name> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support]] [--keys=<file>] [--apply] [--env=test] | custom-plan <server ID> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support] | --remove] [--apply] [--env=test|local]. A machine is a Leaseweb VPS ID or contabo:<instance ID>.";
+  "Usage: leaseweb-pool.ts status | orders | deliver <server ID> <VPS ID> [--apply] | boat | free | traffic [--from=<YYYY-MM-DD>] [--to=<YYYY-MM-DD>] | buy <starter|standard|pro> [--count=<n>] [--keys=<file>] | add <machine>... | remove <machine>... | sync [--zstd-archives] | moves | prepare <machine>... [--keys=<file>] [--reinstall] | move <server ID> <machine | auto> [--keys=<file>] [--units=<unit>,...] [--docker] [--folders=<folder>,...] | custom <VPS ID> --owner=<email> --customer=<word> --name=<server name> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support]] [--keys=<file>] [--apply] [--env=test] | custom-plan <server ID> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support] | --remove] [--apply] [--env=test|local]. A machine is a Leaseweb VPS ID or contabo:<instance ID>.";
 
 async function main(args: string[]) {
   const [command, ...operands] = args.filter((arg) => !arg.startsWith("--"));
@@ -3428,7 +3431,7 @@ async function main(args: string[]) {
     await pool.buy(operands[0], Number(option("count") ?? "1"));
   else if (command === "add" && operands.length > 0) await pool.add(operands.map(hostOf));
   else if (command === "remove" && operands.length > 0) pool.remove(operands);
-  else if (command === "sync") await pool.sync();
+  else if (command === "sync") await pool.sync(args.includes("--zstd-archives"));
   else if (command === "moves") await pool.moves(option("server"));
   else if (command === "prepare" && operands.length > 0)
     await pool.prepare(operands.map(hostOf), args.includes("--reinstall"));

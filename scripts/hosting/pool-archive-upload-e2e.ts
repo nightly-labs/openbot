@@ -5,17 +5,33 @@ import { once } from "node:events";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createOpenBotLogger } from "@openbot/logging";
-import { archiveScript, B2_HOST, newArchiveKey, PARALLEL_PARTS, uploadedParts } from "./pool-archive";
+import { archiveParts, archiveScript, B2_HOST, newArchiveKey, PARALLEL_PARTS, uploadedParts } from "./pool-archive";
 
 const logger = createOpenBotLogger("pool-archive-upload-e2e");
 const output = resolve(import.meta.dirname, "../../.openbot-build/pool-archive-upload-e2e");
-const partSize = 1024 * 1024;
-const payload = randomBytes(10 * partSize + 123);
-const cases = ["reuse", "retry", "close", "forbidden", "checksum", "missing", "foreign", "export-failure"] as const;
+const partSize = 256 * 1024;
+const payload = Buffer.concat([randomBytes(40 * partSize + 123), Buffer.alloc(8 * partSize)]);
+const cases = [
+  "reuse",
+  "retry",
+  "close",
+  "zstd",
+  "lost-reply",
+  "large-estimate",
+  "forbidden",
+  "checksum",
+  "missing",
+  "foreign",
+  "export-failure",
+  "compression-failure",
+] as const;
 type Scenario = (typeof cases)[number];
 
 async function run(directory: string, scenario: Scenario) {
+  const compressed = scenario === "zstd" || scenario === "lost-reply" || scenario === "compression-failure";
   const accepted = new Map<number, Buffer>();
+  const firstReply = Promise.withResolvers<Response>();
+  let firstBody: Buffer | undefined;
   const attempts = new Map<number, number>();
   const ports = new Set<number>();
   const cert = join(directory, "cert.pem");
@@ -31,6 +47,13 @@ async function run(directory: string, scenario: Scenario) {
       const attempt = (attempts.get(n) ?? 0) + 1;
       attempts.set(n, attempt);
       if (n === 2 && scenario === "retry" && attempt === 1) return new Response(null, { status: 503 });
+      if (n === 2 && scenario === "lost-reply") {
+        if (attempt === 1) {
+          firstBody = body;
+          return firstReply.promise;
+        }
+        firstReply.resolve(new Response(null, { status: 503 }));
+      }
       if (n === 2 && scenario === "forbidden") return new Response(null, { status: 403 });
       accepted.set(n, body);
       const md5 = createHash("md5").update(body).digest("hex");
@@ -42,18 +65,28 @@ async function run(directory: string, scenario: Scenario) {
   });
   try {
     const host = `127.0.0.1:${server.port}`;
-    const script = archiveScript(directory)
+    const script = archiveScript(directory, compressed)
       .replace(B2_HOST, host)
       .replace("/var/tmp/openbot-archive.", "./openbot-archive.");
     const origin = scenario === "foreign" ? "invalid.invalid" : host;
+    const estimate = 200 * 1024 ** 3;
+    const layout = scenario === "large-estimate" ? archiveParts(estimate) : undefined;
+    if (layout) {
+      assert.ok(layout.count <= 10_000);
+      assert.ok(layout.count * layout.partBytes >= estimate);
+    }
     const urls = Array.from(
-      { length: scenario === "missing" ? 1 : 16 },
+      { length: scenario === "missing" ? 1 : (layout?.count ?? Math.ceil(payload.length / partSize) + 3) },
       (_, index) => `https://${origin}/${index + 1}?signature=test-only-sentinel`,
     );
     const keys = newArchiveKey();
-    const child = spawn("bash", ["-c", script, "archive", keys.recipient, String(partSize)], {
+    const child = spawn("bash", ["-c", script, "archive", keys.recipient, String(layout?.partBytes ?? partSize)], {
       cwd: directory,
-      env: { PATH: process.env.PATH, SSL_CERT_FILE: cert, SCENARIO: scenario },
+      env: {
+        PATH: scenario === "compression-failure" ? `${directory}:${process.env.PATH}` : process.env.PATH,
+        SSL_CERT_FILE: cert,
+        SCENARIO: scenario,
+      },
       timeout: 30_000,
     });
     let stdout = "";
@@ -73,10 +106,11 @@ async function run(directory: string, scenario: Scenario) {
       false,
     );
     const upload = uploadedParts(stdout);
-    const success = scenario === "reuse" || scenario === "retry" || scenario === "close";
+    const success = ["reuse", "retry", "close", "zstd", "lost-reply", "large-estimate"].includes(scenario);
     if (success) {
       assert.equal(exit, 0, `${scenario} failed`);
-      assert.ok(upload.parts.length > PARALLEL_PARTS);
+      if (layout) assert.equal(upload.parts.length, 1);
+      else assert.ok(upload.parts.length > PARALLEL_PARTS);
       assert.equal(upload.parts.length, accepted.size);
       const chunks = upload.parts.map((part, index) => {
         const bytes = accepted.get(index + 1);
@@ -85,7 +119,9 @@ async function run(directory: string, scenario: Scenario) {
         assert.equal(part.size, bytes.length);
         assert.equal(part.md5, createHash("md5").update(bytes).digest("hex"));
         assert.equal(part.etag, part.md5);
-        assert.equal(attempts.get(part.number), scenario === "retry" && part.number === 2 ? 2 : 1);
+        const retry = (scenario === "retry" || scenario === "lost-reply") && part.number === 2;
+        assert.equal(attempts.get(part.number), retry ? 2 : 1);
+        if (retry && scenario === "lost-reply") assert.ok(firstBody?.equals(bytes));
         return bytes;
       });
       const encrypted = Buffer.concat(chunks);
@@ -95,7 +131,10 @@ async function run(directory: string, scenario: Scenario) {
       writeFileSync(identity, `${keys.identity}\n`, { mode: 0o600 });
       const maxBuffer = 2 * payload.length;
       const tar = execFileSync("age", ["-d", "-i", identity], { input: encrypted, maxBuffer });
-      const restored = execFileSync("tar", ["-xOf", "-", "payload"], { input: tar, maxBuffer });
+      assert.equal(tar.subarray(0, 4).toString("hex") === "28b52ffd", compressed);
+      if (compressed) assert.ok(upload.bytes < payload.length);
+      const options = compressed ? ["--zstd"] : [];
+      const restored = execFileSync("tar", [...options, "-xOf", "-", "payload"], { input: tar, maxBuffer });
       assert.ok(payload.equals(restored));
       if (scenario === "reuse") assert.ok(ports.size > 0 && ports.size <= PARALLEL_PARTS);
       if (scenario === "close") assert.equal(ports.size, accepted.size);
@@ -114,6 +153,7 @@ async function run(directory: string, scenario: Scenario) {
       exit,
     };
   } finally {
+    firstReply.resolve(new Response(null, { status: 503 }));
     await server.stop(true);
   }
 }
@@ -144,6 +184,7 @@ try {
   );
   copyFileSync(join(import.meta.dirname, "pool-archive-upload.py"), join(directory, "pool-archive-upload.py"));
   writeFileSync(join(directory, "payload"), payload);
+  writeFileSync(join(directory, "zstd"), "#!/bin/sh\ncat\nexit 1\n", { mode: 0o700 });
   writeFileSync(
     join(directory, "move-from-boat.sh"),
     'set -eu\n[ "$1" = export ] && [ "$2" = - ]\ntar -cf - payload\n[ "$SCENARIO" != export-failure ]\n',

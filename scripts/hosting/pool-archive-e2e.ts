@@ -9,13 +9,12 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { z } from "zod";
 import {
   abortUpload,
+  archiveParts,
   archiveScript,
   type B2Key,
   completeUpload,
   deleteArchive,
   newArchiveKey,
-  PART_BYTES,
-  partCount,
   partUrls,
   presign,
   SERVER_BYTES,
@@ -358,11 +357,14 @@ async function main() {
   let versionId = "";
   let serverBytes = 0;
   let archiveBytes = 0;
+  let partBytes = 0;
   let archiveSha256 = "";
   try {
     await step("prepare a pool machine", () => preparePool(machine, release, keys));
     const age = remoteOrEmpty(machine, "age --version");
     checks.push({ name: "the bootstrap installed age", pass: age !== "", detail: age || "missing" });
+    const zstd = remoteOrEmpty(machine, "zstd --version");
+    checks.push({ name: "the bootstrap installed Zstandard", pass: zstd !== "", detail: zstd || "missing" });
     await step("offer the machine and withdraw the offer", () =>
       remote(
         machine,
@@ -385,11 +387,13 @@ async function main() {
     serverBytes = Number(remote(machine, SERVER_BYTES).trim());
 
     uploadId = (await step("start the B2 upload", () => startUpload(b2, objectKey))).result;
-    const urls = partUrls(b2, objectKey, uploadId, partCount(serverBytes));
+    const layout = archiveParts(serverBytes);
+    partBytes = layout.partBytes;
+    const urls = partUrls(b2, objectKey, uploadId, layout.count);
     const archived = await step("export, encrypt and upload to B2 on the machine", () =>
       remote(
         machine,
-        `bash -c ${shellWord(archiveScript(MACHINE_HOSTING))} archive ${archiveKey.recipient} ${PART_BYTES} 2>&1`,
+        `bash -c ${shellWord(archiveScript(MACHINE_HOSTING, true))} archive ${archiveKey.recipient} ${partBytes} 2>&1`,
         {
           input: `${urls}\n`,
         },
@@ -512,7 +516,7 @@ async function main() {
         extraGb,
         serverBytes,
         archiveBytes,
-        partBytes: PART_BYTES,
+        partBytes,
         steps,
         checks,
         pass,

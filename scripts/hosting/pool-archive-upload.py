@@ -1,14 +1,13 @@
 import hashlib
 import http.client
-import os
 import queue
 import select
 import ssl
 import sys
-import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from io import BufferedReader
 from typing import NamedTuple
 
 
@@ -23,6 +22,13 @@ class RetriableStatus(Exception):
     pass
 
 
+class Part(NamedTuple):
+    number: int
+    path: str
+    data: memoryview
+    md5: str
+
+
 class Receipt(NamedTuple):
     number: int
     size: int
@@ -32,16 +38,29 @@ class Receipt(NamedTuple):
     retries: int
 
 
+def worker_count(part_bytes, parallel):
+    budget = 448 * 1024 * 1024
+    if sys.platform == "linux":
+        with open("/proc/meminfo", encoding="ascii") as info:
+            available_kib = next(int(line.split()[1]) for line in info if line.startswith("MemAvailable:"))
+        budget = min(budget, available_kib * 1024 // 4)
+    count = min(parallel, budget // part_bytes)
+    if count < 1:
+        raise UploadError("There is not enough memory for an archive part.")
+    return count
+
+
 class Upload:
-    def __init__(self, urls, host, part_bytes, parallel, retries, low_speed, seconds, new_seconds):
+    def __init__(self, source: BufferedReader, urls, host, part_bytes, parallel, retries, low_speed, seconds, fast_seconds):
+        self.source = source
         self.urls = urls
         self.host = host
         self.part_bytes = part_bytes
-        self.parallel = parallel
+        self.parallel = worker_count(part_bytes, parallel)
         self.retries = retries
         self.low_speed = low_speed
         self.seconds = seconds
-        self.new_seconds = new_seconds
+        self.fast_seconds = fast_seconds
         self.tls = ssl.create_default_context()
         self.idle = queue.LifoQueue()
         self.stopped = threading.Event()
@@ -49,18 +68,15 @@ class Upload:
         self.sha256 = hashlib.sha256()
         self.number = 0
 
-    def read_part(self, file):
-        file.seek(0)
-        file.truncate()
-        md5 = hashlib.md5(usedforsecurity=False)
-        while file.tell() < self.part_bytes and not self.stopped.is_set():
-            block = sys.stdin.buffer.read(min(BLOCK_BYTES, self.part_bytes - file.tell()))
-            if not block:
+    def read_part(self, storage):
+        size = 0
+        while size < self.part_bytes and not self.stopped.is_set():
+            block = storage[size:size + BLOCK_BYTES]
+            used = self.source.readinto(block)
+            if not used:
                 break
-            file.write(block)
-            self.sha256.update(block)
-            md5.update(block)
-        size = file.tell()
+            self.sha256.update(block[:used])
+            size += used
         if not size or self.stopped.is_set():
             return None
         self.number += 1
@@ -68,13 +84,13 @@ class Upload:
         origin = "https://" + self.host
         if not url.startswith(origin + "/"):
             raise UploadError(f"No valid upload URL for part {self.number}.")
-        return self.number, url[len(origin):], size, md5.hexdigest()
+        return self.number, url[len(origin):], storage[:size]
 
-    def body(self, file, seconds):
-        file.seek(0)
+    def body(self, data, seconds):
         started = time.monotonic()
         sent = 0
-        while block := file.read(BLOCK_BYTES):
+        for offset in range(0, len(data), BLOCK_BYTES):
+            block = data[offset:offset + BLOCK_BYTES]
             if self.stopped.is_set():
                 raise InterruptedError()
             yield block
@@ -96,28 +112,28 @@ class Upload:
                 return connection
             connection.close()
 
-    def put(self, file, part, attempt):
-        number, path, size, md5 = part
+    def put(self, part: Part, attempt):
         connection = self.connection()
         reused = connection.sock is not None
-        seconds = self.seconds if reused or attempt else self.new_seconds
+        seconds = self.fast_seconds if attempt < 2 else self.seconds
         try:
             if not reused:
+                connection.timeout = seconds
                 connection.connect()
             connection.sock.settimeout(seconds)
-            connection.request("PUT", path, self.body(file, seconds), {"Content-Length": str(size)})
-            connection.sock.settimeout(self.seconds)
+            connection.request("PUT", part.path, self.body(part.data, seconds), {"Content-Length": str(len(part.data))})
+            connection.sock.settimeout(10 if attempt < 2 else self.seconds)
             with connection.getresponse() as response:
                 status = response.status
                 if status in (408, 429) or 500 <= status < 600:
                     raise RetriableStatus(f"HTTP {status}")
                 if status != 200:
-                    raise UploadError(f"B2 refused part {number} with HTTP {status}.")
+                    raise UploadError(f"B2 refused part {part.number} with HTTP {status}.")
                 etag = response.getheader("ETag", "").strip('"')
-                if etag != md5:
-                    raise UploadError(f"The checksum of B2 part {number} does not match.")
+                if etag != part.md5:
+                    raise UploadError(f"The checksum of B2 part {part.number} does not match.")
                 if response.read(1):
-                    raise UploadError(f"B2 sent an unexpected body for part {number}.")
+                    raise UploadError(f"B2 sent an unexpected body for part {part.number}.")
         except BaseException:
             connection.close()
             raise
@@ -125,12 +141,12 @@ class Upload:
             self.idle.put(connection)
         return etag, reused
 
-    def send(self, file, part):
-        number, _, size, md5 = part
+    def send(self, part: Part):
         for attempt in range(self.retries + 1):
             try:
-                etag, reused = self.put(file, part, attempt)
-                return Receipt(number, size, md5, etag, reused, attempt)
+                with ThreadPoolExecutor(max_workers=1) as transfer:
+                    etag, reused = transfer.submit(self.put, part, attempt).result()
+                return Receipt(part.number, len(part.data), part.md5, etag, reused, attempt)
             except ssl.SSLCertVerificationError:
                 raise UploadError("B2 certificate verification failed.") from None
             except (OSError, http.client.HTTPException, RetriableStatus) as error:
@@ -138,23 +154,25 @@ class Upload:
                     return None
                 reason = str(error) if isinstance(error, RetriableStatus) else type(error).__name__
                 if attempt == self.retries:
-                    raise UploadError(f"B2 part {number} failed after {attempt + 1} attempts ({reason}).") from None
-                print(f"Retry B2 part {number} ({reason}).", file=sys.stderr, flush=True)
+                    raise UploadError(f"B2 part {part.number} failed after {attempt + 1} attempts ({reason}).") from None
+                print(f"Retry B2 part {part.number} ({reason}).", file=sys.stderr, flush=True)
                 if self.stopped.wait(2):
                     return None
 
     def worker(self):
         sent = []
         try:
-            with tempfile.TemporaryFile(dir=os.path.dirname(self.urls.name)) as file:
-                while not self.stopped.is_set():
-                    with self.reader:
-                        part = self.read_part(file)
-                    if not part:
-                        break
-                    result = self.send(file, part)
-                    if result:
-                        sent.append(result)
+            storage = memoryview(bytearray(self.part_bytes))
+            while not self.stopped.is_set():
+                with self.reader:
+                    part = self.read_part(storage)
+                if not part:
+                    break
+                number, path, data = part
+                md5 = hashlib.md5(data, usedforsecurity=False).hexdigest()
+                result = self.send(Part(number, path, data, md5))
+                if result:
+                    sent.append(result)
         except BaseException:
             self.stopped.set()
             raise
@@ -180,8 +198,8 @@ class Upload:
 
 if __name__ == "__main__":
     try:
-        with open(sys.argv[1], encoding="ascii") as urls:
-            Upload(urls, sys.argv[2], *map(int, sys.argv[3:])).run()
+        with open(0, "rb", closefd=False) as source, open(sys.argv[1], encoding="ascii") as urls:
+            Upload(source, urls, sys.argv[2], *map(int, sys.argv[3:])).run()
     except UploadError as error:
         sys.exit(str(error))
     except Exception:

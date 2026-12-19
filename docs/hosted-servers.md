@@ -2514,20 +2514,34 @@ restored or due archive is deleted.
    `canceled` or `incomplete_expired` subscription: at once, or 3 days after `plan_ended_at` when
    `cancellation_details.reason` is `payment_failed` (`POOL_UNPAID_ARCHIVE_AFTER_MS`).
 2. `sync` makes a new `age` X25519 key, starts a multipart upload in `openbot-pool-archive-eu` with the
-   operator key, and sends the machine only the `age` recipient and a presigned URL for each 100 MiB
-   part. The machine runs `move-from-boat.sh export - | age -r <recipient>`. Then
-   `pool-archive-upload.py` reads the encrypted stream in order and calculates its SHA-256.
-   Four workers (`PARALLEL_PARTS`) upload the parts. Each worker keeps one part in a temporary
-   file, so the machine needs at most 400 MiB for the parts. The data does not go through the
-   operator's computer, and the machine gets no B2 key.
+   operator key, and sends the machine only the `age` recipient and a presigned URL for each part.
+   Parts are 16 MiB. For larger servers, `archiveParts` increases the part size to keep the number
+   of URLs at or below 10,000. The machine runs `move-from-boat.sh export - | age -r <recipient>`.
+   Then `pool-archive-upload.py` reads the encrypted stream in order and calculates its SHA-256.
+   Up to 28 workers upload the parts. Each worker keeps one encrypted part in memory for retries.
+   The buffers use at most 448 MiB and at most a quarter of the available memory at startup.
+   The machine gets no B2 key. The data goes directly from the machine to B2.
 
-   From Virginia to B2 EU Central, some new connections are much slower than others. The workers
-   reuse open HTTPS connections after a successful upload. If the first attempt uses a new
-   connection and sends less than 500 KB/s for 10 seconds, the worker closes the connection.
-   For a retry or a reused connection, the limit is 30 seconds. A temporary failure causes a
-   retry of only that part, up to 12 retries (`PART_RETRIES`). A permanent refusal or an ETag
-   mismatch stops the upload. The operator gets the part list only if the export, encryption
-   and all uploads succeed.
+   The workers reuse open HTTPS connections. Each attempt runs on a separate thread so that a TLS
+   error cannot affect later attempts on the same thread. For the first two attempts, a worker
+   closes a connection if it sends less than 500 KB/s for 4 seconds or waits 10 seconds for a reply.
+   Later attempts use 30 seconds for both limits. A temporary failure causes a retry of only that
+   part, up to 12 retries (`PART_RETRIES`). A permanent refusal or an ETag mismatch stops the upload.
+   The operator gets the part list only if the export, compression, encryption and all uploads succeed.
+
+   `sync --apply --zstd-archives` compresses the TAR stream for ended plans with Zstandard level 1 and
+   two threads before encryption. The object name then ends in `.tar.zst.age`. Plan moves and a sync
+   without the option keep plain `.tar.age` archives. After decryption and checksum verification, the
+   restore script reads the first four bytes. For a Zstandard frame it uses `tar --zstd` to read the
+   manifest and extract the files. It can still read every plain TAR archive.
+
+   `openbot-pool-wait` sends `"restoreZstd":true` when the machine has `zstd`. The bootstrap installs
+   `zstd`, and the offer step installs the new restore script with the new wait service. The Worker
+   gives a `.tar.zst.age` archive only to a machine that sends `restoreZstd`. Another machine releases
+   the restore with no failure count, loses its offer, and the operator gets a **Pool restore lost**
+   alert that says to prepare it again. A plain archive goes to every machine that sends
+   `restoreVersion` 1. To stop compression, remove the option from the sync. Keep the Zstandard
+   restore path until all `.tar.zst.age` archives have expired.
 
    Before the upload, `sync` aborts each incomplete multipart upload in the bucket that started more than
    6 hours ago (`UPLOAD_URL_SECONDS`). Its part URLs expired, so it cannot complete. A stopped `sync`
