@@ -69,6 +69,29 @@ Troubleshooting:
 - A long session calls tools that do not exist: start a new thread. Paper
   gives this advice in <https://paper.design/docs/mcp>.
 
+## GigaMail
+
+The GigaMail desktop app (<https://gigamail.ai>, <https://github.com/adecubed/gigamail>) writes
+`~/.gigamail/bin/gigamail-server` (`gigamail-server.exe` on Windows) when the user selects Connect
+under OpenBot in its settings. It writes nothing before that, and keeps the file current at each
+start after it. The file starts the MCP server of the installed app, with the app's data folder,
+over stdio. It exists from GigaMail 0.6.11. The listing needs no key.
+
+The server works on the mail accounts and calendars that are set up in the app: Gmail, Outlook and
+Microsoft 365, Proton Mail through Proton Bridge, and any other IMAP account. A tool that sends,
+deletes or changes something answers `approval_required` and does nothing. The user approves the
+request in GigaMail (with Windows Hello, Touch ID or a PIN), and the agent then calls the tool
+again with the request ID.
+
+Troubleshooting:
+
+- "Command not found: ~/.gigamail/bin/gigamail-server": install GigaMail 0.6.11 or later from
+  <https://gigamail.ai>, open its settings, and select Connect under OpenBot.
+- The server stopped working after GigaMail moved to another folder: open GigaMail once. It writes
+  the file again at each start.
+- A tool answers `approval_required` again and again: the request waits for the user. Approve it
+  in GigaMail.
+
 ## Obsidian
 
 The listing runs `npx -y obsidian-mcp-server@3.7.2`
