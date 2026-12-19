@@ -15,6 +15,10 @@ export function localizeSourceText(text: string, locale: TranslatedLocale): stri
   return localizer.localize(text, locale);
 }
 
+export function localizeToolError(error: string | undefined, locale: TranslatedLocale): string | undefined {
+  return error === sourceText("status.agent.toolStallStopped") ? localizeSourceText(error, locale) : error;
+}
+
 export function sourceTextValues(text: string, key: keyof SourceMessages): Readonly<Record<string, string>> | null {
   return localizer.values(text, key);
 }

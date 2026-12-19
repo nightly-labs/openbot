@@ -117,6 +117,8 @@ export const messages = {
   "status.agent.dashboardUpdating": "Pano güncelleniyor…",
   "status.agent.widgetUpdating": "Ana Ekran widget'ı güncelleniyor…",
   "status.agent.skillReading": "Bir beceri okuyor…",
+  "status.agent.toolQuiet": "5 dakikadır güncelleme yok. Bekleyebilir veya durdurabilirsiniz. {detail}",
+  "status.agent.toolStallStopped": "OpenBot ilerleme olmadığı için bu adımı durdurdu.",
   "status.agent.toolStepFailed":
     "Bir araç adımı başarısız oldu; sonuç inceleniyor ve sırada neyin deneneceğine karar veriliyor…",
   "status.agent.toolResultReviewing": "Son araç sonucu inceleniyor…",

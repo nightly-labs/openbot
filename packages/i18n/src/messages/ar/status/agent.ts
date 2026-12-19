@@ -122,6 +122,8 @@ export const messages = {
   "status.agent.dashboardUpdating": "جارٍ تحديث لوحة المعلومات…",
   "status.agent.widgetUpdating": "جارٍ تحديث أداة على الشاشة الرئيسية…",
   "status.agent.skillReading": "جارٍ قراءة مهارة…",
+  "status.agent.toolQuiet": "لا تحديث منذ 5 دقائق. يمكنك الانتظار أو الإيقاف. {detail}",
+  "status.agent.toolStallStopped": "أوقف OpenBot هذه الخطوة لعدم إحراز تقدم.",
   "status.agent.toolStepFailed": "فشلت خطوة أداة؛ جارٍ مراجعة النتيجة وتحديد ما يجب تجربته بعد ذلك…",
   "status.agent.toolResultReviewing": "جارٍ مراجعة آخر نتيجة أداة…",
   "status.agent.sourcesSearching": "جارٍ البحث عن معلومات حديثة…",

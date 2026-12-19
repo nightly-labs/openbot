@@ -121,6 +121,8 @@ export const messages = {
   "status.agent.dashboardUpdating": "Dashboard bijwerken…",
   "status.agent.widgetUpdating": "Widget voor het beginscherm bijwerken…",
   "status.agent.skillReading": "Leest een vaardigheid…",
+  "status.agent.toolQuiet": "Al 5 minuten geen update. Je kunt wachten of stoppen. {detail}",
+  "status.agent.toolStallStopped": "OpenBot heeft deze stap gestopt omdat er geen voortgang was.",
   "status.agent.toolStepFailed":
     "Een stap met een tool is mislukt; ik bekijk het resultaat en bepaal wat ik hierna probeer…",
   "status.agent.toolResultReviewing": "Ik bekijk het nieuwste toolresultaat…",

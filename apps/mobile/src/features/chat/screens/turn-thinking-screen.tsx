@@ -1,4 +1,5 @@
 import type { AgentTasksSnapshot, ConversationMessage, ConversationSnapshot } from "@openbot/contracts/ipc";
+import { localizeToolError } from "@openbot/i18n/source";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
@@ -104,7 +105,7 @@ function useElapsedSeconds(startedAt: number | null, running: boolean): number |
 }
 
 function StepError({ error, muted }: { error: string; muted: string }) {
-  const { t } = useText();
+  const { t, locale } = useText();
   const [open, setOpen] = useState(false);
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
@@ -127,7 +128,7 @@ function StepError({ error, muted }: { error: string; muted: string }) {
       {open ? (
         <View className="rounded-xl bg-control px-3 py-2.5">
           <Typography.Paragraph type="body-xs" selectable className="font-mono text-muted">
-            {error}
+            {localizeToolError(error, locale)}
           </Typography.Paragraph>
         </View>
       ) : null}

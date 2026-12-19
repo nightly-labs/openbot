@@ -124,6 +124,8 @@ export const messages = {
   "status.agent.dashboardUpdating": "กำลังอัปเดตแดชบอร์ด…",
   "status.agent.widgetUpdating": "กำลังอัปเดตวิดเจ็ตหน้าจอโฮม…",
   "status.agent.skillReading": "กำลังอ่านสกิล…",
+  "status.agent.toolQuiet": "ไม่มีการอัปเดตมา 5 นาทีแล้ว คุณสามารถรอหรือหยุดได้ {detail}",
+  "status.agent.toolStallStopped": "OpenBot หยุดขั้นตอนนี้เนื่องจากไม่มีความคืบหน้า",
   "status.agent.toolStepFailed": "ขั้นตอนของเครื่องมือล้มเหลว กำลังตรวจสอบผลลัพธ์และตัดสินใจว่าจะลองอะไรต่อ…",
   "status.agent.toolResultReviewing": "กำลังตรวจสอบผลลัพธ์ล่าสุดของเครื่องมือ…",
   "status.agent.sourcesSearching": "กำลังค้นหาข้อมูลล่าสุด…",

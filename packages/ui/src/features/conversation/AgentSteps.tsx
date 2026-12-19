@@ -1,5 +1,6 @@
 import { countConversationMemoryChanges } from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import { localizeToolError } from "@openbot/i18n/source";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, createUniqueId, For, onSettled, Show } from "solid-js";
 import { Badge } from "../../badge";
@@ -84,7 +85,13 @@ function StepBody(props: { step: AgentStep; newest: boolean }) {
   const failure = () => (props.step.kind === "progress" && props.step.error ? props.step : undefined);
   return (
     <Show when={failure()} fallback={stepBody(props.step, props.newest, text)}>
-      {(step) => <FailedStep text={text.sourceText(step().text)} error={step().error} newest={props.newest} />}
+      {(step) => (
+        <FailedStep
+          text={text.sourceText(step().text)}
+          error={localizeToolError(step().error, text.locale())}
+          newest={props.newest}
+        />
+      )}
     </Show>
   );
 }

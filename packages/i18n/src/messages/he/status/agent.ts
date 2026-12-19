@@ -113,6 +113,8 @@ export const messages = {
   "status.agent.dashboardUpdating": "מעדכן את לוח המחוונים…",
   "status.agent.widgetUpdating": "מעדכן ווידג׳ט של מסך הבית…",
   "status.agent.skillReading": "קורא מיומנות…",
+  "status.agent.toolQuiet": "אין עדכון כבר 5 דקות. אפשר להמתין או לעצור. {detail}",
+  "status.agent.toolStallStopped": "OpenBot עצר את השלב הזה כי לא נראתה התקדמות.",
   "status.agent.toolStepFailed": "שלב בכלי נכשל; בודק את התוצאה ומחליט מה לנסות עכשיו…",
   "status.agent.toolResultReviewing": "בודק את התוצאה האחרונה של הכלי…",
   "status.agent.sourcesSearching": "מחפש מידע עדכני…",

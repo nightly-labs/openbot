@@ -221,6 +221,8 @@ export const messages = defineMessages("status.agent", {
   "status.agent.dashboardUpdating": "Updating the Dashboard…",
   "status.agent.widgetUpdating": "Updating a Home Screen widget…",
   "status.agent.skillReading": "Reading a skill…",
+  "status.agent.toolQuiet": "No update for 5 minutes. You can wait or stop. {detail}",
+  "status.agent.toolStallStopped": "OpenBot stopped this step because it showed no progress.",
   "status.agent.toolStepFailed": "A tool step failed; reviewing the result and deciding what to try next…",
   "status.agent.toolResultReviewing": "Reviewing the latest tool result…",
   "status.agent.sourcesSearching": "Searching for current information…",
