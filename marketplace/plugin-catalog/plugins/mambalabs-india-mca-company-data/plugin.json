@@ -1,0 +1,51 @@
+{
+  "slug": "mambalabs-india-mca-company-data",
+  "name": "India Mca Company Data",
+  "tagline": "Indian company and LLP master data and directors by CIN, LLPIN, or name",
+  "description": "Indian company and LLP master data and directors by CIN, LLPIN, or name. India Mca Company Data runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-india-mca-company-data/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-run",
+      "text": "Try India Mca Company Data on an example."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-mambalabs-india-mca-company-data",
+      "name": "India Mca Company Data",
+      "description": "India Mca Company Data over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-india-mca-company-data/main/logo.png",
+      "server": {
+        "name": "mambalabs-india-mca-company-data",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-india-mca-company-data@1.0.4"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-india-mca-company-data",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms"
+}

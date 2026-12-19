@@ -1,0 +1,46 @@
+{
+  "slug": "mambalabs-ats-jobs-feed",
+  "name": "ATS Jobs Feed",
+  "tagline": "Every open job for a list of companies from their own Greenhouse, Lever, Ashby, Workday",
+  "description": "Every open job for a list of companies from their own Greenhouse, Lever, Ashby, Workday, and 13 other ATS boards, one row per job with the company domain. Runs. ATS Jobs Feed runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-ats-jobs-feed/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [{ "id": "prompt-run", "text": "Try ATS Jobs Feed on an example." }],
+  "apps": [
+    {
+      "id": "app-mambalabs-ats-jobs-feed",
+      "name": "ATS Jobs Feed",
+      "description": "ATS Jobs Feed over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-ats-jobs-feed/main/logo.png",
+      "server": {
+        "name": "mambalabs-ats-jobs-feed",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-ats-jobs-feed@1.0.2"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-ats-jobs-feed",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms",
+  "skills": []
+}

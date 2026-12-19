@@ -1,0 +1,46 @@
+{
+  "slug": "mambalabs-news-site-article-archive",
+  "name": "News Site Article Archive",
+  "tagline": "Full article text and dates from named news sites across a past date range",
+  "description": "Full article text and dates from named news sites across a past date range. No code, no AI. Runs. News Site Article Archive runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-news-site-article-archive/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [{ "id": "prompt-run", "text": "Try News Site Article Archive on an example." }],
+  "apps": [
+    {
+      "id": "app-mambalabs-news-site-article-archive",
+      "name": "News Site Article Archive",
+      "description": "News Site Article Archive over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-news-site-article-archive/main/logo.png",
+      "server": {
+        "name": "mambalabs-news-site-article-archive",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-news-site-article-archive@1.0.3"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-news-site-article-archive",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms",
+  "skills": []
+}

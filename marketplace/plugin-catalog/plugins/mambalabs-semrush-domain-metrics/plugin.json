@@ -1,0 +1,51 @@
+{
+  "slug": "mambalabs-semrush-domain-metrics",
+  "name": "Semrush Domain Metrics",
+  "tagline": "Public traffic and authority metrics per domain",
+  "description": "public traffic and authority metrics per domain. Semrush Domain Metrics runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "data-analytics",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-semrush-domain-metrics/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-run",
+      "text": "Try Semrush Domain Metrics on an example."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-mambalabs-semrush-domain-metrics",
+      "name": "Semrush Domain Metrics",
+      "description": "Semrush Domain Metrics over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-semrush-domain-metrics/main/logo.png",
+      "server": {
+        "name": "mambalabs-semrush-domain-metrics",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-semrush-domain-metrics@1.0.3"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-semrush-domain-metrics",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms"
+}

@@ -1,0 +1,51 @@
+{
+  "slug": "mambalabs-local-business-lead-builder",
+  "name": "Local Business Lead Builder",
+  "tagline": "Build local business lead lists from Google Maps",
+  "description": "Build local business lead lists from Google Maps: one row per business with website, phone, address, coordinates, categories, rating, review count, and hours, for any category and place. Runs. Clay-read. Local Business Lead Builder runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-local-business-lead-builder/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-run",
+      "text": "Try Local Business Lead Builder on an example."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-mambalabs-local-business-lead-builder",
+      "name": "Local Business Lead Builder",
+      "description": "Local Business Lead Builder over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-local-business-lead-builder/main/logo.png",
+      "server": {
+        "name": "mambalabs-local-business-lead-builder",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-local-business-lead-builder@1.0.2"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-local-business-lead-builder",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms"
+}

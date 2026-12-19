@@ -1,0 +1,46 @@
+{
+  "slug": "mambalabs-publication-cadence-tracker",
+  "name": "Publication Cadence Tracker",
+  "tagline": "Give it a company domain and it returns how much long-form work that company publishes per month",
+  "description": "Give it a company domain and it returns how much long-form work that company publishes per month and whether the rate is rising or falling, as flat Clay-ready JSON. Publication Cadence Tracker runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "data-analytics",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-publication-cadence-tracker/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [{ "id": "prompt-run", "text": "Try Publication Cadence Tracker on an example." }],
+  "apps": [
+    {
+      "id": "app-mambalabs-publication-cadence-tracker",
+      "name": "Publication Cadence Tracker",
+      "description": "Publication Cadence Tracker over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-publication-cadence-tracker/main/logo.png",
+      "server": {
+        "name": "mambalabs-publication-cadence-tracker",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-publication-cadence-tracker@1.3.1"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-publication-cadence-tracker",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms",
+  "skills": []
+}

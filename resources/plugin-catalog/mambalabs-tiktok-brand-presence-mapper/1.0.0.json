@@ -1,0 +1,46 @@
+{
+  "slug": "mambalabs-tiktok-brand-presence-mapper",
+  "name": "Tiktok Brand Presence Mapper",
+  "tagline": "Resolve a TikTok handle or a company domain to the brand account with follower",
+  "description": "Resolve a TikTok handle or a company domain to the brand account with follower, like and video counts. Tiktok Brand Presence Mapper runs locally through npx and calls a Mamba Labs actor on Apify with your Apify API token. Apify bills the runs to your Apify account.",
+  "category": "research",
+  "creatorName": "Mamba Labs",
+  "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-tiktok-brand-presence-mapper/main/logo.png",
+  "version": "1.0.0",
+  "prompts": [{ "id": "prompt-run", "text": "Try Tiktok Brand Presence Mapper on an example." }],
+  "apps": [
+    {
+      "id": "app-mambalabs-tiktok-brand-presence-mapper",
+      "name": "Tiktok Brand Presence Mapper",
+      "description": "Tiktok Brand Presence Mapper over a local MCP server, with your Apify API token.",
+      "iconUrl": "https://raw.githubusercontent.com/mambalabsdev/mcp-tiktok-brand-presence-mapper/main/logo.png",
+      "server": {
+        "name": "mambalabs-tiktok-brand-presence-mapper",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "@mambalabsdev/mcp-tiktok-brand-presence-mapper@1.2.2"],
+        "auth": [
+          {
+            "id": "apify-token",
+            "kind": "key",
+            "label": "Apify API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "Apify API token",
+                "env": "APIFY_TOKEN",
+                "hint": "In Apify Console, open Settings > API & Integrations and copy your personal API token."
+              }
+            ],
+            "docsUrl": "https://docs.apify.com/platform/integrations/api#api-token",
+            "docsLabel": "Get a token"
+          }
+        ]
+      }
+    }
+  ],
+  "websiteUrl": "https://github.com/mambalabsdev/mcp-tiktok-brand-presence-mapper",
+  "privacyPolicyUrl": "https://mambabuilt.com/privacy",
+  "termsUrl": "https://mambabuilt.com/terms",
+  "skills": []
+}
