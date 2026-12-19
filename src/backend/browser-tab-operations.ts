@@ -24,7 +24,7 @@ import { TimeoutError, withTimeout } from "./with-timeout";
 
 const ACTION_POST_DISPATCH_TIMEOUT_MS = 10_000;
 const OPERATION_UNWIND_GRACE_MS = 1_000;
-const OPERATION_DEADLINE_BACKSTOP_MS = 250;
+export const OPERATION_DEADLINE_BACKSTOP_MS = 250;
 const PAINT_NUDGE_FIRST_MS = 250;
 const PAINT_NUDGE_LONGEST_MS = 2_000;
 const PAINT_NUDGES_IN_FLIGHT = 2;
@@ -176,7 +176,7 @@ export function passImageOn(tab: BrowserHostTab): void {
   if (tab.image) tab.image.operation = tab.operations ?? 0;
 }
 
-const SNAPSHOT_READ_TIMEOUT_MS = 10_000;
+export const SNAPSHOT_READ_TIMEOUT_MS = 10_000;
 
 const SNAPSHOT_READ_RESERVE_MS = 2_000;
 
@@ -377,6 +377,7 @@ export const boundEngineOperation = Effect.fn("BrowserTab.boundOperation")(funct
   timeoutMs: number,
   timeoutMessage: string,
   keepQueueBlocked: KeepQueueBlocked,
+  options?: { probeOnTimeout: boolean },
 ) {
   const completion = yield* Effect.forkIn(operation, tab.scope, { startImmediately: true });
   return yield* withTimeout(keepDrawnDuring(tab, Fiber.join(completion)), timeoutMs, timeoutMessage).pipe(
@@ -391,6 +392,7 @@ export const boundEngineOperation = Effect.fn("BrowserTab.boundOperation")(funct
         if (!isTimeoutError(error instanceof TimeoutError ? error : error.cause))
           return yield* Effect.fail(error instanceof TimeoutError ? browserFailure(error) : error);
         keepQueueBlocked(unwindStalledOperation(tab, completion));
+        if (options?.probeOnTimeout === false) return yield* browserFailure(error);
         const answers = yield* tab.engine.pageAnswers().pipe(Effect.orElseSucceed(() => true));
         if (!answers) return yield* browserFailure(new Error(`${timeoutMessage} ${SILENT_PAGE_ADVICE}`));
         return yield* Effect.fail(error instanceof TimeoutError ? browserFailure(error) : error);

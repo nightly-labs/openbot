@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import {
   BROWSER_VIEW_DIALOG_QUERY,
@@ -51,11 +51,26 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>start</title>
 <button id="prompt" onclick="document.title = 'prompt:' + prompt('Name?')">Prompt</button>
 <form action="/done" onsubmit="return confirm('Send the form?')"><button id="submit">Send</button></form>`;
 
+const blocked = Promise.withResolvers<ServerResponse>();
+const recovering = Promise.withResolvers<ServerResponse>();
+const confirmScript = Promise.withResolvers<ServerResponse>();
 const server = createServer((request, response) => {
   response.setHeader("Content-Type", "text/html; charset=utf-8");
   if (request.url === "/done") response.end('<!doctype html><meta charset="utf-8"><title>done</title>');
   else if (request.url === "/greet")
     response.end("<!doctype html><title>start</title><script>alert('Welcome'); document.title = 'greeted'</script>");
+  else if (request.url === "/blocked")
+    response.end(
+      `${PAGE}<script>const req = new XMLHttpRequest(); req.open("GET", "/reply", false); req.send(); document.title = "resumed"</script>`,
+    );
+  else if (request.url === "/reply") blocked.resolve(response);
+  else if (request.url === "/recovering")
+    response.end(
+      `${PAGE}<script>window.onload = () => { const req = new XMLHttpRequest(); req.open("GET", "/resume", false); req.send(); document.title = "recovered" }</script>`,
+    );
+  else if (request.url === "/resume") recovering.resolve(response);
+  else if (request.url === "/open-confirm") response.end(`${PAGE}<script src="/confirm.js"></script>`);
+  else if (request.url === "/confirm.js") confirmScript.resolve(response);
   else response.end(PAGE);
 });
 
@@ -174,6 +189,73 @@ async function main(): Promise<void> {
     const title = async (contents: WebContents) => String(await contents.executeJavaScript("document.title"));
 
     phase("cases");
+
+    {
+      phase("blocked-open");
+      const url = `${origin}/blocked`;
+      const pending = call("open", { url });
+      const reply = await blocked.promise;
+      const contents = webContents.getAllWebContents().find((item) => item.getURL() === url);
+      assert(contents);
+      const guard = setTimeout(() => reply.end(), 50_000);
+      const opened = await pending.finally(() => {
+        clearTimeout(guard);
+        if (!reply.writableEnded) reply.end();
+      });
+      assert.equal(opened.success, true, text(opened));
+      const { tab, snapshotError } = z
+        .object({ tab: z.object({ id: z.string() }), snapshotError: z.string() })
+        .parse(JSON.parse(text(opened)));
+      assert.match(snapshotError, /reload|try again/i);
+      recordCases("blocked-open-returns-tab-and-advice");
+      await waitUntil(async () => (await title(contents)) === "resumed");
+      const next = agentDialog(await click(tab.id, "#confirm"));
+      assert.equal((await answer(tab.id, next.id, false)).success, true);
+      assert.equal(await title(contents), "confirm:false");
+      recordCases("blocked-open-tab-works-after-reply");
+      await runCauseEffect(host.close(tab.id));
+    }
+
+    {
+      phase("recovering-open");
+      const url = `${origin}/recovering`;
+      const pending = call("open", { url });
+      const reply = await recovering.promise;
+      const contents = webContents.getAllWebContents().find((item) => item.getURL() === url);
+      assert(contents);
+      contents.debugger.once("detach", () => reply.end());
+      const opened = await pending;
+      assert.equal(opened.success, true, text(opened));
+      const { tabId } = z.object({ tabId: z.string(), title: z.literal("recovered") }).parse(JSON.parse(text(opened)));
+      await runCauseEffect(host.close(tabId));
+      recordCases("open-reads-page-after-stalled-command");
+    }
+
+    {
+      phase("open-confirm");
+      const url = `${origin}/open-confirm`;
+      const pending = call("open", { url });
+      const script = await confirmScript.promise;
+      const contents = webContents.getAllWebContents().find((item) => item.getURL() === url);
+      assert(contents);
+      contents.debugger.attach("1.3");
+      await contents.debugger.sendCommand("Page.enable");
+      const box = nextBox();
+      script.setHeader("Content-Type", "application/javascript");
+      script.end("window.onload = () => { document.title = 'confirm:' + confirm('Continue?') }");
+      const shown = await box;
+      const opened = parsedDialog(await pending);
+      assert.equal(opened.dialog.id, undefined);
+      assert.equal(opened.dialog.message, "Continue?");
+      assert.equal(shown.aborted, false);
+      assert(contents.debugger.isAttached());
+      shown.answer(1);
+      await waitUntil(async () => (await title(contents)) === "confirm:false");
+      contents.debugger.detach();
+      await runCauseEffect(host.close(opened.tabId));
+      recordCases("open-keeps-person-confirmation");
+      phase("cases");
+    }
 
     {
       const { tabId, contents } = await open();
