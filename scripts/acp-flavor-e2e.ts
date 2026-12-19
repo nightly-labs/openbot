@@ -25,6 +25,7 @@ const LOAD_ERRORS = [
   ["session-not-found-other", false],
   ["internal", false],
   ["damaged-store", true],
+  ["stack-overflow", true],
   ["unreadable-store", true],
   ["other-31002", false],
   ["invalid-id", CUSTOM_AGENT_ONLY],
