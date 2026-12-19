@@ -375,6 +375,19 @@ A stop stays on the host. A joined server's agent uses the server's display, whi
 does not see. The chat Stop of the client already stops that turn through the Team API. A client
 tray item would need a new Team API capability for a display that the client does not show.
 
+On macOS, a screenshot timeout can leave a ScreenCaptureKit worker blocked in the driver.
+Window and desktop capture have separate workers. The tap reports an observed timeout in the
+skipped capture check of `health_report`. It keeps the permission results and the accessibility
+tree. A timeout alone does not start recovery. The driver must report that a worker is still
+blocked. A successful screenshot on that path cancels its pending recovery.
+
+OpenBot checks permissions again and waits for all turns, local and shared sessions, calls and
+typing to finish. It then pauses new requests and restarts the driver once. It keeps the provider
+connections open and restores their control sessions before it lets calls through. It never repeats
+an action. The new driver needs fresh snapshots and capture IDs. Restarts are at least five minutes
+apart. The same worker must return an image before it can trigger recovery again.
+`bun scripts/computer-use-capture-recovery-e2e.ts` checks this with a simulated driver.
+
 On macOS, drivers 0.52.9 to 0.73.7 keep no screenshot frame after a read that ends in
 `ax_window_unresolved`: the window exists, but no accessibility window claims it, as with Premiere
 Pro. Every pixel action on that window is then refused as `window_never_read`, also in the

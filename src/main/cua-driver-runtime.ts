@@ -24,6 +24,7 @@ import {
   type ObservedPointer,
 } from "./cua-driver-action-tap";
 import { CUA_DRIVER_VENDOR_CALLS_OFF } from "./cua-driver-artifact";
+import { MacCaptureHealth } from "./cua-driver-capture";
 import { CuaDriverFailure, cuaIO, cuaSync, toCuaDriverFailure } from "./cua-driver-effects";
 import { LifecycleGate } from "./lifecycle-gate";
 import { forwardDiagnosticLines, stopRemoteProcess } from "./remote-diagnostics";
@@ -42,6 +43,7 @@ const PERMISSION_TIMEOUT_MS = 10_000;
 const WAYLAND_INPUT_CHECK_TIMEOUT_MS = 4_000;
 const WAYLAND_BACKEND_CHECK = "wayland_backend";
 const RECHECK_DELAYS_MS = [2_000, 5_000, 15_000, 30_000, 60_000] as const;
+const CAPTURE_RECOVERY_COOLDOWN_MS = 5 * 60_000;
 const RECHECK_STABLE_MS = 5 * 60_000;
 
 const EMBEDDED_ENV = "CUA_DRIVER_EMBEDDED";
@@ -153,6 +155,7 @@ export interface CuaDriverRuntimeOptions {
   waitForSocket?: (path: string) => Promise<void>;
   actionTap?: CuaDriverActionTap;
   quitting?: () => boolean;
+  computerInUse?: () => boolean;
 }
 
 export class CuaDriverRuntime {
@@ -174,12 +177,16 @@ export class CuaDriverRuntime {
   #recheckAttempt = 0;
   #readySince: number | null = null;
   #permissionsRead = false;
+  readonly #capture = new MacCaptureHealth(() => this.#scheduleRecovery());
+  #recoveryTimer: ReturnType<typeof setTimeout> | null = null;
+  #lastRecovery = 0;
 
   constructor(options: CuaDriverRuntimeOptions) {
     this.#options = options;
     this.#spawn = options.spawnProcess ?? nodeSpawn;
     this.#executable = options.executable;
     this.#tap = options.actionTap ?? new CuaDriverActionTap();
+    if (options.platform === "darwin") this.#tap.observeCapture(this.#capture);
     this.#tap.onAccessibilityRefused(() => this.#requireRestart());
     this.#state = initialState(options.platform, options.supported, options.executable);
   }
@@ -257,7 +264,7 @@ export class CuaDriverRuntime {
 
   mcpServerConfig(agentId?: string): McpServerConfig | null {
     const command = this.#command ?? this.#executable;
-    if (!command || !this.running()) return null;
+    if (!command || (!this.running() && !this.#tap.paused)) return null;
     const tap = agentId === undefined ? null : this.#tap.addressFor(agentId);
     return {
       id: COMPUTER_USE_MCP_SERVER_ID,
@@ -302,6 +309,7 @@ export class CuaDriverRuntime {
   }
 
   stop(): Effect.Effect<void, CuaDriverFailure> {
+    this.#cancelRecovery();
     this.#cancelRecheck();
     return this.#lifecycle.stop(() => this.#stop());
   }
@@ -386,13 +394,19 @@ export class CuaDriverRuntime {
     );
   }).bind(this);
 
-  #stop = Effect.fn("CuaDriver.stop")(function* (this: CuaDriverRuntime): Effect.fn.Return<void, CuaDriverFailure> {
+  #stop = Effect.fn("CuaDriver.stop")(function* (
+    this: CuaDriverRuntime,
+    preserveTap = false,
+  ): Effect.fn.Return<void, CuaDriverFailure> {
     const child = this.#child;
     this.#child = null;
-    yield* this.#tap.close();
+    if (!preserveTap) {
+      this.#cancelRecovery();
+      yield* this.#tap.close();
+    }
     if (child) yield* stopRemoteProcess(child).pipe(toCuaDriverFailure);
     yield* this.#removeSocket();
-    this.#announcedMcpServer = "";
+    if (!preserveTap) this.#announcedMcpServer = "";
   });
 
   #start = Effect.fn("CuaDriver.start")(function* (this: CuaDriverRuntime): Effect.fn.Return<void, CuaDriverFailure> {
@@ -416,7 +430,7 @@ export class CuaDriverRuntime {
     yield* this.#removeSocket();
     yield* cuaIO(() => mkdir(this.#options.stateDirectory, { recursive: true, mode: 0o700 }));
     this.#command = yield* this.#linkCommandAlias(executable);
-    const tapListening = yield* this.#startTap(socketPath);
+    const tapListening = this.#tap.paused || (yield* this.#startTap(socketPath));
     const serveArguments = ["serve", "--socket", socketPath, ...(this.#options.drawsCursor ? [] : ["--no-overlay"])];
     const child = yield* cuaSync(() =>
       this.#spawn(executable, serveArguments, {
@@ -448,6 +462,7 @@ export class CuaDriverRuntime {
     child.once("exit", (code) => {
       if (this.#child !== child) return;
       this.#child = null;
+      this.#cancelRecovery();
       this.#options.onDiagnostic?.(`OpenBot: the Computer Use driver stopped with code ${code ?? "unknown"}.\n`);
       this.#announceMcpServer();
       this.#publish({
@@ -546,6 +561,67 @@ export class CuaDriverRuntime {
     this.#options.onDiagnostic?.("OpenBot: macOS refused Accessibility to Computer Use (AXError -25211).\n");
     if (this.#state.status === "ready") this.#publish(restartRequiredState(this.#state.permissions));
   }
+
+  #cancelRecovery(recovering = false): void {
+    if (this.#recoveryTimer) clearTimeout(this.#recoveryTimer);
+    this.#recoveryTimer = null;
+    this.#capture.reset(recovering);
+  }
+
+  #scheduleRecovery(): void {
+    if (this.#recoveryTimer || this.#options.quitting?.()) return;
+    const delay = Math.max(1_000, this.#lastRecovery + CAPTURE_RECOVERY_COOLDOWN_MS - Date.now());
+    this.#recoveryTimer = setTimeout(() => {
+      this.#recoveryTimer = null;
+      Effect.runFork(this.#checks.withPermit(this.#recoverCapture()).pipe(Effect.catch(() => Effect.void)));
+    }, delay);
+    this.#recoveryTimer.unref?.();
+  }
+
+  #recoverCapture = Effect.fn("CuaDriver.recoverCapture")(function* (this: CuaDriverRuntime) {
+    if (!this.#capture.needsRestart || !this.running() || this.#options.quitting?.() || this.#state.status !== "ready")
+      return;
+    if (this.#options.computerInUse?.() || !this.#tap.idle()) {
+      this.#scheduleRecovery();
+      return;
+    }
+    const child = this.#child;
+    if ((yield* this.#check()).status !== "ready") return;
+    yield* this.#lifecycle.start(() =>
+      Effect.gen({ self: this }, function* () {
+        if (!this.#capture.needsRestart || this.#child !== child || this.#options.quitting?.() || this.#restartRequired)
+          return;
+        if (this.#options.computerInUse?.() || !this.#tap.idle()) {
+          this.#scheduleRecovery();
+          return;
+        }
+        this.#tap.pause();
+        this.#lastRecovery = Date.now();
+        this.#cancelRecovery(true);
+        this.#options.onDiagnostic?.(
+          "OpenBot: restarting the idle Computer Use driver after a blocked ScreenCaptureKit worker.\n",
+        );
+        const restart = yield* Effect.result(
+          Effect.gen({ self: this }, function* () {
+            yield* this.#stop(true);
+            if (!this.#options.quitting?.()) yield* this.#start();
+          }),
+        );
+        if (Result.isFailure(restart) || !this.running()) {
+          yield* this.#tap.close();
+          if (this.#options.quitting?.()) return;
+          this.#publish({
+            status: "error",
+            permissions: this.#state.permissions,
+            message: sourceText("status.computerUse.driverStopped"),
+          });
+          this.#scheduleRecheck();
+          return;
+        }
+        yield* this.#tap.resume();
+      }),
+    );
+  });
 
   #scheduleRecheck(): void {
     if (this.#recheckTimer || this.#options.quitting?.()) return;
