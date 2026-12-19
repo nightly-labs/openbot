@@ -846,7 +846,7 @@ class Pool {
     );
   }
 
-  #serviceWork(): ServiceWork {
+  #serviceWork(startWhere = "TRUE"): ServiceWork {
     return {
       stop: this.#machineRows(
         `desired_state = 'stopped' AND observed_state NOT IN ('stopped', 'deleted') AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0)`,
@@ -854,7 +854,7 @@ class Pool {
       start: this.#machineRows(
         `desired_state = 'running' AND observed_state NOT IN ('running', 'deleted')
            AND NOT (move_started_at IS NOT NULL AND observed_state = 'stopping')
-           AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0)`,
+           AND NOT COALESCE(${POOL_FIRST_START_SQL}, 0) AND ${startWhere}`,
       ),
     };
   }
@@ -1111,7 +1111,7 @@ class Pool {
   }
 
   async services() {
-    const failed = await this.#applyServiceStates(this.#serviceWork());
+    const failed = await this.#applyServiceStates(this.#serviceWork("move_started_at IS NULL"));
     if (!this.#apply) logger.info("Nothing changed. Run again with --apply.");
     if (failed > 0) throw new Error(`${failed} machines failed. Run services again.`);
   }
@@ -1336,7 +1336,10 @@ exit "$started"`,
       "plan_ended_at",
       compress,
     );
-    if (!archive) return;
+    if (!archive) {
+      await this.#startRenewed(row);
+      return;
+    }
     const { objectKey, versionId, bytes: archivedBytes } = archive;
     this.#write(`UPDATE operator_hosts SET prepare_requested_at = NULL WHERE host_id = ${host}`);
     const released = this.#write(
@@ -1346,6 +1349,7 @@ exit "$started"`,
     if (released !== 1) {
       logger.warn(`Server ${row.server_id} was renewed after its archive. It stays on ${machine.host}.`);
       await this.#deleteStoredArchive({ object_key: objectKey, version_id: versionId, server_id: row.server_id });
+      await this.#startRenewed(row);
       return;
     }
     this.#write(
@@ -1371,6 +1375,14 @@ exit "$started"`,
         elapsedText(Date.now() - started),
       ].join(" · "),
     );
+  }
+
+  async #startRenewed(row: ArchiveRow) {
+    const [renewed] = this.#machineRows(
+      `server_id = ${literal(row.server_id, SERVER_ID_PATTERN)} AND operator_host = ${literal(row.operator_host, HOST_ID_PATTERN)}
+         AND desired_state = 'running'`,
+    );
+    if (renewed) await this.#runService(renewed, "running");
   }
 
   async #moveToPlan(planned: PlanMoveRow) {
