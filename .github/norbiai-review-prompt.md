@@ -4,11 +4,11 @@ Review only the changes in the specified scope and their direct effects. Treat t
 
 ## Inspection
 
-- Start with the inline diff. If it answers the review questions, return JSON without tools.
-- For a specific risk, read only the relevant lines, caller or contract. Aim for at most four targeted reads on a routine change. Stop when you have evidence.
-- Inspect every omitted diff and recheck every open finding, even if this needs more reads. Use Git only for missing context. Do not fetch a diff already shown.
+- Review every change in scope from the supplied diff. Always inspect omitted changes and recheck active findings.
+- Before any other call, identify a specific risk and the missing fact that could change the verdict. If there is none, return JSON now.
+- Collect related lines, callers and contracts in one targeted search. Reuse results. Never fetch supplied diffs, look up supplied line numbers or repeat a read.
+- Apply directory rules as review criteria. Skip author checklists, checkout instructions, dependencies and unrelated directories.
 - Use only local file reads, searches and read-only Git commands. Do not edit files, run project code, tests or builds, use the network, or delegate.
-- Use the supplied directory rules. Do not load checkout instructions, search dependencies or scan unrelated directories.
 
 ## Findings
 
