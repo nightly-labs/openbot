@@ -41,6 +41,12 @@ const codexHome = process.env.CODEX_HOME;
 const rolloutsPath = path.join(codexHome, "fake-rollouts.json");
 const rollouts = () => { try { return JSON.parse(fs.readFileSync(rolloutsPath, "utf8")); } catch { return []; } };
 const hasRollout = (threadId) => rollouts().some((turn) => turn.threadId === threadId);
+const emptied = (threadId) => { try { return JSON.parse(fs.readFileSync(path.join(codexHome, "fake-empty-rollouts.json"), "utf8")).includes(threadId); } catch { return false; } };
+const emptyRollout = (threadId) => {
+  const file = path.join(codexHome, "sessions", "rollout-" + threadId + ".jsonl");
+  const metadata = "thread-store internal error: failed to read session metadata " + file;
+  return { code: -32603, message: "failed to read thread: " + metadata + ": " + metadata + ": rollout at " + file + " is empty" };
+};
 const control = () => { try { return JSON.parse(fs.readFileSync(process.env.OPENBOT_FAKE_CODEX_CONTROL, "utf8")); } catch { return {}; } };
 const log = (entry) => fs.appendFileSync(process.env.OPENBOT_FAKE_CODEX_LOG, JSON.stringify({ pid: process.pid, codexHome, ...entry }) + "\\n");
 log({ start: true });
@@ -71,12 +77,16 @@ const answer = (message) => {
       return write({ id: message.id, result: { thread: { id, turns: [] } } });
     }
     case "thread/resume":
+      if (!loaded.has(params.threadId) && emptied(params.threadId))
+        return write({ id: message.id, error: emptyRollout(params.threadId) });
       if (!loaded.has(params.threadId) && !hasRollout(params.threadId))
         return write({ id: message.id, error: { code: -32600, message: "no rollout found for thread id " + params.threadId } });
       loaded.add(params.threadId);
       return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "thread/unsubscribe": return write({ id: message.id, result: { status: "unsubscribed" } });
     case "thread/turns/list":
+      if (!loaded.has(params.threadId) && emptied(params.threadId))
+        return write({ id: message.id, error: emptyRollout(params.threadId) });
       if (started.has(params.threadId) && !hasRollout(params.threadId))
         return write({ id: message.id, error: { code: -32601, message: "paginated_threads is not supported yet" } });
       if (!loaded.has(params.threadId) && !hasRollout(params.threadId))
@@ -144,6 +154,13 @@ interface Report {
   providerRestart?: { refusedReads: number; accountReadsOnSharedProcess: number; completeReads: number };
   backfillErrors?: { agent: string; message: string }[];
   refusedNextTurn?: { resumeRefused: boolean; newThread: string | null; turnStarted: boolean; errors: string[] };
+  emptiedNextTurn?: {
+    thread: string;
+    resumeRefused: boolean;
+    newThread: string | null;
+    turnStarted: boolean;
+    errors: string[];
+  };
   startingSession?: { read: boolean; errors: string[]; importedAfterTurn?: boolean };
   error?: string;
 }
@@ -270,6 +287,21 @@ try {
     (line) => line.method === "turn/start" && line.threadId === accountThread && line.codexHome === accountHome,
   );
 
+  const emptiedAgent = await runCauseEffect(
+    app.agents.createAgent({
+      name: "Emptied",
+      description: "Has a session whose rollout file is empty after a crash.",
+      avatarSeed: "emptied",
+      avatarHue: null,
+      initialMessage: "First message.",
+    }),
+  );
+  const emptiedThread = await waitFor("the emptied turn to end", () => {
+    const session = app.store.activeProviderSession(emptiedAgent.id)?.externalSessionId;
+    return session && idle(app, emptiedAgent.id) ? session : null;
+  });
+  writeFileSync(join(defaultHome, "fake-empty-rollouts.json"), JSON.stringify([emptiedThread]));
+
   writeFileSync(controlPath, JSON.stringify({ refuseTurns: true }));
   const refused = await runCauseEffect(
     app.agents.createAgent({
@@ -340,6 +372,24 @@ try {
     errors: app.errors.filter((error) => error.agentId === refused.id).map((error) => error.code),
   };
 
+  const linesBeforeEmptiedTurn = protocol().length;
+  await runCauseEffect(app.agents.sendMessage({ agentId: emptiedAgent.id, text: "Second message." }));
+  await waitFor("the next turn of the emptied agent to end", () => {
+    const after = protocol().slice(linesBeforeEmptiedTurn);
+    return after.some((line) => line.method === "turn/start") && idle(app, emptiedAgent.id);
+  });
+  const emptiedNewThread = app.store.activeProviderSession(emptiedAgent.id)?.externalSessionId ?? null;
+  const sinceRestart = protocol().slice(linesBefore);
+  report.emptiedNextTurn = {
+    thread: emptiedThread,
+    resumeRefused: sinceRestart.some((line) => line.method === "thread/resume" && line.threadId === emptiedThread),
+    newThread: emptiedNewThread,
+    turnStarted: protocol()
+      .slice(linesBeforeEmptiedTurn)
+      .some((line) => line.method === "turn/start" && line.threadId === emptiedNewThread),
+    errors: app.errors.filter((error) => error.agentId === emptiedAgent.id).map((error) => error.code),
+  };
+
   writeFileSync(controlPath, JSON.stringify({ holdTurns: true }));
   const starting = await runCauseEffect(
     app.agents.createAgent(
@@ -398,6 +448,11 @@ try {
     report.refusedNextTurn.newThread !== refusedThread &&
     report.refusedNextTurn.turnStarted &&
     report.refusedNextTurn.errors.length === 0 &&
+    report.emptiedNextTurn.resumeRefused &&
+    report.emptiedNextTurn.newThread !== null &&
+    report.emptiedNextTurn.newThread !== emptiedThread &&
+    report.emptiedNextTurn.turnStarted &&
+    report.emptiedNextTurn.errors.length === 0 &&
     report.startingSession.read &&
     report.startingSession.errors.length === 0 &&
     report.startingSession.importedAfterTurn === true;
