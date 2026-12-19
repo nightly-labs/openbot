@@ -147,7 +147,9 @@ export class ProviderHistoryStore {
       const itemOffset = input.fragment.itemOffset ?? (maxItemIndex === null ? 0 : maxItemIndex + 1);
       const turnWasImported = existingTurn !== null && requiredNumberColumn(existingTurn, "imported") === 1;
       const compactedBefore =
-        existingTurn !== null && this.#hasCompactedItems(db, input.sessionId, input.fragment.turnId);
+        existingTurn !== null &&
+        (existing.provider === "codex" || existing.provider === "claude") &&
+        this.#hasCompactedItems(db, input.sessionId, input.fragment.turnId);
       let changed =
         !existingTurn ||
         requiredNumberColumn(existingTurn, "complete") !==
@@ -209,7 +211,7 @@ export class ProviderHistoryStore {
         const itemKey = item.id ?? `${item.type}:${absoluteIndex}`;
         const storedItem =
           previous && !previousCompacted && item.id && input.fragment.itemOffset === undefined
-            ? mergeHistoryItem(previous.itemJson, item)
+            ? mergeHistoryItem(previous.itemJson, item, input.fragment.replayTextOffset)
             : item;
         const itemJson = JSON.stringify(storedItem);
         const write = () =>
@@ -549,7 +551,7 @@ function boundedLimit(value: number): number {
   return Math.max(1, Math.min(500, Math.floor(value)));
 }
 
-function mergeHistoryItem(previousJson: string, next: ThreadItem): ThreadItem {
+function mergeHistoryItem(previousJson: string, next: ThreadItem, replayTextOffset?: number): ThreadItem {
   let previous: ThreadItem;
   try {
     previous = decodeStoredThreadItem(JSON.parse(previousJson));
@@ -557,6 +559,15 @@ function mergeHistoryItem(previousJson: string, next: ThreadItem): ThreadItem {
     return next;
   }
   if (typeof previous.text !== "string" || typeof next.text !== "string") return { ...previous, ...next };
+  if (replayTextOffset !== undefined) {
+    if (previous.text.startsWith(next.text, replayTextOffset)) return { ...previous, ...next, text: previous.text };
+    const tailLength = previous.text.length - replayTextOffset;
+    const overlap =
+      tailLength > 0 && tailLength < next.text.length && next.text.startsWith(previous.text.slice(replayTextOffset))
+        ? tailLength
+        : 0;
+    return { ...previous, ...next, text: previous.text + next.text.slice(overlap) };
+  }
   const text = next.text.startsWith(previous.text)
     ? next.text
     : previous.text.startsWith(next.text) || previous.text.endsWith(next.text)
