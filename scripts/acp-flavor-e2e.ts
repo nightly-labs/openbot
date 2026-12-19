@@ -10,7 +10,15 @@ import type { AgentClient } from "../src/backend/agent-client";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
 import { CustomAgentStore } from "../src/main/custom-agent-store";
-import { installFakeAgent, readJsonl, runTurn, startThread, stopClients, xorCipher } from "./provider-fakes/host";
+import {
+  installFakeAgent,
+  readJsonl,
+  runTurn,
+  startThread,
+  stopClients,
+  type TurnResult,
+  xorCipher,
+} from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/acp-flavor-e2e");
 
@@ -59,6 +67,24 @@ const HERMES_TURNS = [
   { prompt: "PARTIAL", answerOptional: false, status: "completed", reply: PARTIAL_WITH_NOTICE, error: null },
 ] as const;
 
+const GEMINI_FLAVORS: readonly { name: string; flavor: AcpFlavor }[] = [
+  { name: "gemini", flavor: customAgentFlavor("gemini") },
+  { name: "agy", flavor: customAgentFlavor("agy") },
+];
+const GEMINI_LABEL = "Gemini";
+const ADMIN_LIMIT =
+  "You've reached your individual weekly usage limit set by your administrator. It resets in 155h9m0s. Contact your administrator if you need a higher limit.";
+const GEMINI_TURNS = [
+  {
+    prompt: "LIMIT",
+    status: "failed",
+    reply: "",
+    error: sourceText("error.provider.acpPlanUsedUp", { provider: GEMINI_LABEL }),
+  },
+  { prompt: "QUOTE", status: "completed", reply: `The log says: ${ADMIN_LIMIT}`, error: null },
+  { prompt: "HELLO", status: "completed", reply: "Done.", error: null },
+] as const;
+
 interface HermesCase {
   flavor: string;
   prompt: string;
@@ -72,10 +98,11 @@ interface Report {
   passed: boolean;
   cases: CaseResult[];
   hermesEmptyReply: HermesCase[];
+  geminiAdminLimit: (TurnResult & { flavor: string; prompt: string })[];
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-acp-flavor-e2e-"));
-const report: Report = { passed: false, cases: [], hermesEmptyReply: [] };
+const report: Report = { passed: false, cases: [], hermesEmptyReply: [], geminiAdminLimit: [] };
 const clients: AgentClient[] = [];
 
 try {
@@ -196,6 +223,30 @@ try {
       const name = `${entry.name} Hermes, ${turn.prompt}${turn.answerOptional ? ", answer optional" : ""}`;
       assert.equal(result.status, turn.status, `${name}: the turn status.`);
       assert.equal(result.reply, turn.reply, `${name}: the Hermes empty-reply notice is not the agent's reply.`);
+      assert.equal(result.error, turn.error, `${name}: the turn error.`);
+    }
+  }
+
+  const gemini = join(root, "gemini", "bin", "gemini");
+  await installFakeAgent(gemini, "gemini-admin-limit", { FAKE_LOG: join(root, "gemini.jsonl") });
+  for (const entry of GEMINI_FLAVORS) {
+    const geminiClient = new AcpAgentClient({ executable: gemini, version: "0.40.0", source: "managed" }, 20_000, {
+      provider: "acp",
+      flavor: entry.flavor,
+      argv: ["--acp"],
+      env: {},
+      label: GEMINI_LABEL,
+      signInMessage: "Sign in to the fake Gemini.",
+    });
+    clients.push(geminiClient);
+    geminiClient.start();
+    const threadId = await startThread(geminiClient, { cwd: workspace });
+    for (const turn of GEMINI_TURNS) {
+      const result = await runTurn(geminiClient, threadId, { text: turn.prompt, timeoutMs: 30_000 });
+      report.geminiAdminLimit.push({ flavor: entry.name, prompt: turn.prompt, ...result });
+      const name = `${entry.name}, ${turn.prompt}`;
+      assert.equal(result.status, turn.status, `${name}: the turn status.`);
+      assert.equal(result.reply, turn.reply, `${name}: the limit notice is not the agent's reply.`);
       assert.equal(result.error, turn.error, `${name}: the turn error.`);
     }
   }
