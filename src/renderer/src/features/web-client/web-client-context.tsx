@@ -223,6 +223,7 @@ interface WebWorkspaceState {
   hostedStart: HostedServerStart | null;
   connectionError: UserErrorDetails | null;
   hostOffline: boolean;
+  hostConnected: boolean;
   otherTab: boolean;
   recovery: RemoteRecoveryStatus | null;
   workspaceLoaded: boolean;
@@ -310,6 +311,7 @@ export function createWebWorkspace(
     hostedStart: null,
     connectionError: null,
     hostOffline: false,
+    hostConnected: false,
     otherTab: false,
     recovery: null,
     workspaceLoaded: false,
@@ -595,6 +597,7 @@ export function createWebWorkspace(
         setState((draft) => {
           if (update.state !== "online") draft.status = update.state;
           draft.restartReady = update.state === "online" && restartCapable;
+          draft.hostConnected = update.state === "online";
           if (update.state !== "online") syncedAt = 0;
           if (update.hostOffline) draft.hostOffline = true;
           else if (update.state !== "connecting") draft.hostOffline = false;
@@ -1514,6 +1517,7 @@ export function createWebWorkspace(
         draft.models = [];
       }
       draft.status = "connecting";
+      draft.hostConnected = false;
       draft.hostRestart = null;
       if (!sameHost) draft.restartReady = false;
       draft.memberId = sameHost ? draft.memberId : null;
@@ -1609,6 +1613,7 @@ export function createWebWorkspace(
         restartCapable = capabilities.includes(HOST_RESTART_CAPABILITY);
         setState((draft) => {
           draft.restartReady = restartCapable;
+          draft.hostConnected = true;
         });
       }
       const [agents, agentStatus, models] = await (early.gate ?? readGate());
