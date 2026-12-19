@@ -244,6 +244,7 @@ import { Cause, Deferred, Effect, Exit, Fiber, Option, Result, Schedule, Schema,
 import { PARTIAL_LIST_RECHECK_MS } from "./acp-flavor";
 import type { AgentFolderGrants } from "./agent/agent-folders-tool";
 import { AgentMemories } from "./agent/agent-memories";
+import { AgentProviderUnavailable } from "./agent/agent-provider-unavailable";
 import { AgentRemoval, AgentRemovalFailed } from "./agent/agent-removal";
 import { AgentSettingsRefused } from "./agent/agent-settings-refused";
 import { automaticApiReference } from "./agent/api-reference";
@@ -8976,9 +8977,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               this.#providers.status().providers?.find((status) => status.id === provider)?.message,
           () => Effect.void,
         ),
-        Effect.mapError(
-          (failure) => new AgentLifecycleFailed({ operation: "ensure message provider", cause: failure.cause }),
-        ),
+        Effect.mapError((failure) => {
+          const message = failure.cause instanceof Error ? failure.cause.message : String(failure.cause);
+          return new AgentLifecycleFailed({
+            operation: "ensure message provider",
+            cause: new AgentProviderUnavailable(message, this.#providers.publicRefusalText(provider, message)),
+          });
+        }),
       );
     yield* lifecycleStep("validate message recipient", validateRecipient);
     const taskId = input.taskId;

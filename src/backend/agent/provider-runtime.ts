@@ -44,7 +44,7 @@ import {
   usageQuotaForModel,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
-import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
+import { isFixedSourceText, matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { classifyFailure } from "@openbot/telemetry";
 import { classifyUserError } from "@openbot/user-errors";
@@ -3808,8 +3808,25 @@ export class ProviderRuntime implements ProviderPort {
                 ? sourceText("error.provider.openrouterSignIn")
                 : provider === "hermes"
                   ? sourceText("error.provider.hermesSignIn")
-                  : agentProviderDescriptor(provider).signInMessage)
+                  : provider === "codex"
+                    ? sourceText("error.provider.codexSignIn")
+                    : provider === "claude"
+                      ? sourceText("error.provider.claudeSignIn")
+                      : agentProviderDescriptor(provider).signInMessage)
     );
+  }
+
+  publicRefusalText(provider: AgentProvider, message: string): string {
+    const name = providerLabel(provider);
+    const known = [
+      this.#signInRequiredMessage(provider),
+      this.#noAccountMessage(provider),
+      sourceText("error.provider.signInExpired", { provider: name }),
+      sourceText("error.provider.off", { provider: name }),
+    ];
+    return isFixedSourceText(message) || known.includes(message)
+      ? message
+      : sourceText("error.provider.cliNotReady", { provider: name });
   }
 
   #clearProviderConnectionState(provider: AgentProvider): void {

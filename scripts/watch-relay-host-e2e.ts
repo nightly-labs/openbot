@@ -44,9 +44,10 @@ import type { WatchCommand, WatchResult, WatchSnapshot } from "@openbot/contract
 import { plugin } from "bun";
 import { Effect } from "effect";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
+import { AgentProviderUnavailable } from "../src/backend/agent/agent-provider-unavailable";
 import type { ApprovalResponder, PromptResponder } from "../src/backend/agent/attention-registry";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
-import { AgentService } from "../src/backend/agent-service";
+import { AgentLifecycleFailed, AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
 import { ChannelImages } from "../src/backend/channel-images";
 import { ChannelService } from "../src/backend/channel-service";
@@ -249,6 +250,8 @@ const unread = new Map<string, number>();
 const working = new Map<string, { threadId: string; turnId: string }>();
 const LONG_REPLY = Array.from({ length: 24 }, (_, index) => `Sentence ${index + 1} of a long agent reply.`).join(" ");
 const latestMessages: AgentRuntimeSnapshot["latestMessages"] = [];
+const REFUSED_TEXT = "Hello while Claude is signed out";
+const REFUSAL_REASON = "Connect Claude to continue.";
 const DISABLED_MEMBER = "disabled-member";
 const disabledMember = (): TeamMemberSummary => ({
   id: DISABLED_MEMBER,
@@ -316,14 +319,21 @@ class WatchFixtureAgents extends AgentService {
   }
 
   override readonly sendMessage = (input: SendMessageInput, sender?: ConversationMessageSender) =>
-    Effect.sync((): QueuedMessageReceipt => {
-      recorded.sends.push({
-        text: input.text,
-        clientMessageId: input.clientMessageId ?? null,
-        sender: sender?.id ?? null,
-      });
-      return { messageId: input.clientMessageId ?? randomUUID(), deliveries: [] };
-    });
+    input.text === REFUSED_TEXT
+      ? Effect.fail(
+          new AgentLifecycleFailed({
+            operation: "ensure message provider",
+            cause: new AgentProviderUnavailable(REFUSAL_REASON, REFUSAL_REASON),
+          }),
+        )
+      : Effect.sync((): QueuedMessageReceipt => {
+          recorded.sends.push({
+            text: input.text,
+            clientMessageId: input.clientMessageId ?? null,
+            sender: sender?.id ?? null,
+          });
+          return { messageId: input.clientMessageId ?? randomUUID(), deliveries: [] };
+        });
 
   override interrupt(agentId: string, turnId: string) {
     return Effect.sync(() => {
@@ -839,6 +849,19 @@ try {
       sender: watcher.id,
     });
     return recorded.sends[0];
+  });
+
+  await step("A refused send shows the host reason in the watch language, not a closed request", async () => {
+    const { result } = await send({
+      type: "send",
+      serverId: hostId,
+      agentId: agents.worker,
+      text: REFUSED_TEXT,
+      messageId: randomUUID(),
+    });
+    assert.deepEqual(result, { ok: false, error: "failed", message: "Verbinde Claude, um fortzufahren." });
+    assert.equal(recorded.sends.length, 1);
+    return result;
   });
 
   await step("Read marks the chat read for the member", async () => {
