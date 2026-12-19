@@ -121,7 +121,8 @@ type RoutineRunGroupMarker = Extract<ChatActionMarkerModel, { kind: "routine-run
 export type RoutineRunOpenState = ReadonlyMap<string, boolean>;
 
 export function routineRunToggleKey(marker: RoutineRunMarker | RoutineRunGroupMarker): string {
-  return marker.kind === "routine-run" ? marker.runId : `group:${marker.runs[0]?.marker.runId ?? ""}`;
+  if (marker.kind === "routine-run-group") return `group:${marker.runs[0]?.marker.runId ?? ""}`;
+  return marker.inGroup ? `group-entry:${marker.runId}` : marker.runId;
 }
 
 export function routineRunTurnMessages(
@@ -210,9 +211,15 @@ export function expandRoutineRunGroups(
         const runRow = runRowById.get(id);
         if (!runRow) return [];
         const { expanded: _expanded, ...runMarker } = marker;
+        const entry = { ...runRow, id: routineRunGroupEntryId(id), animate: false };
+        const messages = turns.get(marker.runId);
+        if (!messages?.length) return [{ ...entry, actionMarker: runMarker }];
+        const entryMarker = { ...runMarker, inGroup: true as const };
+        const runExpanded =
+          openRuns.get(routineRunToggleKey(entryMarker)) ?? routineRunOpenByDefault(entryMarker, messages);
         return [
-          { ...runRow, id: routineRunGroupEntryId(id), animate: false, actionMarker: runMarker },
-          ...(turns.get(marker.runId) ?? []),
+          { ...entry, actionMarker: { ...entryMarker, expanded: runExpanded } },
+          ...(runExpanded ? messages : []),
         ];
       }),
     ];
