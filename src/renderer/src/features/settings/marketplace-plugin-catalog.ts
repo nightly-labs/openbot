@@ -10899,6 +10899,46 @@ const WIX: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/wix",
 };
 
+const WOLFSMS: MarketplacePluginDetail = {
+  id: "plugin-wolfsms",
+  slug: "wolfsms",
+  name: "WolfSMS",
+  tagline: "Your phone's text messages",
+  description:
+    "WolfSMS lets agents read the text messages on your Android phone or iPhone, like delivery codes and alerts. Agents can also send texts from your phone with your approval.",
+  category: "productivity",
+  creatorName: "WolfSMS",
+  iconUrl: "https://usewolfsms.com/apple-icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-delivery-code", text: "What's my Amazon delivery code?" },
+    { id: "prompt-alerts", text: "Summarize this week's texts." },
+    { id: "prompt-send", text: "Text Sam that I'm running 10 minutes late." },
+  ],
+  apps: [
+    {
+      id: "app-wolfsms-mcp",
+      name: "WolfSMS",
+      description: "Text messages and linked phones, over WolfSMS's MCP server with browser sign-in.",
+      iconUrl: "https://usewolfsms.com/apple-icon.png",
+      server: {
+        name: "wolfsms",
+        transport: "http",
+        url: "https://usewolfsms.com/mcp",
+        auth: [{ id: "wolfsms-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://usewolfsms.com",
+  privacyPolicyUrl: "https://usewolfsms.com/privacy",
+  termsUrl: "https://usewolfsms.com/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/wolfsms",
+};
+
 const WORDPRESS: MarketplacePluginDetail = {
   id: "plugin-wordpress",
   slug: "wordpress",
@@ -11489,6 +11529,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   WINDSOR,
   WITHINGS,
   WIX,
+  WOLFSMS,
   WORDPRESS,
   WORKABLE,
   WORKOS,

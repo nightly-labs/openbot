@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "b6a0158afe74861fbc2e89cda53609c4c5e386bc9cdd0c4b894f8575d85f08c5",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1573,6 +1573,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "cbd7dfc51a72b4615b3b26784f270a71a6183123be941e9e3c07ab09884836ff",
+    },
+    {
+      slug: "wolfsms",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "2eb130a9fb97a6f54bc91ef5be4b0a8046cdf7ebcc64aa9164d43d8ff3d1bfd3",
     },
     {
       slug: "wordpress",
@@ -11034,6 +11040,40 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.wix.com",
     privacyPolicyUrl: "https://www.wix.com/about/privacy",
     termsUrl: "https://www.wix.com/about/terms-of-use",
+    skills: [],
+  },
+  wolfsms: {
+    slug: "wolfsms",
+    name: "WolfSMS",
+    tagline: "Your phone's text messages",
+    description:
+      "WolfSMS lets agents read the text messages on your Android phone or iPhone, like delivery codes and alerts. Agents can also send texts from your phone with your approval.",
+    category: "productivity",
+    creatorName: "WolfSMS",
+    iconUrl: "https://usewolfsms.com/apple-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-delivery-code", text: "What's my Amazon delivery code?" },
+      { id: "prompt-alerts", text: "Summarize this week's texts." },
+      { id: "prompt-send", text: "Text Sam that I'm running 10 minutes late." },
+    ],
+    apps: [
+      {
+        id: "app-wolfsms-mcp",
+        name: "WolfSMS",
+        description: "Text messages and linked phones, over WolfSMS's MCP server with browser sign-in.",
+        iconUrl: "https://usewolfsms.com/apple-icon.png",
+        server: {
+          name: "wolfsms",
+          transport: "http",
+          url: "https://usewolfsms.com/mcp",
+          auth: [{ id: "wolfsms-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://usewolfsms.com",
+    privacyPolicyUrl: "https://usewolfsms.com/privacy",
+    termsUrl: "https://usewolfsms.com/terms",
     skills: [],
   },
   wordpress: {

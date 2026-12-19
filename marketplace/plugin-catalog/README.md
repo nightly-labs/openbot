@@ -525,3 +525,23 @@ The agent works only on the apps of the signed-in Outer account, with the same r
 account. It can also delete apps, restore a database from a backup, set app secrets and custom
 domains, and add collaborators by email. Outer marks logs, database rows and diffs that can hold
 visitor text as untrusted.
+
+## WolfSMS
+
+The listing connects to WolfSMS's own MCP server at `https://usewolfsms.com/mcp`
+(<https://usewolfsms.com/agents>). It answers 401 with a `Bearer` challenge. The
+protected-resource metadata names `https://usewolfsms.com`, which has dynamic client registration
+with S256 and refresh tokens, so the user signs in through the browser and types no key.
+
+After sign-in, the agent calls `link_phone`. It returns a QR code and a pairing code, and the user
+links their phone in the WolfSMS app for Android or iPhone. The agent can then read the phone's
+text messages (`list_messages`), see the linked phones (`list_devices`), send a text from the phone
+(`send_message`) and unlink a phone (`unlink_phone`). WolfSMS marks message bodies as untrusted.
+The free plan has one phone; Pro ($10 a month) has up to three.
+
+Troubleshooting:
+
+- A tool answers "No phone is linked to this WolfSMS workspace yet": the user has not linked a
+  phone. Ask the agent to link one, and follow its steps in the WolfSMS app.
+- `send_message` answers "This phone hasn't allowed WolfSMS to send messages": open the WolfSMS
+  app on the phone and follow the step it shows.
