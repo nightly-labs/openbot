@@ -4,7 +4,7 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { CircleCheck, CircleDot, RotateCcw, TriangleAlert } from "../../icons";
 import { useText } from "../../text";
-import { restartReasonKey } from "../updates/restart-reasons";
+import { restartReasonKey, restartWaitingKey } from "../updates/restart-reasons";
 
 export type ServerUpdateStage = "offer" | "downloading" | "waiting" | "restarting" | "online" | "failed";
 export type ServerUpdateFailure = "download" | "install" | "restart" | "version";
@@ -137,7 +137,7 @@ export function ServerUpdateDialog(props: {
     if (current?.stage === "restarting") return t("server.update.dialog.restartRunning", { version: version() });
     if (current?.stage === "waiting")
       return current.waitingFor.length > 0
-        ? t("server.update.dialog.restartWaiting", {
+        ? t(restartWaitingKey(current.waitingFor), {
             reasons: format.list(current.waitingFor.map((reason) => t(restartReasonKey(reason)))),
           })
         : t("server.update.dialog.restartSoon");

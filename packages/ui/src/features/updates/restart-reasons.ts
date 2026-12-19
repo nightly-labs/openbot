@@ -21,3 +21,9 @@ const RESTART_REASON_LABELS: Record<string, AppTextKey> = {
 export function restartReasonKey(reason: string): AppTextKey {
   return RESTART_REASON_LABELS[reason] ?? "server.update.reason.other";
 }
+
+export function restartWaitingKey(reasons: readonly string[]) {
+  return reasons.length > 0 && reasons.every((reason) => reason === "temporary-space")
+    ? "server.update.waitingFor"
+    : "server.update.dialog.restartWaiting";
+}
