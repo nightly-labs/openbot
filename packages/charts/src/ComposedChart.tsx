@@ -89,10 +89,10 @@ export type ComposedChartProps = Omit<ChartFrameProps, "series"> &
   Readonly<{
     series: readonly ComposedSeries[];
     stacked?: boolean;
-    curve?: ChartCurve;
+    curve?: ChartCurve | undefined;
     referenceLines?: readonly ChartReferenceLine[];
     referenceAreas?: readonly ChartReferenceArea[];
-    trendLine?: ChartTrendLine;
+    trendLine?: ChartTrendLine | undefined;
   }>;
 
 type Point = Readonly<{ x: number; y: number | null }>;

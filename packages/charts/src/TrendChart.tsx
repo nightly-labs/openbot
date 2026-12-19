@@ -101,18 +101,18 @@ const CURVES: Record<ChartCurve, CurveFactory> = {
 
 export type TrendChartProps = ChartFrameProps &
   Readonly<{
-    curve?: ChartCurve;
-    band?: Readonly<{ lower: string; upper: string }>;
+    curve?: ChartCurve | undefined;
+    band?: Readonly<{ lower: string; upper: string }> | undefined;
     includeZero?: boolean;
     fadeEdges?: boolean;
-    endMarker?: ChartEndMarker;
-    brush?: boolean;
+    endMarker?: ChartEndMarker | undefined;
+    brush?: boolean | undefined;
     referenceLines?: readonly ChartReferenceLine[];
     referenceAreas?: readonly ChartReferenceArea[];
-    markers?: readonly ChartMarker[];
-    forecast?: ChartForecast;
-    trendLine?: ChartTrendLine;
-    profitLoss?: ChartProfitLoss;
+    markers?: readonly ChartMarker[] | undefined;
+    forecast?: ChartForecast | undefined;
+    trendLine?: ChartTrendLine | undefined;
+    profitLoss?: ChartProfitLoss | undefined;
   }>;
 
 type TrendPoint = Readonly<{ x: number; y: number | null }>;

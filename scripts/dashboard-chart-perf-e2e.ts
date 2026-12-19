@@ -92,7 +92,12 @@ async function seed(instanceId: string) {
     }),
   );
   for (const { id, title, body, cols, rows } of cards) {
-    await Effect.runPromise(store.mutate({ type: "add", card: { id, agentId: "chief", title, body, cols, rows } }));
+    await Effect.runPromise(
+      store.mutate({
+        type: "add",
+        card: { id, agentId: "chief", title, body, ...(cols ? { cols } : {}), ...(rows ? { rows } : {}) },
+      }),
+    );
   }
   process.stdout.write(`Added ${store.cardCount()} cards and one report to the empty test Dashboard.\n`);
 }

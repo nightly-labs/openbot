@@ -49,19 +49,15 @@ import type { PromptInstructionsFile } from "./workspace-instructions";
 import { existingAgentFolders, workspaceExcludedFolders } from "./workspace-sandbox";
 
 const CHART_GUIDANCE = [
-  "For a trend, ranking, share, measured flow or schedule, draw a fenced chart block. State the finding once. OpenBot includes the table.",
+  "For a trend, ranking, share, measured flow or schedule, draw a fenced chart block. State the finding once; OpenBot includes the table.",
   "```chart",
   "type: bar",
-  "title: Weekly orders",
   "target: 100 | Goal",
   "week,Orders",
   "W1,82",
-  "W2,105",
-  "W3,91",
   "```",
-  "Put options such as unit: USD before the CSV header. Quote cells with commas. Leave missing series values blank.",
-  "Use line or area for time, bar for comparisons (horizontal: true for long names, stacked: true for parts), radar for 3+ metrics. Give a label or YYYY-MM-DD then up to 8 values. Use pie or funnel for label,value, scatter for x,y[,group], heatmap for date,value, sankey for from,to,value, gantt for task,start,end[,group], candlestick for date,open,high,low,close[,volume], gauge for one row of value[,max].",
-  "Use the openbot-charts skill for sparklines, mixed charts, ranges, forecasts, markers, trend lines, value labels and Dashboard layouts.",
+  "Use line or area for time, bar to compare (horizontal: true, stacked: true), radar for 3+ metrics: label or YYYY-MM-DD, then up to 8 values. pie or funnel label,value; scatter x,y[,group]; heatmap date,value; sankey from,to,value; gantt task,start,end[,group]; candlestick date,open,high,low,close[,volume]; gauge one row value[,max].",
+  "The openbot-charts skill covers sparklines, mixed charts, ranges, forecasts, markers and Dashboard layouts.",
 ].join("\n");
 
 function computerUseNotReadyRule(serverHost: boolean): string {

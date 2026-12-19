@@ -99,12 +99,12 @@ export type BarChartProps = ChartFrameProps &
   Readonly<{
     stacked?: boolean;
     orientation?: BarOrientation;
-    valueLabels?: boolean;
+    valueLabels?: boolean | undefined;
     variant?: ChartBarVariant;
-    intervals?: readonly BarInterval[];
+    intervals?: readonly BarInterval[] | undefined;
     referenceLines?: readonly ChartReferenceLine[];
     referenceAreas?: readonly ChartReferenceArea[];
-    trendLine?: ChartTrendLine;
+    trendLine?: ChartTrendLine | undefined;
   }>;
 
 type Bar = Readonly<{ band: number; key: string; color: string; d: string; style: JSX.CSSProperties }>;

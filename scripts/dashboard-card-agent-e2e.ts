@@ -259,7 +259,7 @@ try {
     if (!card) problems.push("The agent added no card.");
     else {
       const command = card.refresh?.command;
-      entry.card = { title: card.title, body: card.body, refresh: card.refresh };
+      entry.card = { title: card.title, body: card.body, ...(card.refresh ? { refresh: card.refresh } : {}) };
       if (!command) problems.push("The card has no refresh command.");
       else {
         entry.commandChars = command.length;
@@ -269,7 +269,7 @@ try {
           await appendFile(join(workspace, "orders.csv"), "1006,9\n1007,51\n");
           const refresh = await refreshWithoutModel(card.id);
           const shown = hostCard(card.id)?.body;
-          entry.refresh = { ...refresh, shown };
+          entry.refresh = { ...refresh, ...(shown ? { shown } : {}) };
           const value = shown?.kind === "stat" ? shown.value : JSON.stringify(shown);
           if (!value.includes("7")) problems.push(`After two new orders the card shows ${value}, not 7.`);
           if (refresh.modelRequests || refresh.tokens || refresh.newTurns)

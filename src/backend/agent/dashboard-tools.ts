@@ -182,10 +182,19 @@ function statFrom(number: string, args: DashboardToolArguments): DashboardStatBo
     ...(args.caption === undefined ? {} : { caption: args.caption }),
     ...(args.change === undefined ? {} : { change: args.change }),
     ...(args.trend === undefined ? {} : { trend: args.trend }),
-    ...(args.sparkline === undefined ? {} : { sparkline: args.sparkline }),
+    ...(args.sparkline === undefined ? {} : { sparkline: sparklineFrom(args.sparkline) }),
     ...(args.progress === undefined
       ? {}
       : { progress: { value: args.progress.value, max: args.progress.max, shape: args.progress.shape ?? "bar" } }),
+  };
+}
+
+function sparklineFrom({ labels, variant, unit, decimals }: NonNullable<DashboardToolArguments["sparkline"]>) {
+  return {
+    ...(labels === undefined ? {} : { labels }),
+    ...(variant === undefined ? {} : { variant }),
+    ...(unit === undefined ? {} : { unit }),
+    ...(decimals === undefined ? {} : { decimals }),
   };
 }
 
