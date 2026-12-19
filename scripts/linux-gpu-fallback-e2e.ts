@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { closeSync, existsSync, openSync, readdirSync, readFileSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -13,6 +13,7 @@ const OUT = join(ROOT, ".openbot-build", "linux-gpu-fallback-e2e");
 const STATE_TIMEOUT_MS = 30_000;
 const GPU_START_FILE = "gpu-start.json";
 const GPU_CRASH_FILE = "gpu-crash.json";
+const EXPIRED_RECORD_AGE_MS = 4 * 24 * 60 * 60 * 1000;
 const electronPath = join(
   ROOT,
   "node_modules",
@@ -130,6 +131,32 @@ try {
   assert.equal(launch.ready.hardwareAccelerationEnabled, true);
   await quit(launch);
   steps.push({ step: "records from a version before the false-crash fixes", ready: launch.ready });
+  const expiredRecords = join(root, "expired-records");
+  await mkdir(expiredRecords, { recursive: true });
+  const expiredRecord = JSON.stringify({ version: 2, chromium: crashRecord.chromium, retried: true });
+  for (const file of [GPU_CRASH_FILE, GPU_START_FILE])
+    await writeExpiredRecord(join(expiredRecords, file), expiredRecord);
+  launch = await start(expiredRecords, 600_000);
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "expired-failure-retry" });
+  assert.equal(launch.ready.hardwareAccelerationEnabled, true);
+  assert.equal(existsSync(join(expiredRecords, GPU_CRASH_FILE)), false, "the GPU retry removes the expired crash file");
+  steps.push({ step: "records older than 3 days", ready: launch.ready });
+  await killTree(launch.ready.pid, launch.exited);
+  launch = await start(expiredRecords, 1_000);
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "unfinished-start" });
+  steps.push({ step: "a killed start after records older than 3 days", ready: launch.ready });
+  await quit(launch);
+  const expiredCrash = join(root, "expired-crash");
+  await mkdir(expiredCrash, { recursive: true });
+  await writeExpiredRecord(join(expiredCrash, GPU_CRASH_FILE), expiredRecord);
+  launch = await start(expiredCrash, 1_000);
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "expired-failure-retry" });
+  await until(() => !existsSync(join(expiredCrash, GPU_START_FILE)), "the confirmed retry removes the start file");
+  await quit(launch);
+  launch = await start(expiredCrash, 1_000);
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "default" });
+  steps.push({ step: "a start after a confirmed GPU retry", ready: launch.ready });
+  await quit(launch);
   const contextLost = join(root, "context-lost");
   launch = await start(contextLost, 1_000, {}, ["--context-lost"]);
   assert.deepEqual(launch.ready.mode, { hardwareAcceleration: true, reason: "default" });
@@ -212,6 +239,11 @@ try {
   assert.equal(launch.ready.hardwareAccelerationEnabled, false);
   steps.push({ step: "server after gpu crash", ready: launch.ready });
   await quit(launch);
+  await writeExpiredRecord(join(server, GPU_CRASH_FILE), readFileSync(join(server, GPU_CRASH_FILE), "utf8"));
+  launch = await start(server, 1_000, {}, ["--server"]);
+  assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "gpu-process-crash" });
+  steps.push({ step: "server after a gpu crash older than 3 days", ready: launch.ready });
+  await quit(launch);
   launch = await start(join(root, "server-forced-software"), 1_000, { OPENBOT_DISABLE_GPU: "1" }, ["--server"]);
   assert.deepEqual(launch.ready.mode, { hardwareAcceleration: false, reason: "environment-off" });
   steps.push({ step: "server with OPENBOT_DISABLE_GPU=1", ready: launch.ready });
@@ -232,6 +264,12 @@ try {
     `${passed ? "PASS" : "FAIL"}${error ? `: ${error}` : ""}: report in ${join(OUT, "report.json")}\n`,
   );
   if (!passed) process.exitCode = 1;
+}
+
+async function writeExpiredRecord(path: string, record: string): Promise<void> {
+  await writeFile(path, record);
+  const writtenAt = new Date(Date.now() - EXPIRED_RECORD_AGE_MS);
+  await utimes(path, writtenAt, writtenAt);
 }
 
 async function start(
