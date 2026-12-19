@@ -518,6 +518,17 @@ function bridgedTool(item: ThreadItem) {
   return name ? BUILTIN_TOOL_CATALOG.find((entry) => entry.name === name) : acpBridgedTool(item);
 }
 
+function isAcpMcpCall(item: ThreadItem): boolean {
+  return (
+    getString(getRecord(item, "arguments"), "ServerName") !== null || ACP_MCP_TITLE.test(getString(item, "name") ?? "")
+  );
+}
+
+function acpProviderToolKind(item: ThreadItem): ToolUsageKind | null {
+  if (item.type !== "toolCall" || bridgedTool(item) || isAcpMcpCall(item)) return null;
+  return ACP_TOOL_KINDS.get(getString(item, "toolKind") ?? "") ?? null;
+}
+
 const TOOL_RESULT_PROGRESS = sourceText("status.agent.toolResultReviewing");
 
 export function openBotTool(item: ThreadItem): string | null {
@@ -761,6 +772,21 @@ export function toolProgressText(item: ThreadItem, completed: boolean): string |
   if (label) return label;
   if (isToolLoading(item, openBot)) {
     return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.toolStepWorking");
+  }
+  const acpKind = openBot === null ? acpProviderToolKind(item) : null;
+  if (acpKind === "file_read") {
+    return completed
+      ? sourceText("status.agent.informationReviewing")
+      : sourceText("status.agent.informationGathering");
+  }
+  if (acpKind === "file_change") {
+    return completed ? sourceText("status.agent.changesReviewing") : sourceText("status.agent.changesMaking");
+  }
+  if (acpKind === "web_fetch") {
+    return completed ? sourceText("status.agent.sourcesReviewing") : sourceText("status.agent.sourcesSearching");
+  }
+  if (acpKind === "command") {
+    return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.commandRunningUnnamed");
   }
   if (/(search|browser|fetch|navigate|open_url|web)/u.test(descriptor)) {
     return completed ? sourceText("status.agent.sourcesReviewing") : sourceText("status.agent.sourcesSearching");
