@@ -81,7 +81,8 @@ export function fileReferenceName(path: string): string {
 export function isFileReference(value: string): boolean {
   if (!value || /[\0\r\n]/u.test(value) || /[/\\]$/u.test(value)) return false;
   const name = fileReferenceName(value);
-  if (/^(Dockerfile|Makefile|\.gitignore)$/iu.test(name)) return true;
+  if (/^(Dockerfile|Makefile|\.gitignore|\.env)$/iu.test(name)) return true;
+  if (/^\.[^.]+$/u.test(name)) return false;
   return /\.(?:avif|bash|c|conf|cpp|cs|css|csv|env|fish|gif|go|h|heic|hpp|html?|ini|java|jpe?g|jsx?|json|kt|kts|log|markdown|md|pdf|php|png|ps1|py|rb|rs|scala|sh|sql|svg|swift|toml|tsx?|txt|webp|xml|ya?ml|zsh)$/iu.test(
     name,
   );
