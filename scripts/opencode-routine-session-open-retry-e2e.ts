@@ -234,7 +234,9 @@ try {
       Date.parse(next.trigger.nextRunAt) - Date.parse(due.scheduledFor) === 3600000,
   );
 
-  const refused = async (mode: "lock" | "detail" | "auth" | "key" | "unauthorized" | "settings" | "prompt") => {
+  const refused = async (
+    mode: "lock" | "lock-detail" | "detail" | "auth" | "key" | "401" | "402" | "403" | "429" | "settings" | "prompt",
+  ) => {
     await writeFile(failureMode, mode);
     const run = await runCauseEffect(agents.testRoutine(ref));
     assert.ok(run.deliveryId);
@@ -247,16 +249,21 @@ try {
     10_000,
   );
   await runCauseEffect(agents.stopRoutineRun({ ...ref, runId: cancelled.id }));
-  const refusedBefore = refusedOpens();
-  const repeated = await refused("detail");
-  await waitFor("the repeated refusal to end", () => ended(repeated.deliveryId), 30_000);
-  pass(
-    "A refusal with details ends after three retries",
-    refusedOpens() - refusedBefore === 4 &&
-      status(repeated.deliveryId) === "failed" &&
-      prompts() === before + 1 &&
-      mailbox.getDelivery(repeated.deliveryId)?.delivery.error === sourceText("error.provider.opencodeServiceFailure"),
-  );
+  for (const [mode, key] of [
+    ["detail", "error.provider.opencodeServiceFailure"],
+    ["lock-detail", "error.provider.opencodeStorageFailure"],
+  ] as const) {
+    const refusedBefore = refusedOpens();
+    const repeated = await refused(mode);
+    await waitFor("the repeated refusal to end", () => ended(repeated.deliveryId), 30_000);
+    pass(
+      `A ${mode} refusal shows the matching recovery message after three retries`,
+      refusedOpens() - refusedBefore === 4 &&
+        status(repeated.deliveryId) === "failed" &&
+        prompts() === before + 1 &&
+        mailbox.getDelivery(repeated.deliveryId)?.delivery.error === sourceText(key),
+    );
+  }
   pass(
     "Stop cancels the queued retry",
     agents.listRoutineRuns(ref).some((run) => run.id === cancelled.id && run.status === "cancelled"),
@@ -299,10 +306,10 @@ try {
       prompts() === before + 3,
   );
 
-  for (const mode of ["key", "unauthorized"] as const) {
+  for (const mode of ["key", "401", "402", "403", "429"] as const) {
     const attempts = refusedOpens();
     const denied = await refused(mode);
-    await waitFor("the credential failure", () => ended(denied.deliveryId), 20_000);
+    await waitFor("the request refusal", () => ended(denied.deliveryId), 20_000);
     pass(
       `A service error with ${mode} evidence is not retried`,
       refusedOpens() === attempts + 1 && status(denied.deliveryId) === "failed",

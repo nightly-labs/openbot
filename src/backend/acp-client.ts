@@ -1012,14 +1012,11 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   readonly #sessionSetupFailure = (failure: ProviderClientOperationError) => {
     const error = failure.cause;
-    if (
-      !(error instanceof RequestError) ||
-      !this.#flavor.retryableSessionSetupFailure?.(error, failureText(error)) ||
-      dataHttpStatus(error.data) === 401 ||
-      isAuthenticationError(error)
-    )
-      return failure;
-    return providerFailure(new RetryableSessionSetupError(error.code, error.message, error.data));
+    if (!(error instanceof RequestError) || !this.#flavor.retryableSessionSetupFailure) return failure;
+    const status = dataHttpStatus(error.data);
+    if ((status !== null && status >= 400 && status < 500) || isAuthenticationError(error)) return failure;
+    const message = this.#flavor.retryableSessionSetupFailure(error, failureText(error));
+    return message ? providerFailure(new RetryableSessionSetupError(error, message)) : failure;
   };
 
   get running(): boolean {
@@ -1454,9 +1451,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           method === "turn/steer" ||
           ((method === "thread/start" || method === "thread/resume") && failureDetail(error) !== null))
       ) {
-        const Failure = error instanceof RetryableSessionSetupError ? RetryableSessionSetupError : RequestError;
+        const redacted = new RequestError(
+          error.code,
+          this.#redact(failureText(error).replace(/^RequestError:\s*/u, "")),
+        );
         return yield* providerFailure(
-          new Failure(error.code, this.#redact(failureText(error).replace(/^RequestError:\s*/u, ""))),
+          error instanceof RetryableSessionSetupError
+            ? new RetryableSessionSetupError(redacted, error.recoveryMessage)
+            : redacted,
         );
       }
       return yield* providerFailure(yield* transport.explainEnd(error, ended));

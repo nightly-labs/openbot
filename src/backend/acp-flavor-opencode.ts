@@ -393,11 +393,14 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
     TEXT_TOOL_CALL_ENDING.test(answer) ? sourceText("error.provider.opencodeToolCallsAsText") : null,
   stillStarting: isOpenCodeStarting,
   retryableSessionSetupFailure: (error, detail) => {
-    if (OPENCODE_CREDENTIALS_REJECTED.test(detail)) return false;
-    if (isOpenCodeStorageFailure(error, /\bdatabase is locked\b/u)) return true;
-    if (!isOpenCodeInternalFailure(error)) return false;
+    if (OPENCODE_CREDENTIALS_REJECTED.test(detail)) return null;
+    if (isOpenCodeStorageFailure(error, /\bdatabase is locked\b/u))
+      return sourceText("error.provider.opencodeStorageFailure");
+    if (!isOpenCodeInternalFailure(error)) return null;
     const cause = openCodeFailureCause(error, null);
-    return cause === null || cause === "provider_unavailable";
+    return cause === null || cause === "provider_unavailable"
+      ? sourceText("error.provider.opencodeServiceFailure")
+      : null;
   },
   restoreFailure: (error, method) => {
     if (method === "resume" && isOpenCodeStarting(error)) return "wait-for-start";

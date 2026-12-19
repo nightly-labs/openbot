@@ -1642,7 +1642,7 @@ export class DrainScheduler {
                 ? "error.provider.sessionResumeTimedOut"
                 : null;
           const stoppedReason = sessionSetupFailed
-            ? sourceText("error.provider.opencodeServiceFailure")
+            ? error.recoveryMessage
             : stoppedKey && recipient
               ? sourceText(stoppedKey, { provider: providerLabel(providerForAgent(recipient)) })
               : null;

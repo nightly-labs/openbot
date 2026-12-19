@@ -148,8 +148,10 @@ serveFakeAcpAgent({
       logEntry({ event: "new-refused" });
       if (mode === "auth") return peer.fail(request, { code: -32000, message: "Authentication required" });
       if (mode === "key") return peer.fail(request, { ...internalError, data: { details: "Invalid API key" } });
-      if (mode === "unauthorized") return peer.fail(request, { ...internalError, data: { status: 401 } });
+      if (/^4\d\d$/u.test(mode)) return peer.fail(request, { ...internalError, data: { status: Number(mode) } });
       if (mode === "lock") return peer.fail(request, { code: -32603, message: "Internal error: database is locked" });
+      if (mode === "lock-detail")
+        return peer.fail(request, { ...internalError, data: { details: "database is locked" } });
       return peer.fail(
         request,
         mode === "detail" ? { ...internalError, data: { details: "Session unavailable" } } : internalError,
