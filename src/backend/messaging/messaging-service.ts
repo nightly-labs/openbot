@@ -63,6 +63,7 @@ import { QUIET_ANSWER } from "./messaging-prompt";
 import { MessagingStatusPosts, type PendingFinal, type StatusPost, type StopButton } from "./messaging-status-posts";
 import type { MessagingConnectionRecord, MessagingLink } from "./messaging-store";
 import {
+  DISCORD_NOT_LINKED,
   MESSAGING_NOT_RUNNING,
   type MessagingActivity,
   type MessagingAnswerFile,
@@ -325,9 +326,9 @@ export class MessagingService {
     );
     this.#threads.setHistorySource((link, scope, limit, filter) => this.#recentMessages(link, scope, limit, filter));
     this.#threads.setOutbound({
-      keysUnreadable: (connectionId) => {
+      connectionState: (connectionId) => {
         const record = this.#threads.store.connection(connectionId);
-        return record ? this.#summary(record).state === "secret_storage_unavailable" : false;
+        return record ? this.#summary(record).state : undefined;
       },
       stopped: (connectionId) => this.#stopReason(connectionId),
       places: (connectionId) => this.#outboundPlaces(connectionId),
@@ -1505,6 +1506,7 @@ export class MessagingService {
     if (!record?.enabled) return null;
     const state = this.#summary(record).state;
     if (state === "invalid_token") return { kind: "access" };
+    if (record.platform === "discord" && state === "not_linked") return { kind: "unlinked" };
     if (this.#live.get(connectionId)?.identity) return null;
     if (this.#credentials.status(connectionId) !== "saved" || state === "secret_storage_unavailable")
       return { kind: "keys" };
@@ -2962,9 +2964,6 @@ const WHATSAPP_LOCAL_REFUSALS = new Map([
     "WhatsApp did not confirm the message. It can be in the chat already, or it can be missing. Do not post it again only because of this error: tell the user to check the chat.",
   ],
 ]);
-
-const DISCORD_NOT_LINKED =
-  "This Discord server is not linked to this OpenBot server now. Another OpenBot server of the user may answer there. Tell the user to open Marketplace, then Apps, then Discord, and to select Reconnect for this Discord server if this server must answer there.";
 
 const POST_CHANGE_DISCORD_ONLY =
   "Only a Discord forum post or thread can be renamed, locked, closed, pinned or deleted. Use the connection of a Discord server.";

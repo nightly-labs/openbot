@@ -20,7 +20,7 @@ export class DiscordTransport implements MessagingTransport {
   #release: (() => void) | null = null;
   #unsubscribe: (() => void) | null = null;
   #unsubscribeRoutes: (() => void) | null = null;
-  #linked = true;
+  #linked: boolean | null = null;
 
   constructor(ingress: MessagingIngress, guildId: string) {
     this.#ingress = ingress;
@@ -47,7 +47,7 @@ export class DiscordTransport implements MessagingTransport {
       this.#unsubscribe = null;
       this.#unsubscribeRoutes?.();
       this.#unsubscribeRoutes = null;
-      this.#linked = true;
+      this.#linked = null;
       this.#release?.();
       this.#release = null;
     }),
@@ -76,15 +76,12 @@ export class DiscordTransport implements MessagingTransport {
   );
 
   #report(state: IngressState): void {
-    this.#sink?.state(
-      state === "online"
-        ? this.#linked
-          ? "connected"
-          : "not_linked"
-        : state === "connecting"
-          ? "connecting"
-          : "relay_unavailable",
-    );
+    if (state !== "online") this.#linked = null;
+    if (state === "online" && this.#linked !== null) {
+      this.#sink?.state(this.#linked ? "connected" : "not_linked");
+      return;
+    }
+    this.#sink?.state(state === "connecting" || state === "online" ? "connecting" : "relay_unavailable");
   }
 
   #remember(key: string): boolean {

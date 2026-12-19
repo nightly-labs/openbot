@@ -5,6 +5,7 @@ import type {
   AgentEvent,
   ConversationMessage,
   ConversationSnapshot,
+  MessagingConnectionState,
   MessagingPlatform,
   RoutineResultConnectionOption,
 } from "@openbot/contracts/ipc";
@@ -117,13 +118,14 @@ interface MessagingPostPing {
 }
 
 export type MessagingStopReason =
+  | { kind: "unlinked" }
   | { kind: "keys" }
   | { kind: "access" }
   | { kind: "removed" }
   | { kind: "moved"; relinkedAs: string | null };
 
 export interface MessagingOutbound {
-  keysUnreadable(connectionId: string): boolean;
+  connectionState(connectionId: string): MessagingConnectionState | undefined;
   stopped(connectionId: string): MessagingStopReason | null;
   places(connectionId: string): Effect.Effect<{ places: MessagingPlace[]; note?: string } | { error: string }>;
   history(
@@ -271,10 +273,13 @@ function historyResult(history: MessagingHistory, scope: "channel" | "conversati
 }
 const FINISHED_TURN_LIMIT = 256;
 export const MESSAGING_NOT_RUNNING = "This connection does not run now.";
+export const DISCORD_NOT_LINKED =
+  "This Discord server is not linked to this OpenBot server now. Another OpenBot server of the user may answer there. Tell the user to open Marketplace, then Apps, then Discord, and to select Reconnect for this Discord server if this server must answer there.";
 export const TELEGRAM_LINKED_CHATS =
   "Each Telegram connection is one chat that the user linked in OpenBot. A group where somebody added the bot in Telegram is not linked, and a mention or /start there does not link it. For a Telegram chat that is not here, tell the user to open Marketplace > Apps > Telegram, select Link a chat, then Add to a group or Open a direct chat, and select the chat in Telegram. It then shows as a new connection.";
 
 function stoppedConnectionText(platform: MessagingPlatform, reason: MessagingStopReason): string {
+  if (reason.kind === "unlinked") return DISCORD_NOT_LINKED;
   const name = PLATFORM_NAMES[platform];
   const apps = `Marketplace > Apps > ${name}`;
   if (reason.kind === "keys")
@@ -388,8 +393,8 @@ export class MessagingThreads {
     this.#outbound = outbound;
   }
 
-  keysUnreadable(connectionId: string): boolean {
-    return this.#outbound?.keysUnreadable(connectionId) === true;
+  connectionState(connectionId: string): MessagingConnectionState | undefined {
+    return this.#outbound?.connectionState(connectionId);
   }
 
   setMentionHandler(

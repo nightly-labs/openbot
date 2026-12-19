@@ -3489,8 +3489,28 @@ export class OpenBotToolRouter {
       const appPlatforms = MARKETPLACE_APP_PLATFORMS[args.app] ?? [args.app];
       const enabled = this.#messaging.store
         .connections()
-        .filter((record) => record.enabled && record.lastErrorCode === null && appPlatforms.includes(record.platform));
-      const connected = enabled.filter((record) => !this.#messaging.keysUnreadable(record.connectionId));
+        .filter((record) => record.enabled && record.lastErrorCode === null && appPlatforms.includes(record.platform))
+        .map((record) => ({ ...record, state: this.#messaging.connectionState(record.connectionId) }));
+      const readable = enabled.filter((record) => record.state !== "secret_storage_unavailable");
+      const unlinked = readable.filter((record) => record.platform === "discord" && record.state === "not_linked");
+      if (unlinked.length > 0) {
+        suggestCard();
+        return openBotToolResult({
+          status: "needs_attention",
+          app: appId,
+          unlinked: unlinked.map((record) => ({ connection: record.connectionId, name: record.workspaceName })),
+          next: `The listed Discord servers are not linked to this OpenBot server. Other linked Discord servers still work. Use openbot.messaging_list_places to check the requested destination. Do not send to a different server. If the requested server is unlinked, tell the user to open Marketplace > Apps > Discord and select Reconnect for that server only if this OpenBot server should answer there. Another OpenBot server may answer there now.${
+            inAgentTask ? ` ${taskHasNoCard} Report the affected server and ${mainChatCall}.` : ""
+          }`,
+        });
+      }
+      const connected = readable.filter((record) => record.platform !== "discord" || record.state === "connected");
+      if (readable.length > 0 && !connected.length)
+        return openBotToolResult({
+          status: "unavailable",
+          app: appId,
+          next: "OpenBot cannot confirm the Discord link now. Check the connection in Marketplace > Apps > Discord. Do not ask the user to link the server again unless it shows Reconnect.",
+        });
       const connection = connected[0];
       if (connection) {
         const name = PLATFORM_NAMES[connection.platform];
