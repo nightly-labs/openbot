@@ -154,7 +154,7 @@ export function ServerLibrary(props: ServerLibraryProps) {
     if (!canPreviewAttachment(file) || !file.previewUrl) return act(file, "open");
     const request = ++openRequest;
     try {
-      const preview = await attachmentFilePreview(file);
+      const preview = await attachmentFilePreview(file, () => t("attachment.previewUnavailable"));
       if (request !== openRequest) return;
       if (preview.previewKind === "none") return act(file, "open");
       const focused = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
