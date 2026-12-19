@@ -6,8 +6,25 @@ import { play, unlock } from "cuelume";
 const TASK_SOUND_STORAGE_KEY = "openbot:task-sound";
 const COMPLETION_SOUND_STORAGE_KEY = "openbot:completion-sound-enabled";
 const COMPLETION_SOUND_DURATION_SECONDS = 0.22;
+const QUIET_SOUND_SUSPEND_MS = 10_000;
 
 let completionAudioContext: AudioContext | undefined;
+let quietSuspendTimer: number | undefined;
+let suspending: Promise<void> | undefined;
+
+function suspendWhenQuiet(context: AudioContext): void {
+  window.clearTimeout(quietSuspendTimer);
+  quietSuspendTimer = window.setTimeout(() => {
+    quietSuspendTimer = undefined;
+    if (context.state !== "running") return;
+    suspending = context
+      .suspend()
+      .catch(() => undefined)
+      .finally(() => {
+        suspending = undefined;
+      });
+  }, QUIET_SOUND_SUSPEND_MS);
+}
 
 type NotificationAgent = Pick<ClientAgentSummary, "id" | "notifications">;
 type PreferenceStorage = Pick<Storage, "getItem">;
@@ -61,7 +78,11 @@ export function unlockCompletionSound(): void {
   if (choice !== "off" && choice !== "classic") void unlock();
   try {
     completionAudioContext ??= new AudioContext();
-    if (completionAudioContext.state !== "running") void completionAudioContext.resume().catch(() => undefined);
+    const context = completionAudioContext;
+    void Promise.resolve(suspending)
+      .then(() => (context.state === "running" ? undefined : context.resume()))
+      .then(() => suspendWhenQuiet(context))
+      .catch(() => undefined);
   } catch {
     completionAudioContext = undefined;
   }
@@ -81,6 +102,7 @@ export function prepareCompletionSound(): void {
     preparing = false;
     try {
       completionAudioContext ??= new AudioContext();
+      suspendWhenQuiet(completionAudioContext);
     } catch {
       completionAudioContext = undefined;
     }
@@ -90,8 +112,11 @@ export function prepareCompletionSound(): void {
 export async function appSoundContext(): Promise<AudioContext> {
   try {
     completionAudioContext ??= new AudioContext();
-    if (completionAudioContext.state === "suspended") await completionAudioContext.resume();
-    return completionAudioContext;
+    const context = completionAudioContext;
+    await suspending;
+    if (context.state === "suspended") await context.resume();
+    suspendWhenQuiet(context);
+    return context;
   } catch (error) {
     completionAudioContext = undefined;
     throw error;
