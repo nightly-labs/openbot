@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { redactText } from "@openbot/logging";
 import { Effect } from "effect";
-import { app, BrowserWindow, type WebContents, webContents } from "electron";
+import { app, type BaseWindow, BrowserWindow, type WebContents, webContents } from "electron";
 import { z } from "zod";
 import { BrowserHost } from "../src/backend/browser-host";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -95,12 +95,20 @@ async function main(): Promise<void> {
     });
     const statePath = join(fixtureRoot, "tabs.json");
     let lowMemory = false;
+    const helpers: BaseWindow[] = [];
     const hostOptions = {
+      waylandBackgroundWindow: (helper: BaseWindow) => helpers.push(helper),
       idleMemoryLow: Effect.sync(() => lowMemory),
       tabSleep: { sweepMs: 100, awakeGraceMs: 10 * 60_000, freezeMs: FREEZE_MS, lowMemoryMs: 0 },
     };
     browser = new BrowserHost(window, join(fixtureRoot, "downloads"), statePath, hostOptions);
     const host = browser;
+    if (process.platform === "linux") {
+      window.showInactive();
+      window.hide();
+      assert.equal(helpers.length, 0);
+      recordCases("hide-with-no-tab-creates-no-helper");
+    }
     const params = (tool: string, args: DynamicToolCallParams["arguments"]): DynamicToolCallParams => ({
       namespace: "openbot_browser",
       tool,
@@ -117,6 +125,18 @@ async function main(): Promise<void> {
     const tab = await runCauseEffect(host.open(timerUrl, "fixture-thread", "fixture-agent"));
     assert.equal(host.activeTabId, tab.id, "The opened tab is not the selected tab.");
     const contents = timerContents(timerUrl);
+    if (process.platform === "linux") {
+      const helper = helpers[0];
+      assert(helper);
+      assert(helper.isVisible());
+      assert.equal(helper.isFocused(), false);
+      window.showInactive();
+      assert.equal(helper.isVisible(), false);
+      window.hide();
+      assert(helper.isVisible());
+      assert.equal(helpers.length, 1);
+      recordCases("tray-restore-and-hide-reuse-helper");
+    }
     const openedTicks = ticks(contents);
     await waitForTicks(contents, (value) => value > openedTicks, "The new tab did not run its timer.");
     recordCases("new-tab-runs-timer");
@@ -172,6 +192,7 @@ async function main(): Promise<void> {
     const restored = new BrowserHost(window, join(fixtureRoot, "downloads"), statePath, hostOptions);
     browser = restored;
     await runCauseEffect(restored.restore(OWNERS));
+    if (process.platform === "linux") assert.equal(helpers.length, 1, "Restoring sleeping tabs created a helper.");
     assert.equal(restored.activeTabId, tab.id, "The selected tab was not restored.");
     assert(
       !liveContents().some((item) => item.getURL() === timerUrl || item.isLoading()),
@@ -255,9 +276,36 @@ async function main(): Promise<void> {
     assert.equal(restored.activeTabId, tab.id);
     assert.equal(restored.tabProcessIds().length, 0, "Closing a hidden tab loaded its replacement.");
     recordCases("hidden-replacement-stays-asleep");
+    if (process.platform === "linux") {
+      const helper = helpers[1];
+      assert(helper);
+      if (helper.isVisible()) await once(helper, "hide", { signal: AbortSignal.timeout(STATE_DEADLINE_MS) });
+      recordCases("last-awake-tab-closed-hides-helper");
+    }
     await runCauseEffect(restored.setVisible({ visible: true, bounds: VIEW_BOUNDS }));
     await waitForContents(timerUrl, "The replacement tab did not load when shown.");
     recordCases("shown-replacement-loads");
+    if (process.platform === "linux") {
+      const helper = helpers[1];
+      assert(helper);
+      assert(helper.isVisible());
+      const image = await runCauseEffect(restored.screenshot(tab.id));
+      assert(image.startsWith("data:image/") && image.length > 1_000);
+      const frames = new EventTarget();
+      const frame = once(frames, "frame", { signal: AbortSignal.timeout(STATE_DEADLINE_MS) });
+      const stop = await runCauseEffect(restored.startView(tab.id, () => frames.dispatchEvent(new Event("frame"))));
+      try {
+        await frame;
+      } finally {
+        await runCauseEffect(stop());
+      }
+      recordCases("woken-tab-draws-screenshot-and-live-view");
+      await runCauseEffect(restored.setVisible({ visible: false }));
+      lowMemory = true;
+      if (helper.isVisible()) await once(helper, "hide", { signal: AbortSignal.timeout(STATE_DEADLINE_MS) });
+      assert.equal(restored.tabProcessIds().length, 0);
+      recordCases("last-tab-sleep-hides-helper");
+    }
 
     const report = {
       status: "passed",

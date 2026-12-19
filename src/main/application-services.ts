@@ -391,13 +391,14 @@ import { LinkAccountService } from "./link-account-service";
 import { LinkAccountStore } from "./link-account-store";
 import { relaunchApp } from "./linux-appimage-relaunch";
 import { LINUX_DESKTOP_APP_ID } from "./linux-desktop-entry";
-import { type HyprlandWorkAreas, watchHyprlandWorkAreas } from "./linux-hyprland-overlay";
+import { type HyprlandWorkAreas, hideHyprlandBrowserWindow, watchHyprlandWorkAreas } from "./linux-hyprland-overlay";
 import { takePortalScreenshot } from "./linux-screenshot-portal";
 import {
   aboveAppsWindowKind,
   inWaylandSession,
   ozonePlatformArguments,
   setAboveAppsXWayland,
+  usesX11Windows,
   waylandLayerShellAvailable,
   x11OverlaysShow,
 } from "./linux-wayland-output";
@@ -1930,6 +1931,12 @@ export async function createApplicationServices({
       },
     },
     hideFromWindowSwitchers: hidePanelFromWindowSwitchers,
+    ...(process.platform === "linux" && !usesX11Windows()
+      ? {
+          waylandBackgroundWindow: (window) =>
+            hideHyprlandBrowserWindow(window, process.env, language.translate("browser.panel.label")),
+        }
+      : {}),
   });
   teardown.push(TEARDOWN_ORDER.browser, "the browser", () => runCauseEffect(browser.destroy()));
   await runCauseEffect(browser.restore(store.list().map((agent) => ({ id: agent.id, threadId: agent.threadId }))));
