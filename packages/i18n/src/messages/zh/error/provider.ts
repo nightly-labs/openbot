@@ -597,6 +597,8 @@ export const messages = {
   "error.provider.piSessionIdentity": "Pi 返回了另一个会话。已保存的会话没有被替换。",
   "error.provider.piExtensionFailed": "Pi 无法加载某个扩展，因此已停止。请移除或更新该扩展，然后重试。{detail}",
   "error.provider.piThreadStopped": "Pi 在完成本轮之前意外停止。发送一条消息以继续。",
+  "error.provider.piSummaryRefused":
+    "模型无法总结这个聊天，所以聊天没有改变。请在助手的设置中选择其他模型，或开始新聊天。",
   "error.provider.piModelInvalid": "请选择包含提供商信息的 Pi 模型。",
   "error.provider.piToolInvalid": "该工具返回了无效的结果。",
   "error.provider.piSignIn": "请在主机电脑上的 Pi 中使用 /login。登录完成后关闭 Pi。",

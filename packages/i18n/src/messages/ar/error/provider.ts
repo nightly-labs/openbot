@@ -640,6 +640,8 @@ export const messages = {
   "error.provider.piExtensionFailed":
     "توقف Pi لأنه لم يتمكن من تحميل إضافة. أزل هذه الإضافة أو حدّثها، ثم حاول مرة أخرى. {detail}",
   "error.provider.piThreadStopped": "توقف Pi بشكل غير متوقع قبل أن ينهي هذا الدور. أرسل رسالة للمتابعة.",
+  "error.provider.piSummaryRefused":
+    "لم يتمكن النموذج من تلخيص هذه الدردشة، لذا لم تتغير الدردشة. اختر نموذجًا آخر في إعدادات الوكيل، أو ابدأ دردشة جديدة.",
   "error.provider.piModelInvalid": "اختر نموذج Pi يتضمن مزوّده.",
   "error.provider.piToolInvalid": "أرجعت الأداة نتيجة غير صالحة.",
   "error.provider.piSignIn": "استخدم /login في Pi على الحاسوب المضيف. أغلق Pi عند اكتمال تسجيل الدخول.",
