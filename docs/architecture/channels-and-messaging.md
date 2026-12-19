@@ -487,6 +487,23 @@ channel controls still accepts only a stopped or failed run. On desktop, each ro
 waiting-for-subtasks list above the composer has Stop, which sends the `stop` command for that
 subtask. Its stopped-task card then offers Continue, Reassign and Cancel.
 
+The lead of a channel can stop a task of another member of that channel (#17056), because an
+agent that coordinates the channel found no way to stop a duplicate run, a request that a person
+dropped, or a loop on a failing step. `openbot.interrupt_agent` takes the `taskId` of a running or
+queued task of the target agent and a short reason. A lead stop always needs `taskId`: a call
+without it stops no channel task, and its result lists the `stoppableTaskIds` of the target in
+channels that the caller leads. `ChannelService.leadStop` checks, in the channel's command queue, that
+the caller is the lead of that channel, that the channel is not archived, that the task belongs
+to the target and has not stopped or ended, and that a reason is given. It then does what Stop
+in the channel controls does: the task and its open subtasks become `paused` with the error
+`channelTaskStoppedByLead`, their running turns stop and their queued deliveries are cancelled.
+A `channel-change` note with the lead as author names the member, the task and the reason. The
+tool sends the member no notice, and a `paused` task is not assigned again, so queued messages do
+not start the work again; the member sees the stop in `stoppedTasks`. Only a person can continue,
+reassign or cancel the task. A task in another channel, a task of the lead itself, and every other
+case keep the earlier refusals. The receipt of the tool call keeps a retried call from writing a
+second note.
+
 Members can reply to each other (#4847). `channel_reply` takes the id of a message of another member
 and a short text (`CHANNEL_REPLY_CHARACTERS`). It posts the text in the shared chat as a reply to
 that message (`replyToMessageId`), and gives the author of that message one turn to answer: a child

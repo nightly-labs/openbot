@@ -4,7 +4,7 @@ import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import { z } from "zod";
 import type { AgentStore } from "../agent-store";
-import type { ChannelService } from "../channel-service";
+import type { ChannelService, LeadStopOutcome } from "../channel-service";
 import type { DeliveryContext, MailboxStore } from "../mailbox-store";
 import type { DynamicToolCallParams } from "../protocol";
 import type { ConversationRuntime } from "./conversation-runtime";
@@ -18,6 +18,7 @@ import { unknownAgentMessage } from "./unknown-agent";
 export const interruptAgentToolSchema = z.strictObject({
   agentId: z.string().trim().min(1).max(INPUT_LIMITS.identifier),
   reason: z.string().trim().min(1).max(2_000).optional(),
+  taskId: z.string().trim().min(1).max(INPUT_LIMITS.identifier).optional(),
 });
 
 export interface AgentInterruptHooks {
@@ -60,12 +61,20 @@ export class AgentInterruptTool {
     callerAgentId: string,
     requesterIds: readonly string[],
   ) {
-    const { agentId, reason } = yield* toolStep(() => interruptAgentToolSchema.parse(params.arguments));
+    const { agentId, reason, taskId } = yield* toolStep(() => interruptAgentToolSchema.parse(params.arguments));
     if (agentId === callerAgentId) return openBotToolFailure(sourceText("error.backend.interruptSelf"));
     const agents = this.#hooks.listAgents();
     if (!agents.some((agent) => agent.id === agentId)) {
       const candidates = agents.filter((agent) => agent.id !== callerAgentId);
       return yield* new ToolOperationFailed({ cause: new Error(unknownAgentMessage(agentId, candidates)) });
+    }
+
+    if (taskId) {
+      const outcome = yield* this.#leadStop(params, callerAgentId, agentId, taskId, reason);
+      if (outcome.kind === "stopped") return openBotToolResult(leadStopResult(outcome));
+      return openBotToolFailure(
+        outcome.kind === "refused" ? outcome.reason : sourceText("error.backend.interruptNotChannelLead"),
+      );
     }
 
     if (this.#mailbox.startingDeliveryForAgent(agentId, null)) {
@@ -105,20 +114,24 @@ export class AgentInterruptTool {
 
     if (!turnId) {
       const runningTasks = this.#conversation.workingTaskSnapshots(agentId).length;
+      const stoppableTaskIds = this.#channels.leadStoppableTaskIds(callerAgentId, agentId);
+      const leadTasks = stoppableTaskIds.length > 0 ? { stoppableTaskIds } : {};
       if (this.#conversation.workingChannelSnapshots(agentId).length > 0) {
         return openBotToolResult({
           interruptedTurnId: null,
           cancelledMessages,
           ...(runningTasks > 0 ? { runningTasks } : {}),
           runningChannelTask: true,
-          note: "This agent still works on a channel task. This tool cannot stop it. Use the task controls in the channel.",
+          ...leadTasks,
+          note: "This agent still works on a channel task. This tool cannot stop it. Use the task controls in the channel. If you lead that channel, call this tool again with the taskId of the task and a reason.",
         });
       }
-      if (runningTasks === 0) return openBotToolResult({ interruptedTurnId: null, cancelledMessages });
+      if (runningTasks === 0) return openBotToolResult({ interruptedTurnId: null, cancelledMessages, ...leadTasks });
       return openBotToolResult({
         interruptedTurnId: null,
         cancelledMessages,
         runningTasks,
+        ...leadTasks,
         note: "This agent still runs tasks. This tool cannot stop them. The user can stop a task with Stop in its tab in the agent's chat header.",
       });
     }
@@ -137,6 +150,24 @@ export class AgentInterruptTool {
     );
     return openBotToolResult({ interruptedTurnId: turnId, cancelledMessages });
   }, Effect.uninterruptible);
+
+  #leadStop(
+    params: DynamicToolCallParams,
+    leadAgentId: string,
+    agentId: string,
+    taskId: string,
+    reason: string | undefined,
+  ): Effect.Effect<LeadStopOutcome, ToolOperationFailed> {
+    return this.#channels
+      .leadStop({
+        leadAgentId,
+        agentId,
+        taskId,
+        reason,
+        operationId: `interrupt:${toolCallIdempotencyKey(params)}`,
+      })
+      .pipe(toToolOperationFailed);
+  }
 
   #activeTurnId(agentId: string): string | null {
     const snapshotTurnId = this.#conversation.workingSnapshot(agentId)?.activeTurnId;
@@ -212,4 +243,13 @@ function ownedBy(deliveries: readonly DeliveryContext[], callerAgentId: string):
 
 function sentBy({ delivery }: DeliveryContext, agentId: string): boolean {
   return delivery.sender.kind === "agent" && delivery.sender.agentId === agentId;
+}
+
+function leadStopResult(outcome: Extract<LeadStopOutcome, { kind: "stopped" }>) {
+  return {
+    interruptedTurnId: null,
+    channelId: outcome.channelId,
+    stoppedTaskIds: outcome.taskIds,
+    note: "The channel task is stopped, with your reason in the channel. A person can continue, reassign or cancel it. Queued messages do not start it again.",
+  };
 }

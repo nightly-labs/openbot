@@ -3397,6 +3397,121 @@ export class ChannelService {
     return result;
   });
 
+  readonly leadStop = Effect.fn("ChannelService.leadStop")(function* (
+    this: ChannelService,
+    input: LeadStopInput,
+  ): Effect.fn.Return<LeadStopOutcome, ChannelOperationError> {
+    const target = yield* channelSync(() => this.#leadStopTarget(input));
+    if (target.kind !== "found") return target;
+    const { channelId, taskId } = target;
+    const receipt = `${input.leadAgentId}:${input.operationId}`;
+    let outcome: LeadStopOutcome = { kind: "none" };
+    yield* this.#serialize(
+      channelId,
+      Effect.gen({ self: this }, function* () {
+        if ((yield* channelSync(() => this.store.database.commandResult(`channels:${receipt}`))) !== undefined) {
+          yield* this.#finishCommitted(channelId);
+          outcome = { kind: "stopped", channelId, taskIds: [] };
+          return;
+        }
+        const channel = yield* channelSync(() => this.store.get(channelId));
+        if (channel.archived || channel.leadAgentId !== input.leadAgentId) {
+          outcome = { kind: "not-lead" };
+          return;
+        }
+        const tasks = yield* channelSync(() => this.store.tasks(channelId));
+        const selected = tasks.find((item) => item.id === taskId);
+        const refuse = (reason: string, logReason: string) => {
+          logger.warn("A lead stop was refused.", { channelId, agentId: input.leadAgentId, reason: logReason });
+          outcome = { kind: "refused", reason };
+        };
+        if (!selected || selected.ownerAgentId !== input.agentId) {
+          refuse("That task is not a task of this agent in a channel that you lead.", "not the member's task");
+          return;
+        }
+        if (terminal(selected) || selected.state === "paused" || selected.state === "failed") {
+          refuse("That task has already stopped or ended.", "stopped or ended");
+          return;
+        }
+        const reason = input.reason?.trim() ?? "";
+        if (!reason) {
+          refuse("Give a short reason. The channel shows it with the stop.", "no reason");
+          return;
+        }
+        const lead = { id: input.leadAgentId, name: this.memberName(input.leadAgentId) };
+        const request = [...(selected.instruction.trim().split("\n", 1)[0]?.trim() ?? "")];
+        const shown = [...reason];
+        const note = this.message(
+          channelId,
+          null,
+          { kind: "agent", ...lead },
+          sourceText("status.agent.channelTaskStoppedByLead", {
+            agent: lead.name,
+            member: this.memberName(input.agentId),
+            task: request.length > 80 ? `${request.slice(0, 79).join("")}…` : request.join(""),
+            reason: shown.length > 200 ? `${shown.slice(0, 199).join("")}…` : reason,
+          }),
+          undefined,
+          CHANNEL_CHANGE_ITEM_TYPE,
+        );
+        const stopped = descendants(tasks, selected.id).filter((item) => item.state !== "paused");
+        const error = sourceText("error.backend.channelTaskStoppedByLead", { agent: lead.name });
+        yield* channelSync(() =>
+          this.store.update(
+            channel,
+            {
+              tasks: stopped.map(
+                (item): ChannelTask => ({
+                  ...item,
+                  retry: undefined,
+                  state: "paused",
+                  error,
+                  revision: item.revision + 1,
+                }),
+              ),
+              messages: [{ ...note, message: { ...note.message, source: "system" } }],
+            },
+            receipt,
+          ),
+        );
+        this.publish(channelId);
+        yield* this.interruptTasks(channelId, stopped);
+        yield* this.wake(channelId);
+        outcome = { kind: "stopped", channelId, taskIds: stopped.map((item) => item.id) };
+      }),
+    );
+    return outcome;
+  });
+
+  leadStoppableTaskIds(leadAgentId: string, agentId: string): string[] {
+    const archived = this.store.archivedIds();
+    return this.store
+      .ids()
+      .filter((channelId) => !archived.has(channelId) && this.store.get(channelId).leadAgentId === leadAgentId)
+      .flatMap((channelId) =>
+        this.store
+          .tasks(channelId)
+          .filter(
+            (item) =>
+              item.ownerAgentId === agentId &&
+              (item.state === "running" || item.state === "queued" || item.state === "waiting"),
+          )
+          .map((item) => item.id),
+      );
+  }
+
+  #leadStopTarget(input: LeadStopInput): LeadStopOutcome | { kind: "found"; channelId: string; taskId: string } {
+    const archived = this.store.archivedIds();
+    for (const channelId of this.store.ids()) {
+      if (archived.has(channelId)) continue;
+      if (!this.store.tasks(channelId).some((item) => item.id === input.taskId)) continue;
+      return this.store.get(channelId).leadAgentId === input.leadAgentId
+        ? { kind: "found", channelId, taskId: input.taskId }
+        : { kind: "not-lead" };
+    }
+    return { kind: "none" };
+  }
+
   readonly #runningTask = Effect.fn("ChannelService.runningTask")(function* (
     this: ChannelService,
     channelId: string,
@@ -4570,3 +4685,17 @@ function canonicalWorkspace(path: string): string {
     return join(canonicalWorkspace(parent), basename(path));
   }
 }
+
+export interface LeadStopInput {
+  leadAgentId: string;
+  agentId: string;
+  taskId: string;
+  reason: string | undefined;
+  operationId: string;
+}
+
+export type LeadStopOutcome =
+  | { kind: "none" }
+  | { kind: "not-lead" }
+  | { kind: "refused"; reason: string }
+  | { kind: "stopped"; channelId: string; taskIds: string[] };
