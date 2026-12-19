@@ -18,6 +18,7 @@ import {
   voiceServerHost,
   voiceServerModelLists,
   voiceServerVoiceNames,
+  voiceTranscriptionLanguageField,
   voiceTranscriptionPrompt,
 } from "@openbot/contracts/voice-server";
 import { sourceText } from "@openbot/i18n/source";
@@ -292,7 +293,7 @@ export async function transcribeWithVoiceServer(
     form.append("file", file, "audio.wav");
     form.append("model", model);
     form.append("response_format", "json");
-    if (language) form.append("language", language);
+    if (language) form.append(voiceTranscriptionLanguageField(model), language);
     const prompt = voiceTranscriptionPrompt(model, language);
     if (prompt) form.append("prompt", prompt);
     return readJson(

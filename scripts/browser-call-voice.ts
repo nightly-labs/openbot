@@ -54,6 +54,7 @@ export async function checkMeetSpeech(root: string) {
       assert.equal(init.redirect, "manual");
       assert(init.body instanceof FormData);
       assert(!init.body.has("language"));
+      assert(!init.body.has("languages[]"));
       const file = init.body.get("file");
       assert(file instanceof Blob);
       const bytes = Buffer.from(await file.arrayBuffer());
