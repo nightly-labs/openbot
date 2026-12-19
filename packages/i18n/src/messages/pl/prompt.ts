@@ -14,7 +14,7 @@ export const messages = {
   "prompt.question.customAnswerFor": "Własna odpowiedź na: {question}",
   "prompt.question.skip": "Pomiń",
   "prompt.question.chooseAll": "Wybierz wszystkie pasujące.",
-  "prompt.question.somethingElse": "Coś innego",
+  "prompt.question.somethingElse": "Inne",
   "prompt.question.typeAnswer": "Wpisz odpowiedź",
   "prompt.question.emptyTitle": "Brak oczekujących pytań.",
   "prompt.question.emptyBody": "Agent będzie kontynuować, gdy będzie potrzebować kolejnej decyzji.",

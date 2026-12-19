@@ -14,7 +14,7 @@ export const messages = {
   "prompt.question.customAnswerFor": "คำตอบที่กำหนดเองสำหรับ: {question}",
   "prompt.question.skip": "ข้าม",
   "prompt.question.chooseAll": "เลือกทุกข้อที่ตรงกัน",
-  "prompt.question.somethingElse": "อย่างอื่น",
+  "prompt.question.somethingElse": "อื่นๆ",
   "prompt.question.typeAnswer": "พิมพ์คำตอบของคุณ",
   "prompt.question.emptyTitle": "ไม่มีคำถามที่รออยู่",
   "prompt.question.emptyBody": "เอเจนต์จะทำงานต่อเมื่อต้องการการตัดสินใจครั้งถัดไป",

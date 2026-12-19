@@ -14,7 +14,7 @@ export const messages = {
   "prompt.question.customAnswerFor": "תשובה מותאמת עבור: {question}",
   "prompt.question.skip": "דילוג",
   "prompt.question.chooseAll": "יש לבחור את כל האפשרויות המתאימות.",
-  "prompt.question.somethingElse": "משהו אחר",
+  "prompt.question.somethingElse": "אחר",
   "prompt.question.typeAnswer": "הקלדת התשובה",
   "prompt.question.emptyTitle": "אין שאלות שממתינות.",
   "prompt.question.emptyBody": "הסוכן ימשיך כשיצטרך החלטה נוספת.",

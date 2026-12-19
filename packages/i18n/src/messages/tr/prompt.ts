@@ -14,7 +14,7 @@ export const messages = {
   "prompt.question.customAnswerFor": "Şu soru için özel yanıt: {question}",
   "prompt.question.skip": "Geç",
   "prompt.question.chooseAll": "Uygun olanların hepsini seçin.",
-  "prompt.question.somethingElse": "Başka bir şey",
+  "prompt.question.somethingElse": "Diğer",
   "prompt.question.typeAnswer": "Yanıtınızı yazın",
   "prompt.question.emptyTitle": "Cevap bekleyen soru yok.",
   "prompt.question.emptyBody": "Ajan başka bir karara ihtiyaç duyduğunda devam edecek.",

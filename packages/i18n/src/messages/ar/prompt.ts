@@ -14,7 +14,7 @@ export const messages = {
   "prompt.question.customAnswerFor": "إجابة مخصصة لـ: {question}",
   "prompt.question.skip": "تخطٍّ",
   "prompt.question.chooseAll": "اختر كل ما ينطبق.",
-  "prompt.question.somethingElse": "شيء آخر",
+  "prompt.question.somethingElse": "أخرى",
   "prompt.question.typeAnswer": "اكتب إجابتك",
   "prompt.question.emptyTitle": "لا أسئلة في الانتظار.",
   "prompt.question.emptyBody": "سيتابع الوكيل عندما يحتاج إلى قرار آخر.",
