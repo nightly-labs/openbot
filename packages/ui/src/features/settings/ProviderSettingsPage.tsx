@@ -666,6 +666,9 @@ function ProviderPage(props: PageProps) {
           {(setting) => <VoiceAudioSection setting={setting()} disabled={props.disabled} />}
         </Show>
         <Show when={models()}>{(control) => <ModelsSection control={control()} />}</Show>
+        <Show when={props.option.id === "claude" && environment()}>
+          {(control) => <TeamClaudeSection control={control()} name={props.option.name} disabled={props.disabled} />}
+        </Show>
         <Show when={isProviderEnvironmentProvider(props.option.id) && environment()}>
           {(control) => (
             <EnvironmentSection
@@ -2234,6 +2237,160 @@ function ProviderSwitchSection(props: {
             </ItemActions>
           </Show>
         </Item>
+      </ItemGroup>
+    </SettingsSection>
+  );
+}
+
+const TEAMCLAUDE_ADDRESS = "ANTHROPIC_BASE_URL";
+const TEAMCLAUDE_KEY = "ANTHROPIC_API_KEY";
+
+function teamClaudeAddressValid(address: string): boolean {
+  const url = URL.parse(address.trim());
+  return url !== null && (url.protocol === "http:" || url.protocol === "https:");
+}
+
+function TeamClaudeSection(props: {
+  control: ProviderEnvironmentControl;
+  name: string;
+  disabled: boolean | undefined;
+}) {
+  const { t } = useText();
+  const variable = (name: string) => props.control.value?.variables.find((entry) => entry.name === name);
+  const storedAddress = () => variable(TEAMCLAUDE_ADDRESS)?.value ?? "";
+  const storedKey = () => {
+    const key = variable(TEAMCLAUDE_KEY);
+    return Boolean(key && (key.stored || key.value !== ""));
+  };
+  const [address, setAddress] = createSignal("");
+  const [key, setKey] = createSignal("");
+  const [saved, setSaved] = createSignal(false);
+  createEffect(
+    () => props.control.value,
+    () => {
+      setAddress(storedAddress());
+      setKey("");
+    },
+  );
+  const busy = () => Boolean(props.disabled || props.control.pending || props.control.value === null);
+  const on = () => storedAddress() !== "";
+  const addressProblem = () =>
+    address().trim() !== "" && !teamClaudeAddressValid(address())
+      ? t("provider.settings.teamClaudeAddressInvalid")
+      : null;
+  const dirty = () => address().trim() !== storedAddress() || key() !== "";
+  const ready = () => teamClaudeAddressValid(address()) && (key() !== "" || storedKey());
+  const others = (): ProviderEnvironmentVariableInput[] =>
+    (props.control.value?.variables ?? [])
+      .filter((entry) => entry.name !== TEAMCLAUDE_ADDRESS && entry.name !== TEAMCLAUDE_KEY)
+      .map((entry) => ({
+        name: entry.name,
+        value: entry.sensitive && entry.stored && entry.value === "" ? null : entry.value,
+        sensitive: entry.sensitive,
+      }));
+  const save = () => {
+    setSaved(true);
+    props.control.onSave([
+      ...others(),
+      { name: TEAMCLAUDE_ADDRESS, value: address().trim(), sensitive: false },
+      { name: TEAMCLAUDE_KEY, value: key() === "" ? null : key(), sensitive: true },
+    ]);
+  };
+  const turnOff = () => {
+    setSaved(true);
+    props.control.onSave(others());
+  };
+  return (
+    <SettingsSection title={t("provider.settings.pool")}>
+      <ItemGroup class="settings-modal-card">
+        <Item class="settings-modal-row">
+          <ItemContent>
+            <ItemTitle>{t("provider.settings.teamClaude")}</ItemTitle>
+            <Show
+              when={props.control.error}
+              fallback={
+                <ItemDescription>
+                  {on() && !dirty()
+                    ? t("provider.settings.teamClaudeOn", { name: props.name, address: storedAddress() })
+                    : t("provider.settings.teamClaudeDescription")}
+                </ItemDescription>
+              }
+            >
+              {(message) => (
+                <ItemDescription class="provider-settings-error" role="alert">
+                  {message()}
+                </ItemDescription>
+              )}
+            </Show>
+          </ItemContent>
+        </Item>
+        <Item class="settings-modal-row provider-environment-row">
+          <div class="provider-environment-fields">
+            <Input
+              size="sm"
+              class="provider-environment-mono"
+              spellcheck={false}
+              autocomplete="off"
+              placeholder={t("provider.settings.teamClaudeAddressPlaceholder")}
+              aria-label={t("provider.settings.teamClaudeAddress")}
+              disabled={busy()}
+              value={address()}
+              onValueChange={(value) => {
+                setSaved(false);
+                setAddress(value);
+              }}
+            />
+            <Input
+              size="sm"
+              class="provider-environment-mono"
+              type="password"
+              spellcheck={false}
+              autocomplete="off"
+              placeholder={storedKey() ? t("provider.settings.environmentSaved") : t("provider.settings.teamClaudeKey")}
+              aria-label={t("provider.settings.teamClaudeKey")}
+              disabled={busy()}
+              value={key()}
+              onValueChange={(value) => {
+                setSaved(false);
+                setKey(value);
+              }}
+            />
+            <Show when={addressProblem()}>
+              {(message) => <ItemDescription class="provider-settings-error">{message()}</ItemDescription>}
+            </Show>
+          </div>
+        </Item>
+        <Show when={dirty() || on() || (saved() && !props.control.pending && !props.control.error)}>
+          <Item class="settings-modal-row">
+            <ItemContent>
+              <Show when={dirty() || saved()}>
+                <ItemDescription>
+                  {dirty()
+                    ? t("provider.settings.environmentPending", { name: props.name })
+                    : t("provider.settings.environmentDone", { name: props.name })}
+                </ItemDescription>
+              </Show>
+            </ItemContent>
+            <ItemActions>
+              <Show when={on()}>
+                <Button type="button" variant="ghost" size="sm" disabled={busy()} onClick={turnOff}>
+                  {t("provider.settings.teamClaudeRemove")}
+                </Button>
+              </Show>
+              <Show when={dirty()}>
+                <Button
+                  type="button"
+                  size="sm"
+                  loading={props.control.pending}
+                  disabled={busy() || !ready()}
+                  onClick={save}
+                >
+                  {t("provider.settings.environmentSave")}
+                </Button>
+              </Show>
+            </ItemActions>
+          </Item>
+        </Show>
       </ItemGroup>
     </SettingsSection>
   );
