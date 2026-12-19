@@ -22,8 +22,15 @@ interface CapturedRequest {
   readonly status: number;
   readonly authorization: string | null;
   readonly store: unknown;
+  readonly inputTypes: readonly string[];
+  readonly effort: unknown;
 }
 const requests: CapturedRequest[] = [];
+
+function inputTypes(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  return input.map((item) => (item && typeof item === "object" && "type" in item ? String(item.type) : "message"));
+}
 
 function sse(response: ServerResponse, events: readonly (readonly [string | null, unknown])[]): void {
   response.writeHead(200, { "content-type": "text/event-stream" });
@@ -61,9 +68,17 @@ function responsesStream(response: ServerResponse): void {
 
 function answer(request: IncomingMessage, response: ServerResponse, body: string): void {
   const path = request.url ?? "";
-  const store = body ? JSON.parse(body).store : undefined;
+  const parsed = body ? JSON.parse(body) : {};
   const authorization = request.headers.authorization ?? null;
-  const record = (status: number) => requests.push({ path, status, authorization, store });
+  const record = (status: number) =>
+    requests.push({
+      path,
+      status,
+      authorization,
+      store: parsed.store,
+      inputTypes: inputTypes(parsed.input),
+      effort: parsed.reasoning?.effort,
+    });
   if (path.endsWith("/responses")) {
     record(200);
     responsesStream(response);
@@ -104,7 +119,12 @@ const local = `http://127.0.0.1:${address.port}/openai/v1`;
 function configFor(
   baseUrl: string,
   apiKey: string | null,
-): { readonly npm: string; readonly baseURL: string; readonly content: string } {
+): {
+  readonly npm: string;
+  readonly baseURL: string;
+  readonly effortUpdatesOff: boolean;
+  readonly content: string;
+} {
   const env = openCodeConfigEnv(
     {},
     () => [
@@ -113,7 +133,7 @@ function configFor(
         name: "Azure",
         baseUrl,
         apiKey,
-        models: [{ id: MODEL, name: "Luna" }],
+        models: [{ id: MODEL, name: "Luna", reasoningEfforts: ["low", "medium", "high"] }],
         headers: [],
       },
     ],
@@ -123,18 +143,31 @@ function configFor(
   assert.ok(content, "no OpenCode config layer");
   const config = JSON.parse(content);
   const entry = config.provider["azure-foundry"];
-  const sent = { npm: entry.npm, baseURL: entry.options.baseURL };
+  const native = config.providers?.["azure-foundry"];
+  const sent = {
+    npm: entry.npm,
+    baseURL: entry.options.baseURL,
+    effortUpdatesOff: native?.models?.[MODEL]?.compatibility?.supportsEffortUpdates === false,
+  };
   entry.options.baseURL = local;
+  if (native) {
+    assert.equal(native.settings.baseURL, sent.baseURL, "native entry: base URL");
+    assert.equal(native.package, `aisdk:${sent.npm}`, "native entry: package");
+    native.settings.baseURL = local;
+  }
   return { ...sent, content: JSON.stringify(config) };
 }
 
 async function runOpenCode(
   content: string,
   name: string,
+  turn: { readonly variant?: string; readonly continueSession?: boolean } = {},
 ): Promise<{ readonly code: number | null; readonly stderr: string }> {
   const home = join(root, name);
   mkdirSync(home, { recursive: true });
-  const child = spawn(binary, ["run", "--standalone", "--model", `azure-foundry/${MODEL}`, "Say ok."], {
+  const model = `azure-foundry/${MODEL}${turn.variant ? `#${turn.variant}` : ""}`;
+  const args = ["run", "--standalone", ...(turn.continueSession ? ["--continue"] : []), "--model", model, "Say ok."];
+  const child = spawn(binary, args, {
     cwd: home,
     env: {
       PATH: process.env.PATH,
@@ -162,8 +195,10 @@ interface CaseReport {
   readonly configuredBaseUrl: string;
   readonly npm: string;
   readonly sentBaseUrl: string;
+  readonly effortUpdatesOff: boolean;
   readonly requests: readonly CapturedRequest[];
   readonly exitCode: number | null;
+  readonly switchExitCode: number | null;
 }
 const cases: CaseReport[] = [];
 const report: { binary: string; model: string; cases: CaseReport[]; result?: "pass" | "fail"; error?: string } = {
@@ -179,6 +214,7 @@ try {
       apiKey: "azure-test-key",
       npm: "@ai-sdk/openai",
       path: "/openai/v1/responses",
+      effortUpdatesOff: true,
     },
     {
       name: "azure-foundry-v1",
@@ -186,6 +222,7 @@ try {
       apiKey: "azure-test-key",
       npm: "@ai-sdk/openai",
       path: "/openai/v1/responses",
+      effortUpdatesOff: true,
     },
     {
       name: "azure-no-key",
@@ -193,6 +230,7 @@ try {
       apiKey: null,
       npm: "@ai-sdk/openai-compatible",
       path: "/openai/v1/chat/completions",
+      effortUpdatesOff: false,
     },
     {
       name: "openai-v1",
@@ -200,6 +238,7 @@ try {
       apiKey: "openai-test-key",
       npm: "@ai-sdk/openai",
       path: "/openai/v1/responses",
+      effortUpdatesOff: false,
     },
     {
       name: "openai-no-key",
@@ -207,6 +246,7 @@ try {
       apiKey: null,
       npm: "@ai-sdk/openai-compatible",
       path: "/openai/v1/chat/completions",
+      effortUpdatesOff: false,
     },
     {
       name: "other-host",
@@ -214,18 +254,44 @@ try {
       apiKey: "other-test-key",
       npm: "@ai-sdk/openai-compatible",
       path: "/openai/v1/chat/completions",
+      effortUpdatesOff: false,
     },
   ] as const;
   for (const item of checks) {
     const config = configFor(item.baseUrl, item.apiKey);
     assert.equal(config.npm, item.npm, `${item.name}: adapter`);
     assert.equal(config.baseURL, item.baseUrl, `${item.name}: base URL`);
+    assert.equal(config.effortUpdatesOff, item.effortUpdatesOff, `${item.name}: effort updates off`);
     const before = requests.length;
     const run = await runOpenCode(config.content, item.name);
-    const sent = requests.slice(before);
-    const turn = sent.filter((request) => request.path === item.path && request.status === 200);
-    assert.ok(turn.length > 0, `${item.name}: no answered request to ${item.path} (exit ${run.code}): ${run.stderr}`);
+    const firstTurn = requests.slice(before).filter((request) => request.path === item.path && request.status === 200);
+    assert.ok(
+      firstTurn.length > 0,
+      `${item.name}: no answered request to ${item.path} (exit ${run.code}): ${run.stderr}`,
+    );
     assert.equal(run.code, 0, `${item.name}: OpenCode exit ${run.code}: ${run.stderr}`);
+    let switchExitCode: number | null = null;
+    if (item.path.endsWith("/responses")) {
+      const firstTurnEnd = requests.length;
+      const firstTurnInputs = Math.max(...firstTurn.map((request) => request.inputTypes.length));
+      const switched = await runOpenCode(config.content, item.name, { variant: "medium", continueSession: true });
+      switchExitCode = switched.code;
+      assert.equal(switched.code, 0, `${item.name}: effort switch exit ${switched.code}: ${switched.stderr}`);
+      const afterSwitch = requests.slice(firstTurnEnd).filter((request) => request.path === item.path);
+      assert.ok(afterSwitch.length > 0, `${item.name}: no request after the effort switch`);
+      for (const request of afterSwitch) {
+        assert.ok(
+          request.inputTypes.length > firstTurnInputs,
+          `${item.name}: the effort switch did not continue the chat`,
+        );
+        const updates = request.inputTypes.filter((type) => type === "configuration_update").length;
+        if (item.effortUpdatesOff) {
+          assert.equal(updates, 0, `${item.name}: sent a configuration_update item`);
+          assert.equal(request.effort, "medium", `${item.name}: request-level effort`);
+        } else assert.ok(updates > 0, `${item.name}: the effort switch sent no configuration_update item`);
+      }
+    }
+    const sent = requests.slice(before);
     for (const request of sent) {
       assert.notEqual(request.authorization, `Bearer ${ENV_OPENAI_KEY}`, `${item.name}: sent OPENAI_API_KEY`);
       if (item.apiKey) assert.equal(request.authorization, `Bearer ${item.apiKey}`, `${item.name}: key`);
@@ -236,8 +302,10 @@ try {
       configuredBaseUrl: item.baseUrl,
       npm: config.npm,
       sentBaseUrl: config.baseURL,
+      effortUpdatesOff: config.effortUpdatesOff,
       requests: sent,
       exitCode: run.code,
+      switchExitCode,
     });
   }
   report.result = "pass";
