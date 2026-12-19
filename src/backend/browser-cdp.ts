@@ -60,6 +60,7 @@ import {
   pageContainsText,
   type SemanticMatch,
   SNAPSHOT_ELEMENTS_INCOMPLETE_NOTE,
+  SNAPSHOT_OVERLAY_FIRST_NOTE,
   type SnapshotTarget,
   semanticAxMatches,
   type TargetCandidateText,
@@ -1171,7 +1172,11 @@ export class BrowserCdpEngine {
           text: parsed.text,
           elements: parsed.elements,
           truncated: parsed.truncated,
-          ...(parsed.controlsIncomplete ? { elementsNote: SNAPSHOT_ELEMENTS_INCOMPLETE_NOTE } : {}),
+          ...(parsed.controlsIncomplete
+            ? { elementsNote: SNAPSHOT_ELEMENTS_INCOMPLETE_NOTE }
+            : parsed.overlayCut
+              ? { elementsNote: SNAPSHOT_OVERLAY_FIRST_NOTE }
+              : {}),
           focus,
           diagnostics: context.diagnostics,
           actions: context.actions,
