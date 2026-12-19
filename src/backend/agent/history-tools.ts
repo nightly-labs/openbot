@@ -75,6 +75,8 @@ function searchMatch(text: string, terms: readonly string[]): number {
   return first;
 }
 
+const INCOMING_ROW_NOTE =
+  "Not a reply to the user: the chat shows it as a closed message row, sometimes in a closed group of such rows. The user opens the group, then the row, to read it.";
 const NO_MATCH_HINT = "No message holds all the words. Search again with fewer or shorter words.";
 const taskId = id.optional();
 const searchShape = {
@@ -244,6 +246,8 @@ interface HistoryEntry {
   messageId: string;
   author: string;
   sentTo?: string[];
+  from?: { agentId: string; name: string; taskId?: string };
+  shown?: string;
   createdAt: string;
   answeredBy?: { id: string; name: string };
   status?: "interrupted" | "failed";
@@ -444,6 +448,8 @@ export class HistoryTools {
     const after = search?.after === undefined ? null : windowBound(search.after, Date.now());
     const store = this.#options.store;
     const redact = (text: string) => this.#options.redact(redactSecrets(text));
+    const agentNames = new Map(store.list().map((agent) => [agent.id, agent.name]));
+    const agentName = (agentId: string) => agentNames.get(agentId) ?? agentId;
     const query = search?.query;
     const limit = search?.limit ?? read?.limit ?? (search ? 5 : 10);
     const searchCursor = search?.cursor;
@@ -523,10 +529,21 @@ export class HistoryTools {
       const excerpt = text.slice(offset, offset + (search ? 400 : 12000));
       const sentTo = message.exchange?.direction === "outgoing" ? message.exchange.recipientAgentIds : null;
       const answeredBy = message.uiBlock?.state.respondedBy;
+      const incoming = message.exchange?.direction === "incoming" ? message.exchange : null;
       const entry: HistoryEntry = {
         messageId: message.id,
         author: sentTo ? "assistant" : message.author,
         ...(sentTo ? { sentTo } : {}),
+        ...(incoming
+          ? {
+              from: {
+                agentId: incoming.senderAgentId,
+                name: redact(agentName(incoming.senderAgentId)),
+                ...(incoming.senderTaskId ? { taskId: incoming.senderTaskId } : {}),
+              },
+              shown: INCOMING_ROW_NOTE,
+            }
+          : {}),
         createdAt: message.createdAt,
         ...(answeredBy ? { answeredBy: { id: answeredBy.id, name: redact(answeredBy.name) } } : {}),
         ...(row.beforeReset ? { beforeNewChat: true as const } : {}),
