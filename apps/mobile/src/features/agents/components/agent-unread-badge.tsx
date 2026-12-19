@@ -11,7 +11,7 @@ const LARGEST_BADGE_AVATAR = 54;
 const FELT = 16 / DESKTOP_AVATAR;
 const RING = 3 / LARGEST_BADGE_AVATAR;
 const INSET = 1 / DESKTOP_AVATAR;
-const DIGITS = 14 / DESKTOP_AVATAR;
+const DIGITS = 13 / DESKTOP_AVATAR;
 
 export function AgentUnreadBadge({
   count,
@@ -26,9 +26,12 @@ export function AgentUnreadBadge({
   const [background] = useThemeColor(["background"]);
   const [plum, cream] = useCSSVariable(["--openbot-felt-plum-bottom", "--openbot-felt-cream"]);
   const scale = Math.min(avatarSize, LARGEST_BADGE_AVATAR);
-  const felt = Math.round(scale * FELT);
-  const ring = Math.round(scale * RING);
-  const inset = Math.round(scale * INSET);
+  const baseFelt = Math.round(scale * FELT);
+  const baseRing = Math.round(scale * RING);
+  const extraPadding = count > 0 && baseRing > 1 ? 1 : 0;
+  const felt = baseFelt + 2 * extraPadding;
+  const ring = baseRing - extraPadding;
+  const offset = Math.round(scale * INSET) - baseRing;
   const fontSize = Math.round(scale * DIGITS);
   const reportHole = useAvatarHole();
   return (
@@ -37,8 +40,8 @@ export function AgentUnreadBadge({
       className="absolute"
       onLayout={reportHole}
       style={{
-        right: inset - ring,
-        bottom: inset - ring,
+        right: offset,
+        bottom: offset,
         padding: ring,
         borderRadius: felt / 2 + ring,
         backgroundColor: reportHole ? "transparent" : (ringColor ?? String(background)),
@@ -49,7 +52,7 @@ export function AgentUnreadBadge({
         style={{
           minWidth: felt,
           height: felt,
-          paddingHorizontal: Math.round(felt * 0.2),
+          paddingHorizontal: Math.round(baseFelt * 0.2) + extraPadding,
           backgroundColor: String(plum),
         }}
       >
@@ -57,7 +60,13 @@ export function AgentUnreadBadge({
         {count > 0 ? (
           <Typography.Paragraph
             className="font-extrabold"
-            style={{ color: String(cream), fontSize, lineHeight: felt }}
+            style={{
+              color: String(cream),
+              fontSize,
+              fontVariant: ["tabular-nums"],
+              lineHeight: felt,
+              includeFontPadding: false,
+            }}
             numberOfLines={1}
           >
             {format.number(Math.min(count, 99))}

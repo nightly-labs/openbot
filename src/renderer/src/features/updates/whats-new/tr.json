@@ -1,5 +1,81 @@
 [
   {
+    "version": "0.92.0",
+    "date": "2026-12-17",
+    "notices": [
+      "Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.92.0 sürümüne güncelleyin.",
+      "Daha önce bağladığınız bir Discord sunucusunda ajanların Discord forum gönderilerini yönetebilmesi için OpenBot rolüne “Konuları yönet” iznini verin."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot, bir ana sohbette andığınız bir son tarihten önce kontrol yapabilir. Sunucuları ve konuları Ayarlar › Proaktiflik bölümünde seçin.",
+          "Birden fazla GitHub hesabını Bağlayıcılar › GitHub bölümünden bağlayın. Ajanlar, her depoya erişebilen hesabı kullanır.",
+          "E-postada “Tüm gelen kutuları” bulunur. Her posta kutusunun yeni postalarını tek bir listede gösterir.",
+          "Bir uygulama aracı için onay kartında “Bu istekte izin ver” bulunur. Ajan, yanıtı bitene kadar bir daha sormaz.",
+          "Ayarlar › Görünüm bölümünde yeni yazı ayarları var: Yazı kalınlığı, Harf aralığı, Sohbet yazı boyutu ve Sohbet satır aralığı.",
+          "macOS’ta OpenBot'u yalnızca menü çubuğunda tutmak için Ayarlar › Uygulamanın çalışma biçimi bölümünde “OpenBot’u Dock’ta göster” seçeneğini kapatın."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "E-posta her alıcıyı çip olarak gösterir; Bilgi ve Gizli satırları her zaman görünür.",
+          "Uzun sohbetler, büyük kanallar ve uzun çalıştırma geçmişine sahip iş akışları daha hızlı açılır ve güncellenir.",
+          "Ayarlar › Sağlayıcılar bölümünde Bağlantıyı kes yalnızca kendi hesabınızı çıkarır. Bu sağlayıcının diğer hesapları çalışmaya devam eder."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "openbot.run/app üzerinden, katıldığınız bir sunucunun MCP sunucusunda adres kopyalamadan oturum açın.",
+          "Durdur, sağlayıcısı durduktan sonra “Üzerinde çalışıyor” durumunda kalan bir ajan turunu sonlandırır.",
+          "Gemini oturum açma, macOS, Linux ve Windows’ta yeniden çalışır.",
+          "Bir e-posta konuşması yalnızca gerçek yanıtlarını gösterir."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": [
+      "Yeni sunucu özelliklerini kullanmak için katıldığınız sunucuyu 0.91.0 sürümüne güncelleyin.",
+      "Daha önce Vault'a bir SSH özel anahtarı kaydettiyseniz, onu yeniden yapıştırın."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Sunucunun ayarları › MCP access bölümünden güvenilen uygulamaları ve diğer OpenBot sunucularını bağlayın. Her anahtar için ajanları ve işlemleri siz seçersiniz.",
+          "Aynı tetikleyicinin iş akışı çalıştırmaları aynı anda çalışabilir ya da sırada bekleyebilir. Tuvaldeki Çalıştırmalar paneli açık çalıştırmaları ve sıradaki olayları gösterir.",
+          "Ajanlar telefon uygulaması için Ana ekran widget’ları tasarlayabilir; metin, simge, grafik ve arka plan resmi ekleyebilir.",
+          "Ajanın her seferinde sormadan e-posta göndermesine izin verebilirsiniz. Her e-posta kısa bir geri sayım gösterir ve “Gönderme” onu durdurur.",
+          "Kanal ayarlarında otomatik yeniden denemeyi açın. Bir ajan yanıt vermezse sunucu en fazla üç kez yeniden dener.",
+          "E-postaya “Gizli” alıcılar eklenebilir ve bir yanıta “Tümünü yanıtla” kullanmadan “Bilgi” alıcıları eklenebilir."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "“Ajan yeni sohbetler başlatır” varsayılan olarak açıktır. Bir sohbet uzadığında ajan notlarını kaydeder ve yeni bir sohbet başlatır.",
+          "Ayarlar ve Sunucunun ayarları dar pencerelere sığar.",
+          "Sunucunun ayarları › İzinler bölümünde solda roller, sağda seçili rolün ajanları görünür.",
+          "⌘1–⌘9 (Windows ve Linux'ta Ctrl+1–Ctrl+9) artık ilk dokuz ajanınızı açar. Ayarlar › Klavye, sunucular için yeni kısayolu gösterir."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot, Smart App Control açıkken Windows'ta açılır.",
+          "Ajanlar bir rutini çok kez çalıştırdığında uygulama artık birkaç saniyeliğine donmaz.",
+          "Cursor, Cursor CLI 2026.12.14 ve sonraki sürümleriyle yeniden bağlanır."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.90.0",
     "date": "2026-12-15",
     "notices": [

@@ -63,6 +63,16 @@ export function createMockAuth(options: MockAuthOptions, { emit }: MockRuntime) 
       hostedServer: true,
     },
     {
+      sessionId: "55555555-5555-4555-8555-555555555555",
+      name: "Team server",
+      kind: "desktop",
+      current: false,
+      connectedAt: Date.now() - 345_600_000,
+      lastActiveAt: Date.now() - 60_000,
+      hostedServer: true,
+      revocable: false,
+    },
+    {
       sessionId: "11111111-1111-4111-8111-111111111111",
       name: "Norbert’s iPhone",
       kind: "mobile",
@@ -122,6 +132,15 @@ export function createMockAuth(options: MockAuthOptions, { emit }: MockRuntime) 
         ? `data:${image.mimeType};base64,${btoa(Array.from(image.bytes, (byte) => String.fromCharCode(byte)).join(""))}`
         : null;
       authState = { ...authState, user: { ...authState.user, avatarUrl } };
+      emitAuthState(authState);
+      return clone(authState);
+    },
+    updateFollowUpPreferences: async (preferences) => {
+      if (authState.status !== "signed_in") return clone(authState);
+      authState = {
+        ...authState,
+        user: { ...authState.user, followUpPreferences: { ...preferences, revision: preferences.revision + 1 } },
+      };
       emitAuthState(authState);
       return clone(authState);
     },

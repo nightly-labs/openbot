@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
-import { getRecord, getString, isRecord } from "../src/backend/protocol";
+import { getArray, getRecord, getString, isRecord } from "../src/backend/protocol";
 import { completeLines } from "./complete-lines";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/stuck-running-deliveries-e2e");
@@ -37,11 +37,14 @@ const { StoredStateFailure } = await import("../src/backend/stored-state-effects
 const FAKE_CODEX = `#!/usr/bin/env node
 const fs = require("node:fs");
 if (process.argv.includes("--version")) {
-  process.stdout.write("codex-cli 0.160.1\\n");
+  process.stdout.write("codex-cli 0.178.0\\n");
   process.exit(0);
 }
 const log = (entry) => fs.appendFileSync(process.env.OPENBOT_FAKE_CODEX_LOG, JSON.stringify(entry) + "\\n");
 const control = () => JSON.parse(fs.readFileSync(process.env.OPENBOT_FAKE_CODEX_CONTROL, "utf8"));
+const sessions = process.env.CODEX_HOME + "/sessions";
+const sessionPath = (threadId) => sessions + "/run-" + threadId + ".jsonl";
+const historyPath = (threadId) => process.env.OPENBOT_FAKE_CODEX_CONTROL + "." + threadId;
 const config = { config: { mcp_servers: {} }, layers: [{ name: { type: "user", file: "/fake/.codex/config.toml", profile: null }, version: "1", config: { mcp_servers: {} } }] };
 const prefix = "p" + process.pid + "-";
 let buffer = "";
@@ -54,16 +57,17 @@ process.stdout.on("error", (error) => {
   throw error;
 });
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
+const reply = (threadId, turnId) => {
+  const item = { type: "agentMessage", id: "message-" + turnId, text: "Done.", phase: "final_answer" };
+  write({ method: "item/completed", params: { threadId, turnId, item } });
+};
 const finish = (turnId, status) => {
   const turn = running.get(turnId);
   if (!turn) return;
   running.delete(turnId);
   clearTimeout(turn.timer);
   log({ turnEnded: turnId, threadId: turn.threadId, status });
-  if (status === "completed") {
-    const item = { type: "agentMessage", id: "message-" + turnId, text: "Done.", phase: "final_answer" };
-    write({ method: "item/completed", params: { threadId: turn.threadId, turnId, item } });
-  }
+  if (status === "completed") reply(turn.threadId, turnId);
   write({ method: "turn/completed", params: { threadId: turn.threadId, turn: { id: turnId, status } } });
 };
 const answer = (message) => {
@@ -79,11 +83,23 @@ const answer = (message) => {
     case "thread/start": return write({ id: message.id, result: { thread: { id: prefix + "thread-" + (++threads), turns: [] } } });
     case "thread/resume": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
     case "thread/unsubscribe": return write({ id: message.id, result: { status: "Unsubscribed" } });
+    case "thread/backgroundTerminals/list": return write({ id: message.id, result: { data: [{ itemId: "command", processId: "2026" }] } });
     case "thread/turns/list":
-    case "thread/items/list": return write({ id: message.id, result: { data: [], nextCursor: null } });
-    case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, turns: [] } } });
+    case "thread/items/list": {
+      const path = historyPath(params.threadId);
+      const turns = fs.existsSync(path) ? JSON.parse(fs.readFileSync(path, "utf8")) : [];
+      const data = message.method === "thread/turns/list" ? turns :
+        (turns.find((turn) => turn.id === params.turnId)?.items ?? []).map((item) => ({ turnId: params.turnId, item }));
+      return write({ id: message.id, result: { data, nextCursor: null } });
+    }
+    case "thread/read": return write({ id: message.id, result: { thread: { id: params.threadId, path: sessionPath(params.threadId), turns: [] } } });
+    case "turn/steer": {
+      const turn = running.get(params.expectedTurnId);
+      if (turn) turn.steer = params.input;
+      return write({ id: message.id, result: { turnId: params.expectedTurnId } });
+    }
     case "turn/start": {
-      const { holdTurns, turnMs, startedFirst, clientTurnIds, refuseOnce, failTurns } = control();
+      const { holdTurns, turnMs, startedFirst, clientTurnIds, refuseOnce, failTurns, followUp, answered } = control();
       const turnId = clientTurnIds && params.clientUserMessageId ? params.clientUserMessageId : prefix + "turn-" + (++turns);
       if (clientTurnIds && [...running.values()].some((turn) => turn.threadId === params.threadId))
         return write({ id: message.id, error: { code: -32600, message: "The thread already has an active turn." } });
@@ -112,10 +128,37 @@ const answer = (message) => {
       }
       const timer = holdTurns ? undefined : setTimeout(() => finish(turnId, "completed"), turnMs);
       running.set(turnId, { threadId: params.threadId, timer });
+      if (answered) reply(params.threadId, turnId);
+      if (followUp && params.rootTurnId) {
+        const prompt = { type: "userMessage", id: "prompt-" + turnId, clientId: params.clientUserMessageId, content: params.input };
+        const progress = { type: "agentMessage", id: "progress-" + turnId, text: "Checking the command.", phase: "commentary" };
+        const reply = { type: "agentMessage", id: "reply-" + turnId, text: "Recovered reply.", phase: followUp === "completed" ? "final_answer" : "commentary" };
+        fs.writeFileSync(historyPath(params.threadId), JSON.stringify([
+          { id: turnId, rootTurnId: params.rootTurnId, status: followUp, items: [prompt, progress, reply] },
+          { id: params.rootTurnId, status: "interrupted" }
+        ]));
+        write({ method: "item/completed", params: { threadId: params.threadId, turnId, item: progress } });
+      } else if (followUp) {
+        const threadId = params.threadId;
+        const item = { type: "commandExecution", id: "command", source: "unifiedExecStartup", processId: "2026", command: "sleep 60", status: "inProgress" };
+        const started = { type: "event_msg", payload: { type: "task_started", turn_id: turnId } };
+        const poll = { type: "response_item", payload: { type: "function_call", call_id: "poll", name: "write_stdin", arguments: '{"session_id":2026}' } };
+        const malformed = { type: "response_item", payload: { type: "function_call", call_id: "bad", name: "wait", arguments: "{" } };
+        const tail = followUp === "completed" ? JSON.stringify(malformed) : '{"type":"response_item","payload":{"type":"function_call';
+        fs.mkdirSync(sessions, { recursive: true });
+        fs.writeFileSync(sessionPath(threadId), [JSON.stringify(started), JSON.stringify(poll), tail].join("\\n"));
+        write({ method: "item/started", params: { threadId, turnId, item } });
+        write({ method: "thread/tokenUsage/updated", params: { threadId, turnId } });
+      }
       return;
     }
     case "turn/interrupt": {
       if (!running.has(params.turnId)) return write({ id: message.id, error: { code: -32600, message: "no active turn to interrupt" } });
+      const steer = running.get(params.turnId).steer;
+      if (steer && control().followUp === "completed") {
+        const item = { type: "userMessage", id: "consumed-" + params.turnId, content: steer };
+        write({ method: "item/completed", params: { ...params, item } });
+      }
       write({ id: message.id, result: {} });
       return finish(params.turnId, "interrupted");
     }
@@ -193,15 +236,13 @@ const browser: AgentBrowserHost = {
   agentTab: () => null,
 };
 
-function codexStarts(): number {
-  try {
-    return completeLines(readFileSync(logPath, "utf8"))
-      .filter(Boolean)
-      .map((line): unknown => JSON.parse(line))
-      .filter((entry) => isRecord(entry) && getString(entry, "method") === "initialize").length;
-  } catch {
-    return 0;
-  }
+function requests(method: string) {
+  if (!existsSync(logPath)) return [];
+  return completeLines(readFileSync(logPath, "utf8"))
+    .filter(Boolean)
+    .map((line): unknown => JSON.parse(line))
+    .filter((entry) => getString(entry, "method") === method)
+    .map((entry) => getRecord(entry, "params"));
 }
 
 async function waitFor<T>(read: () => T | null | undefined | false, timeoutMs = SETTLE_MS): Promise<T | null> {
@@ -227,6 +268,8 @@ async function control(value: {
   clientTurnIds?: boolean;
   refuseOnce?: boolean;
   failTurns?: boolean;
+  followUp?: "completed" | "failed";
+  answered?: boolean;
 }): Promise<void> {
   await writeFile(controlPath, JSON.stringify(value));
 }
@@ -331,7 +374,7 @@ await writeFile(fakeCodex, FAKE_CODEX, { mode: 0o755 });
 let current: Instance | null = null;
 
 try {
-  await control({ holdTurns: true, turnMs: 0 });
+  await control({ holdTurns: true, turnMs: 0, answered: true });
   const first = await start();
   current = first;
   const firstError = await initialize(first);
@@ -340,6 +383,27 @@ try {
   for (const index of [1, 2, 3]) {
     const running = await agentWithRunningTurn(first, `Recovery ${index}`);
     orphans.push({ ...running, queuedId: await queueSecond(first, running.agentId) });
+  }
+  const continuations = [];
+  for (const followUp of ["completed", "failed"] as const) {
+    await control({ holdTurns: true, turnMs: 0, followUp });
+    const running = await agentWithRunningTurn(first, `Continuation ${followUp}`);
+    const threadId = first.store.list().find((agent) => agent.id === running.agentId)?.threadId;
+    if (!threadId) throw new Error("Missing Codex thread.");
+    const queuedId = await queueSecond(first, running.agentId);
+    await runCauseEffect(
+      first.agents.steerQueuedMessage({
+        agentId: running.agentId,
+        deliveryId: queuedId,
+        expectedTurnId: running.turnId,
+      }),
+    );
+    await need("the live progress message", () =>
+      first.database
+        .readConversation(running.agentId, threadId)
+        .messages.some((message) => message.text === "Checking the command."),
+    );
+    continuations.push({ ...running, queuedId, threadId, followUp });
   }
   await shutdown(first);
   current = null;
@@ -389,6 +453,39 @@ try {
     return null;
   });
   mailbox.markTerminal = markTerminal;
+
+  for (const { agentId, deliveryId, turnId, queuedId, threadId, followUp } of continuations) {
+    await runCase(`restart after a ${followUp} Codex continuation`, async (details) => {
+      const readMessages = () => second.database.readConversation(agentId, threadId).messages;
+      const reply = await waitFor(() => readMessages().find((message) => message.text === "Recovered reply."));
+      const messages = readMessages();
+      const starts = requests("turn/start").filter((params) => getString(params, "rootTurnId") === turnId);
+      const updates = getArray(starts[0], "input").filter((part) => getString(part, "text") === "Second message.");
+      const row = turnRow(second.database, turnId);
+      details.updatesInContinuation = updates.length;
+      details.turnRow = row;
+      details.first = status(mailbox, deliveryId);
+      details.second = status(mailbox, queuedId);
+      details.deliveryTurns = [deliveryId, queuedId].map((id) => mailbox.getDelivery(id)?.delivery.turnId ?? null);
+      details.replyTurn = reply?.turnId ?? null;
+      details.rootTurn = turnId;
+      details.visibleNotes = messages.filter((message) => message.text.includes("<openbot_steer>")).length;
+      details.replies = messages.filter((message) => message.author === "assistant").map((message) => message.text);
+      if (starts.length !== 1 || getString(starts[0], "clientUserMessageId") !== queuedId)
+        return "The continuation lost the delivery ID.";
+      if (updates.length !== (followUp === "completed" ? 0 : 1)) return "Codex did not read the update exactly once.";
+      if (details.first !== followUp || details.second !== followUp) return "The messages lost the final turn status.";
+      if (row?.status !== followUp || !row.completedAt) return "The stored turn lost its final status.";
+      if (details.deliveryTurns.some((id) => id !== turnId)) return "OpenBot ran the messages again.";
+      if (reply?.turnId !== turnId || reply.status !== followUp)
+        return "The imported reply lost its original turn or status.";
+      if (details.visibleNotes !== 0) return "The private command note is visible.";
+      if (details.replies.join(" ") !== "Checking the command. Recovered reply.") return "The replies changed order.";
+      if (messages.filter((message) => message.text === "Second message.").length !== 1)
+        return "The update did not appear once.";
+      return null;
+    });
+  }
 
   await runCase("c: a late write after the turn ended does not open the turn row", async (details) => {
     const { agentId, deliveryId, turnId } = await agentWithRunningTurn(second, "Late write");
@@ -612,15 +709,9 @@ try {
       .deliveries[0]?.id;
     if (!nextId) return "The next message has no delivery.";
     await waitFor(() => isTerminal(status(mailbox, nextId)));
-    const starts = completeLines(readFileSync(logPath, "utf8"))
-      .filter(Boolean)
-      .map((line): unknown => JSON.parse(line))
-      .filter(
-        (entry) =>
-          isRecord(entry) &&
-          getString(entry, "method") === "turn/start" &&
-          getString(getRecord(entry, "params"), "clientUserMessageId") === deliveryId,
-      ).length;
+    const starts = requests("turn/start").filter(
+      (params) => getString(params, "clientUserMessageId") === deliveryId,
+    ).length;
     details.turnStarts = starts;
     details.first = status(mailbox, deliveryId);
     details.next = status(mailbox, nextId);
@@ -770,14 +861,14 @@ try {
     return null;
   });
 
-  report.passed = report.cases.length === 11 && report.cases.every((entry) => entry.passed);
+  report.passed = report.cases.length === 13 && report.cases.every((entry) => entry.passed);
   if (!report.passed) process.exitCode = 1;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
   process.exitCode = 1;
 } finally {
   if (current) await shutdown(current);
-  report.codexStarts = codexStarts();
+  report.codexStarts = requests("initialize").length;
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { recursive: true, force: true });

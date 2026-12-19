@@ -124,6 +124,7 @@ export const messages = {
   "error.provider.modelIdDuplicate": "يوجد نموذجان بالمعرّف نفسه.",
   "error.provider.contextWindowInvalid": "يجب أن تكون نافذة سياق النموذج عددًا صحيحًا من الرموز من {min} إلى {max}.",
   "error.provider.maxOutputInvalid": "يجب أن يكون الحد الأقصى لمخرجات النموذج عددًا صحيحًا من الرموز من {min} إلى {max}.",
+  "error.provider.maxOutputAboveWindow": "يجب أن يكون الحد الأقصى لمخرجات النموذج أقل من نافذة السياق الخاصة به.",
   "error.provider.reasoningEffortsInvalid": "مستويات جهد التفكير للنموذج غير صالحة.",
   "error.provider.inputsInvalid": "أنواع الإدخال للنموذج غير صالحة.",
   "error.provider.headersTooMany": "عدد الترويسات كبير جدًا.",
@@ -324,6 +325,7 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "أنهى {provider} الدور بدون إجابة. في القناة، انقر على «متابعة» لتشغيل المهمة مرة أخرى، أو على «إعادة الإسناد» لإعطائها لعضو آخر.",
   "error.provider.acpProcessStopped": "توقف {provider} قبل أن يجيب. أرسل الرسالة مرة أخرى.",
+  "error.provider.acpProcessStoppedWithOutput": "توقف {provider} قبل أن يجيب. أرسل الرسالة مرة أخرى. كتب: {detail}",
   "error.provider.lowMemoryStopped":
     "توقف {provider} بينما كانت ذاكرة هذا الخادم منخفضة. اجعل عددًا أقل من الوكلاء يعمل في الوقت نفسه، ثم أرسل الرسالة مرة أخرى.",
   "error.provider.lowMemoryStoppedHosted":

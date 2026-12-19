@@ -98,6 +98,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์ซ้อนในโฟลเดอร์",
   "error.team.libraryFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์คลัง",
   "error.team.dashboardUnsupported": "การเชื่อมต่อนี้ไม่รองรับแดชบอร์ด",
+  "error.team.customWidgetsUnsupported": "การเชื่อมต่อนี้ไม่รองรับวิดเจ็ตหน้าจอโฮม",
   "error.team.dashboardPagesUnsupported": "การเชื่อมต่อนี้ไม่รองรับหน้าแดชบอร์ด",
   "error.team.workflowFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์เวิร์กโฟลว์",
   "error.team.agentNotificationLevelsUnsupported":
@@ -113,6 +114,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "การเชื่อมต่อนี้ไม่รองรับการบีบอัดบริบท",
   "error.team.messageDeleteUnsupported": "การเชื่อมต่อนี้ไม่รองรับการลบข้อความ",
   "error.team.workspaceDirectoryUnsupported": "การเชื่อมต่อนี้ไม่รองรับการแสดงโฟลเดอร์",
+  "error.team.spreadsheetCellsUnsupported": "การเชื่อมต่อนี้ไม่รองรับการแก้ไขสเปรดชีต",
   "error.team.conversationFileSearchUnsupported": "การเชื่อมต่อนี้ไม่รองรับการค้นหาไฟล์",
   "error.team.threadMessageSearchUnsupported": "การเชื่อมต่อนี้ไม่รองรับการค้นหาเธรดย่อย",
   "error.team.sideQuestionUnsupported": "การเชื่อมต่อนี้ไม่รองรับคำถามข้างเคียง",
@@ -145,6 +147,7 @@ export const messages = {
   "error.team.localServersUnsupported": "การเชื่อมต่อนี้ไม่รองรับเซิร์ฟเวอร์บนคอมพิวเตอร์นี้",
   "error.team.routineResultsUnsupported": "การเชื่อมต่อนี้ไม่รองรับปลายทางของงานประจำ",
   "error.team.agentMemoryLimitUnsupported": "การเชื่อมต่อนี้ไม่รองรับขีดจำกัดความจำของเอเจนต์",
+  "error.team.agentMemoryArchiveUnsupported": "เซิร์ฟเวอร์นี้เก็บความจำถาวรไม่ได้ อัปเดตเซิร์ฟเวอร์",
   "error.team.agentFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์เอเจนต์",
   "error.team.channelFoldersUnsupported": "การเชื่อมต่อนี้ไม่รองรับโฟลเดอร์ช่อง",
   "error.team.folderUnavailable": "โฟลเดอร์นี้ไม่มีอยู่บนคอมพิวเตอร์โฮสต์",

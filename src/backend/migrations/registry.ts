@@ -70,6 +70,13 @@ import { migration as migration0076 } from "./0076-messaging-group-every-message
 import { migration as migration0077 } from "./0077-agent-thread-workflow";
 import { migration as migration0078 } from "./0078-thread-file-history";
 import { migration as migration0079 } from "./0079-email-workflows";
+import { migration as migration0080 } from "./0080-workflow-concurrency";
+import { migration as migration0081 } from "./0081-query-indexes";
+import { migration as migration0082 } from "./0082-proactive-follow-ups";
+import { migration as migration0083 } from "./0083-channel-message-turns";
+import { migration as migration0084 } from "./0084-deferred-message-search";
+import { migration as migration0085 } from "./0085-agent-memory-archive";
+import { migration as migration0086 } from "./0086-proactive-assistance";
 import type { OpenBotMigration } from "./migration";
 
 /** Every migration, in order. A new migration is a new file with the next version, added at the end. */
@@ -146,4 +153,11 @@ export const MIGRATIONS: readonly OpenBotMigration[] = [
   migration0077,
   migration0078,
   migration0079,
+  migration0080,
+  migration0081,
+  migration0082,
+  migration0083,
+  migration0084,
+  migration0085,
+  migration0086,
 ];

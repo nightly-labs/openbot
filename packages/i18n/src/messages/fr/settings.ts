@@ -24,6 +24,27 @@ export const messages = {
   "settings.codeFont.title": "Police du code",
   "settings.codeFont.description": "La police du code, des terminaux et des chemins de fichier.",
   "settings.codeFont.default": "Par défaut",
+  "settings.textWeight.title": "Graisse du texte",
+  "settings.textWeight.description": "L’épaisseur des lettres du texte.",
+  "settings.textWeight.light": "Léger",
+  "settings.textWeight.regular": "Normal",
+  "settings.textWeight.medium": "Moyen",
+  "settings.letterSpacing.title": "Espacement des lettres",
+  "settings.letterSpacing.description": "L’espace entre les lettres du texte.",
+  "settings.letterSpacing.tight": "Serré",
+  "settings.letterSpacing.regular": "Normal",
+  "settings.letterSpacing.wide": "Large",
+  "settings.chatTextSize.title": "Taille du texte du chat",
+  "settings.chatTextSize.description": "La taille du texte des messages dans les chats.",
+  "settings.chatTextSize.small": "Petit",
+  "settings.chatTextSize.regular": "Normal",
+  "settings.chatTextSize.large": "Grand",
+  "settings.chatTextSize.larger": "Plus grand",
+  "settings.chatLineSpacing.title": "Interligne du chat",
+  "settings.chatLineSpacing.description": "L’espace entre les lignes des messages du chat.",
+  "settings.chatLineSpacing.compact": "Compact",
+  "settings.chatLineSpacing.regular": "Normal",
+  "settings.chatLineSpacing.relaxed": "Aéré",
   "settings.motion.title": "Mouvement",
   "settings.backgroundBlur.title": "Flou d’arrière-plan",
   "settings.backgroundBlur.description":
@@ -103,6 +124,9 @@ export const messages = {
   "settings.keepRunning.description": "Poursuivre les tâches en cours après la fermeture de la fenêtre.",
   "settings.menuBar.title": "Afficher OpenBot dans la barre des menus",
   "settings.menuBar.description": "Posez une question sur l’écran ou ouvrez OpenBot depuis la barre des menus.",
+  "settings.showInDock.title": "Afficher OpenBot dans le Dock",
+  "settings.showInDock.description":
+    "Si cette option est désactivée, l’icône du Dock n’apparaît que lorsqu’une fenêtre OpenBot est ouverte.",
   "settings.keepAwake.title": "Empêcher la mise en veille",
   "settings.keepAwake.description":
     "Les routines s’exécutent à l’heure tant que l’ordinateur est branché. L’écran peut quand même s’éteindre.",
@@ -148,6 +172,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Afficher les étapes de l’agent",
   "settings.showAgentSteps.description":
     "Ouvre par défaut la réflexion, les étapes d’outils et les changements de souvenirs de chaque tour sur cet appareil et ce navigateur.",
+  "settings.showAcpNotes.title": "Afficher les notes des agents ACP",
+  "settings.showAcpNotes.description":
+    "Affiche comme messages du chat les notes que Gemini, Grok et d’autres agents ACP écrivent entre les étapes sur cet appareil et ce navigateur. Certaines notes contiennent la réflexion de l’agent.",
   "settings.compactMessageActions.title": "Actions de message compactes",
   "settings.compactMessageActions.description":
     "Affiche Réagir, Répondre et Plus à côté d’un message, et l’heure entre les messages. Désactivé, toutes les actions et l’heure s’affichent sous chaque message.",
@@ -234,6 +261,10 @@ export const messages = {
     "Activez chaque type de notification que vous voulez. C'est le réglage par défaut pour tous les serveurs, agents et canaux.",
   "settings.notificationRules.groupNeedsMe": "Quand un agent a besoin de moi",
   "settings.notificationRules.groupUpdates": "Mises à jour",
+  "settings.notificationRules.groupAgents": "Agents",
+  "settings.notificationRules.onlyMyAgents": "Mes agents seulement",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Coupe les agents qu'un rôle donne seulement à d'autres membres. Cela coupe aussi leurs questions et validations.",
   "settings.notificationRules.kindInput": "Questions",
   "settings.notificationRules.kindInputDetail": "Un agent vous pose une question et attend.",
   "settings.notificationRules.kindApproval": "Validations",
@@ -414,6 +445,13 @@ export const messages = {
     "Activé : les métadonnées d’utilisation et de fiabilité sont envoyées aux services analytiques auto-hébergés d’OpenBot avec l’identifiant et l’e-mail de votre compte, ainsi que les sites web que vous et vos agents visitez, l’utilisation des outils et un résumé quotidien de votre configuration. Désactivé : seule l’utilisation de base, comme les tours et le nombre de tokens, est envoyée avec un identifiant d’installation aléatoire. Les conversations, fichiers et prompts ne sont jamais envoyés.",
   "settings.analytics.webDescription":
     "Activé : les métadonnées d’utilisation et de fiabilité sont envoyées aux services analytiques auto-hébergés d’OpenBot avec l’identifiant et l’e-mail de votre compte. Désactivé : les mêmes métadonnées sont envoyées avec un identifiant d’installation aléatoire uniquement. Les conversations, fichiers et prompts ne sont jamais envoyés. Ce réglage s’applique à ce navigateur.",
+  "settings.telemetryOff.title": "Désactiver toute la télémétrie",
+  "settings.telemetryOff.description":
+    "Cette app et le serveur de cet ordinateur n’envoient aucune donnée d’utilisation ni aucun rapport d’erreur. OpenBot supprime l’ID d’installation aléatoire.",
+  "settings.telemetryOff.confirmTitle": "Désactiver toute la télémétrie ?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot n’envoie plus de données d’utilisation ni de rapports d’erreur depuis cette app et le serveur de cet ordinateur. Si un problème survient, nous ne le verrons pas et le corrigerons moins vite.",
+  "settings.telemetryOff.confirm": "Désactiver",
   "settings.tab.general.title": "Général",
   "settings.tab.general.description": "Choisir le fonctionnement des discussions et ce qu’OpenBot partage.",
   "settings.tab.agents.title": "Agents",
@@ -680,6 +718,7 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Serveur hébergé",
   "settings.profile.sessions.hostedServerNote":
     "La déconnexion déconnecte le serveur. Redémarrez le serveur pour le reconnecter.",
+  "settings.profile.sessions.hostedServerPoolNote": "Ce serveur reste connecté. Pour le supprimer, ouvrez Facturation.",
   "settings.profile.sessions.details": "{kind} · Connecté le {signedIn} · Dernière activité le {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Déconnecter la session {name} ouverte le {signedIn}",
   "settings.profile.sessions.loadFailed": "Impossible de charger les sessions du compte. Réessayez.",
@@ -910,19 +949,33 @@ export const messages = {
   "settings.tab.keyboard.description": "Modifiez les raccourcis clavier sur cet appareil.",
   "settings.shortcuts.section": "Raccourcis",
   "settings.shortcuts.fixed.section": "Raccourcis fixes",
+  "settings.shortcuts.command.readSelection": "Lire la sélection à voix haute",
+  "settings.shortcuts.readSelection.description":
+    "Sélectionnez du texte dans une application et cliquez sur l’icône du haut-parleur. Le raccourci permet aussi de lancer ou d’arrêter la lecture. OpenBot télécharge Supertonic 3 (145 Mo) si nécessaire.",
+  "settings.shortcuts.readSelection.permission":
+    "Autorisez OpenBot dans Réglages Système > Confidentialité et sécurité > Accessibilité.",
+  "settings.shortcuts.readSelection.empty":
+    "Sélectionnez du texte dans une application qui autorise l’accès à la sélection, puis réessayez.",
+  "settings.shortcuts.readSelection.tooLong": "Sélectionnez au maximum 100 000 caractères à la fois.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic ne peut pas lire dans cette langue.",
+  "settings.shortcuts.readSelection.failed": "Impossible de lire la sélection à voix haute.",
   "settings.shortcuts.command.newThread": "Nouveau fil",
   "settings.shortcuts.command.previousThread": "Fil précédent",
   "settings.shortcuts.command.nextThread": "Fil suivant",
+  "settings.shortcuts.command.previousAgent": "Agent précédent",
+  "settings.shortcuts.command.nextAgent": "Agent suivant",
   "settings.shortcuts.command.newAgent": "Nouvel agent",
   "settings.shortcuts.command.globalSearch": "Tout rechercher",
   "settings.shortcuts.command.searchChat": "Rechercher dans le chat",
   "settings.shortcuts.command.focusComposer": "Aller à la zone de message",
+  "settings.shortcuts.command.toggleDictation": "Démarrer ou arrêter la dictée",
   "settings.shortcuts.command.back": "Précédent",
   "settings.shortcuts.command.forward": "Suivant",
   "settings.shortcuts.command.toggleSidebar": "Afficher ou masquer la barre latérale",
   "settings.shortcuts.command.showShortcuts": "Afficher les raccourcis clavier",
   "settings.shortcuts.command.openSettings": "Ouvrir les réglages",
   "settings.shortcuts.command.stopAllAgents": "Arrêter tous les agents",
+  "settings.shortcuts.command.switchAgent": "Changer d’agent",
   "settings.shortcuts.command.switchServer": "Changer de serveur",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Ajoutez une touche de modification",
@@ -976,10 +1029,13 @@ export const messages = {
     "Plus lent. 30 langues, aussi le chinois mélangé à l’anglais. Détecte seul la langue parlée.",
   "settings.voice.model.senseVoice.description": "Rapide. Chinois, cantonais, japonais, coréen et anglais.",
   "settings.voice.model.zipformerThai.description": "Rapide. Thaï uniquement. Téléchargement léger.",
+  "settings.voice.model.lomasubOpen.description": "Moins d’erreurs que Zipformer Thai. Thaï uniquement. Plus lent.",
   "settings.voice.language.findsItself":
     "Ce modèle détecte seul la langue parlée. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai reconnaît uniquement le thaï. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open reconnaît uniquement le thaï. Pour fixer une langue, utilisez Whisper, Cohere ou ElevenLabs.",
   "settings.voice.languages.title": "Langues préférées",
   "settings.voice.languages.description":
     "Les modèles qui connaissent bien ces langues s’affichent en premier, comme suggestions.",

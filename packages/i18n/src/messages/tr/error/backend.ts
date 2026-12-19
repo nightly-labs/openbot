@@ -185,6 +185,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "Bir ajanın en fazla {limit} anısı olabilir.",
   "error.backend.agentMemoryLimitReached":
     "{limit} bellekten {saved} tanesi kayıtlı. Yer açmak için ilgili iki belleğin birleşik metniyle bir belleği memoryId ile güncelleyin ve diğerini silin ya da artık doğru olmayan bir belleği silin. Sonra tekrar deneyin.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "{limit} bellekten {saved} tanesi kayıtlı. Bu bellek kaydedildiğinde, en uzun süredir kullanılmayan bellek arşive taşınır. search_memories arşivlenen bellekleri de bulur ve geri yükler.",
+  "error.backend.agentMemoryArchiveFull":
+    "Bu ajanın {limit} belleği var ve hiçbiri arşive taşınamıyor. Önce bir belleği silin veya arşivleyin.",
   "error.backend.agentMemoryLimitExceeded":
     "{saved} belleğiniz var ve sınır {limit}. Kullanıcı sınırı kayıtlı bellek sayısının altına ayarladı. Yer açmak için bellek silmeyin. Kullanıcıya bu belleğin kaydedilmediğini söyleyin.",
   "error.backend.channelHistoryArriving": "Paylaşılan bir mesajın gelmesi sürüyor. Bittiğinde devam edin.",
@@ -424,6 +428,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Bu klasör oraya taşınamaz.",
   "error.backend.dashboardCardLimit": "Pano yalnızca {limit} kart tutabilir.",
   "error.backend.dashboardCardGone": "Kart yok veya zaten kaldırılmış.",
+  "error.backend.customWidgetLimit": "Bu sunucu en fazla {limit} Ana Ekran widget'ı tutabilir.",
+  "error.backend.customWidgetGone": "Widget yok veya zaten kaldırılmış.",
+  "error.backend.customWidgetPictureGone": "Widget görseli yok veya zaten değiştirilmiş.",
   "error.backend.dashboardCardSize": "Kart bu boyutta olamaz.",
   "error.backend.dashboardChart": "Karttaki grafik geçerli değil.",
   "error.backend.dashboardContent": "Kartın başlığı veya içeriği boş ya da çok uzun.",
@@ -434,6 +441,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Sayfa yayımlamak için OpenBot'ta oturum açın.",
   "error.backend.dashboardPageContent":
     "Sayfanın başlığı veya metni boş ya da çok uzun ya da kaynakları veya rutini geçersiz.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot bir sayfayı gösterirken gizli bilgileri gizler ve {field} metninin {line}. satır, {column}. karakterindeki bir kısmını gizlerdi. Orada kayıtlı bir parola, PIN veya anahtar bir kelimenin ya da rengin parçası olabilir veya bir alanın key gibi gizli bir adı olabilir. O kısmı değiştirin, sonra sayfayı yeniden yazın.",
   "error.backend.workflowFolderLimit": "Bir sunucuda en fazla {limit} iş akışı klasörü olabilir.",
   "error.backend.workflowFolderPlacementLimit": "Klasörlerde çok fazla iş akışı var.",
   "error.backend.sectionNameDuplicate": "Bölüm adları benzersiz olmalı.",
@@ -445,6 +454,9 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Paylaşılan yol bir dosya değil, bir klasör.",
   "error.backend.pathIsFolder":
     "Bu bağlantı bir dosyayı değil, bir klasörü gösteriyor. Ajandan klasördeki bir dosyanın bağlantısını isteyin.",
+  "error.backend.spreadsheetTooLarge": "Bu çalışma kitabı burada düzenlemek için çok büyük. Başka bir uygulamada açın.",
+  "error.backend.spreadsheetSheetMissing": "Bu sayfa artık çalışma kitabında değil. Dosyayı yeniden açın.",
+  "error.backend.spreadsheetEditFailed": "OpenBot bu çalışma kitabını değiştiremedi.",
   "error.backend.sharedPathNotFile": "Paylaşılan yolun gösterdiği öğe bir dosya değil.",
   "error.backend.workspaceFileOutside": "Çalışma alanı dosyası, ajanın çalışma alanının içinde olmalı.",
   "error.backend.workspacePathNotFile": "Çalışma alanındaki yol bir dosyayı göstermiyor.",
@@ -587,8 +599,11 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Taslak, OpenBot gösterdikten sonra değişti, bu yüzden gönderilmedi. Ajandan yeniden göstermesini iste.",
   "error.backend.gmailSendFailed": "Gmail taslağı göndermedi: {reason}",
+  "error.backend.outlookSendFailed": "Outlook taslağı göndermedi: {reason}",
   "error.backend.memorySourceSignedOut":
     "Bu ajan için {name} oturumu açık değil. Kullanıcıdan ayarlarınızda yeniden oturum açmasını isteyin.",
+  "error.backend.memorySourceUnavailable":
+    "Bu ajan için {name} kullanılamıyor. Kullanıcıdan ayarlarınızda yeniden bağlamasını isteyin.",
   "error.backend.webhookDomainInvalid": "Bir alan adı girin, örneğin hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot https://{domain} adresine ulaşamadı. DNS kaydını ve TLS sertifikasını denetleyip yeniden deneyin.",

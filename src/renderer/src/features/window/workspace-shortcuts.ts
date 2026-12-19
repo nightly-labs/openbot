@@ -1,28 +1,67 @@
-import type { ShortcutCommand } from "@openbot/ui/features/settings/keyboard-shortcuts";
-import { onSettled } from "solid-js";
-import { matchesShortcut } from "../../keyboard-shortcut-preference";
+import {
+  fixedShortcutChords,
+  type NumberedShortcut,
+  SHORTCUT_COMMANDS,
+} from "@openbot/ui/features/settings/keyboard-shortcuts";
+import { createHotkeys, normalizeHotkey } from "@tanstack/solid-hotkeys";
+import {
+  createShortcut,
+  insideOverlay,
+  matchesShortcut,
+  shortcutEnvironment,
+} from "../../keyboard-shortcut-preference";
 
-type WorkspaceShortcutCommand = Extract<ShortcutCommand, "newAgent" | "toggleSidebar" | "showShortcuts">;
-
-export type WorkspaceShortcutActions = Partial<Record<WorkspaceShortcutCommand, () => boolean>>;
-
-const WORKSPACE_SHORTCUT_COMMANDS: readonly WorkspaceShortcutCommand[] = ["newAgent", "toggleSidebar", "showShortcuts"];
-
-export function insideOverlay(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest("[role=dialog], [role=alertdialog], [role=menu]") !== null;
+interface WorkspaceShortcutActions {
+  canCreateAgent: () => boolean;
+  newAgent: () => void;
+  toggleSidebar: () => void;
+  showShortcuts: () => void;
 }
 
 export function useWorkspaceShortcuts(actions: WorkspaceShortcutActions): void {
-  onSettled(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || insideOverlay(event.target)) return;
-      const command = WORKSPACE_SHORTCUT_COMMANDS.find((candidate) => matchesShortcut(event, candidate));
-      const action = command ? actions[command] : undefined;
-      if (!action?.()) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  });
+  createShortcut("newAgent", actions.newAgent, { enabled: actions.canCreateAgent });
+  createShortcut("toggleSidebar", actions.toggleSidebar);
+  createShortcut("showShortcuts", actions.showShortcuts);
+}
+
+interface NeighborAgents {
+  order: () => readonly string[];
+  activeId: () => string;
+  open: (agentId: string) => void;
+  enabled: () => boolean;
+}
+
+export function createNeighborAgentShortcuts(agents: NeighborAgents): void {
+  const openNeighbor = (offset: 1 | -1) => {
+    const order = agents.order();
+    const index = order.indexOf(agents.activeId());
+    const next = index === -1 ? (offset === 1 ? 0 : order.length - 1) : (index + offset + order.length) % order.length;
+    const agentId = order[next];
+    if (agentId !== undefined && next !== index) agents.open(agentId);
+  };
+  const options = { enabled: agents.enabled };
+  createShortcut("previousAgent", () => openNeighbor(-1), options);
+  createShortcut("nextAgent", () => openNeighbor(1), options);
+}
+
+export function createNumberedShortcuts(numbered: NumberedShortcut, select: (index: number) => boolean): void {
+  const environment = shortcutEnvironment();
+  const [first] = fixedShortcutChords(numbered, environment);
+  if (!first || environment.browser) return;
+  createHotkeys(
+    Array.from({ length: 9 }, (_, index) => ({
+      hotkey: {
+        default: normalizeHotkey({ ...first, code: `Digit${index + 1}` }),
+        alternates: [normalizeHotkey({ ...first, code: `Numpad${index + 1}` })],
+      },
+      callback: (event) => {
+        if (event.defaultPrevented || event.repeat || insideOverlay(event.target)) return;
+        if (numbered === "switchServer" && SHORTCUT_COMMANDS.some((command) => matchesShortcut(event, command))) return;
+        if (!select(index)) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      },
+    })),
+    { target: window, preventDefault: false, stopPropagation: false },
+  );
 }

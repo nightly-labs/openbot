@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { Effect, Option, Schedule, Schema } from "effect";
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 const SAMPLE_INTERVAL_MILLISECONDS = 5 * 60 * 1_000;
 const FETCH_TIMEOUT_MILLISECONDS = 5_000;
 const DEFAULT_WORKER_HEALTH_PORT_BASE = 9650;
-const WEBHOOK_ANSWER_STATUSES = ["200", "202", "400", "401", "404", "413", "415", "429", "503"] as const;
+const WEBHOOK_ANSWER_STATUSES = ["200", "202", "400", "401", "404", "413", "415", "429", "503", "504"] as const;
 const WEBHOOK_COUNTERS = [
   ["webhook_waits", "openbot_remote_webhook_waits_total"],
   ["webhook_wait_ms", "openbot_remote_webhook_wait_milliseconds_total"],

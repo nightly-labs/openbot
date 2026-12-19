@@ -1,5 +1,81 @@
 [
   {
+    "version": "0.92.0",
+    "date": "2026-12-17",
+    "notices": [
+      "Werk je aangesloten server bij naar 0.92.0 om de nieuwe serverfuncties te gebruiken.",
+      "Geef de rol OpenBot de machtiging Threads beheren, zodat agents Discord-forumberichten kunnen beheren in een Discord-server die je eerder hebt verbonden."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "OpenBot kan een controle doen vóór een deadline die je in een hoofdchat noemt. Kies de servers en onderwerpen in Instellingen › Proactiviteit.",
+          "Koppel meer dan één GitHub-account in Connectors › GitHub. Agents gebruiken het account dat toegang heeft tot elke repository.",
+          "E-mail heeft Alle inboxen. Dat toont de nieuwe mail van elke mailbox in één lijst.",
+          "Een goedkeuringskaart voor een app-tool heeft “Toestaan voor dit verzoek”. De agent vraagt dan niet opnieuw tot zijn antwoord klaar is.",
+          "Instellingen › Weergave heeft nieuwe tekstinstellingen: Tekstdikte, Letterafstand, Tekstgrootte in chats en Regelafstand in chats.",
+          "Zet op macOS “OpenBot in het Dock tonen” uit in Instellingen › Gedrag van de app om OpenBot alleen in de menubalk te houden."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "E-mail toont elke ontvanger als chip, en de rijen Cc en Bcc staan altijd zichtbaar.",
+          "Lange chats, grote kanalen en workflows met een lange runhistorie openen en werken sneller bij.",
+          "Verbreken in Instellingen › Aanbieders meldt alleen je eigen account af. De andere accounts van die aanbieder blijven actief."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "Meld je vanaf openbot.run/app aan bij een MCP-server van een aangesloten server, zonder een adres te kopiëren.",
+          "Stoppen beëindigt een agentbeurt die na het stoppen van zijn aanbieder op “Bezig” blijft staan.",
+          "Gemini-aanmelding werkt weer op macOS, Linux en Windows.",
+          "Een e-mailgesprek toont alleen de echte antwoorden."
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.91.0",
+    "date": "2026-12-16",
+    "notices": [
+      "Werk je aangesloten server bij naar 0.91.0 om de nieuwe serverfuncties te gebruiken.",
+      "Heb je eerder een persoonlijke SSH-sleutel in de Kluis opgeslagen? Plak hem dan opnieuw."
+    ],
+    "groups": [
+      {
+        "type": "added",
+        "items": [
+          "Koppel vertrouwde apps en andere OpenBot-servers in Serverinstellingen › MCP access. Je kiest de agents en acties voor elke sleutel.",
+          "Workflowruns van één trigger kunnen tegelijk draaien of in een wachtrij wachten. Het paneel Runs op het canvas toont de openstaande runs en de wachtende gebeurtenissen.",
+          "Agents kunnen widgets voor het beginscherm van de telefoonapp ontwerpen, met tekst, pictogrammen, grafieken en een achtergrondafbeelding.",
+          "Je kunt een agent e-mail laten sturen zonder elke keer te vragen. Elke e-mail toont een korte aftelling, en “Niet versturen” stopt hem.",
+          "Zet automatische nieuwe pogingen aan in de kanaalinstellingen. Als een agent geen antwoord geeft, probeert de server het tot drie keer opnieuw.",
+          "E-mail heeft Bcc-ontvangers, en een antwoord kan Cc-ontvangers hebben zonder “Allen antwoorden”."
+        ]
+      },
+      {
+        "type": "changed",
+        "items": [
+          "“Agent start nieuwe chats” staat standaard aan. Als een chat lang wordt, slaat de agent notities op en start hij een nieuwe chat.",
+          "Instellingen en Serverinstellingen passen in smalle vensters.",
+          "Serverinstellingen › Machtigingen toont links de rollen en rechts de agents van de gekozen rol.",
+          "⌘1 tot ⌘9 (Ctrl+1 tot Ctrl+9 op Windows en Linux) opent nu je eerste negen agents. Instellingen › Toetsenbord toont de nieuwe sneltoets voor servers."
+        ]
+      },
+      {
+        "type": "fixed",
+        "items": [
+          "OpenBot opent op Windows met Smart App Control aan.",
+          "De app bevriest niet meer enkele seconden achter elkaar als agents een routine vaak hebben uitgevoerd.",
+          "Cursor verbindt weer met Cursor CLI 2026.12.14 en later."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.90.0",
     "date": "2026-12-15",
     "notices": [

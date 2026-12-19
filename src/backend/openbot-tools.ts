@@ -23,6 +23,7 @@ import {
 } from "@openbot/contracts/health";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import { API_KEY_NAME_PATTERN, CONNECTOR_IDS, VAULT_API_KEY_LIMIT, VAULT_NOTES_LIMIT } from "@openbot/contracts/ipc";
+import { OUTLOOK_CALENDAR_SLUG, OUTLOOK_MAIL_SLUG } from "@openbot/contracts/outlook-mcp";
 import { isUiBlockId, UI_BLOCK_LIMITS } from "@openbot/contracts/ui-blocks";
 import { z } from "zod";
 import pluginCatalog from "../../resources/plugin-catalog/catalog.json";
@@ -35,6 +36,11 @@ import { USER_COMPUTER_ACTIONS, USER_COMPUTER_TOOL } from "./agent/client-comput
 import { setCommitCoAuthorToolSchema } from "./agent/commit-co-author-tool";
 import { CREDIT_MEDIA_TOOL_DEFINITIONS } from "./agent/credit-media-tools";
 import { CRM_TOOL_DEFINITIONS } from "./agent/crm-tool";
+import {
+  CUSTOM_WIDGET_TOOL,
+  CUSTOM_WIDGET_TOOL_DESCRIPTION,
+  customWidgetToolSchema,
+} from "./agent/custom-widget-tools";
 import { DASHBOARD_PAGE_TOOL_DESCRIPTION, dashboardPageToolSchema } from "./agent/dashboard-page-tools";
 import { dashboardToolSchema } from "./agent/dashboard-tools";
 import { DATA_TOOL_DEFINITIONS } from "./agent/data-tools";
@@ -278,6 +284,23 @@ export const sendGmailDraftToolSchema = z.strictObject({
     .describe("The draft id from create_draft, such as r123456789."),
 });
 
+export const sendOutlookDraftToolSchema = z.strictObject({
+  draftId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(512)
+    .refine((value) => value !== "." && value !== "..", "Invalid Outlook draft id.")
+    .describe("The draft id from Outlook Mail create_draft."),
+});
+
+export const saveGmailAttachmentsToolSchema = z.strictObject({
+  id: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,128}$/u)
+    .describe("A Gmail thread or message id."),
+});
+
 export const requestLocationToolSchema = z.strictObject({
   reason: uiTextSchema(UI_BLOCK_LIMITS.title).describe("Why you need it, in the user's language."),
 });
@@ -346,6 +369,8 @@ export const sendToChannelToolSchema = z.strictObject({
 
 export const MARKETPLACE_APP_IDS: readonly string[] = [
   ...pluginCatalog.plugins.map((plugin) => plugin.slug),
+  OUTLOOK_MAIL_SLUG,
+  OUTLOOK_CALENDAR_SLUG,
   ...CONNECTOR_IDS,
 ];
 
@@ -420,7 +445,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "dashboard",
     description:
-      'Dashboard cards. list includes chart lines with cardId. Only add or remove on request. add needs title, request (user words) and chart (chart block lines), number (optional caption, change, trend or progress), numbers (2-4 values) or text. By cardId: update title/request/content, move before another card or last, resize cols/rows 1-4 (errors suggest nearest fit), remove. refresh {command,everySeconds} runs in your workspace now and every 10-86400 seconds without a model turn. Output chart lines, number with optional caption on line 2, JSON like {"number":"7","trend":[3,7]} or numbers fields, or text. Use routines for judgment. refresh null stops.',
+      'Dashboard cards. list with cardId includes chart lines. Only add or remove on request. add needs title, request (user words) and chart (chart block lines), number (optional caption, change, trend or progress), numbers (2-4 values) or text. By cardId: update title/request/content, move before another card or last, resize cols/rows 1-4 (errors suggest nearest fit), remove. refresh {command,everySeconds} runs in your workspace now and every 10-86400 seconds without a model turn. Output chart lines, number with optional caption on line 2, JSON like {"number":"7","trend":[3,7]} or numbers fields, or text. Use routines for judgment. refresh null stops.',
     shape: dashboardToolSchema.shape,
   },
   {
@@ -442,6 +467,11 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
     name: "set_backdrop",
     description: `Put a full-screen HTML scene behind the user's whole OpenBot window. Use it only when the user asks to set or change the backdrop. Each call replaces your last page, so send the whole new page. It runs in the html_render sandbox with no clicks or keys: build no controls. Fill the frame and follow resize. Keep the center plain because the chat shows over it, and draw no text. Animate with requestAnimationFrame and stop for prefers-reduced-motion. The user can undo it. Do not repeat the page in your reply.`,
     shape: setBackdropToolSchema.shape,
+  },
+  {
+    name: CUSTOM_WIDGET_TOOL,
+    description: CUSTOM_WIDGET_TOOL_DESCRIPTION,
+    shape: customWidgetToolSchema.shape,
   },
   {
     name: "list_capture_sources",
@@ -768,7 +798,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "forget_memory",
     description:
-      "Stage deletion of one saved memory when the user asks you to forget it, or when it is stale or merged into another memory and you need room under the memory limit. The change commits only if the current turn completes.",
+      "Stage deletion of one saved memory when the user asks you to forget it, or it is wrong or merged into another. At the limit, old memories are archived. Commits only if the turn completes.",
     shape: { memoryId: z.string().min(1) },
   },
   {
@@ -848,6 +878,21 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
       "A draft changed after the card is not sent. Needs Gmail signed in; not in external chats.",
     ].join(" "),
     shape: sendGmailDraftToolSchema.shape,
+  },
+  {
+    name: "send_outlook_draft",
+    description: [
+      "Send an Outlook draft from create_draft after showing sender, recipients, subject and body for owner or admin Send approval.",
+      'Result: {"status":"sent","messageId","conversationId"}, {"actionId":"cancel"}, or {"status":"expired"}.',
+      "Refuses changed drafts. Needs Outlook Mail signed in; not in external chats.",
+    ].join(" "),
+    shape: sendOutlookDraftToolSchema.shape,
+  },
+  {
+    name: "save_gmail_attachments",
+    description:
+      'Save the attachments of a Gmail thread or message in your workspace, up to 10 files and 50 MB. Result: {"saved":[paths],"notSaved":[names]}. Not in external chats.',
+    shape: saveGmailAttachmentsToolSchema.shape,
   },
   {
     name: "request_location",

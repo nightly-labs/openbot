@@ -21,7 +21,10 @@ import {
 import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-folders-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
-import { AGENT_MEMORY_SOURCE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-source-v1";
+import {
+  AGENT_MEMORY_SOURCE_CAPABILITY,
+  AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY,
+} from "@openbot/contracts/team-protocol/agent-memory-source-v1";
 import { AGENT_TURN_RETRY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-turn-retry-v1";
 import { emailEvent } from "@openbot/contracts/team-protocol/email-v1";
 import {
@@ -50,6 +53,7 @@ import {
   SIDE_QUESTION_ROUTES,
   SIDE_QUESTION_THREADS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/side-question-v1";
+import { SIGN_IN_RELAY_RETURN_CAPABILITY } from "@openbot/contracts/team-protocol/sign-in-relay-return-v1";
 import { SIGN_IN_RELAY_CAPABILITY } from "@openbot/contracts/team-protocol/sign-in-relay-v1";
 import { SKILL_LEARNING_ROUTES } from "@openbot/contracts/team-protocol/skill-learning-v1";
 import { VOICE_TRANSCRIPTION_CAPABILITY } from "@openbot/contracts/team-protocol/voice-transcription-v1";
@@ -62,6 +66,7 @@ import {
   listAgentSkills,
   listMcpServers,
   listSharedTables,
+  meetModelSettings,
   previewAgentTemplate,
   publishAgentTemplate,
   readAgentSessionSettings,
@@ -102,6 +107,13 @@ import { webMemorySourceApi } from "./web-memory-source";
 import { openWebMessageLink, webMessageLinks } from "./web-message-link-relay";
 import { webNearWalletApi } from "./web-near-wallet";
 import type { WebWorkspaceRuntime } from "./web-runtime";
+import {
+  closeWebSpreadsheetPreview,
+  openWebSpreadsheetPreview,
+  readWebSpreadsheetMedia,
+  readWebSpreadsheetPreviewCell,
+  renderWebSpreadsheetViewport,
+} from "./web-spreadsheet-preview";
 
 type HostEvents = (listener: (event: AgentEvent | TeamRealtimeEvent) => void) => () => void;
 
@@ -149,6 +161,8 @@ function webHostAdmin(
   memorySourceEnabled?: () => boolean,
   webhookDomainEnabled?: () => boolean,
   emailSendEnabled?: () => boolean,
+  signInReturnEnabled?: () => boolean,
+  memorySourceSelfHostedEnabled?: () => boolean,
 ): NonNullable<ConversationRuntime["admin"]> {
   const eventRoutines = webEventRoutinesApi(
     (...args) => request()(...args),
@@ -161,7 +175,12 @@ function webHostAdmin(
     () => webhookAgentSecretEnabled?.() === true,
     () => webhookDomainEnabled?.() === true,
   );
-  const memorySource = webMemorySourceApi(request, onHostEvent);
+  const memorySource = webMemorySourceApi(
+    request,
+    onHostEvent,
+    () => signInReturnEnabled?.() === true,
+    () => memorySourceSelfHostedEnabled?.() === true,
+  );
   const emailSend: AgentEmailSendCalls = {
     read: (agentId) => request()("POST", AGENT_EMAIL_SEND_ROUTES.settings, decodeAgentEmailSendSettings, { agentId }),
     update: ({ agentId, sendWithoutAsking }) =>
@@ -178,6 +197,8 @@ function webHostAdmin(
     get memorySource() {
       return memorySourceEnabled?.() === true ? memorySource : undefined;
     },
+    meetModelSettings: (input) =>
+      runTeamEffect(meetModelSettings(request(), input).pipe(Effect.mapError((error) => error.cause))),
     get sessionSettings() {
       if (sessionSettingsEnabled?.() !== true) return undefined;
       return {
@@ -452,6 +473,13 @@ export function createWebConversationRuntime(
           }
         : {}),
       listWorkspaceDirectory: ({ agentId, path }) => remote.workspaceDirectory(agentId, path),
+      readSpreadsheetCell: (input) => remote.readSpreadsheetCell(input),
+      editSpreadsheetCell: (input) => remote.editSpreadsheetCell(input),
+      openSpreadsheetPreview: (bytes) => openWebSpreadsheetPreview(bytes),
+      renderSpreadsheetViewport: (input) => renderWebSpreadsheetViewport(input),
+      readSpreadsheetMedia: (input) => readWebSpreadsheetMedia(input),
+      readSpreadsheetPreviewCell: (input) => readWebSpreadsheetPreviewCell(input),
+      closeSpreadsheetPreview: (handleId) => closeWebSpreadsheetPreview(handleId),
       onAttachmentImport(listener) {
         listeners.add(listener);
         return () => {
@@ -670,6 +698,8 @@ export function createWebConversationRuntime(
             hasCapability?.(SIGN_IN_RELAY_CAPABILITY) === true,
           () => eventsEnabled?.() === true && hasCapability?.(WEBHOOK_DOMAIN_CAPABILITY) === true,
           () => canAdminister?.(AGENT_EMAIL_SEND_CAPABILITY) === true,
+          () => hasCapability?.(SIGN_IN_RELAY_RETURN_CAPABILITY) === true,
+          () => canAdminister?.(AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY) === true,
         )
       : undefined,
   };

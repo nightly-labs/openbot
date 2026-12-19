@@ -232,6 +232,8 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "建议了一个市场中的应用",
   "chat.marker.settingLink": "显示了一个设置",
   "chat.marker.dashboardPage": "显示了一个仪表板页面",
+  "chat.marker.customWidgetCreated": "已创建主屏幕小组件 {name}。请在手机上打开 OpenBot 添加。",
+  "chat.marker.customWidgetUpdated": "已更改主屏幕小组件 {name}。手机会显示此更改。",
   "chat.dashboardPage.created": "新的仪表板页面",
   "chat.dashboardPage.updated": "已更新的仪表板页面",
   "chat.dashboardPage.shown": "仪表板页面",
@@ -289,6 +291,9 @@ export const messages = {
     other: "运行 {count} 次",
   },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": { other: "{count} 条较早的更新" },
+  "chat.marker.activityGroup.show": { other: "显示 {count} 条较早的更新" },
+  "chat.marker.activityGroup.hide": { other: "隐藏 {count} 条较早的更新" },
   "chat.marker.runGroup.show": {
     other: "显示{name}的 {count} 次运行",
   },

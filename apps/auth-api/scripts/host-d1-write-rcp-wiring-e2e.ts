@@ -222,6 +222,9 @@ function recordedD1(database: DatabaseSync, label: "main" | "host", range: strin
 }
 
 const DB = recordedD1(main, "main", MAIN_RANGE);
+if (GATE_ON) {
+  host.prepare("UPDATE host_d1_state SET truth = 'host', reverse = 1, synced_at = ? WHERE id = 1").run(NOW);
+}
 const HOST_DB = recordedD1(host, "host", HOST_RANGE);
 const scheduled: Promise<unknown>[] = [];
 const webhooks: string[] = [];

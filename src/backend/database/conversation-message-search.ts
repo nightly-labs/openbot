@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { CUSTOM_WIDGET_EVENT_ITEM_TYPE_PREFIX } from "@openbot/contracts/custom-widgets";
 import { GOOGLE_APPS_STOP_ITEM_TYPE_PREFIX } from "@openbot/contracts/google-apps-stop-events";
 import type { ConversationSearchPage } from "@openbot/contracts/ipc";
 import {
@@ -7,6 +8,7 @@ import {
   DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX,
   HOSTED_SITE_EVENT_ITEM_TYPE_PREFIX,
   MARKETPLACE_SUGGESTION_ITEM_TYPE_PREFIX,
+  PLAN_CONTINUATION_ITEM_TYPE,
   ROUTINE_EVENT_ITEM_TYPE_PREFIX,
   ROUTINE_QUIET_ANSWER_ITEM_TYPE,
   ROUTINE_RUN_EVENT_ITEM_TYPE_PREFIX,
@@ -14,6 +16,7 @@ import {
   SKILL_EVENT_ITEM_TYPE_PREFIX,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isNumber } from "@openbot/contracts/runtime-values";
+import { sourceText } from "@openbot/i18n/source-english";
 import {
   databaseRows,
   decodeConversationMessageJson,
@@ -40,6 +43,20 @@ export function emptySearchPage(): ConversationSearchPage {
 export const SEARCH_LIVE_FUNCTION = "openbot_search_live";
 
 const SEARCH_LIVE_CHECK_EVERY_ROWS = 256;
+
+const INDEXED_OR_PENDING_CANDIDATES = `
+  SELECT indexed_message.rowid FROM thread_message_search
+  JOIN thread_message_search_map fts_map ON fts_map.search_rowid = thread_message_search.rowid
+  JOIN projection_thread_messages indexed_message
+    ON indexed_message.thread_id = fts_map.thread_id AND indexed_message.message_id = fts_map.message_id
+  WHERE thread_message_search.text MATCH ?
+  UNION
+  SELECT queued_message.rowid FROM thread_message_search_pending pending
+  JOIN projection_thread_messages queued_message
+    ON queued_message.thread_id = pending.thread_id AND queued_message.message_id = pending.message_id
+  WHERE queued_message.status IS NOT 'streaming'`;
+
+const NEXT_STEP_NOTICE = sourceText("status.agent.nextStepContinues", { current: "*", limit: "*" });
 
 const CHANNEL_THREAD_EXCLUSION = "AND message.thread_id NOT IN (SELECT thread_id FROM projection_channel_contexts)";
 export const SIDE_THREAD_EXCLUSION = `${CHANNEL_THREAD_EXCLUSION}
@@ -71,13 +88,7 @@ export function runMessageSearch(
   const terms = normalized.split(" ");
   const longestTerm = longestSearchTerm(normalized);
   const ftsPhrase = plan.useIndex ? `"${longestTerm.replaceAll('"', '""')}"` : null;
-  const ftsJoin = plan.useIndex
-    ? `JOIN thread_message_search_map fts_map
-           ON fts_map.thread_id = message.thread_id AND fts_map.message_id = message.message_id
-         JOIN thread_message_search
-           ON thread_message_search.rowid = fts_map.search_rowid`
-    : "";
-  const ftsFilter = plan.useIndex ? "thread_message_search.text MATCH ? AND " : "";
+  const ftsFilter = plan.useIndex ? `message.rowid IN (${INDEXED_OR_PENDING_CANDIDATES}) AND ` : "";
   const textFilter =
     terms.length > 1
       ? `${ftsFilter}${textMatch} AND LOWER(${COLLAPSE_WHITESPACE_FUNCTION}(${storedText})) LIKE ? ESCAPE '\\'`
@@ -91,17 +102,25 @@ export function runMessageSearch(
   const liveCheck = options.checkLive
     ? `(message.rowid % ${SEARCH_LIVE_CHECK_EVERY_ROWS} != 0 OR ${SEARCH_LIVE_FUNCTION}(message.rowid)) AND `
     : "";
-  const parameters = [...textParameters, ...(plan.agentId ? [plan.agentId] : []), ...exclusion.parameters];
+  const parameters = [
+    ...textParameters,
+    NEXT_STEP_NOTICE,
+    ...(plan.agentId ? [plan.agentId] : []),
+    ...exclusion.parameters,
+  ];
   const rows = databaseRows(
     db
       .prepare(
         `WITH matches AS MATERIALIZED (
              SELECT message.rowid AS message_rowid, thread.agent_id, message.created_at, message.ordinal, message.message_id
              FROM projection_thread_messages message
-             ${ftsJoin}
              JOIN projection_threads thread ON thread.thread_id = message.thread_id
              WHERE ${liveCheck}${textFilter}
                AND COALESCE(json_extract(message.message_json, '$.delivery.status'), '') NOT IN ('queued', 'cancelled')
+               AND NOT (message.item_type IS '${PLAN_CONTINUATION_ITEM_TYPE}'
+                 AND message.author = 'system' AND message.status = 'completed'
+                 AND json_extract(message.message_json, '$.source') IS 'system'
+                 AND ${storedText} GLOB ?)
                AND COALESCE(message.item_type, '') NOT IN ('commentary', '${ROUTINE_QUIET_ANSWER_ITEM_TYPE}', '${AGENT_WELCOME_ITEM_TYPE}', '${CHANNEL_RESUME_ITEM_TYPE}')
                AND COALESCE(message.item_type, '') NOT LIKE '${SKILL_EVENT_ITEM_TYPE_PREFIX}%' AND COALESCE(message.item_type, '') NOT LIKE '${ROUTINE_EVENT_ITEM_TYPE_PREFIX}%'
                AND COALESCE(message.item_type, '') NOT LIKE '${ROUTINE_RUN_EVENT_ITEM_TYPE_PREFIX}%'
@@ -110,6 +129,7 @@ export function runMessageSearch(
                AND COALESCE(message.item_type, '') NOT LIKE '${SETTING_LINK_ITEM_TYPE_PREFIX}%'
                AND COALESCE(message.item_type, '') NOT LIKE '${GOOGLE_APPS_STOP_ITEM_TYPE_PREFIX}%'
                AND COALESCE(message.item_type, '') NOT LIKE '${DASHBOARD_PAGE_EVENT_ITEM_TYPE_PREFIX}%'
+               AND COALESCE(message.item_type, '') NOT LIKE '${CUSTOM_WIDGET_EVENT_ITEM_TYPE_PREFIX}%'
                AND json_extract(message.message_json, '$.routine') IS NULL
                ${plan.includeSideThreads ? ARCHIVED_SIDE_THREAD_EXCLUSION : SIDE_THREAD_EXCLUSION}
                ${filter}

@@ -9,7 +9,6 @@ import {
   type AgentTemplateDetail,
   type AgentTemplatePreview,
   type AgentTemplatePublication,
-  type AvatarImageInput,
   GITHUB_SKILL_INSTRUCTIONS_MAX_LENGTH,
   GITHUB_SKILLS_PER_LINK,
   type GithubSkill,
@@ -20,6 +19,7 @@ import {
   isAgentTemplateDetail,
   isAgentTemplateRoutine,
   isAgentTemplateSkill,
+  isAvatarColor,
   isAvatarHue,
   isAvatarSeed,
   isGithubCommit,
@@ -384,6 +384,7 @@ export function decodeAgentTemplatePreview(value: unknown): AgentTemplatePreview
   if (
     !isAvatarSeed(item.avatarSeed) ||
     (item.avatarHue !== null && !isAvatarHue(item.avatarHue)) ||
+    (item.avatarColor !== undefined && item.avatarColor !== null && !isAvatarColor(item.avatarColor)) ||
     !Array.isArray(item.skills) ||
     !item.skills.every(isAgentTemplateSkill) ||
     !Array.isArray(item.routines) ||
@@ -402,23 +403,12 @@ export function decodeAgentTemplatePreview(value: unknown): AgentTemplatePreview
   return {
     ...snapshot,
     agentId: requiredString(item, "agentId"),
+    avatarColor: item.avatarColor ?? null,
     avatarUrl: nullableString(item, "avatarUrl"),
-    avatarImage: decodePreviewAvatarImage(item.avatarImage),
     updatedAt: nullableString(item, "updatedAt"),
     publication: item.publication === null ? null : decodeAgentTemplatePublication(item.publication),
     skillsError: nullableString(item, "skillsError"),
   };
-}
-
-function decodePreviewAvatarImage(value: unknown): AvatarImageInput | null {
-  if (value === null) return null;
-  if (
-    !isDynamicRecord(value) ||
-    !isOneOf(["image/png", "image/jpeg", "image/webp"] as const, value.mimeType) ||
-    !(value.bytes instanceof Uint8Array)
-  )
-    throw new Error("Invalid agent template avatar.");
-  return { mimeType: value.mimeType, bytes: value.bytes };
 }
 
 export function decodeAgentTemplateDetail(value: unknown): AgentTemplateDetail {

@@ -42,6 +42,13 @@ export const messages = {
   "sitePage.connect.restartHint": "في OpenBot، افتح {marketplace}، ثم {apps}، ثم {name}، واختر {connect}.",
   "sitePage.connect.notOpened":
     "شغّل OpenBot، ثم أعد المحاولة. إذا لم يكن OpenBot على هذا الحاسوب، فنزّله واربط {name} من التطبيق.",
+  "sitePage.mcpReturn.sending": "جارٍ إرسال تسجيل الدخول إلى OpenBot…",
+  "sitePage.mcpReturn.sent": "تُكمل علامة تبويب OpenBot تسجيل الدخول. يمكنك إغلاق علامة التبويب هذه.",
+  "sitePage.mcpReturn.pasteTitle": "أكمل تسجيل الدخول في OpenBot",
+  "sitePage.mcpReturn.pasteBody":
+    "لم تستلم أي علامة تبويب OpenBot في هذا المتصفح تسجيل الدخول هذا. انسخ هذا العنوان والصقه في نافذة تسجيل الدخول في OpenBot.",
+  "sitePage.mcpReturn.copy": "نسخ العنوان",
+  "sitePage.mcpReturn.copied": "تم نسخ العنوان",
   "sitePage.openApp.title": "لم يُفتح شيء؟",
   "sitePage.openApp.dismiss": "ليس الآن",
   "sitePage.billing.pageTitle": "فوترة OpenBot",
@@ -228,7 +235,7 @@ export const messages = {
     "تطبيقات وأدوات يمكن لوكيل OpenBot استخدامها. افتح تطبيقًا في OpenBot، وحدّد هناك بماذا يتصل.",
   "sitePage.marketplace.agentTitle": "{name} — وكيل OpenBot",
   "sitePage.marketplace.skillTitle": "{name} — مهارة OpenBot",
-  "sitePage.marketplace.agentImageAlt": "{name}، وكيل OpenBot من إنشاء {creator}",
+  "sitePage.marketplace.agentImageAlt": "{name}، وكيل OpenBot",
   "sitePage.marketplace.skillImageAlt": "{name}، مهارة OpenBot من إنشاء {creator}",
   "sitePage.marketplace.categories": "الفئات",
   "sitePage.marketplace.allCategories": "الكل",

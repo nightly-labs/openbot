@@ -66,6 +66,17 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "對話、檔案和助手記憶會保留在 {host} 上。",
   "connector.github.keepConnected": "繼續保持連線",
   "connector.github.close": "關閉",
+  "connector.github.accountsTitle": "帳號",
+  "connector.github.accountsDescription": "智慧體使用能訪問對應儲存庫的帳號。第一個帳號是預設帳號。",
+  "connector.github.addAccount": "新增帳號",
+  "connector.github.addAccountHint": "GitHub 已在瀏覽器中開啟。請先在那裡登入要新增的帳號，然後輸入程式碼。",
+  "connector.github.removeAccount": "移除",
+  "connector.github.removeAccountLabel": "移除 @{login}",
+  "connector.github.removeAccountConfirmTitle": "移除 @{login}？",
+  "connector.github.removeAccountConfirmDescription":
+    "智慧體將無法使用只有 @{login} 能訪問的儲存庫。其他 GitHub 帳號保持連線。",
+  "connector.github.disconnectAllDescription": "斷開連線會從這台電腦移除所有 GitHub 帳號。",
+  "connector.github.disconnectAllDescriptionHost": "斷開連線會從 {host} 移除所有 GitHub 帳號。",
   "connector.dangerZone": "危險區域",
   "connector.statusUnknown": "未知狀態",
   "connector.readFailed": "OpenBot 無法讀取此連線的狀態。",
@@ -347,6 +358,10 @@ export const messages = {
   "connector.whatsapp.statusReactions": "狀態表情回應",
   "connector.whatsapp.statusReactionsDescription":
     "訊息到達時，OpenBot 會用 👀 回應；回答準備好後用 ✅ 回應。關閉後不傳送任何表情回應。",
+  "connector.whatsapp.privateGroupFailures": "私下發送群聊失敗通知",
+  "connector.whatsapp.privateGroupFailuresDescription":
+    "OpenBot 會將通知、群名和時間傳送到「給自己發訊息」。群裡不會收到通知或 ❌ 表情回應。",
+  "connector.whatsapp.failureLanguage": "通知語言",
   "connector.whatsapp.orchestratorTitle": "WhatsApp 排程助手",
   "connector.whatsapp.orchestratorDescription":
     "該助手接收你所有已關聯號碼中發給 OpenBot 的訊息。簡單的問題它自己回答，其餘的交給合適的助手處理，並在 WhatsApp 中回答。",

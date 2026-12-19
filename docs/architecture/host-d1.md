@@ -50,8 +50,20 @@ Their shape is the shape on the main D1 after migration `0106`, with every `ALTE
 - The 3 cascade triggers of the next section. They are in `0002` because they read
   `host_d1_state`.
 
-The write fences (`BEFORE INSERT`, `UPDATE` and `DELETE` triggers that `apps_d1_*` has) are not in
-this step. The dual write step adds them.
+`apps/auth-api/migrations/0115_host_d1_fence.sql` and
+`apps/auth-api/migrations-hosts/0007_host_d1_fence.sql` add the write fences (`BEFORE INSERT`,
+`UPDATE` and `DELETE`, aborting with `host_d1_moved` when `closed = 1 AND bypass = 0`) on all 23
+host tables in both databases, plus the `AFTER INSERT`, `UPDATE` and `DELETE` reverse-change
+triggers (`host_d1_reverse_changes` when `reverse = 1 AND bypass = 0`) on `openbot-hosts`.
+`0115_host_d1_fence.sql` also guards `auth_session_revokes_remote_sessions` with
+`(SELECT closed = 0 FROM host_d1_capture WHERE id = 1)` so revoking an `auth_sessions` row after
+cutover does not hit the `remote_sessions` fence, and guards
+`host_d1_mobile_connect_links_fence_delete` with
+`enabled = 1 OR EXISTS (SELECT 1 FROM auth_sessions WHERE id = OLD.desktop_session_id)` so
+cascaded deletes stay fenced during cutover (`enabled = 1`), while post-cutover `ON DELETE CASCADE`
+from hourly `auth_sessions` retention still cleans up old main rows and direct deletes stay
+fenced. `bun run test:host-d1-fence` verifies the fences, retention cascade, reverse triggers and a
+full `tickD1Split` cutover and rollback cycle.
 
 ## No foreign keys
 
@@ -266,24 +278,23 @@ The changed checks that no E2E path reaches are in [Not confirmed](#not-confirme
 `hostD1Mode` in `apps/auth-api/src/server/host-d1.ts` selects the mode in this order:
 
 1. `HOST_D1_MODE`, when it is set and not empty. `env.test` and `env.preview` set it to `off`.
-2. Else the member `host-d1-shadow`, `host-d1-compare` or `host-d1-read` of `TRUTH_ADD_BACK_CUTS`
+2. Else the member `host-d1-shadow`, `host-d1-compare`, `host-d1-read` or `host-d1-write` of `TRUTH_ADD_BACK_CUTS`
    (`truthAddBackHostD1Mode` in `truth-add-back-cuts.ts`). When the list has two different members,
    the mode is `off`.
 3. Else `off`.
 
 With no `HOST_DB` binding, the mode is `off`. The value goes through the parser of the other split
-databases (`d1SplitMode`), and the host split accepts only these values:
+databases (`d1SplitMode`), and the host split accepts these values:
 
 | Value | Effect |
 | --- | --- |
 | `off` (default) | The cron turns the capture off and clears the outbox. Nothing reads or writes `HOST_DB`. |
 | `shadow` | The cron turns the capture on, backfills `HOST_DB` and copies the captured changes to it. No request reads `HOST_DB`. The truth stays `main`. |
 | `compare` | As `shadow`. Also, the request path queues some reads of host tables, and the cron runs them on both databases and compares the rows (see [Compare](#compare)). Requests read only the main D1. The truth stays `main`. |
-| `read` | As `compare`. Also, while the copy is settled for the current epoch, the display reads that can be 3 minutes old (`hostD1DisplayReads`) go to `HOST_DB` through the request session. All other reads and all writes stay on the main D1. The truth stays `main` (see [Read](#read)). |
+| `read` | As `compare`. Also, while the copy is settled for the current epoch, the display reads that can be 3 minutes old (`hostD1DisplayReads`) go to `HOST_DB` through the request session. If `host_d1_state.truth` is still `host` (during a rollback from `write`), requests keep using `HOST_DB` until the cron completes rollback to `main`. |
+| `write` | The cron fences `main`, drains pending changes, verifies aggregates and flips `host_d1_state.truth` to `host` with `reverse = 1`. Requests and Durable Objects resolve `host_d1_state.truth` via `withHostD1Truth` (2 s TTL during transitions, 60 s TTL when settled, invalidated immediately on `host_d1_moved` with body-cloned retry on `fetch`). |
 
-`write` and unknown values run as `off`. The shared engine moves the truth to the split database in
-mode `write`, and the host writes cannot use `HOST_DB` yet (see [Kept writes](#kept-writes)). A later
-step adds this mode.
+Unknown values run as `off`. `bun run test:host-d1-dual-write` (`apps/auth-api/scripts/host-d1-dual-write-e2e.ts`) verifies pre-cutover safety, `tickHostD1` cutover, in-flight `host_d1_moved` retry (including caught 500s), settled 60 s caching, `AccountLive` dynamic truth rebuild, pre-rollback safety, `tickHostD1` rollback, in-flight rollback retry and unreachable-`HOST_DB` fallback rules. Production remains at `host-d1-read` until the developer approves the `write` switch.
 
 #### Why `TRUTH_ADD_BACK_CUTS`
 
@@ -1188,9 +1199,10 @@ rows of `host_auth_events` at the same age as `remote_auth_events`
 
 ##### Write gate
 
-`hostD1WriteTruth(bindings)` (`host-d1.ts`) gives `HOST_DB` when `TRUTH_ADD_BACK_CUTS` has the
-member `host-d1-write`, `HOST_D1_MODE` is not set or empty, and `HOST_DB` is bound. Else it gives
-`null`. The member does not change `hostD1Mode`. No `wrangler.jsonc` and no `.env` file sets it.
+`hostD1WriteTruth(bindings)` (`host-d1.ts`) returns `primaryD1(HOST_DB)` when `hostD1Mode` is `read`
+or `write` and the resolved `host_d1_state.truth` (from `withHostD1Truth` or `truthCache`) is `host`
+(or when called outside a truth scope in `write` mode in direct unit tests). Else it gives `null`.
+No `wrangler.jsonc` and no `.env` file enables `write` yet.
 
 `hostD1Rows(bindings)` gives `hostD1WriteTruth(bindings) ?? hostD1(bindings)`. With the gate off,
 it gives the same `DB` object as `hostD1`, so each call site sends the same SQL to the same database.
@@ -1203,13 +1215,12 @@ These sites read the gate:
   functions that this step does not move still write `remote_auth_events`, and old rows from before
   the switch stay there. The host prune adds its count to `remoteAuthEvents` of the retention log.
   A host prune failure writes a warning and does not stop the main retention result.
-- The five-minute cron runs `pruneExpiredRemoteSessions` on it, after the main prune of
-  `remote_sessions`. The retention run at minute 35 does the same after `pruneExpiredAuthData`, and
-  adds the host count to `remoteSessions` of the retention log. The host prune uses the same
-  statements as the main prune: a `DELETE` of the rows that the `expires_at` or `ended_at` index
-  finds, with `LIMIT` and a bounded number of chunks, on the `HOST_DB` primary. The main prune still
-  runs, because old main rows from before the switch stay there. A host prune failure writes a
-  warning and does not stop the main result.
+- The five-minute cron runs `pruneExpiredRemoteSessions` on `hostD1Rows(bindings)`. The retention
+  cron at minute 35 passes `hostD1Rows(bindings)` as the `hosts` database of `pruneExpiredAuthData`,
+  so `remote_sessions`, `remote_invites` and `mobile_connect_links` prune on `HOST_DB` when the
+  write gate is on (and `pruneSessionChunk` cascades pruned `auth_sessions` IDs to
+  `mobile_connect_links` on `HOST_DB` so no orphaned links remain). With the gate off,
+  `hostD1Rows(bindings)` is `bindings.DB`, so every statement stays unchanged.
 - The Signal cron passes it as the host outbox to `deliverDueRemoteAuthEvents`. Each request flush
   (`request-auth.ts`: the auth service, the company sign-in, hosted billing, `SlackAppService` and
   `DiscordAppService`) passes it as the host outbox to `deliverPendingRemoteAuthEvents`.

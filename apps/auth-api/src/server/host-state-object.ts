@@ -14,7 +14,7 @@ import { runApiEffect } from "./effect-runtime";
 import { HOST_AUTH_PUSH_TABLE, HostAuthPush, hostAuthPushOn } from "./host-auth-push";
 import { hostCopySinkName } from "./host-copy-sink-shard";
 import { sameHash } from "./host-credential-cache";
-import { hostD1WriteTruth } from "./host-d1";
+import { hostD1WriteTruth, resolveHostD1Truth, withHostD1Truth } from "./host-d1";
 import {
   announceHostPresence,
   HOST_LIVE_CREDENTIAL_HEADER,
@@ -64,7 +64,7 @@ import {
   outboxRetryAt,
 } from "./host-truth-outbox";
 import { OBJECT_RESTORE_RESTART, type ObjectRestorePoint, objectRestorePoint } from "./object-restore-point";
-import { primaryD1, replicaD1 } from "./observed-d1";
+import { observedD1, primaryD1, replicaD1 } from "./observed-d1";
 import { truthAddBackCuts } from "./truth-add-back-cuts";
 import type { WorkerBindings } from "./types";
 
@@ -364,13 +364,15 @@ export class HostState extends DurableObject<WorkerBindings> {
       Effect.tryPromise(() =>
         database.prepare(HOST_CREDENTIAL).bind(hostId).first<{ machine_token_hash: string | null }>(),
       ).pipe(Effect.map((row) => (row?.machine_token_hash ? sameHash(row.machine_token_hash, credential) : false)));
-    const hostTruth = this.#hostTruth();
-    const checked = hostTruth
-      ? read(primaryD1(hostTruth))
-      : read(replicaD1(this.env.DB)).pipe(
-          Effect.flatMap((matches) => (matches ? Effect.succeed(true) : read(primaryD1(this.env.DB)))),
-        );
-    return checked.pipe(
+    return Effect.tryPromise(() => resolveHostD1Truth(this.env)).pipe(
+      Effect.flatMap((truth) => {
+        const hostTruth = truth === "host" && this.env.HOST_DB ? primaryD1(this.env.HOST_DB) : null;
+        return hostTruth
+          ? read(hostTruth)
+          : read(replicaD1(this.env.DB)).pipe(
+              Effect.flatMap((matches) => (matches ? Effect.succeed(true) : read(primaryD1(this.env.DB)))),
+            );
+      }),
       Effect.map((matches): HostLiveCredentialCheck => (matches ? "valid" : "invalid")),
       Effect.catch(() =>
         Effect.sync(() => console.error("Host live credential check failed.")).pipe(
@@ -492,7 +494,9 @@ export class HostState extends DurableObject<WorkerBindings> {
     const flushed =
       !force && cuts.has("batch")
         ? await this.#copyThroughSink(rows, startedAt)
-        : await flushHostTruthOutbox(this.env.DB, rows, startedAt, cuts.has("flush"), this.#hostTruth());
+        : await withHostD1Truth(this.env, () =>
+            flushHostTruthOutbox(observedD1(this.env.DB), rows, startedAt, cuts.has("flush"), this.#hostTruth()),
+          );
     if (!flushed.copied) {
       if (!force) {
         this.#flushFailures = outboxRetriesSpent(this.#flushFailures) ? 1 : this.#flushFailures + 1;
@@ -518,7 +522,9 @@ export class HostState extends DurableObject<WorkerBindings> {
         console.error("Host copy sink call failed.");
       }
     }
-    return await flushHostTruthOutbox(this.env.DB, rows, startedAt, true, this.#hostTruth());
+    return await withHostD1Truth(this.env, () =>
+      flushHostTruthOutbox(observedD1(this.env.DB), rows, startedAt, true, this.#hostTruth()),
+    );
   }
 
   #hostTruth(): D1Database | undefined {
@@ -533,7 +539,7 @@ export class HostState extends DurableObject<WorkerBindings> {
 
   #announce(hostId: string, online: boolean, at: number): Promise<void> {
     const announced = this.#announcing
-      .then(() => runApiEffect(announceHostPresence(this.env, hostId, online, at)))
+      .then(() => withHostD1Truth(this.env, () => runApiEffect(announceHostPresence(this.env, hostId, online, at))))
       .then(
         () => undefined,
         () => undefined,

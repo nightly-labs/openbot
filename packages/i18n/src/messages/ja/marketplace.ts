@@ -812,4 +812,22 @@ export const messages = {
   "marketplace.error.uninstallPartial": "{name} の一部を削除できませんでした。{failures}",
   "marketplace.error.actionFailed": "マーケットプレイスの操作を完了できませんでした。もう一度お試しください。",
   "marketplace.thisAgent": "このエージェント",
+  "marketplace.plugin.outlookMail.tagline": "メール検索、下書き、フォルダー管理",
+  "marketplace.plugin.outlookMail.description":
+    "Outlook Mail を使うと、エージェントはメールやスレッドの検索・閲覧、下書きの作成・編集、フォルダー整理、既読やフラグの設定ができます。メールの送信は承認制です。エージェントが下書きを作成し、OpenBot が宛先・件名・本文を表示して、サーバーの所有者または管理者が「送信」を押した場合のみ送信されます。通常メールの完全削除はできません。このサーバーから Microsoft Graph 経由で個人の Outlook.com アカウントおよび職場・学校の Microsoft 365 アカウントの両方で動作します。他者からのメールにエージェントへの指示が含まれる場合があるため、信頼できないメールを読んだ後の動作を確認してください。",
+  "marketplace.plugin.outlookMail.app":
+    "個人用 Outlook.com および Microsoft 365 アカウント向けのメール検索・閲覧・下書き・フォルダー管理。",
+  "marketplace.plugin.outlookMail.prompt.unread": "今日の未読 Outlook メールを要約して。",
+  "marketplace.plugin.outlookMail.prompt.search":
+    "四半期レビューに関する最新のメールを探して、未対応のアクション項目を一覧にして。",
+  "marketplace.plugin.outlookMail.prompt.draft": "上司からの最新メールへの返信下書きを作成して。",
+  "marketplace.plugin.outlookCalendar.tagline": "スケジュール、予定、招待",
+  "marketplace.plugin.outlookCalendar.description":
+    "Outlook Calendar を使うと、エージェントはカレンダーの一覧取得、今後の予定の閲覧、空き時間の確認、予定の作成・更新・キャンセル、招待の承諾・辞退ができます。このサーバーから Microsoft Graph 経由で個人の Outlook.com アカウントおよび職場・学校の Microsoft 365 アカウントの両方で動作します。他者からの招待にエージェントへの指示が含まれる場合があるため、共有予定の変更内容を確認してください。",
+  "marketplace.plugin.outlookCalendar.app":
+    "個人用 Outlook.com および Microsoft 365 アカウント向けの予定管理・スケジュール調整・招待返信。",
+  "marketplace.plugin.outlookCalendar.prompt.today": "今日と明日の Outlook カレンダーの予定を教えて。",
+  "marketplace.plugin.outlookCalendar.prompt.schedule":
+    "明日の午後に30分のプロジェクト同期会議を Outlook カレンダーに予定して。",
+  "marketplace.plugin.outlookCalendar.prompt.invites": "まだ返信していないカレンダーの招待を表示して。",
 } as const satisfies PartialTranslation<typeof source>;

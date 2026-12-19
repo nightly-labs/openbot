@@ -309,7 +309,14 @@ function providersAdmin(store: ProviderAccountStore, agents: AgentService): Team
         checkForUpdates: unused,
         startKeyProviderCli: () => Effect.succeed(false),
       },
-      customProviders: { list: notUsed, save: unused, peerUpdate: unused, peerHarnessUpdate: unused, remove: unused },
+      customProviders: {
+        list: notUsed,
+        save: unused,
+        peerUpdate: unused,
+        peerHarnessUpdate: unused,
+        peerModelSettingsUpdate: unused,
+        remove: unused,
+      },
       pasteSignIn: false,
     },
   };

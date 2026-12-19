@@ -70,6 +70,17 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "הצ'אטים, הקבצים והזיכרון של הסוכנים נשארים ב-{host}.",
   "connector.github.keepConnected": "השארת החיבור",
   "connector.github.close": "סגירה",
+  "connector.github.accountsTitle": "חשבונות",
+  "connector.github.accountsDescription": "הסוכנים משתמשים בחשבון שיש לו גישה לכל מאגר. החשבון הראשון הוא ברירת המחדל.",
+  "connector.github.addAccount": "הוספת חשבון",
+  "connector.github.addAccountHint": "GitHub נפתח בדפדפן. יש להתחבר שם עם החשבון שרוצים להוסיף, ואז להקליד את הקוד.",
+  "connector.github.removeAccount": "הסרה",
+  "connector.github.removeAccountLabel": "הסרת @{login}",
+  "connector.github.removeAccountConfirmTitle": "להסיר את @{login}?",
+  "connector.github.removeAccountConfirmDescription":
+    "הסוכנים מאבדים את המאגרים שרק ל־@{login} יש גישה אליהם. שאר חשבונות GitHub נשארים מחוברים.",
+  "connector.github.disconnectAllDescription": "ניתוק מסיר את כל חשבונות GitHub מהמחשב הזה.",
+  "connector.github.disconnectAllDescriptionHost": "ניתוק מסיר את כל חשבונות GitHub מ־{host}.",
   "connector.dangerZone": "אזור מסוכן",
   "connector.statusUnknown": "לא ידוע",
   "connector.readFailed": "OpenBot לא הצליח לקרוא את מצב החיבור הזה.",
@@ -377,6 +388,10 @@ export const messages = {
   "connector.whatsapp.statusReactions": "תגובות סטטוס",
   "connector.whatsapp.statusReactionsDescription":
     "OpenBot מגיב עם 👀 כשהודעה מגיעה ועם ✅ כשהתשובה מוכנה. יש לכבות כדי לא לשלוח תגובות.",
+  "connector.whatsapp.privateGroupFailures": "שליחת הודעות כשל מקבוצות באופן פרטי",
+  "connector.whatsapp.privateGroupFailuresDescription":
+    "OpenBot שולח את ההודעה, שם הקבוצה והשעה אל ״הודעה לעצמך״. הקבוצה לא מקבלת את ההודעה או את התגובה ❌.",
+  "connector.whatsapp.failureLanguage": "שפת ההודעה",
   "connector.whatsapp.orchestratorTitle": "מתזמר WhatsApp",
   "connector.whatsapp.orchestratorDescription":
     "הסוכן הזה מקבל את ההודעות ל-OpenBot מכל המספרים המקושרים שלך. הוא עונה בעצמו על הודעות קצרות, מעביר עבודה אחרת לסוכן המתאים ועונה ב-WhatsApp.",

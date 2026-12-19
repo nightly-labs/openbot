@@ -42,6 +42,13 @@ export const messages = {
   "sitePage.connect.restartHint": "在 OpenBot 中，依次打开{marketplace}、{apps}、{name}，然后选择{connect}。",
   "sitePage.connect.notOpened":
     "请启动 OpenBot，然后重试。如果这台电脑上没有 OpenBot，请下载它，并在应用中连接 {name}。",
+  "sitePage.mcpReturn.sending": "正在将登录发送到 OpenBot…",
+  "sitePage.mcpReturn.sent": "你的 OpenBot 标签页会完成登录。你可以关闭此标签页。",
+  "sitePage.mcpReturn.pasteTitle": "在 OpenBot 中完成登录",
+  "sitePage.mcpReturn.pasteBody":
+    "此浏览器中没有 OpenBot 标签页接收此登录。请复制此地址，并粘贴到 OpenBot 的登录窗口中。",
+  "sitePage.mcpReturn.copy": "复制地址",
+  "sitePage.mcpReturn.copied": "地址已复制",
   "sitePage.openApp.title": "没有反应？",
   "sitePage.openApp.dismiss": "以后再说",
   "sitePage.billing.pageTitle": "OpenBot 的账单",
@@ -220,7 +227,7 @@ export const messages = {
     "OpenBot 助手可以使用的应用和工具。在 OpenBot 中打开应用，并在那里决定它连接什么。",
   "sitePage.marketplace.agentTitle": "{name} — OpenBot 助手",
   "sitePage.marketplace.skillTitle": "{name} — OpenBot 技能",
-  "sitePage.marketplace.agentImageAlt": "{name}，由 {creator} 创建的 OpenBot 助手",
+  "sitePage.marketplace.agentImageAlt": "{name}，OpenBot 助手",
   "sitePage.marketplace.skillImageAlt": "{name}，由 {creator} 创建的 OpenBot 技能",
   "sitePage.marketplace.categories": "类别",
   "sitePage.marketplace.allCategories": "全部",

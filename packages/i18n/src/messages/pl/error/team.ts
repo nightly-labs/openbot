@@ -101,6 +101,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "To połączenie nie obsługuje folderów w folderach.",
   "error.team.libraryFoldersUnsupported": "To połączenie nie obsługuje folderów Biblioteki.",
   "error.team.dashboardUnsupported": "To połączenie nie obsługuje Pulpitu.",
+  "error.team.customWidgetsUnsupported": "To połączenie nie obsługuje widżetów ekranu głównego.",
   "error.team.dashboardPagesUnsupported": "To połączenie nie obsługuje stron Pulpitu.",
   "error.team.workflowFoldersUnsupported": "To połączenie nie obsługuje folderów przepływów pracy.",
   "error.team.agentNotificationLevelsUnsupported":
@@ -116,6 +117,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "To połączenie nie obsługuje kompaktowania kontekstu.",
   "error.team.messageDeleteUnsupported": "To połączenie nie obsługuje usuwania wiadomości.",
   "error.team.workspaceDirectoryUnsupported": "To połączenie nie obsługuje pokazywania folderów.",
+  "error.team.spreadsheetCellsUnsupported": "To połączenie nie obsługuje edycji arkuszy kalkulacyjnych.",
   "error.team.conversationFileSearchUnsupported": "To połączenie nie obsługuje wyszukiwania plików.",
   "error.team.threadMessageSearchUnsupported": "To połączenie nie obsługuje wyszukiwania w wątkach pobocznych.",
   "error.team.sideQuestionUnsupported": "To połączenie nie obsługuje pytań pobocznych.",
@@ -150,6 +152,7 @@ export const messages = {
   "error.team.localServersUnsupported": "To połączenie nie obsługuje serwerów na tym komputerze.",
   "error.team.routineResultsUnsupported": "To połączenie nie obsługuje miejsc docelowych rutyn.",
   "error.team.agentMemoryLimitUnsupported": "To połączenie nie obsługuje limitu wspomnień agentów.",
+  "error.team.agentMemoryArchiveUnsupported": "Ten serwer nie może archiwizować wspomnień. Zaktualizuj serwer.",
   "error.team.agentFoldersUnsupported": "To połączenie nie obsługuje folderów agentów.",
   "error.team.channelFoldersUnsupported": "To połączenie nie obsługuje folderów kanałów.",
   "error.team.folderUnavailable": "Ten folder nie jest dostępny na komputerze hosta.",

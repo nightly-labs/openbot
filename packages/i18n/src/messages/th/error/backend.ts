@@ -156,6 +156,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "เอเจนต์หนึ่งมีความจำได้สูงสุด {limit} รายการ",
   "error.backend.agentMemoryLimitReached":
     "คุณมีความจำ {saved} จาก {limit} รายการ หากต้องการเพิ่มพื้นที่ ให้อัปเดตความจำหนึ่งรายการตาม memoryId ด้วยข้อความที่รวมความจำสองรายการที่เกี่ยวข้องกัน แล้วลืมอีกรายการ หรือลืมความจำที่ไม่จริงแล้ว จากนั้นลองอีกครั้ง",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "คุณมีความจำ {saved} จาก {limit} รายการ เมื่อบันทึกความจำนี้ ความจำที่ไม่ได้ใช้นานที่สุดจะย้ายไปเก็บถาวร search_memories ยังค้นหาความจำที่เก็บถาวรและกู้คืนได้ด้วย",
+  "error.backend.agentMemoryArchiveFull":
+    "เอเจนต์นี้มีความจำ {limit} รายการ และไม่มีรายการใดที่ย้ายไปเก็บถาวรได้ ลบหรือเก็บความจำถาวรก่อน",
   "error.backend.agentMemoryLimitExceeded":
     "คุณมีความจำ {saved} รายการ และขีดจำกัดคือ {limit} ผู้ใช้ตั้งขีดจำกัดต่ำกว่าจำนวนความจำที่บันทึกไว้ ห้ามลืมความจำเพื่อเพิ่มพื้นที่ แจ้งผู้ใช้ว่าความจำนี้ไม่ได้ถูกบันทึก",
   "error.backend.channelHistoryArriving": "ข้อความที่แชร์ยังมาไม่ครบ ทำต่อเมื่อครบแล้ว",
@@ -392,6 +396,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "ย้ายโฟลเดอร์นี้ไปที่นั่นไม่ได้",
   "error.backend.dashboardCardLimit": "แดชบอร์ดมีการ์ดได้เพียง {limit} ใบ",
   "error.backend.dashboardCardGone": "ไม่มีการ์ดนี้ หรือถูกนำออกไปแล้ว",
+  "error.backend.customWidgetLimit": "เซิร์ฟเวอร์นี้เก็บวิดเจ็ตหน้าจอโฮมได้สูงสุด {limit} รายการ",
+  "error.backend.customWidgetGone": "ไม่มีวิดเจ็ตนี้ หรือถูกลบไปแล้ว",
+  "error.backend.customWidgetPictureGone": "ไม่มีรูปภาพของวิดเจ็ตนี้ หรือถูกแทนที่ไปแล้ว",
   "error.backend.dashboardCardSize": "การ์ดไม่สามารถมีขนาดนี้ได้",
   "error.backend.dashboardChart": "แผนภูมิบนการ์ดไม่ถูกต้อง",
   "error.backend.dashboardContent": "ชื่อหรือเนื้อหาของการ์ดว่างเปล่าหรือยาวเกินไป",
@@ -400,6 +407,8 @@ export const messages = {
   "error.backend.dashboardPageGone": "ไม่มีหน้านี้ หรือถูกนำออกไปแล้ว",
   "error.backend.dashboardPagePublishUnavailable": "ลงชื่อเข้าใช้ OpenBot เพื่อเผยแพร่หน้า",
   "error.backend.dashboardPageContent": "ชื่อหรือข้อความของหน้าว่างเปล่าหรือยาวเกินไป หรือแหล่งที่มาหรือรูทีนไม่ถูกต้อง",
+  "error.backend.dashboardPageMasked":
+    "OpenBot ซ่อนรหัสลับเมื่อแสดงหน้า และจะซ่อนข้อความบางส่วนใน {field} ที่บรรทัด {line} อักขระ {column} ตรงนั้นอาจมีรหัสผ่าน PIN หรือคีย์ที่บันทึกไว้เป็นส่วนหนึ่งของคำหรือสี หรือมีฟิลด์ที่มีชื่อลับ เช่น key เปลี่ยนส่วนนั้น แล้วเขียนหน้าอีกครั้ง",
   "error.backend.workflowFolderLimit": "เซิร์ฟเวอร์หนึ่งมีโฟลเดอร์เวิร์กโฟลว์ได้ไม่เกิน {limit} โฟลเดอร์",
   "error.backend.workflowFolderPlacementLimit": "มีเวิร์กโฟลว์ในโฟลเดอร์มากเกินไป",
   "error.backend.sectionNameDuplicate": "ชื่อส่วนต้องไม่ซ้ำกัน",
@@ -410,6 +419,9 @@ export const messages = {
   "error.backend.sharedFileOutside": "ไฟล์ที่แชร์ต้องอยู่ในไดเรกทอรีที่แชร์",
   "error.backend.sharedPathIsFolder": "พาธที่แชร์เป็นโฟลเดอร์ ไม่ใช่ไฟล์",
   "error.backend.pathIsFolder": "ลิงก์นี้ชี้ไปที่โฟลเดอร์ ไม่ใช่ไฟล์ ขอให้เอเจนต์ส่งลิงก์ไปยังไฟล์ในโฟลเดอร์",
+  "error.backend.spreadsheetTooLarge": "เวิร์กบุ๊กนี้ใหญ่เกินกว่าจะแก้ไขที่นี่ เปิดในแอปอื่น",
+  "error.backend.spreadsheetSheetMissing": "ชีตนี้ไม่อยู่ในเวิร์กบุ๊กแล้ว เปิดไฟล์อีกครั้ง",
+  "error.backend.spreadsheetEditFailed": "OpenBot เปลี่ยนเวิร์กบุ๊กนี้ไม่ได้",
   "error.backend.sharedPathNotFile": "พาธที่แชร์ไม่ใช่ไฟล์",
   "error.backend.workspaceFileOutside": "ไฟล์เวิร์กสเปซต้องอยู่ในเวิร์กสเปซของเอเจนต์",
   "error.backend.workspacePathNotFile": "พาธเวิร์กสเปซไม่ใช่ไฟล์",
@@ -542,7 +554,9 @@ export const messages = {
   "error.backend.uiBlockActionRunning": "OpenBot ยังทำสิ่งนี้อยู่ รอจนกว่าจะเสร็จ",
   "error.backend.gmailDraftChanged": "ฉบับร่างเปลี่ยนไปหลังจาก OpenBot แสดงแล้ว จึงไม่ได้ส่ง ขอให้เอเจนต์แสดงอีกครั้ง",
   "error.backend.gmailSendFailed": "Gmail ไม่ได้ส่งฉบับร่าง: {reason}",
+  "error.backend.outlookSendFailed": "Outlook ไม่ได้ส่งฉบับร่าง: {reason}",
   "error.backend.memorySourceSignedOut": "{name} ยังไม่ได้ลงชื่อเข้าใช้สำหรับเอเจนต์นี้ ขอให้ผู้ใช้ลงชื่อเข้าใช้อีกครั้งในการตั้งค่าของคุณ",
+  "error.backend.memorySourceUnavailable": "{name} ไม่พร้อมใช้งานสำหรับเอเจนต์นี้ ขอให้ผู้ใช้เชื่อมต่ออีกครั้งในการตั้งค่าของคุณ",
   "error.backend.webhookDomainInvalid": "ป้อนชื่อโดเมน เช่น hooks.example.com",
   "error.backend.webhookDomainUnreachable":
     "OpenBot เข้าถึง https://{domain} ไม่ได้ ตรวจสอบระเบียน DNS และใบรับรอง TLS แล้วลองอีกครั้ง",

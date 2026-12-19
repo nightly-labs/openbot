@@ -5,6 +5,7 @@ import {
   MASKED_WEBHOOK_SECRET,
 } from "@openbot/contracts/event-filter-value";
 import type { EventFilter } from "@openbot/contracts/ipc-events";
+import { webhookUrlWithToken } from "@openbot/contracts/signal-protocol/webhook-route";
 import * as Clipboard from "expo-clipboard";
 import { Button, Typography } from "heroui-native";
 import { type ReactNode, useState } from "react";
@@ -37,10 +38,12 @@ export function filterDrafts(filters: readonly EventFilter[]): FilterDraft[] {
   return filters.map((filter, index) => ({ id: `saved-${index}`, ...eventFilterDraft(filter) }));
 }
 
+type CopyKind = "url" | "secret" | "secretUrl";
+
 function useCopy() {
   const { t } = useText();
-  const [copied, setCopied] = useState<"url" | "secret" | null>(null);
-  function copy(kind: "url" | "secret", text: string) {
+  const [copied, setCopied] = useState<CopyKind | null>(null);
+  function copy(kind: CopyKind, text: string) {
     void Clipboard.setStringAsync(text)
       .then(() => {
         setCopied(kind);
@@ -94,6 +97,7 @@ export function RoutineWebhookTrigger({
   header,
   url,
   secret,
+  urlToken,
   eventType,
   filters,
   disabled,
@@ -107,6 +111,7 @@ export function RoutineWebhookTrigger({
   header: ReactNode;
   url: string | null | undefined;
   secret: string | null;
+  urlToken?: string | undefined;
   eventType: string;
   filters: FilterDraft[];
   disabled: boolean;
@@ -125,11 +130,12 @@ export function RoutineWebhookTrigger({
     onFiltersChange(filters.map((item) => (item.id === id ? { ...item, ...change } : item)));
   const eventsSummary = [eventType.trim() || t("mobile.agent.webhook.eventsAll")];
   if (filters.length > 0) eventsSummary.push(t("mobile.agent.webhook.filterCount", { count: filters.length }));
-  const copyIcon = (kind: "url" | "secret") =>
+  const copyIcon = (kind: CopyKind) =>
     copied === kind ? <Check size={18} color={muted} /> : <Copy size={18} color={muted} />;
   const Disclosure = eventsOpen ? ChevronDown : ChevronRight;
   const showEvents = eventsOpen || Boolean(eventType.trim()) || filters.length > 0;
   const saved = url !== undefined || secret !== null;
+  const secretUrl = secret && url && urlToken ? webhookUrlWithToken(url, urlToken) : null;
   return (
     <SettingsSection
       title={t("mobile.agent.record.whenToRun")}
@@ -231,6 +237,28 @@ export function RoutineWebhookTrigger({
             </Typography.Paragraph>
           )}
         </ValueRow>
+      ) : null}
+      {secretUrl ? (
+        <>
+          <ValueRow
+            label={t("mobile.agent.webhook.secretUrl")}
+            action={
+              <IconAction
+                label={t(copied === "secretUrl" ? "common.copied" : "mobile.agent.webhook.copySecretUrl")}
+                onPress={() => copy("secretUrl", secretUrl)}
+              >
+                {copyIcon("secretUrl")}
+              </IconAction>
+            }
+          >
+            <Typography.Paragraph type="body-sm" className="font-mono" numberOfLines={1} selectable>
+              {secretUrl.replace(/^https:\/\//, "")}
+            </Typography.Paragraph>
+          </ValueRow>
+          <View className="px-4 pb-3">
+            <CardNote>{t("mobile.agent.webhook.secretUrlHint")}</CardNote>
+          </View>
+        </>
       ) : null}
       {secret ? (
         <View className="flex-row items-center gap-3 py-2 pl-4 pr-2">

@@ -106,6 +106,15 @@ adding a module or moving ownership between workspaces.
   app storage on Android. With the app lock on, the widgets keep no agent data. Sign-out and session
   expiry delete it, and server removal removes the data of that server. Decided by the developer on
   2026-11-30.
+  The custom Home Screen widget of the phone also keeps a copy of each widget that an agent made for
+  its user (`home_screen_widget`): its name, layout or design, values, background pictures, the
+  pictures that the phone draws for the Android widget, update time, the widget that the user chose
+  for the Android widget, and the Apple Health values that the iPhone reads for a widget with a Health
+  refresh, in `custom-widgets.json` in the App Group on iOS and in the app
+  storage on Android (`apps/mobile/src/features/widgets/model/custom-widget-cache.ts`). The host keeps the widgets in `openbot-custom-widgets-v1.json`
+  with the refresh command of each widget, and their pictures in `custom-widgets/`, and is the source of truth. With the app lock on, the widgets keep no widget data. Sign-out and
+  session expiry delete it, server removal removes the data of that server, and widget removal
+  removes that widget. Decided by the developer on 2026-12-15.
 - Cloudflare holds accounts, avatars, host configuration, memberships, invitations, and logical
   sessions; it does not hold chats, files, or commands. It also holds the signed JavaScript bundles
   of mobile over-the-air updates (`apps/mobile-updates`), which are public code and have no user data.
@@ -118,6 +127,10 @@ adding a module or moving ownership between workspaces.
   [`openbot-hub/openbot-media-gateway`](https://github.com/openbot-hub/openbot-media-gateway) and
   its Worker secrets, never in this repository. To change a processor, a route, a welcome route or
   the active upstream, work in that repository and deploy its Worker as its README says.
+  Exception: an MCP sign-in of a joined server that starts in the web client or the phone app returns
+  to `openbot.run/mcp-sign-in/web` or `/mcp-sign-in/app` (`apps/auth-api/src/routes/mcp-sign-in/`)
+  with the provider's grant and state in the address. The site passes them to the browser tab or the
+  app in transit only and does not store or log them. Decided by the developer on 2026-12-17.
   Exception: the crypto wallet sends its NEAR Intents Agent API calls through the account service
   (`/v1/near/*`), which adds the partner key (`NEAR_INTENTS_PARTNER_KEY`, a secret). It passes them
   through in transit only, and keeps only the wallet ID, its owner and its creation time in D1. It

@@ -130,6 +130,7 @@ export const messages = defineMessages("error.provider", {
   "error.provider.contextWindowInvalid":
     "A model's context window must be a whole number of tokens from {min} to {max}.",
   "error.provider.maxOutputInvalid": "A model's max output must be a whole number of tokens from {min} to {max}.",
+  "error.provider.maxOutputAboveWindow": "A model's max output must be less than its context window.",
   "error.provider.reasoningEffortsInvalid": "A model's reasoning efforts are not valid.",
   "error.provider.inputsInvalid": "A model's input kinds are not valid.",
   "error.provider.headersTooMany": "There are too many headers.",
@@ -338,6 +339,8 @@ export const messages = defineMessages("error.provider", {
   "error.provider.channelNoAnswer":
     "{provider} ended the turn with no answer. In the channel, click Continue to run the task again, or Reassign to give it to another member.",
   "error.provider.acpProcessStopped": "{provider} stopped before it answered. Send the message again.",
+  "error.provider.acpProcessStoppedWithOutput":
+    "{provider} stopped before it answered. Send the message again. It wrote: {detail}",
   "error.provider.lowMemoryStopped":
     "{provider} stopped while this server was low on memory. Let fewer agents work at the same time, then send the message again.",
   "error.provider.lowMemoryStoppedHosted":

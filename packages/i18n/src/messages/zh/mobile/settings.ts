@@ -93,6 +93,9 @@ export const messages = {
     "在语音对话和听写中，你对手机语音识别说的语言。“自动”会使用你打字所用键盘的语言，其次是手机设置中第一个受支持的语言。",
   "mobile.settings.dictation.serviceFooter": "在语音对话和听写中你说的语言。选择“自动”时，语音服务会自己识别语言。",
   "mobile.settings.dictation.automatic": "自动识别",
+  "mobile.settings.dictation.otherEngineInUse":
+    "当前使用 {model} 进行语音识别。它不使用语音输入语言。要用这种语言进行语音输入，请使用手机语音识别。",
+  "mobile.settings.dictation.usePhoneRecognizer": "使用手机语音识别",
   "mobile.settings.appearance.title": "显示外观",
   "mobile.settings.appearance.footer": "“跟随系统”使用你设备的外观设置。",
   "mobile.settings.appearance.saveFailed": "无法保存外观设置。请重试。",
@@ -175,6 +178,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "显示智能体的思考",
   "mobile.settings.appearance.showSubagents": "显示子智能体",
   "mobile.settings.appearance.showMemoryChanges": "显示已保存的记忆",
+  "mobile.settings.appearance.showAcpNotes": "显示 ACP 智能体的笔记",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "将 Gemini、Grok 和其他 ACP 智能体在步骤之间写的笔记显示为聊天消息。部分笔记包含智能体的思考。",
   "mobile.settings.appearance.fullVisuals": "完整显示可视化预览",
   "mobile.settings.appearance.fullVisualsFooter":
     "智能体的可视化内容在聊天中按完整高度显示。关闭时，较高的内容会被截断，轻点即可查看全部。",
@@ -276,6 +282,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "你加入的频道中的新消息。",
   "mobile.settings.notificationRules.kind.thread": "话题回复",
   "mobile.settings.notificationRules.kind.threadHint": "你关注的支线话题中的回复。",
+  "mobile.settings.notificationRules.onlyMyAgents": "仅我的助手",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "将角色只分配给其他成员的助手设为静音，包括它们的提问和批准请求。",
   "mobile.settings.notificationRules.exceptionsTitle": "例外",
   "mobile.settings.notificationRules.exceptionsFooter": "助手、服务器或频道可以有自己的类型、设备和静音设置。",
   "mobile.settings.notificationRules.add": "添加例外",
@@ -551,9 +560,11 @@ export const messages = {
   "mobile.settings.voice.recognition.groq": "Groq Whisper large-v3 turbo",
   "mobile.settings.voice.models.description.parakeetUltra": "在同样的 25 种欧洲语言中，错误比 Parakeet v3 更少。",
   "mobile.settings.voice.models.description.zipformerThai": "仅泰语。小而快。",
+  "mobile.settings.voice.models.description.lomasubOpen": "仅泰语。错误比 Zipformer Thai 少。",
   "mobile.settings.voice.models.description.senseVoice": "中文、粤语、日语、韩语和英语。快。",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "90 多种语言。会把你的语音发送到 ElevenLabs。",
   "mobile.settings.voice.models.description.serverListen": "在你自己的语音服务器上运行，例如 Whisper。",

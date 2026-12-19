@@ -58,6 +58,16 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "แชท ไฟล์ และความจำของเอเจนต์ยังอยู่บน {host}",
   "connector.github.keepConnected": "เชื่อมต่อต่อไป",
   "connector.github.close": "ปิด",
+  "connector.github.accountsTitle": "บัญชี",
+  "connector.github.accountsDescription": "เอเจนต์ใช้บัญชีที่เข้าถึงแต่ละที่เก็บได้ บัญชีแรกเป็นค่าเริ่มต้น",
+  "connector.github.addAccount": "เพิ่มบัญชี",
+  "connector.github.addAccountHint": "GitHub เปิดในเบราว์เซอร์แล้ว ลงชื่อเข้าใช้ด้วยบัญชีที่จะเพิ่ม แล้วพิมพ์รหัส",
+  "connector.github.removeAccount": "นำออก",
+  "connector.github.removeAccountLabel": "นำ @{login} ออก",
+  "connector.github.removeAccountConfirmTitle": "นำ @{login} ออกไหม",
+  "connector.github.removeAccountConfirmDescription": "เอเจนต์จะเสียที่เก็บที่มีเพียง @{login} เข้าถึงได้ บัญชี GitHub อื่นยังเชื่อมต่ออยู่",
+  "connector.github.disconnectAllDescription": "การยกเลิกการเชื่อมต่อจะนำบัญชี GitHub ทั้งหมดออกจากคอมพิวเตอร์เครื่องนี้",
+  "connector.github.disconnectAllDescriptionHost": "การยกเลิกการเชื่อมต่อจะนำบัญชี GitHub ทั้งหมดออกจาก {host}",
   "connector.dangerZone": "โซนอันตราย",
   "connector.statusUnknown": "ไม่ทราบ",
   "connector.readFailed": "OpenBot อ่านสถานะของการเชื่อมต่อนี้ไม่สำเร็จ",
@@ -310,6 +320,10 @@ export const messages = {
   "connector.whatsapp.statusReactions": "รีแอ็กชันแสดงสถานะ",
   "connector.whatsapp.statusReactionsDescription":
     "OpenBot จะรีแอ็กด้วย 👀 เมื่อข้อความมาถึง และด้วย ✅ เมื่อคำตอบพร้อม ปิดเพื่อไม่ส่งรีแอ็กชัน",
+  "connector.whatsapp.privateGroupFailures": "ส่งการแจ้งเตือนข้อผิดพลาดในกลุ่มแบบส่วนตัว",
+  "connector.whatsapp.privateGroupFailuresDescription":
+    "OpenBot จะส่งการแจ้งเตือน ชื่อกลุ่ม และเวลาไปที่ “ส่งข้อความหาตัวเอง” กลุ่มจะไม่ได้รับการแจ้งเตือนหรือรีแอ็กชัน ❌",
+  "connector.whatsapp.failureLanguage": "ภาษาของการแจ้งเตือน",
   "connector.whatsapp.orchestratorTitle": "ผู้ประสานงาน WhatsApp",
   "connector.whatsapp.orchestratorDescription":
     "เอเจนต์นี้รับข้อความถึง OpenBot จากทุกหมายเลขที่เชื่อมโยงไว้ ตอบข้อความสั้น ๆ เอง ส่งงานอื่นให้เอเจนต์ที่เหมาะสม และตอบกลับใน WhatsApp",

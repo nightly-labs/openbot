@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "Corrigir as verificações de {pull}",
+  "status.agent.followUpsFailedReason": "Uma verificação do GitHub falhou no último commit.",
   "status.agent.mcpToolApproval": "Usar o app {app}: {tool}",
   "status.agent.claudeWriteOutside":
     "Gravar em {path}, fora da área de trabalho do agente, da pasta compartilhada e das pastas temporárias.",
@@ -115,6 +117,7 @@ export const messages = {
   "status.agent.skillUsing": "Usando a habilidade {name}…",
   "status.agent.backdropSetting": "Mudando o fundo…",
   "status.agent.dashboardUpdating": "Atualizando o Painel…",
+  "status.agent.widgetUpdating": "Atualizando um widget da tela de início…",
   "status.agent.skillReading": "Lendo uma habilidade…",
   "status.agent.toolStepFailed":
     "Uma etapa de ferramenta falhou; revisando o resultado e decidindo o que tentar em seguida…",
@@ -182,6 +185,7 @@ export const messages = {
   "status.agent.gmailSend.attachments": "Anexos",
   "status.agent.gmailSend.noSubject": "(sem assunto)",
   "status.agent.gmailSend.bodyCut": "O e-mail é mais longo. Abra o rascunho no Gmail para ler tudo.",
+  "status.agent.outlookSend.bodyCut": "O e-mail é mais longo. Abra o rascunho no Outlook para ler tudo.",
   "status.agent.gmailSend.textVersion": "Os apps de e-mail que mostram só texto simples mostram esta versão:",
   "status.agent.gmailSend.send": "Enviar e-mail",
   "status.agent.gmailSend.cancel": "Não enviar",

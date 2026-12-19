@@ -105,6 +105,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Deze verbinding ondersteunt geen mappen in mappen.",
   "error.team.libraryFoldersUnsupported": "Deze verbinding ondersteunt geen bibliotheekmappen.",
   "error.team.dashboardUnsupported": "Deze verbinding ondersteunt het Dashboard niet.",
+  "error.team.customWidgetsUnsupported": "Deze verbinding ondersteunt geen widgets voor het beginscherm.",
   "error.team.dashboardPagesUnsupported": "Deze verbinding ondersteunt geen Dashboard-pagina's.",
   "error.team.workflowFoldersUnsupported": "Deze verbinding ondersteunt geen workflowmappen.",
   "error.team.agentNotificationLevelsUnsupported":
@@ -120,6 +121,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "Deze verbinding ondersteunt het comprimeren van de context niet.",
   "error.team.messageDeleteUnsupported": "Deze verbinding ondersteunt het verwijderen van berichten niet.",
   "error.team.workspaceDirectoryUnsupported": "Deze verbinding ondersteunt het tonen van mappen niet.",
+  "error.team.spreadsheetCellsUnsupported": "Deze verbinding ondersteunt het bewerken van spreadsheets niet.",
   "error.team.conversationFileSearchUnsupported": "Deze verbinding ondersteunt het zoeken in bestanden niet.",
   "error.team.threadMessageSearchUnsupported": "Deze verbinding ondersteunt het zoeken in zijthreads niet.",
   "error.team.sideQuestionUnsupported": "Deze verbinding ondersteunt geen zijvragen.",
@@ -154,6 +156,7 @@ export const messages = {
   "error.team.localServersUnsupported": "Deze verbinding ondersteunt geen servers op deze computer.",
   "error.team.routineResultsUnsupported": "Deze verbinding ondersteunt geen bestemmingen voor routines.",
   "error.team.agentMemoryLimitUnsupported": "Deze verbinding ondersteunt de geheugenlimiet van agents niet.",
+  "error.team.agentMemoryArchiveUnsupported": "Deze server kan geen herinneringen archiveren. Werk de server bij.",
   "error.team.agentFoldersUnsupported": "Deze verbinding ondersteunt de mappen van agents niet.",
   "error.team.channelFoldersUnsupported": "Deze verbinding ondersteunt de mappen van kanalen niet.",
   "error.team.folderUnavailable": "Deze map is niet beschikbaar op de hostcomputer.",

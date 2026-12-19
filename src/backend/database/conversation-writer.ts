@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { isDeepStrictEqual } from "node:util";
 import type { ConversationMessage, ConversationSnapshot, ImageGenerationInfo } from "@openbot/contracts/ipc";
-import { mergeImageGenerationInfo } from "@openbot/contracts/ipc";
+import {
+  mergeImageGenerationInfo,
+  ROUTINE_QUIET_ANSWER_ITEM_TYPE,
+  ROUTINE_REPORTED_ANSWER_ITEM_TYPE,
+} from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { perfTimed } from "../perf-probe-hooks";
 import type { AgentRoster } from "./agent-roster";
@@ -17,6 +21,7 @@ import {
 } from "./database-rows";
 import {
   isDeletedThreadMessage,
+  moveReadCursorsBeforeRemoval,
   recordDeletedThreadHistory,
   recordDeletedThreadMessage,
   withoutDeletedMessages,
@@ -551,6 +556,7 @@ export class ConversationWriter {
         const deletedAt = new Date().toISOString();
         for (const messageId of deletedMessageIds) recordDeletedThreadMessage(db, input.threadId, messageId, deletedAt);
         for (const messageId of removedMessageIds) {
+          if (!pendingDeletions.has(messageId)) moveReadCursorsBeforeRemoval(db, input.threadId, messageId);
           deleteAttachments.run(`${input.threadId}:${messageId}`);
           deleteMessage.run(input.threadId, messageId);
         }
@@ -848,7 +854,7 @@ export function activityTurnId(eventType: string, detail: unknown, activeTurnId:
   return isTurnEndEvent(eventType) && isDynamicRecord(detail) && isString(detail.turnId) ? detail.turnId : activeTurnId;
 }
 
-export function keptUnsavedImage(
+function keptUnsavedImage(
   existing: ConversationMessage,
   imported: ConversationMessage,
   imageGeneration: ImageGenerationInfo | undefined,
@@ -898,7 +904,10 @@ function nextOrdinal(core: DatabaseCore, threadId: string): number {
   return next ? requiredNumberColumn(next, "ordinal") : 0;
 }
 
-function mergeImportedMessage(existing: ConversationMessage, imported: ConversationMessage): ConversationMessage {
+export function mergeImportedMessage(
+  existing: ConversationMessage,
+  imported: ConversationMessage,
+): ConversationMessage {
   const attachments = mergeValues(existing.attachments, imported.attachments, (attachment) => attachment.id);
   const reactions = mergeValues(existing.reactions, imported.reactions, (reaction) => JSON.stringify(reaction));
   const turnId = existing.turnId ?? imported.turnId;
@@ -906,6 +915,9 @@ function mergeImportedMessage(existing: ConversationMessage, imported: Conversat
   return {
     ...existing,
     ...imported,
+    ...(existing.itemType === ROUTINE_REPORTED_ANSWER_ITEM_TYPE || existing.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE
+      ? { itemType: existing.itemType }
+      : {}),
     id: existing.id,
     author: existing.author,
     createdAt: existing.createdAt,

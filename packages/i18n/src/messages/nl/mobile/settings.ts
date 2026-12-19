@@ -101,6 +101,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "De taal die je spreekt, in een spraakgesprek en bij het dicteren. Bij Automatisch herkent de spraakdienst de taal zelf.",
   "mobile.settings.dictation.automatic": "Automatisch",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} wordt gebruikt voor spraakherkenning. Het gebruikt de dicteertaal niet. Gebruik Phone recognizer om in deze taal te dicteren.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Phone recognizer gebruiken",
   "mobile.settings.appearance.title": "Weergave",
   "mobile.settings.appearance.footer": "Systeem volgt de weergave van je apparaat.",
   "mobile.settings.appearance.saveFailed": "Kan de weergave niet opslaan. Probeer het opnieuw.",
@@ -188,6 +191,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "Denken van agent tonen",
   "mobile.settings.appearance.showSubagents": "Subagents tonen",
   "mobile.settings.appearance.showMemoryChanges": "Opgeslagen herinneringen tonen",
+  "mobile.settings.appearance.showAcpNotes": "Notities van ACP-agents tonen",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Toont de notities die Gemini, Grok en andere ACP-agents tussen stappen schrijven als chatberichten. Sommige notities bevatten het denken van de agent.",
   "mobile.settings.appearance.fullVisuals": "Volledige visuele voorbeelden tonen",
   "mobile.settings.appearance.fullVisualsFooter":
     "Een visual van een agent staat op volle hoogte in de chat. Als dit uit staat, wordt een hoge visual afgekapt. Tik erop om alles te zien.",
@@ -295,6 +301,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "Een nieuw bericht in een kanaal waar je lid van bent.",
   "mobile.settings.notificationRules.kind.thread": "Antwoorden in threads",
   "mobile.settings.notificationRules.kind.threadHint": "Een antwoord in een zijthread die je volgt.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Alleen mijn agents",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Demp de agents die een rol alleen aan andere leden geeft. Dit dempt ook hun vragen en goedkeuringen.",
   "mobile.settings.notificationRules.exceptionsTitle": "Uitzonderingen",
   "mobile.settings.notificationRules.exceptionsFooter":
     "Een agent, server of kanaal kan eigen soorten, apparaten en dempen hebben.",
@@ -531,9 +540,11 @@ export const messages = {
   "mobile.settings.voice.models.description.parakeetUltra":
     "Minder fouten dan Parakeet v3, in dezelfde 25 Europese talen.",
   "mobile.settings.voice.models.description.zipformerThai": "Alleen Thai. Klein en snel.",
+  "mobile.settings.voice.models.description.lomasubOpen": "Alleen Thai. Minder fouten dan Zipformer Thai.",
   "mobile.settings.voice.models.description.senseVoice": "Chinees, Kantonees, Japans, Koreaans en Engels. Snel.",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "Meer dan 90 talen. Stuurt je spraak naar ElevenLabs.",
   "mobile.settings.voice.models.description.serverListen": "Draait op je eigen spraakserver, zoals Whisper.",

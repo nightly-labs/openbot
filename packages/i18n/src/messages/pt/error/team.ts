@@ -105,6 +105,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "Esta conexão não oferece suporte a pastas dentro de pastas.",
   "error.team.libraryFoldersUnsupported": "Esta conexão não oferece suporte a pastas da Biblioteca.",
   "error.team.dashboardUnsupported": "Esta conexão não oferece suporte ao Painel.",
+  "error.team.customWidgetsUnsupported": "Esta conexão não oferece suporte a widgets da tela de início.",
   "error.team.dashboardPagesUnsupported": "Esta conexão não oferece suporte às páginas do Painel.",
   "error.team.workflowFoldersUnsupported": "Esta conexão não oferece suporte a pastas de fluxos de trabalho.",
   "error.team.agentNotificationLevelsUnsupported":
@@ -120,6 +121,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "Esta conexão não permite compactar o contexto.",
   "error.team.messageDeleteUnsupported": "Esta conexão não permite excluir mensagens.",
   "error.team.workspaceDirectoryUnsupported": "Esta conexão não oferece suporte à exibição de pastas.",
+  "error.team.spreadsheetCellsUnsupported": "Esta conexão não permite editar planilhas.",
   "error.team.conversationFileSearchUnsupported": "Esta conexão não oferece suporte à pesquisa de arquivos.",
   "error.team.threadMessageSearchUnsupported": "Esta conexão não oferece suporte à pesquisa em threads paralelas.",
   "error.team.sideQuestionUnsupported": "Esta conexão não oferece suporte a perguntas à parte.",
@@ -155,6 +157,7 @@ export const messages = {
   "error.team.localServersUnsupported": "Esta conexão não oferece suporte a servidores neste computador.",
   "error.team.routineResultsUnsupported": "Esta conexão não oferece suporte a destinos de rotinas.",
   "error.team.agentMemoryLimitUnsupported": "Esta conexão não oferece suporte ao limite de memórias dos agentes.",
+  "error.team.agentMemoryArchiveUnsupported": "Este servidor não pode arquivar memórias. Atualize o servidor.",
   "error.team.agentFoldersUnsupported": "Esta conexão não oferece suporte às pastas dos agentes.",
   "error.team.channelFoldersUnsupported": "Esta conexão não oferece suporte às pastas dos canais.",
   "error.team.folderUnavailable": "Esta pasta não está disponível no computador host.",

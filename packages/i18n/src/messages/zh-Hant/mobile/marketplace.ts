@@ -110,6 +110,7 @@ export const messages = {
   "mobile.marketplace.app.connecting": "連線中",
   "mobile.marketplace.app.connected": "已連線",
   "mobile.marketplace.app.connectedHint": "你的助手可以使用此應用。請在伺服器的 MCP 設定中管理它。",
+  "mobile.marketplace.app.connectAgainHint": "伺服器會保留登入。要新增此應用，請再次執行相同的步驟。",
   "mobile.marketplace.app.connectFailed": "應用未能連線。",
   "mobile.marketplace.app.linkInvalid": "請填寫 {hostname} 上的 https 連結。",
   "mobile.marketplace.app.docs": "申請金鑰",

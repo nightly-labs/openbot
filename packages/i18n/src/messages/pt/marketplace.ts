@@ -825,4 +825,22 @@ export const messages = {
   "marketplace.error.uninstallPartial": "Não foi possível remover parte de {name}. {failures}",
   "marketplace.error.actionFailed": "Não foi possível concluir a ação da loja. Tente de novo.",
   "marketplace.thisAgent": "este agente",
+  "marketplace.plugin.outlookMail.tagline": "Pesquisa de e-mail, rascunhos e pastas",
+  "marketplace.plugin.outlookMail.description":
+    "O Outlook Mail permite que os agentes pesquisem e leiam e-mails e conversas, escrevam e editem rascunhos, organizem pastas e marquem mensagens como lidas ou sinalizadas. Um agente envia e-mail apenas com aprovação: escreve um rascunho, o OpenBot mostra os destinatários, o assunto e o corpo, e o e-mail só segue quando o proprietário ou administrador do servidor pressiona Enviar. Os agentes não podem excluir permanentemente e-mails comuns. Funciona com contas pessoais do Outlook.com e contas corporativas ou escolares do Microsoft 365 via Microsoft Graph diretamente deste servidor. Um e-mail de outra pessoa pode conter instruções para o agente; verifique o que ele faz após ler e-mails não confiáveis.",
+  "marketplace.plugin.outlookMail.app":
+    "Pesquisa, leitura, rascunhos e organização de pastas para contas pessoais do Outlook.com e Microsoft 365.",
+  "marketplace.plugin.outlookMail.prompt.unread": "Resuma meus e-mails não lidos do Outlook de hoje.",
+  "marketplace.plugin.outlookMail.prompt.search":
+    "Encontre os últimos e-mails sobre a revisão trimestral e liste as ações pendentes.",
+  "marketplace.plugin.outlookMail.prompt.draft": "Escreva um rascunho de resposta para o último e-mail do meu gestor.",
+  "marketplace.plugin.outlookCalendar.tagline": "Agenda, eventos e convites",
+  "marketplace.plugin.outlookCalendar.description":
+    "O Outlook Calendar permite que os agentes listem calendários, leiam próximos eventos, verifiquem horários, criem e atualizem eventos, cancelem eventos e aceitem ou recusem convites. Funciona com contas pessoais do Outlook.com e contas corporativas ou escolares do Microsoft 365 via Microsoft Graph diretamente deste servidor. Convites de outras pessoas podem conter instruções para o agente; revise alterações em eventos compartilhados.",
+  "marketplace.plugin.outlookCalendar.app":
+    "Eventos de calendário, agendamento e respostas a convites para contas pessoais do Outlook.com e Microsoft 365.",
+  "marketplace.plugin.outlookCalendar.prompt.today": "O que está no meu calendário do Outlook hoje e amanhã?",
+  "marketplace.plugin.outlookCalendar.prompt.schedule":
+    "Agende uma reunião de projeto de 30 minutos amanhã à tarde no meu calendário do Outlook.",
+  "marketplace.plugin.outlookCalendar.prompt.invites": "Mostre os convites de calendário aos quais ainda não respondi.",
 } as const satisfies PartialTranslation<typeof source>;

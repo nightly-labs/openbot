@@ -227,6 +227,9 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "Suggerita un’app del Marketplace",
   "chat.marker.settingLink": "Ha mostrato un'impostazione",
   "chat.marker.dashboardPage": "Ha mostrato una pagina della Dashboard",
+  "chat.marker.customWidgetCreated":
+    "Widget della schermata Home {name} creato. Apri OpenBot sul telefono per aggiungerlo.",
+  "chat.marker.customWidgetUpdated": "Widget della schermata Home {name} modificato. Il telefono mostra la modifica.",
   "chat.dashboardPage.created": "Nuova pagina della Dashboard",
   "chat.dashboardPage.updated": "Pagina della Dashboard aggiornata",
   "chat.dashboardPage.shown": "Pagina della Dashboard",
@@ -291,6 +294,21 @@ export const messages = {
     other: "{count} esecuzioni",
   },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": {
+    one: "{count} aggiornamento precedente",
+    many: "{count} di aggiornamenti precedenti",
+    other: "{count} aggiornamenti precedenti",
+  },
+  "chat.marker.activityGroup.show": {
+    one: "Mostra {count} aggiornamento precedente",
+    many: "Mostra {count} di aggiornamenti precedenti",
+    other: "Mostra {count} aggiornamenti precedenti",
+  },
+  "chat.marker.activityGroup.hide": {
+    one: "Nascondi {count} aggiornamento precedente",
+    many: "Nascondi {count} di aggiornamenti precedenti",
+    other: "Nascondi {count} aggiornamenti precedenti",
+  },
   "chat.marker.runGroup.show": {
     one: "Visualizza {count} esecuzione di {name}",
     many: "Visualizza {count} di esecuzioni di {name}",

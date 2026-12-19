@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "{pull} kontrollerini düzelt",
+  "status.agent.followUpsFailedReason": "Son işlemede bir GitHub kontrolü başarısız oldu.",
   "status.agent.mcpToolApproval": "{app} uygulamasını kullan: {tool}",
   "status.agent.claudeWriteOutside":
     "Ajanın çalışma alanı, paylaşılan klasör ve geçici klasörler dışındaki {path} yoluna yaz.",
@@ -113,6 +115,7 @@ export const messages = {
   "status.agent.skillUsing": "{name} becerisini kullanıyor…",
   "status.agent.backdropSetting": "Arka plan değiştiriliyor…",
   "status.agent.dashboardUpdating": "Pano güncelleniyor…",
+  "status.agent.widgetUpdating": "Ana Ekran widget'ı güncelleniyor…",
   "status.agent.skillReading": "Bir beceri okuyor…",
   "status.agent.toolStepFailed":
     "Bir araç adımı başarısız oldu; sonuç inceleniyor ve sırada neyin deneneceğine karar veriliyor…",
@@ -181,6 +184,7 @@ export const messages = {
   "status.agent.gmailSend.attachments": "Ekler",
   "status.agent.gmailSend.noSubject": "(konu yok)",
   "status.agent.gmailSend.bodyCut": "E-posta daha uzun. Tamamını okumak için taslağı Gmail'de aç.",
+  "status.agent.outlookSend.bodyCut": "E-posta daha uzun. Tamamını okumak için taslağı Outlook'ta aç.",
   "status.agent.gmailSend.textVersion": "Yalnızca düz metin gösteren e-posta uygulamaları bu sürümü gösterir:",
   "status.agent.gmailSend.send": "E-postayı gönder",
   "status.agent.gmailSend.cancel": "Gönderme",

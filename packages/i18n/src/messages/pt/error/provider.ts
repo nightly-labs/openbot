@@ -135,6 +135,7 @@ export const messages = {
     "A janela de contexto de um modelo deve ser um número inteiro de tokens entre {min} e {max}.",
   "error.provider.maxOutputInvalid":
     "A saída máxima de um modelo deve ser um número inteiro de tokens entre {min} e {max}.",
+  "error.provider.maxOutputAboveWindow": "A saída máxima de um modelo precisa ser menor que a janela de contexto dele.",
   "error.provider.reasoningEffortsInvalid": "Os níveis de esforço de um modelo não são válidos.",
   "error.provider.inputsInvalid": "Os tipos de entrada de um modelo não são válidos.",
   "error.provider.headersTooMany": "Cabeçalhos em excesso.",
@@ -353,6 +354,8 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} encerrou o turno sem resposta. No canal, clique em Continuar para executar a tarefa novamente, ou em Reatribuir para passá-la a outro membro.",
   "error.provider.acpProcessStopped": "{provider} parou antes de responder. Envie a mensagem novamente.",
+  "error.provider.acpProcessStoppedWithOutput":
+    "{provider} parou antes de responder. Envie a mensagem novamente. Escreveu: {detail}",
   "error.provider.lowMemoryStopped":
     "{provider} parou enquanto este servidor estava com pouca memória. Deixe menos agentes trabalhando ao mesmo tempo e depois envie a mensagem novamente.",
   "error.provider.lowMemoryStoppedHosted":

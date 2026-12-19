@@ -98,6 +98,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "Sesli konuşmada ve dikte ederken konuştuğun dil. Otomatik'te dili konuşma hizmeti kendisi bulur.",
   "mobile.settings.dictation.automatic": "Kendiliğinden",
+  "mobile.settings.dictation.otherEngineInUse":
+    "Konuşma tanıma için {model} kullanılıyor. Bu model dikte için dili kullanmaz. Bu dilde dikte etmek için telefonun tanıyıcısını kullan.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Telefonun tanıyıcısını kullan",
   "mobile.settings.appearance.title": "Görünüm ayarı",
   "mobile.settings.appearance.footer": "Sistem, cihazınızın görünümünü izler.",
   "mobile.settings.appearance.saveFailed": "Görünüm ayarı kaydedilemedi. Yeniden deneyin.",
@@ -185,6 +188,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "Ajanın düşünmesini göster",
   "mobile.settings.appearance.showSubagents": "Alt ajanları göster",
   "mobile.settings.appearance.showMemoryChanges": "Kaydedilen anıları göster",
+  "mobile.settings.appearance.showAcpNotes": "ACP ajanlarının notlarını göster",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Gemini, Grok ve diğer ACP ajanlarının adımlar arasında yazdığı notları sohbet mesajı olarak gösterir. Bazı notlar ajanın düşünmesini içerir.",
   "mobile.settings.appearance.fullVisuals": "Görsel önizlemeleri tam göster",
   "mobile.settings.appearance.fullVisualsFooter":
     "Bir ajanın görseli sohbette tam yüksekliğiyle görünür. Bu kapalıyken uzun bir görsel kesilir; tamamını görmek için ona dokunun.",
@@ -292,6 +298,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "Katıldığın bir kanalda yeni bir mesaj.",
   "mobile.settings.notificationRules.kind.thread": "İleti dizisi yanıtları",
   "mobile.settings.notificationRules.kind.threadHint": "Takip ettiğin bir yan ileti dizisinde bir yanıt.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Yalnızca ajanlarım",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Bir rolün yalnızca diğer üyelere verdiği ajanları sessize alır. Soruları ve onayları da sessize alınır.",
   "mobile.settings.notificationRules.exceptionsTitle": "İstisnalar",
   "mobile.settings.notificationRules.exceptionsFooter":
     "Bir ajan, sunucu veya kanalın kendi türleri, cihazları ve sessize alma ayarı olabilir.",
@@ -586,9 +595,11 @@ export const messages = {
   "mobile.settings.voice.recognition.groq": "Groq Whisper large-v3 turbo",
   "mobile.settings.voice.models.description.parakeetUltra": "Aynı 25 Avrupa dilinde Parakeet v3'ten daha az hata.",
   "mobile.settings.voice.models.description.zipformerThai": "Yalnızca Tayca. Küçük ve hızlı.",
+  "mobile.settings.voice.models.description.lomasubOpen": "Yalnızca Tayca. Zipformer Thai'den daha az hata.",
   "mobile.settings.voice.models.description.senseVoice": "Çince, Kantonca, Japonca, Korece ve İngilizce. Hızlı.",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "90'dan fazla dil. Konuşmanızı ElevenLabs'e gönderir.",
   "mobile.settings.voice.models.description.serverListen": "Kendi ses sunucunuzda çalışır, örneğin Whisper.",

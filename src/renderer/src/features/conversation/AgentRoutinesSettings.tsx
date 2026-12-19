@@ -17,7 +17,12 @@ import {
   type RoutineRunPlace,
   type RoutineSchedule,
 } from "@openbot/contracts/ipc";
-import type { EventStatus, RoutineWebhookTriggerInput, WebhookTestResult } from "@openbot/contracts/ipc-events";
+import type {
+  EventStatus,
+  RoutineWebhookTriggerInput,
+  WebhookSecret,
+  WebhookTestResult,
+} from "@openbot/contracts/ipc-events";
 import type { AppTextKey } from "@openbot/i18n";
 import {
   Button,
@@ -119,7 +124,7 @@ interface RoutineDraft {
 }
 
 interface WebhookEditorState {
-  secret: string | null;
+  secret: WebhookSecret | null;
   connected: boolean | null;
   removed: boolean;
 }
@@ -620,7 +625,10 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
       if (draftRevision === savingRevision && destinationSaved && placeSaved) setDirty(false);
       if (!current.id) void loadRuns(saved.id);
       if (result.secret && draft()?.id === saved.id) {
-        const secret = result.secret;
+        const secret: WebhookSecret = {
+          secret: result.secret,
+          ...(result.urlToken === undefined ? {} : { urlToken: result.urlToken }),
+        };
         setWebhook((state) => {
           state.secret = secret;
         });
@@ -765,7 +773,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
       await props.port.test(current.id);
       trackRoutineAction(analytics, "test", current, startedAt, "succeeded");
       await loadRuns(current.id);
-      if (props.onOpenThread && draftBase?.runIn === "thread")
+      if (!props.port.routineCards && props.onOpenThread && draftBase?.runIn === "thread")
         requestExit({ kind: "routine-thread", routineId: current.id });
     } catch (caught) {
       trackRoutineAction(analytics, "test", current, startedAt, "failed");
@@ -811,7 +819,7 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
     const events = props.port.events;
     const id = draft()?.id;
     if (!events || !id) return;
-    const { secret } = await events.api.rotateSecret({ id, owner: events.owner });
+    const secret = await events.api.rotateSecret({ id, owner: events.owner });
     if (draft()?.id !== id) return;
     setWebhook((state) => {
       state.secret = secret;
@@ -1201,7 +1209,8 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
                       filters={current().eventFilters}
                       onEventTypeChange={(eventType) => changeDraft((value) => ({ ...value, eventType }))}
                       onFiltersChange={(eventFilters) => changeDraft((value) => ({ ...value, eventFilters }))}
-                      secret={webhook.secret}
+                      secret={webhook.secret?.secret ?? null}
+                      urlToken={webhook.secret?.urlToken}
                       onSecretDismiss={resetWebhookState}
                       onRegenerateSecret={regenerateSecret}
                       onUseSenderSecret={senderSecret()}
@@ -1313,7 +1322,9 @@ export function AgentRoutinesSettings(props: AgentRoutinesSettingsProps) {
               <Show when={props.port.runIn}>
                 <div class="settings-field agent-routine-run-in">
                   <SwitchField
-                    label={t("routine.settings.runInThread")}
+                    label={t(
+                      props.port.routineCards ? "routine.settings.keepReportsInThread" : "routine.settings.runInThread",
+                    )}
                     checked={current().runIn === "thread"}
                     onChange={(thread) => changeDraft((value) => ({ ...value, runIn: thread ? "thread" : "chat" }))}
                   />

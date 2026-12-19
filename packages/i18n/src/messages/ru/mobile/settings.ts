@@ -115,6 +115,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "Язык, на котором вы говорите, в голосовом разговоре и при диктовке. В режиме «Автоматически» сервис распознавания сам определяет язык.",
   "mobile.settings.dictation.automatic": "Авто",
+  "mobile.settings.dictation.otherEngineInUse":
+    "Для распознавания речи используется {model}. Эта модель не использует язык для диктовки. Чтобы диктовать на этом языке, используйте распознавание телефона.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Использовать распознавание телефона",
   "mobile.settings.appearance.title": "Внешний вид",
   "mobile.settings.appearance.footer": "«Как в системе» повторяет оформление вашего устройства.",
   "mobile.settings.appearance.saveFailed": "Оформление сохранить не удалось. Попробуйте ещё раз.",
@@ -202,6 +205,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "Показывать размышления агента",
   "mobile.settings.appearance.showSubagents": "Показывать субагентов",
   "mobile.settings.appearance.showMemoryChanges": "Показывать сохранённые воспоминания",
+  "mobile.settings.appearance.showAcpNotes": "Показывать заметки ACP-агентов",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Показывает как сообщения в чате заметки, которые Gemini, Grok и другие ACP-агенты пишут между шагами. Некоторые заметки содержат размышления агента.",
   "mobile.settings.appearance.fullVisuals": "Показывать визуальные превью полностью",
   "mobile.settings.appearance.fullVisualsFooter":
     "Визуальный ответ агента показывается в чате на всю высоту. Если выключено, высокий ответ обрезается; нажмите на него, чтобы увидеть всё.",
@@ -309,6 +315,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "Новое сообщение в канале, в котором вы состоите.",
   "mobile.settings.notificationRules.kind.thread": "Ответы в ветках",
   "mobile.settings.notificationRules.kind.threadHint": "Ответ в побочной ветке, за которой вы следите.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Только мои агенты",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Отключает агентов, которых роль даёт только другим участникам, вместе с их вопросами и одобрениями.",
   "mobile.settings.notificationRules.exceptionsTitle": "Исключения",
   "mobile.settings.notificationRules.exceptionsFooter":
     "У агента, сервера или канала могут быть свои типы, устройства и отключение звука.",
@@ -620,10 +629,12 @@ export const messages = {
   "mobile.settings.voice.models.description.parakeetUltra":
     "Меньше ошибок, чем у Parakeet v3, на тех же 25 европейских языках.",
   "mobile.settings.voice.models.description.zipformerThai": "Только тайский. Маленькая и быстрая.",
+  "mobile.settings.voice.models.description.lomasubOpen": "Только тайский. Меньше ошибок, чем у Zipformer Thai.",
   "mobile.settings.voice.models.description.senseVoice":
     "Китайский, кантонский, японский, корейский и английский. Быстро.",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "Более 90 языков. Отправляет вашу речь в ElevenLabs.",
   "mobile.settings.voice.models.description.serverListen":

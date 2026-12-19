@@ -151,6 +151,7 @@ export class LocalMcpBridge {
   #closing: Deferred.Deferred<void, McpOperationError> | null = null;
   readonly #routes = new Map<string, BridgeRoute>();
   readonly #shared = new Map<string, string>();
+  readonly #closedShared = new Map<string, BridgeRoute>();
   #trafficEvents: Array<{ at: number; kind: TrafficKind }> = [];
   readonly #silentSockets = new Map<Socket, number>();
 
@@ -181,6 +182,20 @@ export class LocalMcpBridge {
         shared.members.push(member);
         if (shared.dropped) this.#renewToken(shared, member);
         return shared;
+      }
+      const closed = shareKey === null ? undefined : this.#closedShared.get(shareKey);
+      const closedToken = closed?.tokens.at(-1);
+      if (shareKey !== null && closed && closedToken !== undefined) {
+        this.#closedShared.delete(shareKey);
+        closed.namespace = namespace;
+        closed.members = [member];
+        closed.call = call;
+        closed.sentBy = member;
+        closed.tokens = [closedToken];
+        this.#routes.set(closedToken, closed);
+        this.#shared.set(shareKey, closedToken);
+        if (closed.dropped) this.#renewToken(closed, member);
+        return closed;
       }
       const token = randomBytes(32).toString("base64url");
       const route: BridgeRoute = {
@@ -261,8 +276,10 @@ export class LocalMcpBridge {
           route.members = route.members.filter((candidate) => candidate !== member);
           if (route.members.length > 0) continue;
           for (const token of route.tokens) this.#routes.delete(token);
-          if (route.shareKey !== null && route.tokens.includes(this.#shared.get(route.shareKey) ?? ""))
+          if (route.shareKey !== null && route.tokens.includes(this.#shared.get(route.shareKey) ?? "")) {
             this.#shared.delete(route.shareKey);
+            this.#closedShared.set(route.shareKey, route);
+          }
         }
       },
     };
@@ -285,6 +302,7 @@ export class LocalMcpBridge {
     this.#closes += 1;
     this.#routes.clear();
     this.#shared.clear();
+    this.#closedShared.clear();
     this.#trafficEvents = [];
     this.#silentSockets.clear();
     const closing = Deferred.makeUnsafe<void, McpOperationError>();
@@ -430,6 +448,7 @@ export class LocalMcpBridge {
           const abandon = () => abandoned.abort();
           const stopWaiting = () => abandoned.abort(PROVIDER_STOPPED_WAITING);
           extra.signal.addEventListener("abort", stopWaiting, { once: true });
+          if (extra.signal.aborted) stopWaiting();
           route.running.set(extra.requestId, abandoned);
           const progressToken = extra._meta?.progressToken;
           let progress = 0;
@@ -485,10 +504,9 @@ export class LocalMcpBridge {
       ),
     );
 
-    const transport = new StreamableHTTPServerTransport({});
+    let transport: StreamableHTTPServerTransport | null = null;
     yield* Effect.gen({ self: this }, function* () {
       try {
-        mcpResult(yield* Effect.result(mcpCall(() => mcp.connect(transport))));
         const body = mcpResult(yield* Effect.result(readJsonBody(request)));
         exchange.rpcMethods = rpcMethods(body);
         if (isJSONRPCRequest(body) && body.method === DISCOVER_METHOD) {
@@ -507,7 +525,15 @@ export class LocalMcpBridge {
           const requestId = cancelled.success ? cancelled.data.params.requestId : undefined;
           if (requestId !== undefined) route.running.get(requestId)?.abort(PROVIDER_STOPPED_WAITING);
         }
-        mcpResult(yield* Effect.result(mcpCall(() => transport.handleRequest(request, response, body))));
+        const enableJsonResponse = !hasProgressToken(body);
+        const currentTransport = new StreamableHTTPServerTransport({ enableJsonResponse });
+        transport = currentTransport;
+        mcpResult(yield* Effect.result(mcpCall(() => mcp.connect(currentTransport))));
+        mcpResult(
+          yield* Effect.result(
+            mcpCall(() => handleBridgeRequest(currentTransport, request, response, body, enableJsonResponse)),
+          ),
+        );
       } catch {
         if (!response.headersSent) {
           response.writeHead(500, { "content-type": "application/json" });
@@ -523,7 +549,8 @@ export class LocalMcpBridge {
     }).pipe(
       Effect.ensuring(
         Effect.gen(function* () {
-          yield* mcpCall(() => transport.close()).pipe(Effect.catch(() => Effect.void));
+          const activeTransport = transport;
+          if (activeTransport) yield* mcpCall(() => activeTransport.close()).pipe(Effect.catch(() => Effect.void));
           yield* mcpCall(() => mcp.close()).pipe(Effect.catch(() => Effect.void));
         }),
       ),
@@ -600,6 +627,44 @@ export const readJsonBody = Effect.fn("LocalMcpBridge.readJsonBody")(function* (
     return Array.isArray(value) ? value.map(decode) : decode(value);
   });
 });
+
+function hasProgressToken(body: JSONRPCMessage | JSONRPCMessage[] | undefined): boolean {
+  const messages = Array.isArray(body) ? body : body ? [body] : [];
+  return messages.some(
+    (message) =>
+      isJSONRPCRequest(message) &&
+      message.method === "tools/call" &&
+      message.params?._meta?.progressToken !== undefined,
+  );
+}
+
+function handleBridgeRequest(
+  transport: StreamableHTTPServerTransport,
+  request: IncomingMessage,
+  response: ServerResponse,
+  body: JSONRPCMessage | JSONRPCMessage[] | undefined,
+  enableJsonResponse: boolean,
+): Promise<void> {
+  if (response.destroyed || response.closed) return Promise.resolve();
+  if (!enableJsonResponse) return transport.handleRequest(request, response, body);
+  return new Promise<void>((resolve, reject) => {
+    const onClose = () => {
+      if (!response.writableFinished) resolve();
+    };
+    response.once("close", onClose);
+    transport.handleRequest(request, response, body).then(
+      () => {
+        response.off("close", onClose);
+        resolve();
+      },
+      (error) => {
+        response.off("close", onClose);
+        if (response.destroyed || (response.closed && !response.writableFinished)) resolve();
+        else reject(error);
+      },
+    );
+  });
+}
 
 function listedTools(route: BridgeRoute): DynamicToolNamespace["tools"] {
   const tools = new Map<string, DynamicToolNamespace["tools"][number]>();

@@ -188,6 +188,7 @@ export const messages = {
   "composer.compaction.estimated": "ความคืบหน้าโดยประมาณ",
   "composer.context.noAuto": "เอเจนต์นี้ไม่บีบอัดบริบท",
   "composer.context.lastCompaction": "การบีบอัดครั้งล่าสุด: {before} → {after} โทเค็น",
+  "composer.context.newChatHint": "สำหรับงานใหม่ ให้เริ่มแชทใหม่ เอเจนต์จะเริ่มต้นใหม่ ไม่ใช่จากบทสรุป",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
   "composer.newChat.action": "แชทใหม่",
   "composer.context.compact": "บีบอัดตอนนี้",

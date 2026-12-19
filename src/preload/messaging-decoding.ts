@@ -3,6 +3,7 @@ import {
   type ConnectWhatsAppAgentResult,
   type DiscordAccess,
   type DiscordRoleList,
+  decodeMessagingStatusSettings,
   isAddMessagingOrchestratorResult,
   isConnectWhatsAppAgentResult,
   isDiscordAccess,
@@ -24,6 +25,10 @@ import {
 export function decodeAddOrchestratorReply(value: unknown): AddMessagingOrchestratorResult {
   if (!isAddMessagingOrchestratorResult(value)) throw new Error("Invalid messaging orchestrator response.");
   return value;
+}
+
+export function decodeHostStatusMessagesReply(value: unknown) {
+  return value === null ? null : decodeMessagingStatusSettings(value);
 }
 
 export function decodeMessagingOverviewReply(value: unknown): MessagingOverview {

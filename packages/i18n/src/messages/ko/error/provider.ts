@@ -131,6 +131,7 @@ export const messages = {
   "error.provider.modelIdDuplicate": "모델 두 개의 ID가 같아요.",
   "error.provider.contextWindowInvalid": "모델의 컨텍스트 창은 {min}에서 {max} 사이의 정수 토큰 수여야 해요.",
   "error.provider.maxOutputInvalid": "모델의 최대 출력은 {min}에서 {max} 사이의 정수 토큰 수여야 해요.",
+  "error.provider.maxOutputAboveWindow": "모델의 최대 출력은 컨텍스트 창보다 작아야 해요.",
   "error.provider.reasoningEffortsInvalid": "모델의 추론 강도가 올바르지 않아요.",
   "error.provider.inputsInvalid": "모델의 입력 종류가 올바르지 않아요.",
   "error.provider.headersTooMany": "헤더가 너무 많아요.",
@@ -346,6 +347,8 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider}이(가) 답변 없이 턴을 끝냈어요. 채널에서 '계속'을 눌러 작업을 다시 실행하거나, '다시 배정'을 눌러 다른 멤버에게 넘겨 주세요.",
   "error.provider.acpProcessStopped": "{provider}이(가) 답변하기 전에 멈췄어요. 메시지를 다시 보내 주세요.",
+  "error.provider.acpProcessStoppedWithOutput":
+    "{provider}이(가) 답변하기 전에 멈췄어요. 메시지를 다시 보내 주세요. 출력: {detail}",
   "error.provider.lowMemoryStopped":
     "이 서버의 메모리가 부족한 동안 {provider}이(가) 멈췄어요. 동시에 작업하는 에이전트 수를 줄인 다음 메시지를 다시 보내 주세요.",
   "error.provider.lowMemoryStoppedHosted":

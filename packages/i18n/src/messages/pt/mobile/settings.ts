@@ -101,6 +101,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "O idioma que você fala, em uma conversa por voz e ao ditar. No Automático, o serviço de voz identifica o idioma.",
   "mobile.settings.dictation.automatic": "Auto",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} está em uso para o reconhecimento de voz. Ele não usa o idioma para ditado. Para ditar neste idioma, use o reconhecimento do celular.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Usar reconhecimento do celular",
   "mobile.settings.appearance.title": "Aparência",
   "mobile.settings.appearance.footer": "O modo Sistema segue a aparência do seu dispositivo.",
   "mobile.settings.appearance.saveFailed": "Não foi possível salvar a aparência. Tente de novo.",
@@ -189,6 +192,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "Mostrar o raciocínio do agente",
   "mobile.settings.appearance.showSubagents": "Mostrar subagentes",
   "mobile.settings.appearance.showMemoryChanges": "Mostrar memórias salvas",
+  "mobile.settings.appearance.showAcpNotes": "Mostrar notas de agentes ACP",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Mostra como mensagens do chat as notas que Gemini, Grok e outros agentes ACP escrevem entre as etapas. Algumas notas contêm o raciocínio do agente.",
   "mobile.settings.appearance.fullVisuals": "Mostrar prévias visuais completas",
   "mobile.settings.appearance.fullVisualsFooter":
     "Um visual de um agente aparece no chat com a altura inteira. Quando isto está desligado, um visual alto é cortado, e você toca nele para ver tudo.",
@@ -298,6 +304,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "Uma nova mensagem em um canal em que você entrou.",
   "mobile.settings.notificationRules.kind.thread": "Respostas em threads",
   "mobile.settings.notificationRules.kind.threadHint": "Uma resposta em uma thread lateral que você segue.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Só meus agentes",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Silencia os agentes que uma função dá só a outros membros. Também silencia as perguntas e aprovações deles.",
   "mobile.settings.notificationRules.exceptionsTitle": "Exceções",
   "mobile.settings.notificationRules.exceptionsFooter":
     "Um agente, servidor ou canal pode ter seus próprios tipos, dispositivos e silêncio.",
@@ -598,9 +607,11 @@ export const messages = {
   "mobile.settings.voice.models.description.parakeetUltra":
     "Menos erros que o Parakeet v3, nos mesmos 25 idiomas europeus.",
   "mobile.settings.voice.models.description.zipformerThai": "Só tailandês. Pequeno e rápido.",
+  "mobile.settings.voice.models.description.lomasubOpen": "Só tailandês. Menos erros que o Zipformer Thai.",
   "mobile.settings.voice.models.description.senseVoice": "Chinês, cantonês, japonês, coreano e inglês. Rápido.",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "Mais de 90 idiomas. Envia sua fala para a ElevenLabs.",
   "mobile.settings.voice.models.description.serverListen": "Roda no seu próprio servidor de voz, como o Whisper.",

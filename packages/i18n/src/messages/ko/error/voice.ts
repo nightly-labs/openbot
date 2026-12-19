@@ -16,6 +16,8 @@ export const messages = {
   "error.voice.transcriptionTimedOut": "음성 받아쓰기 시간이 초과되었어요.",
   "error.voice.prepareRequired":
     "로컬 음성 받아쓰기를 사용할 수 없어요. `bun run voice:prepare`를 실행한 후 OpenBot을 다시 시작해 주세요.",
+  "error.voice.runtimeLoadFailed":
+    "로컬 음성 받아쓰기를 시작하지 못했어요. OpenBot을 업데이트하거나, 설정 → 음성에서 클라우드 받아쓰기 모델 또는 음성 서버를 선택해 주세요.",
   "error.voice.transcriptionFailed": "OpenBot이 이 녹음을 받아쓰지 못했어요.",
   "error.voice.notUnderstood":
     "OpenBot이 이 녹음을 알아듣지 못했어요. 다시 말하거나 설정 → 음성에서 언어와 음성 인식 모델을 확인해 주세요.",

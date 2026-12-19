@@ -11,10 +11,17 @@ import {
   proto,
   type WAMessage,
 } from "@openbot/whatsapp/baileys";
-import type { InboundAction, InboundFile, InboundMessage, MessageTarget } from "../messaging-types";
+import {
+  CANCEL_TEXT,
+  type InboundAction,
+  type InboundFile,
+  type InboundMessage,
+  type MessageTarget,
+} from "../messaging-types";
 import { WHATSAPP_HISTORY_KEEP_MS } from "./whatsapp-archive";
 import type { WhatsAppChatState } from "./whatsapp-chats";
-import { isOtherOpenBotPost } from "./whatsapp-loop-guard";
+import { isFailureNoticeId, isOtherOpenBotPost, isWhatsAppGroupFailure } from "./whatsapp-loop-guard";
+import { whatsAppText } from "./whatsapp-render";
 import { answersEveryMessage, type SenderDecision, senderDecision, type WhatsAppSenderRules } from "./whatsapp-senders";
 
 export const WHATSAPP_DIRECT_THREAD = "dm";
@@ -82,7 +89,7 @@ export async function whatsAppInbound(
   if (!rawChat || !id || !message.message) return null;
   if (message.messageStubType === proto.WebMessageInfo.StubType.CIPHERTEXT) return null;
   if (isJidStatusBroadcast(rawChat) || isJidNewsletter(rawChat) || isJidBroadcast(rawChat)) return null;
-  if (key.fromMe && context.isOwnPost(id)) return null;
+  if ((key.fromMe && context.isOwnPost(id)) || isFailureNoticeId(id)) return null;
   const age = context.now - sentAt(message);
   if (age > WHATSAPP_HISTORY_KEEP_MS) return null;
   const content = normalizeMessageContent(message.message);
@@ -141,8 +148,21 @@ export async function whatsAppInbound(
     (repliesToPost ||
       (contextInfo?.participant ? isMe(jidNormalizedUser(contextInfo.participant), context.me) : false));
   const text = textOf(shown);
-  if (isSelfChat && isOtherOpenBotPost(text)) return historyOnly ? null : { type: "otherOpenBot", chatJid };
+  const trimmed = text.trim();
   const files = filesOf(shown, chatJid, id);
+  const customStatus =
+    (isSelfChat || isGroup) &&
+    files.length === 0 &&
+    context.rules.statusTexts &&
+    trimmed &&
+    !CANCEL_TEXT.test(trimmed) &&
+    !APPROVE_TEXT.test(trimmed) &&
+    !DECLINE_TEXT.test(trimmed) &&
+    Object.entries(context.rules.statusTexts).some(
+      ([key, value]) => key !== "working" && value && whatsAppText(value).trim() === trimmed,
+    );
+  if (isSelfChat && customStatus) return null;
+  if (isSelfChat && isOtherOpenBotPost(text)) return historyOnly ? null : { type: "otherOpenBot", chatJid };
   context.chats.rememberKey(id, { fromMe: Boolean(key.fromMe), participant: key.participant ?? null, text });
   if (files[0])
     context.chats.rememberMedia(files[0].id, business ? { ...message, message: mediaOf(business) } : message);
@@ -186,7 +206,8 @@ export async function whatsAppInbound(
     sentAt: isoTime(message),
     ...(files.length ? { files } : {}),
   };
-  if (historyOnly || (isGroup && !addressed && !quotedThread)) {
+  const groupNotice = isGroup && !namesMe && files.length === 0 && (isWhatsAppGroupFailure(text) || customStatus);
+  if (historyOnly || groupNotice || (isGroup && !addressed && !quotedThread)) {
     context.chats.rememberMessage(remembered);
     return null;
   }

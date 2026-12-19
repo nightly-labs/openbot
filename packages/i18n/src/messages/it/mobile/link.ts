@@ -18,6 +18,11 @@ export const messages = {
   "mobile.link.plugin.description": "Visualizza questo plugin sul sito di OpenBot.",
   "mobile.link.plugin.openFailed": "Non è stato possibile aprire la pagina del plugin.",
   "mobile.link.plugin.view": "Mostra il plugin",
+  "mobile.link.email.title": "Apri questa email su un computer",
+  "mobile.link.email.description":
+    "La pagina Email è in OpenBot sul tuo computer. Puoi anche aprire l’email in un browser.",
+  "mobile.link.email.browser": "Apri nel browser",
+  "mobile.link.email.openFailed": "Impossibile aprire l’email nel browser.",
   "mobile.link.unavailable.title": "Link non valido o scaduto",
   "mobile.link.unavailable.description":
     "Questo link non è valido, non è più disponibile o non è supportato su mobile.",

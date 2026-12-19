@@ -37,7 +37,7 @@ export type VoiceTranscriptionFailure =
 export type VoiceTranscriptionResponse =
   | { id: number; text: string }
   | { id: number; speech: boolean }
-  | { id: number; error: VoiceTranscriptionFailure };
+  | { id: number; error: VoiceTranscriptionFailure; detail?: string };
 
 export interface VoiceTranscriptionHostProcess {
   send(request: VoiceHostRequest): void;

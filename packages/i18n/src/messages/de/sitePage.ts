@@ -49,6 +49,13 @@ export const messages = {
   "sitePage.connect.restartHint": "Öffne in OpenBot {marketplace}, dann {apps}, dann {name}, und wähle {connect}.",
   "sitePage.connect.notOpened":
     "Starte OpenBot und versuche es dann erneut. Wenn OpenBot nicht auf diesem Computer ist, lade es herunter und verbinde {name} in der App.",
+  "sitePage.mcpReturn.sending": "Anmeldung wird an OpenBot gesendet…",
+  "sitePage.mcpReturn.sent": "Dein OpenBot-Tab schließt die Anmeldung ab. Du kannst diesen Tab schließen.",
+  "sitePage.mcpReturn.pasteTitle": "Anmeldung in OpenBot abschließen",
+  "sitePage.mcpReturn.pasteBody":
+    "Kein OpenBot-Tab in diesem Browser hat diese Anmeldung übernommen. Kopiere diese Adresse und füge sie im Anmeldefenster von OpenBot ein.",
+  "sitePage.mcpReturn.copy": "Adresse kopieren",
+  "sitePage.mcpReturn.copied": "Adresse kopiert",
   "sitePage.openApp.title": "Nichts geöffnet?",
   "sitePage.openApp.dismiss": "Nicht jetzt",
   "sitePage.billing.pageTitle": "OpenBot-Abrechnung",
@@ -244,7 +251,7 @@ export const messages = {
     "Apps und Tools, die ein OpenBot-Agent nutzen kann. Öffne eine App in OpenBot und entscheide dort, womit sie sich verbindet.",
   "sitePage.marketplace.agentTitle": "{name} — OpenBot-Agent",
   "sitePage.marketplace.skillTitle": "{name} — OpenBot-Fähigkeit",
-  "sitePage.marketplace.agentImageAlt": "{name}, ein OpenBot-Agent von {creator}",
+  "sitePage.marketplace.agentImageAlt": "{name}, ein OpenBot-Agent",
   "sitePage.marketplace.skillImageAlt": "{name}, eine OpenBot-Fähigkeit von {creator}",
   "sitePage.marketplace.categories": "Kategorien",
   "sitePage.marketplace.allCategories": "Alle",

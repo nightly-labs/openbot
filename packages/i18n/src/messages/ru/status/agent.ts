@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "Исправить проверки {pull}",
+  "status.agent.followUpsFailedReason": "Проверка GitHub для последнего коммита завершилась ошибкой.",
   "status.agent.mcpToolApproval": "Использовать приложение {app}: {tool}",
   "status.agent.claudeWriteOutside":
     "Запись в {path}: это вне рабочего пространства агента, общей папки и временных папок.",
@@ -117,6 +119,7 @@ export const messages = {
   "status.agent.skillUsing": "Использование навыка {name}…",
   "status.agent.backdropSetting": "Изменение фона…",
   "status.agent.dashboardUpdating": "Обновление Панели…",
+  "status.agent.widgetUpdating": "Обновление виджета экрана «Домой»…",
   "status.agent.skillReading": "Чтение навыка…",
   "status.agent.toolStepFailed": "Шаг с инструментом не удался. Изучаю результат и решаю, что попробовать дальше…",
   "status.agent.toolResultReviewing": "Изучаю последний результат инструмента…",
@@ -185,6 +188,7 @@ export const messages = {
   "status.agent.gmailSend.attachments": "Вложения",
   "status.agent.gmailSend.noSubject": "(без темы)",
   "status.agent.gmailSend.bodyCut": "Письмо длиннее. Откройте черновик в Gmail, чтобы прочитать его целиком.",
+  "status.agent.outlookSend.bodyCut": "Письмо длиннее. Откройте черновик в Outlook, чтобы прочитать его целиком.",
   "status.agent.gmailSend.textVersion":
     "Почтовые приложения, которые показывают только простой текст, покажут эту версию:",
   "status.agent.gmailSend.send": "Отправить письмо",

@@ -7,10 +7,10 @@ import { RailMoveCreditsDialog } from "@openbot/ui/features/credits/MoveCreditsD
 import { ServerMenu } from "@openbot/ui/features/servers/ServerMenu";
 import { PageRail, type PageRailPage } from "@openbot/ui/features/window/PageRail";
 import { useText } from "@openbot/ui/text";
-import { createMemo, Show } from "solid-js";
+import { createEffect, createMemo, Show } from "solid-js";
 import { appPort } from "../../app-port";
 import { useLayout } from "../../layout";
-import { WorkflowsPage } from "../../lazy-views";
+import { AgentUsagePanel, LibraryPanel, WorkflowsPage } from "../../lazy-views";
 import { usePlatform } from "../../platform";
 import { useAuth } from "../account/account-context";
 import { useAgents } from "../agents/agents-context";
@@ -20,7 +20,9 @@ import { serverHasDashboard } from "../dashboard/dashboard-access";
 import { createDashboardCardCount } from "../dashboard/dashboard-card-count";
 import { dashboardPort } from "../dashboard/dashboard-port";
 import { serverHasEmail } from "../email/email-access";
-import { serverHasStorage } from "../files/storage-usage";
+import { LIBRARY_FILES_INPUT, prefetchStorageUsage, serverHasStorage } from "../files/storage-usage";
+import { prefetchSchedule } from "../schedule/schedule-cache";
+import { desktopScheduleSource } from "../schedule/schedule-port";
 import { createCreditAgentsRail } from "../servers/credit-agents-rail";
 import { openCreditPrices } from "../servers/credit-prices";
 import { useServerActions } from "../servers/server-actions";
@@ -36,12 +38,16 @@ import { useUpdates } from "../updates/updates-context";
 import { useWhatsNew } from "../updates/whats-new-context";
 import { usePlanLimitRows } from "../usage/plan-limit-rows";
 import { useUsage } from "../usage/usage-context";
+import { usagePort } from "../usage/usage-port";
+import { prefetchUsageReport, USAGE_WARM_UP_DELAY_MS } from "../usage/usage-report-cache";
 import { createWorkflowMediaCredits } from "../workflows/workflow-media-credits";
 import { desktopMediaCredits } from "../workflows/workflows-port";
 import { useWrapped } from "../wrapped/wrapped-context";
 import { RailHelpMenu } from "./RailHelpMenu";
 import { createRailServerResources } from "./rail-server-resources";
 import { useWindowPage } from "./window-page-context";
+
+const SCHEDULE_PREFETCH_DELAY_MS = 3_000;
 
 export function WorkspacePageRail(props: { hidden: boolean }) {
   const text = useText();
@@ -62,6 +68,22 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
     return info && info.platform !== "darwin" ? { variant: info.variant } : undefined;
   };
   const usageRows = usePlanLimitRows();
+  function readyUsageServerId(): string | undefined {
+    const server = activeServer();
+    return server && (server.kind === "local" || server.state === "online") ? server.id : undefined;
+  }
+  function preloadUsage(serverId: string | undefined) {
+    void AgentUsagePanel.preload();
+    if (serverId) prefetchUsageReport(usagePort(), serverId);
+  }
+  createEffect(
+    () => (props.hidden ? undefined : readyUsageServerId()),
+    (serverId) => {
+      if (!serverId) return;
+      const timer = setTimeout(() => preloadUsage(serverId), USAGE_WARM_UP_DELAY_MS);
+      return () => clearTimeout(timer);
+    },
+  );
   const auth = useAuth();
   const { refreshHostAccountUsage } = useAgents();
   async function refreshUsage() {
@@ -83,6 +105,19 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
     title: () => activeServer()?.name ?? text.t("sidebar.topbar.localServer"),
     read: (serverId) => window.openbot.storage.getMachineMetrics(serverId),
   });
+  const scheduleSource = desktopScheduleSource(() => true);
+  createEffect(
+    () => {
+      const server = activeServer();
+      if (platform.secondaryWindow || !server) return null;
+      return server.kind === "local" || server.state === "online" ? server.id : null;
+    },
+    (serverId) => {
+      if (!serverId) return;
+      const timer = window.setTimeout(() => prefetchSchedule(scheduleSource, serverId), SCHEDULE_PREFETCH_DELAY_MS);
+      return () => window.clearTimeout(timer);
+    },
+  );
   const { customAgentUsage } = useCustomAgents();
   const localAgentUsage = () => (activeServer()?.kind === "local" ? customAgentUsage() : []);
   const sidebarHidden = () =>
@@ -204,7 +239,14 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       onSchedule={windowPage.openSchedule}
       onTasks={tasksAvailable() ? windowPage.openTasks : undefined}
       onUsage={windowPage.openUsage}
+      onPreloadUsage={() => preloadUsage(readyUsageServerId())}
       onLibrary={serverHasStorage(activeServer()) ? windowPage.openLibrary : undefined}
+      onPreloadLibrary={() => {
+        const server = activeServer();
+        if (!serverHasStorage(server)) return;
+        void LibraryPanel.preload();
+        prefetchStorageUsage({ serverId: server.id, input: LIBRARY_FILES_INPUT });
+      }}
       onProviders={openProviders()}
       onCrm={crmRailAction()}
       onCrmConnectors={crmConnectorsAction()}

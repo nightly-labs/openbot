@@ -132,6 +132,7 @@ export const messages = {
     "Het contextvenster van een model moet een geheel aantal tokens zijn van {min} tot {max}.",
   "error.provider.maxOutputInvalid":
     "De maximale output van een model moet een geheel aantal tokens zijn van {min} tot {max}.",
+  "error.provider.maxOutputAboveWindow": "De maximale output van een model moet kleiner zijn dan zijn contextvenster.",
   "error.provider.reasoningEffortsInvalid": "De redeneerniveaus van een model zijn niet geldig.",
   "error.provider.inputsInvalid": "De invoersoorten van een model zijn niet geldig.",
   "error.provider.headersTooMany": "Er zijn te veel headers.",
@@ -349,6 +350,8 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} beëindigde de beurt zonder antwoord. Klik in het kanaal op Doorgaan om de taak opnieuw uit te voeren, of op Opnieuw toewijzen om hem aan een ander lid te geven.",
   "error.provider.acpProcessStopped": "{provider} stopte voordat het antwoordde. Stuur het bericht opnieuw.",
+  "error.provider.acpProcessStoppedWithOutput":
+    "{provider} stopte voordat het antwoordde. Stuur het bericht opnieuw. Het schreef: {detail}",
   "error.provider.lowMemoryStopped":
     "{provider} stopte terwijl deze server weinig geheugen had. Laat minder agents tegelijk werken en stuur het bericht daarna opnieuw.",
   "error.provider.lowMemoryStoppedHosted":

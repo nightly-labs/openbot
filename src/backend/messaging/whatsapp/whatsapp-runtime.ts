@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
+import type { TranslatedLocale } from "@openbot/i18n/source";
 import { WhatsAppAuthStore } from "@openbot/whatsapp/auth-store";
 import type { SocketConfig, WAVersion } from "@openbot/whatsapp/baileys";
 import type { WhatsAppHistory } from "./whatsapp-archive";
@@ -8,6 +9,7 @@ import { isReadOnlyChat, type WhatsAppSenderRules } from "./whatsapp-senders";
 import { WhatsAppSession, type WhatsAppSocketFactory } from "./whatsapp-session";
 
 export interface WhatsAppPolicy {
+  locale(): TranslatedLocale;
   rules(workspaceId: string): WhatsAppSenderRules;
   pairing(workspaceId: string, senderId: string, name: string): { code: string; created: boolean } | null;
   history(workspaceId: string): WhatsAppHistory | null;
@@ -41,7 +43,7 @@ const NO_RULES: WhatsAppSenderRules = {
 export class WhatsAppRuntime {
   readonly #options: WhatsAppRuntimeOptions;
   readonly #open = new Map<string, WhatsAppConnectionHandle>();
-  #policy: WhatsAppPolicy = { rules: () => NO_RULES, pairing: () => null, history: () => null };
+  #policy: WhatsAppPolicy = { locale: () => "en", rules: () => NO_RULES, pairing: () => null, history: () => null };
 
   constructor(options: WhatsAppRuntimeOptions) {
     this.#options = options;

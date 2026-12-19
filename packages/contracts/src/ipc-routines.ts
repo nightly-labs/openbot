@@ -313,6 +313,10 @@ export interface TestRoutineInput {
   routineId: string;
 }
 
+export interface StopRoutineRunInput extends TestRoutineInput {
+  runId: string;
+}
+
 export interface ListRoutineRunsInput {
   agentId: string;
   routineId: string;
@@ -342,6 +346,15 @@ export interface RoutineCalendarRun {
   routineId: string;
   at: string;
   status: RoutineCalendarRunStatus;
+}
+
+export interface RoutineCalendarWorkflow {
+  workflowId: string;
+  nodeId: string;
+  name: string;
+  timezone: string;
+  schedule: RoutineSchedule;
+  runs: string[];
 }
 
 export interface RoutineCalendar {
@@ -386,6 +399,19 @@ function isRoutineCalendarRun(value: unknown): value is RoutineCalendarRun {
     isString(value.at) &&
     !Number.isNaN(Date.parse(value.at)) &&
     isOneOf(ROUTINE_CALENDAR_RUN_STATUSES, value.status)
+  );
+}
+
+export function isRoutineCalendarWorkflow(value: unknown): value is RoutineCalendarWorkflow {
+  return (
+    isDynamicRecord(value) &&
+    isString(value.workflowId) &&
+    isString(value.nodeId) &&
+    isString(value.name) &&
+    isString(value.timezone) &&
+    isRoutineSchedule(value.schedule) &&
+    Array.isArray(value.runs) &&
+    value.runs.every((at) => isString(at) && !Number.isNaN(Date.parse(at)))
   );
 }
 

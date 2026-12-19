@@ -197,6 +197,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "Ogni agente può avere al massimo {limit} memorie.",
   "error.backend.agentMemoryLimitReached":
     "Hai {saved} memorie su {limit}. Per fare spazio, aggiorna una memoria tramite memoryId con il testo combinato di due memorie correlate, poi dimentica l’altra, oppure dimentica una memoria che non è più vera. Poi riprova.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "Hai {saved} memorie su {limit}. Quando questa memoria viene salvata, la memoria usata meno di recente passa nell’archivio. search_memories trova anche le memorie archiviate e le ripristina.",
+  "error.backend.agentMemoryArchiveFull":
+    "Questo agente ha {limit} memorie e nessuna può passare nell’archivio. Prima elimina o archivia una memoria.",
   "error.backend.agentMemoryLimitExceeded":
     "Hai {saved} memorie e il limite è {limit}. L’utente ha impostato il limite al di sotto del numero di memorie salvate. Non dimenticare memorie per fare spazio. Di’ all’utente che questa memoria non è stata salvata.",
   "error.backend.channelHistoryArriving": "Un messaggio condiviso è ancora in arrivo. Riprendi quando sarà completo.",
@@ -445,6 +449,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Questa cartella non può essere spostata lì.",
   "error.backend.dashboardCardLimit": "La Dashboard può contenere solo {limit} schede.",
   "error.backend.dashboardCardGone": "La scheda non esiste o è già stata rimossa.",
+  "error.backend.customWidgetLimit": "Questo server può contenere solo {limit} widget della schermata Home.",
+  "error.backend.customWidgetGone": "Il widget non esiste o è già stato rimosso.",
+  "error.backend.customWidgetPictureGone": "L’immagine del widget non esiste o è già stata sostituita.",
   "error.backend.dashboardCardSize": "La scheda non può avere questa dimensione.",
   "error.backend.dashboardChart": "Il grafico della scheda non è valido.",
   "error.backend.dashboardContent": "Il titolo o il contenuto della scheda è vuoto o troppo lungo.",
@@ -455,6 +462,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Accedi a OpenBot per pubblicare una pagina.",
   "error.backend.dashboardPageContent":
     "Il titolo o il testo della pagina è vuoto o troppo lungo, oppure le sue fonti o la sua routine non sono valide.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot nasconde i segreti quando mostra una pagina e nasconderebbe parte del testo di {field} alla riga {line}, carattere {column}. Lì una password, un PIN o una chiave salvati possono essere parte di una parola o di un colore, oppure un campo può avere un nome segreto come key. Cambia quella parte, poi scrivi di nuovo la pagina.",
   "error.backend.workflowFolderLimit": "Un server può avere al massimo {limit} cartelle di workflow.",
   "error.backend.workflowFolderPlacementLimit": "Ci sono troppi workflow nelle cartelle.",
   "error.backend.sectionNameDuplicate": "Ogni sezione deve avere un nome diverso.",
@@ -466,6 +475,10 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Il percorso condiviso è una cartella, non un file.",
   "error.backend.pathIsFolder":
     "Questo link porta a una cartella, non a un file. Chiedi all’agente un link a un file nella cartella.",
+  "error.backend.spreadsheetTooLarge":
+    "Questa cartella di lavoro è troppo grande per modificarla qui. Aprila in un’altra app.",
+  "error.backend.spreadsheetSheetMissing": "Questo foglio non è più nella cartella di lavoro. Riapri il file.",
+  "error.backend.spreadsheetEditFailed": "OpenBot non è riuscito a modificare questa cartella di lavoro.",
   "error.backend.sharedPathNotFile": "Il percorso condiviso non indica un file.",
   "error.backend.workspaceFileOutside": "Il file del workspace deve trovarsi nel workspace dell’agente.",
   "error.backend.workspacePathNotFile": "Il percorso del workspace non indica un file.",
@@ -615,8 +628,11 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "La bozza è cambiata dopo che OpenBot l'ha mostrata, quindi non è stata inviata. Chiedi all'agente di mostrarla di nuovo.",
   "error.backend.gmailSendFailed": "Gmail non ha inviato la bozza: {reason}",
+  "error.backend.outlookSendFailed": "Outlook non ha inviato la bozza: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} non ha l'accesso per questo agente. Chiedi all'utente di accedere di nuovo nelle tue impostazioni.",
+  "error.backend.memorySourceUnavailable":
+    "{name} non è disponibile per questo agente. Chiedi all'utente di riconnetterlo nelle tue impostazioni.",
   "error.backend.webhookDomainInvalid": "Inserisci un nome di dominio, ad esempio hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot non è riuscito a raggiungere https://{domain}. Controlla il record DNS e il certificato TLS, poi riprova.",

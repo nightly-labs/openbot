@@ -199,6 +199,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "1 つのエージェントに置けるメモリーは {limit} 個までです。",
   "error.backend.agentMemoryLimitReached":
     "メモリーは {limit} 個中 {saved} 個です。空きを作るには、関連する 2 つのメモリーをまとめた文で一方を memoryId で更新してからもう一方を削除するか、もう正しくないメモリーを削除してください。そのあと、もう一度試してください。",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "メモリーは {limit} 個中 {saved} 個です。このメモリーを保存すると、最も長く使われていないメモリーがアーカイブに移動します。search_memories はアーカイブ済みのメモリーも検索して復元します。",
+  "error.backend.agentMemoryArchiveFull":
+    "このエージェントにはメモリーが {limit} 個あり、どれもアーカイブに移動できません。先にメモリーを削除するか、アーカイブしてください。",
   "error.backend.agentMemoryLimitExceeded":
     "メモリーは {saved} 個あり、上限は {limit} 個です。ユーザーが保存済みの数より低い上限を設定しました。空きを作るためにメモリーを削除しないでください。このメモリーは保存されなかったとユーザーに伝えてください。",
   "error.backend.channelHistoryArriving": "共有メッセージをまだ受信中です。完了してから再開してください。",
@@ -449,6 +453,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "このフォルダーはそこへ移動できません。",
   "error.backend.dashboardCardLimit": "ダッシュボードに置けるカードは {limit} 枚までです。",
   "error.backend.dashboardCardGone": "カードが存在しないか、すでに削除されています。",
+  "error.backend.customWidgetLimit": "このサーバーに保存できるホーム画面ウィジェットは {limit} 個までです。",
+  "error.backend.customWidgetGone": "ウィジェットが存在しないか、すでに削除されています。",
+  "error.backend.customWidgetPictureGone": "ウィジェットの画像が存在しないか、すでに置き換えられています。",
   "error.backend.dashboardCardSize": "カードをこのサイズにすることはできません。",
   "error.backend.dashboardChart": "カードのグラフが無効です。",
   "error.backend.dashboardContent": "カードのタイトルまたは内容が空か、長すぎます。",
@@ -458,6 +465,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "ページを公開するには OpenBot にサインインしてください。",
   "error.backend.dashboardPageContent":
     "ページのタイトルまたは本文が空か長すぎます。または、ソースかルーティンが無効です。",
+  "error.backend.dashboardPageMasked":
+    "OpenBot はページを表示するときにシークレットを隠すため、{field} のテキストの {line} 行目 {column} 文字目からの部分が隠されます。そこでは、保存したパスワード、PIN、またはキーが単語や色の一部になっているか、フィールドに key などのシークレット名が付いている可能性があります。その部分を変更してから、ページをもう一度書き込んでください。",
   "error.backend.workflowFolderLimit": "1 つのサーバーに置けるワークフローのフォルダーは {limit} 個までです。",
   "error.backend.workflowFolderPlacementLimit": "フォルダー内のワークフローが多すぎます。",
   "error.backend.sectionNameDuplicate": "セクション名は重複しないようにしてください。",
@@ -469,6 +478,10 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "共有パスはファイルではなくフォルダーです。",
   "error.backend.pathIsFolder":
     "このリンクはファイルではなくフォルダーを指しています。フォルダー内のファイルへのリンクをエージェントに頼んでください。",
+  "error.backend.spreadsheetTooLarge":
+    "このブックは大きすぎるため、ここでは編集できません。別のアプリで開いてください。",
+  "error.backend.spreadsheetSheetMissing": "このシートはブックにありません。ファイルを開き直してください。",
+  "error.backend.spreadsheetEditFailed": "OpenBot はこのブックを変更できませんでした。",
   "error.backend.sharedPathNotFile": "共有パスがファイルではありません。",
   "error.backend.workspaceFileOutside":
     "ワークスペースのファイルはエージェントのワークスペース内にある必要があります。",
@@ -612,8 +625,11 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "OpenBot が表示した後に下書きが変更されたため、送信されませんでした。もう一度表示するようエージェントに依頼してください。",
   "error.backend.gmailSendFailed": "Gmail は下書きを送信しませんでした: {reason}",
+  "error.backend.outlookSendFailed": "Outlook は下書きを送信しませんでした: {reason}",
   "error.backend.memorySourceSignedOut":
     "このエージェントは {name} にサインインしていません。あなたの設定でもう一度サインインするようユーザーに依頼してください。",
+  "error.backend.memorySourceUnavailable":
+    "このエージェントでは {name} を利用できません。あなたの設定で再接続するようユーザーに依頼してください。",
   "error.backend.webhookDomainInvalid": "ドメイン名を入力してください。例: hooks.example.com。",
   "error.backend.webhookDomainUnreachable":
     "OpenBot は https://{domain} に接続できませんでした。DNS レコードと TLS 証明書を確認して、もう一度お試しください。",

@@ -131,6 +131,7 @@ export const messages = {
   "error.provider.modelIdDuplicate": "Идентификатор у двух моделей совпадает.",
   "error.provider.contextWindowInvalid": "Контекстное окно модели должно быть целым числом токенов от {min} до {max}.",
   "error.provider.maxOutputInvalid": "Максимальный вывод модели должен быть целым числом токенов от {min} до {max}.",
+  "error.provider.maxOutputAboveWindow": "Максимальный вывод модели должен быть меньше её контекстного окна.",
   "error.provider.reasoningEffortsInvalid": "Уровни усилий модели недопустимы.",
   "error.provider.inputsInvalid": "Типы входных данных модели недопустимы.",
   "error.provider.headersTooMany": "Заголовков слишком много.",
@@ -343,6 +344,8 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} завершил ход без ответа. В канале нажмите «Продолжить», чтобы снова запустить задачу, или «Переназначить», чтобы передать её другому участнику.",
   "error.provider.acpProcessStopped": "{provider} остановился, не успев ответить. Отправьте сообщение ещё раз.",
+  "error.provider.acpProcessStoppedWithOutput":
+    "{provider} остановился, не успев ответить. Отправьте сообщение ещё раз. Он написал: {detail}",
   "error.provider.lowMemoryStopped":
     "{provider} остановился, когда на этом сервере было мало памяти. Пусть одновременно работает меньше агентов, затем отправьте сообщение ещё раз.",
   "error.provider.lowMemoryStoppedHosted":

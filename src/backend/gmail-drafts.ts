@@ -120,7 +120,7 @@ function sendFailed(reason: string) {
   return new GmailDraftFailed({ message: sourceText("error.backend.gmailSendFailed", { reason }) });
 }
 
-function gmailRequest(api: GmailApi, token: string, path: string, json?: unknown) {
+export function gmailRequest(api: GmailApi, token: string, path: string, json?: unknown, bodyLimit = GMAIL_BODY_LIMIT) {
   const run = api.fetch ?? fetch;
   return Effect.acquireUseRelease(
     Effect.sync(() => new AbortController()),
@@ -141,7 +141,7 @@ function gmailRequest(api: GmailApi, token: string, path: string, json?: unknown
             }),
           catch: () => sendFailed("no connection to Gmail"),
         });
-        const bytes = yield* readLimitedBody(response, GMAIL_BODY_LIMIT, (reason) =>
+        const bytes = yield* readLimitedBody(response, bodyLimit, (reason) =>
           sendFailed(reason === "too-large" ? "the draft is too large" : "no connection to Gmail"),
         );
         let body: unknown = null;

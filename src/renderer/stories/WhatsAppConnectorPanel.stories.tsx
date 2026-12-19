@@ -71,6 +71,7 @@ const args = (agentChats: MessagingConnection[], legacy: MessagingConnection[] =
   onSetOwnNumber: fn(),
   onSetWorkingMessage: fn(),
   onSetStatusReactions: fn(),
+  onSetFailureNotices: fn(),
   onAddOrchestrator: fn(),
   loadGroups: fn(async () => []),
   onAddSender: fn(),

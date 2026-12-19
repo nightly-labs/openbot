@@ -12,6 +12,8 @@ import {
   type TurnRetryOffer,
 } from "@openbot/contracts/ipc";
 import { markdownInlinePlainText, markdownPlainText } from "@openbot/contracts/markdown-preview-text";
+import { type MeetAction, meetLine } from "@openbot/team-client/meet-transcript";
+import * as Crypto from "expo-crypto";
 import { router, useIsFocused } from "expo-router";
 import { Button, Spinner, Typography } from "heroui-native";
 import {
@@ -60,7 +62,11 @@ import { BloubAvatarThumbnail } from "@/features/agents/components/bloub-avatar"
 import { ChatActivityGroup } from "@/features/chat/components/chat-activity-group";
 import { ChatActivityRow, type ChatActivitySpec } from "@/features/chat/components/chat-activity-row";
 import { ChatAppSuggestion, ChatMcpSignIn } from "@/features/chat/components/chat-app-suggestion";
-import { type ApprovalDecision, ChatApprovalCard } from "@/features/chat/components/chat-approval-card";
+import {
+  type ApprovalDecision,
+  type ApprovalScope,
+  ChatApprovalCard,
+} from "@/features/chat/components/chat-approval-card";
 import {
   type ChatEventActions,
   ChatEventActionsContext,
@@ -105,8 +111,11 @@ import {
   indexChatMessages,
 } from "@/features/chat/model/chat-messages";
 import type { TurnStepsSummary } from "@/features/chat/model/turn-thinking";
+import { ChatCustomWidgetCard } from "@/features/custom-widgets/components/chat-custom-widget-card";
 import { readableOn } from "@/features/onboarding/model/onboarding-colors";
+import { MeetModelMenu } from "@/features/servers/components/meet-model-menu";
 import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
+import { useAgentAccessLevels } from "@/features/servers/model/use-server-roles";
 import { useChatBackdrop } from "@/features/settings/model/chat-backdrop";
 import { useChatRowShown, useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
 import {
@@ -362,7 +371,8 @@ interface ChatMessageListProps {
   approvals?: readonly PendingApproval[];
   browserRequests?: readonly BrowserTakeoverRequest[];
   serverName?: string;
-  onRespondApproval?: (approval: PendingApproval, decision: ApprovalDecision) => Promise<void>;
+  onRespondApproval?: (approval: PendingApproval, decision: ApprovalDecision, scope?: ApprovalScope) => Promise<void>;
+  allowsApprovalForRequest?: boolean;
   readsWholeApprovals?: boolean;
   onLoadWholeApproval?: (approval: PendingApproval) => Promise<void>;
   foreground: ViewStyle["backgroundColor"];
@@ -926,6 +936,8 @@ const MessageRow = memo(function MessageRow({
       <RoutineRunGroupRow key={message.id} group={message} />
     ) : message.kind === "context-reset" ? (
       <ContextResetMarkerRow key={message.id} muted={muted} />
+    ) : message.kind === "meet" ? (
+      <MeetCallRow key={message.id} call={message.call} agentId={shared.fileAgentId} serverId={serverId} />
     ) : message.kind === "no-answer" ? (
       <NoAnswerNotice key={message.id} text={message.text} />
     ) : message.kind === "plan-stopped" ? (
@@ -938,6 +950,14 @@ const MessageRow = memo(function MessageRow({
       <ChatAppSuggestion key={message.id} serverId={serverId} messageId={message.id} appId={message.appId} />
     ) : message.kind === "mcp-sign-in" ? (
       <ChatMcpSignIn key={message.id} serverId={serverId} messageId={message.id} mcpServerId={message.mcpServerId} />
+    ) : message.kind === "custom-widget" ? (
+      <ChatCustomWidgetCard
+        key={message.id}
+        serverId={serverId}
+        widgetId={message.widgetId}
+        action={message.action}
+        name={message.name}
+      />
     ) : message.kind === "skill" ? (
       <SkillEventRow key={message.id} message={message} />
     ) : message.kind === "site" ? (
@@ -1120,7 +1140,9 @@ const MessageRow = memo(function MessageRow({
   const replyPreview =
     source?.kind === "message"
       ? mentionDraft(source.body).text || t("mobile.chat.reply.attachment")
-      : t("mobile.chat.reply.unavailable");
+      : source?.kind === "routine" && source.card
+        ? source.routineName
+        : t("mobile.chat.reply.unavailable");
   return (
     <View
       key={message.id}
@@ -1596,6 +1618,161 @@ function TurnFailure({
   );
 }
 
+function MeetCallRow({
+  call,
+  agentId,
+  serverId,
+}: {
+  call: Extract<ChatMessage, { kind: "meet" }>["call"];
+  agentId: string | undefined;
+  serverId: string;
+}) {
+  const { t, sourceText, errorMessage, format } = useText();
+  const canControl = useMobileWorkspaceSelector((workspace) => workspace.canControlMeet(serverId));
+  const canRetry = useMobileWorkspaceSelector((workspace) => workspace.canRetryMeet(serverId));
+  const canRead = useMobileWorkspaceSelector((workspace) => workspace.canReadThreads(serverId));
+  const send = useMobileWorkspaceSelector((workspace) => workspace.sendMessage);
+  const [pending, setPending] = useState<MeetAction | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [visible, setVisible] = useState(0);
+  const phase = call.phase;
+  const labels = {
+    partial: "mobile.chat.meet.partial",
+    joining: "mobile.chat.meet.joining",
+    live: "mobile.chat.meet.live",
+    leaving: "mobile.chat.meet.leaving",
+    ended: call.lines.length ? "mobile.chat.meet.saved" : "mobile.chat.meet.ended",
+    failed: "mobile.chat.meet.failed",
+  } as const;
+  const notice = call.progress ?? (phase === "failed" ? call.notice : undefined);
+  const tone =
+    phase === "live"
+      ? "text-success-text"
+      : phase === "failed"
+        ? "text-warning-text"
+        : phase === "ended" && call.lines.length
+          ? "text-accent"
+          : "text-muted";
+  const control = (action: MeetAction) => {
+    if (!canControl || pending || !call.id || !agentId || phase === "partial") return;
+    setPending(action);
+    setError(null);
+    send(agentId, `/meet ${action}`, [], call.id, serverId, Crypto.randomUUID())
+      .catch((cause: unknown) => setError(errorMessage(cause, t("mobile.chat.meet.controlFailed"))))
+      .finally(() => setPending(null));
+  };
+  return (
+    <View className="gap-2 py-2">
+      <View className="flex-row flex-wrap items-center gap-2">
+        <Typography.Paragraph type="body-sm" weight="semibold">
+          {t("mobile.chat.meet.transcript")}
+        </Typography.Paragraph>
+        <Typography.Paragraph type="body-xs" className={tone}>
+          {t(labels[phase])}
+        </Typography.Paragraph>
+      </View>
+      {notice ? (
+        <Typography.Paragraph type="body-sm" className="text-muted">
+          {sourceText(notice)}
+        </Typography.Paragraph>
+      ) : null}
+      <View className="flex-row flex-wrap items-center gap-2">
+        {call.lines.length ? (
+          <Button size="sm" variant="tertiary" onPress={() => setVisible(visible ? 0 : 20)}>
+            <Button.Label>
+              {visible ? t("mobile.chat.meet.hide") : t("mobile.chat.meet.lines", { count: call.lines.length })}
+            </Button.Label>
+          </Button>
+        ) : null}
+        {agentId && call.taskId && canRead ? (
+          <Button
+            size="sm"
+            variant="tertiary"
+            onPress={() => {
+              if (call.taskId)
+                router.push({ pathname: "/task/[taskId]", params: { taskId: call.taskId, agentId, serverId } });
+            }}
+          >
+            <Button.Label>{t("mobile.chat.meet.thread")}</Button.Label>
+          </Button>
+        ) : null}
+        {agentId && call.id && canControl && phase !== "leaving" && phase !== "partial" ? (
+          <>
+            {phase !== "joining" ? (
+              <Button size="sm" variant="tertiary" isDisabled={!!pending} onPress={() => control("reconnect")}>
+                {pending === "reconnect" ? <Spinner size="sm" /> : null}
+                <Button.Label>{t("mobile.chat.meet.reconnect")}</Button.Label>
+              </Button>
+            ) : null}
+            {phase === "joining" || phase === "live" ? (
+              <Button size="sm" variant="danger-soft" isDisabled={!!pending} onPress={() => control("leave")}>
+                {pending === "leave" ? <Spinner size="sm" /> : null}
+                <Button.Label>{phase === "joining" ? t("common.cancel") : t("mobile.chat.meet.leave")}</Button.Label>
+              </Button>
+            ) : null}
+          </>
+        ) : null}
+      </View>
+      {error ? (
+        <Typography.Paragraph type="body-xs" accessibilityRole="alert" className="text-danger-text">
+          {error}
+        </Typography.Paragraph>
+      ) : null}
+      {agentId && call.id && canControl && phase === "live" ? (
+        <MeetModelMenu key={call.id} serverId={serverId} callId={call.id} modelId={call.modelId} disabled={!!pending} />
+      ) : null}
+      {phase === "live" && call.modelFallback ? (
+        <Typography.Paragraph type="body-xs" className="text-muted">
+          {t("status.agent.meetModelFallback")}
+        </Typography.Paragraph>
+      ) : null}
+      {canControl && canRetry && agentId && call.id && phase === "live"
+        ? call.interrupted?.map((item) => (
+            <View key={item.id} className="gap-1">
+              <Typography.Paragraph type="body-sm">
+                {t("mobile.chat.meet.interruptedRequest", { text: item.text })}
+              </Typography.Paragraph>
+              <Button size="sm" variant="secondary" isDisabled={!!pending} onPress={() => control(`retry ${item.id}`)}>
+                <Button.Label>{t("common.retry")}</Button.Label>
+              </Button>
+            </View>
+          ))
+        : null}
+      {visible > 0 && call.lines.length > visible ? (
+        <Button size="sm" variant="ghost" onPress={() => setVisible((count) => count + 20)}>
+          <Button.Label>{t("mobile.chat.meet.earlier")}</Button.Label>
+        </Button>
+      ) : null}
+      {visible > 0
+        ? call.lines.slice(-visible).map((line) => {
+            const entry = meetLine(line.itemType, line.text, call.guest);
+            const speaker =
+              entry.speaker ??
+              (line.itemType === "call-status" ? t("mobile.chat.meet.openbot") : t("mobile.chat.meet.unknownSpeaker"));
+            const at = messageTime(line.createdAt);
+            return (
+              <View key={line.id} className="gap-1">
+                <View className="flex-row flex-wrap items-baseline gap-2">
+                  <Typography.Paragraph type="body-xs" weight="semibold">
+                    {speaker}
+                  </Typography.Paragraph>
+                  {Number.isNaN(at) ? null : (
+                    <Typography.Paragraph type="body-xs" className="text-muted">
+                      {format.date(new Date(at), { ...MESSAGE_TIME, second: "2-digit" })}
+                    </Typography.Paragraph>
+                  )}
+                </View>
+                <Typography.Paragraph type="body-sm" selectable>
+                  {entry.notice ? sourceText(entry.text) : entry.text}
+                </Typography.Paragraph>
+              </View>
+            );
+          })
+        : null}
+    </View>
+  );
+}
+
 function TurnRetryActions({ offer, serverId, agentId }: { offer: TurnRetryOffer; serverId: string; agentId: string }) {
   const { t, errorMessage } = useText();
   const { theme } = useUniwind();
@@ -1762,6 +1939,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   serverName = "",
   onRespondApproval,
   readsWholeApprovals = false,
+  allowsApprovalForRequest = false,
   onLoadWholeApproval,
   foreground,
   historyState,
@@ -2236,16 +2414,32 @@ export const ChatMessageList = memo(function ChatMessageList({
     groups: new Map(),
   }));
   const managesRoutines = useMobileWorkspaceSelector((current) => current.canManageEvents(target.serverId));
-  const openRoutine = useMemo(
+  const access = useAgentAccessLevels(target.serverId);
+  const level = target.kind === "agent" ? access.level(target.id) : null;
+  const cardsAvailable = useMobileWorkspaceSelector(
+    (workspace) =>
+      workspace.canUseRoutineCards(target.serverId) &&
+      workspace.servers.some((server) => server.id === target.serverId && server.state === "online"),
+  );
+  const canControlRuns = cardsAvailable && (!access.limited || level === "chat" || level === "manage");
+  const routineChat = useMemo(
     () =>
-      target.kind === "agent" && managesRoutines
-        ? (routineId: string) =>
-            router.push({
-              pathname: "/agent-info/[agentId]/routine",
-              params: { agentId: target.id, serverId: target.serverId, recordId: routineId },
-            })
+      target.kind === "agent"
+        ? {
+            agentId: target.id,
+            serverId: target.serverId,
+            canReadRuns: canControlRuns || (cardsAvailable && level === "view"),
+            canControlRuns,
+            openRoutine: managesRoutines
+              ? (routineId: string) =>
+                  router.push({
+                    pathname: "/agent-info/[agentId]/routine",
+                    params: { agentId: target.id, serverId: target.serverId, recordId: routineId },
+                  })
+              : undefined,
+          }
         : null,
-    [target.kind, target.id, target.serverId, managesRoutines],
+    [target.kind, target.id, target.serverId, managesRoutines, cardsAvailable, level, canControlRuns],
   );
   const canManageInstructions = useMobileWorkspaceSelector((current) =>
     current.canManageAgentInstructions(target.serverId),
@@ -2697,7 +2891,8 @@ export const ChatMessageList = memo(function ChatMessageList({
               showAgentName={target.kind === "channel"}
               serverName={serverName}
               canAnswer={canSend}
-              respond={(decision) => onRespondApproval(approval, decision)}
+              respond={(decision, scope) => onRespondApproval(approval, decision, scope)}
+              allowsForRequest={allowsApprovalForRequest}
               readsWhole={readsWholeApprovals && onLoadWholeApproval !== undefined}
               loadWhole={() => onLoadWholeApproval?.(approval) ?? Promise.resolve()}
             />
@@ -2737,7 +2932,7 @@ export const ChatMessageList = memo(function ChatMessageList({
                           <ChatTimesMountedContext value={timesMounted}>
                             <ListHeaderContext value={listHeader}>
                               <ListFooterContext value={listFooter}>
-                                <RoutineOpenContext value={openRoutine}>
+                                <RoutineOpenContext value={routineChat}>
                                   <ChatEventActionsContext value={eventActions}>
                                     <PreviewListContext value={listRef}>{list}</PreviewListContext>
                                   </ChatEventActionsContext>

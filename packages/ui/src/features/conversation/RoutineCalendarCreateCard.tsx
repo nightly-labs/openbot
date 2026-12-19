@@ -41,6 +41,7 @@ export interface RoutineCreateFields {
   limitPolicy: boolean;
   missedPolicy: boolean;
   runIn: boolean;
+  routineCards?: boolean | undefined;
 }
 
 export interface RoutineCalendarNewRoutine {
@@ -380,7 +381,11 @@ export function RoutineCalendarCreateCard(props: {
           <Show when={props.create.fields.runIn}>
             <div class="settings-field">
               <SwitchField
-                label={t("routine.settings.runInThread")}
+                label={t(
+                  props.create.fields.routineCards
+                    ? "routine.settings.keepReportsInThread"
+                    : "routine.settings.runInThread",
+                )}
                 checked={draft.runInThread}
                 onChange={(thread) =>
                   setDraft((value) => {

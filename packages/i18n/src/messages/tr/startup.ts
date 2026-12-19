@@ -26,6 +26,11 @@ export const messages = {
   "startup.newerDataLoopBody":
     "OpenBot’un daha yeni bir sürümü verilerinizi kaydetti ve bu sürüm ({version}) onları açamıyor. OpenBot {loopVersion} art arda birkaç kez açılmadan durdu, bu yüzden yeniden yüklenmiyor.\n\n{loopVersion} sürümünden daha yeni bir sürüm çıktığında onu yükleyin. Yardım almak için kılavuzu açın.\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
   "startup.newerDataReleases": "Sürümleri göster",
+  "startup.windowBlockedTitle": "OpenBot penceresini açamadı",
+  "startup.windowBlockedBody":
+    "Bu bilgisayardaki güvenlik yazılımı muhtemelen OpenBot penceresini durdurdu. OpenBot'un en son sürümünü yükleyin, ardından yeniden başlatın. OpenBot yine açılmazsa, güvenlik yazılımınızda OpenBot.exe dosyasını güvenilir uygulama olarak ekleyin. Windows Güvenliği'ndeki Akıllı Uygulama Denetimi'nde bunun için bir ayar yoktur.\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
+  "startup.windowBlockedUpdatingBody":
+    "Bu bilgisayardaki güvenlik yazılımı muhtemelen OpenBot penceresini durdurdu. OpenBot en son sürümü yüklüyor ve ardından yeniden açılacak.\n\nYerel verileriniz sıfırlanmadı veya üzerine yazılmadı.",
   "startup.recoveryWindowTitle": "OpenBot kurtarma",
   "startup.recoveryTitle": "OpenBot açılmadı",
   "startup.recoveryBody": {

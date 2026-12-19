@@ -23,7 +23,14 @@ export function readFailedUsageLimit(id: string, reason: AccountUsageReadFailedR
   return { id, primary: null, secondary: null, readFailed: true, ...(reason ? { readFailedReason: reason } : {}) };
 }
 
-export function normalizeAccountUsage(rateLimits: AccountRateLimitsReadResult | null, model?: string): AccountUsage {
+export interface ModelAccountUsage extends AccountUsage {
+  readonly modelWindowUnknown?: true;
+}
+
+export function normalizeAccountUsage(
+  rateLimits: AccountRateLimitsReadResult | null,
+  model?: string,
+): ModelAccountUsage {
   const entries = rateLimits?.rateLimitsByLimitId
     ? Object.entries(rateLimits.rateLimitsByLimitId).filter((entry): entry is [string, AccountRateLimitResult] =>
         Boolean(entry[1]),
@@ -41,7 +48,7 @@ export function normalizeAccountUsage(rateLimits: AccountRateLimitsReadResult | 
   const tertiary = normalizeUsageWindow(rateLimits?.tertiary);
   if (tertiary && limits.length === 1 && limits[0]) limits[0] = { ...limits[0], tertiary };
 
-  return { limits };
+  return rateLimits?.modelWindowUnknown ? { limits, modelWindowUnknown: true } : { limits };
 }
 
 function normalizeUsageGroup(group: AccountRateLimitGroupResult): AccountUsageGroup {

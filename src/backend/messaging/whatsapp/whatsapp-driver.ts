@@ -1,7 +1,7 @@
 import { chmod, copyFile, stat } from "node:fs/promises";
 import { extname } from "node:path";
 import { parseWhatsAppPhoneNumber } from "@openbot/contracts/ipc";
-import { sourceText } from "@openbot/i18n/source";
+import { sourceText, sourceTranslateFor } from "@openbot/i18n/source";
 import { WhatsAppStoreUnreadable } from "@openbot/whatsapp/auth-store";
 import {
   type AnyMessageContent,
@@ -30,6 +30,7 @@ import {
   type RecentMessages,
   type StatusReaction,
   WhatsAppAnswerPartlySent,
+  WhatsAppFailureSend,
   WhatsAppPostUnconfirmed,
   WhatsAppRefusedError,
 } from "../messaging-types";
@@ -51,6 +52,7 @@ import { WhatsAppTransport } from "./whatsapp-transport";
 const WHATSAPP_FILE_BYTES_LIMIT = 64 * 1024 * 1024;
 const WHATSAPP_CAPTION_LIMIT = 1_024;
 const WHATSAPP_POST_STOPS = new Set([
+  "place_unknown",
   "place_not_allowed",
   "place_read_only",
   "no_account",
@@ -173,10 +175,13 @@ class WhatsAppAdapter implements MessagingAdapter {
 
   readonly post = Effect.fnUntraced(function* (this: WhatsAppAdapter, target: MessageTarget, body: MessageBody) {
     yield* this.#checkPlace(target.platformChannelId);
-    const sent = yield* this.#send(target, {
-      text: this.#statusText(body),
-      ...this.#mentions(body.text),
-    });
+    const failureNotice = yield* WhatsAppFailureSend;
+    const sent = yield* this.#send(
+      target,
+      failureNotice
+        ? { text: body.text, linkPreview: null }
+        : { text: this.#statusText(body), ...this.#mentions(body.text) },
+    );
     if (body.buttons?.length)
       this.#handle.chats.rememberMenu(sent, {
         chatJid: target.platformChannelId,
@@ -195,8 +200,9 @@ class WhatsAppAdapter implements MessagingAdapter {
     if (!body.buttons?.length) this.#handle.chats.forgetMenu(messageId);
     const sentAt = this.#sentAt.get(messageId);
     if (sentAt === undefined || Date.now() - sentAt > EDIT_WINDOW_MS) return yield* this.post(target, body);
+    const failureNotice = yield* WhatsAppFailureSend;
     yield* this.#session().send(target.platformChannelId, {
-      text: this.#statusText(body),
+      ...(failureNotice ? { text: body.text, linkPreview: null } : { text: this.#statusText(body) }),
       edit: this.#ownKey(target, messageId),
     });
     return messageId;
@@ -220,11 +226,13 @@ class WhatsAppAdapter implements MessagingAdapter {
     on: boolean,
   ) {
     const facts = this.#handle.chats.keyOf(messageId);
+    const saved = !facts && isJidGroup(target.platformChannelId) ? this.#handle.store.getPost(messageId) : null;
+    const participant = facts?.participant ?? (saved?.chatJid === target.platformChannelId ? saved.participant : null);
     const key: WAMessageKey = {
       remoteJid: target.platformChannelId,
       id: messageId,
       fromMe: facts?.fromMe ?? false,
-      ...(facts?.participant ? { participant: facts.participant } : {}),
+      ...(participant ? { participant } : {}),
     };
     yield* this.#session().send(target.platformChannelId, { react: { text: on ? REACTIONS[reaction] : "", key } });
   });
@@ -534,7 +542,12 @@ class WhatsAppAdapter implements MessagingAdapter {
       const allowed = isJidGroup(chatJid)
         ? rules.groups.has(chatJid)
         : user === identity.number || (user !== null && allowsContact(rules, user));
-      if (!allowed) return Effect.fail(new MessagingAdapterError({ cause: new Error("place_not_allowed") }));
+      if (!allowed) {
+        const unknown = !isJidGroup(chatJid) && parseWhatsAppPhoneNumber(user) === null;
+        return Effect.fail(
+          new MessagingAdapterError({ cause: new Error(unknown ? "place_unknown" : "place_not_allowed") }),
+        );
+      }
       return isReadOnlyChat(rules, chatJid)
         ? Effect.fail(new MessagingAdapterError({ cause: new Error("place_read_only") }))
         : Effect.void;
@@ -581,9 +594,10 @@ class WhatsAppAdapter implements MessagingAdapter {
 
   #statusText(body: MessageBody): string {
     const actions = new Set(body.buttons?.map((button) => button.action));
+    const t = sourceTranslateFor(this.#runtime.policy.locale());
     const menu = [
-      actions.has("accept") && actions.has("decline") ? sourceText("status.messaging.whatsappApprovalMenu") : "",
-      actions.has("stop") ? sourceText("status.messaging.whatsappStopMenu") : "",
+      actions.has("accept") && actions.has("decline") ? t("status.messaging.whatsappApprovalMenu") : "",
+      actions.has("stop") ? t("status.messaging.whatsappStopMenu") : "",
     ].filter(Boolean);
     return [whatsAppText(body.text), ...menu].join("\n\n");
   }

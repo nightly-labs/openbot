@@ -133,6 +133,7 @@ export const messages = {
     "Bir modelin bağlam penceresi {min} ile {max} arasında tam sayı bir token sayısı olmalıdır.",
   "error.provider.maxOutputInvalid":
     "Bir modelin en fazla çıktısı {min} ile {max} arasında tam sayı bir token sayısı olmalıdır.",
+  "error.provider.maxOutputAboveWindow": "Bir modelin en fazla çıktısı, bağlam penceresinden küçük olmalı.",
   "error.provider.reasoningEffortsInvalid": "Bir modelin efor düzeyleri geçerli değil.",
   "error.provider.inputsInvalid": "Bir modelin girdi türleri geçerli değil.",
   "error.provider.headersTooMany": "Başlık sayısı fazla.",
@@ -347,6 +348,8 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} turu yanıt vermeden bitirdi. Kanalda görevi yeniden çalıştırmak için Devam et'e, başka bir üyeye vermek için Yeniden ata'ya tıklayın.",
   "error.provider.acpProcessStopped": "{provider} yanıt vermeden önce durdu. Mesajı yeniden gönderin.",
+  "error.provider.acpProcessStoppedWithOutput":
+    "{provider} yanıt vermeden önce durdu. Mesajı yeniden gönderin. Yazdığı: {detail}",
   "error.provider.lowMemoryStopped":
     "{provider}, bu sunucunun belleği azken durdu. Aynı anda daha az ajanın çalışmasını sağlayın, sonra mesajı yeniden gönderin.",
   "error.provider.lowMemoryStoppedHosted":

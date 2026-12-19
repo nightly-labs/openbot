@@ -201,6 +201,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "Ein Agent kann bis zu {limit} Erinnerungen haben.",
   "error.backend.agentMemoryLimitReached":
     "Du hast {saved} von {limit} Erinnerungen. Um Platz zu schaffen, aktualisiere eine Erinnerung über ihre memoryId mit dem kombinierten Text zweier verwandter Erinnerungen und vergiss dann die andere, oder vergiss eine Erinnerung, die nicht mehr stimmt. Versuche es dann erneut.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "Du hast {saved} von {limit} Erinnerungen. Wenn diese Erinnerung gespeichert wird, kommt die am längsten nicht genutzte Erinnerung ins Archiv. search_memories findet auch archivierte Erinnerungen und stellt sie wieder her.",
+  "error.backend.agentMemoryArchiveFull":
+    "Dieser Agent hat {limit} Erinnerungen, und keine davon kann ins Archiv verschoben werden. Lösche oder archiviere zuerst eine Erinnerung.",
   "error.backend.agentMemoryLimitExceeded":
     "Du hast {saved} Erinnerungen, und das Limit ist {limit}. Der Benutzer hat das Limit unter die Zahl der gespeicherten Erinnerungen gesetzt. Vergiss keine Erinnerungen, um Platz zu schaffen. Sag dem Benutzer, dass diese Erinnerung nicht gespeichert wurde.",
   "error.backend.channelHistoryArriving":
@@ -465,6 +469,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Dieser Ordner kann nicht dorthin verschoben werden.",
   "error.backend.dashboardCardLimit": "Das Dashboard kann nur {limit} Karten enthalten.",
   "error.backend.dashboardCardGone": "Die Karte existiert nicht oder wurde bereits entfernt.",
+  "error.backend.customWidgetLimit": "Dieser Server kann nur {limit} Home-Bildschirm-Widgets speichern.",
+  "error.backend.customWidgetGone": "Das Widget existiert nicht oder wurde bereits entfernt.",
+  "error.backend.customWidgetPictureGone": "Das Widget-Bild existiert nicht oder wurde bereits ersetzt.",
   "error.backend.dashboardCardSize": "Die Karte kann diese Größe nicht haben.",
   "error.backend.dashboardChart": "Das Diagramm auf der Karte ist ungültig.",
   "error.backend.dashboardContent": "Titel oder Inhalt der Karte ist leer oder zu lang.",
@@ -475,6 +482,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Melde dich bei OpenBot an, um eine Seite zu veröffentlichen.",
   "error.backend.dashboardPageContent":
     "Titel oder Text der Seite ist leer oder zu lang, oder ihre Quellen oder Routine sind ungültig.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot verbirgt Geheimnisse, wenn es eine Seite zeigt, und würde einen Teil von {field} in Zeile {line}, Zeichen {column} verbergen. Dort kann ein gespeichertes Passwort, eine PIN oder ein Schlüssel Teil eines Wortes oder einer Farbe sein, oder ein Feld hat dort einen geheimen Namen wie key. Ändere diese Stelle und schreibe die Seite dann erneut.",
   "error.backend.workflowFolderLimit": "Ein Server kann bis zu {limit} Workflow-Ordner haben.",
   "error.backend.workflowFolderPlacementLimit": "In den Ordnern sind zu viele Workflows.",
   "error.backend.sectionNameDuplicate": "Abschnittsnamen müssen eindeutig sein.",
@@ -486,6 +495,10 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Der geteilte Pfad ist ein Ordner, keine Datei.",
   "error.backend.pathIsFolder":
     "Dieser Link führt zu einem Ordner, nicht zu einer Datei. Bitte den Agenten um einen Link zu einer Datei im Ordner.",
+  "error.backend.spreadsheetTooLarge":
+    "Diese Arbeitsmappe ist zu groß, um sie hier zu bearbeiten. Öffne sie in einer anderen App.",
+  "error.backend.spreadsheetSheetMissing": "Dieses Blatt ist nicht mehr in der Arbeitsmappe. Öffne die Datei erneut.",
+  "error.backend.spreadsheetEditFailed": "OpenBot konnte diese Arbeitsmappe nicht ändern.",
   "error.backend.sharedPathNotFile": "Der geteilte Pfad ist keine Datei.",
   "error.backend.workspaceFileOutside": "Die Arbeitsbereichsdatei muss im Arbeitsbereich des Agenten liegen.",
   "error.backend.workspacePathNotFile": "Der Arbeitsbereichspfad ist keine Datei.",
@@ -639,8 +652,11 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Der Entwurf hat sich geändert, nachdem OpenBot ihn gezeigt hat, und wurde nicht gesendet. Bitte den Agenten, ihn erneut zu zeigen.",
   "error.backend.gmailSendFailed": "Gmail hat den Entwurf nicht gesendet: {reason}",
+  "error.backend.outlookSendFailed": "Outlook hat den Entwurf nicht gesendet: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} ist für diesen Agenten nicht angemeldet. Bitte den Nutzer, sich in deinen Einstellungen erneut anzumelden.",
+  "error.backend.memorySourceUnavailable":
+    "{name} ist für diesen Agenten nicht verfügbar. Bitte den Nutzer, es in deinen Einstellungen erneut zu verbinden.",
   "error.backend.webhookDomainInvalid": "Gib einen Domainnamen ein, zum Beispiel hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot konnte https://{domain} nicht erreichen. Prüfe den DNS-Eintrag und das TLS-Zertifikat und versuche es erneut.",

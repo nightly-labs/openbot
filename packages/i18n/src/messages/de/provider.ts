@@ -310,6 +310,8 @@ export const messages = {
   "provider.settings.accountsPooledDescription": "{count} von {max}. Agenten teilen sich diese Konten.",
   "provider.settings.disconnectTitle": "{name} trennen?",
   "provider.settings.disconnectOthers": "Die anderen {provider}-Konten warten, bis du {provider} wieder verbindest.",
+  "provider.settings.disconnectBackup":
+    "{agents} nutzen ein Ersatzmodell, wenn eines bereit ist. Sonst laufen sie erst wieder, wenn du dich erneut anmeldest.",
   "provider.settings.disconnectLocal":
     "OpenBot meldet {provider} auf diesem Computer ab. Die {provider}-CLI in deinem Terminal wird auch abgemeldet.",
   "provider.settings.disconnectHost": "OpenBot meldet {provider} auf dem Server ab.",

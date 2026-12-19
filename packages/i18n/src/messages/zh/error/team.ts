@@ -98,6 +98,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "当前连接不支持文件夹嵌套。",
   "error.team.libraryFoldersUnsupported": "当前连接不支持资料库文件夹。",
   "error.team.dashboardUnsupported": "当前连接不支持仪表板。",
+  "error.team.customWidgetsUnsupported": "此连接不支持主屏幕小组件。",
   "error.team.dashboardPagesUnsupported": "当前连接不支持仪表板页面。",
   "error.team.workflowFoldersUnsupported": "此连接不支持工作流文件夹。",
   "error.team.agentNotificationLevelsUnsupported":
@@ -111,6 +112,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "此连接不支持压缩上下文。",
   "error.team.messageDeleteUnsupported": "此连接不支持删除消息。",
   "error.team.workspaceDirectoryUnsupported": "此连接不支持显示文件夹。",
+  "error.team.spreadsheetCellsUnsupported": "此连接不支持编辑电子表格。",
   "error.team.conversationFileSearchUnsupported": "此连接不支持搜索文件。",
   "error.team.threadMessageSearchUnsupported": "当前连接不支持搜索支线对话。",
   "error.team.sideQuestionUnsupported": "此连接不支持顺带提问。",
@@ -141,6 +143,7 @@ export const messages = {
   "error.team.localServersUnsupported": "当前连接不支持此电脑上的服务器。",
   "error.team.routineResultsUnsupported": "此连接不支持自动化任务的结果去向。",
   "error.team.agentMemoryLimitUnsupported": "此连接不支持助手的记忆上限。",
+  "error.team.agentMemoryArchiveUnsupported": "此服务器无法归档记忆。请更新服务器。",
   "error.team.agentFoldersUnsupported": "当前连接不支持助手的文件夹。",
   "error.team.channelFoldersUnsupported": "当前连接不支持频道的文件夹。",
   "error.team.folderUnavailable": "此文件夹在主机电脑上不可用。",

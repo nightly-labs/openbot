@@ -255,3 +255,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.messaging-status-fields {
+  display: grid;
+  min-width: 0;
+  gap: var(--openbot-space-3);
+  padding: var(--openbot-space-3) var(--openbot-space-4);
+}
+
+.messaging-status-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--openbot-space-2);
+}

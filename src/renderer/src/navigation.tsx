@@ -1,3 +1,4 @@
+import { createVisibleMessageSearch } from "@openbot/team-client/conversation-visibility";
 import type { GlobalSearchPage } from "@openbot/ui/components/GlobalSearch";
 import type { AgentMessage } from "@openbot/ui/data";
 import { DRAFT_THREAD_ID, MAIN_THREAD_ID } from "@openbot/ui/features/conversation/threads/thread-types";
@@ -6,7 +7,7 @@ import { createEffect, createSignal, onSettled, untrack } from "solid-js";
 import { desktopAnalytics } from "./analytics";
 import { toAgentMessage } from "./app-message-projection";
 import { appPort } from "./app-port";
-import { type ChatHistoryEntry, chatHistoryShortcut, createChatHistory } from "./chat-history";
+import { type ChatHistoryEntry, createChatHistory } from "./chat-history";
 import { useAgentTasks } from "./features/agent-tasks/agent-tasks-context";
 import { useAgentThreads } from "./features/agent-threads/agent-threads-context";
 import { useAgents } from "./features/agents/agents-context";
@@ -17,6 +18,7 @@ import { useServers } from "./features/servers/servers-context";
 import { usePresence } from "./features/team/team-context";
 import { useWindowPage } from "./features/window/window-page-context";
 import { createGlobalSearchVisibility } from "./global-search-visibility";
+import { createShortcut, insideOverlay } from "./keyboard-shortcut-preference";
 import { usePlatform } from "./platform";
 import { createScopeGuard } from "./scope-lifetime";
 import { createSimpleContext } from "./simple-context";
@@ -112,6 +114,7 @@ const Navigation = createSimpleContext({
       await openDirectConversation(memberId);
     }
 
+    const searchVisibleGlobalMessages = createVisibleMessageSearch();
     const searchHitThreads = new Map<string, string>();
     const searchHitKey = (agentId: string, messageId: string) => `${agentId}\n${messageId}`;
 
@@ -121,12 +124,16 @@ const Navigation = createSimpleContext({
     ): Promise<GlobalSearchPage<{ agentId: string; message: AgentMessage }>> {
       const analytics = desktopAnalytics.scope();
       try {
-        const page = await appPort().agent.searchConversationMessages({
-          query,
-          ...(cursor === undefined ? {} : { cursor }),
-          limit: 100,
-          includeSideThreads: true,
-        });
+        const page = await searchVisibleGlobalMessages(
+          (next) =>
+            appPort().agent.searchConversationMessages({
+              query,
+              ...(next === undefined ? {} : { cursor: next }),
+              limit: 100,
+              includeSideThreads: true,
+            }),
+          cursor,
+        );
         if (cursor === undefined) searchHitThreads.clear();
         for (const result of page.results) {
           if (result.taskId) searchHitThreads.set(searchHitKey(result.agentId, result.message.id), result.taskId);
@@ -255,31 +262,17 @@ const Navigation = createSimpleContext({
     };
     const goForward = () => goInHistory(1);
 
-    const handledElsewhere = (event: Event): boolean =>
-      event.defaultPrevented ||
-      (event.target instanceof Element &&
-        event.target.closest("[role=dialog], [role=alertdialog], [role=menu]") !== null);
+    createShortcut("back", goBack);
+    createShortcut("forward", goForward);
 
     onSettled(() => {
-      const onKeyDown = (event: KeyboardEvent) => {
-        if (handledElsewhere(event)) return;
-        const command = chatHistoryShortcut(event);
-        if (!command) return;
-        event.preventDefault();
-        if (command === "back") goBack();
-        else goForward();
-      };
       const onMouseUp = (event: MouseEvent) => {
-        if (handledElsewhere(event)) return;
+        if (event.defaultPrevented || insideOverlay(event.target)) return;
         if (event.button === 3) goBack();
         else if (event.button === 4) goForward();
       };
-      window.addEventListener("keydown", onKeyDown);
       window.addEventListener("mouseup", onMouseUp);
-      return () => {
-        window.removeEventListener("keydown", onKeyDown);
-        window.removeEventListener("mouseup", onMouseUp);
-      };
+      return () => window.removeEventListener("mouseup", onMouseUp);
     });
 
     return {

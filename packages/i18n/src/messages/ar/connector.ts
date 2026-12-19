@@ -85,6 +85,17 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "تبقى الدردشات والملفات وذاكرة الوكلاء على {host}.",
   "connector.github.keepConnected": "إبقاء الاتصال",
   "connector.github.close": "إغلاق",
+  "connector.github.accountsTitle": "الحسابات",
+  "connector.github.accountsDescription": "يستخدم الوكلاء الحساب الذي يصل إلى كل مستودع. الحساب الأول هو الافتراضي.",
+  "connector.github.addAccount": "إضافة حساب",
+  "connector.github.addAccountHint": "فُتح GitHub في متصفحك. سجّل الدخول هناك بالحساب الذي تريد إضافته، ثم اكتب الرمز.",
+  "connector.github.removeAccount": "إزالة",
+  "connector.github.removeAccountLabel": "إزالة @{login}",
+  "connector.github.removeAccountConfirmTitle": "إزالة @{login}؟",
+  "connector.github.removeAccountConfirmDescription":
+    "يفقد الوكلاء المستودعات التي يصل إليها @{login} فقط. تبقى حسابات GitHub الأخرى متصلة.",
+  "connector.github.disconnectAllDescription": "يزيل قطع الاتصال كل حسابات GitHub من هذا الحاسوب.",
+  "connector.github.disconnectAllDescriptionHost": "يزيل قطع الاتصال كل حسابات GitHub من {host}.",
   "connector.dangerZone": "منطقة الخطر",
   "connector.statusUnknown": "غير معروف",
   "connector.readFailed": "تعذّر على OpenBot قراءة حالة هذا الاتصال.",
@@ -436,6 +447,10 @@ export const messages = {
   "connector.whatsapp.statusReactions": "تفاعلات الحالة",
   "connector.whatsapp.statusReactionsDescription":
     "يتفاعل OpenBot بـ 👀 عند وصول رسالة، وبـ ✅ عندما تصبح الإجابة جاهزة. أوقفها لعدم إرسال أي تفاعلات.",
+  "connector.whatsapp.privateGroupFailures": "إرسال إشعارات فشل المجموعات بشكل خاص",
+  "connector.whatsapp.privateGroupFailuresDescription":
+    "يرسل OpenBot الإشعار واسم المجموعة والوقت إلى «مراسلة نفسك». لا تتلقى المجموعة أي إشعار أو تفاعل ❌.",
+  "connector.whatsapp.failureLanguage": "لغة الإشعار",
   "connector.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "connector.whatsapp.orchestratorDescription":
     "يستقبل هذا الوكيل الرسائل الموجّهة إلى OpenBot من كل أرقامك المرتبطة. يجيب بنفسه عن الرسائل القصيرة، ويسند الأعمال الأخرى إلى الوكيل المناسب، ويجيب في WhatsApp.",

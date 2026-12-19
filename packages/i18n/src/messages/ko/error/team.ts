@@ -101,6 +101,7 @@ export const messages = {
   "error.team.sidebarFoldersUnsupported": "이 연결에서는 폴더 안의 폴더를 지원하지 않아요.",
   "error.team.libraryFoldersUnsupported": "이 연결에서는 라이브러리 폴더를 지원하지 않아요.",
   "error.team.dashboardUnsupported": "이 연결에서는 대시보드를 지원하지 않아요.",
+  "error.team.customWidgetsUnsupported": "이 연결은 홈 화면 위젯을 지원하지 않습니다.",
   "error.team.dashboardPagesUnsupported": "이 연결에서는 대시보드 페이지를 지원하지 않아요.",
   "error.team.workflowFoldersUnsupported": "이 연결은 워크플로 폴더를 지원하지 않아요.",
   "error.team.agentNotificationLevelsUnsupported":
@@ -116,6 +117,7 @@ export const messages = {
   "error.team.contextCompactUnsupported": "이 연결에서는 컨텍스트 압축을 지원하지 않아요.",
   "error.team.messageDeleteUnsupported": "이 연결은 메시지 삭제를 지원하지 않아요.",
   "error.team.workspaceDirectoryUnsupported": "이 연결에서는 폴더 표시를 지원하지 않아요.",
+  "error.team.spreadsheetCellsUnsupported": "이 연결에서는 스프레드시트 편집을 지원하지 않습니다.",
   "error.team.conversationFileSearchUnsupported": "이 연결에서는 파일 검색을 지원하지 않아요.",
   "error.team.threadMessageSearchUnsupported": "이 연결에서는 사이드 스레드 검색을 지원하지 않아요.",
   "error.team.sideQuestionUnsupported": "이 연결에서는 사이드 질문을 지원하지 않아요.",
@@ -150,6 +152,7 @@ export const messages = {
   "error.team.localServersUnsupported": "이 연결은 이 컴퓨터의 서버를 지원하지 않습니다.",
   "error.team.routineResultsUnsupported": "이 연결에서는 루틴 결과 전송 위치를 지원하지 않아요.",
   "error.team.agentMemoryLimitUnsupported": "이 연결에서는 에이전트 메모리 한도를 지원하지 않아요.",
+  "error.team.agentMemoryArchiveUnsupported": "이 서버는 메모리를 보관할 수 없어요. 서버를 업데이트하세요.",
   "error.team.agentFoldersUnsupported": "이 연결에서는 에이전트 폴더를 지원하지 않아요.",
   "error.team.channelFoldersUnsupported": "이 연결에서는 채널 폴더를 지원하지 않아요.",
   "error.team.folderUnavailable": "이 폴더는 호스트 컴퓨터에서 사용할 수 없어요.",

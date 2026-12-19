@@ -1,7 +1,15 @@
 import { resolve } from "node:path";
 import { chromium } from "playwright-core";
 
-const scenarios = ["direct", "blocked", "rejected", "stalled", "answer-failed", "both-failed"] as const;
+const scenarios = [
+  "direct",
+  "early-candidate",
+  "blocked",
+  "rejected",
+  "stalled",
+  "answer-failed",
+  "both-failed",
+] as const;
 
 interface DesktopConnection {
   scenario: (typeof scenarios)[number];
@@ -50,6 +58,30 @@ async function connectDesktop({ scenario, signalUrl, host, client }: DesktopConn
     });
   connect("host", host);
   await next("signal-ready", "host");
+  const direct = scenario === "direct" || scenario === "early-candidate";
+  let sentCandidateFirst = false;
+  if (scenario === "early-candidate") {
+    const sendFrame = WebSocket.prototype.send;
+    let offer: string | undefined;
+    WebSocket.prototype.send = function (data) {
+      if (typeof data !== "string") return sendFrame.call(this, data);
+      const frame = JSON.parse(data);
+      if (frame.type === "hello") {
+        delete frame.teamRelay;
+        return sendFrame.call(this, JSON.stringify(frame));
+      }
+      if (frame.type === "offer") {
+        offer = data;
+        return;
+      }
+      sendFrame.call(this, data);
+      if (frame.type === "ice-candidate" && offer) {
+        sentCandidateFirst = true;
+        WebSocket.prototype.send = sendFrame;
+        sendFrame.call(this, offer);
+      }
+    };
+  }
   if (scenario === "answer-failed")
     RTCPeerConnection.prototype.createAnswer = () => Promise.reject<never>(new Error("RTC answer failed"));
   if (scenario === "both-failed") {
@@ -70,7 +102,8 @@ async function connectDesktop({ scenario, signalUrl, host, client }: DesktopConn
     return "The client detected failure of both paths";
   }
   const caller = await next("peer-connected", "client");
-  if (caller.localFingerprint?.startsWith("team-relay-v1:") !== (scenario !== "direct"))
+  if (scenario === "early-candidate" && !sentCandidateFirst) throw new Error("Missing early ICE candidate.");
+  if (caller.localFingerprint?.startsWith("team-relay-v1:") !== !direct)
     throw new Error("The client chose the wrong connection.");
   send({ type: "send", peerId: "client", channel: "rpc", data: "first" });
   const receiver = await next("peer-connected", incoming.peerId);
@@ -94,7 +127,7 @@ async function connectDesktop({ scenario, signalUrl, host, client }: DesktopConn
   await next("peer-disconnected", incoming.peerId);
   send({ type: "disconnect", peerId: "client" });
   send({ type: "disconnect", peerId: "host" });
-  return `${scenario} WebRTC used ${scenario === "direct" ? "direct channels" : "the WebSocket relay"}`;
+  return `${scenario} WebRTC used ${direct ? "direct channels" : "the WebSocket relay"}`;
 }
 
 export async function checkDesktopRelay(signalUrl: string, tickets: () => Promise<{ host: string; client: string }>) {

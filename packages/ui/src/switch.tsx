@@ -267,6 +267,7 @@ export interface SwitchFieldProps extends Omit<SwitchProps<"div">, "aria-label" 
   switchClass?: string;
   id?: string;
   label: JSX.Element;
+  labelAction?: JSX.Element;
   description?: JSX.Element;
 }
 
@@ -274,14 +275,24 @@ export function SwitchField(props: SwitchFieldProps): JSX.Element {
   const generatedId = `switch-field-${createUniqueId()}`;
   const switchId = () => props.id ?? generatedId;
   const descriptionId = () => `${switchId()}-description`;
-  const others = omit(props, "class", "switchClass", "id", "label", "description");
+  const others = omit(props, "class", "switchClass", "id", "label", "labelAction", "description");
+  const label = () => (
+    <label class="ui-switch-label" for={switchId()} onPointerDown={(event) => event.preventDefault()}>
+      {props.label}
+    </label>
+  );
 
   return (
     <div class={cx("ui-switch-field", props.class)}>
       <span class="ui-switch-copy">
-        <label class="ui-switch-label" for={switchId()} onPointerDown={(event) => event.preventDefault()}>
-          {props.label}
-        </label>
+        <Show when={props.labelAction} fallback={label()}>
+          {(action) => (
+            <span class="ui-switch-heading">
+              {label()}
+              {action()}
+            </span>
+          )}
+        </Show>
         <Show when={props.description}>
           <span id={descriptionId()} class="ui-switch-description">
             {props.description}

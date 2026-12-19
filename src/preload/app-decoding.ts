@@ -20,6 +20,8 @@ import {
   type CustomServerCheckoutResult,
   parseCustomServerCheckoutResult,
 } from "@openbot/contracts/custom-server-plans";
+import { type EmailLink, emailLinkFromParts } from "@openbot/contracts/email-links";
+import { isFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import {
   type HostedServerCatalog,
   type HostedServerList,
@@ -147,6 +149,7 @@ import {
   type SpeechAudio,
   type SpeechModelStatus,
   type SpeechSettings,
+  type TelemetryPreference,
   UPDATE_PHASES,
   type UpdatePreference,
   type UpdateStatus,
@@ -200,7 +203,9 @@ export function decodeAppInfo(value: unknown): AppInfo {
     variant,
     analyticsCaptureUrl,
     analyticsInstallId,
+    telemetryOff,
     softwareRendering,
+    meetEnabled,
     hourCycle,
     aboveAppsSupport,
     dynamicIslandUnavailable,
@@ -211,6 +216,8 @@ export function decodeAppInfo(value: unknown): AppInfo {
     throw new Error("Invalid analytics capture URL.");
   if (analyticsInstallId !== undefined && !isString(analyticsInstallId))
     throw new Error("Invalid analytics install ID.");
+  if (telemetryOff !== undefined && telemetryOff !== true) throw new Error("Invalid telemetry switch.");
+  if (meetEnabled !== undefined && !isBoolean(meetEnabled)) throw new Error("Invalid Meet availability.");
   if (softwareRendering !== undefined && !isBoolean(softwareRendering))
     throw new Error("Invalid software rendering flag.");
   if (hourCycle !== undefined && !isOneOf(["h12", "h23"] as const, hourCycle)) throw new Error("Invalid hour cycle.");
@@ -228,6 +235,8 @@ export function decodeAppInfo(value: unknown): AppInfo {
     variant,
     ...(analyticsCaptureUrl === undefined ? {} : { analyticsCaptureUrl }),
     ...(analyticsInstallId === undefined ? {} : { analyticsInstallId }),
+    ...(telemetryOff === undefined ? {} : { telemetryOff }),
+    ...(meetEnabled === undefined ? {} : { meetEnabled }),
     ...(softwareRendering === undefined ? {} : { softwareRendering }),
     ...(hourCycle === undefined ? {} : { hourCycle }),
     ...(aboveAppsSupport === undefined ? {} : { aboveAppsSupport }),
@@ -252,6 +261,10 @@ export function decodeAppSetupState(value: unknown): AppSetupState {
 
 export function decodeAnalyticsPreference(value: unknown): AnalyticsPreference {
   return { enabled: requiredBoolean(decodeRecord(value, "analytics preference"), "enabled") };
+}
+
+export function decodeTelemetryPreference(value: unknown): TelemetryPreference {
+  return { off: requiredBoolean(decodeRecord(value, "telemetry preference"), "off") };
 }
 
 export const decodeApprovalAutomationPreference: (value: unknown) => ApprovalAutomationPreference = guardedDecoder(
@@ -403,8 +416,17 @@ function decodeCentralAuthUser(value: unknown): CentralAuthUser {
     name: nullableString(user, "name"),
     avatarUrl: nullableString(user, "avatarUrl"),
     ...optionalAnalyticsEnabled(user),
+    ...optionalFollowUpPreferences(user),
     ...optionalChatColor(user),
   };
+}
+
+function optionalFollowUpPreferences(user: DynamicRecord): Pick<CentralAuthUser, "followUpPreferences"> {
+  const { followUpPreferences } = user;
+  if (followUpPreferences === undefined) return {};
+  if (followUpPreferences !== null && !isFollowUpPreferences(followUpPreferences))
+    throw new Error("Invalid personal follow-up preferences.");
+  return { followUpPreferences };
 }
 
 function optionalChatColor(user: DynamicRecord): Pick<CentralAuthUser, "chatColor"> {
@@ -485,9 +507,10 @@ export function decodeMobileConnectedDevices(value: unknown): MobileConnectedDev
 
 export function decodeAccountSessions(value: unknown): AccountSession[] {
   return decodeList(value, "account session list", (session) => {
-    const { kind, hostedServer } = session;
+    const { kind, hostedServer, revocable } = session;
     if (!isOneOf(["desktop", "mobile"] as const, kind)) throw new Error("Invalid kind.");
     if (hostedServer !== undefined && !isBoolean(hostedServer)) throw new Error("Invalid hostedServer.");
+    if (revocable !== undefined && !isBoolean(revocable)) throw new Error("Invalid revocable.");
     return {
       sessionId: requiredString(session, "sessionId"),
       name: requiredString(session, "name"),
@@ -496,6 +519,7 @@ export function decodeAccountSessions(value: unknown): AccountSession[] {
       connectedAt: requiredNumber(session, "connectedAt"),
       lastActiveAt: requiredNumber(session, "lastActiveAt"),
       ...(hostedServer === undefined ? {} : { hostedServer }),
+      ...(revocable === undefined ? {} : { revocable }),
     };
   });
 }
@@ -550,6 +574,7 @@ export function decodeAppBehaviorPreference(value: unknown): AppBehaviorPreferen
   return {
     launchAtLogin: nullableBoolean(preference, "launchAtLogin"),
     keepRunningInBackground: nullableBoolean(preference, "keepRunningInBackground"),
+    showInDock: nullableBoolean(preference, "showInDock"),
     keepAwake: nullableBoolean(preference, "keepAwake"),
     keepAwakeOnBattery: nullableBoolean(preference, "keepAwakeOnBattery"),
     quitGuard: decodeQuitGuard(preference.quitGuard),
@@ -620,6 +645,10 @@ export function decodeNotificationOpenedEvent(value: unknown): NotificationOpene
     threadId: nullableString(opened, "threadId"),
     ...(opened.channelId === undefined ? {} : { channelId: requiredString(opened, "channelId") }),
   };
+}
+
+export function decodeFollowUpsOpenedEvent(value: unknown): { serverId: string } {
+  return { serverId: requiredString(decodeRecord(value, "opened follow-up notification"), "serverId") };
 }
 
 export function decodeWorkflowNotificationOpenedEvent(value: unknown): WorkflowNotificationOpenedEvent {
@@ -789,6 +818,12 @@ export function decodePendingAgentTemplate(value: unknown): string | null {
   return typeof value === "string" && isAgentTemplateId(value) ? value : null;
 }
 
+export function decodePendingEmailLink(value: unknown): EmailLink | null {
+  if (!isDynamicRecord(value) || !isString(value.serverId) || !isString(value.accountId) || !isString(value.messageId))
+    return null;
+  return emailLinkFromParts(value.serverId, value.accountId, value.messageId);
+}
+
 export function decodePendingMarketplaceListing(value: unknown): MarketplaceListingLink | null {
   if (!isDynamicRecord(value) || !isString(value.id)) return null;
   if (value.kind === "agent" && isMarketplaceAgentId(value.id)) return { kind: "agent", id: value.id };
@@ -909,6 +944,8 @@ export function decodeCreditMediaCatalog(value: unknown): CreditMediaCatalog {
   if (!catalog) throw new Error("Invalid credit media catalog response.");
   return catalog;
 }
+
+export const decodeLicenseReminderClaim = guardedDecoder(isBoolean, "license reminder claim");
 
 export function decodeLicenseState(value: unknown): LicenseState {
   const state = parseLicenseState(value);

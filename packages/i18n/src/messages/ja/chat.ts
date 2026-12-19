@@ -211,6 +211,10 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "マーケットプレイスのアプリを提案しました",
   "chat.marker.settingLink": "設定を表示しました",
   "chat.marker.dashboardPage": "ダッシュボードのページを表示しました",
+  "chat.marker.customWidgetCreated":
+    "ホーム画面ウィジェット「{name}」を作成しました。スマートフォンで OpenBot を開いて追加してください。",
+  "chat.marker.customWidgetUpdated":
+    "ホーム画面ウィジェット「{name}」を変更しました。スマートフォンに変更が表示されます。",
   "chat.dashboardPage.created": "ダッシュボードの新しいページ",
   "chat.dashboardPage.updated": "更新されたダッシュボードのページ",
   "chat.dashboardPage.shown": "ダッシュボードのページ",
@@ -259,6 +263,9 @@ export const messages = {
   "chat.marker.run.cancelled": "ルーティンはキャンセルされました",
   "chat.marker.runGroup.count": { other: "{count} 回の実行" },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": { other: "以前の更新 {count} 件" },
+  "chat.marker.activityGroup.show": { other: "以前の更新 {count} 件を表示" },
+  "chat.marker.activityGroup.hide": { other: "以前の更新 {count} 件を非表示" },
   "chat.marker.runGroup.show": { other: "{name} の {count} 回の実行を表示" },
   "chat.marker.runGroup.hide": { other: "{name} の {count} 回の実行を非表示" },
   "chat.marker.runGroup.runs": "完了した実行",

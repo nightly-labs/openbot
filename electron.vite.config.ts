@@ -54,6 +54,7 @@ export default defineConfig({
           "usage-report-worker": resolve("src/backend/database/usage-report-worker.ts"),
           "conversation-search-worker": resolve("src/backend/database/conversation-search-worker.ts"),
           "main-stall-stack-worker": resolve("src/main/main-stall-stack-worker.ts"),
+          "spreadsheet-cell-worker": resolve("src/main/spreadsheet-cell-worker.ts"),
         },
       },
     },

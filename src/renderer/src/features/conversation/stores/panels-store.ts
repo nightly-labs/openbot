@@ -59,6 +59,7 @@ export interface SidePanelFile {
 }
 
 export interface SidePanelState {
+  transcript?: { id: string; createdAt?: string | undefined };
   panes: readonly SidePanelPane[];
   selected: SidePanelPane | null;
   files: readonly SidePanelFile[];
@@ -394,6 +395,12 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     setRoutineSettingsRequest((current) => (current?.agentId === agentId ? null : current));
   }
 
+  function openMeetTranscript(id: string, createdAt: string | undefined): void {
+    const owner = conversationOwnerId(deps.props);
+    if (!owner) return;
+    updateSidePanel(owner, (state) => ({ ...state, transcript: { id, createdAt } }));
+    setActiveRightPanel("transcript", owner);
+  }
   function openSubagentPanel(subagentId: string): void {
     const agentId = conversationOwnerId(deps.props);
     if (!agentId) return;
@@ -835,7 +842,8 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
   onCleanup(() => clearTimeout(refreshTimer));
 
   let refreshRequest = 0;
-  function refreshSidebarFilePreview() {
+  function refreshSidebarFilePreview(options: { afterEdit?: boolean } = {}) {
+    const maxBytes = options.afterEdit ? {} : { maxBytes: FILE_PREVIEW_REFRESH_BYTES };
     const file = deps.sidebarFilePreview();
     if (!file || !filePreviewOpen() || file.source.kind === "attachment") return;
     const { ownerAgentId, source } = file;
@@ -859,16 +867,16 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     }
     const read =
       source.kind === "shared"
-        ? agent.previewSharedFile({ path: source.path, maxBytes: FILE_PREVIEW_REFRESH_BYTES })
+        ? agent.previewSharedFile({ path: source.path, ...maxBytes })
         : agent.previewWorkspaceFile({
             agentId: source.agentId,
             path: source.path,
-            maxBytes: FILE_PREVIEW_REFRESH_BYTES,
+            ...maxBytes,
           });
     void read.then(
       (preview) => {
         const overLimit = preview.bytes === null && file.preview?.bytes;
-        if (!current() || overLimit || (file.preview && samePreview(preview, file.preview))) {
+        if (!current() || overLimit || (!options.afterEdit && file.preview && samePreview(preview, file.preview))) {
           releaseFilePreviewPage(preview.pageUrl);
           return;
         }
@@ -973,6 +981,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     removeSplitPane,
     moveSidePanelPane,
     panelSubagentId,
+    openMeetTranscript,
     openSubagentPanel,
     panelThreadId,
     openPanelThread,
@@ -1017,6 +1026,7 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     downloadMessageImageFile,
     revealSidebarFile,
     clearSidebarFilePreview,
+    refreshSidebarFilePreview,
   };
 }
 

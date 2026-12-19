@@ -1,4 +1,9 @@
-import { SIDEBAR_UNASSIGNED_SECTION_ID, type SidebarLayoutSnapshot } from "@openbot/contracts/ipc";
+import {
+  SIDEBAR_UNASSIGNED_SECTION_ID,
+  type SidebarLayoutSnapshot,
+  sidebarFolderAncestors,
+  sidebarFolderParents,
+} from "@openbot/contracts/ipc";
 import type { SidebarPinnedItem } from "./sidebar-pins";
 
 export function sortByLayoutOrder<T extends { id: string }>(items: readonly T[], agentOrder: readonly string[]): T[] {
@@ -75,4 +80,22 @@ export function sidebarAgentOrder<T extends { id: string }>(
     ];
   };
   return [...pinned, ...sectionIds.flatMap(sectionAgents), ...hidden];
+}
+
+export function sidebarAgentJumpOrder(
+  agents: readonly { id: string }[],
+  view: {
+    layout: SidebarLayoutSnapshot;
+    pinnedItems: readonly SidebarPinnedItem[];
+    collapsedSectionIds: readonly string[];
+  },
+): string[] {
+  if (!view.collapsedSectionIds.length || !view.layout.sections.length) return agents.map((agent) => agent.id);
+  const collapsed = new Set(view.collapsedSectionIds);
+  const parents = sidebarFolderParents(view.layout);
+  const sectionOf = sidebarSectionResolver(view.layout);
+  const pinned = new Set(view.pinnedItems.flatMap((item) => (item.kind === "agent" ? [item.id] : [])));
+  const folderClosed = (sectionId: string) =>
+    [sectionId, ...sidebarFolderAncestors(parents, sectionId)].some((id) => collapsed.has(id));
+  return agents.flatMap((agent) => (pinned.has(agent.id) || !folderClosed(sectionOf(agent.id)) ? [agent.id] : []));
 }

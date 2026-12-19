@@ -126,6 +126,12 @@ export const messages = {
   "routine.history.range": "{from} – {until}",
   "routine.history.activityFailed": "Impossible de charger les requêtes du webhook.",
 
+  "routine.card.running": { one: "{count} routine en cours", other: "{count} routines en cours" },
+  "routine.card.ran": { one: "{count} routine exécutée", other: "{count} routines exécutées" },
+  "routine.card.settings": "Paramètres de la routine",
+  "routine.card.stopped": { one: "{count} arrêtée", other: "{count} arrêtées" },
+  "routine.card.progressLabel": "Routines terminées",
+  "routine.card.actions": "Autres actions pour {name}",
   "routine.runStatus.queued": "En file d’attente",
   "routine.runStatus.running": "En cours",
   "routine.runStatus.needsAttention": "Action requise",
@@ -232,6 +238,9 @@ export const messages = {
   "routine.calendar.loadFailed": "Impossible de charger les routines.",
   "routine.calendar.tomorrowAt": "Demain à {time}",
   "routine.calendar.entryMeta": "{when} · {schedule} · {status}",
+  "routine.calendar.workflowRunLabel": "Workflow {name}, {time}, {status}",
+  "routine.calendar.openWorkflow": "Ouvrir le workflow {name}",
+  "routine.calendar.workflowEntryMeta": "Workflow · {when} · {schedule} · {status}",
   "routine.calendar.openAgent": "Ouvrir {name}",
   "routine.calendar.completed": "Terminée",
   "routine.calendar.new": "Nouvelle routine",
@@ -313,6 +322,10 @@ export const messages = {
   "routine.webhook.secretWarning": "Copiez ce secret maintenant. Il ne sera plus affiché.",
   "routine.webhook.secretHidden": "Masqué",
   "routine.webhook.copySecret": "Copier le secret",
+  "routine.webhook.secretUrl": "URL avec secret",
+  "routine.webhook.copySecretUrl": "Copier l’URL avec secret",
+  "routine.webhook.secretUrlHint":
+    "Donnez cette URL à un expéditeur qui ne peut pas créer la signature OpenBot, comme Tally ou Gumroad. Elle accepte tout corps JSON ou un corps de formulaire.",
   "routine.webhook.regenerateSecret": "Régénérer le secret de signature",
   "routine.webhook.regenerateTitle": "Régénérer le secret de signature ?",
   "routine.webhook.regenerateDescription":
@@ -345,6 +358,7 @@ export const messages = {
   "routine.settings.missedPolicy.skip": "Ignorer cette exécution",
   "routine.settings.missedPolicy.runOnce": "Exécuter une fois à l’ouverture d’OpenBot",
   "routine.settings.runInThread": "Exécuter dans un fil séparé",
+  "routine.settings.keepReportsInThread": "Garder les rapports dans le fil de la routine",
   "routine.settings.runInSaveFailed": "La routine est enregistrée, mais pas son réglage de fil séparé. Réessayez.",
   "routine.settings.checkScript.label": "Script de vérification",
   "routine.settings.checkScript.help":

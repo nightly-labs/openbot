@@ -282,6 +282,9 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "Zaproponowano aplikację z Marketplace",
   "chat.marker.settingLink": "Pokazano ustawienie",
   "chat.marker.dashboardPage": "Pokazano stronę Pulpitu",
+  "chat.marker.customWidgetCreated":
+    "Utworzono widżet ekranu głównego {name}. Otwórz OpenBot na telefonie, aby go dodać.",
+  "chat.marker.customWidgetUpdated": "Zmieniono widżet ekranu głównego {name}. Telefon pokazuje zmianę.",
   "chat.dashboardPage.created": "Nowa strona Pulpitu",
   "chat.dashboardPage.updated": "Zaktualizowana strona Pulpitu",
   "chat.dashboardPage.shown": "Strona Pulpitu",
@@ -350,6 +353,24 @@ export const messages = {
     other: "{count} uruchomienia",
   },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": {
+    one: "{count} wcześniejsza aktualizacja",
+    few: "{count} wcześniejsze aktualizacje",
+    many: "{count} wcześniejszych aktualizacji",
+    other: "{count} wcześniejszej aktualizacji",
+  },
+  "chat.marker.activityGroup.show": {
+    one: "Pokaż {count} wcześniejszą aktualizację",
+    few: "Pokaż {count} wcześniejsze aktualizacje",
+    many: "Pokaż {count} wcześniejszych aktualizacji",
+    other: "Pokaż {count} wcześniejszej aktualizacji",
+  },
+  "chat.marker.activityGroup.hide": {
+    one: "Ukryj {count} wcześniejszą aktualizację",
+    few: "Ukryj {count} wcześniejsze aktualizacje",
+    many: "Ukryj {count} wcześniejszych aktualizacji",
+    other: "Ukryj {count} wcześniejszej aktualizacji",
+  },
   "chat.marker.runGroup.show": {
     one: "Pokaż {count} uruchomienie: {name}",
     few: "Pokaż {count} uruchomienia: {name}",

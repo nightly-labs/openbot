@@ -108,6 +108,13 @@
   --openbot-action-foreground: #141414;
   --openbot-qr-background: #ffffff;
   --openbot-email-canvas: #ffffff;
+  --openbot-spreadsheet-accent: #1a73e8;
+  --openbot-spreadsheet-accent-text: #0b57d0;
+  --openbot-spreadsheet-accent-soft: rgba(26, 115, 232, 0.22);
+  --openbot-spreadsheet-chrome: #f9fbfd;
+  --openbot-spreadsheet-border: #e1e3e6;
+  --openbot-spreadsheet-tab-active: #d3e3fd;
+  --openbot-spreadsheet-danger-text: #c0141d;
 
   --openbot-paper: #f0f0f0;
   --openbot-paper-text: #141414;
@@ -297,12 +304,13 @@
   --openbot-glyph-xs: 7px;
   --openbot-glyph-sm: 8px;
 
-  --openbot-weight-regular: 400;
+  --openbot-weight-regular: 425;
   --openbot-weight-medium: 500;
   --openbot-weight-semibold: 600;
   --openbot-weight-bold: 700;
   --openbot-tracking-tight: -0.1px;
   --openbot-tracking-normal: 0;
+  --openbot-tracking-text: 0.01em;
   --openbot-tracking-wide: 0.02em;
   --openbot-space-0-5: 2px;
   --openbot-space-1: 4px;

@@ -164,6 +164,14 @@ export const CREDIT_MODEL_COSTS: readonly CreditModelCost[] = [
     credits: 31,
   },
   { modelId: "seedance-2.5", name: "Seedance 2.5", maker: "bytedance", kind: "video", unit: "clip", credits: 30 },
+  {
+    modelId: "kling-4.5-preview",
+    name: "Kling 4.5 Preview",
+    maker: "kling",
+    kind: "video",
+    unit: "clip",
+    credits: 27.5,
+  },
   { modelId: "kling-4.0-omni", name: "Kling 4.0 Omni", maker: "kling", kind: "video", unit: "clip", credits: 26.5 },
   { modelId: "happy-horse-1.0", name: "Happy Horse 1.0", maker: "alibaba", kind: "video", unit: "clip", credits: 23 },
   { modelId: "happy-horse-1.1", name: "Happy Horse 1.1", maker: "alibaba", kind: "video", unit: "clip", credits: 23 },
@@ -248,6 +256,7 @@ export const CREDIT_MODEL_COSTS: readonly CreditModelCost[] = [
     variant: "768p",
   },
   { modelId: "veo-3.1-fast", name: "Veo 3.1 Fast", maker: "google", kind: "video", unit: "clip", credits: 9 },
+  { modelId: "muse-video-2", name: "Muse Video 2", maker: "meta", kind: "video", unit: "clip", credits: 9 },
   { modelId: "kling-2.6", name: "Kling 2.6", maker: "kling", kind: "video", unit: "clip", credits: 9 },
   {
     modelId: "minimax-h3",

@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "无法更改主动性设置。请检查访问权限后重试。",
+  "error.agent.followUpsStale": "另一台设备上的主动性数据已更改。请重新加载。",
+  "error.agent.followUpsRead": "无法加载主动性数据。",
   "error.agent.historyUnavailable":
     "此请求无法使用历史记录。请重新读取最近的历史记录，频道工作请使用 channel_history。",
   "error.agent.historyArgumentsInvalid":

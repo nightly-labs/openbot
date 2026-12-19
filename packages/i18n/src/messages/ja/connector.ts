@@ -67,6 +67,20 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "チャット、ファイル、エージェントのメモリーは {host} に残ります。",
   "connector.github.keepConnected": "接続を維持",
   "connector.github.close": "閉じる",
+  "connector.github.accountsTitle": "アカウント",
+  "connector.github.accountsDescription":
+    "エージェントは各リポジトリにアクセスできるアカウントを使います。最初のアカウントが既定です。",
+  "connector.github.addAccount": "アカウントを追加",
+  "connector.github.addAccountHint":
+    "ブラウザで GitHub が開きました。追加するアカウントでサインインしてから、コードを入力してください。",
+  "connector.github.removeAccount": "削除",
+  "connector.github.removeAccountLabel": "@{login} を削除",
+  "connector.github.removeAccountConfirmTitle": "@{login} を削除しますか？",
+  "connector.github.removeAccountConfirmDescription":
+    "エージェントは @{login} だけがアクセスできるリポジトリを使えなくなります。ほかの GitHub アカウントは接続したままです。",
+  "connector.github.disconnectAllDescription":
+    "切断すると、このコンピューターからすべての GitHub アカウントが削除されます。",
+  "connector.github.disconnectAllDescriptionHost": "切断すると、{host} からすべての GitHub アカウントが削除されます。",
   "connector.dangerZone": "危険な操作",
   "connector.statusUnknown": "不明",
   "connector.readFailed": "OpenBot はこの接続の状態を読み取れませんでした。",
@@ -378,6 +392,10 @@ export const messages = {
   "connector.whatsapp.statusReactions": "ステータスのリアクション",
   "connector.whatsapp.statusReactionsDescription":
     "メッセージが届くと OpenBot が 👀 で、回答の準備ができると ✅ でリアクションします。リアクションを送信しないにはオフにしてください。",
+  "connector.whatsapp.privateGroupFailures": "グループでの失敗を自分だけに通知",
+  "connector.whatsapp.privateGroupFailuresDescription":
+    "OpenBot は通知、グループ名、時刻を「自分にメッセージ」に送信します。グループには通知も ❌ のリアクションも送りません。",
+  "connector.whatsapp.failureLanguage": "通知の言語",
   "connector.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "connector.whatsapp.orchestratorDescription":
     "このエージェントは、リンクしたすべての番号から OpenBot 宛てのメッセージを受け取ります。短いものには自分で回答し、その他の作業は適切なエージェントに任せて、WhatsApp で回答します。",

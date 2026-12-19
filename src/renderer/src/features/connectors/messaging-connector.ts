@@ -6,6 +6,8 @@ import type {
   MessagingDesktopApi,
   MessagingOverview,
   MessagingRole,
+  MessagingStatusInput,
+  MessagingStatusSettings,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import type { AgentProfile } from "@openbot/ui/data";
@@ -29,6 +31,7 @@ type MessagingConnectTarget = { platform: WorkspacePlatform } | { platform: "tel
 type MessagingOrchestratorTarget = { platform: WorkspacePlatform; workspaceId: string } | { platform: "telegram" };
 
 export interface MessagingApi {
+  statusMessages: (input: MessagingStatusInput) => Promise<MessagingStatusSettings | null>;
   overview: (platform: ConnectorMessagingPlatform) => Promise<MessagingOverview>;
   connect: (target: MessagingConnectTarget) => Promise<void>;
   disconnect: (platform: ConnectorMessagingPlatform, workspaceId: string) => Promise<void>;
@@ -45,6 +48,7 @@ export interface MessagingApi {
 
 export function localMessagingApi(messaging: () => MessagingDesktopApi = () => window.openbot.messaging): MessagingApi {
   return {
+    statusMessages: (input) => messaging().statusMessages(input),
     overview: (platform) =>
       platform === "slack"
         ? messaging().getSlackOverview()
@@ -268,6 +272,10 @@ export function createMessagingConnector(
                 },
               });
             }),
+          statusMessages: api.statusMessages,
+          get statusServer() {
+            return options.serverId?.();
+          },
           onDisconnectChat: shared.disconnect,
           onDisconnectAll: shared.disconnectAll,
           onReconnect: shared.reconnect,
@@ -322,6 +330,10 @@ export function createMessagingConnector(
         },
         onRetry: reload,
         onConnectWorkspace: connect,
+        statusMessages: api.statusMessages,
+        get statusServer() {
+          return options.serverId?.();
+        },
         onDisconnectWorkspace: shared.disconnect,
         onDisconnectAll: shared.disconnectAll,
         onReconnect: shared.reconnect,

@@ -18,7 +18,7 @@ import {
   RefreshCw,
   Search,
   Spinner,
-  Square,
+  Stop,
   Text,
   Volume2,
   X,
@@ -242,7 +242,7 @@ export function VoiceModelCard(props: VoiceModelCardProps) {
                     <>
                       <DownloadMeter name={name()} progress={props.state?.progress ?? null} />
                       <Button variant="ghost" size="sm" type="button" onClick={() => props.onCancel()}>
-                        <Square aria-hidden="true" />
+                        <Stop aria-hidden="true" />
                         {t("common.cancel")}
                       </Button>
                     </>
@@ -572,7 +572,7 @@ function VoiceModelSheetRow(props: VoiceModelSheetRowProps) {
               when={phase() !== "downloading"}
               fallback={
                 <Button variant="ghost" size="sm" type="button" onClick={() => props.onCancel()}>
-                  <Square aria-hidden="true" />
+                  <Stop aria-hidden="true" />
                   {t("common.cancel")}
                 </Button>
               }

@@ -95,6 +95,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "音声会話や音声入力で話す言語です。「自動」では、音声サービスが言語を判別します。",
   "mobile.settings.dictation.automatic": "自動",
+  "mobile.settings.dictation.otherEngineInUse":
+    "音声認識には {model} を使用中です。このモデルは音声入力の言語を使いません。この言語で音声入力するには、端末の音声認識を使ってください。",
+  "mobile.settings.dictation.usePhoneRecognizer": "端末の音声認識を使う",
   "mobile.settings.appearance.title": "外観",
   "mobile.settings.appearance.footer": "「システム」はデバイスの外観に従います。",
   "mobile.settings.appearance.saveFailed": "外観を保存できませんでした。もう一度お試しください。",
@@ -182,6 +185,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "エージェントの思考を表示",
   "mobile.settings.appearance.showSubagents": "サブエージェントを表示",
   "mobile.settings.appearance.showMemoryChanges": "保存した記憶を表示",
+  "mobile.settings.appearance.showAcpNotes": "ACP エージェントのメモを表示",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Gemini、Grok などの ACP エージェントがステップの間に書くメモをチャットメッセージとして表示します。メモにはエージェントの思考が含まれることがあります。",
   "mobile.settings.appearance.fullVisuals": "ビジュアルのプレビューを全体表示",
   "mobile.settings.appearance.fullVisualsFooter":
     "エージェントのビジュアルをチャットに全体の高さで表示します。オフのときは高いビジュアルが途中で切れます。タップすると全体を表示します。",
@@ -292,6 +298,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "参加しているチャンネルの新しいメッセージ。",
   "mobile.settings.notificationRules.kind.thread": "スレッドの返信",
   "mobile.settings.notificationRules.kind.threadHint": "フォローしているサイドスレッドの返信。",
+  "mobile.settings.notificationRules.onlyMyAgents": "自分のエージェントのみ",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "ロールが他のメンバーだけに与えたエージェントをミュートします。質問と承認もミュートされます。",
   "mobile.settings.notificationRules.exceptionsTitle": "例外",
   "mobile.settings.notificationRules.exceptionsFooter":
     "エージェント、サーバー、チャンネルごとに種類、デバイス、ミュートを設定できます。",
@@ -584,9 +593,11 @@ export const messages = {
   "mobile.settings.voice.recognition.groq": "Groq Whisper large-v3 turbo",
   "mobile.settings.voice.models.description.parakeetUltra": "同じ 25 のヨーロッパ言語で Parakeet v3 より誤りが少ない。",
   "mobile.settings.voice.models.description.zipformerThai": "タイ語のみ。小さくて速い。",
+  "mobile.settings.voice.models.description.lomasubOpen": "タイ語のみ。Zipformer Thai より誤りが少ない。",
   "mobile.settings.voice.models.description.senseVoice": "中国語、広東語、日本語、韓国語、英語。速い。",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "90 以上の言語。音声を ElevenLabs に送ります。",
   "mobile.settings.voice.models.description.serverListen": "あなたの音声サーバー（Whisper など）で動作します。",

@@ -196,6 +196,7 @@ export const messages = {
   "composer.compaction.estimated": "התקדמות משוערת",
   "composer.context.noAuto": "הסוכן הזה לא מכווץ את ההקשר שלו.",
   "composer.context.lastCompaction": "הכיווץ האחרון: {before} ← {after} טוקנים",
+  "composer.context.newChatHint": "למשימה חדשה, התחילו צ'אט חדש. כך הסוכן מתחיל מחדש, לא מתוך סיכום.",
   "composer.compaction.elapsed": "{minutes}:{seconds}",
   "composer.newChat.action": "צ'אט חדש",
   "composer.context.compact": "כיווץ עכשיו",

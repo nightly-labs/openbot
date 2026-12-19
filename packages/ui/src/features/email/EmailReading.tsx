@@ -9,6 +9,7 @@ import {
   emailReplyFrom,
 } from "@openbot/contracts/ipc";
 import {
+  AppWindow,
   Archive,
   ArrowDown,
   ArrowUp,
@@ -29,6 +30,7 @@ import {
   Kbd,
   LabelTooltip,
   LabelTooltipTrigger,
+  Link,
   Mail,
   MessageSquareReply,
   Plus,
@@ -208,6 +210,7 @@ function MessagePeople(props: { message: EmailMessage }) {
     <dl class="email-message-people">
       <PeopleLine label={t("email.compose.to")} people={props.message.to} />
       <PeopleLine label={t("email.compose.cc")} people={props.message.cc} />
+      <PeopleLine label={t("email.compose.bcc")} people={props.message.bcc ?? []} />
     </dl>
   );
 }
@@ -677,6 +680,17 @@ function MoreMenu(props: { view: EmailViewState; item: EmailListItem }) {
             {props.item.unread ? t("email.action.markRead") : t("email.action.markUnread")}
             <Kbd class="ui-menu-trailing">{EMAIL_KEYS.unread}</Kbd>
           </DropdownMenu.Item>
+          <Show when={props.view.model.canLink}>
+            <DropdownMenu.Separator />
+            <DropdownMenu.Item onSelect={() => props.view.model.copyLink(props.item, "web")}>
+              <Link aria-hidden="true" />
+              {t("email.action.copyLink")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={() => props.view.model.copyLink(props.item, "app")}>
+              <AppWindow aria-hidden="true" />
+              {t("email.action.copyAppLink")}
+            </DropdownMenu.Item>
+          </Show>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -754,10 +768,12 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
   };
   const initial = untrack(() => view.state.replies[key] ?? existing?.text ?? "");
   const initialCc = untrack(() => view.state.replyCc[key] ?? validAddresses(existing?.cc ?? []));
+  const initialBcc = untrack(() => view.state.replyBcc[key] ?? validAddresses(existing?.bcc ?? []));
   if (existing) view.model.adoptDraft(key, accountId, existing.ref);
   let lastText = initial;
   let lastCc = initialCc;
-  const content = (text: string, cc: string[], sender: string): EmailDraftContent | null => {
+  let lastBcc = initialBcc;
+  const content = (text: string, cc: string[], bcc: string[], sender: string): EmailDraftContent | null => {
     if (text.trim() === "") return null;
     const reply = target();
     return {
@@ -765,22 +781,24 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
       from: sender,
       to: [reply.to.address],
       cc: validAddresses(cc),
+      ...(bcc.length > 0 ? { bcc: validAddresses(bcc) } : {}),
       subject: reply.subject,
       text,
       replyTo: reply.replyTo,
     };
   };
-  const save = (text: string, cc: string[], sender = untrack(from)) => {
+  const save = (text: string, cc: string[], bcc: string[], sender = untrack(from)) => {
     lastText = text;
     lastCc = cc;
+    lastBcc = bcc;
     view.model.saveDraft(
       key,
-      untrack(() => content(text, cc, sender)),
+      untrack(() => content(text, cc, bcc, sender)),
     );
   };
   const changeFrom = (address: string) => {
     setChosen(address);
-    if (lastText.trim() !== "") save(lastText, lastCc, address);
+    if (lastText.trim() !== "") save(lastText, lastCc, lastBcc, address);
   };
   onCleanup(() => view.model.closeDraft(key));
   const suggest: EmailReplySuggester = (request, fresh) => {
@@ -811,12 +829,15 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
       initial={initial}
       initialFiles={untrack(() => view.state.replyFiles[key] ?? [])}
       initialCc={initialCc}
+      initialBcc={initialBcc}
+      canBcc={view.model.canUseBcc}
       replyAll={replyAll()}
       files={fileHost()}
       onFilesChange={(files) => view.setReplyFiles(key, files)}
       onTextChange={(text) => view.setReply(key, text)}
       onCcChange={(cc) => view.setReplyCc(key, cc)}
-      onDraftChange={(draft) => save(draft.text, draft.cc)}
+      onBccChange={(bcc) => view.setReplyBcc(key, bcc)}
+      onDraftChange={(draft) => save(draft.text, draft.cc, draft.bcc)}
       draftStatus={view.model.draftStatus(key)}
       voice={view.voice}
       suggest={suggester()}
@@ -827,6 +848,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
       onDiscard={() => {
         lastText = "";
         lastCc = [];
+        lastBcc = [];
         view.model.discardDraft(key);
       }}
       onSend={(draft, restore) => {
@@ -838,6 +860,7 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
             from: untrack(from),
             to: [reply.to.address],
             cc: draft.cc,
+            ...(draft.bcc.length > 0 ? { bcc: draft.bcc } : {}),
             subject: reply.subject,
             text: draft.text,
             replyTo: reply.replyTo,
@@ -849,17 +872,21 @@ function ReplyBox(props: { view: EmailViewState; item: EmailListItem; messages: 
             const newerText = untrack(() => view.state.replies[key] ?? "");
             const newerFiles = untrack(() => view.state.replyFiles[key] ?? []);
             const newerCc = untrack(() => view.state.replyCc[key] ?? []);
+            const newerBcc = untrack(() => view.state.replyBcc[key] ?? []);
             restore();
             const text = restoredDraftText(draft.text, newerText);
             const cc = restoredDraftList(draft.cc, newerCc, (address) => address.toLowerCase());
+            const bcc = restoredDraftList(draft.bcc, newerBcc, (address) => address.toLowerCase());
             lastText = text;
             lastCc = cc;
+            lastBcc = bcc;
             view.setReply(key, text);
             view.setReplyFiles(
               key,
               restoredDraftList(draft.attachments, newerFiles, (file) => file.id),
             );
             view.setReplyCc(key, cc);
+            view.setReplyBcc(key, bcc);
             if (view.data.selectedKey !== key) view.select(key);
           },
           key,
@@ -875,6 +902,7 @@ interface PlainDraft {
   from: string;
   to: string[];
   cc: string[];
+  bcc: string[];
   subject: string;
   text: string;
 }
@@ -886,6 +914,7 @@ function plainDraft(message: EmailMessage | undefined): PlainDraft | undefined {
     from: message.from.address,
     to: message.to.map((person) => person.address),
     cc: message.cc.map((person) => person.address),
+    bcc: (message.bcc ?? []).map((person) => person.address),
     subject: message.subject,
     text: message.text,
   };
@@ -908,6 +937,7 @@ function DraftEditor(props: { view: EmailViewState; item: EmailListItem; message
   let last: EmailDraft = {
     to: saved?.to ?? [],
     cc: validAddresses(saved?.cc ?? []),
+    bcc: validAddresses(saved?.bcc ?? []),
     subject: saved?.subject ?? "",
     text: saved?.text ?? "",
     attachments: [],
@@ -934,6 +964,8 @@ function DraftEditor(props: { view: EmailViewState; item: EmailListItem; message
       initial={last.text}
       initialTo={last.to}
       initialCc={last.cc}
+      initialBcc={last.bcc}
+      canBcc={view.model.canUseBcc}
       initialSubject={last.subject}
       files={fileHost()}
       templateModel={view.model}
@@ -953,6 +985,7 @@ function DraftEditor(props: { view: EmailViewState; item: EmailListItem; message
             from: sender,
             to: draft.to,
             cc: draft.cc,
+            ...(draft.bcc.length > 0 ? { bcc: draft.bcc } : {}),
             subject: draft.subject,
             text: draft.text,
             replyTo: null,
@@ -984,6 +1017,7 @@ function richHost(view: EmailViewState, item: () => EmailListItem): EmailHtmlHos
         from: view.account(accountId)?.address ?? "",
         to: validAddresses(link.to),
         cc: [],
+        bcc: [],
         subject: link.subject.slice(0, EMAIL_LIMITS.subject),
         text: "",
         template: null,

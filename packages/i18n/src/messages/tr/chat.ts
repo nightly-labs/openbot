@@ -217,6 +217,9 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "Bir Pazaryeri uygulaması önerildi",
   "chat.marker.settingLink": "Bir ayar gösterildi",
   "chat.marker.dashboardPage": "Bir Pano sayfası gösterildi",
+  "chat.marker.customWidgetCreated":
+    "Ana ekran widget’ı {name} oluşturuldu. Eklemek için telefonunuzda OpenBot’u açın.",
+  "chat.marker.customWidgetUpdated": "Ana ekran widget’ı {name} değiştirildi. Telefonunuz değişikliği gösterir.",
   "chat.dashboardPage.created": "Yeni Pano sayfası",
   "chat.dashboardPage.updated": "Güncellenen Pano sayfası",
   "chat.dashboardPage.shown": "Pano sayfası",
@@ -268,6 +271,15 @@ export const messages = {
   "chat.marker.run.cancelled": "Rutin iptal edildi",
   "chat.marker.runGroup.count": { one: "{count} çalıştırma", other: "{count} çalıştırma" },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": { one: "{count} önceki güncelleme", other: "{count} önceki güncelleme" },
+  "chat.marker.activityGroup.show": {
+    one: "{count} önceki güncellemeyi göster",
+    other: "{count} önceki güncellemeyi göster",
+  },
+  "chat.marker.activityGroup.hide": {
+    one: "{count} önceki güncellemeyi gizle",
+    other: "{count} önceki güncellemeyi gizle",
+  },
   "chat.marker.runGroup.show": {
     one: "{name} rutininin {count} çalıştırmasını göster",
     other: "{name} rutininin {count} çalıştırmasını göster",

@@ -47,7 +47,7 @@ const proxy = new GitHubMcpProxy({
   upstreamUrl: `http://127.0.0.1:${upstreamAddress.port}/mcp/`,
   secret: () => SECRET,
   userToken: () => Effect.succeed("user-token"),
-  botToken: () => null,
+  repositoryToken: () => null,
   canRead: () => Effect.succeed(null),
   refused: () => Effect.void,
 });

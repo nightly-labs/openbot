@@ -6,17 +6,20 @@ import { type DynamicRecord, isNumber, isString } from "@openbot/contracts/runti
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Deferred, Effect, Fiber, Result, Schema } from "effect";
-import { isTurnContextBlock } from "./agent/developer-instructions";
+import { codexCommandSteerNote, isTurnContextBlock } from "./agent/developer-instructions";
 import { LOG_TIMESTAMP_PREFIX } from "./agent/provider-diagnostics";
 import { TurnContext } from "./agent/turn-context";
 import {
   AgentProcessExitError,
   type AgentProvider,
+  type CommandWaitTarget,
   ProviderSessionBusyError,
   ProviderStoppedError,
   RequestTimeoutError,
 } from "./agent-client";
 import { cliSpawnTarget } from "./cli";
+import { CodexCommandWaits } from "./codex-command-waits";
+import { sessionWaitTargets } from "./codex-session-waits";
 import { encodedAfterProvider, listedModelValue } from "./encoded-model-id";
 import { JsonLineDecoder, LineTooLongError } from "./jsonl";
 import { codexHomeDirectory, type SpawnTarget } from "./process-confinement";
@@ -68,9 +71,19 @@ const CODEX_APP_SANDBOX_ENV = "CODEX_WINDOWS_REGISTERED_CORE";
 const LINUX_SANDBOX_PROBE_TIMEOUT_MS = 10_000;
 const LINUX_SANDBOX_PROBE_OUTPUT_LIMIT = 64 * 1024;
 const decodeBackgroundTerminals = Schema.decodeUnknownSync(Schema.Struct({ data: Schema.Array(Schema.Unknown) }));
+const decodeBackgroundTerminalPage = Schema.decodeUnknownSync(
+  Schema.Struct({
+    data: Schema.Array(Schema.Struct({ itemId: Schema.String, processId: Schema.String })),
+    nextCursor: Schema.optional(Schema.NullOr(Schema.String)),
+  }),
+);
+const decodeTerminateResponse = Schema.decodeUnknownSync(Schema.Struct({ terminated: Schema.Boolean }));
 const SUBAGENT_OWNER_TOOLS: ReadonlySet<unknown> = new Set(["spawnAgent", "resumeAgent", "sendInput"]);
 const CODEX_STOP_GRACE_MS = 10_000;
+const CODEX_STEER_GRACE_MS = 1_000;
 const CODEX_THREAD_CLOSE_WAIT_MS = 10_000;
+const CODEX_MCP_RELOAD_TIMEOUT_MS = 5_000;
+const CODEX_MCP_RETRY_MS = { first: 60_000, max: 30 * 60_000 } as const;
 const ABANDONED_PROCESS_BACKGROUND_HOLD_MS = 10 * 60_000;
 const CODEX_TURN_STALL_MS = 15 * 60_000;
 const CODEX_TOOL_STALL_MS = 60 * 60_000;
@@ -86,8 +99,26 @@ interface SteerInFlight {
   readonly turnId: string;
   readonly deliveryId: string;
   readonly text: string;
+  readonly input?: unknown[];
   accepted: boolean;
   turnEnd: "running" | "unread" | "stopped";
+}
+
+interface CommandContinuation {
+  turnId: string;
+  activeId: string;
+  ids: Set<string>;
+  moving?: {
+    interrupted: Deferred.Deferred<DynamicRecord | null>;
+    ready: Deferred.Deferred<void>;
+    polled: string[];
+  };
+  deliveries?: SteerInFlight[];
+}
+
+interface SubagentStop {
+  readonly key: string;
+  stopsCommands: boolean;
 }
 
 interface TurnClock {
@@ -95,6 +126,10 @@ interface TurnClock {
   turnId: string;
   lastActivityAt: number;
   openItems: Set<string>;
+  commands: CodexCommandWaits;
+  wake?: Fiber.Fiber<void>;
+  stallProbe?: Fiber.Fiber<void>;
+  responding: boolean;
   retrying: boolean;
   persistent: boolean;
 }
@@ -120,6 +155,10 @@ function isThreadClosing(error: unknown, threadId: string): boolean {
     error.code === -32_600 &&
     error.message.startsWith(`thread ${threadId} is closing;`)
   );
+}
+
+function threadKeyPrefix(threadId: string): string {
+  return `${JSON.stringify([threadId]).slice(0, -1)},`;
 }
 
 function notificationTurnKey(params: unknown): string | null {
@@ -160,8 +199,12 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly #stopWatches = new Map<string, { timer: ReturnType<typeof setTimeout>; requests: RequestId[] }>();
   readonly #abandonedTurns = new Map<string, { threadId: string; at: number }>();
   readonly #subagentParents = new Map<string, string>();
-  readonly #stoppedParents = new Set<string>();
+  readonly #stoppedParents = new Map<string, SubagentStop>();
+  readonly #turnCommands = new Map<string, Map<string, string | null>>();
+  readonly #commandStops = new Set<string>();
+  readonly #stoppedSubagentTurns = new Map<string, { threadId: string; stop: SubagentStop }>();
   readonly #turnClocks = new Map<string, TurnClock>();
+  readonly #continuations = new Map<string, CommandContinuation>();
   readonly #persistentThreads = new Set<string>();
   readonly #hostRequests = new Map<string, { threadId: string; turnKey: string }>();
   readonly #steers = new Map<string, SteerInFlight[]>();
@@ -169,6 +212,10 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   readonly #turnModels = new Map<string, string>();
   readonly #userInputs = new Map<string, Set<string>>();
   readonly #threadClosings = new Map<string, Deferred.Deferred<void>>();
+  readonly #failedMcpServers = new Map<string, Set<string>>();
+  readonly #mcpReloadRetries = new Map<string, { at: number; delay: number }>();
+  readonly #primedMcpThreads = new Set<string>();
+  #mcpReload: Deferred.Deferred<void> | null = null;
   #stallCheck: { timer: ReturnType<typeof setInterval>; at: number } | null = null;
   #threadWork = 0;
   readonly #sandboxWarnings = new Map<string, string>();
@@ -297,6 +344,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     resumes = false,
   ) {
     if (!resumes) this.#turnContext.forget(threadId);
+    this.#forgetThreadMcpFailures(threadId);
     if (!this.running) return;
     const pending = this.#threadClosings.get(threadId);
     const closing = pending ?? Deferred.makeUnsafe<void>();
@@ -319,6 +367,94 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     Deferred.doneUnsafe(closing, Effect.void);
   }
 
+  #forgetThreadMcpFailures(threadId: string): void {
+    this.#failedMcpServers.delete(threadId);
+    this.#mcpReloadRetries.delete(threadId);
+    this.#primedMcpThreads.delete(threadId);
+  }
+
+  readonly reloadMcpServers = Effect.fn("CodexAppServer.reloadMcpServers")(function* (this: CodexAppServerClient) {
+    if (!this.running || this.#failedMcpServers.size === 0) return;
+    this.#mcpReloadRetries.clear();
+    if (this.#mcpReload) yield* Deferred.await(this.#mcpReload);
+    if (!this.running || this.#failedMcpServers.size === 0) return;
+    yield* this.#runMcpServerReload();
+  }).bind(this);
+
+  readonly #reloadFailedMcpServers = Effect.fn("CodexAppServer.reloadFailedMcpServers")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+  ) {
+    const primed = this.#primedMcpThreads.has(threadId);
+    if (!primed) this.#primedMcpThreads.add(threadId);
+    if (!this.running) return;
+    if (this.#mcpReload) {
+      yield* Deferred.await(this.#mcpReload);
+      return;
+    }
+    if (!primed) return;
+    const failed = this.#failedMcpServers.get(threadId);
+    if (!failed || failed.size === 0) return;
+    const now = Date.now();
+    const retry = this.#mcpReloadRetries.get(threadId);
+    if (retry && now < retry.at) return;
+    const delay = retry ? Math.min(retry.delay * 2, CODEX_MCP_RETRY_MS.max) : CODEX_MCP_RETRY_MS.first;
+    this.#mcpReloadRetries.set(threadId, { at: now + delay, delay });
+    logger.info("Codex reloads failed MCP servers before starting a turn.", {
+      threadId,
+      servers: [...failed],
+    });
+    yield* this.#runMcpServerReload();
+  });
+
+  readonly #runMcpServerReload = Effect.fn("CodexAppServer.runMcpServerReload")(function* (this: CodexAppServerClient) {
+    if (!this.running) return;
+    if (this.#mcpReload) {
+      yield* Deferred.await(this.#mcpReload);
+      return;
+    }
+    const reload = Deferred.makeUnsafe<void>();
+    this.#mcpReload = reload;
+    yield* this.#send("config/mcpServer/reload", {}, decodeRecordResponse, CODEX_MCP_RELOAD_TIMEOUT_MS).pipe(
+      Effect.catch((failure) =>
+        Effect.sync(() => {
+          logger.warn("Codex could not reload MCP servers.", {
+            message: failure.cause instanceof Error ? failure.cause.message : String(failure.cause),
+          });
+        }),
+      ),
+      Effect.ensuring(
+        Effect.sync(() => {
+          if (this.#mcpReload === reload) this.#mcpReload = null;
+          Deferred.doneUnsafe(reload, Effect.void);
+        }),
+      ),
+    );
+  });
+
+  #observeMcpStartupStatus(method: string, params: unknown): void {
+    if (method !== "mcpServer/startupStatus/updated" || !isRecord(params)) return;
+    const threadId = getString(params, "threadId");
+    const name = getString(params, "name");
+    const status = getString(params, "status");
+    if (!threadId || !name) return;
+    if (status === "failed") {
+      const failed = this.#failedMcpServers.get(threadId) ?? new Set<string>();
+      failed.add(name);
+      this.#failedMcpServers.set(threadId, failed);
+      return;
+    }
+    if (status === "ready") {
+      const failed = this.#failedMcpServers.get(threadId);
+      if (!failed) return;
+      failed.delete(name);
+      if (failed.size === 0) {
+        this.#failedMcpServers.delete(threadId);
+        this.#mcpReloadRetries.delete(threadId);
+      }
+    }
+  }
+
   readonly holdsBackgroundWork = Effect.fn("CodexAppServer.holdsBackgroundWork")(function* (
     this: CodexAppServerClient,
     threadId: string,
@@ -330,6 +466,139 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     );
     return terminals.data.length > 0;
   });
+
+  readonly stopTurnCommands = Effect.fn("CodexAppServer.stopTurnCommands")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+    turnId: string,
+  ) {
+    if (!this.running) return;
+    const key = JSON.stringify([threadId, turnId]);
+    const parentStop = this.#stoppedParents.get(threadId);
+    if (parentStop?.key === key) parentStop.stopsCommands = true;
+    if (this.#liveTurns.has(key) || this.#abandonedTurns.has(key)) this.#commandStops.add(key);
+    const owned = new Map<string, ReadonlyMap<string, string | null>>();
+    const ownCommands = this.#turnCommands.get(key);
+    if (ownCommands) owned.set(threadId, new Map(ownCommands));
+    for (const [childKey, child] of [...this.#stoppedSubagentTurns]) {
+      if (child.stop.key !== key) continue;
+      this.#stoppedSubagentTurns.delete(childKey);
+      if (this.#liveTurns.has(childKey) || this.#abandonedTurns.has(childKey)) this.#commandStops.add(childKey);
+      const commands = this.#turnCommands.get(childKey);
+      if (commands) owned.set(child.threadId, new Map([...(owned.get(child.threadId) ?? []), ...commands]));
+    }
+    yield* Effect.forEach(owned, ([thread, commands]) => this.#endCommands(thread, commands), {
+      concurrency: "unbounded",
+      discard: true,
+    });
+  });
+
+  readonly #endCommands = Effect.fn("CodexAppServer.endCommands")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+    commands: ReadonlyMap<string, string | null>,
+  ) {
+    const processIds = new Set([...commands.values()].filter(isString));
+    const ownedBy = (rows: readonly { itemId: string; processId: string }[]) =>
+      rows.filter((row) => commands.has(row.itemId) || processIds.has(row.processId));
+    const running = ownedBy(yield* this.#listTerminals(threadId));
+    if (running.length === 0) return;
+    yield* Effect.forEach(
+      running,
+      (row) =>
+        this.request(
+          "thread/backgroundTerminals/terminate",
+          { threadId, processId: row.processId },
+          decodeTerminateResponse,
+        ),
+      { concurrency: "unbounded", discard: true },
+    );
+    const left = ownedBy(yield* this.#listTerminals(threadId)).length;
+    if (left > 0)
+      return yield* Effect.fail(
+        new ProviderClientOperationError({
+          cause: new Error(`Codex kept ${left} commands of a stopped turn running.`),
+        }),
+      );
+  });
+
+  readonly #listTerminals = Effect.fn("CodexAppServer.listTerminals")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+  ) {
+    const rows: { itemId: string; processId: string }[] = [];
+    const seen = new Set<string>();
+    let cursor: string | null = null;
+    do {
+      const page: ReturnType<typeof decodeBackgroundTerminalPage> = yield* this.request(
+        "thread/backgroundTerminals/list",
+        cursor === null ? { threadId } : { threadId, cursor },
+        decodeBackgroundTerminalPage,
+      );
+      rows.push(...page.data);
+      cursor = page.nextCursor ?? null;
+      if (cursor !== null) {
+        if (seen.has(cursor))
+          return yield* new ProviderClientOperationError({
+            cause: new Error("Codex repeated a terminal list cursor."),
+          });
+        seen.add(cursor);
+      }
+    } while (cursor !== null);
+    return rows;
+  });
+
+  #trackTurnCommand(method: string, params: unknown, turnKey: string | null): void {
+    if (turnKey === null || !isRecord(params) || !isString(params.threadId)) return;
+    if (method === "turn/completed") {
+      this.#commandStops.delete(turnKey);
+      if (!this.#turnCommands.has(turnKey)) this.#stoppedSubagentTurns.delete(turnKey);
+      return;
+    }
+    const item = params.item;
+    if (
+      (method !== "item/started" && method !== "item/completed") ||
+      !isRecord(item) ||
+      item.type !== "commandExecution" ||
+      !isString(item.id)
+    )
+      return;
+    const commands = this.#turnCommands.get(turnKey) ?? new Map<string, string | null>();
+    const processId = isString(item.processId) ? item.processId : null;
+    if (method === "item/completed") commands.delete(item.id);
+    else commands.set(item.id, processId);
+    if (commands.size > 0) this.#turnCommands.set(turnKey, commands);
+    else {
+      this.#turnCommands.delete(turnKey);
+      this.#stoppedSubagentTurns.delete(turnKey);
+    }
+    if (method !== "item/started" || !this.#commandStops.has(turnKey)) return;
+    this.#endLateCommands(params.threadId, new Map([[item.id, processId]]));
+  }
+
+  #endLateCommands(threadId: string, commands: ReadonlyMap<string, string | null>): void {
+    Effect.runFork(
+      this.#endCommands(threadId, commands).pipe(
+        Effect.timeout("5 seconds"),
+        Effect.catch((failure) =>
+          Effect.sync(() =>
+            logger.warn("Codex started a command after its turn stopped, and it could not be stopped.", {
+              error: failure instanceof ProviderClientOperationError ? failure.cause : failure,
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+
+  #forgetThreadCommands(threadId: string): void {
+    this.#stoppedParents.delete(threadId);
+    const prefix = threadKeyPrefix(threadId);
+    for (const keys of [this.#turnCommands, this.#commandStops, this.#stoppedSubagentTurns])
+      for (const key of [...keys.keys()]) if (key.startsWith(prefix)) keys.delete(key);
+    for (const [key, child] of [...this.#stoppedSubagentTurns])
+      if (child.stop.key.startsWith(prefix)) this.#stoppedSubagentTurns.delete(key);
+  }
 
   readonly replaceForNextTurn = Effect.fn("CodexAppServer.replaceForNextTurn")(function* (
     this: CodexAppServerClient,
@@ -477,6 +746,41 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     }
   });
 
+  readonly #sessionTargets = Effect.fn("CodexAppServer.sessionTargets")(
+    function* (
+      this: CodexAppServerClient,
+      threadId: string,
+      turnId: string,
+      candidates: ReadonlyMap<string, string>,
+      reason: "stop" | "stall" | "steer",
+      listed?: readonly unknown[],
+    ) {
+      const [read, terminals] = yield* Effect.all(
+        [
+          this.#send("thread/read", { threadId, includeTurns: false }, decodeRecordResponse, 1_000),
+          listed
+            ? Effect.succeed({ data: listed })
+            : this.#send("thread/backgroundTerminals/list", { threadId, limit: 100 }, decodeBackgroundTerminals, 1_000),
+        ],
+        { concurrency: "unbounded" },
+      );
+      const thread = getRecord(read, "thread");
+      const path = getString(thread, "path");
+      if (!path || getString(thread, "id") !== threadId) return [];
+      return yield* sessionWaitTargets(
+        this.homeDirectory(),
+        path,
+        threadId,
+        turnId,
+        terminals.data,
+        candidates,
+        reason,
+      );
+    },
+    Effect.timeoutOrElse({ duration: "1 second", orElse: () => Effect.succeed([]) }),
+    Effect.orElseSucceed(() => []),
+  );
+
   readonly request = Effect.fn("CodexAppServer.request")(function* <T>(
     this: CodexAppServerClient,
     method: string,
@@ -484,13 +788,66 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     decoder: ResponseDecoder<T>,
     timeoutMs = this.#requestTimeoutMs,
   ) {
+    if (method === "turn/start") {
+      const turnThreadId = getString(params, "threadId");
+      if (turnThreadId && !this.#abandonedThreads().has(turnThreadId))
+        yield* this.#reloadFailedMcpServers(turnThreadId);
+    }
+    if (method === "turn/steer" && isRecord(params) && isString(params.threadId)) {
+      const continuation = this.#continuations.get(params.threadId);
+      if (continuation?.moving && continuation.turnId === params.expectedTurnId)
+        yield* Deferred.await(continuation.moving.ready);
+    }
+    if (method === "turn/interrupt") {
+      const key = notificationTurnKey(params);
+      const clock = key ? this.#turnClocks.get(key) : undefined;
+      const child = this.#process;
+      const targets = clock?.commands.stopTargets() ?? [];
+      const candidates = clock?.commands.waitCandidates();
+      const continuation = clock && this.#continuations.get(clock.threadId);
+      if (key && clock && continuation?.moving && continuation.turnId === clock.turnId) {
+        this.#interruptedTurns.add(key);
+        this.#watchStop(clock.threadId, clock.turnId, null, child);
+        targets.push(...continuation.moving.polled);
+        yield* Deferred.await(continuation.moving.ready);
+      }
+      const response =
+        key && clock && !this.#liveTurns.has(key)
+          ? yield* Effect.try({ try: () => decoder({}), catch: (cause) => new ProviderClientOperationError({ cause }) })
+          : yield* this.#send(method, params, decoder, timeoutMs);
+      if (clock && child === this.#process && candidates?.size) {
+        const extra = yield* this.#sessionTargets(
+          clock.threadId,
+          continuation?.activeId ?? clock.turnId,
+          candidates,
+          "stop",
+        );
+        targets.push(...extra);
+      }
+      if (clock && child === this.#process) {
+        yield* Effect.forEach(
+          new Set(targets),
+          (processId) =>
+            this.#send(
+              "thread/backgroundTerminals/terminate",
+              { threadId: clock.threadId, processId },
+              decodeRecordResponse,
+              CODEX_STOP_GRACE_MS,
+            ).pipe(Effect.catch(() => Effect.sync(() => logger.warn("Codex could not stop a command.")))),
+          { concurrency: "unbounded", discard: true },
+        );
+      }
+      return response;
+    }
     const threadId = method === "thread/resume" ? getString(params, "threadId") : null;
     if (!threadId) return yield* this.#send(method, params, decoder, timeoutMs);
+    this.#forgetThreadMcpFailures(threadId);
     const resumed = yield* Effect.result(this.#send(method, params, decoder, timeoutMs));
     if (Result.isFailure(resumed)) {
       if (!isThreadClosing(resumed.failure.cause, threadId)) return yield* resumed.failure;
       const closing = this.#threadClosings.get(threadId);
       if (closing) yield* Deferred.await(closing).pipe(Effect.timeoutOption(CODEX_THREAD_CLOSE_WAIT_MS));
+      this.#forgetThreadMcpFailures(threadId);
     }
     const response = Result.isSuccess(resumed)
       ? resumed.success
@@ -505,6 +862,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     params: unknown,
     decoder: ResponseDecoder<T>,
     timeoutMs: number,
+    continuing = false,
   ) {
     const id = this.#nextId++;
     const child = this.#process;
@@ -525,8 +883,16 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       this.#pending.set(id, {
         resolve: (value) => {
           answered = true;
-          this.#trackTurnContext(method, params, value);
-          if (steer) this.#acceptSteer(steer);
+          if (!continuing) this.#trackTurnContext(method, params, value);
+          if (steer) {
+            this.#acceptSteer(steer);
+            if (
+              isRecord(value) &&
+              isString(value.turnId) &&
+              value.turnId === this.#continuations.get(steer.threadId)?.activeId
+            )
+              value = { ...value, turnId: steer.turnId };
+          }
           resume(
             Effect.try({
               try: () =>
@@ -540,13 +906,22 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         reject: (cause) => resume(Effect.fail(new ProviderClientOperationError({ cause }))),
       });
       try {
-        const wireParams = this.#wireParams(method, params);
+        const wireParams = continuing ? params : this.#wireParams(method, params);
         this.#write({ method, id, params: isRecord(wireParams) ? withProviderModel(wireParams) : wireParams });
-        if (method === "turn/interrupt" && isRecord(params) && isString(params.threadId) && isString(params.turnId)) {
-          this.#interruptedTurns.add(JSON.stringify([params.threadId, params.turnId]));
+        if (
+          !continuing &&
+          method === "turn/interrupt" &&
+          isRecord(params) &&
+          isString(params.threadId) &&
+          isString(params.turnId)
+        ) {
+          const stop = JSON.stringify([params.threadId, params.turnId]);
+          this.#interruptedTurns.add(stop);
           this.#cancelToolRequests(params.threadId, params.turnId);
           this.#watchStop(params.threadId, params.turnId, id, child);
-          this.#stopSubagentsOf(params.threadId);
+          const parent = this.#stoppedSubagentTurns.get(stop)?.stop;
+          if (parent?.stopsCommands) this.#stoppedSubagentTurns.delete(stop);
+          this.#stopSubagentsOf(params.threadId, parent ?? { key: stop, stopsCommands: false });
         }
       } catch (cause) {
         resume(Effect.fail(new ProviderClientOperationError({ cause })));
@@ -588,6 +963,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       turnId: params.expectedTurnId,
       deliveryId: params.clientUserMessageId,
       text: inputText(params.input),
+      ...(params.steerDuringCommand === true && Array.isArray(params.input) ? { input: params.input } : {}),
       accepted: false,
       turnEnd: "running",
     };
@@ -598,12 +974,189 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
   #acceptSteer(steer: SteerInFlight): void {
     steer.accepted = true;
+    const clock = this.#turnClocks.get(JSON.stringify([steer.threadId, steer.turnId]));
+    if (clock) {
+      clock.commands.messageAccepted();
+      if (steer.input) this.#scheduleCommandWake(clock);
+    }
     if (steer.turnEnd !== "unread") return;
     this.emit("notification", {
       method: "openbot/unread-steers",
       params: { threadId: steer.threadId, turnId: steer.turnId, unreadSteers: [steer.deliveryId] },
     });
   }
+
+  #scheduleCommandWake(clock: TurnClock): void {
+    if (clock.wake && !clock.wake.pollUnsafe()) return;
+    if (this.#continuations.get(clock.threadId)?.moving || !clock.commands.groupFor(clock.openItems)) return;
+    clock.wake = Effect.runFork(this.#wakeCommand(clock));
+  }
+
+  #canWakeCommand(key: string, clock: TurnClock): boolean {
+    const pending = this.#steers.get(key);
+    return (
+      this.#turnClocks.get(key) === clock &&
+      !this.#interruptedTurns.has(key) &&
+      !this.#continuations.get(clock.threadId)?.moving &&
+      !clock.retrying &&
+      !clock.responding &&
+      !!pending?.length &&
+      pending.every((message) => message.accepted && message.input) &&
+      ![...this.#hostRequests.values()].some((request) => request.turnKey === key) &&
+      ![...this.#turnClocks.values()].some(
+        (other) => other !== clock && this.#isSubagentOf(other.threadId, clock.threadId),
+      )
+    );
+  }
+
+  readonly #liveCommandGroup = Effect.fn("CodexAppServer.liveCommandGroup")(function* (
+    this: CodexAppServerClient,
+    clock: TurnClock,
+  ) {
+    const terminals = yield* this.#send(
+      "thread/backgroundTerminals/list",
+      { threadId: clock.threadId, limit: 100 },
+      decodeBackgroundTerminals,
+      2_000,
+    ).pipe(Effect.result);
+    if (Result.isFailure(terminals)) return;
+    const group = clock.commands.groupFor(clock.openItems);
+    if (
+      !group?.active.every(({ sessionId, itemId }) =>
+        terminals.success.data.some(
+          (terminal) => getString(terminal, "processId") === sessionId && getString(terminal, "itemId") === itemId,
+        ),
+      )
+    )
+      return;
+    return { ...group, terminals: terminals.success.data };
+  });
+
+  readonly #wakeCommand = Effect.fn("CodexAppServer.wakeCommand")(function* (
+    this: CodexAppServerClient,
+    clock: TurnClock,
+  ) {
+    const { threadId, turnId } = clock;
+    const key = JSON.stringify([threadId, turnId]);
+    yield* Effect.sleep(CODEX_STEER_GRACE_MS);
+    if (!this.#canWakeCommand(key, clock) || !clock.commands.groupFor(clock.openItems)) return;
+    const group = yield* this.#liveCommandGroup(clock);
+    if (!group || !this.#canWakeCommand(key, clock)) return;
+    const activeId = this.#continuations.get(threadId)?.activeId ?? turnId;
+    const yielded = group.active.filter((command) => command.nativeWait !== "initial");
+    const polled = yielded.length
+      ? yield* this.#sessionTargets(
+          threadId,
+          activeId,
+          new Map(yielded.map((command) => [command.itemId, command.sessionId])),
+          "steer",
+          group.terminals,
+        )
+      : [];
+    const triggeringDeliveryId = this.#steers.get(key)?.[0]?.deliveryId;
+    if (
+      !triggeringDeliveryId ||
+      !this.#canWakeCommand(key, clock) ||
+      !group.active.some(
+        (command) => !command.result && (command.nativeWait === "initial" || polled.includes(command.sessionId)),
+      )
+    )
+      return;
+    const continuation: CommandContinuation = this.#continuations.get(threadId) ?? {
+      turnId,
+      activeId: turnId,
+      ids: new Set([turnId]),
+    };
+    const moving = {
+      interrupted: Deferred.makeUnsafe<DynamicRecord | null>(),
+      ready: Deferred.makeUnsafe<void>(),
+      polled,
+    };
+    continuation.moving = moving;
+    this.#continuations.set(threadId, continuation);
+    const captured = group.sessions.filter((command) => !command.keepOutput);
+    for (const command of captured) command.keepOutput = true;
+    try {
+      const interrupt = yield* this.#send(
+        "turn/interrupt",
+        { threadId, turnId: continuation.activeId },
+        decodeRecordResponse,
+        CODEX_STOP_GRACE_MS,
+        true,
+      ).pipe(Effect.result);
+      if (Result.isFailure(interrupt) && !Deferred.isDoneUnsafe(moving.interrupted)) return;
+      const ended = yield* Deferred.await(moving.interrupted).pipe(
+        Effect.timeoutOrElse({ duration: CODEX_STOP_GRACE_MS, orElse: () => Effect.succeed(null) }),
+      );
+      if (this.#turnClocks.get(key) !== clock) return;
+      if (!ended) {
+        if (this.#interruptedTurns.has(key)) this.#abandonStoppedTurn(threadId, turnId, this.#process);
+        return;
+      }
+      if (this.#interruptedTurns.has(key)) {
+        delete continuation.moving;
+        this.#handleMessage({ method: "turn/completed", params: ended });
+        return;
+      }
+      for (const command of group.active) {
+        if (group.foreground.includes(command) || polled.includes(command.sessionId)) command.nativeWait = "steered";
+      }
+      const deliveries = [...(this.#steers.get(key) ?? [])];
+      continuation.deliveries = deliveries;
+      const input = [
+        {
+          type: "text",
+          text: codexCommandSteerNote(
+            group.foreground.map((command) => command.sessionId),
+            group.candidates.map((command) => command.sessionId),
+          ),
+        },
+        ...this.#heardInput(
+          this.#turnModels.get(threadId),
+          deliveries.flatMap((message) => message.input ?? []),
+        ),
+      ];
+      const started = yield* this.#send(
+        "turn/start",
+        {
+          threadId,
+          input,
+          clientUserMessageId: deliveries[0]?.deliveryId ?? triggeringDeliveryId,
+          parentTurnId: activeId,
+          rootTurnId: turnId,
+        },
+        decodeRecordResponse,
+        this.#requestTimeoutMs,
+        true,
+      ).pipe(Effect.result);
+      if (this.#turnClocks.get(key) !== clock) return;
+      const nextId = Result.isSuccess(started) ? getString(getRecord(started.success, "turn"), "id") : null;
+      if (nextId) {
+        continuation.activeId = nextId;
+        continuation.ids.add(nextId);
+      } else if (continuation.activeId === getString(getRecord(ended, "turn"), "id")) {
+        delete continuation.moving;
+        this.#handleMessage({ method: "turn/completed", params: ended });
+      }
+    } finally {
+      if (!Deferred.isDoneUnsafe(moving.interrupted)) for (const command of captured) command.keepOutput = false;
+      delete continuation.moving;
+      Deferred.doneUnsafe(moving.ready, Effect.void);
+    }
+  });
+
+  readonly waitForCommands = Effect.fn("CodexAppServer.waitForCommands")(function* (
+    this: CodexAppServerClient,
+    threadId: string,
+    turnId: string,
+    target: CommandWaitTarget,
+  ) {
+    const key = JSON.stringify([threadId, turnId]);
+    const commands = this.#turnClocks.get(key)?.commands;
+    if (!commands)
+      return "sessionIds" in target ? target.sessionIds.map((sessionId) => ({ sessionId })) : ("check_output" as const);
+    return yield* commands.wait(target, () => this.#steers.get(key)?.some((steer) => steer.accepted) ?? false);
+  });
 
   #dropSteer(steer: SteerInFlight): void {
     const key = JSON.stringify([steer.threadId, steer.turnId]);
@@ -622,6 +1175,12 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this.#userInputs.set(turnKey, inputs);
     const steers = this.#steers.get(turnKey);
     if (!steers) return;
+    const continuation = isString(params.threadId) ? this.#continuations.get(params.threadId) : undefined;
+    if (continuation?.deliveries) {
+      for (const delivery of continuation.deliveries) this.#dropSteer(delivery);
+      delete continuation.deliveries;
+      return;
+    }
     const text = inputText(item.content);
     const matched = steers.findIndex((steer) => steer.text === text);
     const taken = matched >= 0 ? matched : inputs.size > 1 ? 0 : -1;
@@ -657,14 +1216,31 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   #wireParams(method: string, params: unknown): unknown {
     if (method === "thread/start") return withoutTurnContextParams(params);
     if (method === "thread/resume") return { ...withoutTurnContextParams(params), excludeTurns: true };
-    if (!isRecord(params) || !isString(params.threadId) || !Array.isArray(params.input)) return params;
-    if (method === "turn/steer")
-      return { ...params, input: this.#heardInput(this.#turnModels.get(params.threadId), params.input) };
+    if (!isRecord(params) || !isString(params.threadId)) return params;
+    const continuation = this.#continuations.get(params.threadId);
+    if (method === "turn/interrupt" && continuation && params.turnId === continuation.turnId)
+      return { ...params, turnId: continuation.activeId };
+    if (!Array.isArray(params.input)) return params;
+    if (method === "turn/steer") {
+      const { steerDuringCommand: _steerDuringCommand, ...steer } = params;
+      return {
+        ...steer,
+        ...(continuation && params.expectedTurnId === continuation.turnId
+          ? { expectedTurnId: continuation.activeId }
+          : {}),
+        input: this.#heardInput(this.#turnModels.get(params.threadId), params.input),
+      };
+    }
     if (method !== "turn/start") return params;
     if (isString(params.model)) this.#turnModels.set(params.threadId, params.model);
     const blocks = this.#turnContext.take(params.threadId, params);
     const input = this.#heardInput(isString(params.model) ? params.model : undefined, params.input);
-    const { openBotApiReference: _reference, openBotStopNote: _stopNote, ...wire } = params;
+    const {
+      openBotApiReference: _reference,
+      openBotStopNote: _stopNote,
+      userLanguageSample: _languageSample,
+      ...wire
+    } = params;
     return { ...wire, input: [...blocks.map((text) => ({ type: "text", text })), ...input] };
   }
 
@@ -699,9 +1275,11 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         params.sandboxPolicy.type === "workspaceWrite"
       )
         this.#checkLinuxSandbox(params.threadId, turn.id, params.cwd);
-    } else if (method === "thread/resume") this.#turnContext.set(params.threadId, params, true);
-    else if (method === "thread/archive" || method === "thread/delete") {
+    } else if (method === "thread/resume") {
+      this.#turnContext.set(params.threadId, params, true);
+    } else if (method === "thread/archive" || method === "thread/delete") {
       this.#turnContext.forget(params.threadId);
+      this.#forgetThreadMcpFailures(params.threadId);
       this.#persistentThreads.delete(params.threadId);
       this.#turnModels.delete(params.threadId);
     } else if (method === "thread/revert") this.#turnContext.resend(params.threadId);
@@ -793,7 +1371,47 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this.#process.stdin.write(`${JSON.stringify(message)}\n`);
   }
 
-  #handleMessage(message: RpcMessage): void {
+  #commandMessage(message: RpcMessage): RpcMessage | null {
+    if (!("method" in message) || !isRecord(message.params) || !isString(message.params.threadId)) return message;
+    const { method, params } = message;
+    const continuation = this.#continuations.get(message.params.threadId);
+    if (!continuation) return message;
+    const turn = getRecord(params, "turn");
+    const id = getString(params, "turnId") ?? getString(turn, "id");
+    if (!id) return message;
+    if (method === "turn/started" && continuation.ids.has(id)) return null;
+    if (method === "turn/started" && continuation.moving && Deferred.isDoneUnsafe(continuation.moving.interrupted)) {
+      continuation.activeId = id;
+      continuation.ids.add(id);
+      return null;
+    }
+    if (!continuation.ids.has(id)) return message;
+    if (method === "turn/completed") {
+      if (id !== continuation.activeId) return null;
+      if (
+        turn?.status === "interrupted" &&
+        continuation.moving &&
+        !this.#interruptedTurns.has(JSON.stringify([params.threadId, continuation.turnId])) &&
+        !Deferred.isDoneUnsafe(continuation.moving.interrupted)
+      ) {
+        Deferred.doneUnsafe(continuation.moving.interrupted, Effect.succeed(params));
+        return null;
+      }
+    }
+    if (id === continuation.turnId) return message;
+    return {
+      ...message,
+      params: {
+        ...params,
+        ...(params.turnId === id ? { turnId: continuation.turnId } : {}),
+        ...(turn?.id === id ? { turn: { ...turn, id: continuation.turnId } } : {}),
+      },
+    };
+  }
+
+  #handleMessage(wireMessage: RpcMessage): void {
+    const message = this.#commandMessage(wireMessage);
+    if (!message) return;
     if ("method" in message) {
       if ("id" in message) {
         const requestTurn = notificationTurnKey(message.params);
@@ -832,6 +1450,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         });
       } else {
         const turnKey = notificationTurnKey(message.params);
+        this.#trackTurnCommand(message.method, message.params, turnKey);
         if (turnKey !== null && this.#abandonedTurns.has(turnKey)) {
           if (message.method === "turn/completed") this.#abandonedTurns.delete(turnKey);
           return;
@@ -840,8 +1459,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         this.#takeSteer(message.method, message.params, turnKey);
         const params =
           message.method === "turn/completed" ? this.#withUnreadSteers(message.params, turnKey) : message.params;
-        this.#observeTurnClock(message.method, message.params, turnKey);
         if (turnKey !== null && message.method === "turn/completed") this.#endStopWatch(turnKey);
+        this.#observeTurnClock(message.method, message.params, turnKey);
         this.#observeSubagents(message.method, message.params);
         if (
           message.method === "turn/completed" &&
@@ -854,8 +1473,12 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
           this.#interruptedTurns.delete(JSON.stringify([message.params.threadId, message.params.turn.id]));
         }
         this.#observeTurnContext(message.method, message.params);
-        if (message.method === "thread/closed" && isRecord(message.params) && isString(message.params.threadId))
+        this.#observeMcpStartupStatus(message.method, message.params);
+        if (message.method === "thread/closed" && isRecord(message.params) && isString(message.params.threadId)) {
+          this.#forgetThreadMcpFailures(message.params.threadId);
+          this.#forgetThreadCommands(message.params.threadId);
           this.#threadClosed(message.params.threadId);
+        }
         this.emit("notification", { method: message.method, params });
         this.#warnSandboxFailure(message.method, message.params);
       }
@@ -877,16 +1500,16 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     pending.resolve(message.result);
   }
 
-  #watchStop(threadId: string, turnId: string, requestId: RequestId, child: StreamedProcess | null) {
+  #watchStop(threadId: string, turnId: string, requestId: RequestId | null, child: StreamedProcess | null) {
     const key = JSON.stringify([threadId, turnId]);
     const watch = this.#stopWatches.get(key);
     if (watch) {
-      watch.requests.push(requestId);
+      if (requestId !== null) watch.requests.push(requestId);
       return;
     }
     const timer = setTimeout(() => this.#abandonStoppedTurn(threadId, turnId, child), CODEX_STOP_GRACE_MS);
     timer.unref?.();
-    this.#stopWatches.set(key, { timer, requests: [requestId] });
+    this.#stopWatches.set(key, { timer, requests: requestId === null ? [] : [requestId] });
   }
 
   #endStopWatch(key: string): void {
@@ -909,11 +1532,13 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     const requests = watch?.requests ?? [];
     this.#stopWatches.delete(key);
     if (this.#process !== child || !this.#liveTurns.has(key)) return;
+    const continuation = this.#continuations.get(threadId);
+    const activeId = continuation?.turnId === turnId ? continuation.activeId : turnId;
     this.#handleMessage({
       method: "turn/completed",
-      params: { threadId, turn: { id: turnId, status } },
+      params: { threadId, turn: { id: activeId, status } },
     });
-    this.#abandonedTurns.set(key, { threadId, at: Date.now() });
+    this.#abandonedTurns.set(JSON.stringify([threadId, activeId]), { threadId, at: Date.now() });
     this.#turnContext.resend(threadId);
     for (const id of requests) {
       const pending = this.#pending.get(id);
@@ -935,6 +1560,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
         turnId,
         lastActivityAt: Date.now(),
         openItems: new Set(),
+        commands: new CodexCommandWaits(this.cliVersion),
+        responding: false,
         retrying: false,
         persistent: this.#persistentThreads.has(params.threadId),
       });
@@ -942,9 +1569,36 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     }
     const clock = turnKey === null ? undefined : this.#turnClocks.get(turnKey);
     const item = params.item;
+    if (clock && turnKey && method === "thread/tokenUsage/updated") {
+      const steering = this.#steers.get(turnKey)?.some((message) => message.input);
+      clock.commands.yielded(steering === true);
+      const commands = this.#turnCommands.get(turnKey);
+      if (commands) {
+        for (const [itemId, processId] of clock.commands.waitCandidates())
+          if (commands.get(itemId) === processId) commands.delete(itemId);
+        if (commands.size === 0) this.#turnCommands.delete(turnKey);
+      }
+    }
+    if (clock && isRecord(item) && item.type !== "userMessage" && OUTPUT_ITEM_TYPES.has(item.type)) {
+      if (method === "item/started") clock.responding = true;
+      if (method === "item/completed") clock.responding = false;
+    }
     if (clock && isRecord(item) && isString(item.id) && !OUTPUT_ITEM_TYPES.has(item.type)) {
       if (method === "item/started") clock.openItems.add(item.id);
       else if (method === "item/completed") clock.openItems.delete(item.id);
+      const commandStarted = item.type === "commandExecution" && method === "item/started";
+      if (commandStarted) clock.commands.started(item);
+      if (item.type === "commandExecution" && method === "item/completed") clock.commands.completed(item);
+      const waitEnded =
+        item.type === "dynamicToolCall" &&
+        method === "item/completed" &&
+        getString(getRecord(item, "arguments"), "name") === "openbot.wait_for_command";
+      if (
+        (commandStarted || waitEnded) &&
+        turnKey &&
+        this.#steers.get(turnKey)?.some((steer) => steer.input && steer.accepted)
+      )
+        this.#scheduleCommandWake(clock);
     }
     if (isRecord(item) && item.type === "userMessage") return;
     this.#noteTurnActivity(params.threadId, method === "error" && params.willRetry === true);
@@ -965,6 +1619,19 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
   }
 
   #forgetTurnClock(turnKey: string): void {
+    const clock = this.#turnClocks.get(turnKey);
+    if (clock) {
+      clock.wake?.interruptUnsafe();
+      clock.stallProbe?.interruptUnsafe();
+      const continuation = this.#continuations.get(clock.threadId);
+      if (continuation?.turnId === clock.turnId) {
+        if (continuation.moving) {
+          Deferred.doneUnsafe(continuation.moving.interrupted, Effect.succeed(null));
+          Deferred.doneUnsafe(continuation.moving.ready, Effect.void);
+        }
+        this.#continuations.delete(clock.threadId);
+      }
+    }
     this.#turnClocks.delete(turnKey);
     for (const [id, request] of this.#hostRequests) if (request.turnKey === turnKey) this.#hostRequests.delete(id);
     if (this.#turnClocks.size === 0 && this.#stallCheck) {
@@ -975,15 +1642,18 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
   #startStallCheck(): void {
     if (this.#stallCheck) return;
-    const timer = setInterval(() => this.#checkStalls(), CODEX_STALL_CHECK_MS);
+    const timer = setInterval(() => Effect.runFork(this.checkStalls()), CODEX_STALL_CHECK_MS);
     timer.unref?.();
     this.#stallCheck = { timer, at: Date.now() };
   }
 
-  #checkStalls(): void {
+  readonly checkStalls = Effect.fn("CodexAppServer.checkStalls")(function* (
+    this: CodexAppServerClient,
+    now = Date.now(),
+  ) {
     const check = this.#stallCheck;
-    if (!check) return;
-    const now = Date.now();
+    if (!check) return 0;
+    const probes: Fiber.Fiber<void>[] = [];
     const asleep = now - check.at - CODEX_STALL_CHECK_MS;
     check.at = now;
     for (const [key, clock] of this.#turnClocks) {
@@ -996,16 +1666,48 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
           : clock.retrying
             ? CODEX_RETRY_STALL_MS
             : CODEX_TURN_STALL_MS;
-      if (
-        silentFor < limit ||
-        this.#subagentParents.has(clock.threadId) ||
-        this.#interruptedTurns.has(key) ||
-        [...this.#hostRequests.values()].some((request) => this.#isSubagentOf(request.threadId, clock.threadId))
-      )
-        continue;
-      this.#endStalledTurn(clock, silentFor);
+      if (silentFor < limit || clock.stallProbe || !this.#canEndStalledTurn(key, clock)) continue;
+      const active = clock.commands.groupFor(clock.openItems)?.active;
+      if (!clock.responding && !clock.retrying && active) {
+        const candidates = active.some((command) => command.nativeWait === "initial")
+          ? null
+          : new Map(active.map((command) => [command.itemId, command.sessionId]));
+        clock.stallProbe = yield* Effect.forkChild(
+          this.#checkQuietCommand(key, clock, clock.lastActivityAt, candidates, now),
+        );
+        probes.push(clock.stallProbe);
+      } else this.#endStalledTurn(clock, silentFor);
     }
+    yield* Fiber.awaitAll(probes);
+    return probes.length;
+  });
+
+  #canEndStalledTurn(key: string, clock: TurnClock): boolean {
+    return (
+      this.#turnClocks.get(key) === clock &&
+      !this.#subagentParents.has(clock.threadId) &&
+      !this.#interruptedTurns.has(key) &&
+      ![...this.#hostRequests.values()].some((request) => this.#isSubagentOf(request.threadId, clock.threadId))
+    );
   }
+
+  readonly #checkQuietCommand = Effect.fn("CodexAppServer.checkQuietCommand")(function* (
+    this: CodexAppServerClient,
+    key: string,
+    clock: TurnClock,
+    lastActivityAt: number,
+    candidates: ReadonlyMap<string, string> | null,
+    now: number,
+  ) {
+    const turnId = this.#continuations.get(clock.threadId)?.activeId ?? clock.turnId;
+    const running = candidates
+      ? (yield* this.#sessionTargets(clock.threadId, turnId, candidates, "stall")).length > 0
+      : !!(yield* this.#liveCommandGroup(clock));
+    delete clock.stallProbe;
+    if (clock.lastActivityAt !== lastActivityAt || !this.#canEndStalledTurn(key, clock)) return;
+    if (running) clock.lastActivityAt = now;
+    else this.#endStalledTurn(clock, now - lastActivityAt);
+  });
 
   #endStalledTurn(clock: TurnClock, silentFor: number): void {
     const { threadId, turnId } = clock;
@@ -1035,7 +1737,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
       const turnId = isRecord(params.turn) ? params.turn.id : undefined;
       if (!isString(turnId)) return;
       const parent = this.#subagentParents.get(threadId);
-      if (parent !== undefined && this.#stoppedParents.has(parent)) this.#stopSubagentTurn(threadId, turnId);
+      const stop = parent === undefined ? undefined : this.#stoppedParents.get(parent);
+      if (stop !== undefined) this.#stopSubagentTurn(threadId, turnId, stop);
       else if (!this.#interruptedTurns.has(JSON.stringify([threadId, turnId]))) this.#stoppedParents.delete(threadId);
       return;
     }
@@ -1052,7 +1755,8 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     for (const child of children) {
       if (this.#subagentParents.get(child) === threadId || this.#isSubagentOf(threadId, child)) continue;
       this.#subagentParents.set(child, threadId);
-      if (this.#stoppedParents.has(threadId)) this.#stopSubagent(child);
+      const stop = this.#stoppedParents.get(threadId);
+      if (stop !== undefined) this.#stopSubagent(child, stop);
     }
   }
 
@@ -1066,22 +1770,29 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     return false;
   }
 
-  #stopSubagentsOf(threadId: string): void {
-    this.#stoppedParents.add(threadId);
-    for (const [child, parent] of this.#subagentParents) if (parent === threadId) this.#stopSubagent(child);
+  #stopSubagentsOf(threadId: string, stop: SubagentStop): void {
+    this.#stoppedParents.set(threadId, stop);
+    for (const [child, parent] of this.#subagentParents) if (parent === threadId) this.#stopSubagent(child, stop);
   }
 
-  #stopSubagent(threadId: string): void {
-    const prefix = `${JSON.stringify([threadId]).slice(0, -1)},`;
+  #stopSubagent(threadId: string, stop: SubagentStop): void {
+    const prefix = threadKeyPrefix(threadId);
     for (const key of this.#liveTurns) {
       const turnId = key.startsWith(prefix) ? JSON.parse(key)[1] : undefined;
-      if (isString(turnId)) this.#stopSubagentTurn(threadId, turnId);
+      if (isString(turnId)) this.#stopSubagentTurn(threadId, turnId, stop);
     }
-    this.#stopSubagentsOf(threadId);
+    this.#stopSubagentsOf(threadId, stop);
   }
 
-  #stopSubagentTurn(threadId: string, turnId: string): void {
-    if (this.#interruptedTurns.has(JSON.stringify([threadId, turnId]))) return;
+  #stopSubagentTurn(threadId: string, turnId: string, stop: SubagentStop): void {
+    const key = JSON.stringify([threadId, turnId]);
+    if (this.#interruptedTurns.has(key)) return;
+    this.#stoppedSubagentTurns.set(key, { threadId, stop });
+    if (stop.stopsCommands) {
+      this.#commandStops.add(key);
+      const commands = this.#turnCommands.get(key);
+      if (commands) this.#endLateCommands(threadId, new Map(commands));
+    }
     Effect.runFork(this.request("turn/interrupt", { threadId, turnId }, decodeRecordResponse).pipe(Effect.ignore));
   }
 
@@ -1093,11 +1804,22 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
     this.#abandonedTurns.clear();
     this.#subagentParents.clear();
     this.#stoppedParents.clear();
-    this.#turnClocks.clear();
+    this.#turnCommands.clear();
+    this.#commandStops.clear();
+    this.#stoppedSubagentTurns.clear();
+    for (const key of this.#turnClocks.keys()) this.#forgetTurnClock(key);
     this.#persistentThreads.clear();
     this.#hostRequests.clear();
     this.#steers.clear();
     this.#userInputs.clear();
+    this.#failedMcpServers.clear();
+    this.#mcpReloadRetries.clear();
+    this.#primedMcpThreads.clear();
+    if (this.#mcpReload) {
+      const reload = this.#mcpReload;
+      this.#mcpReload = null;
+      Deferred.doneUnsafe(reload, Effect.void);
+    }
     for (const threadId of [...this.#threadClosings.keys()]) this.#threadClosed(threadId);
     if (this.#stallCheck) clearInterval(this.#stallCheck.timer);
     this.#stallCheck = null;
@@ -1151,6 +1873,7 @@ export class CodexAppServerClient extends EventEmitter<ClientEvents> {
 
 interface HistoryTurn {
   id: string;
+  rootTurnId?: string;
   status?: string;
   startedAt?: number;
 }
@@ -1295,6 +2018,7 @@ function decodeHistoryTurn(value: unknown): HistoryTurn {
   const startedAt = value.startedAt;
   return {
     id: value.id,
+    ...(isString(value.rootTurnId) && value.rootTurnId !== value.id ? { rootTurnId: value.rootTurnId } : {}),
     ...(isString(status) ? { status } : {}),
     ...(typeof startedAt === "number" && Number.isFinite(startedAt) ? { startedAt } : {}),
   };
@@ -1338,6 +2062,7 @@ function toHistoryFragment(
 ): ProviderHistoryFragment {
   return {
     turnId: turn.id,
+    ...(turn.rootTurnId ? { rootTurnId: turn.rootTurnId, liveTurnId: turn.rootTurnId } : {}),
     ...(turn.status === undefined ? {} : { status: turn.status }),
     ...(turn.startedAt === undefined ? {} : { startedAt: turn.startedAt }),
     ...(itemOffset === undefined ? {} : { itemOffset }),

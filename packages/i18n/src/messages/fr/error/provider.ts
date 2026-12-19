@@ -145,6 +145,8 @@ export const messages = {
     "La fenêtre de contexte d’un modèle doit être un nombre entier de jetons entre {min} et {max}.",
   "error.provider.maxOutputInvalid":
     "La sortie maximale d’un modèle doit être un nombre entier de jetons entre {min} et {max}.",
+  "error.provider.maxOutputAboveWindow":
+    "La sortie maximale d’un modèle doit être inférieure à sa fenêtre de contexte.",
   "error.provider.reasoningEffortsInvalid": "Les niveaux d’effort d’un modèle ne sont pas valides.",
   "error.provider.inputsInvalid": "Les types d’entrée d’un modèle ne sont pas valides.",
   "error.provider.headersTooMany": "Il y a trop d’en-têtes.",
@@ -364,6 +366,8 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} a terminé le tour sans réponse. Dans le canal, cliquez sur Continuer pour relancer la tâche, ou sur Réattribuer pour la confier à un autre membre.",
   "error.provider.acpProcessStopped": "{provider} s’est arrêté avant de répondre. Renvoyez le message.",
+  "error.provider.acpProcessStoppedWithOutput":
+    "{provider} s’est arrêté avant de répondre. Renvoyez le message. Il a écrit : {detail}",
   "error.provider.lowMemoryStopped":
     "{provider} s’est arrêté pendant que ce serveur manquait de mémoire. Faites travailler moins d’agents en même temps, puis renvoyez le message.",
   "error.provider.lowMemoryStoppedHosted":

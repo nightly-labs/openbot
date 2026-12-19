@@ -67,6 +67,19 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "Chat, file e memoria degli agenti rimangono su {host}.",
   "connector.github.keepConnected": "Mantieni la connessione",
   "connector.github.close": "Chiudi",
+  "connector.github.accountsTitle": "Account",
+  "connector.github.accountsDescription":
+    "Gli agenti usano l’account che può accedere a ogni repository. Il primo account è quello predefinito.",
+  "connector.github.addAccount": "Aggiungi account",
+  "connector.github.addAccountHint":
+    "GitHub si è aperto nel browser. Accedi con l’account da aggiungere, poi digita il codice.",
+  "connector.github.removeAccount": "Rimuovi",
+  "connector.github.removeAccountLabel": "Rimuovi @{login}",
+  "connector.github.removeAccountConfirmTitle": "Rimuovere @{login}?",
+  "connector.github.removeAccountConfirmDescription":
+    "Gli agenti perdono i repository che solo @{login} può raggiungere. Gli altri account GitHub restano collegati.",
+  "connector.github.disconnectAllDescription": "Disconnetti rimuove tutti gli account GitHub da questo computer.",
+  "connector.github.disconnectAllDescriptionHost": "Disconnetti rimuove tutti gli account GitHub da {host}.",
   "connector.dangerZone": "Zona di pericolo",
   "connector.statusUnknown": "Sconosciuto",
   "connector.readFailed": "OpenBot non ha potuto leggere lo stato di questa connessione.",
@@ -391,6 +404,10 @@ export const messages = {
   "connector.whatsapp.statusReactions": "Reazioni di stato",
   "connector.whatsapp.statusReactionsDescription":
     "OpenBot reagisce con 👀 quando arriva un messaggio e con ✅ quando la risposta è pronta. Disattiva per non inviare reazioni.",
+  "connector.whatsapp.privateGroupFailures": "Invia in privato gli avvisi di errore dei gruppi",
+  "connector.whatsapp.privateGroupFailuresDescription":
+    "OpenBot invia l’avviso, il nome del gruppo e l’ora a «Messaggio a te stesso». Il gruppo non riceve né l’avviso né la reazione ❌.",
+  "connector.whatsapp.failureLanguage": "Lingua dell’avviso",
   "connector.whatsapp.orchestratorTitle": "WhatsApp Orchestrator",
   "connector.whatsapp.orchestratorDescription":
     "Questo agente riceve i messaggi per OpenBot da tutti i tuoi numeri collegati. Risponde da solo a quelli brevi, passa il resto all'agente giusto e risponde su WhatsApp.",

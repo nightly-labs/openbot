@@ -17,6 +17,8 @@ export const messages = {
   "memory.inclusion.automatic": "Deixar o agente decidir",
   "memory.limitAgent":
     "Este agente atingiu o limite de {limit} memórias. Edite, una ou exclua uma memória antes de adicionar outra.",
+  "memory.limitAgentArchive":
+    "Este agente atingiu o limite de {limit} memórias. Uma nova memória move a memória menos usada para o arquivo.",
   "memory.limitChannel":
     "Este canal atingiu o limite de {limit} memórias. Edite, una ou exclua uma memória antes de adicionar outra.",
   "memory.loading": "Carregando as memórias…",
@@ -35,6 +37,14 @@ export const messages = {
   "memory.edit": "Editar a memória",
   "memory.editAction": "Editar",
   "memory.deleteAction": "Excluir",
+  "memory.archiveAction": "Arquivar",
+  "memory.restoreAction": "Restaurar",
+  "memory.archive.row": "Arquivadas",
+  "memory.archive.title": "Memórias arquivadas",
+  "memory.archive.back": "Voltar às memórias arquivadas",
+  "memory.archive.search": "Buscar memórias arquivadas",
+  "memory.archive.empty": "Nenhuma memória arquivada.",
+  "memory.archive.date": "Arquivada em {date}",
   "memory.learned": "Aprendida sozinha",
   "memory.manual": "Incluída manualmente",
   "memory.unknownDate": "Data não informada",
@@ -46,6 +56,8 @@ export const messages = {
   "memory.saveFailed": "Falha ao salvar a memória.",
   "memory.updateFailed": "Falha ao atualizar a memória.",
   "memory.deleteFailed": "Falha ao excluir a memória.",
+  "memory.archiveFailed": "Falha ao arquivar a memória.",
+  "memory.restoreFailed": "Falha ao restaurar a memória.",
   "memory.deleteUndo.title": "Memória excluída",
   "memory.deleteUndo.action": "Desfazer",
   "memory.clearFailed": "Falha ao apagar as memórias.",

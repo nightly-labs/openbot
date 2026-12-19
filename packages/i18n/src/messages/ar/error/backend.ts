@@ -173,6 +173,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "يمكن أن يكون للوكيل {limit} ذكريات كحد أقصى.",
   "error.backend.agentMemoryLimitReached":
     "لديك {saved} من {limit} ذكريات. لإفساح المجال، حدّث ذكرى واحدة بواسطة memoryId بالنص المدمج لذكريين مرتبطتين، ثم انسَ الأخرى، أو انسَ ذكرى لم تعد صحيحة. ثم حاول مرة أخرى.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "لديك {saved} من {limit} ذكريات. عند حفظ هذه الذكرى، تنتقل الذكرى الأقل استخدامًا مؤخرًا إلى الأرشيف. تعثر search_memories أيضًا على الذكريات المؤرشفة وتستعيدها.",
+  "error.backend.agentMemoryArchiveFull":
+    "لدى هذا الوكيل {limit} ذكريات، ولا يمكن نقل أي منها إلى الأرشيف. احذف ذكرى أو أرشفها أولًا.",
   "error.backend.agentMemoryLimitExceeded":
     "لديك {saved} ذكريات، والحد هو {limit}. عيّن المستخدم الحد أقل من عدد الذكريات المحفوظة. لا تنسَ ذكريات لإفساح المجال. أخبر المستخدم أن هذه الذكرى لم تُحفظ.",
   "error.backend.channelHistoryArriving": "لا تزال رسالة مشتركة قيد الوصول. استأنف عند اكتمالها.",
@@ -405,6 +409,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "لا يمكن نقل هذا المجلد إلى هناك.",
   "error.backend.dashboardCardLimit": "يمكن أن تحتوي لوحة المعلومات على {limit} بطاقة فقط.",
   "error.backend.dashboardCardGone": "البطاقة غير موجودة أو تمت إزالتها بالفعل.",
+  "error.backend.customWidgetLimit": "يمكن لهذا الخادم الاحتفاظ بـ {limit} من أدوات الشاشة الرئيسية فقط.",
+  "error.backend.customWidgetGone": "الأداة غير موجودة أو أُزيلت بالفعل.",
+  "error.backend.customWidgetPictureGone": "صورة الأداة غير موجودة أو استُبدلت بالفعل.",
   "error.backend.dashboardCardSize": "لا يمكن أن تكون البطاقة بهذا الحجم.",
   "error.backend.dashboardChart": "المخطط في البطاقة غير صالح.",
   "error.backend.dashboardContent": "عنوان البطاقة أو محتواها فارغ أو طويل جدًا.",
@@ -413,6 +420,8 @@ export const messages = {
   "error.backend.dashboardPageGone": "الصفحة غير موجودة أو تمت إزالتها بالفعل.",
   "error.backend.dashboardPagePublishUnavailable": "سجّل الدخول إلى OpenBot لنشر صفحة.",
   "error.backend.dashboardPageContent": "عنوان الصفحة أو نصها فارغ أو طويل جدًا، أو مصادرها أو روتينها غير صالحة.",
+  "error.backend.dashboardPageMasked":
+    "يخفي OpenBot الأسرار عندما يعرض صفحة، وكان سيخفي جزءًا من نص {field} عند السطر {line}، الحرف {column}. قد تكون هناك كلمة مرور أو رمز PIN أو مفتاح محفوظ جزءًا من كلمة أو لون، أو قد يحمل حقل هناك اسمًا سريًا مثل key. غيّر هذا الجزء، ثم اكتب الصفحة مرة أخرى.",
   "error.backend.workflowFolderLimit": "يمكن أن يحتوي الخادم على {limit} من مجلدات مسارات العمل كحد أقصى.",
   "error.backend.workflowFolderPlacementLimit": "توجد مسارات عمل كثيرة جدًا في المجلدات.",
   "error.backend.sectionNameDuplicate": "يجب أن تكون أسماء الأقسام فريدة.",
@@ -423,6 +432,9 @@ export const messages = {
   "error.backend.sharedFileOutside": "يجب أن يكون الملف المشترك داخل الدليل المشترك.",
   "error.backend.sharedPathIsFolder": "المسار المشترك مجلد، وليس ملفًا.",
   "error.backend.pathIsFolder": "يشير هذا الرابط إلى مجلد، وليس إلى ملف. اطلب من الوكيل رابطًا إلى ملف داخل المجلد.",
+  "error.backend.spreadsheetTooLarge": "هذا المصنف كبير جدًا لتعديله هنا. افتحه في تطبيق آخر.",
+  "error.backend.spreadsheetSheetMissing": "لم تعد هذه الورقة موجودة في المصنف. افتح الملف مرة أخرى.",
+  "error.backend.spreadsheetEditFailed": "تعذر على OpenBot تغيير هذا المصنف.",
   "error.backend.sharedPathNotFile": "المسار المشترك ليس ملفًا.",
   "error.backend.workspaceFileOutside": "يجب أن يكون ملف مساحة العمل داخل مساحة عمل الوكيل.",
   "error.backend.workspacePathNotFile": "مسار مساحة العمل ليس ملفًا.",
@@ -564,8 +576,10 @@ export const messages = {
   "error.backend.uiBlockActionRunning": "لا يزال OpenBot ينفّذ هذا. انتظر حتى ينتهي.",
   "error.backend.gmailDraftChanged": "تغيّرت المسودة بعد أن عرضها OpenBot، لذلك لم تُرسل. اطلب من الوكيل عرضها مرة أخرى.",
   "error.backend.gmailSendFailed": "لم يرسل Gmail المسودة: {reason}",
+  "error.backend.outlookSendFailed": "لم يرسل Outlook المسودة: {reason}",
   "error.backend.memorySourceSignedOut":
     "لم يتم تسجيل الدخول إلى {name} لهذا الوكيل. اطلب من المستخدم تسجيل الدخول مرة أخرى في إعداداتك.",
+  "error.backend.memorySourceUnavailable": "{name} غير متاح لهذا الوكيل. اطلب من المستخدم إعادة توصيله في إعداداتك.",
   "error.backend.webhookDomainInvalid": "أدخل اسم نطاق، مثل hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "تعذّر على OpenBot الوصول إلى https://{domain}. تحقق من سجل DNS وشهادة TLS، ثم حاول مرة أخرى.",

@@ -1,3 +1,4 @@
+import { MAX_GITHUB_CONNECTOR_ACCOUNTS } from "../ipc-github-connector";
 import {
   adminRoute,
   boolean,
@@ -13,6 +14,7 @@ import {
 } from "./admin-wire";
 
 export const CONNECTORS_CAPABILITY = "connectors-v1";
+export const GITHUB_ACCOUNTS_CAPABILITY = "github-accounts-v1";
 
 export const CONNECTORS_ROUTES = {
   githubStatus: "/v1/admin/connectors/github/status",
@@ -29,17 +31,30 @@ export const CONNECTORS_ROUTES = {
   messagingOrchestrator: "/v1/admin/connectors/messaging/orchestrator",
 } as const;
 
-const githubStatus = fields({
-  available: boolean,
-  state: oneOf("disconnected", "pending", "connected", "expired"),
-  login: nullable(string(255)),
+export const GITHUB_ACCOUNTS_ROUTES = {
+  githubDisconnectAccount: "/v1/admin/connectors/github/disconnect-account",
+} as const;
+
+const githubAccount = fields({
+  login: string(255),
   avatarUrl: nullable(string(2_048)),
-  userCode: nullable(string(64)),
-  verificationUri: nullable(string(2_048)),
-  error: nullable(string(2_000)),
-  installUrl: nullable(string(2_048)),
-  revokeUrl: nullable(string(2_048)),
+  state: oneOf("connected", "expired"),
 });
+
+const githubStatus = fields(
+  {
+    available: boolean,
+    state: oneOf("disconnected", "pending", "connected", "expired"),
+    login: nullable(string(255)),
+    avatarUrl: nullable(string(2_048)),
+    userCode: nullable(string(64)),
+    verificationUri: nullable(string(2_048)),
+    error: nullable(string(2_000)),
+    installUrl: nullable(string(2_048)),
+    revokeUrl: nullable(string(2_048)),
+  },
+  { accounts: nullable(list(githubAccount, MAX_GITHUB_CONNECTOR_ACCOUNTS)) },
+);
 const githubRepositories = fields({
   repositories: list(fields({ fullName: string(255), private: boolean }), 500),
   total: count,
@@ -67,6 +82,7 @@ export const CONNECTORS_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Ma
   [CONNECTORS_ROUTES.githubCancel, adminRoute(empty, githubStatus)],
   [CONNECTORS_ROUTES.githubDisconnect, adminRoute(empty, githubStatus)],
   [CONNECTORS_ROUTES.githubRepositories, adminRoute(empty, githubRepositories)],
+  [GITHUB_ACCOUNTS_ROUTES.githubDisconnectAccount, adminRoute(fields({ login: string(255) }), githubStatus)],
   [
     CONNECTORS_ROUTES.messagingOverview,
     adminRoute(fields({ platform }), fields({ connections: list(messagingConnection, 64) })),

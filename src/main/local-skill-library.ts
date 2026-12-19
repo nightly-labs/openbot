@@ -120,8 +120,9 @@ export class LocalSkillLibrary {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<MarketplaceSkillDetail, LocalSkillFailure> {
       const revision = yield* this.revision(id, requested);
       const bytes = yield* this.bundle(id, revision);
-      const info = yield* localSync(() => inspectArchive(bytes));
-      const files = yield* localSync(() => normalizedFiles(bytes));
+      const readable = yield* localSync(() => withQuotedFrontmatter(bytes));
+      const info = yield* localSync(() => inspectArchive(readable));
+      const files = yield* localSync(() => normalizedFiles(readable));
       const text = new TextDecoder().decode(files["SKILL.md"]);
       const match = text.match(SKILL_FRONTMATTER);
       const metadata = yield* localSync(() => parseYaml(match?.[1] ?? ""));
@@ -334,7 +335,7 @@ function parsesAsYaml(text: string): boolean {
   }
 }
 
-function withQuotedFrontmatter(bytes: Uint8Array): Uint8Array {
+export function withQuotedFrontmatter(bytes: Uint8Array): Uint8Array {
   const { files, executable } = readSkillArchive(bytes);
   const skillFile = files["SKILL.md"];
   if (!skillFile) return bytes;

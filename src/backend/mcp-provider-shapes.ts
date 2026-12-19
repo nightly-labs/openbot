@@ -450,12 +450,14 @@ export type CodexMcpServer =
       env: Record<string, string>;
       cwd?: string;
       enabled?: boolean;
+      startup_timeout_sec?: number;
       tools?: DynamicRecord;
     }
   | { url: string; http_headers: Record<string, string> };
 
 export const CODEX_PLACEHOLDER_COMMAND = "openbot-mcp";
 export const CODEX_PLACEHOLDER_URL = "http://127.0.0.1:1";
+const CODEX_STDIO_STARTUP_TIMEOUT_SEC = 60;
 
 export type CodexOwnTransports = Readonly<Record<string, McpTransport>>;
 
@@ -565,6 +567,7 @@ export function codexMcpServers(
         command: server.command,
         args: server.args,
         env: mcpLaunchEnvironment(server),
+        startup_timeout_sec: CODEX_STDIO_STARTUP_TIMEOUT_SEC,
         ...(server.workingDirectory ? { cwd: server.workingDirectory } : {}),
       };
     } else {

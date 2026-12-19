@@ -17,7 +17,7 @@ const MIGRATIONS = join(APP, "migrations");
 const WRANGLER = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "wrangler.cmd" : "wrangler");
 const OUT = join(ROOT, ".openbot-build", "access-token-revoke");
 const FAR_FUTURE = 4_102_444_800_000;
-const LIFETIME_MINUTES = 30;
+const LIFETIME_MINUTES = 60;
 const LIFETIME_MS = LIFETIME_MINUTES * 60_000;
 const DEFAULT_LIFETIME_MS = 10 * 60_000;
 const REVOKE_LIMIT_MS = 60_000;
@@ -344,17 +344,39 @@ const isSignInRequired = (reply: LiveMessage | string) =>
   reply.code === "sign_in_required";
 
 try {
+  const { profile } = await probe({ op: "profile-upgrade" });
+  check(
+    "An old profile keeps its session and private preferences when an older Worker sends a later snapshot",
+    profile?.legacy === true && profile.preserved && profile.revoked,
+    profile,
+  );
+  check(
+    "Reads and stale snapshots write no rows. The upgrade and revoke each write two rows. A profile sync writes one.",
+    profile?.legacyReadRows === 0 &&
+      profile.readRows === 0 &&
+      profile.upgradeRows === 2 &&
+      profile.oldWorkerRows === 1 &&
+      profile.staleRows === 0 &&
+      profile.revokeRows === 2,
+    profile,
+  );
   await runMinuteJob();
   const lifetimes = await Promise.all(
-    [null, "", "9", "10", "17", "30", "31", "15.5", "abc", " 30 "].map(async (minutes) => ({
+    [null, "", "9", "10", "17", "30", "60", "61", "15.5", "abc", " 60 "].map(async (minutes) => ({
       minutes,
       ...(await probe({ op: "lifetime", minutes })),
     })),
   );
   const expectedLifetime = (minutes: string | null) =>
-    minutes?.trim() === "30" ? 1_800_000 : minutes === "17" ? 1_020_000 : DEFAULT_LIFETIME_MS;
+    minutes?.trim() === "60"
+      ? 3_600_000
+      : minutes === "30"
+        ? 1_800_000
+        : minutes === "17"
+          ? 1_020_000
+          : DEFAULT_LIFETIME_MS;
   check(
-    "without read mode or AccountLive, the default is 10 min and whole minutes from 10 to 30 override it",
+    "without read mode or AccountLive, the default is 10 min and whole minutes from 10 to 60 override it",
     lifetimes.every(
       ({ minutes, lifetimeMs, withoutLiveMs }) =>
         lifetimeMs === expectedLifetime(minutes) && withoutLiveMs === expectedLifetime(minutes),
@@ -362,7 +384,7 @@ try {
     lifetimes,
   );
   check(
-    "with both safeguards, only an unset value selects the 30 min default and invalid values give 10 min",
+    "with both safeguards, only an unset value selects the 60 min default and invalid values give 10 min",
     lifetimes.every(
       ({ minutes, readLifetimeMs }) => readLifetimeMs === (minutes === null ? LIFETIME_MS : expectedLifetime(minutes)),
     ),
@@ -375,7 +397,7 @@ try {
   const carolAccess = await issue("auth-carol");
   const issuedLifetime = aliceAccess.expiresAt - aliceAccess.requestedAt;
   check(
-    "the Worker uses 30 min when AccountLive checks sessions in read mode",
+    "the Worker uses 60 min when AccountLive checks sessions in read mode",
     Math.abs(issuedLifetime - LIFETIME_MS) <= CLOCK_SLACK_MS && aliceAccess.accessToken.startsWith("oba1."),
     { issuedLifetime },
   );

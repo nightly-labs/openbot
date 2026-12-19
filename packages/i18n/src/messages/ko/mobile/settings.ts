@@ -95,6 +95,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "음성 대화와 받아쓰기에서 말하는 언어예요. 자동이면 음성 서비스가 언어를 알아내요.",
   "mobile.settings.dictation.automatic": "자동",
+  "mobile.settings.dictation.otherEngineInUse":
+    "음성 인식에 {model}을(를) 쓰고 있어요. 이 모델은 받아쓰기 언어를 쓰지 않아요. 이 언어로 받아쓰려면 휴대폰 음성 인식을 쓰세요.",
+  "mobile.settings.dictation.usePhoneRecognizer": "휴대폰 음성 인식 사용",
   "mobile.settings.appearance.title": "화면 모드",
   "mobile.settings.appearance.footer": "시스템은 기기의 화면 모드를 따라요.",
   "mobile.settings.appearance.saveFailed": "화면 모드를 저장할 수 없었어요. 다시 시도해 주세요.",
@@ -180,6 +183,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "에이전트 생각 표시",
   "mobile.settings.appearance.showSubagents": "하위 에이전트 표시",
   "mobile.settings.appearance.showMemoryChanges": "저장된 기억 표시",
+  "mobile.settings.appearance.showAcpNotes": "ACP 에이전트 메모 표시",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Gemini, Grok 및 기타 ACP 에이전트가 단계 사이에 쓰는 메모를 채팅 메시지로 표시합니다. 일부 메모에는 에이전트의 생각이 들어 있습니다.",
   "mobile.settings.appearance.fullVisuals": "시각 자료 미리보기 전체 표시",
   "mobile.settings.appearance.fullVisualsFooter":
     "에이전트의 시각 자료를 채팅에 전체 높이로 표시합니다. 끄면 긴 시각 자료가 잘리며, 탭하면 전체를 볼 수 있습니다.",
@@ -286,6 +292,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "참여한 채널의 새 메시지예요.",
   "mobile.settings.notificationRules.kind.thread": "스레드 답장",
   "mobile.settings.notificationRules.kind.threadHint": "팔로우하는 사이드 스레드의 답장이에요.",
+  "mobile.settings.notificationRules.onlyMyAgents": "내 에이전트만",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "역할이 다른 멤버에게만 준 에이전트를 음소거합니다. 질문과 승인도 음소거됩니다.",
   "mobile.settings.notificationRules.exceptionsTitle": "예외",
   "mobile.settings.notificationRules.exceptionsFooter":
     "에이전트, 서버, 채널마다 종류, 기기, 무음을 따로 정할 수 있어요.",
@@ -569,9 +578,11 @@ export const messages = {
   "mobile.settings.voice.recognition.groq": "Groq Whisper large-v3 turbo",
   "mobile.settings.voice.models.description.parakeetUltra": "같은 25개 유럽 언어에서 Parakeet v3보다 오류가 적습니다.",
   "mobile.settings.voice.models.description.zipformerThai": "태국어 전용. 작고 빠름.",
+  "mobile.settings.voice.models.description.lomasubOpen": "태국어 전용. Zipformer Thai보다 오류가 적음.",
   "mobile.settings.voice.models.description.senseVoice": "중국어, 광둥어, 일본어, 한국어, 영어. 빠름.",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "90개 이상의 언어. 음성을 ElevenLabs로 보냅니다.",
   "mobile.settings.voice.models.description.serverListen": "Whisper 같은 내 음성 서버에서 실행됩니다.",

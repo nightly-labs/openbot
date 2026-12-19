@@ -1,5 +1,6 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { ContextMenu, Input, SlidingTabs, X } from "@openbot/ui";
+import { sourceTextValues } from "@openbot/i18n";
+import { Archive, ContextMenu, Input, SlidingTabs, X } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, flush, onSettled, Show } from "solid-js";
@@ -52,7 +53,15 @@ function ThreadTab(props: {
   onRename: () => void;
   renaming: boolean;
 }) {
-  const { t } = useText();
+  const { t, format } = useText();
+  const tabTitle = () => {
+    const title = props.thread.title;
+    const time = sourceTextValues(title, "status.agent.meetThreadTitle")?.time;
+    if (!time) return title;
+    const date = new Date(`${time.replace(" ", "T")}Z`);
+    if (Number.isNaN(date.getTime())) return title;
+    return t("chat.meet.tab", { time: format.date(date, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) });
+  };
   const stop = (event: Event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -109,12 +118,17 @@ function ThreadTab(props: {
           <ThreadTabIcon
             status={props.thread.status}
             unread={props.thread.unread}
-            idle={() => props.icon?.(props.thread.id)}
+            idle={() =>
+              props.thread.kind === "archived" ? <Archive aria-hidden="true" /> : props.icon?.(props.thread.id)
+            }
           />
         </span>
         <X class="agent-threads-tab-x" />
       </span>
-      <ThreadTitle class="agent-threads-tab-title" title={props.thread.title} naming={props.thread.naming} />
+      <Show when={props.thread.kind === "archived"}>
+        <span class="sr-only">{t("conversation.threads.archived")}</span>
+      </Show>
+      <ThreadTitle class="agent-threads-tab-title" title={tabTitle()} naming={props.thread.naming} />
       <ThreadStatusText status={props.thread.status} unread={props.thread.unread} />
     </SlidingTabs.Trigger>
   );
@@ -144,10 +158,40 @@ export function ThreadTabs(props: ThreadHeaderProps) {
     const element = list;
     if (!element) return;
     let drag: TabDrag | null = null;
+    const showAllTabs = () => {
+      for (const tab of element.querySelectorAll("[data-outside]")) tab.removeAttribute("data-outside");
+    };
+    const markOutsideTabs = () => {
+      if (drag?.moving || element.querySelector(":focus-visible")) {
+        showAllTabs();
+        return;
+      }
+      const start = element.scrollLeft;
+      const end = start + element.clientWidth;
+      const marks = [...element.querySelectorAll<HTMLElement>(".agent-threads-tab")].map((tab) => ({
+        tab,
+        outside: tab.offsetLeft + tab.offsetWidth <= start || tab.offsetLeft >= end,
+      }));
+      for (const { tab, outside } of marks) tab.toggleAttribute("data-outside", outside);
+    };
+    let markFrame = 0;
+    const markSoon = () => {
+      cancelAnimationFrame(markFrame);
+      markFrame = requestAnimationFrame(markOutsideTabs);
+    };
+    const onTabKey = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      showAllTabs();
+      markSoon();
+    };
+    const onTabSlid = (event: TransitionEvent) => {
+      if (event.propertyName === "transform") markSoon();
+    };
     const edges = () => {
       const max = element.scrollWidth - element.clientWidth;
       element.toggleAttribute("data-more-before", element.scrollLeft > 1);
       element.toggleAttribute("data-more-after", element.scrollLeft < max - 1);
+      markOutsideTabs();
     };
     const header = element.closest<HTMLElement>(".conversation-header");
     const overflows = () => {
@@ -163,6 +207,7 @@ export function ThreadTabs(props: ThreadHeaderProps) {
       const tab = element.querySelector<HTMLElement>('.agent-threads-tab[aria-selected="true"]');
       if (!tab) {
         setFill((current) => ({ x: current.x, width: 0 }));
+        edges();
         return;
       }
       setFill({ x: tab.offsetLeft, width: tab.offsetWidth });
@@ -193,6 +238,8 @@ export function ThreadTabs(props: ThreadHeaderProps) {
 
     const onKey = (event: KeyboardEvent) => {
       keyAt = event.key === "Tab" ? Number.NEGATIVE_INFINITY : performance.now();
+      showAllTabs();
+      markSoon();
     };
     const keepFocus = (event: FocusEvent) => {
       if (performance.now() - keyAt > 500) return;
@@ -216,15 +263,20 @@ export function ThreadTabs(props: ThreadHeaderProps) {
       props.onMove(id, index);
       flush();
       measure();
+      let slides = false;
       for (const [tab, left] of before) {
         const offset = left - tab.getBoundingClientRect().left;
-        if (Math.abs(offset) > 0.5) tab.style.transform = `translateX(${offset}px)`;
+        if (Math.abs(offset) <= 0.5) continue;
+        tab.style.transform = `translateX(${offset}px)`;
+        slides = true;
       }
+      if (slides) showAllTabs();
       element.getBoundingClientRect();
       for (const tab of before.keys()) {
         tab.style.transition = "";
         tab.style.transform = "";
       }
+      if (slides && ![...before.keys()].some((tab) => tab.getAnimations().length > 0)) markSoon();
       if (focused instanceof HTMLElement && focused !== document.activeElement) focused.focus();
     };
     move = (id, step) => {
@@ -309,6 +361,7 @@ export function ThreadTabs(props: ThreadHeaderProps) {
       if (!current.moving) {
         if (Math.hypot(current.x - current.startX, event.clientY - current.startY) < DRAG_START) return;
         current.moving = true;
+        showAllTabs();
         element.setAttribute("data-dragging", "");
         element.querySelector(`[data-thread-id="${CSS.escape(current.id)}"]`)?.setAttribute("data-dragged", "");
         current.frame = requestAnimationFrame(autoScroll);
@@ -390,6 +443,11 @@ export function ThreadTabs(props: ThreadHeaderProps) {
     };
     for (const type of CHOICE_EVENTS) element.addEventListener(type, choose, { capture: true });
     element.addEventListener("keydown", onKey);
+    element.addEventListener("focusin", markSoon);
+    element.addEventListener("focusout", markSoon);
+    element.addEventListener("transitionend", onTabSlid);
+    element.addEventListener("transitioncancel", onTabSlid);
+    document.addEventListener("keydown", onTabKey, true);
     element.addEventListener("scroll", edges, { passive: true });
     element.addEventListener("pointerdown", onDragStart);
     element.addEventListener("wheel", onWheel, { passive: false });
@@ -397,6 +455,7 @@ export function ThreadTabs(props: ThreadHeaderProps) {
     document.addEventListener("pointerdown", onPointer, true);
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(markFrame);
       resize.disconnect();
       changes.disconnect();
       for (const type of CHOICE_EVENTS) {
@@ -404,6 +463,11 @@ export function ThreadTabs(props: ThreadHeaderProps) {
         window.removeEventListener(type, endChoice);
       }
       element.removeEventListener("keydown", onKey);
+      element.removeEventListener("focusin", markSoon);
+      element.removeEventListener("focusout", markSoon);
+      element.removeEventListener("transitionend", onTabSlid);
+      element.removeEventListener("transitioncancel", onTabSlid);
+      document.removeEventListener("keydown", onTabKey, true);
       element.removeEventListener("scroll", edges);
       element.removeEventListener("pointerdown", onDragStart);
       element.removeEventListener("wheel", onWheel);

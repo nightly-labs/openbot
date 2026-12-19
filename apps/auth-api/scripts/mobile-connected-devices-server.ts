@@ -124,6 +124,9 @@ function route(request: IncomingMessage, body: DynamicRecord) {
       return { status: 204 };
     }
     if (key === "GET /v1/mobile-auth/devices") {
+      if (url.searchParams.get("includeDesktop") === "true") {
+        return { status: 200, body: { sessions: yield* service.listAccountSessions(token) } };
+      }
       return {
         status: 200,
         body: { devices: yield* service.listMobileAuthDevices(token, url.searchParams.get("host")) },
@@ -131,6 +134,10 @@ function route(request: IncomingMessage, body: DynamicRecord) {
     }
     const revoke = /^DELETE \/v1\/mobile-auth\/devices\/([^/]+)$/u.exec(key);
     if (revoke?.[1]) {
+      if (url.searchParams.get("includeDesktop") === "true") {
+        yield* service.revokeAccountSession(token, decodeURIComponent(revoke[1]));
+        return { status: 204 };
+      }
       yield* service.revokeMobileAuthDevice(token, decodeURIComponent(revoke[1]));
       return { status: 204 };
     }

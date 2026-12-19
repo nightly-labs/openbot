@@ -46,6 +46,7 @@ import {
   WizardDialog,
   type WizardLink,
 } from "./IntegrationLayout";
+import { type MessagingStatusProps, MessagingStatusRow } from "./MessagingStatusRow";
 
 export type SlackIntegrationAgent = ChannelAgent;
 
@@ -60,7 +61,7 @@ export interface DiscordAccessControl {
   unsupported?: boolean | undefined;
 }
 
-export interface SlackIntegrationPanelProps extends IntegrationPageSlots {
+export interface SlackIntegrationPanelProps extends IntegrationPageSlots, MessagingStatusProps {
   platform?: WorkspacePlatform | undefined;
   agents: SlackIntegrationAgent[];
   connections: MessagingConnection[];
@@ -368,18 +369,26 @@ export function SlackIntegrationPanel(props: SlackIntegrationPanelProps) {
             }
           >
             <ItemGroup class="settings-modal-card">
-              <For each={props.connections}>
+              <For each={props.connections} keyed={(connection) => connection.workspaceId}>
                 {(connection) => (
-                  <ChannelConnectionRow
-                    text={text()}
-                    logo={<MessagingMark platform={props.platform} />}
-                    connection={connection}
-                    note={note(connection)}
-                    busy={props.busy}
-                    onReconnect={() => props.onReconnect(connection.workspaceId)}
-                    onSetEnabled={(enabled) => props.onSetEnabled(connection.workspaceId, enabled)}
-                    onDisconnect={() => setDisconnecting(connection)}
-                  />
+                  <>
+                    <ChannelConnectionRow
+                      text={text()}
+                      logo={<MessagingMark platform={props.platform} />}
+                      connection={connection()}
+                      note={note(connection())}
+                      busy={props.busy}
+                      onReconnect={() => props.onReconnect(connection().workspaceId)}
+                      onSetEnabled={(enabled) => props.onSetEnabled(connection().workspaceId, enabled)}
+                      onDisconnect={() => setDisconnecting(connection())}
+                    />
+                    <MessagingStatusRow
+                      connection={connection()}
+                      statusMessages={props.statusMessages}
+                      statusServer={props.statusServer}
+                      busy={props.busy}
+                    />
+                  </>
                 )}
               </For>
               <Show when={atLimit()}>

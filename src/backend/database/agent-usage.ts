@@ -14,7 +14,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { estimateUsageCost } from "../agent/usage-pricing";
 import { type DatabaseCore, supersedeAggregateEvents } from "./database-core";
-import { databaseRow, databaseRows, requiredStringColumn } from "./database-rows";
+import { databaseRow, databaseRows, requiredNumberColumn, requiredStringColumn } from "./database-rows";
 import { readServerRecaps, type ServerRecapQuery } from "./server-recap";
 import { cachedStatement } from "./statement-cache";
 import {
@@ -24,6 +24,8 @@ import {
   TOKEN_KEYS,
   usageCollectionStartedAt,
 } from "./usage-report";
+
+const ANTIGRAVITY_SUBAGENT_USAGE_OWNER = "antigravity-subagent-usage";
 
 export interface UsageSample {
   agentId: string;
@@ -41,6 +43,7 @@ export interface UsageSample {
   previousTokens?: UsageTokens | null;
   costCounterId?: string;
   zeroCostUnpriced?: boolean;
+  skipEmpty?: boolean;
 }
 
 export interface SkillLoadSample {
@@ -70,6 +73,20 @@ export interface TurnUsageTotals {
   codexRequests: number | null;
   costUsd: number | null;
   costSource: "reported" | "provider-rate" | "estimate" | "mixed" | null;
+}
+
+const CHANGE_VERSION_SQL =
+  "SELECT total_changes() AS changes, (SELECT data_version FROM pragma_data_version) AS version";
+const connectionIds = new WeakMap<DatabaseSync, number>();
+let lastConnectionId = 0;
+
+function connectionId(db: DatabaseSync): number {
+  let id = connectionIds.get(db);
+  if (id === undefined) {
+    id = ++lastConnectionId;
+    connectionIds.set(db, id);
+  }
+  return id;
 }
 
 export class AgentUsage {
@@ -174,6 +191,7 @@ export class AgentUsage {
             "INSERT INTO agent_usage_checkpoints VALUES (?, ?, ?) ON CONFLICT(agent_id, counter_id) DO UPDATE SET tokens_json = excluded.tokens_json",
           ).run(sample.agentId, sample.costCounterId, JSON.stringify({ reportedCost }));
         if ((!before && sample.baseline) || sample.turnId === "baseline") return null;
+        if (sample.skipEmpty && TOKEN_KEYS.every((key) => !delta[key])) return null;
         const reportedDelta =
           sample.reportedCost === undefined ||
           sample.reportedCost === null ||
@@ -218,6 +236,20 @@ export class AgentUsage {
         return null;
       },
     );
+  }
+
+  antigravitySubagentUsageSince(): string {
+    const connection = this.#core.connection;
+    connection
+      .prepare("INSERT OR IGNORE INTO agent_usage_checkpoints VALUES (?, ?, ?)")
+      .run(ANTIGRAVITY_SUBAGENT_USAGE_OWNER, "since", JSON.stringify(new Date().toISOString()));
+    const row = databaseRow(
+      connection
+        .prepare("SELECT tokens_json FROM agent_usage_checkpoints WHERE agent_id = ? AND counter_id = ?")
+        .get(ANTIGRAVITY_SUBAGENT_USAGE_OWNER, "since"),
+    );
+    const since = row ? JSON.parse(requiredStringColumn(row, "tokens_json")) : null;
+    return typeof since === "string" ? since : new Date().toISOString();
   }
 
   recordSkillLoad(sample: SkillLoadSample): void {
@@ -290,6 +322,23 @@ export class AgentUsage {
         )
         .all(agentId, since, turnId),
     );
+    return this.#totals(rows);
+  }
+
+  readSessionTotals(agentId: string, sessionId: string, since: string): TurnUsageTotals | null {
+    return this.#totals(
+      databaseRows(
+        this.#core.connection
+          .prepare(
+            "SELECT provider, model, occurred_at, tokens_json, estimated_cost_usd, rate_basis FROM agent_usage_records WHERE agent_id = ? AND occurred_at >= ? AND session_id = ?",
+          )
+          .all(agentId, since, sessionId),
+      ),
+      true,
+    );
+  }
+
+  #totals(rows: ReturnType<typeof databaseRows>, requireComplete = false): TurnUsageTotals | null {
     if (rows.length === 0) return null;
     let tokens = 0;
     let cachedInput = 0;
@@ -308,7 +357,7 @@ export class AgentUsage {
         uncachedInput === null || counts.uncachedInput === null ? null : uncachedInput + counts.uncachedInput;
       cacheCreation =
         cacheCreation === null || counts.cacheCreation === null ? null : cacheCreation + counts.cacheCreation;
-      const cost = recordCost(row, counts);
+      const cost = requireComplete && TOKEN_KEYS.some((key) => counts[key] === null) ? null : recordCost(row, counts);
       costUsd = costUsd === null || cost === null ? null : costUsd + cost;
       const provider = requiredStringColumn(row, "provider");
       if (provider === "codex" && TOKEN_KEYS.some((key) => (counts[key] ?? 0) > 0)) codexRequests += 1;
@@ -340,6 +389,14 @@ export class AgentUsage {
       ...report
     } = this.readHost(parseAgentAnalyticsInput(raw));
     return { ...report, agentId: raw.agentId };
+  }
+
+  changeVersion(): string | null {
+    const db = this.#core.connection;
+    if (db.isTransaction) return null;
+    const row = databaseRow(cachedStatement(db, CHANGE_VERSION_SQL).get());
+    if (!row) return null;
+    return `${connectionId(db)}:${requiredNumberColumn(row, "changes")}:${requiredNumberColumn(row, "version")}`;
   }
 
   readHost(raw: HostAnalyticsInput): HostAnalytics {

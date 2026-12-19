@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "إصلاح الفحوص في {pull}",
+  "status.agent.followUpsFailedReason": "فشل فحص في GitHub على آخر عملية إيداع.",
   "status.agent.mcpToolApproval": "استخدام تطبيق {app}: {tool}",
   "status.agent.claudeWriteOutside": "الكتابة إلى {path}، خارج مساحة عمل الوكيل والمجلد المشترك والمجلدات المؤقتة.",
   "status.agent.contextCleared": "تم مسح السياق. تبدأ دردشة جديدة هنا.",
@@ -118,6 +120,7 @@ export const messages = {
   "status.agent.skillUsing": "جارٍ استخدام المهارة {name}…",
   "status.agent.backdropSetting": "جارٍ تغيير الخلفية…",
   "status.agent.dashboardUpdating": "جارٍ تحديث لوحة المعلومات…",
+  "status.agent.widgetUpdating": "جارٍ تحديث أداة على الشاشة الرئيسية…",
   "status.agent.skillReading": "جارٍ قراءة مهارة…",
   "status.agent.toolStepFailed": "فشلت خطوة أداة؛ جارٍ مراجعة النتيجة وتحديد ما يجب تجربته بعد ذلك…",
   "status.agent.toolResultReviewing": "جارٍ مراجعة آخر نتيجة أداة…",
@@ -215,6 +218,7 @@ export const messages = {
   "status.agent.gmailSend.attachments": "المرفقات",
   "status.agent.gmailSend.noSubject": "(بلا موضوع)",
   "status.agent.gmailSend.bodyCut": "الرسالة أطول. افتح المسودة في Gmail لقراءتها كاملة.",
+  "status.agent.outlookSend.bodyCut": "الرسالة أطول. افتح المسودة في Outlook لقراءتها كاملة.",
   "status.agent.gmailSend.textVersion": "تطبيقات البريد التي تعرض النص العادي فقط تعرض هذه النسخة:",
   "status.agent.gmailSend.send": "إرسال الرسالة",
   "status.agent.gmailSend.cancel": "عدم الإرسال",

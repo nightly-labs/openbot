@@ -2,12 +2,12 @@ import { readEmailDesignMarker } from "@openbot/brand/email-designs";
 import type { EmailAttachment, EmailMessage, EmailMessageRef, EmailOwner, EmailPerson } from "@openbot/contracts/ipc";
 import { canSendFromEmailAddress, EMAIL_LIMITS, ownsEmailAddress } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
-import type { FetchMessageObject, MessageStructureObject, SearchObject } from "imapflow";
+import type { FetchMessageObject, FetchQueryObject, MessageStructureObject, SearchObject } from "imapflow";
 import PostalMime, { type Address, type Attachment, type Email } from "postal-mime";
 import { type BoundedCache, type MessageCacheScope, mailboxKey, messageKey } from "./email-cache";
 import { emailError } from "./email-errors";
 import type { ImapSession } from "./email-imap";
-import { messageTime, person } from "./email-list";
+import { messageParents, messageTime, person } from "./email-list";
 import type { EmailError } from "./email-operations";
 import {
   attachmentsOf,
@@ -19,13 +19,18 @@ import {
   type TextPart,
   textPart,
 } from "./email-structure";
-import { clip, collapseBlankLines, htmlToText, mailHtml, messageIds } from "./email-text";
+import { clip, collapseBlankLines, htmlToText, mailHtml, messageIds, parseHeaderBlock } from "./email-text";
 
 const FULL_SOURCE_LIMIT = 5 * 1024 * 1024;
 const INLINE_SOURCE_BYTES = 256 * 1024;
 const SOURCE_BATCH_BYTES = 8 * 1024 * 1024;
 const SENT_REPLY_LIMIT = 50;
 const SENT_SEARCH_IDS = 10;
+const REPLY_HEADER_FIELDS = {
+  uid: true,
+  envelope: true,
+  headers: ["references", "in-reply-to"],
+} satisfies FetchQueryObject;
 const ENCODED_HTML_LIMIT = Math.ceil(EMAIL_LIMITS.html * 1.4);
 
 export interface ReadMessage {
@@ -99,14 +104,22 @@ function isOutgoing(own: ReadOwner, folderPath: string, address: string): boolea
   return folderPath === own.sentFolder && canSendFromEmailAddress(own, address);
 }
 
+function replyToOf(from: EmailPerson, replyTo: readonly EmailPerson[]): Pick<EmailMessage, "replyTo"> {
+  const key = from.address.toLowerCase();
+  const others = replyTo.filter((entry) => entry.address !== "");
+  return others.some((entry) => entry.address.toLowerCase() !== key) ? { replyTo: others } : {};
+}
+
 function baseMessage(folderPath: string, fetched: FetchMessageObject, own: ReadOwner) {
   const envelope = fetched.envelope;
   const from = person(envelope?.from?.[0] ?? envelope?.sender?.[0]);
   return {
     ref: { folderPath, uid: fetched.uid },
     from,
+    ...replyToOf(from, (envelope?.replyTo ?? []).slice(0, EMAIL_LIMITS.recipients).map(person)),
     to: (envelope?.to ?? []).slice(0, EMAIL_LIMITS.recipients).map(person),
     cc: (envelope?.cc ?? []).slice(0, EMAIL_LIMITS.recipients).map(person),
+    bcc: (envelope?.bcc ?? []).slice(0, EMAIL_LIMITS.recipients).map(person),
     subject: (envelope?.subject ?? "").slice(0, EMAIL_LIMITS.subject),
     at: new Date(messageTime(fetched)).toISOString(),
     unread: !(fetched.flags?.has("\\Seen") ?? false),
@@ -127,11 +140,14 @@ const parseFull = Effect.fn("EmailRead.full")(function* (
   const body = clip(bodyText(email), EMAIL_LIMITS.text);
   const outgoing = isOutgoing(own, folderPath, fromParsed.address);
   const template = outgoing ? templateOf(email) : {};
+  const { replyTo: envelopeReplyTo, ...rest } = base;
   const message: EmailMessage = {
-    ...base,
+    ...rest,
     from: fromParsed,
+    ...replyToOf(fromParsed, email.replyTo ? people(email.replyTo) : (envelopeReplyTo ?? [])),
     to: email.to ? people(email.to) : base.to,
     cc: email.cc ? people(email.cc) : base.cc,
+    bcc: email.bcc ? people(email.bcc) : base.bcc,
     subject: (email.subject ?? base.subject).slice(0, EMAIL_LIMITS.subject),
     outgoing,
     text: body.text,
@@ -348,15 +364,77 @@ const findReplies = Effect.fn("EmailRead.replies")(function* (
   folderPath: string,
   ids: readonly string[],
 ) {
-  const terms: SearchObject[] = searchedIds(ids).flatMap((id): SearchObject[] => [
+  const searched = searchedIds(ids);
+  const terms: SearchObject[] = searched.flatMap((id): SearchObject[] => [
     { header: { "in-reply-to": id } },
     { header: { references: id } },
   ]);
   if (terms.length === 0) return [];
-  const found = yield* session.withMailbox(folderPath, () =>
-    session.call((client) => client.search({ or: terms }, { uid: true })),
+  const wanted = new Set(searched.map((id) => id.toLowerCase()));
+  return yield* session.withMailbox(folderPath, () =>
+    Effect.gen(function* () {
+      const found = yield* session.call((client) => client.search({ or: terms }, { uid: true }));
+      const newest = [...(found || [])].sort((left, right) => right - left).slice(0, SENT_REPLY_LIMIT);
+      if (newest.length === 0) return [];
+      const fetched = yield* session.call((client) => client.fetchAll(newest, REPLY_HEADER_FIELDS, { uid: true }));
+      return fetched
+        .filter((message) => messageParents(message).some((id) => wanted.has(id.toLowerCase())))
+        .map((message) => message.uid)
+        .sort((left, right) => right - left);
+    }),
   );
-  return [...(found || [])].sort((left, right) => right - left).slice(0, SENT_REPLY_LIMIT);
+});
+
+export const earlierRecipient = Effect.fn("EmailRead.earlierRecipient")(function* (
+  inFolder: InFolder,
+  sent: string,
+  incoming: ReadMessage,
+  owner: EmailOwner,
+) {
+  const { folderPath, uid } = incoming.message.ref;
+  const parent = yield* inFolder(folderPath, (session) =>
+    session.withMailbox(folderPath, () =>
+      session.call(async (client) => {
+        const [message] = await client.fetchAll([uid], REPLY_HEADER_FIELDS, { uid: true });
+        const envelope = message?.envelope;
+        if (
+          !message ||
+          message.uid !== uid ||
+          !envelope ||
+          envelope.from?.length !== 1 ||
+          messageIds(envelope.messageId)[0] !== incoming.messageId ||
+          person(envelope.from[0]).address.toLowerCase() !== incoming.message.from.address.toLowerCase()
+        )
+          return null;
+        const headers = parseHeaderBlock(message.headers);
+        const parents = messageIds(envelope.inReplyTo ?? headers.get("in-reply-to"));
+        if (parents.length) return parents.length === 1 ? parents[0] : null;
+        return messageIds(headers.get("references")).at(-1) ?? null;
+      }),
+    ),
+  );
+  if (!parent || parent.length > 512 || incoming.message.replyTo?.length) return [];
+  return yield* inFolder(sent, (session) =>
+    session.withMailbox(sent, () =>
+      session.call(async (client) => {
+        const matches = await client.search({ header: { "message-id": parent } }, { uid: true });
+        if (!Array.isArray(matches) || matches.length !== 1) return [];
+        const [message] = await client.fetchAll(matches, { uid: true, envelope: true }, { uid: true });
+        const envelope = message?.envelope;
+        if (
+          !message ||
+          !envelope ||
+          envelope.from?.length !== 1 ||
+          messageIds(envelope.messageId)[0] !== parent ||
+          !messageTime(message) ||
+          messageTime(message) >= incoming.at ||
+          !canSendFromEmailAddress(owner, person(envelope.from?.[0]).address)
+        )
+          return [];
+        return (envelope.to ?? []).slice(0, EMAIL_LIMITS.recipients).map((recipient) => person(recipient).address);
+      }),
+    ),
+  );
 });
 
 function asDraft(read: ReadMessage): ReadMessage {

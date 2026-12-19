@@ -123,6 +123,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "اللغة التي تتحدث بها، في المحادثة الصوتية وعند الإملاء. مع الخيار التلقائي تكتشف خدمة الكلام اللغة بنفسها.",
   "mobile.settings.dictation.automatic": "تلقائي",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} قيد الاستخدام للتعرّف على الكلام. وهو لا يستخدم لغة الإملاء. للإملاء بهذه اللغة، استخدم أداة التعرّف في الهاتف.",
+  "mobile.settings.dictation.usePhoneRecognizer": "استخدام أداة التعرّف في الهاتف",
   "mobile.settings.appearance.title": "المظهر",
   "mobile.settings.appearance.footer": "يتبع خيار النظام مظهر جهازك.",
   "mobile.settings.appearance.saveFailed": "تعذّر حفظ المظهر. أعد المحاولة.",
@@ -209,6 +212,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "إظهار تفكير الوكيل",
   "mobile.settings.appearance.showSubagents": "إظهار الوكلاء الفرعيين",
   "mobile.settings.appearance.showMemoryChanges": "إظهار الذكريات المحفوظة",
+  "mobile.settings.appearance.showAcpNotes": "إظهار ملاحظات وكلاء ACP",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "يعرض الملاحظات التي يكتبها Gemini وGrok ووكلاء ACP الآخرون بين الخطوات كرسائل في الدردشة. قد تحتوي بعض الملاحظات على تفكير الوكيل.",
   "mobile.settings.appearance.fullVisuals": "إظهار المعاينات المرئية كاملة",
   "mobile.settings.appearance.fullVisualsFooter":
     "يظهر العرض المرئي من الوكيل في الدردشة بارتفاعه الكامل. عند إيقاف هذا الخيار، يُقص العرض الطويل، ويمكنك النقر عليه لرؤيته كاملًا.",
@@ -313,6 +319,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "رسالة جديدة في قناة انضممت إليها.",
   "mobile.settings.notificationRules.kind.thread": "ردود السلاسل",
   "mobile.settings.notificationRules.kind.threadHint": "رد في سلسلة جانبية تتابعها.",
+  "mobile.settings.notificationRules.onlyMyAgents": "وكلائي فقط",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "كتم الوكلاء الذين يمنحهم دور لأعضاء آخرين فقط. يكتم هذا أيضًا أسئلتهم وطلبات الموافقة.",
   "mobile.settings.notificationRules.exceptionsTitle": "الاستثناءات",
   "mobile.settings.notificationRules.exceptionsFooter":
     "يمكن أن يكون لوكيل أو خادم أو قناة أنواعه وأجهزته وكتمه الخاص.",
@@ -616,9 +625,11 @@ export const messages = {
   "mobile.settings.voice.models.description.parakeetUltra":
     "أخطاء أقل من Parakeet v3، في اللغات الأوروبية الـ25 نفسها.",
   "mobile.settings.voice.models.description.zipformerThai": "التايلاندية فقط. صغير وسريع.",
+  "mobile.settings.voice.models.description.lomasubOpen": "التايلاندية فقط. أخطاء أقل من Zipformer Thai.",
   "mobile.settings.voice.models.description.senseVoice": "الصينية والكانتونية واليابانية والكورية والإنجليزية. سريع.",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "أكثر من 90 لغة. يرسل كلامك إلى ElevenLabs.",
   "mobile.settings.voice.models.description.serverListen": "يعمل على خادم الصوت الخاص بك، مثل Whisper.",

@@ -181,6 +181,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "ภาษาที่คุณพูด ทั้งในการสนทนาด้วยเสียงและเมื่อพิมพ์ด้วยเสียง อัตโนมัติจะให้บริการรู้จำเสียงตรวจหาภาษาเอง",
   "mobile.settings.dictation.automatic": "อัตโนมัติ",
+  "mobile.settings.dictation.otherEngineInUse":
+    "ขณะนี้ใช้ {model} สำหรับรู้จำเสียง ซึ่งไม่ใช้ภาษาสำหรับพิมพ์ด้วยเสียง หากต้องการพิมพ์ด้วยเสียงในภาษานี้ ให้ใช้ระบบรู้จำของโทรศัพท์",
+  "mobile.settings.dictation.usePhoneRecognizer": "ใช้ระบบรู้จำของโทรศัพท์",
   "mobile.settings.appearance.title": "ลักษณะที่ปรากฏ",
   "mobile.settings.appearance.footer": "ระบบจะใช้ลักษณะที่ปรากฏตามอุปกรณ์ของคุณ",
   "mobile.settings.appearance.saveFailed": "บันทึกลักษณะที่ปรากฏไม่สำเร็จ ลองอีกครั้ง",
@@ -264,6 +267,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "แสดงการคิดของเอเจนต์",
   "mobile.settings.appearance.showSubagents": "แสดงเอเจนต์ย่อย",
   "mobile.settings.appearance.showMemoryChanges": "แสดงความจำที่บันทึก",
+  "mobile.settings.appearance.showAcpNotes": "แสดงบันทึกจากเอเจนต์ ACP",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "แสดงบันทึกที่ Gemini, Grok และเอเจนต์ ACP อื่นๆ เขียนระหว่างขั้นตอนเป็นข้อความแชท บันทึกบางรายการมีการคิดของเอเจนต์",
   "mobile.settings.appearance.fullVisuals": "แสดงตัวอย่างภาพแบบเต็ม",
   "mobile.settings.appearance.fullVisualsFooter":
     "ภาพจากเอเจนต์จะแสดงเต็มความสูงในแชท เมื่อปิด ภาพที่สูงจะถูกตัด และคุณแตะเพื่อดูทั้งหมดได้",
@@ -368,6 +374,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "ข้อความใหม่ในช่องที่คุณเข้าร่วม",
   "mobile.settings.notificationRules.kind.thread": "คำตอบในเธรด",
   "mobile.settings.notificationRules.kind.threadHint": "คำตอบในเธรดย่อยที่คุณติดตาม",
+  "mobile.settings.notificationRules.onlyMyAgents": "เฉพาะเอเจนต์ของฉัน",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "ปิดเสียงเอเจนต์ที่บทบาทมอบให้เฉพาะสมาชิกคนอื่น รวมถึงคำถามและคำขออนุมัติของเอเจนต์เหล่านั้น",
   "mobile.settings.notificationRules.exceptionsTitle": "ข้อยกเว้น",
   "mobile.settings.notificationRules.exceptionsFooter":
     "เอเจนต์ เซิร์ฟเวอร์ หรือช่องสามารถมีประเภท อุปกรณ์ และการปิดเสียงของตัวเองได้",
@@ -647,9 +656,11 @@ export const messages = {
   "mobile.settings.voice.recognition.groq": "Groq Whisper large-v3 turbo",
   "mobile.settings.voice.models.description.parakeetUltra": "ผิดพลาดน้อยกว่า Parakeet v3 ใน 25 ภาษายุโรปเดียวกัน",
   "mobile.settings.voice.models.description.zipformerThai": "ภาษาไทยเท่านั้น ขนาดเล็กและรวดเร็ว",
+  "mobile.settings.voice.models.description.lomasubOpen": "ภาษาไทยเท่านั้น ผิดพลาดน้อยกว่า Zipformer Thai",
   "mobile.settings.voice.models.description.senseVoice": "จีน กวางตุ้ง ญี่ปุ่น เกาหลี และอังกฤษ รวดเร็ว",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "มากกว่า 90 ภาษา ส่งเสียงพูดของคุณไปยัง ElevenLabs",
   "mobile.settings.voice.models.description.serverListen": "ทำงานบนเซิร์ฟเวอร์เสียงของคุณเอง เช่น Whisper",

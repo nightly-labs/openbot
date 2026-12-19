@@ -158,6 +158,9 @@ export const messages = {
   "error.backend.agentMemoryLimit": "一個助手最多可以有 {limit} 條記憶。",
   "error.backend.agentMemoryLimitReached":
     "你已有 {saved} 條記憶，上限為 {limit} 條。要騰出空間，請按 memoryId 把兩條相關記憶的合併文字更新到其中一條，再忘掉另一條，或忘掉一條已不再正確的記憶。然後重試。",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "你已有 {saved} 條記憶，上限為 {limit} 條。儲存這條記憶後，最久未使用的記憶會移入歸檔。search_memories 也能找到已歸檔的記憶並恢復它們。",
+  "error.backend.agentMemoryArchiveFull": "此助手有 {limit} 條記憶，都無法移入歸檔。請先刪除或歸檔一條記憶。",
   "error.backend.agentMemoryLimitExceeded":
     "你已有 {saved} 條記憶，上限為 {limit} 條。使用者把上限設得低於已儲存的記憶數量。不要為了騰出空間而忘掉記憶。請告訴使用者這條記憶沒有儲存。",
   "error.backend.channelHistoryArriving": "有一條共享訊息仍在傳入。請在它完成後再繼續。",
@@ -375,6 +378,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "無法將此資料夾移到那裡。",
   "error.backend.dashboardCardLimit": "儀表板最多隻能有 {limit} 張卡片。",
   "error.backend.dashboardCardGone": "卡片不存在或已被移除。",
+  "error.backend.customWidgetLimit": "此伺服器最多可儲存 {limit} 個主螢幕小元件。",
+  "error.backend.customWidgetGone": "該小元件不存在或已被移除。",
+  "error.backend.customWidgetPictureGone": "該小元件圖片不存在或已被替換。",
   "error.backend.dashboardCardSize": "卡片不能使用這個尺寸。",
   "error.backend.dashboardChart": "卡片上的圖表無效。",
   "error.backend.dashboardContent": "卡片標題或內容為空或過長。",
@@ -383,6 +389,8 @@ export const messages = {
   "error.backend.dashboardPageGone": "頁面不存在或已被移除。",
   "error.backend.dashboardPagePublishUnavailable": "請登入 OpenBot 以發布頁面。",
   "error.backend.dashboardPageContent": "頁面標題或正文為空或過長，或者其來源或例行任務無效。",
+  "error.backend.dashboardPageMasked":
+    "OpenBot 顯示頁面時會隱藏金鑰，{field} 文字中第 {line} 行第 {column} 個字元處的一部分會被隱藏。那裡可能有已儲存的密碼、PIN 或金鑰是某個單詞或顏色的一部分，或者某個欄位的名稱是 key 這樣的機密名稱。請修改該部分，然後重新寫入頁面。",
   "error.backend.workflowFolderLimit": "一台伺服器最多可有 {limit} 個工作流資料夾。",
   "error.backend.workflowFolderPlacementLimit": "資料夾中的工作流過多。",
   "error.backend.sectionNameDuplicate": "分區名稱不能重複。",
@@ -393,6 +401,9 @@ export const messages = {
   "error.backend.sharedFileOutside": "共享檔案必須放在共享目錄裡。",
   "error.backend.sharedPathIsFolder": "這個共享路徑指向資料夾，而不是檔案。",
   "error.backend.pathIsFolder": "此連結指向資料夾，而不是檔案。請讓助手提供資料夾中某個檔案的連結。",
+  "error.backend.spreadsheetTooLarge": "此工作簿太大，無法在此處編輯。請在其他應用中開啟。",
+  "error.backend.spreadsheetSheetMissing": "此工作表已不在工作簿中。請重新開啟檔案。",
+  "error.backend.spreadsheetEditFailed": "OpenBot 無法更改此工作簿。",
   "error.backend.sharedPathNotFile": "這個共享路徑指向的不是檔案。",
   "error.backend.workspaceFileOutside": "工作區檔案必須位於助手的工作區內。",
   "error.backend.workspacePathNotFile": "這個工作區路徑指向的不是檔案。",
@@ -519,7 +530,9 @@ export const messages = {
   "error.backend.uiBlockActionRunning": "OpenBot 仍在執行此操作。請等待完成。",
   "error.backend.gmailDraftChanged": "OpenBot 顯示草稿後草稿已更改，因此未傳送。請讓智慧體再次顯示。",
   "error.backend.gmailSendFailed": "Gmail 未傳送草稿：{reason}",
+  "error.backend.outlookSendFailed": "Outlook 未傳送草稿：{reason}",
   "error.backend.memorySourceSignedOut": "此助手尚未登入 {name}。請讓使用者在你的設定中重新登入。",
+  "error.backend.memorySourceUnavailable": "此助手無法使用 {name}。請讓使用者在你的設定中重新連線。",
   "error.backend.webhookDomainInvalid": "請輸入域名，例如 hooks.example.com。",
   "error.backend.webhookDomainUnreachable": "OpenBot 無法訪問 https://{domain}。請檢查 DNS 記錄和 TLS 證書，然後重試。",
   "error.backend.webhookDomainNotForwarded":

@@ -1,4 +1,4 @@
-import { Archive, ContextMenu, PanelRight, PencilLine, Trash2 } from "@openbot/ui";
+import { Archive, ArchiveRestore, ContextMenu, PanelRight, PencilLine, Trash2 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { Show } from "solid-js";
 import { TabCloseMenu } from "./TabCloseMenu";
@@ -16,12 +16,13 @@ export function ThreadTabMenuItems(props: {
   const isSide = () => target()?.kind === "side";
   const busy = () => {
     const thread = target();
-    return thread ? threadBusy(thread.status) : false;
+    return thread ? threadBusy(thread) : false;
   };
   const canDelete = () => isSide() && props.header.onDelete !== undefined;
   const canMoveToSide = () => isSide() && props.header.onMoveToSide !== undefined;
   const canRemove = () => isSide() && (props.header.onArchive !== undefined || canDelete());
-  const hasOtherActions = () => props.onRename !== undefined || canMoveToSide() || canRemove();
+  const canRestore = () => target()?.kind === "archived" && props.header.onArchive !== undefined;
+  const hasOtherActions = () => props.onRename !== undefined || canMoveToSide() || canRemove() || canRestore();
   return (
     <>
       <Show when={props.onRename}>
@@ -52,6 +53,13 @@ export function ThreadTabMenuItems(props: {
         hasLeft={index() > 0}
         hasRight={index() < tabs().length - 1}
       />
+      <Show when={canRestore()}>
+        <ContextMenu.Separator />
+        <ContextMenu.Item onSelect={() => props.header.onRestore(props.threadId)}>
+          <ArchiveRestore class="agent-context-icon size-4" aria-hidden="true" />
+          <span>{t("conversation.threads.restore")}</span>
+        </ContextMenu.Item>
+      </Show>
       <Show when={canRemove()}>
         <ContextMenu.Separator />
         <Show when={props.header.onArchive}>

@@ -48,6 +48,13 @@ export const messages = {
   "sitePage.connect.restartHint": "In OpenBot, apri {marketplace}, poi {apps}, poi {name}, e seleziona {connect}.",
   "sitePage.connect.notOpened":
     "Avvia OpenBot, poi riprova. Se OpenBot non è su questo computer, scaricalo e connetti {name} dall’app.",
+  "sitePage.mcpReturn.sending": "Invio dell’accesso a OpenBot…",
+  "sitePage.mcpReturn.sent": "La tua scheda di OpenBot completa l’accesso. Puoi chiudere questa scheda.",
+  "sitePage.mcpReturn.pasteTitle": "Completa l’accesso in OpenBot",
+  "sitePage.mcpReturn.pasteBody":
+    "Nessuna scheda di OpenBot in questo browser ha ricevuto questo accesso. Copia questo indirizzo e incollalo nella finestra di accesso di OpenBot.",
+  "sitePage.mcpReturn.copy": "Copia indirizzo",
+  "sitePage.mcpReturn.copied": "Indirizzo copiato",
   "sitePage.openApp.title": "Non si è aperto nulla?",
   "sitePage.openApp.dismiss": "Non ora",
   "sitePage.billing.pageTitle": "Fatturazione OpenBot",
@@ -238,7 +245,7 @@ export const messages = {
     "App e strumenti che un agente OpenBot può usare. Apri un’app in OpenBot e scegli lì a cosa si collega.",
   "sitePage.marketplace.agentTitle": "{name} — agente OpenBot",
   "sitePage.marketplace.skillTitle": "{name} — skill OpenBot",
-  "sitePage.marketplace.agentImageAlt": "{name}, un agente OpenBot di {creator}",
+  "sitePage.marketplace.agentImageAlt": "{name}, un agente OpenBot",
   "sitePage.marketplace.skillImageAlt": "{name}, una skill OpenBot di {creator}",
   "sitePage.marketplace.categories": "Categorie",
   "sitePage.marketplace.allCategories": "Tutte",

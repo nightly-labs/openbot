@@ -233,6 +233,8 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "建議了一個市場中的應用",
   "chat.marker.settingLink": "顯示了一個設定",
   "chat.marker.dashboardPage": "顯示了一個儀表板頁面",
+  "chat.marker.customWidgetCreated": "已建立主螢幕小元件 {name}。請在手機上開啟 OpenBot 新增。",
+  "chat.marker.customWidgetUpdated": "已更改主螢幕小元件 {name}。手機會顯示此更改。",
   "chat.dashboardPage.created": "新的儀表板頁面",
   "chat.dashboardPage.updated": "已更新的儀表板頁面",
   "chat.dashboardPage.shown": "儀表板頁面",
@@ -290,6 +292,9 @@ export const messages = {
     other: "執行 {count} 次",
   },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": { other: "{count} 條較早的更新" },
+  "chat.marker.activityGroup.show": { other: "顯示 {count} 條較早的更新" },
+  "chat.marker.activityGroup.hide": { other: "隱藏 {count} 條較早的更新" },
   "chat.marker.runGroup.show": {
     other: "顯示{name}的 {count} 次執行",
   },

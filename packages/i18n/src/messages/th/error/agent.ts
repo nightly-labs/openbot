@@ -2,6 +2,9 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/agent";
 
 export const messages = {
+  "error.agent.followUpsChange": "เปลี่ยนโหมดเชิงรุกไม่ได้ โปรดตรวจสอบสิทธิ์แล้วลองอีกครั้ง",
+  "error.agent.followUpsStale": "มีการเปลี่ยนแปลงเรื่องที่ติดตามบนอุปกรณ์อื่น โปรดโหลดอีกครั้ง",
+  "error.agent.followUpsRead": "โหลดโหมดเชิงรุกไม่ได้",
   "error.agent.historyUnavailable": "ประวัติใช้ไม่ได้สำหรับคำขอนี้ อ่านประวัติล่าสุดอีกครั้ง หรือใช้ channel_history สำหรับงานในช่อง",
   "error.agent.historyArgumentsInvalid":
     "อาร์กิวเมนต์ของประวัติไม่ถูกต้อง: {detail} แก้ไขอาร์กิวเมนต์แล้วลองอีกครั้ง openbot.tool_describe จะให้สคีมา",

@@ -27,7 +27,7 @@ import {
   LockOpen,
   RotateCcw,
   Skeleton,
-  Square,
+  Stop,
   TextAlignCenter,
   TextAlignEnd,
   TextAlignJustify,
@@ -481,7 +481,7 @@ export function NodeShell(props: ShellProps) {
                     {(stop) => (
                       <Button class="wfn-run" variant="secondary" fullWidth onClick={() => stop()(props.id)}>
                         {t("workflow.node.stop")}
-                        <Square aria-hidden="true" />
+                        <Stop aria-hidden="true" />
                       </Button>
                     )}
                   </Show>

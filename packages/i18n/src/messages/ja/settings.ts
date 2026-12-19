@@ -23,6 +23,27 @@ export const messages = {
   "settings.codeFont.title": "コードのフォント",
   "settings.codeFont.description": "コード、ターミナル、ファイルパスのフォントです。",
   "settings.codeFont.default": "デフォルト",
+  "settings.textWeight.title": "文字の太さ",
+  "settings.textWeight.description": "テキストの文字の太さ。",
+  "settings.textWeight.light": "細め",
+  "settings.textWeight.regular": "標準",
+  "settings.textWeight.medium": "太め",
+  "settings.letterSpacing.title": "文字間隔",
+  "settings.letterSpacing.description": "テキストの文字と文字の間隔。",
+  "settings.letterSpacing.tight": "狭い",
+  "settings.letterSpacing.regular": "標準",
+  "settings.letterSpacing.wide": "広い",
+  "settings.chatTextSize.title": "チャットの文字サイズ",
+  "settings.chatTextSize.description": "チャットのメッセージの文字サイズ。",
+  "settings.chatTextSize.small": "小",
+  "settings.chatTextSize.regular": "標準",
+  "settings.chatTextSize.large": "大",
+  "settings.chatTextSize.larger": "特大",
+  "settings.chatLineSpacing.title": "チャットの行間",
+  "settings.chatLineSpacing.description": "チャットのメッセージの行と行の間隔。",
+  "settings.chatLineSpacing.compact": "狭い",
+  "settings.chatLineSpacing.regular": "標準",
+  "settings.chatLineSpacing.relaxed": "広い",
   "settings.motion.title": "モーション",
   "settings.backgroundBlur.title": "背景のぼかし",
   "settings.backgroundBlur.description":
@@ -101,6 +122,9 @@ export const messages = {
   "settings.keepRunning.description": "ウィンドウを閉じたあとも実行中のタスクを続けます。",
   "settings.menuBar.title": "OpenBot をメニューバーに表示",
   "settings.menuBar.description": "メニューバーから画面について質問したり、OpenBotを開いたりできます。",
+  "settings.showInDock.title": "OpenBot を Dock に表示",
+  "settings.showInDock.description":
+    "オフにすると、OpenBot のウインドウが開いているときだけ Dock にアイコンを表示します。",
   "settings.keepAwake.title": "このコンピュータをスリープさせない",
   "settings.keepAwake.description":
     "電源に接続している間、ルーティンが予定どおりに実行されます。ディスプレイはオフになることがあります。",
@@ -144,6 +168,9 @@ export const messages = {
   "settings.showAgentSteps.title": "エージェントのステップを表示",
   "settings.showAgentSteps.description":
     "このデバイスとこのブラウザーで、各ターンの思考、ツールのステップ、メモリーの変更を既定で開きます。",
+  "settings.showAcpNotes.title": "ACP エージェントのメモを表示",
+  "settings.showAcpNotes.description":
+    "このデバイスとこのブラウザーで、Gemini、Grok などの ACP エージェントがステップの間に書くメモをチャットメッセージとして表示します。メモにはエージェントの思考が含まれることがあります。",
   "settings.compactMessageActions.title": "コンパクトなメッセージ操作",
   "settings.compactMessageActions.description":
     "メッセージの横にリアクション、返信、その他を表示し、メッセージの間に時刻を表示します。オフにすると、すべての操作と時刻が各メッセージの下に表示されます。",
@@ -230,6 +257,10 @@ export const messages = {
     "受け取りたい通知の種類をオンにします。すべてのサーバー、エージェント、チャンネルの既定になります。",
   "settings.notificationRules.groupNeedsMe": "エージェントが私を必要とするとき",
   "settings.notificationRules.groupUpdates": "更新",
+  "settings.notificationRules.groupAgents": "エージェント",
+  "settings.notificationRules.onlyMyAgents": "自分のエージェントのみ",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "ロールが他のメンバーだけに与えたエージェントをミュートします。質問と承認もミュートされます。",
   "settings.notificationRules.kindInput": "質問",
   "settings.notificationRules.kindInputDetail": "エージェントが質問して待っています。",
   "settings.notificationRules.kindApproval": "承認",
@@ -404,6 +435,13 @@ export const messages = {
     "オン: 利用状況と安定性のメタデータを、アカウント ID とメールアドレスとともに OpenBot の自社運用の分析基盤に送信します。あなたとエージェントが閲覧した Web サイト、ツールの使用状況、セットアップの日次概要も含みます。オフ: ターン数やトークン数などの基本的な使用状況のみを、ランダムなインストール ID とともに送信します。チャット、ファイル、プロンプトは送信しません。",
   "settings.analytics.webDescription":
     "オン: 利用状況と安定性のメタデータを、アカウント ID とメールアドレスとともに OpenBot の自社運用の分析基盤に送信します。オフ: 同じメタデータをランダムなインストール ID のみとともに送信します。チャット、ファイル、プロンプトは送信しません。この設定はこのブラウザーに適用されます。",
+  "settings.telemetryOff.title": "すべてのテレメトリをオフにする",
+  "settings.telemetryOff.description":
+    "このアプリとこのコンピュータのサーバーから、利用データとエラーレポートを送信しません。OpenBot はランダムなインストール ID を削除します。",
+  "settings.telemetryOff.confirmTitle": "すべてのテレメトリをオフにしますか？",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot は、このアプリとこのコンピュータのサーバーから利用データとエラーレポートを送信しなくなります。問題が起きても私たちには見えないため、修正が遅くなります。",
+  "settings.telemetryOff.confirm": "オフにする",
   "settings.tab.general.title": "一般",
   "settings.tab.general.description": "チャットの動作と OpenBot が共有する内容を設定します。",
   "settings.tab.agents.title": "エージェント",
@@ -659,6 +697,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "ホスト型サーバー",
   "settings.profile.sessions.hostedServerNote":
     "接続を解除するとサーバーはサインアウトします。もう一度サインインするにはサーバーを再起動してください。",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "このサーバーはサインインしたままになります。削除するには、お支払いを開いてください。",
   "settings.profile.sessions.details": "{kind} · サインイン {signedIn} · 最終利用 {lastActive}",
   "settings.profile.sessions.disconnectLabel": "{signedIn} からの {name} のセッションの接続を解除",
   "settings.profile.sessions.loadFailed": "アカウントのセッションを読み込めませんでした。もう一度お試しください。",
@@ -887,19 +927,33 @@ export const messages = {
   "settings.tab.keyboard.description": "このデバイスのキーボードショートカットを変更します。",
   "settings.shortcuts.section": "ショートカット",
   "settings.shortcuts.fixed.section": "固定ショートカット",
+  "settings.shortcuts.command.readSelection": "選択したテキストを読み上げる",
+  "settings.shortcuts.readSelection.description":
+    "アプリでテキストを選択し、スピーカーのアイコンをクリックします。ショートカットでも読み上げを開始または停止できます。必要に応じて、OpenBot が Supertonic 3（145 MB）をダウンロードします。",
+  "settings.shortcuts.readSelection.permission":
+    "「システム設定」>「プライバシーとセキュリティ」>「アクセシビリティ」で OpenBot を許可してください。",
+  "settings.shortcuts.readSelection.empty":
+    "選択範囲へのアクセスを許可するアプリでテキストを選択し、もう一度お試しください。",
+  "settings.shortcuts.readSelection.tooLong": "一度に選択できるのは 100,000 文字までです。",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic はこの言語の読み上げに対応していません。",
+  "settings.shortcuts.readSelection.failed": "選択したテキストを読み上げられませんでした。",
   "settings.shortcuts.command.newThread": "新しいスレッド",
   "settings.shortcuts.command.previousThread": "前のスレッド",
   "settings.shortcuts.command.nextThread": "次のスレッド",
+  "settings.shortcuts.command.previousAgent": "前のエージェント",
+  "settings.shortcuts.command.nextAgent": "次のエージェント",
   "settings.shortcuts.command.newAgent": "新しいエージェント",
   "settings.shortcuts.command.globalSearch": "すべてを検索",
   "settings.shortcuts.command.searchChat": "チャット内を検索",
   "settings.shortcuts.command.focusComposer": "メッセージ欄にフォーカス",
+  "settings.shortcuts.command.toggleDictation": "音声入力を開始・停止",
   "settings.shortcuts.command.back": "戻る",
   "settings.shortcuts.command.forward": "進む",
   "settings.shortcuts.command.toggleSidebar": "サイドバーの表示/非表示",
   "settings.shortcuts.command.showShortcuts": "キーボードショートカットを表示",
   "settings.shortcuts.command.openSettings": "設定を開く",
   "settings.shortcuts.command.stopAllAgents": "すべてのエージェントを停止",
+  "settings.shortcuts.command.switchAgent": "エージェントを切り替え",
   "settings.shortcuts.command.switchServer": "サーバーを切り替え",
   "settings.shortcuts.command.zoom": "ズーム",
   "settings.shortcuts.refused.invalid": "修飾キーを追加してください",
@@ -953,10 +1007,13 @@ export const messages = {
     "低速です。30 言語に対応し、英語まじりの中国語も扱えます。話している言語を自動で判別します。",
   "settings.voice.model.senseVoice.description": "高速です。中国語、広東語、日本語、韓国語、英語に対応します。",
   "settings.voice.model.zipformerThai.description": "高速です。タイ語のみ。ダウンロードサイズは小さめです。",
+  "settings.voice.model.lomasubOpen.description": "Zipformer Thai より誤りが少ないです。タイ語のみ。処理は遅めです。",
   "settings.voice.language.findsItself":
     "このモデルは話している言語を自動で判別します。言語を指定するには Whisper、Cohere または ElevenLabs を使用してください。",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai はタイ語のみ認識します。言語を指定するには Whisper、Cohere または ElevenLabs を使用してください。",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open はタイ語のみ認識します。言語を指定するには Whisper、Cohere または ElevenLabs を使用してください。",
   "settings.voice.languages.title": "優先する言語",
   "settings.voice.languages.description": "これらの言語に強いモデルが、先頭に「おすすめ」として表示されます。",
   "settings.voice.languages.edit": "優先する言語を編集",

@@ -23,6 +23,27 @@ export const messages = {
   "settings.codeFont.title": "Шрифт кода",
   "settings.codeFont.description": "Шрифт кода, терминалов и путей к файлам.",
   "settings.codeFont.default": "По умолчанию",
+  "settings.textWeight.title": "Толщина текста",
+  "settings.textWeight.description": "Насколько толстые буквы текста.",
+  "settings.textWeight.light": "Тонкий",
+  "settings.textWeight.regular": "Обычный",
+  "settings.textWeight.medium": "Средний",
+  "settings.letterSpacing.title": "Межбуквенный интервал",
+  "settings.letterSpacing.description": "Расстояние между буквами текста.",
+  "settings.letterSpacing.tight": "Узкий",
+  "settings.letterSpacing.regular": "Обычный",
+  "settings.letterSpacing.wide": "Широкий",
+  "settings.chatTextSize.title": "Размер текста в чате",
+  "settings.chatTextSize.description": "Размер текста сообщений в чатах.",
+  "settings.chatTextSize.small": "Мелкий",
+  "settings.chatTextSize.regular": "Обычный",
+  "settings.chatTextSize.large": "Крупный",
+  "settings.chatTextSize.larger": "Крупнее",
+  "settings.chatLineSpacing.title": "Межстрочный интервал в чате",
+  "settings.chatLineSpacing.description": "Расстояние между строками сообщений в чате.",
+  "settings.chatLineSpacing.compact": "Плотный",
+  "settings.chatLineSpacing.regular": "Обычный",
+  "settings.chatLineSpacing.relaxed": "Свободный",
   "settings.motion.title": "Движение",
   "settings.backgroundBlur.title": "Размытие фона",
   "settings.backgroundBlur.description": "Размытие за меню и диалогами. На компьютере без GPU сначала выключено.",
@@ -99,6 +120,8 @@ export const messages = {
   "settings.keepRunning.description": "Активные задачи продолжат работать после закрытия окна.",
   "settings.menuBar.title": "Показывать OpenBot в строке меню",
   "settings.menuBar.description": "В строке меню можно задать вопрос об экране или открыть OpenBot.",
+  "settings.showInDock.title": "Показывать OpenBot в Dock",
+  "settings.showInDock.description": "Если выключено, значок в Dock виден, только пока открыто окно OpenBot.",
   "settings.keepAwake.title": "Не переводить компьютер в сон",
   "settings.keepAwake.description":
     "Регулярные задачи запускаются вовремя, пока компьютер подключён к сети. Экран всё равно может выключаться.",
@@ -143,6 +166,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Показывать шаги агента",
   "settings.showAgentSteps.description":
     "По умолчанию раскрывать размышления, шаги инструментов и изменения памяти в каждом ходе на этом устройстве и в этом браузере.",
+  "settings.showAcpNotes.title": "Показывать заметки ACP-агентов",
+  "settings.showAcpNotes.description":
+    "Показывает как сообщения в чате заметки, которые Gemini, Grok и другие ACP-агенты пишут между шагами на этом устройстве и в этом браузере. Некоторые заметки содержат размышления агента.",
   "settings.compactMessageActions.title": "Компактные действия с сообщениями",
   "settings.compactMessageActions.description":
     "Показывает «Реакция», «Ответить» и «Ещё» рядом с сообщением, а время — между сообщениями. Если выключено, все действия и время показываются под каждым сообщением.",
@@ -233,6 +259,10 @@ export const messages = {
     "Включите каждый нужный вид уведомлений. Это значение по умолчанию для всех серверов, агентов и каналов.",
   "settings.notificationRules.groupNeedsMe": "Когда агенту нужен я",
   "settings.notificationRules.groupUpdates": "Новости",
+  "settings.notificationRules.groupAgents": "Агенты",
+  "settings.notificationRules.onlyMyAgents": "Только мои агенты",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Отключает агентов, которых роль даёт только другим участникам, вместе с их вопросами и одобрениями.",
   "settings.notificationRules.kindInput": "Вопросы",
   "settings.notificationRules.kindInputDetail": "Агент задаёт вопрос и ждёт.",
   "settings.notificationRules.kindApproval": "Одобрения",
@@ -407,6 +437,13 @@ export const messages = {
     "Включено: метаданные об использовании и надёжности уходят в собственную аналитику OpenBot вместе с ID и адресом электронной почты вашего аккаунта, сайтами, которые посещаете вы и ваши агенты, использованием инструментов и ежедневной сводкой вашей настройки. Выключено: уходят только базовые данные об использовании, например число ходов и токенов, со случайным ID установки. Чаты, файлы и запросы никогда не отправляются.",
   "settings.analytics.webDescription":
     "Включено: метаданные об использовании и надёжности уходят в собственную аналитику OpenBot вместе с ID и адресом электронной почты вашего аккаунта. Выключено: те же метаданные уходят только со случайным ID установки. Чаты, файлы и запросы никогда не отправляются. Этот параметр действует для этого браузера.",
+  "settings.telemetryOff.title": "Отключить всю телеметрию",
+  "settings.telemetryOff.description":
+    "Это приложение и сервер на этом компьютере не отправляют данные об использовании и отчёты об ошибках. OpenBot удаляет случайный ID установки.",
+  "settings.telemetryOff.confirmTitle": "Отключить всю телеметрию?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot перестанет отправлять данные об использовании и отчёты об ошибках из этого приложения и с сервера на этом компьютере. Если что-то сломается, мы этого не увидим и исправим медленнее.",
+  "settings.telemetryOff.confirm": "Отключить",
   "settings.tab.general.title": "Общие",
   "settings.tab.general.description": "Как работают чаты и чем делится OpenBot.",
   "settings.tab.agents.title": "Агенты",
@@ -686,6 +723,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Облачный сервер",
   "settings.profile.sessions.hostedServerNote":
     "Отключение завершает сеанс сервера. Перезапустите сервер, чтобы он снова вошёл.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Этот сервер остаётся в аккаунте. Чтобы удалить его, откройте Платежи.",
   "settings.profile.sessions.details": "{kind} · Вход: {signedIn} · Последняя активность: {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Отключить сеанс {name} для {signedIn}",
   "settings.profile.sessions.loadFailed": "Не удалось загрузить сеансы аккаунта. Повторите попытку.",
@@ -929,19 +968,33 @@ export const messages = {
   "settings.tab.keyboard.description": "Измените сочетания клавиш на этом устройстве.",
   "settings.shortcuts.section": "Сочетания клавиш",
   "settings.shortcuts.fixed.section": "Постоянные сочетания",
+  "settings.shortcuts.command.readSelection": "Прочитать выделенный текст вслух",
+  "settings.shortcuts.readSelection.description":
+    "Выделите текст в приложении и нажмите значок динамика. Начать или остановить чтение можно и сочетанием клавиш. При необходимости OpenBot скачает Supertonic 3 (145 МБ).",
+  "settings.shortcuts.readSelection.permission":
+    "Разрешите доступ для OpenBot в разделе «Системные настройки» > «Конфиденциальность и безопасность» > «Универсальный доступ».",
+  "settings.shortcuts.readSelection.empty":
+    "Выделите текст в приложении, которое разрешает доступ к выделенному тексту, и повторите попытку.",
+  "settings.shortcuts.readSelection.tooLong": "За один раз можно выделить до 100 000 символов.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic не поддерживает чтение на этом языке.",
+  "settings.shortcuts.readSelection.failed": "Не удалось прочитать выделенный текст вслух.",
   "settings.shortcuts.command.newThread": "Новая ветка",
   "settings.shortcuts.command.previousThread": "Предыдущая ветка",
   "settings.shortcuts.command.nextThread": "Следующая ветка",
+  "settings.shortcuts.command.previousAgent": "Предыдущий агент",
+  "settings.shortcuts.command.nextAgent": "Следующий агент",
   "settings.shortcuts.command.newAgent": "Новый агент",
   "settings.shortcuts.command.globalSearch": "Искать везде",
   "settings.shortcuts.command.searchChat": "Искать в чате",
   "settings.shortcuts.command.focusComposer": "Перейти к полю сообщения",
+  "settings.shortcuts.command.toggleDictation": "Начать или остановить диктовку",
   "settings.shortcuts.command.back": "Назад",
   "settings.shortcuts.command.forward": "Вперёд",
   "settings.shortcuts.command.toggleSidebar": "Показать или скрыть боковую панель",
   "settings.shortcuts.command.showShortcuts": "Показать сочетания клавиш",
   "settings.shortcuts.command.openSettings": "Открыть настройки",
   "settings.shortcuts.command.stopAllAgents": "Остановить всех агентов",
+  "settings.shortcuts.command.switchAgent": "Сменить агента",
   "settings.shortcuts.command.switchServer": "Сменить сервер",
   "settings.shortcuts.command.zoom": "Масштаб",
   "settings.shortcuts.refused.invalid": "Добавьте клавишу-модификатор",
@@ -995,10 +1048,13 @@ export const messages = {
     "Медленнее. 30 языков, в том числе китайский вперемешку с английским. Сама определяет язык речи.",
   "settings.voice.model.senseVoice.description": "Быстрая. Китайский, кантонский, японский, корейский и английский.",
   "settings.voice.model.zipformerThai.description": "Быстрая. Только тайский. Небольшой объём загрузки.",
+  "settings.voice.model.lomasubOpen.description": "Меньше ошибок, чем у Zipformer Thai. Только тайский. Медленнее.",
   "settings.voice.language.findsItself":
     "Эта модель сама определяет язык речи. Чтобы задать язык, используйте Whisper, Cohere или ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai распознаёт только тайский. Чтобы задать язык, используйте Whisper, Cohere или ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open распознаёт только тайский. Чтобы задать язык, используйте Whisper, Cohere или ElevenLabs.",
   "settings.voice.languages.title": "Предпочтительные языки",
   "settings.voice.languages.description":
     "Модели, которые хорошо знают эти языки, показываются первыми как рекомендуемые.",

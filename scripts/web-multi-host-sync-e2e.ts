@@ -1,15 +1,31 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { defaultFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
 import type { AgentEvent, ClientAgentSummary, TeamRealtimeEvent } from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import type { TeamProtocolV2Json } from "@openbot/contracts/team-protocol";
+import { teamCapabilityLists } from "@openbot/contracts/team-protocol/current";
+import {
+  FOLLOW_UP_ROUTES,
+  FOLLOW_UPS_CAPABILITY,
+  isFollowUpInclusion,
+} from "@openbot/contracts/team-protocol/follow-ups-v1";
+import {
+  ASSISTANCE_CAPABILITY,
+  ASSISTANCE_ROUTES,
+  type AssistanceSnapshot,
+  defaultAssistanceSettings,
+  isAssistanceChange,
+} from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import {
   SYNC_CAPABILITY,
   type SyncClientMessage,
   type SyncServerMessage,
 } from "@openbot/contracts/team-protocol/sync-v1";
 import type { WorkflowSpotInput } from "@openbot/contracts/team-protocol/workflow-presence-v1";
+import { requestAssistance, requestFollowUpServer, requestFollowUpStatus } from "@openbot/team-client/follow-ups";
+import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { plugin } from "bun";
 import type { RemoteTeamHost } from "../packages/team-client/src/remote-directory";
 import type {
@@ -83,6 +99,7 @@ interface WebHostConnectionsView {
 }
 
 interface WebRuntimeView {
+  followUpRequest?(hostId: string, assistance?: boolean): TeamApiRequest | undefined;
   hosts?: WebHostConnectionsView;
   syncLive?(): boolean;
   connect(host: RemoteTeamHost): Promise<string[]>;
@@ -125,6 +142,7 @@ type HostCounters = Record<(typeof COUNTER_KEYS)[number], number>;
 
 interface FakeHost {
   readonly info: RemoteTeamHost;
+  choice: { revision: number; included: boolean };
   readonly sync: boolean;
   agents: ClientAgentSummary[];
   readonly hub: SyncHub<string, FakePeer>;
@@ -214,6 +232,7 @@ function counters(): HostCounters {
 function fakeHost(hostId: string, options: { sync: boolean; hidden?: boolean; agents: number }): FakeHost {
   const host: FakeHost = {
     info: remoteHost(hostId, options.hidden),
+    choice: { revision: 1, included: hostId === "alpha" },
     sync: options.sync,
     agents: Array.from({ length: options.agents }, (_, index) =>
       agent(`${hostId}-agent-${index + 1}`, `${hostId} ${index + 1}`),
@@ -244,9 +263,18 @@ function bytes(value: unknown): number {
 function compatibility(host: FakeHost): TeamProtocolV2Json {
   return {
     appVersion: "0.0.0-e2e",
-    protocol: { minimum: 3, maximum: 9 },
-    capabilities: host.sync ? [SYNC_CAPABILITY] : [],
+    protocol: { minimum: 3, maximum: host.sync ? 10 : 9 },
+    ...teamCapabilityLists(
+      host.sync ? 10 : 9,
+      host.sync
+        ? [SYNC_CAPABILITY, FOLLOW_UPS_CAPABILITY, ...(host.info.hostId === "beta" ? [ASSISTANCE_CAPABILITY] : [])]
+        : [],
+    ),
   };
+}
+
+function primarySettings(input: unknown) {
+  return isAssistanceChange(input) && input.kind === "settings" ? input : null;
 }
 
 function createHostNetwork(hosts: readonly FakeHost[]) {
@@ -254,6 +282,39 @@ function createHostNetwork(hosts: readonly FakeHost[]) {
   const created: FakePeer[] = [];
   const createdOptions: Array<Parameters<typeof createRemoteTeamPeer>[1]> = [];
   const open = new Set<FakePeer>();
+  const assistance: AssistanceSnapshot = {
+    settings: defaultAssistanceSettings(),
+    revision: 1,
+    choices: [
+      {
+        agentId: "ada",
+        provider: "codex",
+        model: "gpt-6.1-terra",
+        priced: true,
+        remainingPercent: 70,
+        selection: "beta-choice",
+      },
+    ],
+    offers: [],
+    routines: [],
+    quiet: [],
+    stopped: [],
+    ratings: [],
+    pending: 0,
+    lastCheckedAt: null,
+    nextCheckAt: null,
+    account: null,
+    issue: null,
+    usage: {
+      reviews: 0,
+      investigations: 0,
+      tokens: 0,
+      unknown: 0,
+      costMicros: 0,
+      reservedMicros: 0,
+      resetAt: new Date().toISOString(),
+    },
+  };
   const dropped = new Set<FakePeer>();
   let peerSerial = 0;
 
@@ -274,11 +335,40 @@ function createHostNetwork(hosts: readonly FakeHost[]) {
       open.delete(peer);
       dropped.delete(peer);
     };
-    const respond = (current: FakeHost, method: string, path: string): { status: number; body: TeamProtocolV2Json } => {
+    const respond = (
+      current: FakeHost,
+      method: string,
+      path: string,
+      body: TeamProtocolV2Json,
+    ): { status: number; body: TeamProtocolV2Json } => {
       if (method === "GET" && path === TEAM_API_ROUTES.compatibility) {
         current.counters.compatibilityReads += 1;
         return { status: 200, body: compatibility(current) };
       }
+      if (
+        current.info.hostId === "beta" &&
+        method === "POST" &&
+        (path === ASSISTANCE_ROUTES.list || path === ASSISTANCE_ROUTES.change)
+      ) {
+        if (path === ASSISTANCE_ROUTES.change) {
+          const change = primarySettings(body);
+          if (!change || change.revision !== assistance.revision) return { status: 409, body: {} };
+          assistance.settings = change.settings;
+          assistance.revision++;
+        }
+        return { status: 200, body: JSON.parse(JSON.stringify(assistance)) };
+      }
+      if (method === "POST" && path === FOLLOW_UP_ROUTES.server) {
+        const change = body && typeof body === "object" && !Array.isArray(body) ? body.change : undefined;
+        if (change !== null) {
+          if (!isFollowUpInclusion(change) || change.revision !== current.choice.revision)
+            return { status: 409, body: {} };
+          current.choice = { revision: change.revision + 1, included: change.included };
+        }
+        return { status: 200, body: { ...current.choice, preferences: null } };
+      }
+      if (method === "POST" && path === FOLLOW_UP_ROUTES.status)
+        return { status: 200, body: { ready: current.info.hostId === "beta" } };
       if (method === "GET" && path === TEAM_API_ROUTES.agents.all) {
         current.counters.agentReads += 1;
         return { status: 200, body: JSON.parse(JSON.stringify(current.agents)) };
@@ -336,7 +426,7 @@ function createHostNetwork(hosts: readonly FakeHost[]) {
         if (!current || !online || dropped.has(peer))
           return { commandId: command.id, ok: false, error: "The host connection is offline." };
         current.counters.httpCalls += 1;
-        const answer = respond(current, command.method, command.path);
+        const answer = respond(current, command.method, command.path, command.body);
         current.counters.httpBytes += bytes(command.body) + bytes(answer.body);
         await later(ROUND_TRIP_MS, () => undefined);
         return { commandId: command.id, ok: true, status: answer.status, body: answer.body };
@@ -449,6 +539,8 @@ async function scenario(createWebWorkspaceRuntime: CreateRuntime, current: boole
   const network = createHostNetwork(all);
   const locks = createLocks();
   const states = new Map<string, HostState>();
+  const notices: string[] = [];
+  const accessChanged: string[] = [];
   const channel = new BroadcastChannel(`web-multi-host-sync-${crypto.randomUUID()}`);
   const runtime = createWebWorkspaceRuntime(
     ACCOUNT_ID,
@@ -460,7 +552,10 @@ async function scenario(createWebWorkspaceRuntime: CreateRuntime, current: boole
         states.set(hostId, state);
         changed();
       },
-      hostNotice: () => undefined,
+      hostNotice: (id, event) => {
+        if (event.type === "follow-ups-changed" && event.ready) notices.push(id);
+        if (event.type === "agent-access-changed") accessChanged.push(id);
+      },
     },
     Object.assign(async () => new Response(null, { status: 404 }), { preconnect: fetch.preconnect }),
     {
@@ -513,6 +608,78 @@ async function scenario(createWebWorkspaceRuntime: CreateRuntime, current: boole
 
   const betaPeer = network.peerOf("beta");
   const peersBeforeSwitch = network.created.length;
+  async function checkFollowUpHosts(active: string) {
+    const first = runtime.followUpRequest?.("alpha");
+    const second = runtime.followUpRequest?.("beta");
+    const request = runtime.followUpRequest?.("beta", true);
+    if (!request) throw new Error("Missing primary agent settings.");
+    const before = await requestAssistance(request);
+    const changed = await requestAssistance(request, {
+      kind: "settings",
+      revision: before.revision,
+      settings: {
+        ...before.settings,
+        agentId: "ada",
+        selection: "beta-choice",
+        contact: !before.settings.contact,
+      },
+    });
+    record(
+      `Only the capable host can change proactive assistance while ${active} is selected`,
+      !runtime.followUpRequest?.("alpha", true) &&
+        !runtime.followUpRequest?.("legacy", true) &&
+        changed.settings.contact !== before.settings.contact &&
+        changed.revision === before.revision + 1 &&
+        (await requestAssistance(request)).settings.contact === changed.settings.contact,
+    );
+    const preferences = defaultFollowUpPreferences("Europe/Warsaw");
+    record(
+      `Follow-up checks use their own host while ${active} is selected`,
+      !!first &&
+        !!second &&
+        !runtime.followUpRequest?.("legacy") &&
+        !runtime.followUpRequest?.("missing") &&
+        !(await requestFollowUpStatus(first, preferences)) &&
+        (await requestFollowUpStatus(second, preferences)) &&
+        (await requestFollowUpServer(first)).included &&
+        !(await requestFollowUpServer(second)).included &&
+        network.created.length === peersBeforeSwitch,
+    );
+  }
+  if (current) {
+    await checkFollowUpHosts("alpha");
+    const background = runtime.followUpRequest?.("beta");
+    if (!background) throw new Error("Missing background server.");
+    const before = await requestFollowUpServer(background);
+    const selected = await requestFollowUpServer(background, { revision: before.revision, included: true });
+    const restored = await requestFollowUpServer(background, { revision: selected.revision, included: false });
+    record(
+      "A server change uses only the requested background peer and leaves the active host connected",
+      !before.included &&
+        selected.included &&
+        !restored.included &&
+        beta.choice.revision === restored.revision &&
+        alpha.choice.revision === 1 &&
+        network.peerOf("alpha") === alphaPeer &&
+        network.created.length === peersBeforeSwitch,
+    );
+    if (betaPeer)
+      await actionsOf
+        .get(betaPeer)
+        ?.current.onTeamEvent("beta", { type: "follow-ups-changed", ready: true, alert: false });
+    record(
+      "Background follow-up badges identify the source host",
+      notices.length === 1 && notices[0] === "beta",
+      notices,
+    );
+    if (betaPeer)
+      await actionsOf.get(betaPeer)?.current.onTeamEvent("beta", { type: "agent-access-changed", revision: 1 });
+    record(
+      "Access changes on an inactive host reach the personal list",
+      accessChanged.length === 1 && accessChanged[0] === "beta",
+      accessChanged,
+    );
+  }
   let switchAgents: ClientAgentSummary[] = [];
   const switchTo = await measure(all, async () => {
     await runtime.connect(beta.info);
@@ -529,6 +696,7 @@ async function scenario(createWebWorkspaceRuntime: CreateRuntime, current: boole
     { ...switchTo, peer: betaPeer?.id, newPeers: network.created.length - peersBeforeSwitch },
   );
   record("the switched runtime reads agents from a live sync", runtime.syncLive?.() === true);
+  if (current) await checkFollowUpHosts("beta");
   const demotion = await measure(all, () => until("alpha back in the background", online("alpha")));
   record(
     "the previous host goes back to the background pool on the same peer",

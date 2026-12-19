@@ -98,6 +98,9 @@ export const messages = {
   "mobile.settings.dictation.serviceFooter":
     "La langue que vous parlez, dans une conversation vocale et en dictée. Avec « Automatique », le service vocal détecte la langue.",
   "mobile.settings.dictation.automatic": "Automatique",
+  "mobile.settings.dictation.otherEngineInUse":
+    "{model} est utilisé pour la reconnaissance vocale. Il n’utilise pas la langue de dictée. Pour dicter dans cette langue, utilisez la reconnaissance du téléphone.",
+  "mobile.settings.dictation.usePhoneRecognizer": "Utiliser la reconnaissance du téléphone",
   "mobile.settings.appearance.title": "Apparence",
   "mobile.settings.appearance.footer": "« Système » suit l’apparence de votre appareil.",
   "mobile.settings.appearance.saveFailed": "Impossible d’enregistrer l’apparence. Réessayez.",
@@ -186,6 +189,9 @@ export const messages = {
   "mobile.settings.appearance.showThinking": "Afficher la réflexion de l'agent",
   "mobile.settings.appearance.showSubagents": "Afficher les sous-agents",
   "mobile.settings.appearance.showMemoryChanges": "Afficher les souvenirs enregistrés",
+  "mobile.settings.appearance.showAcpNotes": "Afficher les notes des agents ACP",
+  "mobile.settings.appearance.showAcpNotesFooter":
+    "Affiche comme messages du chat les notes que Gemini, Grok et d’autres agents ACP écrivent entre les étapes. Certaines notes contiennent la réflexion de l’agent.",
   "mobile.settings.appearance.fullVisuals": "Afficher les aperçus visuels en entier",
   "mobile.settings.appearance.fullVisualsFooter":
     "Un visuel d’un agent s’affiche dans le chat sur toute sa hauteur. Si cette option est désactivée, un visuel haut est coupé ; touchez-le pour le voir en entier.",
@@ -295,6 +301,9 @@ export const messages = {
   "mobile.settings.notificationRules.kind.channelHint": "Un nouveau message dans un canal que vous avez rejoint.",
   "mobile.settings.notificationRules.kind.thread": "Réponses dans les fils",
   "mobile.settings.notificationRules.kind.threadHint": "Une réponse dans un fil secondaire que vous suivez.",
+  "mobile.settings.notificationRules.onlyMyAgents": "Mes agents seulement",
+  "mobile.settings.notificationRules.onlyMyAgentsFooter":
+    "Coupe les agents qu'un rôle donne seulement à d'autres membres. Cela coupe aussi leurs questions et validations.",
   "mobile.settings.notificationRules.exceptionsTitle": "Exceptions",
   "mobile.settings.notificationRules.exceptionsFooter":
     "Un agent, un serveur ou un canal peut avoir ses propres types, appareils et mise en sourdine.",
@@ -603,9 +612,11 @@ export const messages = {
   "mobile.settings.voice.models.description.parakeetUltra":
     "Moins d’erreurs que Parakeet v3, dans les mêmes 25 langues européennes.",
   "mobile.settings.voice.models.description.zipformerThai": "Thaï uniquement. Petit et rapide.",
+  "mobile.settings.voice.models.description.lomasubOpen": "Thaï uniquement. Moins d’erreurs que Zipformer Thai.",
   "mobile.settings.voice.models.description.senseVoice": "Chinois, cantonais, japonais, coréen et anglais. Rapide.",
   "mobile.settings.voice.recognition.parakeetUltra": "Parakeet Ultra",
   "mobile.settings.voice.recognition.zipformerThai": "Zipformer Thai",
+  "mobile.settings.voice.recognition.lomasubOpen": "Lomasub-open",
   "mobile.settings.voice.recognition.senseVoice": "SenseVoice Small",
   "mobile.settings.voice.models.description.scribe": "Plus de 90 langues. Envoie votre voix à ElevenLabs.",
   "mobile.settings.voice.models.description.serverListen":

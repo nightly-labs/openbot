@@ -198,6 +198,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "Un agent peut avoir jusqu’à {limit} souvenirs.",
   "error.backend.agentMemoryLimitReached":
     "Vous avez {saved} souvenirs sur {limit}. Pour faire de la place, mettez à jour un souvenir par son memoryId avec le texte combiné de deux souvenirs liés, puis oubliez l’autre, ou oubliez un souvenir qui n’est plus vrai. Puis réessayez.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "Vous avez {saved} souvenirs sur {limit}. Quand ce souvenir sera enregistré, le souvenir utilisé le moins récemment passera dans les archives. search_memories trouve aussi les souvenirs archivés et les restaure.",
+  "error.backend.agentMemoryArchiveFull":
+    "Cet agent a {limit} souvenirs, et aucun ne peut passer dans les archives. Supprimez ou archivez d’abord un souvenir.",
   "error.backend.agentMemoryLimitExceeded":
     "Vous avez {saved} souvenirs, et la limite est de {limit}. L’utilisateur a fixé la limite sous le nombre de souvenirs enregistrés. N’oubliez aucun souvenir pour faire de la place. Dites à l’utilisateur que ce souvenir n’a pas été enregistré.",
   "error.backend.channelHistoryArriving":
@@ -452,6 +456,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Ce dossier ne peut pas être déplacé ici.",
   "error.backend.dashboardCardLimit": "Le Tableau de bord ne peut contenir que {limit} cartes.",
   "error.backend.dashboardCardGone": "La carte n’existe pas ou a déjà été retirée.",
+  "error.backend.customWidgetLimit": "Ce serveur ne peut contenir que {limit} widgets d’écran d’accueil.",
+  "error.backend.customWidgetGone": "Le widget n’existe pas ou a déjà été retiré.",
+  "error.backend.customWidgetPictureGone": "L’image du widget n’existe pas ou a déjà été remplacée.",
   "error.backend.dashboardCardSize": "La carte ne peut pas avoir cette taille.",
   "error.backend.dashboardChart": "Le graphique de la carte n’est pas valide.",
   "error.backend.dashboardContent": "Le titre ou le contenu de la carte est vide ou trop long.",
@@ -462,6 +469,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Connectez-vous à OpenBot pour publier une page.",
   "error.backend.dashboardPageContent":
     "Le titre ou le texte de la page est vide ou trop long, ou ses sources ou sa routine ne sont pas valides.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot masque les secrets quand il affiche une page et masquerait une partie du texte de {field} à la ligne {line}, caractère {column}. À cet endroit, un mot de passe, un code PIN ou une clé enregistrés peuvent faire partie d’un mot ou d’une couleur, ou un champ peut avoir un nom secret comme key. Modifiez cette partie, puis écrivez de nouveau la page.",
   "error.backend.workflowFolderLimit": "Un serveur peut avoir jusqu’à {limit} dossiers de workflows.",
   "error.backend.workflowFolderPlacementLimit": "Il y a trop de workflows dans les dossiers.",
   "error.backend.sectionNameDuplicate": "Les noms de section doivent être uniques.",
@@ -473,6 +482,10 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Le chemin partagé est un dossier, pas un fichier.",
   "error.backend.pathIsFolder":
     "Ce lien pointe vers un dossier, pas vers un fichier. Demandez à l’agent un lien vers un fichier du dossier.",
+  "error.backend.spreadsheetTooLarge":
+    "Ce classeur est trop volumineux pour être modifié ici. Ouvrez-le dans une autre app.",
+  "error.backend.spreadsheetSheetMissing": "Cette feuille n’est plus dans le classeur. Rouvrez le fichier.",
+  "error.backend.spreadsheetEditFailed": "OpenBot n’a pas pu modifier ce classeur.",
   "error.backend.sharedPathNotFile": "Le chemin partagé n’est pas un fichier.",
   "error.backend.workspaceFileOutside": "Le fichier doit se trouver dans l’espace de travail de l’agent.",
   "error.backend.workspacePathNotFile": "Le chemin de l’espace de travail n’est pas un fichier.",
@@ -624,8 +637,11 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Le brouillon a changé après qu'OpenBot l'a affiché, il n'a donc pas été envoyé. Demande à l'agent de l'afficher à nouveau.",
   "error.backend.gmailSendFailed": "Gmail n'a pas envoyé le brouillon : {reason}",
+  "error.backend.outlookSendFailed": "Outlook n'a pas envoyé le brouillon : {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} n’est pas connecté pour cet agent. Demandez à l’utilisateur de se reconnecter dans vos réglages.",
+  "error.backend.memorySourceUnavailable":
+    "{name} n’est pas disponible pour cet agent. Demandez à l’utilisateur de le reconnecter dans vos réglages.",
   "error.backend.webhookDomainInvalid": "Saisissez un nom de domaine, par exemple hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot n’a pas pu joindre https://{domain}. Vérifiez l’enregistrement DNS et le certificat TLS, puis réessayez.",

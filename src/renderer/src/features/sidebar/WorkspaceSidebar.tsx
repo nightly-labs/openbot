@@ -9,7 +9,7 @@ import { SidebarChromeExtensionCard } from "@openbot/ui/features/sidebar/Sidebar
 import { SidebarCommunityCard } from "@openbot/ui/features/sidebar/SidebarCommunityCard";
 import { SidebarMobileAppCard } from "@openbot/ui/features/sidebar/SidebarMobileAppCard";
 import { type SidebarPromoCard, SidebarPromoDeck } from "@openbot/ui/features/sidebar/SidebarPromoDeck";
-import { sidebarAgentOrder } from "@openbot/ui/features/sidebar/sidebar-agent-order";
+import { sidebarAgentJumpOrder, sidebarAgentOrder } from "@openbot/ui/features/sidebar/sidebar-agent-order";
 import { sidebarChannelWaits } from "@openbot/ui/features/sidebar/sidebar-agent-states";
 import { teamMemberName } from "@openbot/ui/features/team/TeamPersonAvatar";
 import { WrappedPromoCard } from "@openbot/ui/features/wrapped/WrappedEntry";
@@ -50,6 +50,7 @@ import { useSettings } from "../settings/settings-context";
 import { usePresence } from "../team/team-context";
 import { SidebarUpdateIsland } from "../updates/SidebarUpdateIsland";
 import { useWindowPage } from "../window/window-page-context";
+import { createNeighborAgentShortcuts, createNumberedShortcuts } from "../window/workspace-shortcuts";
 import { useWrapped } from "../wrapped/wrapped-context";
 import { createCommunityCardVisibility } from "./community-card";
 import { DevWorktreeLabel } from "./DevWorktreeLabel";
@@ -166,7 +167,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   const [mobileAppDismissed, setMobileAppDismissed] = createSignal(
     window.localStorage.getItem(MOBILE_APP_DISMISSED_STORAGE_KEY) === "true",
   );
-  const mobileAppCrew = createMemo(() =>
+  const orderedAgents = createMemo(() =>
     sidebarAgentOrder(agentList(), {
       layout: sidebarLayout(),
       pinnedItems: pinnedSidebarItems(),
@@ -185,7 +186,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     },
     content: () => (
       <SidebarChromeExtensionCard
-        agents={mobileAppCrew()}
+        agents={orderedAgents()}
         onAdd={() => void appPort().openExternal("chrome-extension")}
         onDismiss={() => {
           window.localStorage.setItem(CHROME_EXTENSION_DISMISSED_STORAGE_KEY, "true");
@@ -201,7 +202,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     },
     content: () => (
       <SidebarMobileAppCard
-        agents={mobileAppCrew()}
+        agents={orderedAgents()}
         onInstall={(phone) => openMobileInstall(phone)}
         onDismiss={() => {
           window.localStorage.setItem(MOBILE_APP_DISMISSED_STORAGE_KEY, "true");
@@ -219,7 +220,12 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
     content: () => (
       <Show when={wrapped.entry()}>
         {(entry) => (
-          <WrappedPromoCard year={entry().year} onOpen={() => entry().onOpen()} onDismiss={wrapped.dismissPromo} />
+          <WrappedPromoCard
+            year={entry().year}
+            onOpen={() => entry().onOpen()}
+            onDismiss={wrapped.dismissPromo}
+            onSeen={wrapped.markPromoSeen}
+          />
         )}
       </Show>
     ),
@@ -255,6 +261,37 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
   const channelWaits = createMemo(() => sidebarChannelWaits({ channels: visibleChannels(), ...waits() }));
   const activeAgentId = () => (activeDirectMember() || channels.state.selectedId ? "" : (activeAgent()?.id ?? ""));
   const agentChatShown = (agentId: string) => agentId === activeAgentId() && !windowPage.conversationCovered();
+  const openAgent = (agentId: string) =>
+    selectAgent(
+      agentId,
+      agentChatShown(agentId)
+        ? MAIN_THREAD_ID
+        : sideThreadToOpen(
+            agentTasks,
+            agentList().find((agent) => agent.id === agentId),
+            waits(),
+            sidebarAgentStates()[agentId],
+          )?.id,
+    );
+  const agentJumpOrder = () =>
+    sidebarAgentJumpOrder(orderedAgents(), {
+      layout: sidebarLayout(),
+      pinnedItems: pinnedSidebarItems(),
+      collapsedSectionIds: collapsedSidebarSectionIds(),
+    });
+  createNumberedShortcuts("switchAgent", (index) => {
+    if (platform.landingPreview || !platform.appInfo()) return false;
+    const agentId = agentJumpOrder()[index];
+    if (!agentId) return false;
+    openAgent(agentId);
+    return true;
+  });
+  createNeighborAgentShortcuts({
+    order: agentJumpOrder,
+    activeId: activeAgentId,
+    open: openAgent,
+    enabled: () => !platform.landingPreview && Boolean(platform.appInfo()),
+  });
   const sideThreads = createMemo(() =>
     platform.secondaryWindow
       ? undefined
@@ -360,19 +397,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         onFolderUnpin={folderPinsSupported() ? unpinSidebarItemFromFolder : undefined}
         onReorderPinned={reorderPinnedSidebarItems}
         onReorderPeople={reorderSidebarPeople}
-        onSelectAgent={(agentId) =>
-          selectAgent(
-            agentId,
-            agentChatShown(agentId)
-              ? MAIN_THREAD_ID
-              : sideThreadToOpen(
-                  agentTasks,
-                  agentList().find((agent) => agent.id === agentId),
-                  waits(),
-                  sidebarAgentStates()[agentId],
-                )?.id,
-          )
-        }
+        onSelectAgent={openAgent}
         onSelectPerson={(memberId) => void selectDirectMember(memberId)}
         onPreloadDirectConversation={props.peopleEnabled ? () => void DirectConversation.preload() : undefined}
         onCreateAgent={() => {

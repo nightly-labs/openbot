@@ -84,7 +84,26 @@ const OWN_WEB_SEARCH_CATALOG = BUILTIN_TOOL_CATALOG.filter(
   (tool) => tool.name !== `${OPENBOT_DYNAMIC_TOOLS.name}.web_search`,
 );
 
+const terminalId = z.number().int().nonnegative();
+export const commandWaitInput = z.union([
+  z.strictObject({ new_commands: z.number().int().min(1).max(64) }),
+  z.strictObject({ session_id: terminalId }),
+  z.strictObject({ session_ids: z.array(terminalId).min(1).max(64) }),
+]);
+const CODEX_CATALOG = [
+  ...OWN_WEB_SEARCH_CATALOG,
+  {
+    namespace: "openbot",
+    tool: "wait_for_command",
+    name: "openbot.wait_for_command",
+    description:
+      "Wait for all commands or a message. In the same response as exec_command, set new_commands to the number started. Otherwise use session_id or session_ids. Use write_stdin only for check_output.",
+    inputSchema: advertisedJsonSchema(commandWaitInput),
+  },
+];
+
 function catalogFor(provider: AgentProviderId) {
+  if (provider === "codex") return CODEX_CATALOG;
   return OWN_WEB_SEARCH_PROVIDERS.has(provider) ? OWN_WEB_SEARCH_CATALOG : BUILTIN_TOOL_CATALOG;
 }
 
@@ -328,6 +347,77 @@ function words(text: string): string[] {
     .filter(Boolean);
 }
 
+function stem(word: string): string {
+  if (word.length < 4) return word;
+  const singular = word.endsWith("ies") ? `${word.slice(0, -3)}y` : word.replace(/(?<![isu])s$/u, "");
+  const verb = /^(.{3,})(?:ing|ed)$/u.exec(singular)?.[1]?.replace(/([^aeioulsz])\1$/u, "$1");
+  const base = verb !== undefined && verb.length >= 4 ? verb : singular;
+  return base.replace(/^(.{3,})e$/u, "$1");
+}
+
+const STEM_WEIGHT = 0.75;
+const SYNONYM_WEIGHT = 0.5;
+const SYNONYMS: ReadonlyMap<string, readonly string[]> = new Map(
+  [
+    ["send", "post", "deliver"],
+    ["file", "document", "pdf", "attachment"],
+  ].flatMap((group) => {
+    const stems = group.map(stem);
+    return stems.map((term) => [term, stems.filter((other) => other !== term)] as const);
+  }),
+);
+
+type SearchText = { words: ReadonlySet<string>; stems: ReadonlySet<string> };
+type SearchFields = { name: SearchText; description: SearchText };
+type SearchIndex = { fields: readonly SearchFields[]; documents: ReadonlyMap<string, number> };
+
+const searchIndexes = new Map<typeof BUILTIN_TOOL_CATALOG, SearchIndex>();
+
+function searchText(text: string): SearchText {
+  const textWords = words(text);
+  return { words: new Set(textWords), stems: new Set(textWords.map(stem)) };
+}
+
+function searchIndex(catalog: typeof BUILTIN_TOOL_CATALOG): SearchIndex {
+  const cached = searchIndexes.get(catalog);
+  if (cached) return cached;
+  const fields = catalog.map((entry) => ({ name: searchText(entry.name), description: searchText(entry.description) }));
+  const documents = new Map<string, number>();
+  for (const { name, description } of fields)
+    for (const term of new Set([...name.stems, ...description.stems]))
+      documents.set(term, (documents.get(term) ?? 0) + 1);
+  const index = { fields, documents };
+  searchIndexes.set(catalog, index);
+  return index;
+}
+
+function termWeight(index: SearchIndex, term: string): number {
+  const count = index.documents.get(term) ?? 0;
+  const size = index.fields.length;
+  return count === 0 ? 1 : Math.max(0.25, Math.log((size + 1) / (count + 0.5)) / Math.log((size + 1) / 1.5));
+}
+
+function textScore(text: SearchText, word: string, wordStem: string) {
+  return text.words.has(word) ? 1 : text.stems.has(wordStem) ? STEM_WEIGHT : 0;
+}
+
+function fieldScore(fields: SearchFields, word: string, wordStem: string): number {
+  return Math.max(3 * textScore(fields.name, word, wordStem), textScore(fields.description, word, wordStem));
+}
+
+function searchScore(index: SearchIndex, fields: SearchFields, terms: ReadonlySet<string>): number {
+  let score = 0;
+  for (const term of terms) {
+    const termStem = stem(term);
+    const synonymScore = Math.max(
+      0,
+      ...(SYNONYMS.get(termStem) ?? []).map((synonym) => fieldScore(fields, synonym, synonym)),
+    );
+    score += termWeight(index, termStem) * Math.max(fieldScore(fields, term, termStem), SYNONYM_WEIGHT * synonymScore);
+  }
+  return score;
+}
+
 const READY_SEARCH_RESULTS = 3;
 
 const WORKFLOW_WORDS = new Set(["workflow", "workflows"]);
@@ -551,17 +641,14 @@ export function discoverTools(params: DynamicToolCallParams, provider: AgentProv
     const search = searchTerms(params);
     if (!search) throw new Error(sourceText("error.agent.toolRequestInvalid"));
     const { queries, terms } = search;
+    const index = searchIndex(catalog);
     const matches = catalog
-      .map((entry, index) => {
-        const nameWords = new Set(words(entry.name));
-        const descriptionWords = new Set(words(entry.description));
+      .map((entry, position) => {
         const exact = queries.some((query) => query === entry.name || query === entry.tool);
         const strong = exact || words(entry.tool).every((word) => terms.has(word));
-        const score = [...terms].reduce(
-          (sum, term) => sum + (nameWords.has(term) ? 3 : descriptionWords.has(term) ? 1 : 0),
-          0,
-        );
-        return { entry, index, exact, strong, score };
+        const fields = index.fields[position];
+        const score = fields ? searchScore(index, fields, terms) : 0;
+        return { entry, index: position, exact, strong, score };
       })
       .filter((result) => result.exact || result.score > 0)
       .sort((a, b) => Number(b.exact) - Number(a.exact) || b.score - a.score || a.index - b.index);

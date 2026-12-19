@@ -1,3 +1,4 @@
+import type { RoutineReportTarget } from "../ipc-agent-events";
 import { type AgentAccessEvent, agentAccessEvent } from "./agent-access-v1";
 import { type AgentColorsEvent, agentColorsEvent } from "./agent-colors-v1";
 import { type AgentHiddenEvent, agentHiddenEvent } from "./agent-hidden-v1";
@@ -20,6 +21,7 @@ import { type ClientBrowserCommandEvent, clientBrowserCommandEvent } from "./cli
 import { type ClientComputerEvent, clientComputerEvent } from "./client-computer-v1";
 import { withAgentTaskDeltaItemType } from "./conversation-delta-item-type-v1";
 import { type CrmEvent, crmEvent } from "./crm-v1";
+import { type CustomWidgetsEvent, customWidgetsEvent } from "./custom-widgets-v1";
 import { type DashboardPagesEvent, dashboardPagesEvent } from "./dashboard-pages-v1";
 import { type DashboardEvent, dashboardEvent } from "./dashboard-v1";
 import {
@@ -30,6 +32,7 @@ import {
   emailSyncEvent,
   emailTemplatesEvent,
 } from "./email-v1";
+import { type FollowUpsEvent, followUpsEvent } from "./follow-ups-v1";
 import { type GeminiLiveVoiceEvent, geminiLiveVoiceEvent } from "./gemini-live-voice-v1";
 import { type HostAppearanceEvent, hostAppearanceEvent } from "./host-appearance-v1";
 import { type HostTurnLimitsEvent, hostTurnLimitsEvent } from "./host-turn-limits-events-v1";
@@ -47,6 +50,7 @@ import { type PromptSuggestionEvent, promptSuggestionEvent } from "./prompt-sugg
 import { type ProviderAccountsEvent, providerAccountsEvent } from "./provider-accounts-events-v1";
 import { type QuietTurnCompletedEvent, quietTurnEvent } from "./quiet-turn-v1";
 import { type RemoteChatContentEvent, remoteChatContentEvent } from "./remote-chat-content-v1";
+import { routineCardTaskEvent, withRoutineCardThreadEvent } from "./routine-cards-v1";
 import { type RoutineFlowsEvent, routineFlowsEvent } from "./routine-flows-v1";
 import {
   type RoutineThreadTurnCompletedEvent,
@@ -70,6 +74,7 @@ export type OptionalTeamEvent =
   | AgentHiddenEvent
   | AgentNotificationLevelsEvent
   | NotificationRulesEvent
+  | FollowUpsEvent
   | AgentSessionSettingsEvent
   | AgentVoicesEvent
   | AgentThreadReadsEvent
@@ -87,6 +92,7 @@ export type OptionalTeamEvent =
   | ChannelEvent
   | DashboardEvent
   | DashboardPagesEvent
+  | CustomWidgetsEvent
   | HostAppearanceEvent
   | RemoteChatContentEvent
   | HostRestartEvent
@@ -106,7 +112,7 @@ export type OptionalTeamEvent =
   | SkillsEvent
   | QuietTurnCompletedEvent
   | UserAnswerTurnCompletedEvent
-  | RoutineThreadTurnCompletedEvent
+  | (RoutineThreadTurnCompletedEvent & { routineReport?: RoutineReportTarget })
   | RoutineFlowsEvent
   | UsageCreditsEvent
   | VaultEvent
@@ -120,6 +126,7 @@ export type OptionalTeamEvent =
   | EmailTemplatesEvent;
 
 export interface OptionalTeamEventOptions {
+  routineCards?: boolean;
   agentTaskUiBlocks?: boolean;
   promptMultiSelect?: boolean;
   deltaItemType?: boolean;
@@ -132,6 +139,7 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     agentHiddenEvent(value) ??
     agentNotificationLevelsEvent(value) ??
     notificationRulesEvent(value) ??
+    followUpsEvent(value) ??
     agentSessionSettingsEvent(value) ??
     agentVoicesEvent(value) ??
     chatColorsEvent(value) ??
@@ -143,10 +151,11 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     browserPermissionsEvent(value) ??
     browserProfilesEvent(value) ??
     browserUserControlEvent(value) ??
-    agentTasksEvent(value) ??
+    (options?.routineCards ? routineCardTaskEvent(value) : agentTasksEvent(value)) ??
     channelEvent(value) ??
     dashboardEvent(value) ??
     dashboardPagesEvent(value) ??
+    customWidgetsEvent(value) ??
     hostAppearanceEvent(value) ??
     remoteChatContentEvent(value) ??
     hostRestartEvent(value) ??
@@ -180,7 +189,9 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
     emailEvent(value) ??
     emailSyncEvent(value) ??
     emailTemplatesEvent(value);
-  const withBlocks = event && options?.agentTaskUiBlocks ? withAgentTaskEventUiBlocks(event, value) : event;
+  const withThreads = event && options?.routineCards ? withRoutineCardThreadEvent(event, value) : event;
+  const withBlocks =
+    withThreads && options?.agentTaskUiBlocks ? withAgentTaskEventUiBlocks(withThreads, value) : withThreads;
   const withMultiSelect =
     withBlocks && options?.promptMultiSelect ? withAgentTaskEventPromptMultiSelect(withBlocks, value) : withBlocks;
   return withMultiSelect && options?.deltaItemType
@@ -191,7 +202,11 @@ export function optionalTeamEvent(value: unknown, options?: OptionalTeamEventOpt
 export function optionalTeamEventToCurrent(event: OptionalTeamEvent) {
   if (event.type === "sidebar-folders-changed")
     return { type: "sidebar-layout-changed" as const, layout: event.layout };
-  if (event.type === "routine-thread-turn-completed") return routineThreadTurnToCurrent(event);
+  if (event.type === "routine-thread-turn-completed") {
+    const current = routineThreadTurnToCurrent(event);
+    if (event.routineReport) current.turn.routineReport = event.routineReport;
+    return current;
+  }
   if (event.type === "user-answer-turn-completed") return userAnswerTurnToCurrent(event);
   return event.type === "quiet-turn-completed"
     ? { ...event, type: "turn-completed" as const, quiet: true as const }

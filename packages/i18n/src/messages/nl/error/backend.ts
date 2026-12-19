@@ -196,6 +196,10 @@ export const messages = {
   "error.backend.agentMemoryLimit": "Een agent kan maximaal {limit} herinneringen hebben.",
   "error.backend.agentMemoryLimitReached":
     "Je hebt {saved} van {limit} herinneringen. Maak ruimte: werk één herinnering bij via memoryId met de gecombineerde tekst van twee verwante herinneringen en vergeet dan de andere, of vergeet een herinnering die niet meer klopt. Probeer het daarna opnieuw.",
+  "error.backend.agentMemoryArchivesLeastUsed":
+    "Je hebt {saved} van {limit} herinneringen. Als deze herinnering wordt opgeslagen, gaat de minst recent gebruikte herinnering naar het archief. search_memories vindt ook gearchiveerde herinneringen en zet ze terug.",
+  "error.backend.agentMemoryArchiveFull":
+    "Deze agent heeft {limit} herinneringen en geen ervan kan naar het archief. Verwijder of archiveer eerst een herinnering.",
   "error.backend.agentMemoryLimitExceeded":
     "Je hebt {saved} herinneringen en de limiet is {limit}. De gebruiker heeft de limiet lager ingesteld dan het aantal opgeslagen herinneringen. Vergeet geen herinneringen om ruimte te maken. Vertel de gebruiker dat deze herinnering niet is opgeslagen.",
   "error.backend.channelHistoryArriving": "Er komt nog een gedeeld bericht binnen. Ga verder als het compleet is.",
@@ -449,6 +453,9 @@ export const messages = {
   "error.backend.libraryFolderMoveInvalid": "Deze map kan daar niet naartoe worden verplaatst.",
   "error.backend.dashboardCardLimit": "Het Dashboard kan maar {limit} kaarten bevatten.",
   "error.backend.dashboardCardGone": "De kaart bestaat niet of is al verwijderd.",
+  "error.backend.customWidgetLimit": "Deze server kan maar {limit} widgets voor het beginscherm bewaren.",
+  "error.backend.customWidgetGone": "De widget bestaat niet of is al verwijderd.",
+  "error.backend.customWidgetPictureGone": "De afbeelding van de widget bestaat niet of is al vervangen.",
   "error.backend.dashboardCardSize": "De kaart kan deze grootte niet hebben.",
   "error.backend.dashboardChart": "De grafiek op de kaart is ongeldig.",
   "error.backend.dashboardContent": "De titel of inhoud van de kaart is leeg of te lang.",
@@ -459,6 +466,8 @@ export const messages = {
   "error.backend.dashboardPagePublishUnavailable": "Meld je aan bij OpenBot om een pagina te publiceren.",
   "error.backend.dashboardPageContent":
     "De titel of tekst van de pagina is leeg of te lang, of de bronnen of routine zijn ongeldig.",
+  "error.backend.dashboardPageMasked":
+    "OpenBot verbergt geheimen wanneer het een pagina toont en zou een deel van de tekst in {field} verbergen op regel {line}, teken {column}. Daar kan een opgeslagen wachtwoord, pincode of sleutel deel zijn van een woord of een kleur, of kan een veld een geheime naam hebben zoals key. Wijzig dat deel en schrijf de pagina daarna opnieuw.",
   "error.backend.workflowFolderLimit": "Een server kan maximaal {limit} workflowmappen hebben.",
   "error.backend.workflowFolderPlacementLimit": "Er staan te veel workflows in mappen.",
   "error.backend.sectionNameDuplicate": "Namen van secties moeten uniek zijn.",
@@ -470,6 +479,9 @@ export const messages = {
   "error.backend.sharedPathIsFolder": "Het gedeelde pad is een map, geen bestand.",
   "error.backend.pathIsFolder":
     "Deze link verwijst naar een map, niet naar een bestand. Vraag de agent om een link naar een bestand in de map.",
+  "error.backend.spreadsheetTooLarge": "Deze werkmap is te groot om hier te bewerken. Open hem in een andere app.",
+  "error.backend.spreadsheetSheetMissing": "Dit blad staat niet meer in de werkmap. Open het bestand opnieuw.",
+  "error.backend.spreadsheetEditFailed": "OpenBot kon deze werkmap niet wijzigen.",
   "error.backend.sharedPathNotFile": "Het gedeelde pad is geen bestand.",
   "error.backend.workspaceFileOutside": "Een werkruimtebestand moet in de werkruimte van de agent staan.",
   "error.backend.workspacePathNotFile": "Het werkruimtepad is geen bestand.",
@@ -621,8 +633,11 @@ export const messages = {
   "error.backend.gmailDraftChanged":
     "Het concept is gewijzigd nadat OpenBot het liet zien, dus het is niet verzonden. Vraag de agent het opnieuw te tonen.",
   "error.backend.gmailSendFailed": "Gmail heeft het concept niet verzonden: {reason}",
+  "error.backend.outlookSendFailed": "Outlook heeft het concept niet verzonden: {reason}",
   "error.backend.memorySourceSignedOut":
     "{name} is niet ingelogd voor deze agent. Vraag de gebruiker om opnieuw in te loggen in je instellingen.",
+  "error.backend.memorySourceUnavailable":
+    "{name} is niet beschikbaar voor deze agent. Vraag de gebruiker om opnieuw verbinding te maken in je instellingen.",
   "error.backend.webhookDomainInvalid": "Voer een domeinnaam in, bijvoorbeeld hooks.example.com.",
   "error.backend.webhookDomainUnreachable":
     "OpenBot kon https://{domain} niet bereiken. Controleer het DNS-record en het TLS-certificaat en probeer het opnieuw.",

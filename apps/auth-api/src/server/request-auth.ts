@@ -29,6 +29,7 @@ import { cloudflareAccessAllows } from "./cloudflare-access";
 import { CompanySignInError, CompanySignInService } from "./company-sign-in";
 import type { ContactMessageServices } from "./contact-message";
 import { type CreditMediaPayer, CreditMediaService } from "./credit-media-service";
+import { sha256 } from "./crypto";
 import { CustomServerOffers } from "./custom-server-offers";
 import { D1AuthRepository } from "./d1-auth-repository";
 import { DiscordAppError, DiscordAppService } from "./discord-app";
@@ -126,14 +127,18 @@ export function requestAccountAttribution(): AccountAttribution {
   return new AccountAttribution({ database: bindings.DB, analytics: accountAnalytics(bindings) });
 }
 
-const authServices = new WeakMap<WorkerBindings, AuthService>();
+const authServices = new WeakMap<
+  WorkerBindings,
+  { readonly hostTruth: D1Database | null; readonly service: AuthService }
+>();
 
 export function requestAuthService(): AuthService {
   const bindings = requireWorkerBindings(env);
+  const hostTruth = hostD1WriteTruth(bindings);
   const known = authServices.get(bindings);
-  if (known) return known;
+  if (known && known.hostTruth === hostTruth) return known.service;
   const service = buildAuthService(bindings);
-  authServices.set(bindings, service);
+  authServices.set(bindings, { hostTruth, service });
   return service;
 }
 
@@ -664,6 +669,20 @@ export function requestUser(request: Request, reads: SessionReads = "replica") {
     : service.authenticate(credential, checked);
 }
 
+export const requestAuthenticatedSession = Effect.fn("Auth.requestAuthenticatedSession")(function* (
+  request: Request,
+  reads: SessionReads = "replica",
+) {
+  const credential = bearerCredential(request);
+  if (!credential) return null;
+  const checked = isStrictAccountWrite(request.method, new URL(request.url).pathname) ? "strict" : reads;
+  const service = requestAuthService();
+  if (isAccessToken(credential)) return yield* service.authenticateAccessTokenSession(credential, checked);
+  const user = yield* service.authenticate(credential, checked);
+  if (!user) return null;
+  return { user, authSessionHash: yield* sha256(credential) };
+});
+
 export function skillErrorResponse(error: unknown): Response {
   if (error instanceof MarketplaceQueryError) return apiError(400, error.code, error.message);
   if (error instanceof MarketplaceRateLimitError) {
@@ -731,14 +750,18 @@ export function requestOwnerTransferEmailDelivery(): OwnerTransferEmailDelivery 
   return createOwnerTransferEmailDelivery(bindings, accountAnalytics(bindings));
 }
 
-const remoteControlPlanes = new WeakMap<WorkerBindings, RemoteControlPlane>();
+const remoteControlPlanes = new WeakMap<
+  WorkerBindings,
+  { readonly hostTruth: D1Database | null; readonly remote: RemoteControlPlane }
+>();
 
 function sharedRemoteControlPlane(bindings: WorkerBindings): RemoteControlPlane {
   if (!inRequestAuthEventLeases()) return new RemoteControlPlane(bindings, { schedule });
+  const hostTruth = hostD1WriteTruth(bindings);
   const known = remoteControlPlanes.get(bindings);
-  if (known) return known;
+  if (known && known.hostTruth === hostTruth) return known.remote;
   const remote = new RemoteControlPlane(bindings, { schedule });
-  remoteControlPlanes.set(bindings, remote);
+  remoteControlPlanes.set(bindings, { hostTruth, remote });
   return remote;
 }
 

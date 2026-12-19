@@ -1,5 +1,4 @@
 import {
-  analyticsRange,
   type ClientAgentSummary,
   type HostAnalytics,
   type HostAnalyticsInput,
@@ -46,6 +45,13 @@ import {
   writeUsageSavingsCollapsed,
 } from "./usage-plans-storage";
 import { type UsagePort, usagePort } from "./usage-port";
+import {
+  cachedUsageReport,
+  fetchUsageReport,
+  prefetchUsageReport,
+  type UsageReport,
+  usageRange,
+} from "./usage-report-cache";
 
 interface AgentUsagePanelProps {
   agentId?: string | undefined;
@@ -69,19 +75,21 @@ interface UsageState {
   savingsCollapsed: boolean;
 }
 
-function usageRange(days: number, agentId: string | undefined): HostAnalyticsInput {
-  const { startDate, endDate, timeZone } = analyticsRange("", days);
-  return agentId === undefined ? { startDate, endDate, timeZone } : { startDate, endDate, timeZone, agentId };
+function reportPhase(report: UsageReport | undefined): UsageState["phase"] {
+  if (!report) return "loading";
+  return report.result ? "ready" : "unsupported";
 }
 
 export function AgentUsagePanel(props: AgentUsagePanelProps) {
   const { t } = useText();
   const port = () => props.port ?? usagePort();
+  const initialRange = usageRange(usagePeriodDays["30d"], props.agentId);
+  const initialReport = cachedUsageReport(props.serverId, initialRange);
   const [state, setState] = createStore<UsageState>({
-    range: usageRange(usagePeriodDays["30d"], props.agentId),
-    agents: [],
-    result: null,
-    phase: "loading",
+    range: initialRange,
+    agents: initialReport?.agents ?? [],
+    result: initialReport?.result ?? null,
+    phase: reportPhase(initialReport),
     errorReference: null,
     metric: "cost",
     period: "30d",
@@ -90,30 +98,32 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
     savingsCollapsed: readUsageSavingsCollapsed(),
   });
   let generation = 0;
-  async function load(range = state.range, background = false): Promise<void> {
+  async function load(range = state.range, mode: "open" | "refresh" | "background" = "refresh"): Promise<void> {
     const request = ++generation;
     const serverId = props.serverId;
     const agentId = range.agentId;
-    if (!background)
+    const current = () => request === generation && props.serverId === serverId && state.range.agentId === agentId;
+    const show = ({ result, agents }: UsageReport) =>
+      setState((draft) => {
+        draft.agents = agents;
+        draft.serverId = serverId;
+        draft.result = result;
+        draft.phase = result ? "ready" : "unsupported";
+      });
+    const background = mode === "background";
+    const cached = mode === "open" ? cachedUsageReport(serverId, range) : undefined;
+    if (cached) show(cached);
+    else if (!background)
       setState((draft) => {
         draft.phase = "loading";
         if (draft.serverId !== serverId) draft.result = null;
       });
     try {
-      const [result, agents] = await Promise.all([
-        port().agent.getHostAnalytics({ ...range }, serverId),
-        port().agent.listAgents(serverId),
-      ]);
-      if (request === generation && props.serverId === serverId && state.range.agentId === agentId)
-        setState((draft) => {
-          draft.agents = agents;
-          draft.serverId = serverId;
-          draft.result = result;
-          draft.phase = result ? "ready" : "unsupported";
-        });
+      const report = await fetchUsageReport(port(), serverId, range, mode !== "open");
+      if (current()) show(report);
     } catch (error) {
-      if (background && state.result && state.phase !== "loading") return;
-      if (request === generation && props.serverId === serverId && state.range.agentId === agentId)
+      if ((background || cached) && state.result && state.phase !== "loading") return;
+      if (current())
         setState((draft) => {
           draft.result = null;
           draft.phase = "error";
@@ -144,11 +154,11 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
   createEffect(
     () => [state.range.agentId, props.serverId, state.range.startDate, state.range.endDate],
     () => {
-      void load();
+      void load(state.range, "open");
     },
   );
   onSettled(() => {
-    const refresh = createBackgroundRefresh(() => load(state.range, true));
+    const refresh = createBackgroundRefresh(() => load(state.range, "background"));
     const unsubscribe = port().agent.onScopedEvent(({ serverId, event }) => {
       if (
         serverId === props.serverId &&
@@ -159,7 +169,7 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
     });
     const reconnect = port().servers.onEvent((servers) => {
       if (servers.some((server) => server.id === props.serverId && server.state === "online"))
-        void load(state.range, true);
+        void load(state.range, "background");
     });
     return () => {
       generation++;
@@ -181,6 +191,12 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
       ? usageSavings(state.result, state.plans[props.serverId] ?? {})
       : null,
   );
+  function prefetchPeriods() {
+    const serverId = props.serverId;
+    const agentId = state.range.agentId;
+    for (const period of usagePeriods)
+      if (period !== state.period) prefetchUsageReport(port(), serverId, usageRange(usagePeriodDays[period], agentId));
+  }
   function choosePlan(provider: UsageSavingsProvider, planId: string) {
     const serverId = props.serverId;
     setState((draft) => {
@@ -263,6 +279,7 @@ export function AgentUsagePanel(props: AgentUsagePanelProps) {
             options={usagePeriods}
             optionLabels={usagePeriodLabels}
             value={state.period}
+            onOpen={prefetchPeriods}
             onChange={(value) => {
               setState((draft) => {
                 draft.period = value;
@@ -343,6 +360,7 @@ function UsageSelect<Value extends string>(props: {
   optionLabels: Record<Value, AppTextKey>;
   value: Value;
   onChange: (value: Value) => void;
+  onOpen?: () => void;
 }) {
   const { t } = useText();
   const optionLabel = (value: Value): AppTextKey => props.optionLabels[value];
@@ -350,6 +368,9 @@ function UsageSelect<Value extends string>(props: {
     <Select<Value>
       options={[...props.options]}
       value={props.value}
+      onOpenChange={(open) => {
+        if (open) props.onOpen?.();
+      }}
       onChange={(value) => {
         if (value) props.onChange(value);
       }}

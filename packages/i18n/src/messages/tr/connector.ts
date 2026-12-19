@@ -73,6 +73,19 @@ export const messages = {
   "connector.github.disconnectEffectKeptHost": "Sohbetler, dosyalar ve ajan belleği {host} sunucusunda kalır.",
   "connector.github.keepConnected": "Bağlı tut",
   "connector.github.close": "Kapat",
+  "connector.github.accountsTitle": "Hesaplar",
+  "connector.github.accountsDescription": "Ajanlar her depoya erişebilen hesabı kullanır. İlk hesap varsayılandır.",
+  "connector.github.addAccount": "Hesap ekle",
+  "connector.github.addAccountHint":
+    "GitHub tarayıcınızda açıldı. Orada eklenecek hesapla oturum açın, sonra kodu yazın.",
+  "connector.github.removeAccount": "Kaldır",
+  "connector.github.removeAccountLabel": "@{login} hesabını kaldır",
+  "connector.github.removeAccountConfirmTitle": "@{login} kaldırılsın mı?",
+  "connector.github.removeAccountConfirmDescription":
+    "Ajanlar yalnızca @{login} hesabının erişebildiği depoları kaybeder. Diğer GitHub hesapları bağlı kalır.",
+  "connector.github.disconnectAllDescription": "Bağlantıyı kesmek tüm GitHub hesaplarını bu bilgisayardan kaldırır.",
+  "connector.github.disconnectAllDescriptionHost":
+    "Bağlantıyı kesmek tüm GitHub hesaplarını {host} üzerinden kaldırır.",
   "connector.dangerZone": "Riskli bölge",
   "connector.statusUnknown": "Bilinmiyor",
   "connector.readFailed": "OpenBot, bu bağlantının durumunu okuyamadı.",
@@ -389,6 +402,10 @@ export const messages = {
   "connector.whatsapp.statusReactions": "Durum tepkileri",
   "connector.whatsapp.statusReactionsDescription":
     "OpenBot bir mesaj geldiğinde 👀, yanıt hazır olduğunda ✅ tepkisi verir. Hiç tepki göndermemek için kapatın.",
+  "connector.whatsapp.privateGroupFailures": "Grup hata bildirimlerini özel olarak gönder",
+  "connector.whatsapp.privateGroupFailuresDescription":
+    "OpenBot bildirimi, grup adını ve saati “Kendine mesaj gönder” sohbetine gönderir. Gruba bildirim veya ❌ tepkisi gönderilmez.",
+  "connector.whatsapp.failureLanguage": "Bildirim dili",
   "connector.whatsapp.orchestratorTitle": "WhatsApp Düzenleyicisi",
   "connector.whatsapp.orchestratorDescription":
     "Bu ajan bağlı tüm numaralarınızdan OpenBot'a gelen mesajları alır. Kısa olanları kendisi yanıtlar, diğer işleri doğru ajana iletir ve WhatsApp'ta yanıt verir.",

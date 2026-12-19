@@ -13,7 +13,8 @@ import {
   type Routine,
   withoutDashboardPageAgents,
 } from "@openbot/contracts/ipc";
-import { createOpenBotLogger, redactText, toLogValue } from "@openbot/logging";
+import { sourceText } from "@openbot/i18n/source";
+import { createOpenBotLogger, redactSecrets, redactText, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
 import {
@@ -148,6 +149,77 @@ function routineError(
     : "routineId is not one of your routines. Use the id that the routine tool gives.";
 }
 
+const SHOWN_TEXT_FIELDS = ["title", "markdown", "html"] as const;
+
+interface HiddenPart {
+  field: (typeof SHOWN_TEXT_FIELDS)[number];
+  line: number;
+  column: number;
+}
+
+function hiddenPartWhenShown(args: DashboardPageToolArguments): HiddenPart | undefined {
+  for (const field of SHOWN_TEXT_FIELDS) {
+    const text = args[field];
+    if (text === undefined) continue;
+    const shown = redactSecrets(text);
+    if (shown !== text) return { field, ...lineAndColumn(text, hiddenPartStart(text, shown)) };
+  }
+  return undefined;
+}
+
+const MASK_START = "[redacted";
+const SPACE = /\s/u;
+
+function hiddenPartStart(text: string, shown: string): number {
+  let textIndex = 0;
+  let shownIndex = 0;
+  while (textIndex < text.length) {
+    if (text[textIndex] === shown[shownIndex]) shownIndex += 1;
+    else if (SPACE.test(shown.charAt(shownIndex))) {
+      shownIndex += 1;
+      continue;
+    } else if (!SPACE.test(text.charAt(textIndex))) break;
+    textIndex += 1;
+  }
+  const mask = shown.lastIndexOf(MASK_START, shownIndex);
+  const maskedBefore = shownIndex - mask;
+  if (mask !== -1 && maskedBefore < MASK_START.length) return Math.max(0, textIndex - maskedBefore);
+  return textAfterRewrittenPart(text, shown, textIndex, shownIndex) ?? textIndex;
+}
+
+const MASK_CONTEXT_LENGTH = 40;
+
+function textAfterRewrittenPart(
+  text: string,
+  shown: string,
+  textIndex: number,
+  shownIndex: number,
+): number | undefined {
+  const mask = shown.indexOf(MASK_START, shownIndex);
+  if (mask === -1) return undefined;
+  for (let start = Math.max(shownIndex, mask - MASK_CONTEXT_LENGTH); start < mask; start += 1) {
+    const end = textEndOf(text, shown.slice(start, mask), textIndex);
+    if (end !== undefined) return end;
+  }
+  return undefined;
+}
+
+function textEndOf(text: string, shownContext: string, from: number): number | undefined {
+  const characters = [...shownContext.replace(/\s+/gu, "")];
+  if (characters.length === 0) return undefined;
+  const escaped = characters.map((character) => character.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+  const pattern = new RegExp(`${escaped.join("\\s*")}\\s*`, "gu");
+  pattern.lastIndex = from;
+  const match = pattern.exec(text);
+  return match ? match.index + match[0].length : undefined;
+}
+
+function lineAndColumn(text: string, index: number): { line: number; column: number } {
+  const before = text.slice(0, index);
+  const lineStart = before.lastIndexOf("\n") + 1;
+  return { line: before.split("\n").length, column: [...before.slice(lineStart)].length + 1 };
+}
+
 function writtenContent(
   args: DashboardPageToolArguments,
   existing: DashboardPage | undefined,
@@ -184,6 +256,8 @@ function writeChange(
   if (args.pageId !== undefined && !existing) return { error: NO_PAGE };
   if (existing && existing.agentId !== agentId) return { error: NOT_YOURS };
   if (args.markdown !== undefined && args.html !== undefined) return { error: "Give markdown or html, not both." };
+  const hiddenPart = hiddenPartWhenShown(args);
+  if (hiddenPart) return { error: sourceText("error.backend.dashboardPageMasked", { ...hiddenPart }) };
   const title = args.title ?? existing?.title;
   const content = writtenContent(args, existing);
   if (title === undefined || content === undefined) return { error: "A new page needs title and markdown or html." };

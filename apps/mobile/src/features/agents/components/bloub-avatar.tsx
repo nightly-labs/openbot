@@ -24,7 +24,7 @@ import { usePlushFrame } from "@/features/agents/components/use-plush-frame";
 import { loadedPlushArt, loadPlushArt, plushPixels } from "@/features/agents/model/plush/plush-assets";
 import { type PlushArt, recordPlush } from "@/features/agents/model/plush/plush-draw";
 import { PLUSH_BODY_SCALE } from "@/features/agents/model/plush/plush-felt";
-import { plushGeometry } from "@/features/agents/model/plush/plush-frames";
+import { type PlushGeometry, plushGeometry } from "@/features/agents/model/plush/plush-frames";
 import {
   loadPlushPicture,
   type PlushPictureSpec,
@@ -195,7 +195,7 @@ const PlushAvatar = memo(function PlushAvatar({
       color={shown.color}
       mood={mood}
       thinkingDots={thinkingDots}
-      size={drawn}
+      size={size}
       pixels={pixels}
       saturation={disconnected ? DISCONNECTED_APPEARANCE.saturation : 1}
       onDisplay={settling ? showStill : undefined}
@@ -223,7 +223,7 @@ const PlushAvatar = memo(function PlushAvatar({
                 color={shown.color}
                 mood={mood}
                 thinkingDots={thinkingDots}
-                size={drawn}
+                size={size}
                 pixels={pixels}
                 animate={animate}
                 saturation={saturation}
@@ -289,14 +289,7 @@ function usePlushPop(seed: string, hue: AvatarHue | null, color: AvatarColor | n
   return { shown: changed && !pop ? { seed, hue, color } : shown, style };
 }
 
-function usePlushArt(
-  seed: string,
-  hue: AvatarHue | null,
-  avatarColor: AvatarColor | null,
-  pixels: number,
-): PlushArt | null {
-  const { shape } = plushGeometry(seed);
-  const color = avatarHeadColor(seed, hue, avatarColor);
+function usePlushArt(shape: PlushGeometry["shape"], color: string, pixels: number): PlushArt | null {
   const key = `${shape}|${color}|${pixels}`;
   const ready = loadedPlushArt(shape, color, pixels);
   const [loaded, setLoaded] = useState<{ key: string; art: PlushArt } | null>(null);
@@ -339,13 +332,14 @@ function PlushCanvas({
   saturation: DerivedValue<number>;
   fallback: ReactNode;
 }) {
-  const geometry = useMemo(() => plushGeometry(seed, mood, thinkingDots), [seed, mood, thinkingDots]);
-  const art = usePlushArt(seed, hue, color, pixels);
+  const drawn = size * PLUSH_BODY_SCALE;
+  const geometry = useMemo(() => plushGeometry(seed, mood, thinkingDots, size), [seed, mood, thinkingDots, size]);
+  const art = usePlushArt(geometry.shape, avatarHeadColor(seed, hue, color), pixels);
   const frame = usePlushFrame(geometry, animate && art !== null);
-  const picture = useDerivedValue(() => recordPlush(frame.get(), art, size, saturation.get()));
+  const picture = useDerivedValue(() => recordPlush(frame.get(), art, drawn, saturation.get()));
   if (!art) return fallback;
   return (
-    <Canvas accessibilityElementsHidden accessible={false} pointerEvents="none" style={{ width: size, height: size }}>
+    <Canvas accessibilityElementsHidden accessible={false} pointerEvents="none" style={{ width: drawn, height: drawn }}>
       <Picture picture={picture} />
     </Canvas>
   );
@@ -355,17 +349,17 @@ function usePlushPicture(spec: PlushPictureSpec): string | null {
   const name = plushPictureName(spec);
   const known = savedPlushPicture(spec);
   const [loaded, setLoaded] = useState<{ name: string; uri: string } | null>(null);
-  const { seed, hue, color, mood, thinkingDots, pixels, saturation } = spec;
+  const { seed, hue, color, mood, thinkingDots, size, pixels, saturation } = spec;
   useEffect(() => {
     if (known) return;
     let current = true;
-    void loadPlushPicture({ seed, hue, color, mood, thinkingDots, pixels, saturation }).then((uri) => {
+    void loadPlushPicture({ seed, hue, color, mood, thinkingDots, size, pixels, saturation }).then((uri) => {
       if (current && uri) setLoaded({ name, uri });
     });
     return () => {
       current = false;
     };
-  }, [color, hue, known, mood, name, pixels, saturation, seed, thinkingDots]);
+  }, [color, hue, known, mood, name, pixels, saturation, seed, size, thinkingDots]);
   return known ?? (loaded?.name === name ? loaded.uri : null);
 }
 
@@ -381,7 +375,8 @@ function PlushPicture({
   crossfade = false,
   onDisplay,
 }: PlushPictureSpec & { size: number; crossfade?: boolean; onDisplay?: () => void }) {
-  const drawn = usePlushPicture({ seed, hue, color, mood, thinkingDots, pixels, saturation });
+  const drawn = usePlushPicture({ seed, hue, color, mood, thinkingDots, size, pixels, saturation });
+  const side = size * PLUSH_BODY_SCALE;
   const identity = `${seed}|${hue ?? ""}|${color ?? ""}`;
   const last = useRef<{ identity: string; uri: string } | null>(null);
   if (drawn) last.current = { identity, uri: drawn };
@@ -394,7 +389,7 @@ function PlushPicture({
       cachePolicy="memory"
       transition={crossfade ? 150 : 0}
       onDisplay={onDisplay}
-      style={{ width: size, height: size }}
+      style={{ width: side, height: side }}
     />
   );
 }
@@ -432,7 +427,7 @@ export const AvatarThumbnail = memo(function AvatarThumbnail({
           hue={hue}
           color={color}
           mood="idle"
-          size={drawn}
+          size={size}
           pixels={plushPixels(drawn, PixelRatio.get())}
           saturation={disconnected ? DISCONNECTED_APPEARANCE.saturation : 1}
           crossfade={animateColor}

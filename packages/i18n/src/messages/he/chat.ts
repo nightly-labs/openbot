@@ -213,6 +213,8 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "הציע אפליקציה מהחנות",
   "chat.marker.settingLink": "הציג הגדרה",
   "chat.marker.dashboardPage": "הציג דף בלוח המחוונים",
+  "chat.marker.customWidgetCreated": "נוצר הווידג׳ט {name} למסך הבית. פתחו את OpenBot בטלפון כדי להוסיף אותו.",
+  "chat.marker.customWidgetUpdated": "הווידג׳ט {name} למסך הבית השתנה. הטלפון מציג את השינוי.",
   "chat.dashboardPage.created": "דף חדש בלוח המחוונים",
   "chat.dashboardPage.updated": "דף מעודכן בלוח המחוונים",
   "chat.dashboardPage.shown": "דף בלוח המחוונים",
@@ -270,6 +272,21 @@ export const messages = {
   "chat.marker.run.cancelled": "שגרה בוטלה",
   "chat.marker.runGroup.count": { one: "הרצה אחת", two: "שתי הרצות", other: "{count} הרצות" },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": {
+    one: "עדכון קודם אחד",
+    two: "שני עדכונים קודמים",
+    other: "{count} עדכונים קודמים",
+  },
+  "chat.marker.activityGroup.show": {
+    one: "הצגת עדכון קודם אחד",
+    two: "הצגת שני עדכונים קודמים",
+    other: "הצגת {count} עדכונים קודמים",
+  },
+  "chat.marker.activityGroup.hide": {
+    one: "הסתרת עדכון קודם אחד",
+    two: "הסתרת שני עדכונים קודמים",
+    other: "הסתרת {count} עדכונים קודמים",
+  },
   "chat.marker.runGroup.show": {
     one: "הצגת הרצה אחת של {name}",
     two: "הצגת שתי הרצות של {name}",

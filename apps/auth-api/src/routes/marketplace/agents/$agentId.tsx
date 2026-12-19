@@ -23,6 +23,7 @@ export const Route = createFileRoute("/marketplace/agents/$agentId")({
     const agent = loaderData.listing.agent;
     return marketplaceListingHead(
       {
+        kind: "agent",
         path: marketplaceListingPath({ kind: "agent", id: agent.id }),
         text: loaderData.text,
         cardUrl: agent.cardUrl,

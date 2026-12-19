@@ -20,6 +20,7 @@ import { runCauseEffect } from "../src/backend/effect-boundary";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { RoutineTimer } from "../src/backend/routine-timer";
+import { routineTestThreads } from "./routine-test-threads";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const NOW = new Date("2035-01-01T00:01:00.000Z");
@@ -188,7 +189,7 @@ async function openFixture(root: string): Promise<Fixture> {
         excludedAgents: () => new Set(),
         isRunning: () => false,
         usageLimited: () => false,
-        routineThread: () => null,
+        routineThread: routineTestThreads(store, mailbox, conversation),
         waitThread: () => null,
         queueHold: () => null,
         routineDeleted: () => Effect.void,
@@ -305,8 +306,8 @@ async function delivery(fixture: Fixture, row: CaseResult, routine: Routine, exp
   await runCauseEffect(fixture.scheduler.processDue(new Date(due)));
   const runs = fixture.runs.listRuns(fixture.agentId, routine.id);
   const messages = fixture.mailbox
-    .conversationMessages(fixture.agentId)
-    .filter((entry) => entry.routine?.routineId === routine.id);
+    .taskRoutineDeliveries(fixture.agentId)
+    .filter((entry) => entry.sender.kind === "routine" && entry.sender.routineId === routine.id);
   assert.equal(runs.length, 1);
   assert.equal(messages.length, 1);
   const run = runs[0];
@@ -321,8 +322,9 @@ async function delivery(fixture: Fixture, row: CaseResult, routine: Routine, exp
   await runCauseEffect(fixture.scheduler.processDue(new Date(due)));
   assert.equal(fixture.runs.listRuns(fixture.agentId, routine.id).length, 1);
   assert.equal(
-    fixture.mailbox.conversationMessages(fixture.agentId).filter((entry) => entry.routine?.routineId === routine.id)
-      .length,
+    fixture.mailbox
+      .taskRoutineDeliveries(fixture.agentId)
+      .filter((entry) => entry.sender.kind === "routine" && entry.sender.routineId === routine.id).length,
     1,
   );
   assert.deepEqual(fixture.errors, []);

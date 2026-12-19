@@ -1,4 +1,3 @@
-import type { ChatVisualKey } from "@openbot/contracts/chat-visual";
 import { ATTACHMENT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type FilePreview,
@@ -31,7 +30,11 @@ import { ChatVisual } from "@openbot/ui/features/conversation/ChatVisual";
 import { type CodeToken, fileCodeLanguage, highlightedCodeLines } from "@openbot/ui/features/conversation/CodeBlock";
 import { MarkdownFilePreview } from "@openbot/ui/features/conversation/MarkdownFilePreview";
 import type { QuoteShortcutModifier } from "@openbot/ui/features/conversation/SelectionActions";
-import { SpreadsheetFilePreview } from "@openbot/ui/features/conversation/SpreadsheetFilePreview";
+import {
+  type OpenSpreadsheetCanvas,
+  type SpreadsheetCellEditing,
+  SpreadsheetFilePreview,
+} from "@openbot/ui/features/conversation/SpreadsheetFilePreview";
 import { WordFilePreview } from "@openbot/ui/features/conversation/WordFilePreview";
 import { useText } from "@openbot/ui/text";
 import { holdFlag } from "@openbot/ui/utils";
@@ -42,8 +45,6 @@ import { MediaFilePreview } from "./MediaFilePreview";
 
 const PANEL_MIN = SETTINGS_PANEL_DEFAULT;
 const TEXT_LIMIT = 1_000_000;
-const HIGHLIGHT_LIMIT = 200_000;
-const HIGHLIGHT_LINE_LIMIT = 5_000;
 const BLOB_PREVIEW_KINDS = new Set<FilePreview["previewKind"]>(["image", "pdf", "audio", "video"]);
 
 type FileToolbarAction = "open" | "download" | "reveal";
@@ -78,7 +79,7 @@ interface FilePreviewPanelProps {
   onPageQuote?: ((text: string) => void) | undefined;
   onPageContext?: ((text: string) => void) | undefined;
   onPageMessage?: ((text: string) => void) | undefined;
-  isPageAppShortcut?: ((key: ChatVisualKey) => boolean) | undefined;
+  isPageAppShortcut?: ((event: KeyboardEvent) => boolean) | undefined;
   quoteShortcut?: QuoteShortcutModifier | undefined;
   macWindowControls?: boolean | undefined;
   remoteContent?: boolean | undefined;
@@ -87,6 +88,8 @@ interface FilePreviewPanelProps {
   onDownload?: FileToolbarHandler;
   onReveal?: FileToolbarHandler | undefined;
   transfer?: FileTransferProgress | undefined;
+  spreadsheetEditing?: SpreadsheetCellEditing | undefined;
+  openSpreadsheetCanvas?: OpenSpreadsheetCanvas | undefined;
   onClose: () => void;
 }
 
@@ -219,9 +222,9 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
   };
 
   createEffect(
-    () => panelWidth(),
-    (width) => {
-      props.onWidthChange(width);
+    () => ({ width: panelWidth(), onWidthChange: props.onWidthChange }),
+    ({ width, onWidthChange }) => {
+      onWidthChange(width);
     },
   );
   const shownFile = createMemo(() => props.fileKey ?? file());
@@ -231,25 +234,25 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
     setBusyActions(new Set<FileToolbarAction>());
   });
   createEffect(
-    () => ({ preview: file(), sourceUrl: props.sourceUrl, pageUrl: props.pageUrl }),
-    ({ preview, sourceUrl, pageUrl }) => {
+    () => {
+      const preview = file();
+      if (!preview || !BLOB_PREVIEW_KINDS.has(preview.previewKind)) return null;
+      const directUrl = props.sourceUrl || (preview.previewKind === "pdf" ? props.pageUrl : null);
+      return { directUrl, kind: preview.previewKind, bytes: preview.bytes, mimeType: preview.mimeType };
+    },
+    (preview) => {
       if (currentPreviewUrl) URL.revokeObjectURL(currentPreviewUrl);
       currentPreviewUrl = null;
       if (!preview) {
         setPreviewUrl(null);
         return;
       }
-      const directUrl = sourceUrl || (preview.previewKind === "pdf" ? pageUrl : null);
-      if (directUrl && BLOB_PREVIEW_KINDS.has(preview.previewKind)) {
-        setPreviewUrl(directUrl);
-        return;
-      }
-      if (!preview.bytes || !BLOB_PREVIEW_KINDS.has(preview.previewKind)) {
-        setPreviewUrl(null);
+      if (preview.directUrl || !preview.bytes) {
+        setPreviewUrl(preview.directUrl || null);
         return;
       }
       const blob = new Blob([new Uint8Array(preview.bytes).buffer], { type: preview.mimeType });
-      if (preview.previewKind === "image") {
+      if (preview.kind === "image") {
         let current = true;
         setPreviewUrl(null);
         const reader = new FileReader();
@@ -519,10 +522,17 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
           />
         </Show>
         <Show when={previewKind() === "spreadsheet"}>
-          <SpreadsheetFilePreview class="file-preview-spreadsheet" bytes={file()?.bytes ?? null} />
+          <SpreadsheetFilePreview
+            class="file-preview-spreadsheet"
+            bytes={file()?.bytes ?? null}
+            fileKey={props.fileKey ?? file()?.name}
+            editing={props.spreadsheetEditing}
+            openCanvas={props.openSpreadsheetCanvas}
+            onOpenLink={props.onOpenLink}
+          />
         </Show>
         <Show when={previewKind() === "document"}>
-          <WordFilePreview class="file-preview-markdown" bytes={file()?.bytes ?? null} />
+          <WordFilePreview class="file-preview-document" bytes={file()?.bytes ?? null} onOpenLink={props.onOpenLink} />
         </Show>
         <Show when={previewKind() === "none"}>
           <div class="file-preview-unsupported">
@@ -637,8 +647,6 @@ function FileSourceText(props: { name: string; text: string; wrap: boolean; sele
     ({ language, text }) => {
       const run = ++highlightRun;
       setTokens(null);
-      if (language === "plain" || text.length > HIGHLIGHT_LIMIT) return;
-      if (text.split("\n").some((line) => line.length > HIGHLIGHT_LINE_LIMIT)) return;
       void highlightedCodeLines(text, language).then((lines) => {
         if (run !== highlightRun || !lines) return;
         setTokens(lines.flatMap((line, index) => (index === 0 ? line : [{ text: "\n" }, ...line])));

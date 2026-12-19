@@ -42,7 +42,7 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
       },
     },
     optimizeDeps: {
-      exclude: ["@norbert_bodziony/bloub", "@norbert_bodziony/bloub/plush"],
+      exclude: ["@betteroffice/xlsx", "@norbert_bodziony/bloub", "@norbert_bodziony/bloub/plush"],
     },
     // in each copy, so the minifier moves `/*!` and `@license` comments to the end of each file.
     esbuild: { legalComments: "eof" },

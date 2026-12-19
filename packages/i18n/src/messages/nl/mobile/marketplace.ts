@@ -116,6 +116,8 @@ export const messages = {
   "mobile.marketplace.app.connected": "Verbonden",
   "mobile.marketplace.app.connectedHint":
     "Je agents kunnen deze app gebruiken. Beheer de app in de MCP-instellingen van de server.",
+  "mobile.marketplace.app.connectAgainHint":
+    "De server bewaart de aanmelding. Voer dezelfde stap opnieuw uit om de app toe te voegen.",
   "mobile.marketplace.app.connectFailed": "De app is niet verbonden.",
   "mobile.marketplace.app.linkInvalid": "Gebruik een https-link op {hostname}.",
   "mobile.marketplace.app.docs": "Vraag een sleutel aan",

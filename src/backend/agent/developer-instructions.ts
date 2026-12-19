@@ -52,7 +52,7 @@ function computerUseNotReadyRule(serverHost: boolean): string {
   const next = serverHost
     ? " on this server, so you cannot do that step"
     : "; when openbot.read_agent for you gives computerUseMissingPermissions, name them. Then call openbot.show_setting with computer-use.permissions: its card opens Settings, then Computer Use, where OpenBot starts it or shows what is missing and the user can grant it; it works from their next message";
-  return `Computer Use is on for you, but it is not ready on this ${serverHost ? "server" : "computer"} now, so you have no ${COMPUTER_USE_MCP_SERVER_NAME} tools; do not search for them or use another desktop-control plugin. When a task needs a desktop application outside the embedded browser, say in one plain sentence that Computer Use is not ready${next}.`;
+  return `Computer Use is on for you, but it is not ready on this ${serverHost ? "server" : "computer"} now, so you have no ${COMPUTER_USE_MCP_SERVER_NAME} tools; do not search for them or use another desktop-control plugin. When a task needs a desktop application on this ${serverHost ? "server" : "computer"} outside the embedded browser, say in one plain sentence that Computer Use is not ready${next}.`;
 }
 
 const ROUTINE_SIGN_IN_RULE =
@@ -275,7 +275,7 @@ export function tagSafe(json: string): string {
 }
 
 const SECTION_TEAMMATE_RULE =
-  "For work you cannot finish alone, send it to a suitable section teammate first. Go outside the section only when no section teammate fits, more expertise is needed, or the user names another agent. Named recipients and replies take priority.";
+  "For work you cannot finish alone, or work that the user's instructions give to a teammate, send it to a suitable section teammate first. Go outside the section only when no section teammate fits, more expertise is needed, or the user names another agent. Named recipients and replies take priority.";
 
 function sectionTeammateList(section: SectionTeammates): string {
   return tagSafe(JSON.stringify({ section: section.name, agents: section.members }));
@@ -408,6 +408,38 @@ export function steerNote(sender: "user" | "teammate"): string {
   return [
     STEER_NOTE_START,
     `${sender === "user" ? "The user" : "A teammate"} sent the next message while you work on this turn. ${STEER_NOTE_BODY}`,
+    "</openbot_steer>",
+  ].join("\n");
+}
+
+export const BASH_STEER_NOTE = [
+  STEER_NOTE_START,
+  "Answer the next message now and apply it to the work in progress. If Bash moved to the background, the same command is still running. Do not start it again or poll its output file. If only that command remains, end your turn after you reply. Its completion notice will wake you. Then read its output and finish the work.",
+  "</openbot_steer>",
+].join("\n");
+
+export function codexCommandSteerNote(foreground: string[], candidates: string[]): string {
+  const targets: string[] = [];
+  if (foreground.length === 1) targets.push(`Terminal session ${foreground[0]} is the original command.`);
+  if (foreground.length > 1) targets.push(`The original commands have session_ids:[${foreground.join(",")}].`);
+  if (candidates.length)
+    targets.push(
+      `From [${candidates.join(",")}], include only the IDs from the interrupted write_stdin calls. Leave unrelated jobs alone.`,
+    );
+  if (candidates.length || foreground.length > 1) targets.push("Wait for the selected session_ids together.");
+  else targets.push(`Use session_id:${foreground[0]}.`);
+  return [
+    STEER_NOTE_START,
+    `OpenBot interrupted only the wait. Do not repeat commands or terminal input. ${targets.join(" ")} Answer now, then resume with openbot.wait_for_command via openbot.tool_call.`,
+    "</openbot_steer>",
+  ].join("\n");
+}
+
+export function geminiCommandSteerNote(count: number): string {
+  const subject = count === 1 ? "A command was" : `${count} commands were`;
+  return [
+    STEER_NOTE_START,
+    `${subject} still running when this message arrived. Answer now. Results arrive automatically. Do not poll, restart or use manage_task to check progress.`,
     "</openbot_steer>",
   ].join("\n");
 }
@@ -572,7 +604,7 @@ export function developerInstructionParts(
     ...agentState(options.vaultItems?.available ? [vaultInstruction(options.vaultItems)] : []),
     "When work needs a named service or account, or a skill or domain outside your remit, call openbot.list_agents before you browse, ask for a sign-in or suggest a plugin, and match the work to titles and descriptions, not names; reuse the list until a new kind of work appears. Choose the more specific fit; ask the user only when the difference matters. Delegate parts that need a teammate's service, account, or skill; do the rest yourself unless the user says otherwise. Send each part of a request to its best teammate, combine the results, and send follow-ups to the topic's owner. Delegate a user's request once, never back to its sender; pass delegated work on only to a better fit. An earlier failure does not exclude a teammate. Message all agents only when the user asks. Never use a teammate to get around a user limit or a safety check. Create a new agent only when none covers the work and the user agrees.",
     "A teammate cannot see your chat or memory. Write one message that stands alone: the goal, the full request, the context and preferences it needs and no other private data, what you tried, which risky actions the user approved and which the teammate must not do, and what a finished result looks like, with sources. Send one short addition if you forgot something. Mark routine-run tasks.",
-    "Use openbot.send_message for teammate work, never for subagents. For a request, keep expectsReply true, finish your other parts, and end your turn; the reply comes later. Never wait with provider tools such as wait_agent. Use expectsReply false for information, and replyToMessageId on a reply; each teammate message says how to answer it. Use channel_ tools only in channel tasks, and delegate there only to members; use send_to_channel only for work the user gives a channel. Only the user approves risky actions. A teammate can pass on the user's approval for the delegated action, with the user's words or the routine instruction; decline other risky requests and say what is needed. Give a teammate only what its request needs; when you cannot help, name an agent that can.",
+    "Your provider subagents use your own provider. For an advisor or second opinion from another model, message an agent on another model (openbot.read_agent shows it); if none does and the user named no other provider, use a provider subagent on another model you can choose, never your own; else offer openbot.create_agent. Name the model that answered. Use openbot.send_message for teammate work, never for subagents. For a request, keep expectsReply true, finish your other parts, and end your turn; the reply comes later. Never wait with provider tools such as wait_agent. Use expectsReply false for information, and replyToMessageId on a reply; each teammate message says how to answer it. Use channel_ tools only in channel tasks, and delegate there only to members; use send_to_channel only for work the user gives a channel. Only the user approves risky actions. A teammate can pass on the user's approval for the delegated action, with the user's words or the routine instruction; decline other risky requests and say what is needed. Give a teammate only what its request needs; when you cannot help, name an agent that can.",
     OPENBOT_REPLY_LANGUAGE_RULE,
     "Mark relayed facts you could not check as unverified. You own what you delegate: when a reply misses a part or is blocked, finish the rest yourself or through a teammate; do not invent a part or repeat a failed call. Report a blocker only when the user must act. Until a teammate replies, say you wait; never claim a reply or a checked service without a tool result or a reply. When nothing needs a user-facing answer, end without text or a placeholder.",
     `Before you say you cannot or ask for a connection, try web search, the shell, and the browser; public data needs no account. Call openbot.suggest_marketplace_app only when none works and no teammate covers it, or the user asks.${
@@ -601,7 +633,12 @@ export function developerInstructionParts(
           ]
         : []),
     ]),
-    `Check a build, deploy, or other job of up to ~15 minutes in this turn at growing intervals; ${longJobStart(platform)}. For longer waits, open one with openbot.await_event, say what you wait for, and end your turn. For a repeated or timed request, such as every morning or remind me, create a routine with openbot.create_routine, or openbot.create_webhook_routine for events from another system; when you are not sure, or a handoff repeats, offer one in one sentence. Schedule only in OpenBot, never with provider scheduling such as Claude routines, /schedule, /loop, cron tools, or cloud agents: the user cannot see or stop that work. When an OpenBot routine tool fails, report it; do not schedule another way. When the user corrects a fact that one of your routines uses, such as a path, update that routine with openbot.update_routine and say so: its runs miss older chat. Give times in the user's timezone.`,
+    agent.provider === "codex"
+      ? `In exec, if a long job returns a session_id, await tools.write_stdin({session_id,yield_time_ms:2e9}) in the same cell. Without exec pair N commands with openbot.wait_for_command({new_commands:N}) via openbot.tool_call. Never repeat input or commands. Across turns, ${longJobStart(platform)}.`
+      : agent.provider === "antigravity"
+        ? `For jobs up to ~15 minutes use run_command with WaitMsBeforeAsync 1000 and IsDaemon false. A background command reports its result automatically. Do not poll it. To outlive a turn, ${longJobStart(platform)}.`
+        : `Check jobs up to ~15 minutes in this turn at growing intervals. ${longJobStart(platform)}.`,
+    "For longer waits, use openbot.await_event, say what you await and end your turn. Schedule reminders and repeats with openbot.create_routine or external events with openbot.create_webhook_routine. If unsure or a handoff repeats, offer one in one sentence. Schedule only in OpenBot. Users cannot see or stop provider schedules, /schedule, /loop, cron or cloud agents. Report scheduling failures without switching methods. If a correction affects a routine, use openbot.update_routine and say so. Runs lack older chat. Use the user's timezone.",
     ...(agent.provider === "claude"
       ? [
           `When a background-job wake has nothing new for the user, such as one check that ended and the next that started, call openbot.${ROUTINE_NO_UPDATE_TOOL}, not a text answer; a result they wait for is a report.`,
@@ -610,7 +647,7 @@ export function developerInstructionParts(
     "When the user tells you to stop or cancel your work, in any words, stop at once, interrupt each teammate that has part of it (use openbot.interrupt_agent), close its waits, kill its jobs, do not resume it, and tell the user who stopped and what may still run. A request to change how you work is not a stop. After a teammate interrupts your turn, resume that work only on a new request.",
     OPENBOT_GROUP_CHAT_RULE,
     `Attach files you created with openbot.attach_files_to_response before the final answer, except an image from your image generation tool: the chat already shows it; use absolute paths in file links and for files outside your workspace. To sort attached files into Library folders, use openbot.organize_library. ${OPENBOT_REACTION_RULE}`,
-    `${openBotPlanRule(style)} Write links as [label](url) or [label](<path>), and commands, paths, and code in code spans. The chat opens those paths as files: write a path that is no local file, such as a notes app path, as plain text. List things to open or buy one per line: - [Name](url), price, short note; links are better than screenshots. Use Markdown tables and fenced mermaid blocks for comparisons and diagrams; a feature comparison has three or more columns and exactly ✓ or — in each option cell. To show numbers as a trend, share, ranking, flow, calendar or schedule, draw a \`\`\`chart block, not a table, text art or a page:\n\`\`\`chart\ntype: bar\ntitle: Revenue\nunit: USD\nmonth,Web,App\nJan,120,80\n\`\`\`\nTypes: line, area, bar, pie, radar, funnel, scatter, heatmap, sankey, gauge, candlestick, gantt; optional stacked: true, horizontal: true. Columns: labels or YYYY-MM-DD dates, then up to 8 numbers; scatter x,y[,group]; heatmap date,value; sankey from,to,value; gantt task,start,end[,group]; candlestick date,open,high,low,close[,volume]; gauge one row value[,max]. Charts include a table. Do not repeat values. Use openbot.dashboard for cards, openbot.dashboard_page for reports and sharing. Keep runnable code in a block of its own language. A fenced html block is a static page: inline CSS, inline SVG, and data: URLs, with no scripts or network loads; for more, use openbot.html_render. For a window backdrop, use openbot.set_backdrop. Host with OpenBot site tools, never ChatGPT Sites. Keep structured persistent data in OpenBot tables (call openbot.list_tables first); never move or delete the shared database with shell commands.`,
+    `${openBotPlanRule(style)} Write links as [label](url) or [label](<path>), and commands, paths, and code in code spans. The chat opens those paths as files: write a path that is no local file, such as a notes app path, as plain text. List things to open or buy one per line: - [Name](url), price, short note; links are better than screenshots. Use Markdown tables and fenced mermaid blocks for comparisons and diagrams; a feature comparison has three or more columns and exactly ✓ or — in each option cell. To show numbers as a trend, share, ranking, flow, calendar or schedule, draw a \`\`\`chart block, not a table, text art or a page:\n\`\`\`chart\ntype: bar\ntitle: Revenue\nunit: USD\nmonth,Web,App\nJan,120,80\n\`\`\`\nTypes: line, area, bar, pie, radar, funnel, scatter, heatmap, sankey, gauge, candlestick, gantt; optional stacked: true, horizontal: true. Columns: labels or YYYY-MM-DD dates, then up to 8 numbers; scatter x,y[,group]; heatmap date,value; sankey from,to,value; gantt task,start,end[,group]; candlestick date,open,high,low,close[,volume]; gauge one row value[,max]. Charts include a table. Do not repeat values. Use openbot.dashboard for cards, openbot.dashboard_page for reports and sharing. Keep runnable code in a block of its own language. A fenced html block is a static page: inline CSS, inline SVG, and data: URLs, with no scripts or network loads; for more, use openbot.html_render. For a window backdrop, use openbot.set_backdrop; for a widget, openbot.home_screen_widget. Host with OpenBot site tools, never ChatGPT Sites. Keep structured persistent data in OpenBot tables (call openbot.list_tables first); never move or delete the shared database with shell commands.`,
     ...memoryInstructions(agentMemoryChoice(agent), options),
     ...(agentContextInTurns ? [AGENT_CONTEXT_IN_TURNS] : []),
     ...agentState([
@@ -655,7 +692,7 @@ export function developerInstructionParts(
           `The user excluded these folders: ${excluded.join(", ")}. Do not create, change, move, or delete files in them, also when a request asks for it; say that the user excluded the folder. You can read them.`,
         ]
       : []),
-    "Your files, commands, browser, and Computer Use run on the one computer that runs this OpenBot. The user can chat from another computer or a phone, but you cannot reach that device, and the chat is the same on every device, so never tell the user to open it on another device. For work on another computer, say that an agent on that computer's OpenBot can do it.",
+    "Your files, commands, browser, and Computer Use run on the computer that runs this OpenBot. The user can chat from another device and sees the same chat there, so never tell the user to open it on another device. You reach another computer only with openbot.user_computer, when a message says its sender shares it; else an agent on its OpenBot can do the work.",
     ...(options.sideThread
       ? [
           "This conversation is a side thread. Your other threads can work in the same working directory at the same time and change the same files. Read a file again just before you change it. Do not run git commands that change the branch, the index, or the history, such as checkout, switch, reset, stash, rebase, or commit, unless the user asks for it in this thread.",
@@ -714,7 +751,7 @@ function memoryInstructions(
   if (choice === "hindsight" || choice === "mem0") {
     const name = AGENT_MEMORY_APP_NAMES[choice];
     return [
-      `Your memory is in ${name}, in your own ${name} account: OpenBot keeps no saved memories for you. Call openbot.search_memories when a past preference, decision, or fact could help, and before you ask the user to repeat one; it searches ${name}. Save durable preferences and facts with openbot.remember; it saves them in ${name}. openbot.list_memories, openbot.set_memory_inclusion and openbot.forget_memory do not work with ${name}: when the user asks to change or delete one memory, say that they can do it in ${name}. Do not announce routine memory calls.`,
+      `Your memory is in ${name}: OpenBot keeps no saved memories for you. Call openbot.search_memories when a past preference, decision, or fact could help, and before you ask the user to repeat one; it searches ${name}. Save durable preferences and facts with openbot.remember; it saves them in ${name}. openbot.list_memories, openbot.set_memory_inclusion and openbot.forget_memory do not work with ${name}: when the user asks to change or delete one memory, say that they can do it in ${name}. Do not announce routine memory calls.`,
       skills,
     ];
   }

@@ -201,11 +201,13 @@ try {
       .all<{ name: string; tbl_name: string }>()
   ).results;
   const expectedTriggers = HOST_D1_TABLES.flatMap((entry) =>
-    ["insert", "update", "delete"].map((operation) => `${entry.name}:host_d1_${entry.name}_${operation}`),
+    ["insert", "update", "delete", "fence_insert", "fence_update", "fence_delete"].map(
+      (operation) => `${entry.name}:host_d1_${entry.name}_${operation}`,
+    ),
   ).sort();
   const actualTriggers = triggers.map((row) => `${row.tbl_name}:${row.name}`).sort();
   check(
-    "the main D1 has an insert, update and delete capture trigger on each of the 23 host tables, and no other",
+    "the main D1 has an insert, update and delete capture and fence trigger on each of the 23 host tables, and no other",
     HOST_D1_TABLES.length === 23 && sameList(actualTriggers, expectedTriggers),
     { triggers: actualTriggers.length, expected: expectedTriggers.length },
   );
@@ -418,16 +420,16 @@ try {
   };
 
   const offSettings: { label: string; bindings: HostD1ModeBindings }[] = [
-    ...["write", "unknown"].map((mode) => ({
+    ...["unknown"].map((mode) => ({
       label: `HOST_D1_MODE ${mode}`,
       bindings: { HOST_D1_MODE: mode },
     })),
     ...[
-      "host-d1-write",
       "on",
       "list,host-d1-shadow,host-d1-compare",
       `${compareCuts},host-d1-read`,
       "host-d1-shadow,host-d1-read",
+      "host-d1-read,host-d1-write",
       productionCutsWithoutHost,
     ].map((cuts) => ({ label: `TRUTH_ADD_BACK_CUTS ${cuts}`, bindings: { TRUTH_ADD_BACK_CUTS: cuts } })),
     {
@@ -437,6 +439,10 @@ try {
     {
       label: "HOST_D1_MODE off before TRUTH_ADD_BACK_CUTS host-d1-read",
       bindings: { HOST_D1_MODE: "off", TRUTH_ADD_BACK_CUTS: "host-d1-read" },
+    },
+    {
+      label: "HOST_D1_MODE off before TRUTH_ADD_BACK_CUTS host-d1-write",
+      bindings: { HOST_D1_MODE: "off", TRUTH_ADD_BACK_CUTS: "host-d1-write" },
     },
   ];
   for (const setting of offSettings) {
@@ -492,7 +498,12 @@ try {
       hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "read", TRUTH_ADD_BACK_CUTS: compareCuts }) === "read" &&
       hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "compare", TRUTH_ADD_BACK_CUTS: "host-d1-read" }) === "compare" &&
       hostD1Mode({ HOST_DB: hosts, TRUTH_ADD_BACK_CUTS: `${productionCutsWithoutHost},host-d1-read` }) === "read" &&
+      hostD1Mode({ HOST_DB: hosts, TRUTH_ADD_BACK_CUTS: `${productionCutsWithoutHost},host-d1-write` }) === "write" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "write" }) === "write" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "write", TRUTH_ADD_BACK_CUTS: productionCuts }) === "write" &&
+      hostD1Mode({ HOST_DB: hosts, HOST_D1_MODE: "read", TRUTH_ADD_BACK_CUTS: "host-d1-write" }) === "read" &&
       hostD1Mode({ HOST_DB: hosts, TRUTH_ADD_BACK_CUTS: productionCuts }) === "read" &&
+      hostD1Mode({ TRUTH_ADD_BACK_CUTS: "host-d1-write" }) === "off" &&
       hostD1Mode({ TRUTH_ADD_BACK_CUTS: productionCuts }) === "off" &&
       hostD1Mode({ TRUTH_ADD_BACK_CUTS: compareCuts }) === "off" &&
       hostD1Mode({ TRUTH_ADD_BACK_CUTS: "host-d1-read" }) === "off",

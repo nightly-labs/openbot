@@ -16,6 +16,8 @@ export const messages = defineMessages("memory", {
   "memory.inclusion.automatic": "Let the agent decide",
   "memory.limitAgent":
     "This agent has reached the limit of {limit} memories. Edit, merge, or delete a memory before you add another one.",
+  "memory.limitAgentArchive":
+    "This agent has reached the limit of {limit} memories. A new memory moves the least used memory to the archive.",
   "memory.limitChannel":
     "This channel has reached the limit of {limit} memories. Edit, merge, or delete a memory before you add another one.",
   "memory.loading": "Loading memories…",
@@ -34,6 +36,14 @@ export const messages = defineMessages("memory", {
   "memory.edit": "Edit memory",
   "memory.editAction": "Edit",
   "memory.deleteAction": "Delete",
+  "memory.archiveAction": "Archive",
+  "memory.restoreAction": "Restore",
+  "memory.archive.row": "Archived",
+  "memory.archive.title": "Archived memories",
+  "memory.archive.back": "Back to archived memories",
+  "memory.archive.search": "Search archived memories",
+  "memory.archive.empty": "No archived memories.",
+  "memory.archive.date": "Archived {date}",
   "memory.learned": "Learned automatically",
   "memory.manual": "Added manually",
   "memory.unknownDate": "Unknown date",
@@ -46,6 +56,8 @@ export const messages = defineMessages("memory", {
   "memory.saveFailed": "Could not save the memory.",
   "memory.updateFailed": "Could not update the memory.",
   "memory.deleteFailed": "Could not delete the memory.",
+  "memory.archiveFailed": "Could not archive the memory.",
+  "memory.restoreFailed": "Could not restore the memory.",
   "memory.deleteUndo.title": "Memory deleted",
   "memory.deleteUndo.action": "Undo",
   "memory.clearFailed": "Could not clear the memories.",

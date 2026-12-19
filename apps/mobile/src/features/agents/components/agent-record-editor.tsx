@@ -2,6 +2,7 @@ import { eventFilterDraftsValid, eventFiltersFromDrafts } from "@openbot/contrac
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import {
   type AgentMemorySelectionState,
+  type ArchivedAgentMemory,
   type CreateRoutineInput,
   type EventRoutine,
   type EventRoutineTriggerInput,
@@ -14,7 +15,7 @@ import {
   type UpdateRoutineInput,
   type RoutineWebhookTrigger as WebhookTriggerFields,
 } from "@openbot/contracts/ipc";
-import type { EventRoutineOwner } from "@openbot/contracts/ipc-events";
+import type { EventRoutineOwner, WebhookSecret } from "@openbot/contracts/ipc-events";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { routineOnceInstant } from "@openbot/team-client/routine-schedule";
 import {
@@ -154,6 +155,8 @@ export function MemoryEditor({
   const workspace = useMobileWorkspaceActions();
   const action = useRecordAction(port?.queryKey);
   const inclusion = useRecordAction();
+  const archive = useRecordAction(undefined, "mobile.agent.record.archiveMemoryFailed");
+  const canArchive = useMobileWorkspaceSelector((current) => current.canArchiveAgentMemories(agent.serverId));
   const selected = selection?.selections.find((entry) => entry.memoryId === memory?.id);
   const accent = String(useCSSVariable("--openbot-accent"));
   const [editedText, setEditedText] = useState<string | undefined>();
@@ -161,11 +164,12 @@ export function MemoryEditor({
   const [savedText, setSavedText] = useState<string | null>(null);
   const [finished, setFinished] = useState(false);
   const dirty = text.trim() !== (memory ? memory.text : (savedText ?? ""));
-  useRecordDraftGuard(dirty && !finished, action.pending || inclusion.pending);
+  useRecordDraftGuard(dirty && !finished, action.pending || inclusion.pending || archive.pending);
   useEffect(() => {
     if (finished) router.back();
   }, [finished]);
-  const disabled = !available || action.pending || inclusion.pending || (!memory && savedText !== null);
+  const disabled =
+    !available || action.pending || inclusion.pending || archive.pending || (!memory && savedText !== null);
   return (
     <View className="gap-5">
       <SheetFormField
@@ -271,6 +275,22 @@ export function MemoryEditor({
       <SaveError error={inclusion.error} cause={inclusion.cause} />
       {memory ? (
         <SettingsSection>
+          {!port && canArchive ? (
+            <SettingsRow
+              disclosure={false}
+              disabled={disabled || dirty}
+              onPress={() =>
+                void archive.run(
+                  () => workspace.archiveAgentMemory({ agentId: agent.id, memoryId: memory.id }, agent.serverId),
+                  () => setFinished(true),
+                )
+              }
+            >
+              <Typography.Paragraph className="text-accent">
+                {t("mobile.agent.record.archiveMemory")}
+              </Typography.Paragraph>
+            </SettingsRow>
+          ) : null}
           <SettingsRow
             disclosure={false}
             disabled={disabled}
@@ -298,7 +318,81 @@ export function MemoryEditor({
           </SettingsRow>
         </SettingsSection>
       ) : null}
+      <SaveError error={archive.error} cause={archive.cause} />
       <SaveError error={action.error} cause={action.cause} />
+    </View>
+  );
+}
+
+export function ArchivedMemoryView({
+  agent,
+  memory,
+  available,
+}: {
+  agent: Pick<MobileAgent, "id" | "serverId">;
+  memory: ArchivedAgentMemory;
+  available: boolean;
+}) {
+  const { t, format } = useText();
+  const workspace = useMobileWorkspaceActions();
+  const restore = useRecordAction(undefined, "mobile.agent.record.restoreMemoryFailed");
+  const remove = useRecordAction();
+  const [finished, setFinished] = useState(false);
+  useRecordDraftGuard(false, restore.pending || remove.pending);
+  useEffect(() => {
+    if (finished) router.back();
+  }, [finished]);
+  const disabled = !available || restore.pending || remove.pending || finished;
+  const target = { agentId: agent.id, memoryId: memory.id };
+  return (
+    <View className="gap-5">
+      <SettingsSection
+        footer={t("mobile.agent.info.memory.archivedAt", {
+          date: format.date(new Date(memory.archivedAt), { dateStyle: "medium", timeStyle: "short" }),
+        })}
+      >
+        <SettingsRow>
+          <Typography.Paragraph selectable>{memory.text}</Typography.Paragraph>
+        </SettingsRow>
+      </SettingsSection>
+      <SettingsSection>
+        <SettingsRow
+          disclosure={false}
+          disabled={disabled}
+          onPress={() =>
+            void restore.run(
+              () => workspace.restoreAgentMemory(target, agent.serverId),
+              () => setFinished(true),
+            )
+          }
+        >
+          <Typography.Paragraph className="text-accent">{t("mobile.agent.record.restoreMemory")}</Typography.Paragraph>
+        </SettingsRow>
+        <SettingsRow
+          disclosure={false}
+          disabled={disabled}
+          onPress={() =>
+            showConfirmSheet(t("mobile.agent.record.deleteMemoryTitle"), t("mobile.agent.record.deleteMemoryBody"), [
+              { text: t("common.cancel"), style: "cancel" },
+              {
+                text: t("common.delete"),
+                style: "destructive",
+                onPress: () =>
+                  void remove.run(
+                    () => workspace.deleteAgentMemory(agent.id, memory.id, agent.serverId),
+                    () => setFinished(true),
+                  ),
+              },
+            ])
+          }
+        >
+          <Typography.Paragraph className="text-danger-text">
+            {t("mobile.agent.record.deleteMemory")}
+          </Typography.Paragraph>
+        </SettingsRow>
+      </SettingsSection>
+      <SaveError error={restore.error} cause={restore.cause} />
+      <SaveError error={remove.error} cause={remove.cause} />
     </View>
   );
 }
@@ -381,7 +475,7 @@ export function RoutineEditor({
   const [givenTo, setGivenTo] = useState<string | null>(null);
   const [testStarted, setTestStarted] = useState(false);
   const [activeOverride, setActiveOverride] = useState<boolean | null>(null);
-  const [secret, setSecret] = useState<string | null>(null);
+  const [secret, setSecret] = useState<WebhookSecret | null>(null);
   const [created, setCreated] = useState<WebhookRoutine | null>(null);
   const keepOpen = useRef(false);
   const eventOwner = { kind: port ? "channel" : "agent", id: agent.id } as const;
@@ -529,7 +623,12 @@ export function RoutineEditor({
         ...(missedRuns && trigger === "schedule" && (!routine || missedPolicyChanged) ? { missedPolicy } : {}),
       };
       const result = await workspace.saveEventRoutine(input, agent.serverId);
-      if (result.secret || result.routine.trigger.kind === "schedule") setSecret(result.secret);
+      if (result.secret || result.routine.trigger.kind === "schedule")
+        setSecret(
+          result.secret
+            ? { secret: result.secret, ...(result.urlToken === undefined ? {} : { urlToken: result.urlToken }) }
+            : null,
+        );
       if (!routine && isWebhookRoutine(result.routine)) {
         keepOpen.current = true;
         setCreated(result.routine);
@@ -640,7 +739,8 @@ export function RoutineEditor({
         <RoutineWebhookTrigger
           header={triggerPicker}
           url={savedWebhook ? savedWebhook.trigger.url : undefined}
-          secret={secret}
+          secret={secret?.secret ?? null}
+          urlToken={secret?.urlToken}
           eventType={eventType}
           filters={filters}
           disabled={disabled}
@@ -657,7 +757,7 @@ export function RoutineEditor({
                       agent.serverId,
                     );
                     setGivenTo(null);
-                    setSecret(rotated.secret);
+                    setSecret(rotated);
                   })
               : undefined
           }

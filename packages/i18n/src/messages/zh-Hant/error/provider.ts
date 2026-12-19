@@ -120,6 +120,7 @@ export const messages = {
   "error.provider.modelIdDuplicate": "有兩個模型使用了相同的 ID。",
   "error.provider.contextWindowInvalid": "模型的上下文視窗必須是 {min} 到 {max} 之間的整數個 token。",
   "error.provider.maxOutputInvalid": "模型的最大輸出必須是 {min} 到 {max} 之間的整數個 token。",
+  "error.provider.maxOutputAboveWindow": "模型的最大輸出必須小於其上下文視窗。",
   "error.provider.reasoningEffortsInvalid": "模型的推理強度無效。",
   "error.provider.inputsInvalid": "模型的輸入型別無效。",
   "error.provider.headersTooMany": "請求標頭太多。",
@@ -305,6 +306,7 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} 結束本輪對話時沒有給出回答。請在頻道中點選「繼續」再次執行任務，或點選「重新分配」將它交給其他成員。",
   "error.provider.acpProcessStopped": "{provider} 在回答前停止了。請重新發送訊息。",
+  "error.provider.acpProcessStoppedWithOutput": "{provider} 在回答前停止了。請重新發送訊息。它輸出了：{detail}",
   "error.provider.lowMemoryStopped":
     "{provider} 在該伺服器記憶體不足時停止了。請減少同時工作的智慧體數量，然後重新發送訊息。",
   "error.provider.lowMemoryStoppedHosted":

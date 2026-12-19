@@ -8,7 +8,7 @@ import {
   useMobileWorkspaceActions,
   useMobileWorkspaceSelector,
 } from "@/features/workspace/context/mobile-workspace-context";
-import { stoppedBeforeSend } from "@/features/workspace/model/connection-waits";
+import { retryNotSent } from "@/features/workspace/model/connection-waits";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { currentText } from "@/shared/lib/text";
@@ -26,18 +26,6 @@ export function showWorkflowFailure(error: unknown, title: MobileTextKey) {
   showFailureAlert(error, "routine", text.t(title), text.errorMessage(error, text.t("mobile.workflow.alert.tryAgain")));
 }
 
-async function sendWhenConnected<T>(operation: () => Promise<T>): Promise<T> {
-  for (const delay of NOT_SENT_RETRY_DELAYS_MS) {
-    try {
-      return await operation();
-    } catch (cause) {
-      if (!stoppedBeforeSend(cause)) throw cause;
-    }
-    await new Promise((resolve) => setTimeout(resolve, delay));
-  }
-  return operation();
-}
-
 export function useWorkflowStepActions(serverId: string, workflowId: string) {
   const queryClient = useQueryClient();
   const queryScope = useQueryScope();
@@ -49,7 +37,7 @@ export function useWorkflowStepActions(serverId: string, workflowId: string) {
   const act = async <T>(operation: () => Promise<T>, failure: WorkflowStepFailure): Promise<T | undefined> => {
     setSending(true);
     try {
-      const result = await sendWhenConnected(operation);
+      const result = await retryNotSent(operation, NOT_SENT_RETRY_DELAYS_MS);
       void queryClient.invalidateQueries({ queryKey: queryKeys.workflow(queryScope, serverId, workflowId) });
       return result;
     } catch (cause) {

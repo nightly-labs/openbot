@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/agent";
 
 export const messages = {
+  "status.agent.followUpsFailedTitle": "תיקון הבדיקות של {pull}",
+  "status.agent.followUpsFailedReason": "בדיקת GitHub נכשלה בקומיט האחרון.",
   "status.agent.mcpToolApproval": "שימוש באפליקציה {app}: {tool}",
   "status.agent.claudeWriteOutside": "כתיבה אל {path}, מחוץ לסביבת העבודה של הסוכן, לתיקייה המשותפת ולתיקיות הזמניות.",
   "status.agent.contextCleared": "ההקשר נוקה. צ'אט חדש מתחיל כאן.",
@@ -109,6 +111,7 @@ export const messages = {
   "status.agent.skillUsing": "משתמש במיומנות {name}…",
   "status.agent.backdropSetting": "משנה את הרקע…",
   "status.agent.dashboardUpdating": "מעדכן את לוח המחוונים…",
+  "status.agent.widgetUpdating": "מעדכן ווידג׳ט של מסך הבית…",
   "status.agent.skillReading": "קורא מיומנות…",
   "status.agent.toolStepFailed": "שלב בכלי נכשל; בודק את התוצאה ומחליט מה לנסות עכשיו…",
   "status.agent.toolResultReviewing": "בודק את התוצאה האחרונה של הכלי…",
@@ -206,6 +209,7 @@ export const messages = {
   "status.agent.gmailSend.attachments": "קבצים מצורפים",
   "status.agent.gmailSend.noSubject": "(ללא נושא)",
   "status.agent.gmailSend.bodyCut": "האימייל ארוך יותר. יש לפתוח את הטיוטה ב-Gmail כדי לקרוא את כולו.",
+  "status.agent.outlookSend.bodyCut": "האימייל ארוך יותר. יש לפתוח את הטיוטה ב-Outlook כדי לקרוא את כולו.",
   "status.agent.gmailSend.textVersion": "אפליקציות דואר שמציגות טקסט פשוט בלבד מציגות את הגרסה הזו:",
   "status.agent.gmailSend.send": "שליחת האימייל",
   "status.agent.gmailSend.cancel": "לא לשלוח",

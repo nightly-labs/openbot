@@ -92,10 +92,11 @@ no read stopped at background entry, the first attempt only checks the path with
 read and reads the open chats again; the event stream delivered every event, or an `event-reset`
 asks for a full load. A new connection, a stopped read, a refresh and a failed check load the
 workspace again. A returning client checks an open WebSocket relay with the compatibility request.
-For WebRTC, the time away decides what happens to the connection:
-after less than 30 s the path is kept. After 30 s the host stopped using the path (ICE consent), so the
-peer renews its Signal socket and restarts ICE; a host that dropped the connection answers with a new
-fingerprint, and the peer fails at once instead of after a read timeout. A connection that is lost
+If WebRTC reports a failed connection when the app returns, the client makes a new connection
+on the same session. If the connection is healthy and the app was away for less than 30 s,
+the client keeps the path. After 30 s, ICE consent can expire. The client renews its Signal socket
+and restarts ICE. A host that dropped the connection answers with a new fingerprint. The client
+then detects the failure before the read times out. A connection that is lost
 while a return checks it is replaced at once, with no countdown, as when the check fails. Signal
 closes the socket of a suspended phone after its 120 s idle timeout and drops the connection after the
 reconnect grace: 10 minutes for a host that multiplexes, 30 s for an older host or an older Signal
@@ -138,7 +139,12 @@ retries stop, and each attempt waits 15 s, then two times longer, up to 5 minute
 app keeps this wait, but tries again no later than 15 s after the last attempt; a refresh and a
 network change try at once. A new connection to a known host opens its Signal socket while the ticket request runs,
 and, with ICE servers less than 30 minutes old, gathers candidates before `ready`; its first offer
-holds the candidates gathered so far. The phone also keeps the Signal home URL of each server from
+holds the candidates gathered so far. The shared web and phone client queues local ICE candidates
+until it sends the offer, including on an ICE restart. It then sends only the queued candidates
+that the offer did not include. For older clients, the host keeps up to 64 candidates that
+arrive before the first offer. It applies the private network filter before it stores them.
+The host records whether WebRTC connected before a failure. The candidate counts can fall to
+zero when a connection fails. The phone also keeps the Signal home URL of each server from
 its last `ready` (`apps/mobile/src/features/workspace/model/signal-homes.ts`, no token), so the first
 connection after an app start opens its socket early too. When the ticket names a different home,
 the early socket closes. Sign-out, session expiry and server removal delete the URLs. A server that was
@@ -736,6 +742,26 @@ time in milliseconds and each next number is the gap to the one before it. A sch
 `decodeCompactRoutineCalendar` keeps the scheduled times as numbers. When the encoded calendar is larger than the WebRTC body budget (`WEBRTC_FRAME_BODY_BUDGET`), the host answers `tooLarge: true` with empty lists, both decoders give `null`, and the client builds the calendar of that range from the per-routine routes. Without the capability, the mobile
 app, the desktop with a joined server and the web client build the calendar from the per-routine routes
 as before. The host route is `src/main/team-api/route-routine-calendar.ts`.
+
+The optional `routine-calendar-workflows-v1` capability (protocol 10 only) adds
+`POST /v1/routine-calendar/workflows` with the same body. The response has `workflows`: one entry for
+each schedule trigger of a workflow that is not paused and that the member sees on the Workflows page
+(`visibleWorkflowIds`), with `workflowId`, `nodeId`, `name`, `timezone`, `schedule` and `times` (the
+next runs in the range, in the same compact form). It has no past runs. A trigger with a valid
+schedule and no run in the range stays in the list with an empty `times`, as each routine stays in
+`routines`, so the Schedule page does not show its empty state. A trigger whose one-shot time has
+passed has no next run and is not in the list. When the response is larger
+than the WebRTC body budget, the host answers `tooLarge: true` and the client shows no workflows.
+`decodeRoutineCalendarWorkflowsResponse` gives `RoutineCalendarWorkflow[]`. Without the capability,
+the desktop with a joined server and the web client do not send the request and show only routines.
+The Schedule page reads the routines and the workflows in two separate requests (IPC
+`agent:routine-calendar` and `agent:routine-calendar-workflows`). When the workflow read fails, the
+page shows the routines with no workflow entries, and it does not show the load error.
+With the capability, a `workflows-changed` event makes the Schedule page read only this route
+again, not the routines, and the page keeps its calendar when the workflow list did not change, so
+the run and step events of a workflow do not draw the page again. Without the capability the page
+does not reload on `workflows-changed`.
+The mobile Schedule screen does not show workflows yet: it reads only the `routine-calendar-v1` route. The released `routine-calendar-v1` response does not change.
 
 The optional `routine-run-command-v1` capability (protocol 9 only) adds
 `POST /v1/admin/routines/run-command` (`agentId`, `routineId`). It answers `command`, the command that

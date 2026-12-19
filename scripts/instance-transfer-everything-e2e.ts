@@ -565,6 +565,8 @@ try {
   const writer = await create("Writer");
   const editor = await create("Editor");
   source.agents.createMemory({ agentId: writer.id, text: "The user writes in British English." });
+  const archivedMemory = source.agents.createMemory({ agentId: writer.id, text: "The 2025 style guide is retired." });
+  source.agents.archiveMemory({ agentId: writer.id, memoryId: archivedMemory.id });
   const routine = source.agents.createRoutine({
     agentId: writer.id,
     name: "Morning notes",
@@ -670,6 +672,12 @@ try {
           leadAgentId: null,
         },
       },
+      { id: "local", name: "You" },
+    ),
+  );
+  await runCauseEffect(
+    source.agents.channels.command(
+      { type: "set-parallel-limit", operationId: randomUUID(), channelId: channel.id, limit: 5 },
       { id: "local", name: "You" },
     ),
   );
@@ -1153,6 +1161,13 @@ try {
     target.agents.listMemories(newWriter.id).some((memory) => memory.text === "The user writes in British English."),
   );
   pass(
+    "archived memories move and stay archived",
+    target.agents
+      .listArchivedMemories(newWriter.id)
+      .some((memory) => memory.text === "The 2025 style guide is retired.") &&
+      !target.agents.listMemories(newWriter.id).some((memory) => memory.text === "The 2025 style guide is retired."),
+  );
+  pass(
     "routines move",
     target.agents.listRoutines(newWriter.id).some((item) => item.name === routine.name && item.active),
   );
@@ -1248,7 +1263,10 @@ try {
       newChannel.members.every((member) => [newWriter.id, newEditor.id].includes(member.agentId)) &&
       newChannel.leadAgentId === newEditor.id,
   );
-  pass("channel settings move", newChannel.isolated === true && newChannel.icon?.name === "book");
+  pass(
+    "channel settings move",
+    newChannel.isolated === true && newChannel.icon?.name === "book" && newChannel.parallelLimit === 5,
+  );
   pass(
     "channel memory moves",
     target.agents

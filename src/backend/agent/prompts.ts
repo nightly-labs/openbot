@@ -92,7 +92,13 @@ function elicitationChoices(property: DynamicRecord): ElicitationChoice[] | null
       : titledElicitationChoices(source.oneOf);
   if (titled) return titled;
   if (!Array.isArray(source.enum)) return null;
-  return source.enum.filter(isString).map((value) => ({ text: value, value, description: "" }));
+  const values = source.enum.filter(isString);
+  const names = Array.isArray(source.enumNames) ? source.enumNames : [];
+  const named = names.length === values.length && names.every((name) => isString(name) && name.trim() !== "");
+  return values.map((value, index) => {
+    const name = names[index];
+    return { text: named && isString(name) ? name.trim() : value, value, description: "" };
+  });
 }
 
 function isElicitationMultiSelect(property: DynamicRecord): boolean {
@@ -986,7 +992,11 @@ export function vaultPromptResult(
 ): DynamicToolResult {
   const value = saved
     ? { status: "saved", blockId, id: saved.id, kind: saved.kind, name: saved.name }
-    : { status: "skipped", blockId };
+    : {
+        status: "skipped",
+        blockId,
+        next: "The user closed the form. Tell them in one sentence that nothing was saved. Do not call request_vault_item for this item again unless the user asks.",
+      };
   return { success: true, contentItems: [{ type: "inputText", text: JSON.stringify(value) }] };
 }
 

@@ -17,6 +17,8 @@ export const messages = {
   "error.voice.transcriptionTimedOut": "Przekroczono limit czasu transkrypcji głosu.",
   "error.voice.prepareRequired":
     "Lokalna transkrypcja głosu jest niedostępna. Uruchom `bun run voice:prepare` i uruchom ponownie OpenBot.",
+  "error.voice.runtimeLoadFailed":
+    "Nie udało się uruchomić lokalnej transkrypcji głosu. Zaktualizuj OpenBot albo wybierz model dyktowania w chmurze lub serwer głosowy w sekcji Ustawienia → Głos.",
   "error.voice.transcriptionFailed": "Nie udało się przetranskrybować tego nagrania.",
   "error.voice.notUnderstood":
     "Nie udało się zrozumieć tego nagrania. Powiedz to jeszcze raz albo sprawdź język i model rozpoznawania mowy w sekcji Ustawienia → Głos.",

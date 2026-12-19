@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import {
   AUTH_EVENT_STORE_HEADER,
@@ -32,7 +33,6 @@ import {
   SIGNAL_MESSAGE_BYTES_LIMIT,
   SIGNAL_TEAM_RELAY_PATH,
   WEBHOOK_DELIVERY_BODY_BYTES_LIMIT,
-  type WebhookDeliveryStatus,
 } from "@openbot/contracts/signal-protocol/messages";
 import { SLACK_EVENTS_PATH } from "@openbot/contracts/signal-protocol/slack-route";
 import {
@@ -57,14 +57,17 @@ import {
   STANDARD_WEBHOOK_HEADER_SETS,
   STANDARD_WEBHOOK_SIGNATURE_PATTERN,
   STANDARD_WEBHOOKS_FORMAT,
+  URL_TOKEN_WEBHOOK_FORMAT,
   WEBHOOK_DELIVERY_ID_HEADER,
   WEBHOOK_DELIVERY_ID_PATTERN,
   WEBHOOK_EVENTS_PATH,
+  WEBHOOK_FORM_BODY,
   WEBHOOK_ROUTE_ID_PATTERN,
   WEBHOOK_SIGNATURE_HEADER,
   WEBHOOK_SIGNATURE_PATTERN,
   WEBHOOK_TIMESTAMP_HEADER,
   WEBHOOK_TIMESTAMP_PATTERN,
+  WEBHOOK_URL_TOKEN_PATTERN,
   type WebhookSignatureFormat,
 } from "@openbot/contracts/signal-protocol/webhook-route";
 import { Effect, type ManagedRuntime, Result } from "effect";
@@ -318,6 +321,61 @@ export function createRemoteApiApp(
     if (!resent) signal.retryIngressHomeSoon(route);
     return resent;
   };
+  const receiveWebhook = async (
+    request: Request,
+    routeId: string,
+    pathToken: string | null,
+    remoteAddress: string | undefined,
+  ): Promise<Response> => {
+    const answer = (status: WebhookAnswerStatus) => {
+      signal.recordWebhookAnswer(status);
+      return webhookResponse(status);
+    };
+    if (!WEBHOOK_ROUTE_ID_PATTERN.test(routeId)) return answer(404);
+    const declaredLength = Number(request.headers.get("content-length") ?? "0");
+    if (!Number.isFinite(declaredLength) || declaredLength > WEBHOOK_DELIVERY_BODY_BYTES_LIMIT) {
+      return answer(413);
+    }
+    const mediaType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
+    const form = mediaType === FORM_MEDIA_TYPE;
+    if (mediaType !== "application/json" && !form) return answer(415);
+    const signed = webhookSignedHeaders(request.headers, pathToken);
+    if (form && signed?.format !== URL_TOKEN_WEBHOOK_FORMAT) return answer(415);
+    if (!signed) return answer(401);
+    let address = clientAddress(request, remoteAddress);
+    let body: Uint8Array<ArrayBuffer> | null = null;
+    let forward = DIRECT_REQUEST;
+    if (ingressForward?.marked(request)) {
+      body = await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
+      if (!body) return answer(413);
+      forward = checkForward(request, body);
+      if (forward.kind === "refused") return forwardRefusedResponse();
+      if (forward.kind === "forwarded") address = forward.address;
+    }
+    if (!signal.holdsWebhookRoute(routeId)) {
+      if (handoff?.linked() || ingressForward) {
+        body ??= await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
+        if (!body) return answer(413);
+        const moved = await handOff(request, body, remoteAddress);
+        if (moved) return moved;
+        const forwarded = await forwardToHome({ platform: "webhook", routeId }, request, body, address, forward);
+        if (forwarded) return forwarded;
+      }
+      const kept = keepLocally(forward);
+      if (kept === "refuse") return forwardRefusedResponse();
+      if (kept === "unavailable") return answer(503);
+      signal.wakeWebhookRoute(routeId, address);
+      return answer(503);
+    }
+    if (signed.format && !signal.webhookRouteAccepts(routeId, signed.format)) return answer(401);
+    if (!signal.acceptWebhookRequest(`${routeId}:${address}`)) return answer(429);
+    body ??= await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
+    if (!body) return answer(413);
+    const delivery: WebhookDelivery = { ...signed, body, ...(form ? { bodyType: WEBHOOK_FORM_BODY } : {}) };
+    const result = await runtime.runPromise(signal.deliverWebhook(routeId, delivery), { signal: request.signal });
+    const senderAccepted = signed.format !== undefined && result.status === 202;
+    return answer(senderAccepted ? 200 : result.status);
+  };
   const releaseSlackWorkspace = (workspace: { appId: string; teamId: string }, removedAt: number): Promise<boolean> => {
     const removed = options.slackWorkspaceRemoved;
     if (!removed) return Promise.resolve(true);
@@ -451,57 +509,14 @@ export function createRemoteApiApp(
     )
     .post(
       `${WEBHOOK_EVENTS_PATH}/:routeId`,
-      async ({ request, params, server }) => {
-        const answer = (status: WebhookAnswerStatus) => {
-          signal.recordWebhookAnswer(status);
-          return webhookResponse(status);
-        };
-        const routeId = params.routeId;
-        if (!WEBHOOK_ROUTE_ID_PATTERN.test(routeId)) return answer(404);
-        const declaredLength = Number(request.headers.get("content-length") ?? "0");
-        if (!Number.isFinite(declaredLength) || declaredLength > WEBHOOK_DELIVERY_BODY_BYTES_LIMIT) {
-          return answer(413);
-        }
-        const mediaType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
-        if (mediaType !== "application/json") return answer(415);
-        const signed = webhookSignedHeaders(request.headers);
-        if (!signed) return answer(401);
-        const remoteAddress = server?.requestIP(request)?.address;
-        let address = clientAddress(request, remoteAddress);
-        let body: Uint8Array<ArrayBuffer> | null = null;
-        let forward = DIRECT_REQUEST;
-        if (ingressForward?.marked(request)) {
-          body = await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
-          if (!body) return answer(413);
-          forward = checkForward(request, body);
-          if (forward.kind === "refused") return forwardRefusedResponse();
-          if (forward.kind === "forwarded") address = forward.address;
-        }
-        if (!signal.holdsWebhookRoute(routeId)) {
-          if (handoff?.linked() || ingressForward) {
-            body ??= await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
-            if (!body) return answer(413);
-            const moved = await handOff(request, body, remoteAddress);
-            if (moved) return moved;
-            const forwarded = await forwardToHome({ platform: "webhook", routeId }, request, body, address, forward);
-            if (forwarded) return forwarded;
-          }
-          const kept = keepLocally(forward);
-          if (kept === "refuse") return forwardRefusedResponse();
-          if (kept === "unavailable") return answer(503);
-          signal.wakeWebhookRoute(routeId, address);
-          return answer(503);
-        }
-        if (signed.format && !signal.webhookRouteAccepts(routeId, signed.format)) return answer(401);
-        if (!signal.acceptWebhookRequest(`${routeId}:${address}`)) return answer(429);
-        body ??= await readBounded(request, WEBHOOK_DELIVERY_BODY_BYTES_LIMIT);
-        if (!body) return answer(413);
-        const result = await runtime.runPromise(signal.deliverWebhook(routeId, { ...signed, body }), {
-          signal: request.signal,
-        });
-        const standardSenderAccepted = signed.format === STANDARD_WEBHOOKS_FORMAT && result.status === 202;
-        return answer(standardSenderAccepted ? 200 : result.status);
-      },
+      ({ request, params, server }) =>
+        receiveWebhook(request, params.routeId, null, server?.requestIP(request)?.address),
+      { parse: "none" },
+    )
+    .post(
+      `${WEBHOOK_EVENTS_PATH}/:routeId/:token`,
+      ({ request, params, server }) =>
+        receiveWebhook(request, params.routeId, params.token, server?.requestIP(request)?.address),
       { parse: "none" },
     )
     .post(
@@ -924,6 +939,9 @@ async function readBody(request: Request, limit: number): Promise<Uint8Array<Arr
   return readBounded(request, limit);
 }
 
+const FORM_MEDIA_TYPE = "application/x-www-form-urlencoded";
+const BEARER_PATTERN = /^Bearer\s+(\S+)$/iu;
+
 interface WebhookHeaderSet {
   deliveryId: string;
   timestamp: string;
@@ -948,7 +966,7 @@ const WEBHOOK_HEADER_SETS: readonly WebhookHeaderSet[] = [
   ),
 ];
 
-function webhookSignedHeaders(headers: Headers): Omit<WebhookDelivery, "body"> | null {
+function webhookSignedHeaders(headers: Headers, pathToken: string | null): Omit<WebhookDelivery, "body"> | null {
   for (const names of WEBHOOK_HEADER_SETS) {
     const timestamp = headers.get(names.timestamp);
     const deliveryId = headers.get(names.deliveryId);
@@ -965,10 +983,26 @@ function webhookSignedHeaders(headers: Headers): Omit<WebhookDelivery, "body"> |
       return null;
     return { timestamp, deliveryId, signature, ...(names.format ? { format: names.format } : {}) };
   }
+  const token = pathToken ?? bearerToken(headers.get("authorization"));
+  if (token !== null) return senderDelivery(URL_TOKEN_WEBHOOK_FORMAT, token, WEBHOOK_URL_TOKEN_PATTERN);
   return null;
 }
 
-function webhookResponse(status: WebhookDeliveryStatus | 415): Response {
+function bearerToken(authorization: string | null): string | null {
+  const match = authorization === null ? null : BEARER_PATTERN.exec(authorization);
+  return match?.[1] ?? null;
+}
+
+function senderDelivery(
+  format: WebhookSignatureFormat,
+  signature: string,
+  pattern: RegExp,
+): Omit<WebhookDelivery, "body"> | null {
+  if (!pattern.test(signature)) return null;
+  return { timestamp: String(Math.floor(Date.now() / 1000)), deliveryId: randomUUID(), signature, format };
+}
+
+function webhookResponse(status: WebhookAnswerStatus): Response {
   return new Response(null, { status, headers: { "Cache-Control": "no-store" } });
 }
 

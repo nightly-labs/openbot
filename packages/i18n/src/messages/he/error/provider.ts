@@ -127,6 +127,7 @@ export const messages = {
   "error.provider.modelIdDuplicate": "לשני מודלים יש אותו מזהה.",
   "error.provider.contextWindowInvalid": "חלון ההקשר של מודל חייב להיות מספר שלם של טוקנים בין {min} ל-{max}.",
   "error.provider.maxOutputInvalid": "הפלט המרבי של מודל חייב להיות מספר שלם של טוקנים בין {min} ל-{max}.",
+  "error.provider.maxOutputAboveWindow": "הפלט המרבי של מודל חייב להיות קטן מחלון ההקשר שלו.",
   "error.provider.reasoningEffortsInvalid": "רמות החשיבה של מודל אינן תקינות.",
   "error.provider.inputsInvalid": "סוגי הקלט של מודל אינם תקינים.",
   "error.provider.headersTooMany": "יש יותר מדי כותרות.",
@@ -326,6 +327,7 @@ export const messages = {
   "error.provider.channelNoAnswer":
     "{provider} סיים את התור בלי תשובה. בערוץ, יש ללחוץ על המשך כדי להריץ את המשימה שוב, או על הקצאה מחדש כדי לתת אותה לחבר אחר.",
   "error.provider.acpProcessStopped": "{provider} נעצר לפני שענה. יש לשלוח את ההודעה שוב.",
+  "error.provider.acpProcessStoppedWithOutput": "{provider} נעצר לפני שענה. יש לשלוח את ההודעה שוב. הוא כתב: {detail}",
   "error.provider.lowMemoryStopped":
     "{provider} נעצר כשבשרת הזה היה חסר זיכרון. יש להפעיל פחות סוכנים בו־זמנית, ואז לשלוח את ההודעה שוב.",
   "error.provider.lowMemoryStoppedHosted":

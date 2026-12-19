@@ -9,6 +9,7 @@ import type {
   EventRoutine,
   EventRoutineOwner,
   RoutineWebhookTrigger,
+  WebhookSecret,
 } from "@openbot/contracts/ipc-events";
 import {
   RoutineWebhookCard,
@@ -39,7 +40,7 @@ export function createChatWebhookRoutines(source: () => { api: EventRoutinesApi;
   const [state, setState] = createStore<{
     routines: ChatWebhookRoutine[];
     connected: boolean | null;
-    secrets: Record<string, string>;
+    secrets: Record<string, WebhookSecret>;
   }>({ routines: [], connected: null, secrets: {} });
   let request = 0;
   createEffect(source, (current) => {
@@ -80,7 +81,7 @@ export function createChatWebhookRoutines(source: () => { api: EventRoutinesApi;
   );
   return {
     state,
-    setSecret(routineId: string, secret: string | null): void {
+    setSecret(routineId: string, secret: WebhookSecret | null): void {
       setState((draft) => {
         const others = Object.entries(draft.secrets).filter(([id]) => id !== routineId);
         draft.secrets = Object.fromEntries(secret === null ? others : [...others, [routineId, secret]]);
@@ -95,8 +96,8 @@ export interface RoutineWebhookChatCardProps {
   routine: ChatWebhookRoutine;
   connected: boolean | null;
   agentName: string | undefined;
-  secret: string | null;
-  onSecret: (secret: string | null) => void;
+  secret: WebhookSecret | null;
+  onSecret: (secret: WebhookSecret | null) => void;
   onOpenRoutine: (routine: { routineId: string; name: string }) => void;
 }
 
@@ -207,11 +208,12 @@ export function RoutineWebhookChatCard(props: RoutineWebhookChatCardProps) {
       routineName={routine().name}
       url={routine().trigger.url}
       connected={props.connected}
-      secret={props.secret}
+      secret={props.secret?.secret ?? null}
+      urlToken={props.secret?.urlToken}
       onSecretDismiss={() => props.onSecret(null)}
       onRegenerateSecret={async () => {
         const result = await props.api.rotateSecret({ owner: plainOwner(routine()), id: routine().id });
-        props.onSecret(result.secret);
+        props.onSecret(result);
       }}
       onUseSenderSecret={senderSecret()}
       agentSecret={agentSecret()}

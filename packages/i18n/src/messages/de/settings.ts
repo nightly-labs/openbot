@@ -23,6 +23,27 @@ export const messages = {
   "settings.codeFont.title": "Code-Schrift",
   "settings.codeFont.description": "Die Schrift von Code, Terminals und Dateipfaden.",
   "settings.codeFont.default": "Standard",
+  "settings.textWeight.title": "Schriftstärke",
+  "settings.textWeight.description": "Wie dick die Buchstaben des Textes sind.",
+  "settings.textWeight.light": "Leicht",
+  "settings.textWeight.regular": "Normal",
+  "settings.textWeight.medium": "Mittel",
+  "settings.letterSpacing.title": "Zeichenabstand",
+  "settings.letterSpacing.description": "Der Abstand zwischen den Buchstaben des Textes.",
+  "settings.letterSpacing.tight": "Eng",
+  "settings.letterSpacing.regular": "Normal",
+  "settings.letterSpacing.wide": "Weit",
+  "settings.chatTextSize.title": "Textgröße im Chat",
+  "settings.chatTextSize.description": "Die Größe des Nachrichtentexts in Chats.",
+  "settings.chatTextSize.small": "Klein",
+  "settings.chatTextSize.regular": "Normal",
+  "settings.chatTextSize.large": "Groß",
+  "settings.chatTextSize.larger": "Größer",
+  "settings.chatLineSpacing.title": "Zeilenabstand im Chat",
+  "settings.chatLineSpacing.description": "Der Abstand zwischen den Zeilen von Chatnachrichten.",
+  "settings.chatLineSpacing.compact": "Kompakt",
+  "settings.chatLineSpacing.regular": "Normal",
+  "settings.chatLineSpacing.relaxed": "Weit",
   "settings.motion.title": "Bewegung",
   "settings.backgroundBlur.title": "Hintergrundunschärfe",
   "settings.backgroundBlur.description":
@@ -103,6 +124,9 @@ export const messages = {
   "settings.keepRunning.description": "Aktive Aufgaben nach dem Schließen des Fensters weiter ausführen.",
   "settings.menuBar.title": "OpenBot in der Menüleiste zeigen",
   "settings.menuBar.description": "Über die Menüleiste kannst du zum Bildschirminhalt fragen oder OpenBot öffnen.",
+  "settings.showInDock.title": "OpenBot im Dock zeigen",
+  "settings.showInDock.description":
+    "Wenn das aus ist, erscheint das Dock-Symbol nur, solange ein OpenBot-Fenster offen ist.",
   "settings.keepAwake.title": "Computer wach halten",
   "settings.keepAwake.description":
     "Routinen laufen pünktlich, solange der Computer am Strom hängt. Der Bildschirm kann sich trotzdem ausschalten.",
@@ -147,6 +171,9 @@ export const messages = {
   "settings.showAgentSteps.title": "Agentenschritte anzeigen",
   "settings.showAgentSteps.description":
     "Öffnet Denken, Werkzeugschritte und Erinnerungsänderungen jedes Durchlaufs standardmäßig auf diesem Gerät und in diesem Browser.",
+  "settings.showAcpNotes.title": "Notizen von ACP-Agenten anzeigen",
+  "settings.showAcpNotes.description":
+    "Zeigt die Notizen, die Gemini, Grok und andere ACP-Agenten zwischen den Schritten schreiben, als Chatnachrichten auf diesem Gerät und in diesem Browser. Manche Notizen enthalten die Überlegungen des Agenten.",
   "settings.compactMessageActions.title": "Kompakte Nachrichtenaktionen",
   "settings.compactMessageActions.description":
     "Zeigt Reagieren, Antworten und Mehr neben einer Nachricht und die Uhrzeit zwischen den Nachrichten. Ist es aus, stehen alle Aktionen und die Uhrzeit unter jeder Nachricht.",
@@ -232,6 +259,10 @@ export const messages = {
     "Schalte jede Art von Mitteilung ein, die du möchtest. Das gilt als Standard für alle Server, Agenten und Kanäle.",
   "settings.notificationRules.groupNeedsMe": "Wenn ein Agent mich braucht",
   "settings.notificationRules.groupUpdates": "Neuigkeiten",
+  "settings.notificationRules.groupAgents": "Agenten",
+  "settings.notificationRules.onlyMyAgents": "Nur meine Agenten",
+  "settings.notificationRules.onlyMyAgentsDetail":
+    "Agenten stummschalten, die eine Rolle nur anderen Mitgliedern gibt. Das schaltet auch ihre Fragen und Freigaben stumm.",
   "settings.notificationRules.kindInput": "Fragen",
   "settings.notificationRules.kindInputDetail": "Ein Agent fragt dich etwas und wartet.",
   "settings.notificationRules.kindApproval": "Freigaben",
@@ -411,6 +442,13 @@ export const messages = {
     "An: Nutzungs- und Zuverlässigkeitsmetadaten gehen mit deiner Konto-ID und E-Mail-Adresse an das von OpenBot selbst betriebene Analysesystem, mit den Websites, die du und deine Agenten besuchen, der Tool-Nutzung und einer täglichen Übersicht deiner Einrichtung. Aus: Nur die grundlegende Nutzung, etwa Durchläufe und Token-Zahlen, geht mit einer zufälligen Installations-ID. Chats, Dateien und Prompts werden nie gesendet.",
   "settings.analytics.webDescription":
     "An: Nutzungs- und Zuverlässigkeitsmetadaten gehen mit deiner Konto-ID und E-Mail-Adresse an das von OpenBot selbst betriebene Analysesystem. Aus: Dieselben Metadaten gehen nur mit einer zufälligen Installations-ID. Chats, Dateien und Prompts werden nie gesendet. Diese Einstellung gilt für diesen Browser.",
+  "settings.telemetryOff.title": "Alle Telemetrie ausschalten",
+  "settings.telemetryOff.description":
+    "Diese App und der Server auf diesem Computer senden keine Nutzungsdaten und keine Fehlerberichte. OpenBot löscht die zufällige Installations-ID.",
+  "settings.telemetryOff.confirmTitle": "Alle Telemetrie ausschalten?",
+  "settings.telemetryOff.confirmDescription":
+    "OpenBot sendet keine Nutzungsdaten und Fehlerberichte mehr von dieser App und vom Server auf diesem Computer. Wenn etwas fehlschlägt, sehen wir es nicht und können es langsamer beheben.",
+  "settings.telemetryOff.confirm": "Ausschalten",
   "settings.tab.general.title": "Allgemein",
   "settings.tab.general.description": "Lege fest, wie Chats funktionieren und was OpenBot teilt.",
   "settings.tab.agents.title": "Agenten",
@@ -675,6 +713,8 @@ export const messages = {
   "settings.profile.sessions.kind.hostedServer": "Gehosteter Server",
   "settings.profile.sessions.hostedServerNote":
     "Trennen meldet den Server ab. Starte den Server neu, um ihn wieder anzumelden.",
+  "settings.profile.sessions.hostedServerPoolNote":
+    "Dieser Server bleibt angemeldet. Um ihn zu löschen, öffne Abrechnung.",
   "settings.profile.sessions.details": "{kind} · Angemeldet {signedIn} · Zuletzt aktiv {lastActive}",
   "settings.profile.sessions.disconnectLabel": "Sitzung von {name} vom {signedIn} trennen",
   "settings.profile.sessions.loadFailed": "Die Kontositzungen konnten nicht geladen werden. Versuche es erneut.",
@@ -915,19 +955,33 @@ export const messages = {
   "settings.tab.keyboard.description": "Ändere die Tastenkürzel auf diesem Gerät.",
   "settings.shortcuts.section": "Tastenkürzel",
   "settings.shortcuts.fixed.section": "Feste Tastenkürzel",
+  "settings.shortcuts.command.readSelection": "Ausgewählten Text vorlesen",
+  "settings.shortcuts.readSelection.description":
+    "Markiere Text in einer App und klicke auf das Lautsprechersymbol. Mit dem Kurzbefehl kannst du das Vorlesen auch starten oder stoppen. OpenBot lädt bei Bedarf Supertonic 3 (145 MB) herunter.",
+  "settings.shortcuts.readSelection.permission":
+    "Erlaube OpenBot den Zugriff unter Systemeinstellungen > Datenschutz & Sicherheit > Bedienungshilfen.",
+  "settings.shortcuts.readSelection.empty":
+    "Markiere Text in einer App, die Zugriff auf die Auswahl erlaubt. Versuche es dann erneut.",
+  "settings.shortcuts.readSelection.tooLong": "Markiere höchstens 100.000 Zeichen auf einmal.",
+  "settings.shortcuts.readSelection.unsupported": "Supertonic kann diese Sprache nicht vorlesen.",
+  "settings.shortcuts.readSelection.failed": "Der ausgewählte Text konnte nicht vorgelesen werden.",
   "settings.shortcuts.command.newThread": "Neuer Thread",
   "settings.shortcuts.command.previousThread": "Vorheriger Thread",
   "settings.shortcuts.command.nextThread": "Nächster Thread",
+  "settings.shortcuts.command.previousAgent": "Vorheriger Agent",
+  "settings.shortcuts.command.nextAgent": "Nächster Agent",
   "settings.shortcuts.command.newAgent": "Neuer Agent",
   "settings.shortcuts.command.globalSearch": "Alles durchsuchen",
   "settings.shortcuts.command.searchChat": "Im Chat suchen",
   "settings.shortcuts.command.focusComposer": "Nachrichtenfeld fokussieren",
+  "settings.shortcuts.command.toggleDictation": "Diktieren starten oder stoppen",
   "settings.shortcuts.command.back": "Zurück",
   "settings.shortcuts.command.forward": "Vorwärts",
   "settings.shortcuts.command.toggleSidebar": "Seitenleiste ein- oder ausblenden",
   "settings.shortcuts.command.showShortcuts": "Tastenkürzel anzeigen",
   "settings.shortcuts.command.openSettings": "Einstellungen öffnen",
   "settings.shortcuts.command.stopAllAgents": "Alle Agenten stoppen",
+  "settings.shortcuts.command.switchAgent": "Agent wechseln",
   "settings.shortcuts.command.switchServer": "Server wechseln",
   "settings.shortcuts.command.zoom": "Zoom",
   "settings.shortcuts.refused.invalid": "Füge eine Sondertaste hinzu",
@@ -982,10 +1036,13 @@ export const messages = {
   "settings.voice.model.senseVoice.description":
     "Schnell. Chinesisch, Kantonesisch, Japanisch, Koreanisch und Englisch.",
   "settings.voice.model.zipformerThai.description": "Schnell. Nur Thai. Kleiner Download.",
+  "settings.voice.model.lomasubOpen.description": "Weniger Fehler als Zipformer Thai. Nur Thai. Langsamer.",
   "settings.voice.language.findsItself":
     "Dieses Modell erkennt die gesprochene Sprache selbst. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
   "settings.voice.language.thaiOnly":
     "Zipformer Thai erkennt nur Thai. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
+  "settings.voice.language.lomasubThaiOnly":
+    "Lomasub-open erkennt nur Thai. Um eine Sprache festzulegen, verwende Whisper, Cohere oder ElevenLabs.",
   "settings.voice.languages.title": "Bevorzugte Sprachen",
   "settings.voice.languages.description": "Modelle, die diese Sprachen gut können, stehen oben als Vorschlag.",
   "settings.voice.languages.edit": "Bevorzugte Sprachen bearbeiten",

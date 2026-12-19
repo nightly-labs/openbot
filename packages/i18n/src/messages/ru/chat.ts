@@ -277,6 +277,9 @@ export const messages = {
   "chat.marker.marketplaceSuggestion": "Предложено приложение из маркетплейса",
   "chat.marker.settingLink": "Показан параметр",
   "chat.marker.dashboardPage": "Показана страница Панели",
+  "chat.marker.customWidgetCreated":
+    "Создан виджет экрана «Домой» {name}. Откройте OpenBot на телефоне, чтобы добавить его.",
+  "chat.marker.customWidgetUpdated": "Виджет экрана «Домой» {name} изменён. Телефон показывает изменение.",
   "chat.dashboardPage.created": "Новая страница Панели",
   "chat.dashboardPage.updated": "Обновлённая страница Панели",
   "chat.dashboardPage.shown": "Страница Панели",
@@ -345,6 +348,24 @@ export const messages = {
     other: "Запусков: {count}",
   },
   "chat.marker.runGroup.timeRange": "{start}–{end}",
+  "chat.marker.activityGroup.earlier": {
+    one: "{count} предыдущее обновление",
+    few: "{count} предыдущих обновления",
+    many: "{count} предыдущих обновлений",
+    other: "{count} предыдущего обновления",
+  },
+  "chat.marker.activityGroup.show": {
+    one: "Показать {count} предыдущее обновление",
+    few: "Показать {count} предыдущих обновления",
+    many: "Показать {count} предыдущих обновлений",
+    other: "Показать {count} предыдущего обновления",
+  },
+  "chat.marker.activityGroup.hide": {
+    one: "Скрыть {count} предыдущее обновление",
+    few: "Скрыть {count} предыдущих обновления",
+    many: "Скрыть {count} предыдущих обновлений",
+    other: "Скрыть {count} предыдущего обновления",
+  },
   "chat.marker.runGroup.show": {
     one: "Показать {count} запуск задачи {name}",
     few: "Показать {count} запуска задачи {name}",
