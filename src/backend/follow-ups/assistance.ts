@@ -37,6 +37,7 @@ export interface AssistanceHost {
   read(memberId: string): FollowUpState;
   save(memberId: string, state: FollowUpState, notify: boolean): void;
   allowed(memberId: string, id: string): boolean;
+  reviewing(memberId: string): boolean;
   holding(memberId: string, id: string): boolean;
   messages(memberId: string, id: string, ids: string[]): ConversationMessage[];
   emit(memberId: string, state: FollowUpState, alert: boolean, posts: FollowUpPost[]): void;
@@ -312,6 +313,7 @@ export class Assistance {
     const blocked = current ? this.#blocked(memberId, state, saved) : new Set<string>();
     const schedule = this.#schedule(memberId, state, saved, blocked);
     const redact = this.options.redact;
+    const held = state.pending.find((signal) => signal.sharedHold)?.sharedHold;
     const issue = !id
       ? null
       : !allowed
@@ -362,7 +364,7 @@ export class Assistance {
         !current || !state.settings.enabled
           ? null
           : ([schedule.next, pending ? state.reviewAt : null].filter((at) => at !== null).sort()[0] ?? null),
-      issue,
+      issue: issue ?? held?.reason ?? null,
       pending,
       usage: {
         reviews: usage.reviews,
@@ -386,21 +388,35 @@ export class Assistance {
   settle(reservation: Reservation, model: AssistanceModel) {
     const measured = model.measured(reservation.agentId, reservation.id, reservation.since);
     if (!measured) return;
-    this.store.settle(reservation, this.host.now(), measured);
-    if (reservation.limited && measured.costUsd !== null) this.#wakeDeferred(reservation.providerKey, true);
+    const limited = this.store.settle(reservation, this.host.now(), measured);
+    if (limited && measured.costUsd !== null) this.#wakeDeferred(reservation.providerKey, true);
   }
 
-  reconcileUsage(memberId: string) {
+  reconcileUsage(memberId?: string, state?: FollowUpState) {
     const model = this.options.assistance;
-    if (!model || this.#running.has(memberId)) return;
-    const saved = this.store.read(memberId, this.host.now());
-    if (!saved?.unsettled.length) return;
+    if (!model) return;
+    const now = this.host.now();
+    const members = new Set(memberId ? [memberId] : this.store.unsettledMembers(now, null));
+    const current = memberId ? this.store.read(memberId, now) : null;
+    const blocked = new Set<string>();
+    for (const { sharedHold } of state?.pending ?? []) {
+      if (sharedHold?.reason === "usage") blocked.add(sharedHold.account);
+    }
+    if (current?.issue === "usage" && current.providerKey) blocked.add(current.providerKey);
+    for (const key of blocked) {
+      for (const id of this.store.unsettledMembers(now, key)) members.add(id);
+    }
     const accounts = new Set<string>();
-    for (const entry of saved.unsettled) {
-      const measured = model.measured(entry.agentId, entry.id, entry.since);
-      if (!measured) continue;
-      this.store.settle({ ...entry, memberId, day: saved.usage.day, limited: true }, this.host.now(), measured);
-      if (measured.costUsd !== null) accounts.add(entry.providerKey);
+    for (const id of members) {
+      if (this.host.reviewing(id)) continue;
+      const saved = id === memberId ? current : this.store.read(id, now);
+      if (!saved) continue;
+      for (const entry of saved.unsettled) {
+        const measured = model.measured(entry.agentId, entry.id, entry.since);
+        if (!measured) continue;
+        this.store.settle({ ...entry, memberId: id, day: saved.usage.day }, now, measured);
+        if (measured.costUsd !== null) accounts.add(entry.providerKey);
+      }
     }
     for (const key of accounts) this.#wakeDeferred(key, true);
   }

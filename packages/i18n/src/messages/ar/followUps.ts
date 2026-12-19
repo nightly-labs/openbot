@@ -87,6 +87,7 @@ export const messages = {
   "followUps.pending": "بانتظار المراجعة · {total}",
   "followUps.provider": "تعذّر على النموذج إكمال المراجعة. سيحاول OpenBot مرة أخرى لاحقًا.",
   "followUps.capacity": "بانتظار وكيل متاح.",
+  "followUps.budget": "بلغت الحد اليومي للمراجعات. ستُستأنف المراجعات غدًا.",
   "followUps.mailIssue": "تعذّر التحقق من البريد. تحقق من اتصال صندوق البريد.",
   "followUps.gitIssue": "تعذّر فحص GitHub. تحقق من صلاحية الوصول إلى المستودع.",
   "followUps.alert": "هناك عنصر يتطلب انتباهك.",

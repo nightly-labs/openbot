@@ -87,6 +87,7 @@ export const messages = {
   "followUps.pending": "검토 대기 중 · {total}",
   "followUps.provider": "모델이 검토를 완료하지 못했어요. OpenBot이 나중에 다시 시도해요.",
   "followUps.capacity": "사용 가능한 에이전트를 기다리고 있어요.",
+  "followUps.budget": "하루 검토 한도에 도달했어요. 내일 다시 확인해요.",
   "followUps.mailIssue": "이메일을 확인할 수 없습니다. 메일함 연결을 확인하세요.",
   "followUps.gitIssue": "GitHub를 확인하지 못했어요. 저장소 접근 권한을 확인하세요.",
   "followUps.alert": "확인이 필요한 항목이 있어요.",

@@ -244,7 +244,8 @@ keeps the script name.
 A follow-up belongs to a person. The list includes all connected servers that support
 `follow-ups-v1`. Each host keeps its own records under the local member ID. The client joins
 the lists in memory, using the server ID and item ID together. It ranks up to three items for
-Today. A pinned item comes first. An imminent deadline takes priority over a missed deadline.
+Today. For one hour, the host keeps the items from the latest private alert in Today.
+Pinned items have priority for the remaining places. An imminent deadline takes priority over a missed deadline.
 For new tasks without a date, replies, blockers, and promises come before suggestions for a goal.
 For undated work of equal priority, the first item from each server comes before a second item
 from the same server.
@@ -426,13 +427,18 @@ reply check can verify new mail immediately. Check now skips the wait for more m
 It keeps provider retry times and spending limits in effect. If the owner sets a shared
 budget for a provider account, each agent on that account reserves the estimated cost before
 it sends a review. Standard reviews use the shared budget only. The primary agent also
-checks the member's budget. A change to the shared budget wakes affected reviews.
+checks the member's budget. The host records costs for all reviews, including reviews
+before the owner sets a budget that day. It waits for the review to finish before it
+uses the cost report. At startup and on a retry it checks for saved charges from other
+members of the same provider account. A change to the shared budget wakes affected reviews.
 
 The server keeps the full number of standard reviews locally. The released
 `follow-ups-v1` response can report only the first 12 in `reviewsToday`. This field never
-controls scheduling. Updated clients omit the counter. They can still show a pause that
-an older server reports. At startup an updated server resumes work that the old daily
-limit held until midnight.
+controls scheduling. Older clients can still show a fixed limit of 12 for an updated
+server. Updated clients omit the counter. They use the old `budget` reason only for
+the daily limit on an older server. Updated servers send spending issues through
+`proactive-assistance-v1`, including for members with no primary agent. At startup
+an updated server resumes work that the old daily limit held until midnight.
 
 The personal switch, topic codes, alert hours and time zone use the account profile.
 `PUT /v1/me/follow-ups` accepts only the current revision. A stale write returns 409. The

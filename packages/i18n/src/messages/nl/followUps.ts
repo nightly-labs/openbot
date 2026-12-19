@@ -89,6 +89,7 @@ export const messages = {
   "followUps.pending": "Wachten op controle · {total}",
   "followUps.provider": "Het model kon de controle niet afronden. OpenBot probeert het later opnieuw.",
   "followUps.capacity": "Wachten op een beschikbare agent.",
+  "followUps.budget": "De dagelijkse limiet voor controles is bereikt. De controles worden morgen hervat.",
   "followUps.mailIssue": "Kan e-mail niet controleren. Controleer de verbinding met de mailbox.",
   "followUps.gitIssue": "GitHub kon niet worden gecontroleerd. Controleer de toegang tot de repository.",
   "followUps.alert": "Een actiepunt heeft je aandacht nodig.",

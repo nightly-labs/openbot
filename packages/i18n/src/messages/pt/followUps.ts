@@ -89,6 +89,7 @@ export const messages = {
   "followUps.pending": "Aguardando análise · {total}",
   "followUps.provider": "O modelo não conseguiu concluir a análise. O OpenBot tentará novamente mais tarde.",
   "followUps.capacity": "Aguardando um agente disponível.",
+  "followUps.budget": "O limite diário de análises foi atingido. As análises serão retomadas amanhã.",
   "followUps.mailIssue": "Não foi possível verificar os e-mails. Confira a conexão com a caixa de entrada.",
   "followUps.gitIssue": "Não foi possível verificar o GitHub. Confira o acesso ao repositório.",
   "followUps.alert": "Uma pendência precisa da sua atenção.",

@@ -89,6 +89,7 @@ export const messages = {
   "followUps.pending": "Pendientes de revisión · {total}",
   "followUps.provider": "El modelo no pudo terminar la revisión. OpenBot volverá a intentarlo más tarde.",
   "followUps.capacity": "Esperando a que haya un agente disponible.",
+  "followUps.budget": "Se alcanzó el límite diario de revisiones. Se reanudarán mañana.",
   "followUps.mailIssue": "No se pudo revisar el correo. Comprueba la conexión al buzón.",
   "followUps.gitIssue": "No se pudo consultar GitHub. Comprueba el acceso al repositorio.",
   "followUps.alert": "Un asunto pendiente requiere tu atención.",

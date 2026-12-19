@@ -90,6 +90,7 @@ export const messages = {
   "followUps.pending": "Noch zu prüfen · {total}",
   "followUps.provider": "Das Modell konnte die Prüfung nicht abschließen. OpenBot versucht es später erneut.",
   "followUps.capacity": "Warte auf einen verfügbaren Agenten.",
+  "followUps.budget": "Das Tageslimit ist erreicht. Die Prüfungen gehen morgen weiter.",
   "followUps.mailIssue": "E-Mails konnten nicht geprüft werden. Prüfe die Verbindung zum Postfach.",
   "followUps.gitIssue": "GitHub konnte nicht geprüft werden. Prüfe den Zugriff auf das Repository.",
   "followUps.alert": "Ein offener Punkt erfordert deine Aufmerksamkeit.",

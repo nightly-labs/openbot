@@ -91,6 +91,7 @@ export const messages = {
   "followUps.pending": "In attesa di verifica · {total}",
   "followUps.provider": "Il modello non ha completato la verifica. OpenBot riproverà più tardi.",
   "followUps.capacity": "In attesa di un agente disponibile.",
+  "followUps.budget": "Hai raggiunto il limite giornaliero di verifiche. Le verifiche riprenderanno domani.",
   "followUps.mailIssue": "Impossibile controllare le email. Verifica la connessione alla casella di posta.",
   "followUps.gitIssue": "Impossibile controllare GitHub. Verifica l’accesso al repository.",
   "followUps.alert": "Un’attività da seguire richiede la tua attenzione.",

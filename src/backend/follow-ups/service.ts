@@ -200,6 +200,7 @@ export class FollowUps implements RoutineDueSource {
       read: (id) => this.#read(id),
       save: (id, state, notify) => this.#save(id, state, notify),
       allowed: (id, agentId) => this.#canChat(id, agentId),
+      reviewing: (id) => this.#reviewing.has(id),
       holding: (id, agentId) => this.#holding(id)(agentId),
       messages: (id, agentId, ids) => this.#messages(id, agentId, ids),
       emit: (id, state, alert, posts) => this.#emit(id, state, alert, posts, alert ? ASSISTANCE_CAPABILITY : undefined),
@@ -663,6 +664,7 @@ export class FollowUps implements RoutineDueSource {
     const now = this.#now();
     const topics = state.settings.topics;
     const items = selectedItems(state);
+    const issue = state.issue === "mail" && !state.pending.some((signal) => signal.mail) ? null : state.issue;
     const showPulls = state.settings.github && topics.includes("waiting");
     const inUse = new Set([...(state.settings.agentIds ?? []), ...items.map((entry) => entry.item.agentId)]);
     if (state.settings.mailAgentId) inUse.add(state.settings.mailAgentId);
@@ -693,11 +695,10 @@ export class FollowUps implements RoutineDueSource {
       nextCheckAt: state.settings.enabled ? nextCheck(state, now, this.#deliveryChecks(memberId, state)) : null,
       reviewsToday: Math.min(reviewActivity(state, now).reviews, FOLLOW_UP_LIMITS.dailyReviews),
       issue:
-        state.pending.some((signal) => signal.mailReview) || items.some((entry) => entry.verificationFailed)
+        state.pending.some((signal) => signal.mailReview) ||
+        items.some((entry) => entry.item.state === "open" && entry.verificationFailed)
           ? "mail"
-          : state.pending.some((signal) => signal.sharedHold)
-            ? "budget"
-            : state.issue,
+          : issue,
       mailboxes: mailboxLabels(mailboxes ?? [], this.options.redact),
       githubAvailable,
     };
@@ -848,6 +849,7 @@ export class FollowUps implements RoutineDueSource {
 
   resumeLimitedReviews(): void {
     this.#background(() => this.#store.resumeLimitedReviews(iso(this.#now())));
+    this.#background(() => this.#assistance.reconcileUsage());
   }
 
   reconcile(): void {
@@ -1210,7 +1212,7 @@ export class FollowUps implements RoutineDueSource {
       state = settled;
       this.#save(memberId, state, false);
     }
-    if (state.pending.length) this.#assistance.reconcileUsage(memberId);
+    if (state.pending.length) this.#assistance.reconcileUsage(memberId, state);
     const current = () => this.#current(memberId, state.revision, active);
     const at = iso(this.#now());
     const waiting = state.settings.topics.includes("waiting");
@@ -1262,7 +1264,7 @@ export class FollowUps implements RoutineDueSource {
     const final = current();
     if (!final) return;
     const remaining = this.#stillDue(memberId, final, state, notify);
-    const alert = [...remaining].some((id) => !posted.items.has(id));
+    const alerts = new Set([...remaining].filter((id) => !posted.items.has(id)));
     if (!remaining.size && !posted.items.size) {
       this.#save(memberId, {
         ...final,
@@ -1275,8 +1277,9 @@ export class FollowUps implements RoutineDueSource {
       });
       return;
     }
-    if (alert) this.#save(memberId, this.#markAlerted(final, remaining), false);
-    this.#emit(memberId, final, alert, posted.posts);
+    const delivered = alerts.size ? this.#markAlerted(final, alerts) : final;
+    if (alerts.size) this.#save(memberId, delivered, false);
+    this.#emit(memberId, delivered, alerts.size > 0, posted.posts);
   });
 
   #markAlerted(state: FollowUpState, ids: ReadonlySet<string>): FollowUpState {
@@ -1499,6 +1502,7 @@ export class FollowUps implements RoutineDueSource {
           {
             ...other,
             verifyAt: null,
+            verificationFailed: false,
             item: { ...other.item, state: "done", updatedAt: iso(now), pinned: false, snoozedUntil: null },
           },
         ];
@@ -1509,7 +1513,6 @@ export class FollowUps implements RoutineDueSource {
       {
         ...state,
         items,
-        issue: failed ? "mail" : state.issue === "mail" ? null : state.issue,
         lastCheckedAt: failed ? state.lastCheckedAt : iso(now),
       },
       false,
@@ -1530,15 +1533,14 @@ export class FollowUps implements RoutineDueSource {
     const start = (model: string, body: string) => {
       if (!adapter) return;
       if (reservation || hold || !adapter.available(agent, model)) return null;
-      const charge = store.reserveSharedReview(memberId, agent.id, account, this.#now(), () =>
-        estimateMicros({ provider: agent.provider, model }, body, false),
-      );
+      const estimate = estimateMicros({ provider: agent.provider, model }, body, false);
+      const charge = store.reserveSharedReview(memberId, agent.id, account, this.#now(), estimate);
       if (typeof charge === "string") {
         hold = { account, reason: charge };
         return null;
       }
       reservation = charge;
-      return charge?.id;
+      return charge.id;
     };
     const response = yield* Effect.result(
       this.options.review(input, start).pipe(

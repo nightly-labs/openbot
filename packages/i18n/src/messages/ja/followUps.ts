@@ -87,6 +87,7 @@ export const messages = {
   "followUps.pending": "確認待ち · {total}",
   "followUps.provider": "モデルが確認を完了できませんでした。OpenBot は後でもう一度試します。",
   "followUps.capacity": "利用可能なエージェントを待っています。",
+  "followUps.budget": "1 日の確認回数の上限に達しました。確認は明日再開します。",
   "followUps.mailIssue": "メールを確認できませんでした。メールボックスの接続を確認してください。",
   "followUps.gitIssue": "GitHub を確認できませんでした。リポジトリへのアクセス権を確認してください。",
   "followUps.alert": "確認が必要な項目があります。",

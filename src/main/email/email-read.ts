@@ -425,6 +425,8 @@ export const earlierRecipient = Effect.fn("EmailRead.earlierRecipient")(function
           !message ||
           !envelope ||
           envelope.from?.length !== 1 ||
+          envelope.cc?.length ||
+          envelope.bcc?.length ||
           messageIds(envelope.messageId)[0] !== parent ||
           !messageTime(message) ||
           messageTime(message) >= incoming.at ||

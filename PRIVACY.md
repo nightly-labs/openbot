@@ -1369,7 +1369,9 @@ The server shows the model before you save. There is no default daily token limi
 You can set a spending limit for this agent. The server checks an estimate
 before each request. The final charge can be higher. A server owner can also set a shared
 limit for a provider account. This limit applies to Proactivity reviews by all agents that
-use that account on the server. The owner can see the total cost.
+use that account on the server. The server counts reported costs even when there is
+no spending limit. The owner can see the total cost. An older app can still show a
+limit of 12 reviews a day after the server update. That limit no longer applies.
 
 The server checks changes to your selected sources. It can compare two plans in one or two messages.
 For a possible conflict, the model provider can receive both redacted statements, the local times

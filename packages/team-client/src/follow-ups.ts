@@ -259,7 +259,7 @@ export function withFollowUpTopic(
 
 export const issueLabel = {
   provider: "followUps.provider",
-  budget: "followUps.spendingPause",
+  budget: "followUps.budget",
   capacity: "followUps.capacity",
   mail: "followUps.mailIssue",
   github: "followUps.gitIssue",
@@ -460,7 +460,7 @@ export function followUpSourceStatus(group: FollowUpGroup, t: FollowUpTranslate,
   if (!snapshot || group.failed || !group.online) return null;
   if (!snapshot.included || !snapshot.settings.enabled) return t("followUps.paused");
   if (snapshot.issue) return t(issueLabel[snapshot.issue]);
-  if (assistance?.issue && assistance.settings.agentId) return t(assistanceIssueLabel[assistance.issue]);
+  if (assistance?.issue) return t(assistanceIssueLabel[assistance.issue]);
   if (group.hasAssistance && !assistance) return t("error.agent.followUpsRead");
   if (snapshot.reviewing) return t("followUps.reviewing");
   if (snapshot.pending) return t("followUps.pending", { total: format.number(snapshot.pending) });

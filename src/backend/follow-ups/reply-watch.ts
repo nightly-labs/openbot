@@ -1,4 +1,8 @@
-import type { FollowUpItem, FollowUpSettings } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import {
+  FOLLOW_UP_LIMITS,
+  type FollowUpItem,
+  type FollowUpSettings,
+} from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { translateFor } from "@openbot/i18n";
 import { compactMail, safeOfferText, withdrawsApproval } from "./assistance-evidence";
 import { conflictLocale, languageOf, wrongLanguage } from "./assistance-language";
@@ -57,7 +61,7 @@ export function replyWatch(
   const language = languageOf(item.evidence);
   const draft =
     finding.draft && safeOfferText(finding.draft) && !(language && wrongLanguage(finding.draft, language))
-      ? redact(finding.draft)
+      ? item.draft
       : null;
   return { ...wait, mailboxId, draft };
 }
@@ -137,7 +141,7 @@ export function finishWatches(state: FollowUpState, now: number, replyId?: strin
       : wait.kind === "approval"
         ? t("followUps.replyApproved", params)
         : t("followUps.replyReceived", params);
-    const draft = arrived ? null : (wait.draft ?? t("followUps.replyRequest", params));
+    const draft = arrived ? null : (wait.draft ?? t("followUps.replyRequest", params)).slice(0, FOLLOW_UP_LIMITS.draft);
     const settledAt = iso(arrived ? now : end);
     changed = true;
     return {

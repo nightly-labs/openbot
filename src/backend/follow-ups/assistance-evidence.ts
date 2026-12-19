@@ -555,16 +555,18 @@ export function reviewBatch(inputs: readonly Input[]) {
     });
   const bytes = (entry: Input) => Buffer.byteLength(JSON.stringify(entry.text));
   if (onePlan) {
-    const kept = new Set([first, last]);
-    const closure = inputs.findLast(({ text }) => closesPlan(text));
-    if (closure) kept.add(closure);
-    let remaining = 14000 - [...kept].reduce((total, entry) => total + bytes(entry), 0);
-    for (const entry of inputs.slice(-5)) {
-      if (kept.has(entry) || bytes(entry) > remaining) continue;
-      kept.add(entry);
-      remaining -= bytes(entry);
+    const updates = new Map<string, Input>();
+    for (const entry of inputs) {
+      const { text } = entry;
+      const key =
+        hasWork(text) || eventMention(text) || clockTime(text) || words(text).some(calendarDayWord)
+          ? text
+          : text.replace(/\s+\p{Nd}+(?=[.!。]?$)/u, " #");
+      updates.set(key, entry);
     }
-    return { sources: inputs.filter((entry) => kept.has(entry)), deferred: [] };
+    const kept = new Set([first, ...updates.values(), ...inputs.slice(-5)]);
+    if (kept.size <= 12 && [...kept].reduce((total, entry) => total + bytes(entry), 0) <= 14000)
+      return { sources: inputs.filter((entry) => kept.has(entry)), deferred: [] };
   }
   let remaining = 14000;
   let length = 0;

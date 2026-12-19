@@ -88,6 +88,7 @@ export const messages = {
   "followUps.pending": "等待檢查 · {total}",
   "followUps.provider": "模型未能完成檢查。OpenBot 稍後會重試。",
   "followUps.capacity": "正在等待可用的助手。",
+  "followUps.budget": "已達到每日檢查次數上限。明天將恢復檢查。",
   "followUps.mailIssue": "無法檢查郵件。請檢查電子郵件連線。",
   "followUps.gitIssue": "無法檢查 GitHub。請檢查儲存庫存取權限。",
   "followUps.alert": "有一項事項需要你處理。",

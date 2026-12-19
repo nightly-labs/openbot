@@ -9,7 +9,8 @@ import {
   CONTACT_FREQUENCIES,
   decodeAssistanceResponse,
 } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
-import { TRANSLATED_LOCALES, type TranslatedLocale, translateFor } from "@openbot/i18n";
+import { createFormat, TRANSLATED_LOCALES, type TranslatedLocale, translateFor } from "@openbot/i18n";
+import { followUpSourceStatus } from "@openbot/team-client/follow-ups";
 import { Effect } from "effect";
 import { sideSessionUsageObserver } from "../src/backend/agent/usage-collection";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -81,10 +82,11 @@ let charge: number | null = null;
 let partial = false;
 let legacy = 0;
 const sharedSessions: string[] = [];
+let duringReview: (() => Promise<void>) | undefined;
 let hook: (request: AssistanceRequest) => void = () => {};
 let reply: (request: AssistanceRequest) => unknown = () => none;
 
-function recordUsage(sessionId: string, source = agent) {
+function usageReporter(sessionId: string, source = agent) {
   const observe = sideSessionUsageObserver(
     sessionId.startsWith("follow-up:") ? "follow-up" : "assistance-review",
     database.usage,
@@ -93,7 +95,7 @@ function recordUsage(sessionId: string, source = agent) {
     source.model,
     sessionId,
   );
-  for (const count of [1, 1, 2, 2]) {
+  return (count: number) => {
     const last = {
       inputTokens: 200,
       cachedInputTokens: 40,
@@ -112,7 +114,12 @@ function recordUsage(sessionId: string, source = agent) {
         },
       },
     });
-  }
+  };
+}
+
+function recordUsage(sessionId: string, source = agent) {
+  const report = usageReporter(sessionId, source);
+  for (const count of [1, 1, 2, 2]) report(count);
 }
 
 function open() {
@@ -159,19 +166,25 @@ function open() {
           updatedAt: iso(now),
         },
       })),
-    review: (input, start) => {
-      const session = start(
-        model,
-        prompt(input, (text) => text),
-      );
-      if (session === null) return Effect.fail("unavailable");
-      if (session) {
-        sharedSessions.push(session);
-        if (usage) recordUsage(session, input.agent);
-      }
-      legacy++;
-      return Effect.succeed(none);
-    },
+    review: (input, start) =>
+      Effect.gen(function* () {
+        const session = start(
+          model,
+          prompt(input, (text) => text),
+        );
+        if (session === null) return yield* Effect.fail("unavailable");
+        if (session) {
+          sharedSessions.push(session);
+          if (usage) {
+            const report = usageReporter(session, input.agent);
+            report(1);
+            if (duringReview) yield* Effect.promise(duringReview);
+            report(2);
+          }
+        }
+        legacy++;
+        return none;
+      }),
     compose: () => Effect.die("unexpected composition"),
     turn: () => Effect.die("unexpected full turn"),
     assistance: {
@@ -279,6 +292,21 @@ async function fire(advance = MINUTE) {
 }
 async function snapshot(member = owner, change?: AssistanceChange) {
   return decodeAssistanceResponse(await runCauseEffect(service.assistance(member, change)));
+}
+async function sourceStatus(member = owner) {
+  return followUpSourceStatus(
+    {
+      id: "local",
+      name: "Local",
+      online: true,
+      snapshot: service.list(member),
+      assistance: await snapshot(member),
+      failed: false,
+    },
+    translateFor("en"),
+    createFormat("en"),
+    now,
+  );
 }
 async function choose(overrides: Partial<AssistanceSettings> = {}, member = owner) {
   const before = await snapshot(member);
@@ -706,6 +734,7 @@ try {
   hook = () => {};
   assert.equal((await snapshot()).settings.agentId, null);
   assert.equal((await snapshot()).issue, "access");
+  assert.equal(await sourceStatus(), translateFor("en")("followUps.modelPause"));
   allowed = true;
   service.reconcile();
   await fire();
@@ -2823,25 +2852,37 @@ try {
       ?.includes("I'll check in before then.");
   assert.equal(canPromise(), true);
   const beforeShared = legacy;
-  charge = 1.15;
-  await setAccountLimit(100);
+  charge = 0.35;
+  assert.equal((await snapshot()).account?.dailyLimitCents, null);
+  duringReview = async () => {
+    await snapshot(guest);
+    const active = (await snapshot()).account;
+    assert.equal(active?.unknown, 1);
+    assert.equal(active.costMicros, 0);
+    charge = 1.15;
+  };
   say("I will send the quote for P-231.", guest);
   await fire();
+  duringReview = undefined;
   assert.equal(legacy, beforeShared + 1);
   assert.equal((await snapshot()).account?.costMicros, 1150000);
   assert.equal((await snapshot(guest)).usage.reviews, 0);
+  await setAccountLimit(100);
+  pass("A settings read does not settle a running review. A new spending limit includes earlier costs on the same day");
   assert.equal(canPromise(), false);
   say("I will send the quote for P-232.", guest);
   await fire();
   assert.equal(legacy, beforeShared + 1);
-  assert.equal(service.list(guest).issue, "budget");
+  assert.equal(service.list(guest).issue, null);
+  assert.equal((await snapshot(guest)).issue, "limit");
+  assert.equal(await sourceStatus(guest), translateFor("en")("followUps.spendingPause"));
   assert.equal(service.list(guest).pending, 1);
   assert.equal(service.list(guest).reviewsToday, 1);
   assert.equal(canPromise(), false);
   service = open();
   service.resumeLimitedReviews();
   await fire();
-  assert.equal(service.list(guest).issue, "budget");
+  assert.equal((await snapshot(guest)).issue, "limit");
   assert.equal(legacy, beforeShared + 1);
   const second = { ...agent, id: "lee", name: "Lee", threadId: "main-lee" };
   const independent = { ...agent, id: "kim", name: "Kim", threadId: "main-kim", providerAccountId: "separate" };
@@ -2852,7 +2893,7 @@ try {
   await fire();
   assert.equal(legacy, beforeShared + 2);
   assert.equal(service.list(owner).pending, 1);
-  assert.equal(service.list(owner).issue, "budget");
+  assert.equal((await snapshot()).issue, "limit");
   assert.equal((await snapshot()).account?.costMicros, 1150000);
   await setAccountLimit(null);
   await fire();
@@ -2878,19 +2919,42 @@ try {
   say("I will send the quote for P-236.", owner, second);
   await fire();
   assert.equal(legacy, beforeReport + 1);
-  assert.equal(service.list(owner).issue, "budget");
+  assert.equal(service.list(owner).issue, null);
+  assert.equal((await snapshot()).issue, "usage");
   assert.equal((await snapshot()).account?.unknown, 1);
   service = open();
   usage = true;
   recordUsage(reportId);
-  await snapshot(guest);
-  await fire(0);
+  await fire(15 * MINUTE);
   assert.equal(legacy, beforeReport + 2);
   assert.equal(service.list(owner).pending, 0);
   assert.equal((await snapshot()).account?.unknown, 0);
   assert.equal((await snapshot()).account?.reservedMicros, 0);
   await setAccountLimit(null);
   pass("A late cost report for a standard review releases another agent on that account without waiting for midnight");
+
+  now += DAY;
+  await setAccountLimit(500);
+  usage = false;
+  say("I will send the quote for P-239.", guest);
+  await fire();
+  const savedSession = sharedSessions.at(-1);
+  assert.ok(savedSession && savedSession !== reportId);
+  say("I need a specification for project P-240.");
+  const beforeRecovery = starts.length;
+  await fire();
+  assert.equal((await snapshot()).issue, "usage");
+  assert.equal(starts.length, beforeRecovery);
+  assert.equal(service.list(owner).nextCheckAt, iso(now + 15 * MINUTE));
+  usage = true;
+  recordUsage(savedSession);
+  service = open();
+  service.resumeLimitedReviews();
+  await fire(0);
+  assert.equal(starts.length, beforeRecovery + 1);
+  assert.equal((await snapshot()).account?.unknown, 0);
+  await setAccountLimit(null);
+  pass("A restart applies saved guest usage and releases the primary agent without a guest settings request");
 
   now += DAY;
   await setAccountLimit(100);

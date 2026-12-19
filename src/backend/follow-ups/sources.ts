@@ -262,8 +262,8 @@ export function selected(state: FollowUpState, settings: FollowUpSettings): Foll
     !mail || (mail.mailboxId === parkedMail?.mailboxId && agentId === parkedMail.agentId);
   const keepWait = (entry: FollowUpEntry) => {
     if (!entry.wait && !entry.previous?.wait) return entry;
-    const account = has(entry.item.agentId) ? settings.mailboxId : parkedMail?.mailboxId;
-    const agent = has(entry.item.agentId) ? settings.mailAgentId : parkedMail?.agentId;
+    const account = settings.mailboxId ?? parkedMail?.mailboxId;
+    const agent = settings.mailAgentId ?? parkedMail?.agentId;
     const allowed = account && agent === entry.item.agentId;
     const previous = entry.previous;
     return {

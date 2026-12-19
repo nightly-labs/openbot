@@ -90,6 +90,7 @@ export const messages = {
   "followUps.pending": "İnceleme bekleyenler · {total}",
   "followUps.provider": "Model incelemeyi bitiremedi. OpenBot daha sonra tekrar deneyecek.",
   "followUps.capacity": "Uygun bir ajan bekleniyor.",
+  "followUps.budget": "Günlük inceleme sınırına ulaşıldı. Kontroller yarın devam edecek.",
   "followUps.mailIssue": "E-posta denetlenemedi. Posta kutusu bağlantısını kontrol edin.",
   "followUps.gitIssue": "GitHub kontrol edilemedi. Depo erişimini kontrol et.",
   "followUps.alert": "Bir kayıt ilgini bekliyor.",

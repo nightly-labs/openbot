@@ -92,7 +92,7 @@ let reviewResult: (input: ReviewInput) => ReviewResult | undefined = () => undef
 let due: string | null = "2027-01-04T11:00";
 let failing = false;
 const secret = "synthetic-private-value";
-const redact = (value: string) => value.replaceAll(secret, "[redacted]");
+const redact = (value: string) => redactText(value.replaceAll(secret, "[redacted]"));
 const promise = "I will send the quote by 11:00 today.";
 
 function open(storage = database, local = true, chatQueue?: MailboxStore) {
@@ -237,6 +237,15 @@ try {
     ...snapshot(),
     mailboxes: boxes.map((box) => ({ ...box, address: redactText("sales@example.test") })),
   };
+  assert.equal(
+    followUpSourceStatus(
+      { id: "old", name: "Old host", online: true, snapshot: { ...oldHost, issue: "budget" }, failed: false },
+      english,
+      display,
+      now,
+    ),
+    english("followUps.budget"),
+  );
   const labels = followUpMailboxes(oldHost, english, display);
   assert.equal(new Set(labels.map(({ name }) => name)).size, 3);
   assert.deepEqual(
@@ -2268,10 +2277,23 @@ try {
     assert.equal(alerts(), beforeMail + 1);
     assert.deepEqual(failures, []);
     pass("A timed email alert waits until the mailbox confirms that the reply is still due");
+    mailFails = true;
+    await processAfter(HOUR);
+    assert.equal(host.list(owner).issue, "mail");
+    const dismissed = host.change(owner, { kind: "item", id: reply.id, action: "dismiss" });
+    assert.equal(dismissed.issue, null);
+    host.change(owner, { kind: "item", id: reply.id, action: "reopen" });
+    mailFails = false;
+    mail = { kind: "answered" };
+    await processAfter(HOUR);
+    assert.equal(host.list(owner).items.find((item) => item.id === reply.id)?.state, "done");
+    assert.equal(open(parkedDb).list(owner).issue, null);
+    mail = { kind: "pending", text: "Can you send a quote?" };
+    pass("A verified answer clears a previous mail failure after restart");
     now = Date.parse("2036-01-07T09:00:00Z");
     reset({ alerts: true, github: false, mailboxId: "sales", mailAgentId: "ada" });
     const waitingForLeo = "I'm waiting for Leo to reply about invoice R-952 by 14:00 today.";
-    const startWait = (id: string) => {
+    const startWait = (id: string, draft = "Hi Leo, any news on invoice R-952?", agent = "ada") => {
       reviewResult = () => ({
         items: [
           {
@@ -2282,14 +2304,14 @@ try {
             evidence: waitingForLeo,
             due: `${iso(now).slice(0, 10)}T14:00`,
             dateQuote: "14:00 today",
-            draft: "Hi Leo, any news on invoice R-952?",
+            draft,
             replaces: null,
             wait: { person: "Leo", subject: "R-952", kind: "reply" },
           },
         ],
         resolved: [],
       });
-      say(id, waitingForLeo, "ada");
+      say(id, waitingForLeo, agent);
     };
     startWait("wait-busy");
     await processAfter(MINUTE);
@@ -2357,6 +2379,26 @@ try {
     assert.equal(host.list(owner).items[0]?.draft, null);
     assert.deepEqual(failures, []);
     pass("Removing email deletes the private reply check. Reconnecting cannot restart it");
+    now = Date.parse("2036-01-09T09:00:00Z");
+    reset({ alerts: true, github: false, mailboxId: "sales", mailAgentId: "lee" });
+    const longDraft = "Hi Leo, please reply to a@b.de. ".padEnd(FOLLOW_UP_LIMITS.draft, "X");
+    assert.ok(redact(longDraft).length > FOLLOW_UP_LIMITS.draft);
+    startWait("wait-hidden", longDraft, "lee");
+    await processAfter(MINUTE);
+    assert.equal(parked.read(owner)?.items[0]?.wait?.draft, redact(longDraft).slice(0, FOLLOW_UP_LIMITS.draft));
+    hideLee(true);
+    assert.equal(host.list(owner).settings.mailboxId, null);
+    changeSources({ startHour: 10 });
+    hideLee(false);
+    assert.equal(host.list(owner).settings.mailboxId, "sales");
+    assert.equal(parked.read(owner)?.items[0]?.wait?.mailboxId, "sales");
+    await processAfter(6 * HOUR);
+    const restoredWait = open(parkedDb).list(owner);
+    assert.ok(isFollowUpSnapshot(restoredWait));
+    assert.equal(restoredWait.items[0]?.draft, redact(longDraft).slice(0, FOLLOW_UP_LIMITS.draft));
+    pass(
+      "Changing alert hours while the agent is hidden keeps its reply check. A long redacted draft survives restart",
+    );
     reset({ alerts: false, mailboxId: "sales", mailAgentId: "ada" });
     const emptyResult = () => ({ items: [], resolved: [] });
     reviewResult = emptyResult;
@@ -2497,6 +2539,16 @@ try {
     pass(
       "Twenty updates about one order take one review and keep its cancellation. Seventeen separate orders all get checked",
     );
+    const changedDeadline = "Correction to order K-566. Delivery is due at 15:00 on Friday.";
+    say("original-date", "Order K-566 is due on Monday.", "lee");
+    say("correct-date", changedDeadline, "lee");
+    for (let i = 0; i < 10; i++) say(`version-${i}`, `Order K-566. Version ${i}.`, "lee");
+    await processAfter(MINUTE);
+    const corrected = requests.at(-1)?.sources;
+    assert.equal(corrected?.[1]?.text, changedDeadline);
+    assert.equal(corrected?.at(-1)?.signal.messageId, "version-9");
+    assert.equal(host.list(owner).pending, 0);
+    pass("A deadline correction between versions of one order reaches the review in sequence");
     now = Date.parse("2036-03-03T09:50:00Z");
     reset({ mailboxId: null, mailAgentId: null });
     host.status(owner, { ...defaultFollowUpPreferences("UTC"), revision: 1, alerts: true, startHour: 8, endHour: 20 });
@@ -2522,6 +2574,27 @@ try {
     assert.equal(alerts(), beforeReminder + 1);
     pass("A routine chat review finishes in time for a pending reminder after quiet reviews");
     reviewResult = () => undefined;
+    now = Date.parse("2036-03-05T09:49:00Z");
+    reset({ alerts: true, mailboxId: null, mailAgentId: null });
+    for (const id of ["A-100", "B-200", "C-300"]) say(id, `I will send order ${id}.`, "lee");
+    await processAfter(MINUTE);
+    const pins = host.list(owner).items.map((item) => item.id);
+    assert.equal(pins.length, 3);
+    for (const id of pins) host.change(owner, { kind: "item", id, action: "pin" });
+    due = `${iso(now).slice(0, 10)}T11:00`;
+    say("pinned-quote", promise, "ada");
+    await processAfter(MINUTE);
+    const quoteId = host.list(owner).items.find((item) => item.messageId === "pinned-quote")?.id;
+    assert.ok(quoteId);
+    assert.ok(!host.list(owner).today.includes(quoteId));
+    const beforePrivate = alerts();
+    await processAfter(9 * MINUTE);
+    assert.equal(alerts(), beforePrivate + 1);
+    assert.equal(host.list(owner).today.length, 3);
+    assert.ok(host.list(owner).today.includes(quoteId));
+    await processAfter(HOUR + MINUTE);
+    assert.deepEqual(new Set(host.list(owner).today), new Set(pins));
+    pass("Today shows the new private alert with three pins and restores all three pins after one hour");
   } finally {
     parkedDb.close();
   }

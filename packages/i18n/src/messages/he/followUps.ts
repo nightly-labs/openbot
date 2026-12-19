@@ -87,6 +87,7 @@ export const messages = {
   "followUps.pending": "ממתינים לבדיקה · {total}",
   "followUps.provider": "המודל לא הצליח לסיים את הבדיקה. OpenBot ינסה שוב מאוחר יותר.",
   "followUps.capacity": "בהמתנה לסוכן זמין.",
+  "followUps.budget": "הגעת למכסת הבדיקות היומית. הבדיקות יתחדשו מחר.",
   "followUps.mailIssue": "לא ניתן לבדוק את הדוא״ל. יש לבדוק את החיבור לתיבת הדואר.",
   "followUps.gitIssue": "לא ניתן לבדוק את GitHub. יש לבדוק את הרשאות הגישה למאגר.",
   "followUps.alert": "פריט דורש את תשומת ליבך.",

@@ -86,6 +86,7 @@ export const messages = defineMessages("followUps", {
   "followUps.pending": "Waiting for review · {total}",
   "followUps.provider": "The model could not finish the review. OpenBot will try again later.",
   "followUps.capacity": "Waiting for an available agent.",
+  "followUps.budget": "The daily review limit is reached. Checks will resume tomorrow.",
   "followUps.mailIssue": "Could not check email. Check the mailbox connection.",
   "followUps.gitIssue": "Could not check GitHub. Check repository access.",
   "followUps.alert": "An item needs your attention.",

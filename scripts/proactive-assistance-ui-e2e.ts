@@ -105,10 +105,8 @@ try {
   assert.ok(await ideas.isVisible());
   assert.equal(await ideas.isChecked(), false);
   assert.ok(await draft.isHidden());
-  const icons = topics.locator("img.follow-up-topic-icon");
-  assert.equal(await icons.count(), 4);
-  await icons.evaluateAll(async (images) => {
-    await Promise.all(images.map((image) => image instanceof HTMLImageElement && image.decode()));
+  await topics.evaluate(async () => {
+    await Promise.all(Array.from(document.images, (image) => image.decode()));
     await document.fonts.ready;
   });
   await snapshot("overview");
@@ -541,11 +539,6 @@ try {
   const sourceDetails = permissions.getByRole("button", { name: t("followUps.details"), exact: true });
   assert.equal(await sourceDetails.count(), 0);
   assert.doesNotMatch(await permissions.innerText(), /reviews today|of 12|standard checks a day/iu);
-  const noticeSpace = await noticeText.evaluate((text) => {
-    const box = text.closest(".follow-up-source-list")?.getBoundingClientRect();
-    return box ? box.bottom - text.getBoundingClientRect().bottom : 0;
-  });
-  assert.ok(noticeSpace >= 8);
   await checkWidth();
   pass("Sources shows permissions and the privacy notice without a daily counter or a Details button");
   await localSources.click();

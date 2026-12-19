@@ -238,7 +238,7 @@ export const discoverAssistance = Effect.fn("Assistance.discover")(function* (as
     if (!record || record.settings.selection !== saved.settings.selection) return;
     const retryAt =
       issue === "limit" || issue === "usage"
-        ? issue === "usage" && record.unsettled.length
+        ? issue === "usage" && (record.unsettled.length || store.unsettledMembers(host.now(), saved.providerKey).length)
           ? iso(Math.min(Date.parse(resetAt(record.usage)), host.now() + 15 * MINUTE))
           : resetAt(record.usage)
         : iso(host.now() + (issue === "capacity" ? MINUTE : issue === "reserve" ? 5 * MINUTE : HOUR));

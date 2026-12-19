@@ -116,12 +116,24 @@ export function nextExpiry(state: FollowUpState): number {
 
 export function today(state: FollowUpState, now: number): string[] {
   const day = localTime(now, state.settings.timezone).slice(0, 10);
-  return state.items
+  const ranked = state.items
     .filter(({ item }) => state.settings.topics.includes(item.topic))
-    .map(({ item }) => ({ item, score: followUpRank(item, now, day) }))
-    .filter(({ score }) => score > 0)
-    .map(({ item, score }) => ({ item, score, order: followUpOrderAt(item, state.settings.timezone) }))
-    .sort((a, b) => b.score - a.score || a.order - b.order || b.item.updatedAt.localeCompare(a.item.updatedAt))
+    .map(({ item, privateAlerted, notified, notifiedAt }) => ({
+      item,
+      score: followUpRank(item, now, day),
+      order: followUpOrderAt(item, state.settings.timezone),
+      alert: privateAlerted && notified && notifiedAt ? Date.parse(notifiedAt) : 0,
+    }))
+    .filter(({ score }) => score > 0);
+  const latest = Math.max(now - HOUR, ...ranked.map(({ alert }) => alert));
+  return ranked
+    .sort(
+      (a, b) =>
+        Number(b.alert === latest) - Number(a.alert === latest) ||
+        b.score - a.score ||
+        a.order - b.order ||
+        b.item.updatedAt.localeCompare(a.item.updatedAt),
+    )
     .slice(0, 3)
     .map(({ item }) => item.id);
 }
