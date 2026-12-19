@@ -20,6 +20,7 @@ import { mediaFile, messageFileCopy, writeMediaFile } from "./use-media-file";
 export interface OpenMessageFile {
   code: (text: string) => (() => void) | null;
   link: (href: string) => (() => void) | null;
+  image: (href: string) => (() => void) | null;
 }
 
 export const ChatFileActionsContext = createContext<OpenMessageFile | undefined>(undefined);
