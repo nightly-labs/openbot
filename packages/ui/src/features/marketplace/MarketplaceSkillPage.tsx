@@ -47,7 +47,9 @@ function useSkillStatus(model: () => MarketplaceModel) {
     if (have.some((agent) => outdated(model().installedSkill(agent.id, skillId), version)))
       return { status: "attention", label: t("marketplace.skills.state.update") };
     if (have.length === 0) return { status: "idle", label: t("marketplace.skills.status.notAdded") };
-    return { status: "connected", label: t("marketplace.skills.status.on", { agents: words.agentNames(have) }) };
+    const on = have.filter((agent) => isOn(model().installedSkill(agent.id, skillId)));
+    if (on.length === 0) return { status: "idle", label: t("marketplace.skills.state.off") };
+    return { status: "connected", label: t("marketplace.skills.status.on", { agents: words.agentNames(on) }) };
   };
 }
 
