@@ -148,6 +148,7 @@ export function TriggerNode(props: {
             <RoutineSchedulePicker
               schedule={schedule()}
               density="card"
+              timeZone={knownTimeZone(board.field(props.id, "timezone"))}
               disabled={locked()}
               onChange={changeSchedule}
               onEditEnd={board.endScheduleEdit}

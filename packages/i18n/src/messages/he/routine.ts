@@ -9,6 +9,7 @@ export const messages = {
   "routine.kind.monthly": "חודשית",
   "routine.kind.yearly": "שנתית",
   "routine.kind.custom": "מותאמת אישית",
+  "routine.kind.interval": "מרווח זמן",
 
   "routine.feed.calendarName": "שגרות OpenBot",
   "routine.feed.eventAgent": "סוכן: {name}",
@@ -102,6 +103,8 @@ export const messages = {
   "routine.picker.cronExpression": "ביטוי cron",
   "routine.picker.lateMonthDay": "מדלגים על חודשים שאין בהם יום {day}.",
   "routine.picker.cronHint": "חמישה שדות: דקה, שעה, יום בחודש, חודש, יום בשבוע.",
+  "routine.picker.intervalFirstRun": "הריצה הראשונה: {start}",
+  "routine.picker.intervalStarted": "התחלה: {start}",
 
   "routine.history.title": "היסטוריה",
   "routine.history.empty": "אין ריצות עדיין.",
@@ -300,6 +303,7 @@ export const messages = {
   "routine.trigger.monthlyDescription": "כל חודש ביום שנבחר",
   "routine.trigger.yearlyDescription": "כל שנה בתאריך שנבחר",
   "routine.trigger.customDescription": "לפי תזמון cron",
+  "routine.trigger.intervalDescription": "במרווח זמן קבוע",
   "routine.trigger.webhookDescription": "כש-Webhook הזה מקבל בקשה",
 
   "routine.webhook.url": "נקודת קצה",

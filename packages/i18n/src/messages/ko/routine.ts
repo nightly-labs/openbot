@@ -9,6 +9,7 @@ export const messages = {
   "routine.kind.monthly": "매월",
   "routine.kind.yearly": "매년",
   "routine.kind.custom": "사용자 지정",
+  "routine.kind.interval": "일정 간격",
 
   "routine.feed.calendarName": "OpenBot 루틴",
   "routine.feed.eventAgent": "에이전트: {name}",
@@ -102,6 +103,8 @@ export const messages = {
   "routine.picker.cronExpression": "Cron 표현식",
   "routine.picker.lateMonthDay": "{day}일이 없는 달에는 건너뛰어요.",
   "routine.picker.cronHint": "필드 5개: 분, 시, 일, 월, 요일.",
+  "routine.picker.intervalFirstRun": "첫 실행: {start}",
+  "routine.picker.intervalStarted": "시작: {start}",
 
   "routine.history.title": "기록",
   "routine.history.empty": "아직 실행 기록이 없어요.",
@@ -278,6 +281,7 @@ export const messages = {
   "routine.trigger.monthlyDescription": "정해진 날짜에 매월",
   "routine.trigger.yearlyDescription": "정해진 날짜에 매년",
   "routine.trigger.customDescription": "cron 일정에 따라",
+  "routine.trigger.intervalDescription": "정해진 간격으로",
   "routine.trigger.webhookDescription": "이 웹훅이 요청을 받을 때",
 
   "routine.webhook.url": "엔드포인트",

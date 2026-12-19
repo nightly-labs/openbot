@@ -87,6 +87,7 @@ const REPEAT_LABEL = {
   monthly: "mobile.agent.record.repeat.monthly",
   yearly: "mobile.agent.record.repeat.yearly",
   custom: "mobile.agent.trigger.custom",
+  interval: "mobile.agent.trigger.interval",
 } as const satisfies Record<RoutineDraftKind, MobileTextKey>;
 
 const TRIGGER_TEXT = {

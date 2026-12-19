@@ -1,13 +1,16 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import type { MobileTextKey } from "@openbot/i18n/mobile";
+import type { AppMobileMessages, MobileTextKey } from "@openbot/i18n/mobile";
 import {
   ROUTINE_EVERY_DAY,
   ROUTINE_EVERY_HOURS,
   ROUTINE_WORKDAYS,
   type RoutineDraftProblem,
+  type RoutineIntervalDraft,
   type RoutineScheduleDraft,
   routineDraftProblemCode,
   routineHourlyMinute,
+  routineIntervalStarted,
+  routineIntervalStartFormat,
   routineYearlyDaysInMonth,
   sameRoutineDays,
   toggleRoutineDay,
@@ -32,6 +35,12 @@ const PROBLEM_TEXT = {
   cronTooLong: "mobile.agent.record.problem.cronTooLong",
 } as const satisfies Record<RoutineDraftProblem, MobileTextKey>;
 
+const INTERVAL_TEXT = {
+  minutes: "mobile.agent.record.intervalMinutes",
+  hours: "mobile.agent.record.intervalHours",
+  days: "mobile.agent.record.intervalDays",
+} as const satisfies Record<RoutineIntervalDraft["unit"], keyof AppMobileMessages>;
+
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const DEFAULT_WINDOW = { start: "09:00", end: "18:00" };
@@ -41,12 +50,14 @@ export function RoutineScheduleFields({
   disabled,
   header,
   footer,
+  timeZone,
   onChange,
 }: {
   draft: RoutineScheduleDraft;
   disabled: boolean;
   header: ReactNode;
   footer?: ReactNode;
+  timeZone?: string | null | undefined;
   onChange: (draft: RoutineScheduleDraft) => void;
 }) {
   const { t, format } = useText();
@@ -229,6 +240,18 @@ export function RoutineScheduleFields({
       );
       hint = t("mobile.agent.record.cronHint");
       break;
+    case "interval": {
+      const start = format.date(new Date(draft.anchorAt), routineIntervalStartFormat(timeZone));
+      fields = (
+        <SettingsRow>
+          <Typography.Paragraph>{t(INTERVAL_TEXT[draft.unit], { amount: draft.amount })}</Typography.Paragraph>
+        </SettingsRow>
+      );
+      hint = routineIntervalStarted(draft, new Date())
+        ? t("mobile.agent.record.intervalStarted", { start })
+        : t("mobile.agent.record.intervalFirstRun", { start });
+      break;
+    }
     case "once":
       fields = (
         <>
