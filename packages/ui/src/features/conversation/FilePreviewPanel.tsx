@@ -85,6 +85,7 @@ interface FilePreviewPanelProps {
   remoteContent?: boolean | undefined;
   onOpenExternally: FileToolbarHandler;
   allowExternalOpen?: boolean;
+  downloadWhenUnsupported?: boolean;
   onDownload?: FileToolbarHandler;
   onReveal?: FileToolbarHandler | undefined;
   transfer?: FileTransferProgress | undefined;
@@ -548,6 +549,18 @@ export default function FilePreviewPanel(props: FilePreviewPanelProps) {
               >
                 {t("preview.unsupported.openExternally")}
               </Button>
+            </Show>
+            <Show when={props.downloadWhenUnsupported && props.onDownload}>
+              {(download) => (
+                <Button
+                  variant="outline"
+                  type="button"
+                  loading={busy("download")}
+                  onClick={() => runToolbarAction("download", download())}
+                >
+                  {t("preview.panel.download")}
+                </Button>
+              )}
             </Show>
           </div>
         </Show>

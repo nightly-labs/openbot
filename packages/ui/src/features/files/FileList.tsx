@@ -448,7 +448,10 @@ function FileRow(props: {
     ].filter(Boolean);
   const rowLabel = () => {
     if (selecting()) return props.file.name;
-    return canPreviewAttachment(props.file)
+    const previewable = canPreviewAttachment(props.file);
+    if (!props.opensFiles && (!previewable || !props.file.previewUrl))
+      return t("attachment.download", { name: props.file.name });
+    return previewable
       ? t("attachment.preview", { name: props.file.name })
       : t("attachment.open", { name: props.file.name });
   };
