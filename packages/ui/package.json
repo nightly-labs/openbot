@@ -636,7 +636,7 @@
     "./features/conversation/ConversationHeader": "./src/features/conversation/ConversationHeader.tsx"
   },
   "dependencies": {
-    "@betteroffice/xlsx": "0.6.1",
+    "@betteroffice/xlsx": "0.7.0",
     "@openbot/contracts": "workspace:*",
     "@kobalte/core": "catalog:",
     "class-variance-authority": "catalog:",
