@@ -153,7 +153,7 @@ function toolDefinitions(catalog: typeof BUILTIN_TOOL_CATALOG) {
     },
     {
       name: "tool_describe",
-      description: "Load schemas and guidance for up to ten qualified names or one name. Repeat for remainingNames.",
+      description: "Load schemas and guidance for up to 10 qualified names. Repeat for remainingNames.",
       shape: describeShape,
     },
     {
