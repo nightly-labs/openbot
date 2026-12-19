@@ -1,0 +1,42 @@
+{
+  "slug": "deepsearch",
+  "name": "DeepSearch",
+  "tagline": "People and company research",
+  "description": "DeepSearch lets agents research a person's public footprint from a name, phone, email, or username, compare the candidate matches instead of guessing, and build a dossier where every claim carries its source. It also researches companies, finds where a photo appears in public sources, and looks up vehicles by VIN and street addresses as places. Each user signs in to their own DeepSearch account through the browser.",
+  "category": "research",
+  "creatorName": "DeepSearch",
+  "iconUrl": "https://deepsearch.app/icon.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-find-person",
+      "text": "Find the public footprint of the person behind this email address, and compare the candidate matches before picking one."
+    },
+    {
+      "id": "prompt-dossier",
+      "text": "Build a sourced dossier on this person, and mark every claim you are unsure about."
+    },
+    {
+      "id": "prompt-company",
+      "text": "Research this company: what it does, who leads it, and where it appears in public sources."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-deepsearch-mcp",
+      "name": "DeepSearch",
+      "description": "People and company research with sources, over DeepSearch's MCP server with browser sign-in.",
+      "iconUrl": "https://deepsearch.app/icon.png",
+      "server": {
+        "name": "deepsearch",
+        "transport": "http",
+        "url": "https://deepsearch.app/api/mcp",
+        "auth": [{ "id": "deepsearch-oauth", "kind": "link", "label": "Sign in" }]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://deepsearch.app",
+  "privacyPolicyUrl": "https://deepsearch.app/privacy",
+  "termsUrl": "https://deepsearch.app/terms"
+}
