@@ -231,6 +231,12 @@
       "detailSha256": "a587a713c4a697281b8169d1067ee7d4ed02ca534d9e9264bbcc7a6e6868c7cd"
     },
     {
+      "slug": "qovery",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "08e4841caef4559cc5235b645451ae4ffd8b7cf7e7efd5da3eb2c1bc17da534f"
+    },
+    {
       "slug": "context7",
       "version": "1.0.0",
       "featured": false,

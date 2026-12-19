@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "71d92ae9ff0d3e9927db70b6c37c27fd06ab9eac8bc9a35a3a6e23bf10cc98a0",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -247,6 +247,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "a587a713c4a697281b8169d1067ee7d4ed02ca534d9e9264bbcc7a6e6868c7cd",
+    },
+    {
+      slug: "qovery",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "08e4841caef4559cc5235b645451ae4ffd8b7cf7e7efd5da3eb2c1bc17da534f",
     },
     {
       slug: "context7",
@@ -3071,6 +3077,59 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.cloud66.com",
     privacyPolicyUrl: "https://www.cloud66.com/privacy",
     termsUrl: "https://www.cloud66.com/terms",
+    skills: [],
+  },
+  qovery: {
+    slug: "qovery",
+    name: "Qovery",
+    tagline: "Environments, services and logs",
+    description:
+      "Qovery lets agents list organizations, projects, environments and services with their state, read service logs, and inspect the pods, nodes, certificates and Kubernetes events of the clusters that Qovery manages. The devops_copilot tool reads service settings and environment variables and finds why a deployment failed; it works only when Copilot is on in the Qovery Console. Each user signs in to their own Qovery account through the browser, or types a Qovery API token. The listing uses the read-only address: agents cannot deploy, change or delete anything. Agents see only what the user's Qovery role permits, and each call shows in the Qovery audit log.",
+    category: "coding",
+    creatorName: "Qovery",
+    iconUrl: "https://www.qovery.com/apple-touch-icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-inventory", text: "Which environments and services run in my Qovery projects?" },
+      { id: "prompt-failed-deploy", text: "Why did the last deployment of my staging environment fail on Qovery?" },
+      { id: "prompt-logs", text: "Read the logs of my API service on Qovery and tell me why it keeps restarting." },
+    ],
+    apps: [
+      {
+        id: "app-qovery-mcp",
+        name: "Qovery",
+        description:
+          "Environments, services, logs and clusters, over Qovery's MCP server with browser sign-in or an API token.",
+        iconUrl: "https://www.qovery.com/apple-touch-icon.png",
+        server: {
+          name: "qovery",
+          transport: "http",
+          url: "https://mcp.qovery.com/mcp",
+          auth: [
+            { id: "qovery-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "qovery-key",
+              kind: "key",
+              label: "API token",
+              fields: [
+                {
+                  id: "token",
+                  label: "API token",
+                  header: "Authorization",
+                  prefix: "Token ",
+                  hint: "Qovery Console › Organization settings › API token",
+                },
+              ],
+              docsUrl: "https://www.qovery.com/docs/copilot/mcp-server",
+              docsLabel: "Create a token",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://www.qovery.com",
+    privacyPolicyUrl: "https://www.qovery.com/privacy",
+    termsUrl: "https://www.qovery.com/terms",
     skills: [],
   },
   context7: {

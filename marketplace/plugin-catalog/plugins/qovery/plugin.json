@@ -1,0 +1,55 @@
+{
+  "slug": "qovery",
+  "name": "Qovery",
+  "tagline": "Environments, services and logs",
+  "description": "Qovery lets agents list organizations, projects, environments and services with their state, read service logs, and inspect the pods, nodes, certificates and Kubernetes events of the clusters that Qovery manages. The devops_copilot tool reads service settings and environment variables and finds why a deployment failed; it works only when Copilot is on in the Qovery Console. Each user signs in to their own Qovery account through the browser, or types a Qovery API token. The listing uses the read-only address: agents cannot deploy, change or delete anything. Agents see only what the user's Qovery role permits, and each call shows in the Qovery audit log.",
+  "category": "coding",
+  "creatorName": "Qovery",
+  "iconUrl": "https://www.qovery.com/apple-touch-icon.png",
+  "version": "1.0.0",
+  "prompts": [
+    { "id": "prompt-inventory", "text": "Which environments and services run in my Qovery projects?" },
+    { "id": "prompt-failed-deploy", "text": "Why did the last deployment of my staging environment fail on Qovery?" },
+    { "id": "prompt-logs", "text": "Read the logs of my API service on Qovery and tell me why it keeps restarting." }
+  ],
+  "apps": [
+    {
+      "id": "app-qovery-mcp",
+      "name": "Qovery",
+      "description": "Environments, services, logs and clusters, over Qovery's MCP server with browser sign-in or an API token.",
+      "iconUrl": "https://www.qovery.com/apple-touch-icon.png",
+      "server": {
+        "name": "qovery",
+        "transport": "http",
+        "url": "https://mcp.qovery.com/mcp",
+        "auth": [
+          {
+            "id": "qovery-oauth",
+            "kind": "link",
+            "label": "Sign in"
+          },
+          {
+            "id": "qovery-key",
+            "kind": "key",
+            "label": "API token",
+            "fields": [
+              {
+                "id": "token",
+                "label": "API token",
+                "header": "Authorization",
+                "prefix": "Token ",
+                "hint": "Qovery Console › Organization settings › API token"
+              }
+            ],
+            "docsUrl": "https://www.qovery.com/docs/copilot/mcp-server",
+            "docsLabel": "Create a token"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://www.qovery.com",
+  "privacyPolicyUrl": "https://www.qovery.com/privacy",
+  "termsUrl": "https://www.qovery.com/terms"
+}
