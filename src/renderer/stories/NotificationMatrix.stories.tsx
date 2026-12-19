@@ -1,14 +1,16 @@
-import type { ServerNotificationLevel } from "@openbot/contracts/ipc";
-import { Heading, SettingsSection, Toaster } from "@openbot/ui";
+import type { ServerNotificationLevel, ServerSummary } from "@openbot/contracts/ipc";
+import { Button, Heading, SettingsSection, Toaster } from "@openbot/ui";
 import {
   NotificationMatrix,
   type NotificationMatrixAgent,
   type NotificationMatrixServer,
   NotificationScopeTitle,
 } from "@openbot/ui/features/settings/NotificationMatrix";
-import { createStore } from "solid-js";
+import { createSignal, createStore, onCleanup } from "solid-js";
 import { fn } from "storybook/test";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { createNotificationLevelsStore } from "../src/features/settings/notification-levels-store";
+import { createMockOpenBot } from "./mock-openbot";
 
 const meta = {
   title: "Settings/Notification matrix",
@@ -173,3 +175,60 @@ export const ServerSetToNothing: Story = {
 export const SaveFails: Story = {
   render: () => <MatrixStory servers={[LOCAL, ACME]} failSaves />,
 };
+
+function StaleLevelReadStory() {
+  const mock = createMockOpenBot();
+  const previous = window.openbot;
+  window.openbot = mock.api;
+  onCleanup(() => {
+    mock.dispose();
+    window.openbot = previous;
+  });
+
+  const [servers, setServers] = createSignal<ServerSummary[]>([]);
+  const [ready, setReady] = createSignal(false);
+  const gate = Promise.withResolvers<void>();
+  const originalListAgents = mock.api.agent.listAgents;
+  const id = "levels-race-agent";
+  const name = "Notification fixture agent";
+  mock.api.agent.listAgents = async (serverId) => {
+    const picked = (await originalListAgents(serverId))[0];
+    await gate.promise;
+    return picked ? [{ ...picked, id, name }] : [];
+  };
+  mock.api.agent.listAgentNotificationLevels = async () => {
+    setReady(true);
+    return { server: null, agents: [{ agentId: id, level: "all" }] };
+  };
+  const levels = createNotificationLevelsStore({ visible: () => true, servers });
+  void mock.api.servers.list().then((list) => setServers(list.filter((server) => server.kind === "local")));
+
+  return (
+    <main class="foundation-story">
+      <Button
+        disabled={!ready()}
+        onClick={() => {
+          mock.emitAgentEvent({
+            type: "agent-notification-levels-changed",
+            server: null,
+            agents: [{ agentId: id, level: "nothing" }],
+          });
+          gate.resolve();
+        }}
+      >
+        Release delayed agent list
+      </Button>
+      <NotificationMatrix
+        servers={levels.matrixServers()}
+        device="computer"
+        onSetServerLevel={fn()}
+        onSetAgentLevel={levels.setAgentLevel}
+        onMute={fn()}
+        onUnmute={fn()}
+        onRetry={levels.retry}
+      />
+    </main>
+  );
+}
+
+export const StaleLevelRead: Story = { render: () => <StaleLevelReadStory /> };
