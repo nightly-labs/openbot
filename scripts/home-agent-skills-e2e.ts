@@ -69,7 +69,12 @@ try {
   await writeFile(
     join(home, ".claude", "settings.json"),
     JSON.stringify({
-      env: { ANTHROPIC_BASE_URL: "https://gateway.example", ANTHROPIC_AUTH_TOKEN: SIGN_IN_TOKEN, SPEND_LIMIT: 5 },
+      env: {
+        ANTHROPIC_BASE_URL: "https://gateway.example",
+        ANTHROPIC_AUTH_TOKEN: SIGN_IN_TOKEN,
+        SPEND_LIMIT: 5,
+        CLAUDE_CODE_EFFORT_LEVEL: "max",
+      },
       apiKeyHelper: "/usr/local/bin/key-helper",
       forceLoginMethod: "unknown-method",
       enabledPlugins: { "personal@market": true, "disabled@market": false },
@@ -171,7 +176,7 @@ try {
       hooks: undefined,
       forceLoginMethod: undefined,
     },
-    "Only the sign-in keys pass: no plugins, no hooks, no invalid login method, no value that is not text.",
+    "Only the sign-in keys pass: no plugins, no hooks, no invalid login method, no value that is not text, no effort level.",
   );
   report.checks.signInSettings = { apiKeyHelper: signInSettings.apiKeyHelper, env: Object.keys(signInSettings.env) };
 
