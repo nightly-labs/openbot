@@ -131,6 +131,7 @@ export function pickerScript(
   const pinned = new Map();
   const controls = new WeakMap();
   let pressedControl = null;
+  let pagePress = null;
   const control = (element, key, run) => {
     controls.set(element, { key, run });
     element.addEventListener("click", (event) => {
@@ -510,6 +511,8 @@ export function pickerScript(
 
   const swallow = (event) => {
     if (!picking) return;
+    const down = event.type === "pointerdown" || event.type === "mousedown";
+    if (down) pagePress = null;
     if (isOurs(event)) {
       if (event.type === "pointerdown") pressedControl = controlAt(event);
       if (PRESS_EVENT_TYPES.has(event.type)) event.stopImmediatePropagation();
@@ -517,9 +520,18 @@ export function pickerScript(
     }
     event.preventDefault();
     event.stopImmediatePropagation();
+    if (down && event.button === 0 && event.isPrimary !== false) {
+      const element = targetOf(event);
+      if (!element) return;
+      pagePress = { element, path: event.composedPath() };
+      hovered = element;
+      schedule();
+    }
   };
   const onMove = (event) => {
     if (!picking || isOurs(event)) return;
+    if (pagePress && (event.buttons & 1)) return;
+    pagePress = null;
     const element = targetOf(event);
     if (element === hovered) return;
     hovered = element;
@@ -527,13 +539,18 @@ export function pickerScript(
   };
   const onClick = (event) => {
     if (!picking) return;
+    const press = pagePress;
+    pagePress = null;
     if (isOurs(event)) {
       runPressedControl(event);
       return;
     }
     event.preventDefault();
     event.stopImmediatePropagation();
-    const element = targetOf(event);
+    const clicked = targetOf(event);
+    const matchesPress = event.detail > 0 && press?.element.isConnected &&
+      (press.path.includes(clicked) || event.composedPath().includes(press.element));
+    const element = matchesPress ? press.element : clicked;
     if (!element || element === document.documentElement || element === document.body) return;
     const pin = pins.find((entry) => pinned.get(entry.id) === element);
     if (pin) select(element, pin);
@@ -543,6 +560,7 @@ export function pickerScript(
     if (!picking || event.key !== "Escape" || isOurs(event)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    pagePress = null;
     if (selected) closeCard();
     else {
       picking = false;
@@ -550,13 +568,17 @@ export function pickerScript(
       push({ kind: "stop" });
     }
   };
-  const onLeave = (event) => {
-    if (event.relatedTarget) return;
+  const cancelPress = () => {
+    pagePress = null;
     hovered = null;
     schedule();
   };
+  const onLeave = (event) => {
+    if (!event.relatedTarget) cancelPress();
+  };
   const listeners = [
     ["pointermove", onMove],
+    ["pointercancel", cancelPress],
     ["click", onClick],
     ["pointerdown", swallow],
     ["pointerup", swallow],
@@ -598,6 +620,7 @@ export function pickerScript(
     },
     pause: () => {
       picking = false;
+      pagePress = null;
       hovered = null;
       pressedControl = null;
       document.documentElement.classList.remove("openbot-picking");
@@ -617,6 +640,7 @@ export function pickerScript(
     },
     stop: () => {
       picking = false;
+      pagePress = null;
       for (const [type, listener] of listeners) removeEventListener(type, listener, true);
       document.removeEventListener("pointerleave", onLeave, true);
       document.documentElement.classList.remove("openbot-picking");
