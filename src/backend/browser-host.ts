@@ -412,6 +412,7 @@ const USES_BACKGROUND_WINDOW =
   process.platform === "darwin" || process.platform === "win32" || process.platform === "linux";
 
 const SHOWS_VIEWS_IN_BACKGROUND = process.platform === "linux";
+const BACKGROUND_HIDE_DELAY_MS = 150;
 const PAGE_ALERT_ACCEPTED = "The page showed an alert. OpenBot pressed OK so the app stays usable. Alert text: ";
 
 function createBackgroundWindow(): BaseWindow {
@@ -620,10 +621,13 @@ export class BrowserHost {
   readonly #siteMemories: (agentId: string, hostname: string) => BrowserSiteMemory[];
   readonly #userBrowsing: BrowserUserBrowsing | null;
   readonly #hideFromWindowSwitchers: (window: BaseWindow) => void;
+  readonly #waylandBackgroundWindow: ((window: BaseWindow) => void) | undefined;
+  #backgroundHideTimer: NodeJS.Timeout | undefined;
   readonly #downloadsRoot: string;
   readonly #statePath: string;
   #stateWritePath: string;
   readonly #tabs = new Map<string, BrowserHostTab>();
+  readonly #restoringTabs = new WeakSet<BrowserHostTab>();
   readonly #closingTabDrains = new Map<string, Fiber.Fiber<void, BrowserOperationError>>();
   readonly #listeners = new Set<(...args: BrowserHostEvents["changed"]) => void>();
   readonly #documentListeners = new Set<(...args: BrowserHostEvents["documentChanged"]) => void>();
@@ -729,10 +733,12 @@ export class BrowserHost {
       siteMemories?: (agentId: string, hostname: string) => BrowserSiteMemory[];
       userBrowsing?: BrowserUserBrowsing;
       hideFromWindowSwitchers?: (window: BaseWindow) => void;
+      waylandBackgroundWindow?: (window: BaseWindow) => void;
       downloadStallMs?: number;
     } = {},
   ) {
     this.#window = window;
+    this.#waylandBackgroundWindow = SHOWS_VIEWS_IN_BACKGROUND ? options.waylandBackgroundWindow : undefined;
     if (USES_BACKGROUND_WINDOW) {
       const syncBackgroundWindow = () => {
         if (this.#syncBackgroundWindow()) this.#syncAttachedView();
@@ -778,6 +784,7 @@ export class BrowserHost {
         const tab = this.#tabs.get(tabId);
         if (!tab) return;
         tab.recording = recording;
+        this.#syncWaylandViews();
         this.#emitChanged();
       },
       {
@@ -830,6 +837,7 @@ export class BrowserHost {
       );
       if (stored.sharedThreadIds) tab.sharedThreadIds = new Set(stored.sharedThreadIds);
       if (stored.openedBy === "person") tab.openedByPerson = true;
+      this.#restoringTabs.add(tab);
       this.#tabs.set(tab.id, tab);
       this.#bindTabEvents(tab);
       tabs.push(tab);
@@ -838,7 +846,10 @@ export class BrowserHost {
     this.#syncAttachedView();
     this.#emitChanged();
 
-    for (const tab of tabs) tab.pendingRestore = () => loadSavedPage(tab);
+    for (const tab of tabs) {
+      tab.pendingRestore = () => loadSavedPage(tab);
+      this.#restoringTabs.delete(tab);
+    }
     const activeTab = this.#activeTabId ? this.#tabs.get(this.#activeTabId) : undefined;
     if (activeTab && this.#visible) yield* this.#wake(activeTab);
   }).bind(this);
@@ -848,6 +859,7 @@ export class BrowserHost {
     if (!pending) return;
     tab.pendingRestore = undefined;
     tab.sleeping = undefined;
+    this.#syncWaylandViews();
     yield* Effect.forkIn(
       enqueueTabOperation(tab, pending, true).pipe(
         Effect.ignore,
@@ -1104,6 +1116,7 @@ export class BrowserHost {
         Effect.forkIn(tab.scope, { startImmediately: true }),
       ),
     );
+    this.#syncWaylandViews();
   }
 
   #setIdleFocus(tab: BrowserHostTab, enabled: boolean): void {
@@ -1175,6 +1188,7 @@ export class BrowserHost {
             if (yield* this.#holdsUnsentText(tab)) {
               tab.sleeping = undefined;
               tab.pendingRestore = undefined;
+              this.#syncWaylandViews();
               this.#emitChanged();
               return;
             }
@@ -2798,7 +2812,10 @@ export class BrowserHost {
             }),
           ).pipe(Effect.provideService(BrowserToolQueueWait, undefined)),
         );
-        if (tab.previewCapture === capture) tab.previewCapture = undefined;
+        if (tab.previewCapture === capture) {
+          tab.previewCapture = undefined;
+          this.#syncWaylandViews();
+        }
         yield* Deferred.done(frame, result);
       }),
       tab.scope,
@@ -2861,6 +2878,7 @@ export class BrowserHost {
     };
     const stopDialog = onDialog ? dialogEngine.onDialogChange(reportDialog) : () => undefined;
     const stopEvents = () => {
+      this.#syncWaylandViews();
       stopDialog();
       if (onCursor && !tab.contents.isDestroyed()) tab.contents.off("cursor-changed", cursorChanged);
     };
@@ -2937,6 +2955,7 @@ export class BrowserHost {
       pauseUntilProtectionEnds(stopStream);
     };
     tab.viewInvalidations.add(invalidate);
+    this.#syncWaylandViews();
     if (onCursor) tab.contents.on("cursor-changed", cursorChanged);
     reportDialog();
     return yield* Effect.gen({ self: this }, function* () {
@@ -4706,7 +4725,10 @@ export class BrowserHost {
         level: "error",
         message: reload ? BROWSER_PAGE_CRASH_RELOADED : BROWSER_PAGE_CRASH_KEPT,
       });
-      if (reload) tab.pendingRestore = () => reloadCrashedPage(tab);
+      if (reload) {
+        tab.pendingRestore = () => reloadCrashedPage(tab);
+        this.#syncWaylandViews();
+      }
       this.#emitChanged();
     });
     let focusedBeforeCommit: WebContents | null = null;
@@ -4986,6 +5008,7 @@ export class BrowserHost {
   }
 
   #syncAttachedView(): void {
+    this.#syncWaylandViews();
     const tab = this.#activeTabId ? this.#tabs.get(this.#activeTabId) : null;
     const targetWindow = this.#target === "picture-in-picture" ? this.#pictureInPictureWindow : this.#window;
     if (
@@ -5084,6 +5107,7 @@ export class BrowserHost {
     if (currentParent && !currentParent.isDestroyed()) currentParent.contentView.removeChildView(view);
     parent.contentView.addChildView(view);
     this.#mountedViews.set(view, window);
+    this.#syncWaylandViews();
     view.setVisible(true);
     view.setBounds(this.#hiddenViewBounds(window));
     this.#hideView(view);
@@ -5121,7 +5145,20 @@ export class BrowserHost {
     return window !== undefined && this.#nativeParent(window) !== window;
   }
 
-  #syncBackgroundWindow(): boolean {
+  #syncWaylandViews(): void {
+    if (this.#waylandBackgroundWindow) this.#syncBackgroundWindow();
+  }
+
+  #needsBackgroundView(): boolean {
+    for (const tab of this.#tabs.values()) {
+      if (this.#mountedViews.get(tab.view) !== this.#window || tab.closing || tab.contents.isDestroyed()) continue;
+      if (tab.previewCapture || (!this.#restoringTabs.has(tab) && !tab.pendingRestore && !tab.engine.frozen))
+        return true;
+    }
+    return false;
+  }
+
+  #syncBackgroundWindow(hideAfterDelay = false): boolean {
     const window = this.#window;
     if (
       !USES_BACKGROUND_WINDOW ||
@@ -5130,7 +5167,17 @@ export class BrowserHost {
       (process.platform === "darwin" && app.isHidden())
     )
       return false;
-    const background = !window.isVisible() || window.isMinimized();
+    const hidden = !window.isVisible() || window.isMinimized();
+    const background = hidden && (!this.#waylandBackgroundWindow || this.#needsBackgroundView());
+    if (hidden && !background && this.#mainViewsInBackground && !hideAfterDelay) {
+      this.#backgroundHideTimer ??= setTimeout(() => {
+        this.#backgroundHideTimer = undefined;
+        this.#syncBackgroundWindow(true);
+      }, BACKGROUND_HIDE_DELAY_MS);
+      return false;
+    }
+    clearTimeout(this.#backgroundHideTimer);
+    this.#backgroundHideTimer = undefined;
     if (background === this.#mainViewsInBackground) return false;
     const from = this.#nativeParent(window);
     if (background) {
@@ -5147,6 +5194,7 @@ export class BrowserHost {
   #openBackgroundWindow(): BaseWindow {
     const background = createBackgroundWindow();
     this.#hideFromWindowSwitchers(background);
+    this.#waylandBackgroundWindow?.(background);
     background.once("closed", () => {
       if (this.#backgroundWindow !== background) return;
       this.#backgroundWindow = null;
@@ -5186,6 +5234,8 @@ export class BrowserHost {
   }
 
   #closeBackgroundWindow(): void {
+    clearTimeout(this.#backgroundHideTimer);
+    this.#backgroundHideTimer = undefined;
     const background = this.#backgroundWindow;
     this.#backgroundWindow = null;
     this.#mainViewsInBackground = false;
@@ -5206,6 +5256,7 @@ export class BrowserHost {
     const parent = window && this.#nativeParent(window);
     if (parent && !parent.isDestroyed()) parent.contentView.removeChildView(view);
     this.#mountedViews.delete(view);
+    this.#syncWaylandViews();
     if (this.#attachedView === view) {
       this.#attachedView = null;
       this.#attachedViewShown = false;
@@ -5246,6 +5297,7 @@ export class BrowserHost {
     const tab = this.#tabs.get(tabId);
     if (!tab) return yield* browserFailure(new Error(`Unknown browser tab: ${tabId}`));
     yield* this.#wake(tab);
+    this.#syncWaylandViews();
     tab.lastUsedAt = Date.now();
     this.#unthrottle(tab);
     return tab;

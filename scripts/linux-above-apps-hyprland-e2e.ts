@@ -17,6 +17,7 @@ const DISPLAY = ":97";
 const OVERLAY = "abc123";
 const MAIN_WINDOW = "cafe01";
 const OTHER_APP = "beef02";
+const BACKGROUND = "feed03";
 
 const decodeShown = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ pid: Schema.Number, width: Schema.Number, height: Schema.Number })),
@@ -118,6 +119,7 @@ async function stopDetached(pid: number): Promise<void> {
 }
 
 interface FakeHyprland {
+  active?: string;
   requests: string[];
   events: Socket[];
   clients: unknown[];
@@ -128,6 +130,7 @@ interface FakeHyprland {
 }
 
 function fakeAnswer(fake: FakeHyprland, text: string): string {
+  if (text === "j/activewindow") return JSON.stringify({ address: fake.active });
   if (text === "j/clients") return JSON.stringify(fake.clients);
   if (text === "j/monitors") return JSON.stringify(fake.monitors);
   if (fake.refuse.has(text)) return "error: refused by the test";
@@ -260,9 +263,15 @@ async function main(): Promise<void> {
     const output = harness.stdout;
     assert.ok(output, "the harness has a stdout pipe");
     let shownLine: string | undefined;
+    let backgroundTitle: string | undefined;
+    let restored = false;
+    let hidden = false;
     const workAreaLines: string[] = [];
     createInterface({ input: output }).on("line", (line) => {
       if (line.startsWith("@@shown ")) shownLine = line.slice(8);
+      if (line.startsWith("@@background ")) backgroundTitle = line.slice(13);
+      if (line === "@@restored") restored = true;
+      if (line === "@@hidden") hidden = true;
       if (line.startsWith("@@workarea ")) workAreaLines.push(line.slice(11));
     });
     const shown = decodeShown(await until(() => shownLine, "the overlay window to show"));
@@ -331,6 +340,70 @@ async function main(): Promise<void> {
     layerEvents.write("openlayer>>waybar\n");
     const withSideBar = decodeWorkArea(await until(() => workAreaLines[2], "the work area after a new bar opens"));
     assert.deepEqual(withSideBar.workArea, { x: 0, y: 30, width: 1240, height: 770 }, "a new bar moves the work area");
+
+    const beforeBackground = dispatches().length;
+    const backgroundCommands = () => dispatches().slice(beforeBackground);
+    fake.config = "lua";
+    fake.clients = [];
+    const reads = () => fake?.requests.filter((request) => request === "j/clients").length ?? 0;
+    const beforeConnect = reads();
+    harness.stdin?.write("background\n");
+    const title = await until(() => backgroundTitle, "the background window title");
+    const helperEvents = await until(() => fake?.events[2], "the background event connection");
+    await until(() => reads() > beforeConnect, "the check for windows mapped before the event connection");
+    const helper = {
+      ...client(BACKGROUND, shown.pid, [640, 400], false),
+      title,
+      mapped: true,
+      hidden: false,
+      floating: true,
+      xwayland: false,
+      workspace: { id: 1 },
+      focusHistoryID: 0,
+    };
+    const previous = { ...helper, address: `0x${OTHER_APP}`, pid: shown.pid + 1, focusHistoryID: 1 };
+    const mainClient = { ...helper, address: `0x${MAIN_WINDOW}`, title: "OpenBot", focusHistoryID: 2 };
+    fake.active = helper.address;
+    fake.clients = [previous, mainClient, helper];
+    const map = (address: string) => helperEvents.write(`openwindow>>${address},1,openbot,${title}\n`);
+    const beforeOther = reads();
+    map(OTHER_APP);
+    await until(() => reads() > beforeOther, "the other app with the same title");
+    map(MAIN_WINDOW);
+    await until(() => reads() > beforeOther + 1, "the main window with the same pid");
+    map(BACKGROUND);
+    await until(() => backgroundCommands().length >= 8, "the helper controls and focus restore");
+    const target = `address:${helper.address}`;
+    const props = ["no_focus", "no_anim", "no_blur", "no_shadow", "no_dim", "border_size"];
+    const lua = props.map(
+      (prop) =>
+        `dispatch hl.dsp.window.set_prop({ prop = "${prop}", value = "${prop === "border_size" ? 0 : 1}", window = "${target}" })`,
+    );
+    assert.deepEqual(backgroundCommands(), [
+      ...lua,
+      `dispatch hl.dsp.window.resize({ x = 1, y = 1, window = "${target}" })`,
+      `dispatch hl.dsp.focus({ window = "address:${previous.address}" })`,
+    ]);
+    harness.stdin?.write("restore\n");
+    await until(() => restored, "tray restore");
+    fake.config = "classic";
+    fake.active = previous.address;
+    harness.stdin?.write("hide\n");
+    await until(() => hidden, "a second close to tray");
+    const activeReads = () => fake?.requests.filter((request) => request === "j/activewindow").length;
+    map(BACKGROUND);
+    await until(() => activeReads() === 2, "the new focus check");
+    harness.stdin?.write("destroy\n");
+    await until(() => helperEvents.readableEnded || helperEvents.destroyed, "the helper connection to close");
+    assert.deepEqual(
+      backgroundCommands().slice(8),
+      [
+        lua[0],
+        ...props.map((prop) => `dispatch setprop ${target} ${prop} ${prop === "border_size" ? 0 : 1}`),
+        `dispatch resizewindowpixel exact 1 1,${target}`,
+      ],
+      "the helper maps again without taking focus from the active app",
+    );
 
     harness.stdin?.end();
     assert.equal(await once(harness), 0);

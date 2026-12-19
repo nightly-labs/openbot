@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect, Option, Schema, Semaphore } from "effect";
-import type { BrowserWindow, Display, Rectangle, Screen } from "electron";
+import type { BaseWindow, BrowserWindow, Display, Rectangle, Screen } from "electron";
 
 const logger = createOpenBotLogger("linux-hyprland-overlay");
 
@@ -30,6 +30,25 @@ const HyprlandClient = Schema.Struct({
 type HyprlandClient = typeof HyprlandClient.Type;
 
 const decodeClients = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(HyprlandClient)));
+
+const decodeBrowserClients = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Array(
+      Schema.Struct({
+        address: Schema.String,
+        pid: Schema.Number,
+        title: Schema.String,
+        xwayland: Schema.Boolean,
+        mapped: Schema.Boolean,
+        hidden: Schema.Boolean,
+        floating: Schema.Boolean,
+        workspace: Schema.Struct({ id: Schema.Number }),
+        focusHistoryID: Schema.Number,
+      }),
+    ),
+  ),
+);
+const decodeActiveWindow = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ address: Schema.String })));
 
 const HyprlandMonitor = Schema.Struct({
   x: Schema.Number,
@@ -89,8 +108,8 @@ function sameSize(client: HyprlandClient, window: BrowserWindow): boolean {
   );
 }
 
-function luaPropCommand(target: string, prop: string): string {
-  return `dispatch hl.dsp.window.set_prop({ prop = "${prop}", value = "1", window = "${target}" })`;
+function luaPropCommand(target: string, prop: string, value = "1"): string {
+  return `dispatch hl.dsp.window.set_prop({ prop = "${prop}", value = "${value}", window = "${target}" })`;
 }
 
 function classicCommands(client: HyprlandClient, target: string): string[] {
@@ -144,6 +163,90 @@ function listenToHyprlandEvents(directory: string, onEvent: (line: string) => vo
     for (const line of lines) onEvent(line);
   });
   return events;
+}
+
+const hideBrowserClient = Effect.fn("hideBrowserClient")(function* (
+  directory: string,
+  title: string,
+  address?: string,
+) {
+  const clients = decodeBrowserClients(yield* request(directory, "j/clients"));
+  if (Option.isNone(clients)) return;
+  const client = clients.value.find(
+    (item) =>
+      item.pid === process.pid &&
+      item.title === title &&
+      !item.xwayland &&
+      item.mapped &&
+      !item.hidden &&
+      (!address || item.address === address),
+  );
+  if (!client || !HYPRLAND_ADDRESS.test(client.address)) return;
+  const target = `address:${client.address}`;
+  const answer = (yield* request(directory, luaPropCommand(target, "no_focus"))).trim();
+  const classic = answer === CLASSIC_CONFIG_ANSWER;
+  if (!classic && !accepted(answer)) logger.warn("Hyprland refused to disable focus for the browser window.");
+  const commands: string[] = [];
+  if (classic) commands.push(`dispatch setprop ${target} no_focus 1`);
+  for (const prop of ["no_anim", "no_blur", "no_shadow", "no_dim", "border_size"]) {
+    const value = prop === "border_size" ? "0" : "1";
+    commands.push(classic ? `dispatch setprop ${target} ${prop} ${value}` : luaPropCommand(target, prop, value));
+  }
+  if (client.floating) {
+    commands.push(
+      classic
+        ? `dispatch resizewindowpixel exact 1 1,${target}`
+        : `dispatch hl.dsp.window.resize({ x = 1, y = 1, window = "${target}" })`,
+    );
+  }
+  for (const command of commands) {
+    if (!accepted(yield* request(directory, command))) logger.warn("Hyprland refused a browser window command.");
+  }
+  if (client.focusHistoryID !== 0) return;
+  const previous = clients.value.find(
+    (item) => item.focusHistoryID === 1 && item.workspace.id === client.workspace.id && item.mapped && !item.hidden,
+  );
+  if (!previous || !HYPRLAND_ADDRESS.test(previous.address)) return;
+  const active = decodeActiveWindow(yield* request(directory, "j/activewindow"));
+  if (Option.isNone(active) || active.value.address !== client.address) return;
+  yield* request(
+    directory,
+    classic
+      ? `dispatch focuswindow address:${previous.address}`
+      : `dispatch hl.dsp.focus({ window = "address:${previous.address}" })`,
+  );
+});
+
+export function hideHyprlandBrowserWindow(window: BaseWindow, environment: NodeJS.ProcessEnv, label: string): void {
+  const directory = hyprlandDirectory(environment);
+  if (process.platform !== "linux" || !directory) return;
+  const title = `${window.getTitle()} · ${label} · ${window.id}`;
+  window.setTitle(title);
+  let pending: AbortController | undefined;
+  const sync = (address?: string) => {
+    if (window.isDestroyed() || !window.isVisible()) return;
+    pending?.abort();
+    pending = new AbortController();
+    Effect.runFork(
+      hideBrowserClient(directory, title, address).pipe(
+        Effect.catch((error) =>
+          Effect.sync(() => logger.warn("Could not hide the browser window on Hyprland:", toLogValue(error.cause))),
+        ),
+      ),
+      { signal: pending.signal },
+    );
+  };
+  const events = listenToHyprlandEvents(directory, (line) => {
+    if (!line.startsWith(OPEN_WINDOW_EVENT) || !line.endsWith(`,${title}`)) return;
+    const address = `0x${line.slice(OPEN_WINDOW_EVENT.length).split(",", 1)[0]}`;
+    if (HYPRLAND_ADDRESS.test(address)) sync(address);
+  });
+  events.once("connect", () => sync());
+  window.on("hide", () => pending?.abort());
+  window.once("closed", () => {
+    pending?.abort();
+    events.destroy();
+  });
 }
 
 export function keepOverlayOnAllHyprlandWorkspaces(window: BrowserWindow, environment: NodeJS.ProcessEnv): void {
