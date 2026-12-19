@@ -23,7 +23,8 @@ const scriptRoot = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(scriptRoot, "..");
 const sourceRoot = join(projectRoot, "marketplace", "production-catalog");
 const defaultOutput = join(projectRoot, "out", "marketplace-production");
-const zipTimestamp = new Date("1980-01-01T00:00:00.000Z");
+const versionRecordPath = join(sourceRoot, "versions.json");
+const zipTimestamp = new Date(1980, 0, 1, 1);
 const dependencyPattern =
   /(?:\bMCP\b|\bconnectors?\b|https?:\/\/|\b(?:npm|pnpm|yarn|bun|pipx?|uv|brew|apt(?:-get)?|cargo)\s+(?:add|install)\b)/iu;
 
@@ -75,6 +76,16 @@ interface CatalogSpec {
   retiredAgents: string[];
 }
 
+interface PublishedVersion {
+  version: number;
+  sha256: string;
+}
+
+interface VersionRecord {
+  skills: Record<string, PublishedVersion>;
+  agents: Record<string, PublishedVersion>;
+}
+
 interface BuiltSkill {
   id: string;
   versionId: string;
@@ -101,11 +112,12 @@ interface BuiltSkill {
       };
 }
 
-export async function buildProductionCatalog(outputArgument?: string): Promise<string> {
+export async function buildProductionCatalog(outputArgument?: string, writeVersions = false): Promise<string> {
   const spec = await loadCatalogSpec();
   const output = resolve(outputArgument ?? join(defaultOutput, spec.catalogVersion));
   validateOutputTarget(output);
-  const version = catalogVersionNumber(spec.catalogVersion);
+  const catalogNumber = catalogVersionNumber(spec.catalogVersion);
+  const published = await loadVersionRecord();
   const license = await readFile(join(sourceRoot, "licenses", "APACHE-2.0.txt"), "utf8");
   const openbotLicense = await readFile(join(projectRoot, "LICENSE"), "utf8");
   const staging = await mkdtemp(join(tmpdir(), "openbot-production-catalog-"));
@@ -114,6 +126,7 @@ export async function buildProductionCatalog(outputArgument?: string): Promise<s
     const skillOutput = join(staging, "skills");
     await mkdir(skillOutput, { recursive: true });
     const builtSkills: BuiltSkill[] = [];
+    const skillContentHashes: [string, number, string][] = [];
 
     for (const skill of spec.skills) {
       const pack = skill.source === "openbot" ? undefined : skill.pack;
@@ -131,11 +144,15 @@ export async function buildProductionCatalog(outputArgument?: string): Promise<s
       const icon = `skills/${skill.slug}.icon.svg`;
       const artwork = utf8Bytes(createCategoryIcon(skill.category));
       await writeFile(join(staging, icon), artwork);
+      const iconSha256 = sha256(artwork);
+      const contentSha256 = sha256(JSON.stringify({ bundleSha256, category: skill.category, iconSha256 }));
+      const version = entryVersion(published.skills[skill.slug], contentSha256, catalogNumber, `Skill ${skill.slug}`);
+      skillContentHashes.push([skill.slug, version, contentSha256]);
       builtSkills.push({
         id: skillId(skill.slug),
         versionId: skillVersionId(skill.slug, version, bundleSha256),
         icon,
-        iconSha256: sha256(artwork),
+        iconSha256,
         slug: skill.slug,
         name: preview.name,
         description: preview.description,
@@ -168,12 +185,27 @@ export async function buildProductionCatalog(outputArgument?: string): Promise<s
       sources: spec.sources,
       skills: builtSkills,
     };
+    const builtAgents = spec.agents.map((agent) =>
+      buildAgent(agent, builtSkills, catalogNumber, published.agents[agent.slug]),
+    );
     const agents = {
       schemaVersion: spec.schemaVersion,
       catalogVersion: spec.catalogVersion,
-      agents: spec.agents.map((agent) => buildAgent(agent, builtSkills, version)),
+      agents: builtAgents.map(({ listing }) => listing),
       retired: { agents: spec.retiredAgents },
     };
+    const builtVersions: VersionRecord = {
+      skills: versionEntries(skillContentHashes),
+      agents: versionEntries(
+        builtAgents.map(({ listing, contentSha256 }) => [listing.slug, listing.version, contentSha256]),
+      ),
+    };
+    const versionsChanged = stableJson(published) !== stableJson(builtVersions);
+    if (versionsChanged && !writeVersions) {
+      throw new Error(
+        "Production catalog versions.json does not match the catalog. Run `bun run marketplace:build -- --write-versions` and commit it.",
+      );
+    }
     const notices = createUpstreamNotices(spec, builtSkills);
     await writeFile(join(staging, "catalog.json"), stableJson(catalog));
     await writeFile(join(staging, "agents.json"), stableJson(agents));
@@ -185,6 +217,7 @@ export async function buildProductionCatalog(outputArgument?: string): Promise<s
     );
     await writeFile(join(staging, "SHA256SUMS"), `${checksums.join("\n")}\n`);
     await publishStaging(staging, output);
+    if (versionsChanged) await writeFile(versionRecordPath, stableJson(builtVersions));
     return output;
   } finally {
     await rm(staging, { recursive: true, force: true });
@@ -412,7 +445,12 @@ function slugify(name: string): string {
   return slug;
 }
 
-function buildAgent(agent: AgentSpec, skills: BuiltSkill[], version: number) {
+function buildAgent(
+  agent: AgentSpec,
+  skills: BuiltSkill[],
+  catalogNumber: number,
+  publishedVersion: PublishedVersion | undefined,
+) {
   const selected = agent.skills.map((slug) => {
     const skill = skills.find((candidate) => candidate.slug === slug);
     if (!skill) throw new Error(`Agent ${agent.slug} references unknown skill ${slug}.`);
@@ -424,7 +462,7 @@ function buildAgent(agent: AgentSpec, skills: BuiltSkill[], version: number) {
       version: skill.version,
     };
   });
-  const snapshot = {
+  const content = {
     id: `openbot-curated-agent-${agent.slug}`,
     slug: agent.slug,
     name: agent.name,
@@ -434,15 +472,62 @@ function buildAgent(agent: AgentSpec, skills: BuiltSkill[], version: number) {
     description: agent.description,
     avatarSeed: `openbot-curated-agent-${agent.slug}`,
     avatarHue: agent.avatarHue,
-    version,
     skills: selected,
     routines: agent.routines,
   };
+  const contentSha256 = sha256(JSON.stringify(content));
+  const version = entryVersion(publishedVersion, contentSha256, catalogNumber, `Agent ${agent.slug}`);
+  const { skills: pinnedSkills, routines, ...profile } = content;
+  const snapshot = { ...profile, version, skills: pinnedSkills, routines };
   const snapshotHash = sha256(JSON.stringify(snapshot));
   return {
-    ...snapshot,
-    versionId: `openbot-curated-agent-version-${agent.slug}-v${version}-${snapshotHash.slice(0, 16)}`,
+    listing: {
+      ...snapshot,
+      versionId: `openbot-curated-agent-version-${agent.slug}-v${version}-${snapshotHash.slice(0, 16)}`,
+    },
+    contentSha256,
   };
+}
+
+function entryVersion(
+  publishedVersion: PublishedVersion | undefined,
+  contentSha256: string,
+  catalogNumber: number,
+  label: string,
+): number {
+  if (publishedVersion?.sha256 === contentSha256) return publishedVersion.version;
+  if (publishedVersion && publishedVersion.version >= catalogNumber) {
+    throw new Error(
+      `${label} changed after version ${publishedVersion.version}. Increase catalogVersion before changing content.`,
+    );
+  }
+  return catalogNumber;
+}
+
+function versionEntries(entries: [string, number, string][]): Record<string, PublishedVersion> {
+  return Object.fromEntries(
+    entries
+      .toSorted(([left], [right]) => left.localeCompare(right))
+      .map(([slug, version, contentSha256]) => [slug, { version, sha256: contentSha256 }]),
+  );
+}
+
+async function loadVersionRecord(): Promise<VersionRecord> {
+  const raw = JSON.parse(await readFile(versionRecordPath, "utf8"));
+  if (!isDynamicRecord(raw)) throw new Error("Production catalog versions.json is invalid.");
+  return { skills: parseVersionEntries(raw.skills), agents: parseVersionEntries(raw.agents) };
+}
+
+function parseVersionEntries(value: unknown): Record<string, PublishedVersion> {
+  if (!isDynamicRecord(value)) throw new Error("Production catalog versions.json is invalid.");
+  return versionEntries(
+    Object.entries(value).map(([slug, entry]) => {
+      if (!isDynamicRecord(entry) || !isNumber(entry.version) || !isString(entry.sha256)) {
+        throw new Error(`Production catalog versions.json has an invalid entry for ${slug}.`);
+      }
+      return [slug, entry.version, entry.sha256];
+    }),
+  );
 }
 
 async function loadCatalogSpec(): Promise<CatalogSpec> {
@@ -732,18 +817,23 @@ async function pathExists(path: string): Promise<boolean> {
   }
 }
 
-function parseArguments(args: string[]): string | undefined {
+const buildUsage = "Usage: bun run marketplace:build -- [--output <directory>] [--write-versions]";
+
+function parseArguments(args: string[]): { output: string | undefined; writeVersions: boolean } {
   if (args.includes("--help")) {
-    process.stdout.write("Usage: bun run marketplace:build -- [--output <directory>]\n");
+    process.stdout.write(`${buildUsage}\n`);
     process.exit(0);
   }
-  if (args.length === 0) return undefined;
-  if (args.length === 2 && args[0] === "--output" && args[1]) return args[1];
-  throw new Error("Usage: bun run marketplace:build -- [--output <directory>]");
+  const writeVersions = args.includes("--write-versions");
+  const rest = args.filter((arg) => arg !== "--write-versions");
+  if (rest.length === 0) return { output: undefined, writeVersions };
+  if (rest.length === 2 && rest[0] === "--output" && rest[1]) return { output: rest[1], writeVersions };
+  throw new Error(buildUsage);
 }
 
 if (import.meta.main) {
-  buildProductionCatalog(parseArguments(process.argv.slice(2)))
+  const { output, writeVersions } = parseArguments(process.argv.slice(2));
+  buildProductionCatalog(output, writeVersions)
     .then((output) => process.stdout.write(`Built production marketplace artifacts at ${output}.\n`))
     .catch((error) => {
       logger.error("Production catalog generation failed.", toLogValue(error));
