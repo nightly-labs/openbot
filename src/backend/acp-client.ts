@@ -94,6 +94,7 @@ import {
 } from "./agent/subagent-updates";
 import { toolProgressText } from "./agent/thread-items";
 import {
+  unlistedCatalogToolCall,
   visibleDynamicTools,
   withCatalogTools,
   withChannelTools,
@@ -2245,6 +2246,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           () => threadRef?.activeTurn?.id ?? null,
           (call, signal, detachAfterMs, subagent) => this.#callDynamicTool(call, signal, detachAfterMs, subagent),
           this.#flavor.mcpServersPerDirectory ? cwd : undefined,
+          unlistedCatalogToolCall(this.provider),
         )
         .pipe(toProviderClientOperationError),
       (mcp) =>

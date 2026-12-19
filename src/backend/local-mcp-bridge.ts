@@ -36,6 +36,14 @@ export interface DynamicToolNamespace {
   tools: DynamicToolDefinition[];
 }
 
+export interface UnlistedToolCall {
+  namespace: string;
+  tool: string;
+  arguments: unknown;
+}
+
+type UnlistedToolResolver = (namespace: string, tool: string, args: unknown) => UnlistedToolCall | null;
+
 export interface LocalMcpSession {
   readonly servers: Array<{
     type: "http";
@@ -113,6 +121,7 @@ interface BridgeMember {
   threadId: string;
   activeTurnId: () => string | null;
   namespaces: ReadonlyMap<string, DynamicToolNamespace>;
+  unlistedTool: UnlistedToolResolver | null;
   calledAt: number | null;
 }
 
@@ -162,6 +171,7 @@ export class LocalMcpBridge {
     activeTurnId: () => string | null,
     call: BridgeRoute["call"],
     directory?: string,
+    unlistedTool?: UnlistedToolResolver,
   ): Effect.fn.Return<LocalMcpSession, McpOperationError> {
     const closes = this.#closes;
     if (this.#closing) return yield* mcpFailure(new Error("The local OpenBot MCP bridge closed."));
@@ -171,6 +181,7 @@ export class LocalMcpBridge {
       threadId,
       activeTurnId,
       namespaces: new Map(namespaces.map((namespace) => [namespace.name, namespace])),
+      unlistedTool: unlistedTool ?? null,
       calledAt: null,
     };
     const routes = namespaces.map((namespace) => {
@@ -439,10 +450,14 @@ export class LocalMcpBridge {
           const member =
             route.members.find((candidate) => candidate.threadId === caller) ?? inTurn[0] ?? route.members.at(-1);
           if (!member) return yield* mcpFailure(new Error(`The ${route.namespace.name} session closed.`));
-          const tool = member.namespaces
+          const args = params.arguments ?? {};
+          const listed = member.namespaces
             .get(route.namespace.name)
             ?.tools.find((candidate) => candidate.name === params.name);
-          if (!tool) return yield* mcpFailure(new Error(`Unknown ${route.namespace.name} tool: ${params.name}`));
+          const dispatched = listed
+            ? { namespace: route.namespace.name, tool: listed.name, arguments: args }
+            : member.unlistedTool?.(route.namespace.name, params.name, args);
+          if (!dispatched) return yield* mcpFailure(new Error(`Unknown ${route.namespace.name} tool: ${params.name}`));
           if (token === route.tokens.at(-1)) member.calledAt = Date.now();
           const abandoned = new AbortController();
           const abandon = () => abandoned.abort();
@@ -468,9 +483,7 @@ export class LocalMcpBridge {
                   threadId: member.threadId,
                   turnId: member.activeTurnId() ?? randomUUID(),
                   callId: randomUUID(),
-                  namespace: route.namespace.name,
-                  tool: tool.name,
-                  arguments: params.arguments ?? {},
+                  ...dispatched,
                 },
                 abandoned.signal,
                 progressToken === undefined ? LOCAL_MCP_UNEXTENDED_DETACH_MS : undefined,
