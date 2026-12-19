@@ -5,6 +5,7 @@ import {
   isMcpKeyOnly,
   isMcpSignInCancelled,
   isMcpSignInOnHost,
+  type McpFailureKind,
   type McpServerConfig,
   type McpSignInState,
   type McpTestResult,
@@ -54,17 +55,20 @@ export type SettledTest = Exclude<McpTestState, { status: "testing" } | { status
 export function useMcpRuns(tools: () => McpServerTools) {
   const { t, sourceText, errorMessage } = useText();
 
-  function failureText(error: string): string {
+  function failureText(error: string, kind: McpFailureKind, toolCount: number): string {
+    if (kind === "sign-in-app" && tools().signIn()?.app)
+      return toolCount > 0 ? t("mcp.panel.signInAppNeededTools", { count: toolCount }) : t("mcp.panel.signInAppNeeded");
     return tools().signIn() && isMcpSignInOnHost(error) ? t("error.backend.mcpSignInRequired") : sourceText(error);
   }
 
   function settled(result: McpTestResult): SettledTest {
     if (result.error) {
       const address = mcpSignInAddress(result.error);
+      const kind = mcpFailureKind(result.error);
       return {
         status: "failed",
-        error: failureText(result.error),
-        kind: mcpFailureKind(result.error),
+        error: failureText(result.error, kind, result.toolCount),
+        kind,
         ...(address ? { address } : {}),
         ...(isMcpKeyOnly(result.error) ? { keyOnly: true as const } : {}),
       };
