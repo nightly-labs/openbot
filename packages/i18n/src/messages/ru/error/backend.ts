@@ -561,6 +561,8 @@ export const messages = {
   "error.backend.browserViewProtected": "Окно браузера защищено во время аутентификации.",
   "error.backend.browserPreviewPageChanged": "Страница браузера изменилась во время превью. Повторите попытку.",
   "error.backend.browserInputProtected": "Ввод в браузере защищён во время аутентификации.",
+  "error.backend.browserScreenshotViewportCut":
+    "Снимок экрана не смог показать всю эмулированную область просмотра, потому что размер окна браузера изменился во время съёмки. Сделайте снимок экрана ещё раз.",
   "error.backend.mcpServerHttpCredentials": "Сервер ответил: {status}. Проверьте API-ключ или другие учётные данные.",
   "error.backend.mcpServerHttpUrl":
     "Сервер ответил {status}. Проверьте URL. Ссылка могла быть неверной, устаревшей или удалённой.",

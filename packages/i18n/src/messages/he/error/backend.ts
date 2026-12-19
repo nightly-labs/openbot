@@ -522,6 +522,8 @@ export const messages = {
   "error.backend.browserTypingFocusMoved": "הדף העביר את המוקד מהיעד לפני ההקלדה. לא הוקלד דבר. יש לצלם snapshot חדש.",
   "error.backend.browserTypingFocusMovedWhileTyping":
     "הדף העביר את המוקד לפני שכל הטקסט הוקלד. רק החלק הראשון של הטקסט נמצא בשדה. יש לצלם snapshot חדש ולבדוק את השדה לפני הקלדה נוספת.",
+  "error.backend.browserScreenshotViewportCut":
+    "צילום המסך לא הצליח להציג את כל אזור התצוגה המדומה, כי גודל תצוגת הדפדפן השתנה במהלך הצילום. צלם את המסך שוב.",
   "error.backend.browserTypingSubmitSkipped":
     "הטקסט נמצא בשדה, אבל הדף העביר את המוקד, ולכן Enter לא נשלח. אין להקליד את הטקסט שוב. יש לצלם snapshot חדש.",
   "error.backend.mcpServerHttpCredentials": "השרת ענה {status}. יש לבדוק את מפתח ה-API או פרטי גישה אחרים.",

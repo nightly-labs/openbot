@@ -95,6 +95,7 @@ function expectations(measurements: Record<string, Measurement>): string[] {
     emulatedLargerThanView: hits("emulatedLargerThanView"),
     emulatedScale3: hits("emulatedScale3"),
     emulatedMobilePreset: hits("emulatedMobilePreset"),
+    emulatedMobileResizeKeepsShape: measurements.emulatedMobileResizeKeepsShape === true,
     evaluateResultChars: under("evaluateResultChars", 16_500),
     evaluateOver64KbSaysHow: measurements.evaluateOver64KbSaysHow === true,
     runScriptResultChars: under("runScriptResultChars", 16_500),

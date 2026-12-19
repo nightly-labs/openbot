@@ -574,6 +574,8 @@ export const messages = {
   "error.backend.browserViewProtected": "La vista del browser è protetta durante l’autenticazione.",
   "error.backend.browserPreviewPageChanged": "La pagina del browser è cambiata durante l’anteprima. Riprova.",
   "error.backend.browserInputProtected": "L’input del browser è protetto durante l’autenticazione.",
+  "error.backend.browserScreenshotViewportCut":
+    "Lo screenshot non ha potuto mostrare tutta l’area di visualizzazione emulata, perché la vista del browser ha cambiato dimensione durante l’acquisizione. Fai di nuovo lo screenshot.",
   "error.backend.mcpServerHttpCredentials":
     "Il server ha risposto con {status}. Verifica la chiave API o le altre credenziali.",
   "error.backend.mcpServerHttpUrl":

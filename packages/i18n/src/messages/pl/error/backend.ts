@@ -557,6 +557,8 @@ export const messages = {
   "error.backend.browserViewProtected": "Widok przeglądarki jest chroniony podczas uwierzytelniania.",
   "error.backend.browserPreviewPageChanged": "Strona przeglądarki zmieniła się podczas podglądu. Spróbuj ponownie.",
   "error.backend.browserInputProtected": "Wprowadzanie w przeglądarce jest chronione podczas uwierzytelniania.",
+  "error.backend.browserScreenshotViewportCut":
+    "Zrzut ekranu nie mógł pokazać całego emulowanego obszaru widoku, ponieważ widok przeglądarki zmienił rozmiar podczas przechwytywania. Zrób zrzut ekranu ponownie.",
   "error.backend.mcpServerHttpCredentials":
     "Serwer odpowiedział {status}. Sprawdź klucz API lub inne dane uwierzytelniające.",
   "error.backend.mcpServerHttpUrl":

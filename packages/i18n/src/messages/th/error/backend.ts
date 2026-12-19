@@ -512,6 +512,8 @@ export const messages = {
   "error.backend.browserTypingFocusMoved": "หน้าเว็บย้ายโฟกัสออกจากเป้าหมายก่อนพิมพ์ ไม่ได้พิมพ์สิ่งใด ถ่ายสแนปช็อตใหม่",
   "error.backend.browserTypingFocusMovedWhileTyping":
     "หน้าเว็บย้ายโฟกัสออกก่อนที่จะพิมพ์ข้อความครบ ในช่องมีเพียงส่วนแรกของข้อความ ถ่ายสแนปช็อตใหม่และตรวจสอบช่องก่อนพิมพ์อีกครั้ง",
+  "error.backend.browserScreenshotViewportCut":
+    "ภาพหน้าจอแสดงวิวพอร์ตที่จำลองไม่ครบ เพราะมุมมองเบราว์เซอร์เปลี่ยนขนาดระหว่างการจับภาพ ถ่ายภาพหน้าจออีกครั้ง",
   "error.backend.browserTypingSubmitSkipped":
     "ข้อความอยู่ในช่องแล้ว แต่หน้าเว็บย้ายโฟกัสออก จึงไม่ได้ส่ง Enter ห้ามพิมพ์ข้อความซ้ำ ถ่ายสแนปช็อตใหม่",
   "error.backend.mcpServerHttpCredentials": "เซิร์ฟเวอร์ตอบ {status} ตรวจสอบคีย์ API หรือข้อมูลรับรองอื่น",

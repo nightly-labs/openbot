@@ -539,6 +539,8 @@ export const messages = {
   "error.backend.browserViewProtected": "인증 중에는 브라우저 보기가 보호돼요.",
   "error.backend.browserPreviewPageChanged": "미리보기 중에 브라우저 페이지가 바뀌었어요. 다시 시도해 주세요.",
   "error.backend.browserInputProtected": "인증 중에는 브라우저 입력이 보호돼요.",
+  "error.backend.browserScreenshotViewportCut":
+    "캡처 중에 브라우저 보기 크기가 바뀌어서 스크린샷에 에뮬레이션된 뷰포트 전체를 표시하지 못했어요. 스크린샷을 다시 찍어 주세요.",
   "error.backend.mcpServerHttpCredentials": "서버가 {status}(으)로 응답했어요. API 키나 다른 자격 증명을 확인하세요.",
   "error.backend.mcpServerHttpUrl":
     "서버가 {status}(으)로 응답했어요. URL을 확인하세요. 링크가 잘못되었거나 만료되었거나 삭제되었을 수 있어요.",

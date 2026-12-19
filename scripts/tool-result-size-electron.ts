@@ -166,6 +166,61 @@ async function main(): Promise<void> {
     const snapshotImage = nativeImage.createFromDataURL(image(withImage)).getSize();
     measurements.snapshotImagePixels = `${snapshotImage.width}x${snapshotImage.height}`;
 
+    const mobile = await call("set_environment", { tabId: page.tab.id, preset: "mobile" });
+    assert.equal(mobile.success, true, text(mobile));
+    const shotsWhileResizing = async (panels: Array<{ x: number; y: number; width: number; height: number }>) => {
+      let resizing = true;
+      const resizes = (async () => {
+        for (let index = 0; resizing; index += 1) {
+          await runCauseEffect(
+            host.setVisible({ visible: true, bounds: panels[index % panels.length], target: "main" }),
+          );
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+      })();
+      const outcomes: string[] = [];
+      try {
+        for (let index = 0; index < 12; index += 1) {
+          const result = await call("screenshot", { tabId: page.tab.id });
+          if (!result.success) {
+            outcomes.push(text(result).includes("Take the screenshot again") ? "refused" : `failed:${text(result)}`);
+            continue;
+          }
+          const shot = nativeImage.createFromDataURL(image(result));
+          const size = shot.getSize();
+          const found = markedBox(shot);
+          const oneBox =
+            found !== null && Math.abs(found.left - BOX.left) <= 2 && found.bottom - found.top <= BOX.height + 2;
+          if (oneBox && size.width === 390 && size.height === 844) outcomes.push("whole");
+          else if (oneBox && size.width === 390 && size.height < 844) outcomes.push("cut");
+          else
+            outcomes.push(
+              `bad:${size.width}x${size.height}:${found ? `${found.left},${found.top},${found.bottom}` : "none"}`,
+            );
+        }
+      } finally {
+        resizing = false;
+        await resizes;
+        await runCauseEffect(host.setVisible({ visible: false }));
+      }
+      return outcomes;
+    };
+    const tallPanelShots = await shotsWhileResizing([
+      { x: 0, y: 0, width: 1500, height: 860 },
+      { x: 0, y: 0, width: 1480, height: 850 },
+    ]);
+    const shortPanelShots = await shotsWhileResizing([
+      { x: 0, y: 0, width: 1290, height: 782 },
+      { x: 0, y: 0, width: 1250, height: 762 },
+    ]);
+    measurements.emulatedMobileResizeTallPanel = tallPanelShots.join(",");
+    measurements.emulatedMobileResizeShortPanel = shortPanelShots.join(",");
+    measurements.emulatedMobileResizeKeepsShape = [...tallPanelShots, ...shortPanelShots].every((outcome) =>
+      ["whole", "cut", "refused"].includes(outcome),
+    );
+    const fill = await call("set_environment", { tabId: page.tab.id, preset: "fill" });
+    assert.equal(fill.success, true, text(fill));
+
     const evaluated = await call("evaluate", { tabId: page.tab.id, expression: LARGE_VALUE });
     measurements.evaluateValueJsonChars = JSON.stringify(await page.contents.executeJavaScript(LARGE_VALUE)).length;
     measurements.evaluateResultChars = text(evaluated).length;
