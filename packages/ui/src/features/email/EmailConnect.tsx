@@ -19,32 +19,32 @@ import {
   SelectValue,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
-import { createSignal, createStore, createUniqueId, Show } from "solid-js";
-import { EMAIL_ERROR_KEYS, EMAIL_PROVIDER_NAMES, type EmailModel } from "./email-model";
-
-interface ServerDraft {
-  host: string;
-  port: string;
-  security: EmailSecurity;
-}
+import { createEffect, createSignal, createStore, createUniqueId, Show, untrack } from "solid-js";
+import {
+  EMAIL_ERROR_KEYS,
+  EMAIL_PROVIDER_NAMES,
+  type EmailConnectDraft,
+  type EmailModel,
+  type EmailServerDraft,
+} from "./email-model";
 
 interface ConnectDraft {
   address: string;
   password: string;
   username: string;
-  imap: ServerDraft;
-  smtp: ServerDraft;
+  imap: EmailServerDraft;
+  smtp: EmailServerDraft;
 }
 
 const SECURITY_OPTIONS: EmailSecurity[] = [...EMAIL_SECURITY];
-const DEFAULT_IMAP: ServerDraft = { host: "", port: "993", security: "tls" };
-const DEFAULT_SMTP: ServerDraft = { host: "", port: "465", security: "tls" };
+const DEFAULT_IMAP: EmailServerDraft = { host: "", port: "993", security: "tls" };
+const DEFAULT_SMTP: EmailServerDraft = { host: "", port: "465", security: "tls" };
 
-function serverDraft(server: EmailServer): ServerDraft {
+function serverDraft(server: EmailServer): EmailServerDraft {
   return { host: server.host, port: String(server.port), security: server.security };
 }
 
-function serverOf(draft: ServerDraft): EmailServer | null {
+function serverOf(draft: EmailServerDraft): EmailServer | null {
   const host = draft.host.trim();
   const port = Number(draft.port.trim());
   if (host === "" || !Number.isInteger(port) || port < 1 || port > EMAIL_LIMITS.port) return null;
@@ -81,9 +81,9 @@ function SecuritySelect(props: {
 
 function ServerFields(props: {
   label: string;
-  value: ServerDraft;
+  value: EmailServerDraft;
   disabled: boolean;
-  onChange: (change: Partial<ServerDraft>) => void;
+  onChange: (change: Partial<EmailServerDraft>) => void;
   mount: HTMLElement | undefined;
 }) {
   const { t } = useText();
@@ -129,17 +129,19 @@ export function ConnectAccount(props: {
 }) {
   const { t } = useText();
   const errorId = `email-connect-error-${createUniqueId()}`;
+  const model = untrack(() => props.model);
+  const kept = model.connectDraft();
   const [draft, setDraft] = createStore<ConnectDraft>({
-    address: "",
+    address: kept?.address ?? "",
     password: "",
-    username: "",
-    imap: { ...DEFAULT_IMAP },
-    smtp: { ...DEFAULT_SMTP },
+    username: kept?.username ?? "",
+    imap: { ...(kept?.imap ?? DEFAULT_IMAP) },
+    smtp: { ...(kept?.smtp ?? DEFAULT_SMTP) },
   });
-  const [detected, setDetected] = createSignal<EmailDetectResult | null>(null);
-  const [detectedFor, setDetectedFor] = createSignal("");
+  const [detected, setDetected] = createSignal<EmailDetectResult | null>(kept?.detected ?? null);
+  const [detectedFor, setDetectedFor] = createSignal(kept?.detectedFor ?? "");
   const [detecting, setDetecting] = createSignal(false);
-  const [servers, setServers] = createSignal(false);
+  const [servers, setServers] = createSignal(kept?.servers ?? false);
   const [checking, setChecking] = createSignal(false);
   const [error, setError] = createSignal("");
 
@@ -157,6 +159,22 @@ export function ConnectAccount(props: {
     const provider = result.providerId === null ? undefined : EMAIL_PROVIDER_NAMES[result.providerId];
     return provider ? t("email.connect.found", { provider }) : t("email.connect.foundServer");
   };
+
+  createEffect(
+    (): EmailConnectDraft => {
+      const settled = !detecting();
+      return {
+        address: draft.address,
+        username: draft.username,
+        imap: { ...draft.imap },
+        smtp: { ...draft.smtp },
+        detected: settled ? detected() : null,
+        detectedFor: settled ? detectedFor() : "",
+        servers: servers(),
+      };
+    },
+    (next) => model.keepConnectDraft(next),
+  );
 
   const detect = async () => {
     const typed = address();
@@ -192,6 +210,7 @@ export function ConnectAccount(props: {
     });
     setChecking(false);
     if (code === null) {
+      model.keepConnectDraft(null);
       props.onDone?.();
       return;
     }

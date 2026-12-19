@@ -27,6 +27,10 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
     const account = selected();
     return account ? senderName(account) : "";
   };
+  const dismiss = () => {
+    view.model.keepConnectDraft(null);
+    setAdding(false);
+  };
   const pick = (next: string) => {
     if (next === ALL_INBOXES) view.showAllInboxes();
     else if (view.account(next)) view.setScope(next);
@@ -105,7 +109,7 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
         <Dialog.Root
           open
           onOpenChange={(open) => {
-            if (!open) setAdding(false);
+            if (!open) dismiss();
           }}
         >
           <Dialog.Portal>
@@ -119,7 +123,7 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
                   <Dialog.Title as="h2" class="sr-only">
                     {t("email.connect.title")}
                   </Dialog.Title>
-                  <IconButton label={t("common.close")} variant="ghost" onClick={() => setAdding(false)}>
+                  <IconButton label={t("common.close")} variant="ghost" onClick={dismiss}>
                     <X aria-hidden="true" />
                   </IconButton>
                 </header>
@@ -127,7 +131,7 @@ export function EmailAccountPicker(props: { view: EmailViewState }) {
                   model={view.model}
                   title={t("email.connect.title")}
                   onDone={() => setAdding(false)}
-                  onCancel={() => setAdding(false)}
+                  onCancel={dismiss}
                   menuMount={dialogElement()}
                 />
               </Dialog.Content>
