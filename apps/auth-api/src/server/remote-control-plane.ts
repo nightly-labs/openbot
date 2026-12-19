@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { newerAccountBookmark } from "@openbot/contracts/account-bookmark";
 import type { AccountLiveTopic } from "@openbot/contracts/account-live";
+import { isAvatarColor } from "@openbot/contracts/avatar-color";
 import {
   BILLING_PLAN_IDS,
   GOOGLE_MCP_PLANS_RAISE_LIMIT,
@@ -16,7 +17,6 @@ import {
   hostKeyHandoverStatement,
 } from "@openbot/contracts/host-key-handover";
 import { DEFAULT_TEAM_MEMBER_LIMIT } from "@openbot/contracts/input-limits";
-import { isAvatarColor } from "@openbot/contracts/ipc";
 import { isSignalHomeId } from "@openbot/contracts/ipc-host-signal-home";
 import type { MobileConnectHostBinding } from "@openbot/contracts/mobile-connect";
 import {
@@ -86,7 +86,7 @@ import {
   type ServerAppearance,
   serverAppearanceOrNull,
 } from "@openbot/contracts/team-protocol/host-appearance-v1";
-import { sourceText } from "@openbot/i18n/source-english";
+import { sourceText } from "@openbot/i18n/source-account";
 import { Context, Deferred, Effect, Fiber, Layer, Option, Result, Schema } from "effect";
 import { importJWK, type JWK, type JWTPayload, SignJWT } from "jose";
 import {
@@ -96,7 +96,7 @@ import {
   hostListCopyOn,
   primaryBookmark,
 } from "./account-live";
-import { appsD1Mode } from "./apps-d1";
+import { appsD1Mode, HOST_APPS_CHANGE_PREFIX } from "./apps-d1";
 import {
   AUTH_EVENT_RETRY_MS,
   AUTH_EVENT_SEND_CONCURRENCY,
@@ -8242,7 +8242,27 @@ function deliverBothOutboxes(
   claimOnlyWhenReplicaShowsDue: boolean,
   sweepRevokedAccounts = false,
 ) {
-  const host = Effect.gen(function* () {
+  return Effect.all(
+    [
+      deliverRemoteAuthEvents({ ...delivery, claimOnlyWhenReplicaShowsDue }),
+      deliverHostOutbox(delivery, hostOutbox, claimOnlyWhenReplicaShowsDue, sweepRevokedAccounts),
+    ],
+    { concurrency: "unbounded", discard: true },
+  );
+}
+
+export function deliverRolledBackHostEvents(bindings: RemoteAuthEventBindings, hostOutbox: D1Database, now: number) {
+  const delivery = authEventDelivery(bindings, now, (input, init) => fetch(input, init));
+  return deliverHostOutbox(delivery, primaryD1(hostOutbox), true, false);
+}
+
+function deliverHostOutbox(
+  delivery: ReturnType<typeof authEventDelivery>,
+  hostOutbox: D1Database,
+  claimOnlyWhenReplicaShowsDue: boolean,
+  sweepRevokedAccounts: boolean,
+) {
+  return Effect.gen(function* () {
     const moved = yield* Effect.exit(moveHostAppsChanges(hostOutbox, delivery.database));
     const swept = yield* Effect.exit(
       sweepRevokedAccounts
@@ -8252,10 +8272,6 @@ function deliverBothOutboxes(
     yield* deliverRemoteAuthEvents({ ...delivery, database: hostOutbox, claimOnlyWhenReplicaShowsDue, outbox: "host" });
     yield* moved;
     yield* swept;
-  });
-  return Effect.all([deliverRemoteAuthEvents({ ...delivery, claimOnlyWhenReplicaShowsDue }), host], {
-    concurrency: "unbounded",
-    discard: true,
   });
 }
 
@@ -8356,7 +8372,7 @@ const moveHostAppsChanges = Effect.fn("RemoteControlPlane.moveHostAppsChanges")(
              VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(change_id) DO NOTHING`,
           )
           .bind(
-            change.change_id,
+            HOST_APPS_CHANGE_PREFIX + change.change_id,
             change.kind,
             change.host_id,
             change.from_user_id,

@@ -12,6 +12,7 @@
     "./message": "./src/message.ts",
     "./mobile": "./src/mobile.ts",
     "./source": "./src/source-text.ts",
+    "./source-account": "./src/source-account.ts",
     "./source-english": "./src/source-english.ts"
   },
   "scripts": {

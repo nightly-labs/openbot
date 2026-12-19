@@ -989,10 +989,16 @@ function leaveAgain(target: Pair, change: StoredAppsChange) {
 
 async function appsMoveRepeats() {
   const { target, plane } = await separateRegistered();
-  await transferOwner(target, plane, OWNER, NEW_OWNER);
+  await transferOwner(target, target.plane({ drop: true }), OWNER, NEW_OWNER);
+  const [first] = waitingAppsChanges(target);
+  if (!first) throw new Error("The owner change left no host change.");
   await drain(target);
-  const [first] = storedAppsChanges(target.main, "apps_host_changes");
-  if (!first) throw new Error("The owner change moved no apps change.");
+  leaveAgain(target, first);
+  await drain(target);
+  check(
+    "two moves of a host change before the consumer runs keep one entry on main",
+    storedAppsChanges(target.main, "apps_host_changes").length === 1 && waitingAppsChanges(target).length === 0,
+  );
   const firstApplied = await applyApps(target);
   leaveAgain(target, first);
   await drain(target);
@@ -1031,12 +1037,12 @@ async function appsMoveRepeats() {
   );
   leaveAgain(target, first);
   await drain(target);
-  await applyApps(target, false);
-  const withoutTruth = siteState(target);
+  const onMain = await applyApps(target, false);
+  const afterRollback = siteState(target);
   check(
-    "without the truth option the consumer stays as before: the same old A->B change moves the sites to B again",
-    same(withoutTruth.site, [{ user_id: NEW_OWNER.id, server_id: HOST }]) && withoutTruth.moves.length === 3,
-    withoutTruth,
+    "a change that moved before rollback still checks the current owner on main when the consumer runs after rollback",
+    onMain.applied === 1 && same(afterRollback, afterStale),
+    { onMain, afterRollback },
   );
 }
 
@@ -1286,6 +1292,100 @@ async function cronGateOnUsesHostTruth() {
   );
 }
 
+async function cronAfterRollback() {
+  const { target } = await separateRegistered();
+  const host = requireHost(target);
+  const payload = JSON.stringify({ type: "remote-session-ended", hostId: HOST, sessionId: "before-rollback" });
+  host
+    .prepare(
+      "INSERT INTO host_auth_events(event_id, payload, created_at, next_attempt_at) VALUES ('before-rollback', ?, ?, ?)",
+    )
+    .run(payload, NOW, NOW);
+  host
+    .prepare(
+      `INSERT INTO host_apps_changes(change_id, kind, host_id, from_user_id, to_user_id, created_at)
+     VALUES ('before-rollback', 'transfer', ?, ?, ?, ?)`,
+    )
+    .run(HOST, OWNER.id, NEW_OWNER.id, NOW);
+  const [first] = waitingAppsChanges(target);
+  if (!first) throw new Error("The host queue has no transfer.");
+  host.exec("UPDATE host_d1_state SET truth = 'main', closed = 1, reverse = 0 WHERE id = 1");
+  target.main.prepare("UPDATE remote_hosts SET owner_user_id = ? WHERE host_id = ?").run(NEW_OWNER.id, HOST);
+  const handler = createWorkerHandler(() => new Response(null, { status: 404 }));
+  const bindings = { ...target.bindings, HOST_DB: requireHostD1(target), TRUTH_ADD_BACK_CUTS: "host-d1-read" };
+  const sweep = () => rows(host, "SELECT cursor, swept_at FROM host_account_revoke_sweep");
+  const sweepBefore = sweep();
+  const event = () =>
+    decodeRetries(
+      rows(host, "SELECT attempts, next_attempt_at FROM host_auth_events WHERE event_id = 'before-rollback'"),
+    )[0];
+  const tick = async (offset: number) => {
+    await handler.scheduled({ scheduledTime: CRON_RUN + offset, cron: SIGNAL_ENTRY_CRON }, bindings);
+    await settleSplitWork();
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = Object.assign(target.signal.fetch, { preconnect: originalFetch.preconnect });
+  try {
+    target.signal.state.status = 503;
+    await tick(0);
+    target.signal.state.status = 204;
+    await tick(30_000);
+    const pending = event();
+    check(
+      "after rollback the host event keeps its retry delay when Signal is unavailable",
+      pending?.attempts === 1 &&
+        pending.next_attempt_at === CRON_RUN + 60_000 &&
+        !delivered(target.signal).includes(payload),
+      pending,
+    );
+    await tick(61_000);
+    await tick(121_000);
+    const received = delivered(target.signal).filter((body) => body === payload).length;
+    const left = rows(host, "SELECT change_id FROM host_apps_changes");
+    const state = siteState(target);
+    check(
+      "after rollback the cron delivers the host event once and applies the app change to the owner on main",
+      received === 1 &&
+        event()?.next_attempt_at === REMOTE_AUTH_EVENT_DELIVERED &&
+        left.length === 0 &&
+        same(state.site, [{ user_id: NEW_OWNER.id, server_id: HOST }]) &&
+        same(state.moves, [{ from_user_id: OWNER.id, to_user_id: NEW_OWNER.id }]),
+      { received, left, state, event: event() },
+    );
+    target.main.prepare("UPDATE remote_hosts SET owner_user_id = ? WHERE host_id = ?").run(OWNER.id, HOST);
+    target.main
+      .prepare(
+        `INSERT INTO apps_host_changes(change_id, kind, host_id, from_user_id, to_user_id, created_at)
+         VALUES ('return-on-main', 'transfer', ?, ?, ?, ?)`,
+      )
+      .run(HOST, NEW_OWNER.id, OWNER.id, CRON_RUN + 122_000);
+    await tick(181_000);
+    leaveAgain(target, first);
+    await tick(241_000);
+    await tick(301_000);
+    const afterRepeat = siteState(target);
+    check(
+      "after rollback a repeated host transfer cannot return the sites or the site limit to a former owner",
+      waitingAppsChanges(target).length === 0 &&
+        storedAppsChanges(target.main, "apps_host_changes").length === 0 &&
+        same(afterRepeat.site, [{ user_id: OWNER.id, server_id: HOST }]) &&
+        same(afterRepeat.limit, [{ owner_user_id: OWNER.id }]) &&
+        same(afterRepeat.moves, [
+          { from_user_id: OWNER.id, to_user_id: NEW_OWNER.id },
+          { from_user_id: NEW_OWNER.id, to_user_id: OWNER.id },
+        ]),
+      afterRepeat,
+    );
+    check(
+      "delivery after rollback does not run the session revocation sweep on the closed host database",
+      same(sweepBefore, sweep()),
+      { before: sweepBefore, after: sweep() },
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
 await rm(OUT, { recursive: true, force: true });
 await mkdir(DATABASES, { recursive: true });
 if (WRITE_BASELINE) {
@@ -1304,6 +1404,7 @@ await waitingTransfersApplyToTruthOwner();
 await hostAuthEventRetention();
 await cronGateOffKeepsStatements();
 await cronGateOnUsesHostTruth();
+await cronAfterRollback();
 await rm(DATABASES, { recursive: true, force: true });
 
 await writeFile(join(OUT, "report.json"), `${JSON.stringify({ checks }, null, 2)}\n`);
