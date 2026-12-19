@@ -412,6 +412,7 @@ export interface BrowserLocalSignInFinish {
 export interface BrowserLocalSignInResult {
   cookies: number;
   signedIn: boolean;
+  site?: string;
 }
 
 export type BrowserNavigationDirection = "back" | "forward";

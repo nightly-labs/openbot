@@ -30,3 +30,9 @@ function isBrowserSignInSite(url: string, host: string): boolean {
 export function isBrowserSignedInPage(url: string, host: string): boolean {
   return isBrowserSignInSite(url, host) && !isBrowserSignInAddress(url);
 }
+
+export function browserSignInOtherSite(url: string, host: string): URL | null {
+  const parsed = parsedUrl(url);
+  if (!parsed || isBrowserSignInSite(url, host) || isBrowserSignInAddress(url)) return null;
+  return parsed;
+}
