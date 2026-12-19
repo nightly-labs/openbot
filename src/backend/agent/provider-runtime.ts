@@ -44,7 +44,6 @@ import {
   usageQuotaForModel,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
-import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { matchingSourceKeys, sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger, redactText } from "@openbot/logging";
 import { classifyFailure } from "@openbot/telemetry";
@@ -1169,7 +1168,6 @@ export class ProviderRuntime implements ProviderPort {
   readonly modelToolStatuses = Effect.fn("ProviderRuntime.modelToolStatuses")(function* (
     this: ProviderRuntime,
     provider: AgentProvider | undefined,
-    action: "list" | "select",
   ) {
     const id = provider ?? "claude";
     const row = this.#status.providers?.find((item) => item.id === id);
@@ -1201,7 +1199,6 @@ export class ProviderRuntime implements ProviderPort {
     )
       return current();
     if (!this.#claudeModelCheck || this.#claudeModelCheck.pollUnsafe()) {
-      if (action !== "list") return current();
       this.#claudeModelCheck = yield* this.#readReleasedClaudeAccount(cli).pipe(Effect.forkIn(this.#scope));
     }
     const state = yield* Fiber.join(this.#claudeModelCheck);
@@ -1215,15 +1212,12 @@ export class ProviderRuntime implements ProviderPort {
       claude.connectionState === "connecting"
     )
       return statuses;
-    const own = claude.accounts?.find((account) => account.id === DEFAULT_PROVIDER_ACCOUNT_ID);
-    if (own) {
-      own.state = state === "api-key" ? "connected" : state;
-      if (state === "api-key") {
-        own.usesApiKey = true;
-        if (claude.accounts)
-          claude.accounts = claude.accounts.filter((account) => account.id !== CLAUDE_API_KEY_ACCOUNT_ID);
-      } else if (state !== "checking") delete own.usesApiKey;
+    if (state !== "checking" && this.ownSignInUsesKey(id) !== (state === "api-key")) {
+      const accounts = this.#providerAccounts?.rows(id, null, null, state === "api-key");
+      if (accounts) claude.accounts = accounts.map((account) => this.#extraModels(id, account));
     }
+    const own = claude.accounts?.find((account) => account.id === DEFAULT_PROVIDER_ACCOUNT_ID);
+    if (own) own.state = state === "api-key" ? "connected" : state;
     if (this.#runsWithoutOwnSignIn(id)) return statuses;
     if (state === "signed-out") {
       claude.state = "sign-in-required";

@@ -79,7 +79,7 @@ export const handleUpdateAgentsTool = Effect.fn("UpdateAgentsTool.handle")(
         hooks.providerStatuses(),
       );
       if (chosen) {
-        const statuses = yield* hooks.modelToolStatuses(chosen.provider, "select");
+        const statuses = yield* hooks.modelToolStatuses(chosen.provider);
         signInRequired = statuses.find((row) => row.id === chosen.provider && row.state === "sign-in-required");
       }
     }
