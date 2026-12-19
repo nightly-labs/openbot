@@ -166,6 +166,7 @@ export const messages = {
   "error.team.memoryReviewUnsupported": "Esta conexión no admite la revisión de recuerdos.",
   "error.team.skillLearningUnsupported": "Esta conexión no admite el aprendizaje de habilidades.",
   "error.team.browsingMemoryUnsupported": "Esta conexión no admite aprender de la navegación.",
+  "error.team.browserUltrafastUnsupported": "Esta conexión no admite Browser Ultrafast Loop.",
   "error.team.promptCacheTtlUnsupported": "Esta conexión no admite la duración de la caché de prompts.",
   "error.team.claudeUserSetupUnsupported": "Esta conexión no admite el interruptor de configuración de Claude Code.",
   "error.team.claudeCompactWindowUnsupported": "Esta conexión no admite el tamaño de compactación de Claude.",

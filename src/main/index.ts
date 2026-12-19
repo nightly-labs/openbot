@@ -867,6 +867,7 @@ function registerIpcHandlers({
   memoryReview,
   skillLearning,
   browsingMemory,
+  browserUltrafast,
   remoteChatContent,
   agentAccess,
   mcpAccess,
@@ -1219,6 +1220,15 @@ function registerIpcHandlers({
       memoryReview,
       skillLearning,
       browsingMemory,
+      browserUltrafast,
+      testBrowserUltrafastText: (target, prompt, signal) =>
+        runCauseEffect(
+          service.generateUltrafastText({
+            target,
+            prompt,
+            cancelled: () => signal?.aborted === true,
+          }),
+        ),
       remoteChatContent,
       machineAlerts,
       promptCacheTtl,

@@ -86,7 +86,7 @@ import {
   stopSubagents,
   subagentFor,
 } from "./agent/subagent-updates";
-import { claudeBridgedToolName, DIRECT_BROWSER_TOOL_DEFINITIONS, visibleToolDefinitions } from "./agent/tool-catalog";
+import { claudeBridgedToolName, directBrowserToolDefinitions, visibleToolDefinitions } from "./agent/tool-catalog";
 import { TurnContext } from "./agent/turn-context";
 import { USAGE_LIMIT_METHOD } from "./agent/usage-limit-gate";
 import {
@@ -4601,7 +4601,7 @@ export function claudeOpenBotTools(
 }
 
 export function claudeBrowserTools(call: (name: string, args: unknown) => Promise<CallToolResult>) {
-  return DIRECT_BROWSER_TOOL_DEFINITIONS.map((definition) =>
+  return directBrowserToolDefinitions().map((definition) =>
     tool(definition.name, definition.description, advertisedZodShape(definition.schema), (args) =>
       call(definition.name, args),
     ),

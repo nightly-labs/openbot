@@ -60,6 +60,7 @@ import {
   usableMcpServers,
 } from "../mcp-provider-shapes";
 import { decodeRecordResponse, decodeThreadResponse, getRecord, getString, type ResponseDecoder } from "../protocol";
+import { isUltrafastEnabled } from "../ultrafast/ultrafast-types";
 import { TimeoutError, withTimeout } from "../with-timeout";
 import type { AgentMemories } from "./agent-memories";
 import { CodexArchiveRetries } from "./codex-archive-retries";
@@ -1276,6 +1277,7 @@ export class ThreadLifecycle {
     return JSON.stringify([
       this.#sectionTeammates(agent.id),
       this.#passwordVaultConnected(),
+      isUltrafastEnabled(),
       file && [file.fileName, file.text, file.truncated],
     ]);
   }).bind(this);

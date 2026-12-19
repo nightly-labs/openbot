@@ -58,6 +58,9 @@ export default function BrowserPreviewSidebar(props: BrowserPreviewSidebarProps)
     setPanelWidth(props.readWidth());
   };
 
+  // 新開啟的分頁顯示在最頂部，方便使用者無需滾動到底部即可點擊
+  const orderedTabs = createMemo(() => [...props.tabs].reverse());
+
   return (
     <aside
       ref={panel}
@@ -83,7 +86,7 @@ export default function BrowserPreviewSidebar(props: BrowserPreviewSidebarProps)
 
       <Show when={props.pageShown !== true} fallback={props.children}>
         <div class="browser-preview-list">
-          <For each={props.tabs} keyed={(tab) => tab.id}>
+          <For each={orderedTabs()} keyed={(tab) => tab.id}>
             {(tab) => (
               <BrowserPreviewCard
                 capturePreview={props.capturePreview}

@@ -44,6 +44,7 @@ import type { RoutineFlowsHandle } from "../../backend/routine-flows/routine-flo
 import type { SidebarLayoutStore } from "../../backend/sidebar-layout-store";
 import type { StorageUsageService } from "../../backend/storage-usage";
 import type { TeamChatStore } from "../../backend/team-chat-store";
+import type { OpenBotTextGenerator } from "../../backend/ultrafast/ultrafast-types";
 import type { WorkflowsHandle } from "../../backend/workflows/workflows";
 import type { AcpRegistry } from "../acp-registry";
 import type { AgentAccessStore } from "../agent-access-store";
@@ -61,6 +62,7 @@ import type { BackgroundCompactionControl } from "../background-compaction-prefe
 import type { listBackgroundProcesses, stopBackgroundProcess } from "../background-processes";
 import type { BitwardenConnectorService } from "../bitwarden-connector-service";
 import type { BrowserProfileService } from "../browser-profile-service";
+import type { BrowserUltrafastSettingsStore } from "../browser-ultrafast-settings-store";
 import type { BrowserViewGateway } from "../browser-view-gateway";
 import type { BrowsingMemoryPreferenceStore } from "../browsing-memory-preference-store";
 import type { CacheExpiryCompactionControl } from "../cache-expiry-compaction-preference-store";
@@ -616,6 +618,8 @@ export interface TeamApiAdmin {
   memoryReview?: MemoryReviewPreferenceStore;
   skillLearning?: SkillLearningPreferenceStore;
   browsingMemory?: BrowsingMemoryPreferenceStore;
+  browserUltrafast?: BrowserUltrafastSettingsStore;
+  testBrowserUltrafastText?: OpenBotTextGenerator | null;
   remoteChatContent?: RemoteChatContentPreferenceStore;
   promptCacheTtl?: Pick<PromptCacheTtlPreferenceStore, "get" | "set">;
   claudeUserSetup?: ClaudeUserSetupControl;

@@ -1,6 +1,7 @@
 import { SIDEBAR_FOLDER_LEVELS, workflowTriggerFields } from "@openbot/contracts/ipc";
 import { OPENBOT_BROWSER_NAMESPACE } from "../browser-tools";
 import { ROUTINE_INSTRUCTION_RULE } from "../routine-tool-schema";
+import { isUltrafastEnabled } from "../ultrafast/ultrafast-types";
 import { CUSTOM_WIDGET_GUIDANCE } from "./custom-widget-tools";
 
 export interface ToolGuidanceOptions {
@@ -43,12 +44,15 @@ const BROWSER_VAULT_TOOLS = new Set([
 ]);
 
 function browserGuidance(tool: string, options: ToolGuidanceOptions): string[] {
+  const ultrafast = isUltrafastEnabled();
   const core = [
     "Use one tool_describe for missing schemas.",
     "openbot_browser is OpenBot's private persistent browser. Prefer revision-bound refs and unique role/name targets, then text, CSS, and coordinates. Input actions return a short status, not a snapshot. Tabs stay open across turns and restarts, at most 25: close a tab with close_tab when the task no longer needs it, unless the user wants to keep or see it. After navigation, a layout change, or a covered-target error, take a fresh snapshot and resolve the target again; do not reuse old coordinates or repeat coordinate clicks.",
     "The user does not see your page images. To show the user a page, call screenshot with save: true, then attach the saved path with openbot.attach_files_to_response.",
     "After a submit, booking, or other change on a site, read a fresh snapshot or wait_for the expected result before you report the outcome. Current confirmation of the requested item, such as a success message or a cancel control, wins over a list that did not update; a waitlist place is not a booking. When it stays unclear, say what you saw; do not submit again.",
-    "Put known steps such as paging in one run_script. Read and return only what you need in that script. It gives a final snapshot by default. Skip it with finalSnapshot: false when the value suffices. Do not repeat a snapshot or add sleeps. Actions and waitFor wait. Explore new pages with single actions. After navigation, use role, text or CSS targets because refs expire.",
+    ultrafast
+      ? `Ultrafast mode is ON: prefer ${OPENBOT_BROWSER_NAMESPACE}.run_goal for multi-step interaction in an existing tab (use open/navigate first when the tab or URL is not ready, and snapshot when you only need to read).`
+      : "Put known steps such as paging in one run_script. Read and return only what you need in that script. It gives a final snapshot by default. Skip it with finalSnapshot: false when the value suffices. Do not repeat a snapshot or add sleeps. Actions and waitFor wait. Explore new pages with single actions. After navigation, use role, text or CSS targets because refs expire.",
     "For sign-in, check list_logins on the sign-in tab, also after a popup or site change. Describe submit_secret and request_takeover before use. For checkout or address forms, describe list_vault_items and fill_card. Never ask for secrets or card numbers in chat.",
     "At a checkout that the user approved, when the bank sends a 3-D Secure code to mail or SMS that you can read, such as an open mail tab, reload that page, wait up to a minute, and type the newest code yourself once, only when it names the same merchant and amount. Else, or when refused, use request_takeover.",
     "When a service in the browser has an OpenBot plugin that is not in your tools, also after a failed sign-in or a teammate's sign-in request, call openbot.suggest_marketplace_app.",
@@ -71,11 +75,17 @@ function browserGuidance(tool: string, options: ToolGuidanceOptions): string[] {
   const fillFields = [
     "Use fill_fields only for an inspected ordinary form: 1 to 16 main-frame text input or textarea refs from one fresh snapshot revision, literal text, at most 16 KiB in total, and a 30 s deadline. It does not submit, click, press Enter, fill frames, or run JavaScript, and it refuses password, one-time-code, and card fields: use fill_card for cards, and the secure input and takeover tools for authentication, bank app approval, or unclear decisions. A partial result lists the confirmed zero-based indices and an uncertain index. Nothing retries or undoes the input, so read a fresh snapshot before you continue. When inputCompleted is true and status is snapshot_failed, all input went in: do not fill the form again.",
   ].join("\n");
+  const fastAct = [
+    `Use ${OPENBOT_BROWSER_NAMESPACE}.run_goal FIRST for clicking, typing, selecting, scrolling, filtering, and multi-page flows in an existing tab: bundle consecutive steps across page transitions into ONE call (optionally pass startUrl to navigate+act, scrollToText to jump directly to off-screen text on long pages, followNewTab=true to follow target=_blank tabs, stages for multi-stage pipelines with per-stage extract, expectVisible/expectHidden to wait for content to appear or spinners/overlays to disappear, and extract/extractOnBlocked to return sanitized DOM/text/links/tables without a follow-up snapshot). Wrap exact text to type in double quotes (0ms literal vs 3-7s text helper), disambiguate duplicate control names by position/type, and include a clear visible stop condition. Never mention "press Escape" in goal — just click the target and the runner sends Escape automatically. Never use it for unapproved irreversible actions (purchase/payment/post/delete), passwords/login/payment secrets, CAPTCHA, or SVG/canvas charts. Goals in the page/user language (including Chinese/Cantonese) work directly.`,
+    `Reading run_goal results: (1) status "done": read extracted (when extract was passed), finalSnapshot.signals (activeTabs/alerts), and finalSnapshot.controls (includes value/checked/selected/expanded/href; summary caps visibleText at 3000 chars and 15 controls; pass detailLevel "full" for 6000 chars / 30 controls). Filter timings by kind ("action"|"wait"|"terminal") and check textSource ("literal"|"helper"). urlChanged/titleChanged compare start vs end only — inspect executedActions and sideEffectSummary for intermediate URLs. overlayDismissed=true means Escape cleared occlusion; recoveredFromOcclusion=true means the click verified immediately after Escape.`,
+    `When status is "blocked", ALWAYS inspect hadSideEffects, executedActions, occlusionDiagnostic, and topCandidates (includes role/context) first and resume with ONLY remaining steps (never replay completed steps): timeout or max_steps_reached -> resume remaining steps with higher timeoutMs/maxSteps; low_confidence -> inspect topCandidates/finalSnapshot and retry only the remaining safe action; no_progress with occlusionDiagnostic -> if sameContainerSibling=true (e.g. a nav link covering a "menu" button), do NOT retry the same goal — rewrite the goal using occlusionDiagnostic.occluderText or fall back to snapshot plus explicit click/run_script via openbot.tool_call; password_or_login_detected (handoff "secret_card") -> ${OPENBOT_BROWSER_NAMESPACE}.submit_secret; private_or_secret_tab or user_control_or_dialog (handoff "human_takeover") -> ${OPENBOT_BROWSER_NAMESPACE}.request_takeover (or handle_dialog for a page dialog); model_blocked, opaque_dom_or_canvas, disabled, or provider_error -> do not blindly retry (on a stuck loading page, model_blocked can trigger early unless the goal asked to keep waiting or used expectVisible), inspect finalSnapshot or use deferred browser tools via openbot.tool_call. If openedTabs is returned, inspect those tab IDs before continuing.`,
+  ].join(" ");
   return [
     core,
     ...(BROWSER_SIGN_IN_TOOLS.has(tool) ? [signIn] : []),
     ...(BROWSER_VAULT_TOOLS.has(tool) ? [vault] : []),
     ...(tool === "fill_fields" ? [fillFields] : []),
+    ...(tool === "run_goal" || isUltrafastEnabled() ? [fastAct] : []),
   ];
 }
 

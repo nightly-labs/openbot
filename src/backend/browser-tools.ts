@@ -20,6 +20,7 @@ import {
 } from "./browser-fill-fields";
 import { BROWSER_ELEMENT_REF, repairBrowserStep, repairBrowserToolInput } from "./browser-tool-input";
 import { PASSWORD_MANAGER_BRAND_NAMES } from "./password-vault";
+import { isUltrafastEnabled } from "./ultrafast/ultrafast-types";
 
 export const OPENBOT_BROWSER_NAMESPACE = "openbot_browser";
 
@@ -600,21 +601,160 @@ export const BROWSER_TOOL_DEFINITIONS = [
     description: "Close a browser tab.",
     shape: { tabId },
   }),
+  browserTool({
+    name: "run_goal",
+    description:
+      'PRIMARY browser interaction tool when Ultrafast is enabled. Use this FIRST for clicking, typing, selecting, scrolling, filtering, form filling, and multi-page flows inside an existing tab — bundle consecutive steps across page transitions into ONE call with a visible final stop condition. Pass optional startUrl to navigate and act in one call without a preliminary snapshot, expectVisible to deterministically gate DONE until target text/selectors render, and extract to return sanitized DOM/text/links/tables immediately on DONE (avoiding follow-up snapshot/evaluate calls). Real UI actions: never use run_goal to submit irreversible actions (purchase, payment, posting, deletion) unless the user approved. Do NOT use run_goal for passwords/login/payment secrets, CAPTCHA, SVG/canvas charts, or arbitrary JS — read results from finalSnapshot/extracted. Writing goals in the page/user language (including Chinese/Cantonese) works well; no need to translate to English. Budget reference: ~0.25-0.45s/action, ~0.2s/scroll, 3-7s per unquoted text field (0ms when quoted); stepsExecuted counts executed actions only (excludes WAIT and terminal DONE; WAIT caps at 8 consecutive / 20 total). Return notes: finalSnapshot.controls includes value/checked/selected/expanded/href and finalSnapshot.signals lists active tabs and alerts; urlChanged/titleChanged compare start vs end only (check executedActions/sideEffectSummary for intermediate URLs); filter timings by kind ("action"|"wait"|"terminal") and check textSource ("literal"|"helper").',
+    shape: {
+      tabId,
+      goal: z
+        .string()
+        .trim()
+        .min(1)
+        .max(2_000)
+        .describe(
+          'Ordered interaction steps (max 2000 chars, may span multiple pages in the same tab) plus a visible final stop condition (for data lookup, e.g. "stop once the showtimes list appears", then read finalSnapshot/extracted yourself). ALWAYS wrap exact text to type in double quotes (e.g. enter "Chan Tai Man", "Tokyo"); unquoted text invokes the text helper (+3-7s per field). When multiple controls share a name, specify position and control type (e.g. "the top filter dropdown labeled 类别"), and prefer direct links over sibling "menu" buttons. For delayed/loading content ("Loading..."), explicitly instruct to keep waiting with WAIT until the expected content appears (or pass expectVisible), or the model may return model_blocked early. Do not include "report/summarize" instructions.',
+        ),
+      startUrl: z
+        .string()
+        .trim()
+        .url()
+        .optional()
+        .describe("Optional URL to navigate the tab to before running the goal, avoiding a separate navigate call."),
+      scrollToText: z
+        .string()
+        .trim()
+        .min(1)
+        .max(200)
+        .optional()
+        .describe(
+          "Optional text (e.g. a target control label, tab name, or section title) to deterministically scroll into view (instant scrollIntoView) before the first decision, avoiding repeated SCROLL_DOWN/SCROLL_UP steps on very long pages.",
+        ),
+      maxSteps: z
+        .number()
+        .int()
+        .min(1)
+        .max(60)
+        .optional()
+        .describe(
+          "Maximum executed browser actions (excludes WAIT and DONE). Defaults to 30, max 60. Raise if >20 actions are expected.",
+        ),
+      timeoutMs: z
+        .number()
+        .int()
+        .min(1_000)
+        .max(120_000)
+        .optional()
+        .describe(
+          "Overall run timeout in milliseconds. Defaults to 45000, max 120000. Raise if >20 actions or multiple unquoted text inputs (3-7s each) are expected.",
+        ),
+      detailLevel: z
+        .enum(["summary", "full"])
+        .optional()
+        .describe(
+          'Response verbosity: "summary" (default: finalSnapshot.visibleText truncated to 3000 chars, up to 15 controls, omits per-step topCandidates; top-level topCandidates appears only on blocked, max 3) or "full" (visibleText up to 6000 chars, up to 30 controls, and per-step topCandidates max 3). Use "full" on long pages when you need more text or controls.',
+        ),
+      followNewTab: z
+        .boolean()
+        .optional()
+        .describe(
+          "When true, if a click opens a new tab (e.g. target=_blank), automatically switch to that tab and continue the goal instead of stopping.",
+        ),
+      expectVisible: z
+        .object({
+          text: z.array(z.string().trim().min(1).max(200)).max(5).optional(),
+          selectors: z.array(z.string().trim().min(1).max(200)).max(5).optional(),
+        })
+        .optional()
+        .describe(
+          "Optional deterministic stop guard: DONE is only accepted once all listed text substrings and CSS selectors are visible; otherwise the runner waits with backoff before continuing.",
+        ),
+      expectHidden: z
+        .object({
+          text: z.array(z.string().trim().min(1).max(200)).max(5).optional(),
+          selectors: z.array(z.string().trim().min(1).max(200)).max(5).optional(),
+        })
+        .optional()
+        .describe(
+          "Optional deterministic wait-until-gone guard (e.g. loading spinners or overlays): waits with backoff before clicking/typing and before DONE until none of the listed text substrings or selectors are visible.",
+        ),
+      extract: z
+        .object({
+          selectors: z.array(z.string().trim().min(1).max(200)).max(5).optional(),
+          containsText: z.array(z.string().trim().min(1).max(200)).max(5).optional(),
+          mode: z.enum(["clean_html", "text", "links", "tables"]).optional(),
+          maxChars: z.number().int().min(200).max(12_000).optional(),
+        })
+        .optional()
+        .describe(
+          'Optional read-only DOM extraction executed automatically on DONE (sanitized and scrubbed). Provide CSS selectors or containsText keywords (containsText returns the smallest matching container, so pick a keyword inside the desired content block or use a CSS selector), plus mode ("clean_html" default, "text", "links", or "tables") and maxChars (default 4000, max 12000).',
+        ),
+      extractOnBlocked: z
+        .boolean()
+        .optional()
+        .describe(
+          "When true (and extract is set), also run extract on non-secret blocked outcomes (e.g. timeout, max_steps_reached, low_confidence) so already-visible data is returned without an extra snapshot.",
+        ),
+      stages: z
+        .array(
+          z.object({
+            goal: z.string().trim().min(1).max(2_000),
+            scrollToText: z.string().trim().min(1).max(200).optional(),
+            expectVisible: z
+              .object({
+                text: z.array(z.string().trim().min(1).max(200)).max(5).optional(),
+                selectors: z.array(z.string().trim().min(1).max(200)).max(5).optional(),
+              })
+              .optional(),
+            expectHidden: z
+              .object({
+                text: z.array(z.string().trim().min(1).max(200)).max(5).optional(),
+                selectors: z.array(z.string().trim().min(1).max(200)).max(5).optional(),
+              })
+              .optional(),
+            extract: z
+              .object({
+                selectors: z.array(z.string().trim().min(1).max(200)).max(5).optional(),
+                containsText: z.array(z.string().trim().min(1).max(200)).max(5).optional(),
+                mode: z.enum(["clean_html", "text", "links", "tables"]).optional(),
+                maxChars: z.number().int().min(200).max(12_000).optional(),
+              })
+              .optional(),
+          }),
+        )
+        .min(1)
+        .max(8)
+        .optional()
+        .describe(
+          "Optional multi-stage pipeline executed sequentially in one call (each stage can have its own goal, scrollToText, expectVisible, expectHidden, and extract). Stops on the first blocked stage and returns per-stage stageResults.",
+        ),
+    },
+  }),
 ] as const;
 
-export const BROWSER_DYNAMIC_TOOLS = [
-  {
-    type: "namespace" as const,
-    name: OPENBOT_BROWSER_NAMESPACE,
-    description: "Operate OpenBot's private, persistent native Electron/CDP browser.",
-    tools: BROWSER_TOOL_DEFINITIONS.map((definition) => ({
-      type: "function" as const,
-      name: definition.name,
-      description: definition.description,
-      inputSchema: advertisedJsonSchema(definition.schema),
-    })),
-  },
-];
+export function isBrowserToolExposed(name: string, env?: NodeJS.ProcessEnv): boolean {
+  return name !== "run_goal" || isUltrafastEnabled(env);
+}
+
+export function browserDynamicTools(env?: NodeJS.ProcessEnv) {
+  return [
+    {
+      type: "namespace" as const,
+      name: OPENBOT_BROWSER_NAMESPACE,
+      description: "Operate OpenBot's private, persistent native Electron/CDP browser.",
+      tools: BROWSER_TOOL_DEFINITIONS.filter((definition) => isBrowserToolExposed(definition.name, env)).map(
+        (definition) => ({
+          type: "function" as const,
+          name: definition.name,
+          description: definition.description,
+          inputSchema: advertisedJsonSchema(definition.schema),
+        }),
+      ),
+    },
+  ];
+}
+
+export const BROWSER_DYNAMIC_TOOLS = browserDynamicTools();
 
 export type BrowserToolCall = ReturnType<(typeof BROWSER_TOOL_DEFINITIONS)[number]["parse"]>;
 export type BrowserToolArguments<Name extends BrowserToolCall["tool"]> = Extract<

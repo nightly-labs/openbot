@@ -236,7 +236,8 @@ export function sideSessionUsageObserver(
     | "web-search"
     | "voice-summary"
     | "thread-title"
-    | "meet-reply",
+    | "meet-reply"
+    | "ultrafast-text",
   usage: AgentUsage,
   agentId: string,
   provider: ProviderSession["provider"],
