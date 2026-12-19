@@ -1,0 +1,34 @@
+{
+  "slug": "engram",
+  "name": "Engram",
+  "tagline": "One persistent memory for all your OpenBot agents",
+  "description": "Engram gives every OpenBot agent the same long-term memory, stored on the machine that runs the agents. Agents save decisions, preferences and facts, then recall them in later conversations and across agents. The app needs bunx; on first launch it downloads the pinned Engram release, verifies its checksum, and starts Engram's MCP server over stdio. Memory stays in your own Engram store (~/.engram/engram.db). To make Engram an agent's only memory, turn off OpenBot memory in the agent's settings.",
+  "category": "productivity",
+  "creatorName": "Gentleman Programming",
+  "iconUrl": null,
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-recall",
+      "text": "Search Engram for what you already know about my current projects before we start."
+    },
+    { "id": "prompt-save", "text": "Save to Engram that I prefer short status updates with open questions first." },
+    {
+      "id": "prompt-clean",
+      "text": "List the Engram memories about the old office and delete the ones that are out of date."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-engram-mcp",
+      "name": "Engram",
+      "description": "Adds, searches, updates and consolidates memories in your Engram store over Engram's MCP server. Needs bunx; the first run downloads the pinned release and verifies its checksum.",
+      "iconUrl": null,
+      "server": { "name": "engram", "transport": "stdio", "command": "bunx", "args": ["engram-openbot"] }
+    }
+  ],
+  "websiteUrl": "https://github.com/Gentleman-Programming/engram",
+  "privacyPolicyUrl": null,
+  "termsUrl": null,
+  "skills": []
+}

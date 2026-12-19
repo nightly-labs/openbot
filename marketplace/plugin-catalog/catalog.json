@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "v1",
-  "updatedAt": "2026-11-10T00:00:00.000Z",
+  "updatedAt": "2026-12-16T06:14:21.124Z",
   "order": [
     "aave",
     "canva",
@@ -119,6 +119,7 @@
     "digitalocean",
     "dropbox",
     "eden",
+    "engram",
     "era",
     "etoro",
     "evernote",

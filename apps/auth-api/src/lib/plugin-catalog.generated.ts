@@ -17,8 +17,8 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
-  updatedAt: "2026-11-10T00:00:00.000Z",
+  catalogSha256: "3370a6d884537f28fdae9786662b0252582aa18fe2984747cacb88b53599dd6c",
+  updatedAt: "2026-12-16T06:14:21.124Z",
   plugins: [
     {
       slug: "aave",
@@ -715,6 +715,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "f77d58b834b80eae4d1763bb34602425348d36b9cf5848ed78f9964a6182c5a8",
+    },
+    {
+      slug: "engram",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "89b7bea7eafb555fad4ea11ade4735e9f9184324c37ac1898c5997c25bbaff41",
     },
     {
       slug: "era",
@@ -5939,6 +5945,42 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://eden.so",
     privacyPolicyUrl: "https://eden.so/privacy/",
     termsUrl: "https://eden.so/terms/",
+    skills: [],
+  },
+  engram: {
+    slug: "engram",
+    name: "Engram",
+    tagline: "One persistent memory for all your OpenBot agents",
+    description:
+      "Engram gives every OpenBot agent the same long-term memory, stored on the machine that runs the agents. Agents save decisions, preferences and facts, then recall them in later conversations and across agents. The app needs bunx; on first launch it downloads the pinned Engram release, verifies its checksum, and starts Engram's MCP server over stdio. Memory stays in your own Engram store (~/.engram/engram.db). To make Engram an agent's only memory, turn off OpenBot memory in the agent's settings.",
+    category: "productivity",
+    creatorName: "Gentleman Programming",
+    iconUrl: null,
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-recall",
+        text: "Search Engram for what you already know about my current projects before we start.",
+      },
+      { id: "prompt-save", text: "Save to Engram that I prefer short status updates with open questions first." },
+      {
+        id: "prompt-clean",
+        text: "List the Engram memories about the old office and delete the ones that are out of date.",
+      },
+    ],
+    apps: [
+      {
+        id: "app-engram-mcp",
+        name: "Engram",
+        description:
+          "Adds, searches, updates and consolidates memories in your Engram store over Engram's MCP server. Needs bunx; the first run downloads the pinned release and verifies its checksum.",
+        iconUrl: null,
+        server: { name: "engram", transport: "stdio", command: "bunx", args: ["engram-openbot"] },
+      },
+    ],
+    websiteUrl: "https://github.com/Gentleman-Programming/engram",
+    privacyPolicyUrl: null,
+    termsUrl: null,
     skills: [],
   },
   era: {
